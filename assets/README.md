@@ -289,6 +289,11 @@ Each cut is faded at both ends, and the cuts of one sound are brought to one mea
 
 `wolf_howl` (a lone wolf, the night's first howl), `wolf_howl_group` (the pack answering) and `hire_sign` (a pen signing paper, cleaned of rumble and room noise) were supplied for this project.
 
+`wolf_growl_approaching` variants 3–5 are cut from [Very angry dog](https://freesound.org/people/locontrario23/sounds/395921/)
+by locontrario23 (Freesound, CC0 1.0), also published on
+[Pixabay](https://pixabay.com/sound-effects/nature-very-angry-dog-101287/).
+Each growl is faded at both ends and matched to the mean loudness of the first two variants.
+
 `rake_leaves` uses three pulls cut from [Pushing Leaves](https://freesound.org/people/jimmybombimmy/sounds/368022/)
 by jimmybombimmy (Freesound, CC0 1.0), also published on [Pixabay](https://pixabay.com/sound-effects/film-special-effects-pushing-leaves-31404/).
 Each cut is faded at both ends and peak-normalised.

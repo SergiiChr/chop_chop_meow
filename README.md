@@ -1468,6 +1468,7 @@ Sound credits:
 - Kenney ([www.kenney.nl](https://www.kenney.nl))
 - Little Robot Sound Factory ([www.littlerobotsoundfactory.com](https://www.littlerobotsoundfactory.com))
 - jimmybombimmy for [Pushing Leaves](https://freesound.org/people/jimmybombimmy/sounds/368022/)
+- locontrario23 for [Very angry dog](https://freesound.org/people/locontrario23/sounds/395921/)
 - kokoreli777, thellywellyn and freesound_community on [Pixabay](https://pixabay.com/sound-effects/), for the grass
   and gravel footsteps, the digging, the stomach growl and the intro film's train and office recordings
   ([assets/README.md](assets/README.md#intro-film))
