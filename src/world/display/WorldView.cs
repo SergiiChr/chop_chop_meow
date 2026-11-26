@@ -24,6 +24,7 @@ public partial class WorldView : Node3D {
     public Vector2I? PointedPipe;
     public Vector2I? PipePreviewTile;
     private PipeLayerView pipeLayer = null!;
+    private readonly CaveMapView caveMap = new();
     private readonly List<Vector3> surfacePeople = new();
     /// <summary>The crate the player is lifting with a held right click, and how far along the lift is from 0 to 1.</summary>
     public int Lifting;
@@ -45,6 +46,8 @@ public partial class WorldView : Node3D {
     /// <summary>A fixed daylight landscape view with the lake and sea waves held at one moment, for <c>--environment-review</c>; set before the view enters the tree.</summary>
     public bool EnvironmentReview;
     public bool EnvironmentReviewFog;
+    /// <summary>An overhead review of the whole valley with stable labels for its cave entrance and wolf den mouths.</summary>
+    public bool MapReview;
     /// <summary>Whether to hide the world markers with the interface in a showcase.</summary>
     public bool HideMarkers { get; init; }
     public Vector2? EnvironmentCenter;
@@ -2211,14 +2214,28 @@ public partial class WorldView : Node3D {
 
     private bool BehindCamera(Vector2 at, float height = 0) => FirstPerson && camera.IsPositionBehind(To3(at, height));
 
+    private void PaintMapReview() {
+        ReadScreenAxes();
+        caveMap.Draw(overlay, GetViewport().GetVisibleRect(), screenOrigin, screenX, screenZ, review: true);
+        var nodes = ValleyCaves.Layout.Nodes;
+        Tag(OnScreen(ValleyCaves.Ground(nodes[ValleyCaves.Campfire])) + new Vector2(-91, 35), "X3 · Campfire chamber");
+        Tag(OnScreen(ValleyCaves.Ground(nodes[ValleyCaves.Diary])) + new Vector2(-34, -12), "X2 · Skeleton and diary");
+        Tag(OnScreen(ValleyCaves.Ground(nodes[ValleyCaves.FarSide])) + new Vector2(62, 10), "Far-side dead end");
+        for (int i = 0; i < ValleyCaves.DenMouths.Length; i++)
+            Tag(OnScreen(ValleyCaves.DenMouths[i].Surface) + new Vector2(0, -16), $"Den {i + 1}");
+        Tag(OnScreen(ValleyCaves.Entrance) + new Vector2(25, -16), "X1 · Cave entrance");
+        Tag(OnScreen(Terrain.Spawn) + new Vector2(0, -16), "Starting clearing");
+    }
+
     private void PaintOverlay() {
-        if (EnvironmentReview) return;
+        if (EnvironmentReview) { if (MapReview) PaintMapReview(); return; }
         if (FirstPerson && MouseLook) {
             var center = GetViewport().GetVisibleRect().GetCenter();
             overlay.DrawCircle(center, 4, new Color(.12f, .18f, .15f, .9f), antialiased: true);
             overlay.DrawCircle(center, 2, TagText, antialiased: true);
         }
         if (Layer == Layer.Underground) {
+            caveMap.Draw(overlay, GetViewport().GetVisibleRect(), screenOrigin, screenX, screenZ, review: false);
             // Outline the center tile where a pipe can meet each building, even before it is fitted out.
             foreach (var building in known) {
                 if (building.Kind != ThingKind.Pump && !Plumbing.HasPlumbing(building.Kind)) continue;

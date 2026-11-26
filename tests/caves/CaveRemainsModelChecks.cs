@@ -1,0 +1,26 @@
+using System;
+using ChopChopMeow;
+using static Checks;
+
+public static class CaveRemainsModelChecks {
+    public static void Run() {
+        Test(CheckCaveRemainsHaveDistinctFloorLevelSilhouettes);
+    }
+
+    private static void CheckCaveRemainsHaveDistinctFloorLevelSilhouettes() {
+        foreach (var remains in Enum.GetValues<CaveRemains>()) {
+            var prop = WorldModels.BuildCaveRemains(remains);
+            try {
+                Require(ModelSteps.Triangles(prop) is > 0 and <= 3000, $"the {remains} should show within the prop triangle budget");
+                var mesh = ModelSteps.AllMeshes(prop)[0].Mesh;
+                var bounds = mesh.GetAabb();
+                Require(bounds.Position.Y is >= -.005f and <= .015f, $"the {remains} should rest on the floor without sinking");
+                Require(remains switch {
+                    CaveRemains.Skeleton => bounds.Size.Z is > 1.35f and < 1.9f,
+                    CaveRemains.Bones => bounds.Size.X is > .4f and < .9f,
+                    _ => bounds.Size.X is > .13f and < .23f && bounds.Size.Y is > .12f and < .22f,
+                }, $"the {remains} should have the proportions of the remains it shows, at world scale");
+            } finally { prop.Free(); }
+        }
+    }
+}

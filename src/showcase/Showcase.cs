@@ -32,6 +32,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     /// <summary>Sets up the scene the flags ask for; --zoom then overrides its camera zoom, for looking closely at a model.</summary>
     public void Run() {
         if (Launch.Value("--straw-bed") is string bedPose) { StrawBedScene(bedPose); return; }
+        if (Launch.Has("--cave-map")) { CaveMapReview(); return; }
+        if (Launch.Has("--cave-remains")) { CaveRemainsReview(); return; }
         Place();
         view.Zoom = Launch.Number("--zoom", view.Zoom);
         if (Launch.Value("--doorway") is string scene) {
@@ -41,6 +43,33 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             if (Launch.Has("--panel")) panel.Select(cabin);
         }
         if (Launch.Value("--wolf-scene") is string wolves) view.AddChild(new WolfReview { World = world, View = view, Cabin = world.Things.First(t => t.Kind == ThingKind.Hut), Scene = wolves });
+    }
+
+    private void CaveMapReview() {
+        world.Player = ValleyCaves.Entrance + Terrain.Sideways * 2;
+        world.S.Time = world.Data.DaySeconds * .27f;
+        world.Tick(0);
+        AimAt(world.Player);
+        view.Zoom = Launch.Number("--zoom", .72f);
+        panel.Close();
+    }
+
+    private void CaveRemainsReview() {
+        var at = Terrain.Spawn;
+        world.S.Things.RemoveAll(t => t.Pos.DistanceTo(at) < 8);
+        world.S.Time = world.Data.DaySeconds * .27f;
+        world.Player = at + new Vector2(4, 4);
+        foreach (var remains in Enum.GetValues<CaveRemains>()) {
+            var model = WorldModels.BuildCaveRemains(remains);
+            var spot = at + Terrain.Sideways * ((int)remains - 1) * 1.15f;
+            model.Position = new Vector3(spot.X, 0, spot.Y);
+            view.AddChild(model);
+        }
+        world.Tick(0);
+        AimAt(at);
+        view.Zoom = Launch.Number("--zoom", 3.4f);
+        panel.Close();
+        ui.Visible = false;
     }
 
     /// <summary>A straw bed at the game camera, with a model or sleep pose to inspect.</summary>
@@ -186,6 +215,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 "coast" => coastCenter - Terrain.Seaward * 3,
                 "mine" => reviewCliff.MineSpot + reviewCliff.Face,
                 "terrain" => Terrain.Point(125, -18),
+                "map" => Terrain.Point(125, 0),
                 "den" => WolfPatrols.Dens[3].Door + WolfPatrols.Dens[3].Face * 2.5f,
                 _ => Terrain.Spawn,
             };
@@ -194,14 +224,19 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             world.Tick(0);
             view.EnvironmentReviewFog = Launch.Has("--review-fog");
             view.EnvironmentCenter = location switch { "lake" => Terrain.Lake + Terrain.Seaward * 3, "terrain" => Terrain.Point(125, -18), "coast" => coastCenter, "mine" => mineCenter, _ => null };
-            if (location == "mine") {
+            if (location == "map") {
+                view.EnvironmentCenter = Vector2.One * ((Terrain.Size - 1) / 2f);
+                view.EnvironmentCameraDistance = 140;
+                view.CameraPitch = 89.9f;
+                view.MapReview = true;
+            } else if (location == "mine") {
                 var mine = world.Construction.Build(ThingKind.Mine, reviewCliff.MineSpot)!;
                 mine.MineStage = MineStage.Open;
                 mine.Output!.Add(Mines.Ore(mine), 12);
             }
             // The wide terrain camera must sit above the peaks rather than inside a near mountain face.
             if (location is "terrain" or "coast" or "mine") view.EnvironmentCameraDistance = 140;
-            view.Zoom = location switch { "den" => 1.6f, "lake" => .44f, "terrain" => .24f, "coast" => .36f, "mine" => .85f, _ => .75f };
+            view.Zoom = location switch { "den" => 1.6f, "lake" => .44f, "terrain" => .24f, "map" => .044f, "coast" => .36f, "mine" => .85f, _ => .75f };
             panel.Close(); ui.Visible = false; kit.HoldWhile(() => true);
             return;
         }

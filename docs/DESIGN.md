@@ -227,6 +227,10 @@ UI and input:
 | `src/cabins/model/Doorway.cs` | `Doorway`, what a player is doing at a cabin's door |
 | `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
+| `src/caves/ValleyCaves.cs` | Surveyed routes and surface cave mouths in valley coordinates |
+| `src/caves/model/CaveLayout.cs` | Cave passage headroom, junctions, and distances along tunnels to a den |
+| `src/caves/display/CaveMapView.cs` | The cave survey on the underground layer, with surface den mouths and gaps at crossings |
+| `src/caves/display/CaveRemainsModel.cs` | Skeleton, loose bones and skull models for cave dead ends |
 | `src/actors/enemies/wolf/WolfPatrols.cs` | Wolf dens, the wolves they let out, patrols, smell, howls and the way home |
 | `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player: howling, closing in, leaping, pinning and backing off from firelight |
 | `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: planting its paws, leaping on a fixed line and closing its jaws |
@@ -1853,6 +1857,11 @@ The world is a fixed 216-tile valley defined in `src/terrain/Terrain.cs`:
 - sea past the coast;
 - mountain ranges beyond a valley half-width that narrows inland;
 - a lake whose shore function bounds both walking and the drawn water.
+
+The cave survey stays behind the cliff walls, connecting the two ranges beyond the inland end.
+The entrance and each wolf den keep their mouth in the valley and connect through the cliff face.
+The Layer button shows the surveyed tunnels and the five den mouths from above.
+A dot identifies a joined branch. At a crossing that does not join, one line has a gap.
 
 `World.Scatter` places resources with a seeded generator, trees more densely toward the mountains.
 `World.Deserialize` also refuses, rather than repairs, a save that is incomplete, names unknown items, marks or counts batches of a recipe at a station that does not make it, or holds player needs out of range.

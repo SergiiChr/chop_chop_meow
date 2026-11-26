@@ -47,6 +47,7 @@ Detail past these does not show at the game's camera distance and costs frame ti
 Models are assembled from code-built or baked Godot meshes.
 
 - `src/WorldModels.cs` — world objects, wolf carcass and trade cart.
+- `src/caves/display/CaveRemainsModel.cs` — three cached meshes for the skeleton, scattered bones and skull on a cave floor.
 - `src/trees/display/TreePlantingShape.cs` — the dig outline, the Pirate Kit hole scaled to fit the outline, and the planted nub.
   The oak appears after the first full day of growth and scales a little larger at each stage.
 - `src/actors/display/ActorRig.cs` — player, worker, courier and the intro film's boss and catgirls, and the tools

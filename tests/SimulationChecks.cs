@@ -5,6 +5,9 @@ using static Checks;
 /// <summary>Deterministic checks for the playable simulation, independent of the rendered scene.</summary>
 public static class SimulationChecks {
     public static void Run(GameData data) {
+        CaveLayoutChecks.Run();
+        ValleyCaveChecks.Run();
+        CaveRemainsModelChecks.Run();
         SteelPipeChecks.Run(data);
         SteelPipeModelChecks.Run();
         WaterPumpModelChecks.Run();
