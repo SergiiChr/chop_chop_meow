@@ -231,6 +231,7 @@ UI and input:
 | `src/caves/model/CaveLayout.cs` | Cave passage headroom, junctions, and distances along tunnels to a den |
 | `src/caves/display/CaveMapView.cs` | The cave survey on the underground layer, with surface den mouths and gaps at crossings |
 | `src/caves/display/CaveRemainsModel.cs` | Skeleton, loose bones and skull models for cave dead ends |
+| `src/caves/display/CaveReview.cs`, `src/caves/display/CaveReviewSet.cs`, `src/caves/display/CaveReviewMotion.cs` | Staged cave review: a cutaway set, traversal poses and dead-end finds |
 | `src/actors/enemies/wolf/WolfPatrols.cs` | Wolf dens, the wolves they let out, patrols, smell, howls and the way home |
 | `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player: howling, closing in, leaping, pinning and backing off from firelight |
 | `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: planting its paws, leaping on a fixed line and closing its jaws |

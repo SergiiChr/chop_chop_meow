@@ -67,6 +67,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --environment-review map` | Overhead render of the whole valley with caves, the cave entrance and wolf den mouths |
 | `--showcase --cave-map` | Show the underground layer near the cave entrance |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
+| `--showcase --cave-review entry` | Staged cave review: `entry`, `heights`, `skeleton`, `pickaxe`, `torch` or `diary` |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |

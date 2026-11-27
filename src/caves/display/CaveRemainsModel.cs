@@ -27,12 +27,15 @@ internal static class CaveRemainsModel {
     }
 
     private static void Skeleton(SurfaceTool mesh) {
-        Skull(mesh, new Transform3D(new Basis(Vector3.Right, -Mathf.Pi / 2), new Vector3(.018f, .106f, -.62f)));
+        Skull(mesh, new Transform3D(new Basis(Vector3.Right, -Mathf.Pi / 2), new Vector3(.018f, .106f, -.56f)));
         for (int i = 0; i < 9; i++) {
             float z = .10f - i * .066f;
             Oval(mesh, new Vector3(.012f * Mathf.Sin(i * .45f), .045f + i * .005f, z),
                 new Vector3(.033f, .026f, .038f), i % 2 == 0 ? Joint : Bone);
         }
+        for (int i = 0; i < 3; i++)
+            Oval(mesh, new Vector3(.012f, .074f, -.458f - i * .041f),
+                new Vector3(.024f, .025f, .026f), i == 1 ? Bone : Joint);
         for (int side = -1; side <= 1; side += 2) {
             Oval(mesh, new Vector3(side * .077f, .063f, .127f), new Vector3(.077f, .059f, .074f), Bone);
             for (int i = 0; i < 6; i++) {

@@ -1,0 +1,86 @@
+using System;
+using Godot;
+
+namespace ChopChopMeow;
+
+/// <summary>Walk, bent-over steps and crawling, staged from distance for the cave review.</summary>
+internal static class CaveReviewMotion {
+    private const float WalkStride = 1.02f, CrawlStride = .39f, Stance = .63f;
+    private const float WalkHips = .772f, BentHips = .578f;
+
+    public static (float Place, float Bend, float Crawl) At(string scene, float t) {
+        if (scene == "entry") {
+            float place = Math.Min(2.1f, -2.65f + t * .90f);
+            return (place, Mathf.SmoothStep(-1.58f, -.66f, place), 0);
+        }
+        float travel = t <= 4.2f ? t * 1.13f : 4.2f * 1.13f + (t - 4.2f) * .58f;
+        float at = Math.Min(8.4f, .77f + travel);
+        float crawl = Mathf.SmoothStep(4.57f, 5.59f, at);
+        float bend = Math.Max(1 - Mathf.SmoothStep(2.65f, 3.48f, at), Mathf.SmoothStep(4.24f, 4.98f, at));
+        return (at, bend, crawl);
+    }
+
+    public static void Show(ActorRig rig, float z, float bend, float crawl, bool torch) {
+        var left = Step(z, WalkStride, 0, .105f);
+        var right = Step(z, WalkStride, .5f, .105f);
+        float bob = .017f * MathF.Cos(z / WalkStride * Mathf.Tau * 2);
+        float hips = Mathf.Lerp(WalkHips, BentHips, bend) + bob * (1 - bend * .45f);
+        float arm = 22 * MathF.Sin(z / WalkStride * Mathf.Tau);
+        var walking = new Pose(Lean: Mathf.Lerp(4, 56, bend), Head: -27 * bend,
+            Twist: arm * .095f, Sway: arm * .07f, Hips: hips,
+            RaiseL: torch ? 12 - 16 * bend : arm, ElbowL: torch ? 68 - 26 * bend : 19,
+            RaiseR: -arm, ElbowR: 20 + bend * 17).WithLegs(
+                BridgeLeg(hips, left), BridgeLeg(hips, right));
+        var low = LowPose(z);
+        var pose = Pose.Lerp(walking, low, crawl);
+        if (crawl > 0) {
+            var handL = Step(z, CrawlStride, .5f, .075f);
+            var handR = Step(z, CrawlStride, 0, .075f);
+            pose = Support(pose, true, new Vector3(.224f, .054f + handL.Y, .52f + handL.X), crawl);
+            pose = Support(pose, false, new Vector3(-.224f, .054f + handR.Y, .52f + handR.X), crawl);
+        }
+        rig.Root.Position = new Vector3(0, 0, z);
+        rig.Show(pose, null, false, lit: torch);
+        if (crawl <= .0001f) {
+            rig.PlaceBoot(true, new Vector3(.108f, ActorAnimation.AboveSole + left.Y, left.X), Basis.Identity);
+            rig.PlaceBoot(false, new Vector3(-.108f, ActorAnimation.AboveSole + right.Y, right.X), Basis.Identity);
+        }
+    }
+
+    private static Pose LowPose(float z) {
+        var l = Step(z, CrawlStride, 0, .065f);
+        var r = Step(z, CrawlStride, .5f, .065f);
+        float left = Mathf.RadToDeg(MathF.Asin(Math.Clamp((.15f + l.X) / ActorAnimation.Thigh, -.93f, .93f)));
+        float right = Mathf.RadToDeg(MathF.Asin(Math.Clamp((.15f + r.X) / ActorAnimation.Thigh, -.93f, .93f)));
+        const float calf = 102;
+        float Floor(float angle) => .064f + ActorAnimation.LegDrop + ActorAnimation.Thigh * Mathf.Cos(Mathf.DegToRad(angle));
+        float hips = Math.Max(Floor(left) - l.Y * .73f, Floor(right) - r.Y * .73f);
+        return new Pose(Lean: 86, Head: -45, Twist: (left - right) * .12f, Hips: hips,
+            SwingL: left, KneeL: left + calf + l.Y * 150, FootL: 42, SplayL: 5,
+            SwingR: right, KneeR: right + calf + r.Y * 150, FootR: 42, SplayR: 5);
+    }
+
+    private static Pose Support(Pose pose, bool left, Vector3 contact, float weight) {
+        (var aimed, float roll) = ArmReach.Reaching(pose, contact, Transform3D.Identity,
+            left, weight, elbowToward: new Vector3(left ? .55f : -.55f, -.18f, -.8f));
+        return left ? aimed with { ArmRollL = roll } : aimed with { ArmRollR = roll };
+    }
+
+    private static ActorAnimation.LegAngles BridgeLeg(float hips, Vector2 foot) {
+        float down = Math.Max(.17f, hips - ActorAnimation.Sole - foot.Y);
+        float thigh = ActorAnimation.Thigh, shin = ActorAnimation.Shin;
+        float reach = Math.Clamp(new Vector2(foot.X, down).Length(), .03f, thigh + shin - .0001f);
+        float knee = MathF.PI - MathF.Acos(Math.Clamp((thigh * thigh + shin * shin - reach * reach) / (2 * thigh * shin), -1, 1));
+        float swing = MathF.Atan2(foot.X, down) + MathF.Acos(Math.Clamp((thigh * thigh + reach * reach - shin * shin) / (2 * thigh * reach), -1, 1));
+        return new ActorAnimation.LegAngles(Mathf.RadToDeg(swing), Mathf.RadToDeg(knee), Mathf.RadToDeg(swing - knee));
+    }
+
+    /// <summary>Forward reach and lift, with the planted contact stationary until it lifts.</summary>
+    private static Vector2 Step(float distance, float stride, float offset, float lift) {
+        float phase = Mathf.PosMod(distance / stride + offset, 1);
+        float half = stride * Stance / 2;
+        if (phase < Stance) return new Vector2(half - phase * stride, 0);
+        float swing = (phase - Stance) / (1 - Stance);
+        return new Vector2(Mathf.Lerp(-half, half, Mathf.SmoothStep(0, 1, swing)), lift * Mathf.Sin(Mathf.Pi * swing));
+    }
+}
