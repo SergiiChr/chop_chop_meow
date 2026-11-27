@@ -32,6 +32,12 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     /// <summary>Sets up the scene the flags ask for; --zoom then overrides its camera zoom, for looking closely at a model.</summary>
     public void Run() {
         if (Launch.Value("--straw-bed") is string bedPose) { StrawBedScene(bedPose); return; }
+        if (Launch.Has("--cave-approach")) {
+            panel.Close();
+            ui.Hide();
+            view.AddChild(new CaveApproachReview(world, view) { ProcessPriority = -10 });
+            return;
+        }
         if (Launch.Has("--cave-map")) { CaveMapReview(); return; }
         if (Launch.Has("--cave-remains")) { CaveRemainsReview(); return; }
         Place();

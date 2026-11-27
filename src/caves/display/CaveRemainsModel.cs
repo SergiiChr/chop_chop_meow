@@ -3,11 +3,11 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>The skeleton, loose bones or skull resting on a cave floor, each in one coloured mesh.</summary>
+/// <summary>The posed skeletons, loose bones and skull resting on a cave floor, each in one coloured mesh.</summary>
 internal static class CaveRemainsModel {
     private static readonly Color Bone = new("c7b89a"), Joint = new("a99a7c"), Teeth = new("e1d1b2"), Hollow = new("342b23");
     private static readonly StandardMaterial3D Material = ModelKit.Vertex(Surface.Flat, .91f);
-    private static readonly ArrayMesh?[] Meshes = new ArrayMesh[3];
+    private static readonly ArrayMesh?[] Meshes = new ArrayMesh[4];
 
     public static Node3D Build(CaveRemains remains) {
         var model = new Node3D { Name = remains.ToString() };
@@ -20,6 +20,7 @@ internal static class CaveRemainsModel {
         mesh.Begin(Mesh.PrimitiveType.Triangles);
         switch (remains) {
             case CaveRemains.Skeleton: Skeleton(mesh); break;
+            case CaveRemains.CurledSkeleton: CurledSkeleton(mesh); break;
             case CaveRemains.Bones: Bones(mesh); break;
             case CaveRemains.Skull: Skull(mesh, new Transform3D(Basis.Identity, Vector3.Zero)); break;
         }
@@ -63,12 +64,61 @@ internal static class CaveRemainsModel {
         Stem(mesh, new Vector3(0, .183f, -.355f), new Vector3(0, .183f, -.08f), .015f);
     }
 
+    private static void CurledSkeleton(SurfaceTool mesh) {
+        Vector3[] spine = [
+            new(.006f, .103f, .265f), new(-.06f, .109f, .233f), new(-.119f, .119f, .19f),
+            new(-.173f, .129f, .136f), new(-.207f, .137f, .076f), new(-.219f, .139f, .009f),
+            new(-.211f, .139f, -.057f), new(-.188f, .137f, -.117f), new(-.148f, .134f, -.171f),
+            new(-.093f, .124f, -.217f), new(-.043f, .112f, -.256f),
+        ];
+        for (int i = 0; i < spine.Length; i++)
+            Oval(mesh, spine[i], new Vector3(.031f, .027f, .038f), i % 2 == 0 ? Joint : Bone);
+        var skull = new Basis(Vector3.Up, .92f) * new Basis(Vector3.Back, Mathf.Pi / 2);
+        Skull(mesh, new Transform3D(skull, new Vector3(.114f, .089f, -.399f)));
+        Stem(mesh, spine[^1], new Vector3(.012f, .103f, -.298f), .022f);
+
+        // In a side-lying body the breastbone stays above the floor while the lower ribs take weight.
+        for (int i = 0; i < 6; i++) {
+            var back = spine[i + 3];
+            float width = .19f + .025f * Mathf.Sin(i * Mathf.Pi / 5);
+            for (int side = -1; side <= 1; side += 2) {
+                Tube(mesh, [back, back + new Vector3(width * .31f, side * .099f, .011f),
+                    back + new Vector3(width * .76f, side * .087f, .028f), back + new Vector3(width, 0, .045f)],
+                    [.015f, .013f, .011f, .008f], Bone);
+            }
+        }
+        Stem(mesh, new Vector3(.025f, .134f, -.135f), new Vector3(.034f, .138f, .039f), .016f);
+
+        Oval(mesh, new Vector3(-.007f, .067f, .264f), new Vector3(.080f, .056f, .072f), Bone);
+        Oval(mesh, new Vector3(.023f, .155f, .251f), new Vector3(.078f, .044f, .064f), Joint);
+        // The higher leg and arm are offset from the lower ones so both folded outlines are visible.
+        FoldLeg(new Vector3(.023f, .065f, .272f), new Vector3(.278f, .044f, .015f), new Vector3(.215f, .036f, .341f));
+        FoldLeg(new Vector3(.050f, .162f, .259f), new Vector3(.319f, .127f, -.016f), new Vector3(.271f, .124f, .299f));
+        FoldArm(new Vector3(-.094f, .092f, -.163f), new Vector3(.131f, .040f, .012f), new Vector3(.176f, .043f, -.223f));
+        FoldArm(new Vector3(-.090f, .214f, -.167f), new Vector3(.133f, .202f, .012f), new Vector3(.199f, .138f, -.216f));
+
+        void FoldLeg(Vector3 hip, Vector3 knee, Vector3 ankle) {
+            Stem(mesh, hip, knee, .037f);
+            Oval(mesh, knee, new Vector3(.035f, .039f, .031f), Joint);
+            Stem(mesh, knee, ankle, .026f);
+            Stem(mesh, knee - Vector3.Right * .031f, ankle - Vector3.Right * .024f, .014f);
+            Oval(mesh, ankle + new Vector3(-.049f, 0, .019f), new Vector3(.068f, .020f, .029f), Joint);
+        }
+        void FoldArm(Vector3 shoulder, Vector3 elbow, Vector3 wrist) {
+            Stem(mesh, shoulder, elbow, .025f);
+            Stem(mesh, elbow, wrist, .017f);
+            Stem(mesh, elbow + Vector3.Right * .023f, wrist + Vector3.Right * .017f, .013f);
+            Oval(mesh, wrist + new Vector3(-.011f, 0, -.035f), new Vector3(.029f, .014f, .047f), Joint);
+        }
+    }
+
     private static void Bones(SurfaceTool mesh) {
-        Stem(mesh, new Vector3(-.30f, .036f, -.073f), new Vector3(.10f, .035f, .078f), .032f);
-        Stem(mesh, new Vector3(-.041f, .075f, -.170f), new Vector3(.275f, .028f, .102f), .025f);
-        Stem(mesh, new Vector3(.142f, .028f, -.184f), new Vector3(.275f, .029f, -.073f), .022f);
-        Stem(mesh, new Vector3(-.23f, .025f, .174f), new Vector3(-.075f, .025f, .216f), .018f);
-        Oval(mesh, new Vector3(.131f, .026f, .187f), new Vector3(.037f, .022f, .029f), Joint);
+        Stem(mesh, new Vector3(-.30f, .036f, -.073f), new Vector3(.13f, .035f, .087f), .032f);
+        Stem(mesh, new Vector3(-.19f, .029f, .112f), new Vector3(.26f, .027f, .188f), .025f);
+        // A third shaft crosses the two on the floor, resting on them instead of lining up beside them.
+        Stem(mesh, new Vector3(-.016f, .079f, -.164f), new Vector3(.061f, .063f, .235f), .024f);
+        Stem(mesh, new Vector3(.143f, .028f, -.184f), new Vector3(.275f, .029f, -.073f), .022f);
+        Oval(mesh, new Vector3(-.196f, .026f, -.168f), new Vector3(.037f, .022f, .029f), Joint);
     }
 
     private static void Skull(SurfaceTool mesh, Transform3D place) {

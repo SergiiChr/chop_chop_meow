@@ -61,6 +61,8 @@ public partial class WorldView : Node3D {
     public float CameraTurn;
     /// <summary>A spot the camera keeps on in place of the player, for a review scene whose subject is away from them.</summary>
     public Vector2? CameraOn;
+    internal float ReviewCameraLift;
+    internal bool ReviewPlayerHidden;
     public float? CameraPitch;
     private Camera3D camera = null!;
     private readonly FirstPersonCamera firstPerson = new();
@@ -383,7 +385,7 @@ public partial class WorldView : Node3D {
         float turn = AnimationReview && WaterReview != null ? CameraTurn - ReviewTurn : CameraTurn;
         var back = new Vector3(across, MathF.Sin(pitch), across).Rotated(Vector3.Up, Mathf.DegToRad(turn));
         var target = AnimationReview ? ReviewCenter + To3(reviewActor.Position, WaterReview != null ? reviewActor.Lift : 0)
-            : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? World.Player);
+            : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? World.Player, ReviewCameraLift);
         camera.Basis = Basis.LookingAt(-back, Vector3.Up);
         camera.Position = target + back * (EnvironmentReview ? EnvironmentCameraDistance : 60);
         if (EnvironmentReview && EnvironmentCameraDistance > 60) sun.DirectionalShadowMaxDistance = EnvironmentCameraDistance + 40;
@@ -752,7 +754,7 @@ public partial class WorldView : Node3D {
             PosePlayer(playerRig, player, World.Me, ref playerArmPull, downedFor, Grade(tool, StationHammer(tool, worked, World.Me) ?? SelectedTool, World.S.Backpack), torch, door, dt);
         if (SwingsSlottedHammer(tool, worked, World.Me)) swung.Add(worked!.Id);
         Torch(playerRig, player, World.TorchLit, World.TorchFlare, null);
-        playerRig.Root.Visible = (!World.Dead || World.Mauled) && World.Sheltered == 0;
+        playerRig.Root.Visible = !ReviewPlayerHidden && (!World.Dead || World.Mauled) && World.Sheltered == 0;
         Work(player, subject, playerRig);
         Groan(World.Me, null);
         UpdateOthers(dt);

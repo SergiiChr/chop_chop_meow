@@ -66,6 +66,17 @@ internal static class CaveReviewSet {
         }
     }
 
+    public static void OverworldMouth(Node3D root) {
+        var stone = Stone("6a6554");
+        Mouth(root);
+        // Side slabs carry the lintel back into the cliff. The dark recess closes the view behind it.
+        Sphere(root, .61f, new Vector3(-.96f, .50f, 1.25f), stone, new Vector3(.78f, 1.32f, 1.74f), 9);
+        Sphere(root, .62f, new Vector3(.99f, .48f, 1.32f), stone, new Vector3(.87f, 1.31f, 1.88f), 8);
+        Sphere(root, .72f, new Vector3(-.18f, 1.31f, 1.26f), stone, new Vector3(1.76f, .66f, 1.67f), 8);
+        Sphere(root, .67f, new Vector3(.07f, 1.11f, 2.21f), stone, new Vector3(1.70f, .88f, 1.46f), 10);
+        Box(root, new Vector3(1.53f, 1.19f, .14f), new Vector3(0, .56f, 1.12f), Mat("151613", .96f));
+    }
+
     private static void Mouth(Node3D root) {
         var stone = Stone("6a6554");
         Sphere(root, .5f, new Vector3(-.92f, .52f, -.025f), stone, new Vector3(.72f, 1.45f, .60f), 9);

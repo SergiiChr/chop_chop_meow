@@ -6,12 +6,13 @@ namespace ChopChopMeow;
 /// <summary>Walk, bent-over steps and crawling, staged from distance for the cave review.</summary>
 internal static class CaveReviewMotion {
     private const float WalkStride = 1.02f, CrawlStride = .39f, Stance = .63f;
+    public const float EntrySpeed = .90f;
     private const float WalkHips = .772f, BentHips = .578f;
 
     public static (float Place, float Bend, float Crawl) At(string scene, float t) {
         if (scene == "entry") {
-            float place = Math.Min(2.1f, -2.65f + t * .90f);
-            return (place, Mathf.SmoothStep(-1.58f, -.66f, place), 0);
+            float place = Math.Min(2.1f, -2.65f + t * EntrySpeed);
+            return (place, EntryBend(place), 0);
         }
         float travel = t <= 4.2f ? t * 1.13f : 4.2f * 1.13f + (t - 4.2f) * .58f;
         float at = Math.Min(8.4f, .77f + travel);
@@ -19,6 +20,9 @@ internal static class CaveReviewMotion {
         float bend = Math.Max(1 - Mathf.SmoothStep(2.65f, 3.48f, at), Mathf.SmoothStep(4.24f, 4.98f, at));
         return (at, bend, crawl);
     }
+
+    public static float EntryBend(float z) => Mathf.SmoothStep(-1.58f, -.66f, z);
+    public static float EntryCamera(float z) => Mathf.Lerp(-.65f, z + .44f, Mathf.SmoothStep(-1.3f, 1.5f, z));
 
     public static void Show(ActorRig rig, float z, float bend, float crawl, bool torch) {
         var left = Step(z, WalkStride, 0, .105f);

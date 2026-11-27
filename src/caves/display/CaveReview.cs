@@ -72,8 +72,13 @@ internal sealed partial class CaveReview(string scene, GameData data) : Node3D {
 
     private void DrawFrame() {
         if (actor is not { } player) {
-            var target = scene == "skeleton" ? new Vector3(.05f, .29f, .84f) : new Vector3(.11f, .24f, .91f);
-            PointCamera(target, new Vector3(3.4f, 3.8f, -2.65f), scene == "skeleton" ? 2.65f : 1.86f);
+            var target = scene switch {
+                "skeleton" => new Vector3(.05f, .29f, .84f),
+                "diary" => new Vector3(.025f, .15f, 1.01f),
+                _ => new Vector3(.11f, .24f, .91f),
+            };
+            float size = scene == "skeleton" ? 2.65f : scene == "diary" ? 1.51f : 1.86f;
+            PointCamera(target, new Vector3(3.4f, 3.8f, -2.65f), size);
             return;
         }
         var (z, bend, crawl) = CaveReviewMotion.At(scene, Math.Max(0, time - Warmup));
@@ -83,7 +88,7 @@ internal sealed partial class CaveReview(string scene, GameData data) : Node3D {
         travellingLight.Position = new Vector3(.92f, 1.18f - crawl * .47f, z + .27f);
         travellingLight.LightEnergy = entry ? .79f : 2.0f;
         if (entry) {
-            PointCamera(new Vector3(0, .53f, Mathf.Lerp(-.65f, z + .44f, Mathf.SmoothStep(-1.3f, 1.5f, z))),
+            PointCamera(new Vector3(0, .53f, CaveReviewMotion.EntryCamera(z)),
                 new Vector3(5.1f, 3.1f, -3.7f), 3.45f);
             action.Text = bend > .78f ? "Bent-over entrance" : "Approach to X1";
         } else {
@@ -109,7 +114,8 @@ internal sealed partial class CaveReview(string scene, GameData data) : Node3D {
         switch (scene) {
             case "skeleton":
             case "diary":
-                Place(WorldModels.BuildCaveRemains(CaveRemains.Skeleton), new Vector3(-.16f, 0, 1.06f),
+                var remains = scene == "diary" ? CaveRemains.CurledSkeleton : CaveRemains.Skeleton;
+                Place(WorldModels.BuildCaveRemains(remains), new Vector3(-.16f, 0, 1.06f),
                     Basis.FromEuler(new Vector3(0, -.25f, 0)));
                 if (scene == "diary") Place(Diary(), new Vector3(.36f, 0, .95f),
                     Basis.FromEuler(new Vector3(0, -.37f, 0)));
