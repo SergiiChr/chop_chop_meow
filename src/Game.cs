@@ -75,10 +75,11 @@ public partial class Game : Node, IGameFlow {
             GD.Print(OS.IsDebugBuild() ? "Build: debug, from the project folder" : "Build: optimized release export");
             data = GameData.Create();
             if (Launch.Has("--server")) { Server.Run(this, data); return; }
-            if (Launch.Has("--showcase") && Launch.Value("--cave-review") is string cave) {
+            string? cave = Launch.Value("--cave-review"), dragKeys = Launch.Value("--cave-drag-keyframes");
+            if (Launch.Has("--showcase") && (cave != null || dragKeys != null)) {
                 Settings.ApplyResolution(GetWindow(), Launch.Size("--resolution") ?? Settings.DesignSize, false);
                 Settings.ApplyAntiAliasing(GetViewport(), Settings.AntiAliasing);
-                AddChild(new CaveReview(cave, data));
+                AddChild(dragKeys != null ? new CaveDragKeyframes(dragKeys) : new CaveReview(cave!, data));
                 return;
             }
             // A check run that stopped half way leaves its settings and saves behind; they go before anything here reads them.

@@ -68,7 +68,8 @@ Play accepts Godot arguments after `--`:
 | `--showcase --cave-map` | Show the underground layer near the cave entrance |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--showcase --cave-review entry` | Staged cave review: `entry`, `heights`, `torch-burn`, `skeleton`, `pickaxe`, `torch` or `diary` |
-| `--showcase --cave-den 2` | Play a den encounter with the normal HUD. W approaches, S backs away, and Space kicks. Add `--cave-den-torch` to start with a lit torch |
+| `--showcase --cave-drag-keyframes /absolute/folder` | Save six drag reference poses under review lights. Set `--camera-pitch` for a second look at the contacts |
+| `--showcase --cave-den 2` | Play a den encounter from overhead with the normal HUD. W approaches, S backs away, and Space kicks. The tunnel is dark. Add `--cave-den-torch` to start with a lit torch |
 | `--showcase --cave-approach --hide-ui` | Stage the walk up to X1, an opening cut into the overworld cliff, before the cave cutaway |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |

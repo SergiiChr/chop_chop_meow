@@ -357,6 +357,16 @@ public partial class Sounds : Node {
     }
 
     private bool silenced;
+    private CaveTorchAudio? caveTorchAudio;
+
+    internal void PlayCaveTorchBurn() {
+        if (silenced) return;
+        if (caveTorchAudio == null) {
+            caveTorchAudio = new CaveTorchAudio();
+            AddChild(caveTorchAudio);
+        }
+        caveTorchAudio.PlayHit();
+    }
 
     /// <summary>
     /// Stops every sound, music included, for good ahead of quitting.
@@ -364,6 +374,7 @@ public partial class Sounds : Node {
     /// </summary>
     public void StopAll() {
         silenced = true;
+        caveTorchAudio?.StopAudio();
         ProcessMode = ProcessModeEnum.Disabled;
         foreach (var player in GetChildren().OfType<AudioStreamPlayer>()) player.Stop();
         foreach (var player in placedVoices) player.Stop();

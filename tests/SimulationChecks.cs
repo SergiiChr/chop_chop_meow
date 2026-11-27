@@ -10,6 +10,7 @@ public static class SimulationChecks {
         CaveRemainsModelChecks.Run();
         CaveMouthChecks.Run();
         CaveDenEncounterChecks.Run(data);
+        CaveCrawlPoseChecks.Run();
         SteelPipeChecks.Run(data);
         SteelPipeModelChecks.Run();
         WaterPumpModelChecks.Run();

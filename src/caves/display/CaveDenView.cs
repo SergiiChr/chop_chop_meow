@@ -4,15 +4,14 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>Shows only the den passage, with a second camera at the player's feet when a wolf comes out.</summary>
-internal sealed partial class CaveDenView(World world) : CanvasLayer {
+internal sealed partial class CaveDenView(World world, Sounds sounds) : CanvasLayer {
     private readonly ActorRig actor = new(ActorSkin.Player);
-    private readonly WolfModel wolf = new(), leftWolf = new(), rightWolf = new();
+    private readonly WolfModel wolf = new(eyeShine: false), leftWolf = new(eyeShine: false), rightWolf = new(eyeShine: false);
+    private static readonly Vector3 CameraOffset = new(4.8f, 8.0f, -2.6f);
     private Camera3D mainCamera = null!, wolfCamera = null!;
     private PanelContainer pip = null!;
     private SubViewport wolfView = null!;
-    private OmniLight3D light = null!;
     private float clock, lastWolf, turn;
-    private CaveTorchAudio? torchAudio;
     private int torchBurns;
     private bool wolfWasVisible;
 
@@ -28,12 +27,16 @@ internal sealed partial class CaveDenView(World world) : CanvasLayer {
         worldRoot.AddChild(new WorldEnvironment {
             Environment = new Godot.Environment {
                 BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = new Color("0e100f"),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color("c3b9aa"),
-                AmbientLightEnergy = .38f,
+                BackgroundColor = Colors.Black,
+                AmbientLightSource = Godot.Environment.AmbientSource.Disabled,
+                ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
+                SsilEnabled = true,
                 SsaoEnabled = true,
-                SsaoIntensity = 1.65f
+                SsaoIntensity = 3,
+                SsaoLightAffect = .4f,
+                TonemapMode = Godot.Environment.ToneMapper.Agx,
+                TonemapAgxContrast = 1.25f,
+                TonemapExposure = 1.2f,
             }
         });
         CaveReviewSet.Tunnel(worldRoot, entrance: false, chamber: false, den: true);
@@ -41,22 +44,10 @@ internal sealed partial class CaveDenView(World world) : CanvasLayer {
         worldRoot.AddChild(wolf.Root);
         worldRoot.AddChild(leftWolf.Root);
         worldRoot.AddChild(rightWolf.Root);
-        light = new OmniLight3D {
-            LightColor = new Color("eac9a7"),
-            LightEnergy = 1.6f,
-            OmniRange = 5.4f,
-            ShadowEnabled = true,
-            OmniAttenuation = 1.25f
-        };
-        worldRoot.AddChild(light);
         mainCamera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Near = .10f, Far = 25 };
         worldRoot.AddChild(mainCamera);
         mainCamera.MakeCurrent();
         MakeWolfView(tunnel);
-        if (world.TorchLit) {
-            torchAudio = new CaveTorchAudio();
-            AddChild(torchAudio);
-        }
         if (world.CaveDen is { } den) Draw(den, 1 / 60f);
     }
 
@@ -97,24 +88,22 @@ internal sealed partial class CaveDenView(World world) : CanvasLayer {
         turn = Mathf.MoveToward(turn, den.FacingInward ? 0 : Mathf.Pi, dt * 9);
         if (den.TorchBurns != torchBurns) {
             torchBurns = den.TorchBurns;
-            torchAudio?.PlayHit();
+            sounds.PlayCaveTorchBurn();
         }
-        if (dragging) Dragged(z, kick, den.Stage == CaveDenStage.Feeding);
+        bool lit = world.TorchLit;
+        if (dragging) Dragged(z, kick, den.Stage == CaveDenStage.Feeding, lit);
         else {
             actor.Root.Basis = new Basis(Vector3.Up, turn);
             float recoil = 1 - Mathf.SmoothStep(.035f, .29f, den.BurnAge);
-            bool lit = world.TorchLit;
             CaveReviewMotion.Show(actor, z, crawl, crawl, lit, recoil, kick);
-            actor.TorchLight.LightEnergy = lit ? 1.12f + .39f * recoil + .11f * Mathf.Sin(clock * 38) : 0;
-            actor.Flame.Scale = Vector3.One * (1 + .19f * recoil + .048f * Mathf.Sin(clock * 41));
         }
 
+        actor.LightTorch(lit, clock, world.TorchFlare, darkness: 1);
         DrawWolf(den, dt);
-        light.Position = new Vector3(.55f, 1.23f - .30f * crawl, z + .12f);
         float center = Math.Min(z + (den.WolfVisible ? .54f : .71f), 9.55f);
         var target = new Vector3(0, .59f - .12f * crawl, center);
         mainCamera.Size = den.Stage == CaveDenStage.Feeding ? 3.8f : 3.55f;
-        mainCamera.Position = target + new Vector3(5.1f, 2.65f, -2.15f);
+        mainCamera.Position = target + CameraOffset;
         mainCamera.LookAt(target);
 
         bool inset = den.Stage is CaveDenStage.Chase or CaveDenStage.Bite or CaveDenStage.Pull or CaveDenStage.DragIn;
@@ -130,7 +119,7 @@ internal sealed partial class CaveDenView(World world) : CanvasLayer {
         }
     }
 
-    private void Dragged(float z, float kick, bool feeding) {
+    private void Dragged(float z, float kick, bool feeding, bool lit) {
         float strain = feeding ? .16f : Mathf.Sin(clock * 9);
         actor.Root.Position = new Vector3(0, .26f + .013f * strain, z + .15f);
         actor.Root.Basis = new Basis(Vector3.Up, Mathf.Pi) * new Basis(Vector3.Right, 1.48f);
@@ -138,7 +127,8 @@ internal sealed partial class CaveDenView(World world) : CanvasLayer {
             RaiseL: 155 - strain * 16, OutL: 15, ElbowL: 28 + strain * 14,
             RaiseR: 152 + strain * 16, OutR: 19, ElbowR: 30 - strain * 11,
             SwingL: 13 * kick, KneeL: 12 - 10 * kick, SwingR: 2 + strain * 9, KneeR: 7 + 12 * MathF.Abs(strain)),
-            null, false);
+            null, false, lit: lit);
+        if (lit) actor.AimHeldTorch(actor.Root.Basis.Inverse() * new Vector3(.22f, .34f, -.8f));
     }
 
     private void DrawWolf(CaveDenEncounter den, float dt) {

@@ -298,9 +298,24 @@ public sealed class ActorRig {
 
     /// <summary>Points the held shaft from the left fist while keeping the flame upright.</summary>
     internal void AimHeldTorch(Vector3 direction) {
-        var aim = Basis.LookingAt(direction, Vector3.Up, useModelFront: true);
+        var up = Root.Basis.Orthonormalized().Inverse() * Vector3.Up;
+        var aim = Basis.LookingAt(direction, up, useModelFront: true);
         PlaceTorch(new Transform3D(aim, Fist(true)));
-        Flame.Basis = aim.Inverse();
+        Flame.Basis = aim.Inverse() * new Basis(new Quaternion(Vector3.Up, up));
+    }
+
+    /// <summary>The same shadow-casting torch, flicker and swing flare in the open valley and under rock.</summary>
+    internal void LightTorch(bool lit, float elapsed, float flare, float darkness) {
+        Flame.Visible = lit;
+        if (!lit) { TorchLight.LightEnergy = 0; return; }
+        // A slow flicker keeps the torch's shadows from jittering.
+        float slow = elapsed / 3, flicker = MathF.Sin(slow * 13) * .5f + MathF.Sin(slow * 29 + 1) * .5f;
+        float rise = MathF.Sin(slow * 11);
+        flare /= .5f;
+        Flame.Scale = new Vector3(1 + flicker * .1f, .85f + rise * rise * .3f, 1 - flicker * .1f) * (1 + flare * .25f);
+        // A swing fans the flame: the lit circle grows by a fifth and settles back.
+        TorchLight.OmniRange = 5 * (1 + .2f * flare);
+        TorchLight.LightEnergy = (1 + flicker * .25f + flare * .3f) * (.3f + darkness * 1.3f);
     }
 
     private void PlaceTorch(Transform3D fromRoot) {
