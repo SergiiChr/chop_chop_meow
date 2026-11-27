@@ -7,12 +7,21 @@ namespace ChopChopMeow;
 
 /// <summary>Builds the rock shell around the cave layout's walkable floor.</summary>
 internal sealed class CaveCutaway {
-    private const int FloorColumns = 4, WallRows = 4;
-    private const float LipDepth = .16f, WallTopOffset = .065f, MaximumRelief = .26f;
+    private const int FloorColumns = 4, WallRows = 6, CrestRows = 4;
+    private const float MaximumRelief = .68f, WallSegment = .21f;
+    // A small overhang stays within the clearance around the walkable floor.
+    private const float PassageInset = .10f;
+    private static readonly FastNoiseLite StoneShape = new() {
+        Seed = 273,
+        NoiseType = FastNoiseLite.NoiseTypeEnum.Simplex,
+        Frequency = .84f,
+        FractalOctaves = 2,
+        FractalGain = .31f,
+    };
     private static readonly Vector3 CutawayProfile = new(-.045f, .47f, .11f);
     private static readonly Vector2 OverheadAngles = new(.46f, .67f);
     private static readonly StandardMaterial3D Rock = Scanned(Scan.CaveRock, .94f);
-    private static readonly ShaderMaterial WallRock = MakeWallRock();
+    private static readonly ShaderMaterial WallRock = MakeRock(floor: false), FloorRock = MakeRock(floor: true);
     private static readonly Color FloorColor = new("f2eee6"), WallColor = new("e9e5de"), LipColor = new("f5f2ed");
     private readonly List<RockPiece> walls = [];
     private Vector2 cameraSide;
@@ -27,7 +36,7 @@ internal sealed class CaveCutaway {
         public Vector2 Outward => -Inward / Math.Max(.50f, Inward.Dot(Before == Vector2.Zero ? After : Before));
     }
 
-    private readonly record struct Point(Vector3 At, Vector2 Uv, Color Cut = default, bool OnLip = false) {
+    private readonly record struct Point(Vector3 At, Color Cut = default) {
         public Vector3 InView(Vector2 cameraSide, float overhead) {
             float facing = new Vector2(Cut.R, Cut.G).Dot(cameraSide);
             float backWall = Mathf.SmoothStep(CutawayProfile.X, CutawayProfile.Y, facing);
@@ -64,15 +73,21 @@ internal sealed class CaveCutaway {
         WallRock.GetRid();
         mesh.SetCustomFormat(0, SurfaceTool.CustomFormat.RgbaFloat);
         var corner = new Corner(Vector2.Down, Vector2.Down);
-        var left = WallPoint(Vector3.Zero, corner, 0, 1, 1);
-        var right = WallPoint(Vector3.Right, corner, 1, 1, 1);
-        Quad(mesh, WallPoint(Vector3.Zero, corner, 0, 1, 0), left, right,
-            WallPoint(Vector3.Right, corner, 1, 1, 0), Vector3.Back, WallColor);
+        var left = WallPoint(Vector3.Zero, corner, 1, 1);
+        var right = WallPoint(Vector3.Right, corner, 1, 1);
+        Quad(mesh, WallPoint(Vector3.Zero, corner, 1, 0), left, right,
+            WallPoint(Vector3.Right, corner, 1, 0), Vector3.Back, WallColor);
+        mesh.GenerateNormals();
         Commit(stage, mesh);
+        using var floor = Begin(FloorRock);
+        Quad(floor, Ground(Vector2.Zero, 0), Ground(Vector2.Right, 0), Ground(Vector2.One, 0),
+            Ground(Vector2.Down, 0), Vector3.Up, FloorColor);
+        Commit(stage, floor);
     }
 
     public static CaveCutaway Build(CaveLayout layout, Node3D root, Node3D[] passages, Node3D[] junctions) {
         Rock.GetRid();
+        FloorRock.GetRid();
         WallRock.GetRid();
         var cutaway = new CaveCutaway();
         var corners = new Dictionary<Vector2, Corner>();
@@ -101,13 +116,12 @@ internal sealed class CaveCutaway {
             passageWalls[i] = edges.ToArray();
         }
         LimitWallDepth(corners, passageWalls, junctionWalls);
-        var wallUv = WallUv(passageWalls, junctionWalls);
         for (int i = 0; i < junctions.Length; i++) {
             var surface = Child(root);
             junctions[i] = surface;
             float y = layout.Nodes[i].Y;
-            JunctionFloor(surface, layout.Geometry.Boundary(i), ValleyCaves.Ground(layout.Nodes[i]), y);
-            cutaway.BuildWall(surface, junctionWalls[i], corners, wallUv, y);
+            JunctionFloor(surface, layout.Geometry.Boundary(i), y);
+            cutaway.BuildWall(surface, junctionWalls[i], corners, y);
         }
         for (int i = 0; i < passages.Length; i++) {
             var surface = Child(root);
@@ -116,15 +130,24 @@ internal sealed class CaveCutaway {
             var sections = layout.Geometry.Sections(i);
             PassageFloor(surface, sections, y);
             LooseRock(surface, sections, i, y);
-            cutaway.BuildWall(surface, passageWalls[i], corners, wallUv, y);
+            cutaway.BuildWall(surface, passageWalls[i], corners, y);
         }
         return cutaway;
 
         void Add(List<WallEdge> edges, WallEdge edge) {
-            if (edge.From.DistanceSquaredTo(edge.To) < .00000001f) return;
-            edges.Add(edge);
-            corners[edge.From] = corners.GetValueOrDefault(edge.From) with { After = edge.Inward };
-            corners[edge.To] = corners.GetValueOrDefault(edge.To) with { Before = edge.Inward };
+            float length = edge.From.DistanceTo(edge.To);
+            if (length < .0001f) return;
+            int pieces = Mathf.CeilToInt(length / WallSegment);
+            var last = edge.From;
+            for (int i = 1; i <= pieces; i++) {
+                var next = i == pieces ? edge.To : edge.From.Lerp(edge.To, i / (float)pieces);
+                var part = new WallEdge(last, next, Mathf.Lerp(edge.FromHeight, edge.ToHeight, (i - 1f) / pieces),
+                    i == pieces ? edge.ToHeight : Mathf.Lerp(edge.FromHeight, edge.ToHeight, i / (float)pieces));
+                edges.Add(part);
+                corners[last] = corners.GetValueOrDefault(last) with { After = edge.Inward };
+                corners[next] = corners.GetValueOrDefault(next) with { Before = edge.Inward };
+                last = next;
+            }
         }
     }
 
@@ -154,34 +177,39 @@ internal sealed class CaveCutaway {
         return surface;
     }
 
-    private static ShaderMaterial MakeWallRock() {
-        var wall = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/environment/cave/cave_wall.gdshader") };
-        wall.SetShaderParameter("rock_albedo", ScanMap(Scan.CaveRock, "albedo"));
-        wall.SetShaderParameter("rock_normal", ScanMap(Scan.CaveRock, "bump"));
-        wall.SetShaderParameter("rock_height", ScanMap(Scan.CaveRock, "height"));
-        wall.SetShaderParameter("scan_tile", ScanTile);
-        wall.SetShaderParameter("scan_relief", ScanRelief);
-        wall.SetShaderParameter("cutaway_profile", CutawayProfile);
-        wall.SetShaderParameter("overhead_angles", OverheadAngles);
-        return wall;
+    private static ShaderMaterial MakeRock(bool floor) {
+        var rock = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/environment/cave/cave_rock.gdshader") };
+        rock.SetShaderParameter("rock_albedo", ScanMap(Scan.CaveRock, "albedo"));
+        rock.SetShaderParameter("rock_normal", ScanMap(Scan.CaveRock, "bump"));
+        rock.SetShaderParameter("rock_height", ScanMap(Scan.CaveRock, "height"));
+        rock.SetShaderParameter("scan_tile", floor ? 1.05f : ScanTile);
+        rock.SetShaderParameter("scan_relief", floor ? .031f : ScanRelief);
+        rock.SetShaderParameter("level_floor", floor);
+        rock.SetShaderParameter("cutaway_profile", CutawayProfile);
+        rock.SetShaderParameter("overhead_angles", OverheadAngles);
+        return rock;
     }
 
-    private static void JunctionFloor(Node3D surface, ReadOnlySpan<CaveBoundaryEdge> boundary, Vector2 at, float y) {
-        using var mesh = Begin(Rock);
-        var center = Ground(at, y);
+    private static void JunctionFloor(Node3D surface, ReadOnlySpan<CaveBoundaryEdge> boundary, float y) {
+        var outline = new List<Vector2>(boundary.Length + 4 * FloorColumns);
         foreach (var edge in boundary) {
             int columns = edge.Passage < 0 ? 1 : FloorColumns;
-            for (int column = 0; column < columns; column++) {
-                var a = Ground(edge.From.Lerp(edge.To, column / (float)columns), y);
-                var b = Ground(edge.From.Lerp(edge.To, (column + 1) / (float)columns), y);
-                Triangle(mesh, center, a, b, Vector3.Up, FloorColor);
+            for (int i = 0; i < columns; i++) {
+                var at = edge.From.Lerp(edge.To, i / (float)columns);
+                if (outline.Count == 0 || outline[^1].DistanceSquaredTo(at) > .00000001f) outline.Add(at);
             }
+        }
+        int[] triangles = Geometry2D.TriangulatePolygon(outline.ToArray());
+        using var mesh = Begin(FloorRock);
+        for (int i = 0; i < triangles.Length; i += 3) {
+            Triangle(mesh, Ground(outline[triangles[i]], y), Ground(outline[triangles[i + 1]], y),
+                Ground(outline[triangles[i + 2]], y), Vector3.Up, FloorColor);
         }
         Commit(surface, mesh);
     }
 
     private static void PassageFloor(Node3D surface, ReadOnlySpan<CaveSection> sections, float y) {
-        using var mesh = Begin(Rock);
+        using var mesh = Begin(FloorRock);
         for (int row = 1; row < sections.Length; row++) {
             var prev = sections[row - 1];
             var next = sections[row];
@@ -241,6 +269,22 @@ internal sealed class CaveCutaway {
             corners[at] = corner with { Clearance = clearance };
         }
 
+        // Feather steep changes in rock thickness along the rim without borrowing room from the next passage.
+        for (int pass = 0; pass < 4; pass++) {
+            foreach (var piece in passages) Feather(piece);
+            foreach (var piece in junctions) Feather(piece);
+        }
+
+        void Feather(WallEdge[] edges) {
+            foreach (var edge in edges) {
+                var firstCorner = corners[edge.From];
+                var to = corners[edge.To];
+                float rise = .52f * edge.From.DistanceTo(edge.To);
+                corners[edge.From] = firstCorner with { Clearance = Math.Min(firstCorner.Clearance, to.Clearance + rise) };
+                corners[edge.To] = to with { Clearance = Math.Min(to.Clearance, firstCorner.Clearance + rise) };
+            }
+        }
+
         void Index(WallEdge[] edges) {
             foreach (var edge in edges) {
                 var min = Cell(edge.From.Min(edge.To));
@@ -257,83 +301,77 @@ internal sealed class CaveCutaway {
         static Vector2I Cell(Vector2 at) => new(Mathf.FloorToInt(at.X), Mathf.FloorToInt(at.Y));
     }
 
-    private static Dictionary<Vector2, float> WallUv(WallEdge[][] passages, WallEdge[][] junctions) {
-        var next = new Dictionary<Vector2, Vector2>();
-        var incoming = new HashSet<Vector2>();
-        foreach (var piece in passages) Add(piece);
-        foreach (var piece in junctions) Add(piece);
-        var along = new Dictionary<Vector2, float>();
-        // Start open walls at the mouth, then trace any closed rings. A texture seam stays in one place on each ring.
-        foreach (var from in next.Keys)
-            if (!incoming.Contains(from)) Trace(from);
-        foreach (var from in next.Keys) Trace(from);
-        return along;
-
-        void Add(WallEdge[] edges) {
-            foreach (var edge in edges) {
-                next[edge.From] = edge.To;
-                incoming.Add(edge.To);
-            }
-        }
-
-        void Trace(Vector2 from) {
-            float u = from.X + from.Y;
-            while (along.TryAdd(from, u) && next.TryGetValue(from, out var to)) {
-                u += from.DistanceTo(to);
-                from = to;
-            }
-        }
-    }
-
-    private void BuildWall(Node3D surface, WallEdge[] edges, Dictionary<Vector2, Corner> corners,
-        Dictionary<Vector2, float> along, float y) {
+    private void BuildWall(Node3D surface, WallEdge[] edges, Dictionary<Vector2, Corner> corners, float y) {
         if (edges.Length == 0) return;
         using var mesh = Begin(WallRock);
         mesh.SetCustomFormat(0, SurfaceTool.CustomFormat.RgbaFloat);
-        var faces = new List<RockFace>(edges.Length * 2 * WallRows);
+        var faces = new List<RockFace>(edges.Length * 2 * (WallRows + CrestRows));
         foreach (var edge in edges) {
-            var from = corners[edge.From];
+            var firstCorner = corners[edge.From];
             var to = corners[edge.To];
-            var a = Ground(edge.From, y).At;
-            var b = Ground(edge.To, y).At;
+            var a = At(edge.From) + Vector3.Up * (y - .016f);
+            var b = At(edge.To) + Vector3.Up * (y - .016f);
             var inward = At(edge.Inward);
-            float u = along[edge.From], v = u + edge.From.DistanceTo(edge.To);
-            var lowA = WallPoint(a, from, u, edge.FromHeight, 0);
-            var lowB = WallPoint(b, to, v, edge.ToHeight, 0);
+            var lowA = WallPoint(a, firstCorner, edge.FromHeight, 0);
+            var lowB = WallPoint(b, to, edge.ToHeight, 0);
             for (int row = 1; row <= WallRows; row++) {
                 float t = row / (float)WallRows;
-                var highA = WallPoint(a, from, u, edge.FromHeight, t);
-                var highB = WallPoint(b, to, v, edge.ToHeight, t);
+                var highA = WallPoint(a, firstCorner, edge.FromHeight, t);
+                var highB = WallPoint(b, to, edge.ToHeight, t);
                 Quad(mesh, lowA, highA, highB, lowB, inward, WallColor, faces);
                 lowA = highA;
                 lowB = highB;
             }
-            // The small remaining lip points into the surrounding rock, never across the tunnel opening.
-            Quad(mesh, Lip(lowA), Cap(lowA, from), Cap(lowB, to), Lip(lowB), Vector3.Up, LipColor);
+            var rimA = lowA;
+            var rimB = lowB;
+            for (int row = 1; row <= CrestRows; row++) {
+                float t = row / (float)CrestRows;
+                var highA = CrestPoint(rimA, a, firstCorner, t);
+                var highB = CrestPoint(rimB, b, to, t);
+                Quad(mesh, lowA, highA, highB, lowB, Vector3.Up, row < CrestRows ? WallColor : LipColor, faces);
+                lowA = highA;
+                lowB = highB;
+            }
         }
+        mesh.GenerateNormals();
         var bounds = Commit(surface, mesh);
         walls.Add(new(surface, bounds, faces.ToArray()));
     }
 
-    private static Point WallPoint(Vector3 floor, Corner corner, float u, float height, float t) {
-        float y = t * height;
-        float grain = .023f * Mathf.Sin(floor.X * 12 + floor.Z * 9 + y * 15) + .016f * Mathf.Cos(floor.Z * 7 - y * 6);
-        float relief = Math.Min(corner.Clearance, WallTopOffset * t * t + (.042f + grain) * Mathf.Sin(t * Mathf.Pi));
-        return new(floor + Vector3.Up * y + At(corner.Outward) * relief, new(u, y),
-            new Color(corner.Inward.X, corner.Inward.Y, height, y));
+    private static float RockMass(Corner corner) => Mathf.SmoothStep(.045f, .52f, corner.Clearance);
+
+    private static Point WallPoint(Vector3 floor, Corner corner, float height, float t) {
+        float mass = RockMass(corner);
+        float rise = t * height;
+        float crest = StoneShape.GetNoise2D(floor.X, floor.Z);
+        float ledge = StoneShape.GetNoise3D(floor.X + rise * .56f, rise * 1.3f, floor.Z - rise * .31f);
+        float fracture = StoneShape.GetNoise3D(floor.X * 2.3f, rise * 3.5f, floor.Z * 2.3f);
+        // Narrow tips taper toward the ground. Broad rock can keep its banks and uneven shelves.
+        float crestHeight = Mathf.Lerp(.14f + height * .14f, height * (1 + .14f * crest), mass);
+        float y = t * crestHeight + Mathf.Sin(t * Mathf.Pi) * Mathf.Lerp(0, .075f * ledge + .038f * fracture, mass);
+        float back = .36f * Mathf.Pow(t, 1.4f) + (.12f + .38f * mass) * ledge + .055f * fracture;
+        float reserve = Mathf.Lerp(.025f, .20f, mass) * Mathf.SmoothStep(.50f, 1, t);
+        float relief = Mathf.Clamp(back, -PassageInset * (.45f + .55f * mass), Math.Max(0, corner.Clearance - reserve)) *
+            Mathf.SmoothStep(0, .24f, t);
+        return new(floor + Vector3.Up * y + At(corner.Outward) * relief,
+            Cut: new Color(corner.Inward.X, corner.Inward.Y, crestHeight, y));
     }
 
-    private static Point Cap(Point point, Corner corner) {
-        float depth = Math.Clamp(corner.Clearance - WallTopOffset, 0, LipDepth);
-        return Lip(point with { At = point.At + At(corner.Outward) * depth });
+    private static Point CrestPoint(Point top, Vector3 floor, Corner corner, float t) {
+        var back = At(corner.Outward);
+        float spread = back.LengthSquared();
+        float room = spread < .001f ? 0 : corner.Clearance - (top.At - floor).Dot(back) / spread;
+        float depth = Math.Clamp(room, 0, .51f);
+        float rise = depth * (.62f * Mathf.Sin(t * Mathf.Pi) - .58f * t * t);
+        return top with {
+            At = top.At + back * (depth * t) + Vector3.Up * rise,
+            Cut = top.Cut with { A = top.Cut.A + rise },
+        };
     }
-
-    private static Point Lip(Point point) => point with { Uv = ValleyCaves.Ground(point.At), OnLip = true };
 
     private static Vector3 At(Vector2 ground) => new(ground.X, 0, ground.Y);
 
-    private static Point Ground(Vector2 at, float y) => new(
-        new Vector3(at.X, y + .014f * Mathf.Sin(at.X * 19 + at.Y * 16), at.Y), at);
+    private static Point Ground(Vector2 at, float y) => new(new Vector3(at.X, y, at.Y));
 
     private static SurfaceTool Begin(Material material) {
         var mesh = new SurfaceTool();
@@ -343,7 +381,6 @@ internal sealed class CaveCutaway {
     }
 
     private static Aabb Commit(Node3D node, SurfaceTool mesh) {
-        mesh.GenerateTangents();
         var baked = mesh.Commit();
         node.AddChild(new MeshInstance3D { Mesh = baked });
         return baked.GetAabb();
@@ -369,11 +406,7 @@ internal sealed class CaveCutaway {
             float grain = .039f * Mathf.Sin(at.X * 21 + at.Z * 12 + at.Y * 14)
                 + .03f * Mathf.Cos(at.X * 11 - at.Z * 19);
             mesh.SetColor(grain < 0 ? color.Darkened(-grain) : color.Lightened(grain));
-            mesh.SetUV(point.Uv);
-            if (point.Cut.B > 0) {
-                mesh.SetCustom(0, point.Cut);
-                mesh.SetUV2(point.OnLip ? Vector2.Right : Vector2.Zero);
-            }
+            if (point.Cut.B > 0) mesh.SetCustom(0, point.Cut);
             mesh.AddVertex(at);
         }
     }

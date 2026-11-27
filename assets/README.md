@@ -52,8 +52,10 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/caves/display/CaveMouthShape.cs` — X1 opens through the cliff terrain, with the same jagged rim in the cutaway.
   The cave rock lining stays behind the cliff face.
 - `src/caves/display/CaveCutaway.cs` — the playable cave floor and walls share an outline with underground movement.
+  Rounded stone shoulders divide the fanned approaches, while narrow passages keep their own clearances.
   The wall nearest the overhead camera lowers without a roof crossing the opening.
-  Floor, loose stones and walls use the same cave rock scan and parallax scale.
+  Floor, loose stones and walls use the same cave rock scan.
+  Floor relief is shallower than wall relief, so the open path reads distinctly under a torch.
 - `src/caves/display/CaveReviewSet.cs` — the walls, ceiling and floor of the cutaway passages and chambers.
   The cave rock scan keeps its scale from floor to walls and ceiling, with shallow clusters of small stones on the floor.
 - `src/trees/display/TreePlantingShape.cs` — the dig outline, the Pirate Kit hole scaled to fit the outline, and the planted nub.

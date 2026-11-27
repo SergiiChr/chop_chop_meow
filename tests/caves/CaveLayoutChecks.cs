@@ -56,9 +56,9 @@ public static class CaveLayoutChecks {
         var cave = new CaveLayout(
             [new(-5, -2, 0), new(0, -2, 0), new(0, -2, 5), new(5, -2, 0)],
             [new(0, 1, CaveHeight.FullHeight), new(1, 2, CaveHeight.FullHeight), new(1, 3, CaveHeight.FullHeight)]);
-        var turned = cave.Walk(new CaveLocation(0, 4.65f), new Vector2(0, 1.4f));
+        var turned = cave.Walk(new CaveLocation(0, 4.65f), new Vector2(0, 1.7f));
         var at = cave.Position(turned);
-        Require(turned.Passage == 1 && at.DistanceTo(new(-.35f, -2, 1.4f)) < .001f && cave.Contains(turned),
+        Require(turned.Passage == 1 && at.DistanceTo(new(-.35f, -2, 1.7f)) < .001f && cave.Contains(turned),
             "turning toward an open branch should enter it without snapping onto either passage centre");
     }
 

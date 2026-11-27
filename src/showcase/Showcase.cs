@@ -127,13 +127,20 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             }
             if (best >= 0) PlaceInside(new CaveLocation(best, layout.Length(best) * .5f), -Terrain.Seaward);
         } else if (start == "junction") PlaceInside(layout.AtNode(ValleyCaves.EntryMouth.Inside), -Terrain.Seaward);
-        else if (start == "turn") {
+        else if (start == "fork") {
+            int fork = ValleyCaves.EntryMouth.Inside;
+            for (int i = 0; i < layout.Passages.Length; i++) {
+                if (layout.Passages[i] is not { Height: CaveHeight.FullHeight } passage || passage.Start != fork) continue;
+                PlaceInside(new CaveLocation(i, .12f), layout.Direction(ValleyCaves.EntryPassage));
+                break;
+            }
+        } else if (start == "turn") {
             const int entry = ValleyCaves.EntryPassage;
             var forward = layout.Direction(entry);
             var right = forward.Rotated(Mathf.Pi / 2);
             var besideWall = layout.Walk(new CaveLocation(entry, layout.Length(entry) * .55f), right * 2);
             PlaceInside(layout.Walk(besideWall, -right * .16f), forward.Rotated(.40f));
-        } else if (start != "entrance") throw new ArgumentException("--cave-play needs entrance, crawl, junction or turn.");
+        } else if (start != "entrance") throw new ArgumentException("--cave-play needs entrance, crawl, junction, fork or turn.");
         AimAt(world.Player);
         view.Zoom = 2.2f;
         panel.Close();

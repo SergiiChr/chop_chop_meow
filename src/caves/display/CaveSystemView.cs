@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 
 /// <summary>The overhead cutaway follows the player through the connected passages of the valley.</summary>
 internal sealed partial class CaveSystemView(World world, Sounds sounds) : CanvasLayer {
-    private const float VisibleDistance = 6.75f, FrameSize = 4.2f;
+    private const float VisibleDistance = 6.75f, FrameSize = 4.6f;
     private const float CameraHeight = 8, CameraBehind = 5.657f;
     private static readonly CaveLayout Layout = ValleyCaves.Layout;
     private static readonly (CaveLocation First, CaveLocation Second)[] Crossings = FindCrossings();
@@ -49,8 +49,8 @@ internal sealed partial class CaveSystemView(World world, Sounds sounds) : Canva
                 SsaoIntensity = 3,
                 SsaoLightAffect = .4f,
                 TonemapMode = Godot.Environment.ToneMapper.Agx,
-                TonemapAgxContrast = 1.25f,
-                TonemapExposure = 1.2f,
+                TonemapAgxContrast = 1.02f,
+                TonemapExposure = 1.28f,
             }
         });
         cutaway = CaveCutaway.Build(Layout, root, passages, junctions);
@@ -224,7 +224,8 @@ internal sealed partial class CaveSystemView(World world, Sounds sounds) : Canva
         }
         if (showWolf) DrawWolves(location, pursuit!, pull, dt);
         else HideWolves();
-        var target = visualPosition + Vector3.Up * Mathf.Lerp(.57f, .39f, crawl) + ahead * .46f;
+        float lookAhead = showWolf ? .46f : Mathf.Lerp(.94f, .46f, crawl);
+        var target = visualPosition + Vector3.Up * Mathf.Lerp(.57f, .39f, crawl) + ahead * lookAhead;
         camera.Size = FrameSize / Zoom;
         camera.Position = target + cameraOffset;
         camera.LookAt(target);

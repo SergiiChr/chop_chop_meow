@@ -48,6 +48,7 @@ internal static class ValleyCaves {
 
         int entry = EntryMouth.Inside;
         passages.Add(new CavePassage(Add(Entrance + Inward * Threshold), entry, CaveHeight.BentOver));
+        int toCampfire = passages.Count;
         Track(-1, entry, westSpur, CaveHeight.BentOver);
         Track(-1, westSpur, westSplit, CaveHeight.BentOver);
         Track(-1, westSplit, westLoop, CaveHeight.BentOver);
@@ -63,6 +64,7 @@ internal static class ValleyCaves {
         West(lowerWestLoop, den2, new Vector2(62, 18));
         West(lowerWestLoop, den2, new Vector2(57, 13));
         West(den2, lowerWestSplit, new Vector2(68, 7));
+        int toLowerValley = passages.Count;
         West(entry, lowerWestSplit, new(47, 7), new(63, 4));
         West(lowerWestSplit, den4, new(97, 6), new(119, 12), new(150, 11));
         West(den4, deadEnds[1], new Vector2(179, 13));
@@ -83,7 +85,9 @@ internal static class ValleyCaves {
 
         AroundHead(upperWest, inlandDenBranch, 3, 18);
         AroundHead(diaryBranch, upperEast, 6.5f, 11);
+        int toInland = passages.Count;
         AroundHead(entry, eastNearWall, 10, 5);
+        CaveForks.Shape(nodes, passages, entry, toCampfire, toLowerValley, toInland);
         Layout = new CaveLayout(nodes.ToArray(), passages.ToArray(), [Campfire, Diary, FarSide, den1, den2, den3, den4, den5]);
 
         int Add(Vector2 ground) {

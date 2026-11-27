@@ -179,7 +179,13 @@ public sealed class CaveLayout {
                 return new(at.Passage, Mathf.MoveToward(at.Metres, CentreMetres(goal), metres));
             var path = passages[at.Passage];
             float left = CentreMetres(at), right = lengths[at.Passage] - left;
-            bool start = left + FromNode(path.Start) <= right + FromNode(path.End);
+            float fromStart = FromNode(path.Start), fromEnd = FromNode(path.End);
+            float viaStart = left + fromStart, viaEnd = right + fromEnd;
+            if (!float.IsFinite(Math.Min(viaStart, viaEnd))) return at;
+            // When both costs describe the same route, advance toward the end closer to the goal.
+            const float routeTolerance = .001f;
+            bool start = viaStart < viaEnd - routeTolerance
+                || viaStart <= viaEnd + routeTolerance && fromStart <= fromEnd;
             int node = start ? path.Start : path.End;
             float toEnd = start ? left : right;
             if (metres <= toEnd) {
@@ -199,7 +205,7 @@ public sealed class CaveLayout {
                 var edge = passages[next];
                 if (edge.Start != node && edge.End != node) continue;
                 bool forward = edge.Start == node;
-                if (lengths[next] + FromNode(forward ? edge.End : edge.Start) > closest + .001f) continue;
+                if (lengths[next] + FromNode(forward ? edge.End : edge.Start) > closest + routeTolerance) continue;
                 found = true;
                 at = new(next, forward ? 0 : lengths[next]);
                 break;

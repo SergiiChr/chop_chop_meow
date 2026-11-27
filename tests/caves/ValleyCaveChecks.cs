@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -6,6 +7,8 @@ using static Checks;
 public static class ValleyCaveChecks {
     public static void Run() {
         Test(CheckValleyTunnelsStayBehindTheCliffs);
+        Test(CheckCaveForksHaveDistinctApproaches);
+        Test(CheckX1ForkLetsThePlayerWalkIntoEachPassage);
         Test(CheckAllFiveSurfaceDensLeadToCrawlPassages);
         Test(CheckTheEntrancePassageStaysBentOverToTheCampfire);
         Test(CheckPlayerCanWalkIntoAndBackOutOfX1);
@@ -68,7 +71,8 @@ public static class ValleyCaveChecks {
         Require(world.Health == 95 && world.Goals.Status(GoalId.Lantern) == GoalStatus.Active,
             "crawling with the torch should burn five health in one second and reveal the lantern goal");
         Require(world.CavePursuit is { Stage: CaveDenStage.Approach, WolfVisible: false },
-            "a den six metres away along the cave should growl without showing the wolf yet");
+            $"the den should growl without showing the wolf at {layout.Distance(world.CaveLocation!.Value, den):F2} m " +
+            $"({world.CaveLocation}, stage {world.CavePursuit?.Stage})");
     }
 
     private static void CheckTheCampfireCanBeLitAfterTakingItsPage() {
@@ -129,6 +133,38 @@ public static class ValleyCaveChecks {
                 Require(Terrain.FromMountains(new Vector2(at.X, at.Z)) < 0,
                     $"the tunnel at {at.X:0.0}, {at.Z:0.0} should stay behind the cliff wall");
             }
+        }
+    }
+
+    private static void CheckCaveForksHaveDistinctApproaches() {
+        var layout = ValleyCaves.Layout;
+        for (int node = 0; node < layout.Nodes.Length; node++) {
+            var exits = new List<Vector2>(4);
+            for (int i = 0; i < layout.Passages.Length; i++) {
+                var passage = layout.Passages[i];
+                if (passage.Start == node) exits.Add(layout.Direction(i));
+                else if (passage.End == node) exits.Add(-layout.Direction(i));
+            }
+            if (exits.Count < 3) continue;
+            for (int a = 0; a < exits.Count; a++)
+                for (int b = a + 1; b < exits.Count; b++) {
+                    float gap = Mathf.RadToDeg(Mathf.Abs(exits[a].AngleTo(exits[b])));
+                    Require(gap >= 50, $"fork {node} should leave rock between distinct approaches (angle {gap:F1}°)");
+                }
+        }
+    }
+
+    private static void CheckX1ForkLetsThePlayerWalkIntoEachPassage() {
+        var layout = ValleyCaves.Layout;
+        int node = ValleyCaves.EntryMouth.Inside;
+        var at = layout.AtNode(node);
+        for (int i = 0; i < layout.Passages.Length; i++) {
+            var passage = layout.Passages[i];
+            if (passage.Start != node && passage.End != node) continue;
+            var ahead = layout.Direction(i) * (passage.Start == node ? 1 : -1);
+            var next = layout.Walk(at, ahead * 2.2f);
+            Require(next is { Junction: null } && next.Passage == i,
+                $"the central space at X1 should let the player steer into approach {i}");
         }
     }
 

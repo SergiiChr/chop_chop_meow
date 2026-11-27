@@ -67,7 +67,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --trees`, `--bushes` | Show the three tree species, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den` or `mine` (with `--mine-ore iron`); add `--review-fog` for fog |
 | `--showcase --environment-review map` | Overhead render of the whole valley with caves, the cave entrance and wolf den mouths |
-| `--showcase --cave-play entrance` | Play the surveyed cave from just outside X1, or use `crawl`, `junction` or `turn` to start underground |
+| `--showcase --cave-play entrance` | Play the surveyed cave from just outside X1, or use `crawl`, `junction`, `fork` or `turn` to start underground |
 | `--showcase --cave-map` | Show the underground layer near the cave entrance |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--showcase --cave-review entry` | Staged cave review: `entry`, `heights`, `torch-burn`, `skeleton`, `pickaxe`, `torch` or `diary` |

@@ -1,3 +1,4 @@
+using System;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -6,6 +7,7 @@ public static class CaveMouthChecks {
     public static void Run() {
         Test(CheckTheCaveMouthOpensIntoARecess);
         Test(CheckCaveInteriorsHaveParallax);
+        Test(CheckCaveWallsHaveUnevenStoneShoulders);
         Test(CheckTheCliffItselfFormsTheFaceBesideTheCaveMouth);
     }
 
@@ -38,6 +40,28 @@ public static class CaveMouthChecks {
             var passage = root.GetChild<MeshInstance3D>(0).Mesh;
             Require(CaveModelSteps.HasCaveRockParallax(passage),
                 "the passage walls and floor should use the cave rock height map and texture coordinates");
+        } finally { root.Free(); }
+    }
+
+    private static void CheckCaveWallsHaveUnevenStoneShoulders() {
+        var layout = new CaveLayout([Vector3.Zero, Vector3.Back * 7], [new CavePassage(0, 1, CaveHeight.FullHeight)]);
+        var root = new Node3D();
+        try {
+            var passages = new Node3D[1];
+            var cave = CaveCutaway.Build(layout, root, passages, new Node3D[2]);
+            passages[0].Show();
+            float shallow = float.PositiveInfinity, deep = float.NegativeInfinity;
+            for (int i = 0; i < 17; i++) {
+                float along = 1.5f + i * .25f;
+                var foot = cave.Probe(new Vector3(0, .055f, along), Vector3.Right, 2.5f);
+                var shoulder = cave.Probe(new Vector3(0, 1.10f, along), Vector3.Right, 2.5f);
+                Require(foot.HasValue && shoulder.HasValue, "the shoulder must keep a connected wall above the foot");
+                float depth = shoulder.GetValueOrDefault().X - foot.GetValueOrDefault().X;
+                shallow = Math.Min(shallow, depth);
+                deep = Math.Max(deep, depth);
+            }
+            Require(deep - shallow > .14f && deep > .13f,
+                $"the shoulder must recede and bulge above its foot, not form a flat panel (depths {shallow:F2} to {deep:F2} m)");
         } finally { root.Free(); }
     }
 

@@ -61,7 +61,7 @@ internal sealed class CaveCutawayGeometry {
             float clearance, Opening[] starts, Opening[] ends) {
         var center = ValleyCaves.Ground(layout.Nodes[node]);
         arms.Sort(static (a, b) => a.Angle.CompareTo(b.Angle));
-        float radius = chamber ? 1.62f : .71f;
+        float radius = chamber ? 1.62f : arms.Count >= 3 ? 1.42f : .71f;
         foreach (var arm in arms) radius = Math.Min(radius, arm.Length * .36f);
         var openings = new CaveSection[arms.Count];
         for (int i = 0; i < arms.Count; i++) {
@@ -70,8 +70,9 @@ internal sealed class CaveCutawayGeometry {
             if (arms.Count > 1) {
                 float before = Gap(arms[(i + arms.Count - 1) % arms.Count].Angle, arm.Angle);
                 float after = Gap(arm.Angle, arms[(i + 1) % arms.Count].Angle);
-                leftSpread = Mathf.Tan(Math.Min(1f, before * .47f));
-                rightSpread = Mathf.Tan(Math.Min(1f, after * .47f));
+                float share = arms.Count >= 3 ? .40f : .47f;
+                leftSpread = Mathf.Tan(Math.Min(1f, before * share));
+                rightSpread = Mathf.Tan(Math.Min(1f, after * share));
             }
             float width = chamber ? 1.32f : Width(layout.Passages[arm.Passage].Height);
             float left = Math.Min(width, radius * leftSpread);
@@ -94,14 +95,24 @@ internal sealed class CaveCutawayGeometry {
             var b = openings[next].Left - center;
             float from = a.Angle();
             float arc = Gap(from, b.Angle());
-            int rows = Math.Max(1, Mathf.CeilToInt(arc * Math.Max(a.Length(), b.Length()) / RowLength));
+            bool shoulder = arms.Count >= 3 && arc < 1.1f;
+            float nose = Math.Min(.37f, a.DistanceTo(b) * .67f);
+            var fromControl = a - arms[i].Direction * nose;
+            var toControl = b - arms[next].Direction * nose;
+            float edgeLength = arc * Math.Max(a.Length(), b.Length());
+            int rows = shoulder ? Math.Max(4, Mathf.CeilToInt((edgeLength + nose) / .16f))
+                : Math.Max(1, Mathf.CeilToInt(edgeLength / RowLength));
             var last = opening.Right;
             for (int row = 1; row <= rows; row++) {
                 float t = row / (float)rows;
                 float angle = from + arc * t;
                 float width = Mathf.Lerp(a.Length(), b.Length(), t)
                     + (.063f * Mathf.Sin(angle * 8.7f) - clearance) * Mathf.Sin(t * Mathf.Pi);
-                var point = row == rows ? openings[next].Left : center + Vector2.FromAngle(angle) * width;
+                var shape = shoulder
+                    ? a.BezierInterpolate(fromControl, toControl, b, t)
+                        - (a + b).Normalized() * clearance * Mathf.Sin(t * Mathf.Pi)
+                    : Vector2.FromAngle(angle) * width;
+                var point = row == rows ? openings[next].Left : center + shape;
                 edges.Add(new(last, point, -1, Mathf.Lerp(height, nextHeight, (row - 1f) / rows),
                     Mathf.Lerp(height, nextHeight, t)));
                 last = point;

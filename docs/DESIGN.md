@@ -237,7 +237,7 @@ UI and input:
 | `src/cabins/model/Doorway.cs` | `Doorway`, what a player is doing at a cabin's door |
 | `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
-| `src/caves/ValleyCaves.cs` | Surveyed routes and surface cave mouths in valley coordinates |
+| `src/caves/ValleyCaves.cs`, `src/caves/model/CaveForks.cs` | Surveyed routes, curved fork approaches and surface cave mouths in valley coordinates |
 | `src/caves/model/CaveLayout.cs` | Passage movement and headroom, junctions, and distances along joined tunnels |
 | `src/caves/model/CaveTraversal.cs`, `src/caves/model/CavePursuitState.cs` | Saved player location, torch burns and the wolf that chases through the surveyed cave |
 | `src/caves/model/CaveContent.cs`, `src/caves/display/CaveInteractions.cs` | Cave finds and recovery boxes, the campfire and the far-side dead end |
