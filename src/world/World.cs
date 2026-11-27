@@ -563,6 +563,17 @@ public sealed partial class World {
     public InventoryView Backpack => new(S.Backpack);
     public float Time => S.Time;
     public float Health => S.Health;
+    internal CaveDenEncounter? CaveDen { get; private set; }
+    internal void BeginCaveDenReview(int den, bool torch = false) {
+        CaveDen = new CaveDenEncounter(this, WolfPatrols.Dens[den]);
+        Player = CaveDen.WorldPosition;
+        if (!torch) return;
+        S.Backpack.Add(TorchItem, 1);
+        S.Torch = Data.CampfireSeconds;
+        S.TorchLit = true;
+        SetHotbar(0, TorchItem);
+        SelectHotbar(0);
+    }
     public float Hunger => S.Hunger;
     public float Thirst => S.Thirst;
     public float Torch => S.Torch;
@@ -822,6 +833,7 @@ public sealed partial class World {
     public float PlayerSpeed => (Barrel.FilledIn(S.Backpack) is string barrel ? Data.WalkSpeed * Barrel.Speed(barrel)
         : Data.MoveSpeed(S.Actor.Sprinting && CanSprint)) * GravelPaths.SpeedAt(Player);
     public void MovePlayer(Vector2 delta) {
+        if (CaveDen is { } cave) { cave.Move(delta); return; }
         // Inside a cabin the player stays put until they step outside on purpose.
         if (Occupied || S.Sheltered != 0) return;
         if (delta == Vector2.Zero) return;
@@ -2388,6 +2400,18 @@ public sealed partial class World {
     /// screen: wages come out of that player's backpack, and each player's own part runs as that player.
     /// </summary>
     public void Tick(float dt, bool sleeping = false) {
+        if (CaveDen is { } cave) {
+            cave.Tick(dt);
+            if (!Dead && (cave.Stage == CaveDenStage.Feeding || Health <= 0)) {
+                S.Health = 0;
+                S.Mauled = cave.Stage == CaveDenStage.Feeding;
+                Die();
+            } else if (Dead && (S.RespawnIn -= dt) <= 0) {
+                CaveDen = null;
+                Respawn();
+            }
+            return;
+        }
         Step(dt, sleeping);
         if (!sleeping) Sleep.Accelerate(dt);
     }

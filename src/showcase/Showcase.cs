@@ -38,6 +38,16 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             view.AddChild(new CaveApproachReview(world, view) { ProcessPriority = -10 });
             return;
         }
+        if (Launch.Value("--cave-den") is string number) {
+            if (!int.TryParse(number, out int den) || den < 1 || den > WolfPatrols.Dens.Length)
+                throw new ArgumentException($"--cave-den needs a den number from 1 to {WolfPatrols.Dens.Length}.");
+            panel.Close();
+            world.BeginCaveDenReview(den - 1, Launch.Has("--cave-den-torch"));
+            if (world.CaveDen!.Inward.Dot(-Terrain.Sideways) < 0) view.CameraTurn = 180;
+            view.AddChild(new CaveDenView(world));
+            kit.Notify("W to approach the den, S to back away.");
+            return;
+        }
         if (Launch.Has("--cave-map")) { CaveMapReview(); return; }
         if (Launch.Has("--cave-remains")) { CaveRemainsReview(); return; }
         Place();

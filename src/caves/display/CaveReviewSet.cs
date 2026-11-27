@@ -10,11 +10,11 @@ internal static class CaveReviewSet {
     private static readonly StandardMaterial3D Rock = Vertex(Surface.Stone, .94f);
     private static readonly Color Floor = new("6a6053"), Wall = new("5c5149"), Lip = new("7e7160");
 
-    public static void Tunnel(Node3D root, bool entrance, bool chamber) {
+    public static void Tunnel(Node3D root, bool entrance, bool chamber, bool den = false) {
         var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
         const int rows = 44;
-        float from = entrance ? -3.8f : chamber ? -3 : 0, to = chamber ? 2.75f : 10.5f;
+        float from = entrance ? -3.8f : chamber ? -3 : 0, to = chamber ? 2.75f : den ? 12.6f : 10.5f;
         for (int row = 0; row < rows; row++) {
             float z = Mathf.Lerp(from, to, row / (float)rows), next = Mathf.Lerp(from, to, (row + 1f) / rows);
             float left = -HalfWidth(z, chamber), right = HalfWidth(z, chamber);
@@ -26,7 +26,8 @@ internal static class CaveReviewSet {
                     Vector3.Up, z < 0 && entrance ? new Color("756f4e") : Floor);
             }
             if (entrance && next <= -.04f) continue;
-            float y = Headroom(Math.Max(z, 0), chamber), yNext = Headroom(Math.Max(next, 0), chamber);
+            float y = den ? DenHeight(z) : Headroom(Math.Max(z, 0), chamber);
+            float yNext = den ? DenHeight(next) : Headroom(Math.Max(next, 0), chamber);
             for (int i = 0; i < 5; i++) {
                 float lower = i / 5f, upper = (i + 1) / 5f;
                 Quad(mesh, RockAt(left, lower * y, z), RockAt(left, upper * y, z),
@@ -40,10 +41,13 @@ internal static class CaveReviewSet {
                 RockAt(rightNext, .13f, next), RockAt(rightNext, 0, next), Vector3.Left, Wall);
         }
         if (entrance) CaveMouthShape.AddTo(root, cutaway: true);
-        if (chamber) EndWall(mesh, to);
+        if (chamber || den) EndWall(mesh, to);
         Add(root, mesh.Commit(), Rock, Vector3.Zero);
         LooseRock(root, from, to, chamber);
     }
+
+    private static float DenHeight(float z) => 1.95f - 1.13f * Mathf.SmoothStep(.95f, CaveDenEncounter.CrawlStart, z)
+        + .46f * Mathf.SmoothStep(CaveDenEncounter.Mouth, CaveDenEncounter.Inside, z);
 
     public static float Headroom(float z, bool chamber = false) => chamber ? 1.95f :
         Mathf.Lerp(1.18f, 2.32f, Mathf.SmoothStep(2.08f, 2.96f, z)) -

@@ -115,6 +115,12 @@ public sealed class PlayerControl {
         UpdateDigMode();
         // The recipe map covers the world, so nothing held over it walks or gathers.
         if (kit.Paused || panel.Map.Visible) { StopGroundDig(); world.Me.Sprinting = false; return; }
+        if (world.CaveDen is { } den) {
+            float ahead = (Input.IsPhysicalKeyPressed(Key.W) || Input.IsPhysicalKeyPressed(Key.Up) ? 1 : 0)
+                - (Input.IsPhysicalKeyPressed(Key.S) || Input.IsPhysicalKeyPressed(Key.Down) ? 1 : 0);
+            world.MovePlayer(den.Inward * (ahead * dt * (den.Crawling ? CaveDenEncounter.CrawlSpeed : 1.45f)));
+            return;
+        }
         if (view.RisingFromStrawBed) {
             momentum = default; world.Me.Sprinting = world.Me.Braking = false;
             view.Gathering = false; view.GatheringTarget = null;
@@ -300,6 +306,7 @@ public sealed class PlayerControl {
 
     /// <summary>Space works a pump or bellows, or swings with the current aim.</summary>
     public void Swing() {
+        if (world.CaveDen is { } den) { den.Kick(); return; }
         var station = world.Find(panel.Selection.Thing);
         if (station is { Kind: ThingKind.Pump or ThingKind.Reinforced }) UsePump(station);
         else if (GlassBlowing.PumpAtPlayer(world) is Thing glass) world.Pump(glass);

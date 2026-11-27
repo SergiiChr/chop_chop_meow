@@ -149,7 +149,7 @@ public partial class Game : Node, IGameFlow {
         } catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); }
     }
     private void PlayWorldSound(string name, Vector2 at) {
-        if (name == "wolf_hit") view.WolfCounterHit(at);
+        if (name == "wolf_hit" && world.CaveDen == null) view.WolfCounterHit(at);
         else sounds.Play(name, at);
     }
     private void BuildHud() {

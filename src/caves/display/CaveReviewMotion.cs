@@ -24,7 +24,7 @@ internal static class CaveReviewMotion {
     public static float EntryBend(float z) => Mathf.SmoothStep(-1.58f, -.66f, z);
     public static float EntryCamera(float z) => Mathf.Lerp(-.65f, z + .44f, Mathf.SmoothStep(-1.3f, 1.5f, z));
 
-    public static void Show(ActorRig rig, float z, float bend, float crawl, bool torch, float recoil = 0) {
+    public static void Show(ActorRig rig, float z, float bend, float crawl, bool torch, float recoil = 0, float kick = 0) {
         var left = Step(z, WalkStride, 0, .105f);
         var right = Step(z, WalkStride, .5f, .105f);
         float bob = .017f * MathF.Cos(z / WalkStride * Mathf.Tau * 2);
@@ -42,7 +42,7 @@ internal static class CaveReviewMotion {
             var handL = Step(z, CrawlStride, .5f, .075f);
             var handR = Step(z, CrawlStride, 0, .075f);
             var leftContact = torch
-                ? new Vector3(.27f + .025f * recoil, .19f + .025f * recoil, .48f + .4f * handL.X - .11f * recoil)
+                ? new Vector3(.18f + .045f * recoil, .17f - .018f * recoil, .27f + .30f * handL.X - .045f * recoil)
                 : new Vector3(.224f, .054f + handL.Y, .52f + handL.X);
             pose = Support(pose, true, leftContact, crawl);
             pose = Support(pose, false, new Vector3(-.224f, .054f + handR.Y, .52f + handR.X), crawl);
@@ -50,7 +50,8 @@ internal static class CaveReviewMotion {
         rig.Root.Position = new Vector3(0, 0, z);
         rig.Show(pose, null, false, lit: torch);
         if (torch && crawl > .42f)
-            rig.AimHeldTorch(new Vector3(.28f - .09f * recoil, Mathf.Lerp(.89f, .45f, crawl) + .11f * recoil, .85f));
+            rig.AimHeldTorch(new Vector3(-.18f + .09f * recoil, Mathf.Lerp(.64f, .30f, crawl) - .06f * recoil, .85f));
+        if (kick > 0) rig.PlaceBoot(true, new Vector3(.118f, .11f + .11f * kick, -.30f - .38f * kick), Basis.Identity);
         if (crawl <= .0001f) {
             rig.PlaceBoot(true, new Vector3(.108f, ActorAnimation.AboveSole + left.Y, left.X), Basis.Identity);
             rig.PlaceBoot(false, new Vector3(-.108f, ActorAnimation.AboveSole + right.Y, right.X), Basis.Identity);
