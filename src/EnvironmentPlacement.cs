@@ -25,7 +25,7 @@ public partial class WorldView {
         for (int id = 0; id < points.Count; id++) {
             var (p, yaw, size) = points[id];
             if (Scenery.Loose(id) != null || !Scenery.Dressable(p) || blocked[(int)p.X, (int)p.Y]) continue;
-            if (CaveMouthShape.FloorAt(p)) continue;
+            if (CaveMouthShape.FloorAt(p) || p.DistanceSquaredTo(ValleyCaves.Droppings) < .38f * .38f) continue;
             float density = Scenery.Density(p);
             var basis = new Basis(Vector3.Up, yaw).Scaled(Vector3.One * size);
             var at = new Transform3D(basis, To3(p));

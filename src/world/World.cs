@@ -306,8 +306,6 @@ public sealed class SaveState {
     public int DenHours { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int CaveLoot { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float CaveFireUntil { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float CaveDroppingsX { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float CaveDroppingsZ { get; set; }
     /// <summary>Tonight's nettles have come up; cleared by day.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool NettlesUp { get; set; }
     /// <summary>Firebugs let out tonight, caught or not; back to none by day.</summary>
@@ -714,7 +712,6 @@ public sealed partial class World {
         // Trees are occasional on the plains and thicken into woods toward the mountains.
         // Full-size trees need room for their crowns, so even the woods stay walkable and readable.
         Scatter(rng, ThingKind.Tree, int.MaxValue, TreeWood, 3.4f, 9, p => Math.Clamp(1.15f - Terrain.FromMountains(p) / 16, .015f, 1), 60000);
-        PlaceCaveDroppings(growTree: true);
         LeafSpots.Scatter();
         ScatterLoose();
         GrowBushes();
@@ -2857,7 +2854,6 @@ public sealed partial class World {
         loaded.Absent.Remove(local.Key);
         local.Id = 1; local.SleepingAt = 0; Forget(local); loaded.Players.Add(local);
         S = loaded;
-        PlaceCaveDroppings();
         toolsChanged = true;
         foreach (var t in S.Things.Of(ThingKind.Toolstation)) WatchTools(t);
         gatherClock = 0; ExploredRevision++; Look();

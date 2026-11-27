@@ -241,7 +241,9 @@ UI and input:
 | `src/caves/model/CaveLayout.cs` | Passage movement and headroom, junctions, and distances along joined tunnels |
 | `src/caves/model/CaveTraversal.cs`, `src/caves/model/CavePursuitState.cs` | Saved player location, torch burns and the wolf that chases through the surveyed cave |
 | `src/caves/model/CaveContent.cs`, `src/caves/display/CaveInteractions.cs` | Cave finds and recovery boxes, the campfire and the far-side dead end |
-| `src/caves/display/CaveSystemView.cs` | The playable cave cutaway with real lights and a camera on the wolf |
+| `src/caves/display/CaveSystemView.cs` | The playable cave cutaway with a rear camera, real lights and a camera on the wolf |
+| `src/caves/model/CaveCutawayGeometry.cs`, `src/caves/display/CaveCutaway.cs` | Shared cave floor outline for movement and joined walls, with the wall contact probe |
+| `src/caves/display/CaveLocomotion.cs` | Distance-matched gait, planted turns and free-hand wall bracing |
 | `src/caves/display/CaveMapView.cs` | The cave survey on the underground layer, with surface den mouths and gaps at crossings |
 | `src/caves/display/CaveRemainsModel.cs` | Skeleton poses, layered loose bones and skull models for cave dead ends |
 | `src/caves/display/CaveReview.cs`, `src/caves/display/CaveReviewSet.cs`, `src/caves/display/CaveReviewMotion.cs` | Staged cave review: a cutaway set with cave rock wrapped around the interior, traversal poses and dead-end finds |
@@ -1175,7 +1177,7 @@ pop-up and the days it holds.
 `Diary.Discover` opens the acting player's pop-up for a new find, without replacing one already open.
 `Diary.AvailableTo` keeps each find visible until that player has its pop-up open or has taken it.
 The cave's curled-up skeleton lies beside `DiaryFind.Book`, and the unlit cave campfire holds `DiaryFind.Ashes`.
-The crumpled page beside the pile near the cave entrance gives `DiaryFind.Droppings`, day 5.
+The pile on the open ground beside X1 stays at its surveyed position and gives `DiaryFind.Droppings`, day 5.
 
 - **Lake.** A new game floats one `ThingKind.FloatingPage` on the shore at a seeded spot (`Diary.Float`).
   Where it is now is `Diary.FloatAt`, a slow drift by the world's clock along the shore and `Diary.FloatsFrom` to

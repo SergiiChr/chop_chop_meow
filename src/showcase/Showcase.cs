@@ -112,8 +112,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         world.S.TorchLit = !Launch.Has("--unlit");
         world.Me.Selected = World.TorchItem;
         world.SetHotbar(0, World.TorchItem);
+        var layout = ValleyCaves.Layout;
         if (start == "crawl") {
-            var layout = ValleyCaves.Layout;
             int best = -1;
             float orientation = 0;
             int den = ValleyCaves.DenMouths[2].Inside;
@@ -125,17 +125,25 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 best = i;
                 orientation = dot;
             }
-            if (best >= 0) {
-                var place = new CaveLocation(best, layout.Length(best) * .5f);
-                world.Me.Cave = place;
-                world.Player = ValleyCaves.Ground(layout.Position(place));
-                world.Me.CaveYaw = (-Terrain.Seaward).Angle();
-            }
-        } else if (start != "entrance") throw new ArgumentException("--cave-play needs entrance or crawl.");
+            if (best >= 0) PlaceInside(new CaveLocation(best, layout.Length(best) * .5f), -Terrain.Seaward);
+        } else if (start == "junction") PlaceInside(layout.AtNode(ValleyCaves.EntryMouth.Inside), -Terrain.Seaward);
+        else if (start == "turn") {
+            const int entry = ValleyCaves.EntryPassage;
+            var forward = layout.Direction(entry);
+            var right = forward.Rotated(Mathf.Pi / 2);
+            var besideWall = layout.Walk(new CaveLocation(entry, layout.Length(entry) * .55f), right * 2);
+            PlaceInside(layout.Walk(besideWall, -right * .16f), forward.Rotated(.40f));
+        } else if (start != "entrance") throw new ArgumentException("--cave-play needs entrance, crawl, junction or turn.");
         AimAt(world.Player);
         view.Zoom = 2.2f;
         panel.Close();
         world.Look();
+
+        void PlaceInside(CaveLocation place, Vector2 facing) {
+            world.Me.Cave = place;
+            world.Player = ValleyCaves.Ground(layout.Position(place));
+            world.Me.CaveYaw = facing.Angle();
+        }
     }
 
     private void CaveMapReview() {

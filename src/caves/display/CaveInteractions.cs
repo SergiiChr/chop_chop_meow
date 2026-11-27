@@ -6,6 +6,10 @@ namespace ChopChopMeow;
 public partial class Game {
     private bool ClickCave(InputEventMouseButton mouse, Vector2 at) {
         if (world.CaveLocation != null) {
+            if (mouse.Pressed && !OverInterface && mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown) {
+                if (caveView.MapOpen) view.Zoom = PlayerControl.ZoomAfterWheel(view.Zoom, mouse.ButtonIndex);
+                else caveView.Zoom = PlayerControl.ZoomAfterWheel(caveView.Zoom, mouse.ButtonIndex);
+            }
             if (mouse is { Pressed: true, ButtonIndex: MouseButton.Left } && !OverInterface && !sheet.Visible && !findPrompt.Visible) {
                 if (caveView.GraveAt(at) is Thing box) panel.Select(box);
                 else caveView.ClickFind(at);
@@ -13,9 +17,9 @@ public partial class Game {
             return true;
         }
         if (mouse is not { Pressed: true, ButtonIndex: MouseButton.Left } || OverInterface
-            || !Diary.AvailableTo(world.Me, DiaryFind.Droppings) || world.CaveDroppingsAt == Vector2.Zero
-            || !view.TryGroundPoint(at, out var ground) || ground.DistanceSquaredTo(world.CaveDroppingsAt) > .48f * .48f
-            || world.Player.DistanceSquaredTo(world.CaveDroppingsAt) > 9)
+            || view.Layer != Layer.Surface || !Diary.AvailableTo(world.Me, DiaryFind.Droppings)
+            || !view.TryGroundPoint(at, out var ground) || ground.DistanceSquaredTo(ValleyCaves.Droppings) > .48f * .48f
+            || world.Player.DistanceSquaredTo(ValleyCaves.Droppings) > 9)
             return false;
         world.UseCaveFind(World.CaveDroppings);
         RefreshLive();
@@ -27,16 +31,16 @@ public partial class WorldView {
     private Node3D? caveDroppings, cavePaper;
 
     internal void ShowCaveDroppings() {
-        if (scene == null || World.CaveDroppingsAt == Vector2.Zero) return;
+        if (scene == null) return;
         if (caveDroppings == null) {
             caveDroppings = CaveFindModels.Build(CaveFindKind.Droppings);
+            caveDroppings.Position = StandsAt(ValleyCaves.Droppings);
             cavePaper = CaveFindModels.Build(CaveFindKind.CrumpledPage);
             cavePaper.Position = new Vector3(.25f, .012f, .13f);
             caveDroppings.AddChild(cavePaper);
             scene.AddChild(caveDroppings);
         }
-        caveDroppings.Position = To3(World.CaveDroppingsAt);
-        caveDroppings.Visible = Layer == Layer.Surface && World.CaveLocation == null && World.Sees(World.CaveDroppingsAt);
+        caveDroppings.Visible = Layer == Layer.Surface && World.CaveLocation == null && World.Sees(ValleyCaves.Droppings);
         cavePaper!.Visible = Diary.AvailableTo(World.Me, DiaryFind.Droppings);
     }
 }

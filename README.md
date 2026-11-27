@@ -67,7 +67,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --trees`, `--bushes` | Show the three tree species, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den` or `mine` (with `--mine-ore iron`); add `--review-fog` for fog |
 | `--showcase --environment-review map` | Overhead render of the whole valley with caves, the cave entrance and wolf den mouths |
-| `--showcase --cave-play entrance` | Play the surveyed cave from just outside X1, or use `crawl` to review crawling |
+| `--showcase --cave-play entrance` | Play the surveyed cave from just outside X1, or use `crawl`, `junction` or `turn` to start underground |
 | `--showcase --cave-map` | Show the underground layer near the cave entrance |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--showcase --cave-review entry` | Staged cave review: `entry`, `heights`, `torch-burn`, `skeleton`, `pickaxe`, `torch` or `diary` |
@@ -1076,13 +1076,15 @@ The remove tool still switches layers with right-click and takes up a pipe or a 
 ## Caves
 
 Walk into the small opening inland to enter the cave. Walk back out the same way to return to the valley.
-WASD or the arrow keys follow the tunnels, and the player bends over or crawls where the ceiling lowers.
+Use W and S to move forward and back, and A and D to turn. The arrow keys work the same way.
+The camera follows from behind and the mouse wheel zooms in and out.
+Steer freely where there is room. The player bends or crawls as the ceiling lowers.
 The Layer button still shows the map underground. Dots are junctions, and crossings without a dot do not join.
 
 Bring a torch or a firebug lantern to see. A lit torch burns you for five health each second you crawl.
 The first burn opens a goal whose lantern icon takes you to the lantern in the crafting tree.
 Click the diary and other finds when close enough to reach them, and feed the cave campfire wood after you take its page.
-Click the pile beneath a tree near X1 to look for a crumpled diary page.
+Click the pile on the open ground beside X1 to look for a crumpled diary page.
 
 You hear a den wolf growl before it comes out. Press Space to kick when it gets close, or back out into a taller
 passage and fight normally. Four kicks send it back to its den. A badly hurt player can still kick after the first

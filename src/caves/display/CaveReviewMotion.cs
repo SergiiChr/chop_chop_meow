@@ -3,11 +3,13 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Walk, bent-over steps and crawling, staged from distance for the cave review.</summary>
+/// <summary>Distance-driven cave poses that the staged review shares with the playable cutaway.</summary>
 internal static class CaveReviewMotion {
-    private const float WalkStride = 1.02f, CrawlStride = .39f, Stance = .63f;
+    internal const float WalkStride = 1.02f, CrawlStride = .39f;
+    private const float Stance = .63f;
     public const float EntrySpeed = .90f;
-    private const float WalkHips = .772f, BentHips = .578f;
+    private const float WalkHips = .772f;
+    internal const float BentHips = .578f;
 
     public static (float Place, float Bend, float Crawl) At(string scene, float t) {
         if (scene == "entry") {
@@ -25,6 +27,19 @@ internal static class CaveReviewMotion {
     public static float EntryCamera(float z) => Mathf.Lerp(-.65f, z + .44f, Mathf.SmoothStep(-1.3f, 1.5f, z));
 
     public static void Show(ActorRig rig, float z, float bend, float crawl, bool torch, float recoil = 0, float kick = 0, float tuck = 0) {
+        var pose = PoseAt(z, z, bend, crawl, torch, recoil, tuck);
+        rig.Root.Position = new Vector3(0, 0, z) - rig.Root.Basis.Z * (.18f * tuck);
+        rig.Show(pose, null, false, lit: torch);
+        ShowExtras(rig, crawl, torch, recoil, kick);
+        if (crawl <= .0001f) {
+            var left = Step(z, WalkStride, 0, .105f);
+            var right = Step(z, WalkStride, .5f, .105f);
+            rig.PlaceBoot(true, new Vector3(.108f, ActorAnimation.AboveSole + left.Y, left.X), Basis.Identity);
+            rig.PlaceBoot(false, new Vector3(-.108f, ActorAnimation.AboveSole + right.Y, right.X), Basis.Identity);
+        }
+    }
+
+    internal static Pose PoseAt(float z, float crawlDistance, float bend, float crawl, bool torch, float recoil, float tuck) {
         var left = Step(z, WalkStride, 0, .105f);
         var right = Step(z, WalkStride, .5f, .105f);
         float bob = .017f * MathF.Cos(z / WalkStride * Mathf.Tau * 2);
@@ -35,12 +50,12 @@ internal static class CaveReviewMotion {
             RaiseL: torch ? 12 - 16 * bend : arm, ElbowL: torch ? 68 - 26 * bend : 19,
             RaiseR: -arm, ElbowR: 20 + bend * 17).WithLegs(
                 BridgeLeg(hips, left), BridgeLeg(hips, right));
-        var low = LowPose(z);
+        var low = LowPose(crawlDistance);
         var pose = Pose.Lerp(walking, low, crawl);
         if (crawl > 0) {
             pose = pose with { Head = pose.Head + 13 * recoil, Twist = pose.Twist - 9 * recoil };
-            var handL = Step(z, CrawlStride, .5f, .075f);
-            var handR = Step(z, CrawlStride, 0, .075f);
+            var handL = Step(crawlDistance, CrawlStride, .5f, .075f);
+            var handR = Step(crawlDistance, CrawlStride, 0, .075f);
             var leftContact = torch
                 ? new Vector3(.18f + .045f * recoil, .17f - .018f * recoil, .27f + .30f * handL.X - .045f * recoil)
                 : new Vector3(.176f, .054f + handL.Y, .52f + handL.X);
@@ -53,15 +68,13 @@ internal static class CaveReviewMotion {
                 SwingL: 71, KneeL: 146, SwingR: 68, KneeR: 140, FootL: 29, FootR: 24);
             pose = Pose.Lerp(pose, tucked, tuck);
         }
-        rig.Root.Position = new Vector3(0, 0, z) - rig.Root.Basis.Z * (.18f * tuck);
-        rig.Show(pose, null, false, lit: torch);
+        return pose;
+    }
+
+    internal static void ShowExtras(ActorRig rig, float crawl, bool torch, float recoil, float kick) {
         if (torch && crawl > .42f)
             rig.AimHeldTorch(new Vector3(-.18f + .09f * recoil, Mathf.Lerp(.64f, .30f, crawl) - .06f * recoil, .85f));
         if (kick > 0) rig.PlaceBoot(true, new Vector3(.118f, .11f + .11f * kick, -.30f - .38f * kick), Basis.Identity);
-        if (crawl <= .0001f) {
-            rig.PlaceBoot(true, new Vector3(.108f, ActorAnimation.AboveSole + left.Y, left.X), Basis.Identity);
-            rig.PlaceBoot(false, new Vector3(-.108f, ActorAnimation.AboveSole + right.Y, right.X), Basis.Identity);
-        }
     }
 
     private static Pose LowPose(float z) {
@@ -88,7 +101,7 @@ internal static class CaveReviewMotion {
         return left ? aimed with { ArmRollL = roll * weight } : aimed with { ArmRollR = roll * weight };
     }
 
-    private static ActorAnimation.LegAngles BridgeLeg(float hips, Vector2 foot) {
+    internal static ActorAnimation.LegAngles BridgeLeg(float hips, Vector2 foot) {
         float down = Math.Max(.17f, hips - ActorAnimation.Sole - foot.Y);
         float thigh = ActorAnimation.Thigh, shin = ActorAnimation.Shin;
         float reach = Math.Clamp(new Vector2(foot.X, down).Length(), .03f, thigh + shin - .0001f);

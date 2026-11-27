@@ -10,7 +10,7 @@ public sealed partial class World {
     public float CaveSpeed => CaveLocation is { } at ? ValleyCaves.Layout.Height(at) switch {
         CaveHeight.Crawling => CaveDenEncounter.CrawlSpeed,
         CaveHeight.BentOver => 1.45f,
-        _ => Data.WalkSpeed,
+        _ => 2.25f,
     } : Data.WalkSpeed;
 
     /// <summary>The walkable threshold in the cliff, measured at the narrowest part of the opening.</summary>
@@ -24,10 +24,12 @@ public sealed partial class World {
     }
 
     private void WalkIntoCave(Vector2 from, Vector2 step) {
-        var start = new CaveLocation(ValleyCaves.EntryPassage, 0);
+        var mouth = ValleyCaves.Entrance + ValleyCaves.Inward * ValleyCaves.Threshold;
+        float crossing = (mouth - from).Dot(ValleyCaves.Inward) / step.Dot(ValleyCaves.Inward);
+        var side = Terrain.Seaward * (from + step * crossing - mouth).Dot(Terrain.Seaward);
+        var start = ValleyCaves.Layout.Walk(new(ValleyCaves.EntryPassage, 0), side);
         SetCavePosition(start, ValleyCaves.Inward);
-        float remaining = Math.Max(0, (from + step - ValleyCaves.Entrance).Dot(ValleyCaves.Inward) - ValleyCaves.Threshold);
-        WalkCave(start, ValleyCaves.Inward * remaining);
+        WalkCave(start, step * (1 - crossing));
         ResetGather();
     }
 
@@ -35,11 +37,14 @@ public sealed partial class World {
         if (CavePursuit is { Immobilized: true }) return;
         var layout = ValleyCaves.Layout;
         var after = layout.Walk(before, step);
-        if (after.Passage == ValleyCaves.EntryPassage && after.Metres == 0 && step.Dot(ValleyCaves.Inward) < 0) {
-            LeaveCave();
+        var from = ValleyCaves.Ground(layout.Position(before));
+        var to = ValleyCaves.Ground(layout.Position(after));
+        if (before.Passage == ValleyCaves.EntryPassage && after.Passage == ValleyCaves.EntryPassage
+            && CrossesCaveMouth(to, from)) {
+            LeaveCave(to);
             return;
         }
-        var heading = ValleyCaves.Ground(layout.Position(after) - layout.Position(before));
+        var heading = to - from;
         if (heading.LengthSquared() > .00000001f) SetCavePosition(after, heading);
     }
 
@@ -50,9 +55,15 @@ public sealed partial class World {
         playerBusy = true;
     }
 
-    private void LeaveCave() {
+    internal void FaceCave(Vector2 heading) {
+        if (CaveLocation != null && CavePursuit is not { Immobilized: true }
+            && heading.IsFinite() && heading.LengthSquared() > .00000001f) S.Actor.CaveYaw = heading.Angle();
+    }
+
+    private void LeaveCave(Vector2 from) {
         ClearCave(S.Actor);
-        Player = ValleyCaves.Entrance + ValleyCaves.Inward * (ValleyCaves.Threshold - .17f);
+        float lateral = Math.Clamp((from - ValleyCaves.Entrance).Dot(Terrain.Seaward), -.57f, .57f);
+        Player = ValleyCaves.Entrance + ValleyCaves.Inward * (ValleyCaves.Threshold - .17f) + Terrain.Seaward * lateral;
     }
 
     private static void ClearCave(PlayerState person) {
@@ -71,14 +82,15 @@ public sealed partial class World {
         if (CavePursuit is { Immobilized: true }) return true;
         var layout = ValleyCaves.Layout;
         if (cave is { } goal && layout.Contains(goal)) {
-            if (CaveLocation is { } from ? layout.Distance(from, goal) <= 3
-                : goal.Passage == ValleyCaves.EntryPassage && goal.Metres <= 2 && CrossesCaveMouth(Player, at)) {
+            if (ValleyCaves.Ground(layout.Position(goal)).DistanceSquaredTo(at) <= .01f
+                && (CaveLocation is { } from ? layout.Distance(from, goal) <= 3
+                    : goal.Passage == ValleyCaves.EntryPassage && goal.Metres <= 2 && CrossesCaveMouth(Player, at))) {
                 var heading = Vector2.FromAngle(yaw);
                 SetCavePosition(goal, heading);
             }
         } else if (cave is null && CaveLocation is { Passage: ValleyCaves.EntryPassage, Metres: <= .5f }
             && (at - ValleyCaves.Entrance).LengthSquared() < 9
-            && (at - ValleyCaves.Entrance).Dot(ValleyCaves.Inward) < ValleyCaves.Threshold) LeaveCave();
+            && (at - ValleyCaves.Entrance).Dot(ValleyCaves.Inward) < ValleyCaves.Threshold) LeaveCave(at);
         return true;
     }
 

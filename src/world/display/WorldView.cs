@@ -269,7 +269,8 @@ public partial class WorldView : Node3D {
         BuildEffects(scene);
         PileShape.Warm(World.Data);
         DoorCheckView.Warm();
-        WorldModels.Warm(warmStage); PileShape.Stage(warmStage, World.Data); LakeDressing.Warm(warmStage); scene.AddChild(warmStage);
+        WorldModels.Warm(warmStage); PileShape.Stage(warmStage, World.Data); LakeDressing.Warm(warmStage);
+        CaveCutaway.Warm(warmStage); scene.AddChild(warmStage);
         BuildGhosts();
         for (int i = 0; i < World.Carts; i++) idleCarts.Push(NewCart());
         playerShirt = Shirts[0];

@@ -1,3 +1,4 @@
+using System;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -8,6 +9,7 @@ public static class ValleyCaveChecks {
         Test(CheckAllFiveSurfaceDensLeadToCrawlPassages);
         Test(CheckTheEntrancePassageStaysBentOverToTheCampfire);
         Test(CheckPlayerCanWalkIntoAndBackOutOfX1);
+        Test(CheckTheCrumpledPageIsOnTheOpenApproachToX1);
         Test(CheckCaveLocationSurvivesSaveAndLoad);
         Test(CheckTheFirstTorchBurnRevealsTheLanternGoal);
         Test(CheckTheCampfireCanBeLitAfterTakingItsPage);
@@ -28,12 +30,31 @@ public static class ValleyCaveChecks {
             "turning around and walking out of X1 should return the player to the valley");
     }
 
+    private static void CheckTheCrumpledPageIsOnTheOpenApproachToX1() {
+        var world = new World(GameData.Create());
+        var markedSpot = new Vector2(14.50f, 28.26f);
+        Require(ValleyCaves.Droppings.DistanceTo(markedSpot) < .10f && world.CanStandDry(markedSpot),
+            "the pile should be on the marked patch of open ground beside X1");
+        world.Player = markedSpot + Terrain.Sideways;
+        world.UseCaveFind(World.CaveDroppings);
+        Require(world.Me.DiaryFinding == DiaryFind.Droppings,
+            "a player standing beside X1 should be able to pick up the crumpled page");
+    }
+
     private static void CheckCaveLocationSurvivesSaveAndLoad() {
         var world = CaveValleySteps.Enter();
+        var layout = ValleyCaves.Layout;
+        var entry = world.CaveLocation ?? throw new InvalidOperationException("entering X1 should put the player in the surveyed cave");
+        world.MovePlayer(layout.Direction(entry.Passage).Orthogonal() * .17f);
         var inside = world.CaveLocation;
-        Require(inside != null, "entering X1 should put the player in the surveyed cave");
-        world.Deserialize(world.Serialize());
-        Require(world.CaveLocation == inside, "a load should return the player to the passage they saved in");
+        Require(inside is { Lateral: > .1f or < -.1f }, "the save should start off the passage centreline");
+        var before = world.Player;
+        var heading = world.CaveHeading;
+        string save = world.Serialize();
+        world.MovePlayer(layout.Direction(entry.Passage) * .4f);
+        world.Deserialize(save);
+        Require(world.CaveLocation == inside && world.Player.DistanceTo(before) < .001f && world.CaveHeading.Dot(heading) > .999f,
+            "a load should restore where the player stood across the passage and which way they faced");
     }
 
     private static void CheckTheFirstTorchBurnRevealsTheLanternGoal() {

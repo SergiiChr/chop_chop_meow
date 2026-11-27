@@ -47,7 +47,7 @@ public partial class Net : Node {
     private const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 39;
+    private const int Protocol = 40;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     private const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -419,7 +419,7 @@ public partial class Net : Node {
             sendClock = 0;
             var me = World.Me;
             RpcId(ServerId, MethodName.Walked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected, me.Sprinting, me.Braking,
-                me.Cave?.Passage ?? -1, me.Cave?.Metres ?? 0, me.CaveYaw, appliedSequence);
+                me.Cave?.Passage ?? -1, CaveCoordinates(me.Cave), me.Cave?.Junction ?? -1, me.CaveYaw, appliedSequence);
         }
     }
 
@@ -429,7 +429,7 @@ public partial class Net : Node {
     /// <summary>Sends an action with where this player stands, so the host checks its reach from there rather than from a position still gliding in.</summary>
     private void Send(Command c) {
         RpcId(ServerId, MethodName.Do, ++stamp, World.Me.Pos, World.Me.Warp, (int)c.Verb, c.Target, c.Other, c.Item, c.Count, c.At, c.Held, c.Spares, c.Rotation, (int)c.PipeShape,
-            World.Me.Cave?.Passage ?? -1, World.Me.Cave?.Metres ?? 0, World.Me.CaveYaw);
+            World.Me.Cave?.Passage ?? -1, CaveCoordinates(World.Me.Cave), World.Me.Cave?.Junction ?? -1, World.Me.CaveYaw);
         answerLeft = AnswerSeconds;
     }
 
@@ -437,7 +437,7 @@ public partial class Net : Node {
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
     private void Walked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, bool braking,
-            int passage, float metres, float yaw, int seen) {
+            int passage, Vector2 cave, int junction, float yaw, int seen) {
         if (!Hosting || Guest() is not PlayerState p) return;
         if (sent.ContainsKey(seen) && seen > acked.GetValueOrDefault(p.Id)) acked[p.Id] = seen;
         // An action on the other channel may have overtaken this report and already put the guest further along.
@@ -445,18 +445,18 @@ public partial class Net : Node {
         heard[p.Id] = order;
         if (p.SleepingAt != 0 || !Stand(p, at, warp)) return;
         using (World.ActAs(p))
-            World.MoveCaveGuest(at, CaveAt(passage, metres), yaw);
+            World.MoveCaveGuest(at, CaveAt(passage, cave, junction), yaw);
         p.GatherTarget = gathering; p.Selected = selected; p.Sprinting = sprinting && Barrel.In(p.Backpack) == null; p.Braking = braking;
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void Do(int order, Vector2 standing, int warp, int verb, int target, int other, string item, int count, Vector2 at, bool held, bool spares, float rotation, int pipeShape,
-            int passage, float metres, float yaw) {
+            int passage, Vector2 cave, int junction, float yaw) {
         if (!Hosting || Guest() is not PlayerState p) return;
         heard[p.Id] = Math.Max(order, heard.GetValueOrDefault(p.Id));
         // The action happened where the guest stood, so it goes there at once.
         if (Stand(p, standing, warp)) using (World.ActAs(p))
-            if (!World.MoveCaveGuest(standing, CaveAt(passage, metres), yaw)) World.MoveTo(standing);
+            if (!World.MoveCaveGuest(standing, CaveAt(passage, cave, junction), yaw)) World.MoveTo(standing);
         var before = new Dictionary<string, int>(p.Backpack.Items);
         int made = echoes;
         World.Run(p, new Command((Verb)verb, target, other, item, count, at, held, spares, rotation, (PipeShape)pipeShape));
@@ -469,12 +469,15 @@ public partial class Net : Node {
     private static string? MostMoved(Dictionary<string, int> before, Inventory now) =>
         now.Items.Keys.Union(before.Keys).Where(id => now[id] != before.GetValueOrDefault(id)).OrderByDescending(id => Math.Abs(now[id] - before.GetValueOrDefault(id))).FirstOrDefault();
 
+    private static Vector2 CaveCoordinates(CaveLocation? cave) => cave is { } at ? new(at.Metres, at.Lateral) : Vector2.Zero;
+
+    private static CaveLocation? CaveAt(int passage, Vector2 cave, int junction) =>
+        passage < 0 ? null : new(passage, cave.X, cave.Y, junction < 0 ? null : junction);
+
     /// <summary>
     /// Where a guest says it stands, unless a respawn or other move by the simulation came since.
     /// A long way from the last report, after a stall on the line, is still where it stands: the glide jumps there.
     /// </summary>
-    private static CaveLocation? CaveAt(int passage, float metres) => passage < 0 ? null : new(passage, metres);
-
     private bool Stand(PlayerState p, Vector2 at, int warp) {
         if (warp != p.Warp || !at.IsFinite()) return false;
         walks[p.Id] = (at, warp);

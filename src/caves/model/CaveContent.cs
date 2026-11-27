@@ -8,14 +8,13 @@ public sealed partial class World {
     internal const float CaveFindReach = 1.8f, CaveFarMusicDistance = 12;
     internal const string CaveFarEndMessage = "The tunnel leads to the other side of the valley, but the exit is blocked.";
 
-    internal Vector2 CaveDroppingsAt => new(S.CaveDroppingsX, S.CaveDroppingsZ);
     internal bool CaveFireLit => S.CaveFireUntil > Time;
     internal bool CaveLootTaken(int end) => (S.CaveLoot & (1 << end)) != 0;
 
     internal void UseCaveFind(int find) {
         if (Downed || Forwarded(Verb.CaveFind, find)) return;
         if (find == CaveDroppings) {
-            if (CaveLocation == null && CaveDroppingsAt != Vector2.Zero && Player.DistanceTo(CaveDroppingsAt) <= 3)
+            if (CaveLocation == null && Player.DistanceSquaredTo(ValleyCaves.Droppings) <= 9)
                 Diary.Discover(DiaryFind.Droppings);
             return;
         }
@@ -49,26 +48,5 @@ public sealed partial class World {
         bool reached = ValleyCaves.Layout.Distance(at, ValleyCaves.FarSide) <= .55f;
         if (reached && !S.Actor.CaveFarMessage) Say(CaveFarEndMessage);
         S.Actor.CaveFarMessage = reached;
-    }
-
-    private void PlaceCaveDroppings(bool growTree = false) {
-        if (CaveDroppingsAt != Vector2.Zero) return;
-        var entrance = ValleyCaves.Entrance;
-        Vector2 tree = Vector2.Zero;
-        float choice = -1;
-        foreach (var candidate in S.Things.Of(ThingKind.Tree)) {
-            float id = Thing.Variation(candidate.Id, 17);
-            if (candidate.Pos.DistanceSquaredTo(entrance) > 24 || id <= choice) continue;
-            tree = candidate.Pos; choice = id;
-        }
-        if (tree == Vector2.Zero) {
-            if (!growTree) return;
-            var beside = entrance + Terrain.Sideways * 2.2f + Terrain.Seaward * 2.7f;
-            if (!CanStand(beside)) return;
-            tree = Add(ThingKind.Tree, beside, TreeWood).Pos;
-        }
-        var at = tree + Terrain.Sideways * .42f;
-        S.CaveDroppingsX = at.X;
-        S.CaveDroppingsZ = at.Y;
     }
 }

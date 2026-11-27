@@ -111,12 +111,15 @@ public sealed class PlayerControl {
         Mode = container; panel.Close();
     }
 
+    private const float CaveTurnRate = 2.65f, CaveTurnResponse = 13;
+    private float caveTurnSpeed;
+
     /// <summary>Moves the player for this frame from held keys and buttons, and carries on what a click started; <paramref name="overPanel"/> tells that the mouse is on the interface.</summary>
     public void Update(float dt, bool overPanel) {
         PlaceHeld(overPanel);
         UpdateDigMode();
         // The recipe map covers the world, so nothing held over it walks or gathers.
-        if (kit.Paused || panel.Map.Visible) { StopGroundDig(); world.Me.Sprinting = false; return; }
+        if (kit.Paused || panel.Map.Visible) { StopGroundDig(); world.Me.Sprinting = false; caveTurnSpeed = 0; return; }
         if (world.CaveDen is { } den) {
             float ahead = (Input.IsPhysicalKeyPressed(Key.W) || Input.IsPhysicalKeyPressed(Key.Up) ? 1 : 0)
                 - (Input.IsPhysicalKeyPressed(Key.S) || Input.IsPhysicalKeyPressed(Key.Down) ? 1 : 0);
@@ -126,9 +129,11 @@ public sealed class PlayerControl {
         if (world.CaveLocation != null) {
             momentum = default;
             world.Me.Sprinting = world.Me.Braking = false;
-            if (selectedLayer == Layer.Surface) world.MovePlayer(HeldDirection() * (dt * world.CaveSpeed));
+            if (selectedLayer == Layer.Surface) SteerCave(dt);
+            else caveTurnSpeed = 0;
             return;
         }
+        caveTurnSpeed = 0;
         if (view.RisingFromStrawBed) {
             momentum = default; world.Me.Sprinting = world.Me.Braking = false;
             view.Gathering = false; view.GatheringTarget = null;
@@ -142,6 +147,19 @@ public sealed class PlayerControl {
         direction = Lift(direction, right, dt);
         Walk(direction, right, dt);
     }
+
+    private void SteerCave(float dt) {
+        float turn = HeldAxis(Key.D, Key.Right, Key.A, Key.Left);
+        float ahead = HeldAxis(Key.W, Key.Up, Key.S, Key.Down);
+        caveTurnSpeed = Mathf.MoveToward(caveTurnSpeed, turn * CaveTurnRate, CaveTurnResponse * dt);
+        var heading = world.CaveHeading.Rotated(caveTurnSpeed * dt);
+        if (ahead != 0) world.MovePlayer(heading * (ahead * dt * world.CaveSpeed));
+        if (ahead != 0 || caveTurnSpeed != 0) world.FaceCave(heading);
+    }
+
+    private static float HeldAxis(Key positive, Key positiveArrow, Key negative, Key negativeArrow) =>
+        (Input.IsPhysicalKeyPressed(positive) || Input.IsPhysicalKeyPressed(positiveArrow) ? 1 : 0)
+        - (Input.IsPhysicalKeyPressed(negative) || Input.IsPhysicalKeyPressed(negativeArrow) ? 1 : 0);
 
     /// <summary>Shows the dig outline again once a temporary action ends, unless the player put it away.</summary>
     private void UpdateDigMode() {
@@ -333,10 +351,15 @@ public sealed class PlayerControl {
         }
     }
 
+    internal static float ZoomAfterWheel(float zoom, MouseButton wheel) => wheel switch {
+        MouseButton.WheelUp => Math.Min(1.6f, zoom + .1f),
+        MouseButton.WheelDown => Math.Max(.55f, zoom - .1f),
+        _ => zoom,
+    };
+
     /// <summary>A mouse button over the world; <paramref name="overPanel"/> tells that the pointer is on a panel, which passes the wheel on when it has nothing to scroll, but must not zoom the world behind.</summary>
     public void Click(InputEventMouseButton mouse, Vector2 at, bool overPanel) {
-        if (mouse.ButtonIndex == MouseButton.WheelUp && mouse.Pressed && !overPanel && !view.FirstPerson) view.Zoom = Math.Min(1.6f, view.Zoom + .1f);
-        if (mouse.ButtonIndex == MouseButton.WheelDown && mouse.Pressed && !overPanel && !view.FirstPerson) view.Zoom = Math.Max(.55f, view.Zoom - .1f);
+        if (mouse.Pressed && !overPanel && !view.FirstPerson) view.Zoom = ZoomAfterWheel(view.Zoom, mouse.ButtonIndex);
         if (mouse.ButtonIndex == MouseButton.Right) {
             if (!mouse.Pressed) StopGroundDig();
             else if (!overPanel) RightPress(at);

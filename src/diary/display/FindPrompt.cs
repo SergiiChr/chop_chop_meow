@@ -33,7 +33,7 @@ public partial class FindPrompt : PanelContainer {
         });
         take.Name = "diary_take";
         choices.AddChild(take);
-        leave = kit.BigButton("No", Style.Rim, () => {
+        leave = kit.BigButton("No", Style.Enamel, () => {
             world.Diary.Leave();
             answered = shown; Visible = false;
         });

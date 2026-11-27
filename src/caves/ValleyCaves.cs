@@ -9,6 +9,8 @@ internal static class ValleyCaves {
     private const float Floor = -4, SurveyStep = 4;
     /// <summary>X1, the small entrance at the inland end of the valley.</summary>
     public static readonly Vector2 Entrance = Terrain.Point(32.31f, -11.06f);
+    /// <summary>The crumpled diary page and pile on the exposed shoulder beside X1.</summary>
+    public static readonly Vector2 Droppings = Entrance + Terrain.Sideways * 1.33f - Terrain.Seaward * 2.08f;
     public static CaveLayout Layout { get; }
     public const float Threshold = .55f;
     public static readonly Vector2 Inward = -Terrain.Sideways;
@@ -82,7 +84,7 @@ internal static class ValleyCaves {
         AroundHead(upperWest, inlandDenBranch, 3, 18);
         AroundHead(diaryBranch, upperEast, 6.5f, 11);
         AroundHead(entry, eastNearWall, 10, 5);
-        Layout = new CaveLayout(nodes.ToArray(), passages.ToArray());
+        Layout = new CaveLayout(nodes.ToArray(), passages.ToArray(), [Campfire, Diary, FarSide, den1, den2, den3, den4, den5]);
 
         int Add(Vector2 ground) {
             nodes.Add(new Vector3(ground.X, Floor, ground.Y));

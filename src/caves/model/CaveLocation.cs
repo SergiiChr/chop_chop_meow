@@ -1,4 +1,4 @@
 namespace ChopChopMeow;
 
-/// <summary>A point on a passage, measured in metres from its first end.</summary>
-public readonly record struct CaveLocation(int Passage, float Metres);
+/// <summary>Metres along and across a passage, with a junction when standing outside the passage's own floor strip.</summary>
+public readonly record struct CaveLocation(int Passage, float Metres, float Lateral = 0, int? Junction = null);
