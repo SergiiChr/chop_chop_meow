@@ -53,6 +53,7 @@ internal sealed class CaveMapView {
         var passages = ValleyCaves.Layout.Passages;
         for (int rim = 1; rim >= 0; rim--) {
             for (int i = 0; i < passages.Length; i++) {
+                if (i == ValleyCaves.EntryPassage) continue;
                 var passage = passages[i];
                 var a = screen[passage.Start]; var b = screen[passage.End];
                 if (!Touches(frame, a, b)) continue;

@@ -30,6 +30,14 @@ public sealed class PlayerState {
     public float CraftTime { get; set; }
     /// <summary>Burn time left on the backpack torch the player has lit, shown in the left hand, or zero for none; it only burns while lit, and goes once the backpack has no torch.</summary>
     public float Torch { get; set; }
+    /// <summary>A position inside the cave, or null on the surface.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public CaveLocation? Cave { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float CaveYaw { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int CaveBurns { get; set; }
+    internal CaveTorchHeat CaveHeat;
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float CaveBurnAge { get; set; } = 1;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public CavePursuitState? CaveHunt { get; set; }
+    internal bool CaveSwingHit, CaveFarMessage;
     public bool TorchLit { get; set; }
     /// <summary>Seconds left striking flint and steel before the torch catches.</summary>
     public float TorchKindling { get; set; }

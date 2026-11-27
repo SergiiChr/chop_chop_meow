@@ -74,6 +74,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     /// <summary>Builds the scene; --zoom then overrides its camera zoom, for looking closely at a model.</summary>
     private void Stage() {
         if (Launch.Value("--straw-bed") is string bedPose) { StrawBedScene(bedPose); return; }
+        if (Launch.Value("--cave-play") is string caveStart) { CavePlay(caveStart); return; }
         if (Launch.Has("--cave-approach")) {
             panel.Close();
             ui.Hide();
@@ -100,6 +101,41 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             if (Launch.Has("--panel")) panel.Select(cabin);
         }
         if (Launch.Value("--wolf-scene") is string wolves) view.AddChild(new WolfReview { World = world, View = view, Cabin = world.Things.First(t => t.Kind == ThingKind.Hut), Scene = wolves });
+    }
+
+    private void CavePlay(string start) {
+        var approach = ValleyCaves.Entrance - ValleyCaves.Inward * 2.5f;
+        world.Player = approach;
+        world.S.Time = world.Data.DaySeconds * .31f;
+        world.S.Backpack.Add(World.TorchItem, 1);
+        world.S.Torch = world.Data.CampfireSeconds;
+        world.S.TorchLit = !Launch.Has("--unlit");
+        world.Me.Selected = World.TorchItem;
+        world.SetHotbar(0, World.TorchItem);
+        if (start == "crawl") {
+            var layout = ValleyCaves.Layout;
+            int best = -1;
+            float orientation = 0;
+            int den = ValleyCaves.DenMouths[2].Inside;
+            for (int i = 0; i < layout.Passages.Length; i++) {
+                float dot = Mathf.Abs(layout.Direction(i).Dot(Terrain.Seaward));
+                var middle = new CaveLocation(i, layout.Length(i) * .5f);
+                if (layout.Height(middle) != CaveHeight.Crawling || layout.Distance(middle, den) is < 4.55f or > 6.3f
+                    || dot <= orientation) continue;
+                best = i;
+                orientation = dot;
+            }
+            if (best >= 0) {
+                var place = new CaveLocation(best, layout.Length(best) * .5f);
+                world.Me.Cave = place;
+                world.Player = ValleyCaves.Ground(layout.Position(place));
+                world.Me.CaveYaw = (-Terrain.Seaward).Angle();
+            }
+        } else if (start != "entrance") throw new ArgumentException("--cave-play needs entrance or crawl.");
+        AimAt(world.Player);
+        view.Zoom = 2.2f;
+        panel.Close();
+        world.Look();
     }
 
     private void CaveMapReview() {

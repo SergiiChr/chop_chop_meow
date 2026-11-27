@@ -22,6 +22,15 @@ public partial class WorldView {
         LakeDressing.Build(parent, EnvironmentReview);
         foreach (var cliff in Cliff.All) BuildCliff(parent, cliff);
         foreach (var den in WolfPatrols.Dens) BuildDen(parent, den);
+        if (!Launch.Has("--showcase") || !Launch.Has("--cave-approach")) {
+            var into = ValleyCaves.Inward;
+            var entrance = new Node3D {
+                Position = To3(ValleyCaves.Entrance),
+                Rotation = new Vector3(0, Mathf.Atan2(into.X, into.Y), 0),
+            };
+            parent.AddChild(entrance);
+            CaveMouthShape.AddTo(entrance, cutaway: false);
+        }
         BuildPlacedEnvironment(parent);
     }
 

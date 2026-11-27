@@ -19,6 +19,8 @@ public static class DiaryChecks {
         Test(CheckBerriesLeavesAndSandEachTurnUpTheirPageAtOnce, data);
         Test(CheckWorkersTurnUpNoPage, data);
         Test(CheckTheLakePageFloatsWithinWadingReachAndStaysForOthers, data);
+        Test(CheckTheDiaryAndBurnedPageStayAvailableToOtherPlayers, data);
+        Test(CheckTheCrumpledPageCanBeLeftAndPickedUpLater, data);
         Test(CheckOpeningADayMarksItRead, data);
         Test(CheckAFallenPageWaitsForItsPlayerToComeBack, data);
         Test(CheckASaveOpenedOnAnotherComputerKeepsItsOwnersFallenPage, data);
@@ -128,6 +130,33 @@ public static class DiaryChecks {
         Require(!Diary.Unread(world.Me, 40) && !Diary.AnyUnread(world.Me), "opening a day should mark it read");
         world.Diary.Read(2);
         Require(!world.Me.DiaryRead.Contains(2), "a day not found should not be read");
+    }
+
+    private static void CheckTheDiaryAndBurnedPageStayAvailableToOtherPlayers(GameData data) {
+        var world = DiaryWorld(data);
+        var guest = world.Arrive("guest", 2);
+        int pagesTaken = 0;
+        world.Diary.Taken += find => { if (find == DiaryFind.Ashes) pagesTaken++; };
+        Require(world.Diary.Discover(DiaryFind.Book) && world.Occupied, "finding the diary should open its pop-up");
+        Require(!world.Diary.Discover(DiaryFind.Ashes), "the burned page should not replace the diary's pop-up");
+        world.Diary.Take();
+        Require(Diary.Has(world.Me, 1) && Diary.Has(world.Me, 12) && Diary.Has(world.Me, 42) && Diary.Has(world.Me, 45),
+            "the diary should hold days 1, 12, 42 and 45");
+        Require(world.Diary.Discover(DiaryFind.Ashes) && pagesTaken == 0, "finding the burned page should not take it yet");
+        world.Diary.Take();
+        Require(Diary.Has(world.Me, 35) && pagesTaken == 1, "taking the burned page should give day 35 and signal it was taken");
+        Require(!world.Diary.Discover(DiaryFind.Book) && !world.Diary.Discover(DiaryFind.Ashes), "the player should take each find only once");
+        Require(Diary.AvailableTo(guest, DiaryFind.Book) && Diary.AvailableTo(guest, DiaryFind.Ashes), "both finds should stay for the other player");
+    }
+
+    private static void CheckTheCrumpledPageCanBeLeftAndPickedUpLater(GameData data) {
+        var world = DiaryWorld(data);
+        Require(world.Diary.Discover(DiaryFind.Droppings), "finding the crumpled page should ask whether to take it");
+        world.Diary.Leave();
+        Require(!world.Occupied && !Diary.Has(world.Me, 5), "leaving the crumpled page should close the pop-up without giving day 5");
+        Require(world.Diary.Discover(DiaryFind.Droppings), "the crumpled page should still be there for the player");
+        world.Diary.Take();
+        Require(Diary.Has(world.Me, 5) && !Diary.AvailableTo(world.Me, DiaryFind.Droppings), "taking the crumpled page should give day 5 once");
     }
 
     private static void CheckAFallenPageWaitsForItsPlayerToComeBack(GameData data) {
@@ -245,6 +274,6 @@ public static class DiaryChecks {
         TakeEveryFind(world.Arrive("guest", 2));
         Require(world.Goals.Status(GoalId.Diary) == GoalStatus.Active, "another player's pages should not count toward this player's goal");
         TakeEveryFind(world.Me);
-        Require(world.Goals.Status(GoalId.Diary) == GoalStatus.Completed && Diary.FoundDays(world.Me) == 11, "every part of the diary taken should hold all 11 days and complete the goal");
+        Require(world.Goals.Status(GoalId.Diary) == GoalStatus.Completed && Diary.FoundDays(world.Me) == 12, "every part of the diary taken should hold all 12 days and complete the goal");
     }
 }

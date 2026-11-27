@@ -68,7 +68,7 @@ public partial class WorldView : Node3D {
     private readonly FirstPersonCamera firstPerson = new();
     public bool FirstPersonPreview, MouseLook;
     /// <summary>Cabin scenes, downed players and underground pipe work keep the overhead camera.</summary>
-    public bool FirstPerson => FirstPersonPreview && !Warming && Layer == Layer.Surface && !World.Downed && World.Sheltered == 0;
+    public bool FirstPerson => FirstPersonPreview && !Warming && Layer == Layer.Surface && !World.Downed && World.Sheltered == 0 && World.CaveLocation == null;
     public Vector2 FirstPersonForward => firstPerson.Forward;
     public Vector2 FirstPersonMove(Vector2 keys) => firstPerson.GroundDirection(keys);
     public void Look(Vector2 motion) => firstPerson.Look(motion);
@@ -761,7 +761,19 @@ public partial class WorldView : Node3D {
         PosePlayer(playerRig, player, World.Me, ref playerArmPull, downedFor, Grade(tool, StationHammer(tool, worked, World.Me) ?? SelectedTool, World.S.Backpack), door, playerSleep, dt);
         if (SwingsSlottedHammer(tool, worked, World.Me)) swung.Add(worked!.Id);
         Torch(playerRig, player, World.TorchLit, World.TorchFlare, null);
-        playerRig.Root.Visible = !ReviewPlayerHidden && (!World.Dead || World.Mauled) && World.Sheltered == 0;
+        playerRig.Root.Visible = !ReviewPlayerHidden && (!World.Dead || World.Mauled) && World.Sheltered == 0
+            && World.CaveLocation == null;
+        var nearEntrance = World.Player - ValleyCaves.Entrance;
+        float depth = nearEntrance.Dot(ValleyCaves.Inward);
+        if (playerRig.Root.Visible && !FirstPerson && door == null && depth is > -.9f and < ValleyCaves.Threshold
+            && Mathf.Abs(nearEntrance.Dot(Terrain.Seaward)) < .59f
+            && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run) {
+            var body = playerRig.Root.Position;
+            float bend = Mathf.SmoothStep(-.90f, -.18f, depth);
+            CaveReviewMotion.Show(playerRig, depth, bend, 0, World.TorchLit);
+            playerRig.Root.Position = body;
+            playerRig.LightTorch(World.TorchLit, Elapsed, World.TorchFlare, night);
+        }
         Work(player, subject, playerRig);
         Groan(World.Me, null);
         UpdateOthers(dt);

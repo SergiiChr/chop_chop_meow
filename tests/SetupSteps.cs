@@ -126,7 +126,7 @@ internal static class SetupSteps {
     /// <summary>Starts one player's respawn timer, for the same reason.</summary>
     public static void SetRespawn(PlayerState player, float seconds) => player.RespawnIn = seconds;
 
-    /// <summary>Puts every part of the diary in a player's diary: two of them wait for the caves, which no play reaches yet.</summary>
+    /// <summary>Puts every find in a player's diary without a full search across the valley and caves.</summary>
     public static void TakeEveryFind(PlayerState player) {
         foreach (var def in DiaryFindDef.All) if (!player.DiaryFinds.Contains(def.Find)) player.DiaryFinds.Add(def.Find);
     }
@@ -173,4 +173,11 @@ internal static class SetupSteps {
 
     /// <summary>Puts the acting player inside a cabin as a saved game has them, without the walk in.</summary>
     public static void SetSheltered(World world, Thing hut) => world.S.Sheltered = hut.Id;
+    public static void LightCaveTorch(World world) {
+        world.S.Backpack.Add(World.TorchItem, 1);
+        world.S.Torch = 30;
+        world.S.TorchLit = true;
+    }
+
+    public static void InjurePlayer(World world, float health) => world.S.Health = health;
 }

@@ -27,6 +27,8 @@ public sealed class Diary(World world) {
     /// The checks set it, since a find's pop-up stops its player and a check that gathers would stop with it; the diary's own checks leave it off.
     /// </summary>
     public bool Quiet { get; set; }
+    /// <summary>A player took the find that was waiting in their pop-up.</summary>
+    internal event Action<DiaryFind>? Taken;
 
     /// <summary>Whether a thing is a page lying in the world: floating on the lake or fallen off a tree.</summary>
     public static bool IsPage(ThingKind kind) => kind is ThingKind.FloatingPage or ThingKind.FallenPage;
@@ -91,6 +93,17 @@ public sealed class Diary(World world) {
     /// <summary>Whether a player has taken a find or has it waiting in its pop-up.</summary>
     private static bool Holds(PlayerState p, DiaryFind find) => p.DiaryFinds.Contains(find) || p.DiaryFinding == find;
 
+    /// <summary>Whether a find that stays where it lies is still visible and available to a player.</summary>
+    internal static bool AvailableTo(PlayerState p, DiaryFind find) => !Holds(p, find);
+
+    /// <summary>Opens the acting player's find pop-up if this find is new and none is already waiting.</summary>
+    internal bool Discover(DiaryFind find) {
+        var p = world.S.Actor;
+        if (find == DiaryFind.None || p.DiaryFinding != DiaryFind.None || !AvailableTo(p, find)) return false;
+        p.DiaryFinding = find;
+        return true;
+    }
+
     /// <summary>
     /// One gather by the acting player of what hides <paramref name="find"/>, <paramref name="at"/> a spot: one time in twenty, it turns up.
     /// A page off a tree falls beside the trunk for the player to pick up; any other comes up in its pop-up at once.
@@ -147,9 +160,17 @@ public sealed class Diary(World world) {
     public void Take() {
         if (world.Forwarded(Verb.TakePage)) return;
         var p = world.S.Actor;
-        if (p.DiaryFinding == DiaryFind.None) return;
-        p.DiaryFinds.Add(p.DiaryFinding);
+        var find = p.DiaryFinding;
+        if (find == DiaryFind.None) return;
+        p.DiaryFinds.Add(find);
         p.DiaryFinding = DiaryFind.None;
+        Taken?.Invoke(find);
+    }
+
+    /// <summary>Closes the prompt for the crumpled page without taking it.</summary>
+    public void Leave() {
+        if (world.Forwarded(Verb.LeavePage)) return;
+        if (world.S.Actor.DiaryFinding == DiaryFind.Droppings) world.S.Actor.DiaryFinding = DiaryFind.None;
     }
 
     /// <summary>

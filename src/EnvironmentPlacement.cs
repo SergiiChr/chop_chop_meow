@@ -21,12 +21,11 @@ public partial class WorldView {
                 for (int x = Math.Max(0, (int)(thing.Pos.X - radius)); x <= Math.Min(Terrain.Size - 1, (int)(thing.Pos.X + radius)); x++)
                     if (thing.Pos.DistanceTo(new Vector2(x + .5f, y + .5f)) < radius + .5f) blocked[x, y] = true;
         }
-        bool caveApproach = Launch.Has("--showcase") && Launch.Has("--cave-approach");
         var points = Scenery.Points;
         for (int id = 0; id < points.Count; id++) {
             var (p, yaw, size) = points[id];
             if (Scenery.Loose(id) != null || !Scenery.Dressable(p) || blocked[(int)p.X, (int)p.Y]) continue;
-            if (caveApproach && CaveMouthShape.FloorAt(p)) continue;
+            if (CaveMouthShape.FloorAt(p)) continue;
             float density = Scenery.Density(p);
             var basis = new Basis(Vector3.Up, yaw).Scaled(Vector3.One * size);
             var at = new Transform3D(basis, To3(p));

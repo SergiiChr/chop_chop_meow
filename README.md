@@ -67,6 +67,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --trees`, `--bushes` | Show the three tree species, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den` or `mine` (with `--mine-ore iron`); add `--review-fog` for fog |
 | `--showcase --environment-review map` | Overhead render of the whole valley with caves, the cave entrance and wolf den mouths |
+| `--showcase --cave-play entrance` | Play the surveyed cave from just outside X1, or use `crawl` to review crawling |
 | `--showcase --cave-map` | Show the underground layer near the cave entrance |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--showcase --cave-review entry` | Staged cave review: `entry`, `heights`, `torch-burn`, `skeleton`, `pickaxe`, `torch` or `diary` |
@@ -631,7 +632,7 @@ Completing it reveals **Infinite power**.
 
 Your first diary page reveals **A success story**, which is yours alone: it counts the pages you have found, and the
 diary in its details opens your Diary as its badge does.
-It is complete once you have all 11 days of the diary.
+It is complete once you have all 12 days of the diary.
 
 **Infinite power** requires an open mine for each ore found in the cliffs.
 **NEET** requires at least 1,300 coins in profit a day for seven days in a row.
@@ -656,24 +657,26 @@ Each player finds the pages for themselves, and a page lying in the world shows 
 | Where | What turns up |
 | --- | --- |
 | The lake | A piece of paper drifts in the shallows, there for every player who has not taken it yet: day 2 |
+| A tree near the cave entrance | A crumpled piece of paper beside a pile of shit: day 5 |
 | Digging beach sand | One dig in twenty turns up a page at once, until you have it: day 6 |
 | Gathering leaves under an oak | One gather in twenty, the same way: day 10 |
 | Picking berries | One pick in twenty, the same way: day 40 |
 | Chopping a tree | One chop in twenty knocks a page off it, which flutters down beside the trunk: days 36 and 37 |
-
-The diary itself, with four more days, and a half burned page with one more cannot be found yet.
+| A cave dead end | The diary itself, beside a curled-up skeleton: days 1, 12, 42 and 45 |
+| The cave campfire | A half burned piece of paper in the ashes: day 35 |
 
 Right- or left-click a piece of paper lying in the world to walk over and pick it up.
 A page that fell for you waits where it landed, even while you are out of the game.
 Anything built over it clears it away, and a later chop can knock it off a tree again.
-A find comes up in a pop-up that says where you found it, with a Take button and nothing else.
-Until you take it you are busy: you cannot walk, gather or act.
-Taking it turns a page and opens the day it holds large, the first of them when it holds two.
+A find comes up in a pop-up that says where you found it. Most offer Take alone.
+The crumpled page offers Yes to take it or No to leave it there for later.
+Until you answer you are busy: you cannot walk, gather or act.
+Taking a find turns a page and opens the day it holds large, the first one when it holds several.
 After your first find, closing that day stamps the diary's badge into the bottom bar, to show where the Diary is kept.
 
-The Diary shows a cell for each of the diary's 11 days, in order, four to a row.
+The Diary shows a cell for each of the diary's 12 days, in order, four to a row.
 Each cell is a scrap of paper torn along one edge, with a loose page lying straight on it.
-A day you have found is bright, with its place in the diary, 1 to 11, written in black over the page.
+A day you have found is bright, with its place in the diary, 1 to 12, written in black over the page.
 A day you have not found is greyed out, with a faint question mark.
 A day you have not read yet has a brick rim, and the badge shows a red dot while one waits.
 Click a cell to open the day large, handwritten on a white sheet shaped like the pages you find.
@@ -1069,6 +1072,22 @@ Cave tunnels are green behind the cliff walls, with yellow for the entrance pass
 Dots join tunnels, and a gap marks a passage crossing underneath another.
 Click a laid pipe underground to see what it holds and its available flow rate in L/s.
 The remove tool still switches layers with right-click and takes up a pipe or a surface object with left-click.
+
+## Caves
+
+Walk into the small opening inland to enter the cave. Walk back out the same way to return to the valley.
+WASD or the arrow keys follow the tunnels, and the player bends over or crawls where the ceiling lowers.
+The Layer button still shows the map underground. Dots are junctions, and crossings without a dot do not join.
+
+Bring a torch or a firebug lantern to see. A lit torch burns you for five health each second you crawl.
+The first burn opens a goal whose lantern icon takes you to the lantern in the crafting tree.
+Click the diary and other finds when close enough to reach them, and feed the cave campfire wood after you take its page.
+Click the pile beneath a tree near X1 to look for a crumpled diary page.
+
+You hear a den wolf growl before it comes out. Press Space to kick when it gets close, or back out into a taller
+passage and fight normally. Four kicks send it back to its den. A badly hurt player can still kick after the first
+second of being dragged. If you die underground, the recovery box stays where you fell.
+The far-side tunnel ends at a blocked exit.
 
 ## Gravel paths
 

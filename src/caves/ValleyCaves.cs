@@ -10,10 +10,15 @@ internal static class ValleyCaves {
     /// <summary>X1, the small entrance at the inland end of the valley.</summary>
     public static readonly Vector2 Entrance = Terrain.Point(32.31f, -11.06f);
     public static CaveLayout Layout { get; }
+    public const float Threshold = .55f;
+    public static readonly Vector2 Inward = -Terrain.Sideways;
+    public const int EntryPassage = 0;
     public static CaveMouth EntryMouth { get; }
     public static int Campfire { get; }
     public static int Diary { get; }
     public static int FarSide { get; }
+    private static readonly int[] deadEnds;
+    public static ReadOnlySpan<int> DeadEnds => deadEnds;
     private static readonly CaveMouth[] dens;
     public static ReadOnlySpan<CaveMouth> DenMouths => dens;
 
@@ -40,6 +45,7 @@ internal static class ValleyCaves {
         int den1 = dens[0].Inside, den2 = dens[1].Inside, den3 = dens[2].Inside, den4 = dens[3].Inside, den5 = dens[4].Inside;
 
         int entry = EntryMouth.Inside;
+        passages.Add(new CavePassage(Add(Entrance + Inward * Threshold), entry, CaveHeight.BentOver));
         Track(-1, entry, westSpur, CaveHeight.BentOver);
         Track(-1, westSpur, westSplit, CaveHeight.BentOver);
         Track(-1, westSplit, westLoop, CaveHeight.BentOver);
@@ -49,14 +55,15 @@ internal static class ValleyCaves {
         West(upperWest, chamberBack);
         West(chamberBack, diaryBranch, new(30, 36), new(30, 27));
         West(diaryBranch, Diary);
-        West(westSpur, Survey(-1, 59, 14), new Vector2(53, 11));
+        deadEnds = [Survey(-1, 59, 14), Survey(-1, 190, 10), Survey(1, 219, 16)];
+        West(westSpur, deadEnds[0], new Vector2(53, 11));
         West(westSplit, lowerWestLoop, new(48, 21), new(53, 28));
         West(lowerWestLoop, den2, new Vector2(62, 18));
         West(lowerWestLoop, den2, new Vector2(57, 13));
         West(den2, lowerWestSplit, new Vector2(68, 7));
         West(entry, lowerWestSplit, new(47, 7), new(63, 4));
         West(lowerWestSplit, den4, new(97, 6), new(119, 12), new(150, 11));
-        West(den4, Survey(-1, 190, 10), new Vector2(179, 13));
+        West(den4, deadEnds[1], new Vector2(179, 13));
         West(den2, den4, new(70, 27), new(87, 35), new(107, 24), new(131, 28), new(153, 19));
 
         East(inlandDenBranch, den1);
@@ -69,7 +76,7 @@ internal static class ValleyCaves {
         East(den3, den5, new(115, 8), new(138, 12), new(161, 15), new(184, 11));
         East(eastNearWall, eastLowerSplit, new(48, 11), new(62, 18), new(76, 24));
         East(eastLowerSplit, den5, new(117, 27), new(139, 33), new(168, 29), new(194, 22));
-        East(den5, Survey(1, 219, 16));
+        East(den5, deadEnds[2]);
         East(eastLowerSplit, den3, new Vector2(99, 16));
 
         AroundHead(upperWest, inlandDenBranch, 3, 18);

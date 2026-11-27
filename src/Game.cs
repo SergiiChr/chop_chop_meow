@@ -39,6 +39,7 @@ public partial class Game : Node, IGameFlow {
     private ItemMoves moves = null!;
     private RecoveryPrompt recovery = null!;
     private FindPrompt findPrompt = null!;
+    private CaveSystemView caveView = null!;
     private ReadingSheet sheet = null!;
     /// <summary>The intro film while it plays; it frees itself when it ends.</summary>
     private IntroMovie? intro;
@@ -103,6 +104,8 @@ public partial class Game : Node, IGameFlow {
                 HideMarkers = Launch.Has("--showcase") && Launch.Has("--hide-ui"),
             };
             AddChild(view);
+            caveView = new CaveSystemView(world, sounds);
+            AddChild(caveView);
             paintFilter = new PaintFilter { Visible = Settings.PaintFilter }; AddChild(paintFilter);
             kit = new UiKit(world, sounds, Notify, RefreshLive, item => recipeMap.OpenAt(item));
             net = new Net { Name = "Net", World = world, Key = Settings.MachineKey }; AddChild(net);
@@ -153,7 +156,7 @@ public partial class Game : Node, IGameFlow {
         } catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); }
     }
     private void PlayWorldSound(string name, Vector2 at) {
-        if (name == "wolf_hit" && world.CaveDen == null) view.WolfCounterHit(at);
+        if (name == "wolf_hit" && world.CaveDen == null && world.CaveLocation == null) view.WolfCounterHit(at);
         else sounds.Play(name, at);
     }
     private void BuildHud() {
@@ -208,7 +211,8 @@ public partial class Game : Node, IGameFlow {
     private void OpenGoalFromPopup(Goal goal) {
         if (!cursor.Empty) cursor.Release();
         player.TryCancelMode(); player.CancelEntry();
-        menu.OpenGoal(goal);
+        if (goal.Id == GoalId.Lantern) recipeMap.OpenAt(Lanterns.Item);
+        else menu.OpenGoal(goal);
     }
     private void PlayIntro() { intro = new IntroMovie(sounds) { Name = "intro" }; ui.AddChild(intro); }
     private void Notify(string message) {
@@ -230,6 +234,7 @@ public partial class Game : Node, IGameFlow {
         net.Said += Notify;
         net.Heard += PlayWorldSound;
         net.Acted += view.Acted;
+        net.Acted += caveView.Acted;
         net.Joined += OnJoined;
         net.Disconnected += ShowReconnecting;
         net.Reconnecting += left => startMenu.ShowRetry(left);
@@ -409,8 +414,10 @@ public partial class Game : Node, IGameFlow {
         if (!view.MouseLook || !Looking) return;
         // Captured input belongs to the world even if a HUD control lies under the centre point.
         if (ev is InputEventMouseMotion motion) view.Look(motion.Relative);
-        else if (ev is InputEventMouseButton mouse) player.Click(mouse, GetViewport().GetVisibleRect().GetCenter(), false);
-        else return;
+        else if (ev is InputEventMouseButton mouse) {
+            var centre = GetViewport().GetVisibleRect().GetCenter();
+            if (!ClickCave(mouse, centre)) player.Click(mouse, centre, false);
+        } else return;
         GetViewport().SetInputAsHandled();
     }
 
@@ -444,7 +451,7 @@ public partial class Game : Node, IGameFlow {
                 case Key.Space: player.Swing(); break;
             }
         }
-        if (ev is InputEventMouseButton mouse) player.Click(mouse, mouse.Position, OverInterface);
+        if (ev is InputEventMouseButton mouse && !ClickCave(mouse, mouse.Position)) player.Click(mouse, mouse.Position, OverInterface);
     }
     public override void _Process(double delta) {
         // Drawing the intro film takes no input and runs no game under it.
@@ -459,6 +466,13 @@ public partial class Game : Node, IGameFlow {
         }
         bool overInterface = OverInterface;
         player.Update(dt, overInterface); panel.ShowAwaited();
+        sounds.CaveMusic = world.CaveLocation is { } at
+            ? ValleyCaves.Layout.Distance(at, ValleyCaves.FarSide) <= World.CaveFarMusicDistance
+                ? CaveMusicCue.FarExit : CaveMusicCue.Cave
+            : world.CaveDen != null ? CaveMusicCue.Cave : CaveMusicCue.Outside;
+        caveView.MapOpen = player.Layer == Layer.Underground;
+        caveView.RefreshFinds();
+        view.ShowCaveDroppings();
         if (session is Session.Launching launching) AwaitServer(launching);
         // The server holds the world still while every player has a menu open, which in a game alone is whenever this one does.
         if (kit.Paused != holding) { holding = kit.Paused; net.Hold(holding); }

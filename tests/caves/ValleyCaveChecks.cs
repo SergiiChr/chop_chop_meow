@@ -7,12 +7,100 @@ public static class ValleyCaveChecks {
         Test(CheckValleyTunnelsStayBehindTheCliffs);
         Test(CheckAllFiveSurfaceDensLeadToCrawlPassages);
         Test(CheckTheEntrancePassageStaysBentOverToTheCampfire);
+        Test(CheckPlayerCanWalkIntoAndBackOutOfX1);
+        Test(CheckCaveLocationSurvivesSaveAndLoad);
+        Test(CheckTheFirstTorchBurnRevealsTheLanternGoal);
+        Test(CheckTheCampfireCanBeLitAfterTakingItsPage);
+        Test(CheckFourKicksRepelARealCaveDenWolf);
+        Test(CheckARecoveryBoxStaysWhereThePlayerDiedUnderground);
+    }
+
+    private static void CheckPlayerCanWalkIntoAndBackOutOfX1() {
+        var world = new World(GameData.Create());
+        var entrance = ValleyCaves.Entrance;
+        world.Player = entrance + Terrain.Sideways * 1.3f;
+        for (int i = 0; i < 44; i++) world.MovePlayer(-Terrain.Sideways * .12f);
+        Require(world.CaveLocation is { } inside && ValleyCaves.Layout.Height(inside) == CaveHeight.BentOver
+            && (world.Player - entrance).Dot(-Terrain.Sideways) > 3,
+            "walking straight through X1 should carry the player beyond the surface cliff");
+        for (int i = 0; i < 44; i++) world.MovePlayer(Terrain.Sideways * .12f);
+        Require(world.CaveLocation == null && (world.Player - entrance).Dot(Terrain.Sideways) > .5f,
+            "turning around and walking out of X1 should return the player to the valley");
+    }
+
+    private static void CheckCaveLocationSurvivesSaveAndLoad() {
+        var world = CaveValleySteps.Enter();
+        var inside = world.CaveLocation;
+        Require(inside != null, "entering X1 should put the player in the surveyed cave");
+        world.Deserialize(world.Serialize());
+        Require(world.CaveLocation == inside, "a load should return the player to the passage they saved in");
+    }
+
+    private static void CheckTheFirstTorchBurnRevealsTheLanternGoal() {
+        var world = CaveValleySteps.Enter();
+        var den = ValleyCaves.DenMouths[0].Inside;
+        var layout = ValleyCaves.Layout;
+        CaveValleySteps.PutInCave(world, layout.Towards(layout.AtNode(den), world.CaveLocation!.Value, 5.9f));
+        SetupSteps.LightCaveTorch(world);
+        Require(world.Goals.Status(GoalId.Lantern) == GoalStatus.Hidden, "the goal should stay hidden before taking a burn");
+        world.Tick(1);
+        Require(world.Health == 95 && world.Goals.Status(GoalId.Lantern) == GoalStatus.Active,
+            "crawling with the torch should burn five health in one second and reveal the lantern goal");
+        Require(world.CavePursuit is { Stage: CaveDenStage.Approach, WolfVisible: false },
+            "a den six metres away along the cave should growl without showing the wolf yet");
+    }
+
+    private static void CheckTheCampfireCanBeLitAfterTakingItsPage() {
+        var world = CaveValleySteps.Enter();
+        CaveValleySteps.PutInCave(world, ValleyCaves.Layout.AtNode(ValleyCaves.Campfire));
+        world.UseCaveFind(World.CaveAshes);
+        Require(!world.CaveFireLit && world.Me.DiaryFinding == DiaryFind.Ashes,
+            "clicking the cold cave campfire should turn up the half-burned page first");
+        world.Diary.Take();
+        world.UseCaveFind(World.CaveAshes);
+        Require(world.CaveFireLit, "feeding the cave campfire wood after taking the page should relight it");
+    }
+
+    private static void CheckFourKicksRepelARealCaveDenWolf() {
+        var world = CaveValleySteps.Enter();
+        var layout = ValleyCaves.Layout;
+        int denNode = ValleyCaves.DenMouths[2].Inside;
+        var start = layout.Towards(layout.AtNode(denNode), world.CaveLocation!.Value, 3.8f);
+        CaveValleySteps.PutInCave(world, start);
+        world.Tick(.05f);
+        Require(world.CavePursuit is { Den: 2, Stage: CaveDenStage.Chase, WolfVisible: true },
+            "crossing into chase range should spawn the wolf at its mapped den");
+        for (int i = 0; i < 23; i++) world.Tick(.05f);
+        for (int kick = 0; kick < 4; kick++) {
+            world.KickCaveWolf();
+            for (int frame = 0; frame < 12; frame++) world.Tick(.05f);
+        }
+        Require(world.CavePursuit is { Kicks: 4, Stage: CaveDenStage.Retreat or CaveDenStage.Home },
+            "four landed kicks should interrupt the wolf and send it back home");
+    }
+
+    private static void CheckARecoveryBoxStaysWhereThePlayerDiedUnderground() {
+        var world = CaveValleySteps.Enter();
+        var fallen = world.CaveLocation;
+        SetupSteps.InjurePlayer(world, 0);
+        world.Tick(.1f);
+        var graves = world.ThingsOf(ThingKind.Grave);
+        Require(graves.Count == 1, "dying underground should leave a recovery box");
+        var box = graves[0];
+        Require(box.CaveGrave == fallen && box.Pos == world.Player, "the box has to stay where the player died");
+        world.Tick(world.Data.RespawnSeconds + .1f, sleeping: true);
+        Require(world.CaveLocation == null && !world.Reaches(box),
+            "a player who respawned on the surface cannot loot the cave from there");
+        CaveValleySteps.PutInCave(world, fallen!.Value);
+        Require(world.Reaches(box), "after returning along the cave the player can reach the recovery box");
     }
 
     private static void CheckValleyTunnelsStayBehindTheCliffs() {
         var layout = ValleyCaves.Layout;
         Require(layout.Passages.Length > 0, "the valley map should have cave passages");
-        foreach (var passage in layout.Passages) {
+        for (int i = 0; i < layout.Passages.Length; i++) {
+            if (i == ValleyCaves.EntryPassage) continue;
+            var passage = layout.Passages[i];
             var a = layout.Nodes[passage.Start];
             var b = layout.Nodes[passage.End];
             for (int sample = 0; sample <= 12; sample++) {
@@ -44,7 +132,7 @@ public static class ValleyCaveChecks {
 
     private static void CheckTheEntrancePassageStaysBentOverToTheCampfire() {
         var layout = ValleyCaves.Layout;
-        int node = ValleyCaves.EntryMouth.Inside, campfire = ValleyCaves.Campfire;
+        int node = layout.Passages[ValleyCaves.EntryPassage].Start, campfire = ValleyCaves.Campfire;
         int legs = 0;
         foreach (var passage in layout.Passages) {
             if (passage.Height != CaveHeight.BentOver) continue;

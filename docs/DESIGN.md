@@ -238,7 +238,10 @@ UI and input:
 | `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
 | `src/caves/ValleyCaves.cs` | Surveyed routes and surface cave mouths in valley coordinates |
-| `src/caves/model/CaveLayout.cs` | Cave passage headroom, junctions, and distances along tunnels to a den |
+| `src/caves/model/CaveLayout.cs` | Passage movement and headroom, junctions, and distances along joined tunnels |
+| `src/caves/model/CaveTraversal.cs`, `src/caves/model/CavePursuitState.cs` | Saved player location, torch burns and the wolf that chases through the surveyed cave |
+| `src/caves/model/CaveContent.cs`, `src/caves/display/CaveInteractions.cs` | Cave finds and recovery boxes, the campfire and the far-side dead end |
+| `src/caves/display/CaveSystemView.cs` | The playable cave cutaway with real lights and a camera on the wolf |
 | `src/caves/display/CaveMapView.cs` | The cave survey on the underground layer, with surface den mouths and gaps at crossings |
 | `src/caves/display/CaveRemainsModel.cs` | Skeleton poses, layered loose bones and skull models for cave dead ends |
 | `src/caves/display/CaveReview.cs`, `src/caves/display/CaveReviewSet.cs`, `src/caves/display/CaveReviewMotion.cs` | Staged cave review: a cutaway set with cave rock wrapped around the interior, traversal poses and dead-end finds |
@@ -1165,12 +1168,14 @@ updates never show.
 for them.
 No thing's id is given out twice, so once that page is picked up or cleared away, `FallenPage` names nothing and needs no
 reset.
-`DiaryDay` holds the 11 days and their text, with `DiaryDay.Illegible` and `DiaryDay.Scribbles` where the writing is
+`DiaryDay` holds the 12 days and their text, with `DiaryDay.Illegible` and `DiaryDay.Scribbles` where the writing is
 drawn as scribbles and `DiaryDay.FallsApart` where it starts to fall apart, and `DiaryFindDef` the line of each find's
 pop-up and the days it holds.
 `GameData` checks that every day is in exactly one find.
-`DiaryFind.Book`, the diary itself, and `DiaryFind.Ashes`, the page in a cave's ashes, wait for the caves: nothing gives
-them out yet.
+`Diary.Discover` opens the acting player's pop-up for a new find, without replacing one already open.
+`Diary.AvailableTo` keeps each find visible until that player has its pop-up open or has taken it.
+The cave's curled-up skeleton lies beside `DiaryFind.Book`, and the unlit cave campfire holds `DiaryFind.Ashes`.
+The crumpled page beside the pile near the cave entrance gives `DiaryFind.Droppings`, day 5.
 
 - **Lake.** A new game floats one `ThingKind.FloatingPage` on the shore at a seeded spot (`Diary.Float`).
   Where it is now is `Diary.FloatAt`, a slow drift by the world's clock along the shore and `Diary.FloatsFrom` to
@@ -1199,7 +1204,8 @@ A left or a right click on a page walks the player over to it, as to a loose pie
 `Verb.PickUp` brings up its pop-up (`Diary.PickUp`); a fallen page leaves the ground then.
 `World.Occupied` holds while `DiaryFinding` is set, so the player is busy.
 
-`FindPrompt` shows the find's line and a Take button alone; Esc leaves it up.
+`FindPrompt` shows the find's line and a Take button alone, or Yes and No for the crumpled page. Esc leaves it up.
+No (`Verb.LeavePage`) closes the pop-up without adding the find, so the player can come back to it.
 Take (`Verb.TakePage`) turns a page, puts the find in the diary, and opens the `ReadingSheet` on the find's first day,
 with the Diary left closed.
 `Hotbar.StampDiaryOnFirstFind` holds back the diary's badge, which shows once the player has a find, while the day the
@@ -1216,7 +1222,7 @@ as if written in the dark.
 Opening a day sends `Verb.ReadDiary`, which a guest sends whatever its copy says: the day a find just taken
 opens on reaches the guest's copy only with a later update.
 The goal **A success story** (`GoalId.Diary`) reads the window's own player (`World.Me`), so each player sees their
-own count, and completes with all 11 days.
+own count, and completes with all 12 days.
 
 `PageShape` draws a page as one cupped sheet with rows of ink.
 On the lake it bobs and turns at the water's level where `Diary.FloatAt` has it.

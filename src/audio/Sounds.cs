@@ -10,7 +10,7 @@ namespace ChopChopMeow;
 /// A sound named <c>x</c> is <c>x.mp3</c>, <c>x.wav</c> for a held sound, or the variants <c>x_1.mp3</c>, <c>x_2.mp3</c> and so on.
 /// Each play picks a variant other than the previous one and nudges its pitch and volume, so repeated actions do not sound mechanical.
 /// A held sound loops for as long as its source keeps holding it (<see cref="Hold"/>).
-/// Day and night music crossfade when the time of day changes, and each resumes where it last stopped.
+/// Music crossfades when the time of day or the cave music cue changes, and each playlist resumes where it paused.
 /// </summary>
 public partial class Sounds : Node {
     private const string Folder = "res://assets/sounds";
@@ -94,6 +94,7 @@ public partial class Sounds : Node {
     private const float MusicDb = -14;
     public const float MusicFadeSeconds = 4;
     private Track day = null!, night = null!;
+    private Track? cave, farExit;
     private readonly Dictionary<string, AudioStream[]> variants = new();
     private readonly Dictionary<string, int> previous = new();
     private Random random = new();
@@ -121,6 +122,7 @@ public partial class Sounds : Node {
 
     /// <summary>Music loudness from the options, 0 to 1.</summary>
     public float MusicVolume = 1;
+    public CaveMusicCue CaveMusic { get; set; }
     public bool DayMusicPlaying => day.Player.Playing;
     public int DayMusicIndex => day.Index;
     /// <summary>Jumps the current day track to its last moment, so it plays to its end without the wait.</summary>
@@ -153,9 +155,16 @@ public partial class Sounds : Node {
         }
         day = new Track(this, "path_to_lake_land", "mystic_theme");
         night = new Track(this, "forest");
+        cave = OptionalTrack("eerie_crime_background", "ominous_horror_soundtrack");
+        farExit = OptionalTrack("quiet_perseverance");
         // Loading a sound on its first play would stall that frame.
         foreach (string name in Levels.Keys) Variants(name);
     }
+
+    private Track? OptionalTrack(params string[] names) => names.All(name => ResourceLoader.Exists(MusicPath(name)))
+        ? new Track(this, names) : null;
+
+    private static string MusicPath(string name) => $"res://assets/music/{name}.mp3";
 
     private AudioStreamPlayer3D PlacedVoice() {
         var voice = new AudioStreamPlayer3D { AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled, AttenuationFilterDb = 0, DopplerTracking = AudioStreamPlayer3D.DopplerTrackingEnum.Disabled };
@@ -168,11 +177,16 @@ public partial class Sounds : Node {
         UpdateHeld((float)delta);
     }
 
-    /// <summary>Fades the track for the current time of day in and the other out.</summary>
+    /// <summary>Fades in the music for the player's location and time of day, and fades out the rest.</summary>
     public void UpdateMusic(float dt) {
         float volume = MusicDb + Db(MusicVolume);
-        day.Update(!World.Night, dt, volume);
-        night.Update(World.Night, dt, volume);
+        var cue = CaveMusic;
+        if (cue == CaveMusicCue.FarExit && farExit == null) cue = CaveMusicCue.Cave;
+        bool outside = cue == CaveMusicCue.Outside || cue == CaveMusicCue.Cave && cave == null;
+        day.Update(outside && !World.Night, dt, volume);
+        night.Update(outside && World.Night, dt, volume);
+        cave?.Update(cue == CaveMusicCue.Cave, dt, volume);
+        farExit?.Update(cue == CaveMusicCue.FarExit, dt, volume);
     }
 
     /// <summary>The inventory sound for moving an item by hand.</summary>

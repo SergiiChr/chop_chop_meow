@@ -128,7 +128,7 @@ internal sealed partial class CaveReview(string scene, GameData data) : Node3D {
                 var remains = scene == "diary" ? CaveRemains.CurledSkeleton : CaveRemains.Skeleton;
                 Place(WorldModels.BuildCaveRemains(remains), new Vector3(-.16f, 0, 1.06f),
                     Basis.FromEuler(new Vector3(0, -.25f, 0)));
-                if (scene == "diary") Place(Diary(), new Vector3(.36f, 0, .95f),
+                if (scene == "diary") Place(CaveFindModels.Build(CaveFindKind.Diary), new Vector3(.36f, 0, .95f),
                     Basis.FromEuler(new Vector3(0, -.37f, 0)));
                 break;
             case "pickaxe":
@@ -151,37 +151,8 @@ internal sealed partial class CaveReview(string scene, GameData data) : Node3D {
 
     private void Place(Node3D prop, Vector3 at, Basis turn) {
         prop.Basis = turn;
-        float underside = Lowest(prop, Transform3D.Identity);
-        prop.Position = at + Vector3.Up * (.009f - underside);
+        CaveFindModels.RestOnFloor(prop, at);
         AddChild(prop);
-    }
-
-    private static float Lowest(Node3D part, Transform3D parent) {
-        var place = parent * part.Transform;
-        float low = part is MeshInstance3D { Mesh: { } mesh, Visible: true } ? (place * mesh.GetAabb()).Position.Y : float.PositiveInfinity;
-        if (!part.Visible) return low;
-        for (int i = 0; i < part.GetChildCount(); i++)
-            if (part.GetChild(i) is Node3D child) low = Math.Min(low, Lowest(child, place));
-        return low;
-    }
-
-    private static Node3D Diary() {
-        var root = new Node3D();
-        var cover = Cloth("4d2a20");
-        var paper = Mat("ddc9a2");
-        var ink = Mat("594835");
-        for (int side = -1; side <= 1; side += 2) {
-            var leaf = Pivot(root, Vector3.Zero, new Vector3(0, 0, side * 6));
-            Box(leaf, new Vector3(.155f, .014f, .238f), new Vector3(side * .078f, .009f, 0), cover);
-            Box(leaf, new Vector3(.138f, .020f, .212f), new Vector3(side * .073f, .025f, 0), paper);
-            for (int line = 0; line < 8; line++) {
-                float length = .059f + .029f * Thing.Variation(line + side * side, side + 52);
-                float x = side * .072f - (.085f - length) / 2;
-                Box(leaf, new Vector3(length, .0012f, .0029f), new Vector3(x, .0357f, -.077f + .021f * line), ink);
-            }
-        }
-        Box(root, new Vector3(.023f, .026f, .246f), new Vector3(0, .011f, 0), cover);
-        return root;
     }
 
     private void Caption() {

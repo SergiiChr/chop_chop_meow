@@ -123,6 +123,12 @@ public sealed class PlayerControl {
             world.MovePlayer(den.Inward * (ahead * dt * (den.Crawling ? CaveDenEncounter.CrawlSpeed : 1.45f)));
             return;
         }
+        if (world.CaveLocation != null) {
+            momentum = default;
+            world.Me.Sprinting = world.Me.Braking = false;
+            if (selectedLayer == Layer.Surface) world.MovePlayer(HeldDirection() * (dt * world.CaveSpeed));
+            return;
+        }
         if (view.RisingFromStrawBed) {
             momentum = default; world.Me.Sprinting = world.Me.Braking = false;
             view.Gathering = false; view.GatheringTarget = null;
@@ -311,6 +317,13 @@ public sealed class PlayerControl {
     /// <summary>Space works a pump or bellows, or swings with the current aim.</summary>
     public void Swing() {
         if (world.CaveDen is { } den) { den.Kick(); return; }
+        if (world.CaveLocation != null) {
+            var stage = world.CavePursuit?.Stage;
+            if (stage is CaveDenStage.Chase or CaveDenStage.Bite or CaveDenStage.Pull) world.KickCaveWolf();
+            else if (stage == CaveDenStage.Standing || hotbar.ActiveWeapon() == World.TorchItem)
+                world.Attack(world.CaveHeading, hotbar.ActiveWeapon());
+            return;
+        }
         var station = world.Find(panel.Selection.Thing);
         if (station is { Kind: ThingKind.Pump or ThingKind.Reinforced }) UsePump(station);
         else if (GlassBlowing.PumpAtPlayer(world) is Thing glass) world.Pump(glass);

@@ -91,9 +91,11 @@ public static class ProgressionChecks {
         var offer = SellSteelToolForTheFirstHire(world, sign);
         SupplyOpeningCampWithHiredWorker(world, sign, offer, tree, stone);
         world.Tick(.01f, true);
-        // The diary's pages turn up by chance, and two of them wait for the caves.
+        Require(world.Goals.Status(GoalId.Lantern) == GoalStatus.Hidden,
+            "the cave lantern goal should stay hidden in surface progression");
+        // Diary finds can need a detour, and the lantern goal only appears after a cave burn.
         foreach (var goal in Goals.Entries)
-            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary))
+            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern))
                 Require(world.Goals.Status(goal.Id) == GoalStatus.Completed, $"progression to first automation should complete {goal.Title}");
         GD.Print($"Progression simulation elapsed: {world.Time - startTime:0} seconds.");
     }

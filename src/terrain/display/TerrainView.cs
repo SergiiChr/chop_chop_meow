@@ -48,7 +48,6 @@ internal sealed class TerrainView {
         terrain.Call("set_camera", camera);
         parent.AddChild(terrain);
         var data = terrain.Get("data").AsGodotObject()!;
-        bool caveApproach = Launch.Has("--showcase") && Launch.Has("--cave-approach");
         const int regionSize = 256;
         var samples = new float[regionSize * regionSize];
         var bytes = new byte[samples.Length * sizeof(float)];
@@ -60,8 +59,7 @@ internal sealed class TerrainView {
                 Parallel.For(0, regionSize, z => {
                     for (int x = 0; x < regionSize; x++) {
                         var at = new Vector2(originX + x, originZ + z);
-                        float height = GroundHeight(at);
-                        samples[z * regionSize + x] = caveApproach ? CaveMouthShape.CliffHeight(at, height) : height;
+                        samples[z * regionSize + x] = GroundHeight(at);
                     }
                 });
                 MemoryMarshal.AsBytes(samples.AsSpan()).CopyTo(bytes);
@@ -154,18 +152,17 @@ internal sealed class TerrainView {
             mines[i] = new Vector4(at.X, at.Y, cliff.Face.X, cliff.Face.Y);
         }
         RenderingServer.MaterialSetParam(materialRid, "mines", mines);
-        if (caveApproach) {
-            var at = ValleyCaves.Entrance;
-            var inward = CaveMouthShape.Inward;
-            RenderingServer.MaterialSetParam(materialRid, "cave_entrance_visible", true);
-            RenderingServer.MaterialSetParam(materialRid, "cave_entrance", new Vector4(at.X, at.Y, inward.X, inward.Y));
-            RenderingServer.MaterialSetParam(materialRid, "cave_opening", CaveMouthShape.Opening.ToArray());
-        }
+        var entrance = ValleyCaves.Entrance;
+        var inward = ValleyCaves.Inward;
+        RenderingServer.MaterialSetParam(materialRid, "cave_entrance_visible", true);
+        RenderingServer.MaterialSetParam(materialRid, "cave_entrance", new Vector4(entrance.X, entrance.Y, inward.X, inward.Y));
+        RenderingServer.MaterialSetParam(materialRid, "cave_opening", CaveMouthShape.Opening.ToArray());
         GD.Print($"TERRAIN3D: v1.1.0-rc1, 9 regions, {regionSize}² samples/region; playable floor {floor:0.000}");
     }
 
     /// <summary>The ground's height: the mountains, the flat valley floor between them, and the beds under the water.</summary>
-    private static float GroundHeight(Vector2 p) => Math.Max(0, MountainShape.Height(p) - .03f) - Terrain.BedDepth(p);
+    private static float GroundHeight(Vector2 p) =>
+        CaveMouthShape.CliffHeight(p, Math.Max(0, MountainShape.Height(p) - .03f)) - Terrain.BedDepth(p);
 
     internal void SetCoastalTide(float tide) => RenderingServer.MaterialSetParam(materialRid, CoastalTide, tide);
 

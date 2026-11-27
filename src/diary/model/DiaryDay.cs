@@ -23,6 +23,7 @@ public sealed record DiaryDay(int Number, params string[] Lines) {
         new(2,
             "Feeling great. Fresh air and quiet life. I found some berry bushes.",
             "Should I try selling them? Do people still buy fresh produce? I definitely need some money. Bringing an axe was definitely not good enough."),
+        new(5, "Who knew that logs are so god damn heavy. My whole body is sore and the crates I manage to make look like shit. I'm surprised anyone wants to buy them."),
         new(6,
             "I've met some dude hiking. He said he'd love to help me around the farm... for money of course. Yikes.",
             "I do need some help though, so I'll consider it."),
