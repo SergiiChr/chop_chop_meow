@@ -7,7 +7,9 @@ namespace ChopChopMeow;
 internal sealed partial class CaveApproachReview(World world, WorldView view) : Node3D {
     private const float Start = -4.90f, Warmup = .24f;
     private static readonly Vector3 CameraOffset = new Vector3(5.1f, 3.1f, -3.7f).Rotated(Vector3.Up, -Mathf.Pi / 4);
-    private static readonly Vector2 TowardCamera = new Vector2(CameraOffset.X, CameraOffset.Z).Normalized();
+    private static readonly float ViewTurn = Launch.Number("--camera-turn", 0);
+    private static readonly Vector2 TowardCamera = new Vector2(CameraOffset.X, CameraOffset.Z).Normalized()
+        .Rotated(-Mathf.DegToRad(ViewTurn));
     private readonly ActorRig actor = new(ActorSkin.Player);
     private readonly Node3D entrance = new();
     private Label action = null!;
@@ -19,14 +21,14 @@ internal sealed partial class CaveApproachReview(World world, WorldView view) : 
             var fromMouth = thing.Pos - at;
             if (fromMouth.LengthSquared() < 49 && thing.Kind is ThingKind.Tree or ThingKind.Bush or ThingKind.Berries or ThingKind.Stone)
                 return true;
-            return thing.Kind == ThingKind.Tree && fromMouth.Dot(TowardCamera) is > 0 and < 21
+            return thing.Kind == ThingKind.Tree && fromMouth.Dot(TowardCamera) is > 0 and < 60
                 && Mathf.Abs(fromMouth.Cross(TowardCamera)) < 6;
         });
         world.S.Time = world.Data.DaySeconds * .31f;
         view.ReviewPlayerHidden = true;
         // In local coordinates +Z points from the valley through the cave mouth.
         entrance.Position = WorldView.To3(at);
-        entrance.RotationDegrees = new Vector3(0, -45, 0);
+        entrance.Rotation = new Vector3(0, Mathf.Atan2(CaveMouthShape.Inward.X, CaveMouthShape.Inward.Y), 0);
         AddChild(entrance);
         CaveMouthShape.AddTo(entrance, cutaway: false);
         entrance.AddChild(actor.Root);
@@ -47,8 +49,9 @@ internal sealed partial class CaveApproachReview(World world, WorldView view) : 
         float bend = CaveReviewMotion.EntryBend(z);
         CaveReviewMotion.Show(actor, z, bend, 0, true);
         actor.TorchLight.LightEnergy = .85f;
-        view.CameraTurn = Mathf.RadToDeg(Mathf.Atan2(CameraOffset.X, CameraOffset.Z)) - 45;
-        view.CameraPitch = Mathf.RadToDeg(Mathf.Atan2(CameraOffset.Y, new Vector2(CameraOffset.X, CameraOffset.Z).Length()));
+        view.CameraTurn = Mathf.RadToDeg(Mathf.Atan2(CameraOffset.X, CameraOffset.Z)) - 45 + ViewTurn;
+        view.CameraPitch = Launch.Number("--camera-pitch",
+            Mathf.RadToDeg(Mathf.Atan2(CameraOffset.Y, new Vector2(CameraOffset.X, CameraOffset.Z).Length())));
         float settle = Mathf.SmoothStep(-3.7f, -1.45f, z);
         view.Zoom = Mathf.Lerp(2.72f, 14.5f / 3.45f, settle);
         view.ReviewCameraLift = .53f;

@@ -9,6 +9,24 @@ uniform sampler2D traffic : filter_linear, repeat_disable;
 uniform sampler2D shade : filter_linear, repeat_disable;
 uniform sampler2D contact : filter_linear, repeat_disable;
 uniform vec4 mines[5];
+// Plan position and inward direction of the staged X1 entrance, and its opening in front elevation.
+uniform bool cave_entrance_visible = false;
+uniform vec4 cave_entrance;
+uniform vec2 cave_opening[16];
+
+bool inside_cave_opening(vec2 point) {
+    bool inside = false;
+    vec2 prev = cave_opening[15];
+    for (int i = 0; i < 16; i++) {
+        vec2 next = cave_opening[i];
+        if ((prev.y > point.y) != (next.y > point.y)) {
+            float across = mix(prev.x, next.x, (point.y - prev.y) / (next.y - prev.y));
+            if (point.x < across) inside = !inside;
+        }
+        prev = next;
+    }
+    return inside;
+}
 // The footpath photoscan, drawn in its own colours where the ground is worn; its height, white highest, shifts it with
 // the view so its leaves look raised.
 uniform sampler2D path_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;

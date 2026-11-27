@@ -36,7 +36,7 @@ public sealed class ActorRig {
     private readonly Node3D torch;
     private readonly Dictionary<ActorAction, Node3D>? weaponModels;
     private Node3D? weaponShown;
-    private bool torchByBed;
+    private bool torchAdjusted;
     private Node3D shovel = null!, rake = null!;
     private readonly List<(Skeleton3D Skeleton, Node3D Joint)> limbs = new();
     // The leg skins, whose third bone turns the foot at the ankle.
@@ -293,9 +293,20 @@ public sealed class ActorRig {
 
     /// <summary>Draws the player's burning torch beside the bed while both hands take weight.</summary>
     internal void SetBedTorch(Transform3D fromRoot) {
+        PlaceTorch(fromRoot);
+    }
+
+    /// <summary>Points the held shaft from the left fist while keeping the flame upright.</summary>
+    internal void AimHeldTorch(Vector3 direction) {
+        var aim = Basis.LookingAt(direction, Vector3.Up, useModelFront: true);
+        PlaceTorch(new Transform3D(aim, Fist(true)));
+        Flame.Basis = aim.Inverse();
+    }
+
+    private void PlaceTorch(Transform3D fromRoot) {
         var arm = hips.Transform * torso.Transform * chest.Transform * shoulderL.Transform * elbowL.Transform;
         torch.Transform = arm.AffineInverse() * fromRoot;
-        torch.Visible = torchByBed = true;
+        torch.Visible = torchAdjusted = true;
     }
 
     /// <summary>Where a fist is from the rig's root, under the pose just shown.</summary>
@@ -659,8 +670,10 @@ public sealed class ActorRig {
         if (shovel.Visible) LayShovel();
         if (rake.Visible) rake.Basis = InRightFist(RakeStroke.Shaft((Fist(true) - Fist(false)).Normalized()));
         crate.Visible = carrying;
-        if (torchByBed || barrel?.Visible == true) torch.Transform = new Transform3D(Basis.Identity, new Vector3(0, -build.Forearm, Palm));
-        torchByBed = false;
+        if (torchAdjusted || barrel?.Visible == true)
+            torch.Transform = new Transform3D(Basis.Identity, new Vector3(0, -build.Forearm, Palm));
+        if (torchAdjusted) Flame.RotationDegrees = new Vector3(90, 0, 0);
+        torchAdjusted = false;
         barrel?.Hide();
         bucket?.Hide();
         bottle?.Hide();

@@ -15,7 +15,7 @@ internal static class CaveReviewMotion {
             return (place, EntryBend(place), 0);
         }
         float travel = t <= 4.2f ? t * 1.13f : 4.2f * 1.13f + (t - 4.2f) * .58f;
-        float at = Math.Min(8.4f, .77f + travel);
+        float at = Math.Min(8.4f, scene == "torch-burn" ? 4.31f + t * .52f : .77f + travel);
         float crawl = Mathf.SmoothStep(4.57f, 5.59f, at);
         float bend = Math.Max(1 - Mathf.SmoothStep(2.65f, 3.48f, at), Mathf.SmoothStep(4.24f, 4.98f, at));
         return (at, bend, crawl);
@@ -24,7 +24,7 @@ internal static class CaveReviewMotion {
     public static float EntryBend(float z) => Mathf.SmoothStep(-1.58f, -.66f, z);
     public static float EntryCamera(float z) => Mathf.Lerp(-.65f, z + .44f, Mathf.SmoothStep(-1.3f, 1.5f, z));
 
-    public static void Show(ActorRig rig, float z, float bend, float crawl, bool torch) {
+    public static void Show(ActorRig rig, float z, float bend, float crawl, bool torch, float recoil = 0) {
         var left = Step(z, WalkStride, 0, .105f);
         var right = Step(z, WalkStride, .5f, .105f);
         float bob = .017f * MathF.Cos(z / WalkStride * Mathf.Tau * 2);
@@ -38,13 +38,19 @@ internal static class CaveReviewMotion {
         var low = LowPose(z);
         var pose = Pose.Lerp(walking, low, crawl);
         if (crawl > 0) {
+            pose = pose with { Head = pose.Head + 13 * recoil, Twist = pose.Twist - 9 * recoil };
             var handL = Step(z, CrawlStride, .5f, .075f);
             var handR = Step(z, CrawlStride, 0, .075f);
-            pose = Support(pose, true, new Vector3(.224f, .054f + handL.Y, .52f + handL.X), crawl);
+            var leftContact = torch
+                ? new Vector3(.27f + .025f * recoil, .19f + .025f * recoil, .48f + .4f * handL.X - .11f * recoil)
+                : new Vector3(.224f, .054f + handL.Y, .52f + handL.X);
+            pose = Support(pose, true, leftContact, crawl);
             pose = Support(pose, false, new Vector3(-.224f, .054f + handR.Y, .52f + handR.X), crawl);
         }
         rig.Root.Position = new Vector3(0, 0, z);
         rig.Show(pose, null, false, lit: torch);
+        if (torch && crawl > .42f)
+            rig.AimHeldTorch(new Vector3(.28f - .09f * recoil, Mathf.Lerp(.89f, .45f, crawl) + .11f * recoil, .85f));
         if (crawl <= .0001f) {
             rig.PlaceBoot(true, new Vector3(.108f, ActorAnimation.AboveSole + left.Y, left.X), Basis.Identity);
             rig.PlaceBoot(false, new Vector3(-.108f, ActorAnimation.AboveSole + right.Y, right.X), Basis.Identity);

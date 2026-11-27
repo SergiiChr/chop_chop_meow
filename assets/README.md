@@ -49,7 +49,8 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/WorldModels.cs` — world objects, wolf carcass and trade cart.
 - `src/caves/display/CaveRemainsModel.cs` — cached meshes for a stretched-out skeleton, the side-lying curled skeleton at X2, and a skull.
   Loose bones have curved shafts and distinct joint ends, and rest across one another.
-- `src/caves/display/CaveMouthShape.cs` — one irregular rock face with a recessed tunnel, shared by the overworld and cutaway previews.
+- `src/caves/display/CaveMouthShape.cs` — X1 opens through the cliff terrain, with the same jagged rim in the cutaway.
+  The tunnel lining stays behind the cliff face.
 - `src/trees/display/TreePlantingShape.cs` — the dig outline, the Pirate Kit hole scaled to fit the outline, and the planted nub.
   The oak appears after the first full day of growth and scales a little larger at each stage.
 - `src/actors/display/ActorRig.cs` — player, worker, courier and the intro film's boss and catgirls, and the tools
@@ -327,6 +328,7 @@ to mono, since what differs between its two channels is 44 dB quieter than the g
 over its last 60 ms so its loop does not click, and peak-normalised.
 It is a 16-bit WAV, which Godot imports compressed (QOA) and set to loop, because the game starts it at a random
 moment and an MP3 would stall the frame getting there ([DESIGN](../docs/DESIGN.md#sound-effects)).
+The staged cave torch burn plays a short part of that groan with a generated scorching hiss on each hit.
 
 `stomach_growl` is "yet more stomach sounds" by freesound_community (Pixabay 97719, artist Darsycho on Freesound), a recording supplied for this project, with the silence cut from both ends: four seconds of three rumbles.
 

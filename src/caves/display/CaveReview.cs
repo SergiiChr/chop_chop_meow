@@ -8,13 +8,14 @@ namespace ChopChopMeow;
 internal sealed partial class CaveReview(string scene, GameData data) : Node3D {
     private const float Warmup = .24f;
     private static readonly string? Screenshot = Launch.Value("--screenshot");
-    private readonly bool entry = scene == "entry", motion = scene is "entry" or "heights";
+    private readonly bool entry = scene == "entry", motion = scene is "entry" or "heights" or "torch-burn";
     private int frames = (int)Launch.Number("--frames", 0);
     private float time;
-    private bool captured;
+    private bool captured, quitting;
     private Camera3D camera = null!;
     private ActorRig? actor;
     private Label action = null!;
+    private CaveTorchReview? torchBurn;
     private OmniLight3D travellingLight = null!;
 
     public override void _Ready() {
@@ -43,7 +44,11 @@ internal sealed partial class CaveReview(string scene, GameData data) : Node3D {
             AddChild(actor.Root);
         } else Objects();
         Caption();
-        DrawFrame();
+        if (scene == "torch-burn") {
+            torchBurn = new CaveTorchReview();
+            AddChild(torchBurn);
+        }
+        DrawFrame(0);
     }
 
     private OmniLight3D Light(Vector3 at, Color color, float energy, float range) {
@@ -61,16 +66,18 @@ internal sealed partial class CaveReview(string scene, GameData data) : Node3D {
     }
 
     public override void _Process(double delta) {
-        time += Math.Min((float)delta, .1f);
-        DrawFrame();
-        if (frames > 0 && --frames == 0) { GetTree().Quit(); return; }
+        if (quitting) return;
+        float step = Math.Min((float)delta, .1f);
+        time += step;
+        DrawFrame(step);
+        if (frames > 0 && --frames == 0) { Finish(0); return; }
         if (Screenshot != null && !captured && time > Launch.Number("--shot-delay", 1)) {
             captured = true;
             Capture(Screenshot);
         }
     }
 
-    private void DrawFrame() {
+    private void DrawFrame(float step) {
         if (actor is not { } player) {
             var target = scene switch {
                 "skeleton" => new Vector3(.05f, .29f, .84f),
@@ -82,11 +89,13 @@ internal sealed partial class CaveReview(string scene, GameData data) : Node3D {
             return;
         }
         var (z, bend, crawl) = CaveReviewMotion.At(scene, Math.Max(0, time - Warmup));
-        CaveReviewMotion.Show(player, z, bend, crawl, entry);
-        player.TorchLight.LightEnergy = entry ? 1.40f + .12f * Mathf.Sin(time * 43) : 0;
-        player.Flame.Scale = Vector3.One * (1 + .055f * Mathf.Sin(time * 36));
+        float recoil = torchBurn?.Advance(step, crawl >= 1) ?? 0;
+        bool lit = entry || torchBurn != null;
+        CaveReviewMotion.Show(player, z, bend, crawl, lit, recoil);
+        player.TorchLight.LightEnergy = lit ? 1.40f + .12f * Mathf.Sin(time * 43) + .52f * recoil : 0;
+        player.Flame.Scale = Vector3.One * (1 + .055f * Mathf.Sin(time * 36) + .27f * recoil);
         travellingLight.Position = new Vector3(.92f, 1.18f - crawl * .47f, z + .27f);
-        travellingLight.LightEnergy = entry ? .79f : 2.0f;
+        travellingLight.LightEnergy = entry ? .79f : torchBurn != null ? .75f : 2.0f;
         if (entry) {
             PointCamera(new Vector3(0, .53f, CaveReviewMotion.EntryCamera(z)),
                 new Vector3(5.1f, 3.1f, -3.7f), 3.45f);
@@ -94,7 +103,9 @@ internal sealed partial class CaveReview(string scene, GameData data) : Node3D {
         } else {
             PointCamera(new Vector3(0, Mathf.Lerp(.69f, .37f, crawl), z + .33f),
                 new Vector3(5.9f, 3.21f, -1.85f), 3.12f);
-            action.Text = crawl > .68f ? "Crawl space" : bend > .56f ? "Bent-over passage" : "Full-height chamber";
+            action.Text = torchBurn != null
+                ? crawl >= 1 ? "Crawling with a lit torch" : "Approaching the crawl space"
+                : crawl > .68f ? "Crawl space" : bend > .56f ? "Bent-over passage" : "Full-height chamber";
         }
     }
 
@@ -200,6 +211,16 @@ internal sealed partial class CaveReview(string scene, GameData data) : Node3D {
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         var error = GetViewport().GetTexture().GetImage().SavePng(path);
         GD.Print($"Screenshot: {path} ({error})");
-        GetTree().Quit(error == Error.Ok ? 0 : 1);
+        Finish(error == Error.Ok ? 0 : 1);
+    }
+
+    private async void Finish(int code) {
+        quitting = true;
+        if (torchBurn != null) {
+            torchBurn.StopAudio();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        GetTree().Quit(code);
     }
 }

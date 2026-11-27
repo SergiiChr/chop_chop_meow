@@ -48,6 +48,7 @@ internal sealed class TerrainView {
         terrain.Call("set_camera", camera);
         parent.AddChild(terrain);
         var data = terrain.Get("data").AsGodotObject()!;
+        bool caveApproach = Launch.Has("--showcase") && Launch.Has("--cave-approach");
         const int regionSize = 256;
         var samples = new float[regionSize * regionSize];
         var bytes = new byte[samples.Length * sizeof(float)];
@@ -57,8 +58,11 @@ internal sealed class TerrainView {
                 // Rows are independent and the noise lookups are read-only, so the heights fill on all cores.
                 int originX = rx * regionSize, originZ = rz * regionSize;
                 Parallel.For(0, regionSize, z => {
-                    for (int x = 0; x < regionSize; x++)
-                        samples[z * regionSize + x] = GroundHeight(new Vector2(originX + x, originZ + z));
+                    for (int x = 0; x < regionSize; x++) {
+                        var at = new Vector2(originX + x, originZ + z);
+                        float height = GroundHeight(at);
+                        samples[z * regionSize + x] = caveApproach ? CaveMouthShape.CliffHeight(at, height) : height;
+                    }
                 });
                 MemoryMarshal.AsBytes(samples.AsSpan()).CopyTo(bytes);
                 using var heights = Image.CreateFromData(regionSize, regionSize, false, Image.Format.Rf, bytes);
@@ -150,6 +154,13 @@ internal sealed class TerrainView {
             mines[i] = new Vector4(at.X, at.Y, cliff.Face.X, cliff.Face.Y);
         }
         RenderingServer.MaterialSetParam(materialRid, "mines", mines);
+        if (caveApproach) {
+            var at = ValleyCaves.Entrance;
+            var inward = CaveMouthShape.Inward;
+            RenderingServer.MaterialSetParam(materialRid, "cave_entrance_visible", true);
+            RenderingServer.MaterialSetParam(materialRid, "cave_entrance", new Vector4(at.X, at.Y, inward.X, inward.Y));
+            RenderingServer.MaterialSetParam(materialRid, "cave_opening", CaveMouthShape.Opening.ToArray());
+        }
         GD.Print($"TERRAIN3D: v1.1.0-rc1, 9 regions, {regionSize}² samples/region; playable floor {floor:0.000}");
     }
 
