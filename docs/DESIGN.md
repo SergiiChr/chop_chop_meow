@@ -2000,7 +2000,8 @@ The world is a fixed 216-tile valley defined in `src/terrain/Terrain.cs`:
 - mountain ranges beyond a valley half-width that narrows inland;
 - a lake whose shore function bounds both walking and the drawn water.
 
-The cave survey stays behind the cliff walls, connecting the two ranges beyond the inland end.
+The cave survey stays behind the cliff walls. The outer route curves farther inland than the short links between the two ranges.
+The low entrance route opens into a full-height campfire chamber, and the diary lies in a separate dead end.
 The entrance and each wolf den keep their mouth in the valley and connect through the cliff face.
 The Layer button shows the surveyed tunnels and the five den mouths from above.
 A dot identifies a joined branch. At a crossing that does not join, one line has a gap.

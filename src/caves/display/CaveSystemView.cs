@@ -333,7 +333,9 @@ internal sealed partial class CaveSystemView(World world, Sounds sounds) : Canva
     private void ShowConnected(CaveLocation location) {
         shown = location;
         for (int i = 0; i < junctions.Length; i++) {
-            distance[i] = Layout.Distance(location, i);
+            // The chamber comes into the torch's reach before its centre does.
+            float radius = i == ValleyCaves.Campfire ? CaveCutawayGeometry.CampfireChamberRadius : 0;
+            distance[i] = Math.Max(0, Layout.Distance(location, i) - radius);
             junctions[i].Visible = distance[i] <= VisibleDistance;
         }
         for (int i = 0; i < passages.Length; i++) {

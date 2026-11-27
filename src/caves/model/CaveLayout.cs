@@ -15,10 +15,13 @@ public sealed class CaveLayout {
     private readonly Vector2[] directions;
     private readonly float[] groundLengths;
     private readonly CaveCutawayGeometry walkable;
+    private readonly int? campfireChamber;
     internal CaveCutawayGeometry Geometry { get; }
     private const float Clearance = .22f, BoundaryEpsilon = .00015f;
 
-    public CaveLayout(ReadOnlySpan<Vector3> nodes, ReadOnlySpan<CavePassage> passages, ReadOnlySpan<int> chambers = default) {
+    public CaveLayout(ReadOnlySpan<Vector3> nodes, ReadOnlySpan<CavePassage> passages, ReadOnlySpan<int> chambers = default,
+            int? campfireChamber = null) {
+        this.campfireChamber = campfireChamber;
         this.nodes = nodes.ToArray();
         this.passages = passages.ToArray();
         lengths = new float[passages.Length];
@@ -48,8 +51,8 @@ public sealed class CaveLayout {
             for (int from = 0; from < nodes.Length; from++)
                 for (int to = 0; to < nodes.Length; to++)
                     distances[from, to] = Math.Min(distances[from, to], distances[from, via] + distances[via, to]);
-        Geometry = new CaveCutawayGeometry(this, chambers, 0);
-        walkable = new CaveCutawayGeometry(this, chambers, Clearance);
+        Geometry = new CaveCutawayGeometry(this, chambers, campfireChamber, 0);
+        walkable = new CaveCutawayGeometry(this, chambers, campfireChamber, Clearance);
     }
 
     public ReadOnlySpan<Vector3> Nodes => nodes;
@@ -221,7 +224,11 @@ public sealed class CaveLayout {
         }
     }
 
-    public CaveHeight Height(CaveLocation location) => passages[location.Passage].Height;
+    public CaveHeight Height(CaveLocation location) {
+        var path = passages[location.Passage];
+        return campfireChamber is int chamber && (path.Start == chamber || path.End == chamber)
+            && Junction(location) == chamber ? CaveHeight.FullHeight : path.Height;
+    }
 
     public Vector3 Position(CaveLocation location) {
         var passage = passages[location.Passage];

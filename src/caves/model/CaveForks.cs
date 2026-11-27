@@ -10,7 +10,7 @@ internal static class CaveForks {
     private static readonly float[] CurveWeights = [1, .82f, .37f];
 
     public static void Shape(List<Vector3> nodes, List<CavePassage> passages,
-        int entry, int toCampfire, int toLowerValley, int toInland) {
+        int entry, int toCampfire, int toLowerValley, int toInland, int campfireChamber) {
         var neighbours = new List<int>[nodes.Count];
         for (int i = 0; i < neighbours.Length; i++) neighbours[i] = new List<int>(4);
         foreach (var passage in passages) {
@@ -57,7 +57,7 @@ internal static class CaveForks {
             foreach (float weight in CurveWeights) {
                 var links = neighbours[next];
                 // Surveyed destinations and junctions stay put. Only intermediate points move.
-                if (links.Count != 2) break;
+                if (links.Count != 2 || next == campfireChamber) break;
                 nodes[next] += new Vector3(offset.X, 0, offset.Y) * weight;
                 (from, next) = (next, links[0] == from ? links[1] : links[0]);
             }

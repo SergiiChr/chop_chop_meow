@@ -9,13 +9,14 @@ internal readonly record struct CaveBoundaryEdge(Vector2 From, Vector2 To, int P
 
 /// <summary>The connected floor outlines and their openings, shared by the cave cutaway and movement.</summary>
 internal sealed class CaveCutawayGeometry {
+    internal const float CampfireChamberRadius = 5.1f;
     private const float RowLength = .35f;
     private readonly record struct Arm(int Passage, bool Starts, Vector2 Direction, float Angle, float Length);
     private readonly record struct Opening(CaveSection Section, float LeftSpread, float RightSpread);
     private readonly CaveSection[][] sections;
     private readonly CaveBoundaryEdge[][] junctions, passages;
 
-    public CaveCutawayGeometry(CaveLayout layout, ReadOnlySpan<int> chambers, float clearance) {
+    public CaveCutawayGeometry(CaveLayout layout, ReadOnlySpan<int> chambers, int? campfireChamber, float clearance) {
         sections = new CaveSection[layout.Passages.Length][];
         passages = new CaveBoundaryEdge[sections.Length][];
         junctions = new CaveBoundaryEdge[layout.Nodes.Length][];
@@ -31,7 +32,7 @@ internal sealed class CaveCutawayGeometry {
         var starts = new Opening[sections.Length];
         var ends = new Opening[sections.Length];
         for (int i = 0; i < junctions.Length; i++)
-            junctions[i] = Junction(layout, i, arms[i], chambers.Contains(i), clearance, starts, ends);
+            junctions[i] = Junction(layout, i, arms[i], chambers.Contains(i), i == campfireChamber, clearance, starts, ends);
         for (int i = 0; i < sections.Length; i++) {
             sections[i] = Strip(layout, i, starts[i], ends[i], clearance);
             passages[i] = Outline(sections[i], i);
@@ -58,10 +59,10 @@ internal sealed class CaveCutawayGeometry {
     private static float Gap(float from, float to) => Mathf.PosMod(to - from, Mathf.Tau);
 
     private static CaveBoundaryEdge[] Junction(CaveLayout layout, int node, List<Arm> arms, bool chamber,
-            float clearance, Opening[] starts, Opening[] ends) {
+            bool campfireChamber, float clearance, Opening[] starts, Opening[] ends) {
         var center = ValleyCaves.Ground(layout.Nodes[node]);
         arms.Sort(static (a, b) => a.Angle.CompareTo(b.Angle));
-        float radius = chamber ? 1.62f : arms.Count >= 3 ? 1.42f : .71f;
+        float radius = campfireChamber ? CampfireChamberRadius : chamber ? 1.62f : arms.Count >= 3 ? 1.42f : .71f;
         foreach (var arm in arms) radius = Math.Min(radius, arm.Length * .36f);
         var openings = new CaveSection[arms.Count];
         for (int i = 0; i < arms.Count; i++) {
@@ -106,17 +107,23 @@ internal sealed class CaveCutawayGeometry {
             for (int row = 1; row <= rows; row++) {
                 float t = row / (float)rows;
                 float angle = from + arc * t;
-                float width = Mathf.Lerp(a.Length(), b.Length(), t)
-                    + (.063f * Mathf.Sin(angle * 8.7f) - clearance) * Mathf.Sin(t * Mathf.Pi);
+                float fade = Mathf.Sin(t * Mathf.Pi);
+                float relief = .063f * Mathf.Sin(angle * 8.7f);
+                if (campfireChamber) relief += .49f * Mathf.Sin(angle * 2 + .4f) + .22f * Mathf.Cos(angle * 5);
+                float width = Mathf.Lerp(a.Length(), b.Length(), t) + (relief - clearance) * fade;
                 var shape = shoulder
                     ? a.BezierInterpolate(fromControl, toControl, b, t)
                         - (a + b).Normalized() * clearance * Mathf.Sin(t * Mathf.Pi)
                     : Vector2.FromAngle(angle) * width;
                 var point = row == rows ? openings[next].Left : center + shape;
-                edges.Add(new(last, point, -1, Mathf.Lerp(height, nextHeight, (row - 1f) / rows),
-                    Mathf.Lerp(height, nextHeight, t)));
+                edges.Add(new(last, point, -1, WallHeight((row - 1f) / rows), WallHeight(t)));
                 last = point;
             }
+
+            float WallHeight(float t) => campfireChamber
+                ? Mathf.Lerp(Height(CaveHeight.FullHeight), Mathf.Lerp(height, nextHeight, t),
+                    1 - Mathf.SmoothStep(0, .14f, Math.Min(t, 1 - t)))
+                : Mathf.Lerp(height, nextHeight, t);
         }
         return edges.ToArray();
     }

@@ -7,6 +7,7 @@ using static Checks;
 public static class ValleyCaveChecks {
     public static void Run() {
         Test(CheckValleyTunnelsStayBehindTheCliffs);
+        Test(CheckSurveyedRoutesStaySeparate);
         Test(CheckCaveForksHaveDistinctApproaches);
         Test(CheckX1ForkLetsThePlayerWalkIntoEachPassage);
         Test(CheckAllFiveSurfaceDensLeadToCrawlPassages);
@@ -15,6 +16,7 @@ public static class ValleyCaveChecks {
         Test(CheckTheCrumpledPageIsOnTheOpenApproachToX1);
         Test(CheckCaveLocationSurvivesSaveAndLoad);
         Test(CheckTheFirstTorchBurnRevealsTheLanternGoal);
+        Test(CheckTheCampfireHasRoomToStandAndWalk);
         Test(CheckTheCampfireCanBeLitAfterTakingItsPage);
         Test(CheckFourKicksRepelARealCaveDenWolf);
         Test(CheckARecoveryBoxStaysWhereThePlayerDiedUnderground);
@@ -75,6 +77,18 @@ public static class ValleyCaveChecks {
             $"({world.CaveLocation}, stage {world.CavePursuit?.Stage})");
     }
 
+    private static void CheckTheCampfireHasRoomToStandAndWalk() {
+        var layout = ValleyCaves.Layout;
+        var fire = layout.AtNode(ValleyCaves.Campfire);
+        var origin = layout.Position(fire);
+        foreach (var step in new Vector2[] { Terrain.Seaward * 3.4f, Terrain.Sideways * 3.4f, -Terrain.Sideways * 3.4f }) {
+            var next = layout.Walk(fire, step);
+            Require(layout.Contains(next) && layout.Height(next) == CaveHeight.FullHeight
+                && ValleyCaves.Ground(layout.Position(next) - origin).DistanceTo(step) < .02f,
+                "the player should be able to stand and walk across the campfire chamber");
+        }
+    }
+
     private static void CheckTheCampfireCanBeLitAfterTakingItsPage() {
         var world = CaveValleySteps.Enter();
         CaveValleySteps.PutInCave(world, ValleyCaves.Layout.AtNode(ValleyCaves.Campfire));
@@ -132,6 +146,28 @@ public static class ValleyCaveChecks {
                 var at = a.Lerp(b, sample / 12f);
                 Require(Terrain.FromMountains(new Vector2(at.X, at.Z)) < 0,
                     $"the tunnel at {at.X:0.0}, {at.Z:0.0} should stay behind the cliff wall");
+            }
+        }
+    }
+
+    private static void CheckSurveyedRoutesStaySeparate() {
+        var layout = ValleyCaves.Layout;
+        for (int i = 0; i < layout.Passages.Length; i++) {
+            var first = layout.Passages[i];
+            var a = ValleyCaves.Ground(layout.Nodes[first.Start]);
+            var ab = ValleyCaves.Ground(layout.Nodes[first.End]) - a;
+            for (int j = i + 1; j < layout.Passages.Length; j++) {
+                var second = layout.Passages[j];
+                if (first.Start == second.Start || first.Start == second.End
+                    || first.End == second.Start || first.End == second.End) continue;
+                var c = ValleyCaves.Ground(layout.Nodes[second.Start]);
+                var cd = ValleyCaves.Ground(layout.Nodes[second.End]) - c;
+                float cross = ab.Cross(cd);
+                if (Mathf.Abs(cross) < .001f) continue;
+                float alongFirst = (c - a).Cross(cd) / cross;
+                float alongSecond = (c - a).Cross(ab) / cross;
+                Require(alongFirst is < .001f or > .999f || alongSecond is < .001f or > .999f,
+                    $"surveyed passages {i} and {j} should have rock between them at {a + ab * alongFirst}");
             }
         }
     }

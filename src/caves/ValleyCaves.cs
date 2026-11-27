@@ -32,131 +32,110 @@ internal static class ValleyCaves {
         EntryMouth = new(Entrance, Survey(-1, 32.31f, 5));
         Campfire = Survey(-1, 47, 32);
         Diary = Survey(-1, 33, 26);
-        FarSide = Survey(1, 24, 51);
-        int westLoop = Survey(-1, 52, 20), chamberBack = Survey(-1, 36, 43), upperWest = Survey(-1, 24, 29);
-        int diaryBranch = Survey(-1, 31, 18), westSpur = Survey(-1, 43, 13), westSplit = Survey(-1, 49, 16);
-        int lowerWestLoop = Survey(-1, 56, 22), lowerWestSplit = Survey(-1, 78, 6);
-        int upperEast = Survey(1, 23, 13), eastLoop = Survey(1, 32, 24), eastSplit = Survey(1, 41, 16);
-        int inlandDenBranch = Survey(1, 20, 27), eastNearWall = Survey(1, 29, 7), eastLowerSplit = Survey(1, 96, 26);
+        FarSide = At(0, 60);
+        int westLoop = At(58, -73), chamberBack = At(31, -56), upperWest = At(18, -65);
+        int diaryBranch = At(23, -31), westSpur = At(34, -28), westSplit = At(41, -39);
+        int lowerWestLoop = At(59, -48), lowerWestSplit = At(79, -34);
+        int upperEast = At(-8, 1), eastLoop = At(34, 40), eastSplit = At(44, 41);
+        int inlandDenBranch = At(21, 36), eastNearWall = At(7, -3), eastLowerSplit = AtPoint(Ridge(100, 1, 3.2f));
         dens = new CaveMouth[WolfPatrols.Dens.Length];
+        ReadOnlySpan<float> denDepths = [16, 8, 14, 5, 5];
         for (int i = 0; i < dens.Length; i++) {
             var den = WolfPatrols.Dens[i];
             int side = Math.Sign(Terrain.Across(den.Mouth));
-            dens[i] = new CaveMouth(den.Mouth, Survey(side, Terrain.Along(den.Mouth), 5));
+            dens[i] = new CaveMouth(den.Mouth, Survey(side, Terrain.Along(den.Mouth), denDepths[i]));
         }
         int den1 = dens[0].Inside, den2 = dens[1].Inside, den3 = dens[2].Inside, den4 = dens[3].Inside, den5 = dens[4].Inside;
 
         int entry = EntryMouth.Inside;
+        deadEnds = [At(43, -29), Survey(-1, 190, 10), Survey(1, 219, 16)];
         passages.Add(new CavePassage(Add(Entrance + Inward * Threshold), entry, CaveHeight.BentOver));
+
+        // The low X1 route follows the outside of the chamber before it reaches the campfire.
         int toCampfire = passages.Count;
-        Track(-1, entry, westSpur, CaveHeight.BentOver);
-        Track(-1, westSpur, westSplit, CaveHeight.BentOver);
-        Track(-1, westSplit, westLoop, CaveHeight.BentOver);
-        Track(-1, westLoop, Campfire, CaveHeight.BentOver);
-        West(Campfire, chamberBack);
-        West(westLoop, upperWest, new(58, 35), new(54, 52), new(45, 59), new(27, 46));
-        West(upperWest, chamberBack);
-        West(chamberBack, diaryBranch, new(30, 36), new(30, 27));
-        West(diaryBranch, Diary);
-        deadEnds = [Survey(-1, 59, 14), Survey(-1, 190, 10), Survey(1, 219, 16)];
-        West(westSpur, deadEnds[0], new Vector2(53, 11));
-        West(westSplit, lowerWestLoop, new(48, 21), new(53, 28));
-        West(lowerWestLoop, den2, new Vector2(62, 18));
-        West(lowerWestLoop, den2, new Vector2(57, 13));
-        West(den2, lowerWestSplit, new Vector2(68, 7));
+        RouteAtHeight(entry, westSpur, CaveHeight.BentOver);
+        RouteAtHeight(westSpur, westSplit, CaveHeight.BentOver);
+        RouteAtHeight(westSplit, westLoop, CaveHeight.BentOver, new(46, -46), new(56, -54), new(63, -61), new(63, -67));
+        passages.Add(new(westLoop, Campfire, CaveHeight.BentOver));
+        passages.Add(new(Campfire, chamberBack, CaveHeight.FullHeight));
+        Route(westLoop, upperWest, new(52, -84), new(37, -91), new(24, -84));
+        Route(upperWest, chamberBack);
+        Route(chamberBack, diaryBranch, new(24, -51), new(20, -42));
+        Route(diaryBranch, Diary, new Vector2(29, -33));
+        Route(westSpur, deadEnds[0]);
+
+        // Two approaches join at Den 2. The spur and the route down from X1 pass clear of them.
+        Route(westSplit, lowerWestLoop, new(48, -43), new(54, -48), new(57, -50));
+        Route(lowerWestLoop, den2, new(53, -42), new(49, -38.8f), new(51.5f, -36.2f));
+        Route(lowerWestLoop, den2, new(64, -53), new(70, -47), new(64, -43.5f), new(57, -42));
+        Route(den2, lowerWestSplit, new(62, -34.4f), new(71, -35.4f));
         int toLowerValley = passages.Count;
-        West(entry, lowerWestSplit, new(47, 7), new(63, 4));
-        West(lowerWestSplit, den4, new(97, 6), new(119, 12), new(150, 11));
-        West(den4, deadEnds[1], new Vector2(179, 13));
-        West(den2, den4, new(70, 27), new(87, 35), new(107, 24), new(131, 28), new(153, 19));
+        Route(entry, lowerWestSplit, Ridge(40, -1, 2.4f), Ridge(48, -1, 2.4f), Ridge(56, -1, 2.4f),
+            Ridge(64, -1, 2.4f), Ridge(73, -1, 3.7f));
+        Route(lowerWestSplit, den4, Ridge(97, -1, 6), Ridge(119, -1, 12), Ridge(150, -1, 11));
+        Route(den2, den4, new(63, -37.5f), new(73, -43), new(91, -60), new(121, -70), new(146, -71), new(163, -66));
+        Route(den4, deadEnds[1], Ridge(179, -1, 13));
 
-        East(inlandDenBranch, den1);
-        East(inlandDenBranch, eastLoop, new Vector2(29, 32));
-        East(upperEast, eastLoop);
-        East(eastLoop, eastSplit);
-        East(upperEast, eastNearWall);
-        East(eastSplit, FarSide, new(40, 35), new(34, 45));
-        East(eastSplit, den3, new(55, 15), new(68, 9));
-        East(den3, den5, new(115, 8), new(138, 12), new(161, 15), new(184, 11));
-        East(eastNearWall, eastLowerSplit, new(48, 11), new(62, 18), new(76, 24));
-        East(eastLowerSplit, den5, new(117, 27), new(139, 33), new(168, 29), new(194, 22));
-        East(den5, deadEnds[2]);
-        East(eastLowerSplit, den3, new Vector2(99, 16));
-
-        AroundHead(upperWest, inlandDenBranch, 3, 18);
-        AroundHead(diaryBranch, upperEast, 6.5f, 11);
+        // The inland curve runs above the two shorter cross-links in the rock behind the valley.
+        Route(upperWest, inlandDenBranch, new(3, -56), new(-12, -39), new(-27, -18), new(-30, 4),
+            new(-25, 34), new(-17, 47), new(-4, 50), new(12, 46));
+        Route(inlandDenBranch, den1, new Vector2(18, 32));
+        Route(inlandDenBranch, eastLoop);
+        Route(diaryBranch, upperEast, new(14, -29), new(2, -24), new(-6, -15));
+        Route(upperEast, eastLoop, new(-6, 15), new(7, 20.5f), new(19, 23.5f), new(26, 28), new(31, 34));
+        Route(upperEast, eastNearWall);
         int toInland = passages.Count;
-        AroundHead(entry, eastNearWall, 10, 5);
-        CaveForks.Shape(nodes, passages, entry, toCampfire, toLowerValley, toInland);
-        Layout = new CaveLayout(nodes.ToArray(), passages.ToArray(), [Campfire, Diary, FarSide, den1, den2, den3, den4, den5]);
+        Route(entry, eastNearWall, new(23, -22), new(13, -21), new(9, -15));
+        Route(eastLoop, eastSplit);
+        Route(eastSplit, FarSide, new(36, 52), new(24, 62), new(10, 67));
+
+        Route(eastSplit, den3, Ridge(56, 1, 12), Ridge(74, 1, 13), Ridge(83, 1, 14));
+        Route(eastNearWall, eastLowerSplit, new(8, 4), new(10, 15), Ridge(17, 1, 3.3f),
+            Ridge(28, 1, 2.6f), Ridge(43, 1, 3), Ridge(60, 1, 3.1f), Ridge(82, 1, 3.1f));
+        Route(eastLowerSplit, den3);
+        Route(eastLowerSplit, den5, Ridge(110, 1, 3.8f), Ridge(121, 1, 3.7f), Ridge(150, 1, 3.6f),
+            Ridge(185, 1, 3.5f), Ridge(201, 1, 3.1f));
+        Route(den3, den5, Ridge(112, 1, 13), Ridge(139, 1, 14), Ridge(174, 1, 13), Ridge(197, 1, 10));
+        Route(den5, deadEnds[2]);
+        CaveForks.Shape(nodes, passages, entry, toCampfire, toLowerValley, toInland, Campfire);
+        Layout = new CaveLayout(nodes.ToArray(), passages.ToArray(), [Diary, FarSide, den1, den2, den3, den4, den5],
+            Campfire);
 
         int Add(Vector2 ground) {
             nodes.Add(new Vector3(ground.X, Floor, ground.Y));
             return nodes.Count - 1;
         }
-        int Survey(int side, float along, float offset) => Add(InRock(side, new Vector2(along, offset)));
-        Vector2 SurveyOf(int side, int node) {
-            var ground = Ground(nodes[node]);
-            float along = Terrain.Along(ground);
-            return new Vector2(along, side * Terrain.Across(ground) - Terrain.HalfWidth(along, side));
-        }
-        void West(int from, int to, params Vector2[] bends) => Track(-1, from, to, CaveHeight.FullHeight, bends);
-        void East(int from, int to, params Vector2[] bends) => Track(1, from, to, CaveHeight.FullHeight, bends);
-        void Track(int side, int from, int to, CaveHeight height, params Vector2[] bends) {
-            var points = new List<Vector2>();
-            var prev = SurveyOf(side, from);
-            foreach (var next in bends) {
-                Append(points, prev, next, side);
-                prev = next;
+        int At(float along, float across) => Add(Terrain.Point(along, across));
+        int AtPoint(Vector2 axes) => At(axes.X, axes.Y);
+        int Survey(int side, float along, float offset) => AtPoint(Ridge(along, side, offset));
+        void Route(int from, int to, params Vector2[] bends) => RouteAtHeight(from, to, CaveHeight.FullHeight, bends);
+        void RouteAtHeight(int from, int to, CaveHeight height, params Vector2[] bends) {
+            using var curve = new Curve2D { BakeInterval = .6f };
+            curve.AddPoint(Ground(nodes[from]));
+            for (int i = 0; i < bends.Length; i++) {
+                var at = Terrain.Point(bends[i].X, bends[i].Y);
+                var before = i == 0 ? Ground(nodes[from]) : Terrain.Point(bends[i - 1].X, bends[i - 1].Y);
+                var after = i == bends.Length - 1 ? Ground(nodes[to]) : Terrain.Point(bends[i + 1].X, bends[i + 1].Y);
+                var tangent = (after - before).Normalized() * (.24f * Math.Min(at.DistanceTo(before), at.DistanceTo(after)));
+                curve.AddPoint(at, -tangent, tangent);
             }
-            Append(points, prev, SurveyOf(side, to), side);
-            Join(from, to, points, height);
-        }
-        void AroundHead(int from, int to, float along, float offset) {
-            var points = new List<Vector2>();
-            var westEnd = new Vector2(13, offset);
-            var eastStart = InRock(1, westEnd);
-            var westCap = Terrain.Point(along, Terrain.Across(InRock(-1, westEnd)) * .7f);
-            var eastCap = Terrain.Point(along, Terrain.Across(eastStart) * .7f);
-            Append(points, SurveyOf(-1, from), westEnd, -1);
-            Append(points, points[^1], westCap, 0);
-            Append(points, westCap, eastCap, 0);
-            Append(points, eastCap, eastStart, 0);
-            Append(points, westEnd, SurveyOf(1, to), 1);
-            Join(from, to, points, CaveHeight.FullHeight);
-        }
-        void Join(int from, int to, List<Vector2> points, CaveHeight height) {
+            curve.AddPoint(Ground(nodes[to]));
+            float length = curve.GetBakedLength();
+            int count = Math.Max(1, Mathf.CeilToInt(length / SurveyStep));
             bool denFrom = Array.Exists(dens, den => den.Inside == from);
             bool denTo = Array.Exists(dens, den => den.Inside == to);
-            var end = Ground(nodes[to]);
-            points[^1] = end;
-            var distanceToEnd = new float[points.Count];
-            for (int i = points.Count - 2; i >= 0; i--)
-                distanceToEnd[i] = distanceToEnd[i + 1] + points[i].DistanceTo(points[i + 1]);
             int last = from;
-            float walked = 0;
-            for (int i = 0; i < points.Count; i++) {
-                var point = points[i];
-                float length = Ground(nodes[last]).DistanceTo(point);
-                if (length < .001f) continue;
-                int next = i == points.Count - 1 ? to : Add(point);
-                bool crawl = (denFrom && walked < CaveLayout.GrowlDistance) || (denTo && distanceToEnd[i] < CaveLayout.GrowlDistance);
-                passages.Add(new CavePassage(last, next, crawl ? CaveHeight.Crawling : height));
+            for (int i = 1; i <= count; i++) {
+                int next = i == count ? to : Add(curve.SampleBaked(length * i / count));
+                bool crawl = (denFrom && length * (i - 1) / count < CaveLayout.GrowlDistance)
+                    || (denTo && length * (count - i) / count < CaveLayout.GrowlDistance);
+                passages.Add(new(last, next, crawl ? CaveHeight.Crawling : height));
                 last = next;
-                walked += length;
             }
         }
     }
 
     public static Vector2 Ground(Vector3 node) => new(node.X, node.Z);
-    private static Vector2 InRock(int side, Vector2 survey) =>
-        Terrain.Point(survey.X, side * (Terrain.HalfWidth(survey.X, side) + survey.Y));
-
-    private static void Append(List<Vector2> points, Vector2 a, Vector2 b, int side) {
-        int segments = Math.Max(1, (int)MathF.Ceiling(a.DistanceTo(b) / SurveyStep));
-        for (int i = 1; i <= segments; i++) {
-            var sample = a.Lerp(b, (float)i / segments);
-            points.Add(side == 0 ? sample : InRock(side, sample));
-        }
-    }
+    private static Vector2 Ridge(float along, int side, float depth) =>
+        new(along, side * (Terrain.HalfWidth(along, side) + depth));
 }

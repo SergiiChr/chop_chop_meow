@@ -1079,6 +1079,7 @@ Walk into the small opening inland to enter the cave. Walk back out the same way
 Use W and S to move forward and back, and A and D to turn. The arrow keys work the same way.
 The camera follows from behind and the mouse wheel zooms in and out.
 Steer freely where there is room. The player bends or crawls as the ceiling lowers.
+The low entrance route opens into a room where you can stand and walk around the cave campfire.
 The Layer button still shows the map underground. Dots are junctions, and crossings without a dot do not join.
 
 Bring a torch or a firebug lantern to see. A lit torch burns you for five health each second you crawl.
