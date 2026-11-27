@@ -233,6 +233,7 @@ UI and input:
 | `src/caves/display/CaveRemainsModel.cs` | Skeleton poses, layered loose bones and skull models for cave dead ends |
 | `src/caves/display/CaveReview.cs`, `src/caves/display/CaveReviewSet.cs`, `src/caves/display/CaveReviewMotion.cs` | Staged cave review: a cutaway set, traversal poses and dead-end finds |
 | `src/caves/display/CaveApproachReview.cs` | Staged walk up to the cave entrance on the overworld terrain |
+| `src/caves/display/CaveMouthShape.cs` | The recessed cave mouth on the surface and in the cutaway |
 | `src/actors/enemies/wolf/WolfPatrols.cs` | Wolf dens, the wolves they let out, patrols, smell, howls and the way home |
 | `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player: howling, closing in, leaping, pinning and backing off from firelight |
 | `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: planting its paws, leaping on a fixed line and closing its jaws |

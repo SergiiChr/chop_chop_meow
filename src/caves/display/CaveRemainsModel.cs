@@ -113,12 +113,37 @@ internal static class CaveRemainsModel {
     }
 
     private static void Bones(SurfaceTool mesh) {
-        Stem(mesh, new Vector3(-.30f, .036f, -.073f), new Vector3(.13f, .035f, .087f), .032f);
-        Stem(mesh, new Vector3(-.19f, .029f, .112f), new Vector3(.26f, .027f, .188f), .025f);
-        // A third shaft crosses the two on the floor, resting on them instead of lining up beside them.
-        Stem(mesh, new Vector3(-.016f, .079f, -.164f), new Vector3(.061f, .063f, .235f), .024f);
-        Stem(mesh, new Vector3(.143f, .028f, -.184f), new Vector3(.275f, .029f, -.073f), .022f);
-        Oval(mesh, new Vector3(-.196f, .026f, -.168f), new Vector3(.037f, .022f, .029f), Joint);
+        LongBone(new Vector3(-.30f, .035f, -.073f), new Vector3(.13f, .032f, .087f), .018f, .023f, large: true);
+        LongBone(new Vector3(-.19f, .029f, .112f), new Vector3(.26f, .029f, .188f), .014f, -.012f, large: false);
+        // The bowed upper shaft crosses the two wider bones lying on the ground.
+        LongBone(new Vector3(-.016f, .070f, -.164f), new Vector3(.061f, .048f, .235f), .012f, .014f, large: false);
+        Tube(mesh, [new(.142f, .022f, -.188f), new(.164f, .024f, -.150f),
+            new(.223f, .022f, -.114f), new(.267f, .021f, -.091f)], [.016f, .014f, .012f, .012f], Bone);
+        Oval(mesh, new Vector3(-.196f, .025f, -.168f), new Vector3(.032f, .023f, .026f), Joint, 7, 4);
+
+        void LongBone(Vector3 from, Vector3 to, float shaft, float bend, bool large) {
+            var axis = (to - from).Normalized();
+            var across = Vector3.Up.Cross(axis).Normalized();
+            var upright = axis.Cross(across);
+            var basis = new Basis(across, upright, axis);
+            float thickness = large ? .031f : shaft * 1.55f;
+            Tube(mesh, [from, Line(.13f), Line(.28f), Line(.52f), Line(.77f), Line(.90f), to],
+                [thickness * .82f, shaft * 1.21f, shaft, shaft * .89f, shaft, shaft * 1.28f, thickness * .83f], Bone);
+            if (large) {
+                // The rounded hip joint sits off the line of the shaft, opposite the shoulder of the bone.
+                JointAt(from + across * .027f + axis * -.010f, new Vector3(.026f, .029f, .025f), Joint);
+                JointAt(from - across * .013f + axis * .021f, new Vector3(.023f, .027f, .033f), Bone);
+                JointAt(to - across * .016f, new Vector3(.020f, .026f, .029f), Joint);
+                JointAt(to + across * .016f + axis * -.008f, new Vector3(.018f, .025f, .023f), Bone);
+            } else {
+                JointAt(from - across * .006f - axis * .003f, new Vector3(thickness, thickness * .93f, thickness * .88f), Joint);
+                JointAt(to + across * .009f, new Vector3(thickness * .79f, thickness * .84f, thickness * 1.09f), Bone);
+            }
+
+            Vector3 Line(float t) => from.Lerp(to, t) + across * (bend * Mathf.Sin(t * Mathf.Pi));
+            void JointAt(Vector3 centre, Vector3 radii, Color tint) =>
+                Oval(mesh, Vector3.Zero, radii, tint, 8, 4, new Transform3D(basis, centre));
+        }
     }
 
     private static void Skull(SurfaceTool mesh, Transform3D place) {

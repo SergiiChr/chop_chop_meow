@@ -8,6 +8,7 @@ public static class SimulationChecks {
         CaveLayoutChecks.Run();
         ValleyCaveChecks.Run();
         CaveRemainsModelChecks.Run();
+        CaveMouthChecks.Run();
         SteelPipeChecks.Run(data);
         SteelPipeModelChecks.Run();
         WaterPumpModelChecks.Run();

@@ -28,7 +28,7 @@ internal sealed partial class CaveApproachReview(World world, WorldView view) : 
         entrance.Position = WorldView.To3(at);
         entrance.RotationDegrees = new Vector3(0, -45, 0);
         AddChild(entrance);
-        CaveReviewSet.OverworldMouth(entrance);
+        CaveMouthShape.AddTo(entrance, cutaway: false);
         entrance.AddChild(actor.Root);
         Caption();
         Frame();

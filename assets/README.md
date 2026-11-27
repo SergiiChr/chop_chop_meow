@@ -47,7 +47,9 @@ Detail past these does not show at the game's camera distance and costs frame ti
 Models are assembled from code-built or baked Godot meshes.
 
 - `src/WorldModels.cs` — world objects, wolf carcass and trade cart.
-- `src/caves/display/CaveRemainsModel.cs` — cached meshes for a stretched-out skeleton, the side-lying curled skeleton at X2, layered loose bones and a skull.
+- `src/caves/display/CaveRemainsModel.cs` — cached meshes for a stretched-out skeleton, the side-lying curled skeleton at X2, and a skull.
+  Loose bones have curved shafts and distinct joint ends, and rest across one another.
+- `src/caves/display/CaveMouthShape.cs` — one irregular rock face with a recessed tunnel, shared by the overworld and cutaway previews.
 - `src/trees/display/TreePlantingShape.cs` — the dig outline, the Pirate Kit hole scaled to fit the outline, and the planted nub.
   The oak appears after the first full day of growth and scales a little larger at each stage.
 - `src/actors/display/ActorRig.cs` — player, worker, courier and the intro film's boss and catgirls, and the tools

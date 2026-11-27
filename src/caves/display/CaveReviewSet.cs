@@ -39,7 +39,7 @@ internal static class CaveReviewSet {
             Quad(mesh, RockAt(right, 0, z), RockAt(right, .13f, z),
                 RockAt(rightNext, .13f, next), RockAt(rightNext, 0, next), Vector3.Left, Wall);
         }
-        if (entrance) Mouth(root);
+        if (entrance) CaveMouthShape.AddTo(root, cutaway: true);
         if (chamber) EndWall(mesh, to);
         Add(root, mesh.Commit(), Rock, Vector3.Zero);
         LooseRock(root, from, to, chamber);
@@ -64,26 +64,6 @@ internal static class CaveReviewSet {
                     RockAt(x + .306f, y + .39f, z), RockAt(x, y + .39f, z), Vector3.Forward, Wall);
             }
         }
-    }
-
-    public static void OverworldMouth(Node3D root) {
-        var stone = Stone("6a6554");
-        Mouth(root);
-        // Side slabs carry the lintel back into the cliff. The dark recess closes the view behind it.
-        Sphere(root, .61f, new Vector3(-.96f, .50f, 1.25f), stone, new Vector3(.78f, 1.32f, 1.74f), 9);
-        Sphere(root, .62f, new Vector3(.99f, .48f, 1.32f), stone, new Vector3(.87f, 1.31f, 1.88f), 8);
-        Sphere(root, .72f, new Vector3(-.18f, 1.31f, 1.26f), stone, new Vector3(1.76f, .66f, 1.67f), 8);
-        Sphere(root, .67f, new Vector3(.07f, 1.11f, 2.21f), stone, new Vector3(1.70f, .88f, 1.46f), 10);
-        Box(root, new Vector3(1.53f, 1.19f, .14f), new Vector3(0, .56f, 1.12f), Mat("151613", .96f));
-    }
-
-    private static void Mouth(Node3D root) {
-        var stone = Stone("6a6554");
-        Sphere(root, .5f, new Vector3(-.92f, .52f, -.025f), stone, new Vector3(.72f, 1.45f, .60f), 9);
-        Sphere(root, .5f, new Vector3(.94f, .49f, -.04f), stone, new Vector3(.64f, 1.05f, .64f), 9);
-        Sphere(root, .5f, new Vector3(-.51f, 1.41f, -.015f), stone, new Vector3(1.24f, .35f, .62f), 9);
-        Sphere(root, .5f, new Vector3(.25f, 1.42f, -.015f), stone, new Vector3(1.4f, .38f, .58f), 8);
-        Sphere(root, .5f, new Vector3(-1.21f, 1.27f, .25f), stone, new Vector3(.76f, 1.20f, 1.4f), 8);
     }
 
     private static void LooseRock(Node3D root, float from, float to, bool chamber) {
