@@ -24,6 +24,21 @@ internal static class CaveModelSteps {
         return right - left;
     }
 
+    public static bool HasCaveRockParallax(Mesh mesh) {
+        for (int i = 0; i < mesh.GetSurfaceCount(); i++) {
+            if (mesh.SurfaceGetMaterial(i) is not StandardMaterial3D material
+                || !material.HeightmapEnabled || !material.HeightmapDeepParallax
+                || material.HeightmapTexture?.ResourcePath != "res://assets/models/surfaces/caverock_height.png")
+                continue;
+            using var arrays = mesh.SurfaceGetArrays(i);
+            var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+            var tangents = arrays[(int)Mesh.ArrayType.Tangent].AsFloat32Array();
+            return uv.Length == vertices.Length && tangents.Length == 4 * vertices.Length;
+        }
+        return false;
+    }
+
     private static List<float> Intersections(Vector3[] faces, Vector2 point, bool down) {
         var hits = new List<float>();
         for (int i = 0; i < faces.Length; i += 3) {

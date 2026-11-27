@@ -478,10 +478,10 @@ internal static class NatureShape {
         return v < 0 || u + v > 1 || t <= 0 ? null : t;
     }
 
-    /// <summary>A single flat stone lying half sunk in the ground, shaped by its variant, with the rock scan draped over it in 320 triangles.</summary>
-    public static Mesh Pebble(int variant) => Cached($"pebble{variant}", s => {
+    /// <summary>A single flat stone lying half sunk in the ground, shaped by its variant, with a scan draped over it.</summary>
+    public static Mesh Pebble(int variant, int detail = 2) => Cached($"pebble{variant}_{detail}", s => {
         Vector3 center = new(0, .05f, 0), radii = new(.3f, .15f, .24f);
-        var (shaped, triangles) = Shape(center, radii, 2, 731 + variant * 7, 2, .2f, .08f, 0, 0);
+        var (shaped, triangles) = Shape(center, radii, detail, 731 + variant * 7, 2, .2f, .08f, 0, 0);
         Scanned(s, shaped, triangles, center, radii);
     }, true);
 

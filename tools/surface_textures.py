@@ -30,6 +30,10 @@ SETS = {
         "Rock026",
         "be5e6dc252ff1c17352db9c19e354b57f0414e79146c8431648cb6e640dc0da5",
     ),
+    "caverock": (
+        "Rocks016",
+        "6fee9098e8c54d06f327a785afab373d7badf2a03f6780cfdc54532e21704736",
+    ),
     "coal": (
         "Rock035",
         "e745b558d754962ac44162ccee8805d7dba84ecdc428a543c3e552bcb28f8b85",
@@ -63,10 +67,11 @@ POLYHAVEN = {
 }
 MAPS = ("Color", "NormalGL", "Displacement")
 # Cloth scans are nearly even at the game's distance, so the weave keeps all of its contrast to show at all.
-# Rock, coal, gravel and soil are drawn as the photoscans are, with parallax.
+# Rock, cave rock, coal, gravel and soil are drawn as the scans are, with parallax.
 DETAIL: dict[str, float | Literal["scan"]] = {
     "cloth": 1.0,
     "rock": "scan",
+    "caverock": "scan",
     "coal": "scan",
     "gravel": "scan",
     "soil": "scan",

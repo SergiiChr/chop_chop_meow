@@ -231,9 +231,9 @@ UI and input:
 | `src/caves/model/CaveLayout.cs` | Cave passage headroom, junctions, and distances along tunnels to a den |
 | `src/caves/display/CaveMapView.cs` | The cave survey on the underground layer, with surface den mouths and gaps at crossings |
 | `src/caves/display/CaveRemainsModel.cs` | Skeleton poses, layered loose bones and skull models for cave dead ends |
-| `src/caves/display/CaveReview.cs`, `src/caves/display/CaveReviewSet.cs`, `src/caves/display/CaveReviewMotion.cs` | Staged cave review: a cutaway set, traversal poses and dead-end finds |
+| `src/caves/display/CaveReview.cs`, `src/caves/display/CaveReviewSet.cs`, `src/caves/display/CaveReviewMotion.cs` | Staged cave review: a cutaway set with cave rock wrapped around the interior, traversal poses and dead-end finds |
 | `src/caves/display/CaveApproachReview.cs` | Staged walk up to the cave entrance on the overworld terrain |
-| `src/caves/display/CaveMouthShape.cs` | The aperture cut through X1’s cliff and lined with the same rim in the cutaway |
+| `src/caves/display/CaveMouthShape.cs` | X1’s cliff aperture and cave rock lining, with the same rim in the cutaway |
 | `src/caves/model/CaveDenPath.cs` | The bends and tight width of the crawl passage before the den |
 | `src/caves/display/CaveDragMotion.cs` | The player's torso, floor and wall bracing, and boot grip when a wolf drags them |
 | `src/caves/display/CaveDragKeyframes.cs` | Drag reference poses showing floor braces, a wall grip and its release |

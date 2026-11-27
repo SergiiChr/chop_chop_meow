@@ -50,7 +50,9 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/caves/display/CaveRemainsModel.cs` — cached meshes for a stretched-out skeleton, the side-lying curled skeleton at X2, and a skull.
   Loose bones have curved shafts and distinct joint ends, and rest across one another.
 - `src/caves/display/CaveMouthShape.cs` — X1 opens through the cliff terrain, with the same jagged rim in the cutaway.
-  The tunnel lining stays behind the cliff face.
+  The cave rock lining stays behind the cliff face.
+- `src/caves/display/CaveReviewSet.cs` — the walls, ceiling and floor of the cutaway passages and chambers.
+  The cave rock scan keeps its scale from floor to walls and ceiling, with shallow clusters of small stones on the floor.
 - `src/trees/display/TreePlantingShape.cs` — the dig outline, the Pirate Kit hole scaled to fit the outline, and the planted nub.
   The oak appears after the first full day of growth and scales a little larger at each stage.
 - `src/actors/display/ActorRig.cs` — player, worker, courier and the intro film's boss and catgirls, and the tools
@@ -65,9 +67,9 @@ Models are assembled from code-built or baked Godot meshes.
   A material is flat colour or one of the surfaces wood, metal, stone, cloth and earth: the colour stays the model's
   own tint, and the surface lays a photoscan's grain and bump over it in the model's own space, in the material's detail
   layer, so the marks stay put as it moves and a model's own albedo texture stays free.
-  `Scanned` draws one of the scans rock, coal, soil and gravel as it is instead, with its bumps and the engine's
-  parallax, on a mesh that carries its place on the scan in world units: the stone and coal rocks, loose stones and
-  coal, the farm field, the compost mound, the gravel heap and the gravel path tile.
+  `Scanned` draws rock, cave rock, coal, soil and gravel with their own colour, bumps and the engine's parallax.
+  The model carries its place on the scan in world units: stone and coal rocks, loose stones and coal, cave interiors,
+  the farm field, the compost mound, the gravel heap and the gravel path tile.
   The beach cut uses the same sand and soil scans in `sand_cut.gdshader`, which follows the view through the rounded
   opening to show the sloped wall or the soil floor.
   The four tiles at each corner shape the rim, and the view follows the same floor across joined cuts.
@@ -375,8 +377,9 @@ Moss002, packed at 256 px by `tools/surface_textures.py` with the same script: a
 brightness around the photoscan's mean as a multiplier, at the ground's detail strength, and the normal PNG. The cloth
 weave keeps all of its contrast and is drawn coarse, since a fabric scan is nearly even at the game's distance.
 The scans come through the same script at their full 1K size, so their marks stay sharp at full zoom: rock from
-ambientCG's Rock026, coal from its Rock035 and gravel from its Gravel004, which the ground also draws on gravel paths,
-and soil from the Poly Haven photoscan Red Laterite Soil Stones by Amal Kumar, released under CC0 1.0.
+ambientCG's Rock026, cave rock from its [Rocks016](https://ambientcg.com/view?id=Rocks016), coal from its Rock035 and
+gravel from its Gravel004, which the ground also draws on gravel paths.
+Soil comes from the Poly Haven photoscan Red Laterite Soil Stones by Amal Kumar, released under CC0 1.0.
 The shores in `environment/lake/` are two [Poly Haven](https://polyhaven.com) photoscans by Rob Tuytel, released under
 CC0 1.0 and drawn with their own colours and parallax, both at 2K and one tile 15 world units: Aerial Beach 01 for the
 sea coast's sand, and Coast Sand Rocks 02 for the mossy, stony ground around the lake.

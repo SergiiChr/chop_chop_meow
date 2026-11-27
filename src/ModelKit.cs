@@ -11,7 +11,7 @@ namespace ChopChopMeow;
 public enum Surface { Flat, Wood, Metal, Stone, Cloth, Earth, Foliage }
 
 /// <summary>A photoscan drawn as it is, in its own colours, with bumps and parallax.</summary>
-public enum Scan { Rock, Coal, Soil, Gravel }
+public enum Scan { Rock, Coal, Soil, Gravel, CaveRock }
 
 /// <summary>
 /// Low-poly primitive helpers shared by every code-built model.

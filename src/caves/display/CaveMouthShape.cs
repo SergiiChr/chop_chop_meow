@@ -5,8 +5,10 @@ namespace ChopChopMeow;
 
 /// <summary>The X1 aperture cut through the cliff and the lining that continues behind it.</summary>
 internal static class CaveMouthShape {
-    private static readonly StandardMaterial3D Material = ModelKit.Vertex(Surface.Stone, .96f);
-    private static readonly Color Rim = new("605c53"), Inside = new("3e3b34"), Deep = new("191916");
+    private static readonly StandardMaterial3D Cliff = ModelKit.Vertex(Surface.Stone, .96f);
+    private static readonly StandardMaterial3D CaveRock = ModelKit.Scanned(Scan.CaveRock, .94f);
+    private static readonly Color Rim = new("605c53"), Inside = new("c7c4ba"), Deep = new("191916");
+    private readonly record struct Point(Vector3 At, Vector2 Uv);
     // A shoulder of broken rock slopes up to the right, with steeper sides below it.
     private static readonly Vector2[] Outline = [
         new(-.80f, -.07f), new(-.78f, .19f), new(-.72f, .38f), new(-.75f, .56f),
@@ -20,7 +22,7 @@ internal static class CaveMouthShape {
     public static Vector2 Across => Terrain.Seaward;
     public static Vector2 Inward => -Terrain.Sideways;
     public static Mesh Mesh(bool cutaway) => cutaway ? section ??= Build(true) : surface ??= Build(false);
-    public static void AddTo(Node3D root, bool cutaway) => ModelKit.Add(root, Mesh(cutaway), Material, Vector3.Zero);
+    public static void AddTo(Node3D root, bool cutaway) => root.AddChild(new MeshInstance3D { Mesh = Mesh(cutaway) });
 
     /// <summary>The path through the cliff at X1, where the staged valley view leaves out grass.</summary>
     public static bool FloorAt(Vector2 spot) {
@@ -45,10 +47,18 @@ internal static class CaveMouthShape {
     }
 
     private static ArrayMesh Build(bool cutaway) {
-        var mesh = new SurfaceTool();
-        mesh.Begin(Godot.Mesh.PrimitiveType.Triangles);
+        using var cliff = new SurfaceTool();
+        cliff.Begin(Godot.Mesh.PrimitiveType.Triangles);
+        cliff.SetMaterial(Cliff);
+        using var lining = new SurfaceTool();
+        lining.Begin(Godot.Mesh.PrimitiveType.Triangles);
+        lining.SetMaterial(CaveRock);
         var lips = new Vector3[Outline.Length];
-        for (int i = 0; i < lips.Length; i++) lips[i] = RimAt(Outline[i]);
+        var around = new float[Outline.Length];
+        for (int i = 0; i < lips.Length; i++) {
+            lips[i] = RimAt(Outline[i]);
+            if (i > 0) around[i] = around[i - 1] + Outline[i - 1].DistanceTo(Outline[i]);
+        }
         int last = cutaway ? 9 : Outline.Length - 1;
         for (int i = 0; i < last; i++) {
             int next = i + 1;
@@ -58,13 +68,13 @@ internal static class CaveMouthShape {
             var throatNext = ToDepth(next, .74f, .97f, -.035f);
             var intoCave = new Vector3(-(a.X + b.X) * .5f, .47f - (a.Y + b.Y) * .5f, 0);
             float fracture = .075f + .07f * Mathf.Sin(i * 3.03f);
-            Quad(mesh, a, edge, edgeNext, b, intoCave, Rim, fracture);
-            Quad(mesh, edge, throat, throatNext, edgeNext, intoCave, Inside, .04f);
+            Quad(cliff, FaceAt(a), FaceAt(edge), FaceAt(edgeNext), FaceAt(b), intoCave, Rim, fracture);
+            Band(edge, throat, throatNext, edgeNext, .04f);
             if (cutaway) {
                 var exposed = CutFace(a); var exposedNext = CutFace(b);
-                Quad(mesh, a, b, exposedNext, exposed, Vector3.Forward, Rim, 0);
-                Quad(mesh, exposed, exposedNext, exposedNext with { Z = .69f }, exposed with { Z = .69f },
-                    -intoCave, Rim, .06f);
+                Quad(cliff, FaceAt(a), FaceAt(b), FaceAt(exposedNext), FaceAt(exposed), Vector3.Forward, Rim, 0);
+                Quad(cliff, FaceAt(exposed), FaceAt(exposedNext), FaceAt(exposedNext with { Z = .69f }),
+                    FaceAt(exposed with { Z = .69f }), -intoCave, Rim, .06f);
                 continue;
             }
 
@@ -72,12 +82,19 @@ internal static class CaveMouthShape {
             var middleNext = ToDepth(next, 1.55f, .93f, -.13f);
             var end = ToDepth(i, 2.87f, .82f, -.33f);
             var endNext = ToDepth(next, 2.87f, .82f, -.33f);
-            Quad(mesh, throat, middle, middleNext, throatNext, intoCave, Inside, .31f);
-            Quad(mesh, middle, end, endNext, middleNext, intoCave, Inside, .63f);
-            Triangle(mesh, end, endNext, new Vector3(-.42f, .44f, 3.45f), Vector3.Forward, Deep, 0);
+            Band(throat, middle, middleNext, throatNext, .34f);
+            Band(middle, end, endNext, middleNext, .72f);
+            Triangle(lining, FaceAt(end), FaceAt(endNext), FaceAt(new(-.42f, .44f, 3.45f)), Vector3.Forward, Deep, 0);
+
+            void Band(Vector3 start, Vector3 stop, Vector3 stopNext, Vector3 startNext, float shade) =>
+                Quad(lining, Along(start, i), Along(stop, i), Along(stopNext, next), Along(startNext, next),
+                    intoCave, Inside, shade);
         }
-        if (!cutaway) AddFloor(mesh);
-        return mesh.Commit();
+        if (!cutaway) AddFloor(cliff, lining);
+        lining.GenerateTangents();
+        return lining.Commit(cliff.Commit());
+
+        Point Along(Vector3 at, int i) => new(at, new(around[i], at.Z));
 
         Vector3 BrokenEdge(int i) {
             var at = lips[i];
@@ -86,15 +103,24 @@ internal static class CaveMouthShape {
         }
     }
 
-    private static void AddFloor(SurfaceTool mesh) {
+    private static void AddFloor(SurfaceTool cliff, SurfaceTool lining) {
         // The floor crosses the valley ground before it falls away, with no step or crack at the threshold.
         Vector3[] left = [new(-.85f, -.060f, -1.65f), new(-.85f, .019f, -.71f),
             new(-.92f, .016f, 1.54f), new(-1.02f, .042f, 2.87f)];
         Vector3[] right = [new(.81f, -.054f, -1.62f), new(.81f, .017f, -.81f),
             new(.66f, .017f, 1.54f), new(.34f, .040f, 2.87f)];
+        float threshold = .24f;
+        var leftInside = left[1].Lerp(left[2], threshold);
+        var rightInside = right[1].Lerp(right[2], threshold);
         var ground = new Color("67583f");
-        for (int i = 1; i < left.Length; i++)
-            Quad(mesh, left[i - 1], right[i - 1], right[i], left[i], Vector3.Up, ground, 0, floor: true);
+        Floor(cliff, left[0], right[0], right[1], left[1], ground);
+        Floor(cliff, left[1], right[1], rightInside, leftInside, ground);
+        Floor(lining, leftInside, rightInside, right[2], left[2], Inside);
+        Floor(lining, left[2], right[2], right[3], left[3], Inside);
+
+        static Point FloorAt(Vector3 at) => new(at, new(at.X, at.Z));
+        static void Floor(SurfaceTool mesh, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color tint) =>
+            Quad(mesh, FloorAt(a), FloorAt(b), FloorAt(c), FloorAt(d), Vector3.Up, tint, 0, floor: true);
     }
 
     private static Vector3 RimAt(Vector2 point) {
@@ -121,22 +147,26 @@ internal static class CaveMouthShape {
     private static Vector3 ToDepth(int i, float z, float scale, float bend) =>
         new(Outline[i].X * scale + bend, Outline[i].Y * scale, z);
 
-    private static void Quad(SurfaceTool mesh, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outwards, Color tint, float shade,
+    private static Point FaceAt(Vector3 at) => new(at, new(at.X, at.Y));
+
+    private static void Quad(SurfaceTool mesh, Point a, Point b, Point c, Point d, Vector3 outwards, Color tint, float shade,
             bool floor = false) {
         Triangle(mesh, a, b, c, outwards, tint, shade, floor);
         Triangle(mesh, a, c, d, outwards, tint, shade, floor);
     }
 
-    private static void Triangle(SurfaceTool mesh, Vector3 a, Vector3 b, Vector3 c, Vector3 outwards, Color tint, float shade,
+    private static void Triangle(SurfaceTool mesh, Point a, Point b, Point c, Vector3 outwards, Color tint, float shade,
             bool floor = false) {
-        var normal = (c - a).Cross(b - a).Normalized();
+        var normal = (c.At - a.At).Cross(b.At - a.At).Normalized();
         if (normal.Dot(outwards) < 0) { (b, c) = (c, b); normal = -normal; }
         mesh.SetNormal(normal);
         Add(a); Add(b); Add(c);
-        void Add(Vector3 at) {
+        void Add(Point point) {
+            var at = point.At;
             float grain = .08f * Mathf.Sin(at.X * 11 + at.Y * 17 + at.Z * 9);
             var color = floor ? tint.Lerp(Deep, Mathf.SmoothStep(-1.2f, 2.75f, at.Z)) : tint;
             mesh.SetColor(color.Darkened(shade).Lerp(shade > .20f ? Deep : new Color("8b806e"), .12f + grain));
+            mesh.SetUV(point.Uv);
             mesh.AddVertex(at);
         }
     }

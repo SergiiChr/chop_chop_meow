@@ -5,6 +5,7 @@ using static Checks;
 public static class CaveMouthChecks {
     public static void Run() {
         Test(CheckTheCaveMouthOpensIntoARecess);
+        Test(CheckCaveInteriorsHaveParallax);
         Test(CheckTheCliffItselfFormsTheFaceBesideTheCaveMouth);
     }
 
@@ -25,4 +26,19 @@ public static class CaveMouthChecks {
                 "the tunnel lining should leave the cliff visible beside the mouth, without an outcrop in front of it");
         }
     }
+    private static void CheckCaveInteriorsHaveParallax() {
+        var mouth = CaveMouthShape.Mesh(cutaway: false);
+        Require(CaveModelSteps.HasCaveRockParallax(mouth),
+            "rock behind the opening should use the cave rock height map and texture coordinates");
+        Require(CaveModelSteps.HasCaveRockParallax(CaveMouthShape.Mesh(cutaway: true)),
+            "the cutaway should preserve the parallax of the entrance lining");
+        var root = new Node3D();
+        try {
+            CaveReviewSet.Tunnel(root, entrance: false, chamber: false, den: true);
+            var passage = root.GetChild<MeshInstance3D>(0).Mesh;
+            Require(CaveModelSteps.HasCaveRockParallax(passage),
+                "the passage walls and floor should use the cave rock height map and texture coordinates");
+        } finally { root.Free(); }
+    }
+
 }
