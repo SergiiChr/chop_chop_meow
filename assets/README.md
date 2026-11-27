@@ -281,6 +281,13 @@ All three are variable fonts weighted in code.
 
 - `path_to_lake_land.mp3` and `mystic_theme.mp3` play in turn during the day.
 - `forest.mp3` plays at night.
+- `eerie_crime_background.mp3` and `ominous_horror_soundtrack.mp3` play in turn underground.
+- `quiet_perseverance.mp3` plays near the blocked far-side exit.
+
+The cave tracks are used in the game's soundtrack under the [Pixabay Content License](https://pixabay.com/service/license-summary/).
+[Eerie Crime Background](https://pixabay.com/music/mystery-eerie-crime-background-310155/) is by Universfield,
+[Ominous Horror Soundtrack](https://pixabay.com/music/mystery-ominous-horror-soundtrack-312558/) is by TrenoX8, and
+[Quiet Perseverance](https://pixabay.com/music/modern-classical-quiet-perseverance-306991/) is by fhcomposer.
 
 Every ambient track is normalised to -18 LUFS integrated loudness with true peaks below -1 dBTP, so tracks switch without a jump in volume.
 Measure a new track with ffmpeg's `ebur128` filter, then apply the gain that brings it to the target.

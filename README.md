@@ -1591,6 +1591,8 @@ A sound is loudest at your character and fades with distance, to silence 16 metr
 A wolf's growl as it breaks into its sprint carries 30 metres, and a howl 80.
 
 Day and night have their own music, which crossfades as the time changes and picks up where it stopped last time.
+The cave cycles two tracks and crossfades into Quiet Perseverance as you approach the blocked far-side exit.
+Turning back fades the cave playlist in again where it left off.
 
 ## Limitations
 
@@ -1616,3 +1618,4 @@ Music credits:
 
 - Alexandr Zhelanov ([soundcloud.com/alexandr-zhelanov](https://soundcloud.com/alexandr-zhelanov))
 - Augmentality (Brandon Morris)
+- Universfield, TrenoX8 and fhcomposer for the [cave soundtrack](assets/README.md#music)

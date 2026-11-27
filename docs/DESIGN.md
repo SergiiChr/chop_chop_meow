@@ -1981,7 +1981,10 @@ Both play lower and slower the taller the tree, from a tenth above their recorde
 ### Music
 
 Music in `assets/music` crossfades over four seconds between the day music and the night music when night falls or dawn breaks, including during sleep.
-The day plays its tracks one after another and the night loops one.
+The day and cave play their tracks in order.
+The night and far-side exit each loop one track.
+The cave soundtrack replaces outdoor music underground and crossfades to the far-side exit track when the player's
+shortest route through the cave comes within 12 metres of that end.
 
 Each keeps its place for the running session, so music longer than its part of the day carries on next time.
 A track that plays to its end hands over to the next, and the last wraps back to the first.

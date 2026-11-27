@@ -1,4 +1,5 @@
 using ChopChopMeow;
+using Godot;
 
 internal static class CaveValleySteps {
     public static World Enter() {
@@ -11,5 +12,11 @@ internal static class CaveValleySteps {
     public static void PutInCave(World world, CaveLocation cave) {
         world.Me.Cave = cave;
         world.Player = ValleyCaves.Ground(ValleyCaves.Layout.Position(cave));
+    }
+
+    public static void Warp(World world, CaveLocation? cave, Vector2 outside = default) {
+        world.Me.Cave = cave;
+        var ground = cave is { } place ? ValleyCaves.Ground(ValleyCaves.Layout.Position(place)) : outside;
+        SetupSteps.Warp(world, ground);
     }
 }

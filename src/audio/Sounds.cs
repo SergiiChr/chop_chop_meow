@@ -93,8 +93,7 @@ public partial class Sounds : Node {
     };
     private const float MusicDb = -14;
     public const float MusicFadeSeconds = 4;
-    private Track day = null!, night = null!;
-    private Track? cave, farExit;
+    private Track day = null!, night = null!, cave = null!, farExit = null!;
     private readonly Dictionary<string, AudioStream[]> variants = new();
     private readonly Dictionary<string, int> previous = new();
     private Random random = new();
@@ -126,9 +125,14 @@ public partial class Sounds : Node {
     public bool DayMusicPlaying => day.Player.Playing;
     public int DayMusicIndex => day.Index;
     /// <summary>Jumps the current day track to its last moment, so it plays to its end without the wait.</summary>
-    public void SkipToDayTrackEnd() => day.Player.Seek((float)day.Player.Stream.GetLength() - .1f);
+    public void SkipToDayTrackEnd() => day.SkipToEnd();
     public bool NightMusicPlaying => night.Player.Playing;
     public float NightMusicPosition => night.Position;
+    internal bool CaveMusicPlaying => cave.Player.Playing;
+    internal int CaveMusicIndex => cave.Index;
+    internal float CaveMusicPosition => cave.Position;
+    internal bool FarExitMusicPlaying => farExit.Player.Playing;
+    internal void SkipToCaveTrackEnd() => cave.SkipToEnd();
 
     // Players made while loading and reused in turn, so a sound instantiates nothing mid-game.
     private readonly List<AudioStreamPlayer> voices = new();
@@ -155,16 +159,11 @@ public partial class Sounds : Node {
         }
         day = new Track(this, "path_to_lake_land", "mystic_theme");
         night = new Track(this, "forest");
-        cave = OptionalTrack("eerie_crime_background", "ominous_horror_soundtrack");
-        farExit = OptionalTrack("quiet_perseverance");
+        cave = new Track(this, "eerie_crime_background", "ominous_horror_soundtrack");
+        farExit = new Track(this, "quiet_perseverance");
         // Loading a sound on its first play would stall that frame.
         foreach (string name in Levels.Keys) Variants(name);
     }
-
-    private Track? OptionalTrack(params string[] names) => names.All(name => ResourceLoader.Exists(MusicPath(name)))
-        ? new Track(this, names) : null;
-
-    private static string MusicPath(string name) => $"res://assets/music/{name}.mp3";
 
     private AudioStreamPlayer3D PlacedVoice() {
         var voice = new AudioStreamPlayer3D { AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled, AttenuationFilterDb = 0, DopplerTracking = AudioStreamPlayer3D.DopplerTrackingEnum.Disabled };
@@ -180,13 +179,11 @@ public partial class Sounds : Node {
     /// <summary>Fades in the music for the player's location and time of day, and fades out the rest.</summary>
     public void UpdateMusic(float dt) {
         float volume = MusicDb + Db(MusicVolume);
-        var cue = CaveMusic;
-        if (cue == CaveMusicCue.FarExit && farExit == null) cue = CaveMusicCue.Cave;
-        bool outside = cue == CaveMusicCue.Outside || cue == CaveMusicCue.Cave && cave == null;
+        bool outside = CaveMusic == CaveMusicCue.Outside;
         day.Update(outside && !World.Night, dt, volume);
         night.Update(outside && World.Night, dt, volume);
-        cave?.Update(cue == CaveMusicCue.Cave, dt, volume);
-        farExit?.Update(cue == CaveMusicCue.FarExit, dt, volume);
+        cave.Update(CaveMusic == CaveMusicCue.Cave, dt, volume);
+        farExit.Update(CaveMusic == CaveMusicCue.FarExit, dt, volume);
     }
 
     /// <summary>The inventory sound for moving an item by hand.</summary>
@@ -420,6 +417,8 @@ public partial class Sounds : Node {
             Player = new AudioStreamPlayer { Stream = streams[0] };
             parent.AddChild(Player);
         }
+
+        public void SkipToEnd() => Player.Seek((float)Player.Stream.GetLength() - .1f);
 
         public void Update(bool wanted, float dt, float volume) {
             level = Mathf.MoveToward(level, wanted ? 1 : 0, dt / MusicFadeSeconds);
