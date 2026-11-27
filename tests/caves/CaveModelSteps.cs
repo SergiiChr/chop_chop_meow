@@ -12,6 +12,18 @@ internal static class CaveModelSteps {
     /// <summary>How many distinct surfaces a ray crosses at the given point in the model.</summary>
     public static int SurfacesAt(Vector3[] faces, Vector2 point, bool down) => Intersections(faces, point, down).Count;
 
+    /// <summary>Measures the opening where a line across the tunnel at this depth and height reaches each wall.</summary>
+    public static float ClearWidth(Vector3[] faces, float depth, float height, float center) {
+        var across = Array.ConvertAll(faces, at => new Vector3(at.Z, at.Y, at.X));
+        var hits = Intersections(across, new Vector2(depth, height), down: false);
+        float left = float.NegativeInfinity, right = float.PositiveInfinity;
+        foreach (float x in hits) {
+            if (x < center) left = x;
+            else { right = x; break; }
+        }
+        return right - left;
+    }
+
     private static List<float> Intersections(Vector3[] faces, Vector2 point, bool down) {
         var hits = new List<float>();
         for (int i = 0; i < faces.Length; i += 3) {

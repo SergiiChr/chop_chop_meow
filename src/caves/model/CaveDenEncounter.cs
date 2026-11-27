@@ -5,7 +5,7 @@ namespace ChopChopMeow;
 
 /// <summary>A playable den approach, with movement and kicks resolved before the wolf's bite or drag on each tick.</summary>
 internal sealed class CaveDenEncounter(World world, Den den) {
-    public const float Mouth = 8.6f, CrawlStart = 1.7f, Inside = 9.78f;
+    public const float Mouth = 8.6f, CrawlStart = 1.7f, Inside = 10.75f;
     public const float CrawlSpeed = .92f, KickSeconds = .55f, BiteSeconds = .52f;
     private const float KickContact = .18f, BiteReach = 1.22f, KickReach = 1.48f;
     private float warning, stagger, biteWait, pullTick, kickLeft;
@@ -49,7 +49,7 @@ internal sealed class CaveDenEncounter(World world, Den den) {
         if (world.Dead) return;
         BurnAge += dt;
         if (heat.Tick(dt, world.TorchLit && Crawling)) {
-            TorchBurns++;
+            if (++TorchBurns == 1) world.Say("Torch burns you in tight spaces");
             BurnAge = 0;
             world.Me.Health = Math.Max(0, world.Health - CaveTorchHeat.Hit);
         }
@@ -138,5 +138,8 @@ internal sealed class CaveDenEncounter(World world, Den den) {
 
     private void PutPlayer(float place) { PlayerAt = place; world.Player = WorldPosition; }
     private void Change(CaveDenStage stage) { Stage = stage; StageAge = 0; }
-    private Vector2 At(float z) => den.Mouth + Inward * (z - Mouth);
+    private Vector2 At(float z) {
+        var across = new Vector2(Inward.Y, -Inward.X);
+        return den.Mouth + Inward * (z - Mouth) + across * (CaveDenPath.Center(z) - CaveDenPath.Center(Mouth));
+    }
 }

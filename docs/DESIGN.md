@@ -234,8 +234,10 @@ UI and input:
 | `src/caves/display/CaveReview.cs`, `src/caves/display/CaveReviewSet.cs`, `src/caves/display/CaveReviewMotion.cs` | Staged cave review: a cutaway set, traversal poses and dead-end finds |
 | `src/caves/display/CaveApproachReview.cs` | Staged walk up to the cave entrance on the overworld terrain |
 | `src/caves/display/CaveMouthShape.cs` | The aperture cut through X1’s cliff and lined with the same rim in the cutaway |
+| `src/caves/model/CaveDenPath.cs` | The bends and tight width of the crawl passage before the den |
+| `src/caves/display/CaveDragMotion.cs` | The player's torso, floor and wall bracing, and boot grip when a wolf drags them |
 | `src/caves/display/CaveDragKeyframes.cs` | Drag reference poses showing floor braces, a wall grip and its release |
-| `src/caves/model/CaveDenEncounter.cs`, `src/caves/display/CaveDenView.cs` | Playable den encounter fixture with the game's input and HUD, overhead tunnel cutaway and wolf picture-in-picture. Only the player's torch lights the tunnel. |
+| `src/caves/model/CaveDenEncounter.cs`, `src/caves/display/CaveDenView.cs` | Playable den encounter fixture with the game's input and HUD, overhead tunnel cutaway and wolf picture-in-picture. Only the player's torch lights the tunnel during play. The first burn shows a warning. |
 | `src/caves/model/CaveTorchHeat.cs`, `src/caves/display/CaveTorchAudio.cs`, `src/caves/display/CaveTorchReview.cs` | Torch-burn clock, sounds and staged health readout. The den fixture uses the same clock and the normal health gauge. |
 | `src/actors/enemies/wolf/WolfPatrols.cs` | Wolf dens, the wolves they let out, patrols, smell, howls and the way home |
 | `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player: howling, closing in, leaping, pinning and backing off from firelight |

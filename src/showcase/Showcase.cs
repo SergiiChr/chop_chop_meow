@@ -44,8 +44,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             panel.Close();
             world.BeginCaveDenReview(den - 1, Launch.Has("--cave-den-torch"));
             if (world.CaveDen!.Inward.Dot(-Terrain.Sideways) < 0) view.CameraTurn = 180;
-            view.AddChild(new CaveDenView(world, kit.Sounds));
-            kit.Notify("W to approach the den, S to back away.");
+            view.AddChild(new CaveDenView(world, kit.Sounds, Launch.Has("--cave-den-review-lights")));
             return;
         }
         if (Launch.Has("--cave-map")) { CaveMapReview(); return; }

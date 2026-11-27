@@ -24,7 +24,7 @@ internal static class CaveReviewMotion {
     public static float EntryBend(float z) => Mathf.SmoothStep(-1.58f, -.66f, z);
     public static float EntryCamera(float z) => Mathf.Lerp(-.65f, z + .44f, Mathf.SmoothStep(-1.3f, 1.5f, z));
 
-    public static void Show(ActorRig rig, float z, float bend, float crawl, bool torch, float recoil = 0, float kick = 0) {
+    public static void Show(ActorRig rig, float z, float bend, float crawl, bool torch, float recoil = 0, float kick = 0, float tuck = 0) {
         var left = Step(z, WalkStride, 0, .105f);
         var right = Step(z, WalkStride, .5f, .105f);
         float bob = .017f * MathF.Cos(z / WalkStride * Mathf.Tau * 2);
@@ -47,7 +47,13 @@ internal static class CaveReviewMotion {
             pose = Support(pose, true, leftContact, crawl);
             pose = Support(pose, false, new Vector3(-.176f, .054f + handR.Y, .52f + handR.X), crawl);
         }
-        rig.Root.Position = new Vector3(0, 0, z);
+        if (tuck > 0) {
+            var tucked = new Pose(Lean: 48, Head: -27, Hips: .21f,
+                RaiseL: 57, ElbowL: 94, RaiseR: 59, ElbowR: 90,
+                SwingL: 71, KneeL: 146, SwingR: 68, KneeR: 140, FootL: 29, FootR: 24);
+            pose = Pose.Lerp(pose, tucked, tuck);
+        }
+        rig.Root.Position = new Vector3(0, 0, z) - rig.Root.Basis.Z * (.18f * tuck);
         rig.Show(pose, null, false, lit: torch);
         if (torch && crawl > .42f)
             rig.AimHeldTorch(new Vector3(-.18f + .09f * recoil, Mathf.Lerp(.64f, .30f, crawl) - .06f * recoil, .85f));

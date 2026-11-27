@@ -13,16 +13,16 @@ internal static class CaveReviewSet {
     public static void Tunnel(Node3D root, bool entrance, bool chamber, bool den = false) {
         var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
-        const int rows = 44;
+        int rows = den ? 84 : 44;
         float from = entrance ? -3.8f : chamber ? -3 : 0, to = chamber ? 2.75f : den ? 12.6f : 10.5f;
         for (int row = 0; row < rows; row++) {
             float z = Mathf.Lerp(from, to, row / (float)rows), next = Mathf.Lerp(from, to, (row + 1f) / rows);
-            float left = -HalfWidth(z, chamber), right = HalfWidth(z, chamber);
-            float leftNext = -HalfWidth(next, chamber), rightNext = HalfWidth(next, chamber);
+            float left = -HalfWidth(z, chamber, den), right = HalfWidth(z, chamber, den);
+            float leftNext = -HalfWidth(next, chamber, den), rightNext = HalfWidth(next, chamber, den);
             for (int i = 0; i < 7; i++) {
                 float u = i / 7f, v = (i + 1) / 7f;
-                Quad(mesh, Ground(Mathf.Lerp(left - .07f, right + .07f, u), z), Ground(Mathf.Lerp(left - .07f, right + .07f, v), z),
-                    Ground(Mathf.Lerp(leftNext - .07f, rightNext + .07f, v), next), Ground(Mathf.Lerp(leftNext - .07f, rightNext + .07f, u), next),
+                Quad(mesh, Ground(Mathf.Lerp(left - .07f, right + .07f, u), z, den), Ground(Mathf.Lerp(left - .07f, right + .07f, v), z, den),
+                    Ground(Mathf.Lerp(leftNext - .07f, rightNext + .07f, v), next, den), Ground(Mathf.Lerp(leftNext - .07f, rightNext + .07f, u), next, den),
                     Vector3.Up, z < 0 && entrance ? new Color("756f4e") : Floor);
             }
             if (entrance && next <= -.04f) continue;
@@ -30,53 +30,85 @@ internal static class CaveReviewSet {
             float yNext = den ? DenHeight(next) : Headroom(Math.Max(next, 0), chamber);
             for (int i = 0; i < 5; i++) {
                 float lower = i / 5f, upper = (i + 1) / 5f;
-                Quad(mesh, RockAt(left, lower * y, z), RockAt(left, upper * y, z),
-                    RockAt(leftNext, upper * yNext, next), RockAt(leftNext, lower * yNext, next), Vector3.Right, Wall);
+                Quad(mesh, RockAt(left, lower * y, z, den), RockAt(left, upper * y, z, den),
+                    RockAt(leftNext, upper * yNext, next, den), RockAt(leftNext, lower * yNext, next, den), Vector3.Right, Wall);
             }
-            Quad(mesh, RockAt(left, y, z), RockAt(left * .47f, y - .10f, z),
-                RockAt(leftNext * .47f, yNext - .10f, next), RockAt(leftNext, yNext, next), Vector3.Up, Lip);
-            Quad(mesh, RockAt(left * .47f, y - .10f, z), RockAt(left * .47f, y + .20f, z),
-                RockAt(leftNext * .47f, yNext + .20f, next), RockAt(leftNext * .47f, yNext - .10f, next), Vector3.Right, Lip);
-            Quad(mesh, RockAt(right, 0, z), RockAt(right, .13f, z),
-                RockAt(rightNext, .13f, next), RockAt(rightNext, 0, next), Vector3.Left, Wall);
+            Quad(mesh, RockAt(left, y, z, den), RockAt(left * .47f, y - .10f, z, den),
+                RockAt(leftNext * .47f, yNext - .10f, next, den), RockAt(leftNext, yNext, next, den), Vector3.Up, Lip);
+            Quad(mesh, RockAt(left * .47f, y - .10f, z, den), RockAt(left * .47f, y + .20f, z, den),
+                RockAt(leftNext * .47f, yNext + .20f, next, den), RockAt(leftNext * .47f, yNext - .10f, next, den), Vector3.Right, Lip);
+            // The near wall is cut low so the player's hands remain visible from above.
+            float edge = den ? .20f : .13f;
+            Quad(mesh, RockAt(right, 0, z, den), RockAt(right, edge, z, den),
+                RockAt(rightNext, edge, next, den), RockAt(rightNext, 0, next, den), Vector3.Left, Wall);
         }
         if (entrance) CaveMouthShape.AddTo(root, cutaway: true);
-        if (chamber || den) EndWall(mesh, to);
+        if (chamber || den) EndWall(mesh, to, den);
         Add(root, mesh.Commit(), Rock, Vector3.Zero);
-        LooseRock(root, from, to, chamber);
+        LooseRock(root, from, to, chamber, den);
     }
 
     private static float DenHeight(float z) => 1.95f - 1.13f * Mathf.SmoothStep(.95f, CaveDenEncounter.CrawlStart, z)
-        + .46f * Mathf.SmoothStep(CaveDenEncounter.Mouth, CaveDenEncounter.Inside, z);
+        + .46f * Mathf.SmoothStep(CaveDenEncounter.Mouth, CaveDenPath.Chamber, z);
 
     public static float Headroom(float z, bool chamber = false) => chamber ? 1.95f :
         Mathf.Lerp(1.18f, 2.32f, Mathf.SmoothStep(2.08f, 2.96f, z)) -
         1.58f * Mathf.SmoothStep(5.85f, 6.63f, z);
 
-    private static float HalfWidth(float z, bool chamber) => (chamber ? 1.45f : Width) + .07f * Mathf.Sin(z * 3) +
-        (chamber ? 0 : .38f * Mathf.SmoothStep(2.1f, 3.14f, z) * (1 - Mathf.SmoothStep(5.75f, 6.64f, z)));
-    private static Vector3 Ground(float x, float z) => new(x, (Mathf.Abs(x) > .61f ? .032f : .009f) * Mathf.Sin(15 * z + 9 * x), z);
-    private static Vector3 RockAt(float x, float y, float z) =>
-        new(x + .055f * Mathf.Sin(z * 8.1f + y * 11), y <= .001f ? -.049f : y + .041f * Mathf.Cos(z * 7.3f + x * 10 + y), z);
+    public static Vector3 DenWallGrip(float z, float y) =>
+        RockAt(-CaveDenPath.HalfWidth(z), y, z, den: true) + Vector3.Right * .027f;
 
-    private static void EndWall(SurfaceTool mesh, float z) {
+    private static float HalfWidth(float z, bool chamber, bool den) => den ? CaveDenPath.HalfWidth(z)
+        : (chamber ? 1.45f : Width) + .07f * Mathf.Sin(z * 3)
+            + (chamber ? 0 : .38f * Mathf.SmoothStep(2.1f, 3.14f, z) * (1 - Mathf.SmoothStep(5.75f, 6.64f, z)));
+
+    private static Vector3 Ground(float x, float z, bool den) {
+        float y = den ? .011f * Mathf.Sin(z * 14 + x * 11) * Mathf.SmoothStep(.10f, .37f, Mathf.Abs(x))
+            : (Mathf.Abs(x) > .61f ? .032f : .009f) * Mathf.Sin(15 * z + 9 * x);
+        var at = new Vector3(x, y, z);
+        return den ? CaveDenPath.Bend(at) : at;
+    }
+
+    private static Vector3 RockAt(float x, float y, float z, bool den = false) {
+        float face = den ? .023f * Mathf.Sin(z * 3.9f + y * 4.5f) + .012f * Mathf.Cos(z * 7.8f - y * 10)
+            : .055f * Mathf.Sin(z * 8.1f + y * 11);
+        var at = new Vector3(x + face, y <= .001f ? -.049f : y + .041f * Mathf.Cos(z * 7.3f + x * 10 + y), z);
+        return den ? CaveDenPath.Bend(at) : at;
+    }
+
+    private static void EndWall(SurfaceTool mesh, float z, bool den) {
         for (int across = 0; across < 10; across++) {
             float x = -1.53f + across * .306f;
             for (int row = 0; row < 5; row++) {
                 float y = row * .39f;
-                Quad(mesh, RockAt(x, y, z), RockAt(x + .306f, y, z),
-                    RockAt(x + .306f, y + .39f, z), RockAt(x, y + .39f, z), Vector3.Forward, Wall);
+                Quad(mesh, RockAt(x, y, z, den), RockAt(x + .306f, y, z, den),
+                    RockAt(x + .306f, y + .39f, z, den), RockAt(x, y + .39f, z, den), Vector3.Forward, Wall);
             }
         }
     }
 
-    private static void LooseRock(Node3D root, float from, float to, bool chamber) {
+    private static void LooseRock(Node3D root, float from, float to, bool chamber, bool den) {
         var rock = Stone("635b4f");
-        for (int i = 0; i < 29; i++) {
+        int count = den ? 57 : 29;
+        for (int i = 0; i < count; i++) {
             float z = Mathf.Lerp(from + .18f, to - .15f, Thing.Variation(i, 59));
-            float x = (i % 3 == 0 ? 1 : -1) * (HalfWidth(z, chamber) - .05f - .25f * Thing.Variation(i, 62));
-            float size = .034f + .112f * Thing.Variation(i, 64);
-            Sphere(root, size, new Vector3(x, size * .12f, z), rock, new Vector3(1, .49f, 1.4f), 6);
+            float side = i % 3 == 0 ? 1 : -1;
+            if (!den) {
+                float x = side * (HalfWidth(z, chamber, false) - .05f - .25f * Thing.Variation(i, 62));
+                float size = .034f + .112f * Thing.Variation(i, 64);
+                Sphere(root, size, new Vector3(x, size * .12f, z), rock, new Vector3(1, .49f, 1.4f), 6);
+                continue;
+            }
+
+            // Larger chips are lodged in the wall. Only low scree spreads toward the narrow track.
+            bool lodged = i % 5 < 2;
+            float offset = lodged ? .022f : -.055f - .042f * Thing.Variation(i, 62);
+            float radius = lodged ? .074f + .098f * Thing.Variation(i, 64) : .028f + .066f * Thing.Variation(i, 64);
+            float y = lodged ? radius * .52f + .16f * Thing.Variation(i, 57) : radius * .14f;
+            var at = CaveDenPath.Bend(new Vector3(side * (CaveDenPath.HalfWidth(z) + offset), y, z));
+            var chunk = Sphere(root, radius, at, rock, new Vector3(.75f, lodged ? .85f : .46f, 1.30f), 6);
+            chunk.Rotation = new Vector3(.12f * Thing.Variation(i, 35), Mathf.Tau * Thing.Variation(i, 36),
+                .12f * Thing.Variation(i, 38));
         }
     }
 

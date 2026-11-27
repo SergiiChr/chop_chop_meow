@@ -4,14 +4,14 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>Shows only the den passage, with a second camera at the player's feet when a wolf comes out.</summary>
-internal sealed partial class CaveDenView(World world, Sounds sounds) : CanvasLayer {
+internal sealed partial class CaveDenView(World world, Sounds sounds, bool reviewLights = false) : CanvasLayer {
     private readonly ActorRig actor = new(ActorSkin.Player);
     private readonly WolfModel wolf = new(eyeShine: false), leftWolf = new(eyeShine: false), rightWolf = new(eyeShine: false);
     private static readonly Vector3 CameraOffset = new(4.8f, 8.0f, -2.6f);
     private Camera3D mainCamera = null!, wolfCamera = null!;
     private PanelContainer pip = null!;
     private SubViewport wolfView = null!;
-    private float clock, lastWolf, turn;
+    private float clock, lastWolf, turn, dragStart = float.NaN;
     private int torchBurns;
     private bool wolfWasVisible;
 
@@ -28,7 +28,9 @@ internal sealed partial class CaveDenView(World world, Sounds sounds) : CanvasLa
             Environment = new Godot.Environment {
                 BackgroundMode = Godot.Environment.BGMode.Color,
                 BackgroundColor = Colors.Black,
-                AmbientLightSource = Godot.Environment.AmbientSource.Disabled,
+                AmbientLightSource = reviewLights ? Godot.Environment.AmbientSource.Color : Godot.Environment.AmbientSource.Disabled,
+                AmbientLightColor = new Color("d0c6b8"),
+                AmbientLightEnergy = reviewLights ? .46f : 0,
                 ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
                 SsilEnabled = true,
                 SsaoEnabled = true,
@@ -39,6 +41,13 @@ internal sealed partial class CaveDenView(World world, Sounds sounds) : CanvasLa
                 TonemapExposure = 1.2f,
             }
         });
+        if (reviewLights) {
+            worldRoot.AddChild(new DirectionalLight3D {
+                RotationDegrees = new Vector3(-52, -50, 0),
+                LightEnergy = 1.10f,
+                ShadowEnabled = true
+            });
+        }
         CaveReviewSet.Tunnel(worldRoot, entrance: false, chamber: false, den: true);
         worldRoot.AddChild(actor.Root);
         worldRoot.AddChild(wolf.Root);
@@ -91,17 +100,22 @@ internal sealed partial class CaveDenView(World world, Sounds sounds) : CanvasLa
             sounds.PlayCaveTorchBurn();
         }
         bool lit = world.TorchLit;
-        if (dragging) Dragged(z, kick, den.Stage == CaveDenStage.Feeding, lit);
-        else {
-            actor.Root.Basis = new Basis(Vector3.Up, turn);
+        if (dragging) {
+            if (float.IsNaN(dragStart)) dragStart = z;
+            CaveDragMotion.Show(actor, z, z - dragStart, kick, den.Stage == CaveDenStage.Feeding, lit);
+        } else {
+            dragStart = float.NaN;
+            actor.Root.Basis = new Basis(Vector3.Up, turn + CaveDenPath.Heading(z + .24f * Mathf.Cos(turn)));
             float recoil = 1 - Mathf.SmoothStep(.035f, .29f, den.BurnAge);
-            CaveReviewMotion.Show(actor, z, crawl, crawl, lit, recoil, kick);
+            float tuck = crawl * Mathf.SmoothStep(.025f, .69f, Mathf.Sin(turn));
+            CaveReviewMotion.Show(actor, z, crawl, crawl, lit, recoil, kick, tuck);
+            actor.Root.Position = CaveDenPath.Bend(actor.Root.Position);
         }
 
         actor.LightTorch(lit, clock, world.TorchFlare, darkness: 1);
         DrawWolf(den, dt);
-        float center = Math.Min(z + (den.WolfVisible ? .54f : .71f), 9.55f);
-        var target = new Vector3(0, .59f - .12f * crawl, center);
+        float center = Math.Min(z + (den.WolfVisible ? .54f : .71f), CaveDenEncounter.Inside - .22f);
+        var target = CaveDenPath.Bend(new Vector3(0, .59f - .12f * crawl, center));
         mainCamera.Size = den.Stage == CaveDenStage.Feeding ? 3.8f : 3.55f;
         mainCamera.Position = target + CameraOffset;
         mainCamera.LookAt(target);
@@ -114,21 +128,11 @@ internal sealed partial class CaveDenView(World world, Sounds sounds) : CanvasLa
         if (inset) {
             var jaws = wolf.Root.ToGlobal(wolf.NeckLine.Jaws);
             var focus = jaws + new Vector3(0, .14f, .16f);
-            wolfCamera.Position = new Vector3(.52f, Math.Max(.53f, focus.Y + .13f), Math.Min(z + .22f, focus.Z - 1.03f));
+            float cameraZ = Math.Min(z + .22f, focus.Z - 1.03f);
+            wolfCamera.Position = CaveDenPath.Bend(new Vector3(Math.Min(.52f, CaveDenPath.HalfWidth(cameraZ) - .062f),
+                Math.Max(.59f, focus.Y + .15f), cameraZ));
             wolfCamera.LookAt(focus);
         }
-    }
-
-    private void Dragged(float z, float kick, bool feeding, bool lit) {
-        float strain = feeding ? .16f : Mathf.Sin(clock * 9);
-        actor.Root.Position = new Vector3(0, .26f + .013f * strain, z + .15f);
-        actor.Root.Basis = new Basis(Vector3.Up, Mathf.Pi) * new Basis(Vector3.Right, 1.48f);
-        actor.Show(new Pose(Hips: .80f, Head: 29 + 7 * strain, Twist: 7 * strain,
-            RaiseL: 155 - strain * 16, OutL: 15, ElbowL: 28 + strain * 14,
-            RaiseR: 152 + strain * 16, OutR: 19, ElbowR: 30 - strain * 11,
-            SwingL: 13 * kick, KneeL: 12 - 10 * kick, SwingR: 2 + strain * 9, KneeR: 7 + 12 * MathF.Abs(strain)),
-            null, false, lit: lit);
-        if (lit) actor.AimHeldTorch(actor.Root.Basis.Inverse() * new Vector3(.22f, .34f, -.8f));
     }
 
     private void DrawWolf(CaveDenEncounter den, float dt) {
@@ -140,19 +144,19 @@ internal sealed partial class CaveDenView(World world, Sounds sounds) : CanvasLa
         wolfWasVisible = den.WolfVisible;
         if (!den.WolfVisible) return;
         bool retreat = den.Stage == CaveDenStage.Retreat;
-        wolf.Root.Position = new Vector3(0, 0, den.WolfAt);
-        wolf.Root.Rotation = new Vector3(0, retreat ? 0 : Mathf.Pi, 0);
+        wolf.Root.Position = CaveDenPath.Bend(new Vector3(0, 0, den.WolfAt));
+        wolf.Root.Rotation = new Vector3(0, CaveDenPath.Heading(den.WolfAt) + (retreat ? 0 : Mathf.Pi), 0);
         wolf.Root.Scale = new Vector3(1, .86f, 1);
         if (den.Stagger > 0) wolf.Recoil(1 - den.Stagger / .40f, dt);
         else if (den.Stage is CaveDenStage.Pull or CaveDenStage.DragIn) {
-            wolf.Tug(Mathf.PosMod(den.StageAge, 2.16f) / 2.16f, clock, dt, .19f);
-            var jaw = wolf.Root.ToGlobal(wolf.NeckLine.Jaws);
-            var shift = new Vector3(.11f, .17f, den.PlayerAt + .24f) - jaw;
+            var boot = CaveDragMotion.BootGrip(actor);
+            wolf.Tug(Mathf.PosMod(den.StageAge, 2.16f) / 2.16f, clock, dt, Math.Max(.07f, boot.Y / .86f));
+            var shift = boot - wolf.Root.ToGlobal(wolf.NeckLine.Jaws);
             wolf.Root.GlobalPosition += shift with { Y = Math.Max(-.018f, shift.Y) };
         } else if (feeding) {
             Feed(wolf, .02f, den.PlayerAt + .56f, new Vector3(.04f, .17f, den.PlayerAt - .12f), dt);
-            Feed(leftWolf, -.63f, den.PlayerAt - 1.06f, new Vector3(-.08f, .20f, den.PlayerAt - .70f), dt);
-            Feed(rightWolf, .65f, den.PlayerAt - 1.17f, new Vector3(.08f, .20f, den.PlayerAt - .49f), dt);
+            Feed(leftWolf, -.52f, den.PlayerAt - .61f, new Vector3(-.08f, .20f, den.PlayerAt - 1.04f), dt);
+            Feed(rightWolf, .53f, den.PlayerAt - .25f, new Vector3(.08f, .20f, den.PlayerAt - .79f), dt);
         } else if (den.Stage == CaveDenStage.Bite) {
             float strike = Mathf.Clamp(den.StageAge / CaveDenEncounter.BiteSeconds, 0, 1);
             wolf.Snap(strike, Mathf.SmoothStep(.58f, 1, strike), 0, dt);
@@ -161,8 +165,9 @@ internal sealed partial class CaveDenView(World world, Sounds sounds) : CanvasLa
     }
 
     private void Feed(WolfModel animal, float x, float z, Vector3 jaws, float dt) {
-        animal.Root.Position = new Vector3(x, 0, z);
-        float yaw = Mathf.Atan2(jaws.X - x, jaws.Z - z);
+        animal.Root.Position = CaveDenPath.Bend(new Vector3(x, 0, z));
+        jaws = CaveDenPath.Bend(jaws);
+        float yaw = Mathf.Atan2(jaws.X - animal.Root.Position.X, jaws.Z - z);
         animal.Root.Rotation = new Vector3(0, yaw, 0);
         animal.Feed(clock + 2 * x, dt, false, jaws: animal.Root.ToLocal(jaws));
     }

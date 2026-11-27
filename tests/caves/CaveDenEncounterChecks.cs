@@ -46,12 +46,15 @@ public static class CaveDenEncounterChecks {
         CaveDenSteps.Advance(world, 1.10f);
         Require(den.PlayerAt > at && den.Kick(), "the wolf should drag the player and the player can kick after one second");
         CaveDenSteps.AdvanceUntil(world, () => den.Stage == CaveDenStage.Feeding, 20);
-        Require(world.Dead && world.Health == 0 && den.PlayerAt >= CaveDenEncounter.Mouth,
+        Require(world.Dead && world.Health == 0 && den.PlayerAt >= CaveDenPath.Chamber + 1.05f,
             "if the player cannot fight the wolf off, the pack should pull them all the way into the den");
     }
 
     private static void CheckTheTorchBurnsOnlyWhileCrawling(GameData data) {
         var world = new World(data, generate: false);
+        const string warning = "Torch burns you in tight spaces";
+        int warnings = 0;
+        world.Notify = text => { if (text == warning) warnings++; };
         world.BeginCaveDenReview(1, torch: true);
         var den = world.CaveDen!;
         CaveDenSteps.Advance(world, 1.5f);
@@ -59,10 +62,17 @@ public static class CaveDenEncounterChecks {
         world.MovePlayer(den.Inward * 1.52f);
         CaveDenSteps.Advance(world, .85f);
         Require(world.Health == 100, "the torch should wait a full second before burning the crawler");
-        CaveDenSteps.Advance(world, 1.3f);
-        Require(world.Health == 90 && den.TorchBurns == 2, "each second crawling with a lit torch should take 5 health");
+        Require(warnings == 0, "the warning should not appear before the first burn");
+        CaveDenSteps.Advance(world, .18f);
+        Require(world.Health == 95 && warnings == 1, "the first burn should show the tight-space torch warning");
+        CaveDenSteps.Advance(world, 1.12f);
+        Require(world.Health == 90 && den.TorchBurns == 2 && warnings == 1,
+            "later ticks should take 5 health without repeating the torch warning");
         world.MovePlayer(-den.Inward);
         CaveDenSteps.Advance(world, 1.5f);
         Require(world.Health == 90, "the torch should stop burning once the passage opens up again");
+        world.MovePlayer(den.Inward);
+        CaveDenSteps.Advance(world, 1.05f);
+        Require(world.Health == 85 && warnings == 1, "returning to the crawl space should not repeat the warning");
     }
 }

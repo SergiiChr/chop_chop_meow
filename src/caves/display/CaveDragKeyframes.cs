@@ -8,24 +8,24 @@ namespace ChopChopMeow;
 internal sealed partial class CaveDragKeyframes(string folder) : Node3D {
     private const float Start = 8;
     private static readonly Vector3 FirstBrace = new(.22f, .028f, 6.62f);
-    private static readonly Vector3 WallGrip = new(-.68f, .21f, 6.72f);
+    private const float WallGripZ = 6.72f;
     private static readonly Vector3 NextBrace = new(.12f, .028f, 6.97f);
 
     private readonly record struct Key(int Frame, string Label, string Contact, Vector3 Root, float Tilt, float Roll,
-        float Look, Vector3 Left, Vector3 Right);
+        float Look, Vector3 Left, Vector3 Right, bool WallGrip = false);
 
     // A planted hand stays at its first point as the hips move toward the den. After a grip slips, the other hand reaches.
     private static readonly Key[] Keys = [
         new(0, "Boot caught", "The ankle jerks back. Both hands reach forward.", new(0, .26f, 0),
             75, 4, 32, new(-.23f, .14f, 6.75f), new(.22f, .11f, 6.68f)),
         new(6, "Palm hits the floor", "The near hand takes weight. The far arm reaches sideways.", new(-.06f, .23f, .06f),
-            82, 8, 20, new(-.43f, .14f, 6.73f), FirstBrace),
-        new(12, "Fingers catch the wall", "The same palm stays planted as the far hand hooks a rock.", new(-.18f, .22f, .13f),
-            85, 14, 14, WallGrip, FirstBrace),
+            82, 8, 20, new(-.31f, .14f, 6.73f), FirstBrace),
+        new(12, "Fingers catch the wall", "The same palm stays planted as the far hand hooks a rock.", new(-.08f, .22f, .13f),
+            85, 14, 14, default, FirstBrace, WallGrip: true),
         new(19, "The pull loads the grip", "The wall hand holds. The shoulder stretches and the floor hand peels up.",
-            new(-.22f, .23f, .24f), 89, 19, 11, WallGrip, new(.16f, .085f, 6.72f)),
+            new(-.12f, .23f, .24f), 89, 19, 11, default, new(.16f, .085f, 6.72f), WallGrip: true),
         new(26, "Grip slips", "The body straightens as the wall hand comes away.", new(-.10f, .23f, .33f),
-            89, 8, 25, new(-.52f, .20f, 6.87f), new(.20f, .13f, 6.95f)),
+            89, 8, 25, new(-.31f, .20f, 6.87f), new(.20f, .13f, 6.95f)),
         new(36, "Reach and brace again", "The near palm finds a new spot before the next tug.", new(-.03f, .24f, .43f),
             83, -5, 22, new(-.32f, .10f, 7.05f), NextBrace),
     ];
@@ -67,8 +67,6 @@ internal sealed partial class CaveDragKeyframes(string folder) : Node3D {
             }
         });
         CaveReviewSet.Tunnel(this, entrance: false, chamber: false, den: true);
-        ModelKit.Sphere(this, .17f, new Vector3(-.83f, .23f, WallGrip.Z + .045f), ModelKit.Stone("817464"),
-            new Vector3(.97f, .56f, 1.38f), 7);
         AddChild(actor.Root);
         AddChild(wolf.Root);
         AddChild(new OmniLight3D {
@@ -110,20 +108,23 @@ internal sealed partial class CaveDragKeyframes(string folder) : Node3D {
     }
 
     private void Show(Key key) {
-        var rotation = new Basis(Vector3.Up, Mathf.Pi) * new Basis(Vector3.Right, Mathf.DegToRad(key.Tilt))
+        var rotation = new Basis(Vector3.Up, Mathf.Pi + CaveDenPath.Heading(Start - .50f))
+            * new Basis(Vector3.Right, Mathf.DegToRad(key.Tilt))
             * new Basis(Vector3.Up, Mathf.DegToRad(key.Roll));
-        var position = key.Root + Vector3.Back * Start;
+        var position = CaveDenPath.Bend(key.Root + Vector3.Back * Start);
         var root = new Transform3D(rotation, position);
         var pose = new Pose(Hips: .79f, Head: key.Look, Twist: key.Roll * -.55f,
             SwingL: -6, KneeL: 10, FootL: 18, SplayL: 3,
             SwingR: 14 + .26f * key.Frame, KneeR: 24 + .42f * key.Frame, FootR: 11, SplayR: 13);
-        pose = ReachPad(pose, root, key.Left, left: true);
-        pose = ReachPad(pose, root, key.Right, left: false);
+        var left = key.WallGrip ? CaveReviewSet.DenWallGrip(WallGripZ, .21f) : CaveDenPath.Bend(key.Left);
+        var right = CaveDenPath.Bend(key.Right);
+        pose = CaveDragMotion.ReachPad(pose, root, left, left: true);
+        pose = CaveDragMotion.ReachPad(pose, root, right, left: false);
         actor.Root.Transform = root;
         actor.Show(pose, null, false);
         actor.TipHead(key.Roll * .45f);
 
-        var heel = root * actor.BootSole(true).Heel + new Vector3(0, .049f, .020f);
+        var heel = CaveDragMotion.BootGrip(actor);
         wolf.Root.Transform = new Transform3D(new Basis(Vector3.Up, Mathf.Pi).Scaled(new Vector3(1, .86f, 1)),
             new Vector3(heel.X, 0, heel.Z + 1.08f));
         wolf.Tug(.16f + .015f * key.Frame, key.Frame / 60f, 1, heel.Y / .86f);
@@ -133,15 +134,7 @@ internal sealed partial class CaveDragKeyframes(string folder) : Node3D {
         number.Text = string.Create(CultureInfo.InvariantCulture, $"FRAME {key.Frame:D2}  /  {key.Frame / 60f:0.00} s");
         title.Text = key.Label;
         contact.Text = key.Contact;
-        float leftGap = (root * actor.HandPad(true)).DistanceTo(key.Left), rightGap = (root * actor.HandPad(false)).DistanceTo(key.Right);
+        float leftGap = (root * actor.HandPad(true)).DistanceTo(left), rightGap = (root * actor.HandPad(false)).DistanceTo(right);
         GD.Print($"Drag key {key.Frame:D2}: left pad {leftGap * 100:0.0} cm, right pad {rightGap * 100:0.0} cm.");
-    }
-
-    private static Pose ReachPad(Pose pose, Transform3D root, Vector3 aim, bool left) {
-        var (raise, outward, elbow, roll) = ArmReach.ArmTo(ArmReach.ToTrunk(pose, root.AffineInverse() * aim),
-            left, new Vector3(left ? .35f : -.35f, -.18f, -.82f), ActorRig.Palm,
-            forearm: ActorRig.Forearm + ActorRig.HandPadReach);
-        pose = ArmReach.WithArm(pose, left, raise, outward, elbow, 1);
-        return left ? pose with { ArmRollL = roll } : pose with { ArmRollR = roll };
     }
 }
