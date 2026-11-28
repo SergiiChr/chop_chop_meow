@@ -285,7 +285,7 @@ public sealed partial class World {
         void Nearer(ThingKind kind, bool station) {
             foreach (var t in S.Things.Of(kind))
                 foreach (var (item, _) in t.Inventory.Items) {
-                    if (!Item.IsKind(item, v.Empty)) continue;
+                    if (t.CaveFloor != null || !Item.IsKind(item, v.Empty)) continue;
                     var unit = t.Inventory.Object(item);
                     int liters = item == v.Empty ? 0 : Vessels.LitersOf(unit, v.Empty, v.Liquid), r = (liters - first) * step;
                     if (liters < 0 || r < 0 || r > ranks || r > rank || t.Inventory.Free(item) <= 0 || !t.Inventory.AllowsWithdrawal(item, unit) || station && Pending(t, item)) continue;

@@ -167,6 +167,7 @@ public sealed partial class World {
     /// <summary>Puts a worker on the available jobs at one place, instead of whatever they did before, or takes all their jobs away.</summary>
     public void Assign(Worker w, Thing? target) {
         if (target != null && TreePlanting.IsYoung(target)) return;
+        if (target?.CaveFloor != null) { Say(WorkersStayAbove); return; }
         if (Busy() || Forwarded(Verb.Assign, target?.Id ?? 0, w.Id)) return;
         bool mineFull = target != null && NoMiningRoom(w, target);
         w.Jobs.Clear(); ListChanged(w);
@@ -176,7 +177,10 @@ public sealed partial class World {
     }
 
     /// <summary>Gives a worker one job at a place, at the end of their list, or takes it away wherever it is, keeping their other jobs.</summary>
+    internal const string WorkersStayAbove = "Workers do not go underground.";
+
     public void SetDuty(Worker w, Thing target, JobKind job, bool on) {
+        if (on && target.CaveFloor != null) { Say(WorkersStayAbove); return; }
         if (on == HasDuty(w, target.Id, job) || on && Array.IndexOf(Jobs(target), job) < 0) return;
         if (on && job == JobKind.Mine && NoMiningRoom(w, target)) return;
         if (Busy() || Forwarded(Verb.Duty, target.Id, w.Id, job.Id(), on ? 1 : 0)) return;

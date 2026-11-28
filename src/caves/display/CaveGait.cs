@@ -41,7 +41,7 @@ internal sealed class CaveGait {
     /// </summary>
     public Pose Pose(Pose standing, bool torch, bool light, float flinch, float punch) {
         var low = CavePoses.PoseAt(bentDistance, crawlDistance, 1, crawl, torch, flinch, 0);
-        if (punch > 0 && crawl > 0) low = CavePoses.Punch(low, punch * crawl);
+        if (punch > 0 && crawl > 0) low = CavePoses.Punch(low, punch * crawl, left: torch || light);
         var pose = ChopChopMeow.Pose.Lerp(standing, low, Mathf.SmoothStep(0, 1, Math.Max(bend, crawl)));
         if (crawl >= 1 || !torch && !light) return pose;
         // Bent over, the light stays out in front in the left hand: a lantern hangs from the fist, so the arm lifts
@@ -51,8 +51,12 @@ internal sealed class CaveGait {
         return ChopChopMeow.Pose.Lerp(holding, pose, crawl);
     }
 
-    /// <summary>What the pose alone cannot place: a torch held under the face in a crawl, and a leg kicking back at a wolf, <paramref name="kick"/> from 0 to 1 of the way out.</summary>
-    public void Finish(ActorRig rig, bool torch, float flinch, float kick) {
-        if (crawl > 0 || kick > 0) CavePoses.ShowExtras(rig, crawl, torch, flinch, kick);
+    /// <summary>
+    /// What the pose alone cannot place: a torch held under the face in a crawl or thrust at a wolf,
+    /// <paramref name="punch"/> from 0 to 1 of the way out, and a leg kicking back at one, <paramref name="kick"/> from 0
+    /// to 1 of the way out.
+    /// </summary>
+    public void Finish(ActorRig rig, bool torch, float flinch, float kick, float punch) {
+        if (crawl > 0 || kick > 0) CavePoses.ShowExtras(rig, crawl, torch, flinch, kick, punch);
     }
 }

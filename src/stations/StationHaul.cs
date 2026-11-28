@@ -65,7 +65,7 @@ internal sealed class StationHaul : PlaceHaul {
         foreach (var kind in World.Stores)
             foreach (var s in world.ThingsOf(kind))
                 for (int i = 0; i < fuels.Count && i <= rank; i++) {
-                    if (s.Inventory.Free(fuels[i]) <= 0 || !s.Inventory.AllowsWithdrawal(fuels[i])) continue;
+                    if (s.CaveFloor != null || s.Inventory.Free(fuels[i]) <= 0 || !s.Inventory.AllowsWithdrawal(fuels[i])) continue;
                     float distance = s.Pos.DistanceSquaredTo(from);
                     if (i < rank || distance < nearest) { best = s; rank = i; nearest = distance; }
                     break;

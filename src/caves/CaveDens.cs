@@ -82,7 +82,8 @@ public sealed class CaveDens(World world) {
                 hunt.Health -= world.Data.WolfHealth / 5;
                 hunt.Stagger = StaggerSeconds;
                 world.Play("wolf_hit", hunt.Wolf);
-                if (hunt.Kicks >= KicksToRepel) { hunt.Change(CaveDenStage.Retreat); world.Say("The wolf retreats into its den."); } else if (hunt.Stage != CaveDenStage.Pull) hunt.Change(CaveDenStage.Chase);
+                // A punch with a lit torch in the fist is fire in its face: it goes home at once, as from a torch swung at it.
+                if (hunt.Kicks >= KicksToRepel || hunt.Front && world.TorchLit) { hunt.Change(CaveDenStage.Retreat); world.Say("The wolf retreats into its den."); } else if (hunt.Stage != CaveDenStage.Pull) hunt.Change(CaveDenStage.Chase);
                 else hunt.BiteTime = Math.Max(.5f, hunt.BiteTime);
             }
             if (hunt.KickTime >= KickSeconds) hunt.KickTime = 0;

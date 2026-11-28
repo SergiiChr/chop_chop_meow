@@ -521,7 +521,7 @@ public sealed partial class GameData {
             ThingKind.FloatingPage or ThingKind.FallenPage => "Piece of paper",
             ThingKind.CrumpledPage => "Pile of shit",
             ThingKind.CaveDiary => "Diary",
-            ThingKind.CaveAshes => "Old campfire",
+            ThingKind.CaveAshes => "Half burned page",
             ThingKind.LostPickaxe => "Steel pickaxe",
             ThingKind.LostTorch => "Torch",
             _ => kind.Id().Replace('_', ' ')

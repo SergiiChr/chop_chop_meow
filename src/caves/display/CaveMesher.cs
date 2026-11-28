@@ -19,37 +19,29 @@ internal static class CaveMesher {
     private const float Below = .8f, Above = .6f;
     /// <summary>Metres the broken top edge of the walls rises and falls.</summary>
     private const float Ragged = .35f;
-    /// <summary>Metres between the two points the smooth wall's facing is measured from.</summary>
-    private const float Probe = .1f;
+    /// <summary>Metres to either side of a point that the smooth rock's facing is measured over.</summary>
+    private const float Probe = .12f;
 
     /// <summary>
     /// One square's mesh: corners and the triangles between them.
-    /// Each corner has the way the smooth wall faces there, before it was cut into faces, and how far it is over the
-    /// broken top edge of the walls, which the shader cuts along.
+    /// Each corner has what the shader decides by which rock shows: the way the smooth rock faces there, how far it is
+    /// over the broken top edge of the walls and over its passage's floor, and the height of that floor with 1 beside it
+    /// where the rock has a facing, inside the cave, or 0 outside.
     /// </summary>
-    public sealed record Piece(Vector2I Square, Vector3[] Corners, Vector3[] Facing, Vector2[] OverTop, int[] Triangles);
+    public sealed record Piece(Vector2I Square, Vector3[] Corners, Vector3[] Facing, Vector2[] Over, Vector2[] Level, int[] Triangles);
 
     /// <summary>
-    /// The way the smooth wall faces at a point on the rock's surface: up on a passage's floor, toward the passage's
-    /// middle on its walls, and down from a roof.
+    /// The way the smooth rock faces at a point of its surface, before it was cut into faces: toward the open side.
+    /// Zero outside, round the cave's mouth, where the rock is seen from the valley and shown as any other model is.
     /// </summary>
-    private static Vector3 Facing(CaveRock rock, Vector3 point, float here, CaveBend near) {
-        var ground = ValleyCaves.Ground(point);
-        if (near.HalfWidth <= 0 || (ground - ValleyCaves.Entrance).Dot(ValleyCaves.Inward) < 0) {
-            // Outside, round the cave's mouth, the open side is where the rock thins out fastest.
-            var thins = new Vector3(here - rock.Smooth(point + Vector3.Right * Probe, out _),
-                here - rock.Smooth(point + Vector3.Up * Probe, out _), here - rock.Smooth(point + Vector3.Back * Probe, out _));
-            return thins.LengthSquared() > 1e-8f ? thins.Normalized() : Vector3.Up;
-        }
-        float up = point.Y - near.Floor.Y, waist = near.Ceiling * CaveMap.Waist;
-        // An open passage's walls face straight across it above the waist; a roofed one's close in over its middle.
-        var middle = near.Floor + Vector3.Up * Mathf.Lerp(Math.Max(up, waist), waist, near.Roof);
-        var across = middle - point;
-        across = across.LengthSquared() > 1e-6f ? across.Normalized() : Vector3.Up;
-        // The floor is whatever lies at the drawn floor's own height, rubble and dips included.
-        float floor = CaveRock.Floor(point, near);
-        float overFloor = float.IsFinite(floor) ? point.Y - floor : up;
-        return Vector3.Up.Lerp(across, Mathf.SmoothStep(.05f, .2f, overFloor)).Normalized();
+    private static Vector3 Facing(CaveRock rock, Vector3 point, CaveBend near) {
+        if (near.HalfWidth <= 0 || (ValleyCaves.Ground(point) - ValleyCaves.Entrance).Dot(ValleyCaves.Inward) < 0) return Vector3.Zero;
+        // The open side is where the rock thins out fastest.
+        var thins = new Vector3(
+            rock.Smooth(point - Vector3.Right * Probe, out _) - rock.Smooth(point + Vector3.Right * Probe, out _),
+            rock.Smooth(point - Vector3.Up * Probe, out _) - rock.Smooth(point + Vector3.Up * Probe, out _),
+            rock.Smooth(point - Vector3.Back * Probe, out _) - rock.Smooth(point + Vector3.Back * Probe, out _));
+        return thins.LengthSquared() > 1e-8f ? thins.Normalized() : Vector3.Zero;
     }
 
     /// <summary>The squares of ground that have cave under them.</summary>
@@ -104,7 +96,8 @@ internal static class CaveMesher {
         var corners = new List<Vector3>();
         var facing = new List<Vector3>();
         // The walls are drawn up to a broken edge above the passage and left open there.
-        var overTop = new List<Vector2>();
+        var over = new List<Vector2>();
+        var level = new List<Vector2>();
         var cornerOf = new int[(wide - 1) * (tall - 1) * (wide - 1)];
         Span<float> at = stackalloc float[8];
         for (int z = 0; z < wide - 1; z++)
@@ -134,11 +127,15 @@ internal static class CaveMesher {
                     cornerOf[box] = corners.Count;
                     var point = from + (new Vector3(x, y, z) + sum / crossings) * Box;
                     corners.Add(point);
-                    float here = rock.Smooth(point, out var near);
-                    facing.Add(Facing(rock, point, here, near));
+                    rock.Smooth(point, out var near);
+                    var faces = Facing(rock, point, near);
+                    // A mesh cannot hold a facing of no length, so whether there is one goes beside the floor's height.
+                    facing.Add(faces == Vector3.Zero ? Vector3.Up : faces);
                     float wall = near.HalfWidth <= 0 ? CaveMap.OutsideHeight : Mathf.Lerp(CaveMap.WallHeight(near.Ceiling), CaveMap.OutsideHeight, near.Roof);
                     float top = near.Floor.Y + wall + Ragged * CaveNoise.Ground(point.X * .9f, point.Z * .9f, 41);
-                    overTop.Add(new Vector2(point.Y - top, 0));
+                    float floor = CaveRock.Floor(point, near);
+                    over.Add(new Vector2(point.Y - top, point.Y - (float.IsFinite(floor) ? floor : near.Floor.Y)));
+                    level.Add(new Vector2(near.Floor.Y, faces == Vector3.Zero ? 0 : 1));
                 }
         if (corners.Count == 0) return null;
 
@@ -155,12 +152,12 @@ internal static class CaveMesher {
                     if (here > 0 != samples[((z + 1) * tall + y) * wide + x] > 0)
                         Quad(BoxAt(x - 1, y - 1, z), BoxAt(x, y - 1, z), BoxAt(x, y, z), BoxAt(x - 1, y, z), here > 0);
                 }
-        return triangles.Count == 0 ? null : new Piece(square, corners.ToArray(), facing.ToArray(), overTop.ToArray(), triangles.ToArray());
+        return triangles.Count == 0 ? null : new Piece(square, corners.ToArray(), facing.ToArray(), over.ToArray(), level.ToArray(), triangles.ToArray());
 
         int BoxAt(int x, int y, int z) => cornerOf[(z * (tall - 1) + y) * (wide - 1) + x];
 
         void Quad(int a, int b, int c, int d, bool rockFirst) {
-            if (overTop[a].X > 0 && overTop[b].X > 0 && overTop[c].X > 0 && overTop[d].X > 0) return;
+            if (over[a].X > 0 && over[b].X > 0 && over[c].X > 0 && over[d].X > 0) return;
             // Godot draws the side whose corners run clockwise.
             if (rockFirst) (b, d) = (d, b);
             triangles.Add(a); triangles.Add(b); triangles.Add(c);

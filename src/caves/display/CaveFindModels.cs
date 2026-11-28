@@ -53,8 +53,6 @@ internal static class CaveFindModels {
                 break;
             case ThingKind.CaveDiary: prop.Body.AddChild(Build(CaveFindKind.Diary)); break;
             case ThingKind.CaveAshes:
-                prop.Hearth = Campfire();
-                prop.Body.AddChild(prop.Hearth.Root);
                 prop.Page = Build(CaveFindKind.BurnedPage);
                 prop.Page.Position = new Vector3(.30f, .08f, -.19f);
                 break;
@@ -64,13 +62,6 @@ internal static class CaveFindModels {
         }
         if (prop.Page != null) prop.Body.AddChild(prop.Page);
         return prop;
-    }
-
-    /// <summary>The existing fire pit, with flame and light ready for when the cave campfire is relit.</summary>
-    public static CampfireProp Campfire() {
-        var fire = (CampfireProp)WorldModels.Build(new Thing { Kind = ThingKind.Campfire });
-        fire.Fire.Hide();
-        return fire;
     }
 
     public static void Warm(Node3D stage) {

@@ -12,7 +12,7 @@ public static class CaveChecks {
     public static void Run(GameData data) {
         Test(CheckThePlayerWalksInThroughX1AndBackOut, data);
         Test(CheckWalkingOnAtASlantKeepsThePlayerUnderground, data);
-        Test(CheckTheWayToTheCampfireRoomIsLowAndTheRoomIsHigh, data);
+        Test(CheckTheWayToTheCampfireRoomIsLowButForTheStretchBetweenItsForks, data);
         Test(CheckEveryPassageLiesBehindTheCliffs);
         Test(CheckEveryWayToADenEndsInACrawl);
         Test(CheckACrawlGatesWhatLiesPastTheRoomAndTheFirstFork, data);
@@ -23,7 +23,7 @@ public static class CaveChecks {
         Test(CheckTheFirstBurnSaysSoAndBringsUpTheLanternGoal, data);
         Test(CheckTheBlockedExitSaysSoOnArrival, data);
         Test(CheckThePileKeepsItsPageUntilTaken, data);
-        Test(CheckTheOldCampfireGivesItsPageThenBurns, data);
+        Test(CheckTheOldCampfireGivesItsPageThenBurnsLikeAnyCampfire, data);
         Test(CheckTheDeadLeftAPickaxeAndATorch, data);
         Test(CheckAPlayerUndergroundComesBackFromASave, data);
     }
@@ -88,14 +88,24 @@ public static class CaveChecks {
         Require(world.Caves.Stance == CaveStance.Crawling && !world.CanSprint && world.PlayerSpeed == Caves.CrawlSpeed, $"on hands and knees a player should not sprint and should cover {Caves.CrawlSpeed} m/s, but covers {world.PlayerSpeed}");
     }
 
-    private static void CheckTheWayToTheCampfireRoomIsLowAndTheRoomIsHigh(GameData data) {
+    private static void CheckTheWayToTheCampfireRoomIsLowButForTheStretchBetweenItsForks(GameData data) {
         var world = EmptyWorld(data);
+        var map = ValleyCaves.Map;
         var campfire = ValleyCaves.Ground(ValleyCaves.Campfire);
+        // The way in ends at the first fork, and the passage that leads on from there at the second.
+        var first = ValleyCaves.Ground(map.Places[map.Tunnels[0].To]);
+        var second = ValleyCaves.Ground(map.Places[map.Tunnels[1].To]);
+        bool stood = false;
         WalkIntoCave(world, 1);
         WalkTo(world, Place(ValleyCaves.Campfire), () => {
-            if (world.Player.DistanceTo(campfire) > 11)
-                Require(world.Caves.Stance == CaveStance.Bent, $"the way from X1 to the campfire room should stay low, but at {world.Player} the player is {world.Caves.Stance}");
+            // The ceiling rises and falls over a couple of metres at each fork and where the way opens into the room.
+            if (world.Player.DistanceTo(campfire) <= 9 || world.Player.DistanceTo(first) < 2.5f || world.Player.DistanceTo(second) < 2.5f) return;
+            bool between = world.Caves.Spot is { Tunnel: 1 };
+            stood |= between;
+            Require(world.Caves.Stance == (between ? CaveStance.Standing : CaveStance.Bent),
+                $"the way from X1 to the campfire room should be low but for the stretch between its two forks, but at {world.Player} the player is {world.Caves.Stance}");
         });
+        Require(stood, "the way to the campfire room should lead along the stretch between the two forks");
         Require(world.Caves.Stance == CaveStance.Standing, "the campfire room should be high enough to stand in");
     }
 
@@ -221,19 +231,24 @@ public static class CaveChecks {
         Require(world.Me.DiaryFinding == DiaryFind.None && world.ThingsOf(ThingKind.CrumpledPage).Count == 1, "the pile should stay, with nothing more to give");
     }
 
-    private static void CheckTheOldCampfireGivesItsPageThenBurns(GameData data) {
+    private static void CheckTheOldCampfireGivesItsPageThenBurnsLikeAnyCampfire(GameData data) {
         var world = new World(data) { Diary = { Quiet = true } };
-        var fire = world.ThingsOf(ThingKind.CaveAshes).Single();
-        Require(fire.Pos.DistanceTo(ValleyCaves.Ground(ValleyCaves.Campfire)) < .1f, "the old campfire should stand in the middle of the campfire room");
+        var page = world.ThingsOf(ThingKind.CaveAshes).Single();
+        var fire = world.ThingsOf(ThingKind.Campfire).Single(t => t.CaveFloor != null);
+        Require(fire.Pos.DistanceTo(ValleyCaves.Ground(ValleyCaves.Campfire)) < .1f && page.Pos == fire.Pos, "the old campfire should stand in the middle of the campfire room, with the page in its ashes");
+        Require(fire.Burn <= 0, "the old campfire should be cold when the player finds it");
         PutInCave(world, ValleyCaves.Campfire + Vector3.Right);
         Give(world, "wood", 1);
         int wood = world.Backpack["wood"];
-        world.Gather(fire, .1f);
-        Require(world.Me.DiaryFinding == DiaryFind.Ashes && !world.Caves.FireLit && world.Backpack["wood"] == wood, "the old campfire should give up its half burned page before it takes any wood");
+        world.Gather(page, .1f);
+        Require(world.Me.DiaryFinding == DiaryFind.Ashes && fire.Burn <= 0 && world.Backpack["wood"] == wood, "the old campfire should give up its half burned page before it takes any wood");
         world.Diary.Take();
         Require(Diary.Has(world.Me, 35), "the half burned page should be day 35");
-        world.Gather(fire, .1f);
-        Require(world.Caves.FireLit && world.Backpack["wood"] == wood - 1, $"with its page taken, one piece of wood should light the old campfire, but it is {(world.Caves.FireLit ? "lit" : "cold")} and took {wood - world.Backpack["wood"]}");
+        var known = new System.Collections.Generic.List<Thing>();
+        world.CollectKnown(known);
+        Require(!known.Contains(page) && known.Contains(fire), "with its page taken, only the campfire should be left to click");
+        world.FuelFire(fire);
+        Require(fire.Burn > 0 && world.Backpack["wood"] == wood - 1, $"with its page taken, one piece of wood should light the old campfire as it does any campfire, but it is {(fire.Burn > 0 ? "lit" : "cold")} and took {wood - world.Backpack["wood"]}");
     }
 
     private static void CheckTheDeadLeftAPickaxeAndATorch(GameData data) {

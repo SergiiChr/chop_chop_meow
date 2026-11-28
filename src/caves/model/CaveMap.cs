@@ -9,8 +9,8 @@ namespace ChopChopMeow;
 /// The same shape, cut into flat faces, gives where the drawn rock walls are and where a player can stand.
 /// </summary>
 internal sealed class CaveMap {
-    /// <summary>Metres a body keeps from a wall.</summary>
-    public const float BodyRadius = .22f;
+    /// <summary>Metres a body keeps from a wall: more than its own width, so nobody rubs along the rock or gets into its hollows.</summary>
+    public const float BodyRadius = .32f;
     /// <summary>The most a floor may differ from where someone stands for them to step onto it, so a passage crossing above or below is out of reach.</summary>
     public const float StepHeight = .8f;
     /// <summary>Metres of solid rock the shape reports at most, far from any passage.</summary>

@@ -81,6 +81,8 @@ public partial class WorldView : Node3D {
     private Node3D scene = null!;
     /// <summary>The players' figures, which stay in view when the valley is hidden for someone in the caves.</summary>
     private Node3D people = null!;
+    /// <summary>The placement preview, which shows over the cave floor as it does over the valley's ground.</summary>
+    private Node3D marks = null!;
     private CaveView caves = null!;
     private readonly CaveDenView denView = new();
     /// <summary>What a player in a crawl sees of the den's wolf on them, in a window of the interface.</summary>
@@ -275,6 +277,7 @@ public partial class WorldView : Node3D {
         AddChild(sun);
         scene = new Node3D(); AddChild(scene);
         people = new Node3D(); AddChild(people);
+        marks = new Node3D(); AddChild(marks);
         caves = new CaveView(); AddChild(caves);
         denView.Attach(people);
         var behindInterface = new CanvasLayer { Layer = -1 }; AddChild(behindInterface);
@@ -310,7 +313,7 @@ public partial class WorldView : Node3D {
         playerRing.Scale = new Vector3(.42f, 1, .42f);
         playerRing.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         playerRing.Visible = false;
-        placeTile = Add(scene, new PlaneMesh { Size = Vector2.One * PlacementSize }, GhostValid, Vector3.Zero);
+        placeTile = Add(marks, new PlaneMesh { Size = Vector2.One * PlacementSize }, GhostValid, Vector3.Zero);
         placeTile.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         placeTile.Visible = false;
         removalMark = new RemovalMark(scene, id => props.GetValueOrDefault(id)?.Root);
@@ -459,16 +462,20 @@ public partial class WorldView : Node3D {
     public Vector2 Screen(Vector2 p) => Screen(p, 0);
     public Vector2 Screen(Vector2 p, float height) { SyncCamera(); return camera.UnprojectPosition(To3(p, height)); }
 
-    public Vector2 ToWorld(Vector2 screen, float height = 0) {
+    public Vector2 ToWorld(Vector2 screen, float? height = null) {
         TryGroundPoint(screen, out var at, height);
         return at;
     }
 
-    /// <summary>Where the ray meets the ground. Aiming up still gives tools a direction to swing, but no ground to click.</summary>
-    public bool TryGroundPoint(Vector2 screen, out Vector2 at, float height = 0) {
+    /// <summary>
+    /// Where the ray meets the ground: the valley's, or the cave floor the player stands on while they are shown underground,
+    /// unless a height is given.
+    /// Aiming up still gives tools a direction to swing, but no ground to click.
+    /// </summary>
+    public bool TryGroundPoint(Vector2 screen, out Vector2 at, float? height = null) {
         SyncCamera();
         var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
-        return GroundPoint(origin, direction, height, out at);
+        return GroundPoint(origin, direction, height ?? (belowShown ? World.Caves.Floor : 0), out at);
     }
 
     private bool GroundPoint(Vector3 origin, Vector3 direction, float height, out Vector2 at) {
@@ -1051,7 +1058,7 @@ public partial class WorldView : Node3D {
                 float flinch = 1 - Mathf.SmoothStep(.035f, .29f, who.CaveBurnAge);
                 if (gait.Low) pose = gait.Pose(pose, torch, holdLantern, flinch, CaveDenView.Punch(who.CaveHunt));
                 ShowStanding(rig, state, pose, gait.Crawl > .5f ? null : tool, torch, door, dt, barrel, vessel);
-                gait.Finish(rig, torch, flinch, CaveDenView.Kick(who.CaveHunt));
+                gait.Finish(rig, torch, flinch, CaveDenView.Kick(who.CaveHunt), CaveDenView.Punch(who.CaveHunt));
             }
         }
         // A wolf that has a player in its jaws drags them along the floor, alive or dead.
@@ -1267,6 +1274,8 @@ public partial class WorldView : Node3D {
     private bool Dark => night > .45f;
 
     private bool DrawsAt(Vector2 at) => FirstPerson || World.Sees(at);
+    /// <summary>Whether this window's player sees a thing now: in the valley from the valley, in the caves from its level of them.</summary>
+    private bool InSight(Thing t) => t.CaveFloor != null ? World.Caves.Sees(t) : World.Sees(t.Pos);
     private bool DrawsWorker(Worker w) => FirstPerson ? !w.Home && w.WorkState != WorkerWorkState.Underground : World.Sees(w);
 
     private void CollectDrawnThings(List<Thing> into, bool everything) {
@@ -1301,7 +1310,7 @@ public partial class WorldView : Node3D {
             // Most of an explored valley is out of sight, drawn as it was last seen.
             // That only changes when it is seen again, by this player or another, or when night falls or lifts,
             // so such a thing is settled once and then left alone: only what is in sight is drawn every frame.
-            bool live = everything || World.Sees(t.Pos);
+            bool live = everything || InSight(t);
             // What a thing drawn as last seen can show: what a memory keeps of it (World.LookAround) that its kind draws, and night in a cabin's windows.
             var look = (t.Pos, t.Remaining, t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage : t.Kind is ThingKind.Mine or ThingKind.WolfCorpse || t.IsDug ? t.Progress : 0, t.MineStage, t.FarmStage, t.Kind == ThingKind.Hut && dark, live);
             if (!live && prop.Seen && prop.Look == look) continue;
@@ -1484,12 +1493,8 @@ public partial class WorldView : Node3D {
                 prop.Body.Position = dug.Seat + new Vector3(wobble * .02f, loose * .07f, 0);
                 break;
             case CaveFindProp find:
-                // Its page lies there until this player has taken it, and the campfire burns while it is fed.
+                // Its page lies there until this player has taken it.
                 if (find.Page != null) find.Page.Visible = Diary.Left(World.Me, t.Kind == ThingKind.CaveAshes ? DiaryFind.Ashes : DiaryFind.Droppings);
-                if (find.Hearth != null) {
-                    find.Hearth.Fire.Visible = World.Caves.FireLit;
-                    find.Hearth.Light.LightEnergy = World.Caves.FireLit ? 2.6f : 0;
-                }
                 break;
             case PageProp page when t.Kind == ThingKind.FloatingPage:
                 prop.Root.Position = To3(World.Diary.At(t));
@@ -1611,7 +1616,7 @@ public partial class WorldView : Node3D {
                 campfire.Fire.Scale = new Vector3(1 + flicker * .08f, .85f + Rising(Elapsed * 9 + t.Id) * .3f, 1 - flicker * .08f) * flames;
                 campfire.Fire.RotationDegrees = new Vector3(0, Elapsed * 40, 0);
                 campfire.Light.LightEnergy = flames * (1.2f + flicker * .3f) * (.35f + night * 1.4f);
-                if (burning && dt > 0 && Jitter() < dt * 3) Burst(To3(t.Pos, .55f), Cinders, 1, .5f, 1.1f, -1.4f, .025f);
+                if (burning && dt > 0 && Jitter() < dt * 3) Burst(RestsAt(t) + Vector3.Up * .55f, Cinders, 1, .5f, 1.1f, -1.4f, .025f);
                 Smoke(campfire, flames > 0, dt, CampfireSmoke);
                 break;
             case AnvilProp anvil:
@@ -2197,8 +2202,9 @@ public partial class WorldView : Node3D {
             playerRing.Visible = placeTile.Visible = false;
             return;
         }
-        playerRing.Visible = !World.Dead && Layer == Layer.Surface && !FirstPerson;
+        playerRing.Visible = !World.Dead && Layer == Layer.Surface && !FirstPerson && !belowShown;
         playerRing.Position = To3(World.Player, .015f);
+        float floor = belowShown ? World.Caves.Floor : 0;
         removalMark.Update(World, Removal);
         var ground = DiggingAt.GetValueOrDefault();
         bool canPoint = Placing != null && Layer == Layer.Surface && (DiggingAt.HasValue || TryGroundPoint(Mouse, out ground));
@@ -2215,14 +2221,14 @@ public partial class WorldView : Node3D {
         if (!canPoint) return;
         bool valid = digging ? World.Holes.Block(at) == null : World.Construction.PlacementBlock(kind, at, rotation: PlacingRotation) == null;
         if (placeTile.Visible) {
-            placeTile.Position = To3(at, sand ? .023f : .02f);
+            placeTile.Position = To3(at, floor + (sand ? .023f : .02f));
             float scale = sand ? 1 / PlacementSize : 1;
             placeTile.Scale = new Vector3(scale, 1, scale);
             placeTile.MaterialOverride = valid ? GhostValid : GhostBlocked;
         }
         if (shown == null) return;
         if (shown.Tint != valid) { SetOverride(shown.Root, valid ? GhostValid : GhostBlocked); shown.Tint = valid; }
-        shown.Root.Position = To3(at);
+        shown.Root.Position = To3(at, floor);
         if (kind == ThingKind.Mine) shown.Body.Rotation = MineModel.Yaw(Cliff.Nearest(at).Face);
         else shown.Root.Rotation = new Vector3(0, -PlacingRotation, 0);
     }
@@ -2235,7 +2241,7 @@ public partial class WorldView : Node3D {
             SetFade(built.Root, .35f);
             NoShadows(built.Root);
             built.Root.Visible = false;
-            scene.AddChild(built.Root);
+            marks.AddChild(built.Root);
             return built;
         }
         foreach (var kind in World.Data.Buildings.Keys) if (kind != ThingKind.Mine) ghosts[kind] = Ghost(kind, Vector2.Zero);
@@ -2395,14 +2401,14 @@ public partial class WorldView : Node3D {
         if (AnimationReview) { PaintReview(); return; }
         foreach (var kind in World.StationKinds)
             foreach (var t in World.ThingsOf(kind)) {
-                if (!t.Processing || !World.Sees(t.Pos) || BehindCamera(t.Pos) || !World.Data.Recipes.TryGetValue(t.Recipe, out var r)) continue;
+                if (!t.Processing || !InSight(t) || BehindCamera(t.Pos) || !World.Data.Recipes.TryGetValue(t.Recipe, out var r)) continue;
                 var p = Screen(t.Pos);
                 overlay.DrawRect(new Rect2(p + new Vector2(-28, 10), new Vector2(56, 5)), BarTrack);
                 overlay.DrawRect(new Rect2(p + new Vector2(-28, 10), new Vector2(56 * Math.Min(1, t.Progress / r.Seconds), 5)), BarFill);
             }
         // Forge heat under each reinforced furnace, with ticks marking what the selected recipe needs.
         foreach (var t in World.ThingsOf(ThingKind.Reinforced)) {
-            if (!World.Sees(t.Pos) || BehindCamera(t.Pos)) continue;
+            if (!InSight(t) || BehindCamera(t.Pos)) continue;
             var p = Screen(t.Pos) + new Vector2(-28, 18);
             bool glass = GlassBlowing.IsRecipe(t);
             float min = glass ? GlassBlowing.MinHeat : World.SteelHeat;

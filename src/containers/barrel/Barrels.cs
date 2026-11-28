@@ -30,7 +30,7 @@ public sealed class Barrels(World world) {
         var barrel = world.Add(ThingKind.Barrel, at, rotation: rotation);
         if (filled != null) barrel.Inventory.Add(Barrel.LiquidOf(filled), Vessels.LitersIn(filled));
         world.PileFilters(barrel);
-        world.ClearGround(barrel);
+        world.Settle(barrel);
         world.Play("place_building", at);
         return barrel;
     }

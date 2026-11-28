@@ -14,16 +14,26 @@ uniform vec3 tint : source_color = vec3(1.0);
 // The player's chest. Rock between it and the camera is left out so the player stays in sight.
 uniform vec3 viewer;
 uniform float viewer_clear = 1.5;
+// Metres of a wall seen from behind that are kept at its foot, so the floor's edge shows where the wall stands.
+uniform float kerb = 0.3;
+// Rock of a passage whose floor is this far over the player's is on a level above them, and left out within a
+// distance of them so it does not cover the passage they are in.
+uniform float level_above = 1.2;
+uniform float level_clear = 7.0;
 
 varying vec3 rock_at;
-// The way the smooth wall faces here, before it was cut into faces, and metres over the walls' broken top edge.
-varying vec3 wall_facing;
-varying float over_top;
+// The way the smooth rock faces here, before it was cut into faces.
+varying vec3 rock_facing;
+// Metres over the walls' broken top edge and over the passage's floor.
+varying vec2 over;
+// The height of the passage's floor, and 1 inside the cave or 0 outside it, where the rock has no facing.
+varying vec2 level;
 
 void vertex() {
     rock_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-    wall_facing = NORMAL;
-    over_top = UV.x;
+    rock_facing = NORMAL;
+    over = UV;
+    level = UV2;
 }
 
 // How deep the scan is under a point of the face, from 0 at its highest to 1, where the view ray meets it.
@@ -49,18 +59,28 @@ float dither(vec2 pixel) {
 
 void fragment() {
     vec3 eye = mat3(INV_VIEW_MATRIX) * VIEW;
-    // The walls end at their broken top edge. A wall seen from behind is left out whole, by the way the wall faces and
-    // not face by face, so none of its faces is left hanging in the air.
-    if (over_top > 0.0 || dot(normalize(wall_facing), eye) < -0.06) discard;
-    // One normal for the whole triangle, turned to the side being looked at.
+    float grain = dither(FRAGCOORD.xy);
+    // The walls end at their broken top edge.
+    if (over.x > 0.0) discard;
+    // A wall seen from behind is left out down to its foot, by the way the whole rock faces and not face by face, so
+    // none of its faces is left hanging in the air. Outside the cave the rock shows its front as any model does.
+    bool inside = level.y > 0.5;
+    vec3 facing = inside ? normalize(rock_facing) : eye;
+    bool behind = inside ? dot(facing, eye) < -0.06 : !FRONT_FACING;
+    if (behind && (!inside || over.y > kerb)) discard;
+    // A passage on a level above the player is left out round them.
+    if (inside && viewer.y > -500.0 && level.x > viewer.y - 1.0 + level_above
+            && distance(rock_at.xz, viewer.xz) < level_clear * (0.8 + 0.2 * grain)) discard;
+
+    // One normal for the whole triangle, turned to the open side.
     vec3 face = normalize(cross(dFdx(rock_at), dFdy(rock_at)));
-    if (dot(face, eye) < 0.0) face = -face;
+    if (dot(face, facing) < 0.0) face = -face;
 
     // Leave out walls in front of the player and floors that pass over their head; the floor they stand on always stays.
     vec3 seen = (VIEW_MATRIX * vec4(viewer, 1.0)).xyz;
     if ((face.y < 0.7 || rock_at.y > viewer.y + 0.3) && VERTEX.z > seen.z + 0.3) {
         float away = distance(VERTEX.xy, seen.xy);
-        if (away < viewer_clear * (0.85 + 0.15 * dither(FRAGCOORD.xy))) discard;
+        if (away < viewer_clear * (0.85 + 0.15 * grain)) discard;
     }
 
     vec3 weight = abs(face);

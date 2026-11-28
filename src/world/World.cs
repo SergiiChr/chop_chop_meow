@@ -305,7 +305,6 @@ public sealed class SaveState {
     public int DensOut { get; set; }
     /// <summary>Whole hours since dusk that have had their one more wolf tonight.</summary>
     public int DenHours { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float CaveFireUntil { get; set; }
     /// <summary>Tonight's nettles have come up; cleared by day.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool NettlesUp { get; set; }
     /// <summary>Clusters of firebugs let out tonight, caught or not, back to none by day.</summary>
@@ -1360,7 +1359,7 @@ public sealed partial class World {
         float nearest = FireReach * FireReach;
         foreach (var t in S.Things.Of(ThingKind.Campfire)) {
             float distance = t.Pos.DistanceSquaredTo(p);
-            if (t.Burn > 0 && distance < nearest) { fire = t; nearest = distance; }
+            if (t.Burn > 0 && t.CaveFloor == null && distance < nearest) { fire = t; nearest = distance; }
         }
         return fire;
     }
@@ -1826,7 +1825,7 @@ public sealed partial class World {
             if (source.TakeObject(item) is not { } unit) return null;
             contents = unit.Contents;
         } else if (source.Remove(Crate, 1) == 0) return null;
-        var crate = Add(ThingKind.Crate, p, rotation: rotation); ClearGround(crate);
+        var crate = Add(ThingKind.Crate, p, rotation: rotation); Settle(crate);
         if (contents != null) { ReleaseIn(contents); crate.Inventory = contents; }
         Play("close_chest", p); return crate;
     }
@@ -2197,7 +2196,7 @@ public sealed partial class World {
         foreach (var kind in Depots) {
             if (!storesTake && Array.IndexOf(Stores, kind) >= 0) continue;
             foreach (var t in S.Things.Of(kind)) {
-                if (t.Id == exclude) continue;
+                if (t.Id == exclude || t.CaveFloor != null) continue;
                 // Compost names every food in its filter, but takes food only when nothing else will, so harvests and picked berries are not left to rot.
                 int rank = t.Compost && IsFood(item, unit) ? 2 : kind == ThingKind.Packer || t.Inventory.Wants(item, unit) ? 0 : 1;
                 if (askersOnly && rank > 0 || Intake(t, item, false, unit) == null) continue;
@@ -2215,7 +2214,7 @@ public sealed partial class World {
             foreach (var t in S.Things.Of(kind)) {
                 // Distance first: asking a station what it takes costs more than a nearer place already found saves.
                 float distance = t.Pos.DistanceSquaredTo(origin);
-                if (t.Id == exclude || best != null && bestRank == 0 && distance >= bestDistance || Intake(t, item, false, unit) == null) continue;
+                if (t.Id == exclude || t.CaveFloor != null || best != null && bestRank == 0 && distance >= bestDistance || Intake(t, item, false, unit) == null) continue;
                 best = t; bestRank = 0; bestDistance = distance;
             }
         }
@@ -2234,7 +2233,7 @@ public sealed partial class World {
 
         void Nearer(ThingKind kind, bool station) {
             foreach (var t in S.Things.Of(kind)) {
-                if (t.Id == exclude) continue;
+                if (t.Id == exclude || t.CaveFloor != null) continue;
                 string? stocked = Item.IsObject(item) ? t.Inventory.FirstOfKind(item, free: true, withdrawal: true) : item;
                 if (stocked == null || t.Inventory[stocked] <= 0 || !t.Inventory.AllowsWithdrawal(stocked) || station && Pending(t, stocked)) continue;
                 float distance = t.Pos.DistanceSquaredTo(origin);
@@ -2242,15 +2241,15 @@ public sealed partial class World {
             }
         }
     }
-    /// <summary>The nearest thing of a kind, or null.</summary>
+    /// <summary>The nearest thing of a kind in the valley, or null.</summary>
     public Thing? Nearest(ThingKind kind, Vector2 origin) => Nearest(new ReadOnlySpan<ThingKind>(in kind), origin);
-    /// <summary>The nearest thing of any of these kinds, or null.</summary>
+    /// <summary>The nearest thing of any of these kinds in the valley, or null. What stands in the caves is passed over.</summary>
     internal Thing? Nearest(ReadOnlySpan<ThingKind> kinds, Vector2 origin) {
         Thing? best = null; float bestDistance = 0;
         foreach (var kind in kinds)
             foreach (var t in S.Things.Of(kind)) {
                 float distance = t.Pos.DistanceSquaredTo(origin);
-                if (best == null || distance < bestDistance) { best = t; bestDistance = distance; }
+                if (t.CaveFloor == null && (best == null || distance < bestDistance)) { best = t; bestDistance = distance; }
             }
         return best;
     }
@@ -2374,7 +2373,7 @@ public sealed partial class World {
             foreach (var t in S.Things.Of(kind))
                 foreach (var pair in t.Inventory.Items) {
                     // A bucket holding something is a tool too, found by its key.
-                    if (Data.ItemDefinition(pair.Key) is not { Tool: not "" } def) continue;
+                    if (t.CaveFloor != null || Data.ItemDefinition(pair.Key) is not { Tool: not "" } def) continue;
                     var unit = t.Inventory.Object(pair.Key);
                     if (!t.Inventory.AllowsWithdrawal(pair.Key, unit) || !rack.Inventory.Accepts(pair.Key, unit) || rack.Inventory.Room(pair.Key) == 0) continue;
                     if (!HandsFree(w, dt)) return true;
@@ -2395,7 +2394,7 @@ public sealed partial class World {
         }
         foreach (var kind in Stores)
             foreach (var t in S.Things.Of(kind)) {
-                if (t == pile || t.Compost) continue;
+                if (t == pile || t.Compost || t.CaveFloor != null) continue;
                 foreach (var pair in t.Inventory.Items) {
                     var unit = t.Inventory.Object(pair.Key);
                     if (!Compostable(pair.Key, unit) || pile.SkipFood && IsFood(pair.Key, unit) || !t.Inventory.AllowsWithdrawal(pair.Key, unit) || !pile.Inventory.Accepts(pair.Key, unit) || pile.Inventory.Room(pair.Key) == 0) continue;
@@ -2448,7 +2447,7 @@ public sealed partial class World {
         Thing? station = null; float nearest = 0;
         var tool = w.ToolSlot.Object(w.Tool);
         foreach (var t in S.Things.Of(ThingKind.Toolstation))
-            if (Holds(t, w.Tool, tool) && t.Inventory.Room(w.Tool) > 0 && t.Inventory.Accepts(w.Tool, tool) && (station == null || t.Pos.DistanceSquaredTo(w.Pos) < nearest)) { station = t; nearest = t.Pos.DistanceSquaredTo(w.Pos); }
+            if (t.CaveFloor == null && Holds(t, w.Tool, tool) && t.Inventory.Room(w.Tool) > 0 && t.Inventory.Accepts(w.Tool, tool) && (station == null || t.Pos.DistanceSquaredTo(w.Pos) < nearest)) { station = t; nearest = t.Pos.DistanceSquaredTo(w.Pos); }
         if (station == null) {
             // A bucket or bottle that still holds something goes with the worker's loads instead, to storage that takes it.
             if (Holding(tool) != null && w.Bag.Count == 0) w.ToolSlot.TransferTo(w.Bag, w.Tool, 1);
@@ -2487,7 +2486,7 @@ public sealed partial class World {
             foreach (var t in S.Things.Of(ThingKind.Toolstation))
                 foreach (var (item, _) in t.Inventory.Items) {
                     string role = BarrelHaul.Vessel(item) ? BarrelHaul.WaterTool : ToolKind(item);
-                    if (role != "" && !stationTools.Contains(role) && ToolGivenOut(t, role) != null) stationTools.Add(role);
+                    if (role != "" && t.CaveFloor == null && !stationTools.Contains(role) && ToolGivenOut(t, role) != null) stationTools.Add(role);
                     if (Bucket.Is(item) && !stationTools.Contains(Bucket.Item) && ToolGivenOut(t, Bucket.Item) != null) stationTools.Add(Bucket.Item);
                 }
             toolsChanged = false;
@@ -2499,7 +2498,7 @@ public sealed partial class World {
         if (!StationsHold(kind)) return null;
         (Thing Station, string Item)? closest = null; float nearest = 0;
         foreach (var t in S.Things.Of(ThingKind.Toolstation))
-            if (ToolGivenOut(t, kind) is string item && (closest == null || t.Pos.DistanceSquaredTo(from) < nearest)) { closest = (t, item); nearest = t.Pos.DistanceSquaredTo(from); }
+            if (t.CaveFloor == null && ToolGivenOut(t, kind) is string item && (closest == null || t.Pos.DistanceSquaredTo(from) < nearest)) { closest = (t, item); nearest = t.Pos.DistanceSquaredTo(from); }
         return closest;
     }
     /// <summary>Takes the best tool of a kind from the nearest tool station holding one; without one, the worker says once what they need and waits.</summary>

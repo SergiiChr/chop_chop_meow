@@ -60,10 +60,11 @@ internal static class ValleyCaves {
         Campfire = places[roomMiddle];
         Route(x1, a, CaveStance.Bent, new Vector3(inside.X, 0, inside.Y), At(26.5f, -24));
         routes[^1] = routes[^1] with { Roofed = Roofed };
-        Route(a, b, CaveStance.Bent, At(31.5f, -36));
+        // Between the two forks one can stand.
+        Route(a, b, CaveStance.Standing, At(31.5f, -36));
         Route(b, roomLow, CaveStance.Bent, At(33, -50), At(31.6f, -57));
-        rooms.Add((roomLow, roomMiddle, 4.4f, 5.6f, 4.6f));
-        rooms.Add((roomMiddle, roomHigh, 5.6f, 4, 4.6f));
+        rooms.Add((roomLow, roomMiddle, 3.3f, 4.2f, 4.6f));
+        rooms.Add((roomMiddle, roomHigh, 4.2f, 3, 4.6f));
         int sideEnd = Place(At(43.5f, -32));
         Gated(a, sideEnd, CaveStance.Bent, At(35, -31.5f));
 
@@ -207,15 +208,24 @@ internal static class ValleyCaves {
     public static Vector2 Ground(Vector3 at) => new(at.X, at.Z);
 
     /// <summary>
-    /// A point on the drawn floor near a passage's end: <paramref name="along"/> metres back from the end and
-    /// <paramref name="aside"/> to its side, or as far that way as the floor goes.
+    /// Where something <paramref name="reach"/> metres across rests on the drawn floor near a passage's end:
+    /// <paramref name="along"/> metres back from the end and <paramref name="aside"/> to its side, or as far that way as
+    /// the floor goes.
+    /// It rests on the highest of the uneven floor under it, so none of it lies under the rock.
     /// </summary>
-    public static Vector3 OnFloor(Vector3 end, Vector2 back, float along, float aside) {
+    public static Vector3 OnFloor(Vector3 end, Vector2 back, float along, float aside, float reach) {
         var from = Ground(end) + back * along;
         var offset = back.Orthogonal() * aside;
-        for (float share = 1; share > 0; share -= .25f)
-            if (Map.Stand(from + offset * share, end.Y, out var spot)) return new Vector3(from.X + offset.X * share, spot.Floor, from.Y + offset.Y * share);
-        return Map.Stand(from, end.Y, out var middle) ? new Vector3(from.X, middle.Floor, from.Y) : new Vector3(from.X, end.Y, from.Y);
+        var at = from;
+        float floor = end.Y;
+        for (float share = 1; share >= 0; share -= .25f)
+            if (Map.Stand(from + offset * share, end.Y, out var spot)) { (at, floor) = (from + offset * share, spot.Floor); break; }
+        float highest = floor;
+        for (int i = 0; i < 16; i++) {
+            var under = at + Vector2.FromAngle(i * Mathf.Tau / 8) * (i < 8 ? reach : reach / 2);
+            if (Map.Ground.Floor(under, floor, out float there)) highest = Math.Max(highest, there);
+        }
+        return new Vector3(at.X, highest + .015f, at.Y);
     }
 
     /// <summary>A floor point by its distance along the valley and across it, and its height against the valley floor.</summary>

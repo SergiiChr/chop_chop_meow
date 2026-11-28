@@ -138,8 +138,6 @@ public abstract class HearthProp : Prop {
 public sealed class CaveFindProp : Prop {
     /// <summary>The page lying with it, until the player takes it.</summary>
     public Node3D? Page;
-    /// <summary>The cave's campfire, lit or cold.</summary>
-    public CampfireProp? Hearth;
 }
 
 public sealed class CampfireProp : HearthProp {

@@ -1213,10 +1213,11 @@ pop-up and the days it holds.
 `GameData` checks that every day is in exactly one find.
 Three finds lie in the world as things a player clicks, as the lake's page does (`Diary.PickUp`):
 the pile by the cave's mouth (`ThingKind.CrumpledPage`, `DiaryFind.Droppings`, day 5), the diary beside the curled-up
-skeleton (`ThingKind.CaveDiary`, `DiaryFind.Book`) and the old campfire in the caves (`ThingKind.CaveAshes`,
-`DiaryFind.Ashes`).
+skeleton (`ThingKind.CaveDiary`, `DiaryFind.Book`) and the half burned page on the old campfire in the caves
+(`ThingKind.CaveAshes`, `DiaryFind.Ashes`).
 The pile's pop-up asks Yes or No, and No leaves the page where it lies (`Diary.Leave`).
-The pile and the campfire stay for everyone once their page is taken, and `Diary.Left` tells whether a player's page still lies there.
+The pile stays for everyone once its page is taken, and `Diary.Left` tells whether a player's page still lies there.
+The page on the campfire is gone for a player who has taken it (`Diary.ShowsTo`), which leaves them the campfire under it.
 
 - **Lake.** A new game floats one `ThingKind.FloatingPage` on the shore at a seeded spot (`Diary.Float`).
   Where it is now is `Diary.FloatAt`, a slow drift by the world's clock along the shore and `Diary.FloatsFrom` to
@@ -2100,8 +2101,20 @@ So whatever shows as open floor can be walked on, and a small edge in the floor 
 A window cuts every square on other threads while it loads.
 A server takes a guest's place underground when a passage is there (`CaveMap.Spot`) and leaves the walls to the
 guest's own window, so it cuts no rock for them.
+A body keeps `CaveMap.BodyRadius` from the rock, measured at the thigh and at the shoulder, so a hollow under an
+overhang does not take it in.
 The ceiling over a player makes them stand, bend or crawl (`CaveStance`). Bent or crawling they move at
 `Caves.LowSpeed` and cannot sprint; where they can stand they move as they do outside.
+
+What stands alone can be built where a player underground can stand upright (`Caves.BuildsBelow`, `Caves.Fits`):
+`Construction.PlacementBlock` asks the cave floor in place of the valley's ground, and `World.Settle` rests the new
+thing on the floor (`Thing.CaveFloor`).
+A player walks round it (`Caves.Move`).
+Workers keep to the valley: every search a worker's job makes for storage, a station, tools or a campfire passes over
+what has a cave floor, `World.Nearest` does too, and `World.Assign` refuses it.
+The old campfire is a campfire like any other, laid cold, with the half burned page (`ThingKind.CaveAshes`) lying on it.
+The page shows only to a player who has not taken it, so their click takes the page first and reaches the campfire
+after.
 A step into X1's mouth from the bay takes a player underground and a step back out brings them up (`Caves.Enter`,
 `Caves.Move`).
 What lies in the caves is a thing with a floor height too (`Thing.CaveFloor`): the finds, and the recovery box of a
@@ -2113,9 +2126,16 @@ game's own.
 never forward into where a player walks.
 Where one passage runs under another, `CaveMap` closes the rock over the lower one, so the upper one keeps its floor.
 `CaveMesher` meshes it in eight-metre squares on other threads while the game loads (`CaveView`).
-Each corner of a mesh carries the way the smooth wall faces there and its height over the walls' broken top edge.
-The shader cuts the rock along that edge, and leaves out a wall seen from behind by the way the whole wall faces, not
-face by face, so no single face of it is left hanging.
+Each corner of a mesh carries the way the smooth rock faces there, its height over the walls' broken top edge and
+over its passage's floor, and that floor's height.
+The shader cuts the rock along the top edge.
+It leaves out a wall seen from behind by the way the whole rock faces, not face by face, so no single face of it is
+left hanging, and keeps a low rim at the wall's foot (`kerb`) to show where the wall stands.
+It also leaves out, round the player, the rock of a passage on a level above theirs (`level_above`, `level_clear`),
+so a passage that crosses over theirs does not cover it.
+Outside, round the mouth, the rock shows its front as any model does.
+The rock casts its shadows from a second, plain copy of each mesh, whole, so a wall left out of view still stops
+light.
 The passages are drawn cut open from above, with walls higher than the ceiling where one can stand and barely over it
 in a crawl, so a crawl reads as low.
 Only the first metres in from X1 keep a rock roof, and there the mountain is left open by the terrain's shader

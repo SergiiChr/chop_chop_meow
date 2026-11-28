@@ -59,6 +59,14 @@ public partial class World {
         return Construction.IsZone(t.Kind) ? Math.Abs(p.X - t.Pos.X) < reach && Math.Abs(p.Y - t.Pos.Y) < reach : p.DistanceTo(t.Pos) < reach;
     }
 
+    /// <summary>
+    /// Sets what the acting player has just put down on its ground: on the cave floor for a player underground, and on
+    /// the valley's ground, cleared under it, for one outside.
+    /// </summary>
+    internal void Settle(Thing placed) {
+        if (Caves.Underground) Caves.Rest(placed); else ClearGround(placed);
+    }
+
     /// <summary>Clears away the stumps, bushes and pages fallen off trees under a new building, yard or crate.</summary>
     internal void ClearGround(Thing built) {
         foreach (var kind in ClearedKinds) S.Things.RemoveAll(kind, t => Clears(built, t.Pos));

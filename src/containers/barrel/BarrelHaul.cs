@@ -123,7 +123,7 @@ internal sealed class BarrelHaul : PlaceHaul {
         float distance = shore == null ? float.MaxValue : at.DistanceSquaredTo(w.Pos);
         if (shore == null) source = null;
         foreach (var t in world.ThingsOf(ThingKind.Barrel)) {
-            if (t == target || !GivesWater(t)) continue;
+            if (t == target || t.CaveFloor != null || !GivesWater(t)) continue;
             var spout = t.ToWorld(SpoutApproach);
             float d = t.Pos.DistanceSquaredTo(w.Pos);
             if (d < distance && world.CanStand(spout)) { source = t; at = spout; distance = d; }

@@ -125,6 +125,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             world.Me.CaveYaw = Launch.Value("--cave-facing") is string degrees ? Mathf.DegToRad(float.Parse(degrees))
                 : ValleyCaves.Ground(toward - at).Angle();
         }
+        // What a chest, a campfire and a bench cost, for trying out building underground.
+        if (Launch.Has("--cave-build")) { world.S.Backpack.Add("wood", 40); world.S.Backpack.Add("stone", 20); world.S.Backpack.Add("planks", 20); }
         view.CaveReviewLight = Launch.Has("--cave-lit");
         if (Launch.Value("--cave-camera") is string camera) view.CaveCameraTurns = camera == "turns";
         panel.Close();

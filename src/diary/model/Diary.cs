@@ -90,6 +90,8 @@ public sealed class Diary(World world) {
         ThingKind.FloatingPage => !Holds(p, DiaryFind.Lake),
         ThingKind.FallenPage => p.FallenPage == t.Id,
         ThingKind.CaveDiary => !Holds(p, DiaryFind.Book),
+        // Once taken, the page in the ashes is gone for its player, and their clicks reach the campfire under it.
+        ThingKind.CaveAshes => !Holds(p, DiaryFind.Ashes),
         _ => true,
     };
 
@@ -152,9 +154,7 @@ public sealed class Diary(World world) {
             case ThingKind.CaveDiary: p.DiaryFinding = DiaryFind.Book; break;
             // The pile stays once its page is gone, and has nothing more to give.
             case ThingKind.CrumpledPage when Left(p, DiaryFind.Droppings): p.DiaryFinding = DiaryFind.Droppings; break;
-            case ThingKind.CaveAshes when Left(p, DiaryFind.Ashes): p.DiaryFinding = DiaryFind.Ashes; break;
-            // With its page taken, the campfire can burn again.
-            case ThingKind.CaveAshes: world.Caves.FeedFire(); return;
+            case ThingKind.CaveAshes: p.DiaryFinding = DiaryFind.Ashes; break;
             default: return;
         }
         world.PlayerActed?.Invoke(ActorAction.PickUp, At(page));

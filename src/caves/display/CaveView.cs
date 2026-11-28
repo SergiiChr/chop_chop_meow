@@ -16,6 +16,7 @@ internal sealed partial class CaveView : Node3D {
     private const float SeenFromOutside = 14;
     private static readonly StringName Viewer = "viewer";
     private static readonly ShaderMaterial Rock = MakeRock();
+    private static readonly StandardMaterial3D Shade = new() { CullMode = BaseMaterial3D.CullModeEnum.Disabled };
     private readonly ConcurrentQueue<CaveMesher.Piece> built = new();
     private readonly List<(MeshInstance3D Mesh, bool NearMouth)> pieces = new();
     private Task? building;
@@ -33,10 +34,10 @@ internal sealed partial class CaveView : Node3D {
 
     public override void _Ready() {
         // What is left of those who never got out: at the skeleton's end, the two dead ends and the blocked exit.
-        Remains(CaveRemains.CurledSkeleton, ValleyCaves.Diary, ValleyCaves.DiaryBack, .35f, -.3f);
-        Remains(CaveRemains.Bones, ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0], .25f, .2f);
-        Remains(CaveRemains.Skull, ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1], .2f, -.2f);
-        Remains(CaveRemains.Skeleton, ValleyCaves.FarSide, ValleyCaves.FarSideBack, .9f, .3f);
+        Remains(CaveRemains.CurledSkeleton, ValleyCaves.Diary, ValleyCaves.DiaryBack, .35f, -.3f, .6f);
+        Remains(CaveRemains.Bones, ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0], .25f, .2f, .4f);
+        Remains(CaveRemains.Skull, ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1], .2f, -.2f, .15f);
+        Remains(CaveRemains.Skeleton, ValleyCaves.FarSide, ValleyCaves.FarSideBack, .9f, .3f, .8f);
         var map = ValleyCaves.Map;
         var squares = CaveMesher.Squares(map);
         clock = Stopwatch.StartNew();
@@ -69,9 +70,9 @@ internal sealed partial class CaveView : Node3D {
         }
     }
 
-    private void Remains(CaveRemains remains, Vector3 end, Vector2 back, float along, float aside) {
+    private void Remains(CaveRemains remains, Vector3 end, Vector2 back, float along, float aside, float reach) {
         var model = WorldModels.BuildCaveRemains(remains);
-        model.Position = ValleyCaves.OnFloor(end, back, along, aside);
+        model.Position = ValleyCaves.OnFloor(end, back, along, aside, reach);
         model.Rotation = new Vector3(0, Mathf.Atan2(back.X, back.Y), 0);
         AddChild(model);
     }
@@ -81,7 +82,8 @@ internal sealed partial class CaveView : Node3D {
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = piece.Corners;
         arrays[(int)Mesh.ArrayType.Normal] = piece.Facing;
-        arrays[(int)Mesh.ArrayType.TexUV] = piece.OverTop;
+        arrays[(int)Mesh.ArrayType.TexUV] = piece.Over;
+        arrays[(int)Mesh.ArrayType.TexUV2] = piece.Level;
         arrays[(int)Mesh.ArrayType.Index] = piece.Triangles;
         triangles += piece.Triangles.Length / 3;
         var mesh = new ArrayMesh();
@@ -91,11 +93,20 @@ internal sealed partial class CaveView : Node3D {
         var shown = new MeshInstance3D {
             Mesh = mesh,
             MaterialOverride = Rock,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.DoubleSided,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Visible = below || nearMouth,
         };
+        // The whole rock casts the shadows, also the walls left out of view, so no light passes through a wall.
+        var shade = new MeshInstance3D {
+            Mesh = mesh,
+            MaterialOverride = Shade,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly,
+            Visible = shown.Visible,
+        };
         AddChild(shown);
+        AddChild(shade);
         pieces.Add((shown, nearMouth));
+        pieces.Add((shade, nearMouth));
     }
 
     /// <summary>

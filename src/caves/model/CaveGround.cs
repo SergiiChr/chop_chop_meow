@@ -16,10 +16,11 @@ internal sealed class CaveGround(CaveMap map) {
     /// <summary>The most the floor may rise and fall under one step. A higher edge is a wall, a deeper one a drop.</summary>
     public const float StepUp = .4f, StepDown = .6f;
     /// <summary>
-    /// Metres over the floor at which a body's room between the walls is measured: high enough that an edge they can
-    /// step onto is not taken for a wall, and under a low ceiling as high as it leaves room for.
+    /// Metres over the floor at which a body's room between the walls is measured: at the thigh, high enough that an
+    /// edge they can step onto is not taken for a wall, and at the shoulder, so a hollow under an overhang does not
+    /// take them in. Under a low ceiling both are as high as it leaves room for.
     /// </summary>
-    private const float Thigh = .62f, UnderCeiling = .3f;
+    private const float Thigh = .62f, Shoulder = 1.35f, UnderCeiling = CaveMap.BodyRadius + .08f;
     /// <summary>Metres of rock kept round a square, more than the widest face that can cut into it.</summary>
     private const float Margin = .6f, Under = 2.6f, Over = 3.2f;
 
@@ -69,6 +70,10 @@ internal sealed class CaveGround(CaveMap map) {
     /// Metres from a point to the nearest wall for a body standing on a floor at a height under a ceiling, negative
     /// inside the rock.
     /// </summary>
-    public float Room(Vector2 at, float floor, float ceiling) =>
-        RockAt(at) is { } rock ? -rock.At(new Vector3(at.X, floor + Math.Min(Thigh, ceiling - UnderCeiling), at.Y)) : -CaveMap.Solid;
+    public float Room(Vector2 at, float floor, float ceiling) {
+        if (RockAt(at) is not { } rock) return -CaveMap.Solid;
+        float low = Math.Min(Thigh, ceiling - UnderCeiling), high = Math.Min(Shoulder, ceiling - UnderCeiling);
+        float room = -rock.At(new Vector3(at.X, floor + low, at.Y));
+        return high > low + .1f ? Math.Min(room, -rock.At(new Vector3(at.X, floor + high, at.Y))) : room;
+    }
 }

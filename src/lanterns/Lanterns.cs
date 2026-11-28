@@ -77,7 +77,7 @@ public sealed class Lanterns(World world) {
         KeepInHand(world.S.Actor);
         var lantern = world.Add(ThingKind.Lantern, at, rotation: rotation);
         lantern.Lantern = unit;
-        world.ClearGround(lantern);
+        world.Settle(lantern);
         world.Play("place_building", at);
         return lantern;
     }

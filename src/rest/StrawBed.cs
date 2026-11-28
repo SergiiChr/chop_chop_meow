@@ -16,6 +16,8 @@ internal static class StrawBed {
 
     /// <summary>One can lie down from beside the straw bed, with no obstacle between.</summary>
     internal static bool Reachable(World world, Thing bed) {
+        // Underground the bed lies on open floor, so whoever is near it on its level reaches it.
+        if (bed.CaveFloor != null) return world.Near(bed, Reach);
         var from = world.Player;
         if (from.DistanceSquaredTo(bed.Pos) > Reach * Reach) return false;
         for (int i = 1; i <= 16; i++)

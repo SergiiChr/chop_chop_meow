@@ -72,6 +72,8 @@ internal sealed class BreakSeats(World world) {
         foreach (var w in crew) if (OnBreak(w) && !reserved.ContainsKey(w)) waiting.Add(w);
         fires.Clear();
         foreach (var fire in campfires) {
+            // No worker goes down to a campfire in the caves.
+            if (fire.CaveFloor != null) continue;
             for (int i = 0; i < FireSeats; i++) {
                 var position = Around(fire.Pos, FireRadius, i, FireSeats);
                 if (world.CanStand(position)) fires.Add(new Seat(position, fire.Pos, fire));
@@ -191,7 +193,7 @@ internal sealed class BreakSeats(World world) {
     /// The status is the caller's to set.
     /// </summary>
     public bool Rest(Worker w, float dt) {
-        if (world.ThingsOf(ThingKind.Campfire).Count == 0) return false;
+        if (world.Nearest(ThingKind.Campfire, w.Pos) == null) return false;
         Sit(w, dt);
         return true;
     }

@@ -69,7 +69,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --trees`, `--bushes` | Show the three tree species, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den` or `mine` (with `--mine-ore iron`); add `--review-fog` for fog |
 | `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
-| `--showcase --cave-play entrance` | Start in the bay outside X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--cave-lit` lights the whole cave evenly, `--cave-camera turns` or `same` picks the camera and `--cave-facing 90` turns the player |
+| `--showcase --cave-play entrance` | Start in the bay outside X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--cave-build` adds wood, stone and planks to build with, `--cave-lit` lights the whole cave evenly, `--cave-camera turns` or `same` picks the camera and `--cave-facing 90` turns the player |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
@@ -1120,12 +1120,16 @@ Inside there is no daylight: only a torch, a lantern or the cave's campfire show
 You walk where the ceiling is high, bend over where it is low and crawl where it is lower still.
 Where you can stand you jog and sprint as you do outside.
 Bent over or on hands and knees you are slow and cannot sprint.
-The way in is low until it opens into a room where you can stand, with an old campfire in its middle.
+The way in is low, but for the stretch between its two forks, where you can stand.
+It opens into a room where you can stand, with an old campfire in its middle.
 Everything past that room and the first fork lies behind a crawl: the skeleton with the diary, both dead ends, the blocked exit, the outer loop and the long passages toward dens 3, 4 and 5.
 Only the way from the entrance to the room, and on to the start of den 2's own crawl, needs no crawling.
 Where one passage crosses another without joining it, it passes over or under.
 Wherever you see open floor you can walk, and you step over small edges in the floor by yourself.
 An edge higher than your knee is a wall.
+You stop about an arm's length short of a wall.
+A wall between you and the camera is left out of view down to a low rim along the floor's edge, which shows where it stands.
+Where your passage runs under another, the one above is left out of view round you.
 Bent over, you carry a lantern out in front of you at the height of your chest.
 
 The options have a trial switch, "Cave camera turns with you".
@@ -1146,16 +1150,22 @@ The first burn says "Torch burns you in tight spaces" and opens a goal whose lan
 Click what you find to walk over and take it:
 
 - a diary beside a curled-up skeleton, at the end of a side passage;
-- a half burned page in the ashes of the old campfire, which burns again once the page is taken, a piece of wood at a time;
+- a half burned page in the ashes of the old campfire. With the page taken it is a campfire like any other: click it to feed and light it;
 - a steel pickaxe by loose bones in one dead end, and a torch by a skull in another.
 
 The passage toward the far side of the range ends at a blocked exit, and says so when you reach it.
+
+Where you can stand upright you can build what stands alone: a chest, a campfire, a straw bed, either furnace, an anvil, a crafting bench, a tool station, a cooking table, a canning or packing station, and you can put down crates, barrels and lanterns.
+They work for you as they do outside, and you walk round them.
+A cabin, a mine, a pile, a farm plot, pipes, a pump, a gravel path and a trading post need the valley and are refused with "That cannot go up underground."
+Workers do not go underground: they neither fetch from nor bring to what stands there, and cannot be assigned to it.
 
 Every wolf den is reached only by a crawl.
 Six metres from a den you hear growls from it, and four metres from it a wolf comes out after you.
 A window at the left of the screen shows it, the same window that shows a cabin's door from inside when a wolf forces it.
 Space strikes at it: a punch when you face the wolf, a kick back at it when you have your back to it.
 A blow that lands stops its bite and hurts it, and the fourth sends it back to its den.
+With a lit torch or a lantern in hand you punch with it: a blow with a lit torch sends the wolf home at once, and one with a lantern counts like any punch.
 Below half health the wolf takes hold of you and drags you toward the den, biting once a second.
 It takes you by the leg when your back is to it, and by the arm, head first, when you face it.
 You can strike again after the first second.
