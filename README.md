@@ -69,7 +69,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --trees`, `--bushes` | Show the three tree species, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den` or `mine` (with `--mine-ore iron`); add `--review-fog` for fog |
 | `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
-| `--showcase --cave-play entrance` | Start in the bay outside X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, or the number of a place on the cave's map. `--unlit` puts the torch out, `--cave-lit` lights the whole cave evenly, `--cave-camera turns` or `same` picks the camera and `--cave-facing 90` turns the player |
+| `--showcase --cave-play entrance` | Start in the bay outside X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, or the number of a place on the cave's map. `--unlit` puts the torch out, `--cave-lit` lights the whole cave evenly, `--cave-camera turns` or `same` picks the camera and `--cave-facing 90` turns the player |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |

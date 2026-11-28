@@ -11,6 +11,7 @@ using static CaveSteps;
 public static class CaveChecks {
     public static void Run(GameData data) {
         Test(CheckThePlayerWalksInThroughX1AndBackOut, data);
+        Test(CheckWalkingOnAtASlantKeepsThePlayerUnderground, data);
         Test(CheckTheWayToTheCampfireRoomIsLowAndTheRoomIsHigh, data);
         Test(CheckEveryPassageLiesBehindTheCliffs);
         Test(CheckEveryWayToADenEndsInACrawl);
@@ -32,6 +33,21 @@ public static class CaveChecks {
         Walk(world, -ValleyCaves.Inward, 4);
         Require(!world.Caves.Underground, "walking back out of X1 should bring the player up to the surface");
         Require(world.CanStand(world.Player), $"the player should come out on open ground, but stands at {world.Player}");
+    }
+
+    private static void CheckWalkingOnAtASlantKeepsThePlayerUnderground(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = ValleyCaves.Entrance - ValleyCaves.Inward * 2.5f;
+        // Up and left on the screen, held all the way in: the player rubs along the wall where the passage bends away.
+        var held = (-Terrain.Seaward * .894f - Terrain.Sideways * .447f).Normalized();
+        bool went = false;
+        for (int step = 0; step < 240; step++) {
+            world.MovePlayer(held * .04f);
+            world.Tick(.025f);
+            if (went) Require(world.Caves.Underground, $"a player walking on into the cave should stay underground, but came up at {world.Player}, {(world.Player - ValleyCaves.Entrance).Dot(ValleyCaves.Inward):0.00} m in from the mouth, after {step} steps");
+            went |= world.Caves.Underground;
+        }
+        Require(went, "holding up and left from the bay should walk the player into X1");
     }
 
     private static void CheckTheWayToTheCampfireRoomIsLowAndTheRoomIsHigh(GameData data) {

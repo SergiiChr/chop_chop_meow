@@ -128,6 +128,8 @@ public sealed class PlayerControl {
         bool steering = turn != 0 || ahead != 0;
         var toward = Gather(steering ? heading : Vector2.Zero, right, dt);
         if (world.Occupied) return;
+        // Keys held since before the way in keep walking the player on in.
+        if (carried != Vector2.Zero) { caveTurn = 0; toward = carried; steering = false; }
         if (!steering && toward != Vector2.Zero) {
             world.Caves.Face(toward);
             world.MovePlayer(toward * (dt * world.PlayerSpeed));
@@ -141,6 +143,27 @@ public sealed class PlayerControl {
 
     private static float Held(Key key, Key arrow) => Input.IsPhysicalKeyPressed(key) || Input.IsPhysicalKeyPressed(arrow) ? 1 : 0;
 
+    // The way the player was walking when the keys changed their meaning, kept while the same keys stay down.
+    private Vector2 carried;
+    private int carriedKeys;
+    private bool steeredByTurning;
+
+    /// <summary>
+    /// Keeps the player walking the way they were when they step between the valley and the caves with keys held.
+    /// The same keys mean other things on each side while the camera turns with the player underground, and would
+    /// spin them round in the mouth or walk them straight back through it.
+    /// </summary>
+    private void CarryOn() {
+        int keys = 0;
+        foreach (var key in (ReadOnlySpan<Key>)[Key.W, Key.A, Key.S, Key.D, Key.Up, Key.Left, Key.Down, Key.Right])
+            keys = keys << 1 | (Input.IsPhysicalKeyPressed(key) ? 1 : 0);
+        if (view.TurnsWithPlayer != steeredByTurning) {
+            steeredByTurning = view.TurnsWithPlayer;
+            (carried, carriedKeys) = (keys != 0 ? walked : Vector2.Zero, keys);
+            caveTurn = 0;
+        } else if (keys != carriedKeys) carried = Vector2.Zero;
+    }
+
     /// <summary>Moves the player for this frame from held keys and buttons, and carries on what a click started; <paramref name="overPanel"/> tells that the mouse is on the interface.</summary>
     public void Update(float dt, bool overPanel) {
         PlaceHeld(overPanel);
@@ -153,6 +176,7 @@ public sealed class PlayerControl {
             return;
         }
         bool right = Input.IsMouseButtonPressed(MouseButton.Right);
+        CarryOn();
         if (view.TurnsWithPlayer) { SteerCave(right, dt); return; }
         var direction = cabinApproach.Active ? cabinApproach.Direction()
             : interactionApproach.Direction(world.Door == Doorway.None ? HeldDirection() : Vector2.Zero, panel.Selection.Thing);
@@ -232,6 +256,7 @@ public sealed class PlayerControl {
     }
 
     private Vector2 HeldDirection() {
+        if (carried != Vector2.Zero && !view.TurnsWithPlayer) return carried;
         float x = (Input.IsPhysicalKeyPressed(Key.D) || Input.IsPhysicalKeyPressed(Key.Right) ? 1 : 0) - (Input.IsPhysicalKeyPressed(Key.A) || Input.IsPhysicalKeyPressed(Key.Left) ? 1 : 0);
         float y = (Input.IsPhysicalKeyPressed(Key.S) || Input.IsPhysicalKeyPressed(Key.Down) ? 1 : 0) - (Input.IsPhysicalKeyPressed(Key.W) || Input.IsPhysicalKeyPressed(Key.Up) ? 1 : 0);
         return view.FirstPerson ? view.FirstPersonMove(new Vector2(x, y)) : KeyDirection(x, y);

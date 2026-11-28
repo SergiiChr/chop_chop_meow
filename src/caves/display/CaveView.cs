@@ -45,6 +45,11 @@ internal sealed partial class CaveView : Node3D {
         building = Task.Run(() => Parallel.ForEach(squares, spare, square => {
             if (CaveMesher.Build(map, square) is { } piece) built.Enqueue(piece);
         }));
+        // A recording draws frames as fast as it can, so it waits here for the rock rather than film an empty cave.
+        if (OS.HasFeature("movie")) {
+            building.Wait();
+            while (built.TryDequeue(out var piece)) Add(piece);
+        }
     }
 
     /// <summary>Whether every part of the cave has its mesh.</summary>

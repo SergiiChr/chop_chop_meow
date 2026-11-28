@@ -102,21 +102,36 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         world.SetHotbar(0, World.TorchItem);
         if (start == "entrance") world.Player = ValleyCaves.Entrance - ValleyCaves.Inward * 2.5f;
         else {
-            var at = start switch {
-                "room" => ValleyCaves.Campfire,
-                "diary" => ValleyCaves.Diary,
-                "far" => ValleyCaves.FarSide,
-                _ => ValleyCaves.Map.Places[int.Parse(start)],
+            // Where the player stands, and what they look toward.
+            var (at, toward) = start switch {
+                "room" => (ValleyCaves.Campfire + new Vector3(2.4f, 0, 1.2f), ValleyCaves.Campfire),
+                "diary" => Before(ValleyCaves.Diary, ValleyCaves.DiaryBack),
+                "far" => Before(ValleyCaves.FarSide, ValleyCaves.FarSideBack),
+                "dead1" => Before(ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0]),
+                "dead2" => Before(ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1]),
+                ['d', 'e', 'n', var den] => BeforeDen(den - '1'),
+                _ => (ValleyCaves.Map.Places[int.Parse(start)], ValleyCaves.Map.Places[int.Parse(start)] + Vector3.Right),
             };
             world.Me.CaveFloor = at.Y;
-            // A step aside from the campfire in the middle of the room.
-            world.Player = ValleyCaves.Ground(at) + (start == "room" ? new Vector2(1.6f, .8f) : Vector2.Zero);
-            if (Launch.Value("--cave-facing") is string degrees) world.Me.CaveYaw = Mathf.DegToRad(float.Parse(degrees));
+            world.Player = ValleyCaves.Ground(at);
+            world.Me.CaveYaw = Launch.Value("--cave-facing") is string degrees ? Mathf.DegToRad(float.Parse(degrees))
+                : ValleyCaves.Ground(toward - at).Angle();
         }
         view.CaveReviewLight = Launch.Has("--cave-lit");
         if (Launch.Value("--cave-camera") is string camera) view.CaveCameraTurns = camera == "turns";
         panel.Close();
         world.Look();
+    }
+
+    /// <summary>A spot a few steps back along the passage from one of its ends, and that end to look at.</summary>
+    private static (Vector3 At, Vector3 Toward) Before(Vector3 end, Vector2 back) => (end + new Vector3(back.X, 0, back.Y) * 2.6f, end);
+
+    /// <summary>A spot in the low passage that leads up to a den's crawl, three metres before the crawl, and the crawl to look into.</summary>
+    private static (Vector3 At, Vector3 Toward) BeforeDen(int den) {
+        var crawl = ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[den]];
+        foreach (var tunnel in ValleyCaves.Map.Tunnels)
+            if (tunnel.To == crawl.From) return (tunnel.At(tunnel.Length - 3), crawl.At(1.5f));
+        throw new ArgumentException($"Den {den + 1} has no passage leading up to its crawl.");
     }
 
     private void CaveRemainsReview() {
