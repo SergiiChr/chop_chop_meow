@@ -56,24 +56,27 @@ void fragment() {
     vec3 weight = abs(face);
     vec3 at = rock_at / scan_tile;
     vec3 ray = (eye - face * dot(face, eye)) * (scan_relief / scan_tile);
-    vec2 uv;
+    // The axis the face looks along most picks which two world axes the scan is laid over.
+    vec2 flat_at;
+    vec2 flat_ray;
+    if (weight.x >= max(weight.y, weight.z)) { flat_at = at.zy; flat_ray = ray.zy; }
+    else if (weight.y >= weight.z) { flat_at = at.xz; flat_ray = ray.xz; }
+    else { flat_at = at.xy; flat_ray = ray.xy; }
+    vec2 uv = flat_at - flat_ray * rock_depth(flat_at, flat_ray);
+    // A second, larger and turned copy of the scan, mixed in patches, keeps the eye from finding the first one's repeats.
+    mat2 turned = mat2(vec2(0.62, 0.78), vec2(-0.78, 0.62));
+    vec2 wide_uv = turned * uv * 0.37 + vec2(0.31, 0.17);
+    float patches = smoothstep(0.35, 0.65, texture(rock_height, uv * 0.093 + vec2(0.4, 0.7)).r);
+    vec2 slope = mix(texture(rock_normal, uv).rg * 2.0 - 1.0,
+        (texture(rock_normal, wide_uv).rg * 2.0 - 1.0) * turned, patches);
     vec3 bump;
-    if (weight.x >= max(weight.y, weight.z)) {
-        uv = at.zy - ray.zy * rock_depth(at.zy, ray.zy);
-        vec2 slope = texture(rock_normal, uv).rg * 2.0 - 1.0;
-        bump = vec3(0.0, -slope.y, slope.x);
-    } else if (weight.y >= weight.z) {
-        uv = at.xz - ray.xz * rock_depth(at.xz, ray.xz);
-        vec2 slope = texture(rock_normal, uv).rg * 2.0 - 1.0;
-        bump = vec3(slope.x, 0.0, -slope.y);
-    } else {
-        uv = at.xy - ray.xy * rock_depth(at.xy, ray.xy);
-        vec2 slope = texture(rock_normal, uv).rg * 2.0 - 1.0;
-        bump = vec3(slope.x, -slope.y, 0.0);
-    }
-    float height = texture(rock_height, uv).r;
+    if (weight.x >= max(weight.y, weight.z)) bump = vec3(0.0, -slope.y, slope.x);
+    else if (weight.y >= weight.z) bump = vec3(slope.x, 0.0, -slope.y);
+    else bump = vec3(slope.x, -slope.y, 0.0);
+    float height = mix(texture(rock_height, uv).r, texture(rock_height, wide_uv).r, patches);
+    vec3 color = mix(texture(rock_albedo, uv).rgb, texture(rock_albedo, wide_uv).rgb, patches);
     // Cracks are a little darker, as light does not reach into them.
-    ALBEDO = texture(rock_albedo, uv).rgb * tint * mix(0.62, 1.0, smoothstep(0.1, 0.6, height));
+    ALBEDO = color * tint * mix(0.62, 1.0, smoothstep(0.1, 0.6, height));
     NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(face + bump * bump_strength));
     ROUGHNESS = 0.93;
     SPECULAR = 0.25;

@@ -83,6 +83,7 @@ public partial class WorldView : Node3D {
     private Node3D people = null!;
     private CaveView caves = null!;
     private CaveDenView denView = null!;
+    private readonly CaveMapView caveMap = new();
     private bool belowShown;
     /// <summary>A trial: underground the camera sits steeper, behind the player, and turns with them.</summary>
     public bool CaveCameraTurns = Settings.CaveCameraTurns;
@@ -2342,6 +2343,7 @@ public partial class WorldView : Node3D {
 
     private void PaintMapReview() {
         ReadScreenAxes();
+        caveMap.Draw(overlay, GetViewport().GetVisibleRect(), screenOrigin, screenX, screenZ);
         Tag(OnScreen(ValleyCaves.Ground(ValleyCaves.Campfire)) + new Vector2(-91, 35), "X3 · Campfire room");
         Tag(OnScreen(ValleyCaves.Ground(ValleyCaves.Diary)) + new Vector2(-34, -12), "X2 · Skeleton and diary");
         Tag(OnScreen(ValleyCaves.Ground(ValleyCaves.FarSide)) + new Vector2(62, 10), "Blocked far-side exit");
@@ -2359,6 +2361,7 @@ public partial class WorldView : Node3D {
             overlay.DrawCircle(center, 2, TagText, antialiased: true);
         }
         if (Layer == Layer.Underground) {
+            caveMap.Draw(overlay, GetViewport().GetVisibleRect(), screenOrigin, screenX, screenZ);
             // Outline the center tile where a pipe can meet each building, even before it is fitted out.
             foreach (var building in known) {
                 if (building.Kind != ThingKind.Pump && !Plumbing.HasPlumbing(building.Kind)) continue;

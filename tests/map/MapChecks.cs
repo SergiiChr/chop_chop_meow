@@ -46,7 +46,8 @@ public static class MapChecks {
             Require(found.Count >= 15 && found.All(t => t.Pos.DistanceTo(Terrain.Spawn) >= 9 && found.All(o => o == t || o.Pos.DistanceTo(t.Pos) >= spacing)),
                     $"{kind} should be scattered singly away from the clearing, so more of it takes exploring");
         }
-        Require(world.Things.All(t => Terrain.Open(t.Pos) || t.IsDeposit),
+        // What lies in the caves is under the mountains, not on them.
+        Require(world.Things.All(t => Terrain.Open(t.Pos) || t.IsDeposit || t.CaveFloor != null),
                 "nothing should be placed in the sea, the lake or the mountains");
         var trees = world.Things.Where(t => t.Kind == ThingKind.Tree).ToList();
         float woods = trees.Count(t => Terrain.FromMountains(t.Pos) < 15), plains = trees.Count(t => Terrain.FromMountains(t.Pos) >= 30);

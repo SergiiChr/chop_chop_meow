@@ -232,6 +232,16 @@ internal static class SetupSteps {
 
     /// <summary>Puts the acting player inside a cabin as a saved game has them, without the walk in.</summary>
     public static void SetSheltered(World world, Thing hut) => world.S.Sheltered = hut.Id;
+    /// <summary>
+    /// Puts the acting player on the cave floor at a spot, as a saved game has them: the far passages are minutes of
+    /// walking from X1, more than a check's time.
+    /// </summary>
+    internal static void PutInCave(World world, Vector3 at) {
+        world.S.Actor.CaveFloor = at.Y;
+        world.Player = new Vector2(at.X, at.Z);
+    }
+
+    /// <summary>Puts a lit torch in the acting player's hand without the minutes of kindling.</summary>
     public static void LightCaveTorch(World world) {
         world.S.Backpack.Add(World.TorchItem, 1);
         world.S.Torch = 30;

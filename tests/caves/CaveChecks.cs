@@ -1,0 +1,205 @@
+using System;
+using System.Linq;
+using ChopChopMeow;
+using Godot;
+using static Checks;
+using static SetupSteps;
+using static WorldSteps;
+using static CaveSteps;
+
+/// <summary>Checks of the valley's caves: the way in and out, the ceilings, the torch in a crawl and what lies in them.</summary>
+public static class CaveChecks {
+    public static void Run(GameData data) {
+        Test(CheckThePlayerWalksInThroughX1AndBackOut, data);
+        Test(CheckTheWayToTheCampfireRoomIsLowAndTheRoomIsHigh, data);
+        Test(CheckEveryPassageLiesBehindTheCliffs);
+        Test(CheckEveryWayToADenEndsInACrawl);
+        Test(CheckPassagesCrossingAtDifferentHeightsDoNotJoin, data);
+        Test(CheckWallsStopThePlayer, data);
+        Test(CheckALitTorchBurnsOnlyInACrawl, data);
+        Test(CheckTheFirstBurnSaysSoAndBringsUpTheLanternGoal, data);
+        Test(CheckTheBlockedExitSaysSoOnArrival, data);
+        Test(CheckThePileKeepsItsPageUntilTaken, data);
+        Test(CheckTheOldCampfireGivesItsPageThenBurns, data);
+        Test(CheckTheDeadLeftAPickaxeAndATorch, data);
+        Test(CheckAPlayerUndergroundComesBackFromASave, data);
+    }
+
+    private static void CheckThePlayerWalksInThroughX1AndBackOut(GameData data) {
+        var world = EmptyWorld(data);
+        WalkIntoCave(world);
+        Require(world.Caves.Stance == CaveStance.Bent, "the way in from X1 should be low enough to bend under");
+        Walk(world, -ValleyCaves.Inward, 4);
+        Require(!world.Caves.Underground, "walking back out of X1 should bring the player up to the surface");
+        Require(world.CanStand(world.Player), $"the player should come out on open ground, but stands at {world.Player}");
+    }
+
+    private static void CheckTheWayToTheCampfireRoomIsLowAndTheRoomIsHigh(GameData data) {
+        var world = EmptyWorld(data);
+        var campfire = ValleyCaves.Ground(ValleyCaves.Campfire);
+        WalkIntoCave(world, 1);
+        WalkTo(world, Place(ValleyCaves.Campfire), () => {
+            if (world.Player.DistanceTo(campfire) > 11)
+                Require(world.Caves.Stance == CaveStance.Bent, $"the way from X1 to the campfire room should stay low, but at {world.Player} the player is {world.Caves.Stance}");
+        });
+        Require(world.Caves.Stance == CaveStance.Standing, "the campfire room should be high enough to stand in");
+    }
+
+    private static void CheckEveryPassageLiesBehindTheCliffs() {
+        foreach (var tunnel in ValleyCaves.Map.Tunnels)
+            foreach (var bend in tunnel.Bends) {
+                var ground = ValleyCaves.Ground(bend.Floor);
+                // Only the first metres in from X1 run through the bay's own wall.
+                if (ground.DistanceTo(ValleyCaves.Entrance) < 2.5f) continue;
+                Require(Terrain.FromMountains(ground) < -1, $"a passage should stay inside the rock, but at {ground} it is {-Terrain.FromMountains(ground):0.0} m behind the cliff's foot");
+            }
+        for (int den = 0; den < WolfPatrols.Dens.Length; den++) {
+            var mouth = WolfPatrols.Dens[den];
+            var end = ValleyCaves.Ground(ValleyCaves.Map.Places[ValleyCaves.DenEnds[den]]);
+            Require((end - mouth.Mouth).Dot(mouth.Face) < 0, $"den {den + 1}'s crawl should end behind its mouth, on the rock side");
+        }
+    }
+
+    private static void CheckEveryWayToADenEndsInACrawl() {
+        for (int den = 0; den < WolfPatrols.Dens.Length; den++) {
+            var crawl = ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[den]];
+            Require(crawl.Length >= 7, $"den {den + 1}'s crawl should be longer than the six metres its wolf is heard from, but is {crawl.Length:0.0} m");
+            for (int i = 0; i < crawl.Bends.Length; i++) {
+                float left = crawl.Length - i * crawl.Step;
+                if (left <= 6)
+                    Require(CaveTunnel.StanceUnder(crawl.Bends[i].Ceiling) == CaveStance.Crawling, $"den {den + 1} should be reached only on hands and knees, but {left:0.0} m from it the ceiling is {crawl.Bends[i].Ceiling:0.00} m");
+            }
+            int ways = 0;
+            foreach (var tunnel in ValleyCaves.Map.Tunnels) if (tunnel.From == ValleyCaves.DenEnds[den] || tunnel.To == ValleyCaves.DenEnds[den]) ways++;
+            Require(ways == 1, $"den {den + 1} should be reached by its crawl alone, but {ways} passages end at it");
+        }
+    }
+
+    private static void CheckPassagesCrossingAtDifferentHeightsDoNotJoin(GameData data) {
+        // The passage that curls round from the first fork dips under the low way to the campfire room.
+        var map = ValleyCaves.Map;
+        (CaveBend Over, CaveBend Under)? crossing = null;
+        foreach (var upper in map.Tunnels)
+            foreach (var lower in map.Tunnels)
+                foreach (var over in upper.Bends)
+                    foreach (var under in lower.Bends)
+                        if (over.Floor.Y - under.Floor.Y > 2 && ValleyCaves.Ground(over.Floor).DistanceTo(ValleyCaves.Ground(under.Floor)) < .3f) crossing = (over, under);
+        Require(crossing != null, "one passage should cross under another");
+        var (above, below) = crossing.Value;
+        var world = EmptyWorld(data);
+        PutInCave(world, above.Floor);
+        Walk(world, Vector2.Right, 1);
+        Walk(world, Vector2.Left, 2);
+        Require(world.Caves.Floor > above.Floor.Y - .5f, $"a player crossing over a lower passage should stay on their own floor, but is at height {world.Caves.Floor:0.0}");
+        PutInCave(world, below.Floor);
+        Walk(world, Vector2.Right, 1);
+        Walk(world, Vector2.Left, 2);
+        Require(world.Caves.Floor < below.Floor.Y + .5f, $"a player crossing under a higher passage should stay on their own floor, but is at height {world.Caves.Floor:0.0}");
+    }
+
+    private static void CheckWallsStopThePlayer(GameData data) {
+        var world = EmptyWorld(data);
+        WalkIntoCave(world, 3);
+        var before = world.Player;
+        Walk(world, ValleyCaves.Inward.Orthogonal(), 3);
+        Require(world.Caves.Spot != null, "a player walking into a cave wall should stay on the floor");
+        Require(Math.Abs((world.Player - before).Dot(ValleyCaves.Inward.Orthogonal())) < 1, "a low passage's wall should stop the player within a metre");
+    }
+
+    private static void CheckALitTorchBurnsOnlyInACrawl(GameData data) {
+        var world = EmptyWorld(data);
+        var map = ValleyCaves.Map;
+        // The low way in from X1, well inside.
+        PutInCave(world, map.Tunnels[0].At(9));
+        LightCaveTorch(world);
+        float health = world.Health;
+        SafeTick(world, 3, .1f);
+        Require(world.Caves.Stance == CaveStance.Bent && world.Health == health, "a lit torch should be safe for a player who is only bent over");
+        // A den's crawl, still out of its wolf's hearing.
+        PutInCave(world, map.Tunnels[ValleyCaves.DenCrawls[1]].At(1.9f));
+        Require(world.Caves.Stance == CaveStance.Crawling, "the player should be on hands and knees in a den's crawl");
+        SafeTick(world, 1.05f, .05f);
+        Require(Math.Abs(world.Health - (health - 5)) < .01f, $"a lit torch in a crawl should burn 5% of full health in a second, but health went from {health} to {world.Health}");
+        SafeTick(world, 2, .05f);
+        Require(Math.Abs(world.Health - (health - 15)) < .01f, $"three seconds of a lit torch in a crawl should burn 15% of full health, but health is {world.Health}");
+    }
+
+    private static void CheckTheFirstBurnSaysSoAndBringsUpTheLanternGoal(GameData data) {
+        var world = EmptyWorld(data);
+        Require(world.Goals.Status(GoalId.Lantern) == GoalStatus.Hidden, "the lantern goal should wait until a torch has burned the player");
+        var said = Told(world);
+        PutInCave(world, ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[1]].At(1.9f));
+        LightCaveTorch(world);
+        SafeTick(world, 3.1f, .05f);
+        Require(said.Count(line => line == "Torch burns you in tight spaces") == 1, "the first burn alone should say that a torch burns in tight spaces");
+        Require(world.Goals.Status(GoalId.Lantern) != GoalStatus.Hidden, "a torch burn in a crawl should bring up the lantern goal");
+    }
+
+    private static void CheckTheBlockedExitSaysSoOnArrival(GameData data) {
+        var world = EmptyWorld(data);
+        const string blocked = "The tunnel leads to the other side of the valley, but the exit is blocked.";
+        var end = ValleyCaves.Ground(ValleyCaves.FarSide);
+        PutInCave(world, ValleyCaves.FarSide + new Vector3(ValleyCaves.FarSideBack.X, 0, ValleyCaves.FarSideBack.Y) * 6);
+        var said = Told(world);
+        SafeTick(world, 1, .1f);
+        Require(!said.Contains(blocked), "the blocked exit should say nothing until the player reaches it");
+        WalkStraightTo(world, end);
+        SafeTick(world, 2, .1f);
+        Require(said.Count(line => line == blocked) == 1, "reaching the blocked exit should say once that it is blocked");
+        Require(world.Caves.Music == CaveMusicCue.FarExit, "the far exit's music should play at the blocked exit");
+    }
+
+    private static void CheckThePileKeepsItsPageUntilTaken(GameData data) {
+        var world = new World(data) { Diary = { Quiet = true } };
+        var pile = world.ThingsOf(ThingKind.CrumpledPage).Single();
+        Require(pile.Pos.DistanceTo(ValleyCaves.Entrance) < 5, $"the pile should lie within five metres of the cave, but is {pile.Pos.DistanceTo(ValleyCaves.Entrance):0.0} m from it");
+        world.Player = pile.Pos + Terrain.Sideways;
+        Require(world.CanStand(world.Player), "the pile should lie on open ground a player can walk up to");
+        world.Gather(pile, .1f);
+        Require(world.Me.DiaryFinding == DiaryFind.Droppings, "picking at the pile should ask about its crumpled page");
+        Require(DiaryFindDef.Of(DiaryFind.Droppings).Line == "You find a pile of shit. There's a crumpled piece of paper next to it. Pick it up?", "the pile should ask in the words it was given");
+        world.Diary.Leave();
+        Require(world.Me.DiaryFinding == DiaryFind.None && Diary.Left(world.Me, DiaryFind.Droppings), "answering No should leave the page by the pile");
+        world.Gather(pile, .1f);
+        world.Diary.Take();
+        Require(Diary.Has(world.Me, 5) && !Diary.Left(world.Me, DiaryFind.Droppings), "answering Yes should put day 5 in the diary");
+        world.Gather(pile, .1f);
+        Require(world.Me.DiaryFinding == DiaryFind.None && world.ThingsOf(ThingKind.CrumpledPage).Count == 1, "the pile should stay, with nothing more to give");
+    }
+
+    private static void CheckTheOldCampfireGivesItsPageThenBurns(GameData data) {
+        var world = new World(data) { Diary = { Quiet = true } };
+        var fire = world.ThingsOf(ThingKind.CaveAshes).Single();
+        Require(fire.Pos.DistanceTo(ValleyCaves.Ground(ValleyCaves.Campfire)) < .1f, "the old campfire should stand in the middle of the campfire room");
+        PutInCave(world, ValleyCaves.Campfire + Vector3.Right);
+        Give(world, "wood", 1);
+        int wood = world.Backpack["wood"];
+        world.Gather(fire, .1f);
+        Require(world.Me.DiaryFinding == DiaryFind.Ashes && !world.Caves.FireLit && world.Backpack["wood"] == wood, "the old campfire should give up its half burned page before it takes any wood");
+        world.Diary.Take();
+        Require(Diary.Has(world.Me, 35), "the half burned page should be day 35");
+        world.Gather(fire, .1f);
+        Require(world.Caves.FireLit && world.Backpack["wood"] == wood - 1, $"with its page taken, one piece of wood should light the old campfire, but it is {(world.Caves.FireLit ? "lit" : "cold")} and took {wood - world.Backpack["wood"]}");
+    }
+
+    private static void CheckTheDeadLeftAPickaxeAndATorch(GameData data) {
+        var world = new World(data) { Diary = { Quiet = true } };
+        var pickaxe = world.ThingsOf(ThingKind.LostPickaxe).Single();
+        PutInCave(world, new Vector3(pickaxe.Pos.X, pickaxe.CaveFloor!.Value, pickaxe.Pos.Y) + new Vector3(ValleyCaves.DeadEndBacks[0].X, 0, ValleyCaves.DeadEndBacks[0].Y) * .5f);
+        world.Gather(pickaxe, .1f);
+        Require(world.Backpack["steel_pick"] == 1 && world.ThingsOf(ThingKind.LostPickaxe).Count == 0, "the pickaxe in the dead end should go into the backpack");
+        var torch = world.ThingsOf(ThingKind.LostTorch).Single();
+        Require(world.Caves.Spot != null && !world.Near(torch), "the torch in the other dead end should be out of reach from the first");
+    }
+
+    private static void CheckAPlayerUndergroundComesBackFromASave(GameData data) {
+        var world = EmptyWorld(data);
+        WalkIntoCave(world, 5);
+        var stood = world.Player;
+        string save = world.Serialize();
+        Walk(world, -ValleyCaves.Inward, 9);
+        Require(!world.Caves.Underground, "the player should have walked back out before the load");
+        world.Deserialize(save);
+        Require(world.Caves.Underground && world.Player.DistanceTo(stood) < .01f, "a loaded game should put the player back where they stood in the cave");
+    }
+}
