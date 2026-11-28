@@ -19,6 +19,8 @@ public static class CaveChecks {
         Test(CheckAPlayerJogsAndSprintsOnlyWhereTheyCanStand, data);
         Test(CheckPassagesCrossingAtDifferentHeightsDoNotJoin, data);
         Test(CheckWallsStopThePlayer, data);
+        Test(CheckAPlayerNeverGetsStuckWhereTheyCanWalkTo);
+        Test(CheckNoThinWallStandsBetweenTwoPassagesSideBySide);
         Test(CheckALitTorchBurnsOnlyInACrawl, data);
         Test(CheckTheFirstBurnSaysSoAndBringsUpTheLanternGoal, data);
         Test(CheckTheBlockedExitSaysSoOnArrival, data);
@@ -50,6 +52,47 @@ public static class CaveChecks {
             went |= world.Caves.Underground;
         }
         Require(went, "holding up and left from the bay should walk the player into X1");
+    }
+
+    private static void CheckAPlayerNeverGetsStuckWhereTheyCanWalkTo() {
+        var map = ValleyCaves.Map;
+        // Round every place where passages fork or stop, where the rock is least regular, from a step inside one of them.
+        var tried = new bool[map.Places.Length];
+        foreach (var tunnel in map.Tunnels)
+            foreach (bool end in (ReadOnlySpan<bool>)[false, true]) {
+                int place = end ? tunnel.To : tunnel.From;
+                if (tried[place]) continue;
+                tried[place] = true;
+                var from = tunnel.At(end ? tunnel.Length - 1.2f : 1.2f);
+                var reached = WalkedToFrom(from, 2, out var stuck);
+                foreach (var spot in reached)
+                    Require(spot.Floor - from.Y is > -.75f and < .75f, $"near {from} a player should stay on the passage floor, but can walk up to {spot.At} at height {spot.Floor:0.00}");
+                Require(stuck.Count == 0, $"a player who walks from {from} should be able to walk back from anywhere, but is stuck at {string.Join(", ", stuck)}");
+            }
+    }
+
+    private static void CheckNoThinWallStandsBetweenTwoPassagesSideBySide() {
+        var map = ValleyCaves.Map;
+        // Across every passage at knee height: where another runs alongside, the rock between them is a wall's least thickness or more.
+        foreach (var tunnel in map.Tunnels)
+            for (int i = 4; i < tunnel.Bends.Length - 4; i += 4) {
+                var bend = tunnel.Bends[i];
+                var ahead = (tunnel.Bends[i + 1].Floor - tunnel.Bends[i - 1].Floor).Normalized();
+                var across = new Vector3(-ahead.Z, 0, ahead.X);
+                foreach (float side in (ReadOnlySpan<float>)[-1, 1]) {
+                    float wallFrom = -1;
+                    for (float out_ = 0; out_ < 6; out_ += .1f) {
+                        var at = bend.Floor + across * (side * out_);
+                        bool rock = map.Rock(at + Vector3.Up * .5f, out _) > 0;
+                        if (rock && wallFrom < 0) wallFrom = out_;
+                        if (rock || wallFrom < 0) continue;
+                        // Rock that ends at a passage running another way is the corner of a fork, as wide as the fork is open.
+                        bool alongside = map.Spot(ValleyCaves.Ground(at), bend.Floor.Y, out var other) && Math.Abs(other.Ahead.Dot(ValleyCaves.Ground(ahead))) > .8f;
+                        Require(!alongside || out_ - wallFrom >= CaveMap.ThinWall - .45f, $"{out_ - wallFrom:0.0} m of rock stand between two passages side by side at {bend.Floor + across * (side * wallFrom)}, less than the {CaveMap.ThinWall} m a wall has at least, between a passage with its floor at {bend.Floor.Y:0.00} and one with its floor at {other.Floor:0.00}");
+                        break;
+                    }
+                }
+            }
     }
 
     private static void CheckACrawlGatesWhatLiesPastTheRoomAndTheFirstFork(GameData data) {
@@ -240,13 +283,16 @@ public static class CaveChecks {
         PutInCave(world, ValleyCaves.Campfire + Vector3.Right);
         Give(world, "wood", 1);
         int wood = world.Backpack["wood"];
+        Require(world.Caves.PageOn(fire) == page, "a click on the old campfire should be a click on the page that lies on it");
+        world.FuelFire(fire);
+        Require(fire.Burn <= 0 && world.Backpack["wood"] == wood, "the old campfire should not be fed while its page still lies on it");
         world.Gather(page, .1f);
         Require(world.Me.DiaryFinding == DiaryFind.Ashes && fire.Burn <= 0 && world.Backpack["wood"] == wood, "the old campfire should give up its half burned page before it takes any wood");
         world.Diary.Take();
         Require(Diary.Has(world.Me, 35), "the half burned page should be day 35");
         var known = new System.Collections.Generic.List<Thing>();
         world.CollectKnown(known);
-        Require(!known.Contains(page) && known.Contains(fire), "with its page taken, only the campfire should be left to click");
+        Require(!known.Contains(page) && known.Contains(fire) && world.Caves.PageOn(fire) == null, "with its page taken, only the campfire should be left to click");
         world.FuelFire(fire);
         Require(fire.Burn > 0 && world.Backpack["wood"] == wood - 1, $"with its page taken, one piece of wood should light the old campfire as it does any campfire, but it is {(fire.Burn > 0 ? "lit" : "cold")} and took {wood - world.Backpack["wood"]}");
     }

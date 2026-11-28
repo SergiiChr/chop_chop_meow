@@ -614,7 +614,7 @@ public partial class WorldView : Node3D {
                     : RayHits(origin - Vector3.Up * (t.CaveFloor ?? 0), direction, World.Diary.At(t), hits, out d);
             if (hit && d < nearest) { nearest = d; best = t; }
         }
-        if (best != null) return best;
+        if (best != null) return World.Caves.PageOn(best) ?? best;
         if (wideTrunk != null) { nearest = wideTrunkDistance; return wideTrunk; }
         if (GroundPoint(origin, direction, 0, out var point) && Terrain.WaterRing(point) && World.Sees(point)) {
             foreach (var thing in World.ThingsOf(ThingKind.Water)) {

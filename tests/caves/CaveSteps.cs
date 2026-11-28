@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -112,6 +113,51 @@ internal static class CaveSteps {
         bool crawled = false;
         WalkTo(world, goal, () => crawled |= world.Caves.Stance == CaveStance.Crawling);
         return crawled;
+    }
+
+    /// <summary>Where a held key takes someone on the cave floor in two steps of a jog, a fifth of a metre, one of eight ways.</summary>
+    private static (Vector2 At, float Floor) Press((Vector2 At, float Floor) from, int way) {
+        for (int step = 0; step < 2; step++) {
+            from.At = Map.Slide(from.At, from.Floor, Vector2.FromAngle(way * Mathf.Tau / 8) * .1f, out var spot);
+            from.Floor = spot.Floor;
+        }
+        return from;
+    }
+
+    /// <summary>
+    /// Every spot key presses can take a player to from a place on the cave floor, within <paramref name="reach"/> metres
+    /// of it, a fifth of a metre apart.
+    /// <paramref name="stuck"/> are those of them from which no run of key presses leads back to the place.
+    /// </summary>
+    public static List<(Vector2 At, float Floor)> WalkedToFrom(Vector3 place, float reach, out List<Vector2> stuck) {
+        var start = ValleyCaves.Ground(place);
+        Require(Map.Stand(start, place.Y, out var first), $"a player should be able to stand in the middle of a passage at {place}");
+        var reached = new List<(Vector2 At, float Floor)> { (start, first.Floor) };
+        var order = new Dictionary<Vector2I, int> { [Cell(start)] = 0 };
+        // For each spot, the spots a key press leads to it from.
+        var from = new List<List<int>> { new() };
+        for (int next = 0; next < reached.Count; next++)
+            for (int way = 0; way < 8; way++) {
+                var to = Press(reached[next], way);
+                if (!order.TryGetValue(Cell(to.At), out int landed)) {
+                    if (to.At.DistanceTo(start) > reach) continue;
+                    landed = reached.Count;
+                    order[Cell(to.At)] = landed; reached.Add(to); from.Add(new());
+                }
+                from[landed].Add(next);
+            }
+        // Back from the place along the presses, the other way round.
+        var back = new bool[reached.Count];
+        var queue = new Queue<int>();
+        back[0] = true; queue.Enqueue(0);
+        while (queue.Count > 0)
+            foreach (int before in from[queue.Dequeue()])
+                if (!back[before]) { back[before] = true; queue.Enqueue(before); }
+        stuck = new List<Vector2>();
+        for (int i = 0; i < reached.Count; i++) if (!back[i]) stuck.Add(reached[i].At);
+        return reached;
+
+        static Vector2I Cell(Vector2 at) => (Vector2I)(at * 5).Round();
     }
 
     /// <summary>Runs the world in short ticks until a condition holds, and fails if it does not within a time.</summary>

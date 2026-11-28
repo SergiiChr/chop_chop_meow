@@ -13,8 +13,17 @@ namespace ChopChopMeow;
 internal sealed class CaveGround(CaveMap map) {
     /// <summary>Metres along one side of a square of ground.</summary>
     public const float Square = 8;
-    /// <summary>The most the floor may rise and fall under one step. A higher edge is a wall, a deeper one a drop.</summary>
-    public const float StepUp = .4f, StepDown = .6f;
+    /// <summary>
+    /// The most the floor may rise or fall under one step: a higher edge is a wall, a deeper one a drop.
+    /// The same both ways, so whoever stepped somewhere can step back.
+    /// </summary>
+    public const float StepUp = .45f, StepDown = .45f;
+    /// <summary>
+    /// Metres the drawn rock under someone may differ from their passage's own floor: as much as the rubble of two
+    /// passages differs where they meet.
+    /// More, and it is a shelf or a hollow in a wall, which nobody stands on.
+    /// </summary>
+    private const float OwnFloor = .16f;
     /// <summary>
     /// Metres over the floor at which a body's room between the walls is measured: at the thigh, high enough that an
     /// edge they can step onto is not taken for a wall, and at the shoulder, so a hollow under an overhang does not
@@ -51,7 +60,7 @@ internal sealed class CaveGround(CaveMap map) {
 
     /// <summary>
     /// The height of the floor under a point for someone whose feet are at <paramref name="height"/>, or false where the
-    /// floor is more than a step above or below them, or there is none.
+    /// floor is more than a step above or below them, there is none, or the rock there is not a passage's floor.
     /// </summary>
     public bool Floor(Vector2 at, float height, out float floor) {
         floor = height;
@@ -63,7 +72,10 @@ internal sealed class CaveGround(CaveMap map) {
             if (rock.At(new Vector3(at.X, middle, at.Y)) > 0) solid = middle; else open = middle;
         }
         floor = (open + solid) / 2;
-        return true;
+        // On the passage's own floor, with its rubble, and not on a shelf the flat faces left in a wall.
+        var under = new Vector3(at.X, floor, at.Y);
+        rock.Smooth(under, out var near);
+        return Math.Abs(floor - CaveRock.Floor(under, near)) <= OwnFloor;
     }
 
     /// <summary>

@@ -1030,7 +1030,7 @@ public sealed partial class World {
     }
     internal const string CampfireFuel = "wood";
     public void FuelFire(Thing t) {
-        if (!Reaches(t) || Busy() || Forwarded(Verb.FuelFire, t.Id)) return;
+        if (Caves.PageOn(t) != null || !Reaches(t) || Busy() || Forwarded(Verb.FuelFire, t.Id)) return;
         int n = S.Backpack.Remove(CampfireFuel, 1);
         if (n == 0) { Say("You need wood to feed the fire."); return; }
         if (t.Burn <= 0) Play("start_fire", t.Pos);

@@ -124,6 +124,17 @@ public sealed class Caves(World world) {
         return true;
     }
 
+    /// <summary>
+    /// The half burned page that still lies on a campfire for the acting player, or null.
+    /// A click on that campfire is a click on the page, so the campfire cannot be fed before the page is taken.
+    /// </summary>
+    public Thing? PageOn(Thing fire) {
+        if (fire.Kind != ThingKind.Campfire || fire.CaveFloor == null) return null;
+        foreach (var page in world.ThingsOf(ThingKind.CaveAshes))
+            if (page.Pos == fire.Pos && Diary.ShowsTo(world.S.Actor, page)) return page;
+        return null;
+    }
+
     /// <summary>Whether a thing lies on the acting player's level of the caves.</summary>
     internal bool OnMyLevel(Thing thing) => world.S.Actor.CaveFloor is float floor && thing.CaveFloor is float lies && Math.Abs(lies - floor) < CaveMap.StepHeight;
 

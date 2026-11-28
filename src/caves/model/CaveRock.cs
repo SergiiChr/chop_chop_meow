@@ -14,6 +14,8 @@ internal sealed class CaveRock {
     /// <summary>How far a face's middle may sit from the middle of its square, as a share of the square.</summary>
     private const float Scatter = .8f;
     private const float Probe = .12f;
+    /// <summary>Metres past the bay's edge that count as the cave's mouth.</summary>
+    private const float MouthReach = 2;
 
     private readonly record struct Cut(Vector3 Middle, Vector3 Normal, float Depth, bool Flat);
 
@@ -135,12 +137,15 @@ internal sealed class CaveRock {
     /// </summary>
     public static float Floor(Vector3 p, CaveBend near) {
         float out_ = new Vector2(p.X - near.Floor.X, p.Z - near.Floor.Z).Length(), wide = CaveMap.Widest(near.HalfWidth);
-        if (near.HalfWidth <= 0 || out_ > wide + .7f) return float.NegativeInfinity;
+        if (near.HalfWidth <= 0) return float.NegativeInfinity;
         // Rubble builds up along the foot of the walls, and the whole floor is a little uneven.
         float foot = Mathf.SmoothStep(.55f * near.HalfWidth, near.HalfWidth, out_);
         float rise = .03f * CaveNoise.Ground(p.X * 2.3f, p.Z * 2.3f, 11)
             + foot * (.05f + .07f * (CaveNoise.Ground(p.X * 1.1f, p.Z * 1.1f, 12) + 1) * .5f);
-        // Where a passage's floor runs out into the open it dips into the ground.
-        return near.Floor.Y + rise - .45f * Mathf.SmoothStep(wide, wide + .7f, out_);
+        // Inside, the floor goes on level under the walls, as far as a wall left out between two passages reaches.
+        if (new Vector2(p.X, p.Z).DistanceTo(Terrain.CaveBay) > Terrain.CaveBayRadius + MouthReach)
+            return out_ > wide + CaveMap.ThinWall / 2 + .3f ? float.NegativeInfinity : near.Floor.Y + rise;
+        // At the mouth, where the passage's floor runs out into the open, it dips into the valley's ground.
+        return out_ > wide + .7f ? float.NegativeInfinity : near.Floor.Y + rise - .45f * Mathf.SmoothStep(wide, wide + .7f, out_);
     }
 }

@@ -40,7 +40,7 @@ internal sealed class CaveGait {
     /// <paramref name="punch"/>, from 0 to 1, how far its fist is out at a wolf in front of it.
     /// </summary>
     public Pose Pose(Pose standing, bool torch, bool light, float flinch, float punch) {
-        var low = CavePoses.PoseAt(bentDistance, crawlDistance, 1, crawl, torch, flinch, 0);
+        var low = CavePoses.PoseAt(bentDistance, crawlDistance, 1, crawl, torch, light, flinch, 0);
         if (punch > 0 && crawl > 0) low = CavePoses.Punch(low, punch * crawl, left: torch || light);
         var pose = ChopChopMeow.Pose.Lerp(standing, low, Mathf.SmoothStep(0, 1, Math.Max(bend, crawl)));
         if (crawl >= 1 || !torch && !light) return pose;

@@ -37,6 +37,6 @@ public partial class RecoveryPrompt : PanelContainer {
         skip.Disabled = !allowed;
         reason.Text = allowed
             ? "With no cabin to respawn in, you'll be left alone in the dark."
-            : "No cabin can shelter you. Another player is still alive, so the night must continue for everyone.";
+            : "Unable to skip while the other player is awake.";
     }
 }

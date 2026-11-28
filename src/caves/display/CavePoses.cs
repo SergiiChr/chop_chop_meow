@@ -9,8 +9,15 @@ internal static class CavePoses {
     private const float Stance = .63f;
     private const float WalkHips = .772f;
     internal const float BentHips = .578f;
+    /// <summary>Metres over the floor that a hand holds a lantern in a crawl: the lantern hangs below it, clear of the floor.</summary>
+    private const float LanternHand = .58f;
 
-    internal static Pose PoseAt(float z, float crawlDistance, float bend, float crawl, bool torch, float recoil, float tuck) {
+    /// <summary>
+    /// The pose of a figure bent over or on hands and knees, by the ground it has covered.
+    /// On hands and knees its left hand holds a <paramref name="torch"/> under its face, or a <paramref name="lantern"/>
+    /// out in front, high enough that it hangs clear of the floor; otherwise that hand is on the floor too.
+    /// </summary>
+    internal static Pose PoseAt(float z, float crawlDistance, float bend, float crawl, bool torch, bool lantern, float recoil, float tuck) {
         var left = Step(z, WalkStride, 0, .105f);
         var right = Step(z, WalkStride, .5f, .105f);
         float bob = .017f * MathF.Cos(z / WalkStride * Mathf.Tau * 2);
@@ -29,6 +36,7 @@ internal static class CavePoses {
             var handR = Step(crawlDistance, CrawlStride, 0, .075f);
             var leftContact = torch
                 ? new Vector3(.18f + .045f * recoil, .17f - .018f * recoil, .27f + .30f * handL.X - .045f * recoil)
+                : lantern ? new Vector3(.2f, LanternHand, .47f)
                 : new Vector3(.176f, .054f + handL.Y, .52f + handL.X);
             pose = Support(pose, true, leftContact, crawl);
             pose = Support(pose, false, new Vector3(-.176f, .054f + handR.Y, .52f + handR.X), crawl);

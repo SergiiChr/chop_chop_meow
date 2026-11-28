@@ -1127,7 +1127,9 @@ Only the way from the entrance to the room, and on to the start of den 2's own c
 Where one passage crosses another without joining it, it passes over or under.
 Wherever you see open floor you can walk, and you step over small edges in the floor by yourself.
 An edge higher than your knee is a wall.
-You stop about an arm's length short of a wall.
+You stop about an arm's length short of a wall, and you walk only on a passage's floor, not on shelves of rock in its walls.
+No wall thinner than 2 m stands between two passages on one level: where they would come that close they run together, and a fork opens out until its corners are that thick.
+On hands and knees you hold a lantern out in front, clear of the floor.
 A wall between you and the camera is left out of view down to a low rim along the floor's edge, which shows where it stands.
 Where your passage runs under another, the one above is left out of view round you.
 Bent over, you carry a lantern out in front of you at the height of your chest.
@@ -1150,7 +1152,7 @@ The first burn says "Torch burns you in tight spaces" and opens a goal whose lan
 Click what you find to walk over and take it:
 
 - a diary beside a curled-up skeleton, at the end of a side passage;
-- a half burned page in the ashes of the old campfire. With the page taken it is a campfire like any other: click it to feed and light it;
+- a half burned page in the ashes of the old campfire. A click on the campfire takes the page first. With the page taken it is a campfire like any other: click it to feed and light it;
 - a steel pickaxe by loose bones in one dead end, and a torch by a skull in another.
 
 The passage toward the far side of the range ends at a blocked exit, and says so when you reach it.

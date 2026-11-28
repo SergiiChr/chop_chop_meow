@@ -2103,6 +2103,12 @@ A server takes a guest's place underground when a passage is there (`CaveMap.Spo
 guest's own window, so it cuts no rock for them.
 A body keeps `CaveMap.BodyRadius` from the rock, measured at the thigh and at the shoulder, so a hollow under an
 overhang does not take it in.
+Only a passage's own floor is walked on (`CaveGround.Floor`): rock that differs from it by more than the passages'
+rubble is a shelf in a wall.
+A step up and a step down are the same height, so a step can always be taken back.
+`CaveMap.Slide` pushes a step out of a wall in a few goes, since the cut rock does not tell distance exactly, and
+steps over a sliver of slightly tight floor thinner than a step, which the flat faces leave here and there.
+`CaveChecks` walks out from every fork and end by key presses and requires a way back from each spot reached.
 The ceiling over a player makes them stand, bend or crawl (`CaveStance`). Bent or crawling they move at
 `Caves.LowSpeed` and cannot sprint; where they can stand they move as they do outside.
 
@@ -2125,6 +2131,9 @@ game's own.
 `CaveRock` turns the smooth space round the passages into flat faces at two sizes, each cut back from the wall and
 never forward into where a player walks.
 Where one passage runs under another, `CaveMap` closes the rock over the lower one, so the upper one keeps its floor.
+`CaveMap.Rock` leaves out a wall thinner than `CaveMap.ThinWall` between two passages on one level, so they run
+together there and a fork opens out until its corners are that thick.
+Two passages that only carry on from one another, end to end, have no wall between them to leave out.
 `CaveMesher` meshes it in eight-metre squares on other threads while the game loads (`CaveView`).
 Each corner of a mesh carries the way the smooth rock faces there, its height over the walls' broken top edge and
 over its passage's floor, and that floor's height.
