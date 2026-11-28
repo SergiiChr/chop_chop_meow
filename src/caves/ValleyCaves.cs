@@ -25,6 +25,14 @@ internal static class ValleyCaves {
     public static Vector3 Diary { get; }
     /// <summary>The blocked end under the cliff on the far side of the range.</summary>
     public static Vector3 FarSide { get; }
+    /// <summary>The way back along the passage from the skeleton's end, and from the blocked end.</summary>
+    public static Vector2 DiaryBack { get; }
+    public static Vector2 FarSideBack { get; }
+    private static readonly Vector2[] deadEndBacks;
+    /// <summary>The way back along the passage from each of the ends that lead nowhere.</summary>
+    public static ReadOnlySpan<Vector2> DeadEndBacks => deadEndBacks;
+    /// <summary>Where the pile lies with its crumpled page, on open ground a few steps from X1.</summary>
+    public static readonly Vector2 Droppings = Terrain.Point(30.23f, -9.73f);
     private static readonly Vector3[] deadEnds;
     /// <summary>The ends of the two side passages that lead nowhere.</summary>
     public static ReadOnlySpan<Vector3> DeadEnds => deadEnds;
@@ -127,6 +135,18 @@ internal static class ValleyCaves {
         foreach (var room in rooms)
             tunnels.Add(new CaveTunnel(room.From, room.To, places[room.From], places[room.To], room.FromWidth, room.ToWidth, room.Ceiling));
         Map = new CaveMap(places.ToArray(), tunnels.ToArray());
+        DiaryBack = Back(diary);
+        FarSideBack = Back(far);
+        deadEndBacks = [Back(sideEnd), Back(upperEnd)];
+
+        Vector2 Back(int end) {
+            foreach (var tunnel in tunnels) {
+                if (tunnel.To != end) continue;
+                var bends = tunnel.Bends;
+                return Ground(bends[Math.Max(0, bends.Length - 5)].Floor - bends[^1].Floor).Normalized();
+            }
+            throw new ArgumentException("No passage ends at this place.", nameof(end));
+        }
 
         int Place(Vector3 at) { places.Add(at); return places.Count - 1; }
         int DenEnd(int den) {

@@ -62,6 +62,9 @@ public static class GatherRules {
         [ThingKind.LooseCoal] = new("coal", Shape: GatherShape.Loose),
         [ThingKind.IronChip] = new("iron_ore", Shape: GatherShape.Loose),
         [ThingKind.TinChip] = new("tin_ore", Shape: GatherShape.Loose),
+        // What the dead left in the caves.
+        [ThingKind.LostPickaxe] = new("steel_pick", Shape: GatherShape.Loose),
+        [ThingKind.LostTorch] = new(World.TorchItem, Shape: GatherShape.Loose),
         // A woodcutter with a shovel to hand digs up stumps too, while bushes are a job apart from raking leaves.
         [ThingKind.Stump] = new("wood", Needs: GroundHoles.Tool, Shape: GatherShape.Dug, ToolAction: GatherAction.DigUpThings),
         [ThingKind.Bush] = new("leaves", Needs: GroundHoles.Tool, Shape: GatherShape.Dug, Job: "bushes", ToolAction: GatherAction.DigUpThings),

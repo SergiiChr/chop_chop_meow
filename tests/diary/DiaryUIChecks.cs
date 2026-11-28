@@ -16,7 +16,6 @@ public partial class Game {
         await TestClean(CheckAPageInTheShallowsFloatsOnTheWater);
         await TestClean(CheckTheDiaryGoalCountsPagesAndOpensTheDiary);
         await TestClean(CheckAFindInAHeldGatherSaysNothingOfBeingBusy);
-        await TestClean(CheckTheCrumpledPageOffersYesAndNo);
         await TestClean(CheckTheLastDaysWritingFallsApartWithNoMarkupShowing);
     }
 
@@ -25,7 +24,7 @@ public partial class Game {
         Require(!hotbar.DiaryBadge.Visible, "The diary's badge must wait for the first find.");
         TurnUpFind(HostedMe, DiaryFind.Berries);
         await Until(() => findPrompt.Visible, "the pop-up of a page found in a bush", 3);
-        Require(HasLabel(findPrompt, "You see a piece of paper stuck in the bush.") && findPrompt.FindChildren("*", nameof(Button), true, false).Count(node => node is Button { Visible: true }) == 1,
+        Require(HasLabel(findPrompt, "You see a piece of paper stuck in the bush.") && findPrompt.FindChildren("*", nameof(Button), true, false).Count == 1,
             "The pop-up must say where the page was found and offer Take alone.");
         Require(!await PlayerWalks(), "A player with a find waiting must stay where they stand.");
         await KeyStroke(Key.Escape); await KeyStroke(Key.Escape);
@@ -49,7 +48,7 @@ public partial class Game {
         var missing = Named("diary_day_2")!;
         var found = Named("diary_day_40")!;
         Require(missing.Disabled && HasLabel(missing, "?"), "A day not found must show a question mark on its page and not open.");
-        Require(!found.Disabled && HasLabel(found, "10"), "A found day's page must show its place in the diary, day 40 being the tenth.");
+        Require(!found.Disabled && HasLabel(found, "9"), "A found day's page must show its place in the diary, day 40 being the ninth.");
         await Click(found);
         await Until(() => sheet.Visible && sheet.Day == 40, "a click on a found day's page opening it large", 3);
         since = sounds.Played;
@@ -119,30 +118,11 @@ public partial class Game {
         await CloseWithEsc();
         await KeyStroke(Key.Escape);
         await Click(FindButton(menu, "A success story")!);
-        Require(HasLabel(menu.GoalDetails, "Find all the diary pages.") && HasLabel(menu.GoalDetails, "4 of 12 pages found"),
+        Require(HasLabel(menu.GoalDetails, "Find all the diary pages.") && HasLabel(menu.GoalDetails, "4 of 11 pages found"),
             "The diary's goal must count the days the player found: 40, 36, 37 and 2.");
         await Click((Button)menu.GoalDetails.FindChild("goal_diary", true, false));
         Require(!menu.Visible && !menu.GoalDetails.Visible && panel.Page == Page.Diary, "The goal's diary must close the menu and open the diary, as its badge does.");
         await CloseWithEsc();
-    }
-
-    private async Task CheckTheCrumpledPageOffersYesAndNo() {
-        await CloseWithEsc();
-        TurnUpFind(HostedMe, DiaryFind.Droppings);
-        await Until(() => findPrompt.Visible, "the pop-up for the crumpled page", 3);
-        Require(HasLabel(findPrompt, "You find a pile of shit. There’s a crumpled piece of paper next to it. Pick it up?"),
-            "The pop-up must ask whether to take the crumpled page.");
-        Require(FindButton(findPrompt, "Yes") is { Visible: true }, "The pop-up must let the player answer Yes.");
-        await Click(FindButton(findPrompt, "No")!);
-        await Until(() => !findPrompt.Visible && HostedMe.DiaryFinding == DiaryFind.None, "No leaving the crumpled page there", 3);
-        Require(!sheet.Visible && !Diary.Has(HostedMe, 5), "No must close the pop-up without taking day 5.");
-        await Until(() => world.Me.DiaryFinding == DiaryFind.None, "the window seeing the page was left", 3);
-        TurnUpFind(HostedMe, DiaryFind.Droppings);
-        await Until(() => findPrompt.Visible, "the player finding the page again", 3);
-        await TakeFind(5);
-        Require(sheet.Reading == "Who knew that logs are so god damn heavy. My whole body is sore and the crates I manage to make look like shit. I'm surprised anyone wants to buy them.",
-            "Yes must open day 5 with its exact words.");
-        await KeyStroke(Key.Escape); await CloseWithEsc();
     }
 
     private async Task CheckTheLastDaysWritingFallsApartWithNoMarkupShowing() {

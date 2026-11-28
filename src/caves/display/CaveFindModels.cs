@@ -42,6 +42,30 @@ internal static class CaveFindModels {
         return root;
     }
 
+    /// <summary>The model of a thing found in or by the caves.</summary>
+    public static CaveFindProp Prop(ThingKind kind) {
+        var prop = new CaveFindProp();
+        switch (kind) {
+            case ThingKind.CrumpledPage:
+                prop.Body.AddChild(Build(CaveFindKind.Droppings));
+                prop.Page = Build(CaveFindKind.CrumpledPage);
+                prop.Page.Position = new Vector3(.25f, .012f, .13f);
+                break;
+            case ThingKind.CaveDiary: prop.Body.AddChild(Build(CaveFindKind.Diary)); break;
+            case ThingKind.CaveAshes:
+                prop.Hearth = Campfire();
+                prop.Body.AddChild(prop.Hearth.Root);
+                prop.Page = Build(CaveFindKind.BurnedPage);
+                prop.Page.Position = new Vector3(.30f, .08f, -.19f);
+                break;
+            case ThingKind.LostPickaxe: prop.Body.AddChild(Build(CaveFindKind.Pickaxe)); break;
+            case ThingKind.LostTorch: prop.Body.AddChild(Build(CaveFindKind.Torch)); break;
+            default: throw new ArgumentOutOfRangeException(nameof(kind));
+        }
+        if (prop.Page != null) prop.Body.AddChild(prop.Page);
+        return prop;
+    }
+
     /// <summary>The existing fire pit, with flame and light ready for when the cave campfire is relit.</summary>
     public static CampfireProp Campfire() {
         var fire = (CampfireProp)WorldModels.Build(new Thing { Kind = ThingKind.Campfire });

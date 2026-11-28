@@ -189,16 +189,16 @@ internal sealed class CaveMap {
     /// <summary>Where a step from a point on the floor ends, sliding along the walls, with the floor there.</summary>
     public Vector2 Slide(Vector2 from, float height, Vector2 step, out CaveSpot spot) {
         var to = from + step;
-        if (!Nearest(to, height, out spot, out var middle, out float room)) {
-            Nearest(from, height, out spot, out _, out _);
-            return from;
+        if (Nearest(to, height, out spot, out var middle, out float room)) {
+            if (room >= 0) return to;
+            // Outside every wall: back to the nearest one, which slides the step along it.
+            var beyond = to - middle;
+            float distance = beyond.Length();
+            var held = distance > 1e-5f ? middle + beyond * ((distance + room - .002f) / distance) : middle;
+            if (Nearest(held, height, out spot, out _, out room) && room >= -.01f) return held;
         }
-        if (room >= 0) return to;
-        // Outside every wall: back to the nearest one, which slides the step along it.
-        var out_ = to - middle;
-        float distance = out_.Length();
-        var held = middle + out_ * ((distance + room - .001f) / distance);
-        return Nearest(held, height, out spot, out _, out room) && room >= 0 ? held : from;
+        Nearest(from, height, out spot, out _, out _);
+        return from;
     }
 
     /// <summary>Metres along the passages between two places, by the shortest way.</summary>

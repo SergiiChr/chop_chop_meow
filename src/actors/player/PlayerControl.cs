@@ -116,15 +116,24 @@ public sealed class PlayerControl {
     private float caveTurn;
 
     /// <summary>Underground with the camera behind the player: A and D turn them, W and S walk them forward and back.</summary>
-    private void SteerCave(float dt) {
+    private void SteerCave(bool right, float dt) {
         float turn = Held(Key.D, Key.Right) - Held(Key.A, Key.Left), ahead = Held(Key.W, Key.Up) - Held(Key.S, Key.Down);
         caveTurn = Mathf.MoveToward(caveTurn, turn * CaveTurnRate, CaveTurnPickup * dt);
         momentum = default;
         world.Me.Sprinting = world.Me.Braking = false;
         view.Gathering = false; view.GatheringTarget = null;
         world.Me.Selected = hotbar.ActiveItem() ?? "";
-        if (world.Occupied) return;
         var heading = world.Caves.Heading.Rotated(caveTurn * dt);
+        // With no key held, a click on something to pick up walks the player to it, as it does outside.
+        bool steering = turn != 0 || ahead != 0;
+        var toward = Gather(steering ? heading : Vector2.Zero, right, dt);
+        if (world.Occupied) return;
+        if (!steering && toward != Vector2.Zero) {
+            world.Caves.Face(toward);
+            world.MovePlayer(toward * (dt * world.PlayerSpeed));
+            walked = toward;
+            return;
+        }
         world.Caves.Face(heading);
         if (ahead != 0) world.MovePlayer(heading * (ahead * dt * world.PlayerSpeed));
         walked = heading;
@@ -143,8 +152,8 @@ public sealed class PlayerControl {
             view.Gathering = false; view.GatheringTarget = null;
             return;
         }
-        if (view.TurnsWithPlayer) { SteerCave(dt); return; }
         bool right = Input.IsMouseButtonPressed(MouseButton.Right);
+        if (view.TurnsWithPlayer) { SteerCave(right, dt); return; }
         var direction = cabinApproach.Active ? cabinApproach.Direction()
             : interactionApproach.Direction(world.Door == Doorway.None ? HeldDirection() : Vector2.Zero, panel.Selection.Thing);
         direction = Gather(direction, right, dt);
@@ -326,11 +335,13 @@ public sealed class PlayerControl {
 
     /// <summary>Space works a pump or bellows, or swings with the current aim.</summary>
     public void Swing() {
+        // In a crawl with a den's wolf on them, the player kicks.
+        if (world.CaveDens.Hunt?.Stage is CaveDenStage.Chase or CaveDenStage.Bite or CaveDenStage.Pull) { world.CaveDens.Kick(); return; }
         var station = world.Find(panel.Selection.Thing);
         if (station is { Kind: ThingKind.Pump or ThingKind.Reinforced }) UsePump(station);
         else if (GlassBlowing.PumpAtPlayer(world) is Thing glass) world.Pump(glass);
         else {
-            var aim = view.FirstPerson ? view.FirstPersonForward : HeldDirection();
+            var aim = view.FirstPerson ? view.FirstPersonForward : view.TurnsWithPlayer ? world.Caves.Heading : HeldDirection();
             world.Attack(aim == Vector2.Zero ? walked : aim, hotbar.ActiveWeapon());
         }
     }

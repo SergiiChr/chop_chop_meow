@@ -47,8 +47,8 @@ internal sealed class CaveGait {
         return ChopChopMeow.Pose.Lerp(holding, pose, crawl);
     }
 
-    /// <summary>What the pose alone cannot place: a torch held under the face in a crawl.</summary>
-    public void Finish(ActorRig rig, bool torch, float flinch) {
-        if (crawl > 0) CavePoses.ShowExtras(rig, crawl, torch, flinch, 0);
+    /// <summary>What the pose alone cannot place: a torch held under the face in a crawl, and a leg kicking back at a wolf, <paramref name="kick"/> from 0 to 1 of the way out.</summary>
+    public void Finish(ActorRig rig, bool torch, float flinch, float kick) {
+        if (crawl > 0 || kick > 0) CavePoses.ShowExtras(rig, crawl, torch, flinch, kick);
     }
 }

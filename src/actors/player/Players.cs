@@ -186,6 +186,7 @@ public sealed partial class World {
             case Verb.Settle: if (w != null) SettleDebt(w); break;
             case Verb.TakePage: Diary.Take(); break;
             case Verb.LeavePage: Diary.Leave(); break;
+            case Verb.CaveKick: CaveDens.Kick(); break;
             case Verb.ReadDiary: Diary.Read(c.Count); break;
         }
         if (t == null) return;

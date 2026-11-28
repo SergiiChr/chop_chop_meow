@@ -14,8 +14,10 @@ public sealed class Caves(World world) {
     private const float EnterAt = .25f, LeaveAt = .35f;
     /// <summary>Metres in front of X1 at which a player on the surface starts to duck.</summary>
     private const float Duck = 1.1f;
+    /// <summary>Metres from a wolf in a crawl that a player cannot come nearer than.</summary>
+    private const float WolfFills = 1;
     /// <summary>Metres a second on hands and knees, and bent over; standing, a player walks.</summary>
-    public const float CrawlSpeed = .62f, BentSpeed = 1.45f;
+    public const float CrawlSpeed = .8f, BentSpeed = 1.45f;
 
     private static CaveMap Map => ValleyCaves.Map;
 
@@ -70,6 +72,7 @@ public sealed class Caves(World world) {
         var person = world.S.Actor;
         if (Spot is not { } spot || world.Dead) return;
         person.CaveBurnAge = Math.Min(1, person.CaveBurnAge + dt);
+        world.CaveDens.Tick(dt, spot);
         bool atEnd = ValleyCaves.Ground(ValleyCaves.FarSide).DistanceTo(world.Player) <= FarEndReach;
         if (atEnd && !person.CaveFarMessage) world.Say(FarEndMessage);
         person.CaveFarMessage = atEnd;
@@ -77,6 +80,32 @@ public sealed class Caves(World world) {
         person.CaveBurnAge = 0;
         if (person.CaveBurns++ == 0) world.Say(FirstBurnMessage);
         person.Health = Math.Max(0, person.Health - CaveTorchHeat.Hit);
+    }
+
+    /// <summary>Whether the campfire in the cave's room burns.</summary>
+    public bool FireLit => world.S.CaveFireUntil > world.Time;
+
+    /// <summary>Lays what a new world's caves hold: the pile outside, the diary by the skeleton, the cold campfire and what the dead left.</summary>
+    internal void Furnish() {
+        world.Add(ThingKind.CrumpledPage, ValleyCaves.Droppings, 1);
+        Lay(ThingKind.CaveDiary, ValleyCaves.Diary, ValleyCaves.DiaryBack, 1, .34f);
+        Lay(ThingKind.CaveAshes, ValleyCaves.Campfire, Vector2.Zero, 0, 0);
+        Lay(ThingKind.LostPickaxe, ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0], .9f, -.3f);
+        Lay(ThingKind.LostTorch, ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1], .8f, .25f);
+    }
+
+    /// <summary>Lays a thing on the cave floor, <paramref name="along"/> metres back from a passage's end and <paramref name="aside"/> to its side.</summary>
+    private void Lay(ThingKind kind, Vector3 end, Vector2 back, float along, float aside) {
+        var thing = world.Add(kind, ValleyCaves.Ground(end) + back * along + back.Orthogonal() * aside, 1);
+        thing.CaveFloor = end.Y;
+    }
+
+    /// <summary>The acting player puts wood on the cave's campfire, which lights it or keeps it burning longer.</summary>
+    internal void FeedFire() {
+        if (world.S.Backpack.Remove(World.CampfireFuel, 1) == 0) { world.Say("You need wood to feed the fire."); return; }
+        if (!FireLit) world.Play("start_fire", world.Player);
+        world.S.CaveFireUntil = Math.Max(world.Time, world.S.CaveFireUntil) + world.Data.CampfireSeconds;
+        world.Say($"Campfire fed: +{world.Data.CampfireHours:0} hours of light.");
     }
 
     /// <summary>Takes a player walking on the surface underground when a step carries them into X1.</summary>
@@ -92,8 +121,11 @@ public sealed class Caves(World world) {
     /// <summary>Moves the acting player along the cave floor, sliding on its walls, and up to the surface when they walk out of X1.</summary>
     internal void Move(Vector2 step) {
         var person = world.S.Actor;
-        if (person.CaveFloor is not float floor) return;
+        if (person.CaveFloor is not float floor || person.CaveHunt is { Held: true }) return;
         var to = Map.Slide(world.Player, floor, step, out var spot);
+        // A wolf in a crawl fills it: there is no way past, only back.
+        if (person.CaveHunt is { WolfOut: true, Stage: not CaveDenStage.Standing } hunt && to.DistanceTo(hunt.Wolf) < WolfFills
+            && to.DistanceTo(hunt.Wolf) < world.Player.DistanceTo(hunt.Wolf)) return;
         world.Player = to;
         person.CaveFloor = spot.Floor;
         if (Depth(to) < -LeaveAt && world.CanStand(to)) Leave(person);
@@ -110,6 +142,7 @@ public sealed class Caves(World world) {
         person.CaveYaw = 0;
         person.CaveHeat = default;
         person.CaveFarMessage = false;
+        person.CaveHunt = null;
         person.CaveBurnAge = 1;
     }
 
@@ -124,7 +157,7 @@ public sealed class Caves(World world) {
     internal bool MoveGuest(Vector2 at, float? floor, float yaw) {
         var person = world.S.Actor;
         if (person.CaveFloor == null && floor == null) return false;
-        if (world.Occupied || !float.IsFinite(yaw)) return true;
+        if (world.Occupied || person.CaveHunt is { Held: true } || !float.IsFinite(yaw)) return true;
         if (floor is float height) {
             // In from the surface only through the mouth, and never further than a few steps at once.
             bool reachable = person.CaveFloor != null ? world.Player.DistanceTo(at) <= Net.MaxStep : Depth(world.Player) > -3 && Math.Abs(Aside(world.Player)) < 3;

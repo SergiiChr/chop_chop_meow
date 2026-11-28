@@ -109,7 +109,9 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 _ => ValleyCaves.Map.Places[int.Parse(start)],
             };
             world.Me.CaveFloor = at.Y;
-            world.Player = ValleyCaves.Ground(at);
+            // A step aside from the campfire in the middle of the room.
+            world.Player = ValleyCaves.Ground(at) + (start == "room" ? new Vector2(1.6f, .8f) : Vector2.Zero);
+            if (Launch.Value("--cave-facing") is string degrees) world.Me.CaveYaw = Mathf.DegToRad(float.Parse(degrees));
         }
         view.CaveReviewLight = Launch.Has("--cave-lit");
         if (Launch.Value("--cave-camera") is string camera) view.CaveCameraTurns = camera == "turns";

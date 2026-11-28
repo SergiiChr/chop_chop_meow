@@ -32,6 +32,11 @@ internal sealed partial class CaveView : Node3D {
     }
 
     public override void _Ready() {
+        // What is left of those who never got out: at the skeleton's end, the two dead ends and the blocked exit.
+        Remains(CaveRemains.CurledSkeleton, ValleyCaves.Diary, ValleyCaves.DiaryBack, .35f, -.3f);
+        Remains(CaveRemains.Bones, ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0], .25f, .2f);
+        Remains(CaveRemains.Skull, ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1], .2f, -.2f);
+        Remains(CaveRemains.Skeleton, ValleyCaves.FarSide, ValleyCaves.FarSideBack, .9f, .3f);
         var map = ValleyCaves.Map;
         var squares = CaveMesher.Squares(map);
         clock = Stopwatch.StartNew();
@@ -51,6 +56,14 @@ internal sealed partial class CaveView : Node3D {
             GD.Print($"CAVES: {pieces.Count} meshes, {triangles} triangles in {clock.Elapsed.TotalSeconds:0.0}s");
             clock = null;
         }
+    }
+
+    private void Remains(CaveRemains remains, Vector3 end, Vector2 back, float along, float aside) {
+        var model = WorldModels.BuildCaveRemains(remains);
+        var ground = ValleyCaves.Ground(end) + back * along + back.Orthogonal() * aside;
+        model.Position = new Vector3(ground.X, end.Y, ground.Y);
+        model.Rotation = new Vector3(0, Mathf.Atan2(back.X, back.Y), 0);
+        AddChild(model);
     }
 
     private void Add(CaveMesher.Piece piece) {
