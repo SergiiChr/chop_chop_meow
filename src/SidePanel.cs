@@ -11,8 +11,8 @@ public sealed class PageMemory {
     public bool PackPicking;
     /// <summary>The recipe groups the player has closed, on every recipe board.</summary>
     public readonly HashSet<RecipeGroup> ClosedGroups = new();
-    /// <summary>Whether the trading post shows hiring rather than shipping, and whether its price sheet is open.</summary>
-    public bool Hiring, SheetOpen = true;
+    /// <summary>Whether the trading post shows hiring rather than shipping.</summary>
+    public bool Hiring;
     /// <summary>The number of the packed crate opened from the backpack, or 0 for an empty crate.</summary>
     public int CarriedCrate;
     /// <summary>The backpack cell of the open steel barrel.</summary>
@@ -78,10 +78,13 @@ public partial class SidePanel : MovableWindow {
     /// <summary>The price rows' scroll area, sized like the panel's to the room there is.</summary>
     private ScrollContainer? sheetScroll;
     private Control? sheetRows;
+    private (int Offset, float Height) sheetPlace;
     // The board's height apart from its scroll area, or null to measure it as it is.
     private float? sheetRest;
     // Whether the board's list hides the backpack drawer and reaches down where it was.
     private bool sheetHidesDrawer;
+    /// <summary>Whether the player showed the backpack with Tab over a list that hides it, so the list makes room above it instead.</summary>
+    private bool listGaveWay;
     /// <summary>The open page's own long list and what it holds, which <see cref="Fit"/> sizes to the room the rest of the page leaves.</summary>
     private ScrollContainer? pageScroll;
     private Control? pageRows;
@@ -96,14 +99,13 @@ public partial class SidePanel : MovableWindow {
     private PagePanel? page;
 
     public BackpackDrawer Bag { get; }
-    /// <summary>A small window of its own beside the panel and level with its top, which a page fills through <see cref="ShowAside"/>; it follows the panel.</summary>
-    public PanelContainer Aside { get; }
-    private readonly VBoxContainer asideContent;
-    private bool asideShown;
+    /// <summary>The Tools window beside the panel, level with the top of the page under its title, which a page fills through <see cref="ShowTools"/>; it follows the panel.</summary>
+    public ToolsWindow ToolsWindow { get; }
+    private bool toolsShown;
     /// <summary>Room right of and below a page for the pills that sit on its slots' corners.</summary>
     public const int PillRoom = 8;
-    /// <summary>The gap between the panel and the window beside it.</summary>
-    private const float AsideGap = 12;
+    /// <summary>The gap between the panel and the Tools window.</summary>
+    private const float ToolsGap = 12;
     /// <summary>The player's control of the world, which also needs this panel, so the game sets it once both exist.</summary>
     public PlayerControl Player { get; set; } = null!;
     /// <summary>The recipe map, which also needs this panel, so the game sets it once both exist.</summary>
@@ -130,8 +132,7 @@ public partial class SidePanel : MovableWindow {
         GrowHorizontal = GrowDirection.Begin;
         Bag = new BackpackDrawer(kit, this);
         AddChild(DoorKey);
-        Aside = new PanelContainer { Name = "aside", Visible = false }; Aside.AddThemeStyleboxOverride("panel", Style.Board);
-        asideContent = new VBoxContainer(); asideContent.AddThemeConstantOverride("separation", 12); Aside.AddChild(asideContent);
+        ToolsWindow = new ToolsWindow();
         var frame = new HBoxContainer(); frame.AddThemeConstantOverride("separation", 20); AddChild(frame);
         // Boxes on the panel pass a press on their own surface on, so it moves the panel.
         board = new PanelContainer { Visible = false, SizeFlagsVertical = SizeFlags.ShrinkBegin, MouseFilter = MouseFilterEnum.Pass }; frame.AddChild(board);
@@ -154,27 +155,30 @@ public partial class SidePanel : MovableWindow {
         shownInspect = Selection;
         Visible = true; view.PanelOpen = true;
         if (same && page is { Current: true }) { page.Redraw(); return; }
-        // A different page or building leaves the backpack drawer's close button behind, and opens both windows where they open first.
-        if (!same) { Bag.Dismissed = false; ResetPlace(); Bag.ResetPlace(); }
+        // A different page or building opens both windows where they open first, and its Tools window rolled up.
+        if (!same) { ResetPlace(); Bag.ResetPlace(); ToolsWindow.RollUp(); listGaveWay = false; }
         Page = name; pageOffset = 0; pageHeight = 0;
         foreach (var child in content.GetChildren()) { content.RemoveChild(child); child.QueueFree(); }
         ClearFrame();
         page = Pages[(int)name].Make(tools, Selection);
+        // A new page that opens the backpack does so before it builds, so it builds the drawer showing.
+        if (!same && page.OpensBackpack) Bag.Opened = true;
         content.AddChild(page);
-        if (!asideShown) Aside.Visible = false;
+        if (!toolsShown) ToolsWindow.Visible = false;
         page.Refresh(); Bag.Refresh();
     }
 
-    /// <summary>Empties what a page fills around its body: the header, the side board and the backpack drawer.</summary>
-    public void ClearFrame() {
+    /// <summary>Empties what a page fills around its body. A redraw keeps the side board's place in its list.</summary>
+    public void ClearFrame(bool redrawing = false) {
+        sheetPlace = redrawing && sheetScroll != null ? (sheetScroll.ScrollVertical, sheetScroll.CustomMinimumSize.Y) : default;
         while (heading.GetChildCount() > 3) { var extra = heading.GetChild(2); heading.RemoveChild(extra); extra.QueueFree(); }
         HeadingIcon.Texture = null; HeadingIcon.Visible = false; HeadingIcon.TooltipText = ""; HeadingIcon.SelfModulate = Colors.White;
         HeadingTitle.Text = Pages[(int)Page].Title;
         foreach (var child in sheet.GetChildren()) { sheet.RemoveChild(child); child.QueueFree(); }
         board.Visible = false; sheet.Visible = false; sheetScroll = null; pageScroll = null;
-        // The window beside the panel stays up while a page that fills it draws again; Fit hides it once no page does.
-        foreach (var child in asideContent.GetChildren()) { asideContent.RemoveChild(child); child.QueueFree(); }
-        asideShown = false;
+        // The Tools window stays up while a page that fills it draws again; Fit hides it once no page does.
+        ToolsWindow.Clear();
+        toolsShown = false;
         OffsetLeft = LeftEdge; scroll.ScrollVertical = 0;
         Bag.Clear();
     }
@@ -186,12 +190,22 @@ public partial class SidePanel : MovableWindow {
     public bool Shows(PagePanel shown) => page == shown;
 
     /// <summary>Leaves only the backpack drawer on screen, so the camera keeps the player centred.</summary>
-    public void DrawerOnly() { Visible = false; Aside.Visible = false; view.PanelOpen = false; }
+    public void DrawerOnly() { Visible = false; ToolsWindow.Visible = false; view.PanelOpen = false; }
+
+    /// <summary>
+    /// Shows or hides the backpack under the open page and keeps the page, as the player sees it: a list that hid it makes room for it.
+    /// With no page open it opens or closes the backpack's own page.
+    /// </summary>
+    public void ToggleBackpack() {
+        if (!Visible) { Toggle(Page.Backpack); return; }
+        if (Bag.Visible) { Bag.Opened = false; return; }
+        listGaveWay = true; Bag.Crowded = false; Bag.Opened = true;
+    }
 
     /// <summary>Opens a page, or closes it if it is the one showing.</summary>
     public void Toggle(Page name) { if (Page == name) Close(); else Open(name); }
 
-    public void Close() { cursor.Release(); Visible = false; Bag.Visible = false; Aside.Visible = false; view.PanelOpen = false; Page = Page.None; page = null; }
+    public void Close() { cursor.Release(); Visible = false; Bag.Opened = false; ToolsWindow.Visible = false; view.PanelOpen = false; Page = Page.None; page = null; }
 
     /// <summary>Whether the open page shows something that has gone, and so closes or gives way on the next refresh.</summary>
     public bool SubjectGone => page is { Current: false };
@@ -294,41 +308,58 @@ public partial class SidePanel : MovableWindow {
 
     /// <summary>Hands over the board's long list, so <see cref="Fit"/> sizes its scroll area to the room left; without <paramref name="rest"/> the rest of the board is measured.</summary>
     /// <param name="hidesDrawer">Hides the backpack drawer while the list shows, so the board reaches down to the hotbar, for a list picked from by click.</param>
-    public void ShowSheetRows(ScrollContainer scrollArea, Control rows, float? rest = null, bool hidesDrawer = false) { sheetScroll = scrollArea; sheetRows = rows; sheetRest = rest; sheetHidesDrawer = hidesDrawer; }
+    public void ShowSheetRows(ScrollContainer scrollArea, Control rows, float? rest = null, bool hidesDrawer = false) {
+        sheetScroll = scrollArea; sheetRows = rows; sheetRest = rest; sheetHidesDrawer = hidesDrawer;
+        scrollArea.CustomMinimumSize = new Vector2(0, sheetPlace.Height);
+        RestoreScroll(scrollArea, sheetPlace.Offset);
+    }
 
-    /// <summary>Shows the window beside the panel and gives the column a page fills it with.</summary>
-    public VBoxContainer ShowAside(float width) {
-        asideShown = true; asideContent.CustomMinimumSize = new Vector2(width, 0);
-        return asideContent;
+    /// <summary>Shows the Tools window and gives the column a page fills it with.</summary>
+    public VBoxContainer ShowTools(float width) {
+        toolsShown = true; ToolsWindow.Content.CustomMinimumSize = new Vector2(width, 0);
+        return ToolsWindow.Content;
     }
 
     /// <summary>
     /// Hands over the page's own long list, such as a recipe board's, so <see cref="Fit"/> lets it scroll in the room the rest of the page leaves rather than push that out of view.
-    /// A list handed over when the page draws again takes the height of the one before it at once, and its place a frame later, once its rows have their size; it is hidden until then.
+    /// A list handed over when the page draws again takes the height of the one before it at once, and its place once its rows have their size; it is hidden until then.
     /// </summary>
-    public async void ShowPageRows(ScrollContainer scrollArea, Control rows) {
+    public void ShowPageRows(ScrollContainer scrollArea, Control rows) {
         pageScroll = scrollArea; pageRows = rows;
-        int offset = pageOffset;
         scrollArea.CustomMinimumSize = new Vector2(0, pageHeight);
+        RestoreScroll(scrollArea, pageOffset);
         scrollArea.GetVScrollBar().ValueChanged += at => pageOffset = (int)at;
+    }
+
+    private async void RestoreScroll(ScrollContainer scrollArea, int offset) {
         if (offset == 0) return;
-        // Until its rows have their size the list cannot scroll, so it stays out of sight rather than show from the top for a frame.
+        // Until its rows and the room around them have their size the list cannot scroll that far, so it stays out of sight
+        // for those few frames rather than show from the top.
         scrollArea.Modulate = Colors.Transparent;
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        if (!IsInstanceValid(scrollArea)) return;
+        var bar = scrollArea.GetVScrollBar();
+        for (int frame = 0; frame < RestoreFrames; frame++) {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (!IsInstanceValid(scrollArea)) return;
+            if (bar.MaxValue - bar.Page >= offset) break;
+        }
         scrollArea.ScrollVertical = offset; scrollArea.Modulate = Colors.White;
     }
+
+    /// <summary>The most frames a list redrawn with its place kept waits for its size before it scrolls back there.</summary>
+    private const int RestoreFrames = 10;
 
     /// <summary>Sizes the panel's scroll area to what it shows, up to the room between the clock and the hotbar.</summary>
     public void Fit() {
         if (!Visible) return;
-        Aside.Visible = asideShown;
-        if (asideShown) {
-            if (Aside.Size != Aside.GetCombinedMinimumSize()) Aside.ResetSize();
-            // Left of the panel, or right of it where the panel stands too near the screen's left edge.
-            float left = Position.X - Aside.Size.X - AsideGap;
-            var at = new Vector2(left >= 0 ? left : Position.X + Size.X + AsideGap, Position.Y);
-            if (Aside.Position != at) Aside.Position = at;
+        ToolsWindow.Visible = toolsShown;
+        if (toolsShown) {
+            ToolsWindow.Fit();
+            // Left of the panel, or right of it where the panel stands too near the screen's left edge for it unrolled, so it keeps its side while it unrolls.
+            bool fitsLeft = Position.X - ToolsWindow.UnrolledWidth - ToolsGap >= 0;
+            // Its top is level with the page's under the title, but no lower than keeps it clear of the hotbar.
+            float top = Math.Max(0, Math.Min(Position.Y + scroll.GlobalPosition.Y - GlobalPosition.Y, ui.Size.Y - BackpackDrawer.Bottom - ToolsWindow.Size.Y));
+            var at = new Vector2(fitsLeft ? Position.X - ToolsWindow.Size.X - ToolsGap : Position.X + Size.X + ToolsGap, top);
+            if (ToolsWindow.Position != at) ToolsWindow.Position = at;
         }
         float room = Math.Max(160, ui.Size.Y - Position.Y - 120);
         if (pageScroll != null) {
@@ -337,10 +368,11 @@ public partial class SidePanel : MovableWindow {
             if (Math.Abs(pageScroll.CustomMinimumSize.Y - pageHeight) > .5f) pageScroll.CustomMinimumSize = new Vector2(0, pageHeight);
         }
         float want = Math.Min(inset.GetCombinedMinimumSize().Y, room);
+        bool listHidesDrawer = sheet.Visible && sheetScroll != null && sheetHidesDrawer;
+        if (!listHidesDrawer) listGaveWay = false;
+        Bag.Crowded = listHidesDrawer && !listGaveWay;
         if (sheet.Visible && sheetScroll != null) {
             // The board reaches further left than the panel, over the backpack drawer, so it stops above the drawer.
-            // The page shows the drawer after the list is handed over, so the list hides it here.
-            if (sheetHidesDrawer && Bag.Visible) Bag.Visible = false;
             float clear = Bag.Visible && Bag.Position.Y > Position.Y ? Bag.Position.Y - Position.Y - 40 : room;
             float rest = sheetRest ?? sheet.GetCombinedMinimumSize().Y - sheetScroll.CustomMinimumSize.Y + 60;
             float rows = Math.Max(60, Math.Min(sheetRows!.GetCombinedMinimumSize().Y, Math.Min(room, clear) - rest));

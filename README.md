@@ -57,8 +57,10 @@ Play accepts Godot arguments after `--`:
 | --- | --- |
 | `--showcase` | Load a populated review fixture instead of a fresh game |
 | `--showcase --wolves` | Add a night ambush to that fixture |
+| `--showcase --food-effects` | Show all four food effects under the needs plate, with second laps on health and hunger |
 | `--showcase --lunch` | Show the crew at lunch with the worker overview open |
 | `--showcase --idle` | Show the crew with their jobs taken off, sitting at a campfire that has no wood and burns while they sit |
+| `--showcase --campfire-music trio` | Show idle workers playing guitar, harmonica and drum at the same campfire, with a listener. Use `guitar`, `guitar-perch`, `harmonica` or `drum` to see one worker get ready to play alone. Add `--campfire-visit` to include the worker's wait before the first solo |
 | `--showcase --tools` | Show the camp's tool station; `--panel` opens its page, and `--filters` opens its filter window too |
 | `--showcase --strike` | Show the unpaid crew holding protest signs |
 | `--showcase --goal-popup` | Reach the bench in the default fixture, with no goods sold yet, so **A start** pops up as completed and then **Road to riches** as new |
@@ -192,7 +194,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Hold right mouse button on open ground with a shovel selected | Walk over and dig a planting hole or gather sand |
 | Left mouse button | Select a resource, building, crate or worker, or place a selected building. Put a held stack into the storage clicked, or let go of it anywhere else. On a piece of paper, walk over and pick it up |
 | B | Open building plans, and the remove selector that takes buildings down |
-| Tab | Open or close the backpack |
+| Tab | Open or close the backpack. With a page open, show or hide it under that page |
 | C / V during placement | Turn a building, crate, barrel or pipe 90° |
 | C outside placement | Open crafting |
 | LMB / RMB while placing steel pipes | Lay a pipe / take up the pipe under the pointer |
@@ -241,6 +243,10 @@ Click a target to open its panel.
 
 Health, hunger and thirst are three upright vials in the top-left corner with a heart, a stomach and a droplet under them.
 Each empties as its level falls and turns red at 25% or less.
+Bonus health continues the health bar in a brighter color. Only the part past 100% wraps to the bottom for a second lap.
+Hunger over 100% also wraps to a brighter second lap.
+Active food effects appear as colored round badges to the right of the Layer switch, below the status bar.
+Hover an effect to see what it does and how long it has left.
 
 Beside them the bank shows the coins in the trading post's wage slot, which has no limit, and the wages due each day, in red when they exceed the bank.
 Under the wages it shows the coins sales brought in since dawn, green once they are above a day's wages and red until then.
@@ -258,8 +264,8 @@ With a side panel open they keep to the space left of it.
 
 ### Bottom bar and hotbar
 
-The bottom bar holds round badges for building, the backpack, crafting, the recipe map and the crew next to the hotbar.
-Once you find part of the diary, a diary badge is stamped into the row after the crew's ([Diary](#diary)).
+Rounded-square badges for Build, Backpack, Crafting, Recipe map and Crew sit next to the hotbar.
+Once you find part of the diary, the Diary badge is stamped into the row after Crew ([Diary](#diary)).
 
 Put a held stack or a plan from the building plans on a hotbar slot to assign it.
 A stack put on a slot binds that exact backpack stack to it, which then has the selected hotbar slot's rim in the backpack.
@@ -311,7 +317,18 @@ Their page then says "Carrying a barrel" or "Carrying a packed crate" above thei
 - Click over open ground to place a held crate, barrel or building plan.
   Moving back over the interface returns it to the cursor.
 - A press on one slot let go of anywhere else, such as over another slot, does nothing.
-- Drag an empty spot on the side panel or the backpack drawer to move it. Both open in their usual spots for each new page or building.
+- Drag an empty spot on the side panel or the backpack drawer to move it. Both go back to their usual spots for each new page or building.
+- The backpack shows under any page while you have it open. Opening a page, such as a building, a worker or the
+  crafting menu, leaves it open or closed, as it was.
+  Storage opens it: chests, placed crates, barrels, piles, the tool station, the recovery box, and a crate or barrel
+  opened from the backpack.
+  With a page open, Tab shows or hides the backpack under it, and the page stays.
+  A storage's item list hides the backpack to make room. Tab shows it again, and the list gets shorter.
+- A building's tool slots, roof barrel and Plumbing slot sit in the Tools window left of its page.
+  It opens rolled up below the page's title, as a roll with an arrow and "Tools" written up its side.
+  A click on the roll unrolls the window until it lies flat, keeping the arrow and the word on its left edge, and
+  another click rolls it back up.
+  Each building opens it rolled up.
 - Double-click to eat, drink one liter, light a torch, open a crate or barrel, or select a tool in its hotbar slot or directly in hand.
   A single click on a backpack slot waits 200 ms for a second one before it picks the stack up.
 - Raw food such as raw meat or wheat says it needs cooking first. What each food restores is set per item in `src/world/model/GameTables.cs`.
@@ -336,7 +353,7 @@ Hovering a card shows what the recipe requires, how long it takes, what its prod
 | in your backpack (yellow) | The station's slot is empty and you carry the tool: you can work the recipe, a worker cannot |
 | not available (red) | Neither slotted nor carried; a tool made by hand with no tool, such as the stone chisel, says what it takes |
 
-A station's tool slots sit in a small window of their own left of its page, "Available tools", each with the tool it holds.
+A station's tool slots sit in the Tools window left of its page, "Available tools", each with the tool it holds.
 
 | Input on a card | At a station | In the crafting menu |
 | --- | --- | --- |
@@ -423,6 +440,13 @@ A worker can hold several jobs, at one place or several, and a new job goes to t
 The list is in order: they do the first job that can be done, and after each round of it they read the list from the top again.
 A round is a delivery, a crafted batch, a crate packed full, a furnace batch at the bellows, a piece mined or a harvest.
 With no job that can be done, a worker sits at the nearest campfire they can reach, as at lunch: six to a fire, the rest on the ground nearby in groups of up to three.
+Each time an idle worker takes a seat at the fire, they have a 25% chance of bringing a guitar, harmonica or drum.
+The choice is even among instruments not already there. If the fire already has all three, the worker sits without one.
+With fewer than all three instruments, each musician plays a short sound, then waits two to three seconds after it has finished before the next.
+These sounds play a little above the music volume, and guitar strums a good deal louder.
+When all three instruments are at the same fire, one worker on each instrument plays a song and the other idle workers seated there nod to the beat.
+The group plays one song, then each musician goes back to playing short sounds now and then, with no second song until the trio breaks up.
+Workers sitting for lunch do not play or nod.
 A worker who could not reach a fire's seats tries again once a building goes up or comes down.
 With no campfire they wait at the nearest trading post, or in the clearing without one.
 Their status says what their first job lacks.
@@ -434,7 +458,7 @@ The crew button opens an overview with each worker's daily pay and the total abo
 
 ### Taking buildings down
 
-The building plans (B) end with a red cross: click it for the remove selector.
+The building plans (B) end with a red trash can. Click it for the remove selector.
 A plan held on the cursor is let go of by that click.
 With it, the building under the mouse turns red when it is within reach, 15 metres, and a click takes it down at once,
 without asking.
@@ -451,7 +475,7 @@ A cabin someone is in, or a trading post with a cart out, stays up until they co
 A full stomach lasts one in-game day and a full water gauge lasts one day; a day lasts 14 minutes.
 Raw meat cannot be eaten.
 Your refillable bottle holds three liters, each restoring one third of the water gauge.
-Put a steel barrel into the Roof barrel window to the left of the cabin page to mount it on the roof.
+Put a steel barrel into the Roof barrel slot in the Tools window to the left of the cabin page to mount it on the roof.
 At bedtime, the barrel serves everyone's thirst first and fills bottles second, both in the order they entered.
 When players wake, any water left in the barrel goes to their thirst in the same order.
 Taking down a cabin returns its barrel with its water.
@@ -472,7 +496,7 @@ Turning a station that holds water to another recipe takes the water into your b
 Taking down a station fills the bottles you carry with its water, and the rest is spilled.
 These rules cover any refillable vessel the game adds (`GameData.Vessels`).
 
-Food and drink restore hunger and thirst but no health: health comes back only in sleep.
+Food and drink restore hunger and thirst. Sleep normally restores health, and some cooked foods also help you recover.
 Sleep at any hour in a cabin or on a straw bed. Enter the cabin first to see its Sleep button.
 You start healing while you sleep, even if other players stay awake, as long as hunger and thirst both stay above 45%.
 A full night can restore about a third of your health. You wake at dawn, if hunger or thirst runs out, or when you choose Wake.
@@ -538,7 +562,9 @@ A picked nettle is gone for good, a backpack with no room for it leaves it stand
 Nettle rope is made at the crafting bench, 1 rope from 1 nettle, and a bug net from 5 rope, 1 wood and 1 wood part ([Crafting bench](#crafting-bench)).
 Whoever makes rope strikes two mallet blows, then twists the fibres by hand, in turn.
 
-Eight firebugs come out as night falls and one more after each hour of the night, at least 25 m from every building and where nobody is looking.
+Firebugs come out in clusters of one to three, eight clusters as night falls and one more after each hour of the night, at least 25 m from every building and where nobody is looking.
+A quarter of the clusters have three firebugs, and the rest two or one at even odds, all within 1 m of the first one.
+A cluster that comes out by water or near a building can be smaller, and one at the edge of sight can show its others coming out.
 All of them are gone at dawn.
 A firebug hovers about its place with a steady glow that grows half as bright again for about a second every 10 seconds.
 When you come within 4 m it darts off 6.55 m, faster than a walk and slower than a sprint, then rests for 1.6 seconds where it stops, whoever comes near.
@@ -826,8 +852,21 @@ The canning station (2 steel bars, 8 planks) seals jam or meat stew over one woo
 The village buys canned jam at a base price of 80 coins per can, but does not buy loose or bottled jam.
 Raw meat sells as it is, in crates.
 
-A berry restores 5 hunger, crushed berries restore 55, a liter of jam from a bottle restores 115, and canned jam restores 120.
-Hunger stops at 100.
+A berry restores 5% hunger and crushed berries restore 55%. A liter of bottled jam or a can of jam fills hunger to 100%.
+Hunger stops at 100% unless meat stew fills it past that point.
+
+Cooked food descriptions in item slots and the Recipe map show how much hunger they restore and list their **Effects**:
+
+| Food | Effects |
+| --- | --- |
+| Bread | **Carb load** makes Shift sprinting 25% faster for 4 in-game hours. |
+| Burnt steak | **Protein recovery** restores health at the normal sleep healing rate for 4 in-game hours, even while awake. While you sleep it adds to sleep healing, so you heal twice as fast. |
+| Meat stew | **Well fed** fills hunger to 150% and lasts until it falls back to 100%. The hover countdown shows how long the extra hunger will last at your current pace. Stew also gives **Protein recovery**. |
+| Berry jam | **Vitamins** heals up to 10 normal HP and fills 50 bonus HP for one in-game day. Damage spends bonus HP first. Healing fills normal HP first, then the bonus. Only health above 100 HP is lost when Vitamins wears off. Jam also gives **Carb load**. |
+
+Canned food gives the same effects as the original food.
+Another serving adds each timed effect’s full duration to its time remaining without making it stronger.
+Food effects end when you die.
 
 Both stations, like the stone furnace's food recipes, take wood, coal or charcoal in their fuel slot.
 
@@ -854,7 +893,7 @@ A crafting bench with a steel hammer makes a barrel from five steel sheets and t
 It makes a bucket from three steel sheets, a steel part and a wood part.
 The barrel recipe takes 30 seconds of base work before the bench and hammer speed bonuses.
 Barrels stack in the bench output.
-A pile can store barrels at every fill level together.
+A pile stores empty barrels together, or barrels of one liquid at any fill, such as "Steel barrel of water".
 You can carry stacks of empty barrels alongside one barrel containing water or jam.
 Workers carry a single barrel in both arms and keep their tool slot free.
 Carrying a barrel prevents sprinting.
@@ -910,7 +949,7 @@ Set the filter on an empty pile, or put a first resource in by hand and the filt
 From then on workers store and take only that, and anything else is refused, by hand too: "This is a wood pile."
 The filter stays when the pile is emptied.
 It can be taken off or changed only while the pile is empty, and a new resource goes on only once the old one is off.
-Water is one resource at any fill, so a water pile holds full and part-full bottles; empty bottles go on a pile of their own.
+A bottle, bucket or barrel of one liquid is one resource at any fill, so a "Bottle of water" pile holds full and part-full bottles; empty bottles go on a pile of their own.
 Crates of one good are one resource per good, and crates of mixed goods are one resource, "Mixed crate".
 
 Piles are walkable and snap edge to edge to a pile beside them, so they line up in neat grids.
@@ -934,7 +973,9 @@ A trading post with A asks for every kind of packed crate, and compost with A ta
 Piles and barrels name one resource and have no A.
 A row shows its items in the order they were added.
 The item list that **+** opens shows items in groups, each simplest first: what is gathered, grown or bought, then materials, tools, containers and food, and last crates of goods.
-Bottles, buckets and barrels come among containers at any fill.
+Bottles, buckets and barrels come among containers twice: empty, which takes only empty ones, and holding each liquid, such as "Steel bucket of water", which takes them at any fill.
+No storage names a bare liquid such as water: placed barrels and stations take liquids.
+A tool station holds buckets and bottles only empty: a worker done with one that still holds something stores it like a load.
 **Clear** takes everything off both rows, so nothing goes in or out.
 Manual inventory transfers ignore these automation filters, and so does a page's Store all button.
 
@@ -1043,7 +1084,7 @@ Pipes join across a shared tile side when both openings face each other.
 Run the line through the tile outlined in blue under the pump and each building it serves.
 A vertical pipe joins each building with plumbing to the line.
 A dotted guide marks an open connection.
-Put 10 steel pipes in a building's **Plumbing** slot to install its plumbing.
+Put 10 steel pipes in a building's **Plumbing** slot, in the Tools window beside its page, to install its plumbing.
 You can add them in batches.
 Removing steel pipes from the slot disables the building's plumbing.
 Taking down the building or picking up a barrel gives the installed steel pipes back.
@@ -1147,7 +1188,8 @@ Wheat seeds and fertilizer can also be bought from the village.
 
 ## Trading post
 
-The trading post has three icon buttons: Market, Workers and the price sheet.
+The trading post has two tabs for Market and Workers, with the price sheet always visible beside them.
+The tabs and Filters share a slate-blue background, active controls have a gold rim, and the red X closes the window.
 
 ### Market
 
@@ -1162,10 +1204,11 @@ Anything else in a crate goes as a donation: the cart takes it and pays nothing 
 The returning cart says what was donated.
 A crate whose firebugs have all died stays in the market as an empty crate, and the next cart takes it as a donation too.
 A sale pays for the goods and the crate.
-Load crates, press Sell, and a cart takes them to Bramblewick and returns 30 seconds later with the coins.
+Load crates and press Sell goods. A cart takes them to Bramblewick and returns 30 seconds later with the coins.
 Bought goods also arrive in the output boxes.
 
-The filter button next to close names the crates workers bring here; with none named, workers bring nothing.
+The Filters button opens the list of crates workers bring here without hiding the price sheet.
+With no crates named, workers bring nothing.
 Tick Send when full and the cart leaves on its own once all six boxes hold a crate.
 
 Trade carts keep their timing: a cart walks down the valley at a steady pace, fades out once it is well along, and waits out of view before walking back.
@@ -1181,7 +1224,7 @@ The slot only holds coins, and you can move coins in or out by hand.
 
 ### Price sheet
 
-The price sheet opens to the left of the panel and lists sell and buy prices with a Buy button for what the village sells:
+The price sheet stays open to the left of the trading post and lists sell and buy prices with a Buy button for what the village sells:
 
 | Goods | Sold by |
 | --- | --- |
@@ -1205,7 +1248,8 @@ Buying costs a fixed 1.25× the base price, so a buy-and-resell loop never profi
 
 ## Workers
 
-The Workers tab at the trading post offers several hiring deals: more coins up front means a lower daily wage.
+The Workers tab at the trading post offers several hiring deals: a larger downpayment means a lower daily wage.
+Under the heading Hire a worker, each deal shows its daily wage on one line and its downpayment on the next.
 Workers are individual entities with assignments, wages, cargo and visible work status.
 There are at most forty workers.
 
@@ -1262,6 +1306,7 @@ The entrance is dug at the rock face beside the cave mouth, so you and the worke
 Workers take the pickaxe and hammer from a tool station.
 
 Up to 3 workers can be assigned to Mine. They mine out of sight underground with pickaxes.
+The mine panel lights a hard hat for each worker underground. Hover a lit hat to see the worker's name.
 Build and Haul jobs do not use those slots. Assigning a worker to a mine with all three slots taken still gives them Build and Haul.
 The cart goes underground with them, and the lantern on the frame lights the area like a torch.
 When nobody is working, the cart stands outside, loaded once there is output.
@@ -1593,9 +1638,15 @@ Repeated sounds rotate between variants.
 A sound is loudest at your character and fades with distance, to silence 16 metres away, whatever the zoom.
 A wolf's growl as it breaks into its sprint carries 30 metres, and a howl 80.
 
-Day and night have their own music, which crossfades as the time changes and picks up where it stopped last time.
+Day and night each have their own music playlist.
+The music crossfades when the time changes, and each playlist picks up where it left off and wraps after its last track.
 The cave cycles two tracks and crossfades into Quiet Perseverance as you approach the blocked far-side exit.
 Turning back fades the cave playlist in again where it left off.
+The soundtrack gives way to a campfire song as you approach and comes back as you leave or the song ends.
+The campfire musicians and listeners stay in time with the recording even in a long-running settlement.
+When play pauses, so does the campfire song, and the soundtrack returns until play resumes.
+The soundtrack also plays in place of the campfire recordings while sleep speeds up time.
+The music volume setting also controls campfire songs and solo sounds.
 
 ## Limitations
 
@@ -1621,4 +1672,9 @@ Music credits:
 
 - Alexandr Zhelanov ([soundcloud.com/alexandr-zhelanov](https://soundcloud.com/alexandr-zhelanov))
 - Augmentality (Brandon Morris)
+- [Jazz - Jazz Music](https://pixabay.com/music/traditional-jazz-jazz-jazz-music-630211/) by Andrii Hroza (andriih)
+- [Jazz Bar](https://pixabay.com/music/traditional-jazz-jazz-bar-592657/) by Aurec
+- [Lofi Soul](https://pixabay.com/music/lofi-lofi-soul-588903/) by ZephiraMusic
+- [Groove Soul](https://pixabay.com/music/funk-groove-soul-317798/) by The_Mountain
+- [Soft Jazz](https://pixabay.com/music/smooth-jazz-soft-jazz-621606/) by AtlasAudio
 - Universfield, TrenoX8 and fhcomposer for the [cave soundtrack](assets/README.md#music)

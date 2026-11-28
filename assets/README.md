@@ -249,7 +249,7 @@ How they are framed:
 - Items show the part of a model that shows them in the world, such as a storage pile's logs.
 - Wood shows as a pair of logs and planks as three boards; wood parts as a handle, a grip and two pegs.
 - Goods that no world model shows have a model of their own in `ItemShape`, and show one of it.
-- The hard hat is the one workers wear, seen from nearly level so its brim and crown show apart.
+- The hard hat is the one workers wear, seen from nearly level so its rounded crown, low ridge and short peak show apart.
 - Berries show as a small heap of the bush's berries.
 - Buildings show as placed, with a finished mine, a ripe farm and a pile full of logs.
 - Tools are seen from the side, head up and to the right, and show only the head end (`IconRender.HeadShare` of their length): the head tells one tool from another, and a whole handle leaves it a few pixels at icon size. Everything else is seen from the game camera's angle under the game's sunlight.
@@ -260,13 +260,23 @@ How they are framed:
 
 `ui/` holds hand-written SVG icons:
 
-- Line glyphs named `line_*` for the menu badges and panel buttons (build, bag, craft, crew, book, close, filter, stash,
-  the goal popup's trophy and so on), tinted in code.
+- Colored menu illustrations named `menu_*` for Build, Backpack, Crafting, Recipe map, Crew and Diary on the bottom bar.
+  They sit on matte rounded-square badges and keep their own colors.
+  The Crafting header and the trading post's Workers tab use the same illustrations as their bottom-bar badges.
+- Line glyphs named `line_*` for panel controls and status badges, tinted in code.
+  The building plans use a trash can for the remove selector, jobs use a minus, and the close buttons use an X.
+  Crafting and the Goal Log use the same chevrons to show whether a group is open.
+- `trade_cart.svg`, `prices.svg` and `mailbox.svg` are colored illustrations for the trading post.
+  The cart carries crates, and the chart on the price sheet pairs a green rising line with a red falling line.
+  `hardhat_illustration.svg` shows the worker's tall hard hat on the price errand button.
+- Food effect glyphs show a sprinting boot for Carb load, a heart with a plus for Protein recovery, a heaped bowl for
+  Well fed and a shield for Vitamins. Their badges have distinct colors and sit to the right of the Layer switch.
 - `scribble_word.svg` and `scribble_line.svg`, the scribbles a diary day shows where its writing cannot be read: cursive
   loops and arches drawn by a one-off script, whose line, size and spacing go further wrong letter by letter, as
   writing in the dark does, ending in a stroke trailing down the page.
   They are imported at twice their size so they stay sharp.
-- `fresh_water.svg`, the water a full bottle pours into a station: a blue droplet in the shape of the corner's thirst icon, used as the item icon since only stations hold it and it has no model.
+- `fresh_water.svg` and `berry_jam.svg`, the loose liquids stations hold.
+  Fresh water is a blue droplet like the thirst icon, and Berry jam is a rounder drop with a berry mark.
 
 ## Fonts
 
@@ -284,8 +294,9 @@ All three are variable fonts weighted in code.
 
 `music/` holds the ambient music as 192 kbps MP3.
 
-- `path_to_lake_land.mp3` and `mystic_theme.mp3` play in turn during the day.
-- `forest.mp3` plays at night.
+- Daytime plays `path_to_lake_land.mp3`, `mystic_theme.mp3`, `jazz_jazz_music.mp3`, `jazz_bar.mp3`, `lofi_soul.mp3` and
+  `groove_soul.mp3` in order.
+- Night plays `forest.mp3` and `soft_jazz.mp3` in order.
 - `eerie_crime_background.mp3` and `ominous_horror_soundtrack.mp3` play in turn underground.
 - `quiet_perseverance.mp3` plays near the blocked far-side exit.
 
@@ -299,11 +310,50 @@ Measure a new track with ffmpeg's `ebur128` filter, then apply the gain that bri
 
 Credits: Alexandr Zhelanov ([soundcloud.com/alexandr-zhelanov](https://soundcloud.com/alexandr-zhelanov)) and Augmentality (Brandon Morris).
 
+The following tracks are used under the [Pixabay Content License](https://pixabay.com/service/license-summary/).
+
+- `jazz_jazz_music.mp3` is [Jazz - Jazz Music](https://pixabay.com/music/traditional-jazz-jazz-jazz-music-630211/) by Andrii Hroza (andriih).
+- `jazz_bar.mp3` is [Jazz Bar](https://pixabay.com/music/traditional-jazz-jazz-bar-592657/) by Aurec.
+- `lofi_soul.mp3` is [Lofi Soul](https://pixabay.com/music/lofi-lofi-soul-588903/) by ZephiraMusic.
+- `groove_soul.mp3` is [Groove Soul](https://pixabay.com/music/funk-groove-soul-317798/) by The_Mountain.
+- `soft_jazz.mp3` is [Soft Jazz](https://pixabay.com/music/smooth-jazz-soft-jazz-621606/) by AtlasAudio.
+
+The campfire songs are [American Western Country](https://pixabay.com/music/modern-country-american-western-country-576992/)
+and [Country Music](https://pixabay.com/music/traditional-country-country-music-576986/), both by Monume on Pixabay.
+The full songs are Ogg Vorbis so they can start partway through when a listener comes within earshot.
+Both are normalised to -18 LUFS integrated loudness.
+
 ### Sound effects
 
 `sounds/` holds the sound effects as 320 kbps MP3, apart from the WAV of `sting_groan`, converted from the supplied files
 and peak-normalised.
 Variants of one sound are matched in loudness, and a numbered suffix marks them.
+
+The campfire's solo sounds are mono MP3s with the leading silence cut and short fades at the ends.
+The loudest 400 ms of each cut is brought to -22 LUFS.
+`campfire_drum_1`, `campfire_drum_2` and `campfire_drum_4` were almost all bass under 100 Hz, which small speakers do
+not play. They are brightened with ffmpeg first, `highshelf=f=300:g=12,equalizer=f=2000:t=o:w=2:g=6`, and limited to
+-2 dB peaks after levelling.
+`campfire_drum_4` has little above 500 Hz to raise, so it stays the dullest of the four.
+Each `campfire_guitar` strum is cut to 2 s, fading out over its last half second.
+The harmonica chords of 0.15 s or less were left out.
+The originals come from Pixabay under the [Pixabay Content License](https://pixabay.com/service/license-summary/):
+
+- `campfire_drum_1` and `campfire_drum_2` are a single kick and the four-kick loop from LazyChillZone's
+  [Simple Drum Kick Loop](https://pixabay.com/sound-effects/musical-simple-drum-kick-loop-230756/).
+- `campfire_drum_3` is the whole [Drum Beat 02](https://pixabay.com/sound-effects/musical-drum-beat-02-36276/)
+  from freesound_community. `campfire_drum_4` is IFM123's
+  [Awesome Kick Drum](https://pixabay.com/sound-effects/musical-awesome-kick-drum-41824/).
+- `campfire_guitar_1` and `campfire_guitar_2` are u_op8btczor7's
+  [Guitar F Strum](https://pixabay.com/sound-effects/musical-guitar-f-strum-508252/) and
+  [Guitar C Strum](https://pixabay.com/sound-effects/musical-guitar-c-strum-504874/).
+- `campfire_guitar_3` and `campfire_guitar_4` are SOUND_GARAGE's
+  [Em Guitar Chord Strum 1](https://pixabay.com/sound-effects/musical-em-guitar-chord-strum-1-309534/) and
+  [Em Guitar Chord Strum 8](https://pixabay.com/sound-effects/musical-em-guitar-chord-strum-8-309539/).
+- `campfire_harmonica_1` through `campfire_harmonica_17` are individual chords from Samuel_Copier_Country's
+  [Cowboy with a Diatonic Harmonica](https://pixabay.com/sound-effects/musical-cowboy-with-a-diatonic-harmonica-267513/).
+  `campfire_harmonica_18` through `campfire_harmonica_28` are chords from the same artist's
+  [Wild West Harmonica](https://pixabay.com/sound-effects/musical-wild-west-harmonica-267552/).
 
 These were made with ffmpeg from Kenney's sounds:
 

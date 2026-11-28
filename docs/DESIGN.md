@@ -24,7 +24,9 @@ These came from the user; change them only after asking.
   The bench keeps its one hammer slot. Making it takes turns between mallet blows and twisting by hand.
 - **Bug net:** 5 nettle rope, 1 wood and 1 wood part at the bench with any hammer. It is swung toward the pointer
   like any tool, with a right click on open ground or on a firebug.
-- **Firebugs:** eight come out at nightfall and one more each night hour, away from buildings, and are gone at dawn.
+- **Firebugs:** eight clusters come out at nightfall and one more each night hour, away from buildings, and are gone at
+  dawn.
+  A quarter of the clusters have three firebugs, and the rest two or one at even odds, all within 1 m of the first.
   One drifts and glows, darts off from a player who comes near, faster than a walk and slower than a sprint, then
   rests; a swing lands after a moment, catches what is in its sweep, and a miss sends the bug darting.
   A caught firebug lives for three in-game days. It lights a lantern while inside it and disappears when it dies.
@@ -58,7 +60,7 @@ These came from the user; change them only after asking.
   A tile goes under buildings and buildings over tiles, but not on a tree, boulder, deposit, berry bush, nettle, leaf spot or
   wolf carcass.
   A tile cannot be clicked in normal play.
-- **Taking down:** the red cross in the building plans gives the remove selector: a building or path tile in reach
+- **Taking down:** the red trash can in the building plans gives the remove selector: a building or path tile in reach
   turns red under the mouse and one click takes it down, with no question. Right-click switches layers and Esc exits.
   Building pages have no take-down button.
 - **Carried items:** never deleted when a worker is reassigned, fired, blocked or rerouted.
@@ -104,7 +106,7 @@ Simulation and data:
 | `src/world/World.cs` | The `World` simulation and `SaveState` |
 | `src/ThingKind.cs` | `ThingKind`, what a world object is, and its ids in saves, data and hotbar slots |
 | `src/ThingList.cs` | `ThingList`, the world's things, also kept by kind and by id |
-| `src/Inventory.cs` | Inventories and their filter-aware transfers, the lifetime of each caught firebug in its stack, and the read-only views `World`'s read members hand out: `ItemTotals`, `ListView` and `InventoryView`, and `FilterList`, a filter's entries in the order named |
+| `src/Inventory.cs` | Inventories and their filter-aware transfers, the units of a stack that carry properties of their own, such as each firebug's time, and objects found by their key, and the read-only views `World`'s read members hand out: `ItemTotals`, `ListView` and `InventoryView`, and `FilterList`, a filter's entries in the order named |
 | `src/world/model/GameData.cs` | Time, pace and need values, the shapes of the game tables, and the check that they fit together |
 | `src/world/model/GameTables.cs` | Items, buildings, recipes, hiring deals, the market, the mine, the farm and the goals |
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
@@ -157,12 +159,12 @@ Simulation and data:
 | `src/terrain/Terrain.cs` | The fixed valley map, with the beds under the lake and the sea |
 | `src/Recovery.cs` | Skipping to dawn while downed |
 | `src/Water.cs` | The refillable three-liter bottle and drinking at a water source |
-| `src/containers/ContainerItem.cs` | The base item shared by every fill of a steel bucket or barrel |
-| `src/containers/barrel/Barrels.cs`, `src/containers/barrel/model/Barrel.cs` | Portable and placed steel barrels, with a fill encoded in each portable barrel |
+| `src/containers/barrel/Barrels.cs`, `src/containers/barrel/model/Barrel.cs` | Portable and placed steel barrels; a portable barrel holding liquid is an item object with its liters |
 | `src/containers/barrel/model/Bucket.cs`, `src/containers/barrel/BarrelHaul.cs` | Steel buckets, and the Haul job's water work: barrels filled and dry farm plots watered from the worker's tool slot |
 | `src/containers/barrel/model/WorkerWaterAction.cs` | The haul actions sent to the window for rendering |
 | `src/containers/barrel/BedtimeWater.cs` | Cabin water at bedtime and its effect on dawn's needs |
-| `src/containers/Vessels.cs` | Pouring a vessel's liquid into a station, at any fill, and filling vessels with room from it |
+| `src/containers/Pouring.cs` | Pouring a vessel's liquid into a station, at any fill, filling vessels with room from it, and setting a container's fill in its cell |
+| `src/containers/model/Vessels.cs` | What a bottle, bucket or barrel holds, read from its object: liters, liquid, look, and counts of alike ones |
 | `src/actors/player/Players.cs` | Per-player state, the command dispatcher, and players arriving and leaving |
 | `src/network/Net.cs` | The ENet connection, joining by machine key, and sending and merging world updates |
 | `src/Server.cs` | The headless server every game runs on: the world, its ticks and its saves |
@@ -183,6 +185,7 @@ UI and input:
 | `src/ui/UiKit.cs` | What the interface's parts share: `UiKit` (the world, the pause, how a player action runs, the buttons), `LiveUpdates`, `LiveText` and `MovableWindow`, a window the player drags into place |
 | `src/Icons.cs` | Item and building icons, cached as they are first asked for |
 | `src/ui/Hud.cs` | The top-right corner with the clock plate and frame rate counter, and the mode and death labels |
+| `src/ui/ToolsWindow.cs` | The Tools window beside a building's page, which unrolls from a roll |
 | `src/ui/DayDial.cs` | The sun and moon on the clock's arc, with the next tide forecast on the moon |
 | `src/MessageStack.cs` | The fading message stack at the top of the screen |
 | `src/RecoveryPrompt.cs` | The "Skip to morning?" prompt |
@@ -197,13 +200,14 @@ UI and input:
 | `src/storage/display/FilterWindow.cs` | The filter window beside the panel |
 | `src/items/display/ItemMoves.cs` | What clicking an item does: reach, refusals and the crate-in-crate warning |
 | `src/items/display/Grid.cs` | Draws the icon-slot grids |
+| `src/items/model/Item.cs` | One unit with properties of its own: its kind, the key an object is found by, when it expires and what it holds |
 | `src/items/display/Badge.cs` | The count pill on an item slot, green with the firebug count on a lantern's slot |
 | `src/items/display/ItemSlot.cs` | The cream item slot, which tells plain, right, double and Alt-clicks apart and shakes on a refusal |
 | `src/items/display/HeldCursor.cs` | `HeldCursor`, the held stack or building plan drawn by the mouse |
 | `src/items/display/SlotInput.cs` | What a click does on an item slot |
 | `src/HotbarStacks.cs` | `World`'s hotbar slots bound to backpack stacks: binding, waiting slots and reading what a slot shows |
 | `src/HeldStacks.cs` | `World`'s held stacks: picking up, running commands marked "from held stack", letting go, and the lock on held units |
-| `src/stations/display/StationPanel.cs` | A station's page: recipe board, process row, bellows and jobs, with its tool slots in a window beside it |
+| `src/stations/display/StationPanel.cs` | A station's page: recipe board, process row, bellows and jobs, with its tool slots in the Tools window beside it |
 | `src/stations/display/StationSlots.cs` | `StationSlots`: a building's item slots and a station's process row |
 | `src/crafting/display/CraftPanel.cs` | The crafting menu |
 | `src/stations/display/RecipeBoard.cs` | The recipe board the crafting menu and every station show, a recipe's hover popup, and the crafting menu's queue strip under the work |
@@ -226,11 +230,16 @@ UI and input:
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
 | `src/farms/display/FarmPanel.cs` | A farm plot's stages, input column, harvest row and fill bars |
 | `src/cabins/display/CabinPanel.cs` | A cabin: its door and key, the roof barrel and the shared sleep controls |
+| `src/food/model/FoodEffects.cs`, `src/food/display/FoodEffectRow.cs`, `src/food/display/FoodEffectBadge.cs` | Reusable effects from eating, their live countdown and the active badges beside the Layer switch |
+| `src/food/display/FoodDescription.cs` | Hunger and food effects in item tooltips and the Recipe map sidebar |
 | `src/rest/SleepCycle.cs`, `src/rest/StrawBed.cs` | Individual sleep, accelerated time, outdoor bed expiry and salvage |
 | `src/rest/display/SleepPage.cs`, `src/rest/display/StrawBedPanel.cs` | Shared sleep controls and the straw bed’s remaining life |
 | `src/rest/display/StrawBedModel.cs`, `src/rest/display/StrawBedView.cs` | The straw bed and a player lowering onto it or getting up, transferring weight from boots to a palm, then the hip and forearm |
 | `src/cabins/CabinApproach.cs`, `src/cabins/Doorways.cs` | The walk to a cabin door, stepping in and out, following, knocking, standing aside and the key |
 | `src/workers/breaks/BreakSeats.cs` | Reserves campfire and ground seats for workers at lunch or with nothing to do, and lights the campfires they sit at |
+| `src/workers/breaks/CampfireMusic.cs`, `src/workers/breaks/model/` | Rolls instruments for idle campfire visits, schedules solo clips and one song per trio, and holds the recording lengths and beat times |
+| `src/workers/breaks/display/CampfireMusicView.cs`, `src/workers/breaks/display/CampfirePerformance.cs`, `src/workers/breaks/display/CampfireInstrumentShape.cs` | Poses the worker's hands on a guitar, harmonica or drum and nods listeners on the recorded beat |
+| `src/workers/breaks/display/CampfireMusicAudio.cs` | Plays campfire recordings from the workers and fires, and gives a nearby song room in the soundtrack |
 | `src/actors/enemies/wolf/DoorCheck.cs`, `src/actors/enemies/wolf/model/DoorCheckStage.cs` | A wolf at the door of a cabin with someone inside: scratching, going away from a locked door, forcing an unlocked one and taking a player out |
 | `src/actors/enemies/wolf/DoorTug.cs` | A wolf tugging a player back out of a cabin's doorway, letting go and handing a badly hurt one to the takedown |
 | `src/actors/enemies/wolf/WolfBodies.cs` | How wolves at a player keep their distance: closing in only to biting reach, and stepping aside from another wolf's body |
@@ -282,7 +291,7 @@ UI and input:
 | `src/actors/player/PlayerControl.cs` | The player in the world: walking, gathering, lifting crates, placing buildings, the remove selector, clicking things and using Space, and `ClickMode`, what the next click does |
 | `src/actors/player/InteractionApproach.cs` | The player's cancellable walk to a selected thing before using it once |
 | `src/actors/player/WalkKeys.cs` | The movement keys and Shift held by code that plays the player: the performance run and the firebug chase |
-| `src/ui/Hotbar.cs` | The tool belt: the round menu badges and nine saved item/plan references, assignment and use |
+| `src/ui/Hotbar.cs` | The tool belt: illustrated menu badges and nine saved item/plan references, assignment and use |
 
 Rendering and sound:
 
@@ -309,7 +318,7 @@ Rendering and sound:
 | `src/WorldModels.cs`, `src/ModelKit.cs`, `src/*Shape.cs` | Build the models (see [assets/README.md](../assets/README.md)) |
 | `src/glass/display/GlassBlowingView.cs` | The glass blowing pipe, its grip and aim, and the molten glass and finished jar in motion |
 | `src/glass/display/GlassJarShape.cs` | Open glass jar meshes and translucent finish for the icon, hands, and heaps |
-| `src/actors/display/ActorRig.cs`, `src/actors/display/HumanShape.cs` | The person model, its joints and the shapes of its body (see [assets/README.md](../assets/README.md)) |
+| `src/actors/display/ActorRig.cs`, `src/actors/display/HumanShape.cs`, `src/actors/display/HardHatShape.cs` | The person model, its joints and the shapes of its body and hard hat (see [assets/README.md](../assets/README.md)) |
 | `src/actors/display/Outfit.cs`, `src/actors/display/BodyBuild.cs` | The colours a person is drawn in, and the game's and the slim build of a body |
 | `src/actors/display/ActorAnimation.cs` | Picks actor actions and gives their keyframed poses |
 | `src/actors/display/RakeStroke.cs` | The rake's ground stroke and both hands' grips |
@@ -384,10 +393,23 @@ Keep rendering and input separate from state transitions, so headless checks can
 Health, hunger and thirst are HUD icons.
 Coins are a backpack item that stacks to 1000.
 
-Every page that works with the backpack shows it in one place, a drawer above the hotbar (`PagePanel.BagGrid`).
+Every page shows the backpack in one place, a drawer above the hotbar, while the player has it open
+(`BackpackDrawer.Opened`).
+A page that works with the backpack fills the drawer with its own grid (`PagePanel.BagGrid`), and any other gets a plain
+one, so the backpack works the same under every page.
+`Opened` is the only state that says whether the player wants it: the drawer shows while it is set and the page fills
+the drawer, unless a list picked from by click takes the drawer's room (`BackpackDrawer.Crowded`).
+A new page opens the backpack when `PagePanel.OpensBackpack` says so: only the backpack's own page, storage
+(`Thing.IsStorage`) and a crate or barrel opened from the backpack.
+So a click on a station or a worker, or the crafting menu, leaves the backpack as it was, and a click on a chest
+opens it.
+Tab shows or hides the drawer under the open page and keeps the page (`SidePanel.ToggleBackpack`).
+Over a list that hid the drawer, Tab shows it again and the list makes room above it.
+With no page open, Tab opens or closes the backpack's own page.
+Closing the panel closes the backpack.
 On a page about a building or an opened crate (`PagePanel.StoresFromHotbar`), the drawer's Ctrl- and Shift-click (`BackpackDrawer.Store`) also runs for one on a hotbar slot.
 The stacks that page takes are rimmed in brick and the rest are faded.
-A close button hides the drawer until another page or building opens.
+The drawer's close button closes the backpack, so the next building opens without it, unless that building is storage.
 The side panel only shows the building and sizes itself to what it holds.
 
 ### Multiplayer
@@ -576,7 +598,7 @@ Each striking work action has an impact moment that shakes its target and spawns
 The axe, pick and hammer land there (`ActorAnimation.ChopStrike`, `MineStrike`, `HammerStrike`), speeding up all the way into the blow; a punch draws the fist back first.
 A dig strikes at `ActorAnimation.DigStrike` and throws its soil off the blade (`ActorRig.ShovelTip`) at `DigToss`.
 
-A blow lands its tool's working end on what is worked, wherever within reach the worker stands (`StrikePoints`, `ActorState.Mark`): the axe's head on the trunk's side, the pick's point where its swing first meets the rock or on the cliff's rock face beside a marked mine's cave mouth (`Mines.DigFace`), the hammer's face on the anvil's or bench's work top, and the shovel's blade in the ground at a stump's or bush's foot.
+A blow lands its tool's working end on what is worked, wherever within reach the worker stands (`StrikePoints`, `ActorState.Mark`): the axe's head on the trunk's side, the pick's point where its swing first meets the rock as it rests, leaving out the shake a blow gives it, or on the cliff's rock face beside a marked mine's cave mouth (`Mines.DigFace`), the hammer's face on the anvil's or bench's work top, and the shovel's blade in the ground at a stump's or bush's foot.
 Chips and soil fly from there.
 Where the blow's own swing meets what is worked, the swing is cut short there (`ActorAnimation.Swing`).
 Where it passes it by, the right arm is solved to reach it with the tool held in line with the forearm (`ArmReach.ArmTo`), the trunk turning to face it and leaning in or back as far as the arm needs; an arm that would have to swing behind the trunk or fold its elbow tight stops where its swing passes nearest instead.
@@ -656,8 +678,10 @@ Filling it or drinking straight from the source takes one `GatherSeconds`.
 Every point on the lake shore is a collection target.
 Stations hold water (`Water.Liquid`) and jam (`BerryJam.Liquid`) in liters, with drawn droplet icons.
 Stations and barrels hold liquids loose. The canning station uses one liter of jam and one tin can per batch.
-`GameData.Vessels` lists each refillable vessel (`VesselDef.States`, its item at each fill from empty to full, and its liquid), and `src/containers/Vessels.cs` holds the rules for all of them:
-a vessel put into a station whose recipe takes its liquid pours every liter it holds there and stays where it was, emptied (`World.PourVessels`); loading a batch pours from the least full first (`World.PourLiters`);
+`GameData.Vessels` lists each refillable vessel with each liquid it holds (`VesselDef`: the empty container's item, the liquid, its liters, and the look and name at each fill), and `src/containers/Pouring.cs` holds the rules for all of them.
+An empty bottle, bucket or barrel is a plain item; holding liquid, it is an `Item` object whose `Contents` hold the liters, found by its key such as `steel_bucket#12` (`World.SetFill` changes a fill in its cell, `Vessels` reads it).
+Storage names a container by its empty item, which takes only empty ones, or by a container holding a liquid at any fill (`World.HoldingOf`, shown as "Steel bucket of water"); no storage names a bare liquid; a tool rack holds buckets and bottles only empty, and `World.ReturnTool` sends a filled one to storage with the worker's loads.
+A vessel put into a station whose recipe takes its liquid pours every liter it holds there and stays where it was, emptied (`World.PourVessel`); loading a batch pours from the least full first (`World.PourLiters`);
 the liquid leaves only into vessels with room, fullest first (`World.Fill`), so taking it with none is refused (`World.FillBlock`) and the slot shakes.
 Every move of a liquid or a vessel between boxes, by hand or by a worker, goes through `World.Carry`, which picks one of those or a plain transfer.
 Loading a station by hand and a worker's delivery pass it what the input slot has left (`Inventory.SlotRoom`).
@@ -667,11 +691,12 @@ No hand recipe takes a liquid, which `GameData` checks.
 #### Steel barrels and buckets
 
 A barrel holds up to 50 liters of one liquid, water or jam.
-Its item id records its fill, so moving it between a player, a worker,
-the ground and a pile preserves its liquid without a separate packed inventory. A cabin can only use a water barrel.
+Holding liquid, it is an object whose contents keep the liters, so it keeps its liquid as it moves between a player, a
+worker, the ground and a pile.
+A cabin can only use a water barrel.
 The ground barrel uses a one-slot tank and the same filter rules as a plain pile.
 A cabin's only storage slot holds the actual barrel item.
-The Roof barrel window sits beside the cabin page in `SidePanel.Aside`, like a station's tool window.
+The Roof barrel slot sits beside the cabin page in the Tools window (`ToolsWindow`), like a station's tool slots.
 Refills update that item in place.
 A backpack stacks empty barrels and carries up to one filled barrel. How full it is determines how much it slows the player.
 Pouring into an empty stack keeps the barrel being filled in its original cell and requires room for the remaining empty barrels.
@@ -735,9 +760,17 @@ The showcase skips them again after setting up its scene by hand.
 
 Food, water, the day/night cycle, shelter, wages and wolf encounters support the production loop.
 
-- Items carry what eating or drinking one restores (`ItemDef.Hunger`, `Thirst`) and a `Food` flag; nothing eaten heals.
-- Health comes back only in sleep, `SleepCycle.HealPerSecond` a second while hunger and thirst both stay above `SleepCycle.FedNeed`.
+- Items carry what eating or drinking one restores (`ItemDef.Hunger`, `Thirst`), a `Food` flag and shared `FoodEffects`.
+- Sleep restores `SleepCycle.HealPerSecond` health a second while hunger and thirst both stay above `SleepCycle.FedNeed`.
   Healing is prorated to the part of the tick before either need falls below the threshold.
+- The server saves and sends each player's remaining time for Carb load, Protein recovery and Vitamins in `PlayerState`.
+  Well fed is the part of hunger above 100%, so its countdown follows hunger drain rather than a separate timer.
+  Protein recovery heals at the sleep rate without the sleep requirement, and adds to sleep healing, so a sleeper heals twice as fast.
+  The sleep forecast includes both kinds of healing and accounts for Vitamins expiring before wake-up.
+  Vitamins fills `PlayerState.BonusHealth`, which is part of total health and takes damage first.
+  Healing fills normal health before the bonus, and expiry only removes total health above 100%.
+  Bonus health continues the normal fill in a brighter color. Only health or hunger above 100% wraps to a second lap.
+  Additional servings add their timed effects’ durations to the time left, without increasing their strength.
 - Food is what wolves eat and compost will take, cooked or not.
 - An item that restores nothing, such as raw meat, wheat or dough, only says it needs cooking.
 - `HungerHours` and `ThirstHours` in `GameData` set how many in-game hours a full bar lasts.
@@ -1078,8 +1111,9 @@ Chopping out all its current wood fells the tree and leaves its stump.
 
 ### Lanterns
 
-A lantern has a permanent number and carries its firebugs' expiry times with it as an item, including in a save or an update.
-The placed lantern stores that same item in `Thing.LanternItem` and keeps it when picked up.
+A lantern is an `Item` object with a permanent number, found by its key such as `lantern#17`.
+Its jar, the item's `Contents`, holds its firebugs, each with the time it dies, including in a save or an update.
+The placed lantern keeps that same object in `Thing.Lantern` and gives it back when picked up.
 `Lanterns.Refill` moves as many firebugs as fit, shortest life first, without changing any expiry time.
 Only live firebugs show through the glass. Their glow and the point light sit inside the jar.
 The wooden foot blocks direct light beneath a placed lantern.
@@ -1117,10 +1151,16 @@ Putting nettles into the bench's slots by hand is not refused.
 A recipe marked `RecipeDef.Twists` is worked in rounds (`ActorAnimation.StationAction`): by the batch's `Thing.Progress`,
 `ActorAnimation.TwistRounds` rounds a batch, each a `TwistBlowShare` of mallet blows and then `ActorAction.TwistRope` with empty hands.
 
-`Firebugs` (`src/firebugs/Firebugs.cs`) lets out `Firebugs.AtNightfall` firebugs as night falls and one more for each
-whole hour of the night since (`SaveState.FirebugsOut` counts those let out tonight, caught or not, and day sets it back), each on ground to
-stand on that no player sees, `Firebugs.BuildingRoom` from every building.
-Each firebug's spot is seeded by the day and its turn that night, so a night loaded part way lets the rest out where they would have come.
+`Firebugs` (`src/firebugs/Firebugs.cs`) lets out `Firebugs.AtNightfall` clusters of firebugs as night falls and one
+more for each whole hour of the night since.
+`SaveState.FirebugsOut` counts the clusters let out tonight, caught or not, and day sets it back.
+A cluster's first firebug comes out on ground to stand on that no player sees, `Firebugs.BuildingRoom` from every
+building.
+At `Firebugs.ThreeChance` it has two more, and otherwise one more or none at even odds (`Firebugs.LetOut`).
+Each comes out at a random spot within `Firebugs.ClusterRadius` of the first, even where a player sees it.
+One whose spot has no ground to stand on or is within `Firebugs.BuildingRoom` of a building is left out.
+Each cluster is seeded by the day and its turn that night, so a night loaded part way lets the rest out where they would
+have come.
 By day it removes them all.
 A firebug is a thing of the shape `GatherShape.Caught`, kept at its place: where it is now is `Firebugs.At`, its
 place plus `Firebugs.Hover`, a slow swing by its id and the world's clock, so the host and every window agree on it
@@ -1318,7 +1358,13 @@ The board lists recipe cards under a heading per `RecipeGroup`; `PageMemory.Clos
 Its list scrolls by itself: the board hands it to `SidePanel.ShowPageRows`, and `SidePanel.Fit` gives it the room the rest of the page leaves.
 The panel keeps the list's place while the page draws again, so a click on a recipe leaves the list where it was scrolled to.
 A card names the tool its recipe lacks when `World.ToolInUse` finds none slotted or carried, and `RecipePopup` says where the tool is.
-A station's tool slots are drawn in `SidePanel.Aside`, a window of its own that follows the panel (`StationPanel.ToolWindow`).
+A station's tool slots are drawn in the Tools window, which follows the panel (`StationPanel.ToolSlots`).
+`ToolsWindow` stands level with the page under the panel's title and opens rolled up: a roll of the blue board with an
+arrow and "Tools" written up its side.
+A click on the roll unrolls it (`ToolsWindow.Unrolled`): the roll moves left and the board appears behind it, with the
+tools still in their places.
+At the end the roll flattens into the board's left edge, which keeps the arrow and the word.
+Each new page rolls it up again (`ToolsWindow.RollUp`).
 
 The Recipe map badge on the bottom bar opens `RecipeMap` over the running game.
 `UiKit.LinkRecipeMap` lets Alt-click on an item slot or recipe card look up its item through `RecipeMap.OpenAt` without
@@ -1608,7 +1654,7 @@ Manual transfers ignore those filters.
 A filter is a `FilterList`: its entries in the order they were named, each once, which the filter window's rows show.
 The window's item list runs in `GameData.ListOrder`, with crates of goods after the items in their goods' order.
 `GameData.Create` works `ListOrder` out once: what is gathered, grown or bought comes first, then materials, tools, containers and food, by the recipe that makes each item.
-An item no recipe makes goes with the item it comes out of, so water goes with the empty bottle; a steel bucket or barrel at any fill stands with the empty one (`ContainerItem.Base`), and a part-drunk bottle with the full one.
+An item no recipe makes goes with the item it comes out of, so water goes with the empty bottle; a steel bucket or barrel at any fill stands with the empty one (`Item.KindOf`), and a part-drunk bottle with the full one.
 In each group fewer making steps come first, and recipe map order breaks ties.
 Making steps count the longest way through a recipe's inputs, or the items a source comes out of and also takes, from items that take no other item, such as wood.
 Gathered water used to grow wheat adds no making steps.
@@ -1637,11 +1683,11 @@ It keeps the player's filters rather than setting its own, and `Thing.SkipFood` 
 #### Crates
 
 A wood crate holds `CrateCapacity` (12) units.
-A picked-up crate becomes an item `crate_<n>` whose contents live in `SaveState.Crates`; an empty one is the stackable item `crate`.
-Those contents have an update entry of their own (`EntryKey.Crates`), sent only when a packed crate changes.
-`World.MoveInCrate` moves items between a packed crate in the backpack and the backpack, and renames the crate after what it then holds under the same number; emptied, it becomes a plain `crate`.
-A crate of one good carries the good's id in its name, `crate_<good>_<n>`, so filters can name the kind of crate (`World.CrateOf`, matched in `Inventory.Accepts` through `World.PackedKind`).
-`World.PackedKind` gives `World.MixedCrate` for a crate of mixed goods, which only a pile's filter can name.
+A picked-up crate becomes an `Item` object found by its key, such as `crate#17`, whose `Contents` hold its goods; an empty one is the stackable item `crate`.
+The object travels inside the box that holds it, in a save or an update alike.
+`World.MoveInCrate` moves items between a packed crate in the backpack and the backpack; emptied, it becomes a plain `crate` in the same cell (`Inventory.Unpack`), as it does when the firebugs packed in it all die.
+Filters name the kind of crate by its good (`World.CrateOf`), worked out from the crate's goods (`World.PackedGood`): routing hands the crate object to `Inventory.Accepts` and `Inventory.Wants` along with its key.
+A crate of mixed goods stands under `World.MixedCrate`, which only a pile's filter can name.
 A pile of crates holds crates of one good, or crates of mixed goods.
 A placed crate takes part in automation like a chest, and its filters stay with its contents while it is packed.
 No worker carries a crate into one, and its filters name none (`World.Nests`).
@@ -1765,6 +1811,20 @@ Workers on the ground keep their seats when the crew changes, unless they take a
 Workers without a fire seat sit on open ground in groups of up to three and face the center of their group.
 When a worker cannot reach a group, they sit near where they stopped if there is room, or wait standing.
 
+`CampfireMusic` rolls once when an idle worker sits in a campfire seat, and keeps the result until the idle visit ends.
+If the fire is missing any instruments, there is a 25% chance of bringing one, with each missing instrument equally likely.
+A campfire holds at most one guitar, one harmonica and one drum.
+A listener who stays seated does not roll when a musician leaves.
+Each instrumentalist at an incomplete trio's fire waits two to three seconds after a solo clip ends before the next,
+and before the first one after sitting down.
+Solo clips play 0.8 dB above the music volume, and guitar clips 6.6 dB above it.
+When a fire has all three instruments, one worker on each plays one randomly picked song and its other idle workers nod.
+After the song, each of the three plays solo clips as at an incomplete fire, with no second song until the fire no longer
+has all three instruments.
+Lunch and ground seats do not take part. Songs, solos and visit rolls travel in the live network update, not in saves.
+The guitarist supports the neck from underneath, curls their fingers onto the fretboard and arcs the strumming hand
+away from the body at either end of a stroke.
+
 As dusk begins (`GameData.DuskStarts`, a tenth of a day before night) they walk to the nearest trading post, or the clearing without one.
 Then they walk a cart's trip down the valley at walking pace while fading out, wait out of view for the rest of half a trade trip (`Worker.Commute`, `World.WalkLeg`), and sign out (`Worker.Home`).
 At dawn they walk back the same way, fading in, and return to work; a runner off for prices walks the same way out and back.
@@ -1810,6 +1870,7 @@ Dawn wages, settled strikes and hiring payments draw on every wage slot before t
 
 #### Price sheet
 
+The price sheet stays open beside the trading post while the player ships, hires or edits filters.
 The price sheet shows `SaveState.Prices`, a snapshot of sale prices.
 It is taken when a cart returns, or when a worker on the trading post's deliveries job comes back from a price errand (`Worker.Away`).
 Trades always use the live price, so the sheet can be out of date.
@@ -1834,6 +1895,7 @@ Workers fetch the pickaxe or hammer a stage needs from a tool station, like any 
 
 Up to `Mine.Workers` workers can be assigned to `JobKind.Mine`. Build and Haul jobs do not count toward this limit. `World.Assign` skips Mine when no slot is available and still adds Build and Haul.
 Miners work underground (`WorkerWorkState.Underground`, hidden by the view).
+`MinePanel` lights the hard hats for workers underground at that mine and names them on hover. Empty slots stay dim.
 Each adds one ore and one stone to the mine's two-slot `Thing.Output` every `Mine.Seconds`.
 Mining stops while either slot holds a full stack.
 A miner then carries a load of it to the nearest place that takes it (`Mines.Mine`), and with none the mine reports once that it is full and the mine job has nothing to do.
@@ -1982,15 +2044,26 @@ Both play lower and slower the taller the tree, from a tenth above their recorde
 
 ### Music
 
-Music in `assets/music` crossfades over four seconds between the day music and the night music when night falls or dawn breaks, including during sleep.
-The day and cave play their tracks in order.
-The night and far-side exit each loop one track.
-The cave soundtrack replaces outdoor music underground and crossfades to the far-side exit track when the player's
-shortest route through the cave comes within 12 metres of that end.
-
-Each keeps its place for the running session, so music longer than its part of the day carries on next time.
-A track that plays to its end hands over to the next, and the last wraps back to the first.
+Music in `assets/music` crossfades between playlists over four seconds at nightfall and dawn, including during sleep.
+Each playlist keeps its place for the running session, so music longer than its part of the day carries on next time.
+Every playlist plays its tracks in order, then wraps back to the first.
+The cave playlist replaces outdoor music underground and crossfades to the far-side exit track when the player comes
+within 12 metres of that end.
 The options screen sets the music volume, stored in the settings file.
+
+Each campfire song and solo starts at a time on the world's clock, so a player approaching a fire or joining a game hears
+the recording already in progress. Playback near the start uses the full recording, and audible poses follow playback.
+The simulation keeps more precision between steps than it writes to saves or updates, so the world clock keeps pace
+with the recording even in a long-running settlement.
+The campfire song takes over the soundtrack inside firelight and fades with distance. When the world pauses, so does the
+campfire song, and the soundtrack returns until play resumes.
+The server reports the pause and sleep speed-up in updates, so a brief gap in updates does not pause a song.
+A late update does not replay audio the listener already heard, and the soundtrack returns when the audible song ends
+even if an update is late.
+Campfire recordings go quiet during the sleep speed-up and resume at the current position if still in progress.
+Songs are Ogg Vorbis so they can start partway through without decoding from the beginning. Solos are shorter MP3 clips.
+The music volume applies to both. `CampfireBeats` times the trio and listeners against measured beats, including tempo
+changes. Solo strikes and strums follow their clips' measured contacts, and a harmonica stays at the lips while it sounds.
 
 ## World map
 

@@ -793,15 +793,18 @@ public partial class WorldView : Node3D {
                 work = ActorAction.Glassblow; assignment = glassForge;
             }
             if (work is ActorAction.Hammer or ActorAction.Pack or ActorAction.Grind or ActorAction.TwistRope && assignment?.Processing != true && assignment?.Kind != ThingKind.Mine) work = ActorAction.Idle;
+            var campfire = work is ActorAction.Sit or ActorAction.Perch ? CampfireMusicView.At(World, Sounds, worker) : default;
             // A protester turns the sign toward the camera.
             var facing = work == ActorAction.Protest ? worker.Pos + Vector2.One
                 : work is ActorAction.Sit or ActorAction.Perch ? worker.Pos + Vector2.FromAngle(worker.LunchHeading) : work == ActorAction.Pack && assignment?.Kind == ThingKind.Packer ? worker.Pos + Vector2.Down.Rotated(assignment.Rotation)
                 : assignment is { Kind: ThingKind.Mine } mine ? Mines.Facing(mine, worker.Pos) : assignment?.Pos ?? worker.Pos;
             bool sameAction = state.Action == work;
-            state.Update(worker.Pos, work, facing, dt);
+            state.Update(worker.Pos, work, facing, dt, eating: campfire.Eating);
             state.Mark = Mark(assignment, state, work);
             bool waterTool = BarrelHaul.Vessel(worker.Tool);
-            string? vessel = waterTool || BerryJam.InBottle(worker.Tool) ? worker.Tool : null;
+            var toolUnit = waterTool ? worker.ToolSlot.Object(worker.Tool) : null;
+            string? vessel = waterTool ? Vessels.LookOf(World.Data, worker.Tool, toolUnit) : null;
+            bool filled = waterTool && Vessels.LitersIn(toolUnit) > 0;
             var waterTarget = worker.WaterAction is WorkerWaterAction.None or WorkerWaterAction.WalkFarm ? null : World.Find(worker.WaterTarget);
             if (waterTarget != null && vessel != null && waterTool) {
                 var point = waterTarget.Kind switch {
@@ -813,7 +816,7 @@ public partial class WorldView : Node3D {
                 };
                 float progress = Math.Clamp(Clocked(entry.WaterClock, worker.WaterProgress, sameAction, dt), 0, 1);
                 bool watering = waterTarget.Kind == ThingKind.Farm;
-                WorkerWaterView.Show(entry.Rig, worker.Pos, point, worker.WaterAction, waterTarget.Kind == ThingKind.Hut, progress, vessel,
+                WorkerWaterView.Show(entry.Rig, worker.Pos, point, worker.WaterAction, waterTarget.Kind == ThingKind.Hut, progress, vessel, filled,
                     ground: watering, facing: watering ? state.Yaw : null, rotation: waterTarget.Rotation);
                 if (waterTarget.Kind == ThingKind.Barrel && worker.WaterAction == WorkerWaterAction.Pour) {
                     float opening = Mathf.SmoothStep(0, .28f, progress) * (1 - Mathf.SmoothStep(.73f, 1, progress));
@@ -822,12 +825,17 @@ public partial class WorldView : Node3D {
             } else {
                 // A worker works a station with the hammer slotted there, never one of their own, so that is the one they swing.
                 string? slotted = ActorAnimation.Tool(work) == "hammer" && assignment?.Tools != null ? World.BenchTool(assignment, "hammer") : null;
-                if (work == ActorAction.Carry && worker.Bag.First() is string load && ContainerItem.IsBottle(load)) vessel = load;
+                if (work == ActorAction.Carry && worker.Bag.First() is string load && Water.IsBottle(load)) {
+                    var loadUnit = worker.Bag.Object(load);
+                    vessel = Vessels.LookOf(World.Data, load, loadUnit);
+                    filled = Vessels.LitersIn(loadUnit) > 0;
+                }
                 Pose(entry.Rig, state, Grade(ActorAnimation.Tool(work), slotted ?? worker.Tool, assignment?.Tools),
                     barrel: work == ActorAction.Carry && Barrel.In(worker.Bag) != null,
-                    vessel: work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry ? vessel : null);
+                    vessel: work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry ? vessel : null, filled: filled);
                 if (slotted != null) swung.Add(assignment!.Id);
             }
+            entry.Rig.AnimateCampfireMusic(campfire.Instrument, campfire.Playing, campfire.Nodding, campfire.Beat);
             entry.Rig.Root.Visible = DrawsWorker(worker);
             Fade(entry.Parts, entry.Rig.Root, TripFade(World.TripLeg(worker)));
             Work(state, work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry or ActorAction.Sit or ActorAction.Perch or ActorAction.Protest
@@ -995,7 +1003,7 @@ public partial class WorldView : Node3D {
             bool torch = who.Torch > 0 && who.RespawnIn <= 0 && (who.TorchLit || who.TorchKindling > 0 || equipped == null);
             if (downed > 0) FallBackView.FallBack(rig, state, pose, downed, torch, who.RespawnIn > 0 ? null : HoldingOff(who.Id));
             else {
-                string? vessel = Carries(state) && ContainerItem.IsBottle(who.Selected) && who.Backpack[who.Selected] > 0 ? who.Selected : null;
+                string? vessel = Carries(state) && Water.IsBottle(who.Selected) && who.Backpack[who.Selected] > 0 ? Vessels.LookOf(World.Data, who.Backpack, who.Selected) : null;
                 bool barrel = HugsBarrel(state.Action, who.Backpack);
                 holdLantern = equipped != null && who.Health > 0 && who.Sheltered == 0 && !torch && !barrel && vessel == null
                     && door == null && pull.PullL <= 0 && Carries(state);
@@ -1007,8 +1015,8 @@ public partial class WorldView : Node3D {
     }
 
     private static void Pose(ActorRig rig, ActorState state, string? tool, bool torch = false, DoorShown? door = null,
-        float dt = 0, bool barrel = false, string? vessel = null) =>
-        ShowStanding(rig, state, StandingPose(rig, state), tool, torch, door, dt, barrel, vessel);
+        float dt = 0, bool barrel = false, string? vessel = null, bool filled = false) =>
+        ShowStanding(rig, state, StandingPose(rig, state), tool, torch, door, dt, barrel, vessel, filled);
 
     /// <summary>Places the upright rig so the pose can aim at the actor's mark in its own frame.</summary>
     private static Pose StandingPose(ActorRig rig, ActorState state, float rise = 0) {
@@ -1033,7 +1041,7 @@ public partial class WorldView : Node3D {
 
     /// <summary>Draws the actor in its standing pose, settling its feet onto the steps while at a cabin door.</summary>
     private static void ShowStanding(ActorRig rig, ActorState state, Pose pose, string? tool, bool torch,
-        DoorShown? door, float dt, bool barrel, string? vessel) {
+        DoorShown? door, float dt, bool barrel, string? vessel, bool filled = false) {
         Vector3? jamb = null;
         if (door is DoorShown at) {
             (pose, jamb) = DoorwayView.StandAt(pose, state, at, state.OnSteps ? dt : StairSteps.Settle);
@@ -1048,7 +1056,7 @@ public partial class WorldView : Node3D {
             rig.Show(pose, null, false, lit: torch);
             rig.ShowWeapon(weapon, state.Time);
         } else if (barrel) rig.HugBarrel(pose, torch);
-        else if (vessel != null) WorkerWaterView.Carry(rig, pose, vessel, torch);
+        else if (vessel != null) WorkerWaterView.Carry(rig, pose, vessel, filled, torch);
         else if (tool != null && Carries(state) && WeaponSwing.ForItem(tool) is { CarriesUpright: true } ready) {
             rig.Show(ready.FollowGrip(pose, 0), null, false, lit: torch);
             rig.ShowWeapon(ready, 0);
@@ -1329,7 +1337,7 @@ public partial class WorldView : Node3D {
     private bool Departs(Prop prop) => prop is TreeProp || prop is DugProp && !BuiltOver(prop.Look.Pos);
 
     /// <summary>Whether a thing is a rock or ore deposit, mined down piece by piece until it breaks apart.</summary>
-    private static bool Mined(ThingKind kind) => kind is ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin;
+    internal static bool Mined(ThingKind kind) => kind is ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin;
 
     /// <summary>The colour of a rock's chips, by the stone or ore it is.</summary>
     private static string RockColor(ThingKind kind) =>
@@ -1409,7 +1417,7 @@ public partial class WorldView : Node3D {
         float flicker = MathF.Sin(Elapsed * 13 + t.Id) * .5f + MathF.Sin(Elapsed * 7.3f + t.Id * 3) * .5f;
         switch (prop) {
             case LanternProp lantern:
-                lantern.Model.Sync(live ? World.Lanterns.BugCount(t.LanternItem) : 0, ActorRig.TorchLightEnergy(night));
+                lantern.Model.Sync(live ? Lanterns.BugCount(t.Lantern) : 0, ActorRig.TorchLightEnergy(night));
                 break;
             case TreeProp tree:
                 bool grew = tree.Stage != t.TreeStage;
@@ -1592,9 +1600,11 @@ public partial class WorldView : Node3D {
                     string kind = World.ToolKind(held);
                     foreach (var (tool, hook) in rack.Pegs[slot]) hook.Visible = tool == kind;
                     if (kind == Water.BottleTool) {
-                        if (held == rack.BottleItems[slot]) continue;
-                        BottleShape.SetGauge(rack.Pegs[slot][kind].GetChild<Node3D>(0), held);
-                        rack.BottleItems[slot] = held;
+                        // A bottle filled or drunk keeps its key, so the gauge follows its look.
+                        string shows = Vessels.LookOf(World.Data, held, layout[slot].Units?[0]);
+                        if (shows == rack.BottleLooks[slot]) continue;
+                        BottleShape.SetGauge(rack.Pegs[slot][kind].GetChild<Node3D>(0), shows);
+                        rack.BottleLooks[slot] = shows;
                     }
                 }
                 break;

@@ -25,6 +25,7 @@ public partial class Game : Node, IGameFlow {
     private MessageStack messages = null!;
     private GoalPopup goalPopup = null!;
     private NeedsPlate needsPlate = null!;
+    private FoodEffectRow foodEffectRow = null!;
     private Button layerButton = null!;
     private DamageEdges damageEdges = null!;
     private ModeLabel modeLabel = null!;
@@ -174,20 +175,28 @@ public partial class Game : Node, IGameFlow {
         messages = new MessageStack(() => Style.Outlined(Style.Wrapped("", 17))) { Name = "messages", AnchorRight = 1, OffsetTop = 56 }; ui.AddChild(messages);
         // The menus and pages added after it cover it.
         goalPopup = new GoalPopup(world, sounds, OpenGoalFromPopup, () => findPrompt.Visible || sheet.Visible); ui.AddChild(goalPopup);
-        ui.AddChild(panel.Aside); ui.AddChild(panel); ui.AddChild(bag);
+        ui.AddChild(panel.ToolsWindow); ui.AddChild(panel); ui.AddChild(bag);
         deathLabel = new DeathLabel(world); ui.AddChild(deathLabel);
         damageEdges = new DamageEdges(); damageEdges.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         layerButton = kit.HeaderButton("layers", "Layer · Switch between the surface and underground", player.ToggleLayer, Style.TabRound, "layer");
         layerButton.CustomMinimumSize = new Vector2(48, 48);
         layerButton.AddThemeConstantOverride("icon_max_width", 24);
         layerButton.ToggleMode = true;
-        Style.Skin(layerButton, Style.TabRound.Normal, Style.TabRound.Hover, Style.TabActive.Normal);
+        Style.Skin(layerButton, Style.TabRound.Normal, Style.TabRound.Hover, Style.SlateTab.Normal);
         needsPlate = new NeedsPlate(kit, moves, damageEdges, cursor);
-        needsPlate.ItemRectChanged += () => {
+        foodEffectRow = new FoodEffectRow(world);
+        var layerAndEffects = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        layerAndEffects.AddThemeConstantOverride("separation", 8);
+        layerAndEffects.AddChild(layerButton);
+        layerAndEffects.AddChild(foodEffectRow);
+        needsPlate.ItemRectChanged += PlaceBelowNeeds;
+        ui.AddChild(needsPlate); ui.AddChild(layerAndEffects); ui.AddChild(damageEdges);
+        PlaceBelowNeeds();
+
+        void PlaceBelowNeeds() {
             var status = needsPlate.GetRect();
-            layerButton.Position = new Vector2(status.Position.X + 12, status.End.Y + 8);
-        };
-        ui.AddChild(needsPlate); ui.AddChild(layerButton); ui.AddChild(damageEdges);
+            layerAndEffects.Position = new Vector2(status.Position.X + 12, status.End.Y + 8);
+        }
         recipeMap = new RecipeMap(kit, panel); panel.Map = recipeMap;
         sheet = new ReadingSheet(kit); panel.ReadingSheet = sheet;
         // A find taken opens the day it holds large, the first of them when it holds several, and leaves the diary itself closed.
@@ -226,7 +235,7 @@ public partial class Game : Node, IGameFlow {
         if (messages.OffsetTop != messagesTop) messages.OffsetTop = messagesTop;
         menu.RefreshGoalLog(); goalPopup.Refresh();
         panel.Refresh();
-        hotbar.Refresh(); needsPlate.Refresh(); bag.Refresh();
+        hotbar.Refresh(); needsPlate.Refresh(); foodEffectRow.Refresh(); bag.Refresh();
         bool below = player.Layer == Layer.Underground;
         if (layerButton.ButtonPressed != below) layerButton.SetPressedNoSignal(below);
     }
@@ -443,7 +452,7 @@ public partial class Game : Node, IGameFlow {
                 case Key.R when player.PlacingPipe:
                 case Key.V: player.RotatePlacement(1, OverInterface); break;
                 case Key.T: player.CyclePipeShape(OverInterface); break;
-                case Key.Tab: panel.Toggle(Page.Backpack); break;
+                case Key.Tab: panel.ToggleBackpack(); break;
                 case Key.F5: saves.QuickSave(startMenu); break;
                 case Key.F9: saves.QuickLoad(startMenu); break;
                 case >= Key.Key1 and <= Key.Key9: hotbar.Select((int)(key.PhysicalKeycode - Key.Key1)); break;
@@ -482,9 +491,12 @@ public partial class Game : Node, IGameFlow {
             // A world not on a server is one of the review fixtures', which runs here.
             if (!world.Remote) world.Tick(dt);
             ending.ShowOnce();
-            needsPlate.DamageFlash(health - world.Health, runTime); shownHealth = world.Health;
+            // Vitamins wearing off clears excess health without flashing the damage edges.
+            needsPlate.DamageFlash(Math.Min(health, world.FoodEffects.HealthLimit) - world.Health, runTime);
+            shownHealth = world.Health;
         }
         view.Paused = !running; view.SelectedTool = hotbar.ActiveItem(); view.Selection = panel.Selection;
+        if (sounds != null) sounds.CampfirePaused = !running;
         view.Placing = overInterface && player.Mode is ClickMode.Dig ? null : player.Mode.Placing;
         view.PlacingRotation = player.Mode.Rotation;
         view.DiggingAt = player.DiggingAt;

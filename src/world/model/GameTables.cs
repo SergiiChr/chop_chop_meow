@@ -29,6 +29,8 @@ public sealed partial class GameData {
     public MineDef Mine { get; } = new() { Materials = new() { ["wood"] = 50, ["iron_bar"] = 10, ["stone"] = 50 }, StageWorkdays = 1, Seconds = 1.6f, Workers = 3 };
     public FarmDef Farm { get; } = new() { Sow = new() { ["wheat_seeds"] = 1, ["fertilizer"] = 1 }, GrowDays = 3, HarvestWorkdays = 1, Yield = new() { ["wheat"] = 4, ["wheat_seeds"] = 2, ["grass"] = 1 } };
     public GoalsDef Goals { get; } = new() { DailyProfit = 1300, ProfitDays = 7 };
+    private static readonly FoodEffect[] StewFoodEffects = [FoodEffect.WellFed, FoodEffect.ProteinRecovery];
+    private static readonly FoodEffect[] JamFoodEffects = [FoodEffect.Vitamins, FoodEffect.CarbLoad];
     public Dictionary<string, ItemDef> Items { get; } = new() {
         ["wood"] = new() { Name = "Wood", Color = "af8053" },
         ["acorn"] = new() { Name = "Acorn", Color = "a46a36" },
@@ -55,13 +57,11 @@ public sealed partial class GameData {
         ["steel_pick"] = new() { Name = "Steel pickaxe", Color = "e7c978", Tool = "pickaxe", Speed = 1.8f, Tier = 2 },
         ["steel_shovel"] = new() { Name = "Steel shovel", Color = "e7c978", Tool = "shovel", Speed = 1.8f, Tier = 2 },
         ["berries"] = new() { Name = "Berries", Color = "e49488", Food = true, Hunger = BerryJam.BerryHunger },
-        [Water.Full] = new() { Name = "Water bottle", Color = "88cbe0", Thirst = 33.333336f },
-        [Water.TwoLiters] = new() { Name = "Water bottle (2 liters)", Color = "88cbe0", Thirst = 33.333336f },
-        [Water.OneLiter] = new() { Name = "Water bottle (1 liter)", Color = "88cbe0", Thirst = 33.333336f },
+        [Water.Full] = new() { Name = "Water bottle", Color = "88cbe0", Thirst = Water.LiterThirst, FullOf = Water.Liquid },
         [Water.Empty] = new() { Name = "Empty bottle", MapName = "Bottle", Color = "a8bdc3" },
         [Water.Liquid] = new() { Name = "Water", Color = "88cbe0" },
         ["raw_meat"] = new() { Name = "Raw meat", Color = "c4524a", Food = true },
-        ["burnt_steak"] = new() { Name = "Burnt steak", Color = "5e3b25", Food = true, Hunger = 40 },
+        ["burnt_steak"] = new() { Name = "Burnt steak", Color = "5e3b25", Food = true, Hunger = 40, FoodEffects = [FoodEffect.ProteinRecovery] },
         ["tin_ore"] = new() { Name = "Tin ore", Color = "c7c9c2" },
         ["tin_bar"] = new() { Name = "Tin bar", Color = "f1f2ec" },
         ["tin_sheet"] = new() { Name = "Tin sheet", Color = "e4e7e2" },
@@ -76,19 +76,19 @@ public sealed partial class GameData {
         ["wheat"] = new() { Name = "Wheat", Color = "e2c25b", Food = true },
         ["flour"] = new() { Name = "Flour", Color = "f2ece0", Food = true },
         ["dough"] = new() { Name = "Dough", Color = "efdcb0", Food = true },
-        ["bread"] = new() { Name = "Bread", Color = "c98a45", Food = true, Hunger = 12 },
+        ["bread"] = new() { Name = "Bread", Color = "c98a45", Food = true, Hunger = 12, FoodEffects = [FoodEffect.CarbLoad] },
         ["crushed_berries"] = new() { Name = "Crushed berries", Color = "b8434f", Food = true, Hunger = BerryJam.CrushedHunger },
-        [BerryJam.Liquid] = new() { Name = "Berry jam", Color = BerryJam.Color },
-        ["meat_stew"] = new() { Name = "Meat stew", Color = "8f5a33", Food = true, Hunger = 60, Thirst = 15 },
-        ["canned_jam"] = new() { Name = "Canned jam", Color = BerryJam.Color, Food = true, Hunger = BerryJam.CannedHunger },
-        ["canned_meat_stew"] = new() { Name = "Canned meat stew", Color = "a8643a", Food = true, Hunger = 60, Thirst = 15 },
+        [BerryJam.Liquid] = new() { Name = "Berry jam", Color = BerryJam.Color, FoodEffects = JamFoodEffects },
+        ["meat_stew"] = new() { Name = "Meat stew", Color = "8f5a33", Food = true, Hunger = 60, Thirst = 15, FoodEffects = StewFoodEffects },
+        ["canned_jam"] = new() { Name = "Canned jam", Color = BerryJam.Color, Food = true, Hunger = BerryJam.CannedHunger, FoodEffects = JamFoodEffects },
+        ["canned_meat_stew"] = new() { Name = "Canned meat stew", Color = "a8643a", Food = true, Hunger = 60, Thirst = 15, FoodEffects = StewFoodEffects },
         [Barrel.Item] = new() { Name = "Steel barrel", Color = "657e92" },
         [Bucket.Item] = new() { Name = "Steel bucket", Color = "8a9ca5", Tool = Bucket.Item },
         ["crate"] = new() { Name = "Wood crate", Color = "c9a46e" },
         ["nettle"] = new() { Name = "Nettle", Color = "5f8f3e", Description = "It stings but my grandma used to make ropes out of it." },
         ["nettle_rope"] = new() { Name = "Nettle rope", Color = "b9b27a" },
         ["bug_net"] = new() { Name = "Bug net", Color = "f4f6f6", Tool = "net", Description = "I can catch all kinds of bugs with this." },
-        ["firebug"] = new() { Name = "Firebug", Color = "d6ff5a", Description = "Short but bright life" },
+        ["firebug"] = new() { Name = "Firebug", Color = "d6ff5a", Description = "Short but bright life", LifeDays = 3 },
         ["coins"] = new() { Name = "Coins", Color = "e3b94a" },
     };
     public Dictionary<ThingKind, BuildingDef> Buildings { get; } = new() {
@@ -137,10 +137,10 @@ public sealed partial class GameData {
         ["wheat"] = new() { How = "Farm plot", From = new() { "wheat_seeds" }, Also = new() { "fertilizer", Water.Liquid } },
     };
     public List<VesselDef> Vessels { get; } = new() {
-        new() { States = new(Water.BottleItems), Liquid = Water.Liquid },
-        new() { States = new(Bucket.Fills), Liquid = Water.Liquid },
-        new() { States = new(BerryJam.Bottles), Liquid = BerryJam.Liquid },
-        new() { States = new(BerryJam.Buckets), Liquid = BerryJam.Liquid },
+        new() { Empty = Water.Empty, Liquid = Water.Liquid, Capacity = Water.Capacity, Looks = new(Water.Looks), Names = ["", "Water bottle (1 liter)", "Water bottle (2 liters)", "Water bottle"], Thirst = Water.LiterThirst },
+        new() { Empty = Bucket.Item, Liquid = Water.Liquid, Capacity = Bucket.Capacity, Named = "Steel bucket ({0} L)" },
+        new() { Empty = Water.Empty, Liquid = BerryJam.Liquid, Capacity = Water.Capacity, Looks = new(BerryJam.Looks), Named = "Berry jam bottle ({0} L)", Hunger = BerryJam.HungerPerLiter },
+        new() { Empty = Bucket.Item, Liquid = BerryJam.Liquid, Capacity = Bucket.Capacity, Named = "Steel bucket ({0} L berry jam)" },
     };
     public List<MapRowDef> MapRows { get; } = new() {
         new() { Title = "Wood", Roots = new() { "wood", "acorn" } },

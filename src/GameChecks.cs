@@ -144,78 +144,6 @@ public partial class Game {
         messages._Process(1);
         Require(messages.Shown.Length == 0 && lines.All(l => !l.Visible), "Every message must disappear once its time is up.");
     }
-    private async Task CheckTradingPostSendsOnlyCratesOffOnACart() {
-        await CloseWithEsc();
-        var sign = Hosted.Add(ThingKind.Signpost, world.Player + new Vector2(2, 0));
-        Give(Hosted, "wood", 5); Give(Hosted, Inventory.Coins, 100);
-        var berries = Hosted.Add(ThingKind.Crate, world.Player + new Vector2(0, 1)); berries.Inventory.Add("berries", 12); Hosted.PickUpCrate(berries);
-        string packed = Hosted.Backpack.Items.Keys.Single(id => id.StartsWith(World.PackedPrefix));
-        await Click(view.Screen(sign.Pos, .8f));
-        Require(Shows(sign), "Clicking a trading post must select it.");
-        Require(Named("sell") != null, "The market must offer a sell button.");
-        Require(Named("coins") != null, "The market must offer a coins button.");
-        Require(Named("hardhat") != null, "The market must offer a hire button.");
-        Require(Named("prices") != null, "The market must offer a prices button.");
-        await Holding(Key.Shift, () => Click(Cell(2, c => c.TooltipText.StartsWith("Wood ·"))));
-        Require(sign.Inventory.Count == 0 && world.Backpack["wood"] == 5, "Loose goods must stay in the backpack: the market only takes crates.");
-        await Holding(Key.Shift, () => Click(Cell(2, c => c.TooltipText.StartsWith("Wood crate of 12 Berries"))));
-        Require(sign.Inventory[packed] == 1 && world.Backpack[packed] == 0, "Shift-clicking a packed crate must load it into the market input.");
-        int played = sounds.Played;
-        await Click(Named("sell")!);
-        Require(sounds.Played > played, "Sell must play the sound of the goods going.");
-        Require(world.Orders.Count == 1 && sign.Inventory.Count == 0, "Sell must send the market input off on a cart.");
-        await Click(Named("auto_sell")!);
-        Require(sign.AutoSell, "Ticking Send when full must set the post to send the cart on its own.");
-        await Click(Named("filters")!); await Click(Named("filter_add_in")!);
-        await Click(Named($"pick_{World.CrateOf("berries")}")!);
-        Require(sign.Inventory.InputFilter.SequenceEqual(new[] { World.CrateOf("berries") }),
-            "The post's filter must offer the crate of berries.");
-        Require(Named("filter_add_out") == null,
-            "The post's filter must not offer a row of goods that workers do not bring.");
-        Require(Named("pick_berries") == null, "The post's filter must not offer loose berries.");
-        await Click(Named("filters_close")!);
-        int before = world.DayRevenue;
-        Require(world.DailyWages == 0 && BankRevenue() == ($"+{before}", Style.Warn), "With no sale today the bank must show today's coins in red, under the wages.");
-        Hosted.Tick(world.Data.TradeSeconds);
-        // A crate of 12 berries at 0.82 and the crate at 3.15 pay 12 coins.
-        await Until(() => BankRevenue() == ($"+{before + 12}", Style.Ready), "the bank showing the sale's 12 coins in green, above no wages", 2);
-        RemoveThings(Hosted, t => t == sign); Drop(Hosted, Inventory.Coins, 999);
-        await CloseWithEsc();
-    }
-
-    /// <summary>An empty pile's filter window has one row naming one resource: water there is one entry for every fill, shows in the heading, and comes off with a click.</summary>
-    private async Task CheckPileFilterNamesOneResource() {
-        var pile = await OpenFilters(ThingKind.Pile);
-        Require(OnPage("filter_in") != null && OnPage("filter_out") == null, "A pile's filter must show only the row of what workers bring.");
-        await Click(Named("filter_add_in")!);
-        Require(Named($"pick_{Water.OneLiter}") == null && Named($"pick_{Water.Full}") == null && Named($"pick_{Water.Empty}") != null,
-            "A pile's filter must offer water at any fill as one entry, apart from empty bottles.");
-        Require(Named($"pick_{World.MixedCrate}") != null, "A pile's filter must offer crates of mixed goods.");
-        await Click(Named($"pick_{Water.Liquid}")!);
-        await Until(() => pile.Inventory.InputFilter.SequenceEqual(new[] { Water.OneLiter, Water.TwoLiters, Water.Full }) && ShownPage() == "Pile · water",
-            "picking water making the empty pile a water pile, named in its heading", 2);
-        Require(Named("filter_add_in") == null, "A pile whose filter names a resource must offer no second one.");
-        await Click(Named($"filter_in_{Water.Liquid}")!);
-        await Until(() => pile.Inventory.InputFilter.Count == 0 && ShownPage() == "Pile" && Named("filter_add_in") != null, "clicking water taking it off the empty pile", 2);
-        Require(FindButton(panel, "Clear") != null, "The filter window's clear button must read Clear.");
-        await Click(Named("filters_close")!);
-        RemoveThings(Hosted, t => t == pile);
-        await CloseWithEsc();
-    }
-
-    /// <summary>A chest's item list runs by group, each simplest first: what is gathered, grown or bought, materials, tools, containers, food, then crates of goods.</summary>
-    private async Task CheckItemListRunsByGroupSimplestFirst() {
-        var chest = await OpenFilters(ThingKind.Chest);
-        await Click(Named("filter_add_in")!);
-        var listed = FilterEntries("item_list", "pick_").ToList();
-        string[] expected = ["wood", "planks", "iron_bar", "steel_bar", "steel_parts", "stone_chisel", "steel_chisel", Water.Empty, Bucket.AtFill(5), "flour", "meat_stew", "dough", "canned_meat_stew", "bread", World.CrateOf("berries"), World.CrateOf("bread")];
-        Require(listed.Where(expected.Contains).SequenceEqual(expected), $"The item list must run by group, simplest first, not {string.Join(" ", listed)}.");
-        Require(listed.SkipWhile(id => !id.StartsWith(World.PackedPrefix)).All(id => id.StartsWith(World.PackedPrefix)), "The item list must show crates of goods after every item.");
-        await Click(Named("filters_close")!);
-        RemoveThings(Hosted, t => t == chest);
-        await CloseWithEsc();
-    }
-
     /// <summary>A filter row shows its items in the order they were added, also after one of them comes off, or comes off and goes back on between two looks of the page.</summary>
     private async Task CheckFilterRowKeepsTheOrderAdded() {
         var chest = await OpenFilters(ThingKind.Chest);
@@ -292,40 +220,6 @@ public partial class Game {
         await CloseWorkerPage(bench, worker);
     }
 
-    private async Task CheckAWorkersLoadAndToolAreTakenAndGivenOnTheirPage() {
-        var (bench, worker) = await OpenBenchWorkerPage();
-        worker.Bag.Add("planks", 5); worker.Tool = "steel_axe";
-        int planks = world.Backpack["planks"], axes = world.Backpack["steel_axe"];
-        // The page's first grid is the tool slot and its second the worker's hands.
-        await PickUp(await Showing(1, c => c.TooltipText.StartsWith("Wood planks ·", StringComparison.Ordinal)));
-        await Click(BagCell(c => c.Visible && c.Icon == null));
-        await Until(() => cursor.Empty && world.Backpack["planks"] == planks + 5 && Cells(1).All(c => c.Icon == null), "the worker's planks landing in the backpack", 2);
-        await PickUp(await Showing(0, c => c.TooltipText.StartsWith("Steel axe ·", StringComparison.Ordinal)));
-        await Click(BagCell(c => c.Visible && c.Icon == null));
-        await Until(() => cursor.Empty && world.Backpack["steel_axe"] == axes + 1 && Cells(0).All(c => c.Icon == null), "the worker's axe landing in the backpack", 2);
-        await PickUp(BagCell(c => c.TooltipText.StartsWith("Wood planks ·", StringComparison.Ordinal)));
-        await Click(Cells(0).First());
-        Require(!cursor.Empty && Cells(0).All(c => c.Icon == null), "A worker's tool slot must not take planks.");
-        await Click(Cells(1).First(c => c.Visible));
-        await Until(() => cursor.Empty && Cells(1).Any(c => c.TooltipText.StartsWith("Wood planks ·", StringComparison.Ordinal)), "the planks going into the worker's hands", 2);
-        await CloseWorkerPage(bench, worker);
-    }
-
-    /// <summary>A packed crate put into a worker's hands fills them alone, and the page says so above them.</summary>
-    private async Task CheckAWorkerHoldingAPackedCrateSaysSoAboveTheirHands() {
-        string packed = PackCrate(Hosted, ("berries", 1));
-        var (bench, worker) = await OpenBenchWorkerPage();
-        var carrying = (Label)OnPage("hands")!.GetChild(0);
-        await PickUp(BagCell(c => c.TooltipText.StartsWith("Wood crate of", StringComparison.Ordinal)));
-        await Click(Cells(1).First(c => c.Visible));
-        await Until(() => cursor.Empty && worker.Bag[packed] == 1 && carrying.Text == "Carrying a packed crate", "the worker's page saying their hands carry a packed crate", 2);
-        await PickUp(await Showing(1, c => c.TooltipText.StartsWith("Wood crate of", StringComparison.Ordinal)));
-        await Click(BagCell(c => c.Visible && c.Icon == null));
-        await Until(() => cursor.Empty && worker.Bag.Count == 0, "the packed crate going back into the backpack", 2);
-        Drop(Hosted, packed);
-        await CloseWorkerPage(bench, worker);
-    }
-
     private async Task CheckWorkerPageFollowsItsJobs() {
         await CloseWithEsc();
         var forge = Hosted.Add(ThingKind.Reinforced, world.Player + new Vector2(-2, 0));
@@ -389,39 +283,6 @@ public partial class Game {
         Warp(Hosted, home); await CloseWithEsc(); await Frames(4);
     }
 
-    private async Task CheckPriceSheetBuysGoodsAndFetchNeedsAHiredWorker() {
-        await CloseWithEsc();
-        var sign = Hosted.Add(ThingKind.Signpost, world.Player + new Vector2(2, 0));
-        Give(Hosted, Inventory.Coins, 100);
-        await Click(view.Screen(sign.Pos, .8f));
-        var fetch = Named("fetch");
-        Require(ShowsChild(panel, "side_board"), "The price sheet must open.");
-        Require(panel.OffsetLeft == SidePanel.Left - MarketPanel.SheetWidth, "The price sheet must open beside the panel.");
-        Require(fetch != null, "The price sheet must offer a fetch button.");
-        Require(fetch.Disabled, "The fetch button must be disabled while no worker is assigned.");
-        Require(fetch.TooltipText == "No worker assigned.", "The fetch button must explain that no worker is assigned.");
-        Require(Named("buy_wood") == null, "The price sheet must not offer wood, which the village does not sell.");
-        Require(Named("buy_berries") == null,
-            "The price sheet must not offer berries, which the village does not sell.");
-        Require(Named("buy_water") != null, "The price sheet must offer water, which the village sells.");
-        await Click(Named("buy_water")!);
-        Require(world.Orders.Count == 1 && world.Orders[0].Buying, "Buy on the price sheet must order goods.");
-        await Click(Named("hardhat")!);
-        var dear = world.Data.HireOffers.OrderBy(o => o.Upfront).Last();
-        await Click(Named($"hire_{dear.Upfront:0}")!);
-        var hired = Hosted.Workers.LastOrDefault();
-        Require(hired != null && hired.Wage == dear.Wage, "A hiring offer must set the new worker's wage.");
-        Hosted.Assign(hired!, sign); await ClickOn(sign);
-        Require(!Named("fetch")!.Disabled, "With a worker assigned, fresh prices can be fetched.");
-        await Click(Named("fetch")!);
-        Require(hired!.Away > 0, "Fetching must send the assigned worker to the village.");
-        await Click(Named("prices")!);
-        Require(!ShowsChild(panel, "side_board") && panel.OffsetLeft == SidePanel.Left, "The price sheet icon must close the sheet again.");
-        await Click(Named("prices")!); await Click(Named("sheet_close")!);
-        Require(!ShowsChild(panel, "side_board") && panel.Visible, "The price sheet's close button must close it and leave the panel open.");
-        Hosted.Fire(hired); Hosted.Tick(world.Data.TradeSeconds); RemoveThings(Hosted, t => t == sign || t.Kind == ThingKind.Grave); Drop(Hosted, Inventory.Coins, 999);
-        await CloseWithEsc();
-    }
 
     /// <summary>A held stack shows its count by the cursor: the whole stack by left click, half of one by right click.</summary>
     private async Task CheckCarriedStackShowsItsCount() {
@@ -479,54 +340,6 @@ public partial class Game {
         Require(panel.GlobalPosition.IsEqualApprox(at + new Vector2(0, 60)), $"Dragging a well in the filter window must move the panel: from {at} to {panel.GlobalPosition}.");
         RemoveThings(Hosted, t => t == chest);
         await CloseWithEsc();
-    }
-
-    private async Task CheckCratePutIntoCrateStopsAtWarning() {
-        var crate = Hosted.Add(ThingKind.Crate, world.Player + new Vector2(1, 0));
-        var box = Hosted.Add(ThingKind.Crate, world.Player); box.Inventory.Add("berries", 3); Hosted.PickUpCrate(box);
-        string packed = Hosted.Backpack.Items.Keys.Single(id => id.StartsWith(World.PackedPrefix));
-        // A crate selected on the hotbar only opens a clicked crate; the alert waits for a deliberate move.
-        string lastSlot = world.HotbarItem(8); int active = world.ActiveHotbar;
-        Give(Hosted, "crate", 1); SetHotbarSlot(Hosted, 8, "crate"); await KeyStroke(Key.Key9); await CloseWithEsc();
-        await Click(view.Screen(crate.Pos, .4f));
-        Require(!blackHole.Showing, "Clicking a crate with a crate selected on the hotbar must not show the nesting alert.");
-        Require(Shows(crate), "Clicking a crate with a crate selected on the hotbar must select the clicked crate.");
-        Require(crate.Inventory.Count == 0, "Clicking a crate with a crate selected on the hotbar must not put that crate into it.");
-        Require(world.Backpack["crate"] == 1, "Clicking a crate with a crate selected on the hotbar must keep that crate in the backpack.");
-        SetHotbarSlot(Hosted, 8, lastSlot); await KeyStroke(Key.Key1 + active); await CloseWithEsc();
-        // Two empty crates go down one after the other without opening, and placement ends with the last.
-        Give(Hosted, "crate", 1);
-        await CloseWithEsc(); await KeyStroke(Key.Tab);
-        await PickUp(Cell(0, c => c.TooltipText.StartsWith("Wood crate ·")));
-        for (int placed = 1; placed <= 2; placed++) {
-            var spot = SpotsNearby()
-                .First(p => world.Construction.PlacementBlock(ThingKind.Crate, p, "crate") == null && Uncovered(view.Screen(p)));
-            await Click(view.Screen(spot));
-            await Until(() => world.Backpack["crate"] == 2 - placed && (world.Held?.Count ?? 0) == 2 - placed, "a click on open ground placing one held crate", 2);
-            Require(panel.Page == Page.Backpack, "Placing a crate must not open it.");
-            Require(player.Mode.Placing == (placed == 1 ? ThingKind.Crate : null),
-                "Placing a held crate must stay in placement while crates remain held.");
-        }
-        RemoveThings(Hosted, t => t.Kind == ThingKind.Crate && t != crate && t.Inventory.Count == 0);
-        await ClickOn(crate);
-        await Carry(Cell(1, c => c.TooltipText.StartsWith("Wood crate")), Cell(0, c => c.TooltipText == ""));
-        Require(blackHole.Showing, "A crate put into a crate must show the nesting alert.");
-        Require(blackHole.Asking, "A crate put into a crate must show the nesting warning.");
-        await Until(() => world.Backpack[packed] == 1, "the crate going back to the backpack", 2);
-        Require(crate.Inventory.Count == 0, "A crate put into a crate must leave the target crate empty.");
-        await Click((Control)blackHole.FindChild("anomaly_no", true, false));
-        Require(!blackHole.Showing, "No must close the black hole question.");
-        Require(world.Backpack[packed] == 1, "No must keep the packed crate in the backpack.");
-        Require(world.Find(crate.Id) != null, "No must keep the placed crate on the ground.");
-        await Carry(await Showing(1, c => c.TooltipText.StartsWith("Wood crate")), Cell(0, c => c.TooltipText == ""));
-        await Click((Control)blackHole.FindChild("anomaly_yes", true, false));
-        Require(ShowsChild(blackHole, "collapse") && !blackHole.Asking, "Yes must open the black hole.");
-        await Until(() => blackHole.FindChild("game_over", true, false) is Control { Visible: true, Modulate.A: > .99f }, "the collapse ending on the game over screen", 10);
-        await Click((Control)blackHole.FindChild("menu_after_collapse", true, false));
-        Require(!blackHole.Showing, "Main menu must leave the black hole.");
-        Require(startMenu.Visible, "Main menu must open the start menu.");
-        Require(FindButton(startMenu.Screen, "New game") != null,
-            "The start menu must offer New game after the black hole.");
     }
 
     /// <summary>What changed while the player was away shows as it now is when they come back, without playing the change in front of them.</summary>
@@ -713,35 +526,6 @@ public partial class Game {
         Require(damageEdges.Strength >= .15f, "Food under 15% must keep the screen edges glowing.");
         SetNeeds(Hosted, hunger: fed);
     }
-    /// <summary>Sounds rotate through variants, a howl plays as long as a wolf holds it, and music hands over and crossfades by time of day.</summary>
-    private async Task CheckSoundsRotateAndMusicCrossfades() {
-        Require(Sounds.Names.All(name => sounds.VariantCount(name) > 0), "Every sound must load.");
-        Require(sounds.VariantCount("footsteps_default") == 6, "Numbered footstep files must group as six variants.");
-        Require(sounds.VariantCount("chop_tree") == 1, "A single chop file must count as one variant.");
-        Require(Math.Abs(sounds.Length("wolf_howl") - world.Data.LoneHowlSeconds) < .1 && Math.Abs(sounds.Length("wolf_howl_group") - world.Data.PackHowlSeconds) < .1,
-            "A wolf must hold its howl as long as the howl recording plays.");
-        // Random picks can keep to two of the three variants, about once in a thousand runs: a seed makes them the same every run.
-        sounds.Reseed(1);
-        var picks = Enumerable.Range(0, 12).Select(_ => { sounds.Play("anvil_work"); return sounds.LastVariant("anvil_work"); }).ToArray();
-        Require(picks.Zip(picks.Skip(1)).All(p => p.First != p.Second) && picks.Distinct().Count() == 3, "Repeated sounds must rotate through their variants without repeating the previous one.");
-        sounds.UpdateMusic(Sounds.MusicFadeSeconds);
-        Require(sounds.DayMusicPlaying && !sounds.NightMusicPlaying, "Daytime must play the day music only.");
-        sounds.SkipToDayTrackEnd();
-        await Until(() => sounds.DayMusicPlaying && sounds.DayMusicIndex == 1, "a day track that plays to its end handing over to the next one", 5);
-        sounds.SkipToDayTrackEnd();
-        await Until(() => sounds.DayMusicPlaying && sounds.DayMusicIndex == 0, "the last day track wrapping to the first", 5);
-        RunUntilNight(Hosted); await Frames(1); sounds.UpdateMusic(Sounds.MusicFadeSeconds / 2);
-        Require(sounds.DayMusicPlaying && sounds.NightMusicPlaying, "Nightfall must crossfade the day music into the night music.");
-        sounds.UpdateMusic(Sounds.MusicFadeSeconds); await Seconds(.5f);
-        Require(!sounds.DayMusicPlaying && sounds.NightMusicPlaying, "Day music must stop once faded out.");
-        RunUntilMorning(Hosted); await Frames(1); sounds.UpdateMusic(Sounds.MusicFadeSeconds * 2); float stoppedAt = sounds.NightMusicPosition;
-        Require(!sounds.NightMusicPlaying, "Dawn must stop the night music.");
-        Require(sounds.DayMusicPlaying, "Dawn must bring the day music back.");
-        Require(stoppedAt > .2f, "Dawn must keep the night music's position.");
-        RunUntilNight(Hosted); await Frames(1); sounds.UpdateMusic(.1f);
-        Require(sounds.NightMusicPlaying && sounds.NightMusicPosition >= stoppedAt, "The next night must resume the music where it stopped.");
-        RunUntilMorning(Hosted); await Frames(1); sounds.UpdateMusic(Sounds.MusicFadeSeconds * 2);
-    }
     /// <summary>A sound is loudest at the player and fades to silence over its reach, whatever the zoom.</summary>
     private async Task CheckSoundsFadeWithDistanceFromThePlayerAtAnyZoom() {
         float zoom = view.Zoom;
@@ -781,24 +565,6 @@ public partial class Game {
         }
         Require(slow.Seconds > quick.Seconds, $"A tall tree must take longer to come down than a short one: {slow.Seconds:0.00} s against {quick.Seconds:0.00}.");
         Warp(Hosted, start); await Frames(4);
-    }
-    /// <summary>A double click on a packed crate in the backpack opens it, and its contents move to the backpack and back by Shift-click.</summary>
-    private async Task CheckPackedCrateOpensFromTheBackpack() {
-        // Berries already carried would join the five taken out in one stack, which Shift would move back whole.
-        int carried = Drop(Hosted, "berries"); Give(Hosted, "crate", 1); Give(Hosted, "berries", 5); Give(Hosted, "stone", 1);
-        var placed = Hosted.PlaceCrate("crate", Hosted.Player + new Vector2(0, 2))!;
-        // The stone keeps the crate from emptying, which would close its page, when the berries come out.
-        Hosted.Transfer(Hosted.Backpack, placed.Inventory, "berries", 5); Hosted.Transfer(Hosted.Backpack, placed.Inventory, "stone", 1); Hosted.PickUpCrate(placed);
-        int berries = Hosted.Backpack["berries"];
-        await KeyStroke(Key.Tab);
-        await DoubleClick(await Showing(0, c => c.TooltipText.StartsWith("Wood crate of")));
-        await Until(() => panel.Visible && panel.HeadingTitle.Text == "Wood crate", "a double click on a packed crate in the backpack opening it", 2);
-        await Holding(Key.Shift, async () => await Click(await Showing(0, c => c.TooltipText.StartsWith("Berries"))));
-        await Until(() => world.Backpack["berries"] == berries + 5, "Shift on berries in the open crate taking the stack out into the backpack", 2);
-        await Holding(Key.Shift, async () => await Click(await Showing(1, c => c.TooltipText.StartsWith("Berries"))));
-        await Until(() => world.Backpack["berries"] == berries, "Shift on the berries in the backpack packing that stack back into the open crate", 2);
-        await CloseWithEsc();
-        Drop(Hosted, world.Backpack.Items.Keys.First(id => id.StartsWith(World.PackedPrefix))); Give(Hosted, "berries", carried); await Frames();
     }
     /// <summary>The driver behind `--drive` plays its command file as real input and reports each line once: a key it sends opens the backpack, and a command it does not know fails by name.</summary>
     private async Task CheckDriverPlaysItsCommandFileAsRealInput() {
@@ -893,22 +659,6 @@ public partial class Game {
         await Until(() => chest.Inventory["stone"] == 3 && cursor.Empty, "a click on a chest in the world storing the held stone", 2);
         RemoveThings(Hosted, t => t == chest); SetHotbarSlot(Hosted, 4, before); await KeyStroke(Key.Key1); await CloseWithEsc();
     }
-    /// <summary>An empty crate opens as storage by double click, goods put in pack it, and picking up the open crate closes its page.</summary>
-    private async Task CheckEmptyCrateOpensAsStorageAndClosesWhenPickedUp() {
-        await CloseWithEsc();
-        Give(Hosted, "crate", 1); Give(Hosted, "stone", 3);
-        await KeyStroke(Key.Tab);
-        await DoubleClick(await Showing(0, c => c.TooltipText.StartsWith("Wood crate ·")));
-        await Until(() => panel.Page == Page.Crate && Cells(0).Any(), "a double click on an empty crate opening it as storage", 2);
-        await Carry(BagCell(c => c.TooltipText.StartsWith("Stone")), Cell(0, c => c.TooltipText == ""));
-        await Until(() => world.Backpack.Items.Keys.Any(id => id.StartsWith(World.PackedPrefix)) && Cells(0).Any(c => c.TooltipText.StartsWith("Stone")),
-            "the stone packing the empty crate, whose page shows it", 2);
-        Require(world.Backpack["crate"] == 0 && world.Backpack["stone"] == 0, "Packing the empty crate must use it and all three stone.");
-        await PickUp(BagCell(c => c.TooltipText.StartsWith("Wood crate of")));
-        await Until(() => panel.Page == Page.Backpack, "picking up the open crate closing its page for the backpack's", 2);
-        await KeyStroke(Key.Escape); await CloseWithEsc();
-        Drop(Hosted, world.Backpack.Items.Keys.First(id => id.StartsWith(World.PackedPrefix))); await Frames();
-    }
     /// <summary>At a trading post a click on the bank picks up all its coins, and coins put on it pay in.</summary>
     private async Task CheckBankCoinsArePickedUpWholeAndPaidInByPuttingDown() {
         await CloseWithEsc();
@@ -934,58 +684,6 @@ public partial class Game {
         await Click(FindButton(panel, "Take all")!);
         await Until(() => !panel.Visible && view.Selection.Thing == 0, "the page closing once its box is emptied and gone", 3);
         Drop(Hosted, "wood", 3);
-    }
-    /// <summary>Chest stacks move by deposit, carrying and halving, filter rows take and release items, and the backpack drawer closes on its own.</summary>
-    private async Task CheckChestMovesSplitsAndFiltersStacks(Thing chest) {
-        await CloseWithEsc(); await ClickOn(chest!);
-        var deposit = Named("deposit"); Require(deposit != null, "Chest context must expose deposit action.");
-        await Click(deposit!);
-        Require(chest!.Inventory["wood"] > 0 && world.Backpack["steel_axe"] == 1, "Manual deposit must move materials and retain equipped tools.");
-        int storedWood = chest.Inventory["wood"];
-        await Carry(Cell(0, c => c.TooltipText.StartsWith("Wood")), Cell(1, c => c.TooltipText == ""));
-        await Until(() => chest.Inventory["wood"] == 0 && world.Backpack["wood"] == storedWood && cursor.Empty, "a held chest stack put on the backpack moving there", 2);
-        await Carry(await Showing(1, c => c.TooltipText.StartsWith("Wood")), hotbar.Buttons[3]);
-        await Until(() => world.HotbarItem(3) == "wood" && cursor.Empty, "a held stack put on the hotbar assigning it", 2);
-        Require(world.Backpack["wood"] == storedWood, "A held stack put on the hotbar must assign a reference without moving items.");
-        await Carry(Cell(1, c => c.TooltipText.StartsWith("Wood")), Cell(0, c => c.TooltipText == ""));
-        await Until(() => chest.Inventory["wood"] == storedWood, "a held backpack stack put on the chest storing it", 2);
-        await SplitTo(await Showing(0, c => c.TooltipText.StartsWith("Wood")), Cell(1, c => c.TooltipText == ""));
-        int half = (Math.Min(storedWood, world.Backpack.StackOf("wood")) + 1) / 2;
-        await Until(() => world.Backpack["wood"] == half && chest.Inventory["wood"] == storedWood - half, $"a right click picking up half a stack and a left click putting it down ({world.Backpack["wood"]} of {half}, chest {chest.Inventory["wood"]} of {storedWood})", 2);
-        await Carry(await Showing(1, c => c.TooltipText.StartsWith("Wood")), Cell(0, c => c.TooltipText == ""));
-        await Until(() => chest.Inventory["wood"] == storedWood, "the half going back into the chest", 2);
-        float plainHeight = panel.Size.Y;
-        await Click(Named("filters")!);
-        Require(Named("filters_close") != null, "Chest filters must open the filter window.");
-        Require(ShowsChild(panel, "side_board"), "Chest filters must show the sheet beside the panel.");
-        Require(panel.FindChild("filter_in", true, false) != null, "The filter window must show an input filter.");
-        Require(panel.FindChild("filter_out", true, false) != null, "The filter window must show an output filter.");
-        await Carry(Cell(0, c => c.TooltipText.StartsWith("Wood")), (Control)panel.FindChild("filter_add_in", true, false));
-        await Until(() => chest.Inventory.InputFilter.Contains("wood") && cursor.Empty, "a held stack put on a filter row adding it to that filter", 2);
-        Require(chest.Inventory["wood"] == storedWood, "A held stack put on a filter row must not move.");
-        await Click(Named("filter_in_wood")!);
-        Require(!chest.Inventory.InputFilter.Contains("wood"), "Clicking an item in a filter row must take it off.");
-        await Click((Control)bag.FindChild("bag_close", true, false));
-        await Click(Named("filters")!);
-        Require(!bag.Visible && panel.Visible, "The backpack drawer's close button must hide it while the building's page stays open and refreshes.");
-        await Click(Named("filters")!);
-        await Click(Named("filters_close")!);
-        Require(Named("filters_close") == null && panel.Visible, "The filter window's close button must close it and leave the panel open.");
-        await Until(() => panel.Size.Y == plainHeight, "the panel shrinking back once the taller filter window closed", 2);
-        await KeyStroke(Key.Tab);
-        Require(!panel.Visible, "Tab must not open the side panel.");
-        Require(bag.Visible, "Tab must open the backpack drawer.");
-        Require(FindButton(panel, "Assign hotbar slots") == null,
-            "The side panel must have no separate hotbar assignment.");
-        await Click((Control)bag.FindChild("bag_close", true, false));
-        Require(!bag.Visible && !panel.Visible, "On the backpack page the drawer's close button must close the page.");
-        await KeyStroke(Key.Tab);
-        Require(!panel.Visible && bag.Visible, "Tab must open the backpack again after it was closed.");
-        await KeyStroke(Key.B);
-        int carriedBeforeAssignment = world.Backpack.Count;
-        await Carry(Named("build_hut")!, hotbar.Buttons[0]);
-        await Until(() => world.HotbarItem(0) == "hut" && cursor.Empty, "a plan put on the hotbar assigning it", 2);
-        Require(world.Backpack.Count == carriedBeforeAssignment, "A plan put on the hotbar must store a plan reference without creating items.");
     }
     private async Task CheckLoadEndsClickModeAndSelection() {
         var chest = world.Things.First(t => t.Kind == ThingKind.Chest);
@@ -1071,31 +769,6 @@ public partial class Game {
         RemoveThings(Hosted, t => t.Kind == ThingKind.Grave); await CloseWithEsc();
         Warp(Hosted, home); await Frames(4);
     }
-    /// <summary>The steel furnace shows one slot per input and output, loads held stacks put on its input slots, and Space pumps its bellows. Returns the furnace.</summary>
-    private async Task<Thing> CheckSteelFurnaceSlotsLoadHeldStacksThenPump() {
-        var furnace = Hosted.Add(ThingKind.Reinforced, world.Player + new Vector2(1, 0));
-        Give(Hosted, "iron_bar", 5); Give(Hosted, "coal", 100);
-        await ClickOn(furnace);
-        Require(Named("input_iron_bar") != null, "The steel furnace must show a slot for iron bars.");
-        Require(Named("input_coal") != null, "The steel furnace must show a slot for coal.");
-        Require(Named("output_steel_bar") != null, "The steel furnace must show a slot for steel bars.");
-        await Carry(BagCell(c => c.TooltipText.StartsWith("Iron bar")), Named("input_iron_bar")!);
-        await Until(() => furnace.Inventory["iron_bar"] == 5 && world.Backpack["iron_bar"] == 0 && cursor.Empty, "held bars put on the matching input slot loading", 2);
-        await Carry(BagCell(c => c.TooltipText.StartsWith("Coal")), Named("input_iron_bar")!);
-        await Frames(4);
-        Require(furnace.Inventory["coal"] == 0 && !cursor.Empty, "An input slot must refuse a different item and leave it held.");
-        Require(((ItemSlot)Named("input_iron_bar")!).Shaking, "An input slot that refuses a held stack must shake.");
-        await RightClick(Named("input_coal")!);
-        await Until(() => furnace.Inventory["coal"] == 1, "a right click with coal held putting one in its input slot", 2);
-        await KeyStroke(Key.Escape);
-        await PickUpHalf(Named("input_iron_bar")!);
-        await Click(BagCell(c => c.TooltipText == ""));
-        await Until(() => furnace.Inventory["iron_bar"] == 2 && world.Backpack["iron_bar"] == 3, "half the input slot's bars going back to the backpack", 2);
-        await KeyStroke(Key.Space);
-        Require(view.PlayerAnimation == ActorAction.Pump, "Manual bellows input must trigger its dedicated cycle.");
-        await Until(() => view.PlayerAnimation != ActorAction.Pump, "the bellows action pulse finishing before pause checks", 3);
-        return furnace;
-    }
     /// <summary>While paused, Space and the pump button do nothing and animation clocks hold still; nothing plays late after resuming.</summary>
     private async Task CheckPauseFreezesPumpingAttackAndAnimations(Thing furnace) {
         await CloseWithEsc();
@@ -1143,6 +816,7 @@ public partial class Game {
             await TestClean(CheckPaintFilterSwitchDrawsTheFilter);
             await TestClean(CheckInterfaceTextIsDrawnAtTheSizeItShows);
             await TestClean(CheckNewGameStartsTheWelcomePage);
+            await RunCampfireMusicUIChecks();
             await RunControlsMenuUIChecks(inGame: true);
             await RunPauseMenuUIChecks();
             await RunGoalUIChecks(freshGame: true);
@@ -1151,7 +825,7 @@ public partial class Game {
             await TestClean(CheckMessagesStackFadeAndKeepClearOfHud);
             await RunPanelUIChecks();
             await TestClean(CheckLowFoodGlowsScreenEdges);
-            await TestClean(CheckSoundsRotateAndMusicCrossfades);
+            await RunAudioUIChecks();
             await TestClean(CheckCaveMusicRotatesAndCrossfadesAtTheFarExit);
             await TestClean(CheckCaveSteeringAndWheelZoom);
             await TestClean(CheckSoundsFadeWithDistanceFromThePlayerAtAnyZoom);
@@ -1167,18 +841,17 @@ public partial class Game {
             await RunBuildingRemovalUIChecks();
             await RunGravelPathUIChecks();
             await TestClean(CheckPageClosesWhenWhatItShowsIsGone);
-            await TestClean(CheckPackedCrateOpensFromTheBackpack);
             await TestClean(CheckDriverPlaysItsCommandFileAsRealInput);
             await TestClean(CheckEmptiedCrateGivesWayToTheBackpack);
             await TestClean(CheckHotbarClickMovesItemsIntoAnOpenBuilding);
             await TestClean(CheckABoundStackIsRimmedAndStaysBehindOnCtrl);
             await TestClean(CheckAPressLetGoOverAnotherSlotDoesNothing);
             await TestClean(CheckHeldStackGoesIntoAClickedChestAndBackOnEscOrOpenGround);
-            await TestClean(CheckEmptyCrateOpensAsStorageAndClosesWhenPickedUp);
             await RunHeldPlanUIChecks();
             await TestClean(CheckBankCoinsArePickedUpWholeAndPaidInByPuttingDown);
             await RunMineUIChecks();
             await RunHudUIChecks();
+            await RunFoodEffectUIChecks();
             await RunHotbarUIChecks();
             var chest = await RunBuildingPlacementUIChecks();
             await Test(() => CheckChestMovesSplitsAndFiltersStacks(chest));
@@ -1191,11 +864,8 @@ public partial class Game {
             await RunStrawBedUIChecks();
             await TestClean(CheckChangesOutOfSightDoNotReplayWhenSeenAgain);
             await TestClean(CheckFelledTreeBreaksThenCrashesAsItLands);
-            await TestClean(CheckTradingPostSendsOnlyCratesOffOnACart);
-            await TestClean(CheckPileFilterNamesOneResource);
-            await TestClean(CheckItemListRunsByGroupSimplestFirst);
+            await RunTradeUIChecks();
             await TestClean(CheckFilterRowKeepsTheOrderAdded);
-            await TestClean(CheckPriceSheetBuysGoodsAndFetchNeedsAHiredWorker);
             await RunGoalUIChecks(freshGame: false);
             await RunCraftingUIChecks();
             await RunGlassJarUIChecks();
@@ -1204,7 +874,6 @@ public partial class Game {
             Test(CheckForegroundCanopyFadesOnlyOverBuildings);
             await RunWolfUIChecks();
             await RunSwingsUIChecks();
-            await RunCrateUIChecks();
             await TestClean(CheckCarriedStackShowsItsCount);
             await TestClean(CheckWindowsMoveByDragAndOpenInTheirUsualSpots);
             await TestClean(CheckFilterWindowOpensOnScreenBesideAMovedPanel);
@@ -1222,7 +891,7 @@ public partial class Game {
             await TestClean(CheckAWorkersLoadAndToolAreTakenAndGivenOnTheirPage);
             await TestClean(CheckAWorkerHoldingAPackedCrateSaysSoAboveTheirHands);
             await RunBarrelUIChecks();
-            await TestClean(CheckCratePutIntoCrateStopsAtWarning);
+            await RunCrateUIChecks();
             RemoveCheckFiles();
             await TestClean(CheckRestartBuildsFreshModelsForReusedIds);
             await RunWaterPumpUIChecks();

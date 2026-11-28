@@ -93,7 +93,8 @@ public partial class Sounds : Node {
     };
     private const float MusicDb = -14;
     public const float MusicFadeSeconds = 4;
-    private Track day = null!, night = null!, cave = null!, farExit = null!;
+    private Playlist day = null!, night = null!, cave = null!, farExit = null!;
+    private CampfireMusicAudio campfireMusic = null!;
     private readonly Dictionary<string, AudioStream[]> variants = new();
     private readonly Dictionary<string, int> previous = new();
     private Random random = new();
@@ -122,17 +123,22 @@ public partial class Sounds : Node {
     /// <summary>Music loudness from the options, 0 to 1.</summary>
     public float MusicVolume = 1;
     public CaveMusicCue CaveMusic { get; set; }
+    internal bool CampfirePaused;
     public bool DayMusicPlaying => day.Player.Playing;
-    public int DayMusicIndex => day.Index;
+    public string DayMusicTrack => day.Name;
+    public float DayMusicPosition => day.Position;
     /// <summary>Jumps the current day track to its last moment, so it plays to its end without the wait.</summary>
-    public void SkipToDayTrackEnd() => day.SkipToEnd();
+    public void SkipToDayTrackEnd() => day.SkipToTrackEnd();
     public bool NightMusicPlaying => night.Player.Playing;
+    public string NightMusicTrack => night.Name;
     public float NightMusicPosition => night.Position;
+    /// <summary>Jumps the current night track to its last moment, so it plays to its end without the wait.</summary>
+    public void SkipToNightTrackEnd() => night.SkipToTrackEnd();
     internal bool CaveMusicPlaying => cave.Player.Playing;
     internal int CaveMusicIndex => cave.Index;
     internal float CaveMusicPosition => cave.Position;
     internal bool FarExitMusicPlaying => farExit.Player.Playing;
-    internal void SkipToCaveTrackEnd() => cave.SkipToEnd();
+    internal void SkipToCaveTrackEnd() => cave.SkipToTrackEnd();
 
     // Players made while loading and reused in turn, so a sound instantiates nothing mid-game.
     private readonly List<AudioStreamPlayer> voices = new();
@@ -157,13 +163,18 @@ public partial class Sounds : Node {
             var voice = new AudioStreamPlayer(); AddChild(voice); heldVoices.Add(voice);
             heldPlacedVoices.Add(PlacedVoice());
         }
-        day = new Track(this, "path_to_lake_land", "mystic_theme");
-        night = new Track(this, "forest");
-        cave = new Track(this, "eerie_crime_background", "ominous_horror_soundtrack");
-        farExit = new Track(this, "quiet_perseverance");
+        day = new Playlist(this, "path_to_lake_land", "mystic_theme",
+            "jazz_jazz_music", "jazz_bar", "lofi_soul", "groove_soul");
+        night = new Playlist(this, "forest", "soft_jazz");
+        cave = new Playlist(this, "eerie_crime_background", "ominous_horror_soundtrack");
+        farExit = new Playlist(this, "quiet_perseverance");
+        campfireMusic = new CampfireMusicAudio(PlacedVoice, Reach);
+        World.Replaced += campfireMusic.Stop;
         // Loading a sound on its first play would stall that frame.
         foreach (string name in Levels.Keys) Variants(name);
     }
+
+    public override void _ExitTree() { if (campfireMusic != null) World.Replaced -= campfireMusic.Stop; }
 
     private AudioStreamPlayer3D PlacedVoice() {
         var voice = new AudioStreamPlayer3D { AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled, AttenuationFilterDb = 0, DopplerTracking = AudioStreamPlayer3D.DopplerTrackingEnum.Disabled };
@@ -176,15 +187,22 @@ public partial class Sounds : Node {
         UpdateHeld((float)delta);
     }
 
-    /// <summary>Fades in the music for the player's location and time of day, and fades out the rest.</summary>
+    /// <summary>Crossfades the music for the player's place and time of day, and gives nearby campfire songs room to be heard.</summary>
     public void UpdateMusic(float dt) {
         float volume = MusicDb + Db(MusicVolume);
+        float soundtrack = campfireMusic.Update(World, CampfirePaused, MusicVolume, volume);
         bool outside = CaveMusic == CaveMusicCue.Outside;
-        day.Update(outside && !World.Night, dt, volume);
-        night.Update(outside && World.Night, dt, volume);
-        cave.Update(CaveMusic == CaveMusicCue.Cave, dt, volume);
-        farExit.Update(CaveMusic == CaveMusicCue.FarExit, dt, volume);
+        day.Update(outside && !World.Night ? soundtrack : 0, dt, volume);
+        night.Update(outside && World.Night ? soundtrack : 0, dt, volume);
+        cave.Update(CaveMusic == CaveMusicCue.Cave ? 1 : 0, dt, volume);
+        farExit.Update(CaveMusic == CaveMusicCue.FarExit ? 1 : 0, dt, volume);
     }
+
+    /// <summary>How far into the song the player hears, or how far the world's clock has reached outside its sound.</summary>
+    internal float CampfireSongTime(int fire, CampfireSong song) => campfireMusic.SongTime(World, fire, song);
+
+    /// <summary>How far into the solo the player hears, or how far the world's clock has reached outside its sound.</summary>
+    internal float CampfireSoloTime(int worker, CampfireSeatMusic seat) => campfireMusic.SoloTime(World, worker, seat);
 
     /// <summary>The inventory sound for moving an item by hand.</summary>
     public static string ForItem(string item) => item switch {
@@ -392,6 +410,7 @@ public partial class Sounds : Node {
         silenced = true;
         caveTorchAudio?.StopAudio();
         ProcessMode = ProcessModeEnum.Disabled;
+        campfireMusic.Stop();
         foreach (var player in GetChildren().OfType<AudioStreamPlayer>()) player.Stop();
         foreach (var player in placedVoices) player.Stop();
         foreach (var player in heldPlacedVoices) player.Stop();
@@ -403,31 +422,33 @@ public partial class Sounds : Node {
     /// Its tracks play in order and wrap to the first after the last; a single track loops seamlessly.
     /// It pauses rather than stopping because starting an MP3 partway through decodes it from the beginning, which stalls the frame for longer the further in it starts.
     /// </summary>
-    private sealed class Track {
+    private sealed class Playlist {
         public readonly AudioStreamPlayer Player;
         private readonly AudioStreamMP3[] streams;
         private float level, at;
         private bool started;
-        public int Index { get; private set; }
+        private int index;
+        public string Name => System.IO.Path.GetFileNameWithoutExtension(Player.Stream.ResourcePath);
+        public int Index => index;
         public float Position => Player.Playing ? Player.GetPlaybackPosition() : at;
 
-        public Track(Node parent, params string[] names) {
+        public Playlist(Node parent, params string[] names) {
             streams = names.Select(name => GD.Load<AudioStreamMP3>($"res://assets/music/{name}.mp3")).ToArray();
             streams[0].Loop = streams.Length == 1;
             Player = new AudioStreamPlayer { Stream = streams[0] };
             parent.AddChild(Player);
         }
 
-        public void SkipToEnd() => Player.Seek((float)Player.Stream.GetLength() - .1f);
+        public void SkipToTrackEnd() => Player.Seek((float)Player.Stream.GetLength() - .1f);
 
-        public void Update(bool wanted, float dt, float volume) {
-            level = Mathf.MoveToward(level, wanted ? 1 : 0, dt / MusicFadeSeconds);
+        public void Update(float wanted, float dt, float volume) {
+            level = Mathf.MoveToward(level, wanted, dt / MusicFadeSeconds);
             if (level > 0) {
                 if (Player.StreamPaused) Player.StreamPaused = false;
                 else if (!Player.Playing) {
                     // A player that has started and is neither playing nor paused has reached the end of its track, so the next one follows.
                     // The player's own finished signal comes too late for this: it fires after this update has already started the track again.
-                    if (started) { Index = (Index + 1) % streams.Length; Player.Stream = streams[Index]; }
+                    if (started) { index = (index + 1) % streams.Length; Player.Stream = streams[index]; }
                     Player.Play(); started = true;
                 }
             } else if (Player.Playing) {
