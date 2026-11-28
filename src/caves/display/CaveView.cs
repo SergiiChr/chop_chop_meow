@@ -16,7 +16,7 @@ internal sealed partial class CaveView : Node3D {
     private const float SeenFromOutside = 14;
     private static readonly StringName Viewer = "viewer";
     private static readonly ShaderMaterial Rock = MakeRock();
-    private static readonly StandardMaterial3D Shade = new() { CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+    private static readonly StandardMaterial3D Shade = new();
     private readonly ConcurrentQueue<CaveMesher.Piece> built = new();
     private readonly List<(MeshInstance3D Mesh, bool NearMouth)> pieces = new();
     private Task? building;
@@ -97,6 +97,7 @@ internal sealed partial class CaveView : Node3D {
             Visible = below || nearMouth,
         };
         // The whole rock casts the shadows, also the walls left out of view, so no light passes through a wall.
+        // Only the faces turned toward a light cast them: a lantern held into a wall at arm's length still lights its passage.
         var shade = new MeshInstance3D {
             Mesh = mesh,
             MaterialOverride = Shade,
