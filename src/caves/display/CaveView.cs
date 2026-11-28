@@ -40,7 +40,9 @@ internal sealed partial class CaveView : Node3D {
         var map = ValleyCaves.Map;
         var squares = CaveMesher.Squares(map);
         clock = Stopwatch.StartNew();
-        building = Task.Run(() => Parallel.ForEach(squares, square => {
+        // Two processors stay free for the game itself, which is loading or already being played.
+        var spare = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 2) };
+        building = Task.Run(() => Parallel.ForEach(squares, spare, square => {
             if (CaveMesher.Build(map, square) is { } piece) built.Enqueue(piece);
         }));
     }
