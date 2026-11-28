@@ -72,9 +72,9 @@ void fragment() {
     if (inside && viewer.y > -500.0 && level.x > viewer.y - 1.0 + level_above
             && distance(rock_at.xz, viewer.xz) < level_clear * (0.8 + 0.2 * grain)) discard;
 
-    // One normal for the whole triangle, turned to the open side.
+    // One normal for the whole triangle, on the open side of the rock: the side a triangle shows its front to.
     vec3 face = normalize(cross(dFdx(rock_at), dFdy(rock_at)));
-    if (dot(face, facing) < 0.0) face = -face;
+    if ((dot(face, eye) < 0.0) == FRONT_FACING) face = -face;
 
     // Leave out walls in front of the player and floors that pass over their head; the floor they stand on always stays.
     vec3 seen = (VIEW_MATRIX * vec4(viewer, 1.0)).xyz;

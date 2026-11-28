@@ -360,6 +360,7 @@ Checks and review tools:
 | `src/InputSteps.cs`, `src/PanelSteps.cs`, `src/SessionSteps.cs` | Steps several features' UI and network checks share, and `Game.TestClean`, which fails a UI check that leaves a mess |
 | `src/RecipeSteps.cs` | Steps that open a fresh station for a recipe, give and load its items and fuel, and expect a batch to start or be refused |
 | `src/showcase/Showcase.cs` | The review scenes behind `--showcase` |
+| `src/showcase/CaveSurvey.cs`, `src/showcase/CaveWalk.cs` | Cave review fixtures: `--cave-survey` stands the player along every passage and measures how lit the floor is, `--cave-walk` walks them on along their passage for a recording |
 | `src/playtest/ReviewDrive.cs` | Plays the window from a command file behind `--drive`, for the `playtest` skill |
 | `src/performance/PerformanceRun.cs` | The rendered performance run's window half: sprinting the route by day and night, sampling frames, writing results |
 | `src/performance/PerformanceStage.cs`, `src/performance/PerformanceFixture.cs` | The run's server half, and the staffed camp it plays |
@@ -2145,6 +2146,11 @@ so a passage that crosses over theirs does not cover it.
 Outside, round the mouth, the rock shows its front as any model does.
 The rock casts its shadows from a second, plain copy of each mesh, whole, so a wall left out of view still stops
 light.
+Only its faces turned toward a light cast them, so a light held into a wall at arm's length still lights its passage.
+A face is lit on the side a triangle shows its front to, whichever way the smooth rock faces there, and a floor
+counts as facing up, so a floor is never lit from below.
+`CaveSurvey` (`--cave-survey`) stands the player along every passage and measures how lit the floor round them is,
+for a look at every dark stand after a change to the rock or its light.
 The passages are drawn cut open from above, with walls higher than the ceiling where one can stand and barely over it
 in a crawl, so a crawl reads as low.
 Only the first metres in from X1 keep a rock roof, and there the mountain is left open by the terrain's shader

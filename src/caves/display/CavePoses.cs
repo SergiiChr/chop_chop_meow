@@ -10,7 +10,7 @@ internal static class CavePoses {
     private const float WalkHips = .772f;
     internal const float BentHips = .578f;
     /// <summary>Metres over the floor that a hand holds a lantern in a crawl: the lantern hangs below it, clear of the floor.</summary>
-    private const float LanternHand = .58f;
+    private const float LanternHand = .5f, LanternAhead = .82f;
 
     /// <summary>
     /// The pose of a figure bent over or on hands and knees, by the ground it has covered.
@@ -36,7 +36,7 @@ internal static class CavePoses {
             var handR = Step(crawlDistance, CrawlStride, 0, .075f);
             var leftContact = torch
                 ? new Vector3(.18f + .045f * recoil, .17f - .018f * recoil, .27f + .30f * handL.X - .045f * recoil)
-                : lantern ? new Vector3(.2f, LanternHand, .47f)
+                : lantern ? new Vector3(.2f, LanternHand, LanternAhead)
                 : new Vector3(.176f, .054f + handL.Y, .52f + handL.X);
             pose = Support(pose, true, leftContact, crawl);
             pose = Support(pose, false, new Vector3(-.176f, .054f + handR.Y, .52f + handR.X), crawl);
@@ -83,8 +83,10 @@ internal static class CavePoses {
         var side = left ? Vector3.Right : Vector3.Left;
         var outwards = ArmReach.TrunkBasis(pose).Inverse() * side;
         var line = new ArmReach.ElbowSupport(outwards, .193f, 1);
+        // The elbow points back toward the feet, and a little up.
+        // Pointing it mostly up would put it in line with the arm at the end of a reach forward, where it would flip over.
         var (raise, outward, elbow, roll) = ArmReach.ArmTo(ArmReach.ToTrunk(pose, contact), left,
-            new Vector3(0, -.26f, -.75f), ActorRig.Palm, support: line);
+            new Vector3(0, -.8f, -.25f), ActorRig.Palm, support: line);
         var aimed = ArmReach.WithArm(pose, left, raise, outward, elbow, weight);
         return left ? aimed with { ArmRollL = roll * weight } : aimed with { ArmRollR = roll * weight };
     }

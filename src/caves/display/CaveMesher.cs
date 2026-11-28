@@ -128,13 +128,16 @@ internal static class CaveMesher {
                     var point = from + (new Vector3(x, y, z) + sum / crossings) * Box;
                     corners.Add(point);
                     rock.Smooth(point, out var near);
+                    float floor = CaveRock.Floor(point, near);
+                    float overFloor = point.Y - (float.IsFinite(floor) ? floor : near.Floor.Y);
                     var faces = Facing(rock, point, near);
+                    // A floor faces up whatever the rock beside it does, so it is never taken for a wall seen from behind.
+                    if (faces != Vector3.Zero) faces = Vector3.Up.Lerp(faces, Mathf.SmoothStep(.05f, .25f, overFloor)).Normalized();
                     // A mesh cannot hold a facing of no length, so whether there is one goes beside the floor's height.
                     facing.Add(faces == Vector3.Zero ? Vector3.Up : faces);
                     float wall = near.HalfWidth <= 0 ? CaveMap.OutsideHeight : Mathf.Lerp(CaveMap.WallHeight(near.Ceiling), CaveMap.OutsideHeight, near.Roof);
                     float top = near.Floor.Y + wall + Ragged * CaveNoise.Ground(point.X * .9f, point.Z * .9f, 41);
-                    float floor = CaveRock.Floor(point, near);
-                    over.Add(new Vector2(point.Y - top, point.Y - (float.IsFinite(floor) ? floor : near.Floor.Y)));
+                    over.Add(new Vector2(point.Y - top, overFloor));
                     level.Add(new Vector2(near.Floor.Y, faces == Vector3.Zero ? 0 : 1));
                 }
         if (corners.Count == 0) return null;

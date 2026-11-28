@@ -131,6 +131,12 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Value("--cave-camera") is string camera) view.CaveCameraTurns = camera == "turns";
         panel.Close();
         world.Look();
+        if (Launch.Value("--cave-survey") is string folder) view.AddChild(new CaveSurvey { World = world, View = view, Folder = folder });
+        if (Launch.Has("--cave-walk")) view.AddChild(new CaveWalk { World = world });
+        // A closer or turned view of the player, with the valley's camera.
+        view.Zoom = Launch.Number("--zoom", view.Zoom);
+        view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
+        if (Launch.Value("--camera-pitch") != null) view.CameraPitch = Launch.Number("--camera-pitch", 30);
     }
 
     /// <summary>A spot some metres along a passage, written as the passage's number, a colon and the metres, looking on along it.</summary>

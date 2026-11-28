@@ -17,6 +17,7 @@ public static class CaveChecks {
         Test(CheckEveryWayToADenEndsInACrawl);
         Test(CheckACrawlGatesWhatLiesPastTheRoomAndTheFirstFork, data);
         Test(CheckAPlayerJogsAndSprintsOnlyWhereTheyCanStand, data);
+        Test(CheckACrawlingArmNeverFlipsOver);
         Test(CheckPassagesCrossingAtDifferentHeightsDoNotJoin, data);
         Test(CheckWallsStopThePlayer, data);
         Test(CheckAPlayerNeverGetsStuckWhereTheyCanWalkTo);
@@ -52,6 +53,24 @@ public static class CaveChecks {
             went |= world.Caves.Underground;
         }
         Require(went, "holding up and left from the bay should walk the player into X1");
+    }
+
+    private static void CheckACrawlingArmNeverFlipsOver() {
+        // Through one cycle of the crawl in sixty steps, as many as it is drawn in at a crawl's pace:
+        // no angle of either arm jumps from one step to the next.
+        foreach (var (hands, torch, lantern) in new[] { ("nothing in hand", false, false), ("a torch", true, false), ("a lantern", false, true) }) {
+            var before = CavePoses.PoseAt(0, 0, 1, 1, torch, lantern, 0, 0);
+            for (int step = 1; step <= 60; step++) {
+                var pose = CavePoses.PoseAt(0, CavePoses.CrawlStride * step / 60, 1, 1, torch, lantern, 0, 0);
+                foreach (var (angle, was, now) in new[] {
+                    ("left shoulder", before.RaiseL, pose.RaiseL), ("right shoulder", before.RaiseR, pose.RaiseR),
+                    ("left elbow", before.ElbowL, pose.ElbowL), ("right elbow", before.ElbowR, pose.ElbowR),
+                    ("left arm's roll", before.ArmRollL, pose.ArmRollL), ("right arm's roll", before.ArmRollR, pose.ArmRollR),
+                })
+                    Require(Math.Abs(Mathf.Wrap(now - was, -180, 180)) < 12, $"crawling with {hands}, the {angle} should turn smoothly, but jumps from {was:0} to {now:0} degrees at step {step} of 60");
+                before = pose;
+            }
+        }
     }
 
     private static void CheckAPlayerNeverGetsStuckWhereTheyCanWalkTo() {
