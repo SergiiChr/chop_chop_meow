@@ -1,43 +1,30 @@
 shader_type spatial;
 
+// Cave rock: the mesh's flat faces, each with the rock scan laid on it along the axis it faces most.
 uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_height : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform float scan_tile;
-uniform float scan_relief;
-uniform bool level_floor;
-uniform vec3 cutaway_profile;
-uniform vec2 overhead_angles;
+// Metres one copy of the scan covers, and metres its deepest crack sinks below its highest point.
+uniform float scan_tile = 2.4;
+uniform float scan_relief = 0.09;
+uniform float bump_strength = 1.0;
+uniform vec3 tint : source_color = vec3(1.0);
+// The player's chest. Rock between it and the camera is left out so the player stays in sight.
+uniform vec3 viewer;
+uniform float viewer_clear = 1.5;
 
-varying vec3 rock_position;
+varying vec3 rock_at;
 
 void vertex() {
-    if (!level_floor) {
-        // CUSTOM0 holds the horizontal inward normal, full wall height and this point's height above the floor.
-        vec3 camera_back = MAIN_CAM_INV_VIEW_MATRIX[2].xyz;
-        vec2 camera_side = camera_back.xz / max(length(camera_back.xz), 0.001);
-        float back_wall = smoothstep(cutaway_profile.x, cutaway_profile.y, dot(CUSTOM0.xy, camera_side));
-        // Leave the lower, perspective view of the wolf inside the full rock shell.
-        float overhead = smoothstep(overhead_angles.x, overhead_angles.y, camera_back.y);
-        float lip = min(cutaway_profile.z / CUSTOM0.z, 1.0);
-        float stretch = mix(1.0, mix(lip, 1.0, back_wall), overhead);
-        VERTEX.y -= CUSTOM0.w * (1.0 - stretch);
-        NORMAL = normalize(vec3(NORMAL.x, NORMAL.y / stretch, NORMAL.z));
-    }
-    rock_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz / scan_tile;
-    if (!OUTPUT_IS_SRGB) {
-        COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)),
-                        step(vec3(0.04045), COLOR.rgb));
-    }
+    rock_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-float rock_depth(vec2 origin, vec2 ray, float front) {
-    // Trace from the top of the height map down to the first rock surface along the view ray.
-    float slices = mix(32.0, 12.0, front);
+// How deep the scan is under a point of the face, from 0 at its highest to 1, where the view ray meets it.
+float rock_depth(vec2 origin, vec2 ray) {
     float upper = 0.0;
     float lower = 0.0;
-    for (int i = 0; i < 32; i++) {
-        lower = min(1.0, float(i + 1) / slices);
+    for (int i = 0; i < 14; i++) {
+        lower = float(i + 1) / 14.0;
         if (lower >= 1.0 - texture(rock_height, origin - ray * lower).r) break;
         upper = lower;
     }
@@ -49,46 +36,45 @@ float rock_depth(vec2 origin, vec2 ray, float front) {
     return (upper + lower) * 0.5;
 }
 
+float dither(vec2 pixel) {
+    return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
+}
+
 void fragment() {
-    // Use the deformed surface, so the scan follows the rock even where the cutaway lowers a wall.
-    vec3 geom = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-    if (dot(geom, NORMAL) < 0.0) geom = -geom;
-    vec3 normal = mat3(INV_VIEW_MATRIX) * normalize(mix(NORMAL, geom, 0.27));
-    vec3 mask = abs(normal);
-    vec3 blend = pow(mask, vec3(4.0));
-    blend /= blend.x + blend.y + blend.z;
     vec3 eye = mat3(INV_VIEW_MATRIX) * VIEW;
-    vec3 ray = (eye - normal * dot(normal, eye)) * (scan_relief / scan_tile);
-    float front = abs(dot(geom, VIEW));
-    // Trace one height map, then use that displacement on all three projections.
-    float depth;
-    if (mask.x >= max(mask.y, mask.z)) depth = rock_depth(rock_position.zy, ray.zy, front);
-    else if (mask.y >= mask.z) depth = rock_depth(rock_position.xz, ray.xz, front);
-    else depth = rock_depth(rock_position.xy, ray.xy, front);
-    vec3 at = rock_position - ray * depth;
-    vec3 color = vec3(0.0);
-    vec3 bump = vec3(0.0);
-    if (blend.x > 0.001) {
-        color += texture(rock_albedo, at.zy).rgb * blend.x;
-        vec2 tangent = texture(rock_normal, at.zy).rg * 2.0 - 1.0;
-        bump += vec3(0.0, -tangent.y, tangent.x) * blend.x;
+    // One normal for the whole triangle, turned to the side being looked at.
+    vec3 face = normalize(cross(dFdx(rock_at), dFdy(rock_at)));
+    if (dot(face, eye) < 0.0) face = -face;
+
+    // Leave out walls in front of the player and floors that pass over their head; the floor they stand on always stays.
+    vec3 seen = (VIEW_MATRIX * vec4(viewer, 1.0)).xyz;
+    if ((face.y < 0.7 || rock_at.y > viewer.y + 0.3) && VERTEX.z > seen.z + 0.3) {
+        float away = distance(VERTEX.xy, seen.xy);
+        if (away < viewer_clear * (0.85 + 0.15 * dither(FRAGCOORD.xy))) discard;
     }
-    if (blend.y > 0.001) {
-        color += texture(rock_albedo, at.xz).rgb * blend.y;
-        vec2 tangent = texture(rock_normal, at.xz).rg * 2.0 - 1.0;
-        bump += vec3(tangent.x, 0.0, -tangent.y) * blend.y;
+
+    vec3 weight = abs(face);
+    vec3 at = rock_at / scan_tile;
+    vec3 ray = (eye - face * dot(face, eye)) * (scan_relief / scan_tile);
+    vec2 uv;
+    vec3 bump;
+    if (weight.x >= max(weight.y, weight.z)) {
+        uv = at.zy - ray.zy * rock_depth(at.zy, ray.zy);
+        vec2 slope = texture(rock_normal, uv).rg * 2.0 - 1.0;
+        bump = vec3(0.0, -slope.y, slope.x);
+    } else if (weight.y >= weight.z) {
+        uv = at.xz - ray.xz * rock_depth(at.xz, ray.xz);
+        vec2 slope = texture(rock_normal, uv).rg * 2.0 - 1.0;
+        bump = vec3(slope.x, 0.0, -slope.y);
+    } else {
+        uv = at.xy - ray.xy * rock_depth(at.xy, ray.xy);
+        vec2 slope = texture(rock_normal, uv).rg * 2.0 - 1.0;
+        bump = vec3(slope.x, -slope.y, 0.0);
     }
-    if (blend.z > 0.001) {
-        color += texture(rock_albedo, at.xy).rgb * blend.z;
-        vec2 tangent = texture(rock_normal, at.xy).rg * 2.0 - 1.0;
-        bump += vec3(tangent.x, -tangent.y, 0.0) * blend.z;
-    }
-    // Keep the lit floor visually continuous across the bends while preserving the stone grain.
-    if (level_floor) {
-        color = mix(color, vec3(0.42, 0.35, 0.28), 0.40);
-        bump *= 0.38;
-    }
-    ALBEDO = color * COLOR.rgb;
-    NORMAL = normalize(mat3(VIEW_MATRIX) * (normal + bump - normal * dot(bump, normal)));
-    ROUGHNESS = 0.94;
+    float height = texture(rock_height, uv).r;
+    // Cracks are a little darker, as light does not reach into them.
+    ALBEDO = texture(rock_albedo, uv).rgb * tint * mix(0.62, 1.0, smoothstep(0.1, 0.6, height));
+    NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(face + bump * bump_strength));
+    ROUGHNESS = 0.93;
+    SPECULAR = 0.25;
 }

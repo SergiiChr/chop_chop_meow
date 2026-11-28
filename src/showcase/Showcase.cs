@@ -75,22 +75,6 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     private void Stage() {
         if (Launch.Value("--straw-bed") is string bedPose) { StrawBedScene(bedPose); return; }
         if (Launch.Value("--cave-play") is string caveStart) { CavePlay(caveStart); return; }
-        if (Launch.Has("--cave-approach")) {
-            panel.Close();
-            ui.Hide();
-            view.AddChild(new CaveApproachReview(world, view) { ProcessPriority = -10 });
-            return;
-        }
-        if (Launch.Value("--cave-den") is string number) {
-            if (!int.TryParse(number, out int den) || den < 1 || den > WolfPatrols.Dens.Length)
-                throw new ArgumentException($"--cave-den needs a den number from 1 to {WolfPatrols.Dens.Length}.");
-            panel.Close();
-            world.BeginCaveDenReview(den - 1, Launch.Has("--cave-den-torch"));
-            if (world.CaveDen!.Inward.Dot(-Terrain.Sideways) < 0) view.CameraTurn = 180;
-            view.AddChild(new CaveDenView(world, kit.Sounds, Launch.Has("--cave-den-review-lights")));
-            return;
-        }
-        if (Launch.Has("--cave-map")) { CaveMapReview(); return; }
         if (Launch.Has("--cave-remains")) { CaveRemainsReview(); return; }
         if (Launch.Value("--campfire-music") is string music) { CampfireMusicScene(music); return; }
         Place();
@@ -108,63 +92,29 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Value("--wolf-scene") is string wolves) view.AddChild(new WolfReview { World = world, View = view, Cabin = world.Things.First(t => t.Kind == ThingKind.Hut), Scene = wolves });
     }
 
+    /// <summary>Puts the player by X1 or at a named spot in the caves, with a lit torch unless <c>--unlit</c> is given.</summary>
     private void CavePlay(string start) {
-        var approach = ValleyCaves.Entrance - ValleyCaves.Inward * 2.5f;
-        world.Player = approach;
         world.S.Time = world.Data.DaySeconds * .31f;
         world.S.Backpack.Add(World.TorchItem, 1);
         world.S.Torch = world.Data.CampfireSeconds;
         world.S.TorchLit = !Launch.Has("--unlit");
         world.Me.Selected = World.TorchItem;
         world.SetHotbar(0, World.TorchItem);
-        var layout = ValleyCaves.Layout;
-        if (start == "crawl") {
-            int best = -1;
-            float orientation = 0;
-            int den = ValleyCaves.DenMouths[2].Inside;
-            for (int i = 0; i < layout.Passages.Length; i++) {
-                float dot = Mathf.Abs(layout.Direction(i).Dot(Terrain.Seaward));
-                var middle = new CaveLocation(i, layout.Length(i) * .5f);
-                if (layout.Height(middle) != CaveHeight.Crawling || layout.Distance(middle, den) is < 4.55f or > 6.3f
-                    || dot <= orientation) continue;
-                best = i;
-                orientation = dot;
-            }
-            if (best >= 0) PlaceInside(new CaveLocation(best, layout.Length(best) * .5f), -Terrain.Seaward);
-        } else if (start == "junction") PlaceInside(layout.AtNode(ValleyCaves.EntryMouth.Inside), -Terrain.Seaward);
-        else if (start == "fork") {
-            int fork = ValleyCaves.EntryMouth.Inside;
-            for (int i = 0; i < layout.Passages.Length; i++) {
-                if (layout.Passages[i] is not { Height: CaveHeight.FullHeight } passage || passage.Start != fork) continue;
-                PlaceInside(new CaveLocation(i, .12f), layout.Direction(ValleyCaves.EntryPassage));
-                break;
-            }
-        } else if (start == "turn") {
-            const int entry = ValleyCaves.EntryPassage;
-            var forward = layout.Direction(entry);
-            var right = forward.Rotated(Mathf.Pi / 2);
-            var besideWall = layout.Walk(new CaveLocation(entry, layout.Length(entry) * .55f), right * 2);
-            PlaceInside(layout.Walk(besideWall, -right * .16f), forward.Rotated(.40f));
-        } else if (start != "entrance") throw new ArgumentException("--cave-play needs entrance, crawl, junction, fork or turn.");
-        AimAt(world.Player);
-        view.Zoom = 2.2f;
+        if (start == "entrance") world.Player = ValleyCaves.Entrance - ValleyCaves.Inward * 2.5f;
+        else {
+            var at = start switch {
+                "room" => ValleyCaves.Campfire,
+                "diary" => ValleyCaves.Diary,
+                "far" => ValleyCaves.FarSide,
+                _ => ValleyCaves.Map.Places[int.Parse(start)],
+            };
+            world.Me.CaveFloor = at.Y;
+            world.Player = ValleyCaves.Ground(at);
+        }
+        view.CaveReviewLight = Launch.Has("--cave-lit");
+        if (Launch.Value("--cave-camera") is string camera) view.CaveCameraTurns = camera == "turns";
         panel.Close();
         world.Look();
-
-        void PlaceInside(CaveLocation place, Vector2 facing) {
-            world.Me.Cave = place;
-            world.Player = ValleyCaves.Ground(layout.Position(place));
-            world.Me.CaveYaw = facing.Angle();
-        }
-    }
-
-    private void CaveMapReview() {
-        world.Player = ValleyCaves.Entrance + Terrain.Sideways * 2;
-        world.S.Time = world.Data.DaySeconds * .27f;
-        world.Tick(0);
-        AimAt(world.Player);
-        view.Zoom = Launch.Number("--zoom", .72f);
-        panel.Close();
     }
 
     private void CaveRemainsReview() {

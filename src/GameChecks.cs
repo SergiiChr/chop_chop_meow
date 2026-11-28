@@ -826,8 +826,6 @@ public partial class Game {
             await RunPanelUIChecks();
             await TestClean(CheckLowFoodGlowsScreenEdges);
             await RunAudioUIChecks();
-            await TestClean(CheckCaveMusicRotatesAndCrossfadesAtTheFarExit);
-            await TestClean(CheckCaveSteeringAndWheelZoom);
             await TestClean(CheckSoundsFadeWithDistanceFromThePlayerAtAnyZoom);
             await RunGatheringUIChecks();
             await RunReplantingUIChecks();

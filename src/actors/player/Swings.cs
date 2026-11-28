@@ -67,7 +67,6 @@ public sealed class Swings(World world) {
     internal void Start(ActorAction action, Vector2 aim, float strength = 1) {
         var (damage, spread) = Blow(action);
         world.S.Actor.SwingHits.Clear();
-        world.S.Actor.CaveSwingHit = false;
         world.S.Actor.Swing = new Swing(action, aim, damage * strength, spread, 0);
     }
 
@@ -94,10 +93,6 @@ public sealed class Swings(World world) {
     /// moment.
     /// </summary>
     private void Land(Swing swing, WeaponSwing? weapon, float elapsed) {
-        if (world.CaveLocation != null) {
-            if (swing.Action != ActorAction.NetSwing) world.HitStandingCaveWolf(swing, weapon, elapsed);
-            return;
-        }
         if (swing.Action == ActorAction.NetSwing) { world.Firebugs.Sweep(swing.Aim); return; }
         var shape = Shape(swing.Action);
         bool torch = swing.Action == ActorAction.TorchSwing;

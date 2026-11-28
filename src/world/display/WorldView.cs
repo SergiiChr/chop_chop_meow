@@ -24,7 +24,6 @@ public partial class WorldView : Node3D {
     public Vector2I? PointedPipe;
     public Vector2I? PipePreviewTile;
     private PipeLayerView pipeLayer = null!;
-    private readonly CaveMapView caveMap = new();
     private readonly List<Vector3> surfacePeople = new();
     /// <summary>The crate the player is lifting with a held right click, and how far along the lift is from 0 to 1.</summary>
     public int Lifting;
@@ -68,7 +67,7 @@ public partial class WorldView : Node3D {
     private readonly FirstPersonCamera firstPerson = new();
     public bool FirstPersonPreview, MouseLook;
     /// <summary>Cabin scenes, downed players and underground pipe work keep the overhead camera.</summary>
-    public bool FirstPerson => FirstPersonPreview && !Warming && Layer == Layer.Surface && !World.Downed && World.Sheltered == 0 && World.CaveLocation == null;
+    public bool FirstPerson => FirstPersonPreview && !Warming && Layer == Layer.Surface && !World.Downed && World.Sheltered == 0 && !World.Caves.Underground;
     public Vector2 FirstPersonForward => firstPerson.Forward;
     public Vector2 FirstPersonMove(Vector2 keys) => firstPerson.GroundDirection(keys);
     public void Look(Vector2 motion) => firstPerson.Look(motion);
@@ -80,11 +79,31 @@ public partial class WorldView : Node3D {
     private Sky overheadSky = null!;
     private FirstPersonSky? previewSky;
     private Node3D scene = null!;
+    /// <summary>The players' figures, which stay in view when the valley is hidden for someone in the caves.</summary>
+    private Node3D people = null!;
+    private CaveView caves = null!;
+    private bool belowShown;
+    /// <summary>A trial: underground the camera sits steeper, behind the player, and turns with them.</summary>
+    public bool CaveCameraTurns = Settings.CaveCameraTurns;
+    /// <summary>Whether the camera sits behind the player and turns with them now.</summary>
+    public bool TurnsWithPlayer => CaveCameraTurns && belowShown && !AnimationReview && !EnvironmentReview;
+    /// <summary>Lights the whole cave evenly, for looking at its rock in a review.</summary>
+    public bool CaveReviewLight;
+    private const float SurfaceExposure = 1.2f, CaveExposure = 2;
+    /// <summary>Seconds the view takes to go dark between the valley and the caves, and to come back.</summary>
+    private const float ShadeIn = .16f, ShadeOut = .34f;
+    private ColorRect shade = null!;
+    /// <summary>Degrees above the horizon of the camera that turns with the player underground.</summary>
+    private const float CavePitch = 52;
+    /// <summary>The way the turning camera looks along the ground, which eases after the player's own heading.</summary>
+    private float caveCameraYaw;
     private Overlay overlay = null!;
     private readonly Dictionary<int, Prop> props = new();
     private readonly StrikePoints strikes = new();
     private readonly ActorState player = new();
     private readonly StrawBedView playerSleep = new();
+    private readonly CaveGait playerGait = new();
+    private float burnAge = 1;
     internal bool RisingFromStrawBed => playerSleep.Rising(World.Me);
     private (float PullL, float PullR) playerArmPull;
     private ActorRig playerRig = null!;
@@ -229,7 +248,7 @@ public partial class WorldView : Node3D {
             // AgX keeps hues as light brightens and adds contrast of its own.
             TonemapMode = Godot.Environment.ToneMapper.Agx,
             TonemapAgxContrast = 1.25f,
-            TonemapExposure = 1.2f,
+            TonemapExposure = SurfaceExposure,
         };
         AddChild(new WorldEnvironment { Environment = environment });
         // UpdateLighting moves it along the day's arc.
@@ -250,6 +269,12 @@ public partial class WorldView : Node3D {
         };
         AddChild(sun);
         scene = new Node3D(); AddChild(scene);
+        people = new Node3D(); AddChild(people);
+        caves = new CaveView(); AddChild(caves);
+        var behindInterface = new CanvasLayer { Layer = -1 }; AddChild(behindInterface);
+        shade = new ColorRect { Color = new Color(0, 0, 0, 0), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+        shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        behindInterface.AddChild(shade);
         explored = Image.CreateFromData(Terrain.Size, Terrain.Size, false, Image.Format.L8, World.S.Explored);
         exploredTexture = ImageTexture.CreateFromImage(explored);
         fog.SetShaderParameter("explored", exploredTexture);
@@ -270,7 +295,7 @@ public partial class WorldView : Node3D {
         PileShape.Warm(World.Data);
         DoorCheckView.Warm();
         WorldModels.Warm(warmStage); PileShape.Stage(warmStage, World.Data); LakeDressing.Warm(warmStage);
-        CaveCutaway.Warm(warmStage); scene.AddChild(warmStage);
+        scene.AddChild(warmStage);
         BuildGhosts();
         for (int i = 0; i < World.Carts; i++) idleCarts.Push(NewCart());
         playerShirt = Shirts[0];
@@ -293,7 +318,7 @@ public partial class WorldView : Node3D {
     private ActorRig MakePlayerRig() {
         var rig = new ActorRig(ActorSkin.Player, playerShirt);
         FirstPersonCamera.SetHeadLayer(rig.Head);
-        scene.AddChild(rig.Root);
+        people.AddChild(rig.Root);
         return rig;
     }
 
@@ -344,6 +369,7 @@ public partial class WorldView : Node3D {
         public readonly string Shirt = shirt;
         public readonly ActorState State = new();
         public readonly StrawBedView Sleep = new();
+        public readonly CaveGait Gait = new();
         public (float PullL, float PullR) ArmPull;
         public ActorAction Pulse;
         public Vector2 PulseTarget;
@@ -391,11 +417,13 @@ public partial class WorldView : Node3D {
             SetFirstPersonBackground(false);
         }
         camera.Size = (AnimationReview ? (ReviewWolfClip >= 0 ? 3.2f : ReviewClip >= 0 ? 2.6f : WaterReview != null ? 3.4f : 11) / ReviewZoom : BaseSize) / Zoom;
-        float pitch = Mathf.DegToRad(AnimationReview ? ReviewPitch : CameraPitch ?? Pitch), across = MathF.Cos(pitch) * Mathf.Sqrt2 / 2;
+        float pitch = Mathf.DegToRad(AnimationReview ? ReviewPitch : CameraPitch ?? (TurnsWithPlayer ? CavePitch : Pitch)), across = MathF.Cos(pitch) * Mathf.Sqrt2 / 2;
         float turn = AnimationReview && WaterReview != null ? CameraTurn - ReviewTurn : CameraTurn;
-        var back = new Vector3(across, MathF.Sin(pitch), across).Rotated(Vector3.Up, Mathf.DegToRad(turn));
+        var back = TurnsWithPlayer
+            ? new Vector3(-MathF.Cos(caveCameraYaw) * MathF.Cos(pitch), MathF.Sin(pitch), -MathF.Sin(caveCameraYaw) * MathF.Cos(pitch))
+            : new Vector3(across, MathF.Sin(pitch), across).Rotated(Vector3.Up, Mathf.DegToRad(turn));
         var target = AnimationReview ? ReviewCenter + To3(reviewActor.Position, WaterReview != null ? reviewActor.Lift : 0)
-            : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? World.Player, ReviewCameraLift);
+            : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? World.Player, ReviewCameraLift + World.Caves.Floor);
         camera.Basis = Basis.LookingAt(-back, Vector3.Up);
         camera.Position = target + back * (EnvironmentReview ? EnvironmentCameraDistance : 60);
         if (EnvironmentReview && EnvironmentCameraDistance > 60) sun.DirectionalShadowMaxDistance = EnvironmentCameraDistance + 40;
@@ -667,6 +695,7 @@ public partial class WorldView : Node3D {
         // A menu holds everyone still, but what a replaced world had goes at once, or the start menu would show it.
         bool moved = dt > 0 || worldReplaced;
         if (moved || EnvironmentReview) UpdateActors(dt);
+        ShowCaves(dt);
         SyncThings(dt);
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
         SyncInsideDoorPOV();
@@ -721,6 +750,10 @@ public partial class WorldView : Node3D {
         ActorAction action = ActorAnimation.PlayerAction(GatheringTarget?.Kind, Gathering, moving, World.S.Backpack, World.Me.Sprinting, World.CraftRate > 0, Fitting(GatheringTarget));
         Thing? subject = Gathering ? GatheringTarget : null;
         Vector2 target = GatherFacing(subject, World.Player);
+        // Underground nobody jogs, and with the camera behind them a player faces the way they steer, not the way they slide along a wall.
+        if (World.Caves.Underground && action is ActorAction.Jog or ActorAction.Run) action = ActorAction.Walk;
+        bool steered = World.Caves.Underground && action is ActorAction.Idle or ActorAction.Walk;
+        if (steered) target = World.Player + World.Caves.Heading;
         if (pulseRemaining > 0 && (!moving || ActorAnimation.SwingsOnTheMove(pulseAction))) {
             action = pulseAction; target = pulseTarget;
             subject = ActorAnimation.SwingsOnTheMove(action) ? null : ThingAt(target);
@@ -746,7 +779,7 @@ public partial class WorldView : Node3D {
             if (ActorAnimation.SwingsOnTheMove(pulseAction)) pulseRemaining = 0;
         }
         action = WorkPose(action, subject);
-        player.Update(at, action, target, dt, door?.Backing ?? false,
+        player.Update(at, action, target, dt, door?.Backing ?? steered,
             ActorAnimation.SwingsOnTheMove(action) ? target : null);
         if (FirstPerson && door == null &&
             action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake) {
@@ -759,22 +792,10 @@ public partial class WorldView : Node3D {
         if (action is ActorAction.Walk or ActorAction.Jog or ActorAction.Run && (player.Struck(.25f) || player.Struck(.75f))) Sounds?.Play(Footsteps.Sound(World, World.Player));
         pulseRemaining = Math.Max(0, pulseRemaining - dt);
         string? tool = ActorAnimation.Tool(action) ?? (Carries(player) ? HeldTool(SelectedTool, World.S.Backpack) : null);
-        PosePlayer(playerRig, player, World.Me, ref playerArmPull, downedFor, Grade(tool, StationHammer(tool, worked, World.Me) ?? SelectedTool, World.S.Backpack), door, playerSleep, dt);
+        PosePlayer(playerRig, player, World.Me, ref playerArmPull, downedFor, Grade(tool, StationHammer(tool, worked, World.Me) ?? SelectedTool, World.S.Backpack), door, playerSleep, playerGait, dt);
         if (SwingsSlottedHammer(tool, worked, World.Me)) swung.Add(worked!.Id);
         Torch(playerRig, player, World.TorchLit, World.TorchFlare, null);
-        playerRig.Root.Visible = !ReviewPlayerHidden && (!World.Dead || World.Mauled) && World.Sheltered == 0
-            && World.CaveLocation == null;
-        var nearEntrance = World.Player - ValleyCaves.Entrance;
-        float depth = nearEntrance.Dot(ValleyCaves.Inward);
-        if (playerRig.Root.Visible && !FirstPerson && door == null && depth is > -.9f and < ValleyCaves.Threshold
-            && Mathf.Abs(nearEntrance.Dot(Terrain.Seaward)) < .59f
-            && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run) {
-            var body = playerRig.Root.Position;
-            float bend = Mathf.SmoothStep(-.90f, -.18f, depth);
-            CaveReviewMotion.Show(playerRig, depth, bend, 0, World.TorchLit);
-            playerRig.Root.Position = body;
-            playerRig.LightTorch(World.TorchLit, Elapsed, World.TorchFlare, night);
-        }
+        playerRig.Root.Visible = !ReviewPlayerHidden && (!World.Dead || World.Mauled) && World.Sheltered == 0;
         Work(player, subject, playerRig);
         Groan(World.Me, null);
         UpdateOthers(dt);
@@ -924,7 +945,7 @@ public partial class WorldView : Node3D {
             if (!others.TryGetValue(p.Id, out var other) || other.Shirt != ShirtOf(p)) {
                 other?.Rig.Root.QueueFree();
                 other = others[p.Id] = new Avatar(new ActorRig(ActorSkin.Player, ShirtOf(p)), ShirtOf(p));
-                other.State.Position = p.Pos; scene.AddChild(other.Rig.Root);
+                other.State.Position = p.Pos; people.AddChild(other.Rig.Root);
             }
             var state = other.State;
             bool moving = p.Pos.DistanceSquaredTo(state.Position) > .000001f;
@@ -956,16 +977,20 @@ public partial class WorldView : Node3D {
                 if (ActorAnimation.SwingsOnTheMove(other.Pulse)) other.PulseRemaining = 0;
             }
             action = WorkPose(action, subject);
-            state.Update(at, action, facing, dt, door?.Backing ?? false,
+            bool steered = p.CaveFloor != null && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run;
+            if (steered) { action = moving ? ActorAction.Walk : ActorAction.Idle; facing = p.Pos + Vector2.FromAngle(p.CaveYaw); }
+            state.Update(at, action, facing, dt, door?.Backing ?? steered,
                 ActorAnimation.SwingsOnTheMove(action) ? facing : null);
             state.Mark = Mark(subject, state, action);
             other.PulseRemaining = Math.Max(0, other.PulseRemaining - dt);
             if (action is ActorAction.Walk or ActorAction.Jog or ActorAction.Run && (state.Struck(.25f) || state.Struck(.75f))) Sounds?.Play(Footsteps.Sound(World, p.Pos), p.Pos);
             string? tool = ActorAnimation.Tool(action) ?? (Carries(state) ? HeldTool(p.Selected, p.Backpack) : null);
-            PosePlayer(other.Rig, state, p, ref other.ArmPull, other.DownedFor, Grade(tool, StationHammer(tool, worked, p) ?? p.Selected, p.Backpack), door, other.Sleep, dt);
+            PosePlayer(other.Rig, state, p, ref other.ArmPull, other.DownedFor, Grade(tool, StationHammer(tool, worked, p) ?? p.Selected, p.Backpack), door, other.Sleep, other.Gait, dt);
             if (SwingsSlottedHammer(tool, worked, p)) swung.Add(worked!.Id);
             Torch(other.Rig, state, p.TorchLit, p.TorchFlare, p.Pos);
-            other.Rig.Root.Visible = (p.RespawnIn <= 0 || p.Mauled) && p.Sheltered == 0 && DrawsAt(p.Pos);
+            // A player in the caves is seen only from the caves, and one outside only from outside.
+            bool sameSide = p.CaveFloor != null ? World.Caves.Underground && p.Pos.DistanceTo(World.Player) <= World.Data.SightRadius : DrawsAt(p.Pos);
+            other.Rig.Root.Visible = (p.RespawnIn <= 0 || p.Mauled) && p.Sheltered == 0 && sameSide;
             Work(state, subject, other.Rig);
             Groan(p, p.Pos);
         }
@@ -994,9 +1019,11 @@ public partial class WorldView : Node3D {
 
     /// <summary>A player's arms follow the wolves holding them and ease free as the player stands or falls.</summary>
     private void PosePlayer(ActorRig rig, ActorState state, PlayerState who, ref (float PullL, float PullR) pull,
-        float downed, string? tool, DoorShown? door, StrawBedView sleep, float dt) {
+        float downed, string? tool, DoorShown? door, StrawBedView sleep, CaveGait gait, float dt) {
         string? equipped = Lanterns.InHand(who);
         bool holdLantern = false;
+        state.Ground = who.CaveFloor ?? 0;
+        gait.Step(state.Position, state.Yaw, Caves.StanceOf(who), dt);
         if (!sleep.Show(rig, state, who, World.Find(who.SleepingAt), dt)) {
             float bedHeight = door == null && downed == 0 ? BedHeightAt(state.Position) : 0;
             var pose = tugs.PulledArms(downed > 0 ? state.Pose : StandingPose(rig, state, bedHeight), who, ref pull, dt);
@@ -1008,7 +1035,11 @@ public partial class WorldView : Node3D {
                 holdLantern = equipped != null && who.Health > 0 && who.Sheltered == 0 && !torch && !barrel && vessel == null
                     && door == null && pull.PullL <= 0 && Carries(state);
                 if (holdLantern) pose = pose with { RaiseL = 30, OutL = 18, ElbowL = 60 };
-                ShowStanding(rig, state, pose, tool, torch, door, dt, barrel, vessel);
+                // Under a low ceiling the figure bends or crawls, and nothing is carried in a hand that is on the floor.
+                float flinch = 1 - Mathf.SmoothStep(.035f, .29f, who.CaveBurnAge);
+                if (gait.Low) pose = gait.Pose(pose, torch, holdLantern, flinch);
+                ShowStanding(rig, state, pose, gait.Crawl > .5f ? null : tool, torch, door, dt, barrel, vessel);
+                gait.Finish(rig, torch, flinch);
             }
         }
         rig.Lanterns?.Sync(World, who, equipped, holdLantern ? rig.Fist(left: true) : null, ActorRig.TorchLightEnergy(night), state);
@@ -1020,7 +1051,7 @@ public partial class WorldView : Node3D {
 
     /// <summary>Places the upright rig so the pose can aim at the actor's mark in its own frame.</summary>
     private static Pose StandingPose(ActorRig rig, ActorState state, float rise = 0) {
-        rig.Root.Position = StandsAt(state.Position, rise);
+        rig.Root.Position = StandsAt(state.Position, rise + state.Ground);
         // The body leans about its feet into a turn, and the head looks ahead of it.
         rig.Root.Rotation = new Vector3(0, state.Yaw, state.Turning.Bank);
         state.MarkInRig = state.Mark is Vector3 mark ? rig.Root.Transform.AffineInverse() * mark : null;
@@ -2252,6 +2283,34 @@ public partial class WorldView : Node3D {
             previewSky.Update(lightDirection, ambient * DayGround, lightColor, night, low, height, moon, moonlight);
         environment.AmbientLightEnergy = Mathf.Lerp(DayAmbientEnergy, Mathf.Lerp(NewMoonAmbient, .3f, moonlight), night);
         environment.BackgroundColor = DayGround.Lerp(NightGround, night);
+        // No daylight reaches into the caves: only what a player carries or lights shows the rock.
+        if (belowShown) { night = 1; environment.AmbientLightEnergy = CaveReviewLight ? .55f : 0; environment.BackgroundColor = Colors.Black; }
+    }
+
+    /// <summary>Hides the valley and its daylight from a player in the caves, and shows them the rock round them.</summary>
+    private void ShowCaves(float dt) {
+        bool below = World.Caves.Underground;
+        // A torch that burns the player hisses, and they groan.
+        float burned = World.Me.CaveBurnAge;
+        if (below && burned < burnAge - .35f) Sounds?.PlayCaveTorchBurn();
+        burnAge = burned;
+        // The view goes dark for a moment between the valley and the caves, and changes while it is dark.
+        bool changing = below != belowShown && !worldReplaced && shade.Color.A < 1;
+        shade.Color = new Color(0, 0, 0, Mathf.MoveToward(shade.Color.A, changing ? 1 : 0, dt / (changing ? ShadeIn : ShadeOut)));
+        shade.Visible = shade.Color.A > 0;
+        caves.Show(belowShown, To3(player.Position, World.Caves.Floor + 1));
+        // The camera swings round after the player, and starts behind them when they walk in.
+        float yaw = World.Me.CaveYaw;
+        caveCameraYaw = belowShown ? Mathf.LerpAngle(caveCameraYaw, yaw, 1 - MathF.Exp(-9 * dt)) : yaw;
+        if (below == belowShown || changing) return;
+        belowShown = below;
+        scene.Visible = fogCover.Visible = sun.Visible = !below;
+        environment.AmbientLightSource = !below ? Godot.Environment.AmbientSource.Sky
+            : CaveReviewLight ? Godot.Environment.AmbientSource.Color : Godot.Environment.AmbientSource.Disabled;
+        environment.AmbientLightColor = Colors.White;
+        environment.ReflectedLightSource = below ? Godot.Environment.ReflectionSource.Disabled : Godot.Environment.ReflectionSource.Sky;
+        // Eyes used to the dark make more of the same torchlight.
+        environment.TonemapExposure = below ? CaveExposure : SurfaceExposure;
     }
 
     // ---------- 2D overlay: names, progress and forge heat ----------
@@ -2267,13 +2326,11 @@ public partial class WorldView : Node3D {
 
     private void PaintMapReview() {
         ReadScreenAxes();
-        caveMap.Draw(overlay, GetViewport().GetVisibleRect(), screenOrigin, screenX, screenZ, review: true);
-        var nodes = ValleyCaves.Layout.Nodes;
-        Tag(OnScreen(ValleyCaves.Ground(nodes[ValleyCaves.Campfire])) + new Vector2(-91, 35), "X3 · Campfire chamber");
-        Tag(OnScreen(ValleyCaves.Ground(nodes[ValleyCaves.Diary])) + new Vector2(-34, -12), "X2 · Skeleton and diary");
-        Tag(OnScreen(ValleyCaves.Ground(nodes[ValleyCaves.FarSide])) + new Vector2(62, 10), "Far-side dead end");
-        for (int i = 0; i < ValleyCaves.DenMouths.Length; i++)
-            Tag(OnScreen(ValleyCaves.DenMouths[i].Surface) + new Vector2(0, -16), $"Den {i + 1}");
+        Tag(OnScreen(ValleyCaves.Ground(ValleyCaves.Campfire)) + new Vector2(-91, 35), "X3 · Campfire room");
+        Tag(OnScreen(ValleyCaves.Ground(ValleyCaves.Diary)) + new Vector2(-34, -12), "X2 · Skeleton and diary");
+        Tag(OnScreen(ValleyCaves.Ground(ValleyCaves.FarSide)) + new Vector2(62, 10), "Blocked far-side exit");
+        for (int i = 0; i < WolfPatrols.Dens.Length; i++)
+            Tag(OnScreen(WolfPatrols.Dens[i].Mouth) + new Vector2(0, -16), $"Den {i + 1}");
         Tag(OnScreen(ValleyCaves.Entrance) + new Vector2(25, -16), "X1 · Cave entrance");
         Tag(OnScreen(Terrain.Spawn) + new Vector2(0, -16), "Starting clearing");
     }
@@ -2286,7 +2343,6 @@ public partial class WorldView : Node3D {
             overlay.DrawCircle(center, 2, TagText, antialiased: true);
         }
         if (Layer == Layer.Underground) {
-            caveMap.Draw(overlay, GetViewport().GetVisibleRect(), screenOrigin, screenX, screenZ, review: false);
             // Outline the center tile where a pipe can meet each building, even before it is fitted out.
             foreach (var building in known) {
                 if (building.Kind != ThingKind.Pump && !Plumbing.HasPlumbing(building.Kind)) continue;

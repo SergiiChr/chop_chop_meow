@@ -22,15 +22,6 @@ public partial class WorldView {
         LakeDressing.Build(parent, EnvironmentReview);
         foreach (var cliff in Cliff.All) BuildCliff(parent, cliff);
         foreach (var den in WolfPatrols.Dens) BuildDen(parent, den);
-        if (!Launch.Has("--showcase") || !Launch.Has("--cave-approach")) {
-            var into = ValleyCaves.Inward;
-            var entrance = new Node3D {
-                Position = To3(ValleyCaves.Entrance),
-                Rotation = new Vector3(0, Mathf.Atan2(into.X, into.Y), 0),
-            };
-            parent.AddChild(entrance);
-            CaveMouthShape.AddTo(entrance, cutaway: false);
-        }
         BuildPlacedEnvironment(parent);
     }
 
@@ -249,7 +240,7 @@ public partial class WorldView {
 
     /// <summary>Hides the world and lays plain ground of this radius for the review to stand on.</summary>
     private Node3D ReviewStage(float radius) {
-        scene.Visible = false;
+        scene.Visible = people.Visible = false;
         var stage = new Node3D(); AddChild(stage);
         Cylinder(stage, radius, radius, .02f, new Vector3(0, -.01f, 0), Mat("4b5e45", 1), null, 32);
         return stage;

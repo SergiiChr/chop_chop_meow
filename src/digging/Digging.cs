@@ -16,7 +16,7 @@ public partial class World {
         for (int i = 0; i < points.Count; i++) {
             if (!Scenery.Bush(i)) continue;
             var p = points[i].At;
-            if (Terrain.FromMountains(p) >= 3 && p.DistanceTo(Terrain.Spawn) >= 6 && FreeSpot(p)) Add(ThingKind.Bush, p, BushLeaves);
+            if (Terrain.FromMountains(p) >= 3 && p.DistanceTo(Terrain.Spawn) >= 6 && !Caves.InMouth(p) && FreeSpot(p)) Add(ThingKind.Bush, p, BushLeaves);
         }
     }
 

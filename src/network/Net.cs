@@ -47,9 +47,9 @@ public partial class Net : Node {
     private const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 44;
+    private const int Protocol = 45;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
-    private const float MaxStep = 3;
+    internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
     private const int History = 192;
     /// <summary>Largest update sent unreliably; ENet splits anything bigger, and losing any piece loses all of it.</summary>
@@ -408,7 +408,7 @@ public partial class Net : Node {
         foreach (var (owner, goal) in goals) Place(owner, Glide(Position(owner), goal, dt));
         foreach (var p in World.Players)
             if (walks.TryGetValue(p.Id, out var walk) && walk.Warp == p.Warp) using (World.ActAs(p))
-                if (p.Cave == null) World.MoveTo(Glide(p.Pos, walk.At, dt));
+                if (p.CaveFloor == null) World.MoveTo(Glide(p.Pos, walk.At, dt));
         if (World.Remote) World.Look();
         sendClock += dt;
         if (Hosting && sendClock >= SnapshotInterval) {
@@ -419,7 +419,7 @@ public partial class Net : Node {
             sendClock = 0;
             var me = World.Me;
             RpcId(ServerId, MethodName.Walked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected, me.Sprinting, me.Braking,
-                me.Cave?.Passage ?? -1, CaveCoordinates(me.Cave), me.Cave?.Junction ?? -1, me.CaveYaw, appliedSequence);
+                me.CaveFloor ?? float.NaN, me.CaveYaw, appliedSequence);
         }
     }
 
@@ -429,7 +429,7 @@ public partial class Net : Node {
     /// <summary>Sends an action with where this player stands, so the host checks its reach from there rather than from a position still gliding in.</summary>
     private void Send(Command c) {
         RpcId(ServerId, MethodName.Do, ++stamp, World.Me.Pos, World.Me.Warp, (int)c.Verb, c.Target, c.Other, c.Item, c.Count, c.At, c.Held, c.Spares, c.Rotation, (int)c.PipeShape,
-            World.Me.Cave?.Passage ?? -1, CaveCoordinates(World.Me.Cave), World.Me.Cave?.Junction ?? -1, World.Me.CaveYaw);
+            World.Me.CaveFloor ?? float.NaN, World.Me.CaveYaw);
         answerLeft = AnswerSeconds;
     }
 
@@ -437,7 +437,7 @@ public partial class Net : Node {
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
     private void Walked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, bool braking,
-            int passage, Vector2 cave, int junction, float yaw, int seen) {
+            float caveFloor, float yaw, int seen) {
         if (!Hosting || Guest() is not PlayerState p) return;
         if (sent.ContainsKey(seen) && seen > acked.GetValueOrDefault(p.Id)) acked[p.Id] = seen;
         // An action on the other channel may have overtaken this report and already put the guest further along.
@@ -445,18 +445,18 @@ public partial class Net : Node {
         heard[p.Id] = order;
         if (p.SleepingAt != 0 || !Stand(p, at, warp)) return;
         using (World.ActAs(p))
-            World.MoveCaveGuest(at, CaveAt(passage, cave, junction), yaw);
+            World.Caves.MoveGuest(at, float.IsNaN(caveFloor) ? null : caveFloor, yaw);
         p.GatherTarget = gathering; p.Selected = selected; p.Sprinting = sprinting && Barrel.In(p.Backpack) == null; p.Braking = braking;
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void Do(int order, Vector2 standing, int warp, int verb, int target, int other, string item, int count, Vector2 at, bool held, bool spares, float rotation, int pipeShape,
-            int passage, Vector2 cave, int junction, float yaw) {
+            float caveFloor, float yaw) {
         if (!Hosting || Guest() is not PlayerState p) return;
         heard[p.Id] = Math.Max(order, heard.GetValueOrDefault(p.Id));
         // The action happened where the guest stood, so it goes there at once.
         if (Stand(p, standing, warp)) using (World.ActAs(p))
-            if (!World.MoveCaveGuest(standing, CaveAt(passage, cave, junction), yaw)) World.MoveTo(standing);
+            if (!World.Caves.MoveGuest(standing, float.IsNaN(caveFloor) ? null : caveFloor, yaw)) World.MoveTo(standing);
         var before = new Dictionary<string, int>(p.Backpack.Items);
         int made = echoes;
         World.Run(p, new Command((Verb)verb, target, other, item, count, at, held, spares, rotation, (PipeShape)pipeShape));
@@ -468,11 +468,6 @@ public partial class Net : Node {
     /// <summary>The item a backpack changed by most, whose sound an action gets when it made none of its own; null when it did not change.</summary>
     private static string? MostMoved(Dictionary<string, int> before, Inventory now) =>
         now.Items.Keys.Union(before.Keys).Where(id => now[id] != before.GetValueOrDefault(id)).OrderByDescending(id => Math.Abs(now[id] - before.GetValueOrDefault(id))).FirstOrDefault();
-
-    private static Vector2 CaveCoordinates(CaveLocation? cave) => cave is { } at ? new(at.Metres, at.Lateral) : Vector2.Zero;
-
-    private static CaveLocation? CaveAt(int passage, Vector2 cave, int junction) =>
-        passage < 0 ? null : new(passage, cave.X, cave.Y, junction < 0 ? null : junction);
 
     /// <summary>
     /// Where a guest says it stands, unless a respawn or other move by the simulation came since.
@@ -486,7 +481,7 @@ public partial class Net : Node {
 
     /// <summary>The bite uses the newest report while the rest of the player's walk glides.</summary>
     private void PlaceBiteTarget(PlayerState player) {
-        if (player.Cave == null && walks.TryGetValue(player.Id, out var walk) && walk.Warp == player.Warp)
+        if (player.CaveFloor == null && walks.TryGetValue(player.Id, out var walk) && walk.Warp == player.Warp)
             World.MoveTo(walk.At);
     }
 
@@ -620,14 +615,14 @@ public partial class Net : Node {
         // The welcome's first update brings all of it, over the stand-in this copy started with.
         bool joining = applied.Count == 0;
         var own = (me.Pos, me.Warp, me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Braking);
-        var route = (me.Cave, me.CaveYaw);
+        var below = (me.CaveFloor, me.CaveYaw);
         Sync(s.Players, EntryKey.Player, static p => p.Id, entries, true, me);
         foreach (int id in biteTargets)
             if (World.PlayerById(id) is PlayerState target && target != me && goals.Remove(target, out var at))
                 Place(target, at);
         if (!joining && me.Warp == own.Warp) {
             me.Pos = own.Pos;
-            (me.Cave, me.CaveYaw) = route;
+            (me.CaveFloor, me.CaveYaw) = below;
         }
         if (!joining) (me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Braking) = (own.ActiveHotbar, own.InHand, own.GatherTarget, own.Selected, own.Sprinting, own.Braking);
         gone.Clear();

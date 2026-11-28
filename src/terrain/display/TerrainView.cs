@@ -152,17 +152,13 @@ internal sealed class TerrainView {
             mines[i] = new Vector4(at.X, at.Y, cliff.Face.X, cliff.Face.Y);
         }
         RenderingServer.MaterialSetParam(materialRid, "mines", mines);
-        var entrance = ValleyCaves.Entrance;
-        var inward = ValleyCaves.Inward;
-        RenderingServer.MaterialSetParam(materialRid, "cave_entrance_visible", true);
-        RenderingServer.MaterialSetParam(materialRid, "cave_entrance", new Vector4(entrance.X, entrance.Y, inward.X, inward.Y));
-        RenderingServer.MaterialSetParam(materialRid, "cave_opening", CaveMouthShape.Opening.ToArray());
+        RenderingServer.MaterialSetParam(materialRid, "cave_mouth",
+            new Vector4(ValleyCaves.Entrance.X, ValleyCaves.Entrance.Y, ValleyCaves.Inward.X, ValleyCaves.Inward.Y));
         GD.Print($"TERRAIN3D: v1.1.0-rc1, 9 regions, {regionSize}² samples/region; playable floor {floor:0.000}");
     }
 
     /// <summary>The ground's height: the mountains, the flat valley floor between them, and the beds under the water.</summary>
-    private static float GroundHeight(Vector2 p) =>
-        CaveMouthShape.CliffHeight(p, Math.Max(0, MountainShape.Height(p) - .03f)) - Terrain.BedDepth(p);
+    private static float GroundHeight(Vector2 p) => Math.Max(0, MountainShape.Height(p) - .03f) - Terrain.BedDepth(p);
 
     internal void SetCoastalTide(float tide) => RenderingServer.MaterialSetParam(materialRid, CoastalTide, tide);
 

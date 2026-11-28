@@ -1,0 +1,54 @@
+using System;
+using Godot;
+
+namespace ChopChopMeow;
+
+/// <summary>
+/// How one player's figure moves under a low ceiling: it bends over or goes down on hands and knees as the ceiling
+/// drops, and its steps follow the ground it covers, so no foot or hand slides.
+/// </summary>
+internal sealed class CaveGait {
+    /// <summary>How fast the figure bends, straightens, goes down and gets up, as shares of the whole move a second.</summary>
+    private const float Settle = 3.2f;
+    private Vector2 last;
+    private bool placed;
+    private float bend, crawl, bentDistance, crawlDistance;
+
+    /// <summary>How far the figure is down on hands and knees, from 0 to 1.</summary>
+    public float Crawl => crawl;
+    /// <summary>Whether the figure is bent or down at all.</summary>
+    public bool Low => bend > 0 || crawl > 0;
+
+    /// <summary>Takes the figure a frame on, to where it stands now under what the ceiling there asks of it.</summary>
+    public void Step(Vector2 position, float yaw, CaveStance stance, float dt) {
+        float wantBend = stance == CaveStance.Standing ? 0 : 1, wantCrawl = stance == CaveStance.Crawling ? 1 : 0;
+        if (!placed || position.DistanceSquaredTo(last) > 1) (bend, crawl) = (wantBend, wantCrawl);
+        else {
+            float covered = (position - last).Dot(ActorAnimation.Forward(yaw));
+            bentDistance = Mathf.PosMod(bentDistance + covered, CavePoses.WalkStride);
+            crawlDistance = Mathf.PosMod(crawlDistance + covered, CavePoses.CrawlStride);
+            bend = Mathf.MoveToward(bend, wantBend, Settle * dt);
+            crawl = Mathf.MoveToward(crawl, wantCrawl, Settle * dt);
+        }
+        (last, placed) = (position, true);
+    }
+
+    /// <summary>
+    /// The figure's pose, given the pose it would stand in.
+    /// <paramref name="torch"/> and <paramref name="light"/> tell that its left hand holds a torch or a lantern, and
+    /// <paramref name="flinch"/>, from 0 to 1, how hard it pulls back from a torch that just burned it.
+    /// </summary>
+    public Pose Pose(Pose standing, bool torch, bool light, float flinch) {
+        var low = CavePoses.PoseAt(bentDistance, crawlDistance, 1, crawl, torch, flinch, 0);
+        var pose = ChopChopMeow.Pose.Lerp(standing, low, Mathf.SmoothStep(0, 1, Math.Max(bend, crawl)));
+        if (crawl >= 1 || !torch && !light) return pose;
+        // Bent over, the light stays out in front in the left hand.
+        var holding = pose with { RaiseL = torch ? 12 - 16 * bend : 10, OutL = 11, ElbowL = torch ? 68 - 26 * bend : 54 };
+        return ChopChopMeow.Pose.Lerp(holding, pose, crawl);
+    }
+
+    /// <summary>What the pose alone cannot place: a torch held under the face in a crawl.</summary>
+    public void Finish(ActorRig rig, bool torch, float flinch) {
+        if (crawl > 0) CavePoses.ShowExtras(rig, crawl, torch, flinch, 0);
+    }
+}

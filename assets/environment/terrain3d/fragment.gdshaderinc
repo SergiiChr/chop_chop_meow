@@ -1,10 +1,10 @@
-    // Cut the X1 opening out of the cliff, leaving the valley floor continuous at its foot.
-    if (cave_entrance_visible && v_vertex.y > 0.006 && v_vertex.y < 1.31) {
-        vec2 offset = v_vertex.xz - cave_entrance.xy;
-        vec2 inward = cave_entrance.zw;
-        float depth = dot(offset, inward);
-        float across = dot(offset, vec2(inward.y, -inward.x));
-        if (depth > -1.6 && depth < 3.5 && abs(across) < 0.81 && inside_cave_opening(vec2(across, v_vertex.y))) discard;
+    // Leave the mountain open where the cave's first metres run under it: an arch a little larger than the passage.
+    if (v_vertex.y > 0.01 && v_vertex.y < 1.95) {
+        vec2 offset = v_vertex.xz - cave_mouth.xy;
+        float depth = dot(offset, cave_mouth.zw);
+        float across = dot(offset, vec2(cave_mouth.w, -cave_mouth.z));
+        float span = 1.05 * sqrt(1.0 - v_vertex.y * v_vertex.y / (1.95 * 1.95));
+        if (depth > -0.6 && depth < 6.5 && abs(across) < span) discard;
     }
 
     // Keep the existing mine tunnel openings beneath their separately modelled rock shells.

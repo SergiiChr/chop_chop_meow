@@ -111,34 +111,39 @@ public sealed class PlayerControl {
         Mode = container; panel.Close();
     }
 
-    private const float CaveTurnRate = 2.65f, CaveTurnResponse = 13;
-    private float caveTurnSpeed;
+    /// <summary>Radians a second the player turns underground with a key held, and how fast the turn picks up and dies away.</summary>
+    private const float CaveTurnRate = 2.4f, CaveTurnPickup = 12;
+    private float caveTurn;
+
+    /// <summary>Underground with the camera behind the player: A and D turn them, W and S walk them forward and back.</summary>
+    private void SteerCave(float dt) {
+        float turn = Held(Key.D, Key.Right) - Held(Key.A, Key.Left), ahead = Held(Key.W, Key.Up) - Held(Key.S, Key.Down);
+        caveTurn = Mathf.MoveToward(caveTurn, turn * CaveTurnRate, CaveTurnPickup * dt);
+        momentum = default;
+        world.Me.Sprinting = world.Me.Braking = false;
+        view.Gathering = false; view.GatheringTarget = null;
+        world.Me.Selected = hotbar.ActiveItem() ?? "";
+        if (world.Occupied) return;
+        var heading = world.Caves.Heading.Rotated(caveTurn * dt);
+        world.Caves.Face(heading);
+        if (ahead != 0) world.MovePlayer(heading * (ahead * dt * world.PlayerSpeed));
+        walked = heading;
+    }
+
+    private static float Held(Key key, Key arrow) => Input.IsPhysicalKeyPressed(key) || Input.IsPhysicalKeyPressed(arrow) ? 1 : 0;
 
     /// <summary>Moves the player for this frame from held keys and buttons, and carries on what a click started; <paramref name="overPanel"/> tells that the mouse is on the interface.</summary>
     public void Update(float dt, bool overPanel) {
         PlaceHeld(overPanel);
         UpdateDigMode();
         // The recipe map covers the world, so nothing held over it walks or gathers.
-        if (kit.Paused || panel.Map.Visible) { StopGroundDig(); world.Me.Sprinting = false; caveTurnSpeed = 0; return; }
-        if (world.CaveDen is { } den) {
-            float ahead = (Input.IsPhysicalKeyPressed(Key.W) || Input.IsPhysicalKeyPressed(Key.Up) ? 1 : 0)
-                - (Input.IsPhysicalKeyPressed(Key.S) || Input.IsPhysicalKeyPressed(Key.Down) ? 1 : 0);
-            world.MovePlayer(den.Inward * (ahead * dt * (den.Crawling ? CaveDenEncounter.CrawlSpeed : 1.45f)));
-            return;
-        }
-        if (world.CaveLocation != null) {
-            momentum = default;
-            world.Me.Sprinting = world.Me.Braking = false;
-            if (selectedLayer == Layer.Surface) SteerCave(dt);
-            else caveTurnSpeed = 0;
-            return;
-        }
-        caveTurnSpeed = 0;
+        if (kit.Paused || panel.Map.Visible) { StopGroundDig(); world.Me.Sprinting = false; return; }
         if (view.RisingFromStrawBed) {
             momentum = default; world.Me.Sprinting = world.Me.Braking = false;
             view.Gathering = false; view.GatheringTarget = null;
             return;
         }
+        if (view.TurnsWithPlayer) { SteerCave(dt); return; }
         bool right = Input.IsMouseButtonPressed(MouseButton.Right);
         var direction = cabinApproach.Active ? cabinApproach.Direction()
             : interactionApproach.Direction(world.Door == Doorway.None ? HeldDirection() : Vector2.Zero, panel.Selection.Thing);
@@ -147,19 +152,6 @@ public sealed class PlayerControl {
         direction = Lift(direction, right, dt);
         Walk(direction, right, dt);
     }
-
-    private void SteerCave(float dt) {
-        float turn = HeldAxis(Key.D, Key.Right, Key.A, Key.Left);
-        float ahead = HeldAxis(Key.W, Key.Up, Key.S, Key.Down);
-        caveTurnSpeed = Mathf.MoveToward(caveTurnSpeed, turn * CaveTurnRate, CaveTurnResponse * dt);
-        var heading = world.CaveHeading.Rotated(caveTurnSpeed * dt);
-        if (ahead != 0) world.MovePlayer(heading * (ahead * dt * world.CaveSpeed));
-        if (ahead != 0 || caveTurnSpeed != 0) world.FaceCave(heading);
-    }
-
-    private static float HeldAxis(Key positive, Key positiveArrow, Key negative, Key negativeArrow) =>
-        (Input.IsPhysicalKeyPressed(positive) || Input.IsPhysicalKeyPressed(positiveArrow) ? 1 : 0)
-        - (Input.IsPhysicalKeyPressed(negative) || Input.IsPhysicalKeyPressed(negativeArrow) ? 1 : 0);
 
     /// <summary>Shows the dig outline again once a temporary action ends, unless the player put it away.</summary>
     private void UpdateDigMode() {
@@ -334,14 +326,6 @@ public sealed class PlayerControl {
 
     /// <summary>Space works a pump or bellows, or swings with the current aim.</summary>
     public void Swing() {
-        if (world.CaveDen is { } den) { den.Kick(); return; }
-        if (world.CaveLocation != null) {
-            var stage = world.CavePursuit?.Stage;
-            if (stage is CaveDenStage.Chase or CaveDenStage.Bite or CaveDenStage.Pull) world.KickCaveWolf();
-            else if (stage == CaveDenStage.Standing || hotbar.ActiveWeapon() == World.TorchItem)
-                world.Attack(world.CaveHeading, hotbar.ActiveWeapon());
-            return;
-        }
         var station = world.Find(panel.Selection.Thing);
         if (station is { Kind: ThingKind.Pump or ThingKind.Reinforced }) UsePump(station);
         else if (GlassBlowing.PumpAtPlayer(world) is Thing glass) world.Pump(glass);
