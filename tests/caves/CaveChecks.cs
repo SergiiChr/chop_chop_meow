@@ -15,6 +15,8 @@ public static class CaveChecks {
         Test(CheckTheWayToTheCampfireRoomIsLowAndTheRoomIsHigh, data);
         Test(CheckEveryPassageLiesBehindTheCliffs);
         Test(CheckEveryWayToADenEndsInACrawl);
+        Test(CheckACrawlGatesWhatLiesPastTheRoomAndTheFirstFork, data);
+        Test(CheckAPlayerJogsAndSprintsOnlyWhereTheyCanStand, data);
         Test(CheckPassagesCrossingAtDifferentHeightsDoNotJoin, data);
         Test(CheckWallsStopThePlayer, data);
         Test(CheckALitTorchBurnsOnlyInACrawl, data);
@@ -48,6 +50,42 @@ public static class CaveChecks {
             went |= world.Caves.Underground;
         }
         Require(went, "holding up and left from the bay should walk the player into X1");
+    }
+
+    private static void CheckACrawlGatesWhatLiesPastTheRoomAndTheFirstFork(GameData data) {
+        var map = ValleyCaves.Map;
+        var world = EmptyWorld(data);
+        int room = Place(ValleyCaves.Campfire);
+        WalkIntoCave(world, 1);
+        Require(!CrawlsOnTheWayTo(world, room), "the way from X1 to the campfire room should need no crawling");
+        Require(!CrawlsOnTheWayTo(world, map.Tunnels[ValleyCaves.DenCrawls[1]].From), "the way from the room to the start of den 2's own crawl should need no crawling");
+        (string Name, int Place)[] gated = [
+            ("the skeleton with the diary", Place(ValleyCaves.Diary)), ("the first dead end", Place(ValleyCaves.DeadEnds[0])),
+            ("the second dead end", Place(ValleyCaves.DeadEnds[1])), ("the blocked exit", Place(ValleyCaves.FarSide)),
+            ("the start of den 3's crawl", map.Tunnels[ValleyCaves.DenCrawls[2]].From), ("the start of den 4's crawl", map.Tunnels[ValleyCaves.DenCrawls[3]].From),
+            ("the start of den 5's crawl", map.Tunnels[ValleyCaves.DenCrawls[4]].From),
+        ];
+        foreach (var (name, place) in gated) {
+            PutInCave(world, ValleyCaves.Campfire);
+            Require(CrawlsOnTheWayTo(world, place), $"the way from the campfire room to {name} should lead through a crawl");
+        }
+    }
+
+    private static void CheckAPlayerJogsAndSprintsOnlyWhereTheyCanStand(GameData data) {
+        var world = EmptyWorld(data);
+        PutInCave(world, ValleyCaves.Campfire);
+        world.Tick(.05f);
+        Require(world.Caves.Stance == CaveStance.Standing && world.PlayerSpeed == data.WalkSpeed, $"in the campfire room a player should move as fast as outside, {data.WalkSpeed} m/s, but moves at {world.PlayerSpeed}");
+        Require(world.CanSprint, "a player should be able to sprint where they can stand");
+        world.Me.Sprinting = true;
+        Require(world.PlayerSpeed == data.MoveSpeed(true), $"sprinting in the campfire room should be as fast as outside, {data.MoveSpeed(true)} m/s, but is {world.PlayerSpeed}");
+        // The low way in from X1.
+        PutInCave(world, ValleyCaves.Map.Tunnels[0].At(8));
+        world.Tick(.05f);
+        Require(world.Caves.Stance == CaveStance.Bent && !world.CanSprint && world.PlayerSpeed == Caves.BentSpeed, $"bent over, a player should not sprint and should cover {Caves.BentSpeed} m/s, but covers {world.PlayerSpeed}");
+        PutInCave(world, ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[1]].At(2));
+        world.Tick(.05f);
+        Require(world.Caves.Stance == CaveStance.Crawling && !world.CanSprint && world.PlayerSpeed == Caves.CrawlSpeed, $"on hands and knees a player should not sprint and should cover {Caves.CrawlSpeed} m/s, but covers {world.PlayerSpeed}");
     }
 
     private static void CheckTheWayToTheCampfireRoomIsLowAndTheRoomIsHigh(GameData data) {

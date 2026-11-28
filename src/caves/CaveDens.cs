@@ -6,8 +6,8 @@ namespace ChopChopMeow;
 /// <summary>
 /// The wolves of the dens the caves reach, in <paramref name="world"/>.
 /// A player crawling toward a den hears growls from it, and nearer still a wolf comes out after them: it bites, and
-/// drags a badly hurt player back into the den by the leg.
-/// Kicks drive it back, and out of the crawl it fights a player on their feet.
+/// drags a badly hurt player back into the den, by the leg when they have their back to it and by the arm when they face it.
+/// Kicks at a wolf behind them and punches at one in front drive it back, and out of the crawl it fights a player on their feet.
 /// </summary>
 public sealed class CaveDens(World world) {
     /// <summary>Metres of crawl left to a den at which its wolf starts growling, and at which it comes out.</summary>
@@ -15,6 +15,13 @@ public sealed class CaveDens(World world) {
     public const float KickSeconds = .55f, BiteSeconds = .52f;
     public const int KicksToRepel = 4;
     private const float BiteReach = 1.22f, KickReach = 1.48f, KickLands = .18f;
+    /// <summary>
+    /// Metres a player on hands and knees has their head ahead of the place the game has them at.
+    /// A wolf in front of them keeps that much further off than one at their heels.
+    /// </summary>
+    public const float HeadAhead = .6f;
+    /// <summary>Metres a second the wolf gives ground to a player who crawls or turns into it.</summary>
+    private const float BackOffSpeed = .8f;
     /// <summary>Metres a second the wolf comes down the crawl, drags a player, hauls them the last of the way in and goes back.</summary>
     private const float ChaseSpeed = 2.5f, PullSpeed = .67f, DragSpeed = 1.7f, RetreatSpeed = 2.2f;
     private const float GrowlSeconds = 3, StaggerSeconds = .4f;
@@ -37,7 +44,10 @@ public sealed class CaveDens(World world) {
     /// <summary>A point on the floor of a den's crawl, a distance out from the den.</summary>
     private static Vector2 OnCrawl(int den, float fromDen) => ValleyCaves.Ground(Crawl(den).At(Crawl(den).Length - fromDen));
 
-    /// <summary>The acting player kicks back at the wolf on them; a kick that lands interrupts its bite and hurts it.</summary>
+    /// <summary>
+    /// The acting player strikes at the wolf on them: a punch when they face it, a kick back at it when they do not.
+    /// A blow that lands interrupts its bite and hurts it.
+    /// </summary>
     public void Kick() {
         if (!world.Caves.Underground || world.Downed || world.Forwarded(Verb.CaveKick) || Hunt is not { KickTime: 0 } hunt
             || hunt.Stage is not (CaveDenStage.Chase or CaveDenStage.Bite or CaveDenStage.Pull)
@@ -57,9 +67,12 @@ public sealed class CaveDens(World world) {
             hunt = started;
         }
         hunt.StageAge += dt;
+        if (hunt.KickTime == 0 && hunt.Stage is CaveDenStage.Approach or CaveDenStage.Chase or CaveDenStage.Bite)
+            hunt.Front = world.Caves.Heading.Dot(hunt.Wolf - world.Player) > 0;
         float left = FromDen(hunt.Den, spot);
         bool crawling = spot.Stance == CaveStance.Crawling && float.IsFinite(left);
-        float gap = hunt.Wolf.DistanceTo(world.Player);
+        // Its reach is measured from the end of the player that is toward it.
+        float gap = hunt.Wolf.DistanceTo(world.Player) - Ahead(hunt);
         hunt.BiteTime = Math.Max(0, hunt.BiteTime - dt);
         if (hunt.KickTime > 0) {
             float before = hunt.KickTime;
@@ -85,8 +98,9 @@ public sealed class CaveDens(World world) {
                 if (left <= ChaseDistance) { hunt.Change(CaveDenStage.Chase); world.Play("wolf_growl_approaching", hunt.Wolf); }
                 break;
             case CaveDenStage.Chase:
-                float wolfLeft = Crawl(hunt.Den).Length - (Map.Stand(hunt.Wolf, spot.Floor, out var wolfSpot) && float.IsFinite(FromDen(hunt.Den, wolfSpot)) ? wolfSpot.Metres : Crawl(hunt.Den).Length);
-                hunt.Wolf = OnCrawl(hunt.Den, Mathf.MoveToward(wolfLeft, Math.Max(wolfLeft, left - BiteReach), ChaseSpeed * dt));
+                float wolfLeft = Crawl(hunt.Den).Length - (Map.Spot(hunt.Wolf, spot.Floor, out var wolfSpot) && float.IsFinite(FromDen(hunt.Den, wolfSpot)) ? wolfSpot.Metres : Crawl(hunt.Den).Length);
+                float keeps = Math.Max(0, left - BiteReach - Ahead(hunt));
+                hunt.Wolf = OnCrawl(hunt.Den, Mathf.MoveToward(wolfLeft, keeps, (keeps > wolfLeft ? ChaseSpeed : BackOffSpeed) * dt));
                 if (gap <= BiteReach + .04f && hunt.BiteTime == 0) hunt.Change(CaveDenStage.Bite);
                 break;
             case CaveDenStage.Bite:
@@ -114,8 +128,8 @@ public sealed class CaveDens(World world) {
                 }
                 break;
             case CaveDenStage.Standing:
-                var toward = world.Player - hunt.Wolf;
-                if (gap > StandOff) hunt.Wolf = Map.Slide(hunt.Wolf, spot.Floor, toward / gap * Math.Min(gap - StandOff, world.WolfHunt.RunSpeed * dt), out _);
+                var toward = (world.Player - hunt.Wolf).Normalized();
+                if (gap > StandOff) hunt.Wolf = Map.Slide(hunt.Wolf, spot.Floor, toward * Math.Min(gap - StandOff, world.WolfHunt.RunSpeed * dt), out _);
                 if (gap <= StandingBite && hunt.BiteTime <= 0) { Bite(person, kills: true); hunt.BiteTime = .97f; }
                 break;
             case CaveDenStage.Retreat:
@@ -123,7 +137,7 @@ public sealed class CaveDens(World world) {
                 float home = hunt.Wolf.DistanceTo(den);
                 if (home <= .05f) { hunt.Change(CaveDenStage.Home); break; }
                 // In the crawl it backs down the middle; from outside it heads for the crawl's mouth first.
-                var goal = Map.Stand(hunt.Wolf, spot.Floor, out var at) && float.IsFinite(FromDen(hunt.Den, at))
+                var goal = Map.Spot(hunt.Wolf, spot.Floor, out var at) && float.IsFinite(FromDen(hunt.Den, at))
                     ? OnCrawl(hunt.Den, Math.Max(0, FromDen(hunt.Den, at) - RetreatSpeed * dt)) : OnCrawl(hunt.Den, Crawl(hunt.Den).Length);
                 var step = goal - hunt.Wolf;
                 hunt.Wolf = step.Length() <= RetreatSpeed * dt ? goal : Map.Slide(hunt.Wolf, spot.Floor, step.Normalized() * RetreatSpeed * dt, out _);
@@ -134,19 +148,22 @@ public sealed class CaveDens(World world) {
         }
     }
 
+    /// <summary>Metres the end of a player toward the wolf is ahead of the place the game has them at.</summary>
+    internal static float Ahead(CaveHunt hunt) => hunt.Front && hunt.Stage != CaveDenStage.Standing ? HeadAhead : 0;
+
     private void Bite(PlayerState person, bool kills) {
         world.HurtPlayer(world.Data.WolfBite);
         if (!kills) person.Health = Math.Max(1, person.Health);
         world.Play("wolf_bite", world.Player);
     }
 
-    /// <summary>The wolf backs toward its den with the player's boot in its jaws.</summary>
+    /// <summary>The wolf backs toward its den with the player's boot or arm in its jaws.</summary>
     private void Drag(PlayerState person, CaveHunt hunt, float left, float metres) {
         if (!float.IsFinite(left)) return;
         float pulled = Math.Min(metres, left);
         hunt.PullDistance += pulled;
         world.Player = OnCrawl(hunt.Den, left - pulled);
-        hunt.Wolf = OnCrawl(hunt.Den, Math.Max(0, left - pulled - BiteReach));
+        hunt.Wolf = OnCrawl(hunt.Den, Math.Max(0, left - pulled - BiteReach - Ahead(hunt)));
         // The move is the wolf's, not the player's own, so their window takes it.
         person.Warp++;
     }

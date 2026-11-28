@@ -24,6 +24,8 @@ public static class Settings {
     public static bool PaintFilter => Get("display", "paint_filter", true);
     /// <summary>A trial: underground the camera sits steeper, behind the player, and turns with them.</summary>
     public static bool CaveCameraTurns => Get("display", "cave_camera_turns", true);
+    /// <summary>For work on the caves: a small map of the passages round the player while they are underground.</summary>
+    public static bool CaveMiniMap => Get("display", "cave_minimap", true);
     public static bool Fullscreen => Get("display", "fullscreen", false);
     public static bool FrameRate => Get("display", "fps", true);
 

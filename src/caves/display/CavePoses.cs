@@ -42,6 +42,13 @@ internal static class CavePoses {
         return pose;
     }
 
+    /// <summary>
+    /// The right fist of a figure on hands and knees driven out at a wolf's muzzle in front of it,
+    /// <paramref name="punch"/> from 0 to 1 of the way out.
+    /// </summary>
+    internal static Pose Punch(Pose pose, float punch) =>
+        Support(pose, false, new Vector3(-.09f, .29f, .56f + .46f * punch), Math.Min(1, punch * 3));
+
     internal static void ShowExtras(ActorRig rig, float crawl, bool torch, float recoil, float kick) {
         if (torch && crawl > .42f)
             rig.AimHeldTorch(new Vector3(-.18f + .09f * recoil, Mathf.Lerp(.64f, .30f, crawl) - .06f * recoil, .85f));

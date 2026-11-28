@@ -11,6 +11,8 @@ internal static class CaveDrag {
     internal const float Stride = .63f;
     /// <summary>Metres from the middle of a crawl to the wall a hand catches at.</summary>
     private const float HalfWidth = .4f;
+    /// <summary>Metres a player dragged by the arm has their feet behind their head.</summary>
+    private const float ByArmFeet = 1.35f;
 
     public static void Show(ActorRig rig, float z, float distance, float kick, bool feeding, bool lit) {
         float phase = Mathf.PosMod(distance / Stride, 1);
@@ -40,6 +42,37 @@ internal static class CaveDrag {
         rig.Show(pose, null, false, lit: lit);
         rig.TipHead(10 * wall - 7 * give);
         if (lit) rig.AimHeldTorch(rotation.Inverse() * new Vector3(.17f, .34f, -.83f));
+    }
+
+    /// <summary>
+    /// A player dragged head first by a wolf that has their right wrist: they lie on their front with that arm out to
+    /// the wolf, and the free hand catches at the floor, is torn loose and catches again, or punches at the wolf's muzzle,
+    /// <paramref name="punch"/> from 0 to 1 of the way out.
+    /// </summary>
+    public static void ShowByArm(ActorRig rig, float z, float distance, float punch, bool feeding, bool lit) {
+        float phase = Mathf.PosMod(distance / Stride, 1);
+        float brace = feeding ? 0 : Window(.02f, .19f, .38f, .67f, phase);
+        float give = feeding ? 0 : Window(.51f, .64f, .71f, .92f, phase);
+        float heave = 5.5f * brace - 6.5f * give;
+        var rotation = new Basis(Vector3.Up, Mathf.DegToRad(4 * brace - 3.5f * give))
+            * new Basis(Vector3.Right, Mathf.DegToRad(88 - heave)) * new Basis(Vector3.Up, Mathf.DegToRad(9 * brace - 7 * give - 6));
+        // Their head is as far toward the wolf as it was on hands and knees; the rest of them trails behind it.
+        z += CaveDens.HeadAhead;
+        var root = new Transform3D(rotation, new Vector3(.04f * give - .02f * brace, .200f + .02f * brace - .01f * give, z - ByArmFeet));
+        var pose = new Pose(Hips: .80f, Head: -34 - 9 * brace + 8 * give, Twist: 8 - 11 * brace + 9 * give,
+            Lean: -4 * brace, Sway: 5 * give, SwingL: 7 + 12 * give, KneeL: 16 + 22 * brace,
+            SwingR: 3 + 6 * brace, KneeR: 12 + 24 * give, SplayL: 6, SplayR: 5);
+        var held = new Vector3(-.06f, .17f + .02f * give, z + .46f);
+        float anchor = z + .34f - phase * Stride;
+        var free = lit ? new Vector3(.21f, .25f, z + .22f)
+            : new Vector3(.25f, .12f + .08f * give, z + .24f).Lerp(new Vector3(.28f, .03f, anchor), brace)
+                .Lerp(new Vector3(.03f, .25f, z + .52f), punch);
+        pose = ReachPad(pose, root, held, left: false);
+        pose = ReachPad(pose, root, free, left: true);
+        rig.Root.Transform = root;
+        rig.Show(pose, null, false, lit: lit);
+        rig.TipHead(6 * give - 5 * brace);
+        if (lit) rig.AimHeldTorch(rotation.Inverse() * new Vector3(.25f, .52f, .58f));
     }
 
     internal static Vector3 BootGrip(ActorRig rig) => rig.Root.Transform * rig.BootSole(true).Heel + new Vector3(0, .045f, .014f);

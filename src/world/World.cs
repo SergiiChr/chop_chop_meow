@@ -862,11 +862,11 @@ public sealed partial class World {
     /// <summary>How many times faster than a recipe's own seconds work goes: a bench's speed, or 1 elsewhere and by hand, times the tool's.</summary>
     public float WorkRate(ThingKind? station, string? tool) => (station == ThingKind.Bench ? Data.BenchSpeed : 1) * Speed(tool);
     /// <summary>Tiles a second the acting player moves where they stand: walking or sprinting, and faster on gravel.</summary>
-    public bool CanSprint => Barrel.In(S.Backpack) == null && !Caves.Underground;
+    public bool CanSprint => Barrel.In(S.Backpack) == null && !Caves.Low;
     internal float NeedsDrain => Sleep.SleepingAt == 0 && S.Actor.Sprinting && CanSprint ? Data.SprintDrain : 1;
     public float PlayerSpeed {
         get {
-            if (Caves.Underground) return Caves.Speed;
+            if (Caves.Low) return Caves.LowSpeed;
             bool sprint = S.Actor.Sprinting && CanSprint;
             float speed = Barrel.FilledIn(S.Backpack) is string barrel ? Data.WalkSpeed * Barrel.Speed(Vessels.LitersIn(S.Backpack.Object(barrel))) : Data.MoveSpeed(sprint);
             return speed * (sprint ? FoodEffects.SprintMultiplier : 1) * GravelPaths.SpeedAt(Player);

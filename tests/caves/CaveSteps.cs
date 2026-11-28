@@ -41,29 +41,29 @@ internal static class CaveSteps {
 
     /// <summary>The player walks along the passages, by the shortest way, to a place of the cave's map.</summary>
     public static void WalkTo(World world, int goal, Action? onTheWay = null) {
-        for (int passages = 0; passages < 60; passages++) {
-            var spot = world.Caves.Spot ?? throw new InvalidOperationException($"the player should stand on the cave floor, but is at {world.Player}");
-            var tunnel = Map.Tunnels[spot.Tunnel];
-            bool toEnd = tunnel.Length - spot.Metres + Map.Route(tunnel.To, goal) < spot.Metres + Map.Route(tunnel.From, goal);
-            // Bend by bend to that end of the passage.
-            int from = Mathf.Clamp(Mathf.RoundToInt(spot.Metres / tunnel.Step), 0, tunnel.Bends.Length - 1);
-            for (int i = from; i >= 0 && i < tunnel.Bends.Length; i += toEnd ? 1 : -1)
-                WalkStraightTo(world, ValleyCaves.Ground(tunnel.Bends[i].Floor), onTheWay);
-            int reached = toEnd ? tunnel.To : tunnel.From;
-            if (reached == goal) return;
-            // A few steps into the passage that leads on from here.
+        var spot = world.Caves.Spot ?? throw new InvalidOperationException($"the player should stand on the cave floor, but is at {world.Player}");
+        var tunnel = Map.Tunnels[spot.Tunnel];
+        bool toEnd = tunnel.Length - spot.Metres + Map.Route(tunnel.To, goal) < spot.Metres + Map.Route(tunnel.From, goal);
+        // Bend by bend to that end of the passage they stand in, then along each passage that leads on.
+        int from = Mathf.Clamp(Mathf.RoundToInt(spot.Metres / tunnel.Step), 0, tunnel.Bends.Length - 1);
+        for (int i = from; i >= 0 && i < tunnel.Bends.Length; i += toEnd ? 1 : -1)
+            WalkStraightTo(world, ValleyCaves.Ground(tunnel.Bends[i].Floor), onTheWay);
+        int reached = toEnd ? tunnel.To : tunnel.From;
+        for (int passages = 0; reached != goal; passages++) {
+            Require(passages < Map.Tunnels.Length, $"the player should have reached place {goal} of the cave");
             CaveTunnel? next = null;
             float shortest = float.PositiveInfinity;
             foreach (var candidate in Map.Tunnels) {
-                if (candidate == tunnel || candidate.From != reached && candidate.To != reached) continue;
+                if (candidate.From != reached && candidate.To != reached) continue;
                 float way = candidate.Length + Map.Route(candidate.From == reached ? candidate.To : candidate.From, goal);
                 if (way < shortest) (next, shortest) = (candidate, way);
             }
             Require(next != null, $"some passage should lead on from place {reached} toward place {goal}");
-            int inside = Math.Min(4, next.Bends.Length - 1);
-            WalkStraightTo(world, ValleyCaves.Ground(next.Bends[next.From == reached ? inside : next.Bends.Length - 1 - inside].Floor), onTheWay);
+            bool forward = next.From == reached;
+            for (int i = forward ? 0 : next.Bends.Length - 1; i >= 0 && i < next.Bends.Length; i += forward ? 1 : -1)
+                WalkStraightTo(world, ValleyCaves.Ground(next.Bends[i].Floor), onTheWay);
+            reached = forward ? next.To : next.From;
         }
-        throw new InvalidOperationException($"the player should have reached place {goal} of the cave");
     }
 
     /// <summary>Metres of crawl between the player and a den, or infinity when they are off its crawl.</summary>
@@ -72,7 +72,9 @@ internal static class CaveSteps {
     /// <summary>The player crawls down a den's crawl toward the den, at a crawl's pace, until <paramref name="left"/> metres of it remain.</summary>
     public static void CrawlToward(World world, int den, float left) {
         for (int steps = 0; steps < 2000 && FromDen(world, den) > left; steps++) {
-            world.MovePlayer(world.Caves.Spot!.Value.Ahead * .04f);
+            var ahead = world.Caves.Spot!.Value.Ahead;
+            world.Caves.Face(ahead);
+            world.MovePlayer(ahead * .04f);
             world.Tick(.05f);
         }
         Require(FromDen(world, den) <= left, $"the player should have crawled to {left} m from den {den + 1}, but has {FromDen(world, den)} m left");
@@ -89,6 +91,27 @@ internal static class CaveSteps {
         var hunt = world.CaveDens.Hunt;
         Require(hunt is { WolfOut: true }, "a wolf should come out of its den at a player within four metres of it");
         return hunt;
+    }
+
+    /// <summary>The player turns their back on the wolf after them, as one crawling away from it has.</summary>
+    public static void TurnBackOn(World world, CaveHunt hunt) => world.Caves.Face(world.Player - hunt.Wolf);
+
+    /// <summary>The player strikes at the wolf each time it closes on them, and each of the first four blows should land.</summary>
+    public static void StrikeFourTimes(World world, CaveHunt hunt, string blow) {
+        for (int struck = 1; struck <= 4; struck++) {
+            // A wolf in front keeps a head's length further from the place the game has the player at.
+            Until(world, 8, () => hunt.KickTime == 0 && hunt.Wolf.DistanceTo(world.Player) - CaveDens.Ahead(hunt) <= 1.3f, $"the wolf should close on the player again before {blow} {struck}");
+            world.CaveDens.Kick();
+            for (float t = 0; t < .6f; t += .05f) world.Tick(.05f);
+            Require(hunt.Kicks == struck, $"{blow} {struck} should land on a wolf within reach, but {hunt.Kicks} have, with the wolf {hunt.Wolf.DistanceTo(world.Player):0.00} m away in stage {hunt.Stage} and the player's health at {world.Health}");
+        }
+    }
+
+    /// <summary>Whether the player has to go down on hands and knees anywhere on the shortest way from where they stand to a place of the cave's map.</summary>
+    public static bool CrawlsOnTheWayTo(World world, int goal) {
+        bool crawled = false;
+        WalkTo(world, goal, () => crawled |= world.Caves.Stance == CaveStance.Crawling);
+        return crawled;
     }
 
     /// <summary>Runs the world in short ticks until a condition holds, and fails if it does not within a time.</summary>

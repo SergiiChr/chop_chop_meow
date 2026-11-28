@@ -82,7 +82,9 @@ public partial class WorldView : Node3D {
     /// <summary>The players' figures, which stay in view when the valley is hidden for someone in the caves.</summary>
     private Node3D people = null!;
     private CaveView caves = null!;
-    private CaveDenView denView = null!;
+    private readonly CaveDenView denView = new();
+    /// <summary>What a player in a crawl sees of the den's wolf on them, in a window of the interface.</summary>
+    public TapeWindow CaveDenWindow => denView.Window;
     private readonly CaveMapView caveMap = new();
     private bool belowShown;
     /// <summary>A trial: underground the camera sits steeper, behind the player, and turns with them.</summary>
@@ -98,7 +100,7 @@ public partial class WorldView : Node3D {
     /// <summary>Degrees above the horizon of the camera that turns with the player underground.</summary>
     private const float CavePitch = 52;
     /// <summary>The way the turning camera looks along the ground, which eases after the player's own heading.</summary>
-    private float caveCameraYaw;
+    private float caveCameraYaw, caveCameraFloor;
     private Overlay overlay = null!;
     private readonly Dictionary<int, Prop> props = new();
     private readonly StrikePoints strikes = new();
@@ -274,7 +276,7 @@ public partial class WorldView : Node3D {
         scene = new Node3D(); AddChild(scene);
         people = new Node3D(); AddChild(people);
         caves = new CaveView(); AddChild(caves);
-        denView = new CaveDenView(people); AddChild(denView);
+        denView.Attach(people);
         var behindInterface = new CanvasLayer { Layer = -1 }; AddChild(behindInterface);
         shade = new ColorRect { Color = new Color(0, 0, 0, 0), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
         shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -427,7 +429,7 @@ public partial class WorldView : Node3D {
             ? new Vector3(-MathF.Cos(caveCameraYaw) * MathF.Cos(pitch), MathF.Sin(pitch), -MathF.Sin(caveCameraYaw) * MathF.Cos(pitch))
             : new Vector3(across, MathF.Sin(pitch), across).Rotated(Vector3.Up, Mathf.DegToRad(turn));
         var target = AnimationReview ? ReviewCenter + To3(reviewActor.Position, WaterReview != null ? reviewActor.Lift : 0)
-            : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? World.Player, ReviewCameraLift + World.Caves.Floor);
+            : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? World.Player, ReviewCameraLift + caveCameraFloor);
         camera.Basis = Basis.LookingAt(-back, Vector3.Up);
         camera.Position = target + back * (EnvironmentReview ? EnvironmentCameraDistance : 60);
         if (EnvironmentReview && EnvironmentCameraDistance > 60) sun.DirectionalShadowMaxDistance = EnvironmentCameraDistance + 40;
@@ -755,9 +757,9 @@ public partial class WorldView : Node3D {
         ActorAction action = ActorAnimation.PlayerAction(GatheringTarget?.Kind, Gathering, moving, World.S.Backpack, World.Me.Sprinting, World.CraftRate > 0, Fitting(GatheringTarget));
         Thing? subject = Gathering ? GatheringTarget : null;
         Vector2 target = GatherFacing(subject, World.Player);
-        // Underground nobody jogs, and with the camera behind them a player faces the way they steer, not the way they slide along a wall.
-        if (World.Caves.Underground && action is ActorAction.Jog or ActorAction.Run) action = ActorAction.Walk;
-        bool steered = World.Caves.Underground && action is ActorAction.Idle or ActorAction.Walk;
+        // Under a low ceiling nobody jogs, and with the camera behind them a player faces the way they steer, not the way they slide along a wall.
+        if (World.Caves.Low && action is ActorAction.Jog or ActorAction.Run) action = ActorAction.Walk;
+        bool steered = TurnsWithPlayer && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run;
         if (steered) target = World.Player + World.Caves.Heading;
         if (pulseRemaining > 0 && (!moving || ActorAnimation.SwingsOnTheMove(pulseAction))) {
             action = pulseAction; target = pulseTarget;
@@ -983,7 +985,10 @@ public partial class WorldView : Node3D {
             }
             action = WorkPose(action, subject);
             bool steered = p.CaveFloor != null && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run;
-            if (steered) { action = moving ? ActorAction.Walk : ActorAction.Idle; facing = p.Pos + Vector2.FromAngle(p.CaveYaw); }
+            if (steered) {
+                if (action is ActorAction.Jog or ActorAction.Run && Caves.StanceOf(p) != CaveStance.Standing) action = ActorAction.Walk;
+                facing = p.Pos + Vector2.FromAngle(p.CaveYaw);
+            }
             state.Update(at, action, facing, dt, door?.Backing ?? steered,
                 ActorAnimation.SwingsOnTheMove(action) ? facing : null);
             state.Mark = Mark(subject, state, action);
@@ -1027,7 +1032,9 @@ public partial class WorldView : Node3D {
         float downed, string? tool, DoorShown? door, StrawBedView sleep, CaveGait gait, float dt) {
         string? equipped = Lanterns.InHand(who);
         bool holdLantern = false;
-        state.Ground = who.CaveFloor ?? 0;
+        float ground = who.CaveFloor ?? 0;
+        // The figure takes the floor's small steps smoothly, and a change of level, as through the cave's mouth, at once.
+        state.Ground = Math.Abs(ground - state.Ground) > CaveGround.StepDown ? ground : Mathf.Lerp(state.Ground, ground, 1 - MathF.Exp(-16 * dt));
         gait.Step(state.Position, state.Yaw, Caves.StanceOf(who), dt);
         if (!sleep.Show(rig, state, who, World.Find(who.SleepingAt), dt)) {
             float bedHeight = door == null && downed == 0 ? BedHeightAt(state.Position) : 0;
@@ -1042,12 +1049,12 @@ public partial class WorldView : Node3D {
                 if (holdLantern) pose = pose with { RaiseL = 30, OutL = 18, ElbowL = 60 };
                 // Under a low ceiling the figure bends or crawls, and nothing is carried in a hand that is on the floor.
                 float flinch = 1 - Mathf.SmoothStep(.035f, .29f, who.CaveBurnAge);
-                if (gait.Low) pose = gait.Pose(pose, torch, holdLantern, flinch);
+                if (gait.Low) pose = gait.Pose(pose, torch, holdLantern, flinch, CaveDenView.Punch(who.CaveHunt));
                 ShowStanding(rig, state, pose, gait.Crawl > .5f ? null : tool, torch, door, dt, barrel, vessel);
                 gait.Finish(rig, torch, flinch, CaveDenView.Kick(who.CaveHunt));
             }
         }
-        // A wolf that has a player by the leg drags them along the floor, alive or dead.
+        // A wolf that has a player in its jaws drags them along the floor, alive or dead.
         if (CaveDenView.Dragged(who.CaveHunt)) CaveDenView.Drag(rig, who.CaveHunt!, To3(state.Position, state.Ground), who.TorchLit);
         rig.Lanterns?.Sync(World, who, equipped, holdLantern ? rig.Fist(left: true) : null, ActorRig.TorchLightEnergy(night), state);
     }
@@ -2314,8 +2321,11 @@ public partial class WorldView : Node3D {
         bool changing = below != belowShown && !worldReplaced && shade.Color.A < 1;
         shade.Color = new Color(0, 0, 0, Mathf.MoveToward(shade.Color.A, changing ? 1 : 0, dt / (changing ? ShadeIn : ShadeOut)));
         shade.Visible = shade.Color.A > 0;
-        caves.Show(belowShown, To3(player.Position, World.Caves.Floor + 1));
-        denView.Show(belowShown ? World.Me.CaveHunt : null, playerRig, To3(player.Position, World.Caves.Floor), dt);
+        caves.Show(belowShown, To3(player.Position, player.Ground + 1));
+        denView.Show(belowShown ? World.Me.CaveHunt : null, playerRig, To3(player.Position, player.Ground), dt);
+        // The camera follows the floor's rise and fall slowly, so its small steps do not shake the view.
+        float floor = World.Caves.Floor;
+        caveCameraFloor = belowShown && Math.Abs(floor - caveCameraFloor) < 1 ? Mathf.Lerp(caveCameraFloor, floor, 1 - MathF.Exp(-4 * dt)) : floor;
         // The camera swings round after the player, and starts behind them when they walk in.
         float yaw = World.Me.CaveYaw;
         caveCameraYaw = belowShown ? Mathf.LerpAngle(caveCameraYaw, yaw, 1 - MathF.Exp(-9 * dt)) : yaw;

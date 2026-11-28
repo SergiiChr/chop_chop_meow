@@ -23,6 +23,7 @@ public interface IGameFlow {
     void ApplyPaintFilter(bool on);
     bool FirstPersonPreview { get; set; }
     bool CaveCameraTurns { get; set; }
+    bool CaveMiniMap { get; set; }
     /// <summary>The server says this window's player owns the game, so it saves, loads and opens it to others.</summary>
     bool Owns { get; }
     /// <summary>The player is joining another game from their own: its server waits a while in case that fails.</summary>

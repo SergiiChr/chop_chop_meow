@@ -42,9 +42,13 @@ internal sealed partial class CaveView : Node3D {
         clock = Stopwatch.StartNew();
         // Two processors stay free for the game itself, which is loading or already being played.
         var spare = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 2) };
-        building = Task.Run(() => Parallel.ForEach(squares, spare, square => {
-            if (CaveMesher.Build(map, square) is { } piece) built.Enqueue(piece);
-        }));
+        building = Task.Run(() => {
+            // The floor to walk on first: it takes a moment, and whoever steps on a square without it waits for it.
+            Parallel.ForEach(squares, spare, square => map.Ground.Rock(square));
+            Parallel.ForEach(squares, spare, square => {
+                if (CaveMesher.Build(map, square) is { } piece) built.Enqueue(piece);
+            });
+        });
         // A recording draws frames as fast as it can, so it waits here for the rock rather than film an empty cave.
         if (OS.HasFeature("movie")) {
             building.Wait();
@@ -67,8 +71,7 @@ internal sealed partial class CaveView : Node3D {
 
     private void Remains(CaveRemains remains, Vector3 end, Vector2 back, float along, float aside) {
         var model = WorldModels.BuildCaveRemains(remains);
-        var ground = ValleyCaves.Ground(end) + back * along + back.Orthogonal() * aside;
-        model.Position = new Vector3(ground.X, end.Y, ground.Y);
+        model.Position = ValleyCaves.OnFloor(end, back, along, aside);
         model.Rotation = new Vector3(0, Mathf.Atan2(back.X, back.Y), 0);
         AddChild(model);
     }
@@ -77,6 +80,8 @@ internal sealed partial class CaveView : Node3D {
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = piece.Corners;
+        arrays[(int)Mesh.ArrayType.Normal] = piece.Facing;
+        arrays[(int)Mesh.ArrayType.TexUV] = piece.OverTop;
         arrays[(int)Mesh.ArrayType.Index] = piece.Triangles;
         triangles += piece.Triangles.Length / 3;
         var mesh = new ArrayMesh();

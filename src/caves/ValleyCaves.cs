@@ -21,6 +21,8 @@ internal static class ValleyCaves {
     private const float Roofed = 6;
     /// <summary>Metres of crawl that end at each den: long enough to hear its wolf before it comes out.</summary>
     private const float CrawlLength = 8;
+    /// <summary>Metres of crawl in the middle of a passage that gates what lies beyond it.</summary>
+    private const float GateLength = 6;
     /// <summary>The middle of the campfire room, X3.</summary>
     public static Vector3 Campfire { get; }
     /// <summary>The end of the side passage where the skeleton lies with the diary, X2.</summary>
@@ -63,12 +65,13 @@ internal static class ValleyCaves {
         rooms.Add((roomLow, roomMiddle, 4.4f, 5.6f, 4.6f));
         rooms.Add((roomMiddle, roomHigh, 5.6f, 4, 4.6f));
         int sideEnd = Place(At(43.5f, -32));
-        Route(a, sideEnd, CaveStance.Bent, At(35, -31.5f));
+        Gated(a, sideEnd, CaveStance.Bent, At(35, -31.5f));
 
         // From b a passage curls round and dips under the way to the room, then splits in two as far as the crawl to den 2.
+        // It stays level until rock stands between it and the way to the room, so no ledge runs along the two.
         int k = Place(At(44.5f, -38.5f, -1.5f)), m = Place(At(59, -41, -.5f));
-        Route(b, k, CaveStance.Bent, At(30.5f, -44.5f, -1), At(28.5f, -48.5f, -2.2f), At(31, -52, -3),
-            At(35.5f, -53.5f, -3), At(40, -50, -2.6f), At(43.5f, -44.5f, -2));
+        Route(b, k, CaveStance.Bent, At(30, -42.5f), At(26.5f, -45, -.8f), At(25.5f, -49.5f, -2), At(28.5f, -53, -3),
+            At(33, -54, -3), At(38, -52.5f, -2.8f), At(42, -47.5f, -2.2f), At(44, -42.5f, -1.8f));
         Route(k, m, CaveStance.Standing, At(49, -36.5f, -1.2f), At(54.5f, -37.5f, -.8f));
         Route(k, m, CaveStance.Bent, At(47, -45, -1.5f), At(52.5f, -49.5f, -1.2f), At(58.5f, -47.5f, -.8f));
         int den2 = DenEnd(1), den4 = DenEnd(3);
@@ -77,7 +80,7 @@ internal static class ValleyCaves {
         // Behind the left cliff down to den 4.
         int left1 = Place(Left(98, 12)), left2 = Place(Left(124, 11)), left3 = Place(Left(156, 9));
         Route(m, left1, CaveStance.Standing, Left(70, 12), Left(84, 14));
-        Route(left1, left2, CaveStance.Bent, Left(112, 13));
+        Gated(left1, left2, CaveStance.Bent, Left(112, 13));
         Route(left2, left3, CaveStance.Standing, Left(138, 13), Left(149, 11));
         DenCrawl(left3, den4, Left(161.5f, 6.5f));
 
@@ -85,7 +88,7 @@ internal static class ValleyCaves {
         int c = Place(At(8, -30)), d = Place(At(11.5f, 23.5f)), diary = Place(At(17.5f, -36.5f));
         Diary = places[diary];
         Route(roomHigh, c, CaveStance.Standing, At(13.5f, -52.5f), At(7.5f, -42));
-        Route(c, diary, CaveStance.Bent, At(12.5f, -34.5f));
+        Gated(c, diary, CaveStance.Bent, At(12.5f, -34.5f));
         Route(c, d, CaveStance.Standing, At(2.5f, -17), At(0, -2), At(3, 12));
         int den1 = DenEnd(0), den3 = DenEnd(2), den5 = DenEnd(4);
         DenCrawl(d, den1, At(15.5f, 19.5f));
@@ -95,27 +98,27 @@ internal static class ValleyCaves {
         Route(d, e, CaveStance.Standing);
         Route(e, g, CaveStance.Standing);
         Route(e, f, CaveStance.Bent, At(16, 35.5f));
-        Route(f, upperEnd, CaveStance.Bent, At(8.5f, 43.5f));
+        Gated(f, upperEnd, CaveStance.Bent, At(8.5f, 43.5f));
         deadEnds = [places[sideEnd], places[upperEnd]];
         int outer1 = Place(At(-14, 2)), outer2 = Place(At(-14, -18)), h = Place(At(7, -70));
         Route(f, outer1, CaveStance.Standing, At(1, 33), At(-9, 20));
-        Route(outer1, outer2, CaveStance.Bent);
+        Gated(outer1, outer2, CaveStance.Bent);
         Route(outer2, h, CaveStance.Standing, At(-10, -38), At(-3, -56));
-        Route(h, roomHigh, CaveStance.Bent, At(14, -65));
-        Route(h, roomLow, CaveStance.Standing, At(10, -80), At(20, -88), At(32, -86), At(38, -76), At(36, -68));
+        Gated(h, roomHigh, CaveStance.Bent, At(14, -65));
+        Gated(h, roomLow, CaveStance.Standing, At(10, -80), At(20, -88), At(32, -86), At(38, -76), At(36, -68));
         int far = Place(At(9, 67));
         FarSide = places[far];
-        Route(g, far, CaveStance.Standing, At(25, 44), At(19, 56));
+        Gated(g, far, CaveStance.Standing, At(25, 44), At(19, 56));
 
         // Behind the right cliff down to dens 3 and 5.
         int right1 = Place(Right(56, 14)), right2 = Place(Right(72, 12)), n = Place(Right(89, 14));
         Route(g, right1, CaveStance.Standing, Right(40, 13));
-        Route(right1, right2, CaveStance.Bent);
+        Gated(right1, right2, CaveStance.Bent);
         Route(right2, n, CaveStance.Standing);
         DenCrawl(n, den3, At(91.5f, Terrain.HalfWidth(91.5f, 1) + 8));
         int right3 = Place(Right(120, 12)), right4 = Place(Right(136, 14)), right5 = Place(Right(203, 9));
         Route(n, right3, CaveStance.Standing, Right(104, 13));
-        Route(right3, right4, CaveStance.Bent);
+        Gated(right3, right4, CaveStance.Bent);
         Route(right4, right5, CaveStance.Standing, Right(152, 12), Right(168, 13), Right(184, 12), Right(196, 11));
         DenCrawl(right5, den5, Right(207.5f, 7.5f));
 
@@ -163,6 +166,28 @@ internal static class ValleyCaves {
             line[^1] = places[to];
             routes.Add((from, to, stance, line, 0));
         }
+        // A route with a crawl in its middle, which whoever goes on past it has to get through on hands and knees.
+        void Gated(int from, int to, CaveStance stance, params Vector3[] bends) {
+            var line = new Vector3[bends.Length + 2];
+            line[0] = places[from];
+            bends.CopyTo(line, 1);
+            line[^1] = places[to];
+            float length = 0;
+            for (int i = 1; i < line.Length; i++) length += line[i - 1].DistanceTo(line[i]);
+            float starts = (length - GateLength) / 2, ends = starts + GateLength, covered = 0;
+            var before = new List<Vector3>(); var within = new List<Vector3>(); var after = new List<Vector3>();
+            int low = -1, high = -1;
+            for (int i = 1; i < line.Length; i++) {
+                float piece = line[i - 1].DistanceTo(line[i]);
+                if (low < 0 && covered + piece >= starts) low = Place(line[i - 1].Lerp(line[i], (starts - covered) / piece));
+                if (high < 0 && covered + piece >= ends) high = Place(line[i - 1].Lerp(line[i], (ends - covered) / piece));
+                covered += piece;
+                if (i < line.Length - 1) (covered < starts ? before : covered < ends ? within : after).Add(line[i]);
+            }
+            Route(from, low, stance, before.ToArray());
+            Route(low, high, CaveStance.Crawling, within.ToArray());
+            Route(high, to, stance, after.ToArray());
+        }
         // The last metres to a den are a crawl, and the way up to it from the passage is low.
         void DenCrawl(int from, int den, Vector3 bend) {
             Vector3 start = places[from], end = places[den];
@@ -180,6 +205,18 @@ internal static class ValleyCaves {
     }
 
     public static Vector2 Ground(Vector3 at) => new(at.X, at.Z);
+
+    /// <summary>
+    /// A point on the drawn floor near a passage's end: <paramref name="along"/> metres back from the end and
+    /// <paramref name="aside"/> to its side, or as far that way as the floor goes.
+    /// </summary>
+    public static Vector3 OnFloor(Vector3 end, Vector2 back, float along, float aside) {
+        var from = Ground(end) + back * along;
+        var offset = back.Orthogonal() * aside;
+        for (float share = 1; share > 0; share -= .25f)
+            if (Map.Stand(from + offset * share, end.Y, out var spot)) return new Vector3(from.X + offset.X * share, spot.Floor, from.Y + offset.Y * share);
+        return Map.Stand(from, end.Y, out var middle) ? new Vector3(from.X, middle.Floor, from.Y) : new Vector3(from.X, end.Y, from.Y);
+    }
 
     /// <summary>A floor point by its distance along the valley and across it, and its height against the valley floor.</summary>
     private static Vector3 At(float along, float across, float height = 0) {

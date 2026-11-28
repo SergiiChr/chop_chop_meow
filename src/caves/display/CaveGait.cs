@@ -35,15 +35,19 @@ internal sealed class CaveGait {
 
     /// <summary>
     /// The figure's pose, given the pose it would stand in.
-    /// <paramref name="torch"/> and <paramref name="light"/> tell that its left hand holds a torch or a lantern, and
-    /// <paramref name="flinch"/>, from 0 to 1, how hard it pulls back from a torch that just burned it.
+    /// <paramref name="torch"/> and <paramref name="light"/> tell that its left hand holds a torch or a lantern,
+    /// <paramref name="flinch"/>, from 0 to 1, how hard it pulls back from a torch that just burned it, and
+    /// <paramref name="punch"/>, from 0 to 1, how far its fist is out at a wolf in front of it.
     /// </summary>
-    public Pose Pose(Pose standing, bool torch, bool light, float flinch) {
+    public Pose Pose(Pose standing, bool torch, bool light, float flinch, float punch) {
         var low = CavePoses.PoseAt(bentDistance, crawlDistance, 1, crawl, torch, flinch, 0);
+        if (punch > 0 && crawl > 0) low = CavePoses.Punch(low, punch * crawl);
         var pose = ChopChopMeow.Pose.Lerp(standing, low, Mathf.SmoothStep(0, 1, Math.Max(bend, crawl)));
         if (crawl >= 1 || !torch && !light) return pose;
-        // Bent over, the light stays out in front in the left hand.
-        var holding = pose with { RaiseL = torch ? 12 - 16 * bend : 10, OutL = 11, ElbowL = torch ? 68 - 26 * bend : 54 };
+        // Bent over, the light stays out in front in the left hand: a lantern hangs from the fist, so the arm lifts
+        // it as far as the back leans, to carry it at the height of a torch's flame.
+        var holding = torch ? pose with { RaiseL = 12 - 16 * bend, OutL = 11, ElbowL = 68 - 26 * bend }
+            : pose with { RaiseL = 10 + 98 * bend, OutL = 11, ElbowL = 54 + 26 * bend };
         return ChopChopMeow.Pose.Lerp(holding, pose, crawl);
     }
 

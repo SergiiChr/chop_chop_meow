@@ -16,7 +16,7 @@ public sealed class CaveHunt {
     public float Health { get; set; }
     /// <summary>Seconds the wolf still reels from a kick or a blow.</summary>
     public float Stagger { get; set; }
-    /// <summary>Seconds into the player's kick, or zero when they are not kicking.</summary>
+    /// <summary>Seconds into the player's kick or punch, or zero when they strike no blow.</summary>
     public float KickTime { get; set; }
     /// <summary>Seconds until the wolf can bite again.</summary>
     public float BiteTime { get; set; }
@@ -24,15 +24,20 @@ public sealed class CaveHunt {
     public float PullDistance { get; set; }
     /// <summary>Seconds until the next growl out of the den.</summary>
     public float WarningTime { get; set; }
-    /// <summary>Kicks that have landed.</summary>
+    /// <summary>Kicks and punches that have landed.</summary>
     public int Kicks { get; set; }
+    /// <summary>
+    /// Whether the player faces the wolf: they then punch it rather than kick back at it, and it takes them by the arm
+    /// rather than the leg. It holds from the start of a blow to its end, and for as long as the wolf has them.
+    /// </summary>
+    public bool Front { get; set; }
 
     [JsonIgnore] public Vector2 Wolf { get => new(WolfX, WolfY); set => (WolfX, WolfY) = (value.X, value.Y); }
-    /// <summary>How far through their kick the player is, from 0 to 1, or -1 when they are not kicking.</summary>
+    /// <summary>How far through their kick or punch the player is, from 0 to 1, or -1 when they strike no blow.</summary>
     [JsonIgnore] public float KickProgress => KickTime > 0 ? KickTime / CaveDens.KickSeconds : -1;
     /// <summary>Whether the wolf is out of its den, to be seen.</summary>
     [JsonIgnore] public bool WolfOut => Stage is not (CaveDenStage.Approach or CaveDenStage.Home);
-    /// <summary>Whether the player cannot move: in the middle of a kick, or in the wolf's jaws.</summary>
+    /// <summary>Whether the player cannot move: in the middle of a kick or punch, or in the wolf's jaws.</summary>
     [JsonIgnore] public bool Held => KickTime > 0 || Stage is CaveDenStage.Pull or CaveDenStage.DragIn or CaveDenStage.Feeding;
 
     internal void Change(CaveDenStage next) => (Stage, StageAge) = (next, 0);

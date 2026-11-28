@@ -69,7 +69,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --trees`, `--bushes` | Show the three tree species, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den` or `mine` (with `--mine-ore iron`); add `--review-fog` for fog |
 | `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
-| `--showcase --cave-play entrance` | Start in the bay outside X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, or the number of a place on the cave's map. `--unlit` puts the torch out, `--cave-lit` lights the whole cave evenly, `--cave-camera turns` or `same` picks the camera and `--cave-facing 90` turns the player |
+| `--showcase --cave-play entrance` | Start in the bay outside X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--cave-lit` lights the whole cave evenly, `--cave-camera turns` or `same` picks the camera and `--cave-facing 90` turns the player |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
@@ -1118,9 +1118,15 @@ The view goes dark for a moment as the valley gives way to the cave.
 Inside there is no daylight: only a torch, a lantern or the cave's campfire shows the rock, and only as far as its light reaches.
 
 You walk where the ceiling is high, bend over where it is low and crawl where it is lower still.
-Underground you walk at a walking pace and cannot sprint.
+Where you can stand you jog and sprint as you do outside.
+Bent over or on hands and knees you are slow and cannot sprint.
 The way in is low until it opens into a room where you can stand, with an old campfire in its middle.
+Everything past that room and the first fork lies behind a crawl: the skeleton with the diary, both dead ends, the blocked exit, the outer loop and the long passages toward dens 3, 4 and 5.
+Only the way from the entrance to the room, and on to the start of den 2's own crawl, needs no crawling.
 Where one passage crosses another without joining it, it passes over or under.
+Wherever you see open floor you can walk, and you step over small edges in the floor by yourself.
+An edge higher than your knee is a wall.
+Bent over, you carry a lantern out in front of you at the height of your chest.
 
 The options have a trial switch, "Cave camera turns with you".
 
@@ -1129,6 +1135,9 @@ The options have a trial switch, "Cave camera turns with you".
 
 Either way the mouse wheel zooms as it does outside, and you keep the zoom you walked in with.
 The Layer button shows the caves on the underground layer.
+
+The options also have "Cave minimap (debug)", for work on the caves.
+While it is on and you are underground, a small map at the right of the screen shows the passages round you in the same three colours, a white dot with a line for where you are and the way you face, and whether you stand, bend or crawl.
 
 A lit torch is safe while you stand or bend over.
 In a crawl its flame is under your face: it burns 5% of your full health each second, with a hiss and a groan.
@@ -1143,9 +1152,13 @@ Click what you find to walk over and take it:
 The passage toward the far side of the range ends at a blocked exit, and says so when you reach it.
 
 Every wolf den is reached only by a crawl.
-Six metres from a den you hear growls from it, and four metres from it a wolf comes out after you, with a small view of it at the left of the screen.
-Space kicks: a kick that lands stops its bite and hurts it, and the fourth sends it back to its den.
-Below half health the wolf takes you by the leg and drags you toward the den, biting once a second. You can kick again after the first second.
+Six metres from a den you hear growls from it, and four metres from it a wolf comes out after you.
+A window at the left of the screen shows it, the same window that shows a cabin's door from inside when a wolf forces it.
+Space strikes at it: a punch when you face the wolf, a kick back at it when you have your back to it.
+A blow that lands stops its bite and hurts it, and the fourth sends it back to its den.
+Below half health the wolf takes hold of you and drags you toward the den, biting once a second.
+It takes you by the leg when your back is to it, and by the arm, head first, when you face it.
+You can strike again after the first second.
 With one bite left in you, or at the den, it pulls you all the way in and the wolves eat you.
 If you get out of the crawl first, the wolf follows and fights you on your feet, where your weapons hit it and a torch swing sends it home.
 If you die underground, the recovery box stays where you fell.

@@ -120,7 +120,8 @@ public sealed class PlayerControl {
         float turn = Held(Key.D, Key.Right) - Held(Key.A, Key.Left), ahead = Held(Key.W, Key.Up) - Held(Key.S, Key.Down);
         caveTurn = Mathf.MoveToward(caveTurn, turn * CaveTurnRate, CaveTurnPickup * dt);
         momentum = default;
-        world.Me.Sprinting = world.Me.Braking = false;
+        world.Me.Braking = false;
+        world.Me.Sprinting = Sprints(ahead > 0);
         view.Gathering = false; view.GatheringTarget = null;
         world.Me.Selected = hotbar.ActiveItem() ?? "";
         var heading = world.Caves.Heading.Rotated(caveTurn * dt);
@@ -333,10 +334,15 @@ public sealed class PlayerControl {
         return direction;
     }
 
+    /// <summary>
+    /// Whether the player sprints: Shift held while moving, where they can.
+    /// A carried barrel or a low ceiling prevents it, and under 15% food or drink the player is too weak.
+    /// </summary>
+    private bool Sprints(bool moving) => moving && !world.Occupied && world.CanSprint && Input.IsPhysicalKeyPressed(Key.Shift)
+        && world.Hunger >= GameData.LowNeed && world.Thirst >= GameData.LowNeed;
+
     private void Walk(Vector2 direction, bool right, float dt) {
-        // A carried barrel prevents sprinting.
-        // Under 15% food or drink the player is too weak to sprint.
-        world.Me.Sprinting = direction != Vector2.Zero && !world.Occupied && world.CanSprint && Input.IsPhysicalKeyPressed(Key.Shift) && world.Hunger >= GameData.LowNeed && world.Thirst >= GameData.LowNeed;
+        world.Me.Sprinting = Sprints(direction != Vector2.Zero);
         var wanted = !world.Occupied ? direction : Vector2.Zero;
         Vector2 step;
         if (cabinApproach.Active || interactionApproach.Active) {
@@ -350,6 +356,8 @@ public sealed class PlayerControl {
         if (cabinApproach.Active) cabinApproach.Move(move.Length());
         else if (interactionApproach.Active) interactionApproach.Move(move.Length());
         else world.MovePlayer(move);
+        // Underground the player faces the way they walk, which the others in the cave see too.
+        if (step != Vector2.Zero) world.Caves.Face(walked);
         view.GatheringTarget = gathering is { TakenWhole: false } && right && world.Near(gathering, 2.5f) ? gathering
             : digAttempt != 0 ? GroundHoles.AnimationTarget(world.Me) : null;
         view.Gathering = view.GatheringTarget != null;

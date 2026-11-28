@@ -49,7 +49,7 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/WorldModels.cs` — world objects, wolf carcass and trade cart.
 - `src/caves/display/CaveRemainsModel.cs` — cached meshes for a stretched-out skeleton, the side-lying curled skeleton at X2, and a skull.
   Loose bones have curved shafts and distinct joint ends, and rest across one another.
-- `src/caves/display/CaveRock.cs`, `src/caves/display/CaveMesher.cs` — the caves' rock, meshed from the passages' shape in flat
+- `src/caves/model/CaveRock.cs`, `src/caves/display/CaveMesher.cs` — the caves' rock, meshed from the passages' shape in flat
   faces while the game loads: floors, walls and the wall round the bay at X1.
   `assets/environment/cave/cave_rock.gdshader` lays the cave rock scan on every face, floors too, with its bumps and parallax.
 - `src/caves/display/CaveFindModels.cs` — the pile and its crumpled page, the diary, the half burned page, and the lost

@@ -1,4 +1,6 @@
 shader_type spatial;
+// Both sides of a face are drawn: which parts of the rock show is decided below, by the way the whole wall faces.
+render_mode cull_disabled;
 
 // Cave rock: the mesh's flat faces, each with the rock scan laid on it along the axis it faces most.
 uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -14,9 +16,14 @@ uniform vec3 viewer;
 uniform float viewer_clear = 1.5;
 
 varying vec3 rock_at;
+// The way the smooth wall faces here, before it was cut into faces, and metres over the walls' broken top edge.
+varying vec3 wall_facing;
+varying float over_top;
 
 void vertex() {
     rock_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    wall_facing = NORMAL;
+    over_top = UV.x;
 }
 
 // How deep the scan is under a point of the face, from 0 at its highest to 1, where the view ray meets it.
@@ -42,6 +49,9 @@ float dither(vec2 pixel) {
 
 void fragment() {
     vec3 eye = mat3(INV_VIEW_MATRIX) * VIEW;
+    // The walls end at their broken top edge. A wall seen from behind is left out whole, by the way the wall faces and
+    // not face by face, so none of its faces is left hanging in the air.
+    if (over_top > 0.0 || dot(normalize(wall_facing), eye) < -0.06) discard;
     // One normal for the whole triangle, turned to the side being looked at.
     vec3 face = normalize(cross(dFdx(rock_at), dFdy(rock_at)));
     if (dot(face, eye) < 0.0) face = -face;

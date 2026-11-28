@@ -92,14 +92,21 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Value("--wolf-scene") is string wolves) view.AddChild(new WolfReview { World = world, View = view, Cabin = world.Things.First(t => t.Kind == ThingKind.Hut), Scene = wolves });
     }
 
-    /// <summary>Puts the player by X1 or at a named spot in the caves, with a lit torch unless <c>--unlit</c> is given.</summary>
+    /// <summary>Puts the player by X1 or at a named spot in the caves, with a lit torch unless <c>--unlit</c> is given, or with a full lantern in hand for <c>--cave-lantern</c>.</summary>
     private void CavePlay(string start) {
         world.S.Time = world.Data.DaySeconds * .31f;
-        world.S.Backpack.Add(World.TorchItem, 1);
-        world.S.Torch = world.Data.CampfireSeconds;
-        world.S.TorchLit = !Launch.Has("--unlit");
-        world.Me.Selected = World.TorchItem;
-        world.SetHotbar(0, World.TorchItem);
+        if (Launch.Has("--cave-lantern")) {
+            var lantern = world.Lanterns.NewEmpty();
+            world.Lanterns.FillForReview(lantern, Lanterns.Capacity);
+            world.S.Backpack.Add(lantern);
+            world.Lanterns.ToggleInHand(Lanterns.Id(lantern.Key));
+        } else {
+            world.S.Backpack.Add(World.TorchItem, 1);
+            world.S.Torch = world.Data.CampfireSeconds;
+            world.S.TorchLit = !Launch.Has("--unlit");
+            world.Me.Selected = World.TorchItem;
+            world.SetHotbar(0, World.TorchItem);
+        }
         if (start == "entrance") world.Player = ValleyCaves.Entrance - ValleyCaves.Inward * 2.5f;
         else {
             // Where the player stands, and what they look toward.
@@ -110,6 +117,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 "dead1" => Before(ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0]),
                 "dead2" => Before(ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1]),
                 ['d', 'e', 'n', var den] => BeforeDen(den - '1'),
+                ['t', .. var passage] => Along(passage),
                 _ => (ValleyCaves.Map.Places[int.Parse(start)], ValleyCaves.Map.Places[int.Parse(start)] + Vector3.Right),
             };
             world.Me.CaveFloor = at.Y;
@@ -121,6 +129,14 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Value("--cave-camera") is string camera) view.CaveCameraTurns = camera == "turns";
         panel.Close();
         world.Look();
+    }
+
+    /// <summary>A spot some metres along a passage, written as the passage's number, a colon and the metres, looking on along it.</summary>
+    private static (Vector3 At, Vector3 Toward) Along(string passage) {
+        string[] parts = passage.Split(':');
+        var tunnel = ValleyCaves.Map.Tunnels[int.Parse(parts[0])];
+        float metres = float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture);
+        return (tunnel.At(metres), tunnel.At(metres + 1));
     }
 
     /// <summary>A spot a few steps back along the passage from one of its ends, and that end to look at.</summary>

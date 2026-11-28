@@ -16,7 +16,7 @@ public sealed class Caves(World world) {
     private const float Duck = 1.1f;
     /// <summary>Metres from a wolf in a crawl that a player cannot come nearer than.</summary>
     private const float WolfFills = 1;
-    /// <summary>Metres a second on hands and knees, and bent over; standing, a player walks.</summary>
+    /// <summary>Metres a second on hands and knees, and bent over; where they can stand, a player moves as they do outside.</summary>
     public const float CrawlSpeed = .8f, BentSpeed = 1.45f;
 
     private static CaveMap Map => ValleyCaves.Map;
@@ -29,24 +29,23 @@ public sealed class Caves(World world) {
     public Vector2 Heading => Vector2.FromAngle(world.S.Actor.CaveYaw);
 
     /// <summary>The passage floor the acting player is on, or null on the surface.</summary>
-    internal CaveSpot? Spot => world.S.Actor.CaveFloor is float floor && Map.Stand(world.Player, floor, out var spot) ? spot : null;
+    internal CaveSpot? Spot => world.S.Actor.CaveFloor is float floor && Map.Spot(world.Player, floor, out var spot) ? spot : null;
 
     /// <summary>How the acting player has to move under the ceiling over them.</summary>
     public CaveStance Stance => Spot?.Stance ?? CaveStance.Standing;
 
     /// <summary>How the ceiling over a player makes them move, for anyone in the game.</summary>
     public static CaveStance StanceOf(PlayerState player) {
-        if (player.CaveFloor is float floor) return Map.Stand(player.Pos, floor, out var spot) ? spot.Stance : CaveStance.Standing;
+        if (player.CaveFloor is float floor) return Map.Spot(player.Pos, floor, out var spot) ? spot.Stance : CaveStance.Standing;
         // A player about to step into X1 from outside ducks under its lintel.
         return Depth(player.Pos) > -Duck && Math.Abs(Aside(player.Pos)) < MouthHalfWidth + .25f ? CaveStance.Bent : CaveStance.Standing;
     }
 
-    /// <summary>Metres a second the acting player covers underground.</summary>
-    public float Speed => Stance switch {
-        CaveStance.Crawling => CrawlSpeed,
-        CaveStance.Bent => BentSpeed,
-        _ => World.WorkerSpeed,
-    };
+    /// <summary>Whether the ceiling over the acting player keeps them from walking upright, and so from jogging or sprinting.</summary>
+    public bool Low => Stance != CaveStance.Standing;
+
+    /// <summary>Metres a second the acting player covers bent over or on hands and knees.</summary>
+    public float LowSpeed => Stance == CaveStance.Crawling ? CrawlSpeed : BentSpeed;
 
     private static float Depth(Vector2 at) => (at - ValleyCaves.Entrance).Dot(ValleyCaves.Inward);
     private static float Aside(Vector2 at) => (at - ValleyCaves.Entrance).Dot(ValleyCaves.Inward.Orthogonal());
@@ -96,8 +95,8 @@ public sealed class Caves(World world) {
 
     /// <summary>Lays a thing on the cave floor, <paramref name="along"/> metres back from a passage's end and <paramref name="aside"/> to its side.</summary>
     private void Lay(ThingKind kind, Vector3 end, Vector2 back, float along, float aside) {
-        var thing = world.Add(kind, ValleyCaves.Ground(end) + back * along + back.Orthogonal() * aside, 1);
-        thing.CaveFloor = end.Y;
+        var at = ValleyCaves.OnFloor(end, back, along, aside);
+        world.Add(kind, ValleyCaves.Ground(at), 1).CaveFloor = at.Y;
     }
 
     /// <summary>The acting player puts wood on the cave's campfire, which lights it or keeps it burning longer.</summary>
@@ -124,7 +123,7 @@ public sealed class Caves(World world) {
         if (person.CaveFloor is not float floor || person.CaveHunt is { Held: true }) return;
         var to = Map.Slide(world.Player, floor, step, out var spot);
         // A wolf in a crawl fills it: there is no way past, only back.
-        if (person.CaveHunt is { WolfOut: true, Stage: not CaveDenStage.Standing } hunt && to.DistanceTo(hunt.Wolf) < WolfFills
+        if (person.CaveHunt is { WolfOut: true, Stage: not CaveDenStage.Standing } hunt && to.DistanceTo(hunt.Wolf) < WolfFills + CaveDens.Ahead(hunt)
             && to.DistanceTo(hunt.Wolf) < world.Player.DistanceTo(hunt.Wolf)) return;
         world.Player = to;
         person.CaveFloor = spot.Floor;
@@ -166,8 +165,9 @@ public sealed class Caves(World world) {
         if (floor is float height) {
             // In from the surface only through the mouth, and never further than a few steps at once.
             bool reachable = person.CaveFloor != null ? world.Player.DistanceTo(at) <= Net.MaxStep : Depth(world.Player) > -3 && Math.Abs(Aside(world.Player)) < 3;
-            if (reachable && Map.Stand(at, height, out var spot)) {
-                person.CaveFloor = spot.Floor;
+            // The guest's own window keeps them between the walls; here it is enough that a passage is there.
+            if (reachable && Map.Spot(at, height, out _)) {
+                person.CaveFloor = height;
                 person.CaveYaw = yaw;
                 world.Player = at;
             }

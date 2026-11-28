@@ -105,7 +105,7 @@ internal sealed class CaveRock {
     }
 
     /// <summary>The uncut rock: everything but the passages, and outside only what stands behind the face of the bay's walls.</summary>
-    private float Smooth(Vector3 p, out CaveBend near) => Math.Min(map.Rock(p, out near), BayWall(p));
+    public float Smooth(Vector3 p, out CaveBend near) => Math.Min(map.Rock(p, out near), BayWall(p));
 
     /// <summary>
     /// Metres of rock behind the face of the wall round the cave's bay, negative in the open air in front of it.
@@ -126,16 +126,21 @@ internal sealed class CaveRock {
     public float At(Vector3 p) {
         float smooth = Smooth(p, out var near);
         if (Math.Abs(smooth) > 1.6f) return smooth;
-        float rock = chips.At(p, blocks.At(p, smooth));
+        return Math.Max(chips.At(p, blocks.At(p, smooth)), Floor(p, near) - p.Y);
+    }
+
+    /// <summary>
+    /// The height of a passage's drawn floor under a point, given the passage's bend nearest to it.
+    /// Negative infinity outside the passage, where the valley's ground is the floor.
+    /// </summary>
+    public static float Floor(Vector3 p, CaveBend near) {
         float out_ = new Vector2(p.X - near.Floor.X, p.Z - near.Floor.Z).Length(), wide = CaveMap.Widest(near.HalfWidth);
-        // Only a passage has a floor of its own: outside, the valley's ground is the floor.
-        if (near.HalfWidth <= 0 || out_ > wide + .7f) return rock;
+        if (near.HalfWidth <= 0 || out_ > wide + .7f) return float.NegativeInfinity;
         // Rubble builds up along the foot of the walls, and the whole floor is a little uneven.
         float foot = Mathf.SmoothStep(.55f * near.HalfWidth, near.HalfWidth, out_);
         float rise = .03f * CaveNoise.Ground(p.X * 2.3f, p.Z * 2.3f, 11)
             + foot * (.05f + .07f * (CaveNoise.Ground(p.X * 1.1f, p.Z * 1.1f, 12) + 1) * .5f);
         // Where a passage's floor runs out into the open it dips into the ground.
-        rise -= .45f * Mathf.SmoothStep(wide, wide + .7f, out_);
-        return Math.Max(rock, near.Floor.Y + rise - p.Y);
+        return near.Floor.Y + rise - .45f * Mathf.SmoothStep(wide, wide + .7f, out_);
     }
 }

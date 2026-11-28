@@ -12,7 +12,9 @@ public static class CaveDenChecks {
     public static void Run(GameData data) {
         Test(CheckEveryDenGrowlsAtSixMetresAndItsWolfComesOutAtFour, data);
         Test(CheckFourKicksSendTheWolfHome, data);
+        Test(CheckFourPunchesAtAWolfInFrontSendItHome, data);
         Test(CheckAPlayerWhoDoesNotKickIsDraggedInAndEaten, data);
+        Test(CheckAWolfInFrontTakesThePlayerByTheArm, data);
         Test(CheckOutOfTheCrawlTheWolfFightsThePlayerOnTheirFeet, data);
     }
 
@@ -40,15 +42,24 @@ public static class CaveDenChecks {
         var world = EmptyWorld(data);
         var said = Told(world);
         var hunt = RouseDen(world, 1);
-        for (int kick = 1; kick <= 4; kick++) {
-            Until(world, 8, () => hunt.KickTime == 0 && hunt.Wolf.DistanceTo(world.Player) <= 1.3f, $"the wolf should close on the player again before kick {kick}");
-            world.CaveDens.Kick();
-            for (float t = 0; t < .6f; t += .05f) world.Tick(.05f);
-            Require(hunt.Kicks == kick, $"kick {kick} should land on a wolf at the player's feet, but {hunt.Kicks} have");
-        }
+        TurnBackOn(world, hunt);
+        world.Tick(.05f);
+        Require(!hunt.Front, "a player with their back to the wolf should kick at it, not punch");
+        StrikeFourTimes(world, hunt, "kick");
         Require(hunt.Stage is CaveDenStage.Retreat or CaveDenStage.Home && said.Contains("The wolf retreats into its den."), "four kicks should send the wolf back to its den");
         Until(world, 8, () => hunt.Stage == CaveDenStage.Home, "the wolf should reach its den");
         Require(world.Health > 0 && !world.Downed, "a player who kicks the wolf off should live");
+    }
+
+    private static void CheckFourPunchesAtAWolfInFrontSendItHome(GameData data) {
+        var world = EmptyWorld(data);
+        var said = Told(world);
+        // Crawling in, the player faces the den and the wolf that comes out of it.
+        var hunt = RouseDen(world, 1);
+        world.Tick(.05f);
+        Require(hunt.Front, "a player facing the wolf should punch at it, not kick");
+        StrikeFourTimes(world, hunt, "punch");
+        Require(hunt.Stage is CaveDenStage.Retreat or CaveDenStage.Home && said.Contains("The wolf retreats into its den."), "four punches should send the wolf back to its den, as four kicks do");
     }
 
     private static void CheckAPlayerWhoDoesNotKickIsDraggedInAndEaten(GameData data) {
@@ -57,7 +68,9 @@ public static class CaveDenChecks {
         // Something to lose, since an empty recovery box does not stay.
         Give(world, "wood", 3);
         var hunt = RouseDen(world, den);
-        Until(world, 20, () => hunt.Stage == CaveDenStage.Pull, "a wolf should take a badly bitten player by the leg");
+        TurnBackOn(world, hunt);
+        Until(world, 20, () => hunt.Stage == CaveDenStage.Pull, "a wolf should take hold of a badly bitten player");
+        Require(!hunt.Front, "a wolf behind the player should take them by the leg");
         float caught = world.Health;
         Require(caught < 50, $"the wolf should drag a player only below half health, but took them at {caught}");
         var from = world.Player;
@@ -74,6 +87,20 @@ public static class CaveDenChecks {
         for (float t = 0; t < data.RespawnSeconds + 1; t += .1f) world.Tick(.1f);
         Require(!world.Dead && !world.Caves.Underground && world.CaveDens.Hunt == null, "the player should wake on the surface with no wolf after them");
         Require(world.Find(box.Id)?.CaveFloor != null, "the recovery box should stay in the cave for the player to come back for");
+    }
+
+    private static void CheckAWolfInFrontTakesThePlayerByTheArm(GameData data) {
+        var world = EmptyWorld(data);
+        const int den = 1;
+        var hunt = RouseDen(world, den);
+        Until(world, 20, () => hunt.Stage == CaveDenStage.Pull, "a wolf should take hold of a badly bitten player");
+        Require(hunt.Front, "a wolf in front of the player should take them by the arm");
+        // Turning the head away does not free the arm.
+        TurnBackOn(world, hunt);
+        var end = ValleyCaves.Ground(ValleyCaves.Map.Places[ValleyCaves.DenEnds[den]]);
+        float from = world.Player.DistanceTo(end);
+        for (float t = 0; t < 1.1f; t += .05f) world.Tick(.05f);
+        Require(hunt.Front && world.Player.DistanceTo(end) < from, "the wolf should go on dragging the player toward its den by the arm");
     }
 
     private static void CheckOutOfTheCrawlTheWolfFightsThePlayerOnTheirFeet(GameData data) {

@@ -22,6 +22,7 @@ public partial class Game : Node, IGameFlow {
     private Control ui = null!;
     private CanvasLayer layer = null!;
     private Corner corner = null!;
+    private CaveMiniMap caveMiniMap = null!;
     private MessageStack messages = null!;
     private GoalPopup goalPopup = null!;
     private NeedsPlate needsPlate = null!;
@@ -158,6 +159,8 @@ public partial class Game : Node, IGameFlow {
         player = new PlayerControl(kit, view, panel, hotbar, cursor, moves); panel.Player = player;
         // Under everything else of the interface, so panels and plates stay on top of it.
         ui.AddChild(view.InsideDoorPOV);
+        ui.AddChild(view.CaveDenWindow);
+        caveMiniMap = new CaveMiniMap(world); ui.AddChild(caveMiniMap);
         corner = new Corner(world); ui.AddChild(corner);
         modeLabel = new ModeLabel(kit, player); ui.AddChild(modeLabel);
         ui.AddChild(hotbar);
@@ -301,6 +304,7 @@ public partial class Game : Node, IGameFlow {
     public void ApplyPaintFilter(bool on) => paintFilter.Visible = on;
     public bool FirstPersonPreview { get => view.FirstPersonPreview; set => view.FirstPersonPreview = value; }
     public bool CaveCameraTurns { get => view.CaveCameraTurns; set => view.CaveCameraTurns = value; }
+    public bool CaveMiniMap { get => caveMiniMap.On; set => caveMiniMap.On = value; }
 
     /// <summary>How large the interface is drawn against the size it is laid out for.</summary>
     public const float InterfaceScale = .8f;
