@@ -150,6 +150,11 @@ public sealed class Caves(World world) {
     internal static bool Holds(Vector2 at, float floor) =>
         at.IsFinite() && float.IsFinite(floor) && Map.Stand(at, floor, out _);
 
+    /// <summary>Whether a saved thing of a kind can lie on the cave's floor at a place: what the caves hold, or a recovery box.</summary>
+    internal static bool Lies(ThingKind kind, Vector2 at, float floor) =>
+        kind is ThingKind.Grave or ThingKind.CaveDiary or ThingKind.CaveAshes or ThingKind.LostPickaxe or ThingKind.LostTorch
+        && at.IsFinite() && float.IsFinite(floor) && Map.Rock(new Vector3(at.X, floor + .3f, at.Y), out _) < 0;
+
     /// <summary>
     /// Takes a guest's report of where they stand: a place underground, or back on the surface out of X1.
     /// Returns false for a guest who stays on the surface, whom the usual walk moves.

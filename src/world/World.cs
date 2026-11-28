@@ -2915,7 +2915,7 @@ public sealed partial class World {
     private bool ValidSettlement(SaveState save) {
         foreach (var t in save.Things) {
             if (t?.Inventory == null || !StrawBed.Valid(t, save.Time)
-                || t.CaveFloor is float floor && (t.Kind != ThingKind.Grave || !Caves.Holds(t.Pos, floor))) return false;
+                || t.CaveFloor is float floor && !Caves.Lies(t.Kind, t.Pos, floor)) return false;
             foreach (var box in Boxes(t))
                 if (box != null && !ValidInventory(box, true, t.Kind == ThingKind.Chest && box == t.Inventory)) return false;
             if (t.Kind == ThingKind.Barrel && (t.Inventory.Slots != 1 || t.Inventory.StackSize != Barrel.Capacity

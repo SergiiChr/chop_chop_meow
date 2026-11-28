@@ -68,14 +68,9 @@ Play accepts Godot arguments after `--`:
 | `--showcase --firebugs` | Show a night meadow with three nettles, a tool station holding a bug net, firebugs hovering round a player who carries a bug net, and one firebug darting off; `--day-phase 0.3` shows the nettles by day, and `--chase` has the player run the firebugs down and net them |
 | `--showcase --trees`, `--bushes` | Show the three tree species, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den` or `mine` (with `--mine-ore iron`); add `--review-fog` for fog |
-| `--showcase --environment-review map` | Overhead render of the whole valley with caves, the cave entrance and wolf den mouths |
-| `--showcase --cave-play entrance` | Play the surveyed cave from just outside X1, or use `crawl`, `junction`, `fork` or `turn` to start underground |
-| `--showcase --cave-map` | Show the underground layer near the cave entrance |
+| `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
+| `--showcase --cave-play entrance` | Start in the bay outside X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, or the number of a place on the cave's map. `--unlit` puts the torch out, `--cave-lit` lights the whole cave evenly, `--cave-camera turns` or `same` picks the camera and `--cave-facing 90` turns the player |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
-| `--showcase --cave-review entry` | Staged cave review: `entry`, `heights`, `torch-burn`, `skeleton`, `pickaxe`, `torch` or `diary` |
-| `--showcase --cave-drag-keyframes /absolute/folder` | Save six drag reference poses under review lights. Set `--camera-pitch` for a second look at the contacts |
-| `--showcase --cave-den 2` | Play a den encounter from overhead with the normal HUD. W approaches, S backs away, and Space kicks. The narrow tunnel bends, with a rocky floor and walls that only show where your light reaches. Add `--cave-den-torch` to start with a lit torch, or `--cave-den-review-lights` to inspect poses under review lighting |
-| `--showcase --cave-approach --hide-ui` | Stage the walk up to X1, an opening cut into the overworld cliff, before the cave cutaway |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |
@@ -683,13 +678,13 @@ Each player finds the pages for themselves, and a page lying in the world shows 
 | Where | What turns up |
 | --- | --- |
 | The lake | A piece of paper drifts in the shallows, there for every player who has not taken it yet: day 2 |
-| A tree near the cave entrance | A crumpled piece of paper beside a pile of shit: day 5 |
+| The open ground by the cave's mouth | A crumpled piece of paper beside a pile of shit, which asks before you take it: day 5 |
 | Digging beach sand | One dig in twenty turns up a page at once, until you have it: day 6 |
 | Gathering leaves under an oak | One gather in twenty, the same way: day 10 |
 | Picking berries | One pick in twenty, the same way: day 40 |
 | Chopping a tree | One chop in twenty knocks a page off it, which flutters down beside the trunk: days 36 and 37 |
-| A cave dead end | The diary itself, beside a curled-up skeleton: days 1, 12, 42 and 45 |
-| The cave campfire | A half burned piece of paper in the ashes: day 35 |
+| The end of a side passage in the caves | The diary itself, beside a curled-up skeleton: days 1, 12, 42 and 45 |
+| The old campfire in the caves | A half burned piece of paper in the ashes: day 35 |
 
 Right- or left-click a piece of paper lying in the world to walk over and pick it up.
 A page that fell for you waits where it landed, even while you are out of the game.
@@ -1109,29 +1104,51 @@ A closed tap can have a full pipe at its inlet.
 When pressure falls to zero, water stays in the pipes for the next building that needs it.
 Cutting a line leaves the water in each surviving section.
 Click the round Layer button below the left side of the status bar to switch between the surface and underground.
-Cave tunnels are green behind the cliff walls, with yellow for the entrance passage and orange marks for wolf den mouths.
-Dots join tunnels, and a gap marks a passage crossing underneath another.
+The caves show on the underground layer behind the cliffs: green where you can stand, yellow where you bend and orange where you crawl.
+Each wolf den's mouth has an orange dot, joined by a dashed line to the end of the crawl behind it.
+A passage that crosses over another without joining it is drawn across it.
 Click a laid pipe underground to see what it holds and its available flow rate in L/s.
 The remove tool still switches layers with right-click and takes up a pipe or a surface object with left-click.
 
 ## Caves
 
-Walk into the small opening inland to enter the cave. Walk back out the same way to return to the valley.
-Use W and S to move forward and back, and A and D to turn. The arrow keys work the same way.
-The camera follows from behind and the mouse wheel zooms in and out.
-Steer freely where there is room. The player bends or crawls as the ceiling lowers.
-The low entrance route opens into a room where you can stand and walk around the cave campfire.
-The Layer button still shows the map underground. Dots are junctions, and crossings without a dot do not join.
+A cave opens in the back wall of a small bay in the left cliff, near the valley's inland end.
+Walk into its mouth to go in, and walk back out the same way.
+The view goes dark for a moment as the valley gives way to the cave.
+Inside there is no daylight: only a torch, a lantern or the cave's campfire shows the rock, and only as far as its light reaches.
 
-Bring a torch or a firebug lantern to see. A lit torch burns you for five health each second you crawl.
-The first burn opens a goal whose lantern icon takes you to the lantern in the crafting tree.
-Click the diary and other finds when close enough to reach them, and feed the cave campfire wood after you take its page.
-Click the pile on the open ground beside X1 to look for a crumpled diary page.
+You walk where the ceiling is high, bend over where it is low and crawl where it is lower still.
+Underground you walk at a walking pace and cannot sprint.
+The way in is low until it opens into a room where you can stand, with an old campfire in its middle.
+Where one passage crosses another without joining it, it passes over or under.
 
-You hear a den wolf growl before it comes out. Press Space to kick when it gets close, or back out into a taller
-passage and fight normally. Four kicks send it back to its den. A badly hurt player can still kick after the first
-second of being dragged. If you die underground, the recovery box stays where you fell.
-The far-side tunnel ends at a blocked exit.
+The options have a trial switch, "Cave camera turns with you".
+
+- On: the camera looks down more steeply from behind you and turns with you. A and D turn you, W and S walk you forward and back, and the arrow keys do the same.
+- Off: the camera stays as it is outside, and the keys move you as they do there.
+
+Either way the mouse wheel zooms as it does outside, and you keep the zoom you walked in with.
+The Layer button shows the caves on the underground layer.
+
+A lit torch is safe while you stand or bend over.
+In a crawl its flame is under your face: it burns 5% of your full health each second, with a hiss and a groan.
+The first burn says "Torch burns you in tight spaces" and opens a goal whose lantern icon takes you to the lantern in the crafting tree.
+
+Click what you find to walk over and take it:
+
+- a diary beside a curled-up skeleton, at the end of a side passage;
+- a half burned page in the ashes of the old campfire, which burns again once the page is taken, a piece of wood at a time;
+- a steel pickaxe by loose bones in one dead end, and a torch by a skull in another.
+
+The passage toward the far side of the range ends at a blocked exit, and says so when you reach it.
+
+Every wolf den is reached only by a crawl.
+Six metres from a den you hear growls from it, and four metres from it a wolf comes out after you, with a small view of it at the left of the screen.
+Space kicks: a kick that lands stops its bite and hurts it, and the fourth sends it back to its den.
+Below half health the wolf takes you by the leg and drags you toward the den, biting once a second. You can kick again after the first second.
+With one bite left in you, or at the den, it pulls you all the way in and the wolves eat you.
+If you get out of the crawl first, the wolf follows and fights you on your feet, where your weapons hit it and a torch swing sends it home.
+If you die underground, the recovery box stays where you fell.
 
 ## Gravel paths
 

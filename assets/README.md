@@ -49,15 +49,11 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/WorldModels.cs` — world objects, wolf carcass and trade cart.
 - `src/caves/display/CaveRemainsModel.cs` — cached meshes for a stretched-out skeleton, the side-lying curled skeleton at X2, and a skull.
   Loose bones have curved shafts and distinct joint ends, and rest across one another.
-- `src/caves/display/CaveMouthShape.cs` — X1 opens through the cliff terrain, with the same jagged rim in the cutaway.
-  The cave rock lining stays behind the cliff face.
-- `src/caves/display/CaveCutaway.cs` — the playable cave floor and walls share an outline with underground movement.
-  Rounded stone shoulders divide the fanned approaches, while narrow passages keep their own clearances.
-  The wall nearest the overhead camera lowers without a roof crossing the opening.
-  Floor, loose stones and walls use the same cave rock scan.
-  Floor relief is shallower than wall relief, so the open path reads distinctly under a torch.
-- `src/caves/display/CaveReviewSet.cs` — the walls, ceiling and floor of the cutaway passages and chambers.
-  The cave rock scan keeps its scale from floor to walls and ceiling, with shallow clusters of small stones on the floor.
+- `src/caves/display/CaveRock.cs`, `src/caves/display/CaveMesher.cs` — the caves' rock, meshed from the passages' shape in flat
+  faces while the game loads: floors, walls and the wall round the bay at X1.
+  `assets/environment/cave/cave_rock.gdshader` lays the cave rock scan on every face, floors too, with its bumps and parallax.
+- `src/caves/display/CaveFindModels.cs` — the pile and its crumpled page, the diary, the half burned page, and the lost
+  pickaxe and torch.
 - `src/trees/display/TreePlantingShape.cs` — the dig outline, the Pirate Kit hole scaled to fit the outline, and the planted nub.
   The oak appears after the first full day of growth and scales a little larger at each stage.
 - `src/actors/display/ActorRig.cs` — player, worker, courier and the intro film's boss and catgirls, and the tools
@@ -422,7 +418,7 @@ to mono, since what differs between its two channels is 44 dB quieter than the g
 over its last 60 ms so its loop does not click, and peak-normalised.
 It is a 16-bit WAV, which Godot imports compressed (QOA) and set to loop, because the game starts it at a random
 moment and an MP3 would stall the frame getting there ([DESIGN](../docs/DESIGN.md#sound-effects)).
-The staged cave torch burn plays a short part of that groan with a generated scorching hiss on each hit.
+A torch burn in a crawl plays a short part of that groan with a generated scorching hiss on each hit.
 
 `stomach_growl` is "yet more stomach sounds" by freesound_community (Pixabay 97719, artist Darsycho on Freesound), a recording supplied for this project, with the silence cut from both ends: four seconds of three rumbles.
 

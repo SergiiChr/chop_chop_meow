@@ -246,23 +246,18 @@ UI and input:
 | `src/cabins/model/Doorway.cs` | `Doorway`, what a player is doing at a cabin's door |
 | `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
-| `src/caves/ValleyCaves.cs`, `src/caves/model/CaveForks.cs` | Surveyed routes, curved fork approaches and surface cave mouths in valley coordinates |
-| `src/caves/model/CaveLayout.cs` | Passage movement and headroom, junctions, and distances along joined tunnels |
-| `src/caves/model/CaveTraversal.cs`, `src/caves/model/CavePursuitState.cs` | Saved player location, torch burns and the wolf that chases through the surveyed cave |
-| `src/caves/model/CaveContent.cs`, `src/caves/display/CaveInteractions.cs` | Cave finds and recovery boxes, the campfire and the far-side dead end |
-| `src/caves/display/CaveSystemView.cs` | The playable cave cutaway with a rear camera, real lights and a camera on the wolf |
-| `src/caves/model/CaveCutawayGeometry.cs`, `src/caves/display/CaveCutaway.cs` | Shared cave floor outline for movement and joined walls, with the wall contact probe |
-| `src/caves/display/CaveLocomotion.cs` | Distance-matched gait, planted turns and free-hand wall bracing |
-| `src/caves/display/CaveMapView.cs` | The cave survey on the underground layer, with surface den mouths and gaps at crossings |
-| `src/caves/display/CaveRemainsModel.cs` | Skeleton poses, layered loose bones and skull models for cave dead ends |
-| `src/caves/display/CaveReview.cs`, `src/caves/display/CaveReviewSet.cs`, `src/caves/display/CaveReviewMotion.cs` | Staged cave review: a cutaway set with cave rock wrapped around the interior, traversal poses and dead-end finds |
-| `src/caves/display/CaveApproachReview.cs` | Staged walk up to the cave entrance on the overworld terrain |
-| `src/caves/display/CaveMouthShape.cs` | X1’s cliff aperture and cave rock lining, with the same rim in the cutaway |
-| `src/caves/model/CaveDenPath.cs` | The bends and tight width of the crawl passage before the den |
-| `src/caves/display/CaveDragMotion.cs` | The player's torso, floor and wall bracing, and boot grip when a wolf drags them |
-| `src/caves/display/CaveDragKeyframes.cs` | Drag reference poses showing floor braces, a wall grip and its release |
-| `src/caves/model/CaveDenEncounter.cs`, `src/caves/display/CaveDenView.cs` | Playable den encounter fixture with the game's input and HUD, overhead tunnel cutaway and wolf picture-in-picture. Only the player's torch lights the tunnel during play. The first burn shows a warning. |
-| `src/caves/model/CaveTorchHeat.cs`, `src/caves/display/CaveTorchAudio.cs`, `src/caves/display/CaveTorchReview.cs` | Torch-burn clock, sounds and staged health readout. The den fixture uses the same clock and the normal health gauge. |
+| `src/caves/ValleyCaves.cs` | The caves' passages and places in valley coordinates, from the hand-drawn map: X1, the campfire room, the skeleton's end, the dead ends, the blocked exit and each den's crawl |
+| `src/caves/model/CaveMap.cs`, `src/caves/model/CaveTunnel.cs`, `src/caves/model/CaveBend.cs`, `src/caves/model/CaveSpot.cs` | A cave as passages of bends half a metre apart: where a player can stand and slide, the ceiling over them, routes between places, and the open space the rock is drawn round |
+| `src/caves/model/CaveNoise.cs` | Repeatable noise for the passages' wander and the rock's faces, the same on the server and in every window |
+| `src/caves/Caves.cs`, `src/caves/model/CaveStance.cs`, `src/caves/model/CaveTorchHeat.cs` | Walking in through X1, along the passages and out, the torch that burns in a crawl, the blocked exit, the old campfire and what a new world's caves hold |
+| `src/caves/CaveDens.cs`, `src/caves/model/CaveHunt.cs`, `src/caves/model/CaveDenStage.cs` | The den wolves: growl, chase, kicks, the bite, the drag into the den and the fight out of the crawl |
+| `src/caves/display/CaveRock.cs`, `src/caves/display/CaveMesher.cs` | The rock round the passages broken into flat faces, and its triangle meshes, one for each eight-metre square of ground |
+| `src/caves/display/CaveView.cs` | The cave's meshes and remains in the game's own world, built on other threads while the game loads |
+| `src/caves/display/CaveGait.cs`, `src/caves/display/CavePoses.cs`, `src/caves/display/CaveDrag.cs` | A player's figure bent over, on hands and knees, kicking, and dragged by a wolf |
+| `src/caves/display/CaveDenView.cs` | The den wolf's figure and the small view of it from the player's head |
+| `src/caves/display/CaveMapView.cs` | The caves on the underground layer, with the den mouths |
+| `src/caves/display/CaveRemainsModel.cs`, `src/caves/display/CaveFindModels.cs`, `src/caves/model/CaveRemains.cs`, `src/caves/model/CaveFindKind.cs`, `src/caves/model/CaveFinds.cs` | Skeletons, loose bones and a skull, and the models of what is found in and by the caves |
+| `src/caves/display/CaveTorchAudio.cs` | The hiss and the groan of a torch burn |
 | `src/actors/enemies/wolf/WolfPatrols.cs` | Wolf dens, the wolves they let out, patrols, smell, howls and the way home |
 | `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player: howling, closing in, leaping, pinning and backing off from firelight |
 | `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: planting its paws, leaping on a fixed line and closing its jaws |
@@ -1214,10 +1209,12 @@ reset.
 drawn as scribbles and `DiaryDay.FallsApart` where it starts to fall apart, and `DiaryFindDef` the line of each find's
 pop-up and the days it holds.
 `GameData` checks that every day is in exactly one find.
-`Diary.Discover` opens the acting player's pop-up for a new find, without replacing one already open.
-`Diary.AvailableTo` keeps each find visible until that player has its pop-up open or has taken it.
-The cave's curled-up skeleton lies beside `DiaryFind.Book`, and the unlit cave campfire holds `DiaryFind.Ashes`.
-The pile on the open ground beside X1 stays at its surveyed position and gives `DiaryFind.Droppings`, day 5.
+Three finds lie in the world as things a player clicks, as the lake's page does (`Diary.PickUp`):
+the pile by the cave's mouth (`ThingKind.CrumpledPage`, `DiaryFind.Droppings`, day 5), the diary beside the curled-up
+skeleton (`ThingKind.CaveDiary`, `DiaryFind.Book`) and the old campfire in the caves (`ThingKind.CaveAshes`,
+`DiaryFind.Ashes`).
+The pile's pop-up asks Yes or No, and No leaves the page where it lies (`Diary.Leave`).
+The pile and the campfire stay for everyone once their page is taken, and `Diary.Left` tells whether a player's page still lies there.
 
 - **Lake.** A new game floats one `ThingKind.FloatingPage` on the shore at a seeded spot (`Diary.Float`).
   Where it is now is `Diary.FloatAt`, a slow drift by the world's clock along the shore and `Diary.FloatsFrom` to
@@ -2073,11 +2070,48 @@ The world is a fixed 216-tile valley defined in `src/terrain/Terrain.cs`:
 - mountain ranges beyond a valley half-width that narrows inland;
 - a lake whose shore function bounds both walking and the drawn water.
 
-The cave survey stays behind the cliff walls. The outer route curves farther inland than the short links between the two ranges.
-The low entrance route opens into a full-height campfire chamber, and the diary lies in a separate dead end.
-The entrance and each wolf den keep their mouth in the valley and connect through the cliff face.
-The Layer button shows the surveyed tunnels and the five den mouths from above.
-A dot identifies a joined branch. At a crossing that does not join, one line has a gap.
+A round bay is cut into the left cliff at X1 (`Terrain.CaveBay`), and the mountain's slope starts a little behind
+its walls (`Terrain.CaveBayShelf`), which the cave's own rock stands in front of.
+
+### Caves
+
+`ValleyCaves` lays the caves out in the rock round the valley's inland end and behind both cliffs, from the hand-drawn
+map.
+On that map the two long inner lines are the valley's cliffs, with X1 and the den mouths on them, and only the outer
+lines are passages: none runs in the valley.
+Each den hangs off the passage behind it by a low lead-in and eight metres of crawl, the only way to it.
+One passage dips three metres to cross under the low way from X1 to the campfire room.
+
+A cave is passages of bends (`CaveMap`): each bend has a floor point, half the floor's width and a ceiling.
+A player underground has a floor height (`PlayerState.CaveFloor`) beside their place on the ground, which tells two
+passages apart where one crosses over the other.
+They stand where some passage's floor reaches (`CaveMap.Stand`) and slide along the walls (`CaveMap.Slide`).
+The ceiling over them makes them stand, bend or crawl (`CaveStance`), and sets how fast they move (`Caves.Speed`).
+A step into X1's mouth from the bay takes a player underground and a step back out brings them up (`Caves.Enter`,
+`Caves.Move`).
+What lies in the caves is a thing with a floor height too (`Thing.CaveFloor`): the finds, and the recovery box of a
+player who died there.
+
+The rock is drawn in the game's own world, under the mountains, so the player, lights, camera and interface are the
+game's own.
+`CaveRock` turns the smooth space round the passages into flat faces at two sizes, each cut back from the wall and
+never forward into where a player walks.
+`CaveMesher` meshes it in eight-metre squares on other threads while the game loads (`CaveView`).
+The passages are drawn cut open from above, with walls higher than the ceiling where one can stand and barely over it
+in a crawl, so a crawl reads as low.
+Only the first metres in from X1 keep a rock roof, and there the mountain is left open by the terrain's shader
+(`cave_mouth`).
+The rock's shader (`cave_rock.gdshader`) lays the cave rock scan on each face along the axis it faces most, and
+leaves out rock that stands between the camera and the player.
+While the window's player is underground, `WorldView.ShowCaves` hides the valley, the sun and the sky's light, and
+the view goes dark for a moment at each change.
+
+The den wolves are `CaveDens`: one `CaveHunt` for each player who came within six metres of a den along its crawl.
+In the crawl the wolf moves along the crawl's middle line; out of it, it steers at the player and slides on the walls.
+The fight on the player's feet is the den wolf's own: it does not join the valley's wolves, so it neither leaps nor
+takes a player down as they do.
+
+The Layer button shows the passages and the five den mouths from above (`CaveMapView`).
 
 `World.Scatter` places resources with a seeded generator, trees more densely toward the mountains.
 `World.Deserialize` also refuses, rather than repairs, a save that is incomplete, names unknown items, marks or counts batches of a recipe at a station that does not make it, or holds player needs out of range.

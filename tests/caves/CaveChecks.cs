@@ -193,7 +193,8 @@ public static class CaveChecks {
     }
 
     private static void CheckAPlayerUndergroundComesBackFromASave(GameData data) {
-        var world = EmptyWorld(data);
+        // A whole new world, so the load takes what its caves hold too.
+        var world = new World(data) { Diary = { Quiet = true } };
         WalkIntoCave(world, 5);
         var stood = world.Player;
         string save = world.Serialize();
@@ -201,5 +202,6 @@ public static class CaveChecks {
         Require(!world.Caves.Underground, "the player should have walked back out before the load");
         world.Deserialize(save);
         Require(world.Caves.Underground && world.Player.DistanceTo(stood) < .01f, "a loaded game should put the player back where they stood in the cave");
+        Require(world.ThingsOf(ThingKind.CaveDiary).Count == 1 && world.ThingsOf(ThingKind.CaveAshes).Single().CaveFloor != null, "a loaded game should keep what lies in the caves");
     }
 }

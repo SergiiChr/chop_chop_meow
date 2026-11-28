@@ -241,6 +241,17 @@ internal static class SetupSteps {
         world.Player = new Vector2(at.X, at.Z);
     }
 
+    /// <summary>Moves a player straight onto the cave floor at a spot, facing a way, or back to a spot on the surface: either is minutes of walking from the other.</summary>
+    internal static void WarpIntoCave(PlayerState player, Vector3 at, float yaw) {
+        (player.CaveFloor, player.CaveYaw) = (at.Y, yaw);
+        Warp(player, new Vector2(at.X, at.Z));
+    }
+
+    internal static void WarpOutOfCave(PlayerState player, Vector2 home) {
+        Caves.Leave(player);
+        Warp(player, home);
+    }
+
     /// <summary>Puts a lit torch in the acting player's hand without the minutes of kindling.</summary>
     public static void LightCaveTorch(World world) {
         world.S.Backpack.Add(World.TorchItem, 1);

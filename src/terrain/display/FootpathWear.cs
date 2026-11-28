@@ -65,7 +65,8 @@ internal sealed class FootpathWear {
         clock += dt; regrowClock += dt;
         if (clock < .5f) return;
         clock = 0;
-        Tread(-1, world.Player);
+        // Feet in the caves wear nothing in the valley above them.
+        if (!world.Caves.Underground) Tread(-1, world.Player);
         foreach (var worker in world.Workers) Tread(worker.Id, worker.Pos);
         // Grass takes back even a fully bare path within two game days.
         if (regrowClock > world.Data.DaySeconds * 2 / 255) {
