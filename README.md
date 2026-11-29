@@ -1120,12 +1120,14 @@ Inside there is no daylight: only a torch, a lantern or the cave's campfire show
 You walk where the ceiling is high, bend over where it is low and crawl where it is lower still.
 Where you can stand you jog and sprint as you do outside.
 Bent over or on hands and knees you are slow and cannot sprint.
-The way in is low, but for the stretch between its two forks, where you can stand.
+The way in is low, then high enough to stand between its two forks, and its last stretch is a crawl.
 It opens into a room where you can stand, with an old campfire in its middle.
 Everything past that room and the first fork lies behind a crawl: the skeleton with the diary, both dead ends, the blocked exit, the outer loop and the long passages toward dens 3, 4 and 5.
-Only the way from the entrance to the room, and on to the start of den 2's own crawl, needs no crawling.
+The campfire room is reached only through that crawl, so a lantern is the light to carry there.
+Only the way from the entrance to the start of den 2's own crawl needs no crawling.
 Where one passage crosses another without joining it, it passes over or under.
-You stop about an arm's length short of the foot of a wall, and you slide along it and round corners as you push on.
+You walk wherever the drawn floor is open, except through a gap narrower than your body: about 64 cm on your feet and 40 cm on hands and knees.
+Against a wall you slide along it and round corners as you push on.
 Wherever you have walked you can walk back, so you cannot get stuck.
 No wall thinner than 2 m stands between two passages on one level: where they would come that close they run together, and a fork opens out until its corners are that thick.
 On hands and knees you hold a lantern out in front, clear of the floor.

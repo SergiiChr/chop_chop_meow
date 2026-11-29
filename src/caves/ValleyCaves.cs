@@ -62,7 +62,8 @@ internal static class ValleyCaves {
         routes[^1] = routes[^1] with { Roofed = Roofed };
         // Between the two forks one can stand.
         Route(a, b, CaveStance.Standing, At(31.5f, -36));
-        Route(b, roomLow, CaveStance.Bent, At(33, -50), At(31.6f, -57));
+        // The last stretch into the campfire room is a crawl, where a torch burns and a lantern is the light to carry.
+        Route(b, roomLow, CaveStance.Crawling, At(33, -50), At(31.6f, -57));
         rooms.Add((roomLow, roomMiddle, 3.3f, 4.2f, 4.6f));
         rooms.Add((roomMiddle, roomHigh, 4.2f, 3, 4.6f));
         int sideEnd = Place(At(43.5f, -32));

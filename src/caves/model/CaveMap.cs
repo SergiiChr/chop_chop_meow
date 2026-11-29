@@ -9,8 +9,13 @@ namespace ChopChopMeow;
 /// The same shape, cut into flat faces, gives where the drawn rock walls are and where a player can stand.
 /// </summary>
 internal sealed class CaveMap {
-    /// <summary>Metres a body keeps from the passages' smooth walls: more than its own width, so nobody rubs along the drawn rock.</summary>
+    /// <summary>Metres a body keeps from the drawn rock: the threshold for a gap to be passable is twice this.</summary>
     public const float BodyRadius = .32f;
+    /// <summary>Metres a body on hands and knees keeps from the drawn rock, narrower than one on its feet.</summary>
+    public const float CrawlRadius = .2f;
+
+    /// <summary>Metres a body keeps from the drawn rock in the passage of a spot: a gap narrower than twice this is not passable.</summary>
+    public static float Keep(CaveSpot spot) => spot.Stance == CaveStance.Crawling ? CrawlRadius : BodyRadius;
     /// <summary>The most a floor may differ from where someone stands for them to step onto it, so a passage crossing above or below is out of reach.</summary>
     public const float StepHeight = .8f;
     /// <summary>Metres of solid rock the shape reports at most, far from any passage.</summary>
@@ -24,7 +29,7 @@ internal sealed class CaveMap {
     private const int Nearby = 4;
     /// <summary>Metres of rock a wall between two passages on one level has at least. A thinner one is left out, and the two run together.</summary>
     public const float ThinWall = 2;
-    /// <summary>Metres over a passage's floor at which a body's room to the walls is measured.</summary>
+    /// <summary>Metres over a passage's floor at which the passage nearest a point is looked for.</summary>
     private const float Knee = .3f;
     /// <summary>Metres one passage's floor must be over another's for the lower one to keep a rock roof under it, and the rock left between them.</summary>
     private const float CrossesOver = 1.2f, RockBetween = .6f;
@@ -42,12 +47,15 @@ internal sealed class CaveMap {
     public ReadOnlySpan<Vector3> Places => places;
     /// <summary>The ground the cave lies under, as a box.</summary>
     public Rect2 Bounds { get; }
+    /// <summary>The floor and walls as the rock is drawn.</summary>
+    public CaveGround Ground { get; }
 
     public CaveMap(ReadOnlySpan<Vector3> places, ReadOnlySpan<CaveTunnel> tunnels) {
         this.places = places.ToArray();
         this.tunnels = tunnels.ToArray();
         RoofCrossings();
         continues = Continuations();
+        Ground = new CaveGround(this);
         var box = new Rect2(new Vector2(places[0].X, places[0].Z), Vector2.Zero);
         foreach (var tunnel in tunnels)
             foreach (var bend in tunnel.Bends)
@@ -154,14 +162,6 @@ internal sealed class CaveMap {
         return Math.Max(y >= 0 ? Mathf.Lerp(open, closed, roof) : closed, -up);
     }
 
-    /// <summary>Metres from a passage's middle line to its wall at a height over its floor.</summary>
-    private static float Across(float up, float halfWidth, float ceiling, float roof) {
-        float a = halfWidth / FloorShare, b = ceiling * (1 - Waist), y = up - ceiling * Waist;
-        float rounded = a * MathF.Sqrt(Math.Max(0, 1 - y * y / (b * b)));
-        if (y < 0) return rounded;
-        return Mathf.Lerp(a * (1 + Lean * y), rounded, roof);
-    }
-
     /// <summary>
     /// How high the drawn walls stand over a passage's floor, for a ceiling at a height: little over a crawl's ceiling, so
     /// whoever is in it shows and it reads as low, and well over the head in a passage to stand in.
@@ -183,13 +183,7 @@ internal sealed class CaveMap {
     /// A wall thinner than <see cref="ThinWall"/> between two passages on one level is no rock at all: the two run
     /// together there, so no sliver of wall stands between them, and a fork opens out until its corners are that thick.
     /// </summary>
-    public float Rock(Vector3 p, out CaveBend near) => Rock(p, out near, sideways: false);
-
-    /// <summary>
-    /// The same rock as <see cref="Rock(Vector3, out CaveBend)"/>, measured only <paramref name="sideways"/> when asked:
-    /// metres across to the nearest wall at the point's height, with the floor and ceiling left out.
-    /// </summary>
-    private float Rock(Vector3 p, out CaveBend near, bool sideways) {
+    public float Rock(Vector3 p, out CaveBend near) {
         near = default;
         var pieces = Pieces(p.X, p.Z);
         if (pieces == null) return Solid;
@@ -215,8 +209,7 @@ internal sealed class CaveMap {
             float width = Mathf.Lerp(from.HalfWidth, to.HalfWidth, u), ceiling = Mathf.Lerp(from.Ceiling, to.Ceiling, u);
             float roof = Mathf.Lerp(from.Roof, to.Roof, u);
             float dx = p.X - floor.X, dz = p.Z - floor.Z;
-            float across = MathF.Sqrt(dx * dx + dz * dz);
-            float d = sideways ? across - Across(p.Y - floor.Y, width, ceiling, roof) : Tube(across, p.Y - floor.Y, width, ceiling, roof);
+            float d = Tube(MathF.Sqrt(dx * dx + dz * dz), p.Y - floor.Y, width, ceiling, roof);
             if (d < best) { best = d; bestBend = new CaveBend(floor, width, ceiling, roof); }
         }
         Fold(metres, nearby, which);
@@ -278,11 +271,12 @@ internal sealed class CaveMap {
     }
 
     /// <summary>
-    /// Metres from a point to the nearest wall for a body in the passage of a spot, measured at its knee: from the
-    /// passages' smooth shape, which the drawn rock is only ever cut back from, so it never reaches into the room.
-    /// Negative inside the rock.
+    /// Metres from a point to the nearest drawn rock for a body in the passage of a spot, at its thigh and its shoulder,
+    /// standing on the drawn floor, or on the passage's own floor height where none is drawn; negative inside the rock.
+    /// It changes smoothly from place to place, so it shows the way out of a wall.
     /// </summary>
-    public float Room(Vector2 at, CaveSpot spot) => -Rock(new Vector3(at.X, spot.Floor + Knee, at.Y), out _, sideways: true);
+    public float Room(Vector2 at, CaveSpot spot) =>
+        Ground.Room(at, Ground.Floor(at, spot.Floor, out float floor) ? floor : spot.Floor, spot.Ceiling);
 
     /// <summary>The height of the floor as it is drawn under a point of a passage, with the rubble along the foot of its walls.</summary>
     public float FloorAt(Vector2 at, CaveSpot spot) {
@@ -293,18 +287,20 @@ internal sealed class CaveMap {
     }
 
     /// <summary>
-    /// Whether a body with feet at a height fits at a point, with <paramref name="room"/> metres to the walls.
-    /// It is decided by the point and the level alone, so a step a body took it can always take back.
+    /// Whether a body with feet at a height fits at a point: the drawn floor there is the passage's own, and the drawn
+    /// rock leaves the body the room it keeps (<see cref="Keep"/>), less <paramref name="slack"/>.
+    /// It is decided by the point and its passage alone, never by where the body came from, so a step a body took it
+    /// can always take back.
     /// The spot then has the drawn floor's height.
     /// </summary>
-    private bool Fits(Vector2 at, float height, float room, out CaveSpot spot) {
-        if (!Spot(at, height, out spot) || Room(at, spot) < room) return false;
-        spot = spot with { Floor = FloorAt(at, spot) };
+    private bool Fits(Vector2 at, float height, float slack, out CaveSpot spot) {
+        if (!Spot(at, height, out spot) || !Ground.Floor(at, spot.Floor, out float floor) || Ground.Room(at, floor, spot.Ceiling) < Keep(spot) - slack) return false;
+        spot = spot with { Floor = floor };
         return true;
     }
 
     /// <summary>The floor someone with feet at <paramref name="height"/> stands on at a point, or false when the point is too near the rock.</summary>
-    public bool Stand(Vector2 at, float height, out CaveSpot spot) => Fits(at, height, BodyRadius - Slack, out spot);
+    public bool Stand(Vector2 at, float height, out CaveSpot spot) => Fits(at, height, Slack, out spot);
 
     /// <summary>The way a body's room to the walls grows fastest at a point, in metres a metre: away from the nearest wall.</summary>
     private Vector2 RoomSlope(Vector2 at, CaveSpot spot) {
@@ -322,27 +318,39 @@ internal sealed class CaveMap {
     /// </summary>
     public Vector2 Slide(Vector2 from, float height, Vector2 step, out CaveSpot spot) {
         var to = from + step;
-        if (Fits(to, height, BodyRadius, out spot)) return to;
+        if (Fits(to, height, 0, out spot)) return to;
         float length = step.Length();
         if (length > 1e-6f && Spot(to, height, out var over)) {
-            if (Spot(from, height, out var here) && Room(from, here) < BodyRadius && Room(to, over) > Room(from, here)) {
+            if (Spot(from, height, out var here) && Room(from, here) < Keep(here) && Room(to, over) > Room(from, here)) {
                 spot = over with { Floor = FloorAt(to, over) };
                 return to;
             }
-            // Out of the wall by the shortest way, which leaves the part of the step that runs along it.
+            // Out of the wall by the shortest way, which leaves the part of the step that runs along it, or the step
+            // turned aside: whichever fits and gets furthest the way the step went.
             var held = to;
             for (int go = 0; go < 3; go++) {
-                float lack = BodyRadius + .002f - Room(held, over);
+                float lack = Keep(over) + .002f - Room(held, over);
                 var slope = RoomSlope(held, over);
                 if (lack <= 0 || slope.LengthSquared() < 1e-4f) break;
                 held += slope.Normalized() * Math.Min(lack, length);
             }
-            if (held != to && held.DistanceTo(from) <= 1.5f * length && Fits(held, height, BodyRadius, out spot)) return held;
-            // Into a corner, the step turns aside, toward the side the wall pushes first.
-            float side = step.Cross(held - to) < 0 ? -1 : 1;
-            foreach (float turn in (ReadOnlySpan<float>)[.5f, -.5f, 1f, -1f]) {
-                var aside = from + step.Rotated(turn * side) * MathF.Cos(turn);
-                if (Fits(aside, height, BodyRadius, out spot)) return aside;
+            var ahead = step / length;
+            var best = from;
+            float furthest = .1f * length;
+            CaveSpot bestSpot = default;
+            if (held != to && held.DistanceTo(from) <= 1.5f * length && Fits(held, height, 0, out var heldSpot)) Consider(held, heldSpot);
+            foreach (float turn in (ReadOnlySpan<float>)[.5f, -.5f, 1f, -1f, 1.4f, -1.4f]) {
+                var aside = from + step.Rotated(turn) * MathF.Cos(turn);
+                if (Fits(aside, height, 0, out var asideSpot)) Consider(aside, asideSpot);
+            }
+            if (best != from) {
+                spot = bestSpot;
+                return best;
+            }
+
+            void Consider(Vector2 at, CaveSpot there) {
+                float gone = (at - from).Dot(ahead);
+                if (gone > furthest) (best, furthest, bestSpot) = (at, gone, there);
             }
         }
         if (!Spot(from, height, out spot)) return from;

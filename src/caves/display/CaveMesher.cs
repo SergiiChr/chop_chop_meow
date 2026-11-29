@@ -46,6 +46,9 @@ internal static class CaveMesher {
         return thins.LengthSquared() > 1e-8f ? thins.Normalized() : Vector3.Zero;
     }
 
+    /// <summary>Whether a point of the rock lies out in the valley, in front of the mountain's face.</summary>
+    private static bool InValley(Vector3 point) => Terrain.FromMountains(new Vector2(point.X, point.Z)) > .05f;
+
     /// <summary>The squares of ground that have cave under them.</summary>
     public static List<Vector2I> Squares(CaveMap map) {
         var squares = new HashSet<Vector2I>();
@@ -163,6 +166,8 @@ internal static class CaveMesher {
 
         void Quad(int a, int b, int c, int d, bool rockFirst) {
             if (over[a].X > 0 && over[b].X > 0 && over[c].X > 0 && over[d].X > 0) return;
+            // Where the passage's floor runs out onto the valley's, the terrain draws the ground.
+            if (InValley(corners[a]) && InValley(corners[b]) && InValley(corners[c]) && InValley(corners[d])) return;
             // Godot draws the side whose corners run clockwise.
             if (rockFirst) (b, d) = (d, b);
             triangles.Add(a); triangles.Add(b); triangles.Add(c);

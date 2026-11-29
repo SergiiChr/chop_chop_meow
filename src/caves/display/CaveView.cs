@@ -43,9 +43,13 @@ internal sealed partial class CaveView : Node3D {
         clock = Stopwatch.StartNew();
         // Two processors stay free for the game itself, which is loading or already being played.
         var spare = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 2) };
-        building = Task.Run(() => Parallel.ForEach(squares, spare, square => {
-            if (CaveMesher.Build(map, square) is { } piece) built.Enqueue(piece);
-        }));
+        building = Task.Run(() => {
+            // The floor to walk on first: whoever steps on a square before it is cut waits for it.
+            Parallel.ForEach(squares, spare, square => map.Ground.Rock(square));
+            Parallel.ForEach(squares, spare, square => {
+                if (CaveMesher.Build(map, square) is { } piece) built.Enqueue(piece);
+            });
+        });
         // A recording draws frames as fast as it can, so it waits here for the rock rather than film an empty cave.
         if (OS.HasFeature("movie")) {
             building.Wait();

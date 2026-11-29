@@ -160,23 +160,21 @@ internal static class CaveSteps {
         static Vector2I Cell(Vector2 at) => (Vector2I)(at * 5).Round();
     }
 
-    /// <summary>What happened to a player steered through a junction: whether they got there, and the most steps in a row they stood still.</summary>
+    /// <summary>What happened to a player following a way: whether they got to its end, and the most steps in a row they stood still, and where.</summary>
     public readonly record struct Steering(bool Arrived, int Stalled, Vector2 StalledAt);
 
     /// <summary>
-    /// The player holds the keys toward a junction until within a metre of it, then toward a spot down another passage,
-    /// a step at a time.
+    /// The player follows a way along the passages, as one does who looks down the passage ahead: they hold the keys
+    /// toward the point of the way a metre and a bit ahead of them, a step at a time, until they reach its end.
     /// </summary>
-    public static Steering SteerThrough(World world, Vector2 junction, Vector2 goal) {
-        int stalled = 0, longest = 0;
+    public static Steering Follow(World world, IReadOnlyList<Vector2> way) {
+        int stalled = 0, longest = 0, next = 0;
         var stalledAt = world.Player;
-        bool turned = false;
-        for (int step = 0; step < 400; step++) {
-            turned |= world.Player.DistanceTo(junction) < 1;
-            var aim = turned ? goal : junction;
-            if (world.Player.DistanceTo(goal) < .3f) return new Steering(true, longest, stalledAt);
+        for (int step = 0; step < 600; step++) {
+            if (world.Player.DistanceTo(way[^1]) < .3f) return new Steering(true, longest, stalledAt);
+            while (next < way.Count - 1 && world.Player.DistanceTo(way[next]) < 1.2f) next++;
             var from = world.Player;
-            world.MovePlayer((aim - from).Normalized() * Pace);
+            world.MovePlayer((way[next] - from).Normalized() * Pace);
             if (world.Player.DistanceTo(from) < Pace * .2f) {
                 if (++stalled > longest) (longest, stalledAt) = (stalled, world.Player);
             } else stalled = 0;

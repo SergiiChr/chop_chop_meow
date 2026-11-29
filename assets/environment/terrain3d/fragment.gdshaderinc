@@ -1,10 +1,14 @@
-    // Leave the mountain open where the cave's first metres run under it: an arch a little larger than the passage.
-    if (v_vertex.y > 0.01 && v_vertex.y < 1.95) {
+    // Leave the mountain open where the cave's first metres run under it: an arch a little larger than the passage,
+    // with a broken edge, as rock breaks.
+    if (v_vertex.y > 0.01 && v_vertex.y < 2.2) {
         vec2 offset = v_vertex.xz - cave_mouth.xy;
         float depth = dot(offset, cave_mouth.zw);
         float across = dot(offset, vec2(cave_mouth.w, -cave_mouth.z));
-        float span = 1.05 * sqrt(1.0 - v_vertex.y * v_vertex.y / (1.95 * 1.95));
-        if (depth > -0.6 && depth < 6.5 && abs(across) < span) discard;
+        float broken = 0.09 * sin(v_vertex.y * 9.0 + across * 4.0) + 0.06 * sin(v_vertex.y * 23.0 - across * 11.0 + 1.3);
+        float top = 1.95 + 0.14 * sin(across * 7.0 + 0.6) + 0.07 * sin(across * 17.0);
+        float span = (1.05 + broken) * sqrt(max(0.0, 1.0 - v_vertex.y * v_vertex.y / (top * top)));
+        float front = -0.6 + 0.22 * sin(across * 6.0 + v_vertex.y * 5.0) + 0.1 * sin(across * 15.0 - 0.8);
+        if (depth > front && depth < 6.5 && abs(across) < span) discard;
     }
 
     // Keep the existing mine tunnel openings beneath their separately modelled rock shells.

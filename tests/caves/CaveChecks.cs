@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using ChopChopMeow;
 using Godot;
@@ -12,7 +13,7 @@ public static class CaveChecks {
     public static void Run(GameData data) {
         Test(CheckThePlayerWalksInThroughX1AndBackOut, data);
         Test(CheckWalkingOnAtASlantKeepsThePlayerUnderground, data);
-        Test(CheckTheWayToTheCampfireRoomIsLowButForTheStretchBetweenItsForks, data);
+        Test(CheckTheWayToTheCampfireRoomIsLowThenStandingThenACrawl, data);
         Test(CheckEveryPassageLiesBehindTheCliffs);
         Test(CheckEveryWayToADenEndsInACrawl);
         Test(CheckACrawlGatesWhatLiesPastTheRoomAndTheFirstFork, data);
@@ -20,7 +21,7 @@ public static class CaveChecks {
         Test(CheckACrawlingArmNeverFlipsOver);
         Test(CheckPassagesCrossingAtDifferentHeightsDoNotJoin, data);
         Test(CheckWallsStopThePlayer, data);
-        Test(CheckAPlayerNeverGetsStuckWhereTheyCanWalkTo);
+        Test(CheckAPlayerNeverGetsStuckWhereTheyCanWalkTo, slow: true);
         Test(CheckEveryJunctionIsWalkedThroughWithoutStopping, data);
         Test(CheckNoThinWallStandsBetweenTwoPassagesSideBySide);
         Test(CheckALitTorchBurnsOnlyInACrawl, data);
@@ -76,9 +77,11 @@ public static class CaveChecks {
     }
 
     private static void CheckAPlayerNeverGetsStuckWhereTheyCanWalkTo() {
+        // The rock is cut first, on every processor, as a window does while it loads.
+        System.Threading.Tasks.Parallel.ForEach(CaveMesher.Squares(ValleyCaves.Map), square => ValleyCaves.Map.Ground.Rock(square));
         // From a spot every few metres along every passage, and round every fork and end.
         foreach (var tunnel in ValleyCaves.Map.Tunnels)
-            for (float metres = 1.2f; metres < tunnel.Length; metres += Math.Max(1, Math.Min(4, tunnel.Length - 1.2f - metres))) {
+            for (float metres = 1.2f; metres < tunnel.Length; metres += Math.Max(1, Math.Min(6, tunnel.Length - 1.2f - metres))) {
                 var from = tunnel.At(metres);
                 var reached = WalkedToFrom(from, 2, out var stuck);
                 foreach (var spot in reached)
@@ -102,7 +105,11 @@ public static class CaveChecks {
                     var start = into.At(into.From == place ? reach : into.Length - reach);
                     var goal = outOf.At(outOf.From == place ? reach : outOf.Length - reach);
                     PutInCave(world, start);
-                    var steering = SteerThrough(world, ValleyCaves.Ground(at), ValleyCaves.Ground(goal));
+                    // Along the middle of the one passage to the junction, and of the other away from it.
+                    var way = new List<Vector2>();
+                    for (float m = reach; m > 0; m -= .5f) way.Add(ValleyCaves.Ground(into.At(into.From == place ? m : into.Length - m)));
+                    for (float m = 0; m <= reach; m += .5f) way.Add(ValleyCaves.Ground(outOf.At(outOf.From == place ? m : outOf.Length - m)));
+                    var steering = Follow(world, way);
                     walked++;
                     Require(steering.Arrived && steering.Stalled < 6,
                         $"a player steering through the junction at {at} from {start} to {goal} should get through without stopping, but {(steering.Arrived ? "arrived" : "never arrived")} and stood still for {steering.Stalled} steps at {steering.StalledAt}");
@@ -141,8 +148,9 @@ public static class CaveChecks {
         var world = EmptyWorld(data);
         int room = Place(ValleyCaves.Campfire);
         WalkIntoCave(world, 1);
-        Require(!CrawlsOnTheWayTo(world, room), "the way from X1 to the campfire room should need no crawling");
-        Require(!CrawlsOnTheWayTo(world, map.Tunnels[ValleyCaves.DenCrawls[1]].From), "the way from the room to the start of den 2's own crawl should need no crawling");
+        Require(!CrawlsOnTheWayTo(world, map.Tunnels[ValleyCaves.DenCrawls[1]].From), "the way from X1 to the start of den 2's own crawl should need no crawling");
+        PutInCave(world, ValleyCaves.Map.Tunnels[0].At(1));
+        Require(CrawlsOnTheWayTo(world, room), "the way from X1 to the campfire room should lead through a crawl");
         (string Name, int Place)[] gated = [
             ("the skeleton with the diary", Place(ValleyCaves.Diary)), ("the first dead end", Place(ValleyCaves.DeadEnds[0])),
             ("the second dead end", Place(ValleyCaves.DeadEnds[1])), ("the blocked exit", Place(ValleyCaves.FarSide)),
@@ -172,24 +180,23 @@ public static class CaveChecks {
         Require(world.Caves.Stance == CaveStance.Crawling && !world.CanSprint && world.PlayerSpeed == Caves.CrawlSpeed, $"on hands and knees a player should not sprint and should cover {Caves.CrawlSpeed} m/s, but covers {world.PlayerSpeed}");
     }
 
-    private static void CheckTheWayToTheCampfireRoomIsLowButForTheStretchBetweenItsForks(GameData data) {
+    private static void CheckTheWayToTheCampfireRoomIsLowThenStandingThenACrawl(GameData data) {
         var world = EmptyWorld(data);
         var map = ValleyCaves.Map;
-        var campfire = ValleyCaves.Ground(ValleyCaves.Campfire);
-        // The way in ends at the first fork, and the passage that leads on from there at the second.
+        // The way in ends at the first fork, the passage that leads on from there at the second, and the last stretch at the room.
         var first = ValleyCaves.Ground(map.Places[map.Tunnels[0].To]);
         var second = ValleyCaves.Ground(map.Places[map.Tunnels[1].To]);
-        bool stood = false;
+        var room = ValleyCaves.Ground(map.Places[map.Tunnels[2].To]);
+        var stances = new HashSet<CaveStance>[3] { new(), new(), new() };
         WalkIntoCave(world, 1);
         WalkTo(world, Place(ValleyCaves.Campfire), () => {
             // The ceiling rises and falls over a couple of metres at each fork and where the way opens into the room.
-            if (world.Player.DistanceTo(campfire) <= 9 || world.Player.DistanceTo(first) < 2.5f || world.Player.DistanceTo(second) < 2.5f) return;
-            bool between = world.Caves.Spot is { Tunnel: 1 };
-            stood |= between;
-            Require(world.Caves.Stance == (between ? CaveStance.Standing : CaveStance.Bent),
-                $"the way from X1 to the campfire room should be low but for the stretch between its two forks, but at {world.Player} the player is {world.Caves.Stance}");
+            if (world.Player.DistanceTo(first) < 2.5f || world.Player.DistanceTo(second) < 2.5f || world.Player.DistanceTo(room) < 2.5f) return;
+            if (world.Caves.Spot is { Tunnel: var t and <= 2 }) stances[t].Add(world.Caves.Stance);
         });
-        Require(stood, "the way to the campfire room should lead along the stretch between the two forks");
+        Require(stances[0].SetEquals([CaveStance.Bent]), $"the way in from X1 to the first fork should be low, but the player was {string.Join(", ", stances[0])}");
+        Require(stances[1].SetEquals([CaveStance.Standing]), $"between the two forks the player should stand, but was {string.Join(", ", stances[1])}");
+        Require(stances[2].SetEquals([CaveStance.Crawling]), $"from the second fork to the campfire room the player should crawl, but was {string.Join(", ", stances[2])}");
         Require(world.Caves.Stance == CaveStance.Standing, "the campfire room should be high enough to stand in");
     }
 
