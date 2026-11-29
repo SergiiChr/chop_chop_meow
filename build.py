@@ -396,20 +396,16 @@ def build_project(env: dict[str, str]) -> None:
     try:
         run_godot("import", import_args, env)
     except SystemExit as error:
-        # Godot 4.7.2 can crash at shutdown after the first scan of this native
-        # extension. Preserve that failure and retry once, only for this exact
-        # exit after editor initialization, with no reported engine errors.
+        # Godot 4.7.2 can crash on the first import of a fresh checkout with this
+        # native extension, at its first scan or at shutdown. Preserve that failure
+        # and retry once, only for this exact exit with no reported engine errors.
         log = BUILD / "import.log"
         text = log.read_text(errors="replace") if log.is_file() else ""
-        if (
-            "import failed (exit -11)" not in str(error)
-            or "loading_editor_layout" not in text
-            or ERRORS.search(text)
-        ):
+        if "import failed (exit -11)" not in str(error) or ERRORS.search(text):
             raise
         shutil.copyfile(log, BUILD / "terrain3d-first-import.log")
         print(
-            "Terrain3D first import crashed during editor shutdown; retrying once. See build/terrain3d-first-import.log."
+            "Terrain3D first import crashed; retrying once. See build/terrain3d-first-import.log."
         )
         run_godot("import", import_args, env)
 

@@ -64,8 +64,9 @@ One read of each photoscan's height map shifts it along the view, 0.1 units at m
 Stepping down to the height map instead cost 1.1 to 1.4 ms a frame on an RTX 4080 even with no worn ground in view,
 since the larger shader slowed all the ground; the single read costs nothing measurable.
 
-The first Godot 4.7.2 editor import after installing the runtime can exit with signal 11 during editor shutdown.
-Setup keeps that log and retries once, only when editor initialization completed and Godot reported no engine errors.
+The first Godot 4.7.2 editor import after installing the runtime can exit with signal 11, at its first scan or during
+editor shutdown.
+Setup keeps that log and retries once, only when Godot reported no engine errors.
 A repeated crash or any engine error fails setup.
 
 The extension is used through `ClassDB.Instantiate` and dynamic `Set`/`Call` methods.
