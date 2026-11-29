@@ -193,7 +193,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Hold right mouse button on open ground with a shovel selected | Walk over and dig a planting hole or gather sand |
 | Left mouse button | Select a resource, building, crate or worker, or place a selected building. Put a held stack into the storage clicked, or let go of it anywhere else. On a piece of paper, walk over and pick it up |
 | B | Open building plans, and the remove selector that takes buildings down |
-| Tab | Open or close the backpack |
+| Tab | Open or close the backpack. With a page open, show or hide it under that page |
 | C / V during placement | Turn a building, crate, barrel or pipe 90° |
 | C outside placement | Open crafting |
 | LMB / RMB while placing steel pipes | Lay a pipe / take up the pipe under the pointer |
@@ -244,7 +244,8 @@ Health, hunger and thirst are three upright vials in the top-left corner with a 
 Each empties as its level falls and turns red at 25% or less.
 Bonus health continues the health bar in a brighter color. Only the part past 100% wraps to the bottom for a second lap.
 Hunger over 100% also wraps to a brighter second lap.
-Active food effects appear in a row below the plate. Hover an effect to see what it does and how long it has left.
+Active food effects appear as colored round badges to the right of the Layer switch, below the status bar.
+Hover an effect to see what it does and how long it has left.
 
 Beside them the bank shows the coins in the trading post's wage slot, which has no limit, and the wages due each day, in red when they exceed the bank.
 Under the wages it shows the coins sales brought in since dawn, green once they are above a day's wages and red until then.
@@ -262,8 +263,8 @@ With a side panel open they keep to the space left of it.
 
 ### Bottom bar and hotbar
 
-The bottom bar holds round badges for building, the backpack, crafting, the recipe map and the crew next to the hotbar.
-Once you find part of the diary, a diary badge is stamped into the row after the crew's ([Diary](#diary)).
+Rounded-square badges for Build, Backpack, Crafting, Recipe map and Crew sit next to the hotbar.
+Once you find part of the diary, the Diary badge is stamped into the row after Crew ([Diary](#diary)).
 
 Put a held stack or a plan from the building plans on a hotbar slot to assign it.
 A stack put on a slot binds that exact backpack stack to it, which then has the selected hotbar slot's rim in the backpack.
@@ -315,7 +316,18 @@ Their page then says "Carrying a barrel" or "Carrying a packed crate" above thei
 - Click over open ground to place a held crate, barrel or building plan.
   Moving back over the interface returns it to the cursor.
 - A press on one slot let go of anywhere else, such as over another slot, does nothing.
-- Drag an empty spot on the side panel or the backpack drawer to move it. Both open in their usual spots for each new page or building.
+- Drag an empty spot on the side panel or the backpack drawer to move it. Both go back to their usual spots for each new page or building.
+- The backpack shows under any page while you have it open. Opening a page, such as a building, a worker or the
+  crafting menu, leaves it open or closed, as it was.
+  Storage opens it: chests, placed crates, barrels, piles, the tool station, the recovery box, and a crate or barrel
+  opened from the backpack.
+  With a page open, Tab shows or hides the backpack under it, and the page stays.
+  A storage's item list hides the backpack to make room. Tab shows it again, and the list gets shorter.
+- A building's tool slots, roof barrel and Plumbing slot sit in the Tools window left of its page.
+  It opens rolled up below the page's title, as a roll with an arrow and "Tools" written up its side.
+  A click on the roll unrolls the window until it lies flat, keeping the arrow and the word on its left edge, and
+  another click rolls it back up.
+  Each building opens it rolled up.
 - Double-click to eat, drink one liter, light a torch, open a crate or barrel, or select a tool in its hotbar slot or directly in hand.
   A single click on a backpack slot waits 200 ms for a second one before it picks the stack up.
 - Raw food such as raw meat or wheat says it needs cooking first. What each food restores is set per item in `src/world/model/GameTables.cs`.
@@ -340,7 +352,7 @@ Hovering a card shows what the recipe requires, how long it takes, what its prod
 | in your backpack (yellow) | The station's slot is empty and you carry the tool: you can work the recipe, a worker cannot |
 | not available (red) | Neither slotted nor carried; a tool made by hand with no tool, such as the stone chisel, says what it takes |
 
-A station's tool slots sit in a small window of their own left of its page, "Available tools", each with the tool it holds.
+A station's tool slots sit in the Tools window left of its page, "Available tools", each with the tool it holds.
 
 | Input on a card | At a station | In the crafting menu |
 | --- | --- | --- |
@@ -445,7 +457,7 @@ The crew button opens an overview with each worker's daily pay and the total abo
 
 ### Taking buildings down
 
-The building plans (B) end with a red cross: click it for the remove selector.
+The building plans (B) end with a red trash can. Click it for the remove selector.
 A plan held on the cursor is let go of by that click.
 With it, the building under the mouse turns red when it is within reach, 15 metres, and a click takes it down at once,
 without asking.
@@ -462,7 +474,7 @@ A cabin someone is in, or a trading post with a cart out, stays up until they co
 A full stomach lasts one in-game day and a full water gauge lasts one day; a day lasts 14 minutes.
 Raw meat cannot be eaten.
 Your refillable bottle holds three liters, each restoring one third of the water gauge.
-Put a steel barrel into the Roof barrel window to the left of the cabin page to mount it on the roof.
+Put a steel barrel into the Roof barrel slot in the Tools window to the left of the cabin page to mount it on the roof.
 At bedtime, the barrel serves everyone's thirst first and fills bottles second, both in the order they entered.
 When players wake, any water left in the barrel goes to their thirst in the same order.
 Taking down a cabin returns its barrel with its water.
@@ -633,8 +645,9 @@ Those spots stay clear of other buildings.
 
 Press Esc to open the Goal Log.
 Click a goal name for its details, or expand **Completed** to revisit finished goals.
-Hover over an item icon to see its name.
-Click it to open the recipe map with that item highlighted.
+A goal's details show an icon for each building and item it names, buildings first.
+Hover over an icon to see its name.
+Click it to open the recipe map with that building or item highlighted.
 Close the map to return to the goal.
 
 You can start on the campfire, cabin, crafting bench, stone furnace, hiring and profit goals right away.
@@ -722,6 +735,10 @@ An item discovered while the map is open reveals its name and icon without reope
   **Food**. Follow the arrows from a material to what it makes. A building branches from the material it costs most.
   Discovered cards name where the item is made or found. Marking a mine site reveals its plan.
 - Items the settlement has made, gathered, bought or started with have a filled icon slot, as do their materials.
+  Anything you can see elsewhere in the game shows too: every building in the build menu, everything made by hand,
+  what a built station makes, what you hold, what a goal in the Goal Log names, and the resources you have seen.
+  Everything needed to make those shows with them: build costs, ingredients, fuels and tools, all the way down.
+  Until someone makes or builds one, its picture is greyed and its details say **Not made yet** or **Not built yet**.
   Undiscovered items and buildings show as question marks. You can select them on the main map, and the details panel
   shows the same dashed question-mark badge. Their details and Item trees stay hidden until discovery.
 - Small icons at the foot of a discovered card show a required tool (gold rim) or an additional resource (blue rim).
@@ -731,8 +748,8 @@ An item discovered while the map is open reveals its name and icon without reope
   menu for a recipe made by hand.
 - Alt-click a discovered card to open its Item tree in the same window. Direct recipe products appear under **Fuel**,
   **Ingredient** or **Tool**, and can appear under more than one use. **Buildings** shows what primarily costs this
-  material. **Actions** shows what the item is for. A shovel separates **Dig up things.** for stumps, bushes and
-  beach sand from **Dig holes** on open ground. The pickaxe lists **Mine ores** for extracting resources.
+  material. **Actions** shows what the item is for. A shovel separates **Dig up things.** for stumps, bushes,
+  nettles and beach sand from **Dig holes** on open ground. The pickaxe lists **Mine ores** for extracting resources.
   The pickaxe and hammers share **Building a mine** for preparing it.
   All bottle fills share a single **Bottle** card. Bottle and Steel bucket both show **Transport liquids**.
   Water shows **Drink**, **Water farm plots** and **Water saplings**. Berry jam shows **Food**.
@@ -878,7 +895,7 @@ A crafting bench with a steel hammer makes a barrel from five steel sheets and t
 It makes a bucket from three steel sheets, a steel part and a wood part.
 The barrel recipe takes 30 seconds of base work before the bench and hammer speed bonuses.
 Barrels stack in the bench output.
-A pile can store barrels at every fill level together.
+A pile stores empty barrels together, or barrels of one liquid at any fill, such as "Steel barrel of water".
 You can carry stacks of empty barrels alongside one barrel containing water or jam.
 Workers carry a single barrel in both arms and keep their tool slot free.
 Carrying a barrel prevents sprinting.
@@ -934,7 +951,7 @@ Set the filter on an empty pile, or put a first resource in by hand and the filt
 From then on workers store and take only that, and anything else is refused, by hand too: "This is a wood pile."
 The filter stays when the pile is emptied.
 It can be taken off or changed only while the pile is empty, and a new resource goes on only once the old one is off.
-Water is one resource at any fill, so a water pile holds full and part-full bottles; empty bottles go on a pile of their own.
+A bottle, bucket or barrel of one liquid is one resource at any fill, so a "Bottle of water" pile holds full and part-full bottles; empty bottles go on a pile of their own.
 Crates of one good are one resource per good, and crates of mixed goods are one resource, "Mixed crate".
 
 Piles are walkable and snap edge to edge to a pile beside them, so they line up in neat grids.
@@ -958,7 +975,9 @@ A trading post with A asks for every kind of packed crate, and compost with A ta
 Piles and barrels name one resource and have no A.
 A row shows its items in the order they were added.
 The item list that **+** opens shows items in groups, each simplest first: what is gathered, grown or bought, then materials, tools, containers and food, and last crates of goods.
-Bottles, buckets and barrels come among containers at any fill.
+Bottles, buckets and barrels come among containers twice: empty, which takes only empty ones, and holding each liquid, such as "Steel bucket of water", which takes them at any fill.
+No storage names a bare liquid such as water: placed barrels and stations take liquids.
+A tool station holds buckets and bottles only empty: a worker done with one that still holds something stores it like a load.
 **Clear** takes everything off both rows, so nothing goes in or out.
 Manual inventory transfers ignore these automation filters, and so does a page's Store all button.
 
@@ -1067,7 +1086,7 @@ Pipes join across a shared tile side when both openings face each other.
 Run the line through the tile outlined in blue under the pump and each building it serves.
 A vertical pipe joins each building with plumbing to the line.
 A dotted guide marks an open connection.
-Put 10 steel pipes in a building's **Plumbing** slot to install its plumbing.
+Put 10 steel pipes in a building's **Plumbing** slot, in the Tools window beside its page, to install its plumbing.
 You can add them in batches.
 Removing steel pipes from the slot disables the building's plumbing.
 Taking down the building or picking up a barrel gives the installed steel pipes back.
@@ -1150,7 +1169,8 @@ Wheat seeds and fertilizer can also be bought from the village.
 
 ## Trading post
 
-The trading post has three icon buttons: Market, Workers and the price sheet.
+The trading post has two tabs for Market and Workers, with the price sheet always visible beside them.
+The tabs and Filters share a slate-blue background, active controls have a gold rim, and the red X closes the window.
 
 ### Market
 
@@ -1165,10 +1185,11 @@ Anything else in a crate goes as a donation: the cart takes it and pays nothing 
 The returning cart says what was donated.
 A crate whose firebugs have all died stays in the market as an empty crate, and the next cart takes it as a donation too.
 A sale pays for the goods and the crate.
-Load crates, press Sell, and a cart takes them to Bramblewick and returns 30 seconds later with the coins.
+Load crates and press Sell goods. A cart takes them to Bramblewick and returns 30 seconds later with the coins.
 Bought goods also arrive in the output boxes.
 
-The filter button next to close names the crates workers bring here; with none named, workers bring nothing.
+The Filters button opens the list of crates workers bring here without hiding the price sheet.
+With no crates named, workers bring nothing.
 Tick Send when full and the cart leaves on its own once all six boxes hold a crate.
 
 Trade carts keep their timing: a cart walks down the valley at a steady pace, fades out once it is well along, and waits out of view before walking back.
@@ -1184,7 +1205,7 @@ The slot only holds coins, and you can move coins in or out by hand.
 
 ### Price sheet
 
-The price sheet opens to the left of the panel and lists sell and buy prices with a Buy button for what the village sells:
+The price sheet stays open to the left of the trading post and lists sell and buy prices with a Buy button for what the village sells:
 
 | Goods | Sold by |
 | --- | --- |
@@ -1208,7 +1229,8 @@ Buying costs a fixed 1.25× the base price, so a buy-and-resell loop never profi
 
 ## Workers
 
-The Workers tab at the trading post offers several hiring deals: more coins up front means a lower daily wage.
+The Workers tab at the trading post offers several hiring deals: a larger downpayment means a lower daily wage.
+Under the heading Hire a worker, each deal shows its daily wage on one line and its downpayment on the next.
 Workers are individual entities with assignments, wages, cargo and visible work status.
 There are at most forty workers.
 
@@ -1265,6 +1287,7 @@ The entrance is dug at the rock face beside the cave mouth, so you and the worke
 Workers take the pickaxe and hammer from a tool station.
 
 Up to 3 workers can be assigned to Mine. They mine out of sight underground with pickaxes.
+The mine panel lights a hard hat for each worker underground. Hover a lit hat to see the worker's name.
 Build and Haul jobs do not use those slots. Assigning a worker to a mine with all three slots taken still gives them Build and Haul.
 The cart goes underground with them, and the lantern on the frame lights the area like a torch.
 When nobody is working, the cart stands outside, loaded once there is output.

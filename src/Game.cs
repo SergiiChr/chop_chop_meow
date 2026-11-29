@@ -120,7 +120,11 @@ public partial class Game : Node, IGameFlow {
             // The game opens on the intro film, over the start menu; review runs, checks and a screenshot of the menu open without it.
             if (!review && screenshotPath == null) PlayIntro();
             if (Launch.Has("--performance-run")) StartGame(-1);
-            if (Launch.Has("--ui-test")) RunUIChecks();
+            if (Launch.Has("--ui-test")) {
+                // Headless Godot sleeps each frame it cannot draw; the UI checks count frames, so they run without that pause.
+                OS.LowProcessorUsageModeSleepUsec = 0;
+                RunUIChecks();
+            }
             if (Launch.Has("--net-check")) RunNetCheck(Launch.Value("--net-check") == "host");
             if (Launch.Has("--server-check")) RunServerCheck();
             if (introFolder != null) {
@@ -163,26 +167,27 @@ public partial class Game : Node, IGameFlow {
         messages = new MessageStack(() => Style.Outlined(Style.Wrapped("", 17))) { Name = "messages", AnchorRight = 1, OffsetTop = 56 }; ui.AddChild(messages);
         // The menus and pages added after it cover it.
         goalPopup = new GoalPopup(world, sounds, OpenGoalFromPopup, () => findPrompt.Visible || sheet.Visible); ui.AddChild(goalPopup);
-        ui.AddChild(panel.Aside); ui.AddChild(panel); ui.AddChild(bag);
+        ui.AddChild(panel.ToolsWindow); ui.AddChild(panel); ui.AddChild(bag);
         deathLabel = new DeathLabel(world); ui.AddChild(deathLabel);
         damageEdges = new DamageEdges(); damageEdges.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         layerButton = kit.HeaderButton("layers", "Layer · Switch between the surface and underground", player.ToggleLayer, Style.TabRound, "layer");
         layerButton.CustomMinimumSize = new Vector2(48, 48);
         layerButton.AddThemeConstantOverride("icon_max_width", 24);
         layerButton.ToggleMode = true;
-        Style.Skin(layerButton, Style.TabRound.Normal, Style.TabRound.Hover, Style.TabActive.Normal);
+        Style.Skin(layerButton, Style.TabRound.Normal, Style.TabRound.Hover, Style.SlateTab.Normal);
         needsPlate = new NeedsPlate(kit, moves, damageEdges, cursor);
         foodEffectRow = new FoodEffectRow(world);
+        var layerAndEffects = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        layerAndEffects.AddThemeConstantOverride("separation", 8);
+        layerAndEffects.AddChild(layerButton);
+        layerAndEffects.AddChild(foodEffectRow);
         needsPlate.ItemRectChanged += PlaceBelowNeeds;
-        foodEffectRow.ItemRectChanged += PlaceBelowNeeds;
-        foodEffectRow.VisibilityChanged += PlaceBelowNeeds;
-        ui.AddChild(needsPlate); ui.AddChild(foodEffectRow); ui.AddChild(layerButton); ui.AddChild(damageEdges);
+        ui.AddChild(needsPlate); ui.AddChild(layerAndEffects); ui.AddChild(damageEdges);
+        PlaceBelowNeeds();
 
         void PlaceBelowNeeds() {
             var status = needsPlate.GetRect();
-            var below = new Vector2(status.Position.X + 12, status.End.Y + 8);
-            if (foodEffectRow.Position != below) foodEffectRow.Position = below;
-            layerButton.Position = below + Vector2.Down * (foodEffectRow.Visible ? foodEffectRow.Size.Y + 8 : 0);
+            layerAndEffects.Position = new Vector2(status.Position.X + 12, status.End.Y + 8);
         }
         recipeMap = new RecipeMap(kit, panel); panel.Map = recipeMap;
         sheet = new ReadingSheet(kit); panel.ReadingSheet = sheet;
@@ -435,7 +440,7 @@ public partial class Game : Node, IGameFlow {
                 case Key.R when player.PlacingPipe:
                 case Key.V: player.RotatePlacement(1, OverInterface); break;
                 case Key.T: player.CyclePipeShape(OverInterface); break;
-                case Key.Tab: panel.Toggle(Page.Backpack); break;
+                case Key.Tab: panel.ToggleBackpack(); break;
                 case Key.F5: saves.QuickSave(startMenu); break;
                 case Key.F9: saves.QuickLoad(startMenu); break;
                 case >= Key.Key1 and <= Key.Key9: hotbar.Select((int)(key.PhysicalKeycode - Key.Key1)); break;

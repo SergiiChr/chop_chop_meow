@@ -269,14 +269,14 @@ public partial class Game {
         Give(Hosted, "steel_pick", 1);
         foreach (var offset in new[] { new Vector2(2, -1), new Vector2(-2.1f, .4f) }) {
             var (rock, press, end) = await WorkUntilBlowHeard(start, ThingKind.Stone, offset, "mine_ore", rig => rig.Holds(ActorRig.PickPoint));
-            float gap = SurfaceGap(view.PropOf(rock.Id)!.Body, end);
+            float gap = RestingGap(view.PropOf(rock.Id)!, end);
             Require(gap < .04f, $"A pick's point must land on the face of the rock {offset} away, not {gap:0.00} m off it.");
             // Mined down to its last stones, the rock shrinks, and the pick follows its face in.
             // Ten stones, at two a blow, leave the shrunken rock blows enough for its swing to come round.
             rock.Remaining = 10;
             int soundsBefore = sounds.Played;
             await Until(() => sounds.Heard("mine_ore", soundsBefore), $"the player mining a shrunken rock {offset} away and its blow heard", 8);
-            gap = SurfaceGap(view.PropOf(rock.Id)!.Body, view.PlayerRig.Root.Transform * view.PlayerRig.Holds(ActorRig.PickPoint));
+            gap = RestingGap(view.PropOf(rock.Id)!, view.PlayerRig.Root.Transform * view.PlayerRig.Holds(ActorRig.PickPoint));
             Require(gap < .04f, $"A pick's point must land on the face of the rock {offset} away once it has shrunk, not {gap:0.00} m off it.");
             // Its last piece mined, the rock breaks apart and crumbles away.
             rock.Remaining = 1;
@@ -312,9 +312,7 @@ public partial class Game {
     private async Task CheckHoldingRightMouseOnShoreRefillsRetainedBottle() {
         RemoveThings(Hosted, t => t.Kind == ThingKind.Water);
         Hosted.Add(ThingKind.Water, world.Player + Vector2.Right * 20, 9999);
-        Drop(Hosted, "water");
-        Drop(Hosted, "water_1");
-        Drop(Hosted, "water_2");
+        for (int liters = 1; liters <= Water.Capacity; liters++) DropVessels(Hosted, Water.Empty, Water.Liquid, liters);
         Give(Hosted, "empty_bottle", 1);
         var shore = Terrain.WaterPoint(world.Player);
         Warp(Hosted, shore + (shore - Terrain.Lake).Normalized() * 1.8f);
@@ -329,7 +327,7 @@ public partial class Game {
         Require(HasLabel(panel, "Hold RMB to drink or fill a container."), "The lake must show how to collect water.");
         await CloseWithEsc();
         var press = RightPress(shore, .8f);
-        await Until(() => world.Backpack["water"] == 1 && world.Backpack["empty_bottle"] == 0, "holding right mouse on the shoreline filling the retained bottle", world.Data.GatherSeconds + 3);
+        await Until(() => Vessels.Count(world.Backpack, Water.Empty, Water.Liquid, 3) == 1 && world.Backpack["empty_bottle"] == 0, "holding right mouse on the shoreline filling the retained bottle", world.Data.GatherSeconds + 3);
         RightRelease(press);
         await Frames(3);
 

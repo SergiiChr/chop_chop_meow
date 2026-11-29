@@ -181,6 +181,7 @@ public partial class Game {
         Require(packer.Packs == "berries", "Picking berries must set what the station packs.");
         Require(Named("pack_berries") == null, "Picked berries must leave the list of goods to pack.");
         Require(Named("packed_crate") != null, "The station must show the crate being packed.");
+        await ShowBackpack();
         await Holding(Key.Shift, () => Click(Slots().First(c => c.TooltipText.StartsWith("Berries ·"))));
         await Until(() => packer.Inventory["berries"] > 0, "Shift on berries in the backpack loading them into the packing station", 2);
         int soundsBefore = sounds.Played;
@@ -214,7 +215,7 @@ public partial class Game {
     private async Task CheckBenchLoadsInputsByClickDoubleClickAndSplit() {
         await CloseWithEsc();
         var workbench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-1, 0)); Hosted.SetRecipe(workbench, "crate"); Give(Hosted, "planks", 6);
-        await ClickOn(workbench);
+        await ClickOn(workbench); await ShowBackpack();
         await PickUp(BagCell(c => c.TooltipText.StartsWith("Wood planks")));
         await RightClick(Named("input_planks")!);
         await Until(() => workbench.Inventory["planks"] == 1, "a right click with planks held putting one in the input slot", 2);
@@ -232,7 +233,7 @@ public partial class Game {
     private async Task CheckOutputSlotTakesBackOnlyWhatTheRecipeMakes() {
         await CloseWithEsc();
         var bench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-1, 0)); Hosted.SetRecipe(bench, "planks"); Give(Hosted, "planks", 4); Give(Hosted, "stone", 1);
-        await ClickOn(bench);
+        await ClickOn(bench); await ShowBackpack();
         await PickUp(BagCell(c => c.TooltipText.StartsWith("Wood planks")));
         await Click(Named("output_planks")!);
         await Until(() => bench.Inventory["planks"] == 4 && cursor.Empty, "planks put on the bench's output slot going back into it", 2);
@@ -307,8 +308,9 @@ public partial class Game {
         await ClickOn(furnace);
         await DoubleClick(Named("craft_tin_bar")!);
         await Until(() => furnace.Processing && Named("input_tin_ore") != null, "the furnace starting the tin a double-click asked for", 2);
+        int shakes = ProcessRow.ShakesBegun;
         await Holding(Key.Shift, () => Click(Named("craft_charcoal")!));
-        Require(WorkRow().Shaking, "Queueing another recipe while a batch is worked must shake the boxes.");
+        Require(ProcessRow.ShakesBegun > shakes, "Queueing another recipe while a batch is worked must shake the boxes.");
         await Until(() => !WorkRow().Shaking, "the boxes coming to rest", 2);
         Require(furnace.Recipe == "tin_bar" && world.Waiting(furnace, "charcoal") == 0 && world.Backpack["wood"] == 2, "A furnace in the middle of a batch must stay on its recipe.");
         Hosted.Tick(world.Data.Recipes["tin_bar"].Seconds);
@@ -333,13 +335,15 @@ public partial class Game {
         // Stone in every free slot leaves no room for the furnace's wood.
         int stone = Give(Hosted, "stone", world.Backpack.Slots * world.Backpack.StackOf("stone"));
         await ClickOn(furnace);
+        int shakes = ProcessRow.ShakesBegun;
         await DoubleClick(Named("craft_iron_bar")!);
-        Require(WorkRow().Shaking, "A double-click refused for a full backpack must shake the slots.");
+        Require(ProcessRow.ShakesBegun > shakes, "A double-click refused for a full backpack must shake the slots.");
         Require(furnace.Recipe == "charcoal" && furnace.Keep == "charcoal" && furnace.Inventory["wood"] == 2 && world.Waiting(furnace, "iron_bar") == 0,
             "A furnace whose slots the backpack has no room for must stay on its recipe with its wood and its mark.");
         await Until(() => !WorkRow().Shaking, "the slots coming to rest", 2);
+        shakes = ProcessRow.ShakesBegun;
         await Click(Named("craft_iron_bar")!);
-        await Until(() => WorkRow().Shaking, "a click on another recipe shaking the slots of a furnace that holds wood", 2);
+        await Until(() => ProcessRow.ShakesBegun > shakes, "a click on another recipe shaking the slots of a furnace that holds wood", 2);
         Require(furnace.Keep == "charcoal", "A furnace that holds something must keep its mark where it is.");
         RemoveThings(Hosted, t => t == furnace); Drop(Hosted, "stone", stone); await CloseWithEsc();
     }
@@ -394,20 +398,21 @@ public partial class Game {
         await CloseWithEsc(); Drop(Hosted, "stone_chisel", world.Backpack["stone_chisel"]);
         var workbench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-1, 0));
         await ClickOn(workbench);
-        var slot = panel.Aside.FindChild("tool_chisel", true, false) as ItemSlot;
-        Require(panel.Aside.Visible && slot != null && HasLabel(panel.Aside, "Available tools") && HasLabel(panel.Aside, "Empty"), "A bench must show its empty tool slots in a window beside its page.");
-        Require(panel.Aside.GetGlobalRect().End.X <= panel.GetGlobalRect().Position.X, "The tool window must stand left of the page.");
+        var slot = panel.ToolsWindow.FindChild("tool_chisel", true, false) as ItemSlot;
+        Require(panel.ToolsWindow.Visible && slot != null && HasLabel(panel.ToolsWindow, "Available tools") && HasLabel(panel.ToolsWindow, "Empty"), "A bench must show its empty tool slots in the Tools window beside its page.");
+        Require(panel.ToolsWindow.GetGlobalRect().End.X <= panel.GetGlobalRect().Position.X, "The Tools window must stand left of the page.");
         string ToolState() => PopupLabel("planks", "tool_state");
         Label Lacks() => (Label)Named("craft_planks")!.FindChild("lacks", true, false);
         Require(ToolState() == "not available" && Lacks().Visible && Lacks().Text == "No chisel", "With no chisel anywhere a bench recipe must say so on its card and in its popup.");
         Give(Hosted, "stone_chisel", 1);
         await Until(() => !Lacks().Visible, "the card showing its inputs once a chisel is carried", 2);
         Require(ToolState() == "in your backpack", "A carried chisel at a bench with an empty slot must show as in the backpack.");
+        await ShowBackpack();
         await Holding(Key.Shift, () => Click(BagCell(c => c.TooltipText.StartsWith("Stone chisel"))));
-        await Until(() => world.BenchTool(workbench, "chisel") == "stone_chisel" && HasLabel(panel.Aside, "Stone chisel"), "Shift on the carried chisel slotting it, named in the tool window", 2);
+        await Until(() => world.BenchTool(workbench, "chisel") == "stone_chisel" && HasLabel(panel.ToolsWindow, "Stone chisel"), "Shift on the carried chisel slotting it, named in the Tools window", 2);
         Require(ToolState() == "available", "A slotted chisel must show as available.");
         RemoveThings(Hosted, t => t == workbench); await CloseWithEsc();
-        Require(!panel.Aside.Visible, "The tool window must close with the page.");
+        Require(!panel.ToolsWindow.Visible, "The Tools window must close with the page.");
     }
 
     /// <summary>A recipe list that has scrolled keeps its place when a click on a recipe makes the page draw again.</summary>
@@ -452,8 +457,9 @@ public partial class Game {
         Require(recipeMap.Visible && !panel.Visible && !bag.Visible, "The icon must open the recipe map directly from the world.");
         Require(recipeMap.FindChild("map_stations", true, false) == null, "The map must open without the station-cost row.");
         Require(world.Data.Items.Keys.Where(id => world.Data.MapEntryOf(id) == id).All(id => recipeMap.FindChildren($"map_{id}", "", true, false).Count == 1), "Every item must be on the map once.");
-        Require(recipeMap.NodeOf("steel_axe")!.Known && !recipeMap.NodeOf("canned_jam")!.Known, "The axe the settlement started with must be drawn as known, and jam nobody has canned as undiscovered.");
-        Require(HasLabel(recipeMap, "Required tool") && HasLabel(recipeMap, "Additional resources"), "The map must label the marks for tools and resources.");
+        Require(recipeMap.NodeOf("steel_axe")!.State == MapState.Made && recipeMap.NodeOf("canned_jam")!.State == MapState.Undiscovered, "The axe the settlement started with must be drawn as known, and jam nobody has canned as undiscovered.");
+        Require(HasLabel(recipeMap, "Made before") && HasLabel(recipeMap, "Not made yet") && HasLabel(recipeMap, "Undiscovered") &&
+            HasLabel(recipeMap, "Required tool") && HasLabel(recipeMap, "Additional resources"), "The map must label the looks of its cards and the marks for tools and resources.");
         await KeyStroke(Key.Escape);
         Require(!recipeMap.Visible && !panel.Visible && !bag.Visible, "Escape must close the map and return to the world.");
     }
@@ -543,8 +549,8 @@ public partial class Game {
     /// <summary>The empty chisel slot shows Stone chisel and opens its map entry.</summary>
     private async Task CheckAltClickTheToolShownInAnEmptyToolSlot() {
         var workbench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-1, 0));
-        await ClickOn(workbench);
-        var slot = (ItemSlot)panel.Aside.FindChild("tool_chisel", true, false);
+        await ClickOn(workbench); await UnrollTools();
+        var slot = (ItemSlot)panel.ToolsWindow.FindChild("tool_chisel", true, false);
         await Click(slot, alt: true);
         Require(recipeMap.Visible && recipeMap.Chosen == "stone_chisel" && workbench.Tools!.Count == 0,
             "Alt-clicking Stone chisel in the empty tool slot must open the Recipe map without slotting a tool.");
@@ -575,19 +581,30 @@ public partial class Game {
         RemoveThings(Hosted, t => t == workbench); await CloseWithEsc();
     }
 
-    /// <summary>The game goes on under the open recipe map: time passes and an item first made meanwhile turns to made before, while a held walking key leaves the player in place.</summary>
+    /// <summary>
+    /// The game goes on under the open recipe map: time passes, an undiscovered item or a building not built yet that is
+    /// first made or built meanwhile says so, and a held walking key leaves the player in place.
+    /// </summary>
     private async Task CheckGameGoesOnUnderTheOpenRecipeMap() {
         await CloseWithEsc();
         await KeyStroke(Key.C);
         await Click((Button)hotbar.FindChild("map", true, false));
         var stew = recipeMap.NodeOf("canned_meat_stew")!;
-        Require(!stew.Known, "Canned stew nobody has made must be drawn as undiscovered.");
+        Require(stew.State == MapState.Undiscovered, "Canned stew nobody has made must be drawn as undiscovered.");
         float opened = world.Time;
         await Until(() => !view.Paused && world.Time > opened + .2f, "time passing under the open map", 2);
         await Click((Control)stew.FindChild("slot", true, false));
         Achieve(Hosted, "canned_meat_stew");
-        await Until(() => stew.Known, "the selected stew turning to made before on the open map", 2);
-        Require(HasLabel((Node)recipeMap.FindChild("map_details", true, false), "Made before"), "The stew's details must say it was made before.");
+        await Until(() => stew.State == MapState.Made, "the selected stew turning to made before on the open map", 2);
+        var details = (Node)recipeMap.FindChild("map_details", true, false);
+        Require(HasLabel(details, "Made before"), "The stew's details must say it was made before.");
+        var furnace = recipeMap.NodeOf("reinforced")!;
+        Require(furnace.State == MapState.NotMade, "A reinforced furnace nobody has built must be drawn as not built yet.");
+        await Click((Control)furnace.FindChild("slot", true, false));
+        Require(HasLabel(details, "Not built yet"), "The reinforced furnace's details must say it is not built yet.");
+        Achieve(Hosted, "reinforced");
+        await Until(() => furnace.State == MapState.Made && HasLabel(details, "Built before"),
+            "the selected reinforced furnace turning from not built yet to built before on the open map", 2);
         var stood = world.Player;
         await Holding(Key.D, () => Seconds(.3));
         Require(world.Player.DistanceTo(stood) < .01f, "A walking key held under the map must not move the player.");
@@ -606,12 +623,12 @@ public partial class Game {
         var anvil = Hosted.Add(ThingKind.Anvil, world.Player + new Vector2(1, 0));
         int steelHammers = Drop(Hosted, "steel_hammer");
         Give(Hosted, "steel_bar", 2); Give(Hosted, "wood_hammer", 1);
-        await ClickOn(anvil);
+        await ClickOn(anvil); await ShowBackpack();
         int mallets = world.Backpack["wood_hammer"];
         Require(Named("input_steel_bar") != null, "A new anvil must show a slot for steel bars.");
         Require(Named("output_steel_parts") != null, "A new anvil must show a slot for steel parts.");
-        var slot = panel.Aside.FindChild("tool_hammer", true, false) as ItemSlot;
-        Require(panel.Aside.Visible && slot != null && slot.TooltipText == "Steel hammer slot.\nAlt-click: open the Recipe map",
+        var slot = panel.ToolsWindow.FindChild("tool_hammer", true, false) as ItemSlot;
+        Require(panel.ToolsWindow.Visible && slot != null && slot.TooltipText == "Steel hammer slot.\nAlt-click: open the Recipe map",
             $"A new anvil's empty steel hammer slot must name the tool and offer the map lookup, not \"{slot?.TooltipText}\".");
         Require(view.PropOf(anvil.Id) is AnvilProp { Hammer.Shown: null }, "A new anvil must have no hammer lying on its stand.");
         await Holding(Key.Shift, () => Click(BagCell(c => c.TooltipText.StartsWith("Wooden mallet"))));

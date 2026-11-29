@@ -60,7 +60,7 @@ These came from the user; change them only after asking.
   A tile goes under buildings and buildings over tiles, but not on a tree, boulder, deposit, berry bush, nettle, leaf spot or
   wolf carcass.
   A tile cannot be clicked in normal play.
-- **Taking down:** the red cross in the building plans gives the remove selector: a building or path tile in reach
+- **Taking down:** the red trash can in the building plans gives the remove selector: a building or path tile in reach
   turns red under the mouse and one click takes it down, with no question. Right-click switches layers and Esc exits.
   Building pages have no take-down button.
 - **Carried items:** never deleted when a worker is reassigned, fired, blocked or rerouted.
@@ -106,7 +106,7 @@ Simulation and data:
 | `src/world/World.cs` | The `World` simulation and `SaveState` |
 | `src/ThingKind.cs` | `ThingKind`, what a world object is, and its ids in saves, data and hotbar slots |
 | `src/ThingList.cs` | `ThingList`, the world's things, also kept by kind and by id |
-| `src/Inventory.cs` | Inventories and their filter-aware transfers, the lifetime of each caught firebug in its stack, and the read-only views `World`'s read members hand out: `ItemTotals`, `ListView` and `InventoryView`, and `FilterList`, a filter's entries in the order named |
+| `src/Inventory.cs` | Inventories and their filter-aware transfers, the units of a stack that carry properties of their own, such as each firebug's time, and objects found by their key, and the read-only views `World`'s read members hand out: `ItemTotals`, `ListView` and `InventoryView`, and `FilterList`, a filter's entries in the order named |
 | `src/world/model/GameData.cs` | Time, pace and need values, the shapes of the game tables, and the check that they fit together |
 | `src/world/model/GameTables.cs` | Items, buildings, recipes, hiring deals, the market, the mine, the farm and the goals |
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
@@ -159,12 +159,12 @@ Simulation and data:
 | `src/terrain/Terrain.cs` | The fixed valley map, with the beds under the lake and the sea |
 | `src/Recovery.cs` | Skipping to dawn while downed |
 | `src/Water.cs` | The refillable three-liter bottle and drinking at a water source |
-| `src/containers/ContainerItem.cs` | The base item shared by every fill of a steel bucket or barrel |
-| `src/containers/barrel/Barrels.cs`, `src/containers/barrel/model/Barrel.cs` | Portable and placed steel barrels, with a fill encoded in each portable barrel |
+| `src/containers/barrel/Barrels.cs`, `src/containers/barrel/model/Barrel.cs` | Portable and placed steel barrels; a portable barrel holding liquid is an item object with its liters |
 | `src/containers/barrel/model/Bucket.cs`, `src/containers/barrel/BarrelHaul.cs` | Steel buckets, and the Haul job's water work: barrels filled and dry farm plots watered from the worker's tool slot |
 | `src/containers/barrel/model/WorkerWaterAction.cs` | The haul actions sent to the window for rendering |
 | `src/containers/barrel/BedtimeWater.cs` | Cabin water at bedtime and its effect on dawn's needs |
-| `src/containers/Vessels.cs` | Pouring a vessel's liquid into a station, at any fill, and filling vessels with room from it |
+| `src/containers/Pouring.cs` | Pouring a vessel's liquid into a station, at any fill, filling vessels with room from it, and setting a container's fill in its cell |
+| `src/containers/model/Vessels.cs` | What a bottle, bucket or barrel holds, read from its object: liters, liquid, look, and counts of alike ones |
 | `src/actors/player/Players.cs` | Per-player state, the command dispatcher, and players arriving and leaving |
 | `src/network/Net.cs` | The ENet connection, joining by machine key, and sending and merging world updates |
 | `src/Server.cs` | The headless server every game runs on: the world, its ticks and its saves |
@@ -179,12 +179,13 @@ UI and input:
 | `src/Game.cs` | Creates and holds the interface's parts, routes input and runs the main game loop |
 | `src/menus/PauseMenu.cs` | The pause menu with the Goal Log, Controls and hosting |
 | `src/goals/model/Goals.cs` | Goal names, details and the conditions that reveal and complete each goal |
-| `src/goals/display/GoalLog.cs` | The active and completed goals, their details and item links to the recipe map |
+| `src/goals/display/GoalLog.cs` | The active and completed goals, their details and building and item links to the recipe map |
 | `src/goals/display/GoalPopup.cs` | The popup at the top of the screen when a goal appears or is completed, with its chime |
 | `src/diary/display/DiaryPanel.cs`, `src/diary/display/DiaryCell.cs`, `src/diary/display/ReadingSheet.cs`, `src/diary/display/FallingApart.cs`, `src/diary/display/FindPrompt.cs` | The Diary panel of paper cells, a day opened large to read with its writing falling apart where it says so, and the pop-up a find waits behind |
 | `src/ui/UiKit.cs` | What the interface's parts share: `UiKit` (the world, the pause, how a player action runs, the buttons), `LiveUpdates`, `LiveText` and `MovableWindow`, a window the player drags into place |
 | `src/Icons.cs` | Item and building icons, cached as they are first asked for |
 | `src/ui/Hud.cs` | The top-right corner with the clock plate and frame rate counter, and the mode and death labels |
+| `src/ui/ToolsWindow.cs` | The Tools window beside a building's page, which unrolls from a roll |
 | `src/ui/DayDial.cs` | The sun and moon on the clock's arc, with the next tide forecast on the moon |
 | `src/MessageStack.cs` | The fading message stack at the top of the screen |
 | `src/RecoveryPrompt.cs` | The "Skip to morning?" prompt |
@@ -199,18 +200,20 @@ UI and input:
 | `src/storage/display/FilterWindow.cs` | The filter window beside the panel |
 | `src/items/display/ItemMoves.cs` | What clicking an item does: reach, refusals and the crate-in-crate warning |
 | `src/items/display/Grid.cs` | Draws the icon-slot grids |
+| `src/items/model/Item.cs` | One unit with properties of its own: its kind, the key an object is found by, when it expires and what it holds |
 | `src/items/display/Badge.cs` | The count pill on an item slot, green with the firebug count on a lantern's slot |
 | `src/items/display/ItemSlot.cs` | The cream item slot, which tells plain, right, double and Alt-clicks apart and shakes on a refusal |
 | `src/items/display/HeldCursor.cs` | `HeldCursor`, the held stack or building plan drawn by the mouse |
 | `src/items/display/SlotInput.cs` | What a click does on an item slot |
 | `src/HotbarStacks.cs` | `World`'s hotbar slots bound to backpack stacks: binding, waiting slots and reading what a slot shows |
 | `src/HeldStacks.cs` | `World`'s held stacks: picking up, running commands marked "from held stack", letting go, and the lock on held units |
-| `src/stations/display/StationPanel.cs` | A station's page: recipe board, process row, bellows and jobs, with its tool slots in a window beside it |
+| `src/stations/display/StationPanel.cs` | A station's page: recipe board, process row, bellows and jobs, with its tool slots in the Tools window beside it |
 | `src/stations/display/StationSlots.cs` | `StationSlots`: a building's item slots and a station's process row |
 | `src/crafting/display/CraftPanel.cs` | The crafting menu |
 | `src/stations/display/RecipeBoard.cs` | The recipe board the crafting menu and every station show, a recipe's hover popup, and the crafting menu's queue strip under the work |
 | `src/crafting/display/RecipeMap.cs` | The Recipe map overlay, category layout and item details |
-| `src/crafting/display/MapItemLink.cs` | A link to an item or building that hides its identity until discovery |
+| `src/crafting/display/MapItemLink.cs` | A link to an item or building that hides its identity until discovery and greys it until made |
+| `src/crafting/model/MapDiscovery.cs` | Which map entries are made, seen by the player but not made yet, or undiscovered |
 | `src/crafting/display/ItemTree.cs` | The Recipe map's Item tree, with branches for direct uses and station recipes |
 | `src/crafting/display/ItemTreeBranches.cs` | The lines from the selected card to each branch and its cards |
 | `src/crafting/model/RecipeItemUse.cs` | The direct roles an item plays in a recipe |
@@ -219,7 +222,7 @@ UI and input:
 | `src/crafting/model/RecipeItemRole.cs` | The roles and the order of their branches |
 | `src/crafting/display/MapTree.cs` | The arrows from materials to products in a category |
 | `src/crafting/display/MapNode.cs` | An item card with its icon, source and links to required tools and additional resources |
-| `src/crafting/display/MapSlot.cs` | The filled or dashed icon slot shared by cards, the details panel and the legend |
+| `src/crafting/display/MapSlot.cs` | The filled, faded or dashed icon slot shared by cards, the details panel and the legend |
 | `src/PageText.cs` | How panels word durations and costs |
 | `src/BlackHole.cs` | The crate-in-crate warning, collapse shader and game over screen |
 | `src/trade/display/MarketPanel.cs` | The trading post market, hiring offers and price sheet |
@@ -228,7 +231,7 @@ UI and input:
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
 | `src/farms/display/FarmPanel.cs` | A farm plot's stages, input column, harvest row and fill bars |
 | `src/cabins/display/CabinPanel.cs` | A cabin: its door and key, the roof barrel and the shared sleep controls |
-| `src/food/model/FoodEffects.cs`, `src/food/display/FoodEffectRow.cs`, `src/food/display/FoodEffectBadge.cs` | Reusable effects from eating, their live countdown and the active badges under the needs plate |
+| `src/food/model/FoodEffects.cs`, `src/food/display/FoodEffectRow.cs`, `src/food/display/FoodEffectBadge.cs` | Reusable effects from eating, their live countdown and the active badges beside the Layer switch |
 | `src/food/display/FoodDescription.cs` | Hunger and food effects in item tooltips and the Recipe map sidebar |
 | `src/rest/SleepCycle.cs`, `src/rest/StrawBed.cs` | Individual sleep, accelerated time, outdoor bed expiry and salvage |
 | `src/rest/display/SleepPage.cs`, `src/rest/display/StrawBedPanel.cs` | Shared sleep controls and the straw bed’s remaining life |
@@ -272,7 +275,7 @@ UI and input:
 | `src/actors/player/PlayerControl.cs` | The player in the world: walking, gathering, lifting crates, placing buildings, the remove selector, clicking things and using Space, and `ClickMode`, what the next click does |
 | `src/actors/player/InteractionApproach.cs` | The player's cancellable walk to a selected thing before using it once |
 | `src/actors/player/WalkKeys.cs` | The movement keys and Shift held by code that plays the player: the performance run and the firebug chase |
-| `src/ui/Hotbar.cs` | The tool belt: the round menu badges and nine saved item/plan references, assignment and use |
+| `src/ui/Hotbar.cs` | The tool belt: illustrated menu badges and nine saved item/plan references, assignment and use |
 
 Rendering and sound:
 
@@ -299,7 +302,7 @@ Rendering and sound:
 | `src/WorldModels.cs`, `src/ModelKit.cs`, `src/*Shape.cs` | Build the models (see [assets/README.md](../assets/README.md)) |
 | `src/glass/display/GlassBlowingView.cs` | The glass blowing pipe, its grip and aim, and the molten glass and finished jar in motion |
 | `src/glass/display/GlassJarShape.cs` | Open glass jar meshes and translucent finish for the icon, hands, and heaps |
-| `src/actors/display/ActorRig.cs`, `src/actors/display/HumanShape.cs` | The person model, its joints and the shapes of its body (see [assets/README.md](../assets/README.md)) |
+| `src/actors/display/ActorRig.cs`, `src/actors/display/HumanShape.cs`, `src/actors/display/HardHatShape.cs` | The person model, its joints and the shapes of its body and hard hat (see [assets/README.md](../assets/README.md)) |
 | `src/actors/display/Outfit.cs`, `src/actors/display/BodyBuild.cs` | The colours a person is drawn in, and the game's and the slim build of a body |
 | `src/actors/display/ActorAnimation.cs` | Picks actor actions and gives their keyframed poses |
 | `src/actors/display/RakeStroke.cs` | The rake's ground stroke and both hands' grips |
@@ -377,10 +380,23 @@ Keep rendering and input separate from state transitions, so headless checks can
 Health, hunger and thirst are HUD icons.
 Coins are a backpack item that stacks to 1000.
 
-Every page that works with the backpack shows it in one place, a drawer above the hotbar (`PagePanel.BagGrid`).
+Every page shows the backpack in one place, a drawer above the hotbar, while the player has it open
+(`BackpackDrawer.Opened`).
+A page that works with the backpack fills the drawer with its own grid (`PagePanel.BagGrid`), and any other gets a plain
+one, so the backpack works the same under every page.
+`Opened` is the only state that says whether the player wants it: the drawer shows while it is set and the page fills
+the drawer, unless a list picked from by click takes the drawer's room (`BackpackDrawer.Crowded`).
+A new page opens the backpack when `PagePanel.OpensBackpack` says so: only the backpack's own page, storage
+(`Thing.IsStorage`) and a crate or barrel opened from the backpack.
+So a click on a station or a worker, or the crafting menu, leaves the backpack as it was, and a click on a chest
+opens it.
+Tab shows or hides the drawer under the open page and keeps the page (`SidePanel.ToggleBackpack`).
+Over a list that hid the drawer, Tab shows it again and the list makes room above it.
+With no page open, Tab opens or closes the backpack's own page.
+Closing the panel closes the backpack.
 On a page about a building or an opened crate (`PagePanel.StoresFromHotbar`), the drawer's Ctrl- and Shift-click (`BackpackDrawer.Store`) also runs for one on a hotbar slot.
 The stacks that page takes are rimmed in brick and the rest are faded.
-A close button hides the drawer until another page or building opens.
+The drawer's close button closes the backpack, so the next building opens without it, unless that building is storage.
 The side panel only shows the building and sizes itself to what it holds.
 
 ### Multiplayer
@@ -569,7 +585,7 @@ Each striking work action has an impact moment that shakes its target and spawns
 The axe, pick and hammer land there (`ActorAnimation.ChopStrike`, `MineStrike`, `HammerStrike`), speeding up all the way into the blow; a punch draws the fist back first.
 A dig strikes at `ActorAnimation.DigStrike` and throws its soil off the blade (`ActorRig.ShovelTip`) at `DigToss`.
 
-A blow lands its tool's working end on what is worked, wherever within reach the worker stands (`StrikePoints`, `ActorState.Mark`): the axe's head on the trunk's side, the pick's point where its swing first meets the rock or on the cliff's rock face beside a marked mine's cave mouth (`Mines.DigFace`), the hammer's face on the anvil's or bench's work top, and the shovel's blade in the ground at a stump's or bush's foot.
+A blow lands its tool's working end on what is worked, wherever within reach the worker stands (`StrikePoints`, `ActorState.Mark`): the axe's head on the trunk's side, the pick's point where its swing first meets the rock as it rests, leaving out the shake a blow gives it, or on the cliff's rock face beside a marked mine's cave mouth (`Mines.DigFace`), the hammer's face on the anvil's or bench's work top, and the shovel's blade in the ground at a stump's or bush's foot.
 Chips and soil fly from there.
 Where the blow's own swing meets what is worked, the swing is cut short there (`ActorAnimation.Swing`).
 Where it passes it by, the right arm is solved to reach it with the tool held in line with the forearm (`ArmReach.ArmTo`), the trunk turning to face it and leaning in or back as far as the arm needs; an arm that would have to swing behind the trunk or fold its elbow tight stops where its swing passes nearest instead.
@@ -649,8 +665,10 @@ Filling it or drinking straight from the source takes one `GatherSeconds`.
 Every point on the lake shore is a collection target.
 Stations hold water (`Water.Liquid`) and jam (`BerryJam.Liquid`) in liters, with drawn droplet icons.
 Stations and barrels hold liquids loose. The canning station uses one liter of jam and one tin can per batch.
-`GameData.Vessels` lists each refillable vessel (`VesselDef.States`, its item at each fill from empty to full, and its liquid), and `src/containers/Vessels.cs` holds the rules for all of them:
-a vessel put into a station whose recipe takes its liquid pours every liter it holds there and stays where it was, emptied (`World.PourVessels`); loading a batch pours from the least full first (`World.PourLiters`);
+`GameData.Vessels` lists each refillable vessel with each liquid it holds (`VesselDef`: the empty container's item, the liquid, its liters, and the look and name at each fill), and `src/containers/Pouring.cs` holds the rules for all of them.
+An empty bottle, bucket or barrel is a plain item; holding liquid, it is an `Item` object whose `Contents` hold the liters, found by its key such as `steel_bucket#12` (`World.SetFill` changes a fill in its cell, `Vessels` reads it).
+Storage names a container by its empty item, which takes only empty ones, or by a container holding a liquid at any fill (`World.HoldingOf`, shown as "Steel bucket of water"); no storage names a bare liquid; a tool rack holds buckets and bottles only empty, and `World.ReturnTool` sends a filled one to storage with the worker's loads.
+A vessel put into a station whose recipe takes its liquid pours every liter it holds there and stays where it was, emptied (`World.PourVessel`); loading a batch pours from the least full first (`World.PourLiters`);
 the liquid leaves only into vessels with room, fullest first (`World.Fill`), so taking it with none is refused (`World.FillBlock`) and the slot shakes.
 Every move of a liquid or a vessel between boxes, by hand or by a worker, goes through `World.Carry`, which picks one of those or a plain transfer.
 Loading a station by hand and a worker's delivery pass it what the input slot has left (`Inventory.SlotRoom`).
@@ -660,11 +678,12 @@ No hand recipe takes a liquid, which `GameData` checks.
 #### Steel barrels and buckets
 
 A barrel holds up to 50 liters of one liquid, water or jam.
-Its item id records its fill, so moving it between a player, a worker,
-the ground and a pile preserves its liquid without a separate packed inventory. A cabin can only use a water barrel.
+Holding liquid, it is an object whose contents keep the liters, so it keeps its liquid as it moves between a player, a
+worker, the ground and a pile.
+A cabin can only use a water barrel.
 The ground barrel uses a one-slot tank and the same filter rules as a plain pile.
 A cabin's only storage slot holds the actual barrel item.
-The Roof barrel window sits beside the cabin page in `SidePanel.Aside`, like a station's tool window.
+The Roof barrel slot sits beside the cabin page in the Tools window (`ToolsWindow`), like a station's tool slots.
 Refills update that item in place.
 A backpack stacks empty barrels and carries up to one filled barrel. How full it is determines how much it slows the player.
 Pouring into an empty stack keeps the barrel being filled in its original cell and requires room for the remaining empty barrels.
@@ -702,7 +721,9 @@ The first time a player sees a mineable ore deposit, the server records the disc
 Steel tools appears for the settlement.
 Finding loose ore on the ground leaves that goal hidden.
 
-Infinite power lists a mine and links to its item for each ore in `Cliff.Ores`.
+Each goal's `Goal.Items` holds the buildings and items its text names, buildings first, and its details link each to
+the recipe map.
+Infinite power links to the mine and to the item of each ore in `Cliff.Ores`, and lists a mine for each ore.
 It is complete when a mine is open for every ore in that list.
 NEET is complete after `GoalsDef.ProfitDays` consecutive days of at least `GoalsDef.DailyProfit` profit.
 `SaveState.DayRevenue` collects returned sale coins.
@@ -1079,8 +1100,9 @@ Chopping out all its current wood fells the tree and leaves its stump.
 
 ### Lanterns
 
-A lantern has a permanent number and carries its firebugs' expiry times with it as an item, including in a save or an update.
-The placed lantern stores that same item in `Thing.LanternItem` and keeps it when picked up.
+A lantern is an `Item` object with a permanent number, found by its key such as `lantern#17`.
+Its jar, the item's `Contents`, holds its firebugs, each with the time it dies, including in a save or an update.
+The placed lantern keeps that same object in `Thing.Lantern` and gives it back when picked up.
 `Lanterns.Refill` moves as many firebugs as fit, shortest life first, without changing any expiry time.
 Only live firebugs show through the glass. Their glow and the point light sit inside the jar.
 The wooden foot blocks direct light beneath a placed lantern.
@@ -1322,22 +1344,40 @@ The board lists recipe cards under a heading per `RecipeGroup`; `PageMemory.Clos
 Its list scrolls by itself: the board hands it to `SidePanel.ShowPageRows`, and `SidePanel.Fit` gives it the room the rest of the page leaves.
 The panel keeps the list's place while the page draws again, so a click on a recipe leaves the list where it was scrolled to.
 A card names the tool its recipe lacks when `World.ToolInUse` finds none slotted or carried, and `RecipePopup` says where the tool is.
-A station's tool slots are drawn in `SidePanel.Aside`, a window of its own that follows the panel (`StationPanel.ToolWindow`).
+A station's tool slots are drawn in the Tools window, which follows the panel (`StationPanel.ToolSlots`).
+`ToolsWindow` stands level with the page under the panel's title and opens rolled up: a roll of the blue board with an
+arrow and "Tools" written up its side.
+A click on the roll unrolls it (`ToolsWindow.Unrolled`): the roll moves left and the board appears behind it, with the
+tools still in their places.
+At the end the roll flattens into the board's left edge, which keeps the arrow and the word.
+Each new page rolls it up again (`ToolsWindow.RollUp`).
 
 The Recipe map badge on the bottom bar opens `RecipeMap` over the running game.
 `UiKit.LinkRecipeMap` lets Alt-click on an item slot or recipe card look up its item through `RecipeMap.OpenAt` without
 running the slot's usual action, including adding or removing a filter entry.
 A station's fuel or tool slot links to the item it pictures even when that slot is empty.
-An item link in the Goal Log uses the same entry point with the game still paused.
+A building or item link in the Goal Log uses the same entry point with the game still paused.
 Closing the map returns to the panel or goal details underneath.
-`PlayerControl.Update` moves nobody while it shows, and a card reveals its name and icon when `World.Had` knows its item or `World.Reached` records its building.
+`PlayerControl.Update` moves nobody while it shows.
+`MapDiscovery.Of` gives each entry one of three `MapState`s.
+It is made when `World.Had` knows its item or `World.Reached` records its building.
+Otherwise it is not made yet when the chain of something the player can see holds it, and undiscovered when none does.
+A chain is the entry and, followed all the way down, its build cost, recipe ingredients, fuels and plainest tool, or the
+`From` and `Also` items of its source.
+The player sees every building, since the build menu lists them all, and every recipe made by hand, from a new game.
+They also see what a built station makes, what their backpack holds, what a goal in the Goal Log names, and what is
+gathered from things the settlement remembers, things in sight it does not remember such as firebugs, and explored
+beach sand.
+`MapDiscovery.ReadSeen` reads what the settlement has seen once, as the map opens, so what is first seen while it
+is open shows the next time it opens.
 `RecipeMap.Place` lays out each category's chain from left to right. The first item made from another goes on its line
 and the rest go on lines below. When a recipe takes a spare root in the same category as a second ingredient, the
 first column can hold that root beside the product, and the main ingredient connects from above.
 `MapBuilding` attaches each building to the material it costs most, including the staged costs of a mine. When
 materials tie, the first one listed is used. Marking a mine reveals its plan without marking it as built.
 `MapTree` draws arrows to the products and highlights those connected to the chosen card.
-A `MapNode` draws a filled icon slot for a discovered item and a question mark in a dashed slot otherwise.
+A `MapNode` draws a filled icon slot for a made item, a faded slot with a greyed picture for one not made yet, and a
+question mark in a dashed slot for an undiscovered one.
 `MapItemLink` also hides undiscovered names and icons in the Item tree, chips, thumbnails and tooltips.
 Undiscovered entries can still be found on the main map, but neither their details nor their Item trees open until discovery. The details panel shares the dashed badge.
 Chips below a discovered card link to the required tool and extra ingredients or construction materials. A click on a chip scrolls to its item
@@ -1348,7 +1388,7 @@ Alt-click on a discovered item's card, chip or detail thumbnail opens its Item t
 `ItemTree` groups recipe products under Fuel, Ingredient and Tool branches. It omits empty branches and shows a
 product under each role the selected item plays in that recipe. The same tree branches to buildings that primarily
 cost that material and lists the item's direct actions. Packing is not listed. `GatherRules` gives the gathering
-actions one name for each kind of work. Digging up stumps, bushes and beach sand shares **Dig up things.**
+actions one name for each kind of work. Digging up stumps, bushes, nettles and beach sand shares **Dig up things.**
 Digging a hole stays a separate action because it yields nothing. Surface deposits and open mines share **Mine ores**.
 Digging an entrance and fitting a mine's frame and rails share **Building a mine**.
 `GameData.MapEntryOf` resolves every container fill to its base entry, so every fill of a bottle links to **Bottle**.
@@ -1612,7 +1652,7 @@ Manual transfers ignore those filters.
 A filter is a `FilterList`: its entries in the order they were named, each once, which the filter window's rows show.
 The window's item list runs in `GameData.ListOrder`, with crates of goods after the items in their goods' order.
 `GameData.Create` works `ListOrder` out once: what is gathered, grown or bought comes first, then materials, tools, containers and food, by the recipe that makes each item.
-An item no recipe makes goes with the item it comes out of, so water goes with the empty bottle; a steel bucket or barrel at any fill stands with the empty one (`ContainerItem.Base`), and a part-drunk bottle with the full one.
+An item no recipe makes goes with the item it comes out of, so water goes with the empty bottle; a steel bucket or barrel at any fill stands with the empty one (`Item.KindOf`), and a part-drunk bottle with the full one.
 In each group fewer making steps come first, and recipe map order breaks ties.
 Making steps count the longest way through a recipe's inputs, or the items a source comes out of and also takes, from items that take no other item, such as wood.
 Gathered water used to grow wheat adds no making steps.
@@ -1641,11 +1681,11 @@ It keeps the player's filters rather than setting its own, and `Thing.SkipFood` 
 #### Crates
 
 A wood crate holds `CrateCapacity` (12) units.
-A picked-up crate becomes an item `crate_<n>` whose contents live in `SaveState.Crates`; an empty one is the stackable item `crate`.
-Those contents have an update entry of their own (`EntryKey.Crates`), sent only when a packed crate changes.
-`World.MoveInCrate` moves items between a packed crate in the backpack and the backpack, and renames the crate after what it then holds under the same number; emptied, it becomes a plain `crate`.
-A crate of one good carries the good's id in its name, `crate_<good>_<n>`, so filters can name the kind of crate (`World.CrateOf`, matched in `Inventory.Accepts` through `World.PackedKind`).
-`World.PackedKind` gives `World.MixedCrate` for a crate of mixed goods, which only a pile's filter can name.
+A picked-up crate becomes an `Item` object found by its key, such as `crate#17`, whose `Contents` hold its goods; an empty one is the stackable item `crate`.
+The object travels inside the box that holds it, in a save or an update alike.
+`World.MoveInCrate` moves items between a packed crate in the backpack and the backpack; emptied, it becomes a plain `crate` in the same cell (`Inventory.Unpack`), as it does when the firebugs packed in it all die.
+Filters name the kind of crate by its good (`World.CrateOf`), worked out from the crate's goods (`World.PackedGood`): routing hands the crate object to `Inventory.Accepts` and `Inventory.Wants` along with its key.
+A crate of mixed goods stands under `World.MixedCrate`, which only a pile's filter can name.
 A pile of crates holds crates of one good, or crates of mixed goods.
 A placed crate takes part in automation like a chest, and its filters stay with its contents while it is packed.
 No worker carries a crate into one, and its filters name none (`World.Nests`).
@@ -1828,6 +1868,7 @@ Dawn wages, settled strikes and hiring payments draw on every wage slot before t
 
 #### Price sheet
 
+The price sheet stays open beside the trading post while the player ships, hires or edits filters.
 The price sheet shows `SaveState.Prices`, a snapshot of sale prices.
 It is taken when a cart returns, or when a worker on the trading post's deliveries job comes back from a price errand (`Worker.Away`).
 Trades always use the live price, so the sheet can be out of date.
@@ -1852,6 +1893,7 @@ Workers fetch the pickaxe or hammer a stage needs from a tool station, like any 
 
 Up to `Mine.Workers` workers can be assigned to `JobKind.Mine`. Build and Haul jobs do not count toward this limit. `World.Assign` skips Mine when no slot is available and still adds Build and Haul.
 Miners work underground (`WorkerWorkState.Underground`, hidden by the view).
+`MinePanel` lights the hard hats for workers underground at that mine and names them on hover. Empty slots stay dim.
 Each adds one ore and one stone to the mine's two-slot `Thing.Output` every `Mine.Seconds`.
 Mining stops while either slot holds a full stack.
 A miner then carries a load of it to the nearest place that takes it (`Mines.Mine`), and with none the mine reports once that it is full and the mine job has nothing to do.

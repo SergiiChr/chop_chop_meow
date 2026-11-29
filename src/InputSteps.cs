@@ -36,8 +36,13 @@ public partial class Game {
 
     /// <summary>Window position of a control's centre, scrolled into view first.</summary>
     private async Task<Vector2> At(Control control) {
+        Require(control.IsVisibleInTree(), $"{control.Name} must be on screen for the pointer to reach it.");
         for (Node? n = control.GetParent(); n != null; n = n.GetParent()) if (n is ScrollContainer scroll) scroll.EnsureControlVisible(control);
         await Frames();
+        // A control cut off by a parent that clips, such as a folded Tools window, takes no pointer there.
+        var centre = control.GetGlobalRect().GetCenter();
+        for (Node? n = control.GetParent(); n != null; n = n.GetParent())
+            Require(n is not Control { ClipContents: true } clip || clip.GetGlobalRect().HasPoint(centre), $"{control.Name} must not be cut off by {n.Name} for the pointer to reach it.");
         return WindowPoint(control);
     }
 
@@ -119,16 +124,23 @@ public partial class Game {
     /// <summary>Double clicks a window point in the world, as <see cref="DoubleClick(Control)"/> does a control.</summary>
     private async Task DoubleClick(Vector2 point) => await DoublePress(GetViewport().GetFinalTransform() * point);
 
-    /// <summary>Two presses and releases at a window point, the second press flagged as a double click, each waiting out the frames after it.</summary>
+    /// <summary>
+    /// Two presses and releases at a window point, the second press flagged as a double click.
+    /// Like a player's quick presses, each comes on the frame after the last without waiting for the server, so slow frames cannot push the
+    /// second press past the double click's time; the frames after the last release wait for it.
+    /// </summary>
     private async Task DoublePress(Vector2 at) {
         foreach (bool second in new[] { false, true }) {
             Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Position = at, GlobalPosition = at, Pressed = true, DoubleClick = second });
-            await Frames();
+            await NextFrame();
             Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = at, GlobalPosition = at, Pressed = false });
-            await Frames();
+            await NextFrame();
         }
-        await Frames();
+        await Frames(3);
     }
+
+    /// <summary>Waits for the next frame, which takes the input sent before it, without waiting for the server.</summary>
+    private async Task NextFrame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
     /// <summary>Picks up a cell's stack with a left click, which on a cell with a use waits out a possible second press first.</summary>
     private async Task PickUp(Control cell) {

@@ -46,7 +46,6 @@ internal static class ItemTreeActions {
             GatherAction.ChopTrees => "Chop trees",
             GatherAction.MineOres => "Mine ores",
             GatherAction.RakeLeaves => "Rake leaves",
-            GatherAction.GatherNettles => "Gather nettles without stings",
             GatherAction.CatchFirebugs => "Catch firebugs",
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, null)
         };
@@ -61,8 +60,8 @@ internal static class ItemTreeActions {
         }
         if (data.VesselOf(item) != null) yield return "Transport liquids";
         if (data.VesselFor(item) == null) yield break;
-        var fills = data.Vessels.Where(vessel => vessel.Liquid == item).Select(vessel => data.Items[vessel.Full]);
-        if (fills.Any(fill => fill.Hunger > 0)) yield return "Food";
-        if (fills.Any(fill => fill.Thirst > 0)) yield return "Drink";
+        var vessels = data.Vessels.Where(vessel => vessel.Liquid == item);
+        if (vessels.Any(vessel => vessel.Hunger > 0)) yield return "Food";
+        if (vessels.Any(vessel => vessel.Thirst > 0)) yield return "Drink";
     }
 }
