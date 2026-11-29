@@ -1303,12 +1303,13 @@ With none, a message says the mine is full with no output available.
 Mark a Pier for free from the building plans at an open stretch of sea shore.
 The Pier faces out to sea, and you can still collect sand beside and under its steps.
 The marked site immediately accepts 100 wood planks and 100 stone bricks. Deliver them from your backpack or assign a worker to **Haul**.
-Once both are delivered, hold right mouse with a hammer in your backpack or assign a worker to **Build**.
+Once both are delivered, hold right mouse on the site with a hammer in your backpack or assign a worker to **Build**. A lone builder needs one workday.
 
 The finished Pier has a workbench in its shed, a dry dock and three berths.
 Supply the dry dock with 30 wood planks, 10 wood parts and 5 steel parts for one boat with oars.
-Haulers bring the materials from storage that lets them out, and builders can make and launch a boat from those supplies.
-To build it yourself, choose **Build boat** to walk to the shed.
+To make one boat yourself, deliver the materials and choose **Build boat** to walk to the shed.
+Click the boat recipe to put the hard hat on it. Assigned haulers then bring materials from storage and a builder makes a boat whenever a berth is free.
+Click the recipe again to take the hat off. A hull already started can be finished, and workers stop bringing supplies for the next one.
 Only one player or worker can work on a hull at a time.
 They fit its keel and ribs, attach its planks, then push it into the water and into its berth.
 You cannot walk while you work in the shed. Choose **Exit building** to step out and leave the hull where you got to.
@@ -1324,7 +1325,9 @@ Let go to coast to a stop. The hull and both seats rise and tip with the sea wav
 Choose **Get off** alongside a dock or within stepping distance of a shore. A passenger can step ashore while the rower keeps moving.
 When the rower steps off near a free berth, the boat moors there. A passenger still aboard takes the oars.
 
-A small sand island lies out past the middle of the mainland beach. Row out until it appears, land on the sand and board the same boat for the return.
+A small sand island lies out past the middle of the mainland beach. Row out until it appears, land on the sand
+and board the same boat for the return. A shovel gathers 10 sand from each dry square, as on the mainland.
+The tide refills squares it covers on the island's low shelf. Squares above the high-tide line stay stripped.
 
 ## Wolves and night
 

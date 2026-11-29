@@ -21,6 +21,7 @@ public partial class WorldView {
         // Sea and its feathered bank follow the coastline at the valley's mouth.
         coast = ShorelineAppearance.BuildCoast(parent, warm, gravelPaths.Texture, EnvironmentReview);
         sandIsland = SandIslandView.Build(parent);
+        coast.TrackIsland(sandIsland);
         LakeDressing.Build(parent, EnvironmentReview);
         foreach (var cliff in Cliff.All) BuildCliff(parent, cliff);
         foreach (var den in WolfPatrols.Dens) BuildDen(parent, den);

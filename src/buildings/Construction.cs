@@ -89,7 +89,7 @@ public sealed class Construction(World world) {
         if (digging && !sand && world.Piers.CoversTile(p)) return "Leave the Pier deck and steps clear.";
         if (kind == ThingKind.Pump) {
             if (!Terrain.InLake(p)) return "Place the intake in the freshwater lake’s shallows.";
-        } else if (!(sand ? DryGround(p) : DryOpen(p))) return "Choose dry, open ground.";
+        } else if (!(sand ? DryGround(p) || SandIsland.Dry(p) && world.CanStand(p) : DryOpen(p))) return "Choose dry, open ground.";
         if (kind == ThingKind.StrawBed && !StrawBed.Fits(world, p, rotation)) return "Choose dry, open ground for the whole bed.";
         if (digging && world.GravelPaths.Laid(Terrain.TileAt(p))) return "Choose ground clear of gravel.";
         foreach (var t in world.S.Things)

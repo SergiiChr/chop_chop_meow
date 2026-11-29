@@ -143,7 +143,7 @@ public sealed partial class World {
         }
         room = dest.Kind switch {
             ThingKind.Mine => Mines.Need(dest, item),
-            ThingKind.Pier => Piers.Need(dest, item),
+            ThingKind.Pier => Piers.Need(dest, item, hauling: true),
             ThingKind.Farm => Farms.SowRoom(dest, item),
             ThingKind.Barrel when PoursInto(dest, dest.Inventory, item, unit) is VesselDef vessel && dest.Inventory.Accepts(vessel.Liquid)
                 => dest.Inventory.Room(vessel.Liquid),

@@ -442,6 +442,13 @@ public partial class WorldView : Node3D {
         return GroundPoint(origin, direction, height, out at);
     }
 
+    internal bool TryDigPoint(Vector2 screen, out Vector2 at) {
+        SyncCamera();
+        var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
+        if (World.Sees(SandIsland.Centre) && SandIslandView.RaySurface(origin, direction, out at)) return true;
+        return GroundPoint(origin, direction, 0, out at);
+    }
+
     private bool GroundPoint(Vector3 origin, Vector3 direction, float height, out Vector2 at) {
         if (Math.Abs(direction.Y) >= 1e-5f) {
             float distance = (height - origin.Y) / direction.Y;
@@ -481,12 +488,18 @@ public partial class WorldView : Node3D {
         return distance < float.MaxValue;
     }
 
-    private static bool RayPier(Vector3 origin, Vector3 direction, Thing pier, out float distance) {
+    private bool RayPier(Vector3 origin, Vector3 direction, Thing pier, out float distance) {
         var into = new Basis(Vector3.Up, pier.Rotation);
         origin = into * (origin - To3(pier.Pos));
         direction = into * direction;
-        if (pier.PierStage != PierStage.Open) return RayBox(origin, direction, PierProp.PlanPick, out distance);
-        RayBox(origin, direction, PierProp.ShedPick, out distance);
+        distance = float.MaxValue;
+        if (pier.PierStage != PierStage.Open) {
+            RayBox(origin, direction, PierProp.PlanPick, out distance);
+            if (pier.PierStage != PierStage.Supplied || PropOf(pier.Id) is not PierProp { ShowsDeck: true } model)
+                return distance < float.MaxValue;
+            if (model.ShowsShed && RayBox(origin, direction, PierProp.ShedPick, out float shed))
+                distance = Math.Min(distance, shed);
+        } else RayBox(origin, direction, PierProp.ShedPick, out distance);
         foreach (var deck in PierProp.DeckPicks)
             if (RayBox(origin, direction, deck, out float hit)) distance = Math.Min(distance, hit);
         return distance < float.MaxValue;
@@ -1149,7 +1162,8 @@ public partial class WorldView : Node3D {
     private Vector3? Mark(Thing? subject, ActorState state, ActorAction action) {
         if (subject == null) return null;
         if (action == ActorAction.Rake) return To3(subject.Pos);
-        if (subject is { Kind: ThingKind.Hole, Id: 0 } && action == ActorAction.Dig) return To3(subject.Pos);
+        if (subject is { Kind: ThingKind.Hole, Id: 0 } && action == ActorAction.Dig)
+            return To3(subject.Pos, SandIsland.Dry(subject.Pos) ? SandIsland.Height(subject.Pos) : 0);
         if (!props.TryGetValue(subject.Id, out var prop)) return null;
         if (action == ActorAction.CutStoneBricks && prop is BenchProp bench) {
             var stone = bench.StoneBrickBlank;
@@ -2223,10 +2237,12 @@ public partial class WorldView : Node3D {
         playerRing.Position = To3(World.Player, (World.Piers.Height(World.Player) ?? 0) + .015f);
         removalMark.Update(World, Removal);
         var ground = DiggingAt.GetValueOrDefault();
-        bool canPoint = Placing != null && Layer == Layer.Surface && (DiggingAt.HasValue || TryGroundPoint(Mouse, out ground));
         var kind = Placing.GetValueOrDefault();
+        bool digging = kind == ThingKind.Hole;
+        bool canPoint = Placing != null && Layer == Layer.Surface
+            && (DiggingAt.HasValue || (digging ? TryDigPoint(Mouse, out ground) : TryGroundPoint(Mouse, out ground)));
         var at = canPoint ? World.Construction.Snap(kind, ground.Round()) : Vector2.Zero;
-        bool digging = kind == ThingKind.Hole, sand = canPoint && digging && Beach.IsSand(at);
+        bool sand = canPoint && digging && Beach.IsSand(at);
         placeTile.Visible = canPoint && (!digging || sand);
         var shown = !canPoint || sand ? null : kind == ThingKind.Mine ? mineGhosts[Cliff.Nearest(at).Ore] : ghosts[kind];
         if (shown != ghost) {
@@ -2239,7 +2255,7 @@ public partial class WorldView : Node3D {
         var checkedAt = kind == ThingKind.Pier ? ground.Round() : at;
         bool valid = digging ? World.Holes.Block(at) == null : World.Construction.PlacementBlock(kind, checkedAt, rotation: rotation) == null;
         if (placeTile.Visible) {
-            placeTile.Position = To3(at, sand ? .023f : .02f);
+            placeTile.Position = To3(at, sand && SandIsland.Dry(at) ? SandIsland.Height(at) + .04f : sand ? .023f : .02f);
             float scale = sand ? 1 / PlacementSize : 1;
             placeTile.Scale = new Vector3(scale, 1, scale);
             placeTile.MaterialOverride = valid ? GhostValid : GhostBlocked;

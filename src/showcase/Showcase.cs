@@ -94,6 +94,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
 
     /// <summary>Stages the pier, its active dry dock or a rower off the shore for close review.</summary>
     private void PierReview(string scene) {
+        if (scene == "island-sand") { IslandSandReview(); return; }
         var anchor = PierSite.Snap(Terrain.Point(Terrain.CoastLine, -8));
         world.S.Things.RemoveAll(t => t.Pos.DistanceTo(anchor) < 15);
         var pier = world.Add(ThingKind.Pier, anchor, rotation: PierSite.RotationAt(anchor));
@@ -143,6 +144,29 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         view.Zoom = Launch.Number("--zoom", scene is "row" or "reverse" or "turn" or "passenger" ? 2.7f : 1.45f);
         world.Tick(0);
         if (Launch.Has("--panel")) panel.Select(pier); else panel.Close();
+        if (Launch.Has("--hide-ui")) ui.Visible = false;
+    }
+
+    /// <summary>Digs an island square at low tide or shows it after the next high tide refills it.</summary>
+    private void IslandSandReview() {
+        var square = new Vector2(201, 198);
+        world.Player = square + Vector2.Down;
+        world.S.Time = world.Data.DaySeconds * (world.Data.MoonCycleDays / 2 + .2f);
+        world.S.Backpack.Add("steel_shovel", 1);
+        world.SelectInHand("steel_shovel");
+        if (world.Holes.Begin(square, 1)) {
+            world.Tick(6);
+            world.Holes.Finish(1);
+        }
+        if (Launch.Has("--pier-refill")) {
+            float before = world.Time;
+            world.S.Time += world.Data.DaySeconds * world.Data.MoonCycleDays / 2;
+            world.Beach.Tick(before);
+        }
+        world.Tick(0);
+        AimAt(square + Vector2.Up * 1.1f);
+        view.Zoom = Launch.Number("--zoom", 2.5f);
+        panel.Close();
         if (Launch.Has("--hide-ui")) ui.Visible = false;
     }
 

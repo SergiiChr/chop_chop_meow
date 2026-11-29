@@ -204,6 +204,7 @@ public sealed partial class World {
             case Verb.SetCompost: SetCompost(t, c.Count != 0); break;
             case Verb.SkipFood: SetSkipFood(t, c.Count != 0); break;
             case Verb.SupplyPier: Piers.Supply(t, c.Item, c.Count); break;
+            case Verb.SetBoatMark: Piers.SetBoatMark(t, c.Count != 0); break;
             case Verb.BuildBoat: Piers.StartBoat(t); break;
             case Verb.SupplyMine: Mines.Supply(t, c.Item, c.Count); break;
             case Verb.LoadBatch: LoadBatch(t, Math.Clamp(c.Count, 1, 5)); break;

@@ -25,6 +25,7 @@ public partial class PierPanel(PageTools tools, Thing subject) : ThingPage(tools
 
     private void OpenPier() {
         AddLabel("Dry dock", 16);
+        BoatRecipe();
         if (thing.BoatBerth == 0) Supplies(world.Data.BoatMaterials);
         else {
             string step = thing.BoatStage switch {
@@ -56,6 +57,41 @@ public partial class PierPanel(PageTools tools, Thing subject) : ThingPage(tools
                 dock.Text = boat != 0 ? $"Board {i + 1}" : reserved ? $"{i + 1} · Building" : $"{i + 1} · Open";
             });
         }
+    }
+
+    /// <summary>The boat recipe can be marked for workers without taking away manual work in the shed.</summary>
+    private void BoatRecipe() {
+        var (card, _) = ItemSlot.Create("craft_boat");
+        card.CustomMinimumSize = new Vector2(0, 64);
+        card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        card.Pressed += () => kit.Run(() => world.Piers.SetBoatMark(thing, !thing.BoatMarked));
+        var face = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        face.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.Minsize, 8);
+        face.AddThemeConstantOverride("separation", 8);
+        card.AddChild(face);
+        var boat = Style.Icon(Icons.Of("boat"), 42);
+        boat.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        face.AddChild(boat);
+        var text = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
+        face.AddChild(text);
+        text.AddChild(Style.Text("Boat", 13, Style.Ink));
+        var inputs = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        inputs.AddThemeConstantOverride("separation", 3);
+        text.AddChild(inputs);
+        foreach (var (item, amount) in world.Data.BoatMaterials) {
+            inputs.AddChild(Style.Icon(Icons.Of(item), 18));
+            inputs.AddChild(Style.Text(amount.ToString(), 13, Style.Ink));
+        }
+        var hat = Style.Corner(Style.Icon(Icons.Of("hardhat"), 34), .5f, 0, 18);
+        hat.Name = "kept";
+        card.AddChild(hat);
+        live.Watch(() => thing.BoatMarked, marked => {
+            hat.Visible = marked;
+            var plate = marked ? Style.PlateKept : Style.PlateSelected;
+            Style.Skin(card, plate, plate);
+            card.TooltipText = marked ? "Click to stop automatic boat supply and building." : "Click to let workers supply and build boats automatically.";
+        });
+        AddChild(card);
     }
 
     private void Supplies(Dictionary<string, int> materials) {

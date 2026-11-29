@@ -134,6 +134,14 @@ public static class PierChecks {
         world.SetDuty(worker, pier, JobKind.Build, true);
         Work(world, data.DaySeconds * 4, () => pier.PierStage == PierStage.Open);
         Require(pier.PierStage == PierStage.Open, $"one worker with storage and tools must build the Pier: {pier.PierStage} {worker.Status}");
+        Work(world, 25);
+        foreach (var (item, amount) in data.BoatMaterials)
+            Require(store.Inventory[item] + boatStore.Inventory[item] == amount, "workers must leave boat materials in storage until the boat is marked");
+        Require(pier.Inventory.Count == 0 && pier.BoatBerth == 0, "a newly opened Pier waits for its first boat");
+        world.Piers.SetBoatMark(pier, true);
+        Work(world, data.DaySeconds * 2, () => pier.BoatBuilder == -worker.Id);
+        Require(pier.BoatBuilder == -worker.Id, "the marked boat should be supplied and started by the worker");
+        world.Piers.SetBoatMark(pier, false);
         Work(world, data.DaySeconds * 2, () => world.Boats.Docked(pier, 0) != null);
         Require(world.Boats.Docked(pier, 0) != null && store.Inventory.Count + boatStore.Inventory.Count == 0,
             $"the worker must haul the boat materials, enter the shed and launch its hull: {worker.Status}");
@@ -143,6 +151,7 @@ public static class PierChecks {
         var world = FundedWorld(data);
         var pier = PlaceFinishedPier(world);
         SupplyHull(world, pier);
+        world.Piers.SetBoatMark(pier, true);
         var first = AddWorker(world, PierSite.Approach(pier));
         var second = AddWorker(world, PierSite.Approach(pier) + Terrain.Sideways);
         world.SetDuty(first, pier, JobKind.Build, true);
@@ -229,9 +238,10 @@ public static class PierChecks {
         var pier = PlaceFinishedPier(world);
         for (int berth = 0; berth < 3; berth++) {
             SupplyHull(world, pier);
-            Require(pier.BoatBerth == berth + 1, "the next hull must reserve an unoccupied berth");
+            Require(pier.BoatBerth == 0 && pier.Inventory.Has(data.BoatMaterials), "an unmarked boat waits for its builder before spending anything");
             world.Player = PierSite.Door(pier);
             world.Piers.StartBoat(pier);
+            Require(pier.BoatBerth == berth + 1, "starting the next hull must reserve an unoccupied berth");
             world.Tick(Piers.BoatSeconds(BoatStage.Keel) + .1f);
             Require(pier.BoatStage == BoatStage.Planking, "fitting the keel and ribs must finish before planking");
             world.Tick(Piers.BoatSeconds(BoatStage.Planking) + .1f);
@@ -241,6 +251,11 @@ public static class PierChecks {
             world.Tick(Piers.BoatSeconds(BoatStage.Launch));
             Require(world.Boats.Docked(pier, berth) != null && world.Me.PierShed == 0, "launching must put the boat in its berth and release the player");
         }
+        world.Piers.SetBoatMark(pier, true);
+        Require(world.Piers.Need(pier, "planks", hauling: true) == 0, "a full dock must stop requesting another load");
+        world.Deserialize(world.Serialize());
+        pier = world.Find(pier.Id)!;
+        Require(pier.BoatMarked, "the boat recipe must keep its hard hat when the settlement reloads");
         SupplyHull(world, pier);
         Require(pier.BoatBerth == 0 && world.Piers.BoatBlock(pier) == "All three berths are taken.", "a fourth hull must not start until a berth opens");
     }

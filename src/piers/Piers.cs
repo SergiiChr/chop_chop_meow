@@ -26,7 +26,8 @@ public sealed class Piers(World world) {
     }
 
     internal static bool Valid(Thing pier) =>
-        Enum.IsDefined(pier.PierStage) && Enum.IsDefined(pier.BoatStage) && pier.BoatBerth is >= 0 and <= Boats.Berths &&
+        Enum.IsDefined(pier.PierStage) && (!pier.BoatMarked || pier is { Kind: ThingKind.Pier, PierStage: PierStage.Open }) &&
+        Enum.IsDefined(pier.BoatStage) && pier.BoatBerth is >= 0 and <= Boats.Berths &&
         pier.BoatProgress is >= 0 and <= 1 && (pier.BoatBerth == 0
             ? pier.BoatBuilder == 0 && pier.BoatStage == BoatStage.Keel && pier.BoatProgress == 0
             : pier.Kind == ThingKind.Pier && pier.PierStage == PierStage.Open);
@@ -68,17 +69,18 @@ public sealed class Piers(World world) {
         return null;
     }
 
-    internal Dictionary<string, int>? Materials(Thing pier) => pier.PierStage switch {
+    internal Dictionary<string, int>? Materials(Thing pier, bool hauling = false) => pier.PierStage switch {
         < PierStage.Supplied => world.Data.PierMaterials,
-        PierStage.Open when pier.BoatBerth == 0 => world.Data.BoatMaterials,
+        PierStage.Open when pier.BoatBerth == 0 && (!hauling || pier.BoatMarked && world.Boats.OpenBerth(pier) >= 0) => world.Data.BoatMaterials,
         _ => null
     };
 
-    public int Need(Thing pier, string item) => Materials(pier) is { } materials && materials.TryGetValue(item, out int amount)
+    public int Need(Thing pier, string item, bool hauling = false) => Materials(pier, hauling) is { } materials && materials.TryGetValue(item, out int amount)
         ? Math.Max(0, amount - pier.Inventory[item]) : 0;
 
     internal string Wants(Thing pier) {
-        if (Materials(pier) is not { } materials) return "Waiting for the next load";
+        if (Materials(pier, hauling: true) is not { } materials)
+            return pier.PierStage == PierStage.Open && !pier.BoatMarked ? "No boat marked for workers" : "Waiting for the next load";
         int key = (int)pier.PierStage;
         foreach (var item in materials.Keys) key = key * 101 + Need(pier, item);
         if (!wants.TryGetValue(pier.Id, out var cached) || cached.Key != key) {
@@ -116,10 +118,22 @@ public sealed class Piers(World world) {
             pier.PierStage = PierStage.Supplied;
             pier.Progress = 0;
             world.Say("The Pier has its materials. Use a hammer or assign a worker to build it.");
-        } else if (pier.PierStage == PierStage.Open && pier.BoatBerth == 0 &&
-                world.Boats.OpenBerth(pier) is >= 0 and int berth && pier.Inventory.Spend(world.Data.BoatMaterials)) {
-            pier.BoatBerth = berth + 1;
         }
+    }
+
+    public void SetBoatMark(Thing pier, bool marked) {
+        if (pier.Kind != ThingKind.Pier || pier.PierStage != PierStage.Open || world.Busy() ||
+            world.Forwarded(Verb.SetBoatMark, pier.Id, count: marked ? 1 : 0)) return;
+        pier.BoatMarked = marked;
+    }
+
+    /// <summary>A builder taking up a new hull pays for it and claims its berth together.</summary>
+    private bool TakeHull(Thing pier) {
+        if (pier.BoatBerth != 0) return true;
+        int berth = world.Boats.OpenBerth(pier);
+        if (berth < 0 || !pier.Inventory.Spend(world.Data.BoatMaterials)) return false;
+        pier.BoatBerth = berth + 1;
+        return true;
     }
 
     public bool LaunchBlocked(Thing pier) => pier.BoatBerth != 0 && pier.BoatStage == BoatStage.Launch &&
@@ -130,14 +144,15 @@ public sealed class Piers(World world) {
         if (LaunchBlocked(pier)) return LaunchBlockedText;
         if (pier.BoatBuilder != 0) return "Someone is already working in the shed.";
         if (pier.BoatBerth != 0) return null;
-        return world.Boats.OpenBerth(pier) < 0 ? "All three berths are taken." : "Bring materials to the dry dock first.";
+        if (world.Boats.OpenBerth(pier) < 0) return "All three berths are taken.";
+        return pier.Inventory.Has(world.Data.BoatMaterials) ? null : "Bring materials to the dry dock first.";
     }
 
     public void StartBoat(Thing pier) {
         if (world.Busy() || world.Sheltered != 0) return;
         if (BoatBlock(pier) is string reason) { world.Say(reason); return; }
         if (world.Player.DistanceTo(PierSite.Door(pier)) > WorkReach) { world.Say("Walk to the shed door."); return; }
-        if (world.Forwarded(Verb.BuildBoat, pier.Id)) return;
+        if (world.Forwarded(Verb.BuildBoat, pier.Id) || !TakeHull(pier)) return;
         pier.BoatBuilder = world.S.Actor.Id;
         world.S.Actor.PierShed = pier.Id;
         world.S.Actor.GatherTarget = 0;
@@ -191,9 +206,11 @@ public sealed class Piers(World world) {
             return false;
         }
         if (pier.BoatBuilder != -worker.Id) {
+            if (pier.BoatBerth == 0 && !pier.BoatMarked) { worker.Status = "No boat marked for workers"; return false; }
             if (BoatBlock(pier) is string reason) { worker.Status = reason; return false; }
             worker.Status = "Walking to the Pier shed";
             if (!world.Walk(worker, PierSite.Door(pier), dt, .2f)) return true;
+            if (!TakeHull(pier)) return false;
             pier.BoatBuilder = -worker.Id;
         }
         worker.Status = pier.BoatStage switch {

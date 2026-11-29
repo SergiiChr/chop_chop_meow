@@ -1913,13 +1913,14 @@ A miner then carries a load of it to the nearest place that takes it (`Mines.Min
 The Pier plan is free to mark and snaps to the low-tide sea shore, facing the local curve's outward direction.
 Both the bank approach and nearby water must be open.
 Marking the Pier opens deliveries immediately. Once the site has 100 wood planks and 100 stone bricks, a builder can start hammering the Pier together.
-Worker Build and Haul jobs and the player's held right mouse use the same stages and inventory.
+A player holding right mouse with a hammer and a worker assigned to Build share the same workday of progress.
 A finished Pier's deck joins the world walk search. The ramp and berth access leave the sea below unwalkable.
 A shovel can still collect the original beach squares even where the steps overlap them.
 The Pier blocks planting holes through the deck but does not change the beach tide, dig reach or sand yield.
 
-Deliveries to the finished Pier fill the next boat's supply slots.
-The dry dock spends a complete set of boat materials and reserves one free berth for the hull.
+A new Pier opens with its boat recipe unmarked. A player can deliver supplies by hand and start one hull at the shed.
+Marking the boat recipe with the hard hat lets haulers supply it while a berth is free and lets an assigned builder start the next boat.
+The builder spends a complete set of materials and reserves a berth on starting the hull. Removing the hard hat stops new work and leaves the current hull available to finish.
 The builder goes to the shed door, then works on the keel and ribs, hull planks and launch in order.
 `Thing.BoatBuilder` names one active builder. A player stays in `PlayerState.PierShed` until exiting or launching.
 A worker who stops working releases the shed. Neither leaving nor disconnecting resets the hull's stage or progress.
@@ -1935,6 +1936,9 @@ A boat alongside the island or mainland stays afloat while its crew steps onto t
 
 The sand island rises offshore within the valley's exploration map. Its walking surface, the shape that stops a hull, and the drawn sand share the same shoreline.
 The island comes into view as a boat approaches. The floating hull samples the wave phases used by the sea shader.
+The island's low shelf exposes sand at low tide. Shovel work gives the mainland sand yield and writes to the same
+stripped sand square set. Tide checks compare the island ground height with the same sea height the coast view draws.
+A square that stays above high water does not refill. The shovel pointer and sand cut follow the raised island mesh.
 
 ### Farming
 

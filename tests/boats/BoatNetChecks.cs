@@ -17,6 +17,7 @@ public partial class Game {
         var landing = pier.ToWorld(new Vector2(-.15f, 8.9f));
         Warp(Hosted, landing); Warp(guest, landing);
         await Until(() => guest.BoatId == boat.Id, "the guest boarding as rower", 20);
+        Require(pier.BoatMarked, "the host must receive the guest's boat recipe mark");
         await OpenBoatAndBoard();
         await Until(() => world.Me.BoatSeat == 1 && world.Me.BoatId == boat.Id, "the host sitting in the passenger seat");
         Signal("both-aboard");
@@ -34,6 +35,9 @@ public partial class Game {
     private async Task GuestRowsWithHost() {
         await CloseWithEsc();
         await Until(() => world.ThingsOf(ThingKind.Boat).Any(t => world.Player.DistanceTo(t.Pos) < 2.5f), "reaching the boat beside the Pier", 20);
+        var pier = world.ThingsOf(ThingKind.Pier).Single();
+        world.Piers.SetBoatMark(pier, true);
+        await Until(() => pier.BoatMarked, "the guest seeing the boat recipe marked by the server");
         var boat = await OpenBoatAndBoard();
         await Signaled("both-aboard");
         var start = boat.Pos;

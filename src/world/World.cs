@@ -114,6 +114,8 @@ public sealed class Thing {
     /// <summary>How far a mine is built.</summary>
     public MineStage MineStage { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public PierStage PierStage { get; set; }
+    /// <summary>The boat recipe's hard hat on a finished Pier.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool BoatMarked { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public BoatStage BoatStage { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float BoatProgress { get; set; }
     /// <summary>The person in the shed, as a positive player id or a negative worker id.</summary>

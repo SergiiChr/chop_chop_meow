@@ -8,6 +8,7 @@ using static WorldSteps;
 public static class SandChecks {
     public static void Run(GameData data) {
         Test(CheckShovelDigsTenSandFromOneSquare, data);
+        Test(CheckIslandSandCanBeDugSavedAndDugAgainAfterHighTide, data);
         Test(CheckSandStaysStrippedUntilTheNextHighTideEvenAcrossASave, data);
         Test(CheckTideCountdownAlternatesAtTheMoonExtremes, data);
         Test(CheckSandAtTheInlandEdgeIsDugAndRefilled, data);
@@ -31,6 +32,30 @@ public static class SandChecks {
         Require(!world.Holes.Begin(SandSquare, 3), "a stripped square should give no more sand");
         Require(message == "No more sand left.", $"a stripped square should say there is no sand left, not: {message}");
         Require(world.Holes.Begin(SandSquare + Vector2.Left, 4), "digging one square should leave its neighbour intact");
+    }
+
+    private static void CheckIslandSandCanBeDugSavedAndDugAgainAfterHighTide(GameData data) {
+        var world = EmptyWorld(data);
+        var square = new Vector2(201, 198);
+        var tile = Terrain.TileAt(square);
+        EquipBeachShovel(world);
+        world.Player = square + Vector2.Down;
+        Require(world.CanStand(world.Player), "the player must be able to reach the island's sand from shore");
+        Require(!world.Holes.Begin(square, 1), "the tide must cover the island's outer sand at full moon");
+        RunUntil(world, 4 * data.DaySeconds);
+        DigSand(world, square, 2);
+        Require(world.Beach.Stripped(tile) && world.Backpack["sand"] == 10 && world.ThingsOf(ThingKind.Hole).Count == 0,
+            "the island should yield ten sand and show a stripped square, not a planting hole");
+        string save = world.Serialize();
+
+        RunUntil(world, 8 * data.DaySeconds);
+        Require(!world.Beach.Stripped(tile), "the island's stripped sand must refill at high tide");
+        Require(!world.Holes.Begin(square, 3), "the refilled square must remain undiggable while underwater");
+        world.Deserialize(save);
+        Require(world.Beach.Stripped(tile), "loading must restore the island's stripped sand");
+        RunUntil(world, 12 * data.DaySeconds);
+        DigSand(world, square, 4);
+        Require(world.Backpack["sand"] == 20, "the island must yield a second ten sand once the tide goes back out");
     }
 
     private static void CheckSandStaysStrippedUntilTheNextHighTideEvenAcrossASave(GameData data) {

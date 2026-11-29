@@ -386,7 +386,7 @@ public sealed class PlayerControl {
         }
         // The shovel targets sand even when a Pier or boat is drawn over it, and any ground under a firebug.
         if (Mode is ClickMode.Dig && (t is { Roams: true } ||
-            t?.Kind is ThingKind.Pier or ThingKind.Boat && view.TryGroundPoint(at, out var beach) && Beach.IsSand(beach.Round()))) t = null;
+            t?.Kind is ThingKind.Pier or ThingKind.Boat && view.TryDigPoint(at, out var beach) && Beach.IsSand(beach.Round()))) t = null;
         if (t?.IsResource == true || t?.IsPage == true || t?.Kind == ThingKind.Farm || t is { Kind: ThingKind.Mine, MineStage: not MineStage.Open } or { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) {
             gathering = t; gatherHeld = false;
             // A page has no page of its own to mark.
@@ -395,7 +395,7 @@ public sealed class PlayerControl {
         lifting = t?.Kind is ThingKind.Crate or ThingKind.Barrel ? t : null; liftClock = 0;
         if (t != null) return;
         if (Mode is ClickMode.Dig) {
-            if (!view.TryGroundPoint(at, out var ground)) return;
+            if (!view.TryDigPoint(at, out var ground)) return;
             var spot = ground.Round();
             if (world.Holes.Block(spot) is string blocked) { kit.Notify(blocked); return; }
             DiggingAt = spot;
