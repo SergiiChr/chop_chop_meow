@@ -116,11 +116,12 @@ internal sealed class CaveRock {
     private static float BayWall(Vector3 p) {
         var ground = new Vector2(p.X, p.Z);
         float walls = Terrain.CaveBayWalls(ground);
-        if (walls <= 0) return CaveMap.Solid;
         float up = Math.Max(0, p.Y);
-        float back = up < 2.2f ? .1f * up : .22f + (up - 2.2f) * 2.2f;
-        // Away from the bay the face sinks under the mountain's own slope.
+        // Away from the bay the face sinks under the mountain's own slope, and stays there past the bay's walls:
+        // rock that ended there would stand up out of the valley's ground as a thin wall round the bay.
         float slope = up / 1.6f + .3f;
+        if (walls <= 0) return Math.Min(CaveMap.Solid, -Terrain.FromMountains(ground) - slope);
+        float back = up < 2.2f ? .1f * up : .22f + (up - 2.2f) * 2.2f;
         return Math.Min(CaveMap.Solid, -Terrain.FromMountains(ground) - Mathf.Lerp(slope, back, walls));
     }
 

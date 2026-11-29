@@ -94,7 +94,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
 
     /// <summary>Puts the player by X1 or at a named spot in the caves, with a lit torch unless <c>--unlit</c> is given, or with a full lantern in hand for <c>--cave-lantern</c>.</summary>
     private void CavePlay(string start) {
-        world.S.Time = world.Data.DaySeconds * .31f;
+        world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .31f);
         if (Launch.Has("--cave-lantern")) {
             var lantern = world.Lanterns.NewEmpty();
             world.Lanterns.FillForReview(lantern, Lanterns.Capacity);
