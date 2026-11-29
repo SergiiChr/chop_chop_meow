@@ -410,6 +410,7 @@ public partial class WorldView : Node3D {
                 : player.Surface.Ready && World.Me.PierShed == 0 ? player.Surface.Height : World.WalkingHeight(at);
             if (World.Me.BoatStep != BoatStep.None)
                 floor = playerRig.Root.GlobalPosition.Y - (BoatShape.FloorTop + BoatShape.Freeboard + .58f) * seated;
+            if (World.Me.BoatId == 0 && World.Me.PierShed == 0) at += player.Surface.Offset;
             firstPerson.Frame(camera, at, floor);
             return;
         }
@@ -1104,7 +1105,7 @@ public partial class WorldView : Node3D {
         bool walking = !sleeping && downed == 0 && who.BoatId == 0 && who.PierShed == 0 && door == null;
         if (!walking || worldReplaced) state.Surface = default;
         if (!sleeping) {
-            var pose = tugs.PulledArms(downed > 0 ? state.Pose : StandingPose(rig, state, walking ? World : null, dt), who, ref pull, dt);
+            var pose = tugs.PulledArms(downed > 0 ? state.Pose : StandingPose(rig, state, walking ? World : null, dt, keepFacing: FirstPerson && state == player), who, ref pull, dt);
             bool torch = who.Torch > 0 && who.RespawnIn <= 0 && (who.TorchLit || who.TorchKindling > 0 || equipped == null);
             if (downed > 0) FallBackView.FallBack(rig, state, pose, downed, torch, who.RespawnIn > 0 ? null : HoldingOff(who.Id));
             else {
@@ -1124,12 +1125,12 @@ public partial class WorldView : Node3D {
         ShowStanding(rig, state, StandingPose(rig, state, surface, dt), tool, torch, door, dt, barrel, vessel, filled);
 
     /// <summary>Places the upright rig so the pose can aim at the actor's mark in its own frame.</summary>
-    private static Pose StandingPose(ActorRig rig, ActorState state, World? surface, float dt) {
+    private static Pose StandingPose(ActorRig rig, ActorState state, World? surface, float dt, bool keepFacing = false) {
         var pose = state.Pose;
         if (surface == null) rig.Root.Position = StandsAt(state.Position);
         else {
-            pose = state.Surface.Stand(surface, pose, state.Position, state.Yaw, dt);
-            rig.Root.Position = To3(state.Position, state.Surface.Height);
+            pose = state.Surface.Stand(surface, pose, state.Position, state.Yaw, dt, keepFacing);
+            rig.Root.Position = To3(state.Position + state.Surface.Offset, state.Surface.Height);
         }
         // The body leans about its feet into a turn, and the head looks ahead of it.
         rig.Root.Rotation = new Vector3(0, surface == null ? state.Yaw : state.Surface.Yaw, state.Turning.Bank);
@@ -2271,7 +2272,7 @@ public partial class WorldView : Node3D {
             return;
         }
         playerRing.Visible = !World.Dead && Layer == Layer.Surface && !FirstPerson && World.Me.BoatId == 0 && World.Me.PierShed == 0;
-        playerRing.Position = To3(World.Player, (player.Surface.Ready ? player.Surface.Height : World.WalkingHeight(World.Player)) + .015f);
+        playerRing.Position = To3(World.Player + player.Surface.Offset, (player.Surface.Ready ? player.Surface.Height : World.WalkingHeight(World.Player)) + .015f);
         removalMark.Update(World, Removal);
         var ground = DiggingAt.GetValueOrDefault();
         var kind = Placing.GetValueOrDefault();

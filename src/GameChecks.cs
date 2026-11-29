@@ -851,6 +851,7 @@ public partial class Game {
             await RunMineUIChecks();
             await TestClean(CheckMarkedPierShowsDeliveriesAndWorkerConstruction);
             await TestClean(CheckExitBuildingLeavesTheHullInTheDryDock);
+            await TestClean(CheckFirstPersonKeepsItsHeadingAcrossThePierLip);
             await RunHudUIChecks();
             await RunFoodEffectUIChecks();
             await RunHotbarUIChecks();

@@ -8,13 +8,14 @@ internal struct SurfaceStep {
     internal bool Ready { get; private set; }
     internal float Height => height;
     internal float Yaw { get; private set; }
+    internal Vector2 Offset => highStep.Offset;
     private HighStepPose highStep;
     internal readonly Pose CarryTool(Pose pose) => highStep.Active ? highStep.CarryTool(pose) : pose;
     internal readonly void PlaceBoots(ActorRig rig) => highStep.PlaceBoots(rig);
     private float height, speed;
     private Vector2 previous, travel;
 
-    internal Pose Stand(World world, Pose pose, Vector2 at, float yaw, float dt) {
+    internal Pose Stand(World world, Pose pose, Vector2 at, float yaw, float dt, bool keepFacing = false) {
         Yaw = yaw;
         float floor = world.WalkingHeight(at, out bool nearSteps);
         var moved = at - previous;
@@ -30,7 +31,7 @@ internal struct SurfaceStep {
         else if (travel == Vector2.Zero) travel = facing;
         previous = at;
         if ((highStep.Active || !relocated && moved.LengthSquared() > .000001f) &&
-            highStep.Stand(world, pose, at, travel, floor, yaw, out var climb, out float support)) {
+            highStep.Stand(world, pose, at, travel, floor, yaw, keepFacing, out var climb, out float support)) {
             height = support; speed = 0; Yaw = highStep.Yaw;
             return climb;
         }

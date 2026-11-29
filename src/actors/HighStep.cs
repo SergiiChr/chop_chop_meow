@@ -26,6 +26,23 @@ internal readonly record struct HighStep(Vector2 Edge, float FromHeight, float T
         return true;
     }
 
+    /// <summary>Finds the uphill normal to the face from its crossing points on either side of a boot.</summary>
+    internal Vector2 Normal(World world, Vector2 uphill, float floor) {
+        // Nearly parallel travel can put the next crossing for one boot several metres down the edge.
+        // Probe across the travel line instead when that boot cannot reach it.
+        var normal = FaceNormal(world, uphill, floor);
+        if (normal == Vector2.Zero) normal = FaceNormal(world, uphill.Orthogonal(), floor);
+        if (normal == Vector2.Zero) return uphill;
+        return normal.Dot(uphill) < 0 ? -normal : normal;
+    }
+
+    private Vector2 FaceNormal(World world, Vector2 direction, float floor) {
+        var aside = direction.Orthogonal() * ActorAnimation.LegSide;
+        return TryFind(world, Edge + aside, direction, floor, out var left) &&
+            TryFind(world, Edge - aside, direction, floor, out var right)
+            ? (left.Edge - right.Edge).Orthogonal().Normalized() : Vector2.Zero;
+    }
+
     /// <summary>Brackets the halfway height along a stride over a single lip or a flight of stairs.</summary>
     internal static (float Lo, float Hi) Halfway(World world, Vector2 at, Vector2 direction, float floor, float before, float after, float reach, int iterations) {
         float lo = -reach, hi = reach;

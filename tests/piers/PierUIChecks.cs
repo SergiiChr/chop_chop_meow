@@ -7,6 +7,58 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
+    /// <summary>Checks the camera and the visible body while each real movement key carries the player across the lip.</summary>
+    private async Task CheckFirstPersonKeepsItsHeadingAcrossThePierLip() {
+        var home = Hosted.Player;
+        var pier = PlaceFinishedPier(Hosted);
+        var normal = PierSite.Seaward(pier);
+        var lip = pier.ToWorld(new Vector2(.05f, PierSite.MainDeck.Position.Y));
+        await ToggleFirstPersonPreviewInPauseMenu();
+        var camera = GetViewport().GetCamera3D();
+        var original = view.FirstPersonForward;
+        void LookAlong(Vector2 heading) {
+            var window = GetViewport().GetFinalTransform();
+            var center = window * GetViewport().GetVisibleRect().GetCenter();
+            Input.ParseInputEvent(new InputEventMouseMotion {
+                Position = center,
+                GlobalPosition = center,
+                Relative = window.BasisXform(new Vector2(view.FirstPersonForward.AngleTo(heading) / .0025f, 0))
+            });
+        }
+        foreach (var (key, up, turn) in new[] {
+            (Key.W, true, 0f), (Key.S, false, 0f), (Key.A, true, Mathf.Pi / 2), (Key.D, false, Mathf.Pi / 2)
+        }) {
+            var heading = normal.Rotated(turn);
+            var travel = up ? normal : -normal;
+            var start = lip - travel * 1.35f;
+            Warp(Hosted, start);
+            LookAlong(heading);
+            await Until(() => world.Player.DistanceTo(start) < .03f && view.FirstPersonForward.Dot(heading) > .999f,
+                $"facing the Pier for the {key} crossing", 3);
+            int crossingFrames = 0;
+            await Holding(key, () => Until(() => {
+                var root = view.PlayerRig.Root.GlobalTransform;
+                float past = (new Vector2(root.Origin.X, root.Origin.Z) - lip).Dot(travel);
+                if (Mathf.Abs(past) < .35f) {
+                    var eyes = -camera.GlobalBasis.Z;
+                    var chest = root.Basis.Z;
+                    Require(new Vector2(eyes.X, eyes.Z).Normalized().Dot(heading) > .995f &&
+                        new Vector2(chest.X, chest.Z).Normalized().Dot(heading) > .995f,
+                        $"pressing {key} across the Pier lip must keep the camera and the body facing the same direction");
+                    crossingFrames++;
+                }
+                return past > 1.1f;
+            }, $"crossing the Pier lip with {key}", 5));
+            Require(crossingFrames >= 3, $"the {key} crossing must show the walker going over the lip");
+        }
+        LookAlong(original);
+        await Frames();
+        await ToggleFirstPersonPreviewInPauseMenu();
+        RemoveThings(Hosted, t => t == pier);
+        Warp(Hosted, home);
+        await Frames();
+    }
+
     private async Task CheckMarkedPierShowsDeliveriesAndWorkerConstruction() {
         var home = Hosted.Player;
         var pier = PierSteps.MarkPier(Hosted);

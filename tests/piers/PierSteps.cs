@@ -6,7 +6,7 @@ using static SetupSteps;
 
 public static class PierSteps {
     /// <summary>The posed leg in a cross-section of the deck lip. Positive X is over the planks and Y is height above sand.</summary>
-    internal readonly record struct LegAtLip(Vector2 Toe, Vector2 Heel, Vector2 Ankle, Vector2 Knee, Vector2 Hip) {
+    internal readonly record struct LegAtLip(Vector2 Toe, Vector2 Heel, Vector2 Ankle, Vector2 Knee, Vector2 Hip, Vector2 GroundCenter) {
         internal bool OnSand => Mathf.Max(Toe.X, Heel.X) < 0 && Mathf.Abs(Mathf.Min(Toe.Y, Heel.Y)) < .035f;
         internal bool OnDeck => Mathf.Min(Toe.X, Heel.X) > 0 && Mathf.Abs(Mathf.Min(Toe.Y, Heel.Y) - PierSite.DeckHeight) < .035f;
         internal float Center => (Toe.X + Heel.X) / 2;
@@ -37,7 +37,8 @@ public static class PierSteps {
         }
         var (toe, heel) = rig.BootSole(left);
         var (hip, knee, ankle) = rig.LegJoints(left);
-        return new(At(toe), At(heel), At(ankle), At(knee), At(hip));
+        var center = root * ((toe + heel) / 2);
+        return new(At(toe), At(heel), At(ankle), At(knee), At(hip), new(center.X, center.Z));
     }
 
     /// <summary>The corners of both pieces of the steel axe head measured from its grip.</summary>

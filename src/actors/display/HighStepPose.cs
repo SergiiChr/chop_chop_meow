@@ -4,43 +4,82 @@ namespace ChopChopMeow;
 
 /// <summary>Plants one boot on either side of a ledge and moves the body over the boot taking its weight.</summary>
 internal struct HighStepPose {
-    private Vector2 direction, uphill, upperAnchor, lowerAnchor;
+    private Vector2 direction, uphill, lip, upperAnchor, lowerAnchor, alongLip;
+    private bool oblique;
+    internal Vector2 Offset { get; private set; }
     private bool upperLeft, ascending;
     private float weight, toolWeight, distance, rise, low;
     internal float Yaw { get; private set; }
-    internal readonly bool Active => weight > 0 || toolWeight > 0;
+    internal readonly bool Active => weight > 0 || toolWeight > 0 || Offset != Vector2.Zero;
 
-    internal bool Stand(World world, Pose gait, Vector2 at, Vector2 travel, float floor, float yaw, out Pose pose, out float height) {
+    internal bool Stand(World world, Pose gait, Vector2 at, Vector2 travel, float floor, float yaw, bool keepFacing, out Pose pose, out float height) {
         pose = gait;
         height = floor;
         // Keep the same footholds if the walker pauses or backs out midway.
-        var path = weight > 0 && Mathf.Abs((at - upperAnchor).Dot(direction.Orthogonal())) < .45f ? direction : travel;
-        if (!HighStep.TryFind(world, at, path, floor, out var step, HighStep.Approach)) {
+        var facing = new Vector2(Mathf.Sin(yaw), Mathf.Cos(yaw));
+        // Backing across the lip follows the opposite step in reverse, with the knees still facing the view.
+        var heading = keepFacing && travel.Dot(facing) < -.5f ? -travel : travel;
+        bool held = weight > 0 && Mathf.Abs((at - lip).Dot(direction.Orthogonal())) < .45f;
+        var path = held ? direction : heading;
+        Offset = alongLip = Vector2.Zero;
+        // A grazing approach starts moving the hips across the face before the boots leave their ordinary gait.
+        const float approach = HighStep.Approach + .65f;
+        if (!HighStep.TryFind(world, at, path, floor, out var step, HighStep.Approach) &&
+            !HighStep.TryFind(world, at, path, floor, out step, approach)) {
             weight = toolWeight = 0;
             return false;
         }
-        bool up = step.ToHeight > step.FromHeight;
-        ascending = up;
-        uphill = up ? path : -path;
-        distance = (at - step.Edge).Dot(uphill);
-        // A long carried tool leads the near boot. Lift it before the feet leave their walking gait.
+        bool risesAlongPath = step.ToHeight > step.FromHeight;
+        var towards = risesAlongPath ? path : -path;
+        if (!held) {
+            direction = path;
+            lip = step.Edge;
+            var normal = step.Normal(world, towards, floor);
+            oblique = normal.Dot(towards) < .65f;
+            uphill = oblique ? normal : towards;
+            var body = risesAlongPath ? uphill : -uphill;
+            float facingAcross = facing.Dot(uphill);
+            ascending = oblique && keepFacing
+                ? (Mathf.Abs(facingAcross) > .5f ? facingAcross > 0 : travel.Dot(uphill) > 0)
+                : risesAlongPath;
+            var side = (keepFacing ? facing : body).Orthogonal();
+            float sideways = uphill.Dot(side);
+            upperLeft = keepFacing && Mathf.Abs(sideways) > .5f ? sideways > 0 : ascending == (gait.SwingL >= gait.SwingR);
+            var spacing = side * (upperLeft ? ActorAnimation.LegSide : -ActorAnimation.LegSide);
+            upperAnchor = FootEdge(world, lip + spacing, uphill, floor);
+            lowerAnchor = FootEdge(world, lip - spacing, uphill, floor);
+            // In a sideways step, keep the raised knee over its boot as the hips travel along the bank.
+            if (oblique && keepFacing && Mathf.Abs(facingAcross) < .5f) upperAnchor += facing.Slide(uphill) * .24f;
+        }
+        distance = (at - step.Edge).Dot(towards);
+        if (oblique) {
+            var tangent = uphill.Orthogonal();
+            float along = (at - lip).Dot(tangent);
+            // Keep the plants still through the transfer. Outside it, keep each foot within reach along the bank.
+            float plant = (ascending ? -.29f : -.54f) * towards.Dot(tangent);
+            alongLip = tangent * (along - Mathf.Clamp(along - plant, -.13f, .13f));
+            float approachWeight = 1 - Mathf.SmoothStep(HighStep.Approach, approach, Mathf.Abs(distance));
+            distance *= .8f;
+            float across = (at - step.Edge).Dot(uphill);
+            Offset = uphill * (Mathf.Clamp(distance - across, -.35f, .35f) * approachWeight);
+        }
+        bool up = ascending;
         toolWeight = 1 - Mathf.SmoothStep(1.08f, HighStep.Approach, Mathf.Abs(distance));
         float blend = !up && distance < 0
             ? 1 - Mathf.SmoothStep(.78f, 1.06f, -distance)
             : 1 - Mathf.SmoothStep(.59f, .90f, Mathf.Abs(distance));
-        if (blend <= 0) { weight = 0; return false; }
-        if (weight == 0 || direction != path) {
-            direction = path;
-            upperLeft = up == (gait.SwingL >= gait.SwingR);
-            var side = path.Orthogonal() * (upperLeft ? ActorAnimation.LegSide : -ActorAnimation.LegSide);
-            // On an oblique approach each boot meets the face at a different point.
-            upperAnchor = FootEdge(world, step.Edge + side, uphill, floor);
-            lowerAnchor = FootEdge(world, step.Edge - side, uphill, floor);
+        if (blend <= 0) {
+            weight = 0;
+            if (Offset == Vector2.Zero) return false;
+            Yaw = yaw;
+            height = world.WalkingHeight(at + Offset, floor);
+            return true;
         }
         weight = blend;
         low = Mathf.Min(step.FromHeight, step.ToHeight);
         rise = Mathf.Abs(step.ToHeight - step.FromHeight);
-        Yaw = Mathf.LerpAngle(yaw, ActorAnimation.Yaw(path, yaw), weight);
+        var stepFacing = risesAlongPath ? uphill : -uphill;
+        Yaw = keepFacing ? yaw : Mathf.LerpAngle(yaw, ActorAnimation.Yaw(stepFacing, yaw), weight);
         // The uphill sole has landed before the hips start to travel over it.
         float load = up ? Mathf.SmoothStep(-.33f, .25f, distance) : Mathf.SmoothStep(-.50f, .12f, distance);
         height = low + rise * load;
@@ -117,6 +156,7 @@ internal struct HighStepPose {
         var boot = facing * new Basis(Vector3.Right, tilt);
         // Roll about the ball of the foot while it still carries weight.
         var toe = new Vector3(0, -ActorAnimation.AboveSole, ActorAnimation.Toe);
+        mark += alongLip;
         var ankle = root.AffineInverse() * (new Vector3(mark.X, sole + ActorAnimation.AboveSole, mark.Y) + facing * toe - boot * toe);
         boot = root.Basis.Transposed() * boot;
         if (weight < 1) {
