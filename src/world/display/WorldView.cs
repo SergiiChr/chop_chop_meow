@@ -1132,7 +1132,7 @@ public partial class WorldView : Node3D {
             rig.Root.Position = To3(state.Position, state.Surface.Height);
         }
         // The body leans about its feet into a turn, and the head looks ahead of it.
-        rig.Root.Rotation = new Vector3(0, state.Yaw, state.Turning.Bank);
+        rig.Root.Rotation = new Vector3(0, surface == null ? state.Yaw : state.Surface.Yaw, state.Turning.Bank);
         state.MarkInRig = state.Mark is Vector3 mark ? rig.Root.Transform.AffineInverse() * mark : null;
         return pose;
     }
@@ -1147,6 +1147,7 @@ public partial class WorldView : Node3D {
             state.OnSteps = true;
         } else { state.Lift = 0; state.LiftSpeed = 0; state.OnSteps = false; }
         state.HipHeight = pose.HipHeight;
+        if (tool != null && Carries(state)) pose = state.Surface.CarryTool(pose);
         // Between actions the torch arm stays raised with the forearm level, which is the angle the flame is built for.
         if (torch && state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run) pose = pose with { RaiseL = 30, OutL = 4, ElbowL = 60 };
         if (WeaponSwing.Of(state.Action) is WeaponSwing weapon) {
@@ -1159,6 +1160,7 @@ public partial class WorldView : Node3D {
             rig.Show(ready.FollowGrip(pose, 0), null, false, lit: torch);
             rig.ShowWeapon(ready, 0);
         } else rig.Show(pose, tool, state.Action == ActorAction.Carry, state.Action == ActorAction.Perch, torch);
+        state.Surface.PlaceBoots(rig);
         if (state.From == ActorAction.PumpWater && state.Action == ActorAction.Idle && state.Blend < 1 && !barrel && vessel == null)
             rig.ReleasePumpHandle(pose, 1 - Ease(state.Blend));
         if (jamb is Vector3 frame) DoorwayView.HandOnFrame(rig, pose, frame, door!.Value.Grip, tool, torch);

@@ -324,9 +324,9 @@ public sealed class PlayerControl {
         if (step != Vector2.Zero) walked = step.Normalized();
         world.Me.Braking = momentum.Braking;
         var move = step * dt * world.PlayerSpeed;
-        if (cabinApproach.Active) cabinApproach.Move(move.Length());
-        else if (interactionApproach.Active) interactionApproach.Move(move.Length());
-        else world.MovePlayer(move);
+        if (cabinApproach.Active) cabinApproach.Move(move.Length(), dt);
+        else if (interactionApproach.Active) interactionApproach.Move(move.Length(), dt);
+        else world.MovePlayer(move, dt);
         view.GatheringTarget = gathering is { TakenWhole: false } && right && world.Near(gathering, 2.5f) ? gathering
             : digAttempt != 0 ? GroundHoles.AnimationTarget(world.Me) : null;
         view.Gathering = view.GatheringTarget != null;

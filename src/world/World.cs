@@ -900,12 +900,12 @@ public sealed partial class World {
             return speed * (sprint ? FoodEffects.SprintMultiplier : 1) * GravelPaths.SpeedAt(Player);
         }
     }
-    public void MovePlayer(Vector2 delta) {
+    public void MovePlayer(Vector2 delta, float? seconds = null) {
         // Inside a cabin the player stays put until they step outside on purpose.
         if (Occupied || S.Sheltered != 0) return;
         if (delta == Vector2.Zero) return;
         playerBusy = true;
-        Player = Slide(Player, delta);
+        Player = HighStep.Advance(this, Player, Slide(Player, delta), seconds ?? delta.Length() / PlayerSpeed);
     }
     public string? GatherBlock(Thing t, bool worker = false) {
         if (t.Kind == ThingKind.Water && !worker && Water.FindBottle(S.Backpack) == null && Vessels.Count(S.Backpack, Water.Empty, Water.Liquid, Water.Capacity) > 0 && !Water.HasBucketRoom(S.Backpack)) return "Your bottles are filled.";
@@ -2310,7 +2310,7 @@ public sealed partial class World {
         if (distance < reach) return true;
         // Stop at arrival range rather than overshooting into the target's footprint, where the step would be refused.
         float step = dt * WorkerSpeed * GravelPaths.SpeedAt(w.Pos) * (Barrel.In(w.Bag) is string barrel ? Barrel.Speed(Vessels.LitersIn(w.Bag.Object(barrel))) : 1);
-        if (Travel(w, destination, Math.Min(step, distance - reach + .05f), step, exact: exact)) return false;
+        if (Travel(w, destination, Math.Min(step, distance - reach + .05f), step, exact: exact, walkingSeconds: dt)) return false;
         if (!exact && distance < WalkReach) return true;
         w.Status = BlockedPath; w.WorkState = WorkerWorkState.Blocked;
         return false;
@@ -2320,10 +2320,13 @@ public sealed partial class World {
     /// otherwise <paramref name="step"/> along a route around what blocks it, found again once the destination has moved more than <paramref name="repath"/>.
     /// False when no way leads there.
     /// </summary>
-    internal bool Travel(IWalker walker, Vector2 destination, float direct, float step, float repath = .2f, bool exact = false) {
+    internal bool Travel(IWalker walker, Vector2 destination, float direct, float step, float repath = .2f, bool exact = false, float walkingSeconds = 0) {
         if (walker.RouteTarget.DistanceTo(destination) > repath) { walker.Route.Clear(); walker.RouteTarget = destination; walker.RouteRetry = 0; }
         var next = walker.Pos.MoveToward(destination, direct);
-        if (walker.Route.Count == 0 && CanStand(next)) { walker.Pos = next; return true; }
+        if (walker.Route.Count == 0 && CanStand(next)) {
+            walker.Pos = HighStep.Advance(this, walker.Pos, next, walkingSeconds);
+            return true;
+        }
         if (walker.Route.Count > 0 && !CanStand(walker.Route[0])) walker.Route.Clear();
         // A search covers the whole map when no way leads there, so a failed one waits a while before the next.
         if (walker.Route.Count == 0 && S.Time >= walker.RouteRetry) {
@@ -2337,7 +2340,7 @@ public sealed partial class World {
             walker.Route.Clear(); walker.RouteRetry = S.Time + RouteRetrySeconds;
             return false;
         }
-        walker.Pos = along;
+        walker.Pos = HighStep.Advance(this, walker.Pos, along, walkingSeconds);
         if (walker.Pos.DistanceTo(walker.Route[0]) < WalkSearch.WaypointReach) walker.Route.RemoveAt(0);
         return true;
     }

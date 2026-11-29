@@ -253,6 +253,7 @@ UI and input:
 | `src/actors/enemies/wolf/DoorTug.cs` | A wolf tugging a player back out of a cabin's doorway, letting go and handing a badly hurt one to the takedown |
 | `src/actors/enemies/wolf/WolfBodies.cs` | How wolves at a player keep their distance: closing in only to biting reach, and stepping aside from another wolf's body |
 | `src/cabins/model/Doorway.cs` | `Doorway`, what a player is doing at a cabin's door |
+| `src/actors/HighStep.cs` | Locates a tall lip between two walkable surfaces and controls how quickly a player or worker crosses it |
 | `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
 | `src/actors/enemies/wolf/WolfPatrols.cs` | Wolf dens, the wolves they let out, patrols, smell, howls and the way home |
@@ -320,7 +321,8 @@ Rendering and sound:
 | `src/actors/enemies/wolf/display/WolfModel.cs`, `src/actors/enemies/wolf/display/WolfShape.cs` | Builds the wolf and poses it: its gaits, leap, howl, tug, recoil and fall |
 | `src/actors/enemies/wolf/display/WolfCounterPoses.cs` | Poses the wolf's sideways hop, sliding paws and forepaw landing |
 | `src/actors/display/Turning.cs` | How an actor's head, then body, turn toward where it heads, with inertia |
-| `src/actors/display/SurfaceStep.cs` | Samples the walkable height ahead of and behind each person to lift their boots and carry their weight across a ledge or stairs |
+| `src/actors/display/SurfaceStep.cs` | Samples the walkable height under each boot on slopes, steps and stairs |
+| `src/actors/display/HighStepPose.cs` | Places both boots across a high edge and transfers the walker's weight between them |
 | `src/actors/display/ActorState.cs` | How a player or worker is drawn: where, facing which way, doing what, and at which doorway stage |
 | `src/actors/display/ArmReach.cs` | Putting a hand on a point: the arm's joint angles for it, and a pose with the arm moved there |
 | `src/actors/display/StrikePoints.cs` | Where a blow lands its tool on what is worked: a trunk's side, a rock, a mine's rock face, a work top or a stump's foot |
@@ -1916,7 +1918,12 @@ The Pier plan is free to mark and snaps to the low-tide sea shore, facing the lo
 Both the bank approach and nearby water must be open. A marked site reserves its deck and the water each hull sweeps on its way to the three docks.
 Marking the Pier opens deliveries immediately. Once the site has 100 wood planks and 100 stone bricks, a builder can start hammering the Pier together.
 A player holding right mouse with a hammer and a worker assigned to Build share the same workday of progress.
-A finished Pier's deck joins the world walk search. The ramp and berth access leave the sea below unwalkable. When a player or worker crosses the deck, a straw bed, or the sloping sand of the island, each boot follows its own support from `World.WalkingHeight`. Taller edges bring the lead knee up and bend the supporting leg on descent. The first-person camera follows the same body height.
+A finished Pier's deck joins the world walk search. The ramp and berth access leave the sea below unwalkable.
+When a player or worker crosses the deck, a straw bed, or the sloping sand of the island, each boot follows its own support from `World.WalkingHeight`.
+At a single high edge the walker slows, lifts a boot clear of the face and plants it across the lip.
+The hips move over the planted boot as the other leg comes through.
+On descent the supporting leg bends before the lower boot takes the weight.
+The first-person camera follows the same body height.
 A shovel can still collect the original beach squares even where the steps overlap them.
 The Pier blocks planting holes through the deck but does not change the beach tide, dig reach or sand yield.
 
