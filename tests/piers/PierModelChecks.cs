@@ -38,6 +38,11 @@ internal static class PierModelChecks {
                             Require(gap < .023f, $"{skin} hands should reach their marks during {stage}, frame {frame}, tide {sea}: gap {gap:F3}");
                             Require(left.X > .01f && right.X < -.01f && rig.Elbow(true).X > .045f && rig.Elbow(false).X < -.045f,
                                 $"{skin} arms must keep their own sides during {stage}, frame {frame}: fists {left.X:F3}, {right.X:F3}");
+                            var leftForearm = left - rig.Elbow(true);
+                            var rightForearm = right - rig.Elbow(false);
+                            Require(leftForearm.Z >= -.025f && rightForearm.Z >= -.025f,
+                                $"{skin} must not fold a fist back toward the torso during {stage}, frame {frame}, tide {sea}:" +
+                                $" forward wrist offsets {leftForearm.Z:F3}, {rightForearm.Z:F3}");
                             if (stage != BoatStage.Planking || work.Strike > .001f) continue;
                             var head = work.Root * right + work.Hammer * ActorRig.HammerFace;
                             var inPlank = work.Piece.AffineInverse() * head;

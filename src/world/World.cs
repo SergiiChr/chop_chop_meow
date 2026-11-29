@@ -798,6 +798,15 @@ public sealed partial class World {
         return true;
     }
     internal bool GroundOpen(Vector2 p) => Open(p) || Piers.Walkable(p);
+
+    /// <summary>The walkable surface at a foot. A foot hanging past an edge keeps its supported height over unwalkable water.</summary>
+    internal float WalkingHeight(Vector2 p, float? offEdge = null) => WalkingHeight(p, out _, offEdge);
+
+    internal float WalkingHeight(Vector2 p, out bool nearSteps, float? offEdge = null) {
+        if (Piers.Height(p, out nearSteps) is float deck) return deck;
+        float ground = -Terrain.BedDepth(p);
+        return offEdge is float support && ground != support && !Open(p) ? support : ground;
+    }
     /// <summary>Walkable ground ignoring buildings: inside the valley, off the water but for the lake's shallows, and clear of cliff walls and their outcrops.</summary>
     internal static bool Open(Vector2 p) {
         if (!Terrain.Open(p)) return false;

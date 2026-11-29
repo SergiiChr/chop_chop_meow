@@ -13,12 +13,15 @@ public static class PierChecks {
         Test(CheckReservedHullUsesAnOpenCourse, data);
         Test(CheckPierLeavesEverySandSquareDiggable, data);
         Test(CheckTheDeckAndStepsMatchTheModel, data);
+        Test(CheckWalkingOverRaisedSurfaces, data);
+        Test(CheckSurfaceFootPlacementAllocatesNothing, data);
         Test(CheckMarkedPierTakesMaterialsImmediately, data);
         Test(CheckPartlySuppliedPierResumesDeliveries, data);
         Test(CheckWorkerBuildsPierAndHaulsForDryDock, data);
         Test(CheckWorkersHandOffTheSameHull, data);
         Test(CheckPlayersTakeTurnsAndKeepHullProgress, data);
         Test(CheckLoadingFreesPlayerShedsAndRetainsBothHulls, data);
+        Test(CheckPlayerWalksOntoTheDeckAfterPushing, data);
         Test(CheckShedMakesThreeBoats, data);
         Test(CheckLaunchWaitsForTheReservedBerthToClear, data);
         Test(CheckLaunchPassesOccupiedDocks, data);
@@ -99,6 +102,52 @@ public static class PierChecks {
         world.Player = beside - PierSite.Seaward(pier) * .7f;
         SandSteps.DigSand(world, beside, 2);
         Require(world.Backpack[Beach.Sand] == Beach.SandPerSquare * 2, "both beneath and beside the steps must yield their usual sand");
+    }
+
+    private static void CheckSurfaceFootPlacementAllocatesNothing(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = PlaceFinishedPier(world);
+        var edge = pier.ToWorld(new Vector2(.38f, PierSite.MainDeck.Position.Y));
+        var forward = PierSite.Seaward(pier);
+        float yaw = ActorAnimation.Yaw(forward, 0);
+        var surface = new SurfaceStep();
+        int frame = 0;
+        AllocationChecks.Check("pose: walking over the deck edge", () => {
+            float time = frame++ / 60f;
+            var at = edge + forward * Mathf.Sin(4 * time);
+            surface.Stand(world, ActorAnimation.PoseAt(ActorAction.Jog, time, true), at, yaw, 1 / 60f);
+        });
+    }
+
+    private static void CheckWalkingOverRaisedSurfaces(GameData data) {
+        foreach (bool stairs in new[] { false, true })
+            foreach (bool up in new[] { false, true }) {
+                var world = EmptyWorld(data);
+                var pier = PlaceFinishedPier(world, stairs && up ? -8 : 0);
+                var edge = pier.ToWorld(new Vector2(stairs ? PierSite.Shed.X : .38f, stairs ? -1.69f : PierSite.MainDeck.Position.Y));
+                var direction = PlayerControl.KeyDirection(stairs && up ? 0 : up ? -1 : 1, up ? 1 : -1);
+                world.Player = edge - direction * 1.5f;
+                var surface = new SurfaceStep();
+                float yaw = ActorAnimation.Yaw(direction, 0), time = 0;
+                float last = world.WalkingHeight(world.Player), largest = 0;
+                int between = 0;
+                for (int frame = 0; frame < 46; frame++) {
+                    if (frame > 0) world.MovePlayer(direction * (data.WalkSpeed / 60));
+                    time += ActorAnimation.Advance(ActorAction.Jog, 1 / 60f, data.WalkSpeed / 60);
+                    var pose = ActorAnimation.PoseAt(ActorAction.Jog, time, true);
+                    surface.Stand(world, pose, world.Player, yaw, 1 / 60f);
+                    largest = Mathf.Max(largest, Mathf.Abs(surface.Height - last));
+                    if (surface.Height is > .05f and < PierSite.DeckHeight - .05f) between++;
+                    last = surface.Height;
+                }
+                string path = $"{(stairs ? "stairs" : "deck edge")} {(up ? "up" : "down")}";
+                Require(Mathf.Abs(surface.Height - (up ? PierSite.DeckHeight : 0)) < .025f,
+                    $"the walker must reach the other surface on the {path}: {surface.Height:F3}");
+                Require(largest < .13f && between >= 6, $"the walker must transfer weight over the {path}: {largest:F3} m in one frame, {between} intermediate frames");
+                world.Player = up ? Terrain.Spawn : pier.ToWorld(new Vector2(0, 0));
+                surface.Stand(world, new Pose(), world.Player, yaw, 1 / 60f);
+                Require(Mathf.IsEqualApprox(surface.Height, world.WalkingHeight(world.Player)), "a returning or teleported actor must appear on the surface where they stand");
+            }
     }
 
     private static void CheckTheDeckAndStepsMatchTheModel(GameData data) {
@@ -272,6 +321,31 @@ public static class PierChecks {
         }
     }
 
+    private static void CheckPlayerWalksOntoTheDeckAfterPushing(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = PlaceFinishedPier(world, -5);
+        SupplyHull(world, pier);
+        world.Player = PierSite.Door(pier);
+        world.Piers.StartBoat(pier);
+        pier.BoatStage = BoatStage.Launch;
+        pier.BoatProgress = .98f;
+        world.Tick(.02f);
+        var previous = world.Player;
+        bool walking = false;
+        for (int frame = 0; frame < 150; frame++) {
+            world.Tick(1 / 60f);
+            float stride = previous.DistanceTo(world.Player);
+            Require(stride < .09f && world.Piers.Walkable(world.Player), "the builder must step off the slip continuously on dry decking");
+            walking |= pier.BoatBerth == 0 && stride > .01f;
+            previous = world.Player;
+        }
+        Require(walking && world.Me.PierShed == 0 && world.Player.DistanceTo(pier.ToWorld(new(-.2f, 3.55f))) < .25f,
+            "the player must finish walking on the open deck beside the shed while the boat is still gliding");
+        Require(world.Boats.Arriving(pier, 0), "the boat must continue to its dock during the walk");
+        world.MovePlayer(PierSite.Seaward(pier) * .2f);
+        Require(world.Player.DistanceTo(previous) > .15f, "the builder must regain movement at the end of the walk");
+    }
+
     private static void CheckShedMakesThreeBoats(GameData data) {
         var world = EmptyWorld(data);
         var pier = PlaceFinishedPier(world);
@@ -288,7 +362,7 @@ public static class PierChecks {
             world.Tick(1);
             Require(pier.BoatProgress > 0 && world.Player == PierSite.BuilderStand(pier), "launch work should move the builder as the hull is pushed");
             world.Tick(Piers.BoatSeconds(BoatStage.Launch));
-            Require(world.Boats.Docked(pier, berth) == null && world.Me.PierShed == 0 && world.Boats.Arriving(pier, berth),
+            Require(world.Boats.Docked(pier, berth) == null && pier.BoatBuilder == 0 && world.Boats.Arriving(pier, berth),
                 "the last push must free the builder and set the new boat afloat before it reaches its dock");
             var boat = world.ThingsOf(ThingKind.Boat)[berth];
             var released = boat.Pos;
@@ -296,6 +370,7 @@ public static class PierChecks {
                 "the boat must start just where it leaves the slip");
             world.Boats.Tick(.25f);
             Require(boat.Pos.DistanceTo(released) is > .05f and < 1, "the empty boat must move on from the push without jumping");
+            world.Tick(2);
             world.Boats.Tick(30);
             Require(world.Boats.Docked(pier, berth) == boat && boat.Pos.IsEqualApprox(world.Boats.DockPoint(pier, berth)),
                 "the empty boat must glide all the way into its own dock");
@@ -353,7 +428,7 @@ public static class PierChecks {
             "a boat passing through a reserved berth must stop a launch without displacing either hull");
         loose.Pos += PierSite.Seaward(pier) * 16;
         world.Tick(.1f);
-        Require(world.Boats.Arriving(pier, 0) && world.Me.PierShed == 0, "the finished hull must launch as soon as the berth clears");
+        Require(world.Boats.Arriving(pier, 0) && pier.BoatBuilder == 0, "the finished hull must launch as soon as the berth clears");
         world.Boats.Tick(2);
         world.Deserialize(world.Serialize());
         pier = world.Find(pier.Id)!;

@@ -5,12 +5,11 @@ namespace ChopChopMeow;
 
 /// <summary>A plank-built boat with a narrow bow and a flat transom. Its builder works on the same ribs the hull uses.</summary>
 internal static class BoatShape {
-    internal const float Stern = -1.56f, Bow = 1.65f, SeatTop = .375f, FloorTop = .027f;
+    internal const float Stern = BoatHullPlan.Stern, Bow = BoatHullPlan.Bow, SeatTop = .375f, FloorTop = .027f;
     internal const float RowerZ = -.25f, PassengerZ = .75f;
     internal const float Freeboard = .063f;
-    internal const float GunwaleX = .635f, OarlockZ = -.61f, OarlockY = .49f;
-    internal static readonly float[] Stations = [Stern, .. BoatRibs.Stations, Bow];
-    private static readonly float[] Beam = [.445f, .55f, .61f, GunwaleX, .63f, .56f, .41f, .23f, .022f];
+    internal const float GunwaleX = BoatHullPlan.Gunwale, OarlockZ = -.61f, OarlockY = .49f;
+    internal static float[] Stations => BoatHullPlan.Stations;
     private const int Strakes = 4;
     private static ArrayMesh[]? strakes, frames;
     private static Material Timber => Wood("bd8d54");
@@ -88,7 +87,7 @@ internal static class BoatShape {
     private static float Lift(int i) => Mathf.Abs(Stations[i] + .08f) / 1.73f;
     internal static Vector3 PlankEdge(int station, int row, float side) {
         float t = (float)row / Strakes;
-        return new Vector3(side * Beam[station] * (.57f + .43f * Mathf.Sin(t * Mathf.Pi / 2)),
+        return new Vector3(side * BoatHullPlan.Beam[station] * (.57f + .43f * Mathf.Sin(t * Mathf.Pi / 2)),
             Mathf.Lerp(-.12f + .38f * Mathf.Pow(Lift(station), 4) * (station < 1 ? .42f : 1), .45f + .095f * Lift(station), t),
             Stations[station]);
     }
@@ -172,8 +171,8 @@ internal static class BoatShape {
         var mesh = Begin();
         foreach (float side in new[] { -1f, 1f })
             for (int i = 0; i < Stations.Length - 1; i++)
-                SolidBeam(mesh, PlankEdge(i, Strakes, side), PlankEdge(i + 1, Strakes, side), .058f);
-        SolidBeam(mesh, PlankEdge(0, Strakes, -1), PlankEdge(0, Strakes, 1), .065f);
+                SolidBeam(mesh, PlankEdge(i, Strakes, side), PlankEdge(i + 1, Strakes, side), BoatHullPlan.SideRail);
+        SolidBeam(mesh, PlankEdge(0, Strakes, -1), PlankEdge(0, Strakes, 1), BoatHullPlan.TransomRail);
         for (int i = -1; i < 2; i++)
             SolidBeam(mesh, new(i * .137f, FloorTop - .021f, -1.18f), new(i * .137f, FloorTop - .021f, 1.09f), .042f);
         return mesh.Commit();

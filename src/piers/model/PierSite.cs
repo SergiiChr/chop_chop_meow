@@ -38,9 +38,12 @@ public static class PierSite {
         return LaunchDistance * distance / (1 - Release / 2);
     }
 
+    internal static readonly Vector2 OpenDeck = new(-.2f, 3.55f);
+    internal static Vector2 PushStand(float progress) => new(Shed.X, 1.13f + PushDistance(progress));
+
     public static Vector2 BuilderStand(Thing pier) => pier.BoatStage switch {
         BoatStage.Keel => ToWorld(pier, BuildSpot + Vector2.Down * BoatRibs.At(pier.BoatProgress).Along),
-        BoatStage.Launch => ToWorld(pier, new Vector2(Shed.X, 1.13f + PushDistance(pier.BoatProgress))),
+        BoatStage.Launch => ToWorld(pier, PushStand(pier.BoatProgress)),
         _ => BuildStand(pier)
     };
 
@@ -58,6 +61,10 @@ public static class PierSite {
 
     private static readonly Rect2 Stairs = new(Shed.X - StairWidth / 2, StairCenter(StairCount - 1) - StairDepth / 2,
         StairWidth, StairCenter(0) - StairCenter(StairCount - 1) + StairDepth);
+
+    private static readonly Rect2[] deckParts = [MainDeck, WestApron, Finger, Stairs];
+    internal static System.ReadOnlySpan<Rect2> DeckParts => deckParts;
+    internal static readonly Rect2 DeckBounds = MainDeck.Merge(WestApron).Merge(Finger).Merge(Stairs);
 
     internal static bool OverlapsDeck(Rect2 area) => area.Intersects(MainDeck) || area.Intersects(WestApron) ||
         area.Intersects(Finger) || area.Intersects(Stairs);

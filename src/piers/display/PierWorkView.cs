@@ -5,7 +5,7 @@ namespace ChopChopMeow;
 /// <summary>Places the boat builder's hands on the rib, plank, hammer or stern as the work moves through the shed.</summary>
 internal static class PierWorkView {
     internal readonly record struct WorkPose(Transform3D Root, Pose Body, Vector3 Left, Vector3 Right,
-        Transform3D Piece, Basis Hammer, int HeldRib, float Strike, Vector3? LeftBoot = null, Vector3? RightBoot = null);
+        Transform3D Piece, Basis Hammer, int HeldRib, float Strike, Vector3? LeftBoot = null, Vector3? RightBoot = null, bool Hammering = false);
 
     internal static void Show(PierProp model, Thing pier, ActorRig rig, float progress, float seaLevel) {
         var frame = model.Body.GlobalTransform;
@@ -28,7 +28,7 @@ internal static class PierWorkView {
         var (left, leftRoll) = ArmReach.Reaching(work.Body, work.Left, work.Root, left: true,
             elbowToward: new(.76f, -.78f, -.12f));
         var (right, rightRoll) = ArmReach.Reaching(left, work.Right, work.Root,
-            elbowToward: new(-.76f, -.78f, -.12f));
+            elbowToward: new(-.76f, -.78f, work.Hammering ? -1.55f : -.12f));
         return right with { ArmRollL = leftRoll, ArmRollR = rightRoll };
     }
 
@@ -87,12 +87,15 @@ internal static class PierWorkView {
         float raised = Mathf.SmoothStep(0, .43f, phase) * (1 - Mathf.SmoothStep(.43f, .63f, phase));
         float rebound = .14f * Mathf.Sin(Mathf.Pi * Mathf.SmoothStep(.63f, 1, phase));
         float swing = raised + rebound;
-        var pose = ActorAnimation.AtBoatFrame(new Pose(Hips: .39f + .43f * (edge.Y + .12f),
-            Lean: 51 - 11 * raised, Twist: -8 * raised, Head: 12));
-        var hammer = root.Basis * new Basis(Vector3.Right, Mathf.DegToRad(-90 + 48 * swing));
-        var face = part * new Vector3(.033f, .019f + .24f * swing, .22f);
+        float height = edge.Y + .12f;
+        var pose = ActorAnimation.AtBoatFrame(new Pose(Hips: .40f + .43f * height,
+            Lean: 47 - 39 * height - 8 * raised, Twist: -5 * raised, Head: 12));
+        // Put the hammer's handle along the plank, not across it toward the builder's chest.
+        var swingPlane = root.Basis * new Basis(Vector3.Up, Mathf.DegToRad(-70));
+        var hammer = swingPlane * new Basis(Vector3.Right, Mathf.DegToRad(-90 + 40 * swing));
+        var face = part * new Vector3(.067f, .019f + .18f * swing, .43f);
         var left = part * new Vector3(.018f, .044f, -.27f);
-        return new(root, pose, left, face - hammer * ActorRig.HammerFace, part, hammer, -1, swing);
+        return new(root, pose, left, face - hammer * ActorRig.HammerFace, part, hammer, -1, swing, Hammering: true);
     }
 
     // The arms keep their side of the transom. The palms come free before the hull leaves the slip.

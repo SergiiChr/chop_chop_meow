@@ -56,7 +56,7 @@ public sealed class PlayerState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float BoatShoreX { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float BoatShoreY { get; set; }
     [JsonIgnore] public Vector2 BoatShore { get => new(BoatShoreX, BoatShoreY); set { BoatShoreX = value.X; BoatShoreY = value.Y; } }
-    /// <summary>The Pier shed this player works in, or zero when free to move.</summary>
+    /// <summary>The Pier where this player works or is walking clear of the slip after launch, or zero when free to move.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PierShed { get; set; }
     /// <summary>The cabin or straw bed a player is sleeping in, or zero while awake.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int SleepingAt { get; set; }

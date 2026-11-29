@@ -1306,15 +1306,15 @@ You can still collect sand beside and under the steps.
 The marked site immediately accepts 100 wood planks and 100 stone bricks. Deliver them from your backpack or assign a worker to **Haul**.
 Once both are delivered, hold right mouse on the site with a hammer in your backpack or assign a worker to **Build**. A lone builder needs one workday.
 
-The finished Pier has a workbench in its shed, a dry dock and three berths.
+The finished Pier has a workbench in its shed, a dry dock and three berths. You can climb onto the deck from the beach or take the stairs.
 Supply the dry dock with 30 wood planks, 10 wood parts and 5 steel parts for one boat with oars.
-To make one boat yourself, deliver the materials and choose **Build** to walk to the shed.
+To make one boat yourself, deliver the materials and choose **Build** or double-click the boat recipe to walk to the shed.
 The dry dock shows the material slots beside a progress bar for the whole boat.
 Click the boat recipe to put the hard hat on it. Assigned haulers then bring materials from storage and a builder makes a boat whenever a berth is free.
 Click the recipe again to take the hat off. A hull already started can be finished, and workers stop bringing supplies for the next one.
 Only one player or worker can work on a hull at a time.
 They fit the ribs to the keel, hammer on the planks and give the stern a final push. The boat floats off the slip and glides around the Pier into its reserved dock.
-The roof stays on, and your view stays where you entered the shed.
+The roof stays on, and your view stays where you entered the shed while you build. After the push, you walk out onto the open deck beside the shed as the boat glides away.
 You cannot walk while you work in the shed. Choose **Exit building** to step out and leave the hull where you got to.
 A different builder can take over without spending the materials again.
 If all three berths are full, move a boat out before starting another hull.

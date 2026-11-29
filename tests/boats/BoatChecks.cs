@@ -15,6 +15,9 @@ internal static class BoatChecks {
         Test(CheckInterruptedStepsResolveAtTheBoatOrShore, data);
         Test(CheckDockSpaceAndSharedBoatAfterRejoining, data);
         Test(CheckCoastalHeadlandStopsTheHull, data);
+        Test(CheckHullCannotRowOrTurnThroughTheDeck, data);
+        Test(CheckAnOverlappingBoatCanRowBackOutOfTheDeck, data);
+        Test(CheckRemoteHullDoesNotDrawThroughTheDeck, data);
         Test(CheckRowingAndTurningAllocateNothing, data);
     }
 
@@ -213,6 +216,77 @@ internal static class BoatChecks {
         world.Vacate();
         var guest = world.Arrive("old-rower", 3);
         Require(guest.BoatId == boat.Id && guest.Pos.DistanceTo(at) < 1, "rejoining at sea should keep the traveller aboard");
+    }
+
+    private static void CheckHullCannotRowOrTurnThroughTheDeck(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = PlaceFinishedPier(world);
+        var boat = world.Boats.PlaceDocked(pier, 1);
+        world.Player = pier.ToWorld(new Vector2(1, 6.55f));
+        Require(world.Boats.Board(boat), "the rower must board from the side of the Pier");
+        world.Tick(Boats.StepSeconds + .01f);
+        boat.Pos = pier.ToWorld(new Vector2(4.1f, 5.85f));
+        boat.Boat!.Heading = pier.Rotation + MathF.PI - .35f;
+        world.Boats.Row(1, 0);
+        world.Boats.Tick(3);
+        var at = (boat.Pos - pier.Pos).Rotated(-pier.Rotation);
+        Require(at.X > 2.75f, "the pointed bow must stop at the edge of the Pier before the deck crosses its planks");
+        world.Boats.Row(-1, 0);
+        world.Boats.Tick(.8f);
+        Require((boat.Pos - pier.Pos).Rotated(-pier.Rotation).X > at.X + .4f, "the rower must be able to back away from the deck");
+
+        boat.Pos = pier.ToWorld(new Vector2(2f, 6.5f));
+        boat.Boat.Heading = pier.Rotation + MathF.PI / 2;
+        boat.Boat.Speed = boat.Boat.TurnSpeed = 0;
+        world.Boats.Row(0, 1);
+        world.Boats.Tick(2);
+        var side = Vector2.FromAngle(boat.Boat.Heading - pier.Rotation);
+        var sternCorner = new Vector2(2, 6.5f) - side * 1.56f - new Vector2(side.Y, -side.X) * .445f;
+        var bow = new Vector2(2, 6.5f) + side * 1.65f;
+        Require(bow.X >= 1.2f && sternCorner.X >= 1.2f, "turning must keep the entire hull outside the dock");
+    }
+
+    private static void CheckAnOverlappingBoatCanRowBackOutOfTheDeck(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = PlaceFinishedPier(world);
+        var boat = world.Boats.PlaceDocked(pier, 1);
+        world.Player = pier.ToWorld(new Vector2(1, 6.55f));
+        Require(world.Boats.Board(boat), "the rower must board from the side of the Pier");
+        world.Tick(Boats.StepSeconds + .01f);
+
+        // A hull saved across the edge by the old two-point check, with its bow pointed back toward open water.
+        var clipped = pier.ToWorld(new Vector2(2.3f, 6.55f));
+        boat.Pos = clipped;
+        boat.Boat!.Heading = pier.Rotation;
+        world.Boats.Row(-1, 0);
+        world.Boats.Tick(.75f);
+        Require(boat.Pos.DistanceTo(clipped) < .01f, "reverse rowing must not deepen the overlap with the Pier");
+        world.Boats.Row(1, 0);
+        world.Boats.Tick(.25f);
+        Require(boat.Pos.DistanceTo(clipped) is > .01f and < .2f, "the hull must move out gradually, not warp");
+        world.Boats.Tick(1);
+        var clear = (boat.Pos - pier.Pos).Rotated(-pier.Rotation);
+        Require(clear.X > 2.9f, "the stern can clear the Pier if the rower steers out to open water");
+    }
+
+    private static void CheckRemoteHullDoesNotDrawThroughTheDeck(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = PlaceFinishedPier(world);
+        var boat = world.Boats.PlaceDocked(pier, 1);
+        boat.Boat!.PierId = 0;
+        boat.Boat.Heading = pier.Rotation + MathF.PI;
+        var prop = new BoatProp();
+        try {
+            boat.Pos = pier.ToWorld(new Vector2(2.95f, 6.55f));
+            prop.Sync(world.Boats, boat, 1 / 60f, 1, remote: true, occupied: true, oarsOut: 1, seaLevel: 0, still: true);
+            boat.Pos = pier.ToWorld(new Vector2(2.89f, 6.55f));
+            for (int frame = 0; frame < 8; frame++) {
+                prop.Sync(world.Boats, boat, 1 / 60f, 1 + 1 / 30f, remote: true, occupied: true, oarsOut: 1, seaLevel: 0, still: true);
+                var shown = new Vector2(prop.Root.Position.X, prop.Root.Position.Z);
+                float across = (shown - pier.Pos).Rotated(-pier.Rotation).X;
+                Require(across >= 2.879f, $"the drawn bow must stay outside the deck between updates, frame {frame}, hull center {across:F3}");
+            }
+        } finally { prop.Root.Free(); }
     }
 
     private static void CheckCoastalHeadlandStopsTheHull(GameData data) {

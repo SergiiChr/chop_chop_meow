@@ -32,7 +32,7 @@ public sealed class Boats(World world) {
 
     internal const float HullHalfLength = 1.17f, HullRadius = .425f;
     private const float BoardReach = 2.65f, MoorReach = 2.3f;
-    private static readonly Vector2[] BerthOffsets = [new(2.35f, 2.15f), new(2.35f, 6.55f), new(-.15f, 10.65f)];
+    private static readonly Vector2[] BerthOffsets = [new(2.35f, 2.15f), new(2.35f, 6.55f), new(-.15f, 10.74f)];
 
     private static readonly BoatLaunch[] LaunchRoutes = Array.ConvertAll(BerthOffsets, static at => new BoatLaunch(at));
     // Two sites further apart than the combined reach of their longest courses cannot touch.
@@ -260,9 +260,16 @@ public sealed class Boats(World world) {
         return (pier, berth);
     }
 
+    /// <summary>Checks the hull against every finished deck, for both rowing and the window's prediction between server updates.</summary>
+    internal bool DeckAllows(Thing boat, Vector2 at, Vector2 forward) {
+        foreach (var pier in world.ThingsOf(ThingKind.Pier))
+            if (pier.PierStage == PierStage.Open && !DeckClearance.Allows(pier, boat.Pos, boat.Boat!.Heading, at, forward)) return false;
+        return true;
+    }
+
     private bool CanFloat(Thing boat, Vector2 at, Vector2 forward) {
         var bow = forward * 1.09f;
-        if (!Navigable(at - bow) || !Navigable(at + bow) || world.Piers.Walkable(at - bow) || world.Piers.Walkable(at + bow)) return false;
+        if (!Navigable(at - bow) || !Navigable(at + bow) || !DeckAllows(boat, at, forward)) return false;
         foreach (var other in world.ThingsOf(ThingKind.Boat))
             if (other != boat && HullTouches(at, forward, other)) return false;
         return true;

@@ -24,17 +24,16 @@ internal sealed class BoatLaunch {
         if (lane != dock.X) course.AddPoint(new(lane, 6), Vector2.Down, Vector2.Up);
         course.AddPoint(dock, Vector2.Down * Mathf.Min(1.3f, (11.9f - dock.Y) / 2), Vector2.Zero);
         length = course.GetBakedLength();
-        // Each metre of the course keeps the water swept by the two ends of the hull, including its final berth.
+        // Each metre of the course keeps the water swept by the whole hull, including its final berth.
         hullWater = new Rect2[Mathf.CeilToInt(length)];
         for (int i = 0; i < hullWater.Length; i++) {
             var area = new Rect2(course.SampleBaked(i, cubic: true), Vector2.Zero);
             for (int j = 0; j <= 8; j++) {
                 var pose = course.SampleBakedWithRotation(Mathf.Min(length, i + j / 8f), cubic: true);
-                var end = pose.X * Boats.HullHalfLength;
-                area = area.Expand(pose.Origin + end).Expand(pose.Origin - end);
+                foreach (var corner in BoatHullPlan.Corners) area = area.Expand(pose * corner);
             }
             // The extra hand's breadth covers the bend between samples.
-            hullWater[i] = area.Grow(Boats.HullRadius + .08f);
+            hullWater[i] = area.Grow(.08f);
             bounds = i == 0 ? hullWater[i] : bounds.Merge(hullWater[i]);
         }
     }

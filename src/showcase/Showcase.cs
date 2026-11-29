@@ -95,7 +95,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     /// <summary>Stages the pier, its active dry dock or a rower off the shore for close review.</summary>
     private void PierReview(string scene) {
         if (scene == "island-sand") { IslandSandReview(); return; }
-        var anchor = PierSite.Snap(Terrain.Point(Terrain.CoastLine, -8));
+        bool walking = scene is "edge-up" or "edge-down" or "stairs-up" or "stairs-down";
+        var anchor = PierSite.Snap(Terrain.Point(Terrain.CoastLine, walking && scene != "stairs-up" ? 0 : -8));
         world.S.Things.RemoveAll(t => t.Pos.DistanceTo(anchor) < 15);
         var pier = world.Add(ThingKind.Pier, anchor, rotation: PierSite.RotationAt(anchor));
         pier.PierStage = scene switch {
@@ -111,7 +112,20 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             pier.Inventory.Add("stone_brick", 50);
         }
         if (scene == "supplied") pier.Progress = .47f * world.Piers.StageSeconds;
-        if (scene is "keel" or "planking" or "launch") {
+        if (walking) {
+            bool up = scene.EndsWith("-up", StringComparison.Ordinal);
+            bool stairs = scene.StartsWith("stairs", StringComparison.Ordinal);
+            var edge = pier.ToWorld(new Vector2(stairs ? PierSite.Shed.X : .38f, stairs ? -1.69f : PierSite.MainDeck.Position.Y));
+            bool diagonal = scene != "stairs-up";
+            var direction = PlayerControl.KeyDirection(diagonal ? up ? -1 : 1 : 0, up ? 1 : -1);
+            world.Player = edge - direction * 1.5f;
+            AimAt(edge);
+            bool firstPerson = Launch.Has("--pier-first-person");
+            if (firstPerson) { view.FirstPersonPreview = true; view.Face(direction); }
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = firstPerson || !up ? Key.W : Key.S, Pressed = true });
+            if (diagonal && !firstPerson)
+                Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = up ? Key.A : Key.D, Pressed = true });
+        } else if (scene is "keel" or "planking" or "launch") {
             pier.BoatBerth = 1;
             pier.BoatStage = scene switch { "keel" => BoatStage.Keel, "planking" => BoatStage.Planking, _ => BoatStage.Launch };
             pier.BoatProgress = Launch.Number("--pier-progress", 0);
@@ -160,16 +174,27 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             } else if (scene == "open") {
                 world.Boats.PlaceDocked(pier, 1);
                 world.Boats.PlaceDocked(pier, 2);
-            } else if (scene is "row" or "reverse" or "turn" or "passenger") {
+            } else if (scene is "row" or "reverse" or "turn" or "passenger" or "deck-contact") {
                 world.Boats.Board(boat);
                 world.Tick(Boats.StepSeconds + .01f);
                 boat.Pos = PierSite.ToWorld(pier, new Vector2(7, 7));
+                if (scene == "deck-contact") {
+                    boat.Pos = pier.ToWorld(new Vector2(4.1f, 5.85f));
+                    boat.Boat!.Heading = pier.Rotation + Mathf.Pi - .35f;
+                    AimAt(pier.ToWorld(new Vector2(2.1f, 6.55f)));
+                }
                 if (scene == "passenger") {
                     var passenger = world.Arrive("Boat passenger", 2);
                     passenger.BoatId = boat.Id; passenger.BoatSeat = 1;
                 }
-                var key = scene == "reverse" ? Key.S : scene == "turn" ? Key.D : Key.W;
-                Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Pressed = true });
+                if (scene == "deck-contact") {
+                    // Once the player controller has sent its first neutral input, hold the same rowing command as W.
+                    // The fixed-rate replay then keeps rowing even when its window does not own keyboard focus.
+                    view.GetTree().CreateTimer(.15).Timeout += () => world.Boats.Row(1, 0);
+                } else {
+                    var key = scene == "reverse" ? Key.S : scene == "turn" ? Key.D : Key.W;
+                    Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Pressed = true });
+                }
                 world.Tick(0);
             }
             if (scene == "open") AimAt(PierSite.ToWorld(pier, new Vector2(-.7f, 4.0f)));

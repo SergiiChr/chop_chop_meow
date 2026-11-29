@@ -13,9 +13,16 @@ public sealed class Piers(World world) {
 
     public bool Walkable(Vector2 at) => Height(at) != null;
 
-    public float? Height(Vector2 at) {
-        foreach (var pier in world.ThingsOf(ThingKind.Pier))
-            if (pier.PierStage == PierStage.Open && PierSite.Height(pier, at) is float y) return y;
+    public float? Height(Vector2 at) => Height(at, out _);
+
+    internal float? Height(Vector2 at, out bool nearDeck) {
+        nearDeck = false;
+        foreach (var pier in world.ThingsOf(ThingKind.Pier)) {
+            // The finger ends nine metres out. Include the actor's whole stride at the perimeter.
+            if (pier.PierStage != PierStage.Open || pier.Pos.DistanceSquaredTo(at) > 11 * 11) continue;
+            nearDeck = true;
+            if (PierSite.Height(pier, at) is float y) return y;
+        }
         return null;
     }
 
@@ -161,17 +168,23 @@ public sealed class Piers(World world) {
         world.S.Actor.Warp++;
     }
 
+    // Launch frees the slip for the next builder while this player walks clear of it.
+    internal bool WalkingOut(PlayerState actor) => actor.PierShed != 0 &&
+        world.Find(actor.PierShed) is Thing pier && pier.BoatBuilder != actor.Id;
+
     public void Leave() {
         var actor = world.S.Actor;
-        if (actor.PierShed == 0 || world.Forwarded(Verb.LeavePier)) return;
+        if (actor.PierShed == 0 || WalkingOut(actor) || world.Forwarded(Verb.LeavePier)) return;
         Release(actor);
     }
 
     internal void Release(PlayerState actor) {
         if (actor.PierShed == 0) return;
         if (world.Find(actor.PierShed) is Thing pier) {
-            if (pier.BoatBuilder == actor.Id) pier.BoatBuilder = 0;
-            actor.Pos = PierSite.Door(pier);
+            if (pier.BoatBuilder == actor.Id) {
+                pier.BoatBuilder = 0;
+                actor.Pos = PierSite.Door(pier);
+            } else actor.Pos = pier.ToWorld(PierSite.OpenDeck);
         }
         actor.PierShed = 0; actor.Warp++;
     }
@@ -179,9 +192,14 @@ public sealed class Piers(World world) {
     internal void PlayerTick(float dt) {
         var actor = world.S.Actor;
         if (actor.PierShed == 0) return;
-        if (world.Downed || world.Find(actor.PierShed) is not { Kind: ThingKind.Pier } pier || pier.BoatBuilder != actor.Id) { Release(actor); return; }
-        if (WorkBoat(pier, dt)) Release(actor);
-        else actor.Pos = PierSite.BuilderStand(pier);
+        if (world.Downed || world.Find(actor.PierShed) is not { Kind: ThingKind.Pier } pier) { Release(actor); return; }
+        if (pier.BoatBuilder != actor.Id) {
+            var deck = pier.ToWorld(PierSite.OpenDeck);
+            actor.Pos = actor.Pos.MoveToward(deck, World.WorkerSpeed * dt);
+            if (actor.Pos == deck) Release(actor);
+            return;
+        }
+        actor.Pos = WorkBoat(pier, dt) ? pier.ToWorld(PierSite.PushStand(1)) : PierSite.BuilderStand(pier);
     }
 
     internal bool Build(Worker worker, Thing pier, float dt) {

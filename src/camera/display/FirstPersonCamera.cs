@@ -14,6 +14,8 @@ internal sealed class FirstPersonCamera {
     public Vector2 Forward => GroundDirection(Vector2.Up);
     public Vector2 GroundDirection(Vector2 keys) => keys.Rotated(-yaw).Normalized();
 
+    internal void Face(Vector2 direction) => yaw = Mathf.Atan2(-direction.X, -direction.Y);
+
     public void Look(Vector2 motion) {
         yaw = Mathf.Wrap(yaw - motion.X * Sensitivity, -Mathf.Pi, Mathf.Pi);
         pitch = Mathf.Clamp(pitch - motion.Y * Sensitivity, -PitchLimit, PitchLimit);

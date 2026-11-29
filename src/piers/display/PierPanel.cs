@@ -35,7 +35,8 @@ public partial class PierPanel(PageTools tools, Thing subject) : ThingPage(tools
         });
         button.Name = inside ? "exit_building" : "build_boat";
         AddChild(button);
-        if (!inside) live.Watch(() => world.Piers.BoatBlock(thing), reason => { button.Disabled = reason != null; button.TooltipText = reason ?? ""; });
+        if (inside) button.Disabled = world.Piers.WalkingOut(world.Me);
+        else live.Watch(() => world.Piers.BoatBlock(thing), reason => { button.Disabled = reason != null; button.TooltipText = reason ?? ""; });
         Docks(inside);
     }
 
@@ -92,7 +93,10 @@ public partial class PierPanel(PageTools tools, Thing subject) : ThingPage(tools
         var (card, _) = ItemSlot.Create("craft_boat");
         card.CustomMinimumSize = new Vector2(0, 64);
         card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        card.Pressed += () => kit.Run(() => world.Piers.SetBoatMark(thing, !thing.BoatMarked));
+        card.Controls = new SlotInput(cursor) {
+            Click = () => kit.Run(() => world.Piers.SetBoatMark(thing, !thing.BoatMarked)),
+            Use = () => kit.Run(() => panel.Player.UsePier(thing))
+        };
         var face = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         face.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.Minsize, 8);
         face.AddThemeConstantOverride("separation", 8);
@@ -100,10 +104,17 @@ public partial class PierPanel(PageTools tools, Thing subject) : ThingPage(tools
         var boat = Style.Icon(Icons.Of("boat"), 42);
         boat.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         face.AddChild(boat);
-        var text = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
+        var text = new VBoxContainer {
+            Name = "recipe_text",
+            MouseFilter = MouseFilterEnum.Ignore,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            Alignment = BoxContainer.AlignmentMode.Center
+        };
+        text.AddThemeConstantOverride("separation", 1);
         face.AddChild(text);
         text.AddChild(Style.Text("Boat", 13, Style.Ink));
-        var inputs = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var inputs = new HBoxContainer { Name = "inputs", MouseFilter = MouseFilterEnum.Ignore };
         inputs.AddThemeConstantOverride("separation", 3);
         text.AddChild(inputs);
         foreach (var (item, amount) in world.Data.BoatMaterials) {
@@ -117,7 +128,8 @@ public partial class PierPanel(PageTools tools, Thing subject) : ThingPage(tools
             hat.Visible = marked;
             var plate = marked ? Style.PlateKept : Style.PlateSelected;
             Style.Skin(card, plate, plate);
-            card.TooltipText = marked ? "Click to stop automatic boat supply and building." : "Click to let workers supply and build boats automatically.";
+            string mark = marked ? "Click to stop automatic boat supply and building." : "Click to let workers supply and build boats automatically.";
+            card.TooltipText = $"{mark}\nDouble-click to build one yourself.";
         });
         AddChild(card);
     }

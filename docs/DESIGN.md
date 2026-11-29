@@ -130,6 +130,7 @@ Simulation and data:
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing or ripe |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, its three building stages, supplying it, working it underground and the end goal's working mines |
 | `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance and landing on shore |
+| `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline and the clearance checks for rowing, turning and visual prediction against Pier decks |
 | `src/boats/display/BoatPanel.cs`, `src/boats/display/BoatProp.cs`, `src/boats/display/BoatModel.cs`, `src/boats/display/BoatShape.cs` | Boarding and landing controls, hull construction, oar strokes and both seated riders |
 | `src/boats/SandIsland.cs`, `src/boats/display/SandIslandView.cs` | Where the sand island rises through the water, where players can walk and how its sand is shaded |
 | `src/piers/Piers.cs`, `src/piers/PierHaul.cs` | Shore placement, Pier construction, material deliveries, and the shared dry dock's shed work and berth reservation |
@@ -319,6 +320,7 @@ Rendering and sound:
 | `src/actors/enemies/wolf/display/WolfModel.cs`, `src/actors/enemies/wolf/display/WolfShape.cs` | Builds the wolf and poses it: its gaits, leap, howl, tug, recoil and fall |
 | `src/actors/enemies/wolf/display/WolfCounterPoses.cs` | Poses the wolf's sideways hop, sliding paws and forepaw landing |
 | `src/actors/display/Turning.cs` | How an actor's head, then body, turn toward where it heads, with inertia |
+| `src/actors/display/SurfaceStep.cs` | Samples the walkable height ahead of and behind each person to lift their boots and carry their weight across a ledge or stairs |
 | `src/actors/display/ActorState.cs` | How a player or worker is drawn: where, facing which way, doing what, and at which doorway stage |
 | `src/actors/display/ArmReach.cs` | Putting a hand on a point: the arm's joint angles for it, and a pose with the arm moved there |
 | `src/actors/display/StrikePoints.cs` | Where a blow lands its tool on what is worked: a trunk's side, a rock, a mine's rock face, a work top or a stump's foot |
@@ -1914,7 +1916,7 @@ The Pier plan is free to mark and snaps to the low-tide sea shore, facing the lo
 Both the bank approach and nearby water must be open. A marked site reserves its deck and the water each hull sweeps on its way to the three docks.
 Marking the Pier opens deliveries immediately. Once the site has 100 wood planks and 100 stone bricks, a builder can start hammering the Pier together.
 A player holding right mouse with a hammer and a worker assigned to Build share the same workday of progress.
-A finished Pier's deck joins the world walk search. The ramp and berth access leave the sea below unwalkable.
+A finished Pier's deck joins the world walk search. The ramp and berth access leave the sea below unwalkable. A player or worker walking between the shore and a raised surface takes the height under each boot from `World.WalkingHeight`. Taller edges bring the lead knee up and bend the supporting leg on descent. The first-person camera follows the same body height.
 A shovel can still collect the original beach squares even where the steps overlap them.
 The Pier blocks planting holes through the deck but does not change the beach tide, dig reach or sand yield.
 
@@ -1925,7 +1927,7 @@ The builder goes to the shed door, then works on the keel and ribs, hull planks 
 The dry dock puts the material slots beside one `ProcessRow` bar, weighted by the time each step takes.
 Under Docks, filled boat icons board docked boats. Outline icons show unoccupied docks, and tooltips distinguish
 empty docks from ones reserved for a launch.
-`Thing.BoatBuilder` names one active builder. A player stays in `PlayerState.PierShed` until exiting or launching.
+`Thing.BoatBuilder` names one active builder. A player stays in `PlayerState.PierShed` until leaving the shed or finishing the walk onto the open deck after launch.
 A worker who stops working releases the shed. Neither leaving nor disconnecting resets the hull's stage or progress.
 The shed roof stays in place and the player's camera keeps its position at the entrance while they work.
 During launch the builder pushes against the stern and releases the floating hull at the end of the slip.
@@ -1937,6 +1939,8 @@ A dry dock skips courses blocked by a neighboring deck. A hull already reserved 
 
 A boat carries two players. Seat zero rows and turns using W/S and A/D. The other player sits on the forward thwart.
 The server handles oar input and moves the hull and both seats together.
+The hull uses the boat model’s outline against every solid deck piece, including during turns.
+A hull that already overlaps a deck can row out without moving deeper into it.
 Boarding reserves a seat while the player crosses the gunwale. Leaving keeps the seat occupied until the player reaches shore.
 A passenger stepping ashore keeps the rower in control. Returning during a crossing settles the player aboard or ashore. Boarding, landing and changing seats tell the windows to use their new positions.
 As the rower steps ashore, a seated passenger stands, turns and moves to the oars. The passenger can row as soon as the rower lands and also takes over if the rower disconnects. A player returning at sea can rejoin their boat.

@@ -67,6 +67,7 @@ public partial class WorldView : Node3D {
     public Vector2 FirstPersonForward => firstPerson.Forward;
     public Vector2 FirstPersonMove(Vector2 keys) => firstPerson.GroundDirection(keys);
     public void Look(Vector2 motion) => firstPerson.Look(motion);
+    internal void Face(Vector2 direction) => firstPerson.Face(direction);
     private DirectionalLight3D sun = null!;
     private TerrainView terrainView = null!;
     private Godot.Environment environment = null!;
@@ -198,7 +199,9 @@ public partial class WorldView : Node3D {
     private static Vector3 RestsAt(Thing t) => t.IsPage || t.Roams || t.Kind is ThingKind.Pump or ThingKind.Pier or ThingKind.Boat
         ? To3(t.Pos) : StandsAt(t.Pos);
 
-    private void LiftOntoPier(ActorRig rig) {
+    // Some actions put down the whole rig themselves, including falling and pouring water.
+    private void PlaceSpecialPose(ActorRig rig, ActorState state) {
+        if (state.Surface.Ready) return;
         var p = rig.Root.Position;
         var at = new Vector2(p.X, p.Z);
         if (World.Piers.Height(at) is float height) rig.Root.Position = p with { Y = p.Y + Terrain.BedDepth(at) + height };
@@ -385,7 +388,14 @@ public partial class WorldView : Node3D {
                 seated = Mathf.SmoothStep(.69f, 1, Boats.SeatShare(World.Me, World.Time));
         }
         if (World.Me.PierShed == 0) outsideShed = followed;
-        else if (World.Find(World.Me.PierShed) is Thing pier) followed = outsideShed ?? PierSite.Door(pier);
+        else if (World.Find(World.Me.PierShed) is Thing pier) {
+            followed = outsideShed ?? PierSite.Door(pier);
+            if (pier.BoatBuilder != World.Me.Id) {
+                var deck = pier.ToWorld(PierSite.OpenDeck);
+                float distance = PierSite.OpenDeck.DistanceTo(PierSite.PushStand(1));
+                followed = followed.Lerp(deck, 1 - Mathf.SmoothStep(0, distance, World.Player.DistanceTo(deck)));
+            }
+        }
         if (FirstPerson) {
             if (camera.Projection != Camera3D.ProjectionType.Perspective) {
                 SetFirstPersonBackground(true);
@@ -397,7 +407,7 @@ public partial class WorldView : Node3D {
             var at = followed;
             float floor = World.Me.BoatId != 0
                 ? CoastView.LevelAtTide(World.Beach.Tide) + LakeAppearance.SeaHeight(at) - LakeAppearance.Level - .58f
-                : World.Piers.Height(at) ?? -Terrain.BedDepth(at);
+                : player.Surface.Ready && World.Me.PierShed == 0 ? player.Surface.Height : World.WalkingHeight(at);
             if (World.Me.BoatStep != BoatStep.None)
                 floor = playerRig.Root.GlobalPosition.Y - (BoatShape.FloorTop + BoatShape.Freeboard + .58f) * seated;
             firstPerson.Frame(camera, at, floor);
@@ -717,7 +727,7 @@ public partial class WorldView : Node3D {
         bool moved = dt > 0 || worldReplaced;
         if (moved || EnvironmentReview) UpdateActors(dt);
         SyncThings(dt);
-        if (World.Me.BoatId != 0) SyncCamera();
+        if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
         SyncInsideDoorPOV();
         worldReplaced = false;
@@ -781,7 +791,7 @@ public partial class WorldView : Node3D {
             rower.BoatStep == BoatStep.Leaving && passenger?.BoatStep == BoatStep.None ? 1 :
             Mathf.SmoothStep(.72f, .99f, Boats.SeatShare(rower, time));
         bool occupied = rower != null || passenger != null;
-        model.Sync(boat, dt, World.Time, World.Remote, occupied, oarsOut, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview);
+        model.Sync(World.Boats, boat, dt, World.Time, World.Remote, occupied, oarsOut, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview);
         if (!occupied) return;
         foreach (var player in World.Players) {
             if (player.BoatId != boat.Id || RigOf(player.Id) is not ActorRig rig || !rig.Root.Visible) continue;
@@ -822,7 +832,10 @@ public partial class WorldView : Node3D {
             target = fallsBack ? World.Player - World.Doorways.OutOfDoorAt(World.Me.DoorCabin) : mauledFrom; subject = null;
             downedFor += dt;
         } else downedFor = 0;
-        if (World.Me.PierShed != 0 || World.Me.BoatId != 0) { action = ActorAction.Idle; subject = null; }
+        if (World.Me.PierShed != 0 || World.Me.BoatId != 0) {
+            action = World.Piers.WalkingOut(World.Me) ? ActorAction.Walk : ActorAction.Idle;
+            subject = null;
+        }
         var at = World.Player;
         var door = doorways.AtDoor(World.Me, player, dt, ActorAnimation.SwingsOnTheMove(action));
         if (door is DoorShown shown) {
@@ -844,7 +857,7 @@ public partial class WorldView : Node3D {
         pulseRemaining = Math.Max(0, pulseRemaining - dt);
         string? tool = ActorAnimation.Tool(action) ?? (Carries(player) ? HeldTool(SelectedTool, World.S.Backpack) : null);
         PosePlayer(playerRig, player, World.Me, ref playerArmPull, downedFor, Grade(tool, StationHammer(tool, worked, World.Me) ?? SelectedTool, World.S.Backpack), door, playerSleep, dt);
-        LiftOntoPier(playerRig);
+        PlaceSpecialPose(playerRig, player);
         if (SwingsSlottedHammer(tool, worked, World.Me)) swung.Add(worked!.Id);
         Torch(playerRig, player, World.TorchLit, World.TorchFlare, null);
         playerRig.Root.Visible = (!World.Dead || World.Mauled) && World.Sheltered == 0;
@@ -859,6 +872,7 @@ public partial class WorldView : Node3D {
                 scene.AddChild(entry.Rig.Root); crew.Add(worker.Id, entry);
             }
             var state = entry.State;
+            if (worldReplaced) state.Surface = default;
             bool walking = worker.Pos.DistanceSquaredTo(state.Position) > .000001f;
             var assignment = World.Find(worker.Assignment);
             var work = ActorAnimation.WorkerAction(worker, assignment, walking, World.Data);
@@ -890,6 +904,7 @@ public partial class WorldView : Node3D {
                 };
                 float progress = Math.Clamp(Clocked(entry.WaterClock, worker.WaterProgress, sameAction, dt), 0, 1);
                 bool watering = waterTarget.Kind == ThingKind.Farm;
+                state.Surface = default;
                 WorkerWaterView.Show(entry.Rig, worker.Pos, point, worker.WaterAction, waterTarget.Kind == ThingKind.Hut, progress, vessel, filled,
                     ground: watering, facing: watering ? state.Yaw : null, rotation: waterTarget.Rotation);
                 if (waterTarget.Kind == ThingKind.Barrel && worker.WaterAction == WorkerWaterAction.Pour) {
@@ -905,11 +920,11 @@ public partial class WorldView : Node3D {
                     filled = Vessels.LitersIn(loadUnit) > 0;
                 }
                 Pose(entry.Rig, state, Grade(ActorAnimation.Tool(work), slotted ?? worker.Tool, assignment?.Tools),
-                    barrel: work == ActorAction.Carry && Barrel.In(worker.Bag) != null,
+                    surface: World, dt: dt, barrel: work == ActorAction.Carry && Barrel.In(worker.Bag) != null,
                     vessel: work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry ? vessel : null, filled: filled);
                 if (slotted != null) swung.Add(assignment!.Id);
             }
-            LiftOntoPier(entry.Rig);
+            PlaceSpecialPose(entry.Rig, state);
             entry.Rig.AnimateCampfireMusic(campfire.Instrument, campfire.Playing, campfire.Nodding, campfire.Beat);
             entry.Rig.Root.Visible = DrawsWorker(worker);
             Fade(entry.Parts, entry.Rig.Root, TripFade(World.TripLeg(worker)));
@@ -1032,7 +1047,10 @@ public partial class WorldView : Node3D {
                     : PinningWolf(p.Id)?.Pos ?? p.Pos + Vector2.Down;
                 other.DownedFor += dt;
             } else other.DownedFor = 0;
-            if (p.PierShed != 0 || p.BoatId != 0) { action = ActorAction.Idle; subject = null; }
+            if (p.PierShed != 0 || p.BoatId != 0) {
+                action = World.Piers.WalkingOut(p) ? ActorAction.Walk : ActorAction.Idle;
+                subject = null;
+            }
             var at = p.Pos;
             var door = doorways.AtDoor(p, state, dt, ActorAnimation.SwingsOnTheMove(action));
             if (door is DoorShown shown) {
@@ -1047,7 +1065,7 @@ public partial class WorldView : Node3D {
             if (action is ActorAction.Walk or ActorAction.Jog or ActorAction.Run && (state.Struck(.25f) || state.Struck(.75f))) Sounds?.Play(Footsteps.Sound(World, p.Pos), p.Pos);
             string? tool = ActorAnimation.Tool(action) ?? (Carries(state) ? HeldTool(p.Selected, p.Backpack) : null);
             PosePlayer(other.Rig, state, p, ref other.ArmPull, other.DownedFor, Grade(tool, StationHammer(tool, worked, p) ?? p.Selected, p.Backpack), door, other.Sleep, dt);
-            LiftOntoPier(other.Rig);
+            PlaceSpecialPose(other.Rig, state);
             if (SwingsSlottedHammer(tool, worked, p)) swung.Add(worked!.Id);
             Torch(other.Rig, state, p.TorchLit, p.TorchFlare, p.Pos);
             other.Rig.Root.Visible = (p.RespawnIn <= 0 || p.Mauled) && p.Sheltered == 0 && DrawsAt(p.Pos);
@@ -1082,9 +1100,12 @@ public partial class WorldView : Node3D {
         float downed, string? tool, DoorShown? door, StrawBedView sleep, float dt) {
         string? equipped = Lanterns.InHand(who);
         bool holdLantern = false;
-        if (!sleep.Show(rig, state, who, World.Find(who.SleepingAt), dt)) {
+        bool sleeping = sleep.Show(rig, state, who, World.Find(who.SleepingAt), dt);
+        bool walking = !sleeping && downed == 0 && who.BoatId == 0 && who.PierShed == 0 && door == null;
+        if (!walking || worldReplaced) state.Surface = default;
+        if (!sleeping) {
             float bedHeight = door == null && downed == 0 ? BedHeightAt(state.Position) : 0;
-            var pose = tugs.PulledArms(downed > 0 ? state.Pose : StandingPose(rig, state, bedHeight), who, ref pull, dt);
+            var pose = tugs.PulledArms(downed > 0 ? state.Pose : StandingPose(rig, state, bedHeight, walking ? World : null, dt), who, ref pull, dt);
             bool torch = who.Torch > 0 && who.RespawnIn <= 0 && (who.TorchLit || who.TorchKindling > 0 || equipped == null);
             if (downed > 0) FallBackView.FallBack(rig, state, pose, downed, torch, who.RespawnIn > 0 ? null : HoldingOff(who.Id));
             else {
@@ -1100,16 +1121,21 @@ public partial class WorldView : Node3D {
     }
 
     private static void Pose(ActorRig rig, ActorState state, string? tool, bool torch = false, DoorShown? door = null,
-        float dt = 0, bool barrel = false, string? vessel = null, bool filled = false) =>
-        ShowStanding(rig, state, StandingPose(rig, state), tool, torch, door, dt, barrel, vessel, filled);
+        float dt = 0, bool barrel = false, string? vessel = null, bool filled = false, World? surface = null) =>
+        ShowStanding(rig, state, StandingPose(rig, state, surface: surface, dt: dt), tool, torch, door, dt, barrel, vessel, filled);
 
     /// <summary>Places the upright rig so the pose can aim at the actor's mark in its own frame.</summary>
-    private static Pose StandingPose(ActorRig rig, ActorState state, float rise = 0) {
-        rig.Root.Position = StandsAt(state.Position, rise);
+    private static Pose StandingPose(ActorRig rig, ActorState state, float rise = 0, World? surface = null, float dt = 0) {
+        var pose = state.Pose;
+        if (surface == null) rig.Root.Position = StandsAt(state.Position, rise);
+        else {
+            pose = state.Surface.Stand(surface, pose, state.Position, state.Yaw, dt);
+            rig.Root.Position = To3(state.Position, state.Surface.Height + rise);
+        }
         // The body leans about its feet into a turn, and the head looks ahead of it.
         rig.Root.Rotation = new Vector3(0, state.Yaw, state.Turning.Bank);
         state.MarkInRig = state.Mark is Vector3 mark ? rig.Root.Transform.AffineInverse() * mark : null;
-        return state.Pose;
+        return pose;
     }
 
     /// <summary>How far a straw bed under this point lifts a standing player, easing in over its rim.</summary>
@@ -2256,7 +2282,7 @@ public partial class WorldView : Node3D {
             return;
         }
         playerRing.Visible = !World.Dead && Layer == Layer.Surface && !FirstPerson && World.Me.BoatId == 0 && World.Me.PierShed == 0;
-        playerRing.Position = To3(World.Player, (World.Piers.Height(World.Player) ?? 0) + .015f);
+        playerRing.Position = To3(World.Player, (player.Surface.Ready ? player.Surface.Height : World.WalkingHeight(World.Player)) + .015f);
         removalMark.Update(World, Removal);
         var ground = DiggingAt.GetValueOrDefault();
         var kind = Placing.GetValueOrDefault();

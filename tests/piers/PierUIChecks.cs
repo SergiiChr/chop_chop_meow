@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using Godot;
 using static Checks;
@@ -48,6 +49,12 @@ public partial class Game {
         await Click(view.Screen(PierSite.ToWorld(pier, PierSite.Shed), PierSite.DeckHeight + 1));
         await Until(() => Named("craft_boat") is Button && !ShowsChild(panel, "kept"),
             "the Pier page showing the Boat recipe with no worker hat", 3);
+        var card = Named("craft_boat")!;
+        var cardBox = card.GetGlobalRect();
+        var textBox = ((Control)card.FindChild("recipe_text", true, false)!).GetGlobalRect();
+        float top = textBox.Position.Y - cardBox.Position.Y, bottom = cardBox.End.Y - textBox.End.Y;
+        Require(top > 4 && bottom > 4 && Mathf.Abs(top - bottom) <= 2,
+            $"The Boat name and ingredients should sit centered inside the recipe card, not {top:0.0} px and {bottom:0.0} px from its edges.");
         Require(panel.FindChild("progress", true, false) is ProgressBar { Value: 0 } && ShowsChild(panel, "supply_planks") && ShowsChild(panel, "supply_steel_parts"),
             "The idle dry dock should show its empty process bar beside the input slots.");
         Require(HasLabel(panel, "Docks") && Named("berth_1") is ItemSlot { Disabled: true, Icon: not null, TooltipText: "Dock 1 · Empty" },
@@ -56,14 +63,18 @@ public partial class Game {
         await Until(() => pier.BoatMarked && ShowsChild(panel, "kept"), "marking the Boat recipe and showing its worker hat", 3);
         await Click(Named("craft_boat")!);
         await Until(() => !pier.BoatMarked && !ShowsChild(panel, "kept"), "clearing the worker hat with a second click", 3);
+        await DoubleClick(Named("craft_boat")!);
+        await Until(() => messages.Shown.Contains("Bring materials to the dry dock first."), "double-click without supplies reporting the Build refusal", 3);
+        Require(!pier.BoatMarked && pier.BoatBerth == 0, "A refused double-click must not change the worker mark or claim a dock.");
         Give(Hosted, Hosted.Data.BoatMaterials);
         foreach (var (item, amount) in Hosted.Data.BoatMaterials) Hosted.Piers.Supply(pier, item, amount);
         await Until(() => Named("build_boat") is Button { Disabled: false, Text: "Build" }, "the supplied Pier offering manual Build", 3);
         Require(pier.BoatBerth == 0 && pier.Inventory.Short(Hosted.Data.BoatMaterials) == null,
             "With the hat off, the dry dock should keep its materials until Build is pressed.");
-        await Click(Named("build_boat")!);
+        await DoubleClick(Named("craft_boat")!);
         await Until(() => world.Me.PierShed == pier.Id && world.Find(pier.Id)?.BoatBerth == 1 && Named("exit_building") is Button,
-            "walking to the shed and starting the hand-built boat in an empty berth", 8);
+            "double-click walking to the shed and starting the hand-built boat in an empty berth", 8);
+        Require(!pier.BoatMarked, "Double-clicking to build one boat should leave automatic boatbuilding off.");
         var stood = world.Player;
         await KeyStroke(Key.W);
         Require(world.Player == stood, "W must not walk while building a boat");
@@ -101,7 +112,17 @@ public partial class Game {
             "walking along the dock to board from the Pier page", 12);
         await Click(FindButton(panel, "Get off")!);
         await Until(() => world.Me.BoatId == 0 && world.Piers.Walkable(world.Player), "getting off onto the dock", 3);
-        RemoveThings(Hosted, t => t == pier || t == boat);
+        await CloseWithEsc();
+        Warp(Hosted, PierSite.Door(pier));
+        await Frames();
+        await Click(view.Screen(shorePoint, PierSite.DeckHeight + 1));
+        await Until(() => Named("build_boat") is Button { Disabled: false }, "the paused hull ready for its last push", 3);
+        await Click(Named("build_boat")!);
+        await Until(() => world.Piers.WalkingOut(world.Me) && view.PlayerAnimation == ActorAction.Walk &&
+            view.RigOf(world.Me.Id)!.Root.IsVisibleInTree(), "the player visibly walking out behind the released boat", 5);
+        await Until(() => world.Me.PierShed == 0 && world.Player.DistanceTo(pier.ToWorld(new(-.2f, 3.55f))) < .1f,
+            "the builder standing on the open decking beside the shed", 3);
+        RemoveThings(Hosted, t => t == pier || t.Boat?.PierId == pier.Id);
         Warp(Hosted, home);
         await CloseWithEsc();
     }
