@@ -1317,11 +1317,12 @@ If all three berths are full, move a boat out before starting another hull.
 
 ### Boats and the sand island
 
-Walk alongside a boat, click its hull and choose **Board boat**. The first player takes the oars, and a second can ride on the other seat.
+Select a berth on the Pier or click a hull and choose **Board boat**. You walk to the boat and climb in.
+The first player takes the oars, and a second can ride on the other seat.
 Hold W to row ahead or S to back up. A and D turn the bow, even while the boat is stationary.
 Let go to coast to a stop. The hull and both seats rise and tip with the sea waves.
-Choose **Get off** alongside a free berth or within stepping distance of a shore. Leaving near a free berth moors the boat there.
-If the rower steps off first, the passenger takes the oars.
+Choose **Get off** alongside a dock or within stepping distance of a shore. A passenger can step ashore while the rower keeps moving.
+When the rower steps off near a free berth, the boat moors there. A passenger still aboard takes the oars.
 
 A small sand island lies out past the middle of the mainland beach. Row out until it appears, land on the sand and board the same boat for the return.
 
