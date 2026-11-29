@@ -423,7 +423,8 @@ them out of the game.
 
 - `hit.mp3`, `boss.mp3` and `bag.mp3` — the bat on the computer, the boss yelling and a bag being packed and zipped,
   supplied for this project.
-- `tinnitus.ogg` — 4.4 seconds of Klangkobold’s “Tinnitus”. It builds under the boss’s voice and carries into the stare.
+- `tinnitus.ogg` — 4.4 seconds of Klangkobold's "Tinnitus".
+  It builds under the boss's voice and carries into the stare.
   [Pixabay recording](https://pixabay.com/sound-effects/film-special-effects-tinnitus-7048/) ·
   [Original recording, CC0](https://freesound.org/people/Klangkobold/sounds/455304/).
 - `train.mp3` — six seconds of "Inside old train" by kokoreli777 (Pixabay 169418).

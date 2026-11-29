@@ -35,7 +35,7 @@ public partial class WorldView {
     private Node3D film = null!, heroTie = null!, heldBat = null!, mouseFingers = null!, indexFinger = null!;
     private ActorRig hero = null!, boss = null!;
     private readonly List<MeshInstance3D> heroTrunkMeshes = [];
-    private FilmFace heroFace = null!;
+    private HeroFace heroFace = null!;
     private BossFace bossFace = null!;
     private IntroLandscape landscape = null!;
     private readonly WolfModel[] nightWolves = new WolfModel[2];
@@ -170,7 +170,7 @@ public partial class WorldView {
         black.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); filmLayer.AddChild(black);
 
         hero = new ActorRig(ActorSkin.Player); film.AddChild(hero.Root);
-        heroFace = new FilmFace(hero, ActorSkin.Player, showMouth: true);
+        heroFace = new HeroFace(hero);
         foreach (var joint in new[] { hero.Torso, hero.Chest })
             foreach (var mesh in joint.GetChildren())
                 if (mesh is MeshInstance3D part) heroTrunkMeshes.Add(part);
@@ -187,7 +187,8 @@ public partial class WorldView {
         landscape = new IntroLandscape(film, Trail, TrailShore, ForestTrailStart + (ForestApproachSeconds + .18f) * World.WorkerSpeed);
         var eyesInDark = Mat("ffa337", .55f, glow: 8);
         for (int i = 0; i < nightWolves.Length; i++) {
-            nightWolves[i] = new WolfModel(eyesInDark);
+            // Larger eyes survive the movie's small frame and its compression.
+            nightWolves[i] = new WolfModel(eyesInDark, eyeSize: 2.25f);
             film.AddChild(nightWolves[i].Root);
             nightWolves[i].Root.Hide();
         }
@@ -907,16 +908,14 @@ public partial class WorldView {
     }
 
     private const float OfficeEscapeLead = .30f;
-    private Vector3 escapePlant, escapeGrip;
+    /// <summary>Where the lead foot and the bat's grip were when the escape began, kept from its first frame on.</summary>
+    private (Vector3 Plant, Vector3 Grip)? escapeStart;
     private Vector2 escapeRunFrom;
 
     /// <summary>Keeps the weight on the lead foot as the hero lowers the bat, peels his free hand away and pushes off.</summary>
     private void StageOfficeEscape(float t, float dt) {
         const float release = .13f, bolt = .24f, accelerate = .34f;
-        if (t < IntroStep * .5f) {
-            escapePlant = hero.Root.ToGlobal(hero.BootSole(true).Toe);
-            escapeGrip = heldBat.GlobalPosition;
-        }
+        var (escapePlant, escapeGrip) = escapeStart ??= (hero.Root.ToGlobal(hero.BootSole(true).Toe), heldBat.GlobalPosition);
         var launch = ActorAnimation.OnFeet(new RigPose(Lean: 21, Twist: -7, Head: -2, RaiseL: 50, ElbowL: 76, RaiseR: 26,
             ElbowR: 72, Hips: .70f) { HipShift = .09f }, .18f, -.27f);
         if (t < bolt || Reached(bolt, t, dt)) {
@@ -984,7 +983,7 @@ public partial class WorldView {
         StageOfficeEscape(t + OfficeEscapeLead, elapsed);
         WatchOfficeEscape(t);
         UpdateWreckage(elapsed);
-        // Move toward the middle of the aisle and look down across his shoulders, with the runner’s turn still visible beyond him.
+        // Move toward the middle of the aisle and look down across his shoulders, with the runner's turn still visible beyond him.
         float settle = Mathf.SmoothStep(.14f, 1.02f, t);
         Frame(new Vector3(1.84f, 1.59f, 1.10f).Lerp(new Vector3(1.02f, 1.94f, .58f), settle),
             new Vector3(1.68f, .86f, -1.49f).Lerp(new Vector3(1.83f, .59f, -3.52f), settle), 54);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace ChopChopMeow;
@@ -61,11 +62,16 @@ internal static class WolfShape {
         Black = new("1e1f1c"), Mouth = new("6b2e2b"), InnerEar = new("b7a596"), Gum = new("8f4a4c"), Tongue = new("b8585c"), Tooth = new("efe9d9");
     public static readonly StandardMaterial3D Fur = ModelKit.Vertex(Surface.Flat, .95f);
     private static readonly StandardMaterial3D EyeShine = new() { AlbedoColor = new Color("d9a046"), Roughness = .35f, EmissionEnabled = true, Emission = new Color("d9a046"), EmissionEnergyMultiplier = 1.2f };
-    private static ArrayMesh? fur, eyes, filmEyes;
+    private static ArrayMesh? fur;
+    /// <summary>The eye meshes built so far, by their size against the game's eyes.</summary>
+    private static readonly Dictionary<float, ArrayMesh> eyes = new();
     private static Skin? skin;
 
-    /// <summary>A new skeleton in its resting pose under <paramref name="parent"/>, wearing the shared fur and eyes.</summary>
-    public static Skeleton3D Build(Node3D parent, StandardMaterial3D? filmEyeShine = null) {
+    /// <summary>
+    /// A new skeleton in its resting pose under <paramref name="parent"/>, wearing the shared fur and eyes.
+    /// The eyes shine with <paramref name="eyeShine"/> when given, and are <paramref name="eyeSize"/> times as large as the game's.
+    /// </summary>
+    public static Skeleton3D Build(Node3D parent, StandardMaterial3D? eyeShine = null, float eyeSize = 1) {
         var skeleton = new Skeleton3D();
         parent.AddChild(skeleton);
         for (int i = 0; i < Bones.Length; i++) {
@@ -77,10 +83,9 @@ internal static class WolfShape {
         skeleton.ResetBonePoses();
         skin ??= BuildSkin();
         fur ??= BuildFur();
-        // The film's eyes need a little more area to survive the small frame and its compression.
-        var eyeMesh = filmEyeShine is null ? (eyes ??= BuildEyes(1)) : (filmEyes ??= BuildEyes(2.25f));
+        if (!eyes.TryGetValue(eyeSize, out var eyeMesh)) eyes[eyeSize] = eyeMesh = BuildEyes(eyeSize);
         skeleton.AddChild(new MeshInstance3D { Mesh = fur, MaterialOverride = Fur, Skin = skin, Skeleton = new NodePath("..") });
-        skeleton.AddChild(new MeshInstance3D { Mesh = eyeMesh, MaterialOverride = filmEyeShine ?? EyeShine, Skin = skin, Skeleton = new NodePath(".."), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        skeleton.AddChild(new MeshInstance3D { Mesh = eyeMesh, MaterialOverride = eyeShine ?? EyeShine, Skin = skin, Skeleton = new NodePath(".."), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         return skeleton;
     }
 

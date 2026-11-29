@@ -9,27 +9,27 @@ internal sealed class BossFace {
     public const int ToothCount = 4;
     private const float GrimaceRadius = .036f;
     private static readonly Vector3 Centre = new(0, .13f, 0);
-    private static readonly StringName Tint = "tint", Roughness = "microroughness", Crease = "crease",
-        AcrossCrease = "across_crease", Outward = "face_out", Fold = "fold";
+    private static readonly StringName Tint = "tint", Roughness = "roughness", Crease = "crease",
+        AcrossCrease = "across_crease", Outward = "outward", Fold = "fold";
     private readonly ShaderMaterial skin = new() {
         Shader = new Shader { Code = """
             shader_type spatial;
             render_mode world_vertex_coords;
             instance uniform vec4 tint : source_color = vec4(1.0);
-            instance uniform float microroughness = 0.85;
+            instance uniform float roughness = 0.85;
             uniform vec3 crease;
             uniform vec3 across_crease;
-            uniform vec3 face_out;
+            uniform vec3 outward;
             uniform float fold = 0.0;
 
             // Pinch the middle of the cheek away from the barrel and bring both lips of the crease around it.
             vec3 wrap(vec3 point) {
                 vec3 from_crease = point - crease;
                 float height = abs(dot(from_crease, across_crease));
-                float side = smoothstep(-0.115, 0.053, dot(from_crease, face_out));
+                float side = smoothstep(-0.115, 0.053, dot(from_crease, outward));
                 float dent = 0.080 * (1.0 - smoothstep(0.009, 0.073, height));
                 float swell = 0.027 * smoothstep(0.022, 0.064, height) * (1.0 - smoothstep(0.082, 0.126, height));
-                return point + face_out * (swell - dent) * side * fold;
+                return point + outward * (swell - dent) * side * fold;
             }
             void vertex() {
                 if (fold > 0.0) {
@@ -43,7 +43,7 @@ internal sealed class BossFace {
             }
             void fragment() {
                 ALBEDO = tint.rgb;
-                ROUGHNESS = microroughness;
+                ROUGHNESS = roughness;
             }
             """ },
     };
@@ -57,7 +57,7 @@ internal sealed class BossFace {
     private readonly MeshInstance3D[] teeth = new MeshInstance3D[ToothCount];
 
     public BossFace(ActorRig boss) {
-        expression = new FilmFace(boss, ActorSkin.Boss, showMouth: false);
+        expression = new FilmFace(boss, ActorSkin.Boss);
         var head = boss.Head;
         var parts = head.GetChildren();
         face = Pivot(head, Vector3.Zero);

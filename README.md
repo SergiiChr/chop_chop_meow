@@ -114,12 +114,13 @@ These options are developer review tools; they do not represent a normal fresh-s
 The game opens with a 67-second film, `assets/intro.ogv`, played over the start menu.
 Esc skips it.
 Bored at his office desk, the hero watches catgirls dance on his screen until the boss yells at him.
-A ring builds under the boss’s last words and takes over as the hero looks into the camera.
+A ring builds under the boss's last words and takes over as the hero looks into the camera.
 He smashes the monitor, then hits the boss across the face with the bat.
-The swing slows before the camera cuts close. The boss's cheek folds around the barrel and teeth tumble from his mouth.
+The swing slows before the camera cuts close.
+The boss's cheek folds around the barrel and teeth tumble from his mouth.
 The hero drops the bat and runs down the aisle as the boss folds onto the carpet, then turns right along the wall.
-That night he rushes to pack, looking at the door. In the alley he sees red and blue light spill around the corner
-onto the wet pavement and turns right into a side passage.
+That night he rushes to pack, looking at the door.
+In the alley he sees red and blue light spill around the corner onto the wet pavement and turns right into a side passage.
 He takes the train out to the forest and picks berries along a leaf-strewn trail.
 He eats them as he walks down to the shore, then touches the sea.
 On his first night by the fire, the silhouettes and eyes of approaching wolves appear beyond the firelight.

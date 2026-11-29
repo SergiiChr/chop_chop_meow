@@ -356,9 +356,10 @@ Checks and review tools:
 | `src/actors/enemies/wolf/WolfReview.cs` | The `--wolf-scene` scenes: wolves turning on a patrol, turning to a player they smell and howling, feeding on one they brought down, following one with a torch, assembling a pack at a campfire, and fighting one with an axe |
 | `src/intro/WorldIntro.cs` | The intro film behind `--render-intro`: its shots, film camera, lighting, fades and sound cues |
 | `src/intro/IntroSets.cs`, `src/intro/IntroPoses.cs` | The film's office, rented room, alley and train car, and the poses nobody strikes in the game |
-| `src/intro/BossFace.cs` | The boss's face, with a mouth that moves as he shouts and teeth that come loose in the close-up |
-| `src/intro/FilmFace.cs` | The film's close-up eyes and brows, with the gaze and expression set per pose |
-| `src/intro/IntroLandscape.cs` | The film's trail dressing and shore stones, independent of the playable map |
+| `src/intro/display/BossFace.cs` | The boss's face, with a mouth that moves as he shouts and teeth that come loose in the close-up |
+| `src/intro/display/FilmFace.cs` | The film's close-up eyes and brows, with the gaze and expression set per pose |
+| `src/intro/display/HeroFace.cs` | The hero's face in the film: those eyes and brows, and a mouth that tightens with worry and opens to eat |
+| `src/intro/display/IntroLandscape.cs` | The film's trail dressing and shore stones, independent of the playable map |
 | `src/intro/display/CatgirlPage.cs` | The web page on the hero's screen in the film: three catgirls dancing inside a browser window |
 | `src/intro/display/Catgirl.cs` | A catgirl of that page: face, hair, ears, tail, hands with fingers and one of three outfits on the person model's slim build |
 | `src/intro/display/CatgirlDance.cs`, `src/intro/display/DanceFrame.cs` | The catgirls' dances: one the two at the sides do in step, and the solo of the one in the middle; and a moment of a dance |
@@ -1943,23 +1944,26 @@ tool outside this project turns them into `assets/intro.ogv` (see the `intro-fil
 - New for the film: the office, the rented room, the alley and the train car (`IntroSets`), a baseball bat, the boss
   (`ActorSkin.Boss`), the catgirls (`Catgirl`) and the poses in `IntroPoses`.
 - During the rant the boss looks from the hero to the monitor, points it out and waits for an answer.
-  His mouth follows the recorded speech. A ring builds under the final 1.4 seconds and carries through the hero's
-  three-second stare into the lens.
-- Both elbows hold their overhead bend as the hero swings the bat down. The barrel meets the top of the monitor and
-  carries out to the side. As he leaves the desk, he raises the bat to his right shoulder (`SmashShot`).
-- The bat starts to slow in the wide shot before the camera cuts closer (`BossImpactShot`). The higher grip keeps the
-  barrel clear of the boss's lowered hands as it sweeps from screen right to left. The barrel slows and changes angle
-  as it slides along the cheek. The brow and jaw fold around it at contact, and four teeth tumble out of the mouth on
-  different paths (`BossFace`).
-  The wide shot returns to the bat behind the hero's left shoulder and the boss already falling. The hero lowers and
-  drops the bat, pushing into his run before the cut to the aisle. The boss curls on the carpet as the hero turns right
-  past the last cubicle and runs along the wall. Some clerks rise from their desks to watch him (`OfficeEscapeShot`).
+  His mouth follows the recorded speech.
+  A ring builds under the final 1.4 seconds and carries through the hero's three-second stare into the lens.
+- Both elbows hold their overhead bend as the hero swings the bat down.
+  The barrel meets the top of the monitor and carries out to the side.
+  As he leaves the desk, he raises the bat to his right shoulder (`SmashShot`).
+- The bat starts to slow in the wide shot before the camera cuts closer (`BossImpactShot`).
+  The higher grip keeps the barrel clear of the boss's lowered hands as it sweeps from screen right to left.
+  The barrel slows and changes angle as it slides along the cheek.
+  The brow and jaw fold around it at contact, and four teeth tumble out of the mouth on different paths (`BossFace`).
+  The wide shot returns to the bat behind the hero's left shoulder and the boss already falling.
+  The hero lowers and drops the bat, pushing into his run before the cut to the aisle.
+  The boss curls on the carpet as the hero turns right past the last cubicle and runs along the wall.
+  Some clerks rise from their desks to watch him (`OfficeEscapeShot`).
 - At home at night, the hero hurries to pack under cool window light and a warm bedside lamp.
   He keeps checking the door, the camera cuts close to the zipper, and he swings the pack up onto his back
   (`PackingShot`).
 - After packing, the hero sneaks through the alley with his pack on (`AlleyShot`).
   Alternating red and blue police lights spill from beyond the far corner onto brick and wet pavement.
-  The hero sees the flashes and turns right into a dim side passage. The puddles follow the gravel height map.
+  The hero sees the flashes and turns right into a dim side passage.
+  The puddles follow the gravel height map.
 - The hero walks past the ferns, stops to pick berries and is seen farther down the trail in a tracking shot.
   He plucks a cluster off a real twig of the game's berry bush and tips the fruit into his other hand
   (`BerryPickingShot`).
@@ -1969,6 +1973,9 @@ tool outside this project turns them into `assets/intro.ogv` (see the `intro-fil
   The trail and shore dressing belongs to the film (`IntroLandscape`).
   After the campfire, the camera cuts closer to two wolves approaching beyond the firelight.
   Their silhouettes and eyes show until the fade (`ShowNightWolves`).
+  Their eyes are drawn larger than the game's, so they still show in the movie's small frame.
+- Close-ups give the hero and the boss eyes and brows that move with the shot (`FilmFace`).
+  The hero's face adds a mouth that tightens with worry and opens to eat (`HeroFace`).
 - The hero's screen shows a web page of three catgirls dancing (`CatgirlPage`). The page is a small world of its own,
   drawn to a picture that a sheet over his screen wears; it is drawn again each frame only while his screen is seen.
   All three catgirls (`Catgirl`) share the same slim build (`HumanShape.Slim`), with a shaped face, defined shoulders,

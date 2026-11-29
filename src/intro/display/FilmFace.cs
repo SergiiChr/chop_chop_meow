@@ -5,20 +5,17 @@ namespace ChopChopMeow;
 
 /// <summary>The eyes and brows for the film's close-ups, with the look and expression set per pose.</summary>
 internal sealed class FilmFace {
+    /// <summary>The colour of the pupils, which the hero's mouth is drawn in too.</summary>
+    public const string Ink = "322826";
+
     private readonly Node3D[] eyes = new Node3D[2], pupils = new Node3D[2], brows = new Node3D[2];
-    private readonly Node3D? mouth;
-    private const float MouthRadius = .029f;
-    private static readonly Vector3 MouthCenter = new(0, .073f, .104f);
 
-    /// <summary>The visible front of the mouth in its current pose.</summary>
-    public Vector3 MouthPosition => mouth!.ToGlobal(Vector3.Back * MouthRadius);
-
-    public FilmFace(ActorRig rig, ActorSkin skin, bool showMouth) {
+    public FilmFace(ActorRig rig, ActorSkin skin) {
         rig.FaceMarks.Hide();
         var head = rig.Head;
         var hair = Mat(ActorRig.OutfitOf(skin).Hair, .82f);
         var white = Mat("daceb9", .62f);
-        var ink = Mat("322826", .61f);
+        var ink = Mat(Ink, .61f);
         for (int i = 0; i < eyes.Length; i++) {
             float side = i == 0 ? -1 : 1;
             var eye = eyes[i] = Pivot(head, new Vector3(side * .041f, .146f, .108f), new Vector3(0, side * 16, 0));
@@ -29,8 +26,6 @@ internal sealed class FilmFace {
             var brow = brows[i] = Sphere(head, .022f, new Vector3(side * .046f, .175f, .108f), hair, new Vector3(1, .24f, .38f), 12);
             brow.RotationDegrees = new Vector3(0, side * 17, 0);
         }
-        if (showMouth)
-            mouth = Sphere(head, MouthRadius, MouthCenter, ink, new Vector3(1, .12f, .31f), 16);
     }
 
     /// <summary>Openness from shut to wide, gaze left or right, and brow tilt from anger to worry.</summary>
@@ -42,17 +37,5 @@ internal sealed class FilmFace {
             brows[i].Position = new Vector3(side * .046f, .177f + .004f * (open - 1) + .004f * worry, .108f);
             brows[i].RotationDegrees = new Vector3(0, side * 17, -side * (6 + 16 * worry));
         }
-        if (mouth is not null) {
-            mouth.Position = MouthCenter;
-            mouth.Scale = new Vector3(1 - .16f * worry, .11f + .18f * Mathf.Max(0, worry), .29f);
-            mouth.RotationDegrees = Vector3.Back * (worry * 7);
-        }
-    }
-
-    /// <summary>Opens the mouth past its resting line while keeping it against the face.</summary>
-    public void OpenMouth(float opening) {
-        if (mouth is null) return;
-        mouth.Position = MouthCenter + Vector3.Back * (.008f * opening);
-        mouth.Scale = new Vector3(.94f, .11f + .78f * opening, .29f);
     }
 }
