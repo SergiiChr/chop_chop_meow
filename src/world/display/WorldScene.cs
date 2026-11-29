@@ -7,6 +7,7 @@ namespace ChopChopMeow;
 
 /// <summary>Static ground dressing, short-lived particle effects and the developer animation review.</summary>
 public partial class WorldView {
+    private MeshInstance3D sandIsland = null!;
     private readonly Random effectRandom = new(1337);
     private float Jitter() => (float)effectRandom.NextDouble();
 
@@ -19,6 +20,7 @@ public partial class WorldView {
         terrainView = new TerrainView(parent, camera, sun, grass, disturbanceTexture, sceneryShadeTexture, objectShadeTexture, World.Player);
         // Sea and its feathered bank follow the coastline at the valley's mouth.
         coast = ShorelineAppearance.BuildCoast(parent, warm, gravelPaths.Texture, EnvironmentReview);
+        sandIsland = SandIslandView.Build(parent);
         LakeDressing.Build(parent, EnvironmentReview);
         foreach (var cliff in Cliff.All) BuildCliff(parent, cliff);
         foreach (var den in WolfPatrols.Dens) BuildDen(parent, den);

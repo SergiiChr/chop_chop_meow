@@ -225,14 +225,15 @@ public sealed class Inventory {
         }
         int limit = Math.Min(Slots, Layout.Count), empty = 0;
         for (int i = 0; i < limit; i++) if (Layout[i].Item == "") empty++;
+        int incoming = 0, limited = 0;
         foreach (var (item, count) in goods) {
             if (count > CarryRoom(item)) return false;
+            incoming = checked(incoming + count);
+            if (CarriedBy != Carrier.None && CountsTowardCarryLimit(item)) limited = checked(limited + count);
             int stack = StackOf(item), spare = 0;
             for (int i = 0; i < limit; i++) if (TopsUp(Layout[i], item)) spare += stack - Layout[i].Count;
             empty -= (Math.Max(0, count - spare) + stack - 1) / stack;
         }
-        int limited = CarriedBy == Carrier.None ? 0 : goods.Where(pair => CountsTowardCarryLimit(pair.Key)).Sum(pair => pair.Value);
-        int incoming = goods.Values.Sum();
         return WithinCarryLimit(limited, incoming) && empty >= 0 && (Capacity == 0 || Count + incoming <= Capacity);
     }
 

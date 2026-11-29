@@ -132,14 +132,14 @@ internal sealed class WalkSearch(World world) {
     }
 
     private bool Open(Vector2 at) {
-        if (!World.Open(at)) return false;
+        if (!world.GroundOpen(at)) return false;
         if (obstacles.TryGetValue(Cell(at), out var list))
             foreach (var obstacle in list) if (at.DistanceTo(obstacle.Center) < obstacle.Radius) return false;
         return true;
     }
 
     private bool OpenSegment(Vector2 from, Vector2 to) {
-        if (!World.Open(from) || !World.Open(to)) return false;
+        if (!world.GroundOpen(from) || !world.GroundOpen(to)) return false;
         var segment = to - from;
         float length = segment.Length();
         if (length == 0) return Open(to);
@@ -154,7 +154,7 @@ internal sealed class WalkSearch(World world) {
                     if ((from + heading * along).DistanceTo(obstacle.Center) < obstacle.Radius) return false;
                 }
             }
-        for (float d = .1f; d < length; d += .1f) if (!World.Open(from + heading * d)) return false;
+        for (float d = .1f; d < length; d += .1f) if (!world.GroundOpen(from + heading * d)) return false;
         return true;
     }
 }

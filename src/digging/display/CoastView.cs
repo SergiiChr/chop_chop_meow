@@ -51,6 +51,8 @@ internal sealed class CoastView {
         return new PlaneMesh { Size = Vector2.One, Material = material };
     }
 
+    internal static float LevelAtTide(float tide) => Mathf.Lerp(LowLevel, HighLevel, tide);
+
     internal void Update(Beach beach, GravelPaths paths, TerrainView terrain) {
         float tide = beach.Tide;
         if (lastTide < 0) {
@@ -62,7 +64,7 @@ internal sealed class CoastView {
             bank.SetShaderParameter(Tide, tide);
             waves.SetShaderParameter(Tide, tide);
             terrain.SetCoastalTide(tide);
-            water.Position = Vector3.Up * Mathf.Lerp(LowLevel, HighLevel, tide);
+            water.Position = Vector3.Up * LevelAtTide(tide);
         }
         var squares = beach.StrippedSquares;
         int currentGravel = paths.Revision;

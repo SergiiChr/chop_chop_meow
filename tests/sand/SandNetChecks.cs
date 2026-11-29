@@ -18,6 +18,8 @@ public partial class Game {
         if (low <= Hosted.Time) low += cycle;
         RunBeachClock(Hosted, low);
         RemoveThings(Hosted, t => t.Pos.DistanceTo(SandSquare) < 4);
+        // The camera sees the shed in front of a sand square that it does not occupy.
+        var pier = PlaceFinishedPier(Hosted);
         if (guest.Backpack["steel_shovel"] == 0) Give(guest, "steel_shovel");
         Warp(guest, SandSquare + Vector2.Left);
         var tile = Terrain.TileAt(SandSquare);
@@ -28,6 +30,7 @@ public partial class Game {
         RunBeachClock(Hosted, low + cycle / 2);
         await Until(() => !world.Beach.Stripped(tile), "the host's window seeing the high tide refill the square");
         await Signaled("guest-saw-refilled-sand");
+        RemoveThings(Hosted, t => t == pier);
         Warp(guest, home);
     }
 
@@ -44,6 +47,8 @@ public partial class Game {
         await Hover(view.Screen(SandSquare + new Vector2(.2f, -.15f)));
         Require(view.SandTarget == tile && view.PlacementGhost == null,
             "the shovel should highlight the pointed sand square without showing a hole outline");
+        Require(view.Pick(view.Screen(SandSquare, .025f))?.Kind == ThingKind.Pier,
+            "the shed must be between the camera and the sand square to check that it does not steal the shovel press");
         var point = RightPress(SandSquare, .025f);
         try {
             await Until(() => world.Beach.Stripped(tile) && world.Backpack["sand"] == 10,

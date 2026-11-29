@@ -87,7 +87,9 @@ public static class Terrain {
 
     /// <summary>How far the ground lies below the valley floor: a bowl under the lake, falling from its shore, so whoever wades
     /// its shallows stands a little down, and a floor under the sea, falling from where walking stops; zero everywhere else.</summary>
-    public static float BedDepth(Vector2 p) {
+    public static float BedDepth(Vector2 p) => SandIsland.Bed(p, FloorDepth(p));
+
+    internal static float FloorDepth(Vector2 p) {
         var offset = p - Lake;
         float reach = offset.Length() / Shore(MathF.Atan2(offset.Y, offset.X));
         // The bowl leaves the shore level and deepens gently, so the shallows reach well in.
@@ -100,5 +102,5 @@ public static class Terrain {
     public const float Wade = 2;
     /// <summary>Valley ground inside the map to walk on, the lake's shallows included, ignoring anything built or growing on it.</summary>
     public static bool Open(Vector2 p) =>
-        p.X >= 1 && p.Y >= 1 && p.X <= Size - 2 && p.Y <= Size - 2 && FromMountains(p) > 0 && !Sea(p) && !InLake(p, -Wade);
+        p.X >= 1 && p.Y >= 1 && p.X <= Size - 2 && p.Y <= Size - 2 && FromMountains(p) > 0 && (!Sea(p) || SandIsland.Dry(p)) && !InLake(p, -Wade);
 }

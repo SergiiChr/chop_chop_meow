@@ -49,6 +49,7 @@ public enum ActorAction {
     NetSwing,
     /// <summary>Fibres twisted into rope between both hands over a bench; it takes turns with mallet blows.</summary>
     TwistRope,
+    CutStoneBricks,
     Glassblow,
     PickStrike,
     ShovelStrike,
@@ -151,6 +152,7 @@ public static class ActorAnimation {
         ActorAction.Craft => 2.4f,
         ActorAction.Grind => 1.8f,
         ActorAction.TwistRope => 1.3f,
+        ActorAction.CutStoneBricks => .8f,
         ActorAction.Dig => 1.1f,
         ActorAction.Rake => RakeStroke.Seconds,
         ActorAction.Glassblow => 1.45f,
@@ -195,6 +197,7 @@ public static class ActorAnimation {
         ActorAction.Chop or ActorAction.SteelChop or ActorAction.AxeSwing or ActorAction.SteelAxeSwing or ActorAction.AxeSweep or ActorAction.SteelAxeSweep => "steel_axe",
         ActorAction.Mine or ActorAction.SteelMine => "steel_pick",
         ActorAction.Hammer => "hammer",
+        ActorAction.CutStoneBricks => "steel_chisel",
         ActorAction.Protest => "protest_sign",
         ActorAction.Grind => "mortar",
         ActorAction.Dig => "steel_shovel",
@@ -336,6 +339,13 @@ public static class ActorAnimation {
         (.22f, HammerHold with { Lean = 8, RaiseR = 120, ElbowR = 105 }),
         (HammerStrike, HammerHold with { Lean = 18, RaiseR = 58, ElbowR = 22 }),
         (.7f, HammerHold with { Lean = 18, RaiseR = 60, ElbowR = 24 }),
+    };
+    private static readonly Pose BrickHold = Stance with { Lean = 19, Head = 20, RaiseL = 50, OutL = -12, ElbowL = 48, RaiseR = 68, OutR = -10, ElbowR = 55 };
+    private static readonly (float At, Pose Pose)[] BrickKeys = {
+        (0, BrickHold),
+        (.27f, BrickHold with { Lean = 17, RaiseR = 80, ElbowR = 74 }),
+        (.52f, BrickHold with { Lean = 24, RaiseR = 58, ElbowR = 42 }),
+        (.69f, BrickHold with { Lean = 22, RaiseR = 62, ElbowR = 49 }),
     };
     // Both hands rummage in the heap of goods, lift a piece across, and settle it into the crate on the other side.
     private static readonly Pose PackTable = Stance with { Lean = 8, Head = 20, RaiseL = 50, OutL = -14, ElbowL = 46, RaiseR = 50, OutR = -14, ElbowR = 46 };
@@ -556,8 +566,15 @@ public static class ActorAnimation {
         if (WeaponSwing.Of(action) is WeaponSwing weapon) return weapon.PoseAt(elapsed);
         float p = Phase(action, elapsed);
         float wave = MathF.Sin(p * Mathf.Tau);
-        if (BlowOf(action)?.Swung is ToolSwing swung)
-            return Keys(p, swung.Keys, swung.StrikeKey, aim?.Mark is Vector3 at ? aim.Offset(action, swung, at) : default);
+        if (BlowOf(action)?.Swung is ToolSwing swung) {
+            var pose = Keys(p, swung.Keys, swung.StrikeKey, aim?.Mark is Vector3 at ? aim.Offset(action, swung, at) : default);
+            if (action == ActorAction.CutStoneBricks && aim?.Mark is Vector3 stone) {
+                var brace = ArmReach.ToTrunk(pose, stone + new Vector3(.115f, .04f, -.035f));
+                var (raise, outward, elbow) = ArmReach.ArmTo(brace, left: true);
+                pose = pose with { RaiseL = raise, OutL = outward, ElbowL = elbow };
+            }
+            return pose;
+        }
         switch (action) {
             case ActorAction.Glassblow:
                 // Each breath brings the mouth forward, then the shoulders settle back above the planted boots.
@@ -811,7 +828,7 @@ public static class ActorAnimation {
     /// <summary>Where an action done in place stands its boots, or null for one that moves its legs itself.</summary>
     private static Footing? FeetOf(ActorAction action) => action switch {
         ActorAction.Chop or ActorAction.SteelChop or ActorAction.AxeSwing or ActorAction.SteelAxeSwing or ActorAction.AxeSweep or ActorAction.SteelAxeSweep
-            or ActorAction.Mine or ActorAction.SteelMine or ActorAction.Pump or ActorAction.PumpWater or ActorAction.Hammer or ActorAction.Pack or ActorAction.Grind
+            or ActorAction.Mine or ActorAction.SteelMine or ActorAction.Pump or ActorAction.PumpWater or ActorAction.Hammer or ActorAction.CutStoneBricks or ActorAction.Pack or ActorAction.Grind
             or ActorAction.Attack or ActorAction.Kindle or ActorAction.TorchSwing or ActorAction.Knock or ActorAction.Rake or ActorAction.NetSwing or ActorAction.TwistRope
             or ActorAction.Glassblow => StanceFeet,
         ActorAction.Gather => SquatFeet,
@@ -855,6 +872,12 @@ public static class ActorAnimation {
         float hips = pose.HipHeight;
         return pose.WithLegs(Stood(feet.Left - pose.HipShift, hips), Stood(feet.Right - pose.HipShift, hips)) with { Hips = hips };
     }
+
+    /// <summary>Plants a seated rider's boots ahead of the boat bench on its floor boards.</summary>
+    internal static Pose OnBoatSeat(Pose pose) => OnFeet(pose, new Footing(.43f, .45f));
+
+    /// <summary>Plants a boat builder's boots beneath the work, one boot a little in front of the other.</summary>
+    internal static Pose AtBoatFrame(Pose pose) => OnFeet(pose, new Footing(.09f, -.11f));
 
     // A runner braking: the hips this high, the left heel dug in this far ahead of them with the toes up this many degrees,
     // and the right boot on its toe this far behind with the heel lifted this many degrees.
@@ -1102,10 +1125,12 @@ public static class ActorAnimation {
     // a stump or bush.
     private static readonly Blow Felling = new(new[] { ThingKind.Tree },
         new ToolSwing(ChopKeys, 2, ActorRig.AxeHeadPoint, TwoHanded: true, ChopElbowMost));
-    private static readonly Blow Picking = new(new[] { ThingKind.Stone, ThingKind.Iron, ThingKind.Coal, ThingKind.Tin, ThingKind.Mine },
+    private static readonly Blow Picking = new(new[] { ThingKind.Stone, ThingKind.Iron, ThingKind.Coal, ThingKind.Tin, ThingKind.Mine, ThingKind.Pier },
         new ToolSwing(MineKeys, 2, ActorRig.PickPoint, TwoHanded: true, ElbowMost));
-    private static readonly Blow Hammering = new(new[] { ThingKind.Anvil, ThingKind.Bench },
+    private static readonly Blow Hammering = new(new[] { ThingKind.Anvil, ThingKind.Bench, ThingKind.Pier },
         new ToolSwing(HammerKeys, 2, ActorRig.HammerFace, TwoHanded: false, ElbowMost));
+    private static readonly Blow CuttingStoneBricks = new(new[] { ThingKind.Bench },
+        new ToolSwing(BrickKeys, 2, ActorRig.SteelChiselTip, TwoHanded: false, ElbowMost));
     private static readonly Blow Digging = new(new[] { ThingKind.Stump, ThingKind.Bush, ThingKind.Hole }, DigStrike, null);
 
     /// <summary>The blow an action lands on what it works, or null for an action that lands none.</summary>
@@ -1113,6 +1138,7 @@ public static class ActorAnimation {
         ActorAction.Chop or ActorAction.SteelChop => Felling,
         ActorAction.Mine or ActorAction.SteelMine => Picking,
         ActorAction.Hammer => Hammering,
+        ActorAction.CutStoneBricks => CuttingStoneBricks,
         ActorAction.Dig => Digging,
         _ => null
     };
@@ -1290,7 +1316,7 @@ public static class ActorAnimation {
             ThingKind.Berries or ThingKind.Water or ThingKind.WolfCorpse or ThingKind.LeafSpot or ThingKind.Nettle => ActorAction.Gather,
             ThingKind.Stump or ThingKind.Bush or ThingKind.Hole => backpack["steel_shovel"] > 0 ? ActorAction.Dig : ActorAction.Idle,
             // A mine is dug with a pickaxe, then its frame and rails are hammered in.
-            ThingKind.Mine => fitting ? ActorAction.Hammer : ActorAction.SteelMine,
+            ThingKind.Mine or ThingKind.Pier => fitting ? ActorAction.Hammer : ActorAction.SteelMine,
             _ => ActorAction.Idle
         };
     }
@@ -1303,6 +1329,7 @@ public static class ActorAnimation {
 
     /// <summary>What someone working at a station does there.</summary>
     public static ActorAction StationAction(Thing station, GameData data) => station.Kind switch {
+        ThingKind.Bench when station.Recipe == "stone_brick" => ActorAction.CutStoneBricks,
         // Rope is beaten with the mallet and twisted by hand in turn, as far as the batch has come.
         ThingKind.Bench when data.Recipes.TryGetValue(station.Recipe, out var twisted) && twisted.Twists => station.Progress / twisted.Seconds * TwistRounds % 1 < TwistBlowShare ? ActorAction.Hammer : ActorAction.TwistRope,
         ThingKind.Packer => ActorAction.Pack,
@@ -1336,7 +1363,7 @@ public static class ActorAnimation {
 
         return worker.WorkState switch {
             WorkerWorkState.Pumping => assignment?.Kind == ThingKind.Pump ? ActorAction.PumpWater : ActorAction.Pump,
-            WorkerWorkState.Hammering when assignment != null && (World.Worked(assignment.Kind) || assignment.Kind == ThingKind.Mine) => StationAction(assignment, data),
+            WorkerWorkState.Hammering when assignment != null && (World.Worked(assignment.Kind) || assignment.Kind is ThingKind.Mine or ThingKind.Pier) => StationAction(assignment, data),
             WorkerWorkState.Digging => ActorAction.Mine,
             _ => ActorAction.Idle
         };

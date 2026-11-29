@@ -26,6 +26,8 @@ public sealed partial class GameData {
         },
         CratePrice = 3.15f,
     };
+    public Dictionary<string, int> PierMaterials { get; } = new() { ["planks"] = 100, ["stone_brick"] = 100 };
+    public Dictionary<string, int> BoatMaterials { get; } = new() { ["planks"] = 30, ["wood_parts"] = 10, ["steel_parts"] = 5 };
     public MineDef Mine { get; } = new() { Materials = new() { ["wood"] = 50, ["iron_bar"] = 10, ["stone"] = 50 }, StageWorkdays = 1, Seconds = 1.6f, Workers = 3 };
     public FarmDef Farm { get; } = new() { Sow = new() { ["wheat_seeds"] = 1, ["fertilizer"] = 1 }, GrowDays = 3, HarvestWorkdays = 1, Yield = new() { ["wheat"] = 4, ["wheat_seeds"] = 2, ["grass"] = 1 } };
     public GoalsDef Goals { get; } = new() { DailyProfit = 1300, ProfitDays = 7 };
@@ -38,6 +40,7 @@ public sealed partial class GameData {
         ["wood_parts"] = new() { Name = "Wood parts", Color = "b98552" },
         ["stone"] = new() { Name = "Stone", Color = "aab2af" },
         ["gravel"] = new() { Name = "Gravel", Color = "8f948f" },
+        ["stone_brick"] = new() { Name = "Stone brick", Color = "99988d" },
         [Beach.Sand] = new() { Name = "Sand", Color = "d1b17c" },
         ["steel_pipe"] = new() { Name = "Steel pipe", Color = "9cabb3" },
         [GlassBlowing.Item] = new() { Name = "Glass jar", Color = "d5e6e9" },
@@ -100,6 +103,7 @@ public sealed partial class GameData {
         [ThingKind.Anvil] = new() { Name = "Anvil", Cost = new() { ["iron_bar"] = 4, ["stone"] = 6 }, Recipe = "steel_parts", ToolSlots = [new("hammer", 2)] },
         [ThingKind.Bench] = new() { Name = "Crafting bench", Cost = new() { ["planks"] = 10 }, Description = "Crafts planks, crates and tools twice as fast as by hand. Slot a chisel and a hammer; someone has to work at it.", ToolSlots = [new("chisel"), new("hammer")] },
         [ThingKind.Reinforced] = new() { Name = "Reinforced furnace", Cost = new() { ["stone"] = 20, ["iron_bar"] = 5, ["wood"] = 8 }, Description = "Smelts steel and makes glass jars. Burn coal and pump the bellows to keep the right heat.", Recipe = "steel_bar", ToolSlots = [new(GlassBlowing.Tool, Item: "steel_pipe")] },
+        [ThingKind.Pier] = new() { Name = "Pier", Description = "Mark an open part of the sea shore for free. A finished Pier has a shed, a dry dock and three boat berths." },
         [ThingKind.Mine] = new() { Name = "Mine", Description = "Marking is free and snaps to an ore cliff, one mine per cliff. It is built in stages, then miners with pickaxes bring out ore and rocks for good." },
         [ThingKind.Pile] = new() { Name = "Pile", Cost = new() { ["wood"] = 8 }, Description = "A 3\u00d73 yard holding 14 stacks of one resource, named by its filter or by the first one in; it stays when emptied. Snaps edge to edge with other piles. Tick Compost on an empty pile with no filter to turn leaves, grass and food into fertilizer." },
         [ThingKind.Farm] = new() { Name = "Farm plot", Cost = new() { ["wood"] = 8 }, Description = "A 6\u00d76 field that snaps edge to edge with piles and other plots. Wheat seeds and fertilizer sow it; the wheat grows for 3 days with 10L of water per day and is harvested by hand, by you or a worker, for wheat, more seeds and grass." },
@@ -176,7 +180,8 @@ public sealed partial class GameData {
         ["steel_hammer"] = new() { Name = "Steel hammer", Group = RecipeGroup.Tools, Station = ThingKind.Bench, Hand = false, Tool = "hammer", Inputs = new() { ["steel_parts"] = 1, ["wood_parts"] = 1 }, Output = "steel_hammer", Amount = 1, Seconds = 10 },
         ["tin_can"] = new() { Name = "Tin cans", Group = RecipeGroup.Containers, Station = ThingKind.Bench, Hand = false, Tool = "hammer", Tier = 2, Inputs = new() { ["tin_sheet"] = 1 }, Output = "tin_can", Amount = 2, Seconds = 10 },
         ["steel_pipe"] = new() { Name = "Steel pipe", Group = RecipeGroup.Materials, Station = ThingKind.Anvil, Tool = "hammer", Tier = 2, Inputs = new() { ["steel_bar"] = 1 }, Output = "steel_pipe", Amount = 1, Seconds = 10 },
-        ["gravel"] = new() { Name = "Crush rocks", Group = RecipeGroup.Materials, Station = ThingKind.Bench, Hand = false, Tool = "hammer", Tier = 2, Inputs = new() { ["stone"] = 1 }, Output = "gravel", Amount = 1, Seconds = 10, Sound = "mine_ore" },
+        ["gravel"] = new() { Name = "Crush rocks", Group = RecipeGroup.Materials, Station = ThingKind.Bench, Hand = false, Tool = "hammer", Tier = 2, Inputs = new() { ["stone"] = 1 }, Output = "gravel", Amount = 10, Seconds = 10, Sound = "mine_ore" },
+        ["stone_brick"] = new() { Name = "Cut stone bricks", Group = RecipeGroup.Materials, Station = ThingKind.Bench, Tool = "chisel", Tier = 2, Inputs = new() { ["stone"] = 1 }, Output = "stone_brick", Amount = 2, Byproduct = ("gravel", 1), Seconds = 10, Sound = "mine_ore" },
         ["steel_chisel"] = new() { Name = "Steel chisel", Group = RecipeGroup.Tools, Station = ThingKind.Bench, Hand = false, Tool = "hammer", Inputs = new() { ["steel_parts"] = 1, ["wood_parts"] = 1 }, Output = "steel_chisel", Amount = 1, Seconds = 10 },
         ["rake"] = new() { Name = "Rake", Group = RecipeGroup.Tools, Station = ThingKind.Bench, Hand = false, Tool = "hammer", Inputs = new() { ["steel_parts"] = 1, ["wood_parts"] = 2 }, Output = "rake", Amount = 1, Seconds = 10 },
         ["mortar"] = new() { Name = "Mortar and pestle", Group = RecipeGroup.Tools, Station = ThingKind.Bench, Hand = true, Tool = "chisel", Tier = 2, Inputs = new() { ["stone"] = 3 }, Output = "mortar", Amount = 1, Seconds = 10 },

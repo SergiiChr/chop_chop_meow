@@ -39,11 +39,11 @@ internal partial class ItemTree(UiKit kit, string item, Action back, Action clos
         var data = kit.World.Data;
         if (data.TryBuilding(item, out var kind)) {
             AddBranch("Recipes", data.Recipes.Values.Where(recipe => recipe.Station == kind)
-                .Select(recipe => data.MapEntryOf(recipe.Output)).Distinct().Select(output => Card(output, "Recipes")));
+                .SelectMany(recipe => recipe.Products).Select(data.MapEntryOf).Distinct().Select(output => Card(output, "Recipes")));
         } else {
             foreach (var group in RecipeItemUse.Of(data, item).GroupBy(use => use.Role).OrderBy(group => group.Key)) {
                 string role = group.Key.ToString();
-                AddBranch(role, group.Select(use => data.MapEntryOf(use.Recipe.Output)).Distinct().Select(output => Card(output, role)));
+                AddBranch(role, group.SelectMany(use => use.Recipe.Products).Select(data.MapEntryOf).Distinct().Select(output => Card(output, role)));
             }
             AddBranch("Buildings", MapBuilding.All(data).Where(building => building.MainMaterial == item)
                 .Select(building => Card(building.Id, "Buildings")));

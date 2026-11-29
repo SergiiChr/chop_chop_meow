@@ -70,6 +70,8 @@ Play accepts Godot arguments after `--`:
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den` or `mine` (with `--mine-ore iron`); add `--review-fog` for fog |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
+| `--showcase --brickwork` | Cut stone bricks beside a brick pile. Add `--panel` for both bench output slots or `--brickwork-worker` for a worker cutting. |
+| `--showcase --pier open` | Show the finished Pier with three boats. Use `dock` to start beside one boat, `marked`, `prepared` or `supplied` for Pier construction, `keel`, `planking` or `launch` to watch the hull take shape, and `row`, `reverse`, `turn` or `passenger` to see the crew afloat. Add `--pier-low-tide` to expose the footings. |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |
 | `--showcase --hide-ui` | Hide the interface, leaving only the world in a screenshot |
 | `--showcase --steel-vessels` | Show a cabin's ladder and roof barrel, standing and stacked barrels, and vessels on the tool rack, with `--zoom`, `--camera-turn` and `--camera-pitch` for a closer look |
@@ -177,6 +179,8 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Input | Action |
 | --- | --- |
 | WASD or arrow keys | Move in screen directions. Away from hunting wolves, reversing a run brakes, turns and runs back |
+| W / S in a boat | Row forward / backward |
+| A / D in a boat | Turn with the oars, including while stationary |
 | Shift while moving | Sprint 1.6× as fast; food and drink drain 1.7× as fast; not under 15% food or drink |
 | Walk or sprint on a gravel path | Move 1.2× as fast |
 | Right mouse button on a loose resource or a piece of paper | Walk over and pick it up |
@@ -501,6 +505,7 @@ The forecast uses the water available in the barrel.
 ### Death and recovery
 
 Death drops your backpack, coins included, in a recovery box marked by a bobbing gold gem.
+If you collapse aboard a boat, the box waits on land where you boarded.
 Until you respawn, anything you try in the world says "You are busy."; you can still skip to morning and pick a hotbar slot.
 You respawn after 30 seconds inside the cabin nearest to where you fell that has a place left, locked or not, or in the clearing without one.
 Emptied boxes disappear, and workers never use them as storage.
@@ -522,7 +527,7 @@ Explored ground and remembered things are kept in saves.
 ### The valley
 
 The world is a fixed 216×216-tile valley.
-It opens onto the sea at the bottom of the screen, which cannot be drunk and is the map's edge.
+It opens onto the sea at the bottom of the screen, which cannot be drunk. Boats from a Pier can head out to sea.
 Impassable mountain ranges close in from the left and right toward the valley's inland end, and a lake lies in the middle.
 You can wade 2 metres into the lake's shallows, and so can workers and wolves.
 Things can fall into the shallows and sink to the lake bed, except a page, which floats.
@@ -773,7 +778,9 @@ It makes what the menu's chisel makes (planks, wood parts, the mallet, torches a
 Some recipes need a better tool:
 
 - Tin cans (1 tin sheet → 2) need a steel hammer.
-- Crush rocks (1 stone → 1 gravel) needs a steel hammer, and is made only at the bench.
+- Crush rocks (1 stone → 10 gravel) needs a steel hammer and is made only at the bench.
+- Cut stone bricks (1 stone → 2 stone bricks and 1 gravel) needs a steel chisel and is made only at the bench.
+  The two goods have their own slots. A finished batch waits until both fit.
 - A mortar and pestle (3 stone, by hand or at the bench) needs a steel chisel.
 - A steel water bottle (1 steel sheet + 1 wood part) needs a steel hammer.
 - An empty lantern (1 glass jar + 1 steel sheet + 1 wood part) needs a steel hammer.
@@ -1109,7 +1116,7 @@ The remove tool still switches layers with right-click and takes up a pipe or a 
 
 ## Gravel paths
 
-Crush rocks at a bench with a steel hammer: each stone gives one gravel.
+Crush rocks at a bench with a steel hammer for 10 gravel per stone, or cut stone bricks for 1 gravel alongside each pair.
 A gravel path is a building of one tile, a metre square, for 4 gravel.
 You and your workers move 1.2 times as fast on gravel, walking or sprinting, and your steps crunch; a wolf at your heels
 still outruns a walk.
@@ -1289,6 +1296,33 @@ Each miner brings out one ore and one rock every 1.6 seconds, about half what a 
 Output fills two slots, ore and rocks, of one stack each.
 When either is full, mining stops and a miner carries a load of 12 out to the nearest place that takes it.
 With none, a message says the mine is full with no output available.
+
+## Pier
+
+Mark a Pier for free from the building plans at an open stretch of sea shore.
+The Pier faces out to sea, and you can still collect sand beside and under its steps.
+Prepare the site with a pickaxe, deliver 100 wood planks and 100 stone bricks, then fit the Pier with a hammer.
+Hold right mouse to work with the tool in your backpack, or assign workers to **Build** and **Haul** on the Pier's page.
+
+The finished Pier has a workbench in its shed, a dry dock and three berths.
+Supply the dry dock with 30 wood planks, 10 wood parts and 5 steel parts for one boat with oars.
+Haulers bring the materials from storage that lets them out, and builders can make and launch a boat from those supplies.
+To build it yourself, choose **Build boat** to walk to the shed.
+Only one player or worker can work on a hull at a time.
+They fit its keel and ribs, attach its planks, then push it into the water and into its berth.
+You cannot walk while you work in the shed. Choose **Exit building** to step out and leave the hull where you got to.
+A different builder can take over without spending the materials again.
+If all three berths are full, move a boat out before starting another hull.
+
+### Boats and the sand island
+
+Walk alongside a boat, click its hull and choose **Board boat**. The first player takes the oars, and a second can ride on the other seat.
+Hold W to row ahead or S to back up. A and D turn the bow, even while the boat is stationary.
+Let go to coast to a stop. The hull and both seats rise and tip with the sea waves.
+Choose **Get off** alongside a free berth or within stepping distance of a shore. Leaving near a free berth moors the boat there.
+If the rower steps off first, the passenger takes the oars.
+
+A small sand island lies out past the middle of the mainland beach. Row out until it appears, land on the sand and board the same boat for the return.
 
 ## Wolves and night
 

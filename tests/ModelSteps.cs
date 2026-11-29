@@ -46,14 +46,15 @@ internal static class ModelSteps {
     /// <summary>How far above the ground the lowest bark of a tree's model is, before the tree's own size is applied; bark is whatever is not drawn with the foliage shader.</summary>
     public static float TrunkBottom(TreeProp prop) => AllMeshes(prop.Sway).Where(mesh => mesh.MaterialOverride is StandardMaterial3D).Min(mesh => (mesh.Transform * mesh.Mesh.GetAabb()).Position.Y);
 
-    /// <summary>The triangles of every mesh under a node, shown or hidden, and of every piece a heap under it shows.</summary>
-    public static int Triangles(Node at) {
+    /// <summary>The triangles of the meshes and heaps under a node, including hidden meshes unless asked for visible ones only.</summary>
+    public static int Triangles(Node at, bool visibleOnly = false) {
+        if (visibleOnly && at is Node3D { Visible: false }) return 0;
         int count = at switch {
             MeshInstance3D { Mesh: Mesh mesh } => mesh.GetFaces().Length / 3,
             MultiMeshInstance3D { Visible: true, Multimesh: { Mesh: Mesh piece } heap } => heap.VisibleInstanceCount * (piece.GetFaces().Length / 3),
             _ => 0,
         };
-        foreach (var child in at.GetChildren()) count += Triangles(child);
+        foreach (var child in at.GetChildren()) count += Triangles(child, visibleOnly);
         return count;
     }
 

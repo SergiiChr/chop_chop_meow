@@ -73,6 +73,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
 
     /// <summary>Builds the scene; --zoom then overrides its camera zoom, for looking closely at a model.</summary>
     private void Stage() {
+        if (Launch.Has("--brickwork")) { BrickworkReview(); return; }
+        if (Launch.Value("--pier") is string pier) { PierReview(pier); return; }
         if (Launch.Value("--straw-bed") is string bedPose) { StrawBedScene(bedPose); return; }
         if (Launch.Value("--campfire-music") is string music) { CampfireMusicScene(music); return; }
         Place();
@@ -88,6 +90,61 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             if (Launch.Has("--panel")) panel.Select(cabin);
         }
         if (Launch.Value("--wolf-scene") is string wolves) view.AddChild(new WolfReview { World = world, View = view, Cabin = world.Things.First(t => t.Kind == ThingKind.Hut), Scene = wolves });
+    }
+
+    /// <summary>Stages the pier, its active dry dock or a rower off the shore for close review.</summary>
+    private void PierReview(string scene) {
+        var anchor = PierSite.Snap(Terrain.Point(Terrain.CoastLine, -8));
+        world.S.Things.RemoveAll(t => t.Pos.DistanceTo(anchor) < 15);
+        var pier = world.Add(ThingKind.Pier, anchor, rotation: PierSite.RotationAt(anchor));
+        pier.PierStage = scene switch {
+            "marked" => PierStage.Marked,
+            "prepared" => PierStage.Prepared,
+            "supplied" => PierStage.Supplied,
+            _ => PierStage.Open
+        };
+        world.Player = PierSite.ToWorld(pier, new Vector2(.38f, 2.15f));
+        float tideDay = Launch.Has("--pier-low-tide") ? world.Data.MoonCycleDays / 2 : 0;
+        world.S.Time = world.Data.DaySeconds * (tideDay + .2f);
+        if (scene == "prepared") {
+            pier.Inventory.Add("planks", 50);
+            pier.Inventory.Add("stone_brick", 50);
+        }
+        if (scene == "supplied") pier.Progress = .47f * world.Piers.StageSeconds;
+        if (scene is "keel" or "planking" or "launch") {
+            pier.BoatBerth = 1;
+            pier.BoatStage = scene switch { "keel" => BoatStage.Keel, "planking" => BoatStage.Planking, _ => BoatStage.Launch };
+            pier.BoatProgress = Launch.Number("--pier-progress", 0);
+            world.Player = PierSite.Door(pier);
+            world.Piers.StartBoat(pier);
+            AimAt(PierSite.ToWorld(pier, PierSite.Shed));
+        } else if (pier.PierStage == PierStage.Open) {
+            var boat = world.Boats.Launch(pier, 0);
+            if (scene == "open") {
+                world.Boats.Launch(pier, 1);
+                world.Boats.Launch(pier, 2);
+            } else if (scene is "row" or "reverse" or "turn" or "passenger") {
+                world.Boats.Board(boat);
+                boat.Pos = PierSite.ToWorld(pier, new Vector2(7, 7));
+                if (scene == "passenger") {
+                    var passenger = world.Arrive("Boat passenger", 2);
+                    passenger.BoatId = boat.Id; passenger.BoatSeat = 1;
+                }
+                var key = scene == "reverse" ? Key.S : scene == "turn" ? Key.D : Key.W;
+                Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Pressed = true });
+                world.Tick(0);
+            }
+            if (scene == "open") AimAt(PierSite.ToWorld(pier, new Vector2(-.7f, 4.0f)));
+        } else {
+            world.Player = PierSite.Approach(pier);
+            AimAt(PierSite.ToWorld(pier, new Vector2(-1.1f, .6f)));
+        }
+        view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
+        view.CameraPitch = Launch.Number("--camera-pitch", view.CameraPitch ?? 30);
+        view.Zoom = Launch.Number("--zoom", scene is "row" or "reverse" or "turn" or "passenger" ? 2.7f : 1.45f);
+        world.Tick(0);
+        if (Launch.Has("--panel")) panel.Select(pier); else panel.Close();
+        if (Launch.Has("--hide-ui")) ui.Visible = false;
     }
 
     /// <summary>Seats the trio and a listener, or one instrumentalist for a solo with or without its ordinary wait.</summary>
@@ -215,6 +272,37 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         view.Zoom = 1.3f;
         if (Launch.Has("--panel")) panel.Select(farm); else panel.Close();
         if (Launch.Has("--hide-ui")) ui.Visible = false;
+    }
+
+    /// <summary>A stone-cutting bench and a pile of its bricks, with the player or a worker using the chisel.</summary>
+    private void BrickworkReview() {
+        var at = Terrain.Spawn + new Vector2(0, 10);
+        world.S.Things.RemoveAll(t => t.Pos.DistanceSquaredTo(at) < 81);
+        world.S.Time = world.Data.DaySeconds * .2f;
+        world.Player = at + new Vector2(0, .96f);
+        var bench = world.Add(ThingKind.Bench, at);
+        bench.Tools!.Add("steel_chisel", 1);
+        if (Launch.Has("--brickwork-worker")) {
+            var sign = world.Add(ThingKind.Signpost, at + new Vector2(0, 2.5f));
+            world.S.Backpack.Add(Inventory.Coins, 140);
+            if (world.Hire(sign, world.Data.HireOffers[1]) is Worker cutter) {
+                cutter.Pos = world.Player;
+                world.SetRecipe(bench, "stone_brick");
+                bench.Inventory.Add("stone", 8);
+                world.Assign(cutter, bench);
+                world.Player = at + new Vector2(-3.5f, 1.6f);
+            }
+        } else {
+            world.S.Backpack.Add("stone", 8);
+            world.QueueBatch(bench, "stone_brick", 8);
+        }
+        var pile = world.Add(ThingKind.Pile, at + new Vector2(2.65f, 0));
+        pile.Inventory.Add("stone_brick", 5 * pile.Inventory.StackSize);
+        world.Tick(.02f);
+        view.Zoom = Launch.Number("--zoom", 2.5f);
+        AimAt(at);
+        if (Launch.Has("--hide-ui")) ui.Visible = false;
+        if (Launch.Has("--panel")) panel.Select(bench); else panel.Close();
     }
 
     /// <summary>Keeps the camera on a spot, turned and tilted as --camera-turn and --camera-pitch say.</summary>

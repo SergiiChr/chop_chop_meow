@@ -1,0 +1,64 @@
+using Godot;
+
+namespace ChopChopMeow;
+
+/// <summary>The shore anchor and working spots shared by placement, walking and the Pier model.</summary>
+public static class PierSite {
+    public const float ShoreFacing = -Mathf.Pi / 4, DeckHeight = .67f, LaunchDistance = 3.6f;
+    internal const int StairCount = 3;
+    internal const float ApproachDepth = -2.15f;
+    internal const float StairWidth = 2.22f, StairDepth = .20f, StairThickness = .17f;
+    internal static readonly Rect2 MainDeck = new(-4.4f, -1.4f, 5.6f, 6.24f), WestApron = new(-4.4f, 4.84f, 1.12f, .36f),
+        Finger = new(-1.68f, 4.84f, 2.88f, 4.16f);
+    public static readonly Vector2 Shed = new(-2.5f, 3);
+    public static Vector2 Snap(Vector2 at) {
+        float across = Terrain.Across(at);
+        return Terrain.Point(Terrain.Waterline(across) - Terrain.LowTideShift, across);
+    }
+
+    public static float RotationAt(Vector2 anchor) {
+        float across = Terrain.Across(anchor);
+        float tangent = (Terrain.Waterline(across + .5f) - Terrain.Waterline(across - .5f));
+        return ShoreFacing + Mathf.Atan(tangent);
+    }
+
+    public static Vector2 Seaward(Thing pier) => new Vector2(0, 1).Rotated(pier.Rotation);
+    public static Vector2 ToWorld(Thing pier, Vector2 local) => pier.ToWorld(local);
+    public static Vector2 Approach(Thing pier) => ToWorld(pier, new Vector2(Shed.X, ApproachDepth));
+    internal static Vector2 ConstructionTarget(Thing pier) => ToWorld(pier, new Vector2(-2.5f, -.85f));
+    public static Vector2 Door(Thing pier) => ToWorld(pier, new Vector2(-2.5f, .8f));
+    public static Vector2 BuildStand(Thing pier) => ToWorld(pier, new Vector2(-3.4f, 3));
+    public static Vector2 BuilderStand(Thing pier) => pier.BoatStage == BoatStage.Launch
+        ? ToWorld(pier, new Vector2(Shed.X, 1.13f + LaunchDistance * pier.BoatProgress)) : BuildStand(pier);
+
+    internal static float StairCenter(int step) => -1.47f - step * .18f;
+    internal static float StairTop(int step) => DeckHeight - .191f * (step + 1) + StairThickness / 2;
+
+    internal static float? Height(Thing pier, Vector2 at) {
+        var local = (at - pier.Pos).Rotated(-pier.Rotation);
+        if (MainDeck.HasPoint(local) || WestApron.HasPoint(local) || Finger.HasPoint(local)) return DeckHeight;
+        if (Mathf.Abs(local.X - Shed.X) > StairWidth / 2) return null;
+        for (int step = 0; step < StairCount; step++)
+            if (Mathf.Abs(local.Y - StairCenter(step)) <= StairDepth / 2) return StairTop(step);
+        return null;
+    }
+
+    internal static bool CoversTile(Thing pier, Vector2 at) {
+        var stairs = new Rect2(Shed.X - StairWidth / 2, StairCenter(StairCount - 1) - StairDepth / 2,
+            StairWidth, StairCenter(0) - StairCenter(StairCount - 1) + StairDepth);
+        return Touches(pier, at, stairs) || Touches(pier, at, MainDeck) || Touches(pier, at, WestApron) || Touches(pier, at, Finger);
+    }
+
+    /// <summary>Tests a beach square against one rotated part of the pier in both sets of axes.</summary>
+    private static bool Touches(Thing pier, Vector2 at, Rect2 part) {
+        var delta = at - pier.ToWorld(part.GetCenter());
+        var half = part.Size / 2;
+        var sine = Mathf.Abs(Mathf.Sin(pier.Rotation));
+        var cosine = Mathf.Abs(Mathf.Cos(pier.Rotation));
+        float roundHalfTile = (sine + cosine) / 2;
+        var inPart = delta.Rotated(-pier.Rotation).Abs();
+        return Mathf.Abs(delta.X) < .5f + half.X * cosine + half.Y * sine &&
+            Mathf.Abs(delta.Y) < .5f + half.X * sine + half.Y * cosine &&
+            inPart.X < half.X + roundHalfTile && inPart.Y < half.Y + roundHalfTile;
+    }
+}
