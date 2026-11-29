@@ -1132,7 +1132,7 @@ public static class ActorAnimation {
     // a stump or bush.
     private static readonly Blow Felling = new(new[] { ThingKind.Tree },
         new ToolSwing(ChopKeys, 2, ActorRig.AxeHeadPoint, TwoHanded: true, ChopElbowMost));
-    private static readonly Blow Picking = new(new[] { ThingKind.Stone, ThingKind.Iron, ThingKind.Coal, ThingKind.Tin, ThingKind.Mine },
+    private static readonly Blow Picking = new(new[] { ThingKind.Stone, ThingKind.Iron, ThingKind.Coal, ThingKind.Tin, ThingKind.Saltpeter, ThingKind.Mine },
         new ToolSwing(MineKeys, 2, ActorRig.PickPoint, TwoHanded: true, ElbowMost));
     private static readonly Blow Hammering = new(new[] { ThingKind.Anvil, ThingKind.Bench, ThingKind.Pier },
         new ToolSwing(HammerKeys, 2, ActorRig.HammerFace, TwoHanded: false, ElbowMost));
@@ -1318,7 +1318,7 @@ public static class ActorAnimation {
 
         return resourceKind switch {
             ThingKind.Tree => backpack["steel_axe"] > 0 ? ActorAction.SteelChop : ActorAction.Gather,
-            ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin => backpack["steel_pick"] > 0 ? ActorAction.SteelMine : ActorAction.Gather,
+            ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter => backpack["steel_pick"] > 0 ? ActorAction.SteelMine : ActorAction.Gather,
             ThingKind.LeafSpot when backpack["rake"] > 0 => ActorAction.Rake,
             ThingKind.Berries or ThingKind.Water or ThingKind.WolfCorpse or ThingKind.LeafSpot or ThingKind.Nettle => ActorAction.Gather,
             ThingKind.Stump or ThingKind.Bush or ThingKind.Hole => backpack["steel_shovel"] > 0 ? ActorAction.Dig : ActorAction.Idle,
@@ -1360,7 +1360,7 @@ public static class ActorAnimation {
         if (!moving && worker.WorkState == WorkerWorkState.Gathering && (assignment?.IsResource == true || assignment?.Kind == ThingKind.Farm)) {
             return assignment.Kind switch {
                 ThingKind.Tree => ActorAction.Chop,
-                ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin => ActorAction.Mine,
+                ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter => ActorAction.Mine,
                 ThingKind.Stump or ThingKind.Bush => ActorAction.Dig,
                 ThingKind.LeafSpot when worker.Tool == "rake" => ActorAction.Rake,
                 _ => ActorAction.Gather

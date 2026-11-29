@@ -4,12 +4,13 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>The Badlands' rocky grassland, weathered walls and plants, ready before a player leaves the cave.</summary>
+/// <summary>The Badlands' rocky grassland, weathered walls, water and plants, ready before a player leaves the cave.</summary>
 internal sealed partial class BadlandsView : Node3D {
     private static readonly StringName Viewer = "viewer", CameraBack = "camera_back", ClearForeground = "clear_foreground";
     private static readonly Lazy<BadlandsMesh.Chunk[]> Chunks = new(BadlandsMesh.Build);
     private static readonly Lazy<Mesh> Portal = new(BadlandsPortal.Build);
     private static readonly ShaderMaterial Stone = Material("res://assets/environment/badlands/ground.gdshader");
+    private static readonly ShaderMaterial Water = LakeAppearance.CreateMaterial(WaterBody.Lake, false);
 
     public override void _Ready() {
         const string grain = "res://assets/environment/terrain3d/textures/rock_albedo.png";
@@ -21,6 +22,7 @@ internal sealed partial class BadlandsView : Node3D {
             var spot = BadlandsTerrain.Point(chunk.Across, chunk.Outwards);
             var origin = new Vector3(spot.X, 0, spot.Y);
             Add(chunk.Ground, Stone, origin);
+            if (chunk.Water != null) Add(chunk.Water, Water, origin, false);
             Scatter(chunk);
         }
         Add(Apron(), Stone, Vector3.Zero);
@@ -48,7 +50,7 @@ internal sealed partial class BadlandsView : Node3D {
             grass.Add((new Transform3D(basis, WorldView.To3(at, BadlandsTerrain.Height(at))),
                 i % 3 == 0 ? new Color("b6a36f") : new Color("70874f")));
         }
-        AddGrass(grass, GeometryInstance3D.ShadowCastingSetting.On);
+        AddGrass(grass, BadlandsPlants.Grass, GeometryInstance3D.ShadowCastingSetting.On);
     }
 
     private bool clearing;
@@ -77,6 +79,7 @@ internal sealed partial class BadlandsView : Node3D {
     /// <summary>Warms the ground and shared foliage materials before they can be seen.</summary>
     internal static void Warm(Node3D warm) {
         warm.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = Vector2.One * .9f }, MaterialOverride = Stone });
+        warm.AddChild(new MeshInstance3D { Mesh = BadlandsPlants.Reeds, MaterialOverride = BadlandsPlants.GrassMaterial });
         warm.AddChild(BadlandsPlants.Foliage(Tree3DShape.Bush, 0, true));
         var grass = new MultiMesh {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -128,6 +131,7 @@ internal sealed partial class BadlandsView : Node3D {
 
     private void Scatter(BadlandsMesh.Chunk chunk) {
         var grass = new List<(Transform3D, Color)>();
+        var reeds = new List<(Transform3D, Color)>();
         var random = new Random(8347 + chunk.Across * 6089 + chunk.Outwards * 1741);
         int toX = Math.Min(BadlandsTerrain.HalfWidth, chunk.Across + BadlandsMesh.Side);
         int toZ = Math.Min(BadlandsTerrain.Length, chunk.Outwards + BadlandsMesh.Side);
@@ -140,7 +144,20 @@ internal sealed partial class BadlandsView : Node3D {
                 if (!BadlandsTerrain.Open(p)) continue;
                 float roll = Next(), cover = BadlandsMesh.GrassCover(u, v, ground);
                 bool bigger = x % 2 == 0 && z % 2 == 0 && v > 10;
-                if (bigger && roll < .025f) Rock(u, v, .7f + Next() * .6f, Next() * Mathf.Tau);
+                float height = BadlandsTerrain.Height(p);
+                // Reeds stand in the shallows and on the wet edge. Nothing else grows in the water.
+                if (ground.Bank > .44f && height < .32f) {
+                    if (height > BadlandsTerrain.WaterLevel - .12f && roll < .23f) {
+                        float size = .8f + Next() * .5f;
+                        reeds.Add((new Transform3D(new Basis(Vector3.Up, Next() * Mathf.Tau).Scaled(Vector3.One * size),
+                            WorldView.To3(p, height)), Colors.White));
+                    }
+                    continue;
+                }
+                // Birches gather in groves on the green ground the water keeps.
+                bool grove = ground.Verge > .45f && MathF.Sin(u * .14f + v * .095f) * MathF.Cos(v * .11f) > -.12f;
+                if (grove && x % 3 == 0 && z % 3 == 0 && roll < .21f) Foliage(u, v, 2, .5f + Next() * .35f, Next() * Mathf.Tau, false);
+                else if (bigger && roll < .025f) Rock(u, v, .7f + Next() * .6f, Next() * Mathf.Tau);
                 else if (bigger && roll < .085f && cover > .35f)
                     Foliage(u, v, Tree3DShape.Bush, .3f + Next() * .3f, Next() * Mathf.Tau, x % 3 == 0);
                 else if (x % 9 == 0 && z % 9 == 0 && roll < .12f && v > 20)
@@ -152,17 +169,18 @@ internal sealed partial class BadlandsView : Node3D {
                     grass.Add((new Transform3D(basis, WorldView.To3(p, BadlandsTerrain.Height(p) - .02f)), color));
                 }
             }
-        AddGrass(grass, GeometryInstance3D.ShadowCastingSetting.Off);
+        AddGrass(grass, BadlandsPlants.Grass, GeometryInstance3D.ShadowCastingSetting.Off);
+        AddGrass(reeds, BadlandsPlants.Reeds, GeometryInstance3D.ShadowCastingSetting.Off);
 
         float Next() => (float)random.NextDouble();
     }
 
-    private void AddGrass(List<(Transform3D Pose, Color Color)> grass, GeometryInstance3D.ShadowCastingSetting shadows) {
+    private void AddGrass(List<(Transform3D Pose, Color Color)> grass, Mesh mesh, GeometryInstance3D.ShadowCastingSetting shadows) {
         if (grass.Count == 0) return;
         var multi = new MultiMesh {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             UseColors = true,
-            Mesh = BadlandsPlants.Grass,
+            Mesh = mesh,
             InstanceCount = grass.Count
         };
         for (int i = 0; i < grass.Count; i++) {

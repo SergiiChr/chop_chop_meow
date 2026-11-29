@@ -81,6 +81,8 @@ internal static class ItemShape {
         ["stone"] = new(f => First(f, NatureShape.Rocks(0), 80), NatureShape.PlainRock, .42f, Lay.Loose, .7f),
         ["iron_ore"] = Nugget("pile_iron", "a35a2e"),
         ["tin_ore"] = Nugget("pile_tin", "b9bcb4"),
+        [Saltpeter.Item] = new(f => Copy(f, SaltpeterShape.Piece, Transform3D.Identity,
+            Colors.White), SaltpeterShape.Material, .26f, Lay.Loose, .72f),
         ["coal"] = new(f => First(f, NatureShape.Lumps(0, 0), 20), NatureShape.CoalRock, .24f, Lay.Loose, .7f),
         ["charcoal"] = new(f => Copy(f, CharcoalShape.Briquette, Transform3D.Identity, Colors.White), CharcoalShape.Material, .32f, Lay.Loose, .8f),
         // Bars heap as six-packs: three lying side by side and three across them.

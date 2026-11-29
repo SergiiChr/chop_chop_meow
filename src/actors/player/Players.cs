@@ -390,7 +390,6 @@ public sealed partial class World {
     public void MoveTo(Vector2 p) {
         if (Occupied || S.Sheltered != 0 || p == Player) return;
         playerBusy = true; Player = p;
-        EagleEncounter.StopAtBoundary(this);
     }
 
     /// <summary>

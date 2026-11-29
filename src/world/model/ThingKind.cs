@@ -60,6 +60,7 @@ public enum ThingKind {
     CaveAshes,
     LostPickaxe,
     LostTorch,
+    Saltpeter,
 }
 
 /// <summary>Converts kinds to and from the ids that hotbar slots, icons and sounds use.</summary>

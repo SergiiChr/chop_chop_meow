@@ -51,10 +51,6 @@ public sealed class PlayerState {
     public bool TorchLit { get; set; }
     /// <summary>Seconds left striking flint and steel before the torch catches.</summary>
     public float TorchKindling { get; set; }
-    /// <summary>What the eagle is doing to this player, including their wait while it carries someone else.</summary>
-    public EagleStage EagleStage { get; set; }
-    /// <summary>Seconds spent in this part of the encounter.</summary>
-    public float EagleTime { get; set; }
     public float RespawnIn { get; set; }
     /// <summary>A wolf has pinned the player; it stays set through the following death until respawn.</summary>
     public bool Mauled { get; set; }

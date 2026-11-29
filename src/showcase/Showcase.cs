@@ -136,12 +136,6 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Value("--camera-pitch") is string pitch) view.CameraPitch = float.Parse(pitch);
         panel.Close();
         world.Look();
-        if (Launch.Has("--eagle-encounter")) {
-            var cabinAt = Terrain.Spawn + new Vector2(-3, -2);
-            world.S.Things.RemoveAll(thing => thing.Pos.DistanceTo(cabinAt) < 3);
-            world.Add(ThingKind.Hut, cabinAt);
-            view.AddChild(new EagleWalk { World = world });
-        }
     }
 
     /// <summary>Puts the player by X1 or at a named spot in the caves, with a lit torch unless <c>--unlit</c> is given, or with a full lantern in hand for <c>--cave-lantern</c>.</summary>

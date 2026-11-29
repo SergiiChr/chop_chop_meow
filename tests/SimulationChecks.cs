@@ -9,7 +9,6 @@ public static class SimulationChecks {
         CaveDenChecks.Run(data);
         CaveBuildChecks.Run(data);
         BadlandsEntranceChecks.Run(data);
-        EagleEncounterChecks.Run(data);
         CaveBlockageChecks.Run(data);
         CaveDaylightChecks.Run(data);
         SteelPipeChecks.Run(data);

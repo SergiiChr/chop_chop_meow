@@ -66,9 +66,8 @@ public partial class WorldView : Node3D {
     private Camera3D camera = null!;
     private readonly FirstPersonCamera firstPerson = new();
     public bool FirstPersonPreview, MouseLook;
-    /// <summary>The first-person surface view follows the eagle's landing before the usual overhead death view.</summary>
-    public bool FirstPerson => FirstPersonPreview && !Warming && Layer == Layer.Surface && World.Sheltered == 0
-        && !World.Caves.Underground && (!World.Downed || World.Me.EagleStage == EagleStage.Impact);
+    /// <summary>Cabin scenes, downed players and underground pipe work keep the overhead camera.</summary>
+    public bool FirstPerson => FirstPersonPreview && !Warming && Layer == Layer.Surface && !World.Downed && World.Sheltered == 0 && !World.Caves.Underground;
     public Vector2 FirstPersonForward => firstPerson.Forward;
     public Vector2 FirstPersonMove(Vector2 keys) => firstPerson.GroundDirection(keys);
     public void Look(Vector2 motion) => firstPerson.Look(motion);
@@ -82,6 +81,7 @@ public partial class WorldView : Node3D {
     private FirstPersonSky? previewSky;
     private Node3D scene = null!, valleyGround = null!;
     private BadlandsView badlands = null!;
+    private BadlandsWildlifeView badlandsWildlife = null!;
     private bool badlandsShown, caveDaylightShown, caveFogShown;
     public bool EntranceDaylight => caves.EntranceDaylight;
     /// <summary>The players' figures, which stay in view when the valley is hidden for someone in the caves.</summary>
@@ -314,7 +314,9 @@ public partial class WorldView : Node3D {
         valleyGround = new Node3D(); scene.AddChild(valleyGround);
         BuildGround(valleyGround, warmStage);
         badlands = new BadlandsView { Visible = false }; scene.AddChild(badlands);
+        badlandsWildlife = new BadlandsWildlifeView(badlands);
         BadlandsView.Warm(warmStage);
+        BadlandsWildlifeView.Warm(warmStage);
         BuildLook();
         BuildEffects(scene);
         PileShape.Warm(World.Data);
@@ -325,7 +327,6 @@ public partial class WorldView : Node3D {
         for (int i = 0; i < World.Carts; i++) idleCarts.Push(NewCart());
         playerShirt = Shirts[0];
         playerRig = MakePlayerRig(playerShirt, true);
-        eagleView = new EagleView(scene, this, warmStage);
         playerRing = Torus(scene, .9f, 1, Vector3.Zero, Flat(new Color(.95f, .88f, .57f, .6f)));
         playerRing.Scale = new Vector3(.42f, 1, .42f);
         playerRing.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
@@ -340,8 +341,6 @@ public partial class WorldView : Node3D {
         overlay = new Overlay { Paint = PaintOverlay }; AddChild(overlay);
         World.PlayerActed += PlayerActed;
     }
-
-    private EagleView eagleView = null!;
 
     private ActorRig MakePlayerRig(string shirt, bool local) {
         var rig = new ActorRig(ActorSkin.Player, shirt);
@@ -464,14 +463,7 @@ public partial class WorldView : Node3D {
             if (World.Me.BoatStep != BoatStep.None)
                 floor = playerRig.Root.GlobalPosition.Y - (BoatShape.FloorTop + BoatShape.Freeboard + .58f) * seated;
             if (World.Me.BoatId == 0 && World.Me.PierShed == 0) at += player.Surface.Offset;
-            floor += eagleView?.HeightOf(World.Me) ?? 0;
-            at += eagleView?.OffsetOf(World.Me) ?? Vector2.Zero;
             firstPerson.Frame(camera, at, floor);
-            if (World.Me.EagleStage is EagleStage.Swoop or EagleStage.Lift or EagleStage.Drop or EagleStage.Impact) {
-                float blend = World.Me.EagleStage == EagleStage.Swoop
-                    ? Mathf.SmoothStep(0, 1, Math.Clamp(World.Me.EagleTime / EagleEncounter.SwoopSeconds, 0, 1)) : 1;
-                camera.Position = camera.Position.Lerp(playerRig.EyePosition, blend);
-            }
             return;
         }
         if (camera.Projection != Camera3D.ProjectionType.Orthogonal) {
@@ -486,7 +478,6 @@ public partial class WorldView : Node3D {
         var target = AnimationReview ? ReviewCenter + To3(reviewActor.Position, WaterReview != null ? reviewActor.Lift : 0)
             : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? followed, ReviewCameraLift + caveCameraFloor);
         if (badlandsShown) target.Y += BadlandsTerrain.Height(followed);
-        target.Y += (eagleView?.HeightOf(World.Me) ?? 0) * .55f;
         camera.Basis = Basis.LookingAt(-back, Vector3.Up);
         camera.Position = target + back * (EnvironmentReview ? EnvironmentCameraDistance : 60);
         if (EnvironmentReview && EnvironmentCameraDistance > 60) sun.DirectionalShadowMaxDistance = EnvironmentCameraDistance + 40;
@@ -794,7 +785,6 @@ public partial class WorldView : Node3D {
         bool moved = dt > 0 || worldReplaced;
         if (moved || EnvironmentReview) UpdateActors(dt);
         ShowCaves(dt);
-        eagleView.Update(World, this, dt);
         SyncThings(dt);
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
@@ -2042,9 +2032,6 @@ public partial class WorldView : Node3D {
 
     private readonly List<(Vector2 At, float In)> counterHits = new(4);
 
-    /// <summary>A small burst of blood where the falling player's body strikes the ground.</summary>
-    internal void EagleImpact(Vector3 at) => Burst(at, EagleView.BloodMaterial, 9, 1.7f, .45f, 10, .025f);
-
     /// <summary>
     /// Shows a first-hit reaction at the local swing's contact, even if the wolf's wince update was lost.
     /// </summary>
@@ -2532,7 +2519,10 @@ public partial class WorldView : Node3D {
             valleyGround.Visible = !steppe;
             if (!steppe) badlands.Watch(default, default, false);
         }
-        if (steppe) badlands.Watch(To3(World.Player, World.WalkingHeight(World.Player)), camera.GlobalBasis.Z, true);
+        if (steppe) {
+            badlands.Watch(To3(World.Player, World.WalkingHeight(World.Player)), camera.GlobalBasis.Z, true);
+            badlandsWildlife.Update(World, FirstPerson);
+        }
         bool farInView = belowShown && MouthLightInView(BadlandsTerrain.Mouth, ValleyCaves.FarSideBack);
         bool entranceInView = belowShown && MouthLightInView(ValleyCaves.Entrance, ValleyCaves.Inward);
         float entranceReach = CaveView.EntranceLightViewReach;

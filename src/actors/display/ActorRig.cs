@@ -59,9 +59,6 @@ public sealed class ActorRig {
     /// <summary>Where the chest turns on the belly, from the hips.</summary>
     private readonly Vector3 waist;
     public Node3D Head => head;
-    internal static readonly Vector3 EyePoint = new(0, .145f, .108f);
-    /// <summary>The midpoint of the two eyes after the head and body have been posed.</summary>
-    internal Vector3 EyePosition => head.GlobalTransform * EyePoint;
     /// <summary>The ordinary eyes and brows, which close-ups can replace without changing the rig.</summary>
     internal Node3D FaceMarks { get; }
     /// <summary>The player's backpack and its straps, which a film hides before the journey starts; null on other skins.</summary>
@@ -237,7 +234,7 @@ public sealed class ActorRig {
     private void BuildFace(string skinTone, string hair) {
         foreach (float side in new[] { -1f, 1f }) {
             Sphere(head, .025f, new Vector3(side * .11f, .125f, 0), Mat(skinTone), new Vector3(.7f, 1, .8f), 8);
-            Box(FaceMarks, new Vector3(.022f, .024f, .012f), new Vector3(side * .046f, EyePoint.Y, EyePoint.Z), Mat("302b28"));
+            Box(FaceMarks, new Vector3(.022f, .024f, .012f), new Vector3(side * .046f, .145f, .108f), Mat("302b28"));
             Box(FaceMarks, new Vector3(.036f, .009f, .014f), new Vector3(side * .047f, .171f, .102f), Mat(hair));
         }
     }
