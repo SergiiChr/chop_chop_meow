@@ -7,8 +7,7 @@ namespace ChopChopMeow;
 internal static class MountainShape {
     private static readonly FastNoiseLite Ridges = new() { NoiseType = FastNoiseLite.NoiseTypeEnum.Simplex, Frequency = .018f, FractalType = FastNoiseLite.FractalTypeEnum.Ridged, FractalOctaves = 4, Seed = 31 };
     public static float Height(Vector2 p) {
-        // Round the cave's bay the slope starts further back, behind the rock wall that is drawn there.
-        float depth = -Terrain.FromMountains(p) - Terrain.CaveBayShelf * Terrain.CaveBayWalls(p);
+        float depth = -Terrain.FromMountains(p);
         if (depth <= 0) return 0;
         float h = 26 * (1 - MathF.Exp(-depth / 16)) + (Ridges.GetNoise2D(p.X, p.Y) + 1) * 13 * Math.Clamp(depth / 18, 0, 1);
         float seaward = Math.Clamp((Terrain.Coast(Terrain.Across(p)) + 14 - Terrain.Along(p)) / 14, 0, 1);

@@ -249,7 +249,7 @@ UI and input:
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
 | `src/caves/ValleyCaves.cs` | The caves' passages and places in valley coordinates, from the hand-drawn map: X1, the campfire room, the skeleton's end, the dead ends, the blocked exit and each den's crawl |
 | `src/caves/model/CaveMap.cs`, `src/caves/model/CaveTunnel.cs`, `src/caves/model/CaveBend.cs`, `src/caves/model/CaveSpot.cs` | A cave as passages of bends half a metre apart: where a player can stand and slide, the ceiling over them, routes between places, and the open space the rock is drawn round |
-| `src/caves/model/CaveRock.cs`, `src/caves/model/CaveGround.cs` | The rock round the passages broken into flat faces, and the floor read from it: its height under a point and a body's room between the walls |
+| `src/caves/model/CaveRock.cs` | The rock round the passages broken into flat faces, and the floor as it is drawn |
 | `src/caves/model/CaveNoise.cs` | Repeatable noise for the passages' wander and the rock's faces, the same on the server and in every window |
 | `src/caves/Caves.cs`, `src/caves/model/CaveStance.cs`, `src/caves/model/CaveTorchHeat.cs` | Walking in through X1, along the passages and out, the torch that burns in a crawl, the blocked exit, the old campfire and what a new world's caves hold |
 | `src/caves/CaveDens.cs`, `src/caves/model/CaveHunt.cs`, `src/caves/model/CaveDenStage.cs` | The den wolves: growl, chase, kicks, the bite, the drag into the den and the fight out of the crawl |
@@ -2074,9 +2074,6 @@ The world is a fixed 216-tile valley defined in `src/terrain/Terrain.cs`:
 - mountain ranges beyond a valley half-width that narrows inland;
 - a lake whose shore function bounds both walking and the drawn water.
 
-A round bay is cut into the left cliff at X1 (`Terrain.CaveBay`), and the mountain's slope starts a little behind
-its walls (`Terrain.CaveBayShelf`), which the cave's own rock stands in front of.
-
 ### Caves
 
 `ValleyCaves` lays the caves out in the rock round the valley's inland end and behind both cliffs, from the hand-drawn
@@ -2093,23 +2090,18 @@ ends and to the blocked exit, the three ways onto the outer loop, and one stretc
 A cave is passages of bends (`CaveMap`): each bend has a floor point, half the floor's width and a ceiling.
 A player underground has a floor height (`PlayerState.CaveFloor`) beside their place on the ground, which tells two
 passages apart where one crosses over the other.
-They stand and walk on the floor as the rock is drawn (`CaveGround`): `CaveMap.Stand` finds the drawn floor's height
-under them, within a step up or down of where they are, and asks for a body's room to the nearest wall.
-`CaveMap.Slide` pushes a step that ends in a wall back out of it, which slides it along the wall, and turns a step
-aside from an edge too high to step on.
-So whatever shows as open floor can be walked on, and a small edge in the floor is stepped over.
-`CaveGround` cuts the rock of each eight-metre square the first time someone stands on it and keeps it.
-A window cuts every square on other threads while it loads.
-A server takes a guest's place underground when a passage is there (`CaveMap.Spot`) and leaves the walls to the
-guest's own window, so it cuts no rock for them.
-A body keeps `CaveMap.BodyRadius` from the rock, measured at the thigh and at the shoulder, so a hollow under an
-overhang does not take it in.
-Only a passage's own floor is walked on (`CaveGround.Floor`): rock that differs from it by more than the passages'
-rubble is a shelf in a wall.
-A step up and a step down are the same height, so a step can always be taken back.
-`CaveMap.Slide` pushes a step out of a wall in a few goes, since the cut rock does not tell distance exactly, and
-steps over a sliver of slightly tight floor thinner than a step, which the flat faces leave here and there.
-`CaveChecks` walks out from every fork and end by key presses and requires a way back from each spot reached.
+Where a body can stand is decided from the passages' smooth shape alone (`CaveMap.Room`): the metres across to the
+nearest wall at knee height, which must be `CaveMap.BodyRadius` or more.
+The drawn rock is only ever cut back from that shape, and near the floor by little (`CaveRock`), so walking never
+reaches into it and stops a body a short way from the foot of a wall.
+The rule depends on the point and the level alone, so a step a body took it can always take back, and nobody gets
+stuck.
+`CaveMap.Slide` pushes a step that ends too near a wall back out along the way the room grows, which slides it along
+the wall, and turns a step into a corner aside.
+Someone already too near the rock, after a load or a wolf's drag, may step anywhere that gives them more room.
+The feet stand on the floor as it is drawn, with its rubble (`CaveMap.FloorAt`).
+`CaveChecks` walks out by key presses from every few metres of every passage and requires a way back from each spot
+reached, and steers a player through every junction each way and requires that they never stand still.
 The ceiling over a player makes them stand, bend or crawl (`CaveStance`). Bent or crawling they move at
 `Caves.LowSpeed` and cannot sprint; where they can stand they move as they do outside.
 
@@ -2122,7 +2114,7 @@ what has a cave floor, `World.Nearest` does too, and `World.Assign` refuses it.
 The old campfire is a campfire like any other, laid cold, with the half burned page (`ThingKind.CaveAshes`) lying on it.
 The page shows only to a player who has not taken it, so their click takes the page first and reaches the campfire
 after.
-A step into X1's mouth from the bay takes a player underground and a step back out brings them up (`Caves.Enter`,
+A step into X1's mouth from the valley takes a player underground and a step back out brings them up (`Caves.Enter`,
 `Caves.Move`).
 What lies in the caves is a thing with a floor height too (`Thing.CaveFloor`): the finds, and the recovery box of a
 player who died there.
@@ -2154,7 +2146,9 @@ for a look at every dark stand after a change to the rock or its light.
 The passages are drawn cut open from above, with walls higher than the ceiling where one can stand and barely over it
 in a crawl, so a crawl reads as low.
 Only the first metres in from X1 keep a rock roof, and there the mountain is left open by the terrain's shader
-(`cave_mouth`).
+(`cave_mouth`), so X1 shows as a hole at the foot of the cliff.
+Outside the cave the rock is cut off a little behind the mountain's face (`CaveRock.Smooth`), so the terrain draws the
+cliff and only the hole shows.
 The rock's shader (`cave_rock.gdshader`) lays the cave rock scan on each face along the axis it faces most, and
 leaves out rock that stands between the camera and the player.
 While the window's player is underground, `WorldView.ShowCaves` hides the valley, the sun and the sky's light, and

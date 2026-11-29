@@ -41,16 +41,8 @@ public static class Terrain {
     /// <summary>How far inside the valley a point is from the foot of the nearer range; negative in the mountains.</summary>
     public static float FromMountains(Vector2 p) {
         float along = Along(p), across = Across(p);
-        float valley = Math.Min(HalfWidth(along, Math.Sign(across)) - Math.Abs(across), along - 14);
-        return Math.Max(valley, CaveBayRadius - p.DistanceTo(CaveBay));
+        return Math.Min(HalfWidth(along, Math.Sign(across)) - Math.Abs(across), along - 14);
     }
-    /// <summary>The middle of the round bay cut into the left cliff, whose back wall the cave's mouth opens in.</summary>
-    public static readonly Vector2 CaveBay = Point(32.3f, -(HalfWidth(32.3f, -1) + 1.6f));
-    public const float CaveBayRadius = 2.4f;
-    /// <summary>How much a spot belongs to the bay's rock walls, from 1 at the bay to 0 a few metres away, where the cliff is as everywhere else.</summary>
-    public static float CaveBayWalls(Vector2 p) => 1 - Mathf.SmoothStep(CaveBayRadius + 1.2f, CaveBayRadius + 3.2f, p.DistanceTo(CaveBay));
-    /// <summary>Metres the mountain's own slope starts behind the foot of the bay's walls, which stand in front of it.</summary>
-    public const float CaveBayShelf = 1.3f;
     /// <summary>The sea's original waterline along the valley, from which the tide shifts the shore.</summary>
     public static float Waterline(float across) => Coast(across) - 1.2f;
     /// <summary>Distance out past the low-tide waterline, including its small wandering edge.</summary>

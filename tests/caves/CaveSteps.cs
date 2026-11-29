@@ -160,6 +160,30 @@ internal static class CaveSteps {
         static Vector2I Cell(Vector2 at) => (Vector2I)(at * 5).Round();
     }
 
+    /// <summary>What happened to a player steered through a junction: whether they got there, and the most steps in a row they stood still.</summary>
+    public readonly record struct Steering(bool Arrived, int Stalled, Vector2 StalledAt);
+
+    /// <summary>
+    /// The player holds the keys toward a junction until within a metre of it, then toward a spot down another passage,
+    /// a step at a time.
+    /// </summary>
+    public static Steering SteerThrough(World world, Vector2 junction, Vector2 goal) {
+        int stalled = 0, longest = 0;
+        var stalledAt = world.Player;
+        bool turned = false;
+        for (int step = 0; step < 400; step++) {
+            turned |= world.Player.DistanceTo(junction) < 1;
+            var aim = turned ? goal : junction;
+            if (world.Player.DistanceTo(goal) < .3f) return new Steering(true, longest, stalledAt);
+            var from = world.Player;
+            world.MovePlayer((aim - from).Normalized() * Pace);
+            if (world.Player.DistanceTo(from) < Pace * .2f) {
+                if (++stalled > longest) (longest, stalledAt) = (stalled, world.Player);
+            } else stalled = 0;
+        }
+        return new Steering(false, longest, stalledAt);
+    }
+
     /// <summary>Runs the world in short ticks until a condition holds, and fails if it does not within a time.</summary>
     public static void Until(World world, float seconds, Func<bool> condition, string expected) {
         for (float t = 0; t < seconds && !condition(); t += .05f) world.Tick(.05f);

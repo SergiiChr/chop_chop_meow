@@ -1041,7 +1041,7 @@ public partial class WorldView : Node3D {
         bool holdLantern = false;
         float ground = who.CaveFloor ?? 0;
         // The figure takes the floor's small steps smoothly, and a change of level, as through the cave's mouth, at once.
-        state.Ground = Math.Abs(ground - state.Ground) > CaveGround.StepDown ? ground : Mathf.Lerp(state.Ground, ground, 1 - MathF.Exp(-16 * dt));
+        state.Ground = Math.Abs(ground - state.Ground) > CaveMap.StepHeight / 2 ? ground : Mathf.Lerp(state.Ground, ground, 1 - MathF.Exp(-16 * dt));
         gait.Step(state.Position, state.Yaw, Caves.StanceOf(who), dt);
         if (!sleep.Show(rig, state, who, World.Find(who.SleepingAt), dt)) {
             float bedHeight = door == null && downed == 0 ? BedHeightAt(state.Position) : 0;

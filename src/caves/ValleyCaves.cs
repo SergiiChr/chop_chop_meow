@@ -13,10 +13,10 @@ internal static class ValleyCaves {
     private const float BehindMouth = 2.5f;
 
     public static CaveMap Map { get; }
-    /// <summary>The way in through X1: up the valley and into the left cliff, so the mouth faces the sea and the game's camera.</summary>
-    public static readonly Vector2 Inward = (-Terrain.Sideways * .55f - Terrain.Seaward * .83f).Normalized();
-    /// <summary>X1: the mouth in the back wall of the bay cut into the left cliff.</summary>
-    public static readonly Vector2 Entrance = Terrain.CaveBay + Inward * Terrain.CaveBayRadius;
+    /// <summary>The way in through X1: into the left cliff and a little up the valley, so the mouth turns toward the game's camera.</summary>
+    public static readonly Vector2 Inward = (-Terrain.Sideways * .8f - Terrain.Seaward * .6f).Normalized();
+    /// <summary>X1: the mouth, a hole at the foot of the left cliff.</summary>
+    public static readonly Vector2 Entrance = Terrain.Point(32.3f, -Terrain.HalfWidth(32.3f, -1));
     /// <summary>Metres of the way in that keep their rock roof.</summary>
     private const float Roofed = 6;
     /// <summary>Metres of crawl that end at each den: long enough to hear its wolf before it comes out.</summary>
@@ -223,7 +223,7 @@ internal static class ValleyCaves {
         float highest = floor;
         for (int i = 0; i < 16; i++) {
             var under = at + Vector2.FromAngle(i * Mathf.Tau / 8) * (i < 8 ? reach : reach / 2);
-            if (Map.Ground.Floor(under, floor, out float there)) highest = Math.Max(highest, there);
+            if (Map.Spot(under, floor, out var spot)) highest = Math.Max(highest, Map.FloorAt(under, spot));
         }
         return new Vector3(at.X, highest + .015f, at.Y);
     }

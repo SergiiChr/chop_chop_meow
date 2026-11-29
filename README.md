@@ -69,7 +69,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --trees`, `--bushes` | Show the three tree species, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den` or `mine` (with `--mine-ore iron`); add `--review-fog` for fog |
 | `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
-| `--showcase --cave-play entrance` | Start in the bay outside X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--day-phase 0.3` sets the time of day as a share of the day after 6:00, `--cave-build` adds wood, stone and planks to build with, `--cave-walk` walks the player on along their passage, `--zoom`, `--camera-turn` and `--camera-pitch` set the valley camera's view of them, `--cave-survey <folder>` stands the player every two metres along every passage and lists how brightly their light shows the floor, with a picture of each stand, `--cave-lit` lights the whole cave evenly, `--cave-camera turns` or `same` picks the camera and `--cave-facing 90` turns the player |
+| `--showcase --cave-play entrance` | Start in front of X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--day-phase 0.3` sets the time of day as a share of the day after 6:00, `--cave-build` adds wood, stone and planks to build with, `--cave-walk` walks the player on along their passage, `--zoom`, `--camera-turn` and `--camera-pitch` set the valley camera's view of them, `--cave-survey <folder>` stands the player every two metres along every passage and lists how brightly their light shows the floor, with a picture of each stand, `--cave-lit` lights the whole cave evenly, `--cave-camera turns` or `same` picks the camera and `--cave-facing 90` turns the player |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
@@ -1112,7 +1112,7 @@ The remove tool still switches layers with right-click and takes up a pipe or a 
 
 ## Caves
 
-A cave opens in the back wall of a small bay in the left cliff, near the valley's inland end.
+A cave opens as a hole at the foot of the left cliff, near the valley's inland end.
 Walk into its mouth to go in, and walk back out the same way.
 The view goes dark for a moment as the valley gives way to the cave.
 Inside there is no daylight: only a torch, a lantern or the cave's campfire shows the rock, and only as far as its light reaches.
@@ -1125,9 +1125,8 @@ It opens into a room where you can stand, with an old campfire in its middle.
 Everything past that room and the first fork lies behind a crawl: the skeleton with the diary, both dead ends, the blocked exit, the outer loop and the long passages toward dens 3, 4 and 5.
 Only the way from the entrance to the room, and on to the start of den 2's own crawl, needs no crawling.
 Where one passage crosses another without joining it, it passes over or under.
-Wherever you see open floor you can walk, and you step over small edges in the floor by yourself.
-An edge higher than your knee is a wall.
-You stop about an arm's length short of a wall, and you walk only on a passage's floor, not on shelves of rock in its walls.
+You stop about an arm's length short of the foot of a wall, and you slide along it and round corners as you push on.
+Wherever you have walked you can walk back, so you cannot get stuck.
 No wall thinner than 2 m stands between two passages on one level: where they would come that close they run together, and a fork opens out until its corners are that thick.
 On hands and knees you hold a lantern out in front, clear of the floor.
 A wall between you and the camera is left out of view down to a low rim along the floor's edge, which shows where it stands.

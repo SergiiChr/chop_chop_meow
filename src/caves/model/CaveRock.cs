@@ -14,8 +14,10 @@ internal sealed class CaveRock {
     /// <summary>How far a face's middle may sit from the middle of its square, as a share of the square.</summary>
     private const float Scatter = .8f;
     private const float Probe = .12f;
-    /// <summary>Metres past the bay's edge that count as the cave's mouth.</summary>
-    private const float MouthReach = 2;
+    /// <summary>Metres the faces may cut back from the smooth wall near the floor.</summary>
+    private const float FootCut = .12f;
+    /// <summary>Metres round X1 that count as the cave's mouth, where the passage's floor runs out into the valley's.</summary>
+    private const float MouthReach = 3;
 
     private readonly record struct Cut(Vector3 Middle, Vector3 Normal, float Depth, bool Flat);
 
@@ -106,30 +108,25 @@ internal sealed class CaveRock {
         chips = new Faces(box, .9f, .24f, .55f, 0, 21, p => { float rock = Smooth(p, out var near); return (blocks.At(p, rock), near); });
     }
 
-    /// <summary>The uncut rock: everything but the passages, and outside only what stands behind the face of the bay's walls.</summary>
-    public float Smooth(Vector3 p, out CaveBend near) => Math.Min(map.Rock(p, out near), BayWall(p));
+    /// <summary>The uncut rock: everything but the passages, and only behind the mountain's face, so outside the cave only its mouth shows.</summary>
+    public float Smooth(Vector3 p, out CaveBend near) => Math.Min(map.Rock(p, out near), Mountain(p));
 
     /// <summary>
-    /// Metres of rock behind the face of the wall round the cave's bay, negative in the open air in front of it.
-    /// The wall stands upright to a little over head height, then a shelf slopes back until the mountain covers it.
+    /// Metres of rock behind the mountain's face, negative out in the valley.
+    /// The face is sunk a little behind the terrain's, which draws the mountain, and leans back as the terrain does.
     /// </summary>
-    private static float BayWall(Vector3 p) {
-        var ground = new Vector2(p.X, p.Z);
-        float walls = Terrain.CaveBayWalls(ground);
-        float up = Math.Max(0, p.Y);
-        // Away from the bay the face sinks under the mountain's own slope, and stays there past the bay's walls:
-        // rock that ended there would stand up out of the valley's ground as a thin wall round the bay.
-        float slope = up / 1.6f + .3f;
-        if (walls <= 0) return Math.Min(CaveMap.Solid, -Terrain.FromMountains(ground) - slope);
-        float back = up < 2.2f ? .1f * up : .22f + (up - 2.2f) * 2.2f;
-        return Math.Min(CaveMap.Solid, -Terrain.FromMountains(ground) - Mathf.Lerp(slope, back, walls));
-    }
+    private static float Mountain(Vector3 p) =>
+        Math.Min(CaveMap.Solid, -Terrain.FromMountains(new Vector2(p.X, p.Z)) - (Math.Max(0, p.Y) / 1.6f + .3f));
 
     /// <summary>Metres of rock at a point, negative in the open.</summary>
     public float At(Vector3 p) {
         float smooth = Smooth(p, out var near);
         if (Math.Abs(smooth) > 1.6f) return smooth;
-        return Math.Max(chips.At(p, blocks.At(p, smooth)), Floor(p, near) - p.Y);
+        // Near the floor the faces cut back only a little, so the foot of a wall stands where the passage's smooth shape,
+        // which walking keeps a body off, has it.
+        float cut = chips.At(p, blocks.At(p, smooth));
+        cut = Math.Max(cut, smooth - Mathf.Lerp(FootCut, smooth + 9, Mathf.SmoothStep(.35f, 1.2f, p.Y - near.Floor.Y)));
+        return Math.Max(cut, Floor(p, near) - p.Y);
     }
 
     /// <summary>
@@ -144,7 +141,7 @@ internal sealed class CaveRock {
         float rise = .03f * CaveNoise.Ground(p.X * 2.3f, p.Z * 2.3f, 11)
             + foot * (.05f + .07f * (CaveNoise.Ground(p.X * 1.1f, p.Z * 1.1f, 12) + 1) * .5f);
         // Inside, the floor goes on level under the walls, as far as a wall left out between two passages reaches.
-        if (new Vector2(p.X, p.Z).DistanceTo(Terrain.CaveBay) > Terrain.CaveBayRadius + MouthReach)
+        if (new Vector2(p.X, p.Z).DistanceTo(ValleyCaves.Entrance) > MouthReach)
             return out_ > wide + CaveMap.ThinWall / 2 + .3f ? float.NegativeInfinity : near.Floor.Y + rise;
         // At the mouth, where the passage's floor runs out into the open, it dips into the valley's ground.
         return out_ > wide + .7f ? float.NegativeInfinity : near.Floor.Y + rise - .45f * Mathf.SmoothStep(wide, wide + .7f, out_);

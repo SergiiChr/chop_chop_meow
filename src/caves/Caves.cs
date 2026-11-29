@@ -50,8 +50,11 @@ public sealed class Caves(World world) {
     private static float Depth(Vector2 at) => (at - ValleyCaves.Entrance).Dot(ValleyCaves.Inward);
     private static float Aside(Vector2 at) => (at - ValleyCaves.Entrance).Dot(ValleyCaves.Inward.Orthogonal());
 
-    /// <summary>Whether a spot lies in or just outside the bay X1 opens in, where nothing may grow or lie.</summary>
-    public static bool InMouth(Vector2 at) => at.DistanceTo(Terrain.CaveBay) < Terrain.CaveBayRadius + 1.5f;
+    /// <summary>Metres round X1 in which nothing may grow or lie, so the way in stays clear.</summary>
+    private const float MouthClear = 2.5f;
+
+    /// <summary>Whether a spot lies in or just outside X1, where nothing may grow or lie.</summary>
+    public static bool InMouth(Vector2 at) => at.DistanceTo(ValleyCaves.Entrance) < MouthClear;
 
     /// <summary>Metres from the blocked far end at which a player has reached it, and at which its music takes over.</summary>
     private const float FarEndReach = 1.6f, FarMusicReach = 12;

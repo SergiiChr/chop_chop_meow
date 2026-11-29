@@ -19,6 +19,8 @@ internal static class CaveMesher {
     private const float Below = .8f, Above = .6f;
     /// <summary>Metres the broken top edge of the walls rises and falls.</summary>
     private const float Ragged = .35f;
+    /// <summary>Metres round X1 that the rock of the cave's mouth is drawn in.</summary>
+    private const float MouthRock = 4;
     /// <summary>Metres to either side of a point that the smooth rock's facing is measured over.</summary>
     private const float Probe = .12f;
 
@@ -54,10 +56,10 @@ internal static class CaveMesher {
                     for (int x = Mathf.FloorToInt((bend.Floor.X - reach) / Square); x <= Mathf.FloorToInt((bend.Floor.X + reach) / Square); x++)
                         squares.Add(new Vector2I(x, z));
             }
-        // The rock wall round the bay at the cave's mouth stands outside every passage.
-        float bay = Terrain.CaveBayRadius + 3.4f;
-        for (int z = Mathf.FloorToInt((Terrain.CaveBay.Y - bay) / Square); z <= Mathf.FloorToInt((Terrain.CaveBay.Y + bay) / Square); z++)
-            for (int x = Mathf.FloorToInt((Terrain.CaveBay.X - bay) / Square); x <= Mathf.FloorToInt((Terrain.CaveBay.X + bay) / Square); x++)
+        // The rock round the cave's mouth, inside the mountain's face.
+        var mouth = ValleyCaves.Entrance;
+        for (int z = Mathf.FloorToInt((mouth.Y - MouthRock) / Square); z <= Mathf.FloorToInt((mouth.Y + MouthRock) / Square); z++)
+            for (int x = Mathf.FloorToInt((mouth.X - MouthRock) / Square); x <= Mathf.FloorToInt((mouth.X + MouthRock) / Square); x++)
                 squares.Add(new Vector2I(x, z));
         return new List<Vector2I>(squares);
     }
@@ -75,7 +77,7 @@ internal static class CaveMesher {
                 high = Math.Max(high, bend.Floor.Y + Mathf.Lerp(CaveMap.WallHeight(bend.Ceiling), CaveMap.OutsideHeight, bend.Roof) + Ragged + Above);
             }
         var middle = corner + Vector2.One * (Square / 2);
-        if (middle.DistanceTo(Terrain.CaveBay) < Terrain.CaveBayRadius + 3.4f + Square) {
+        if (middle.DistanceTo(ValleyCaves.Entrance) < MouthRock + Square) {
             low = Math.Min(low, -Below);
             high = Math.Max(high, CaveMap.OutsideHeight + Ragged + Above);
         }

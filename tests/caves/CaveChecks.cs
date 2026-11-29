@@ -21,6 +21,7 @@ public static class CaveChecks {
         Test(CheckPassagesCrossingAtDifferentHeightsDoNotJoin, data);
         Test(CheckWallsStopThePlayer, data);
         Test(CheckAPlayerNeverGetsStuckWhereTheyCanWalkTo);
+        Test(CheckEveryJunctionIsWalkedThroughWithoutStopping, data);
         Test(CheckNoThinWallStandsBetweenTwoPassagesSideBySide);
         Test(CheckALitTorchBurnsOnlyInACrawl, data);
         Test(CheckTheFirstBurnSaysSoAndBringsUpTheLanternGoal, data);
@@ -42,9 +43,10 @@ public static class CaveChecks {
 
     private static void CheckWalkingOnAtASlantKeepsThePlayerUnderground(GameData data) {
         var world = EmptyWorld(data);
-        world.Player = ValleyCaves.Entrance - ValleyCaves.Inward * 2.5f;
-        // Up and left on the screen, held all the way in: the player rubs along the wall where the passage bends away.
-        var held = (-Terrain.Seaward * .894f - Terrain.Sideways * .447f).Normalized();
+        // Held at a slant to the way in, from a spot in front of the cliff that it leads into the mouth from, all the way in:
+        // the player rubs along the wall where the passage bends away.
+        var held = ValleyCaves.Inward.Rotated(.45f);
+        world.Player = ValleyCaves.Entrance - held * 2.5f;
         bool went = false;
         for (int step = 0; step < 240; step++) {
             world.MovePlayer(held * .04f);
@@ -52,7 +54,7 @@ public static class CaveChecks {
             if (went) Require(world.Caves.Underground, $"a player walking on into the cave should stay underground, but came up at {world.Player}, {(world.Player - ValleyCaves.Entrance).Dot(ValleyCaves.Inward):0.00} m in from the mouth, after {step} steps");
             went |= world.Caves.Underground;
         }
-        Require(went, "holding up and left from the bay should walk the player into X1");
+        Require(went, "holding a slant toward X1 from in front of the cliff should walk the player into it");
     }
 
     private static void CheckACrawlingArmNeverFlipsOver() {
@@ -74,20 +76,40 @@ public static class CaveChecks {
     }
 
     private static void CheckAPlayerNeverGetsStuckWhereTheyCanWalkTo() {
-        var map = ValleyCaves.Map;
-        // Round every place where passages fork or stop, where the rock is least regular, from a step inside one of them.
-        var tried = new bool[map.Places.Length];
-        foreach (var tunnel in map.Tunnels)
-            foreach (bool end in (ReadOnlySpan<bool>)[false, true]) {
-                int place = end ? tunnel.To : tunnel.From;
-                if (tried[place]) continue;
-                tried[place] = true;
-                var from = tunnel.At(end ? tunnel.Length - 1.2f : 1.2f);
+        // From a spot every few metres along every passage, and round every fork and end.
+        foreach (var tunnel in ValleyCaves.Map.Tunnels)
+            for (float metres = 1.2f; metres < tunnel.Length; metres += Math.Max(1, Math.Min(4, tunnel.Length - 1.2f - metres))) {
+                var from = tunnel.At(metres);
                 var reached = WalkedToFrom(from, 2, out var stuck);
                 foreach (var spot in reached)
                     Require(spot.Floor - from.Y is > -.75f and < .75f, $"near {from} a player should stay on the passage floor, but can walk up to {spot.At} at height {spot.Floor:0.00}");
                 Require(stuck.Count == 0, $"a player who walks from {from} should be able to walk back from anywhere, but is stuck at {string.Join(", ", stuck)}");
             }
+    }
+
+    private static void CheckEveryJunctionIsWalkedThroughWithoutStopping(GameData data) {
+        var map = ValleyCaves.Map;
+        var world = EmptyWorld(data);
+        int walked = 0;
+        for (int place = 0; place < map.Places.Length; place++) {
+            var at = map.Places[place];
+            var meeting = map.Tunnels.ToArray().Where(t => (t.From == place || t.To == place) && t.Length > 2).ToArray();
+            if (meeting.Length < 2) continue;
+            foreach (var into in meeting)
+                foreach (var outOf in meeting) {
+                    if (into == outOf) continue;
+                    float reach = Math.Min(3, Math.Min(into.Length, outOf.Length) - .5f);
+                    var start = into.At(into.From == place ? reach : into.Length - reach);
+                    var goal = outOf.At(outOf.From == place ? reach : outOf.Length - reach);
+                    PutInCave(world, start);
+                    var steering = SteerThrough(world, ValleyCaves.Ground(at), ValleyCaves.Ground(goal));
+                    walked++;
+                    Require(steering.Arrived && steering.Stalled < 6,
+                        $"a player steering through the junction at {at} from {start} to {goal} should get through without stopping, but {(steering.Arrived ? "arrived" : "never arrived")} and stood still for {steering.Stalled} steps at {steering.StalledAt}");
+                }
+        }
+        // Every fork, every joint where a passage's ceiling changes and every crawl's two ends, each way through.
+        Require(walked > 100, $"the check should walk through every junction of the caves, over a hundred ways, but walked {walked}");
     }
 
     private static void CheckNoThinWallStandsBetweenTwoPassagesSideBySide() {
