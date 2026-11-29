@@ -32,9 +32,11 @@ public sealed class Boats(World world) {
 
     internal const float HullHalfLength = 1.17f, HullRadius = .425f;
     private const float BoardReach = 2.65f, MoorReach = 2.3f;
-    private static readonly Vector2[] BerthOffsets = [new(2.35f, 2.15f), new(2.35f, 6.55f), new(-.15f, 10.74f)];
+    private static readonly Vector2[] BerthOffsets = [new(2.35f, 2.15f), new(2.35f, 6.55f), new(-.15f, 10.77f)];
 
     private static readonly BoatLaunch[] LaunchRoutes = Array.ConvertAll(BerthOffsets, static at => new BoatLaunch(at));
+    // A saved timer can outlast its current course when its dock has moved.
+    private static readonly float LongestLaunchSeconds = LaunchRoutes.Max(route => route.Seconds);
     // Two sites further apart than the combined reach of their longest courses cannot touch.
     private static readonly float NeighborReachSquared = 4 * LaunchRoutes.Max(route => route.ReachSquared);
 
@@ -136,6 +138,7 @@ public sealed class Boats(World world) {
 
     private void Glide(Thing boat, BoatState state, Thing pier, float dt) {
         var route = LaunchRoutes[state.Berth];
+        state.LaunchLeft = Math.Min(state.LaunchLeft, route.Seconds);
         while (dt > 0 && state.LaunchLeft > 0) {
             float step = Math.Min(dt, .05f);
             float left = Math.Max(0, state.LaunchLeft - step);
@@ -262,8 +265,12 @@ public sealed class Boats(World world) {
 
     /// <summary>Checks the hull against every finished deck, for both rowing and the window's prediction between server updates.</summary>
     internal bool DeckAllows(Thing boat, Vector2 at, Vector2 forward) {
-        foreach (var pier in world.ThingsOf(ThingKind.Pier))
-            if (pier.PierStage == PierStage.Open && !DeckClearance.Allows(pier, boat.Pos, boat.Boat!.Heading, at, forward)) return false;
+        var state = boat.Boat!;
+        foreach (var pier in world.ThingsOf(ThingKind.Pier)) {
+            if (pier.PierStage != PierStage.Open) continue;
+            bool onOwnSlip = state.LaunchLeft > 0 && state.PierId == pier.Id;
+            if (!DeckClearance.Allows(pier, boat.Pos, state.Heading, at, forward, onOwnSlip)) return false;
+        }
         return true;
     }
 
@@ -409,7 +416,7 @@ public sealed class Boats(World world) {
             if (thing.Boat is not BoatState state || !thing.Pos.IsFinite() || !float.IsFinite(state.Heading) ||
                 !float.IsFinite(state.Speed) || !float.IsFinite(state.TurnSpeed) || state.Helm is < -1 or > 1 || state.Thrust is < -1 or > 1) return false;
             if (!float.IsFinite(state.LaunchLeft) || state.LaunchLeft < 0 || state.LaunchLeft > 0 &&
-                (state.PierId == 0 || state.Berth is < 0 or >= Berths || state.LaunchLeft > LaunchRoutes[state.Berth].Seconds)) return false;
+                (state.PierId == 0 || state.Berth is < 0 or >= Berths || state.LaunchLeft > LongestLaunchSeconds)) return false;
             if (state.PierId == 0) continue;
             if (state.Berth is < 0 or >= Berths || save.Things.Find(state.PierId) is not { Kind: ThingKind.Pier, PierStage: PierStage.Open } ||
                 !occupied.Add((state.PierId, state.Berth))) return false;

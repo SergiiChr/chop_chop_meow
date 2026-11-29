@@ -276,7 +276,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             t.Kind is ThingKind.Tree or ThingKind.Bush or ThingKind.Berries && t.Pos.DistanceTo(at) < 14f);
         world.S.Time = world.Data.DaySeconds * (Launch.Has("--night") ? world.Data.NightStarts + .02f : .28f);
         world.S.Backpack.Remove("steel_axe", world.S.Backpack["steel_axe"]);
-        var bed = world.Add(ThingKind.StrawBed, at);
+        var bed = world.Add(ThingKind.StrawBed, at, rotation: pose == "walk" ? Mathf.Pi / 2 : 0);
         world.ClearGround(bed);
         world.Player = at + Vector2.Left * 1.6f;
         world.S.Health = 60;
@@ -285,6 +285,13 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             world.S.Backpack.Add("torch", 1);
             world.UseTorch(Vector2.Zero);
             world.Tick(World.KindleSeconds);
+        }
+        if (pose == "walk") {
+            var direction = PlayerControl.KeyDirection(1, 1);
+            world.Player = at - direction * 2f;
+            view.CameraOn = at;
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.S, Pressed = true });
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.D, Pressed = true });
         }
         if (pose is "sleep" or "wake" or "wake-walk") {
             // The other awake player keeps the clock from skipping to dawn.

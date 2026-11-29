@@ -16,6 +16,7 @@ internal static class BoatChecks {
         Test(CheckDockSpaceAndSharedBoatAfterRejoining, data);
         Test(CheckCoastalHeadlandStopsTheHull, data);
         Test(CheckHullCannotRowOrTurnThroughTheDeck, data);
+        Test(CheckBoatClearsTheVisibleRailsAtRotatedPiers, data);
         Test(CheckAnOverlappingBoatCanRowBackOutOfTheDeck, data);
         Test(CheckRemoteHullDoesNotDrawThroughTheDeck, data);
         Test(CheckRowingAndTurningAllocateNothing, data);
@@ -246,6 +247,35 @@ internal static class BoatChecks {
         Require(bow.X >= 1.2f && sternCorner.X >= 1.2f, "turning must keep the entire hull outside the dock");
     }
 
+    private static void CheckBoatClearsTheVisibleRailsAtRotatedPiers(GameData data) {
+        foreach (float shore in new[] { -23f, 15f }) {
+            var world = EmptyWorld(data);
+            var pier = PlaceFinishedPier(world, shore);
+            var boat = world.Boats.PlaceDocked(pier, 1);
+            world.Player = pier.ToWorld(new Vector2(1, 6.55f));
+            Require(world.Boats.Board(boat), "the rower must board from the side of the Pier");
+            world.Tick(Boats.StepSeconds + .01f);
+
+            boat.Pos = pier.ToWorld(new Vector2(4.8f, 6.55f));
+            boat.Boat!.Heading = pier.Rotation + MathF.PI;
+            world.Boats.Row(1, 0);
+            world.Boats.Tick(3);
+            var side = (boat.Pos - pier.Pos).Rotated(-pier.Rotation);
+            Require(side.X is >= 2.938f and < 3.10f,
+                $"the bow should stop just outside the rub rail's 1.26-metre edge, hull center {side.X:F3}");
+
+            boat.Pos = pier.ToWorld(new Vector2(-2.5f, 9.2f));
+            boat.Boat.Heading = pier.Rotation - MathF.PI / 2;
+            world.Boats.Tick(3);
+            var front = (boat.Pos - pier.Pos).Rotated(-pier.Rotation);
+            Require(front.Y is >= 7.52f and < 7.70f,
+                $"a bow coming from open water should stop off the timber at the foot of the slip, hull center {front.Y:F3}");
+            var timber = pier.ToWorld(new Vector2(-2.5f, 5.78f));
+            Require(!world.Piers.Walkable(timber) && !world.Piers.CoversTile(timber),
+                "the exposed slip timbers should not change the walking surface or the Pier footprint for sand.");
+        }
+    }
+
     private static void CheckAnOverlappingBoatCanRowBackOutOfTheDeck(GameData data) {
         var world = EmptyWorld(data);
         var pier = PlaceFinishedPier(world);
@@ -277,14 +307,14 @@ internal static class BoatChecks {
         boat.Boat.Heading = pier.Rotation + MathF.PI;
         var prop = new BoatProp();
         try {
-            boat.Pos = pier.ToWorld(new Vector2(2.95f, 6.55f));
+            boat.Pos = pier.ToWorld(new Vector2(3.015f, 6.55f));
             prop.Sync(world.Boats, boat, 1 / 60f, 1, remote: true, occupied: true, oarsOut: 1, seaLevel: 0, still: true);
-            boat.Pos = pier.ToWorld(new Vector2(2.89f, 6.55f));
+            boat.Pos = pier.ToWorld(new Vector2(2.955f, 6.55f));
             for (int frame = 0; frame < 8; frame++) {
                 prop.Sync(world.Boats, boat, 1 / 60f, 1 + 1 / 30f, remote: true, occupied: true, oarsOut: 1, seaLevel: 0, still: true);
                 var shown = new Vector2(prop.Root.Position.X, prop.Root.Position.Z);
                 float across = (shown - pier.Pos).Rotated(-pier.Rotation).X;
-                Require(across >= 2.879f, $"the drawn bow must stay outside the deck between updates, frame {frame}, hull center {across:F3}");
+                Require(across >= 2.939f, $"the drawn bow must stay outside the deck between updates, frame {frame}, hull center {across:F3}");
             }
         } finally { prop.Root.Free(); }
     }

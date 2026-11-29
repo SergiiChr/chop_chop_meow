@@ -1916,7 +1916,7 @@ The Pier plan is free to mark and snaps to the low-tide sea shore, facing the lo
 Both the bank approach and nearby water must be open. A marked site reserves its deck and the water each hull sweeps on its way to the three docks.
 Marking the Pier opens deliveries immediately. Once the site has 100 wood planks and 100 stone bricks, a builder can start hammering the Pier together.
 A player holding right mouse with a hammer and a worker assigned to Build share the same workday of progress.
-A finished Pier's deck joins the world walk search. The ramp and berth access leave the sea below unwalkable. A player or worker walking between the shore and a raised surface takes the height under each boot from `World.WalkingHeight`. Taller edges bring the lead knee up and bend the supporting leg on descent. The first-person camera follows the same body height.
+A finished Pier's deck joins the world walk search. The ramp and berth access leave the sea below unwalkable. When a player or worker crosses the deck, a straw bed, or the sloping sand of the island, each boot follows its own support from `World.WalkingHeight`. Taller edges bring the lead knee up and bend the supporting leg on descent. The first-person camera follows the same body height.
 A shovel can still collect the original beach squares even where the steps overlap them.
 The Pier blocks planting holes through the deck but does not change the beach tide, dig reach or sand yield.
 
@@ -1939,7 +1939,9 @@ A dry dock skips courses blocked by a neighboring deck. A hull already reserved 
 
 A boat carries two players. Seat zero rows and turns using W/S and A/D. The other player sits on the forward thwart.
 The server handles oar input and moves the hull and both seats together.
-The hull uses the boat model’s outline against every solid deck piece, including during turns.
+The hull uses the boat model’s outline against the deck, rub rails and slip timbers, including during turns.
+A boat launched from the dry dock passes above its own slip timbers until it floats clear. The timbers do not change where players
+walk or dig sand.
 A hull that already overlaps a deck can row out without moving deeper into it.
 Boarding reserves a seat while the player crosses the gunwale. Leaving keeps the seat occupied until the player reaches shore.
 A passenger stepping ashore keeps the rower in control. Returning during a crossing settles the player aboard or ashore. Boarding, landing and changing seats tell the windows to use their new positions.

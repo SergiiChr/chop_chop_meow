@@ -7,6 +7,7 @@ using static WorldSteps;
 
 public static class SandChecks {
     public static void Run(GameData data) {
+        Test(CheckStandingAcrossTheIslandSlopePlacesTheBootsAtDifferentHeights, data);
         Test(CheckShovelDigsTenSandFromOneSquare, data);
         Test(CheckIslandSandCanBeDugSavedAndDugAgainAfterHighTide, data);
         Test(CheckSandStaysStrippedUntilTheNextHighTideEvenAcrossASave, data);
@@ -15,6 +16,25 @@ public static class SandChecks {
         Test(CheckTheWholeSandYieldMustFit, data);
         Test(CheckWalkReachesTheSandExposedAtLowTide, data);
         Test(CheckStrippedSandStaysWithinTickBudget, data);
+    }
+
+    private static void CheckStandingAcrossTheIslandSlopePlacesTheBootsAtDifferentHeights(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = SandIsland.Centre + Vector2.Right * 3.75f;
+        Require(world.CanStand(world.Player), "the island shoulder must be reachable on foot");
+        var surface = new SurfaceStep();
+        var rig = new ActorRig(ActorSkin.Player);
+        try {
+            for (int frame = 0; frame < 30; frame++)
+                rig.Show(surface.Stand(world, new Pose(), world.Player, 0, 1 / 60f), null, false);
+            var uphill = rig.BootSole(false).Toe;
+            var downhill = rig.BootSole(true).Toe;
+            float upper = SandIsland.Height(world.Player + new Vector2(uphill.X, uphill.Z));
+            float lower = SandIsland.Height(world.Player + new Vector2(downhill.X, downhill.Z));
+            Require(upper > lower + .04f && Mathf.Abs(surface.Height + uphill.Y - upper) < .035f &&
+                Mathf.Abs(surface.Height + downhill.Y - lower) < .035f,
+                $"the uphill boot must be planted above the downhill boot on the dune: expected {upper:F3}/{lower:F3}, got {surface.Height + uphill.Y:F3}/{surface.Height + downhill.Y:F3}");
+        } finally { rig.Root.Free(); }
     }
 
     private static void CheckShovelDigsTenSandFromOneSquare(GameData data) {

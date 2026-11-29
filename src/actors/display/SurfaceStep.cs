@@ -8,26 +8,30 @@ internal struct SurfaceStep {
     internal bool Ready { get; private set; }
     internal float Height => height;
     private float height, speed;
-    private bool level;
     private Vector2 previous, travel;
 
     internal Pose Stand(World world, Pose pose, Vector2 at, float yaw, float dt) {
         float floor = world.WalkingHeight(at, out bool nearSteps);
         var moved = at - previous;
-        if (Ready && level && moved == Vector2.Zero && floor == height) return pose;
+        if (!nearSteps) {
+            previous = at; height = floor; speed = 0; Ready = true;
+            return pose;
+        }
         var facing = new Vector2(Mathf.Sin(yaw), Mathf.Cos(yaw));
         if (!Ready || moved.LengthSquared() > 2.25f || dt == 0) {
             height = floor; speed = 0; travel = facing; Ready = true;
         } else if (moved.LengthSquared() > .000001f) travel = moved.Normalized();
+        else if (travel == Vector2.Zero) travel = facing;
         previous = at;
-        if (!nearSteps) { height = floor; speed = 0; level = true; return pose; }
         // Sample in the direction actually travelled, including backing or strafing in first person.
         const float reach = .67f;
         float ahead = world.WalkingHeight(at + travel * reach, floor);
         float behind = world.WalkingHeight(at - travel * reach, floor);
         float range = Math.Max(floor, Math.Max(ahead, behind)) - Math.Min(floor, Math.Min(ahead, behind));
-        level = range < .018f && Math.Abs(height - floor) < .004f;
-        if (level) {
+        var across = facing.Orthogonal() * ActorAnimation.LegSide;
+        if (range < .018f && Math.Abs(height - floor) < .004f &&
+            Math.Abs(world.WalkingHeight(at + across, floor) - floor) < .018f &&
+            Math.Abs(world.WalkingHeight(at - across, floor) - floor) < .018f) {
             height = floor; speed = 0;
             return pose;
         }

@@ -10,6 +10,7 @@ using static WorldSteps;
 
 public static class StrawBedChecks {
     public static void Run(GameData data) {
+        Test(CheckStandingAcrossTheBedRimPlantsEachBootOnItsSurface, data);
         Test(CheckTakingApartAFreshBedGivesBackExactlyItsCost, data);
         Test(CheckAnHourOldBedReturnsNothing, data);
         Test(CheckABedDisappearsAfterThreeDaysEvenWithoutUse, data);
@@ -26,6 +27,25 @@ public static class StrawBedChecks {
         Test(CheckBootsStayPlantedAndClearTheBed);
         Test(CheckWeightPassesSmoothlyFromThePalmToTheForearm);
         Test(CheckTheBurningTorchStaysVisibleBesideTheSleeper);
+    }
+
+    private static void CheckStandingAcrossTheBedRimPlantsEachBootOnItsSurface(GameData data) {
+        var world = EmptyWorld(data);
+        var bed = StrawBedSteps.Build(world, Mathf.Pi / 2);
+        world.Player = bed.ToWorld(new Vector2(StrawBed.HalfWidth - .02f, 0));
+        Require(world.CanStand(world.Player), "a walker can straddle the rim of the rotated bed");
+        var surface = new SurfaceStep();
+        var rig = new ActorRig(ActorSkin.Player);
+        try {
+            for (int frame = 0; frame < 30; frame++)
+                rig.Show(surface.Stand(world, new Pose(), world.Player, -bed.Rotation, 1 / 60f), null, false);
+            var left = rig.BootSole(true);
+            var right = rig.BootSole(false);
+            float earth = surface.Height + Math.Min(left.Toe.Y, left.Heel.Y);
+            float straw = surface.Height + Math.Min(right.Toe.Y, right.Heel.Y);
+            Require(Math.Abs(earth) < .02f && Math.Abs(straw - StrawBed.Top) < .02f,
+                $"each boot must stand on the surface beneath it at the bed rim: earth {earth:F3} m, straw {straw:F3} m");
+        } finally { rig.Root.Free(); }
     }
 
     private static void CheckTakingApartAFreshBedGivesBackExactlyItsCost(GameData data) {
@@ -289,9 +309,9 @@ public static class StrawBedChecks {
                 var left = Palm(rig, true); var right = Palm(rig, false); var elbow = Elbow(rig);
                 if (down >= StrawBedView.HandOn) RequireHandPlanted(left, palm, "leading", down);
                 if (down is >= StrawBedView.SecondHandOn and <= StrawBedView.SecondHandOff) RequireHandPlanted(right, secondPalm, "trailing", down);
-                if (down > StrawBedView.SecondHandOff) Require(right.Y >= StrawBedModel.Top,
+                if (down > StrawBedView.SecondHandOff) Require(right.Y >= StrawBed.Top,
                     $"the relaxed hand should stay above the straw at {down:F3}, got {right}");
-                if (down >= StrawBedView.ForearmOn) Require(elbow.Y - StrawBedModel.Top is > .03f and < .057f,
+                if (down >= StrawBedView.ForearmOn) Require(elbow.Y - StrawBed.Top is > .03f and < .057f,
                     $"the forearm should bear weight while the shoulder descends at {down:F3}, elbow is at {elbow}");
                 if (down is >= StrawBedView.ForearmOn and <= StrawBedView.SecondHandOff) Require(elbow.DistanceTo(brace) < .05f,
                     $"the elbow should stay by its support point until the shoulder settles, moved {elbow.DistanceTo(brace):F3} m at {down:F3}");

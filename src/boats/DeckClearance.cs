@@ -8,8 +8,8 @@ internal static class DeckClearance {
     // Roundoff at a touching rail is not a scrape. Each substep checks every deck piece separately.
     private const float Contact = .0001f, MaxTravel = .07f;
 
-    internal static bool Allows(Thing pier, Vector2 at, float heading, Vector2 next, Vector2 forward) {
-        var bounds = PierSite.DeckBounds.Grow(BoatHullPlan.Reach + MaxTravel);
+    internal static bool Allows(Thing pier, Vector2 at, float heading, Vector2 next, Vector2 forward, bool onOwnSlip = false) {
+        var bounds = PierSite.BoatObstacleBounds.Grow(BoatHullPlan.Reach + MaxTravel);
         at = (at - pier.Pos).Rotated(-pier.Rotation);
         next = (next - pier.Pos).Rotated(-pier.Rotation);
         if (!bounds.HasPoint(at) && !bounds.HasPoint(next)) return true;
@@ -17,7 +17,11 @@ internal static class DeckClearance {
         float turn = Mathf.AngleDifference(heading, forward.Angle() - pier.Rotation);
         int steps = Math.Max(1, Mathf.CeilToInt((at.DistanceTo(next) + Mathf.Abs(turn) * BoatHullPlan.Reach) / MaxTravel));
         Span<Vector2> hull = stackalloc Vector2[BoatHullPlan.Corners.Length];
-        Span<float> previous = stackalloc float[PierSite.DeckParts.Length];
+        var parts = PierSite.BoatObstacles;
+        // A built hull starts above its own cradle. Only that initial outward leg may run over the cradle timbers.
+        if (onOwnSlip && at.Y < PierSite.SlipFoot + BoatHullPlan.Reach && next.Y >= at.Y)
+            parts = parts[..PierSite.SlipObstacleStart];
+        Span<float> previous = stackalloc float[parts.Length];
         for (int step = 0; step <= steps; step++) {
             float phase = (float)step / steps;
             var center = at.Lerp(next, phase);
@@ -27,7 +31,6 @@ internal static class DeckClearance {
             for (int i = 0; i < hull.Length; i++) hull[i] = center + along * corners[i].X + side * corners[i].Y;
             var hullBounds = new Rect2(hull[0], Vector2.Zero);
             foreach (var point in hull[1..]) hullBounds = hullBounds.Expand(point);
-            var parts = PierSite.DeckParts;
             for (int i = 0; i < parts.Length; i++) {
                 float depth = hullBounds.Intersects(parts[i]) ? Penetration(hull, parts[i], hullBounds) : 0;
                 if (step > 0 && depth > previous[i] + Contact) return false;

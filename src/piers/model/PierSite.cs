@@ -62,12 +62,49 @@ public static class PierSite {
     private static readonly Rect2 Stairs = new(Shed.X - StairWidth / 2, StairCenter(StairCount - 1) - StairDepth / 2,
         StairWidth, StairCenter(0) - StairCenter(StairCount - 1) + StairDepth);
 
-    private static readonly Rect2[] deckParts = [MainDeck, WestApron, Finger, Stairs];
-    internal static System.ReadOnlySpan<Rect2> DeckParts => deckParts;
-    internal static readonly Rect2 DeckBounds = MainDeck.Merge(WestApron).Merge(Finger).Merge(Stairs);
+    internal const float SlipStart = 1.51f, SlipCrest = 4.49f, SlipFoot = 5.85f, SlipRailWidth = .085f;
+    internal const float SlipRailCrestRise = .034f, SlipRailFootHeight = -.095f;
+    internal const float SlipTieWidth = 1.52f, SlipTieDepth = .135f;
+    private static readonly float[] slipRailX = [-2.86f, -2.14f], slipTieZ = [1.78f, 3.1f, 4.25f, 4.96f, 5.45f, 5.78f];
+    internal static System.ReadOnlySpan<float> SlipRailX => slipRailX;
+    internal static System.ReadOnlySpan<float> SlipTieZ => slipTieZ;
 
-    internal static bool OverlapsDeck(Rect2 area) => area.Intersects(MainDeck) || area.Intersects(WestApron) ||
-        area.Intersects(Finger) || area.Intersects(Stairs);
+    private static readonly Rect2[] rubRails = [
+        Centered(new(1.215f, 3.8f), new(.09f, 10.31f)),
+        Centered(new(-.23f, 8.985f), new(2.90f, .09f))
+    ];
+    internal static System.ReadOnlySpan<Rect2> RubRails => rubRails;
+    // Rub rails and the cradle are boat obstacles, not walking surfaces or sand footprints.
+    private static readonly Rect2[] deckObstacles = [MainDeck, WestApron, Finger, Stairs, .. rubRails];
+    private static readonly Rect2[] boatObstacles = BoatObstacleParts();
+    internal static System.ReadOnlySpan<Rect2> BoatObstacles => boatObstacles;
+    internal static int SlipObstacleStart => deckObstacles.Length;
+    internal static readonly Rect2 BoatObstacleBounds = ObstacleBounds();
+
+    private static Rect2 Centered(Vector2 center, Vector2 size) => new(center - size / 2, size);
+
+    private static Rect2[] BoatObstacleParts() {
+        var parts = new Rect2[deckObstacles.Length + slipRailX.Length + slipTieZ.Length];
+        deckObstacles.CopyTo(parts, 0);
+        int i = deckObstacles.Length;
+        // The sloped rail's square end projects slightly beyond its centerline where it meets the water.
+        var slope = new Vector2(SlipFoot - SlipCrest, DeckHeight + SlipRailCrestRise - SlipRailFootHeight).Normalized();
+        float toe = SlipFoot + SlipRailWidth / 2 * slope.Y;
+        foreach (float x in slipRailX) parts[i++] = new Rect2(x - SlipRailWidth / 2, SlipStart, SlipRailWidth, toe - SlipStart);
+        foreach (float z in slipTieZ) parts[i++] = Centered(new(Shed.X, z), new(SlipTieWidth, SlipTieDepth));
+        return parts;
+    }
+
+    private static Rect2 ObstacleBounds() {
+        var bounds = MainDeck;
+        foreach (var part in boatObstacles) bounds = bounds.Merge(part);
+        return bounds;
+    }
+
+    internal static bool OverlapsBoatObstacles(Rect2 area) {
+        foreach (var part in boatObstacles) if (area.Intersects(part)) return true;
+        return false;
+    }
 
     internal static bool CoversTile(Thing pier, Vector2 at) {
         return Touches(pier, at, Stairs) || Touches(pier, at, MainDeck) || Touches(pier, at, WestApron) || Touches(pier, at, Finger);

@@ -11,9 +11,9 @@ internal sealed class StrawBedView {
     private const float RigHips = FallBackView.FallHips;
     internal const float HandOn = .43f, ForearmOn = .72f, SecondHandOn = .79f, SecondHandOff = .89f, BothBootsOnUntil = .57f;
     private const float BootHalfWidth = .059f, ElbowRadius = .043f;
-    private static readonly Vector3 Handhold = new(.275f, StrawBedModel.Top + .009f, -.255f);
-    private static readonly Vector3 SecondHandhold = new(.20f, StrawBedModel.Top + .01f, -.15f);
-    private static readonly Vector3 RestingHand = new(.16f, StrawBedModel.Top + .03f, -.36f);
+    private static readonly Vector3 Handhold = new(.275f, StrawBed.Top + .009f, -.255f);
+    private static readonly Vector3 SecondHandhold = new(.20f, StrawBed.Top + .01f, -.15f);
+    private static readonly Vector3 RestingHand = new(.16f, StrawBed.Top + .03f, -.36f);
     private static readonly Transform3D TorchStand = new(new Basis(Vector3.Right, -Mathf.Pi / 2), new Vector3(-.51f, .14f, -.2f));
     private static readonly Basis SideBoot = new Basis(Vector3.Right, -Mathf.Pi / 2) * new Basis(Vector3.Up, Mathf.DegToRad(84));
 
@@ -65,7 +65,7 @@ internal sealed class StrawBedView {
         var a = Keys[next - 1]; var b = Keys[next];
         var before = Keys[Math.Max(0, next - 2)]; var after = Keys[Math.Min(Keys.Length - 1, next + 1)];
         float h = b.At - a.At, t = (u - a.At) / h;
-        var hips = new Vector3(Curve(k => k.Hips.X), StrawBedModel.Top + Curve(k => k.Hips.Y), Curve(k => k.Hips.Z));
+        var hips = new Vector3(Curve(k => k.Hips.X), StrawBed.Top + Curve(k => k.Hips.Y), Curve(k => k.Hips.Z));
         float recline = Curve(k => k.Recline), turn = Curve(k => k.Turn);
         var tilt = new Basis(Vector3.Right, Mathf.DegToRad(recline)) * new Basis(Vector3.Up, Mathf.DegToRad(turn));
         var bedFrame = new Transform3D(new Basis(Vector3.Up, -bed.Rotation), WorldView.To3(bed.Pos));
@@ -94,7 +94,7 @@ internal sealed class StrawBedView {
             if (weight <= 0) return;
             var grip = toTrunk * (palm - hips);
             var bend = left ? new Vector3(.7f, -.18f, -1) : new Vector3(.7f, 0, .7f);
-            ArmReach.ElbowSupport? floor = left ? new(toTrunk * Vector3.Up, StrawBedModel.Top + ElbowRadius - hips.Y,
+            ArmReach.ElbowSupport? floor = left ? new(toTrunk * Vector3.Up, StrawBed.Top + ElbowRadius - hips.Y,
                 Mathf.SmoothStep(.59f, ForearmOn, u)) : null;
             var (raise, outward, elbow, roll) = ArmReach.ArmTo(grip, left, toTrunk * bend,
                 ActorRig.Palm, forearm: ActorRig.Forearm + ActorRig.HandPadReach, support: floor);
@@ -123,7 +123,7 @@ internal sealed class StrawBedView {
                 + BootHalfWidth * Math.Abs(boot.X.Y);
             float arc = 4 * q * (1 - q);
             var ankle = new Vector3(Mathf.Lerp(left ? ActorAnimation.LegSide : -ActorAnimation.LegSide, restX, toePath),
-                StrawBedModel.Top + bottom + lift * arc * arc + stack * toePath, restZ * toePath);
+                StrawBed.Top + bottom + lift * arc * arc + stack * toePath, restZ * toePath);
             rig.PlaceBoot(left, fromBed * ankle, fromBed.Basis * boot);
         }
     }

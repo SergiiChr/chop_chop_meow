@@ -25,6 +25,7 @@ public static class PierChecks {
         Test(CheckShedMakesThreeBoats, data);
         Test(CheckLaunchWaitsForTheReservedBerthToClear, data);
         Test(CheckLaunchPassesOccupiedDocks, data);
+        Test(CheckSavedLaunchStillReachesTheThirdDock, data);
         Test(CheckBoatWaitsForTrafficOnItsWayIntoDock, data);
     }
 
@@ -382,6 +383,22 @@ public static class PierChecks {
         Require(pier.BoatMarked, "the boat recipe must keep its hard hat when the settlement reloads");
         SupplyHull(world, pier);
         Require(pier.BoatBerth == 0 && world.Piers.BoatBlock(pier) == "All three berths are taken.", "a fourth hull must not start until a berth opens");
+    }
+
+    private static void CheckSavedLaunchStillReachesTheThirdDock(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = PlaceFinishedPier(world);
+        var boat = world.Boats.Launch(pier, 2);
+        // Version 26 placed the last dock slightly closer to shore, making its final approach longer.
+        boat.Boat!.LaunchLeft = new BoatLaunch(new(-.15f, 10.65f)).Seconds;
+        var start = boat.Pos;
+        world.Deserialize(world.Serialize());
+        pier = world.Find(pier.Id)!;
+        boat = world.Find(boat.Id)!;
+        world.Boats.Tick(1 / 60f);
+        Require(boat.Pos.DistanceTo(start) is > 0 and < .08f, "a saved launch should resume smoothly from the slip");
+        world.Boats.Tick(30);
+        Require(world.Boats.Docked(pier, 2) == boat, "the saved boat must reach the third dock at its current position");
     }
 
     private static void CheckLaunchPassesOccupiedDocks(GameData data) {

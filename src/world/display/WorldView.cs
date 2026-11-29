@@ -1104,8 +1104,7 @@ public partial class WorldView : Node3D {
         bool walking = !sleeping && downed == 0 && who.BoatId == 0 && who.PierShed == 0 && door == null;
         if (!walking || worldReplaced) state.Surface = default;
         if (!sleeping) {
-            float bedHeight = door == null && downed == 0 ? BedHeightAt(state.Position) : 0;
-            var pose = tugs.PulledArms(downed > 0 ? state.Pose : StandingPose(rig, state, bedHeight, walking ? World : null, dt), who, ref pull, dt);
+            var pose = tugs.PulledArms(downed > 0 ? state.Pose : StandingPose(rig, state, walking ? World : null, dt), who, ref pull, dt);
             bool torch = who.Torch > 0 && who.RespawnIn <= 0 && (who.TorchLit || who.TorchKindling > 0 || equipped == null);
             if (downed > 0) FallBackView.FallBack(rig, state, pose, downed, torch, who.RespawnIn > 0 ? null : HoldingOff(who.Id));
             else {
@@ -1122,32 +1121,20 @@ public partial class WorldView : Node3D {
 
     private static void Pose(ActorRig rig, ActorState state, string? tool, bool torch = false, DoorShown? door = null,
         float dt = 0, bool barrel = false, string? vessel = null, bool filled = false, World? surface = null) =>
-        ShowStanding(rig, state, StandingPose(rig, state, surface: surface, dt: dt), tool, torch, door, dt, barrel, vessel, filled);
+        ShowStanding(rig, state, StandingPose(rig, state, surface, dt), tool, torch, door, dt, barrel, vessel, filled);
 
     /// <summary>Places the upright rig so the pose can aim at the actor's mark in its own frame.</summary>
-    private static Pose StandingPose(ActorRig rig, ActorState state, float rise = 0, World? surface = null, float dt = 0) {
+    private static Pose StandingPose(ActorRig rig, ActorState state, World? surface, float dt) {
         var pose = state.Pose;
-        if (surface == null) rig.Root.Position = StandsAt(state.Position, rise);
+        if (surface == null) rig.Root.Position = StandsAt(state.Position);
         else {
             pose = state.Surface.Stand(surface, pose, state.Position, state.Yaw, dt);
-            rig.Root.Position = To3(state.Position, state.Surface.Height + rise);
+            rig.Root.Position = To3(state.Position, state.Surface.Height);
         }
         // The body leans about its feet into a turn, and the head looks ahead of it.
         rig.Root.Rotation = new Vector3(0, state.Yaw, state.Turning.Bank);
         state.MarkInRig = state.Mark is Vector3 mark ? rig.Root.Transform.AffineInverse() * mark : null;
         return pose;
-    }
-
-    /// <summary>How far a straw bed under this point lifts a standing player, easing in over its rim.</summary>
-    private float BedHeightAt(Vector2 at) {
-        const float corner = StrawBed.HalfWidth * StrawBed.HalfWidth + StrawBed.HalfLength * StrawBed.HalfLength;
-        foreach (var bed in World.ThingsOf(ThingKind.StrawBed)) {
-            if (at.DistanceSquaredTo(bed.Pos) > corner) continue;
-            var offset = (at - bed.Pos).Rotated(-bed.Rotation).Abs();
-            float inside = Math.Min(StrawBed.HalfWidth - offset.X, StrawBed.HalfLength - offset.Y);
-            if (inside > 0) return StrawBedModel.Top * Mathf.SmoothStep(0, .07f, inside);
-        }
-        return 0;
     }
 
     /// <summary>Draws the actor in its standing pose, settling its feet onto the steps while at a cabin door.</summary>

@@ -89,6 +89,9 @@ public static class Terrain {
     /// its shallows stands a little down, and a floor under the sea, falling from where walking stops; zero everywhere else.</summary>
     public static float BedDepth(Vector2 p) => SandIsland.Bed(p, FloorDepth(p));
 
+    // The lake and coast contain every change in walkable terrain height. Include a full stride past both shores.
+    internal static bool LevelGroundAround(Vector2 p) => Along(p) < CoastLine - 12 && p.DistanceSquaredTo(Lake) > (LakeRadius + 2) * (LakeRadius + 2);
+
     internal static float FloorDepth(Vector2 p) {
         var offset = p - Lake;
         float reach = offset.Length() / Shore(MathF.Atan2(offset.Y, offset.X));

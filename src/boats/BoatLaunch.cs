@@ -39,9 +39,9 @@ internal sealed class BoatLaunch {
     }
 
     internal bool CrossesDeck(Transform2D intoPier) {
-        if (!PierSite.OverlapsDeck(intoPier * bounds)) return false;
+        if (!PierSite.OverlapsBoatObstacles(intoPier * bounds)) return false;
         foreach (var water in hullWater)
-            if (PierSite.OverlapsDeck(intoPier * water)) return true;
+            if (PierSite.OverlapsBoatObstacles(intoPier * water)) return true;
         return false;
     }
 

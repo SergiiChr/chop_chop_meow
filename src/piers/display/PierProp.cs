@@ -100,8 +100,10 @@ internal sealed class PierProp : Prop {
                 new(PierSite.Shed.X, PierSite.StairTop(step) - PierSite.StairThickness / 2, PierSite.StairCenter(step)), Joist);
 
         // Rub rails below the three mooring cleats keep the hulls off the edges of the planks.
-        Box(stage, new(.09f, .28f, 10.31f), V(1.215f, -.095f, 3.8f), Trim);
-        Box(stage, new(2.90f, .28f, .09f), V(-.23f, -.095f, 8.985f), Trim);
+        foreach (var rail in PierSite.RubRails) {
+            var at = rail.GetCenter();
+            Box(stage, new(rail.Size.X, .28f, rail.Size.Y), V(at.X, -.095f, at.Y), Trim);
+        }
         foreach (var cleat in new Vector2[] { new(1.04f, 2.15f), new(1.04f, 6.55f), new(-.15f, 8.84f) }) {
             Box(stage, new(.073f, .13f, .12f), V(cleat.X, .056f, cleat.Y), Fastener);
             Box(stage, new(.11f, .058f, .31f), V(cleat.X, .122f, cleat.Y), Fastener);
@@ -165,15 +167,14 @@ internal sealed class PierProp : Prop {
         Box(canopy, new(.087f, .16f, 4.05f), V(-.80f, 2.49f, 2.92f), Trim, roofSlope);
 
         // The flat cradle turns down at the end of the deck and leads into the water.
-        const float crest = 4.49f, foot = 5.85f;
-        foreach (float x in new[] { -2.86f, -2.14f }) {
-            BoatShape.BeamBetween(slip, V(x, .034f, 1.51f), V(x, .034f, crest), .085f, Joist);
-            BoatShape.BeamBetween(slip, V(x, .034f, crest), new(x, -.095f, foot), .085f, Joist);
+        foreach (float x in PierSite.SlipRailX) {
+            BoatShape.BeamBetween(slip, V(x, PierSite.SlipRailCrestRise, PierSite.SlipStart), V(x, PierSite.SlipRailCrestRise, PierSite.SlipCrest), PierSite.SlipRailWidth, Joist);
+            BoatShape.BeamBetween(slip, V(x, PierSite.SlipRailCrestRise, PierSite.SlipCrest), new(x, PierSite.SlipRailFootHeight, PierSite.SlipFoot), PierSite.SlipRailWidth, Joist);
         }
-        foreach (float z in new[] { 1.78f, 3.1f, 4.25f, 4.96f, 5.45f, 5.78f }) {
-            float down = Mathf.Max(0, (z - crest) / (foot - crest));
+        foreach (float z in PierSite.SlipTieZ) {
+            float down = Mathf.Max(0, (z - PierSite.SlipCrest) / (PierSite.SlipFoot - PierSite.SlipCrest));
             float y = Mathf.Lerp(PierSite.DeckHeight + .018f, -.11f, down);
-            Box(slip, new(1.52f, .096f, .135f), new(-2.5f, y, z), Joist);
+            Box(slip, new(PierSite.SlipTieWidth, .096f, PierSite.SlipTieDepth), new(PierSite.Shed.X, y, z), Joist);
         }
 
         Box(stage, new(.70f, .082f, 1.42f), V(-3.79f, .84f, 3.89f), Wood("bd9a6d"));
