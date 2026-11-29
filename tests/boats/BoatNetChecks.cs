@@ -10,6 +10,8 @@ public partial class Game {
     private NetScene BoatNetScene => new("shared-boat", null, HostRidesWithGuest, GuestRowsWithHost);
 
     private async Task HostRidesWithGuest(PlayerState guest) {
+        // The guest checks its arrival at the clearing before this scene moves it to the dock.
+        await Signaled("guest-ready-to-board");
         var start = Hosted.Player;
         var guestStart = guest.Pos;
         var pier = PlaceFinishedPier(Hosted);
@@ -41,6 +43,7 @@ public partial class Game {
     }
 
     private async Task GuestRowsWithHost() {
+        Signal("guest-ready-to-board");
         await CloseWithEsc();
         await Until(() => world.ThingsOf(ThingKind.Boat).Any(t => world.Player.DistanceTo(t.Pos) < 2.5f), "reaching the boat beside the Pier", 20);
         var pier = world.ThingsOf(ThingKind.Pier).Single();
