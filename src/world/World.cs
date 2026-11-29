@@ -832,7 +832,7 @@ public sealed partial class World {
         ThingKind.Firebug => "catch firebugs",
         _ when t.IsLoose => Phrase("pick up ", Lower(Data.Name(t.Kind))),
         ThingKind.Mine => Mines.Task(t),
-        ThingKind.Pier => t.PierStage == PierStage.Marked ? "prepare the Pier site" : "build the Pier",
+        ThingKind.Pier => "build the Pier",
         _ => Phrase("mine ", t.Kind.Id())
     };
     // Status lines are made of a few phrases, names and small numbers, so each line is built once and reused rather than on every tick.

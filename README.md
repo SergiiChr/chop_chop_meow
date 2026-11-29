@@ -71,7 +71,7 @@ Play accepts Godot arguments after `--`:
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
 | `--showcase --brickwork` | Cut stone bricks beside a brick pile. Add `--panel` for both bench output slots or `--brickwork-worker` for a worker cutting. |
-| `--showcase --pier open` | Show the finished Pier with three boats. Use `dock` to start beside one boat, `marked`, `prepared` or `supplied` for Pier construction, `keel`, `planking` or `launch` to watch the hull take shape, and `row`, `reverse`, `turn` or `passenger` to see the crew afloat. Add `--pier-low-tide` to expose the footings. |
+| `--showcase --pier open` | Show the finished Pier with three boats. Use `dock` to start beside one boat, `marked`, `delivering` or `supplied` for Pier construction, `keel`, `planking` or `launch` to watch the hull take shape, and `row`, `reverse`, `turn` or `passenger` to see the crew afloat. Add `--pier-low-tide` to expose the footings. |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |
 | `--showcase --hide-ui` | Hide the interface, leaving only the world in a screenshot |
 | `--showcase --steel-vessels` | Show a cabin's ladder and roof barrel, standing and stacked barrels, and vessels on the tool rack, with `--zoom`, `--camera-turn` and `--camera-pitch` for a closer look |
@@ -1302,8 +1302,8 @@ With none, a message says the mine is full with no output available.
 
 Mark a Pier for free from the building plans at an open stretch of sea shore.
 The Pier faces out to sea, and you can still collect sand beside and under its steps.
-Prepare the site with a pickaxe, deliver 100 wood planks and 100 stone bricks, then fit the Pier with a hammer.
-Hold right mouse to work with the tool in your backpack, or assign workers to **Build** and **Haul** on the Pier's page.
+The marked site immediately accepts 100 wood planks and 100 stone bricks. Deliver them from your backpack or assign a worker to **Haul**.
+Once both are delivered, hold right mouse with a hammer in your backpack or assign a worker to **Build**.
 
 The finished Pier has a workbench in its shed, a dry dock and three berths.
 Supply the dry dock with 30 wood planks, 10 wood parts and 5 steel parts for one boat with oars.

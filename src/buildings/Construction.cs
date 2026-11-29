@@ -176,7 +176,7 @@ public sealed class Construction(World world) {
         var t = world.Add(kind, p, rotation: rotation); world.ClearGround(t); world.Play("place_building", p);
         if (kind == ThingKind.Campfire) { t.Burn = world.Data.CampfireSeconds; world.Play("start_fire", p); }
         if (kind == ThingKind.Mine) { world.Say($"Marked the {Mines.Name(t)} site. Dig the entrance with a pickaxe, or assign a worker to."); world.Made?.Invoke(world.S.Actor.Id, t.Id); }
-        if (kind == ThingKind.Pier) { world.Say("Marked the Pier site. Prepare it with a pickaxe, or assign a worker to build it."); world.Made?.Invoke(world.S.Actor.Id, t.Id); }
+        if (kind == ThingKind.Pier) { world.Say("Marked the Pier site. Deliver planks and stone bricks, or assign a hauler."); world.Made?.Invoke(world.S.Actor.Id, t.Id); }
         return t;
     }
     /// <summary>

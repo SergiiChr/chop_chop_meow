@@ -76,7 +76,7 @@ public sealed class StrikePoints {
 
     private static Vector3 PierStrike(Thing pier, Vector2 from) {
         var spot = from.MoveToward(PierSite.ConstructionTarget(pier), .85f);
-        return WorldView.To3(spot) + Vector3.Up * (pier.PierStage == PierStage.Supplied ? .48f : 0);
+        return WorldView.To3(spot) + Vector3.Up * .48f;
     }
 
     /// <summary>Where the blow's own swing first meets what it works, or null where the swing passes it by.</summary>

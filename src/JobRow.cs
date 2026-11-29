@@ -56,7 +56,7 @@ public partial class JobRow(UiKit kit, LiveUpdates live, Thing t, JobChoice choi
     /// <summary>What a job does here: the table's words, with a haul's goods and a mine's crew named for the place.</summary>
     private string Hint(JobKind job) => job switch {
         JobKind.Haul when t.Kind == ThingKind.Farm => "Brings seeds and fertilizer, waters wheat with a steel bucket and carries the harvest to storage.",
-        JobKind.Build when t.Kind == ThingKind.Pier => "Prepares the site with a pickaxe and builds the Pier with a hammer, then works on boats in the shed.",
+        JobKind.Build when t.Kind == ThingKind.Pier => "Builds the supplied Pier with a hammer, then works on boats in the shed.",
         JobKind.Build when t.Kind == ThingKind.Mine => "Digs the entrance and fits the frame. Needs a pickaxe, then a hammer.",
         JobKind.Haul when t.Kind == ThingKind.Pier => "Brings materials to the Pier and its dry dock.",
         JobKind.Haul when t.Kind == ThingKind.Mine => "Brings the timber, iron and stone the mine needs.",

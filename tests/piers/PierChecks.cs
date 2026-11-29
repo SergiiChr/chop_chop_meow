@@ -11,7 +11,8 @@ public static class PierChecks {
         Test(CheckPierFitsCurvedShore, data);
         Test(CheckPierLeavesEverySandSquareDiggable, data);
         Test(CheckTheDeckAndStepsMatchTheModel, data);
-        Test(CheckPierUsesMineConstructionProcess, data);
+        Test(CheckMarkedPierTakesMaterialsImmediately, data);
+        Test(CheckPartlySuppliedPierResumesDeliveries, data);
         Test(CheckWorkerBuildsPierAndHaulsForDryDock, data);
         Test(CheckWorkersHandOffTheSameHull, data);
         Test(CheckPlayersTakeTurnsAndKeepHullProgress, data);
@@ -77,15 +78,12 @@ public static class PierChecks {
             "the shovel may not make a planting hole through the deck");
     }
 
-    private static void CheckPierUsesMineConstructionProcess(GameData data) {
+    private static void CheckMarkedPierTakesMaterialsImmediately(GameData data) {
         var world = EmptyWorld(data);
         var pier = MarkPier(world);
         world.Player = PierSite.Approach(pier);
-        world.Gather(pier, world.Piers.StageSeconds);
-        Require(pier.PierStage == PierStage.Marked, "preparing the shore requires a pickaxe");
-        Give(world, "steel_pick", 1);
-        world.Gather(pier, world.Piers.StageSeconds);
-        Require(pier.PierStage == PierStage.Prepared, "preparing the Pier opens its supply stage");
+        Require(world.Piers.Need(pier, "planks") == 100 && world.Piers.Need(pier, "stone_brick") == 100,
+            "a newly marked Pier must immediately request both building materials");
         Give(world, "planks", 110);
         Give(world, "stone_brick", 100);
         Require(world.Piers.Supply(pier, "planks", 110) == 100 && world.Backpack["planks"] == 10, "the Pier must take exactly 100 planks");
@@ -99,11 +97,29 @@ public static class PierChecks {
         Require(pier.PierStage == PierStage.Open, "fitting a supplied Pier opens it");
     }
 
+    private static void CheckPartlySuppliedPierResumesDeliveries(GameData data) {
+        foreach (var stage in new[] { PierStage.Marked, PierStage.Prepared }) {
+            var world = EmptyWorld(data);
+            var pier = MarkPier(world);
+            pier.PierStage = stage;
+            pier.Progress = 7;
+            pier.Inventory.Add("planks", 40);
+            world.Deserialize(world.Serialize());
+            pier = world.Find(pier.Id)!;
+            world.Player = PierSite.Approach(pier);
+            Give(world, "planks", 60);
+            Give(world, "stone_brick", 100);
+            Require(world.Piers.Supply(pier, "planks", 60) == 60 && world.Piers.Supply(pier, "stone_brick", 100) == 100,
+                "the site must credit saved deliveries and take the balance");
+            world.Tick(.05f);
+            Require(pier.PierStage == PierStage.Supplied && pier.Progress == 0, "hammer work must start fresh after the remaining materials arrive");
+        }
+    }
+
     private static void CheckWorkerBuildsPierAndHaulsForDryDock(GameData data) {
         var world = FundedWorld(data);
         var pier = MarkPier(world, 15);
         var rack = TakeEverything(world, world.Add(ThingKind.Toolstation, pier.ToWorld(new Vector2(-1f, -4))));
-        rack.Inventory.Add("steel_pick", 1);
         rack.Inventory.Add("wood_hammer", 1);
         var store = TakeEverything(world, world.Add(ThingKind.Chest, pier.ToWorld(new Vector2(-4, -4))));
         var boatStore = TakeEverything(world, world.Add(ThingKind.Chest, pier.ToWorld(new Vector2(-4, -6))));
@@ -112,7 +128,10 @@ public static class PierChecks {
         foreach (var (item, amount) in data.BoatMaterials)
             Require(boatStore.Inventory.Add(item, amount) == amount, "another chest must hold the boat materials");
         var worker = AddWorker(world, store.Pos);
-        world.Assign(worker, pier);
+        world.SetDuty(worker, pier, JobKind.Haul, true);
+        Work(world, data.DaySeconds, () => pier.PierStage == PierStage.Supplied);
+        Require(pier.PierStage == PierStage.Supplied, $"a hauler alone must supply a newly marked Pier: {worker.Status}");
+        world.SetDuty(worker, pier, JobKind.Build, true);
         Work(world, data.DaySeconds * 4, () => pier.PierStage == PierStage.Open);
         Require(pier.PierStage == PierStage.Open, $"one worker with storage and tools must build the Pier: {pier.PierStage} {worker.Status}");
         Work(world, data.DaySeconds * 2, () => world.Boats.Docked(pier, 0) != null);

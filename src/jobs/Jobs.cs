@@ -101,7 +101,7 @@ public sealed partial class World {
         new(JobKind.BlowGlass, "Glass blower", "Works the glass blowing pipe at the front of the furnace while another person pumps the bellows.", true, true, [], static (world, w, _, place, dt) => world.glassBlowing.Blow(w, place!, dt)),
         new(JobKind.Pump, "Pump", "Works the handle to keep water flowing.", true, false, [], static (world, w, _, place, dt) => WaterPumps.Work(world, w, place!, dt)),
         new(JobKind.Farm, "Farm", "Harvests the ripe wheat.", true, false, [], static (world, w, _, place, dt) => world.Reap(w, place!, dt)),
-        new(JobKind.Build, "Build", "Prepares and fits a building with a pickaxe and hammer.", true, false, ["pickaxe", "hammer"], static (world, w, _, place, dt) => place!.Kind == ThingKind.Pier ? world.Piers.Build(w, place, dt) : world.Mines.Build(w, place, dt)),
+        new(JobKind.Build, "Build", "Works on construction at the assigned site.", true, false, ["pickaxe", "hammer"], static (world, w, _, place, dt) => place!.Kind == ThingKind.Pier ? world.Piers.Build(w, place, dt) : world.Mines.Build(w, place, dt)),
         new(JobKind.Mine, "Mine", "Mines ore and stone underground with a pickaxe.", true, true, ["pickaxe"], static (world, w, _, place, dt) => world.Mines.Mine(w, place!, dt)),
         new(JobKind.Deliveries, "Manage deliveries", "Fetches fresh prices on request and carries deliveries to storage.", false, true, [], static (world, w, _, place, dt) => world.ManageDeliveries(w, place!, dt)),
         new(JobKind.Fuel, "Tend fire", "Keeps the fire fed with wood from storage.", false, true, [], static (world, w, _, place, dt) => world.TendFire(w, place!, dt)),

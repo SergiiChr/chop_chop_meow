@@ -6,6 +6,30 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
+    private async Task CheckMarkedPierShowsDeliveriesAndWorkerConstruction() {
+        var home = Hosted.Player;
+        var pier = PierSteps.MarkPier(Hosted);
+        Warp(Hosted, PierSite.Approach(pier));
+        await ClickOn(pier);
+        await Until(() => HasLabel(panel, "1 / 2 · Deliver materials") && ShowsChild(panel, "supply_planks") && ShowsChild(panel, "supply_stone_brick"),
+            "opening the marked Pier directly on its two delivery slots", 3);
+        foreach (var (item, amount) in Hosted.Data.PierMaterials) {
+            Give(Hosted, item, amount);
+            Hosted.Piers.Supply(pier, item, amount);
+        }
+        await Until(() => HasLabel(panel, "2 / 2 · Build the Pier"), "the supplied Pier page offering hammer work", 3);
+        var builder = AddWorker(Hosted, PierSite.Approach(pier));
+        builder.Tool = "wood_hammer";
+        Hosted.SetDuty(builder, pier, JobKind.Build, true);
+        await Until(() => pier.Progress > 0 && view.WorkerAnimation(builder.Id) == ActorAction.Hammer,
+            "the worker swinging a hammer while building the Pier", 5);
+        builder.Tool = "";
+        Hosted.Fire(builder);
+        RemoveThings(Hosted, t => t == pier);
+        Warp(Hosted, home);
+        await CloseWithEsc();
+    }
+
     private async Task CheckExitBuildingLeavesTheHullInTheDryDock() {
         var home = Hosted.Player;
         var pier = PlaceFinishedPier(Hosted);

@@ -849,6 +849,7 @@ public partial class Game {
             await RunHeldPlanUIChecks();
             await TestClean(CheckBankCoinsArePickedUpWholeAndPaidInByPuttingDown);
             await RunMineUIChecks();
+            await TestClean(CheckMarkedPierShowsDeliveriesAndWorkerConstruction);
             await TestClean(CheckExitBuildingLeavesTheHullInTheDryDock);
             await RunHudUIChecks();
             await RunFoodEffectUIChecks();

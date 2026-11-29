@@ -13,15 +13,13 @@ public partial class PierPanel(PageTools tools, Thing subject) : ThingPage(tools
     }
 
     private void Construction() {
-        string stage = thing.PierStage switch {
-            PierStage.Marked => "1 / 3 · Prepare the shore",
-            PierStage.Prepared => "2 / 3 · Deliver materials",
-            _ => "3 / 3 · Build the Pier"
-        };
-        AddLabel(stage, 16);
-        if (thing.PierStage == PierStage.Prepared) { Supplies(world.Data.PierMaterials); return; }
-        string tool = thing.PierStage == PierStage.Marked ? "pickaxe" : "hammer";
-        Dynamic(text => text.Append("Hold right mouse with a ").Append(tool).Append(", or assign a worker · ")
+        if (thing.PierStage < PierStage.Supplied) {
+            AddLabel("1 / 2 · Deliver materials", 16);
+            Supplies(world.Data.PierMaterials);
+            return;
+        }
+        AddLabel("2 / 2 · Build the Pier", 16);
+        Dynamic(text => text.Append("Hold right mouse with a hammer, or assign a worker · ")
             .Append((int)(100 * thing.Progress / world.Piers.StageSeconds)).Append("% done"), 14, Style.Beige);
     }
 

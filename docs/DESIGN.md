@@ -1912,7 +1912,7 @@ A miner then carries a load of it to the nearest place that takes it (`Mines.Min
 
 The Pier plan is free to mark and snaps to the low-tide sea shore, facing the local curve's outward direction.
 Both the bank approach and nearby water must be open.
-The Pier follows the mine's construction process: prepare the shore with a pickaxe, supply planks and stone bricks, then fit the Pier with a hammer.
+Marking the Pier opens deliveries immediately. Once the site has 100 wood planks and 100 stone bricks, a builder can start hammering the Pier together.
 Worker Build and Haul jobs and the player's held right mouse use the same stages and inventory.
 A finished Pier's deck joins the world walk search. The ramp and berth access leave the sea below unwalkable.
 A shovel can still collect the original beach squares even where the steps overlap them.

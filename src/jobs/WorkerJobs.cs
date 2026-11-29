@@ -73,6 +73,10 @@ public sealed partial class World {
         foreach (var d in w.Duties) {
             if (d.Job == JobKind.Haul && Find(d.Thing)?.Kind is ThingKind.Hut or ThingKind.Barrel && BarrelHaul.Vessel(w.Tool)) return true;
             if (d.Job == JobKind.Haul && Find(d.Thing)?.Kind == ThingKind.Farm && Bucket.Is(w.Tool)) return true;
+            if (d.Job == JobKind.Build && Find(d.Thing) is { Kind: ThingKind.Pier } pier) {
+                if (pier.PierStage != PierStage.Open && kind == Mines.FittingTool) return true;
+                continue;
+            }
             if (Array.IndexOf(Def(d.Job).Tools, kind) >= 0) return true;
             // A woodcutter's job covers trees and stumps, so the spot it is on now counts as well as the kind it was given.
             if (d.Job == JobKind.Gather && (Uses(d.Kind) || Uses(Find(d.Thing)?.Kind))) return true;

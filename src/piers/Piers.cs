@@ -69,7 +69,7 @@ public sealed class Piers(World world) {
     }
 
     internal Dictionary<string, int>? Materials(Thing pier) => pier.PierStage switch {
-        PierStage.Prepared => world.Data.PierMaterials,
+        < PierStage.Supplied => world.Data.PierMaterials,
         PierStage.Open when pier.BoatBerth == 0 => world.Data.BoatMaterials,
         _ => null
     };
@@ -98,23 +98,23 @@ public sealed class Piers(World world) {
     }
 
     internal string? ConstructionBlock(Thing pier) => pier.PierStage switch {
-        PierStage.Marked => world.BestTool(Mines.DiggingTool) == null ? "A pickaxe is required to prepare the Pier site." : null,
-        PierStage.Prepared => "Deliver the Pier materials first.",
+        < PierStage.Supplied => "Deliver the Pier materials first.",
         PierStage.Supplied => world.BestTool(Mines.FittingTool) == null ? "A hammer is required to build the Pier." : null,
         _ => "The Pier is open. Build boats in the shed."
     };
 
     internal void Construct(Thing pier, float dt) {
-        if (pier.PierStage is not (PierStage.Marked or PierStage.Supplied)) return;
+        if (pier.PierStage != PierStage.Supplied) return;
         pier.Progress += dt;
         if (pier.Progress < StageSeconds) return;
-        pier.PierStage++; pier.Progress = 0; pier.Rounds++;
-        world.Say(pier.PierStage == PierStage.Prepared ? "The Pier site is ready for planks and stone bricks." : "The Pier is open. Bring materials to the dry dock to build a boat.");
+        pier.PierStage = PierStage.Open; pier.Progress = 0; pier.Rounds++;
+        world.Say("The Pier is open. Bring materials to the dry dock to build a boat.");
     }
 
     internal void Tick(Thing pier) {
-        if (pier.PierStage == PierStage.Prepared && pier.Inventory.Spend(world.Data.PierMaterials)) {
+        if (pier.PierStage < PierStage.Supplied && pier.Inventory.Spend(world.Data.PierMaterials)) {
             pier.PierStage = PierStage.Supplied;
+            pier.Progress = 0;
             world.Say("The Pier has its materials. Use a hammer or assign a worker to build it.");
         } else if (pier.PierStage == PierStage.Open && pier.BoatBerth == 0 &&
                 world.Boats.OpenBerth(pier) is >= 0 and int berth && pier.Inventory.Spend(world.Data.BoatMaterials)) {
@@ -170,15 +170,14 @@ public sealed class Piers(World world) {
 
     internal bool Build(Worker worker, Thing pier, float dt) {
         if (pier.PierStage == PierStage.Open) return BuildBoat(worker, pier, dt);
-        if (pier.PierStage == PierStage.Prepared) { worker.Status = Wants(pier); return false; }
-        bool preparing = pier.PierStage == PierStage.Marked;
-        switch (world.Equip(worker, preparing ? Mines.DiggingTool : Mines.FittingTool, pier, dt)) {
+        if (pier.PierStage < PierStage.Supplied) { worker.Status = Wants(pier); return false; }
+        switch (world.Equip(worker, Mines.FittingTool, pier, dt)) {
             case World.Kit.Busy: return true;
             case World.Kit.Lacking: return false;
         }
-        worker.Status = preparing ? "Preparing the Pier site" : "Fitting the Pier";
+        worker.Status = "Building the Pier";
         if (world.Walk(worker, PierSite.Approach(pier), dt, .3f)) {
-            worker.WorkState = preparing ? WorkerWorkState.Digging : WorkerWorkState.Hammering;
+            worker.WorkState = WorkerWorkState.Hammering;
             Construct(pier, dt);
         }
         return true;

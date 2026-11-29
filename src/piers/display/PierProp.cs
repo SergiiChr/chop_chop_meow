@@ -208,9 +208,9 @@ internal sealed class PierProp : Prop {
         if (shown != stage || planHeight != buildShare) {
             shown = stage; planHeight = buildShare;
             survey.Visible = stage != PierStage.Open;
-            planFooting.Visible = stage == PierStage.Marked || stage == PierStage.Prepared;
-            foundations.Visible = stage != PierStage.Marked || buildShare > 0;
-            foundations.Scale = new Vector3(1, stage == PierStage.Marked ? Mathf.Max(.05f, buildShare) : 1, 1);
+            planFooting.Visible = stage < PierStage.Supplied;
+            foundations.Visible = stage == PierStage.Open || stage == PierStage.Supplied && buildShare > 0;
+            foundations.Scale = new Vector3(1, stage == PierStage.Supplied ? Mathf.Clamp(buildShare / .16f, .05f, 1) : 1, 1);
             deck.Visible = stage == PierStage.Open || stage == PierStage.Supplied && buildShare >= .16f;
             shed.Visible = stage == PierStage.Open || stage == PierStage.Supplied && buildShare >= .54f;
             roof.Visible = launch.Visible = stage == PierStage.Open || stage == PierStage.Supplied && buildShare >= .84f;
@@ -218,8 +218,8 @@ internal sealed class PierProp : Prop {
         if (stage == PierStage.Open) roof.Visible = !live || pier.BoatBuilder == 0;
         else roof.Visible = stage == PierStage.Supplied && buildShare >= .84f;
         if (stage != PierStage.Open) {
-            planks.Show("planks", stage == PierStage.Supplied ? 10 : pier.Inventory["planks"], data);
-            bricks.Show("stone_brick", stage == PierStage.Supplied ? 10 : pier.Inventory["stone_brick"], data);
+            planks.Show("planks", stage == PierStage.Supplied ? Mathf.CeilToInt(data.PierMaterials["planks"] * (1 - buildShare)) : pier.Inventory["planks"], data);
+            bricks.Show("stone_brick", stage == PierStage.Supplied ? Mathf.CeilToInt(data.PierMaterials["stone_brick"] * (1 - buildShare)) : pier.Inventory["stone_brick"], data);
         }
         bool hasBoat = live && stage == PierStage.Open && pier.BoatBerth != 0;
         work.Visible = hasBoat;

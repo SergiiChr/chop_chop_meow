@@ -98,15 +98,14 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         world.S.Things.RemoveAll(t => t.Pos.DistanceTo(anchor) < 15);
         var pier = world.Add(ThingKind.Pier, anchor, rotation: PierSite.RotationAt(anchor));
         pier.PierStage = scene switch {
-            "marked" => PierStage.Marked,
-            "prepared" => PierStage.Prepared,
+            "marked" or "delivering" or "prepared" => PierStage.Marked,
             "supplied" => PierStage.Supplied,
             _ => PierStage.Open
         };
         world.Player = PierSite.ToWorld(pier, new Vector2(.38f, 2.15f));
         float tideDay = Launch.Has("--pier-low-tide") ? world.Data.MoonCycleDays / 2 : 0;
         world.S.Time = world.Data.DaySeconds * (tideDay + .2f);
-        if (scene == "prepared") {
+        if (scene is "delivering" or "prepared") {
             pier.Inventory.Add("planks", 50);
             pier.Inventory.Add("stone_brick", 50);
         }
