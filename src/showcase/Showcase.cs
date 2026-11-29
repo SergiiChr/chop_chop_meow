@@ -115,16 +115,54 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             pier.BoatBerth = 1;
             pier.BoatStage = scene switch { "keel" => BoatStage.Keel, "planking" => BoatStage.Planking, _ => BoatStage.Launch };
             pier.BoatProgress = Launch.Number("--pier-progress", 0);
-            world.Player = PierSite.Door(pier);
-            world.Piers.StartBoat(pier);
+            if (Launch.Has("--pier-worker")) {
+                var post = world.Add(ThingKind.Signpost, PierSite.Approach(pier) - Terrain.Seaward * 7);
+                world.S.Backpack.Add(Inventory.Coins, 500);
+                var observer = world.Player;
+                world.Player = post.Pos + Vector2.Right;
+                var builder = world.Hire(post, world.Data.HireOffers[1]) ?? throw new InvalidOperationException("No Pier builder.");
+                world.Player = observer;
+                builder.Pos = PierSite.Door(pier);
+                world.Assign(builder, pier);
+            } else {
+                world.Player = PierSite.Door(pier);
+                world.Piers.StartBoat(pier);
+            }
             AimAt(PierSite.ToWorld(pier, PierSite.Shed));
         } else if (pier.PierStage == PierStage.Open) {
-            var boat = world.Boats.Launch(pier, 0);
-            if (scene == "open") {
-                world.Boats.Launch(pier, 1);
-                world.Boats.Launch(pier, 2);
+            var boat = world.Boats.PlaceDocked(pier, 0);
+            if (scene is "board" or "leave" or "handoff") {
+                if (Launch.Has("--pier-shore")) {
+                    boat.Boat!.PierId = 0;
+                    boat.Pos = SandIsland.Centre + Vector2.Down * 6.5f;
+                    boat.Boat.Heading = Mathf.Pi / 2;
+                }
+                if (scene == "handoff") {
+                    boat.Pos = pier.ToWorld(new Vector2(2.85f, 7.25f));
+                    boat.Boat!.Heading = pier.Rotation + 1.11f;
+                    boat.Boat.PierId = 0;
+                }
+                world.Player = world.Boats.LandingPoint(boat) ?? throw new System.InvalidOperationException("The boat review needs a landing.");
+                if (Launch.Has("--pier-passenger")) {
+                    var rower = world.Arrive("Boat rower", 2);
+                    rower.Pos = world.Player;
+                    using (world.ActAs(rower)) world.Boats.Board(boat);
+                    world.Tick(Boats.StepSeconds + .01f);
+                }
+                world.Boats.Board(boat);
+                if (scene == "handoff") {
+                    var passenger = world.Arrive("Boat passenger", 2);
+                    passenger.Pos = world.Player;
+                    using (world.ActAs(passenger)) world.Boats.Board(boat);
+                }
+                if (scene is "leave" or "handoff") { world.Tick(Boats.StepSeconds + .01f); world.Boats.Leave(); }
+                AimAt(boat.Pos.Lerp(world.Me.BoatShore, .45f));
+            } else if (scene == "open") {
+                world.Boats.PlaceDocked(pier, 1);
+                world.Boats.PlaceDocked(pier, 2);
             } else if (scene is "row" or "reverse" or "turn" or "passenger") {
                 world.Boats.Board(boat);
+                world.Tick(Boats.StepSeconds + .01f);
                 boat.Pos = PierSite.ToWorld(pier, new Vector2(7, 7));
                 if (scene == "passenger") {
                     var passenger = world.Arrive("Boat passenger", 2);

@@ -9,7 +9,7 @@ internal static class BoatShape {
     internal const float RowerZ = -.25f, PassengerZ = .75f;
     internal const float Freeboard = .063f;
     internal const float GunwaleX = .635f, OarlockZ = -.61f, OarlockY = .49f;
-    internal static readonly float[] Stations = [Stern, -1.16f, -.7f, -.25f, .22f, .68f, 1.13f, 1.45f, Bow];
+    internal static readonly float[] Stations = [Stern, .. BoatRibs.Stations, Bow];
     private static readonly float[] Beam = [.445f, .55f, .61f, GunwaleX, .63f, .56f, .41f, .23f, .022f];
     private const int Strakes = 4;
     private static ArrayMesh[]? strakes, frames;
@@ -17,7 +17,8 @@ internal static class BoatShape {
     private static Material DarkTimber => Wood("754d2d");
     private static Material HullWood => hullWood ??= Vertex(Surface.Wood, .85f);
     private static Material Hardware => Metal("52606a", .62f, .55f);
-    private static ArrayMesh? trim;
+    private static ArrayMesh? trim, waterMask;
+    private static ShaderMaterial? waterMaskMaterial;
     private static Material? hullWood;
 
     internal static void AddFrame(Node3D root, int index) {
@@ -34,7 +35,7 @@ internal static class BoatShape {
         BeamBetween(root, new(0, -.12f, Stern), new(0, .38f, Stern), .1f, DarkTimber);
     }
 
-    internal static int RibCount => Stations.Length - 2;
+    internal static int RibCount => BoatRibs.Stations.Length;
     internal const int PlankRows = Strakes + 1;
 
     internal static void AddPlankRow(Node3D root, int row) {
@@ -44,6 +45,8 @@ internal static class BoatShape {
 
     internal static void AddFittings(Node3D root) {
         Add(root, trim ??= Rails(), DarkTimber, Vector3.Zero);
+        waterMaskMaterial ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/environment/lake/boat_water_mask.gdshader") };
+        Add(root, waterMask ??= WaterMask(), waterMaskMaterial, Vector3.Zero).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         Box(root, new(1.12f, .067f, .28f), new(0, SeatTop - .0335f, RowerZ), Timber);
         Box(root, new(.99f, .067f, .27f), new(0, SeatTop - .0335f, PassengerZ), Timber);
         foreach (float side in new[] { -1f, 1f }) {
@@ -90,18 +93,27 @@ internal static class BoatShape {
             Stations[station]);
     }
 
+    internal static (Vector3 Left, Vector3 Right) RibGrips(int rib) {
+        var (heel, knee, tip) = RibSide(rib + 1, -1);
+        var near = knee.Lerp(tip, .31f) - Vector3.Back * .027f;
+        var low = heel.Lerp(knee, .68f) + Vector3.Back * .027f;
+        return (near, low);
+    }
+
+    private static (Vector3 Heel, Vector3 Knee, Vector3 Tip) RibSide(int station, float side) => (
+        PlankEdge(station, 0, side) * new Vector3(.86f, 1, 1) + Vector3.Up * .036f,
+        PlankEdge(station, 2, side) * new Vector3(.86f, 1, 1),
+        PlankEdge(station, Strakes, side) * new Vector3(.90f, 1, 1));
+
     private static ArrayMesh Frame(int i) {
         var mesh = Begin();
-        var a = PlankEdge(i, 0, -1) * new Vector3(.86f, 1, 1) + Vector3.Up * .036f;
-        var b = PlankEdge(i, 0, 1) * new Vector3(.86f, 1, 1) + Vector3.Up * .036f;
-        SolidBeam(mesh, a, b, .058f);
-        foreach (float side in new[] { -1f, 1f }) {
-            var heel = side < 0 ? a : b;
-            var knee = PlankEdge(i, 2, side) with { Z = heel.Z };
-            knee = knee * new Vector3(.86f, 1, 1);
-            SolidBeam(mesh, heel, knee, .058f);
-            SolidBeam(mesh, knee, PlankEdge(i, Strakes, side) * new Vector3(.90f, 1, 1), .058f);
-        }
+        var (leftHeel, leftKnee, leftTip) = RibSide(i, -1);
+        var (rightHeel, rightKnee, rightTip) = RibSide(i, 1);
+        SolidBeam(mesh, leftHeel, rightHeel, .058f);
+        SolidBeam(mesh, leftHeel, leftKnee, .058f);
+        SolidBeam(mesh, leftKnee, leftTip, .058f);
+        SolidBeam(mesh, rightHeel, rightKnee, .058f);
+        SolidBeam(mesh, rightKnee, rightTip, .058f);
         return mesh.Commit();
     }
 
@@ -144,6 +156,15 @@ internal static class BoatShape {
             Face(mesh, a, b, c, d, cap, outside[row]);
             Face(mesh, a - cap * .03f, b - cap * .03f, c - cap * .03f, d - cap * .03f, -cap, inside[row]);
         }
+        return mesh.Commit();
+    }
+
+    /// <summary>The opening follows the top plank from stern to bow and moves with the hull.</summary>
+    private static ArrayMesh WaterMask() {
+        var mesh = Begin();
+        for (int i = 0; i < Stations.Length - 1; i++)
+            Face(mesh, PlankEdge(i, Strakes, -1), PlankEdge(i, Strakes, 1),
+                PlankEdge(i + 1, Strakes, 1), PlankEdge(i + 1, Strakes, -1), Vector3.Up, "ffffff");
         return mesh.Commit();
     }
 

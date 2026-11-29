@@ -133,7 +133,7 @@ public sealed class PlayerControl {
     /// <summary>Moves the player for this frame from held keys and buttons, and carries on what a click started; <paramref name="overPanel"/> tells that the mouse is on the interface.</summary>
     public void Update(float dt, bool overPanel) {
         if (world.Me.BoatId != 0) {
-            var keys = !kit.Paused && !panel.Map.Visible && world.Me.BoatSeat == 0 ? MovementKeys() : Vector2.Zero;
+            var keys = !kit.Paused && !panel.Map.Visible && world.Me.BoatSeat == 0 && world.Me.BoatStep == BoatStep.None ? MovementKeys() : Vector2.Zero;
             (int Boat, int Thrust, int Helm) input = (world.Me.BoatId, -(int)keys.Y, (int)keys.X);
             if (input != rowing) world.Boats.Row(input.Thrust, input.Helm);
             rowing = input;

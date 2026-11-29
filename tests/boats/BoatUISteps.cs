@@ -11,7 +11,8 @@ public partial class Game {
         await Click(view.Screen(bow, .28f));
         await Until(() => FindButton(panel, "Board boat") != null, "clicking the hull opening its boarding control");
         await Click(FindButton(panel, "Board boat")!);
-        await Until(() => world.Me.BoatId == boat.Id, "this player boarding the selected boat");
+        await Until(() => world.Me.BoatId == boat.Id && world.Me.BoatStep == BoatStep.Boarding, "the server starting this player across the gunwale");
+        await Until(() => world.Me.BoatStep == BoatStep.None, "the server settling this player onto the seat");
         return boat;
     }
 }

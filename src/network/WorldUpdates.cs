@@ -352,7 +352,7 @@ public sealed class WorldUpdates {
         }
         if (boatMotion is Range motion && target is Thing { Boat: { } boat }) {
             // The compact writer leaves zeros out. A hull that slows to a stop must drop the previous update's speed.
-            boat.Heading = boat.Speed = boat.TurnSpeed = 0;
+            boat.Heading = boat.Speed = boat.TurnSpeed = boat.LaunchLeft = 0;
             boat.Helm = boat.Thrust = boat.PierId = boat.Berth = 0;
             var reader = new Utf8JsonReader(Value(now, motion));
             if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return false;

@@ -1301,29 +1301,33 @@ With none, a message says the mine is full with no output available.
 ## Pier
 
 Mark a Pier for free from the building plans at an open stretch of sea shore.
-The Pier faces out to sea, and you can still collect sand beside and under its steps.
+The Pier faces out to sea. Leave enough room beside another Pier for boats to turn around the decks and reach their docks.
+You can still collect sand beside and under the steps.
 The marked site immediately accepts 100 wood planks and 100 stone bricks. Deliver them from your backpack or assign a worker to **Haul**.
 Once both are delivered, hold right mouse on the site with a hammer in your backpack or assign a worker to **Build**. A lone builder needs one workday.
 
 The finished Pier has a workbench in its shed, a dry dock and three berths.
 Supply the dry dock with 30 wood planks, 10 wood parts and 5 steel parts for one boat with oars.
-To make one boat yourself, deliver the materials and choose **Build boat** to walk to the shed.
+To make one boat yourself, deliver the materials and choose **Build** to walk to the shed.
+The dry dock shows the material slots beside a progress bar for the whole boat.
 Click the boat recipe to put the hard hat on it. Assigned haulers then bring materials from storage and a builder makes a boat whenever a berth is free.
 Click the recipe again to take the hat off. A hull already started can be finished, and workers stop bringing supplies for the next one.
 Only one player or worker can work on a hull at a time.
-They fit its keel and ribs, attach its planks, then push it into the water and into its berth.
+They fit the ribs to the keel, hammer on the planks and give the stern a final push. The boat floats off the slip and glides around the Pier into its reserved dock.
+The roof stays on, and your view stays where you entered the shed.
 You cannot walk while you work in the shed. Choose **Exit building** to step out and leave the hull where you got to.
 A different builder can take over without spending the materials again.
 If all three berths are full, move a boat out before starting another hull.
 
 ### Boats and the sand island
 
-Select a berth on the Pier or click a hull and choose **Board boat**. You walk to the boat and climb in.
+Click a filled boat icon under **Docks**, or click a hull and choose **Board boat**. You walk to the boat, step over its side and settle onto the seat before rowing.
+Outline icons show empty docks. Hover over one to see whether it is free, reserved for a hull under construction, or waiting for a boat already on its way.
 The first player takes the oars, and a second can ride on the other seat.
 Hold W to row ahead or S to back up. A and D turn the bow, even while the boat is stationary.
 Let go to coast to a stop. The hull and both seats rise and tip with the sea waves.
 Choose **Get off** alongside a dock or within stepping distance of a shore. A passenger can step ashore while the rower keeps moving.
-When the rower steps off near a free berth, the boat moors there. A passenger still aboard takes the oars.
+When the rower steps off alongside a free berth, the boat stays where they tied it up. A passenger still aboard takes the oars.
 
 A small sand island lies out past the middle of the mainland beach. Row out until it appears, land on the sand
 and board the same boat for the return. A shovel gathers 10 sand from each dry square, as on the mainland.

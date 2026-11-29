@@ -129,13 +129,13 @@ Simulation and data:
 | `src/farms/Farms.cs` | Farm plots, from sowing and watered growth to harvest |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing or ripe |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, its three building stages, supplying it, working it underground and the end goal's working mines |
-| `src/boats/Boats.cs`, `src/boats/model/BoatState.cs` | Shared boat seats, rowing, steering, berth clearance and landing on shore |
+| `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance and landing on shore |
 | `src/boats/display/BoatPanel.cs`, `src/boats/display/BoatProp.cs`, `src/boats/display/BoatModel.cs`, `src/boats/display/BoatShape.cs` | Boarding and landing controls, hull construction, oar strokes and both seated riders |
 | `src/boats/SandIsland.cs`, `src/boats/display/SandIslandView.cs` | Where the sand island rises through the water, where players can walk and how its sand is shaded |
 | `src/piers/Piers.cs`, `src/piers/PierHaul.cs` | Shore placement, Pier construction, material deliveries, and the shared dry dock's shed work and berth reservation |
-| `src/piers/model/PierSite.cs`, `src/piers/model/PierStage.cs`, `src/piers/model/BoatStage.cs` | Pier geometry, building stages and the stages of an unfinished hull |
+| `src/piers/model/PierSite.cs`, `src/piers/model/BoatRibs.cs`, `src/piers/model/PierStage.cs`, `src/piers/model/BoatStage.cs` | Pier geometry, building stages and the stages of an unfinished hull |
 | `src/piers/display/PierProp.cs`, `src/piers/display/PierWorkView.cs` | The timber and masonry Pier, its dry dock and the builder fitting and launching a hull |
-| `src/piers/display/PierPanel.cs` | Pier supply slots, jobs, shed controls, and berths |
+| `src/piers/display/PierPanel.cs` | Pier supply slots, dry-dock progress, jobs, shed controls, and dock icons |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far a mine is built |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
 | `src/resources/Loose.cs` | Loose stones, sticks and the chips a pickaxe knocks off rock |
@@ -1911,7 +1911,7 @@ A miner then carries a load of it to the nearest place that takes it (`Mines.Min
 ### Pier and dry dock
 
 The Pier plan is free to mark and snaps to the low-tide sea shore, facing the local curve's outward direction.
-Both the bank approach and nearby water must be open.
+Both the bank approach and nearby water must be open. A marked site reserves its deck and the water each hull sweeps on its way to the three docks.
 Marking the Pier opens deliveries immediately. Once the site has 100 wood planks and 100 stone bricks, a builder can start hammering the Pier together.
 A player holding right mouse with a hammer and a worker assigned to Build share the same workday of progress.
 A finished Pier's deck joins the world walk search. The ramp and berth access leave the sea below unwalkable.
@@ -1922,16 +1922,25 @@ A new Pier opens with its boat recipe unmarked. A player can deliver supplies by
 Marking the boat recipe with the hard hat lets haulers supply it while a berth is free and lets an assigned builder start the next boat.
 The builder spends a complete set of materials and reserves a berth on starting the hull. Removing the hard hat stops new work and leaves the current hull available to finish.
 The builder goes to the shed door, then works on the keel and ribs, hull planks and launch in order.
+The dry dock puts the material slots beside one `ProcessRow` bar, weighted by the time each step takes.
+Under Docks, filled boat icons board docked boats. Outline icons show unoccupied docks, and tooltips distinguish
+empty docks from ones reserved for a launch.
 `Thing.BoatBuilder` names one active builder. A player stays in `PlayerState.PierShed` until exiting or launching.
 A worker who stops working releases the shed. Neither leaving nor disconnecting resets the hull's stage or progress.
-During launch the builder moves behind the hull along the ramp, then the boat is placed in its reserved berth.
+The shed roof stays in place and the player's camera keeps its position at the entrance while they work.
+During launch the builder pushes against the stern and releases the floating hull at the end of the slip.
+The empty boat glides around the offshore end of the Pier and slows into its reserved dock. The boat waits when another hull crosses its path.
+The dock shows an outline until the boat arrives and can be boarded.
+A dry dock skips courses blocked by a neighboring deck. A hull already reserved for one can launch into another free dock.
 
 ### Rowing and landing
 
 A boat carries two players. Seat zero rows and turns using W/S and A/D. The other player sits on the forward thwart.
-The server handles oar input and moves the hull and both seats together. Boarding, landing and changing seats tell the windows to use their new positions.
-When the rower steps off or disconnects, a passenger takes over. A player returning at sea can rejoin their boat.
-A boat can moor at any finished Pier with a free berth. Another boat occupying the space prevents a launch there.
+The server handles oar input and moves the hull and both seats together.
+Boarding reserves a seat while the player crosses the gunwale. Leaving keeps the seat occupied until the player reaches shore.
+A passenger stepping ashore keeps the rower in control. Returning during a crossing settles the player aboard or ashore. Boarding, landing and changing seats tell the windows to use their new positions.
+As the rower steps ashore, a seated passenger stands, turns and moves to the oars. The passenger can row as soon as the rower lands and also takes over if the rower disconnects. A player returning at sea can rejoin their boat.
+A returning boat moors at its current position and heading when the rower steps ashore within reach of a free berth at a finished Pier. Another boat occupying the space prevents a launch there.
 A boat alongside the island or mainland stays afloat while its crew steps onto the sand.
 
 The sand island rises offshore within the valley's exploration map. Its walking surface, the shape that stops a hull, and the drawn sand share the same shoreline.

@@ -372,10 +372,20 @@ public partial class WorldView : Node3D {
 
     /// <summary>How far below the middle of the screen the player stands, as a share of the screen's height.</summary>
     private const float BelowMiddle = .02f;
+    private Vector2? outsideShed;
 
     /// <summary>Keeps the camera on the player; called before any projection so input sees the current frame.</summary>
     private void SyncCamera() {
-        var followed = World.Me.BoatId != 0 && PropOf(World.Me.BoatId) is BoatProp boat ? boat.Seat(World.Me.BoatSeat) : World.Player;
+        var followed = World.Player;
+        float seated = 1;
+        if (World.Me.BoatId != 0 && PropOf(World.Me.BoatId) is BoatProp) {
+            var feet = playerRig.Root.GlobalPosition;
+            followed = new Vector2(feet.X, feet.Z);
+            if (World.Me.BoatStep != BoatStep.None)
+                seated = Mathf.SmoothStep(.69f, 1, Boats.SeatShare(World.Me, World.Time));
+        }
+        if (World.Me.PierShed == 0) outsideShed = followed;
+        else if (World.Find(World.Me.PierShed) is Thing pier) followed = outsideShed ?? PierSite.Door(pier);
         if (FirstPerson) {
             if (camera.Projection != Camera3D.ProjectionType.Perspective) {
                 SetFirstPersonBackground(true);
@@ -388,6 +398,8 @@ public partial class WorldView : Node3D {
             float floor = World.Me.BoatId != 0
                 ? CoastView.LevelAtTide(World.Beach.Tide) + LakeAppearance.SeaHeight(at) - LakeAppearance.Level - .58f
                 : World.Piers.Height(at) ?? -Terrain.BedDepth(at);
+            if (World.Me.BoatStep != BoatStep.None)
+                floor = playerRig.Root.GlobalPosition.Y - (BoatShape.FloorTop + BoatShape.Freeboard + .58f) * seated;
             firstPerson.Frame(camera, at, floor);
             return;
         }
@@ -759,14 +771,24 @@ public partial class WorldView : Node3D {
     }
 
     private void PoseBoat(BoatProp model, Thing boat, float dt) {
-        bool occupied = false;
-        foreach (var player in World.Players)
-            if (player.BoatId == boat.Id) { occupied = true; break; }
-        model.Sync(boat, dt, World.Time, World.Remote, occupied, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview);
+        PlayerState? rower = null, passenger = null;
+        float time = World.Remote ? model.CrewClock.Follow(World.Time, World.Time, dt) : World.Time;
+        foreach (var player in World.Players) {
+            if (player.BoatId != boat.Id) continue;
+            if (player.BoatSeat == 0) rower = player; else passenger = player;
+        }
+        float oarsOut = rower == null ? 0 : rower.BoatStep == BoatStep.None ||
+            rower.BoatStep == BoatStep.Leaving && passenger?.BoatStep == BoatStep.None ? 1 :
+            Mathf.SmoothStep(.72f, .99f, Boats.SeatShare(rower, time));
+        bool occupied = rower != null || passenger != null;
+        model.Sync(boat, dt, World.Time, World.Remote, occupied, oarsOut, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview);
         if (!occupied) return;
-        foreach (var player in World.Players)
-            if (player.BoatId == boat.Id && RigOf(player.Id) is ActorRig rig && rig.Root.Visible)
-                model.Hull.ShowRider(rig, player.BoatSeat == 0);
+        foreach (var player in World.Players) {
+            if (player.BoatId != boat.Id || RigOf(player.Id) is not ActorRig rig || !rig.Root.Visible) continue;
+            float floor = player.BoatStep == BoatStep.None ? 0 : World.Piers.Height(player.BoatShore) ?? -Terrain.BedDepth(player.BoatShore);
+            float atOars = player.BoatSeat == 0 ? 1 : player.BoatStep == BoatStep.None ? Boats.HandoffShare(rower, time) : player.BoatHandoff;
+            model.Hull.ShowRider(rig, atOars, player, time, floor);
+        }
     }
 
     private void UpdateActors(float dt) {

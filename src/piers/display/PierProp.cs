@@ -18,7 +18,7 @@ internal sealed class PierProp : Prop {
     private readonly Node3D survey, foundations, deck, shed, roof, launch, tools, planFooting;
     private readonly StockPile planks, bricks;
     private readonly BoatModel work;
-    private readonly Node3D layingPlank, fittingRib, mallet;
+    private readonly Node3D layingPlank, mallet;
     internal bool ShowsDeck => deck.Visible;
     internal bool ShowsShed => shed.Visible;
     internal readonly LocalClock Building = new(1);
@@ -43,14 +43,11 @@ internal sealed class PierProp : Prop {
         BuildShed(shed, roof, launch, tools);
         work = new BoatModel();
         Body.AddChild(work);
-        fittingRib = Pivot(Body, Vector3.Zero);
-        BoatShape.BeamBetween(fittingRib, new(-.16f, -.1f, -.20f), new(.19f, .15f, .41f), .075f, Wood("bd8d54"));
         layingPlank = Pivot(Body, Vector3.Zero);
         Box(layingPlank, new(.20f, .038f, 2.25f), Vector3.Zero, Wood("c18b59"));
         mallet = ActorRig.Tool("steel_hammer");
         Body.AddChild(mallet);
         work.Hide();
-        fittingRib.Hide();
         layingPlank.Hide();
         mallet.Hide();
         survey.Hide();
@@ -200,7 +197,6 @@ internal sealed class PierProp : Prop {
     internal void WarmConstruction() {
         survey.Show();
         work.Show();
-        fittingRib.Show();
         layingPlank.Show();
         mallet.Show();
     }
@@ -217,8 +213,6 @@ internal sealed class PierProp : Prop {
             shed.Visible = stage == PierStage.Open || stage == PierStage.Supplied && buildShare >= .54f;
             roof.Visible = launch.Visible = stage == PierStage.Open || stage == PierStage.Supplied && buildShare >= .84f;
         }
-        if (stage == PierStage.Open) roof.Visible = !live || pier.BoatBuilder == 0;
-        else roof.Visible = stage == PierStage.Supplied && buildShare >= .84f;
         if (stage != PierStage.Open) {
             planks.Show("planks", stage == PierStage.Supplied ? Mathf.CeilToInt(data.PierMaterials["planks"] * (1 - buildShare)) : pier.Inventory["planks"], data);
             bricks.Show("stone_brick", stage == PierStage.Supplied ? Mathf.CeilToInt(data.PierMaterials["stone_brick"] * (1 - buildShare)) : pier.Inventory["stone_brick"], data);
@@ -227,7 +221,7 @@ internal sealed class PierProp : Prop {
         work.Visible = hasBoat;
         tools.Visible = !hasBoat || pier.BoatBuilder == 0 || pier.BoatStage != BoatStage.Planking;
         if (!hasBoat || pier.BoatBuilder == 0) {
-            fittingRib.Hide(); layingPlank.Hide(); mallet.Hide();
+            layingPlank.Hide(); mallet.Hide();
         }
         if (!hasBoat) return;
         work.ShowWork(pier.BoatStage, boatShare);
@@ -240,14 +234,20 @@ internal sealed class PierProp : Prop {
         float intoSea = Mathf.SmoothStep(.79f, 1, progress);
         float slope = Mathf.Clamp((CradleHeight - seaLevel) * .48f, .21f, .38f);
         float pitch = slope * Mathf.SmoothStep(.57f, .94f, progress);
-        float y = Mathf.Lerp(CradleHeight, seaLevel + BoatShape.Freeboard, intoSea);
-        return new Transform3D(new Basis(Vector3.Right, pitch), new Vector3(rest.X, y, rest.Z + progress * PierSite.LaunchDistance));
+        var at = PierSite.Shed + Vector2.Down * PierSite.PushDistance(progress);
+        var slip = new Transform3D(new Basis(Vector3.Right, pitch), new Vector3(at.X, CradleHeight, at.Y));
+        if (intoSea == 0) return slip;
+        var afloat = BoatModel.FloatingPose(pier.ToWorld(at), PierSite.Seaward(pier).Angle(), seaLevel, false);
+        afloat.Origin += new Vector3(at.X, 0, at.Y);
+        return slip.InterpolateWith(afloat, intoSea);
     }
 
-    internal void SetHeld(bool rib, bool plank, bool hammer, Transform3D piece, Transform3D tool) {
-        fittingRib.Visible = rib; layingPlank.Visible = plank; mallet.Visible = hammer;
-        if (rib) fittingRib.GlobalTransform = piece;
-        if (plank) layingPlank.GlobalTransform = piece;
-        if (hammer) mallet.GlobalTransform = tool;
+    internal void HoldRib(int rib, Transform3D pose) => work.HoldRib(rib, pose);
+
+    internal void SetPlanking(bool visible, Transform3D piece, Transform3D tool) {
+        layingPlank.Visible = mallet.Visible = visible;
+        if (!visible) return;
+        layingPlank.GlobalTransform = piece;
+        mallet.GlobalTransform = tool;
     }
 }

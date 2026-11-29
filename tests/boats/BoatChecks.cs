@@ -10,6 +10,9 @@ internal static class BoatChecks {
     internal static void Run(GameData data) {
         Test(CheckTwoPlayersRowOutAndLandOnTheIsland, data);
         Test(CheckPassengerStepsOffWhileRowerCastsOff, data);
+        Test(CheckPassengerPassesBesideTheRower, data);
+        Test(CheckAngledBoatTiesUpWhereTheRowerStepsOff, data);
+        Test(CheckInterruptedStepsResolveAtTheBoatOrShore, data);
         Test(CheckDockSpaceAndSharedBoatAfterRejoining, data);
         Test(CheckCoastalHeadlandStopsTheHull, data);
         Test(CheckRowingAndTurningAllocateNothing, data);
@@ -18,7 +21,7 @@ internal static class BoatChecks {
     private static void CheckTwoPlayersRowOutAndLandOnTheIsland(GameData data) {
         var world = EmptyWorld(data);
         var pier = PlaceFinishedPier(world);
-        var boat = world.Boats.Launch(pier, 2);
+        var boat = world.Boats.PlaceDocked(pier, 2);
         var host = world.Me;
         world.Player = pier.ToWorld(new Vector2(-.15f, 8.9f));
         Require(!world.Sees(SandIsland.Centre) && world.Boats.Board(boat), "the island should be beyond sight of the dock where the rower boards");
@@ -28,21 +31,29 @@ internal static class BoatChecks {
         world.As(passenger, () => world.Boats.Row(1, 1));
         Require(boat.Boat!.Thrust == 0 && boat.Boat.Helm == 0, "only the rower should steer the boat");
         var start = boat.Pos;
+        world.Tick(Boats.StepSeconds + .01f);
         world.Boats.Row(-1, 0); world.Tick(.15f);
         Require(boat.Pos.DistanceTo(start) > .005f, "backing water should reverse the boat");
         RowToward(world, boat, SandIsland.Centre);
         Require(world.Sees(SandIsland.Centre) && boat.Pos.DistanceTo(SandIsland.Centre) <= 8, "rowing should carry the boat across open water to the island");
         Require(host.Pos.IsEqualApprox(Boats.SeatPoint(boat, 0)) && passenger.Pos.IsEqualApprox(Boats.SeatPoint(boat, 1)), "both players must travel in their own seats");
-        Require(world.Boats.Leave() && SandIsland.Dry(host.Pos) && passenger.BoatSeat == 0, "the rower should step onto the island and leave the passenger at the oars");
-        Require(world.As(passenger, () => world.Boats.Leave()) && world.Boats.Board(boat), "both should be able to get out and reboard from the sand");
+        Require(world.Boats.Leave(), "the rower should start stepping onto the island");
+        world.Tick(Boats.StepSeconds + .01f);
+        Require(SandIsland.Dry(host.Pos) && passenger.BoatSeat == 0, "the rower should reach the island and leave the passenger at the oars");
+        Require(world.As(passenger, () => world.Boats.Leave()), "the second rider must be able to leave from the island");
+        world.Tick(Boats.StepSeconds + .01f);
+        Require(world.Boats.Board(boat), "the first player must be able to reboard from the sand");
+        world.Tick(Boats.StepSeconds + .01f);
         RowToward(world, boat, world.Boats.DockPoint(pier, 2));
-        Require(world.Boats.Leave() && world.Boats.Docked(pier, 2) == boat && world.CanStand(host.Pos), "the voyage should end with the boat moored and the player on the dock");
+        Require(world.Boats.Leave(), "the returning rower must be able to step onto the dock");
+        world.Tick(Boats.StepSeconds + .01f);
+        Require(world.Boats.Docked(pier, 2) == boat && world.CanStand(host.Pos), "the voyage should end with the boat moored and the player on the dock");
     }
 
     private static void CheckPassengerStepsOffWhileRowerCastsOff(GameData data) {
         var world = EmptyWorld(data);
         var pier = PlaceFinishedPier(world);
-        var boat = world.Boats.Launch(pier, 2);
+        var boat = world.Boats.PlaceDocked(pier, 2);
         var dock = pier.ToWorld(new Vector2(-.15f, 8.9f));
         world.Player = dock;
         Give(world, "stone", 2);
@@ -50,24 +61,142 @@ internal static class BoatChecks {
         var passenger = world.Arrive("passenger", 2);
         passenger.Pos = dock;
         Require(world.Boats.Board(boat) && world.As(passenger, () => world.Boats.Board(boat)), "both players must start aboard");
+        Require(world.Player == dock && world.Me.BoatSeat == 0 && passenger.BoatSeat == 1, "boarding must start from the player's feet and reserve the rower's seat");
+        var seat = Boats.SeatPoint(boat, 0);
+        world.Boats.Row(1, 1);
+        Require(boat.Boat!.Thrust == 0 && boat.Boat.PierId == pier.Id, "the rower must reach the oars before casting off");
+        world.Tick(Boats.StepSeconds / 2);
+        Require(world.Player != dock && world.Player != seat && world.Player.DistanceTo(seat) < dock.DistanceTo(seat),
+            "the player must cross the boat side before reaching the seat");
+        world.Tick(Boats.StepSeconds / 2 + .01f);
         world.Boats.Row(1, 0);
         world.Tick(.15f);
-        Require(world.As(passenger, () => world.Boats.Leave()) && world.Piers.Walkable(passenger.Pos),
+        Require(world.As(passenger, () => world.Boats.Leave()) && passenger.BoatStep == BoatStep.Leaving,
             "a passenger can step back onto the Pier as the rower begins to pull away");
         var at = boat.Pos;
+        var rising = passenger.Pos;
         world.Tick(.5f);
+        Require(passenger.Pos != rising && passenger.BoatId == boat.Id, "a moving passenger must still be crossing before landing");
+        world.Tick(Boats.StepSeconds);
+        Require(passenger.BoatId == 0 && world.Piers.Walkable(passenger.Pos), "the passenger must finish on the dock");
         Require(world.CraftTime == 0 && world.CraftRate == 0, "the rower must keep both hands free for the oars");
         Require(boat.Boat!.PierId == 0 && boat.Pos.DistanceTo(at) > .2f, "the rower's held stroke must keep carrying the boat away");
+    }
+
+    private static void CheckPassengerPassesBesideTheRower(GameData data) {
+        var world = EmptyWorld(data);
+        var boat = world.Add(ThingKind.Boat, SandIsland.Centre + Vector2.Down * 6.5f);
+        boat.Boat!.Heading = MathF.PI / 2;
+        var shore = world.Boats.LandingPoint(boat)!.Value;
+        world.Player = shore;
+        Require(world.Boats.Board(boat), "the rower must board from the sand");
+        world.Tick(Boats.StepSeconds + .01f);
+        var passenger = world.Arrive("passenger", 2);
+        passenger.Pos = shore;
+        using var playing = world.ActAs(passenger);
+        Require(world.Boats.Board(boat) && passenger.BoatSeat == 1, "the passenger can board over the stern");
+        void PassRower() {
+            for (int i = 0; i < 75; i++) {
+                world.Tick(1 / 60f);
+                Require(passenger.Pos.DistanceTo(Boats.SeatPoint(boat, 0)) > .43f, "the crossing must pass beside the seated rower");
+            }
+        }
+        PassRower();
+        Require(world.Boats.Leave(), "the passenger can step back past the rower to shore");
+        PassRower();
+        Require(passenger.BoatId == 0 && world.CanStand(passenger.Pos), "the passenger must reach the sand");
+    }
+
+    private static void CheckAngledBoatTiesUpWhereTheRowerStepsOff(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = PlaceFinishedPier(world);
+        var boat = world.Boats.PlaceDocked(pier, 1);
+        world.Vacate();
+        var rower = world.Arrive("rower", 3);
+        rower.Pos = pier.ToWorld(new Vector2(1, 6.55f));
+        var passenger = world.Arrive("passenger", 5);
+        passenger.Pos = rower.Pos;
+        Require(world.Boats.Board(boat) && world.As(passenger, () => world.Boats.Board(boat)), "both players must board");
+        world.Tick(Boats.StepSeconds + .01f);
+        world.Boats.Row(1, 0); world.Boats.Row(0, 0);
+        boat.Pos = pier.ToWorld(new Vector2(4.4f, 6.55f));
+        Require(!world.Boats.Leave(), "a free berth within mooring distance must not bring a distant deck within stepping distance");
+
+        boat.Pos = pier.ToWorld(new Vector2(2.85f, 7.25f));
+        boat.Boat!.Heading = pier.Rotation + 1.11f;
+        world.Tick(.01f);
+        var at = boat.Pos;
+        float heading = boat.Boat.Heading;
+        var landing = world.Boats.LandingPoint(boat)!.Value;
+        var bench = Boats.SeatPoint(boat, 1);
+        var oars = Boats.SeatPoint(boat, 0);
+        Require(world.Boats.Leave() && rower.BoatShore.IsEqualApprox(landing), "the rower must choose a landing beside the actual hull");
+        string saved = world.Serialize();
+        var last = passenger.Pos;
+        bool between = false;
+        for (int frame = 0; frame < 75; frame++) {
+            world.Tick(1 / 60f);
+            Require(boat.Pos.IsEqualApprox(at) && boat.Boat.Heading == heading,
+                $"tying up moved the hull on frame {frame}: {at} to {boat.Pos}, heading {heading:R} to {boat.Boat.Heading:R}");
+            Require(passenger.Pos.DistanceTo(last) < .055f,
+                $"the passenger jumped {last.DistanceTo(passenger.Pos):F3} m on handoff frame {frame}: {last} to {passenger.Pos}");
+            between |= passenger.Pos.DistanceTo(bench) > .25f && passenger.Pos.DistanceTo(oars) > .25f;
+            last = passenger.Pos;
+        }
+        Require(between && world.Boats.Docked(pier, 1) == boat && !world.Boats.BerthClear(pier, 1) && rower.Pos.IsEqualApprox(landing) &&
+            passenger.BoatSeat == 0 && passenger.Pos.IsEqualApprox(oars), "the rower must reach the deck and the passenger must settle at the oars");
+        world.As(passenger, () => world.Boats.Row(1, 0));
+        Require(boat.Boat.Thrust == 1 && boat.Boat.PierId == 0, "the passenger must be able to cast off as soon as the rower has landed");
+
+        foreach (bool passengerFirst in new[] { false, true }) {
+            world.Deserialize(saved);
+            world.Vacate();
+            var first = world.Arrive(passengerFirst ? "passenger" : "rower", 7);
+            var second = world.Arrive(passengerFirst ? "rower" : "passenger", 9);
+            var aboard = passengerFirst ? first : second;
+            var ashore = passengerFirst ? second : first;
+            var tied = world.Find(boat.Id)!;
+            Require(tied.Pos.IsEqualApprox(at) && tied.Boat!.Heading == heading && tied.Boat.PierId == pier.Id && tied.Boat.Berth == 1 &&
+                aboard.BoatId == tied.Id && aboard.BoatSeat == 0 && aboard.Pos.IsEqualApprox(oars) && ashore.BoatId == 0 && ashore.Pos.IsEqualApprox(landing),
+                "loading during the step must preserve the angled berth, landing, and helm whichever rider returns first");
+        }
+    }
+
+    private static void CheckInterruptedStepsResolveAtTheBoatOrShore(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = PlaceFinishedPier(world);
+        var boat = world.Boats.PlaceDocked(pier, 0);
+        world.Vacate();
+        var rider = world.Arrive("rider", 3);
+        world.Player = pier.ToWorld(new Vector2(1, 2.15f));
+        Require(world.Boats.Board(boat), "the player must start boarding from the dock");
+        world.Tick(.3f);
+        world.Depart(rider.Id);
+        rider = world.Arrive("rider", 5);
+        Require(rider.BoatStep == BoatStep.None && rider.Pos.IsEqualApprox(Boats.SeatPoint(boat, 0)),
+            "returning while boarding must put the rider safely in their reserved seat");
+        world.Boats.Row(1, 0);
+        world.Tick(.12f);
+        Require(boat.Boat!.PierId == 0 && world.Boats.Leave(), "the rower must be able to step back to the dock after casting off");
+        var shore = rider.BoatShore;
+        world.Tick(.3f);
+        world.Deserialize(world.Serialize());
+        world.Vacate();
+        rider = world.Arrive("rider", 7);
+        Require(rider.BoatStep == BoatStep.None && rider.BoatId == 0 && rider.Pos.IsEqualApprox(shore) &&
+            world.CanStand(rider.Pos) && world.Find(boat.Id)!.Boat!.PierId == pier.Id,
+            "loading an interrupted landing must return the player to the chosen dock and moor the boat");
     }
 
     private static void CheckDockSpaceAndSharedBoatAfterRejoining(GameData data) {
         var world = EmptyWorld(data);
         var pier = PlaceFinishedPier(world);
-        var boat = world.Boats.Launch(pier, 0);
-        world.Boats.Launch(pier, 1); world.Boats.Launch(pier, 2);
+        var boat = world.Boats.PlaceDocked(pier, 0);
+        world.Boats.PlaceDocked(pier, 1); world.Boats.PlaceDocked(pier, 2);
         Require(world.Boats.OpenBerth(pier) < 0, "three docked boats should fill the Pier");
         world.Player = pier.ToWorld(new Vector2(1, 2.15f));
         Require(world.Boats.Board(boat), "a player on the dock should board");
+        world.Tick(Boats.StepSeconds + .01f);
         world.Boats.Row(1, 0); world.Tick(.2f);
         Require(world.Boats.OpenBerth(pier) < 0, "casting off should not free a berth while its hull still lies in it");
         world.Boats.Row(-1, 0);
@@ -89,9 +218,10 @@ internal static class BoatChecks {
     private static void CheckCoastalHeadlandStopsTheHull(GameData data) {
         var world = EmptyWorld(data);
         var pier = PlaceFinishedPier(world);
-        var boat = world.Boats.Launch(pier, 2);
+        var boat = world.Boats.PlaceDocked(pier, 2);
         world.Player = pier.ToWorld(new Vector2(-.15f, 8.9f));
         Require(world.Boats.Board(boat), "the helmsman starts aboard");
+        world.Tick(Boats.StepSeconds + .01f);
         boat.Pos = Terrain.Point(264, 64);
         boat.Boat!.Heading = (-Terrain.Seaward).Angle();
         world.Boats.Row(1, 0);
@@ -105,9 +235,10 @@ internal static class BoatChecks {
     private static void CheckRowingAndTurningAllocateNothing(GameData data) {
         var world = EmptyWorld(data);
         var pier = PlaceFinishedPier(world);
-        var boat = world.Boats.Launch(pier, 2);
+        var boat = world.Boats.PlaceDocked(pier, 2);
         world.Player = pier.ToWorld(new Vector2(-.15f, 8.9f));
         Require(world.Boats.Board(boat), "the rower must be aboard for the allocation check");
+        world.Tick(Boats.StepSeconds + .01f);
         world.Boats.Row(1, 1);
         AllocationChecks.Check("boat: rowing and turning", () => world.Boats.Tick(1 / 60f));
     }

@@ -876,6 +876,10 @@ public static class ActorAnimation {
     /// <summary>Plants a seated rider's boots ahead of the boat bench on its floor boards.</summary>
     internal static Pose OnBoatSeat(Pose pose) => OnFeet(pose, new Footing(.43f, .45f));
 
+    /// <summary>Places the two boots at different heights as one crosses the gunwale and the other bears the weight.</summary>
+    internal static Pose AcrossBoatSide(Pose pose, Vector2 leading, Vector2 trailing) =>
+        pose.WithLegs(Stood(leading.X, pose.HipHeight - leading.Y), Stood(trailing.X, pose.HipHeight - trailing.Y));
+
     /// <summary>Plants a boat builder's boots beneath the work, one boot a little in front of the other.</summary>
     internal static Pose AtBoatFrame(Pose pose) => OnFeet(pose, new Footing(.09f, -.11f));
 

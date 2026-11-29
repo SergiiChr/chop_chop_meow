@@ -13,10 +13,17 @@ public partial class Game {
         var start = Hosted.Player;
         var guestStart = guest.Pos;
         var pier = PlaceFinishedPier(Hosted);
-        var boat = Hosted.Boats.Launch(pier, 2);
+        var boat = Hosted.Boats.PlaceDocked(pier, 2);
         var landing = pier.ToWorld(new Vector2(-.15f, 8.9f));
         Warp(Hosted, landing); Warp(guest, landing);
-        await Until(() => guest.BoatId == boat.Id, "the guest boarding as rower", 20);
+        bool SeesGuestCross(BoatStep step) {
+            if (world.PlayerById(guest.Id) is not PlayerState copy || copy.BoatStep != step ||
+                view.RigOf(guest.Id) is not ActorRig rig) return false;
+            var foot = rig.Root.GlobalPosition;
+            var at = new Vector2(foot.X, foot.Z);
+            return at.DistanceTo(copy.BoatShore) > .18f && at.DistanceTo(Boats.SeatPoint(boat, 0)) > .18f;
+        }
+        await Until(() => SeesGuestCross(BoatStep.Boarding), "the host seeing the guest step from the dock toward the rower's seat", 20);
         Require(pier.BoatMarked, "the host must receive the guest's boat recipe mark");
         await OpenBoatAndBoard();
         await Until(() => world.Me.BoatSeat == 1 && world.Me.BoatId == boat.Id, "the host sitting in the passenger seat");
@@ -24,6 +31,7 @@ public partial class Game {
         await Until(() => Hosted.Boats.Docked(pier, 2) == null && boat.Pos.DistanceTo(landing) > 4, "rowing carrying both players away from the Pier");
         Require(Hosted.Me.Pos.DistanceTo(boat.Pos) < 1 && guest.Pos.DistanceTo(boat.Pos) < 1, "one boat should carry both players on the server");
         Signal("passenger-saw-coast");
+        await Until(() => SeesGuestCross(BoatStep.Leaving), "the host seeing the guest step ashore", 20);
         await Until(() => guest.BoatId == 0 && Hosted.Me.BoatSeat == 0, "the guest stepping onto the dock and passing over the oars", 20);
         await Click(FindButton(panel, "Get off")!);
         await Until(() => Hosted.Me.BoatId == 0 && Hosted.Boats.Docked(pier, 2) == boat, "the host leaving the boat moored in its berth");
@@ -45,7 +53,8 @@ public partial class Game {
             await Until(() => boat.Pos.DistanceTo(start) > 3, "W rowing the boat outward");
             await Signaled("passenger-saw-coast");
         });
-        await Holding(Key.S, () => Until(() => boat.Pos.DistanceTo(start) < 1.4f, "S backing the hull into the approach to the berth"));
+        await Holding(Key.S, () => Until(() => boat.Pos.DistanceTo(start) < 1.4f && world.Boats.LandingPoint(boat).HasValue,
+            "S backing the hull within stepping distance of the dock"));
         await Click(FindButton(panel, "Get off")!);
         await Until(() => world.Me.BoatId == 0, "the guest returning to the dock");
         await CloseWithEsc();

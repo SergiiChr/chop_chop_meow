@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 
 /// <summary>Builds the Pier and shares the dry dock's unfinished hull between players and workers.</summary>
 public sealed class Piers(World world) {
-    private const string LaunchBlockedText = "Move the boat out of the launch berth.";
+    internal const string LaunchBlockedText = "Clear the slip and the launch dock.";
     private const float PlacementReach = 8, WorkReach = 1.2f;
     private readonly Dictionary<int, (int Key, string Text)> wants = new();
     public float StageSeconds => world.Data.WorkdaySeconds;
@@ -35,7 +35,7 @@ public sealed class Piers(World world) {
     internal string? DismantleBlock(Thing pier) {
         if (pier.BoatBerth != 0) return "Finish the hull in the dry dock first.";
         for (int berth = 0; berth < Boats.Berths; berth++)
-            if (world.Boats.Docked(pier, berth) != null) return "Move the boats out of their berths first.";
+            if (world.Boats.Docked(pier, berth) != null || world.Boats.Arriving(pier, berth)) return "Move the boats out of their berths first.";
         if (pier.PierStage != PierStage.Open) return null;
         foreach (var p in world.S.Players)
             if (PierSite.Height(pier, p.Pos) != null) return "Wait for everyone to step off the Pier.";
@@ -59,7 +59,8 @@ public sealed class Piers(World world) {
             }
         }
         foreach (var t in world.S.Things) {
-            if (t.Kind == ThingKind.Pier && Math.Abs(Terrain.Across(t.Pos - shore)) < 9) return "Leave room between piers.";
+            if (t.Kind == ThingKind.Pier && (Math.Abs(Terrain.Across(t.Pos - shore)) < 9 || Boats.LaunchesOverlap(shore, rotation, t)))
+                return "Leave room between piers for boats to reach their docks.";
             if (!t.TakesGround || World.BuiltOver(t.Kind) || t.IsResource && t.Kind != ThingKind.Tree && t.Remaining <= 0) continue;
             var local = (t.Pos - shore).Rotated(-rotation);
             float room = World.Footprint(t.Kind) + .4f;
@@ -137,7 +138,7 @@ public sealed class Piers(World world) {
     }
 
     public bool LaunchBlocked(Thing pier) => pier.BoatBerth != 0 && pier.BoatStage == BoatStage.Launch &&
-        pier.BoatProgress >= 1 && !world.Boats.BerthClear(pier, pier.BoatBerth - 1);
+        pier.BoatProgress >= 1 && (!world.Boats.SlipClear(pier) || world.Boats.LaunchBerth(pier) < 0);
 
     public string? BoatBlock(Thing pier) {
         if (pier.Kind != ThingKind.Pier || pier.PierStage != PierStage.Open) return "Finish the Pier first.";
@@ -239,10 +240,11 @@ public sealed class Piers(World world) {
         pier.BoatProgress = Math.Min(1, pier.BoatProgress + dt / BoatSeconds(pier.BoatStage));
         if (pier.BoatProgress < 1) return false;
         if (pier.BoatStage != BoatStage.Launch) { pier.BoatStage++; pier.BoatProgress = 0; return false; }
-        if (LaunchBlocked(pier)) return false;
-        world.Boats.Launch(pier, pier.BoatBerth - 1);
+        int berth = world.Boats.LaunchBerth(pier);
+        if (berth < 0 || !world.Boats.SlipClear(pier)) return false;
+        world.Boats.Launch(pier, berth);
         pier.BoatStage = BoatStage.Keel; pier.BoatProgress = 0; pier.BoatBuilder = pier.BoatBerth = 0; pier.Rounds++;
-        world.Say("The boat is in its berth.");
+        world.Say("The boat is afloat and gliding to its dock.");
         return true;
     }
 }

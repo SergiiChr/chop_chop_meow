@@ -2,76 +2,112 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Draws the builder setting a rib in place, fitting planks and walking the finished hull down its slip.</summary>
+/// <summary>Places the boat builder's hands on the rib, plank, hammer or stern as the work moves through the shed.</summary>
 internal static class PierWorkView {
+    internal readonly record struct WorkPose(Transform3D Root, Pose Body, Vector3 Left, Vector3 Right,
+        Transform3D Piece, Basis Hammer, int HeldRib, float Strike, Vector3? LeftBoot = null, Vector3? RightBoot = null);
+
     internal static void Show(PierProp model, Thing pier, ActorRig rig, float progress, float seaLevel) {
-        float seconds = progress * Piers.BoatSeconds(pier.BoatStage);
         var frame = model.Body.GlobalTransform;
+        var work = At(pier, progress, seaLevel);
+        rig.Root.GlobalTransform = frame * work.Root;
+        ShowPose(rig, work);
+        if (work.HeldRib >= 0) model.HoldRib(work.HeldRib, work.Piece);
+        bool planking = pier.BoatStage == BoatStage.Planking;
+        var tool = new Transform3D(work.Hammer, work.Root * rig.Fist(false));
+        model.SetPlanking(planking, frame * work.Piece, frame * tool);
+    }
+
+    internal static void ShowPose(ActorRig rig, WorkPose work) {
+        rig.Show(HandsAt(work), null, false);
+        if (work.LeftBoot is Vector3 left) rig.PlaceBoot(true, left, Basis.Identity);
+        if (work.RightBoot is Vector3 right) rig.PlaceBoot(false, right, Basis.Identity);
+    }
+
+    internal static Pose HandsAt(WorkPose work) {
+        var (left, leftRoll) = ArmReach.Reaching(work.Body, work.Left, work.Root, left: true,
+            elbowToward: new(.76f, -.78f, -.12f));
+        var (right, rightRoll) = ArmReach.Reaching(left, work.Right, work.Root,
+            elbowToward: new(-.76f, -.78f, -.12f));
+        return right with { ArmRollL = leftRoll, ArmRollR = rightRoll };
+    }
+
+    internal static WorkPose At(Thing pier, float progress, float seaLevel) {
         var hull = PierProp.WorkHullPose(pier, progress, seaLevel);
-        if (pier.BoatStage == BoatStage.Launch) {
-            Push(model, rig, frame, hull, progress);
-            return;
+        if (pier.BoatStage == BoatStage.Launch) return Push(hull, progress);
+
+        var feet = PierSite.BuildSpot;
+        var root = new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 2), new Vector3(feet.X, PierSite.DeckHeight, feet.Y));
+        return pier.BoatStage == BoatStage.Keel ? FitRib(root, hull.Origin, progress) : FastenPlank(root, hull.Origin, progress);
+    }
+
+    // Carry this rib in both hands and release it when its own mesh reaches its fitted position.
+    private static WorkPose FitRib(Transform3D root, Vector3 center, float progress) {
+        var step = BoatRibs.At(progress);
+        root.Origin += Vector3.Back * step.Along;
+        var leftRest = root * new Vector3(.25f, .52f, .23f);
+        var rightRest = root * new Vector3(-.25f, .52f, .23f);
+        if (!step.InPlace) {
+            var stance = new Pose(Hips: .55f, Lean: 27, Head: 10);
+            var left = Boot(true, step.Left, step.LiftLeft);
+            var right = Boot(false, step.Right, step.LiftRight);
+            return new(root, stance, leftRest, rightRest, Transform3D.Identity, Basis.Identity, -1, 0, left, right);
         }
 
-        var feet = PierSite.BuildStand(pier);
-        var root = new Transform3D(frame.Basis * new Basis(Vector3.Up, Mathf.Pi / 2), WorldView.To3(feet, PierSite.DeckHeight));
-        rig.Root.GlobalTransform = root;
-        if (pier.BoatStage == BoatStage.Keel) {
-            FitRib(model, rig, frame, root, hull.Origin, progress);
-        } else {
-            FastenPlank(model, rig, frame, root, hull.Origin, progress, seconds);
-        }
+        float phase = step.Fit;
+        float pickup = Mathf.SmoothStep(0, .15f, phase);
+        float lift = Mathf.SmoothStep(.15f, .32f, phase);
+        float settle = Mathf.SmoothStep(.32f, BoatRibs.Handoff, phase);
+        float release = Mathf.SmoothStep(BoatRibs.Handoff, 1, phase);
+        var part = new Transform3D(new Basis(Vector3.Back, .26f * (1 - settle)),
+            new Vector3(-.12f * (1 - settle), (.13f + .11f * lift) * (1 - settle), 0));
+        float handling = pickup * (1 - release);
+        var pose = ActorAnimation.AtBoatFrame(new Pose(Hips: .55f - .15f * settle * (1 - release),
+            Lean: 27 + 12 * handling + 13 * settle * (1 - release), Head: 10));
+        var (leftGrip, rightGrip) = BoatShape.RibGrips(step.Rib);
+        var leftGripAt = leftRest.Lerp(center + part * leftGrip, handling);
+        var rightGripAt = rightRest.Lerp(center + part * rightGrip, handling);
+        int held = phase >= .15f && !step.Fitted ? step.Rib : -1;
+        return new(root, pose, leftGripAt, rightGripAt, part, Basis.Identity, held, 0);
+
+        Vector3 Boot(bool left, float at, float lift) => new(
+            (left ? ActorAnimation.LegSide : -ActorAnimation.LegSide) + step.Along - at,
+            ActorAnimation.AboveSole + lift, left ? .09f : -.11f);
     }
 
-    // 0: grip a loose rib beside the keel. .38: carry it over the side. .74: seat it against the keel. 1: release.
-    private static void FitRib(PierProp model, ActorRig rig, Transform3D frame, Transform3D root, Vector3 center, float progress) {
-        float phase = progress * BoatShape.RibCount % 1;
-        float fit = Mathf.SmoothStep(.14f, .61f, phase), easeDown = Mathf.SmoothStep(.52f, .78f, phase);
-        var part = frame * new Transform3D(new Basis(Vector3.Forward, Mathf.Lerp(-.52f, 0, fit)),
-            center + new Vector3(Mathf.Lerp(-.69f, -.43f, fit), Mathf.Lerp(.48f, .26f, easeDown) + .10f * Mathf.Sin(fit * Mathf.Pi), -.09f));
-        var pose = ActorAnimation.AtBoatFrame(new Pose(Hips: .64f - .12f * easeDown, Lean: 29 + 13 * easeDown));
-        var left = part * new Vector3(-.045f, -.016f, .24f);
-        var right = part * new Vector3(-.15f, -.095f, -.18f);
-        float release = Mathf.SmoothStep(.83f, 1, phase);
-        left = left.Lerp(root * new Vector3(.23f, .47f, .32f), release);
-        right = right.Lerp(root * new Vector3(-.23f, .47f, .32f), release);
-        BoatModel.ShowHands(rig, pose, root, left, right);
-        model.SetHeld(phase < .86f, false, false, part, Transform3D.Identity);
+    // The left palm braces the plank on its own side. The right fist carries the hammer's handle through a short blow.
+    private static WorkPose FastenPlank(Transform3D root, Vector3 center, float progress) {
+        float rows = progress * BoatShape.PlankRows;
+        int row = Mathf.Min((int)rows, BoatShape.PlankRows - 1);
+        float rowPhase = rows - row;
+        float change = Mathf.SmoothStep(0, .19f, rowPhase);
+        var edge = BoatShape.PlankEdge(3, Mathf.Max(0, row - 1), -1).Lerp(BoatShape.PlankEdge(3, row, -1), change);
+        var part = new Transform3D(Basis.Identity, center + new Vector3(edge.X - .033f, edge.Y + .077f, 0));
+        float phase = rowPhase * 2 % 1;
+        float raised = Mathf.SmoothStep(0, .43f, phase) * (1 - Mathf.SmoothStep(.43f, .63f, phase));
+        float rebound = .14f * Mathf.Sin(Mathf.Pi * Mathf.SmoothStep(.63f, 1, phase));
+        float swing = raised + rebound;
+        var pose = ActorAnimation.AtBoatFrame(new Pose(Hips: .39f + .43f * (edge.Y + .12f),
+            Lean: 51 - 11 * raised, Twist: -8 * raised, Head: 12));
+        var hammer = root.Basis * new Basis(Vector3.Right, Mathf.DegToRad(-90 + 48 * swing));
+        var face = part * new Vector3(.033f, .019f + .24f * swing, .22f);
+        var left = part * new Vector3(.018f, .044f, -.27f);
+        return new(root, pose, left, face - hammer * ActorRig.HammerFace, part, hammer, -1, swing);
     }
 
-    // The left palm remains on the new plank; the other hand raises the hammer, drives it home, then rebounds.
-    private static void FastenPlank(PierProp model, ActorRig rig, Transform3D frame, Transform3D root, Vector3 center, float progress, float seconds) {
-        int row = Mathf.Clamp((int)(progress * BoatShape.PlankRows), 0, BoatShape.PlankRows - 1);
-        float height = BoatShape.PlankEdge(3, row, -1).Y + .06f;
-        var part = frame * new Transform3D(Basis.Identity, center + new Vector3(-.56f, height, 0));
-        float phase = seconds % .72f / .72f;
-        float lift = Mathf.SmoothStep(0, .42f, phase) * (1 - Mathf.SmoothStep(.42f, .59f, phase));
-        float rebound = .2f * Mathf.Sin(Mathf.Pi * Mathf.SmoothStep(.59f, 1, phase));
-        float swing = lift + rebound;
-        var pose = ActorAnimation.AtBoatFrame(new Pose(Hips: .42f + height * .42f, Lean: 46 - 16 * lift, Twist: -5 * lift));
-        var toolBasis = root.Basis * new Basis(Vector3.Right, Mathf.DegToRad(-95 + 52 * swing));
-        var head = part * new Vector3(-.04f, .023f + .29f * swing, -.15f);
-        var left = part * new Vector3(.007f, .038f, .24f);
-        var right = head - toolBasis * ActorRig.HammerFace;
-        BoatModel.ShowHands(rig, pose, root, left, right);
-        var tool = new Transform3D(toolBasis, root * rig.Fist(false));
-        model.SetHeld(false, true, true, part, tool);
-    }
-
-    // The transom stays in both palms until the hull tips off the cradle. The feet take short alternating steps.
-    private static void Push(PierProp model, ActorRig rig, Transform3D frame, Transform3D hull, float progress) {
-        var center = hull.Origin;
-        float z = center.Z - 1.87f;
-        var root = frame * new Transform3D(Basis.Identity, new(center.X, PierSite.DeckHeight, z));
-        rig.Root.GlobalTransform = root;
-        float travel = progress * PierSite.LaunchDistance;
+    // The arms keep their side of the transom. The palms come free before the hull leaves the slip.
+    private static WorkPose Push(Transform3D hull, float progress) {
+        var stern = hull.Origin + Vector3.Back * BoatShape.Stern;
+        var root = new Transform3D(Basis.Identity, new Vector3(stern.X, PierSite.DeckHeight, stern.Z - .31f));
+        float travel = PierSite.PushDistance(progress);
         var gait = ActorAnimation.PoseAt(ActorAction.Walk, ActorAnimation.Advance(ActorAction.Walk, 0, travel), true);
-        float release = Mathf.SmoothStep(.76f, .97f, progress);
-        var pose = gait with { Lean = Mathf.Lerp(28, 8, release), Head = Mathf.Lerp(-3, 5, release), Twist = 0 };
-        var transom = frame * hull;
-        var left = (transom * new Vector3(.23f, .48f, BoatShape.Stern - .04f)).Lerp(root * new Vector3(.21f, .59f, .39f), release);
-        var right = (transom * new Vector3(-.23f, .48f, BoatShape.Stern - .04f)).Lerp(root * new Vector3(-.21f, .59f, .39f), release);
-        BoatModel.ShowHands(rig, pose, root, left, right);
-        model.SetHeld(false, false, false, Transform3D.Identity, Transform3D.Identity);
+        float release = Mathf.SmoothStep(PierSite.Release, .93f, progress);
+        var pose = gait with { Lean = Mathf.Lerp(29, 12, release), Head = Mathf.Lerp(7, 4, release), Twist = 0 };
+        float rim = BoatShape.PlankEdge(0, BoatShape.PlankRows - 1, -1).Y;
+        var left = (hull * new Vector3(.23f, rim + .014f, BoatShape.Stern - .050f))
+            .Lerp(root * new Vector3(.24f, .80f, .21f), release);
+        var right = (hull * new Vector3(-.23f, rim + .014f, BoatShape.Stern - .050f))
+            .Lerp(root * new Vector3(-.24f, .80f, .21f), release);
+        return new(root, pose, left, right, Transform3D.Identity, Basis.Identity, -1, 0);
     }
 }

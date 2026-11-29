@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace ChopChopMeow;
@@ -7,19 +8,75 @@ namespace ChopChopMeow;
 /// <summary>The crew, berths and movement of wooden boats. The server moves the hull and everyone aboard together.</summary>
 public sealed class Boats(World world) {
     internal const int Berths = 3;
+    internal const float StepSeconds = 1.2f;
+    internal static float SeatShare(PlayerState player, float time) {
+        float phase = Math.Clamp((time - player.BoatStepStarted) / StepSeconds, 0, 1);
+        return player.BoatStep == BoatStep.Leaving ? 1 - phase : phase;
+    }
+
+    internal static float AcrossGunwale(float share) => Mathf.SmoothStep(.08f, .78f, share);
+
+    /// <summary>Walks an end-on approach along the near gunwale, leaving room for the rider on the other bench.</summary>
+    internal static Vector2 CrossingPoint(PlayerState rider, Vector2 seat, Vector2 otherSeat, float across) {
+        var at = rider.BoatShore.Lerp(seat, across);
+        var towardOther = (otherSeat - seat).Normalized();
+        var side = towardOther.Orthogonal() * ((rider.BoatSeat == 0) != rider.BoatStepLeft ? 1 : -1);
+        var fromOther = at - otherSeat;
+        float nearBench = 1 - Mathf.SmoothStep(.18f, .90f, Mathf.Abs(fromOther.Dot(towardOther)));
+        float clearance = Math.Max(0, .50f - fromOther.Dot(side));
+        return at + side * (clearance * nearBench * Mathf.SmoothStep(0, .18f, across));
+    }
+
+    internal static float HandoffShare(PlayerState? rower, float time) => rower is { BoatStep: BoatStep.Leaving }
+        ? Mathf.SmoothStep(.38f, .95f, 1 - SeatShare(rower, time)) : 0;
+
+    internal const float HullHalfLength = 1.17f, HullRadius = .425f;
     private const float BoardReach = 2.65f, MoorReach = 2.3f;
     private static readonly Vector2[] BerthOffsets = [new(2.35f, 2.15f), new(2.35f, 6.55f), new(-.15f, 10.65f)];
+
+    private static readonly BoatLaunch[] LaunchRoutes = Array.ConvertAll(BerthOffsets, static at => new BoatLaunch(at));
+    // Two sites further apart than the combined reach of their longest courses cannot touch.
+    private static readonly float NeighborReachSquared = 4 * LaunchRoutes.Max(route => route.ReachSquared);
+
+    /// <summary>Leaves room for each Pier's three boats to travel from the slip around the neighboring deck.</summary>
+    internal static bool LaunchesOverlap(Vector2 position, float rotation, Thing other) {
+        if (position.DistanceSquaredTo(other.Pos) > NeighborReachSquared) return false;
+        var intoOther = new Transform2D(other.Rotation, other.Pos).Inverse() * new Transform2D(rotation, position);
+        var back = intoOther.Inverse();
+        foreach (var route in LaunchRoutes) {
+            if (route.CrossesDeck(intoOther) || route.CrossesDeck(back)) return true;
+            foreach (var nearby in LaunchRoutes)
+                if (route.CrossesCourse(intoOther, back, nearby)) return true;
+        }
+        return false;
+    }
+
+    // Existing Piers can leave one another less room than a newly marked site needs.
+    private bool CourseClear(Thing pier, int berth) {
+        foreach (var other in world.ThingsOf(ThingKind.Pier)) {
+            if (other == pier || other.Pos.DistanceSquaredTo(pier.Pos) > NeighborReachSquared) continue;
+            var intoOther = new Transform2D(other.Rotation, other.Pos).Inverse() * new Transform2D(pier.Rotation, pier.Pos);
+            if (LaunchRoutes[berth].CrossesDeck(intoOther)) return false;
+        }
+        return true;
+    }
+
+    internal int LaunchBerth(Thing pier) {
+        int berth = pier.BoatBerth - 1;
+        if (!CourseClear(pier, berth)) return OpenBerth(pier);
+        return BerthClear(pier, berth) ? berth : -1;
+    }
 
     public Vector2 DockPoint(Thing pier, int berth) => pier.ToWorld(BerthOffsets[berth]);
     public Thing? Docked(Thing pier, int berth) {
         foreach (var boat in world.ThingsOf(ThingKind.Boat))
-            if (boat.Boat is { } state && state.PierId == pier.Id && state.Berth == berth) return boat;
+            if (boat.Boat is { LaunchLeft: 0 } state && state.PierId == pier.Id && state.Berth == berth) return boat;
         return null;
     }
 
     public int OpenBerth(Thing pier) {
         for (int i = 0; i < Berths; i++)
-            if (pier.BoatBerth != i + 1 && BerthClear(pier, i)) return i;
+            if (pier.BoatBerth != i + 1 && BerthClear(pier, i) && CourseClear(pier, i)) return i;
         return -1;
     }
 
@@ -28,18 +85,18 @@ public sealed class Boats(World world) {
         var point = DockPoint(pier, berth);
         var forward = Vector2.FromAngle(pier.Rotation + MathF.PI / 2);
         foreach (var other in world.ThingsOf(ThingKind.Boat))
-            if (other != arriving && HullTouches(point, forward, other)) return false;
+            if (other != arriving && (other.Boat!.PierId == pier.Id && other.Boat.Berth == berth || HullTouches(point, forward, other))) return false;
         return true;
     }
 
     // Each hull is a short line between two rounded ends, so boats can lie side by side along a dock.
     private static bool HullTouches(Vector2 point, Vector2 forward, Thing other) {
         if (point.DistanceSquaredTo(other.Pos) > 15) return false;
-        var alongOther = Vector2.FromAngle(other.Boat!.Heading) * 1.17f;
+        var alongOther = Vector2.FromAngle(other.Boat!.Heading) * HullHalfLength;
         var a = other.Pos - alongOther;
         var b = other.Pos + alongOther;
-        var bow = point + forward * 1.17f;
-        var stern = point - forward * 1.17f;
+        var bow = point + forward * HullHalfLength;
+        var stern = point - forward * HullHalfLength;
         var axis = bow - stern;
         var otherAxis = b - a;
         bool crosses = axis.Cross(a - stern) * axis.Cross(b - stern) < 0 &&
@@ -50,23 +107,56 @@ public sealed class Boats(World world) {
     private static bool NearSegment(Vector2 p, Vector2 a, Vector2 b) {
         var axis = b - a;
         var nearest = a + axis * Math.Clamp((p - a).Dot(axis) / axis.LengthSquared(), 0, 1);
-        return p.DistanceSquaredTo(nearest) < .85f * .85f;
+        return p.DistanceSquaredTo(nearest) < 4 * HullRadius * HullRadius;
+    }
+
+    public bool Arriving(Thing pier, int berth) {
+        foreach (var boat in world.ThingsOf(ThingKind.Boat))
+            if (boat.Boat is { LaunchLeft: > 0 } state && state.PierId == pier.Id && state.Berth == berth) return true;
+        return false;
+    }
+
+    internal bool SlipClear(Thing pier) {
+        var release = pier.ToWorld(PierSite.Shed + Vector2.Down * PierSite.LaunchDistance);
+        var forward = PierSite.Seaward(pier);
+        foreach (var boat in world.ThingsOf(ThingKind.Boat))
+            if (HullTouches(release, forward, boat)) return false;
+        return true;
     }
 
     internal Thing Launch(Thing pier, int berth) {
-        var boat = world.Add(ThingKind.Boat, DockPoint(pier, berth));
-        Moor(boat, pier, berth);
+        var release = pier.ToWorld(PierSite.Shed + Vector2.Down * PierSite.LaunchDistance);
+        var boat = world.Add(ThingKind.Boat, release);
+        var state = boat.Boat!;
+        state.PierId = pier.Id; state.Berth = berth;
+        state.LaunchLeft = LaunchRoutes[berth].Seconds;
+        state.Heading = PierSite.Seaward(pier).Angle();
         return boat;
     }
 
-    private void Moor(Thing boat, Thing pier, int berth) {
-        var state = boat.Boat!;
-        boat.Pos = DockPoint(pier, berth);
-        state.Heading = pier.Rotation + MathF.PI / 2;
-        state.PierId = pier.Id;
-        state.Berth = berth;
-        Stop(state);
-        PlaceCrew(boat);
+    private void Glide(Thing boat, BoatState state, Thing pier, float dt) {
+        var route = LaunchRoutes[state.Berth];
+        while (dt > 0 && state.LaunchLeft > 0) {
+            float step = Math.Min(dt, .05f);
+            float left = Math.Max(0, state.LaunchLeft - step);
+            var pose = route.Pose(left);
+            var forward = pose.X.Rotated(pier.Rotation);
+            var next = pier.ToWorld(pose.Origin);
+            if (!CanFloat(boat, next, forward)) return;
+            boat.Pos = next;
+            state.Heading = forward.Angle();
+            state.LaunchLeft = left;
+            dt -= step;
+        }
+        if (state.LaunchLeft == 0) world.Say("The boat is in its dock.");
+    }
+
+    internal Thing PlaceDocked(Thing pier, int berth) {
+        var boat = world.Add(ThingKind.Boat, DockPoint(pier, berth));
+        boat.Boat!.Heading = pier.Rotation + MathF.PI / 2;
+        boat.Boat.PierId = pier.Id;
+        boat.Boat.Berth = berth;
+        return boat;
     }
 
     private static void Stop(BoatState state) {
@@ -85,7 +175,7 @@ public sealed class Boats(World world) {
     internal bool InReach(Thing boat) => boat.Pos.DistanceSquaredTo(world.Player) <= BoardReach * BoardReach;
 
     public bool Board(Thing boat) {
-        if (boat.Boat == null || world.Busy() || world.Sheltered != 0) return false;
+        if (boat.Boat == null || boat.Boat.LaunchLeft > 0 || world.Busy() || world.Sheltered != 0) return false;
         if (!InReach(boat)) { world.Say("Walk closer to the boat."); return false; }
         int seat = Rider(boat, 0) == null ? 0 : 1;
         if (Rider(boat, seat) != null) { world.Say("Both seats are taken."); return false; }
@@ -94,13 +184,13 @@ public sealed class Boats(World world) {
         p.BoatId = boat.Id; p.BoatSeat = seat;
         p.LastLandingX = p.Pos.X; p.LastLandingY = p.Pos.Y;
         p.Sprinting = p.Braking = false; p.GatherTarget = 0;
-        p.Pos = SeatPoint(boat, seat); p.Warp++;
+        BeginStep(p, boat, BoatStep.Boarding, p.Pos);
         return true;
     }
 
     public void Row(int thrust, int helm) {
         var p = world.S.Actor;
-        if (p.BoatSeat != 0 || thrust is < -1 or > 1 || helm is < -1 or > 1 || world.Find(p.BoatId)?.Boat is not BoatState state) return;
+        if (p.BoatStep != BoatStep.None || p.BoatSeat != 0 || thrust is < -1 or > 1 || helm is < -1 or > 1 || world.Find(p.BoatId)?.Boat is not BoatState state) return;
         if (world.Forwarded(Verb.RowBoat, p.BoatId, other: helm, count: thrust)) return;
         state.Thrust = thrust; state.Helm = helm;
         if (helm != 0 || thrust != 0) { state.PierId = 0; state.Berth = 0; }
@@ -108,16 +198,49 @@ public sealed class Boats(World world) {
 
     public bool Leave() {
         var p = world.S.Actor;
-        if (world.Find(p.BoatId) is not { Boat: not null } boat) return false;
+        if (p.BoatStep != BoatStep.None || world.Find(p.BoatId) is not { Boat: not null } boat) return false;
         if (world.Forwarded(Verb.LeaveBoat)) return true;
-        if (p.BoatSeat == 0) {
-            var (pier, berth) = LandingBerth(boat);
-            if (pier != null) Moor(boat, pier, berth);
-        }
         if (LandingPoint(boat) is not Vector2 landing) { world.Say("Row alongside a dock or a sandy shore to get out."); return false; }
-        StepOut(p, boat);
-        p.Pos = landing; p.Warp++;
+        if (p.BoatSeat == 0) {
+            Stop(boat.Boat!);
+            MoorAtLanding(boat);
+        } else {
+            p.BoatHandoff = HandoffShare(Rider(boat, 0), world.Time);
+        }
+        BeginStep(p, boat, BoatStep.Leaving, landing);
         return true;
+    }
+
+    private void BeginStep(PlayerState player, Thing boat, BoatStep step, Vector2 shore) {
+        player.BoatStep = step;
+        player.BoatShore = shore;
+        player.BoatStepLeft = (shore - boat.Pos).Dot(Vector2.FromAngle(boat.Boat!.Heading).Orthogonal()) < 0;
+        player.BoatStepStarted = world.Time;
+        player.Warp++;
+    }
+
+    private static void ClearStep(PlayerState player) {
+        player.BoatStep = BoatStep.None;
+        player.BoatStepStarted = 0;
+        player.BoatStepLeft = false;
+        player.BoatHandoff = 0;
+        player.BoatShore = Vector2.Zero;
+    }
+
+    private void FinishLanding(PlayerState player, Thing boat) {
+        var landing = player.BoatShore;
+        ClearStep(player);
+        if (!world.CanStand(landing)) { player.Pos = SeatPoint(boat, player.BoatSeat); player.Warp++; return; }
+        StepOut(player, boat);
+        player.Pos = landing;
+        player.Warp++;
+    }
+
+    private void MoorAtLanding(Thing boat) {
+        var (pier, berth) = LandingBerth(boat);
+        if (pier == null) return;
+        boat.Boat!.PierId = pier.Id;
+        boat.Boat.Berth = berth;
     }
 
     private (Thing? Pier, int Berth) LandingBerth(Thing boat) {
@@ -159,17 +282,21 @@ public sealed class Boats(World world) {
         p.BoatSeat = p.BoatId = 0;
         if (!rower) return;
         Stop(boat.Boat!);
-        if (Rider(boat, 1) is PlayerState passenger) {
+        if (Rider(boat, 1) is { BoatStep: not BoatStep.Leaving } passenger) {
             passenger.BoatSeat = 0;
-            passenger.Pos = SeatPoint(boat, 0); passenger.Warp++;
+            if (passenger.BoatStep == BoatStep.None) passenger.Pos = SeatPoint(boat, 0);
+            passenger.Warp++;
         }
     }
 
     /// <summary>A lone player resumes their voyage. If another player takes the oars, the returning player can use the other seat.</summary>
     internal void Disconnect(PlayerState p) {
-        if (world.Find(p.BoatId) is not { Boat: not null } boat || p.BoatSeat != 0) return;
+        if (world.Find(p.BoatId) is not { Boat: not null } boat) return;
+        if (p.BoatStep == BoatStep.Leaving) { FinishLanding(p, boat); if (p.BoatId == 0) return; }
+        ClearStep(p);
+        if (p.BoatSeat != 0) return;
         Stop(boat.Boat);
-        if (Rider(boat, 1) is not PlayerState passenger) return;
+        if (Rider(boat, 1) is not { BoatStep: not BoatStep.Leaving } passenger) return;
         passenger.BoatSeat = 0; passenger.Warp++;
         p.BoatSeat = 1;
         PlaceCrew(boat);
@@ -177,6 +304,13 @@ public sealed class Boats(World world) {
 
     internal void Rejoin(PlayerState p) {
         if (p.BoatId == 0) return;
+        if (p.BoatStep == BoatStep.Leaving && world.CanStand(p.BoatShore)) {
+            p.Pos = p.BoatShore;
+            p.BoatId = p.BoatSeat = 0;
+            ClearStep(p);
+            return;
+        }
+        ClearStep(p);
         if (world.Find(p.BoatId) is { Boat: not null } boat) {
             p.BoatSeat = Rider(boat, 0) == null ? 0 : 1;
             if (Rider(boat, p.BoatSeat) == null) {
@@ -191,6 +325,7 @@ public sealed class Boats(World world) {
 
     internal void FellOverboard(PlayerState p) {
         if (world.Find(p.BoatId) is not { Boat: not null } boat) return;
+        ClearStep(p);
         StepOut(p, boat);
         p.Pos = new Vector2(p.LastLandingX, p.LastLandingY);
         p.Warp++;
@@ -199,6 +334,7 @@ public sealed class Boats(World world) {
     internal void Tick(float dt) {
         foreach (var boat in world.ThingsOf(ThingKind.Boat)) {
             var state = boat.Boat!;
+            if (state.LaunchLeft > 0 && world.Find(state.PierId) is Thing pier) { Glide(boat, state, pier, dt); continue; }
             if (state.PierId != 0 || Rider(boat, 0) == null) continue;
             float left = dt;
             // A long simulation tick still checks every stretch of shoreline the hull crosses.
@@ -209,6 +345,21 @@ public sealed class Boats(World world) {
                 if (state.Speed == 0 && state.TurnSpeed == 0 && state.Thrust == 0 && state.Helm == 0) break;
             }
             PlaceCrew(boat);
+        }
+        foreach (var player in world.Players) {
+            if (player.BoatId == 0 || world.Find(player.BoatId) is not { Boat: not null } boat) continue;
+            if (player.BoatStep == BoatStep.None) {
+                if (player.BoatSeat == 1 && Rider(boat, 0) is { BoatStep: BoatStep.Leaving } rower)
+                    player.Pos = SeatPoint(boat, 1).Lerp(SeatPoint(boat, 0), HandoffShare(rower, world.Time));
+                continue;
+            }
+            if (world.Time - player.BoatStepStarted < StepSeconds) {
+                float share = AcrossGunwale(SeatShare(player, world.Time));
+                var seat = SeatPoint(boat, player.BoatSeat);
+                var other = SeatPoint(boat, 1 - player.BoatSeat);
+                player.Pos = CrossingPoint(player, seat.Lerp(other, player.BoatHandoff), other, share);
+            } else if (player.BoatStep == BoatStep.Leaving) FinishLanding(player, boat);
+            else { ClearStep(player); player.Pos = SeatPoint(boat, player.BoatSeat); }
         }
     }
 
@@ -241,7 +392,7 @@ public sealed class Boats(World world) {
     }
 
     private void PlaceCrew(Thing boat) {
-        foreach (var p in world.Players) if (p.BoatId == boat.Id) p.Pos = SeatPoint(boat, p.BoatSeat);
+        foreach (var p in world.Players) if (p.BoatId == boat.Id && p.BoatStep == BoatStep.None) p.Pos = SeatPoint(boat, p.BoatSeat);
     }
 
     internal static bool Valid(SaveState save) {
@@ -250,12 +401,17 @@ public sealed class Boats(World world) {
             if (thing.Kind != ThingKind.Boat) { if (thing.Boat != null) return false; continue; }
             if (thing.Boat is not BoatState state || !thing.Pos.IsFinite() || !float.IsFinite(state.Heading) ||
                 !float.IsFinite(state.Speed) || !float.IsFinite(state.TurnSpeed) || state.Helm is < -1 or > 1 || state.Thrust is < -1 or > 1) return false;
+            if (!float.IsFinite(state.LaunchLeft) || state.LaunchLeft < 0 || state.LaunchLeft > 0 &&
+                (state.PierId == 0 || state.Berth is < 0 or >= Berths || state.LaunchLeft > LaunchRoutes[state.Berth].Seconds)) return false;
             if (state.PierId == 0) continue;
             if (state.Berth is < 0 or >= Berths || save.Things.Find(state.PierId) is not { Kind: ThingKind.Pier, PierStage: PierStage.Open } ||
                 !occupied.Add((state.PierId, state.Berth))) return false;
         }
-        foreach (var p in save.Absent.Values)
+        foreach (var p in save.Absent.Values) {
             if (p.BoatId != 0 && (p.BoatSeat is < 0 or > 1 || save.Things.Find(p.BoatId)?.Boat == null)) return false;
+            if (!Enum.IsDefined(p.BoatStep) || p.BoatStep != BoatStep.None && (p.BoatId == 0 ||
+                !p.BoatShore.IsFinite() || !float.IsFinite(p.BoatHandoff) || p.BoatHandoff is < 0 or > 1 || !float.IsFinite(p.BoatStepStarted) || p.BoatStepStarted > save.Time)) return false;
+        }
         return true;
     }
 }

@@ -27,9 +27,22 @@ public static class PierSite {
     public static Vector2 Approach(Thing pier) => ToWorld(pier, new Vector2(Shed.X, ApproachDepth));
     internal static Vector2 ConstructionTarget(Thing pier) => ToWorld(pier, new Vector2(-2.5f, -.85f));
     public static Vector2 Door(Thing pier) => ToWorld(pier, new Vector2(-2.5f, .8f));
-    public static Vector2 BuildStand(Thing pier) => ToWorld(pier, new Vector2(-3.4f, 3));
-    public static Vector2 BuilderStand(Thing pier) => pier.BoatStage == BoatStage.Launch
-        ? ToWorld(pier, new Vector2(Shed.X, 1.13f + LaunchDistance * pier.BoatProgress)) : BuildStand(pier);
+    internal static readonly Vector2 BuildSpot = new(-3.4f, 3);
+    public static Vector2 BuildStand(Thing pier) => ToWorld(pier, BuildSpot);
+    internal const float Release = .73f;
+    internal static float SlipSpeed => LaunchDistance / ((1 - Release / 2) * Piers.BoatSeconds(BoatStage.Launch));
+
+    // The hull gathers speed under the builder's hands and keeps that speed when the palms come away.
+    internal static float PushDistance(float progress) {
+        float distance = progress < Release ? progress * progress / (2 * Release) : progress - Release / 2;
+        return LaunchDistance * distance / (1 - Release / 2);
+    }
+
+    public static Vector2 BuilderStand(Thing pier) => pier.BoatStage switch {
+        BoatStage.Keel => ToWorld(pier, BuildSpot + Vector2.Down * BoatRibs.At(pier.BoatProgress).Along),
+        BoatStage.Launch => ToWorld(pier, new Vector2(Shed.X, 1.13f + PushDistance(pier.BoatProgress))),
+        _ => BuildStand(pier)
+    };
 
     internal static float StairCenter(int step) => -1.47f - step * .18f;
     internal static float StairTop(int step) => DeckHeight - .191f * (step + 1) + StairThickness / 2;
@@ -43,10 +56,14 @@ public static class PierSite {
         return null;
     }
 
+    private static readonly Rect2 Stairs = new(Shed.X - StairWidth / 2, StairCenter(StairCount - 1) - StairDepth / 2,
+        StairWidth, StairCenter(0) - StairCenter(StairCount - 1) + StairDepth);
+
+    internal static bool OverlapsDeck(Rect2 area) => area.Intersects(MainDeck) || area.Intersects(WestApron) ||
+        area.Intersects(Finger) || area.Intersects(Stairs);
+
     internal static bool CoversTile(Thing pier, Vector2 at) {
-        var stairs = new Rect2(Shed.X - StairWidth / 2, StairCenter(StairCount - 1) - StairDepth / 2,
-            StairWidth, StairCenter(0) - StairCenter(StairCount - 1) + StairDepth);
-        return Touches(pier, at, stairs) || Touches(pier, at, MainDeck) || Touches(pier, at, WestApron) || Touches(pier, at, Finger);
+        return Touches(pier, at, Stairs) || Touches(pier, at, MainDeck) || Touches(pier, at, WestApron) || Touches(pier, at, Finger);
     }
 
     /// <summary>Tests a beach square against one rotated part of the pier in both sets of axes.</summary>

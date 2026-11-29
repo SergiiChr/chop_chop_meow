@@ -143,11 +143,10 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 ### Buildings and stations
 
 - `src/piers/display/PierProp.cs` — individual timber planks, stone brick footings and a staggered low shed wall, with three mooring cleats and
-  an open-front shed with a bench, tools and a slip into the sea. The raised deck clears high tide and the shed's roof
-  draws away while a builder is working so the hull and their hands stay visible.
+  an open-front shed with a bench, tools and a slip into the sea. The raised deck clears high tide. The roof stays in place as the builder works inside the open-front shed.
 - `src/boats/display/BoatShape.cs` and `src/boats/display/BoatModel.cs` — a wide-transomed wooden boat with curved
   strakes, fitted ribs and two benches. The dry dock and the water share the same hull. Oars stow in the empty boat
-  and pivot in the oarlocks under the rower's hands. The hull tilts and rises with the current tide and waves.
+  and pivot in the oarlocks under the rower's hands. The hull tilts and rises with the tide and waves. A water mask follows the inner edge of the gunwales so the floor stays dry.
 
 
 - `src/cabins/display/CabinShape.cs` and `src/cabins/display/CabinModel.cs` — the cabin's shared sloped wall shell with door and window openings, its continuous corrugated roof, and a simple interior. The interior has contrasting wall lining, a wooden floor and a sleeping platform, visible through the open doorway.
