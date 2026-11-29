@@ -133,6 +133,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         world.Look();
         if (Launch.Value("--cave-survey") is string folder) view.AddChild(new CaveSurvey { World = world, View = view, Folder = folder });
         if (Launch.Has("--cave-walk")) view.AddChild(new CaveWalk { World = world });
+        if (Launch.Value("--cave-tour") is string tour) view.AddChild(new CaveTour { World = world, View = view, Folder = tour, Only = Launch.Value("--cave-tour-only") ?? "", Hitch = (int)Launch.Number("--cave-tour-hitch", 0) });
         // A closer or turned view of the player, with the valley's camera.
         view.Zoom = Launch.Number("--zoom", view.Zoom);
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);

@@ -360,7 +360,7 @@ Checks and review tools:
 | `src/InputSteps.cs`, `src/PanelSteps.cs`, `src/SessionSteps.cs` | Steps several features' UI and network checks share, and `Game.TestClean`, which fails a UI check that leaves a mess |
 | `src/RecipeSteps.cs` | Steps that open a fresh station for a recipe, give and load its items and fuel, and expect a batch to start or be refused |
 | `src/showcase/Showcase.cs` | The review scenes behind `--showcase` |
-| `src/showcase/CaveSurvey.cs`, `src/showcase/CaveWalk.cs` | Cave review fixtures: `--cave-survey` stands the player along every passage and measures how lit the floor is, `--cave-walk` walks them on along their passage for a recording |
+| `src/showcase/CaveSurvey.cs`, `src/showcase/CaveWalk.cs`, `src/showcase/CaveTour.cs` | Cave review fixtures: `--cave-survey` stands the player along every passage and measures how lit the floor is, `--cave-walk` walks them on along their passage for a recording, `--cave-tour` walks every passage both ways with the keys and keeps a picture of each stop |
 | `src/playtest/ReviewDrive.cs` | Plays the window from a command file behind `--drive`, for the `playtest` skill |
 | `src/performance/PerformanceRun.cs` | The rendered performance run's window half: sprinting the route by day and night, sampling frames, writing results |
 | `src/performance/PerformanceStage.cs`, `src/performance/PerformanceFixture.cs` | The run's server half, and the staffed camp it plays |
@@ -2090,23 +2090,41 @@ ends and to the blocked exit, the three ways onto the outer loop, and one stretc
 A cave is passages of bends (`CaveMap`): each bend has a floor point, half the floor's width and a ceiling.
 A player underground has a floor height (`PlayerState.CaveFloor`) beside their place on the ground, which tells two
 passages apart where one crosses over the other.
-Where a body can stand is read from the rock as it is drawn (`CaveGround`), so open floor that shows can be walked:
-the drawn floor under the point must be the passage's own, not a shelf in a wall, and the drawn rock must leave the
-body room at thigh and shoulder height (`CaveMap.Keep`: `CaveMap.BodyRadius` on the feet, `CaveMap.CrawlRadius` on
-hands and knees).
-That is the threshold for a gap to be passable.
+Where a body can stand is read from the rock as it is drawn (`CaveGround`), so open floor that shows can be walked.
+The drawn floor under the point must lie within 0.3 m of the passage's own, so a shelf in a wall is not walked on.
+Where passages overlap, a point belongs to the one on the walker's own level (`CaveMap.Spot`, `CaveMap.Level`), and
+the rock there is shaped by the lowest of them.
+The body is then tested against the rock at the knee and the shoulder, measured over the passage's own floor so rubble
+at a wall's foot is not climbed: at its middle and at 12 points on a ring `CaveMap.BodyRadius` round it
+(`CaveGround.Pokes`), adding up how far each lies inside the rock.
+A body fits where that sum is no more than `CaveMap.Grazes`, a graze, which is the threshold for a gap to be
+passable.
+The sum grows smoothly as a body moves into a wall, so a step along a wall is told from a step into it.
 The rule depends on the point and its passage alone, never on where the body came from, so a step a body took it can
 always take back, and nobody gets stuck.
-`CaveMap.Slide` tries the step pushed back out of the wall along the way the room grows, and the step turned aside,
-and keeps whichever fits and gets furthest the way the step went, which slides a body along a wall and round a corner.
-Someone already too near the rock, after a load or a wolf's drag, may step anywhere that gives them more room.
+`CaveMap.Slide` tries the step, the step with its part into the wall taken out, both also pulled off the wall, and the
+step turned aside every 10° out to 90°, and keeps whichever fits and gets furthest the way the step went, which slides
+a body along a wall and round a corner without catching on its bulges.
+Where none of those fits, as when a body walks at a slant into a crawl narrowing ahead, the step, straight and turned
+30° and 60° each way, is pushed sideways out of the rock half a step at a time, keeping all its way forward.
+The way out of the rock is read from how the poking changes a few millimetres to each side (`CaveMap.Into`), so a
+body touched on both sides at once in a narrow crawl is pushed from the nearer wall.
+A body that comes within `CaveMap.Margin` of the rock also eases off it a little with each step, unless that would
+take back most of the step's way forward.
+A step longer than `CaveMap.LongestStep`, as after a slow frame, is taken as several short ones.
+Someone already poking into the rock, after a load or a wolf's drag, may step anywhere that pokes in less.
 `CaveGround` cuts the rock of each eight-metre square the first time it is needed and keeps it; a window cuts every
 square on other threads while it loads.
 The faces cut back from the passages' smooth shape only a little near the floor (`CaveRock`), so the floor's edge is
 smooth and close to the smooth shape.
 `CaveChecks` walks out by key presses from every few metres of every passage and requires a way back from each spot
-reached, and has a player follow the middle of the passages through every junction each way and requires that they
-never stand still.
+reached, has a player follow the middle of the passages through every junction each way, and walks every passage end
+to end both ways in three lanes, steering by the eight key directions and freely, at the real speed of each stance,
+and requires that they never stand still (`CaveTourSteps`), at 60 frames a second and with slow frames mixed in.
+`CaveTour` (`--cave-tour <folder>`) does the same walk in the real window by holding the keys through the game's own
+input, and keeps a picture of every place the player stops, with the last two seconds before it.
+A key event sent to the game can be lost, so it sends any key again that the game reads otherwise.
+`--cave-tour-only` picks walks and `--cave-tour-hitch` holds up every frame, to walk as on a busy computer.
 The ceiling over a player makes them stand, bend or crawl (`CaveStance`). Bent or crawling they move at
 `Caves.LowSpeed` and cannot sprint; where they can stand they move as they do outside.
 

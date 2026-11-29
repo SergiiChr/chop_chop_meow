@@ -75,7 +75,8 @@ internal static class ValleyCaves {
         Route(b, k, CaveStance.Bent, At(30, -42.5f), At(26.5f, -45, -.8f), At(25.5f, -49.5f, -2), At(28.5f, -53, -3),
             At(33, -54, -3), At(38, -52.5f, -2.8f), At(42, -47.5f, -2.2f), At(44, -42.5f, -1.8f));
         Route(k, m, CaveStance.Standing, At(49, -36.5f, -1.2f), At(54.5f, -37.5f, -.8f));
-        Route(k, m, CaveStance.Bent, At(47, -45, -1.5f), At(52.5f, -49.5f, -1.2f), At(58.5f, -47.5f, -.8f));
+        // The second way leaves the fork eastward, wide of the passage that came up into it, so no long sliver of rock stands between them.
+        Route(k, m, CaveStance.Bent, At(51, -44, -1.4f), At(54, -48, -1.2f), At(58.5f, -47.5f, -.8f));
         int den2 = DenEnd(1), den4 = DenEnd(3);
         DenCrawl(m, den2, At(57.5f, -35.5f, -.2f));
 

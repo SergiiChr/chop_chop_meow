@@ -16,17 +16,18 @@ internal sealed class CaveGround(CaveMap map) {
     /// <summary>Metres above and below a passage's own floor that its drawn floor is looked for in.</summary>
     private const float StepUp = .45f, StepDown = .45f;
     /// <summary>
-    /// Metres the drawn rock under someone may differ from their passage's own floor: as much as the rubble of two
-    /// passages differs where they meet.
-    /// More, and it is a shelf or a hollow in a wall, which nobody stands on.
+    /// Metres the drawn floor may lie under and over the passage's own: as far as its rubble rises along the walls, and as
+    /// far as two bends of a steep, tight passage differ. More, and it is a shelf in a wall, which nobody stands on.
     /// </summary>
-    private const float OwnFloor = .16f;
+    private const float OwnFloorBelow = .3f, OwnFloorAbove = .3f;
     /// <summary>
-    /// Metres over the floor at which a body's room between the walls is measured: at the thigh, high enough that an
-    /// edge they can step onto is not taken for a wall, and at the shoulder, so a hollow under an overhang does not
-    /// take them in. Under a low ceiling both are as high as it leaves room for.
+    /// Metres over a passage's own floor at which a body is tested against the rock: at the knee, over the passage's
+    /// rubble but under a heap of it at the foot of a wall, and at the shoulder, so a hollow under an overhang does not
+    /// take them in. Under a low ceiling both are as high as it leaves headroom for.
     /// </summary>
-    private const float Thigh = .62f, Shoulder = 1.35f, UnderCeiling = CaveMap.BodyRadius + .08f;
+    private const float Knee = .25f, Shoulder = 1.35f, Headroom = .3f;
+    /// <summary>Points on the ring round a body that are tested against the rock.</summary>
+    private const int Ring = 12;
     /// <summary>Metres of rock kept round a square, more than the widest face that can cut into it.</summary>
     private const float Margin = .6f, Under = 2.6f, Over = 3.2f;
 
@@ -69,20 +70,43 @@ internal sealed class CaveGround(CaveMap map) {
             if (rock.At(new Vector3(at.X, middle, at.Y)) > 0) solid = middle; else open = middle;
         }
         floor = (open + solid) / 2;
-        // On the passage's own floor, with its rubble, and not on a shelf the flat faces left in a wall.
-        var under = new Vector3(at.X, floor, at.Y);
-        rock.Smooth(under, out var near);
-        return Math.Abs(floor - CaveRock.Floor(under, near)) <= OwnFloor;
+        // On the passage's own floor, with the rubble along its walls, and not on a shelf the flat faces left in a wall.
+        return floor - height is >= -OwnFloorBelow and <= OwnFloorAbove;
     }
 
     /// <summary>
-    /// Metres from a point to the nearest wall for a body standing on a floor at a height under a ceiling, negative
-    /// inside the rock.
+    /// How far a body standing on a floor at a point pokes into the drawn rock: over the points on a ring round it,
+    /// <paramref name="radius"/> metres out, and at its middle, at its knee and its shoulder, the metres each lies inside
+    /// the rock, added up. Next to nothing, and the body fits there.
+    /// It grows smoothly as a body moves into a wall, so a step along a wall is told from a step into it.
+    /// <paramref name="wall"/> is the way toward the rock it pokes into, from the middle, or zero.
     /// </summary>
-    public float Room(Vector2 at, float floor, float ceiling) {
-        if (RockAt(at) is not { } rock) return -CaveMap.Solid;
-        float low = Math.Min(Thigh, ceiling - UnderCeiling), high = Math.Min(Shoulder, ceiling - UnderCeiling);
-        float room = -rock.At(new Vector3(at.X, floor + low, at.Y));
-        return high > low + .1f ? Math.Min(room, -rock.At(new Vector3(at.X, floor + high, at.Y))) : room;
+    public float Pokes(Vector2 at, float floor, float ceiling, float radius, out Vector2 wall) {
+        wall = Vector2.Zero;
+        if (RockAt(at) is not { } rock) return CaveMap.Solid;
+        float low = Math.Min(Knee, ceiling - Headroom), high = Math.Min(Shoulder, ceiling - Headroom);
+        float poked = 0;
+        foreach (float up in (ReadOnlySpan<float>)[low, high]) {
+            poked += Math.Max(0, rock.At(new Vector3(at.X, floor + up, at.Y)));
+            for (int i = 0; i < Ring; i++) {
+                var way = Ways[i];
+                var p = at + way * radius;
+                float into = rock.At(new Vector3(p.X, floor + up, p.Y));
+                if (into <= 0) continue;
+                poked += into;
+                wall += way * into;
+            }
+            if (high <= low + .1f) break;
+        }
+        if (wall.LengthSquared() > 1e-8f) wall = wall.Normalized();
+        return poked;
+    }
+
+    /// <summary>The ways out from a body's middle to the points of its ring.</summary>
+    private static readonly Vector2[] Ways = MakeWays();
+    private static Vector2[] MakeWays() {
+        var ways = new Vector2[Ring];
+        for (int i = 0; i < Ring; i++) ways[i] = Vector2.FromAngle(i * Mathf.Tau / Ring);
+        return ways;
     }
 }

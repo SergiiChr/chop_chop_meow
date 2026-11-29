@@ -14,6 +14,8 @@ internal sealed class CaveRock {
     /// <summary>How far a face's middle may sit from the middle of its square, as a share of the square.</summary>
     private const float Scatter = .8f;
     private const float Probe = .12f;
+    /// <summary>Metres the rock's face lies behind the terrain's cliff.</summary>
+    private const float BehindFace = .08f;
     /// <summary>Metres the faces may cut back from the smooth wall near the floor.</summary>
     private const float FootCut = .12f;
     /// <summary>Metres round X1 that count as the cave's mouth, where the passage's floor runs out into the valley's.</summary>
@@ -113,10 +115,11 @@ internal sealed class CaveRock {
 
     /// <summary>
     /// Metres of rock behind the mountain's face, negative out in the valley.
-    /// The face is sunk a little behind the terrain's, which draws the mountain, and leans back as the terrain does.
+    /// The face lies a hand behind the terrain's, which draws the mountain, and leans back as the terrain does, so round
+    /// the cave's mouth the rock meets the cliff with no gap to see through.
     /// </summary>
     private static float Mountain(Vector3 p) =>
-        Math.Min(CaveMap.Solid, -Terrain.FromMountains(new Vector2(p.X, p.Z)) - (Math.Max(0, p.Y) / 1.6f + .3f));
+        Math.Min(CaveMap.Solid, -Terrain.FromMountains(new Vector2(p.X, p.Z)) - (Math.Max(0, p.Y) / 1.6f + BehindFace));
 
     /// <summary>Metres of rock at a point, negative in the open.</summary>
     public float At(Vector3 p) {

@@ -7,7 +7,8 @@
         float broken = 0.09 * sin(v_vertex.y * 9.0 + across * 4.0) + 0.06 * sin(v_vertex.y * 23.0 - across * 11.0 + 1.3);
         float top = 1.95 + 0.14 * sin(across * 7.0 + 0.6) + 0.07 * sin(across * 17.0);
         float span = (1.05 + broken) * sqrt(max(0.0, 1.0 - v_vertex.y * v_vertex.y / (top * top)));
-        float front = -0.6 + 0.22 * sin(across * 6.0 + v_vertex.y * 5.0) + 0.1 * sin(across * 15.0 - 0.8);
+        // It starts just inside the cliff's foot, where the cave's own floor and rock already stand behind it.
+        float front = 0.12 + 0.05 * sin(across * 6.0 + v_vertex.y * 5.0);
         if (depth > front && depth < 6.5 && abs(across) < span) discard;
     }
 
