@@ -799,11 +799,9 @@ public sealed class ActorRig {
         var vessel = isBucket ? bucket : bottle;
         var identity = Transform3D.Identity;
         (pose, float r) = ArmReach.Reaching(pose, right, identity, elbowToward: new Vector3(-1, -1, -.3f));
-        float l = 0;
+        float l = pose.ArmRollL;
         if (left is Vector3 support) (pose, l) = ArmReach.Reaching(pose, support, identity, left: true, elbowToward: new Vector3(1, -1, -.3f));
-        Show(pose, null, false, lit: lit);
-        RollArm(false, r);
-        RollArm(true, l);
+        Show(pose with { ArmRollR = r, ArmRollL = l }, null, false, lit: lit);
         if (vessel == null) return Vector3.Zero;
         // When the arm is nearly straight, keep the vessel attached to the hand at its actual reach.
         var correction = Fist(false) - right;

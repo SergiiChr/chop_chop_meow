@@ -15,6 +15,7 @@ public static class PierChecks {
         Test(CheckTheDeckAndStepsMatchTheModel, data);
         Test(CheckWalkingOverRaisedSurfaces, data);
         Test(CheckBootsClearTheLipAndPlantOnBothLevels, data);
+        Test(CheckCarryingAVesselLeavesOneHandToClimb, data);
         Test(CheckSurfaceFootPlacementAllocatesNothing, data);
         Test(CheckMarkedPierTakesMaterialsImmediately, data);
         Test(CheckPartlySuppliedPierResumesDeliveries, data);
@@ -104,6 +105,43 @@ public static class PierChecks {
         world.Player = beside - PierSite.Seaward(pier) * .7f;
         SandSteps.DigSand(world, beside, 2);
         Require(world.Backpack[Beach.Sand] == Beach.SandPerSquare * 2, "both beneath and beside the steps must yield their usual sand");
+    }
+
+    private static void CheckCarryingAVesselLeavesOneHandToClimb(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = PlaceFinishedPier(world);
+        var intoDeck = PierSite.Seaward(pier);
+        var edge = pier.ToWorld(new Vector2(.05f, PierSite.MainDeck.Position.Y));
+        foreach (var (skin, vessel) in new[] { (ActorSkin.Player, Water.Empty), (ActorSkin.Worker, Bucket.Item) }) {
+            var rig = new ActorRig(skin);
+            try {
+                WorkerWaterView.Carry(rig, new Pose(), vessel, false);
+                var carryGrip = rig.Fist(false);
+                foreach (bool up in new[] { true, false }) {
+                    var direction = up ? intoDeck : -intoDeck;
+                    float yaw = ActorAnimation.Yaw(direction, 0);
+                    var surface = new SurfaceStep();
+                    var plant = new PalmPlant();
+                    for (int frame = 0; frame <= 150; frame++) {
+                        var at = edge + direction * ((frame - 75) * .02f);
+                        var gait = ActorAnimation.PoseAt(ActorAction.Walk, frame / 60f, true);
+                        var pose = surface.Stand(world, gait, at, yaw, 1 / 60f);
+                        rig.Root.Transform = new Transform3D(new Basis(Vector3.Up, surface.Yaw), WorldView.To3(at + surface.Offset, surface.Height));
+                        pose = surface.Brace(pose, rig.Root.Transform, leftFree: true, rightFree: false);
+                        WorkerWaterView.Carry(rig, pose, vessel, false);
+                        surface.PlaceBoots(rig);
+                        plant.Observe(rig, true, world, edge, intoDeck);
+                        // When the grip is out of reach, the arm can only bring the vessel as close as its length allows.
+                        var shoulder = ArmReach.Shoulder(pose, Transform3D.Identity, left: false);
+                        float shortfall = Mathf.Max(0, shoulder.DistanceTo(carryGrip) - ActorRig.UpperArm - ActorRig.Forearm);
+                        float missed = rig.Fist(false).DistanceTo(carryGrip);
+                        Require(missed < shortfall + .003f,
+                            $"{skin} carrying {vessel} across the Pier at frame {frame}: the grip missed by {missed:F3} m with {shortfall:F3} m out of reach");
+                    }
+                    Require(plant.TookWeight, $"the {skin} carrying {vessel} must plant the free hand on the Pier");
+                }
+            } finally { rig.Root.Free(); }
+        }
     }
 
     private static void CheckSurfaceFootPlacementAllocatesNothing(GameData data) {
