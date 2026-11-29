@@ -154,8 +154,8 @@ public static class PierChecks {
     }
 
     /// <summary>
-    /// Follows the same two boots from approach through landing. A continuous crossing lets the check see a boot plant,
-    /// carry weight while the other leg and axe pass the lip, and leave that foothold without a jump.
+    /// Follows both boots and the free hand from approach through landing. Each contact has to stay in place
+    /// while the body changes height, and a held tool has to clear the same lip at the same time.
     /// </summary>
     private static void CheckBootsClearTheLipAndPlantOnBothLevels(GameData data) {
         var axeHead = AxeHeadCorners();
@@ -182,6 +182,8 @@ public static class PierChecks {
                     float yaw = ActorAnimation.Yaw(direction.Rotated(cameraTurn ?? 0), 0), time = gaitPhase * ActorAnimation.Duration(gait);
                     var surface = new SurfaceStep();
                     var previous = new LegAtLip[2];
+                    var handPlants = new PalmPlant[2];
+                    bool armed = gaitPhase > 0, torch = !armed && gait == ActorAction.Jog && cameraTurn == null && angle == 0;
                     int planted = 0, longestPlant = 0;
                     var landed = new bool[2];
                     string crossing = $"{gait} {(up ? "up" : "down")} the deck lip at gait phase {gaitPhase}, approach {angle:F2}, camera turn {cameraTurn:F2}";
@@ -190,12 +192,18 @@ public static class PierChecks {
                         if (frame > 0) world.MovePlayer(direction * (speed / 60), 1 / 60f);
                         time += ActorAnimation.Advance(gait, 1 / 60f, world.Player.DistanceTo(lastAt));
                         var pose = surface.Stand(world, ActorAnimation.PoseAt(gait, time, true), world.Player, yaw, 1 / 60f, cameraTurn.HasValue);
-                        bool armed = gaitPhase > 0;
-                        rig.Show(armed ? surface.CarryTool(pose) : pose, armed ? "steel_axe" : null, false);
                         var at = world.Player + surface.Offset;
                         var root = new Transform3D(new Basis(Vector3.Up, surface.Yaw), new Vector3(at.X, surface.Height, at.Y));
                         rig.Root.Transform = root;
+                        pose = armed ? surface.CarryTool(pose) : pose;
+                        if (torch) pose = pose with { RaiseL = 30, OutL = 4, ElbowL = 60 };
+                        if (armed && cameraTurn == null && angle == 0) CheckTorchAndAxeStayInHand(surface, rig, pose);
+                        pose = surface.Brace(pose, root, leftFree: !torch, rightFree: !armed);
+                        rig.Show(pose, armed ? "steel_axe" : null, false, lit: torch);
                         surface.PlaceBoots(rig);
+                        var atLip = Mathf.Abs((world.Player - edge).Dot(direction)) < .85f ? crossing : null;
+                        if (!torch) handPlants[0].Observe(rig, true, world, edge, intoDeck, atLip, frame);
+                        if (!armed) handPlants[1].Observe(rig, false, world, edge, intoDeck, atLip, frame);
                         // The extra stride on level ground is for observing both landings after the lip.
                         if (armed && Mathf.Abs((world.Player - edge).Dot(intoDeck)) <= 1.5f) {
                             foreach (var vertex in axeHead) {
@@ -223,6 +231,8 @@ public static class PierChecks {
                         planted = settled && straddles && left.GroundCenter.DistanceTo(right.GroundCenter) > .34f ? planted + 1 : 0;
                         longestPlant = Mathf.Max(longestPlant, planted);
                     }
+                    Require(handPlants[0].TookWeight || handPlants[1].TookWeight,
+                        $"{crossing}: a free palm must stay planted on the planks and bear weight as the hips change height");
                     Require(longestPlant >= 4, $"{crossing}: the body must take its weight on a wide step with a planted foot on each level");
                     Require(landed[0] && landed[1], $"{crossing}: both boots must finish the step on the destination surface");
                 }

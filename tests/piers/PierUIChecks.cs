@@ -7,7 +7,7 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
-    /// <summary>Checks the camera and the visible body while each real movement key carries the player across the lip.</summary>
+    /// <summary>Checks the camera and the visible body and the hand on the deck while each movement key carries the player across the lip.</summary>
     private async Task CheckFirstPersonKeepsItsHeadingAcrossThePierLip() {
         var home = Hosted.Player;
         var pier = PlaceFinishedPier(Hosted);
@@ -36,9 +36,15 @@ public partial class Game {
             await Until(() => world.Player.DistanceTo(start) < .03f && view.FirstPersonForward.Dot(heading) > .999f,
                 $"facing the Pier for the {key} crossing", 3);
             int crossingFrames = 0;
+            var leftHand = new PierSteps.PalmPlant();
+            var rightHand = new PierSteps.PalmPlant();
             await Holding(key, () => Until(() => {
                 var root = view.PlayerRig.Root.GlobalTransform;
                 float past = (new Vector2(root.Origin.X, root.Origin.Z) - lip).Dot(travel);
+                if (key == Key.W && Mathf.Abs(past) < .6f) {
+                    leftHand.Observe(view.PlayerRig, true, world, lip, normal);
+                    rightHand.Observe(view.PlayerRig, false, world, lip, normal);
+                }
                 if (Mathf.Abs(past) < .35f) {
                     var eyes = -camera.GlobalBasis.Z;
                     var chest = root.Basis.Z;
@@ -49,6 +55,7 @@ public partial class Game {
                 }
                 return past > 1.1f;
             }, $"crossing the Pier lip with {key}", 5));
+            if (key == Key.W) Require(leftHand.TookWeight || rightHand.TookWeight, "the player must bear weight on the planks when climbing onto the Pier");
             Require(crossingFrames >= 3, $"the {key} crossing must show the walker going over the lip");
         }
         LookAlong(original);

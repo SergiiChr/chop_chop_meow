@@ -11,6 +11,8 @@ internal struct SurfaceStep {
     internal Vector2 Offset => highStep.Offset;
     private HighStepPose highStep;
     internal readonly Pose CarryTool(Pose pose) => highStep.Active ? highStep.CarryTool(pose) : pose;
+    internal readonly Pose Brace(Pose pose, Transform3D root, bool leftFree, bool rightFree) =>
+        highStep.Active ? highStep.Brace(pose, root, leftFree, rightFree) : pose;
     internal readonly void PlaceBoots(ActorRig rig) => highStep.PlaceBoots(rig);
     private float height, speed;
     private Vector2 previous, travel;

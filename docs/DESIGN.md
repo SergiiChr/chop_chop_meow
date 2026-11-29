@@ -1922,7 +1922,8 @@ A finished Pier's deck joins the world walk search. The ramp and berth access le
 When a player or worker crosses the deck, a straw bed, or the sloping sand of the island, each boot follows its own support from `World.WalkingHeight`.
 At a single high edge the walker slows, lifts a boot clear of the face and plants it across the lip.
 The hips move over the planted boot as the other leg comes through. On a shallow approach the walker steps across the face while continuing along the bank.
-On descent the supporting leg bends before the lower boot takes the weight.
+At deck height, a walker with a free hand plants it on the upper surface and leans over it to help lift the body.
+On descent the hand supports the walker as the lower boot reaches for the ground.
 In first person the camera follows that weight shift and the body keeps facing the view while backing up or stepping sideways.
 A shovel can still collect the original beach squares even where the steps overlap them.
 The Pier blocks planting holes through the deck but does not change the beach tide, dig reach or sand yield.

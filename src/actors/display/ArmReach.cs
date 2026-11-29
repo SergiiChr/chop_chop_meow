@@ -117,13 +117,18 @@ public static class ArmReach {
     /// <summary>A point given from the hips in a pose's trunk frame, measured instead from the rig's root.</summary>
     public static Vector3 FromTrunk(Pose pose, Vector3 point) => new Vector3(0, pose.HipHeight, pose.HipShift) + TrunkBasis(pose) * point;
 
-    /// <summary>How a pose turns an arm at the shoulder and how far that arm's elbow folds, as <see cref="ActorRig.Show"/> applies them, from the trunk's frame.</summary>
-    private static (Basis Shoulder, Basis Forearm) ArmBases(Pose pose, bool left) {
+    /// <summary>The upper arm relative to the trunk, including its roll about the shoulder.</summary>
+    internal static Basis ShoulderBasis(Pose pose, bool left) {
         var shoulder = left
             ? Basis.FromEuler(new Vector3(Mathf.DegToRad(-pose.RaiseL), 0, Mathf.DegToRad(pose.OutL)))
             : Basis.FromEuler(new Vector3(Mathf.DegToRad(-pose.RaiseR), 0, Mathf.DegToRad(-pose.OutR)));
         float roll = left ? pose.ArmRollL : pose.ArmRollR;
-        if (roll != 0) shoulder *= new Basis(Vector3.Up, Mathf.DegToRad(roll));
+        return roll == 0 ? shoulder : shoulder * new Basis(Vector3.Up, Mathf.DegToRad(roll));
+    }
+
+    /// <summary>How a pose turns an arm at the shoulder and folds its elbow, as <see cref="ActorRig.Show"/> applies them.</summary>
+    private static (Basis Shoulder, Basis Forearm) ArmBases(Pose pose, bool left) {
+        var shoulder = ShoulderBasis(pose, left);
         return (shoulder, shoulder * new Basis(Vector3.Right, Mathf.DegToRad(-(left ? pose.ElbowL : pose.ElbowR))));
     }
 

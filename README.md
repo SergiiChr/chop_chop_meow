@@ -1307,7 +1307,8 @@ The marked site immediately accepts 100 wood planks and 100 stone bricks. Delive
 Once both are delivered, hold right mouse on the site with a hammer in your backpack or assign a worker to **Build**. A lone builder needs one workday.
 
 The finished Pier has a workbench in its shed, a dry dock and three berths.
-Walk toward the high edge from the beach to step up. You plant one boot on the planks, push up from the sand and bring the other boot over. You can also take the stairs.
+Walk toward the high edge from the beach to climb onto the deck. You plant a boot on the planks and use a free hand to push yourself up.
+On the way down, you lean on the deck as you lower a boot to the sand. You can also take the stairs.
 Supply the dry dock with 30 wood planks, 10 wood parts and 5 steel parts for one boat with oars.
 To make one boat yourself, deliver the materials and choose **Build** or double-click the boat recipe to walk to the shed.
 The dry dock shows the material slots beside a progress bar for the whole boat.

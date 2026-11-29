@@ -41,6 +41,51 @@ public static class PierSteps {
         return new(At(toe), At(heel), At(ankle), At(knee), At(hip), new(center.X, center.Z));
     }
 
+    /// <summary>Follows the drawn palm while the actor transfers weight over a single spot on the planks.</summary>
+    internal struct PalmPlant {
+        private Vector3 plant, previousPalm;
+        private bool previousOverPlanks;
+        private float startingHeight;
+        private int frames;
+        internal bool TookWeight { get; private set; }
+
+        internal void Observe(ActorRig rig, bool left, World world, Vector2 edge, Vector2 intoDeck, string? crossing = null, int frame = 0) {
+            var root = rig.Root.Transform;
+            var palm = root * rig.HandPad(left);
+            var floorPoint = new Vector2(palm.X, palm.Z);
+            bool overPlanks = world.Piers.Height(floorPoint) == PierSite.DeckHeight;
+            if (crossing != null && overPlanks)
+                Require(palm.Y >= PierSite.DeckHeight - .018f, $"{crossing} frame {frame}: the free palm reaches through the planks to {palm.Y:F3} m");
+            if (crossing != null && frame > 0 && (overPlanks || previousOverPlanks))
+                Require(palm.DistanceTo(previousPalm) < .18f, $"{crossing} frame {frame}: the free palm jumps {palm.DistanceTo(previousPalm):F3} m at the lip");
+            previousPalm = palm;
+            previousOverPlanks = overPlanks;
+            var elbow = root * rig.Elbow(left);
+            var hips = root * ((rig.LegJoints(true).Hip + rig.LegJoints(false).Hip) / 2);
+            var trunk = root * rig.Torso.GetParentNode3D().Transform * rig.Torso.Transform * rig.Chest.Transform;
+            var shoulders = trunk * (Vector3.Up * ActorRig.ShoulderUp);
+            var towardPalm = new Vector2(palm.X - hips.X, palm.Z - hips.Z).Normalized();
+            float lean = new Vector2(shoulders.X - hips.X, shoulders.Z - hips.Z).Dot(towardPalm);
+            // The heel of the hand sits on solid wood. The loaded forearm rises above it and the shoulders lean over it.
+            bool touching = overPlanks && (floorPoint - edge).Dot(intoDeck) > .015f && Mathf.Abs(palm.Y - PierSite.DeckHeight) < .02f
+                && elbow.Y > palm.Y + .10f && lean > .06f;
+            if (!touching) { frames = 0; return; }
+            if (frames == 0 || palm.DistanceTo(plant) > .025f) { plant = palm; startingHeight = hips.Y; frames = 0; }
+            frames++;
+            if (frames >= 8 && Mathf.Abs(hips.Y - startingHeight) >= .055f) TookWeight = true;
+        }
+    }
+
+    internal static void CheckTorchAndAxeStayInHand(SurfaceStep surface, ActorRig rig, Pose pose) {
+        pose = pose with { RaiseL = 30, OutL = 4, ElbowL = 60 };
+        rig.Show(pose, "steel_axe", false, lit: true);
+        var blade = rig.AxeHead;
+        var torchHand = rig.Fist(true);
+        rig.Show(surface.Brace(pose, rig.Root.Transform, leftFree: false, rightFree: false), "steel_axe", false, lit: true);
+        Require(rig.AxeHead.IsEqualApprox(blade) && rig.Fist(true).IsEqualApprox(torchHand),
+            "a walker carrying both the axe and torch must keep the grip on each");
+    }
+
     /// <summary>The corners of both pieces of the steel axe head measured from its grip.</summary>
     internal static Vector3[] AxeHeadCorners() {
         var axe = ActorRig.Tool("steel_axe");

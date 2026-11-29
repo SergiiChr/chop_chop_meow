@@ -5,7 +5,9 @@ namespace ChopChopMeow;
 /// <summary>Plants one boot on either side of a ledge and moves the body over the boot taking its weight.</summary>
 internal struct HighStepPose {
     private Vector2 direction, uphill, lip, upperAnchor, lowerAnchor, alongLip;
-    private bool oblique;
+    private bool oblique, braceLeft;
+    private Vector3? leftPalm, rightPalm;
+    private Vector2 braceNormal;
     internal Vector2 Offset { get; private set; }
     private bool upperLeft, ascending;
     private float weight, toolWeight, distance, rise, low;
@@ -50,6 +52,20 @@ internal struct HighStepPose {
             lowerAnchor = FootEdge(world, lip - spacing, uphill, floor);
             // In a sideways step, keep the raised knee over its boot as the hips travel along the bank.
             if (oblique && keepFacing && Mathf.Abs(facingAcross) < .5f) upperAnchor += facing.Slide(uphill) * .24f;
+            leftPalm = rightPalm = null;
+            if (Mathf.Abs(step.ToHeight - step.FromHeight) > .48f) {
+                braceNormal = normal;
+                var tangent = normal.Orthogonal();
+                var handSide = BodySide.Out(keepFacing ? facing : body, BodySide.Left);
+                braceLeft = Mathf.Abs(handSide.Dot(normal)) > .35f ? handSide.Dot(normal) > 0 : !upperLeft;
+                var transfer = oblique ? tangent * (towards.Dot(tangent) * (ascending ? -.33f : -.44f) / .8f) : Vector2.Zero;
+                float top = Mathf.Max(step.FromHeight, step.ToHeight);
+                // Reach outside the leading knee to climb up. Keep a hand beside the upper boot to lower off.
+                float width = ascending ? .35f : -.10f;
+                float inset = ascending ? .09f : .15f;
+                leftPalm = PalmOnTop(world, lip + transfer + handSide * width, normal, top, inset);
+                rightPalm = PalmOnTop(world, lip + transfer - handSide * width, normal, top, inset);
+            }
         }
         distance = (at - step.Edge).Dot(towards);
         if (oblique) {
@@ -108,6 +124,84 @@ internal struct HighStepPose {
         OutR = Mathf.Lerp(pose.OutR, 18, toolWeight)
     };
 
+    private static Vector3? PalmOnTop(World world, Vector2 beside, Vector2 normal, float top, float inset) {
+        var mark = FootEdge(world, beside, normal, top) + normal * inset;
+        if (!world.GroundOpen(mark) || Mathf.Abs(world.WalkingHeight(mark) - top) > .025f) return null;
+        return new Vector3(mark.X, top + .003f, mark.Y);
+    }
+
+    /// <summary>Turns the free shoulder over a fixed palm on the upper surface while the feet change levels.</summary>
+    internal readonly Pose Brace(Pose pose, Transform3D root, bool leftFree, bool rightFree) {
+        bool canLeft = leftFree && leftPalm.HasValue, canRight = rightFree && rightPalm.HasValue;
+        if (weight <= 0 || !(canLeft || canRight)) return pose;
+        bool left = canLeft && (!canRight || braceLeft);
+        var mark = left ? leftPalm!.Value : rightPalm!.Value;
+        var target = root.AffineInverse() * mark;
+        float strength = weight * Mathf.SmoothStep(.48f, .64f, rise);
+        float arrive = Mathf.SmoothStep(ascending ? -.88f : -.85f, ascending ? -.56f : -.59f, distance);
+        float reach = strength * arrive * (1 - Mathf.SmoothStep(ascending ? -.07f : -.14f, ascending ? .18f : .27f, distance));
+        float look = ascending ? reach : strength * arrive * (1 - Mathf.SmoothStep(-.12f, .45f, distance));
+        if (look <= 0) return pose;
+
+        // On the way down, turn to the deck and bend the knees before loading the palm.
+        int side = left ? BodySide.Left : BodySide.Right;
+        var toward = new Vector3(target.X, 0, target.Z - pose.HipShift);
+        toward = toward.LengthSquared() > .000001f ? toward.Normalized() : Vector3.Right * side;
+        var shore = root.Basis.Transposed() * new Vector3(braceNormal.X, 0, braceNormal.Y);
+        var lookAt = ascending ? toward : (shore + Vector3.Right * (side * .55f)).Normalized();
+        float bearing = Mathf.RadToDeg(Mathf.Atan2(lookAt.X, lookAt.Z));
+        if (bearing * side < -110) bearing += 360 * side;
+        float limit = ascending ? 80 : 38;
+        float turn = Mathf.Clamp(bearing - 24 * side, -limit, limit);
+        float load = Mathf.SmoothStep(ascending ? -.55f : -.60f, ascending ? -.18f : -.29f, distance);
+        float dip = ascending ? 0 : .21f * look * Mathf.Lerp(.40f, 1, Mathf.SmoothStep(-.48f, -.16f, distance));
+        float tilt = ascending ? (45 + 17 * load) * reach
+            : (35 + 15 * load) * strength * arrive * (1 - Mathf.SmoothStep(-.21f, .09f, distance));
+        var turned = new Basis(Vector3.Up, Mathf.DegToRad(turn * look));
+        var leaning = new Basis(Vector3.Up.Cross(toward), Mathf.DegToRad(tilt)) * turned;
+        var angles = ArmReach.TrunkBasis(pose).Slerp(leaning, look).GetEuler() * (180 / Mathf.Pi);
+        var braced = pose with {
+            Lean = angles.X,
+            Twist = angles.Y,
+            Sway = angles.Z,
+            Hips = pose.HipHeight - dip,
+            Head = Mathf.Lerp(pose.Head, ascending ? 17 : 58, look)
+        };
+        braced = Counterbalance(pose, braced, !left, left ? rightFree : leftFree, look);
+        return reach > 0 ? PlantPalm(pose, braced, root, mark, left, reach) : braced;
+    }
+
+    private readonly Pose PlantPalm(Pose gait, Pose braced, Transform3D root, Vector3 mark, bool left, float reach) {
+        int side = left ? BodySide.Left : BodySide.Right;
+        var restPad = ArmReach.FromTrunk(gait, ArmReach.PastFist(gait, left, ActorRig.HandPadReach));
+        // The pad clears the face on its way to the planks and retraces the arc if the walker backs out.
+        var point = (root * restPad).Lerp(mark, reach);
+        float clearance = Mathf.Sin(reach * Mathf.Pi) * .10f;
+        point.Y += clearance;
+        float inset = (new Vector2(point.X, point.Z) - lip).Dot(braceNormal);
+        float over = Mathf.SmoothStep(-.19f, -.035f, inset);
+        point.Y = Mathf.Lerp(point.Y, Mathf.Max(point.Y, mark.Y + clearance), over);
+        var palm = ArmReach.ToTrunk(braced, root.AffineInverse() * point);
+        var bendUp = ArmReach.TrunkBasis(braced).Transposed() * new Vector3(side * (ascending ? .7f : 1.45f), 1.15f, -.35f);
+        var oldElbow = ArmReach.ShoulderBasis(gait, left) * Vector3.Down;
+        var elbowToward = oldElbow.Lerp(bendUp, reach);
+        var (raise, outward, bend, roll) = ArmReach.ArmTo(palm, left, elbowToward, ActorRig.Palm,
+            forearm: ActorRig.Forearm + ActorRig.HandPadReach);
+        braced = ArmReach.WithArm(braced, left, raise, outward, bend, 1);
+        return left ? braced with { ArmRollL = roll } : braced with { ArmRollR = roll };
+    }
+
+    /// <summary>Opens a spare arm for balance or holds a carried tool steady as the supporting shoulder lowers.</summary>
+    private readonly Pose Counterbalance(Pose gait, Pose braced, bool left, bool free, float look) {
+        var arm = gait;
+        if (free) arm = ArmReach.WithArm(gait, left, 32, 31, 78, look);
+        else if (!ascending && !left) arm = ArmReach.WithArm(gait, left, 65, 20, 48, look);
+        var held = ArmReach.TrunkBasis(braced).Transposed() * ArmReach.TrunkBasis(gait) * ArmReach.ShoulderBasis(arm, left);
+        var angles = held.GetEuler(EulerOrder.Xzy) * (180 / Mathf.Pi);
+        return left ? braced with { RaiseL = -angles.X, OutL = angles.Z, ArmRollL = angles.Y, ElbowL = arm.ElbowL }
+            : braced with { RaiseR = -angles.X, OutR = -angles.Z, ArmRollR = angles.Y, ElbowR = arm.ElbowR };
+    }
+
     private static Vector2 FootEdge(World world, Vector2 beside, Vector2 uphill, float floor) =>
         HighStep.TryFind(world, beside, uphill, floor, out var lip) ? lip.Edge : beside;
 
@@ -139,7 +233,9 @@ internal struct HighStepPose {
         float sole = rise * Mathf.SmoothStep(-.91f, -.60f, distance) +
             .055f * (Mathf.SmoothStep(-.91f, -.64f, distance) - Mathf.SmoothStep(-.56f, -.49f, distance))
             + .045f * Mathf.SmoothStep(.43f, .63f, distance);
-        Place(rig, upperLeft, upperAnchor + uphill * across, low + sole, Mathf.DegToRad(68) * heel);
+        // As the hips drop the ankle rolls past the edge, leaving the ball of the boot on the planks.
+        float toeRoll = 68 + 14 * (1 - Mathf.SmoothStep(-.22f, -.12f, distance));
+        Place(rig, upperLeft, upperAnchor + uphill * across, low + sole, Mathf.DegToRad(toeRoll) * heel);
 
         // Reach the other boot out in front of the face before lowering it onto the sand.
         across = -.50f + .34f * Mathf.SmoothStep(-.22f, .12f, distance) + .74f * Mathf.SmoothStep(.12f, .47f, distance)

@@ -1114,7 +1114,8 @@ public partial class WorldView : Node3D {
                 holdLantern = equipped != null && who.Health > 0 && who.Sheltered == 0 && !torch && !barrel && vessel == null
                     && door == null && pull.PullL <= 0 && Carries(state);
                 if (holdLantern) pose = pose with { RaiseL = 30, OutL = 18, ElbowL = 60 };
-                ShowStanding(rig, state, pose, tool, torch, door, dt, barrel, vessel);
+                ShowStanding(rig, state, pose, tool, torch, door, dt, barrel, vessel,
+                    leftHeld: holdLantern || pull.PullL > 0, rightHeld: pull.PullR > 0);
             }
         }
         rig.Lanterns?.Sync(World, who, equipped, holdLantern ? rig.Fist(left: true) : null, ActorRig.TorchLightEnergy(night), state);
@@ -1140,24 +1141,28 @@ public partial class WorldView : Node3D {
 
     /// <summary>Draws the actor in its standing pose, settling its feet onto the steps while at a cabin door.</summary>
     private static void ShowStanding(ActorRig rig, ActorState state, Pose pose, string? tool, bool torch,
-        DoorShown? door, float dt, bool barrel, string? vessel, bool filled = false) {
+        DoorShown? door, float dt, bool barrel, string? vessel, bool filled = false, bool leftHeld = false, bool rightHeld = false) {
         Vector3? jamb = null;
         if (door is DoorShown at) {
             (pose, jamb) = DoorwayView.StandAt(pose, state, at, state.OnSteps ? dt : StairSteps.Settle);
             rig.Root.Position += Vector3.Up * state.Lift;
             state.OnSteps = true;
         } else { state.Lift = 0; state.LiftSpeed = 0; state.OnSteps = false; }
-        state.HipHeight = pose.HipHeight;
-        if (tool != null && Carries(state)) pose = state.Surface.CarryTool(pose);
+        bool canCarryTool = Carries(state);
+        if (tool != null && canCarryTool) pose = state.Surface.CarryTool(pose);
         // Between actions the torch arm stays raised with the forearm level, which is the angle the flame is built for.
         if (torch && state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run) pose = pose with { RaiseL = 30, OutL = 4, ElbowL = 60 };
+        // A crate or barrel takes both hands. A bottle or bucket travels in the right, a torch or lantern in the left.
+        if (!barrel && (canCarryTool || state.Action == ActorAction.Carry && vessel != null))
+            pose = state.Surface.Brace(pose, rig.Root.Transform, leftFree: !leftHeld && !torch, rightFree: !rightHeld && tool == null && vessel == null);
+        state.HipHeight = pose.HipHeight;
         if (WeaponSwing.Of(state.Action) is WeaponSwing weapon) {
             if (weapon.CarriesUpright && state.Blend < 1) pose = weapon.FollowGrip(pose, state.Time);
             rig.Show(pose, null, false, lit: torch);
             rig.ShowWeapon(weapon, state.Time);
         } else if (barrel) rig.HugBarrel(pose, torch);
         else if (vessel != null) WorkerWaterView.Carry(rig, pose, vessel, filled, torch);
-        else if (tool != null && Carries(state) && WeaponSwing.ForItem(tool) is { CarriesUpright: true } ready) {
+        else if (tool != null && canCarryTool && WeaponSwing.ForItem(tool) is { CarriesUpright: true } ready) {
             rig.Show(ready.FollowGrip(pose, 0), null, false, lit: torch);
             rig.ShowWeapon(ready, 0);
         } else rig.Show(pose, tool, state.Action == ActorAction.Carry, state.Action == ActorAction.Perch, torch);
