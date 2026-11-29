@@ -375,6 +375,7 @@ public partial class WorldView : Node3D {
 
     /// <summary>Keeps the camera on the player; called before any projection so input sees the current frame.</summary>
     private void SyncCamera() {
+        var followed = World.Me.BoatId != 0 && PropOf(World.Me.BoatId) is BoatProp boat ? boat.Seat(World.Me.BoatSeat) : World.Player;
         if (FirstPerson) {
             if (camera.Projection != Camera3D.ProjectionType.Perspective) {
                 SetFirstPersonBackground(true);
@@ -383,7 +384,7 @@ public partial class WorldView : Node3D {
                     tree.Fade = 0; SetFade(tree.SwayParts, 0);
                 }
             }
-            var at = World.Player;
+            var at = followed;
             float floor = World.Me.BoatId != 0
                 ? CoastView.LevelAtTide(World.Beach.Tide) + LakeAppearance.SeaHeight(at) - LakeAppearance.Level - .58f
                 : World.Piers.Height(at) ?? -Terrain.BedDepth(at);
@@ -400,7 +401,7 @@ public partial class WorldView : Node3D {
         float turn = AnimationReview && WaterReview != null ? CameraTurn - ReviewTurn : CameraTurn;
         var back = new Vector3(across, MathF.Sin(pitch), across).Rotated(Vector3.Up, Mathf.DegToRad(turn));
         var target = AnimationReview ? ReviewCenter + To3(reviewActor.Position, WaterReview != null ? reviewActor.Lift : 0)
-            : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? World.Player);
+            : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? followed);
         camera.Basis = Basis.LookingAt(-back, Vector3.Up);
         camera.Position = target + back * (EnvironmentReview ? EnvironmentCameraDistance : 60);
         if (EnvironmentReview && EnvironmentCameraDistance > 60) sun.DirectionalShadowMaxDistance = EnvironmentCameraDistance + 40;
@@ -691,6 +692,7 @@ public partial class WorldView : Node3D {
         bool moved = dt > 0 || worldReplaced;
         if (moved || EnvironmentReview) UpdateActors(dt);
         SyncThings(dt);
+        if (World.Me.BoatId != 0) SyncCamera();
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
         SyncInsideDoorPOV();
         worldReplaced = false;
@@ -747,7 +749,7 @@ public partial class WorldView : Node3D {
         bool occupied = false;
         foreach (var player in World.Players)
             if (player.BoatId == boat.Id) { occupied = true; break; }
-        model.Sync(boat, dt, occupied, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview);
+        model.Sync(boat, dt, World.Time, World.Remote, occupied, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview);
         if (!occupied) return;
         foreach (var player in World.Players)
             if (player.BoatId == boat.Id && RigOf(player.Id) is ActorRig rig && rig.Root.Visible)
@@ -1153,13 +1155,15 @@ public partial class WorldView : Node3D {
             var stone = bench.StoneBrickBlank;
             if (cuttingStoneBricks.Add(subject.Id) && !stone.Visible) {
                 var near = bench.Body.ToLocal(To3(state.Position));
-                stone.Position = new Vector3(Math.Clamp(near.X * .5f, -.4f, .4f), stone.Position.Y,
-                    Math.Clamp(near.Z * .5f, -.201f, .201f));
+                stone.Position = new Vector3(Math.Clamp(near.X * .5f, -.35f, .35f), stone.Position.Y,
+                    Math.Clamp(near.Z * .5f, -.18f, .18f));
             }
-            return stone.ToGlobal(Vector3.Up * .5f);
+            return bench.StoneBrickCut(BrickworkProgress(subject));
         }
         return strikes.At(subject, state.Position, action, prop);
     }
+
+    private float BrickworkProgress(Thing bench) => bench.Progress / World.Data.Recipes["stone_brick"].Seconds;
 
     /// <summary>Feeds an actor's work into the object it works on: bellows travel, impact shakes, chips and sparks.</summary>
     private void Work(ActorState actor, Thing? subject, ActorRig rig) {
@@ -1217,8 +1221,8 @@ public partial class WorldView : Node3D {
         // Chips and soil fly from where the blow lands, or from the side of what is worked toward the worker where no blow is aimed.
         Vector3 Hit(float height) => actor.Mark is Vector3 mark ? mark + Vector3.Up * (height < .2f ? height : 0) : side + Vector3.Up * height;
         switch (subject.Kind) {
-            case ThingKind.Bench when action == ActorAction.CutStoneBricks:
-                Burst(Hit(1), Stone("99988d", .94f), 4, 1.5f, .6f, 9, .024f);
+            case ThingKind.Bench when action == ActorAction.CutStoneBricks && prop is BenchProp bench:
+                Burst(Hit(1), Stone("99988d", .94f), 4, 1.5f, .6f, 9, .034f - .005f * bench.StoneBrickStage);
                 break;
             case ThingKind.Tree when prop is TreeProp tree:
                 Burst(Hit(1.1f), Mat("d9b07a"), 7, 2.6f, .55f, 9, .06f);
@@ -1324,7 +1328,7 @@ public partial class WorldView : Node3D {
             var look = (t.Pos, t.Remaining, t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage : t.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.WolfCorpse || t.IsDug ? t.Progress : 0, t.MineStage, t.FarmStage, t.Kind == ThingKind.Hut && dark, live);
             if (!live && prop.Seen && prop.Look == look) continue;
             Show(prop, true);
-            if (prop.Look.Pos != t.Pos) prop.Root.Position = RestsAt(t);
+            if (prop is not BoatProp && prop.Look.Pos != t.Pos) prop.Root.Position = RestsAt(t);
             // A change plays out only where the player was already watching, not on a thing first seen or seen again this frame.
             bool watched = live && prop.Seen && prop.Look.Live;
             // Preview distant shapes and positions without replacing the small details the overhead view remembers.
@@ -1636,7 +1640,8 @@ public partial class WorldView : Node3D {
                 // Slotted tools lie on the bench top, but for a hammer in someone's hands.
                 if (!live) break;
                 bool cutting = cuttingStoneBricks.Contains(t.Id);
-                bench.StoneBrickBlank.Visible = cutting;
+                bench.StoneBrickBlank.Visible = cutting || t.Making == "stone_brick";
+                if (!cutting && bench.StoneBrickBlank.Visible) bench.StoneBrickCut(BrickworkProgress(t));
                 bench.Chisel.Show(cutting && World.BenchTool(t, "chisel") == "steel_chisel" ? null : World.BenchTool(t, "chisel"));
                 bench.Hammer.Show(swung.Contains(t.Id) ? null : World.BenchTool(t, "hammer"));
                 prop.Body.Position = new Vector3(wobble * .02f, 0, 0);

@@ -1,6 +1,7 @@
 using System;
 using ChopChopMeow;
 using Godot;
+using static BoatSteps;
 using static Checks;
 using static SetupSteps;
 using static WorldSteps;
@@ -8,7 +9,9 @@ using static WorldSteps;
 internal static class BoatChecks {
     internal static void Run(GameData data) {
         Test(CheckTwoPlayersRowOutAndLandOnTheIsland, data);
+        Test(CheckPassengerStepsOffWhileRowerCastsOff, data);
         Test(CheckDockSpaceAndSharedBoatAfterRejoining, data);
+        Test(CheckCoastalHeadlandStopsTheHull, data);
         Test(CheckRowingAndTurningAllocateNothing, data);
     }
 
@@ -36,17 +39,25 @@ internal static class BoatChecks {
         Require(world.Boats.Leave() && world.Boats.Docked(pier, 2) == boat && world.CanStand(host.Pos), "the voyage should end with the boat moored and the player on the dock");
     }
 
-    /// <summary>Steer with exactly the same forward and turn commands as WASD, stopping when the bow reaches its destination.</summary>
-    private static void RowToward(World world, Thing boat, Vector2 goal) {
-        for (int frame = 0; frame < 2400; frame++) {
-            var delta = goal - boat.Pos;
-            if (delta.Length() < .9f) break;
-            float angle = Mathf.AngleDifference(boat.Boat!.Heading, delta.Angle());
-            world.Boats.Row(Math.Abs(angle) < .32f ? 1 : 0, Math.Abs(angle) < .07f ? 0 : Math.Sign(angle));
-            world.Tick(1 / 30f);
-            if (SandIsland.Dry(goal) && delta.Length() <= 7) break;
-        }
-        world.Boats.Row(0, 0);
+    private static void CheckPassengerStepsOffWhileRowerCastsOff(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = PlaceFinishedPier(world);
+        var boat = world.Boats.Launch(pier, 2);
+        var dock = pier.ToWorld(new Vector2(-.15f, 8.9f));
+        world.Player = dock;
+        Give(world, "stone", 2);
+        Require(world.Craft("stone_chisel"), "a hand recipe must be queued before boarding");
+        var passenger = world.Arrive("passenger", 2);
+        passenger.Pos = dock;
+        Require(world.Boats.Board(boat) && world.As(passenger, () => world.Boats.Board(boat)), "both players must start aboard");
+        world.Boats.Row(1, 0);
+        world.Tick(.15f);
+        Require(world.As(passenger, () => world.Boats.Leave()) && world.Piers.Walkable(passenger.Pos),
+            "a passenger can step back onto the Pier as the rower begins to pull away");
+        var at = boat.Pos;
+        world.Tick(.5f);
+        Require(world.CraftTime == 0 && world.CraftRate == 0, "the rower must keep both hands free for the oars");
+        Require(boat.Boat!.PierId == 0 && boat.Pos.DistanceTo(at) > .2f, "the rower's held stroke must keep carrying the boat away");
     }
 
     private static void CheckDockSpaceAndSharedBoatAfterRejoining(GameData data) {
@@ -73,6 +84,22 @@ internal static class BoatChecks {
         world.Vacate();
         var guest = world.Arrive("old-rower", 3);
         Require(guest.BoatId == boat.Id && guest.Pos.DistanceTo(at) < 1, "rejoining at sea should keep the traveller aboard");
+    }
+
+    private static void CheckCoastalHeadlandStopsTheHull(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = PlaceFinishedPier(world);
+        var boat = world.Boats.Launch(pier, 2);
+        world.Player = pier.ToWorld(new Vector2(-.15f, 8.9f));
+        Require(world.Boats.Board(boat), "the helmsman starts aboard");
+        boat.Pos = Terrain.Point(264, 64);
+        boat.Boat!.Heading = (-Terrain.Seaward).Angle();
+        world.Boats.Row(1, 0);
+        world.Boats.Tick(3);
+        Require(Terrain.Along(boat.Pos) < 258, "the open water beyond the headland must remain navigable");
+        world.Boats.Tick(12);
+        Require(Terrain.Along(boat.Pos) > 238 && MountainShape.Surface(boat.Pos) < Terrain.FloorDepth(boat.Pos),
+            "a hull rowing landward must stop where the headland emerges above the sea");
     }
 
     private static void CheckRowingAndTurningAllocateNothing(GameData data) {

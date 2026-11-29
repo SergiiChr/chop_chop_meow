@@ -780,6 +780,7 @@ Some recipes need a better tool:
 - Tin cans (1 tin sheet → 2) need a steel hammer.
 - Crush rocks (1 stone → 10 gravel) needs a steel hammer and is made only at the bench.
 - Cut stone bricks (1 stone → 2 stone bricks and 1 gravel) needs a steel chisel and is made only at the bench.
+  The stone starts rough on the bench, loses its corners and takes the shape of a brick.
   The two goods have their own slots. A finished batch waits until both fit.
 - A mortar and pestle (3 stone, by hand or at the bench) needs a steel chisel.
 - A steel water bottle (1 steel sheet + 1 wood part) needs a steel hammer.

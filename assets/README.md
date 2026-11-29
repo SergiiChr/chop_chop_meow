@@ -106,6 +106,8 @@ Models are assembled from code-built or baked Godot meshes.
   - A heap shows as many pieces as its triangles allow, so a full pile and a fully stocked packing station stay under their ceilings whatever the good.
 - `src/items/display/StoneBrickShape.cs` — a split-faced grey brick with clipped corners, shared by the stone brick heap,
   icon, bench and pier. The heap lays bricks in rows, and the icon shows two offset bricks.
+- `src/items/display/StoneBrickCutting.cs` — the rough bench stone and two partly dressed forms. The last form uses
+  the finished stone brick mesh. Each form gives the chisel and chips a point on its worked face.
 - `src/CharcoalShape.cs` — charcoal as three pressed briquettes: six-sided logs with a hole through the middle, two lying and one leaning on them, in one mesh that carries its own colours. The icon shows the three as built, and a heap is made of single briquettes.
 - `StockPile` in `src/PileShape.cs` — a good heaped on any model: pieces of the good on a pad, more of them the more there is, drawn in one batch.
 
@@ -140,7 +142,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 ### Buildings and stations
 
-- `src/piers/display/PierProp.cs` — individual timber planks and stone brick footings, with three mooring cleats and
+- `src/piers/display/PierProp.cs` — individual timber planks, stone brick footings and a staggered low shed wall, with three mooring cleats and
   an open-front shed with a bench, tools and a slip into the sea. The raised deck clears high tide and the shed's roof
   draws away while a builder is working so the hull and their hands stay visible.
 - `src/boats/display/BoatShape.cs` and `src/boats/display/BoatModel.cs` — a wide-transomed wooden boat with curved

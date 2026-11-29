@@ -15,6 +15,7 @@ public static class PierChecks {
         Test(CheckWorkerBuildsPierAndHaulsForDryDock, data);
         Test(CheckWorkersHandOffTheSameHull, data);
         Test(CheckPlayersTakeTurnsAndKeepHullProgress, data);
+        Test(CheckLoadingFreesPlayerShedsAndRetainsBothHulls, data);
         Test(CheckShedMakesThreeBoats, data);
         Test(CheckLaunchWaitsForTheReservedBerthToClear, data);
     }
@@ -148,6 +149,8 @@ public static class PierChecks {
         var world = EmptyWorld(data);
         var pier = PlaceFinishedPier(world);
         SupplyHull(world, pier);
+        Give(world, "stone", 2);
+        Require(world.Craft("stone_chisel"), "a hand recipe must be queued before entering");
         world.Player = PierSite.Door(pier);
         world.Piers.StartBoat(pier);
         Require(world.Me.PierShed == pier.Id, "the builder must enter the shed");
@@ -156,6 +159,7 @@ public static class PierChecks {
         Require(world.Player == stand, "movement must lock when work starts");
         world.Tick(2);
         float progress = pier.BoatProgress;
+        Require(world.CraftTime == 0 && world.CraftRate == 0, "fitting a hull must pause hand crafting");
         var neighbor = world.Arrive("neighbor", 2);
         using (world.ActAs(neighbor)) {
             world.Player = PierSite.Door(pier);
@@ -171,6 +175,34 @@ public static class PierChecks {
         }
         world.Depart(neighbor.Id);
         Require(pier.BoatBuilder == 0 && pier.BoatProgress > progress, "disconnecting should free the shed without losing work");
+    }
+
+    private static void CheckLoadingFreesPlayerShedsAndRetainsBothHulls(GameData data) {
+        var world = EmptyWorld(data);
+        world.Vacate();
+        var owner = world.Arrive("owner", 41);
+        var guest = world.Arrive("guest", 76);
+        var first = PlaceFinishedPier(world);
+        var second = PlaceFinishedPier(world, 20);
+        foreach (var (builder, pier) in new[] { (owner, first), (guest, second) }) {
+            using var actor = world.ActAs(builder);
+            SupplyHull(world, pier);
+            world.Player = PierSite.Door(pier);
+            world.Piers.StartBoat(pier);
+        }
+        world.Tick(1);
+        world.Deserialize(world.Serialize());
+        world.Vacate();
+        world.Arrive("owner", 53);
+        foreach (var old in new[] { first, second }) {
+            var pier = world.Find(old.Id)!;
+            Require(pier.BoatBuilder == 0 && pier.BoatProgress > 0 && pier.BoatProgress == old.BoatProgress,
+                "loading must release every player's shed and retain that hull's work, even before its builder rejoins");
+            world.Player = PierSite.Door(pier);
+            world.Piers.StartBoat(pier);
+            Require(pier.BoatBuilder == 53, "the returning player must be able to resume either hull with their new peer ID");
+            world.Piers.Leave();
+        }
     }
 
     private static void CheckShedMakesThreeBoats(GameData data) {

@@ -15,7 +15,15 @@ internal static class StoneBrickShape {
         return brick;
     }
 
-    private static ArrayMesh Build() {
+    private static ArrayMesh? masonry;
+
+    /// <summary>Draws the same chipped outline and stone finish without the loose brick's underside and bevel strips.</summary>
+    internal static void AddMasonryBrick(Node3D parent, Vector3 at, Vector3 size, float yaw = 0) {
+        var brick = Add(parent, masonry ??= Build(masonry: true), Finish, at, scale: size);
+        brick.Rotation = new Vector3(0, yaw, 0);
+    }
+
+    private static ArrayMesh Build(bool masonry = false) {
         Vector2[] plan = [new(-.5f, -.33f), new(-.42f, -.5f), new(.4f, -.5f), new(.5f, -.28f),
             new(.5f, .34f), new(.39f, .5f), new(-.4f, .5f), new(-.5f, .31f)];
         var mesh = new SurfaceTool();
@@ -36,6 +44,12 @@ internal static class StoneBrickShape {
         for (int i = 0; i < plan.Length; i++) {
             int j = (i + 1) % plan.Length;
             float light = .025f * (i % 3);
+            if (masonry) {
+                var top = Corner(i, .5f, .88f); var next = Corner(j, .5f, .88f);
+                Side(Corner(i, -.5f, 1), Corner(j, -.5f, 1), next, top, light);
+                Face(Vector3.Up * .5f, top, next, Vector3.Up, .05f + light / 2);
+                continue;
+            }
             var a = Corner(i, -.37f, 1); var b = Corner(j, -.37f, 1);
             var c = Corner(j, .32f, .98f); var d = Corner(i, .32f, .98f);
             var floorA = Corner(i, -.5f, .91f); var floorB = Corner(j, -.5f, .91f);

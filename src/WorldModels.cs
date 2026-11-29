@@ -172,6 +172,17 @@ public sealed class AnvilProp : Prop {
 public sealed class BenchProp : Prop {
     public SlottedTool Chisel = null!, Hammer = null!;
     public MeshInstance3D StoneBrickBlank = null!;
+    internal int StoneBrickStage;
+
+    /// <summary>Shows the face the current batch has reached, and returns the chisel mark on that face.</summary>
+    internal Vector3 StoneBrickCut(float progress) {
+        int stage = StoneBrickCutting.At(progress);
+        if (stage != StoneBrickStage) {
+            StoneBrickStage = stage;
+            StoneBrickBlank.Mesh = StoneBrickCutting.MeshAt(stage);
+        }
+        return StoneBrickBlank.ToGlobal(StoneBrickCutting.CutAt(stage));
+    }
 }
 
 public sealed class PileProp : Prop {
@@ -222,7 +233,7 @@ public static class WorldModels {
             for (int id = 0; id < looks; id++) {
                 var prop = Build(new Thing { Id = id, Kind = kind });
                 if (prop is PierProp pier) pier.WarmConstruction();
-                if (prop is BenchProp bench) bench.StoneBrickBlank.Visible = true;
+                if (prop is BenchProp bench) StoneBrickCutting.Warm(bench.Body);
                 if (prop is HutProp hut) hut.RoofBarrel.Visible = true;
                 if (prop is LanternProp lantern) lantern.Model.Sync(Lanterns.Capacity, 0);
                 if (prop is ForgeProp forge) forge.Blowing.Warm();
@@ -725,7 +736,7 @@ public static class WorldModels {
         Add(body, BenchShape.Vise, BenchShape.Steel, Vector3.Zero);
         Cylinder(body, .014f, .014f, .19f, new Vector3(.35f, .86f, .37f), steel, new Vector3(90, 0, 0), 10);
         Cylinder(body, .012f, .012f, .15f, new Vector3(.35f, .86f, .46f), steel, sides: 10);
-        prop.StoneBrickBlank = StoneBrickShape.AddBrick(body, new Vector3(0, .899f, 0), new Vector3(.28f, .168f, .18f));
+        prop.StoneBrickBlank = StoneBrickCutting.AddBlank(body);
         prop.StoneBrickBlank.Visible = false;
         prop.Chisel = new SlottedTool(body, new Vector3(-.3f, .815f, .05f), 30, ("stone_chisel", .02f), ("steel_chisel", .02f));
         prop.Hammer = new SlottedTool(body, new Vector3(.05f, .815f, -.1f), -20, ("wood_hammer", .052f), ("steel_hammer", .034f));

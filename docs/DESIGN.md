@@ -130,9 +130,11 @@ Simulation and data:
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing or ripe |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, its three building stages, supplying it, working it underground and the end goal's working mines |
 | `src/boats/Boats.cs`, `src/boats/model/BoatState.cs` | Shared boat seats, rowing, steering, berth clearance and landing on shore |
+| `src/boats/display/BoatPanel.cs`, `src/boats/display/BoatProp.cs`, `src/boats/display/BoatModel.cs`, `src/boats/display/BoatShape.cs` | Boarding and landing controls, hull construction, oar strokes and both seated riders |
 | `src/boats/SandIsland.cs`, `src/boats/display/SandIslandView.cs` | Where the sand island rises through the water, where players can walk and how its sand is shaded |
 | `src/piers/Piers.cs`, `src/piers/PierHaul.cs` | Shore placement, Pier construction, material deliveries, and the shared dry dock's shed work and berth reservation |
 | `src/piers/model/PierSite.cs`, `src/piers/model/PierStage.cs`, `src/piers/model/BoatStage.cs` | Pier geometry, building stages and the stages of an unfinished hull |
+| `src/piers/display/PierProp.cs`, `src/piers/display/PierWorkView.cs` | The timber and masonry Pier, its dry dock and the builder fitting and launching a hull |
 | `src/piers/display/PierPanel.cs` | Pier supply slots, jobs, shed controls, and berths |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far a mine is built |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
@@ -294,6 +296,7 @@ Rendering and sound:
 | `src/terrain/display/BedMap.cs` | The baked map of where the drawn water lies, which the terrain draws its beds by |
 | `src/EnvironmentPlacement.cs`, `src/GroundDressing.cs` | Grass, ferns and flowers from the baked placement, cleared around buildings and paths |
 | `src/paths/display/GravelPathView.cs` | Laid gravel paths as the ground draws them: the map of how far each spot is from the gravel's edge |
+| `src/items/display/StoneBrickCutting.cs` | The bench stone and the point on each face its chisel cuts |
 | `src/items/display/StoneBrickShape.cs` | Rough-cut stone brick shared by the item, bench and pier |
 | `src/paths/display/GravelPathShape.cs` | One gravel path tile as a model, for the plan's icon, its ghost while placing and the remove selector's red pad |
 | `src/buildings/display/RemovalMark.cs` | The red mark on the building or gravel path tile the remove selector points at |
@@ -1489,7 +1492,8 @@ Esc exits.
 Crush rocks (`gravel`, a steel hammer at the bench) makes 10 gravel from 1 stone.
 Cut stone bricks (`stone_brick`, a steel chisel at the bench) makes 2 stone bricks and 1 gravel from 1 stone.
 The recipe map hangs each item under the first ingredient of its main recipe, and its details show any extra product or
-other recipe that makes it. A worker or player cutting stone holds the steel chisel against the stone on the bench.
+other recipe that makes it. The chisel cuts successively dressed faces on a bench blank as the batch advances.
+The last face leaves the shape used for a finished brick, and the mark the chisel aims for belongs to the visible face.
 Each hammer blow on it plays `mine_ore`, the recipe's own sound (`RecipeDef.Sound`), in place of the bench's knock.
 The gravel path is a building plan (`ThingKind.GravelPath`, 4 gravel) but never a thing: `Construction.Build` hands it
 to `World.GravelPaths` (`src/paths/GravelPaths.cs`), which keeps the laid tiles.

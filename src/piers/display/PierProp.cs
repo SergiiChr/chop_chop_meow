@@ -12,7 +12,6 @@ internal sealed class PierProp : Prop {
     internal const float CradleHeight = PierSite.DeckHeight + .25f;
     private static Material Joist => Wood("745238");
     private static Material Trim => Wood("684b33");
-    private static Material Paint => Wood("c1b59a");
     private static Material RoofMetal => Metal("785044", .83f, .24f);
     private static Material Fastener => Metal("666866", .7f, .45f);
     private static readonly string[] PlankTints = ["bc986e", "b58f66", "aa845e", "b58a60", "c29d74"];
@@ -78,7 +77,7 @@ internal sealed class PierProp : Prop {
             for (int row = 0; row < 2; row++) {
                 for (int across = -1; across <= 1; across += 2) {
                     var p = point + (row == 0 ? Vector2.Right : Vector2.Down) * (across * .16f);
-                    StoneBrickShape.AddBrick(stage, V(p.X, -.21f - row * .14f, p.Y),
+                    StoneBrickShape.AddMasonryBrick(stage, V(p.X, -.21f - row * .14f, p.Y),
                         new(.311f, .139f, .55f), row * Mathf.Pi / 2);
                 }
             }
@@ -122,26 +121,41 @@ internal sealed class PierProp : Prop {
                 V(deck.GetCenter().X, -.0405f, deck.Position.Y + (i + .5f) * spacing), Wood(PlankTints[(i * 3) % PlankTints.Length]));
     }
 
+    private static void ShedWall(Node3D stage, float start, float end, float across, int bricks, bool alongSlip) {
+        const float course = .249f, depth = .19f, joint = .009f;
+        float span = (end - start) / bricks;
+        for (int row = 0; row < 3; row++) {
+            bool staggered = row == 1;
+            for (int i = 0; i < bricks + (staggered ? 1 : 0); i++) {
+                float left = start + (i - (staggered ? .5f : 0)) * span;
+                float right = Mathf.Min(end, left + span);
+                left = Mathf.Max(start, left);
+                float middle = (left + right) / 2, height = (row + .5f) * course;
+                var center = alongSlip ? V(across, height, middle) : V(middle, height, across);
+                StoneBrickShape.AddMasonryBrick(stage, center, new(right - left - joint, course - joint, depth),
+                    alongSlip ? Mathf.Pi / 2 : 0);
+            }
+        }
+    }
+
     private static void BuildShed(Node3D stage, Node3D canopy, Node3D slip, Node3D rack) {
         foreach (float z in new[] { 1.06f, 4.75f }) {
             foreach (float x in new[] { -4.19f, -.96f }) {
                 float socket = z > 3 ? .29f : 0;
                 Box(stage, new(.135f, 2.17f - socket, .135f), V(x, 1.07f + socket / 2, z), Joist);
                 if (socket == 0) continue;
-                StoneBrickShape.AddBrick(stage, V(x, .073f, z), new(.365f, .145f, .434f));
-                StoneBrickShape.AddBrick(stage, V(x, .214f, z), new(.352f, .145f, .368f), Mathf.Pi / 2);
+                StoneBrickShape.AddMasonryBrick(stage, V(x, .073f, z), new(.365f, .145f, .434f));
+                StoneBrickShape.AddMasonryBrick(stage, V(x, .214f, z), new(.352f, .145f, .368f), Mathf.Pi / 2);
             }
             Box(canopy, new(3.35f, .15f, .143f), V(-2.58f, 2.12f, z), Joist);
         }
         foreach (float x in new[] { -4.19f, -.96f })
             Box(canopy, new(.135f, .16f, 3.8f), V(x, 2.13f, 2.91f), Joist);
 
-        // Low paling leaves the open side readable from the game camera and the high side shelters the bench.
-        for (int i = 0; i < 9; i++)
-            Box(stage, new(.091f, 1.12f, .39f), V(-4.19f, .55f, 1.23f + i * .425f), Paint);
-        for (int i = 0; i < 4; i++)
-            Box(stage, new(.35f, .82f, .084f), V(-1.80f + i * .245f, .41f, 1.07f), Paint);
-        Box(stage, new(1.23f, .11f, .113f), V(-1.44f, .83f, 1.07f), Joist);
+        // The low stone wall backs the bench without closing off the window or the slip.
+        ShedWall(stage, 1.12f, 4.52f, -4.19f, 6, alongSlip: true);
+        ShedWall(stage, -2.01f, -.98f, 1.07f, 2, alongSlip: false);
+        Box(stage, new(1.15f, .09f, .205f), V(-1.48f, .787f, 1.07f), Joist);
 
         var roofSlope = new Vector3(0, 0, 7);
         Box(canopy, new(3.62f, .062f, 4.02f), V(-2.58f, 2.27f, 2.92f), RoofMetal, roofSlope);

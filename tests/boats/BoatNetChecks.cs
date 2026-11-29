@@ -46,14 +46,4 @@ public partial class Game {
         await Until(() => world.Me.BoatId == 0, "the guest returning to the dock");
         await CloseWithEsc();
     }
-
-    private async Task<Thing> OpenBoatAndBoard() {
-        var boat = world.ThingsOf(ThingKind.Boat).Single(t => t.Pos.DistanceTo(world.Player) < 2.65f);
-        var bow = boat.Pos + Vector2.FromAngle(boat.Boat!.Heading) * .72f;
-        await Click(view.Screen(bow, .28f));
-        await Until(() => FindButton(panel, "Board boat") != null, "clicking the hull opening its boarding control");
-        await Click(FindButton(panel, "Board boat")!);
-        await Until(() => world.Me.BoatId == boat.Id, "this player boarding the selected boat");
-        return boat;
-    }
 }

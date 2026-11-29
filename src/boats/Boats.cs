@@ -110,8 +110,10 @@ public sealed class Boats(World world) {
         var p = world.S.Actor;
         if (world.Find(p.BoatId) is not { Boat: not null } boat) return false;
         if (world.Forwarded(Verb.LeaveBoat)) return true;
-        var (pier, berth) = LandingBerth(boat);
-        if (pier != null) Moor(boat, pier, berth);
+        if (p.BoatSeat == 0) {
+            var (pier, berth) = LandingBerth(boat);
+            if (pier != null) Moor(boat, pier, berth);
+        }
         if (LandingPoint(boat) is not Vector2 landing) { world.Say("Row alongside a dock or a sandy shore to get out."); return false; }
         StepOut(p, boat);
         p.Pos = landing; p.Warp++;
@@ -230,8 +232,13 @@ public sealed class Boats(World world) {
         else state.Speed = 0;
     }
 
-    private static bool Navigable(Vector2 p) => Terrain.Along(p) <= 302 && Math.Abs(Terrain.Across(p)) <= 72
-        && Terrain.Sea(p) && !SandIsland.Dry(p);
+    private static bool Navigable(Vector2 p) {
+        float along = Terrain.Along(p), across = Terrain.Across(p);
+        if (along > 302 || Math.Abs(across) > 72 || !Terrain.Sea(p) || SandIsland.Dry(p)) return false;
+        // The mountains taper into the sea at the ends of the beach. Beyond their toes the water is open again.
+        return Terrain.FromMountains(p) >= 0 || along >= Terrain.Coast(across) + MountainShape.HeadlandLength ||
+            MountainShape.Surface(p) < Terrain.FloorDepth(p);
+    }
 
     private void PlaceCrew(Thing boat) {
         foreach (var p in world.Players) if (p.BoatId == boat.Id) p.Pos = SeatPoint(boat, p.BoatSeat);
