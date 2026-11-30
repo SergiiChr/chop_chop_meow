@@ -2292,7 +2292,7 @@ A step into X1's mouth from the valley takes a player underground and a step bac
 `Caves.Move`).
 The far exit holds a stone deposit (`CaveBlockage`) with 100 stone, using ordinary pickaxe gathering.
 Its remaining stone is shared and saved. Its final mining time is kept in `Thing.Progress`, so the exit remains
-closed for the final collapse. `CaveBlockageProp` drops separate pieces progressively and the upper arch last.
+closed for the final collapse. `CaveBlockageProp` drops upper pieces progressively, then rolls the supporting boulders onto the passage's edges.
 What lies in the caves is a thing with a floor height too (`Thing.CaveFloor`): the finds, and the recovery box of a
 player who died there.
 

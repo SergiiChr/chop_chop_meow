@@ -2,13 +2,25 @@ using ChopChopMeow;
 using Godot;
 using static Checks;
 using static WorldSteps;
+using static SetupSteps;
 using static CaveSteps;
 
 /// <summary>Walking between the cave's cleared far mouth and the ground outside it.</summary>
 public static class BadlandsEntranceChecks {
     public static void Run(GameData data) {
+        Test(CheckThePlayerCanBackAwayFromTheBlockingStone, data);
         Test(CheckTheClearedMouthCanBeCrossedInBothDirections, data);
         Test(CheckTheEntranceApronHasSolidGroundAcrossItsWalkingArea, data);
+    }
+
+    private static void CheckThePlayerCanBackAwayFromTheBlockingStone(GameData data) {
+        var world = new World(data);
+        var back = ValleyCaves.FarSideBack;
+        PutInCave(world, CaveBlockage.At + new Vector3(back.X, 0, back.Y) * .1f);
+        var before = world.Player;
+        world.MovePlayer(back * .05f);
+        Require((world.Player - before).Dot(back) > .04f,
+            "a player close to the stone must be able to back away from it");
     }
 
     private static void CheckTheClearedMouthCanBeCrossedInBothDirections(GameData data) {

@@ -109,7 +109,8 @@ internal static class ValleyCaves {
         Route(outer2, h, CaveStance.Standing, At(-10, -38), At(-3, -56));
         Gated(h, roomHigh, CaveStance.Bent, At(14, -65));
         Gated(h, roomLow, CaveStance.Standing, At(10, -80), At(20, -88), At(32, -86), At(38, -76), At(36, -68));
-        int far = Place(At(9, 67));
+        var farMouth = BadlandsTerrain.Mouth;
+        int far = Place(new Vector3(farMouth.X, 0, farMouth.Y));
         FarSide = places[far];
         Gated(g, far, CaveStance.Standing, At(25, 44), At(19, 56));
 

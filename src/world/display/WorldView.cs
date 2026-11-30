@@ -1597,7 +1597,7 @@ public partial class WorldView : Node3D {
         float flicker = MathF.Sin(Elapsed * 13 + t.Id) * .5f + MathF.Sin(Elapsed * 7.3f + t.Id * 3) * .5f;
         switch (prop) {
             case CaveBlockageProp blockage:
-                blockage.Pose(t, dt, watched);
+                blockage.Pose(t, dt, watched, World.Time);
                 break;
             case PierProp pier:
                 PosePier(pier, t, dt, live);

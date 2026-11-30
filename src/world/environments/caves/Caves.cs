@@ -207,12 +207,12 @@ public sealed class Caves(World world) {
 
     /// <summary>Whether a step passes through the stone across the far passage, including while its last stones fall.</summary>
     internal bool BlocksExit(Vector2 from, Vector2 to) {
-        if (!ExitBlocked) return false;
         var middle = ValleyCaves.Ground(ValleyCaves.FarSide) + ValleyCaves.FarSideBack * CaveBlockage.Along;
-        if (from.DistanceSquaredTo(middle) > 49 && to.DistanceSquaredTo(middle) > 49) return false;
+        if (from.DistanceSquaredTo(middle) > 49 && to.DistanceSquaredTo(middle) > 49 || !ExitBlocked) return false;
         var back = ValleyCaves.FarSideBack;
         float before = (from - middle).Dot(back), after = (to - middle).Dot(back);
-        return before >= 0 && after < CaveMap.BodyRadius || before < 0 && after > -CaveMap.BodyRadius;
+        return before >= 0 && after < before && after < CaveMap.BodyRadius
+            || before < 0 && after > before && after > -CaveMap.BodyRadius;
     }
 
     /// <summary>Turns the acting player underground.</summary>

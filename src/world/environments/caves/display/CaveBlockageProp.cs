@@ -12,7 +12,9 @@ public sealed class CaveBlockageProp : Prop {
     private readonly Vector3[] landings = new Vector3[Pieces];
     private readonly Vector3[] turns = new Vector3[Pieces];
     private readonly float[] falling = new float[Pieces];
+    private readonly bool[] settled = new bool[Pieces];
     private int lastRemaining = -1;
+    private float finalAge = -1;
 
     public CaveBlockageProp() {
         for (int i = 0; i < Pieces; i++) {
@@ -37,16 +39,21 @@ public sealed class CaveBlockageProp : Prop {
     }
 
     /// <summary>Drops chips from the upper face, then tips the supporting boulders onto the passage's edges.</summary>
-    public void Pose(Thing thing, float dt, bool watched) {
+    public void Pose(Thing thing, float dt, bool watched, float time) {
+        if (thing.Remaining == 0)
+            finalAge = Math.Max(time - thing.Progress, finalAge < 0 ? 0 : finalAge + dt);
         int loose = (CaveBlockage.Stone - thing.Remaining) * Progressive / CaveBlockage.Stone;
         int before = lastRemaining < 0 ? loose : (CaveBlockage.Stone - lastRemaining) * Progressive / CaveBlockage.Stone;
         for (int i = 0; i < Pieces; i++) {
-            if (thing.Remaining > 0 && (i < Supports || i - Supports >= loose)) continue;
-            if (float.IsNaN(falling[i])) {
+            if (settled[i] || thing.Remaining > 0 && (i < Supports || i - Supports >= loose)) continue;
+            bool finalPiece = thing.Remaining == 0 && (i < Supports || i == Pieces - 1);
+            if (finalPiece) falling[i] = finalAge - (i < Supports ? i * .055f : 0);
+            else if (float.IsNaN(falling[i])) {
                 bool justFell = lastRemaining >= 0 && (i < Supports || i - Supports >= before);
                 falling[i] = watched && justFell ? -(i < Supports ? i * .055f : 0) : FallSeconds;
             }
-            falling[i] = Math.Min(FallSeconds, falling[i] + dt);
+            if (!finalPiece) falling[i] += dt;
+            falling[i] = Math.Min(FallSeconds, falling[i]);
             float age = falling[i];
             if (age < 0) continue;
             float way = Math.Clamp(age / FallSeconds, 0, 1);
@@ -58,6 +65,7 @@ public sealed class CaveBlockageProp : Prop {
             stones[i].Position = at;
             stones[i].RotationDegrees = turns[i] + new Vector3(way * 52, way * 31, side * way * 76);
             stones[i].Scale = new Vector3(3.7f, 3.3f, 3.3f) * Mathf.Lerp(1, .4f, ease);
+            settled[i] = age >= FallSeconds;
         }
         lastRemaining = thing.Remaining;
     }

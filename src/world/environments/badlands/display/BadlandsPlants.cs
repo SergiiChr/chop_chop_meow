@@ -6,7 +6,10 @@ namespace ChopChopMeow;
 /// <summary>The valley's meadow grass, scanned stones and textured Tree3D foliage reused on the steppe.</summary>
 internal static class BadlandsPlants {
     internal static readonly Mesh Grass = WorldView.MeadowMesh();
-    internal static readonly Material GrassMaterial = ModelKit.Vertex(Surface.Flat, .96f);
+    internal static readonly Material GrassMaterial = new StandardMaterial3D {
+        VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .96f,
+        CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+    };
     private static readonly Dictionary<ShaderMaterial, ShaderMaterial> dryLeaves = new();
 
     internal static Node3D Foliage(int kind, int variant, bool dry) {

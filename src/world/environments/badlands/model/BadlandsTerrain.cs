@@ -20,11 +20,6 @@ public static class BadlandsTerrain {
     /// <summary>The far mouth of the cave, and the way through it from daylight into rock.</summary>
     public static readonly Vector2 Mouth = Terrain.Point(9, 67), Inward = Vector2.Down;
 
-    /// <summary>The world tiles enclosing the Badlands, with signed coordinates.</summary>
-    public static readonly Rect2I Tiles = new(
-        new Vector2I(Mathf.FloorToInt(Mouth.X - HalfWidth), Mathf.FloorToInt(Mouth.Y - Length)),
-        new Vector2I(Row + 1, Length - RegionBack + 2));
-
     /// <summary>The place of a point measured across the Badlands and out from the cave mouth.</summary>
     public static Vector2 Point(float across, float outwards) => Mouth + new Vector2(across, -outwards);
     internal static Vector2 Local(Vector2 at) => new(at.X - Mouth.X, Mouth.Y - at.Y);
@@ -70,7 +65,7 @@ public static class BadlandsTerrain {
     }
 
     private readonly record struct Mesa(Vector2 Centre, Vector2 Radii, float Height, float Turn, float Cut);
-    // The west tablelands, two narrow buttes by the river, the east escarpment and the broken north ridge.
+    // The western tablelands and buttes, and the eastern escarpment within the drawn steppe.
     private static readonly Mesa[] Mesas = [
         new(new(-39, 6), new(29, 18), 12, .17f, .1f),
         new(new(31, 7), new(22, 18), 9, -.52f, .0f),
@@ -78,14 +73,7 @@ public static class BadlandsTerrain {
         new(new(54, 32), new(23, 12), 9, -.67f, .08f),
         new(new(-76, 130), new(37, 34), 23, .28f, .11f),
         new(new(-116, 150), new(27, 34), 18, -.34f, .17f),
-        new(new(-125, 231), new(27, 50), 29, .42f, .19f),
-        new(new(108, 143), new(42, 21), 26, .48f, .07f),
-        new(new(130, 175), new(27, 36), 19, .14f, .11f),
-        new(new(69, 181), new(18, 12), 9, -.48f, .04f),
-        new(new(-15, 244), new(42, 27), 27, -.21f, .12f),
-        new(new(33, 267), new(21, 32), 16, .51f, .1f),
-        new(new(83, 289), new(40, 35), 24, -.48f, .18f),
-        new(new(-74, 291), new(27, 25), 17, .38f, .1f)
+        new(new(108, 143), new(42, 21), 26, .48f, .07f)
     ];
 
     private static float RockAt(Vector2 p, float breaking) {
