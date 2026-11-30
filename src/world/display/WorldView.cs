@@ -453,8 +453,8 @@ public partial class WorldView : Node3D {
             if (World.Me.BoatStep != BoatStep.None)
                 floor = playerRig.Root.GlobalPosition.Y - (BoatShape.FloorTop + BoatShape.Freeboard + .58f) * seated;
             if (World.Me.BoatId == 0 && World.Me.PierShed == 0) at += player.Surface.Offset;
-            floor += EagleView.Height(World.Me);
-            at += EagleView.Offset(World.Me);
+            floor += eagleView?.HeightOf(World.Me) ?? 0;
+            at += eagleView?.OffsetOf(World.Me) ?? Vector2.Zero;
             firstPerson.Frame(camera, at, floor);
             return;
         }
@@ -470,6 +470,7 @@ public partial class WorldView : Node3D {
         var target = AnimationReview ? ReviewCenter + To3(reviewActor.Position, WaterReview != null ? reviewActor.Lift : 0)
             : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? followed, ReviewCameraLift + caveCameraFloor);
         if (badlandsShown) target.Y += BadlandsTerrain.Height(followed);
+        target.Y += (eagleView?.HeightOf(World.Me) ?? 0) * .55f;
         camera.Basis = Basis.LookingAt(-back, Vector3.Up);
         camera.Position = target + back * (EnvironmentReview ? EnvironmentCameraDistance : 60);
         if (EnvironmentReview && EnvironmentCameraDistance > 60) sun.DirectionalShadowMaxDistance = EnvironmentCameraDistance + 40;
@@ -2005,6 +2006,9 @@ public partial class WorldView : Node3D {
     }
 
     private readonly List<(Vector2 At, float In)> counterHits = new(4);
+
+    /// <summary>A small burst of blood where the falling player's body strikes the ground.</summary>
+    internal void EagleImpact(Vector3 at) => Burst(at, EagleView.BloodMaterial, 9, 1.7f, .45f, 10, .025f);
 
     /// <summary>
     /// Shows a first-hit reaction at the local swing's contact, even if the wolf's wince update was lost.

@@ -44,10 +44,14 @@ public sealed class EagleModel {
         }
         return wing;
     }
-    public void Fly(float time, bool holding) {
-        float flap = MathF.Sin(time * 8.5f) * 28;
-        left.RotationDegrees = new Vector3(0, 0, flap);
-        right.RotationDegrees = new Vector3(0, 0, -flap);
-        feet.RotationDegrees = new Vector3(holding ? 0 : -30, 0, 0);
+    /// <summary>The centre of the two gripping toes, in the bird's frame after its feet reach.</summary>
+    public static readonly Vector3 ExtendedGrip = new(0, -.62f, .27f);
+    public Vector3 Grip => feet.Transform * new Vector3(0, -.43f, .09f);
+    public Vector3 Ankle(bool leftSide) => feet.Transform * new Vector3(leftSide ? .23f : -.23f, -.2f, 0);
+    public void Fly(float time, float gripping, float effort, float bank) {
+        float flap = MathF.Sin(time * 14) * 45 * effort;
+        left.RotationDegrees = new Vector3(0, 0, flap - bank * .22f);
+        right.RotationDegrees = new Vector3(0, 0, -flap - bank * .22f);
+        feet.RotationDegrees = new Vector3(Mathf.Lerp(-55, 0, gripping), 0, 0);
     }
 }
