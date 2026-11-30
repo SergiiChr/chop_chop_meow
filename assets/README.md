@@ -55,7 +55,7 @@ Models are assembled from code-built or baked Godot meshes.
   faces while the game loads: floors, walls and the rock just inside X1.
   `assets/environment/cave/cave_rock.gdshader` lays the cave rock scan on every face, floors too, with its bumps and parallax.
 - `src/world/environments/caves/display/CaveBlockageProp.cs` — separate stones across the far exit, falling from the upper face as mined,
-  with the supporting boulders toppling and rolling in different directions at the end, using the shared stone mesh and scan.
+  with rounded, uneven boulders and smaller stones that roll on their own faces. They use the same scan as surface stone.
 - `assets/environment/cave/sunshaft.gdshader` softens the beams through the gaps in the far cave deposit.
   `exit_daylight.gdshader` shows the bright steppe through the outline of the cleared arch.
 - `src/world/environments/caves/display/CaveFindModels.cs` — the pile and its crumpled page, the diary, the half burned page, and the lost

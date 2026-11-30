@@ -16,12 +16,37 @@ public static class CaveBlockageChecks {
         Test(CheckTwoPlayersShareTheLastStone, data);
         Test(CheckTheWholeSkeletonLiesOnOpenFloorBeforeTheStone);
         Test(CheckTheRockFitsItsPickingAndCollisionBounds);
-        Test(CheckRollingKeepsTheStoneShapeAndLeavesTheWalkingLineClear);
+        Test(CheckTheFinalBlowScattersLargeAndSmallStonesAcrossTheFloor);
+        Test(CheckRollingKeepsTheStoneShapeAndSettlesOnTheFloor);
+        Test(CheckTheSettledStonesLeaveRoomToWalkThrough);
         Test(CheckThePlayerPassesTheSkeletonAndStopsAtTheStoneFace, data);
         Test(CheckAPositionNearTheStoneComesBackUnchangedFromASave, data);
     }
 
-    private static void CheckRollingKeepsTheStoneShapeAndLeavesTheWalkingLineClear() {
+    private static void CheckTheFinalBlowScattersLargeAndSmallStonesAcrossTheFloor() {
+        var rock = new CaveBlockageProp();
+        try {
+            var deposit = new Thing { Kind = ThingKind.Stone, Remaining = 1 };
+            rock.Pose(deposit, 0, false, 1);
+            var stones = rock.Body.GetChildren().Cast<MeshInstance3D>().ToArray();
+            var starts = stones.Select(stone => stone.Position).ToArray();
+            var widths = stones.Select(stone => (stone.Transform * stone.Mesh!.GetAabb()).Size.X).ToArray();
+            Require(widths.Max() > 2 * widths.Min(), "the pile must contain visibly different sizes of stone");
+            deposit.Remaining = 0;
+            deposit.Progress = 1;
+            rock.Pose(deposit, 0, true, 3);
+            var travel = stones.Select((stone, i) => stone.Position - starts[i]).ToArray();
+            Require(travel.Any(v => v.Z > .7f && v.Z > Mathf.Abs(v.X))
+                && travel.Any(v => v.Z < -.7f && -v.Z > Mathf.Abs(v.X))
+                && travel.Any(v => v.X > .7f && v.X > Mathf.Abs(v.Z))
+                && travel.Any(v => v.X < -.7f && -v.X > Mathf.Abs(v.Z)),
+                "the final blow must scatter stones into and out of the passage as well as across it");
+            Require(stones.Count(stone => Mathf.Abs(stone.Position.X) < .35f) >= 4,
+                "some of the loose stones must come to rest across the middle of the floor");
+        } finally { rock.Root.Free(); }
+    }
+
+    private static void CheckRollingKeepsTheStoneShapeAndSettlesOnTheFloor() {
         var rock = new CaveBlockageProp();
         try {
             int count = rock.Body.GetChildCount();
@@ -45,21 +70,54 @@ public static class CaveBlockageChecks {
                         "a turning stone must keep its own width, height and depth");
                 }
             }
+            var origin = CaveBlockage.At;
             for (int i = 0; i < count; i++) {
                 var stoneMesh = (MeshInstance3D)rock.Body.GetChild(i);
-                var box = stoneMesh.Transform * stoneMesh.Mesh!.GetAabb();
-                Require(box.Position.X > CaveMap.BodyRadius || box.End.X < -CaveMap.BodyRadius,
-                    "the settled boulders must leave the player's whole walking line clear");
-                Require(box.Position.Y >= -.001f && box.Position.Y < .02f,
-                    "a settled boulder must rest on the floor rather than hover or sink");
+                var points = stoneMesh.Mesh!.GetFaces().Select(p => stoneMesh.Transform * p).ToArray();
+                var at = ValleyCaves.Ground(origin + CaveBlockage.Facing * stoneMesh.Position);
+                Require(ValleyCaves.Map.Spot(at, origin.Y, out var spot), "every stone must settle inside the passage");
+                float floor = ValleyCaves.Map.FloorAt(at, spot) - origin.Y;
+                Require(Mathf.Abs(points.Min(p => p.Y) - floor) < .02f, "the lowest face must settle on the cave floor");
             }
+        } finally { rock.Root.Free(); }
+    }
+
+    private static void CheckTheSettledStonesLeaveRoomToWalkThrough() {
+        var rock = new CaveBlockageProp();
+        try {
+            rock.Pose(new Thing { Remaining = 0 }, 0, false, CaveBlockage.CollapseSeconds);
+            var obstacles = rock.Body.GetChildren().Cast<MeshInstance3D>()
+                .Select(stone => stone.Mesh!.GetFaces().Select(p => stone.Transform * p).ToArray())
+                .Where(points => points.Max(p => p.Y) - points.Min(p => p.Y) > .32f)
+                .Select(points => Geometry2D.ConvexHull(points.Select(p => new Vector2(p.X, p.Z)).ToArray()))
+                .Select(hull => Geometry2D.OffsetPolygon(hull, CaveMap.BodyRadius, Geometry2D.PolyJoinType.Round)[0])
+                .ToArray();
+
+            // Trace a player's width through the middle two metres of floor, allowing the route to bend.
+            const int columns = 21;
+            var reachable = new bool[columns];
+            reachable[columns / 2] = true;
+            for (int row = -32; row <= 33; row++) {
+                var next = new bool[columns];
+                for (int column = 0; column < columns; column++) {
+                    if (!(reachable[column] || column > 0 && reachable[column - 1]
+                        || column + 1 < columns && reachable[column + 1])) continue;
+                    var at = new Vector2((column - columns / 2) * .1f, row * .1f);
+                    next[column] = !obstacles.Any(polygon => Geometry2D.IsPointInPolygon(at, polygon));
+                }
+                reachable = next;
+            }
+            Require(reachable[columns / 2], "a player must fit through the scattered boulders from one end to the other");
         } finally { rock.Root.Free(); }
     }
 
     private static void CheckTheRockFitsItsPickingAndCollisionBounds() {
         var rock = new CaveBlockageProp();
         try {
-            var box = WorldModels.Bounds(rock.Body);
+            // A turned stone has empty space in the corners of its mesh bounding box.
+            var vertices = rock.Body.GetChildren().Cast<MeshInstance3D>()
+                .SelectMany(stone => stone.Mesh!.GetFaces().Select(p => stone.Transform * p));
+            var box = vertices.Aggregate(new Aabb(), (bounds, point) => bounds.Expand(point));
             Require(box.Position.X >= -CaveBlockage.HalfWidth && box.End.X <= CaveBlockage.HalfWidth,
                 $"the rock's width must fit its selectable face, but spans {box.Position.X} to {box.End.X}");
             Require(box.Position.Z >= -CaveBlockage.HalfDepth && box.End.Z <= CaveBlockage.HalfDepth,

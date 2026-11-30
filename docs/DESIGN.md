@@ -2293,7 +2293,7 @@ A step into X1's mouth from the valley takes a player underground and a step bac
 `Caves.Move`).
 Beyond the skeleton, the far exit holds a stone deposit (`CaveBlockage`) with 100 stone, using ordinary pickaxe gathering.
 Its remaining stone is shared and saved. Its final mining time is kept in `Thing.Progress`, so the exit remains
-closed for the final collapse. The upper pieces break loose as the deposit is mined. The supporting rocks topple and roll clear in different directions on the final blow.
+closed for the final collapse. The upper pieces break loose as the deposit is mined. On the final blow, boulders and smaller stones roll toward the exit, back into the cave and across the passage. The walking route winds between the larger rocks.
 From outside in daylight, the valley mouth lies in the cliff's shadow. From inside, daylight reaches down the first stretch of tunnel.
 At the far exit, shafts appear one by one during the last 30 stone. Each gap admits light at a different angle and for a different distance.
 As the last rocks fall, the bright opening to the steppe comes into view and daylight lights the surrounding cavern. Both mouths go dark at night.

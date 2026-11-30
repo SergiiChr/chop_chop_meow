@@ -1184,7 +1184,7 @@ Click what you find to walk over and take it:
 - a steel pickaxe by loose bones in one dead end, and a torch by a skull in another.
 
 Follow the passage past the skeleton to reach the stone deposit blocking the far exit. Select it to see how much of its 100 stone remains.
-Mine it with a pickaxe. Rocks break loose and roll in different directions. During the day, the first narrow beam shines through when 30 stone remain. As you mine, more beams reach different parts of the cavern. When the last rocks fall, you can see the bright opening to the steppe and daylight spreads across the cavern floor.
+Mine it with a pickaxe. Rounded boulders and smaller stones tumble out of the pile. The final blow scatters them across the cave floor, leaving room to walk through. During the day, the first narrow beam shines through when 30 stone remain. As you mine, more beams reach different parts of the cavern. When the last rocks fall, you can see the bright opening to the steppe and daylight spreads across the cavern floor.
 Everyone shares the deposit's progress, which is kept in the save. Workers cannot be assigned to it.
 
 Where you can stand upright you can build what stands alone: a chest, a campfire, a straw bed, either furnace, an anvil, a crafting bench, a tool station, a cooking table, a canning or packing station, and you can put down crates, barrels and lanterns.
