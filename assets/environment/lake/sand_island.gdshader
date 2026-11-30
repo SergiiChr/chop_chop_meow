@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
 
 #include "res://assets/environment/terrain3d/ground_scans.gdshaderinc"
 
