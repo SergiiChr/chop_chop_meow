@@ -73,6 +73,8 @@ Play accepts Godot arguments after `--`:
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
+| `--showcase --brickwork` | Cut stone bricks beside a brick pile. Add `--panel` for both bench output slots or `--brickwork-worker` for a worker cutting. |
+| `--showcase --pier open` | Show the finished Pier with three boats. Use `dock` to start beside one boat, `marked`, `delivering` or `supplied` for Pier construction, `keel`, `planking` or `launch` to watch the hull take shape, and `row`, `reverse`, `turn` or `passenger` to see the crew afloat. Add `--pier-low-tide` to expose the footings. |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |
 | `--showcase --hide-ui` | Hide the interface, leaving only the world in a screenshot |
 | `--showcase --steel-vessels` | Show a cabin's ladder and roof barrel, standing and stacked barrels, and vessels on the tool rack, with `--zoom`, `--camera-turn` and `--camera-pitch` for a closer look |
@@ -114,20 +116,28 @@ These options are developer review tools; they do not represent a normal fresh-s
 
 ### Intro film
 
-The game opens with a film of about 50 seconds, `assets/intro.ogv`, played over the start menu; Esc skips it.
-It shows the hero bored at his office desk, his hand on the mouse, the catgirls dancing on his screen, his boss yelling
-at him, his blank stare, the bat he takes to his computer, packing at home, the train, the walk through the forest, the
-shore where he squats to touch the sea, and a cold first night by a fire with wolves howling.
-It is made to look like a movie on a 1990s console: small frames, 15 a second, lightly blocky from compression.
+The game opens with a 67-second film, `assets/intro.ogv`, played over the start menu.
+Esc skips it.
+Bored at his office desk, the hero watches catgirls dance on his screen until the boss yells at him.
+A ring builds under the boss's last words and takes over as the hero looks into the camera.
+He smashes the monitor, then hits the boss across the face with the bat.
+The swing slows before the camera cuts close.
+The boss's cheek folds around the barrel and teeth tumble from his mouth.
+The hero drops the bat and runs down the aisle as the boss folds onto the carpet, then turns right along the wall.
+That night he rushes to pack, looking at the door.
+In the alley he sees red and blue light spill around the corner onto the wet pavement and turns right into a side passage.
+He takes the train out to the forest and picks berries along a leaf-strewn trail.
+He eats them as he walks down to the shore, then touches the sea.
+On his first night by the fire, the silhouettes and eyes of approaching wolves appear beyond the firelight.
+The film keeps the game's painted look with a soft, lightly blocky 1990s pre-rendered finish.
 
 The game draws the film itself, so a change to a model or a shot means making the movie again:
 
 1. `./tools/intro_film.py` draws the frames, 30 a second, and writes the cue sheet of the film's sounds beside them.
-   The paint filter is drawn over them 21 pixels wide, not the game's 8, so its strokes are still there after step 2
-   shrinks them.
-2. A movie tool turns the frames and cue sheet into `assets/intro.ogv`: keep every second frame, shrink it to 480×270,
-   pack each as a JPEG so its blocks just show, mix the cue sheet's sounds from `assets/sounds` and `assets`, and write
-   Ogg Theora, which the game plays and blows up to the window.
+   The paint filter is 21 pixels wide on those frames so the strokes still read when the movie tool shrinks them.
+2. A movie tool turns the frames and cue sheet into `assets/intro.ogv`.
+   It keeps every second frame for 15 frames a second, shrinks the picture to 480×270, and adds light JPEG blocks.
+   It mixes sounds from `assets/sounds` and `assets` and writes Ogg Theora, which the game scales to the window.
    The movie tool is not part of this project; the `intro-film` skill (`.agents/skills/intro-film`) has the commands.
 
 `./build.py setup` downloads and installs the pinned Terrain3D Linux x86_64 runtime when needed.
@@ -180,6 +190,8 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Input | Action |
 | --- | --- |
 | WASD or arrow keys | Move in screen directions. Away from hunting wolves, reversing a run brakes, turns and runs back |
+| W / S in a boat | Row forward / backward |
+| A / D in a boat | Turn with the oars, including while stationary |
 | Shift while moving | Sprint 1.6× as fast; food and drink drain 1.7× as fast; not under 15% food or drink |
 | Walk or sprint on a gravel path | Move 1.2× as fast |
 | Right mouse button on a loose resource or a piece of paper | Walk over and pick it up |
@@ -504,6 +516,7 @@ The forecast uses the water available in the barrel.
 ### Death and recovery
 
 Death drops your backpack, coins included, in a recovery box marked by a bobbing gold gem.
+If you collapse aboard a boat, the box waits on land where you boarded.
 Until you respawn, anything you try in the world says "You are busy."; you can still skip to morning and pick a hotbar slot.
 You respawn after 30 seconds inside the cabin nearest to where you fell that has a place left, locked or not, or in the clearing without one.
 Emptied boxes disappear, and workers never use them as storage.
@@ -525,7 +538,7 @@ Explored ground and remembered things are kept in saves.
 ### The valley
 
 The world is a fixed 216×216-tile valley.
-It opens onto the sea at the bottom of the screen, which cannot be drunk and is the map's edge.
+It opens onto the sea at the bottom of the screen, which cannot be drunk. Boats from a Pier can head out to sea.
 Impassable mountain ranges close in from the left and right toward the valley's inland end, and a lake lies in the middle.
 You can wade 2 metres into the lake's shallows, and so can workers and wolves.
 Things can fall into the shallows and sink to the lake bed, except a page, which floats.
@@ -641,8 +654,9 @@ Those spots stay clear of other buildings.
 
 Press Esc to open the Goal Log.
 Click a goal name for its details, or expand **Completed** to revisit finished goals.
-Hover over an item icon to see its name.
-Click it to open the recipe map with that item highlighted.
+A goal's details show an icon for each building and item it names, buildings first.
+Hover over an icon to see its name.
+Click it to open the recipe map with that building or item highlighted.
 Close the map to return to the goal.
 
 You can start on the campfire, cabin, crafting bench, stone furnace, hiring and profit goals right away.
@@ -732,6 +746,10 @@ An item discovered while the map is open reveals its name and icon without reope
   **Food**. Follow the arrows from a material to what it makes. A building branches from the material it costs most.
   Discovered cards name where the item is made or found. Marking a mine site reveals its plan.
 - Items the settlement has made, gathered, bought or started with have a filled icon slot, as do their materials.
+  Anything you can see elsewhere in the game shows too: every building in the build menu, everything made by hand,
+  what a built station makes, what you hold, what a goal in the Goal Log names, and the resources you have seen.
+  Everything needed to make those shows with them: build costs, ingredients, fuels and tools, all the way down.
+  Until someone makes or builds one, its picture is greyed and its details say **Not made yet** or **Not built yet**.
   Undiscovered items and buildings show as question marks. You can select them on the main map, and the details panel
   shows the same dashed question-mark badge. Their details and Item trees stay hidden until discovery.
 - Small icons at the foot of a discovered card show a required tool (gold rim) or an additional resource (blue rim).
@@ -741,8 +759,8 @@ An item discovered while the map is open reveals its name and icon without reope
   menu for a recipe made by hand.
 - Alt-click a discovered card to open its Item tree in the same window. Direct recipe products appear under **Fuel**,
   **Ingredient** or **Tool**, and can appear under more than one use. **Buildings** shows what primarily costs this
-  material. **Actions** shows what the item is for. A shovel separates **Dig up things.** for stumps, bushes and
-  beach sand from **Dig holes** on open ground. The pickaxe lists **Mine ores** for extracting resources.
+  material. **Actions** shows what the item is for. A shovel separates **Dig up things.** for stumps, bushes,
+  nettles and beach sand from **Dig holes** on open ground. The pickaxe lists **Mine ores** for extracting resources.
   The pickaxe and hammers share **Building a mine** for preparing it.
   All bottle fills share a single **Bottle** card. Bottle and Steel bucket both show **Transport liquids**.
   Water shows **Drink**, **Water farm plots** and **Water saplings**. Berry jam shows **Food**.
@@ -773,7 +791,10 @@ It makes what the menu's chisel makes (planks, wood parts, the mallet, torches a
 Some recipes need a better tool:
 
 - Tin cans (1 tin sheet → 2) need a steel hammer.
-- Crush rocks (1 stone → 1 gravel) needs a steel hammer, and is made only at the bench.
+- Crush rocks (1 stone → 10 gravel) needs a steel hammer and is made only at the bench.
+- Cut stone bricks (1 stone → 2 stone bricks and 1 gravel) needs a steel chisel and is made only at the bench.
+  The stone starts rough on the bench, loses its corners and takes the shape of a brick.
+  The two goods have their own slots. A finished batch waits until both fit.
 - A mortar and pestle (3 stone, by hand or at the bench) needs a steel chisel.
 - A steel water bottle (1 steel sheet + 1 wood part) needs a steel hammer.
 - An empty lantern (1 glass jar + 1 steel sheet + 1 wood part) needs a steel hammer.
@@ -1174,7 +1195,7 @@ If you die underground, the recovery box stays where you fell.
 
 ## Gravel paths
 
-Crush rocks at a bench with a steel hammer: each stone gives one gravel.
+Crush rocks at a bench with a steel hammer for 10 gravel per stone, or cut stone bricks for 1 gravel alongside each pair.
 A gravel path is a building of one tile, a metre square, for 4 gravel.
 You and your workers move 1.2 times as fast on gravel, walking or sprinting, and your steps crunch; a wolf at your heels
 still outruns a walk.
@@ -1193,6 +1214,8 @@ A tile goes on any dry open ground within 5 tiles of you, also under your feet a
 there; a building or yard goes up over tiles and leaves them under it.
 It does not go on a tile where a tree, boulder, ore deposit, berry bush, nettle or leaf spot stands, picked clean or not.
 It clears a stump or plain bush away.
+Gravel paths can cross the mainland beach and the sand island. Take up the tile before digging its sand.
+The tide refills stripped sand beneath a path just as it does on open sand.
 Nothing grows through gravel.
 A click on a path does what a click on open ground does.
 Take tiles up with the remove selector, which gives the 4 gravel back ([Taking buildings down](#taking-buildings-down)).
@@ -1354,6 +1377,42 @@ Each miner brings out one ore and one rock every 1.6 seconds, about half what a 
 Output fills two slots, ore and rocks, of one stack each.
 When either is full, mining stops and a miner carries a load of 12 out to the nearest place that takes it.
 With none, a message says the mine is full with no output available.
+
+## Pier
+
+Mark a Pier for free from the building plans at an open stretch of sea shore.
+The Pier faces out to sea. Leave enough room beside another Pier for boats to turn around the decks and reach their docks.
+Marking the site reserves room for the deck and steps. You can still collect sand beside and under the steps.
+The marked site immediately accepts 100 wood planks and 100 stone bricks. Deliver them from your backpack or assign a worker to **Haul**.
+Once both are delivered, hold right mouse on the site with a hammer in your backpack or assign a worker to **Build**. A lone builder needs one workday.
+
+The finished Pier has a workbench in its shed, a dry dock and three berths.
+Walk toward the high edge from the beach to step up. You plant one boot on the planks, push up from the sand and bring the other boot over. You can also take the stairs.
+Supply the dry dock with 30 wood planks, 10 wood parts and 5 steel parts for one boat with oars.
+To make one boat yourself, deliver the materials and choose **Build** or double-click the boat recipe to walk to the shed.
+The dry dock shows the material slots beside a progress bar for the whole boat.
+Click the boat recipe to put the hard hat on it. Assigned haulers then bring materials from storage and a builder makes a boat whenever a berth is free.
+Click the recipe again to take the hat off. A hull already started can be finished, and workers stop bringing supplies for the next one.
+Only one player or worker can work on a hull at a time.
+They fit the ribs to the keel, hammer on the planks and give the stern a final push. The boat floats off the slip and glides around the Pier into its reserved dock.
+The roof stays on, and your view stays where you entered the shed while you build. After the push, you walk out onto the open deck beside the shed as the boat glides away.
+You cannot walk while you work in the shed. Choose **Exit building** to step out and leave the hull where you got to.
+A different builder can take over without spending the materials again.
+If all three berths are full, move a boat out before starting another hull.
+
+### Boats and the sand island
+
+Click a filled boat icon under **Docks**, or click a hull and choose **Board boat**. You walk to the boat, step over its side and settle onto the seat before rowing.
+Outline icons show empty docks. Hover over one to see whether it is free, reserved for a hull under construction, or waiting for a boat already on its way.
+The first player takes the oars, and a second can ride on the other seat.
+Hold W to row ahead or S to back up. A and D turn the bow, even while the boat is stationary.
+Let go to coast to a stop. The hull and both seats rise and tip with the sea waves.
+Choose **Get off** alongside a dock or within stepping distance of a shore. A passenger can step ashore while the rower keeps moving.
+When the rower steps off alongside a free berth, the boat stays where they tied it up. A passenger still aboard takes the oars.
+
+A small sand island lies out past the middle of the mainland beach. Row out until it appears, land on the sand
+and board the same boat for the return. A shovel gathers 10 sand from each dry square, as on the mainland.
+The tide refills squares it covers on the island's low shelf. Squares above the high-tide line stay stripped.
 
 ## Wolves and night
 

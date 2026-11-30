@@ -56,6 +56,20 @@ public sealed class PlayerState {
     public bool Mauled { get; set; }
     /// <summary>Id of the cabin the player is inside, or zero; inside, wolves back off and the player is hidden.</summary>
     public int Sheltered { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int BoatId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int BoatSeat { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float LastLandingX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float LastLandingY { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public BoatStep BoatStep { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float BoatStepStarted { get; set; }
+    /// <summary>How far a passenger had moved to the oars when they also chose to step ashore.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float BoatHandoff { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool BoatStepLeft { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float BoatShoreX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float BoatShoreY { get; set; }
+    [JsonIgnore] public Vector2 BoatShore { get => new(BoatShoreX, BoatShoreY); set { BoatShoreX = value.X; BoatShoreY = value.Y; } }
+    /// <summary>The Pier where this player works or is walking clear of the slip after launch, or zero when free to move.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PierShed { get; set; }
     /// <summary>The cabin or straw bed a player is sleeping in, or zero while awake.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int SleepingAt { get; set; }
     public int CabinEntry { get; set; }

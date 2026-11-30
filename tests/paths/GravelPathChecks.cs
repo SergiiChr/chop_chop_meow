@@ -43,7 +43,7 @@ public static class GravelPathChecks {
         SwapMalletForSteelHammer(world, bench);
         // Ten base seconds, at twice the speed at a bench and 1.8 times with a steel hammer.
         SafeTick(world, 10 / 2f / 1.8f + 1);
-        Require(bench.Inventory["gravel"] == 1 && bench.Inventory["stone"] == 0, "a steel hammer at the bench should crush one stone into one gravel");
+        Require(bench.Inventory["gravel"] == 10 && bench.Inventory["stone"] == 0, "a steel hammer at the bench should crush one stone into ten gravel");
     }
 
     private static void CheckGravelCannotBeCrushedByHand(GameData data) {

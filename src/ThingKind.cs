@@ -53,6 +53,8 @@ public enum ThingKind {
     FloatingPage,
     FallenPage,
     Lantern,
+    Pier,
+    Boat,
     CrumpledPage,
     CaveDiary,
     CaveAshes,

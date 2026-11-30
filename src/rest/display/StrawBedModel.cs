@@ -6,7 +6,6 @@ namespace ChopChopMeow;
 
 /// <summary>A shallow, rounded mound of pressed leaves kept together by a rim of folded leaves.</summary>
 internal static class StrawBedModel {
-    internal const float Top = .15f;
     private const float Rim = .115f;
     private static ArrayMesh? weave;
     private static readonly StandardMaterial3D Straw = Vertex(Surface.Flat, .94f);
@@ -15,7 +14,7 @@ internal static class StrawBedModel {
         var prop = new Prop();
         Add(prop.Body, weave ??= Weave(), Straw, Vector3.Zero);
         for (int i = -1; i <= 1; i++)
-            Add(prop.Body, LeafShape.For(i + 1), Straw, new Vector3(0, Top - .002f, i * .52f)).Scale =
+            Add(prop.Body, LeafShape.For(i + 1), Straw, new Vector3(0, StrawBed.Top - .002f, i * .52f)).Scale =
                 new Vector3(.63f, .38f, .79f);
         return prop;
     }
@@ -35,11 +34,11 @@ internal static class StrawBedModel {
             var baseA = On(a * .87f, .005f); var baseB = On(b * .87f, .005f);
             var bodyA = On(a, .067f); var bodyB = On(b, .067f);
             var lipA = On(a * .97f, Rim); var lipB = On(b * .97f, Rim);
-            var topA = On(a * .90f, Top); var topB = On(b * .90f, Top);
+            var topA = On(a * .90f, StrawBed.Top); var topB = On(b * .90f, StrawBed.Top);
             Band(baseA, baseB, bodyA, bodyB, dirt);
             Band(bodyA, bodyB, lipA, lipB, woven.Darkened(.18f));
             Band(lipA, lipB, topA, topB, woven);
-            Tri(topA, topB, Vector3.Up * Top, leaves);
+            Tri(topA, topB, Vector3.Up * StrawBed.Top, leaves);
         }
         var rng = new Random(93711);
         Color[] straw = [new("c6a45c"), new("b08b4a"), new("d9b975"), new("a3834b"), new("c29a54")];

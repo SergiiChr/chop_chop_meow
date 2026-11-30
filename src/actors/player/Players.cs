@@ -158,6 +158,7 @@ public sealed partial class World {
             case Verb.Torch: UseTorch(c.At); break;
             case Verb.Attack: Attack(c.At, c.Item == "" ? null : c.Item); break;
             case Verb.SwingNet: SwingNet(c.At); break;
+            case Verb.LeavePier: Piers.Leave(); break;
             case Verb.Leave: Doorways.Leave(); break;
             case Verb.TurnKey: Doorways.TurnKey(); break;
             case Verb.Craft: Craft(c.Item, c.Count); break;
@@ -176,6 +177,8 @@ public sealed partial class World {
             case Verb.SetHotbar: SetHotbar(c.Count, c.Item); break;
             case Verb.EndingShown: MarkEndingShown(); break;
             case Verb.SkipMorning: SkipMorning(); break;
+            case Verb.LeaveBoat: Boats.Leave(); break;
+            case Verb.RowBoat: if (c.Target == S.Actor.BoatId) Boats.Row(c.Count, c.Other); break;
             case Verb.Wake: Sleep.Wake(); break;
             case Verb.Assign: if (w != null) Assign(w, t); break;
             case Verb.Duty: if (w != null && JobKinds.TryParse(c.Item, out var job) && (t ?? DutyPlace(w, c.Target)) is Thing place) SetDuty(w, place, job, c.Count != 0); break;
@@ -192,6 +195,7 @@ public sealed partial class World {
         if (t == null) return;
         switch (c.Verb) {
             case Verb.PickUp: if (t.TakenWhole) Gather(t, 0); break;
+            case Verb.BoardBoat: Boats.Board(t); break;
             case Verb.Pump: Pump(t); break;
             case Verb.FuelFire: FuelFire(t); break;
             case Verb.SetRecipe: SetRecipe(t, c.Item); break;
@@ -201,6 +205,9 @@ public sealed partial class World {
             case Verb.ClearFilters: ClearFilters(t); break;
             case Verb.SetCompost: SetCompost(t, c.Count != 0); break;
             case Verb.SkipFood: SetSkipFood(t, c.Count != 0); break;
+            case Verb.SupplyPier: Piers.Supply(t, c.Item, c.Count); break;
+            case Verb.SetBoatMark: Piers.SetBoatMark(t, c.Count != 0); break;
+            case Verb.BuildBoat: Piers.StartBoat(t); break;
             case Verb.SupplyMine: Mines.Supply(t, c.Item, c.Count); break;
             case Verb.LoadBatch: LoadBatch(t, Math.Clamp(c.Count, 1, 5)); break;
             case Verb.LoadInput: LoadInput(t, c.Item, c.Count); break;
@@ -391,13 +398,15 @@ public sealed partial class World {
     /// </summary>
     public PlayerState Arrive(string key, int id) {
         var p = S.Absent.Remove(key, out var back) ? back : S.Absent.Remove("", out var unclaimed) ? unclaimed : Newcomer();
+        Piers.Release(p);
         p.Key = key; p.Id = id; p.Warp++; p.Shirt = Enumerable.Range(0, 4).First(i => S.Players.All(o => o.Shirt != i));
         // What only made sense while they played: a cabin may have gone and a building gone up where they stood, a wolf that had them pinned has moved on, and the other properties follow input they no longer give.
         // A cabin that others filled meanwhile leaves the newcomer at its door.
         if (Find(p.Sheltered)?.Kind != ThingKind.Hut || !Doorways.HasPlace(p.Sheltered, p)) p.Sheltered = 0;
         p.Door = Doorway.None;
+        Boats.Rejoin(p);
         if (p.CaveFloor is float floor && !Caves.Holds(p.Pos, floor)) Caves.Leave(p);
-        if (p.CaveFloor == null && p.Sheltered == 0 && !CanStand(p.Pos)) p.Pos = Terrain.Spawn;
+        if (p.CaveFloor == null && p.Sheltered == 0 && p.BoatId == 0 && !CanStand(p.Pos)) p.Pos = Terrain.Spawn;
         Forget(p);
         p.SleepingAt = 0;
         p.Mauled = false; p.GatherTarget = 0; p.Selected = ""; p.Sprinting = p.Braking = false; p.TorchKindling = 0;
@@ -420,8 +429,10 @@ public sealed partial class World {
     public void Depart(int id) {
         if (PlayerById(id) is not PlayerState p) return;
         ReleaseFor(p);
+        Piers.Release(p);
         p.SleepingAt = 0;
         GroundHoles.Clear(p);
+        Boats.Disconnect(p);
         S.Players.Remove(p); S.Absent[p.Key] = p;
         Doorways.UnlockEmpty(p.Sheltered);
         if (S.Actor == p) S.Actor = S.Players.FirstOrDefault() ?? new PlayerState();

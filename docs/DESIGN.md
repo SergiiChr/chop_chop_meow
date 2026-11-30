@@ -52,7 +52,7 @@ These came from the user; change them only after asking.
 - **Building orientation:** Plans turn in quarter turns during placement. A mine faces the cliff it fits.
 - **Worker tools:** workers take the tools their jobs need (axe for trees, pickaxe for deposits and mines, shovel for stumps and bushes, hammer for fitting a mine) from a tool station and put them back when reassigned or going home; a rake for leaves and a pickaxe for rock only speed them up. Without a needed tool they go to another spot of the job that they can work, loose pieces last, or wait and say so once.
 - **Transfers:** automated transfers respect input and output allowlists of storage, where empty lets nothing through and `Inventory.Everything` lets all, and prefer storage whose input filter names the item. A pile's filter names one resource, set by the player or by the first resource put in. Manual transfers bypass automation filters.
-- **Gravel paths:** a steel hammer at the bench crushes 1 stone into 1 gravel in 10 base seconds, and a path tile, one
+- **Gravel paths:** a steel hammer at the bench crushes 1 stone into 10 gravel in 10 base seconds, and a path tile, one
   metre square, costs 4 gravel. Players, walking or sprinting, and workers move 1.2 times as fast where gravel is drawn,
   and workers keep their routes.
   Tiles join with round ends, strips between neighbours and a slanted strip between any two tiles corner to corner, so
@@ -129,6 +129,14 @@ Simulation and data:
 | `src/farms/Farms.cs` | Farm plots, from sowing and watered growth to harvest |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing or ripe |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, its three building stages, supplying it, working it underground and the end goal's working mines |
+| `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance and landing on shore |
+| `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline and the clearance checks for rowing, turning and visual prediction against Pier decks |
+| `src/boats/display/BoatPanel.cs`, `src/boats/display/BoatProp.cs`, `src/boats/display/BoatModel.cs`, `src/boats/display/BoatShape.cs` | Boarding and landing controls, hull construction, oar strokes and both seated riders |
+| `src/boats/SandIsland.cs`, `src/boats/display/SandIslandView.cs` | Where the sand island rises through the water, where players can walk and how its sand is shaded |
+| `src/piers/Piers.cs`, `src/piers/PierHaul.cs` | Shore placement, Pier construction, material deliveries, and the shared dry dock's shed work and berth reservation |
+| `src/piers/model/PierSite.cs`, `src/piers/model/BoatRibs.cs`, `src/piers/model/PierStage.cs`, `src/piers/model/BoatStage.cs` | Pier geometry, building stages and the stages of an unfinished hull |
+| `src/piers/display/PierProp.cs`, `src/piers/display/PierWorkView.cs` | The timber and masonry Pier, its dry dock and the builder fitting and launching a hull |
+| `src/piers/display/PierPanel.cs` | Pier supply slots, dry-dock progress, jobs, shed controls, and dock icons |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far a mine is built |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
 | `src/resources/Loose.cs` | Loose stones, sticks and the chips a pickaxe knocks off rock |
@@ -179,7 +187,7 @@ UI and input:
 | `src/Game.cs` | Creates and holds the interface's parts, routes input and runs the main game loop |
 | `src/menus/PauseMenu.cs` | The pause menu with the Goal Log, Controls and hosting |
 | `src/goals/model/Goals.cs` | Goal names, details and the conditions that reveal and complete each goal |
-| `src/goals/display/GoalLog.cs` | The active and completed goals, their details and item links to the recipe map |
+| `src/goals/display/GoalLog.cs` | The active and completed goals, their details and building and item links to the recipe map |
 | `src/goals/display/GoalPopup.cs` | The popup at the top of the screen when a goal appears or is completed, with its chime |
 | `src/diary/display/DiaryPanel.cs`, `src/diary/display/DiaryCell.cs`, `src/diary/display/ReadingSheet.cs`, `src/diary/display/FallingApart.cs`, `src/diary/display/FindPrompt.cs` | The Diary panel of paper cells, a day opened large to read with its writing falling apart where it says so, and the pop-up a find waits behind |
 | `src/ui/UiKit.cs` | What the interface's parts share: `UiKit` (the world, the pause, how a player action runs, the buttons), `LiveUpdates`, `LiveText` and `MovableWindow`, a window the player drags into place |
@@ -213,7 +221,8 @@ UI and input:
 | `src/crafting/display/CraftPanel.cs` | The crafting menu |
 | `src/stations/display/RecipeBoard.cs` | The recipe board the crafting menu and every station show, a recipe's hover popup, and the crafting menu's queue strip under the work |
 | `src/crafting/display/RecipeMap.cs` | The Recipe map overlay, category layout and item details |
-| `src/crafting/display/MapItemLink.cs` | A link to an item or building that hides its identity until discovery |
+| `src/crafting/display/MapItemLink.cs` | A link to an item or building that hides its identity until discovery and greys it until made |
+| `src/crafting/model/MapDiscovery.cs` | Which map entries are made, seen by the player but not made yet, or undiscovered |
 | `src/crafting/display/ItemTree.cs` | The Recipe map's Item tree, with branches for direct uses and station recipes |
 | `src/crafting/display/ItemTreeBranches.cs` | The lines from the selected card to each branch and its cards |
 | `src/crafting/model/RecipeItemUse.cs` | The direct roles an item plays in a recipe |
@@ -222,7 +231,7 @@ UI and input:
 | `src/crafting/model/RecipeItemRole.cs` | The roles and the order of their branches |
 | `src/crafting/display/MapTree.cs` | The arrows from materials to products in a category |
 | `src/crafting/display/MapNode.cs` | An item card with its icon, source and links to required tools and additional resources |
-| `src/crafting/display/MapSlot.cs` | The filled or dashed icon slot shared by cards, the details panel and the legend |
+| `src/crafting/display/MapSlot.cs` | The filled, faded or dashed icon slot shared by cards, the details panel and the legend |
 | `src/PageText.cs` | How panels word durations and costs |
 | `src/BlackHole.cs` | The crate-in-crate warning, collapse shader and game over screen |
 | `src/trade/display/MarketPanel.cs` | The trading post market, hiring offers and price sheet |
@@ -245,6 +254,7 @@ UI and input:
 | `src/actors/enemies/wolf/DoorTug.cs` | A wolf tugging a player back out of a cabin's doorway, letting go and handing a badly hurt one to the takedown |
 | `src/actors/enemies/wolf/WolfBodies.cs` | How wolves at a player keep their distance: closing in only to biting reach, and stepping aside from another wolf's body |
 | `src/cabins/model/Doorway.cs` | `Doorway`, what a player is doing at a cabin's door |
+| `src/actors/HighStep.cs` | Locates a tall lip between two walkable surfaces and controls how quickly a player or worker crosses it |
 | `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
 | `src/caves/ValleyCaves.cs` | The caves' passages and places in valley coordinates, from the hand-drawn map: X1, the campfire room, the skeleton's end, the dead ends, the blocked exit and each den's crawl |
@@ -302,6 +312,8 @@ Rendering and sound:
 | `src/terrain/display/BedMap.cs` | The baked map of where the drawn water lies, which the terrain draws its beds by |
 | `src/EnvironmentPlacement.cs`, `src/GroundDressing.cs` | Grass, ferns and flowers from the baked placement, cleared around buildings and paths |
 | `src/paths/display/GravelPathView.cs` | Laid gravel paths as the ground draws them: the map of how far each spot is from the gravel's edge |
+| `src/items/display/StoneBrickCutting.cs` | The bench stone and the point on each face its chisel cuts |
+| `src/items/display/StoneBrickShape.cs` | Rough-cut stone brick shared by the item, bench and pier |
 | `src/paths/display/GravelPathShape.cs` | One gravel path tile as a model, for the plan's icon, its ghost while placing and the remove selector's red pad |
 | `src/buildings/display/RemovalMark.cs` | The red mark on the building or gravel path tile the remove selector points at |
 | `src/WorldLook.cs`, `src/Wind.cs` | The sound listener, the wind and the grass parting round the people in sight |
@@ -323,6 +335,8 @@ Rendering and sound:
 | `src/actors/enemies/wolf/display/WolfModel.cs`, `src/actors/enemies/wolf/display/WolfShape.cs` | Builds the wolf and poses it: its gaits, leap, howl, tug, recoil and fall |
 | `src/actors/enemies/wolf/display/WolfCounterPoses.cs` | Poses the wolf's sideways hop, sliding paws and forepaw landing |
 | `src/actors/display/Turning.cs` | How an actor's head, then body, turn toward where it heads, with inertia |
+| `src/actors/display/SurfaceStep.cs` | Samples the walkable height under each boot on slopes, steps and stairs |
+| `src/actors/display/HighStepPose.cs` | Places both boots across a high edge and transfers the walker's weight between them |
 | `src/actors/display/ActorState.cs` | How a player or worker is drawn: where, facing which way, doing what, and at which doorway stage |
 | `src/actors/display/ArmReach.cs` | Putting a hand on a point: the arm's joint angles for it, and a pose with the arm moved there |
 | `src/actors/display/StrikePoints.cs` | Where a blow lands its tool on what is worked: a trunk's side, a rock, a mine's rock face, a work top or a stump's foot |
@@ -369,7 +383,11 @@ Checks and review tools:
 | `src/cabins/DoorwayReview.cs` | The `--doorway` scenes: two players and wolves at a cabin's door, outside it or inside behind it, moved by a script and run by the game's rules |
 | `src/actors/enemies/wolf/WolfReview.cs` | The `--wolf-scene` scenes: wolves turning on a patrol, turning to a player they smell and howling, feeding on one they brought down, following one with a torch, assembling a pack at a campfire, and fighting one with an axe |
 | `src/intro/WorldIntro.cs` | The intro film behind `--render-intro`: its shots, film camera, lighting, fades and sound cues |
-| `src/intro/IntroSets.cs`, `src/intro/IntroPoses.cs` | The film's office, rented room and train car, and the poses nobody strikes in the game |
+| `src/intro/IntroSets.cs`, `src/intro/IntroPoses.cs` | The film's office, rented room, alley and train car, and the poses nobody strikes in the game |
+| `src/intro/display/BossFace.cs` | The boss's face, with a mouth that moves as he shouts and teeth that come loose in the close-up |
+| `src/intro/display/FilmFace.cs` | The film's close-up eyes and brows, with the gaze and expression set per pose |
+| `src/intro/display/HeroFace.cs` | The hero's face in the film: those eyes and brows, and a mouth that tightens with worry and opens to eat |
+| `src/intro/display/IntroLandscape.cs` | The film's trail dressing and shore stones, independent of the playable map |
 | `src/intro/display/CatgirlPage.cs` | The web page on the hero's screen in the film: three catgirls dancing inside a browser window |
 | `src/intro/display/Catgirl.cs` | A catgirl of that page: face, hair, ears, tail, hands with fingers and one of three outfits on the person model's slim build |
 | `src/intro/display/CatgirlDance.cs`, `src/intro/display/DanceFrame.cs` | The catgirls' dances: one the two at the sides do in step, and the solo of the one in the middle; and a moment of a dance |
@@ -732,7 +750,9 @@ The first time a player sees a mineable ore deposit, the server records the disc
 Steel tools appears for the settlement.
 Finding loose ore on the ground leaves that goal hidden.
 
-Infinite power lists a mine and links to its item for each ore in `Cliff.Ores`.
+Each goal's `Goal.Items` holds the buildings and items its text names, buildings first, and its details link each to
+the recipe map.
+Infinite power links to the mine and to the item of each ore in `Cliff.Ores`, and lists a mine for each ore.
 It is complete when a mine is open for every ore in that list.
 NEET is complete after `GoalsDef.ProfitDays` consecutive days of at least `GoalsDef.DailyProfit` profit.
 `SaveState.DayRevenue` collects returned sale coins.
@@ -1337,7 +1357,7 @@ A station is always on one: taking the mark off with no batches waiting leaves t
 So a station with nothing to make keeps showing its slots, and more batches of that recipe are not a turn to another.
 Saves and world updates leave out an empty mark, count and batch, so a tree or a rock carries none of them.
 `World.QueueBatch` adds to the count, and for a recipe other than the selected one it first turns the station to it:
-it drops the batches that waited and moves to the acting player's backpack what the new recipe has no use for: in `Thing.Inventory` all but its inputs, and the old product even where the new recipe uses it, and in the fuel slot (`Thing.Burner`) a fuel it does not burn (`World.Stays`).
+it drops the batches that waited and moves to the acting player's backpack what the new recipe has no use for: in `Thing.Inventory` all but its inputs, and the old products even where the new recipe uses them, and in the fuel slot (`Thing.Burner`) a fuel it does not burn (`World.Stays`).
 It then loads from the backpack only what the slots still lack for the batches queued, where more of the same recipe loads a whole batch on top.
 It always puts the mark on the recipe queued.
 `World.SwitchBlock` refuses that turn while a batch is in progress or while the backpack has no room for what leaves (`Inventory.Fits`).
@@ -1347,8 +1367,8 @@ So batches only wait for the recipe in progress when there is one, and `World.De
 So a station with a mark is on its marked recipe, and `World.Deserialize` refuses a save where batches wait for another.
 A station takes inputs for the selected recipe and the kept one, and haulers carry out only what neither takes.
 A station starts no batch while its slots hold something that is neither such an input nor what its recipe makes (`World.Blocked`), as when a hauler delivers after the station has turned.
-What no storage takes stays in the station, which goes on working until its output stack is full.
-The output slot of the recipe the station is on takes back by hand what that recipe makes, one stack at most, as every station slot holds (`StationSlots.StationSlot`).
+What no storage takes stays in the station. A finished batch waits for room in every output slot (`RecipeDef.OutputFits`).
+Each output slot takes back by hand what that recipe makes, one stack at most (`StationSlots.StationSlot`).
 Every move by hand into a station's slots goes through `World.HoldCheck`, which lets in only an input of the recipe it is on or keeps to, a vessel holding a liquid input, or what the recipe makes (`World.SlotsTake`); its fuel slot takes what `World.FuelBlock` allows.
 `World.SourceFor` gives out those leftovers too, so a hauler fetches an input from storage or straight from the station that made it.
 Every station page shows the same `RecipeBoard` as the crafting menu; only the crafting menu has a `QueueStrip` under the work.
@@ -1371,16 +1391,28 @@ The Recipe map badge on the bottom bar opens `RecipeMap` over the running game.
 `UiKit.LinkRecipeMap` lets Alt-click on an item slot or recipe card look up its item through `RecipeMap.OpenAt` without
 running the slot's usual action, including adding or removing a filter entry.
 A station's fuel or tool slot links to the item it pictures even when that slot is empty.
-An item link in the Goal Log uses the same entry point with the game still paused.
+A building or item link in the Goal Log uses the same entry point with the game still paused.
 Closing the map returns to the panel or goal details underneath.
-`PlayerControl.Update` moves nobody while it shows, and a card reveals its name and icon when `World.Had` knows its item or `World.Reached` records its building.
+`PlayerControl.Update` moves nobody while it shows.
+`MapDiscovery.Of` gives each entry one of three `MapState`s.
+It is made when `World.Had` knows its item or `World.Reached` records its building.
+Otherwise it is not made yet when the chain of something the player can see holds it, and undiscovered when none does.
+A chain is the entry and, followed all the way down, its build cost, recipe ingredients, fuels and plainest tool, or the
+`From` and `Also` items of its source.
+The player sees every building, since the build menu lists them all, and every recipe made by hand, from a new game.
+They also see what a built station makes, what their backpack holds, what a goal in the Goal Log names, and what is
+gathered from things the settlement remembers, things in sight it does not remember such as firebugs, and explored
+beach sand.
+`MapDiscovery.ReadSeen` reads what the settlement has seen once, as the map opens, so what is first seen while it
+is open shows the next time it opens.
 `RecipeMap.Place` lays out each category's chain from left to right. The first item made from another goes on its line
 and the rest go on lines below. When a recipe takes a spare root in the same category as a second ingredient, the
 first column can hold that root beside the product, and the main ingredient connects from above.
 `MapBuilding` attaches each building to the material it costs most, including the staged costs of a mine. When
 materials tie, the first one listed is used. Marking a mine reveals its plan without marking it as built.
 `MapTree` draws arrows to the products and highlights those connected to the chosen card.
-A `MapNode` draws a filled icon slot for a discovered item and a question mark in a dashed slot otherwise.
+A `MapNode` draws a filled icon slot for a made item, a faded slot with a greyed picture for one not made yet, and a
+question mark in a dashed slot for an undiscovered one.
 `MapItemLink` also hides undiscovered names and icons in the Item tree, chips, thumbnails and tooltips.
 Undiscovered entries can still be found on the main map, but neither their details nor their Item trees open until discovery. The details panel shares the dashed badge.
 Chips below a discovered card link to the required tool and extra ingredients or construction materials. A click on a chip scrolls to its item
@@ -1391,7 +1423,7 @@ Alt-click on a discovered item's card, chip or detail thumbnail opens its Item t
 `ItemTree` groups recipe products under Fuel, Ingredient and Tool branches. It omits empty branches and shows a
 product under each role the selected item plays in that recipe. The same tree branches to buildings that primarily
 cost that material and lists the item's direct actions. Packing is not listed. `GatherRules` gives the gathering
-actions one name for each kind of work. Digging up stumps, bushes and beach sand shares **Dig up things.**
+actions one name for each kind of work. Digging up stumps, bushes, nettles and beach sand shares **Dig up things.**
 Digging a hole stays a separate action because it yields nothing. Surface deposits and open mines share **Mine ores**.
 Digging an entrance and fitting a mine's frame and rails share **Building a mine**.
 `GameData.MapEntryOf` resolves every container fill to its base entry, so every fill of a bottle links to **Bottle**.
@@ -1486,7 +1518,11 @@ Esc exits.
 
 ### Gravel paths
 
-A bench recipe (`gravel`, a hammer of tier 2, not by hand) crushes 1 stone into 1 gravel.
+Crush rocks (`gravel`, a steel hammer at the bench) makes 10 gravel from 1 stone.
+Cut stone bricks (`stone_brick`, a steel chisel at the bench) makes 2 stone bricks and 1 gravel from 1 stone.
+The recipe map hangs each item under the first ingredient of its main recipe, and its details show any extra product or
+other recipe that makes it. The chisel cuts successively dressed faces on a bench blank as the batch advances.
+The last face leaves the shape used for a finished brick, and the mark the chisel aims for belongs to the visible face.
 Each hammer blow on it plays `mine_ore`, the recipe's own sound (`RecipeDef.Sound`), in place of the bench's knock.
 The gravel path is a building plan (`ThingKind.GravelPath`, 4 gravel) but never a thing: `Construction.Build` hands it
 to `World.GravelPaths` (`src/paths/GravelPaths.cs`), which keeps the laid tiles.
@@ -1520,8 +1556,9 @@ Data validation keeps `GravelSpeed` below `WolfChase`, so a walk on gravel never
 `GravelPathView` (`src/paths/display/GravelPathView.cs`) keeps a map of 8 texels a tile holding how far inside the
 gravel's edge each spot is, a half at the edge.
 It redraws only the tiles within two of one laid or taken up, when `Revision` moves.
-The terrain shader draws the gravel photoscan where the map passes a half, with stones that stand higher reaching a
-little further, and the plants' shader shrinks plants there to nothing.
+The valley floor, the mainland beach and the raised sand island draw the same gravel photoscan where the map
+passes a half.
+Taller stones reach a little further. The plants' shader shrinks plants there to nothing.
 The scan is the models' `Scan.Gravel` at the same size, so the gravel heap, the plan's ghost (`GravelPathShape`) and the
 ground match.
 
@@ -1901,6 +1938,59 @@ Each adds one ore and one stone to the mine's two-slot `Thing.Output` every `Min
 Mining stops while either slot holds a full stack.
 A miner then carries a load of it to the nearest place that takes it (`Mines.Mine`), and with none the mine reports once that it is full and the mine job has nothing to do.
 
+### Pier and dry dock
+
+The Pier plan is free to mark and snaps to the low-tide sea shore, facing the local curve's outward direction.
+Both the bank approach and nearby water must be open.
+A marked site keeps its deck and steps clear of other buildings and reserves each boat's route to the three docks.
+Deliveries open immediately. Once 100 wood planks and 100 stone bricks arrive, a builder can hammer the Pier together.
+A player holding right mouse with a hammer and a worker assigned to Build share the same workday of progress.
+A finished Pier's deck joins the world walk search. The ramp and berth access leave the sea below unwalkable.
+When a player or worker crosses the deck, a straw bed, or the sloping sand of the island, each boot follows its own support from `World.WalkingHeight`.
+At a single high edge the walker slows, lifts a boot clear of the face and plants it across the lip.
+The hips move over the planted boot as the other leg comes through. On a shallow approach the walker steps across the face while continuing along the bank.
+On descent the supporting leg bends before the lower boot takes the weight.
+In first person the camera follows that weight shift and the body keeps facing the view while backing up or stepping sideways.
+A shovel can still collect the original beach squares even where the steps overlap them.
+The Pier blocks planting holes through the deck but does not change the beach tide, dig reach or sand yield.
+
+A new Pier opens with its boat recipe unmarked. A player can deliver supplies by hand and start one hull at the shed.
+Marking the boat recipe with the hard hat lets haulers supply it while a berth is free and lets an assigned builder start the next boat.
+The builder spends a complete set of materials and reserves a berth on starting the hull. Removing the hard hat stops new work and leaves the current hull available to finish.
+The builder goes to the shed door, then works on the keel and ribs, hull planks and launch in order.
+The dry dock puts the material slots beside one `ProcessRow` bar, weighted by the time each step takes.
+Under Docks, filled boat icons board docked boats. Outline icons show unoccupied docks, and tooltips distinguish
+empty docks from ones reserved for a launch.
+`Thing.BoatBuilder` names one active builder. A player stays in `PlayerState.PierShed` until leaving the shed or finishing the walk onto the open deck after launch.
+A worker who stops working releases the shed. Neither leaving nor disconnecting resets the hull's stage or progress.
+The shed roof stays in place and the player's camera keeps its position at the entrance while they work.
+During launch the builder pushes against the stern and releases the floating hull at the end of the slip.
+The empty boat glides around the offshore end of the Pier and slows into its reserved dock. The boat waits when another hull crosses its path.
+The dock shows an outline until the boat arrives and can be boarded.
+A dry dock skips courses blocked by a neighboring deck. A hull already reserved for one can launch into another free dock.
+
+### Rowing and landing
+
+A boat carries two players. Seat zero rows and turns using W/S and A/D. The other player sits on the forward thwart.
+The server handles oar input and moves the hull and both seats together.
+The hull, end posts and oarlock blocks clear the deck, rub rails and slip timbers as the boat turns and rocks.
+A boat launched from the dry dock passes above its own slip timbers until it floats clear. The timbers do not change where players
+walk or dig sand.
+A hull that already overlaps a deck can row out without moving deeper into it.
+Boarding reserves a seat while the player crosses the gunwale. Leaving keeps the seat occupied until the player reaches shore.
+A passenger stepping ashore keeps the rower in control. Returning during a crossing settles the player aboard or ashore. Boarding, landing and changing seats tell the windows to use their new positions.
+As the rower steps ashore, a seated passenger stands, turns and moves to the oars. The passenger can row as soon as the rower lands and also takes over if the rower disconnects. A player returning at sea can rejoin their boat.
+A returning boat moors at its current position and heading when the rower steps ashore within reach of a free berth at a finished Pier. Another boat occupying the space prevents a launch there.
+A boat alongside the island or mainland stays afloat while its crew steps onto the sand.
+
+The sand island rises offshore within the valley's exploration map. Its walking surface, the shape that stops a hull, and the drawn sand share the same shoreline.
+The island comes into view as a boat approaches. The floating hull samples the wave phases used by the sea shader.
+The island's low shelf exposes sand at low tide. Shovel work gives the mainland sand yield and writes to the same
+stripped sand square set. Tide checks compare the island ground height with the same sea height the coast view draws.
+A square that stays above high water does not refill. The shovel pointer and sand cut follow the raised island mesh.
+Gravel prevents digging on both beaches. Taking up a tile exposes any existing cut, and the tide can refill
+stripped sand under gravel.
+
 ### Farming
 
 A farm plot (`farm`, `src/farms/Farms.cs`) is a walkable 6×6 zone that snaps beside piles and other plots.
@@ -1943,8 +2033,41 @@ tool outside this project turns them into `assets/intro.ogv` (see the `intro-fil
   drawn.
 - It reuses the game's own models: the player's rig, the pack, flask, axe and torch, the trees, the valley with its
   shore and sea, and the fire pit. Walking and running go through the game's gaits.
-- New for the film: the office, the rented room and the train car (`IntroSets`), a baseball bat, the boss
+- New for the film: the office, the rented room, the alley and the train car (`IntroSets`), a baseball bat, the boss
   (`ActorSkin.Boss`), the catgirls (`Catgirl`) and the poses in `IntroPoses`.
+- During the rant the boss looks from the hero to the monitor, points it out and waits for an answer.
+  His mouth follows the recorded speech.
+  A ring builds under the final 1.4 seconds and carries through the hero's three-second stare into the lens.
+- Both elbows hold their overhead bend as the hero swings the bat down.
+  The barrel meets the top of the monitor and carries out to the side.
+  As he leaves the desk, he raises the bat to his right shoulder (`SmashShot`).
+- The bat starts to slow in the wide shot before the camera cuts closer (`BossImpactShot`).
+  The higher grip keeps the barrel clear of the boss's lowered hands as it sweeps from screen right to left.
+  The barrel slows and changes angle as it slides along the cheek.
+  The brow and jaw fold around it at contact, and four teeth tumble out of the mouth on different paths (`BossFace`).
+  The wide shot returns to the bat behind the hero's left shoulder and the boss already falling.
+  The hero lowers and drops the bat, pushing into his run before the cut to the aisle.
+  The boss curls on the carpet as the hero turns right past the last cubicle and runs along the wall.
+  Some clerks rise from their desks to watch him (`OfficeEscapeShot`).
+- At home at night, the hero hurries to pack under cool window light and a warm bedside lamp.
+  He keeps checking the door, the camera cuts close to the zipper, and he swings the pack up onto his back
+  (`PackingShot`).
+- After packing, the hero sneaks through the alley with his pack on (`AlleyShot`).
+  Alternating red and blue police lights spill from beyond the far corner onto brick and wet pavement.
+  The hero sees the flashes and turns right into a dim side passage.
+  The puddles follow the gravel height map.
+- The hero walks past the ferns, stops to pick berries and is seen farther down the trail in a tracking shot.
+  He plucks a cluster off a real twig of the game's berry bush and tips the fruit into his other hand
+  (`BerryPickingShot`).
+  The next shot follows that hand as he pops the berries into his mouth and chews without breaking stride
+  (`ForestDepartureShot`).
+  The track runs between ferns and canopies, with stones pressed into the earth and leaf litter along its margins.
+  The trail and shore dressing belongs to the film (`IntroLandscape`).
+  After the campfire, the camera cuts closer to two wolves approaching beyond the firelight.
+  Their silhouettes and eyes show until the fade (`ShowNightWolves`).
+  Their eyes are drawn larger than the game's, so they still show in the movie's small frame.
+- Close-ups give the hero and the boss eyes and brows that move with the shot (`FilmFace`).
+  The hero's face adds a mouth that tightens with worry and opens to eat (`HeroFace`).
 - The hero's screen shows a web page of three catgirls dancing (`CatgirlPage`). The page is a small world of its own,
   drawn to a picture that a sheet over his screen wears; it is drawn again each frame only while his screen is seen.
   All three catgirls (`Catgirl`) share the same slim build (`HumanShape.Slim`), with a shaped face, defined shoulders,
@@ -1976,8 +2099,9 @@ tool outside this project turns them into `assets/intro.ogv` (see the `intro-fil
   Each thigh tips out on its own through `Pose.SplayL` and `Pose.SplayR`.
   `Catgirl` adds wrists that bend, twist and tip, a head that nods, turns and tilts, and a turn of the whole body.
   A `DanceFrame` also holds where the dancer stands, so the soloist can move her weight over a planted leg.
-- The paint filter is drawn over the frames wider than in the game (`WorldView.IntroPaintWidth`), since the movie tool
-  shrinks them.
+- The paint filter is drawn wider over the source frames (`WorldView.IntroPaintWidth`) so the strokes still read
+  after the movie is shrunk to 480×270.
+  The movie keeps 15 frames a second and adds light JPEG blocks for its pre-rendered look.
 - The camera is the game's own, switched to perspective and placed per shot at eye level. A dome around it draws the
   sky,
   since the game's sky is one flat colour that only a view from above hides.

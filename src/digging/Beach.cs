@@ -13,6 +13,10 @@ public sealed class Beach(World world) {
     /// <summary>How far high tide reaches past the inland edge of the sand so it covers whole squares.</summary>
     internal const float CrestMargin = 1.3f;
     private readonly List<int> flooded = [];
+    private const float LowLevel = .018f, HighLevel = .5f;
+
+    /// <summary>The sea surface's height as the tide rises.</summary>
+    internal static float LevelAtTide(float tide) => Mathf.Lerp(LowLevel, HighLevel, tide);
 
     /// <summary>How far the tide has risen, from 0 at the new moon to 1 at the full moon.</summary>
     internal float Tide => world.Moonlight;
@@ -38,8 +42,9 @@ public sealed class Beach(World world) {
         fromWaterline < -Terrain.SandWidth(across) ? 1.25f
             : -Terrain.OutToSea(at) / (HighTideShift(across) - Terrain.LowTideShift);
 
-    /// <summary>Whether a point is inside the beach strip exposed at low tide.</summary>
+    /// <summary>Whether a point is sandy ground exposed at low tide on the mainland or island.</summary>
     internal static bool IsSand(Vector2 at) {
+        if (SandIsland.Dry(at)) return true;
         float across = Terrain.Across(at);
         return Terrain.Along(at) > Terrain.Waterline(across) - Terrain.SandWidth(across)
             && !Terrain.Sea(at, across, Terrain.LowTideShift);
@@ -47,6 +52,7 @@ public sealed class Beach(World world) {
 
     /// <summary>Whether the sea covers this point at the given tide.</summary>
     private static bool Covered(Vector2 at, float tide) {
+        if (SandIsland.NearShore(at)) return SandIsland.Height(at) <= LevelAtTide(tide);
         float across = Terrain.Across(at);
         return Terrain.Sea(at, across, Shift(across, tide));
     }

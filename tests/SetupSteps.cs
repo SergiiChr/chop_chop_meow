@@ -223,6 +223,14 @@ internal static class SetupSteps {
         world.S.HotbarSlots[slot] = item;
     }
 
+    /// <summary>Places a finished Pier when the check needs its deck or dry dock, rather than its construction.</summary>
+    public static Thing PlaceFinishedPier(World world, float across = 0) {
+        var anchor = PierSite.Snap(Terrain.Point(Terrain.CoastLine, across));
+        var pier = world.Add(ThingKind.Pier, anchor, rotation: PierSite.RotationAt(anchor));
+        pier.PierStage = PierStage.Open;
+        return pier;
+    }
+
     /// <summary>Adds a worker directly at a spot: hiring needs a signpost and coins, starts them at the post and counts as the hiring goal.</summary>
     public static Worker AddWorker(World world, Vector2 position) {
         var worker = new Worker { Id = world.S.NextId++, Name = $"Worker {world.Workers.Count + 1}", Pos = position };

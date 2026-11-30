@@ -7,13 +7,35 @@ using static WorldSteps;
 
 public static class SandChecks {
     public static void Run(GameData data) {
+        Test(CheckStandingAcrossTheIslandSlopePlacesTheBootsAtDifferentHeights, data);
         Test(CheckShovelDigsTenSandFromOneSquare, data);
+        Test(CheckSandUnderAGravelPathCanBeDugAfterRemoval, data);
+        Test(CheckIslandSandCanBeDugSavedAndDugAgainAfterHighTide, data);
         Test(CheckSandStaysStrippedUntilTheNextHighTideEvenAcrossASave, data);
         Test(CheckTideCountdownAlternatesAtTheMoonExtremes, data);
         Test(CheckSandAtTheInlandEdgeIsDugAndRefilled, data);
         Test(CheckTheWholeSandYieldMustFit, data);
         Test(CheckWalkReachesTheSandExposedAtLowTide, data);
         Test(CheckStrippedSandStaysWithinTickBudget, data);
+    }
+
+    private static void CheckStandingAcrossTheIslandSlopePlacesTheBootsAtDifferentHeights(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = SandIsland.Centre + Vector2.Right * 3.75f;
+        Require(world.CanStand(world.Player), "the island shoulder must be reachable on foot");
+        var surface = new SurfaceStep();
+        var rig = new ActorRig(ActorSkin.Player);
+        try {
+            for (int frame = 0; frame < 30; frame++)
+                rig.Show(surface.Stand(world, new Pose(), world.Player, 0, 1 / 60f), null, false);
+            var uphill = rig.BootSole(false).Toe;
+            var downhill = rig.BootSole(true).Toe;
+            float upper = SandIsland.Height(world.Player + new Vector2(uphill.X, uphill.Z));
+            float lower = SandIsland.Height(world.Player + new Vector2(downhill.X, downhill.Z));
+            Require(upper > lower + .04f && Mathf.Abs(surface.Height + uphill.Y - upper) < .035f &&
+                Mathf.Abs(surface.Height + downhill.Y - lower) < .035f,
+                $"the uphill boot must be planted above the downhill boot on the dune: expected {upper:F3}/{lower:F3}, got {surface.Height + uphill.Y:F3}/{surface.Height + downhill.Y:F3}");
+        } finally { rig.Root.Free(); }
     }
 
     private static void CheckShovelDigsTenSandFromOneSquare(GameData data) {
@@ -31,6 +53,61 @@ public static class SandChecks {
         Require(!world.Holes.Begin(SandSquare, 3), "a stripped square should give no more sand");
         Require(message == "No more sand left.", $"a stripped square should say there is no sand left, not: {message}");
         Require(world.Holes.Begin(SandSquare + Vector2.Left, 4), "digging one square should leave its neighbour intact");
+    }
+
+    /// <summary>On the mainland beach and the island shelf, taking up gravel exposes the sand the tide has left.</summary>
+    private static void CheckSandUnderAGravelPathCanBeDugAfterRemoval(GameData data) {
+        foreach (var tile in new Vector2I[] { new(166, 172), new(201, 198) }) {
+            var world = EmptyWorld(data);
+            EquipBeachShovel(world);
+            Give(world, "gravel", 4);
+            world.Player = tile + Vector2.Down;
+            RunUntil(world, 4 * data.DaySeconds);
+
+            world.Construction.Build(ThingKind.GravelPath, tile);
+            Require(world.GravelPaths.Laid(tile) && world.Backpack["gravel"] == 0, $"four gravel must lay a path on exposed sand at {tile}");
+            Require(!world.Holes.Begin(tile, 1) && world.Backpack["sand"] == 0, $"the shovel must stop at the gravel on {tile}");
+            Require(world.Construction.Remove(world.Construction.RemovalAt(null, tile)) && world.Backpack["gravel"] == 4,
+                $"the remove selector must return the gravel from {tile}");
+            DigSand(world, tile, 2);
+            Require(world.Backpack["sand"] == 10, $"taking up the path must expose ten sand at {tile}");
+
+            world.Construction.Build(ThingKind.GravelPath, tile);
+            Require(world.Construction.Remove(world.Construction.RemovalAt(null, tile)) && !world.Holes.Begin(tile, 3),
+                $"taking a path up from stripped sand must leave {tile} stripped");
+            world.Construction.Build(ThingKind.GravelPath, tile);
+            RunUntil(world, 8 * data.DaySeconds);
+            Require(world.GravelPaths.Laid(tile) && !world.Beach.Stripped(tile), $"high tide must refill the sand beneath the gravel at {tile}");
+            Require(world.Construction.Remove(world.Construction.RemovalAt(null, tile)) && !world.Holes.Begin(tile, 4),
+                $"the shovel must wait for the tide after taking up the path on flooded sand at {tile}");
+            RunUntil(world, 12 * data.DaySeconds);
+            DigSand(world, tile, 5);
+            Require(world.Backpack["sand"] == 20, $"the next low tide must expose ten more sand at {tile}");
+        }
+    }
+
+    private static void CheckIslandSandCanBeDugSavedAndDugAgainAfterHighTide(GameData data) {
+        var world = EmptyWorld(data);
+        var square = new Vector2(201, 198);
+        var tile = Terrain.TileAt(square);
+        EquipBeachShovel(world);
+        world.Player = square + Vector2.Down;
+        Require(world.CanStand(world.Player), "the player must be able to reach the island's sand from shore");
+        Require(!world.Holes.Begin(square, 1), "the tide must cover the island's outer sand at full moon");
+        RunUntil(world, 4 * data.DaySeconds);
+        DigSand(world, square, 2);
+        Require(world.Beach.Stripped(tile) && world.Backpack["sand"] == 10 && world.ThingsOf(ThingKind.Hole).Count == 0,
+            "the island should yield ten sand and show a stripped square, not a planting hole");
+        string save = world.Serialize();
+
+        RunUntil(world, 8 * data.DaySeconds);
+        Require(!world.Beach.Stripped(tile), "the island's stripped sand must refill at high tide");
+        Require(!world.Holes.Begin(square, 3), "the refilled square must remain undiggable while underwater");
+        world.Deserialize(save);
+        Require(world.Beach.Stripped(tile), "loading must restore the island's stripped sand");
+        RunUntil(world, 12 * data.DaySeconds);
+        DigSand(world, square, 4);
+        Require(world.Backpack["sand"] == 20, "the island must yield a second ten sand once the tide goes back out");
     }
 
     private static void CheckSandStaysStrippedUntilTheNextHighTideEvenAcrossASave(GameData data) {

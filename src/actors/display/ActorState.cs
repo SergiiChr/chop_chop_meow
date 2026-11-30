@@ -27,6 +27,7 @@ public sealed class ActorState {
     public bool OnSteps;
     /// <summary>How high the actor's hips stand above the ground it is posed on, as last drawn.</summary>
     public float HipHeight;
+    internal SurfaceStep Surface;
     public ActorAction Action;
     public float Time;
     public float PreviousTime = -1;

@@ -24,6 +24,8 @@ public partial class WorldView {
     private void UpdateLook(float dt) {
         Wind.Update(dt, GrassParters());
         LakeAppearance.Advance(dt);
+        float islandSight = World.Data.SightRadius + 7;
+        sandIsland.Visible = World.Player.DistanceSquaredTo(SandIsland.Centre) < islandSight * islandSight;
         terrainView.Follow(EnvironmentReview ? EnvironmentCenter ?? World.Player : World.Player);
         SyncListener();
         if (dt > 0) Footpaths.Update(World, dt);

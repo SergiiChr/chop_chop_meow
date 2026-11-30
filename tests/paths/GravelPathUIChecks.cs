@@ -19,6 +19,7 @@ public partial class Game {
     /// </summary>
     private async Task RunGravelPathUIChecks() {
         await TestClean(CheckRemoveSelectorTakesUpAGravelPathTile);
+        await TestClean(CheckGravelFollowsTheIslandUnderThePointer);
         await TestClean(CheckGravelMovedByHandRattlesLikeStone);
         await TestClean(CheckGravelIsFasterUnderfootAndCrunches);
         await TestClean(CheckABenchCrushingRocksSoundsLikeMiningStone);
@@ -46,6 +47,31 @@ public partial class Game {
         await KeyStroke(Key.Escape);
         Require(player.Mode is ClickMode.Normal, "Esc must put the remove selector away.");
         Drop(Hosted, "gravel", 4); await Frames();
+    }
+
+    /// <summary>The gravel plan and remove selector both point to the raised sand under the mouse.</summary>
+    private async Task CheckGravelFollowsTheIslandUnderThePointer() {
+        await CloseWithEsc();
+        var home = world.Player;
+        var tile = Terrain.TileAt(SandIsland.Centre);
+        Warp(Hosted, tile + Vector2.Left * 2);
+        Give(Hosted, "gravel", 4);
+        await Frames(4);
+        await KeyStroke(Key.B); await PickUp(Named("build_gravel_path")!);
+        var point = view.Screen(tile, SandIsland.Height(tile));
+        await Hover(point);
+        Require(view.PlacementGhost is { Visible: true } preview && preview.Position.DistanceTo(WorldView.To3(tile, SandIsland.Height(tile))) < .1f,
+            $"The gravel preview must sit on island tile {tile} at height {SandIsland.Height(tile)}, saw {view.PlacementGhost?.Position}.");
+        await Click(point);
+        await Until(() => world.GravelPaths.Laid(tile), "the gravel plan laying its tile where the player pointed");
+        await CloseWithEsc();
+        await KeyStroke(Key.B); await Click(Named("remove")!);
+        await Hover(point);
+        Require(view.RemovalShown.Tile == tile, "The remove selector must mark gravel on the raised island square.");
+        await Click(point);
+        await Until(() => !world.GravelPaths.Laid(tile) && world.Backpack["gravel"] == 4, "taking up the island path and receiving its gravel");
+        await KeyStroke(Key.Escape);
+        Drop(Hosted, "gravel", 4); Warp(Hosted, home); await Frames(4);
     }
 
     /// <summary>Gravel taken out of a chest by hand rattles like stone.</summary>

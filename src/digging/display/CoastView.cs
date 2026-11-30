@@ -7,7 +7,6 @@ namespace ChopChopMeow;
 /// <summary>The sea surface, wet sand and bare soil left behind by a shovel.</summary>
 internal sealed class CoastView {
     private static readonly StringName Tide = "coastal_tide", LowShift = "low_tide_shift";
-    private const float LowLevel = .018f, HighLevel = .5f;
     // The first corner is at (-0.5, -0.5), half a tile before the first tile centre.
     private const int CornerMapSize = Terrain.Size + 1;
     private readonly ShaderMaterial bank, waves;
@@ -16,6 +15,8 @@ internal sealed class CoastView {
     private readonly Image cornerImage;
     private readonly ImageTexture cornerTexture;
     private readonly MultiMesh soil;
+    private readonly ShaderMaterial cut;
+    private MeshInstance3D? islandSoil;
     private readonly HashSet<int> stripped = [];
     private int gravelRevision = -1;
     private float lastTide = -1;
@@ -27,7 +28,8 @@ internal sealed class CoastView {
 
         cornerImage = Image.CreateFromData(CornerMapSize, CornerMapSize, false, Image.Format.R8, corners);
         cornerTexture = ImageTexture.CreateFromImage(cornerImage);
-        var tile = SandCut(cornerTexture);
+        cut = SandCut(cornerTexture);
+        var tile = new PlaneMesh { Size = Vector2.One, Material = cut };
         int count = 0;
         for (int z = 1; z < Terrain.Size - 1; z++)
             for (int x = 1; x < Terrain.Size - 1; x++)
@@ -40,7 +42,19 @@ internal sealed class CoastView {
         });
     }
 
-    private static PlaneMesh SandCut(ImageTexture cornerTexture) {
+    /// <summary>Draws the same cut on the island's own sloped mesh so the opening follows its surface.</summary>
+    internal void TrackIsland(MeshInstance3D island) {
+        islandSoil = new MeshInstance3D {
+            Mesh = island.Mesh,
+            MaterialOverride = cut,
+            Position = Vector3.Up * .012f,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false
+        };
+        island.AddChild(islandSoil);
+    }
+
+    private static ShaderMaterial SandCut(ImageTexture cornerTexture) {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/environment/lake/sand_cut.gdshader") };
         material.SetShaderParameter("cut_corners", cornerTexture);
         material.SetShaderParameter("sand_albedo", ShorelineAppearance.Map(ShoreLook.Sand, "albedo"));
@@ -48,8 +62,10 @@ internal sealed class CoastView {
         material.SetShaderParameter("soil_albedo", ModelKit.ScanMap(Scan.Soil, "albedo"));
         material.SetShaderParameter("soil_normal", ModelKit.ScanMap(Scan.Soil, "bump"));
         material.SetShaderParameter("soil_tile", ModelKit.ScanTile);
-        return new PlaneMesh { Size = Vector2.One, Material = material };
+        return material;
     }
+
+    internal static float LevelAtTide(float tide) => Beach.LevelAtTide(tide);
 
     internal void Update(Beach beach, GravelPaths paths, TerrainView terrain) {
         float tide = beach.Tide;
@@ -62,7 +78,7 @@ internal sealed class CoastView {
             bank.SetShaderParameter(Tide, tide);
             waves.SetShaderParameter(Tide, tide);
             terrain.SetCoastalTide(tide);
-            water.Position = Vector3.Up * Mathf.Lerp(LowLevel, HighLevel, tide);
+            water.Position = Vector3.Up * LevelAtTide(tide);
         }
         var squares = beach.StrippedSquares;
         int currentGravel = paths.Revision;
@@ -71,6 +87,7 @@ internal sealed class CoastView {
         stripped.Clear(); stripped.UnionWith(squares);
         Array.Clear(corners);
         int slot = 0;
+        bool islandCut = false;
         foreach (int index in squares) {
             int x = index % Terrain.Size, z = index / Terrain.Size;
             if (paths.Laid(x, z)) continue;
@@ -80,10 +97,12 @@ internal sealed class CoastView {
             corners[corner + 1] |= 4;
             corners[corner + CornerMapSize] |= 2;
             corners[corner + CornerMapSize + 1] |= 1;
-            soil.SetInstanceTransform(slot++, new Transform3D(Basis.Identity, new Vector3(x, .016f, z)));
+            if (SandIsland.NearShore(new Vector2(x, z))) islandCut = true;
+            else soil.SetInstanceTransform(slot++, new Transform3D(Basis.Identity, new Vector3(x, .016f, z)));
         }
         cornerImage.SetData(CornerMapSize, CornerMapSize, false, Image.Format.R8, corners);
         cornerTexture.Update(cornerImage);
         soil.VisibleInstanceCount = slot;
+        if (islandSoil != null) islandSoil.Visible = islandCut;
     }
 }

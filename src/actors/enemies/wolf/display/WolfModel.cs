@@ -113,8 +113,9 @@ public sealed class WolfModel {
     /// <summary>Position in the stride, and ground speed smoothed over a few frames.</summary>
     private float cycle, speed;
 
-    public WolfModel(bool eyeShine = true) {
-        skeleton = WolfShape.Build(Root, eyeShine);
+    /// <summary>A wolf in its standing pose, its eyes shining with <paramref name="eyeShine"/> when given and <paramref name="eyeSize"/> times as large as the game's.</summary>
+    public WolfModel(StandardMaterial3D? eyeShine = null, float eyeSize = 1) {
+        skeleton = WolfShape.Build(Root, eyeShine, eyeSize);
         shown = Standing(0, false);
         Apply(shown);
     }

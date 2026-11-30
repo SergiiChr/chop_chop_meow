@@ -59,7 +59,7 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/actors/display/ActorRig.cs` — player, worker, courier and the intro film's boss and catgirls, and the tools
   they hold: the steel shovel is a spade with a bar across the top of its handle and a pointed blade, laid through both
   fists while digging. The rake reuses its tool-rack mesh and is laid through both fists while raking.
-- `src/intro/IntroSets.cs` — the intro film's office floor, rented room and train car, and its baseball bat.
+- `src/intro/IntroSets.cs` — the intro film's office floor, rented room, alley and train car, and its baseball bat.
 - `src/intro/display/CatgirlPage.cs` — the web page of dancing catgirls on the hero's screen in the intro film.
 - `src/intro/display/Catgirl.cs` — a catgirl of that page: the person model's slim build with a face, hair, cat ears,
   a tail and hands with fingers.
@@ -111,6 +111,10 @@ Models are assembled from code-built or baked Godot meshes.
   - Cans heap as six-packs and bars as six-packs stacked three across three; a compost pile is a mound of soil with leaves on it and scraps poking out, whatever it holds.
   - Cans in a heap are plainer than in their icons: no rim, rib, lid, bare tin or mark, which do not show at the game's distance.
   - A heap shows as many pieces as its triangles allow, so a full pile and a fully stocked packing station stay under their ceilings whatever the good.
+- `src/items/display/StoneBrickShape.cs` — a split-faced grey brick with clipped corners, shared by the stone brick heap,
+  icon, bench and pier. The heap lays bricks in rows, and the icon shows two offset bricks.
+- `src/items/display/StoneBrickCutting.cs` — the rough bench stone and two partly dressed forms. The last form uses
+  the finished stone brick mesh. Each form gives the chisel and chips a point on its worked face.
 - `src/CharcoalShape.cs` — charcoal as three pressed briquettes: six-sided logs with a hole through the middle, two lying and one leaning on them, in one mesh that carries its own colours. The icon shows the three as built, and a heap is made of single briquettes.
 - `StockPile` in `src/PileShape.cs` — a good heaped on any model: pieces of the good on a pad, more of them the more there is, drawn in one batch.
 
@@ -144,6 +148,13 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `src/actors/enemies/wolf/display/WolfModel.cs` — poses the wolf skeleton for gaits, standing, leaping, pinning, feeding, recoil and falling, with IK legs and blending between motions.
 
 ### Buildings and stations
+
+- `src/piers/display/PierProp.cs` — individual timber planks, stone brick footings and a staggered low shed wall, with three mooring cleats and
+  an open-front shed with a bench, tools and a slip into the sea. The raised deck clears high tide. The roof stays in place as the builder works inside the open-front shed.
+- `src/boats/display/BoatShape.cs` and `src/boats/display/BoatModel.cs` — a wide-transomed wooden boat with curved
+  strakes, fitted ribs and two benches. The dry dock and the water share the same hull. Oars stow in the empty boat
+  and pivot in the oarlocks under the rower's hands. The hull tilts and rises with the tide and waves. A water mask follows the inner edge of the gunwales so the floor stays dry.
+
 
 - `src/cabins/display/CabinShape.cs` and `src/cabins/display/CabinModel.cs` — the cabin's shared sloped wall shell with door and window openings, its continuous corrugated roof, and a simple interior. The interior has contrasting wall lining, a wooden floor and a sleeping platform, visible through the open doorway.
 - `src/FurnaceShape.cs` — shared bevelled block faces, a recessed firebox, a shaped steel coping plate and a coal pile of irregular broken slabs with broad fracture faces. The furnace's outdoor `StockPile` shows its selected stocked fuel, a piece for each one up to a small heap, and disappears when that slot is empty.
@@ -238,7 +249,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 The hotbar prefers them over everything else.
 Rerun the command after changing a model.
 
-They cover every item, every building, the workers' hard hat and the loose diary page the Diary's cells show.
+They cover every item, every building, the Boat, the workers' hard hat and the loose diary page the Diary's cells show.
 
 How they are framed:
 
@@ -443,6 +454,10 @@ them out of the game.
 
 - `hit.mp3`, `boss.mp3` and `bag.mp3` — the bat on the computer, the boss yelling and a bag being packed and zipped,
   supplied for this project.
+- `tinnitus.ogg` — 4.4 seconds of Klangkobold's "Tinnitus".
+  It builds under the boss's voice and carries into the stare.
+  [Pixabay recording](https://pixabay.com/sound-effects/film-special-effects-tinnitus-7048/) ·
+  [Original recording, CC0](https://freesound.org/people/Klangkobold/sounds/455304/).
 - `train.mp3` — six seconds of "Inside old train" by kokoreli777 (Pixabay 169418).
 - `office.mp3` — thirteen seconds of "IT office 3" by thellywellyn (Pixabay 535970).
 - `office_room.mp3` — thirteen seconds of "Office ambience 01 (owi)" by freesound_community (Pixabay 57193), laid over

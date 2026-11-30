@@ -59,8 +59,12 @@ public sealed class ActorRig {
     /// <summary>Where the chest turns on the belly, from the hips.</summary>
     private readonly Vector3 waist;
     public Node3D Head => head;
+    /// <summary>The ordinary eyes and brows, which close-ups can replace without changing the rig.</summary>
+    internal Node3D FaceMarks { get; }
     /// <summary>The player's backpack and its straps, which a film hides before the journey starts; null on other skins.</summary>
     public Node3D? Pack { get; private set; }
+    /// <summary>The pack itself, without the straps on the torso.</summary>
+    internal Node3D? WornPackBody { get; private set; }
 
     /// <summary>The colours each kind of person in the game is drawn in.</summary>
     public static Outfit OutfitOf(ActorSkin skin) => skin switch {
@@ -150,6 +154,7 @@ public sealed class ActorRig {
         }
         head = Pivot(chest, build.HeadOffset);
         head.Scale = build.HeadScale;
+        FaceMarks = Pivot(head, Vector3.Zero);
         if (build.Head is { } face) ActorShape.Add(head, face, material: Mat(outfit.Skin));
         else Sphere(head, .12f, new Vector3(0, .13f, 0), Mat(outfit.Skin), new Vector3(.95f, 1.05f, 1), 16);
         Sphere(head, build.Nose, new Vector3(0, .12f, .115f), Mat(outfit.Skin), new Vector3(.7f, 1, 1), 8);
@@ -201,7 +206,7 @@ public sealed class ActorRig {
                 new Vector3(side * .14f, .205f, .04f), new Vector3(side * .15f, .21f, -.04f),
                 new Vector3(side * .115f, .22f, -.15f) });
         }
-        var pack = Pivot(worn, new Vector3(0, .32f, -.17f));
+        var pack = WornPackBody = Pivot(worn, new Vector3(0, .32f, -.17f));
         ActorShape.Backpack(pack);
         return worn;
     }
@@ -210,7 +215,10 @@ public sealed class ActorRig {
     private void BuildBossDetails(string skinTone, string hair, string shirt) {
         BuildFace(skinTone, hair);
         Sphere(head, .122f, new Vector3(0, .15f, -.04f), Mat(hair), new Vector3(1.02f, .62f, .88f), 16);
-        Box(head, new Vector3(.075f, .016f, .014f), new Vector3(0, .088f, .112f), Mat(hair));
+        foreach (float side in new[] { -1f, 1f }) {
+            var moustache = Sphere(head, .022f, new Vector3(side * .017f, .089f, .11f), Mat("716b66"), new Vector3(1, .35f, .39f), 12);
+            moustache.RotationDegrees = new Vector3(0, side * 8, -side * 11);
+        }
         Sphere(torso, .15f, new Vector3(0, .23f, .045f), Cloth(shirt), new Vector3(1.05f, 1, .85f), 12);
         Tie(torso, "8e2a2a").Position += new Vector3(0, 0, .045f);
     }
@@ -226,8 +234,8 @@ public sealed class ActorRig {
     private void BuildFace(string skinTone, string hair) {
         foreach (float side in new[] { -1f, 1f }) {
             Sphere(head, .025f, new Vector3(side * .11f, .125f, 0), Mat(skinTone), new Vector3(.7f, 1, .8f), 8);
-            Box(head, new Vector3(.022f, .024f, .012f), new Vector3(side * .046f, .145f, .108f), Mat("302b28"));
-            Box(head, new Vector3(.036f, .009f, .014f), new Vector3(side * .047f, .171f, .102f), Mat(hair));
+            Box(FaceMarks, new Vector3(.022f, .024f, .012f), new Vector3(side * .046f, .145f, .108f), Mat("302b28"));
+            Box(FaceMarks, new Vector3(.036f, .009f, .014f), new Vector3(side * .047f, .171f, .102f), Mat(hair));
         }
     }
 
@@ -287,7 +295,7 @@ public sealed class ActorRig {
 
     /// <summary>Builds the tools that hang from the right fist and those that lie along both fists.</summary>
     private void BuildTools() {
-        foreach (var name in new[] { "steel_axe", "steel_pick", "steel_shovel", "rake", "wood_hammer", "steel_hammer", "bug_net", "protest_sign" }) {
+        foreach (var name in new[] { "steel_axe", "steel_pick", "steel_shovel", "rake", "wood_hammer", "steel_hammer", "steel_chisel", "bug_net", "protest_sign" }) {
             var tool = name == "protest_sign" ? ProtestSign() : Tool(name);
             // The shovel and rake lie through both hands and turn independently of the wrist.
             switch (name) {
@@ -344,8 +352,8 @@ public sealed class ActorRig {
     internal const float HandPadReach = .04f;
     internal Vector3 HandPad(bool left) => FromForearm(left, new Vector3(0, -build.Forearm - HandPadReach, Palm));
 
-    /// <summary>Places the ankle and shoe from the rig's root, bending the knee toward the rig's front.</summary>
-    internal void PlaceBoot(bool left, Vector3 ankle, Basis boot) {
+    /// <summary>Places the ankle and shoe from the rig's root, keeping the knee forward as a foot steps over a lip.</summary>
+    internal void PlaceBoot(bool left, Vector3 ankle, Basis boot, bool stepOver = false) {
         var hip = left ? legL : legR;
         var knee = left ? kneeL : kneeR;
         var skin = left ? footL : footR;
@@ -355,7 +363,8 @@ public sealed class ActorRig {
         float shin = build.Shin, reach = Math.Clamp(delta.Length(), Math.Abs(thigh - shin) + .001f, thigh + shin - .0001f);
         // The knee lies on the circle where the two leg segments meet.
         float along = (thigh * thigh - shin * shin + reach * reach) / (2 * reach);
-        var forward = Vector3.Back.Slide(line);
+        // In a high step the heel can rise above the hip. Keep the ordinary knee hinge even there.
+        var forward = stepOver ? line.Cross(Vector3.Right) : Vector3.Back.Slide(line);
         if (forward.LengthSquared() < .0001f) forward = Vector3.Up.Slide(line);
         var toKnee = line * along + forward.Normalized() * MathF.Sqrt(Math.Max(0, thigh * thigh - along * along));
         var upper = -toKnee.Normalized();
@@ -369,12 +378,27 @@ public sealed class ActorRig {
         skin.SetBonePoseRotation(2, (shinBasis.Transposed() * boot).GetRotationQuaternion());
     }
 
-    /// <summary>The two ends of a drawn boot sole in the rig's root frame.</summary>
-    internal (Vector3 Toe, Vector3 Heel) BootSole(bool left) {
+    /// <summary>Where the knee joint sits in the rig's root frame.</summary>
+    internal Vector3 KneeJoint(bool left) =>
+        hips.Transform * ((left ? legL : legR).Transform * (left ? kneeL : kneeR).Position);
+
+    /// <summary>The drawn boot at its ankle in the rig's root frame.</summary>
+    internal Transform3D BootTransform(bool left) {
         var hip = left ? legL : legR;
         var knee = left ? kneeL : kneeR;
         var skin = left ? footL : footR;
-        var foot = hips.Transform * hip.Transform * knee.Transform * skin.GetBonePose(2);
+        return hips.Transform * hip.Transform * knee.Transform * skin.GetBonePose(2);
+    }
+
+    /// <summary>The joints of a posed leg in the rig's root frame, from hip to ankle.</summary>
+    internal (Vector3 Hip, Vector3 Knee, Vector3 Ankle) LegJoints(bool left) {
+        var hip = hips.Transform * (left ? legL : legR).Transform;
+        return (hip.Origin, hip * (left ? kneeL : kneeR).Position, BootTransform(left).Origin);
+    }
+
+    /// <summary>The two ends of a drawn boot sole in the rig's root frame.</summary>
+    internal (Vector3 Toe, Vector3 Heel) BootSole(bool left) {
+        var foot = BootTransform(left);
         return (foot * new Vector3(0, -ActorAnimation.AboveSole, ActorAnimation.Toe),
             foot * new Vector3(0, -ActorAnimation.AboveSole, -ActorAnimation.Heel));
     }
@@ -614,6 +638,8 @@ public sealed class ActorRig {
         }
         return tool;
     }
+
+    public static readonly Vector3 SteelChiselTip = new(0, -.256f, 0);
 
     /// <summary>
     /// A cardboard sign on a pole gripped at the origin, pole along +Z like the torch, so a level forearm holds it upright.

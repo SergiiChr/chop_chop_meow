@@ -41,6 +41,7 @@ public partial class IconRender : Node {
         foreach (var id in Data.Items.Keys)
             if (ChopChopMeow.Item.KindOf(id) == id) ids.Add((id, false));
         foreach (var kind in Data.Buildings.Keys) ids.Add((kind.Id(), true));
+        ids.Add((ThingKind.Boat.Id(), false));
         // The workers' hard hat marks them in the panels.
         ids.Add(("hardhat", false));
         // The Diary's cells show a loose page.

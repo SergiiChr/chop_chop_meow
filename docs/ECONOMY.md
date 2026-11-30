@@ -5,6 +5,9 @@ Prices, wages and demand live in `src/world/model/GameTables.cs`.
 
 To tune: change the data, run the tests, and read those lines before and after.
 
+At the crafting bench, one stone makes two stone bricks and one gravel with a steel chisel, or ten gravel with a
+steel hammer. Either recipe takes 10 base seconds.
+
 One steel bar makes one stackable steel pipe at the anvil with a steel hammer in 10 base seconds.
 A pipe tile costs one steel pipe.
 A building takes ten steel pipes in its Plumbing slot.

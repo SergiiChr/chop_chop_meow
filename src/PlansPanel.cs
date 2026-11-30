@@ -19,7 +19,11 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
                 Put = (held, _) => held.Release(),
             };
             // A mine costs nothing to mark, so it lists what each of its stages takes instead.
-            cell.MouseEntered += () => details.Text = id == ThingKind.Mine ? $"{def.Name}\n{PageText.MinePlan(world)}" : $"{def.Name}\n{def.Description}\n\nNeeds: {PageText.Needs(world, def.Cost)}";
+            cell.MouseEntered += () => details.Text = id switch {
+                ThingKind.Mine => $"{def.Name}\n{PageText.MinePlan(world)}",
+                ThingKind.Pier => $"{def.Name}\n{def.Description}\n\nBuild with: {PageText.Needs(world, world.Data.PierMaterials)}",
+                _ => $"{def.Name}\n{def.Description}\n\nNeeds: {PageText.Needs(world, def.Cost)}"
+            };
             live.Watch(() => world.Backpack.Has(def.Cost), ready => cell.Modulate = ready ? Colors.White : Style.Unready);
             grid.AddChild(cell);
         }

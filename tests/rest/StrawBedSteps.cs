@@ -34,12 +34,12 @@ internal static class StrawBedSteps {
     /// <summary>A boot stays on top of the straw, close to it, and flat and in place while it bears weight.</summary>
     internal static void RequireBootOnStraw((Vector3 Toe, Vector3 Heel) actual, (Vector3 Toe, Vector3 Heel) start, float down, float clearance) {
         const float tolerance = .008f;
-        float sole = Math.Min(actual.Toe.Y, actual.Heel.Y) - StrawBedModel.Top;
+        float sole = Math.Min(actual.Toe.Y, actual.Heel.Y) - StrawBed.Top;
         Require(actual.Toe.IsFinite() && actual.Heel.IsFinite() && sole >= -tolerance,
             $"boot must not go through the straw at phase {down:F3}, got {actual}");
         Require(sole < clearance, $"the leg should fold close to the bed rather than kicking upward, got {sole:F3} m at {down:F3}");
         if (down > StrawBedView.BothBootsOnUntil) return;
-        Require(Math.Abs(actual.Toe.Y - StrawBedModel.Top) < tolerance && Math.Abs(actual.Heel.Y - StrawBedModel.Top) < tolerance,
+        Require(Math.Abs(actual.Toe.Y - StrawBed.Top) < tolerance && Math.Abs(actual.Heel.Y - StrawBed.Top) < tolerance,
             $"both boots should stand flat while bearing weight at phase {down:F3}, got {actual}");
         Require(actual.Toe.DistanceTo(start.Toe) < tolerance && actual.Heel.DistanceTo(start.Heel) < tolerance,
             $"both boots should stay in place while bearing weight at phase {down:F3}, got {actual} from {start}");
@@ -47,6 +47,6 @@ internal static class StrawBedSteps {
 
     /// <summary>A palm that bears weight stays on the straw where it landed.</summary>
     internal static void RequireHandPlanted(Vector3 actual, Vector3 start, string hand, float down) =>
-        Require(Math.Abs(actual.Y - StrawBedModel.Top) < .012f && actual.DistanceTo(start) < .012f,
+        Require(Math.Abs(actual.Y - StrawBed.Top) < .012f && actual.DistanceTo(start) < .012f,
             $"the {hand} hand should stay planted at phase {down:F3}, got {actual} from {start}");
 }

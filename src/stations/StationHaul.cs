@@ -11,11 +11,12 @@ internal sealed class StationHaul : PlaceHaul {
     public override void Carries(Worker w, Thing t, ref Carry best) {
         var data = world.Data;
         RecipeDef? recipe = data.Recipes.GetValueOrDefault(t.Recipe);
+        bool outputBlocked = recipe != null && !recipe.OutputFits(t.Inventory);
         foreach (var (item, _) in t.Inventory.Items) {
             int free = t.Inventory.Free(item);
             if (free == 0 || world.Pending(t, item)) continue;
             // What another recipe left keeps the station from starting a batch, so it leaves as a full output does.
-            bool full = recipe != null && (!World.IsProduct(recipe.Output, item) || t.Inventory.SlotRoom(recipe.Output) < recipe.Amount);
+            bool full = recipe != null && (!recipe.Makes(item) || outputBlocked);
             if (data.VesselFor(item) is VesselDef v) {
                 // A liquid leaves in vessels with room for it, which the hauler brings, fills here and stores.
                 var filled = world.FullVessel(v);

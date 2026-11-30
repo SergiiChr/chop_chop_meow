@@ -56,11 +56,11 @@ internal sealed class CabinApproach(World world) {
         return Vector2.Zero;
     }
 
-    public void Move(float distance) {
+    public void Move(float distance, float? seconds = null) {
         if (distance <= 0) return;
         var position = world.Player.MoveToward(route[next], distance);
         if (world.CanStand(position)) {
-            world.MovePlayer(position - world.Player);
+            world.MovePlayer(position - world.Player, seconds);
             retriedBlockedStep = false;
         } else if (retriedBlockedStep) NoPath();
         else {

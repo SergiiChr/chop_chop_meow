@@ -73,6 +73,10 @@ public sealed partial class World {
         foreach (var d in w.Duties) {
             if (d.Job == JobKind.Haul && Find(d.Thing)?.Kind is ThingKind.Hut or ThingKind.Barrel && BarrelHaul.Vessel(w.Tool)) return true;
             if (d.Job == JobKind.Haul && Find(d.Thing)?.Kind == ThingKind.Farm && Bucket.Is(w.Tool)) return true;
+            if (d.Job == JobKind.Build && Find(d.Thing) is { Kind: ThingKind.Pier } pier) {
+                if (pier.PierStage != PierStage.Open && kind == Mines.FittingTool) return true;
+                continue;
+            }
             if (Array.IndexOf(Def(d.Job).Tools, kind) >= 0) return true;
             // A woodcutter's job covers trees and stumps, so the spot it is on now counts as well as the kind it was given.
             if (d.Job == JobKind.Gather && (Uses(d.Kind) || Uses(Find(d.Thing)?.Kind))) return true;
@@ -107,7 +111,7 @@ public sealed partial class World {
         }
         if (dest == null || intake is not (Inventory into, int room)) return takeBack.Bring(w, dest, item, dt);
         w.Destination = dest.Id; w.Status = Phrase("Carrying ", NameIn(w.Bag, item), " → ", Data.Name(dest.Kind));
-        if (!Walk(w, dest.Pos, dt)) return true;
+        if (!Walk(w, dest.Kind == ThingKind.Pier ? PierSite.Approach(dest) : dest.Pos, dt)) return true;
         // Every vessel carried pours, whatever it holds; the vessels stay in hand, emptier.
         if (PoursInto(dest, into, item, unit) is VesselDef pours) PourLiters(w.Bag, into, pours, room);
         else if (FuelSplit(dest, item, w.Bag[item], unit) is (int fuel, int input)) {
@@ -139,6 +143,7 @@ public sealed partial class World {
         }
         room = dest.Kind switch {
             ThingKind.Mine => Mines.Need(dest, item),
+            ThingKind.Pier => Piers.Need(dest, item, hauling: true),
             ThingKind.Farm => Farms.SowRoom(dest, item),
             ThingKind.Barrel when PoursInto(dest, dest.Inventory, item, unit) is VesselDef vessel && dest.Inventory.Accepts(vessel.Liquid)
                 => dest.Inventory.Room(vessel.Liquid),
@@ -218,9 +223,9 @@ public sealed partial class World {
         return true;
     }
 
-    /// <summary>Whether a station's finished batch waits for room in its output slot, so working it does nothing.</summary>
+    /// <summary>Whether a station's finished batch waits for room in its output slots, so working it does nothing.</summary>
     internal static bool Stalled(Thing station, RecipeDef recipe) =>
-        station.Processing && station.Progress >= recipe.Seconds && station.Inventory.SlotRoom(recipe.Output) < recipe.Amount;
+        station.Processing && station.Progress >= recipe.Seconds && !recipe.OutputFits(station.Inventory);
 
     /// <summary>
     /// One worker pumps a reinforced furnace's bellows while it smelts or holds a batch to smelt.

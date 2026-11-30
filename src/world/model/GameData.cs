@@ -52,6 +52,24 @@ public sealed class RecipeDef {
     public Dictionary<string, int> Inputs { get; set; } = new();
     public string Output { get; set; } = "";
     public int Amount { get; set; } = 1;
+    /// <summary>An additional item a station makes in the same batch as its main product.</summary>
+    public (string Item, int Count)? Byproduct { get; init; }
+    private Dictionary<string, int>? outputs;
+    /// <summary>The items one batch makes, main product first.</summary>
+    public IEnumerable<string> Products {
+        get {
+            yield return Output;
+            if (Byproduct is { } extra) yield return extra.Item;
+        }
+    }
+    /// <summary>Whether this recipe makes the given item or a distinct object of its kind, such as a lantern.</summary>
+    public bool Makes(string item) => Item.IsKind(item, Output) || Byproduct is { } extra && Item.IsKind(item, extra.Item);
+    /// <summary>Whether all of one batch fits at once, with at most one stack of each product.</summary>
+    public bool OutputFits(Inventory box) {
+        if (box.SlotRoom(Output) < Amount) return false;
+        if (Byproduct is not { } extra) return true;
+        return box.SlotRoom(extra.Item) >= extra.Count && box.Fits(outputs ??= new() { [Output] = Amount, [extra.Item] = extra.Count });
+    }
     public float Seconds { get; set; }
     /// <summary>The tool kind the recipe needs: carried for crafting by hand; at a station slotted, or carried by a player working there.</summary>
     public string Tool { get; set; } = "";
@@ -293,6 +311,9 @@ public sealed partial class GameData {
             if (r.TooHard != "" != r.MaxTier < int.MaxValue) throw new InvalidOperationException($"{recipe.Key}: a recipe with a highest tool tier says why a harder tool will not do, and no other does.");
             if (!(recipe.Value.Station is ThingKind station ? Buildings.ContainsKey(station) : recipe.Value.Hand) || !tool || !Items.ContainsKey(recipe.Value.Output) || recipe.Value.Amount <= 0 || recipe.Value.Seconds <= 0)
                 throw new InvalidOperationException($"Invalid recipe: {recipe.Key}.");
+            if (r.Byproduct is { } extra && (r.Hand || r.Station == null || !Items.ContainsKey(extra.Item)
+                || extra.Count <= 0 || extra.Item == r.Output || r.Inputs.ContainsKey(extra.Item)))
+                throw new InvalidOperationException($"Invalid byproduct for {recipe.Key}: {extra.Item}.");
             foreach (var input in recipe.Value.Inputs)
                 if (!Items.ContainsKey(input.Key) || input.Value <= 0) throw new InvalidOperationException($"Invalid input for {recipe.Key}: {input.Key}.");
             if (recipe.Value.Fuels.Any(fuel => !Items.ContainsKey(fuel)) || recipe.Value.Burns && recipe.Value.Station == null)
@@ -306,6 +327,8 @@ public sealed partial class GameData {
             throw new InvalidOperationException("Invalid market in GameData: every good it lists has a price and is taken or sold, and the crate has a price.");
         if (Items.Values.Any(i => i.Speed <= 0 || i.LifeDays < 0 || i.Hunger < 0 || i.Thirst < 0 || i.Hunger > 0 && !i.Food) || Market.Goods.Keys.Any(id => !Items.ContainsKey(id) || id == "coins" || id == World.Crate) || Market.Sells.Values.Any(d => d.Daily <= 0 || d.Steady < 0 || d.Steady > d.Daily || d.Drop <= 0 || d.Drop >= .75f) || Market.Buys.Values.Any(n => n <= 0 || n > CrateCapacity))
             throw new InvalidOperationException("Invalid tool speed or market goods in GameData.");
+        if (PierMaterials.Concat(BoatMaterials).Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0))
+            throw new InvalidOperationException("Invalid Pier or boat materials in GameData.");
         if (Mine.Materials.Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0) || Mine.StageWorkdays <= 0 || Mine.Seconds <= 0 || Mine.Workers <= 0 || Goals.DailyProfit <= 0 || Goals.ProfitDays <= 0)
             throw new InvalidOperationException("Invalid mine or goals in GameData.");
         if (Farm.Sow.Count == 0 || Farm.Yield.Count == 0 || Farm.Sow.Concat(Farm.Yield).Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0) || Farm.GrowDays <= 0 || Farm.HarvestWorkdays <= 0)
@@ -314,7 +337,7 @@ public sealed partial class GameData {
             throw new InvalidOperationException($"{misplaced}: only cooking table recipes choose whether they are worked.");
         foreach (var v in Vessels) {
             if (v.Capacity <= 0 || !Items.ContainsKey(v.Empty) || !Items.ContainsKey(v.Liquid) || Items[v.Liquid].Food || Items[v.Liquid].Thirst > 0
-                || Market.Sells.ContainsKey(v.Liquid) || Market.Buys.ContainsKey(v.Liquid) || Recipes.Values.Any(r => r.Hand && (r.Output == v.Liquid || r.Inputs.ContainsKey(v.Liquid))))
+                || Market.Sells.ContainsKey(v.Liquid) || Market.Buys.ContainsKey(v.Liquid) || Recipes.Values.Any(r => r.Hand && (r.Makes(v.Liquid) || r.Inputs.ContainsKey(v.Liquid))))
                 throw new InvalidOperationException($"Invalid vessel: {v.Empty} of {v.Liquid}. Its liquid is only poured into stations, and no hand recipe takes it.");
             if (v.Looks.Count is not 0 && v.Looks.Count != v.Capacity + 1 || (v.Names.Count == 0 ? v.Named == "" : v.Names.Count != v.Capacity + 1))
                 throw new InvalidOperationException($"Invalid vessel: {v.Empty} of {v.Liquid}. It needs a look and a name for every fill.");
@@ -326,7 +349,7 @@ public sealed partial class GameData {
                 throw new InvalidOperationException($"Invalid vessel: {v.Empty} of {v.Liquid}. A container has one vessel for each liquid.");
         }
         foreach (var (id, item) in Items)
-            if (item.FullOf is string liquid && (VesselFor(liquid) == null || Market.Sells.ContainsKey(id) || Recipes.Values.Any(r => r.Output == id || r.Inputs.ContainsKey(id))))
+            if (item.FullOf is string liquid && (VesselFor(liquid) == null || Market.Sells.ContainsKey(id) || Recipes.Values.Any(r => r.Makes(id) || r.Inputs.ContainsKey(id))))
                 throw new InvalidOperationException($"{id}: a full vessel the village sells needs a vessel for its liquid and is no recipe's input or output.");
         // Every diary day is in exactly one find, and the finds hold as many days as the diary, so none holds a day it lacks.
         int held = 0;
@@ -370,7 +393,9 @@ public sealed partial class GameData {
     public string NameOnMap(string item) => Items.TryGetValue(item, out var def) && def.MapName is string name ? name : Name(item);
     /// <summary>The id of the recipe that makes an item, or null for one that is gathered, grown or bought.</summary>
     public string? RecipeIdOf(string item) => recipeIdOf.GetValueOrDefault(item);
-    /// <summary>The recipe that makes an item, or null for one that is gathered, grown or bought.</summary>
+    /// <summary>Recipes that make an item as a byproduct as well as its own recipe or source.</summary>
+    public IEnumerable<RecipeDef> ByproductRecipes(string item) => Recipes.Values.Where(recipe => recipe.Byproduct?.Item == item);
+    /// <summary>The recipe that makes an item as its main product, or null for one that is gathered, grown or bought.</summary>
     public RecipeDef? RecipeOf(string item) => recipeIdOf.TryGetValue(item, out var id) ? Recipes[id] : null;
     /// <summary>The item another is made out of, which the recipe map hangs it under; null for one a chain starts from.</summary>
     public string? MadeFrom(string item) => RecipeOf(item) is RecipeDef r ? r.Inputs.Keys.First() : Sources.TryGetValue(item, out var source) && source.From.Count > 0 ? source.From[0] : null;
@@ -380,11 +405,11 @@ public sealed partial class GameData {
     public int ChainLength(string item) => MadeOutOf(item).Count == 0 ? 0 : 1 + MadeOutOf(item).Max(ChainLength);
     /// <summary>What an item goes into: the products that take it as an input, then for a tool those made with it.</summary>
     public IEnumerable<string> UsedFor(string item) {
-        var tools = RecipeItemUse.Of(this, item).Where(use => use.Role == RecipeItemRole.Tool).Select(use => use.Recipe.Output);
+        var tools = RecipeItemUse.Of(this, item).Where(use => use.Role == RecipeItemRole.Tool).SelectMany(use => use.Recipe.Products);
         return ProductsOf(item).Concat(tools).Distinct();
     }
     /// <summary>The products that take an item as an input or come out of it.</summary>
-    private IEnumerable<string> ProductsOf(string item) => Recipes.Values.Where(r => r.Inputs.ContainsKey(item)).Select(r => r.Output).Concat(Sources.Where(p => p.Value.From.Contains(item) || p.Value.Also.Contains(item)).Select(p => p.Key));
+    private IEnumerable<string> ProductsOf(string item) => Recipes.Values.Where(r => r.Inputs.ContainsKey(item)).SelectMany(r => r.Products).Concat(Sources.Where(p => p.Value.From.Contains(item) || p.Value.Also.Contains(item)).Select(p => p.Key));
     /// <summary>Everything an item ends up in: its products, their products and so on down every chain.</summary>
     public string[] EndsUpIn(string item) => endsUpIn[item];
     /// <summary>
@@ -504,6 +529,7 @@ public sealed partial class GameData {
         if (Buildings.TryGetValue(kind, out var building)) return building.Name;
         return kind switch {
             ThingKind.Barrel => Items[Barrel.Item].Name,
+            ThingKind.Boat => "Boat",
             ThingKind.Tree => "Tree",
             ThingKind.Hole => "Hole",
             ThingKind.LeafSpot => "Leaf spot",

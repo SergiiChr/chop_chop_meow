@@ -56,6 +56,7 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
         var inputs = recipe.Inputs.Select(p => (Control)StationSlot(p.Key, true, PerBatch(p.Key, p.Value)));
         // Leftovers and inputs loaded for the kept recipe stay reachable as side outputs.
         var side = t.Inventory.Items.Keys.Where(item => Leftover(recipe, item)).Select(item => (Control)StationSlot(item, false, "", 44));
+        if (recipe.Byproduct is { } extra) side = side.Prepend(StationSlot(extra.Item, false, PerBatch(extra.Item, extra.Count), 44));
         return new ProcessRow(live, inputs, LiveText.Of(text => PageText.AppendDuration(text, seconds)), () => t.Processing ? t.Progress / recipe.Seconds : 0,
             recipe.Burns && t.Burner != null ? FuelSlot(recipe, seconds) : null,
             StationSlot(recipe.Output, false, PerBatch(recipe.Output, recipe.Amount), 64), side.ToArray());
@@ -70,7 +71,7 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
     public int RateCode() => world.Data.Recipes.TryGetValue(world.Selected(t), out var recipe) ? (int)MathF.Round(Rate(recipe) * 100) : 0;
 
     /// <summary>Whether an item a station holds is neither an input nor the product of a recipe.</summary>
-    private static bool Leftover(RecipeDef recipe, string item) => !recipe.Inputs.ContainsKey(item) && !World.IsProduct(recipe.Output, item);
+    private static bool Leftover(RecipeDef recipe, string item) => !recipe.Inputs.ContainsKey(item) && !recipe.Makes(item);
 
     /// <summary>A number that changes with which leftovers the station holds beside its recipe's inputs and product, built without allocating.</summary>
     public int SideCode() {
@@ -113,13 +114,13 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
 
     /// <summary>
     /// A slot for one input or output of a station, which takes a held backpack stack as an input.
-    /// The output slot of the recipe the station is on takes back what that recipe makes, and side slots take nothing.
+    /// Each output slot of the station’s current recipe takes back its product. Leftover slots take nothing.
     /// </summary>
     public VBoxContainer StationSlot(string item, bool input, string perBatch, float size = 52) {
         if (item == Lanterns.Item) return LanternSlot(input, perBatch, size);
         var box = t.Inventory;
         var vessel = world.Data.VesselFor(item);
-        bool product = !input && world.Product(t) == item;
+        bool product = !input && world.SelectedRecipe(t)?.Makes(item) == true;
         string hint = product && vessel != null ? "Fill a backpack vessel to take this liquid"
             : product ? $"{SlotHint} · put {world.Lower(world.Data.Name(item))} from your backpack back here"
             : !input ? SlotHint : vessel != null ? $"{SlotHint} · put a filled vessel here to pour what it holds" : $"{SlotHint} · put a backpack stack here to load";

@@ -110,6 +110,49 @@ public static class StairSteps {
     /// </summary>
     public static Pose OnSteps(Pose pose, float depth, Vector2 up, bool backing, ReadOnlySpan<float> edges, float rise, ref float lift, ref float speed, float dt) {
         Boot left = BootOf(pose, true, depth, up, backing, edges, rise), right = BootOf(pose, false, depth, up, backing, edges, rise);
+        return Fit(pose, left, right, backing, rise, ref lift, ref speed, dt);
+    }
+
+    /// <summary>Stands a walking pose on a sampled surface, using the same weight transfer and boot fit as the cabin steps.</summary>
+    internal static Pose OnSurface(Pose pose, World world, Vector2 at, Vector2 facing, Vector2 travel, float floor,
+        float heightChange, float? ledge, ref float lift, ref float speed, float dt) {
+        var left = SurfaceBoot(pose, true, world, at, facing, travel, floor);
+        var right = SurfaceBoot(pose, false, world, at, facing, travel, floor);
+        if (ledge is float target) {
+            Movement.Spring(ref lift, ref speed, target, 38, dt);
+            return (pose with { Hips = pose.HipHeight }).WithLegs(Fitted(left, lift), Fitted(right, lift));
+        }
+        return Fit(pose, left, right, travel.Dot(facing) < 0, Math.Max(.14f, Math.Abs(heightChange)), ref lift, ref speed, dt);
+    }
+
+    private static Boot SurfaceBoot(Pose pose, bool left, World world, Vector2 at, Vector2 facing, Vector2 travel, float floor) {
+        var leg = pose.Leg(left);
+        var (toe, heel) = ActorAnimation.SoleOf(leg.Swing, leg.Knee, leg.Foot);
+        float hips = pose.HipHeight, clear = hips - Math.Max(toe.Y, heel.Y);
+        var hip = at + facing.Orthogonal() * (left ? ActorAnimation.LegSide : -ActorAnimation.LegSide);
+        var toeAt = hip + facing * toe.X;
+        var heelAt = hip + facing * heel.X;
+        float reach = Mathf.Lerp(.16f, .40f, Mathf.Clamp(clear / OffTheGround, 0, 1));
+        float toeFloor = ApproachingRise(world, toeAt, travel, floor, reach);
+        float heelFloor = ApproachingRise(world, heelAt, travel, floor, reach);
+        return new(leg, toe, clear, Math.Max(toeFloor + toe.Y, heelFloor + heel.Y) - hips, world.WalkingHeight(toeAt + travel * LookAhead, floor));
+    }
+
+    // Find where this sole meets the next riser, so the swinging boot starts clearing it before reaching the face.
+    private static float ApproachingRise(World world, Vector2 at, Vector2 travel, float floor, float reach) {
+        float here = world.WalkingHeight(at, floor);
+        float next = world.WalkingHeight(at + travel * reach, floor);
+        if (next < here + .035f) return here;
+        float lo = 0, hi = reach;
+        for (int i = 0; i < 5; i++) {
+            float mid = (lo + hi) / 2;
+            if (world.WalkingHeight(at + travel * mid, floor) > here + .035f) hi = mid; else lo = mid;
+        }
+        float top = world.WalkingHeight(at + travel * hi, floor);
+        return Mathf.Lerp(top, here, Mathf.SmoothStep(0, reach, hi));
+    }
+
+    private static Pose Fit(Pose pose, Boot left, Boot right, bool backing, float rise, ref float lift, ref float speed, float dt) {
         float lower = Math.Min(left.Clear, right.Clear), hips = pose.HipHeight;
         float aim = Math.Min(left.Heads + Easing(left, backing, rise) * (left.Clear - lower), right.Heads + Easing(right, backing, rise) * (right.Clear - lower));
         aim = Math.Max(aim, Math.Max(Lowest(left, right), Lowest(right, left)));

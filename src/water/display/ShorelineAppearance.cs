@@ -74,7 +74,7 @@ internal static class ShorelineAppearance {
             }
         var sand = BankMaterial(ShoreLook.Sand);
         sand.SetShaderParameter("high_tide_margin", Beach.CrestMargin);
-        sand.SetShaderParameter("coastal_gravel", gravel);
+        GravelPathView.SetMaterial(sand, gravel);
         parent.AddChild(new MeshInstance3D { Name = "SoftCoastalBank", Mesh = bank.Commit(), MaterialOverride = sand, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 
         // The water mesh extends inland past the widest bank. Its shader cuts the wandering edge as the tide moves.

@@ -14,7 +14,8 @@ public sealed class Construction(World world) {
     internal const float ShoreRoom = .8f;
     /// <summary>Ground the middle of a building or a yard, or a cabin's door, can go on: open, and <see cref="ShoreRoom"/> back from the lake's shore.</summary>
     /// <summary>For a player underground it is open cave floor on their level, where they could stand upright.</summary>
-    internal bool DryOpen(Vector2 p) => world.Caves.Underground ? world.Caves.Open(p) : world.CanStand(p) && !Terrain.InLake(p, ShoreRoom);
+    internal bool DryOpen(Vector2 p) => world.Caves.Underground ? world.Caves.Open(p) : DryGround(p) && !world.Piers.Walkable(p);
+    private bool DryGround(Vector2 p) => world.CanStand(p) && !Terrain.Sea(p) && !Terrain.InLake(p, ShoreRoom);
     /// <summary>
     /// The spots each kind of building is worked from, relative to it as placed unturned, each with what refuses a placement that leaves it off dry, open ground:
     /// only walking reaches into the lake's shallows.
@@ -32,12 +33,13 @@ public sealed class Construction(World world) {
     public const float ZoneSize = 3;
     internal static bool IsQuarterTurn(float rotation) => rotation is 0 or Mathf.Pi / 2 or Mathf.Pi or 3 * Mathf.Pi / 2;
     internal static bool ValidRotation(ThingKind kind, float rotation) => rotation == 0 ||
-        kind != ThingKind.Mine && IsQuarterTurn(rotation);
+        (kind == ThingKind.Pier ? rotation is >= -Mathf.Pi / 2 and < 0 : kind != ThingKind.Mine && IsQuarterTurn(rotation));
     /// <summary>
     /// Snaps a mine to its cliff, a yard to a neighboring yard's grid, and gravel paths and pipes to tile centers.
     /// </summary>
     public Vector2 Snap(ThingKind kind, Vector2 p) {
         if (kind == ThingKind.Mine) return Mines.Snap(p);
+        if (kind == ThingKind.Pier) return PierSite.Snap(p);
         if (kind is ThingKind.GravelPath or ThingKind.SteelPiping) return Terrain.TileAt(p);
         if (!IsZone(kind) || world.Nearest(Zones, p) is not Thing near) return p;
         float half = World.Footprint(kind), other = World.Footprint(near.Kind);
@@ -62,7 +64,7 @@ public sealed class Construction(World world) {
     /// </summary>
     public string? PlacementBlock(ThingKind kind, Vector2 p, string? item = null, float rotation = 0, PipeShape pipeShape = PipeShape.Straight) {
         bool portable = kind is ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern;
-        bool digging = kind == ThingKind.Hole;
+        bool digging = kind == ThingKind.Hole, sand = digging && Beach.IsSand(p);
         if (!portable && !digging && !world.Data.Buildings.ContainsKey(kind)) return "Unknown building.";
         if (!ValidRotation(kind, rotation)) return "That building cannot go up at this angle.";
         if (world.Occupied) return "You are busy.";
@@ -81,20 +83,25 @@ public sealed class Construction(World world) {
         }
         if (!below && WolfPatrols.NearDen(p, Den.Clearance)) return "Leave the wolf den's mouth clear.";
         if (kind == ThingKind.Mine) return world.Mines.Block(p);
+        if (kind == ThingKind.Pier) return world.Piers.PlacementBlock(p);
         if (kind == ThingKind.GravelPath) return world.GravelPaths.Block(Terrain.TileAt(p));
+        if (!digging)
+            foreach (var pier in world.ThingsOf(ThingKind.Pier))
+                if (PierSite.OverlapsSite(pier.Pos, pier.Rotation, p, kind)) return "Leave the Pier site and its steps clear.";
         if (IsZone(kind)) return ZoneBlock(kind, p);
         if (!digging && TooFar(p) is string far) return far;
         if (Terrain.Spawn.DistanceTo(p) < 1.2f || !digging && world.Player.DistanceTo(p) < 1.2f)
             return "Leave your feet and the arrival point clear.";
+        if (digging && !sand && world.Piers.CoversTile(p)) return "Leave the Pier deck and steps clear.";
         if (kind == ThingKind.Pump) {
             if (!Terrain.InLake(p)) return "Place the intake in the freshwater lake’s shallows.";
-        } else if (below ? !world.Caves.Fits(kind, p) : !DryOpen(p)) return below ? Caves.NoRoomBelow : "Choose dry, open ground.";
+        } else if (below ? !world.Caves.Fits(kind, p) : !(sand ? DryGround(p) || SandIsland.Dry(p) && world.CanStand(p) : DryOpen(p))) return below ? Caves.NoRoomBelow : "Choose dry, open ground.";
         if (kind == ThingKind.StrawBed && !StrawBed.Fits(world, p, rotation)) return "Choose dry, open ground for the whole bed.";
         if (digging && world.GravelPaths.Laid(Terrain.TileAt(p))) return "Choose ground clear of gravel.";
         foreach (var t in world.S.Things)
             // Only what stands on the same ground is in the way: the valley's for a player outside, their level of the caves for one below.
             if ((below ? world.Caves.OnMyLevel(t) : t.CaveFloor == null)
-                && t.TakesGround && (!World.BuiltOver(t.Kind) || digging) && (t.Remaining > 0 || t.Kind == ThingKind.Tree || !t.IsResource) && TooClose(t, kind, p))
+                && t.TakesGround && (!sand || t.Kind != ThingKind.Pier) && (!World.BuiltOver(t.Kind) || digging) && (t.Remaining > 0 || t.Kind == ThingKind.Tree || !t.IsResource) && TooClose(t, kind, p))
                 return "Leave room around resources and buildings.";
         if (kind == ThingKind.Hut) {
             var door = p + Doorways.DoorOffset.Rotated(rotation);
@@ -164,8 +171,10 @@ public sealed class Construction(World world) {
     /// </summary>
     public Thing? Build(ThingKind kind, Vector2 p, float rotation = 0, PipeShape pipeShape = PipeShape.Straight) {
         if (!world.Data.Buildings.ContainsKey(kind)) return null;
-        p = Snap(kind, p);
-        var blocked = PlacementBlock(kind, p, rotation: rotation, pipeShape: pipeShape);
+        var snapped = Snap(kind, p);
+        var blocked = PlacementBlock(kind, kind == ThingKind.Pier ? p : snapped, rotation: rotation, pipeShape: pipeShape);
+        p = snapped;
+        if (kind == ThingKind.Pier) rotation = PierSite.RotationAt(p);
         if (blocked != null) { world.Say(blocked); return null; }
         if (world.Busy() || world.Forwarded(Verb.Build, item: kind.Id(), at: p, rotation: rotation, pipeShape: pipeShape)) return null;
         world.S.Backpack.Spend(world.Data.Buildings[kind].Cost);
@@ -175,12 +184,14 @@ public sealed class Construction(World world) {
         var t = world.Add(kind, p, rotation: rotation); world.Settle(t); world.Play("place_building", p);
         if (kind == ThingKind.Campfire) { t.Burn = world.Data.CampfireSeconds; world.Play("start_fire", p); }
         if (kind == ThingKind.Mine) { world.Say($"Marked the {Mines.Name(t)} site. Dig the entrance with a pickaxe, or assign a worker to."); world.Made?.Invoke(world.S.Actor.Id, t.Id); }
+        if (kind == ThingKind.Pier) { world.Say("Marked the Pier site. Deliver planks and stone bricks, or assign a hauler."); world.Made?.Invoke(world.S.Actor.Id, t.Id); }
         return t;
     }
     /// <summary>
     /// Why a building cannot come down now, or null: someone shelters in it, or a cart is out from it.
     /// </summary>
     private string? DismantleBlock(Thing t) {
+        if (t.Kind == ThingKind.Pier && world.Piers.DismantleBlock(t) is string pierBlock) return pierBlock;
         foreach (var w in world.Workers) if (BarrelHaul.OnLadderOrRoof(w, t)) return "Wait for the worker to come down the ladder.";
         foreach (var p in world.S.Players) if (p.Sheltered == t.Id || p.Door != Doorway.None && p.DoorCabin == t.Id) return "Someone is inside. It can come down once they step out.";
         foreach (var order in world.S.Orders) if (order.Signpost == t.Id) return "A cart is out from this trading post. Wait for it to come back.";
@@ -210,6 +221,7 @@ public sealed class Construction(World world) {
         }
         var back = new Dictionary<string, int>(def.Cost);
         if (t.Kind == ThingKind.Mine && t.MineStage >= MineStage.Supplied) foreach (var (item, amount) in world.Data.Mine.Materials) back[item] = back.GetValueOrDefault(item) + amount;
+        if (t.Kind == ThingKind.Pier && t.PierStage >= PierStage.Supplied) foreach (var (item, amount) in world.Data.PierMaterials) back[item] = amount;
         RemoveBuilding(t);
         Inventory? rest = null;
         GiveBack(back, t.Pos, ref rest);
