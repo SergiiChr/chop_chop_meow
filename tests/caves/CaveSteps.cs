@@ -94,6 +94,20 @@ internal static class CaveSteps {
         return hunt;
     }
 
+    /// <summary>The player rouses a den's wolf and backs out of its crawl the way they came, with the wolf at their heels, until it fights them on their feet.</summary>
+    public static CaveHunt OutOfTheCrawl(World world, int den) {
+        var hunt = RouseDen(world, den);
+        var mouth = ValleyCaves.Ground(Map.Tunnels[ValleyCaves.DenCrawls[den]].At(0));
+        for (int steps = 0; steps < 400 && world.Caves.Stance == CaveStance.Crawling; steps++) {
+            world.MovePlayer((mouth - world.Player).Normalized() * .04f);
+            world.Tick(.05f);
+        }
+        Require(world.Caves.Stance != CaveStance.Crawling && !world.Downed, $"the player should get out of the crawl alive, but is {world.Caves.Stance} with health {world.Health}");
+        world.Tick(.05f);
+        Require(hunt.Stage == CaveDenStage.Standing, $"out of the crawl the wolf should fight the player on their feet, but it is in stage {hunt.Stage}");
+        return hunt;
+    }
+
     /// <summary>The player turns their back on the wolf after them, as one crawling away from it has.</summary>
     public static void TurnBackOn(World world, CaveHunt hunt) => world.Caves.Face(world.Player - hunt.Wolf);
 

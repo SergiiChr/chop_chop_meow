@@ -16,6 +16,7 @@ public static class CaveDenChecks {
         Test(CheckAPlayerWhoDoesNotKickIsDraggedInAndEaten, data);
         Test(CheckAWolfInFrontTakesThePlayerByTheArm, data);
         Test(CheckOutOfTheCrawlTheWolfFightsThePlayerOnTheirFeet, data);
+        Test(CheckADenWolfBeatenOnThePlayersFeetFallsAsAValleyWolfDoes, data);
     }
 
     private static void CheckEveryDenGrowlsAtSixMetresAndItsWolfComesOutAtFour(GameData data) {
@@ -105,21 +106,25 @@ public static class CaveDenChecks {
 
     private static void CheckOutOfTheCrawlTheWolfFightsThePlayerOnTheirFeet(GameData data) {
         var world = EmptyWorld(data);
-        const int den = 1;
-        var hunt = RouseDen(world, den);
-        var crawl = ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[den]];
-        var mouth = ValleyCaves.Ground(crawl.At(0));
-        // Back out of the crawl the way they came, with the wolf biting at their heels.
-        for (int steps = 0; steps < 400 && world.Caves.Stance == CaveStance.Crawling; steps++) {
-            world.MovePlayer((mouth - world.Player).Normalized() * .04f);
-            world.Tick(.05f);
-        }
-        Require(world.Caves.Stance != CaveStance.Crawling && !world.Downed, $"the player should get out of the crawl alive, but is {world.Caves.Stance} with health {world.Health}");
-        world.Tick(.05f);
-        Require(hunt.Stage == CaveDenStage.Standing, $"out of the crawl the wolf should fight the player on their feet, but it is in stage {hunt.Stage}");
+        var hunt = OutOfTheCrawl(world, 1);
         world.CaveDens.Kick();
         Require(hunt.KickTime == 0, "a player on their feet fights with what they hold, not with kicks");
         float health = world.Health;
         Until(world, 6, () => world.Health < health, "the wolf should follow the player out of the crawl and bite them");
+    }
+
+    private static void CheckADenWolfBeatenOnThePlayersFeetFallsAsAValleyWolfDoes(GameData data) {
+        var world = EmptyWorld(data);
+        Give(world, "steel_axe", 1);
+        var hunt = OutOfTheCrawl(world, 1);
+        for (int swings = 0; swings < 30 && world.CaveDens.Hunt != null; swings++) {
+            world.Attack(hunt.Wolf - world.Player);
+            world.Tick(.45f);
+        }
+        Require(world.CaveDens.Hunt == null, $"the den's wolf should fall to the player's axe, but has {hunt.Health} health left");
+        var carcass = world.Things.SingleOrDefault(t => t.Kind == ThingKind.WolfCorpse);
+        Require(carcass is { CaveFloor: not null, Remaining: World.WolfMeat }, "a den wolf beaten on the player's feet should leave a carcass with its meat on the cave floor");
+        for (int cuts = 0; cuts < 20 && world.GatherBlock(carcass!) == null; cuts++) world.Gather(carcass!, data.GatherSeconds);
+        Require(world.Backpack["raw_meat"] == World.WolfMeat, "the player should butcher the carcass in the caves for all its meat");
     }
 }

@@ -1492,8 +1492,9 @@ public sealed partial class World {
     /// <summary>Leaves a carcass where a struck wolf fell.</summary>
     private void KillWolf(Wolf wolf) {
         S.Wolves.Remove(wolf); Add(ThingKind.WolfCorpse, wolf.Pos, WolfMeat);
-        Say("The wolf falls. Butcher the carcass for meat and cook it in a furnace.");
+        Say(WolfFalls);
     }
+    internal const string WolfFalls = "The wolf falls. Butcher the carcass for meat and cook it in a furnace.";
     internal void PutOutTorch() {
         if (S.TorchLit) Play("torch_out", Player);
         S.TorchLit = false; S.TorchKindling = 0; torchSwings.Clear();

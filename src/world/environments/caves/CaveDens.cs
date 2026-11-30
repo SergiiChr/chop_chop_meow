@@ -169,6 +169,14 @@ public sealed class CaveDens(World world) {
         person.Warp++;
     }
 
+    /// <summary>The den's wolf, beaten on the player's feet, falls as a valley wolf does and leaves its carcass on the cave floor.</summary>
+    private void Falls(CaveHunt hunt) {
+        var carcass = world.Add(ThingKind.WolfCorpse, hunt.Wolf, World.WolfMeat);
+        world.Caves.Rest(carcass);
+        world.S.Actor.CaveHunt = null;
+        world.Say(World.WolfFalls);
+    }
+
     /// <summary>A swing of the acting player's weapon against the wolf that fights them on their feet.</summary>
     internal void Struck(Swing swing, WeaponSwing? weapon, float elapsed) {
         if (Hunt is not { Stage: CaveDenStage.Standing } hunt || world.S.Actor.SwingHits.Contains(struck) || hunt.Wolf.DistanceTo(world.Player) > 2) return;
@@ -182,7 +190,7 @@ public sealed class CaveDens(World world) {
         hunt.Health -= swing.Damage;
         hunt.Stagger = StaggerSeconds;
         world.Play(weapon?.IsBucket == true ? "bucket_hit" : "wolf_hit", hunt.Wolf);
-        if (hunt.Health <= 0) hunt.Change(CaveDenStage.Home);
+        if (hunt.Health <= 0) Falls(hunt);
         else if (swing.Action == ActorAction.TorchSwing) hunt.Change(CaveDenStage.Retreat);
     }
 }

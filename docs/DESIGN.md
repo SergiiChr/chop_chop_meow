@@ -2319,6 +2319,7 @@ The den wolves are `CaveDens`: one `CaveHunt` for each player who came within si
 In the crawl the wolf moves along the crawl's middle line; out of it, it steers at the player and slides on the walls.
 The fight on the player's feet is the den wolf's own: it does not join the valley's wolves, so it neither leaps nor
 takes a player down as they do.
+Beaten there, it falls as a valley wolf does and leaves its carcass on the cave floor (`World.WolfFalls`).
 `CaveHunt.Front` tells that the player faces the wolf: their blow is then a punch and the wolf takes their arm, and it
 keeps `CaveDens.HeadAhead` further from the place the game has them at, since their head is toward it.
 The window onto the wolf is a `TapeWindow` (`src/ui/TapeWindow.cs`), which `InsideDoorPOV` is too: the cabin's draws a
