@@ -7,7 +7,9 @@ namespace ChopChopMeow;
 internal static class BadlandsPlants {
     internal static readonly Mesh Grass = WorldView.MeadowMesh();
     internal static readonly Material GrassMaterial = new StandardMaterial3D {
-        VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .96f,
+        VertexColorUseAsAlbedo = true,
+        VertexColorIsSrgb = true,
+        Roughness = .96f,
         CullMode = BaseMaterial3D.CullModeEnum.Disabled,
     };
     private static readonly Dictionary<ShaderMaterial, ShaderMaterial> dryLeaves = new();
