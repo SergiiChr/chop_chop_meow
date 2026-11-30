@@ -386,7 +386,7 @@ public sealed class PlayerControl {
         }
         // The shovel targets sand even when a Pier or boat is drawn over it, and any ground under a firebug.
         if (Mode is ClickMode.Dig && (t is { Roams: true } ||
-            t?.Kind is ThingKind.Pier or ThingKind.Boat && view.TryDigPoint(at, out var beach) && Beach.IsSand(beach.Round()))) t = null;
+            t?.Kind is ThingKind.Pier or ThingKind.Boat && view.TryGroundPoint(at, out var beach, raisedSand: true) && Beach.IsSand(beach.Round()))) t = null;
         if (t?.IsResource == true || t?.IsPage == true || t?.Kind == ThingKind.Farm || t is { Kind: ThingKind.Mine, MineStage: not MineStage.Open } or { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) {
             gathering = t; gatherHeld = false;
             // A page has no page of its own to mark.
@@ -395,7 +395,7 @@ public sealed class PlayerControl {
         lifting = t?.Kind is ThingKind.Crate or ThingKind.Barrel ? t : null; liftClock = 0;
         if (t != null) return;
         if (Mode is ClickMode.Dig) {
-            if (!view.TryDigPoint(at, out var ground)) return;
+            if (!view.TryGroundPoint(at, out var ground, raisedSand: true)) return;
             var spot = ground.Round();
             if (world.Holes.Block(spot) is string blocked) { kit.Notify(blocked); return; }
             DiggingAt = spot;
@@ -445,7 +445,7 @@ public sealed class PlayerControl {
     /// <summary>What the remove selector points at with <paramref name="picked"/> under the mouse at a screen point, or nothing while the selector is away.</summary>
     public Removal RemovalAt(Thing? picked, Vector2 at) {
         if (Mode is not ClickMode.Remove remove) return Removal.None;
-        return view.TryGroundPoint(at, out var ground, remove.Layer == Layer.Underground ? PipeGround.FloorY : 0)
+        return view.TryGroundPoint(at, out var ground, remove.Layer == Layer.Underground ? PipeGround.FloorY : 0, raisedSand: remove.Layer == Layer.Surface)
             ? world.Construction.RemovalAt(picked, ground, remove.Layer)
             : picked == null ? Removal.None : world.Construction.RemovalAt(picked, picked.Pos);
     }
@@ -470,7 +470,7 @@ public sealed class PlayerControl {
     /// The backpack still holds what a placement just sent will cost, and the mine's panel opens when the server names it.
     /// </summary>
     private void Place(Vector2 screen) {
-        if (!view.TryGroundPoint(screen, out var ground, Mode.Placing == ThingKind.SteelPiping ? PipeGround.FloorY : 0)) return;
+        if (!view.TryGroundPoint(screen, out var ground, Mode.Placing == ThingKind.SteelPiping ? PipeGround.FloorY : 0, raisedSand: Mode.Placing == ThingKind.GravelPath)) return;
         var at = ground.Round();
         if (Mode is ClickMode.Container { BackpackSlot: >= 0 } selected && ContainerCount(selected) == 0) {
             Mode = new ClickMode.Normal();

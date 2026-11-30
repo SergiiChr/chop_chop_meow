@@ -19,7 +19,7 @@ internal static class SandIslandView {
         return vertices;
     }
 
-    /// <summary>Finds the actual raised sand under the shovel pointer, rather than projecting it down to sea level.</summary>
+    /// <summary>Finds the actual raised sand under the pointer.</summary>
     internal static bool RaySurface(Vector3 origin, Vector3 direction, out Vector2 at) {
         at = default;
         if (direction.Y >= -1e-5f || origin.Y <= 0) return false;
@@ -55,7 +55,17 @@ internal static class SandIslandView {
         }
     }
 
-    internal static MeshInstance3D Build(Node3D parent) {
+    /// <summary>The height and slope under a gravel marker centred on a whole tile.</summary>
+    internal static Transform3D TileSurface(Vector2 at) {
+        if (!SandIsland.NearShore(at)) return new Transform3D(Basis.Identity, WorldView.To3(at));
+        var cell = (Vector2I)((at - Corner) / Spacing);
+        int i = cell.Y * Width + cell.X;
+        float dx = (Vertices[i + 1].Y - Vertices[i - 1].Y) / (2 * Spacing);
+        float dz = (Vertices[i + Width].Y - Vertices[i - Width].Y) / (2 * Spacing);
+        return new Transform3D(new Basis(new Vector3(1, dx, 0), Vector3.Up, new Vector3(0, dz, 1)), Vertices[i]);
+    }
+
+    internal static MeshInstance3D Build(Node3D parent, Node3D warm, Texture2D gravel) {
         var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
         var sand = ShoreLook.Sand;
@@ -73,19 +83,17 @@ internal static class SandIslandView {
             }
         surface.GenerateNormals();
         surface.GenerateTangents();
-        var node = new MeshInstance3D {
-            Name = "SandIsland",
-            Mesh = surface.Commit(),
-            Visible = false,
-            MaterialOverride = new StandardMaterial3D {
-                AlbedoTexture = ShorelineAppearance.Map(sand, "albedo"),
-                VertexColorUseAsAlbedo = true,
-                NormalEnabled = true,
-                NormalTexture = ShorelineAppearance.Map(sand, "normal"),
-                Roughness = 1,
-                MetallicSpecular = .12f
-            }
-        };
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/environment/lake/sand_island.gdshader") };
+        material.SetShaderParameter("sand_albedo", ShorelineAppearance.Map(sand, "albedo"));
+        material.SetShaderParameter("sand_normal", ShorelineAppearance.Map(sand, "normal"));
+        material.SetShaderParameter("gravel", gravel);
+        material.SetShaderParameter("gravel_scan_albedo", ModelKit.ScanMap(Scan.Gravel, "albedo"));
+        material.SetShaderParameter("gravel_scan_normal", ModelKit.ScanMap(Scan.Gravel, "bump"));
+        material.SetShaderParameter("gravel_scan_height", ModelKit.ScanMap(Scan.Gravel, "height"));
+        material.SetShaderParameter("gravel_scan_tile", ModelKit.ScanTile);
+        material.SetShaderParameter("scan_relief", ModelKit.ScanRelief);
+        warm.AddChild(new MeshInstance3D { Mesh = new PlaneMesh(), MaterialOverride = material });
+        var node = new MeshInstance3D { Name = "SandIsland", Mesh = surface.Commit(), Visible = false, MaterialOverride = material };
         parent.AddChild(node);
         return node;
     }

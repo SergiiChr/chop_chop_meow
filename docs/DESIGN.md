@@ -1535,8 +1535,8 @@ Data validation keeps `GravelSpeed` below `WolfChase`, so a walk on gravel never
 `GravelPathView` (`src/paths/display/GravelPathView.cs`) keeps a map of 8 texels a tile holding how far inside the
 gravel's edge each spot is, a half at the edge.
 It redraws only the tiles within two of one laid or taken up, when `Revision` moves.
-The terrain shader draws the gravel photoscan where the map passes a half, with stones that stand higher reaching a
-little further, and the plants' shader shrinks plants there to nothing.
+The valley floor and the raised sand island draw the same gravel photoscan where the map passes a half.
+Taller stones reach a little further. The plants' shader shrinks plants there to nothing.
 The scan is the models' `Scan.Gravel` at the same size, so the gravel heap, the plan's ghost (`GravelPathShape`) and the
 ground match.
 

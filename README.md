@@ -1340,6 +1340,7 @@ When the rower steps off alongside a free berth, the boat stays where they tied 
 
 A small sand island lies out past the middle of the mainland beach. Row out until it appears, land on the sand
 and board the same boat for the return. A shovel gathers 10 sand from each dry square, as on the mainland.
+Gravel paths follow the slope of the island.
 The tide refills squares it covers on the island's low shelf. Squares above the high-tide line stay stripped.
 
 ## Wolves and night

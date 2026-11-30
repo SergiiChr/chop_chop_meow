@@ -37,7 +37,7 @@ internal sealed class RemovalMark(Node3D scene, Func<int, Node3D?> modelOf) {
         if (modelOf(Shown.Building) is Node3D was) SetOverride(was, null);
         if (modelOf(mark.Building) is Node3D now) SetOverride(now, Tint);
         pad.Visible = mark.Tile != null;
-        if (mark.Tile is Vector2I tile) pad.Position = WorldView.To3(tile, Lift);
+        if (mark.Tile is Vector2I tile) pad.Transform = SandIslandView.TileSurface(tile).Translated(Vector3.Up * Lift);
         Shown = mark;
     }
 }

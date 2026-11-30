@@ -20,7 +20,7 @@ public partial class WorldView {
         terrainView = new TerrainView(parent, camera, sun, grass, disturbanceTexture, sceneryShadeTexture, objectShadeTexture, World.Player);
         // Sea and its feathered bank follow the coastline at the valley's mouth.
         coast = ShorelineAppearance.BuildCoast(parent, warm, gravelPaths.Texture, EnvironmentReview);
-        sandIsland = SandIslandView.Build(parent);
+        sandIsland = SandIslandView.Build(parent, warm, gravelPaths.Texture);
         coast.TrackIsland(sandIsland);
         LakeDressing.Build(parent, EnvironmentReview);
         foreach (var cliff in Cliff.All) BuildCliff(parent, cliff);

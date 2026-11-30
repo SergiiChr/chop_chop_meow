@@ -459,17 +459,11 @@ public partial class WorldView : Node3D {
     }
 
     /// <summary>Where the ray meets the ground. Aiming up still gives tools a direction to swing, but no ground to click.</summary>
-    public bool TryGroundPoint(Vector2 screen, out Vector2 at, float height = 0) {
+    public bool TryGroundPoint(Vector2 screen, out Vector2 at, float height = 0, bool raisedSand = false) {
         SyncCamera();
         var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
+        if (raisedSand && sandIsland.Visible && SandIslandView.RaySurface(origin, direction, out at)) return true;
         return GroundPoint(origin, direction, height, out at);
-    }
-
-    internal bool TryDigPoint(Vector2 screen, out Vector2 at) {
-        SyncCamera();
-        var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
-        if (World.Sees(SandIsland.Centre) && SandIslandView.RaySurface(origin, direction, out at)) return true;
-        return GroundPoint(origin, direction, 0, out at);
     }
 
     private bool GroundPoint(Vector3 origin, Vector3 direction, float height, out Vector2 at) {
@@ -2278,7 +2272,7 @@ public partial class WorldView : Node3D {
         var kind = Placing.GetValueOrDefault();
         bool digging = kind == ThingKind.Hole;
         bool canPoint = Placing != null && Layer == Layer.Surface
-            && (DiggingAt.HasValue || (digging ? TryDigPoint(Mouse, out ground) : TryGroundPoint(Mouse, out ground)));
+            && (DiggingAt.HasValue || TryGroundPoint(Mouse, out ground, raisedSand: digging || kind == ThingKind.GravelPath));
         var at = canPoint ? World.Construction.Snap(kind, ground.Round()) : Vector2.Zero;
         bool sand = canPoint && digging && Beach.IsSand(at);
         placeTile.Visible = canPoint && (!digging || sand);
@@ -2292,17 +2286,17 @@ public partial class WorldView : Node3D {
         float rotation = kind == ThingKind.Pier ? PierSite.RotationAt(at) : PlacingRotation;
         var checkedAt = kind == ThingKind.Pier ? ground.Round() : at;
         bool valid = digging ? World.Holes.Block(at) == null : World.Construction.PlacementBlock(kind, checkedAt, rotation: rotation) == null;
+        var surface = kind == ThingKind.GravelPath && sandIsland.Visible
+            ? SandIslandView.TileSurface(at) : new Transform3D(Basis.Identity, To3(at));
         if (placeTile.Visible) {
-            placeTile.Position = To3(at, sand && SandIsland.Dry(at) ? SandIsland.Height(at) + .04f : sand ? .023f : .02f);
-            float scale = sand ? 1 / PlacementSize : 1;
-            placeTile.Scale = new Vector3(scale, 1, scale);
+            placeTile.Transform = surface.Translated(Vector3.Up * (sand && SandIsland.Dry(at) ? SandIsland.Height(at) + .04f : sand ? .023f : .02f));
+            if (sand) placeTile.Scale = new Vector3(1 / PlacementSize, 1, 1 / PlacementSize);
             placeTile.MaterialOverride = valid ? GhostValid : GhostBlocked;
         }
         if (shown == null) return;
         if (shown.Tint != valid) { SetOverride(shown.Root, valid ? GhostValid : GhostBlocked); shown.Tint = valid; }
-        shown.Root.Position = To3(at);
+        shown.Root.Transform = kind == ThingKind.Mine ? surface : surface.RotatedLocal(Vector3.Up, -rotation);
         if (kind == ThingKind.Mine) shown.Body.Rotation = MineModel.Yaw(Cliff.Nearest(at).Face);
-        else shown.Root.Rotation = new Vector3(0, -rotation, 0);
     }
 
     /// <summary>Builds a hidden, faded ghost of every building and placeable item, so picking one in build mode compiles nothing mid-game.</summary>
