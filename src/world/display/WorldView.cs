@@ -456,6 +456,11 @@ public partial class WorldView : Node3D {
             floor += eagleView?.HeightOf(World.Me) ?? 0;
             at += eagleView?.OffsetOf(World.Me) ?? Vector2.Zero;
             firstPerson.Frame(camera, at, floor);
+            if (World.Me.EagleStage is EagleStage.Swoop or EagleStage.Lift or EagleStage.Drop) {
+                float blend = World.Me.EagleStage == EagleStage.Swoop
+                    ? Mathf.SmoothStep(0, 1, Math.Clamp(World.Me.EagleTime / EagleEncounter.SwoopSeconds, 0, 1)) : 1;
+                camera.Position = camera.Position.Lerp(playerRig.EyePosition, blend);
+            }
             return;
         }
         if (camera.Projection != Camera3D.ProjectionType.Orthogonal) {

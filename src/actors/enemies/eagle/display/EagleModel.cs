@@ -27,11 +27,11 @@ public sealed class EagleModel {
         right = Wing(1, brown, feather);
         feet = Pivot(Root, new Vector3(0, -.19f, .18f));
         foreach (int side in new[] { -1, 1 }) {
-            Cylinder(feet, .045f, .065f, .43f, new Vector3(side * .23f, -.2f, 0), gold, sides: 6);
+            Cylinder(feet, .045f, .065f, .58f, new Vector3(side * .23f, -.275f, 0), gold, sides: 6);
             for (int i = 0; i < 3; i++) {
                 float x = side * .23f + (i - 1) * .07f;
-                Box(feet, new Vector3(.045f, .05f, .28f), new Vector3(x, -.43f, .09f), gold);
-                Cylinder(feet, .022f, .004f, .12f, new Vector3(x, -.47f, .21f), feather, new Vector3(20, 0, 0), sides: 5);
+                Box(feet, new Vector3(.045f, .05f, .28f), new Vector3(x, -.58f, .09f), gold);
+                Cylinder(feet, .022f, .004f, .12f, new Vector3(x, -.62f, .21f), feather, new Vector3(20, 0, 0), sides: 5);
             }
         }
     }
@@ -44,10 +44,11 @@ public sealed class EagleModel {
         }
         return wing;
     }
-    /// <summary>The centre of the two gripping toes, in the bird's frame after its feet reach.</summary>
-    public static readonly Vector3 ExtendedGrip = new(0, -.62f, .27f);
-    public Vector3 Grip => feet.Transform * new Vector3(0, -.43f, .09f);
-    public Vector3 Ankle(bool leftSide) => feet.Transform * new Vector3(leftSide ? .23f : -.23f, -.2f, 0);
+    /// <summary>The gripping toes' centre when the legs are extended, leaving room above the carried player's head.</summary>
+    public static readonly Vector3 ExtendedGrip = new(0, -.77f, .27f);
+    /// <summary>The gripping toes' centre after the feet reach or retract.</summary>
+    public Vector3 Grip => feet.Transform * new Vector3(0, -.58f, .09f);
+    public Vector3 Ankle(bool leftSide) => feet.Transform * new Vector3(leftSide ? .23f : -.23f, -.35f, 0);
     public void Fly(float time, float gripping, float effort, float bank) {
         float flap = MathF.Sin(time * 14) * 45 * effort;
         left.RotationDegrees = new Vector3(0, 0, flap - bank * .22f);

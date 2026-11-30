@@ -15,6 +15,7 @@ public sealed class EagleView {
     private EagleStage shownStage;
     private float shownTime, opacityShown, bloodLeft, yaw;
     private bool birdShown;
+    private Pose heldPose;
     internal static readonly StandardMaterial3D BloodMaterial = Mat("7a1414", .6f);
     private static readonly Vector2 Escape = new(14, -6);
     private static float DiveHeading => ActorAnimation.Yaw(-EagleEncounter.Approach, 0);
@@ -75,7 +76,9 @@ public sealed class EagleView {
             active = true;
             bool changed = shownPlayer != player.Id || shownStage != player.EagleStage;
             if (changed) {
-                if (shownPlayer != player.Id || player.EagleStage == EagleStage.Startled) yaw = rig.Root.Rotation.Y;
+                if (shownPlayer != player.Id || player.EagleStage == EagleStage.Startled) {
+                    yaw = rig.Root.Rotation.Y; heldPose = Carried(ReleaseAt);
+                }
                 shownPlayer = player.Id; shownStage = player.EagleStage;
                 clock.Set(player.EagleTime, world.Time);
             }
@@ -92,7 +95,7 @@ public sealed class EagleView {
             drawsBird = true;
             ShowBird(world, player, rig, time);
             if (player.EagleStage == EagleStage.Lift || player.EagleStage == EagleStage.Drop && time <= ReleaseAt)
-                GripHands(rig, pose, player.EagleStage == EagleStage.Lift ? Smooth(time / .12f) : 1);
+                heldPose = GripHands(rig, pose, player.EagleStage == EagleStage.Lift ? Smooth(time / .12f) : 1);
         }
         if (!active && !birdShown && opacityShown == 0) return;
         if (drawsBird != birdShown) { birdShown = drawsBird; bird.Root.Visible = drawsBird; }
@@ -109,7 +112,7 @@ public sealed class EagleView {
         }
     }
     private void ShowBird(World world, PlayerState player, ActorRig rig, float time) {
-        float pitch = 0, roll = 0, heading = DiveHeading, reach = 1, effort = 1;
+        float pitch = 0, roll = 0, heading = player.EagleStage >= EagleStage.Drop ? yaw : DiveHeading, reach = 1, effort = 1;
         var stage = player.EagleStage;
         float flight = time + (stage == EagleStage.Lift ? EagleEncounter.SwoopSeconds : stage >= EagleStage.Drop ? EagleEncounter.SwoopSeconds + EagleEncounter.LiftSeconds : 0);
         if (stage == EagleStage.Swoop) {
@@ -124,8 +127,8 @@ public sealed class EagleView {
             roll = -25 * MathF.Sin(turn * Mathf.Pi);
         } else if (stage == EagleStage.Drop && time > ReleaseAt || stage == EagleStage.Impact) {
             float away = stage == EagleStage.Impact ? EagleEncounter.DropSeconds - ReleaseAt + time : time - ReleaseAt;
-            heading = Mathf.LerpAngle(DiveHeading, ActorAnimation.Yaw(Escape, DiveHeading), Smooth(away / .13f));
-            roll = -48 * MathF.Exp(-away * 1.2f); pitch = -16;
+            heading = ActorAnimation.Yaw(EscapeVelocity(away, yaw), yaw);
+            roll = -48 * Smooth(away / .08f) * MathF.Exp(-away * 1.2f); pitch = -16 * Smooth(away / .08f);
             reach = 1 - Smooth(away / .12f);
         }
         bird.Fly(flight, reach, effort, roll);
@@ -142,10 +145,19 @@ public sealed class EagleView {
             var heldRoot = new Transform3D(new Basis(Vector3.Up, yaw), At(world, player.Pos, CarryHeight));
             var held = Carried(ReleaseAt);
             var centre = (ArmReach.Shoulder(held, heldRoot, true) + ArmReach.Shoulder(held, heldRoot, false)) * .5f;
-            var release = centre - new Basis(Vector3.Up, DiveHeading) * EagleModel.ExtendedGrip;
-            at = release + WorldView.To3(Escape * away, away * 4);
+            var release = centre - new Basis(Vector3.Up, yaw) * EagleModel.ExtendedGrip;
+            at = release + WorldView.To3(EscapeOffset(away, yaw), away * 4);
         }
         bird.Root.Transform = new Transform3D(basis, at);
+    }
+    private static Vector2 EscapeVelocity(float time, float heading) =>
+        (ActorAnimation.Forward(heading) * 14).Lerp(Escape, Smooth(time / .13f));
+    private static Vector2 EscapeOffset(float time, float heading) {
+        const float turn = .13f;
+        float p = Math.Clamp(time / turn, 0, 1);
+        var initial = ActorAnimation.Forward(heading) * 14;
+        return initial * Math.Min(time, turn) + (Escape - initial) * (turn * (p * p * p - .5f * p * p * p * p))
+            + Escape * Math.Max(0, time - turn);
     }
     private static float Smooth(float p) => Mathf.SmoothStep(0, 1, Math.Clamp(p, 0, 1));
     private static Pose Carried(float time) {
@@ -163,7 +175,7 @@ public sealed class EagleView {
             ElbowR = right.Elbow
         };
     }
-    private static Pose ShowPlayer(World world, PlayerState player, ActorRig rig, float time, float heading) {
+    private Pose ShowPlayer(World world, PlayerState player, ActorRig rig, float time, float heading) {
         var stage = player.EagleStage;
         rig.Root.Visible = true;
         rig.Root.Position = At(world, player.Pos, Height(stage, time)) + WorldView.To3(Offset(player, time));
@@ -185,6 +197,7 @@ public sealed class EagleView {
             if (stage == EagleStage.Lift) pose = Pose.Lerp(Grasp, pose, Smooth(time / .12f));
             if (stage == EagleStage.Drop && time > ReleaseAt) {
                 float fall = Fall(time);
+                pose = heldPose;
                 pose = fall < .18f ? Pose.Lerp(pose, Flail, Smooth(fall / .18f))
                     : fall < .55f ? Pose.Lerp(Flail, Curled, Smooth((fall - .18f) / .37f))
                     : Pose.Lerp(Curled, Landed, Smooth((fall - .55f) / .45f));
@@ -197,7 +210,7 @@ public sealed class EagleView {
         rig.Show(pose, null, false);
         return pose;
     }
-    private void GripHands(ActorRig rig, Pose pose, float blend) {
+    private Pose GripHands(ActorRig rig, Pose pose, float blend) {
         var into = rig.Chest.GlobalTransform.AffineInverse();
         var left = ArmReach.ArmTo(into * (bird.Root.GlobalTransform * bird.Ankle(true)), true, new Vector3(1, 0, .4f));
         var right = ArmReach.ArmTo(into * (bird.Root.GlobalTransform * bird.Ankle(false)), false, new Vector3(-1, 0, .4f));
@@ -211,6 +224,8 @@ public sealed class EagleView {
             ElbowR = right.Elbow,
             ArmRollR = right.Roll
         };
-        rig.Show(Pose.Lerp(pose, grasping, blend), null, false);
+        var shown = Pose.Lerp(pose, grasping, blend);
+        rig.Show(shown, null, false);
+        return shown;
     }
 }
