@@ -883,6 +883,9 @@ public static class ActorAnimation {
     /// <summary>Plants a boat builder's boots beneath the work, one boot a little in front of the other.</summary>
     internal static Pose AtBoatFrame(Pose pose) => OnFeet(pose, new Footing(.09f, -.11f));
 
+    /// <summary>Places the boots at fixed points in a film pose while its hips shift over them.</summary>
+    internal static Pose OnFeet(Pose pose, float left, float right) => OnFeet(pose, new Footing(left, right));
+
     // A runner braking: the hips this high, the left heel dug in this far ahead of them with the toes up this many degrees,
     // and the right boot on its toe this far behind with the heel lifted this many degrees.
     private const float BrakeHips = .652f;
