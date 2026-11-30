@@ -7,6 +7,16 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
+    /// <summary>The UI checks of the Pier: marking and building it, its dry dock and docks, and walking over its lip.</summary>
+    private async Task RunPierUIChecks() {
+        await TestClean(CheckMarkedPierShowsDeliveriesAndWorkerConstruction);
+        await TestClean(CheckBoatRecipeMarksWorkersAndRefusesWithoutSupplies);
+        await TestClean(CheckExitBuildingLeavesTheHullInTheDryDock);
+        await TestClean(CheckADockedBoatBoardsFromThePierPage);
+        await TestClean(CheckTheLastPushWalksTheBuilderOutOntoTheDeck);
+        await TestClean(CheckFirstPersonKeepsItsHeadingAcrossThePierLip);
+    }
+
     /// <summary>Checks the camera and the visible body while each real movement key carries the player across the lip.</summary>
     private async Task CheckFirstPersonKeepsItsHeadingAcrossThePierLip() {
         var home = Hosted.Player;
@@ -16,15 +26,6 @@ public partial class Game {
         await ToggleFirstPersonPreviewInPauseMenu();
         var camera = GetViewport().GetCamera3D();
         var original = view.FirstPersonForward;
-        void LookAlong(Vector2 heading) {
-            var window = GetViewport().GetFinalTransform();
-            var center = window * GetViewport().GetVisibleRect().GetCenter();
-            Input.ParseInputEvent(new InputEventMouseMotion {
-                Position = center,
-                GlobalPosition = center,
-                Relative = window.BasisXform(new Vector2(view.FirstPersonForward.AngleTo(heading) / .0025f, 0))
-            });
-        }
         foreach (var (key, up, turn) in new[] {
             (Key.W, true, 0f), (Key.S, false, 0f), (Key.A, true, Mathf.Pi / 2), (Key.D, false, Mathf.Pi / 2)
         }) {
@@ -92,15 +93,12 @@ public partial class Game {
         await CloseWithEsc();
     }
 
-    /// <summary>Follow one finished Pier from the idle recipe through a hand-built hull and boarding from its dock.</summary>
-    private async Task CheckExitBuildingLeavesTheHullInTheDryDock() {
+    /// <summary>The Boat recipe card marks the recipe for workers with a click and refuses to start a hull without supplies.</summary>
+    private async Task CheckBoatRecipeMarksWorkersAndRefusesWithoutSupplies() {
         var home = Hosted.Player;
         var pier = PlaceFinishedPier(Hosted);
-        Warp(Hosted, PierSite.Approach(pier));
-        await Frames();
-        await Click(view.Screen(PierSite.ToWorld(pier, PierSite.Shed), PierSite.DeckHeight + 1));
-        await Until(() => Named("craft_boat") is Button && !ShowsChild(panel, "kept"),
-            "the Pier page showing the Boat recipe with no worker hat", 3);
+        await OpenFinishedPierPage(pier);
+        Require(!ShowsChild(panel, "kept"), "A new Pier's Boat recipe should show no worker hat.");
         var card = Named("craft_boat")!;
         var cardBox = card.GetGlobalRect();
         var textBox = ((Control)card.FindChild("recipe_text", true, false)!).GetGlobalRect();
@@ -118,14 +116,21 @@ public partial class Game {
         await DoubleClick(Named("craft_boat")!);
         await Until(() => messages.Shown.Contains("Bring materials to the dry dock first."), "double-click without supplies reporting the Build refusal", 3);
         Require(!pier.BoatMarked && pier.BoatBerth == 0, "A refused double-click must not change the worker mark or claim a dock.");
-        Give(Hosted, Hosted.Data.BoatMaterials);
-        foreach (var (item, amount) in Hosted.Data.BoatMaterials) Hosted.Piers.Supply(pier, item, amount);
+        RemoveThings(Hosted, t => t == pier);
+        Warp(Hosted, home);
+        await CloseWithEsc();
+    }
+
+    /// <summary>Building a hull by hand keeps the player in the shed, and Exit building leaves the hull and its dock reserved.</summary>
+    private async Task CheckExitBuildingLeavesTheHullInTheDryDock() {
+        var home = Hosted.Player;
+        var pier = PlaceFinishedPier(Hosted);
+        await OpenFinishedPierPage(pier);
+        SupplyDryDock(pier);
         await Until(() => Named("build_boat") is Button { Disabled: false, Text: "Build" }, "the supplied Pier offering manual Build", 3);
         Require(pier.BoatBerth == 0 && pier.Inventory.Short(Hosted.Data.BoatMaterials) == null,
             "With the hat off, the dry dock should keep its materials until Build is pressed.");
-        await DoubleClick(Named("craft_boat")!);
-        await Until(() => world.Me.PierShed == pier.Id && world.Find(pier.Id)?.BoatBerth == 1 && Named("exit_building") is Button,
-            "double-click walking to the shed and starting the hand-built boat in an empty berth", 8);
+        await StartHullByHand(pier);
         Require(!pier.BoatMarked, "Double-clicking to build one boat should leave automatic boatbuilding off.");
         var stood = world.Player;
         await KeyStroke(Key.W);
@@ -141,18 +146,20 @@ public partial class Game {
         await Until(() => panel.FindChild("progress", true, false) is ProgressBar { Value: > .54 and < .57 },
             "the dry-dock bar counting the whole keel and half the planking", 2);
         pier.BoatStage = BoatStage.Launch;
-        pier.BoatProgress = .5f;
         await Until(() => panel.FindChild("progress", true, false) is ProgressBar { Value: > .87 and < .90 },
             "the dry-dock bar counting the whole keel and planking and half the launch", 2);
         Require(Named("berth_1") is ItemSlot { Disabled: true } reserved && reserved.Icon == Icons.Of("line_boat")
             && reserved.TooltipText.Contains("Reserved"), "The claimed dock should remain outlined and explain its reservation.");
-        var shorePoint = pier.ToWorld(PierSite.Shed);
-        var beforeWork = view.Screen(shorePoint, PierSite.DeckHeight);
-        await Click(Named("build_boat")!);
-        await Until(() => world.Me.PierShed == pier.Id && pier.BoatProgress > .57f, "pushing the boat from inside the shed", 3);
-        Require(view.Screen(shorePoint, PierSite.DeckHeight).DistanceTo(beforeWork) < 1, "entering the shed and pushing the hull must keep the player's camera in place");
-        await Click(Named("exit_building")!);
-        await Until(() => world.Me.PierShed == 0, "stepping out of the shed", 3);
+        RemoveThings(Hosted, t => t == pier);
+        Warp(Hosted, home);
+        await CloseWithEsc();
+    }
+
+    /// <summary>A launched boat shows as arriving under Docks, then as a filled icon that boards the boat with a click.</summary>
+    private async Task CheckADockedBoatBoardsFromThePierPage() {
+        var home = Hosted.Player;
+        var pier = PlaceFinishedPier(Hosted);
+        await OpenFinishedPierPage(pier);
         var boat = Hosted.Boats.Launch(pier, 2);
         await Until(() => Named("berth_3") is ItemSlot { Disabled: true, TooltipText: "Dock 3 · Boat arriving" } arriving
             && arriving.Icon == Icons.Of("line_boat"), "the far dock showing an outline while its boat is arriving", 3);
@@ -164,12 +171,26 @@ public partial class Game {
             "walking along the dock to board from the Pier page", 12);
         await Click(FindButton(panel, "Get off")!);
         await Until(() => world.Me.BoatId == 0 && world.Piers.Walkable(world.Player), "getting off onto the dock", 3);
+        RemoveThings(Hosted, t => t == pier || t == boat);
+        Warp(Hosted, home);
         await CloseWithEsc();
+    }
+
+    /// <summary>The builder's last push keeps the camera where they entered the shed and walks them out onto the open deck.</summary>
+    private async Task CheckTheLastPushWalksTheBuilderOutOntoTheDeck() {
+        var home = Hosted.Player;
+        var pier = PlaceFinishedPier(Hosted);
+        await OpenFinishedPierPage(pier);
+        SupplyDryDock(pier);
         Warp(Hosted, PierSite.Door(pier));
         await Frames();
-        await Click(view.Screen(shorePoint, PierSite.DeckHeight + 1));
-        await Until(() => Named("build_boat") is Button { Disabled: false }, "the paused hull ready for its last push", 3);
-        await Click(Named("build_boat")!);
+        var shorePoint = pier.ToWorld(PierSite.Shed);
+        var beforeWork = view.Screen(shorePoint, PierSite.DeckHeight);
+        await StartHullByHand(pier);
+        pier.BoatStage = BoatStage.Launch;
+        pier.BoatProgress = .5f;
+        await Until(() => pier.BoatProgress > .57f, "pushing the boat from inside the shed", 3);
+        Require(view.Screen(shorePoint, PierSite.DeckHeight).DistanceTo(beforeWork) < 1, "entering the shed and pushing the hull must keep the player's camera in place");
         await Until(() => world.Piers.WalkingOut(world.Me) && view.PlayerAnimation == ActorAction.Walk &&
             view.RigOf(world.Me.Id)!.Root.IsVisibleInTree(), "the player visibly walking out behind the released boat", 5);
         await Until(() => world.Me.PierShed == 0 && world.Player.DistanceTo(pier.ToWorld(new(-.2f, 3.55f))) < .1f,

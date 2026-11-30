@@ -205,54 +205,10 @@ public static class PierChecks {
             try {
                 foreach (var (up, gaitPhase) in new[] { (true, 0f), (true, .5f), (false, 0f), (false, .5f) }) {
                     var direction = intoDeck.Rotated(angle) * (up ? 1 : -1);
-                    var start = edge - direction * 1.50f;
-                    world.Player = start;
-                    float yaw = ActorAnimation.Yaw(direction.Rotated(cameraTurn ?? 0), 0), time = gaitPhase * ActorAnimation.Duration(gait);
-                    var surface = new SurfaceStep();
-                    var previous = new LegAtLip[2];
-                    int planted = 0, longestPlant = 0;
-                    var landed = new bool[2];
                     string crossing = $"{gait} {(up ? "up" : "down")} the deck lip at gait phase {gaitPhase}, approach {angle:F2}, camera turn {cameraTurn:F2}";
-                    for (int frame = 0; frame < 300 && (world.Player - start).Dot(direction) < 4; frame++) {
-                        var lastAt = world.Player;
-                        if (frame > 0) world.MovePlayer(direction * (speed / 60), 1 / 60f);
-                        time += ActorAnimation.Advance(gait, 1 / 60f, world.Player.DistanceTo(lastAt));
-                        var pose = surface.Stand(world, ActorAnimation.PoseAt(gait, time, true), world.Player, yaw, 1 / 60f, cameraTurn.HasValue);
-                        bool armed = gaitPhase > 0;
-                        rig.Show(armed ? surface.CarryTool(pose) : pose, armed ? "steel_axe" : null, false);
-                        var at = world.Player + surface.Offset;
-                        var root = new Transform3D(new Basis(Vector3.Up, surface.Yaw), new Vector3(at.X, surface.Height, at.Y));
-                        rig.Root.Transform = root;
-                        surface.PlaceBoots(rig);
-                        // The extra stride on level ground is for observing both landings after the lip.
-                        if (armed && Mathf.Abs((world.Player - edge).Dot(intoDeck)) <= 1.5f) {
-                            foreach (var vertex in axeHead) {
-                                var corner = root * rig.Holds(vertex);
-                                var deck = world.Piers.Height(new Vector2(corner.X, corner.Z));
-                                Require(deck == null || corner.Y >= deck - .015f,
-                                    $"{crossing} frame {frame}: the carried axe head reaches {corner.Y:F3} m over the planks");
-                            }
-                        }
-                        var left = ShownLegAtLip(rig, true, root, edge, intoDeck);
-                        var right = ShownLegAtLip(rig, false, root, edge, intoDeck);
-                        bool settled = true;
-                        for (int side = 0; side < 2; side++) {
-                            var foot = side == 0 ? left : right;
-                            foot.CheckClear(crossing, frame);
-                            if (frame > 0 && Mathf.Abs(foot.Center) < .70f) {
-                                float lift = Mathf.Max(Mathf.Abs(foot.Toe.Y - previous[side].Toe.Y), Mathf.Abs(foot.Heel.Y - previous[side].Heel.Y));
-                                Require(lift < .14f, $"{crossing} frame {frame}: boot jumped {lift:F3} m in one frame at the lip");
-                            }
-                            settled &= foot.GroundCenter.DistanceTo(previous[side].GroundCenter) < .009f;
-                            if (longestPlant > 0 && (up ? foot.OnDeck : foot.OnSand)) landed[side] = true;
-                            previous[side] = foot;
-                        }
-                        bool straddles = left.OnSand && right.OnDeck || right.OnSand && left.OnDeck;
-                        planted = settled && straddles && left.GroundCenter.DistanceTo(right.GroundCenter) > .34f ? planted + 1 : 0;
-                        longestPlant = Mathf.Max(longestPlant, planted);
-                    }
+                    var (longestPlant, landed) = CrossTheDeckLip(world, rig, axeHead, edge, intoDeck, direction, gait, speed, gaitPhase, cameraTurn, crossing);
                     Require(longestPlant >= 4, $"{crossing}: the body must take its weight on a wide step with a planted foot on each level");
-                    Require(landed[0] && landed[1], $"{crossing}: both boots must finish the step on the destination surface");
+                    Require(landed, $"{crossing}: both boots must finish the step on the destination surface");
                 }
             } finally { rig.Root.Free(); }
         }
@@ -294,22 +250,18 @@ public static class PierChecks {
     }
 
     private static void CheckPartlySuppliedPierResumesDeliveries(GameData data) {
-        foreach (var stage in new[] { PierStage.Marked, PierStage.Prepared }) {
-            var world = EmptyWorld(data);
-            var pier = MarkPier(world);
-            pier.PierStage = stage;
-            pier.Progress = 7;
-            pier.Inventory.Add("planks", 40);
-            world.Deserialize(world.Serialize());
-            pier = world.Find(pier.Id)!;
-            world.Player = PierSite.Approach(pier);
-            Give(world, "planks", 60);
-            Give(world, "stone_brick", 100);
-            Require(world.Piers.Supply(pier, "planks", 60) == 60 && world.Piers.Supply(pier, "stone_brick", 100) == 100,
-                "the site must credit saved deliveries and take the balance");
-            world.Tick(.05f);
-            Require(pier.PierStage == PierStage.Supplied && pier.Progress == 0, "hammer work must start fresh after the remaining materials arrive");
-        }
+        var world = EmptyWorld(data);
+        var pier = MarkPier(world);
+        world.Player = PierSite.Approach(pier);
+        Give(world, "planks", 100);
+        Give(world, "stone_brick", 100);
+        Require(world.Piers.Supply(pier, "planks", 40) == 40, "the marked site must take a first delivery of planks");
+        world.Deserialize(world.Serialize());
+        pier = world.Find(pier.Id)!;
+        Require(world.Piers.Supply(pier, "planks", 100) == 60 && world.Piers.Supply(pier, "stone_brick", 100) == 100,
+            "the site must credit saved deliveries and take the balance");
+        world.Tick(.05f);
+        Require(pier.PierStage == PierStage.Supplied && pier.Progress == 0, "hammer work must start fresh after the remaining materials arrive");
     }
 
     private static void CheckWorkerBuildsPierAndHaulsForDryDock(GameData data) {

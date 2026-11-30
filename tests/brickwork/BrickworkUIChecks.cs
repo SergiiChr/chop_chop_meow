@@ -6,6 +6,11 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
+    /// <summary>The UI checks of cutting stone bricks at the bench.</summary>
+    private async Task RunBrickworkUIChecks() {
+        await TestClean(CheckBrickworkShowsTwoUsableOutputsAndCutsTheStone);
+    }
+
     private async Task CheckBrickworkShowsTwoUsableOutputsAndCutsTheStone() {
         var bench = Hosted.Add(ThingKind.Bench, Hosted.Player + new Vector2(-1, 0));
         bench.Tools!.Add("steel_chisel", 1);

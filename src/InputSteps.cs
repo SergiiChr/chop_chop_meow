@@ -72,6 +72,17 @@ public partial class Game {
         await Frames();
     }
 
+    /// <summary>Turns the first-person view toward a direction on the ground with one sideways mouse move.</summary>
+    private void LookAlong(Vector2 heading) {
+        var window = GetViewport().GetFinalTransform();
+        var center = window * GetViewport().GetVisibleRect().GetCenter();
+        Input.ParseInputEvent(new InputEventMouseMotion {
+            Position = center,
+            GlobalPosition = center,
+            Relative = window.BasisXform(new Vector2(view.FirstPersonForward.AngleTo(heading) / .0025f, 0))
+        });
+    }
+
     /// <summary>Opens an option button with a click and picks an item with the arrow keys and Enter.</summary>
     private async Task Choose(OptionButton picker, int index) {
         await Click(picker);

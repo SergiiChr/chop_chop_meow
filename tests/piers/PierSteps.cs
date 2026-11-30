@@ -50,6 +50,63 @@ public static class PierSteps {
         } finally { axe.Free(); }
     }
 
+    /// <summary>
+    /// Walks a posed player or worker 1.5 m before the deck lip across it and 2.5 m on, one frame at a time, carrying the
+    /// steel axe on gait phases past zero.
+    /// Fails on a boot or leg through the sand or the planks, a boot jumping at the lip or the axe head under the planks.
+    /// Gives the most frames in a row both boots stood still on different levels, and whether both ended on the far level.
+    /// </summary>
+    internal static (int LongestPlant, bool Landed) CrossTheDeckLip(World world, ActorRig rig, Vector3[] axeHead, Vector2 edge,
+        Vector2 intoDeck, Vector2 direction, ActorAction gait, float speed, float gaitPhase, float? cameraTurn, string crossing) {
+        bool up = direction.Dot(intoDeck) > 0;
+        var start = edge - direction * 1.50f;
+        world.Player = start;
+        float yaw = ActorAnimation.Yaw(direction.Rotated(cameraTurn ?? 0), 0), time = gaitPhase * ActorAnimation.Duration(gait);
+        var surface = new SurfaceStep();
+        var previous = new LegAtLip[2];
+        int planted = 0, longestPlant = 0;
+        var landed = new bool[2];
+        for (int frame = 0; frame < 300 && (world.Player - start).Dot(direction) < 4; frame++) {
+            var lastAt = world.Player;
+            if (frame > 0) world.MovePlayer(direction * (speed / 60), 1 / 60f);
+            time += ActorAnimation.Advance(gait, 1 / 60f, world.Player.DistanceTo(lastAt));
+            var pose = surface.Stand(world, ActorAnimation.PoseAt(gait, time, true), world.Player, yaw, 1 / 60f, cameraTurn.HasValue);
+            bool armed = gaitPhase > 0;
+            rig.Show(armed ? surface.CarryTool(pose) : pose, armed ? "steel_axe" : null, false);
+            var at = world.Player + surface.Offset;
+            var root = new Transform3D(new Basis(Vector3.Up, surface.Yaw), new Vector3(at.X, surface.Height, at.Y));
+            rig.Root.Transform = root;
+            surface.PlaceBoots(rig);
+            // The extra stride on level ground is for observing both landings after the lip.
+            if (armed && Mathf.Abs((world.Player - edge).Dot(intoDeck)) <= 1.5f) {
+                foreach (var vertex in axeHead) {
+                    var corner = root * rig.Holds(vertex);
+                    var deck = world.Piers.Height(new Vector2(corner.X, corner.Z));
+                    Require(deck == null || corner.Y >= deck - .015f,
+                        $"{crossing} frame {frame}: the carried axe head reaches {corner.Y:F3} m over the planks");
+                }
+            }
+            var left = ShownLegAtLip(rig, true, root, edge, intoDeck);
+            var right = ShownLegAtLip(rig, false, root, edge, intoDeck);
+            bool settled = true;
+            for (int side = 0; side < 2; side++) {
+                var foot = side == 0 ? left : right;
+                foot.CheckClear(crossing, frame);
+                if (frame > 0 && Mathf.Abs(foot.Center) < .70f) {
+                    float lift = Mathf.Max(Mathf.Abs(foot.Toe.Y - previous[side].Toe.Y), Mathf.Abs(foot.Heel.Y - previous[side].Heel.Y));
+                    Require(lift < .14f, $"{crossing} frame {frame}: boot jumped {lift:F3} m in one frame at the lip");
+                }
+                settled &= foot.GroundCenter.DistanceTo(previous[side].GroundCenter) < .009f;
+                if (longestPlant > 0 && (up ? foot.OnDeck : foot.OnSand)) landed[side] = true;
+                previous[side] = foot;
+            }
+            bool straddles = left.OnSand && right.OnDeck || right.OnSand && left.OnDeck;
+            planted = settled && straddles && left.GroundCenter.DistanceTo(right.GroundCenter) > .34f ? planted + 1 : 0;
+            longestPlant = Mathf.Max(longestPlant, planted);
+        }
+        return (longestPlant, landed[0] && landed[1]);
+    }
+
     public static Thing MarkPier(World world, float across = 0) {
         var shore = PierSite.Snap(Terrain.Point(0, across));
         world.Player = shore - Terrain.Seaward * 3;

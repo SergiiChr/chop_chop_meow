@@ -37,6 +37,28 @@ internal static class BoatSteps {
         return nearest;
     }
 
+    /// <summary>
+    /// Boards a rower and then a passenger, who joined in that order, into a boat docked at the middle berth of a finished
+    /// Pier, casts off, and puts the hull at a spot in the Pier's frame with a heading measured from the Pier's turn.
+    /// </summary>
+    internal static (Thing Pier, Thing Boat, PlayerState Rower, PlayerState Passenger) BoardBothAt(World world, Vector2 local, float turn) {
+        var pier = SetupSteps.PlaceFinishedPier(world);
+        var boat = world.Boats.PlaceDocked(pier, 1);
+        world.Vacate();
+        var rower = world.Arrive("rower", 3);
+        rower.Pos = pier.ToWorld(new Vector2(1, 6.55f));
+        var passenger = world.Arrive("passenger", 5);
+        passenger.Pos = rower.Pos;
+        Checks.Require(world.Boats.Board(boat) && world.As(passenger, () => world.Boats.Board(boat)), "both players must board");
+        world.Tick(Boats.StepSeconds + .01f);
+        world.Boats.Row(1, 0); world.Boats.Row(0, 0);
+        Checks.Require(boat.Boat!.PierId == 0 && rower.BoatSeat == 0 && passenger.BoatSeat == 1, "the rower must cast off with the passenger seated");
+        boat.Pos = pier.ToWorld(local);
+        boat.Boat.Heading = pier.Rotation + turn;
+        world.Tick(.01f);
+        return (pier, boat, rower, passenger);
+    }
+
     /// <summary>Steer with exactly the same forward and turn commands as WASD, stopping when the bow reaches its destination.</summary>
     internal static void RowToward(World world, Thing boat, Vector2 goal) {
         for (int frame = 0; frame < 2400; frame++) {
