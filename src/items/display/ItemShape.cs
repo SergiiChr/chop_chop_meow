@@ -40,6 +40,8 @@ internal static class ItemShape {
     private static readonly Dictionary<string, Look> looks = new() {
         ["wood_parts"] = new(f => WoodParts(f, 8), Wooden, .55f, Lay.Loose, Piece: f => WoodParts(f, 5)),
         ["steel_parts"] = new(SteelParts, Steel, .5f, Lay.Loose),
+        ["stone_brick"] = new(StoneBricks, StoneBrickShape.Finish, Lay: Lay.Rows,
+            Piece: f => Brick(f, Vector3.Zero, 0)),
         ["steel_sheet"] = new(f => Sheets(f, "a8d2ec", "6f9fc0"), Steel, .5f),
         ["tin_sheet"] = new(f => Sheets(f, TinBright, "b9c0bd"), Tin, .5f),
         ["steel_pipe"] = new(
@@ -124,6 +126,14 @@ internal static class ItemShape {
     /// <summary>One loose lump of ore or coal, the first of those the world scatters, in the given colour.</summary>
     private static Look Nugget(string kind, string colour) =>
         new(f => First(f, NatureShape.Loose(kind, new Color(colour), new Color(colour), 0), 20), NatureShape.Rock, .24f, Lay.Loose, .7f);
+
+    private static void StoneBricks(List<Face> faces) {
+        Brick(faces, new Vector3(0, .07f, 0), 0);
+        Brick(faces, new Vector3(-.025f, .21f, .028f), -.23f);
+    }
+
+    private static void Brick(List<Face> faces, Vector3 at, float yaw) =>
+        Copy(faces, StoneBrickShape.Mesh, new Transform3D(new Basis(Vector3.Up, yaw).ScaledLocal(StoneBrickShape.Size), at), Colors.White);
 
     private static void BucketPiece(List<Face> faces) {
         Copy(faces, VesselShape.BucketBody, Transform3D.Identity, Colors.White);

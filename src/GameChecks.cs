@@ -849,6 +849,7 @@ public partial class Game {
             await RunHeldPlanUIChecks();
             await TestClean(CheckBankCoinsArePickedUpWholeAndPaidInByPuttingDown);
             await RunMineUIChecks();
+            await RunPierUIChecks();
             await RunHudUIChecks();
             await RunFoodEffectUIChecks();
             await RunHotbarUIChecks();
@@ -867,6 +868,7 @@ public partial class Game {
             await TestClean(CheckFilterRowKeepsTheOrderAdded);
             await RunGoalUIChecks(freshGame: false);
             await RunCraftingUIChecks();
+            await RunBrickworkUIChecks();
             await RunGlassJarUIChecks();
             var furnace = await Test(CheckSteelFurnaceSlotsLoadHeldStacksThenPump);
             await Test(() => CheckPauseFreezesPumpingAttackAndAnimations(furnace));

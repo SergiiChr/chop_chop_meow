@@ -101,7 +101,7 @@ public sealed partial class World {
         new(JobKind.BlowGlass, "Glass blower", "Works the glass blowing pipe at the front of the furnace while another person pumps the bellows.", true, true, [], static (world, w, _, place, dt) => world.glassBlowing.Blow(w, place!, dt)),
         new(JobKind.Pump, "Pump", "Works the handle to keep water flowing.", true, false, [], static (world, w, _, place, dt) => WaterPumps.Work(world, w, place!, dt)),
         new(JobKind.Farm, "Farm", "Harvests the ripe wheat.", true, false, [], static (world, w, _, place, dt) => world.Reap(w, place!, dt)),
-        new(JobKind.Build, "Build", "Digs the entrance and fits the frame. Needs a pickaxe, then a hammer.", true, false, ["pickaxe", "hammer"], static (world, w, _, place, dt) => world.Mines.Build(w, place!, dt)),
+        new(JobKind.Build, "Build", "Works on construction at the assigned site.", true, false, ["pickaxe", "hammer"], static (world, w, _, place, dt) => place!.Kind == ThingKind.Pier ? world.Piers.Build(w, place, dt) : world.Mines.Build(w, place, dt)),
         new(JobKind.Mine, "Mine", "Mines ore and stone underground with a pickaxe.", true, true, ["pickaxe"], static (world, w, _, place, dt) => world.Mines.Mine(w, place!, dt)),
         new(JobKind.Deliveries, "Manage deliveries", "Fetches fresh prices on request and carries deliveries to storage.", false, true, [], static (world, w, _, place, dt) => world.ManageDeliveries(w, place!, dt)),
         new(JobKind.Fuel, "Tend fire", "Keeps the fire fed with wood from storage.", false, true, [], static (world, w, _, place, dt) => world.TendFire(w, place!, dt)),
@@ -134,12 +134,13 @@ public sealed partial class World {
         ThingKind.Campfire => FireJobs,
         ThingKind.Farm => FarmJobs,
         ThingKind.Mine => MineJobs,
+        ThingKind.Pier => PierJobs,
         ThingKind.Toolstation => StockJobs,
         ThingKind.Pile when t.Compost => TendJobs,
         _ => NoJobs
     };
     private static readonly JobKind[] GatherJobs = [JobKind.Gather], BellowsJobs = [JobKind.Bellows, JobKind.BlowGlass, JobKind.Haul], CraftJobs = [JobKind.Craft, JobKind.Haul], HaulJobs = [JobKind.Haul],
-        DeliveryJobs = [JobKind.Deliveries], FireJobs = [JobKind.Fuel], FarmJobs = [JobKind.Farm, JobKind.Haul], MineJobs = [JobKind.Build, JobKind.Haul, JobKind.Mine], StockJobs = [JobKind.Stock],
+        DeliveryJobs = [JobKind.Deliveries], FireJobs = [JobKind.Fuel], FarmJobs = [JobKind.Farm, JobKind.Haul], MineJobs = [JobKind.Build, JobKind.Haul, JobKind.Mine], PierJobs = [JobKind.Build, JobKind.Haul], StockJobs = [JobKind.Stock],
         TendJobs = [JobKind.Tend], PumpJobs = [JobKind.Pump], NoJobs = [];
 
     /// <summary>Whether the worker has a job at a place, or the given job there, on its own or in a haul group.</summary>

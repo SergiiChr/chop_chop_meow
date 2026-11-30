@@ -95,8 +95,15 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         if (r.Amount > 1) product.AddChild(Style.Corner(Style.Pill($"×{r.Amount}", Style.BeigePill, Style.Ink, 11), 1, 1, 5));
         var text = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
         text.AddThemeConstantOverride("separation", 1); face.AddChild(text);
-        var name = Style.Text(world.Data.Name(r.Output), 13, Style.Ink, wrap: true); name.MaxLinesVisible = 2; text.AddChild(name);
+        var name = Style.Text(r.Byproduct == null ? world.Data.Name(r.Output) : r.Name, 13, Style.Ink, wrap: true); name.MaxLinesVisible = 2; text.AddChild(name);
         var inputs = new HBoxContainer { Name = "inputs", MouseFilter = MouseFilterEnum.Ignore }; inputs.AddThemeConstantOverride("separation", 3); text.AddChild(inputs);
+        if (r.Byproduct is { } extra) {
+            var byproduct = Style.Icon(Icons.Of(extra.Item), 28);
+            byproduct.Name = "byproduct";
+            byproduct.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            byproduct.AddChild(Style.Corner(Style.Pill($"×{extra.Count}", Style.BeigePill, Style.Ink, 10), 1, 1, 4));
+            face.AddChild(byproduct);
+        }
         foreach (var (item, amount) in r.Inputs) {
             inputs.AddChild(Style.Icon(Icons.Of(item), 18));
             var need = Style.Text(amount.ToString(), 13, Style.Ink); need.CustomMinimumSize = new Vector2(14, 0);
@@ -172,6 +179,7 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         void Describe(StringBuilder text) {
             text.Append(r.Name);
             if (r.Amount > 1) text.Append($" ×{r.Amount}");
+            if (r.Byproduct is { } extra) text.Append($" + {extra.Count} {world.Data.Name(extra.Item)}");
             text.Append("\nRequires: "); PageText.AppendNeeds(world, text, r.Inputs);
             text.Append($"\n{Seconds(r):0.#} s\n").Append(Hint);
         }
@@ -197,6 +205,13 @@ public partial class RecipePopup(World world, Thing? station, RecipeDef r, float
             requires.AddChild(Style.Icon(Icons.Of(item), 26));
             requires.AddChild(Style.Text($"{amount} {world.Data.Name(item)}", 14, Style.Rim));
             if (world.Carried(item) < amount) requires.AddChild(Style.Text($"you have {world.Carried(item)}", 14, Style.Warn));
+        }
+        if (r.Byproduct is { } extra) {
+            var makes = Line("Makes");
+            makes.AddChild(Style.Icon(Icons.Of(r.Output), 26));
+            makes.AddChild(Style.Text($"{r.Amount} {world.Data.Name(r.Output)}", 14, Style.Rim));
+            makes.AddChild(Style.Icon(Icons.Of(extra.Item), 26));
+            makes.AddChild(Style.Text($"{extra.Count} {world.Data.Name(extra.Item)}", 14, Style.Rim));
         }
         if (r.Tool != "") ToolLine();
         Line("Time").AddChild(Style.Text($"{seconds:0.#} s", 14, Style.Rim));

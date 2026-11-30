@@ -60,10 +60,10 @@ internal sealed class InteractionApproach(World world, UiKit kit) {
         return Vector2.Zero;
     }
 
-    internal void Move(float distance) {
+    internal void Move(float distance, float? seconds = null) {
         if (distance <= 0 || next >= route.Count) return;
         var from = world.Player;
-        world.MovePlayer(from.MoveToward(route[next], distance) - from);
+        world.MovePlayer(from.MoveToward(route[next], distance) - from, seconds);
         if (world.Player != from) retried = false;
         else if (retried) NoPath();
         else { route.Clear(); retried = true; }

@@ -12,6 +12,7 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
     private readonly StationHaul stations = new(world);
     private readonly FarmHaul farms = new(world);
     private readonly MineHaul mines = new(world);
+    private readonly PierHaul piers = new(world);
     private readonly PackerHaul packers = new(world);
     private readonly StoreHaul stores = new(world);
 
@@ -54,6 +55,7 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
     private PlaceHaul For(Thing place) => place.Kind switch {
         ThingKind.Barrel or ThingKind.Hut => barrels,
         ThingKind.Mine => mines,
+        ThingKind.Pier => piers,
         ThingKind.Farm => farms,
         ThingKind.Packer => packers,
         ThingKind.Chest or ThingKind.Crate => stores,

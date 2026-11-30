@@ -14,19 +14,21 @@ internal sealed class FirstPersonCamera {
     public Vector2 Forward => GroundDirection(Vector2.Up);
     public Vector2 GroundDirection(Vector2 keys) => keys.Rotated(-yaw).Normalized();
 
+    internal void Face(Vector2 direction) => yaw = Mathf.Atan2(-direction.X, -direction.Y);
+
     public void Look(Vector2 motion) {
         yaw = Mathf.Wrap(yaw - motion.X * Sensitivity, -Mathf.Pi, Mathf.Pi);
         pitch = Mathf.Clamp(pitch - motion.Y * Sensitivity, -PitchLimit, PitchLimit);
     }
 
-    public void Frame(Camera3D camera, Vector2 player) {
+    public void Frame(Camera3D camera, Vector2 player, float floor) {
         if (camera.Projection != Camera3D.ProjectionType.Perspective) {
             camera.HOffset = camera.VOffset = 0;
             camera.SetPerspective(FieldOfView, Near, Far);
             camera.CullMask &= ~HeadLayer;
         }
         camera.Rotation = new Vector3(pitch, yaw, 0);
-        camera.Position = WorldView.To3(player + Forward * EyeForward, EyeHeight);
+        camera.Position = WorldView.To3(player + Forward * EyeForward, floor + EyeHeight);
     }
 
     /// <summary>Hides the meshes around the camera at the player's eyes.</summary>

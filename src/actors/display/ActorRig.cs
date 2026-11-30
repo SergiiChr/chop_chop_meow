@@ -295,7 +295,7 @@ public sealed class ActorRig {
 
     /// <summary>Builds the tools that hang from the right fist and those that lie along both fists.</summary>
     private void BuildTools() {
-        foreach (var name in new[] { "steel_axe", "steel_pick", "steel_shovel", "rake", "wood_hammer", "steel_hammer", "bug_net", "protest_sign" }) {
+        foreach (var name in new[] { "steel_axe", "steel_pick", "steel_shovel", "rake", "wood_hammer", "steel_hammer", "steel_chisel", "bug_net", "protest_sign" }) {
             var tool = name == "protest_sign" ? ProtestSign() : Tool(name);
             // The shovel and rake lie through both hands and turn independently of the wrist.
             switch (name) {
@@ -326,8 +326,8 @@ public sealed class ActorRig {
     internal const float HandPadReach = .04f;
     internal Vector3 HandPad(bool left) => FromForearm(left, new Vector3(0, -build.Forearm - HandPadReach, Palm));
 
-    /// <summary>Places the ankle and shoe from the rig's root, bending the knee toward the rig's front.</summary>
-    internal void PlaceBoot(bool left, Vector3 ankle, Basis boot) {
+    /// <summary>Places the ankle and shoe from the rig's root, keeping the knee forward as a foot steps over a lip.</summary>
+    internal void PlaceBoot(bool left, Vector3 ankle, Basis boot, bool stepOver = false) {
         var hip = left ? legL : legR;
         var knee = left ? kneeL : kneeR;
         var skin = left ? footL : footR;
@@ -337,7 +337,8 @@ public sealed class ActorRig {
         float shin = build.Shin, reach = Math.Clamp(delta.Length(), Math.Abs(thigh - shin) + .001f, thigh + shin - .0001f);
         // The knee lies on the circle where the two leg segments meet.
         float along = (thigh * thigh - shin * shin + reach * reach) / (2 * reach);
-        var forward = Vector3.Back.Slide(line);
+        // In a high step the heel can rise above the hip. Keep the ordinary knee hinge even there.
+        var forward = stepOver ? line.Cross(Vector3.Right) : Vector3.Back.Slide(line);
         if (forward.LengthSquared() < .0001f) forward = Vector3.Up.Slide(line);
         var toKnee = line * along + forward.Normalized() * MathF.Sqrt(Math.Max(0, thigh * thigh - along * along));
         var upper = -toKnee.Normalized();
@@ -355,12 +356,23 @@ public sealed class ActorRig {
     internal Vector3 KneeJoint(bool left) =>
         hips.Transform * ((left ? legL : legR).Transform * (left ? kneeL : kneeR).Position);
 
-    /// <summary>The two ends of a drawn boot sole in the rig's root frame.</summary>
-    internal (Vector3 Toe, Vector3 Heel) BootSole(bool left) {
+    /// <summary>The drawn boot at its ankle in the rig's root frame.</summary>
+    internal Transform3D BootTransform(bool left) {
         var hip = left ? legL : legR;
         var knee = left ? kneeL : kneeR;
         var skin = left ? footL : footR;
-        var foot = hips.Transform * hip.Transform * knee.Transform * skin.GetBonePose(2);
+        return hips.Transform * hip.Transform * knee.Transform * skin.GetBonePose(2);
+    }
+
+    /// <summary>The joints of a posed leg in the rig's root frame, from hip to ankle.</summary>
+    internal (Vector3 Hip, Vector3 Knee, Vector3 Ankle) LegJoints(bool left) {
+        var hip = hips.Transform * (left ? legL : legR).Transform;
+        return (hip.Origin, hip * (left ? kneeL : kneeR).Position, BootTransform(left).Origin);
+    }
+
+    /// <summary>The two ends of a drawn boot sole in the rig's root frame.</summary>
+    internal (Vector3 Toe, Vector3 Heel) BootSole(bool left) {
+        var foot = BootTransform(left);
         return (foot * new Vector3(0, -ActorAnimation.AboveSole, ActorAnimation.Toe),
             foot * new Vector3(0, -ActorAnimation.AboveSole, -ActorAnimation.Heel));
     }
@@ -600,6 +612,8 @@ public sealed class ActorRig {
         }
         return tool;
     }
+
+    public static readonly Vector3 SteelChiselTip = new(0, -.256f, 0);
 
     /// <summary>
     /// A cardboard sign on a pole gripped at the origin, pole along +Z like the torch, so a level forearm holds it upright.

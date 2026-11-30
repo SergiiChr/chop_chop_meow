@@ -31,6 +31,16 @@ internal sealed class GravelPathView {
     /// </summary>
     public ImageTexture Texture { get; }
 
+    /// <summary>Gives a shore material the path outline and the gravel photoscan used on the valley floor.</summary>
+    internal static void SetMaterial(ShaderMaterial material, Texture2D gravel) {
+        material.SetShaderParameter("gravel", gravel);
+        material.SetShaderParameter("gravel_scan_albedo", ModelKit.ScanMap(Scan.Gravel, "albedo"));
+        material.SetShaderParameter("gravel_scan_normal", ModelKit.ScanMap(Scan.Gravel, "bump"));
+        material.SetShaderParameter("gravel_scan_height", ModelKit.ScanMap(Scan.Gravel, "height"));
+        material.SetShaderParameter("gravel_scan_tile", ModelKit.ScanTile);
+        material.SetShaderParameter("scan_relief", ModelKit.ScanRelief);
+    }
+
     public GravelPathView() {
         image = Image.CreateFromData(Size, Size, false, Image.Format.R8, field);
         Texture = ImageTexture.CreateFromImage(image);

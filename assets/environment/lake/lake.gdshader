@@ -26,6 +26,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 // - The caustic pictures blend one into the next instead of snapping.
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx, blend_mix;
+// Each finished boat marks the opening inside its gunwales before the water draws.
+stencil_mode read, compare_not_equal, 1;
 
 #include "res://assets/environment/lake/waves.gdshaderinc"
 

@@ -52,6 +52,7 @@ public sealed class PlayerControl {
     private readonly CabinApproach cabinApproach;
     private readonly InteractionApproach interactionApproach;
     private Momentum momentum;
+    private (int Boat, int Thrust, int Helm) rowing;
     /// <summary>The way the player last walked, which is the way Space swings.</summary>
     private Vector2 walked;
     /// <summary>A container held under the right mouse button; it is lifted once held for <see cref="LiftSeconds"/>.</summary>
@@ -104,6 +105,24 @@ public sealed class PlayerControl {
             water ? "No clear path to the pump handle on the bank." : "No clear path to the furnace bellows.");
     }
 
+    internal void BoardBoat(Thing boat) {
+        if (kit.Paused) { kit.Notify("Resume before boarding."); return; }
+        if (world.Occupied || world.Sheltered != 0) return;
+        cabinApproach.Cancel();
+        if (panel.Selection.Thing != boat.Id) panel.Select(boat);
+        if (world.Boats.InReach(boat)) { interactionApproach.Cancel(); world.Boats.Board(boat); return; }
+        if (world.Boats.LandingPoint(boat) is not Vector2 stand) { kit.Notify("The boat must be alongside a dock or sandy shore to board."); return; }
+        interactionApproach.Start(boat, stand, false, target => world.Boats.Board(target), "No clear path to the boat.");
+    }
+
+    internal void UsePier(Thing pier) {
+        if (kit.Paused) { kit.Notify("Resume before building a boat."); return; }
+        if (world.Piers.BoatBlock(pier) is string refused) { kit.Notify(refused); return; }
+        cabinApproach.Cancel();
+        interactionApproach.Start(pier, PierSite.Door(pier), world.Player.DistanceTo(PierSite.Door(pier)) <= .3f,
+            world.Piers.StartBoat, "No clear path to the Pier shed.");
+    }
+
     /// <summary>Enters placement for a container from the backpack.</summary>
     public void PlaceContainer(string item, int backpackSlot = -1) {
         var container = new ClickMode.Container(item, backpackSlot);
@@ -113,6 +132,15 @@ public sealed class PlayerControl {
 
     /// <summary>Moves the player for this frame from held keys and buttons, and carries on what a click started; <paramref name="overPanel"/> tells that the mouse is on the interface.</summary>
     public void Update(float dt, bool overPanel) {
+        if (world.Me.BoatId != 0) {
+            var keys = !kit.Paused && !panel.Map.Visible && world.Me.BoatSeat == 0 && world.Me.BoatStep == BoatStep.None ? MovementKeys() : Vector2.Zero;
+            (int Boat, int Thrust, int Helm) input = (world.Me.BoatId, -(int)keys.Y, (int)keys.X);
+            if (input != rowing) world.Boats.Row(input.Thrust, input.Helm);
+            rowing = input;
+            Stop(); momentum = default; view.Gathering = false; view.GatheringTarget = null;
+            return;
+        }
+        rowing = default;
         PlaceHeld(overPanel);
         UpdateDigMode();
         // The recipe map covers the world, so nothing held over it walks or gathers.
@@ -175,7 +203,7 @@ public sealed class PlayerControl {
         PlaceHeld(overPanel);
         var placement = heldPlacement ?? Mode;
         if (placement.Placing is not ThingKind kind || kind == ThingKind.Hole) return false;
-        if (kind == ThingKind.Mine) return true;
+        if (kind is ThingKind.Mine or ThingKind.Pier) return true;
         var turned = placement with { QuarterTurns = (placement.QuarterTurns + quarters + 4) % 4 };
         if (heldPlacement != null) heldPlacement = turned;
         if (placingHeld || heldPlacement == null) Mode = turned;
@@ -200,10 +228,15 @@ public sealed class PlayerControl {
         kit.Refresh();
     }
 
-    private Vector2 HeldDirection() {
+    private static Vector2 MovementKeys() {
         float x = (Input.IsPhysicalKeyPressed(Key.D) || Input.IsPhysicalKeyPressed(Key.Right) ? 1 : 0) - (Input.IsPhysicalKeyPressed(Key.A) || Input.IsPhysicalKeyPressed(Key.Left) ? 1 : 0);
         float y = (Input.IsPhysicalKeyPressed(Key.S) || Input.IsPhysicalKeyPressed(Key.Down) ? 1 : 0) - (Input.IsPhysicalKeyPressed(Key.W) || Input.IsPhysicalKeyPressed(Key.Up) ? 1 : 0);
-        return view.FirstPerson ? view.FirstPersonMove(new Vector2(x, y)) : KeyDirection(x, y);
+        return new Vector2(x, y);
+    }
+
+    private Vector2 HeldDirection() {
+        var keys = MovementKeys();
+        return view.FirstPerson ? view.FirstPersonMove(keys) : KeyDirection(keys.X, keys.Y);
     }
 
     /// <summary>The ground direction for right <paramref name="x"/> and down <paramref name="y"/> on screen, each -1, 0 or 1 as movement keys give them.</summary>
@@ -291,9 +324,9 @@ public sealed class PlayerControl {
         if (step != Vector2.Zero) walked = step.Normalized();
         world.Me.Braking = momentum.Braking;
         var move = step * dt * world.PlayerSpeed;
-        if (cabinApproach.Active) cabinApproach.Move(move.Length());
-        else if (interactionApproach.Active) interactionApproach.Move(move.Length());
-        else world.MovePlayer(move);
+        if (cabinApproach.Active) cabinApproach.Move(move.Length(), dt);
+        else if (interactionApproach.Active) interactionApproach.Move(move.Length(), dt);
+        else world.MovePlayer(move, dt);
         view.GatheringTarget = gathering is { TakenWhole: false } && right && world.Near(gathering, 2.5f) ? gathering
             : digAttempt != 0 ? GroundHoles.AnimationTarget(world.Me) : null;
         view.Gathering = view.GatheringTarget != null;
@@ -351,9 +384,10 @@ public sealed class PlayerControl {
             hotbar.UseSelected(world.Firebugs.At(t));
             return;
         }
-        // A firebug in the air takes no ground: a shovel digs the spot it hovers over.
-        if (t is { Roams: true } && Mode is ClickMode.Dig) t = null;
-        if (t?.IsResource == true || t?.IsPage == true || t?.Kind == ThingKind.Farm || t is { Kind: ThingKind.Mine, MineStage: not MineStage.Open }) {
+        // The shovel targets sand even when a Pier or boat is drawn over it, and any ground under a firebug.
+        if (Mode is ClickMode.Dig && (t is { Roams: true } ||
+            t?.Kind is ThingKind.Pier or ThingKind.Boat && view.TryGroundPoint(at, out var beach, raisedSand: true) && Beach.IsSand(beach.Round()))) t = null;
+        if (t?.IsResource == true || t?.IsPage == true || t?.Kind == ThingKind.Farm || t is { Kind: ThingKind.Mine, MineStage: not MineStage.Open } or { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) {
             gathering = t; gatherHeld = false;
             // A page has no page of its own to mark.
             if (!t.IsPage) panel.Mark(t);
@@ -361,7 +395,7 @@ public sealed class PlayerControl {
         lifting = t?.Kind is ThingKind.Crate or ThingKind.Barrel ? t : null; liftClock = 0;
         if (t != null) return;
         if (Mode is ClickMode.Dig) {
-            if (!view.TryGroundPoint(at, out var ground)) return;
+            if (!view.TryGroundPoint(at, out var ground, raisedSand: true)) return;
             var spot = ground.Round();
             if (world.Holes.Block(spot) is string blocked) { kit.Notify(blocked); return; }
             DiggingAt = spot;
@@ -411,7 +445,7 @@ public sealed class PlayerControl {
     /// <summary>What the remove selector points at with <paramref name="picked"/> under the mouse at a screen point, or nothing while the selector is away.</summary>
     public Removal RemovalAt(Thing? picked, Vector2 at) {
         if (Mode is not ClickMode.Remove remove) return Removal.None;
-        return view.TryGroundPoint(at, out var ground, remove.Layer == Layer.Underground ? PipeGround.FloorY : 0)
+        return view.TryGroundPoint(at, out var ground, remove.Layer == Layer.Underground ? PipeGround.FloorY : 0, raisedSand: remove.Layer == Layer.Surface)
             ? world.Construction.RemovalAt(picked, ground, remove.Layer)
             : picked == null ? Removal.None : world.Construction.RemovalAt(picked, picked.Pos);
     }
@@ -436,7 +470,7 @@ public sealed class PlayerControl {
     /// The backpack still holds what a placement just sent will cost, and the mine's panel opens when the server names it.
     /// </summary>
     private void Place(Vector2 screen) {
-        if (!view.TryGroundPoint(screen, out var ground, Mode.Placing == ThingKind.SteelPiping ? PipeGround.FloorY : 0)) return;
+        if (!view.TryGroundPoint(screen, out var ground, Mode.Placing == ThingKind.SteelPiping ? PipeGround.FloorY : 0, raisedSand: Mode.Placing == ThingKind.GravelPath)) return;
         var at = ground.Round();
         if (Mode is ClickMode.Container { BackpackSlot: >= 0 } selected && ContainerCount(selected) == 0) {
             Mode = new ClickMode.Normal();
@@ -446,7 +480,7 @@ public sealed class PlayerControl {
         if (Mode is ClickMode.Container container) PlaceContainerAt(container, at);
         else if (Mode is ClickMode.Build build) world.Construction.Build(build.Kind, at, build.Rotation, build.Shape);
         // Pipe placement also takes up laid pipes, even with no materials left in the backpack.
-        if (!sent || Mode.Placing == ThingKind.SteelPiping || Mode.Placing != ThingKind.Mine && CanPlaceAgain()) return;
+        if (!sent || Mode.Placing == ThingKind.SteelPiping || Mode.Placing is not (ThingKind.Mine or ThingKind.Pier) && CanPlaceAgain()) return;
         Mode = new ClickMode.Normal();
         // A plan on the cursor goes once nothing more can be paid for; a held container stack runs out by itself.
         if (placingHeld && cursor.Plan != null) cursor.Release();
@@ -470,7 +504,7 @@ public sealed class PlayerControl {
     private bool Sent(Vector2 at) {
         var kind = Mode.Placing!.Value;
         return (Mode is ClickMode.Container container ? world.Construction.PlacementBlock(kind, at, container.Item, container.Rotation)
-            : world.Construction.PlacementBlock(kind, world.Construction.Snap(kind, at), rotation: Mode.Rotation, pipeShape: ((ClickMode.Build)Mode).Shape)) == null;
+            : world.Construction.PlacementBlock(kind, kind == ThingKind.Pier ? at : world.Construction.Snap(kind, at), rotation: Mode.Rotation, pipeShape: ((ClickMode.Build)Mode).Shape)) == null;
     }
 
     /// <summary>Whether another can be paid for, on top of the one just sent.</summary>

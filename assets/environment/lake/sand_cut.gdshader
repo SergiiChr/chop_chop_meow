@@ -98,5 +98,5 @@ void fragment() {
     ) / (2.0 * step);
     vec2 grain = texture(soil_normal, at / soil_tile).rg * 2.0 - 1.0;
     slope = 0.8 * slope + grain * vec2(0.3, -0.3) * bare;
-    NORMAL = normalize(mat3(VIEW_MATRIX) * vec3(slope.x, 1.0, slope.y));
+    NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(slope.x, 0.0, slope.y));
 }

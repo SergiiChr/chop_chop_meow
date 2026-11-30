@@ -340,12 +340,27 @@ public sealed class WorldUpdates {
     public bool SetNumbers<T>(T target, byte[] then, byte[] now) where T : class {
         if (!SameOrderedFields(now, then)) return false;
         changedNumbers.Clear();
+        Range? boatMotion = null;
         for (int i = 0; i < nowFields.Count; i++) {
             var field = nowFields[i];
             if (Value(then, thenFields[i]).SequenceEqual(Value(now, field))) continue;
-            int number = Numbers<T>.Of(Name(now, field));
+            var name = Name(now, field);
+            if (target is Thing { Boat: not null } && name.SequenceEqual("Boat"u8)) { boatMotion = field; continue; }
+            int number = Numbers<T>.Of(name);
             if (number < 0) return false;
             changedNumbers.Add((field, number));
+        }
+        if (boatMotion is Range motion && target is Thing { Boat: { } boat }) {
+            // The compact writer leaves zeros out. A hull that slows to a stop must drop the previous update's speed.
+            boat.Heading = boat.Speed = boat.TurnSpeed = boat.LaunchLeft = 0;
+            boat.Helm = boat.Thrust = boat.PierId = boat.Berth = 0;
+            var reader = new Utf8JsonReader(Value(now, motion));
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return false;
+            while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName) {
+                int number = Numbers<BoatState>.Of(reader.ValueSpan);
+                if (number < 0 || !reader.Read() || reader.TokenType != JsonTokenType.Number) return false;
+                Numbers<BoatState>.All[number].Set(boat, ref reader);
+            }
         }
         foreach (var (field, number) in changedNumbers) {
             var reader = new Utf8JsonReader(Value(now, field));

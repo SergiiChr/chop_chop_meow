@@ -53,6 +53,8 @@ public enum ThingKind {
     FloatingPage,
     FallenPage,
     Lantern,
+    Pier,
+    Boat,
 }
 
 /// <summary>Converts kinds to and from the ids that hotbar slots, icons and sounds use.</summary>

@@ -283,6 +283,18 @@ public partial class RecipeMap : Control {
             var madeAt = Fact(details, recipe == null ? "Source" : "Made at");
             madeAt.AddChild(Style.Text(MadeAt(item), 16, Style.Ink, wrap: true));
         }
+        if (building == null) {
+            if (recipe?.Byproduct is { } extra) {
+                var also = Fact(details, "Also makes");
+                also.AddChild(DetailItem(extra.Item, 28, $"also_makes_{extra.Item}"));
+                also.AddChild(Style.Text($"{extra.Count} {data.NameOnMap(extra.Item)}", 15, Style.Ink));
+            }
+            foreach (var alternate in data.ByproductRecipes(item)) {
+                var also = Fact(details, "Also made by");
+                also.AddChild(DetailItem(alternate.Output, 28, $"also_made_by_{alternate.Output}"));
+                also.AddChild(Style.Text($"{alternate.Name} · {alternate.Byproduct!.Value.Count} per batch", 15, Style.Ink, wrap: true));
+            }
+        }
         var costs = building?.Materials ?? recipe?.Inputs;
         var needs = costs != null
             ? costs.Select(p => (p.Key, $"{p.Value} "))
@@ -301,7 +313,7 @@ public partial class RecipeMap : Control {
         if (requires.GetChildCount() == 1)
             requires.AddChild(Style.Text(building == null ? "No ingredients" : "No materials", 15, Style.Tan));
         var uses = (building is MapBuilding at
-            ? data.Recipes.Values.Where(r => r.Station == at.Kind).Select(r => r.Output)
+            ? data.Recipes.Values.Where(r => r.Station == at.Kind).SelectMany(r => r.Products)
             : data.UsedFor(item).Concat(buildings[item].Select(product => product.Id)))
             .Select(data.MapEntryOf).Where(use => use != item).Distinct().ToList();
         var used = Flow(Fact(details, building == null ? "Used for" : "Recipes")); used.Name = "detail_uses";

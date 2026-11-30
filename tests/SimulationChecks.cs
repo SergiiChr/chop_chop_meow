@@ -71,6 +71,7 @@ public static class SimulationChecks {
         CabinChecks.Run(data);
         StrawBedChecks.Run(data);
         GravelPathChecks.Run(data);
+        BrickworkChecks.Run(data);
         MovementChecks.Run(data);
         DoorTugChecks.Run(data);
         DoorCheckChecks.Run(data);
@@ -86,7 +87,10 @@ public static class SimulationChecks {
         TradeChecks.Run(data);
         GoalChecks.Run(data);
         TorchChecks.Run(data);
+        BoatChecks.Run(data);
         MineChecks.Run(data);
+        PierChecks.Run(data);
+        PierModelChecks.Run(data);
         ProductionChainChecks.Run(data);
         ProgressionChecks.Run(data);
         MultiplayerChecks.Run(data);

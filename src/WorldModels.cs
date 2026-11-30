@@ -21,7 +21,7 @@ public class Prop {
     public bool? Tint;
     public bool Seen;
     /// <summary>What the model was last drawn from: where its thing stood, what of it shows, and whether it was in sight.</summary>
-    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, FarmStage Farm, bool Night, bool Live) Look;
+    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, PierStage Pier, FarmStage Farm, bool Night, bool Live) Look;
     /// <summary>Whether the model is drawn, kept here so it is set in Godot only when it changes.</summary>
     public bool Shown = true;
     /// <summary>Seconds since a rock or ore deposit mined of its last piece broke apart, or below zero while it has some left.</summary>
@@ -171,6 +171,18 @@ public sealed class AnvilProp : Prop {
 
 public sealed class BenchProp : Prop {
     public SlottedTool Chisel = null!, Hammer = null!;
+    public MeshInstance3D StoneBrickBlank = null!;
+    internal int StoneBrickStage;
+
+    /// <summary>Shows the face the current batch has reached, and returns the chisel mark on that face.</summary>
+    internal Vector3 StoneBrickCut(float progress) {
+        int stage = StoneBrickCutting.At(progress);
+        if (stage != StoneBrickStage) {
+            StoneBrickStage = stage;
+            StoneBrickBlank.Mesh = StoneBrickCutting.MeshAt(stage);
+        }
+        return StoneBrickBlank.ToGlobal(StoneBrickCutting.CutAt(stage));
+    }
 }
 
 public sealed class PileProp : Prop {
@@ -220,6 +232,8 @@ public static class WorldModels {
             int looks = kind is ThingKind.Acorn or ThingKind.Firebug or ThingKind.FloatingPage or ThingKind.FallenPage ? 1 : kind == ThingKind.Tree ? TreeLooks : new Thing { Kind = kind }.IsResource || kind == ThingKind.Farm ? NatureShape.Variants : 1;
             for (int id = 0; id < looks; id++) {
                 var prop = Build(new Thing { Id = id, Kind = kind });
+                if (prop is PierProp pier) pier.WarmConstruction();
+                if (prop is BenchProp bench) StoneBrickCutting.Warm(bench.Body);
                 if (prop is HutProp hut) hut.RoofBarrel.Visible = true;
                 if (prop is LanternProp lantern) lantern.Model.Sync(Lanterns.Capacity, 0);
                 if (prop is ForgeProp forge) forge.Blowing.Warm();
@@ -323,8 +337,10 @@ public static class WorldModels {
         ThingKind.Grave => new[] { new Hit(.65f, 0, 1.5f) },
         ThingKind.Anvil => new[] { new Hit(.45f, 0, .85f) },
         ThingKind.Signpost => new[] { new Hit(1.02f, 0, 1.98f) },
-        ThingKind.StrawBed => [new Hit(.90f, 0, StrawBedModel.Top + .04f)],
+        ThingKind.StrawBed => [new Hit(.90f, 0, StrawBed.Top + .04f)],
         ThingKind.Campfire => new[] { new Hit(.55f, 0, .7f) },
+        ThingKind.Pier => [new Hit(1.45f, 0, 2.8f)],
+        ThingKind.Boat => [new Hit(.7f, -.19f, .6f)],
         ThingKind.Mine => new[] { new Hit(.9f, 0, 1.8f) },
         _ => new[] { new Hit(.5f, 0, .8f) },
     };
@@ -380,6 +396,8 @@ public static class WorldModels {
             case ThingKind.Signpost: prop = Signpost(); break;
             case ThingKind.Campfire: prop = FirePit(); break;
             case ThingKind.StrawBed: prop = StrawBedModel.Build(); break;
+            case ThingKind.Pier: prop = new PierProp(); break;
+            case ThingKind.Boat: prop = new BoatProp(); break;
             case ThingKind.Mine: prop = MineModel.Build(Cliff.Nearest(t.Pos).Ore); break;
             case ThingKind.GravelPath: prop = new Prop(); Add(prop.Body, GravelPathShape.Tile, Scanned(Scan.Gravel, 1), Vector3.Zero); break;
             default: throw new ArgumentOutOfRangeException(nameof(t), t.Kind, "No model for this kind.");
@@ -438,6 +456,7 @@ public static class WorldModels {
             case "leaves": return Build(new Thing { Kind = ThingKind.LeafSpot }).Root;
             case PageShape.Icon: return PageShape.Build().Root;
             case "crate": return Build(new Thing { Kind = ThingKind.Crate }).Root;
+            case "boat": return Build(new Thing { Kind = ThingKind.Boat }).Root;
             // Loose iron left the world, but its lump still makes the iron ore icon.
             case "iron_ore": { var lump = new Node3D(); LooseOre(lump, "loose_iron", 0, "a35a2e", "8b4f2b"); return lump; }
             case "charcoal": { var heap = new Node3D(); Add(heap, CharcoalShape.Heap, CharcoalShape.Material, Vector3.Zero); return heap; }
@@ -717,6 +736,8 @@ public static class WorldModels {
         Add(body, BenchShape.Vise, BenchShape.Steel, Vector3.Zero);
         Cylinder(body, .014f, .014f, .19f, new Vector3(.35f, .86f, .37f), steel, new Vector3(90, 0, 0), 10);
         Cylinder(body, .012f, .012f, .15f, new Vector3(.35f, .86f, .46f), steel, sides: 10);
+        prop.StoneBrickBlank = StoneBrickCutting.AddBlank(body);
+        prop.StoneBrickBlank.Visible = false;
         prop.Chisel = new SlottedTool(body, new Vector3(-.3f, .815f, .05f), 30, ("stone_chisel", .02f), ("steel_chisel", .02f));
         prop.Hammer = new SlottedTool(body, new Vector3(.05f, .815f, -.1f), -20, ("wood_hammer", .052f), ("steel_hammer", .034f));
         return prop;

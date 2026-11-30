@@ -43,6 +43,18 @@ public static class LakeAppearance {
         return (float)(Math.Sqrt(Movement.Gravity * k) * WaterBody.Speed * clock % Math.Tau);
     }
 
+    /// <summary>The sea waves under a floating hull, using the phases and vertical displacement of waves.gdshaderinc.</summary>
+    internal static float SeaHeight(Vector2 at, bool still = false) {
+        float height = Level;
+        foreach (var wave in WaterBody.Sea.Waves) {
+            float k = MathF.Tau / wave.W;
+            float phase = still ? MathF.Sqrt(9.8f * k) * WaterBody.Speed * ReviewSeconds : Phase(wave.W);
+            var direction = new Vector2(wave.X, wave.Y).Normalized();
+            height += .25f * wave.Z / k * MathF.Sin(k * direction.Dot(at) - phase);
+        }
+        return height;
+    }
+
     /// <summary>Adds the lake's water surface, which ends at the shore that bounds walking.</summary>
     public static void BuildLakeAppearance(Node3D parent, bool still) {
         float reach = Terrain.LakeRadius * 1.05f;

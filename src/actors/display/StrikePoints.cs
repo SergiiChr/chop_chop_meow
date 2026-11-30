@@ -68,9 +68,15 @@ public sealed class StrikePoints {
         var rig = new Transform3D(Basis.FromEuler(new Vector3(0, ActorAnimation.Yaw(subject.Pos - from, 0), 0)), WorldView.To3(from));
         var spot = action == ActorAction.Dig ? AtTheFoot(subject, from, prop, meshes)
             : subject.Kind == ThingKind.Mine ? BesideTheMouth(subject, from)
+            : subject.Kind == ThingKind.Pier ? PierStrike(subject, from)
             : OnTheSwing(subject, rig, action, meshes) ?? Facing(subject, from, action, prop, meshes);
         known[key] = (prop, size, spot);
         return spot;
+    }
+
+    private static Vector3 PierStrike(Thing pier, Vector2 from) {
+        var spot = from.MoveToward(PierSite.ConstructionTarget(pier), .85f);
+        return WorldView.To3(spot) + Vector3.Up * .48f;
     }
 
     /// <summary>Where the blow's own swing first meets what it works, or null where the swing passes it by.</summary>
