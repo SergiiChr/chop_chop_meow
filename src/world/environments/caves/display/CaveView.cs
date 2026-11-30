@@ -14,6 +14,8 @@ namespace ChopChopMeow;
 internal sealed partial class CaveView : Node3D {
     /// <summary>Metres from X1 within which the rock is drawn for someone standing outside.</summary>
     private const float SeenFromOutside = 14;
+    /// <summary>Strength of the daylight entering the far mouth at noon.</summary>
+    private const float FarDaylightEnergy = 5;
     private static readonly StringName Viewer = "viewer";
     private static readonly ShaderMaterial Rock = MakeRock();
     private static readonly StandardMaterial3D Shade = new();
@@ -126,7 +128,7 @@ internal sealed partial class CaveView : Node3D {
         bool nearby = underground && amount > .002f && viewer.DistanceSquaredTo(BadlandsTerrain.Mouth) < 147;
         farDaylight.Visible = nearby;
         if (!nearby) return;
-        farDaylight.LightEnergy = amount * .82f;
+        farDaylight.LightEnergy = amount * FarDaylightEnergy;
         farDaylight.LightColor = color;
     }
 
