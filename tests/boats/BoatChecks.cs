@@ -17,6 +17,7 @@ internal static class BoatChecks {
         Test(CheckCoastalHeadlandStopsTheHull, data);
         Test(CheckHullCannotRowOrTurnThroughTheDeck, data);
         Test(CheckBoatClearsTheVisibleRailsAtRotatedPiers, data);
+        Test(CheckRockingHullAndFittingsStayOutsideTheRails, data);
         Test(CheckAnOverlappingBoatCanRowBackOutOfTheDeck, data);
         Test(CheckRemoteHullDoesNotDrawThroughTheDeck, data);
         Test(CheckRowingAndTurningAllocateNothing, data);
@@ -273,6 +274,34 @@ internal static class BoatChecks {
             var timber = pier.ToWorld(new Vector2(-2.5f, 5.78f));
             Require(!world.Piers.Walkable(timber) && !world.Piers.CoversTile(timber),
                 "the exposed slip timbers should not change the walking surface or the Pier footprint for sand.");
+        }
+    }
+
+    private static void CheckRockingHullAndFittingsStayOutsideTheRails(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = PlaceFinishedPier(world);
+        var boat = world.Boats.PlaceDocked(pier, 2);
+        world.Player = pier.ToWorld(new Vector2(-.15f, 8.9f));
+        Require(world.Boats.Board(boat), "the rower must board at the end of the Pier");
+        world.Tick(Boats.StepSeconds + .01f);
+        var hull = FinishedBoatVertices();
+
+        foreach (var (start, angle, thrust, endRail) in new[] {
+            (new Vector2(-.15f, 10.85f), MathF.PI / 2, -1, true),
+            (new Vector2(3.1f, 4.5f), MathF.PI, 1, false),
+            (new Vector2(2.1f, 3.3f), MathF.PI / 2 + .06f, 1, false),
+            (new Vector2(2.1f, 3.3f), -MathF.PI / 2 + .06f, -1, false)
+        }) {
+            boat.Pos = pier.ToWorld(start);
+            boat.Boat!.Heading = pier.Rotation + angle;
+            boat.Boat.Speed = boat.Boat.TurnSpeed = 0;
+            world.Boats.Row(thrust, 0);
+            world.Boats.Tick(3);
+            var center = (boat.Pos - pier.Pos).Rotated(-pier.Rotation);
+            float rail = endRail ? 9.03f : 1.26f;
+            float nearest = NearestHullPoint(hull, boat, pier, endRail);
+            Require(center.DistanceTo(start) > .05f && nearest >= rail - .0001f && nearest < rail + .10f,
+                $"rowing at {Mathf.RadToDeg(angle):F1} degrees should bring the rocking hull just clear of the rail at {rail:F3} m, nearest timber {nearest:F3} m");
         }
     }
 

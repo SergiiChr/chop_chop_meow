@@ -8,7 +8,7 @@ internal static class BoatShape {
     internal const float Stern = BoatHullPlan.Stern, Bow = BoatHullPlan.Bow, SeatTop = .375f, FloorTop = .027f;
     internal const float RowerZ = -.25f, PassengerZ = .75f;
     internal const float Freeboard = .063f;
-    internal const float GunwaleX = BoatHullPlan.Gunwale, OarlockZ = -.61f, OarlockY = .49f;
+    internal const float GunwaleX = BoatHullPlan.Gunwale, OarlockZ = BoatHullPlan.OarlockZ, OarlockY = .49f;
     internal static float[] Stations => BoatHullPlan.Stations;
     private const int Strakes = 4;
     private static ArrayMesh[]? strakes, frames;
@@ -30,8 +30,8 @@ internal static class BoatShape {
 
     internal static void AddKeel(Node3D root) {
         Box(root, new(.115f, .14f, 2.9f), new(0, -.14f, -.105f), DarkTimber);
-        BeamBetween(root, new(0, -.12f, 1.32f), new(0, .57f, Bow), .075f, DarkTimber);
-        BeamBetween(root, new(0, -.12f, Stern), new(0, .38f, Stern), .1f, DarkTimber);
+        BeamBetween(root, new(0, -.12f, 1.32f), new(0, .57f, Bow), BoatHullPlan.StemWidth, DarkTimber);
+        BeamBetween(root, new(0, -.12f, Stern), new(0, .38f, Stern), BoatHullPlan.SternpostWidth, DarkTimber);
     }
 
     internal static int RibCount => BoatRibs.Stations.Length;
@@ -49,7 +49,7 @@ internal static class BoatShape {
         Box(root, new(1.12f, .067f, .28f), new(0, SeatTop - .0335f, RowerZ), Timber);
         Box(root, new(.99f, .067f, .27f), new(0, SeatTop - .0335f, PassengerZ), Timber);
         foreach (float side in new[] { -1f, 1f }) {
-            Box(root, new(.08f, .07f, .15f), new(side * GunwaleX, OarlockY - .025f, OarlockZ), DarkTimber);
+            Box(root, BoatHullPlan.OarlockBlock, new(side * GunwaleX, OarlockY - .025f, OarlockZ), DarkTimber);
             foreach (float beside in new[] { -.028f, .028f })
                 Box(root, new(.023f, .085f, .081f), new(side * GunwaleX, OarlockY + .034f, OarlockZ + beside), Hardware);
         }

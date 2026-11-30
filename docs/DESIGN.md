@@ -1951,7 +1951,7 @@ A dry dock skips courses blocked by a neighboring deck. A hull already reserved 
 
 A boat carries two players. Seat zero rows and turns using W/S and A/D. The other player sits on the forward thwart.
 The server handles oar input and moves the hull and both seats together.
-The hull uses the boat model’s outline against the deck, rub rails and slip timbers, including during turns.
+The hull, end posts and oarlock blocks clear the deck, rub rails and slip timbers as the boat turns and rocks.
 A boat launched from the dry dock passes above its own slip timbers until it floats clear. The timbers do not change where players
 walk or dig sand.
 A hull that already overlaps a deck can row out without moving deeper into it.
