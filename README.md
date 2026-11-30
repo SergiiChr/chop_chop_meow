@@ -1310,7 +1310,7 @@ With none, a message says the mine is full with no output available.
 
 Mark a Pier for free from the building plans at an open stretch of sea shore.
 The Pier faces out to sea. Leave enough room beside another Pier for boats to turn around the decks and reach their docks.
-You can still collect sand beside and under the steps.
+Marking the site reserves room for the deck and steps. You can still collect sand beside and under the steps.
 The marked site immediately accepts 100 wood planks and 100 stone bricks. Deliver them from your backpack or assign a worker to **Haul**.
 Once both are delivered, hold right mouse on the site with a hammer in your backpack or assign a worker to **Build**. A lone builder needs one workday.
 

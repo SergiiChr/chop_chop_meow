@@ -1919,8 +1919,9 @@ A miner then carries a load of it to the nearest place that takes it (`Mines.Min
 ### Pier and dry dock
 
 The Pier plan is free to mark and snaps to the low-tide sea shore, facing the local curve's outward direction.
-Both the bank approach and nearby water must be open. A marked site reserves its deck and the water each hull sweeps on its way to the three docks.
-Marking the Pier opens deliveries immediately. Once the site has 100 wood planks and 100 stone bricks, a builder can start hammering the Pier together.
+Both the bank approach and nearby water must be open.
+A marked site keeps its deck and steps clear of other buildings and reserves each boat's route to the three docks.
+Deliveries open immediately. Once 100 wood planks and 100 stone bricks arrive, a builder can hammer the Pier together.
 A player holding right mouse with a hammer and a worker assigned to Build share the same workday of progress.
 A finished Pier's deck joins the world walk search. The ramp and berth access leave the sea below unwalkable.
 When a player or worker crosses the deck, a straw bed, or the sloping sand of the island, each boot follows its own support from `World.WalkingHeight`.

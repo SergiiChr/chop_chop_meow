@@ -82,6 +82,9 @@ public sealed class Construction(World world) {
         if (kind == ThingKind.Mine) return world.Mines.Block(p);
         if (kind == ThingKind.Pier) return world.Piers.PlacementBlock(p);
         if (kind == ThingKind.GravelPath) return world.GravelPaths.Block(Terrain.TileAt(p));
+        if (!digging)
+            foreach (var pier in world.ThingsOf(ThingKind.Pier))
+                if (PierSite.OverlapsSite(pier.Pos, pier.Rotation, p, kind)) return "Leave the Pier site and its steps clear.";
         if (IsZone(kind)) return ZoneBlock(kind, p);
         if (!digging && TooFar(p) is string far) return far;
         if (Terrain.Spawn.DistanceTo(p) < 1.2f || !digging && world.Player.DistanceTo(p) < 1.2f)

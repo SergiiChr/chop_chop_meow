@@ -22,6 +22,14 @@ public static class PierSite {
         return ShoreFacing + Mathf.Atan(tangent);
     }
 
+    /// <summary>The room the Pier leaves around another structure, whichever site is marked first.</summary>
+    internal static bool OverlapsSite(Vector2 anchor, float rotation, Vector2 at, ThingKind kind) {
+        var local = (at - anchor).Rotated(-rotation);
+        float room = World.Footprint(kind) + .4f;
+        return local.X > MainDeck.Position.X - room && local.X < MainDeck.End.X + room &&
+            local.Y > -1.7f - room && local.Y < Finger.End.Y + room;
+    }
+
     public static Vector2 Seaward(Thing pier) => new Vector2(0, 1).Rotated(pier.Rotation);
     public static Vector2 ToWorld(Thing pier, Vector2 local) => pier.ToWorld(local);
     public static Vector2 Approach(Thing pier) => ToWorld(pier, new Vector2(Shed.X, ApproachDepth));

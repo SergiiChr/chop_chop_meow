@@ -9,6 +9,7 @@ using static WorldSteps;
 public static class PierChecks {
     public static void Run(GameData data) {
         Test(CheckPierFitsCurvedShore, data);
+        Test(CheckMarkedPierKeepsItsStepsClear, data);
         Test(CheckMarkedPiersLeaveRoomForBothLaunches, data);
         Test(CheckReservedHullUsesAnOpenCourse, data);
         Test(CheckPierLeavesEverySandSquareDiggable, data);
@@ -44,6 +45,17 @@ public static class PierChecks {
         }
         var inland = EmptyWorld(data);
         Require(inland.Construction.Build(ThingKind.Pier, inland.Player) == null, "a Pier must not go up away from the sea");
+    }
+
+    private static void CheckMarkedPierKeepsItsStepsClear(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = MarkPier(world);
+        var steps = pier.ToWorld(new Vector2(-2.5f, -1.7f));
+        var beside = pier.ToWorld(new Vector2(-6.3f, -2.3f));
+        world.Player = pier.ToWorld(new Vector2(-4, -4));
+        Give(world, data.Buildings[ThingKind.Chest].Cost);
+        Require(world.Construction.PlacementBlock(ThingKind.Chest, beside) == null, "a chest must still fit beside the site");
+        Require(world.Construction.Build(ThingKind.Chest, steps) == null, "a chest must leave the marked Pier's future steps clear");
     }
 
     private static void CheckMarkedPiersLeaveRoomForBothLaunches(GameData data) {

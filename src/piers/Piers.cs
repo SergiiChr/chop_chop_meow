@@ -69,9 +69,7 @@ public sealed class Piers(World world) {
             if (t.Kind == ThingKind.Pier && (Math.Abs(Terrain.Across(t.Pos - shore)) < 9 || Boats.LaunchesOverlap(shore, rotation, t)))
                 return "Leave room between piers for boats to reach their docks.";
             if (!t.TakesGround || World.BuiltOver(t.Kind) || t.IsResource && t.Kind != ThingKind.Tree && t.Remaining <= 0) continue;
-            var local = (t.Pos - shore).Rotated(-rotation);
-            float room = World.Footprint(t.Kind) + .4f;
-            if (local.X > -4.4f - room && local.X < 1.2f + room && local.Y > -1.7f - room && local.Y < 9 + room)
+            if (PierSite.OverlapsSite(shore, rotation, t.Pos, t.Kind))
                 return "Leave room around resources and buildings.";
         }
         return null;
