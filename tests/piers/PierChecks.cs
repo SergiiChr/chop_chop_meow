@@ -10,6 +10,7 @@ public static class PierChecks {
     public static void Run(GameData data) {
         Test(CheckPierFitsCurvedShore, data);
         Test(CheckMarkedPierKeepsItsStepsClear, data);
+        Test(CheckFarmCornerClearsRotatedPierSteps, data);
         Test(CheckMarkedPiersLeaveRoomForBothLaunches, data);
         Test(CheckReservedHullUsesAnOpenCourse, data);
         Test(CheckPierLeavesEverySandSquareDiggable, data);
@@ -56,6 +57,21 @@ public static class PierChecks {
         Give(world, data.Buildings[ThingKind.Chest].Cost);
         Require(world.Construction.PlacementBlock(ThingKind.Chest, beside) == null, "a chest must still fit beside the site");
         Require(world.Construction.Build(ThingKind.Chest, steps) == null, "a chest must leave the marked Pier's future steps clear");
+    }
+
+    private static void CheckFarmCornerClearsRotatedPierSteps(GameData data) {
+        var shore = new Vector2(174, 168);
+        var farm = new Vector2(170, 167);
+        foreach (bool pierFirst in new[] { true, false }) {
+            var world = EmptyWorld(data);
+            world.Player = new Vector2(173, 166);
+            Give(world, data.Buildings[ThingKind.Farm].Cost);
+            var first = pierFirst ? ThingKind.Pier : ThingKind.Farm;
+            var next = pierFirst ? ThingKind.Farm : ThingKind.Pier;
+            Require(world.Construction.Build(first, pierFirst ? shore : farm) != null, $"the open shore should take the {first}");
+            Require(world.Construction.Build(next, pierFirst ? farm : shore) == null,
+                $"the {next} must leave room where the farm corner meets the steps");
+        }
     }
 
     private static void CheckMarkedPiersLeaveRoomForBothLaunches(GameData data) {

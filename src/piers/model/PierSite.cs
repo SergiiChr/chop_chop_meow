@@ -22,12 +22,14 @@ public static class PierSite {
         return ShoreFacing + Mathf.Atan(tangent);
     }
 
+    // Shore clearance includes the stairs and the water at the outer end of the deck.
+    private static readonly Rect2 Site = new Rect2(MainDeck.Position.X, -1.7f, MainDeck.Size.X, Finger.End.Y + 1.7f).Grow(.4f);
+
     /// <summary>The room the Pier leaves around another structure, whichever site is marked first.</summary>
     internal static bool OverlapsSite(Vector2 anchor, float rotation, Vector2 at, ThingKind kind) {
-        var local = (at - anchor).Rotated(-rotation);
-        float room = World.Footprint(kind) + .4f;
-        return local.X > MainDeck.Position.X - room && local.X < MainDeck.End.X + room &&
-            local.Y > -1.7f - room && local.Y < Finger.End.Y + room;
+        float extent = World.Footprint(kind);
+        if (Construction.IsZone(kind)) return SquareOverlaps(anchor, rotation, Site, at, extent);
+        return Site.Grow(extent).HasPoint((at - anchor).Rotated(-rotation));
     }
 
     public static Vector2 Seaward(Thing pier) => new Vector2(0, 1).Rotated(pier.Rotation);
@@ -115,19 +117,19 @@ public static class PierSite {
     }
 
     internal static bool CoversTile(Thing pier, Vector2 at) {
-        return Touches(pier, at, Stairs) || Touches(pier, at, MainDeck) || Touches(pier, at, WestApron) || Touches(pier, at, Finger);
+        bool Covers(Rect2 part) => SquareOverlaps(pier.Pos, pier.Rotation, part, at, .5f);
+        return Covers(Stairs) || Covers(MainDeck) || Covers(WestApron) || Covers(Finger);
     }
 
-    /// <summary>Tests a beach square against one rotated part of the pier in both sets of axes.</summary>
-    private static bool Touches(Thing pier, Vector2 at, Rect2 part) {
-        var delta = at - pier.ToWorld(part.GetCenter());
+    /// <summary>Tests a world-aligned square against a rotated rectangle on both sets of axes.</summary>
+    private static bool SquareOverlaps(Vector2 anchor, float rotation, Rect2 part, Vector2 at, float halfSquare) {
+        var delta = at - (anchor + part.GetCenter().Rotated(rotation));
         var half = part.Size / 2;
-        var sine = Mathf.Abs(Mathf.Sin(pier.Rotation));
-        var cosine = Mathf.Abs(Mathf.Cos(pier.Rotation));
-        float roundHalfTile = (sine + cosine) / 2;
-        var inPart = delta.Rotated(-pier.Rotation).Abs();
-        return Mathf.Abs(delta.X) < .5f + half.X * cosine + half.Y * sine &&
-            Mathf.Abs(delta.Y) < .5f + half.X * sine + half.Y * cosine &&
-            inPart.X < half.X + roundHalfTile && inPart.Y < half.Y + roundHalfTile;
+        float sine = Mathf.Abs(Mathf.Sin(rotation)), cosine = Mathf.Abs(Mathf.Cos(rotation));
+        float projected = halfSquare * (sine + cosine);
+        var inPart = delta.Rotated(-rotation).Abs();
+        return Mathf.Abs(delta.X) < halfSquare + half.X * cosine + half.Y * sine &&
+            Mathf.Abs(delta.Y) < halfSquare + half.X * sine + half.Y * cosine &&
+            inPart.X < half.X + projected && inPart.Y < half.Y + projected;
     }
 }
