@@ -23,7 +23,19 @@ public partial class Game {
             "the guest lifting the lantern with its three firebugs");
         await Until(() => Lanterns.InHand(guest) is string held && Lanterns.Id(held) == Lanterns.Id(empty)
             && Hosted.Me.LanternInHand == 0, "only the guest taking their lantern in hand");
+        Give(guest, "steel_pick");
+        foreach (var cell in guest.Backpack.Layout) if (cell.Hotbar == 9) cell.Hotbar = 0;
+        guest.HotbarSlots[8] = "steel_pick";
         Signal("lantern-held");
+        await Until(() => view.OtherAnimation(guest.Id) == ActorAction.PickStrike, "the host seeing the guest's pick swing");
+        var rig = view.RigOf(guest.Id)!;
+        do {
+            Require(rig.Lanterns!.Hand.Light.IsVisibleInTree(), "the guest's hand lantern must stay lit through the pick swing in the host's window");
+            var grip = rig.Lanterns.Hand.Node.Transform * (Vector3.Up * LanternShape.GripHeight);
+            Require(grip.DistanceTo(rig.Fist(left: true)) < .001f, "the remote lantern must remain attached to the guest's final fist");
+            await Frames();
+        } while (view.OtherAnimation(guest.Id) == ActorAction.PickStrike);
+        Signal("lantern-swing-seen");
         await Until(() => guest.LanternInHand == 0, "the guest stowing their lantern");
     }
 
@@ -53,6 +65,10 @@ public partial class Game {
         await DoubleClick(BagCellOf(carried));
         await Until(() => Lanterns.InHand(world.Me) == carried, "the guest seeing their lantern in hand");
         await Signaled("lantern-held");
+        await Until(() => world.Backpack["steel_pick"] > 0 && world.HotbarItem(8) == "steel_pick", "the guest receiving their pick on the ninth slot");
+        await KeyStroke(Key.Key9);
+        await KeyStroke(Key.Space);
+        await Signaled("lantern-swing-seen");
         await KeyStroke(Key.Tab);
         await DoubleClick(BagCellOf(carried));
         await Until(() => world.Me.LanternInHand == 0, "the guest seeing their lantern stowed");

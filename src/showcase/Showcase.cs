@@ -104,10 +104,12 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         var lantern = world.Lanterns.NewEmpty();
         world.Lanterns.FillForReview(lantern, Lanterns.Capacity);
         world.S.Backpack.Add(lantern);
-        world.Lanterns.ToggleInHand(Lanterns.Id(lantern.Key));
+        if (!Launch.Has("--unlit")) world.Lanterns.ToggleInHand(Lanterns.Id(lantern.Key));
         var stone = world.Things.Single(CaveBlockage.Is);
         stone.Remaining = (int)Launch.Number("--blockage-remaining", 100);
-        world.Player = stone.Pos + ValleyCaves.FarSideBack * 1.5f;
+        if (stone.Remaining == 0) stone.Progress = world.Time - CaveBlockage.CollapseSeconds;
+        world.Player = ValleyCaves.Ground(ValleyCaves.FarSide) + ValleyCaves.FarSideBack * (CaveBlockage.SkeletonAlong + 1.4f)
+            - ValleyCaves.FarSideBack.Orthogonal() * .6f;
         world.Me.CaveFloor = CaveBlockage.At.Y;
         world.Me.Selected = "steel_pick";
         world.SetHotbar(0, "steel_pick");

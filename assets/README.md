@@ -55,7 +55,7 @@ Models are assembled from code-built or baked Godot meshes.
   faces while the game loads: floors, walls and the rock just inside X1.
   `assets/environment/cave/cave_rock.gdshader` lays the cave rock scan on every face, floors too, with its bumps and parallax.
 - `src/world/environments/caves/display/CaveBlockageProp.cs` — separate stones across the far exit, falling from the upper face as mined,
-  with the grounded supporting boulders rolling to the sides at the end, using the shared stone mesh and scan.
+  with the supporting boulders toppling and rolling in different directions at the end, using the shared stone mesh and scan.
 - `src/world/environments/caves/display/CaveFindModels.cs` — the pile and its crumpled page, the diary, the half burned page, and the lost
   pickaxe and torch.
 - `src/world/environments/terrain/plants/trees/display/TreePlantingShape.cs` — the dig outline, the Pirate Kit hole scaled to fit the outline, and the planted nub.

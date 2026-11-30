@@ -14,8 +14,7 @@ namespace ChopChopMeow;
 internal sealed partial class CaveView : Node3D {
     /// <summary>Metres from X1 within which the rock is drawn for someone standing outside.</summary>
     private const float SeenFromOutside = 14;
-    /// <summary>Strength of the daylight entering the far mouth at noon.</summary>
-    private const float FarDaylightEnergy = 5;
+    internal const float EntranceLightViewReach = 64;
     private static readonly StringName Viewer = "viewer";
     private static readonly ShaderMaterial Rock = MakeRock();
     private static readonly StandardMaterial3D Shade = new();
@@ -25,7 +24,7 @@ internal sealed partial class CaveView : Node3D {
     private Stopwatch? clock;
     private bool below;
     private int triangles;
-    private SpotLight3D farDaylight = null!;
+    private CaveMouthLight entranceDaylight = null!, farDaylight = null!;
 
     private static ShaderMaterial MakeRock() {
         var rock = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/environment/cave/cave_rock.gdshader") };
@@ -40,17 +39,10 @@ internal sealed partial class CaveView : Node3D {
         Remains(CaveRemains.CurledSkeleton, ValleyCaves.Diary, ValleyCaves.DiaryBack, .35f, -.3f, .6f);
         Remains(CaveRemains.Bones, ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0], .25f, .2f, .4f);
         Remains(CaveRemains.Skull, ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1], .2f, -.2f, .15f);
-        Remains(CaveRemains.Skeleton, ValleyCaves.FarSide, ValleyCaves.FarSideBack, .9f, .3f, .8f);
-        var mouth = BadlandsTerrain.Mouth - BadlandsTerrain.Inward * 1.2f;
-        farDaylight = new SpotLight3D {
-            Position = new Vector3(mouth.X, 1.65f, mouth.Y),
-            Basis = Basis.LookingAt(new Vector3(BadlandsTerrain.Inward.X, -.27f, BadlandsTerrain.Inward.Y), Vector3.Up),
-            SpotRange = 7,
-            SpotAngle = 42,
-            ShadowEnabled = true,
-            Visible = false,
-        };
-        AddChild(farDaylight);
+        Remains(CaveRemains.Skeleton, ValleyCaves.FarSide, ValleyCaves.FarSideBack, CaveBlockage.SkeletonAlong, .3f, .8f);
+        entranceDaylight = new CaveMouthLight(ValleyCaves.Entrance, ValleyCaves.Inward, false);
+        farDaylight = new CaveMouthLight(BadlandsTerrain.Mouth, ValleyCaves.FarSideBack, true);
+        AddChild(entranceDaylight); AddChild(farDaylight);
         var map = ValleyCaves.Map;
         var squares = CaveMesher.Squares(map);
         clock = Stopwatch.StartNew();
@@ -85,6 +77,7 @@ internal sealed partial class CaveView : Node3D {
 
     private void Remains(CaveRemains remains, Vector3 end, Vector2 back, float along, float aside, float reach) {
         var model = CaveRemainsModel.Build(remains);
+        CaveMouthLight.Receive(model);
         model.Position = ValleyCaves.OnFloor(end, back, along, aside, reach);
         model.Rotation = new Vector3(0, Mathf.Atan2(back.X, back.Y), 0);
         AddChild(model);
@@ -106,6 +99,7 @@ internal sealed partial class CaveView : Node3D {
         var shown = new MeshInstance3D {
             Mesh = mesh,
             MaterialOverride = Rock,
+            Layers = 1 | CaveMouthLight.Layer,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Visible = below || nearMouth,
         };
@@ -114,6 +108,7 @@ internal sealed partial class CaveView : Node3D {
         var shade = new MeshInstance3D {
             Mesh = mesh,
             MaterialOverride = Shade,
+            Layers = 1 | CaveMouthLight.Layer,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly,
             Visible = shown.Visible,
         };
@@ -123,13 +118,20 @@ internal sealed partial class CaveView : Node3D {
         pieces.Add((shade, nearMouth));
     }
 
-    /// <summary>Daylight spills down the final passage after the stone across it has settled.</summary>
-    public void Daylight(bool underground, Vector2 viewer, float amount, Color color) {
-        bool nearby = underground && amount > .002f && viewer.DistanceSquaredTo(BadlandsTerrain.Mouth) < 147;
-        farDaylight.Visible = nearby;
-        if (!nearby) return;
-        farDaylight.LightEnergy = amount * FarDaylightEnergy;
-        farDaylight.LightColor = color;
+    internal bool EntranceDaylight => entranceDaylight.Lit;
+
+    /// <summary>Lights only the passage near each mouth, with shafts cut by the actual rock shadows.</summary>
+    public bool Daylight(bool underground, Vector2 viewer, float amount, Color color, int remaining, float collapseAge, bool farInView) {
+        float entranceDistance = viewer.DistanceTo(ValleyCaves.Entrance);
+        bool entrance = entranceDistance < EntranceLightViewReach;
+        float entranceFade = Math.Clamp((EntranceLightViewReach - entranceDistance) / 12, 0, 1);
+        float farDistance = viewer.DistanceTo(BadlandsTerrain.Mouth);
+        bool far = farInView && farDistance < EntranceLightViewReach;
+        float farFade = Math.Clamp((EntranceLightViewReach - farDistance) / 12, 0, 1);
+        entranceDaylight.Show(entrance ? amount * entranceFade : 0, 1, 1, color, underground);
+        farDaylight.Show(far ? amount * farFade : 0, CaveDaylight.FarOpening(remaining),
+            CaveDaylight.FarFill(remaining, collapseAge, CaveBlockage.CollapseSeconds), color, underground);
+        return entranceDaylight.Lit || farDaylight.Lit;
     }
 
     /// <summary>

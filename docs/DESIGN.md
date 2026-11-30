@@ -261,6 +261,7 @@ UI and input:
 | `src/actors/enemies/eagle/EagleEncounter.cs` | The eagle's boundary, queue, flight and fatal drop |
 | `src/actors/enemies/eagle/display/EagleModel.cs`, `src/actors/enemies/eagle/display/EagleView.cs` | The eagle's wings and talons, the player's poses and the fade during flight |
 | `src/world/environments/caves/CaveBlockage.cs`, `src/world/environments/caves/display/CaveBlockageProp.cs` | The far exit's stone deposit and its falling rocks |
+| `src/world/environments/caves/model/CaveDaylight.cs`, `src/world/environments/caves/display/CaveMouthLight.cs` | Sunlight entering the valley and Badlands cave mouths and the light it scatters inside |
 | `src/showcase/EagleWalk.cs` | The walk from the Badlands entrance to the eagle for a recording |
 | `src/world/environments/badlands/display/BadlandsView.cs`, `src/world/environments/badlands/display/BadlandsMesh.cs`, `src/world/environments/badlands/display/BadlandsPlants.cs`, `src/world/environments/badlands/display/BadlandsPortal.cs` | Chunked Badlands rock and ground, shared valley grasses and textured foliage, and the far cave arch |
 | `src/world/environments/caves/ValleyCaves.cs` | The caves' passages and places in valley coordinates, from the hand-drawn map: X1, the campfire room, the skeleton's end, the dead ends, the blocked exit and each den's crawl |
@@ -1151,7 +1152,7 @@ The wooden foot blocks direct light beneath a placed lantern.
 With one tenth of a full lantern's light per bug, ten bugs give 120% of torch energy.
 The green light has no part in wolf behavior.
 
-A double click takes it in hand. Work requiring the hand hangs it temporarily on the belt, still lit.
+A double click takes it in hand. An equipped lantern follows the left hand through tool swings, the same as a torch. Carrying a barrel or bottle frees the hand by moving the lantern to the belt.
 Hotbar slots 1–6 hang their lanterns from the belt, slot 7 from the backpack, and slots 8 and 9 from the shoulders.
 All light regardless of the selected slot when they contain firebugs. Held and worn lanterns swing about their grips.
 The same lantern shows only once if it is both bound and held in hand.
@@ -2290,9 +2291,10 @@ The page shows only to a player who has not taken it, so their click takes the p
 after.
 A step into X1's mouth from the valley takes a player underground and a step back out brings them up (`Caves.Enter`,
 `Caves.Move`).
-The far exit holds a stone deposit (`CaveBlockage`) with 100 stone, using ordinary pickaxe gathering.
+Beyond the skeleton, the far exit holds a stone deposit (`CaveBlockage`) with 100 stone, using ordinary pickaxe gathering.
 Its remaining stone is shared and saved. Its final mining time is kept in `Thing.Progress`, so the exit remains
-closed for the final collapse. `CaveBlockageProp` drops upper pieces progressively, then rolls the supporting boulders onto the passage's edges.
+closed for the final collapse. The upper pieces break loose as the deposit is mined. The supporting rocks topple and roll clear in different directions on the final blow.
+During the day, the valley mouth lights the first stretch of its tunnel. At the far exit, shafts of daylight appear through the gaps from 30 stone remaining. When the deposit collapses, they give way to daylight across the surrounding cavern. Both mouths go dark at night.
 What lies in the caves is a thing with a floor height too (`Thing.CaveFloor`): the finds, and the recovery box of a
 player who died there.
 
@@ -2329,9 +2331,8 @@ valley's ground, so the terrain draws the cliff and only the hole shows, with a 
 The hole starts just behind the face all along it (`cave_face`, square to the face, which leans across the way in).
 In front of it the ground is let down to the valley's level in a narrow worn way (`ValleyCaves.MouthWay`), so the
 ground runs level into the hole, and the cave's floor lies just under it across the first metre in.
-Behind the mouth an unlit black box set into the mountain, open toward the hole and pushed back behind the face
-(`WorldView.BuildCaveMouthDark`), ends every look through the hole that passes the cave's own rock, so the opening is
-dark inside and no ground or sky shows through it.
+Daylight reaches the cave floor and walls just inside the valley entrance, including when seen from outside.
+An unlit black box behind the cave rock (`WorldView.BuildCaveMouthDark`) hides distant ground and sky seen through gaps.
 The valley's camera never turns and draws in parallel lines, so the mouth is seen from one way only: only from that
 way is it free of gaps.
 The rock's shader (`cave_rock.gdshader`) lays the cave rock scan on each face along the axis it faces most, and

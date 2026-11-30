@@ -211,8 +211,9 @@ public sealed class Caves(World world) {
         if (from.DistanceSquaredTo(middle) > 49 && to.DistanceSquaredTo(middle) > 49 || !ExitBlocked) return false;
         var back = ValleyCaves.FarSideBack;
         float before = (from - middle).Dot(back), after = (to - middle).Dot(back);
-        return before >= 0 && after < before && after < CaveMap.BodyRadius
-            || before < 0 && after > before && after > -CaveMap.BodyRadius;
+        float edge = CaveBlockage.HalfDepth + CaveMap.BodyRadius;
+        return before >= 0 && after < before && after < edge
+            || before < 0 && after > before && after > -edge;
     }
 
     /// <summary>Turns the acting player underground.</summary>

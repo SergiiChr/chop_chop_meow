@@ -81,7 +81,8 @@ public partial class WorldView : Node3D {
     private FirstPersonSky? previewSky;
     private Node3D scene = null!, valleyGround = null!;
     private BadlandsView badlands = null!;
-    private bool badlandsShown, farDaylightShown;
+    private bool badlandsShown, caveDaylightShown, caveFogShown;
+    public bool EntranceDaylight => caves.EntranceDaylight;
     /// <summary>The players' figures, which stay in view when the valley is hidden for someone in the caves.</summary>
     private Node3D people = null!;
     /// <summary>The placement preview, which shows over the cave floor as it does over the valley's ground.</summary>
@@ -251,6 +252,10 @@ public partial class WorldView : Node3D {
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             Sky = overheadSky,
             AmbientLightEnergy = DayAmbientEnergy,
+            VolumetricFogDensity = 0,
+            VolumetricFogAmbientInject = 0,
+            VolumetricFogLength = 85,
+            VolumetricFogDetailSpread = 1,
             // Light bounced from what is on screen, such as firelight off the ground onto nearby walls.
             SsilEnabled = true,
             // Contact shade under and between things; it darkens the sun's light too, since the sun is most of the light.
@@ -303,6 +308,7 @@ public partial class WorldView : Node3D {
         };
         camera.AddChild(fogCover);
         warmStage = new Node3D();
+        CaveMouthLight.Warm(warmStage);
         valleyGround = new Node3D(); scene.AddChild(valleyGround);
         BuildGround(valleyGround, warmStage);
         badlands = new BadlandsView { Visible = false }; scene.AddChild(badlands);
@@ -316,7 +322,7 @@ public partial class WorldView : Node3D {
         BuildGhosts();
         for (int i = 0; i < World.Carts; i++) idleCarts.Push(NewCart());
         playerShirt = Shirts[0];
-        playerRig = MakePlayerRig();
+        playerRig = MakePlayerRig(playerShirt, true);
         eagleView = new EagleView(scene, this, warmStage);
         playerRing = Torus(scene, .9f, 1, Vector3.Zero, Flat(new Color(.95f, .88f, .57f, .6f)));
         playerRing.Scale = new Vector3(.42f, 1, .42f);
@@ -335,9 +341,10 @@ public partial class WorldView : Node3D {
 
     private EagleView eagleView = null!;
 
-    private ActorRig MakePlayerRig() {
-        var rig = new ActorRig(ActorSkin.Player, playerShirt);
-        FirstPersonCamera.SetHeadLayer(rig.Head);
+    private ActorRig MakePlayerRig(string shirt, bool local) {
+        var rig = new ActorRig(ActorSkin.Player, shirt);
+        if (local) FirstPersonCamera.SetHeadLayer(rig.Head);
+        CaveMouthLight.Receive(rig.Root);
         people.AddChild(rig.Root);
         return rig;
     }
@@ -583,6 +590,11 @@ public partial class WorldView : Node3D {
         return RayBox(into * origin, into.Basis * direction, BoatProp.PickBox, out distance);
     }
 
+    private static bool RayBlockage(Vector3 origin, Vector3 direction, CaveBlockageProp blockage, out float distance) {
+        var into = blockage.Body.GlobalTransform.AffineInverse();
+        return RayBox(into * origin, into.Basis * direction, CaveBlockageProp.PickBox, out distance);
+    }
+
     private bool RayFarm(Vector3 origin, Vector3 direction, Thing farm, out float distance) {
         origin -= To3(farm.Pos);
         RayBox(origin, direction, Farms.HalfSize, .16f, out distance);
@@ -679,6 +691,7 @@ public partial class WorldView : Node3D {
                     ? RayPump(origin, direction, drawn, pump.Pump, out d)
                     : t.Kind == ThingKind.Pier ? RayPier(origin, direction, drawn, out d)
                     : PropOf(drawn.Id) is BoatProp boat ? RayBoat(origin, direction, boat, out d)
+                    : PropOf(drawn.Id) is CaveBlockageProp blockage ? RayBlockage(origin, direction, blockage, out d)
                     : RayHits(origin - Vector3.Up * (t.CaveFloor ?? 0), direction, World.Diary.At(t), hits, out d);
             if (hit && d < nearest) { nearest = d; best = t; }
         }
@@ -783,6 +796,8 @@ public partial class WorldView : Node3D {
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
         SyncInsideDoorPOV();
+        playerRig.Lanterns?.FollowHand(playerRig, player);
+        foreach (var other in others.Values) other.Rig.Lanterns?.FollowHand(other.Rig, other.State);
         worldReplaced = false;
         UpdateCounterHits(dt);
         UpdateEffects(dt);
@@ -861,7 +876,7 @@ public partial class WorldView : Node3D {
             if (forge.GlassBlower != 0) blowing[forge.GlassBlower] = forge;
         if (ShirtOf(World.Me) != playerShirt) {
             playerShirt = ShirtOf(World.Me); playerRig.Root.QueueFree();
-            playerRig = MakePlayerRig();
+            playerRig = MakePlayerRig(playerShirt, true);
         }
         bool moving = World.Player.DistanceSquaredTo(player.Position) > .000001f;
         ActorAction action = ActorAnimation.PlayerAction(GatheringTarget?.Kind, Gathering, moving, World.S.Backpack, World.Me.Sprinting, World.CraftRate > 0, Fitting(GatheringTarget));
@@ -1068,8 +1083,8 @@ public partial class WorldView : Node3D {
             if (p == me) continue;
             if (!others.TryGetValue(p.Id, out var other) || other.Shirt != ShirtOf(p)) {
                 other?.Rig.Root.QueueFree();
-                other = others[p.Id] = new Avatar(new ActorRig(ActorSkin.Player, ShirtOf(p)), ShirtOf(p));
-                other.State.Position = p.Pos; people.AddChild(other.Rig.Root);
+                other = others[p.Id] = new Avatar(MakePlayerRig(ShirtOf(p), false), ShirtOf(p));
+                other.State.Position = p.Pos;
             }
             var state = other.State;
             bool moving = p.Pos.DistanceSquaredTo(state.Position) > .000001f;
@@ -1170,8 +1185,9 @@ public partial class WorldView : Node3D {
                 string? vessel = Carries(state) && Water.IsBottle(who.Selected) && who.Backpack[who.Selected] > 0 ? Vessels.LookOf(World.Data, who.Backpack, who.Selected) : null;
                 bool barrel = HugsBarrel(state.Action, who.Backpack);
                 holdLantern = equipped != null && who.Health > 0 && who.Sheltered == 0 && !torch && !barrel && vessel == null
-                    && door == null && pull.PullL <= 0 && Carries(state);
-                if (holdLantern) pose = pose with { RaiseL = 30, OutL = 18, ElbowL = 60 };
+                    && door == null && pull.PullL <= 0;
+                if (holdLantern && state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run)
+                    pose = pose with { RaiseL = 30, OutL = 18, ElbowL = 60 };
                 // Under a low ceiling the figure bends or crawls, and nothing is carried in a hand that is on the floor.
                 float flinch = 1 - Mathf.SmoothStep(.035f, .29f, who.CaveBurnAge);
                 if (gait.Low) pose = gait.Pose(pose, torch, holdLantern, flinch, CaveDenView.Punch(who.CaveHunt));
@@ -1502,6 +1518,7 @@ public partial class WorldView : Node3D {
         if (prop != null) prop.Root.QueueFree();
         prop = WorldModels.Build(t);
         // What lies in the caves stays in view when the valley is hidden.
+        if (t.CaveFloor != null) CaveMouthLight.Receive(prop.Root);
         (t.CaveFloor != null ? caves : scene).AddChild(prop.Root);
         props[t.Id] = prop;
         prop.Root.Position = RestsAt(t);
@@ -2504,14 +2521,40 @@ public partial class WorldView : Node3D {
             if (!steppe) badlands.Watch(default, default, false);
         }
         if (steppe) badlands.Watch(To3(World.Player, World.WalkingHeight(World.Player)), camera.GlobalBasis.Z, true);
-        bool nearFar = belowShown && World.Player.DistanceSquaredTo(BadlandsTerrain.Mouth) < 147;
-        if (nearFar && !World.Caves.ExitBlocked) {
-            caves.Daylight(true, World.Player, World.MoonUpAt(World.Time) ? 0 : Math.Clamp(sun.LightEnergy / DaySun, 0, 1), sun.LightColor);
-            farDaylightShown = true;
-        } else if (farDaylightShown) {
-            caves.Daylight(false, default, 0, default);
-            farDaylightShown = false;
+        float reach = CaveView.EntranceLightViewReach;
+        bool farInView = belowShown && MouthLightInView(BadlandsTerrain.Mouth, ValleyCaves.FarSideBack);
+        bool entranceInView = belowShown && MouthLightInView(ValleyCaves.Entrance, ValleyCaves.Inward);
+        bool nearFar = farInView && World.Player.DistanceSquaredTo(BadlandsTerrain.Mouth) < reach * reach;
+        float entranceReach = CaveView.EntranceLightViewReach;
+        bool nearEntrance = (!belowShown || entranceInView) && World.Player.DistanceSquaredTo(ValleyCaves.Entrance) < entranceReach * entranceReach;
+        bool daylight = false;
+        if (nearFar || nearEntrance) {
+            int remaining = 0;
+            float age = CaveBlockage.CollapseSeconds;
+            if (nearFar)
+                foreach (var stone in World.ThingsOf(ThingKind.Stone))
+                    if (CaveBlockage.Is(stone)) { remaining = stone.Remaining; age = World.Time - stone.Progress; break; }
+            daylight = caves.Daylight(belowShown, World.Player, CaveDaylight.Sunlight(World.DayPhase, World.Data.Sunset), sun.LightColor, remaining, age, nearFar);
+        } else if (caveDaylightShown) caves.Daylight(false, World.Player, 0, default, CaveDaylight.OpeningThreshold, 0, false);
+        caveDaylightShown = daylight;
+        bool fog = Warming || belowShown && daylight && (farInView || entranceInView);
+        if (fog != caveFogShown) {
+            caveFogShown = fog;
+            environment.VolumetricFogEnabled = fog;
         }
+    }
+
+    /// <summary>Whether any of a mouth's lit passage remains on screen, including a margin at the viewport edge.</summary>
+    private bool MouthLightInView(Vector2 mouth, Vector2 inward) {
+        if (World.Player.DistanceSquaredTo(mouth) > CaveView.EntranceLightViewReach * CaveView.EntranceLightViewReach) return false;
+        var side = inward.Orthogonal();
+        Vector2 low = Vector2.Inf, high = -Vector2.Inf;
+        for (int i = 0; i < 8; i++) {
+            var ground = mouth + inward * ((i & 1) == 0 ? -2 : 12) + side * ((i & 2) == 0 ? -3 : 3);
+            var screen = camera.UnprojectPosition(To3(ground, (i & 4) == 0 ? 0 : 3));
+            low = low.Min(screen); high = high.Max(screen);
+        }
+        return new Rect2(low, high - low).Intersects(GetViewport().GetVisibleRect().Grow(80));
     }
 
     // ---------- 2D overlay: names, progress and forge heat ----------
