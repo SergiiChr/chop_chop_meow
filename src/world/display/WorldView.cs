@@ -1185,7 +1185,7 @@ public partial class WorldView : Node3D {
                 string? vessel = Carries(state) && Water.IsBottle(who.Selected) && who.Backpack[who.Selected] > 0 ? Vessels.LookOf(World.Data, who.Backpack, who.Selected) : null;
                 bool barrel = HugsBarrel(state.Action, who.Backpack);
                 holdLantern = equipped != null && who.Health > 0 && who.Sheltered == 0 && !torch && !barrel && vessel == null
-                    && door == null && pull.PullL <= 0;
+                    && door == null && pull.PullL <= 0 && (Carries(state) || UsesTool(state.Action, who, tool));
                 if (holdLantern && state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run)
                     pose = pose with { RaiseL = 30, OutL = 18, ElbowL = 60 };
                 // Under a low ceiling the figure bends or crawls, and nothing is carried in a hand that is on the floor.
@@ -1197,7 +1197,14 @@ public partial class WorldView : Node3D {
         }
         // A wolf that has a player in its jaws drags them along the floor, alive or dead.
         if (CaveDenView.Dragged(who.CaveHunt)) CaveDenView.Drag(rig, who.CaveHunt!, To3(state.Position, state.Ground), who.TorchLit);
-        rig.Lanterns?.Sync(World, who, equipped, holdLantern ? rig.Fist(left: true) : null, ActorRig.TorchLightEnergy(night), state);
+        rig.Lanterns?.Sync(World, who, equipped, holdLantern, ActorRig.TorchLightEnergy(night), state);
+    }
+
+    private bool UsesTool(ActorAction action, PlayerState who, string? tool) {
+        if (tool != null || action is ActorAction.Pump or ActorAction.PumpWater or ActorAction.Glassblow) return true;
+        if (action != ActorAction.Craft) return false;
+        string? recipe = who.Making != "" ? who.Making : who.Crafting.Count > 0 ? who.Crafting[0].Recipe : null;
+        return recipe != null && World.Data.Recipes.TryGetValue(recipe, out var handCraft) && handCraft.Tool != "";
     }
 
     private static void Pose(ActorRig rig, ActorState state, string? tool, bool torch = false, DoorShown? door = null,

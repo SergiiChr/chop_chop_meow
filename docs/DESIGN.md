@@ -261,7 +261,7 @@ UI and input:
 | `src/actors/enemies/eagle/EagleEncounter.cs` | The eagle's boundary, queue, flight and fatal drop |
 | `src/actors/enemies/eagle/display/EagleModel.cs`, `src/actors/enemies/eagle/display/EagleView.cs` | The eagle's wings and talons, the player's poses and the fade during flight |
 | `src/world/environments/caves/CaveBlockage.cs`, `src/world/environments/caves/display/CaveBlockageProp.cs` | The far exit's stone deposit and its falling rocks |
-| `src/world/environments/caves/model/CaveDaylight.cs`, `src/world/environments/caves/display/CaveMouthLight.cs` | Sunlight entering the valley and Badlands cave mouths and the light it scatters inside |
+| `src/world/environments/caves/model/CaveDaylight.cs`, `src/world/environments/caves/display/CaveMouthLight.cs`, `src/world/environments/caves/display/CaveSunshaft.cs` | Sunlight entering the valley and Badlands cave mouths and the light it scatters inside |
 | `src/showcase/EagleWalk.cs` | The walk from the Badlands entrance to the eagle for a recording |
 | `src/world/environments/badlands/display/BadlandsView.cs`, `src/world/environments/badlands/display/BadlandsMesh.cs`, `src/world/environments/badlands/display/BadlandsPlants.cs`, `src/world/environments/badlands/display/BadlandsPortal.cs` | Chunked Badlands rock and ground, shared valley grasses and textured foliage, and the far cave arch |
 | `src/world/environments/caves/ValleyCaves.cs` | The caves' passages and places in valley coordinates, from the hand-drawn map: X1, the campfire room, the skeleton's end, the dead ends, the blocked exit and each den's crawl |
@@ -1152,7 +1152,7 @@ The wooden foot blocks direct light beneath a placed lantern.
 With one tenth of a full lantern's light per bug, ten bugs give 120% of torch energy.
 The green light has no part in wolf behavior.
 
-A double click takes it in hand. An equipped lantern follows the left hand through tool swings, the same as a torch. Carrying a barrel or bottle frees the hand by moving the lantern to the belt.
+A double click takes it in hand. An equipped lantern follows the left hand through tool swings, the same as a torch. The lantern moves to the belt for bare-handed work such as twisting rope, and when carrying a barrel or bottle.
 Hotbar slots 1–6 hang their lanterns from the belt, slot 7 from the backpack, and slots 8 and 9 from the shoulders.
 All light regardless of the selected slot when they contain firebugs. Held and worn lanterns swing about their grips.
 The same lantern shows only once if it is both bound and held in hand.

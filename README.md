@@ -1529,7 +1529,7 @@ Where a station shows several lanterns in one slot, the green number is for the 
 
 Double-click a lantern to take it in hand and put out any lit torch.
 Double-click it again to stow it.
-You can still select tools. The lantern stays lit in your left hand as you swing a pickaxe or use another tool. When you carry a barrel or bottle, it hangs from your belt.
+You can still select tools. The lantern stays lit in your left hand as you swing a pickaxe or use another tool. It hangs from your belt when you gather by hand, twist rope or carry a barrel or bottle.
 Hotbar lanterns light the way even when they are not selected.
 Slots 1–6 hang from your belt, slot 7 from your backpack, and slots 8 and 9 from your shoulders.
 Held and worn lanterns are the same size and swing more as you run.

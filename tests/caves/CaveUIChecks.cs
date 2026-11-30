@@ -45,7 +45,7 @@ public partial class Game {
             await Until(() => world.Caves.Underground && world.Find(stone.Id) != null, "the player beside the blocked exit", 5);
             var face = view.Screen(stone.Pos, stone.CaveFloor!.Value + 1);
             Require(view.Pick(face)?.Id == stone.Id, "the stones blocking the far exit must be selectable at their visible face");
-            await Click(face);
+            await ClickOn(world.Find(stone.Id)!);
             await Until(() => ShowsResourceStock("stone", "100"), "the stone deposit's remaining stock", 5);
             Require(HasLabel(panel, "Workers do not go underground."),
                 "the deposit must explain why no worker can be assigned");
