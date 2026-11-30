@@ -1144,6 +1144,8 @@ A tile goes on any dry open ground within 5 tiles of you, also under your feet a
 there; a building or yard goes up over tiles and leaves them under it.
 It does not go on a tile where a tree, boulder, ore deposit, berry bush, nettle or leaf spot stands, picked clean or not.
 It clears a stump or plain bush away.
+Gravel paths can cross the mainland beach and the sand island. Take up the tile before digging its sand.
+The tide refills stripped sand beneath a path just as it does on open sand.
 Nothing grows through gravel.
 A click on a path does what a click on open ground does.
 Take tiles up with the remove selector, which gives the 4 gravel back ([Taking buildings down](#taking-buildings-down)).
@@ -1340,7 +1342,6 @@ When the rower steps off alongside a free berth, the boat stays where they tied 
 
 A small sand island lies out past the middle of the mainland beach. Row out until it appears, land on the sand
 and board the same boat for the return. A shovel gathers 10 sand from each dry square, as on the mainland.
-Gravel paths follow the slope of the island.
 The tide refills squares it covers on the island's low shelf. Squares above the high-tide line stay stripped.
 
 ## Wolves and night

@@ -86,12 +86,7 @@ internal static class SandIslandView {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/environment/lake/sand_island.gdshader") };
         material.SetShaderParameter("sand_albedo", ShorelineAppearance.Map(sand, "albedo"));
         material.SetShaderParameter("sand_normal", ShorelineAppearance.Map(sand, "normal"));
-        material.SetShaderParameter("gravel", gravel);
-        material.SetShaderParameter("gravel_scan_albedo", ModelKit.ScanMap(Scan.Gravel, "albedo"));
-        material.SetShaderParameter("gravel_scan_normal", ModelKit.ScanMap(Scan.Gravel, "bump"));
-        material.SetShaderParameter("gravel_scan_height", ModelKit.ScanMap(Scan.Gravel, "height"));
-        material.SetShaderParameter("gravel_scan_tile", ModelKit.ScanTile);
-        material.SetShaderParameter("scan_relief", ModelKit.ScanRelief);
+        GravelPathView.SetMaterial(material, gravel);
         warm.AddChild(new MeshInstance3D { Mesh = new PlaneMesh(), MaterialOverride = material });
         var node = new MeshInstance3D { Name = "SandIsland", Mesh = surface.Commit(), Visible = false, MaterialOverride = material };
         parent.AddChild(node);

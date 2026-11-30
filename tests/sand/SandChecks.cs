@@ -9,6 +9,7 @@ public static class SandChecks {
     public static void Run(GameData data) {
         Test(CheckStandingAcrossTheIslandSlopePlacesTheBootsAtDifferentHeights, data);
         Test(CheckShovelDigsTenSandFromOneSquare, data);
+        Test(CheckSandUnderAGravelPathCanBeDugAfterRemoval, data);
         Test(CheckIslandSandCanBeDugSavedAndDugAgainAfterHighTide, data);
         Test(CheckSandStaysStrippedUntilTheNextHighTideEvenAcrossASave, data);
         Test(CheckTideCountdownAlternatesAtTheMoonExtremes, data);
@@ -52,6 +53,37 @@ public static class SandChecks {
         Require(!world.Holes.Begin(SandSquare, 3), "a stripped square should give no more sand");
         Require(message == "No more sand left.", $"a stripped square should say there is no sand left, not: {message}");
         Require(world.Holes.Begin(SandSquare + Vector2.Left, 4), "digging one square should leave its neighbour intact");
+    }
+
+    /// <summary>On the mainland beach and the island shelf, taking up gravel exposes the sand the tide has left.</summary>
+    private static void CheckSandUnderAGravelPathCanBeDugAfterRemoval(GameData data) {
+        foreach (var tile in new Vector2I[] { new(166, 172), new(201, 198) }) {
+            var world = EmptyWorld(data);
+            EquipBeachShovel(world);
+            Give(world, "gravel", 4);
+            world.Player = tile + Vector2.Down;
+            RunUntil(world, 4 * data.DaySeconds);
+
+            world.Construction.Build(ThingKind.GravelPath, tile);
+            Require(world.GravelPaths.Laid(tile) && world.Backpack["gravel"] == 0, $"four gravel must lay a path on exposed sand at {tile}");
+            Require(!world.Holes.Begin(tile, 1) && world.Backpack["sand"] == 0, $"the shovel must stop at the gravel on {tile}");
+            Require(world.Construction.Remove(world.Construction.RemovalAt(null, tile)) && world.Backpack["gravel"] == 4,
+                $"the remove selector must return the gravel from {tile}");
+            DigSand(world, tile, 2);
+            Require(world.Backpack["sand"] == 10, $"taking up the path must expose ten sand at {tile}");
+
+            world.Construction.Build(ThingKind.GravelPath, tile);
+            Require(world.Construction.Remove(world.Construction.RemovalAt(null, tile)) && !world.Holes.Begin(tile, 3),
+                $"taking a path up from stripped sand must leave {tile} stripped");
+            world.Construction.Build(ThingKind.GravelPath, tile);
+            RunUntil(world, 8 * data.DaySeconds);
+            Require(world.GravelPaths.Laid(tile) && !world.Beach.Stripped(tile), $"high tide must refill the sand beneath the gravel at {tile}");
+            Require(world.Construction.Remove(world.Construction.RemovalAt(null, tile)) && !world.Holes.Begin(tile, 4),
+                $"the shovel must wait for the tide after taking up the path on flooded sand at {tile}");
+            RunUntil(world, 12 * data.DaySeconds);
+            DigSand(world, tile, 5);
+            Require(world.Backpack["sand"] == 20, $"the next low tide must expose ten more sand at {tile}");
+        }
     }
 
     private static void CheckIslandSandCanBeDugSavedAndDugAgainAfterHighTide(GameData data) {

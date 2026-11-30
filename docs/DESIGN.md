@@ -1535,7 +1535,8 @@ Data validation keeps `GravelSpeed` below `WolfChase`, so a walk on gravel never
 `GravelPathView` (`src/paths/display/GravelPathView.cs`) keeps a map of 8 texels a tile holding how far inside the
 gravel's edge each spot is, a half at the edge.
 It redraws only the tiles within two of one laid or taken up, when `Revision` moves.
-The valley floor and the raised sand island draw the same gravel photoscan where the map passes a half.
+The valley floor, the mainland beach and the raised sand island draw the same gravel photoscan where the map
+passes a half.
 Taller stones reach a little further. The plants' shader shrinks plants there to nothing.
 The scan is the models' `Scan.Gravel` at the same size, so the gravel heap, the plan's ghost (`GravelPathShape`) and the
 ground match.
@@ -1966,6 +1967,8 @@ The island comes into view as a boat approaches. The floating hull samples the w
 The island's low shelf exposes sand at low tide. Shovel work gives the mainland sand yield and writes to the same
 stripped sand square set. Tide checks compare the island ground height with the same sea height the coast view draws.
 A square that stays above high water does not refill. The shovel pointer and sand cut follow the raised island mesh.
+Gravel prevents digging on both beaches. Taking up a tile exposes any existing cut, and the tide can refill
+stripped sand under gravel.
 
 ### Farming
 
