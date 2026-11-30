@@ -74,15 +74,14 @@ internal sealed partial class CaveMouthLight : Node3D {
         gapLight = far ? new OmniLight3D[3] : [];
         landingLight = far ? new OmniLight3D[3] : [];
         for (int i = 0; i < shaftLights.Length; i++) {
-            var gap = CaveBlockage.At + CaveBlockage.Facing * (CaveBlockage.Gap(i) + Vector3.Back * (CaveBlockage.HalfDepth + .04f));
-            var ray = i switch {
-                0 => new Vector3(.28f, -.2f, -1),
-                1 => new Vector3(-.05f, -.85f, -1),
-                _ => new Vector3(-.13f, -.18f, -1),
+            var (gapIndex, ray, reach) = i switch {
+                0 => (0, new Vector3(.28f, -.2f, -1), 5.5f),
+                1 => (2, new Vector3(.25f, -.75f, -1), 4.5f),
+                _ => (1, new Vector3(-.95f, -.7f, -1), 3f),
             };
-            float reach = i switch { 0 => 5.5f, 1 => 4.5f, _ => 10 };
+            var gap = CaveBlockage.At + CaveBlockage.Facing * (CaveBlockage.Gap(gapIndex) + Vector3.Back * (CaveBlockage.HalfDepth + .04f));
             var direction = Basis * ray;
-            shafts[i] = new CaveSunshaft(gap, direction, new Transform3D(Basis, Position), .75f + Thing.Variation(12 + i, 13) * .6f, reach);
+            shafts[i] = new CaveSunshaft(gap, direction, new Transform3D(Basis, Position), .75f + Thing.Variation(12 + gapIndex, 13) * .6f, reach);
             AddChild(shafts[i]);
             shaftLights[i] = new SpotLight3D {
                 Position = shafts[i].Position,
