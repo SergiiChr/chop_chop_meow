@@ -72,8 +72,12 @@ internal sealed partial class BadlandsView : Node3D {
     internal static void Warm(Node3D warm) {
         warm.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = Vector2.One * .9f }, MaterialOverride = Stone });
         warm.AddChild(BadlandsPlants.Foliage(Tree3DShape.Bush, 0, true));
-        var grass = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true,
-            Mesh = BadlandsPlants.Grass, InstanceCount = 1 };
+        var grass = new MultiMesh {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = BadlandsPlants.Grass,
+            InstanceCount = 1
+        };
         grass.SetInstanceTransform(0, Transform3D.Identity);
         grass.SetInstanceColor(0, Colors.White);
         warm.AddChild(new MultiMeshInstance3D { Multimesh = grass, MaterialOverride = BadlandsPlants.GrassMaterial });
