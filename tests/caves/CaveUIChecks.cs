@@ -24,9 +24,9 @@ public partial class Game {
             WarpIntoCave(HostedMe, CaveBlockage.At + new Vector3(ValleyCaves.FarSideBack.X, 0,
                 ValleyCaves.FarSideBack.Y) * 1.3f, 0);
             await Until(() => world.Caves.Underground && world.Find(stone.Id) != null, "the player beside the blocked exit", 5);
-            Require(view.Pick(view.Screen(stone.Pos, 1.1f))?.Id == stone.Id,
-                "the stones blocking the far exit must be selectable at their visible face");
-            await Click(view.Screen(stone.Pos, 1.1f));
+            var face = view.Screen(stone.Pos, stone.CaveFloor!.Value + 1);
+            Require(view.Pick(face)?.Id == stone.Id, "the stones blocking the far exit must be selectable at their visible face");
+            await Click(face);
             await Until(() => ShowsResourceStock("stone", "100"), "the stone deposit's remaining stock", 5);
             Require(HasLabel(panel, "Workers do not go underground."),
                 "the deposit must explain why no worker can be assigned");

@@ -79,7 +79,7 @@ public partial class Sounds : Node {
         ["takedown_scream"] = -5,
         ["sting_groan"] = -9,
         ["wolf_hit"] = -5.5f,
-        ["eagle_scream"] = -4,
+        ["eagle_scream"] = 0,
         ["eagle_plop"] = -6,
         ["bucket_hit"] = -6,
         [GoalPopup.NewSound] = -3,
@@ -223,7 +223,12 @@ public partial class Sounds : Node {
     /// A howl carries across the valley, to where wolves stop hearing it.
     /// A wolf's growl as it breaks into its sprint carries twice as far as the wolf sees, so it plays at a quarter of its volume from where the sprint starts.
     /// </summary>
-    private float ReachOf(string name) => IsHowl(name) ? World.Data.HowlRadius : name == "wolf_growl_distance" ? 2 * World.Data.WolfSightRange : Reach;
+    private float ReachOf(string name) => name switch {
+        "wolf_howl" or "wolf_howl_group" => World.Data.HowlRadius,
+        "wolf_growl_distance" => 2 * World.Data.WolfSightRange,
+        "eagle_scream" => 40,
+        _ => Reach
+    };
     // A howl keeps its pitch, so it lasts exactly as long as the wolf holds its howl, and the mortar's, so its tap lands as the pestle comes down.
     // The goal popups' chimes keep theirs, since they are short tunes.
     private static bool KeepsPitch(string name) => IsHowl(name) || name is "grind_mortar" or GoalPopup.NewSound or GoalPopup.CompletedSound;

@@ -8,7 +8,8 @@ public enum EagleStage { None, Waiting, Startled, Swoop, Lift, Drop, Impact }
 /// <summary>The eagle takes players who venture seven metres onto the open steppe, one at a time.</summary>
 internal static class EagleEncounter {
     internal const float Reach = 7;
-    internal const float StartledSeconds = 1.6f, SwoopSeconds = 1.25f, LiftSeconds = 1.8f, DropSeconds = 1.65f, ImpactSeconds = .4f;
+    internal static readonly Vector2 Approach = new(-10, -6);
+    internal const float StartledSeconds = 1.6f, SwoopSeconds = .72f, LiftSeconds = 1.05f, DropSeconds = 2.2f, ImpactSeconds = .4f;
 
     /// <summary>Stops the step at the edge even while the window waits for the server to send the scream.</summary>
     internal static void StopAtBoundary(World world) {
@@ -43,7 +44,7 @@ internal static class EagleEncounter {
         } else if (next != null) {
             next.EagleStage = EagleStage.Startled;
             next.EagleTime = 0;
-            world.Play("eagle_scream", next.Pos);
+            world.Play("eagle_scream", next.Pos + Approach);
         }
     }
 

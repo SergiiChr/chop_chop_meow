@@ -1139,14 +1139,14 @@ A cave opens as a hole at the foot of the left cliff, near the valley's inland e
 Walk into its mouth to go in, and walk back out the same way.
 The far exit opens onto the Badlands, a rocky steppe with green bunchgrass, low shrubs and layered cliffs.
 You can turn back near the mouth. Seven metres out, a hawk scream stops you in your tracks.
-While you look around, an eagle swoops down, takes hold and lifts you away. The screen fades during the flight.
-The bird drops you beside the nearest cabin with room, or at the spawn point if no cabin is available.
+While you look around, an eagle dives, catches you in its talons and climbs away. The screen fades during the flight.
+The view returns high above the nearest cabin with room, or above the spawn point if no cabin is available. The bird lets go and you tumble to the ground.
 The fall kills you and leaves your belongings in the usual recovery box. The normal respawn countdown starts on impact.
 The eagle returns on each visit. If several players reach it together, they wait at the boundary and it takes them one at a time.
 
 After its stone deposit is cleared, you can walk through that mouth in either direction.
 The view goes dark for a moment as the valley gives way to the cave.
-Inside there is no daylight: only a torch, a lantern or the cave's campfire shows the rock, and only as far as its light reaches.
+Once the far exit is clear, daylight reaches a short way into that passage while the sun is up. Deeper inside, only a torch, a lantern or the cave's campfire lights the rock.
 
 You walk where the ceiling is high, bend over where it is low and crawl where it is lower still.
 Where you can stand you jog and sprint as you do outside.

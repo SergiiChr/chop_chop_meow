@@ -826,7 +826,7 @@ Seven metres from the Badlands mouth, `EagleEncounter` stops the player and queu
 The server advances one flight at a time, including a flight whose player disconnects.
 The scream and impact travel as reliable positional sounds. Each player sees the movements from their own camera.
 Only the carried player's view fades for the move to the doorstep of the nearest cabin with room, or the spawn point.
-Impact starts the ordinary death countdown and leaves the backpack in a recovery box.
+The eagle releases the player high above the landing site. The player tumbles, braces and hits the ground with a small blood splatter. Impact starts the ordinary death countdown and leaves the backpack in a recovery box.
 
 Death moves carried items to a recovery box and respawns the player after a 30-second timer in the free cabin nearest to where they fell, or at the clearing without one.
 Recovery boxes are never automation storage and disappear once empty.
