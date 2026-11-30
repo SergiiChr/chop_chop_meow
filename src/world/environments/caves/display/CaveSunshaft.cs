@@ -10,11 +10,11 @@ internal sealed partial class CaveSunshaft : MeshInstance3D {
     private readonly ShaderMaterial material = new() { Shader = Shader };
     internal readonly float Length;
 
-    internal CaveSunshaft(Vector3 gap, Vector3 direction, Transform3D mouth, float width) {
+    internal CaveSunshaft(Vector3 gap, Vector3 direction, Transform3D mouth, float width, float reach) {
         var start = gap;
         for (int i = 0; i < 12 && Rock(start) > -.12f; i++) start.Y -= .025f;
         direction = direction.Normalized();
-        for (float distance = .1f; distance <= 11; distance += .1f) {
+        for (float distance = .1f; distance <= reach; distance += .1f) {
             if (Rock(start + direction * distance) > -.16f) break;
             Length = distance;
         }

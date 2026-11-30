@@ -1146,7 +1146,7 @@ The eagle returns on each visit. If several players reach it together, they wait
 
 After its stone deposit is cleared, you can walk through that mouth in either direction.
 The view goes dark for a moment as the valley gives way to the cave.
-During the day, light enters from the valley and fades as you walk deeper into the tunnel. Beyond the entrances, only a torch, a lantern or the cave's campfire lights the rock.
+From the valley, the entrance looks darker than the cliff around it. During the day, you can still follow the light on the floor as you enter. It fades farther down the tunnel. Beyond the entrances, only a torch, a lantern or the cave's campfire lights the rock.
 
 You walk where the ceiling is high, bend over where it is low and crawl where it is lower still.
 Where you can stand you jog and sprint as you do outside.
@@ -1184,7 +1184,7 @@ Click what you find to walk over and take it:
 - a steel pickaxe by loose bones in one dead end, and a torch by a skull in another.
 
 Follow the passage past the skeleton to reach the stone deposit blocking the far exit. Select it to see how much of its 100 stone remains.
-Mine it with a pickaxe. Rocks break loose and roll in different directions. During the day, narrow beams start shining through the gaps when 30 stone remain. Once the last rocks fall, daylight fills the cavern around the exit.
+Mine it with a pickaxe. Rocks break loose and roll in different directions. During the day, the first narrow beam shines through when 30 stone remain. As you mine, more beams reach different parts of the cavern. When the last rocks fall, you can see the bright opening to the steppe and daylight spreads across the cavern floor.
 Everyone shares the deposit's progress, which is kept in the save. Workers cannot be assigned to it.
 
 Where you can stand upright you can build what stands alone: a chest, a campfire, a straw bed, either furnace, an anvil, a crafting bench, a tool station, a cooking table, a canning or packing station, and you can put down crates, barrels and lanterns.

@@ -253,6 +253,7 @@ public partial class WorldView : Node3D {
             Sky = overheadSky,
             AmbientLightEnergy = DayAmbientEnergy,
             VolumetricFogDensity = 0,
+            VolumetricFogTemporalReprojectionEnabled = false,
             VolumetricFogAmbientInject = 0,
             VolumetricFogLength = 85,
             VolumetricFogDetailSpread = 1,
@@ -2544,7 +2545,7 @@ public partial class WorldView : Node3D {
             daylight = caves.Daylight(belowShown, World.Player, CaveDaylight.Sunlight(World.DayPhase, World.Data.Sunset), sun.LightColor, remaining, age, nearFar);
         } else if (caveDaylightShown) caves.Daylight(false, World.Player, 0, default, CaveDaylight.OpeningThreshold, 0, false);
         caveDaylightShown = daylight;
-        bool fog = Warming || belowShown && daylight && (farInView || entranceInView);
+        bool fog = Warming || entranceInView && caves.EntranceDaylight;
         if (fog != caveFogShown) {
             caveFogShown = fog;
             environment.VolumetricFogEnabled = fog;

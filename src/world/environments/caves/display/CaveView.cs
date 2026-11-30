@@ -128,7 +128,9 @@ internal sealed partial class CaveView : Node3D {
         float farDistance = viewer.DistanceTo(BadlandsTerrain.Mouth);
         bool far = farInView && farDistance < EntranceLightViewReach;
         float farFade = Math.Clamp((EntranceLightViewReach - farDistance) / 12, 0, 1);
-        entranceDaylight.Show(entrance ? amount * entranceFade : 0, 1, 1, color, underground);
+        // From the valley, the sunlit cliff frames a shaded recess. Inside, eyes have adjusted to the passage.
+        float entranceLight = amount * entranceFade * (underground ? 1 : .012f);
+        entranceDaylight.Show(entrance ? entranceLight : 0, 1, 1, color, underground);
         farDaylight.Show(far ? amount * farFade : 0, CaveDaylight.FarOpening(remaining),
             CaveDaylight.FarFill(remaining, collapseAge, CaveBlockage.CollapseSeconds), color, underground);
         return entranceDaylight.Lit || farDaylight.Lit;

@@ -57,6 +57,7 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/world/environments/caves/display/CaveBlockageProp.cs` — separate stones across the far exit, falling from the upper face as mined,
   with the supporting boulders toppling and rolling in different directions at the end, using the shared stone mesh and scan.
 - `assets/environment/cave/sunshaft.gdshader` softens the beams through the gaps in the far cave deposit.
+  `exit_daylight.gdshader` shows the bright steppe through the outline of the cleared arch.
 - `src/world/environments/caves/display/CaveFindModels.cs` — the pile and its crumpled page, the diary, the half burned page, and the lost
   pickaxe and torch.
 - `src/world/environments/terrain/plants/trees/display/TreePlantingShape.cs` — the dig outline, the Pirate Kit hole scaled to fit the outline, and the planted nub.

@@ -8,6 +8,8 @@ public static class CaveDaylightChecks {
     public static void Run(GameData data) {
         Test(CheckSunlightStopsAtNightAndFadesAtDawnAndDusk);
         Test(CheckGapsAdmitDaylightOnlyDuringTheFinalThirtyStone);
+        Test(CheckShaftsAppearOneAtATime);
+        Test(CheckSavedShaftSequenceRestores, data);
         Test(CheckTheSavedDepositRestoresItsDaylightOpening, data);
         Test(CheckExactlyThirtyStoneRestoresTheFirstShafts, data);
     }
@@ -30,6 +32,38 @@ public static class CaveDaylightChecks {
             && CaveDaylight.FarFill(0, 0, CaveBlockage.CollapseSeconds) == 0
             && CaveDaylight.FarFill(0, CaveBlockage.CollapseSeconds, CaveBlockage.CollapseSeconds) == 1,
             "the local passage must fill with daylight only as the final collapse settles");
+    }
+
+    private static void CheckShaftsAppearOneAtATime() {
+        Require(CaveDaylight.ShaftOpening(CaveDaylight.FarOpening(31), 0) == 0,
+            "no shaft may appear before the final thirty stone");
+        Require(CaveDaylight.ShaftOpening(CaveDaylight.FarOpening(30), 0) > 0
+            && CaveDaylight.ShaftOpening(CaveDaylight.FarOpening(30), 1) == 0
+            && CaveDaylight.ShaftOpening(CaveDaylight.FarOpening(30), 2) == 0,
+            "only the first shaft must appear at thirty stone");
+        Require(CaveDaylight.ShaftOpening(CaveDaylight.FarOpening(21), 1) == 0
+            && CaveDaylight.ShaftOpening(CaveDaylight.FarOpening(20), 1) > 0,
+            "the second shaft must appear at twenty stone");
+        Require(CaveDaylight.ShaftOpening(CaveDaylight.FarOpening(11), 2) == 0
+            && CaveDaylight.ShaftOpening(CaveDaylight.FarOpening(10), 2) > 0,
+            "the third shaft must appear at ten stone");
+    }
+
+    private static void CheckSavedShaftSequenceRestores(GameData data) {
+        var world = new World(data, false);
+        var stone = world.Add(ThingKind.Stone, ValleyCaves.Ground(CaveBlockage.At), 30);
+        stone.CaveFloor = CaveBlockage.At.Y;
+        PutInCave(world, CaveBlockage.At);
+        foreach (int remaining in new[] { 30, 20, 10 }) {
+            stone.Remaining = remaining;
+            string saved = world.Serialize();
+            stone.Remaining = 31;
+            world.Deserialize(saved);
+            stone = world.Things.Single(CaveBlockage.Is);
+            int count = Enumerable.Range(0, 3).Count(index => CaveDaylight.ShaftOpening(CaveDaylight.FarOpening(stone.Remaining), index) > 0);
+            Require(count == (remaining == 30 ? 1 : remaining == 20 ? 2 : 3),
+                "a saved deposit must restore its exact one-, two- or three-shaft stage");
+        }
     }
 
     private static void CheckExactlyThirtyStoneRestoresTheFirstShafts(GameData data) {

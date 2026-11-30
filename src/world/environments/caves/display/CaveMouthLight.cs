@@ -12,9 +12,14 @@ internal sealed partial class CaveMouthLight : Node3D {
     private readonly SpotLight3D[] shaftLights;
     private readonly CaveSunshaft[] shafts;
     private readonly OmniLight3D[] gapLight, landingLight;
+    private readonly MeshInstance3D? outside;
+    private readonly ShaderMaterial? outsideMaterial;
+    private readonly OmniLight3D? thresholdLight;
+    private static readonly StringName Radiance = "radiance";
+    private static readonly Shader ExitDaylight = GD.Load<Shader>("res://assets/environment/cave/exit_daylight.gdshader");
     private readonly bool far;
     private readonly OmniLight3D nearFill, deepFill;
-    private readonly FogVolume dust;
+    private readonly FogVolume? dust;
     private readonly float directEnergy, fillEnergy;
     private bool lit;
 
@@ -22,6 +27,20 @@ internal sealed partial class CaveMouthLight : Node3D {
         this.far = far;
         Position = new Vector3(mouth.X, 0, mouth.Y);
         Basis = Basis.LookingAt(new Vector3(inward.X, 0, inward.Y), Vector3.Up);
+        if (far) {
+            outsideMaterial = new ShaderMaterial { Shader = ExitDaylight };
+            var opening = BadlandsPortal.OpeningMesh(.45f, outsideMaterial);
+            outside = new MeshInstance3D {
+                Mesh = opening,
+                Basis = Basis.Inverse(),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Visible = false,
+            };
+            AddChild(outside);
+            thresholdLight = Fill(new Vector3(0, 1.35f, -1.1f), 3.5f);
+            thresholdLight.ShadowEnabled = false;
+            AddChild(thresholdLight);
+        }
         directEnergy = far ? 8 : 4;
         fillEnergy = far ? 2 : .8f;
         sunlight = new SpotLight3D {
@@ -30,7 +49,7 @@ internal sealed partial class CaveMouthLight : Node3D {
             SpotRange = far ? 12 : 9,
             SpotAngle = far ? 42 : 35,
             SpotAttenuation = 1,
-            LightVolumetricFogEnergy = 0,
+            LightVolumetricFogEnergy = far ? 0 : .8f,
             LightCullMask = Receivers,
             ShadowEnabled = true,
             ShadowBias = .01f,
@@ -39,22 +58,31 @@ internal sealed partial class CaveMouthLight : Node3D {
         };
         nearFill = Fill(new Vector3(0, far ? 1.2f : .65f, far ? -3.6f : -2.5f), far ? 6.5f : 5);
         deepFill = Fill(new Vector3(0, far ? 1.2f : .65f, far ? -6.5f : -4.8f), far ? 3.8f : 3);
-        dust = new FogVolume {
-            Shape = RenderingServer.FogVolumeShape.Box,
-            Size = far ? new Vector3(4, 2.8f, 11) : new Vector3(3, 1.5f, 8),
-            Position = far ? new Vector3(0, 1.4f, -3.5f) : new Vector3(0, .75f, -2.4f),
-            Material = DustMaterial,
-            Visible = false,
-        };
-        AddChild(sunlight); AddChild(nearFill); AddChild(deepFill); AddChild(dust);
+        if (!far) {
+            dust = new FogVolume {
+                Shape = RenderingServer.FogVolumeShape.Box,
+                Size = new Vector3(3, 1.5f, 8),
+                Position = new Vector3(0, .75f, -2.4f),
+                Material = DustMaterial,
+                Visible = false,
+            };
+            AddChild(dust);
+        }
+        AddChild(sunlight); AddChild(nearFill); AddChild(deepFill);
         shaftLights = far ? new SpotLight3D[3] : [];
         shafts = far ? new CaveSunshaft[3] : [];
         gapLight = far ? new OmniLight3D[3] : [];
         landingLight = far ? new OmniLight3D[3] : [];
         for (int i = 0; i < shaftLights.Length; i++) {
             var gap = CaveBlockage.At + CaveBlockage.Facing * (CaveBlockage.Gap(i) + Vector3.Back * (CaveBlockage.HalfDepth + .04f));
-            var direction = Basis * new Vector3(.05f + i * .035f, -.24f - i * .055f, -1);
-            shafts[i] = new CaveSunshaft(gap, direction, new Transform3D(Basis, Position), .75f + Thing.Variation(12 + i, 13) * .6f);
+            var ray = i switch {
+                0 => new Vector3(.28f, -.2f, -1),
+                1 => new Vector3(-.05f, -.85f, -1),
+                _ => new Vector3(-.13f, -.18f, -1),
+            };
+            float reach = i switch { 0 => 5.5f, 1 => 4.5f, _ => 10 };
+            var direction = Basis * ray;
+            shafts[i] = new CaveSunshaft(gap, direction, new Transform3D(Basis, Position), .75f + Thing.Variation(12 + i, 13) * .6f, reach);
             AddChild(shafts[i]);
             shaftLights[i] = new SpotLight3D {
                 Position = shafts[i].Position,
@@ -80,16 +108,19 @@ internal sealed partial class CaveMouthLight : Node3D {
 
     internal static void Warm(Node3D warm) {
         warm.AddChild(new FogVolume { Shape = RenderingServer.FogVolumeShape.Box, Size = Vector3.One * .1f, Material = DustMaterial });
+        warm.AddChild(new MeshInstance3D {
+            Mesh = new QuadMesh { Size = Vector2.One * .1f },
+            MaterialOverride = new ShaderMaterial { Shader = ExitDaylight },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
         CaveSunshaft.Warm(warm);
     }
-
 
     /// <summary>Adds cave daylight only to ordinary geometry, preserving separate head and lantern layers.</summary>
     internal static void Receive(Node root) {
         if (root is GeometryInstance3D part && (part.Layers & 1) != 0) part.Layers |= Layer;
         for (int i = 0; i < root.GetChildCount(); i++) Receive(root.GetChild(i));
     }
-
 
     private static OmniLight3D Fill(Vector3 at, float reach) => new() {
         Position = at,
@@ -109,11 +140,20 @@ internal sealed partial class CaveMouthLight : Node3D {
             lit = visible;
             sunlight.Visible = visible;
         }
-        dust.Visible = visible && showDust;
+        if (dust != null) dust.Visible = visible && showDust;
+        if (outside != null && outsideMaterial != null && thresholdLight != null) {
+            outside.Visible = thresholdLight.Visible = visible && fill > 0;
+            if (outside.Visible) {
+                float daylight = amount * fill;
+                outsideMaterial.SetShaderParameter(Radiance, new Vector3(color.R, color.G, color.B) * daylight);
+                thresholdLight.LightColor = color;
+                thresholdLight.LightEnergy = daylight * 1.25f;
+            }
+        }
         bool bounced = visible && fill > 0;
         nearFill.Visible = deepFill.Visible = bounced;
-        float shaftStrength = amount * MathF.Sqrt(opening) * (1 - fill);
         for (int i = 0; i < shafts.Length; i++) {
+            float shaftStrength = amount * MathF.Sqrt(CaveDaylight.ShaftOpening(opening, i)) * (1 - fill);
             shafts[i].Show(visible ? shaftStrength : 0, color);
             bool shaft = visible && shaftStrength > .002f;
             shaftLights[i].Visible = gapLight[i].Visible = landingLight[i].Visible = shaft;
@@ -125,7 +165,6 @@ internal sealed partial class CaveMouthLight : Node3D {
         }
         if (!visible) return;
         sunlight.LightEnergy = amount * directEnergy * (far ? .3f * opening + .7f * fill : 1);
-        sunlight.LightVolumetricFogEnergy = far ? .4f * fill : .8f;
         sunlight.LightColor = color;
         nearFill.LightEnergy = amount * fillEnergy * fill;
         deepFill.LightEnergy = amount * fillEnergy * .45f * fill;
