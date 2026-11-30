@@ -303,7 +303,6 @@ public partial class Game : Node, IGameFlow {
     public void ShowFrameRate(bool on) => corner.FrameRate.Visible = on;
     public void ApplyPaintFilter(bool on) => paintFilter.Visible = on;
     public bool FirstPersonPreview { get => view.FirstPersonPreview; set => view.FirstPersonPreview = value; }
-    public bool CaveCameraTurns { get => view.CaveCameraTurns; set => view.CaveCameraTurns = value; }
     public bool CaveMiniMap { get => caveMiniMap.On; set => caveMiniMap.On = value; }
 
     /// <summary>How large the interface is drawn against the size it is laid out for.</summary>

@@ -128,12 +128,11 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         // What a chest, a campfire and a bench cost, for trying out building underground.
         if (Launch.Has("--cave-build")) { world.S.Backpack.Add("wood", 40); world.S.Backpack.Add("stone", 20); world.S.Backpack.Add("planks", 20); }
         view.CaveReviewLight = Launch.Has("--cave-lit");
-        if (Launch.Value("--cave-camera") is string camera) view.CaveCameraTurns = camera == "turns";
         panel.Close();
         world.Look();
         if (Launch.Value("--cave-survey") is string folder) view.AddChild(new CaveSurvey { World = world, View = view, Folder = folder });
         if (Launch.Has("--cave-walk")) view.AddChild(new CaveWalk { World = world });
-        if (Launch.Value("--cave-tour") is string tour) view.AddChild(new CaveTour { World = world, View = view, Folder = tour, Only = Launch.Value("--cave-tour-only") ?? "", Hitch = (int)Launch.Number("--cave-tour-hitch", 0) });
+        if (Launch.Value("--cave-tour") is string tour) view.AddChild(new CaveTour { World = world, Folder = tour, Only = Launch.Value("--cave-tour-only") ?? "", Hitch = (int)Launch.Number("--cave-tour-hitch", 0) });
         // A closer or turned view of the player, with the valley's camera.
         view.Zoom = Launch.Number("--zoom", view.Zoom);
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
@@ -408,13 +407,16 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 "terrain" => Terrain.Point(125, -18),
                 "map" => Terrain.Point(125, 0),
                 "den" => WolfPatrols.Dens[3].Door + WolfPatrols.Dens[3].Face * 2.5f,
+                "cave" => ValleyCaves.Entrance - ValleyCaves.Inward * 3,
                 _ => Terrain.Spawn,
             };
-            world.S.Time = world.Data.DaySeconds * .2f;
+            world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .2f);
             world.S.Workers.Clear(); world.S.Orders.Clear();
             world.Tick(0);
             view.EnvironmentReviewFog = Launch.Has("--review-fog");
-            view.EnvironmentCenter = location switch { "lake" => Terrain.Lake + Terrain.Seaward * 3, "terrain" => Terrain.Point(125, -18), "coast" => coastCenter, "mine" => mineCenter, _ => null };
+            view.EnvironmentCenter = location switch { "lake" => Terrain.Lake + Terrain.Seaward * 3, "terrain" => Terrain.Point(125, -18), "coast" => coastCenter, "mine" => mineCenter, "cave" => ValleyCaves.Entrance, _ => null };
+            // The cave's mouth with nothing grown or left in front of it, so the opening and the ground before it show.
+            if (location == "cave") world.S.Things.RemoveAll(t => t.Pos.DistanceTo(ValleyCaves.Entrance) < 7);
             if (location == "map") {
                 view.EnvironmentCenter = Vector2.One * ((Terrain.Size - 1) / 2f);
                 view.EnvironmentCameraDistance = 140;
@@ -427,7 +429,10 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             }
             // The wide terrain camera must sit above the peaks rather than inside a near mountain face.
             if (location is "terrain" or "coast" or "mine") view.EnvironmentCameraDistance = 140;
-            view.Zoom = location switch { "den" => 1.6f, "lake" => .44f, "terrain" => .24f, "map" => .044f, "coast" => .36f, "mine" => .85f, _ => .75f };
+            view.Zoom = location switch { "den" => 1.6f, "cave" => 2.4f, "lake" => .44f, "terrain" => .24f, "map" => .044f, "coast" => .36f, "mine" => .85f, _ => .75f };
+            view.Zoom = Launch.Number("--zoom", view.Zoom);
+            view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
+            if (Launch.Value("--camera-pitch") != null) view.CameraPitch = Launch.Number("--camera-pitch", 30);
             panel.Close(); ui.Visible = false; kit.HoldWhile(() => true);
             return;
         }

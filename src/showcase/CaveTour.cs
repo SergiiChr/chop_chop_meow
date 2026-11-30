@@ -9,15 +9,13 @@ namespace ChopChopMeow;
 
 /// <summary>
 /// Developer review fixture for <c>--cave-tour</c>: drives the player through every passage of the caves, end to end and
-/// both ways, down its middle and near each wall, by holding the movement keys as a player does, frame by frame, through the game's own input and walking.
-/// With the camera that turns with the player it holds W and turns with A and D; with the valley's camera it holds the
-/// one or two keys nearest the way ahead.
+/// both ways, down its middle and near each wall, by holding the movement keys as a player does, frame by frame, through
+/// the game's own input and walking: the one or two keys nearest the way ahead.
 /// Den wolves stay home and the player stays well throughout.
 /// It notes, with a picture, every place the player stops getting on, writes <c>tour.csv</c> to its folder and quits.
 /// </summary>
 public sealed partial class CaveTour : Node {
     public World World = null!;
-    public WorldView View = null!;
     /// <summary>The folder the list and the pictures go to.</summary>
     public string Folder = "";
     /// <summary>Only these walks, as "tunnel:back:lane" such as "11:0:0" or "0:1:0.5"; all when empty.</summary>
@@ -28,8 +26,6 @@ public sealed partial class CaveTour : Node {
     private const float StopSeconds = .5f;
     /// <summary>Seconds a frame may take before the tour notes it as a hitch.</summary>
     private const float SlowFrame = .05f;
-    /// <summary>Degrees off the way ahead within which the turning camera's player walks on while turning.</summary>
-    private const float WalkWithin = 50;
 
     /// <summary>The lanes walked down each passage, as for <see cref="CaveMap.Lane"/>.</summary>
     private static readonly float[] Lanes = [-.5f, 0, .5f];
@@ -93,22 +89,15 @@ public sealed partial class CaveTour : Node {
         trail.Enqueue(string.Create(CultureInfo.InvariantCulture,
             $"  {clock:0.00} at {at.X:0.00},{at.Y:0.00} target {target.X:0.00},{target.Y:0.00} next {next} keys {string.Join("", held)} speed {World.PlayerSpeed:0.00} occupied {World.Occupied} downed {World.Downed} paused {GetTree().Paused} floor {World.Me.CaveFloor:0.00}"));
         if (trail.Count > 120) trail.Dequeue();
-        if (View.TurnsWithPlayer) {
-            float off = Mathf.RadToDeg(World.Caves.Heading.AngleTo(wanted));
-            Hold(Key.W, Math.Abs(off) < WalkWithin);
-            Hold(Key.D, off > 6);
-            Hold(Key.A, off < -6);
-        } else {
-            int bestX = 0, bestY = 0;
-            float nearest = -2;
-            for (int x = -1; x <= 1; x++)
-                for (int y = -1; y <= 1; y++) {
-                    if (x == 0 && y == 0) continue;
-                    float dot = PlayerControl.KeyDirection(x, y).Dot(wanted);
-                    if (dot > nearest) (nearest, bestX, bestY) = (dot, x, y);
-                }
-            Hold(Key.D, bestX > 0); Hold(Key.A, bestX < 0); Hold(Key.S, bestY > 0); Hold(Key.W, bestY < 0);
-        }
+        int bestX = 0, bestY = 0;
+        float nearest = -2;
+        for (int x = -1; x <= 1; x++)
+            for (int y = -1; y <= 1; y++) {
+                if (x == 0 && y == 0) continue;
+                float dot = PlayerControl.KeyDirection(x, y).Dot(wanted);
+                if (dot > nearest) (nearest, bestX, bestY) = (dot, x, y);
+            }
+        Hold(Key.D, bestX > 0); Hold(Key.A, bestX < 0); Hold(Key.S, bestY > 0); Hold(Key.W, bestY < 0);
         float left = at.DistanceTo(target) + (way.Count - 1 - next) * 10;
         if (left < best - .02f) { best = left; since = 0; } else if ((since += dt) > StopSeconds || clock > 240) {
             stops++;

@@ -15,11 +15,13 @@ internal sealed class CaveRock {
     private const float Scatter = .8f;
     private const float Probe = .12f;
     /// <summary>Metres the rock's face lies behind the terrain's cliff.</summary>
-    private const float BehindFace = .08f;
+    private const float BehindFace = .3f;
     /// <summary>Metres the faces may cut back from the smooth wall near the floor.</summary>
     private const float FootCut = .12f;
     /// <summary>Metres round X1 that count as the cave's mouth, where the passage's floor runs out into the valley's.</summary>
     private const float MouthReach = 3;
+    /// <summary>Metres the cave's floor lies under the valley's ground at X1, and how far in it has risen back out of it.</summary>
+    private const float MouthSink = .18f, MouthSinkIn = 1;
 
     private readonly record struct Cut(Vector3 Middle, Vector3 Normal, float Depth, bool Flat);
 
@@ -146,7 +148,10 @@ internal sealed class CaveRock {
         // Inside, the floor goes on level under the walls, as far as a wall left out between two passages reaches.
         if (new Vector2(p.X, p.Z).DistanceTo(ValleyCaves.Entrance) > MouthReach)
             return out_ > wide + CaveMap.ThinWall / 2 + .3f ? float.NegativeInfinity : near.Floor.Y + rise;
-        // At the mouth, where the passage's floor runs out into the open, it dips into the valley's ground.
-        return out_ > wide + .7f ? float.NegativeInfinity : near.Floor.Y + rise - .45f * Mathf.SmoothStep(wide, wide + .7f, out_);
+        // At the mouth, where the passage's floor runs out into the open, it dips into the valley's ground, and under it
+        // across the first metre in, so the valley's ground runs on into the hole and the cave's floor rises out of it.
+        float inside = (new Vector2(p.X, p.Z) - ValleyCaves.Entrance).Dot(ValleyCaves.Inward);
+        return out_ > wide + .7f ? float.NegativeInfinity
+            : near.Floor.Y + rise - .45f * Mathf.SmoothStep(wide, wide + .7f, out_) - MouthSink * Mathf.SmoothStep(MouthSinkIn, 0, inside);
     }
 }

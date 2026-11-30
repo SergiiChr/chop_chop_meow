@@ -22,8 +22,55 @@ public partial class WorldView {
         LakeDressing.Build(parent, EnvironmentReview);
         foreach (var cliff in Cliff.All) BuildCliff(parent, cliff);
         foreach (var den in WolfPatrols.Dens) BuildDen(parent, den);
+        BuildCaveMouthDark(parent);
         BuildPlacedEnvironment(parent);
     }
+
+    /// <summary>
+    /// The dark inside X1, seen from the valley: an unlit black box set into the mountain behind the mouth, open toward
+    /// it, so whatever a look through the hole reaches past the cave's own rock is dark, as a cave is.
+    /// It lies under the slope, behind the mountain's face, so it shows only through the hole.
+    /// </summary>
+    private static void BuildCaveMouthDark(Node3D parent) {
+        var inward = ValleyCaves.Inward;
+        var side = inward.Orthogonal();
+        // Each corner is pushed in until it lies behind the mountain's face, which leans back as the terrain's slope does.
+        Vector3 At(float depth, float across, float up) {
+            var ground = ValleyCaves.Entrance + inward * depth + side * across;
+            for (int push = 0; push < 200 && -Terrain.FromMountains(ground) < Math.Max(0, up) / DarkLean + DarkBehind; push++)
+                ground += inward * .05f;
+            return new Vector3(ground.X, up, ground.Y);
+        }
+        const float far = 9, half = 2.2f, low = -.6f, high = 2.5f;
+        Func<float, float, Vector3>[] sides = [
+            (u, v) => At(Mathf.Lerp(0, far, v), Mathf.Lerp(-half, half, u), low),
+            (u, v) => At(Mathf.Lerp(0, far, u), Mathf.Lerp(-half, half, v), high),
+            (u, v) => At(Mathf.Lerp(0, far, v), -half, Mathf.Lerp(low, high, u)),
+            (u, v) => At(Mathf.Lerp(0, far, u), half, Mathf.Lerp(low, high, v)),
+            (u, v) => At(far, Mathf.Lerp(-half, half, u), Mathf.Lerp(low, high, v)),
+            (u, v) => At(0, Mathf.Lerp(-half, half, u), Mathf.Lerp(low, high, v)),
+        ];
+        // Every side, each a fine grid so it follows the face; the side toward the mouth is open where the hole is.
+        const int cells = 16;
+        var s = new SurfaceTool();
+        s.Begin(Mesh.PrimitiveType.Triangles);
+        foreach (var wall in sides)
+            for (int i = 0; i < cells; i++)
+                for (int j = 0; j < cells; j++) {
+                    float u0 = (float)i / cells, u1 = (float)(i + 1) / cells, v0 = (float)j / cells, v1 = (float)(j + 1) / cells;
+                    if (wall == sides[^1] && Math.Abs(Mathf.Lerp(-half, half, (u0 + u1) / 2)) < Opening && Mathf.Lerp(low, high, (v0 + v1) / 2) < OpeningTop) continue;
+                    var (a, b, c, d) = (wall(u0, v0), wall(u1, v0), wall(u1, v1), wall(u0, v1));
+                    foreach (var corner in (ReadOnlySpan<Vector3>)[a, b, c, a, c, d]) s.AddVertex(corner);
+                }
+        var dark = new StandardMaterial3D { AlbedoColor = Colors.Black, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+        var box = new MeshInstance3D { Mesh = s.Commit(), MaterialOverride = dark, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        parent.AddChild(box);
+    }
+
+    /// <summary>Metres the dark behind X1 leans back for each metre up, as the terrain's slope does, and how far it stays behind the face.</summary>
+    private const float DarkLean = 1.6f, DarkBehind = .15f;
+    /// <summary>Metres to each side of X1's middle, and up, that the dark's side toward the mouth is open, a little more than the hole.</summary>
+    private const float Opening = 1.4f, OpeningTop = 2.35f;
 
     /// <summary>A wolf den: a mine's rock outcrop and dark tunnel at half size, with no timber, rails or cart, so the mouth is about a wolf's height.</summary>
     private static void BuildDen(Node3D parent, Den den) {

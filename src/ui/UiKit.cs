@@ -22,7 +22,6 @@ public interface IGameFlow {
     /// <summary>Draws the paint filter over the world, or turns it off.</summary>
     void ApplyPaintFilter(bool on);
     bool FirstPersonPreview { get; set; }
-    bool CaveCameraTurns { get; set; }
     bool CaveMiniMap { get; set; }
     /// <summary>The server says this window's player owns the game, so it saves, loads and opens it to others.</summary>
     bool Owns { get; }

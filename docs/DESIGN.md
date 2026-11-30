@@ -2172,6 +2172,14 @@ Only the first metres in from X1 keep a rock roof, and there the mountain is lef
 (`cave_mouth`), so X1 shows as a hole at the foot of the cliff.
 Outside the cave the rock is cut off a little behind the mountain's face (`CaveRock.Smooth`), and none is drawn on the
 valley's ground, so the terrain draws the cliff and only the hole shows, with a broken edge.
+The hole starts just behind the face all along it (`cave_face`, square to the face, which leans across the way in).
+In front of it the ground is let down to the valley's level in a narrow worn way (`ValleyCaves.MouthWay`), so the
+ground runs level into the hole, and the cave's floor lies just under it across the first metre in.
+Behind the mouth an unlit black box set into the mountain, open toward the hole and pushed back behind the face
+(`WorldView.BuildCaveMouthDark`), ends every look through the hole that passes the cave's own rock, so the opening is
+dark inside and no ground or sky shows through it.
+The valley's camera never turns and draws in parallel lines, so the mouth is seen from one way only: only from that
+way is it free of gaps.
 The rock's shader (`cave_rock.gdshader`) lays the cave rock scan on each face along the axis it faces most, and
 leaves out rock that stands between the camera and the player.
 While the window's player is underground, `WorldView.ShowCaves` hides the valley, the sun and the sky's light, and

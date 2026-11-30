@@ -89,20 +89,14 @@ public partial class WorldView : Node3D {
     public TapeWindow CaveDenWindow => denView.Window;
     private readonly CaveMapView caveMap = new();
     private bool belowShown;
-    /// <summary>A trial: underground the camera sits steeper, behind the player, and turns with them.</summary>
-    public bool CaveCameraTurns = Settings.CaveCameraTurns;
-    /// <summary>Whether the camera sits behind the player and turns with them now.</summary>
-    public bool TurnsWithPlayer => CaveCameraTurns && belowShown && !AnimationReview && !EnvironmentReview;
     /// <summary>Lights the whole cave evenly, for looking at its rock in a review.</summary>
     public bool CaveReviewLight;
     private const float SurfaceExposure = 1.2f, CaveExposure = 2;
     /// <summary>Seconds the view takes to go dark between the valley and the caves, and to come back.</summary>
     private const float ShadeIn = .16f, ShadeOut = .34f;
     private ColorRect shade = null!;
-    /// <summary>Degrees above the horizon of the camera that turns with the player underground.</summary>
-    private const float CavePitch = 52;
-    /// <summary>The way the turning camera looks along the ground, which eases after the player's own heading.</summary>
-    private float caveCameraYaw, caveCameraFloor;
+    /// <summary>The height of the cave floor the camera looks at, which eases after the player's own.</summary>
+    private float caveCameraFloor;
     private Overlay overlay = null!;
     private readonly Dictionary<int, Prop> props = new();
     private readonly StrikePoints strikes = new();
@@ -426,11 +420,9 @@ public partial class WorldView : Node3D {
             SetFirstPersonBackground(false);
         }
         camera.Size = (AnimationReview ? (ReviewWolfClip >= 0 ? 3.2f : ReviewClip >= 0 ? 2.6f : WaterReview != null ? 3.4f : 11) / ReviewZoom : BaseSize) / Zoom;
-        float pitch = Mathf.DegToRad(AnimationReview ? ReviewPitch : CameraPitch ?? (TurnsWithPlayer ? CavePitch : Pitch)), across = MathF.Cos(pitch) * Mathf.Sqrt2 / 2;
+        float pitch = Mathf.DegToRad(AnimationReview ? ReviewPitch : CameraPitch ?? Pitch), across = MathF.Cos(pitch) * Mathf.Sqrt2 / 2;
         float turn = AnimationReview && WaterReview != null ? CameraTurn - ReviewTurn : CameraTurn;
-        var back = TurnsWithPlayer
-            ? new Vector3(-MathF.Cos(caveCameraYaw) * MathF.Cos(pitch), MathF.Sin(pitch), -MathF.Sin(caveCameraYaw) * MathF.Cos(pitch))
-            : new Vector3(across, MathF.Sin(pitch), across).Rotated(Vector3.Up, Mathf.DegToRad(turn));
+        var back = new Vector3(across, MathF.Sin(pitch), across).Rotated(Vector3.Up, Mathf.DegToRad(turn));
         var target = AnimationReview ? ReviewCenter + To3(reviewActor.Position, WaterReview != null ? reviewActor.Lift : 0)
             : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? World.Player, ReviewCameraLift + caveCameraFloor);
         camera.Basis = Basis.LookingAt(-back, Vector3.Up);
@@ -764,10 +756,8 @@ public partial class WorldView : Node3D {
         ActorAction action = ActorAnimation.PlayerAction(GatheringTarget?.Kind, Gathering, moving, World.S.Backpack, World.Me.Sprinting, World.CraftRate > 0, Fitting(GatheringTarget));
         Thing? subject = Gathering ? GatheringTarget : null;
         Vector2 target = GatherFacing(subject, World.Player);
-        // Under a low ceiling nobody jogs, and with the camera behind them a player faces the way they steer, not the way they slide along a wall.
+        // Under a low ceiling nobody jogs.
         if (World.Caves.Low && action is ActorAction.Jog or ActorAction.Run) action = ActorAction.Walk;
-        bool steered = TurnsWithPlayer && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run;
-        if (steered) target = World.Player + World.Caves.Heading;
         if (pulseRemaining > 0 && (!moving || ActorAnimation.SwingsOnTheMove(pulseAction))) {
             action = pulseAction; target = pulseTarget;
             subject = ActorAnimation.SwingsOnTheMove(action) ? null : ThingAt(target);
@@ -793,7 +783,7 @@ public partial class WorldView : Node3D {
             if (ActorAnimation.SwingsOnTheMove(pulseAction)) pulseRemaining = 0;
         }
         action = WorkPose(action, subject);
-        player.Update(at, action, target, dt, door?.Backing ?? steered,
+        player.Update(at, action, target, dt, door?.Backing ?? false,
             ActorAnimation.SwingsOnTheMove(action) ? target : null);
         if (FirstPerson && door == null &&
             action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake) {
@@ -2332,9 +2322,6 @@ public partial class WorldView : Node3D {
         // The camera follows the floor's rise and fall slowly, so its small steps do not shake the view.
         float floor = World.Caves.Floor;
         caveCameraFloor = belowShown && Math.Abs(floor - caveCameraFloor) < 1 ? Mathf.Lerp(caveCameraFloor, floor, 1 - MathF.Exp(-4 * dt)) : floor;
-        // The camera swings round after the player, and starts behind them when they walk in.
-        float yaw = World.Me.CaveYaw;
-        caveCameraYaw = belowShown ? Mathf.LerpAngle(caveCameraYaw, yaw, 1 - MathF.Exp(-9 * dt)) : yaw;
         if (below == belowShown || changing) return;
         belowShown = below;
         scene.Visible = fogCover.Visible = sun.Visible = !below;

@@ -210,6 +210,20 @@ internal static class ValleyCaves {
     public static Vector2 Ground(Vector3 at) => new(at.X, at.Z);
 
     /// <summary>
+    /// How far the ground is let down to the valley's level in front of X1, from 0 to 1: a narrow worn way into the foot
+    /// of the slope, so the ground runs level into the hole and nothing rises over its lower edge.
+    /// </summary>
+    public static float MouthWay(Vector2 p) {
+        var offset = p - Entrance;
+        float depth = offset.Dot(Inward), across = Math.Abs(offset.Dot(Inward.Orthogonal()));
+        return Mathf.SmoothStep(MouthWayHalf + MouthWayEdge, MouthWayHalf, across) * Mathf.SmoothStep(-MouthWayOut - 1, -MouthWayOut, depth)
+            * Mathf.SmoothStep(MouthWayIn + 1, MouthWayIn, depth);
+    }
+
+    /// <summary>Metres of the worn way's level floor to each side of X1's middle, over which its sides rise to the slope, and how far it reaches out in front of the hole and into it.</summary>
+    private const float MouthWayHalf = 1.05f, MouthWayEdge = .5f, MouthWayOut = 1.5f, MouthWayIn = .3f;
+
+    /// <summary>
     /// Where something <paramref name="reach"/> metres across rests on the drawn floor near a passage's end:
     /// <paramref name="along"/> metres back from the end and <paramref name="aside"/> to its side, or as far that way as
     /// the floor goes.

@@ -8,50 +8,31 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
-    /// <summary>The caves in the window: steering with each camera, the pile's question and the cave's music.</summary>
+    /// <summary>The caves in the window: steering and zoom, the pile's question and the cave's music.</summary>
     private async Task RunCaveUIChecks() {
-        await TestClean(CheckTheCaveIsSteeredWithEitherCameraAndZoomsLikeTheValley);
+        await TestClean(CheckTheCaveIsSteeredAndZoomedLikeTheValley);
         await TestClean(CheckThePileAsksYesOrNo);
         await TestClean(CheckCaveMusicRotatesAndCrossfadesAtTheFarExit);
     }
 
-    private async Task CheckTheCaveIsSteeredWithEitherCameraAndZoomsLikeTheValley() {
+    private async Task CheckTheCaveIsSteeredAndZoomedLikeTheValley() {
         await CloseWithEsc();
         var home = world.Player;
-        bool turned = view.CaveCameraTurns;
         float zoom = view.Zoom;
         try {
-            view.CaveCameraTurns = true;
             WarpIntoCave(HostedMe, ValleyCaves.Map.Tunnels[0].At(8), ValleyCaves.Inward.Angle());
-            await Until(() => world.Caves.Underground && view.TurnsWithPlayer, "the player in the cave with the camera behind them", 5);
+            await Until(() => world.Caves.Underground, "the player in the cave", 5);
             Require(view.Zoom == zoom, "walking into the cave must keep the zoom the player had outside");
             var center = GetViewport().GetVisibleRect().GetCenter();
             await Wheel(center, MouseButton.WheelUp);
             Require(view.Zoom > zoom, "the wheel must zoom in underground as it does outside");
             await Wheel(center, MouseButton.WheelDown);
             Require(Mathf.IsEqualApprox(view.Zoom, zoom), "the wheel must zoom back out underground");
-            var before = world.Player;
-            var ahead = world.Caves.Heading;
-            await HoldKeyUntil(Key.A, () => ahead.Cross(world.Caves.Heading) < -.15f, "A turning the player left");
-            Require(world.Player.DistanceTo(before) < .001f, "turning alone must not move the player");
-            await HoldKeyUntil(Key.D, () => ahead.Cross(world.Caves.Heading) > .05f, "D turning the player right");
-            // The turn eases to a stop before the walk is measured.
-            await Seconds(.25);
-            var facing = world.Caves.Heading;
-            await HoldKeyUntil(Key.W, () => (world.Player - before).Dot(facing) > .12f, "W walking the player forward");
-            var walked = world.Player;
-            await HoldKeyUntil(Key.S, () => (world.Player - walked).Dot(facing) < -.12f, "S walking the player back");
-            Require(world.Caves.Heading.Dot(facing) > .999f, "backing up must not turn the player round");
-
-            view.CaveCameraTurns = false;
-            await Frames();
-            Require(!view.TurnsWithPlayer, "with the switch off the camera must stay as it is outside");
             var stood = world.Player;
             var up = PlayerControl.KeyDirection(0, -1);
-            await HoldKeyUntil(Key.W, () => world.Player.DistanceTo(stood) > .12f, "W moving the player with the valley's camera");
-            Require((world.Player - stood).Normalized().Dot(up) > .5f, "with the valley's camera W must move the player up the screen, as outside");
+            await HoldKeyUntil(Key.W, () => world.Player.DistanceTo(stood) > .12f, "W moving the player");
+            Require((world.Player - stood).Normalized().Dot(up) > .5f, "underground W must move the player up the screen, as outside");
         } finally {
-            view.CaveCameraTurns = turned;
             view.Zoom = zoom;
             WarpOutOfCave(HostedMe, home);
         }

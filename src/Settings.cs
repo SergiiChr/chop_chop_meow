@@ -22,10 +22,8 @@ public static class Settings {
     /// <summary>The stored anti-aliasing choice, or FSR Native before the player picks one or when the file holds something else.</summary>
     public static AntiAliasing AntiAliasing => Get("display", "anti_aliasing", (int)AntiAliasing.FsrNative) is var stored && System.Enum.IsDefined((AntiAliasing)stored) ? (AntiAliasing)stored : AntiAliasing.FsrNative;
     public static bool PaintFilter => Get("display", "paint_filter", true);
-    /// <summary>A trial: underground the camera sits steeper, behind the player, and turns with them.</summary>
-    public static bool CaveCameraTurns => Get("display", "cave_camera_turns", true);
     /// <summary>For work on the caves: a small map of the passages round the player while they are underground.</summary>
-    public static bool CaveMiniMap => Get("display", "cave_minimap", true);
+    public static bool CaveMiniMap => Get("display", "cave_minimap", false);
     public static bool Fullscreen => Get("display", "fullscreen", false);
     public static bool FrameRate => Get("display", "fps", true);
 
