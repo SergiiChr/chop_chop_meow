@@ -166,7 +166,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         world.S.Time = world.Data.DaySeconds * .27f;
         world.Player = at + new Vector2(4, 4);
         foreach (var remains in Enum.GetValues<CaveRemains>()) {
-            var model = WorldModels.BuildCaveRemains(remains);
+            var model = CaveRemainsModel.Build(remains);
             var spot = at + Terrain.Sideways * ((int)remains - 1) * 1.15f;
             model.Position = new Vector3(spot.X, 0, spot.Y);
             view.AddChild(model);

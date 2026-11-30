@@ -204,6 +204,7 @@ public sealed class Caves(World world) {
 
     /// <summary>
     /// Takes a guest's report of where they stand: a place underground, or back on the surface out of X1.
+    /// As in the valley, the report is taken however far it is from the last, so reports lost on the line cost nothing.
     /// Returns false for a guest who stays on the surface, whom the usual walk moves.
     /// </summary>
     internal bool MoveGuest(Vector2 at, float? floor, float yaw) {
@@ -211,17 +212,14 @@ public sealed class Caves(World world) {
         if (person.CaveFloor == null && floor == null) return false;
         if (world.Occupied || person.CaveHunt is { Held: true } || !float.IsFinite(yaw)) return true;
         if (floor is float height) {
-            // In from the surface only through the mouth, and never further than a few steps at once.
-            bool reachable = person.CaveFloor != null ? world.Player.DistanceTo(at) <= Net.MaxStep : Depth(world.Player) > -3 && Math.Abs(Aside(world.Player)) < 3;
             // The guest's own window keeps them between the walls; here it is enough that a passage is there.
-            if (reachable && Map.Spot(at, height, out _)) {
-                person.CaveFloor = height;
-                person.CaveYaw = yaw;
-                world.Player = at;
-            }
-        } else if (Depth(world.Player) < 1 && world.CanStand(at) && world.Player.DistanceTo(at) <= Net.MaxStep) {
+            if (!Map.Spot(at, height, out _)) return true;
+            person.CaveFloor = height;
+            person.CaveYaw = yaw;
+            world.MoveTo(at);
+        } else if (world.CanStand(at)) {
             Leave(person);
-            world.Player = at;
+            world.MoveTo(at);
         }
         return true;
     }

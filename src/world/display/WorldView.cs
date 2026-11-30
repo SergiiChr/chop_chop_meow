@@ -2525,14 +2525,14 @@ public partial class WorldView : Node3D {
         foreach (var kind in World.StationKinds)
             foreach (var t in World.ThingsOf(kind)) {
                 if (!t.Processing || !InSight(t) || BehindCamera(t.Pos) || !World.Data.Recipes.TryGetValue(t.Recipe, out var r)) continue;
-                var p = Screen(t.Pos);
+                var p = Screen(t.Pos, t.CaveFloor ?? 0);
                 overlay.DrawRect(new Rect2(p + new Vector2(-28, 10), new Vector2(56, 5)), BarTrack);
                 overlay.DrawRect(new Rect2(p + new Vector2(-28, 10), new Vector2(56 * Math.Min(1, t.Progress / r.Seconds), 5)), BarFill);
             }
         // Forge heat under each reinforced furnace, with ticks marking what the selected recipe needs.
         foreach (var t in World.ThingsOf(ThingKind.Reinforced)) {
             if (!InSight(t) || BehindCamera(t.Pos)) continue;
-            var p = Screen(t.Pos) + new Vector2(-28, 18);
+            var p = Screen(t.Pos, t.CaveFloor ?? 0) + new Vector2(-28, 18);
             bool glass = GlassBlowing.IsRecipe(t);
             float min = glass ? GlassBlowing.MinHeat : World.SteelHeat;
             var fill = t.Heat < min ? HeatLow : glass && t.Heat > GlassBlowing.MaxHeat ? HeatHigh : HeatReady;

@@ -45,7 +45,7 @@ internal sealed partial class CaveView : Node3D {
         var spare = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 2) };
         building = Task.Run(() => {
             // The floor to walk on first: whoever steps on a square before it is cut waits for it.
-            Parallel.ForEach(squares, spare, square => map.Ground.Rock(square));
+            map.Ground.CutAll(spare);
             Parallel.ForEach(squares, spare, square => {
                 if (CaveMesher.Build(map, square) is { } piece) built.Enqueue(piece);
             });
@@ -71,7 +71,7 @@ internal sealed partial class CaveView : Node3D {
     }
 
     private void Remains(CaveRemains remains, Vector3 end, Vector2 back, float along, float aside, float reach) {
-        var model = WorldModels.BuildCaveRemains(remains);
+        var model = CaveRemainsModel.Build(remains);
         model.Position = ValleyCaves.OnFloor(end, back, along, aside, reach);
         model.Rotation = new Vector3(0, Mathf.Atan2(back.X, back.Y), 0);
         AddChild(model);

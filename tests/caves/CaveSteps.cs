@@ -23,7 +23,7 @@ internal static class CaveSteps {
         }
     }
 
-    /// <summary>The player walks from the bay through X1 until they are <paramref name="metres"/> inside, and is underground.</summary>
+    /// <summary>The player walks from the valley in front of X1 through it until they are <paramref name="metres"/> inside, and is underground.</summary>
     public static void WalkIntoCave(World world, float metres = 2) {
         world.Player = ValleyCaves.Entrance - ValleyCaves.Inward * 1.5f;
         Walk(world, ValleyCaves.Inward, 1.5f + metres);

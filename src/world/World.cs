@@ -556,9 +556,10 @@ public sealed partial class World {
     public Doorway Door => S.Actor.Door;
     public bool Occupied => S.Actor.BoatId != 0 || Downed || S.Actor.Door != Doorway.None || Sleep.SleepingAt != 0 || S.Actor.DiaryFinding != DiaryFind.None || S.Actor.PierShed != 0;
     public bool Sees(Vector2 p) => !Caves.Underground && p.DistanceTo(Player) <= Data.SightRadius;
-    /// <summary>Whether no player can see a spot.</summary>
+    /// <summary>Whether no player in the valley can see a spot.</summary>
     internal bool Unseen(Vector2 p) {
-        foreach (var player in S.Players) if (player.Pos.DistanceTo(p) <= Data.SightRadius) return false;
+        // A player in the caves sees nothing of the valley over them.
+        foreach (var player in S.Players) if (player.CaveFloor == null && player.Pos.DistanceTo(p) <= Data.SightRadius) return false;
         return true;
     }
     /// <summary>Random spots tried for something that comes up by itself before it goes without one.</summary>
@@ -578,7 +579,8 @@ public sealed partial class World {
         known.Clear();
         var me = Me;
         foreach (var t in S.Things) if ((t.CaveFloor != null ? Caves.Sees(t) : Sees(Diary.At(t))) && Diary.ShowsTo(me, t)) known.Add(t);
-        foreach (var t in S.Remembered.Values) if (!Sees(t.Pos)) known.Add(t);
+        // From the caves nothing of the valley shows, so nothing remembered of it can be pointed at.
+        if (!Caves.Underground) foreach (var t in S.Remembered.Values) if (!Sees(t.Pos)) known.Add(t);
     }
     /// <summary>From inside a cabin only that cabin is within reach.</summary>
     public Vector2 GatherAt(Thing t, Vector2 from) => t.Kind switch {
@@ -1067,6 +1069,12 @@ public sealed partial class World {
         else t.Heat = Math.Min(100, t.Heat + FurnaceHeat(145));
         PlayerActed?.Invoke(ActorAction.Pump, t.Pos);
     }
+    /// <summary>A recovery box for what the acting player cannot carry, on the ground they stand on: in the caves, on the cave floor there.</summary>
+    internal Thing RecoveryBox(Vector2 at) {
+        var box = Add(ThingKind.Grave, at);
+        if (Caves.Underground) Caves.Rest(box);
+        return box;
+    }
     internal const string CampfireFuel = "wood";
     public void FuelFire(Thing t) {
         if (Caves.PageOn(t) != null || !Reaches(t) || Busy() || Forwarded(Verb.FuelFire, t.Id)) return;
@@ -1544,8 +1552,7 @@ public sealed partial class World {
         // After a mauling the box lands past the feet, behind the wolf standing over the player, so the feeding stays visible.
         // The player falls backwards facing the wolf that leapt, so the feet point back the way it came.
         var killer = S.Mauled && !Caves.Underground ? Hunters.FirstOrDefault(w => w.Pinning) : null;
-        var box = Add(ThingKind.Grave, killer == null ? Player : Player + (killer.Pos - Player).Normalized() * 1.5f); box.Inventory = S.Backpack;
-        box.CaveFloor = S.Actor.CaveFloor;
+        var box = RecoveryBox(killer == null ? Player : Player + (killer.Pos - Player).Normalized() * 1.5f); box.Inventory = S.Backpack;
         box.Inventory.CarriedBy = Inventory.Carrier.None;
         int cabin = S.Sheltered;
         S.Backpack = new Inventory { Slots = 24, CarriedBy = Inventory.Carrier.Player }; S.RespawnIn = Data.RespawnSeconds; S.Sheltered = 0; S.Torch = 0; PutOutTorch();
@@ -1989,7 +1996,7 @@ public sealed partial class World {
     private void Give(string item, int quantity) {
         int left = quantity - S.Backpack.Add(item, quantity);
         if (left <= 0) return;
-        var box = Add(ThingKind.Grave, Player); box.Inventory.Slots = left / box.Inventory.StackOf(item) + 1; box.Inventory.Add(item, left);
+        var box = RecoveryBox(Player); box.Inventory.Slots = left / box.Inventory.StackOf(item) + 1; box.Inventory.Add(item, left);
     }
     /// <summary>The hand recipe being made, else the first waiting, or null.</summary>
     private RecipeDef? NextCraft => S.Making != "" ? Data.Recipes[S.Making] : S.Crafting.Count > 0 ? Data.Recipes[S.Crafting[0].Recipe] : null;

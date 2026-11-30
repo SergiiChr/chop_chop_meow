@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 
 namespace ChopChopMeow;
@@ -39,6 +41,19 @@ internal sealed class CaveGround(CaveMap map) {
 
     /// <summary>The cut rock of one square of ground. Safe to call from any thread.</summary>
     public CaveRock? Rock(Vector2I square) => squares.TryGetValue(square, out var rock) ? rock : squares.GetOrAdd(square, Cut);
+
+    /// <summary>Cuts the rock of every square a passage runs through, so nobody walking there waits for it.</summary>
+    public void CutAll(ParallelOptions options) {
+        var all = new HashSet<Vector2I>();
+        foreach (var tunnel in map.Tunnels)
+            foreach (var bend in tunnel.Bends) {
+                float reach = CaveMap.Widest(bend.HalfWidth) + 2;
+                for (int z = Mathf.FloorToInt((bend.Floor.Z - reach) / Square); z <= Mathf.FloorToInt((bend.Floor.Z + reach) / Square); z++)
+                    for (int x = Mathf.FloorToInt((bend.Floor.X - reach) / Square); x <= Mathf.FloorToInt((bend.Floor.X + reach) / Square); x++)
+                        all.Add(new Vector2I(x, z));
+            }
+        Parallel.ForEach(all, options, square => Rock(square));
+    }
 
     private CaveRock? Cut(Vector2I square) {
         var corner = new Vector2(square.X, square.Y) * Square;

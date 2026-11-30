@@ -168,6 +168,7 @@ public partial class Sounds : Node {
         night = new Playlist(this, "forest", "soft_jazz");
         cave = new Playlist(this, "eerie_crime_background", "ominous_horror_soundtrack");
         farExit = new Playlist(this, "quiet_perseverance");
+        caveTorchAudio = new CaveTorchAudio(); AddChild(caveTorchAudio);
         campfireMusic = new CampfireMusicAudio(PlacedVoice, Reach);
         World.Replaced += campfireMusic.Stop;
         // Loading a sound on its first play would stall that frame.
@@ -391,15 +392,11 @@ public partial class Sounds : Node {
     }
 
     private bool silenced;
-    private CaveTorchAudio? caveTorchAudio;
+    private CaveTorchAudio caveTorchAudio = null!;
 
+    /// <summary>The scorch and groan of a lit torch burning the player in a crawl.</summary>
     internal void PlayCaveTorchBurn() {
-        if (silenced) return;
-        if (caveTorchAudio == null) {
-            caveTorchAudio = new CaveTorchAudio();
-            AddChild(caveTorchAudio);
-        }
-        caveTorchAudio.PlayHit();
+        if (!silenced) caveTorchAudio.PlayHit();
     }
 
     /// <summary>
@@ -408,7 +405,7 @@ public partial class Sounds : Node {
     /// </summary>
     public void StopAll() {
         silenced = true;
-        caveTorchAudio?.StopAudio();
+        caveTorchAudio.StopAudio();
         ProcessMode = ProcessModeEnum.Disabled;
         campfireMusic.Stop();
         foreach (var player in GetChildren().OfType<AudioStreamPlayer>()) player.Stop();

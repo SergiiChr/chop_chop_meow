@@ -86,7 +86,7 @@ internal sealed class StrawBedView {
         rig.Root.Transform = bedFrame * root;
         rig.Show(pose, null, false);
         rig.TipHead(-23 * settle);
-        if (lit) rig.SetBedTorch(fromBed * TorchStand);
+        if (lit) rig.PlaceTorch(fromBed * TorchStand);
         Boot(true, BothBootsOnUntil, .88f, .025f, .012f, .66f, 0);
         Boot(false, .62f, .92f, .035f, -.045f, .60f, .095f);
 

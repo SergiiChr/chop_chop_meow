@@ -818,6 +818,7 @@ As food falls under 20% (`GameData.GrowlBelow`), and with every further 5% gone 
 
 Death moves carried items to a recovery box and respawns the player after a 30-second timer in the free cabin nearest to where they fell, or at the clearing without one.
 Recovery boxes are never automation storage and disappear once empty.
+A box made for a player in the caves rests on the cave floor there (`World.RecoveryBox`).
 
 ### Sight and fog of war
 
@@ -2214,6 +2215,11 @@ ends and to the blocked exit, the three ways onto the outer loop, and one stretc
 A cave is passages of bends (`CaveMap`): each bend has a floor point, half the floor's width and a ceiling.
 A player underground has a floor height (`PlayerState.CaveFloor`) beside their place on the ground, which tells two
 passages apart where one crosses over the other.
+The host takes a guest's report of where they stand underground, or back out on the surface, however far it is from
+the last one, as it does in the valley, so reports lost on the line cost nothing (`Caves.MoveGuest`).
+The valley's wolves neither smell a player in the caves nor count them as watching a den (`World.Unseen`).
+The rock walking reads is cut for every square on other threads when a window loads and when a server starts
+(`CaveGround.CutAll`).
 Where a body can stand is read from the rock as it is drawn (`CaveGround`), so open floor that shows can be walked.
 The drawn floor under the point must lie within 0.3 m of the passage's own, so a shelf in a wall is not walked on.
 Where passages overlap, a point belongs to the one on the walker's own level (`CaveMap.Spot`, `CaveMap.Level`), and

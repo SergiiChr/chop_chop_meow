@@ -258,7 +258,7 @@ public static class WorldModels {
         Stage(Build(new Thing { Kind = ThingKind.Tree, TreeStage = 1 }).Root);
         foreach (var ore in Cliff.Ores) Stage(Build(new Thing { Kind = ThingKind.Mine, Pos = Cliff.Of(ore).MineSpot }).Root);
         Stage(new WolfModel().Root);
-        foreach (var remains in Enum.GetValues<CaveRemains>()) Stage(BuildCaveRemains(remains));
+        foreach (var remains in Enum.GetValues<CaveRemains>()) Stage(CaveRemainsModel.Build(remains));
         var hardHat = new Node3D(); ActorRig.HardHat(hardHat); Stage(hardHat);
         foreach (var instrument in CampfireInstrumentShape.All)
             Stage(CampfireInstrumentShape.Create(instrument, ActorRig.OutfitOf(ActorSkin.Worker).Skin));
@@ -273,8 +273,6 @@ public static class WorldModels {
         for (int variant = 0; variant < LeafShape.Variants; variant++) LeafShape.For(variant);
         scorchTexture ??= ScorchTexture();
     }
-    internal static Node3D BuildCaveRemains(CaveRemains remains) => CaveRemainsModel.Build(remains);
-
     /// <summary>How full a resource is against its size from world generation; the view shrinks deposits toward 55% as they are worked.</summary>
     public static float Fullness(Thing t) => t.Kind switch {
         ThingKind.Stone => t.Remaining / (float)World.StonePile,

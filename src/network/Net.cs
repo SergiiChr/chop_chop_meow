@@ -49,7 +49,7 @@ public partial class Net : Node {
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
     private const int Protocol = 46;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
-    internal const float MaxStep = 3;
+    private const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
     private const int History = 192;
     /// <summary>Largest update sent unreliably; ENet splits anything bigger, and losing any piece loses all of it.</summary>
@@ -443,7 +443,7 @@ public partial class Net : Node {
         // An action on the other channel may have overtaken this report and already put the guest further along.
         if (order < heard.GetValueOrDefault(p.Id)) return;
         heard[p.Id] = order;
-        if (p.SleepingAt != 0 || !Stand(p, at, warp)) return;
+        if (!Stand(p, at, warp) || p.SleepingAt != 0) return;
         using (World.ActAs(p))
             World.Caves.MoveGuest(at, float.IsNaN(caveFloor) ? null : caveFloor, yaw);
         p.GatherTarget = gathering; p.Selected = selected; p.Sprinting = sprinting && Barrel.In(p.Backpack) == null; p.Braking = braking;

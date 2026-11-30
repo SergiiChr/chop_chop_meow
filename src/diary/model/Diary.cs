@@ -28,8 +28,6 @@ public sealed class Diary(World world) {
     /// The checks set it, since a find's pop-up stops its player and a check that gathers would stop with it; the diary's own checks leave it off.
     /// </summary>
     public bool Quiet { get; set; }
-    /// <summary>A player took the find that was waiting in their pop-up.</summary>
-    internal event Action<DiaryFind>? Taken;
 
     /// <summary>
     /// Whether a thing is part of the diary lying in the world: a page floating on the lake, fallen off a tree, crumpled by
@@ -164,11 +162,9 @@ public sealed class Diary(World world) {
     public void Take() {
         if (world.Forwarded(Verb.TakePage)) return;
         var p = world.S.Actor;
-        var find = p.DiaryFinding;
-        if (find == DiaryFind.None) return;
-        p.DiaryFinds.Add(find);
+        if (p.DiaryFinding == DiaryFind.None) return;
+        p.DiaryFinds.Add(p.DiaryFinding);
         p.DiaryFinding = DiaryFind.None;
-        Taken?.Invoke(find);
     }
 
     /// <summary>The acting player leaves the crumpled page by the pile where it lies, which ends its pop-up; they can come back for it.</summary>

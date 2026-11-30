@@ -33,6 +33,38 @@ public static class CaveChecks {
         Test(CheckTheOldCampfireGivesItsPageThenBurnsLikeAnyCampfire, data);
         Test(CheckTheDeadLeftAPickaxeAndATorch, data);
         Test(CheckAPlayerUndergroundComesBackFromASave, data);
+        Test(CheckTheHostTakesAGuestsCaveReportsFromAnyDistance, data);
+        Test(CheckValleyWolvesNeitherSmellNorWaitOnAPlayerInTheCaves, data);
+    }
+
+    private static void CheckValleyWolvesNeitherSmellNorWaitOnAPlayerInTheCaves(GameData data) {
+        var world = NightWorld(data);
+        PutInCave(world, ValleyCaves.Map.Tunnels[0].At(4));
+        var outside = ValleyCaves.Entrance - ValleyCaves.Inward * 4;
+        var wolf = PatrolWolf(world, new Wolf { Pos = outside, Heading = (-ValleyCaves.Inward).Angle() });
+        SafeTick(world, .1f);
+        Require(wolf.Target == 0, "a wolf in the valley should not take a player in the caves behind the cliff as its prey");
+        Require(world.Unseen(outside), "a player in the caves should not count as seeing the valley over them, so a den by them still lets its wolves out");
+    }
+
+    private static void CheckTheHostTakesAGuestsCaveReportsFromAnyDistance(GameData data) {
+        var world = EmptyWorld(data);
+        var way = ValleyCaves.Map.Tunnels[0];
+        // From the valley, well away from the mouth, as after reports of the walk in were lost on the line.
+        world.Player = ValleyCaves.Entrance - ValleyCaves.Inward * 8;
+        world.Tick(.05f);
+        var deep = way.At(10);
+        world.Caves.MoveGuest(ValleyCaves.Ground(deep), deep.Y, 0);
+        Require(world.Caves.Underground && world.Player.DistanceTo(ValleyCaves.Ground(deep)) < .01f,
+            "the host should put a guest underground where their report says, however far from the last one");
+        Require(world.Me.Busy, "a guest walking underground should count as moving, so nothing is hand crafted between steps");
+        var further = way.At(16);
+        world.Caves.MoveGuest(ValleyCaves.Ground(further), further.Y, 0);
+        Require(world.Player.DistanceTo(ValleyCaves.Ground(further)) < .01f, "the host should follow a guest's report six metres on along the passage");
+        var outside = ValleyCaves.Entrance - ValleyCaves.Inward * 6;
+        world.Caves.MoveGuest(outside, null, 0);
+        Require(!world.Caves.Underground && world.Player.DistanceTo(outside) < .01f,
+            "the host should bring a guest back to the surface when their report says they are out, however deep it last had them");
     }
 
     private static void CheckThePlayerWalksInThroughX1AndBackOut(GameData data) {
@@ -225,7 +257,7 @@ public static class CaveChecks {
         foreach (var tunnel in ValleyCaves.Map.Tunnels)
             foreach (var bend in tunnel.Bends) {
                 var ground = ValleyCaves.Ground(bend.Floor);
-                // Only the first metres in from X1 run through the bay's own wall.
+                // Only the first metres in from X1 run through the foot of the cliff.
                 if (ground.DistanceTo(ValleyCaves.Entrance) < 2.5f) continue;
                 Require(Terrain.FromMountains(ground) < -1, $"a passage should stay inside the rock, but at {ground} it is {-Terrain.FromMountains(ground):0.0} m behind the cliff's foot");
             }

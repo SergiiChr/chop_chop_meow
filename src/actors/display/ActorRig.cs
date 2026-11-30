@@ -312,11 +312,6 @@ public sealed class ActorRig {
     private Vector3 FromForearm(bool left, Vector3 point) =>
         hips.Transform * (torso.Transform * (chest.Transform * ((left ? shoulderL : shoulderR).Transform * ((left ? elbowL : elbowR).Transform * point))));
 
-    /// <summary>Draws the player's burning torch beside the bed while both hands take weight.</summary>
-    internal void SetBedTorch(Transform3D fromRoot) {
-        PlaceTorch(fromRoot);
-    }
-
     /// <summary>Points the held shaft from the left fist while keeping the flame upright.</summary>
     internal void AimHeldTorch(Vector3 direction) {
         var up = Root.Basis.Orthonormalized().Inverse() * Vector3.Up;
@@ -335,11 +330,12 @@ public sealed class ActorRig {
         flare /= .5f;
         Flame.Scale = new Vector3(1 + flicker * .1f, .85f + rise * rise * .3f, 1 - flicker * .1f) * (1 + flare * .25f);
         // A swing fans the flame: the lit circle grows by a fifth and settles back.
-        TorchLight.OmniRange = 5 * (1 + .2f * flare);
-        TorchLight.LightEnergy = (1 + flicker * .25f + flare * .3f) * (.3f + darkness * 1.3f);
+        TorchLight.OmniRange = TorchLightRange * (1 + .2f * flare);
+        TorchLight.LightEnergy = (1 + flicker * .25f + flare * .3f) * TorchLightEnergy(darkness);
     }
 
-    private void PlaceTorch(Transform3D fromRoot) {
+    /// <summary>Draws the torch at a place from the rig's root for this frame, as beside the bed while both hands take weight.</summary>
+    internal void PlaceTorch(Transform3D fromRoot) {
         var arm = hips.Transform * torso.Transform * chest.Transform * shoulderL.Transform * elbowL.Transform;
         torch.Transform = arm.AffineInverse() * fromRoot;
         torch.Visible = torchAdjusted = true;

@@ -16,6 +16,19 @@ public static class CaveBuildChecks {
         Test(CheckAPlayerWalksRoundWhatStandsInTheCaves, data);
         Test(CheckWorkersLeaveWhatStandsInTheCavesAlone, data);
         Test(CheckABuildingInTheCavesComesBackFromASave, data);
+        Test(CheckWhatDoesNotFitFromABuildingTakenDownLiesOnTheCaveFloor, data);
+    }
+
+    private static void CheckWhatDoesNotFitFromABuildingTakenDownLiesOnTheCaveFloor(GameData data) {
+        var world = InTheRoom(data);
+        var chest = world.Construction.Build(ThingKind.Chest, RoomSpot)!;
+        Give(world, "stone", 24 * 64);
+        Give(world, "wood", world.Backpack.Room("wood"));
+        Require(world.Backpack.Room("wood") == 0, "the fixture should fill the backpack");
+        Require(world.Construction.Dismantle(chest), "the player should take down a chest beside them in the caves");
+        var box = world.Things.Single(t => t.Kind == ThingKind.Grave);
+        Require(box.CaveFloor is float floor && Math.Abs(floor - chest.CaveFloor!.Value) < .2f && world.Near(box),
+            $"the wood that does not fit should wait in a recovery box on the cave floor where the chest stood, in reach, but lies at {box.CaveFloor}");
     }
 
     /// <summary>The campfire room's floor a few steps from its middle, clear of the old campfire.</summary>

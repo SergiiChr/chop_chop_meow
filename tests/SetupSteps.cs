@@ -249,12 +249,13 @@ internal static class SetupSteps {
         world.Player = new Vector2(at.X, at.Z);
     }
 
-    /// <summary>Moves a player straight onto the cave floor at a spot, facing a way, or back to a spot on the surface: either is minutes of walking from the other.</summary>
+    /// <summary>Moves a player straight onto the cave floor at a spot, facing a way: the far passages are minutes of walking from the surface.</summary>
     internal static void WarpIntoCave(PlayerState player, Vector3 at, float yaw) {
         (player.CaveFloor, player.CaveYaw) = (at.Y, yaw);
         Warp(player, new Vector2(at.X, at.Z));
     }
 
+    /// <summary>Moves a player straight from the caves back to a spot on the surface, minutes of walking from where they were.</summary>
     internal static void WarpOutOfCave(PlayerState player, Vector2 home) {
         Caves.Leave(player);
         Warp(player, home);
@@ -266,6 +267,4 @@ internal static class SetupSteps {
         world.S.Torch = 30;
         world.S.TorchLit = true;
     }
-
-    public static void InjurePlayer(World world, float health) => world.S.Health = health;
 }

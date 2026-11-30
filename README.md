@@ -1191,7 +1191,7 @@ It takes you by the leg when your back is to it, and by the arm, head first, whe
 You can strike again after the first second.
 With one bite left in you, or at the den, it pulls you all the way in and the wolves eat you.
 If you get out of the crawl first, the wolf follows and fights you on your feet, where your weapons hit it and a torch swing sends it home.
-If you die underground, the recovery box stays where you fell.
+If you die underground, the recovery box stays where you fell, and one for what does not fit after taking a building down or stopping a craft there stays on the cave floor too.
 
 ## Gravel paths
 

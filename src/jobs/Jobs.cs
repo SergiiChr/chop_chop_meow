@@ -177,9 +177,10 @@ public sealed partial class World {
         Started(w, target);
     }
 
-    /// <summary>Gives a worker one job at a place, at the end of their list, or takes it away wherever it is, keeping their other jobs.</summary>
+    /// <summary>What a player is told who gives a worker work at a place in the caves.</summary>
     internal const string WorkersStayAbove = "Workers do not go underground.";
 
+    /// <summary>Gives a worker one job at a place, at the end of their list, or takes it away wherever it is, keeping their other jobs.</summary>
     public void SetDuty(Worker w, Thing target, JobKind job, bool on) {
         if (on && target.CaveFloor != null) { Say(WorkersStayAbove); return; }
         if (on == HasDuty(w, target.Id, job) || on && Array.IndexOf(Jobs(target), job) < 0) return;
