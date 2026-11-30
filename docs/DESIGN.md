@@ -2247,10 +2247,12 @@ Someone already poking into the rock, after a load or a wolf's drag, may step an
 square on other threads while it loads.
 The faces cut back from the passages' smooth shape only a little near the floor (`CaveRock`), so the floor's edge is
 smooth and close to the smooth shape.
-`CaveChecks` walks out by key presses from every few metres of every passage and requires a way back from each spot
-reached, has a player follow the middle of the passages through every junction each way, and walks every passage end
-to end both ways in three lanes, steering by the eight key directions and freely, at the real speed of each stance,
-and requires that they never stand still (`CaveTourSteps`), at 60 frames a second and with slow frames mixed in.
+`CaveChecks` walks out by key presses from every fork and end and every sixteen metres of every passage, and requires
+a way back from each spot reached.
+It has a player follow the middle of the passages through every junction each way, and walks every passage end to end
+both ways, steering by the eight key directions in three lanes and freely down the middle, at the real speed of each
+stance, and requires that they never stand still (`CaveTourSteps`), at 60 frames a second and, near the walls, with
+slow frames mixed in.
 `CaveTour` (`--cave-tour <folder>`) does the same walk in the real window by holding the keys through the game's own
 input, and keeps a picture of every place the player stops, with the last two seconds before it.
 A key event sent to the game can be lost, so it sends any key again that the game reads otherwise.

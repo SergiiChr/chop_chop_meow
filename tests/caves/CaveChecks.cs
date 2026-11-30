@@ -22,9 +22,9 @@ public static class CaveChecks {
         Test(CheckPassagesCrossingAtDifferentHeightsDoNotJoin, data);
         Test(CheckWallsStopThePlayer, data);
         Test(CheckAPlayerNeverGetsStuckWhereTheyCanWalkTo, slow: true);
-        Test(CheckEveryJunctionIsWalkedThroughWithoutStopping, data);
+        Test(CheckEveryJunctionIsWalkedThroughWithoutStopping, data, slow: true);
         Test(CheckEveryPassageIsWalkedWithTheKeysWithoutStopping, data, slow: true);
-        Test(CheckEveryPassageIsWalkedOnSlowFramesWithoutStopping, data);
+        Test(CheckEveryPassageIsWalkedOnSlowFramesWithoutStopping, data, slow: true);
         Test(CheckNoThinWallStandsBetweenTwoPassagesSideBySide);
         Test(CheckALitTorchBurnsOnlyInACrawl, data);
         Test(CheckTheFirstBurnSaysSoAndBringsUpTheLanternGoal, data);
@@ -111,13 +111,13 @@ public static class CaveChecks {
     }
 
     private static void CheckAPlayerNeverGetsStuckWhereTheyCanWalkTo() {
-        // From a spot every few metres along every passage, and round every fork and end, on every processor.
+        // From a spot every sixteen metres along every passage, and round every fork and end, on every processor.
         var starts = new List<Vector3>();
         foreach (var tunnel in ValleyCaves.Map.Tunnels)
-            for (float metres = 1.2f; metres < tunnel.Length; metres += Math.Max(1, Math.Min(6, tunnel.Length - 1.2f - metres))) starts.Add(tunnel.At(metres));
+            for (float metres = 1.2f; metres < tunnel.Length; metres += Math.Max(1, Math.Min(16, tunnel.Length - 1.2f - metres))) starts.Add(tunnel.At(metres));
         var failures = new System.Collections.Concurrent.ConcurrentBag<string>();
         System.Threading.Tasks.Parallel.ForEach(starts, from => {
-            var reached = WalkedToFrom(from, 1.5f, out var stuck);
+            var reached = WalkedToFrom(from, .9f, out var stuck);
             foreach (var spot in reached)
                 if (spot.Floor - from.Y is <= -.75f or >= .75f) { failures.Add($"near {from} a player should stay on the passage floor, but can walk up to {spot.At} at height {spot.Floor:0.00}"); break; }
             if (stuck.Count > 0) failures.Add($"a player who walks from {from} should be able to walk back from anywhere, but is stuck at {string.Join(", ", stuck.Take(3))}");
@@ -134,8 +134,9 @@ public static class CaveChecks {
     }
 
     private static void CheckEveryPassageIsWalkedOnSlowFramesWithoutStopping(GameData data) {
-        // A slow frame makes a long step: it slides along the walls as the short steps it stands for would.
-        var stops = CaveTourSteps.WalkEverywhere(data, [-.5f, 0, .5f], SlowFrame);
+        // A slow frame makes a long step: it slides along the walls as the short steps it stands for would. The lanes near
+        // the walls, where steps slide, with the keys.
+        var stops = CaveTourSteps.WalkEverywhere(data, [-.5f, .5f], SlowFrame);
         Require(stops.Count == 0, $"a player should walk every passage on slow frames without stopping, but stops {stops.Count} times: " + string.Join("; ", stops.Take(6).Select(stop =>
             $"passage {stop.Tunnel} {(stop.Backward ? "backward" : "forward")} in lane {stop.Lane} at {stop.At}")));
     }

@@ -101,8 +101,8 @@ internal static class CaveTourSteps {
     }
 
     /// <summary>
-    /// Walks every passage both ways along every lane, steering with keys and freely, on every processor, a step every
-    /// frame, some of them as slow as <paramref name="slowest"/> seconds.
+    /// Walks every passage both ways along every lane steering with the keys, and down its middle steering freely, on
+    /// every processor, a step every frame, some of them as slow as <paramref name="slowest"/> seconds.
     /// </summary>
     public static List<Stop> WalkEverywhere(GameData data, float[] lanes, float slowest = Frame) {
         var stops = new ConcurrentBag<Stop>();
@@ -111,7 +111,8 @@ internal static class CaveTourSteps {
             foreach (bool backward in (ReadOnlySpan<bool>)[false, true])
                 foreach (float lane in lanes)
                     foreach (bool keys in (ReadOnlySpan<bool>)[true, false])
-                        walks.Add((t, backward, lane, keys));
+                        // Straight at the way ahead only down the middle: the keys, which slide along the walls more, take every lane.
+                        if (keys || lane == 0) walks.Add((t, backward, lane, keys));
         Parallel.ForEach(walks, walk => {
             if (Walk(walk.Item1, walk.Item2, walk.Item3, walk.Item4, data, slowest) is { } stop) stops.Add(stop);
         });

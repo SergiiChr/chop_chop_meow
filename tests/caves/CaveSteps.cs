@@ -42,16 +42,23 @@ internal static class CaveSteps {
 
     /// <summary>The player walks along the passages, by the shortest way, to a place of the cave's map.</summary>
     public static void WalkTo(World world, int goal, Action? onTheWay = null) {
+        foreach (var bend in BendsOnTheWayTo(world, goal)) WalkStraightTo(world, ValleyCaves.Ground(bend), onTheWay);
+    }
+
+    /// <summary>
+    /// The floors of the bends on the shortest way along the passages from where the player stands to a place of the cave's
+    /// map: to the nearer end of the passage they stand in, then along each passage that leads on.
+    /// </summary>
+    public static List<Vector3> BendsOnTheWayTo(World world, int goal) {
         var spot = world.Caves.Spot ?? throw new InvalidOperationException($"the player should stand on the cave floor, but is at {world.Player}");
+        var bends = new List<Vector3>();
         var tunnel = Map.Tunnels[spot.Tunnel];
         bool toEnd = tunnel.Length - spot.Metres + Map.Route(tunnel.To, goal) < spot.Metres + Map.Route(tunnel.From, goal);
-        // Bend by bend to that end of the passage they stand in, then along each passage that leads on.
         int from = Mathf.Clamp(Mathf.RoundToInt(spot.Metres / tunnel.Step), 0, tunnel.Bends.Length - 1);
-        for (int i = from; i >= 0 && i < tunnel.Bends.Length; i += toEnd ? 1 : -1)
-            WalkStraightTo(world, ValleyCaves.Ground(tunnel.Bends[i].Floor), onTheWay);
+        for (int i = from; i >= 0 && i < tunnel.Bends.Length; i += toEnd ? 1 : -1) bends.Add(tunnel.Bends[i].Floor);
         int reached = toEnd ? tunnel.To : tunnel.From;
         for (int passages = 0; reached != goal; passages++) {
-            Require(passages < Map.Tunnels.Length, $"the player should have reached place {goal} of the cave");
+            Require(passages < Map.Tunnels.Length, $"some way along the passages should lead to place {goal} of the cave");
             CaveTunnel? next = null;
             float shortest = float.PositiveInfinity;
             foreach (var candidate in Map.Tunnels) {
@@ -61,10 +68,10 @@ internal static class CaveSteps {
             }
             Require(next != null, $"some passage should lead on from place {reached} toward place {goal}");
             bool forward = next.From == reached;
-            for (int i = forward ? 0 : next.Bends.Length - 1; i >= 0 && i < next.Bends.Length; i += forward ? 1 : -1)
-                WalkStraightTo(world, ValleyCaves.Ground(next.Bends[i].Floor), onTheWay);
+            for (int i = forward ? 0 : next.Bends.Length - 1; i >= 0 && i < next.Bends.Length; i += forward ? 1 : -1) bends.Add(next.Bends[i].Floor);
             reached = forward ? next.To : next.From;
         }
+        return bends;
     }
 
     /// <summary>Metres of crawl between the player and a den, or infinity when they are off its crawl.</summary>
@@ -124,9 +131,9 @@ internal static class CaveSteps {
 
     /// <summary>Whether the player has to go down on hands and knees anywhere on the shortest way from where they stand to a place of the cave's map.</summary>
     public static bool CrawlsOnTheWayTo(World world, int goal) {
-        bool crawled = false;
-        WalkTo(world, goal, () => crawled |= world.Caves.Stance == CaveStance.Crawling);
-        return crawled;
+        foreach (var bend in BendsOnTheWayTo(world, goal))
+            if (Map.Spot(ValleyCaves.Ground(bend), bend.Y, out var there) && there.Stance == CaveStance.Crawling) return true;
+        return false;
     }
 
     /// <summary>Where a held key takes someone on the cave floor in two steps of a jog, a fifth of a metre, one of eight ways.</summary>
