@@ -45,7 +45,7 @@ public partial class WorldView {
         GD.Print($"PROTON-SCATTER: {grass.Count} meadow patches, {ferns.Count} ferns, {flowers.Count} flowers (baked candidates: {points.Count})");
     }
 
-    private static ArrayMesh MeadowMesh() {
+    internal static ArrayMesh MeadowMesh() {
         var surface = new SurfaceTool(); surface.Begin(Mesh.PrimitiveType.Triangles);
         for (int i = 0; i < 7; i++) {
             float angle = i * 2.39996f;

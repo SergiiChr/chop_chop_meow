@@ -113,7 +113,15 @@ internal sealed class CaveRock {
     }
 
     /// <summary>The uncut rock: everything but the passages, and only behind the mountain's face, so outside the cave only its mouth shows.</summary>
-    public float Smooth(Vector3 p, out CaveBend near) => Math.Min(map.Rock(p, out near), Mountain(p));
+    public float Smooth(Vector3 p, out CaveBend near) => Math.Min(map.Rock(p, out near), Math.Min(Mountain(p), FarMouth(p)));
+
+    /// <summary>The rock face where the far passage opens onto the steppe, keeping a floor across its lip.</summary>
+    private static float FarMouth(Vector3 p) {
+        float depth = p.Z - BadlandsTerrain.Mouth.Y, across = Math.Abs(p.X - BadlandsTerrain.Mouth.X);
+        if (depth is < -5 or > 5 || across > 6) return CaveMap.Solid;
+        float face = depth + Math.Max(0, p.Y) * .12f;
+        return Math.Max(-1.5f, Math.Max(face, Math.Max(across - 3.4f, -depth - 4)));
+    }
 
     /// <summary>
     /// Metres of rock behind the mountain's face, negative out in the valley.

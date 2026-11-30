@@ -79,6 +79,8 @@ public partial class Sounds : Node {
         ["takedown_scream"] = -5,
         ["sting_groan"] = -9,
         ["wolf_hit"] = -5.5f,
+        ["eagle_scream"] = -4,
+        ["eagle_plop"] = -6,
         ["bucket_hit"] = -6,
         [GoalPopup.NewSound] = -3,
         [GoalPopup.CompletedSound] = -10.5f,

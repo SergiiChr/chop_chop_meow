@@ -21,7 +21,7 @@ description: Build, change, or review 3D models and their in-game icons for Chop
    For a prop visible in several states, give moving or optional parts their own nodes.
    Keep each assembled model within its triangle ceiling, including visible attachments.
    Use [ModelSteps.Triangles](../../../tests/ModelSteps.cs) when checking the cost of a built model or heap.
-   Register world models through [WorldModels](../../../src/WorldModels.cs) and use its warm-up path for new
+   Register world models through [WorldModels](../../../src/world/display/WorldModels.cs) and use its warm-up path for new
    meshes and materials that would otherwise first draw during play.
 4. Render a game-camera screenshot with `./build.py play -- --showcase --screenshot /absolute/path.png`.
    Check the silhouette at play distance and use a close view to check fit, clearances, and contact points.

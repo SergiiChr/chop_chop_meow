@@ -12,7 +12,27 @@ public partial class Game {
     private async Task RunCaveUIChecks() {
         await TestClean(CheckTheCaveIsSteeredAndZoomedLikeTheValley);
         await TestClean(CheckThePileAsksYesOrNo);
+        await TestClean(CheckTheFarExitStoneCanBeSelected);
         await TestClean(CheckCaveMusicRotatesAndCrossfadesAtTheFarExit);
+    }
+
+    private async Task CheckTheFarExitStoneCanBeSelected() {
+        await CloseWithEsc();
+        var home = world.Player;
+        var stone = Hosted.Things.Single(CaveBlockage.Is);
+        try {
+            WarpIntoCave(HostedMe, CaveBlockage.At + new Vector3(ValleyCaves.FarSideBack.X, 0,
+                ValleyCaves.FarSideBack.Y) * 1.3f, 0);
+            await Until(() => world.Caves.Underground && world.Find(stone.Id) != null, "the player beside the blocked exit", 5);
+            Require(view.Pick(view.Screen(stone.Pos, 1.1f))?.Id == stone.Id,
+                "the stones blocking the far exit must be selectable at their visible face");
+            await Click(view.Screen(stone.Pos, 1.1f));
+            await Until(() => ShowsResourceStock("stone", "100"), "the stone deposit's remaining stock", 5);
+            Require(HasLabel(panel, "Workers do not go underground."),
+                "the deposit must explain why no worker can be assigned");
+            await CloseWithEsc();
+        } finally { WarpOutOfCave(HostedMe, home); }
+        await Until(() => !world.Caves.Underground && world.Player.DistanceTo(home) < .01f, "the player back in the valley", 5);
     }
 
     private async Task CheckTheCaveIsSteeredAndZoomedLikeTheValley() {

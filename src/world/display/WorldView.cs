@@ -79,7 +79,9 @@ public partial class WorldView : Node3D {
     private ProceduralSkyMaterial skylight = null!;
     private Sky overheadSky = null!;
     private FirstPersonSky? previewSky;
-    private Node3D scene = null!;
+    private Node3D scene = null!, valleyGround = null!;
+    private BadlandsView badlands = null!;
+    private bool badlandsShown, farDaylightShown;
     /// <summary>The players' figures, which stay in view when the valley is hidden for someone in the caves.</summary>
     private Node3D people = null!;
     /// <summary>The placement preview, which shows over the cave floor as it does over the valley's ground.</summary>
@@ -214,7 +216,7 @@ public partial class WorldView : Node3D {
     internal static Vector3 To3(Vector2 p, float y = 0) => new(p.X, y, p.Y);
 
     /// <summary>Where someone or something at <paramref name="p"/> stands, <paramref name="rise"/> above the ground: on the lake bed in its shallows.</summary>
-    internal static Vector3 StandsAt(Vector2 p, float rise = 0) => To3(p, rise - Terrain.BedDepth(p));
+    internal static Vector3 StandsAt(Vector2 p, float rise = 0) => To3(p, rise + (BadlandsTerrain.Contains(p) ? BadlandsTerrain.Height(p) : -Terrain.BedDepth(p)));
 
     /// <summary>
     /// Where a thing's model stands: on the lake bed for one lying in the shallows, and on the ground everywhere else.
@@ -301,7 +303,10 @@ public partial class WorldView : Node3D {
         };
         camera.AddChild(fogCover);
         warmStage = new Node3D();
-        BuildGround(scene, warmStage);
+        valleyGround = new Node3D(); scene.AddChild(valleyGround);
+        BuildGround(valleyGround, warmStage);
+        badlands = new BadlandsView { Visible = false }; scene.AddChild(badlands);
+        BadlandsView.Warm(warmStage);
         BuildLook();
         BuildEffects(scene);
         PileShape.Warm(World.Data);
@@ -312,6 +317,7 @@ public partial class WorldView : Node3D {
         for (int i = 0; i < World.Carts; i++) idleCarts.Push(NewCart());
         playerShirt = Shirts[0];
         playerRig = MakePlayerRig();
+        eagleView = new EagleView(scene, this, warmStage);
         playerRing = Torus(scene, .9f, 1, Vector3.Zero, Flat(new Color(.95f, .88f, .57f, .6f)));
         playerRing.Scale = new Vector3(.42f, 1, .42f);
         playerRing.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
@@ -327,6 +333,8 @@ public partial class WorldView : Node3D {
         World.PlayerActed += PlayerActed;
     }
 
+    private EagleView eagleView = null!;
+
     private ActorRig MakePlayerRig() {
         var rig = new ActorRig(ActorSkin.Player, playerShirt);
         FirstPersonCamera.SetHeadLayer(rig.Head);
@@ -340,7 +348,7 @@ public partial class WorldView : Node3D {
     private static readonly StringName FogPlayer = "player", FogRadius = "radius", FogMemory = "memory";
 
     private void UpdateFog() {
-        if (FirstPerson) return;
+        if (FirstPerson || badlandsShown) return;
         bool clearReview = AnimationReview || filming || EnvironmentReview && !EnvironmentReviewFog;
         fog.SetShaderParameter(FogPlayer, World.Player);
         fog.SetShaderParameter(FogRadius, clearReview ? 1e6f : World.Data.SightRadius);
@@ -445,6 +453,8 @@ public partial class WorldView : Node3D {
             if (World.Me.BoatStep != BoatStep.None)
                 floor = playerRig.Root.GlobalPosition.Y - (BoatShape.FloorTop + BoatShape.Freeboard + .58f) * seated;
             if (World.Me.BoatId == 0 && World.Me.PierShed == 0) at += player.Surface.Offset;
+            floor += EagleView.Height(World.Me);
+            at += EagleView.Offset(World.Me);
             firstPerson.Frame(camera, at, floor);
             return;
         }
@@ -459,6 +469,7 @@ public partial class WorldView : Node3D {
         var back = new Vector3(across, MathF.Sin(pitch), across).Rotated(Vector3.Up, Mathf.DegToRad(turn));
         var target = AnimationReview ? ReviewCenter + To3(reviewActor.Position, WaterReview != null ? reviewActor.Lift : 0)
             : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? followed, ReviewCameraLift + caveCameraFloor);
+        if (badlandsShown) target.Y += BadlandsTerrain.Height(followed);
         camera.Basis = Basis.LookingAt(-back, Vector3.Up);
         camera.Position = target + back * (EnvironmentReview ? EnvironmentCameraDistance : 60);
         if (EnvironmentReview && EnvironmentCameraDistance > 60) sun.DirectionalShadowMaxDistance = EnvironmentCameraDistance + 40;
@@ -761,6 +772,7 @@ public partial class WorldView : Node3D {
         bool moved = dt > 0 || worldReplaced;
         if (moved || EnvironmentReview) UpdateActors(dt);
         ShowCaves(dt);
+        eagleView.Update(World, this, dt);
         SyncThings(dt);
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
@@ -1584,6 +1596,9 @@ public partial class WorldView : Node3D {
         float wobble = prop.Shake * MathF.Sin(Elapsed * 34);
         float flicker = MathF.Sin(Elapsed * 13 + t.Id) * .5f + MathF.Sin(Elapsed * 7.3f + t.Id * 3) * .5f;
         switch (prop) {
+            case CaveBlockageProp blockage:
+                blockage.Pose(t, dt, watched);
+                break;
             case PierProp pier:
                 PosePier(pier, t, dt, live);
                 break;
@@ -2458,7 +2473,7 @@ public partial class WorldView : Node3D {
         // The camera follows the floor's rise and fall slowly, so its small steps do not shake the view.
         float floor = World.Caves.Floor;
         caveCameraFloor = belowShown && Math.Abs(floor - caveCameraFloor) < 1 ? Mathf.Lerp(caveCameraFloor, floor, 1 - MathF.Exp(-4 * dt)) : floor;
-        if (below == belowShown || changing) return;
+        if (below == belowShown || changing) { SyncRegion(); return; }
         belowShown = below;
         scene.Visible = fogCover.Visible = sun.Visible = !below;
         environment.AmbientLightSource = !below ? Godot.Environment.AmbientSource.Sky
@@ -2467,6 +2482,27 @@ public partial class WorldView : Node3D {
         environment.ReflectedLightSource = below ? Godot.Environment.ReflectionSource.Disabled : Godot.Environment.ReflectionSource.Sky;
         // Eyes used to the dark make more of the same torchlight.
         environment.TonemapExposure = below ? CaveExposure : SurfaceExposure;
+        SyncRegion();
+    }
+
+    private void SyncRegion() {
+        bool steppe = !belowShown && BadlandsTerrain.Contains(World.Player);
+        if (steppe != badlandsShown) {
+            badlandsShown = steppe;
+            badlands.Visible = steppe;
+            valleyGround.Visible = !steppe;
+            fogCover.Visible = !belowShown && !FirstPerson && !steppe;
+            if (!steppe) badlands.Watch(default, default, false);
+        }
+        if (steppe) badlands.Watch(To3(World.Player, World.WalkingHeight(World.Player)), camera.GlobalBasis.Z, true);
+        bool nearFar = belowShown && World.Player.DistanceSquaredTo(BadlandsTerrain.Mouth) < 147;
+        if (nearFar && !World.Caves.ExitBlocked) {
+            caves.Daylight(true, World.Player, World.MoonUpAt(World.Time) ? 0 : Math.Clamp(sun.LightEnergy / DaySun, 0, 1), sun.LightColor);
+            farDaylightShown = true;
+        } else if (farDaylightShown) {
+            caves.Daylight(false, default, 0, default);
+            farDaylightShown = false;
+        }
     }
 
     // ---------- 2D overlay: names, progress and forge heat ----------

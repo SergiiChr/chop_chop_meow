@@ -70,6 +70,8 @@ Play accepts Godot arguments after `--`:
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den`, `mine` (with `--mine-ore iron`) or `cave`, the cave's mouth with nothing standing in front of it; add `--review-fog` for fog, `--day-phase 0.5` for another time of day, and `--zoom`, `--camera-turn` and `--camera-pitch` for another view |
 | `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
 | `--showcase --cave-play entrance` | Start in front of X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--day-phase 0.3` sets the time of day as a share of the day after 6:00, `--cave-build` adds wood, stone and planks to build with, `--cave-walk` walks the player on along their passage, `--zoom`, `--camera-turn` and `--camera-pitch` set the valley camera's view of them, `--cave-survey <folder>` stands the player every two metres along every passage and lists how brightly their light shows the floor, with a picture of each stand, `--cave-tour <folder>` walks every passage end to end both ways, down its middle and near each wall, by holding the movement keys and lists every place the player stops, with a picture of each (`--cave-tour-only 11:1:0.5` walks only passage 11 backward near one wall, `--cave-tour-hitch 120` holds up every frame by 120 ms), `--cave-lit` lights the whole cave evenly, `--cave-facing 90` turns the player |
+| `--showcase --cave-blockage` | Start beside the rocks with a pickaxe and lit lantern. Choose the stock with `--blockage-remaining` or hold the mining control automatically with `--blockage-mine` |
+| `--showcase --badlands-entrance 1` | Start one metre outside the cleared far cave mouth. Set the distance with the number, `--badlands-across` to stand to one side, and `--zoom`, `--camera-turn` or `--camera-pitch` to inspect the steppe from another angle, or `--badlands-first-person` to look out from the mouth. Add `--eagle-encounter` to walk out until the bird takes the player |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
@@ -1135,6 +1137,14 @@ The remove tool still switches layers with right-click and takes up a pipe or a 
 
 A cave opens as a hole at the foot of the left cliff, near the valley's inland end.
 Walk into its mouth to go in, and walk back out the same way.
+The far exit opens onto the Badlands, a rocky steppe with green bunchgrass, low shrubs and layered cliffs.
+You can turn back near the mouth. Seven metres out, a hawk scream stops you in your tracks.
+While you look around, an eagle swoops down, takes hold and lifts you away. The screen fades during the flight.
+The bird drops you beside the nearest cabin with room, or at the spawn point if no cabin is available.
+The fall kills you and leaves your belongings in the usual recovery box. The normal respawn countdown starts on impact.
+The eagle returns on each visit. If several players reach it together, they wait at the boundary and it takes them one at a time.
+
+After its stone deposit is cleared, you can walk through that mouth in either direction.
 The view goes dark for a moment as the valley gives way to the cave.
 Inside there is no daylight: only a torch, a lantern or the cave's campfire shows the rock, and only as far as its light reaches.
 
@@ -1173,7 +1183,9 @@ Click what you find to walk over and take it:
 - a half burned page in the ashes of the old campfire. A click on the campfire takes the page first. With the page taken it is a campfire like any other: click it to feed and light it;
 - a steel pickaxe by loose bones in one dead end, and a torch by a skull in another.
 
-The passage toward the far side of the range ends at a blocked exit, and says so when you reach it.
+The far exit is blocked by a selectable stone deposit holding 100 stone.
+Mine it with a pickaxe. Pieces fall away as you work, and the last stones collapse before the way opens.
+Everyone shares the deposit's progress, which is kept in the save. Workers cannot be assigned to it.
 
 Where you can stand upright you can build what stands alone: a chest, a campfire, a straw bed, either furnace, an anvil, a crafting bench, a tool station, a cooking table, a canning or packing station, and you can put down crates, barrels and lanterns.
 They work for you as they do outside, and you walk round them.

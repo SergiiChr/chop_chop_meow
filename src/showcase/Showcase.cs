@@ -73,6 +73,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
 
     /// <summary>Builds the scene; --zoom then overrides its camera zoom, for looking closely at a model.</summary>
     private void Stage() {
+        if (Launch.Has("--cave-blockage")) { CaveBlockageReview(); return; }
+        if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
         if (Launch.Has("--brickwork")) { BrickworkReview(); return; }
         if (Launch.Value("--pier") is string pier) { PierReview(pier); return; }
         if (Launch.Value("--straw-bed") is string bedPose) { StrawBedScene(bedPose); return; }
@@ -92,6 +94,52 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             if (Launch.Has("--panel")) panel.Select(cabin);
         }
         if (Launch.Value("--wolf-scene") is string wolves) view.AddChild(new WolfReview { World = world, View = view, Cabin = world.Things.First(t => t.Kind == ThingKind.Hut), Scene = wolves });
+    }
+
+    /// <summary>Playable mining at the blocked exit, with optional automatic mining for a recording.</summary>
+    private void CaveBlockageReview() {
+        CavePlay("far");
+        world.S.TorchLit = false;
+        world.S.Backpack.Add("steel_pick", 1);
+        var lantern = world.Lanterns.NewEmpty();
+        world.Lanterns.FillForReview(lantern, Lanterns.Capacity);
+        world.S.Backpack.Add(lantern);
+        world.Lanterns.ToggleInHand(Lanterns.Id(lantern.Key));
+        var stone = world.Things.Single(CaveBlockage.Is);
+        stone.Remaining = (int)Launch.Number("--blockage-remaining", 100);
+        world.Player = stone.Pos + ValleyCaves.FarSideBack * 1.5f;
+        world.Me.CaveFloor = CaveBlockage.At.Y;
+        world.Me.Selected = "steel_pick";
+        world.SetHotbar(0, "steel_pick");
+        world.Look();
+        if (Launch.Has("--blockage-mine"))
+            view.GetTree().CreateTimer(1).Timeout += () => Input.ParseInputEvent(new InputEventMouseButton {
+                ButtonIndex = MouseButton.Right,
+                Pressed = true,
+                Position = view.Screen(stone.Pos, 1.1f),
+            });
+        if (Launch.Has("--hide-ui")) ui.Visible = false;
+    }
+
+    /// <summary>Starts outside the cleared far cave mouth for reviewing the steppe from a normal walking camera.</summary>
+    private void BadlandsEntrance() {
+        world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .31f);
+        foreach (var stone in world.ThingsOf(ThingKind.Stone))
+            if (CaveBlockage.Is(stone)) { stone.Remaining = 0; stone.Progress = world.Time - CaveBlockage.CollapseSeconds; }
+        Caves.Leave(world.Me);
+        if (Launch.Has("--badlands-first-person")) { view.FirstPersonPreview = true; view.Face(-BadlandsTerrain.Inward); }
+        world.Player = BadlandsTerrain.Point(Launch.Number("--badlands-across", 0), Launch.Number("--badlands-entrance", 1));
+        view.Zoom = Launch.Number("--zoom", view.Zoom);
+        view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
+        if (Launch.Value("--camera-pitch") is string pitch) view.CameraPitch = float.Parse(pitch);
+        panel.Close();
+        world.Look();
+        if (Launch.Has("--eagle-encounter")) {
+            var cabinAt = Terrain.Spawn + new Vector2(-3, -2);
+            world.S.Things.RemoveAll(thing => thing.Pos.DistanceTo(cabinAt) < 3);
+            world.Add(ThingKind.Hut, cabinAt);
+            view.AddChild(new EagleWalk { World = world });
+        }
     }
 
     /// <summary>Puts the player by X1 or at a named spot in the caves, with a lit torch unless <c>--unlit</c> is given, or with a full lantern in hand for <c>--cave-lantern</c>.</summary>

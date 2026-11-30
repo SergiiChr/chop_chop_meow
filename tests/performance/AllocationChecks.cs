@@ -19,6 +19,7 @@ public static class AllocationChecks {
         Test(CheckWalkingAGravelPathAllocatesNothing, data);
         Test(CheckWalkingACavePassageAllocatesNothing, data);
         Test(CheckADenWolfChasingAPlayerAllocatesNothing, data);
+        Test(EagleEncounterChecks.CheckFlyingAboveTheSteppeAllocatesNothing, data);
         Test(PlumbingAllocationChecks.CheckPumpingIntoTwoBarrelsStaysWithinAllocationBudget, data);
         Test(CheckAWorkingSettlementStaysWithinItsBudget, data);
         Test(GlassJarChecks.CheckAWorkingGlassCrewAllocatesNothing, data);

@@ -345,14 +345,13 @@ public static class CaveChecks {
     }
 
     private static void CheckTheBlockedExitSaysSoOnArrival(GameData data) {
-        var world = EmptyWorld(data);
+        var world = new World(data);
         const string blocked = "The tunnel leads to the other side of the valley, but the exit is blocked.";
-        var end = ValleyCaves.Ground(ValleyCaves.FarSide);
         PutInCave(world, ValleyCaves.FarSide + new Vector3(ValleyCaves.FarSideBack.X, 0, ValleyCaves.FarSideBack.Y) * 6);
         var said = Told(world);
         SafeTick(world, 1, .1f);
         Require(!said.Contains(blocked), "the blocked exit should say nothing until the player reaches it");
-        WalkStraightTo(world, end);
+        Walk(world, -ValleyCaves.FarSideBack, 5);
         SafeTick(world, 2, .1f);
         Require(said.Count(line => line == blocked) == 1, "reaching the blocked exit should say once that it is blocked");
         Require(world.Caves.Music == CaveMusicCue.FarExit, "the far exit's music should play at the blocked exit");

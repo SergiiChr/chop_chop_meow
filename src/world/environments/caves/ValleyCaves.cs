@@ -142,6 +142,10 @@ internal static class ValleyCaves {
         }
         foreach (var room in rooms)
             tunnels.Add(new CaveTunnel(room.From, room.To, places[room.From], places[room.To], room.FromWidth, room.ToWidth, room.Ceiling));
+        // A short apron belongs to both floors so walking can cross the mouth in either direction.
+        var lip = Ground(FarSide) - Vector2.Down * 1.6f;
+        int farOutside = Place(new Vector3(lip.X, 0, lip.Y));
+        tunnels.Add(new CaveTunnel(far, farOutside, FarSide, places[farOutside], 1.05f, 1.05f, 2.5f));
         Map = new CaveMap(places.ToArray(), tunnels.ToArray());
         DiaryBack = Back(diary);
         FarSideBack = Back(far);

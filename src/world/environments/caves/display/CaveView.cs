@@ -23,6 +23,7 @@ internal sealed partial class CaveView : Node3D {
     private Stopwatch? clock;
     private bool below;
     private int triangles;
+    private SpotLight3D farDaylight = null!;
 
     private static ShaderMaterial MakeRock() {
         var rock = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/environment/cave/cave_rock.gdshader") };
@@ -38,6 +39,16 @@ internal sealed partial class CaveView : Node3D {
         Remains(CaveRemains.Bones, ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0], .25f, .2f, .4f);
         Remains(CaveRemains.Skull, ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1], .2f, -.2f, .15f);
         Remains(CaveRemains.Skeleton, ValleyCaves.FarSide, ValleyCaves.FarSideBack, .9f, .3f, .8f);
+        var mouth = BadlandsTerrain.Mouth - BadlandsTerrain.Inward * 1.2f;
+        farDaylight = new SpotLight3D {
+            Position = new Vector3(mouth.X, 1.65f, mouth.Y),
+            Basis = Basis.LookingAt(new Vector3(BadlandsTerrain.Inward.X, -.27f, BadlandsTerrain.Inward.Y), Vector3.Up),
+            SpotRange = 7,
+            SpotAngle = 42,
+            ShadowEnabled = true,
+            Visible = false,
+        };
+        AddChild(farDaylight);
         var map = ValleyCaves.Map;
         var squares = CaveMesher.Squares(map);
         clock = Stopwatch.StartNew();
@@ -108,6 +119,15 @@ internal sealed partial class CaveView : Node3D {
         AddChild(shade);
         pieces.Add((shown, nearMouth));
         pieces.Add((shade, nearMouth));
+    }
+
+    /// <summary>Daylight spills down the final passage after the stone across it has settled.</summary>
+    public void Daylight(bool underground, Vector2 viewer, float amount, Color color) {
+        bool nearby = underground && amount > .002f && viewer.DistanceSquaredTo(BadlandsTerrain.Mouth) < 147;
+        farDaylight.Visible = nearby;
+        if (!nearby) return;
+        farDaylight.LightEnergy = amount * .82f;
+        farDaylight.LightColor = color;
     }
 
     /// <summary>

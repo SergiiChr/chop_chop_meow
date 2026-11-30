@@ -257,6 +257,12 @@ UI and input:
 | `src/actors/HighStep.cs` | Locates a tall lip between two walkable surfaces and controls how quickly a player or worker crosses it |
 | `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
+| `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, walkable steppe and matching ground heights |
+| `src/actors/enemies/eagle/EagleEncounter.cs` | The eagle's boundary, queue, flight and fatal drop |
+| `src/actors/enemies/eagle/display/EagleModel.cs`, `src/actors/enemies/eagle/display/EagleView.cs` | The eagle's wings and talons, the player's poses and the fade during flight |
+| `src/world/environments/caves/CaveBlockage.cs`, `src/world/environments/caves/display/CaveBlockageProp.cs` | The far exit's stone deposit and its falling rocks |
+| `src/showcase/EagleWalk.cs` | The walk from the Badlands entrance to the eagle for a recording |
+| `src/world/environments/badlands/display/BadlandsView.cs`, `src/world/environments/badlands/display/BadlandsMesh.cs`, `src/world/environments/badlands/display/BadlandsPlants.cs`, `src/world/environments/badlands/display/BadlandsPortal.cs` | Chunked Badlands rock and ground, shared valley grasses and textured foliage, and the far cave arch |
 | `src/world/environments/caves/ValleyCaves.cs` | The caves' passages and places in valley coordinates, from the hand-drawn map: X1, the campfire room, the skeleton's end, the dead ends, the blocked exit and each den's crawl |
 | `src/world/environments/caves/model/CaveMap.cs`, `src/world/environments/caves/model/CaveTunnel.cs`, `src/world/environments/caves/model/CaveBend.cs`, `src/world/environments/caves/model/CaveSpot.cs` | A cave as passages of bends half a metre apart: where a player can stand and slide, the ceiling over them, routes between places, and the open space the rock is drawn round |
 | `src/world/environments/caves/model/CaveRock.cs`, `src/world/environments/caves/model/CaveGround.cs` | The rock round the passages broken into flat faces, and the floor and walls read from it for walking |
@@ -324,7 +330,7 @@ Rendering and sound:
 | `src/world/environments/water/display/LakeDressing.cs` | The lake's bank, water, stones, reeds and lily pads |
 | `src/world/environments/water/model/ShoreLook.cs`, `src/world/environments/water/model/WaterBody.cs` | The shore photoscans' looks, and the sea's and the lake's waves and colours |
 | `src/paint_filter/display/PaintFilter.cs` | The paint filter over the drawn world ([assets/environment/paint_filter](../assets/environment/paint_filter/README.md)) |
-| `src/WorldModels.cs`, `src/ModelKit.cs`, `src/*Shape.cs` | Build the models (see [assets/README.md](../assets/README.md)) |
+| `src/world/display/WorldModels.cs`, `src/ModelKit.cs`, `src/*Shape.cs` | Build the models (see [assets/README.md](../assets/README.md)) |
 | `src/glass/display/GlassBlowingView.cs` | The glass blowing pipe, its grip and aim, and the molten glass and finished jar in motion |
 | `src/items/containers/glass_jar/display/GlassJarShape.cs` | Open glass jar meshes and translucent finish for the icon, hands, and heaps |
 | `src/actors/display/ActorRig.cs`, `src/actors/display/HumanShape.cs`, `src/actors/display/HardHatShape.cs` | The person model, its joints and the shapes of its body and hard hat (see [assets/README.md](../assets/README.md)) |
@@ -815,6 +821,12 @@ Under 15% food or drink (`GameData.LowNeed`) the player cannot sprint and the sc
 As food falls under 20% (`GameData.GrowlBelow`), and with every further 5% gone (`GameData.GrowlEvery`), `stomach_growl` plays at the player.
 
 #### Death and recovery boxes
+
+Seven metres from the Badlands mouth, `EagleEncounter` stops the player and queues them for the eagle.
+The server advances one flight at a time, including a flight whose player disconnects.
+The scream and impact travel as reliable positional sounds. Each player sees the movements from their own camera.
+Only the carried player's view fades for the move to the doorstep of the nearest cabin with room, or the spawn point.
+Impact starts the ordinary death countdown and leaves the backpack in a recovery box.
 
 Death moves carried items to a recovery box and respawns the player after a 30-second timer in the free cabin nearest to where they fell, or at the clearing without one.
 Recovery boxes are never automation storage and disappear once empty.
@@ -2212,6 +2224,13 @@ A passage marked as gated has six metres of crawl in its middle (`GateLength`): 
 ends and to the blocked exit, the three ways onto the outer loop, and one stretch of each long passage toward dens 3,
 4 and 5.
 
+The far mouth opens onto the Badlands (`BadlandsTerrain`).
+Its ground is surveyed once on a metre grid and drawn with the same triangles used for walking heights.
+A short cave apron overlaps the surface floor, so either direction crosses without a gap.
+The deposit blocks a body on either side until the last falling stone has settled (`Caves.ExitBlocked`).
+The exterior is a rocky steppe with green bunchgrass and scrub between layered cliffs, with distant terrain and plants
+built at load time so the view is complete from the entrance.
+
 A cave is passages of bends (`CaveMap`): each bend has a floor point, half the floor's width and a ceiling.
 A player underground has a floor height (`PlayerState.CaveFloor`) beside their place on the ground, which tells two
 passages apart where one crosses over the other.
@@ -2271,6 +2290,9 @@ The page shows only to a player who has not taken it, so their click takes the p
 after.
 A step into X1's mouth from the valley takes a player underground and a step back out brings them up (`Caves.Enter`,
 `Caves.Move`).
+The far exit holds a stone deposit (`CaveBlockage`) with 100 stone, using ordinary pickaxe gathering.
+Its remaining stone is shared and saved. Its final mining time is kept in `Thing.Progress`, so the exit remains
+closed for the final collapse. `CaveBlockageProp` drops separate pieces progressively and the upper arch last.
 What lies in the caves is a thing with a floor height too (`Thing.CaveFloor`): the finds, and the recovery box of a
 player who died there.
 
