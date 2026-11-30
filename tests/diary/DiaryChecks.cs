@@ -245,6 +245,6 @@ public static class DiaryChecks {
         TakeEveryFind(world.Arrive("guest", 2));
         Require(world.Goals.Status(GoalId.Diary) == GoalStatus.Active, "another player's pages should not count toward this player's goal");
         TakeEveryFind(world.Me);
-        Require(world.Goals.Status(GoalId.Diary) == GoalStatus.Completed && Diary.FoundDays(world.Me) == 11, "every part of the diary taken should hold all 11 days and complete the goal");
+        Require(world.Goals.Status(GoalId.Diary) == GoalStatus.Completed && Diary.FoundDays(world.Me) == 12, "every part of the diary taken should hold all 12 days and complete the goal");
     }
 }

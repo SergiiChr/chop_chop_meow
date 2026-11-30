@@ -35,7 +35,7 @@ internal sealed class StoreHaul : PlaceHaul {
         void Nearer(ThingKind kind, bool station) {
             foreach (var t in world.ThingsOf(kind)) {
                 float distance = t.Pos.DistanceSquaredTo(origin);
-                if (t == store || best != null && distance >= nearest) continue;
+                if (t == store || t.CaveFloor != null || best != null && distance >= nearest) continue;
                 foreach (var (held, _) in t.Inventory.Items) {
                     var unit = t.Inventory.Object(held);
                     if (!store.Inventory.Wants(held, unit)) continue;

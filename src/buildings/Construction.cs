@@ -13,7 +13,8 @@ public sealed class Construction(World world) {
     /// <summary>How far back from the lake's shore the middle of a building or a yard keeps, and a cabin's door.</summary>
     internal const float ShoreRoom = .8f;
     /// <summary>Ground the middle of a building or a yard, or a cabin's door, can go on: open, and <see cref="ShoreRoom"/> back from the lake's shore.</summary>
-    internal bool DryOpen(Vector2 p) => DryGround(p) && !world.Piers.Walkable(p);
+    /// <summary>For a player underground it is open cave floor on their level, where they could stand upright.</summary>
+    internal bool DryOpen(Vector2 p) => world.Caves.Underground ? world.Caves.Open(p) : DryGround(p) && !world.Piers.Walkable(p);
     private bool DryGround(Vector2 p) => world.CanStand(p) && !Terrain.Sea(p) && !Terrain.InLake(p, ShoreRoom);
     /// <summary>
     /// The spots each kind of building is worked from, relative to it as placed unturned, each with what refuses a placement that leaves it off dry, open ground:
@@ -68,6 +69,8 @@ public sealed class Construction(World world) {
         if (!ValidRotation(kind, rotation)) return "That building cannot go up at this angle.";
         if (world.Occupied) return "You are busy.";
         if (world.S.Sheltered != 0) return "Leave the cabin first.";
+        bool below = world.Caves.Underground;
+        if (below && !Caves.BuildsBelow(kind)) return Caves.NotBelow;
         if (kind == ThingKind.SteelPiping) {
             if (!Enum.IsDefined(pipeShape)) return "Choose a pipe shape.";
             var tile = Terrain.TileAt(p);
@@ -78,7 +81,7 @@ public sealed class Construction(World world) {
                 return "Different liquids cannot share connected pipes.";
             return Unaffordable(kind);
         }
-        if (WolfPatrols.NearDen(p, Den.Clearance)) return "Leave the wolf den's mouth clear.";
+        if (!below && WolfPatrols.NearDen(p, Den.Clearance)) return "Leave the wolf den's mouth clear.";
         if (kind == ThingKind.Mine) return world.Mines.Block(p);
         if (kind == ThingKind.Pier) return world.Piers.PlacementBlock(p);
         if (kind == ThingKind.GravelPath) return world.GravelPaths.Block(Terrain.TileAt(p));
@@ -92,11 +95,13 @@ public sealed class Construction(World world) {
         if (digging && !sand && world.Piers.CoversTile(p)) return "Leave the Pier deck and steps clear.";
         if (kind == ThingKind.Pump) {
             if (!Terrain.InLake(p)) return "Place the intake in the freshwater lake’s shallows.";
-        } else if (!(sand ? DryGround(p) || SandIsland.Dry(p) && world.CanStand(p) : DryOpen(p))) return "Choose dry, open ground.";
+        } else if (below ? !world.Caves.Fits(kind, p) : !(sand ? DryGround(p) || SandIsland.Dry(p) && world.CanStand(p) : DryOpen(p))) return below ? Caves.NoRoomBelow : "Choose dry, open ground.";
         if (kind == ThingKind.StrawBed && !StrawBed.Fits(world, p, rotation)) return "Choose dry, open ground for the whole bed.";
         if (digging && world.GravelPaths.Laid(Terrain.TileAt(p))) return "Choose ground clear of gravel.";
         foreach (var t in world.S.Things)
-            if (t.TakesGround && (!sand || t.Kind != ThingKind.Pier) && (!World.BuiltOver(t.Kind) || digging) && (t.Remaining > 0 || t.Kind == ThingKind.Tree || !t.IsResource) && TooClose(t, kind, p))
+            // Only what stands on the same ground is in the way: the valley's for a player outside, their level of the caves for one below.
+            if ((below ? world.Caves.OnMyLevel(t) : t.CaveFloor == null)
+                && t.TakesGround && (!sand || t.Kind != ThingKind.Pier) && (!World.BuiltOver(t.Kind) || digging) && (t.Remaining > 0 || t.Kind == ThingKind.Tree || !t.IsResource) && TooClose(t, kind, p))
                 return "Leave room around resources and buildings.";
         if (kind == ThingKind.Hut) {
             var door = p + Doorways.DoorOffset.Rotated(rotation);
@@ -104,7 +109,7 @@ public sealed class Construction(World world) {
                 return "Leave open ground in front of the door.";
         }
         if (WorkSpots.TryGetValue(kind, out var spots))
-            foreach (var (spot, block) in spots) if (!world.CanStandDry(p + spot.Rotated(rotation))) return block;
+            foreach (var (spot, block) in spots) if (below ? !world.Caves.Open(p + spot.Rotated(rotation)) : !world.CanStandDry(p + spot.Rotated(rotation))) return block;
         foreach (var hut in world.S.Things.Of(ThingKind.Hut)) {
             if (Doorways.DoorPoint(hut).DistanceTo(p) < World.Footprint(kind) + DoorRoom) return "Leave the cabin's door clear.";
             if (hut.ToWorld(BarrelHaul.LadderApproach).DistanceTo(p) < World.Footprint(kind) + DoorRoom) return "Leave the cabin's ladder clear.";
@@ -176,7 +181,7 @@ public sealed class Construction(World world) {
         world.S.Milestones.Add(kind.Id());
         if (kind == ThingKind.GravelPath) { world.GravelPaths.Lay(Terrain.TileAt(p)); world.Play("place_building", p); return null; }
         if (kind == ThingKind.SteelPiping) { world.SteelPipes.Lay(Terrain.TileAt(p), rotation, pipeShape); world.Play("place_building", p); return null; }
-        var t = world.Add(kind, p, rotation: rotation); world.ClearGround(t); world.Play("place_building", p);
+        var t = world.Add(kind, p, rotation: rotation); world.Settle(t); world.Play("place_building", p);
         if (kind == ThingKind.Campfire) { t.Burn = world.Data.CampfireSeconds; world.Play("start_fire", p); }
         if (kind == ThingKind.Mine) { world.Say($"Marked the {Mines.Name(t)} site. Dig the entrance with a pickaxe, or assign a worker to."); world.Made?.Invoke(world.S.Actor.Id, t.Id); }
         if (kind == ThingKind.Pier) { world.Say("Marked the Pier site. Deliver planks and stone bricks, or assign a hauler."); world.Made?.Invoke(world.S.Actor.Id, t.Id); }
@@ -334,7 +339,7 @@ public sealed class Construction(World world) {
     }
 
     private Inventory RecoveryRoom(ref Inventory? box, Vector2 at, string item, int count) {
-        if (box == null) { box = world.Add(ThingKind.Grave, at).Inventory; box.Slots = 0; }
+        if (box == null) { box = world.RecoveryBox(at).Inventory; box.Slots = 0; }
         int stack = box.StackOf(item);
         box.Slots += (count + stack - 1) / stack;
         return box;

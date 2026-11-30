@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace ChopChopMeow;
 
-public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary }
+public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern }
 
 public enum GoalStatus { Hidden, Active, Completed }
 
@@ -29,6 +29,7 @@ public sealed class Goals(World world) {
         new(GoalId.SteelParts, "Too soft", "Build an anvil and produce your first steel parts.", ThingKind.Anvil.Id(), "steel_parts"),
         new(GoalId.Mines, "Infinite power", "", [ThingKind.Mine.Id(), .. Cliff.Ores.Select(World.ResourceItem)]),
         new(GoalId.Diary, "A success story", "Find all the diary pages."),
+        new(GoalId.Lantern, "A safe light", "You burn yourself with a torch in tight spaces. Make a lantern for a safe source of light.", Lanterns.Item),
     ];
     public static ReadOnlySpan<Goal> Entries => entries;
 
@@ -41,6 +42,7 @@ public sealed class Goals(World world) {
             GoalId.SteelParts => world.HadItself("steel_bar"),
             GoalId.Mines => Status(GoalId.SteelParts) == GoalStatus.Completed,
             GoalId.Diary => Diary.Started(world.Me),
+            GoalId.Lantern => world.Me.CaveBurns > 0,
             _ => true,
         };
         if (!unlocked) return GoalStatus.Hidden;
@@ -57,6 +59,7 @@ public sealed class Goals(World world) {
             GoalId.SteelParts => world.Reached("steel_parts"),
             GoalId.Mines => MinesComplete,
             GoalId.Diary => Diary.FoundDays(world.Me) == DiaryDay.All.Length,
+            GoalId.Lantern => world.Reached(Lanterns.Item),
             _ => throw new ArgumentOutOfRangeException(nameof(id)),
         };
         return completed ? GoalStatus.Completed : GoalStatus.Active;

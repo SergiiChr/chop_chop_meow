@@ -188,6 +188,8 @@ public sealed partial class World {
             case Verb.MoveJob: if (w != null && JobAt(w, new JobSpot(c.Target, c.Count)) is JobEntry moved && JobKey(moved) == c.Item) MoveJob(w, new JobSpot(c.Target, c.Count), new JobSpot((int)c.At.X, (int)c.At.Y)); break;
             case Verb.Settle: if (w != null) SettleDebt(w); break;
             case Verb.TakePage: Diary.Take(); break;
+            case Verb.LeavePage: Diary.Leave(); break;
+            case Verb.CaveKick: CaveDens.Kick(); break;
             case Verb.ReadDiary: Diary.Read(c.Count); break;
         }
         if (t == null) return;
@@ -403,7 +405,8 @@ public sealed partial class World {
         if (Find(p.Sheltered)?.Kind != ThingKind.Hut || !Doorways.HasPlace(p.Sheltered, p)) p.Sheltered = 0;
         p.Door = Doorway.None;
         Boats.Rejoin(p);
-        if (p.Sheltered == 0 && p.BoatId == 0 && !CanStand(p.Pos)) p.Pos = Terrain.Spawn;
+        if (p.CaveFloor is float floor && !Caves.Holds(p.Pos, floor)) Caves.Leave(p);
+        if (p.CaveFloor == null && p.Sheltered == 0 && p.BoatId == 0 && !CanStand(p.Pos)) p.Pos = Terrain.Spawn;
         Forget(p);
         p.SleepingAt = 0;
         p.Mauled = false; p.GatherTarget = 0; p.Selected = ""; p.Sprinting = p.Braking = false; p.TorchKindling = 0;

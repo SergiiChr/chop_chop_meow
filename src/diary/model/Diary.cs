@@ -7,7 +7,8 @@ namespace ChopChopMeow;
 /// <summary>
 /// The diary in <paramref name="world"/>: each player finds its pages for themselves, and reads them back from their own diary.
 /// A find stops its player with a pop-up until they take it.
-/// A page lying in the world shows only to the player it is for: the one on the lake to everyone who has not taken it yet, and one fallen off a tree to the player who chopped.
+/// A page lying in the world shows only to the player it is for: the one on the lake and the diary in the caves to everyone who has not taken them yet, and one fallen off a tree to the player who chopped.
+/// The pile by the cave and the cold campfire in it stay where they are for everyone; only their page goes.
 /// </summary>
 public sealed class Diary(World world) {
     /// <summary>Chance that one gather of a kind that hides a page turns it up for a player who has not found it yet.</summary>
@@ -28,8 +29,12 @@ public sealed class Diary(World world) {
     /// </summary>
     public bool Quiet { get; set; }
 
-    /// <summary>Whether a thing is a page lying in the world: floating on the lake or fallen off a tree.</summary>
-    public static bool IsPage(ThingKind kind) => kind is ThingKind.FloatingPage or ThingKind.FallenPage;
+    /// <summary>
+    /// Whether a thing is part of the diary lying in the world: a page floating on the lake, fallen off a tree, crumpled by
+    /// the pile near the cave or half burned in the cave's campfire, or the diary itself beside the skeleton.
+    /// </summary>
+    public static bool IsPage(ThingKind kind) => kind is ThingKind.FloatingPage or ThingKind.FallenPage
+        or ThingKind.CrumpledPage or ThingKind.CaveDiary or ThingKind.CaveAshes;
 
     /// <summary>The find that a gather of a kind can turn up, or none.</summary>
     internal static DiaryFind HiddenIn(ThingKind kind) => kind switch {
@@ -82,6 +87,9 @@ public sealed class Diary(World world) {
     public static bool ShowsTo(PlayerState p, Thing t) => t.Kind switch {
         ThingKind.FloatingPage => !Holds(p, DiaryFind.Lake),
         ThingKind.FallenPage => p.FallenPage == t.Id,
+        ThingKind.CaveDiary => !Holds(p, DiaryFind.Book),
+        // Once taken, the page in the ashes is gone for its player, and their clicks reach the campfire under it.
+        ThingKind.CaveAshes => !Holds(p, DiaryFind.Ashes),
         _ => true,
     };
 
@@ -90,6 +98,9 @@ public sealed class Diary(World world) {
 
     /// <summary>Whether a player has taken a find or has it waiting in its pop-up.</summary>
     private static bool Holds(PlayerState p, DiaryFind find) => p.DiaryFinds.Contains(find) || p.DiaryFinding == find;
+
+    /// <summary>Whether a find's page still lies where it is found for a player.</summary>
+    public static bool Left(PlayerState p, DiaryFind find) => !Holds(p, find);
 
     /// <summary>
     /// One gather by the acting player of what hides <paramref name="find"/>, <paramref name="at"/> a spot: one time in twenty, it turns up.
@@ -135,10 +146,14 @@ public sealed class Diary(World world) {
     internal void PickUp(Thing page) {
         var p = world.S.Actor;
         if (!ShowsTo(p, page)) return;
-        if (page.Kind == ThingKind.FloatingPage) p.DiaryFinding = DiaryFind.Lake;
-        else {
-            p.DiaryFinding = DiaryFind.Tree;
-            world.S.Things.Remove(page);
+        switch (page.Kind) {
+            case ThingKind.FloatingPage: p.DiaryFinding = DiaryFind.Lake; break;
+            case ThingKind.FallenPage: p.DiaryFinding = DiaryFind.Tree; world.S.Things.Remove(page); break;
+            case ThingKind.CaveDiary: p.DiaryFinding = DiaryFind.Book; break;
+            // The pile stays once its page is gone, and has nothing more to give.
+            case ThingKind.CrumpledPage when Left(p, DiaryFind.Droppings): p.DiaryFinding = DiaryFind.Droppings; break;
+            case ThingKind.CaveAshes: p.DiaryFinding = DiaryFind.Ashes; break;
+            default: return;
         }
         world.PlayerActed?.Invoke(ActorAction.PickUp, At(page));
     }
@@ -150,6 +165,12 @@ public sealed class Diary(World world) {
         if (p.DiaryFinding == DiaryFind.None) return;
         p.DiaryFinds.Add(p.DiaryFinding);
         p.DiaryFinding = DiaryFind.None;
+    }
+
+    /// <summary>The acting player leaves the crumpled page by the pile where it lies, which ends its pop-up; they can come back for it.</summary>
+    public void Leave() {
+        if (world.Forwarded(Verb.LeavePage)) return;
+        if (world.S.Actor.DiaryFinding == DiaryFind.Droppings) world.S.Actor.DiaryFinding = DiaryFind.None;
     }
 
     /// <summary>

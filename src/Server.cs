@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 
 namespace ChopChopMeow;
@@ -66,6 +67,8 @@ public partial class Server : Node {
     public static void Run(Node main, GameData data) {
         Engine.MaxFps = World.TicksPerSecond;
         var server = Start(main, Load(data, int.Parse(Launch.Value("--slot") ?? "-1")), Launch.Value("--owner") ?? "");
+        // The caves' rock, which walking there reads, is cut on other threads now rather than in a tick that needs it.
+        Task.Run(() => ValleyCaves.Map.Ground.CutAll(new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 2) }));
         server.Ended += () => main.GetTree().Quit();
         if (Launch.Has(PerformanceFlag)) main.AddChild(new PerformanceStage(server.World));
         using var file = Godot.FileAccess.Open(Launch.Value("--port-file") ?? throw new InvalidOperationException("A server needs a file to give its port in."), Godot.FileAccess.ModeFlags.Write);

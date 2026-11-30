@@ -47,7 +47,14 @@ Detail past these does not show at the game's camera distance and costs frame ti
 Models are assembled from code-built or baked Godot meshes.
 
 - `src/WorldModels.cs` — world objects, wolf carcass and trade cart.
-- `src/trees/display/TreePlantingShape.cs` — the dig outline, the Pirate Kit hole scaled to fit the outline, and the planted nub.
+- `src/world/environments/caves/display/CaveRemainsModel.cs` — cached meshes for a stretched-out skeleton, the side-lying curled skeleton at X2, and a skull.
+  Loose bones have curved shafts and distinct joint ends, and rest across one another.
+- `src/world/environments/caves/model/CaveRock.cs`, `src/world/environments/caves/display/CaveMesher.cs` — the caves' rock, meshed from the passages' shape in flat
+  faces while the game loads: floors, walls and the rock just inside X1.
+  `assets/environment/cave/cave_rock.gdshader` lays the cave rock scan on every face, floors too, with its bumps and parallax.
+- `src/world/environments/caves/display/CaveFindModels.cs` — the pile and its crumpled page, the diary, the half burned page, and the lost
+  pickaxe and torch.
+- `src/world/environments/terrain/plants/trees/display/TreePlantingShape.cs` — the dig outline, the Pirate Kit hole scaled to fit the outline, and the planted nub.
   The oak appears after the first full day of growth and scales a little larger at each stage.
 - `src/actors/display/ActorRig.cs` — player, worker, courier and the intro film's boss and catgirls, and the tools
   they hold: the steel shovel is a spade with a bar across the top of its handle and a pointed blade, laid through both
@@ -61,9 +68,9 @@ Models are assembled from code-built or baked Godot meshes.
   A material is flat colour or one of the surfaces wood, metal, stone, cloth and earth: the colour stays the model's
   own tint, and the surface lays a photoscan's grain and bump over it in the model's own space, in the material's detail
   layer, so the marks stay put as it moves and a model's own albedo texture stays free.
-  `Scanned` draws one of the scans rock, coal, soil and gravel as it is instead, with its bumps and the engine's
-  parallax, on a mesh that carries its place on the scan in world units: the stone and coal rocks, loose stones and
-  coal, the farm field, the compost mound, the gravel heap and the gravel path tile.
+  `Scanned` draws rock, cave rock, coal, soil and gravel with their own colour, bumps and the engine's parallax.
+  The model carries its place on the scan in world units: stone and coal rocks, loose stones and coal, cave interiors,
+  the farm field, the compost mound, the gravel heap and the gravel path tile.
   The beach cut uses the same sand and soil scans in `sand_cut.gdshader`, which follows the view through the rounded
   opening to show the sloped wall or the soil floor.
   The four tiles at each corner shape the rim, and the view follows the same floor across joined cuts.
@@ -76,16 +83,16 @@ Models are assembled from code-built or baked Godot meshes.
   bushes by their own shader (`NatureShape.ScrubMaterials`). Skin, hair, fur, glass, leaf cards and flames stay flat.
   The surfaces' grain and bump textures and the scans' colour, bump and height maps are in `models/surfaces/`, packed
   by `tools/surface_textures.py`.
-- `src/rest/display/StrawBedModel.cs` — a shallow leaf bed with a folded-leaf rim. Its model and sleep pose references are in [straw_bed/references](models/straw_bed/references/).
-- `src/BottleShape.cs` — refillable steel flask with a wood stopper. Icons, heaps, the tool rack and actors' hands use this model. The gauge uses blue for water and #9b2f4f for jam and stays dark when empty.
-- `src/containers/barrel/display/VesselShape.cs` — a ribbed 50 L steel barrel with a tap and a movable bung in its recessed lid,
+- `src/buildings/sleep/straw_bed/display/StrawBedModel.cs` — a shallow leaf bed with a folded-leaf rim. Its model and sleep pose references are in [straw_bed/references](models/straw_bed/references/).
+- `src/items/containers/bottles/display/BottleShape.cs` — refillable steel flask with a wood stopper. Icons, heaps, the tool rack and actors' hands use this model. The gauge uses blue for water and #9b2f4f for jam and stays dark when empty.
+- `src/items/containers/barrel/display/VesselShape.cs` — a ribbed 50 L steel barrel with a tap and a movable bung in its recessed lid,
   and a 10 L tapered steel bucket with a hollow interior and a wire bail with a wood grip.
   World props, carried props, heaps and icons use the same shapes.
   Water levels share the vessel's icon.
-- `src/cabins/display/CabinWaterModel.cs` — the exterior ladder's rails and rungs, and the roof barrel's four feet
+- `src/buildings/sleep/cabins/display/CabinWaterModel.cs` — the exterior ladder's rails and rungs, and the roof barrel's four feet
   and fill opening.
   The mounted barrel uses the ground barrel's shell turned sideways.
-- `src/IngotShape.cs` — shared tapered cast ingot with beveled ends, metallic finish and casting mark; used by ingot icons, and by heaps as six-packs. Each bar takes its item's colour, which tells them apart: iron dark grey, tin pale, steel blue.
+- `src/items/ingots/display/IngotShape.cs` — shared tapered cast ingot with beveled ends, metallic finish and casting mark; used by ingot icons, and by heaps as six-packs. Each bar takes its item's colour, which tells them apart: iron dark grey, tin pale, steel blue.
 - `src/items/display/ItemShape.cs` — one small model an item for icons and piles, each a mesh that carries its own colours.
   The icon shows the model as built, and a heap is made of pieces of it.
   - Built in code: the acorn with its brown cap, wood parts (a handle with a knob, a grip and two pegs), steel parts (an axe head, a sledge head and a
@@ -104,12 +111,12 @@ Models are assembled from code-built or baked Godot meshes.
   - Cans heap as six-packs and bars as six-packs stacked three across three; a compost pile is a mound of soil with leaves on it and scraps poking out, whatever it holds.
   - Cans in a heap are plainer than in their icons: no rim, rib, lid, bare tin or mark, which do not show at the game's distance.
   - A heap shows as many pieces as its triangles allow, so a full pile and a fully stocked packing station stay under their ceilings whatever the good.
-- `src/items/display/StoneBrickShape.cs` — a split-faced grey brick with clipped corners, shared by the stone brick heap,
+- `src/items/stone_brick/display/StoneBrickShape.cs` — a split-faced grey brick with clipped corners, shared by the stone brick heap,
   icon, bench and pier. The heap lays bricks in rows, and the icon shows two offset bricks.
-- `src/items/display/StoneBrickCutting.cs` — the rough bench stone and two partly dressed forms. The last form uses
+- `src/items/stone_brick/display/StoneBrickCutting.cs` — the rough bench stone and two partly dressed forms. The last form uses
   the finished stone brick mesh. Each form gives the chisel and chips a point on its worked face.
-- `src/CharcoalShape.cs` — charcoal as three pressed briquettes: six-sided logs with a hole through the middle, two lying and one leaning on them, in one mesh that carries its own colours. The icon shows the three as built, and a heap is made of single briquettes.
-- `StockPile` in `src/PileShape.cs` — a good heaped on any model: pieces of the good on a pad, more of them the more there is, drawn in one batch.
+- `src/items/charcoal/display/CharcoalShape.cs` — charcoal as three pressed briquettes: six-sided logs with a hole through the middle, two lying and one leaning on them, in one mesh that carries its own colours. The icon shows the three as built, and a heap is made of single briquettes.
+- `StockPile` in `src/buildings/display/PileShape.cs` — a good heaped on any model: pieces of the good on a pad, more of them the more there is, drawn in one batch.
 
 ### Showing piled resources
 
@@ -149,12 +156,12 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   and pivot in the oarlocks under the rower's hands. The hull tilts and rises with the tide and waves. A water mask follows the inner edge of the gunwales so the floor stays dry.
 
 
-- `src/cabins/display/CabinShape.cs` and `src/cabins/display/CabinModel.cs` — the cabin's shared sloped wall shell with door and window openings, its continuous corrugated roof, and a simple interior. The interior has contrasting wall lining, a wooden floor and a sleeping platform, visible through the open doorway.
-- `src/FurnaceShape.cs` — shared bevelled block faces, a recessed firebox, a shaped steel coping plate and a coal pile of irregular broken slabs with broad fracture faces. The furnace's outdoor `StockPile` shows its selected stocked fuel, a piece for each one up to a small heap, and disappears when that slot is empty.
-- `src/ForgeShape.cs` — the reinforced forge's continuous rounded tank shell, fitted steel bands, recessed refractory chamber and continuous teardrop bellows boards. Its shared meshes keep separate animated bellows pivots and heat glow.
-- `src/AnvilShape.cs` — the anvil's shared cast body with a curved waist, bevelled working face and swept horn.
-- `src/ChestShape.cs` — the hollow wooden chest: bevelled shell and lid, fitted corner guards, loop handles and rear hinge hardware.
-- `src/BenchShape.cs` — shared workbench planks with bevelled edges, fitted aprons and lower stretchers, and a mounted vise with separate jaws. The slotted chisel and hammer keep their visibility handles.
+- `src/buildings/sleep/cabins/display/CabinShape.cs` and `src/buildings/sleep/cabins/display/CabinModel.cs` — the cabin's shared sloped wall shell with door and window openings, its continuous corrugated roof, and a simple interior. The interior has contrasting wall lining, a wooden floor and a sleeping platform, visible through the open doorway.
+- `src/buildings/display/FurnaceShape.cs` — shared bevelled block faces, a recessed firebox, a shaped steel coping plate and a coal pile of irregular broken slabs with broad fracture faces. The furnace's outdoor `StockPile` shows its selected stocked fuel, a piece for each one up to a small heap, and disappears when that slot is empty.
+- `src/buildings/display/ForgeShape.cs` — the reinforced forge's continuous rounded tank shell, fitted steel bands, recessed refractory chamber and continuous teardrop bellows boards. Its shared meshes keep separate animated bellows pivots and heat glow.
+- `src/buildings/display/AnvilShape.cs` — the anvil's shared cast body with a curved waist, bevelled working face and swept horn.
+- `src/buildings/display/ChestShape.cs` — the hollow wooden chest: bevelled shell and lid, fitted corner guards, loop handles and rear hinge hardware.
+- `src/buildings/display/BenchShape.cs` — shared workbench planks with bevelled edges, fitted aprons and lower stretchers, and a mounted vise with separate jaws. The slotted chisel and hammer keep their visibility handles.
 - `CookShape` — caches the cooking table's recessed masonry hearth, bevelled timber joinery, grill and open stew pot, hollow mortar with fitted pestle, and fire mesh, plus the bowl and the pestle as separate meshes for `ActorRig` to put in a grinding actor's hands. `WorldModels.CookingTable` holds the independently visible `Glow` and `Mortar` handles, the light and smoke vent, and the hit volumes.
 - `CanneryShape` — caches the cannery's bevelled steel stove with an open firebox and flue, fitted timber counter, shaped stockpot and lid with open handles, and hand press with cans. Bevels are limited to broad edges. Simplified can profiles and omitted covered caps keep the model light. The fire, light and smoke controls are on `WorldModels.Cannery`.
 - `WorldModels.PackingStation` — a long waist-high table with a sage-painted top, sled-footed legs, straw on the shelf, kraft paper and a twine spool, built in `BenchShape.Packing`.
@@ -213,7 +220,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 ### Nature
 
-- `src/nettles/display/NettleShape.cs` — the nettle: sprigs of Poly Haven's photoscanned Nettle Plant at its lightest
+- `src/world/environments/terrain/plants/nettles/display/NettleShape.cs` — the nettle: sprigs of Poly Haven's photoscanned Nettle Plant at its lightest
   level of detail, whose leaves are cut out of one shared texture drawn as it is.
   A plant in the world is a clump of three sprigs at 3.4 times their scanned size, in one of three looks by its id,
   under 2,600 triangles; the item's icon is the tallest sprig, 935 triangles, and a heap is made of the smallest.
@@ -225,11 +232,11 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   Preview the floating, lying and falling pages with `./build.py play -- --showcase --diary --diary-fall`.
 
 - Tree3D 1.1.0 supplies the baked tree and berry-bush geometry. Preview it with `./build.py play -- --showcase --trees`.
-- `src/Tree3DShape.cs` loads shared tree and berry-bush meshes, and cutout foliage shader materials that sway in the wind (`src/Wind.cs`) and have a blended twin for fading. It also adds the stem under a tree's baked trunk that starts above the ground; a berry bush gets none.
+- `src/world/environments/terrain/plants/trees/display/Tree3DShape.cs` loads shared tree and berry-bush meshes, and cutout foliage shader materials that sway in the wind (`src/world/environments/scenery/display/Wind.cs`) and have a blended twin for fading. It also adds the stem under a tree's baked trunk that starts above the ground; a berry bush gets none.
 - Preview the berry bushes in their five stages, from full to picked clean, with `./build.py play -- --showcase --bushes`. Berries attach to foliage-card twigs and thin out in stages as they are picked. The same view shows plain bushes and stumps, one of each half dug out.
 - `assets/models/tree3d/` contains the baked meshes, SVG leaf/bark textures, triangle manifest and upstream license notices.
 - Regenerate Tree3D output with `./tools/tree3d.py`. Native authoring binaries stay in ignored `.tools/tree3d` and are not needed to play. See [tree3d/README.md](models/tree3d/README.md).
-- `src/NatureShape.cs` supplies shared meshes for stumps, plain bushes, fruit, rocks, ore deposits and loose ore: vertex-coloured, or for stone and coal smooth with a scan draped over them.
+- `src/world/environments/scenery/display/NatureShape.cs` supplies shared meshes for stumps, plain bushes, fruit, rocks, ore deposits and loose ore: vertex-coloured, or for stone and coal smooth with a scan draped over them.
 - `NatureShape.Ore` and `NatureShape.OreChips` — color-neutral host/seam and fractured chip geometry shared by iron and tin deposits for each of three seeded variants. Cached material palettes distinguish rusty iron and pale tin. A coal deposit is the stone deposits' rock group (`NatureShape.Rocks`) drawn as the coal scan. Seams are clipped flush into the four-boulder profiles along continuous bedding planes. The tin-ore icon is rendered from the deposit; coal and iron inventory icons use their separate loose-ore models.
 - `NatureShape.Scrub` — a plain bush's lobe, a lightweight shape that reuses the resource bush's folded-leaf builder. A bush is a world thing of three lobes (`WorldModels.Shrub`), each a little different in size and green by the bush's id. `NatureShape.ScrubMaterials` holds one material for each of a lobe's five greens, all of one shader, which sways a lobe in the wind, parts it around a walker and lays the foliage grain over it in its own space. Bushes cast shadows and stand on the baked scenery spots `Scenery.Bush` picks.
 - `LeafShape` — one shared mesh of twenty-four pointed, folded autumn leaves with tapered stems for the leaf patch. Three fixed seeded layouts add variation alongside the ID-based yaw. Fully raked patches stay hidden until the daily refill. All vertices fit inside the picking radius and height.
@@ -297,6 +304,13 @@ All three are variable fonts weighted in code.
 - Daytime plays `path_to_lake_land.mp3`, `mystic_theme.mp3`, `jazz_jazz_music.mp3`, `jazz_bar.mp3`, `lofi_soul.mp3` and
   `groove_soul.mp3` in order.
 - Night plays `forest.mp3` and `soft_jazz.mp3` in order.
+- `eerie_crime_background.mp3` and `ominous_horror_soundtrack.mp3` play in turn underground.
+- `quiet_perseverance.mp3` plays near the blocked far-side exit.
+
+The cave tracks are used in the game's soundtrack under the [Pixabay Content License](https://pixabay.com/service/license-summary/).
+[Eerie Crime Background](https://pixabay.com/music/mystery-eerie-crime-background-310155/) is by Universfield,
+[Ominous Horror Soundtrack](https://pixabay.com/music/mystery-ominous-horror-soundtrack-312558/) is by TrenoX8, and
+[Quiet Perseverance](https://pixabay.com/music/modern-classical-quiet-perseverance-306991/) is by fhcomposer.
 
 Every ambient track is normalised to -18 LUFS integrated loudness with true peaks below -1 dBTP, so tracks switch without a jump in volume.
 Measure a new track with ffmpeg's `ebur128` filter, then apply the gain that brings it to the target.
@@ -378,6 +392,11 @@ Each cut is faded at both ends, and the cuts of one sound are brought to one mea
 
 `wolf_howl` (a lone wolf, the night's first howl), `wolf_howl_group` (the pack answering) and `hire_sign` (a pen signing paper, cleaned of rumble and room noise) were supplied for this project.
 
+`wolf_growl_approaching` variants 3–5 are cut from [Very angry dog](https://freesound.org/people/locontrario23/sounds/395921/)
+by locontrario23 (Freesound, CC0 1.0), also published on
+[Pixabay](https://pixabay.com/sound-effects/nature-very-angry-dog-101287/).
+Each growl is faded at both ends and matched to the mean loudness of the first two variants.
+
 `rake_leaves` uses three pulls cut from [Pushing Leaves](https://freesound.org/people/jimmybombimmy/sounds/368022/)
 by jimmybombimmy (Freesound, CC0 1.0), also published on [Pixabay](https://pixabay.com/sound-effects/film-special-effects-pushing-leaves-31404/).
 Each cut is faded at both ends and peak-normalised.
@@ -410,6 +429,7 @@ to mono, since what differs between its two channels is 44 dB quieter than the g
 over its last 60 ms so its loop does not click, and peak-normalised.
 It is a 16-bit WAV, which Godot imports compressed (QOA) and set to loop, because the game starts it at a random
 moment and an MP3 would stall the frame getting there ([DESIGN](../docs/DESIGN.md#sound-effects)).
+A torch burn in a crawl plays a short part of that groan with a generated scorching hiss on each hit.
 
 `stomach_growl` is "yet more stomach sounds" by freesound_community (Pixabay 97719, artist Darsycho on Freesound), a recording supplied for this project, with the silence cut from both ends: four seconds of three rumbles.
 
@@ -460,8 +480,9 @@ Moss002, packed at 256 px by `tools/surface_textures.py` with the same script: a
 brightness around the photoscan's mean as a multiplier, at the ground's detail strength, and the normal PNG. The cloth
 weave keeps all of its contrast and is drawn coarse, since a fabric scan is nearly even at the game's distance.
 The scans come through the same script at their full 1K size, so their marks stay sharp at full zoom: rock from
-ambientCG's Rock026, coal from its Rock035 and gravel from its Gravel004, which the ground also draws on gravel paths,
-and soil from the Poly Haven photoscan Red Laterite Soil Stones by Amal Kumar, released under CC0 1.0.
+ambientCG's Rock026, cave rock from its [Rocks016](https://ambientcg.com/view?id=Rocks016), coal from its Rock035 and
+gravel from its Gravel004, which the ground also draws on gravel paths.
+Soil comes from the Poly Haven photoscan Red Laterite Soil Stones by Amal Kumar, released under CC0 1.0.
 The shores in `environment/lake/` are two [Poly Haven](https://polyhaven.com) photoscans by Rob Tuytel, released under
 CC0 1.0 and drawn with their own colours and parallax, both at 2K and one tile 15 world units: Aerial Beach 01 for the
 sea coast's sand, and Coast Sand Rocks 02 for the mossy, stony ground around the lake.

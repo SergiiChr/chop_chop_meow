@@ -50,7 +50,7 @@ internal sealed class TakeBack(World world) {
         void Nearer(ThingKind kind) {
             foreach (var t in world.ThingsOf(kind)) {
                 float distance = t.Pos.DistanceSquaredTo(origin);
-                if (best != null && distance >= nearest || Box(t, item) == null) continue;
+                if (t.CaveFloor != null || best != null && distance >= nearest || Box(t, item) == null) continue;
                 best = t; nearest = distance;
             }
         }

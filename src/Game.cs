@@ -22,6 +22,7 @@ public partial class Game : Node, IGameFlow {
     private Control ui = null!;
     private CanvasLayer layer = null!;
     private Corner corner = null!;
+    private CaveMiniMap caveMiniMap = null!;
     private MessageStack messages = null!;
     private GoalPopup goalPopup = null!;
     private NeedsPlate needsPlate = null!;
@@ -114,8 +115,10 @@ public partial class Game : Node, IGameFlow {
             if (!review) Engine.MaxFps = Settings.FrameLimit;
             BuildHud();
             Settings.ApplyAntiAliasing(GetViewport(), Settings.AntiAliasing);
-            if (Launch.Has("--showcase")) new Showcase(world, view, panel, ui, blackHole, menu, kit, goalPopup).Run();
-            else if (!Launch.Has("--animation-review") && introFolder == null) startMenu.ShowStart();
+            if (Launch.Has("--showcase")) {
+                new Showcase(world, view, panel, ui, blackHole, menu, kit, goalPopup).Run();
+                if (Launch.Has("--cave-map")) player.ToggleLayer();
+            } else if (!Launch.Has("--animation-review") && introFolder == null) startMenu.ShowStart();
             if (Launch.Value("--drive") is string drive) AddChild(new ReviewDrive { Folder = drive });
             // The game opens on the intro film, over the start menu; review runs, checks and a screenshot of the menu open without it.
             if (!review && screenshotPath == null) PlayIntro();
@@ -160,6 +163,8 @@ public partial class Game : Node, IGameFlow {
         player = new PlayerControl(kit, view, panel, hotbar, cursor, moves); panel.Player = player;
         // Under everything else of the interface, so panels and plates stay on top of it.
         ui.AddChild(view.InsideDoorPOV);
+        ui.AddChild(view.CaveDenWindow);
+        caveMiniMap = new CaveMiniMap(world); ui.AddChild(caveMiniMap);
         corner = new Corner(world); ui.AddChild(corner);
         modeLabel = new ModeLabel(kit, player); ui.AddChild(modeLabel);
         ui.AddChild(hotbar);
@@ -212,7 +217,8 @@ public partial class Game : Node, IGameFlow {
     private void OpenGoalFromPopup(Goal goal) {
         if (!cursor.Empty) cursor.Release();
         player.TryCancelMode(); player.CancelEntry();
-        menu.OpenGoal(goal);
+        if (goal.Id == GoalId.Lantern) recipeMap.OpenAt(Lanterns.Item);
+        else menu.OpenGoal(goal);
     }
     private void PlayIntro() { intro = new IntroMovie(sounds) { Name = "intro" }; ui.AddChild(intro); }
     private void Notify(string message) {
@@ -301,6 +307,7 @@ public partial class Game : Node, IGameFlow {
     public void ShowFrameRate(bool on) => corner.FrameRate.Visible = on;
     public void ApplyPaintFilter(bool on) => paintFilter.Visible = on;
     public bool FirstPersonPreview { get => view.FirstPersonPreview; set => view.FirstPersonPreview = value; }
+    public bool CaveMiniMap { get => caveMiniMap.On; set => caveMiniMap.On = value; }
 
     /// <summary>How large the interface is drawn against the size it is laid out for.</summary>
     public const float InterfaceScale = .8f;
@@ -463,6 +470,7 @@ public partial class Game : Node, IGameFlow {
         }
         bool overInterface = OverInterface;
         player.Update(dt, overInterface); panel.ShowAwaited();
+        sounds.CaveMusic = world.Caves.Music;
         if (session is Session.Launching launching) AwaitServer(launching);
         // The server holds the world still while every player has a menu open, which in a game alone is whenever this one does.
         if (kit.Paused != holding) { holding = kit.Paused; net.Hold(holding); }

@@ -19,6 +19,8 @@ public sealed class Thing {
 
     public int Id { get; init; }
     public ThingKind Kind { get; init; }
+    /// <summary>The height of the cave floor this lies on against the valley floor, or null for anything on the surface.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float? CaveFloor { get; set; }
     public float X { get; set; }
     public float Y { get; set; }
     /// <summary>A building's turn in radians from its original direction, positive from X toward Y on the ground.</summary>
@@ -304,7 +306,7 @@ public sealed class SaveState {
     /// Raised whenever a change would make saves written before it load wrong.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 26;
+    public int Version { get; set; } = 29;
     public ThingList Things { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
@@ -417,6 +419,7 @@ public sealed partial class World {
         Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this);
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
         WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); Swings = new Swings(this);
+        Caves = new Caves(this); CaveDens = new CaveDens(this);
         Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this);
         Boats = new Boats(this);
         Farms = new Farms(this); SteelPipes = new SteelPipes(this);
@@ -515,6 +518,8 @@ public sealed partial class World {
     public WolfFollow WolfFollow { get; }
     /// <summary>Players' swings at wolves: when each lands and which wolves it touches.</summary>
     public Swings Swings { get; }
+    public Caves Caves { get; }
+    public CaveDens CaveDens { get; }
     /// <summary>At this much health or less, a wolf's attack takes a player down rather than biting.</summary>
     public const float TakedownHealth = 50;
     public int Day => (int)(S.Time / Data.DaySeconds) + 1;
@@ -550,10 +555,11 @@ public sealed partial class World {
     /// <summary>What the acting player is doing at a cabin's door.</summary>
     public Doorway Door => S.Actor.Door;
     public bool Occupied => S.Actor.BoatId != 0 || Downed || S.Actor.Door != Doorway.None || Sleep.SleepingAt != 0 || S.Actor.DiaryFinding != DiaryFind.None || S.Actor.PierShed != 0;
-    public bool Sees(Vector2 p) => p.DistanceTo(Player) <= Data.SightRadius;
-    /// <summary>Whether no player can see a spot.</summary>
+    public bool Sees(Vector2 p) => !Caves.Underground && p.DistanceTo(Player) <= Data.SightRadius;
+    /// <summary>Whether no player in the valley can see a spot.</summary>
     internal bool Unseen(Vector2 p) {
-        foreach (var player in S.Players) if (player.Pos.DistanceTo(p) <= Data.SightRadius) return false;
+        // A player in the caves sees nothing of the valley over them.
+        foreach (var player in S.Players) if (player.CaveFloor == null && player.Pos.DistanceTo(p) <= Data.SightRadius) return false;
         return true;
     }
     /// <summary>Random spots tried for something that comes up by itself before it goes without one.</summary>
@@ -572,8 +578,9 @@ public sealed partial class World {
     public void CollectKnown(List<Thing> known) {
         known.Clear();
         var me = Me;
-        foreach (var t in S.Things) if (Sees(Diary.At(t)) && Diary.ShowsTo(me, t)) known.Add(t);
-        foreach (var t in S.Remembered.Values) if (!Sees(t.Pos)) known.Add(t);
+        foreach (var t in S.Things) if ((t.CaveFloor != null ? Caves.Sees(t) : Sees(Diary.At(t))) && Diary.ShowsTo(me, t)) known.Add(t);
+        // From the caves nothing of the valley shows, so nothing remembered of it can be pointed at.
+        if (!Caves.Underground) foreach (var t in S.Remembered.Values) if (!Sees(t.Pos)) known.Add(t);
     }
     /// <summary>From inside a cabin only that cabin is within reach.</summary>
     public Vector2 GatherAt(Thing t, Vector2 from) => t.Kind switch {
@@ -591,9 +598,10 @@ public sealed partial class World {
     /// <summary>Whether the player can take from a worker's hands or put something in them: the worker is in sight and within the reach of a building's slots.</summary>
     public bool Reaches(Worker w) => Sees(w) && w.Away <= 0 && w.Commute == 0 && Reaches(w.Pos);
     /// <summary>Whether a spot on the ground is within the player's reach, which nothing is while they are down or in a cabin.</summary>
-    public bool Reaches(Vector2 spot) => !Downed && S.Sheltered == 0 && Player.DistanceTo(spot) <= ItemReach;
-    public bool Near(Thing t, float radius = 3.2f, Vector2? at = null) =>
-        !Downed && (S.Sheltered == 0 || S.Sheltered == t.Id) && Player.DistanceTo(at ?? GatherAt(t, Player)) <= radius;
+    public bool Reaches(Vector2 spot) => !Caves.Underground && !Downed && S.Sheltered == 0 && Player.DistanceTo(spot) <= ItemReach;
+    public bool Near(Thing t, float radius = 3.2f, Vector2? at = null) => !Downed
+        && (t.CaveFloor != null ? Caves.Sees(t) && Player.DistanceTo(t.Pos) <= radius
+            : !Caves.Underground && (S.Sheltered == 0 || S.Sheltered == t.Id) && Player.DistanceTo(at ?? GatherAt(t, Player)) <= radius);
     public int Coins => S.Backpack[Inventory.Coins];
     /// <summary>What every worker's wage comes to each dawn.</summary>
     public int DailyWages {
@@ -727,6 +735,7 @@ public sealed partial class World {
         GrowBushes();
         // Last, so every other thing keeps the id its look comes from.
         Diary.Float();
+        Caves.Furnish();
         Look();
         Replaced?.Invoke();
     }
@@ -759,7 +768,7 @@ public sealed partial class World {
         for (int placed = 0, tried = 0; placed < count && tried < tries; tried++) {
             var p = new Vector2(rng.Next(3, Terrain.Size - 3), rng.Next(3, Terrain.Size - 3));
             if (p.DistanceTo(Terrain.Spawn) < clearing || !Terrain.Open(p) || Terrain.Beach(p) || Terrain.InLake(p, 3.5f) || Cliff.All.Any(c => c.DistanceTo(p) < Cliff.Depth + 2.5f) || InOutcrop(p, 2.5f) || WolfPatrols.NearDen(p, 5)) continue;
-            if (rng.NextDouble() > chance(p) || Crowded(p)) continue;
+            if (rng.NextDouble() > chance(p) || Crowded(p) || Caves.InMouth(p)) continue;
             var t = Add(kind, p, remaining); placed++;
             if (!near.TryGetValue(Cell(p), out var cellList)) near[Cell(p)] = cellList = new();
             cellList.Add(t);
@@ -891,10 +900,11 @@ public sealed partial class World {
     /// <summary>How many times faster than a recipe's own seconds work goes: a bench's speed, or 1 elsewhere and by hand, times the tool's.</summary>
     public float WorkRate(ThingKind? station, string? tool) => (station == ThingKind.Bench ? Data.BenchSpeed : 1) * Speed(tool);
     /// <summary>Tiles a second the acting player moves where they stand: walking or sprinting, and faster on gravel.</summary>
-    public bool CanSprint => Barrel.In(S.Backpack) == null;
+    public bool CanSprint => Barrel.In(S.Backpack) == null && !Caves.Low;
     internal float NeedsDrain => Sleep.SleepingAt == 0 && S.Actor.Sprinting && CanSprint ? Data.SprintDrain : 1;
     public float PlayerSpeed {
         get {
+            if (Caves.Low) return Caves.LowSpeed;
             bool sprint = S.Actor.Sprinting && CanSprint;
             float speed = Barrel.FilledIn(S.Backpack) is string barrel ? Data.WalkSpeed * Barrel.Speed(Vessels.LitersIn(S.Backpack.Object(barrel))) : Data.MoveSpeed(sprint);
             return speed * (sprint ? FoodEffects.SprintMultiplier : 1) * GravelPaths.SpeedAt(Player);
@@ -905,7 +915,8 @@ public sealed partial class World {
         if (Occupied || S.Sheltered != 0) return;
         if (delta == Vector2.Zero) return;
         playerBusy = true;
-        Player = HighStep.Advance(this, Player, Slide(Player, delta), seconds ?? delta.Length() / PlayerSpeed);
+        if (Caves.Underground) Caves.Move(delta);
+        else if (!Caves.Enter(Player + delta)) Player = HighStep.Advance(this, Player, Slide(Player, delta), seconds ?? delta.Length() / PlayerSpeed);
     }
     public string? GatherBlock(Thing t, bool worker = false) {
         if (t.Kind == ThingKind.Water && !worker && Water.FindBottle(S.Backpack) == null && Vessels.Count(S.Backpack, Water.Empty, Water.Liquid, Water.Capacity) > 0 && !Water.HasBucketRoom(S.Backpack)) return "Your bottles are filled.";
@@ -1058,9 +1069,15 @@ public sealed partial class World {
         else t.Heat = Math.Min(100, t.Heat + FurnaceHeat(145));
         PlayerActed?.Invoke(ActorAction.Pump, t.Pos);
     }
+    /// <summary>A recovery box for what the acting player cannot carry, on the ground they stand on: in the caves, on the cave floor there.</summary>
+    internal Thing RecoveryBox(Vector2 at) {
+        var box = Add(ThingKind.Grave, at);
+        if (Caves.Underground) Caves.Rest(box);
+        return box;
+    }
     internal const string CampfireFuel = "wood";
     public void FuelFire(Thing t) {
-        if (!Reaches(t) || Busy() || Forwarded(Verb.FuelFire, t.Id)) return;
+        if (Caves.PageOn(t) != null || !Reaches(t) || Busy() || Forwarded(Verb.FuelFire, t.Id)) return;
         int n = S.Backpack.Remove(CampfireFuel, 1);
         if (n == 0) { Say("You need wood to feed the fire."); return; }
         if (t.Burn <= 0) Play("start_fire", t.Pos);
@@ -1387,7 +1404,7 @@ public sealed partial class World {
         float nearest = FireReach * FireReach;
         foreach (var t in S.Things.Of(ThingKind.Campfire)) {
             float distance = t.Pos.DistanceSquaredTo(p);
-            if (t.Burn > 0 && distance < nearest) { fire = t; nearest = distance; }
+            if (t.Burn > 0 && t.CaveFloor == null && distance < nearest) { fire = t; nearest = distance; }
         }
         return fire;
     }
@@ -1475,8 +1492,9 @@ public sealed partial class World {
     /// <summary>Leaves a carcass where a struck wolf fell.</summary>
     private void KillWolf(Wolf wolf) {
         S.Wolves.Remove(wolf); Add(ThingKind.WolfCorpse, wolf.Pos, WolfMeat);
-        Say("The wolf falls. Butcher the carcass for meat and cook it in a furnace.");
+        Say(WolfFalls);
     }
+    internal const string WolfFalls = "The wolf falls. Butcher the carcass for meat and cook it in a furnace.";
     internal void PutOutTorch() {
         if (S.TorchLit) Play("torch_out", Player);
         S.TorchLit = false; S.TorchKindling = 0; torchSwings.Clear();
@@ -1534,8 +1552,8 @@ public sealed partial class World {
         Release();
         // After a mauling the box lands past the feet, behind the wolf standing over the player, so the feeding stays visible.
         // The player falls backwards facing the wolf that leapt, so the feet point back the way it came.
-        var killer = S.Mauled ? Hunters.FirstOrDefault(w => w.Pinning) : null;
-        var box = Add(ThingKind.Grave, killer == null ? Player : Player + (killer.Pos - Player).Normalized() * 1.5f); box.Inventory = S.Backpack;
+        var killer = S.Mauled && !Caves.Underground ? Hunters.FirstOrDefault(w => w.Pinning) : null;
+        var box = RecoveryBox(killer == null ? Player : Player + (killer.Pos - Player).Normalized() * 1.5f); box.Inventory = S.Backpack;
         box.Inventory.CarriedBy = Inventory.Carrier.None;
         int cabin = S.Sheltered;
         S.Backpack = new Inventory { Slots = 24, CarriedBy = Inventory.Carrier.Player }; S.RespawnIn = Data.RespawnSeconds; S.Sheltered = 0; S.Torch = 0; PutOutTorch();
@@ -1554,6 +1572,7 @@ public sealed partial class World {
         // The player wakes inside the cabin with a place left nearest to where they fell, the last one in, or in the clearing without one.
         var cabin = Doorways.NearestFreeCabin(Player);
         if (cabin != null) S.Actor.CabinEntry = S.Actor.DoorQueued = ++S.DoorArrivals;
+        Caves.Leave(S.Actor);
         S.Health = 100; S.Hunger = 65; S.Thirst = 65; Player = cabin == null ? Terrain.Spawn : Doorways.Doorstep(cabin); S.Actor.Warp++; S.Mauled = false; S.Sheltered = cabin?.Id ?? 0; S.Wolves.RemoveAll(w => w.Target == S.Actor.Id);
         Say(cabin == null ? "You wake in the clearing. Recover your belongings from the box." : "You wake in the cabin. Recover your belongings from the box.");
     }
@@ -1855,7 +1874,7 @@ public sealed partial class World {
             if (source.TakeObject(item) is not { } unit) return null;
             contents = unit.Contents;
         } else if (source.Remove(Crate, 1) == 0) return null;
-        var crate = Add(ThingKind.Crate, p, rotation: rotation); ClearGround(crate);
+        var crate = Add(ThingKind.Crate, p, rotation: rotation); Settle(crate);
         if (contents != null) { ReleaseIn(contents); crate.Inventory = contents; }
         Play("close_chest", p); return crate;
     }
@@ -1978,7 +1997,7 @@ public sealed partial class World {
     private void Give(string item, int quantity) {
         int left = quantity - S.Backpack.Add(item, quantity);
         if (left <= 0) return;
-        var box = Add(ThingKind.Grave, Player); box.Inventory.Slots = left / box.Inventory.StackOf(item) + 1; box.Inventory.Add(item, left);
+        var box = RecoveryBox(Player); box.Inventory.Slots = left / box.Inventory.StackOf(item) + 1; box.Inventory.Add(item, left);
     }
     /// <summary>The hand recipe being made, else the first waiting, or null.</summary>
     private RecipeDef? NextCraft => S.Making != "" ? Data.Recipes[S.Making] : S.Crafting.Count > 0 ? Data.Recipes[S.Crafting[0].Recipe] : null;
@@ -2226,7 +2245,7 @@ public sealed partial class World {
         foreach (var kind in Depots) {
             if (!storesTake && Array.IndexOf(Stores, kind) >= 0) continue;
             foreach (var t in S.Things.Of(kind)) {
-                if (t.Id == exclude) continue;
+                if (t.Id == exclude || t.CaveFloor != null) continue;
                 // Compost names every food in its filter, but takes food only when nothing else will, so harvests and picked berries are not left to rot.
                 int rank = t.Compost && IsFood(item, unit) ? 2 : kind == ThingKind.Packer || t.Inventory.Wants(item, unit) ? 0 : 1;
                 if (askersOnly && rank > 0 || Intake(t, item, false, unit) == null) continue;
@@ -2244,7 +2263,7 @@ public sealed partial class World {
             foreach (var t in S.Things.Of(kind)) {
                 // Distance first: asking a station what it takes costs more than a nearer place already found saves.
                 float distance = t.Pos.DistanceSquaredTo(origin);
-                if (t.Id == exclude || best != null && bestRank == 0 && distance >= bestDistance || Intake(t, item, false, unit) == null) continue;
+                if (t.Id == exclude || t.CaveFloor != null || best != null && bestRank == 0 && distance >= bestDistance || Intake(t, item, false, unit) == null) continue;
                 best = t; bestRank = 0; bestDistance = distance;
             }
         }
@@ -2263,7 +2282,7 @@ public sealed partial class World {
 
         void Nearer(ThingKind kind, bool station) {
             foreach (var t in S.Things.Of(kind)) {
-                if (t.Id == exclude) continue;
+                if (t.Id == exclude || t.CaveFloor != null) continue;
                 string? stocked = Item.IsObject(item) ? t.Inventory.FirstOfKind(item, free: true, withdrawal: true) : item;
                 if (stocked == null || t.Inventory[stocked] <= 0 || !t.Inventory.AllowsWithdrawal(stocked) || station && Pending(t, stocked)) continue;
                 float distance = t.Pos.DistanceSquaredTo(origin);
@@ -2271,15 +2290,15 @@ public sealed partial class World {
             }
         }
     }
-    /// <summary>The nearest thing of a kind, or null.</summary>
+    /// <summary>The nearest thing of a kind in the valley, or null.</summary>
     public Thing? Nearest(ThingKind kind, Vector2 origin) => Nearest(new ReadOnlySpan<ThingKind>(in kind), origin);
-    /// <summary>The nearest thing of any of these kinds, or null.</summary>
+    /// <summary>The nearest thing of any of these kinds in the valley, or null. What stands in the caves is passed over.</summary>
     internal Thing? Nearest(ReadOnlySpan<ThingKind> kinds, Vector2 origin) {
         Thing? best = null; float bestDistance = 0;
         foreach (var kind in kinds)
             foreach (var t in S.Things.Of(kind)) {
                 float distance = t.Pos.DistanceSquaredTo(origin);
-                if (best == null || distance < bestDistance) { best = t; bestDistance = distance; }
+                if (t.CaveFloor == null && (best == null || distance < bestDistance)) { best = t; bestDistance = distance; }
             }
         return best;
     }
@@ -2406,7 +2425,7 @@ public sealed partial class World {
             foreach (var t in S.Things.Of(kind))
                 foreach (var pair in t.Inventory.Items) {
                     // A bucket holding something is a tool too, found by its key.
-                    if (Data.ItemDefinition(pair.Key) is not { Tool: not "" } def) continue;
+                    if (t.CaveFloor != null || Data.ItemDefinition(pair.Key) is not { Tool: not "" } def) continue;
                     var unit = t.Inventory.Object(pair.Key);
                     if (!t.Inventory.AllowsWithdrawal(pair.Key, unit) || !rack.Inventory.Accepts(pair.Key, unit) || rack.Inventory.Room(pair.Key) == 0) continue;
                     if (!HandsFree(w, dt)) return true;
@@ -2427,7 +2446,7 @@ public sealed partial class World {
         }
         foreach (var kind in Stores)
             foreach (var t in S.Things.Of(kind)) {
-                if (t == pile || t.Compost) continue;
+                if (t == pile || t.Compost || t.CaveFloor != null) continue;
                 foreach (var pair in t.Inventory.Items) {
                     var unit = t.Inventory.Object(pair.Key);
                     if (!Compostable(pair.Key, unit) || pile.SkipFood && IsFood(pair.Key, unit) || !t.Inventory.AllowsWithdrawal(pair.Key, unit) || !pile.Inventory.Accepts(pair.Key, unit) || pile.Inventory.Room(pair.Key) == 0) continue;
@@ -2480,7 +2499,7 @@ public sealed partial class World {
         Thing? station = null; float nearest = 0;
         var tool = w.ToolSlot.Object(w.Tool);
         foreach (var t in S.Things.Of(ThingKind.Toolstation))
-            if (Holds(t, w.Tool, tool) && t.Inventory.Room(w.Tool) > 0 && t.Inventory.Accepts(w.Tool, tool) && (station == null || t.Pos.DistanceSquaredTo(w.Pos) < nearest)) { station = t; nearest = t.Pos.DistanceSquaredTo(w.Pos); }
+            if (t.CaveFloor == null && Holds(t, w.Tool, tool) && t.Inventory.Room(w.Tool) > 0 && t.Inventory.Accepts(w.Tool, tool) && (station == null || t.Pos.DistanceSquaredTo(w.Pos) < nearest)) { station = t; nearest = t.Pos.DistanceSquaredTo(w.Pos); }
         if (station == null) {
             // A bucket or bottle that still holds something goes with the worker's loads instead, to storage that takes it.
             if (Holding(tool) != null && w.Bag.Count == 0) w.ToolSlot.TransferTo(w.Bag, w.Tool, 1);
@@ -2519,7 +2538,7 @@ public sealed partial class World {
             foreach (var t in S.Things.Of(ThingKind.Toolstation))
                 foreach (var (item, _) in t.Inventory.Items) {
                     string role = BarrelHaul.Vessel(item) ? BarrelHaul.WaterTool : ToolKind(item);
-                    if (role != "" && !stationTools.Contains(role) && ToolGivenOut(t, role) != null) stationTools.Add(role);
+                    if (role != "" && t.CaveFloor == null && !stationTools.Contains(role) && ToolGivenOut(t, role) != null) stationTools.Add(role);
                     if (Bucket.Is(item) && !stationTools.Contains(Bucket.Item) && ToolGivenOut(t, Bucket.Item) != null) stationTools.Add(Bucket.Item);
                 }
             toolsChanged = false;
@@ -2531,7 +2550,7 @@ public sealed partial class World {
         if (!StationsHold(kind)) return null;
         (Thing Station, string Item)? closest = null; float nearest = 0;
         foreach (var t in S.Things.Of(ThingKind.Toolstation))
-            if (ToolGivenOut(t, kind) is string item && (closest == null || t.Pos.DistanceSquaredTo(from) < nearest)) { closest = (t, item); nearest = t.Pos.DistanceSquaredTo(from); }
+            if (t.CaveFloor == null && ToolGivenOut(t, kind) is string item && (closest == null || t.Pos.DistanceSquaredTo(from) < nearest)) { closest = (t, item); nearest = t.Pos.DistanceSquaredTo(from); }
         return closest;
     }
     /// <summary>Takes the best tool of a kind from the nearest tool station holding one; without one, the worker says once what they need and waits.</summary>
@@ -2745,7 +2764,9 @@ public sealed partial class World {
         foreach (var p in acting)
             using (ActAs(p)) {
                 if (!sleeping) Doorways.Tick(dt);
-                if (!Dusk) {
+                if (p.CaveFloor != null) {
+                    // No wolf from the valley hunts a player in the caves.
+                } else if (!Dusk) {
                     if (!Dead) S.Mauled = false;
                 } else if (!sleeping || Sleep.Recovering && (p.SleepingAt != 0 || Doorways.Indoors(p))) {
                     float health = S.Health;
@@ -2848,6 +2869,7 @@ public sealed partial class World {
             S.TorchKindling = 0;
             if (!Downed && S.Torch > 0) { S.TorchLit = true; Play("start_fire", Player); Say($"Torch lit: {S.Torch / Data.DaySeconds * 24:0.#} hours of light left."); }
         }
+        Caves.Tick(dt);
         // Burning out uses the torch up; moving it out of the backpack puts it out, and it goes as a fresh one.
         if (S.TorchLit && (S.Torch -= dt) <= 0) { S.Torch = 0; PutOutTorch(); S.Backpack.Remove(TorchItem, 1); Say("Your torch burned out."); } else if (S.Torch > 0 && S.Backpack[TorchItem] == 0) { bool lit = S.TorchLit || S.TorchKindling > 0; S.Torch = 0; PutOutTorch(); if (lit) Say("Your torch went out as it left the backpack."); }
     }
@@ -2855,6 +2877,7 @@ public sealed partial class World {
     public void Look() { foreach (var p in S.Players) using (ActAs(p)) LookAround(); }
     private readonly List<int> forgotten = new();
     private void LookAround() {
+        if (Caves.Underground) return;
         float radius = Data.SightRadius;
         int fromX = Math.Max(0, (int)(Player.X - radius)), toX = Math.Min(Terrain.Size - 1, (int)(Player.X + radius) + 1);
         int fromY = Math.Max(0, (int)(Player.Y - radius)), toY = Math.Min(Terrain.Size - 1, (int)(Player.Y + radius) + 1);
@@ -2868,7 +2891,7 @@ public sealed partial class World {
         // Only the look is remembered: no inventory, and no fire, heat or work, so nothing out of sight smokes or glows.
         foreach (var t in S.Things) {
             // A firebug is never where it was last seen, and a page shows to one player: neither is part of the ground everyone remembers.
-            if (!Sees(t.Pos) || !t.TakesGround) continue;
+            if (t.CaveFloor != null || !Sees(t.Pos) || !t.TakesGround) continue;
             if (seekOre && t.IsDeposit && t.Remaining > 0) {
                 S.Milestones.Add(Goals.OreSeen);
                 seekOre = false;
@@ -2936,6 +2959,8 @@ public sealed partial class World {
         if (p.HotbarSlots == null || p.Crafting == null || p.Making == null || !ValidInventory(p.Backpack, true) || !p.Backpack.ValidFor(Inventory.Carrier.Player)) return false;
         foreach (var q in p.Crafting) if (q == null || !Hand(q.Recipe) || q.Count is <= 0 or > MaxQueued) return false;
         if (p.Making != "" && !Hand(p.Making)) return false;
+        if (p.CaveFloor is float floor && !Caves.Holds(p.Pos, floor) || !float.IsFinite(p.CaveYaw) || p.CaveBurns < 0
+            || p.CaveHunt is { } hunt && (p.CaveFloor == null || !hunt.Valid)) return false;
         if (!float.IsFinite(p.DoorTime) || p.DoorTime < 0 || !p.DoorFrom.IsFinite()
             || !p.DoorBody.IsFinite()) return false;
         // A player who left while dead comes back still waiting to respawn.
@@ -2948,7 +2973,8 @@ public sealed partial class World {
     /// </summary>
     private bool ValidSettlement(SaveState save) {
         foreach (var t in save.Things) {
-            if (t?.Inventory == null || !StrawBed.Valid(t, save.Time)) return false;
+            if (t?.Inventory == null || !StrawBed.Valid(t, save.Time)
+                || t.CaveFloor is float floor && !Caves.Lies(t.Kind, t.Pos, floor)) return false;
             foreach (var box in Boxes(t))
                 if (box != null && !ValidInventory(box, true, t.Kind == ThingKind.Chest && box == t.Inventory)) return false;
             if (t.Kind == ThingKind.Barrel && (t.Inventory.Slots != 1 || t.Inventory.StackSize != Barrel.Capacity

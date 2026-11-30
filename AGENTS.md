@@ -79,6 +79,20 @@ Icons and models are committed; playing does not call an image-generation servic
 CI runs the same command.
 Treat Godot error output as a failure even when the process exits zero; `build.py` does.
 
+CI runs on GitHub's `ubuntu-24.04` runner: 4 cores, each about half as fast as one of this machine's 32.
+A check that spreads its work over every core, as with `Parallel.ForEach`, takes up to about 16 times longer there than here,
+and others about twice as long.
+On 2026-11-30 a cave check took 34 s here, 179 s on 4 of these cores, and ran past its 180-second limit on CI.
+Plan a new or heavier check for that runner: under half its limit (10 of 20 seconds, 90 of 180), with each stage
+under 420 of its 600 seconds.
+Time it like CI: four cores, each shared with a busy loop, and stop the loops after.
+
+```sh
+for core in 0 1 2 3; do taskset -c $core timeout 1800 yes > /dev/null & done
+TMPDIR=$PWD/tmp taskset -c 0-3 ./build.py test sim   # then read each check's time in build/test.log
+pkill -x yes
+```
+
 To wait for a `./build.py` run, run it in the background and wait for it to exit.
 Wait on the process ending, not on a line in its log: a line printed after the run, such as `echo EXIT $?` after
 `./build.py check > log`, goes to the shell's output, not to the log, so a wait for it never ends.

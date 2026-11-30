@@ -55,6 +55,11 @@ public enum ThingKind {
     Lantern,
     Pier,
     Boat,
+    CrumpledPage,
+    CaveDiary,
+    CaveAshes,
+    LostPickaxe,
+    LostTorch,
 }
 
 /// <summary>Converts kinds to and from the ids that hotbar slots, icons and sounds use.</summary>

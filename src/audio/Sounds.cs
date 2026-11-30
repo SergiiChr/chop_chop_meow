@@ -10,7 +10,7 @@ namespace ChopChopMeow;
 /// A sound named <c>x</c> is <c>x.mp3</c>, <c>x.wav</c> for a held sound, or the variants <c>x_1.mp3</c>, <c>x_2.mp3</c> and so on.
 /// Each play picks a variant other than the previous one and nudges its pitch and volume, so repeated actions do not sound mechanical.
 /// A held sound loops for as long as its source keeps holding it (<see cref="Hold"/>).
-/// Day and night music crossfade when the time of day changes, and each resumes where it last stopped.
+/// Music crossfades when the time of day or the cave music cue changes, and each playlist resumes where it paused.
 /// </summary>
 public partial class Sounds : Node {
     private const string Folder = "res://assets/sounds";
@@ -93,7 +93,7 @@ public partial class Sounds : Node {
     };
     private const float MusicDb = -14;
     public const float MusicFadeSeconds = 4;
-    private Playlist day = null!, night = null!;
+    private Playlist day = null!, night = null!, cave = null!, farExit = null!;
     private CampfireMusicAudio campfireMusic = null!;
     private readonly Dictionary<string, AudioStream[]> variants = new();
     private readonly Dictionary<string, int> previous = new();
@@ -122,6 +122,7 @@ public partial class Sounds : Node {
 
     /// <summary>Music loudness from the options, 0 to 1.</summary>
     public float MusicVolume = 1;
+    public CaveMusicCue CaveMusic { get; set; }
     internal bool CampfirePaused;
     public bool DayMusicPlaying => day.Player.Playing;
     public string DayMusicTrack => day.Name;
@@ -133,6 +134,11 @@ public partial class Sounds : Node {
     public float NightMusicPosition => night.Position;
     /// <summary>Jumps the current night track to its last moment, so it plays to its end without the wait.</summary>
     public void SkipToNightTrackEnd() => night.SkipToTrackEnd();
+    internal bool CaveMusicPlaying => cave.Player.Playing;
+    internal int CaveMusicIndex => cave.Index;
+    internal float CaveMusicPosition => cave.Position;
+    internal bool FarExitMusicPlaying => farExit.Player.Playing;
+    internal void SkipToCaveTrackEnd() => cave.SkipToTrackEnd();
 
     // Players made while loading and reused in turn, so a sound instantiates nothing mid-game.
     private readonly List<AudioStreamPlayer> voices = new();
@@ -160,6 +166,9 @@ public partial class Sounds : Node {
         day = new Playlist(this, "path_to_lake_land", "mystic_theme",
             "jazz_jazz_music", "jazz_bar", "lofi_soul", "groove_soul");
         night = new Playlist(this, "forest", "soft_jazz");
+        cave = new Playlist(this, "eerie_crime_background", "ominous_horror_soundtrack");
+        farExit = new Playlist(this, "quiet_perseverance");
+        caveTorchAudio = new CaveTorchAudio(); AddChild(caveTorchAudio);
         campfireMusic = new CampfireMusicAudio(PlacedVoice, Reach);
         World.Replaced += campfireMusic.Stop;
         // Loading a sound on its first play would stall that frame.
@@ -179,12 +188,15 @@ public partial class Sounds : Node {
         UpdateHeld((float)delta);
     }
 
-    /// <summary>Crossfades day and night tracks, and gives nearby campfire songs room to be heard.</summary>
+    /// <summary>Crossfades the music for the player's place and time of day, and gives nearby campfire songs room to be heard.</summary>
     public void UpdateMusic(float dt) {
         float volume = MusicDb + Db(MusicVolume);
         float soundtrack = campfireMusic.Update(World, CampfirePaused, MusicVolume, volume);
-        day.Update(World.Night ? 0 : soundtrack, dt, volume);
-        night.Update(World.Night ? soundtrack : 0, dt, volume);
+        bool outside = CaveMusic == CaveMusicCue.Outside;
+        day.Update(outside && !World.Night ? soundtrack : 0, dt, volume);
+        night.Update(outside && World.Night ? soundtrack : 0, dt, volume);
+        cave.Update(CaveMusic == CaveMusicCue.Cave ? 1 : 0, dt, volume);
+        farExit.Update(CaveMusic == CaveMusicCue.FarExit ? 1 : 0, dt, volume);
     }
 
     /// <summary>How far into the song the player hears, or how far the world's clock has reached outside its sound.</summary>
@@ -380,6 +392,12 @@ public partial class Sounds : Node {
     }
 
     private bool silenced;
+    private CaveTorchAudio caveTorchAudio = null!;
+
+    /// <summary>The scorch and groan of a lit torch burning the player in a crawl.</summary>
+    internal void PlayCaveTorchBurn() {
+        if (!silenced) caveTorchAudio.PlayHit();
+    }
 
     /// <summary>
     /// Stops every sound, music included, for good ahead of quitting.
@@ -387,6 +405,7 @@ public partial class Sounds : Node {
     /// </summary>
     public void StopAll() {
         silenced = true;
+        caveTorchAudio.StopAudio();
         ProcessMode = ProcessModeEnum.Disabled;
         campfireMusic.Stop();
         foreach (var player in GetChildren().OfType<AudioStreamPlayer>()) player.Stop();
@@ -407,6 +426,7 @@ public partial class Sounds : Node {
         private bool started;
         private int index;
         public string Name => System.IO.Path.GetFileNameWithoutExtension(Player.Stream.ResourcePath);
+        public int Index => index;
         public float Position => Player.Playing ? Player.GetPlaybackPosition() : at;
 
         public Playlist(Node parent, params string[] names) {

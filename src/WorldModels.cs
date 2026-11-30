@@ -134,6 +134,12 @@ public abstract class HearthProp : Prop {
     }
 }
 
+/// <summary>Something to find in or by the caves.</summary>
+public sealed class CaveFindProp : Prop {
+    /// <summary>The page lying with it, until the player takes it.</summary>
+    public Node3D? Page;
+}
+
 public sealed class CampfireProp : HearthProp {
     public Node3D Fire = null!;
 }
@@ -252,6 +258,7 @@ public static class WorldModels {
         Stage(Build(new Thing { Kind = ThingKind.Tree, TreeStage = 1 }).Root);
         foreach (var ore in Cliff.Ores) Stage(Build(new Thing { Kind = ThingKind.Mine, Pos = Cliff.Of(ore).MineSpot }).Root);
         Stage(new WolfModel().Root);
+        foreach (var remains in Enum.GetValues<CaveRemains>()) Stage(CaveRemainsModel.Build(remains));
         var hardHat = new Node3D(); ActorRig.HardHat(hardHat); Stage(hardHat);
         foreach (var instrument in CampfireInstrumentShape.All)
             Stage(CampfireInstrumentShape.Create(instrument, ActorRig.OutfitOf(ActorSkin.Worker).Skin));
@@ -316,6 +323,9 @@ public static class WorldModels {
         ThingKind.Nettle => [new Hit(.35f, 0, .8f)],
         ThingKind.Firebug => [new Hit(.5f, FirebugShape.Height - .5f, FirebugShape.Height + .5f)],
         ThingKind.FloatingPage or ThingKind.FallenPage => [new Hit(.3f, 0, .2f)],
+        ThingKind.CrumpledPage or ThingKind.CaveDiary or ThingKind.LostTorch => [new Hit(.42f, 0, .3f)],
+        ThingKind.LostPickaxe => [new Hit(.55f, 0, .3f)],
+        ThingKind.CaveAshes => [new Hit(.7f, 0, .5f)],
         ThingKind.Water => new[] { new Hit(1.2f, 0, .5f) },
         ThingKind.Furnace => new[] { new Hit(.72f, 0, 1.15f) },
         ThingKind.Reinforced => new[] { new Hit(.95f, 0, 1.45f) },
@@ -357,6 +367,7 @@ public static class WorldModels {
             case ThingKind.Nettle: prop = new Prop(); Add(prop.Body, NettleShape.Plant(t.Id), NettleShape.Leaves, Vector3.Zero); break;
             case ThingKind.Firebug: prop = FirebugShape.Build(); break;
             case ThingKind.FloatingPage or ThingKind.FallenPage: prop = PageShape.Build(); break;
+            case ThingKind.CrumpledPage or ThingKind.CaveDiary or ThingKind.CaveAshes or ThingKind.LostPickaxe or ThingKind.LostTorch: prop = CaveFindModels.Prop(t.Kind); break;
             case ThingKind.Stone: prop = new Prop(); Add(prop.Body, NatureShape.Rocks(t.Id % NatureShape.Variants), NatureShape.PlainRock, Vector3.Zero); break;
             case ThingKind.Iron: prop = new Prop(); Rocks(prop.Body, t.Id, "7d5b45", "a8592b", "b4622a"); break;
             case ThingKind.Coal: prop = new Prop(); Add(prop.Body, NatureShape.Rocks(t.Id % NatureShape.Variants), NatureShape.CoalRock, Vector3.Zero); break;

@@ -76,6 +76,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Has("--brickwork")) { BrickworkReview(); return; }
         if (Launch.Value("--pier") is string pier) { PierReview(pier); return; }
         if (Launch.Value("--straw-bed") is string bedPose) { StrawBedScene(bedPose); return; }
+        if (Launch.Value("--cave-play") is string caveStart) { CavePlay(caveStart); return; }
+        if (Launch.Has("--cave-remains")) { CaveRemainsReview(); return; }
         if (Launch.Value("--campfire-music") is string music) { CampfireMusicScene(music); return; }
         Place();
         if (Launch.Has("--food-effects")) {
@@ -90,6 +92,90 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             if (Launch.Has("--panel")) panel.Select(cabin);
         }
         if (Launch.Value("--wolf-scene") is string wolves) view.AddChild(new WolfReview { World = world, View = view, Cabin = world.Things.First(t => t.Kind == ThingKind.Hut), Scene = wolves });
+    }
+
+    /// <summary>Puts the player by X1 or at a named spot in the caves, with a lit torch unless <c>--unlit</c> is given, or with a full lantern in hand for <c>--cave-lantern</c>.</summary>
+    private void CavePlay(string start) {
+        world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .31f);
+        if (Launch.Has("--cave-lantern")) {
+            var lantern = world.Lanterns.NewEmpty();
+            world.Lanterns.FillForReview(lantern, Lanterns.Capacity);
+            world.S.Backpack.Add(lantern);
+            world.Lanterns.ToggleInHand(Lanterns.Id(lantern.Key));
+        } else {
+            world.S.Backpack.Add(World.TorchItem, 1);
+            world.S.Torch = world.Data.CampfireSeconds;
+            world.S.TorchLit = !Launch.Has("--unlit");
+            world.Me.Selected = World.TorchItem;
+            world.SetHotbar(0, World.TorchItem);
+        }
+        if (start == "entrance") world.Player = ValleyCaves.Entrance - ValleyCaves.Inward * 2.5f;
+        else {
+            // Where the player stands, and what they look toward.
+            var (at, toward) = start switch {
+                "room" => (ValleyCaves.Campfire + new Vector3(2.4f, 0, 1.2f), ValleyCaves.Campfire),
+                "diary" => Before(ValleyCaves.Diary, ValleyCaves.DiaryBack),
+                "far" => Before(ValleyCaves.FarSide, ValleyCaves.FarSideBack),
+                "dead1" => Before(ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0]),
+                "dead2" => Before(ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1]),
+                ['d', 'e', 'n', var den] => BeforeDen(den - '1'),
+                ['t', .. var passage] => Along(passage),
+                _ => (ValleyCaves.Map.Places[int.Parse(start)], ValleyCaves.Map.Places[int.Parse(start)] + Vector3.Right),
+            };
+            world.Me.CaveFloor = at.Y;
+            world.Player = ValleyCaves.Ground(at);
+            world.Me.CaveYaw = Launch.Value("--cave-facing") is string degrees ? Mathf.DegToRad(float.Parse(degrees))
+                : ValleyCaves.Ground(toward - at).Angle();
+        }
+        // What a chest, a campfire and a bench cost, for trying out building underground.
+        if (Launch.Has("--cave-build")) { world.S.Backpack.Add("wood", 40); world.S.Backpack.Add("stone", 20); world.S.Backpack.Add("planks", 20); }
+        view.CaveReviewLight = Launch.Has("--cave-lit");
+        panel.Close();
+        world.Look();
+        if (Launch.Value("--cave-survey") is string folder) view.AddChild(new CaveSurvey { World = world, View = view, Folder = folder });
+        if (Launch.Has("--cave-walk")) view.AddChild(new CaveWalk { World = world });
+        if (Launch.Value("--cave-tour") is string tour) view.AddChild(new CaveTour { World = world, Folder = tour, Only = Launch.Value("--cave-tour-only") ?? "", Hitch = (int)Launch.Number("--cave-tour-hitch", 0) });
+        // A closer or turned view of the player, with the valley's camera.
+        view.Zoom = Launch.Number("--zoom", view.Zoom);
+        view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
+        if (Launch.Value("--camera-pitch") != null) view.CameraPitch = Launch.Number("--camera-pitch", 30);
+    }
+
+    /// <summary>A spot some metres along a passage, written as the passage's number, a colon and the metres, looking on along it.</summary>
+    private static (Vector3 At, Vector3 Toward) Along(string passage) {
+        string[] parts = passage.Split(':');
+        var tunnel = ValleyCaves.Map.Tunnels[int.Parse(parts[0])];
+        float metres = float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture);
+        return (tunnel.At(metres), tunnel.At(metres + 1));
+    }
+
+    /// <summary>A spot a few steps back along the passage from one of its ends, and that end to look at.</summary>
+    private static (Vector3 At, Vector3 Toward) Before(Vector3 end, Vector2 back) => (end + new Vector3(back.X, 0, back.Y) * 2.6f, end);
+
+    /// <summary>A spot in the low passage that leads up to a den's crawl, three metres before the crawl, and the crawl to look into.</summary>
+    private static (Vector3 At, Vector3 Toward) BeforeDen(int den) {
+        var crawl = ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[den]];
+        foreach (var tunnel in ValleyCaves.Map.Tunnels)
+            if (tunnel.To == crawl.From) return (tunnel.At(tunnel.Length - 3), crawl.At(1.5f));
+        throw new ArgumentException($"Den {den + 1} has no passage leading up to its crawl.");
+    }
+
+    private void CaveRemainsReview() {
+        var at = Terrain.Spawn;
+        world.S.Things.RemoveAll(t => t.Pos.DistanceTo(at) < 8);
+        world.S.Time = world.Data.DaySeconds * .27f;
+        world.Player = at + new Vector2(4, 4);
+        foreach (var remains in Enum.GetValues<CaveRemains>()) {
+            var model = CaveRemainsModel.Build(remains);
+            var spot = at + Terrain.Sideways * ((int)remains - 1) * 1.15f;
+            model.Position = new Vector3(spot.X, 0, spot.Y);
+            view.AddChild(model);
+        }
+        world.Tick(0);
+        AimAt(at);
+        view.Zoom = Launch.Number("--zoom", 3.4f);
+        panel.Close();
+        ui.Visible = false;
     }
 
     /// <summary>Stages the pier, its active dry dock or a rower off the shore for close review.</summary>
@@ -500,22 +586,34 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 "coast" => coastCenter - Terrain.Seaward * 3,
                 "mine" => reviewCliff.MineSpot + reviewCliff.Face,
                 "terrain" => Terrain.Point(125, -18),
+                "map" => Terrain.Point(125, 0),
                 "den" => WolfPatrols.Dens[3].Door + WolfPatrols.Dens[3].Face * 2.5f,
+                "cave" => ValleyCaves.Entrance - ValleyCaves.Inward * 3,
                 _ => Terrain.Spawn,
             };
-            world.S.Time = world.Data.DaySeconds * .2f;
+            world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .2f);
             world.S.Workers.Clear(); world.S.Orders.Clear();
             world.Tick(0);
             view.EnvironmentReviewFog = Launch.Has("--review-fog");
-            view.EnvironmentCenter = location switch { "lake" => Terrain.Lake + Terrain.Seaward * 3, "terrain" => Terrain.Point(125, -18), "coast" => coastCenter, "mine" => mineCenter, _ => null };
-            if (location == "mine") {
+            view.EnvironmentCenter = location switch { "lake" => Terrain.Lake + Terrain.Seaward * 3, "terrain" => Terrain.Point(125, -18), "coast" => coastCenter, "mine" => mineCenter, "cave" => ValleyCaves.Entrance, _ => null };
+            // The cave's mouth with nothing grown or left in front of it, so the opening and the ground before it show.
+            if (location == "cave") world.S.Things.RemoveAll(t => t.Pos.DistanceTo(ValleyCaves.Entrance) < 7);
+            if (location == "map") {
+                view.EnvironmentCenter = Vector2.One * ((Terrain.Size - 1) / 2f);
+                view.EnvironmentCameraDistance = 140;
+                view.CameraPitch = 89.9f;
+                view.MapReview = true;
+            } else if (location == "mine") {
                 var mine = world.Construction.Build(ThingKind.Mine, reviewCliff.MineSpot)!;
                 mine.MineStage = MineStage.Open;
                 mine.Output!.Add(Mines.Ore(mine), 12);
             }
             // The wide terrain camera must sit above the peaks rather than inside a near mountain face.
             if (location is "terrain" or "coast" or "mine") view.EnvironmentCameraDistance = 140;
-            view.Zoom = location switch { "den" => 1.6f, "lake" => .44f, "terrain" => .24f, "coast" => .36f, "mine" => .85f, _ => .75f };
+            view.Zoom = location switch { "den" => 1.6f, "cave" => 2.4f, "lake" => .44f, "terrain" => .24f, "map" => .044f, "coast" => .36f, "mine" => .85f, _ => .75f };
+            view.Zoom = Launch.Number("--zoom", view.Zoom);
+            view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
+            if (Launch.Value("--camera-pitch") != null) view.CameraPitch = Launch.Number("--camera-pitch", 30);
             panel.Close(); ui.Visible = false; kit.HoldWhile(() => true);
             return;
         }

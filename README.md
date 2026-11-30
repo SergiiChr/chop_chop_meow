@@ -67,7 +67,10 @@ Play accepts Godot arguments after `--`:
 | `--showcase --diary` | Show the player on the lake's shore beside its floating page, with a page lying on the ground and three finds in the diary, two of their days unread; `--diary-fall` drops that page off the oak beside them a second in instead, `--panel` opens the Diary, `--diary-day 45` opens that day large, `--diary-find` shows the pop-up of a page found in leaves and `--diary-first` leaves the diary empty and no page on the ground, so the next find is the first |
 | `--showcase --firebugs` | Show a night meadow with three nettles, a tool station holding a bug net, firebugs hovering round a player who carries a bug net, and one firebug darting off; `--day-phase 0.3` shows the nettles by day, and `--chase` has the player run the firebugs down and net them |
 | `--showcase --trees`, `--bushes` | Show the three tree species, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
-| `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den` or `mine` (with `--mine-ore iron`); add `--review-fog` for fog |
+| `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den`, `mine` (with `--mine-ore iron`) or `cave`, the cave's mouth with nothing standing in front of it; add `--review-fog` for fog, `--day-phase 0.5` for another time of day, and `--zoom`, `--camera-turn` and `--camera-pitch` for another view |
+| `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
+| `--showcase --cave-play entrance` | Start in front of X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--day-phase 0.3` sets the time of day as a share of the day after 6:00, `--cave-build` adds wood, stone and planks to build with, `--cave-walk` walks the player on along their passage, `--zoom`, `--camera-turn` and `--camera-pitch` set the valley camera's view of them, `--cave-survey <folder>` stands the player every two metres along every passage and lists how brightly their light shows the floor, with a picture of each stand, `--cave-tour <folder>` walks every passage end to end both ways, down its middle and near each wall, by holding the movement keys and lists every place the player stops, with a picture of each (`--cave-tour-only 11:1:0.5` walks only passage 11 backward near one wall, `--cave-tour-hitch 120` holds up every frame by 120 ms), `--cave-lit` lights the whole cave evenly, `--cave-facing 90` turns the player |
+| `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
 | `--showcase --brickwork` | Cut stone bricks beside a brick pile. Add `--panel` for both bench output slots or `--brickwork-worker` for a worker cutting. |
@@ -664,7 +667,7 @@ Completing it reveals **Infinite power**.
 
 Your first diary page reveals **A success story**, which is yours alone: it counts the pages you have found, and the
 diary in its details opens your Diary as its badge does.
-It is complete once you have all 11 days of the diary.
+It is complete once you have all 12 days of the diary.
 
 **Infinite power** requires an open mine for each ore found in the cliffs.
 **NEET** requires at least 1,300 coins in profit a day for seven days in a row.
@@ -689,24 +692,26 @@ Each player finds the pages for themselves, and a page lying in the world shows 
 | Where | What turns up |
 | --- | --- |
 | The lake | A piece of paper drifts in the shallows, there for every player who has not taken it yet: day 2 |
+| The open ground by the cave's mouth | A crumpled piece of paper beside a pile of shit, which asks before you take it: day 5 |
 | Digging beach sand | One dig in twenty turns up a page at once, until you have it: day 6 |
 | Gathering leaves under an oak | One gather in twenty, the same way: day 10 |
 | Picking berries | One pick in twenty, the same way: day 40 |
 | Chopping a tree | One chop in twenty knocks a page off it, which flutters down beside the trunk: days 36 and 37 |
-
-The diary itself, with four more days, and a half burned page with one more cannot be found yet.
+| The end of a side passage in the caves | The diary itself, beside a curled-up skeleton: days 1, 12, 42 and 45 |
+| The old campfire in the caves | A half burned piece of paper in the ashes: day 35 |
 
 Right- or left-click a piece of paper lying in the world to walk over and pick it up.
 A page that fell for you waits where it landed, even while you are out of the game.
 Anything built over it clears it away, and a later chop can knock it off a tree again.
-A find comes up in a pop-up that says where you found it, with a Take button and nothing else.
-Until you take it you are busy: you cannot walk, gather or act.
-Taking it turns a page and opens the day it holds large, the first of them when it holds two.
+A find comes up in a pop-up that says where you found it. Most offer Take alone.
+The crumpled page offers Yes to take it or No to leave it there for later.
+Until you answer you are busy: you cannot walk, gather or act.
+Taking a find turns a page and opens the day it holds large, the first one when it holds several.
 After your first find, closing that day stamps the diary's badge into the bottom bar, to show where the Diary is kept.
 
-The Diary shows a cell for each of the diary's 11 days, in order, four to a row.
+The Diary shows a cell for each of the diary's 12 days, in order, four to a row.
 Each cell is a scrap of paper torn along one edge, with a loose page lying straight on it.
-A day you have found is bright, with its place in the diary, 1 to 11, written in black over the page.
+A day you have found is bright, with its place in the diary, 1 to 12, written in black over the page.
 A day you have not found is greyed out, with a faint question mark.
 A day you have not read yet has a brick rim, and the badge shows a red dot while one waits.
 Click a cell to open the day large, handwritten on a white sheet shaped like the pages you find.
@@ -1120,8 +1125,74 @@ A closed tap can have a full pipe at its inlet.
 When pressure falls to zero, water stays in the pipes for the next building that needs it.
 Cutting a line leaves the water in each surviving section.
 Click the round Layer button below the left side of the status bar to switch between the surface and underground.
+The caves show on the underground layer behind the cliffs: green where you can stand, yellow where you bend and orange where you crawl.
+Each wolf den's mouth has an orange dot, joined by a dashed line to the end of the crawl behind it.
+A passage that crosses over another without joining it is drawn across it.
 Click a laid pipe underground to see what it holds and its available flow rate in L/s.
 The remove tool still switches layers with right-click and takes up a pipe or a surface object with left-click.
+
+## Caves
+
+A cave opens as a hole at the foot of the left cliff, near the valley's inland end.
+Walk into its mouth to go in, and walk back out the same way.
+The view goes dark for a moment as the valley gives way to the cave.
+Inside there is no daylight: only a torch, a lantern or the cave's campfire shows the rock, and only as far as its light reaches.
+
+You walk where the ceiling is high, bend over where it is low and crawl where it is lower still.
+Where you can stand you jog and sprint as you do outside.
+Bent over or on hands and knees you are slow and cannot sprint.
+The way in is low, then high enough to stand between its two forks, and its last stretch is a crawl.
+It opens into a room where you can stand, with an old campfire in its middle.
+Everything past that room and the first fork lies behind a crawl: the skeleton with the diary, both dead ends, the blocked exit, the outer loop and the long passages toward dens 3, 4 and 5.
+The campfire room is reached only through that crawl, so a lantern is the light to carry there.
+Only the way from the entrance to the start of den 2's own crawl needs no crawling.
+Where one passage crosses another without joining it, it passes over or under.
+You walk wherever the drawn floor is open, except through a gap narrower than your body, about 44 cm, on your feet or on hands and knees.
+Against a wall you slide along it and round corners as you push on.
+Wherever you have walked you can walk back, so you cannot get stuck.
+No wall thinner than 2 m stands between two passages on one level: where they would come that close they run together, and a fork opens out until its corners are that thick.
+On hands and knees you hold a lantern out in front, clear of the floor.
+A wall between you and the camera is left out of view down to a low rim along the floor's edge, which shows where it stands.
+Where your passage runs under another, the one above is left out of view round you.
+Bent over, you carry a lantern out in front of you at the height of your chest.
+
+Underground the camera stays as it is outside, the keys move you as they do there, and the mouse wheel zooms as it does outside.
+You keep the zoom you walked in with.
+The Layer button shows the caves on the underground layer.
+
+The options have "Cave minimap (debug)", for work on the caves, off at first.
+While it is on and you are underground, a small map at the right of the screen shows the passages round you in the same three colours, a white dot with a line for where you are and the way you face, and whether you stand, bend or crawl.
+
+A lit torch is safe while you stand or bend over.
+In a crawl its flame is under your face: it burns 5% of your full health each second, with a hiss and a groan.
+The first burn says "Torch burns you in tight spaces" and opens a goal whose lantern icon takes you to the lantern in the crafting tree.
+
+Click what you find to walk over and take it:
+
+- a diary beside a curled-up skeleton, at the end of a side passage;
+- a half burned page in the ashes of the old campfire. A click on the campfire takes the page first. With the page taken it is a campfire like any other: click it to feed and light it;
+- a steel pickaxe by loose bones in one dead end, and a torch by a skull in another.
+
+The passage toward the far side of the range ends at a blocked exit, and says so when you reach it.
+
+Where you can stand upright you can build what stands alone: a chest, a campfire, a straw bed, either furnace, an anvil, a crafting bench, a tool station, a cooking table, a canning or packing station, and you can put down crates, barrels and lanterns.
+They work for you as they do outside, and you walk round them.
+A cabin, a mine, a pile, a farm plot, pipes, a pump, a gravel path and a trading post need the valley and are refused with "That cannot go up underground."
+Workers do not go underground: they neither fetch from nor bring to what stands there, and cannot be assigned to it.
+
+Every wolf den is reached only by a crawl.
+Six metres from a den you hear growls from it, and four metres from it a wolf comes out after you.
+A window at the left of the screen shows it, the same window that shows a cabin's door from inside when a wolf forces it.
+Space strikes at it: a punch when you face the wolf, a kick back at it when you have your back to it.
+A blow that lands stops its bite and hurts it, and the fourth sends it back to its den.
+With a lit torch or a lantern in hand you punch with it: a blow with a lit torch sends the wolf home at once, and one with a lantern counts like any punch.
+Below half health the wolf takes hold of you and drags you toward the den, biting once a second.
+It takes you by the leg when your back is to it, and by the arm, head first, when you face it.
+You can strike again after the first second.
+With one bite left in you, or at the den, it pulls you all the way in and the wolves eat you.
+If you get out of the crawl first, the wolf follows and fights you on your feet, where your weapons hit it and a torch swing sends it home.
+Beaten there, it falls as a valley wolf does and leaves a carcass to butcher for meat.
+If you die underground, the recovery box stays where you fell, and one for what does not fit after taking a building down or stopping a craft there stays on the cave floor too.
 
 ## Gravel paths
 
@@ -1668,6 +1739,8 @@ A wolf's growl as it breaks into its sprint carries 30 metres, and a howl 80.
 
 Day and night each have their own music playlist.
 The music crossfades when the time changes, and each playlist picks up where it left off and wraps after its last track.
+The cave cycles two tracks and crossfades into Quiet Perseverance as you approach the blocked far-side exit.
+Turning back fades the cave playlist in again where it left off.
 The soundtrack gives way to a campfire song as you approach and comes back as you leave or the song ends.
 The campfire musicians and listeners stay in time with the recording even in a long-running settlement.
 When play pauses, so does the campfire song, and the soundtrack returns until play resumes.
@@ -1689,6 +1762,7 @@ Sound credits:
 - Kenney ([www.kenney.nl](https://www.kenney.nl))
 - Little Robot Sound Factory ([www.littlerobotsoundfactory.com](https://www.littlerobotsoundfactory.com))
 - jimmybombimmy for [Pushing Leaves](https://freesound.org/people/jimmybombimmy/sounds/368022/)
+- locontrario23 for [Very angry dog](https://freesound.org/people/locontrario23/sounds/395921/)
 - kokoreli777, thellywellyn and freesound_community on [Pixabay](https://pixabay.com/sound-effects/), for the grass
   and gravel footsteps, the digging, the stomach growl and the intro film's train and office recordings
   ([assets/README.md](assets/README.md#intro-film))
@@ -1702,3 +1776,4 @@ Music credits:
 - [Lofi Soul](https://pixabay.com/music/lofi-lofi-soul-588903/) by ZephiraMusic
 - [Groove Soul](https://pixabay.com/music/funk-groove-soul-317798/) by The_Mountain
 - [Soft Jazz](https://pixabay.com/music/smooth-jazz-soft-jazz-621606/) by AtlasAudio
+- Universfield, TrenoX8 and fhcomposer for the [cave soundtrack](assets/README.md#music)

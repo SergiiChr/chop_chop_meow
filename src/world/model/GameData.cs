@@ -545,6 +545,11 @@ public sealed partial class GameData {
             ThingKind.Grave => "Recovery box",
             ThingKind.WolfCorpse => "Wolf carcass",
             ThingKind.FloatingPage or ThingKind.FallenPage => "Piece of paper",
+            ThingKind.CrumpledPage => "Pile of shit",
+            ThingKind.CaveDiary => "Diary",
+            ThingKind.CaveAshes => "Old campfire",
+            ThingKind.LostPickaxe => "Steel pickaxe",
+            ThingKind.LostTorch => "Torch",
             _ => kind.Id().Replace('_', ' ')
         };
     }

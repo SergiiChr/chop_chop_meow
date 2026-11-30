@@ -6,6 +6,8 @@ namespace ChopChopMeow;
 /// <summary>How an actor, a player or worker, is drawn: where, facing which way, doing what and how far into it.</summary>
 public sealed class ActorState {
     public Vector2 Position;
+    /// <summary>How high the ground under the actor lies against the valley floor: a cave's floor, or zero on the surface.</summary>
+    public float Ground;
     public float Yaw;
     /// <summary>
     /// How the body is turning: the head turns toward a new heading first and the body follows with weight, easing into

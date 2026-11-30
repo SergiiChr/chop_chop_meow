@@ -93,6 +93,8 @@ public sealed class Swings(World world) {
     /// moment.
     /// </summary>
     private void Land(Swing swing, WeaponSwing? weapon, float elapsed) {
+        // No wolf of the valley is in the caves: the only one to hit there is the den's.
+        if (world.Caves.Underground) { world.CaveDens.Struck(swing, weapon, elapsed); return; }
         if (swing.Action == ActorAction.NetSwing) { world.Firebugs.Sweep(swing.Aim); return; }
         var shape = Shape(swing.Action);
         bool torch = swing.Action == ActorAction.TorchSwing;

@@ -310,10 +310,15 @@ public sealed class PlayerControl {
         return direction;
     }
 
+    /// <summary>
+    /// Whether the player sprints: Shift held while moving, where they can.
+    /// A carried barrel or a low ceiling prevents it, and under 15% food or drink the player is too weak.
+    /// </summary>
+    private bool Sprints(bool moving) => moving && !world.Occupied && world.CanSprint && Input.IsPhysicalKeyPressed(Key.Shift)
+        && world.Hunger >= GameData.LowNeed && world.Thirst >= GameData.LowNeed;
+
     private void Walk(Vector2 direction, bool right, float dt) {
-        // A carried barrel prevents sprinting.
-        // Under 15% food or drink the player is too weak to sprint.
-        world.Me.Sprinting = direction != Vector2.Zero && !world.Occupied && world.CanSprint && Input.IsPhysicalKeyPressed(Key.Shift) && world.Hunger >= GameData.LowNeed && world.Thirst >= GameData.LowNeed;
+        world.Me.Sprinting = Sprints(direction != Vector2.Zero);
         var wanted = !world.Occupied ? direction : Vector2.Zero;
         Vector2 step;
         if (cabinApproach.Active || interactionApproach.Active) {
@@ -327,6 +332,8 @@ public sealed class PlayerControl {
         if (cabinApproach.Active) cabinApproach.Move(move.Length(), dt);
         else if (interactionApproach.Active) interactionApproach.Move(move.Length(), dt);
         else world.MovePlayer(move, dt);
+        // Underground the player faces the way they walk, which the others in the cave see too.
+        if (step != Vector2.Zero) world.Caves.Face(walked);
         view.GatheringTarget = gathering is { TakenWhole: false } && right && world.Near(gathering, 2.5f) ? gathering
             : digAttempt != 0 ? GroundHoles.AnimationTarget(world.Me) : null;
         view.Gathering = view.GatheringTarget != null;
@@ -337,6 +344,8 @@ public sealed class PlayerControl {
 
     /// <summary>Space works a pump or bellows, or swings with the current aim.</summary>
     public void Swing() {
+        // In a crawl with a den's wolf on them, the player kicks.
+        if (world.CaveDens.Hunt?.Stage is CaveDenStage.Chase or CaveDenStage.Bite or CaveDenStage.Pull) { world.CaveDens.Kick(); return; }
         var station = world.Find(panel.Selection.Thing);
         if (station is { Kind: ThingKind.Pump or ThingKind.Reinforced }) UsePump(station);
         else if (GlassBlowing.PumpAtPlayer(world) is Thing glass) world.Pump(glass);
@@ -346,10 +355,15 @@ public sealed class PlayerControl {
         }
     }
 
+    internal static float ZoomAfterWheel(float zoom, MouseButton wheel) => wheel switch {
+        MouseButton.WheelUp => Math.Min(1.6f, zoom + .1f),
+        MouseButton.WheelDown => Math.Max(.55f, zoom - .1f),
+        _ => zoom,
+    };
+
     /// <summary>A mouse button over the world; <paramref name="overPanel"/> tells that the pointer is on a panel, which passes the wheel on when it has nothing to scroll, but must not zoom the world behind.</summary>
     public void Click(InputEventMouseButton mouse, Vector2 at, bool overPanel) {
-        if (mouse.ButtonIndex == MouseButton.WheelUp && mouse.Pressed && !overPanel && !view.FirstPerson) view.Zoom = Math.Min(1.6f, view.Zoom + .1f);
-        if (mouse.ButtonIndex == MouseButton.WheelDown && mouse.Pressed && !overPanel && !view.FirstPerson) view.Zoom = Math.Max(.55f, view.Zoom - .1f);
+        if (mouse.Pressed && !overPanel && !view.FirstPerson) view.Zoom = ZoomAfterWheel(view.Zoom, mouse.ButtonIndex);
         if (mouse.ButtonIndex == MouseButton.Right) {
             if (!mouse.Pressed) StopGroundDig();
             else if (!overPanel) RightPress(at);

@@ -140,39 +140,39 @@ Simulation and data:
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far a mine is built |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
 | `src/resources/Loose.cs` | Loose stones, sticks and the chips a pickaxe knocks off rock |
-| `src/digging/Digging.cs` | Stumps and bushes: what a felled tree leaves, the valley's bushes, digging either up and building over them |
-| `src/nettles/Nettles.cs`, `src/nettles/display/NettleShape.cs` | Nettles coming up at nightfall, and the scanned sprigs a nettle plant and its item are made of |
+| `src/actors/player/actions/digging/Digging.cs` | Stumps and bushes: what a felled tree leaves, the valley's bushes, digging either up and building over them |
+| `src/world/environments/terrain/plants/nettles/Nettles.cs`, `src/world/environments/terrain/plants/nettles/display/NettleShape.cs` | Nettles coming up at nightfall, and the scanned sprigs a nettle plant and its item are made of |
 | `src/firebugs/Firebugs.cs`, `src/firebugs/display/FirebugShape.cs`, `src/firebugs/display/FirebugProp.cs`, `src/firebugs/FirebugChase.cs` | Firebugs coming out at night, their flight from players and a net's catch; a firebug's model and its glow; the showcase's player chasing firebugs for a recording |
 | `src/diary/model/Diary.cs`, `src/diary/model/DiaryDay.cs`, `src/diary/model/DiaryFind.cs`, `src/diary/model/DiaryFindDef.cs` | The diary: its days and their text, where each part of it turns up, each player's finds and read days, and who sees a page lying in the world |
 | `src/diary/display/PageShape.cs`, `src/diary/display/PageProp.cs` | A loose page's model, floating on the lake or fluttering down off a tree |
-| `src/lanterns/Lanterns.cs`, `src/lanterns/display/LanternPanel.cs` | Portable lanterns, filling and placing them, and the page that opens a carried or placed lantern |
-| `src/lanterns/display/LanternShape.cs`, `src/lanterns/display/LanternModel.cs`, `src/lanterns/display/LanternProp.cs` | The jar, wooden frame, steel lid and handle, visible firebugs and green light |
-| `src/lanterns/display/LanternWear.cs` | Lanterns hanging from the player’s hand, belt, backpack or shoulders |
-| `src/digging/GroundHoles.cs`, `src/digging/display/HolePanel.cs` | Held shovel work, empty holes and the hole's input slot |
-| `src/digging/Beach.cs`, `src/digging/display/CoastView.cs` | Beach sand, tide, and the exposed soil after a dig |
-| `src/trees/TreePlanting.cs`, `src/trees/LeafSpots.cs`, `src/trees/display/TreePlantingShape.cs` | Tree planting and growth, leaf spots and their acorns, and the dig outline, hole and nub |
-| `src/Scenery.cs` | The baked scenery spots, the ground they may stand on, and which are loose pieces or bushes |
+| `src/items/lanterns/Lanterns.cs`, `src/items/lanterns/display/LanternPanel.cs` | Portable lanterns, filling and placing them, and the page that opens a carried or placed lantern |
+| `src/items/lanterns/display/LanternShape.cs`, `src/items/lanterns/display/LanternModel.cs`, `src/items/lanterns/display/LanternProp.cs` | The jar, wooden frame, steel lid and handle, visible firebugs and green light |
+| `src/items/lanterns/display/LanternWear.cs` | Lanterns hanging from the player’s hand, belt, backpack or shoulders |
+| `src/actors/player/actions/digging/GroundHoles.cs`, `src/actors/player/actions/digging/display/HolePanel.cs` | Held shovel work, empty holes and the hole's input slot |
+| `src/actors/player/actions/digging/Beach.cs`, `src/actors/player/actions/digging/display/CoastView.cs` | Beach sand, tide, and the exposed soil after a dig |
+| `src/world/environments/terrain/plants/trees/TreePlanting.cs`, `src/world/environments/terrain/plants/trees/LeafSpots.cs`, `src/world/environments/terrain/plants/trees/display/TreePlantingShape.cs` | Tree planting and growth, leaf spots and their acorns, and the dig outline, hole and nub |
+| `src/world/environments/scenery/model/Scenery.cs` | The baked scenery spots, the ground they may stand on, and which are loose pieces or bushes |
 | `src/packing/Packing.cs` | Packing stations |
 | `src/jobs/Jobs.cs` | The jobs and their table, a worker's job list with its haul groups, and adding, moving and grouping its entries |
 | `src/jobs/WorkerJobs.cs` | A worker's job list read top down, the round each job is done for, deliveries, and the bellows and fire jobs |
 | `src/jobs/hauling/Hauling.cs`, `src/jobs/hauling/Carry.cs` | The Haul job: the best carry across a haul job's places, the carry in hand and what a hauler says |
 | `src/jobs/hauling/PlaceHaul.cs` | The part of the Haul job each kind of place extends, and the four haul rules its carries come under |
 | `src/jobs/hauling/TakeBack.cs` | Where a worker takes a load nothing else takes: the nearest building whose output filter lets it out |
-| `src/stations/StationHaul.cs`, `src/farms/FarmHaul.cs`, `src/mines/MineHaul.cs`, `src/packing/PackerHaul.cs`, `src/storage/StoreHaul.cs` | What a crafting station, a farm plot, a mine site, a packing station, and a chest or placed crate offer a hauler |
-| `src/jobs/gathering/Gathering.cs`, `src/water/WaterGathering.cs` | The Gather job at resource spots, and the lake's version of it, which fills bottles |
-| `src/stations/model/ToolSlotRule.cs` | What one of a station's tool slots takes: a kind of tool at a tier or better |
-| `src/stations/model/BatchFor.cs` | `BatchFor`, who a station's batch in progress was started for: none in progress, the mark or a player's queue |
-| `src/stations/display/SlottedTool.cs` | A tool lying in a station's slot, at the bench and the anvil, showing the grade slotted |
+| `src/buildings/stations/StationHaul.cs`, `src/farms/FarmHaul.cs`, `src/mines/MineHaul.cs`, `src/packing/PackerHaul.cs`, `src/storage/StoreHaul.cs` | What a crafting station, a farm plot, a mine site, a packing station, and a chest or placed crate offer a hauler |
+| `src/jobs/gathering/Gathering.cs`, `src/world/environments/water/WaterGathering.cs` | The Gather job at resource spots, and the lake's version of it, which fills bottles |
+| `src/buildings/stations/model/ToolSlotRule.cs` | What one of a station's tool slots takes: a kind of tool at a tier or better |
+| `src/buildings/stations/model/BatchFor.cs` | `BatchFor`, who a station's batch in progress was started for: none in progress, the mark or a player's queue |
+| `src/buildings/stations/display/SlottedTool.cs` | A tool lying in a station's slot, at the bench and the anvil, showing the grade slotted |
 | `src/jobs/crafting/Crafting.cs`, `src/packing/PackCraft.cs` | The Craft job at a station, and the packing station's version of it, which packs crates |
-| `src/terrain/Terrain.cs` | The fixed valley map, with the beds under the lake and the sea |
+| `src/world/environments/terrain/Terrain.cs` | The fixed valley map, with the beds under the lake and the sea |
 | `src/Recovery.cs` | Skipping to dawn while downed |
-| `src/Water.cs` | The refillable three-liter bottle and drinking at a water source |
-| `src/containers/barrel/Barrels.cs`, `src/containers/barrel/model/Barrel.cs` | Portable and placed steel barrels; a portable barrel holding liquid is an item object with its liters |
-| `src/containers/barrel/model/Bucket.cs`, `src/containers/barrel/BarrelHaul.cs` | Steel buckets, and the Haul job's water work: barrels filled and dry farm plots watered from the worker's tool slot |
-| `src/containers/barrel/model/WorkerWaterAction.cs` | The haul actions sent to the window for rendering |
-| `src/containers/barrel/BedtimeWater.cs` | Cabin water at bedtime and its effect on dawn's needs |
-| `src/containers/Pouring.cs` | Pouring a vessel's liquid into a station, at any fill, filling vessels with room from it, and setting a container's fill in its cell |
-| `src/containers/model/Vessels.cs` | What a bottle, bucket or barrel holds, read from its object: liters, liquid, look, and counts of alike ones |
+| `src/items/containers/bottles/Water.cs` | The refillable three-liter bottle and drinking at a water source |
+| `src/items/containers/barrel/Barrels.cs`, `src/items/containers/barrel/model/Barrel.cs` | Portable and placed steel barrels; a portable barrel holding liquid is an item object with its liters |
+| `src/items/containers/buckets/model/Bucket.cs`, `src/items/containers/barrel/BarrelHaul.cs` | Steel buckets, and the Haul job's water work: barrels filled and dry farm plots watered from the worker's tool slot |
+| `src/items/containers/barrel/model/WorkerWaterAction.cs` | The haul actions sent to the window for rendering |
+| `src/items/containers/barrel/BedtimeWater.cs` | Cabin water at bedtime and its effect on dawn's needs |
+| `src/items/containers/Pouring.cs` | Pouring a vessel's liquid into a station, at any fill, filling vessels with room from it, and setting a container's fill in its cell |
+| `src/items/containers/model/Vessels.cs` | What a bottle, bucket or barrel holds, read from its object: liters, liquid, look, and counts of alike ones |
 | `src/actors/player/Players.cs` | Per-player state, the command dispatcher, and players arriving and leaving |
 | `src/network/Net.cs` | The ENet connection, joining by machine key, and sending and merging world updates |
 | `src/Server.cs` | The headless server every game runs on: the world, its ticks and its saves |
@@ -194,6 +194,7 @@ UI and input:
 | `src/Icons.cs` | Item and building icons, cached as they are first asked for |
 | `src/ui/Hud.cs` | The top-right corner with the clock plate and frame rate counter, and the mode and death labels |
 | `src/ui/ToolsWindow.cs` | The Tools window beside a building's page, which unrolls from a roll |
+| `src/ui/TapeWindow.cs` | The window in the left third of the screen that shows a picture drawn on the side as an old tape would: a cabin's door from inside, and a den's wolf in a crawl |
 | `src/ui/DayDial.cs` | The sun and moon on the clock's arc, with the next tide forecast on the moon |
 | `src/MessageStack.cs` | The fading message stack at the top of the screen |
 | `src/RecoveryPrompt.cs` | The "Skip to morning?" prompt |
@@ -215,10 +216,10 @@ UI and input:
 | `src/items/display/SlotInput.cs` | What a click does on an item slot |
 | `src/HotbarStacks.cs` | `World`'s hotbar slots bound to backpack stacks: binding, waiting slots and reading what a slot shows |
 | `src/HeldStacks.cs` | `World`'s held stacks: picking up, running commands marked "from held stack", letting go, and the lock on held units |
-| `src/stations/display/StationPanel.cs` | A station's page: recipe board, process row, bellows and jobs, with its tool slots in the Tools window beside it |
-| `src/stations/display/StationSlots.cs` | `StationSlots`: a building's item slots and a station's process row |
+| `src/buildings/stations/display/StationPanel.cs` | A station's page: recipe board, process row, bellows and jobs, with its tool slots in the Tools window beside it |
+| `src/buildings/stations/display/StationSlots.cs` | `StationSlots`: a building's item slots and a station's process row |
 | `src/crafting/display/CraftPanel.cs` | The crafting menu |
-| `src/stations/display/RecipeBoard.cs` | The recipe board the crafting menu and every station show, a recipe's hover popup, and the crafting menu's queue strip under the work |
+| `src/buildings/stations/display/RecipeBoard.cs` | The recipe board the crafting menu and every station show, a recipe's hover popup, and the crafting menu's queue strip under the work |
 | `src/crafting/display/RecipeMap.cs` | The Recipe map overlay, category layout and item details |
 | `src/crafting/display/MapItemLink.cs` | A link to an item or building that hides its identity until discovery and greys it until made |
 | `src/crafting/model/MapDiscovery.cs` | Which map entries are made, seen by the player but not made yet, or undiscovered |
@@ -238,24 +239,37 @@ UI and input:
 | `src/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
 | `src/farms/display/FarmPanel.cs` | A farm plot's stages, input column, harvest row and fill bars |
-| `src/cabins/display/CabinPanel.cs` | A cabin: its door and key, the roof barrel and the shared sleep controls |
+| `src/buildings/sleep/cabins/display/CabinPanel.cs` | A cabin: its door and key, the roof barrel and the shared sleep controls |
 | `src/food/model/FoodEffects.cs`, `src/food/display/FoodEffectRow.cs`, `src/food/display/FoodEffectBadge.cs` | Reusable effects from eating, their live countdown and the active badges beside the Layer switch |
 | `src/food/display/FoodDescription.cs` | Hunger and food effects in item tooltips and the Recipe map sidebar |
-| `src/rest/SleepCycle.cs`, `src/rest/StrawBed.cs` | Individual sleep, accelerated time, outdoor bed expiry and salvage |
-| `src/rest/display/SleepPage.cs`, `src/rest/display/StrawBedPanel.cs` | Shared sleep controls and the straw bed’s remaining life |
-| `src/rest/display/StrawBedModel.cs`, `src/rest/display/StrawBedView.cs` | The straw bed and a player lowering onto it or getting up, transferring weight from boots to a palm, then the hip and forearm |
-| `src/cabins/CabinApproach.cs`, `src/cabins/Doorways.cs` | The walk to a cabin door, stepping in and out, following, knocking, standing aside and the key |
-| `src/workers/breaks/BreakSeats.cs` | Reserves campfire and ground seats for workers at lunch or with nothing to do, and lights the campfires they sit at |
-| `src/workers/breaks/CampfireMusic.cs`, `src/workers/breaks/model/` | Rolls instruments for idle campfire visits, schedules solo clips and one song per trio, and holds the recording lengths and beat times |
-| `src/workers/breaks/display/CampfireMusicView.cs`, `src/workers/breaks/display/CampfirePerformance.cs`, `src/workers/breaks/display/CampfireInstrumentShape.cs` | Poses the worker's hands on a guitar, harmonica or drum and nods listeners on the recorded beat |
-| `src/workers/breaks/display/CampfireMusicAudio.cs` | Plays campfire recordings from the workers and fires, and gives a nearby song room in the soundtrack |
+| `src/buildings/sleep/SleepCycle.cs`, `src/buildings/sleep/straw_bed/StrawBed.cs` | Individual sleep, accelerated time, outdoor bed expiry and salvage |
+| `src/buildings/sleep/display/SleepPage.cs`, `src/buildings/sleep/straw_bed/display/StrawBedPanel.cs` | Shared sleep controls and the straw bed’s remaining life |
+| `src/buildings/sleep/straw_bed/display/StrawBedModel.cs`, `src/buildings/sleep/straw_bed/display/StrawBedView.cs` | The straw bed and a player lowering onto it or getting up, transferring weight from boots to a palm, then the hip and forearm |
+| `src/buildings/sleep/cabins/CabinApproach.cs`, `src/buildings/sleep/cabins/Doorways.cs` | The walk to a cabin door, stepping in and out, following, knocking, standing aside and the key |
+| `src/actors/workers/breaks/BreakSeats.cs` | Reserves campfire and ground seats for workers at lunch or with nothing to do, and lights the campfires they sit at |
+| `src/actors/workers/breaks/CampfireMusic.cs`, `src/actors/workers/breaks/model/` | Rolls instruments for idle campfire visits, schedules solo clips and one song per trio, and holds the recording lengths and beat times |
+| `src/actors/workers/breaks/display/CampfireMusicView.cs`, `src/actors/workers/breaks/display/CampfirePerformance.cs`, `src/actors/workers/breaks/display/CampfireInstrumentShape.cs` | Poses the worker's hands on a guitar, harmonica or drum and nods listeners on the recorded beat |
+| `src/actors/workers/breaks/display/CampfireMusicAudio.cs` | Plays campfire recordings from the workers and fires, and gives a nearby song room in the soundtrack |
 | `src/actors/enemies/wolf/DoorCheck.cs`, `src/actors/enemies/wolf/model/DoorCheckStage.cs` | A wolf at the door of a cabin with someone inside: scratching, going away from a locked door, forcing an unlocked one and taking a player out |
 | `src/actors/enemies/wolf/DoorTug.cs` | A wolf tugging a player back out of a cabin's doorway, letting go and handing a badly hurt one to the takedown |
 | `src/actors/enemies/wolf/WolfBodies.cs` | How wolves at a player keep their distance: closing in only to biting reach, and stepping aside from another wolf's body |
-| `src/cabins/model/Doorway.cs` | `Doorway`, what a player is doing at a cabin's door |
+| `src/buildings/sleep/cabins/model/Doorway.cs` | `Doorway`, what a player is doing at a cabin's door |
 | `src/actors/HighStep.cs` | Locates a tall lip between two walkable surfaces and controls how quickly a player or worker crosses it |
 | `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
+| `src/world/environments/caves/ValleyCaves.cs` | The caves' passages and places in valley coordinates, from the hand-drawn map: X1, the campfire room, the skeleton's end, the dead ends, the blocked exit and each den's crawl |
+| `src/world/environments/caves/model/CaveMap.cs`, `src/world/environments/caves/model/CaveTunnel.cs`, `src/world/environments/caves/model/CaveBend.cs`, `src/world/environments/caves/model/CaveSpot.cs` | A cave as passages of bends half a metre apart: where a player can stand and slide, the ceiling over them, routes between places, and the open space the rock is drawn round |
+| `src/world/environments/caves/model/CaveRock.cs`, `src/world/environments/caves/model/CaveGround.cs` | The rock round the passages broken into flat faces, and the floor and walls read from it for walking |
+| `src/world/environments/caves/model/CaveNoise.cs` | Repeatable noise for the passages' wander and the rock's faces, the same on the server and in every window |
+| `src/world/environments/caves/Caves.cs`, `src/world/environments/caves/model/CaveStance.cs`, `src/world/environments/caves/model/CaveTorchHeat.cs` | Walking in through X1, along the passages and out, the torch that burns in a crawl, the blocked exit, the old campfire and what a new world's caves hold |
+| `src/world/environments/caves/CaveDens.cs`, `src/world/environments/caves/model/CaveHunt.cs`, `src/world/environments/caves/model/CaveDenStage.cs` | The den wolves: growl, chase, kicks, the bite, the drag into the den and the fight out of the crawl |
+| `src/world/environments/caves/display/CaveMesher.cs` | The rock's triangle meshes, one for each eight-metre square of ground |
+| `src/world/environments/caves/display/CaveView.cs` | The cave's meshes and remains in the game's own world, built on other threads while the game loads |
+| `src/world/environments/caves/display/CaveGait.cs`, `src/world/environments/caves/display/CavePoses.cs`, `src/world/environments/caves/display/CaveDrag.cs` | A player's figure bent over, on hands and knees, kicking, punching, and dragged by a wolf by the leg or the arm |
+| `src/world/environments/caves/display/CaveDenView.cs` | The den wolf's figure and the window onto it from the player's head |
+| `src/world/environments/caves/display/CaveMapView.cs`, `src/world/environments/caves/display/CaveMiniMap.cs` | The caves on the underground layer, with the den mouths, and the small map of them round the player for work on the caves |
+| `src/world/environments/caves/display/CaveRemainsModel.cs`, `src/world/environments/caves/display/CaveFindModels.cs`, `src/world/environments/caves/model/CaveRemains.cs`, `src/world/environments/caves/model/CaveFindKind.cs`, `src/world/environments/caves/model/CaveFinds.cs` | Skeletons, loose bones and a skull, and the models of what is found in and by the caves |
+| `src/world/environments/caves/display/CaveTorchAudio.cs` | The hiss and the groan of a torch burn |
 | `src/actors/enemies/wolf/WolfPatrols.cs` | Wolf dens, the wolves they let out, patrols, smell, howls and the way home |
 | `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player: howling, closing in, leaping, pinning and backing off from firelight |
 | `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: planting its paws, leaping on a fixed line and closing its jaws |
@@ -270,8 +284,8 @@ UI and input:
 | `src/resources/display/ResourcePanel.cs` | Shared resource inspection with stock slots and any extra controls |
 | `src/PilePanel.cs` | A pile or compost heap |
 | `src/ToolRackPanel.cs` | A tool station |
-| `src/containers/barrel/display/BarrelPanel.cs`, `src/containers/barrel/display/CarriedBarrelPanel.cs` | Water and hauling on a placed barrel and the water slot in a backpack barrel |
-| `src/CratePanel.cs` | A placed crate with its filters and Haul job, and a packed crate opened from the backpack |
+| `src/items/containers/barrel/display/BarrelPanel.cs`, `src/items/containers/barrel/display/CarriedBarrelPanel.cs` | Water and hauling on a placed barrel and the water slot in a backpack barrel |
+| `src/items/containers/crates/display/CratePanel.cs` | A placed crate with its filters and Haul job, and a packed crate opened from the backpack |
 | `src/RecoveryBoxPanel.cs` | A recovery box |
 | `src/WelcomePage.cs`, `src/PlansPanel.cs`, `src/BackpackPage.cs` | The welcome page, the building plans and the backpack page |
 | `src/StoragePanel.cs` | A chest or other plain storage |
@@ -294,25 +308,25 @@ Rendering and sound:
 | `src/props/display/TreeFall.cs`, `src/props/display/Thrown.cs` | A felled tree going over about its trunk's foot, and a dug out stump or bush or a chip thrown through the air |
 | `src/props/display/LocalClock.cs` | A count the server keeps, run on by the window between updates for a motion that follows it |
 | `src/world/display/WorldScene.cs` | Ground dressing, particles and the animation review |
-| `src/terrain/display/TerrainView.cs` | Mountain and valley terrain through the Terrain3D plugin |
-| `src/terrain/display/BedMap.cs` | The baked map of where the drawn water lies, which the terrain draws its beds by |
-| `src/EnvironmentPlacement.cs`, `src/GroundDressing.cs` | Grass, ferns and flowers from the baked placement, cleared around buildings and paths |
+| `src/world/environments/terrain/display/TerrainView.cs` | Mountain and valley terrain through the Terrain3D plugin |
+| `src/world/environments/terrain/display/BedMap.cs` | The baked map of where the drawn water lies, which the terrain draws its beds by |
+| `src/world/environments/scenery/display/EnvironmentPlacement.cs`, `src/world/environments/scenery/display/GroundDressing.cs` | Grass, ferns and flowers from the baked placement, cleared around buildings and paths |
 | `src/paths/display/GravelPathView.cs` | Laid gravel paths as the ground draws them: the map of how far each spot is from the gravel's edge |
-| `src/items/display/StoneBrickCutting.cs` | The bench stone and the point on each face its chisel cuts |
-| `src/items/display/StoneBrickShape.cs` | Rough-cut stone brick shared by the item, bench and pier |
+| `src/items/stone_brick/display/StoneBrickCutting.cs` | The bench stone and the point on each face its chisel cuts |
+| `src/items/stone_brick/display/StoneBrickShape.cs` | Rough-cut stone brick shared by the item, bench and pier |
 | `src/paths/display/GravelPathShape.cs` | One gravel path tile as a model, for the plan's icon, its ghost while placing and the remove selector's red pad |
 | `src/buildings/display/RemovalMark.cs` | The red mark on the building or gravel path tile the remove selector points at |
-| `src/WorldLook.cs`, `src/Wind.cs` | The sound listener, the wind and the grass parting round the people in sight |
-| `src/terrain/display/FootpathWear.cs` | Footpaths worn where the player and workers walk, and their growing back |
+| `src/WorldLook.cs`, `src/world/environments/scenery/display/Wind.cs` | The sound listener, the wind and the grass parting round the people in sight |
+| `src/world/environments/terrain/display/FootpathWear.cs` | Footpaths worn where the player and workers walk, and their growing back |
 | `src/actors/display/Footsteps.cs` | Which footstep sound the ground gives at a spot |
-| `src/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
-| `src/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
-| `src/water/display/LakeDressing.cs` | The lake's bank, water, stones, reeds and lily pads |
-| `src/water/model/ShoreLook.cs`, `src/water/model/WaterBody.cs` | The shore photoscans' looks, and the sea's and the lake's waves and colours |
+| `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
+| `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
+| `src/world/environments/water/display/LakeDressing.cs` | The lake's bank, water, stones, reeds and lily pads |
+| `src/world/environments/water/model/ShoreLook.cs`, `src/world/environments/water/model/WaterBody.cs` | The shore photoscans' looks, and the sea's and the lake's waves and colours |
 | `src/paint_filter/display/PaintFilter.cs` | The paint filter over the drawn world ([assets/environment/paint_filter](../assets/environment/paint_filter/README.md)) |
 | `src/WorldModels.cs`, `src/ModelKit.cs`, `src/*Shape.cs` | Build the models (see [assets/README.md](../assets/README.md)) |
 | `src/glass/display/GlassBlowingView.cs` | The glass blowing pipe, its grip and aim, and the molten glass and finished jar in motion |
-| `src/glass/display/GlassJarShape.cs` | Open glass jar meshes and translucent finish for the icon, hands, and heaps |
+| `src/items/containers/glass_jar/display/GlassJarShape.cs` | Open glass jar meshes and translucent finish for the icon, hands, and heaps |
 | `src/actors/display/ActorRig.cs`, `src/actors/display/HumanShape.cs`, `src/actors/display/HardHatShape.cs` | The person model, its joints and the shapes of its body and hard hat (see [assets/README.md](../assets/README.md)) |
 | `src/actors/display/Outfit.cs`, `src/actors/display/BodyBuild.cs` | The colours a person is drawn in, and the game's and the slim build of a body |
 | `src/actors/display/ActorAnimation.cs` | Picks actor actions and gives their keyframed poses |
@@ -327,14 +341,14 @@ Rendering and sound:
 | `src/actors/display/ArmReach.cs` | Putting a hand on a point: the arm's joint angles for it, and a pose with the arm moved there |
 | `src/actors/display/StrikePoints.cs` | Where a blow lands its tool on what is worked: a trunk's side, a rock, a mine's rock face, a work top or a stump's foot |
 | `src/actors/player/display/FallBackView.cs` | A player knocked or tugged off their feet falling onto their back, their throat as they go over and their hands at the wolf |
-| `src/cabins/display/DoorwayView.cs`, `src/cabins/model/DoorShown.cs` | Players at cabin doors: stepping in and out, following, knocking, standing aside and squeezing past with a palm on the frame |
-| `src/cabins/display/CabinModel.cs`, `src/cabins/display/CabinShape.cs`, `src/cabins/display/HutProp.cs` | Builds the cabin's model, its wall shell, roof and interior, and the cabin as drawn: its door, window and lamp |
-| `src/cabins/display/CabinWaterModel.cs` | Exterior ladder, roof walk points and the mounted barrel's feet and fill opening |
-| `src/containers/barrel/display/VesselShape.cs`, `src/containers/barrel/display/BarrelProp.cs` | Steel barrel, its tap and sliding bung, and the bucket and its bail, shared by placed, carried, heaped and icon views |
-| `src/containers/barrel/display/WorkerWaterView.cs` | A worker's carry, fill, ladder climb and pour poses |
-| `src/cabins/display/StairSteps.cs` | The cabin's steps, how high they stand at a spot, and a pose's boots fitted onto them |
-| `src/cabins/display/DoorKeyView.cs` | The round lock of a cabin's door with its key in it, drawn into a picture for the cabin's page |
-| `src/cabins/display/InsideDoorPOV.cs` | What a player inside sees of a wolf forcing the door: a dark cabin with copies of the wolves and the player taken out, in a window that shows it as an old tape ([assets/environment/vhs](../assets/environment/vhs/README.md)) |
+| `src/buildings/sleep/cabins/display/DoorwayView.cs`, `src/buildings/sleep/cabins/model/DoorShown.cs` | Players at cabin doors: stepping in and out, following, knocking, standing aside and squeezing past with a palm on the frame |
+| `src/buildings/sleep/cabins/display/CabinModel.cs`, `src/buildings/sleep/cabins/display/CabinShape.cs`, `src/buildings/sleep/cabins/display/HutProp.cs` | Builds the cabin's model, its wall shell, roof and interior, and the cabin as drawn: its door, window and lamp |
+| `src/buildings/sleep/cabins/display/CabinWaterModel.cs` | Exterior ladder, roof walk points and the mounted barrel's feet and fill opening |
+| `src/items/containers/barrel/display/VesselShape.cs`, `src/items/containers/barrel/display/BarrelProp.cs` | Steel barrel, its tap and sliding bung, and the bucket and its bail, shared by placed, carried, heaped and icon views |
+| `src/items/containers/barrel/display/WorkerWaterView.cs` | A worker's carry, fill, ladder climb and pour poses |
+| `src/buildings/sleep/cabins/display/StairSteps.cs` | The cabin's steps, how high they stand at a spot, and a pose's boots fitted onto them |
+| `src/buildings/sleep/cabins/display/DoorKeyView.cs` | The round lock of a cabin's door with its key in it, drawn into a picture for the cabin's page |
+| `src/buildings/sleep/cabins/display/InsideDoorPOV.cs` | What a player inside sees of a wolf forcing the door: a dark cabin with copies of the wolves and the player taken out, in a window that shows it as an old tape ([assets/environment/vhs](../assets/environment/vhs/README.md)) |
 | `src/farms/display/FarmShape.cs` | Tilled soil and wheat at each growth stage |
 | `src/farms/display/FarmSoil.cs` | Wet patches |
 | `src/mines/display/MineModel.cs`, `src/mines/display/MineShape.cs`, `src/mines/display/MineRockShape.cs`, `src/mines/display/MineProp.cs` | Builds a mine's model and the outcrop at every cliff, and the mine as drawn stage by stage |
@@ -360,12 +374,13 @@ Checks and review tools:
 | `src/InputSteps.cs`, `src/PanelSteps.cs`, `src/SessionSteps.cs` | Steps several features' UI and network checks share, and `Game.TestClean`, which fails a UI check that leaves a mess |
 | `src/RecipeSteps.cs` | Steps that open a fresh station for a recipe, give and load its items and fuel, and expect a batch to start or be refused |
 | `src/showcase/Showcase.cs` | The review scenes behind `--showcase` |
+| `src/showcase/CaveSurvey.cs`, `src/showcase/CaveWalk.cs`, `src/showcase/CaveTour.cs` | Cave review fixtures: `--cave-survey` stands the player along every passage and measures how lit the floor is, `--cave-walk` walks them on along their passage for a recording, `--cave-tour` walks every passage both ways with the keys and keeps a picture of each stop |
 | `src/playtest/ReviewDrive.cs` | Plays the window from a command file behind `--drive`, for the `playtest` skill |
 | `src/performance/PerformanceRun.cs` | The rendered performance run's window half: sprinting the route by day and night, sampling frames, writing results |
 | `src/performance/PerformanceStage.cs`, `src/performance/PerformanceFixture.cs` | The run's server half, and the staffed camp it plays |
 | `src/performance/PerformanceRoute.cs` | The run's sprint from the beach past the camp and the lake to the valley's top corner |
 | `src/performance/ResidentMemory.cs`, `src/performance/model/PerformanceSample.cs` | Reading resident memory without allocating, and one sampled frame |
-| `src/cabins/DoorwayReview.cs` | The `--doorway` scenes: two players and wolves at a cabin's door, outside it or inside behind it, moved by a script and run by the game's rules |
+| `src/buildings/sleep/cabins/DoorwayReview.cs` | The `--doorway` scenes: two players and wolves at a cabin's door, outside it or inside behind it, moved by a script and run by the game's rules |
 | `src/actors/enemies/wolf/WolfReview.cs` | The `--wolf-scene` scenes: wolves turning on a patrol, turning to a player they smell and howling, feeding on one they brought down, following one with a torch, assembling a pack at a campfire, and fighting one with an axe |
 | `src/intro/WorldIntro.cs` | The intro film behind `--render-intro`: its shots, film camera, lighting, fades and sound cues |
 | `src/intro/IntroSets.cs`, `src/intro/IntroPoses.cs` | The film's office, rented room, alley and train car, and the poses nobody strikes in the game |
@@ -674,12 +689,12 @@ There are no iron tools; iron bars only go into buildings and steel.
 
 #### Water
 
-The player starts with one refillable bottle (`src/Water.cs`); the player-facing rules are in [README.md](../README.md#food-water-and-time).
+The player starts with one refillable bottle (`src/items/containers/bottles/Water.cs`); the player-facing rules are in [README.md](../README.md#food-water-and-time).
 Filling it or drinking straight from the source takes one `GatherSeconds`.
 Every point on the lake shore is a collection target.
 Stations hold water (`Water.Liquid`) and jam (`BerryJam.Liquid`) in liters, with drawn droplet icons.
 Stations and barrels hold liquids loose. The canning station uses one liter of jam and one tin can per batch.
-`GameData.Vessels` lists each refillable vessel with each liquid it holds (`VesselDef`: the empty container's item, the liquid, its liters, and the look and name at each fill), and `src/containers/Pouring.cs` holds the rules for all of them.
+`GameData.Vessels` lists each refillable vessel with each liquid it holds (`VesselDef`: the empty container's item, the liquid, its liters, and the look and name at each fill), and `src/items/containers/Pouring.cs` holds the rules for all of them.
 An empty bottle, bucket or barrel is a plain item; holding liquid, it is an `Item` object whose `Contents` hold the liters, found by its key such as `steel_bucket#12` (`World.SetFill` changes a fill in its cell, `Vessels` reads it).
 Storage names a container by its empty item, which takes only empty ones, or by a container holding a liquid at any fill (`World.HoldingOf`, shown as "Steel bucket of water"); no storage names a bare liquid; a tool rack holds buckets and bottles only empty, and `World.ReturnTool` sends a filled one to storage with the worker's loads.
 A vessel put into a station whose recipe takes its liquid pours every liter it holds there and stays where it was, emptied (`World.PourVessel`); loading a batch pours from the least full first (`World.PourLiters`);
@@ -803,6 +818,7 @@ As food falls under 20% (`GameData.GrowlBelow`), and with every further 5% gone 
 
 Death moves carried items to a recovery box and respawns the player after a 30-second timer in the free cabin nearest to where they fell, or at the clearing without one.
 Recovery boxes are never automation storage and disappear once empty.
+A box made for a player in the caves rests on the cave floor there (`World.RecoveryBox`).
 
 ### Sight and fog of war
 
@@ -889,7 +905,7 @@ Inside a cabin (`SaveState.Sheltered`) the player is out of reach: their hunters
 
 #### Cabin doors
 
-`Doorways` (`src/cabins/Doorways.cs`) runs a cabin's door, which lets one player through at a time into a cabin that holds `Doorways.Places`, and `DoorTug` (`src/actors/enemies/wolf/DoorTug.cs`) a wolf tugging a player out of it; `World` holds one of each (`World.Doorways`, `World.DoorTug`) and ticks the doorway with the acting player.
+`Doorways` (`src/buildings/sleep/cabins/Doorways.cs`) runs a cabin's door, which lets one player through at a time into a cabin that holds `Doorways.Places`, and `DoorTug` (`src/actors/enemies/wolf/DoorTug.cs`) a wolf tugging a player out of it; `World` holds one of each (`World.Doorways`, `World.DoorTug`) and ticks the doorway with the acting player.
 A double click on a cabin, or its page's Enter button, starts a `CabinApproach` to `Doorways.DoorPoint`, using the same grid routes workers use to avoid obstacles.
 The click's first press opens the page, which can put the page's windows under the pointer, so `Game._Input` hands the second press to `PlayerControl.WalkIntoClickedCabin` before the interface sees it.
 `WalkSearch` checks nearby building footprints and spreads long searches across frames.
@@ -963,7 +979,7 @@ The door stands as far open as the wolf has levered and pushed it (`DoorCheckVie
 On top of it the door rattles: at each pry it jumps a few degrees out off the snout in quick knocks that die away (`DoorCheckView.Rattle`), with `door_rattle` played `DoorCheck.RattleFrom` into each of the `DoorCheck.Pries` pries.
 A player the wolf takes out is drawn from where they stood inside (`DoorwayPath.IntoCabin`).
 
-A player inside the cabin sees the door from in there in `InsideDoorPOV`, a window three tenths of the screen wide and 72% of it tall in its left third, from `Prying` until the wolf has them; one left inside sees the other taken out for `WorldView.TakenOutSeconds` more.
+A player inside the cabin sees the door from in there in `InsideDoorPOV`, a `TapeWindow`: a window three tenths of the screen wide and 72% of it tall in its left third, from `Prying` until the wolf has them; one left inside sees the other taken out for `WorldView.TakenOutSeconds` more.
 Its picture is a cabin of its own in a viewport with its own world, lit only by dim moonlight through the door, where `WorldView.SyncInsideDoorPOV` copies the poses of the wolves at the door and of the player taken out as the world draws them (`ModelKit.CopyPose`).
 The window draws that picture through the VHS shader.
 `DoorKeyView` draws the round lock and the flat key in it that the cabin's page shows, seen from above and from the left, the key turning a quarter turn to the right from the first click of the lock's sound to its clack (`DoorKeyView.TurnFrom`, `DoorKeyView.TurnTo`) and lying across the lock while the door is locked.
@@ -1131,7 +1147,7 @@ Right-click a lantern in the backpack, hotbar or world to see the firebug slot a
 
 ### Nettles and firebugs
 
-`Nettles` (`src/nettles/Nettles.cs`) brings up `Nettles.PerNight` nettles once night has fallen (`SaveState.NettlesUp`
+`Nettles` (`src/world/environments/terrain/plants/nettles/Nettles.cs`) brings up `Nettles.PerNight` nettles once night has fallen (`SaveState.NettlesUp`
 says tonight's have come, and day clears it), while fewer than `Nettles.Most` stand.
 Each comes up on a random spot no player sees (`World.UnseenSpot`) that is bare (`Nettles.Bare`): ground to stand on
 with no thing, yard, gravel path, beach, lake shore or den within 2 m.
@@ -1213,12 +1229,17 @@ updates never show.
 for them.
 No thing's id is given out twice, so once that page is picked up or cleared away, `FallenPage` names nothing and needs no
 reset.
-`DiaryDay` holds the 11 days and their text, with `DiaryDay.Illegible` and `DiaryDay.Scribbles` where the writing is
+`DiaryDay` holds the 12 days and their text, with `DiaryDay.Illegible` and `DiaryDay.Scribbles` where the writing is
 drawn as scribbles and `DiaryDay.FallsApart` where it starts to fall apart, and `DiaryFindDef` the line of each find's
 pop-up and the days it holds.
 `GameData` checks that every day is in exactly one find.
-`DiaryFind.Book`, the diary itself, and `DiaryFind.Ashes`, the page in a cave's ashes, wait for the caves: nothing gives
-them out yet.
+Three finds lie in the world as things a player clicks, as the lake's page does (`Diary.PickUp`):
+the pile by the cave's mouth (`ThingKind.CrumpledPage`, `DiaryFind.Droppings`, day 5), the diary beside the curled-up
+skeleton (`ThingKind.CaveDiary`, `DiaryFind.Book`) and the half burned page on the old campfire in the caves
+(`ThingKind.CaveAshes`, `DiaryFind.Ashes`).
+The pile's pop-up asks Yes or No, and No leaves the page where it lies (`Diary.Leave`).
+The pile stays for everyone once its page is taken, and `Diary.Left` tells whether a player's page still lies there.
+The page on the campfire is gone for a player who has taken it (`Diary.ShowsTo`), which leaves them the campfire under it.
 
 - **Lake.** A new game floats one `ThingKind.FloatingPage` on the shore at a seeded spot (`Diary.Float`).
   Where it is now is `Diary.FloatAt`, a slow drift by the world's clock along the shore and `Diary.FloatsFrom` to
@@ -1247,7 +1268,8 @@ A left or a right click on a page walks the player over to it, as to a loose pie
 `Verb.PickUp` brings up its pop-up (`Diary.PickUp`); a fallen page leaves the ground then.
 `World.Occupied` holds while `DiaryFinding` is set, so the player is busy.
 
-`FindPrompt` shows the find's line and a Take button alone; Esc leaves it up.
+`FindPrompt` shows the find's line and a Take button alone, or Yes and No for the crumpled page. Esc leaves it up.
+No (`Verb.LeavePage`) closes the pop-up without adding the find, so the player can come back to it.
 Take (`Verb.TakePage`) turns a page, puts the find in the diary, and opens the `ReadingSheet` on the find's first day,
 with the Diary left closed.
 `Hotbar.StampDiaryOnFirstFind` holds back the diary's badge, which shows once the player has a find, while the day the
@@ -1264,7 +1286,7 @@ as if written in the dark.
 Opening a day sends `Verb.ReadDiary`, which a guest sends whatever its copy says: the day a find just taken
 opens on reaches the guest's copy only with a later update.
 The goal **A success story** (`GoalId.Diary`) reads the window's own player (`World.Me`), so each player sees their
-own count, and completes with all 11 days.
+own count, and completes with all 12 days.
 
 `PageShape` draws a page as one cupped sheet with rows of ink.
 On the lake it bobs and turns at the water's level where `Diary.FloatAt` has it.
@@ -2150,7 +2172,9 @@ Both play lower and slower the taller the tree, from a tenth above their recorde
 
 Music in `assets/music` crossfades between playlists over four seconds at nightfall and dawn, including during sleep.
 Each playlist keeps its place for the running session, so music longer than its part of the day carries on next time.
-Both playlists play their tracks in order, then wrap back to the first.
+Every playlist plays its tracks in order, then wraps back to the first.
+The cave playlist replaces outdoor music underground and crossfades to the far-side exit track when the player comes
+within 12 metres of that end.
 The options screen sets the music volume, stored in the settings file.
 
 Each campfire song and solo starts at a time on the world's clock, so a player approaching a fire or joining a game hears
@@ -2169,11 +2193,141 @@ changes. Solo strikes and strums follow their clips' measured contacts, and a ha
 
 ## World map
 
-The world is a fixed 216-tile valley defined in `src/terrain/Terrain.cs`:
+The world is a fixed 216-tile valley defined in `src/world/environments/terrain/Terrain.cs`:
 
 - sea past the coast;
 - mountain ranges beyond a valley half-width that narrows inland;
 - a lake whose shore function bounds both walking and the drawn water.
+
+### Caves
+
+`ValleyCaves` lays the caves out in the rock round the valley's inland end and behind both cliffs, from the hand-drawn
+map.
+On that map the two long inner lines are the valley's cliffs, with X1 and the den mouths on them, and only the outer
+lines are passages: none runs in the valley.
+Each den hangs off the passage behind it by a low lead-in and eight metres of crawl, the only way to it.
+One passage dips three metres to cross under the low way from X1 to the campfire room.
+It stays level until rock stands between the two, so no ledge runs along them.
+A passage marked as gated has six metres of crawl in its middle (`GateLength`): the ways to the skeleton, to both dead
+ends and to the blocked exit, the three ways onto the outer loop, and one stretch of each long passage toward dens 3,
+4 and 5.
+
+A cave is passages of bends (`CaveMap`): each bend has a floor point, half the floor's width and a ceiling.
+A player underground has a floor height (`PlayerState.CaveFloor`) beside their place on the ground, which tells two
+passages apart where one crosses over the other.
+The host takes a guest's report of where they stand underground, or back out on the surface, however far it is from
+the last one, as it does in the valley, so reports lost on the line cost nothing (`Caves.MoveGuest`).
+The valley's wolves neither smell a player in the caves nor count them as watching a den (`World.Unseen`).
+The rock walking reads is cut for every square on other threads when a window loads and when a server starts
+(`CaveGround.CutAll`).
+Where a body can stand is read from the rock as it is drawn (`CaveGround`), so open floor that shows can be walked.
+The drawn floor under the point must lie within 0.3 m of the passage's own, so a shelf in a wall is not walked on.
+Where passages overlap, a point belongs to the one on the walker's own level (`CaveMap.Spot`, `CaveMap.Level`), and
+the rock there is shaped by the lowest of them.
+The body is then tested against the rock at the knee and the shoulder, measured over the passage's own floor so rubble
+at a wall's foot is not climbed: at its middle and at 12 points on a ring `CaveMap.BodyRadius` round it
+(`CaveGround.Pokes`), adding up how far each lies inside the rock.
+A body fits where that sum is no more than `CaveMap.Grazes`, a graze, which is the threshold for a gap to be
+passable.
+The sum grows smoothly as a body moves into a wall, so a step along a wall is told from a step into it.
+The rule depends on the point and its passage alone, never on where the body came from, so a step a body took it can
+always take back, and nobody gets stuck.
+`CaveMap.Slide` tries the step, the step with its part into the wall taken out, both also pulled off the wall, and the
+step turned aside every 10° out to 90°, and keeps whichever fits and gets furthest the way the step went, which slides
+a body along a wall and round a corner without catching on its bulges.
+Where none of those fits, as when a body walks at a slant into a crawl narrowing ahead, the step, straight and turned
+30° and 60° each way, is pushed sideways out of the rock half a step at a time, keeping all its way forward.
+The way out of the rock is read from how the poking changes a few millimetres to each side (`CaveMap.Into`), so a
+body touched on both sides at once in a narrow crawl is pushed from the nearer wall.
+A body that comes within `CaveMap.Margin` of the rock also eases off it a little with each step, unless that would
+take back most of the step's way forward.
+A step longer than `CaveMap.LongestStep`, as after a slow frame, is taken as several short ones.
+Someone already poking into the rock, after a load or a wolf's drag, may step anywhere that pokes in less.
+`CaveGround` cuts the rock of each eight-metre square the first time it is needed and keeps it; a window cuts every
+square on other threads while it loads.
+The faces cut back from the passages' smooth shape only a little near the floor (`CaveRock`), so the floor's edge is
+smooth and close to the smooth shape.
+`CaveChecks` walks out by key presses from every fork and end and every sixteen metres of every passage, and requires
+a way back from each spot reached.
+It has a player follow the middle of the passages through every junction each way, and walks every passage end to end
+both ways, steering by the eight key directions in three lanes and freely down the middle, at the real speed of each
+stance, and requires that they never stand still (`CaveTourSteps`), at 60 frames a second and, near the walls, with
+slow frames mixed in.
+`CaveTour` (`--cave-tour <folder>`) does the same walk in the real window by holding the keys through the game's own
+input, and keeps a picture of every place the player stops, with the last two seconds before it.
+A key event sent to the game can be lost, so it sends any key again that the game reads otherwise.
+`--cave-tour-only` picks walks and `--cave-tour-hitch` holds up every frame, to walk as on a busy computer.
+The ceiling over a player makes them stand, bend or crawl (`CaveStance`). Bent or crawling they move at
+`Caves.LowSpeed` and cannot sprint; where they can stand they move as they do outside.
+
+What stands alone can be built where a player underground can stand upright (`Caves.BuildsBelow`, `Caves.Fits`):
+`Construction.PlacementBlock` asks the cave floor in place of the valley's ground, and `World.Settle` rests the new
+thing on the floor (`Thing.CaveFloor`).
+A player walks round it (`Caves.Move`).
+Workers keep to the valley: every search a worker's job makes for storage, a station, tools or a campfire passes over
+what has a cave floor, `World.Nearest` does too, and `World.Assign` refuses it.
+The old campfire is a campfire like any other, laid cold, with the half burned page (`ThingKind.CaveAshes`) lying on it.
+The page shows only to a player who has not taken it, so their click takes the page first and reaches the campfire
+after.
+A step into X1's mouth from the valley takes a player underground and a step back out brings them up (`Caves.Enter`,
+`Caves.Move`).
+What lies in the caves is a thing with a floor height too (`Thing.CaveFloor`): the finds, and the recovery box of a
+player who died there.
+
+The rock is drawn in the game's own world, under the mountains, so the player, lights, camera and interface are the
+game's own.
+`CaveRock` turns the smooth space round the passages into flat faces at two sizes, each cut back from the wall and
+never forward into where a player walks.
+Where one passage runs under another, `CaveMap` closes the rock over the lower one, so the upper one keeps its floor.
+`CaveMap.Rock` leaves out a wall thinner than `CaveMap.ThinWall` between two passages on one level, so they run
+together there and a fork opens out until its corners are that thick.
+Two passages that only carry on from one another, end to end, have no wall between them to leave out.
+`CaveMesher` meshes it in eight-metre squares on other threads while the game loads (`CaveView`).
+Each corner of a mesh carries the way the smooth rock faces there, its height over the walls' broken top edge and
+over its passage's floor, and that floor's height.
+The shader cuts the rock along the top edge.
+It leaves out a wall seen from behind by the way the whole rock faces, not face by face, so no single face of it is
+left hanging, and keeps a low rim at the wall's foot (`kerb`) to show where the wall stands.
+It also leaves out, round the player, the rock of a passage on a level above theirs (`level_above`, `level_clear`),
+so a passage that crosses over theirs does not cover it.
+Outside, round the mouth, the rock shows its front as any model does.
+The rock casts its shadows from a second, plain copy of each mesh, whole, so a wall left out of view still stops
+light.
+Only its faces turned toward a light cast them, so a light held into a wall at arm's length still lights its passage.
+A face is lit on the side a triangle shows its front to, whichever way the smooth rock faces there, and a floor
+counts as facing up, so a floor is never lit from below.
+`CaveSurvey` (`--cave-survey`) stands the player along every passage and measures how lit the floor round them is,
+for a look at every dark stand after a change to the rock or its light.
+The passages are drawn cut open from above, with walls higher than the ceiling where one can stand and barely over it
+in a crawl, so a crawl reads as low.
+Only the first metres in from X1 keep a rock roof, and there the mountain is left open by the terrain's shader
+(`cave_mouth`), so X1 shows as a hole at the foot of the cliff.
+Outside the cave the rock is cut off a little behind the mountain's face (`CaveRock.Smooth`), and none is drawn on the
+valley's ground, so the terrain draws the cliff and only the hole shows, with a broken edge.
+The hole starts just behind the face all along it (`cave_face`, square to the face, which leans across the way in).
+In front of it the ground is let down to the valley's level in a narrow worn way (`ValleyCaves.MouthWay`), so the
+ground runs level into the hole, and the cave's floor lies just under it across the first metre in.
+Behind the mouth an unlit black box set into the mountain, open toward the hole and pushed back behind the face
+(`WorldView.BuildCaveMouthDark`), ends every look through the hole that passes the cave's own rock, so the opening is
+dark inside and no ground or sky shows through it.
+The valley's camera never turns and draws in parallel lines, so the mouth is seen from one way only: only from that
+way is it free of gaps.
+The rock's shader (`cave_rock.gdshader`) lays the cave rock scan on each face along the axis it faces most, and
+leaves out rock that stands between the camera and the player.
+While the window's player is underground, `WorldView.ShowCaves` hides the valley, the sun and the sky's light, and
+the view goes dark for a moment at each change.
+
+The den wolves are `CaveDens`: one `CaveHunt` for each player who came within six metres of a den along its crawl.
+In the crawl the wolf moves along the crawl's middle line; out of it, it steers at the player and slides on the walls.
+The fight on the player's feet is the den wolf's own: it does not join the valley's wolves, so it neither leaps nor
+takes a player down as they do.
+Beaten there, it falls as a valley wolf does and leaves its carcass on the cave floor (`World.WolfFalls`).
+`CaveHunt.Front` tells that the player faces the wolf: their blow is then a punch and the wolf takes their arm, and it
+keeps `CaveDens.HeadAhead` further from the place the game has them at, since their head is toward it.
+The window onto the wolf is a `TapeWindow` (`src/ui/TapeWindow.cs`), which `InsideDoorPOV` is too: the cabin's draws a
+world of its own, the den's the game's world.
+
+The Layer button shows the passages and the five den mouths from above (`CaveMapView`).
 
 `World.Scatter` places resources with a seeded generator, trees more densely toward the mountains.
 `World.Deserialize` also refuses, rather than repairs, a save that is incomplete, names unknown items, marks or counts batches of a recipe at a station that does not make it, or holds player needs out of range.

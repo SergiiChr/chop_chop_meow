@@ -36,9 +36,9 @@ public sealed class ActorRig {
     private readonly Node3D torch;
     private readonly Dictionary<ActorAction, Node3D>? weaponModels;
     private Node3D? weaponShown;
+    private bool torchAdjusted;
     private readonly Dictionary<CampfireInstrument, Node3D>? campfireInstruments;
     private Node3D? campfireInstrumentShown;
-    private bool torchByBed;
     private Node3D shovel = null!, rake = null!;
     private readonly List<(Skeleton3D Skeleton, Node3D Joint)> limbs = new();
     // The leg skins, whose third bone turns the foot at the ankle.
@@ -312,11 +312,33 @@ public sealed class ActorRig {
     private Vector3 FromForearm(bool left, Vector3 point) =>
         hips.Transform * (torso.Transform * (chest.Transform * ((left ? shoulderL : shoulderR).Transform * ((left ? elbowL : elbowR).Transform * point))));
 
-    /// <summary>Draws the player's burning torch beside the bed while both hands take weight.</summary>
-    internal void SetBedTorch(Transform3D fromRoot) {
+    /// <summary>Points the held shaft from the left fist while keeping the flame upright.</summary>
+    internal void AimHeldTorch(Vector3 direction) {
+        var up = Root.Basis.Orthonormalized().Inverse() * Vector3.Up;
+        var aim = Basis.LookingAt(direction, up, useModelFront: true);
+        PlaceTorch(new Transform3D(aim, Fist(true)));
+        Flame.Basis = aim.Inverse() * new Basis(new Quaternion(Vector3.Up, up));
+    }
+
+    /// <summary>The same shadow-casting torch, flicker and swing flare in the open valley and under rock.</summary>
+    internal void LightTorch(bool lit, float elapsed, float flare, float darkness) {
+        Flame.Visible = lit;
+        if (!lit) { TorchLight.LightEnergy = 0; return; }
+        // A slow flicker keeps the torch's shadows from jittering.
+        float slow = elapsed / 3, flicker = MathF.Sin(slow * 13) * .5f + MathF.Sin(slow * 29 + 1) * .5f;
+        float rise = MathF.Sin(slow * 11);
+        flare /= .5f;
+        Flame.Scale = new Vector3(1 + flicker * .1f, .85f + rise * rise * .3f, 1 - flicker * .1f) * (1 + flare * .25f);
+        // A swing fans the flame: the lit circle grows by a fifth and settles back.
+        TorchLight.OmniRange = TorchLightRange * (1 + .2f * flare);
+        TorchLight.LightEnergy = (1 + flicker * .25f + flare * .3f) * TorchLightEnergy(darkness);
+    }
+
+    /// <summary>Draws the torch at a place from the rig's root for this frame, as beside the bed while both hands take weight.</summary>
+    internal void PlaceTorch(Transform3D fromRoot) {
         var arm = hips.Transform * torso.Transform * chest.Transform * shoulderL.Transform * elbowL.Transform;
         torch.Transform = arm.AffineInverse() * fromRoot;
-        torch.Visible = torchByBed = true;
+        torch.Visible = torchAdjusted = true;
     }
 
     /// <summary>Where a fist is from the rig's root, under the pose just shown.</summary>
@@ -694,8 +716,10 @@ public sealed class ActorRig {
         if (shovel.Visible) LayShovel();
         if (rake.Visible) rake.Basis = InRightFist(RakeStroke.Shaft((Fist(true) - Fist(false)).Normalized()));
         crate.Visible = carrying;
-        if (torchByBed || barrel?.Visible == true) torch.Transform = new Transform3D(Basis.Identity, new Vector3(0, -build.Forearm, Palm));
-        torchByBed = false;
+        if (torchAdjusted || barrel?.Visible == true)
+            torch.Transform = new Transform3D(Basis.Identity, new Vector3(0, -build.Forearm, Palm));
+        if (torchAdjusted) Flame.RotationDegrees = new Vector3(90, 0, 0);
+        torchAdjusted = false;
         barrel?.Hide();
         bucket?.Hide();
         bottle?.Hide();

@@ -30,6 +30,7 @@ public partial class GoalPopup : Control {
     private static readonly StyleBoxFlat NewBadge = Style.Flat(Style.Mustard, (int)(BadgeSize / 2), 0, Style.Rim, 3);
     private static readonly StyleBoxFlat CompletedBadge = Style.Flat(Style.Sage, (int)(BadgeSize / 2), 0, Style.Rim, 3);
 
+    private static readonly Texture2D LanternIcon = GD.Load<Texture2D>("res://assets/icons/lantern.png");
     private readonly World world;
     private readonly Sounds sounds;
     private readonly Action<Goal> open;
@@ -151,7 +152,9 @@ public partial class GoalPopup : Control {
         var badge = shown.Status == GoalStatus.Completed ? CompletedBadge : NewBadge;
         DrawStyleBox(badge, new Rect2(-BadgeSize / 2, -BadgeSize / 2, BadgeSize, BadgeSize));
         const float glyph = BadgeSize * .56f;
-        DrawTextureRect(Trophy, new Rect2(-glyph / 2, -glyph / 2, glyph, glyph), false, Style.Line);
+        var rect = new Rect2(-glyph / 2, -glyph / 2, glyph, glyph);
+        if (shown.Goal.Id == GoalId.Lantern) DrawTextureRect(LanternIcon, rect, false);
+        else DrawTextureRect(Trophy, rect, false, Style.Line);
         DrawSetTransform(Vector2.Zero);
     }
 

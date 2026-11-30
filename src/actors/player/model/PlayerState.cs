@@ -36,6 +36,18 @@ public sealed class PlayerState {
     public float CraftTime { get; set; }
     /// <summary>Burn time left on the backpack torch the player has lit, shown in the left hand, or zero for none; it only burns while lit, and goes once the backpack has no torch.</summary>
     public float Torch { get; set; }
+    /// <summary>The height of the cave floor the player stands on against the valley floor, or null on the surface.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float? CaveFloor { get; set; }
+    /// <summary>The way the player faces underground, in radians on the ground.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float CaveYaw { get; set; }
+    /// <summary>Times a lit torch has burned the player in a crawl.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int CaveBurns { get; set; }
+    internal CaveTorchHeat CaveHeat;
+    /// <summary>Seconds since a torch last burned the player, which their flinch plays from.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float CaveBurnAge { get; set; } = 1;
+    internal bool CaveFarMessage;
+    /// <summary>The den wolf this player has roused in the caves, or null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public CaveHunt? CaveHunt { get; set; }
     public bool TorchLit { get; set; }
     /// <summary>Seconds left striking flint and steel before the torch catches.</summary>
     public float TorchKindling { get; set; }

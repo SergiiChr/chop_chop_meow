@@ -17,6 +17,8 @@ public static class AllocationChecks {
         Test(FoodEffectChecks.ActiveFoodEffectsAllocateNothing, data);
         Test(CheckHoldingAStackFromAChestAllocatesNothing, data);
         Test(CheckWalkingAGravelPathAllocatesNothing, data);
+        Test(CheckWalkingACavePassageAllocatesNothing, data);
+        Test(CheckADenWolfChasingAPlayerAllocatesNothing, data);
         Test(PlumbingAllocationChecks.CheckPumpingIntoTwoBarrelsStaysWithinAllocationBudget, data);
         Test(CheckAWorkingSettlementStaysWithinItsBudget, data);
         Test(GlassJarChecks.CheckAWorkingGlassCrewAllocatesNothing, data);
@@ -46,6 +48,29 @@ public static class AllocationChecks {
             valley.Tick(1 / 60f);
             Fed(valley);
         });
+    }
+
+    private static void CheckWalkingACavePassageAllocatesNothing(GameData data) {
+        // Back and forth along the way in from X1: each step slides along the drawn rock, which the warm-up cuts first.
+        var cave = new World(data);
+        var way = ValleyCaves.Map.Tunnels[0];
+        SetupSteps.PutInCave(cave, way.At(4));
+        var (near, far) = (ValleyCaves.Ground(way.At(3)), ValleyCaves.Ground(way.At(12)));
+        bool out_ = true;
+        Check("tick: walking a cave passage", () => {
+            var goal = out_ ? far : near;
+            if (cave.Player.DistanceTo(goal) < .3f) out_ = !out_;
+            cave.MovePlayer((goal - cave.Player).Normalized() * .07f);
+            cave.Tick(1 / 60f);
+            Fed(cave);
+        }, warmup: 1200);
+    }
+
+    private static void CheckADenWolfChasingAPlayerAllocatesNothing(GameData data) {
+        // The first second after a den's wolf comes out after the player in its crawl.
+        var cave = new World(data);
+        CaveSteps.RouseDen(cave, 0);
+        Check("tick: den wolf chasing a player in a crawl", () => { cave.Tick(1 / 60f); Fed(cave); }, warmup: 10, runs: 50);
     }
 
     private static void CheckHoldingAStackFromAChestAllocatesNothing(GameData data) {
