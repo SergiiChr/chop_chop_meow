@@ -13,6 +13,8 @@ uniform float bump_strength = 1.0;
 uniform vec3 tint : source_color = vec3(1.0);
 // The player's chest. Rock between it and the camera is left out so the player stays in sight.
 uniform vec3 viewer;
+uniform vec2 far_opening;
+uniform bool show_far_opening = false;
 uniform float viewer_clear = 1.5;
 // Metres of a wall seen from behind that are kept at its foot, so the floor's edge shows where the wall stands.
 uniform float kerb = 0.3;
@@ -68,6 +70,13 @@ void fragment() {
     vec3 facing = inside ? normalize(rock_facing) : eye;
     bool behind = inside ? dot(facing, eye) < -0.06 : !FRONT_FACING;
     if (behind && (!inside || over.y > kerb)) discard;
+    // Cut the near wall away across the far arch as well, so its isolated facets do not hang in the opening.
+    vec2 from_exit = rock_at.xz - far_opening;
+    if (show_far_opening && eye.z > 0.1 && from_exit.y > 0.0 && from_exit.y < 3.5 && abs(from_exit.x) < 4.0 && over.y > kerb) {
+        vec2 through = vec2(from_exit.x, rock_at.y) - eye.xy * (from_exit.y / eye.z);
+        vec2 aperture = (through - vec2(0.0, 1.25)) / vec2(1.05, 1.16);
+        if (dot(aperture, aperture) < 1.0) discard;
+    }
     // A passage on a level above the player is left out round them.
     if (inside && viewer.y > -500.0 && level.x > viewer.y - 1.0 + level_above
             && distance(rock_at.xz, viewer.xz) < level_clear * (0.8 + 0.2 * grain)) discard;

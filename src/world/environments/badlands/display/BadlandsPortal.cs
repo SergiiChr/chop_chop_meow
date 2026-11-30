@@ -4,6 +4,8 @@ namespace ChopChopMeow;
 
 /// <summary>The far mouth is a broken sandstone arch with a shaded recess.</summary>
 internal static class BadlandsPortal {
+    // Just beyond the point where walking takes the player onto the steppe.
+    internal const float DaylightDepth = -.55f;
     private static readonly Vector2[] Opening = [
         new(-1.12f, -.18f), new(-1.18f, .77f), new(-.95f, 1.75f), new(-.47f, 2.32f),
         new(.38f, 2.43f), new(.91f, 1.96f), new(1.12f, 1.01f), new(1.16f, -.18f)
@@ -53,7 +55,9 @@ internal static class BadlandsPortal {
         opening.SetMaterial(material);
         opening.SetNormal(Vector3.Back);
         for (int i = 0; i < Opening.Length; i++) {
-            Corner(Opening[(i + 1) % Opening.Length], 0); Corner(Opening[i], 0); Corner(new Vector2(0, 1.1f), 1);
+            Corner(Opening[i], 0);
+            Corner(Opening[(i + 1) % Opening.Length], 0);
+            Corner(new Vector2(0, 1.1f), 1);
         }
         return opening.Commit(mesh);
 

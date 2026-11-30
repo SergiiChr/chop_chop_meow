@@ -29,7 +29,7 @@ internal sealed partial class CaveMouthLight : Node3D {
         Basis = Basis.LookingAt(new Vector3(inward.X, 0, inward.Y), Vector3.Up);
         if (far) {
             outsideMaterial = new ShaderMaterial { Shader = ExitDaylight };
-            var opening = BadlandsPortal.OpeningMesh(.45f, outsideMaterial);
+            var opening = BadlandsPortal.OpeningMesh(BadlandsPortal.DaylightDepth, outsideMaterial);
             outside = new MeshInstance3D {
                 Mesh = opening,
                 Basis = Basis.Inverse(),

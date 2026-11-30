@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, fog_disabled;
+render_mode unshaded, cull_back, fog_disabled;
 
 // The steppe seen through the bright threshold by eyes adjusted to the dark.
 uniform vec3 radiance = vec3(0.0);

@@ -15,14 +15,14 @@ internal sealed partial class CaveView : Node3D {
     /// <summary>Metres from X1 within which the rock is drawn for someone standing outside.</summary>
     private const float SeenFromOutside = 14;
     internal const float EntranceLightViewReach = 64;
-    private static readonly StringName Viewer = "viewer";
+    private static readonly StringName Viewer = "viewer", ShowFarOpening = "show_far_opening";
     private static readonly ShaderMaterial Rock = MakeRock();
     private static readonly StandardMaterial3D Shade = new();
     private readonly ConcurrentQueue<CaveMesher.Piece> built = new();
     private readonly List<(MeshInstance3D Mesh, bool NearMouth)> pieces = new();
     private Task? building;
     private Stopwatch? clock;
-    private bool below;
+    private bool below, farOpeningShown;
     private int triangles;
     private CaveMouthLight entranceDaylight = null!, farDaylight = null!;
 
@@ -31,10 +31,12 @@ internal sealed partial class CaveView : Node3D {
         rock.SetShaderParameter("rock_albedo", ModelKit.ScanMap(Scan.CaveRock, "albedo"));
         rock.SetShaderParameter("rock_normal", ModelKit.ScanMap(Scan.CaveRock, "bump"));
         rock.SetShaderParameter("rock_height", ModelKit.ScanMap(Scan.CaveRock, "height"));
+        rock.SetShaderParameter("far_opening", BadlandsTerrain.Mouth + Vector2.Down * BadlandsPortal.DaylightDepth);
         return rock;
     }
 
     public override void _Ready() {
+        Rock.SetShaderParameter(ShowFarOpening, false);
         // What is left of those who never got out: at the skeleton's end, the two dead ends and the blocked exit.
         Remains(CaveRemains.CurledSkeleton, ValleyCaves.Diary, ValleyCaves.DiaryBack, .35f, -.3f, .6f);
         Remains(CaveRemains.Bones, ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0], .25f, .2f, .4f);
@@ -131,8 +133,13 @@ internal sealed partial class CaveView : Node3D {
         // From the valley, the sunlit cliff frames a shaded recess. Inside, eyes have adjusted to the passage.
         float entranceLight = amount * entranceFade * (underground ? 1 : .012f);
         entranceDaylight.Show(entrance ? entranceLight : 0, 1, 1, color, underground);
-        farDaylight.Show(far ? amount * farFade : 0, CaveDaylight.FarOpening(remaining),
-            CaveDaylight.FarFill(remaining, collapseAge, CaveBlockage.CollapseSeconds), color, underground);
+        float fill = CaveDaylight.FarFill(remaining, collapseAge, CaveBlockage.CollapseSeconds);
+        farDaylight.Show(far ? amount * farFade : 0, CaveDaylight.FarOpening(remaining), fill, color, underground);
+        bool openingShown = farDaylight.Lit && fill > 0;
+        if (farOpeningShown != openingShown) {
+            farOpeningShown = openingShown;
+            Rock.SetShaderParameter(ShowFarOpening, openingShown);
+        }
         return entranceDaylight.Lit || farDaylight.Lit;
     }
 
