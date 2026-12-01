@@ -1453,6 +1453,7 @@ Overhead, Space aims along the held movement keys or, from a stand, the last dir
 In first person, Space aims where you look. With no weapon selected, Space swings the best axe in the backpack, or a
 bare fist if you have no axe.
 Under a low cave ceiling you stay bent over as you swing.
+A tool can hit a den wolf when its working end crosses the wolf on this lower arc.
 You can move during the swing, and near a hunting wolf the movement keys reverse you immediately.
 Starting a doorway action interrupts a swing before it lands.
 A steel axe lands 0.4 seconds into its swing and hits every wolf the blade reaches.

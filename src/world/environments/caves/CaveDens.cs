@@ -183,7 +183,7 @@ public sealed class CaveDens(World world) {
         struck.Pos = hunt.Wolf;
         struck.SnapTo = world.Player;
         bool lands = weapon == null ? Swings.Touches(Swings.Shape(swing.Action), world.Player, swing.Aim, struck)
-            : weapon.TouchesDuring(world.Player, swing.Aim, struck, swing.Elapsed, elapsed);
+            : weapon.TouchesDuring(world.Player, swing.Aim, struck, swing.Elapsed, elapsed, bent: world.Caves.Stance == CaveStance.Bent);
         if (!lands) return;
         // One swing hits once.
         world.S.Actor.SwingHits.Add(struck);

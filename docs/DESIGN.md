@@ -1024,8 +1024,10 @@ It lands on every wolf whose body touches the ground it passes over then, a `Swi
 
 Those shapes are where the player's model carries the axe head (`ActorRig.AxeHead`), flame and fist through each
 stroke. For the other weapons, `WeaponSwing` moves the grip and turns the tool through a path shared by drawing and
-hit detection. The tool's working end traces a short sweep across the wolf's body between ticks, excluding the handle
-and the wind-up. A wolf reacts at first touch and can be hit only once per swing. The rake and bucket come down from
+hit detection.
+In a bent passage both follow the lower grip and forward shaft of the same swing.
+The tool's working end traces a short sweep across the wolf's body between ticks, excluding the handle and the wind-up.
+A wolf reacts at first touch and can be hit only once per swing. The rake and bucket come down from
 overhead. The bucket's body trails the held bail, swings past it, then settles. A confirmed bucket hit plays
 `bucket_hit`, once per wolf struck. Chisels and hammers start and finish on the same upright grip used while carried.
 A wolf's body is `Swings.Touches`' line of round sections from the root of its tail to its nose, the way it faces (`WolfBodies.Body`), as tall as `WolfBodies.Top`: `WolfBodies.StandingTop` on the ground, up to `WolfBodies.LeapRise` more through a leap for the throat, and `WolfBodies.RearedTop` reared up with an arm in its jaws, as its model stands.

@@ -144,14 +144,19 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
     /// <summary>The same blow shortened for a low passage. The handle stays out in front and both hands follow it.</summary>
     public Pose BentSwing(Pose bent, float elapsed, out Basis tilt) {
         var frame = At(elapsed);
+        var low = BentFrame(frame);
+        tilt = low.Turn * frame.Turn.Inverse();
+        return Grip(bent, low);
+    }
+
+    private static Frame BentFrame(Frame frame) {
         var shaft = -frame.Turn.Y;
         var down = new Vector3(shaft.X, shaft.Y * .17f, .98f + shaft.Z * .28f).Normalized();
         var up = -down;
         var back = (Vector3.Up + Vector3.Left * .85f).Slide(up).Normalized();
         var turn = new Basis(up.Cross(back), up, back);
-        tilt = turn * frame.Turn.Inverse();
         var grip = new Vector3(frame.Grip.X, .65f + (frame.Grip.Y - .9f) * .45f, frame.Grip.Z + .18f);
-        return Grip(bent, frame with { Grip = grip, Turn = turn });
+        return frame with { Grip = grip, Turn = turn };
     }
 
     private Pose Grip(Pose pose, Frame frame) {
@@ -181,7 +186,7 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
     }
 
     /// <summary>Whether the sweep of the working end reaches the wolf's body, not the handle or wind-up.</summary>
-    public bool TouchesDuring(Vector2 player, Vector2 aim, Wolf wolf, float from, float until) {
+    public bool TouchesDuring(Vector2 player, Vector2 aim, Wolf wolf, float from, float until, bool bent = false) {
         from = Math.Max(from, ActiveFrom);
         until = Math.Min(until, ActiveUntil);
         if (from > until) return false;
@@ -196,8 +201,10 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
         const int sections = 9;
         for (int step = 0; step <= steps; step++) {
             float elapsed = Mathf.Lerp(from, until, step / (float)steps);
-            var pose = ActorAnimation.PoseAt(Action, elapsed, false);
-            var held = Held(At(elapsed), ArmReach.InRightHand(pose, Vector3.Zero), out _);
+            var frame = At(elapsed);
+            if (bent) frame = BentFrame(frame);
+            var fist = bent ? frame.Grip : ArmReach.InRightHand(ActorAnimation.PoseAt(Action, elapsed, false), Vector3.Zero);
+            var held = Held(frame, fist, out _);
             var a = held * edgeStart;
             var b = held * edgeEnd;
             for (int i = 0; i < sections; i++) {
