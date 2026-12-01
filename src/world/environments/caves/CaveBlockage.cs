@@ -9,7 +9,7 @@ public static class CaveBlockage {
     public const float HalfWidth = 1.75f, HalfDepth = .85f, Height = 3;
     public const float SkeletonAlong = 4.8f;
     public const float CollapseSeconds = 1.4f;
-    public static Vector3 At => ValleyCaves.OnFloor(ValleyCaves.FarSide, ValleyCaves.FarSideBack, Along, 0, .75f);
+    public static Vector3 At { get; } = ValleyCaves.OnFloor(ValleyCaves.FarSide, ValleyCaves.FarSideBack, Along, 0, .75f);
     internal readonly record struct Piece(Vector3 Seat, float Radius, Vector2 Landing);
 
     // Metres in the face's own frame. Positive Z is back into the cave, toward the skeleton.

@@ -826,6 +826,7 @@ As food falls under 20% (`GameData.GrowlBelow`), and with every further 5% gone 
 Seven metres from the Badlands mouth, `EagleEncounter` stops the player and queues them for the eagle.
 The server advances one flight at a time, including a flight whose player disconnects.
 The scream and impact travel as reliable positional sounds. Each player sees the movements from their own camera.
+The first-person camera follows the player's eyes through impact, then returns to the overhead death view.
 Only the carried player's view fades for the move to the doorstep of the nearest cabin with room, or the spawn point.
 The eagle releases the player high above the landing site. The player tumbles, braces and hits the ground with a small blood splatter. Impact starts the ordinary death countdown and leaves the backpack in a recovery box.
 

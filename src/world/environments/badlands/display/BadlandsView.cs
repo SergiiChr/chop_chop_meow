@@ -37,12 +37,18 @@ internal sealed partial class BadlandsView : Node3D {
         Foliage(13.8f, 35.5f, 2, .72f, 2.1f, false);
         Foliage(18.9f, 37.3f, 2, .58f, .7f, true);
         Foliage(-21, 45, 2, .8f, 1.2f, false);
+        var grass = new List<(Transform3D, Color)>(80);
         for (int i = 0; i < 80; i++) {
             float angle = i * 2.399963f, distance = 2.1f + i % 17 * .24f;
             float u = MathF.Cos(angle) * distance, v = 3.8f + MathF.Sin(angle) * distance;
             if (v < 1.1f || Math.Abs(u) < .7f) continue;
-            Tuft(u, v, .8f + i % 5 * .35f, i % 3 == 0 ? new Color("b6a36f") : new Color("70874f"));
+            var at = BadlandsTerrain.Point(u, v);
+            var scale = new Vector3(1.6f, .8f + i % 5 * .35f, 1.6f);
+            var basis = new Basis(Vector3.Up, u + v).Scaled(scale);
+            grass.Add((new Transform3D(basis, WorldView.To3(at, BadlandsTerrain.Height(at))),
+                i % 3 == 0 ? new Color("b6a36f") : new Color("70874f")));
         }
+        AddGrass(grass, GeometryInstance3D.ShadowCastingSetting.On);
     }
 
     private bool clearing;
@@ -120,22 +126,8 @@ internal sealed partial class BadlandsView : Node3D {
         return mesh.Commit();
     }
 
-    private void Tuft(float u, float v, float height, Color color) {
-        var at = BadlandsTerrain.Point(u, v);
-        var mesh = new MultiMesh {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            UseColors = true,
-            Mesh = BadlandsPlants.Grass,
-            InstanceCount = 1
-        };
-        mesh.SetInstanceTransform(0, new Transform3D(new Basis(Vector3.Up, u + v).Scaled(new Vector3(1.6f, height, 1.6f)),
-            new Vector3(at.X, BadlandsTerrain.Height(at), at.Y)));
-        mesh.SetInstanceColor(0, color);
-        AddChild(new MultiMeshInstance3D { Multimesh = mesh, MaterialOverride = BadlandsPlants.GrassMaterial });
-    }
-
     private void Scatter(BadlandsMesh.Chunk chunk) {
-        var grass = new List<Transform3D>();
+        var grass = new List<(Transform3D, Color)>();
         var random = new Random(8347 + chunk.Across * 6089 + chunk.Outwards * 1741);
         int toX = Math.Min(BadlandsTerrain.HalfWidth, chunk.Across + BadlandsMesh.Side);
         int toZ = Math.Min(BadlandsTerrain.Length, chunk.Outwards + BadlandsMesh.Side);
@@ -156,9 +148,16 @@ internal sealed partial class BadlandsView : Node3D {
                 else if (roll < BadlandsTerrain.Transition(.28f, .87f, cover) * .82f) {
                     float scale = .7f + Next() * 1.1f;
                     var basis = new Basis(Vector3.Up, Next() * Mathf.Tau).Scaled(new Vector3(scale, .8f + Next(), scale));
-                    grass.Add(new Transform3D(basis, new Vector3(p.X, ground.Height - .02f, p.Y)));
+                    var color = new Color("658044").Lerp(new Color("b6a36f"), grass.Count % 7 / 7f);
+                    grass.Add((new Transform3D(basis, WorldView.To3(p, BadlandsTerrain.Height(p) - .02f)), color));
                 }
             }
+        AddGrass(grass, GeometryInstance3D.ShadowCastingSetting.Off);
+
+        float Next() => (float)random.NextDouble();
+    }
+
+    private void AddGrass(List<(Transform3D Pose, Color Color)> grass, GeometryInstance3D.ShadowCastingSetting shadows) {
         if (grass.Count == 0) return;
         var multi = new MultiMesh {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -167,15 +166,13 @@ internal sealed partial class BadlandsView : Node3D {
             InstanceCount = grass.Count
         };
         for (int i = 0; i < grass.Count; i++) {
-            multi.SetInstanceTransform(i, grass[i]);
-            multi.SetInstanceColor(i, new Color("658044").Lerp(new Color("b6a36f"), i % 7 / 7f));
+            multi.SetInstanceTransform(i, grass[i].Pose);
+            multi.SetInstanceColor(i, grass[i].Color);
         }
         AddChild(new MultiMeshInstance3D {
             Multimesh = multi,
             MaterialOverride = BadlandsPlants.GrassMaterial,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            CastShadow = shadows
         });
-
-        float Next() => (float)random.NextDouble();
     }
 }

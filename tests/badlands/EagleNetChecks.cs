@@ -16,9 +16,22 @@ public partial class Game {
         Warp(Hosted, BadlandsTerrain.Point(0, 6));
         Warp(guest, BadlandsTerrain.Point(1, 4));
         await Until(() => world.Player.DistanceTo(mouth) < 6.5f, "standing outside the far cave");
+        var camera = GetViewport().GetCamera3D();
+        await ToggleFirstPersonPreviewInPauseMenu();
+        await ToggleFirstPersonPreviewInPauseMenu();
+        Require(!camera.GetChildren().OfType<MeshInstance3D>().Any(mesh => mesh.Mesh is QuadMesh && mesh.IsVisibleInTree()),
+            "switching back to overhead on the steppe must leave the valley fog hidden");
         await Signaled("watching-steppe");
         await Holding(Key.W, () => Until(() => world.Me.EagleStage == EagleStage.Startled, "the scream stopping a walking player"));
-        await Until(() => world.Dead, "the carried player seeing the impact and their recovery box", 15);
+        await ToggleFirstPersonPreviewInPauseMenu();
+        var heading = camera.GlobalBasis;
+        await Until(() => world.Me.EagleStage == EagleStage.Impact && camera.Projection == Camera3D.ProjectionType.Perspective
+            && camera.GlobalPosition.DistanceTo(view.PlayerRig.EyePosition) < .02f,
+            "the first-person camera following the player's eyes through impact", 15);
+        Require(camera.GlobalBasis.IsEqualApprox(heading), "the first-person angle must stay steady as the body lands");
+        await Until(() => camera.Projection == Camera3D.ProjectionType.Orthogonal && world.Dead,
+            "returning to the ordinary death camera once the impact finishes");
+        await ToggleFirstPersonPreviewInPauseMenu();
         await Signaled("saw-eagle-drop");
         var box = Hosted.ThingsOf(ThingKind.Grave).Last(t => t.Pos.DistanceTo(Hosted.Player) < .1f);
         Hosted.Tick(Hosted.Data.RespawnSeconds + 1);

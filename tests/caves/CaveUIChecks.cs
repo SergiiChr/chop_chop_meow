@@ -14,6 +14,7 @@ public partial class Game {
         await TestClean(CheckDaylightAtTheValleyEntrance);
         await TestClean(CheckThePileAsksYesOrNo);
         await TestClean(CheckTheFarExitStoneCanBeSelected);
+        await TestClean(CheckThePlayerStaysOnTheCaveFloorUnderTheSteppe);
         await TestClean(CheckCaveMusicRotatesAndCrossfadesAtTheFarExit);
     }
 
@@ -50,6 +51,18 @@ public partial class Game {
             Require(HasLabel(panel, "Workers do not go underground."),
                 "the deposit must explain why no worker can be assigned");
             await CloseWithEsc();
+        } finally { WarpOutOfCave(HostedMe, home); }
+        await Until(() => !world.Caves.Underground && world.Player.DistanceTo(home) < .01f, "the player back in the valley", 5);
+    }
+
+    private async Task CheckThePlayerStaysOnTheCaveFloorUnderTheSteppe() {
+        var home = world.Player;
+        var inside = ValleyCaves.FarSide + Vector3.Back * .9f;
+        Require(BadlandsTerrain.Height(ValleyCaves.Ground(inside)) > .5f, "the steppe bluff must be above the cave here");
+        try {
+            WarpIntoCave(HostedMe, inside, 0);
+            await Until(() => world.Caves.Underground && world.Player.DistanceTo(ValleyCaves.Ground(inside)) < .02f
+                && view.PlayerRig.Root.Position.DistanceTo(inside) < .08f, "the player's feet on the floor below the bluff", 5);
         } finally { WarpOutOfCave(HostedMe, home); }
         await Until(() => !world.Caves.Underground && world.Player.DistanceTo(home) < .01f, "the player back in the valley", 5);
     }

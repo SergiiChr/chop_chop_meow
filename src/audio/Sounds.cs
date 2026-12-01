@@ -223,8 +223,7 @@ public partial class Sounds : Node {
     /// A howl carries across the valley, to where wolves stop hearing it.
     /// A wolf's growl as it breaks into its sprint carries twice as far as the wolf sees, so it plays at a quarter of its volume from where the sprint starts.
     /// </summary>
-    private float ReachOf(string name) => name switch {
-        "wolf_howl" or "wolf_howl_group" => World.Data.HowlRadius,
+    private float ReachOf(string name) => IsHowl(name) ? World.Data.HowlRadius : name switch {
         "wolf_growl_distance" => 2 * World.Data.WolfSightRange,
         "eagle_scream" => 40,
         _ => Reach

@@ -66,8 +66,9 @@ public partial class WorldView : Node3D {
     private Camera3D camera = null!;
     private readonly FirstPersonCamera firstPerson = new();
     public bool FirstPersonPreview, MouseLook;
-    /// <summary>Cabin scenes, downed players and underground pipe work keep the overhead camera.</summary>
-    public bool FirstPerson => FirstPersonPreview && !Warming && Layer == Layer.Surface && !World.Downed && World.Sheltered == 0 && !World.Caves.Underground;
+    /// <summary>The first-person surface view follows the eagle's landing before the usual overhead death view.</summary>
+    public bool FirstPerson => FirstPersonPreview && !Warming && Layer == Layer.Surface && World.Sheltered == 0
+        && !World.Caves.Underground && (!World.Downed || World.Me.EagleStage == EagleStage.Impact);
     public Vector2 FirstPersonForward => firstPerson.Forward;
     public Vector2 FirstPersonMove(Vector2 keys) => firstPerson.GroundDirection(keys);
     public void Look(Vector2 motion) => firstPerson.Look(motion);
@@ -356,7 +357,9 @@ public partial class WorldView : Node3D {
     private static readonly StringName FogPlayer = "player", FogRadius = "radius", FogMemory = "memory";
 
     private void UpdateFog() {
-        if (FirstPerson || badlandsShown) return;
+        bool visible = !FirstPerson && !belowShown && !badlandsShown;
+        if (fogCover.Visible != visible) fogCover.Visible = visible;
+        if (!visible) return;
         bool clearReview = AnimationReview || filming || EnvironmentReview && !EnvironmentReviewFog;
         fog.SetShaderParameter(FogPlayer, World.Player);
         fog.SetShaderParameter(FogRadius, clearReview ? 1e6f : World.Data.SightRadius);
@@ -464,7 +467,7 @@ public partial class WorldView : Node3D {
             floor += eagleView?.HeightOf(World.Me) ?? 0;
             at += eagleView?.OffsetOf(World.Me) ?? Vector2.Zero;
             firstPerson.Frame(camera, at, floor);
-            if (World.Me.EagleStage is EagleStage.Swoop or EagleStage.Lift or EagleStage.Drop) {
+            if (World.Me.EagleStage is EagleStage.Swoop or EagleStage.Lift or EagleStage.Drop or EagleStage.Impact) {
                 float blend = World.Me.EagleStage == EagleStage.Swoop
                     ? Mathf.SmoothStep(0, 1, Math.Clamp(World.Me.EagleTime / EagleEncounter.SwoopSeconds, 0, 1)) : 1;
                 camera.Position = camera.Position.Lerp(playerRig.EyePosition, blend);
@@ -495,7 +498,6 @@ public partial class WorldView : Node3D {
         previewSky?.Show(show);
         environment.Sky = show ? previewSky!.Background : overheadSky;
         environment.BackgroundMode = show ? Godot.Environment.BGMode.Sky : Godot.Environment.BGMode.Color;
-        fogCover.Visible = !show;
     }
 
     /// <summary>Whether the models drawn while loading are still in the scene.</summary>
@@ -1179,7 +1181,9 @@ public partial class WorldView : Node3D {
         bool walking = !sleeping && downed == 0 && who.BoatId == 0 && who.PierShed == 0 && door == null && who.CaveFloor == null;
         if (!walking || worldReplaced) state.Surface = default;
         if (!sleeping) {
-            var pose = tugs.PulledArms(downed > 0 ? state.Pose : StandingPose(rig, state, walking ? World : null, dt, keepFacing: FirstPerson && state == player), who, ref pull, dt);
+            var standing = downed > 0 ? state.Pose : StandingPose(rig, state, walking ? World : null, dt,
+                keepFacing: FirstPerson && state == player, underground: who.CaveFloor.HasValue);
+            var pose = tugs.PulledArms(standing, who, ref pull, dt);
             bool torch = who.Torch > 0 && who.RespawnIn <= 0 && (who.TorchLit || who.TorchKindling > 0 || equipped == null);
             if (downed > 0) FallBackView.FallBack(rig, state, pose, downed, torch, who.RespawnIn > 0 ? null : HoldingOff(who.Id));
             else {
@@ -1213,9 +1217,10 @@ public partial class WorldView : Node3D {
         ShowStanding(rig, state, StandingPose(rig, state, surface, dt), tool, torch, door, dt, barrel, vessel, filled);
 
     /// <summary>Places the upright rig so the pose can aim at the actor's mark in its own frame.</summary>
-    private static Pose StandingPose(ActorRig rig, ActorState state, World? surface, float dt, bool keepFacing = false) {
+    private static Pose StandingPose(ActorRig rig, ActorState state, World? surface, float dt, bool keepFacing = false, bool underground = false) {
         var pose = state.Pose;
-        if (surface == null) rig.Root.Position = StandsAt(state.Position, state.Ground);
+        if (underground) rig.Root.Position = To3(state.Position, state.Ground);
+        else if (surface == null) rig.Root.Position = StandsAt(state.Position, state.Ground);
         else {
             pose = state.Surface.Stand(surface, pose, state.Position, state.Yaw, dt, keepFacing);
             rig.Root.Position = To3(state.Position + state.Surface.Offset, state.Surface.Height);
@@ -2487,7 +2492,7 @@ public partial class WorldView : Node3D {
             previewSky.Update(lightDirection, ambient * DayGround, lightColor, night, low, height, moon, moonlight);
         environment.AmbientLightEnergy = Mathf.Lerp(DayAmbientEnergy, Mathf.Lerp(NewMoonAmbient, .3f, moonlight), night);
         environment.BackgroundColor = DayGround.Lerp(NightGround, night);
-        // No daylight reaches into the caves: only what a player carries or lights shows the rock.
+        // The cave mouths supply their own daylight. Deeper passages have no ambient sky light.
         if (belowShown) { night = 1; environment.AmbientLightEnergy = CaveReviewLight ? .55f : 0; environment.BackgroundColor = Colors.Black; }
     }
 
@@ -2509,7 +2514,7 @@ public partial class WorldView : Node3D {
         caveCameraFloor = belowShown && Math.Abs(floor - caveCameraFloor) < 1 ? Mathf.Lerp(caveCameraFloor, floor, 1 - MathF.Exp(-4 * dt)) : floor;
         if (below == belowShown || changing) { SyncRegion(); return; }
         belowShown = below;
-        scene.Visible = fogCover.Visible = sun.Visible = !below;
+        scene.Visible = sun.Visible = !below;
         environment.AmbientLightSource = !below ? Godot.Environment.AmbientSource.Sky
             : CaveReviewLight ? Godot.Environment.AmbientSource.Color : Godot.Environment.AmbientSource.Disabled;
         environment.AmbientLightColor = Colors.White;
@@ -2525,24 +2530,21 @@ public partial class WorldView : Node3D {
             badlandsShown = steppe;
             badlands.Visible = steppe;
             valleyGround.Visible = !steppe;
-            fogCover.Visible = !belowShown && !FirstPerson && !steppe;
             if (!steppe) badlands.Watch(default, default, false);
         }
         if (steppe) badlands.Watch(To3(World.Player, World.WalkingHeight(World.Player)), camera.GlobalBasis.Z, true);
-        float reach = CaveView.EntranceLightViewReach;
         bool farInView = belowShown && MouthLightInView(BadlandsTerrain.Mouth, ValleyCaves.FarSideBack);
         bool entranceInView = belowShown && MouthLightInView(ValleyCaves.Entrance, ValleyCaves.Inward);
-        bool nearFar = farInView && World.Player.DistanceSquaredTo(BadlandsTerrain.Mouth) < reach * reach;
         float entranceReach = CaveView.EntranceLightViewReach;
         bool nearEntrance = (!belowShown || entranceInView) && World.Player.DistanceSquaredTo(ValleyCaves.Entrance) < entranceReach * entranceReach;
         bool daylight = false;
-        if (nearFar || nearEntrance) {
+        if (farInView || nearEntrance) {
             int remaining = 0;
             float age = CaveBlockage.CollapseSeconds;
-            if (nearFar)
+            if (farInView)
                 foreach (var stone in World.ThingsOf(ThingKind.Stone))
                     if (CaveBlockage.Is(stone)) { remaining = stone.Remaining; age = World.Time - stone.Progress; break; }
-            daylight = caves.Daylight(belowShown, World.Player, CaveDaylight.Sunlight(World.DayPhase, World.Data.Sunset), sun.LightColor, remaining, age, nearFar);
+            daylight = caves.Daylight(belowShown, World.Player, CaveDaylight.Sunlight(World.DayPhase, World.Data.Sunset), sun.LightColor, remaining, age, farInView);
         } else if (caveDaylightShown) caves.Daylight(false, World.Player, 0, default, CaveDaylight.OpeningThreshold, 0, false);
         caveDaylightShown = daylight;
         bool fog = Warming || entranceInView && caves.EntranceDaylight;
