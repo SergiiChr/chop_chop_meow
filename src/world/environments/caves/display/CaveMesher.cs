@@ -55,14 +55,52 @@ internal static class CaveMesher {
     /// <summary>Whether a point of the rock lies out in the valley, in front of the mountain's face.</summary>
     private static bool InValley(Vector3 point) => Terrain.FromMountains(new Vector2(point.X, point.Z)) > .05f;
 
-    /// <summary>Where three or more passages meet. The cutaway lowers the walls round each fork to show its branches.</summary>
-    public static Vector3[] Forks(CaveMap map) {
-        var exits = new int[map.Places.Length];
-        foreach (var tunnel in map.Tunnels) { exits[tunnel.From]++; exits[tunnel.To]++; }
+    /// <summary>The forks where the walls are cut low and how worn the middle of the floor is along each passage.</summary>
+    public static (Vector3[] Forks, float[][] Wear) TracePassages(CaveMap map) {
+        var exits = new List<CaveTunnel>[map.Places.Length];
+        for (int i = 0; i < exits.Length; i++) exits[i] = new();
+        foreach (var tunnel in map.Tunnels) { exits[tunnel.From].Add(tunnel); exits[tunnel.To].Add(tunnel); }
         var forks = new List<Vector3>();
         for (int i = 0; i < exits.Length; i++)
-            if (exits[i] >= 3) forks.Add(map.Places[i]);
-        return forks.ToArray();
+            if (exits[i].Count >= 3) forks.Add(map.Places[i]);
+
+        // Look along the floor in both directions. The wear fades as a fork or passage end falls behind
+        // and shows again where the passage turns enough to hide the way ahead.
+        const float reach = 8;
+        var wear = new float[map.Tunnels.Length][];
+        for (int t = 0; t < wear.Length; t++) {
+            var tunnel = map.Tunnels[t];
+            wear[t] = new float[tunnel.Bends.Length];
+            for (int i = 0; i < tunnel.Bends.Length; i++) {
+                float metres = i * tunnel.Step;
+                var middle = ValleyCaves.Ground(tunnel.Bends[i].Floor);
+                var before = Look(tunnel, metres - reach, out float beforeEnd);
+                var after = Look(tunnel, metres + reach, out float afterEnd);
+                float nearEnd = 1 - Mathf.SmoothStep(2, reach, Math.Min(beforeEnd, afterEnd));
+                float turn = 1 - (middle - before).Normalized().Dot((after - middle).Normalized());
+                // Gentle wandering in an otherwise straight tunnel leaves just a trace of wear.
+                float bend = Mathf.SmoothStep(.025f, .25f, turn);
+                wear[t][i] = Mathf.Lerp(.04f, .78f, Math.Max(nearEnd, bend));
+            }
+        }
+        return (forks.ToArray(), wear);
+
+        Vector2 Look(CaveTunnel tunnel, float metres, out float distanceToEnd) {
+            // A change of ceiling may divide one straight passage into several tunnels.
+            while (metres < 0 || metres > tunnel.Length) {
+                int end = metres < 0 ? tunnel.From : tunnel.To;
+                float beyond = metres < 0 ? -metres : metres - tunnel.Length;
+                var meeting = exits[end];
+                if (meeting.Count != 2) {
+                    distanceToEnd = reach - beyond;
+                    return ValleyCaves.Ground(map.Places[end]);
+                }
+                tunnel = meeting[0] == tunnel ? meeting[1] : meeting[0];
+                metres = tunnel.From == end ? beyond : tunnel.Length - beyond;
+            }
+            distanceToEnd = reach;
+            return ValleyCaves.Ground(tunnel.At(metres));
+        }
     }
 
     /// <summary>The squares of ground that have cave under them.</summary>
@@ -84,7 +122,7 @@ internal static class CaveMesher {
     }
 
     /// <summary>The mesh of one square of ground, or null when no rock surface crosses it. Safe to run on any thread.</summary>
-    public static Piece? Build(CaveMap map, Vector2I square, ReadOnlySpan<Vector3> forks) {
+    public static Piece? Build(CaveMap map, Vector2I square, ReadOnlySpan<Vector3> forks, float[][] floorWearAlong) {
         float low = float.MaxValue, high = float.MinValue;
         var corner = new Vector2(square.X, square.Y) * Square;
         foreach (var tunnel in map.Tunnels)
@@ -173,7 +211,10 @@ internal static class CaveMesher {
                     if (overFloor < .2f && map.Spot(ground, near.Floor.Y, out var spot)) {
                         var tunnel = map.Tunnels[spot.Tunnel];
                         float side = ground.DistanceTo(ValleyCaves.Ground(tunnel.At(spot.Metres)));
-                        wear = 1 - Mathf.SmoothStep(.22f, .72f, side);
+                        var along = floorWearAlong[spot.Tunnel];
+                        float atBend = Math.Clamp(spot.Metres / tunnel.Step, 0, along.Length - 1);
+                        int bend = Math.Min((int)atBend, along.Length - 2);
+                        wear = Mathf.Lerp(along[bend], along[bend + 1], atBend - bend) * (1 - Mathf.SmoothStep(.22f, .72f, side));
                     }
                     floorWear.Add(new Color(wear, 0, 0));
                     level.Add(new Vector2(near.Floor.Y, faces == Vector3.Zero ? 0 : near.Ceiling));

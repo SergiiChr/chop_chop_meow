@@ -1163,8 +1163,9 @@ Against a wall you slide along it and round corners as you push on.
 Wherever you have walked you can walk back, so you cannot get stuck.
 No wall thinner than 2 m stands between two passages on one level: where they would come that close they run together, and a fork opens out until its corners are that thick.
 On hands and knees you hold a lantern out in front, clear of the floor.
-The overhead view cuts the walls low at a fork so you can see each way out. A paler strip of worn rock follows
-the floor into each branch and shows in the light of your lantern or torch.
+The overhead view cuts the walls low at a fork so you can see each way out.
+In lantern or torchlight, a faint strip of worn rock shows where the passage branches or turns.
+It fades into the floor on long, straight stretches.
 A wall between you and the camera is left out of view down to a low rim along the floor's edge, which shows where it stands.
 Where your passage runs under another, the one above is left out of view round you.
 Bent over, you carry a lantern out in front of you at the height of your chest.

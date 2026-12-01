@@ -62,7 +62,7 @@ internal sealed partial class CaveView : Node3D {
         AddChild(entranceDaylight); AddChild(farDaylight);
         var map = ValleyCaves.Map;
         var squares = CaveMesher.Squares(map);
-        var forks = CaveMesher.Forks(map);
+        var (forks, floorWear) = CaveMesher.TracePassages(map);
         clock = Stopwatch.StartNew();
         // Two processors stay free for the game itself, which is loading or already being played.
         var spare = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 2) };
@@ -70,7 +70,7 @@ internal sealed partial class CaveView : Node3D {
             // The floor to walk on first: whoever steps on a square before it is cut waits for it.
             map.Ground.CutAll(spare);
             Parallel.ForEach(squares, spare, square => {
-                if (CaveMesher.Build(map, square, forks) is { } piece) built.Enqueue(piece);
+                if (CaveMesher.Build(map, square, forks, floorWear) is { } piece) built.Enqueue(piece);
             });
         });
         // A recording draws frames as fast as it can, so it waits here for the rock rather than film an empty cave.

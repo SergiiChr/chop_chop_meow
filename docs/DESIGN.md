@@ -2344,7 +2344,8 @@ An unlit black box behind the cave rock (`WorldView.BuildCaveMouthDark`) hides d
 The valley's camera never turns and draws in parallel lines, so the mouth is seen from one way only: only from that
 way is it free of gaps.
 The rock's shader (`cave_rock.gdshader`) lays the cave rock scan on each face along the axis it faces most.
-A paler, smoother strip follows the middle of the floor into each branch and catches the light from a lantern or torch.
+A faint strip of smoother rock catches the light near forks, bends and passage ends.
+It fades along straight stretches, including where the ceiling changes height.
 A little of the player's strongest carried light scatters onto the rock in their shadow. It has the same reach as
 the lamp and the walls still block it.
 In the overhead view the shader leaves out rock that stands between the camera and the player.
