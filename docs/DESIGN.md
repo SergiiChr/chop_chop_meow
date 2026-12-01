@@ -472,8 +472,9 @@ Shared rules:
 #### Network updates
 
 An update holds only what changed since the last one the guest confirmed.
-The host keeps each recent update as one JSON entry per thing, worker, wolf, trade cart and player.
-Shared entries hold the remaining state, worker jobs, gravel paths, steel pipes, stripped sand and packed crates.
+The host keeps each recent update as one JSON entry per thing, worker, wolf, trade cart, player and player's backpack.
+Shared entries hold the clock, the remaining state, worker jobs, gravel paths, steel pipes, stripped sand and packed crates.
+A guest copies each changed entry whole, so the clock and the backpacks have entries of their own: an update in which only time passes and a player walks copies two small entries.
 Entries leave out fields at their type's default and write a fresh inventory as `{}` (`UpdateJson`).
 A field whose new object starts elsewhere is marked to be always written, which `MultiplayerChecks` enforces.
 A changed entry whose field names or order changed is sent whole.

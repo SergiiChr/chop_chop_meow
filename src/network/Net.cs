@@ -47,7 +47,7 @@ public partial class Net : Node {
     private const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 47;
+    private const int Protocol = 48;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     private const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -581,11 +581,12 @@ public partial class Net : Node {
         foreach (var key in applied.Keys) if (!entries.ContainsKey(key)) differing.Add(key);
         var stateKey = new EntryKey(EntryKey.State, 0);
         if (Changed(entries, stateKey) is byte[] state && !SetInPlace(s, stateKey, state)) CopyExcept(s, WorldUpdates.ReadState(state), WorldUpdates.Shared);
-        Sync(s.Things, EntryKey.Thing, static t => t.Id, entries, false, null);
-        Sync(s.Workers, EntryKey.Worker, static w => w.Id, entries, true, null);
+        if (Changed(entries, new EntryKey(EntryKey.Clock, 0)) is byte[] clock) WorldUpdates.ReadClock(s, clock);
+        Sync(s.Things, EntryKey.Thing, static t => t.Id, entries, false, null, null);
+        Sync(s.Workers, EntryKey.Worker, static w => w.Id, entries, true, null, null);
         biteTargets.Clear();
-        Sync(s.Wolves, EntryKey.Wolf, static w => w.Id, entries, true, null);
-        Sync(s.Orders, EntryKey.Order, static o => o.Id, entries, false, null);
+        Sync(s.Wolves, EntryKey.Wolf, static w => w.Id, entries, true, null, null);
+        Sync(s.Orders, EntryKey.Order, static o => o.Id, entries, false, null, null);
         if (Changed(entries, new EntryKey(EntryKey.Work, 0)) is byte[] working) work = WorldUpdates.Read<Dictionary<int, WorkerWorkState>>(working);
         if (Changed(entries, new EntryKey(EntryKey.CampfireMusic, 0)) is byte[] campfireMusic) {
             var playing = WorldUpdates.Read<CampfireMusicState>(campfireMusic);
@@ -616,7 +617,10 @@ public partial class Net : Node {
         bool joining = applied.Count == 0;
         var own = (me.Pos, me.Warp, me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Braking);
         var below = (me.CaveFloor, me.CaveYaw);
-        Sync(s.Players, EntryKey.Player, static p => p.Id, entries, true, me);
+        Sync(s.Players, EntryKey.Player, static p => p.Id, entries, true, me, BackpackApart);
+        foreach (var key in differing)
+            if (key.Prefix == EntryKey.Backpack && World.PlayerById(key.Id) is PlayerState owner && entries.TryGetValue(key, out var bag))
+                CopyExcept(owner.Backpack, WorldUpdates.Read<Inventory>(bag), null);
         foreach (int id in biteTargets)
             if (World.PlayerById(id) is PlayerState target && target != me && goals.Remove(target, out var at))
                 Place(target, at);
@@ -640,8 +644,9 @@ public partial class Net : Node {
     /// <summary>
     /// Updates the members of <paramref name="list"/> whose entries differ from what the copy shows, in place, adds new ones and drops those without an entry.
     /// Updated members that <paramref name="glide"/> other than <paramref name="except"/> glide from where they were.
+    /// A member read whole keeps the properties named in <paramref name="apart"/>, which come in entries of their own.
     /// </summary>
-    private void Sync<T>(IList<T> list, byte prefix, Func<T, int> id, Snapshot entries, bool glide, T? except) where T : class {
+    private void Sync<T>(IList<T> list, byte prefix, Func<T, int> id, Snapshot entries, bool glide, T? except, HashSet<string>? apart) where T : class {
         foreach (var key in differing) {
             if (key.Prefix != prefix) continue;
             int at = list.Count - 1;
@@ -654,7 +659,7 @@ public partial class Net : Node {
                 ? (before.Recover, before.Tugging, before.Pinning) : default;
             // Setting numbers leaves those that did not change, so a glider starts from the last update's position, not from how far it has glided.
             if (glide && goals.TryGetValue(old, out var goal)) Place(old, goal);
-            if (!SetInPlace(old, key, json)) CopyExcept(old, WorldUpdates.Read<T>(json), null);
+            if (!SetInPlace(old, key, json)) CopyExcept(old, WorldUpdates.Read<T>(json), apart);
             if (!glide || old == except) continue;
             if (old is PlayerState { EagleStage: not EagleStage.None }) { goals.Remove(old); continue; }
             // At landing, use one snapshot for the wolf's place and the target's feet.
@@ -664,6 +669,9 @@ public partial class Net : Node {
             } else { goals[old] = Position(old); Place(old, from); }
         }
     }
+
+    /// <summary>A player's backpack, which comes in an entry of its own.</summary>
+    private static readonly HashSet<string> BackpackApart = [nameof(PlayerState.Backpack)];
 
     /// <summary>Sets the numbers that differ from the entry this copy shows, or says the new entry must be read whole.</summary>
     private bool SetInPlace<T>(T target, EntryKey key, byte[] json) where T : class => applied.TryGetValue(key, out var before) && updates.SetNumbers(target, before, json);

@@ -21,7 +21,7 @@ public static class WorldUpdateChecks {
         foreach (var t in world.Things) RequireReadsBackAs(entries, new EntryKey(EntryKey.Thing, t.Id), t);
         foreach (var w in world.Workers) RequireReadsBackAs(entries, new EntryKey(EntryKey.Worker, w.Id), w);
         foreach (var o in world.Orders) RequireReadsBackAs(entries, new EntryKey(EntryKey.Order, o.Id), o);
-        foreach (var p in world.Players) RequireReadsBackAs(entries, new EntryKey(EntryKey.Player, p.Id), p);
+        foreach (var p in world.Players) RequirePlayerReadsBack(entries, p);
         RequireReadsBackAs(entries, new EntryKey(EntryKey.Wolf, wolf.Id), wolf);
         int packed = world.Things.SelectMany(t => t.Inventory.Items.Keys).Count(World.IsPacked);
         Require(packed == 5, $"the five stored crates should be packed in the chests, each reading back with its chest, not {packed}");
