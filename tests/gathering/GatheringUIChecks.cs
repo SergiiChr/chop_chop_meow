@@ -151,6 +151,9 @@ public partial class Game {
         var start = Terrain.Spawn - new Vector2(30, 30);
         RemoveThings(Hosted, t => t.Pos.DistanceTo(start) < 12);
         Warp(Hosted, start);
+        string lantern = GiveLantern(Hosted, 3);
+        Hosted.Lanterns.ToggleInHand(Lanterns.Id(lantern));
+        var wear = view.PlayerRig.Lanterns!;
         var leaves = Hosted.Add(ThingKind.LeafSpot, start + Vector2.Down * 1.25f, World.LeavesPerSpot);
         int before = Hosted.Backpack["leaves"];
         int acorns = Hosted.Backpack["acorn"];
@@ -158,6 +161,8 @@ public partial class Game {
         var point = RightPress(leaves.Pos);
         await Until(() => view.PlayerAnimation == ActorAction.Gather, "gathering leaves by hand", 2);
         Require(view.PlayerRig.ToolShown == null, "Without a rake, the player must gather leaves with empty hands.");
+        Require(!wear.Hand.Node.Visible && wear.Worn.Any(lamp => lamp?.Light.IsVisibleInTree() == true),
+            "Picking leaves by hand must move the lit lantern to the belt.");
         RightRelease(point);
         await Frames(2);
 
@@ -168,6 +173,7 @@ public partial class Game {
         await Until(() => view.PlayerAnimation == ActorAction.Rake && sounds.Heard("rake_leaves", soundsBefore),
             "a two-handed rake stroke with its leaf rustle", 2);
         Require(view.PlayerRig.ToolShown == "rake", "Gathering leaves with a rake must show it in the player's hands.");
+        Require(wear.Hand.Light.IsVisibleInTree(), "Using the rake must keep the lantern in the hand.");
         var teeth = view.PlayerRig.Root.Transform * view.PlayerRig.RakeTines;
         Require(Mathf.Abs(teeth.Y - WorldView.To3(leaves.Pos).Y) < .06f
             && new Vector2(teeth.X, teeth.Z).DistanceTo(leaves.Pos) < .35f,
@@ -191,6 +197,8 @@ public partial class Game {
         Drop(Hosted, "leaves", Hosted.Backpack["leaves"] - before);
         Drop(Hosted, "acorn", Hosted.Backpack["acorn"] - acorns);
         Drop(Hosted, "rake", 1);
+        Hosted.Lanterns.ToggleInHand(Lanterns.Id(lantern));
+        Drop(Hosted, lantern, 1);
         Warp(Hosted, home); await Frames(4);
     }
 

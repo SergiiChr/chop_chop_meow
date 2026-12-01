@@ -109,7 +109,8 @@ internal static class ValleyCaves {
         Route(outer2, h, CaveStance.Standing, At(-10, -38), At(-3, -56));
         Gated(h, roomHigh, CaveStance.Bent, At(14, -65));
         Gated(h, roomLow, CaveStance.Standing, At(10, -80), At(20, -88), At(32, -86), At(38, -76), At(36, -68));
-        int far = Place(At(9, 67));
+        var farMouth = BadlandsTerrain.Mouth;
+        int far = Place(new Vector3(farMouth.X, 0, farMouth.Y));
         FarSide = places[far];
         Gated(g, far, CaveStance.Standing, At(25, 44), At(19, 56));
 
@@ -142,6 +143,10 @@ internal static class ValleyCaves {
         }
         foreach (var room in rooms)
             tunnels.Add(new CaveTunnel(room.From, room.To, places[room.From], places[room.To], room.FromWidth, room.ToWidth, room.Ceiling));
+        // A short apron belongs to both floors so walking can cross the mouth in either direction.
+        var lip = Ground(FarSide) - Vector2.Down * 1.6f;
+        int farOutside = Place(new Vector3(lip.X, 0, lip.Y));
+        tunnels.Add(new CaveTunnel(far, farOutside, FarSide, places[farOutside], 1.05f, 1.05f, 2.5f));
         Map = new CaveMap(places.ToArray(), tunnels.ToArray());
         DiaryBack = Back(diary);
         FarSideBack = Back(far);

@@ -86,15 +86,16 @@ internal sealed class LanternWear {
         }
     }
 
+    /// <summary>Follows the final hand after pumps, boats and other contacts finish posing the arms.</summary>
+    internal void FollowHand(ActorRig rig, ActorState stride) {
+        if (handShown) Suspend(Hand, rig.Fist(left: true), Swing(stride));
+    }
+
     /// <summary>Shows each hotbar lantern once and keeps an occupied hand's lantern lit on the belt.</summary>
-    internal void Sync(World world, PlayerState who, string? equipped, Vector3? fist, float energy, ActorState stride) {
-        bool held = equipped != null && fist.HasValue;
+    internal void Sync(World world, PlayerState who, string? equipped, bool held, float energy, ActorState stride) {
         if (handShown != held) Hand.Node.Visible = handShown = held;
         Basis? swing = null;
-        if (held) {
-            Suspend(Hand, fist.GetValueOrDefault(), GaitSwing());
-            Hand.Sync(Lanterns.BugCount(who.Backpack, equipped), energy);
-        }
+        if (held) Hand.Sync(Lanterns.BugCount(who.Backpack, equipped), energy);
         int shown = 0;
         if (who.Health > 0 && who.Sheltered == 0) {
             int equippedHook = SpareBeltHook;

@@ -12,7 +12,7 @@ namespace ChopChopMeow;
 public partial class Game {
     /// <summary>What the frame budget assumes: a window limited as players limit theirs, so a frame holds a real share of the server's updates.</summary>
     private const int CheckFrameRate = 60;
-    /// <summary>What real play costs: mostly the entries each update changes, which are new arrays. A third more garbage than this fails.</summary>
+    /// <summary>A fixed limit on walking's garbage, mostly the entries each update changes, which are new arrays. No change raises it.</summary>
     private const long ServerWalkingBudget = 1250;
 
     private async void RunServerCheck() {

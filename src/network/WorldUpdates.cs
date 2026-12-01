@@ -11,9 +11,9 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace ChopChopMeow;
 
-/// <summary>Names one entry of a world update: a thing, worker, wolf, trade order or player by its id, or one entry shared by all players.</summary>
+/// <summary>Names one entry of a world update: a thing, worker, wolf, trade order, player or player's backpack by its id, or one entry shared by all players.</summary>
 public readonly record struct EntryKey(byte Prefix, int Id) {
-    public const byte Thing = (byte)'t', Worker = (byte)'w', Wolf = (byte)'f', Order = (byte)'o', Player = (byte)'p', State = (byte)'s', Work = (byte)'k', Paths = (byte)'g', Pipes = (byte)'u', PipeWater = (byte)'v', PipeJam = (byte)'j', Sand = (byte)'b', CampfireMusic = (byte)'m';
+    public const byte Thing = (byte)'t', Worker = (byte)'w', Wolf = (byte)'f', Order = (byte)'o', Player = (byte)'p', State = (byte)'s', Work = (byte)'k', Paths = (byte)'g', Pipes = (byte)'u', PipeWater = (byte)'v', PipeJam = (byte)'j', Sand = (byte)'b', CampfireMusic = (byte)'m', Clock = (byte)'c', Backpack = (byte)'i';
     /// <summary>A changed entry that carries only its changed fields is named with this in front.</summary>
     public const byte Patched = (byte)'~';
     /// <summary>Longest name: a patch mark, a prefix, a colon and an int.</summary>
@@ -51,7 +51,8 @@ public sealed class Snapshot : Dictionary<EntryKey, byte[]> {
 public sealed class WorldUpdates {
     private static readonly JsonSerializerOptions Compact = new(GameData.Json) { WriteIndented = false };
     // Entries shared separately from the state, and the fog each machine works out.
-    public static readonly HashSet<string> Shared = new[] { nameof(SaveState.Things), nameof(SaveState.Workers), nameof(SaveState.Wolves), nameof(SaveState.Orders), nameof(SaveState.Explored), nameof(SaveState.Remembered), nameof(SaveState.Party), nameof(SaveState.Owner), nameof(SaveState.GravelPaths), nameof(SaveState.StrippedSand), nameof(SaveState.SteelPipes), nameof(SaveState.PipeWater), nameof(SaveState.PipeJam) }.ToHashSet();
+    // The clock has a small entry of its own: a guest copies a changed entry whole, and the clock changes on every update.
+    public static readonly HashSet<string> Shared = new[] { nameof(SaveState.Time), nameof(SaveState.PlaySeconds), nameof(SaveState.Things), nameof(SaveState.Workers), nameof(SaveState.Wolves), nameof(SaveState.Orders), nameof(SaveState.Explored), nameof(SaveState.Remembered), nameof(SaveState.Party), nameof(SaveState.Owner), nameof(SaveState.GravelPaths), nameof(SaveState.StrippedSand), nameof(SaveState.SteelPipes), nameof(SaveState.PipeWater), nameof(SaveState.PipeJam) }.ToHashSet();
     // The state entry carries every field except those sent separately and the fog, which each machine works out.
     private static readonly JsonSerializerOptions Rest = new(Compact) {
         TypeInfoResolver = new DefaultJsonTypeInfoResolver {
@@ -91,13 +92,19 @@ public sealed class WorldUpdates {
 
     public Snapshot Empty() => spare.Count > 0 ? spare.Pop() : new Snapshot();
 
-    /// <summary>The world as entries: each thing, worker, wolf, trade order and player under its id, the rest of the world, what each worker is doing, the gravel paths, stripped sand, steel pipes and packed crates.</summary>
+    /// <summary>The world as entries: each thing, worker, wolf, trade order, player and player's backpack under its id, the clock, the rest of the world, what each worker is doing, the gravel paths, stripped sand, steel pipes and packed crates.</summary>
     public Snapshot Capture(World world, bool paused = false) {
         var s = world.S;
         world.NumberWolvesAndOrders();
         world.ShareHeldStacks();
         var snapshot = Empty();
         Write(snapshot, new EntryKey(EntryKey.State, 0), s, StateInfo);
+        entry.ResetWrittenCount(); entryWriter.Reset(entry);
+        entryWriter.WriteStartObject();
+        entryWriter.WriteNumber("Time"u8, s.Time);
+        entryWriter.WriteNumber("PlaySeconds"u8, s.PlaySeconds);
+        entryWriter.WriteEndObject();
+        Keep(snapshot, new EntryKey(EntryKey.Clock, 0));
         entry.ResetWrittenCount(); entryWriter.Reset(entry);
         entryWriter.WriteStartObject();
         Span<byte> name = stackalloc byte[EntryKey.MaxName];
@@ -125,7 +132,14 @@ public sealed class WorldUpdates {
         foreach (var w in s.Workers) Write(snapshot, new EntryKey(EntryKey.Worker, w.Id), w, UpdateJson.Default.Worker);
         foreach (var w in s.Wolves) Write(snapshot, new EntryKey(EntryKey.Wolf, w.Id), w, UpdateJson.Default.Wolf);
         foreach (var o in s.Orders) Write(snapshot, new EntryKey(EntryKey.Order, o.Id), o, UpdateJson.Default.TradeOrder);
-        foreach (var p in s.Players) Write(snapshot, new EntryKey(EntryKey.Player, p.Id), p, UpdateJson.Default.PlayerState);
+        foreach (var p in s.Players) {
+            // The backpack has an entry of its own, so a step or a hungrier player patches only a small entry, which a guest copies whole.
+            // Left null for the moment, the writer leaves it out as a default.
+            var backpack = p.Backpack;
+            p.Backpack = null!;
+            try { Write(snapshot, new EntryKey(EntryKey.Player, p.Id), p, UpdateJson.Default.PlayerState); } finally { p.Backpack = backpack; }
+            Write(snapshot, new EntryKey(EntryKey.Backpack, p.Id), backpack, UpdateJson.Default.Inventory);
+        }
         last = snapshot;
         return snapshot;
     }
@@ -368,6 +382,19 @@ public sealed class WorldUpdates {
             Numbers<T>.All[number].Set(target, ref reader);
         }
         return true;
+    }
+
+    /// <summary>Sets the world's clock from its entry.</summary>
+    public static void ReadClock(SaveState s, byte[] json) {
+        var reader = new Utf8JsonReader(json);
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) throw new JsonException("The clock must be an object.");
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName) {
+            bool time = reader.ValueTextEquals("Time"u8), played = reader.ValueTextEquals("PlaySeconds"u8);
+            if (!reader.Read() || reader.TokenType != JsonTokenType.Number || !(time || played)) throw new JsonException("Unknown clock field.");
+            float seconds = reader.GetSingle();
+            if (!float.IsFinite(seconds) || seconds < 0) throw new JsonException("The clock must be a time.");
+            if (time) s.Time = seconds; else s.PlaySeconds = seconds;
+        }
     }
 
     /// <summary>The world's own fields from a state entry, in a new object without a fog map.</summary>

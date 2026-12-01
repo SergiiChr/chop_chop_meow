@@ -485,6 +485,13 @@ internal static class NatureShape {
         return v < 0 || u + v > 1 || t <= 0 ? null : t;
     }
 
+    /// <summary>A weathered stone rounded all the way under its centre so it can roll on any face.</summary>
+    public static Mesh RollingStone(int variant) => Cached($"rollingstone{variant}", s => {
+        Vector3 radii = new(1.06f, .83f, .94f);
+        var (points, triangles) = Shape(Vector3.Zero, radii, 1, 731 + variant * 7, 4, .22f, .055f, -2, 1);
+        Blob(s, Vector3.Zero, points, triangles, false, (_, _) => Colors.White);
+    });
+
     /// <summary>A single flat stone lying half sunk in the ground, shaped by its variant, with a scan draped over it.</summary>
     public static Mesh Pebble(int variant, int detail = 2) => Cached($"pebble{variant}_{detail}", s => {
         Vector3 center = new(0, .05f, 0), radii = new(.3f, .15f, .24f);

@@ -70,6 +70,8 @@ Play accepts Godot arguments after `--`:
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den`, `mine` (with `--mine-ore iron`) or `cave`, the cave's mouth with nothing standing in front of it; add `--review-fog` for fog, `--day-phase 0.5` for another time of day, and `--zoom`, `--camera-turn` and `--camera-pitch` for another view |
 | `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
 | `--showcase --cave-play entrance` | Start in front of X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--day-phase 0.3` sets the time of day as a share of the day after 6:00, `--cave-build` adds wood, stone and planks to build with, `--cave-walk` walks the player on along their passage, `--zoom`, `--camera-turn` and `--camera-pitch` set the valley camera's view of them, `--cave-survey <folder>` stands the player every two metres along every passage and lists how brightly their light shows the floor, with a picture of each stand, `--cave-tour <folder>` walks every passage end to end both ways, down its middle and near each wall, by holding the movement keys and lists every place the player stops, with a picture of each (`--cave-tour-only 11:1:0.5` walks only passage 11 backward near one wall, `--cave-tour-hitch 120` holds up every frame by 120 ms), `--cave-lit` lights the whole cave evenly, `--cave-facing 90` turns the player |
+| `--showcase --cave-blockage` | Start before the skeleton with a pickaxe and lit lantern. Use `--unlit` to see only the light from outside. Choose the stock with `--blockage-remaining` or hold the mining control automatically with `--blockage-mine` |
+| `--showcase --badlands-entrance 1` | Start one metre outside the cleared far cave mouth. Set the distance with the number, `--badlands-across` to stand to one side, and `--zoom`, `--camera-turn` or `--camera-pitch` to inspect the steppe from another angle, or `--badlands-first-person` to look out from the mouth. Add `--eagle-encounter` to walk out until the bird takes the player |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
@@ -1135,8 +1137,16 @@ The remove tool still switches layers with right-click and takes up a pipe or a 
 
 A cave opens as a hole at the foot of the left cliff, near the valley's inland end.
 Walk into its mouth to go in, and walk back out the same way.
+The far exit opens onto the Badlands, a rocky steppe with green bunchgrass, low shrubs and layered cliffs.
+You can turn back near the mouth. Seven metres out, a hawk scream stops you in your tracks.
+While you look around, an eagle dives, catches you in its talons and climbs away. The screen fades during the flight.
+The view returns high above the nearest cabin with room, or above the spawn point if no cabin is available. The bird lets go and you tumble to the ground.
+The fall kills you and leaves your belongings in the usual recovery box. The normal respawn countdown starts on impact.
+The eagle returns on each visit. If several players reach it together, they wait at the boundary and it takes them one at a time.
+
+After its stone deposit is cleared, you can walk through that mouth in either direction.
 The view goes dark for a moment as the valley gives way to the cave.
-Inside there is no daylight: only a torch, a lantern or the cave's campfire shows the rock, and only as far as its light reaches.
+From the valley, the entrance looks darker than the cliff around it. During the day, you can still follow the light on the floor as you enter. It fades farther down the tunnel. Beyond the entrances, only a torch, a lantern or the cave's campfire lights the rock.
 
 You walk where the ceiling is high, bend over where it is low and crawl where it is lower still.
 Where you can stand you jog and sprint as you do outside.
@@ -1173,7 +1183,9 @@ Click what you find to walk over and take it:
 - a half burned page in the ashes of the old campfire. A click on the campfire takes the page first. With the page taken it is a campfire like any other: click it to feed and light it;
 - a steel pickaxe by loose bones in one dead end, and a torch by a skull in another.
 
-The passage toward the far side of the range ends at a blocked exit, and says so when you reach it.
+Follow the passage past the skeleton to reach the stone deposit blocking the far exit. Select it to see how much of its 100 stone remains.
+Mine it with a pickaxe. Rounded boulders and smaller stones tumble out of the pile. The final blow scatters them across the cave floor, leaving room to walk through. During the day, the first narrow beam shines through when 30 stone remain. As you mine, more beams reach different parts of the cavern. When the last rocks fall, you can see the bright opening to the steppe and daylight spreads across the cavern floor.
+Everyone shares the deposit's progress, which is kept in the save. Workers cannot be assigned to it.
 
 Where you can stand upright you can build what stands alone: a chest, a campfire, a straw bed, either furnace, an anvil, a crafting bench, a tool station, a cooking table, a canning or packing station, and you can put down crates, barrels and lanterns.
 They work for you as they do outside, and you walk round them.
@@ -1517,8 +1529,7 @@ Where a station shows several lanterns in one slot, the green number is for the 
 
 Double-click a lantern to take it in hand and put out any lit torch.
 Double-click it again to stow it.
-You can still select tools.
-While your hands are needed for work, the lantern hangs from your belt and keeps shining.
+You can still select tools. The lantern stays lit in your left hand as you swing a pickaxe or use another tool. It hangs from your belt when you gather by hand, twist rope or carry a barrel or bottle.
 Hotbar lanterns light the way even when they are not selected.
 Slots 1–6 hang from your belt, slot 7 from your backpack, and slots 8 and 9 from your shoulders.
 Held and worn lanterns are the same size and swing more as you run.

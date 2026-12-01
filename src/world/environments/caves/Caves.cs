@@ -8,8 +8,6 @@ namespace ChopChopMeow;
 /// ceilings, and walking back out.
 /// </summary>
 public sealed class Caves(World world) {
-    /// <summary>Metres to either side of X1's middle that a player can step through.</summary>
-    private const float MouthHalfWidth = .5f;
     /// <summary>Metres in front of the cliff's foot where a player walking in goes underground, and where one walking out comes up.</summary>
     private const float EnterAt = .25f, LeaveAt = .35f;
     /// <summary>Metres in front of X1 at which a player on the surface starts to duck.</summary>
@@ -20,6 +18,22 @@ public sealed class Caves(World world) {
     public const float CrawlSpeed = .8f, BentSpeed = 1.45f;
 
     private static CaveMap Map => ValleyCaves.Map;
+    private static Mouth ValleyMouth => new(ValleyCaves.Entrance, ValleyCaves.Inward, .5f);
+    private static Mouth BadlandsMouth => new(BadlandsTerrain.Mouth, BadlandsTerrain.Inward, .75f);
+
+    private readonly struct Mouth(Vector2 at, Vector2 inward, float halfWidth) {
+        public Vector2 Inward => inward;
+        private float Depth(Vector2 p) => (p - at).Dot(inward);
+        private float Aside(Vector2 p) => Math.Abs((p - at).Cross(inward));
+        private bool Near(Vector2 p, float reach) => p.DistanceSquaredTo(at) < reach * reach;
+
+        public bool UnderLintel(Vector2 p) => Near(p, Duck + .75f) && Depth(p) > -Duck && Aside(p) < halfWidth + .25f;
+
+        public bool Enters(Vector2 from, Vector2 to) => Near(to, 1.4f) && Aside(to) <= halfWidth
+            && Depth(to) is >= -EnterAt and <= 1 && Depth(from) < Depth(to);
+
+        public bool Leaves(Vector2 to) => Near(to, 1.5f) && Depth(to) < -LeaveAt;
+    }
 
     /// <summary>Whether the acting player is in the caves.</summary>
     public bool Underground => world.S.Actor.CaveFloor != null;
@@ -37,8 +51,8 @@ public sealed class Caves(World world) {
     /// <summary>How the ceiling over a player makes them move, for anyone in the game.</summary>
     public static CaveStance StanceOf(PlayerState player) {
         if (player.CaveFloor is float floor) return Map.Spot(player.Pos, floor, out var spot) ? spot.Stance : CaveStance.Standing;
-        // A player about to step into X1 from outside ducks under its lintel.
-        return Depth(player.Pos) > -Duck && Math.Abs(Aside(player.Pos)) < MouthHalfWidth + .25f ? CaveStance.Bent : CaveStance.Standing;
+        // A player about to step into either mouth from outside ducks under its lintel.
+        return ValleyMouth.UnderLintel(player.Pos) || BadlandsMouth.UnderLintel(player.Pos) ? CaveStance.Bent : CaveStance.Standing;
     }
 
     /// <summary>Whether the ceiling over the acting player keeps them from walking upright, and so from jogging or sprinting.</summary>
@@ -47,9 +61,6 @@ public sealed class Caves(World world) {
     /// <summary>Metres a second the acting player covers bent over or on hands and knees.</summary>
     public float LowSpeed => Stance == CaveStance.Crawling ? CrawlSpeed : BentSpeed;
 
-    private static float Depth(Vector2 at) => (at - ValleyCaves.Entrance).Dot(ValleyCaves.Inward);
-    private static float Aside(Vector2 at) => (at - ValleyCaves.Entrance).Dot(ValleyCaves.Inward.Orthogonal());
-
     /// <summary>Metres round X1 in which nothing may grow or lie, so the way in stays clear.</summary>
     private const float MouthClear = 2.5f;
 
@@ -57,13 +68,22 @@ public sealed class Caves(World world) {
     public static bool InMouth(Vector2 at) => at.DistanceTo(ValleyCaves.Entrance) < MouthClear;
 
     /// <summary>Metres from the blocked far end at which a player has reached it, and at which its music takes over.</summary>
-    private const float FarEndReach = 1.6f, FarMusicReach = 12;
+    private const float FarEndReach = 3, FarMusicReach = 12;
     internal const string FarEndMessage = "The tunnel leads to the other side of the valley, but the exit is blocked.";
     internal const string FirstBurnMessage = "Torch burns you in tight spaces";
 
     /// <summary>Whether the acting player, underground, is near enough to something lying in the caves to see it.</summary>
     public bool Sees(Thing thing) => world.S.Actor.CaveFloor is float floor && thing.CaveFloor is float lies
         && Math.Abs(lies - floor) < CaveMap.StepHeight && thing.Pos.DistanceTo(world.Player) <= world.Data.SightRadius;
+
+    /// <summary>Whether stone or its falling final pieces still close the far exit.</summary>
+    public bool ExitBlocked {
+        get {
+            foreach (var stone in world.ThingsOf(ThingKind.Stone))
+                if (CaveBlockage.Is(stone)) return stone.Remaining > 0 || world.Time - stone.Progress < CaveBlockage.CollapseSeconds;
+            return false;
+        }
+    }
 
     /// <summary>The music for where the acting player is.</summary>
     public CaveMusicCue Music => !Underground ? CaveMusicCue.Outside
@@ -76,7 +96,7 @@ public sealed class Caves(World world) {
         person.CaveBurnAge = Math.Min(1, person.CaveBurnAge + dt);
         world.CaveDens.Tick(dt, spot);
         bool atEnd = ValleyCaves.Ground(ValleyCaves.FarSide).DistanceTo(world.Player) <= FarEndReach;
-        if (atEnd && !person.CaveFarMessage) world.Say(FarEndMessage);
+        if (atEnd && ExitBlocked && !person.CaveFarMessage) world.Say(FarEndMessage);
         person.CaveFarMessage = atEnd;
         if (!person.CaveHeat.Tick(dt, world.TorchLit && spot.Stance == CaveStance.Crawling)) return;
         person.CaveBurnAge = 0;
@@ -89,6 +109,8 @@ public sealed class Caves(World world) {
     /// burned page in its ashes, and what the dead left.
     /// </summary>
     internal void Furnish() {
+        var blockage = world.Add(ThingKind.Stone, ValleyCaves.Ground(CaveBlockage.At), CaveBlockage.Stone);
+        blockage.CaveFloor = CaveBlockage.At.Y;
         world.Add(ThingKind.CrumpledPage, ValleyCaves.Droppings, 1);
         Lay(ThingKind.CaveDiary, ValleyCaves.Diary, ValleyCaves.DiaryBack, 1, .34f, .2f);
         // The page lies on the campfire, so a click there takes the page first and reaches the campfire after.
@@ -147,10 +169,14 @@ public sealed class Caves(World world) {
 
     /// <summary>Takes a player walking on the surface underground when a step carries them into X1.</summary>
     internal bool Enter(Vector2 to) {
-        if (Depth(to) < -EnterAt || Math.Abs(Aside(to)) > MouthHalfWidth || !Map.Stand(to, 0, out var spot)) return false;
+        Mouth mouth;
+        if (ValleyMouth.Enters(world.Player, to)) mouth = ValleyMouth;
+        else if (BadlandsMouth.Enters(world.Player, to)) mouth = BadlandsMouth;
+        else return false;
+        if (!Map.Stand(to, 0, out var spot)) return false;
         var person = world.S.Actor;
         person.CaveFloor = spot.Floor;
-        person.CaveYaw = ValleyCaves.Inward.Angle();
+        person.CaveYaw = mouth.Inward.Angle();
         world.Player = to;
         return true;
     }
@@ -160,6 +186,7 @@ public sealed class Caves(World world) {
         var person = world.S.Actor;
         if (person.CaveFloor is not float floor || person.CaveHunt is { Held: true }) return;
         var to = Map.Slide(world.Player, floor, step, out var spot);
+        if (BlocksExit(world.Player, to)) return;
         // A wolf in a crawl fills it: there is no way past, only back.
         if (person.CaveHunt is { WolfOut: true, Stage: not CaveDenStage.Standing } hunt && to.DistanceTo(hunt.Wolf) < WolfFills + CaveDens.Ahead(hunt)
             && to.DistanceTo(hunt.Wolf) < world.Player.DistanceTo(hunt.Wolf)) return;
@@ -175,7 +202,18 @@ public sealed class Caves(World world) {
             }
         world.Player = to;
         person.CaveFloor = spot.Floor;
-        if (Depth(to) < -LeaveAt && world.CanStand(to)) Leave(person);
+        if ((ValleyMouth.Leaves(to) || BadlandsMouth.Leaves(to)) && world.CanStand(to)) Leave(person);
+    }
+
+    /// <summary>Whether a step passes through the stone across the far passage, including while its last stones fall.</summary>
+    internal bool BlocksExit(Vector2 from, Vector2 to) {
+        var middle = ValleyCaves.Ground(CaveBlockage.At);
+        if (from.DistanceSquaredTo(middle) > 49 && to.DistanceSquaredTo(middle) > 49 || !ExitBlocked) return false;
+        var back = ValleyCaves.FarSideBack;
+        float before = (from - middle).Dot(back), after = (to - middle).Dot(back);
+        float edge = CaveBlockage.HalfDepth + CaveMap.BodyRadius;
+        return before >= 0 && after < before && after < edge
+            || before < 0 && after > before && after > -edge;
     }
 
     /// <summary>Turns the acting player underground.</summary>
@@ -199,7 +237,7 @@ public sealed class Caves(World world) {
 
     /// <summary>Whether a saved thing of a kind can lie on the cave's floor at a place: what the caves hold, what can be built there, a recovery box or a wolf's carcass.</summary>
     internal static bool Lies(ThingKind kind, Vector2 at, float floor) =>
-        (BuildsBelow(kind) || kind is ThingKind.Grave or ThingKind.WolfCorpse or ThingKind.CaveDiary or ThingKind.CaveAshes or ThingKind.LostPickaxe or ThingKind.LostTorch)
+        (BuildsBelow(kind) || kind is ThingKind.Stone or ThingKind.Grave or ThingKind.WolfCorpse or ThingKind.CaveDiary or ThingKind.CaveAshes or ThingKind.LostPickaxe or ThingKind.LostTorch)
         && at.IsFinite() && float.IsFinite(floor) && Map.Rock(new Vector3(at.X, floor + .3f, at.Y), out _) < 0;
 
     /// <summary>
@@ -213,11 +251,11 @@ public sealed class Caves(World world) {
         if (world.Occupied || person.CaveHunt is { Held: true } || !float.IsFinite(yaw)) return true;
         if (floor is float height) {
             // The guest's own window keeps them between the walls; here it is enough that a passage is there.
-            if (!Map.Spot(at, height, out _)) return true;
+            if (!Map.Spot(at, height, out _) || BlocksExit(world.Player, at)) return true;
             person.CaveFloor = height;
             person.CaveYaw = yaw;
             world.MoveTo(at);
-        } else if (world.CanStand(at)) {
+        } else if (world.CanStand(at) && !BlocksExit(world.Player, at)) {
             Leave(person);
             world.MoveTo(at);
         }

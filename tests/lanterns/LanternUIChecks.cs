@@ -115,18 +115,28 @@ public partial class Game {
         Require(world.Backpack["torch"] >= torch, "taking the lantern in hand should put out the torch without consuming it");
 
         string previous = world.HotbarItem(8);
-        Give(Hosted, "bug_net"); SetHotbarSlot(Hosted, 8, "bug_net");
-        await KeyStroke(Key.Key9);
-        await ClickGround(MouseButton.Right);
-        await Until(() => view.PlayerAnimation == ActorAction.NetSwing && !wear.Hand.Light.IsVisibleInTree()
-            && wear.Worn.Any(lamp => lamp?.Light.IsVisibleInTree() == true), "the unbound lantern lighting the way from the belt during the net swing", 3);
-        await Until(() => view.PlayerAnimation != ActorAction.NetSwing && wear.Hand.Light.IsVisibleInTree()
-            && !wear.Worn.Any(lamp => lamp?.Light.IsVisibleInTree() == true), "the lantern returning to the hand after the net swing", 3);
+        foreach (string tool in new[] { "bug_net", "steel_pick", "steel_shovel", "steel_hammer" }) {
+            Give(Hosted, tool); SetHotbarSlot(Hosted, 8, tool);
+            await KeyStroke(Key.Key9);
+            if (tool == "bug_net") await ClickGround(MouseButton.Right);
+            else await KeyStroke(Key.Space);
+            var action = tool == "bug_net" ? ActorAction.NetSwing : WeaponSwing.ForItem(tool)!.Action;
+            await Until(() => view.PlayerAnimation == action, $"the {tool} swing starting", 3);
+            do {
+                Require(wear.Hand.Light.IsVisibleInTree() && !wear.Worn.Any(lamp => lamp?.Light.IsVisibleInTree() == true),
+                    $"the lit lantern must stay in the hand throughout the {tool} swing");
+                var grip = wear.Hand.Node.Transform * (Vector3.Up * LanternShape.GripHeight);
+                Require(grip.DistanceTo(view.PlayerRig.Fist(left: true)) < .001f,
+                    $"the lantern grip must follow the final left fist throughout the {tool} swing");
+                await Frames();
+            } while (view.PlayerAnimation == action);
+            Drop(Hosted, tool, 1);
+        }
         await KeyStroke(Key.Tab);
         await DoubleClick(BagCellOf(lantern));
         await Until(() => world.Me.LanternInHand == 0 && !wear.Hand.Light.IsVisibleInTree(), "the second double-click stowing the lantern", 3);
 
-        Drop(Hosted, "bug_net"); SetHotbarSlot(Hosted, 8, previous);
+        SetHotbarSlot(Hosted, 8, previous);
         await KeyStroke(Key.Key1);
         Drop(Hosted, lantern); Drop(Hosted, "torch", torch);
         await Frames();

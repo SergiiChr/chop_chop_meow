@@ -126,7 +126,7 @@ public sealed class WolfPatrols(World world) {
             if (!InSmell(wolf, wolf.Shunned[i])) wolf.Shunned.RemoveAt(i);
         PlayerState? prey = null;
         foreach (var p in s.Players)
-            if (p.RespawnIn <= 0 && p.CaveFloor == null && !Doorways.Indoors(p) && !wolf.Shunned.Contains(p.Id) && p.Pos.DistanceTo(wolf.Pos) <= within && (prey == null || p.Pos.DistanceTo(wolf.Pos) < prey.Pos.DistanceTo(wolf.Pos))) prey = p;
+            if (p.RespawnIn <= 0 && p.EagleStage == EagleStage.None && p.CaveFloor == null && !Doorways.Indoors(p) && !wolf.Shunned.Contains(p.Id) && p.Pos.DistanceTo(wolf.Pos) <= within && (prey == null || p.Pos.DistanceTo(wolf.Pos) < prey.Pos.DistanceTo(wolf.Pos))) prey = p;
         if (prey == null) return false;
         Patrol(wolf, wolf.Heading);
         wolf.Target = prey.Id;

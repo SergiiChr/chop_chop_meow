@@ -46,12 +46,18 @@ Detail past these does not show at the game's camera distance and costs frame ti
 
 Models are assembled from code-built or baked Godot meshes.
 
-- `src/WorldModels.cs` — world objects, wolf carcass and trade cart.
+- `src/world/display/WorldModels.cs` — world objects, wolf carcass and trade cart.
+- `src/actors/enemies/eagle/display/EagleModel.cs` — the giant eagle with articulated broad wings,
+  pale head, hooked beak, tail feathers and shoulder-gripping talons.
 - `src/world/environments/caves/display/CaveRemainsModel.cs` — cached meshes for a stretched-out skeleton, the side-lying curled skeleton at X2, and a skull.
   Loose bones have curved shafts and distinct joint ends, and rest across one another.
 - `src/world/environments/caves/model/CaveRock.cs`, `src/world/environments/caves/display/CaveMesher.cs` — the caves' rock, meshed from the passages' shape in flat
   faces while the game loads: floors, walls and the rock just inside X1.
   `assets/environment/cave/cave_rock.gdshader` lays the cave rock scan on every face, floors too, with its bumps and parallax.
+- `src/world/environments/caves/display/CaveBlockageProp.cs` — separate stones across the far exit, falling from the upper face as mined,
+  with rounded, uneven boulders and smaller stones that roll on their own faces. They use the same scan as surface stone.
+- `assets/environment/cave/sunshaft.gdshader` softens the beams through the gaps in the far cave deposit.
+  `exit_daylight.gdshader` shows the bright steppe through the outline of the cleared arch.
 - `src/world/environments/caves/display/CaveFindModels.cs` — the pile and its crumpled page, the diary, the half burned page, and the lost
   pickaxe and torch.
 - `src/world/environments/terrain/plants/trees/display/TreePlantingShape.cs` — the dig outline, the Pirate Kit hole scaled to fit the outline, and the planted nub.
@@ -443,6 +449,10 @@ Each variant's loudest tenth of a second is brought toward one level, with a lim
 
 Credits: Kenney ([www.kenney.nl](https://www.kenney.nl)) and Little Robot Sound Factory ([www.littlerobotsoundfactory.com](https://www.littlerobotsoundfactory.com)).
 
+`eagle_scream` is loganzsound's [Red Tailed Hawk Cry](https://freesound.org/people/loganzsound/sounds/774252/),
+released under CC0 1.0. Its high-quality preview is mixed to mono, faded at both ends and levelled to -17 LUFS.
+`eagle_plop` is a generated descending low thump with a short noise impact and a soft decay.
+
 ### Intro film
 
 `intro.ogv` is the intro film the game opens with: 480×270, 15 frames a second, Ogg Theora with Vorbis sound.
@@ -509,3 +519,11 @@ The source GLB has SHA-256 `5d237b5bb48dee8ebb05dafda086fde907c34364fcfe3e4d6a65
 [Download the source GLB](https://assets.patchusercontent.com/sha256/5d237b5bb48dee8ebb05dafda086fde907c34364fcfe3e4d6a65386db48ce4f8/hole.glb)
 
 No other external game art or third-party packs are used.
+
+### Badlands steppe
+
+`src/world/environments/badlands/display/BadlandsMesh.cs` builds the rocky ground from `BadlandsTerrain`'s metre grid.
+`environment/badlands/ground.gdshader` blends the valley's rock, grass and soil scans with subtle weathered strata.
+`BadlandsPlants` reuses the valley's meadow grass and Tree3D bushes and birches, with dry and green foliage.
+`BadlandsPortal` draws the far cave mouth, with its opening aligned to the overlapping cave floor.
+All meshes and materials are prepared during loading and included in the world warm-up.

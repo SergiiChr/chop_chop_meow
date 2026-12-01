@@ -11,8 +11,60 @@ public partial class Game {
     /// <summary>The caves in the window: steering and zoom, the pile's question and the cave's music.</summary>
     private async Task RunCaveUIChecks() {
         await TestClean(CheckTheCaveIsSteeredAndZoomedLikeTheValley);
+        await TestClean(CheckDaylightAtTheValleyEntrance);
         await TestClean(CheckThePileAsksYesOrNo);
+        await TestClean(CheckTheFarExitStoneCanBeSelected);
+        await TestClean(CheckThePlayerStaysOnTheCaveFloorUnderTheSteppe);
         await TestClean(CheckCaveMusicRotatesAndCrossfadesAtTheFarExit);
+    }
+
+    private async Task CheckDaylightAtTheValleyEntrance() {
+        var home = Hosted.Player;
+        var before = Hosted.Time;
+        try {
+            // Check noon and midnight at the same entrance without running the settlement for half a day.
+            SkipClock(Hosted, (Hosted.Day - 1 + .25f) * Hosted.Data.DaySeconds - before);
+            WarpIntoCave(HostedMe, ValleyCaves.Map.Tunnels[0].At(2), ValleyCaves.Inward.Angle());
+            await Until(() => world.Caves.Underground && view.EntranceDaylight, "sunlight inside the valley entrance", 5);
+            Require(Hosted.Caves.ExitBlocked, "the valley entrance must admit light while the far exit is still blocked");
+            SkipClock(Hosted, Hosted.Data.DaySeconds * .5f);
+            await Until(() => world.MoonUpAt(world.Time) && !view.EntranceDaylight, "the valley entrance losing daylight at night", 5);
+        } finally {
+            SkipClock(Hosted, before - Hosted.Time);
+            WarpOutOfCave(HostedMe, home);
+        }
+        await Until(() => !world.Caves.Underground && world.Player.DistanceTo(home) < .01f, "the player back outside", 5);
+    }
+
+    private async Task CheckTheFarExitStoneCanBeSelected() {
+        await CloseWithEsc();
+        var home = world.Player;
+        var stone = Hosted.Things.Single(CaveBlockage.Is);
+        try {
+            WarpIntoCave(HostedMe, CaveBlockage.At + new Vector3(ValleyCaves.FarSideBack.X, 0,
+                ValleyCaves.FarSideBack.Y) * 1.3f, 0);
+            await Until(() => world.Caves.Underground && world.Find(stone.Id) != null, "the player beside the blocked exit", 5);
+            var face = view.Screen(stone.Pos, stone.CaveFloor!.Value + 1);
+            Require(view.Pick(face)?.Id == stone.Id, "the stones blocking the far exit must be selectable at their visible face");
+            await ClickOn(world.Find(stone.Id)!);
+            await Until(() => ShowsResourceStock("stone", "100"), "the stone deposit's remaining stock", 5);
+            Require(HasLabel(panel, "Workers do not go underground."),
+                "the deposit must explain why no worker can be assigned");
+            await CloseWithEsc();
+        } finally { WarpOutOfCave(HostedMe, home); }
+        await Until(() => !world.Caves.Underground && world.Player.DistanceTo(home) < .01f, "the player back in the valley", 5);
+    }
+
+    private async Task CheckThePlayerStaysOnTheCaveFloorUnderTheSteppe() {
+        var home = world.Player;
+        var inside = ValleyCaves.FarSide + Vector3.Back * .9f;
+        Require(BadlandsTerrain.Height(ValleyCaves.Ground(inside)) > .5f, "the steppe bluff must be above the cave here");
+        try {
+            WarpIntoCave(HostedMe, inside, 0);
+            await Until(() => world.Caves.Underground && world.Player.DistanceTo(ValleyCaves.Ground(inside)) < .02f
+                && view.PlayerRig.Root.Position.DistanceTo(inside) < .08f, "the player's feet on the floor below the bluff", 5);
+        } finally { WarpOutOfCave(HostedMe, home); }
+        await Until(() => !world.Caves.Underground && world.Player.DistanceTo(home) < .01f, "the player back in the valley", 5);
     }
 
     private async Task CheckTheCaveIsSteeredAndZoomedLikeTheValley() {

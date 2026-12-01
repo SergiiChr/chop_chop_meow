@@ -257,6 +257,13 @@ UI and input:
 | `src/actors/HighStep.cs` | Locates a tall lip between two walkable surfaces and controls how quickly a player or worker crosses it |
 | `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
+| `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, walkable steppe and matching ground heights |
+| `src/actors/enemies/eagle/EagleEncounter.cs` | The eagle's boundary, queue, flight and fatal drop |
+| `src/actors/enemies/eagle/display/EagleModel.cs`, `src/actors/enemies/eagle/display/EagleView.cs` | The eagle's wings and talons, the player's poses and the fade during flight |
+| `src/world/environments/caves/CaveBlockage.cs`, `src/world/environments/caves/display/CaveBlockageProp.cs` | The far exit's stone deposit and its falling rocks |
+| `src/world/environments/caves/model/CaveDaylight.cs`, `src/world/environments/caves/display/CaveMouthLight.cs`, `src/world/environments/caves/display/CaveSunshaft.cs` | Sunlight entering the valley and Badlands cave mouths and the light it scatters inside |
+| `src/showcase/EagleWalk.cs` | The walk from the Badlands entrance to the eagle for a recording |
+| `src/world/environments/badlands/display/BadlandsView.cs`, `src/world/environments/badlands/display/BadlandsMesh.cs`, `src/world/environments/badlands/display/BadlandsPlants.cs`, `src/world/environments/badlands/display/BadlandsPortal.cs` | Chunked Badlands rock and ground, shared valley grasses and textured foliage, and the far cave arch |
 | `src/world/environments/caves/ValleyCaves.cs` | The caves' passages and places in valley coordinates, from the hand-drawn map: X1, the campfire room, the skeleton's end, the dead ends, the blocked exit and each den's crawl |
 | `src/world/environments/caves/model/CaveMap.cs`, `src/world/environments/caves/model/CaveTunnel.cs`, `src/world/environments/caves/model/CaveBend.cs`, `src/world/environments/caves/model/CaveSpot.cs` | A cave as passages of bends half a metre apart: where a player can stand and slide, the ceiling over them, routes between places, and the open space the rock is drawn round |
 | `src/world/environments/caves/model/CaveRock.cs`, `src/world/environments/caves/model/CaveGround.cs` | The rock round the passages broken into flat faces, and the floor and walls read from it for walking |
@@ -324,7 +331,7 @@ Rendering and sound:
 | `src/world/environments/water/display/LakeDressing.cs` | The lake's bank, water, stones, reeds and lily pads |
 | `src/world/environments/water/model/ShoreLook.cs`, `src/world/environments/water/model/WaterBody.cs` | The shore photoscans' looks, and the sea's and the lake's waves and colours |
 | `src/paint_filter/display/PaintFilter.cs` | The paint filter over the drawn world ([assets/environment/paint_filter](../assets/environment/paint_filter/README.md)) |
-| `src/WorldModels.cs`, `src/ModelKit.cs`, `src/*Shape.cs` | Build the models (see [assets/README.md](../assets/README.md)) |
+| `src/world/display/WorldModels.cs`, `src/ModelKit.cs`, `src/*Shape.cs` | Build the models (see [assets/README.md](../assets/README.md)) |
 | `src/glass/display/GlassBlowingView.cs` | The glass blowing pipe, its grip and aim, and the molten glass and finished jar in motion |
 | `src/items/containers/glass_jar/display/GlassJarShape.cs` | Open glass jar meshes and translucent finish for the icon, hands, and heaps |
 | `src/actors/display/ActorRig.cs`, `src/actors/display/HumanShape.cs`, `src/actors/display/HardHatShape.cs` | The person model, its joints and the shapes of its body and hard hat (see [assets/README.md](../assets/README.md)) |
@@ -465,8 +472,9 @@ Shared rules:
 #### Network updates
 
 An update holds only what changed since the last one the guest confirmed.
-The host keeps each recent update as one JSON entry per thing, worker, wolf, trade cart and player.
-Shared entries hold the remaining state, worker jobs, gravel paths, steel pipes, stripped sand and packed crates.
+The host keeps each recent update as one JSON entry per thing, worker, wolf, trade cart, player and player's backpack.
+Shared entries hold the clock, the remaining state, worker jobs, gravel paths, steel pipes, stripped sand and packed crates.
+A guest copies each changed entry whole, so the clock and the backpacks have entries of their own: an update in which only time passes and a player walks copies two small entries.
 Entries leave out fields at their type's default and write a fresh inventory as `{}` (`UpdateJson`).
 A field whose new object starts elsewhere is marked to be always written, which `MultiplayerChecks` enforces.
 A changed entry whose field names or order changed is sent whole.
@@ -816,6 +824,13 @@ As food falls under 20% (`GameData.GrowlBelow`), and with every further 5% gone 
 
 #### Death and recovery boxes
 
+Seven metres from the Badlands mouth, `EagleEncounter` stops the player and queues them for the eagle.
+The server advances one flight at a time, including a flight whose player disconnects.
+The scream and impact travel as reliable positional sounds. Each player sees the movements from their own camera.
+The first-person camera follows the player's eyes through impact, then returns to the overhead death view.
+Only the carried player's view fades for the move to the doorstep of the nearest cabin with room, or the spawn point.
+The eagle releases the player high above the landing site. The player tumbles, braces and hits the ground with a small blood splatter. Impact starts the ordinary death countdown and leaves the backpack in a recovery box.
+
 Death moves carried items to a recovery box and respawns the player after a 30-second timer in the free cabin nearest to where they fell, or at the clearing without one.
 Recovery boxes are never automation storage and disappear once empty.
 A box made for a player in the caves rests on the cave floor there (`World.RecoveryBox`).
@@ -1139,7 +1154,7 @@ The wooden foot blocks direct light beneath a placed lantern.
 With one tenth of a full lantern's light per bug, ten bugs give 120% of torch energy.
 The green light has no part in wolf behavior.
 
-A double click takes it in hand. Work requiring the hand hangs it temporarily on the belt, still lit.
+A double click takes it in hand. An equipped lantern follows the left hand through tool swings, the same as a torch. The lantern moves to the belt for bare-handed work such as twisting rope, and when carrying a barrel or bottle.
 Hotbar slots 1–6 hang their lanterns from the belt, slot 7 from the backpack, and slots 8 and 9 from the shoulders.
 All light regardless of the selected slot when they contain firebugs. Held and worn lanterns swing about their grips.
 The same lantern shows only once if it is both bound and held in hand.
@@ -2212,6 +2227,13 @@ A passage marked as gated has six metres of crawl in its middle (`GateLength`): 
 ends and to the blocked exit, the three ways onto the outer loop, and one stretch of each long passage toward dens 3,
 4 and 5.
 
+The far mouth opens onto the Badlands (`BadlandsTerrain`).
+Its ground is surveyed once on a metre grid and drawn with the same triangles used for walking heights.
+A short cave apron overlaps the surface floor, so either direction crosses without a gap.
+The deposit blocks a body on either side until the last falling stone has settled (`Caves.ExitBlocked`).
+The exterior is a rocky steppe with green bunchgrass and scrub between layered cliffs, with distant terrain and plants
+built at load time so the view is complete from the entrance.
+
 A cave is passages of bends (`CaveMap`): each bend has a floor point, half the floor's width and a ceiling.
 A player underground has a floor height (`PlayerState.CaveFloor`) beside their place on the ground, which tells two
 passages apart where one crosses over the other.
@@ -2271,6 +2293,12 @@ The page shows only to a player who has not taken it, so their click takes the p
 after.
 A step into X1's mouth from the valley takes a player underground and a step back out brings them up (`Caves.Enter`,
 `Caves.Move`).
+Beyond the skeleton, the far exit holds a stone deposit (`CaveBlockage`) with 100 stone, using ordinary pickaxe gathering.
+Its remaining stone is shared and saved. Its final mining time is kept in `Thing.Progress`, so the exit remains
+closed for the final collapse. The upper pieces break loose as the deposit is mined. On the final blow, boulders and smaller stones roll toward the exit, back into the cave and across the passage. The walking route winds between the larger rocks.
+From outside in daylight, the valley mouth lies in the cliff's shadow. From inside, daylight reaches down the first stretch of tunnel.
+At the far exit, shafts appear one by one during the last 30 stone. Each gap admits light at a different angle and for a different distance.
+As the last rocks fall, the bright opening to the steppe comes into view and daylight lights the surrounding cavern. Both mouths go dark at night.
 What lies in the caves is a thing with a floor height too (`Thing.CaveFloor`): the finds, and the recovery box of a
 player who died there.
 
@@ -2307,9 +2335,8 @@ valley's ground, so the terrain draws the cliff and only the hole shows, with a 
 The hole starts just behind the face all along it (`cave_face`, square to the face, which leans across the way in).
 In front of it the ground is let down to the valley's level in a narrow worn way (`ValleyCaves.MouthWay`), so the
 ground runs level into the hole, and the cave's floor lies just under it across the first metre in.
-Behind the mouth an unlit black box set into the mountain, open toward the hole and pushed back behind the face
-(`WorldView.BuildCaveMouthDark`), ends every look through the hole that passes the cave's own rock, so the opening is
-dark inside and no ground or sky shows through it.
+Daylight reaches the cave floor and walls just inside the valley entrance, including when seen from outside.
+An unlit black box behind the cave rock (`WorldView.BuildCaveMouthDark`) hides distant ground and sky seen through gaps.
 The valley's camera never turns and draws in parallel lines, so the mouth is seen from one way only: only from that
 way is it free of gaps.
 The rock's shader (`cave_rock.gdshader`) lays the cave rock scan on each face along the axis it faces most, and

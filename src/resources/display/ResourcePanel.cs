@@ -20,7 +20,8 @@ public partial class ResourcePanel(PageTools tools, Thing subject) : ThingPage(t
         if (TreePlanting.NeedsWater(thing)) TreeWater();
         if (thing is not { Kind: ThingKind.Tree, TreeStage: 1 }) {
             GatherNote();
-            JobButtons();
+            if (CaveBlockage.Is(thing)) AddLabel(World.WorkersStayAbove);
+            else JobButtons();
         }
     }
 
