@@ -5,42 +5,59 @@ description: Prepare a playable copy of the user's latest Chop Chop Meow save an
 
 # My playtest
 
-Use the worktree that contains the change being tested. Keep the original save and settings untouched.
+Use the worktree that contains the change being tested. The player's own saves and settings stay untouched.
 
-## Bring the player's game over
+## 1. Choose what goes in the chest
 
-- Find the main checkout's actual game data in `.tools/xdg-data/godot/app_userdata/Chop Chop Meow/`.
-  Pick the most recently written of `autosave.json`, `settlement.json`, `settlement-2.json` and `settlement-3.json`.
-  Ignore backups, fixtures and prefixed slots. Copy its `settings.cfg` too, including the machine key that selects the saved player.
-- In the target worktree's `build/xdg-data/godot/app_userdata/Chop Chop Meow/`, give both copies the same unused
-  `my-playtest-<feature>-` prefix. Put the save in slot 1 as `<prefix>settlement.json` and the settings in
-  `<prefix>settings.cfg`. The launcher refreshes ordinary saves and settings from main, but leaves these prefixed files alone.
-- Compare the copied save's version with the target's `SaveState.Version`.
-  If they differ, use the target's save validation and the intervening changes to work out what must change.
-  Port only the copy by hand, including any changed fields, IDs or item formats. Do not just change the version number
-  without checking those differences. If the target cannot load the copy, report why instead of starting an empty game.
+Read the change, then the recipes and building costs it uses in the worktree's `src/world/model/GameTables.cs`
+(the `Recipes` and `Buildings` tables).
 
-## Stock the debug chest
+- One full stack of each direct resource: 64, or 1 for a tool, an empty bottle or any other item that does not stack.
+- One of each required tool.
+- For a complex item, follow the recipes down to raw supplies. Add enough of each ingredient, tool, fuel and consumable
+  to make one complete set of parts, counting shared ingredients and batch yields.
+  Check that the copied settlement has the stations that chain needs.
+- Finished items only when the player asks to test using them.
 
-- Use one debug chest on open ground next to the player selected by the copied settings, within reach and off a doorway or path.
-  Reuse the debug chest if this is another run of the same copy. Otherwise use a chest with a fresh thing ID.
-- In its saved inventory set `UnlimitedSlots` to true and leave `Capacity` at 0. Keep each item in its normal stack size
-  and give the layout a spare slot at the end. Leave both worker filters closed so supplies stay put.
-- Read the changed recipes, construction costs and use rules in the target build.
-  Stock one full in-game stack of each direct resource, using that item's real stack limit, and one of each required tool.
-- For a complex item, follow the recipes for its parts down to the raw supplies. Alongside the ready-made parts, include
-  enough of each underlying ingredient, tool, fuel and consumable to make one complete set of parts, counting shared
-  ingredients and batch yields. Make sure the required stations in the copied settlement are available for that chain.
-  Use the target's item state for things like live firebugs. Include finished items when the player asks to test using them.
-- Verify in the target build that the copy loads as the saved player, the debug chest is within reach, and its contents match
-  the test. Keep the prepared files in ignored game data and tell the user what to try first and what is in the chest.
+## 2. Run the script
 
-Launch from the target worktree and choose **Continue**.
+```sh
+.agents/skills/my-playtest/prepare.py <worktree> <feature> <item>=<count> ...
+```
+
+It copies the latest of the player's four slots and their settings under the prefix `my-playtest-<feature>-`, as slot
+1 in the worktree's game data. It then puts an unlimited debug chest on open ground 1.2 to 2.4 m from the player that the
+settings select. It loads the copy on a headless server of the worktree's build, and prints the result and the launch
+command.
+The counts are totals: the game lays them out in stacks of each item's real size, with a spare slot.
+`lantern=<n>` gives that many empty lanterns.
+
+The game refuses any save whose version number differs from its own. So when the versions differ, the script gives the
+copy the target's number and tries it as it is. If it loads, nothing in it needs porting.
+
+- A later run for the same feature restocks that copy's chest with the new list. Add `--fresh` to copy the latest
+  save again first.
+- The first run in a fresh worktree builds the game, which can take several minutes.
+
+## 3. If the copy does not load
+
+The script prints the server's reason.
+Only then port the copy by hand, as the
+[post-merge skill](../post-merge/SKILL.md#find-what-changed) says for a slot, but on
+`build/xdg-data/godot/app_userdata/Chop Chop Meow/my-playtest-<feature>-settlement.json` alone. Then run the script
+again without `--fresh`.
+If the target still cannot load it, report why instead of starting an empty game.
+
+Items that carry their own state, such as live firebugs or a lantern with firebugs in it, need that state written
+into the chest by hand. Give it in the same form the target build saves it in.
+
+## 4. Hand over
+
+Tell the player what to try first and what is in the chest. They launch from the worktree and choose **Continue**:
 
 ```sh
 ./build.py play -- --file-prefix my-playtest-<feature>-
 ```
 
-Replace `<feature>` with the actual name before running the command.
 Do not use `--drive` to launch this copy. Driven play erases the selected settings file at startup.
 Use the [playtest skill](../playtest/SKILL.md) for separate input-driven checks that do not need the player's settings.
