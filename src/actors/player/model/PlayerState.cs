@@ -49,6 +49,8 @@ public sealed class PlayerState {
     /// <summary>The den wolf this player has roused in the caves, or null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public CaveHunt? CaveHunt { get; set; }
     public bool TorchLit { get; set; }
+    /// <summary>The partly burned torch was put back into the backpack until it is lit again.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool TorchStowed { get; set; }
     /// <summary>Seconds left striking flint and steel before the torch catches.</summary>
     public float TorchKindling { get; set; }
     /// <summary>What the eagle is doing to this player, including their wait while it carries someone else.</summary>

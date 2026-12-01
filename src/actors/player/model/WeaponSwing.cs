@@ -16,6 +16,8 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
     public float Damage { get; } = damage;
     public float ActiveFrom => Contact - Duration * .13f;
     public float ActiveUntil => Contact + Duration * .10f;
+    /// <summary>The middle of the striking edge, in the weapon model's frame.</summary>
+    public Vector3 Edge => (edgeStart + edgeEnd) * .5f;
     public bool IsBucket => Item == Bucket.Item;
     public bool CarriesUpright { get; } = carriesUpright;
 
@@ -136,6 +138,23 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
         var frame = At(elapsed);
         var pose = new Pose(Lean: frame.Lean, Twist: frame.Twist, Hips: frame.Hips, Head: frame.Lean * .25f,
             RaiseL: 26, OutL: 24, ElbowL: 61);
+        return Grip(pose, frame);
+    }
+
+    /// <summary>The same blow shortened for a low passage. The handle stays out in front and both hands follow it.</summary>
+    public Pose BentSwing(Pose bent, float elapsed, out Basis tilt) {
+        var frame = At(elapsed);
+        var shaft = -frame.Turn.Y;
+        var down = new Vector3(shaft.X, shaft.Y * .17f, .98f + shaft.Z * .28f).Normalized();
+        var up = -down;
+        var back = (Vector3.Up + Vector3.Left * .85f).Slide(up).Normalized();
+        var turn = new Basis(up.Cross(back), up, back);
+        tilt = turn * frame.Turn.Inverse();
+        var grip = new Vector3(frame.Grip.X, .65f + (frame.Grip.Y - .9f) * .45f, frame.Grip.Z + .18f);
+        return Grip(bent, frame with { Grip = grip, Turn = turn });
+    }
+
+    private Pose Grip(Pose pose, Frame frame) {
         pose = ReachRightHand(pose, frame.Grip);
         if (secondGrip == 0) return pose;
         var left = ArmReach.InRightHand(pose, Vector3.Zero) + frame.Turn * new Vector3(0, -secondGrip, 0);

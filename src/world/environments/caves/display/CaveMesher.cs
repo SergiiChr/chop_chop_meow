@@ -19,6 +19,8 @@ internal static class CaveMesher {
     private const float Below = .8f, Above = .6f;
     /// <summary>Metres the broken top edge of the walls rises and falls.</summary>
     private const float Ragged = .35f;
+    /// <summary>Height of a wall cut low at a fork, how far it stays low and where it reaches its full height again.</summary>
+    private const float ForkRim = .42f, ForkRadius = 3, ForkEnd = 6;
     /// <summary>Metres round X1 that the rock of the cave's mouth is drawn in.</summary>
     private const float MouthRock = 4;
     /// <summary>Metres to either side of a point that the smooth rock's facing is measured over.</summary>
@@ -27,27 +29,41 @@ internal static class CaveMesher {
     /// <summary>
     /// One square's mesh: corners and the triangles between them.
     /// Each corner has what the shader decides by which rock shows: the way the smooth rock faces there, how far it is
-    /// over the broken top edge of the walls and over its passage's floor, and the height of that floor with 1 beside it
-    /// where the rock has a facing, inside the cave, or 0 outside.
+    /// over the broken top edge of the walls and over its passage's floor, and the height of that floor and its ceiling
+    /// height where the rock has a facing, inside the cave, or 0 outside.
     /// </summary>
-    public sealed record Piece(Vector2I Square, Vector3[] Corners, Vector3[] Facing, Vector2[] Over, Vector2[] Level, int[] Triangles);
+    public sealed record Piece(Vector2I Square, Vector3[] Corners, Vector3[] Facing, Vector2[] Over, Vector2[] Level, Color[] FloorWear, int[] Triangles);
 
     /// <summary>
     /// The way the smooth rock faces at a point of its surface, before it was cut into faces: toward the open side.
     /// Zero outside, round the cave's mouth, where the rock is seen from the valley and shown as any other model is.
     /// </summary>
     private static Vector3 Facing(CaveRock rock, Vector3 point, CaveBend near) {
-        if (near.HalfWidth <= 0 || (ValleyCaves.Ground(point) - ValleyCaves.Entrance).Dot(ValleyCaves.Inward) < 0) return Vector3.Zero;
+        var ground = ValleyCaves.Ground(point);
+        if (near.HalfWidth <= 0 || Outside(ground - ValleyCaves.Entrance, ValleyCaves.Inward)
+                || Outside(ground - BadlandsTerrain.Mouth, BadlandsTerrain.Inward)) return Vector3.Zero;
         // The open side is where the rock thins out fastest.
         var thins = new Vector3(
             rock.Smooth(point - Vector3.Right * Probe, out _) - rock.Smooth(point + Vector3.Right * Probe, out _),
             rock.Smooth(point - Vector3.Up * Probe, out _) - rock.Smooth(point + Vector3.Up * Probe, out _),
             rock.Smooth(point - Vector3.Back * Probe, out _) - rock.Smooth(point + Vector3.Back * Probe, out _));
         return thins.LengthSquared() > 1e-8f ? thins.Normalized() : Vector3.Zero;
+
+        static bool Outside(Vector2 offset, Vector2 inward) => offset.LengthSquared() < MouthRock * MouthRock && offset.Dot(inward) < 0;
     }
 
     /// <summary>Whether a point of the rock lies out in the valley, in front of the mountain's face.</summary>
     private static bool InValley(Vector3 point) => Terrain.FromMountains(new Vector2(point.X, point.Z)) > .05f;
+
+    /// <summary>Where three or more passages meet. The cutaway lowers the walls round each fork to show its branches.</summary>
+    public static Vector3[] Forks(CaveMap map) {
+        var exits = new int[map.Places.Length];
+        foreach (var tunnel in map.Tunnels) { exits[tunnel.From]++; exits[tunnel.To]++; }
+        var forks = new List<Vector3>();
+        for (int i = 0; i < exits.Length; i++)
+            if (exits[i] >= 3) forks.Add(map.Places[i]);
+        return forks.ToArray();
+    }
 
     /// <summary>The squares of ground that have cave under them.</summary>
     public static List<Vector2I> Squares(CaveMap map) {
@@ -68,7 +84,7 @@ internal static class CaveMesher {
     }
 
     /// <summary>The mesh of one square of ground, or null when no rock surface crosses it. Safe to run on any thread.</summary>
-    public static Piece? Build(CaveMap map, Vector2I square) {
+    public static Piece? Build(CaveMap map, Vector2I square, ReadOnlySpan<Vector3> forks) {
         float low = float.MaxValue, high = float.MinValue;
         var corner = new Vector2(square.X, square.Y) * Square;
         foreach (var tunnel in map.Tunnels)
@@ -103,6 +119,8 @@ internal static class CaveMesher {
         // The walls are drawn up to a broken edge above the passage and left open there.
         var over = new List<Vector2>();
         var level = new List<Vector2>();
+        var aboveWall = new List<bool>();
+        var floorWear = new List<Color>();
         var cornerOf = new int[(wide - 1) * (tall - 1) * (wide - 1)];
         Span<float> at = stackalloc float[8];
         for (int z = 0; z < wide - 1; z++)
@@ -141,9 +159,24 @@ internal static class CaveMesher {
                     // A mesh cannot hold a facing of no length, so whether there is one goes beside the floor's height.
                     facing.Add(faces == Vector3.Zero ? Vector3.Up : faces);
                     float wall = near.HalfWidth <= 0 ? CaveMap.OutsideHeight : Mathf.Lerp(CaveMap.WallHeight(near.Ceiling), CaveMap.OutsideHeight, near.Roof);
-                    float top = near.Floor.Y + wall + Ragged * CaveNoise.Ground(point.X * .9f, point.Z * .9f, 41);
-                    over.Add(new Vector2(point.Y - top, overFloor));
-                    level.Add(new Vector2(near.Floor.Y, faces == Vector3.Zero ? 0 : 1));
+                    float edge = near.Floor.Y + Ragged * CaveNoise.Ground(point.X * .9f, point.Z * .9f, 41);
+                    aboveWall.Add(point.Y > edge + wall);
+                    // At a fork an upright wall between two branches can cover the opening behind it.
+                    // Only the overhead view uses this cut. Keep the whole rock for its shadow and the eye-level view.
+                    float nearest = ForkEnd * ForkEnd;
+                    var foot = new Vector3(point.X, near.Floor.Y, point.Z);
+                    foreach (var fork in forks) nearest = Math.Min(nearest, foot.DistanceSquaredTo(fork));
+                    float forkHeight = Mathf.Lerp(ForkRim, wall, Mathf.SmoothStep(ForkRadius * ForkRadius, ForkEnd * ForkEnd, nearest));
+                    over.Add(new Vector2(point.Y - (edge + forkHeight), overFloor));
+                    float wear = 0;
+                    var ground = ValleyCaves.Ground(point);
+                    if (overFloor < .2f && map.Spot(ground, near.Floor.Y, out var spot)) {
+                        var tunnel = map.Tunnels[spot.Tunnel];
+                        float side = ground.DistanceTo(ValleyCaves.Ground(tunnel.At(spot.Metres)));
+                        wear = 1 - Mathf.SmoothStep(.22f, .72f, side);
+                    }
+                    floorWear.Add(new Color(wear, 0, 0));
+                    level.Add(new Vector2(near.Floor.Y, faces == Vector3.Zero ? 0 : near.Ceiling));
                 }
         if (corners.Count == 0) return null;
 
@@ -160,12 +193,12 @@ internal static class CaveMesher {
                     if (here > 0 != samples[((z + 1) * tall + y) * wide + x] > 0)
                         Quad(BoxAt(x - 1, y - 1, z), BoxAt(x, y - 1, z), BoxAt(x, y, z), BoxAt(x - 1, y, z), here > 0);
                 }
-        return triangles.Count == 0 ? null : new Piece(square, corners.ToArray(), facing.ToArray(), over.ToArray(), level.ToArray(), triangles.ToArray());
+        return triangles.Count == 0 ? null : new Piece(square, corners.ToArray(), facing.ToArray(), over.ToArray(), level.ToArray(), floorWear.ToArray(), triangles.ToArray());
 
         int BoxAt(int x, int y, int z) => cornerOf[(z * (tall - 1) + y) * (wide - 1) + x];
 
         void Quad(int a, int b, int c, int d, bool rockFirst) {
-            if (over[a].X > 0 && over[b].X > 0 && over[c].X > 0 && over[d].X > 0) return;
+            if (aboveWall[a] && aboveWall[b] && aboveWall[c] && aboveWall[d]) return;
             // Where the passage's floor runs out onto the valley's, the terrain draws the ground.
             if (InValley(corners[a]) && InValley(corners[b]) && InValley(corners[c]) && InValley(corners[d])) return;
             // Godot draws the side whose corners run clockwise.

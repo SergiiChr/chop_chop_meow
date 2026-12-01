@@ -13,6 +13,7 @@ uniform float bump_strength = 1.0;
 uniform vec3 tint : source_color = vec3(1.0);
 // The player's chest. Rock between it and the camera is left out so the player stays in sight.
 uniform vec3 viewer;
+instance uniform bool ceiling = false;
 uniform vec2 far_opening;
 uniform bool show_far_opening = false;
 uniform float viewer_clear = 1.5;
@@ -28,10 +29,11 @@ varying vec3 rock_at;
 varying vec3 rock_facing;
 // Metres over the walls' broken top edge and over the passage's floor.
 varying vec2 over;
-// The height of the passage's floor, and 1 inside the cave or 0 outside it, where the rock has no facing.
+// The height of the passage's floor and its ceiling height, or 0 outside the cave.
 varying vec2 level;
 
 void vertex() {
+    if (ceiling) VERTEX.y = 2.0 * UV2.x + UV2.y - VERTEX.y;
     rock_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     rock_facing = NORMAL;
     over = UV;
@@ -62,34 +64,40 @@ float dither(vec2 pixel) {
 void fragment() {
     vec3 eye = mat3(INV_VIEW_MATRIX) * VIEW;
     float grain = dither(FRAGCOORD.xy);
-    // The walls end at their broken top edge.
-    if (over.x > 0.0) discard;
-    // A wall seen from behind is left out down to its foot, by the way the whole rock faces and not face by face, so
-    // none of its faces is left hanging in the air. Outside the cave the rock shows its front as any model does.
-    bool inside = level.y > 0.5;
-    vec3 facing = inside ? normalize(rock_facing) : eye;
-    bool behind = inside ? dot(facing, eye) < -0.06 : !FRONT_FACING;
-    if (behind && (!inside || over.y > kerb)) discard;
-    // Cut the near wall away across the far arch as well, so its isolated facets do not hang in the opening.
-    vec2 from_exit = rock_at.xz - far_opening;
-    if (show_far_opening && eye.z > 0.1 && from_exit.y > 0.0 && from_exit.y < 3.5 && abs(from_exit.x) < 4.0 && over.y > kerb) {
-        vec2 through = vec2(from_exit.x, rock_at.y) - eye.xy * (from_exit.y / eye.z);
-        vec2 aperture = (through - vec2(0.0, 1.25)) / vec2(1.05, 1.16);
-        if (dot(aperture, aperture) < 1.0) discard;
-    }
-    // A passage on a level above the player is left out round them.
-    if (inside && viewer.y > -500.0 && level.x > viewer.y - 1.0 + level_above
-            && distance(rock_at.xz, viewer.xz) < level_clear * (0.8 + 0.2 * grain)) discard;
-
     // One normal for the whole triangle, on the open side of the rock: the side a triangle shows its front to.
     vec3 face = normalize(cross(dFdx(rock_at), dFdy(rock_at)));
-    if ((dot(face, eye) < 0.0) == FRONT_FACING) face = -face;
+    if ((dot(face, eye) < 0.0) == (FRONT_FACING != ceiling)) face = -face;
 
-    // Leave out walls in front of the player and floors that pass over their head; the floor they stand on always stays.
-    vec3 seen = (VIEW_MATRIX * vec4(viewer, 1.0)).xyz;
-    if ((face.y < 0.7 || rock_at.y > viewer.y + 0.3) && VERTEX.z > seen.z + 0.3) {
-        float away = distance(VERTEX.xy, seen.xy);
-        if (away < viewer_clear * (0.85 + 0.15 * grain)) discard;
+    bool inside = level.y > 0.5;
+    if (ceiling) {
+        if (!inside || FRONT_FACING || over.y > level.y * 0.5 + 0.1) discard;
+    } else if (PROJECTION_MATRIX[3][3] == 0.0) {
+        if (!FRONT_FACING) discard;
+    } else {
+        // The walls end at their broken top edge.
+        if (over.x > 0.0) discard;
+        // A wall seen from behind is left out down to its foot, by the way the whole rock faces and not face by face, so
+        // none of its faces is left hanging in the air. Outside the cave the rock shows its front as any model does.
+        vec3 facing = inside ? normalize(rock_facing) : eye;
+        bool behind = inside ? dot(facing, eye) < -0.06 : !FRONT_FACING;
+        if (behind && (!inside || over.y > kerb)) discard;
+        // Cut the near wall away across the far arch as well, so its isolated facets do not hang in the opening.
+        vec2 from_exit = rock_at.xz - far_opening;
+        if (show_far_opening && eye.z > 0.1 && from_exit.y > 0.0 && from_exit.y < 3.5 && abs(from_exit.x) < 4.0 && over.y > kerb) {
+            vec2 through = vec2(from_exit.x, rock_at.y) - eye.xy * (from_exit.y / eye.z);
+            vec2 aperture = (through - vec2(0.0, 1.25)) / vec2(1.05, 1.16);
+            if (dot(aperture, aperture) < 1.0) discard;
+        }
+        // A passage on a level above the player is left out round them.
+        if (inside && viewer.y > -500.0 && level.x > viewer.y - 1.0 + level_above
+                && distance(rock_at.xz, viewer.xz) < level_clear * (0.8 + 0.2 * grain)) discard;
+
+        // Leave out walls in front of the player and floors that pass over their head; the floor they stand on always stays.
+        vec3 seen = (VIEW_MATRIX * vec4(viewer, 1.0)).xyz;
+        if ((face.y < 0.7 || rock_at.y > viewer.y + 0.3) && VERTEX.z > seen.z + 0.3) {
+            float away = distance(VERTEX.xy, seen.xy);
+            if (away < viewer_clear * (0.85 + 0.15 * grain)) discard;
+        }
     }
 
     vec3 weight = abs(face);
@@ -116,7 +124,12 @@ void fragment() {
     vec3 color = mix(texture(rock_albedo, uv).rgb, texture(rock_albedo, wide_uv).rgb, patches);
     // Cracks are a little darker, as light does not reach into them.
     ALBEDO = color * tint * mix(0.62, 1.0, smoothstep(0.1, 0.6, height));
-    NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(face + bump * bump_strength));
+    // A passage floor catches the lantern across its broad surface. Its worn rock is smoother and paler
+    // than the broken faces at the foot of the walls.
+    float floor_finish = inside && !ceiling ? COLOR.r * (1.0 - smoothstep(0.04, 0.2, over.y)) * smoothstep(0.55, 0.9, face.y) : 0.0;
+    vec3 worn = color * vec3(1.6, 1.45, 1.3) + vec3(0.18, 0.15, 0.1) * (0.5 + height);
+    ALBEDO = mix(ALBEDO, worn * tint, floor_finish);
+    NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(face + bump * bump_strength * mix(1.0, 0.2, floor_finish)));
     ROUGHNESS = 0.93;
     SPECULAR = 0.25;
 }

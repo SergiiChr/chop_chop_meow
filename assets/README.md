@@ -53,7 +53,8 @@ Models are assembled from code-built or baked Godot meshes.
   Loose bones have curved shafts and distinct joint ends, and rest across one another.
 - `src/world/environments/caves/model/CaveRock.cs`, `src/world/environments/caves/display/CaveMesher.cs` — the caves' rock, meshed from the passages' shape in flat
   faces while the game loads: floors, walls and the rock just inside X1.
-  `assets/environment/cave/cave_rock.gdshader` lays the cave rock scan on every face, floors too, with its bumps and parallax.
+  `assets/environment/cave/cave_rock.gdshader` lays the cave rock scan on every face, with a smoother, paler strip
+  where the passage floor is worn. At a fork the overhead view cuts the walls down to reveal each branch.
 - `src/world/environments/caves/display/CaveBlockageProp.cs` — separate stones across the far exit, falling from the upper face as mined,
   with rounded, uneven boulders and smaller stones that roll on their own faces. They use the same scan as surface stone.
 - `assets/environment/cave/sunshaft.gdshader` softens the beams through the gaps in the far cave deposit.
