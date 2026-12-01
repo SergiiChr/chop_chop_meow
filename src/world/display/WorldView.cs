@@ -2635,14 +2635,14 @@ public partial class WorldView : Node3D {
         if (AnimationReview) { PaintReview(); return; }
         foreach (var kind in World.StationKinds)
             foreach (var t in World.ThingsOf(kind)) {
-                if (!t.Processing || !InSight(t) || BehindCamera(t.Pos) || !World.Data.Recipes.TryGetValue(t.Recipe, out var r)) continue;
+                if (!t.Processing || !InSight(t) || BehindCamera(t.Pos, t.CaveFloor ?? 0) || !World.Data.Recipes.TryGetValue(t.Recipe, out var r)) continue;
                 var p = Screen(t.Pos, t.CaveFloor ?? 0);
                 overlay.DrawRect(new Rect2(p + new Vector2(-28, 10), new Vector2(56, 5)), BarTrack);
                 overlay.DrawRect(new Rect2(p + new Vector2(-28, 10), new Vector2(56 * Math.Min(1, t.Progress / r.Seconds), 5)), BarFill);
             }
         // Forge heat under each reinforced furnace, with ticks marking what the selected recipe needs.
         foreach (var t in World.ThingsOf(ThingKind.Reinforced)) {
-            if (!InSight(t) || BehindCamera(t.Pos)) continue;
+            if (!InSight(t) || BehindCamera(t.Pos, t.CaveFloor ?? 0)) continue;
             var p = Screen(t.Pos, t.CaveFloor ?? 0) + new Vector2(-28, 18);
             bool glass = GlassBlowing.IsRecipe(t);
             float min = glass ? GlassBlowing.MinHeat : World.SteelHeat;
@@ -2667,7 +2667,7 @@ public partial class WorldView : Node3D {
                 : hovered is { Kind: ThingKind.Pier, PierStage: PierStage.Open } ? PierSite.ToWorld(hovered, PierSite.Shed)
                 : World.Diary.At(hovered);
             if (hovered is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) top = .3f;
-            Tag(Screen(at, top + .2f) - new Vector2(0, 8), hovered.Kind == ThingKind.Water ? "Collect water" : World.Data.Name(hovered.Kind));
+            Tag(Screen(at, (hovered.CaveFloor ?? 0) + top + .2f) - new Vector2(0, 8), hovered.Kind == ThingKind.Water ? "Collect water" : World.Data.Name(hovered.Kind));
         }
         foreach (var w in World.Workers) {
             if (!World.Sees(w) || w.Id != HoverWorker && w.Id != Selection.Worker) continue;
