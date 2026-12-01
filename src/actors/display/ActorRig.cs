@@ -352,7 +352,8 @@ public sealed class ActorRig {
     internal Vector3 HandPad(bool left) => FromForearm(left, new Vector3(0, -build.Forearm - HandPadReach, Palm));
 
     /// <summary>Places the ankle and shoe from the rig's root, keeping the knee forward as a foot steps over a lip.</summary>
-    internal void PlaceBoot(bool left, Vector3 ankle, Basis boot, bool stepOver = false) {
+    internal void PlaceBoot(bool left, Vector3 ankle, Basis boot, bool stepOver = false,
+        Vector3? bendToward = null, LegLip? lip = null) {
         var hip = left ? legL : legR;
         var knee = left ? kneeL : kneeR;
         var skin = left ? footL : footR;
@@ -363,9 +364,14 @@ public sealed class ActorRig {
         // The knee lies on the circle where the two leg segments meet.
         float along = (thigh * thigh - shin * shin + reach * reach) / (2 * reach);
         // In a high step the heel can rise above the hip. Keep the ordinary knee hinge even there.
-        var forward = stepOver ? line.Cross(Vector3.Right) : Vector3.Back.Slide(line);
+        var forward = bendToward is Vector3 bend ? bend.Slide(line) : stepOver ? line.Cross(Vector3.Right) : Vector3.Back.Slide(line);
         if (forward.LengthSquared() < .0001f) forward = Vector3.Up.Slide(line);
-        var toKnee = line * along + forward.Normalized() * MathF.Sqrt(Math.Max(0, thigh * thigh - along * along));
+        forward = forward.Normalized();
+        var middle = line * along;
+        float radius = MathF.Sqrt(Math.Max(0, thigh * thigh - along * along));
+        var toKnee = middle + forward * radius;
+        if (lip is LegLip edge)
+            toKnee = ClearKnee(edge, hips.Transform * hip.Position, line, reach, middle, forward, radius);
         var upper = -toKnee.Normalized();
         var lower = (toKnee - line * reach).Normalized();
         var hinge = upper.Cross(lower).Normalized();
@@ -375,6 +381,54 @@ public sealed class ActorRig {
         knee.Basis = thighBasis.Transposed() * shinBasis;
         skin.SetBonePoseRotation(1, knee.Quaternion);
         skin.SetBonePoseRotation(2, (shinBasis.Transposed() * boot).GetRotationQuaternion());
+    }
+
+    /// <summary>The edge's uphill direction and face and floor positions, in the rig's frame.</summary>
+    internal readonly record struct LegLip(Vector3 Uphill, float Face, float Top, float Bottom);
+
+    private static Vector3 ClearKnee(LegLip lip, Vector3 hip, Vector3 line, float reach, Vector3 middle, Vector3 forward, float radius) {
+        var preferred = middle + forward * radius;
+        var ankle = hip + line * reach;
+        if (Clears(preferred)) return preferred;
+
+        // Keep the foot in its plant. Turn the knee around the hip-to-ankle line just enough to clear the face.
+        var across = line.Cross(forward);
+        for (int step = 1; step <= 12; step++) {
+            float angle = step * (Mathf.Pi / 12);
+            var near = forward * Mathf.Cos(angle);
+            var side = across * Mathf.Sin(angle);
+            var one = middle + (near + side) * radius;
+            if (Clears(one)) return one;
+            var other = middle + (near - side) * radius;
+            if (Clears(other)) return other;
+        }
+        return preferred;
+
+        bool Clears(Vector3 knee) => Clear(hip, hip + knee, .025f) && Clear(hip + knee, ankle, .015f);
+
+        bool Clear(Vector3 a, Vector3 b, float margin) {
+            float x = a.Dot(lip.Uphill) - lip.Face + margin, y = b.Dot(lip.Uphill) - lip.Face + margin;
+            if (x < 0 && y < 0) return true;
+            float height = x < 0 ? b.Y : y < 0 ? a.Y : Mathf.Min(a.Y, b.Y);
+            if (x * y < 0) height = Mathf.Min(height, Mathf.Lerp(a.Y, b.Y, x / (x - y)));
+            return height >= lip.Top + margin;
+        }
+    }
+
+    /// <summary>Turns the tucked body from a shoulder toward the opposite hip, keeping the head out of the ground.</summary>
+    internal void RollAboutHips(float progress, bool leadLeft) {
+        float side = leadLeft ? BodySide.Left : BodySide.Right;
+        var across = new Vector3(1, 0, side * -.44f).Normalized();
+        hips.Basis = new Basis(across, Mathf.Tau * progress);
+        var trunk = hips.Transform * torso.Transform * chest.Transform;
+        var headAt = trunk * (head.Transform * new Vector3(0, .13f, 0));
+        var back = trunk * new Vector3(.12f * side, .42f, -.085f);
+        var leftSole = BootSole(true);
+        var rightSole = BootSole(false);
+        float sole = Mathf.Min(Mathf.Min(leftSole.Toe.Y, leftSole.Heel.Y), Mathf.Min(rightSole.Toe.Y, rightSole.Heel.Y));
+        float reach = Mathf.Min(sole, Mathf.Min(HandPad(true).Y, HandPad(false).Y) - .012f);
+        float lowest = Mathf.Min(Mathf.Min(headAt.Y - .155f, back.Y - .08f), reach);
+        if (lowest < 0) hips.Position += Vector3.Up * -lowest;
     }
 
     /// <summary>Where the knee joint sits in the rig's root frame.</summary>
@@ -692,6 +746,7 @@ public sealed class ActorRig {
     public string? ToolShown { get; private set; }
 
     public void Show(Pose pose, string? tool, bool carrying, bool onRock = false, bool lit = false) {
+        if (hips.Basis != Basis.Identity) hips.Basis = Basis.Identity;
         torso.RotationDegrees = new Vector3(pose.Lean, pose.Twist, pose.Sway);
         // The head stays nearer upright than the body under it.
         head.RotationDegrees = new Vector3(pose.Head - pose.Lean * .4f, -pose.Twist * .5f, -pose.Sway * .6f);
@@ -838,11 +893,9 @@ public sealed class ActorRig {
         var vessel = isBucket ? bucket : bottle;
         var identity = Transform3D.Identity;
         (pose, float r) = ArmReach.Reaching(pose, right, identity, elbowToward: new Vector3(-1, -1, -.3f));
-        float l = 0;
+        float l = pose.ArmRollL;
         if (left is Vector3 support) (pose, l) = ArmReach.Reaching(pose, support, identity, left: true, elbowToward: new Vector3(1, -1, -.3f));
-        Show(pose, null, false, lit: lit);
-        RollArm(false, r);
-        RollArm(true, l);
+        Show(pose with { ArmRollR = r, ArmRollL = l }, null, false, lit: lit);
         if (vessel == null) return Vector3.Zero;
         // When the arm is nearly straight, keep the vessel attached to the hand at its actual reach.
         var correction = Fist(false) - right;

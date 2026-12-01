@@ -232,7 +232,8 @@ public partial class WorldView : Node3D {
         if (state.Surface.Ready) return;
         var p = rig.Root.Position;
         var at = new Vector2(p.X, p.Z);
-        if (World.Piers.Height(at) is float height) rig.Root.Position = p with { Y = p.Y + Terrain.BedDepth(at) + height };
+        if (World.WalkingSurfaces.HeightAt(at, out _) is float height)
+            rig.Root.Position = p with { Y = p.Y - StandsAt(at).Y + height };
     }
 
     public override void _Ready() {
@@ -994,7 +995,8 @@ public partial class WorldView : Node3D {
                 }
                 Pose(entry.Rig, state, Grade(ActorAnimation.Tool(work), slotted ?? worker.Tool, assignment?.Tools),
                     surface: World, dt: dt, barrel: work == ActorAction.Carry && Barrel.In(worker.Bag) != null,
-                    vessel: work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry ? vessel : null, filled: filled);
+                    vessel: work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry ? vessel : null, filled: filled,
+                    motion: World.Remote ? null : worker.SurfaceCrossing, report: World.ReportedCrossings.GetValueOrDefault(-worker.Id));
                 if (slotted != null) swung.Add(assignment!.Id);
             }
             PlaceSpecialPose(entry.Rig, state);
@@ -1068,7 +1070,7 @@ public partial class WorldView : Node3D {
 
     /// <summary>The flame of a torch in hand, fanned by a swing, and the sparks of each strike while it is being lit.</summary>
     private void Torch(ActorRig rig, ActorState state, bool lit, float flare, Vector2? at) {
-        rig.LightTorch(lit, Elapsed, flare, night);
+        rig.LightTorch(lit && !state.Surface.StowsProps, Elapsed, flare, night);
         // Each strike of steel on flint throws a few sparks onto the torch head.
         if (state.Action == ActorAction.Kindle && (state.Struck(.1875f) || state.Struck(.4375f) || state.Struck(.6875f) || state.Struck(.9375f))) {
             Burst(rig.Flame.GlobalPosition, Sparks, 7, 2.2f, .3f, 6, .022f);
@@ -1182,21 +1184,23 @@ public partial class WorldView : Node3D {
         if (!walking || worldReplaced) state.Surface = default;
         if (!sleeping) {
             var standing = downed > 0 ? state.Pose : StandingPose(rig, state, walking ? World : null, dt,
-                keepFacing: FirstPerson && state == player, underground: who.CaveFloor.HasValue);
+                keepFacing: FirstPerson && state == player, underground: who.CaveFloor.HasValue,
+                motion: who == World.Me ? who.SurfaceCrossing : null, report: World.ReportedCrossings.GetValueOrDefault(who.Id));
             var pose = tugs.PulledArms(standing, who, ref pull, dt);
             bool torch = who.Torch > 0 && who.RespawnIn <= 0 && (who.TorchLit || who.TorchKindling > 0 || equipped == null);
             if (downed > 0) FallBackView.FallBack(rig, state, pose, downed, torch, who.RespawnIn > 0 ? null : HoldingOff(who.Id));
             else {
                 string? vessel = Carries(state) && Water.IsBottle(who.Selected) && who.Backpack[who.Selected] > 0 ? Vessels.LookOf(World.Data, who.Backpack, who.Selected) : null;
                 bool barrel = HugsBarrel(state.Action, who.Backpack);
-                holdLantern = equipped != null && who.Health > 0 && who.Sheltered == 0 && !torch && !barrel && vessel == null
+                holdLantern = !state.Surface.StowsProps && equipped != null && who.Health > 0 && who.Sheltered == 0 && !torch && !barrel && vessel == null
                     && door == null && pull.PullL <= 0 && (Carries(state) || UsesTool(state.Action, who, tool));
                 if (holdLantern && state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run)
                     pose = pose with { RaiseL = 30, OutL = 18, ElbowL = 60 };
                 // Under a low ceiling the figure bends or crawls, and nothing is carried in a hand that is on the floor.
                 float flinch = 1 - Mathf.SmoothStep(.035f, .29f, who.CaveBurnAge);
                 if (gait.Low) pose = gait.Pose(pose, torch, holdLantern, flinch, CaveDenView.Punch(who.CaveHunt));
-                ShowStanding(rig, state, pose, gait.Crawl > .5f ? null : tool, torch, door, dt, barrel, vessel);
+                ShowStanding(rig, state, pose, gait.Crawl > .5f ? null : tool, torch, door, dt, barrel, vessel,
+                    leftHeld: holdLantern || pull.PullL > 0, rightHeld: pull.PullR > 0);
                 gait.Finish(rig, torch, flinch, CaveDenView.Kick(who.CaveHunt), CaveDenView.Punch(who.CaveHunt));
             }
         }
@@ -1213,38 +1217,49 @@ public partial class WorldView : Node3D {
     }
 
     private static void Pose(ActorRig rig, ActorState state, string? tool, bool torch = false, DoorShown? door = null,
-        float dt = 0, bool barrel = false, string? vessel = null, bool filled = false, World? surface = null) =>
-        ShowStanding(rig, state, StandingPose(rig, state, surface, dt), tool, torch, door, dt, barrel, vessel, filled);
+        float dt = 0, bool barrel = false, string? vessel = null, bool filled = false, World? surface = null,
+        CrossingMotion? motion = null, CrossingRange report = default) =>
+        ShowStanding(rig, state, StandingPose(rig, state, surface, dt, motion: motion, report: report),
+            tool, torch, door, dt, barrel, vessel, filled);
 
     /// <summary>Places the upright rig so the pose can aim at the actor's mark in its own frame.</summary>
-    private static Pose StandingPose(ActorRig rig, ActorState state, World? surface, float dt, bool keepFacing = false, bool underground = false) {
+    private static Pose StandingPose(ActorRig rig, ActorState state, World? surface, float dt, bool keepFacing = false,
+        bool underground = false, CrossingMotion? motion = null, CrossingRange report = default) {
         var pose = state.Pose;
         if (underground) rig.Root.Position = To3(state.Position, state.Ground);
         else if (surface == null) rig.Root.Position = StandsAt(state.Position, state.Ground);
         else {
-            pose = state.Surface.Stand(surface, pose, state.Position, state.Yaw, dt, keepFacing);
+            pose = state.Surface.Stand(surface, pose, state.Position, state.Yaw, dt, keepFacing, motion, report);
             rig.Root.Position = To3(state.Position + state.Surface.Offset, state.Surface.Height);
         }
         // The body leans about its feet into a turn, and the head looks ahead of it.
-        rig.Root.Rotation = new Vector3(0, surface == null ? state.Yaw : state.Surface.Yaw, state.Turning.Bank);
+        rig.Root.Rotation = new Vector3(0, surface == null ? state.Yaw : state.Surface.Yaw,
+            state.Surface.Crossing ? 0 : state.Turning.Bank);
         state.MarkInRig = state.Mark is Vector3 mark ? rig.Root.Transform.AffineInverse() * mark : null;
         return pose;
     }
 
     /// <summary>Draws the actor in its standing pose, settling its feet onto the steps while at a cabin door.</summary>
     private static void ShowStanding(ActorRig rig, ActorState state, Pose pose, string? tool, bool torch,
-        DoorShown? door, float dt, bool barrel, string? vessel, bool filled = false) {
+        DoorShown? door, float dt, bool barrel, string? vessel, bool filled = false,
+        bool leftHeld = false, bool rightHeld = false) {
         Vector3? jamb = null;
         if (door is DoorShown at) {
             (pose, jamb) = DoorwayView.StandAt(pose, state, at, state.OnSteps ? dt : StairSteps.Settle);
             rig.Root.Position += Vector3.Up * state.Lift;
             state.OnSteps = true;
         } else { state.Lift = 0; state.LiftSpeed = 0; state.OnSteps = false; }
-        state.HipHeight = pose.HipHeight;
+        if (state.Surface.StowsProps) { tool = vessel = null; torch = barrel = false; } else if (state.Surface.UsesOneHand) {
+            barrel = false;
+            if (leftHeld || torch) tool = vessel = null;
+        }
         if (tool != null && Carries(state)) pose = state.Surface.CarryTool(pose);
         // Between actions the torch arm stays raised with the forearm level, which is the angle the flame is built for.
         if (torch && state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run) pose = pose with { RaiseL = 30, OutL = 4, ElbowL = 60 };
-        if (WeaponSwing.Of(state.Action) is WeaponSwing weapon) {
+        if (!barrel)
+            pose = state.Surface.Brace(pose, rig.Root.Transform, leftFree: !leftHeld && !torch, rightFree: !rightHeld && tool == null && vessel == null);
+        state.HipHeight = pose.HipHeight;
+        if (!state.Surface.Crossing && WeaponSwing.Of(state.Action) is WeaponSwing weapon) {
             if (weapon.CarriesUpright && state.Blend < 1) pose = weapon.FollowGrip(pose, state.Time);
             rig.Show(pose, null, false, lit: torch);
             rig.ShowWeapon(weapon, state.Time);
@@ -1253,7 +1268,7 @@ public partial class WorldView : Node3D {
         else if (tool != null && Carries(state) && WeaponSwing.ForItem(tool) is { CarriesUpright: true } ready) {
             rig.Show(ready.FollowGrip(pose, 0), null, false, lit: torch);
             rig.ShowWeapon(ready, 0);
-        } else rig.Show(pose, tool, state.Action == ActorAction.Carry, state.Action == ActorAction.Perch, torch);
+        } else rig.Show(pose, tool, state.Action == ActorAction.Carry && !state.Surface.StowsProps, state.Action == ActorAction.Perch, torch);
         state.Surface.PlaceBoots(rig);
         if (state.From == ActorAction.PumpWater && state.Action == ActorAction.Idle && state.Blend < 1 && !barrel && vessel == null)
             rig.ReleasePumpHandle(pose, 1 - Ease(state.Blend));

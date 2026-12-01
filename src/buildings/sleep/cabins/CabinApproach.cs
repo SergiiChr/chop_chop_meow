@@ -60,7 +60,7 @@ internal sealed class CabinApproach(World world) {
         if (distance <= 0) return;
         var position = world.Player.MoveToward(route[next], distance);
         if (world.CanStand(position)) {
-            world.MovePlayer(position - world.Player, seconds);
+            world.MovePlayer(position - world.Player, seconds, route[next]);
             retriedBlockedStep = false;
         } else if (retriedBlockedStep) NoPath();
         else {

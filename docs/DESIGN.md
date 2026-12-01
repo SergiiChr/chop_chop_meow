@@ -254,7 +254,7 @@ UI and input:
 | `src/actors/enemies/wolf/DoorTug.cs` | A wolf tugging a player back out of a cabin's doorway, letting go and handing a badly hurt one to the takedown |
 | `src/actors/enemies/wolf/WolfBodies.cs` | How wolves at a player keep their distance: closing in only to biting reach, and stepping aside from another wolf's body |
 | `src/buildings/sleep/cabins/model/Doorway.cs` | `Doorway`, what a player is doing at a cabin's door |
-| `src/actors/HighStep.cs` | Locates a tall lip between two walkable surfaces and controls how quickly a player or worker crosses it |
+| `src/actors/SurfaceLip.cs`, `src/actors/SurfaceCrossing.cs`, `src/actors/CrossingMotion.cs`, `src/actors/model/SurfaceCrossingTier.cs` | Find ledges, choose a crossing by the signed height change and carry walkers across |
 | `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
 | `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, walkable steppe and matching ground heights |
@@ -342,8 +342,9 @@ Rendering and sound:
 | `src/actors/enemies/wolf/display/WolfModel.cs`, `src/actors/enemies/wolf/display/WolfShape.cs` | Builds the wolf and poses it: its gaits, leap, howl, tug, recoil and fall |
 | `src/actors/enemies/wolf/display/WolfCounterPoses.cs` | Poses the wolf's sideways hop, sliding paws and forepaw landing |
 | `src/actors/display/Turning.cs` | How an actor's head, then body, turn toward where it heads, with inertia |
+| `src/world/model/WalkingSurfaces.cs` | Combines the walking heights provided by world objects with walkable tops or floors |
 | `src/actors/display/SurfaceStep.cs` | Samples the walkable height under each boot on slopes, steps and stairs |
-| `src/actors/display/HighStepPose.cs` | Places both boots across a high edge and transfers the walker's weight between them |
+| `src/actors/display/SurfaceCrossingPose.cs` | Times the weight shifts and places hands and boots across a ledge |
 | `src/actors/display/ActorState.cs` | How a player or worker is drawn: where, facing which way, doing what, and at which doorway stage |
 | `src/actors/display/ArmReach.cs` | Putting a hand on a point: the arm's joint angles for it, and a pose with the arm moved there |
 | `src/actors/display/StrikePoints.cs` | Where a blow lands its tool on what is worked: a trunk's side, a rock, a mine's rock face, a work top or a stump's foot |
@@ -571,6 +572,33 @@ A half turn swings round the way the body already turns, or the way the head loo
 
 Away from hunting wolves, the window moves its own player through `Momentum`: a key for about the opposite way brakes the run to a stop over `Momentum.BrakeSeconds`, stands `Momentum.TurnSeconds` to turn round and builds back up to full pace over `Momentum.StartSeconds`; any other change of keys turns at once, and letting go stops at once.
 While it brakes, `PlayerState.Braking` is set and carried to other machines, and the view shows the `Brake` lunge: front heel planted ahead, the weight sunk onto the bent back leg, leaning back with the arms forward.
+
+#### Surface crossings
+
+A building with a walkable top or floor registers an `IWalkingSurface` with `World.WalkingSurfaces`.
+It reports its absolute height at points it covers and a nearby flag within two metres for edge probes.
+`World.WalkingHeight` uses the highest reported surface where providers overlap, before falling back to terrain.
+A provider can put the walking floor below the surrounding ground.
+Where it names the object that owns the surface, that object's solid footprint no longer blocks the walker.
+Unrelated objects still block both direct movement and searched routes.
+The Pier reports its deck and each tread through the same query.
+
+`SurfaceLip` brackets a sharp height change and samples across it to find the direction the face points.
+Continuous slopes and grouped stair treads stay in the normal walking gait.
+`SurfaceCrossing` chooses a move from the signed height change and checks for room to carry it out.
+`CrossingMotion` advances the player or worker from approach to exit, including when movement input ends during the crossing.
+The server sends the crossing's exact start and end while it is active.
+Other machines use that range and the shared height query to fit the pose to the walker's streamed position.
+
+`SurfaceCrossingPose` keys the body separately from the contact points, so a supporting boot or hand can stay on the
+surface while the body moves.
+The two-handed moves stow held items in the drawing without changing the load or the selected slot.
+
+Motion references include [stair motion capture](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0239148),
+[one- and two-hand step demonstrations](https://www.youtube.com/watch?v=8LR6aA2JzsY),
+[a side climb with two hands](https://www.uipmworld.org/sites/default/files/uipm_obstacle_training_tips_1.0_1.pdf#page=10),
+[a climb-up photo sequence](https://motricidadehumana.org/wp-content/uploads/2015/08/parkour-techniques-and-movements.pdf#page=21),
+and [landing and roll motion capture](https://pmc.ncbi.nlm.nih.gov/articles/PMC7126243/#F3).
 
 Digging (`ActorAction.Dig`) holds the shovel in both hands: the right on top of the handle and the left `ActorAnimation.ShovelGrip` down the shaft.
 `ActorAnimation.DigKeys` give where the blade's tip is and how the shaft leans at each moment: driven into the ground ahead, leant on, levered up and thrown aside to the left.

@@ -77,6 +77,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
         if (Launch.Has("--brickwork")) { BrickworkReview(); return; }
         if (Launch.Value("--pier") is string pier) { PierReview(pier); return; }
+        if (Launch.Has("--surface-crossing")) { SurfaceCrossingScene(); return; }
         if (Launch.Value("--straw-bed") is string bedPose) { StrawBedScene(bedPose); return; }
         if (Launch.Value("--cave-play") is string caveStart) { CavePlay(caveStart); return; }
         if (Launch.Has("--cave-remains")) { CaveRemainsReview(); return; }
@@ -228,6 +229,23 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         ui.Visible = false;
     }
 
+    /// <summary>Shows a crossing with a signed height in metres and an optional angle to the lip.</summary>
+    private void SurfaceCrossingScene() {
+        float change = Launch.Number("--surface-crossing", .67f);
+        var at = Terrain.Spawn + new Vector2(5, 3);
+        world.S.Things.RemoveAll(t => t.Pos.DistanceTo(at) < 18);
+        world.S.Workers.Clear(); world.S.Wolves.Clear();
+        world.S.Time = world.Data.DaySeconds * .2f;
+        var review = new SurfaceCrossingReview();
+        review.SetUp(world, at, change, Launch.Number("--surface-angle", 0), !Launch.Has("--surface-manual"));
+        view.AddChild(review);
+        view.Zoom = Launch.Number("--zoom", 3.4f);
+        view.ReviewCameraLift = Mathf.Abs(change) * .45f;
+        AimAt(at);
+        panel.Close();
+        if (Launch.Has("--hide-ui")) ui.Visible = false;
+    }
+
     /// <summary>Stages the pier, its active dry dock or a rower off the shore for close review.</summary>
     private void PierReview(string scene) {
         if (scene == "island-sand") { IslandSandReview(); return; }
@@ -258,9 +276,14 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             AimAt(edge);
             bool firstPerson = Launch.Has("--pier-first-person");
             if (firstPerson) { view.FirstPersonPreview = true; view.Face(direction); }
-            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = firstPerson || !up ? Key.W : Key.S, Pressed = true });
-            if (diagonal && !firstPerson)
-                Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = up ? Key.A : Key.D, Pressed = true });
+            if (!stairs) {
+                if (!Launch.Has("--surface-manual"))
+                    view.AddChild(new SurfaceCrossingWalk { World = world, Edge = edge, Direction = direction });
+            } else {
+                Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = firstPerson || !up ? Key.W : Key.S, Pressed = true });
+                if (diagonal && !firstPerson)
+                    Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = up ? Key.A : Key.D, Pressed = true });
+            }
         } else if (scene is "keel" or "planking" or "launch") {
             pier.BoatBerth = 1;
             pier.BoatStage = scene switch { "keel" => BoatStage.Keel, "planking" => BoatStage.Planking, _ => BoatStage.Launch };

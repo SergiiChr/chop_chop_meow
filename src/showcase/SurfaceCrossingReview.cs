@@ -1,0 +1,42 @@
+using Godot;
+
+namespace ChopChopMeow;
+
+/// <summary>A repeatable walk across a timber lip of any height under the game's standing and movement rules.</summary>
+internal sealed partial class SurfaceCrossingReview : Node3D, IWalkingSurface {
+    private const float HalfWidth = 3.6f, Length = 4.5f, Approach = 1.65f;
+    private static readonly Vector2 Inward = PlayerControl.KeyDirection(0, -1);
+    private static readonly Vector2 Across = Inward.Orthogonal();
+    private Vector2 edge;
+    private float top;
+
+    internal void SetUp(World world, Vector2 edgePoint, float change, float angle, bool walk) {
+        edge = edgePoint;
+        top = Mathf.Abs(change);
+        var direction = (change > 0 ? Inward : -Inward).Rotated(Mathf.DegToRad(angle));
+        world.WalkingSurfaces.Add(this);
+        world.Player = edge - direction * Approach;
+        if (walk) AddChild(new SurfaceCrossingWalk { World = world, Edge = edge, Direction = direction });
+
+        Position = WorldView.To3(edge, 0);
+        Rotation = Vector3.Up * ActorAnimation.Yaw(Inward, 0);
+        const float cap = .045f, seam = .003f;
+        ModelKit.Box(this, new Vector3(2 * HalfWidth, top - cap + .08f, Length),
+            new Vector3(0, (top - cap - .08f) / 2, Length / 2), ModelKit.Stone("77746a"));
+        var planks = new[] { ModelKit.Wood("a77a50"), ModelKit.Wood("b4865b"), ModelKit.Wood("a27950") };
+        const int rows = 18;
+        float width = Length / rows;
+        for (int i = 0; i < rows; i++)
+            ModelKit.Box(this, new Vector3(2 * HalfWidth, cap, width - seam), new Vector3(0, top - cap / 2, width * (i + .5f)),
+                planks[i % planks.Length]);
+    }
+
+    float? IWalkingSurface.HeightAt(Vector2 at, out bool nearby) {
+        var offset = at - edge;
+        float across = Mathf.Abs(offset.Dot(Across)), inward = offset.Dot(Inward);
+        const float reach = 2.1f;
+        nearby = across <= HalfWidth + reach && inward >= -reach && inward <= Length + reach;
+        return across <= HalfWidth && inward >= 0 && inward <= Length ? top : null;
+    }
+
+}

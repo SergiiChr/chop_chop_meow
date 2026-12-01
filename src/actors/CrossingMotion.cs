@@ -1,0 +1,55 @@
+using Godot;
+
+namespace ChopChopMeow;
+
+/// <summary>Finishes a crossing once the walker commits, even if the original movement input stops.</summary>
+internal struct CrossingMotion {
+    internal SurfaceCrossing? Crossing { get; private set; }
+    internal float Phase { get; private set; }
+    internal bool Blocked { get; private set; }
+
+    internal Vector2 Advance(World world, Vector2 from, Vector2 to, float seconds, Vector2? goal = null) {
+        Blocked = false;
+        if (seconds <= 0) return to;
+        if (Crossing is SurfaceCrossing active) {
+            if (from.DistanceSquaredTo(active.Start.Lerp(active.End, Phase)) < .01f &&
+                active.StillSupported(world) && Continue(world, active, seconds, out var next)) return next;
+            this = default;
+        }
+        var delta = to - from;
+        if (delta == Vector2.Zero) return to;
+        world.WalkingHeight(from, out bool nearSteps);
+        if (!nearSteps) return to;
+
+        float distance = delta.Length();
+        var way = delta / distance;
+        if (!SurfaceLip.TryFind(world, from, way, 0, SurfaceCrossing.ApproachReach + distance, out var lip)) return to;
+        if (goal is Vector2 destination && (destination - lip.Edge).Dot(way) <= 0) return to;
+        var plan = SurfaceCrossing.Plan(world, lip, way);
+        float lead = (plan.Start - from).Dot(way);
+        if (lead >= distance) return to;
+        if (lead < 0) plan = plan with { Start = from };
+        if (!plan.Reachable(world)) {
+            // A short step can still be walked on a narrow tread. Larger moves need room for a complete crossing.
+            if (plan.Tier is SurfaceCrossingTier.StepUp or SurfaceCrossingTier.StepDown) return to;
+            float before = (lip.Edge - from).Dot(way) - .015f;
+            Blocked = before <= .002f;
+            return before < distance ? from + way * (Blocked ? 0 : before) : to;
+        }
+
+        Crossing = plan;
+        Phase = 0;
+        float time = seconds * (1 - Mathf.Max(0, lead) / distance);
+        if (Continue(world, plan, time, out var at)) return at;
+        this = default;
+        return to;
+    }
+
+    private bool Continue(World world, SurfaceCrossing crossing, float seconds, out Vector2 next) {
+        Phase = Mathf.Min(1, Phase + seconds / crossing.Seconds);
+        next = crossing.Start.Lerp(crossing.End, Phase);
+        if (!world.CanStand(next)) return false;
+        if (Phase >= 1) this = default;
+        return true;
+    }
+}

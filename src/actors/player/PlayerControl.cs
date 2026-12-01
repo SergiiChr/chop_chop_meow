@@ -156,6 +156,7 @@ public sealed class PlayerControl {
             view.Gathering = false; view.GatheringTarget = null;
             return;
         }
+        if (world.Me.SurfaceCrossing.Crossing != null) { Walk(Vector2.Zero, false, dt); return; }
         bool right = Input.IsMouseButtonPressed(MouseButton.Right);
         var direction = cabinApproach.Active ? cabinApproach.Direction()
             : interactionApproach.Direction(world.Door == Doorway.None ? HeldDirection() : Vector2.Zero, panel.Selection.Thing);
@@ -335,7 +336,8 @@ public sealed class PlayerControl {
         if (step != Vector2.Zero) walked = step.Normalized();
         world.Me.Braking = momentum.Braking;
         var move = step * dt * world.PlayerSpeed;
-        if (cabinApproach.Active) cabinApproach.Move(move.Length(), dt);
+        if (world.Me.SurfaceCrossing.Crossing != null) world.MovePlayer(Vector2.Zero, dt);
+        else if (cabinApproach.Active) cabinApproach.Move(move.Length(), dt);
         else if (interactionApproach.Active) interactionApproach.Move(move.Length(), dt);
         else world.MovePlayer(move, dt);
         // Underground the player faces the way they walk, which the others in the cave see too.
