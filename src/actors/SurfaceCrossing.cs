@@ -27,7 +27,7 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
         SurfaceCrossingTier.StepDown => new(.56f, .58f, .50f),
         SurfaceCrossingTier.HopDown => new(.69f, .91f, .78f),
         SurfaceCrossingTier.JumpDown => new(.73f, 1.13f, 1.00f),
-        _ => new(.76f, 1.65f, 1.46f)
+        _ => new(.76f, 2.20f, 1.46f)
     };
 
     internal float Seconds => Pace.Seconds;

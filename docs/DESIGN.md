@@ -592,6 +592,8 @@ Other machines use that range and the shared height query to fit the pose to the
 
 `SurfaceCrossingPose` keys the body separately from the contact points, so a supporting boot or hand can stay on the
 surface while the body moves.
+The hand step lifts the lead boot before moving it over the face and keeps each knee bend continuous around a planted boot.
+The drop and roll uses one curve for forward travel and shoulder rotation, with clear space reserved to finish on the feet.
 The two-handed moves stow held items in the drawing without changing the load or the selected slot.
 
 Motion references include [stair motion capture](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0239148),

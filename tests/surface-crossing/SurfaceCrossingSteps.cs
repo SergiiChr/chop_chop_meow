@@ -15,6 +15,7 @@ internal static class SurfaceCrossingSteps {
     internal sealed class FlatSurface(Vector2 edge) : IWalkingSurface {
         internal Vector2 Edge => edge;
         internal float Height { get; set; }
+        internal float LowerProbeReach { get; set; } = 2.2f;
 
         internal Thing? Owner { get; set; }
 
@@ -22,7 +23,7 @@ internal static class SurfaceCrossingSteps {
 
         public float? HeightAt(Vector2 at, out bool nearby) {
             var offset = at - edge;
-            nearby = offset.X >= -2.2f && offset.X <= 6.2f && Mathf.Abs(offset.Y) <= 7.2f;
+            nearby = offset.X >= -LowerProbeReach && offset.X <= 6.2f && Mathf.Abs(offset.Y) <= 7.2f;
             return offset.X >= 0 && offset.X <= 4 && Mathf.Abs(offset.Y) <= 5 ? Height : null;
         }
     }
@@ -45,6 +46,39 @@ internal static class SurfaceCrossingSteps {
         return surface;
     }
 
+    /// <summary>Walks off a high ledge and lets go of the movement input at the start of the roll.</summary>
+    internal static (float Travel, float Runout, bool DrewPastProbe) RollOffPlatform(World world, FlatSurface surface) {
+        const float dt = 1 / 60f;
+        var direction = Vector2.Left;
+        world.Player = surface.Edge - direction * 1.45f;
+        var feet = new SurfaceStep();
+        float yaw = ActorAnimation.Yaw(direction, 0), time = 0, travel = 0;
+        float? firstTurn = null;
+        bool rolling = false, reachedPastProbe = false, stayedDrawn = true;
+        for (int frame = 0; frame < 180; frame++) {
+            var was = world.Player;
+            world.MovePlayer(rolling ? Vector2.Zero : direction * world.PlayerSpeed * dt, dt);
+            time += ActorAnimation.Advance(ActorAction.Jog, dt, world.Player.DistanceTo(was));
+            var motion = world.Me.SurfaceCrossing;
+            feet.Stand(world, ActorAnimation.PoseAt(ActorAction.Jog, time, true), world.Player, yaw, dt, motion: motion);
+            if (motion.Crossing == null) {
+                if (rolling) break;
+                continue;
+            }
+            Require(motion.Crossing.Value.Tier == SurfaceCrossingTier.DropRoll, "the drop must start a shoulder roll");
+            rolling = true;
+            if (motion.Phase is >= .60f and <= .92f) {
+                float at = (world.Player + feet.Offset - surface.Edge).Dot(direction);
+                firstTurn ??= at;
+                travel = at - firstTurn.Value;
+            }
+            world.WalkingHeight(world.Player, out bool nearSteps);
+            if (!nearSteps) { reachedPastProbe = true; stayedDrawn &= feet.Crossing; }
+        }
+        Require(rolling && world.Me.SurfaceCrossing.Crossing == null, "the walker must finish the roll after letting go");
+        return (travel, (world.Player - surface.Edge).Dot(direction), reachedPastProbe && stayedDrawn);
+    }
+
     /// <summary>Walks over a raised or recessed edge at an angle, checking the shown support through the crossing.</summary>
     internal static void Cross(World world, FlatSurface surface, bool towardSurface, float change, SurfaceCrossingTier expected) {
         const float dt = 1 / 60f, approach = 1.7f, clear = 1.85f;
@@ -62,7 +96,8 @@ internal static class SurfaceCrossingSteps {
         float yaw = ActorAnimation.Yaw(direction, 0), time = 0, previous = from, largest = 0;
         int middle = 0;
         SurfaceCrossingTier? shown = null;
-        for (int frame = 0; frame < 360 && (world.Player - surface.Edge).Dot(direction) < clear; frame++) {
+        for (int frame = 0; frame < 360; frame++) {
+            if ((world.Player - surface.Edge).Dot(direction) >= clear && world.Me.SurfaceCrossing.Crossing == null) break;
             var was = world.Player;
             if (frame > 0) world.MovePlayer(direction * world.PlayerSpeed * dt, dt);
             shown ??= world.Me.SurfaceCrossing.Crossing?.Tier;

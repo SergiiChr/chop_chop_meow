@@ -4,8 +4,9 @@ namespace ChopChopMeow;
 
 /// <summary>Fits a crossing's keyed weight shift, hand plants and boot plants to the measured lip.</summary>
 internal struct SurfaceCrossingPose {
+    private const float RollStart = .60f, RollEnd = .92f, RollStartTravel = .34f, RollEndTravel = .90f;
     private SurfaceCrossing crossing;
-    private float phase, weight;
+    private float phase, weight, leftKneeTurn, rightKneeTurn, kneeReturn;
     private bool leadLeft;
     private Vector2 feetFacing;
     private Profile profile;
@@ -21,6 +22,7 @@ internal struct SurfaceCrossingPose {
         var toward = crossing.ToHeight > crossing.FromHeight ? crossing.Up : -crossing.Up;
         if (this.crossing != crossing || phase + .06f < this.phase) {
             profile = Profiles[(int)crossing.Tier];
+            leftKneeTurn = rightKneeTurn = 0;
             leadLeft = gait.SwingL >= gait.SwingR;
             feetFacing = keepFacing ? approach : profile.Hands > 0 ? toward : along;
             if (profile.Hands > 0) {
@@ -30,12 +32,15 @@ internal struct SurfaceCrossingPose {
                 palmRight = crossing.Handhold(world, -side);
             }
         }
+        kneeReturn = 8 * Mathf.Max(0, phase - this.phase);
         this.crossing = crossing;
         this.phase = phase;
         // Let the landing's trailing boot meet the running cycle over more than one recovery stride key.
         float settle = crossing.Tier == SurfaceCrossingTier.HopDown ? .73f : .85f;
         weight = Window(phase, 0, .18f, settle, 1);
         var body = At(profile.Body, phase);
+        if (crossing.Tier == SurfaceCrossingTier.DropRoll && phase is > RollStart and < RollEnd)
+            body = body with { Travel = Mathf.Lerp(RollStartTravel, RollEndTravel, RollProgress(phase)) };
         // Turn to the lip after an angled approach without moving a first-person view or disturbing a plant.
         Yaw = keepFacing ? yaw : Mathf.LerpAngle(yaw, ActorAnimation.Yaw(feetFacing, yaw), weight);
         var onPath = body.Travel < 0 ? crossing.Edge.Lerp(crossing.Start, -body.Travel)
@@ -54,6 +59,9 @@ internal struct SurfaceCrossingPose {
             float needed = Mathf.Abs(body.Travel) * Mathf.Sign(across) * reach;
             onPath += crossing.Up * ((needed - fromLip.Dot(crossing.Up)) * weightShift * oblique);
         }
+        // At a grazing angle, leave space between the hips and the lifted heel before loading the front foot.
+        if (crossing.Tier == SurfaceCrossingTier.HandStep)
+            onPath -= crossing.Up * (.14f * oblique * Window(phase, .055f, .17f, .26f, .40f));
         Offset = onPath - at;
         float level = body.Level, clearance = 0;
         if (profile.FlightEnd > profile.FlightStart) {
@@ -136,7 +144,7 @@ internal struct SurfaceCrossingPose {
         return left ? pose with { ArmRollL = roll } : pose with { ArmRollR = roll };
     }
 
-    internal readonly void PlaceBoots(ActorRig rig) {
+    internal void PlaceBoots(ActorRig rig) {
         if (weight <= 0) return;
         bool roll = crossing.Tier == SurfaceCrossingTier.DropRoll;
         float boots = roll ? 1 - Window(phase, .58f, .65f, .87f, .94f) : 1;
@@ -144,11 +152,11 @@ internal struct SurfaceCrossingPose {
             Place(rig, leadLeft, At(profile.Lead, phase), lead: true, weight * boots);
             Place(rig, !leadLeft, At(profile.Trail, phase), lead: false, weight * boots);
         }
-        if (roll && phase is > .60f and < .92f)
-            rig.RollAboutHips(Mathf.SmoothStep(.60f, .92f, phase), leadLeft);
+        if (roll && phase is > RollStart and < RollEnd)
+            rig.RollAboutHips(RollProgress(phase), leadLeft);
     }
 
-    private readonly void Place(ActorRig rig, bool left, Foot foot, bool lead, float bootWeight) {
+    private void Place(ActorRig rig, bool left, Foot foot, bool lead, float bootWeight) {
         var side = BodySide.Out(feetFacing, left ? BodySide.Left : BodySide.Right);
         var mark = crossing.Edge + crossing.Up * foot.Across + side * (ActorAnimation.LegSide + foot.Aside);
         float sole = Mathf.Lerp(Mathf.Min(crossing.FromHeight, crossing.ToHeight),
@@ -169,8 +177,10 @@ internal struct SurfaceCrossingPose {
             Mathf.Min(crossing.ToHeight, crossing.FromHeight) - root.Origin.Y);
         posed = ClearBoot(posed, posedBoot, lip);
         var kneeOut = new Vector3((left ? 1 : -1) * 2, .8f, .7f);
-        rig.PlaceBoot(left, posed, posedBoot, stepOver: true, lip: lip,
-            bendToward: lead && foot.Aside > .08f ? Vector3.Back.Lerp(kneeOut, Mathf.SmoothStep(.08f, .24f, foot.Aside)) : null);
+        ref float turn = ref (left ? ref leftKneeTurn : ref rightKneeTurn);
+        turn = rig.PlaceBoot(left, posed, posedBoot, stepOver: true, lip: lip,
+            bendToward: lead && foot.Aside > .08f ? Vector3.Back.Lerp(kneeOut, Mathf.SmoothStep(.08f, .24f, foot.Aside)) : null,
+            kneeTurn: crossing.Tier == SurfaceCrossingTier.HandStep ? new ActorRig.KneeTurn(turn, kneeReturn) : null);
     }
 
     private static Vector3 ClearBoot(Vector3 ankle, Basis boot, ActorRig.LegLip lip) {
@@ -185,6 +195,12 @@ internal struct SurfaceCrossingPose {
         // A foot partly below the face stays off it. Once clear in height it may swing all the way over.
         if (front < .065f) return ankle - lip.Uphill * (front + .008f);
         return ankle + Vector3.Up * (lip.Top - sole);
+    }
+
+    // Start turning under the player's existing forward momentum, then carry the turn into the recovery.
+    private static float RollProgress(float t) {
+        float u = Ramp(t, RollStart, RollEnd);
+        return Mathf.Lerp(u * u * (3 - 2 * u), u, .45f);
     }
 
     private static Vector3 H3(Vector2 ground) => new(ground.X, 0, ground.Y);
@@ -249,10 +265,10 @@ internal struct SurfaceCrossingPose {
                 new(.36f, -.44f, .06f, .64f, 56, 16, 8, 38, 12, 23, 44),
                 new(.52f, -.22f, .27f, .60f, 60, 19, 9, 32, 18, 25, 44),
                 new(.66f, .12f, .72f, .66f, 48, 15, 7), new(.82f, .50f, 1, .73f, 23, 8), new(1, 1, 1)],
-            [new(0, -.73f, 0), new(.24f, -.22f, 1, .10f, -10), new(.38f, .23f, 1), new(.75f, .23f, 1),
+            [new(0, -.73f, 0), new(.28f, -.13f, 1, .08f, -10), new(.41f, .23f, 1), new(.75f, .23f, 1),
                 new(.84f, .23f, 1, 0, 24), new(1, .81f, 1)],
-            [new(0, -.68f, 0), new(.25f, -.49f, 0), new(.54f, -.49f, 0, 0, 43),
-                new(.64f, -.29f, .68f, .10f, 25), new(.73f, -.14f, 1, .13f, 0), new(.89f, .64f, 1), new(1, .64f, 1)],
+            [new(0, -.68f, 0), new(.25f, -.49f, 0), new(.51f, -.49f, 0, 0, 38),
+                new(.62f, -.36f, .49f, .085f, 29), new(.74f, -.15f, 1, .13f), new(.89f, .64f, 1), new(1, .64f, 1)],
             Hands: 1, HandPlant: .25f, HandRelease: .56f),
         // Leg over. The raised knee goes out around its hand, then the hips follow the sole onto the top.
         new(
@@ -312,13 +328,15 @@ internal struct SurfaceCrossingPose {
         new(
             [new(0, -1, 0), new(.11f, -.38f, 0, .69f, 18, 6, 0, -5, 5, 20, 24),
                 new(.20f, -.04f, 0, .75f, 11, 4, 0, 33, 5, 24, 31),
-                new(.43f, .29f, 1, .70f, 18, 8, 2, 59, 5, 27, 45), new(.53f, .39f, 1, .70f, 28, 16, 3, 65, 7, 25, 48),
-                new(.60f, .45f, 1, .36f, 55, 39, 10, 88, 16, 25, 65), new(.70f, .60f, 1, .43f, 54, 54, 18, 63, 14, 16, 99),
-                new(.80f, .76f, 1, .37f, 37, 36, 11, 46, 11, 14, 90), new(.92f, .91f, 1, .47f, 33, 17, 4, 55, 17, 25, 67), new(1, 1, 1)],
+                new(.43f, .22f, 1, .70f, 18, 8, 2, 59, 5, 27, 45), new(.53f, .30f, 1, .70f, 28, 16, 3, 65, 7, 25, 48),
+                new(RollStart, RollStartTravel, 1, .36f, 55, 39, 10, 88, 16, 25, 65),
+                new(.70f, .52f, 1, .43f, 54, 54, 18, 63, 14, 16, 99),
+                new(.80f, .69f, 1, .37f, 37, 36, 11, 46, 11, 14, 90),
+                new(RollEnd, RollEndTravel, 1, .47f, 33, 17, 4, 55, 17, 25, 67), new(1, 1, 1)],
             [new(0, .66f, 1), new(.20f, -.06f, 1, .10f, 0), new(.36f, -.32f, .77f, .12f, 26),
-                new(.53f, -.69f, 0, 0, 12), new(.62f, -.69f, 0), new(.91f, -1.52f, 0), new(1, -1.77f, 0)],
+                new(.53f, -.69f, 0, 0, 12), new(.62f, -.69f, 0), new(.91f, -2.03f, 0), new(1, -2.32f, 0)],
             [new(0, .69f, 1), new(.15f, .19f, 1), new(.20f, .19f, 1, 0, 44), new(.36f, -.21f, .77f, .12f, 18),
-                new(.53f, -.60f, 0, 0, 13), new(.62f, -.60f, 0), new(.91f, -1.30f, 0), new(1, -1.45f, 0)],
+                new(.53f, -.60f, 0, 0, 13), new(.62f, -.60f, 0), new(.91f, -1.87f, 0), new(1, -2.10f, 0)],
             FlightStart: .20f, FlightEnd: .53f, LaunchLift: .028f)
     ];
 }

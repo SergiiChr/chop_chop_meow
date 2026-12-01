@@ -1399,6 +1399,7 @@ push from the lower foot. Higher ledges take a hand and a boot, then both hands 
 and finally a pull and press up with both arms. Items are stowed for two-handed moves and come back out afterward.
 
 On the way down you step, hop, jump into a deeper landing, or drop into a shoulder roll, depending on the height.
+The roll carries you forward from the landing and needs that space clear.
 Once you start crossing, you finish the move even if you let go of the movement keys.
 
 ## Pier

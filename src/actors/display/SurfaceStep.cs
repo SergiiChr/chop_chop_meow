@@ -19,7 +19,7 @@ internal struct SurfaceStep {
     internal readonly Pose CarryTool(Pose pose) => SurfaceCrossingPose.ClearTool(pose, toolClearance);
     internal readonly Pose Brace(Pose pose, Transform3D root, bool leftFree, bool rightFree) =>
         Crossing ? crossingPose.Brace(pose, root, leftFree, rightFree) : pose;
-    internal readonly void PlaceBoots(ActorRig rig) { if (Crossing) crossingPose.PlaceBoots(rig); }
+    internal void PlaceBoots(ActorRig rig) { if (Crossing) crossingPose.PlaceBoots(rig); }
     private float height, speed;
     private Vector2 previous, travel;
 
@@ -30,7 +30,7 @@ internal struct SurfaceStep {
         Crossing = StowsProps = UsesOneHand = false; toolClearance = 0;
         float floor = world.WalkingHeight(at, out bool nearSteps);
         var moved = at - previous;
-        if (!nearSteps) {
+        if (!nearSteps && motion?.Crossing == null && observed == null && report == default) {
             observed = null; lastReport = default; previous = at; height = floor; speed = 0; Ready = true;
             return pose;
         }
@@ -50,6 +50,10 @@ internal struct SurfaceStep {
             Crossing = true; StowsProps = plan.BothHands; UsesOneHand = plan.ClimbingHands == 1;
             speed = 0; Yaw = crossingPose.Yaw;
             return climb;
+        }
+        if (!nearSteps) {
+            height = floor; speed = 0;
+            return pose;
         }
         // Sample in the direction actually travelled, including backing or strafing in first person.
         const float reach = .67f;

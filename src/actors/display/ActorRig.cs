@@ -352,8 +352,8 @@ public sealed class ActorRig {
     internal Vector3 HandPad(bool left) => FromForearm(left, new Vector3(0, -build.Forearm - HandPadReach, Palm));
 
     /// <summary>Places the ankle and shoe from the rig's root, keeping the knee forward as a foot steps over a lip.</summary>
-    internal void PlaceBoot(bool left, Vector3 ankle, Basis boot, bool stepOver = false,
-        Vector3? bendToward = null, LegLip? lip = null) {
+    internal float PlaceBoot(bool left, Vector3 ankle, Basis boot, bool stepOver = false,
+        Vector3? bendToward = null, LegLip? lip = null, KneeTurn? kneeTurn = null) {
         var hip = left ? legL : legR;
         var knee = left ? kneeL : kneeR;
         var skin = left ? footL : footR;
@@ -364,14 +364,16 @@ public sealed class ActorRig {
         // The knee lies on the circle where the two leg segments meet.
         float along = (thigh * thigh - shin * shin + reach * reach) / (2 * reach);
         // In a high step the heel can rise above the hip. Keep the ordinary knee hinge even there.
-        var forward = bendToward is Vector3 bend ? bend.Slide(line) : stepOver ? line.Cross(Vector3.Right) : Vector3.Back.Slide(line);
+        var hingeAxis = kneeTurn.HasValue && lip is LegLip handStep ? Vector3.Up.Cross(handStep.Uphill) : Vector3.Right;
+        var forward = bendToward is Vector3 bend ? bend.Slide(line) : stepOver ? line.Cross(hingeAxis) : Vector3.Back.Slide(line);
         if (forward.LengthSquared() < .0001f) forward = Vector3.Up.Slide(line);
         forward = forward.Normalized();
         var middle = line * along;
         float radius = MathF.Sqrt(Math.Max(0, thigh * thigh - along * along));
         var toKnee = middle + forward * radius;
+        float turn = 0;
         if (lip is LegLip edge)
-            toKnee = ClearKnee(edge, hips.Transform * hip.Position, line, reach, middle, forward, radius);
+            (toKnee, turn) = ClearKnee(edge, hips.Transform * hip.Position, line, reach, middle, forward, radius, kneeTurn, left);
         var upper = -toKnee.Normalized();
         var lower = (toKnee - line * reach).Normalized();
         var hinge = upper.Cross(lower).Normalized();
@@ -381,28 +383,44 @@ public sealed class ActorRig {
         knee.Basis = thighBasis.Transposed() * shinBasis;
         skin.SetBonePoseRotation(1, knee.Quaternion);
         skin.SetBonePoseRotation(2, (shinBasis.Transposed() * boot).GetRotationQuaternion());
+        return turn;
     }
 
     /// <summary>The edge's uphill direction and face and floor positions, in the rig's frame.</summary>
     internal readonly record struct LegLip(Vector3 Uphill, float Face, float Top, float Bottom);
 
-    private static Vector3 ClearKnee(LegLip lip, Vector3 hip, Vector3 line, float reach, Vector3 middle, Vector3 forward, float radius) {
-        var preferred = middle + forward * radius;
-        var ankle = hip + line * reach;
-        if (Clears(preferred)) return preferred;
+    internal readonly record struct KneeTurn(float Last, float Return);
 
-        // Keep the foot in its plant. Turn the knee around the hip-to-ankle line just enough to clear the face.
+    private static (Vector3 Knee, float Turn) ClearKnee(LegLip lip, Vector3 hip, Vector3 line, float reach, Vector3 middle,
+        Vector3 forward, float radius, KneeTurn? turn, bool left) {
+        var ankle = hip + line * reach;
         var across = line.Cross(forward);
+        float aim = turn is KneeTurn held ? Mathf.MoveToward(held.Last, 0, held.Return) : 0;
+        var preferred = At(aim);
+        if (Clears(preferred)) return (preferred, aim);
+        if (turn is KneeTurn previous && Clears(At(previous.Last))) return NearestClear(aim, previous.Last);
+
+        // Keep the foot in its plant. During a hand step, start from the last bend and search toward the outside first.
+        float side = !turn.HasValue || across.X * (left ? BodySide.Left : BodySide.Right) >= 0 ? 1 : -1;
         for (int step = 1; step <= 12; step++) {
-            float angle = step * (Mathf.Pi / 12);
-            var near = forward * Mathf.Cos(angle);
-            var side = across * Mathf.Sin(angle);
-            var one = middle + (near + side) * radius;
-            if (Clears(one)) return one;
-            var other = middle + (near - side) * radius;
-            if (Clears(other)) return other;
+            float angle = step * (Mathf.Pi / 12) * side;
+            float one = aim + angle, other = aim - angle;
+            if (Clears(At(one))) return NearestClear(aim, one);
+            if (Clears(At(other))) return NearestClear(aim, other);
         }
-        return preferred;
+        return (preferred, aim);
+
+        Vector3 At(float angle) => middle + (forward * Mathf.Cos(angle) + across * Mathf.Sin(angle)) * radius;
+
+        (Vector3, float) NearestClear(float blocked, float clear) {
+            if (turn.HasValue)
+                for (int refine = 0; refine < 6; refine++) {
+                    float between = (blocked + clear) * .5f;
+                    if (Clears(At(between))) clear = between;
+                    else blocked = between;
+                }
+            return (At(clear), Mathf.Wrap(clear, -Mathf.Pi, Mathf.Pi));
+        }
 
         bool Clears(Vector3 knee) => Clear(hip, hip + knee, .025f) && Clear(hip + knee, ankle, .015f);
 
