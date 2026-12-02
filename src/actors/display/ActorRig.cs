@@ -678,14 +678,22 @@ public sealed class ActorRig {
     }
 
     /// <summary>Shows the swing's working end in the same place the contact check uses.</summary>
-    internal void ShowWeapon(WeaponSwing move, float time) {
+    internal void ShowWeapon(WeaponSwing move, float time, Basis? tilt = null) {
         if (weaponModels == null) return;
         ToolShown = move.Item;
         var model = weaponShown = weaponModels[move.Action];
-        model.Transform = move.Held(move.At(time), Fist(false), out var bail);
+        var frame = move.At(time);
+        if (tilt is Basis bend) frame = frame with { Turn = bend * frame.Turn };
+        model.Transform = move.Held(frame, Fist(false), out var bail);
         if (move.IsBucket) model.GetChild<Node3D>(1).Transform =
             new Transform3D(bail, VesselShape.BucketHinge - bail * VesselShape.BucketHinge);
         model.Show();
+    }
+
+    /// <summary>The hand keeps the blade at the swing's angle while the elbow is still lifting into place.</summary>
+    internal void AimRightGrip(Basis aim) {
+        wrist.Basis = InRightFist(aim);
+        grip = float.NaN;
     }
 
     /// <summary>The tool the rig shows in hand, or null for none.</summary>

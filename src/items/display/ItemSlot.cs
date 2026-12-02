@@ -46,7 +46,7 @@ public partial class ItemSlot : Button {
     public Action? RightClicked { get; set; }
     /// <summary>Builds a richer tooltip than plain text; the tooltip text must still be non-empty for Godot to show it.</summary>
     public Func<Control>? Popup { get; set; }
-    // When, where and on which slot by name the left button last went down, to tell a double click by <see cref="SlotInput.DoubleClickMs"/>:
+    // When, where and on which slot by name the left button last went down, to recognize two presses on the same slot:
     // a page that draws itself again after the first press puts a new slot of the same name under the second.
     private static ulong lastPress;
     private static Vector2 lastPressAt;
@@ -83,7 +83,8 @@ public partial class ItemSlot : Button {
         bool second = false;
         if (click.ButtonIndex == MouseButton.Left) {
             ulong now = Time.GetTicksMsec();
-            second = lastPress > 0 && now - lastPress <= SlotInput.DoubleClickMs && lastPressOn == Name && click.GlobalPosition.DistanceTo(lastPressAt) <= DoubleClickReach;
+            second = lastPress > 0 && lastPressOn == Name && (Controls != null && click.DoubleClick
+                || now - lastPress <= (Controls?.IntervalMs ?? SlotInput.DoubleClickMs) && click.GlobalPosition.DistanceTo(lastPressAt) <= DoubleClickReach);
             // A third press starts over, so a triple click is a double click and a single one.
             lastPress = second ? 0 : now; lastPressAt = click.GlobalPosition; lastPressOn = Name;
             if (second) DoubleClicked?.Invoke();

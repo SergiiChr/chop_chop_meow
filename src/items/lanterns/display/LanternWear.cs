@@ -91,6 +91,14 @@ internal sealed class LanternWear {
         if (handShown) Suspend(Hand, rig.Fist(left: true), Swing(stride));
     }
 
+    /// <summary>The brightest light carried by this player, including the torch and lanterns on their hooks.</summary>
+    internal OmniLight3D Brightest(OmniLight3D torch) {
+        var brightest = handShown && Hand.Light.Visible && Hand.Light.LightEnergy > torch.LightEnergy ? Hand.Light : torch;
+        for (int i = 0; i < Worn.Length; i++)
+            if ((hooksShown & (1 << i)) != 0 && Worn[i] is { } worn && worn.Light.Visible && worn.Light.LightEnergy > brightest.LightEnergy) brightest = worn.Light;
+        return brightest;
+    }
+
     /// <summary>Shows each hotbar lantern once and keeps an occupied hand's lantern lit on the belt.</summary>
     internal void Sync(World world, PlayerState who, string? equipped, bool held, float energy, ActorState stride) {
         if (handShown != held) Hand.Node.Visible = handShown = held;

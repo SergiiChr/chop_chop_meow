@@ -18,6 +18,19 @@ internal sealed partial class CaveView : Node3D {
     private static readonly StringName Viewer = "viewer", ShowFarOpening = "show_far_opening";
     private static readonly ShaderMaterial Rock = MakeRock();
     private static readonly StandardMaterial3D Shade = new();
+    private readonly Node3D ceilings = new() { Visible = false };
+    private const uint RockLayer = 1u << 16;
+    // A little carried light bounces back onto the floor in the player's shadow. Rock still blocks it.
+    private readonly OmniLight3D bounce = new() {
+        LightCullMask = RockLayer,
+        ShadowCasterMask = RockLayer,
+        ShadowEnabled = true,
+        LightSpecular = 0,
+        OmniAttenuation = .55f,
+        ShadowBias = .01f,
+        ShadowNormalBias = .03f,
+        Visible = false,
+    };
     private readonly ConcurrentQueue<CaveMesher.Piece> built = new();
     private readonly List<(MeshInstance3D Mesh, bool NearMouth)> pieces = new();
     private Task? building;
@@ -37,6 +50,8 @@ internal sealed partial class CaveView : Node3D {
 
     public override void _Ready() {
         Rock.SetShaderParameter(ShowFarOpening, false);
+        AddChild(bounce);
+        AddChild(ceilings);
         // What is left of those who never got out: at the skeleton's end, the two dead ends and the blocked exit.
         Remains(CaveRemains.CurledSkeleton, ValleyCaves.Diary, ValleyCaves.DiaryBack, .35f, -.3f, .6f);
         Remains(CaveRemains.Bones, ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0], .25f, .2f, .4f);
@@ -47,6 +62,7 @@ internal sealed partial class CaveView : Node3D {
         AddChild(entranceDaylight); AddChild(farDaylight);
         var map = ValleyCaves.Map;
         var squares = CaveMesher.Squares(map);
+        var (forks, floorWear) = CaveMesher.TracePassages(map);
         clock = Stopwatch.StartNew();
         // Two processors stay free for the game itself, which is loading or already being played.
         var spare = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 2) };
@@ -54,7 +70,7 @@ internal sealed partial class CaveView : Node3D {
             // The floor to walk on first: whoever steps on a square before it is cut waits for it.
             map.Ground.CutAll(spare);
             Parallel.ForEach(squares, spare, square => {
-                if (CaveMesher.Build(map, square) is { } piece) built.Enqueue(piece);
+                if (CaveMesher.Build(map, square, forks, floorWear) is { } piece) built.Enqueue(piece);
             });
         });
         // A recording draws frames as fast as it can, so it waits here for the rock rather than film an empty cave.
@@ -92,6 +108,7 @@ internal sealed partial class CaveView : Node3D {
         arrays[(int)Mesh.ArrayType.Normal] = piece.Facing;
         arrays[(int)Mesh.ArrayType.TexUV] = piece.Over;
         arrays[(int)Mesh.ArrayType.TexUV2] = piece.Level;
+        arrays[(int)Mesh.ArrayType.Color] = piece.FloorWear;
         arrays[(int)Mesh.ArrayType.Index] = piece.Triangles;
         triangles += piece.Triangles.Length / 3;
         var mesh = new ArrayMesh();
@@ -101,7 +118,7 @@ internal sealed partial class CaveView : Node3D {
         var shown = new MeshInstance3D {
             Mesh = mesh,
             MaterialOverride = Rock,
-            Layers = 1 | CaveMouthLight.Layer,
+            Layers = 1 | CaveMouthLight.Layer | RockLayer,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Visible = below || nearMouth,
         };
@@ -110,14 +127,31 @@ internal sealed partial class CaveView : Node3D {
         var shade = new MeshInstance3D {
             Mesh = mesh,
             MaterialOverride = Shade,
-            Layers = 1 | CaveMouthLight.Layer,
+            Layers = 1 | CaveMouthLight.Layer | RockLayer,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly,
             Visible = shown.Visible,
         };
+        // From eye level the rock closes overhead. Its lower faces mirrored up to the ceiling
+        // follow the same forks and rooms as the floor, including where passages join.
+        var ceiling = new MeshInstance3D { Mesh = mesh, MaterialOverride = Rock, Layers = shown.Layers, CastShadow = shown.CastShadow };
+        ceiling.SetInstanceShaderParameter("ceiling", true);
+        ceilings.AddChild(ceiling);
         AddChild(shown);
         AddChild(shade);
         pieces.Add((shown, nearMouth));
         pieces.Add((shade, nearMouth));
+    }
+
+    /// <summary>The nearby rock scatters part of the player's strongest carried light into the shadow of their body.</summary>
+    public void Bounce(ActorRig rig) {
+        var light = below ? rig.Lanterns?.Brightest(rig.TorchLight) ?? rig.TorchLight : null;
+        bool lit = light != null && light.LightEnergy > 0 && light.IsVisibleInTree();
+        if (bounce.Visible != lit) bounce.Visible = lit;
+        if (!lit) return;
+        bounce.GlobalPosition = light!.GlobalPosition;
+        bounce.LightColor = light.LightColor;
+        bounce.OmniRange = light.OmniRange;
+        bounce.LightEnergy = light.LightEnergy * .36f;
     }
 
     internal bool EntranceDaylight => entranceDaylight.Lit;
@@ -147,7 +181,9 @@ internal sealed partial class CaveView : Node3D {
     /// Shows the whole cave to a player in it, and only its mouth to one outside.
     /// <paramref name="chest"/> is the player's chest, which the rock in front of is left out for.
     /// </summary>
-    public void Show(bool underground, Vector3 chest) {
+    public void Show(bool underground, Vector3 chest, bool firstPerson) {
+        bool enclose = underground && firstPerson;
+        if (ceilings.Visible != enclose) ceilings.Visible = enclose;
         // From outside nothing stands between the camera and the player.
         Rock.SetShaderParameter(Viewer, underground ? chest : new Vector3(0, -1000, 0));
         if (underground == below) return;

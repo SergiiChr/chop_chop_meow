@@ -16,6 +16,7 @@ public static class CaveDenChecks {
         Test(CheckAPlayerWhoDoesNotKickIsDraggedInAndEaten, data);
         Test(CheckAWolfInFrontTakesThePlayerByTheArm, data);
         Test(CheckOutOfTheCrawlTheWolfFightsThePlayerOnTheirFeet, data);
+        Test(CheckABentShovelSwingReachesTheDenWolfAtWaistHeight, data);
         Test(CheckADenWolfBeatenOnThePlayersFeetFallsAsAValleyWolfDoes, data);
     }
 
@@ -111,6 +112,24 @@ public static class CaveDenChecks {
         Require(hunt.KickTime == 0, "a player on their feet fights with what they hold, not with kicks");
         float health = world.Health;
         Until(world, 6, () => world.Health < health, "the wolf should follow the player out of the crawl and bite them");
+    }
+
+    private static void CheckABentShovelSwingReachesTheDenWolfAtWaistHeight(GameData data) {
+        // At 0.4 s the bent shovel's blade is 0.75 m high and 37 degrees right of the aim.
+        // The upright shovel is still above the wolf.
+        foreach (var (passage, player, wolf, bent) in new[] { (0, 8f, 9.9f, true), (0, 9.9f, 8f, true), (1, 4f, 5.9f, false) }) {
+            var world = EmptyWorld(data);
+            Give(world, "steel_shovel");
+            var hunt = OutOfTheCrawl(world, 1);
+            var tunnel = ValleyCaves.Map.Tunnels[passage];
+            PutInCave(world, tunnel.At(player));
+            hunt.Wolf = ValleyCaves.Ground(tunnel.At(wolf));
+            Require(world.Caves.Stance == (bent ? CaveStance.Bent : CaveStance.Standing), "the ceiling should set the player's stance");
+            float health = hunt.Health;
+            world.Attack((hunt.Wolf - world.Player).Rotated(Mathf.DegToRad(-37)), "steel_shovel");
+            world.Tick(.4f);
+            Require((hunt.Health < health) == bent, $"the shovel should reach the approaching wolf at waist height only when bent, but from {player} m to {wolf} m in passage {passage} its health went from {health} to {hunt.Health}");
+        }
     }
 
     private static void CheckADenWolfBeatenOnThePlayersFeetFallsAsAValleyWolfDoes(GameData data) {

@@ -338,8 +338,8 @@ public sealed class PlayerControl {
         if (cabinApproach.Active) cabinApproach.Move(move.Length(), dt);
         else if (interactionApproach.Active) interactionApproach.Move(move.Length(), dt);
         else world.MovePlayer(move, dt);
-        // Underground the player faces the way they walk, which the others in the cave see too.
-        if (step != Vector2.Zero) world.Caves.Face(walked);
+        // Other players underground see the same facing: the view in first person and the walk overhead.
+        if (step != Vector2.Zero) world.Caves.Face(view.FirstPerson ? view.FirstPersonForward : walked);
         view.GatheringTarget = gathering is { TakenWhole: false } && right && world.Near(gathering, 2.5f) ? gathering
             : digAttempt != 0 ? GroundHoles.AnimationTarget(world.Me) : null;
         view.Gathering = view.GatheringTarget != null;
@@ -465,7 +465,7 @@ public sealed class PlayerControl {
     /// <summary>What the remove selector points at with <paramref name="picked"/> under the mouse at a screen point, or nothing while the selector is away.</summary>
     public Removal RemovalAt(Thing? picked, Vector2 at) {
         if (Mode is not ClickMode.Remove remove) return Removal.None;
-        return view.TryGroundPoint(at, out var ground, remove.Layer == Layer.Underground ? PipeGround.FloorY : 0, raisedSand: remove.Layer == Layer.Surface)
+        return view.TryGroundPoint(at, out var ground, remove.Layer == Layer.Underground ? PipeGround.FloorY : null, raisedSand: remove.Layer == Layer.Surface)
             ? world.Construction.RemovalAt(picked, ground, remove.Layer)
             : picked == null ? Removal.None : world.Construction.RemovalAt(picked, picked.Pos);
     }
@@ -490,7 +490,7 @@ public sealed class PlayerControl {
     /// The backpack still holds what a placement just sent will cost, and the mine's panel opens when the server names it.
     /// </summary>
     private void Place(Vector2 screen) {
-        if (!view.TryGroundPoint(screen, out var ground, Mode.Placing == ThingKind.SteelPiping ? PipeGround.FloorY : 0, raisedSand: Mode.Placing == ThingKind.GravelPath)) return;
+        if (!view.TryGroundPoint(screen, out var ground, Mode.Placing == ThingKind.SteelPiping ? PipeGround.FloorY : null, raisedSand: Mode.Placing == ThingKind.GravelPath)) return;
         var at = ground.Round();
         if (Mode is ClickMode.Container { BackpackSlot: >= 0 } selected && ContainerCount(selected) == 0) {
             Mode = new ClickMode.Normal();

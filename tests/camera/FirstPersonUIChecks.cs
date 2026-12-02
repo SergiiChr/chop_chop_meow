@@ -16,6 +16,7 @@ public partial class Game {
         await TestClean(CheckFirstPersonDrawsDistantThingsAndTheLocalBody);
         await TestClean(CheckFirstPersonKeepsTheOverheadCabinMemory);
         await TestClean(CheckFirstPersonTurnsWalksSwingsAndSelects);
+        await TestClean(CheckFirstPersonFollowsTheEyesThroughACave);
     }
 
     private async Task CheckFirstPersonPreviewIsOnlyInOptions() {
@@ -48,6 +49,42 @@ public partial class Game {
         Require(view.PropOf(distant.Id)?.Root.IsVisibleInTree() != true, "Returning overhead should hide unexplored objects again.");
         RemoveThings(Hosted, t => t == distant);
         await Frames();
+    }
+
+    /// <summary>The preview follows the eyes down to a crawl and keeps the surface sky outside.</summary>
+    private async Task CheckFirstPersonFollowsTheEyesThroughACave() {
+        var home = world.Player;
+        var camera = GetViewport().GetCamera3D();
+        var environment = view.GetWorld3D().Environment;
+        var crawl = ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[0]];
+        var cramped = crawl.At(crawl.Length / 2);
+        try {
+            WarpIntoCave(HostedMe, cramped, 0);
+            await Until(() => world.Caves.Stance == CaveStance.Crawling, "the player down on hands and knees", 5);
+            await ToggleFirstPersonPreviewInPauseMenu();
+            await Until(() => camera.Projection == Camera3D.ProjectionType.Perspective &&
+                camera.Position.DistanceTo(view.PlayerRig.EyePosition) < .01f && camera.Position.Y < world.Caves.Floor + 1,
+                "looking out from the crawling player's eyes", 5);
+            Require(environment.BackgroundMode == Environment.BGMode.Color && environment.BackgroundColor == Colors.Black,
+                "looking up from inside the cave should show no sky");
+            WarpIntoCave(HostedMe, ValleyCaves.Campfire + Vector3.Right * 1.5f, 0);
+            await Until(() => world.Caves.Stance == CaveStance.Standing && camera.Position.Y > world.Caves.Floor + 1.4f,
+                "the eyes rising to standing height in the campfire room", 5);
+            var start = world.Player;
+            var forward = view.FirstPersonForward;
+            await HoldKeyUntil(Key.W, () => world.Player.DistanceTo(start) > .12f, "walking forward in the campfire room");
+            Require((world.Player - start).Normalized().Dot(forward) > .8f, "walking underground should follow the view");
+            var floor = world.Player + forward;
+            Require(view.TryGroundPoint(view.Screen(floor, world.Caves.Floor), out var hit) && hit.DistanceTo(floor) < .05f,
+                "the pointer should meet the cave floor in front of the player");
+            WarpOutOfCave(HostedMe, home);
+            await Until(() => !world.Caves.Underground && environment.BackgroundMode == Environment.BGMode.Sky &&
+                camera.Projection == Camera3D.ProjectionType.Perspective, "the sky returning outside in first person", 5);
+        } finally {
+            if (FirstPersonPreview) await ToggleFirstPersonPreviewInPauseMenu();
+            WarpOutOfCave(HostedMe, home);
+            await Frames();
+        }
     }
 
     /// <summary>A barrel added to a distant cabin does not appear in the player's earlier overhead memory.</summary>

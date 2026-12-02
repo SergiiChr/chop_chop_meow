@@ -10,8 +10,58 @@ namespace ChopChopMeow;
 public partial class Game {
     private async Task RunHotbarUIChecks() {
         await TestClean(CheckHotbarRightClickAndDoubleClickUseItsItem);
+        await TestClean(CheckDoubleClickEatsCrushedBerriesFromEitherInventory);
+        await TestClean(CheckDoubleClickStowsTheLitTorchFromEitherInventory);
         await TestClean(CheckDoubleClickTakesAToolOffTheHotbarInHand);
         await TestClean(CheckRightClickOnOpenGroundUsesTheSelectedHotbarItem);
+    }
+
+    private async Task CheckDoubleClickEatsCrushedBerriesFromEitherInventory() {
+        const string food = "crushed_berries";
+        string previous = world.HotbarItem(7);
+        int before = Hosted.Backpack[food];
+        float hunger = Hosted.Hunger;
+        SetNeeds(Hosted, hunger: 10);
+        Give(Hosted, food, 2);
+        SetHotbarSlot(Hosted, 7, food);
+        await KeyStroke(Key.Tab);
+        await DoubleClick(await ShownBagCellOf(food), gap: .26);
+        await Until(() => world.Backpack[food] == before + 1 && world.Hunger > 60,
+            "a double-click eating one serving of crushed berries from the backpack");
+        await DoubleClick(hotbar.Buttons[7], gap: .26);
+        await Until(() => world.Backpack[food] == before && world.Hunger > 95,
+            "a double-click eating one serving of crushed berries from the hotbar");
+        await CloseWithEsc();
+        SetHotbarSlot(Hosted, 7, previous);
+        SetNeeds(Hosted, hunger: hunger);
+        await Frames();
+    }
+
+    private async Task CheckDoubleClickStowsTheLitTorchFromEitherInventory() {
+        string previous = world.HotbarItem(8);
+        int active = world.ActiveHotbar;
+        int count = Hosted.Backpack[World.TorchItem] + Give(Hosted, World.TorchItem);
+        SetHotbarSlot(Hosted, 8, World.TorchItem);
+        await Until(() => world.HotbarItem(8) == World.TorchItem && !hotbar.Buttons[8].Disabled, "the torch on the hotbar");
+        await KeyStroke(Key.Key9);
+        await KeyStroke(Key.Tab);
+        var torch = view.PlayerRig.Flame.GetParent<Node3D>();
+        await DoubleClick(await ShownBagCellOf(World.TorchItem));
+        await Until(() => world.TorchLit && torch.IsVisibleInTree(), "the torch lighting in hand", 5);
+        await DoubleClick(hotbar.Buttons[8]);
+        await Until(() => !world.TorchLit && !torch.Visible && hotbar.ActiveItem() == null, "the hotbar stowing the lit torch");
+        float left = world.Torch;
+        Require(left > 0 && world.Backpack[World.TorchItem] == count, "stowing should keep the torch and its burn time");
+        await DoubleClick(hotbar.Buttons[8]);
+        await Until(() => world.TorchLit && torch.IsVisibleInTree(), "the stowed torch relighting", 5);
+        await DoubleClick(BagCellOf(World.TorchItem));
+        await Until(() => !world.TorchLit && !torch.Visible, "the backpack stowing the relit torch");
+        Require(world.Backpack[World.TorchItem] == count && world.Torch > 0 && world.Torch <= left, "relighting should use only the fuel left");
+        await CloseWithEsc();
+        SetHotbarSlot(Hosted, 8, previous);
+        world.SelectHotbar(active);
+        Drop(Hosted, World.TorchItem, 1);
+        await Frames();
     }
 
     /// <summary>Number keys and slot clicks select items, and right-clicking open ground eats or drinks the selection.</summary>

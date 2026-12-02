@@ -220,7 +220,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | LMB on an item slot | Pick up the entire stack or put down the held stack |
 | Alt-click an item slot or recipe card | Open the Recipe map at that item without moving, using or crafting it |
 | RMB on an item slot | Pick up half its stack; with a stack held, put down one |
-| Double LMB on an item | Use it: eat, drink, light a torch, open a crate as storage, or select a tool (in hand with no slot selected when it is not on the hotbar) |
+| Double LMB on an item | Use it: eat, drink, light or stow a torch, open a crate as storage, or select a tool (in hand with no slot selected when it is not on the hotbar) |
 | Double LMB on a cabin | Open its page and walk around obstacles to its door and inside |
 | Shift-click | Move the entire stack to the other open storage, or queue 5 crafting batches |
 | Ctrl-click | Move all items of that type to the other open storage, or queue 10 crafting batches. Ctrl from the backpack, and Store all, leave stacks bound to the hotbar |
@@ -240,6 +240,7 @@ Left and right click act on nearby things under the centre dot.
 Space swings where you look, or walks into position and pumps once if a furnace or water pump is selected.
 Opening a panel or menu frees the pointer so you can click its controls. Close it to look around again.
 The valley is visible out to the horizon. Look down to see your body, and swing to see your arms and weapon move.
+In the caves you look from the player’s eyes as they stand, bend and crawl. A carried light shows the rock overhead.
 Cabins, being downed and underground pipe work use the overhead view.
 
 ## Interface
@@ -338,8 +339,8 @@ Their page then says "Carrying a barrel" or "Carrying a packed crate" above thei
   A click on the roll unrolls the window until it lies flat, keeping the arrow and the word on its left edge, and
   another click rolls it back up.
   Each building opens it rolled up.
-- Double-click to eat, drink one liter, light a torch, open a crate or barrel, or select a tool in its hotbar slot or directly in hand.
-  A single click on a backpack slot waits 200 ms for a second one before it picks the stack up.
+- Double-click to eat, drink one liter, light or stow a torch, open a crate or barrel, or select a tool in its hotbar slot or directly in hand.
+  A backpack slot waits 200 ms for a second click before picking up a stack. Food, bottles and torches allow 400 ms in both the backpack and the hotbar.
 - Raw food such as raw meat or wheat says it needs cooking first. What each food restores is set per item in `src/world/model/GameTables.cs`.
 - A held stack put on storage clicked in the world, such as a chest, goes into it. An item only selected on the hotbar never does.
 - Chests, placed crates, the tool station and compost have a funnel button beside close that opens their input and output filters in one window.
@@ -1162,6 +1163,9 @@ Against a wall you slide along it and round corners as you push on.
 Wherever you have walked you can walk back, so you cannot get stuck.
 No wall thinner than 2 m stands between two passages on one level: where they would come that close they run together, and a fork opens out until its corners are that thick.
 On hands and knees you hold a lantern out in front, clear of the floor.
+The overhead view cuts the walls low at a fork so you can see each way out.
+In lantern or torchlight, a faint strip of worn rock shows where the passage branches or turns.
+It fades into the floor on long, straight stretches.
 A wall between you and the camera is left out of view down to a low rim along the floor's edge, which shows where it stands.
 Where your passage runs under another, the one above is left out of view round you.
 Bent over, you carry a lantern out in front of you at the height of your chest.
@@ -1448,6 +1452,8 @@ firebugs with right-click. Press Space to attack with either tool, or with any o
 Overhead, Space aims along the held movement keys or, from a stand, the last direction you walked.
 In first person, Space aims where you look. With no weapon selected, Space swings the best axe in the backpack, or a
 bare fist if you have no axe.
+Under a low cave ceiling you stay bent over as you swing.
+A tool can hit a den wolf when its working end crosses the wolf on this lower arc.
 You can move during the swing, and near a hunting wolf the movement keys reverse you immediately.
 Starting a doorway action interrupts a swing before it lands.
 A steel axe lands 0.4 seconds into its swing and hits every wolf the blade reaches.
@@ -1494,6 +1500,8 @@ A torch burns just as long as a log, once.
 With a torch selected, the first right-click on open ground strikes flint and steel for 2 seconds to light it.
 The lit torch shows in the left hand but stays in the backpack, and burning out uses it up; moving it out of the backpack, such as into a chest, puts it out, and it goes as a fresh torch.
 After that each right-click on open ground swings it, which briefly widens its light by a fifth.
+
+Double-click a lit torch in the backpack or on the hotbar to put it out and stow it. It keeps its remaining burn time.
 
 Swinging four times within 2 seconds, as fast as swings go, puts it out with a message.
 Relighting takes the same 2 seconds and keeps the burn time it had left.

@@ -105,6 +105,7 @@ public partial class PagePanel {
         });
         return grid;
         void Redraw(ItemSlot cell, Badge count, (string Item, int Count)? stack, ChopChopMeow.Item? unit, Inventory held, bool bound, int life, int bugs) {
+            cell.Controls!.SetItem(world.Data, stack?.Item ?? "");
             cell.Icon = stack is (string shows, _) ? Icons.Of(Vessels.LookOf(world.Data, shows, unit)) : null;
             var contents = stack is (string crate, _) && World.IsPacked(crate) ? unit?.Contents : null;
             var badge = cell.GetNode<TextureRect>("badge");
