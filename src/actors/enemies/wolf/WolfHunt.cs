@@ -228,8 +228,8 @@ public sealed class WolfHunt(World world) {
             const float inside = WolfBodies.StandOff - .01f;
             if (wolf.Attack > 0 && course == Vector2.Zero && world.S.Actor.Door == Doorway.None && !world.DoorTug.Tugged
                 && offset.LengthSquared() < inside * inside && offset != Vector2.Zero) {
-                // With the player standing still, keep running round them until the jaws can close again.
-                float turn = ((wolf.Id & 1) == 0 ? 1 : -1) * dt * chase / WolfBodies.StandOff;
+                // At contact with a stationary player, step round them while staying within reach.
+                float turn = ((wolf.Id & 1) == 0 ? 1 : -1) * dt * WolfBodies.BackOffSpeed / WolfBodies.StandOff;
                 wolf.Pos = world.Slide(wolf.Pos, offset.Rotated(turn) - offset);
             } else Close(wolf, dt * chase, dt);
             Growl(wolf);
