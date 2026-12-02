@@ -10,6 +10,7 @@ using static PlayerSteps;
 /// <summary>Checks of piles: one resource each, set by their filter, snapping together, and compost.</summary>
 public static class PileChecks {
     public static void Run(GameData data) {
+        Test(CheckPileCostsTwelvePlanks, data);
         Test(CheckPilesSnapTogetherHoldOneResourceAndMakeCompost, data);
         Test(CheckCompostNamesBottlesOfJam, data);
         Test(CheckEmptiedPileKeepsItsFilterWhichChangesOnlyWhileEmpty, data);
@@ -18,6 +19,21 @@ public static class PileChecks {
         Test(CheckCompostKeepsTheBottlesATenderBrought, data);
         Test(CheckPileOfPackedCratesTakesOnlyTheSameGood, data);
         Test(CheckPileOfMixedCratesTakesAnyMixedCrate, data);
+    }
+
+    private static void CheckPileCostsTwelvePlanks(GameData data) {
+        var world = EmptyWorld(data);
+        var origin = new Vector2(20, 20);
+        world.Player = origin + new Vector2(0, 2);
+        Give(world, "wood", 8);
+        Give(world, "planks", 11);
+
+        Require(world.Construction.Build(ThingKind.Pile, origin) == null, "eight wood and eleven planks should not build a pile");
+        Require(world.Backpack["wood"] == 8 && world.Backpack["planks"] == 11, "a refused pile should spend nothing");
+
+        Give(world, "planks", 1);
+        Require(world.Construction.Build(ThingKind.Pile, origin) != null, "twelve planks should build a pile");
+        Require(world.Backpack["wood"] == 8 && world.Backpack["planks"] == 0, "building a pile should spend only twelve planks");
     }
 
     /// <summary>Piles snap into grids and hold one resource, the first put in, and compost turns leaves and food into fertilizer.</summary>
@@ -39,15 +55,17 @@ public static class PileChecks {
         var origin = new Vector2(20, 20);
         world.Player = origin + new Vector2(0, 2);
         Give(world, "wood", 40);
+        Give(world, data.Buildings[ThingKind.Pile].Cost);
         var pile = world.Construction.Build(ThingKind.Pile, origin);
         Require(pile != null, "a pile should be built");
-        Require(world.Backpack["wood"] == 32, "a pile should cost 8 wood");
         Require(pile!.Inventory.Slots == World.PileStacks, "a pile should hold 14 stacks");
         Require(TakeEverything(world, world.Add(ThingKind.Chest, origin + new Vector2(0, 8))).Inventory.Slots == 5, "a chest should hold a third of a pile, 5 stacks");
         Require(world.Construction.Snap(ThingKind.Pile, origin + new Vector2(3.4f, .4f)) == origin + new Vector2(3, 0) && world.Construction.Snap(ThingKind.Pile, origin + new Vector2(9, 0)) == origin + new Vector2(9, 0),
                 "a pile placed beside another should snap edge to edge, and one far away should not");
+        Give(world, data.Buildings[ThingKind.Pile].Cost);
         var east = world.Construction.Build(ThingKind.Pile, origin + new Vector2(3.3f, 0));
         Require(east != null, "a pile beside another should build");
+        Give(world, data.Buildings[ThingKind.Pile].Cost);
         Require(world.Construction.PlacementBlock(ThingKind.Pile, origin + new Vector2(2, 0)) != null && east.Pos == origin + new Vector2(3, 0), "piles must not overlap but may touch");
         Require(world.CanStand(origin), "a pile should be walkable");
 

@@ -475,7 +475,9 @@ without asking.
 A gravel path tile turns red and comes up the same way, when the mouse is on gravel with no building over it.
 Right-click switches between the surface and underground.
 Press Esc to put the selector away.
-A building's cost and everything in it go to your backpack, and what does not fit waits in a recovery box where it stood; a mine also gives back the timber, iron and stone delivered to it.
+The materials in a building's current build recipe and everything inside it go to your backpack.
+Anything that does not fit waits in a recovery box where the building stood.
+A mine also gives back the timber, iron and stone delivered to it.
 A cabin someone is in, or a trading post with a cart out, stays up until they come out or the cart is back.
 
 ## Survival
@@ -640,7 +642,8 @@ Those spots stay clear of other buildings.
 | Storage chest | 8 wood |
 | Campfire | 6 wood, 4 stone |
 | Cabin | 20 wood, 8 stone |
-| Pile, farm plot | 8 wood |
+| Pile | 12 planks |
+| Farm plot | 8 wood |
 | Gravel path, one tile | 4 gravel |
 | Trading post | 10 wood, 4 stone |
 | Crafting bench | 10 planks |
@@ -961,7 +964,7 @@ A pile of crates takes more crates of the same good.
 
 ### Piles
 
-A pile (8 wood) is a 3×3 yard for one resource, holding 14 stacks that show as a heap of the resource itself, bigger the more it holds.
+A pile (12 planks) is a 3×3 yard for one resource, holding 14 stacks that show as a heap of the resource itself, bigger the more it holds.
 The heap rests on raised wooden boards with open sides underneath.
 Its resource is set by its filter, which has one row and one item: what workers bring is also what they take.
 A new pile takes nothing from workers until its filter names a resource.
