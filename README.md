@@ -1473,10 +1473,10 @@ A wolf winces, hops sideways and skids if it survives a weapon blow on its first
 second hop behind you, lands on its forepaws and slides its hindquarters round to face you. Only then can it bite again.
 In tight ground it recoils and growls. A struck wolf runs whenever it moves in the open, and later hits still make it reel.
 
-A wolf at biting distance plants its paws, aims ahead of you and crouches for 0.3 seconds before it leaps.
+A wolf at biting distance aims ahead of you and leaps out of its stride.
 Wolves leave room for packmates to land and run aside if they are too close to leap and blocked from backing up.
-Its jaws close as it lands. It can follow a jog through a turn.
-Hold Shift and cut sharply across its path during the crouch or leap to get clear.
+Its jaws close as it lands. If the bite connects, the wolf keeps running. It can follow a jog through a turn or catch a straight sprint.
+Hold Shift and cut sharply across its path as it runs in or leaps to get clear.
 A blow that lands before the jaws close interrupts the bite.
 A wolf that misses lands hard and stands for about half a second, giving you time to counter.
 A wolf you have hit then runs in an arc away from you and back in for another bite.
@@ -1613,7 +1613,7 @@ A player left inside goes on seeing the other one dragged out for a moment befor
 
 ### Wolf kills
 
-At half health or less, away from fire and shelter, a nearby wolf crouches for a longer leap at your throat.
+At half health or less, away from fire and shelter, a nearby wolf takes a running leap at your throat.
 A sharp turn across the leap during a Shift sprint can dodge it too.
 If it catches you, the wolf pins you, the pack rushes in to feed and you die within seconds.
 Wolves that kill you by a pin or a bite eat your food, but leave empty jam bottles in the recovery box. After a pin the pack keeps feeding until you respawn.

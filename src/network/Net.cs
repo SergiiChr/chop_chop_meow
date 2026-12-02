@@ -655,15 +655,15 @@ public partial class Net : Node {
             if (at < 0) { list.Add(WorldUpdates.Read<T>(json)); continue; }
             var old = list[at];
             var from = Position(old);
-            var (recovery, tugging, pinning) = old is Wolf before
-                ? (before.Recover, before.Tugging, before.Pinning) : default;
+            var (attacking, tugging, pinning) = old is Wolf before
+                ? (WolfSnap.Active(before), before.Tugging, before.Pinning) : default;
             // Setting numbers leaves those that did not change, so a glider starts from the last update's position, not from how far it has glided.
             if (glide && goals.TryGetValue(old, out var goal)) Place(old, goal);
             if (!SetInPlace(old, key, json)) CopyExcept(old, WorldUpdates.Read<T>(json), apart);
             if (!glide || old == except) continue;
             if (old is PlayerState { EagleStage: not EagleStage.None }) { goals.Remove(old); continue; }
             // At landing, use one snapshot for the wolf's place and the target's feet.
-            if (old is Wolf wolf && (wolf.Recover > recovery || wolf.Tugging && !tugging || wolf.Pinning && !pinning)) {
+            if (old is Wolf wolf && (WolfSnap.Landed(wolf, attacking) || wolf.Tugging && !tugging || wolf.Pinning && !pinning)) {
                 goals.Remove(old);
                 biteTargets.Add(wolf.Target);
             } else { goals[old] = Position(old); Place(old, from); }

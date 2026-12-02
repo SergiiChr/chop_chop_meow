@@ -74,8 +74,10 @@ public sealed class WolfModel {
     public static readonly float MaxGlance = Mathf.DegToRad(105), GlanceRate = Mathf.DegToRad(260);
     /// <summary>Seconds from one glance of a following wolf at its player to the next, how long it looks, and how far apart wolves with neighbouring ids glance.</summary>
     public const float GlanceEvery = 4.6f, GlanceSeconds = 1.7f, GlanceApart = 1.3f;
-    /// <summary>The recovery clock last seen, and time since the paws landed on screen.</summary>
-    public float Recover, LandedFor;
+    /// <summary>Whether the last frame showed a bite in progress.</summary>
+    public bool WasAttacking;
+    /// <summary>Seconds since the paws landed on screen.</summary>
+    public float LandedFor;
     public WolfCounterStage CounterStage;
     public float CounterProgress;
     public float CounterHitIn;

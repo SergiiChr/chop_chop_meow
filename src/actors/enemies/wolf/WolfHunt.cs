@@ -131,8 +131,9 @@ public sealed class WolfHunt(World world) {
             var from = wolf.Pos;
             wolf.Attack = Math.Max(0, wolf.Attack - dt);
             var hold = HoldOf(wolf, packHold);
+            bool attacking = WolfSnap.Active(wolf);
             Hunt(wolf, dt, hold, speed, chase, course);
-            Face(wolf, from, dt, KeepsRound(wolf, hold));
+            if (!WolfSnap.Landed(wolf, attacking)) Face(wolf, from, dt, KeepsRound(wolf, hold));
         }
         world.WolfBodies.KeepApart(hunters, dt, packHold == LightHold.CirclesFire);
         if (world.S.Mauled && !world.Dead) {
@@ -223,7 +224,14 @@ public sealed class WolfHunt(World world) {
         } else {
             if (!wolf.Sprinted) { wolf.Sprinted = true; world.Play("wolf_growl_distance", wolf.Pos); }
             wolf.Galloping = true;
-            Close(wolf, dt * chase, dt);
+            var offset = wolf.Pos - world.Player;
+            const float inside = WolfBodies.StandOff - .01f;
+            if (wolf.Attack > 0 && course == Vector2.Zero && world.S.Actor.Door == Doorway.None && !world.DoorTug.Tugged
+                && offset.LengthSquared() < inside * inside && offset != Vector2.Zero) {
+                // With the player standing still, keep running round them until the jaws can close again.
+                float turn = ((wolf.Id & 1) == 0 ? 1 : -1) * dt * chase / WolfBodies.StandOff;
+                wolf.Pos = world.Slide(wolf.Pos, offset.Rotated(turn) - offset);
+            } else Close(wolf, dt * chase, dt);
             Growl(wolf);
             world.WolfSnap.Start(wolf, course);
         }

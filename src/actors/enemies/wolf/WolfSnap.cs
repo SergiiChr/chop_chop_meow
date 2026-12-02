@@ -3,14 +3,14 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>The wolf plants its paws, leads the player and bites where its jaws close as it lands.</summary>
+/// <summary>The wolf leads the player on the run and bites where its jaws close as it lands.</summary>
 public sealed class WolfSnap(World world) {
     /// <summary>How near a wolf has to be to start a snap, in metres.</summary>
     public const float Trigger = 1.45f;
-    /// <summary>Seconds spent gathering itself and seconds in the air for an ordinary snap.</summary>
+    /// <summary>Seconds in the last stride and seconds in the air for an ordinary snap.</summary>
     public const float Windup = .3f, Flight = .24f;
-    /// <summary>Seconds spent planted after a bite lands or misses.</summary>
-    public const float HitRecovery = .3f, MissRecovery = .55f;
+    /// <summary>Seconds spent planted after a miss.</summary>
+    public const float MissRecovery = .55f;
     /// <summary>Seconds after a snap before the wolf can start another.</summary>
     public const float Rest = .6f;
     /// <summary>How far ahead of its feet a wolf's jaws close, in metres.</summary>
@@ -20,6 +20,7 @@ public sealed class WolfSnap(World world) {
     private const float NearSide = .12f, ShortestHop = .08f, LongestHop = .55f, GroundStep = .1f;
 
     public static bool Active(Wolf wolf) => wolf.Snap > 0 || wolf.Leap > 0;
+    internal static bool Landed(Wolf wolf, bool wasAttacking) => wasAttacking && !Active(wolf) && wolf.Attack > 0;
     public static float Remaining(Wolf wolf) => wolf.Leap > 0 ? wolf.Leap : wolf.Snap;
     public static float FlightOf(Wolf wolf) => wolf.Leap > 0 ? World.LeapSeconds : Flight;
     public static bool Winding(Wolf wolf) => Remaining(wolf) > FlightOf(wolf);
@@ -64,7 +65,7 @@ public sealed class WolfSnap(World world) {
     internal void Tick(Wolf wolf, float dt) {
         bool throat = wolf.Leap > 0;
         float flight = FlightOf(wolf), left = Remaining(wolf), next = Math.Max(0, left - dt);
-        float air = Math.Min(left, flight), flown = air - Math.Min(next, flight);
+        var landing = wolf.SnapTo;
         float trackTime = dt;
         if (next == 0 && world.PlaceBiteTarget != null) {
             var before = world.Player;
@@ -73,11 +74,10 @@ public sealed class WolfSnap(World world) {
             trackTime += Math.Min(flight, before.DistanceTo(world.Player) / world.PlayerSpeed);
         }
         if (world.S.Actor.Door == Doorway.None) Track(wolf, throat, trackTime);
-        if (flown > 0) {
-            var stepTo = wolf.Pos.Lerp(wolf.SnapTo, flown / air);
-            wolf.Pos = ClearTo(wolf.Pos, stepTo);
-            if (wolf.Pos != stepTo) wolf.SnapTo = wolf.Pos;
-        }
+        // Keep pace with the moving landing spot and close the remaining gap over the last stride and flight.
+        var stepTo = wolf.SnapTo + (wolf.Pos - landing) * (next / left);
+        wolf.Pos = ClearTo(wolf.Pos, stepTo);
+        if (wolf.Pos != stepTo) wolf.SnapTo = wolf.Pos;
         if (throat) wolf.Leap = next;
         else wolf.Snap = next;
         if (next == 0) Land(wolf, throat);
@@ -121,8 +121,8 @@ public sealed class WolfSnap(World world) {
         var steps = DoorwayPath.UsesBody(world.S.Actor.Door) ? world.Find(world.S.Actor.DoorCabin) : null;
         bool hit = !world.Downed && !world.DoorTug.Tugged && jaws.DistanceSquaredTo(mark) <= Reach * Reach &&
             ClearTo(wolf.Pos, mark, steps) == mark;
-        wolf.Recover = hit ? HitRecovery : MissRecovery;
         if (!hit) {
+            wolf.Recover = MissRecovery;
             if (wolf.Aggressive) world.WolfHunt.CircleOnMiss(wolf);
             return;
         }

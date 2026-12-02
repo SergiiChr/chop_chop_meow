@@ -892,15 +892,15 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
   Within sight it closes in only to `WolfBodies.StandOff`, within biting reach, and backs off to it at a walk (`WolfBodies.BackOffSpeed`) from a player another wolf tugs toward it (`DoorTug.TuggedTo`).
   Wolves at a player keep their bodies apart (`WolfBodies.Body`, `WolfBodies.WolfHalfWidth`): one in another's way steps aside at `WolfBodies.SideStepSpeed`, unless it holds the player.
   A hunting wolf's body faces the way it runs, or its player while it stands, creeps or backs off (`Wolf.Heading`, `WolfHunt.Face`).
-- **Bite.** Within `WolfSnap.Trigger` the wolf plants its paws and aims ahead along the player's current course (`Wolf.Heading`).
-  After `WolfSnap.Windup` it leaps for `WolfSnap.Flight`.
+- **Bite.** Within `WolfSnap.Trigger` the wolf keeps running and aims ahead along the player's current course (`Wolf.Heading`).
+  After a last stride of `WolfSnap.Windup` seconds it leaps for `WolfSnap.Flight`.
   It can shift its landing spot (`Wolf.SnapTo`) forward at a gallop and across or back at the player's jogging pace.
   It follows a jogging turn or a straight sprint. A sharp turn across the leap at a sprint can clear its jaws.
   Solid ground and buildings can stop the leap. At landing it hits only if its jaws reach the player's body and the way
   between them is clear (`WolfSnap.JawsAhead`, `WolfSnap.Reach`). Wolves approach the body
   on the doorway path (`DoorwayPath`), and their jaws can reach onto the exposed step.
-  The wolf stays facing the same way during `WolfSnap.MissRecovery` or `WolfSnap.HitRecovery`, and waits
-  `WolfSnap.Rest` before starting another attack.
+  An ordinary hit sends it straight back into pursuit. Only a miss leaves it planted along its bearing for `WolfSnap.MissRecovery`.
+  Either way it waits `WolfSnap.Rest` before starting another attack.
   A blow that lands first interrupts either leap. A torch wave can interrupt a normal snap's windup while the wolf is still wary.
   A bite that lands on a player in the open part of a doorway starts a tug (`DoorTug.TugOut`).
 - **First hit.** A wolf that survives a weapon blow in the open winces, hops sideways, and slides on its forepaws.

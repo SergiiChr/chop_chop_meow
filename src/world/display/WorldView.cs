@@ -2118,13 +2118,14 @@ public partial class WorldView : Node3D {
             bool glances = (wolf.Follow == FollowStage.Circling || fire) && wolf.Flee <= 0 && (Elapsed + wolf.Id * WolfModel.GlanceApart) % WolfModel.GlanceEvery < WolfModel.GlanceSeconds;
             float glance = glances ? Math.Clamp(Mathf.AngleDifference(model.Yaw, ActorAnimation.Yaw(hunted - wolf.Pos, model.Yaw)), -WolfModel.MaxGlance, WolfModel.MaxGlance) : 0;
             model.Glance = Mathf.MoveToward(model.Glance, glance, dt * WolfModel.GlanceRate);
-            if (wolf.Recover > model.Recover) {
+            bool landed = WolfSnap.Landed(wolf, model.WasAttacking);
+            if (landed) {
                 model.LandedFor = 0;
                 Sounds?.Play(Footsteps.Sound(World, wolf.Pos), wolf.Pos, pitch: .78f);
                 if (World.Sees(wolf.Pos)) Burst(To3(wolf.Pos, .08f), FallDust, 3, .4f, .8f, -.25f, .14f, 1.4f);
             } else model.LandedFor += dt;
-            model.Recover = wolf.Recover;
-            bool committed = WolfSnap.Active(wolf) || wolf.Recover > 0 || wolf.Pinning;
+            model.WasAttacking = WolfSnap.Active(wolf);
+            bool committed = landed || WolfSnap.Active(wolf) || wolf.Recover > 0 || wolf.Pinning;
             bool struck = model.Struck || model.Recoiling > 0, running = moved.LengthSquared() > 1e-6f && !wolf.Feeding && !struck;
             // No faster than a wolf backs off.
             bool slow = moved.Length() <= dt * WolfBodies.BackOffSpeed + 1e-4f;
@@ -2167,7 +2168,6 @@ public partial class WorldView : Node3D {
             bool wary = follows || HuntedTorchLit(wolf);
             bool gathers = WolfSnap.Winding(wolf);
             float flight = WolfSnap.FlightOf(wolf), left = WolfSnap.Remaining(wolf);
-            float wind = gathers ? 1 - (left - flight) / WolfSnap.Windup : 1;
             float drive = gathers ? 0 : 1 - left / flight;
             float rise = 0;
             if (!wolf.Pinning) model.Pinned = 0;
@@ -2183,9 +2183,9 @@ public partial class WorldView : Node3D {
                     model.Pinned += dt;
                     PinAt(model, hunted, FeedingSpots.PawsOnChest(model, RigOf(wolf.Target)), Elapsed + wolf.Id % 7, dt);
                 } else model.Feed(Elapsed + wolf.Id % 7, dt, false);
-            } else if (committed) {
+            } else if (WolfSnap.InAir(wolf) || wolf.Recover > 0 || landed) {
                 float settle = wolf.Recover > 0 ? model.LandedFor / WolfModel.SettleSeconds : 0;
-                model.Snap(wind, drive, settle, dt);
+                model.Snap(1, drive, settle, dt);
             } else if (stepsRound) model.Move(Math.Abs(turned) * WolfModel.TurnStep, dt, false, wary);
             else if (wolf.Howl > 0) model.Howl(1 - wolf.Howl / wolf.HowlLength, dt);
             else if (braking) model.Brake(moved.Length(), dt);
@@ -2216,7 +2216,7 @@ public partial class WorldView : Node3D {
         int previousDust = (int)(model.CounterProgress * 4);
         model.CounterStage = stage; model.CounterProgress = progress;
         model.KnockBack = model.Drift = Vector2.Zero;
-        model.Struck = false; model.Recoiling = model.Recover = 0; model.Stagger = wolf.Stagger;
+        model.Struck = false; model.Recoiling = 0; model.WasAttacking = false; model.Stagger = wolf.Stagger;
         model.Root.Visible = DrawsAt(wolf.Pos);
         model.Root.Position = StandsAt(wolf.Pos, WolfCounter.Height(wolf));
         model.Yaw = ActorAnimation.Yaw(Vector2.FromAngle(wolf.Heading), model.Yaw);

@@ -15,15 +15,15 @@ public sealed class Wolf : IWalker {
     /// <summary>Seconds until the wolf may start its next snap at a player.</summary>
     public float Attack { get; set; }
     /// <summary>
-    /// Seconds left in a snap at a player (<see cref="WolfSnap"/>): the wolf gathers itself, then leaps and bites as it
+    /// Seconds left in a snap at a player (<see cref="WolfSnap"/>): the wolf takes its last stride, then leaps and bites as it
     /// lands; zero while it is not snapping.
     /// </summary>
     public float Snap { get; set; }
-    /// <summary>Seconds a wolf keeps its paws planted and faces along its leap after it lands.</summary>
+    /// <summary>Seconds a wolf keeps its paws planted and faces along its leap after it misses.</summary>
     public float Recover { get; set; }
     /// <summary>Where the wolf aims to land as it tracks its player.</summary>
     public Vector2 SnapTo { get; set; }
-    /// <summary>Seconds left gathering itself for a throat leap and flying through it, or zero.</summary>
+    /// <summary>Seconds left in the approach and flight of a throat leap, or zero.</summary>
     public float Leap { get; set; }
     /// <summary>True once the wolf has reached the downed player and is feeding.</summary>
     public bool Feeding { get; set; }
