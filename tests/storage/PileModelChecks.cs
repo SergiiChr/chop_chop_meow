@@ -7,6 +7,22 @@ namespace ChopChopMeow;
 
 /// <summary>A pile heaps up the good it holds from its inventory, without changing stock or sharing what it shows with another pile.</summary>
 public static class PileModelChecks {
+    public static void CheckPileRestsOnFourIdenticalPallets() {
+        var pile = (PileProp)WorldModels.Build(new Thing { Kind = ThingKind.Pile });
+        try {
+            var corners = ModelSteps.AllMeshes(pile.Root).Single().Mesh.GetFaces();
+            var quarters = new int[4];
+            foreach (var triangle in corners.Chunk(3)) {
+                int x = Math.Sign(triangle[0].X), z = Math.Sign(triangle[0].Z);
+                Require(x != 0 && z != 0 && triangle.All(p => Math.Sign(p.X) == x && Math.Sign(p.Z) == z),
+                    "each pallet should stay in its own quarter, with a gap at the centre");
+                quarters[(x > 0 ? 1 : 0) + (z > 0 ? 2 : 0)]++;
+            }
+            Require(quarters.All(count => count > 0 && count == quarters[0]),
+                "the four quarters of the pile should show matching pallets");
+        } finally { pile.Root.Free(); }
+    }
+
     public static void Run(GameData data) {
         PileShape.Warm(data);
         var thing = new Thing { Kind = ThingKind.Pile, Inventory = new Inventory { Slots = 14 } };
@@ -15,14 +31,14 @@ public static class PileModelChecks {
             thing.Inventory.Add("wood", 14 * 64);
             WorldModels.SyncPile(first, thing, data);
             WorldModels.SyncPile(second, thing, data);
-            // A log is a seven-sided wall of fourteen triangles and two ends of five, less the side it lies on: 2,390 triangles of heap hold 108.
-            Require(first.Stock.Count == 108, $"a full pile of wood must heap as many logs as its triangles allow: {first.Stock.Count}");
+            // Four pallets take 472 of 2,500 triangles, leaving room for 92 logs of 22 triangles each.
+            Require(first.Stock.Count == 92, $"a full pile of wood must heap as many logs as its triangles allow: {first.Stock.Count}");
             var logs = first.Stock.Piece!;
             Require(second.Stock.Piece!.GetInstanceId() == logs.GetInstanceId(), "piles must share cached heap geometry");
 
-            Require(ModelSteps.Piled(first, thing, "wood", data).GetInstanceId() == logs.GetInstanceId() && first.Stock.Count == 8,
+            Require(ModelSteps.Piled(first, thing, "wood", data).GetInstanceId() == logs.GetInstanceId() && first.Stock.Count == 7,
                 $"a pile with one of its fourteen stacks filled must show a fourteenth of its heap, rounded up: {first.Stock.Count}");
-            Require(second.Stock.Count == 108, "a refresh must leave another pile's remembered appearance alone");
+            Require(second.Stock.Count == 92, "a refresh must leave another pile's remembered appearance alone");
             Require(ModelSteps.Piled(first, thing, "stone", data).GetInstanceId() != logs.GetInstanceId(), "replacing wood with stone must change the model");
 
             var coal = ModelSteps.Piled(first, thing, "coal", data);

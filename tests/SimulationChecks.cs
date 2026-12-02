@@ -31,6 +31,7 @@ public static class SimulationChecks {
         HumanModelChecks.Run();
         HardHatModelChecks.Run(data);
         NatureModelChecks.Run();
+        Test(PileModelChecks.CheckPileRestsOnFourIdenticalPallets);
         Test(PileModelChecks.Run, data);
         Test(PileModelChecks.Goods, data);
         WaterModelChecks.Run(data);

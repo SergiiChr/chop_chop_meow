@@ -178,8 +178,9 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   - Fully stocked it stays under its ceiling of 2,500 triangles, whichever good it heaps.
 - `RackShape` — caches the tool station's fitted concrete feet, bevelled planks and cap, and shaped hand tools.
   Each peg shows what its slot holds, including a bucket hung by its bail or a bottle clipped around its neck.
-- `PileShape` — pale wooden boards with narrow gaps, raised on blocks over two low runners.
-  It also lays out every good, taking each piece from `ItemShape`.
+- `PileShape` — four pallets in a square, sharing one cached mesh.
+  Each has pale wooden boards with narrow gaps, raised on blocks over two low runners.
+  It also lays out every good across the four pallets, taking each piece from `ItemShape`.
   `WorldModels.SyncPile` fills the pile's `StockPile` from its inventory, the fuller the pile the more pieces, while
   `WorldView` keeps its sight guard, so a remembered heap shows in fog.
   A compost pile shows one mound for all it holds.

@@ -8,14 +8,17 @@ namespace ChopChopMeow;
 public enum Lay { Neat, Rows, Loose, Mound }
 
 /// <summary>
-/// The raised boards under a pile, and how every good heaps up: the piece a heap is made of, taken from
+/// The four pallets under a pile, and how every good heaps up: the piece a heap is made of, taken from
 /// <see cref="ItemShape"/>, and where the pieces go on a pad of a given size.
 /// </summary>
 internal static class PileShape {
     private static ArrayMesh? yard, pileBase, farmFrame, stack;
-    public const float BoardTop = .18f;
+    private static int? heapTriangleBudget;
+    private const float PalletScale = .5f, PalletTop = .18f;
+    public const float BoardTop = PalletScale * PalletTop;
     public static Mesh Yard => yard ??= BuildYard();
     public static Mesh Base => pileBase ??= BuildBase();
+    public static int HeapTriangleBudget => heapTriangleBudget ??= 2500 - Base.GetFaces().Length / 3;
     public static Mesh FarmFrame => farmFrame ??= BuildFarmFrame();
     public static Mesh Stack => stack ??= BuildStack();
     public static readonly StandardMaterial3D Ground = ModelKit.Vertex(Surface.Earth, 1);
@@ -182,15 +185,26 @@ internal static class PileShape {
 
     private static ArrayMesh BuildBase() {
         var s = Begin();
+        var pallet = BuildPallet();
+        var basis = Basis.FromScale(Vector3.One * PalletScale);
+        const float center = Construction.ZoneSize / 4;
+        foreach (float x in new[] { -center, center })
+            foreach (float z in new[] { -center, center })
+                s.AppendFrom(pallet, 0, new Transform3D(basis, new Vector3(x, 0, z)));
+        return s.Commit();
+    }
+
+    private static ArrayMesh BuildPallet() {
+        var s = Begin();
         const float gap = .05f, half = Construction.ZoneSize / 2 - .06f;
-        const float runnerTop = .029f, boardBottom = BoardTop - .038f;
+        const float runnerTop = .029f, boardBottom = PalletTop - .038f;
         ReadOnlySpan<(float Width, float Shift, string Tint)> boards = [
             (.49f, 0, "c2a17a"), (.59f, -.028f, "cfb28d"), (.54f, .018f, "b99c77"),
             (.49f, -.016f, "cbb18a"), (.55f, .024f, "bfa685"),
         ];
         float edge = -1.43f;
         foreach (var (width, shift, tint) in boards) {
-            TimberBox(s, new(-half + shift, boardBottom, edge), new(half + shift, BoardTop, edge + width),
+            TimberBox(s, new(-half + shift, boardBottom, edge), new(half + shift, PalletTop, edge + width),
                 "ad8c66", tint, "9b7854");
             edge += width + gap;
         }
