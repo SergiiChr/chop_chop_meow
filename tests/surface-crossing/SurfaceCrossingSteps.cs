@@ -30,12 +30,38 @@ internal static class SurfaceCrossingSteps {
 
     /// <summary>A high face with lower approaches off to one side.</summary>
     internal sealed class RampPlatform(Vector2 edge) : IWalkingSurface {
+        internal float Top { get; init; } = 2.10f;
+
         public float? HeightAt(Vector2 at, out bool nearby) {
             var offset = at - edge;
             nearby = offset.X >= -2.2f && offset.X <= 6.2f && offset.Y >= -6.2f && offset.Y <= 10.2f;
             if (offset.X < 0 || offset.X > 4 || offset.Y < -4 || offset.Y > 8) return null;
-            return 2.10f * (1 - Mathf.Clamp((offset.Y - 4) / 4, 0, 1));
+            return Top * (1 - Mathf.Clamp((offset.Y - 4) / 4, 0, 1));
         }
+    }
+
+    /// <summary>
+    /// Walks a worker from just before a ramp platform's face to just past it and gives how far they went along the face
+    /// to find a way up, failing if they never arrive.
+    /// </summary>
+    internal static float WorkerDetourOntoRamp(World world, Vector2 edge, Worker worker) {
+        var destination = edge + Vector2.Right * 1.35f;
+        float detour = 0;
+        for (int frame = 0; frame < 900; frame++) {
+            detour = Mathf.Max(detour, worker.Pos.Y - edge.Y);
+            if (world.Walk(worker, destination, 1 / 60f, reach: .13f, exact: true)) break;
+        }
+        Require(worker.Pos.DistanceTo(destination) < .13f,
+            $"the worker must reach the platform, detoured {detour:F2} m and ended at {worker.Pos - edge}");
+        return detour;
+    }
+
+    /// <summary>Holds a walk at a ledge for two seconds and gives how far past the edge the player ended.</summary>
+    internal static float PushIntoLedge(World world, FlatSurface surface, bool towardSurface) {
+        var direction = towardSurface ? Vector2.Right : Vector2.Left;
+        world.Player = surface.Edge - direction * 1.45f;
+        for (int frame = 0; frame < 120; frame++) world.MovePlayer(direction * (world.PlayerSpeed / 60), 1 / 60f);
+        return (world.Player - surface.Edge).Dot(direction);
     }
 
     internal static FlatSurface InstallSurface(World world) {

@@ -1407,6 +1407,8 @@ On the way down you step, hop, jump into a deeper landing, or brace with a hand 
 For that drop, the player stows held items, lands low with a hand and a boot taking the weight, then brings the items back out.
 Let go of the movement keys to rise to standing, or keep moving to push straight into a walk.
 Once you start crossing, you finish the move even if you let go of the movement keys.
+With a barrel in your arms, you can still step and push up or step, hop and jump down, but you stop at any ledge that
+needs a hand, and the game says "Can't climb with your hands full." Workers carrying a barrel walk round by a lower way.
 
 ## Pier
 

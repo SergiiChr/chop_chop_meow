@@ -254,7 +254,8 @@ UI and input:
 | `src/actors/enemies/wolf/DoorTug.cs` | A wolf tugging a player back out of a cabin's doorway, letting go and handing a badly hurt one to the takedown |
 | `src/actors/enemies/wolf/WolfBodies.cs` | How wolves at a player keep their distance: closing in only to biting reach, and stepping aside from another wolf's body |
 | `src/buildings/sleep/cabins/model/Doorway.cs` | `Doorway`, what a player is doing at a cabin's door |
-| `src/actors/SurfaceLip.cs`, `src/actors/SurfaceCrossing.cs`, `src/actors/CrossingMotion.cs`, `src/actors/model/SurfaceCrossingTier.cs` | Find ledges, choose a crossing by the signed height change and carry walkers across |
+| `src/surface_crossing/SurfaceLip.cs`, `src/surface_crossing/SurfaceCrossing.cs`, `src/surface_crossing/CrossingMotion.cs` | Find ledges, choose a crossing by the signed height change and carry walkers across |
+| `src/surface_crossing/model/SurfaceCrossingTier.cs`, `src/surface_crossing/model/LedgeRule.cs`, `src/surface_crossing/model/CrossingRange.cs` | The nine crossings, which ledges a walker's route may cross, and the crossing a walker reports to other machines |
 | `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
 | `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, walkable steppe and matching ground heights |
@@ -342,9 +343,9 @@ Rendering and sound:
 | `src/actors/enemies/wolf/display/WolfModel.cs`, `src/actors/enemies/wolf/display/WolfShape.cs` | Builds the wolf and poses it: its gaits, leap, howl, tug, recoil and fall |
 | `src/actors/enemies/wolf/display/WolfCounterPoses.cs` | Poses the wolf's sideways hop, sliding paws and forepaw landing |
 | `src/actors/display/Turning.cs` | How an actor's head, then body, turn toward where it heads, with inertia |
-| `src/world/model/WalkingSurfaces.cs` | Combines the walking heights provided by world objects with walkable tops or floors |
+| `src/surface_crossing/WalkingSurfaces.cs`, `src/surface_crossing/model/IWalkingSurface.cs` | Combines the walking heights provided by world objects with walkable tops or floors |
 | `src/actors/display/SurfaceStep.cs` | Samples the walkable height under each boot on slopes, steps and stairs |
-| `src/actors/display/SurfaceCrossingPose.cs` | Times the weight shifts and places hands and boots across a ledge |
+| `src/surface_crossing/display/SurfaceCrossingPose.cs` | Times the weight shifts and places hands and boots across a ledge |
 | `src/actors/display/ActorState.cs` | How a player or worker is drawn: where, facing which way, doing what, and at which doorway stage |
 | `src/actors/display/ArmReach.cs` | Putting a hand on a point: the arm's joint angles for it, and a pose with the arm moved there |
 | `src/actors/display/StrikePoints.cs` | Where a blow lands its tool on what is worked: a trunk's side, a rock, a mine's rock face, a work top or a stump's foot |
@@ -589,6 +590,10 @@ When a slope meets a lip, the pose uses the slope for the approach, exit and boo
 `SurfaceCrossing` chooses a move from the signed height change and checks for room to carry it out.
 `CrossingMotion` advances the player or worker from approach to exit, including when movement input ends during the crossing.
 Workers use the same crossings on their routes. Wolves use the shared walkable ground without the human reach limits.
+A player or worker hugging a barrel cannot make a crossing that puts a hand down: the hand step, leg over, muscle-up
+and hand-braced landing.
+The player stops at the edge and is told `SurfaceCrossing.HandsFullText` once, and a worker's route search leaves those
+ledges out (`LedgeRule.HandsFull`), so the worker walks round by a lower way or shows as blocked.
 The server sends the crossing's start and end while active, and whether the walker is continuing after a hand-braced landing.
 Other machines use that range and the shared height query to fit the pose to the walker's streamed position.
 

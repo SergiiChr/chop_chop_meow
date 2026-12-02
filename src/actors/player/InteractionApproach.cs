@@ -47,7 +47,7 @@ internal sealed class InteractionApproach(World world, UiKit kit) {
         if (route.Count == 0) {
             next = 0;
             var found = searching ? WalkSearch.Result.Searching
-                : search.Begin(world.Player, use.Stand, route, exact: true, wholeWalk: true);
+                : search.Begin(world.Player, use.Stand, route, exact: true, SurfaceCrossing.LedgesFor(world.S.Backpack), wholeWalk: true);
             if (found == WalkSearch.Result.Searching) found = search.Continue(route, TilesPerFrame);
             searching = found == WalkSearch.Result.Searching;
             if (searching) return Vector2.Zero;

@@ -40,7 +40,8 @@ internal sealed class CabinApproach(World world) {
             next = 0;
             bool resumed = searching;
             var result = resumed ? WalkSearch.Result.Searching
-                : search.Begin(world.Player, Doorways.DoorPoint(hut), route, exact: true, wholeWalk: true);
+                : search.Begin(world.Player, Doorways.DoorPoint(hut), route, exact: true, SurfaceCrossing.LedgesFor(world.S.Backpack),
+                    wholeWalk: true);
             if (result == WalkSearch.Result.Searching) result = search.Continue(route, TilesPerFrame);
             searching = result == WalkSearch.Result.Searching;
             if (searching) return Vector2.Zero;

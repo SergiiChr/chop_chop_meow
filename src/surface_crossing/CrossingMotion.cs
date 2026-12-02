@@ -7,13 +7,16 @@ internal struct CrossingMotion {
     internal SurfaceCrossing? Crossing { get; private set; }
     internal float Phase { get; private set; }
     internal bool Blocked { get; private set; }
+    /// <summary>Whether the walker stopped at a ledge that needs a hand while both arms hold a barrel.</summary>
+    internal bool HandsFull { get; private set; }
     internal bool MovingOn { get; private set; }
     private bool finishedLanding;
     internal readonly bool? LandingMovement =>
         finishedLanding || Crossing?.Tier == SurfaceCrossingTier.HandLanding ? MovingOn : null;
 
-    internal Vector2 Advance(World world, Vector2 from, Vector2 to, float seconds, Vector2? goal = null, bool? movingOn = null) {
-        Blocked = finishedLanding = false;
+    internal Vector2 Advance(World world, Vector2 from, Vector2 to, float seconds, LedgeRule ledges, Vector2? goal = null,
+        bool? movingOn = null) {
+        Blocked = HandsFull = finishedLanding = false;
         if (seconds <= 0) return to;
         if (Crossing is SurfaceCrossing active) {
             MovingOn = active.Tier == SurfaceCrossingTier.HandLanding && (movingOn ?? (to != from));
@@ -34,11 +37,13 @@ internal struct CrossingMotion {
         float lead = (plan.Start - from).Dot(way);
         if (lead >= distance) return to;
         if (lead < 0) plan = plan.WithSupports(world, from, plan.End);
-        if (!plan.Reachable(world)) {
+        bool handsFull = ledges == LedgeRule.HandsFull && plan.NeedsHands;
+        if (handsFull || !plan.Reachable(world)) {
             // A short step can still be walked on a narrow tread. Larger moves need room for a complete crossing.
             if (plan.Tier is SurfaceCrossingTier.StepUp or SurfaceCrossingTier.StepDown) return to;
             float before = (lip.Edge - from).Dot(way) - .015f;
             Blocked = before <= .002f;
+            HandsFull = Blocked && handsFull;
             return before < distance ? from + way * (Blocked ? 0 : before) : to;
         }
 

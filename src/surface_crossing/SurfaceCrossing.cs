@@ -6,6 +6,7 @@ namespace ChopChopMeow;
 internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector2 Start, Vector2 End,
     float FromHeight, float ToHeight, SurfaceCrossingTier Tier) {
     internal const float ApproachReach = 1.08f;
+    internal const string HandsFullText = "Can't climb with your hands full.";
     private const float TallestClimb = 1.84f, DeepestDrop = 2.40f;
     private const float FromFace = .004f, FlatTolerance = .012f;
 
@@ -18,6 +19,12 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
         SurfaceCrossingTier.LegOver or SurfaceCrossingTier.MuscleUp => 2,
         _ => 0
     };
+
+    /// <summary>Whether a hand takes weight on a surface, which a barrel held in both arms rules out.</summary>
+    internal bool NeedsHands => ClimbingHands > 0 || Tier == SurfaceCrossingTier.HandLanding;
+
+    /// <summary>The ledges a person carrying this load can cross.</summary>
+    internal static LedgeRule LedgesFor(Inventory load) => Barrel.In(load) != null ? LedgeRule.HandsFull : LedgeRule.Person;
 
     internal bool StowsProps => Tier is SurfaceCrossingTier.LegOver or SurfaceCrossingTier.MuscleUp or SurfaceCrossingTier.HandLanding;
 
@@ -136,14 +143,15 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
     }
 
     /// <summary>Rejects a sharp height change that a person cannot cross when tracing a walking route.</summary>
-    internal static bool RouteOpen(World world, Vector2 from, Vector2 to) {
+    internal static bool RouteOpen(World world, Vector2 from, Vector2 to, LedgeRule ledges) {
         float here = world.WalkingHeight(from, out bool near);
         if (!near || Mathf.Abs(world.WalkingHeight(to) - here) < .32f) return true;
         var delta = to - from;
         var direction = delta.Normalized();
         if (!SurfaceLip.TryFind(world, from, direction, 0, delta.Length(), out var lip)) return true;
         var plan = Plan(world, lip, direction);
-        return plan.Tier is SurfaceCrossingTier.StepUp or SurfaceCrossingTier.StepDown || plan.Reachable(world);
+        if (plan.Tier is SurfaceCrossingTier.StepUp or SurfaceCrossingTier.StepDown) return true;
+        return !(ledges == LedgeRule.HandsFull && plan.NeedsHands) && plan.Reachable(world);
     }
 
     private static bool CrossableHeight(float rise) => rise is >= -DeepestDrop and <= TallestClimb;

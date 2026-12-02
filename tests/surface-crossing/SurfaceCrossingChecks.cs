@@ -1,3 +1,4 @@
+using System.Linq;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -16,6 +17,8 @@ public static class SurfaceCrossingChecks {
         Test(CheckWalkersStandOnTheBuildingThatOwnsTheSurface, data);
         Test(CheckAWorkerClimbsAnUnfamiliarPlatform, data);
         Test(CheckAWorkerTakesTheLowWayAroundATallEdge, data);
+        Test(CheckAPlayerCarryingABarrelStopsAtLedgesThatNeedHands, data);
+        Test(CheckAWorkerCarryingABarrelWalksRoundLedgesThatNeedHands, data);
         Test(CheckLedgesDoNotCarryWalkersThroughBlockedGround, data);
     }
 
@@ -144,18 +147,39 @@ public static class SurfaceCrossingChecks {
         var world = EmptyWorld(data);
         var edge = Terrain.Spawn + new Vector2(5, 3);
         world.WalkingSurfaces.Add(new RampPlatform(edge));
-        var worker = AddWorker(world, edge - Vector2.Right * 1.3f);
-        var destination = edge + Vector2.Right * 1.35f;
-        float detour = 0;
-        Vector2? entry = null;
-        for (int frame = 0; frame < 900; frame++) {
-            detour = Mathf.Max(detour, worker.Pos.Y - edge.Y);
-            if (entry == null && worker.Pos.X >= edge.X) entry = worker.Pos - edge;
-            if (world.Walk(worker, destination, 1 / 60f, reach: .13f, exact: true)) break;
+        float detour = WorkerDetourOntoRamp(world, edge, AddWorker(world, edge - Vector2.Right * 1.3f));
+        Require(detour > 4.3f, $"a worker must take the lower approach around a ledge above their reach, detoured {detour:F2} m");
+    }
+
+    private static void CheckAPlayerCarryingABarrelStopsAtLedgesThatNeedHands(GameData data) {
+        var world = EmptyWorld(data);
+        var told = Told(world);
+        var surface = InstallSurface(world);
+        Give(world, Barrel.Item);
+        foreach (var (height, towardSurface) in new[] { (.67f, true), (1.08f, true), (1.56f, true), (1.60f, false) }) {
+            surface.Height = height;
+            told.Clear();
+            float past = PushIntoLedge(world, surface, towardSurface);
+            Require(past < 0 && world.Me.SurfaceCrossing.Crossing == null,
+                $"a player hugging a barrel must stop before a {height:F2} m ledge that needs a hand, ended {past:F2} m past it");
+            Require(told.Count(m => m == SurfaceCrossing.HandsFullText) == 1,
+                $"the player must be told once why the {height:F2} m ledge stops them, heard: {string.Join(" | ", told)}");
         }
-        Require(detour > 4.3f && worker.Pos.DistanceTo(destination) < .13f,
-            $"a worker must take the lower approach around a ledge above their reach, detoured {detour:F2} m, " +
-            $"first step onto it at {entry}, ended at {worker.Pos - edge}");
+        surface.Height = .40f;
+        Require(PushIntoLedge(world, surface, towardSurface: true) > 0,
+            "a player hugging a barrel must still push up a ledge that needs no hand");
+    }
+
+    private static void CheckAWorkerCarryingABarrelWalksRoundLedgesThatNeedHands(GameData data) {
+        var world = EmptyWorld(data);
+        var edge = Terrain.Spawn + new Vector2(5, 3);
+        world.WalkingSurfaces.Add(new RampPlatform(edge) { Top = 1.08f });
+        float free = WorkerDetourOntoRamp(world, edge, AddWorker(world, edge - Vector2.Right * 1.3f));
+        Require(free < 1, $"a worker with free hands must climb the 1.08 m face where they meet it, detoured {free:F2} m");
+        var carrier = AddWorker(world, edge - Vector2.Right * 1.3f);
+        carrier.Bag.Add(Barrel.Item, 1);
+        float loaded = WorkerDetourOntoRamp(world, edge, carrier);
+        Require(loaded > 6, $"a worker hugging a barrel must walk round to where the face needs no hand, detoured {loaded:F2} m");
     }
 
     private static void CheckLedgesDoNotCarryWalkersThroughBlockedGround(GameData data) {

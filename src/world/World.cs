@@ -926,8 +926,12 @@ public sealed partial class World {
         if (Caves.Underground) { crossing = default; Caves.Move(delta); } else if (crossing.Crossing != null || !Caves.Enter(Player + delta)) {
             float dt = seconds ?? delta.Length() / PlayerSpeed;
             bool pressingOn = delta != Vector2.Zero;
-            Player = crossing.Advance(this, Player, pressingOn ? Slide(Player, delta) : Player, dt, destination,
+            bool toldHandsFull = crossing.HandsFull;
+            Player = crossing.Advance(this, Player, pressingOn ? Slide(Player, delta) : Player, dt,
+                SurfaceCrossing.LedgesFor(S.Backpack), destination,
                 movingOn: crossing.Crossing != null ? pressingOn : null);
+            // Said once on reaching the ledge, not on every frame the player keeps pushing into it.
+            if (crossing.HandsFull && !toldHandsFull) Say(SurfaceCrossing.HandsFullText);
         }
         EagleEncounter.StopAtBoundary(this);
     }
@@ -2376,13 +2380,15 @@ public sealed partial class World {
         var next = walker.Pos.MoveToward(destination, direct);
         var worker = walker as Worker;
         if (walker.Route.Count == 0 && CanStand(next)) {
-            walker.Pos = worker == null ? next : worker.SurfaceCrossing.Advance(this, walker.Pos, next, walkingSeconds, destination);
+            walker.Pos = worker == null ? next : worker.SurfaceCrossing.Advance(this, walker.Pos, next, walkingSeconds,
+                SurfaceCrossing.LedgesFor(worker.Bag), destination);
             if (worker == null || !worker.SurfaceCrossing.Blocked) return true;
         }
         if (walker.Route.Count > 0 && !CanStand(walker.Route[0])) walker.Route.Clear();
         // A search covers the whole map when no way leads there, so a failed one waits a while before the next.
         if (walker.Route.Count == 0 && S.Time >= walker.RouteRetry) {
-            if (walkSearch.Begin(walker.Pos, destination, walker.Route, exact, humanoid: worker != null) ==
+            var ledges = worker == null ? LedgeRule.Ignored : SurfaceCrossing.LedgesFor(worker.Bag);
+            if (walkSearch.Begin(walker.Pos, destination, walker.Route, exact, ledges) ==
                 WalkSearch.Result.Searching)
                 walkSearch.Continue(walker.Route, int.MaxValue);
             if (walker.Route.Count == 0) walker.RouteRetry = S.Time + RouteRetrySeconds;
@@ -2395,7 +2401,8 @@ public sealed partial class World {
             walker.Route.Clear(); walker.RouteRetry = S.Time + RouteRetrySeconds;
             return false;
         }
-        walker.Pos = worker == null ? along : worker.SurfaceCrossing.Advance(this, walker.Pos, along, walkingSeconds, waypoint);
+        walker.Pos = worker == null ? along : worker.SurfaceCrossing.Advance(this, walker.Pos, along, walkingSeconds,
+            SurfaceCrossing.LedgesFor(worker.Bag), waypoint);
         if (worker?.SurfaceCrossing.Blocked == true) { walker.Route.Clear(); return false; }
         // A crossing carries a worker past a waypoint on the lip rather than stopping with a boot on the edge.
         bool carriesPast = exactWaypoint && worker?.SurfaceCrossing.Crossing is SurfaceCrossing crossing && crossing.CarriesPast(waypoint);
@@ -2410,7 +2417,8 @@ public sealed partial class World {
         w.WorkState = WorkerWorkState.Idle;
         w.LunchHeading = 0;
         if (w.SurfaceCrossing.Crossing != null) {
-            w.Pos = w.SurfaceCrossing.Advance(this, w.Pos, w.Pos, dt, movingOn: w.SurfaceCrossing.MovingOn);
+            w.Pos = w.SurfaceCrossing.Advance(this, w.Pos, w.Pos, dt, SurfaceCrossing.LedgesFor(w.Bag),
+                movingOn: w.SurfaceCrossing.MovingOn);
             return;
         }
         if (barrelHaul.FinishAction(w, dt)) return;

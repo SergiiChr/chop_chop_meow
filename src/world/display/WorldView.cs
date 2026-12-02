@@ -1263,8 +1263,8 @@ public partial class WorldView : Node3D {
             rig.Root.Position += Vector3.Up * state.Lift;
             state.OnSteps = true;
         } else { state.Lift = 0; state.LiftSpeed = 0; state.OnSteps = false; }
-        if (state.Surface.StowsProps) { tool = vessel = null; torch = barrel = false; } else if (state.Surface.UsesOneHand) {
-            barrel = false;
+        // A barrel needs both arms, so no crossing that stows or braces is ever made while carrying one.
+        if (state.Surface.StowsProps) { tool = vessel = null; torch = false; } else if (state.Surface.UsesOneHand) {
             bool? braceLeft = state.Surface.HandStepBraceLeft;
             if (braceLeft == null) {
                 // Keep the bottle upright in the right hand. Otherwise keep a burning torch in the left when possible.
