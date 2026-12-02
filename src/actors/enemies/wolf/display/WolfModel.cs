@@ -1151,6 +1151,16 @@ public sealed class WolfModel {
     }
 
     /// <summary>
+    /// Where in the model a point is that lies <paramref name="offset"/> from the top of a leg, measured across, up and ahead
+    /// along the chest or pelvis as <paramref name="body"/> tips them.
+    /// </summary>
+    internal static Vector3 FromLegTop(WolfPose body, int leg, Vector3 offset) {
+        bool hind = leg >= 2;
+        var top = WolfShape.Pivot(leg) - WolfShape.Bones[hind ? WolfShape.Pelvis : WolfShape.Chest].At;
+        return Half.Of(body, hind).At * (top + offset);
+    }
+
+    /// <summary>
     /// Solves a leg as <see cref="Reach(WolfPose, int, Vector3, float, float)"/> does, then corrects it until the paw bone is at
     /// <paramref name="paw"/>: the plain solve leaves a paw that stands out to the side of its shoulder or hip a few centimetres off.
     /// </summary>

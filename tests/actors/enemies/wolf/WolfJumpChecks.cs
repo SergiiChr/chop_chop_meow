@@ -70,7 +70,7 @@ public static class WolfJumpChecks {
         Span<Vector3> paws = stackalloc Vector3[4];
         (float Gap, int Leg, float At) closest = (float.MaxValue, 0, 0);
         for (float t = 0; t <= 1; t += .002f) {
-            WolfJumpPoses.Paws(jump, t, paws);
+            WolfJumpPoses.Body(jump, t, paws);
             float ground = jump.HeightAt(t), wall = (jump.Edge - jump.At(t)).Dot(jump.Forward);
             for (int leg = 0; leg < 4; leg++) {
                 var paw = paws[leg];
