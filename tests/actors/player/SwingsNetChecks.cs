@@ -38,12 +38,12 @@ public partial class Game {
 
         var stepAside = PlayerControl.KeyDirection(0, -1);
         var clearing = Enumerable.Range(1, 20).Select(i => guest.Pos + stepAside * (i * .5f))
-            .First(at => Hosted.CanStand(at) && Hosted.CanStand(at - NetSwingAim * 2.7f) && Hosted.CanStand(at + stepAside * 1.2f));
+            .First(at => Hosted.CanStand(at) && Hosted.CanStand(at - NetSwingAim * 2.7f) && Hosted.CanStand(at + stepAside * 1.2f) && Hosted.CanStand(at + stepAside * 2.8f));
         guest.Pos = clearing; guest.Warp++;
         SetNeeds(guest, health: 49);
         var leaper = PlaceWolf(Hosted, new Wolf { Pos = clearing - NetSwingAim * 2.7f, Target = guest.Id });
-        await Until(() => leaper.Recover > 0, "the throat leap landing after the guest's sidestep", 6);
-        Require(guest.Health == 49 && !guest.Mauled, "the host should miss a guest who steps aside after the wolf takes off");
+        await Until(() => leaper.Recover > 0, "the throat leap landing after the guest's sprint to the side", 6);
+        Require(guest.Health == 49 && !guest.Mauled, "the host should miss a guest who sprints aside after the wolf takes off");
         Signal("landing", GD.VarToStr(leaper.Pos));
         await Signaled("dodge-seen");
         guest.Pos = stood; guest.Warp++;
@@ -69,7 +69,7 @@ public partial class Game {
         Signal("fought");
         await Until(() => world.Wolves.Count == 1 && WolfSnap.InAir(world.Wolves[0]),
             "the guest seeing the wolf leap for their throat", 10);
-        await Holding(Key.W, () => Seconds(.2));
+        await Holding(Key.Shift, () => Holding(Key.W, () => Seconds(.4)));
         var landing = GD.StrToVar(await Signaled("landing")).AsVector2();
         await Until(() => world.Wolves.Count == 1 && world.Wolves[0].Recover > 0, "the guest seeing where the wolf landed", 3);
         Require(world.Wolves[0].Pos.DistanceTo(landing) < .025f && world.Health == 49,

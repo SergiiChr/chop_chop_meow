@@ -193,7 +193,7 @@ public partial class Net : Node {
         Log($"Server: listening on UDP port {port} on every address, owner key {Short(ownerKey)}.");
         Multiplayer.MultiplayerPeer = peer; Hosting = true; owner = ownerKey;
         World.Relay = Tell; World.Made = (player, id) => RpcId(player, MethodName.MadeForYou, id);
-        World.PlaceBiteTarget = PlaceBiteTarget;
+        World.ReportedBitePosition = ReportedBitePosition;
         return Error.Ok;
     }
 
@@ -244,7 +244,7 @@ public partial class Net : Node {
         if (Online) { Log(Hosting ? "Server: closed." : "Closed the line to the server."); Multiplayer.MultiplayerPeer.Close(); }
         Multiplayer.MultiplayerPeer = new OfflineMultiplayerPeer(); Hosting = false;
         World.Host = null; World.Relay = null; World.Made = null; World.LocalId = 1;
-        World.PlaceBiteTarget = null;
+        World.ReportedBitePosition = null;
         welcomed = farewell = open = false; Owning = Opened = false; owner = ""; ownerId = 0; connectTimer = null; stamp = 0; goals.Clear(); walks.Clear(); heard.Clear(); holding.Clear(); windows.Clear();
         sequence = 0; acked.Clear(); appliedSequence = 0; work = new();
         foreach (var snapshot in sent.Values) updates.Release(snapshot);
@@ -480,10 +480,8 @@ public partial class Net : Node {
     }
 
     /// <summary>The bite uses the newest report while the rest of the player's walk glides.</summary>
-    private void PlaceBiteTarget(PlayerState player) {
-        if (player.CaveFloor == null && walks.TryGetValue(player.Id, out var walk) && walk.Warp == player.Warp)
-            World.MoveTo(walk.At);
-    }
+    private Vector2? ReportedBitePosition(PlayerState player) =>
+        player.CaveFloor == null && walks.TryGetValue(player.Id, out var walk) && walk.Warp == player.Warp ? walk.At : null;
 
     /// <summary>Host: passes a message on to one guest, or all of them.</summary>
     private void Tell(PlayerState? to, string message) {

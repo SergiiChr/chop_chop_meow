@@ -279,7 +279,7 @@ UI and input:
 | `src/world/environments/caves/display/CaveTorchAudio.cs` | The hiss and the groan of a torch burn |
 | `src/actors/enemies/wolf/WolfPatrols.cs` | Wolf dens, the wolves they let out, patrols, smell, howls and the way home |
 | `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player: howling, closing in, leaping, pinning and backing off from firelight |
-| `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: planting its paws, leaping on a fixed line and closing its jaws |
+| `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: aiming ahead of its prey, adjusting its leap and closing its jaws |
 | `src/actors/enemies/wolf/WolfCounter.cs` | A struck wolf's sideways hop, skid, run, bound behind the attacker and pivot |
 | `src/actors/enemies/wolf/WolfFollow.cs`, `src/actors/enemies/wolf/model/FollowStage.cs` | Follow mode: campfire and torch circles, and a torch follower bracing, running or standing its ground |
 | `src/actors/player/Swings.cs`, `src/actors/player/model/Swing.cs`, `src/actors/player/model/SwingShape.cs` | Players' swings at wolves: when a swing lands, the ground its blade, flame or fist passes over, and the wolves it touches |
@@ -484,7 +484,7 @@ When the field order matches, the host and guest step through the fields once to
 The welcome is a guest's first update, with the fog uncovered so far.
 
 - Updates go unreliably on their own channel, so a lost one never delays the next.
-  Other players and wolves glide between updates. On a bite's landing the host uses the target's latest movement report.
+  Other players and wolves glide between updates. The host uses the target's latest movement report to track and land a bite.
   Observers align the landing wolf and its target to the same update. The target keeps their own movement input.
   A reliable sound message carries the first-hit effect even when the update showing the wince is lost.
 - The whole world after a long stall, or a change too large for one packet, goes reliably on a third channel, so messages and actions never wait behind it.
@@ -886,12 +886,15 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
   The night's first howl plays `wolf_howl`, a lone wolf, and later ones `wolf_howl_group` (`SaveState.Howled`).
   A howl is silent beyond `HowlRadius`, so a far pack sounds far; like every placed sound it fades with distance from the player and pans with its direction.
   The howl calls every patrolling wolf within `HowlRadius` to where it stood (`WolfMode.Called`, `Wolf.Call`); a called wolf still smells on its way and goes back to patrolling once there.
-- **Approach.** After its howl a wolf trots at its player out of firelight until within `WolfSightRange`, then sprints (`Wolf.Galloping`) at `WolfChase` times `WalkSpeed` with one distant growl (`Wolf.Sprinted`), which data validation keeps above walking and below `SprintSpeed`.
+- **Approach.** After its howl a wolf trots at its player out of firelight until within `WolfSightRange`, then sprints (`Wolf.Galloping`) with one distant growl (`Wolf.Sprinted`).
+  It runs at `WolfChase` times jogging speed and lengthens its stride to keep the same advantage over a faster runner.
   Within sight it closes in only to `WolfBodies.StandOff`, within biting reach, and backs off to it at a walk (`WolfBodies.BackOffSpeed`) from a player another wolf tugs toward it (`DoorTug.TuggedTo`).
   Wolves at a player keep their bodies apart (`WolfBodies.Body`, `WolfBodies.WolfHalfWidth`): one in another's way steps aside at `WolfBodies.SideStepSpeed`, unless it holds the player.
   A hunting wolf's body faces the way it runs, or its player while it stands, creeps or backs off (`Wolf.Heading`, `WolfHunt.Face`).
-- **Bite.** Within `WolfSnap.Trigger` the wolf plants its paws and fixes its bearing and destination (`Wolf.Heading`,
-  `Wolf.SnapTo`). After `WolfSnap.Windup` it leaps for `WolfSnap.Flight` along that line.
+- **Bite.** Within `WolfSnap.Trigger` the wolf plants its paws and faces where the player's current run would take them
+  by landing (`Wolf.Heading`). After `WolfSnap.Windup` it leaps for `WolfSnap.Flight`.
+  It can shift its landing spot (`Wolf.SnapTo`) forward at a gallop and across or back at the player's jogging pace.
+  It follows a jogging turn or a straight sprint. A sharp turn across the leap at a sprint can clear its jaws.
   Solid ground and buildings can stop the leap. At landing it hits only if its jaws reach the player's body and the way
   between them is clear (`WolfSnap.JawsAhead`, `WolfSnap.Reach`). Wolves approach the body
   on the doorway path (`DoorwayPath`), and their jaws can reach onto the exposed step.
@@ -1569,7 +1572,7 @@ So a turn's inside corner is cut on the slant and a staircase of tiles has strai
 where gravel is drawn.
 Workers step `GameData.GravelSpeed` (1.2) times as far in `World.Walk` when they stand on gravel, and
 `PlayerControl.Walk` moves the player the same way; routes are found as before.
-Data validation keeps `GravelSpeed` below `WolfChase`, so a walk on gravel never outpaces a chasing wolf.
+Wolves can catch a player running on gravel.
 
 `GravelPathView` (`src/paths/display/GravelPathView.cs`) keeps a map of 8 texels a tile holding how far inside the
 gravel's edge each spot is, a half at the edge.

@@ -382,8 +382,8 @@ public sealed partial class World {
     public SaveState S { get; private set; } = new();
     public Action<string>? Notify;
     public Action<ActorAction, Vector2>? PlayerActed;
-    /// <summary>The server takes its newest movement report for the acting player as a wolf's bite lands.</summary>
-    internal Action<PlayerState>? PlaceBiteTarget;
+    /// <summary>The server's newest movement report for a wolf aiming and landing its bite.</summary>
+    internal Func<PlayerState, Vector2?>? ReportedBitePosition;
     /// <summary>Raised once the whole state has been replaced by a new game, a load or a guest's copy of the host's world; what belonged to the old world resets itself on it.</summary>
     public Action? Replaced;
     /// <summary>A named sound effect and where it happens; the simulation only names it.</summary>

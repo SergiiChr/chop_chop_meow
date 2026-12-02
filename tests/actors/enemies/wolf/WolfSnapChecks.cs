@@ -12,7 +12,10 @@ public static class WolfSnapChecks {
         Test(CheckTwoWolvesLeaveRoomForEachOthersBites, data);
         Test(CheckAStruckWolfMakesRoomToBiteBesideAnObstacle, data);
         Test(CheckAWolfGathersItselfBeforeItBites, data);
-        Test(CheckAWalkingPlayerCanEvadeAndCounter, data);
+        Test(CheckAWolfLeadsASprintAcrossItsPath, data);
+        Test(CheckAChangeOfSprintDirectionDodges, data);
+        Test(CheckAJoggingPlayerCannotWeaveClear, data);
+        Test(CheckASprintingPlayerCanDodgeAndCounter, data);
         Test(CheckAWoundedPlayerCanEvadeAThroatLeap, data);
         Test(CheckALeapStopsAtABuilding, data);
         Test(CheckSteppingIntoTheDoorwayCanEvadeABite, data);
@@ -59,7 +62,48 @@ public static class WolfSnapChecks {
         Require(world.Health == 100 - 2 * data.WolfBite, "a wolf should bite again about 1.15 seconds after its last bite");
     }
 
-    private static void CheckAWalkingPlayerCanEvadeAndCounter(GameData data) {
+    private static void CheckAWolfLeadsASprintAcrossItsPath(GameData data) {
+        foreach (float health in new[] { 100f, 49f }) {
+            var world = NightWorld(data);
+            SetNeeds(world, health: health);
+            world.Me.Sprinting = true;
+            WalkThroughSnap(world, Vector2.Right, .16f);
+            var wolf = PlaceWolf(world, new Wolf { Pos = world.Player + Vector2.Up * (health == 100 ? 1.3f : 3.3f) });
+            WalkThroughSnap(world, Vector2.Right, .76f);
+            Require(health == 100 ? world.Health < health : wolf.Pinning,
+                $"a wolf should lead a player already sprinting across its path (health {health})");
+        }
+    }
+
+    private static void CheckAChangeOfSprintDirectionDodges(GameData data) {
+        foreach (float health in new[] { 100f, 49f }) {
+            var world = NightWorld(data);
+            SetNeeds(world, health: health);
+            world.Me.Sprinting = true;
+            WalkThroughSnap(world, Vector2.Right, .16f);
+            var wolf = PlaceWolf(world, new Wolf { Pos = world.Player - Vector2.Right * 1.4f });
+            WalkThroughSnap(world, Vector2.Right, .24f);
+            Require(WolfSnap.Winding(wolf), "the wolf should be crouching behind the sprinting player");
+            WalkThroughSnap(world, Vector2.Up, .5f);
+            Require(wolf.Recover > 0 && world.Health == health && !wolf.Pinning,
+                $"cutting across the leap at a sprint should evade it (health {health})");
+        }
+    }
+
+    private static void CheckAJoggingPlayerCannotWeaveClear(GameData data) {
+        foreach (float health in new[] { 100f, 49f }) {
+            var world = NightWorld(data);
+            SetNeeds(world, health: health);
+            PlaceWolf(world, new Wolf { Pos = world.Player - Vector2.Right * 1.4f });
+            WalkThroughSnap(world, Vector2.Right, .2f);
+            WalkThroughSnap(world, Vector2.Up, .22f);
+            WalkThroughSnap(world, Vector2.Down, .34f);
+            Require(health == 100 ? world.Health < health : world.Mauled,
+                $"a wolf should land its attack when a jogger weaves (health {health})");
+        }
+    }
+
+    private static void CheckASprintingPlayerCanDodgeAndCounter(GameData data) {
         var world = AxeNight(data);
         var wolf = PlaceWolf(world, new Wolf { Pos = world.Player + new Vector2(1.3f, 0) });
         var heard = Listen(world);
@@ -67,16 +111,18 @@ public static class WolfSnapChecks {
         Require(WolfSnap.Winding(wolf), "a wolf should telegraph its snap as it comes into range");
         var planted = wolf.Pos;
         float aim = wolf.Heading;
+        world.Me.Sprinting = true;
         WalkThroughSnap(world, Vector2.Up, .24f);
         Require(wolf.Pos == planted && wolf.Heading == aim, "a wolf should plant its paws and lock its aim through the windup");
-        SnapTick(world, .28f);
-        Require(world.Health == 100 && !heard.Contains("wolf_bite"), "walking sideways through the snap should evade its jaws");
-        Require(wolf.Pos.X < planted.X - .12f && MathF.Abs(wolf.Pos.Y - planted.Y) < .01f,
-            "the snap should leap forward along its committed line");
+        WalkThroughSnap(world, Vector2.Up, .28f);
+        Require(world.Health == 100 && !heard.Contains("wolf_bite"), "sprinting sideways through the snap should evade its jaws");
+        Require(wolf.Pos.DistanceTo(world.Player) > WolfSnap.Reach,
+            "the sprint should carry the player beyond the landing");
 
         var landing = wolf.Pos;
         SnapTick(world, .1f);
         Require(wolf.Pos == landing && wolf.Heading == aim, "after missing the wolf should stay planted where it landed");
+        WalkThroughSnap(world, (wolf.Pos - world.Player).Normalized(), .14f);
         world.Attack(wolf.Pos - world.Player);
         SnapTick(world, .42f);
         Require(wolf.Health < data.WolfHealth && world.Health == 100, "a player can counter an exposed wolf after evading");
@@ -88,6 +134,7 @@ public static class WolfSnapChecks {
         var wolf = PlaceWolf(world, new Wolf { Pos = world.Player + new Vector2(3, 0) });
         SnapTick(world, .06f);
         Require(wolf.Leap > 0, "a nearby wolf should commit to a throat leap at half health");
+        world.Me.Sprinting = true;
         WalkThroughSnap(world, Vector2.Up, .74f);
         Require(!world.Mauled && world.Health == 49, "a throat leap that misses should leave the wounded player standing");
         var after = world.Player;
@@ -180,6 +227,7 @@ public static class WolfSnapChecks {
         world.Strike(wolf, 1);
         for (int i = 0; i < 175 && !WolfSnap.Winding(wolf); i++) SnapTick(world, .02f);
         Require(WolfSnap.Winding(wolf), "the struck wolf should come in for another bite");
+        world.Me.Sprinting = true;
         WalkThroughSnap(world, Vector2.Up, .55f);
         Require(world.Health == 100 && wolf.Recover > 0, "the aggravated wolf should still miss a player who sidesteps the committed bite");
         var landing = wolf.Pos;

@@ -1214,8 +1214,8 @@ If you die underground, the recovery box stays where you fell, and one for what 
 
 Crush rocks at a bench with a steel hammer for 10 gravel per stone, or cut stone bricks for 1 gravel alongside each pair.
 A gravel path is a building of one tile, a metre square, for 4 gravel.
-You and your workers move 1.2 times as fast on gravel, walking or sprinting, and your steps crunch; a wolf at your heels
-still outruns a walk.
+You and your workers move 1.2 times as fast on gravel, walking or sprinting, and your steps crunch.
+A chasing wolf can still catch you.
 Workers keep their usual routes, so lay paths along the lines they already walk.
 
 Tiles join into paths three quarters of a metre wide with round ends:
@@ -1441,7 +1441,7 @@ Wolves are the same every night: one stands two blows of a steel axe and falls t
 A wolf that smells you within 30 metres while you are out in the open, but too far off to see you, turns to you where it stands, up to 1.3 seconds for a wolf walking away from you, then howls, and every patrolling wolf within 80 metres runs to the howl, ready to smell you on the way.
 After its howl it closes in, and once it is near enough to see you outside firelight it breaks into a sprint.
 A wolf that finds you already within sight goes for you without a howl.
-A sprinting wolf gallops faster than you walk, but sprinting outruns it.
+A galloping wolf can catch you even if you sprint straight away.
 A wolf that reaches you stops at biting distance, about a metre off, and waits there without biting while another wolf tugs you and it has no arm of yours to take.
 
 ### Fighting
@@ -1473,9 +1473,10 @@ A wolf winces, hops sideways and skids if it survives a weapon blow on its first
 second hop behind you, lands on its forepaws and slides its hindquarters round to face you. Only then can it bite again.
 In tight ground it recoils and growls. A struck wolf runs whenever it moves in the open, and later hits still make it reel.
 
-A wolf at biting distance plants its paws and crouches for 0.3 seconds, then makes a short leap along that line.
+A wolf at biting distance plants its paws, aims ahead of you and crouches for 0.3 seconds before it leaps.
 Wolves leave room for packmates to land and run aside if they are too close to leap and blocked from backing up.
-Its jaws close as it lands. Step sideways during the crouch or leap to get clear.
+Its jaws close as it lands. It can follow a jog through a turn.
+Hold Shift and cut sharply across its path during the crouch or leap to get clear.
 A blow that lands before the jaws close interrupts the bite.
 A wolf that misses lands hard and stands for about half a second, giving you time to counter.
 A wolf you have hit then runs in an arc away from you and back in for another bite.
@@ -1613,7 +1614,7 @@ A player left inside goes on seeing the other one dragged out for a moment befor
 ### Wolf kills
 
 At half health or less, away from fire and shelter, a nearby wolf crouches for a longer leap at your throat.
-You can step clear of this leap too. If it catches you, the wolf pins you, the pack rushes in to feed and you die within seconds.
+A sharp turn across the leap during a Shift sprint can dodge it too. If it catches you, the wolf pins you, the pack rushes in to feed and you die within seconds.
 Wolves that kill you by a pin or a bite eat your food, but leave empty jam bottles in the recovery box. After a pin the pack keeps feeding until you respawn.
 
 A slain wolf falls over and leaves a carcass that lasts until it is butchered: hold right mouse on it for 4 raw meat.

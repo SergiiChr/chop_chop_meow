@@ -29,6 +29,9 @@ public sealed class WolfHunt(World world) {
 
     internal float RunSpeed => world.Data.WalkSpeed * world.Data.WolfChase;
 
+    /// <summary>A wolf in pursuit can match a faster player's pace and still close the gap.</summary>
+    internal float ChaseSpeed => Math.Max(RunSpeed, world.PlayerSpeed * world.Data.WolfChase);
+
     /// <summary>The first hit turns a surviving wolf on its attacker, if it hasn't got prey to let go of.</summary>
     internal bool ReactToHit(Wolf wolf, bool burnt) {
         if (wolf.Aggressive) return false;
@@ -102,6 +105,10 @@ public sealed class WolfHunt(World world) {
         world.S.Actor.PackAttack = pack;
         if (packHold is LightHold.CirclesFire or LightHold.HeldByTorch)
             world.WolfFollow.Arrange(hunters, packHold == LightHold.CirclesFire ? fire : null);
+        var player = world.S.Actor;
+        var velocity = player.LastHuntPosition is { } last && last.Warp == player.Warp && dt > 0
+            ? ((player.Pos - last.Pos) / dt).LimitLength(world.PlayerSpeed) : Vector2.Zero;
+        player.LastHuntPosition = (player.Pos, player.Warp);
         // A wounded player invites a leap for the throat. While light holds the pack back, only a wolf that turned on them leaps.
         if (!world.Downed && world.S.Health <= World.TakedownHealth && !world.DoorTug.Tugged && !AnyLeaping(hunters)) {
             Wolf? hunter = null;
@@ -116,16 +123,15 @@ public sealed class WolfHunt(World world) {
                     wolf.Threaten > 0 || wolf.Recover > 0 || wolf.Circle != 0 || WolfCounter.Active(wolf)) continue;
                 hunter = wolf; closest = distance;
             }
-            if (hunter != null && world.WolfSnap.Commit(hunter, mark, throat: true))
+            if (hunter != null && world.WolfSnap.Commit(hunter, mark, velocity, throat: true))
                 world.Say("A wolf gathers to leap for your throat!");
         }
-        // A chase always outpaces a walk but not a sprint.
-        float speed = world.Data.WolfTrot, chase = RunSpeed;
+        float speed = world.Data.WolfTrot, chase = ChaseSpeed;
         foreach (var wolf in hunters) {
             var from = wolf.Pos;
             wolf.Attack = Math.Max(0, wolf.Attack - dt);
             var hold = HoldOf(wolf, packHold);
-            Hunt(wolf, dt, hold, speed, chase);
+            Hunt(wolf, dt, hold, speed, chase, velocity);
             Face(wolf, from, dt, KeepsRound(wolf, hold));
         }
         world.WolfBodies.KeepApart(hunters, dt, packHold == LightHold.CirclesFire);
@@ -161,7 +167,7 @@ public sealed class WolfHunt(World world) {
     /// Moves one wolf hunting the acting player through this tick: at a doorway, howling, in the air, feeding, reeling,
     /// snapping, running off, or closing in as the light and the torch let it.
     /// </summary>
-    private void Hunt(Wolf wolf, float dt, LightHold hold, float speed, float chase) {
+    private void Hunt(Wolf wolf, float dt, LightHold hold, float speed, float chase, Vector2 velocity) {
         // A wolf stands braced only for as long as follow mode keeps finding its player close.
         bool braced = wolf.Follow == FollowStage.Braced;
         if (braced) wolf.Follow = FollowStage.Circling;
@@ -192,7 +198,7 @@ public sealed class WolfHunt(World world) {
         } else if (wolf.Flee > 0) {
             // A burnt wolf runs off for a moment; one routed gallops until the player has lost sight of it.
             wolf.Flee -= dt; wolf.Galloping = false;
-            float pace = wolf.Aggressive || wolf.Follow == FollowStage.Routed ? chase : speed;
+            float pace = wolf.Aggressive || wolf.Follow == FollowStage.Routed ? RunSpeed : speed;
             wolf.Pos = world.Slide(wolf.Pos, AwayFromPlayer(wolf) * dt * pace);
             if (wolf.Follow == FollowStage.Routed && (wolf.Flee <= 0 || !world.Sees(wolf.Pos))) world.WolfFollow.GiveUp(wolf);
         } else if (KeepsRound(wolf, hold)) {
@@ -206,10 +212,10 @@ public sealed class WolfHunt(World world) {
             wolf.Galloping = false;
             Close(wolf, dt * speed * CreepPace, dt);
             Growl(wolf);
-            world.WolfSnap.Start(wolf);
+            world.WolfSnap.Start(wolf, velocity);
         } else if (wolf.Circle != 0) {
             wolf.Galloping = true;
-            Circle(wolf, dt, chase);
+            Circle(wolf, dt, RunSpeed);
         } else if (!wolf.Aggressive && !wolf.Galloping
             && wolf.Pos.DistanceTo(world.Player) > world.Data.WolfSightRange) {
             // Out of the light a wolf closes in unseen, then sprints once it is near enough to see the player.
@@ -219,7 +225,7 @@ public sealed class WolfHunt(World world) {
             wolf.Galloping = true;
             Close(wolf, dt * chase, dt);
             Growl(wolf);
-            world.WolfSnap.Start(wolf);
+            world.WolfSnap.Start(wolf, velocity);
         }
     }
 
