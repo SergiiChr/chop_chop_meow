@@ -190,6 +190,15 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     }
 
     /// <summary>Puts the player by X1 or at a named spot in the caves, with a lit torch unless <c>--unlit</c> is given, or with a full lantern in hand for <c>--cave-lantern</c>.</summary>
+    /// <summary>A step from one of the cave's saltpeter deposits, largest first, looking at it.</summary>
+    private (Vector3 At, Vector3 Toward) BySaltpeter(int number) {
+        var deposit = world.ThingsOf(ThingKind.Saltpeter).OrderByDescending(thing => thing.Remaining).ElementAt(number);
+        var lies = new Vector3(deposit.Pos.X, deposit.CaveFloor!.Value, deposit.Pos.Y);
+        foreach (var way in (ReadOnlySpan<Vector2>)[Vector2.Right, Vector2.Left, Vector2.Up, Vector2.Down])
+            if (ValleyCaves.Map.Stand(deposit.Pos + way * 1.3f, lies.Y, out var spot)) return (new Vector3(deposit.Pos.X + way.X * 1.3f, spot.Floor, deposit.Pos.Y + way.Y * 1.3f), lies);
+        return (lies, lies + Vector3.Right);
+    }
+
     private void CavePlay(string start) {
         world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .31f);
         if (Launch.Has("--cave-lantern")) {
@@ -213,6 +222,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 "far" => Before(ValleyCaves.FarSide, ValleyCaves.FarSideBack),
                 "dead1" => Before(ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0]),
                 "dead2" => Before(ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1]),
+                ['s', 'a', 'l', 't', .. var deposit] => BySaltpeter(deposit.Length > 0 ? int.Parse(deposit) : 0),
                 ['d', 'e', 'n', var den] => BeforeDen(den - '1'),
                 ['t', .. var passage] => Along(passage),
                 _ => (ValleyCaves.Map.Places[int.Parse(start)], ValleyCaves.Map.Places[int.Parse(start)] + Vector3.Right),

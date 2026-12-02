@@ -2514,7 +2514,7 @@ public partial class WorldView : Node3D {
         burnAge = burned;
         // The view goes dark for a moment between the valley and the caves, and changes while it is dark.
         // It does the same on the pass, where the hills drawn round the trail change from the valley's to the Badlands'.
-        bool crossing = !below && !belowShown && OnBadlandsGround(World.Player) != badlandsShown;
+        bool crossing = !below && !belowShown && PassTerrain.Contains(World.Player) && OnBadlandsGround(World.Player) != badlandsShown;
         bool changing = (below != belowShown || crossing) && !worldReplaced && shade.Color.A < 1;
         shade.Color = new Color(0, 0, 0, Mathf.MoveToward(shade.Color.A, changing ? 1 : 0, dt / (changing ? ShadeIn : ShadeOut)));
         shade.Visible = shade.Color.A > 0;
