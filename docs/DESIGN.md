@@ -594,8 +594,9 @@ Other machines use that range and the shared height query to fit the pose to the
 surface while the body moves.
 The hand step lifts the lead boot before moving it over the face and keeps each knee bend continuous around a planted boot.
 The hand-braced landing needs room on the lower surface for a palm. The palm and opposite boot stay planted while the
-walker absorbs the impact with the other knee low. The recovery shifts weight onto the boot and blends into standing
-or the walk gait according to movement input.
+walker absorbs the impact with the other knee low.
+The knee bends just enough to clear the floor without moving the boot.
+The recovery shifts weight onto the boot and blends into standing or the walk gait according to movement input.
 The two-handed climbs and the hand-braced landing stow held items in the drawing without changing the load or the selected slot.
 
 Motion references include [stair motion capture](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0239148),

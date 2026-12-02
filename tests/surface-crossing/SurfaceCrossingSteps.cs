@@ -45,8 +45,9 @@ internal static class SurfaceCrossingSteps {
         return surface;
     }
 
-    /// <summary>Walks off a high ledge, releases the keys, and reads contact from the posed boots, knee and palm.</summary>
-    internal static (int BracedFrames, float Runout) HandLandOffPlatform(World world, FlatSurface surface) {
+    /// <summary>Walks off a high ledge and reads contact and knee travel from the posed rig.</summary>
+    internal static (int BracedFrames, float Runout, float KneeSideStep) HandLandOffPlatform(
+        World world, FlatSurface surface, bool movingOn = false) {
         const float dt = 1 / 60f;
         var direction = Vector2.Left;
         world.Player = surface.Edge - direction * 1.45f;
@@ -55,11 +56,13 @@ internal static class SurfaceCrossingSteps {
         bool landing = false;
         Vector3? planted = null;
         int frames = 0, longest = 0;
+        float kneeSideStep = 0;
+        Vector2? previousKnees = null;
         var rig = new ActorRig(ActorSkin.Player);
         try {
             for (int frame = 0; frame < 180; frame++) {
                 var was = world.Player;
-                world.MovePlayer(landing ? Vector2.Zero : direction * world.PlayerSpeed * dt, dt);
+                world.MovePlayer(landing && !movingOn ? Vector2.Zero : direction * world.PlayerSpeed * dt, dt);
                 time += ActorAnimation.Advance(ActorAction.Jog, dt, world.Player.DistanceTo(was));
                 var motion = world.Me.SurfaceCrossing;
                 var gait = ActorAnimation.PoseAt(ActorAction.Jog, time, true);
@@ -69,13 +72,21 @@ internal static class SurfaceCrossingSteps {
                     continue;
                 }
                 Require(crossing.Tier == SurfaceCrossingTier.HandLanding, "the tall drop must use a hand landing");
-                if (landing) Require(!motion.MovingOn, "the committed landing must continue after the player releases the key");
+                if (landing) Require(motion.MovingOn == movingOn, "the committed landing must follow the held movement");
                 landing = true;
                 var at = world.Player + feet.Offset;
                 var root = new Transform3D(new Basis(Vector3.Up, feet.Yaw), WorldView.To3(at, feet.Height));
                 rig.Root.Transform = root;
                 rig.Show(feet.Brace(pose, root, leftFree: true, rightFree: true), null, false);
                 feet.PlaceBoots(rig);
+                if (motion.Phase is > .50f and < .84f) {
+                    var knees = new Vector2(KneeToSide(rig, true), KneeToSide(rig, false));
+                    if (previousKnees is Vector2 lastKnees) {
+                        var change = (knees - lastKnees).Abs();
+                        kneeSideStep = Mathf.Max(kneeSideStep, Mathf.Max(change.X, change.Y));
+                    }
+                    previousKnees = knees;
+                }
                 var contact = LoadedPalm(rig, root, surface.Edge);
                 if (contact == null) { planted = null; frames = 0; } else if (planted is not Vector3 previous || previous.DistanceTo(contact.Value) > .035f) {
                     planted = contact; frames = 1;
@@ -83,7 +94,12 @@ internal static class SurfaceCrossingSteps {
             }
         } finally { rig.Root.Free(); }
         Require(landing && world.Me.SurfaceCrossing.Crossing == null, "the walker must finish the hand landing after letting go");
-        return (longest, (world.Player - surface.Edge).Dot(direction));
+        return (longest, (world.Player - surface.Edge).Dot(direction), kneeSideStep);
+    }
+
+    private static float KneeToSide(ActorRig rig, bool left) {
+        var (hip, knee, _) = rig.LegJoints(left);
+        return knee.X - hip.X;
     }
 
     private static Vector3? LoadedPalm(ActorRig rig, Transform3D root, Vector2 edge) {

@@ -396,6 +396,17 @@ public sealed class ActorRig {
         var ankle = hip + line * reach;
         var across = line.Cross(forward);
         float aim = turn is KneeTurn held ? Mathf.MoveToward(held.Last, 0, held.Return) : 0;
+        float kneeFloor = lip.Bottom + .055f;
+        if (lip.ProtectKnee) {
+            // Lift the knee by the smallest turn that clears the floor, without moving the planted boot.
+            var heightByTurn = new Vector2(forward.Y, across.Y) * radius;
+            float lift = kneeFloor - hip.Y - middle.Y;
+            if (lift > heightByTurn.X && heightByTurn.LengthSquared() > .00000001f) {
+                float highest = heightByTurn.Angle();
+                float clearArc = Mathf.Acos(Mathf.Min(1, lift / heightByTurn.Length()));
+                aim = highest - Mathf.Sign(highest) * clearArc;
+            }
+        }
         var preferred = At(aim);
         if (Clears(preferred)) return (preferred, aim);
         if (turn is KneeTurn previous && Clears(At(previous.Last))) return NearestClear(aim, previous.Last);
@@ -422,7 +433,7 @@ public sealed class ActorRig {
             return (At(clear), Mathf.Wrap(clear, -Mathf.Pi, Mathf.Pi));
         }
 
-        bool Clears(Vector3 knee) => (!lip.ProtectKnee || hip.Y + knee.Y >= lip.Bottom + .055f)
+        bool Clears(Vector3 knee) => (!lip.ProtectKnee || hip.Y + knee.Y >= kneeFloor - .0001f)
             && Clear(hip, hip + knee, .025f) && Clear(hip + knee, ankle, .015f);
 
         bool Clear(Vector3 a, Vector3 b, float margin) {

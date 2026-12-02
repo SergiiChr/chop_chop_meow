@@ -10,6 +10,7 @@ public static class SurfaceCrossingChecks {
         Test(CheckWalkersCrossRaisedPlatforms, data);
         Test(CheckWalkersCrossRecessedFloors, data);
         Test(CheckHandLandingPlantsAPalmAndLowersTheTrailingKnee, data);
+        Test(CheckHandLandingKeepsTheKneesFromPoppingSideways, data);
         Test(CheckWalkersStandOnTheBuildingThatOwnsTheSurface, data);
         Test(CheckAWorkerClimbsAnUnfamiliarPlatform, data);
         Test(CheckAWorkerTakesTheLowWayAroundATallEdge, data);
@@ -46,10 +47,20 @@ public static class SurfaceCrossingChecks {
         var world = EmptyWorld(data);
         var surface = InstallSurface(world);
         surface.Height = 1.60f;
-        var (bracedFrames, runout) = HandLandOffPlatform(world, surface);
+        var (bracedFrames, runout, _) = HandLandOffPlatform(world, surface);
         Require(bracedFrames >= 4, $"the hand and leading boot must hold while the trailing knee is low, held {bracedFrames} frames");
         Require(runout is > .4f and < 1.60f && Mathf.Abs(world.WalkingHeight(world.Player)) < .02f,
             $"releasing the keys must recover in the landing area, ended {runout:F2} m past the edge");
+    }
+
+    private static void CheckHandLandingKeepsTheKneesFromPoppingSideways(GameData data) {
+        foreach (bool movingOn in new[] { false, true }) {
+            var world = EmptyWorld(data);
+            var surface = InstallSurface(world);
+            surface.Height = 1.60f;
+            var (_, _, sideStep) = HandLandOffPlatform(world, surface, movingOn);
+            Require(sideStep < .040f, $"a landing knee must not jump sideways in one frame, moved {sideStep:F3} m");
+        }
     }
 
     private static void CheckWalkersStandOnTheBuildingThatOwnsTheSurface(GameData data) {
