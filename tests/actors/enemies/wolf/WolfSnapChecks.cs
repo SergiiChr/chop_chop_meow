@@ -15,6 +15,7 @@ public static class WolfSnapChecks {
         Test(CheckAWolfLeadsASprintAcrossItsPath, data);
         Test(CheckAStraightDiagonalSprintPastAWolfGetsCaught, data);
         Test(CheckAStraightRunnerIsCaughtOnTheLatestReport, data);
+        Test(CheckStartingAStraightSprintDoesNotDodge, data);
         Test(CheckEndingAStraightSprintDoesNotDodge, data);
         Test(CheckAChangeOfSprintDirectionDodges, data);
         Test(CheckAJoggingPlayerCannotWeaveClear, data);
@@ -103,6 +104,21 @@ public static class WolfSnapChecks {
             }
             Require(world.Health == 100 - data.WolfBite,
                 $"a report that reaches the host on the landing tick should still result in a bite (sprinting {sprinting})");
+        }
+    }
+
+    private static void CheckStartingAStraightSprintDoesNotDodge(GameData data) {
+        foreach (float health in new[] { 100f, 49f }) {
+            var world = NightWorld(data);
+            SetNeeds(world, health: health);
+            WalkThroughSnap(world, Vector2.Right, .16f);
+            var wolf = PlaceWolf(world, new Wolf { Pos = world.Player + Vector2.Up * (health == 100 ? 1.3f : 3.3f) });
+            WalkThroughSnap(world, Vector2.Right, .18f);
+            Require(WolfSnap.Winding(wolf), "the wolf should crouch beside the jogging player");
+            world.Me.Sprinting = true;
+            WalkThroughSnap(world, Vector2.Right, .56f);
+            Require(health == 100 ? world.Health < health : wolf.Pinning,
+                $"pressing Shift while holding the same direction should still lead to a hit (health {health})");
         }
     }
 

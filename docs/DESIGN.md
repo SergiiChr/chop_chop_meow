@@ -892,7 +892,7 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
   Within sight it closes in only to `WolfBodies.StandOff`, within biting reach, and backs off to it at a walk (`WolfBodies.BackOffSpeed`) from a player another wolf tugs toward it (`DoorTug.TuggedTo`).
   Wolves at a player keep their bodies apart (`WolfBodies.Body`, `WolfBodies.WolfHalfWidth`): one in another's way steps aside at `WolfBodies.SideStepSpeed`, unless it holds the player.
   A hunting wolf's body faces the way it runs, or its player while it stands, creeps or backs off (`Wolf.Heading`, `WolfHunt.Face`).
-- **Bite.** Within `WolfSnap.Trigger` the wolf plants its paws and faces ahead of a sprinting player (`Wolf.Heading`).
+- **Bite.** Within `WolfSnap.Trigger` the wolf plants its paws and aims ahead along the player's current course (`Wolf.Heading`).
   After `WolfSnap.Windup` it leaps for `WolfSnap.Flight`.
   It can shift its landing spot (`Wolf.SnapTo`) forward at a gallop and across or back at the player's jogging pace.
   It follows a jogging turn or a straight sprint. A sharp turn across the leap at a sprint can clear its jaws.

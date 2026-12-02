@@ -29,21 +29,23 @@ public sealed class WolfSnap(World world) {
     /// A wolf within reach starts a snap. While another wolf tugs its player it takes an arm instead,
     /// or waits beside the player with both arms taken.
     /// </summary>
-    internal void Start(Wolf wolf, Vector2 velocity) {
+    internal void Start(Wolf wolf, Vector2 course) {
         if (world.DoorTug.TakeSide(wolf) || world.DoorTug.Tugged || world.Downed || wolf.Attack > 0) return;
         var mark = BitePosition();
         float gap = wolf.Pos.DistanceTo(mark);
         // Up against the player it first backs up far enough to leap.
         if (gap >= Trigger || gap < JawsAhead + ShortestHop - Reach * .6f) return;
-        Commit(wolf, mark, velocity, throat: false);
+        Commit(wolf, mark, course, throat: false);
     }
 
-    internal bool Commit(Wolf wolf, Vector2 mark, Vector2 velocity, bool throat) {
+    internal bool Commit(Wolf wolf, Vector2 mark, Vector2 course, bool throat) {
         var toward = mark - wolf.Pos;
         float gap = toward.Length();
-        // Lead a crossing sprint far enough that the wolf can follow it sideways at a jog on this bearing.
+        // Aim along the course the player is already taking, allowing for them to accelerate to a sprint.
+        // Looking ahead by at least gap / jogging speed keeps a straight runner within sideways reach.
         float leadTime = Math.Max(Windup + (throat ? World.LeapSeconds : Flight), gap / world.Data.WalkSpeed);
-        var aim = toward + velocity * leadTime;
+        float sprint = world.Data.MoveSpeed(true) * world.FoodEffects.SprintMultiplier;
+        var aim = toward + course * (sprint * leadTime);
         float heading = aim.LengthSquared() > 1e-6f ? aim.Angle() : wolf.Heading;
         float jawsAhead = throat ? ThroatJawsAhead : JawsAhead;
         float longHop = throat ? World.LeapRange - jawsAhead : LongestHop;
