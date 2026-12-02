@@ -223,7 +223,8 @@ public sealed class Explosives(World world) {
             var at = rock.Pos + Vector2.FromAngle((float)rolls.NextDouble() * Mathf.Tau) * (.6f + (float)rolls.NextDouble() * 1.6f);
             if (rock.CaveFloor is not float level) { if (world.CanStand(at)) return at; } else if (ValleyCaves.Map.Stand(at, level, out var spot)) { floor = spot.Floor; return at; }
         }
-        return rock.Pos;
+        // A saltpeter deposit sits in its wall, where nothing loose can lie: its leftovers fall to the floor in front of it.
+        return rock.Kind == ThingKind.Saltpeter ? rock.Pos - Vector2.FromAngle(rock.Rotation) * Saltpeter.StandOff : rock.Pos;
     }
 
     /// <summary>Breaks a rock or a deposit: nothing is left to mine, and half of what it held lies about in loose heaps to pick up.</summary>

@@ -35,8 +35,8 @@ public static class MountainPassChecks {
         var (valley, badlands) = MountainPass.Span(0);
         var left = world.Things.Where(thing => PassTerrain.Contains(thing.Pos) && thing.Pos.Y < valley && thing.Pos.Y > badlands).ToList();
         var deposits = left.Where(thing => thing.Kind == ThingKind.Stone).ToList();
-        Require(deposits.Count == 2 && deposits.All(deposit => deposit.Small && deposit.Remaining == World.StonePile / 3),
-            $"the fallen rock should leave two small deposits of a third of an ordinary one's stone, but left {string.Join(", ", deposits.Select(deposit => deposit.Remaining))}");
+        Require(deposits.Count == 2 && deposits.All(deposit => deposit.Small && deposit.Remaining == 21),
+            $"the fallen rock should leave two small deposits of 21 stone, a third of an ordinary one's, but left {string.Join(", ", deposits.Select(deposit => deposit.Remaining))}");
         Require(left.Count(thing => thing.Kind == ThingKind.LooseStone) == 3, $"the fallen rock should leave three heaps of loose stone, but left {left.Count(thing => thing.Kind == ThingKind.LooseStone)}");
         Require(world.Explosives.Recent[^1].PassSections == 1, $"the blast should tell every window that the first rock alone came down, but it tells of sections {world.Explosives.Recent[^1].PassSections:b}");
         MountainPassSteps.WalkTrail(world, PassTerrain.ValleyEnd, PassTerrain.BadlandsEnd);

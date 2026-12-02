@@ -49,6 +49,7 @@ internal sealed class BlastView {
     private readonly List<Part> parts = new();
     private readonly Random rolls = new(733);
     private int shown;
+    private bool below;
     private float flashAge = FlashSeconds;
 
     public BlastView(WorldView view, Node3D scene) {
@@ -74,17 +75,26 @@ internal sealed class BlastView {
 
     /// <summary>Forgets the blasts a world just loaded or joined lists, so only ones that go off from now on are shown.</summary>
     public void Reset(World world) {
-        foreach (var part in parts) part.Node.QueueFree();
-        parts.Clear();
-        foreach (var stone in stones) stone.Node.QueueFree();
-        stones.Clear();
+        Clear();
         shown = 0;
         foreach (var blast in world.Explosives.Recent) shown = Math.Max(shown, blast.Id);
     }
 
+    private void Clear() {
+        foreach (var part in parts) part.Node.QueueFree();
+        parts.Clear();
+        foreach (var stone in stones) stone.Node.QueueFree();
+        stones.Clear();
+    }
+
     /// <summary>Shows the blasts that have gone off since the last frame on the player's level, and moves the parts in the air.</summary>
     public void Update(World world, float dt) {
-        foreach (var blast in world.Explosives.Recent) {
+        // What lies about from a blast stays on its level: none of it shows once the player goes below or comes up.
+        if (world.Caves.Underground != below) { below = !below; Clear(); }
+        var recent = world.Explosives.Recent;
+        // By index: a foreach over the list's interface would box its enumerator every frame.
+        for (int i = 0; i < recent.Count; i++) {
+            var blast = recent[i];
             if (blast.Id <= shown) continue;
             shown = blast.Id;
             bool sameLevel = blast.CaveFloor.HasValue == world.Caves.Underground;
@@ -123,8 +133,9 @@ internal sealed class BlastView {
     /// </summary>
     public float Emerged(Thing thing, World world) {
         if (thing.Kind is not (ThingKind.Stone or ThingKind.LooseStone) || thing.CaveFloor != null || !PassTerrain.Contains(thing.Pos)) return 1;
-        foreach (var blast in world.Explosives.Recent)
-            if (blast.PassSections != 0 && thing.Id > blast.Id) return Mathf.SmoothStep(EmergeFrom, EmergeTo, world.Time - blast.Time);
+        var recent = world.Explosives.Recent;
+        for (int i = 0; i < recent.Count; i++)
+            if (recent[i].PassSections != 0 && thing.Id > recent[i].Id) return Mathf.SmoothStep(EmergeFrom, EmergeTo, world.Time - recent[i].Time);
         return 1;
     }
 

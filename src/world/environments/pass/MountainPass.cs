@@ -63,7 +63,8 @@ public sealed class MountainPass(World world) {
 
     /// <summary>
     /// Leaves what a fallen section breaks into where it stood: two small stone deposits by the trail's edges and three
-    /// heaps of loose stone, all in its middle third, so each end stays clear for the next charge.
+    /// heaps of loose stone, all in its middle third, which leaves room at each end to put the next charge down.
+    /// That charge's blast reaches them as it does any stone.
     /// </summary>
     private void Litter(int section) {
         var (valley, badlands) = Span(section);

@@ -155,6 +155,9 @@ public static class ArmReach {
             + trunk * (forearm * (grip * held));
     }
 
+    /// <summary>How the right fist turns a tool held in it, measured from the rig's root.</summary>
+    internal static Basis RightGrip(Pose pose) => TrunkBasis(pose) * ArmBases(pose, false).Forearm * new Basis(Vector3.Up, Mathf.DegToRad(pose.Grip));
+
     /// <summary>Where a shoulder is in the world for a pose, on a rig placed at <paramref name="root"/>.</summary>
     public static Vector3 Shoulder(Pose pose, Transform3D root, bool left) =>
         root * FromTrunk(pose, HumanShape.Standard.Shoulder(left));

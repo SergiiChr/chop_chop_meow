@@ -59,6 +59,9 @@ public sealed class ActorRig {
     /// <summary>Where the chest turns on the belly, from the hips.</summary>
     private readonly Vector3 waist;
     public Node3D Head => head;
+    internal static readonly Vector3 EyePoint = new(0, .145f, .108f);
+    /// <summary>The midpoint of the two eyes after the head and body have been posed.</summary>
+    internal Vector3 EyePosition => head.GlobalTransform * EyePoint;
 
     /// <summary>
     /// The body's parts for tearing it apart, each ready to be moved on its own: the head, the trunk, and each arm and
@@ -241,7 +244,7 @@ public sealed class ActorRig {
     private void BuildFace(string skinTone, string hair) {
         foreach (float side in new[] { -1f, 1f }) {
             Sphere(head, .025f, new Vector3(side * .11f, .125f, 0), Mat(skinTone), new Vector3(.7f, 1, .8f), 8);
-            Box(FaceMarks, new Vector3(.022f, .024f, .012f), new Vector3(side * .046f, .145f, .108f), Mat("302b28"));
+            Box(FaceMarks, new Vector3(.022f, .024f, .012f), new Vector3(side * .046f, EyePoint.Y, EyePoint.Z), Mat("302b28"));
             Box(FaceMarks, new Vector3(.036f, .009f, .014f), new Vector3(side * .047f, .171f, .102f), Mat(hair));
         }
     }
@@ -682,14 +685,22 @@ public sealed class ActorRig {
     }
 
     /// <summary>Shows the swing's working end in the same place the contact check uses.</summary>
-    internal void ShowWeapon(WeaponSwing move, float time) {
+    internal void ShowWeapon(WeaponSwing move, float time, Basis? tilt = null) {
         if (weaponModels == null) return;
         ToolShown = move.Item;
         var model = weaponShown = weaponModels[move.Action];
-        model.Transform = move.Held(move.At(time), Fist(false), out var bail);
+        var frame = move.At(time);
+        if (tilt is Basis bend) frame = frame with { Turn = bend * frame.Turn };
+        model.Transform = move.Held(frame, Fist(false), out var bail);
         if (move.IsBucket) model.GetChild<Node3D>(1).Transform =
             new Transform3D(bail, VesselShape.BucketHinge - bail * VesselShape.BucketHinge);
         model.Show();
+    }
+
+    /// <summary>The hand keeps the blade at the swing's angle while the elbow is still lifting into place.</summary>
+    internal void AimRightGrip(Basis aim) {
+        wrist.Basis = InRightFist(aim);
+        grip = float.NaN;
     }
 
     /// <summary>The tool the rig shows in hand, or null for none.</summary>

@@ -255,8 +255,8 @@ internal static class ValleyCaves {
     /// </summary>
     public static bool Wall(Vector3 from, Vector2 aside, float up, float reach, out Vector2 at) {
         const float step = .03f;
-        for (float out_ = 0; out_ <= reach; out_ += step) {
-            at = Ground(from) + aside * out_;
+        for (float outward = 0; outward <= reach; outward += step) {
+            at = Ground(from) + aside * outward;
             if (Map.Ground.Depth(new Vector3(at.X, from.Y + up, at.Y)) > 0) return true;
         }
         at = Ground(from);

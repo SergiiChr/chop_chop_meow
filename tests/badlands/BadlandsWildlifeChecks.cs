@@ -3,11 +3,11 @@ using static Checks;
 
 internal static class BadlandsWildlifeChecks {
     public static void Run(GameData data) {
-        Test(DeerAndBoarsRoamOnDryGround, data);
-        Test(LoadingTheWorldRestoresWhereItsAnimalsWere, data);
+        Test(CheckDeerAndBoarsRoamOnDryGround, data);
+        Test(CheckLoadingTheWorldRestoresWhereItsAnimalsWere, data);
     }
 
-    private static void DeerAndBoarsRoamOnDryGround(GameData data) {
+    private static void CheckDeerAndBoarsRoamOnDryGround(GameData data) {
         var world = WorldSteps.EmptyWorld(data);
         bool deer = false, boar = false;
         for (int i = 0; i < BadlandsWildlife.Count; i++) {
@@ -26,7 +26,7 @@ internal static class BadlandsWildlifeChecks {
         }
     }
 
-    private static void LoadingTheWorldRestoresWhereItsAnimalsWere(GameData data) {
+    private static void CheckLoadingTheWorldRestoresWhereItsAnimalsWere(GameData data) {
         var world = WorldSteps.EmptyWorld(data);
         var deer = world.BadlandsAnimalAt(0);
         var boar = world.BadlandsAnimalAt(2);

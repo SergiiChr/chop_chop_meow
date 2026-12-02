@@ -49,12 +49,14 @@ public sealed class PlayerState {
     /// <summary>The den wolf this player has roused in the caves, or null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public CaveHunt? CaveHunt { get; set; }
     public bool TorchLit { get; set; }
+    /// <summary>The partly burned torch was put back into the backpack until it is lit again.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool TorchStowed { get; set; }
     /// <summary>Seconds left striking flint and steel before the torch catches.</summary>
     public float TorchKindling { get; set; }
     public float RespawnIn { get; set; }
     /// <summary>Whether this player stands at the pass's rock and has been told what it takes.</summary>
     internal bool PassNotice;
-    /// <summary>A blast tore this player apart, so no body lies where they fell until they wake.</summary>
+    /// <summary>A blast tore this player apart, so on waking they are not told of a box of belongings to recover.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Blown { get; set; }
     /// <summary>A wolf has pinned the player; it stays set through the following death until respawn.</summary>
     public bool Mauled { get; set; }

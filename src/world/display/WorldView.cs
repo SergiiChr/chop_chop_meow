@@ -68,11 +68,15 @@ public partial class WorldView : Node3D {
     private Camera3D camera = null!;
     private readonly FirstPersonCamera firstPerson = new();
     public bool FirstPersonPreview, MouseLook;
-    /// <summary>Cabin scenes, downed players and underground pipe work keep the overhead camera.</summary>
-    public bool FirstPerson => FirstPersonPreview && !Warming && Layer == Layer.Surface && !World.Downed && World.Sheltered == 0 && !World.Caves.Underground;
+    /// <summary>Cabin scenes, downed players and pipe work under the ground keep the overhead camera.</summary>
+    public bool FirstPerson => FirstPersonPreview && !Warming && Layer == Layer.Surface && !World.Downed && World.Sheltered == 0;
+    private bool SurfaceFirstPerson => FirstPerson && !World.Caves.Underground;
     public Vector2 FirstPersonForward => firstPerson.Forward;
     public Vector2 FirstPersonMove(Vector2 keys) => firstPerson.GroundDirection(keys);
-    public void Look(Vector2 motion) => firstPerson.Look(motion);
+    public void Look(Vector2 motion) {
+        firstPerson.Look(motion);
+        if (World.Caves.Underground) World.Caves.Face(firstPerson.Forward);
+    }
     internal void Face(Vector2 direction) => firstPerson.Face(direction);
     private DirectionalLight3D sun = null!;
     private TerrainView terrainView = null!;
@@ -460,11 +464,16 @@ public partial class WorldView : Node3D {
         }
         if (FirstPerson) {
             if (camera.Projection != Camera3D.ProjectionType.Perspective) {
-                SetFirstPersonBackground(true);
+                if (World.Caves.Underground) firstPerson.Face(World.Caves.Heading);
+                SetFirstPersonBackground(!belowShown);
                 foreach (var prop in props.Values) {
                     if (prop is not TreeProp tree || tree.Fade == 0) continue;
                     tree.Fade = 0; SetFade(tree.SwayParts, 0);
                 }
+            }
+            if (belowShown) {
+                firstPerson.Frame(camera, playerRig.EyePosition);
+                return;
             }
             var at = followed;
             float floor = World.Me.BoatId != 0
@@ -473,7 +482,7 @@ public partial class WorldView : Node3D {
             if (World.Me.BoatStep != BoatStep.None)
                 floor = playerRig.Root.GlobalPosition.Y - (BoatShape.FloorTop + BoatShape.Freeboard + .58f) * seated;
             if (World.Me.BoatId == 0 && World.Me.PierShed == 0) at += player.Surface.Offset;
-            firstPerson.Frame(camera, at, floor);
+            firstPerson.Frame(camera, firstPerson.StandingEye(at, floor));
             return;
         }
         if (camera.Projection != Camera3D.ProjectionType.Orthogonal) {
@@ -544,7 +553,7 @@ public partial class WorldView : Node3D {
             float distance = (height - origin.Y) / direction.Y;
             var hit = origin + direction * distance;
             at = new Vector2(hit.X, hit.Z);
-            if (!FirstPerson || distance > 0 && World.Sees(at)) return true;
+            if (!FirstPerson || distance > 0 && (belowShown ? World.Player.DistanceTo(at) <= World.Data.SightRadius : World.Sees(at))) return true;
         }
         at = FirstPerson ? World.Player + new Vector2(direction.X, direction.Z).Normalized() * World.Data.SightRadius : World.Player;
         return !FirstPerson;
@@ -806,6 +815,7 @@ public partial class WorldView : Node3D {
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
         SyncInsideDoorPOV();
         playerRig.Lanterns?.FollowHand(playerRig, player);
+        caves.Bounce(playerRig);
         foreach (var other in others.Values) other.Rig.Lanterns?.FollowHand(other.Rig, other.State);
         if (worldReplaced) blasts.Reset(World);
         passRock.Update(World.Pass);
@@ -1193,7 +1203,7 @@ public partial class WorldView : Node3D {
             var standing = downed > 0 ? state.Pose : StandingPose(rig, state, walking ? World : null, dt,
                 keepFacing: FirstPerson && state == player, underground: who.CaveFloor.HasValue);
             var pose = tugs.PulledArms(standing, who, ref pull, dt);
-            bool torch = who.Torch > 0 && who.RespawnIn <= 0 && (who.TorchLit || who.TorchKindling > 0 || equipped == null);
+            bool torch = who.Torch > 0 && !who.TorchStowed && who.RespawnIn <= 0 && (who.TorchLit || who.TorchKindling > 0 || equipped == null);
             if (downed > 0) FallBackView.FallBack(rig, state, pose, downed, torch, who.RespawnIn > 0 ? null : HoldingOff(who.Id));
             else {
                 string? vessel = Carries(state) && Water.IsBottle(who.Selected) && who.Backpack[who.Selected] > 0 ? Vessels.LookOf(World.Data, who.Backpack, who.Selected) : null;
@@ -1204,8 +1214,8 @@ public partial class WorldView : Node3D {
                     pose = pose with { RaiseL = 30, OutL = 18, ElbowL = 60 };
                 // Under a low ceiling the figure bends or crawls, and nothing is carried in a hand that is on the floor.
                 float flinch = 1 - Mathf.SmoothStep(.035f, .29f, who.CaveBurnAge);
-                if (gait.Low) pose = gait.Pose(pose, torch, holdLantern, flinch, CaveDenView.Punch(who.CaveHunt));
-                ShowStanding(rig, state, pose, gait.Crawl > .5f ? null : tool, torch, door, dt, barrel, vessel);
+                if (gait.Low) pose = gait.Pose(pose, state, tool, torch, holdLantern, flinch, CaveDenView.Punch(who.CaveHunt));
+                ShowStanding(rig, state, pose, gait.Crawl > .5f ? null : tool, torch, door, dt, barrel, vessel, gait: gait.Low ? gait : null);
                 gait.Finish(rig, torch, flinch, CaveDenView.Kick(who.CaveHunt), CaveDenView.Punch(who.CaveHunt));
             }
         }
@@ -1242,7 +1252,7 @@ public partial class WorldView : Node3D {
 
     /// <summary>Draws the actor in its standing pose, settling its feet onto the steps while at a cabin door.</summary>
     private static void ShowStanding(ActorRig rig, ActorState state, Pose pose, string? tool, bool torch,
-        DoorShown? door, float dt, bool barrel, string? vessel, bool filled = false) {
+        DoorShown? door, float dt, bool barrel, string? vessel, bool filled = false, CaveGait? gait = null) {
         Vector3? jamb = null;
         if (door is DoorShown at) {
             (pose, jamb) = DoorwayView.StandAt(pose, state, at, state.OnSteps ? dt : StairSteps.Settle);
@@ -1252,17 +1262,19 @@ public partial class WorldView : Node3D {
         state.HipHeight = pose.HipHeight;
         if (tool != null && Carries(state)) pose = state.Surface.CarryTool(pose);
         // Between actions the torch arm stays raised with the forearm level, which is the angle the flame is built for.
-        if (torch && state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run) pose = pose with { RaiseL = 30, OutL = 4, ElbowL = 60 };
+        if (gait == null && torch && state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run) pose = pose with { RaiseL = 30, OutL = 4, ElbowL = 60 };
         if (WeaponSwing.Of(state.Action) is WeaponSwing weapon) {
-            if (weapon.CarriesUpright && state.Blend < 1) pose = weapon.FollowGrip(pose, state.Time);
+            if (gait == null && weapon.CarriesUpright && state.Blend < 1) pose = weapon.FollowGrip(pose, state.Time);
             rig.Show(pose, null, false, lit: torch);
-            rig.ShowWeapon(weapon, state.Time);
+            // A two-handed shaft tips with the bent shoulders so its second grip stays under the other fist.
+            rig.ShowWeapon(weapon, state.Time, gait?.WeaponTilt);
         } else if (barrel) rig.HugBarrel(pose, torch);
         else if (vessel != null) WorkerWaterView.Carry(rig, pose, vessel, filled, torch);
         else if (tool != null && Carries(state) && WeaponSwing.ForItem(tool) is { CarriesUpright: true } ready) {
-            rig.Show(ready.FollowGrip(pose, 0), null, false, lit: torch);
-            rig.ShowWeapon(ready, 0);
+            rig.Show(gait == null ? ready.FollowGrip(pose, 0) : pose, null, false, lit: torch);
+            rig.ShowWeapon(ready, 0, gait?.WeaponTilt);
         } else rig.Show(pose, tool, state.Action == ActorAction.Carry, state.Action == ActorAction.Perch, torch);
+        if (gait?.RightGrip is Basis aim) rig.AimRightGrip(aim);
         state.Surface.PlaceBoots(rig);
         if (state.From == ActorAction.PumpWater && state.Action == ActorAction.Idle && state.Blend < 1 && !barrel && vessel == null)
             rig.ReleasePumpHandle(pose, 1 - Ease(state.Blend));
@@ -1442,10 +1454,10 @@ public partial class WorldView : Node3D {
     /// <summary>Dark enough for cabin windows to be lit, which is all that night changes in a thing drawn as last seen.</summary>
     private bool Dark => night > .45f;
 
-    private bool DrawsAt(Vector2 at) => FirstPerson || World.Sees(at);
+    private bool DrawsAt(Vector2 at) => SurfaceFirstPerson || World.Sees(at);
     /// <summary>Whether this window's player sees a thing now: in the valley from the valley, in the caves from its level of them.</summary>
     private bool InSight(Thing t) => t.CaveFloor != null ? World.Caves.Sees(t) : World.Sees(t.Pos);
-    private bool DrawsWorker(Worker w) => FirstPerson ? !w.Home && w.WorkState != WorkerWorkState.Underground : World.Sees(w);
+    private bool DrawsWorker(Worker w) => SurfaceFirstPerson ? !w.Home && w.WorkState != WorkerWorkState.Underground : World.Sees(w);
 
     private void CollectDrawnThings(List<Thing> into, bool everything) {
         if (!everything) { World.CollectKnown(into); return; }
@@ -1469,7 +1481,7 @@ public partial class WorldView : Node3D {
             foreach (var t in World.Things) Show(PropFor(t), false);
         }
         seen.Clear();
-        bool firstPerson = FirstPerson;
+        bool firstPerson = SurfaceFirstPerson;
         bool everything = firstPerson || filming || EnvironmentReview && EnvironmentCenter.HasValue;
         CollectDrawnThings(known, everything);
         bool dark = Dark;
@@ -2502,7 +2514,7 @@ public partial class WorldView : Node3D {
             skylight.SkyTopColor = ambient; skylight.SkyHorizonColor = ambient;
             skylight.GroundHorizonColor = bounce; skylight.GroundBottomColor = bounce;
         }
-        if (previewSky != null && FirstPerson)
+        if (previewSky != null && SurfaceFirstPerson)
             previewSky.Update(lightDirection, ambient * DayGround, lightColor, night, low, height, moon, moonlight);
         environment.AmbientLightEnergy = Mathf.Lerp(DayAmbientEnergy, Mathf.Lerp(NewMoonAmbient, .3f, moonlight), night);
         environment.BackgroundColor = DayGround.Lerp(NightGround, night);
@@ -2523,13 +2535,14 @@ public partial class WorldView : Node3D {
         bool changing = (below != belowShown || crossing) && !worldReplaced && shade.Color.A < 1;
         shade.Color = new Color(0, 0, 0, Mathf.MoveToward(shade.Color.A, changing ? 1 : 0, dt / (changing ? ShadeIn : ShadeOut)));
         shade.Visible = shade.Color.A > 0;
-        caves.Show(belowShown, To3(player.Position, player.Ground + 1));
+        caves.Show(belowShown, To3(player.Position, player.Ground + 1), FirstPerson);
         denView.Show(belowShown ? World.Me.CaveHunt : null, playerRig, To3(player.Position, player.Ground), dt);
         // The camera follows the floor's rise and fall slowly, so its small steps do not shake the view.
         float floor = World.Caves.Floor;
         caveCameraFloor = belowShown && Math.Abs(floor - caveCameraFloor) < 1 ? Mathf.Lerp(caveCameraFloor, floor, 1 - MathF.Exp(-4 * dt)) : floor;
         if (below == belowShown || changing) { SyncRegion(dt, hold: crossing && changing); return; }
         belowShown = below;
+        if (FirstPerson) SetFirstPersonBackground(!below);
         scene.Visible = sun.Visible = !below;
         environment.AmbientLightSource = !below ? Godot.Environment.AmbientSource.Sky
             : CaveReviewLight ? Godot.Environment.AmbientSource.Color : Godot.Environment.AmbientSource.Disabled;
@@ -2649,14 +2662,14 @@ public partial class WorldView : Node3D {
         if (AnimationReview) { PaintReview(); return; }
         foreach (var kind in World.StationKinds)
             foreach (var t in World.ThingsOf(kind)) {
-                if (!t.Processing || !InSight(t) || BehindCamera(t.Pos) || !World.Data.Recipes.TryGetValue(t.Recipe, out var r)) continue;
+                if (!t.Processing || !InSight(t) || BehindCamera(t.Pos, t.CaveFloor ?? 0) || !World.Data.Recipes.TryGetValue(t.Recipe, out var r)) continue;
                 var p = Screen(t.Pos, t.CaveFloor ?? 0);
                 overlay.DrawRect(new Rect2(p + new Vector2(-28, 10), new Vector2(56, 5)), BarTrack);
                 overlay.DrawRect(new Rect2(p + new Vector2(-28, 10), new Vector2(56 * Math.Min(1, t.Progress / r.Seconds), 5)), BarFill);
             }
         // Forge heat under each reinforced furnace, with ticks marking what the selected recipe needs.
         foreach (var t in World.ThingsOf(ThingKind.Reinforced)) {
-            if (!InSight(t) || BehindCamera(t.Pos)) continue;
+            if (!InSight(t) || BehindCamera(t.Pos, t.CaveFloor ?? 0)) continue;
             var p = Screen(t.Pos, t.CaveFloor ?? 0) + new Vector2(-28, 18);
             bool glass = GlassBlowing.IsRecipe(t);
             float min = glass ? GlassBlowing.MinHeat : World.SteelHeat;
@@ -2681,7 +2694,7 @@ public partial class WorldView : Node3D {
                 : hovered is { Kind: ThingKind.Pier, PierStage: PierStage.Open } ? PierSite.ToWorld(hovered, PierSite.Shed)
                 : World.Diary.At(hovered);
             if (hovered is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) top = .3f;
-            Tag(Screen(at, top + .2f) - new Vector2(0, 8), hovered.Kind == ThingKind.Water ? "Collect water" : World.Data.Name(hovered.Kind));
+            Tag(Screen(at, (hovered.CaveFloor ?? 0) + top + .2f) - new Vector2(0, 8), hovered.Kind == ThingKind.Water ? "Collect water" : World.Data.Name(hovered.Kind));
         }
         foreach (var w in World.Workers) {
             if (!World.Sees(w) || w.Id != HoverWorker && w.Id != Selection.Worker) continue;

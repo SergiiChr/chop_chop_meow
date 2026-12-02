@@ -19,6 +19,7 @@ public static class CaveChecks {
         Test(CheckACrawlGatesWhatLiesPastTheRoomAndTheFirstFork, data, slow: true);
         Test(CheckAPlayerJogsAndSprintsOnlyWhereTheyCanStand, data);
         Test(CheckACrawlingArmNeverFlipsOver);
+        Test(CheckWeaponSwingsKeepMovingUnderALowCeiling);
         Test(CheckPassagesCrossingAtDifferentHeightsDoNotJoin, data);
         Test(CheckWallsStopThePlayer, data);
         Test(CheckAPlayerNeverGetsStuckWhereTheyCanWalkTo, slow: true);
@@ -108,6 +109,51 @@ public static class CaveChecks {
                 before = pose;
             }
         }
+    }
+
+    private static void CheckWeaponSwingsKeepMovingUnderALowCeiling() {
+        var gait = new CaveGait();
+        gait.Step(Vector2.Zero, 0, CaveStance.Bent, 0);
+        var rig = new ActorRig(ActorSkin.Player);
+        foreach (var action in Enum.GetValues<ActorAction>()) {
+            if (!ActorAnimation.SwingsOnTheMove(action)) continue;
+            bool left = action == ActorAction.TorchSwing;
+            var actor = new ActorState();
+            var weapon = WeaponSwing.Of(action);
+            var model = weapon != null ? rig.Root.GetNode<Node3D>($"WeaponModels/{action}") : null;
+            Vector3 previousHand = default, previousEnd = default, start = default;
+            float travel = 0;
+            int length = (int)MathF.Ceiling(60 * ActorAnimation.Duration(action));
+            for (int frame = -1; frame <= length + 14; frame++) {
+                bool active = frame >= 0 && frame < length;
+                actor.Update(Vector2.Zero, active ? action : ActorAction.Idle, Vector2.Right, 1f / 60);
+                var pose = gait.Pose(actor.Pose, actor, weapon?.Item, left, false, 0, 0);
+                rig.Show(pose, ActorAnimation.Tool(action), false, lit: left);
+                if (gait.RightGrip is Basis aim) rig.AimRightGrip(aim);
+                var fist = rig.Fist(left);
+                Require(pose.HipHeight < .65f && pose.Lean > 45, $"The player should stay bent throughout {action}");
+                if (frame < 0) start = fist;
+                else Require(previousHand.DistanceTo(fist) < .3f, $"The striking hand jumped during {action} at frame {frame}");
+                previousHand = fist;
+                travel = Math.Max(travel, start.DistanceTo(fist));
+                if (!active) continue;
+                Vector3 end;
+                if (weapon != null) {
+                    rig.ShowWeapon(weapon, actor.Time, gait.WeaponTilt);
+                    end = ModelSteps.InRig(rig, model!) * weapon.Edge;
+                } else end = action switch {
+                    ActorAction.Attack => fist,
+                    ActorAction.TorchSwing => ModelSteps.InRig(rig, rig.Flame).Origin,
+                    ActorAction.NetSwing => rig.Holds(ActorRig.NetMouth),
+                    _ => rig.AxeHead
+                };
+                Require(end.Y is > .12f and < 1.30f, $"The end of {action} should clear the floor and roof, but is {end.Y:0.00} metres high at frame {frame}");
+                if (frame > 0) Require(end.DistanceTo(previousEnd) < .5f, $"The end of {action} flipped at frame {frame}");
+                previousEnd = end;
+            }
+            Require(travel > .14f, $"The striking hand should move through {action}, but only moved {travel:0.00} metres");
+        }
+        rig.Root.Free();
     }
 
     private static void CheckAPlayerNeverGetsStuckWhereTheyCanWalkTo() {

@@ -8,10 +8,11 @@ namespace ChopChopMeow;
 /// </summary>
 public sealed partial class World {
     /// <summary>What a hotbar slot shows: the item of the backpack stack bound to it, or else its building plan or the item it waits for; empty for none.</summary>
-    public string HotbarItem(int slot) => HotbarStack(slot) is int at and >= 0 ? S.Backpack.Layout[at].Item : S.HotbarSlots[slot];
+    public string HotbarItem(int slot) => slot < 0 ? "" : HotbarStack(slot) is int at and >= 0 ? S.Backpack.Layout[at].Item : S.HotbarSlots[slot];
 
     /// <summary>The backpack cell of the stack bound to a hotbar slot, or -1.</summary>
     public int HotbarStack(int slot) {
+        if (slot < 0) return -1;
         var layout = S.Backpack.Layout;
         for (int i = 0; i < layout.Count; i++) if (layout[i].Hotbar == slot + 1) return i;
         return -1;
