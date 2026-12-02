@@ -766,6 +766,8 @@ public sealed class ActorRig {
 
     /// <summary>The tool the rig shows in hand, or null for none.</summary>
     public string? ToolShown { get; private set; }
+    internal bool TorchShown => torch.Visible;
+    internal Node3D? BottleShown => bottle is { Visible: true } ? bottle : null;
 
     public void Show(Pose pose, string? tool, bool carrying, bool onRock = false, bool lit = false) {
         torso.RotationDegrees = new Vector3(pose.Lean, pose.Twist, pose.Sway);

@@ -13,14 +13,25 @@ internal struct SurfaceStep {
     internal bool StowsProps { get; private set; }
     internal bool UsesOneHand { get; private set; }
     internal bool? LandingMovement { get; private set; }
+    internal bool? HandStepBraceLeft => UsesOneHand ? braceLeft : null;
     private SurfaceCrossingPose crossingPose;
     private SurfaceCrossing? observed;
     private CrossingRange lastReport;
     private bool observedMovingOn;
+    private bool? braceLeft;
     private float toolClearance;
     internal readonly Pose CarryTool(Pose pose) => SurfaceCrossingPose.ClearTool(pose, toolClearance);
-    internal readonly Pose Brace(Pose pose, Transform3D root, bool leftFree, bool rightFree) =>
-        Crossing ? crossingPose.Brace(pose, root, leftFree, rightFree) : pose;
+    internal bool? ChooseBraceHand(bool leftFree, bool rightFree) =>
+        braceLeft ??= crossingPose.SingleBraceHand(leftFree, rightFree);
+
+    internal Pose Brace(Pose pose, Transform3D root, bool leftFree, bool rightFree) {
+        if (!Crossing) return pose;
+        if (UsesOneHand && ChooseBraceHand(leftFree, rightFree) is bool left) {
+            leftFree &= left;
+            rightFree &= !left;
+        }
+        return crossingPose.Brace(pose, root, leftFree, rightFree);
+    }
     internal void PlaceBoots(ActorRig rig) { if (Crossing) crossingPose.PlaceBoots(rig); }
     private float height, speed;
     private Vector2 previous, travel;
@@ -46,7 +57,7 @@ internal struct SurfaceStep {
         var crossing = motion != null ? motion.Value.Crossing : ObserveCrossing(world, report, at, moved);
         if (crossing is SurfaceCrossing plan) {
             toolClearance = AroundLip(at, plan.Edge, plan.ToHeight - plan.FromHeight);
-            if (!wasCrossing) crossingPose = default;
+            if (!wasCrossing) { crossingPose = default; braceLeft = null; }
             float phase = motion?.Phase ?? plan.PhaseAt(at);
             if (plan.Tier == SurfaceCrossingTier.HandLanding) LandingMovement = motion?.MovingOn ?? observedMovingOn;
             var climb = crossingPose.Stand(world, pose, plan, phase, at, yaw, keepFacing, out height,
@@ -108,11 +119,10 @@ internal struct SurfaceStep {
         if (observed is not SurfaceCrossing active) return null;
         float phase = active.PhaseAt(at);
         var along = active.End - active.Start;
-        if (phase >= .999f || (at - active.Start.Lerp(active.End, phase)).LengthSquared() > .08f ||
-            moved.Dot(along) < -.002f) {
-            observed = null;
-            return null;
-        }
-        return phase >= 0 ? active : null;
+        bool onPath = phase >= 0 && (at - active.Start.Lerp(active.End, phase)).LengthSquared() <= .08f &&
+            moved.Dot(along) >= -.002f;
+        if (phase >= .999f || (!onPath && !report.Valid)) observed = null;
+        // A live report can arrive before the drawn player has glided onto the new path.
+        return onPath && observed != null ? active : null;
     }
 }

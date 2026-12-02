@@ -15,6 +15,7 @@ internal static class SurfaceCrossingSteps {
     internal sealed class FlatSurface(Vector2 edge) : IWalkingSurface {
         internal Vector2 Edge => edge;
         internal float Height { get; set; }
+        internal float Slope { get; set; }
 
         internal Thing? Owner { get; set; }
 
@@ -23,7 +24,7 @@ internal static class SurfaceCrossingSteps {
         public float? HeightAt(Vector2 at, out bool nearby) {
             var offset = at - edge;
             nearby = offset.X >= -2.2f && offset.X <= 6.2f && Mathf.Abs(offset.Y) <= 7.2f;
-            return offset.X >= 0 && offset.X <= 4 && Mathf.Abs(offset.Y) <= 5 ? Height : null;
+            return offset.X >= 0 && offset.X <= 4 && Mathf.Abs(offset.Y) <= 5 ? Height + offset.X * Slope : null;
         }
     }
 

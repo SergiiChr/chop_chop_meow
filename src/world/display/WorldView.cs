@@ -1081,7 +1081,7 @@ public partial class WorldView : Node3D {
 
     /// <summary>The flame of a torch in hand, fanned by a swing, and the sparks of each strike while it is being lit.</summary>
     private void Torch(ActorRig rig, ActorState state, bool lit, float flare, Vector2? at) {
-        rig.LightTorch(lit && !state.Surface.StowsProps, Elapsed, flare, night);
+        rig.LightTorch(lit && (!state.Surface.Crossing || rig.TorchShown), Elapsed, flare, night);
         // Each strike of steel on flint throws a few sparks onto the torch head.
         if (state.Action == ActorAction.Kindle && (state.Struck(.1875f) || state.Struck(.4375f) || state.Struck(.6875f) || state.Struck(.9375f))) {
             Burst(rig.Flame.GlobalPosition, Sparks, 7, 2.2f, .3f, 6, .022f);
@@ -1206,7 +1206,7 @@ public partial class WorldView : Node3D {
             else {
                 string? vessel = Carries(state) && Water.IsBottle(who.Selected) && who.Backpack[who.Selected] > 0 ? Vessels.LookOf(World.Data, who.Backpack, who.Selected) : null;
                 bool barrel = HugsBarrel(state.Action, who.Backpack);
-                holdLantern = !state.Surface.StowsProps && equipped != null && who.Health > 0 && who.Sheltered == 0 && !torch && !barrel && vessel == null
+                holdLantern = !state.Surface.StowsProps && state.Surface.HandStepBraceLeft != true && equipped != null && who.Health > 0 && who.Sheltered == 0 && !torch && !barrel && vessel == null
                     && door == null && pull.PullL <= 0 && (Carries(state) || UsesTool(state.Action, who, tool));
                 if (holdLantern && state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run)
                     pose = pose with { RaiseL = 30, OutL = 18, ElbowL = 60 };
@@ -1265,7 +1265,16 @@ public partial class WorldView : Node3D {
         } else { state.Lift = 0; state.LiftSpeed = 0; state.OnSteps = false; }
         if (state.Surface.StowsProps) { tool = vessel = null; torch = barrel = false; } else if (state.Surface.UsesOneHand) {
             barrel = false;
-            if (leftHeld || torch) tool = vessel = null;
+            bool? braceLeft = state.Surface.HandStepBraceLeft;
+            if (braceLeft == null) {
+                // Keep the bottle upright in the right hand. Otherwise keep a burning torch in the left when possible.
+                bool keepTorch = torch && vessel == null;
+                braceLeft = state.Surface.ChooseBraceHand(!leftHeld && !keepTorch,
+                    !rightHeld && (leftHeld || keepTorch || (tool == null && vessel == null)))
+                    ?? state.Surface.ChooseBraceHand(!leftHeld, !rightHeld);
+            }
+            if (braceLeft == true) torch = false;
+            else if (braceLeft == false) tool = vessel = null;
         }
         if (tool != null && Carries(state)) pose = state.Surface.CarryTool(pose);
         // Between actions the torch arm stays raised with the forearm level, which is the angle the flame is built for.

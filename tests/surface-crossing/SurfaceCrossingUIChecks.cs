@@ -8,6 +8,7 @@ namespace ChopChopMeow;
 public partial class Game {
     private async Task RunSurfaceCrossingUIChecks() {
         await TestClean(CheckAClimbStowsAndRestoresTheSelectedTool);
+        await TestClean(CheckAHandStepKeepsABottleSteadyWithALitTorch);
         await TestClean(CheckAHandLandingRecoversToTheHeldMovement);
     }
 
@@ -50,6 +51,60 @@ public partial class Game {
             world.WalkingSurfaces.Remove(clientPlatform);
             SetHotbarSlot(Hosted, 8, previous);
             Drop(Hosted, tool, 1);
+            world.SelectHotbar(slot);
+            Warp(Hosted, home);
+        }
+        await Frames();
+    }
+
+    private async Task CheckAHandStepKeepsABottleSteadyWithALitTorch() {
+        var home = Hosted.Player;
+        var edge = Terrain.Spawn + new Vector2(9, 14);
+        var direction = PlayerControl.KeyDirection(0, 1);
+        var start = edge - direction * 1.40f;
+        var platform = new SurfaceCrossingSteps.FlatSurface(edge) { Height = .67f };
+        int slot = world.ActiveHotbar;
+        string previous = world.HotbarItem(8);
+        bool lit = Hosted.TorchLit;
+        Hosted.WalkingSurfaces.Add(platform);
+        world.WalkingSurfaces.Add(platform);
+        try {
+            Give(Hosted, Water.Empty);
+            SetHotbarSlot(Hosted, 8, Water.Empty);
+            if (!lit) {
+                Give(Hosted, World.TorchItem);
+                Hosted.UseTorch(Vector2.Zero);
+            }
+            Warp(Hosted, start);
+            await Until(() => world.TorchLit && world.HotbarItem(8) == Water.Empty && world.Player.DistanceTo(start) < .05f,
+                "the torch and bottle ready at the practice ledge", 5);
+            await KeyStroke(Key.Key9);
+            var rig = view.PlayerRig;
+            await Until(() => rig.BottleShown != null && rig.TorchShown, "the player holding both the torch and bottle", 3);
+            int braced = 0;
+            await Holding(Key.S, () => Until(() => {
+                var motion = world.Me.SurfaceCrossing;
+                if (motion.Crossing?.Tier == SurfaceCrossingTier.HandStep && motion.Phase is > .29f and < .53f) {
+                    Require(rig.BottleShown is { } bottle && bottle.GlobalBasis.Y.Dot(Vector3.Up) > .98f,
+                        "the carried bottle must stay visible and upright while the player braces");
+                    Require(!rig.TorchShown && !rig.Flame.IsVisibleInTree() && world.TorchLit,
+                        "the torch must free the bracing hand without going out");
+                    var palm = rig.Root.Transform * rig.HandPad(true);
+                    if (Mathf.Abs(palm.Y - platform.Height) < .045f) braced++;
+                }
+                return (world.Player - edge).Dot(direction) > 1.02f;
+            }, "the player stepping onto the platform with the bottle", 5));
+            Require(braced >= 4, "the free hand must plant on the deck for part of the step");
+            await Until(() => rig.BottleShown != null && rig.TorchShown, "the torch returning after the step", 2);
+        } finally {
+            Hosted.WalkingSurfaces.Remove(platform);
+            world.WalkingSurfaces.Remove(platform);
+            SetHotbarSlot(Hosted, 8, previous);
+            Drop(Hosted, Water.Empty, 1);
+            if (!lit) {
+                Hosted.PutOutTorch();
+                Drop(Hosted, World.TorchItem, 1);
+            }
             world.SelectHotbar(slot);
             Warp(Hosted, home);
         }

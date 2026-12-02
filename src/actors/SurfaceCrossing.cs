@@ -7,6 +7,11 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
     float FromHeight, float ToHeight, SurfaceCrossingTier Tier) {
     internal const float ApproachReach = 1.08f;
     private const float TallestClimb = 1.84f, DeepestDrop = 2.40f;
+    private const float FromFace = .004f, FlatTolerance = .012f;
+
+    internal float StartHeight { get; private init; }
+    internal float EndHeight { get; private init; }
+    internal bool Sloping { get; private init; }
 
     internal int ClimbingHands => Tier switch {
         SurfaceCrossingTier.HandStep => 1,
@@ -33,6 +38,11 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
     internal float Seconds => Pace.Seconds;
     internal float PhaseAt(Vector2 at) => (at - Start).Dot(End - Start) / Start.DistanceSquaredTo(End);
 
+    internal bool CarriesPast(Vector2 at) {
+        float phase = PhaseAt(at);
+        return phase is > 0 and < 1 && at.DistanceSquaredTo(Start.Lerp(End, phase)) < .0004f;
+    }
+
     private static SurfaceCrossingTier TierFor(float rise) => rise switch {
         > 1.30f => SurfaceCrossingTier.MuscleUp,
         > .85f => SurfaceCrossingTier.LegOver,
@@ -50,15 +60,30 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
         var crossing = new SurfaceCrossing(lip.Edge, lip.Uphill(world, direction), default, default,
             lip.FromHeight, lip.ToHeight, tier);
         var pace = crossing.Pace;
-        return crossing with { Start = lip.Edge - direction * pace.Approach, End = lip.Edge + direction * pace.Departure };
+        return crossing.WithSupports(world, lip.Edge - direction * pace.Approach, lip.Edge + direction * pace.Departure);
     }
+
+    /// <summary>Reads the approach and landing elevations separately from the heights at the face.</summary>
+    internal SurfaceCrossing WithSupports(World world, Vector2 start, Vector2 end) {
+        float startHeight = world.WalkingHeight(start), endHeight = world.WalkingHeight(end);
+        var side = Up.Orthogonal() * .20f;
+        bool sloping = Mathf.Abs(startHeight - FromHeight) > FlatTolerance || Mathf.Abs(endHeight - ToHeight) > FlatTolerance ||
+            Mathf.Abs(world.WalkingHeight(start.Lerp(Edge, .5f)) - FromHeight) > FlatTolerance ||
+            Mathf.Abs(world.WalkingHeight(end.Lerp(Edge, .5f)) - ToHeight) > FlatTolerance ||
+            SideSlope(world, start, side, startHeight) || SideSlope(world, end, side, endHeight);
+        return this with { Start = start, End = end, StartHeight = startHeight, EndHeight = endHeight, Sloping = sloping };
+    }
+
+    private static bool SideSlope(World world, Vector2 at, Vector2 side, float height) =>
+        Mathf.Abs(world.WalkingHeight(at + side, height) - height) is > FlatTolerance and < .09f ||
+        Mathf.Abs(world.WalkingHeight(at - side, height) - height) is > FlatTolerance and < .09f;
 
     /// <summary>Fits the same ledge to a crossing streamed by the walker or server.</summary>
     internal static SurfaceCrossing? Observe(World world, CrossingRange range) {
         var delta = range.End - range.Start;
         var direction = delta.Normalized();
         if (!SurfaceLip.TryFind(world, range.Start, direction, 0, delta.Length(), out var lip)) return null;
-        var plan = Plan(world, lip, direction) with { Start = range.Start, End = range.End };
+        var plan = Plan(world, lip, direction).WithSupports(world, range.Start, range.End);
         return plan.Reachable(world) ? plan : null;
     }
 
@@ -74,11 +99,14 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
             var side = (End - Start).Normalized().Orthogonal();
             if (LandingPalm(world, side) == null && LandingPalm(world, -side) == null) return false;
         }
-        // The support has to remain available past the lip, especially where a jump needs room to land.
-        if (!Supports(world, Start, FromHeight) || !Supports(world, End, ToHeight)) return false;
+        if (!StillSupported(world)) return false;
         for (int i = 1; i < 8; i++)
             if (!world.CanStand(Start.Lerp(End, i / 8f))) return false;
-        return true;
+
+        // The supports may slope, but a separate lip needs a separate crossing.
+        var way = (End - Start).Normalized();
+        return !SurfaceLip.HasSharpChange(world, Start, Edge - way * FromFace) &&
+            !SurfaceLip.HasSharpChange(world, Edge + way * FromFace, End);
     }
 
     /// <summary>Finds a fixed palm mark on the upper surface, reaching closer to the centre on a narrow ledge.</summary>
@@ -87,7 +115,9 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
             var point = Edge + side * width + Up * .09f;
             if (!world.CanStand(point)) continue;
             float height = world.WalkingHeight(point);
-            if (Mathf.Abs(height - ToHeight) < .045f) return new Vector3(point.X, height + .01f, point.Y);
+            if (Mathf.Abs(height - ToHeight) < .045f ||
+                Sloping && OnSameSurface(world, Edge + Up * .09f, point))
+                return new Vector3(point.X, height + .01f, point.Y);
         }
         return null;
     }
@@ -99,7 +129,8 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
             var point = beside + side * width;
             if (!world.CanStand(point)) continue;
             float height = world.WalkingHeight(point);
-            if (Mathf.Abs(height - ToHeight) < .045f) return new Vector3(point.X, height + .012f, point.Y);
+            if (Mathf.Abs(height - ToHeight) < .045f || Sloping && OnSameSurface(world, End, point))
+                return new Vector3(point.X, height + .012f, point.Y);
         }
         return null;
     }
@@ -117,7 +148,11 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
 
     private static bool CrossableHeight(float rise) => rise is >= -DeepestDrop and <= TallestClimb;
 
-    internal bool StillSupported(World world) => Supports(world, Start, FromHeight) && Supports(world, End, ToHeight);
+    internal bool StillSupported(World world) => Supports(world, Start, StartHeight) && Supports(world, End, EndHeight);
+
+    private static bool OnSameSurface(World world, Vector2 from, Vector2 to) =>
+        world.GroundOpen(from) && !SurfaceLip.HasSharpChange(world, from, to);
+
     private static bool Supports(World world, Vector2 at, float height) =>
         world.CanStand(at) && Mathf.Abs(world.WalkingHeight(at) - height) < .09f;
 }

@@ -7,6 +7,7 @@ internal struct SurfaceCrossingPose {
     private const float Touchdown = .53f, PalmDown = .60f, PalmLeaves = .71f, PalmClear = .82f;
     private const float RiseFrom = .70f, CrouchTravel = .62f;
     private SurfaceCrossing crossing;
+    private World? slopingSurface;
     private float phase, weight, leftKneeTurn, rightKneeTurn, kneeReturn, travelOn;
     private bool leadLeft;
     private Vector2 feetFacing;
@@ -44,6 +45,7 @@ internal struct SurfaceCrossingPose {
         travelOn = Mathf.MoveToward(travelOn, movingOn ? 1 : 0, kneeReturn);
         this.crossing = crossing;
         this.phase = phase;
+        slopingSurface = crossing.Sloping ? world : null;
         // Let the landing's trailing boot meet the running cycle over more than one recovery stride key.
         float settle = crossing.Tier == SurfaceCrossingTier.HopDown ? .73f : .85f;
         weight = Window(phase, 0, .18f, settle, 1);
@@ -82,7 +84,15 @@ internal struct SurfaceCrossingPose {
             level = air * air;
             clearance = profile.LaunchLift * (4 * air * (1 - air));
         }
-        height = Mathf.Lerp(crossing.FromHeight, crossing.ToHeight, level) + clearance;
+        float fromHeight = crossing.FromHeight, toHeight = crossing.ToHeight;
+        if (slopingSurface != null) {
+            // Use the actual support on each side without stepping the body up or down at the face itself.
+            if (body.Travel < 0) fromHeight = phase <= 0 ? crossing.StartHeight :
+                world.WalkingHeight(crossing.Edge.Lerp(crossing.Start, -body.Travel), fromHeight);
+            if (body.Travel > 0) toHeight = phase >= 1 ? crossing.EndHeight :
+                world.WalkingHeight(crossing.Edge.Lerp(crossing.End, body.Travel), toHeight);
+        }
+        height = Mathf.Lerp(fromHeight, toHeight, level) + clearance;
         float sideLean = leadLeft ? body.Side : -body.Side;
         var keyed = gait with {
             Hips = body.Hips,
@@ -136,17 +146,24 @@ internal struct SurfaceCrossingPose {
         }
         if (profile.Hands == 0 || weight <= 0) return pose;
         if (profile.Hands == 1) {
-            // Use the hand opposite the leading boot, unless it has a tool. Do not change sides during the plant.
-            float beside = BodySide.Out(feetFacing, BodySide.Left).Dot(crossing.Up);
-            bool preferLeft = Mathf.Abs(beside) > .4f ? beside > 0 : !leadLeft;
-            if (leftFree && palmLeft.HasValue && (rightFree && palmRight.HasValue ? preferLeft : true)) rightFree = false;
-            else leftFree = false;
+            if (SingleBraceHand(leftFree, rightFree) is not bool useLeft) return pose;
+            leftFree = useLeft; rightFree = !useLeft;
         }
         float reach = Window(phase, .08f, profile.HandPlant, profile.HandRelease, profile.HandRelease + .14f);
         if (reach <= 0) return pose;
         if (leftFree && palmLeft is Vector3 left) pose = PlantPalm(pose, root, left, true, reach);
         if (rightFree && palmRight is Vector3 right) pose = PlantPalm(pose, root, right, false, reach);
         return pose;
+    }
+
+    /// <summary>The free hand to plant, normally the one opposite the leading boot.</summary>
+    internal readonly bool? SingleBraceHand(bool leftFree, bool rightFree) {
+        if (profile.Hands != 1) return null;
+        bool canLeft = leftFree && palmLeft.HasValue, canRight = rightFree && palmRight.HasValue;
+        if (!canLeft) return canRight ? false : null;
+        if (!canRight) return true;
+        float beside = BodySide.Out(feetFacing, BodySide.Left).Dot(crossing.Up);
+        return Mathf.Abs(beside) > .4f ? beside > 0 : !leadLeft;
     }
 
     private readonly Pose PlantPalm(Pose pose, Transform3D root, Vector3 pad, bool left, float reach, bool landing = false) {
@@ -202,6 +219,7 @@ internal struct SurfaceCrossingPose {
                 bend = Vector3.Back.Lerp(low, Window(phase, .45f, .60f, .70f, .86f));
             }
         }
+        if (slopingSurface is World slope) FollowSlope(slope, mark, foot.Level, ref sole, ref tilt);
         var root = rig.Root.Transform;
         var upright = root.Basis.Orthonormalized();
         var flat = new Basis(Vector3.Up, ActorAnimation.Yaw(feetFacing, Yaw));
@@ -213,14 +231,42 @@ internal struct SurfaceCrossingPose {
         var posed = drawn.Origin.Lerp(ankle, bootWeight);
         var posedBoot = drawn.Basis.Slerp(upright.Transposed() * boot, bootWeight);
         var uphill = upright.Transposed() * H3(crossing.Up);
-        var lip = new ActorRig.LegLip(uphill, (crossing.Edge - new Vector2(root.Origin.X, root.Origin.Z)).Dot(crossing.Up),
-            Mathf.Max(crossing.ToHeight, crossing.FromHeight) - root.Origin.Y,
-            Mathf.Min(crossing.ToHeight, crossing.FromHeight) - root.Origin.Y, landing && phase >= Touchdown);
-        posed = ClearBoot(posed, posedBoot, lip);
+        float bottom = Mathf.Min(crossing.ToHeight, crossing.FromHeight);
+        bool protectKnee = landing && phase >= Touchdown;
+        if (protectKnee && slopingSurface is World slopedLanding) bottom = slopedLanding.WalkingHeight(Ground(root.Origin), bottom);
+        var lip = new ActorRig.LegLip(uphill, (crossing.Edge - Ground(root.Origin)).Dot(crossing.Up),
+            Mathf.Max(crossing.ToHeight, crossing.FromHeight) - root.Origin.Y, bottom - root.Origin.Y, protectKnee);
+        posed = slopingSurface is World sloping ? ClearSlopingBoot(sloping, root, posed, posedBoot, lip) : ClearBoot(posed, posedBoot, lip);
         ref float turn = ref (left ? ref leftKneeTurn : ref rightKneeTurn);
         turn = rig.PlaceBoot(left, posed, posedBoot, stepOver: true, lip: lip,
             bendToward: bend,
             kneeTurn: crossing.Tier == SurfaceCrossingTier.HandStep ? new ActorRig.KneeTurn(turn, kneeReturn) : null);
+    }
+
+    private readonly void FollowSlope(World world, Vector2 mark, float level, ref float sole, ref float tilt) {
+        var toe = mark + feetFacing * ActorAnimation.Toe;
+        var heel = mark - feetFacing * ActorAnimation.Heel;
+        bool uphill = (toe - crossing.Edge).Dot(crossing.Up) >= 0;
+        if (uphill != ((heel - crossing.Edge).Dot(crossing.Up) >= 0) || !world.GroundOpen(toe) || !world.GroundOpen(heel)) return;
+        float support = uphill ? Mathf.Max(crossing.FromHeight, crossing.ToHeight) : Mathf.Min(crossing.FromHeight, crossing.ToHeight);
+        float weight = uphill ? level : 1 - level;
+        float toeHeight = world.WalkingHeight(toe), heelHeight = world.WalkingHeight(heel);
+        // The toe is the fixed point when a boot rolls. Tilt it along the floor before adding that roll.
+        sole += weight * (toeHeight - support);
+        tilt += weight * Mathf.RadToDeg(Mathf.Atan2(heelHeight - toeHeight, ActorAnimation.Toe + ActorAnimation.Heel));
+    }
+
+    private static Vector3 ClearSlopingBoot(World world, Transform3D root, Vector3 ankle, Basis boot, ActorRig.LegLip lip) {
+        var toe = ankle + boot * new Vector3(0, -ActorAnimation.AboveSole, ActorAnimation.Toe);
+        var heel = ankle + boot * new Vector3(0, -ActorAnimation.AboveSole, -ActorAnimation.Heel);
+        bool uphill = toe.Dot(lip.Uphill) >= lip.Face;
+        if (uphill != (heel.Dot(lip.Uphill) >= lip.Face)) return ClearBoot(ankle, boot, lip);
+        var toeAt = root * toe;
+        var heelAt = root * heel;
+        float support = (uphill ? lip.Top : lip.Bottom) + root.Origin.Y;
+        float toeLift = world.WalkingHeight(Ground(toeAt), support) - toeAt.Y;
+        float heelLift = world.WalkingHeight(Ground(heelAt), support) - heelAt.Y;
+        return ankle + Vector3.Up * Mathf.Max(0, Mathf.Max(toeLift, heelLift));
     }
 
     private static Vector3 ClearBoot(Vector3 ankle, Basis boot, ActorRig.LegLip lip) {
@@ -238,6 +284,7 @@ internal struct SurfaceCrossingPose {
     }
 
     private static Vector3 H3(Vector2 ground) => new(ground.X, 0, ground.Y);
+    private static Vector2 Ground(Vector3 at) => new(at.X, at.Z);
     private static float Ramp(float t, float from, float to) => Mathf.Clamp((t - from) / (to - from), 0, 1);
 
     private static float Window(float t, float start, float hold, float release, float end) =>

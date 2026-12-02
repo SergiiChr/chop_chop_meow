@@ -2382,7 +2382,8 @@ public sealed partial class World {
         if (walker.Route.Count > 0 && !CanStand(walker.Route[0])) walker.Route.Clear();
         // A search covers the whole map when no way leads there, so a failed one waits a while before the next.
         if (walker.Route.Count == 0 && S.Time >= walker.RouteRetry) {
-            if (walkSearch.Begin(walker.Pos, destination, walker.Route, exact) == WalkSearch.Result.Searching)
+            if (walkSearch.Begin(walker.Pos, destination, walker.Route, exact, humanoid: worker != null) ==
+                WalkSearch.Result.Searching)
                 walkSearch.Continue(walker.Route, int.MaxValue);
             if (walker.Route.Count == 0) walker.RouteRetry = S.Time + RouteRetrySeconds;
         }
@@ -2396,7 +2397,9 @@ public sealed partial class World {
         }
         walker.Pos = worker == null ? along : worker.SurfaceCrossing.Advance(this, walker.Pos, along, walkingSeconds, waypoint);
         if (worker?.SurfaceCrossing.Blocked == true) { walker.Route.Clear(); return false; }
-        if (ReachedWaypoint(walker.Pos, waypoint, exactWaypoint)) walker.Route.RemoveAt(0);
+        // A crossing carries a worker past a waypoint on the lip rather than stopping with a boot on the edge.
+        bool carriesPast = exactWaypoint && worker?.SurfaceCrossing.Crossing is SurfaceCrossing crossing && crossing.CarriesPast(waypoint);
+        if (carriesPast || ReachedWaypoint(walker.Pos, waypoint, exactWaypoint)) walker.Route.RemoveAt(0);
         return true;
     }
     // An exact route may turn along a surface boundary. Turning just short can leave the worker on the wrong side.

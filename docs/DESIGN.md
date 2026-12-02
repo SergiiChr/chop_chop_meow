@@ -585,14 +585,17 @@ The Pier reports its deck and each tread through the same query.
 
 `SurfaceLip` brackets a sharp height change and samples across it to find the direction the face points.
 Continuous slopes and grouped stair treads stay in the normal walking gait.
+When a slope meets a lip, the pose uses the slope for the approach, exit and boot contacts.
 `SurfaceCrossing` chooses a move from the signed height change and checks for room to carry it out.
 `CrossingMotion` advances the player or worker from approach to exit, including when movement input ends during the crossing.
-The server sends the crossing's exact start and end while it is active, along with whether the walker is continuing on after a hand-braced landing.
+Workers use the same crossings on their routes. Wolves use the shared walkable ground without the human reach limits.
+The server sends the crossing's start and end while active, and whether the walker is continuing after a hand-braced landing.
 Other machines use that range and the shared height query to fit the pose to the walker's streamed position.
 
 `SurfaceCrossingPose` keys the body separately from the contact points, so a supporting boot or hand can stay on the
 surface while the body moves.
 The hand step lifts the lead boot before moving it over the face and keeps each knee bend continuous around a planted boot.
+It keeps the same bracing hand throughout the plant and keeps a carried vessel upright, even if the torch must be stowed.
 The hand-braced landing needs room on the lower surface for a palm. The palm and opposite boot stay planted while the
 walker absorbs the impact with the other knee low.
 The knee bends just enough to clear the floor without moving the boot.

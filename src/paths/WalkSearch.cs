@@ -23,14 +23,17 @@ internal sealed class WalkSearch(World world) {
     private int search;
     private Vector2 from, destination;
     private Vector2I start;
-    private bool exact, wholeWalk, near;
+    private bool exact, wholeWalk, near, humanoid;
 
     /// <summary>Starts a route search, or takes a clear straight leg when the whole walk is needed.</summary>
-    public Result Begin(Vector2 from, Vector2 destination, List<Vector2> route, bool exact, bool wholeWalk = false) {
+    /// <param name="humanoid">Whether the walker needs room for steps, climbs and landings.</param>
+    public Result Begin(Vector2 from, Vector2 destination, List<Vector2> route, bool exact, bool wholeWalk = false,
+        bool humanoid = true) {
         this.from = from;
         this.destination = destination;
         this.exact = exact;
         this.wholeWalk = wholeWalk;
+        this.humanoid = humanoid;
         ReadObstacles(rememberLayout: wholeWalk);
         if (exact && !Open(destination)) return Result.Blocked;
         bool canStart = Open(from);
@@ -72,7 +75,7 @@ internal sealed class WalkSearch(World world) {
                 if (seen[index] == search || !Open(next)) continue;
                 if (exact) {
                     if (canLeave && !OpenSegment(current, next)) continue;
-                } else if (!SurfaceCrossing.RouteOpen(world, current, next) || step.X != 0 && step.Y != 0
+                } else if (!LedgeOpen(current, next) || step.X != 0 && step.Y != 0
                     && (!Open(current + new Vector2I(step.X, 0)) || !Open(current + new Vector2I(0, step.Y)))) continue;
                 seen[index] = search;
                 previous[index] = Terrain.TileIndex(current);
@@ -157,11 +160,13 @@ internal sealed class WalkSearch(World world) {
         var before = from;
         for (float d = .1f; d < length; d += .1f) {
             var at = from + heading * d;
-            if (!world.GroundOpen(at) || !SurfaceCrossing.RouteOpen(world, before, at)) return false;
+            if (!world.GroundOpen(at) || !LedgeOpen(before, at)) return false;
             before = at;
         }
-        return SurfaceCrossing.RouteOpen(world, before, to);
+        return LedgeOpen(before, to);
     }
+
+    private bool LedgeOpen(Vector2 from, Vector2 to) => !humanoid || SurfaceCrossing.RouteOpen(world, from, to);
 
     private bool OpenFootprint(Obstacle obstacle, Vector2 from, Vector2 heading, float length) {
         float along = (obstacle.Center - from).Dot(heading);

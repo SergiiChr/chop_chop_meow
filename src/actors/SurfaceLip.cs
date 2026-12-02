@@ -23,6 +23,26 @@ internal readonly record struct SurfaceLip(Vector2 Edge, float FromHeight, float
         return false;
     }
 
+    /// <summary>Checks one side of a crossing for another lip, without filtering short stair treads out.</summary>
+    internal static bool HasSharpChange(World world, Vector2 from, Vector2 to) {
+        const float spacing = ProbeSpacing / 2;
+        int count = Mathf.CeilToInt(from.DistanceTo(to) / spacing);
+        if (count == 0) return false;
+        var before = from;
+        float lo = world.WalkingHeight(before);
+        for (int i = 1; i <= count; i++) {
+            var after = from.Lerp(to, i / (float)count);
+            float hi = world.WalkingHeight(after);
+            if (Mathf.Abs(hi - lo) >= MinRise) {
+                var (near, far) = Halfway(world, before, after, lo, hi, 8);
+                if (Mathf.Abs(world.WalkingHeight(far) - world.WalkingHeight(near)) >= MinRise) return true;
+            }
+            before = after;
+            lo = hi;
+        }
+        return false;
+    }
+
     private static bool TryBracket(World world, Vector2 before, Vector2 after, float lo, float hi, Vector2 direction, out SurfaceLip lip) {
         var (near, far) = Halfway(world, before, after, lo, hi, 8);
         float from = world.WalkingHeight(near), to = world.WalkingHeight(far);

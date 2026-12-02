@@ -33,7 +33,7 @@ internal struct CrossingMotion {
         var plan = SurfaceCrossing.Plan(world, lip, way);
         float lead = (plan.Start - from).Dot(way);
         if (lead >= distance) return to;
-        if (lead < 0) plan = plan with { Start = from };
+        if (lead < 0) plan = plan.WithSupports(world, from, plan.End);
         if (!plan.Reachable(world)) {
             // A short step can still be walked on a narrow tread. Larger moves need room for a complete crossing.
             if (plan.Tier is SurfaceCrossingTier.StepUp or SurfaceCrossingTier.StepDown) return to;

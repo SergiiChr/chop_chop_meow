@@ -11,6 +11,8 @@ public static class SurfaceCrossingChecks {
         Test(CheckWalkersCrossRecessedFloors, data);
         Test(CheckHandLandingPlantsAPalmAndLowersTheTrailingKnee, data);
         Test(CheckHandLandingKeepsTheKneesFromPoppingSideways, data);
+        Test(CheckAnObserverPicksUpTheClimbAfterGlidingOntoItsPath, data);
+        Test(CheckWalkersCrossALipThatMeetsASlope, data);
         Test(CheckWalkersStandOnTheBuildingThatOwnsTheSurface, data);
         Test(CheckAWorkerClimbsAnUnfamiliarPlatform, data);
         Test(CheckAWorkerTakesTheLowWayAroundATallEdge, data);
@@ -60,6 +62,53 @@ public static class SurfaceCrossingChecks {
             surface.Height = 1.60f;
             var (_, _, sideStep) = HandLandOffPlatform(world, surface, movingOn);
             Require(sideStep < .040f, $"a landing knee must not jump sideways in one frame, moved {sideStep:F3} m");
+        }
+    }
+
+    private static void CheckAnObserverPicksUpTheClimbAfterGlidingOntoItsPath(GameData data) {
+        const float dt = 1 / 60f;
+        var world = EmptyWorld(data);
+        var surface = InstallSurface(world);
+        surface.Height = .67f;
+        var start = surface.Edge - Vector2.Right * .84f;
+        var end = surface.Edge + Vector2.Right * .84f;
+        var report = new CrossingRange(start, end);
+        var feet = new SurfaceStep();
+        float yaw = ActorAnimation.Yaw(Vector2.Right, 0);
+        var gait = ActorAnimation.PoseAt(ActorAction.Jog, .2f, true);
+        // The report arrives first, while the position still glides over from the side.
+        feet.Stand(world, gait, start + Vector2.Down * .36f, yaw, dt, report: report);
+        Require(!feet.Crossing, "the observer must not snap the player sideways onto the reported crossing");
+        feet.Stand(world, gait, start.Lerp(end, .25f), yaw, dt, report: report);
+        Require(feet.Crossing, "the same report must pose the climb once the displayed player reaches its path");
+    }
+
+    private static void CheckWalkersCrossALipThatMeetsASlope(GameData data) {
+        const float dt = 1 / 60f;
+        var world = EmptyWorld(data);
+        var surface = InstallSurface(world);
+        surface.Height = .67f;
+        surface.Slope = .20f;
+        foreach (bool uphill in new[] { true, false }) {
+            float direction = uphill ? 1 : -1;
+            world.Player = surface.Edge - direction * Vector2.Right * 1.45f;
+            var expected = uphill ? SurfaceCrossingTier.HandStep : SurfaceCrossingTier.HopDown;
+            SurfaceCrossingTier? used = null;
+            var feet = new SurfaceStep();
+            float yaw = ActorAnimation.Yaw(Vector2.Right * direction, 0);
+            float previous = world.WalkingHeight(world.Player), largest = 0;
+            for (int frame = 0; frame < 160 && (world.Player.X - surface.Edge.X) * direction < 1.2f; frame++) {
+                world.MovePlayer(Vector2.Right * (direction * world.PlayerSpeed * dt), dt);
+                var motion = world.Me.SurfaceCrossing;
+                used ??= motion.Crossing?.Tier;
+                feet.Stand(world, new Pose(), world.Player, yaw, dt, motion: motion);
+                largest = Mathf.Max(largest, Mathf.Abs(feet.Height - previous));
+                previous = feet.Height;
+            }
+            Require(used == expected && (world.Player.X - surface.Edge.X) * direction >= 1.2f,
+                $"the walker must {expected} across the .67 m lip even when the upper surface slopes");
+            Require(largest < .13f && Mathf.Abs(feet.Height - world.WalkingHeight(world.Player)) < .08f,
+                $"the body must meet the slope without a height pop, biggest frame jump {largest:F3} m");
         }
     }
 

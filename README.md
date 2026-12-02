@@ -1401,6 +1401,7 @@ With none, a message says the mine is full with no output available.
 Walk toward a ledge with room on the other side. A small rise takes one ordinary step, while a bigger one takes a visible
 push from the lower foot. Higher ledges take a hand and a boot, then both hands with a leg swung over the side,
 and finally a pull and press up with both arms. Items are stowed for two-handed moves and come back out afterward.
+On a hand step, the player keeps a carried vessel upright and frees the other hand to brace.
 
 On the way down you step, hop, jump into a deeper landing, or brace with a hand on the ground for the biggest drop.
 For that drop, the player stows held items, lands low with a hand and a boot taking the weight, then brings the items back out.
