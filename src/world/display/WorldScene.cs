@@ -127,7 +127,7 @@ public partial class WorldView {
         public StandardMaterial3D Material = null!;
         public bool Live;
         public Vector3 Velocity;
-        public float Age, Life, Gravity, Size, Grow;
+        public float Age, Life, Gravity, Size, Grow, Floor;
     }
 
     private Node3D effects = null!;
@@ -150,8 +150,8 @@ public partial class WorldView {
         return null;
     }
 
-    /// <summary>Spawns short-lived motes; negative gravity makes smoke and embers rise.</summary>
-    internal void Burst(Vector3 at, StandardMaterial3D material, int count, float speed, float life, float gravity, float size, float grow = 0) {
+    /// <summary>Spawns short-lived motes; negative gravity makes smoke and embers rise, and falling ones settle at the height of <paramref name="floor"/>.</summary>
+    internal void Burst(Vector3 at, StandardMaterial3D material, int count, float speed, float life, float gravity, float size, float grow = 0, float floor = 0) {
         for (int i = 0; i < count; i++) {
             if (FreeParticle() is not Particle particle) return;
             var direction = new Vector3(Jitter() - .5f, Jitter() * .8f + .4f, Jitter() - .5f).Normalized();
@@ -159,7 +159,7 @@ public partial class WorldView {
             particle.Node.Position = at;
             particle.Node.Visible = particle.Live = true;
             particle.Velocity = direction * speed * (.6f + Jitter() * .6f);
-            particle.Age = 0; particle.Life = life * (.7f + Jitter() * .6f); particle.Gravity = gravity; particle.Size = size; particle.Grow = grow;
+            particle.Age = 0; particle.Life = life * (.7f + Jitter() * .6f); particle.Gravity = gravity; particle.Size = size; particle.Grow = grow; particle.Floor = floor + .02f;
             particle.Node.Scale = Vector3.One * size;
         }
     }
@@ -191,7 +191,7 @@ public partial class WorldView {
             p.Velocity += Vector3.Down * p.Gravity * dt;
             var position = p.Node.Position + p.Velocity * dt;
             // Chips and droplets settle on the ground instead of sinking through it.
-            if (position.Y < .02f && p.Gravity > 0) { position.Y = .02f; p.Velocity = Vector3.Zero; }
+            if (position.Y < p.Floor && p.Gravity > 0) { position.Y = p.Floor; p.Velocity = Vector3.Zero; }
             p.Node.Position = position;
             float t = p.Age / p.Life;
             p.Node.Scale = Vector3.One * p.Size * (1 + p.Grow * t) * (p.Grow > 0 ? 1 : 1 - t * t);

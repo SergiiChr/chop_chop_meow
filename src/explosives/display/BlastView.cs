@@ -71,6 +71,8 @@ internal sealed class BlastView {
     public static void Warm(Node3D stage) {
         foreach (var material in (ReadOnlySpan<StandardMaterial3D>)[Fire, Ember, Smoke, Earth, Rubble, Blood, Pool, Fur, DarkFur, Flesh, Dust])
             Sphere(stage, .05f, Vector3.Zero, material, null, 4);
+        // A rolling stone fades through see-through copies of the loose stones' rock, which draw differently from the rock itself.
+        SetFade(Add(stage, NatureShape.Pebble(0), NatureShape.PlainRock, Vector3.Zero), NatureShape.PlainRock, .5f);
     }
 
     /// <summary>Forgets the blasts a world just loaded or joined lists, so only ones that go off from now on are shown.</summary>
@@ -115,11 +117,11 @@ internal sealed class BlastView {
         flash.Position = at + Vector3.Up * 1.2f;
         flashAge = 0;
         view.Burst(at, Fire, 34, 11, .55f, 3, 1.1f, 2.2f);
-        view.Burst(at, Ember, 24, 14, .9f, 9, .16f);
-        view.Burst(at, Earth, 30, 10, 1.3f, Gravity, .16f);
+        view.Burst(at, Ember, 24, 14, .9f, 9, .16f, floor: floor);
+        view.Burst(at, Earth, 30, 10, 1.3f, Gravity, .16f, floor: floor);
         view.Burst(at + Vector3.Up * .8f, Smoke, 26, 3.5f, 3, -1.1f, 1.2f, 1.6f);
         if (blast.PassSections != 0) {
-            view.Burst(at + Vector3.Up, Rubble, 44, 11, 1.6f, Gravity, .3f);
+            view.Burst(at + Vector3.Up, Rubble, 44, 11, 1.6f, Gravity, .3f, floor: floor);
             view.Burst(at + Vector3.Up * 1.5f, Smoke, 14, 5, 3.2f, -.8f, 1.1f, 1.8f);
             for (int section = 0; section < MountainPass.Sections; section++)
                 if ((blast.PassSections >> section & 1) != 0) Tumble(section, world.Pass);
@@ -205,7 +207,7 @@ internal sealed class BlastView {
         var stood = WorldView.To3(victim.Pos, blast.CaveFloor ?? WorldView.StandsAt(victim.Pos).Y);
         var away = WorldView.To3(victim.Pos - blast.Pos).Normalized();
         if (!away.IsFinite() || away == Vector3.Zero) away = Vector3.Right;
-        view.Burst(stood + Vector3.Up * .9f, Blood, 34, 6, .9f, Gravity, .07f);
+        view.Burst(stood + Vector3.Up * .9f, Blood, 34, 6, .9f, Gravity, .07f, floor: stood.Y);
         var body = new Node3D();
         root.AddChild(body);
         body.Transform = new Transform3D(Basis.LookingAt(-away, Vector3.Up), stood);
@@ -269,7 +271,7 @@ internal sealed class BlastView {
             // A bounce: most of the speed is lost, and blood is left where it struck.
             part.Velocity = new Vector3(part.Velocity.X * .45f, -part.Velocity.Y * .3f, part.Velocity.Z * .45f);
             part.Spin *= .5f;
-            view.Burst(part.Node.Position, Blood, 4, 1.6f, .4f, Gravity, .05f);
+            view.Burst(part.Node.Position, Blood, 4, 1.6f, .4f, Gravity, .05f, floor: part.Floor);
             return true;
         }
         part.Landed = true;

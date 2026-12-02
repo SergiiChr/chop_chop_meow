@@ -27,6 +27,7 @@ public partial class Game {
         // Both get clear before it goes off, and the rest of the fuse is skipped.
         var clear = Enumerable.Range(0, 16).Select(turn => charge.Pos + Vector2.FromAngle(turn * Mathf.Tau / 16) * 9)
             .Where(at => Hosted.CanStand(at) && Hosted.CanStand(at + Vector2.Right)).ToArray();
+        Require(clear.Length > 0, $"open ground should lie nine metres from the charge at {charge.Pos}");
         guest.Pos = clear[0]; guest.Warp++;
         Hosted.Me.Pos = clear[0] + Vector2.Right; Hosted.Me.Warp++;
         charge.Fuse = 1;

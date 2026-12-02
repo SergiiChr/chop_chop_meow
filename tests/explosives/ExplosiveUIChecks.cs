@@ -2,6 +2,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using static Checks;
+using static ExplosiveSteps;
 using static SetupSteps;
 
 namespace ChopChopMeow;
@@ -9,6 +10,7 @@ namespace ChopChopMeow;
 public partial class Game {
     private async Task RunExplosiveUIChecks() {
         await TestClean(CheckAChargeIsPutDownFromTheHotbarAndLitWithATorch);
+        await TestClean(CheckABlastedPassRockSinksOutOfSight);
     }
 
     private async Task CheckAChargeIsPutDownFromTheHotbarAndLitWithATorch() {
@@ -41,6 +43,24 @@ public partial class Game {
         await CloseWithEsc();
         Drop(Hosted, Explosives.Item); Drop(Hosted, World.TorchItem); Hosted.PutOutTorch();
         SetHotbarSlot(Hosted, 8, previous);
+        await Frames();
+    }
+
+    private async Task CheckABlastedPassRockSinksOutOfSight() {
+        var rock = (MeshInstance3D)view.FindChild("PassRock1", true, false);
+        Require(rock.Visible, "the first rock of the pass should be drawn while it stands");
+        var stood = Hosted.Player;
+        var charge = PutDownCharge(Hosted, MountainPassSteps.Face(0));
+        LightFuse(Hosted, charge);
+        Hosted.Player = stood;
+        charge.Fuse = .5f;
+        await Until(() => world.Pass.Cleared(0), "the charge bringing the first rock down", 6);
+        Require(rock.Visible, "the rock should still be drawn as it starts to sink into its dust");
+        await Until(() => !rock.Visible, "the rock sinking out of sight", 4);
+        // The stones that rolled from it lie still and fade away over the next seconds.
+        await Seconds(7.5);
+        Require(world.RespawnIn == 0, "a blast on the pass should not reach the player at home");
+        Drop(Hosted, World.TorchItem); Hosted.PutOutTorch();
         await Frames();
     }
 }
