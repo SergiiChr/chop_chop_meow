@@ -230,7 +230,8 @@ public static class ExplosiveChecks {
         foreach (string item in (string[])[Saltpeter.Item, Explosives.Powder, Explosives.Item])
             Require(world.MapDiscovery.Of(item) == MapState.Undiscovered, $"{item} should stay off the recipe map before anyone has seen saltpeter");
         var deposit = world.ThingsOf(ThingKind.Saltpeter)[0];
-        PutInCave(world, new Vector3(deposit.Pos.X, deposit.CaveFloor!.Value, deposit.Pos.Y));
+        var front = deposit.Pos - Vector2.FromAngle(deposit.Rotation) * Saltpeter.StandOff;
+        PutInCave(world, new Vector3(front.X, deposit.CaveFloor!.Value, front.Y));
         world.Tick(.1f);
         WarpOutOfCave(world.Me, Terrain.Spawn);
         world.MapDiscovery.ReadSeen();

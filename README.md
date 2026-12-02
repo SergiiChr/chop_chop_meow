@@ -1202,7 +1202,7 @@ If you get out of the crawl first, the wolf follows and fights you on your feet,
 Beaten there, it falls as a valley wolf does and leaves a carcass to butcher for meat.
 If you die underground, the recovery box stays where you fell, and one for what does not fit after taking a building down or stopping a craft there stays on the cave floor too.
 
-Pale saltpeter deposits lie along the passages where you can walk or bend, to one side of the floor.
+Pale saltpeter deposits sit in the walls of the passages where you can walk or bend, as veins of crusts climbing the rock.
 Each holds from 10 to 200 saltpeter and is drawn larger the more it holds, shrinking as you mine it.
 Mine one with a pickaxe. A mined-out deposit does not fill up again, and workers do not go underground for it.
 
@@ -1210,7 +1210,7 @@ Mine one with a pickaxe. A mined-out deposit does not fill up again, and workers
 
 The Badlands lie past the cave's far mouth: a rocky grassland wider than the valley, with layered cliffs and tablelands.
 A broad river cuts across it, and two streams run down to the river from the outer ridges.
-Follow a bank to one of the two gravel fords. You can wade the shallows there, but deep water and steep rock stop you.
+The river is too deep to wade anywhere, so the land beyond it is out of reach on foot. Steep rock stops you too.
 Reeds stand in the shallows and birches gather in groves on the green ground by the water.
 Deer and boars roam the grassland. They are there to watch: they cannot be hunted.
 The land and water stay in view beyond the circle in which you see live things.

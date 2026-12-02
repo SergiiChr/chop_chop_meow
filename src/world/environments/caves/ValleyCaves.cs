@@ -249,6 +249,20 @@ internal static class ValleyCaves {
         return new Vector3(at.X, highest + .015f, at.Y);
     }
 
+    /// <summary>
+    /// Where the drawn wall stands to one side of a floor point, <paramref name="up"/> metres over the floor, or false
+    /// where no rock is met within <paramref name="reach"/> metres that way.
+    /// </summary>
+    public static bool Wall(Vector3 from, Vector2 aside, float up, float reach, out Vector2 at) {
+        const float step = .03f;
+        for (float out_ = 0; out_ <= reach; out_ += step) {
+            at = Ground(from) + aside * out_;
+            if (Map.Ground.Depth(new Vector3(at.X, from.Y + up, at.Y)) > 0) return true;
+        }
+        at = Ground(from);
+        return false;
+    }
+
     /// <summary>A floor point by its distance along the valley and across it, and its height against the valley floor.</summary>
     private static Vector3 At(float along, float across, float height = 0) {
         var ground = Terrain.Point(along, across);

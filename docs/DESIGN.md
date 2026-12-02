@@ -257,12 +257,12 @@ UI and input:
 | `src/actors/HighStep.cs` | Locates a tall lip between two walkable surfaces and controls how quickly a player or worker crosses it |
 | `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
-| `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river, streams and fords, walkable ground and matching ground heights |
+| `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river and streams, walkable ground and matching ground heights |
 | `src/world/environments/badlands/model/BadlandsWildlife.cs` | Deer and boar routes and each animal's place from the world's clock |
 | `src/world/environments/pass/model/PassTerrain.cs` | The trail over the hills, cut into the valley's and the Badlands' ground at the same height |
 | `src/world/environments/pass/MountainPass.cs` | The rock sections that close the trail and the blasts that bring them down |
 | `src/world/environments/pass/display/PassRockShape.cs`, `src/world/environments/pass/display/PassView.cs` | The standing rock sections as drawn |
-| `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits laid along the cave's passages, their drawn size and their meshes |
+| `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits set in the walls of the cave's passages, their drawn size and their meshes |
 | `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs` | Explosive charges: putting down, picking up, the fuse, and what a blast kills, destroys and breaks |
 | `src/explosives/display/ChargeProp.cs`, `src/explosives/display/ChargeShape.cs`, `src/explosives/display/ChargePanel.cs` | A charge on the ground with the spark on its fuse, and its panel |
 | `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, and the torn body parts and blood |
@@ -2236,8 +2236,8 @@ The exterior is a rocky grassland 368 metres wide and 320 deep, with bunchgrass 
 tablelands, built at load time so the view is complete from the entrance.
 A river and two streams run through it as short straight reaches (`BadlandsTerrain.Channels`).
 Their beds are part of the surveyed ground, so the water's surface is the ground mesh's triangles cut at
-`BadlandsTerrain.WaterLevel`, and a player wades wherever the bed lies within `WadeDepth` of it: at the river's two
-fords and across the streams.
+`BadlandsTerrain.WaterLevel`, and a player wades wherever the bed lies within `WadeDepth` of it: along the banks.
+The river is deeper than that all the way across the map, so nobody crosses it on foot.
 Deer and boars take their places from the world's clock (`BadlandsWildlife.At`), so every window sees the same walk and
 no animal is saved. A window runs that clock on between updates (`LocalClock`).
 
@@ -2256,10 +2256,14 @@ Route searches keep to the valley's tiles, so workers do not cross.
 
 ### Saltpeter
 
-`Saltpeter.Furnish` lays the deposits of a new world from a fixed seed: about one every 24 metres along each passage
-that is not a room or a crawl, to one side of the floor, each with 10 to 200 saltpeter and more small ones than large.
-A deposit is a resource on the cave floor (`Thing.CaveFloor`) mined with a pickaxe, drawn at `Saltpeter.Size` of what
-is left in it.
+`Saltpeter.Furnish` sets the deposits of a new world from a fixed seed: about one every 24 metres along each passage
+that is not a room or a crawl, each with 10 to 200 saltpeter and more small ones than large.
+A deposit sits in the face of the drawn wall to one side of the passage (`ValleyCaves.Wall`), where there is floor to
+stand on in front of it, and its `Thing.Rotation` points into the rock.
+It is a resource of the caves (`Thing.CaveFloor`) mined with a pickaxe, drawn at `Saltpeter.Size` of what is left in it.
+Its model is a vein of crusts (`SaltpeterShape.Seam`), each rooted behind the wall's face where that face really is
+(`SaltpeterShape.Wall`), so the crowns stand out of the uneven rock.
+The crusts take no shadows, since the wall's own shadow would cover what stands so little out of it.
 The caves keep no memory of what was seen, so `Saltpeter.Look` adds the `saw_saltpeter` milestone the first time a
 player has a deposit in sight, which the recipe map reads.
 

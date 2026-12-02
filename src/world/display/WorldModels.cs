@@ -315,7 +315,7 @@ public static class WorldModels {
         ThingKind.Hole => [new Hit(.46f, 0, .12f)],
         ThingKind.Stone => new[] { new Hit(.75f, 0, .9f) },
         ThingKind.Iron or ThingKind.Coal or ThingKind.Tin => new[] { new Hit(.8f, 0, 1) },
-        ThingKind.Saltpeter => [new Hit(.7f, 0, .67f)],
+        ThingKind.Saltpeter => [new Hit(.55f, 0, 1.1f)],
         ThingKind.LooseCoal or ThingKind.LooseStone or ThingKind.IronChip or ThingKind.TinChip or ThingKind.LooseSaltpeter => new[] { new Hit(.45f, 0, .35f) },
         ThingKind.ExplosiveCharge => [new Hit(.3f, 0, .3f)],
         ThingKind.Stick => new[] { new Hit(.5f, 0, .3f) },
@@ -377,7 +377,7 @@ public static class WorldModels {
             case ThingKind.Iron: prop = new Prop(); Rocks(prop.Body, t.Id, "7d5b45", "a8592b", "b4622a"); break;
             case ThingKind.Coal: prop = new Prop(); Add(prop.Body, NatureShape.Rocks(t.Id % NatureShape.Variants), NatureShape.CoalRock, Vector3.Zero); break;
             case ThingKind.Tin: prop = new Prop(); Rocks(prop.Body, t.Id, "858882", "b9bcb4", "e6e8e2"); break;
-            case ThingKind.Saltpeter: prop = new Prop(); Add(prop.Body, SaltpeterShape.Deposit(t.Id % NatureShape.Variants), SaltpeterShape.Material, Vector3.Zero); break;
+            case ThingKind.Saltpeter: prop = new Prop(); Add(prop.Body, SaltpeterShape.Seam(t.Id, SaltpeterShape.Wall(t)), SaltpeterShape.InWall, Vector3.Zero); break;
             case ThingKind.LooseCoal: prop = new LooseProp(); Add(prop.Body, NatureShape.Lumps(t.Id % NatureShape.Variants, 1), NatureShape.CoalRock, Vector3.Zero); break;
             case ThingKind.LooseSaltpeter: prop = new LooseProp(); Add(prop.Body, SaltpeterShape.Piece, SaltpeterShape.Material, Vector3.Zero, new Vector3(0, t.Id * 47 % 360, 0)); break;
             case ThingKind.ExplosiveCharge: prop = new ChargeProp(); break;

@@ -116,7 +116,7 @@ internal static class ItemShape {
         ["leaves"] = new(Leaves, Plain, Lay: Lay.Mound),
         ["gravel"] = new(Gravel, Plain, Lay: Lay.Mound, Scan: ModelKit.Scanned(Scan.Gravel, 1)),
         [Beach.Sand] = new(Sand, Plain, Lay: Lay.Mound),
-        [Explosives.Powder] = new(f => Mound(f, .95f, .3f, 29, PowderColors), Plain, Lay: Lay.Mound),
+        [Explosives.Powder] = new(Powder, Plain, Lay: Lay.Mound),
         [Explosives.Item] = new(Charge, Tin),
         [Compost] = new(Mulch, Plain, Lay: Lay.Mound, Scan: ModelKit.Scanned(Scan.Soil, 1)),
     };
@@ -677,15 +677,57 @@ internal static class ItemShape {
         Litter(faces, top, .95f, 16);
     }
 
-    /// <summary>A heap of gravel: a mound with the path's gravel photoscan draped over it, and loose stones that have rolled to its foot.</summary>
+    /// <summary>A heap of gravel: a mound with the path's gravel photoscan draped over it, stones standing out all over it, and loose ones that have rolled to its foot.</summary>
     private static void Gravel(List<Face> faces) {
         const float radius = 1;
         Mound(faces, radius, .5f, 37, null);
         Color[] stones = { new("9a9f9b"), new("7f8581"), new("b3b6b0"), new("8d8a80") };
-        for (int i = 0; i < 18; i++) {
-            float angle = i * 2.399963f + .7f, reach = radius * (.92f + .12f * MathF.Sin(i * 1.9f)), size = .07f + .03f * MathF.Sin(i * 2.7f);
-            var at = new Transform3D(new Basis(new Vector3(1, 2, .5f).Normalized(), i * 1.3f), new Vector3(MathF.Cos(angle) * reach, size * .4f, MathF.Sin(angle) * reach));
-            Box(faces, at, new Vector3(size, size * .7f, size * 1.2f), stones[i % stones.Length]);
+        Grains(faces, radius * .9f, 56, .19f, stones, 37);
+        for (int i = 0; i < 12; i++) {
+            float angle = i * 2.399963f + .7f, reach = radius * (.92f + .12f * MathF.Sin(i * 1.9f)), size = .11f + .04f * MathF.Sin(i * 2.7f);
+            Shard(faces, new Transform3D(new Basis(Vector3.Up, i * 1.3f), new Vector3(MathF.Cos(angle) * reach, 0, MathF.Sin(angle) * reach)), size, i * 2.1f, stones[i % stones.Length]);
+        }
+    }
+
+    /// <summary>A grain of a heap: three faces up to a point set off its middle, with no underside, which the heap hides.</summary>
+    private static void Shard(List<Face> faces, Transform3D lies, float size, float lean, Color tint) {
+        var tip = lies * new Vector3(MathF.Cos(lean) * size * .2f, size * .75f, MathF.Sin(lean) * size * .2f);
+        var middle = lies * new Vector3(0, size * .2f, 0);
+        for (int side = 0; side < 3; side++) {
+            Vector3 a = lies * Corner(side), b = lies * Corner(side + 1);
+            Tri(faces, a, b, tip, (a + b + tip) / 3 - middle, tint.Darkened(side * .07f));
+        }
+
+        Vector3 Corner(int side) => new Vector3(MathF.Cos(side * Mathf.Tau / 3 + lean), 0, MathF.Sin(side * Mathf.Tau / 3 + lean) * .8f) * size * .62f;
+    }
+
+    /// <summary>
+    /// Scatters angular grains over the mound the faces so far make, each lying half sunk in its surface at its own
+    /// angle, so the heap shows as loose pieces.
+    /// </summary>
+    private static void Grains(List<Face> faces, float radius, int count, float size, Color[] palette, int seed) {
+        var random = new Random(seed);
+        int mound = faces.Count;
+        for (int i = 0; i < count; i++) {
+            float angle = i * 2.399963f + Next() * .6f, reach = radius * MathF.Sqrt((i + .5f) / count);
+            float x = MathF.Cos(angle) * reach, z = MathF.Sin(angle) * reach, grain = size * (.6f + .8f * Next());
+            var turn = new Basis(new Vector3(Next() - .5f, 1, Next() - .5f).Normalized(), Next() * Mathf.Tau) * new Basis(Vector3.Right, (Next() - .5f) * .8f);
+            Shard(faces, new Transform3D(turn, new Vector3(x, Top(x, z) - grain * .15f, z)), grain, Next() * Mathf.Tau, palette[random.Next(palette.Length)]);
+        }
+
+        float Next() => (float)random.NextDouble();
+
+        // The mound's surface over a point of the ground: the highest of its faces there.
+        float Top(float x, float z) {
+            float top = 0;
+            for (int f = 0; f < mound; f++) {
+                Vector3 a = faces[f].A, b = faces[f].B, c = faces[f].C;
+                float area = (b.X - a.X) * (c.Z - a.Z) - (c.X - a.X) * (b.Z - a.Z);
+                if (MathF.Abs(area) < 1e-9f) continue;
+                float v = ((x - a.X) * (c.Z - a.Z) - (c.X - a.X) * (z - a.Z)) / area, w = ((b.X - a.X) * (z - a.Z) - (x - a.X) * (b.Z - a.Z)) / area;
+                if (v >= 0 && w >= 0 && v + w <= 1) top = MathF.Max(top, a.Y + v * (b.Y - a.Y) + w * (c.Y - a.Y));
+            }
+            return top;
         }
     }
 
@@ -694,6 +736,13 @@ internal static class ItemShape {
     private static void Sand(List<Face> faces) => Mound(faces, .95f, .37f, 17, SandColors);
 
     private static readonly Color[] PowderColors = [new("2b2a2c"), new("343236"), new("242326"), new("3a383b")];
+    private static readonly Color[] PowderGrains = [new("1c1b1e"), new("454247"), new("2f2d31"), new("56535a")];
+
+    /// <summary>A heap of black powder: a dark mound covered in coarse grains.</summary>
+    private static void Powder(List<Face> faces) {
+        Mound(faces, .95f, .4f, 29, PowderColors);
+        Grains(faces, .88f, 70, .115f, PowderGrains, 29);
+    }
 
     /// <summary>An explosive charge: a tin can bound with two turns of nettle rope, its fuse standing out of the powder at its mouth.</summary>
     private static void Charge(List<Face> faces) {

@@ -19,8 +19,16 @@ public static class SaltpeterChecks {
         Require(deposits.Length >= 12, $"at least twelve deposits should lie in the passages, got {deposits.Length}");
         Require(deposits.All(deposit => deposit.Remaining is >= 10 and <= 200), "every deposit should hold from 10 to 200 saltpeter");
         Require(deposits.Any(deposit => deposit.Remaining < 60) && deposits.Any(deposit => deposit.Remaining > 120), "small and large deposits should both be found");
-        Require(deposits.All(deposit => deposit.CaveFloor is float floor && ValleyCaves.Map.Stand(deposit.Pos, floor, out var spot) && spot.Stance != CaveStance.Crawling),
-            "every deposit should lie on passage floor where a player can walk or bend");
+        foreach (var deposit in deposits) {
+            float floor = deposit.CaveFloor!.Value;
+            var into = Vector2.FromAngle(deposit.Rotation);
+            Require(ValleyCaves.Map.Ground.Depth(new Vector3(deposit.Pos.X, floor + Saltpeter.Knee, deposit.Pos.Y)) > 0
+                && ValleyCaves.Map.Ground.Depth(new Vector3(deposit.Pos.X - into.X * .1f, floor + Saltpeter.Knee, deposit.Pos.Y - into.Y * .1f)) <= 0,
+                $"the deposit at {deposit.Pos} should sit in the face of a wall, with rock behind it and open passage in front");
+            var front = deposit.Pos - into * Saltpeter.StandOff;
+            Require(ValleyCaves.Map.Stand(front, floor, out var spot) && spot.Stance != CaveStance.Crawling,
+                $"a player should be able to walk or bend up to the deposit at {deposit.Pos}");
+        }
         float widest = deposits.Max(a => deposits.Max(b => a.Pos.DistanceTo(b.Pos)));
         Require(widest > 80, $"the deposits should be spread through the caves, but the two furthest apart are {widest:0} m apart");
         Require(world.Things.All(thing => thing.Kind != ThingKind.Saltpeter || thing.CaveFloor != null), "saltpeter should be found only in the caves");
@@ -30,7 +38,8 @@ public static class SaltpeterChecks {
         var world = new World(data);
         var deposit = world.ThingsOf(ThingKind.Saltpeter)[0];
         int held = deposit.Remaining;
-        PutInCave(world, new Vector3(deposit.Pos.X, deposit.CaveFloor!.Value, deposit.Pos.Y));
+        var front = deposit.Pos - Vector2.FromAngle(deposit.Rotation) * Saltpeter.StandOff;
+        PutInCave(world, new Vector3(front.X, deposit.CaveFloor!.Value, front.Y));
         Drop(world, "steel_pick");
         world.Gather(deposit, data.GatherSeconds);
         Require(world.Backpack[Saltpeter.Item] == 0 && deposit.Remaining == held, "saltpeter must stay in its deposit when the player has no pickaxe");
@@ -50,7 +59,8 @@ public static class SaltpeterChecks {
         var world = new World(data);
         var deposit = world.ThingsOf(ThingKind.Saltpeter)[0];
         int held = deposit.Remaining;
-        PutInCave(world, new Vector3(deposit.Pos.X, deposit.CaveFloor!.Value, deposit.Pos.Y));
+        var front = deposit.Pos - Vector2.FromAngle(deposit.Rotation) * Saltpeter.StandOff;
+        PutInCave(world, new Vector3(front.X, deposit.CaveFloor!.Value, front.Y));
         Give(world, "steel_pick");
         world.Gather(deposit, data.GatherSeconds);
         string saved = world.Serialize();

@@ -13,7 +13,7 @@ internal readonly record struct BadlandsAnimal(WildlifeKind Kind, Vector2 Positi
 internal static class BadlandsWildlife {
     private static readonly Route MouthMeadow = new(
         new(-10, 16), new(-7, 24), new(-16, 31), new(-24, 24), new(-19, 17));
-    private static readonly Route NearFord = new(
+    private static readonly Route NearBend = new(
         new(-1, 31), new(4, 25), new(14, 24), new(18, 29), new(9, 33));
     private static readonly Route NearRiverbank = new(
         new(18, 54), new(29, 58), new(36, 64), new(29, 72), new(17, 67));
@@ -30,7 +30,7 @@ internal static class BadlandsWildlife {
 
     private static readonly (WildlifeKind Kind, Route Route, double Pace, double Start, bool Antlers)[] Animals = [
         (WildlifeKind.Deer, MouthMeadow, 1.05, 8, true), (WildlifeKind.Deer, MouthMeadow, 1.05, 13, false),
-        (WildlifeKind.Boar, NearFord, .81, 3, false), (WildlifeKind.Boar, NearFord, .81, 8, false),
+        (WildlifeKind.Boar, NearBend, .81, 3, false), (WildlifeKind.Boar, NearBend, .81, 8, false),
         (WildlifeKind.Boar, NearRiverbank, .79, 9, false), (WildlifeKind.Boar, NearRiverbank, .79, 14, false),
         (WildlifeKind.Deer, WestTerrace, 1.15, 12, false), (WildlifeKind.Deer, WestTerrace, 1.15, 19, false),
         (WildlifeKind.Boar, EastTerrace, .89, 0, false), (WildlifeKind.Boar, EastTerrace, .89, 8, false),

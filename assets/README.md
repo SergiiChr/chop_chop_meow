@@ -47,8 +47,8 @@ Detail past these does not show at the game's camera distance and costs frame ti
 Models are assembled from code-built or baked Godot meshes.
 
 - `src/world/display/WorldModels.cs` — world objects, wolf carcass and trade cart.
-- `src/saltpeter/display/SaltpeterShape.cs` — pale saltpeter crusts on dark rock, in three variants, and one piece for piles, loose heaps and the icon.
-- `src/items/display/ItemShape.cs` — the explosive charge, a tin can bound with two turns of nettle rope with a fuse out of its powder, and black powder as a dark mound.
+- `src/saltpeter/display/SaltpeterShape.cs` — pale saltpeter crusts set into a cave wall as a climbing vein, fitted to the wall each deposit sits in, and one piece for piles, loose heaps and the icon.
+- `src/items/display/ItemShape.cs` — the explosive charge, a tin can bound with two turns of nettle rope with a fuse out of its powder, and black powder as a dark mound covered in coarse grains.
   `src/explosives/display/ChargeProp.cs` adds the spark that runs down a burning fuse.
 - `src/explosives/display/BlastView.cs` — a torn wolf as lumps of fur, and blood pools. A torn person is the game's own person model taken apart.
 - `src/world/environments/pass/display/PassRockShape.cs` — a section of the pass's rock: a ragged heap across the trail with sheer ends, drawn with the Badlands' rock.
@@ -119,7 +119,7 @@ Models are assembled from code-built or baked Godot meshes.
   - Baked from Kenney's Food Kit and recoloured to the game's palette: bread (the round loaf), raw meat (the ham on the bone), burnt steak (the cooked steak, charred) and the bowls of meat stew and crushed berries (the bowl of soup). `tools/food_models.py` bakes them into `models/food/`; see [food/README.md](models/food/README.md).
   - Light copies of models the world already shows, for heaps alone, since their icons come from those models: the hand tools and the torch with their cylinders redrawn on six sides, the rake, the mortar turned on fewer sides, the cargo crate, the bottle lying on its back, a single berry, a log, a board, one boulder of the world's stones, one lump of its loose ore and coal, one charcoal briquette, and six cast bars stacked three across three.
   - Each good says how its heap is laid (`Lay`): neat grids for boxes, sacks, jars and six-packs; rows for logs, boards, tools and bottles, which lie the same way; loose and turned any way for stone, ore, coal, charcoal, berries, bread, meat and parts; and one mound that swells for leaves, sand, gravel and compost.
-  - Gravel is a mound with the gravel path's photoscan draped over it and loose stones at its foot, in its icon and on a
+  - Gravel is a mound with the gravel path's photoscan draped over it, angular stones standing out all over it and loose stones at its foot, in its icon and on a
     pile alike.
   - Cans heap as six-packs and bars as six-packs stacked three across three; a compost pile is a mound of soil with leaves on it and scraps poking out, whatever it holds.
   - Cans in a heap are plainer than in their icons: no rim, rib, lid, bare tin or mark, which do not show at the game's distance.

@@ -193,9 +193,15 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     /// <summary>A step from one of the cave's saltpeter deposits, largest first, looking at it.</summary>
     private (Vector3 At, Vector3 Toward) BySaltpeter(int number) {
         var deposit = world.ThingsOf(ThingKind.Saltpeter).OrderByDescending(thing => thing.Remaining).ElementAt(number);
-        var lies = new Vector3(deposit.Pos.X, deposit.CaveFloor!.Value, deposit.Pos.Y);
-        foreach (var way in (ReadOnlySpan<Vector2>)[Vector2.Right, Vector2.Left, Vector2.Up, Vector2.Down])
-            if (ValleyCaves.Map.Stand(deposit.Pos + way * 1.3f, lies.Y, out var spot)) return (new Vector3(deposit.Pos.X + way.X * 1.3f, spot.Floor, deposit.Pos.Y + way.Y * 1.3f), lies);
+        float floor = deposit.CaveFloor!.Value;
+        var lies = new Vector3(deposit.Pos.X, floor, deposit.Pos.Y);
+        // Out from the wall and a little along it, so the vein shows against the rock.
+        var into = Vector2.FromAngle(deposit.Rotation);
+        foreach (float along in (ReadOnlySpan<float>)[.6f, -.6f, 0])
+            for (float off = 1.2f; off >= Saltpeter.StandOff; off -= .25f) {
+                var at = deposit.Pos - into * off + into.Orthogonal() * along;
+                if (ValleyCaves.Map.Stand(at, floor, out var spot)) return (new Vector3(at.X, spot.Floor, at.Y), lies);
+            }
         return (lies, lies + Vector3.Right);
     }
 
@@ -863,12 +869,13 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         }
         if (Launch.Has("--goods")) {
             // A pile of every good, eight to a row and --goods-share full (six tenths unless given), then a compost pile.
-            // --goods-pile N looks at the Nth pile, counting from 0.
+            // --goods-pile N looks at the Nth pile, counting from 0, and --goods-item looks at the pile of the item it names.
             const int perRow = 8;
             var at = Terrain.Spawn + new Vector2(-3, 9);
             string[] goods = world.Data.Items.Keys.Where(item => item != Inventory.Coins
                 && ChopChopMeow.Item.KindOf(item) == item).ToArray();
-            float share = Launch.Number("--goods-share", .6f); int look = (int)Launch.Number("--goods-pile", 0);
+            float share = Launch.Number("--goods-share", .6f);
+            int look = Launch.Value("--goods-item") is string named ? Math.Max(0, Array.IndexOf(goods, named)) : (int)Launch.Number("--goods-pile", 0);
             Vector2 Spot(int pile) => at + new Vector2(pile % perRow * 3.2f, pile / perRow * 3.2f);
             world.S.Things.RemoveAll(t => t.Pos.X > at.X - 4 && t.Pos.X < at.X + perRow * 3.2f + 4 && t.Pos.Y > at.Y - 4 && t.Pos.Y < at.Y + (goods.Length / perRow + 1) * 3.2f + 4);
             world.S.Workers.Clear(); world.S.Orders.Clear();

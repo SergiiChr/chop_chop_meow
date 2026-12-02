@@ -14,8 +14,8 @@ public static class BadlandsTerrain {
     internal const float WaterLevel = -.13f;
     /// <summary>Metres of water a person can wade through, how far a bank slopes up from the water's edge, and how far green growth reaches from it.</summary>
     private const float WadeDepth = .48f, BankReach = 4, GreenReach = 11;
-    /// <summary>How far across the Badlands the river's two fords lie.</summary>
-    internal const float NearFord = 9, FarFord = 127;
+    /// <summary>Metres of water at the middle of the river, too deep to wade anywhere, and of a stream.</summary>
+    private const float RiverDepth = 2.25f, StreamDepth = .82f;
     private const int Row = 2 * HalfWidth + 1;
 
     /// <summary>A smooth zero-to-one transition between two measured edges.</summary>
@@ -103,8 +103,8 @@ public static class BadlandsTerrain {
         // Each knot is a point across and out from the mouth, and half the water's width there.
         Draw(true, [
             new(-194, 84, 4.5f), new(-153, 75, 4.9f), new(-110, 64, 4.2f), new(-55, 57, 4.4f),
-            new(-20, 48, 5.3f), new(NearFord, 42, 4.8f), new(47, 53, 4.7f), new(88, 69, 4.9f),
-            new(FarFord, 73, 6.2f), new(155, 84, 5.4f), new(194, 98, 5.3f)
+            new(-20, 48, 5.3f), new(9, 42, 4.8f), new(47, 53, 4.7f), new(88, 69, 4.9f),
+            new(127, 73, 6.2f), new(155, 84, 5.4f), new(194, 98, 5.3f)
         ]);
         Draw(false, [
             new(-171, 299, .4f), new(-152, 275, 1.4f), new(-159, 247, 1.7f), new(-156, 207, 1.9f),
@@ -150,10 +150,7 @@ public static class BadlandsTerrain {
             float fromWater = dist - width;
             edge = Math.Min(edge, fromWater);
             if (fromWater > BankReach) continue;
-            // The river runs shallow over gravel at its two fords and deep everywhere else.
-            float ford = reach.River ? Math.Min(Transition(1.5f, 9, Math.Abs(centre.X - NearFord)),
-                Transition(1.5f, 9, Math.Abs(centre.X - FarFord))) : 1;
-            float depth = reach.River ? Mathf.Lerp(.22f, 2.25f, ford) : .82f;
+            float depth = reach.River ? RiverDepth : StreamDepth;
             float floor = dist < width ? WaterLevel - depth * (1 - Mathf.Pow(dist / width, 1.55f))
                 : WaterLevel + fromWater * .19f;
             bed = Math.Min(bed, floor);
