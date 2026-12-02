@@ -26,8 +26,6 @@ public class Prop {
     public bool Shown = true;
     /// <summary>Seconds since a rock or ore deposit mined of its last piece broke apart, or below zero while it has some left.</summary>
     public float Crumbled = -1;
-    /// <summary>Whether it is still growing out of the ground after a blast on the pass.</summary>
-    public bool Emerging;
     public Prop() { Body = Pivot(Root, Vector3.Zero); }
 }
 

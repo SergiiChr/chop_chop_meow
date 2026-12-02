@@ -17,7 +17,7 @@ internal sealed class BlastView {
     private const float Gravity = 14, FlashSeconds = .35f;
 
     private static readonly StandardMaterial3D Fire = Glowing("ffb347", 5), Ember = Glowing("ff6a1f", 3),
-        Smoke = Flat(new Color(.16f, .15f, .14f, .7f)), Earth = Mat("5a4330", .95f), Rubble = Stone("8f8478"),
+        Smoke = Flat(new Color(.16f, .15f, .14f, .7f)), Earth = Mat("5a4330", .95f), Rubble = Stone("8f8478"), Dust = Flat(new Color(.46f, .42f, .37f, .45f)),
         Blood = Flat(new Color(.5f, .04f, .04f), true), Pool = Flat(new Color(.36f, .05f, .05f, .75f), true),
         Fur = Mat("6f6a66", .95f), DarkFur = Mat("4a4643", .95f), Flesh = Mat("8e2a26", .8f);
 
@@ -30,17 +30,16 @@ internal sealed class BlastView {
 
     /// <summary>A stone of a fallen section of the pass, rolling along the trail: how far along and to the side it is and how fast it moves each way.</summary>
     private sealed class Stone {
-        public required MeshInstance3D Node;
+        public required Node3D Node;
+        public required MeshInstance3D Mesh;
         public Basis Shape;
         public Vector3 Scale;
         public float Radius, Along, Side, Speed, Drift, Lift, Rise, Lowest, Highest, Age, Life;
     }
 
-    /// <summary>Stones that roll from each fallen section, how far past the trail's ends they may roll, and the seconds one takes to shrink away.</summary>
+    /// <summary>Stones that roll from each fallen section, how far past the trail's ends they may roll, and the seconds one takes to fade away.</summary>
     private const int StonesASection = 12;
-    private const float StonesPast = 5, StoneFade = .6f;
-    /// <summary>Seconds after a blast on the pass at which the stone it leaves starts to show, and at which it shows whole.</summary>
-    private const float EmergeFrom = 2.2f, EmergeTo = 3.8f;
+    private const float StonesPast = 5, StoneFade = 1.4f;
 
     private readonly List<Stone> stones = new();
     private readonly WorldView view;
@@ -56,7 +55,8 @@ internal sealed class BlastView {
         this.view = view;
         scene.AddChild(root);
         root.AddChild(flash);
-        foreach (var material in (ReadOnlySpan<StandardMaterial3D>)[Fire, Ember, Smoke, Earth, Rubble, Blood]) WarmFades(material);
+        foreach (var material in (ReadOnlySpan<StandardMaterial3D>)[Fire, Ember, Smoke, Earth, Rubble, Blood, Dust]) WarmFades(material);
+        WarmFades(NatureShape.PlainRock);
     }
 
     private static StandardMaterial3D Glowing(string hex, float energy) => new() {
@@ -69,7 +69,7 @@ internal sealed class BlastView {
 
     /// <summary>Builds a blast's materials in the first frames, behind the ground, so the first explosion stalls nothing.</summary>
     public static void Warm(Node3D stage) {
-        foreach (var material in (ReadOnlySpan<StandardMaterial3D>)[Fire, Ember, Smoke, Earth, Rubble, Blood, Pool, Fur, DarkFur, Flesh])
+        foreach (var material in (ReadOnlySpan<StandardMaterial3D>)[Fire, Ember, Smoke, Earth, Rubble, Blood, Pool, Fur, DarkFur, Flesh, Dust])
             Sphere(stage, .05f, Vector3.Zero, material, null, 4);
     }
 
@@ -127,18 +127,6 @@ internal sealed class BlastView {
         foreach (var victim in blast.Victims) TearApart(victim, blast, floor);
     }
 
-    /// <summary>
-    /// How much of its size a thing shows, from 0 to 1: the stone a blast on the pass has just left there grows out of
-    /// the ground while the stones that rolled from the rock shrink away. Anything else shows whole.
-    /// </summary>
-    public float Emerged(Thing thing, World world) {
-        if (thing.Kind is not (ThingKind.Stone or ThingKind.LooseStone) || thing.CaveFloor != null || !PassTerrain.Contains(thing.Pos)) return 1;
-        var recent = world.Explosives.Recent;
-        for (int i = 0; i < recent.Count; i++)
-            if (recent[i].PassSections != 0 && thing.Id > recent[i].Id) return Mathf.SmoothStep(EmergeFrom, EmergeTo, world.Time - recent[i].Time);
-        return 1;
-    }
-
     /// <summary>Stones of a fallen section roll out along the trail toward open ground, as far as the next standing rock.</summary>
     private void Tumble(int section, MountainPass pass) {
         var (valley, badlands) = MountainPass.Span(section);
@@ -147,16 +135,27 @@ internal sealed class BlastView {
         for (int next = section - 1; next >= -1 && (next < 0 || pass.Cleared(next)); next--) highest += next < 0 ? StonesPast : MountainPass.SectionLength;
         for (int next = section + 1; next <= MountainPass.Sections && (next == MountainPass.Sections || pass.Cleared(next)); next++)
             lowest -= next == MountainPass.Sections ? StonesPast : MountainPass.SectionLength;
+        view.CollapsePassRock(section);
+        // Dust hangs over the length of the rock while it sinks, and thins as it rises.
+        for (int cloud = 0; cloud < 4; cloud++) {
+            float y = Mathf.Lerp(valley, badlands, (cloud + .5f) / 4);
+            var over = new Vector2(PassTerrain.Centre(y), y);
+            view.Burst(WorldView.To3(over, PassTerrain.Height(over) + 1.4f), Dust, 7, 2.4f, 2.8f, -.45f, 1.3f, 1.4f);
+        }
         for (int i = 0; i < StonesASection; i++) {
             float radius = .16f + Roll() * Roll() * .4f;
             float y = Mathf.Lerp(badlands, valley, Roll());
             bool toValley = lowest >= badlands || highest > valley && Roll() < .5f;
-            var node = Sphere(root, radius, Vector3.Zero, Rubble, new Vector3(1, .7f + Roll() * .25f, .8f + Roll() * .35f), 5);
-            node.Basis = new Basis(new Vector3(Roll() - .5f, Roll() - .5f, Roll() - .5f).Normalized(), Roll() * Mathf.Tau) * node.Basis;
+            // One of the loose stones' own shapes, turned about its middle so it rolls.
+            var shape = NatureShape.Pebble(rolls.Next(NatureShape.Variants));
+            var bounds = shape.GetAabb();
+            var node = Pivot(root, Vector3.Zero);
+            var mesh = Add(node, shape, NatureShape.PlainRock, -bounds.GetCenter());
             stones.Add(new Stone {
                 Node = node,
-                Shape = node.Basis.Orthonormalized(),
-                Scale = node.Scale,
+                Mesh = mesh,
+                Shape = new Basis(new Vector3(Roll() - .5f, Roll() - .5f, Roll() - .5f).Normalized(), Roll() * Mathf.Tau),
+                Scale = Vector3.One * (2 * radius / bounds.GetLongestAxisSize()),
                 Radius = radius,
                 Along = y,
                 Side = (Roll() - .5f) * 2 * (PassTerrain.HalfWidth - radius),
@@ -166,13 +165,13 @@ internal sealed class BlastView {
                 Rise = Roll() * 3,
                 Lowest = lowest + radius,
                 Highest = highest - radius,
-                Life = 2.6f + Roll() * 2.4f,
+                Life = 4 + Roll() * 3,
             });
             Place(stones[^1]);
         }
     }
 
-    /// <summary>Rolls a stone on along the trail, slowing, and shrinks it away at the end. False once it is gone.</summary>
+    /// <summary>Rolls a stone on along the trail until it lies still, then fades it away. False once it is gone.</summary>
     private static bool Move(Stone stone, float dt) {
         stone.Age += dt;
         if (stone.Age >= stone.Life) return false;
@@ -195,9 +194,10 @@ internal sealed class BlastView {
 
     private static void Place(Stone stone) {
         var at = new Vector2(PassTerrain.Centre(stone.Along) + stone.Side, stone.Along);
-        float left = stone.Life - stone.Age, size = Math.Clamp(left / StoneFade, 0, 1);
-        stone.Node.Position = WorldView.To3(at, PassTerrain.Height(at) + stone.Lift + stone.Radius * .7f * size);
-        stone.Node.Basis = stone.Shape.Orthonormalized() * Basis.FromScale(stone.Scale * Math.Max(size, .001f));
+        stone.Node.Position = WorldView.To3(at, PassTerrain.Height(at) + stone.Lift + stone.Radius * .7f);
+        stone.Node.Basis = stone.Shape.Orthonormalized() * Basis.FromScale(stone.Scale);
+        float fading = 1 - Math.Clamp((stone.Life - stone.Age) / StoneFade, 0, 1);
+        if (fading > 0) SetFade(stone.Mesh, NatureShape.PlainRock, fading);
     }
 
     /// <summary>Throws a body's parts out from the blast, with a spray of blood where it stood.</summary>

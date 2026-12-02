@@ -225,6 +225,9 @@ public partial class WorldView : Node3D {
 
     internal static Vector3 To3(Vector2 p, float y = 0) => new(p.X, y, p.Y);
 
+    /// <summary>Lets a section of the pass's rock that a blast has just brought down sink into its dust instead of vanishing.</summary>
+    internal void CollapsePassRock(int section) => passRock.Collapse(section);
+
     /// <summary>Where someone or something at <paramref name="p"/> stands, <paramref name="rise"/> above the ground: on the lake bed in its shallows.</summary>
     internal static Vector3 StandsAt(Vector2 p, float rise = 0) => To3(p, rise + (PassTerrain.Contains(p) ? PassTerrain.Height(p) : BadlandsTerrain.Contains(p) ? BadlandsTerrain.Height(p) : -Terrain.BedDepth(p)));
 
@@ -818,7 +821,7 @@ public partial class WorldView : Node3D {
         caves.Bounce(playerRig);
         foreach (var other in others.Values) other.Rig.Lanterns?.FollowHand(other.Rig, other.State);
         if (worldReplaced) blasts.Reset(World);
-        passRock.Update(World.Pass);
+        passRock.Update(World.Pass, dt);
         blasts.Update(World, dt);
         worldReplaced = false;
         UpdateCounterHits(dt);
@@ -1649,9 +1652,6 @@ public partial class WorldView : Node3D {
         // Most things in sight stand still: one that is neither shaking nor holding more or less than when last drawn needs no writing to.
         bool still = !first && !shaking && prop.Look.Remaining == t.Remaining;
         prop.Seen = true;
-        // What a blast on the pass leaves grows out of the ground as the stones that rolled from the rock shrink away.
-        float emerged = blasts.Emerged(t, World);
-        if (emerged < 1 || prop.Emerging) { prop.Root.Scale = Vector3.One * Math.Max(emerged, .001f); prop.Emerging = emerged < 1; }
         prop.Shake = Math.Max(0, prop.Shake - dt * ShakeFades);
         float wobble = prop.Shake * MathF.Sin(Elapsed * 34);
         float flicker = MathF.Sin(Elapsed * 13 + t.Id) * .5f + MathF.Sin(Elapsed * 7.3f + t.Id * 3) * .5f;
