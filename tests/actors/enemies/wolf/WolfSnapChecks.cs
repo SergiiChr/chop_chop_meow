@@ -13,6 +13,8 @@ public static class WolfSnapChecks {
         Test(CheckAStruckWolfMakesRoomToBiteBesideAnObstacle, data);
         Test(CheckAWolfGathersItselfBeforeItBites, data);
         Test(CheckAWolfLeadsASprintAcrossItsPath, data);
+        Test(CheckAStraightDiagonalSprintPastAWolfGetsCaught, data);
+        Test(CheckAStraightRunnerIsCaughtOnTheLatestReport, data);
         Test(CheckAChangeOfSprintDirectionDodges, data);
         Test(CheckAJoggingPlayerCannotWeaveClear, data);
         Test(CheckASprintingPlayerCanDodgeAndCounter, data);
@@ -72,6 +74,34 @@ public static class WolfSnapChecks {
             WalkThroughSnap(world, Vector2.Right, .76f);
             Require(health == 100 ? world.Health < health : wolf.Pinning,
                 $"a wolf should lead a player already sprinting across its path (health {health})");
+        }
+    }
+
+    private static void CheckAStraightDiagonalSprintPastAWolfGetsCaught(GameData data) {
+        var world = NightWorld(data);
+        SetNeeds(world, health: 49);
+        world.Me.Sprinting = true;
+        var run = Vector2.One.Normalized();
+        WalkThroughSnap(world, run, .16f);
+        var wolf = PlaceWolf(world, new Wolf { Pos = world.Player + Vector2.Down * 3.42f });
+        WalkThroughSnap(world, run, .74f);
+        Require(wolf.Pinning, "the wolf should intercept a wounded runner who holds a diagonal sprint past it");
+    }
+
+    private static void CheckAStraightRunnerIsCaughtOnTheLatestReport(GameData data) {
+        foreach (bool sprinting in new[] { false, true }) {
+            var world = NightWorld(data);
+            world.Me.Sprinting = sprinting;
+            WalkThroughSnap(world, Vector2.Right, .16f);
+            var wolf = PlaceWolf(world, new Wolf { Pos = world.Player - Vector2.Right * 1.4f });
+            // Deliver a fresh 20 Hz movement report as the bite lands, just as the host does for a guest.
+            world.PlaceBiteTarget = _ => world.MoveTo(world.Player + Vector2.Right * world.PlayerSpeed * .05f);
+            for (int i = 0; i < 60 && wolf.Recover == 0; i++) {
+                world.MovePlayer(Vector2.Right * world.PlayerSpeed / 60);
+                world.Tick(1f / 60);
+            }
+            Require(world.Health == 100 - data.WolfBite,
+                $"a report that reaches the host on the landing tick should still result in a bite (sprinting {sprinting})");
         }
     }
 

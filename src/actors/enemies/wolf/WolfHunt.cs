@@ -106,8 +106,8 @@ public sealed class WolfHunt(World world) {
         if (packHold is LightHold.CirclesFire or LightHold.HeldByTorch)
             world.WolfFollow.Arrange(hunters, packHold == LightHold.CirclesFire ? fire : null);
         var player = world.S.Actor;
-        var velocity = player.LastHuntPosition is { } last && last.Warp == player.Warp && dt > 0
-            ? ((player.Pos - last.Pos) / dt).LimitLength(world.PlayerSpeed) : Vector2.Zero;
+        var velocity = player.Sprinting && player.Door == Doorway.None && player.LastHuntPosition is { } last
+            && last.Warp == player.Warp ? (player.Pos - last.Pos).Normalized() * world.PlayerSpeed : Vector2.Zero;
         player.LastHuntPosition = (player.Pos, player.Warp);
         // A wounded player invites a leap for the throat. While light holds the pack back, only a wolf that turned on them leaps.
         if (!world.Downed && world.S.Health <= World.TakedownHealth && !world.DoorTug.Tugged && !AnyLeaping(hunters)) {
@@ -192,7 +192,7 @@ public sealed class WolfHunt(World world) {
             wolf.Pos = wolf.Pos.MoveToward(seat, dt * FeastSpeed);
             wolf.Feeding = wolf.Pos.DistanceTo(seat) < .05f;
         } else if (WolfSnap.Active(wolf)) {
-            world.WolfSnap.Tick(wolf, dt);
+            world.WolfSnap.Tick(wolf, dt, velocity);
         } else if (wolf.Recover > 0) {
             wolf.Recover = Math.Max(0, wolf.Recover - dt);
         } else if (wolf.Flee > 0) {
