@@ -19,7 +19,9 @@ internal sealed class OverheadCameraTurn {
         float target = targetQuarterTurns * QuarterTurn;
         if (dt <= 0 || angle == target && speed == 0) return;
 
-        Movement.Spring(ref angle, ref speed, target, Damping, dt);
+        // Count every press, but do not let a backlog of turns swing the view too far in one slow frame.
+        float springTarget = Math.Clamp(target, angle - QuarterTurn, angle + QuarterTurn);
+        Movement.Spring(ref angle, ref speed, springTarget, Damping, dt);
 
         if (Math.Abs(angle - target) <= AngleTolerance && Math.Abs(speed) <= SpeedTolerance) {
             targetQuarterTurns = (targetQuarterTurns % 4 + 4) % 4;

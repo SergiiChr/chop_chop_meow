@@ -11,6 +11,8 @@ public partial class Game {
         await TestClean(CheckQuickBracketPressesKeepTurningInThePressedDirection);
         await TestClean(CheckBracketKeysTurnTheOverheadCameraAroundThePlayer);
         await TestClean(CheckWalkingAndPickingFollowTheCameraDuringATurn);
+        await TestClean(CheckWalkingFollowsBufferedTurnsThroughASlowFrame);
+        await TestClean(CheckOverheadCameraTurnsUndergroundAndKeepsItsAngleOutside);
         await TestClean(CheckBracketsDoNotTurnTheFirstPersonCamera);
         await Test(CheckCanopyFadingFollowsTheTurnedView);
     }
@@ -101,6 +103,58 @@ public partial class Game {
         RemoveThings(Hosted, t => t == chest);
         Warp(Hosted, home);
         await Frames();
+    }
+
+    private async Task CheckWalkingFollowsBufferedTurnsThroughASlowFrame() {
+        var camera = GetViewport().GetCamera3D();
+        var start = camera.GlobalBasis.Z;
+        var home = world.Player;
+        int frameLimit = Engine.MaxFps;
+        try {
+            Engine.MaxFps = 10;
+            await Frames(2);
+            await Holding(Key.W, async () => {
+                Input.FlushBufferedEvents();
+                await Until(() => world.Player.DistanceTo(home) > .08f && GetProcessDeltaTime() >= .085,
+                    "walking before the next slow frame", 2);
+                var beforeTurn = world.Player;
+                for (int i = 0; i < 3; i++) TapCameraTurn(Key.Bracketright);
+                Input.FlushBufferedEvents();
+                await Frames(1);
+                Require(!camera.GlobalBasis.Z.IsEqualApprox(start), "The camera must move in the slow frame.");
+                float up = camera.GlobalBasis.Y.Dot(WorldView.To3(world.Player - beforeTurn));
+                Require(up > 0 && !world.Me.Braking, "Turning the camera during a slow frame must not reverse a held W.");
+            });
+        } finally {
+            Input.FlushBufferedEvents();
+            Engine.MaxFps = frameLimit;
+        }
+        await WaitForCameraTurn(new Vector3(-start.X, start.Y, start.Z), "finishing the three buffered right turns");
+        TapCameraTurn(Key.Bracketright);
+        await WaitForCameraTurn(start, "restoring the angle after the slow frame");
+        Warp(Hosted, home);
+        await Frames();
+    }
+
+    private async Task CheckOverheadCameraTurnsUndergroundAndKeepsItsAngleOutside() {
+        var home = world.Player;
+        var camera = GetViewport().GetCamera3D();
+        var start = camera.GlobalBasis.Z;
+        var environment = camera.GetWorld3D().Environment;
+        float surfaceExposure = environment.TonemapExposure;
+        WarpIntoCave(HostedMe, ValleyCaves.Campfire + Vector3.Right * 1.5f, 0);
+        await Until(() => world.Caves.Underground && !Mathf.IsEqualApprox(environment.TonemapExposure, surfaceExposure),
+            "the overhead view showing the campfire room", 2);
+
+        TapCameraTurn(Key.Bracketleft);
+        var turned = new Vector3(-start.X, start.Y, start.Z);
+        await WaitForCameraTurn(turned, "turning the underground overhead view");
+        WarpOutOfCave(HostedMe, home);
+        await Until(() => !world.Caves.Underground && Mathf.IsEqualApprox(environment.TonemapExposure, surfaceExposure),
+            "the overhead view showing the valley again", 2);
+        Require(camera.GlobalBasis.Z.IsEqualApprox(turned), "Going back outside must preserve the underground camera angle.");
+        TapCameraTurn(Key.Bracketright);
+        await WaitForCameraTurn(start, "restoring the angle after leaving the cave");
     }
 
     private async Task CheckBracketsDoNotTurnTheFirstPersonCamera() {
