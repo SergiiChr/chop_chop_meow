@@ -337,6 +337,17 @@ public sealed class Boats(World world) {
         p.Pos = new Vector2(p.LastLandingX, p.LastLandingY);
     }
 
+    /// <summary>A blast destroys a boat. A player who left the game aboard it comes back where they last landed.</summary>
+    internal void Destroy(Thing boat) {
+        foreach (var p in world.S.Absent.Values) {
+            if (p.BoatId != boat.Id) continue;
+            ClearStep(p);
+            p.BoatId = p.BoatSeat = 0;
+            p.Pos = new Vector2(p.LastLandingX, p.LastLandingY);
+        }
+        world.S.Things.Remove(boat);
+    }
+
     internal void FellOverboard(PlayerState p) {
         if (world.Find(p.BoatId) is not { Boat: not null } boat) return;
         ClearStep(p);

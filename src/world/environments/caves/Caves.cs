@@ -94,6 +94,7 @@ public sealed class Caves(World world) {
         var person = world.S.Actor;
         if (Spot is not { } spot || world.Dead) return;
         person.CaveBurnAge = Math.Min(1, person.CaveBurnAge + dt);
+        Saltpeter.Look(world);
         world.CaveDens.Tick(dt, spot);
         bool atEnd = ValleyCaves.Ground(ValleyCaves.FarSide).DistanceTo(world.Player) <= FarEndReach;
         if (atEnd && ExitBlocked && !person.CaveFarMessage) world.Say(FarEndMessage);
@@ -106,7 +107,7 @@ public sealed class Caves(World world) {
 
     /// <summary>
     /// Lays what a new world's caves hold: the pile outside, the diary by the skeleton, a cold campfire with a half
-    /// burned page in its ashes, and what the dead left.
+    /// burned page in its ashes, what the dead left, and the saltpeter along the passages.
     /// </summary>
     internal void Furnish() {
         var blockage = world.Add(ThingKind.Stone, ValleyCaves.Ground(CaveBlockage.At), CaveBlockage.Stone);
@@ -118,6 +119,7 @@ public sealed class Caves(World world) {
         Lay(ThingKind.CaveAshes, ValleyCaves.Campfire, Vector2.Zero, 0, 0, .5f);
         Lay(ThingKind.LostPickaxe, ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0], .9f, -.3f, .45f);
         Lay(ThingKind.LostTorch, ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1], .8f, .25f, .3f);
+        Saltpeter.Furnish(world);
     }
 
     /// <summary>Lays a thing <paramref name="reach"/> metres across on the cave floor, <paramref name="along"/> metres back from a passage's end and <paramref name="aside"/> to its side.</summary>
@@ -133,7 +135,7 @@ public sealed class Caves(World world) {
     public static bool BuildsBelow(ThingKind kind) => kind is ThingKind.Chest or ThingKind.Campfire or ThingKind.StrawBed
         or ThingKind.Furnace or ThingKind.Reinforced or ThingKind.Anvil or ThingKind.Bench or ThingKind.Toolstation
         or ThingKind.Cooktable or ThingKind.Cannery or ThingKind.Packer
-        or ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern;
+        or ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern or ThingKind.ExplosiveCharge;
 
     internal const string NotBelow = "That cannot go up underground.";
     internal const string NoRoomBelow = "Choose open cave floor where you can stand upright.";
@@ -235,9 +237,9 @@ public sealed class Caves(World world) {
     internal static bool Holds(Vector2 at, float floor) =>
         at.IsFinite() && float.IsFinite(floor) && Map.Stand(at, floor, out _);
 
-    /// <summary>Whether a saved thing of a kind can lie on the cave's floor at a place: what the caves hold, what can be built there, a recovery box or a wolf's carcass.</summary>
+    /// <summary>Whether a saved thing of a kind can lie on the cave's floor at a place: what the caves hold, what can be built there, loose pieces a blast left, a recovery box or a wolf's carcass.</summary>
     internal static bool Lies(ThingKind kind, Vector2 at, float floor) =>
-        (BuildsBelow(kind) || kind is ThingKind.Stone or ThingKind.Grave or ThingKind.WolfCorpse or ThingKind.CaveDiary or ThingKind.CaveAshes or ThingKind.LostPickaxe or ThingKind.LostTorch)
+        (BuildsBelow(kind) || kind is ThingKind.Stone or ThingKind.Saltpeter or ThingKind.LooseStone or ThingKind.LooseSaltpeter or ThingKind.Grave or ThingKind.WolfCorpse or ThingKind.CaveDiary or ThingKind.CaveAshes or ThingKind.LostPickaxe or ThingKind.LostTorch)
         && at.IsFinite() && float.IsFinite(floor) && Map.Rock(new Vector3(at.X, floor + .3f, at.Y), out _) < 0;
 
     /// <summary>

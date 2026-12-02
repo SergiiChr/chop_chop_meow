@@ -63,7 +63,7 @@ public sealed class Construction(World world) {
     /// Why a building, a container, or a hole cannot go here.
     /// </summary>
     public string? PlacementBlock(ThingKind kind, Vector2 p, string? item = null, float rotation = 0, PipeShape pipeShape = PipeShape.Straight) {
-        bool portable = kind is ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern;
+        bool portable = kind is ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern or ThingKind.ExplosiveCharge;
         bool digging = kind == ThingKind.Hole, sand = digging && Beach.IsSand(p);
         if (!portable && !digging && !world.Data.Buildings.ContainsKey(kind)) return "Unknown building.";
         if (!ValidRotation(kind, rotation)) return "That building cannot go up at this angle.";
@@ -122,6 +122,7 @@ public sealed class Construction(World world) {
         return kind switch {
             ThingKind.Crate => "That crate is no longer in your backpack.",
             ThingKind.Lantern => "That lantern is no longer available.",
+            ThingKind.ExplosiveCharge => "That explosive charge is no longer in your backpack.",
             _ => "That barrel is no longer available."
         };
     }
@@ -260,6 +261,16 @@ public sealed class Construction(World world) {
         }
         RemoveBuilding(t);
         world.Say($"A growing tree crushed the {world.Lower(world.Data.Name(t.Kind))}.");
+    }
+
+    /// <summary>A blast destroys a building or a container with everything it holds, and a cart that is out from it. Nothing comes back.</summary>
+    internal void Blast(Thing t) {
+        if (t.Kind == ThingKind.Hut) world.Doorways.Evacuate(t);
+        world.Sleep.WakeIn(t, "Your sleeping place was blown up.");
+        foreach (var box in World.Boxes(t)) if (box != null) world.ReleaseIn(box);
+        world.S.Orders.RemoveAll(order => order.Signpost == t.Id);
+        world.S.Things.Remove(t);
+        if (t.Kind == ThingKind.Toolstation) world.ToolsChanged();
     }
 
     private void RemoveBuilding(Thing t) {

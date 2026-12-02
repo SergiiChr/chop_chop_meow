@@ -176,6 +176,17 @@ public sealed class Piers(World world) {
         Release(actor);
     }
 
+    /// <summary>
+    /// A blast destroys a Pier with everything delivered to it and the boats tied up at it.
+    /// A player who left the game in its shed comes back at its door.
+    /// </summary>
+    internal void Destroy(Thing pier) {
+        var boats = world.ThingsOf(ThingKind.Boat);
+        for (int i = boats.Count - 1; i >= 0; i--) if (boats[i].Boat?.PierId == pier.Id) world.Boats.Destroy(boats[i]);
+        foreach (var p in world.S.Absent.Values) if (p.PierShed == pier.Id) { p.PierShed = 0; p.Pos = PierSite.Door(pier); }
+        world.Construction.Blast(pier);
+    }
+
     internal void Release(PlayerState actor) {
         if (actor.PierShed == 0) return;
         if (world.Find(actor.PierShed) is Thing pier) {

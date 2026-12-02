@@ -145,6 +145,7 @@ public sealed partial class World {
             case Verb.PlaceCrate: Preferring(S.Backpack, c.Count, () => PlaceCrate(c.Item, c.At, c.Rotation)); break;
             case Verb.ToggleLanternInHand: Lanterns.ToggleInHand(c.Target); break;
             case Verb.PlaceLantern: Preferring(S.Backpack, c.Count, () => Lanterns.Place(c.Item, c.At, c.Rotation)); break;
+            case Verb.PlaceCharge: Preferring(S.Backpack, c.Count, () => Explosives.Place(c.Item, c.At)); break;
             case Verb.RefillLantern: if (c.Target == 0 || t != null) Preferring(S.Backpack, (int)c.At.X, () => Lanterns.Refill(c.Other, t, c.Count)); break;
             case Verb.PlaceBarrel: Preferring(S.Backpack, c.Count, () => PlaceBarrel(c.Item, c.At, c.Rotation)); break;
             case Verb.MoveInBarrel:
@@ -220,6 +221,8 @@ public sealed partial class World {
             case Verb.SetPacking: SetPacking(t, c.Item); break;
             case Verb.Buy: Buy(t, c.Item, Math.Min(c.Count, 5)); break;
             case Verb.PickUpLantern: Lanterns.PickUp(t); break;
+            case Verb.PickUpCharge: Explosives.PickUp(t); break;
+            case Verb.LightFuse: Explosives.Light(t); break;
             case Verb.PickUpBarrel: PickUpBarrel(t); break;
             case Verb.PickUpCrate: PickUpCrate(t); break;
             case Verb.Dismantle: Construction.Dismantle(t); break;

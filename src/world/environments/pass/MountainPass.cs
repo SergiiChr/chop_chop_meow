@@ -1,0 +1,46 @@
+using System;
+using Godot;
+
+namespace ChopChopMeow;
+
+/// <summary>
+/// The rock that closes the pass in <paramref name="world"/>: sections in a row along the trail, each of which a blast
+/// within reach brings down for good.
+/// </summary>
+public sealed class MountainPass(World world) {
+    /// <summary>How many sections of rock stand on the trail.</summary>
+    public const int Sections = 7;
+    /// <summary>The world's Y at the valley's side of the first section and at the Badlands' side of the last.</summary>
+    private const float From = 9, To = -41;
+    /// <summary>Metres of trail one section covers.</summary>
+    public const float SectionLength = (From - To) / Sections;
+
+    /// <summary>The world's Y at a section's valley side and at its Badlands side.</summary>
+    public static (float Valley, float Badlands) Span(int section) => (From - section * SectionLength, From - (section + 1) * SectionLength);
+
+    /// <summary>Whether a blast has brought a section down.</summary>
+    public bool Cleared(int section) => (world.S.PassCleared >> section & 1) != 0;
+
+    /// <summary>Whether every section is down, so the valley and the Badlands are joined.</summary>
+    public bool Open => world.S.PassCleared == (1 << Sections) - 1;
+
+    /// <summary>Whether standing rock is in the way at a point of the trail.</summary>
+    public bool Blocks(Vector2 at) =>
+        at.Y < From && at.Y > To && PassTerrain.Contains(at) && !Cleared(Math.Min(Sections - 1, (int)((From - at.Y) / SectionLength)));
+
+    /// <summary>Brings down every standing section within a surface blast's reach, and tells whether any came down.</summary>
+    internal bool Blast(Vector2 at, float? caveFloor) {
+        if (caveFloor != null) return false;
+        int before = world.S.PassCleared;
+        for (int section = 0; section < Sections; section++) {
+            var (valley, badlands) = Span(section);
+            float y = Math.Clamp(at.Y, badlands, valley), middle = PassTerrain.Centre(y);
+            var nearest = new Vector2(Math.Clamp(at.X, middle - PassTerrain.HalfWidth, middle + PassTerrain.HalfWidth), y);
+            if (at.DistanceSquaredTo(nearest) <= Explosives.BlastRadius * Explosives.BlastRadius) world.S.PassCleared |= 1 << section;
+        }
+        return world.S.PassCleared != before;
+    }
+
+    /// <summary>Whether a save's cleared sections are ones the pass has.</summary>
+    internal static bool Valid(int cleared) => (uint)cleared < 1u << Sections;
+}

@@ -134,6 +134,14 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         view.Zoom = Launch.Number("--zoom", view.Zoom);
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         if (Launch.Value("--camera-pitch") is string pitch) view.CameraPitch = float.Parse(pitch);
+        if (Launch.Has("--badlands-overview")) {
+            // The whole region from high above, with the interface out of the picture.
+            view.EnvironmentReview = true;
+            view.EnvironmentCameraDistance = 370;
+            kit.HoldWhile(() => true);
+            ui.Visible = false;
+        }
+        if (Launch.Has("--hide-ui")) ui.Visible = false;
         panel.Close();
         world.Look();
     }

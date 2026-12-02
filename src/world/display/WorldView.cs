@@ -218,7 +218,7 @@ public partial class WorldView : Node3D {
     internal static Vector3 To3(Vector2 p, float y = 0) => new(p.X, y, p.Y);
 
     /// <summary>Where someone or something at <paramref name="p"/> stands, <paramref name="rise"/> above the ground: on the lake bed in its shallows.</summary>
-    internal static Vector3 StandsAt(Vector2 p, float rise = 0) => To3(p, rise + (BadlandsTerrain.Contains(p) ? BadlandsTerrain.Height(p) : -Terrain.BedDepth(p)));
+    internal static Vector3 StandsAt(Vector2 p, float rise = 0) => To3(p, rise + (PassTerrain.Contains(p) ? PassTerrain.Height(p) : BadlandsTerrain.Contains(p) ? BadlandsTerrain.Height(p) : -Terrain.BedDepth(p)));
 
     /// <summary>
     /// Where a thing's model stands: on the lake bed for one lying in the shallows, and on the ground everywhere else.
@@ -480,7 +480,10 @@ public partial class WorldView : Node3D {
         if (badlandsShown) target.Y += BadlandsTerrain.Height(followed);
         camera.Basis = Basis.LookingAt(-back, Vector3.Up);
         camera.Position = target + back * (EnvironmentReview ? EnvironmentCameraDistance : 60);
-        if (EnvironmentReview && EnvironmentCameraDistance > 60) sun.DirectionalShadowMaxDistance = EnvironmentCameraDistance + 40;
+        if (EnvironmentReview && EnvironmentCameraDistance > 60) {
+            sun.DirectionalShadowMaxDistance = EnvironmentCameraDistance + 40;
+            camera.Far = Math.Max(OverheadFar, EnvironmentCameraDistance * 2);
+        }
         camera.VOffset = BelowMiddle * camera.Size;
     }
 
@@ -1363,7 +1366,7 @@ public partial class WorldView : Node3D {
                 Burst(Hit(1.1f), Mat("d9b07a"), 7, 2.6f, .55f, 9, .06f);
                 Burst(To3(subject.Pos, 3.6f * TreePlanting.BaseScale(subject.Id) * tree.GrowthScale), Mat("5d8a3c"), 3, .6f, 1.8f, 1.2f, .09f);
                 break;
-            case ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Mine:
+            case ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter or ThingKind.Mine:
                 Burst(Hit(.5f), Mat(RockColor(subject.Kind)), 6, 2.4f, .5f, 9, .07f);
                 Burst(Hit(.4f), GatherDust, 3, .5f, .9f, -.3f, .16f, 1.5f);
                 if (action == ActorAction.SteelMine) Burst(Hit(.5f), Sparks, 5, 3.2f, .3f, 4, .025f);
@@ -1543,11 +1546,11 @@ public partial class WorldView : Node3D {
     private bool Departs(Prop prop) => prop is TreeProp || prop is DugProp && !BuiltOver(prop.Look.Pos);
 
     /// <summary>Whether a thing is a rock or ore deposit, mined down piece by piece until it breaks apart.</summary>
-    internal static bool Mined(ThingKind kind) => kind is ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin;
+    internal static bool Mined(ThingKind kind) => kind is ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter;
 
     /// <summary>The colour of a rock's chips, by the stone or ore it is.</summary>
     private static string RockColor(ThingKind kind) =>
-        kind switch { ThingKind.Iron => "a35a2e", ThingKind.Tin => "b9bbb4", ThingKind.Coal => "26282b", _ => "9a9d99" };
+        kind switch { ThingKind.Iron => "a35a2e", ThingKind.Tin => "b9bbb4", ThingKind.Coal => "26282b", ThingKind.Saltpeter => "ded9c8", _ => "9a9d99" };
 
     /// <summary>Whether a building, yard, crate or gravel path tile now lies over a spot, having cleared away the stump or bush that was there.</summary>
     private bool BuiltOver(Vector2 at) {
@@ -1689,7 +1692,8 @@ public partial class WorldView : Node3D {
                 if (still) break;
                 if (t.Remaining > 0) rock.Crumbled = -1;
                 rock.Body.Visible = t.Remaining > 0;
-                rock.Body.Scale = Vector3.One * (MinedSize + (1 - MinedSize) * Math.Clamp(WorldModels.Fullness(t), 0, 1));
+                rock.Body.Scale = Vector3.One * (t.Kind == ThingKind.Saltpeter ? Saltpeter.Size(t.Remaining)
+                    : MinedSize + (1 - MinedSize) * Math.Clamp(WorldModels.Fullness(t), 0, 1));
                 rock.Body.Position = new Vector3(wobble * .03f, 0, 0);
                 break;
             case Prop when t.IsLoose || t.Kind is ThingKind.LeafSpot:

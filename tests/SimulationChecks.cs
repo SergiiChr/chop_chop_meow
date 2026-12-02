@@ -11,6 +11,10 @@ public static class SimulationChecks {
         BadlandsEntranceChecks.Run(data);
         CaveBlockageChecks.Run(data);
         CaveDaylightChecks.Run(data);
+        BadlandsChecks.Run(data);
+        SaltpeterChecks.Run(data);
+        ExplosiveChecks.Run(data);
+        MountainPassChecks.Run(data);
         SteelPipeChecks.Run(data);
         SteelPipeModelChecks.Run();
         WaterPumpModelChecks.Run();

@@ -316,7 +316,8 @@ public static class WorldModels {
         ThingKind.Stone => new[] { new Hit(.75f, 0, .9f) },
         ThingKind.Iron or ThingKind.Coal or ThingKind.Tin => new[] { new Hit(.8f, 0, 1) },
         ThingKind.Saltpeter => [new Hit(.7f, 0, .67f)],
-        ThingKind.LooseCoal or ThingKind.LooseStone or ThingKind.IronChip or ThingKind.TinChip => new[] { new Hit(.45f, 0, .35f) },
+        ThingKind.LooseCoal or ThingKind.LooseStone or ThingKind.IronChip or ThingKind.TinChip or ThingKind.LooseSaltpeter => new[] { new Hit(.45f, 0, .35f) },
+        ThingKind.ExplosiveCharge => [new Hit(.3f, 0, .3f)],
         ThingKind.Stick => new[] { new Hit(.5f, 0, .3f) },
         ThingKind.Acorn => new[] { new Hit(.28f, 0, .3f) },
         ThingKind.WolfCorpse => new[] { new Hit(.65f, 0, .5f) },
@@ -378,6 +379,8 @@ public static class WorldModels {
             case ThingKind.Tin: prop = new Prop(); Rocks(prop.Body, t.Id, "858882", "b9bcb4", "e6e8e2"); break;
             case ThingKind.Saltpeter: prop = new Prop(); Add(prop.Body, SaltpeterShape.Deposit(t.Id % NatureShape.Variants), SaltpeterShape.Material, Vector3.Zero); break;
             case ThingKind.LooseCoal: prop = new LooseProp(); Add(prop.Body, NatureShape.Lumps(t.Id % NatureShape.Variants, 1), NatureShape.CoalRock, Vector3.Zero); break;
+            case ThingKind.LooseSaltpeter: prop = new LooseProp(); Add(prop.Body, SaltpeterShape.Piece, SaltpeterShape.Material, Vector3.Zero, new Vector3(0, t.Id * 47 % 360, 0)); break;
+            case ThingKind.ExplosiveCharge: prop = new ChargeProp(); break;
             case ThingKind.LooseStone: prop = new LooseProp(); Add(prop.Body, NatureShape.Pebble(t.Id % NatureShape.Variants), NatureShape.PlainRock, Vector3.Zero, new Vector3(0, t.Id * 47 % 360, 0)); break;
             case ThingKind.IronChip: prop = new LooseProp(); LooseOre(prop.Body, "loose_iron", t.Id, "a35a2e", "8b4f2b"); break;
             case ThingKind.TinChip: prop = new LooseProp(); LooseOre(prop.Body, t.Kind.Id(), t.Id, "b9bcb4", "8f928b"); break;

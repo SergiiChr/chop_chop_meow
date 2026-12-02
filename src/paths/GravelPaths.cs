@@ -101,6 +101,14 @@ public sealed class GravelPaths(World world) {
         return true;
     }
 
+    /// <summary>A blast takes a laid tile away with its gravel.</summary>
+    internal void Destroy(Vector2I tile) {
+        if (!Laid(tile)) return;
+        world.S.GravelPaths.Remove(Terrain.TileIndex(tile));
+        laid[Terrain.TileIndex(tile)] = false;
+        revision++;
+    }
+
     /// <summary>
     /// Brings the flags in step with the save's list when another list has taken its place: a new game, a load or a
     /// guest's update.

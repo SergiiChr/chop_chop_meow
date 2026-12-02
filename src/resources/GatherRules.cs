@@ -50,6 +50,7 @@ public static class GatherRules {
         [ThingKind.Tree] = new("wood", Needs: "axe", Chip: ThingKind.Acorn, ToolAction: GatherAction.ChopTrees),
         [ThingKind.Stone] = new("stone", Needs: "pickaxe", Chip: ThingKind.LooseStone, ToolAction: GatherAction.MineOres),
         [ThingKind.Saltpeter] = new(Saltpeter.Item, Needs: "pickaxe", ToolAction: GatherAction.MineOres),
+        [ThingKind.LooseSaltpeter] = new(Saltpeter.Item, Shape: GatherShape.Loose),
         [ThingKind.LeafSpot] = new("leaves", Helps: "rake", ByHand: 3, ToolAction: GatherAction.RakeLeaves),
         [ThingKind.Berries] = new("berries"),
         [ThingKind.Water] = new(Water.Full),

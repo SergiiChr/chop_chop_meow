@@ -206,7 +206,7 @@ public static class BadlandsTerrain {
         float rock = RockAt(p, broken);
         var water = WaterAt(p, reaches);
         float bank = 1 - Transition(0, BankReach, water.Edge);
-        float height = Mathf.Lerp(dry + rock * (1 - bank * .88f), Math.Min(water.Bed, .45f), bank);
+        float height = PassTerrain.Carve(Point(p.X, p.Y), Mathf.Lerp(dry + rock * (1 - bank * .88f), Math.Min(water.Bed, .45f), bank));
         return new Ground(height, rock * (1 - bank), bank, 1 - Transition(1.8f, GreenReach, water.Edge));
     }
 

@@ -116,6 +116,8 @@ internal static class ItemShape {
         ["leaves"] = new(Leaves, Plain, Lay: Lay.Mound),
         ["gravel"] = new(Gravel, Plain, Lay: Lay.Mound, Scan: ModelKit.Scanned(Scan.Gravel, 1)),
         [Beach.Sand] = new(Sand, Plain, Lay: Lay.Mound),
+        [Explosives.Powder] = new(f => Mound(f, .95f, .3f, 29, PowderColors), Plain, Lay: Lay.Mound),
+        [Explosives.Item] = new(Charge, Tin),
         [Compost] = new(Mulch, Plain, Lay: Lay.Mound, Scan: ModelKit.Scanned(Scan.Soil, 1)),
     };
 
@@ -690,6 +692,20 @@ internal static class ItemShape {
     private static readonly Color[] SandColors = [new("cfac78"), new("d1b17c"), new("d9b984"), new("c5a36e")];
 
     private static void Sand(List<Face> faces) => Mound(faces, .95f, .37f, 17, SandColors);
+
+    private static readonly Color[] PowderColors = [new("2b2a2c"), new("343236"), new("242326"), new("3a383b")];
+
+    /// <summary>An explosive charge: a tin can bound with two turns of nettle rope, its fuse standing out of the powder at its mouth.</summary>
+    private static void Charge(List<Face> faces) {
+        const float radius = ChargeShape.Radius, height = ChargeShape.Height, band = radius + .012f;
+        const string rope = "b9b27a", powder = "2b2a2c";
+        Lathe(faces, Transform3D.Identity, new Ring[] {
+            (radius, 0, TinShade), (radius, .055f, TinShade), (band, .056f, rope), (band, .084f, rope), (radius, .085f, TinShade),
+            (radius, .165f, TinShade), (band, .166f, rope), (band, .194f, rope), (radius, .195f, TinShade),
+            (radius, height, TinShade), (radius * .82f, height, TinBright), (0, height * .98f, powder) }, 10);
+        Box(faces, new Transform3D(Basis.Identity, new Vector3(0, height + ChargeShape.FuseLength / 2, 0)),
+            new Vector3(.022f, ChargeShape.FuseLength, .022f), new Color("6e5a41"));
+    }
 
     /// <summary>A compost heap: a mound of dark soil with leaves on it and stalks and scraps poking out of it.</summary>
     private static void Mulch(List<Face> faces) {

@@ -1,0 +1,240 @@
+using System.Linq;
+using ChopChopMeow;
+using Godot;
+using static Checks;
+using static ExplosiveSteps;
+using static SetupSteps;
+using static WorldSteps;
+
+/// <summary>Making an explosive charge, putting it down, lighting it and what its blast does.</summary>
+public static class ExplosiveChecks {
+    private static readonly Vector2 Site = Terrain.Spawn + new Vector2(12, 0);
+    /// <summary>A spot well outside the blast of a charge at <see cref="Site"/>.</summary>
+    private static readonly Vector2 Shelter = Site + new Vector2(0, 12);
+
+    public static void Run(GameData data) {
+        Test(CheckBlackPowderAndTheChargeAreMadeByHand, data);
+        Test(CheckAChargeIsPutDownAndPickedUp, data);
+        Test(CheckTheFuseNeedsABurningTorch, data);
+        Test(CheckALitChargeCannotBePickedUpAndGoesOffAfterTenSeconds, data);
+        Test(CheckABurningFuseComesBackFromASave, data);
+        Test(CheckTheBlastTearsAPlayerApartWithEverythingTheyCarry, data);
+        Test(CheckAPlayerJustOutsideFiveMetresLives, data);
+        Test(CheckTheBlastKillsAWorkerInReach, data);
+        Test(CheckTheBlastKillsAWolfInReachAndLeavesNoCarcass, data);
+        Test(CheckTheBlastDestroysBuildingsWithWhatTheyHold, data);
+        Test(CheckTheBlastFellsTreesBreaksRocksAndClearsPlants, data);
+        Test(CheckOneBlastSetsOffAnotherChargeInReach, data);
+        Test(CheckAChargeGoesOffInTheCaves, data);
+        Test(CheckTheBlastSinksABoatWithItsRower, data);
+        Test(CheckTheRecipeMapHidesTheChargeUntilSaltpeterIsSeen, data);
+    }
+
+    private static void CheckBlackPowderAndTheChargeAreMadeByHand(GameData data) {
+        var world = EmptyWorld(data);
+        Give(world, "coal", 5); Give(world, Saltpeter.Item, 5); Give(world, "tin_can"); Give(world, "nettle_rope");
+        PlayerSteps.CraftByHand(world, Explosives.Powder, 5);
+        Require(world.Backpack[Explosives.Powder] == 5 && world.Backpack["coal"] == 0 && world.Backpack[Saltpeter.Item] == 0,
+            $"one coal and one saltpeter should make one black powder by hand, but five of each made {world.Backpack[Explosives.Powder]}");
+        PlayerSteps.CraftByHand(world, Explosives.Item, 1);
+        Require(world.Backpack[Explosives.Item] == 1 && world.Backpack[Explosives.Powder] == 0 && world.Backpack["tin_can"] == 0 && world.Backpack["nettle_rope"] == 0,
+            "a tin can, a nettle rope and five black powder should make one explosive charge by hand");
+        var bench = data.Recipes[Explosives.Item];
+        Require(bench.Station == ThingKind.Bench && bench.Tool == "" && data.Recipes[Explosives.Powder] is { Station: ThingKind.Bench, Tool: "" },
+            "both should also be made at a crafting bench, with no tool");
+    }
+
+    private static void CheckAChargeIsPutDownAndPickedUp(GameData data) {
+        var world = EmptyWorld(data);
+        var charge = PutDownCharge(world, Site);
+        Require(world.ThingsOf(ThingKind.ExplosiveCharge).Count == 1 && charge.Pos == Site, "the charge should stand where it was put down");
+        Require(world.Explosives.PickUp(charge) && world.Backpack[Explosives.Item] == 1 && world.ThingsOf(ThingKind.ExplosiveCharge).Count == 0,
+            "a charge that is not lit should go back into the backpack");
+    }
+
+    private static void CheckTheFuseNeedsABurningTorch(GameData data) {
+        var world = EmptyWorld(data);
+        var charge = PutDownCharge(world, Site);
+        var told = Told(world);
+        Require(world.Explosives.LightBlock(charge) == "Requires a torch" && !world.Explosives.Light(charge) && !Explosives.IsLit(charge),
+            "the fuse must not light without a torch");
+        Require(told.Contains("Requires a torch"), "the player should be told the fuse requires a torch");
+        Give(world, "torch");
+        Require(!world.Explosives.Light(charge), "a torch that is not burning must not light the fuse");
+        Drop(world, "torch");
+        LightFuse(world, charge);
+    }
+
+    private static void CheckALitChargeCannotBePickedUpAndGoesOffAfterTenSeconds(GameData data) {
+        var world = EmptyWorld(data);
+        var charge = PutDownCharge(world, Site);
+        LightFuse(world, charge);
+        Require(!world.Explosives.PickUp(charge) && world.Backpack[Explosives.Item] == 0, "a charge with a burning fuse must not be picked up");
+        world.Player = Shelter;
+        Burn(world, 9.5f);
+        Require(world.Find(charge.Id) == charge, "the charge must not go off before ten seconds are up");
+        Burn(world, 1);
+        Require(world.Find(charge.Id) == null, "the charge should go off ten seconds after its fuse was lit");
+    }
+
+    private static void CheckABurningFuseComesBackFromASave(GameData data) {
+        var world = EmptyWorld(data);
+        var charge = PutDownCharge(world, Site);
+        LightFuse(world, charge);
+        world.Player = Shelter;
+        Burn(world, 4);
+        string saved = world.Serialize();
+        Burn(world, 7);
+        Require(world.Find(charge.Id) == null, "the charge should have gone off before the load");
+        world.Deserialize(saved);
+        Require(world.Find(charge.Id) is Thing loaded && Explosives.IsLit(loaded), "the load should bring the charge back with its fuse burning");
+        Burn(world, 5.5f);
+        Require(world.Find(charge.Id) != null, "a fuse saved with six seconds left must not run out in five and a half");
+        Burn(world, 1);
+        Require(world.Find(charge.Id) == null, "the loaded fuse should run out six seconds after the save");
+    }
+
+    private static void CheckTheBlastTearsAPlayerApartWithEverythingTheyCarry(GameData data) {
+        var world = EmptyWorld(data);
+        var charge = PutDownCharge(world, Site);
+        Give(world, "wood", 7);
+        var told = Told(world);
+        SetOff(world, charge, Site + new Vector2(4.9f, 0));
+        Require(world.Dead && world.Me.Blown, "a player within five metres of the blast should be torn apart");
+        Require(world.Backpack.Count == 0 && world.ThingsOf(ThingKind.Grave).Count == 0, "nothing the player carried should be left, in the backpack or in a recovery box");
+        Require(told.Any(line => line.StartsWith(Explosives.Blown)), "the player should be told an explosion tore them apart");
+        Burn(world, data.RespawnSeconds + 1);
+        Require(!world.Dead && !world.Me.Blown && world.Health > 0, "the player should come back as after any death");
+    }
+
+    private static void CheckAPlayerJustOutsideFiveMetresLives(GameData data) {
+        var world = EmptyWorld(data);
+        var charge = PutDownCharge(world, Site);
+        Give(world, "wood", 7);
+        SetOff(world, charge, Site + new Vector2(5.1f, 0));
+        Require(!world.Dead && world.Backpack["wood"] == 7, "a player more than five metres from the blast should be unharmed");
+    }
+
+    private static void CheckTheBlastKillsAWorkerInReach(GameData data) {
+        var world = EmptyWorld(data);
+        var charge = PutDownCharge(world, Site);
+        var near = AddWorker(world, Site + new Vector2(-3, 0));
+        var far = AddWorker(world, Site + new Vector2(-7, 0));
+        near.Bag.Add("wood", 3);
+        LightFuse(world, charge);
+        world.Player = Shelter;
+        Burn(world, Explosives.FuseSeconds - .3f);
+        // Idle workers wander while the fuse burns, so each is put back for the moment that counts.
+        (near.Pos, far.Pos) = (Site + new Vector2(-3, 0), Site + new Vector2(-7, 0));
+        Burn(world, .5f);
+        Require(world.Find(charge.Id) == null, "the charge should have gone off");
+        Require(!world.Workers.Contains(near) && world.Workers.Contains(far), "the blast should kill the worker within five metres and spare the one beyond");
+        Require(world.ThingsOf(ThingKind.Grave).Count == 0, "a blast should leave no box of the worker's belongings");
+    }
+
+    private static void CheckTheBlastKillsAWolfInReachAndLeavesNoCarcass(GameData data) {
+        var world = NightWorld(data);
+        ShutDens(world);
+        var charge = PutDownCharge(world, Site);
+        var nearWolf = PatrolWolf(world, new Wolf { Pos = Site + new Vector2(0, -4) });
+        var farWolf = PatrolWolf(world, new Wolf { Pos = Site + new Vector2(0, -8) });
+        LightFuse(world, charge);
+        world.Player = Shelter;
+        Burn(world, Explosives.FuseSeconds - .3f);
+        // Wolves move while the fuse burns, so each is put back for the moment that counts.
+        (nearWolf.Pos, farWolf.Pos) = (Site + new Vector2(0, -4), Site + new Vector2(0, -8));
+        Burn(world, .5f);
+        Require(world.Find(charge.Id) == null, "the charge should have gone off");
+        Require(!world.Wolves.Contains(nearWolf) && world.Wolves.Contains(farWolf), "the blast should kill the wolf within five metres and spare the one beyond");
+        Require(world.ThingsOf(ThingKind.WolfCorpse).Count == 0, "a blast should leave no wolf carcass");
+    }
+
+    private static void CheckTheBlastDestroysBuildingsWithWhatTheyHold(GameData data) {
+        var world = EmptyWorld(data);
+        var chest = world.Add(ThingKind.Chest, Site + new Vector2(3, 0));
+        chest.Inventory.Add("planks", 20);
+        var crate = world.Add(ThingKind.Crate, Site + new Vector2(-2, 2));
+        var farChest = world.Add(ThingKind.Chest, Site + new Vector2(9, 0));
+        var charge = PutDownCharge(world, Site);
+        SetOff(world, charge, Shelter);
+        Require(world.Find(chest.Id) == null && world.Find(crate.Id) == null, "the blast should destroy the chest and the crate within five metres");
+        Require(world.Find(farChest.Id) == farChest, "a chest nine metres away should stand");
+        Require(world.Backpack["planks"] == 0 && world.Backpack["chest"] == 0 && world.ThingsOf(ThingKind.Grave).Count == 0,
+            "nothing of a destroyed building or what it held should come back");
+    }
+
+    private static void CheckTheBlastFellsTreesBreaksRocksAndClearsPlants(GameData data) {
+        var world = EmptyWorld(data);
+        var tree = PlantTree(world, Site + new Vector2(3, 1), tall: true);
+        var rock = world.Add(ThingKind.Stone, Site + new Vector2(-3, 0), 40);
+        var bush = world.Add(ThingKind.Berries, Site + new Vector2(0, 3), World.BushBerries);
+        var stump = world.Add(ThingKind.Stump, Site + new Vector2(2, -3), 4);
+        var farRock = world.Add(ThingKind.Stone, Site + new Vector2(-8, 0), 40);
+        var charge = PutDownCharge(world, Site);
+        SetOff(world, charge, Shelter);
+        Require(world.Find(tree.Id) == null && world.ThingsOf(ThingKind.Stump).Any(left => left.OfTree == tree.Id), "the blast should leave a tree's stump");
+        Require(world.Find(stump.Id) == stump, "a stump should stay as it was");
+        Require(world.Find(bush.Id) == null, "the blast should clear a berry bush");
+        Require(rock.Remaining == 0 && farRock.Remaining == 40, "the blast should break the rock in reach and leave the one beyond");
+        var loose = world.ThingsOf(ThingKind.LooseStone);
+        Require(loose.Count is > 0 and <= 6 && loose.Sum(heap => heap.Remaining) == 20 && loose.All(heap => heap.Pos.DistanceTo(rock.Pos) <= 2.3f),
+            $"half of the rock's 40 stone should lie about it in a few loose heaps, but {loose.Sum(heap => heap.Remaining)} lie in {loose.Count}");
+    }
+
+    private static void CheckOneBlastSetsOffAnotherChargeInReach(GameData data) {
+        var world = EmptyWorld(data);
+        var first = PutDownCharge(world, Site);
+        var second = PutDownCharge(world, Site + new Vector2(4, 0));
+        var chest = world.Add(ThingKind.Chest, Site + new Vector2(8, 0));
+        LightFuse(world, first);
+        world.Player = Shelter;
+        Burn(world, Explosives.FuseSeconds + 1);
+        Require(world.Find(first.Id) == null && world.Find(second.Id) == null, "the first blast should set off the charge four metres away");
+        Require(world.Find(chest.Id) == null, "the second blast should destroy the chest only it reaches");
+    }
+
+    private static void CheckAChargeGoesOffInTheCaves(GameData data) {
+        var world = new World(data);
+        var blockage = world.Things.Single(CaveBlockage.Is);
+        var back = ValleyCaves.FarSideBack;
+        var stand = CaveBlockage.At + new Vector3(back.X, 0, back.Y) * 4;
+        PutInCave(world, stand);
+        var charge = PutDownCharge(world, ValleyCaves.Ground(CaveBlockage.At) + back * 2.5f);
+        Require(charge.CaveFloor != null, "a charge put down underground should rest on the cave floor");
+        LightFuse(world, charge);
+        PutInCave(world, CaveBlockage.At + new Vector3(back.X, 0, back.Y) * 12);
+        Burn(world, Explosives.FuseSeconds + CaveBlockage.CollapseSeconds + .5f);
+        Require(blockage.Remaining == 0 && !world.Caves.ExitBlocked, "a blast should bring down the rocks that block the far exit");
+        Require(!world.Dead, "a player twelve metres up the passage should live");
+        Require(world.ThingsOf(ThingKind.LooseStone).Where(heap => heap.CaveFloor != null).Sum(heap => heap.Remaining) == CaveBlockage.Stone / 2,
+            "half of the blocking stone should lie loose on the cave floor");
+    }
+
+    private static void CheckTheBlastSinksABoatWithItsRower(GameData data) {
+        var world = EmptyWorld(data);
+        var (pier, boat, rower, passenger) = BoatSteps.BoardBothAt(world, new Vector2(1, 14), 0);
+        // No one can stand on the water to put a charge down by a boat at sea, so a lit one is placed there.
+        var charge = world.Add(ThingKind.ExplosiveCharge, boat.Pos + new Vector2(2, 0));
+        charge.Fuse = .1f;
+        Burn(world, .5f);
+        Require(world.Find(boat.Id) == null, "a blast should destroy the boat within five metres");
+        Require(rower.RespawnIn > 0 && rower.Blown && passenger.RespawnIn > 0 && passenger.Blown && rower.BoatId == 0 && passenger.BoatId == 0,
+            "the blast should kill both players aboard the boat");
+        Require(world.Find(pier.Id) == pier, "the Pier fourteen metres away should stand");
+    }
+
+    private static void CheckTheRecipeMapHidesTheChargeUntilSaltpeterIsSeen(GameData data) {
+        var world = new World(data);
+        Achieve(world, "bench");
+        world.MapDiscovery.ReadSeen();
+        foreach (string item in (string[])[Saltpeter.Item, Explosives.Powder, Explosives.Item])
+            Require(world.MapDiscovery.Of(item) == MapState.Undiscovered, $"{item} should stay off the recipe map before anyone has seen saltpeter");
+        var deposit = world.ThingsOf(ThingKind.Saltpeter)[0];
+        PutInCave(world, new Vector3(deposit.Pos.X, deposit.CaveFloor!.Value, deposit.Pos.Y));
+        world.Tick(.1f);
+        WarpOutOfCave(world.Me, Terrain.Spawn);
+        world.MapDiscovery.ReadSeen();
+        foreach (string item in (string[])[Saltpeter.Item, Explosives.Powder, Explosives.Item])
+            Require(world.MapDiscovery.Of(item) == MapState.NotMade, $"{item} should show on the recipe map once a player has seen a saltpeter deposit");
+    }
+}
