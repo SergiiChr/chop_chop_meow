@@ -60,6 +60,7 @@ public partial class WorldView : Node3D {
     public float CameraTurn;
     /// <summary>A spot the camera keeps on in place of the player, for a review scene whose subject is away from them.</summary>
     public Vector2? CameraOn;
+    internal Vector2? ReviewMovement { get; set; }
     internal float ReviewCameraLift;
     internal bool ReviewPlayerHidden;
     public float? CameraPitch;
@@ -882,7 +883,7 @@ public partial class WorldView : Node3D {
             playerShirt = ShirtOf(World.Me); playerRig.Root.QueueFree();
             playerRig = MakePlayerRig(playerShirt, true);
         }
-        bool moving = World.Player.DistanceSquaredTo(player.Position) > .000001f;
+        bool moving = World.Me.SurfaceCrossing.LandingMovement ?? (World.Player.DistanceSquaredTo(player.Position) > .000001f);
         ActorAction action = ActorAnimation.PlayerAction(GatheringTarget?.Kind, Gathering, moving, World.S.Backpack, World.Me.Sprinting, World.CraftRate > 0, Fitting(GatheringTarget));
         Thing? subject = Gathering ? GatheringTarget : null;
         Vector2 target = GatherFacing(subject, World.Player);
@@ -1092,7 +1093,10 @@ public partial class WorldView : Node3D {
                 other.State.Position = p.Pos;
             }
             var state = other.State;
-            bool moving = p.Pos.DistanceSquaredTo(state.Position) > .000001f;
+            var report = World.ReportedCrossings.GetValueOrDefault(p.Id);
+            bool moving = state.Surface.LandingMovement is bool landing
+                ? (report.Valid ? report.MovingOn : landing)
+                : p.Pos.DistanceSquaredTo(state.Position) > .000001f;
             var target = World.Find(p.GatherTarget) ?? GroundHoles.AnimationTarget(p);
             bool gathering = target != null && p.Pos.DistanceTo(World.GatherAt(target, p.Pos)) < 2.5f;
             var action = ActorAnimation.PlayerAction(target?.Kind, gathering, moving, p.Backpack, p.Sprinting, p.Making != "" || p.Crafting.Count > 0, Fitting(target));

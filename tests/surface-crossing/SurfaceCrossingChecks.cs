@@ -9,7 +9,7 @@ public static class SurfaceCrossingChecks {
     public static void Run(GameData data) {
         Test(CheckWalkersCrossRaisedPlatforms, data);
         Test(CheckWalkersCrossRecessedFloors, data);
-        Test(CheckADropRollTravelsBeyondItsLanding, data);
+        Test(CheckHandLandingPlantsAPalmAndLowersTheTrailingKnee, data);
         Test(CheckWalkersStandOnTheBuildingThatOwnsTheSurface, data);
         Test(CheckAWorkerClimbsAnUnfamiliarPlatform, data);
         Test(CheckAWorkerTakesTheLowWayAroundATallEdge, data);
@@ -42,15 +42,14 @@ public static class SurfaceCrossingChecks {
         }
     }
 
-    private static void CheckADropRollTravelsBeyondItsLanding(GameData data) {
+    private static void CheckHandLandingPlantsAPalmAndLowersTheTrailingKnee(GameData data) {
         var world = EmptyWorld(data);
         var surface = InstallSurface(world);
         surface.Height = 1.60f;
-        surface.LowerProbeReach = 2.10f;
-        var (travel, runout, drewPastProbe) = RollOffPlatform(world, surface);
-        Require(travel > 1, $"the drawn body must travel over a metre while turning over, moved {travel:F2} m");
-        Require(runout > 2.10f, $"the released walker must finish more than 2.10 m past the edge, reached {runout:F2} m");
-        Require(drewPastProbe, "the roll must still be drawn past the surface's nearby probe range");
+        var (bracedFrames, runout) = HandLandOffPlatform(world, surface);
+        Require(bracedFrames >= 4, $"the hand and leading boot must hold while the trailing knee is low, held {bracedFrames} frames");
+        Require(runout is > .4f and < 1.60f && Mathf.Abs(world.WalkingHeight(world.Player)) < .02f,
+            $"releasing the keys must recover in the landing area, ended {runout:F2} m past the edge");
     }
 
     private static void CheckWalkersStandOnTheBuildingThatOwnsTheSurface(GameData data) {

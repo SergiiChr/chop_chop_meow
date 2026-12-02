@@ -387,7 +387,7 @@ public sealed class ActorRig {
     }
 
     /// <summary>The edge's uphill direction and face and floor positions, in the rig's frame.</summary>
-    internal readonly record struct LegLip(Vector3 Uphill, float Face, float Top, float Bottom);
+    internal readonly record struct LegLip(Vector3 Uphill, float Face, float Top, float Bottom, bool ProtectKnee = false);
 
     internal readonly record struct KneeTurn(float Last, float Return);
 
@@ -422,7 +422,8 @@ public sealed class ActorRig {
             return (At(clear), Mathf.Wrap(clear, -Mathf.Pi, Mathf.Pi));
         }
 
-        bool Clears(Vector3 knee) => Clear(hip, hip + knee, .025f) && Clear(hip + knee, ankle, .015f);
+        bool Clears(Vector3 knee) => (!lip.ProtectKnee || hip.Y + knee.Y >= lip.Bottom + .055f)
+            && Clear(hip, hip + knee, .025f) && Clear(hip + knee, ankle, .015f);
 
         bool Clear(Vector3 a, Vector3 b, float margin) {
             float x = a.Dot(lip.Uphill) - lip.Face + margin, y = b.Dot(lip.Uphill) - lip.Face + margin;
@@ -431,22 +432,6 @@ public sealed class ActorRig {
             if (x * y < 0) height = Mathf.Min(height, Mathf.Lerp(a.Y, b.Y, x / (x - y)));
             return height >= lip.Top + margin;
         }
-    }
-
-    /// <summary>Turns the tucked body from a shoulder toward the opposite hip, keeping the head out of the ground.</summary>
-    internal void RollAboutHips(float progress, bool leadLeft) {
-        float side = leadLeft ? BodySide.Left : BodySide.Right;
-        var across = new Vector3(1, 0, side * -.44f).Normalized();
-        hips.Basis = new Basis(across, Mathf.Tau * progress);
-        var trunk = hips.Transform * torso.Transform * chest.Transform;
-        var headAt = trunk * (head.Transform * new Vector3(0, .13f, 0));
-        var back = trunk * new Vector3(.12f * side, .42f, -.085f);
-        var leftSole = BootSole(true);
-        var rightSole = BootSole(false);
-        float sole = Mathf.Min(Mathf.Min(leftSole.Toe.Y, leftSole.Heel.Y), Mathf.Min(rightSole.Toe.Y, rightSole.Heel.Y));
-        float reach = Mathf.Min(sole, Mathf.Min(HandPad(true).Y, HandPad(false).Y) - .012f);
-        float lowest = Mathf.Min(Mathf.Min(headAt.Y - .155f, back.Y - .08f), reach);
-        if (lowest < 0) hips.Position += Vector3.Up * -lowest;
     }
 
     /// <summary>Where the knee joint sits in the rig's root frame.</summary>
@@ -764,7 +749,6 @@ public sealed class ActorRig {
     public string? ToolShown { get; private set; }
 
     public void Show(Pose pose, string? tool, bool carrying, bool onRock = false, bool lit = false) {
-        if (hips.Basis != Basis.Identity) hips.Basis = Basis.Identity;
         torso.RotationDegrees = new Vector3(pose.Lean, pose.Twist, pose.Sway);
         // The head stays nearer upright than the body under it.
         head.RotationDegrees = new Vector3(pose.Head - pose.Lean * .4f, -pose.Twist * .5f, -pose.Sway * .6f);

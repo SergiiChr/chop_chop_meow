@@ -134,7 +134,7 @@ public sealed class WorldUpdates {
         foreach (var w in s.Workers) {
             Write(snapshot, new EntryKey(EntryKey.Worker, w.Id), w, UpdateJson.Default.Worker);
             if (w.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
-                KeepCrossing(snapshot, -w.Id, new CrossingRange(crossing.Start, crossing.End), w.Pos);
+                KeepCrossing(snapshot, -w.Id, new CrossingRange(crossing.Start, crossing.End, w.SurfaceCrossing.MovingOn), w.Pos);
         }
         foreach (var w in s.Wolves) Write(snapshot, new EntryKey(EntryKey.Wolf, w.Id), w, UpdateJson.Default.Wolf);
         foreach (var o in s.Orders) Write(snapshot, new EntryKey(EntryKey.Order, o.Id), o, UpdateJson.Default.TradeOrder);
@@ -148,7 +148,7 @@ public sealed class WorldUpdates {
             if (p.CaveFloor != null || p.BoatId != 0 || p.PierShed != 0 || p.Sheltered != 0 || p.SleepingAt != 0 ||
                 p.Mauled || p.RespawnIn > 0 || p.Door != Doorway.None || p.EagleStage != EagleStage.None) continue;
             if (p.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
-                KeepCrossing(snapshot, p.Id, new CrossingRange(crossing.Start, crossing.End), p.Pos);
+                KeepCrossing(snapshot, p.Id, new CrossingRange(crossing.Start, crossing.End, p.SurfaceCrossing.MovingOn), p.Pos);
             else if (p.ReportedCrossingWarp == p.Warp)
                 KeepCrossing(snapshot, p.Id, p.ReportedCrossing, p.Pos);
         }

@@ -237,7 +237,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         world.S.Workers.Clear(); world.S.Wolves.Clear();
         world.S.Time = world.Data.DaySeconds * .2f;
         var review = new SurfaceCrossingReview();
-        review.SetUp(world, at, change, Launch.Number("--surface-angle", 0), !Launch.Has("--surface-manual"));
+        review.SetUp(world, view, at, change, Launch.Number("--surface-angle", 0), !Launch.Has("--surface-manual"),
+            Launch.Has("--surface-stop"));
         view.AddChild(review);
         view.Zoom = Launch.Number("--zoom", 3.4f);
         view.ReviewCameraLift = Mathf.Abs(change) * .45f;
@@ -278,7 +279,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             if (firstPerson) { view.FirstPersonPreview = true; view.Face(direction); }
             if (!stairs) {
                 if (!Launch.Has("--surface-manual"))
-                    view.AddChild(new SurfaceCrossingWalk { World = world, Edge = edge, Direction = direction });
+                    view.AddChild(new SurfaceCrossingWalk { World = world, View = view, Edge = edge, Direction = direction });
             } else {
                 Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = firstPerson || !up ? Key.W : Key.S, Pressed = true });
                 if (diagonal && !firstPerson)

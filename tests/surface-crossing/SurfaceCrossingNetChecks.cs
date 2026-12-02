@@ -6,8 +6,18 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
+    private static readonly Vector2 NetworkLandingEdge = Terrain.Spawn + new Vector2(9, 14);
+    private static Vector2 NetworkLandingStart => NetworkLandingEdge - PlayerControl.KeyDirection(0, -1) * .25f;
+
     private NetScene SurfaceCrossingNetScene => new("surface-crossing", null,
-        CheckTheHostSeesTheGuestsPierCrossing, CheckTheGuestClimbsOntoThePier);
+        async guest => {
+            await CheckTheHostSeesTheGuestsPierCrossing(guest);
+            await CheckTheHostSeesTheGuestsLandingIntent(guest);
+        },
+        async () => {
+            await CheckTheGuestClimbsOntoThePier();
+            await CheckTheGuestChangesLandingIntent();
+        });
 
     private async Task CheckTheHostSeesTheGuestsPierCrossing(PlayerState guest) {
         await Signaled("guest-ready-for-pier-crossing");
@@ -48,5 +58,59 @@ public partial class Game {
         await KeyStroke(Key.Escape);
         await Until(() => world.Me.SurfaceCrossing.Crossing == null && PierSite.Height(pier!, world.Player) == PierSite.DeckHeight,
             "finishing the climb with no movement key held", 8);
+    }
+
+    private async Task CheckTheHostSeesTheGuestsLandingIntent(PlayerState guest) {
+        await Signaled("guest-ready-for-hand-landing");
+        var home = guest.Pos;
+        var serverPlatform = new SurfaceCrossingSteps.FlatSurface(NetworkLandingEdge) { Height = 1.60f };
+        var observerPlatform = new SurfaceCrossingSteps.FlatSurface(NetworkLandingEdge) { Height = 1.60f };
+        Hosted.WalkingSurfaces.Add(serverPlatform);
+        world.WalkingSurfaces.Add(observerPlatform);
+        try {
+            Warp(guest, NetworkLandingStart);
+            CrossingRange moving = default;
+            await Until(() => world.ReportedCrossings.TryGetValue(guest.Id, out moving) && moving.MovingOn,
+                "the host receiving the guest's intent to move on from the hand landing", 20);
+            Require(moving == guest.ReportedCrossing && moving.Start.DistanceTo(NetworkLandingStart) < .04f,
+                "the host must show the guest's actual landing report while the key is held");
+            Signal("host-saw-moving-landing");
+            CrossingRange stopping = default;
+            await Until(() => world.ReportedCrossings.TryGetValue(guest.Id, out stopping) && !stopping.MovingOn,
+                "the host receiving the released movement key during the same hand landing", 20);
+            Require(stopping == guest.ReportedCrossing && stopping.Start == moving.Start && stopping.End == moving.End,
+                "releasing the key must change the reported landing intent without changing the committed crossing");
+            Signal("host-saw-stopping-landing");
+            await Until(() => !world.ReportedCrossings.ContainsKey(guest.Id), "the report clearing after the hand landing", 20);
+        } finally {
+            Hosted.WalkingSurfaces.Remove(serverPlatform);
+            world.WalkingSurfaces.Remove(observerPlatform);
+            Warp(guest, home);
+        }
+    }
+
+    private async Task CheckTheGuestChangesLandingIntent() {
+        var platform = new SurfaceCrossingSteps.FlatSurface(NetworkLandingEdge) { Height = 1.60f };
+        world.WalkingSurfaces.Add(platform);
+        try {
+            Signal("guest-ready-for-hand-landing");
+            await Until(() => world.Player.DistanceTo(NetworkLandingStart) < .04f, "the guest on the tall landing fixture", 20);
+            // The guest's pause menu holds the pose while the other player keeps the server running.
+            await Holding(Key.W, async () => {
+                await Until(() => world.Me.SurfaceCrossing is { Crossing: { Tier: SurfaceCrossingTier.HandLanding }, MovingOn: true },
+                    "the guest committing to the drop with the movement key held", 6);
+                await KeyStroke(Key.Escape);
+            });
+            Require(menu.Visible, "The guest must pause the landing while the host receives the held movement.");
+            await Signaled("host-saw-moving-landing");
+            await KeyStroke(Key.Escape);
+            await Until(() => world.Me.SurfaceCrossing is { Crossing: { Tier: SurfaceCrossingTier.HandLanding }, MovingOn: false },
+                "the guest resuming the committed drop without the key held", 6);
+            await KeyStroke(Key.Escape);
+            Require(menu.Visible, "The guest must pause the landing again while the host receives the released movement.");
+            await Signaled("host-saw-stopping-landing");
+            await KeyStroke(Key.Escape);
+            await Until(() => world.Me.SurfaceCrossing.Crossing == null, "the guest finishing the hand landing", 8);
+        } finally { world.WalkingSurfaces.Remove(platform); }
     }
 }

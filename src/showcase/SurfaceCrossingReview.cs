@@ -10,13 +10,20 @@ internal sealed partial class SurfaceCrossingReview : Node3D, IWalkingSurface {
     private Vector2 edge;
     private float top;
 
-    internal void SetUp(World world, Vector2 edgePoint, float change, float angle, bool walk) {
+    internal void SetUp(World world, WorldView view, Vector2 edgePoint, float change, float angle, bool walk, bool stopOnCommit) {
         edge = edgePoint;
         top = Mathf.Abs(change);
         var direction = (change > 0 ? Inward : -Inward).Rotated(Mathf.DegToRad(angle));
         world.WalkingSurfaces.Add(this);
         world.Player = edge - direction * Approach;
-        if (walk) AddChild(new SurfaceCrossingWalk { World = world, Edge = edge, Direction = direction });
+        if (walk)
+            AddChild(new SurfaceCrossingWalk {
+                World = world,
+                View = view,
+                Edge = edge,
+                Direction = direction,
+                StopOnCommit = stopOnCommit
+            });
 
         Position = WorldView.To3(edge, 0);
         Rotation = Vector3.Up * ActorAnimation.Yaw(Inward, 0);
@@ -38,5 +45,4 @@ internal sealed partial class SurfaceCrossingReview : Node3D, IWalkingSurface {
         nearby = across <= HalfWidth + reach && inward >= -reach && inward <= Length + reach;
         return across <= HalfWidth && inward >= 0 && inward <= Length ? top : null;
     }
-
 }

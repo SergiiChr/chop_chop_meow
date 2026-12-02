@@ -587,20 +587,22 @@ The Pier reports its deck and each tread through the same query.
 Continuous slopes and grouped stair treads stay in the normal walking gait.
 `SurfaceCrossing` chooses a move from the signed height change and checks for room to carry it out.
 `CrossingMotion` advances the player or worker from approach to exit, including when movement input ends during the crossing.
-The server sends the crossing's exact start and end while it is active.
+The server sends the crossing's exact start and end while it is active, along with whether the walker is continuing on after a hand-braced landing.
 Other machines use that range and the shared height query to fit the pose to the walker's streamed position.
 
 `SurfaceCrossingPose` keys the body separately from the contact points, so a supporting boot or hand can stay on the
 surface while the body moves.
 The hand step lifts the lead boot before moving it over the face and keeps each knee bend continuous around a planted boot.
-The drop and roll uses one curve for forward travel and shoulder rotation, with clear space reserved to finish on the feet.
-The two-handed moves stow held items in the drawing without changing the load or the selected slot.
+The hand-braced landing needs room on the lower surface for a palm. The palm and opposite boot stay planted while the
+walker absorbs the impact with the other knee low. The recovery shifts weight onto the boot and blends into standing
+or the walk gait according to movement input.
+The two-handed climbs and the hand-braced landing stow held items in the drawing without changing the load or the selected slot.
 
 Motion references include [stair motion capture](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0239148),
 [one- and two-hand step demonstrations](https://www.youtube.com/watch?v=8LR6aA2JzsY),
 [a side climb with two hands](https://www.uipmworld.org/sites/default/files/uipm_obstacle_training_tips_1.0_1.pdf#page=10),
 [a climb-up photo sequence](https://motricidadehumana.org/wp-content/uploads/2015/08/parkour-techniques-and-movements.pdf#page=21),
-and [landing and roll motion capture](https://pmc.ncbi.nlm.nih.gov/articles/PMC7126243/#F3).
+and [landing motion capture](https://pmc.ncbi.nlm.nih.gov/articles/PMC7126243/#F3).
 
 Digging (`ActorAction.Dig`) holds the shovel in both hands: the right on top of the handle and the left `ActorAnimation.ShovelGrip` down the shaft.
 `ActorAnimation.DigKeys` give where the blade's tip is and how the shaft leans at each moment: driven into the ground ahead, leant on, levered up and thrown aside to the left.

@@ -4,9 +4,10 @@ namespace ChopChopMeow;
 
 /// <summary>Fits a crossing's keyed weight shift, hand plants and boot plants to the measured lip.</summary>
 internal struct SurfaceCrossingPose {
-    private const float RollStart = .60f, RollEnd = .92f, RollStartTravel = .34f, RollEndTravel = .90f;
+    private const float Touchdown = .53f, PalmDown = .60f, PalmLeaves = .71f, PalmClear = .82f;
+    private const float RiseFrom = .70f, CrouchTravel = .62f;
     private SurfaceCrossing crossing;
-    private float phase, weight, leftKneeTurn, rightKneeTurn, kneeReturn;
+    private float phase, weight, leftKneeTurn, rightKneeTurn, kneeReturn, travelOn;
     private bool leadLeft;
     private Vector2 feetFacing;
     private Profile profile;
@@ -16,7 +17,8 @@ internal struct SurfaceCrossingPose {
     internal Vector2 Offset { get; private set; }
 
     internal Pose Stand(World world, Pose gait, SurfaceCrossing crossing, float phase, Vector2 at, float yaw,
-        bool keepFacing, out float height) {
+        bool keepFacing, out float height, bool movingOn = false) {
+        bool handLanding = crossing.Tier == SurfaceCrossingTier.HandLanding;
         var approach = new Vector2(Mathf.Sin(yaw), Mathf.Cos(yaw));
         var along = (crossing.End - crossing.Start).Normalized();
         var toward = crossing.ToHeight > crossing.FromHeight ? crossing.Up : -crossing.Up;
@@ -24,8 +26,14 @@ internal struct SurfaceCrossingPose {
             profile = Profiles[(int)crossing.Tier];
             leftKneeTurn = rightKneeTurn = 0;
             leadLeft = gait.SwingL >= gait.SwingR;
-            feetFacing = keepFacing ? approach : profile.Hands > 0 ? toward : along;
-            if (profile.Hands > 0) {
+            feetFacing = handLanding ? along : keepFacing ? approach : profile.Hands > 0 ? toward : along;
+            travelOn = movingOn ? 1 : 0;
+            if (handLanding) {
+                var side = BodySide.Out(along, BodySide.Left);
+                palmLeft = crossing.LandingPalm(world, side);
+                palmRight = crossing.LandingPalm(world, -side);
+                if (leadLeft ? !palmRight.HasValue : !palmLeft.HasValue) leadLeft = !leadLeft;
+            } else if (profile.Hands > 0) {
                 var side = BodySide.Out(feetFacing, BodySide.Left).Slide(crossing.Up);
                 side = side.LengthSquared() > .01f ? side.Normalized() : BodySide.Out(crossing.Up, BodySide.Left);
                 palmLeft = crossing.Handhold(world, side);
@@ -33,14 +41,19 @@ internal struct SurfaceCrossingPose {
             }
         }
         kneeReturn = 8 * Mathf.Max(0, phase - this.phase);
+        travelOn = Mathf.MoveToward(travelOn, movingOn ? 1 : 0, kneeReturn);
         this.crossing = crossing;
         this.phase = phase;
         // Let the landing's trailing boot meet the running cycle over more than one recovery stride key.
         float settle = crossing.Tier == SurfaceCrossingTier.HopDown ? .73f : .85f;
         weight = Window(phase, 0, .18f, settle, 1);
         var body = At(profile.Body, phase);
-        if (crossing.Tier == SurfaceCrossingTier.DropRoll && phase is > RollStart and < RollEnd)
-            body = body with { Travel = Mathf.Lerp(RollStartTravel, RollEndTravel, RollProgress(phase)) };
+        if (handLanding && phase > RiseFrom) {
+            float rise = Ramp(phase, RiseFrom, 1);
+            // Come to rest over the feet, or carry a little momentum into the next stride.
+            float progress = Mathf.Lerp(rise * rise * (3 - 2 * rise), rise * rise, travelOn);
+            body = body with { Travel = Mathf.Lerp(CrouchTravel, 1, progress) };
+        }
         // Turn to the lip after an angled approach without moving a first-person view or disturbing a plant.
         Yaw = keepFacing ? yaw : Mathf.LerpAngle(yaw, ActorAnimation.Yaw(feetFacing, yaw), weight);
         var onPath = body.Travel < 0 ? crossing.Edge.Lerp(crossing.Start, -body.Travel)
@@ -50,9 +63,9 @@ internal struct SurfaceCrossingPose {
         float oblique = 1 - Mathf.SmoothStep(.35f, .70f, directness);
         // A glancing approach still has to shift its weight across the edge, not just travel along the face.
         float weightShift = Window(phase, 0, .19f, .79f, 1);
-        if (profile.Hands > 0 || oblique > 0)
+        if (!handLanding && (profile.Hands > 0 || oblique > 0))
             onPath -= fromLip.Slide(crossing.Up) * (weightShift * (profile.Hands > 0 ? 1 : oblique));
-        if (oblique > 0) {
+        if (!handLanding && oblique > 0) {
             var support = body.Travel < 0 ? crossing.Start : crossing.End;
             float across = (support - crossing.Edge).Dot(crossing.Up);
             float reach = Mathf.Max(Mathf.Abs(across), support.DistanceTo(crossing.Edge) * .66f);
@@ -90,11 +103,14 @@ internal struct SurfaceCrossingPose {
             var angles = (tilt * new Basis(Vector3.Up, Mathf.DegToRad(sideLean))).GetEuler() * (180 / Mathf.Pi);
             keyed = keyed with { Lean = angles.X, Twist = angles.Y, Sway = angles.Z };
         }
-        if (crossing.Tier == SurfaceCrossingTier.DropRoll) {
-            float tuck = Window(phase, .52f, .66f, .78f, .94f);
-            var lead = new ActorAnimation.LegAngles(92 * tuck, 117 * tuck, 15 * tuck);
-            var trail = new ActorAnimation.LegAngles(70 * tuck, 133 * tuck, 20 * tuck);
-            keyed = keyed.WithLeg(leadLeft, lead).WithLeg(!leadLeft, trail);
+        if (handLanding) {
+            float counterbalance = Window(phase, .35f, .62f, .71f, .91f);
+            keyed = ArmReach.WithArm(keyed, leadLeft, -22, 79, 17, counterbalance);
+            if (keepFacing) {
+                float turn = Mathf.AngleDifference(Yaw, ActorAnimation.Yaw(feetFacing, Yaw));
+                var angles = (new Basis(Vector3.Up, turn * counterbalance) * ArmReach.TrunkBasis(keyed)).GetEuler() * (180 / Mathf.Pi);
+                keyed = keyed with { Lean = angles.X, Twist = angles.Y, Sway = angles.Z };
+            }
         }
         return Pose.Lerp(gait, keyed, weight);
     }
@@ -111,6 +127,13 @@ internal struct SurfaceCrossingPose {
 
     /// <summary>Places the supporting pads after the pose knows which hands are free to plant.</summary>
     internal readonly Pose Brace(Pose pose, Transform3D root, bool leftFree, bool rightFree) {
+        if (crossing.Tier == SurfaceCrossingTier.HandLanding) {
+            bool braceLeft = !leadLeft;
+            var pad = braceLeft ? palmLeft : palmRight;
+            float hold = Window(phase, .45f, PalmDown, PalmLeaves, PalmClear);
+            return hold > 0 && (braceLeft ? leftFree : rightFree) && pad is Vector3 contact
+                ? PlantPalm(pose, root, contact, braceLeft, hold, landing: true) : pose;
+        }
         if (profile.Hands == 0 || weight <= 0) return pose;
         if (profile.Hands == 1) {
             // Use the hand opposite the leading boot, unless it has a tool. Do not change sides during the plant.
@@ -126,18 +149,19 @@ internal struct SurfaceCrossingPose {
         return pose;
     }
 
-    private readonly Pose PlantPalm(Pose pose, Transform3D root, Vector3 pad, bool left, float reach) {
+    private readonly Pose PlantPalm(Pose pose, Transform3D root, Vector3 pad, bool left, float reach, bool landing = false) {
         var rest = ArmReach.FromTrunk(pose, ArmReach.PastFist(pose, left, ActorRig.HandPadReach));
         var point = (root * rest).Lerp(pad, reach);
         var horizontal = new Vector2(point.X, point.Z);
         float over = Mathf.SmoothStep(-.15f, -.035f, (horizontal - crossing.Edge).Dot(crossing.Up));
         float clearance = Mathf.Sin(reach * Mathf.Pi) * .085f;
-        point.Y = Mathf.Lerp(point.Y, Mathf.Max(point.Y, pad.Y), over) + clearance;
+        point.Y = Mathf.Lerp(point.Y, Mathf.Max(point.Y, pad.Y), landing ? 1 : over) + clearance;
         var inTrunk = ArmReach.ToTrunk(pose, root.AffineInverse() * point);
         var oldElbow = new Basis(Vector3.Right, Mathf.DegToRad(-(left ? pose.RaiseL : pose.RaiseR))) * Vector3.Down;
         float side = left ? BodySide.Left : BodySide.Right;
         float pressing = crossing.Tier == SurfaceCrossingTier.MuscleUp ? Mathf.SmoothStep(.42f, .66f, phase) : 1;
-        var bend = ArmReach.TrunkBasis(pose).Transposed() * new Vector3(side * 1.35f, .95f * pressing, -.52f);
+        var elbowOut = landing ? new Vector3(side * 1.25f, .30f, -.62f) : new Vector3(side * 1.35f, .95f * pressing, -.52f);
+        var bend = ArmReach.TrunkBasis(pose).Transposed() * elbowOut;
         var (raise, outward, elbow, roll) = ArmReach.ArmTo(inTrunk, left, oldElbow.Lerp(bend, reach), ActorRig.Palm,
             forearm: ActorRig.Forearm + ActorRig.HandPadReach);
         pose = ArmReach.WithArm(pose, left, raise, outward, elbow, 1);
@@ -146,25 +170,42 @@ internal struct SurfaceCrossingPose {
 
     internal void PlaceBoots(ActorRig rig) {
         if (weight <= 0) return;
-        bool roll = crossing.Tier == SurfaceCrossingTier.DropRoll;
-        float boots = roll ? 1 - Window(phase, .58f, .65f, .87f, .94f) : 1;
-        if (boots > 0) {
-            Place(rig, leadLeft, At(profile.Lead, phase), lead: true, weight * boots);
-            Place(rig, !leadLeft, At(profile.Trail, phase), lead: false, weight * boots);
-        }
-        if (roll && phase is > RollStart and < RollEnd)
-            rig.RollAboutHips(RollProgress(phase), leadLeft);
+        Place(rig, leadLeft, At(profile.Lead, phase), lead: true);
+        Place(rig, !leadLeft, At(profile.Trail, phase), lead: false);
     }
 
-    private void Place(ActorRig rig, bool left, Foot foot, bool lead, float bootWeight) {
-        var side = BodySide.Out(feetFacing, left ? BodySide.Left : BodySide.Right);
+    private void Place(ActorRig rig, bool left, Foot foot, bool lead) {
+        int bodySide = left ? BodySide.Left : BodySide.Right;
+        var side = BodySide.Out(feetFacing, bodySide);
         var mark = crossing.Edge + crossing.Up * foot.Across + side * (ActorAnimation.LegSide + foot.Aside);
         float sole = Mathf.Lerp(Mathf.Min(crossing.FromHeight, crossing.ToHeight),
             Mathf.Max(crossing.FromHeight, crossing.ToHeight), foot.Level) + foot.Clearance;
+        float bootWeight = weight;
+        var kneeOut = new Vector3(bodySide * 2, .8f, .7f);
+        Vector3? bend = lead && foot.Aside > .08f ? Vector3.Back.Lerp(kneeOut, Mathf.SmoothStep(.08f, .24f, foot.Aside)) : null;
+        bool landing = crossing.Tier == SurfaceCrossingTier.HandLanding;
+        float tilt = foot.Toe;
+        if (landing) {
+            // Keep the front boot down while the hips rise. The back boot takes the first step out of the landing.
+            var planted = crossing.End - feetFacing * (lead ? .16f : .81f) + side * (lead ? .19f : .15f);
+            mark = mark.Lerp(planted, Mathf.SmoothStep(.24f, Touchdown, phase));
+            float step = lead
+                ? (1 - travelOn) * Mathf.SmoothStep(.91f, .995f, phase)
+                : Mathf.SmoothStep(.76f, Mathf.Lerp(.93f, .97f, travelOn), phase);
+            var next = crossing.End + side * ActorAnimation.LegSide + feetFacing * (!lead ? .20f * travelOn : 0);
+            mark = mark.Lerp(next, step);
+            sole += Mathf.Sin(Mathf.Pi * step) * (lead ? .048f : .115f);
+            tilt = Mathf.Lerp(tilt, !lead ? -12 * travelOn : 0, step);
+            bootWeight = Window(phase, 0, .18f, Mathf.Lerp(.97f, .86f, travelOn), 1);
+            if (!lead) {
+                var low = new Vector3(bodySide * .95f, -.60f, .90f);
+                bend = Vector3.Back.Lerp(low, Window(phase, .45f, .60f, .70f, .86f));
+            }
+        }
         var root = rig.Root.Transform;
         var upright = root.Basis.Orthonormalized();
         var flat = new Basis(Vector3.Up, ActorAnimation.Yaw(feetFacing, Yaw));
-        var boot = flat * new Basis(Vector3.Right, Mathf.DegToRad(foot.Toe));
+        var boot = flat * new Basis(Vector3.Right, Mathf.DegToRad(tilt));
         var toe = new Vector3(0, -ActorAnimation.AboveSole, ActorAnimation.Toe);
         var flatAnkle = new Vector3(mark.X, sole + ActorAnimation.AboveSole, mark.Y);
         var ankle = root.AffineInverse() * (flatAnkle + flat * toe - boot * toe);
@@ -174,12 +215,11 @@ internal struct SurfaceCrossingPose {
         var uphill = upright.Transposed() * H3(crossing.Up);
         var lip = new ActorRig.LegLip(uphill, (crossing.Edge - new Vector2(root.Origin.X, root.Origin.Z)).Dot(crossing.Up),
             Mathf.Max(crossing.ToHeight, crossing.FromHeight) - root.Origin.Y,
-            Mathf.Min(crossing.ToHeight, crossing.FromHeight) - root.Origin.Y);
+            Mathf.Min(crossing.ToHeight, crossing.FromHeight) - root.Origin.Y, landing && phase >= Touchdown);
         posed = ClearBoot(posed, posedBoot, lip);
-        var kneeOut = new Vector3((left ? 1 : -1) * 2, .8f, .7f);
         ref float turn = ref (left ? ref leftKneeTurn : ref rightKneeTurn);
         turn = rig.PlaceBoot(left, posed, posedBoot, stepOver: true, lip: lip,
-            bendToward: lead && foot.Aside > .08f ? Vector3.Back.Lerp(kneeOut, Mathf.SmoothStep(.08f, .24f, foot.Aside)) : null,
+            bendToward: bend,
             kneeTurn: crossing.Tier == SurfaceCrossingTier.HandStep ? new ActorRig.KneeTurn(turn, kneeReturn) : null);
     }
 
@@ -195,12 +235,6 @@ internal struct SurfaceCrossingPose {
         // A foot partly below the face stays off it. Once clear in height it may swing all the way over.
         if (front < .065f) return ankle - lip.Uphill * (front + .008f);
         return ankle + Vector3.Up * (lip.Top - sole);
-    }
-
-    // Start turning under the player's existing forward momentum, then carry the turn into the recovery.
-    private static float RollProgress(float t) {
-        float u = Ramp(t, RollStart, RollEnd);
-        return Mathf.Lerp(u * u * (3 - 2 * u), u, .45f);
     }
 
     private static Vector3 H3(Vector2 ground) => new(ground.X, 0, ground.Y);
@@ -324,19 +358,22 @@ internal struct SurfaceCrossingPose {
             [new(0, .72f, 1), new(.17f, .19f, 1), new(.25f, .19f, 1, 0, 45), new(.42f, -.23f, .81f, .17f, 18),
                 new(.60f, -.48f, 0, 0, 14), new(.80f, -.48f, 0, 0, 12), new(.97f, -.81f, 0), new(1, -.81f, 0)],
             FlightStart: .25f, FlightEnd: .60f, LaunchLift: .084f),
-        // Drop and roll. Contact both soles before tucking and carrying the impact over one shoulder.
+        // Hand landing. Catch the fall in a low split stance, then leave the floor by the leading boot.
         new(
-            [new(0, -1, 0), new(.11f, -.38f, 0, .69f, 18, 6, 0, -5, 5, 20, 24),
-                new(.20f, -.04f, 0, .75f, 11, 4, 0, 33, 5, 24, 31),
-                new(.43f, .22f, 1, .70f, 18, 8, 2, 59, 5, 27, 45), new(.53f, .30f, 1, .70f, 28, 16, 3, 65, 7, 25, 48),
-                new(RollStart, RollStartTravel, 1, .36f, 55, 39, 10, 88, 16, 25, 65),
-                new(.70f, .52f, 1, .43f, 54, 54, 18, 63, 14, 16, 99),
-                new(.80f, .69f, 1, .37f, 37, 36, 11, 46, 11, 14, 90),
-                new(RollEnd, RollEndTravel, 1, .47f, 33, 17, 4, 55, 17, 25, 67), new(1, 1, 1)],
-            [new(0, .66f, 1), new(.20f, -.06f, 1, .10f, 0), new(.36f, -.32f, .77f, .12f, 26),
-                new(.53f, -.69f, 0, 0, 12), new(.62f, -.69f, 0), new(.91f, -2.03f, 0), new(1, -2.32f, 0)],
-            [new(0, .69f, 1), new(.15f, .19f, 1), new(.20f, .19f, 1, 0, 44), new(.36f, -.21f, .77f, .12f, 18),
-                new(.53f, -.60f, 0, 0, 13), new(.62f, -.60f, 0), new(.91f, -1.87f, 0), new(1, -2.10f, 0)],
-            FlightStart: .20f, FlightEnd: .53f, LaunchLift: .028f)
+            [new(0, -1, 0), new(.12f, -.40f, 0, .68f, 13, 5, 0, -5, 7, 21, 24),
+                new(.21f, -.05f, 0, .75f, 8, 4, 0, 27, 8, 24, 34),
+                new(.38f, .31f, .8f, .70f, 12, 8, 0, 49, 9, 36, 34),
+                new(Touchdown, .56f, 1, .69f, 23, 15, 7, 62, 14, 27, 40),
+                new(.59f, .60f, 1, .38f, 47, 22, 22, 36, 11, 31, 33),
+                new(.65f, CrouchTravel, 1, .32f, 55, 28, 24, 20, 10, 33, 29),
+                new(RiseFrom, CrouchTravel, 1, .34f, 51, 25, 22, 20, 9, 30, 28),
+                new(.79f, .73f, 1, .52f, 34, 18, 12, 24, 9, 28, 33),
+                new(.90f, .90f, 1, .73f, 14, 8, 4, 21, 8, 18, 29), new(1, 1, 1)],
+            [new(0, .65f, 1), new(.22f, -.08f, 1, .11f, -3), new(.36f, -.33f, .76f, .14f, 20),
+                new(.46f, -.65f, .39f, .05f, 10), new(Touchdown, -1.04f, 0), new(1, -1.04f, 0)],
+            [new(0, .71f, 1), new(.15f, .19f, 1), new(.22f, .19f, 1, 0, 43), new(.36f, -.21f, .78f, .12f, 25),
+                new(.48f, -.42f, .28f, .06f, 39), new(Touchdown, -.49f, 0, 0, 30),
+                new(.62f, -.49f, 0, 0, 54), new(.76f, -.49f, 0, 0, 54), new(1, -.49f, 0, 0, 54)],
+            FlightStart: .21f, FlightEnd: Touchdown, LaunchLift: .034f)
     ];
 }

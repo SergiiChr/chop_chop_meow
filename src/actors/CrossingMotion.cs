@@ -7,11 +7,16 @@ internal struct CrossingMotion {
     internal SurfaceCrossing? Crossing { get; private set; }
     internal float Phase { get; private set; }
     internal bool Blocked { get; private set; }
+    internal bool MovingOn { get; private set; }
+    private bool finishedLanding;
+    internal readonly bool? LandingMovement =>
+        finishedLanding || Crossing?.Tier == SurfaceCrossingTier.HandLanding ? MovingOn : null;
 
-    internal Vector2 Advance(World world, Vector2 from, Vector2 to, float seconds, Vector2? goal = null) {
-        Blocked = false;
+    internal Vector2 Advance(World world, Vector2 from, Vector2 to, float seconds, Vector2? goal = null, bool? movingOn = null) {
+        Blocked = finishedLanding = false;
         if (seconds <= 0) return to;
         if (Crossing is SurfaceCrossing active) {
+            MovingOn = active.Tier == SurfaceCrossingTier.HandLanding && (movingOn ?? (to != from));
             if (from.DistanceSquaredTo(active.Start.Lerp(active.End, Phase)) < .01f &&
                 active.StillSupported(world) && Continue(world, active, seconds, out var next)) return next;
             this = default;
@@ -39,6 +44,8 @@ internal struct CrossingMotion {
 
         Crossing = plan;
         Phase = 0;
+        MovingOn = plan.Tier == SurfaceCrossingTier.HandLanding &&
+            (movingOn ?? (goal == null || (goal.Value - plan.End).Dot(way) > .15f));
         float time = seconds * (1 - Mathf.Max(0, lead) / distance);
         if (Continue(world, plan, time, out var at)) return at;
         this = default;
@@ -49,7 +56,14 @@ internal struct CrossingMotion {
         Phase = Mathf.Min(1, Phase + seconds / crossing.Seconds);
         next = crossing.Start.Lerp(crossing.End, Phase);
         if (!world.CanStand(next)) return false;
-        if (Phase >= 1) this = default;
+        if (Phase >= 1) {
+            bool continues = MovingOn;
+            this = default;
+            if (crossing.Tier == SurfaceCrossingTier.HandLanding) {
+                finishedLanding = true;
+                MovingOn = continues;
+            }
+        }
         return true;
     }
 }

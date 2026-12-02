@@ -14,7 +14,7 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
         _ => 0
     };
 
-    internal bool BothHands => Tier is SurfaceCrossingTier.LegOver or SurfaceCrossingTier.MuscleUp or SurfaceCrossingTier.DropRoll;
+    internal bool StowsProps => Tier is SurfaceCrossingTier.LegOver or SurfaceCrossingTier.MuscleUp or SurfaceCrossingTier.HandLanding;
 
     private readonly record struct Timing(float Approach, float Departure, float Seconds);
 
@@ -27,7 +27,7 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
         SurfaceCrossingTier.StepDown => new(.56f, .58f, .50f),
         SurfaceCrossingTier.HopDown => new(.69f, .91f, .78f),
         SurfaceCrossingTier.JumpDown => new(.73f, 1.13f, 1.00f),
-        _ => new(.76f, 2.20f, 1.46f)
+        _ => new(.76f, 1.35f, 1.46f)
     };
 
     internal float Seconds => Pace.Seconds;
@@ -42,7 +42,7 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
         >= -.38f => SurfaceCrossingTier.StepDown,
         >= -.80f => SurfaceCrossingTier.HopDown,
         >= -1.25f => SurfaceCrossingTier.JumpDown,
-        _ => SurfaceCrossingTier.DropRoll
+        _ => SurfaceCrossingTier.HandLanding
     };
 
     internal static SurfaceCrossing Plan(World world, SurfaceLip lip, Vector2 direction) {
@@ -70,7 +70,11 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
             int palms = (Handhold(world, side).HasValue ? 1 : 0) + (Handhold(world, -side).HasValue ? 1 : 0);
             if (palms < ClimbingHands) return false;
         }
-        // The support has to remain available past the lip, especially where a jump or roll needs room to land.
+        if (Tier == SurfaceCrossingTier.HandLanding) {
+            var side = (End - Start).Normalized().Orthogonal();
+            if (LandingPalm(world, side) == null && LandingPalm(world, -side) == null) return false;
+        }
+        // The support has to remain available past the lip, especially where a jump needs room to land.
         if (!Supports(world, Start, FromHeight) || !Supports(world, End, ToHeight)) return false;
         for (int i = 1; i < 8; i++)
             if (!world.CanStand(Start.Lerp(End, i / 8f))) return false;
@@ -84,6 +88,18 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
             if (!world.CanStand(point)) continue;
             float height = world.WalkingHeight(point);
             if (Mathf.Abs(height - ToHeight) < .045f) return new Vector3(point.X, height + .01f, point.Y);
+        }
+        return null;
+    }
+
+    /// <summary>Finds a palm plant on the lower landing surface, beside the path and clear of the ledge.</summary>
+    internal Vector3? LandingPalm(World world, Vector2 side) {
+        var beside = End - (End - Start).Normalized() * .18f;
+        for (float width = .34f; width > .17f; width -= .075f) {
+            var point = beside + side * width;
+            if (!world.CanStand(point)) continue;
+            float height = world.WalkingHeight(point);
+            if (Mathf.Abs(height - ToHeight) < .045f) return new Vector3(point.X, height + .012f, point.Y);
         }
         return null;
     }

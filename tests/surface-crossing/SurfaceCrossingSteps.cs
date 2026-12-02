@@ -9,13 +9,12 @@ internal static class SurfaceCrossingSteps {
     ];
     internal static readonly (float Height, SurfaceCrossingTier Tier)[] DescentHeights = [
         (.29f, SurfaceCrossingTier.StepDown), (.67f, SurfaceCrossingTier.HopDown), (1.01f, SurfaceCrossingTier.JumpDown),
-        (1.60f, SurfaceCrossingTier.DropRoll)
+        (1.60f, SurfaceCrossingTier.HandLanding)
     ];
 
     internal sealed class FlatSurface(Vector2 edge) : IWalkingSurface {
         internal Vector2 Edge => edge;
         internal float Height { get; set; }
-        internal float LowerProbeReach { get; set; } = 2.2f;
 
         internal Thing? Owner { get; set; }
 
@@ -23,7 +22,7 @@ internal static class SurfaceCrossingSteps {
 
         public float? HeightAt(Vector2 at, out bool nearby) {
             var offset = at - edge;
-            nearby = offset.X >= -LowerProbeReach && offset.X <= 6.2f && Mathf.Abs(offset.Y) <= 7.2f;
+            nearby = offset.X >= -2.2f && offset.X <= 6.2f && Mathf.Abs(offset.Y) <= 7.2f;
             return offset.X >= 0 && offset.X <= 4 && Mathf.Abs(offset.Y) <= 5 ? Height : null;
         }
     }
@@ -46,37 +45,62 @@ internal static class SurfaceCrossingSteps {
         return surface;
     }
 
-    /// <summary>Walks off a high ledge and lets go of the movement input at the start of the roll.</summary>
-    internal static (float Travel, float Runout, bool DrewPastProbe) RollOffPlatform(World world, FlatSurface surface) {
+    /// <summary>Walks off a high ledge, releases the keys, and reads contact from the posed boots, knee and palm.</summary>
+    internal static (int BracedFrames, float Runout) HandLandOffPlatform(World world, FlatSurface surface) {
         const float dt = 1 / 60f;
         var direction = Vector2.Left;
         world.Player = surface.Edge - direction * 1.45f;
         var feet = new SurfaceStep();
-        float yaw = ActorAnimation.Yaw(direction, 0), time = 0, travel = 0;
-        float? firstTurn = null;
-        bool rolling = false, reachedPastProbe = false, stayedDrawn = true;
-        for (int frame = 0; frame < 180; frame++) {
-            var was = world.Player;
-            world.MovePlayer(rolling ? Vector2.Zero : direction * world.PlayerSpeed * dt, dt);
-            time += ActorAnimation.Advance(ActorAction.Jog, dt, world.Player.DistanceTo(was));
-            var motion = world.Me.SurfaceCrossing;
-            feet.Stand(world, ActorAnimation.PoseAt(ActorAction.Jog, time, true), world.Player, yaw, dt, motion: motion);
-            if (motion.Crossing == null) {
-                if (rolling) break;
-                continue;
+        float yaw = ActorAnimation.Yaw(direction, 0), time = 0;
+        bool landing = false;
+        Vector3? planted = null;
+        int frames = 0, longest = 0;
+        var rig = new ActorRig(ActorSkin.Player);
+        try {
+            for (int frame = 0; frame < 180; frame++) {
+                var was = world.Player;
+                world.MovePlayer(landing ? Vector2.Zero : direction * world.PlayerSpeed * dt, dt);
+                time += ActorAnimation.Advance(ActorAction.Jog, dt, world.Player.DistanceTo(was));
+                var motion = world.Me.SurfaceCrossing;
+                var gait = ActorAnimation.PoseAt(ActorAction.Jog, time, true);
+                var pose = feet.Stand(world, gait, world.Player, yaw, dt, motion: motion);
+                if (motion.Crossing is not SurfaceCrossing crossing) {
+                    if (landing) break;
+                    continue;
+                }
+                Require(crossing.Tier == SurfaceCrossingTier.HandLanding, "the tall drop must use a hand landing");
+                if (landing) Require(!motion.MovingOn, "the committed landing must continue after the player releases the key");
+                landing = true;
+                var at = world.Player + feet.Offset;
+                var root = new Transform3D(new Basis(Vector3.Up, feet.Yaw), WorldView.To3(at, feet.Height));
+                rig.Root.Transform = root;
+                rig.Show(feet.Brace(pose, root, leftFree: true, rightFree: true), null, false);
+                feet.PlaceBoots(rig);
+                var contact = LoadedPalm(rig, root, surface.Edge);
+                if (contact == null) { planted = null; frames = 0; } else if (planted is not Vector3 previous || previous.DistanceTo(contact.Value) > .035f) {
+                    planted = contact; frames = 1;
+                } else longest = Mathf.Max(longest, ++frames);
             }
-            Require(motion.Crossing.Value.Tier == SurfaceCrossingTier.DropRoll, "the drop must start a shoulder roll");
-            rolling = true;
-            if (motion.Phase is >= .60f and <= .92f) {
-                float at = (world.Player + feet.Offset - surface.Edge).Dot(direction);
-                firstTurn ??= at;
-                travel = at - firstTurn.Value;
-            }
-            world.WalkingHeight(world.Player, out bool nearSteps);
-            if (!nearSteps) { reachedPastProbe = true; stayedDrawn &= feet.Crossing; }
-        }
-        Require(rolling && world.Me.SurfaceCrossing.Crossing == null, "the walker must finish the roll after letting go");
-        return (travel, (world.Player - surface.Edge).Dot(direction), reachedPastProbe && stayedDrawn);
+        } finally { rig.Root.Free(); }
+        Require(landing && world.Me.SurfaceCrossing.Crossing == null, "the walker must finish the hand landing after letting go");
+        return (longest, (world.Player - surface.Edge).Dot(direction));
+    }
+
+    private static Vector3? LoadedPalm(ActorRig rig, Transform3D root, Vector2 edge) {
+        var (leftHip, leftKnee, leftAnkle) = rig.LegJoints(true);
+        var (rightHip, rightKnee, rightAnkle) = rig.LegJoints(false);
+        // This fixture heads west toward level ground. The leading sole is in front of the lowered trailing knee.
+        bool leftLeads = (root * leftAnkle).X < (root * rightAnkle).X;
+        var knee = root * (leftLeads ? rightKnee : leftKnee);
+        var hip = root * (leftLeads ? rightHip : leftHip);
+        var (toe, heel) = rig.BootSole(leftLeads);
+        toe = root * toe; heel = root * heel;
+        float foot = (toe.X + heel.X) / 2;
+        if (knee.Y is < -.025f or > .24f || knee.X - foot < .12f || Mathf.Abs(toe.Y) > .045f ||
+            Mathf.Abs(heel.Y) > .045f || hip.Y >= .47f || foot >= edge.X) return null;
+        var palm = root * rig.HandPad(!leftLeads);
+        var elbow = root * rig.Elbow(!leftLeads);
+        return palm.X < edge.X && Mathf.Abs(palm.Y) < .045f && elbow.Y > palm.Y + .06f ? palm : null;
     }
 
     /// <summary>Walks over a raised or recessed edge at an angle, checking the shown support through the crossing.</summary>

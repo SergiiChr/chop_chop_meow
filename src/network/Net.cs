@@ -47,7 +47,7 @@ public partial class Net : Node {
     private const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 49;
+    private const int Protocol = 50;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     private const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -422,7 +422,8 @@ public partial class Net : Node {
             var me = World.Me;
             if (me.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
                 RpcId(ServerId, MethodName.CrossingWalked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
-                    me.Sprinting, me.Braking, me.CaveFloor ?? float.NaN, me.CaveYaw, appliedSequence, crossing.Start, crossing.End);
+                    me.Sprinting, me.Braking, me.CaveFloor ?? float.NaN, me.CaveYaw, appliedSequence,
+                    crossing.Start, crossing.End, me.SurfaceCrossing.MovingOn);
             else RpcId(ServerId, MethodName.Walked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
                 me.Sprinting, me.Braking, me.CaveFloor ?? float.NaN, me.CaveYaw, appliedSequence);
         }
@@ -447,8 +448,9 @@ public partial class Net : Node {
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
     private void CrossingWalked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, bool braking,
-            float caveFloor, float yaw, int seen, Vector2 crossingStart, Vector2 crossingEnd) =>
-        ReceiveWalk(order, at, warp, gathering, selected, sprinting, braking, caveFloor, yaw, seen, new CrossingRange(crossingStart, crossingEnd));
+            float caveFloor, float yaw, int seen, Vector2 crossingStart, Vector2 crossingEnd, bool movingOn) =>
+        ReceiveWalk(order, at, warp, gathering, selected, sprinting, braking, caveFloor, yaw, seen,
+            new CrossingRange(crossingStart, crossingEnd, movingOn));
 
     private void ReceiveWalk(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, bool braking,
             float caveFloor, float yaw, int seen, CrossingRange range) {

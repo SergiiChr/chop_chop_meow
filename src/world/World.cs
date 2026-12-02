@@ -921,11 +921,13 @@ public sealed partial class World {
         // Inside a cabin the player stays put until they step outside on purpose.
         ref var crossing = ref S.Actor.SurfaceCrossing;
         if (Occupied || S.Sheltered != 0) { crossing = default; return; }
-        if (delta == Vector2.Zero && crossing.Crossing == null) return;
+        if (delta == Vector2.Zero && crossing.Crossing == null) { crossing = default; return; }
         playerBusy = true;
         if (Caves.Underground) { crossing = default; Caves.Move(delta); } else if (crossing.Crossing != null || !Caves.Enter(Player + delta)) {
             float dt = seconds ?? delta.Length() / PlayerSpeed;
-            Player = crossing.Advance(this, Player, delta == Vector2.Zero ? Player : Slide(Player, delta), dt, destination);
+            bool pressingOn = delta != Vector2.Zero;
+            Player = crossing.Advance(this, Player, pressingOn ? Slide(Player, delta) : Player, dt, destination,
+                movingOn: crossing.Crossing != null ? pressingOn : null);
         }
         EagleEncounter.StopAtBoundary(this);
     }
@@ -2392,7 +2394,7 @@ public sealed partial class World {
         w.WorkState = WorkerWorkState.Idle;
         w.LunchHeading = 0;
         if (w.SurfaceCrossing.Crossing != null) {
-            w.Pos = w.SurfaceCrossing.Advance(this, w.Pos, w.Pos, dt);
+            w.Pos = w.SurfaceCrossing.Advance(this, w.Pos, w.Pos, dt, movingOn: w.SurfaceCrossing.MovingOn);
             return;
         }
         if (barrelHaul.FinishAction(w, dt)) return;
