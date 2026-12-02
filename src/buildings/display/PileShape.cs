@@ -8,12 +8,12 @@ namespace ChopChopMeow;
 public enum Lay { Neat, Rows, Loose, Mound }
 
 /// <summary>
-/// The boards and log frame under a pile, and how every good heaps up: the piece a heap is made of, taken from
+/// The raised boards under a pile, and how every good heaps up: the piece a heap is made of, taken from
 /// <see cref="ItemShape"/>, and where the pieces go on a pad of a given size.
 /// </summary>
 internal static class PileShape {
     private static ArrayMesh? yard, pileBase, farmFrame, stack;
-    public const float BoardTop = .045f;
+    public const float BoardTop = .18f;
     public static Mesh Yard => yard ??= BuildYard();
     public static Mesh Base => pileBase ??= BuildBase();
     public static Mesh FarmFrame => farmFrame ??= BuildFarmFrame();
@@ -182,22 +182,39 @@ internal static class PileShape {
 
     private static ArrayMesh BuildBase() {
         var s = Begin();
-        const float frameHalf = Construction.ZoneSize / 2;
-        AddFrame(s, frameHalf);
-        const float half = frameHalf - .055f, gap = .035f;
-        ReadOnlySpan<string> tints = ["a98156", "b28d60", "a78258", "bb9464", "af895b", "b38c5c", "a78257"];
-        float width = (2 * half + gap) / tints.Length - gap;
-        for (int i = 0; i < tints.Length; i++) {
-            float start = -half + i * (width + gap), end = start + width;
-            var a = new Vector3(-half, BoardTop, start); var b = new Vector3(half, BoardTop, start);
-            var c = new Vector3(half, BoardTop, end); var d = new Vector3(-half, BoardTop, end);
-            Quad(s, a, b, c, d, Vector3.Up, tints[i]);
-            // The ends fit into the log frame and the underside is hidden by the ground.
-            var down = Vector3.Down * BoardTop;
-            Quad(s, a, b, b + down, a + down, Vector3.Forward, "796145");
-            Quad(s, c, d, d + down, c + down, Vector3.Back, "796145");
+        const float gap = .05f, half = Construction.ZoneSize / 2 - .06f;
+        const float runnerTop = .029f, boardBottom = BoardTop - .038f;
+        ReadOnlySpan<(float Width, float Shift, string Tint)> boards = [
+            (.49f, 0, "c2a17a"), (.59f, -.028f, "cfb28d"), (.54f, .018f, "b99c77"),
+            (.49f, -.016f, "cbb18a"), (.55f, .024f, "bfa685"),
+        ];
+        float edge = -1.43f;
+        foreach (var (width, shift, tint) in boards) {
+            TimberBox(s, new(-half + shift, boardBottom, edge), new(half + shift, BoardTop, edge + width),
+                "ad8c66", tint, "9b7854");
+            edge += width + gap;
+        }
+
+        // Three blocks along each runner leave the sides open below the boards.
+        foreach (float x in new[] { -1.30f, 1.30f }) {
+            TimberBox(s, new(x - .18f, 0, -half), new(x + .18f, runnerTop, half), "8e7052", "ac8e6a");
+            foreach (float z in new[] { -1.25f, 0, 1.25f }) {
+                TimberBox(s, new(x - .145f, runnerTop, z - .165f), new(x + .145f, boardBottom, z + .165f),
+                    z == 0 ? "a48a68" : "b59570");
+            }
         }
         return s.Commit();
+    }
+
+    private static void TimberBox(SurfaceTool s, Vector3 min, Vector3 max, string sides, string? top = null, string? ends = null) {
+        var a = new Vector3(min.X, max.Y, min.Z); var b = new Vector3(max.X, max.Y, min.Z);
+        var c = new Vector3(max.X, max.Y, max.Z); var d = new Vector3(min.X, max.Y, max.Z);
+        var drop = Vector3.Down * (max.Y - min.Y);
+        if (top != null) Quad(s, a, b, c, d, Vector3.Up, top);
+        Quad(s, a, b, b + drop, a + drop, Vector3.Forward, sides);
+        Quad(s, b, c, c + drop, b + drop, Vector3.Right, ends ?? sides);
+        Quad(s, c, d, d + drop, c + drop, Vector3.Back, sides);
+        Quad(s, d, a, a + drop, d + drop, Vector3.Left, ends ?? sides);
     }
 
     private static ArrayMesh BuildFarmFrame() {

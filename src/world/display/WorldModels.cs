@@ -835,13 +835,13 @@ public static class WorldModels {
         return prop;
     }
 
-    /// <summary>A 3×3 yard with wooden boards inside a log frame and a heap of the good it holds.</summary>
+    /// <summary>A 3×3 yard with raised wooden boards and a heap of the good it holds.</summary>
     private static PileProp Pile() {
         var prop = new PileProp();
         var body = prop.Body;
         const float baseOffset = .01f;
         Add(body, PileShape.Base, PileShape.Timber, new Vector3(0, baseOffset, 0));
-        // The boards and log frame take 122 of a building's 2,500 triangles.
+        // The base and heap together stay under a building's 2,500 triangles.
         prop.Stock = new StockPile(body, new Vector3(0, baseOffset + PileShape.BoardTop, 0), new Vector2(2.4f, 2.4f), 2378);
         return prop;
     }

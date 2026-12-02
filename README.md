@@ -962,7 +962,7 @@ A pile of crates takes more crates of the same good.
 ### Piles
 
 A pile (8 wood) is a 3×3 yard for one resource, holding 14 stacks that show as a heap of the resource itself, bigger the more it holds.
-The heap rests on wooden boards inside a low log frame.
+The heap rests on raised wooden boards with open sides underneath.
 Its resource is set by its filter, which has one row and one item: what workers bring is also what they take.
 A new pile takes nothing from workers until its filter names a resource.
 Set the filter on an empty pile, or put a first resource in by hand and the filter is set to it.
