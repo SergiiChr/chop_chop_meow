@@ -45,7 +45,8 @@ public sealed class WolfSnap(World world) {
         float longHop = throat ? World.LeapRange - jawsAhead : LongestHop;
         float distance = Math.Clamp(toward.Length() - jawsAhead - NearSide, ShortestHop, longHop);
         var landing = wolf.Pos + Vector2.FromAngle(heading) * distance;
-        if (!world.WolfBodies.HasLandingRoom(wolf, landing, heading)) return false;
+        // A lunge never carries a wolf up or down a ledge: it jumps those first.
+        if (!world.WolfBodies.HasLandingRoom(wolf, landing, heading) || !world.WolfJumps.SameLevel(wolf.Pos, landing)) return false;
         wolf.Heading = heading;
         wolf.SnapTo = landing;
         if (throat) wolf.Leap = Windup + World.LeapSeconds;

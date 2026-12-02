@@ -7,7 +7,8 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
     float FromHeight, float ToHeight, SurfaceCrossingTier Tier) {
     internal const float ApproachReach = 1.08f;
     internal const string HandsFullText = "Can't climb with your hands full.";
-    private const float TallestClimb = 1.84f, DeepestDrop = 2.40f;
+    /// <summary>The highest ledge a person climbs, the deepest they drop and where the pull-up starts, which wolves share.</summary>
+    internal const float TallestClimb = 1.84f, DeepestDrop = 2.40f, MuscleUpFrom = 1.30f;
     private const float FromFace = .004f, FlatTolerance = .012f;
 
     internal float StartHeight { get; private init; }
@@ -51,7 +52,7 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
     }
 
     private static SurfaceCrossingTier TierFor(float rise) => rise switch {
-        > 1.30f => SurfaceCrossingTier.MuscleUp,
+        > MuscleUpFrom => SurfaceCrossingTier.MuscleUp,
         > .85f => SurfaceCrossingTier.LegOver,
         > .50f => SurfaceCrossingTier.HandStep,
         > .26f => SurfaceCrossingTier.PushStep,
@@ -149,6 +150,7 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
         var delta = to - from;
         var direction = delta.Normalized();
         if (!SurfaceLip.TryFind(world, from, direction, 0, delta.Length(), out var lip)) return true;
+        if (ledges == LedgeRule.Wolf) return WolfJumps.Fits(world, lip, direction);
         var plan = Plan(world, lip, direction);
         if (plan.Tier is SurfaceCrossingTier.StepUp or SurfaceCrossingTier.StepDown) return true;
         return !(ledges == LedgeRule.HandsFull && plan.NeedsHands) && plan.Reachable(world);

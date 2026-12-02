@@ -167,7 +167,7 @@ internal sealed class WalkSearch(World world) {
         return LedgeOpen(before, to);
     }
 
-    private bool LedgeOpen(Vector2 from, Vector2 to) => ledges == LedgeRule.Ignored || SurfaceCrossing.RouteOpen(world, from, to, ledges);
+    private bool LedgeOpen(Vector2 from, Vector2 to) => SurfaceCrossing.RouteOpen(world, from, to, ledges);
 
     private bool OpenFootprint(Obstacle obstacle, Vector2 from, Vector2 heading, float length) {
         float along = (obstacle.Center - from).Dot(heading);

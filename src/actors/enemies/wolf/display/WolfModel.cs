@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 /// <summary>What a wolf model shows; a change blends from the pose it had into the new one.</summary>
 public enum WolfMotion {
     Stand, Walk, Trot, Gallop, Brake, Leap, Feed, Pin, Recoil, Fall, Howl, Tug, Rear, Door, Brace, Snap, Threaten,
-    CounterAir, CounterSlide, CounterPivot
+    CounterAir, CounterSlide, CounterPivot, Jump
 }
 
 /// <summary>
@@ -91,6 +91,10 @@ public sealed class WolfModel {
     public float Settled;
     /// <summary>Seconds into its door check at a cabin the wolf is drawn at, which runs on between the world's updates.</summary>
     public float DoorCheckClock;
+    /// <summary>The height of the walkable surface at a point, such as a Pier's deck, where paws are set down; the ground when not given.</summary>
+    public Func<Vector2, float>? Ground;
+    /// <summary>Seconds into the jump the model shows, which runs on smoothly between the world's updates.</summary>
+    public float JumpClock;
     /// <summary>The position and turn of the door whose steps or floor the wolf stands on.</summary>
     public (Vector2 Door, float Rotation)? Steps;
     /// <summary>Seconds a wolf has fed at its spot at a fallen player, easing it there from where it stood.</summary>
@@ -949,6 +953,7 @@ public sealed class WolfModel {
         WolfMotion.CounterPivot => new(Planting.Held, .06f),
         WolfMotion.Leap or WolfMotion.Snap => new(Planting.Held, .08f),
         WolfMotion.Door => new(Planting.Set, .12f),
+        WolfMotion.Jump => new(Planting.Set, .08f),
         WolfMotion.Fall or WolfMotion.Tug or WolfMotion.Brake => new(Planting.Set),
         // The gaits.
         _ => new(Planting.Held),
@@ -1025,7 +1030,8 @@ public sealed class WolfModel {
             var placed = root * frame;
             var toes = placed * SoleOutline[ToePoint];
             // How high the paw is over the ground under it: the lake bed while wading in its shallows.
-            float ground = WorldView.StandsAt(new Vector2(toes.X, toes.Z)).Y, lowest = Lowest(placed) - ground;
+            var toesAt = new Vector2(toes.X, toes.Z);
+            float ground = Ground?.Invoke(toesAt) ?? WorldView.StandsAt(toesAt).Y, lowest = Lowest(placed) - ground;
             bool down = lowest < DownBy;
             // Where the paw bone goes, moved from where the pose has it.
             Vector3 shift;

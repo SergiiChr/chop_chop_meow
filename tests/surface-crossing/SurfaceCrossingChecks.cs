@@ -4,6 +4,7 @@ using Godot;
 using static Checks;
 using static SetupSteps;
 using static SurfaceCrossingSteps;
+using static WalkingSurfaceSteps;
 using static WorldSteps;
 
 public static class SurfaceCrossingChecks {

@@ -417,7 +417,7 @@ public sealed partial class World {
     private readonly GlassBlowing glassBlowing;
     public World(GameData data, bool generate = true) {
         Data = data;
-        Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this);
+        Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this);
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
         WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); Swings = new Swings(this);
         Caves = new Caves(this); CaveDens = new CaveDens(this);
@@ -511,6 +511,7 @@ public sealed partial class World {
     public DoorCheck DoorCheck { get; }
     /// <summary>How wolves at a player keep their distance from them and from each other.</summary>
     public WolfBodies WolfBodies { get; }
+    public WolfJumps WolfJumps { get; }
     /// <summary>Wolves coming out of their dens at dusk, patrolling, smelling players and going home before dawn.</summary>
     public WolfPatrols WolfPatrols { get; }
     /// <summary>Wolves hunting a player: howling, closing in, leaping, biting and pinning.</summary>
@@ -2379,7 +2380,7 @@ public sealed partial class World {
         if (walker.RouteTarget.DistanceTo(destination) > repath) { walker.Route.Clear(); walker.RouteTarget = destination; walker.RouteRetry = 0; }
         var next = walker.Pos.MoveToward(destination, direct);
         var worker = walker as Worker;
-        if (walker.Route.Count == 0 && CanStand(next)) {
+        if (walker.Route.Count == 0 && CanStand(next) && (worker != null || WolfJumps.WayOpen(walker.Pos, next))) {
             walker.Pos = worker == null ? next : worker.SurfaceCrossing.Advance(this, walker.Pos, next, walkingSeconds,
                 SurfaceCrossing.LedgesFor(worker.Bag), destination);
             if (worker == null || !worker.SurfaceCrossing.Blocked) return true;
@@ -2387,7 +2388,7 @@ public sealed partial class World {
         if (walker.Route.Count > 0 && !CanStand(walker.Route[0])) walker.Route.Clear();
         // A search covers the whole map when no way leads there, so a failed one waits a while before the next.
         if (walker.Route.Count == 0 && S.Time >= walker.RouteRetry) {
-            var ledges = worker == null ? LedgeRule.Ignored : SurfaceCrossing.LedgesFor(worker.Bag);
+            var ledges = worker == null ? LedgeRule.Wolf : SurfaceCrossing.LedgesFor(worker.Bag);
             if (walkSearch.Begin(walker.Pos, destination, walker.Route, exact, ledges) ==
                 WalkSearch.Result.Searching)
                 walkSearch.Continue(walker.Route, int.MaxValue);
@@ -2815,7 +2816,9 @@ public sealed partial class World {
             }
         }
         // Wolves still hunt and check doors during sleep. A test tick that only skips ahead leaves them where they are.
-        if (!Dusk) { S.Wolves.Clear(); S.DensOut = 0; S.DenHours = 0; S.Howled = false; } else if (!sleeping || Sleep.Recovering) WolfPatrols.TickDens(dt);
+        bool wolvesMove = Dusk && (!sleeping || Sleep.Recovering);
+        if (wolvesMove) WolfJumps.Begin(dt);
+        if (!Dusk) { S.Wolves.Clear(); S.DensOut = 0; S.DenHours = 0; S.Howled = false; } else if (wolvesMove) WolfPatrols.TickDens(dt);
         acting.Clear(); acting.AddRange(S.Players);
         foreach (var p in acting)
             using (ActAs(p)) {
@@ -2835,6 +2838,7 @@ public sealed partial class World {
                 p.Still = playerBusy ? 0 : p.Still + dt;
                 playerBusy = false;
             }
+        if (wolvesMove) WolfJumps.Finish();
         everyone = false;
         if (!Sleep.Recovering) Look();
     }
@@ -3100,7 +3104,7 @@ public sealed partial class World {
         loaded.Actor = loaded.Absent.GetValueOrDefault("") ?? loaded.Absent.Values.First();
         RebuildAllStacks(loaded);
         if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !Enum.IsDefined(t.MineStage) || !Piers.Valid(t) || !Enum.IsDefined(t.FarmStage) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
-        if (loaded.Wolves.Any(w => w == null || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w)))
+        if (loaded.Wolves.Any(w => w == null || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");
         if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.

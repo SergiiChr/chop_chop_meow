@@ -18,8 +18,8 @@ public partial class Game {
         var edge = Terrain.Spawn + new Vector2(9, 14);
         var direction = PlayerControl.KeyDirection(0, 1);
         var start = edge - direction * 1.45f;
-        var serverPlatform = new SurfaceCrossingSteps.FlatSurface(edge) { Height = 1.08f };
-        var clientPlatform = new SurfaceCrossingSteps.FlatSurface(edge) { Height = 1.08f };
+        var serverPlatform = new WalkingSurfaceSteps.FlatSurface(edge) { Height = 1.08f };
+        var clientPlatform = new WalkingSurfaceSteps.FlatSurface(edge) { Height = 1.08f };
         int slot = world.ActiveHotbar;
         string previous = world.HotbarItem(8);
         int count = Hosted.Carried(tool) + 1;
@@ -62,7 +62,7 @@ public partial class Game {
         var edge = Terrain.Spawn + new Vector2(9, 14);
         var direction = PlayerControl.KeyDirection(0, 1);
         var start = edge - direction * 1.40f;
-        var platform = new SurfaceCrossingSteps.FlatSurface(edge) { Height = .67f };
+        var platform = new WalkingSurfaceSteps.FlatSurface(edge) { Height = .67f };
         int slot = world.ActiveHotbar;
         string previous = world.HotbarItem(8);
         bool lit = Hosted.TorchLit;
@@ -116,8 +116,8 @@ public partial class Game {
         var edge = Terrain.Spawn + new Vector2(9, 14);
         var direction = PlayerControl.KeyDirection(0, -1);
         var start = edge - direction * 1.45f;
-        var serverPlatform = new SurfaceCrossingSteps.FlatSurface(edge) { Height = 1.60f };
-        var clientPlatform = new SurfaceCrossingSteps.FlatSurface(edge) { Height = 1.60f };
+        var serverPlatform = new WalkingSurfaceSteps.FlatSurface(edge) { Height = 1.60f };
+        var clientPlatform = new WalkingSurfaceSteps.FlatSurface(edge) { Height = 1.60f };
         Hosted.WalkingSurfaces.Add(serverPlatform);
         world.WalkingSurfaces.Add(clientPlatform);
         try {

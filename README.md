@@ -77,7 +77,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --neighbor` | Show a second player working at the bench |
 | `--showcase --brickwork` | Cut stone bricks beside a brick pile. Add `--panel` for both bench output slots or `--brickwork-worker` for a worker cutting. |
 | `--showcase --pier open` | Show the finished Pier with three boats. Use `dock` to start beside one boat, `marked`, `delivering` or `supplied` for Pier construction, `keel`, `planking` or `launch` to watch the hull take shape, and `row`, `reverse`, `turn` or `passenger` to see the crew afloat. Add `--pier-low-tide` to expose the footings. |
-| `--showcase --surface-crossing 0.67` | Cross a ledge of the given height in metres. Use a negative height to go down, `--surface-angle 30` to cross it diagonally, `--surface-stop` to let go on commitment, or `--surface-manual` to control the walker. |
+| `--showcase --surface-crossing 0.67` | Cross a ledge of the given height in metres. Use a negative height to go down, `--surface-angle 30` to cross it diagonally, `--surface-stop` to let go on commitment, or `--surface-manual` to control the walker. Add `--surface-wolf` for a wolf at dusk hunting the player on the far side. |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |
 | `--showcase --hide-ui` | Hide the interface, leaving only the world in a screenshot |
 | `--showcase --steel-vessels` | Show a cabin's ladder and roof barrel, standing and stacked barrels, and vessels on the tool rack, with `--zoom`, `--camera-turn` and `--camera-pitch` for a closer look |
@@ -1409,6 +1409,10 @@ Let go of the movement keys to rise to standing, or keep moving to push straight
 Once you start crossing, you finish the move even if you let go of the movement keys.
 With a barrel in your arms, you can still step and push up or step, hop and jump down, but you stop at any ledge that
 needs a hand, and the game says "Can't climb with your hands full." Workers carrying a barrel walk round by a lower way.
+
+Wolves jump up anything you can climb, kicking off the wall once on the tallest ledges, and leap down anything you can
+drop. A wolf goes round a taller ledge. If you stand on top of one it cannot get up, it tries once, falls back and
+leaves you alone for a while.
 
 ## Pier
 

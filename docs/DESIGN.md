@@ -344,6 +344,7 @@ Rendering and sound:
 | `src/actors/enemies/wolf/display/WolfCounterPoses.cs` | Poses the wolf's sideways hop, sliding paws and forepaw landing |
 | `src/actors/display/Turning.cs` | How an actor's head, then body, turn toward where it heads, with inertia |
 | `src/surface_crossing/WalkingSurfaces.cs`, `src/surface_crossing/model/IWalkingSurface.cs` | Combines the walking heights provided by world objects with walkable tops or floors |
+| `src/actors/enemies/wolf/WolfJumps.cs`, `src/actors/enemies/wolf/model/WolfJump.cs`, `src/actors/enemies/wolf/model/WolfJumpKind.cs`, `src/actors/enemies/wolf/display/WolfJumpPoses.cs` | Wolves jumping up and leaping down ledges, the jump saved with the wolf, and its poses |
 | `src/actors/display/SurfaceStep.cs` | Samples the walkable height under each boot on slopes, steps and stairs |
 | `src/surface_crossing/display/SurfaceCrossingPose.cs` | Times the weight shifts and places hands and boots across a ledge |
 | `src/actors/display/ActorState.cs` | How a player or worker is drawn: where, facing which way, doing what, and at which doorway stage |
@@ -589,7 +590,16 @@ Continuous slopes and grouped stair treads stay in the normal walking gait.
 When a slope meets a lip, the pose uses the slope for the approach, exit and boot contacts.
 `SurfaceCrossing` chooses a move from the signed height change and checks for room to carry it out.
 `CrossingMotion` advances the player or worker from approach to exit, including when movement input ends during the crossing.
-Workers use the same crossings on their routes. Wolves use the shared walkable ground without the human reach limits.
+Workers use the same crossings on their routes.
+Wolves find ledges with the same `SurfaceLip` and get over them their own way (`WolfJumps`): up to
+`SurfaceCrossing.TallestClimb`, the tallest climb of a person, with one kick of the hind paws off the wall above
+`SurfaceCrossing.MuscleUpFrom`, and down to `SurfaceCrossing.DeepestDrop`.
+A wolf's route search (`LedgeRule.Wolf`) and its patrol leave out taller or deeper ledges, and a lunge never crosses one.
+A wolf hunting a player who stands out of its reach on top, with no way round, tries once, falls back and goes back to
+patrolling, leaving that player alone until it is out of smell range.
+The jump (`WolfJump`) is saved and sent with the wolf, so every machine draws the same one, and `WolfJumpPoses` pins
+its paws to the ground, the face and the top while the body passes over them.
+Wolves stand on any walkable surface, such as the Pier's deck.
 A player or worker hugging a barrel cannot make a crossing that puts a hand down: the hand step, leg over, muscle-up
 and hand-braced landing.
 The player stops at the edge and is told `SurfaceCrossing.HandsFullText` once, and a worker's route search leaves those

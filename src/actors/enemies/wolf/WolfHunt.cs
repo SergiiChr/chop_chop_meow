@@ -109,7 +109,7 @@ public sealed class WolfHunt(World world) {
             float closest = World.LeapRange * World.LeapRange;
             foreach (var wolf in hunters) {
                 float distance = wolf.Pos.DistanceSquaredTo(mark);
-                if (distance >= closest || WolfSnap.Active(wolf) || wolf.Attack > 0 || wolf.Follow == FollowStage.Routed ||
+                if (distance >= closest || wolf.Jump != null || WolfSnap.Active(wolf) || wolf.Attack > 0 || wolf.Follow == FollowStage.Routed ||
                     HoldOf(wolf, packHold) is var hold && (hold is LightHold.CirclesFire or LightHold.HeldByTorch
                         || hold == LightHold.None && world.Protected(wolf.Pos)) ||
                     wolf.Howl > 0 || wolf.HowlIn > 0 || wolf.Flee > 0 || wolf.Stagger > 0 ||
@@ -122,6 +122,7 @@ public sealed class WolfHunt(World world) {
         // A chase always outpaces a walk but not a sprint.
         float speed = world.Data.WolfTrot, chase = RunSpeed;
         foreach (var wolf in hunters) {
+            if (wolf.Jump != null) continue;
             var from = wolf.Pos;
             wolf.Attack = Math.Max(0, wolf.Attack - dt);
             var hold = HoldOf(wolf, packHold);
@@ -213,7 +214,7 @@ public sealed class WolfHunt(World world) {
         } else if (!wolf.Aggressive && !wolf.Galloping
             && wolf.Pos.DistanceTo(world.Player) > world.Data.WolfSightRange) {
             // Out of the light a wolf closes in unseen, then sprints once it is near enough to see the player.
-            world.Travel(wolf, world.Player, dt * speed, dt * speed, RouteSlack);
+            Pursue(wolf, world.Player, dt * speed, dt * speed);
         } else {
             if (!wolf.Sprinted) { wolf.Sprinted = true; world.Play("wolf_growl_distance", wolf.Pos); }
             wolf.Galloping = true;
@@ -239,7 +240,12 @@ public sealed class WolfHunt(World world) {
                 wolf.Pos = world.Slide(from, retreat.Rotated(turn));
                 if (wolf.Pos == from) wolf.Pos = world.Slide(from, retreat.Rotated(-turn));
             }
-        } else world.Travel(wolf, at, direct, step, RouteSlack);
+        } else Pursue(wolf, at, direct, step);
+    }
+
+    /// <summary>Takes a wolf toward its player round what is in its way, or straight at them when it finds no way.</summary>
+    private void Pursue(Wolf wolf, Vector2 at, float direct, float step) {
+        if (!world.Travel(wolf, at, direct, step, RouteSlack)) world.WolfJumps.Approach(wolf, at, step);
     }
 
     /// <summary>A wolf closing in growls once as it comes near.</summary>

@@ -63,8 +63,8 @@ public partial class Game {
     private async Task CheckTheHostSeesTheGuestsLandingIntent(PlayerState guest) {
         await Signaled("guest-ready-for-hand-landing");
         var home = guest.Pos;
-        var serverPlatform = new SurfaceCrossingSteps.FlatSurface(NetworkLandingEdge) { Height = 1.60f };
-        var observerPlatform = new SurfaceCrossingSteps.FlatSurface(NetworkLandingEdge) { Height = 1.60f };
+        var serverPlatform = new WalkingSurfaceSteps.FlatSurface(NetworkLandingEdge) { Height = 1.60f };
+        var observerPlatform = new WalkingSurfaceSteps.FlatSurface(NetworkLandingEdge) { Height = 1.60f };
         Hosted.WalkingSurfaces.Add(serverPlatform);
         world.WalkingSurfaces.Add(observerPlatform);
         try {
@@ -90,7 +90,7 @@ public partial class Game {
     }
 
     private async Task CheckTheGuestChangesLandingIntent() {
-        var platform = new SurfaceCrossingSteps.FlatSurface(NetworkLandingEdge) { Height = 1.60f };
+        var platform = new WalkingSurfaceSteps.FlatSurface(NetworkLandingEdge) { Height = 1.60f };
         world.WalkingSurfaces.Add(platform);
         try {
             Signal("guest-ready-for-hand-landing");

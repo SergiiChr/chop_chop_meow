@@ -2100,11 +2100,14 @@ public partial class WorldView : Node3D {
         }
     }
 
+    /// <summary>The walkable height under a wolf's paw, made once and shared by every wolf's model.</summary>
+    private Func<Vector2, float>? walkingGround;
+
     private void SyncWolves(float dt) {
         feeding.Remember(World.Wolves);
         foreach (var wolf in World.Wolves) {
             if (!wolves.TryGetValue(wolf, out var model)) {
-                model = new WolfModel { Last = wolf.Pos, Yaw = ActorAnimation.Yaw(Hunted(wolf) - wolf.Pos, 0) };
+                model = new WolfModel { Last = wolf.Pos, Yaw = ActorAnimation.Yaw(Hunted(wolf) - wolf.Pos, 0), Ground = walkingGround ??= p => World.WalkingHeight(p) };
                 scene.AddChild(model.Root); wolves[wolf] = model;
             }
             var hunted = Hunted(wolf);
@@ -2117,6 +2120,8 @@ public partial class WorldView : Node3D {
             if (wolf.Tugging && tugs.ShowTugging(wolf, model, Elapsed, dt)) continue;
             if (wolf.Side != 0 && tugs.ShowHolding(wolf, model, RigOf(wolf.Target), Elapsed, dt)) continue;
             model.Steps = null;
+            if (wolf.Jump is WolfJump jump) { ShowWolfJump(model, jump, dt); continue; }
+            model.JumpClock = 0;
             if (WolfCounter.Active(wolf)) { ShowWolfCounter(wolf, model, hunted, moved, dt); continue; }
             model.CounterStage = WolfCounterStage.None; model.CounterHitIn = 0;
             if (wolf.Pinning && wolf.LungeFrom != Vector2.Zero && tugs.ShowLunging(wolf, model, Elapsed, dt)) continue;
@@ -2222,7 +2227,7 @@ public partial class WorldView : Node3D {
             else if (wolf.Follow == FollowStage.Braced) model.Brace(Elapsed + wolf.Id % 7, dt);
             else model.Stand(Elapsed + wolf.Id % 7, dt, wary);
             var stands = wolf.Pos + model.KnockBack + model.Drift;
-            var place = StandsAt(stands, rise);
+            var place = To3(stands, World.WalkingHeight(stands) + rise);
             if (wolf.Pinning) place = AtTheThroat(model, hunted);
             else model.Toward = Vector2.Zero;
             if (wolf.Feeding && !wolf.Pinning && Fallen(wolf) is var (lying, lyingRig)) place = feeding.Place(wolf, model, lying, lyingRig, dt);
@@ -2233,6 +2238,25 @@ public partial class WorldView : Node3D {
         }
         foreach (var (wolf, model) in wolves)
             if (!World.Wolves.Contains(wolf)) { model.Root.QueueFree(); wolves.Remove(wolf); }
+    }
+
+    /// <summary>
+    /// Shows a wolf jumping a ledge on its own clock, kept within a tenth of a second of the world's so it moves smoothly
+    /// between updates.
+    /// </summary>
+    private void ShowWolfJump(WolfModel model, WolfJump jump, float dt) {
+        float seconds = jump.Timing.Seconds;
+        model.JumpClock = Math.Abs(model.JumpClock - jump.Time) > .1f ? jump.Time : Math.Min(seconds, model.JumpClock + dt);
+        float t = model.JumpClock / seconds;
+        var at = jump.At(t);
+        model.KnockBack = model.Drift = Vector2.Zero;
+        model.Struck = false; model.Recoiling = 0;
+        model.Root.Visible = DrawsAt(at);
+        model.Root.Position = To3(at, jump.HeightAt(t));
+        model.Yaw = ActorAnimation.Yaw(jump.Forward, model.Yaw);
+        model.Turning.Hold(model.Yaw); model.Glance = 0;
+        model.Root.Rotation = new Vector3(0, model.Yaw, 0);
+        WolfJumpPoses.Show(model, jump, t, dt);
     }
 
     /// <summary>Shows the two hops and puts the dust at the paws that touch or slide.</summary>
@@ -2246,7 +2270,7 @@ public partial class WorldView : Node3D {
         model.KnockBack = model.Drift = Vector2.Zero;
         model.Struck = false; model.Recoiling = model.Recover = 0; model.Stagger = wolf.Stagger;
         model.Root.Visible = DrawsAt(wolf.Pos);
-        model.Root.Position = StandsAt(wolf.Pos, WolfCounter.Height(wolf));
+        model.Root.Position = To3(wolf.Pos, World.WalkingHeight(wolf.Pos) + WolfCounter.Height(wolf));
         model.Yaw = ActorAnimation.Yaw(Vector2.FromAngle(wolf.Heading), model.Yaw);
         model.Turning.Hold(model.Yaw); model.Glance = 0;
         model.Root.Rotation = new Vector3(0, model.Yaw, 0);
