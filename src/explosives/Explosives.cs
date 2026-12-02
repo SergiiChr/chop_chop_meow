@@ -104,8 +104,12 @@ public sealed class Explosives(World world) {
         world.S.Things.Remove(charge);
         var blast = new Blast { Id = world.S.NextId++, X = charge.X, Y = charge.Y, CaveFloor = charge.CaveFloor, Time = world.Time };
         reached.Clear();
-        foreach (var thing in world.S.Things)
-            if (Reaches(charge, thing.Pos, thing.CaveFloor, Construction.IsZone(thing.Kind) ? World.Footprint(thing.Kind) * Mathf.Sqrt2 : World.Footprint(thing.Kind))) reached.Add(thing);
+        foreach (var thing in world.S.Things) {
+            // A Pier is reached anywhere along its deck, a yard to its corners and anything else to its edge.
+            bool inReach = thing.Kind == ThingKind.Pier ? charge.CaveFloor == null && PierSite.DistanceTo(thing, charge.Pos) <= BlastRadius
+                : Reaches(charge, thing.Pos, thing.CaveFloor, Construction.IsZone(thing.Kind) ? World.Footprint(thing.Kind) * Mathf.Sqrt2 : World.Footprint(thing.Kind));
+            if (inReach) reached.Add(thing);
+        }
         BlastPeople(charge, blast);
         BlastThings(charge);
         blast.Rock = world.Pass.Blast(charge.Pos, charge.CaveFloor);
@@ -115,6 +119,13 @@ public sealed class Explosives(World world) {
     }
 
     private void BlastPeople(Thing charge, Blast blast) {
+        // Wolves first: a player's death sends away the wolves that were after them, torn apart or not.
+        var wolves = world.S.Wolves;
+        for (int i = wolves.Count - 1; i >= 0; i--) {
+            if (!Reaches(charge, wolves[i].Pos, null)) continue;
+            AddWolf(blast, wolves[i].Pos);
+            wolves.RemoveAt(i);
+        }
         var players = world.S.Players;
         for (int i = players.Count - 1; i >= 0; i--) {
             var player = players[i];
@@ -135,12 +146,6 @@ public sealed class Explosives(World world) {
             if (worker.Away > 0 || worker.Commute != 0 || !OnPier(worker.Pos, -worker.Id) && !Reaches(charge, worker.Pos, null)) continue;
             blast.Victims.Add(new BlastVictim { Kind = BlastVictimKind.Worker, X = worker.Pos.X, Y = worker.Pos.Y });
             world.Lose(worker);
-        }
-        var wolves = world.S.Wolves;
-        for (int i = wolves.Count - 1; i >= 0; i--) {
-            if (!Reaches(charge, wolves[i].Pos, null)) continue;
-            AddWolf(blast, wolves[i].Pos);
-            wolves.RemoveAt(i);
         }
     }
 
@@ -177,8 +182,7 @@ public sealed class Explosives(World world) {
                 case ThingKind.CaveDiary or ThingKind.CaveAshes or ThingKind.LostPickaxe or ThingKind.LostTorch:
                     break;
                 case ThingKind.Tree:
-                    if (TreePlanting.IsYoung(thing)) world.S.Things.Remove(thing);
-                    else world.Fell(thing, charge.Pos);
+                    if (TreePlanting.IsYoung(thing)) { world.LeafSpots.TreeFelled(thing); world.S.Things.Remove(thing); } else world.Fell(thing, charge.Pos);
                     break;
                 case ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter:
                     Shatter(thing);

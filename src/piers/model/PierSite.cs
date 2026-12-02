@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace ChopChopMeow;
@@ -11,6 +12,14 @@ public static class PierSite {
     internal static readonly Rect2 MainDeck = new(-4.4f, -1.4f, 5.6f, 6.24f), WestApron = new(-4.4f, 4.84f, 1.12f, .36f),
         Finger = new(-1.68f, 4.84f, 2.88f, 4.16f);
     public static readonly Vector2 Shed = new(-2.5f, 3);
+
+    /// <summary>Metres from a spot to the nearest of the Pier's deck and its finger out to sea, or zero on them.</summary>
+    internal static float DistanceTo(Thing pier, Vector2 at) {
+        var local = (at - pier.Pos).Rotated(-pier.Rotation);
+        return Math.Min(Outside(MainDeck, local), Outside(Finger, local));
+
+        static float Outside(Rect2 deck, Vector2 point) => point.DistanceTo(point.Clamp(deck.Position, deck.End));
+    }
     public static Vector2 Snap(Vector2 at) {
         float across = Terrain.Across(at);
         return Terrain.Point(Terrain.Waterline(across) - Terrain.LowTideShift, across);

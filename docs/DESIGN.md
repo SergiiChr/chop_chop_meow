@@ -262,8 +262,8 @@ UI and input:
 | `src/world/environments/pass/model/PassTerrain.cs` | The trail over the hills, cut into the valley's and the Badlands' ground at the same height |
 | `src/world/environments/pass/MountainPass.cs` | The rock sections that close the trail and the blasts that bring them down |
 | `src/world/environments/pass/display/PassRockShape.cs`, `src/world/environments/pass/display/PassView.cs` | The standing rock sections as drawn |
-| `src/saltpeter/model/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits laid along the cave's passages, their drawn size and their meshes |
-| `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs` | Explosive charges: putting down, picking up, the fuse, and what a blast kills, destroys and breaks |
+| `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits laid along the cave's passages, their drawn size and their meshes |
+| `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs` | Explosive charges: putting down, picking up, the fuse, and what a blast kills, destroys and breaks |
 | `src/explosives/display/ChargeProp.cs`, `src/explosives/display/ChargeShape.cs`, `src/explosives/display/ChargePanel.cs` | A charge on the ground with the spark on its fuse, and its panel |
 | `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, and the torn body parts and blood |
 | `src/world/environments/caves/CaveBlockage.cs`, `src/world/environments/caves/display/CaveBlockageProp.cs` | The far exit's stone deposit and its falling rocks |
