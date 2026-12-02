@@ -822,6 +822,7 @@ public partial class Game {
             await RunPauseMenuUIChecks();
             await RunGoalUIChecks(freshGame: true);
             await RunFirstPersonUIChecks(inGame: true);
+            await RunOverheadCameraUIChecks();
             await TestClean(CheckWasdJogsAndShiftSprintsUnlessTooThirsty);
             await TestClean(CheckMessagesStackFadeAndKeepClearOfHud);
             await RunPanelUIChecks();

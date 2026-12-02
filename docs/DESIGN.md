@@ -511,7 +511,11 @@ Meshes and materials are cached by parameters, so repeated objects share resourc
 `WorldModels.Warm` builds one model of every kind in each of its looks while the world loads, and `WorldView` draws them behind the ground for its first frames, so a building, crate, carcass or wolf that first appears mid-game builds no mesh, material, shader or pipeline; the three trade carts are built then too and reused for every trip.
 One tile is one world unit and an adult is about 1.65 units tall.
 The default camera is orthographic with a 30° pitch, giving a 2:1 isometric footprint.
-It keeps the player in the middle of the screen, a little below it, and stays put when a side panel opens, so a double click lands on the building the first click picked.
+It keeps the player a little below the middle of the screen, and stays put when a side panel opens,
+so a double click lands on the building the first click picked.
+The bracket keys rotate the overhead camera in quarter turns without changing its pitch or zoom.
+The movement keys turn with the view, so W and the up arrow still move the player up the screen.
+In a turned view, foreground mountains are cut away where they hide the valley floor, but still cast their shadows.
 The first-person preview switches the same camera to a perspective at eye level.
 `FirstPersonCamera` turns the camera from mouse motion and rotates walking directions to match.
 `WorldView` casts the same picking rays from the eye, and shows the sky, distant terrain and live objects without fog.
@@ -2342,9 +2346,7 @@ The hole starts just behind the face all along it (`cave_face`, square to the fa
 In front of it the ground is let down to the valley's level in a narrow worn way (`ValleyCaves.MouthWay`), so the
 ground runs level into the hole, and the cave's floor lies just under it across the first metre in.
 Daylight reaches the cave floor and walls just inside the valley entrance, including when seen from outside.
-An unlit black box behind the cave rock (`WorldView.BuildCaveMouthDark`) hides distant ground and sky seen through gaps.
-The valley's camera never turns and draws in parallel lines, so the mouth is seen from one way only: only from that
-way is it free of gaps.
+An unlit black box behind the cave rock hides distant ground and sky seen through gaps.
 The rock's shader (`cave_rock.gdshader`) lays the cave rock scan on each face along the axis it faces most.
 A faint strip of smoother rock catches the light near forks, bends and passage ends.
 It fades along straight stretches, including where the ceiling changes height.

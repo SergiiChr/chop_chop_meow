@@ -216,6 +216,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Space otherwise | Swing an axe or fist along the held movement keys, the last direction you walked, or where you look in first person |
 | F5 / F9 | Quick save / load to the current slot; until a slot is chosen they open the save or load screen |
 | Escape | Cancel placement, assignment or the walk to a cabin, close a day open in the Diary, close a panel, or open the pause menu with the Goal Log, save, load, options, Controls, new game and quit |
+| `[` / `]` | Rotate the overhead camera 90° in either direction |
 | Mouse wheel | Zoom in the overhead view |
 | LMB on an item slot | Pick up the entire stack or put down the held stack |
 | Alt-click an item slot or recipe card | Open the Recipe map at that item without moving, using or crafting it |
@@ -1170,8 +1171,8 @@ A wall between you and the camera is left out of view down to a low rim along th
 Where your passage runs under another, the one above is left out of view round you.
 Bent over, you carry a lantern out in front of you at the height of your chest.
 
-Underground the camera stays as it is outside, the keys move you as they do there, and the mouse wheel zooms as it does outside.
-You keep the zoom you walked in with.
+You keep the overhead camera angle and zoom you walked in with.
+The bracket keys, movement keys and mouse wheel work the same underground as outside.
 The Layer button shows the caves on the underground layer.
 
 The options have "Cave minimap (debug)", for work on the caves, off at first.

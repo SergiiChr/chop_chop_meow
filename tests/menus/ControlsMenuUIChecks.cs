@@ -17,7 +17,8 @@ public partial class Game {
         Require(HasLabel(startMenu.Screen, "CONTROLS"), "The main menu must open the Controls screen.");
         var controlsList = startMenu.Screen.GetChildren().OfType<ControlsList>().Single();
         foreach (string shortcut in new[] {
-            "Sprint.", "Mouse wheel", "Select a resource, building, container, or worker", "Pick up loose resources",
+            "Sprint.", "Mouse wheel", "[ / ]", "Rotate the overhead camera 90°",
+            "Select a resource, building, container, or worker", "Pick up loose resources",
             "Pump a selected water pump or reinforced furnace", "Select a hotbar slot", "C / V", "R / T", "Crew.", "Layer",
             "LMB on item slot", "RMB on item slot", "Drag a panel", "queue 5 crafting batches", "queue 10 crafting batches"
         }) Require(HasLabel(controlsList, shortcut), $"Controls should explain {shortcut}.");
