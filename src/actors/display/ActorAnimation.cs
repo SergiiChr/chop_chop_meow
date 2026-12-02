@@ -422,7 +422,7 @@ public static class ActorAnimation {
     /// A pose with the left fist on the handle of what the right fist holds, just past the right fist.
     /// A handle out of the left arm's reach gets the arm stretched toward it.
     /// </summary>
-    private static Pose TwoHanded(Pose pose) {
+    internal static Pose TwoHanded(Pose pose) {
         var (raise, outward, elbow) = ArmReach.ArmTo(ArmReach.PastFist(pose, false, SecondGrip), left: true);
         return pose with { RaiseL = raise, OutL = outward, ElbowL = elbow };
     }

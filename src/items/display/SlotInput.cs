@@ -11,6 +11,12 @@ namespace ChopChopMeow;
 public sealed class SlotInput(HeldCursor cursor) {
     /// <summary>How soon a second press must follow the first to make a double click.</summary>
     public const ulong DoubleClickMs = 200;
+    public const ulong UseDoubleClickMs = 400;
+    public ulong IntervalMs { get; private set; } = DoubleClickMs;
+
+    /// <summary>Give eating, drinking and using a torch time for the second click before picking up or selecting the stack.</summary>
+    public void SetItem(GameData data, string id) =>
+        IntervalMs = id == World.TorchItem || data.IsConsumable(id) || Water.IsBottle(id) ? UseDoubleClickMs : DoubleClickMs;
 
     /// <summary>The slot whose stack a click picks up, or null when there is nothing to pick up.</summary>
     public Func<(Inventory Box, int Slot)?>? Pick { get; init; }
@@ -20,7 +26,7 @@ public sealed class SlotInput(HeldCursor cursor) {
     public Action<HeldCursor, int>? Put { get; init; }
     /// <summary>A Ctrl- or Shift-click with nothing held.</summary>
     public Action? Batch { get; init; }
-    /// <summary>A double click with nothing held; with one set, a single click waits <see cref="DoubleClickMs"/> to tell the two apart.</summary>
+    /// <summary>A double click with nothing held; with one set, a single click waits <see cref="IntervalMs"/> to tell the two apart.</summary>
     public Action? Use { get; init; }
     /// <summary>A left click with nothing held on a slot that has nothing to pick up.</summary>
     public Action? Click { get; init; }
@@ -33,7 +39,7 @@ public sealed class SlotInput(HeldCursor cursor) {
     // Set when a second press comes within the double click's time, for its release to use the item.
     private bool doubled;
 
-    /// <summary>A button goes down on the slot; <paramref name="second"/> tells that it follows another press within <see cref="DoubleClickMs"/>.</summary>
+    /// <summary>A button goes down on the slot; <paramref name="second"/> tells that it follows another press within the double-click interval.</summary>
     public void Press(bool second) {
         if (second && waiting != null) { waiting = null; doubled = true; }
     }
@@ -47,7 +53,7 @@ public sealed class SlotInput(HeldCursor cursor) {
             if (Use == null) { Single(false); return; }
             // A click still waiting for a second press has had its time, as this one came too late to make a double click.
             if (waiting != null) { waiting = null; Single(false); }
-            var timer = waiting = cell.GetTree().CreateTimer(DoubleClickMs / 1000.0);
+            var timer = waiting = cell.GetTree().CreateTimer(IntervalMs / 1000.0, ignoreTimeScale: true);
             timer.Timeout += () => { if (waiting == timer && GodotObject.IsInstanceValid(cell) && cell.IsInsideTree()) { waiting = null; Single(false); } };
         } else if (button == MouseButton.Right) {
             if (!cursor.Empty) PutDown(cell, 1);

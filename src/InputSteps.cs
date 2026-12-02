@@ -97,7 +97,7 @@ public partial class Game {
 
     private async Task Click(Control control, bool alt = false) {
         var at = await At(control);
-        await Apart(at);
+        await Apart(at, control);
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, AltPressed = alt, ButtonMask = MouseButtonMask.Left, Position = at, GlobalPosition = at, Pressed = true });
         await Frames();
         Handled(at);
@@ -106,8 +106,9 @@ public partial class Game {
     }
 
     /// <summary>Waits until a press at a window point is a click of its own, not the second half of a double click with the press before it there.</summary>
-    private async Task Apart(Vector2 at) {
-        if (lastClicked == at) while (Time.GetTicksMsec() - lastClickAt <= SlotInput.DoubleClickMs) await Frames(1);
+    private async Task Apart(Vector2 at, Control control) {
+        ulong interval = (control as ItemSlot)?.Controls?.IntervalMs ?? SlotInput.DoubleClickMs;
+        if (lastClicked == at) while (Time.GetTicksMsec() - lastClickAt <= interval) await Frames(1);
     }
 
     /// <summary>Notes a press at a window point once the frames after it have passed, by which time the game has handled it: parsed input waits for the next frame.</summary>
@@ -125,10 +126,10 @@ public partial class Game {
     /// Two clicks within a double click's time, the second press also flagged as a double click the way Godot reports one.
     /// Each press and release waits out the frames after it, as real ones do, so a page the first click redraws is drawn before the second press.
     /// </summary>
-    private async Task DoubleClick(Control control) {
+    private async Task DoubleClick(Control control, double gap = 0) {
         var at = await At(control);
-        await Apart(at);
-        await DoublePress(at);
+        await Apart(at, control);
+        await DoublePress(at, gap);
         Handled(at);
     }
 
@@ -140,8 +141,9 @@ public partial class Game {
     /// Like a player's quick presses, each comes on the frame after the last without waiting for the server, so slow frames cannot push the
     /// second press past the double click's time; the frames after the last release wait for it.
     /// </summary>
-    private async Task DoublePress(Vector2 at) {
+    private async Task DoublePress(Vector2 at, double gap = 0) {
         foreach (bool second in new[] { false, true }) {
+            if (second && gap > 0) await Task.Delay(TimeSpan.FromSeconds(gap));
             Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Position = at, GlobalPosition = at, Pressed = true, DoubleClick = second });
             await NextFrame();
             Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = at, GlobalPosition = at, Pressed = false });
@@ -168,7 +170,7 @@ public partial class Game {
     /// <summary>Presses the left button on one control and lets it go over another.</summary>
     private async Task PressAndLetGoOver(Control from, Control to) {
         var start = await At(from); var end = await At(to);
-        await Apart(start);
+        await Apart(start, from);
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Position = start, GlobalPosition = start, Pressed = true });
         await Frames();
         Handled(start);

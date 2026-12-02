@@ -1057,8 +1057,10 @@ It lands on every wolf whose body touches the ground it passes over then, a `Swi
 
 Those shapes are where the player's model carries the axe head (`ActorRig.AxeHead`), flame and fist through each
 stroke. For the other weapons, `WeaponSwing` moves the grip and turns the tool through a path shared by drawing and
-hit detection. The tool's working end traces a short sweep across the wolf's body between ticks, excluding the handle
-and the wind-up. A wolf reacts at first touch and can be hit only once per swing. The rake and bucket come down from
+hit detection.
+In a bent passage both follow the lower grip and forward shaft of the same swing.
+The tool's working end traces a short sweep across the wolf's body between ticks, excluding the handle and the wind-up.
+A wolf reacts at first touch and can be hit only once per swing. The rake and bucket come down from
 overhead. The bucket's body trails the held bail, swings past it, then settles. A confirmed bucket hit plays
 `bucket_hit`, once per wolf struck. Chisels and hammers start and finish on the same upright grip used while carried.
 A wolf's body is `Swings.Touches`' line of round sections from the root of its tail to its nose, the way it faces (`WolfBodies.Body`), as tall as `WolfBodies.Top`: `WolfBodies.StandingTop` on the ground, up to `WolfBodies.LeapRise` more through a leap for the throat, and `WolfBodies.RearedTop` reared up with an arm in its jaws, as its model stands.
@@ -1069,7 +1071,7 @@ Each wolf touched takes its own roll of the damage, the swing's own give or take
 
 A lit torch (`SaveState.Torch`, burn seconds left) burns as long as one log, only while `SaveState.TorchLit`; it stays in the backpack, burning out removes it, and a backpack with no torch left puts it out.
 Lighting it takes `World.KindleSeconds` (`SaveState.TorchKindling`).
-Taking a lantern in hand puts out the torch and leaves its remaining burn time alone.
+Double-clicking the lit torch stows it with its remaining burn time. Taking a lantern in hand also puts out the torch.
 Swings share the axe cooldown and flare the light (`World.TorchFlare`).
 They put the torch out after `World.WildSwings` within `World.WildWindow` seconds.
 
@@ -1697,8 +1699,8 @@ Input rule for every item slot, in the backpack, storage and stations alike (`Sl
 - Right-clicking open ground uses the selected hotbar item (`Hotbar.UseSelected`).
   Right-clicking a resource starts gathering, and holding the button on a placed crate or barrel starts picking it up.
   Right-clicking a hotbar slot uses the slot's item.
-- A double click uses an item in the backpack or on the hotbar (`PagePanel.UseFromBag`, `Hotbar`): eats, drinks, lights a torch, opens a crate as storage or selects a tool (`Hotbar.SelectTool`): on its hotbar slot, or in hand (`World.SelectInHand`, `PlayerState.InHand`) with no slot selected.
-  On a slot with a use, a single click waits `SlotInput.DoubleClickMs` (200 ms) before it picks up, so the two can be told apart; recipe cards use the same time.
+- A double click uses an item in the backpack or on the hotbar (`PagePanel.UseFromBag`, `Hotbar`): eats, drinks, lights or stows a torch, opens a crate as storage or selects a tool (`Hotbar.SelectTool`): on its hotbar slot, or in hand (`World.SelectInHand`, `PlayerState.InHand`) with no slot selected.
+  On a slot with a use, a single click waits `SlotInput.DoubleClickMs` (200 ms) before it picks up. Food, bottles and torches allow `SlotInput.UseDoubleClickMs` (400 ms) in either inventory. Recipe cards use the shorter interval.
 - A slot acts when the button comes up over it, as a plain button does, so a page that draws itself again never takes the slot away under a press; let go of anywhere else, it does nothing.
 - A held stack put on a hotbar slot binds that exact backpack stack (`Inventory.Slot.Hotbar`, `World.BindHeld`), which the backpack rims; the binding goes with the stack and follows it into a stack it merges with (`Inventory.Slot.Empty`, `MoveSlotTo`, `Sort`).
   `PlayerState.HotbarSlots` holds plans, and items a slot waits for until `World.BindWaitingHotbars` binds the first stack of one to come in; `World.HotbarItem` and `HotbarStack` read a slot.
@@ -2346,7 +2348,8 @@ Two passages that only carry on from one another, end to end, have no wall betwe
 `CaveMesher` meshes it in eight-metre squares on other threads while the game loads (`CaveView`).
 Each corner of a mesh carries the way the smooth rock faces there, its height over the walls' broken top edge and
 over its passage's floor, and that floor's height.
-The shader cuts the rock along the top edge.
+The overhead view cuts the rock along the top edge. At a fork the edge drops close to the floor and rises again
+along each branch, so a wall between passages cannot hide where to turn.
 It leaves out a wall seen from behind by the way the whole rock faces, not face by face, so no single face of it is
 left hanging, and keeps a low rim at the wall's foot (`kerb`) to show where the wall stands.
 It also leaves out, round the player, the rock of a passage on a level above theirs (`level_above`, `level_clear`),
@@ -2359,9 +2362,12 @@ A face is lit on the side a triangle shows its front to, whichever way the smoot
 counts as facing up, so a floor is never lit from below.
 `CaveSurvey` (`--cave-survey`) stands the player along every passage and measures how lit the floor round them is,
 for a look at every dark stand after a change to the rock or its light.
-The passages are drawn cut open from above, with walls higher than the ceiling where one can stand and barely over it
+Between forks the overhead view shows walls higher than the ceiling where one can stand and barely over it
 in a crawl, so a crawl reads as low.
-Only the first metres in from X1 keep a rock roof, and there the mountain is left open by the terrain's shader
+In first person the rock closes overhead. The lower faces of each passage are reflected about the middle of its
+ceiling height, so its upper walls and ceiling follow the floor through bends and forks.
+The same underground lights illuminate both views.
+At X1 the first metres keep their roof even in the overhead view, and the mountain is left open by the terrain's shader
 (`cave_mouth`), so X1 shows as a hole at the foot of the cliff.
 Outside the cave the rock is cut off a little behind the mountain's face (`CaveRock.Smooth`), and none is drawn on the
 valley's ground, so the terrain draws the cliff and only the hole shows, with a broken edge.
@@ -2372,8 +2378,12 @@ Daylight reaches the cave floor and walls just inside the valley entrance, inclu
 An unlit black box behind the cave rock (`WorldView.BuildCaveMouthDark`) hides distant ground and sky seen through gaps.
 The valley's camera never turns and draws in parallel lines, so the mouth is seen from one way only: only from that
 way is it free of gaps.
-The rock's shader (`cave_rock.gdshader`) lays the cave rock scan on each face along the axis it faces most, and
-leaves out rock that stands between the camera and the player.
+The rock's shader (`cave_rock.gdshader`) lays the cave rock scan on each face along the axis it faces most.
+A faint strip of smoother rock catches the light near forks, bends and passage ends.
+It fades along straight stretches, including where the ceiling changes height.
+A little of the player's strongest carried light scatters onto the rock in their shadow. It has the same reach as
+the lamp and the walls still block it.
+In the overhead view the shader leaves out rock that stands between the camera and the player.
 While the window's player is underground, `WorldView.ShowCaves` hides the valley, the sun and the sky's light, and
 the view goes dark for a moment at each change.
 

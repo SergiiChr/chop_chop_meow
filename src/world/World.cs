@@ -1458,8 +1458,21 @@ public sealed partial class World {
         if (S.TorchLit) { SwingTorch(aim); return; }
         if (S.Backpack[TorchItem] == 0) { Say("No torch in your backpack."); return; }
         if (S.Torch <= 0) S.Torch = Data.CampfireSeconds;
+        S.Actor.TorchStowed = false;
         S.TorchKindling = KindleSeconds; PlayerActed?.Invoke(ActorAction.Kindle, Player);
     }
+    /// <summary>Puts the burning torch back into the backpack with its remaining burn time.</summary>
+    public void StowTorch() {
+        if (!S.TorchLit || Busy()) return;
+        // The window owns its hotbar selection, while the server owns the flame and its remaining fuel.
+        if (S.InHand == TorchItem || S.InHand == "" && HotbarItem(S.ActiveHotbar) == TorchItem) {
+            S.ActiveHotbar = -1; S.InHand = "";
+        }
+        if (Forwarded(Verb.StowTorch)) return;
+        PutOutTorch();
+        S.Actor.TorchStowed = true;
+    }
+
     private void SwingTorch(Vector2 aim) {
         if (attackClock > 0) return;
         torchSwings.RemoveAll(t => S.Time - t > WildWindow); torchSwings.Add(S.Time);
@@ -3042,7 +3055,7 @@ public sealed partial class World {
     /// <summary>Empties the hotbar slots that name nothing the game knows or the player carries, such as a packed crate since sold.</summary>
     private void TidyHotbar(PlayerState p) {
         p.HotbarSlots = Enumerable.Range(0, 9).Select(i => p.HotbarSlots.ElementAtOrDefault(i) is string id && (Data.Items.ContainsKey(id) || Data.IsBuilding(id) || p.Backpack[id] > 0) ? id : "").ToList();
-        p.ActiveHotbar = Math.Clamp(p.ActiveHotbar, 0, 8);
+        p.ActiveHotbar = Math.Clamp(p.ActiveHotbar, -1, 8);
         if (Data.ItemDefinition(p.InHand ?? "")?.Tool is null or "") p.InHand = "";
         Lanterns.KeepInHand(p);
         TidyBindings(p);

@@ -103,7 +103,11 @@ public partial class Hotbar : PanelContainer {
             Click = () => Select(slot),
             Use = () => Use(slot),
             Batch = () => Store(slot),
-            RightClick = () => { if (!panel.OpenLantern(world.HotbarItem(slot))) Use(slot); },
+            RightClick = () => {
+                string id = world.HotbarItem(slot);
+                if (id == World.TorchItem && world.TorchLit) Select(slot);
+                else if (!panel.OpenLantern(id)) Use(slot);
+            },
         };
         kit.LinkRecipeMap(button, () => world.HotbarItem(slot));
         button.CustomMinimumSize = new Vector2(56, 56);
@@ -160,6 +164,7 @@ public partial class Hotbar : PanelContainer {
             var shown = (id, count, active, life, bugs, unit?.Contents?.Count ?? 0);
             if (shownSlots[slot] == shown) continue;
             shownSlots[slot] = shown;
+            button.Controls!.SetItem(world.Data, id);
             bool building = world.Data.IsBuilding(id);
             var badge = Counts[slot];
             if (building || count == 0) badge.SetCount("");
@@ -218,13 +223,15 @@ public partial class Hotbar : PanelContainer {
     }
 
     /// <summary>
-    /// Uses a carried item as a double click does, here or in the backpack: eats or drinks it, lights a torch or opens a container.
+    /// Uses a carried item as a double click does, here or in the backpack: eats or drinks it, lights or stows a torch, or opens a container.
     /// The item comes from backpack cell <paramref name="stack"/>, or with -1 from the cell already first in line.
     /// </summary>
     public bool UseItem(string id, int stack = -1) {
         if (Water.IsBottle(id) || world.Data.IsConsumable(id)) kit.Run(() => { if (stack >= 0) FromStack(stack, () => world.Consume(id)); else world.Consume(id); });
-        else if (id == World.TorchItem && !world.TorchLit) kit.Run(() => world.UseTorch(Vector2.Zero));
-        else if (Lanterns.IsItem(id)) {
+        else if (id == World.TorchItem) {
+            if (world.TorchLit) kit.Run(world.StowTorch);
+            else kit.Run(() => world.UseTorch(Vector2.Zero));
+        } else if (Lanterns.IsItem(id)) {
             panel.Player.Mode = new ClickMode.Normal();
             world.Lanterns.ToggleInHand(Lanterns.Id(id)); panel.Close(); kit.Refresh();
         } else if (World.IsCrate(id)) panel.OpenCrate(World.PackedId(id));
