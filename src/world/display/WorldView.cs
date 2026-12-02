@@ -1637,6 +1637,9 @@ public partial class WorldView : Node3D {
         // Most things in sight stand still: one that is neither shaking nor holding more or less than when last drawn needs no writing to.
         bool still = !first && !shaking && prop.Look.Remaining == t.Remaining;
         prop.Seen = true;
+        // What a blast on the pass leaves grows out of the ground as the stones that rolled from the rock shrink away.
+        float emerged = blasts.Emerged(t, World);
+        if (emerged < 1 || prop.Emerging) { prop.Root.Scale = Vector3.One * Math.Max(emerged, .001f); prop.Emerging = emerged < 1; }
         prop.Shake = Math.Max(0, prop.Shake - dt * ShakeFades);
         float wobble = prop.Shake * MathF.Sin(Elapsed * 34);
         float flicker = MathF.Sin(Elapsed * 13 + t.Id) * .5f + MathF.Sin(Elapsed * 7.3f + t.Id * 3) * .5f;
@@ -1712,7 +1715,7 @@ public partial class WorldView : Node3D {
                 if (t.Remaining > 0) rock.Crumbled = -1;
                 rock.Body.Visible = t.Remaining > 0;
                 rock.Body.Scale = Vector3.One * (t.Kind == ThingKind.Saltpeter ? Saltpeter.Size(t.Remaining)
-                    : MinedSize + (1 - MinedSize) * Math.Clamp(WorldModels.Fullness(t), 0, 1));
+                    : (MinedSize + (1 - MinedSize) * Math.Clamp(WorldModels.Fullness(t), 0, 1)) * (t.Small ? World.SmallStoneSize : 1));
                 rock.Body.Position = new Vector3(wobble * .03f, 0, 0);
                 break;
             case Prop when t.IsLoose || t.Kind is ThingKind.LeafSpot:

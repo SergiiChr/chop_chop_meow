@@ -26,6 +26,8 @@ public sealed class Thing {
     /// <summary>A building's turn in radians from its original direction, positive from X toward Y on the ground.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float Rotation { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public BoatState? Boat { get; set; }
+    /// <summary>Whether a stone deposit is one of the small ones the pass's fallen rock leaves: a third the size and the stone of an ordinary one.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Small { get; set; }
     public int Remaining { get; set; }
     /// <summary>Seconds an explosive charge's lit fuse still burns, or zero while it is not lit.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float Fuse { get; set; }
@@ -758,6 +760,9 @@ public sealed partial class World {
     public const int BushBerries = 24;
     /// <summary>Stone in a full boulder.</summary>
     public const int StonePile = 64;
+    /// <summary>Stone in a small deposit, and its size against an ordinary one.</summary>
+    public const int SmallStonePile = StonePile / 3;
+    public const float SmallStoneSize = 1 / 3f;
     /// <summary>Meat on a fresh wolf carcass.</summary>
     public const int WolfMeat = 4;
     public static readonly Vector2 LeafOffset = new(.9f, .9f);

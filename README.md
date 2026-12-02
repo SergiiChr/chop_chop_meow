@@ -1222,6 +1222,8 @@ The land and water stay in view beyond the circle in which you see live things.
 A trail climbs over the hills from the valley's inland end, by the right-hand cliff, to the Badlands beside the cave's far mouth.
 Seven sections of rock stand on it in a row, and walking up to one tells you what it takes.
 An [explosive charge](#explosive-charge) that goes off within 5 metres of a section brings it down for good.
+Stones roll from it along the trail and are gone in a few seconds. In the middle of where it stood it leaves two small
+stone deposits, each a third the size of an ordinary one with 21 stone, and three heaps of 2 loose stone.
 Bring them all down, from either end, and you can walk between the valley and the Badlands above ground.
 The view goes dark for a moment halfway, where the hills round the trail change from the valley's to the Badlands'.
 Workers do not use the pass.

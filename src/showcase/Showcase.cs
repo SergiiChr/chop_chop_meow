@@ -144,6 +144,9 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             at = new Vector2(PassTerrain.Centre(y), y);
             float away = y + back * (Launch.Has("--blast-near") ? 2.5f : 6.5f);
             stand = new Vector2(PassTerrain.Centre(away), away);
+            // The camera looks at the rock rather than the player, so what the blast leaves of it shows.
+            float middle = (span.Valley + span.Badlands) / 2;
+            view.CameraOn = new Vector2(PassTerrain.Centre(middle), middle);
         } else if (scene == "campfire") {
             // Every seat round a campfire taken by a worker on a break, and wolves closing in once it is dusk.
             var fire = world.Add(ThingKind.Campfire, Terrain.Spawn + new Vector2(1, -3));

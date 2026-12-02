@@ -26,6 +26,8 @@ public class Prop {
     public bool Shown = true;
     /// <summary>Seconds since a rock or ore deposit mined of its last piece broke apart, or below zero while it has some left.</summary>
     public float Crumbled = -1;
+    /// <summary>Whether it is still growing out of the ground after a blast on the pass.</summary>
+    public bool Emerging;
     public Prop() { Body = Pivot(Root, Vector3.Zero); }
 }
 
@@ -276,7 +278,7 @@ public static class WorldModels {
     }
     /// <summary>How full a resource is against its size from world generation; the view shrinks deposits toward 55% as they are worked.</summary>
     public static float Fullness(Thing t) => t.Kind switch {
-        ThingKind.Stone => t.Remaining / (float)World.StonePile,
+        ThingKind.Stone => t.Remaining / (float)(t.Small ? World.SmallStonePile : World.StonePile),
         ThingKind.Iron or ThingKind.Coal or ThingKind.Tin => t.Remaining / (float)World.DepositOre,
         ThingKind.Saltpeter => t.Remaining / (float)Saltpeter.Most,
         ThingKind.WolfCorpse => t.Remaining / (float)World.WolfMeat,
@@ -313,6 +315,7 @@ public static class WorldModels {
     public static Hit[] Hits(Thing t) => t.Kind switch {
         ThingKind.Tree => TreeHits(t.Id, t.TreeStage),
         ThingKind.Hole => [new Hit(.46f, 0, .12f)],
+        ThingKind.Stone when t.Small => [new Hit(.75f * World.SmallStoneSize, 0, .9f * World.SmallStoneSize)],
         ThingKind.Stone => new[] { new Hit(.75f, 0, .9f) },
         ThingKind.Iron or ThingKind.Coal or ThingKind.Tin => new[] { new Hit(.8f, 0, 1) },
         ThingKind.Saltpeter => [new Hit(.55f, 0, 1.1f)],

@@ -39,6 +39,8 @@ internal sealed class BlastView {
     /// <summary>Stones that roll from each fallen section, how far past the trail's ends they may roll, and the seconds one takes to shrink away.</summary>
     private const int StonesASection = 12;
     private const float StonesPast = 5, StoneFade = .6f;
+    /// <summary>Seconds after a blast on the pass at which the stone it leaves starts to show, and at which it shows whole.</summary>
+    private const float EmergeFrom = 2.2f, EmergeTo = 3.8f;
 
     private readonly List<Stone> stones = new();
     private readonly WorldView view;
@@ -113,6 +115,17 @@ internal sealed class BlastView {
                 if ((blast.PassSections >> section & 1) != 0) Tumble(section, world.Pass);
         }
         foreach (var victim in blast.Victims) TearApart(victim, blast, floor);
+    }
+
+    /// <summary>
+    /// How much of its size a thing shows, from 0 to 1: the stone a blast on the pass has just left there grows out of
+    /// the ground while the stones that rolled from the rock shrink away. Anything else shows whole.
+    /// </summary>
+    public float Emerged(Thing thing, World world) {
+        if (thing.Kind is not (ThingKind.Stone or ThingKind.LooseStone) || thing.CaveFloor != null || !PassTerrain.Contains(thing.Pos)) return 1;
+        foreach (var blast in world.Explosives.Recent)
+            if (blast.PassSections != 0 && thing.Id > blast.Id) return Mathf.SmoothStep(EmergeFrom, EmergeTo, world.Time - blast.Time);
+        return 1;
     }
 
     /// <summary>Stones of a fallen section roll out along the trail toward open ground, as far as the next standing rock.</summary>

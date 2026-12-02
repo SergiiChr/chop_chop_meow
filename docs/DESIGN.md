@@ -2252,6 +2252,9 @@ side of `PassTerrain.ViewSeam`, going dark for the change as it does at a cave m
 `MountainPass` closes the trail with `MountainPass.Sections` sections of rock in a row. `SaveState.PassCleared` holds a
 bit for each one down. `World.GroundOpen` refuses a step into a standing section, and a blast brings down each
 section whose footprint lies within `Explosives.BlastRadius` of it.
+Each fallen section leaves two small stone deposits (`Thing.Small`, `World.SmallStonePile`) and three loose heaps in
+its middle third (`MountainPass.Litter`), clear of where the next charge goes. The view grows them out of the ground
+as the rolling stones shrink away (`BlastView.Emerged`).
 Route searches keep to the valley's tiles, so workers do not cross.
 
 ### Saltpeter

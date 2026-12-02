@@ -52,7 +52,33 @@ public sealed class MountainPass(World world) {
             var nearest = new Vector2(Math.Clamp(at.X, middle - PassTerrain.HalfWidth, middle + PassTerrain.HalfWidth), y);
             if (at.DistanceSquaredTo(nearest) <= Explosives.BlastRadius * Explosives.BlastRadius) world.S.PassCleared |= 1 << section;
         }
-        return world.S.PassCleared & ~before;
+        int fallen = world.S.PassCleared & ~before;
+        for (int section = 0; section < Sections; section++) if ((fallen >> section & 1) != 0) Litter(section);
+        return fallen;
+    }
+
+    /// <summary>Stone in each loose heap a fallen section leaves, and how far from the trail's middle its small deposits lie, which leaves the middle to walk.</summary>
+    private const int LooseStone = 2;
+    private const float DepositAside = 1.35f;
+
+    /// <summary>
+    /// Leaves what a fallen section breaks into where it stood: two small stone deposits by the trail's edges and three
+    /// heaps of loose stone, all in its middle third, so each end stays clear for the next charge.
+    /// </summary>
+    private void Litter(int section) {
+        var (valley, badlands) = Span(section);
+        for (int deposit = 0; deposit < 2; deposit++) {
+            // The two lie on opposite sides, and the sides swap from one section to the next.
+            float side = (deposit + section) % 2 == 0 ? DepositAside : -DepositAside;
+            world.Add(ThingKind.Stone, On(.38f + .24f * deposit, side), World.SmallStonePile).Small = true;
+        }
+        for (int heap = 0; heap < 3; heap++)
+            world.Add(ThingKind.LooseStone, On(.35f + .15f * heap, .9f * MathF.Sin(section * 2.3f + heap * 1.9f)), LooseStone);
+
+        Vector2 On(float along, float aside) {
+            float y = Mathf.Lerp(valley, badlands, along);
+            return new Vector2(PassTerrain.Centre(y) + aside, y);
+        }
     }
 
     /// <summary>Whether a save's cleared sections are ones the pass has.</summary>
