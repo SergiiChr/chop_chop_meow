@@ -45,8 +45,8 @@ internal sealed partial class CaveMiniMap : Control {
         var frame = new Rect2(Vector2.Zero, Size);
         DrawRect(frame, Back);
         float along = PixelsAMetre * Mathf.Sqrt2 / 2;
-        var right = view.RotateOverheadDirection(new Vector2(along, -along));
-        var down = view.RotateOverheadDirection(new Vector2(along, along));
+        var right = view.OverheadCamera.RotateGround(new Vector2(along, -along));
+        var down = view.OverheadCamera.RotateGround(new Vector2(along, along));
         Vector2 xAxis = new(right.X, down.X), zAxis = new(right.Y, down.Y);
         var middle = Size / 2;
         var origin = middle - xAxis * world.Player.X - zAxis * world.Player.Y;

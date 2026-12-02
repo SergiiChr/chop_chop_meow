@@ -216,7 +216,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Space otherwise | Swing an axe or fist along the held movement keys, the last direction you walked, or where you look in first person |
 | F5 / F9 | Quick save / load to the current slot; until a slot is chosen they open the save or load screen |
 | Escape | Cancel placement, assignment or the walk to a cabin, close a day open in the Diary, close a panel, or open the pause menu with the Goal Log, save, load, options, Controls, new game and quit |
-| `[` / `]` | Rotate the overhead camera 90° in either direction |
+| `[` / `]` | Glide the overhead camera through a 90° turn in either direction |
 | Mouse wheel | Zoom in the overhead view |
 | LMB on an item slot | Pick up the entire stack or put down the held stack |
 | Alt-click an item slot or recipe card | Open the Recipe map at that item without moving, using or crafting it |

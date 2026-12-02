@@ -513,7 +513,8 @@ One tile is one world unit and an adult is about 1.65 units tall.
 The default camera is orthographic with a 30° pitch, giving a 2:1 isometric footprint.
 It keeps the player a little below the middle of the screen, and stays put when a side panel opens,
 so a double click lands on the building the first click picked.
-The bracket keys rotate the overhead camera in quarter turns without changing its pitch or zoom.
+The overhead camera eases through a quarter turn with each bracket press without changing its pitch or zoom.
+If another press changes its target while it moves, it keeps its turn speed and eases toward the new target.
 The movement keys turn with the view, so W and the up arrow still move the player up the screen.
 In a turned view, foreground mountains are cut away where they hide the valley floor, but still cast their shadows.
 The first-person preview switches the same camera to a perspective at eye level.

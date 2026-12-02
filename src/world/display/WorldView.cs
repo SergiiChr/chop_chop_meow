@@ -64,20 +64,12 @@ public partial class WorldView : Node3D {
     internal bool ReviewPlayerHidden;
     public float? CameraPitch;
     private Camera3D camera = null!;
-    private int overheadQuarterTurns;
+    internal OverheadCameraTurn OverheadCamera { get; } = new();
 
     /// <summary>Turns the overhead camera without changing the first-person view.</summary>
     internal void TurnOverheadCamera(int quarters) {
-        if (!FirstPerson) overheadQuarterTurns = (overheadQuarterTurns + quarters + 4) % 4;
+        if (!FirstPerson) OverheadCamera.Turn(quarters);
     }
-
-    /// <summary>Turns a ground direction from the starting overhead view to the current one.</summary>
-    internal Vector2 RotateOverheadDirection(Vector2 direction) => overheadQuarterTurns switch {
-        1 => new Vector2(direction.Y, -direction.X),
-        2 => -direction,
-        3 => new Vector2(-direction.Y, direction.X),
-        _ => direction
-    };
 
     private readonly FirstPersonCamera firstPerson = new();
     public bool FirstPersonPreview, MouseLook;
@@ -506,7 +498,7 @@ public partial class WorldView : Node3D {
         camera.Size = (AnimationReview ? (ReviewWolfClip >= 0 ? 3.2f : ReviewClip >= 0 ? 2.6f : WaterReview != null ? 3.4f : 11) / ReviewZoom : BaseSize) / Zoom;
         float pitch = Mathf.DegToRad(AnimationReview ? ReviewPitch : CameraPitch ?? Pitch), across = MathF.Cos(pitch) * Mathf.Sqrt2 / 2;
         float turn = AnimationReview && WaterReview != null ? CameraTurn - ReviewTurn : CameraTurn;
-        var back = To3(RotateOverheadDirection(new Vector2(across, across)), MathF.Sin(pitch))
+        var back = To3(OverheadCamera.RotateGround(new Vector2(across, across)), MathF.Sin(pitch))
             .Rotated(Vector3.Up, Mathf.DegToRad(turn));
         var target = AnimationReview ? ReviewCenter + To3(reviewActor.Position, WaterReview != null ? reviewActor.Lift : 0)
             : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? followed, ReviewCameraLift + caveCameraFloor);
@@ -845,7 +837,7 @@ public partial class WorldView : Node3D {
         // The sun and the light move every frame by the window's own clock, which each server update corrects.
         UpdateLighting(Clocked(dayClock, World.Time, true, dt));
         UpdateLook(dt);
-        bool mountainCutaway = overheadQuarterTurns != 0 && !FirstPerson && !belowShown && !badlandsShown;
+        bool mountainCutaway = !OverheadCamera.AtStartingAngle && !FirstPerson && !belowShown && !badlandsShown;
         terrainView.SetOverheadMountainCutaway(mountainCutaway);
         UpdateFog();
         overlay.QueueRedraw();
@@ -985,7 +977,7 @@ public partial class WorldView : Node3D {
             if (work is ActorAction.Hammer or ActorAction.Pack or ActorAction.Grind or ActorAction.TwistRope && assignment?.Processing != true && assignment?.Kind is not (ThingKind.Mine or ThingKind.Pier)) work = ActorAction.Idle;
             var campfire = work is ActorAction.Sit or ActorAction.Perch ? CampfireMusicView.At(World, Sounds, worker) : default;
             // A protester turns the sign toward the camera.
-            var facing = work == ActorAction.Protest ? worker.Pos + (FirstPerson ? Vector2.One : RotateOverheadDirection(Vector2.One))
+            var facing = work == ActorAction.Protest ? worker.Pos + (FirstPerson ? Vector2.One : OverheadCamera.RotateGround(Vector2.One))
                 : work is ActorAction.Sit or ActorAction.Perch ? worker.Pos + Vector2.FromAngle(worker.LunchHeading) : work == ActorAction.Pack && assignment?.Kind == ThingKind.Packer ? worker.Pos + Vector2.Down.Rotated(assignment.Rotation)
                 : assignment is { Kind: ThingKind.Mine } mine ? Mines.Facing(mine, worker.Pos) : assignment?.Pos ?? worker.Pos;
             if (assignment is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) facing = PierSite.ConstructionTarget(assignment);

@@ -7,7 +7,7 @@ public partial class ControlsList : PanelContainer {
     private static readonly (string Key, string Action)[] Bindings = {
         ("WASD / Arrows", "Move."),
         ("Shift", "Sprint."),
-        ("[ / ]", "Rotate the overhead camera 90° in either direction."),
+        ("[ / ]", "Glide the overhead camera through a 90° turn in either direction."),
         ("Mouse wheel", "Zoom the overhead view."),
         ("LMB", "Select a resource, building, container, or worker. Put a held stack into storage, or place a building, pipe, or container."),
         ("RMB", "Pick up loose resources. On open ground, eat, drink, light a torch, or swing using the hotbar selection. On a hotbar slot, use its item."),
