@@ -76,7 +76,7 @@ public sealed class Explosives(World world) {
         if (LightBlock(charge) is string refused) { world.Say(refused); return false; }
         if (world.Busy() || world.Forwarded(Verb.LightFuse, charge.Id)) return true;
         charge.Fuse = FuseSeconds;
-        world.Play("fuse", charge.Pos);
+        world.Play("start_fire", charge.Pos);
         return true;
     }
 

@@ -249,7 +249,7 @@ public partial class Hotbar : PanelContainer {
         string id = world.HotbarItem(slot);
         panel.Player.Mode = new ClickMode.Normal();
         if (string.IsNullOrEmpty(id)) kit.Notify($"Hotbar slot {slot + 1} is empty. Assign it from Inventory.");
-        else if (world.Data.TryBuilding(id, out var kind)) { panel.Player.Mode = new ClickMode.Build(kind); panel.Close(); } else if (id == "crate") panel.Player.PlaceContainer(id);
+        else if (world.Data.TryBuilding(id, out var kind)) { panel.Player.Mode = new ClickMode.Build(kind); panel.Close(); } else if (id is "crate" or Explosives.Item) panel.Player.PlaceContainer(id);
         else if (Barrel.Is(id) && world.HotbarStack(slot) is int barrelSlot and >= 0) panel.Player.PlaceContainer(id, barrelSlot);
         else if (world.ToolKind(id) == GroundHoles.Tool && world.HotbarCount(slot) > 0) SelectDigging();
         kit.Refresh();

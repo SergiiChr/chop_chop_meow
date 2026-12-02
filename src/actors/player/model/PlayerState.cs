@@ -52,6 +52,8 @@ public sealed class PlayerState {
     /// <summary>Seconds left striking flint and steel before the torch catches.</summary>
     public float TorchKindling { get; set; }
     public float RespawnIn { get; set; }
+    /// <summary>Whether this player stands at the pass's rock and has been told what it takes.</summary>
+    internal bool PassNotice;
     /// <summary>A blast tore this player apart, so no body lies where they fell until they wake.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Blown { get; set; }
     /// <summary>A wolf has pinned the player; it stays set through the following death until respawn.</summary>

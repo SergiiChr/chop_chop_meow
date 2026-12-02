@@ -75,6 +75,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     private void Stage() {
         if (Launch.Has("--cave-blockage")) { CaveBlockageReview(); return; }
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
+        if (Launch.Value("--blast") is string blast) { BlastReview(blast); return; }
         if (Launch.Has("--brickwork")) { BrickworkReview(); return; }
         if (Launch.Value("--pier") is string pier) { PierReview(pier); return; }
         if (Launch.Value("--straw-bed") is string bedPose) { StrawBedScene(bedPose); return; }
@@ -121,6 +122,48 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 Position = view.Screen(stone.Pos, 1.1f),
             });
         if (Launch.Has("--hide-ui")) ui.Visible = false;
+    }
+
+    /// <summary>
+    /// A charge with a burning fuse at a camp, or at the pass's next standing rock, for looking at the blast.
+    /// <c>--fuse</c> sets the seconds left, <c>--blast-near</c> stands the player in reach, <c>--pass-cleared</c> brings
+    /// down the first rocks beforehand and <c>--pass-from badlands</c> approaches from the far side.
+    /// </summary>
+    private void BlastReview(string scene) {
+        world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .31f);
+        Vector2 at, stand;
+        if (scene == "pass") {
+            int cleared = (int)Launch.Number("--pass-cleared", 0);
+            bool fromBadlands = Launch.Value("--pass-from") == "badlands";
+            for (int section = 0; section < cleared; section++) world.S.PassCleared |= 1 << (fromBadlands ? MountainPass.Sections - 1 - section : section);
+            int next = fromBadlands ? MountainPass.Sections - 1 - cleared : cleared;
+            var span = MountainPass.Span(Math.Clamp(next, 0, MountainPass.Sections - 1));
+            float y = fromBadlands ? span.Badlands - .6f : span.Valley + .6f, back = fromBadlands ? -1 : 1;
+            at = new Vector2(PassTerrain.Centre(y), y);
+            float away = y + back * (Launch.Has("--blast-near") ? 2.5f : 6.5f);
+            stand = new Vector2(PassTerrain.Centre(away), away);
+        } else {
+            at = Terrain.Spawn + new Vector2(9, 2);
+            world.S.Things.RemoveAll(thing => thing.Pos.DistanceTo(at) < 12);
+            world.Add(ThingKind.Chest, at + new Vector2(-3, -1)).Inventory.Add("planks", 12);
+            world.Add(ThingKind.Bench, at + new Vector2(2, -3));
+            world.Add(ThingKind.Crate, at + new Vector2(-1, 3));
+            world.Add(ThingKind.Tree, at + new Vector2(3, 2), World.TreeWood);
+            world.Add(ThingKind.Tree, at + new Vector2(-4, 2), World.TreeWood);
+            world.Add(ThingKind.Stone, at + new Vector2(0, -4), World.StonePile);
+            world.Add(ThingKind.Berries, at + new Vector2(4, -1), World.BushBerries);
+            world.S.Workers.Add(new Worker { Id = world.S.NextId++, Name = "Worker", Pos = at + new Vector2(-2, 1) });
+            if (world.Dusk) world.S.Wolves.Add(new Wolf { Pos = at + new Vector2(1.5f, 2.5f) });
+            stand = at + (Launch.Has("--blast-near") ? new Vector2(2.5f, 2) : new Vector2(7, 5));
+        }
+        world.Player = stand;
+        world.Add(ThingKind.ExplosiveCharge, at).Fuse = Launch.Number("--fuse", 3);
+        view.Zoom = Launch.Number("--zoom", view.Zoom);
+        view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
+        if (Launch.Value("--camera-pitch") is string pitch) view.CameraPitch = float.Parse(pitch);
+        if (Launch.Has("--hide-ui")) ui.Visible = false;
+        panel.Close();
+        world.Look();
     }
 
     /// <summary>Starts outside the cleared far cave mouth for reviewing the steppe from a normal walking camera.</summary>

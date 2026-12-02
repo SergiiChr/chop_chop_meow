@@ -27,10 +27,14 @@ internal sealed class BadlandsWildlifeView {
         }
     }
 
+    /// <summary>The world's clock, run on between the server's updates so the animals walk smoothly.</summary>
+    private readonly LocalClock clock = new(1);
+
     /// <summary>Poses every animal the player can see where the world's clock has it. The group hides with the Badlands.</summary>
-    public void Update(World world, bool firstPerson) {
+    public void Update(World world, float dt, bool firstPerson) {
+        float time = clock.Follow(world.Time, world.Time, dt);
         for (int i = 0; i < models.Length; i++) {
-            var animal = world.BadlandsAnimalAt(i);
+            var animal = BadlandsWildlife.At(i, time);
             var model = models[i];
             model.Root.Visible = firstPerson || world.Sees(animal.Position);
             if (model.Root.Visible) model.Show(i, animal);

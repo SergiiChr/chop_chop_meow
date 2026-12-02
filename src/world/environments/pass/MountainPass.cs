@@ -28,6 +28,20 @@ public sealed class MountainPass(World world) {
     public bool Blocks(Vector2 at) =>
         at.Y < From && at.Y > To && PassTerrain.Contains(at) && !Cleared(Math.Min(Sections - 1, (int)((From - at.Y) / SectionLength)));
 
+    /// <summary>Metres from standing rock at which a player on the trail is told what it takes.</summary>
+    private const float NoticeReach = 2;
+    internal const string Notice = "Rock blocks the trail. An explosive charge could bring it down.";
+
+    /// <summary>Tells the acting player once, each time they walk up to standing rock on the trail, what could clear it.</summary>
+    internal void Tick() {
+        var person = world.S.Actor;
+        var at = person.Pos;
+        bool near = person.CaveFloor == null && PassTerrain.Contains(at)
+            && (Blocks(at + Vector2.Up * NoticeReach) || Blocks(at + Vector2.Down * NoticeReach));
+        if (near && !person.PassNotice) world.Say(Notice);
+        person.PassNotice = near;
+    }
+
     /// <summary>Brings down every standing section within a surface blast's reach, and tells whether any came down.</summary>
     internal bool Blast(Vector2 at, float? caveFloor) {
         if (caveFloor != null) return false;

@@ -1,0 +1,181 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using static ChopChopMeow.ModelKit;
+
+namespace ChopChopMeow;
+
+/// <summary>
+/// Shows each explosion once: its flash, fire, smoke and flying earth, the rock a blast in the pass throws, and the
+/// people and wolves it tears into parts that fly out, land and lie in their blood for a while.
+/// </summary>
+internal sealed class BlastView {
+    /// <summary>A blast older than this when a window first sees it, such as one a loaded save still lists, is not shown.</summary>
+    private const float Fresh = 1.5f;
+    /// <summary>Seconds a part lies before it sinks away, and the seconds it takes to.</summary>
+    private const float LieSeconds = 12, SinkSeconds = 2;
+    private const float Gravity = 14, FlashSeconds = .35f;
+
+    private static readonly StandardMaterial3D Fire = Glowing("ffb347", 5), Ember = Glowing("ff6a1f", 3),
+        Smoke = Flat(new Color(.16f, .15f, .14f, .7f)), Earth = Mat("5a4330", .95f), Rubble = Stone("8f8478"),
+        Blood = Flat(new Color(.5f, .04f, .04f), true), Pool = Flat(new Color(.36f, .05f, .05f, .75f), true),
+        Fur = Mat("6f6a66", .95f), DarkFur = Mat("4a4643", .95f), Flesh = Mat("8e2a26", .8f);
+
+    private sealed class Part {
+        public required Node3D Node;
+        public Vector3 Velocity, Spin;
+        public float Floor, Age;
+        public bool Landed;
+    }
+
+    private readonly WorldView view;
+    private readonly Node3D root = new() { Name = "Blasts" };
+    private readonly OmniLight3D flash = new() { LightColor = new Color("ffc27a"), OmniRange = 16, ShadowEnabled = false, Visible = false };
+    private readonly List<Part> parts = new();
+    private readonly Random rolls = new(733);
+    private int shown;
+    private float flashAge = FlashSeconds;
+
+    public BlastView(WorldView view, Node3D scene) {
+        this.view = view;
+        scene.AddChild(root);
+        root.AddChild(flash);
+        foreach (var material in (ReadOnlySpan<StandardMaterial3D>)[Fire, Ember, Smoke, Earth, Rubble, Blood]) WarmFades(material);
+    }
+
+    private static StandardMaterial3D Glowing(string hex, float energy) => new() {
+        AlbedoColor = new Color(hex),
+        EmissionEnabled = true,
+        Emission = new Color(hex),
+        EmissionEnergyMultiplier = energy,
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+    };
+
+    /// <summary>Builds a blast's materials in the first frames, behind the ground, so the first explosion stalls nothing.</summary>
+    public static void Warm(Node3D stage) {
+        foreach (var material in (ReadOnlySpan<StandardMaterial3D>)[Fire, Ember, Smoke, Earth, Rubble, Blood, Pool, Fur, DarkFur, Flesh])
+            Sphere(stage, .05f, Vector3.Zero, material, null, 4);
+    }
+
+    /// <summary>Forgets the blasts a world just loaded or joined lists, so only ones that go off from now on are shown.</summary>
+    public void Reset(World world) {
+        foreach (var part in parts) part.Node.QueueFree();
+        parts.Clear();
+        shown = 0;
+        foreach (var blast in world.S.Blasts) shown = Math.Max(shown, blast.Id);
+    }
+
+    /// <summary>Shows the blasts that have gone off since the last frame on the player's level, and moves the parts in the air.</summary>
+    public void Update(World world, float dt) {
+        foreach (var blast in world.S.Blasts) {
+            if (blast.Id <= shown) continue;
+            shown = blast.Id;
+            bool sameLevel = blast.CaveFloor.HasValue == world.Caves.Underground;
+            if (sameLevel && world.Time - blast.Time <= Fresh) Show(blast);
+        }
+        if (flashAge < FlashSeconds) {
+            flashAge += dt;
+            flash.LightEnergy = 9 * (1 - flashAge / FlashSeconds);
+            flash.Visible = flashAge < FlashSeconds;
+        }
+        for (int i = parts.Count - 1; i >= 0; i--) if (!Move(parts[i], dt)) { parts[i].Node.QueueFree(); parts.RemoveAt(i); }
+    }
+
+    private void Show(Blast blast) {
+        float floor = blast.CaveFloor ?? WorldView.StandsAt(blast.Pos).Y;
+        var at = WorldView.To3(blast.Pos, floor + .4f);
+        flash.Position = at + Vector3.Up * 1.2f;
+        flashAge = 0;
+        view.Burst(at, Fire, 34, 11, .55f, 3, 1.1f, 2.2f);
+        view.Burst(at, Ember, 24, 14, .9f, 9, .16f);
+        view.Burst(at, Earth, 30, 10, 1.3f, Gravity, .16f);
+        view.Burst(at + Vector3.Up * .8f, Smoke, 26, 3.5f, 3, -1.1f, 1.2f, 1.6f);
+        if (blast.Rock) {
+            view.Burst(at + Vector3.Up, Rubble, 44, 11, 1.6f, Gravity, .3f);
+            view.Burst(at + Vector3.Up * 1.5f, Smoke, 14, 5, 3.2f, -.8f, 1.1f, 1.8f);
+        }
+        foreach (var victim in blast.Victims) TearApart(victim, blast, floor);
+    }
+
+    /// <summary>Throws a body's parts out from the blast, with a spray of blood where it stood.</summary>
+    private void TearApart(BlastVictim victim, Blast blast, float floor) {
+        var stood = WorldView.To3(victim.Pos, blast.CaveFloor ?? WorldView.StandsAt(victim.Pos).Y);
+        var away = WorldView.To3(victim.Pos - blast.Pos).Normalized();
+        if (!away.IsFinite() || away == Vector3.Zero) away = Vector3.Right;
+        view.Burst(stood + Vector3.Up * .9f, Blood, 34, 6, .9f, Gravity, .07f);
+        var body = new Node3D();
+        root.AddChild(body);
+        body.Transform = new Transform3D(Basis.LookingAt(-away, Vector3.Up), stood);
+        Node3D[] pieces;
+        if (victim.Kind == BlastVictimKind.Wolf) pieces = WolfPieces(body);
+        else {
+            var rig = new ActorRig(victim.Kind == BlastVictimKind.Worker ? ActorSkin.Worker : ActorSkin.Player,
+                victim.Kind == BlastVictimKind.Player ? view.ShirtOfPlayer(victim.Player) : null);
+            body.AddChild(rig.Root);
+            pieces = rig.Sever();
+        }
+        foreach (var piece in pieces) {
+            var pose = piece.GlobalTransform;
+            piece.GetParent().RemoveChild(piece);
+            root.AddChild(piece);
+            piece.GlobalTransform = pose;
+            // The raw ends of a torn limb show red.
+            Sphere(piece, .05f, Vector3.Zero, Flesh, null, 5);
+            var outward = (away + new Vector3(Roll() - .5f, 0, Roll() - .5f) * 1.5f).Normalized();
+            parts.Add(new Part {
+                Node = piece,
+                Velocity = outward * (2.5f + Roll() * 4.5f) + Vector3.Up * (4 + Roll() * 5),
+                Spin = new Vector3(Roll() - .5f, Roll() - .5f, Roll() - .5f) * 22,
+                Floor = floor,
+            });
+        }
+        body.QueueFree();
+    }
+
+    /// <summary>A wolf in pieces: its head, trunk halves, legs and tail as rough lumps of fur.</summary>
+    private static Node3D[] WolfPieces(Node3D body) {
+        var pieces = new List<Node3D>();
+        Node3D Piece(Vector3 at) { var piece = Pivot(body, at); pieces.Add(piece); return piece; }
+        var head = Piece(new Vector3(0, .62f, .55f));
+        Box(head, new Vector3(.2f, .2f, .26f), Vector3.Zero, Fur);
+        Box(head, new Vector3(.11f, .1f, .2f), new Vector3(0, -.04f, .2f), DarkFur);
+        Box(Piece(new Vector3(0, .58f, .2f)), new Vector3(.3f, .32f, .46f), Vector3.Zero, Fur);
+        Box(Piece(new Vector3(0, .56f, -.28f)), new Vector3(.26f, .28f, .44f), Vector3.Zero, Fur);
+        foreach (float side in (ReadOnlySpan<float>)[-.11f, .11f])
+            foreach (float along in (ReadOnlySpan<float>)[.32f, -.4f])
+                Box(Piece(new Vector3(side, .26f, along)), new Vector3(.08f, .5f, .09f), Vector3.Zero, DarkFur);
+        Box(Piece(new Vector3(0, .6f, -.62f)), new Vector3(.07f, .07f, .36f), Vector3.Zero, DarkFur);
+        return pieces.ToArray();
+    }
+
+    /// <summary>Flies a part, lands it in a pool of blood and lets it lie. False once it has sunk away.</summary>
+    private bool Move(Part part, float dt) {
+        part.Age += dt;
+        if (part.Landed) {
+            float sinking = part.Age - LieSeconds;
+            if (sinking > 0) part.Node.Position += Vector3.Down * (dt * .25f);
+            return sinking < SinkSeconds;
+        }
+        part.Velocity += Vector3.Down * (Gravity * dt);
+        part.Node.Position += part.Velocity * dt;
+        part.Node.Basis = (new Basis(part.Spin.Normalized(), part.Spin.Length() * dt) * part.Node.Basis).Orthonormalized();
+        float ground = part.Floor + .07f;
+        if (part.Node.Position.Y > ground || part.Velocity.Y > 0) return true;
+        part.Node.Position = part.Node.Position with { Y = ground };
+        if (part.Velocity.Length() > 3) {
+            // A bounce: most of the speed is lost, and blood is left where it struck.
+            part.Velocity = new Vector3(part.Velocity.X * .45f, -part.Velocity.Y * .3f, part.Velocity.Z * .45f);
+            part.Spin *= .5f;
+            view.Burst(part.Node.Position, Blood, 4, 1.6f, .4f, Gravity, .05f);
+            return true;
+        }
+        part.Landed = true;
+        part.Age = 0;
+        var pool = Cylinder(root, .2f + Roll() * .22f, .2f, .004f, part.Node.Position with { Y = part.Floor + .012f }, Pool, null, 10);
+        // The pool goes when its part does.
+        pool.Reparent(part.Node, true);
+        return true;
+    }
+
+    private float Roll() => (float)rolls.NextDouble();
+}

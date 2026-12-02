@@ -47,8 +47,15 @@ Detail past these does not show at the game's camera distance and costs frame ti
 Models are assembled from code-built or baked Godot meshes.
 
 - `src/world/display/WorldModels.cs` — world objects, wolf carcass and trade cart.
-- `src/actors/enemies/eagle/display/EagleModel.cs` — the giant eagle with articulated broad wings,
-  pale head, hooked beak, tail feathers and shoulder-gripping talons.
+- `src/saltpeter/display/SaltpeterShape.cs` — pale saltpeter crusts on dark rock, in three variants, and one piece for piles, loose heaps and the icon.
+- `src/items/display/ItemShape.cs` — the explosive charge, a tin can bound with two turns of nettle rope with a fuse out of its powder, and black powder as a dark mound.
+  `src/explosives/display/ChargeProp.cs` adds the spark that runs down a burning fuse.
+- `src/explosives/display/BlastView.cs` — a torn wolf as lumps of fur, and blood pools. A torn person is the game's own person model taken apart.
+- `src/world/environments/pass/display/PassRockShape.cs` — a section of the pass's rock: a ragged heap across the trail with sheer ends, drawn with the Badlands' rock.
+- `src/world/environments/badlands/display/BadlandsWildlifeShape.cs`, `src/world/environments/badlands/display/BadlandsWildlifeView.cs` — a slim deer, with or without antlers, and a heavier boar, each walking a four-beat gait on jointed legs.
+  References are the [NPS mule deer](https://www.nps.gov/articles/000/mule-deer.htm),
+  [Animal Diversity Web's wild boar](https://www.biokids.umich.edu/critters/Sus_scrofa/) and
+  [Muybridge's sow walk](https://www.nga.gov/artworks/220463-plate-number-673-sow-walking).
 - `src/world/environments/caves/display/CaveRemainsModel.cs` — cached meshes for a stretched-out skeleton, the side-lying curled skeleton at X2, and a skull.
   Loose bones have curved shafts and distinct joint ends, and rest across one another.
 - `src/world/environments/caves/model/CaveRock.cs`, `src/world/environments/caves/display/CaveMesher.cs` — the caves' rock, meshed from the passages' shape in flat
@@ -449,9 +456,12 @@ Each variant's loudest tenth of a second is brought toward one level, with a lim
 
 Credits: Kenney ([www.kenney.nl](https://www.kenney.nl)) and Little Robot Sound Factory ([www.littlerobotsoundfactory.com](https://www.littlerobotsoundfactory.com)).
 
-`eagle_scream` is loganzsound's [Red Tailed Hawk Cry](https://freesound.org/people/loganzsound/sounds/774252/),
-released under CC0 1.0. Its high-quality preview is mixed to mono, faded at both ends and levelled to -17 LUFS.
-`eagle_plop` is a generated descending low thump with a short noise impact and a soft decay.
+`explosion`, an explosive charge going off, is [Explosion](https://pixabay.com/sound-effects/film-special-effects-explosion-80108/),
+and `rock_blast`, laid over it when the blast brings down rock of the pass, is
+[Explosion FX](https://pixabay.com/sound-effects/film-special-effects-explosion-fx-343683/).
+Both are recordings supplied for this project, used under the
+[Pixabay Content License](https://pixabay.com/service/license-summary/), mixed to mono, levelled to -16 LUFS and faded
+out over their last quarter second.
 
 ### Intro film
 
@@ -524,6 +534,7 @@ No other external game art or third-party packs are used.
 
 `src/world/environments/badlands/display/BadlandsMesh.cs` builds the rocky ground from `BadlandsTerrain`'s metre grid.
 `environment/badlands/ground.gdshader` blends the valley's rock, grass and soil scans with subtle weathered strata.
-`BadlandsPlants` reuses the valley's meadow grass and Tree3D bushes and birches, with dry and green foliage.
+`BadlandsPlants` reuses the valley's meadow grass and Tree3D bushes and birches, with dry and green foliage, and builds reed clumps in the lake reeds' sizes and colours.
+The river and streams are the ground mesh cut at the water's level and drawn with the lake's water material.
 `BadlandsPortal` draws the far cave mouth, with its opening aligned to the overlapping cave floor.
 All meshes and materials are prepared during loading and included in the world warm-up.

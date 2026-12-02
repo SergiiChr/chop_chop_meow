@@ -9,26 +9,27 @@ internal sealed partial class BadlandsView : Node3D {
     private static readonly StringName Viewer = "viewer", CameraBack = "camera_back", ClearForeground = "clear_foreground";
     private static readonly Lazy<BadlandsMesh.Chunk[]> Chunks = new(BadlandsMesh.Build);
     private static readonly Lazy<Mesh> Portal = new(BadlandsPortal.Build);
-    private static readonly ShaderMaterial Stone = Material("res://assets/environment/badlands/ground.gdshader");
+    /// <summary>The ground and rock material, which the pass's rock shares.</summary>
+    internal static readonly ShaderMaterial GroundMaterial = Material("res://assets/environment/badlands/ground.gdshader");
     private static readonly ShaderMaterial Water = LakeAppearance.CreateMaterial(WaterBody.Lake, false);
 
     public override void _Ready() {
         const string grain = "res://assets/environment/terrain3d/textures/rock_albedo.png";
-        Stone.SetShaderParameter("grain", GD.Load<Texture2D>(grain));
-        Stone.SetShaderParameter("grass_ground", GD.Load<Texture2D>("res://assets/environment/terrain3d/textures/grass_albedo.png"));
-        Stone.SetShaderParameter("soil_ground", ModelKit.ScanMap(Scan.Soil, "albedo"));
-        Stone.SetShaderParameter(ClearForeground, false);
+        GroundMaterial.SetShaderParameter("grain", GD.Load<Texture2D>(grain));
+        GroundMaterial.SetShaderParameter("grass_ground", GD.Load<Texture2D>("res://assets/environment/terrain3d/textures/grass_albedo.png"));
+        GroundMaterial.SetShaderParameter("soil_ground", ModelKit.ScanMap(Scan.Soil, "albedo"));
+        GroundMaterial.SetShaderParameter(ClearForeground, false);
         foreach (var chunk in Chunks.Value) {
             var spot = BadlandsTerrain.Point(chunk.Across, chunk.Outwards);
             var origin = new Vector3(spot.X, 0, spot.Y);
-            Add(chunk.Ground, Stone, origin);
+            Add(chunk.Ground, GroundMaterial, origin);
             if (chunk.Water != null) Add(chunk.Water, Water, origin, false);
             Scatter(chunk);
         }
-        Add(Apron(), Stone, Vector3.Zero);
+        Add(Apron(), GroundMaterial, Vector3.Zero);
         var mouth = BadlandsTerrain.Mouth;
         var portal = new MeshInstance3D { Mesh = Portal.Value, Name = "FarCaveMouth", Position = new Vector3(mouth.X, 0, mouth.Y) };
-        portal.SetSurfaceOverrideMaterial(0, Stone);
+        portal.SetSurfaceOverrideMaterial(0, GroundMaterial);
         AddChild(portal);
         Rock(-2.7f, 2.8f, 1.4f, .4f);
         Rock(3.05f, 3.4f, 1.4f, 1);
@@ -58,12 +59,12 @@ internal sealed partial class BadlandsView : Node3D {
     /// <summary>Leaves overhead foreground rock out round the player where they would otherwise be hidden.</summary>
     public void Watch(Vector3 viewer, Vector3 cameraBack, bool clear) {
         if (clear != clearing) {
-            Stone.SetShaderParameter(ClearForeground, clear);
+            GroundMaterial.SetShaderParameter(ClearForeground, clear);
             clearing = clear;
         }
         if (!clear) return;
-        Stone.SetShaderParameter(Viewer, viewer);
-        Stone.SetShaderParameter(CameraBack, cameraBack);
+        GroundMaterial.SetShaderParameter(Viewer, viewer);
+        GroundMaterial.SetShaderParameter(CameraBack, cameraBack);
     }
 
     private static ShaderMaterial Material(string path) => new() { Shader = GD.Load<Shader>(path) };
@@ -78,7 +79,7 @@ internal sealed partial class BadlandsView : Node3D {
 
     /// <summary>Warms the ground and shared foliage materials before they can be seen.</summary>
     internal static void Warm(Node3D warm) {
-        warm.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = Vector2.One * .9f }, MaterialOverride = Stone });
+        warm.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = Vector2.One * .9f }, MaterialOverride = GroundMaterial });
         warm.AddChild(new MeshInstance3D { Mesh = BadlandsPlants.Reeds, MaterialOverride = BadlandsPlants.GrassMaterial });
         warm.AddChild(BadlandsPlants.Foliage(Tree3DShape.Bush, 0, true));
         var grass = new MultiMesh {

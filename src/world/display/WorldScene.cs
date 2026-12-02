@@ -151,7 +151,7 @@ public partial class WorldView {
     }
 
     /// <summary>Spawns short-lived motes; negative gravity makes smoke and embers rise.</summary>
-    private void Burst(Vector3 at, StandardMaterial3D material, int count, float speed, float life, float gravity, float size, float grow = 0) {
+    internal void Burst(Vector3 at, StandardMaterial3D material, int count, float speed, float life, float gravity, float size, float grow = 0) {
         for (int i = 0; i < count; i++) {
             if (FreeParticle() is not Particle particle) return;
             var direction = new Vector3(Jitter() - .5f, Jitter() * .8f + .4f, Jitter() - .5f).Normalized();

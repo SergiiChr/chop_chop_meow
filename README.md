@@ -71,7 +71,8 @@ Play accepts Godot arguments after `--`:
 | `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
 | `--showcase --cave-play entrance` | Start in front of X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--day-phase 0.3` sets the time of day as a share of the day after 6:00, `--cave-build` adds wood, stone and planks to build with, `--cave-walk` walks the player on along their passage, `--zoom`, `--camera-turn` and `--camera-pitch` set the valley camera's view of them, `--cave-survey <folder>` stands the player every two metres along every passage and lists how brightly their light shows the floor, with a picture of each stand, `--cave-tour <folder>` walks every passage end to end both ways, down its middle and near each wall, by holding the movement keys and lists every place the player stops, with a picture of each (`--cave-tour-only 11:1:0.5` walks only passage 11 backward near one wall, `--cave-tour-hitch 120` holds up every frame by 120 ms), `--cave-lit` lights the whole cave evenly, `--cave-facing 90` turns the player |
 | `--showcase --cave-blockage` | Start before the skeleton with a pickaxe and lit lantern. Use `--unlit` to see only the light from outside. Choose the stock with `--blockage-remaining` or hold the mining control automatically with `--blockage-mine` |
-| `--showcase --badlands-entrance 1` | Start one metre outside the cleared far cave mouth. Set the distance with the number, `--badlands-across` to stand to one side, and `--zoom`, `--camera-turn` or `--camera-pitch` to inspect the steppe from another angle, or `--badlands-first-person` to look out from the mouth. Add `--eagle-encounter` to walk out until the bird takes the player |
+| `--showcase --badlands-entrance 1` | Start one metre outside the cleared far cave mouth. Set the distance with the number, `--badlands-across` to stand to one side, and `--zoom`, `--camera-turn` or `--camera-pitch` to inspect the steppe from another angle, or `--badlands-first-person` to look out from the mouth. Add `--badlands-overview` with `--zoom .039 --camera-turn -45 --camera-pitch 79` to see the whole region from above |
+| `--showcase --blast camp` | Start by a camp with a lit explosive charge. `--blast pass` starts at the pass's next standing rock instead. `--fuse 3` sets the seconds left, `--blast-near` stands the player in reach, `--pass-cleared 3` brings the first rocks down beforehand and `--pass-from badlands` comes from the far side |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
@@ -1137,12 +1138,7 @@ The remove tool still switches layers with right-click and takes up a pipe or a 
 
 A cave opens as a hole at the foot of the left cliff, near the valley's inland end.
 Walk into its mouth to go in, and walk back out the same way.
-The far exit opens onto the Badlands, a rocky steppe with green bunchgrass, low shrubs and layered cliffs.
-You can turn back near the mouth. Seven metres out, a hawk scream stops you in your tracks.
-While you look around, an eagle dives, catches you in its talons and climbs away. The screen fades during the flight.
-The view returns high above the nearest cabin with room, or above the spawn point if no cabin is available. The bird lets go and you tumble to the ground.
-The fall kills you and leaves your belongings in the usual recovery box. The normal respawn countdown starts on impact.
-The eagle returns on each visit. If several players reach it together, they wait at the boundary and it takes them one at a time.
+The far exit opens onto the [Badlands](#badlands).
 
 After its stone deposit is cleared, you can walk through that mouth in either direction.
 The view goes dark for a moment as the valley gives way to the cave.
@@ -1205,6 +1201,28 @@ With one bite left in you, or at the den, it pulls you all the way in and the wo
 If you get out of the crawl first, the wolf follows and fights you on your feet, where your weapons hit it and a torch swing sends it home.
 Beaten there, it falls as a valley wolf does and leaves a carcass to butcher for meat.
 If you die underground, the recovery box stays where you fell, and one for what does not fit after taking a building down or stopping a craft there stays on the cave floor too.
+
+Pale saltpeter deposits lie along the passages where you can walk or bend, to one side of the floor.
+Each holds from 10 to 200 saltpeter and is drawn larger the more it holds, shrinking as you mine it.
+Mine one with a pickaxe. A mined-out deposit does not fill up again, and workers do not go underground for it.
+
+## Badlands
+
+The Badlands lie past the cave's far mouth: a rocky grassland wider than the valley, with layered cliffs and tablelands.
+A broad river cuts across it, and two streams run down to the river from the outer ridges.
+Follow a bank to one of the two gravel fords. You can wade the shallows there, but deep water and steep rock stop you.
+Reeds stand in the shallows and birches gather in groves on the green ground by the water.
+Deer and boars roam the grassland. They are there to watch: they cannot be hunted.
+The land and water stay in view beyond the circle in which you see live things.
+
+### The pass
+
+A trail climbs over the hills from the valley's inland end, by the right-hand cliff, to the Badlands beside the cave's far mouth.
+Seven sections of rock stand on it in a row, and walking up to one tells you what it takes.
+An [explosive charge](#explosive-charge) that goes off within 5 metres of a section brings it down for good.
+Bring them all down, from either end, and you can walk between the valley and the Badlands above ground.
+The view goes dark for a moment halfway, where the hills round the trail change from the valley's to the Badlands'.
+Workers do not use the pass.
 
 ## Gravel paths
 
@@ -1511,6 +1529,31 @@ Walk at one and it stops and stands braced where it is. Come within 2 metres and
 
 Once five are around you they attack together and swings no longer scare them.
 A torch that lands on a wolf burns it and sends it running for a moment.
+
+### Explosive charge
+
+One saltpeter and one coal make one black powder. A tin can, a nettle rope and five black powder make an explosive charge.
+Both are made by hand or at a crafting bench, and neither takes a tool.
+On the recipe map both stay hidden until a player has seen a saltpeter deposit in the caves or holds one of them.
+
+Select a charge on the hotbar and click open ground to put it down, in the valley, the Badlands, on the pass or underground.
+Click a charge on the ground to open it. "Pick up" takes it back while its fuse is not burning.
+"Light the fuse" needs a burning torch in your hand: without one the button is greyed out and says "Requires a torch".
+The charge goes off 10 seconds after its fuse is lit. Nothing stops a burning fuse, and a lit charge cannot be picked up.
+
+The blast reaches 5 metres, on the surface or along the cave it lies in:
+
+- A player in reach is torn apart. Everything they carried is gone, with no recovery box, and they come back as after any death.
+- A worker in reach is gone for good with what they carried. A wolf in reach leaves no carcass.
+- Body parts and blood fly out, land and lie for a while.
+- Buildings, crates, barrels, lanterns, recovery boxes, boats, the Pier, gravel paths and steel pipes in reach are destroyed with everything they hold. Nothing comes back.
+  Anyone inside a cabin, aboard a boat or on a Pier that is destroyed dies with it.
+- A grown tree is felled and leaves its stump. Young trees, bushes, nettles and loose pieces are cleared. Stumps and holes stay.
+- A rock, an ore deposit, a saltpeter deposit or the stone across the cave's far exit is broken: nothing is left to mine, and half of what it held lies about in up to six loose heaps to pick up.
+- Another charge in reach goes off a moment later.
+- The diary, its pages and what the dead left in the caves are not harmed.
+
+An explosion is heard as far as a wolf's howl.
 
 ### Lantern
 
