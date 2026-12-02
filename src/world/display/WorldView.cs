@@ -821,8 +821,9 @@ public partial class WorldView : Node3D {
         caves.Bounce(playerRig);
         foreach (var other in others.Values) other.Rig.Lanterns?.FollowHand(other.Rig, other.State);
         if (worldReplaced) blasts.Reset(World);
-        passRock.Update(World.Pass, dt);
+        // The blasts first: one that brings a section of the pass down starts it sinking before the rock is drawn gone.
         blasts.Update(World, dt);
+        passRock.Update(World.Pass, dt);
         worldReplaced = false;
         UpdateCounterHits(dt);
         UpdateEffects(dt);
