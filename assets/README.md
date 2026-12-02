@@ -178,7 +178,12 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   - Fully stocked it stays under its ceiling of 2,500 triangles, whichever good it heaps.
 - `RackShape` — caches the tool station's fitted concrete feet, bevelled planks and cap, and shaped hand tools.
   Each peg shows what its slot holds, including a bucket hung by its bail or a bottle clipped around its neck.
-- `PileShape` — the pile's dirt pad with fitted log edging, and how every good heaps: the piece from `ItemShape` and its places on a pad. `WorldModels.SyncPile` fills the pile's `StockPile` from its inventory, the fuller the pile the more pieces, while `WorldView` keeps its sight guard, so a remembered heap shows in fog. A compost pile shows one mound for all it holds. The 6×6 farm yard scales up the dirt pad and uses longer logs cut to the same thickness.
+- `PileShape` — seven wooden boards with narrow gaps inside the pile's fitted log frame, and how every good heaps:
+  the piece from `ItemShape` and its places on a pad.
+  `WorldModels.SyncPile` fills the pile's `StockPile` from its inventory, the fuller the pile the more pieces, while
+  `WorldView` keeps its sight guard, so a remembered heap shows in fog.
+  A compost pile shows one mound for all it holds.
+  The 6×6 farm yard has a dirt pad and uses longer logs cut to the same thickness.
 - `GravelPathShape` (`src/paths/display/GravelPathShape.cs`) — one gravel path tile on its own, a flat round pad as wide
   as a path in the gravel photoscan, for the plan's icon and its ghost while placing. Laid tiles are drawn by the
   ground, joined to their neighbours ([DESIGN](../docs/DESIGN.md#gravel-paths)).

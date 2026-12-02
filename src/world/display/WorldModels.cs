@@ -835,13 +835,14 @@ public static class WorldModels {
         return prop;
     }
 
-    /// <summary>A 3×3 yard of packed earth edged with logs, with a heap of the good the pile holds, which the view fills from its inventory.</summary>
+    /// <summary>A 3×3 yard with wooden boards inside a log frame and a heap of the good it holds.</summary>
     private static PileProp Pile() {
         var prop = new PileProp();
         var body = prop.Body;
-        Yard(body);
-        // The pad lies inside the log frame; with it the pile's ground and frame take 108 of a building's 2,500 triangles.
-        prop.Stock = new StockPile(body, new Vector3(0, .02f, 0), new Vector2(2.4f, 2.4f), 2390);
+        const float baseOffset = .01f;
+        Add(body, PileShape.Base, PileShape.Timber, new Vector3(0, baseOffset, 0));
+        // The boards and log frame take 122 of a building's 2,500 triangles.
+        prop.Stock = new StockPile(body, new Vector3(0, baseOffset + PileShape.BoardTop, 0), new Vector2(2.4f, 2.4f), 2378);
         return prop;
     }
 
@@ -859,12 +860,6 @@ public static class WorldModels {
             if (held > count) { item = id; kind = Item.KindOf(id); count = held; room = t.Inventory.Slots * t.Inventory.StackOf(id); }
         }
         prop.Stock.Fill(item, room > 0 ? count / (float)room : 0, data);
-    }
-
-    /// <summary>The packed-earth pad and log frame under a pile.</summary>
-    private static void Yard(Node3D body) {
-        Add(body, PileShape.Yard, PileShape.Ground, new Vector3(0, .01f, 0));
-        Add(body, PileShape.Frame, PileShape.Timber, new Vector3(0, .01f, 0));
     }
 
     /// <summary>A farm plot with a 6×6 packed-earth pad and a long log frame, showing tilled rows and crops once sown.</summary>

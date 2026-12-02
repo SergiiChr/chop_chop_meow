@@ -8,14 +8,15 @@ namespace ChopChopMeow;
 public enum Lay { Neat, Rows, Loose, Mound }
 
 /// <summary>
-/// The pile's ground and log frame, and how every good heaps up: the piece a heap is made of, taken from
+/// The boards and log frame under a pile, and how every good heaps up: the piece a heap is made of, taken from
 /// <see cref="ItemShape"/>, and where the pieces go on a pad of a given size.
 /// </summary>
 internal static class PileShape {
-    private static ArrayMesh? yard, frame, farmFrame, stack;
+    private static ArrayMesh? yard, pileBase, farmFrame, stack;
+    public const float BoardTop = .045f;
     public static Mesh Yard => yard ??= BuildYard();
-    public static Mesh Frame => frame ??= BuildFrame(Construction.ZoneSize / 2);
-    public static Mesh FarmFrame => farmFrame ??= BuildFrame(Farms.HalfSize);
+    public static Mesh Base => pileBase ??= BuildBase();
+    public static Mesh FarmFrame => farmFrame ??= BuildFarmFrame();
     public static Mesh Stack => stack ??= BuildStack();
     public static readonly StandardMaterial3D Ground = ModelKit.Vertex(Surface.Earth, 1);
     public static readonly StandardMaterial3D Timber = ModelKit.Vertex(Surface.Wood, .9f);
@@ -179,14 +180,38 @@ internal static class PileShape {
         return s.Commit();
     }
 
-    /// <summary>The logs edging the yard; the cross logs butt against the long side logs rather than crossing through their ends.</summary>
-    private static ArrayMesh BuildFrame(float half) {
+    private static ArrayMesh BuildBase() {
         var s = Begin();
+        const float frameHalf = Construction.ZoneSize / 2;
+        AddFrame(s, frameHalf);
+        const float half = frameHalf - .055f, gap = .035f;
+        ReadOnlySpan<string> tints = ["a98156", "b28d60", "a78258", "bb9464", "af895b", "b38c5c", "a78257"];
+        float width = (2 * half + gap) / tints.Length - gap;
+        for (int i = 0; i < tints.Length; i++) {
+            float start = -half + i * (width + gap), end = start + width;
+            var a = new Vector3(-half, BoardTop, start); var b = new Vector3(half, BoardTop, start);
+            var c = new Vector3(half, BoardTop, end); var d = new Vector3(-half, BoardTop, end);
+            Quad(s, a, b, c, d, Vector3.Up, tints[i]);
+            // The ends fit into the log frame and the underside is hidden by the ground.
+            var down = Vector3.Down * BoardTop;
+            Quad(s, a, b, b + down, a + down, Vector3.Forward, "796145");
+            Quad(s, c, d, d + down, c + down, Vector3.Back, "796145");
+        }
+        return s.Commit();
+    }
+
+    private static ArrayMesh BuildFarmFrame() {
+        var s = Begin();
+        AddFrame(s, Farms.HalfSize);
+        return s.Commit();
+    }
+
+    /// <summary>The logs edging the yard; the cross logs butt against the long side logs rather than crossing through their ends.</summary>
+    private static void AddFrame(SurfaceTool s, float half) {
         foreach (float side in new[] { -(half - .10f), half - .10f }) {
             Log(s, new(side, .08f, -half + .01f), new(side, .08f, half - .01f));
             Log(s, new(-half + .19f, .08f, side), new(half - .19f, .08f, side));
         }
-        return s.Commit();
     }
 
     private static ArrayMesh BuildStack() {
