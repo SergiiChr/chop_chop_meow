@@ -39,13 +39,17 @@ public sealed class WolfSnap(World world) {
     }
 
     internal bool Commit(Wolf wolf, Vector2 mark, Vector2 velocity, bool throat) {
-        float duration = Windup + (throat ? World.LeapSeconds : Flight);
-        var toward = mark + velocity * duration - wolf.Pos;
-        float heading = toward.LengthSquared() > 1e-6f ? toward.Angle() : wolf.Heading;
+        var toward = mark - wolf.Pos;
+        float gap = toward.Length();
+        // Lead a crossing sprint far enough that the wolf can follow it sideways at a jog on this bearing.
+        float leadTime = Math.Max(Windup + (throat ? World.LeapSeconds : Flight), gap / world.Data.WalkSpeed);
+        var aim = toward + velocity * leadTime;
+        float heading = aim.LengthSquared() > 1e-6f ? aim.Angle() : wolf.Heading;
         float jawsAhead = throat ? ThroatJawsAhead : JawsAhead;
-        float longHop = (throat ? World.LeapRange - jawsAhead : LongestHop) + velocity.Length() * duration;
-        float distance = Math.Clamp(toward.Length() - jawsAhead - NearSide, ShortestHop, longHop);
-        var landing = wolf.Pos + Vector2.FromAngle(heading) * distance;
+        float longHop = throat ? World.LeapRange - jawsAhead : LongestHop;
+        float distance = Math.Clamp(gap - jawsAhead - NearSide, ShortestHop, longHop);
+        // Track the runner's body from here, so slowing or stopping on the same course stays within reach.
+        var landing = mark - Vector2.FromAngle(heading) * (gap - distance);
         if (!world.WolfBodies.HasLandingRoom(wolf, landing, heading)) return false;
         wolf.Heading = heading;
         wolf.SnapTo = landing;
@@ -55,7 +59,7 @@ public sealed class WolfSnap(World world) {
     }
 
     /// <summary>Spends the last part of the countdown in flight. Ground or buildings can cut the leap short.</summary>
-    internal void Tick(Wolf wolf, float dt, Vector2 velocity) {
+    internal void Tick(Wolf wolf, float dt) {
         bool throat = wolf.Leap > 0;
         float flight = FlightOf(wolf), left = Remaining(wolf), next = Math.Max(0, left - dt);
         float air = Math.Min(left, flight), flown = air - Math.Min(next, flight);
@@ -66,7 +70,7 @@ public sealed class WolfSnap(World world) {
             // The newest report can put several frames of travel into the landing tick.
             trackTime += Math.Min(flight, before.DistanceTo(world.Player) / world.PlayerSpeed);
         }
-        if (world.S.Actor.Door == Doorway.None) Track(wolf, throat, world.Player + velocity * next, trackTime);
+        if (world.S.Actor.Door == Doorway.None) Track(wolf, throat, trackTime);
         if (flown > 0) {
             var stepTo = wolf.Pos.Lerp(wolf.SnapTo, flown / air);
             wolf.Pos = ClearTo(wolf.Pos, stepTo);
@@ -78,9 +82,9 @@ public sealed class WolfSnap(World world) {
     }
 
     /// <summary>The wolf can extend its leap along its bearing at a gallop, but can only adjust across it at a jog.</summary>
-    private void Track(Wolf wolf, bool throat, Vector2 mark, float dt) {
+    private void Track(Wolf wolf, bool throat, float dt) {
         var ahead = Vector2.FromAngle(wolf.Heading);
-        var offset = mark - (wolf.SnapTo + ahead * ((throat ? ThroatJawsAhead : JawsAhead) + NearSide));
+        var offset = world.Player - (wolf.SnapTo + ahead * ((throat ? ThroatJawsAhead : JawsAhead) + NearSide));
         if (offset.LengthSquared() < 1e-8f) return;
         var forward = ahead * Math.Max(0, offset.Dot(ahead));
         float jog = world.Data.WalkSpeed * world.GravelPaths.SpeedAt(world.Player);

@@ -192,7 +192,7 @@ public sealed class WolfHunt(World world) {
             wolf.Pos = wolf.Pos.MoveToward(seat, dt * FeastSpeed);
             wolf.Feeding = wolf.Pos.DistanceTo(seat) < .05f;
         } else if (WolfSnap.Active(wolf)) {
-            world.WolfSnap.Tick(wolf, dt, velocity);
+            world.WolfSnap.Tick(wolf, dt);
         } else if (wolf.Recover > 0) {
             wolf.Recover = Math.Max(0, wolf.Recover - dt);
         } else if (wolf.Flee > 0) {

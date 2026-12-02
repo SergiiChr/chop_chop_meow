@@ -484,7 +484,8 @@ When the field order matches, the host and guest step through the fields once to
 The welcome is a guest's first update, with the fog uncovered so far.
 
 - Updates go unreliably on their own channel, so a lost one never delays the next.
-  Other players and wolves glide between updates. On landing the host takes the target's latest movement report and allows for the travel since its last position.
+  Other players and wolves glide between updates.
+  When a bite lands, the host takes the target's latest movement report and allows for the distance they moved.
   Observers align the landing wolf and its target to the same update. The target keeps their own movement input.
   A reliable sound message carries the first-hit effect even when the update showing the wince is lost.
 - The whole world after a long stall, or a change too large for one packet, goes reliably on a third channel, so messages and actions never wait behind it.
@@ -891,8 +892,8 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
   Within sight it closes in only to `WolfBodies.StandOff`, within biting reach, and backs off to it at a walk (`WolfBodies.BackOffSpeed`) from a player another wolf tugs toward it (`DoorTug.TuggedTo`).
   Wolves at a player keep their bodies apart (`WolfBodies.Body`, `WolfBodies.WolfHalfWidth`): one in another's way steps aside at `WolfBodies.SideStepSpeed`, unless it holds the player.
   A hunting wolf's body faces the way it runs, or its player while it stands, creeps or backs off (`Wolf.Heading`, `WolfHunt.Face`).
-- **Bite.** Within `WolfSnap.Trigger` the wolf plants its paws and faces its target (`Wolf.Heading`), aiming ahead of a sprint
-  by the time until its jaws close. After `WolfSnap.Windup` it leaps for `WolfSnap.Flight`.
+- **Bite.** Within `WolfSnap.Trigger` the wolf plants its paws and faces ahead of a sprinting player (`Wolf.Heading`).
+  After `WolfSnap.Windup` it leaps for `WolfSnap.Flight`.
   It can shift its landing spot (`Wolf.SnapTo`) forward at a gallop and across or back at the player's jogging pace.
   It follows a jogging turn or a straight sprint. A sharp turn across the leap at a sprint can clear its jaws.
   Solid ground and buildings can stop the leap. At landing it hits only if its jaws reach the player's body and the way
