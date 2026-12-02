@@ -11,12 +11,12 @@ namespace ChopChopMeow;
 /// </summary>
 public sealed class WolfJumps(World world) {
     /// <summary>
-    /// How far from a ledge a wolf springs, how far past its face it lands, and the smallest change of height it jumps
-    /// rather than walks.
+    /// How far from a ledge a wolf springs, how far past its face it lands, far enough for its hind paws to come down
+    /// clear of the lip, and the smallest change of height it jumps rather than walks.
     /// </summary>
-    private const float Takeoff = .75f, Landing = .55f, WalkUnder = .32f;
+    private const float Takeoff = .75f, Landing = .75f, WalkUnder = .32f;
     /// <summary>How much further out a wolf lands leaping down, so its hips clear the lip.</summary>
-    private const float LeapOut = .45f;
+    private const float LeapOut = .25f;
 
     private static float LandingPast(float rise) => rise < 0 ? Landing + LeapOut : Landing;
 

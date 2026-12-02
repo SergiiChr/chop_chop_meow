@@ -32,12 +32,42 @@ public sealed class WolfJump {
     /// </summary>
     internal readonly record struct Keys(float Seconds, float Takeoff, float KickFrom, float KickTo, float Contact, float Landed);
 
-    internal Keys Timing => Kind switch {
-        WolfJumpKind.Up => new(.62f, .24f, 0, 0, .58f, .82f),
-        WolfJumpKind.WallUp => new(.95f, .17f, .36f, .50f, .62f, .84f),
-        WolfJumpKind.Down => new(.70f, .16f, 0, 0, .60f, .72f),
-        _ => new(1.2f, .14f, .30f, .43f, .66f, .92f)
-    };
+    /// <summary>How fast a wolf in the air falls, in metres per second each second.</summary>
+    private const float Gravity = 9.8f;
+    /// <summary>
+    /// How high over the top the ground point under the body rises jumping up, so all four paws pass clear of the lip,
+    /// and how high it hops leaping down.
+    /// </summary>
+    private const float Clear = .30f, Hop = .25f;
+    /// <summary>Seconds crouched before the spring, between the forepaws and the hind paws landing, and settling after.</summary>
+    private const float Crouch = .16f, HindsAfter = .07f, Settling = .20f;
+    /// <summary>
+    /// On a tall ledge: how far up the face, as a share of its height, the ground point under the body is when the hind
+    /// paws meet the wall, how many seconds they push, and how much higher that push lifts it.
+    /// </summary>
+    internal const float KickAt = .40f;
+    private const float Push = .12f, PushLift = .12f;
+
+    internal Keys Timing {
+        get {
+            switch (Kind) {
+                case WolfJumpKind.Up:
+                case WolfJumpKind.Down: {
+                        float air = Flight(FromHeight, ToHeight, Peak), seconds = Crouch + air + HindsAfter + Settling;
+                        return new(seconds, Crouch / seconds, 0, 0, (Crouch + air) / seconds, (Crouch + air + HindsAfter) / seconds);
+                    }
+                case WolfJumpKind.WallUp: {
+                        float toWall = Flight(FromHeight, KickHeight, KickHeight), over = Flight(KickHeight + PushLift, ToHeight, Peak);
+                        float kicked = Crouch + toWall + Push, landed = kicked + over;
+                        float seconds = landed + HindsAfter + Settling;
+                        return new(seconds, Crouch / seconds, (Crouch + toWall) / seconds, kicked / seconds, landed / seconds,
+                            (landed + HindsAfter) / seconds);
+                    }
+                default:
+                    return new(1.2f, .14f, .30f, .43f, .66f, .92f);
+            }
+        }
+    }
 
     /// <summary>How far from the face the wolf's body is while its hind paws push off the wall, in metres.</summary>
     internal const float WallGap = .20f;
@@ -55,14 +85,20 @@ public sealed class WolfJump {
     /// <summary>The share of the way from take-off to landing at which the hind paws meet the wall.</summary>
     private float WallShare => Math.Clamp((From.DistanceTo(Edge) - WallGap) / From.DistanceTo(To), 0, .95f);
 
+    /// <summary>How high the ground point under the body is when the hind paws meet the wall of a tall ledge.</summary>
+    private float KickHeight => FromHeight + KickAt * (ToHeight - FromHeight);
+
+    /// <summary>The highest the ground point under the body gets on the way over.</summary>
+    private float Peak => Kind == WolfJumpKind.Down ? FromHeight + Hop : ToHeight + Clear;
+
     /// <summary>Where the wolf is over the ground at <paramref name="t"/>, a share of the jump.</summary>
     internal Vector2 At(float t) {
         var k = Timing;
+        // In the air the wolf keeps its speed over the ground, as anything thrown does.
         float share = Kind switch {
-            WolfJumpKind.WallUp => WallShare * Mathf.SmoothStep(k.Takeoff, k.KickFrom, t) +
-                (1 - WallShare) * Mathf.SmoothStep(k.KickTo, k.Landed, t),
+            WolfJumpKind.WallUp => WallShare * Ramp(t, k.Takeoff, k.KickFrom) + (1 - WallShare) * Ramp(t, k.KickTo, k.Contact),
             WolfJumpKind.FallsShort => WallShare * Mathf.SmoothStep(k.Takeoff, k.KickFrom, t) * (1 - Mathf.SmoothStep(.72f, k.Landed, t)),
-            _ => Mathf.SmoothStep(k.Takeoff - .04f, k.Landed, t)
+            _ => Ramp(t, k.Takeoff, k.Contact)
         };
         return From.Lerp(To, share);
     }
@@ -70,22 +106,34 @@ public sealed class WolfJump {
     /// <summary>How high the ground point under the wolf's body is at <paramref name="t"/>, a share of the jump.</summary>
     internal float HeightAt(float t) {
         var k = Timing;
-        float rise = ToHeight - FromHeight, air = Ramp(t, k.Takeoff, k.Contact);
         switch (Kind) {
             case WolfJumpKind.Up:
-                return FromHeight + rise * (.75f * Mathf.SmoothStep(k.Takeoff, k.Contact, t) + .25f * Mathf.SmoothStep(k.Contact, k.Landed, t))
-                    + .10f * MathF.Sin(MathF.PI * air);
-            case WolfJumpKind.WallUp:
-                return FromHeight + rise * (.55f * Mathf.SmoothStep(k.Takeoff, k.KickFrom, t) + .30f * Mathf.SmoothStep(k.KickFrom, k.KickTo, t)
-                    + .15f * Mathf.SmoothStep(k.KickTo, k.Landed, t));
             case WolfJumpKind.Down:
-                return FromHeight + rise * air * air + .12f * MathF.Sin(MathF.PI * Math.Min(1, air * 1.6f));
+                return Thrown(Ramp(t, k.Takeoff, k.Contact), FromHeight, ToHeight, Peak);
+            case WolfJumpKind.WallUp:
+                if (t < k.KickFrom) return Thrown(Ramp(t, k.Takeoff, k.KickFrom), FromHeight, KickHeight, KickHeight);
+                if (t < k.KickTo) return KickHeight + PushLift * Mathf.SmoothStep(k.KickFrom, k.KickTo, t);
+                return Thrown(Ramp(t, k.KickTo, k.Contact), KickHeight + PushLift, ToHeight, Peak);
             default:
                 // It gets its forepaws no higher than a jump of its own reaches, then drops back to the foot of the wall.
-                float peak = Math.Min(rise, SurfaceCrossing.TallestClimb) - .80f;
+                float rise = ToHeight - FromHeight, peak = Math.Min(rise, SurfaceCrossing.TallestClimb) - .80f;
                 float up = Mathf.SmoothStep(k.Takeoff, k.KickTo, t), fall = Ramp(t, k.KickTo + .02f, k.Contact);
                 return FromHeight + peak * up * (1 - fall * fall) + .08f * MathF.Sin(MathF.PI * Ramp(t, .72f, k.Landed));
         }
+    }
+
+    /// <summary>Seconds in the air going from one height to another over a top at <paramref name="peak"/>.</summary>
+    private static float Flight(float from, float to, float peak) =>
+        MathF.Sqrt(2 * (peak - from) / Gravity) + MathF.Sqrt(2 * (peak - to) / Gravity);
+
+    /// <summary>
+    /// The height at <paramref name="u"/>, a share of the time in the air, of something thrown from one height to another
+    /// over a top at <paramref name="peak"/>.
+    /// </summary>
+    private static float Thrown(float u, float from, float to, float peak) {
+        float rise = to - from, top = peak - from;
+        float a = 2 * top - rise + 2 * MathF.Sqrt(top * (top - rise));
+        return from + (a + rise) * u - a * u * u;
     }
 
     /// <summary>Where the wolf ends the jump: on the far side, or back where it took off when it falls short.</summary>
