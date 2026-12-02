@@ -88,6 +88,37 @@ public static class ModelKit {
         };
     }
 
+    private static readonly Dictionary<(string, float, float), StandardMaterial3D> grains = new();
+
+    /// <summary>
+    /// A material that draws a heap's surface as loose grains in one colour, standing out of it by parallax:
+    /// <paramref name="tile"/> world units hold 22 grains a side, and <paramref name="relief"/> is how far the gaps
+    /// between them lie below their tops. The mesh carries texture coordinates in world units and tangents.
+    /// </summary>
+    public static StandardMaterial3D Grains(string hex, float tile, float relief) {
+        if (grains.TryGetValue((hex, tile, relief), out var cached)) return cached;
+        return grains[(hex, tile, relief)] = new StandardMaterial3D {
+            AlbedoColor = new Color(hex),
+            AlbedoTexture = GrainMap("albedo"),
+            VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true,
+            Roughness = 1,
+            NormalEnabled = true,
+            NormalTexture = GrainMap("bump"),
+            Uv1Scale = Vector3.One / tile,
+            HeightmapEnabled = true,
+            HeightmapTexture = GrainMap("height"),
+            HeightmapDeepParallax = true,
+            // The engine reads its height map scale in hundredths of a tile.
+            HeightmapScale = relief / tile * 100,
+            HeightmapMinLayers = 16,
+            HeightmapMaxLayers = 64,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+        };
+    }
+
+    private static Texture2D GrainMap(string map) => GD.Load<Texture2D>($"res://assets/models/surfaces/grains_{map}.png");
+
     /// <summary>One of a scan's maps: its "albedo", its "bump", an OpenGL normal map, or its "height".</summary>
     public static Texture2D ScanMap(Scan scan, string map) => GD.Load<Texture2D>($"res://assets/models/surfaces/{scan.ToString().ToLowerInvariant()}_{map}.png");
 

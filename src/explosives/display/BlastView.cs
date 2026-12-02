@@ -6,7 +6,7 @@ using static ChopChopMeow.ModelKit;
 namespace ChopChopMeow;
 
 /// <summary>
-/// Shows each explosion once: its flash, fire, smoke and flying earth, the rock a blast in the pass throws, and the
+/// Shows each explosion once: its flash, fire, smoke and flying earth, the rock a blast in the pass throws and the stones that roll from it, and the
 /// people and wolves it tears into parts that fly out, land and lie in their blood for a while.
 /// </summary>
 internal sealed class BlastView {
@@ -28,6 +28,19 @@ internal sealed class BlastView {
         public bool Landed;
     }
 
+    /// <summary>A stone of a fallen section of the pass, rolling along the trail: how far along and to the side it is and how fast it moves each way.</summary>
+    private sealed class Stone {
+        public required MeshInstance3D Node;
+        public Basis Shape;
+        public Vector3 Scale;
+        public float Radius, Along, Side, Speed, Drift, Lift, Rise, Lowest, Highest, Age, Life;
+    }
+
+    /// <summary>Stones that roll from each fallen section, how far past the trail's ends they may roll, and the seconds one takes to shrink away.</summary>
+    private const int StonesASection = 12;
+    private const float StonesPast = 5, StoneFade = .6f;
+
+    private readonly List<Stone> stones = new();
     private readonly WorldView view;
     private readonly Node3D root = new() { Name = "Blasts" };
     private readonly OmniLight3D flash = new() { LightColor = new Color("ffc27a"), OmniRange = 16, ShadowEnabled = false, Visible = false };
@@ -61,27 +74,30 @@ internal sealed class BlastView {
     public void Reset(World world) {
         foreach (var part in parts) part.Node.QueueFree();
         parts.Clear();
+        foreach (var stone in stones) stone.Node.QueueFree();
+        stones.Clear();
         shown = 0;
-        foreach (var blast in world.S.Blasts) shown = Math.Max(shown, blast.Id);
+        foreach (var blast in world.Explosives.Recent) shown = Math.Max(shown, blast.Id);
     }
 
     /// <summary>Shows the blasts that have gone off since the last frame on the player's level, and moves the parts in the air.</summary>
     public void Update(World world, float dt) {
-        foreach (var blast in world.S.Blasts) {
+        foreach (var blast in world.Explosives.Recent) {
             if (blast.Id <= shown) continue;
             shown = blast.Id;
             bool sameLevel = blast.CaveFloor.HasValue == world.Caves.Underground;
-            if (sameLevel && world.Time - blast.Time <= Fresh) Show(blast);
+            if (sameLevel && world.Time - blast.Time <= Fresh) Show(blast, world);
         }
         if (flashAge < FlashSeconds) {
             flashAge += dt;
             flash.LightEnergy = 9 * (1 - flashAge / FlashSeconds);
             flash.Visible = flashAge < FlashSeconds;
         }
+        for (int i = stones.Count - 1; i >= 0; i--) if (!Move(stones[i], dt)) { stones[i].Node.QueueFree(); stones.RemoveAt(i); }
         for (int i = parts.Count - 1; i >= 0; i--) if (!Move(parts[i], dt)) { parts[i].Node.QueueFree(); parts.RemoveAt(i); }
     }
 
-    private void Show(Blast blast) {
+    private void Show(Blast blast, World world) {
         float floor = blast.CaveFloor ?? WorldView.StandsAt(blast.Pos).Y;
         var at = WorldView.To3(blast.Pos, floor + .4f);
         flash.Position = at + Vector3.Up * 1.2f;
@@ -90,11 +106,74 @@ internal sealed class BlastView {
         view.Burst(at, Ember, 24, 14, .9f, 9, .16f);
         view.Burst(at, Earth, 30, 10, 1.3f, Gravity, .16f);
         view.Burst(at + Vector3.Up * .8f, Smoke, 26, 3.5f, 3, -1.1f, 1.2f, 1.6f);
-        if (blast.Rock) {
+        if (blast.PassSections != 0) {
             view.Burst(at + Vector3.Up, Rubble, 44, 11, 1.6f, Gravity, .3f);
             view.Burst(at + Vector3.Up * 1.5f, Smoke, 14, 5, 3.2f, -.8f, 1.1f, 1.8f);
+            for (int section = 0; section < MountainPass.Sections; section++)
+                if ((blast.PassSections >> section & 1) != 0) Tumble(section, world.Pass);
         }
         foreach (var victim in blast.Victims) TearApart(victim, blast, floor);
+    }
+
+    /// <summary>Stones of a fallen section roll out along the trail toward open ground, as far as the next standing rock.</summary>
+    private void Tumble(int section, MountainPass pass) {
+        var (valley, badlands) = MountainPass.Span(section);
+        // The trail runs from the valley toward lower Y. A stone may roll either way until it meets standing rock.
+        float highest = valley, lowest = badlands;
+        for (int next = section - 1; next >= -1 && (next < 0 || pass.Cleared(next)); next--) highest += next < 0 ? StonesPast : MountainPass.SectionLength;
+        for (int next = section + 1; next <= MountainPass.Sections && (next == MountainPass.Sections || pass.Cleared(next)); next++)
+            lowest -= next == MountainPass.Sections ? StonesPast : MountainPass.SectionLength;
+        for (int i = 0; i < StonesASection; i++) {
+            float radius = .16f + Roll() * Roll() * .4f;
+            float y = Mathf.Lerp(badlands, valley, Roll());
+            bool toValley = lowest >= badlands || highest > valley && Roll() < .5f;
+            var node = Sphere(root, radius, Vector3.Zero, Rubble, new Vector3(1, .7f + Roll() * .25f, .8f + Roll() * .35f), 5);
+            node.Basis = new Basis(new Vector3(Roll() - .5f, Roll() - .5f, Roll() - .5f).Normalized(), Roll() * Mathf.Tau) * node.Basis;
+            stones.Add(new Stone {
+                Node = node,
+                Shape = node.Basis.Orthonormalized(),
+                Scale = node.Scale,
+                Radius = radius,
+                Along = y,
+                Side = (Roll() - .5f) * 2 * (PassTerrain.HalfWidth - radius),
+                Speed = (toValley ? 1 : -1) * (2.2f + Roll() * 4.5f),
+                Drift = (Roll() - .5f) * 1.6f,
+                Lift = .3f + Roll() * 2.6f,
+                Rise = Roll() * 3,
+                Lowest = lowest + radius,
+                Highest = highest - radius,
+                Life = 2.6f + Roll() * 2.4f,
+            });
+            Place(stones[^1]);
+        }
+    }
+
+    /// <summary>Rolls a stone on along the trail, slowing, and shrinks it away at the end. False once it is gone.</summary>
+    private static bool Move(Stone stone, float dt) {
+        stone.Age += dt;
+        if (stone.Age >= stone.Life) return false;
+        stone.Rise -= Gravity * dt;
+        stone.Lift += stone.Rise * dt;
+        if (stone.Lift < 0) { stone.Lift = 0; stone.Rise = stone.Rise < -2 ? -stone.Rise * .3f : 0; }
+        float slowing = MathF.Exp(-(stone.Lift > 0 ? .25f : 1.1f) * dt);
+        stone.Speed *= slowing; stone.Drift *= slowing;
+        float along = Math.Clamp(stone.Along + stone.Speed * dt, stone.Lowest, stone.Highest);
+        float reach = PassTerrain.HalfWidth - stone.Radius, side = Math.Clamp(stone.Side + stone.Drift * dt, -reach, reach);
+        // A stone turns as far as it travels over the ground.
+        var moved = new Vector3(side - stone.Side, 0, along - stone.Along);
+        if (along == stone.Lowest || along == stone.Highest) stone.Speed = 0;
+        if (moved.LengthSquared() > 1e-10f)
+            stone.Shape = new Basis(Vector3.Up.Cross(moved).Normalized(), moved.Length() / stone.Radius) * stone.Shape;
+        stone.Along = along; stone.Side = side;
+        Place(stone);
+        return true;
+    }
+
+    private static void Place(Stone stone) {
+        var at = new Vector2(PassTerrain.Centre(stone.Along) + stone.Side, stone.Along);
+        float left = stone.Life - stone.Age, size = Math.Clamp(left / StoneFade, 0, 1);
+        stone.Node.Position = WorldView.To3(at, PassTerrain.Height(at) + stone.Lift + stone.Radius * .7f * size);
+        stone.Node.Basis = stone.Shape.Orthonormalized() * Basis.FromScale(stone.Scale * Math.Max(size, .001f));
     }
 
     /// <summary>Throws a body's parts out from the blast, with a spray of blood where it stood.</summary>

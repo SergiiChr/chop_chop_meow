@@ -73,6 +73,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --cave-blockage` | Start before the skeleton with a pickaxe and lit lantern. Use `--unlit` to see only the light from outside. Choose the stock with `--blockage-remaining` or hold the mining control automatically with `--blockage-mine` |
 | `--showcase --badlands-entrance 1` | Start one metre outside the cleared far cave mouth. Set the distance with the number, `--badlands-across` to stand to one side, and `--zoom`, `--camera-turn` or `--camera-pitch` to inspect the steppe from another angle, or `--badlands-first-person` to look out from the mouth. Add `--badlands-overview` with `--zoom .039 --camera-turn -45 --camera-pitch 79` to see the whole region from above |
 | `--showcase --blast camp` | Start by a camp with a lit explosive charge. `--blast pass` starts at the pass's next standing rock instead. `--fuse 3` sets the seconds left, `--blast-near` stands the player in reach, `--pass-cleared 3` brings the first rocks down beforehand and `--pass-from badlands` comes from the far side |
+| `--showcase --world-map valley` | Draw half of the whole world from straight above with the interface hidden: `valley` or `badlands`, at the same scale and under the same line across, so the two pictures join on the pass. `--pass-cleared 7` brings the pass's rocks down beforehand. |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
@@ -146,7 +147,8 @@ The game draws the film itself, so a change to a model or a shot means making th
 `./build.py setup` downloads and installs the pinned Terrain3D Linux x86_64 runtime when needed.
 `./tools/ground_textures.py` and `./tools/surface_textures.py` repack the committed ground and model surface textures
 from their pinned CC0 sources, `./tools/polyhaven_textures.py` downloads the shore and ground photoscans drawn as they
-are, `./tools/water_textures.py` downloads the water's textures, `./tools/food_models.py` bakes the committed
+are, `./tools/water_textures.py` downloads the water's textures, `./tools/grain_textures.py` draws the grains of the gravel
+and black powder heaps, `./tools/food_models.py` bakes the committed
 food models from theirs, and `./tools/nettle_models.py` the nettle and the nettle rope.
 Sources and licenses of the environment assets are in [assets/README.md](assets/README.md).
 

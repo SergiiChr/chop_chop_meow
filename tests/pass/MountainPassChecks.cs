@@ -31,6 +31,7 @@ public static class MountainPassChecks {
         Require(world.Pass.Cleared(0), "a blast at the first rock's face should bring it down");
         for (int section = 1; section < MountainPass.Sections; section++)
             Require(!world.Pass.Cleared(section), $"section {section + 1} is out of the first blast's reach and should stand");
+        Require(world.Explosives.Recent[^1].PassSections == 1, $"the blast should tell every window that the first rock alone came down, but it tells of sections {world.Explosives.Recent[^1].PassSections:b}");
         MountainPassSteps.WalkTrail(world, PassTerrain.ValleyEnd, PassTerrain.BadlandsEnd);
         float second = MountainPass.Span(1).Valley;
         Require(world.Player.Y < MountainPass.Span(0).Valley - 2 && world.Player.Y > second - .2f,
@@ -70,5 +71,6 @@ public static class MountainPassChecks {
         SetOff(world, PutDownCharge(world, away), away + new Vector2(0, 9));
         for (int section = 0; section < MountainPass.Sections; section++)
             Require(!world.Pass.Cleared(section), "a blast out of reach of the rock should bring none of it down");
+        Require(world.Explosives.Recent[^1].PassSections == 0, "a blast out of reach of the rock should tell of no fallen rock");
     }
 }

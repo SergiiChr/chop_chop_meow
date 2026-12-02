@@ -265,7 +265,7 @@ UI and input:
 | `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits set in the walls of the cave's passages, their drawn size and their meshes |
 | `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs` | Explosive charges: putting down, picking up, the fuse, and what a blast kills, destroys and breaks |
 | `src/explosives/display/ChargeProp.cs`, `src/explosives/display/ChargeShape.cs`, `src/explosives/display/ChargePanel.cs` | A charge on the ground with the spark on its fuse, and its panel |
-| `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, and the torn body parts and blood |
+| `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, the stones that roll from fallen pass rock, and the torn body parts and blood |
 | `src/world/environments/caves/CaveBlockage.cs`, `src/world/environments/caves/display/CaveBlockageProp.cs` | The far exit's stone deposit and its falling rocks |
 | `src/world/environments/caves/model/CaveDaylight.cs`, `src/world/environments/caves/display/CaveMouthLight.cs`, `src/world/environments/caves/display/CaveSunshaft.cs` | Sunlight entering the valley and Badlands cave mouths and the light it scatters inside |
 | `src/world/environments/badlands/display/BadlandsView.cs`, `src/world/environments/badlands/display/BadlandsMesh.cs`, `src/world/environments/badlands/display/BadlandsPlants.cs`, `src/world/environments/badlands/display/BadlandsPortal.cs` | Chunked Badlands rock and ground, shared valley grasses and textured foliage, and the far cave arch |
@@ -2279,7 +2279,8 @@ A charge on the ground is a `ThingKind.ExplosiveCharge` thing. `Thing.Fuse` hold
 3. Each thing in reach is felled, broken, cleared or destroyed (`Explosives.BlastThings`, `Construction.Blast`,
    `Boats.Destroy`, `Piers.Destroy`). Another charge has its fuse cut to a moment. Gravel path tiles and pipes in
    reach go too.
-4. `MountainPass.Blast` brings down the rock sections in reach.
+4. `MountainPass.Blast` brings down the rock sections in reach, and the blast keeps which (`Blast.PassSections`), so
+   each window rolls stones from them along the trail as far as the next standing rock (`BlastView`).
 5. The blast is added to `SaveState.Blasts` with its victims and stays there a few seconds.
 
 `SaveState.Blasts` travels in the world's state entry, so every window shows a blast it has not shown yet

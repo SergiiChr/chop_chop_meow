@@ -56,6 +56,8 @@ public partial class WorldView : Node3D {
     public Sounds? Sounds;
     // A 30° pitch keeps the old 2:1 isometric footprint; this ortho height matches the old 85 px actor scale at zoom 1.
     private const float Pitch = 30, BaseSize = 14.5f, OverheadFar = 200;
+    /// <summary>Metres from the top of the picture to its bottom at a zoom of one.</summary>
+    internal const float OverheadSize = BaseSize;
     /// <summary>Degrees the camera is turned round the player from where the game puts it, and its pitch in place of the game's, for a review from another side.</summary>
     public float CameraTurn;
     /// <summary>A spot the camera keeps on in place of the player, for a review scene whose subject is away from them.</summary>

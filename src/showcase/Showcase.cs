@@ -76,6 +76,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Has("--cave-blockage")) { CaveBlockageReview(); return; }
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
         if (Launch.Value("--blast") is string blast) { BlastReview(blast); return; }
+        if (Launch.Value("--world-map") is string half) { WorldMap(half); return; }
         if (Launch.Has("--brickwork")) { BrickworkReview(); return; }
         if (Launch.Value("--pier") is string pier) { PierReview(pier); return; }
         if (Launch.Value("--straw-bed") is string bedPose) { StrawBedScene(bedPose); return; }
@@ -162,6 +163,29 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         if (Launch.Value("--camera-pitch") is string pitch) view.CameraPitch = float.Parse(pitch);
         if (Launch.Has("--hide-ui")) ui.Visible = false;
+        panel.Close();
+        world.Look();
+    }
+
+    /// <summary>
+    /// Half of the whole world from straight above, the "valley" or the "badlands", each drawn on its own ground at the
+    /// same scale and under the same line across, so the two pictures join where the view changes on the pass.
+    /// <c>--pass-cleared</c> brings down the pass's first rocks beforehand.
+    /// </summary>
+    private void WorldMap(string half) {
+        const float span = 400;
+        world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .31f);
+        world.S.PassCleared = (1 << (int)Launch.Number("--pass-cleared", 0)) - 1;
+        bool badlands = half == "badlands";
+        world.Player = badlands ? BadlandsTerrain.Point(0, span / 2) : Terrain.Spawn;
+        view.EnvironmentReview = true;
+        view.EnvironmentCenter = new Vector2(BadlandsTerrain.Mouth.X, badlands ? BadlandsTerrain.Mouth.Y - span * .4f : BadlandsTerrain.Mouth.Y + span * .4f);
+        view.EnvironmentCameraDistance = 370;
+        view.CameraTurn = -45;
+        view.CameraPitch = 89.9f;
+        view.Zoom = WorldView.OverheadSize / span;
+        kit.HoldWhile(() => true);
+        ui.Visible = false;
         panel.Close();
         world.Look();
     }

@@ -100,6 +100,9 @@ public sealed class Explosives(World world) {
     /// <summary>Whether two heights are both on the surface, or both underground within a blast's reach of each other.</summary>
     private static bool SameLevel(float? a, float? b) => a is float low && b is float high ? Math.Abs(low - high) <= BlastRadius : a == null && b == null;
 
+    /// <summary>The explosions of the last few seconds, oldest first, which every window shows once.</summary>
+    public IReadOnlyList<Blast> Recent => world.S.Blasts;
+
     private void Explode(Thing charge) {
         world.S.Things.Remove(charge);
         var blast = new Blast { Id = world.S.NextId++, X = charge.X, Y = charge.Y, CaveFloor = charge.CaveFloor, Time = world.Time };
@@ -112,10 +115,10 @@ public sealed class Explosives(World world) {
         }
         BlastPeople(charge, blast);
         BlastThings(charge);
-        blast.Rock = world.Pass.Blast(charge.Pos, charge.CaveFloor);
+        blast.PassSections = world.Pass.Blast(charge.Pos, charge.CaveFloor);
         world.S.Blasts.Add(blast);
         world.Play("explosion", charge.Pos);
-        if (blast.Rock) world.Play("rock_blast", charge.Pos);
+        if (blast.PassSections != 0) world.Play("rock_blast", charge.Pos);
     }
 
     private void BlastPeople(Thing charge, Blast blast) {

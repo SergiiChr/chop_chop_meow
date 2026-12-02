@@ -42,9 +42,9 @@ public sealed class MountainPass(World world) {
         person.PassNotice = near;
     }
 
-    /// <summary>Brings down every standing section within a surface blast's reach, and tells whether any came down.</summary>
-    internal bool Blast(Vector2 at, float? caveFloor) {
-        if (caveFloor != null) return false;
+    /// <summary>Brings down every standing section within a surface blast's reach, and tells which came down, one bit each.</summary>
+    internal int Blast(Vector2 at, float? caveFloor) {
+        if (caveFloor != null) return 0;
         int before = world.S.PassCleared;
         for (int section = 0; section < Sections; section++) {
             var (valley, badlands) = Span(section);
@@ -52,7 +52,7 @@ public sealed class MountainPass(World world) {
             var nearest = new Vector2(Math.Clamp(at.X, middle - PassTerrain.HalfWidth, middle + PassTerrain.HalfWidth), y);
             if (at.DistanceSquaredTo(nearest) <= Explosives.BlastRadius * Explosives.BlastRadius) world.S.PassCleared |= 1 << section;
         }
-        return world.S.PassCleared != before;
+        return world.S.PassCleared & ~before;
     }
 
     /// <summary>Whether a save's cleared sections are ones the pass has.</summary>
