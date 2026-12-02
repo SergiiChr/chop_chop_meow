@@ -126,7 +126,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     }
 
     /// <summary>
-    /// A charge with a burning fuse at a camp, or at the pass's next standing rock, for looking at the blast.
+    /// A charge with a burning fuse at a camp, by a campfire with a worker on every seat, or at the pass's next standing
+    /// rock, for looking at the blast.
     /// <c>--fuse</c> sets the seconds left, <c>--blast-near</c> stands the player in reach, <c>--pass-cleared</c> brings
     /// down the first rocks beforehand and <c>--pass-from badlands</c> approaches from the far side.
     /// </summary>
@@ -143,6 +144,25 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             at = new Vector2(PassTerrain.Centre(y), y);
             float away = y + back * (Launch.Has("--blast-near") ? 2.5f : 6.5f);
             stand = new Vector2(PassTerrain.Centre(away), away);
+        } else if (scene == "campfire") {
+            // Every seat round a campfire taken by a worker on a break, and wolves closing in once it is dusk.
+            var fire = world.Add(ThingKind.Campfire, Terrain.Spawn + new Vector2(1, -3));
+            world.S.Things.RemoveAll(thing => thing != fire && thing.Pos.DistanceTo(fire.Pos) < 12);
+            world.ClearGround(fire);
+            var post = world.Add(ThingKind.Signpost, fire.Pos + Vector2.Left * 7);
+            world.S.Backpack.Add(Inventory.Coins, 2000);
+            world.Player = post.Pos + Vector2.One;
+            for (int seat = 0; seat < BreakSeats.FireSeats; seat++)
+                if (world.Hire(post, world.Data.HireOffers[1]) is Worker worker)
+                    worker.Pos = fire.Pos + Vector2.FromAngle(seat * Mathf.Tau / BreakSeats.FireSeats) * BreakSeats.FireRadius;
+            stand = fire.Pos + (Launch.Has("--blast-near") ? new Vector2(2.5f, 2) : new Vector2(7, 5));
+            world.Player = stand;
+            for (int frame = 0; frame < 600 && world.CampfireMusic.SongAt(fire.Id).Track == 0; frame++) world.Tick(1f / 60);
+            if (world.Dusk)
+                foreach (var from in (ReadOnlySpan<Vector2>)[new(-3.2f, 1.5f), new(.5f, -3.6f), new(3.4f, -1.2f)])
+                    world.S.Wolves.Add(new Wolf { Pos = fire.Pos + from });
+            at = fire.Pos + new Vector2(.9f, .9f);
+            view.CameraOn = fire.Pos;
         } else {
             at = Terrain.Spawn + new Vector2(9, 2);
             world.S.Things.RemoveAll(thing => thing.Pos.DistanceTo(at) < 12);
