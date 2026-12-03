@@ -4,8 +4,21 @@ using static Checks;
 
 internal static class TunnelGeometryChecks {
     internal static void Run(GameData data) {
+        Test(CheckTheUnfinishedTunnelKeepsTheWalkerClearOfItsRockFace, data);
         Test(CheckTheUtilityTunnelCanBeWalkedBothWays, data);
         Test(CheckTheWidenedTunnelKeepsTheCaveMouth, data);
+    }
+
+    private static void CheckTheUnfinishedTunnelKeepsTheWalkerClearOfItsRockFace(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        site.Progress = world.Tunnel.StageSeconds * .05f;
+        var face = TunnelTerrain.At(TunnelTerrain.Length * .05f);
+        world.Player = TunnelTerrain.At(-2);
+        for (int i = 0; i < 80; i++) world.MovePlayer(TunnelTerrain.Inward * .048f);
+        Require(world.Player.DistanceTo(face) < 1.3f, "the open apron and passage should let a worker approach the face");
+        for (int i = 0; i < 48; i++) world.MovePlayer(TunnelTerrain.Inward * .048f);
+        float gap = world.Player.DistanceTo(face);
+        Require(gap is >= .20f and < .36f, $"holding forward should stop close enough to dig, without pressing the player's body into the face, gap {gap}");
     }
 
     private static void CheckTheUtilityTunnelCanBeWalkedBothWays(GameData data) {

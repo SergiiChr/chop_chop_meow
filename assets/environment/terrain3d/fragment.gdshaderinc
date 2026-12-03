@@ -36,7 +36,7 @@
         float height = wide ? 3.45 : 2.32;
         float arc = max(0.0, (v_vertex.y - spring) / (height - spring));
         float half_open = tunnel_width * sqrt(max(0.0, 1.0 - arc * arc));
-        if (along > -1.7 && along < 7.0 && abs(across) < half_open) discard;
+        if (tunnel_cut_span.y <= tunnel_cut_span.x && along > -1.7 && along < 7.0 && abs(across) < half_open) discard;
 
         if (!IN_SHADOW_PASS && tunnel_roof_cut(v_vertex, tunnel_axis, tunnel_cut_span, cutaway_back)) discard;
     }

@@ -99,7 +99,7 @@ internal static class TunnelShape {
             float rise = Mathf.Lerp(-.12f, crown, y / (float)rows);
             float arch = MathF.Sqrt(Math.Max(.054f, 1 - MathF.Pow(Math.Max(0, (rise - NarrowSpring) / (crown - NarrowSpring)), 2)));
             return new Vector3((x / (float)columns * 2 - 1) * (TunnelTerrain.NarrowHalfWidth + .16f) * arch, rise,
-                (Hash(x * 13 + y * 7) - .5f) * .22f);
+                Hash(x * 13 + y * 7) * .16f - .036f);
         }
     }
 

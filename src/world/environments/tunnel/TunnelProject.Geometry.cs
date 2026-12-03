@@ -22,17 +22,17 @@ public sealed partial class TunnelProject {
     internal float ClearedLength => ClearingProgress * TunnelTerrain.Length;
 
     /// <summary>Half the open floor's width at this distance along the tunnel, or zero in rock.</summary>
-    internal float HalfWidthAt(Vector2 at) {
+    internal float HalfWidthAt(Vector2 at, float faceClearance = 0) {
         if (Stage == TunnelStage.Unmarked) return 0;
         float along = TunnelTerrain.Along(at);
         float length = OpenLength;
-        if (along < -TunnelTerrain.ValleyApron || along > length && (length < TunnelTerrain.Length || along > length + TunnelTerrain.BadlandsApron))
-            return 0;
+        float end = length < TunnelTerrain.Length ? length - faceClearance : length + TunnelTerrain.BadlandsApron;
+        if (along < -TunnelTerrain.ValleyApron || along > end) return 0;
         return along < ClearedLength && ClearingProgress > 0
             ? TunnelTerrain.WideHalfWidth : TunnelTerrain.NarrowHalfWidth;
     }
 
-    internal bool Stands(Vector2 at) => TunnelTerrain.OnBed(at, HalfWidthAt(at) - TunnelTerrain.WallClearance);
+    internal bool Stands(Vector2 at) => TunnelTerrain.OnBed(at, HalfWidthAt(at, TunnelTerrain.WallClearance) - TunnelTerrain.WallClearance);
 
     /// <summary>Whether walking directly along the tunnel should pass the other cave without turning into it.</summary>
     internal bool HeadsThrough(Vector2 from, Vector2 to) =>

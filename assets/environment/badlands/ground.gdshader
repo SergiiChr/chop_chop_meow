@@ -30,7 +30,7 @@ void fragment() {
 		if (along > 0.35 && dot(aside, aside) < 3.6 + 0.3 * dither) discard;
 	}
 
-	if (tunnel_width > 0.0 && at.y > 0.12) {
+	if (tunnel_width > 0.0 && at.y > 0.12 && tunnel_cut_span.y <= tunnel_cut_span.x) {
 		vec2 offset = at.xz - tunnel_axis.xy;
 		float distance = dot(offset, tunnel_axis.zw);
 		float side = dot(offset, vec2(-tunnel_axis.w, tunnel_axis.z));
