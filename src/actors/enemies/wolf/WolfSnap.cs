@@ -161,7 +161,7 @@ public sealed class WolfSnap(World world) {
             return;
         }
         bool pins = throat && !world.FireDeters(wolf, world.Player);
-        if (!pins) world.HurtPlayer(world.Data.WolfBite);
+        if (!pins) world.HurtByWolf(wolf.Pos, mark, world.Data.WolfBite, throat ? 1.37f : .78f);
         if (world.DoorTug.TugOut(wolf) || !pins) world.Play("wolf_bite", mark);
         else world.WolfHunt.Pin(wolf);
     }

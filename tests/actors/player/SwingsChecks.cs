@@ -27,6 +27,7 @@ public static class SwingsChecks {
         Test(CheckAxeSwingsTakeTurnsAndTheSweepCatchesOnlyAWolfInTheAir, data);
         Test(CheckAWolfStandsTwoBlowsOfASteelAxeAndFallsToTheThirdOrFourth, data);
         Test(CheckAnAxeCanHitANearbyPlayer, data);
+        Test(CheckAMissedSwingDoesNotShowAnImpact, data);
         Test(CheckSwingsPassAboveAPlayerBelowAPlatform, data);
         Test(CheckATorchSwingPassesBelowAPlayerOnAPlatform, data);
         Test(CheckAWorkingEndHitsAWorkerOnlyOnce, data);
@@ -50,14 +51,34 @@ public static class SwingsChecks {
         ahead.Pos = world.Player + Vector2.Right * 1.15f;
         beside.Pos = world.Player + Vector2.Down * 1.15f;
         Give(world, "steel_axe");
+        var impacts = new List<CombatImpact>();
+        world.CombatImpacted = impacts.Add;
 
         world.Attack(Vector2.Right);
         SnapTick(world, .14f);
-        Require(ahead.Health == 100, "The axe must not hurt another player during its wind-up.");
+        Require(ahead.Health == 100 && impacts.Count == 0, "A wind-up must neither hurt another player nor show an impact.");
         SnapTick(world, .46f);
         Require(ahead.Health is >= 96.8f and <= 97.8f,
             $"The axe should deal one chop to the player in its path, who has {ahead.Health} health left.");
         Require(world.Health == 100 && beside.Health == 100, "The axe must not hit its owner or the player beside them.");
+        Require(impacts is [{ Kind: CombatantKind.Player, Fatal: false } hit] && hit.Id == ahead.Id &&
+            hit.At == ahead.Pos && hit.Direction == Vector2.Right && hit.Damage == 100 - ahead.Health,
+            "The hit must report the victim, position, direction and health lost exactly once at contact.");
+    }
+
+    /// <summary>Missing with a blow still plays the swing, but shows no blood or reaction.</summary>
+    private static void CheckAMissedSwingDoesNotShowAnImpact(GameData data) {
+        var (world, guest, _) = Hosted(data);
+        guest.Pos = world.Player + Vector2.Left * 1.15f;
+        Give(world, "steel_axe");
+        var impacts = new List<CombatImpact>();
+        world.CombatImpacted = impacts.Add;
+        var heard = Listen(world);
+
+        world.Attack(Vector2.Right);
+        SnapTick(world, .85f);
+        Require(guest.Health == 100 && impacts.Count == 0, "A swing away from another player must not report a hit.");
+        Require(heard.Contains("tool_air_swing"), "A miss must still play the swing's whoosh.");
     }
 
     /// <summary>A nearby player below a high platform is out of reach of both an axe and a bucket swung from the top.</summary>

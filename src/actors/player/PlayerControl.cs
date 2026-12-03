@@ -156,6 +156,7 @@ public sealed class PlayerControl {
         // A key held through a change of movement controls starts in its new direction immediately.
         if (targetedMovement != targeted) { targetedMovement = targeted; momentum = default; }
         world.Me.TargetedYaw = targeted ? aim.Angle() : null;
+        view.TargetedAt = targetedAt;
         if (world.Me.BoatId != 0) {
             var keys = !kit.Paused && !panel.Map.Visible && world.Me.BoatSeat == 0 && world.Me.BoatStep == BoatStep.None ? MovementKeys() : Vector2.Zero;
             (int Boat, int Thrust, int Helm) input = (world.Me.BoatId, -(int)keys.Y, (int)keys.X);

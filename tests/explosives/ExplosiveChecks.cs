@@ -116,6 +116,7 @@ public static class ExplosiveChecks {
         SetOff(world, charge, Site + new Vector2(4.9f, 0));
         Require(world.Dead && world.Me.Blown, "a player within five metres of the blast should be torn apart");
         Require(world.Backpack.Count == 0 && world.ThingsOf(ThingKind.Grave).Count == 0, "nothing the player carried should be left, in the backpack or in a recovery box");
+        Require(world.ThingsOf(ThingKind.HumanCorpse).Count == 0, "a blast should not leave an intact player corpse");
         Require(told.Any(line => line.StartsWith(Explosives.Blown)), "the player should be told an explosion tore them apart");
         Burn(world, data.RespawnSeconds + 1);
         Require(!world.Dead && !world.Me.Blown && world.Health > 0, "the player should come back as after any death");
@@ -144,6 +145,7 @@ public static class ExplosiveChecks {
         Require(world.Find(charge.Id) == null, "the charge should have gone off");
         Require(!world.Workers.Contains(near) && world.Workers.Contains(far), "the blast should kill the worker within five metres and spare the one beyond");
         Require(world.ThingsOf(ThingKind.Grave).Count == 0, "a blast should leave no box of the worker's belongings");
+        Require(world.ThingsOf(ThingKind.HumanCorpse).Count == 0, "a blast should not leave an intact worker corpse");
     }
 
     private static void CheckTheBlastKillsAWolfInReachAndLeavesNoCarcass(GameData data) {

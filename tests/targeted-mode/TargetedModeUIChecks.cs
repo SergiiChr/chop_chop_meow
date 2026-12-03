@@ -23,7 +23,7 @@ public partial class Game {
         var spot = ClearSpotNearby(.65f);
         var wolf = WolfSteps.StillWolf(Hosted, spot - Hosted.Player);
         await ClickWolf(wolf);
-        await Until(() => Facing(spot), "the player turning to face the wolf", 2);
+        await Until(() => Facing(spot) && view.ShowsTargetRing, "the player facing the marked wolf", 2);
         var toward = world.Player.DirectionTo(spot);
         var step = await StepInTargetedMode(down: -1);
         Require(step.Dot(toward) > .97f, $"W must approach the clicked wolf. Moved {step}, toward {toward}.");
@@ -43,6 +43,8 @@ public partial class Game {
         Require(Mathf.Abs(step.Dot(toward)) < .18f && toward.Cross(step) < -.97f,
             $"A must circle left around the clicked wolf. Moved {step}, toward {toward}.");
 
+        await Holding(Key.Shift, () => Until(() => !view.ShowsTargetRing, "the target ring going away with Shift", 2));
+        await Until(() => view.ShowsTargetRing, "the ring returning to the same target on release", 2);
         step = await StepInTargetedMode(down: -1, sprint: true);
         Require(step.X < -.65f && step.Y < -.65f, $"Shift and W must move up screen normally. Moved {step}.");
 
@@ -53,7 +55,8 @@ public partial class Game {
         RemoveWolves(Hosted, w => w == wolf);
         await Frames(4);
         step = await StepInTargetedMode(down: -1);
-        Require(step.X < -.65f && step.Y < -.65f, $"With the target gone, W must move up screen normally. Moved {step}.");
+        Require(step.X < -.65f && step.Y < -.65f && !view.ShowsTargetRing,
+            $"With the target gone, the ring must clear and W must move up screen normally. Moved {step}.");
         Warp(Hosted, home);
         await Frames(4);
     }

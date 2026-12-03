@@ -552,6 +552,7 @@ public sealed partial class GameData {
             ThingKind.TinChip => "Tin ore",
             ThingKind.Grave => "Recovery box",
             ThingKind.WolfCorpse => "Wolf carcass",
+            ThingKind.HumanCorpse => "Human corpse",
             ThingKind.FloatingPage or ThingKind.FallenPage => "Piece of paper",
             ThingKind.CrumpledPage => "Pile of shit",
             ThingKind.CaveDiary => "Diary",

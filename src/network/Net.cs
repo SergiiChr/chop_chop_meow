@@ -47,7 +47,7 @@ public partial class Net : Node {
     private const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 54;
+    private const int Protocol = 55;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     private const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -71,6 +71,7 @@ public partial class Net : Node {
     public event Action<int>? Made;
     public event Action<string, Vector2>? Heard;
     public event Action<int, ActorAction, Vector2>? Acted;
+    internal event Action<CombatImpact>? CombatImpacted;
     public event Action<bool>? Joined;
     /// <summary>A joined game's line dropped and the guest has started trying to get back in.</summary>
     public event Action? Disconnected;
@@ -517,7 +518,7 @@ public partial class Net : Node {
         if (!Hosting) return;
         echoes++;
         // A first hit can finish its brief wince between snapshots.
-        if (sound is "wolf_hit" or "bucket_hit" or "explosion" or "rock_blast") Rpc(MethodName.HearReliably, sound, at);
+        if (sound is "tool_air_swing" or "wolf_hit" or "bucket_hit" or "explosion" or "rock_blast") Rpc(MethodName.HearReliably, sound, at);
         else Rpc(MethodName.Hear, sound, at);
     }
 
@@ -529,11 +530,34 @@ public partial class Net : Node {
 
     /// <summary>Host: lets the guests see a player swing, pump or light a torch.</summary>
     public void Echo(int player, ActorAction action, Vector2 at) {
-        if (Hosting) Rpc(MethodName.See, player, (int)action, at);
+        if (!Hosting) return;
+        Rpc(Swings.IsSwing(action) ? MethodName.SeeSwing : MethodName.See, player, (int)action, at);
     }
+
+    // Keep the attack pose, its whoosh and its impact in order, even if their first packet is lost.
+    [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void SeeSwing(int player, int action, Vector2 at) => See(player, action, at);
 
     [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable, TransferChannel = StreamChannel)]
     private void See(int player, int action, Vector2 at) { if (welcomed) Acted?.Invoke(player, (ActorAction)action, at); }
+
+    /// <summary>Host: sends the hit to every window, including the player who was hit.</summary>
+    internal void Echo(CombatImpact impact) {
+        if (Hosting) Rpc(MethodName.SeeImpact, (int)impact.Kind, impact.Id, impact.At, impact.Height,
+            impact.CaveFloor ?? float.NaN, impact.Direction, impact.Damage, impact.Fatal);
+    }
+
+    [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void SeeImpact(int kind, int id, Vector2 at, float height, float caveFloor,
+        Vector2 direction, float damage, bool fatal) {
+        if (!welcomed || kind < (int)CombatantKind.Player || kind > (int)CombatantKind.DenWolf || id < 0 ||
+            !at.IsFinite() || !float.IsFinite(height) || float.IsInfinity(caveFloor) || !direction.IsFinite() ||
+            !float.IsFinite(damage) || damage <= 0) return;
+        var recipient = (CombatantKind)kind;
+        if (id == 0 && recipient is CombatantKind.Player or CombatantKind.Worker) return;
+        CombatImpacted?.Invoke(new CombatImpact(recipient, id, at, height,
+            float.IsNaN(caveFloor) ? null : caveFloor, direction, damage, fatal));
+    }
 
     // ---------- Updates ----------
 

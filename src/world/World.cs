@@ -21,6 +21,10 @@ public sealed class Thing {
     public ThingKind Kind { get; init; }
     /// <summary>The height of the cave floor this lies on against the valley floor, or null for anything on the surface.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float? CaveFloor { get; set; }
+    /// <summary>The appearance, fall and lifetime of a person killed in combat.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public HumanCorpse? HumanCorpse { get; set; }
+    /// <summary>A recovery box's combat body, so the box need not be drawn through it while it falls.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int HumanCorpseId { get; set; }
     public float X { get; set; }
     public float Y { get; set; }
     /// <summary>A building's turn in radians from its original direction, positive from X toward Y on the ground.</summary>
@@ -155,10 +159,10 @@ public sealed class Thing {
     /// <summary>Whether it is a page of the diary lying in the world.</summary>
     [JsonIgnore] public bool IsPage => Diary.IsPage(Kind);
     /// <summary>
-    /// Whether it is part of the ground everyone shares: everything but a firebug in the air and a page, which shows to one player.
+    /// Whether it is part of the ground everyone shares, apart from firebugs, pages, boats and human corpses.
     /// Such a thing stops building, laying and growing where it is, marks the ground and is remembered under fog.
     /// </summary>
-    [JsonIgnore] public bool TakesGround => !Roams && !IsPage && Kind != ThingKind.Boat;
+    [JsonIgnore] public bool TakesGround => !Roams && !IsPage && Kind is not (ThingKind.Boat or ThingKind.HumanCorpse);
     /// <summary>Whether a player takes it in one go once they reach it: a loose piece or a page.</summary>
     [JsonIgnore] public bool TakenWhole => IsLoose || IsPage;
     [JsonIgnore] public bool IsStorage => Kind is ThingKind.Chest or ThingKind.Grave or ThingKind.Crate or ThingKind.Toolstation or ThingKind.Pile or ThingKind.Barrel;
@@ -397,6 +401,7 @@ public sealed partial class World {
     public SaveState S { get; private set; } = new();
     public Action<string>? Notify;
     public Action<ActorAction, Vector2>? PlayerActed;
+    internal Action<CombatImpact>? CombatImpacted;
     /// <summary>The server takes its newest movement report for the acting player as a wolf's bite lands.</summary>
     internal Action<PlayerState>? PlaceBiteTarget;
     /// <summary>Raised once the whole state has been replaced by a new game, a load or a guest's copy of the host's world; what belonged to the old world resets itself on it.</summary>
@@ -434,6 +439,7 @@ public sealed partial class World {
         Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this);
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
         WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); Swings = new Swings(this);
+        CombatCorpses = new CombatCorpses(this);
         Caves = new Caves(this); CaveDens = new CaveDens(this); Explosives = new Explosives(this); Pass = new MountainPass(this);
         Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this);
         WalkingSurfaces.Add(Piers);
@@ -467,6 +473,7 @@ public sealed partial class World {
     /// <summary>Putting buildings, yards and crates up and taking buildings down.</summary>
     public Construction Construction { get; }
     public Explosives Explosives { get; }
+    internal CombatCorpses CombatCorpses { get; }
     /// <summary>The pass over the hills to the Badlands and the rock that closes it.</summary>
     public MountainPass Pass { get; }
     public Farms Farms { get; }
@@ -861,7 +868,8 @@ public sealed partial class World {
     /// <summary>Whether a point lies within a cliff's or a den's outcrop of solid rock.</summary>
     private static bool InOutcrop(Vector2 p, float margin = 0) => Mines.InOutcrop(p, margin) || WolfPatrols.InOutcrop(p, margin);
     /// <summary>The kinds that are not resources: buildings, yards and what is left on the ground, such as graves.</summary>
-    public static readonly ThingKind[] Structures = Array.FindAll(Kinds.All, kind => GatherRules.Of(kind) == null && !Diary.IsPage(kind));
+    public static readonly ThingKind[] Structures = Array.FindAll(Kinds.All,
+        kind => kind != ThingKind.HumanCorpse && GatherRules.Of(kind) == null && !Diary.IsPage(kind));
     /// <summary>The kinds that stand in the way; resources, yards, campfires, graves, signposts and mines are walked past.</summary>
     private static readonly ThingKind[] Blockers = Array.FindAll(Structures, kind => !Construction.IsZone(kind) && kind != ThingKind.Boat && kind is not (ThingKind.Campfire or ThingKind.StrawBed or ThingKind.Grave or ThingKind.Signpost or ThingKind.Mine or ThingKind.Pier or ThingKind.Hole or ThingKind.Lantern));
     internal static ReadOnlySpan<ThingKind> WalkBlockers => Blockers;
@@ -1527,7 +1535,10 @@ public sealed partial class World {
     /// Applies a blow, interrupts the wolf's attack and starts its reaction, or drops it if the blow kills it.
     /// </summary>
     internal void Strike(Wolf wolf, float damage, bool burnt = false) {
+        float health = wolf.Health;
         wolf.Health -= damage;
+        ReportCombatImpact(CombatantKind.Wolf, wolf.Id, wolf.Pos, Math.Max(.22f, WolfBodies.Top(wolf) - .18f),
+            null, Player, health, wolf.Health);
         wolf.Jump = null;
         wolf.Snap = wolf.Leap = wolf.Recover = wolf.Threaten = wolf.Circle = 0;
         wolf.Route.Clear(); WolfCounter.Clear(wolf);
@@ -1599,12 +1610,43 @@ public sealed partial class World {
         p.Health = Math.Min(FoodEffects.NormalLimit + p.BonusHealth, p.Health - damage);
     }
 
+    /// <summary>Reports only damage actually taken, before a reaction moves or removes the target.</summary>
+    internal void ReportCombatImpact(CombatantKind kind, int id, Vector2 at, float aboveFeet, float? floor,
+        Vector2 from, float before, float after, bool canKill = true) {
+        float loss = Math.Max(0, before) - Math.Max(0, after);
+        if (CombatImpacted == null || loss <= 0) return;
+        float height = (floor ?? WalkingHeight(at)) + aboveFeet;
+        CombatImpacted(new(kind, id, at, height, floor, FallAway(from, at), loss, canKill && after <= 0));
+    }
+
+    private static Vector2 FallAway(Vector2 from, Vector2 at) => from == at ? Vector2.Down : from.DirectionTo(at);
+
+    private static float HitHeight(PlayerState player) => player.Mauled || player.SleepingAt != 0 ? .32f : Caves.StanceOf(player) switch {
+        CaveStance.Crawling => .32f,
+        CaveStance.Bent => .78f,
+        _ => 1.07f
+    };
+
     /// <summary>Damages another player, bringing them down with their belongings intact on a killing blow.</summary>
     internal void HurtByPlayer(PlayerState victim, float damage) {
+        var from = Player;
         using var acting = ActAs(victim);
+        float health = S.Health;
         HurtPlayer(damage);
-        if (S.Health <= 0) Die(DeathCause.FriendlyFire);
+        ReportCombatImpact(CombatantKind.Player, victim.Id, Player, HitHeight(victim), victim.CaveFloor, from, health, S.Health);
+        if (S.Health <= 0) Die(DeathCause.FriendlyFire, FallAway(from, Player));
         else if (Sleep.SleepingAt != 0) Sleep.WakeActor("A hit wakes you.");
+    }
+
+    /// <summary>A wolf's bite damages the acting player and records the hit at the body, including on a doorstep.</summary>
+    internal void HurtByWolf(Vector2 from, Vector2 contact, float damage, float height, bool canKill = true, bool show = true) {
+        var player = S.Actor;
+        float health = S.Health;
+        HurtPlayer(damage);
+        if (!canKill) S.Health = Math.Max(1, S.Health);
+        if (S.Health <= 0) player.FatalWolfBlow = (FallAway(from, contact), player.Mauled || player.SleepingAt != 0);
+        if (show || S.Health <= 0)
+            ReportCombatImpact(CombatantKind.Player, player.Id, contact, height, player.CaveFloor, from, health, S.Health);
     }
 
     private enum DeathCause { Collapse, Blast, FriendlyFire }
@@ -1615,8 +1657,9 @@ public sealed partial class World {
     /// </summary>
     public void Die(bool blown = false) => Die(blown ? DeathCause.Blast : DeathCause.Collapse);
 
-    private void Die(DeathCause cause) {
+    private void Die(DeathCause cause, Vector2 fallAway = default) {
         bool blown = cause == DeathCause.Blast;
+        bool prone = S.Mauled || S.Actor.SleepingAt != 0 || S.Actor.FatalWolfBlow?.Prone == true;
         if (cause == DeathCause.FriendlyFire) S.Mauled = false;
         bool aboard = S.Actor.BoatId != 0;
         if (aboard) Boats.FellOverboard(S.Actor);
@@ -1628,8 +1671,16 @@ public sealed partial class World {
         // After a mauling the box lands past the feet, behind the wolf standing over the player, so the feeding stays visible.
         // The player falls backwards facing the wolf that leapt, so the feet point back the way it came.
         var killer = S.Mauled && !Caves.Underground && !blown ? Hunters.FirstOrDefault(w => w.Pinning) : null;
+        int corpseId = 0;
+        if (!blown && (cause == DeathCause.FriendlyFire || S.Actor.FatalWolfBlow != null || S.Mauled)) {
+            var toward = fallAway != Vector2.Zero ? fallAway
+                : killer == null ? S.Actor.FatalWolfBlow?.Direction ?? Vector2.Down : FallAway(killer.Pos, Player);
+            corpseId = CombatCorpses.Leave(S.Actor, Player, toward, S.Mauled ? Data.RespawnSeconds : 0,
+                prone ? HumanCorpseStart.Prone : HumanCorpseStart.Standing).Id;
+        }
+        S.Actor.FatalWolfBlow = null;
         var box = blown ? null : RecoveryBox(killer == null ? Player : Player + (killer.Pos - Player).Normalized() * 1.5f);
-        if (box != null) { box.Inventory = S.Backpack; box.Inventory.CarriedBy = Inventory.Carrier.None; }
+        if (box != null) { box.Inventory = S.Backpack; box.Inventory.CarriedBy = Inventory.Carrier.None; box.HumanCorpseId = corpseId; }
         int cabin = S.Sheltered;
         S.Backpack = new Inventory { Slots = 24, CarriedBy = Inventory.Carrier.Player }; S.RespawnIn = Data.RespawnSeconds; S.Sheltered = 0; S.Torch = 0; PutOutTorch();
         Doorways.UnlockEmpty(cabin);
@@ -2200,17 +2251,22 @@ public sealed partial class World {
 
     /// <summary>Damages a worker and leaves what they carried in a recovery box if they die.</summary>
     internal void HurtWorker(Worker w, float damage) {
+        float health = w.Health;
         w.HealthLost = Math.Min(Worker.FullHealth, w.HealthLost + damage);
+        float height = w.WorkState is WorkerWorkState.Resting or WorkerWorkState.Perching ? .76f : 1.07f;
+        ReportCombatImpact(CombatantKind.Worker, w.Id, w.Pos, height, null, Player, health, w.Health);
         if (w.Health > 0) return;
-        RemoveWorker(w, leavesItems: true);
+        var corpse = CombatCorpses.Leave(w, FallAway(Player, w.Pos));
+        RemoveWorker(w, leavesItems: true, corpseId: corpse.Id);
         ToolsChanged();
         SayToAll($"{w.Name} was killed by friendly fire.");
     }
 
-    private void RemoveWorker(Worker w, bool leavesItems) {
+    private void RemoveWorker(Worker w, bool leavesItems, int corpseId = 0) {
         ReleaseIn(w.Bag); ReleaseIn(w.ToolSlot);
         if (leavesItems && (w.Bag.Count > 0 || w.Tool != "")) {
             var box = Add(ThingKind.Grave, w.Pos);
+            box.HumanCorpseId = corpseId;
             box.Inventory = w.Bag;
             box.Inventory.CarriedBy = Inventory.Carrier.None;
             box.Inventory.Capacity = 0;
@@ -2837,6 +2893,7 @@ public sealed partial class World {
         }
         S.Things.RemoveAll(ThingKind.Grave, t => t.Inventory.Count == 0);
         S.Things.RemoveAll(ThingKind.WolfCorpse, t => t.Remaining <= 0);
+        CombatCorpses.Tick();
         Trees.Tick();
         LeafSpots.Tick();
         Nettles.Tick();
@@ -3108,7 +3165,7 @@ public sealed partial class World {
     private bool ValidSettlement(SaveState save) {
         if (!MountainPass.Valid(save.PassCleared) || !WolfPatrols.Valid(save.DensDestroyed) || !Explosives.Valid(save)) return false;
         foreach (var t in save.Things) {
-            if (t?.Inventory == null || !StrawBed.Valid(t, save.Time)
+            if (t?.Inventory == null || !StrawBed.Valid(t, save.Time) || !CombatCorpses.Valid(t, save.Time, Data.DaySeconds)
                 || t.CaveFloor is float floor && !Caves.Lies(t.Kind, t.Pos, floor)) return false;
             foreach (var box in Boxes(t))
                 if (box != null && !ValidInventory(box, true, t.Kind == ThingKind.Chest && box == t.Inventory)) return false;

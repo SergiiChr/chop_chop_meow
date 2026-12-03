@@ -1096,7 +1096,7 @@ public static class ActorAnimation {
     /// The pose a share of the way through <paramref name="keys"/>, which run from 0 to 1, carried through each key on
     /// one smooth curve, so the motion neither stops at a key nor turns a corner there.
     /// </summary>
-    private static Pose Flow(float phase, (float At, Pose Pose)[] keys) {
+    internal static Pose Flow(float phase, (float At, Pose Pose)[] keys) {
         int i = 0;
         while (i + 2 < keys.Length && phase >= keys[i + 1].At) i++;
         var (from, to) = (keys[i], keys[i + 1]);

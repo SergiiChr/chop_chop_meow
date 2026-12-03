@@ -30,12 +30,15 @@ public partial class WorldView : Node3D {
     public float LiftProgress;
     public Vector2 Mouse;
     public float Zoom = 1;
+    internal Vector2? TargetedAt;
     public bool Gathering;
     public Thing? GatheringTarget;
     public Vector2? DiggingAt;
     public string? SelectedTool;
     public bool Paused;
     private bool worldReplaced;
+    private readonly CombatReactions combatReactions = new();
+    private readonly Dictionary<(CombatantKind Kind, int Id), (HumanCorpseProp.Handoff Pose, float At)> corpseStarts = new(4);
     /// <summary>One model of everything, drawn behind the ground for the first frames: a pipeline is built on its first draw, which stalls that frame, up to a second on a machine that has not played yet.</summary>
     private Node3D? warmStage;
     private int warmFrames = 3;
@@ -165,7 +168,8 @@ public partial class WorldView : Node3D {
     /// <summary>Build-mode ghosts by building kind, made hidden while loading; mines have one per cliff ore instead.</summary>
     private readonly Dictionary<ThingKind, Prop> ghosts = new(), mineGhosts = new();
     private Prop? ghost;
-    private MeshInstance3D playerRing = null!, placeTile = null!;
+    private MeshInstance3D playerRing = null!, targetRing = null!, placeTile = null!;
+    internal bool ShowsTargetRing => targetRing.Visible;
     private CoastView coast = null!;
     private const float PlacementSize = 1.4f;
     /// <summary>The red on what the remove selector points at.</summary>
@@ -242,9 +246,11 @@ public partial class WorldView : Node3D {
 
     /// <summary>
     /// Where a thing's model stands: on the lake bed for one lying in the shallows, and on the ground everywhere else.
+    /// A corpse rests at the walking height, including on a deck.
     /// A page floats on the water instead, a firebug flies above it and a pump's intake is built into it.
     /// </summary>
-    private static Vector3 RestsAt(Thing t) => t.CaveFloor is float floor ? To3(t.Pos, floor)
+    private Vector3 RestsAt(Thing t) => t.CaveFloor is float floor ? To3(t.Pos, floor)
+        : t.Kind == ThingKind.HumanCorpse ? To3(t.Pos, World.WalkingHeight(t.Pos))
         : t.IsPage || t.Roams || t.Kind is ThingKind.Pump or ThingKind.Pier or ThingKind.Boat ? To3(t.Pos) : StandsAt(t.Pos);
 
     // Some actions put down the whole rig themselves, including falling and pouring water.
@@ -258,6 +264,7 @@ public partial class WorldView : Node3D {
 
     public override void _Ready() {
         World.Replaced += () => {
+            combatReactions.Clear(); corpseStarts.Clear();
             worldReplaced = true; Footpaths.Clear(); counterHits.Clear(); playerSleep.Clear();
             foreach (var other in others.Values) other.Sleep.Clear();
         };
@@ -345,6 +352,7 @@ public partial class WorldView : Node3D {
         BuildLook();
         // Effects hang beside the valley's scene, not in it, so a burst shows underground too: only what a player sees makes one.
         BuildEffects(this);
+        WarmImpactBlood(warmStage);
         blasts = new BlastView(this, this);
         BlastView.Warm(warmStage);
         PileShape.Warm(World.Data);
@@ -359,6 +367,10 @@ public partial class WorldView : Node3D {
         playerRing.Scale = new Vector3(.42f, 1, .42f);
         playerRing.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         playerRing.Visible = false;
+        targetRing = Torus(marks, .94f, 1, Vector3.Zero, Flat(new Color(1, .57f, .24f, .86f), true));
+        targetRing.Scale = new Vector3(.54f, 1, .54f);
+        targetRing.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        targetRing.Visible = false;
         placeTile = Add(marks, new PlaneMesh { Size = Vector2.One * PlacementSize }, GhostValid, Vector3.Zero);
         placeTile.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         placeTile.Visible = false;
@@ -368,6 +380,7 @@ public partial class WorldView : Node3D {
         pipeLayer = new PipeLayerView(); AddChild(pipeLayer);
         overlay = new Overlay { Paint = PaintOverlay }; AddChild(overlay);
         World.PlayerActed += PlayerActed;
+        World.CombatImpacted += ShowCombatImpact;
     }
 
     private ActorRig MakePlayerRig(string shirt, bool local) {
@@ -378,7 +391,25 @@ public partial class WorldView : Node3D {
         return rig;
     }
 
-    public override void _ExitTree() => World.PlayerActed -= PlayerActed;
+    public override void _ExitTree() {
+        World.PlayerActed -= PlayerActed;
+        World.CombatImpacted -= ShowCombatImpact;
+    }
+
+    /// <summary>Shows a blow where it landed in this scene, as the struck actor starts to move with it.</summary>
+    internal void ShowCombatImpact(CombatImpact hit) {
+        if (hit.CaveFloor.HasValue != World.Caves.Underground ||
+            hit.CaveFloor is float floor && Math.Abs(floor - World.Caves.Floor) >= CaveMap.StepHeight ||
+            World.Player.DistanceSquaredTo(hit.At) > World.Data.SightRadius * World.Data.SightRadius) return;
+        if (hit.Fatal) RememberCorpseStart(hit.Kind, hit.Id, hit.At);
+        combatReactions.Hit(hit, Elapsed);
+        var away = To3(hit.Direction);
+        var contact = To3(hit.At, hit.Height) - away * .16f;
+        float ground = hit.CaveFloor ?? World.WalkingHeight(hit.At);
+        int droplets = hit.Fatal ? 19 : 10 + (int)Math.Min(hit.Damage, 6);
+        Burst(contact, ImpactBlood, droplets, hit.Fatal ? 3.3f : 2.6f, .65f, 10, .055f,
+            floor: ground, push: away * .85f);
+    }
 
     // Made once: passing a plain string converts it to a new StringName on every call.
     private static readonly StringName FogPlayer = "player", FogRadius = "radius", FogMemory = "memory";
@@ -419,7 +450,8 @@ public partial class WorldView : Node3D {
             return;
         }
         (pulse, pulseAt, remaining) = (action, target, duration);
-        actor.Time = 0;
+        if (!Swings.IsSwing(action)) actor.Time = 0;
+        else if (actor.Action == action) actor.RestartSwing();
     }
 
     private sealed class Avatar(ActorRig rig, string shirt) {
@@ -829,7 +861,7 @@ public partial class WorldView : Node3D {
         if (firstPerson) SyncCamera();
         return actor switch {
             TargetedActor.OtherPlayer(var other) when World.PlayerById(other.Id) == other && Targetable(other) &&
-                (!firstPerson || PlayerInCamera(RigOf(other.Id))) => other.Pos,
+                (!firstPerson || HumanInCamera(RigOf(other.Id))) => other.Pos,
             TargetedActor.SurfaceWolf(var wolf) when Targetable(wolf) && World.Wolves.Contains(wolf) &&
                 (!firstPerson || WolfInCamera(ModelOf(wolf))) => wolf.Pos,
             TargetedActor.DenWolf(var den) when World.Caves.Underground &&
@@ -839,7 +871,7 @@ public partial class WorldView : Node3D {
         };
     }
 
-    private bool PlayerInCamera(ActorRig? rig) =>
+    private bool HumanInCamera(ActorRig? rig) =>
         rig != null && rig.Root.IsVisibleInTree() &&
         (camera.IsPositionInFrustum(rig.EyePosition) ||
             camera.IsPositionInFrustum(rig.Root.ToGlobal(Vector3.Up * PersonHit[0].Top * .5f)) ||
@@ -944,13 +976,17 @@ public partial class WorldView : Node3D {
         if (World == null || filming) return;
         float dt = Paused ? 0 : Math.Min((float)delta, .1f);
         Elapsed += dt;
+        combatReactions.Expire(Elapsed);
         SyncCamera();
         ShowWarmStage();
         // The review camera follows its actor to where it moved this frame.
         if (AnimationReview) { UpdateReview(dt); SyncCamera(); UpdateFog(); overlay.QueueRedraw(); return; }
         // A menu holds everyone still, but what a replaced world had goes at once, or the start menu would show it.
         bool moved = dt > 0 || worldReplaced;
-        if (moved || EnvironmentReview) UpdateActors(dt);
+        if (moved || EnvironmentReview) {
+            RememberCorpseStarts();
+            UpdateActors(dt);
+        }
         ShowCaves(dt);
         SyncThings(dt);
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
@@ -1166,7 +1202,8 @@ public partial class WorldView : Node3D {
                 Pose(entry.Rig, state, Grade(ActorAnimation.Tool(work), slotted ?? worker.Tool, assignment?.Tools),
                     surface: World, dt: dt, barrel: work == ActorAction.Carry && Barrel.In(worker.Bag) != null,
                     vessel: work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry ? vessel : null, filled: filled,
-                    motion: World.Remote ? null : worker.SurfaceCrossing, report: World.ReportedCrossings.GetValueOrDefault(-worker.Id));
+                    motion: World.Remote ? null : worker.SurfaceCrossing, report: World.ReportedCrossings.GetValueOrDefault(-worker.Id),
+                    reaction: combatReactions.At(CombatantKind.Worker, worker.Id, Elapsed));
                 if (slotted != null) swung.Add(assignment!.Id);
             }
             PlaceSpecialPose(entry.Rig, state);
@@ -1383,6 +1420,9 @@ public partial class WorldView : Node3D {
                 // Under a low ceiling the figure bends or crawls, and nothing is carried in a hand that is on the floor.
                 float flinch = 1 - Mathf.SmoothStep(.035f, .29f, who.CaveBurnAge);
                 if (gait.Low) pose = gait.Pose(pose, state, tool, torch, holdLantern, flinch, CaveDenView.Punch(who.CaveHunt));
+                bool freeHands = tool == null && !torch && !holdLantern && !barrel && vessel == null && !gait.Low
+                    && pull.PullL <= 0 && pull.PullR <= 0 && door == null;
+                pose = combatReactions.At(CombatantKind.Player, who.Id, Elapsed).Apply(pose, state.Yaw, freeHands);
                 ShowStanding(rig, state, pose, gait.Crawl > .5f ? null : tool, torch, door, dt, barrel, vessel,
                     leftHeld: holdLantern || pull.PullL > 0, rightHeld: pull.PullR > 0, gait: gait.Low ? gait : null);
                 gait.Finish(rig, torch, flinch, CaveDenView.Kick(who.CaveHunt), CaveDenView.Punch(who.CaveHunt));
@@ -1402,8 +1442,9 @@ public partial class WorldView : Node3D {
 
     private static void Pose(ActorRig rig, ActorState state, string? tool, bool torch = false, DoorShown? door = null,
         float dt = 0, bool barrel = false, string? vessel = null, bool filled = false, World? surface = null,
-        CrossingMotion? motion = null, CrossingRange report = default) =>
-        ShowStanding(rig, state, StandingPose(rig, state, surface, dt, motion: motion, report: report),
+        CrossingMotion? motion = null, CrossingRange report = default, CombatReactions.Reaction reaction = default) =>
+        ShowStanding(rig, state, reaction.Apply(StandingPose(rig, state, surface, dt, motion: motion, report: report),
+            state.Yaw, tool == null && !barrel && vessel == null && state.Action is ActorAction.Idle or ActorAction.Walk),
             tool, torch, door, dt, barrel, vessel, filled);
 
     /// <summary>Places the upright rig so the pose can aim at the actor's mark in its own frame.</summary>
@@ -1677,6 +1718,7 @@ public partial class WorldView : Node3D {
         foreach (var t in known) {
             seen.Add(t.Id);
             var prop = PropFor(t);
+            if (RecoveryBoxObscuresFall(t)) { Show(prop, false); continue; }
             // Most of an explored valley is out of sight, drawn as it was last seen.
             // That only changes when it is seen again, by this player or another, or when night falls or lifts,
             // so such a thing is settled once and then left alone: only what is in sight is drawn every frame.
@@ -1748,6 +1790,10 @@ public partial class WorldView : Node3D {
         (t.CaveFloor != null ? caves : scene).AddChild(prop.Root);
         props[t.Id] = prop;
         prop.Root.Position = RestsAt(t);
+        if (prop is HumanCorpseProp body && t.HumanCorpse is { VisibleAfter: 0 } corpse) {
+            body.LandAt(HumanCorpseLanding(t, corpse.FallYaw, prop.Root.Position.Y));
+            if (corpseStarts.Remove(CorpseActor(corpse), out var start)) body.StartFrom(start.Pose, prop.Root.Position);
+        }
         // A fresh carcass keeps the heading of the wolf model it replaces.
         // It also waits for the killing blow to land, and is thrown back from where the wolf stood.
         if (prop is CarcassProp carcass && Dying(t.Pos) is { } dying) {
@@ -1760,6 +1806,70 @@ public partial class WorldView : Node3D {
         // A page that appears in front of its player has just come off the tree beside it, and flutters down from its crown.
         if (prop is PageProp page && t.Kind == ThingKind.FallenPage && appeared) { page.Fall = 0; Sounds?.Play("paper_fall", t.Pos); }
         return prop;
+    }
+
+    private static (CombatantKind Kind, int Id) CorpseActor(HumanCorpse corpse) =>
+        (corpse.Kind == HumanCorpseKind.Player ? CombatantKind.Player : CombatantKind.Worker, corpse.ActorId);
+
+    /// <summary>Keeps a visible actor's last drawn pose at a fatal hit, before its live rig is removed.</summary>
+    private void RememberCorpseStart(CombatantKind kind, int id, Vector2 at) {
+        if (id == 0 || corpseStarts.ContainsKey((kind, id))) return;
+        var rig = kind switch { CombatantKind.Player => RigOf(id), CombatantKind.Worker => crew.GetValueOrDefault(id).Rig, _ => null };
+        if (rig == null || !HumanInCamera(rig)) return;
+        var shown = rig.Root.GlobalTransform;
+        // A stale rig from before a warp is not the body that just took the blow.
+        if (new Vector2(shown.Origin.X, shown.Origin.Z).DistanceSquaredTo(at) > .64f) return;
+        corpseStarts[(kind, id)] = (new(rig.ShownPose, new Transform3D(shown.Basis.Orthonormalized(), shown.Origin)), Elapsed);
+    }
+
+    /// <summary>Takes the same pose when a network snapshot reaches the window before its hit event.</summary>
+    private void RememberCorpseStarts() {
+        foreach (var (id, stored) in corpseStarts)
+            if (Elapsed - stored.At > HumanCorpseProp.FallSeconds) corpseStarts.Remove(id);
+        if (worldReplaced) return;
+        foreach (var thing in World.ThingsOf(ThingKind.HumanCorpse)) {
+            if (thing.HumanCorpse is not { VisibleAfter: 0 } corpse ||
+                World.Time - corpse.DiedAt > HumanCorpseProp.RecoveryBoxSeconds || props.ContainsKey(thing.Id)) continue;
+            var (kind, id) = CorpseActor(corpse);
+            RememberCorpseStart(kind, id, thing.Pos);
+        }
+    }
+
+    /// <summary>The linked surface bag appears once the new body has cleared its landing.</summary>
+    private bool RecoveryBoxObscuresFall(Thing thing) =>
+        thing.HumanCorpseId != 0 && thing.CaveFloor == null && Watched(thing.Pos) &&
+        World.Find(thing.HumanCorpseId)?.HumanCorpse is { VisibleAfter: 0 } corpse &&
+        World.Time - corpse.DiedAt < HumanCorpseProp.RecoveryBoxSeconds;
+
+    /// <summary>The first supported place for a human body to land clear of the recovery box at its feet.</summary>
+    private Vector3 HumanCorpseLanding(Thing corpse, float fallYaw, float floor) {
+        var away = Vector2.FromAngle(fallYaw);
+        var across = away.Orthogonal();
+        if ((corpse.Id & 1) != 0) across = -across;
+        ReadOnlySpan<Vector2> options = [
+            away * .63f + across * .68f,
+            away * .63f - across * .68f,
+            away * 1.08f
+        ];
+        foreach (var offset in options) {
+            var hips = corpse.Pos + offset + away * (FallBackView.FallHips - FallBackView.KnockDownSlide);
+            if (!OnFloor(hips, out float height) || !OnFloor(hips + away * .74f, out _) ||
+                !OnFloor(hips - away * .65f, out _) || !OnFloor(hips + across * .27f, out _) ||
+                !OnFloor(hips - across * .27f, out _)) continue;
+            return To3(offset, height - floor);
+        }
+        return Vector3.Zero;
+
+        bool OnFloor(Vector2 at, out float height) {
+            const float acceptableStep = .12f;
+            if (corpse.CaveFloor != null) {
+                bool room = ValleyCaves.Map.Stand(at, floor, out var spot);
+                height = spot.Floor;
+                return room && Math.Abs(height - floor) <= acceptableStep;
+            }
+            height = World.WalkingHeight(at);
+            return Math.Abs(height - floor) <= acceptableStep && World.CanStand(at);
+        }
     }
 
     /// <summary>Whether a model whose thing has left the world plays its way out: a felled tree, and a stump or bush that was dug out rather than built over.</summary>
@@ -1930,6 +2040,12 @@ public partial class WorldView : Node3D {
                 }
                 prop.Body.Scale = new Vector3(width, fullness, width);
                 prop.Body.Position = new Vector3(wobble * .03f, 0, 0);
+                break;
+            case HumanCorpseProp body when !body.Settled && t.HumanCorpse is { } corpse:
+                float age = Math.Max(0, World.Time - corpse.DiedAt);
+                float shown = Clocked(body.Age, age, live, dt);
+                if (first && !Watched(t.Pos) && age >= corpse.VisibleAfter) shown = Math.Max(shown, HumanCorpseProp.FallSeconds);
+                body.ShowAge(shown, corpse.VisibleAfter);
                 break;
             case CarcassProp carcass:
                 // Thrown, the carcass covers the knockback while it is in the air and stays where it lands.
@@ -2615,12 +2731,15 @@ public partial class WorldView : Node3D {
 
     private void UpdateMarkers() {
         if (EnvironmentReview || HideMarkers) {
-            playerRing.Visible = placeTile.Visible = false;
+            playerRing.Visible = targetRing.Visible = placeTile.Visible = false;
             return;
         }
         playerRing.Visible = !World.Dead && Layer == Layer.Surface && !FirstPerson && !belowShown && World.Me.BoatId == 0 && World.Me.PierShed == 0;
         playerRing.Position = To3(World.Player + player.Surface.Offset, (player.Surface.Ready ? player.Surface.Height : World.WalkingHeight(World.Player)) + .015f);
         float floor = belowShown ? World.Caves.Floor : 0;
+        targetRing.Visible = TargetedAt.HasValue && !World.Downed && Layer == Layer.Surface;
+        if (targetRing.Visible && TargetedAt is Vector2 atTarget)
+            targetRing.Position = To3(atTarget, (belowShown ? floor : World.WalkingHeight(atTarget)) + .027f);
         removalMark.Update(World, Removal);
         var ground = DiggingAt.GetValueOrDefault();
         var kind = Placing.GetValueOrDefault();

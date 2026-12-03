@@ -160,6 +160,10 @@ public sealed class PlayerState {
     /// <summary>Where the pack last saw the player, so a wolf starting a bite can lead their run.</summary>
     internal (Vector2 Pos, int Warp)? LastHuntPosition;
     internal bool Busy, PackAttack;
+    /// <summary>The direction and posture of a fatal wolf blow, until the simulation brings the player down.</summary>
+    internal (Vector2 Direction, bool Prone)? FatalWolfBlow;
+    /// <summary>World time when a pinning wolf's next bite can show another impact.</summary>
+    internal float NextMaulingImpact;
     /// <summary>The swing this player has started that has yet to land.</summary>
     internal Swing? Swing;
     /// <summary>The next axe swing is the sideways sweep: it takes turns with the overhead chop.</summary>

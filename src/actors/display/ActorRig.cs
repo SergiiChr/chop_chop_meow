@@ -776,7 +776,11 @@ public sealed class ActorRig {
     internal bool TorchShown => torch.Visible;
     internal Node3D? BottleShown => bottle is { Visible: true } ? bottle : null;
 
+    /// <summary>The last body pose drawn, including work, carried items and flinches.</summary>
+    internal Pose ShownPose { get; private set; }
+
     public void Show(Pose pose, string? tool, bool carrying, bool onRock = false, bool lit = false) {
+        ShownPose = pose;
         torso.RotationDegrees = new Vector3(pose.Lean, pose.Twist, pose.Sway);
         // The head stays nearer upright than the body under it.
         head.RotationDegrees = new Vector3(pose.Head - pose.Lean * .4f, -pose.Twist * .5f, -pose.Sway * .6f);

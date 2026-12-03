@@ -49,6 +49,10 @@ public sealed class Swings(World world) {
         _ => default
     };
 
+    /// <summary>Whether an action is a free swing, including one that misses or uses a bug net.</summary>
+    internal static bool IsSwing(ActorAction action) =>
+        Shape(action).Far > 0 || action == ActorAction.NetSwing || WeaponSwing.Of(action) != null;
+
     /// <summary>Whether a swing from <paramref name="from"/> along <paramref name="aim"/>, a unit vector, touches a wolf's body.</summary>
     public static bool Touches(SwingShape shape, Vector2 from, Vector2 aim, Wolf wolf) {
         var (tail, nose) = WolfBodies.Body(wolf);

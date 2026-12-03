@@ -290,6 +290,7 @@ UI and input:
 | `src/actors/enemies/wolf/WolfCounter.cs` | A struck wolf's sideways hop, skid, run, bound behind the attacker and pivot |
 | `src/actors/enemies/wolf/WolfFollow.cs`, `src/actors/enemies/wolf/model/FollowStage.cs` | Follow mode: campfire and torch circles, and a torch follower bracing, running or standing its ground |
 | `src/actors/player/Swings.cs`, `src/actors/player/model/Swing.cs`, `src/actors/player/model/SwingShape.cs` | Players' swings: when a swing lands, the path of its blade, flame or fist, and whom it touches |
+| `src/actors/combat/CombatImpact.cs`, `src/actors/combat/CombatCorpses.cs`, `src/actors/combat/model/HumanCorpse.cs` | Combat damage reports and the pose, identity and lifetime of bodies left behind |
 | `src/actors/player/model/WeaponSwing.cs` | The motions and contact shapes of tool strikes, including the bucket's loose bail |
 | `src/actors/enemies/wolf/model/Wolf.cs` | `Wolf`, a wolf as the world saves it |
 | `src/actors/enemies/wolf/model/Den.cs` | `Den`, a wolf den's mouth, door and clearance |
@@ -322,6 +323,7 @@ Rendering and sound:
 | `src/world/display/WorldView.cs` | The 3D scene, orthographic camera, picking, lighting and world animation |
 | `src/props/display/TreeFall.cs`, `src/props/display/Thrown.cs` | A felled tree going over about its trunk's foot, and a dug out stump or bush or a chip thrown through the air |
 | `src/props/display/LocalClock.cs` | A count the server keeps, run on by the window between updates for a motion that follows it |
+| `src/actors/combat/display/CombatReactions.cs`, `src/actors/combat/display/HumanCorpseProp.cs` | Keyed hit recoil and the fall from the last visible living pose |
 | `src/world/display/WorldScene.cs` | Ground dressing, particles and the animation review |
 | `src/world/environments/terrain/display/TerrainView.cs` | Mountain and valley terrain through the Terrain3D plugin |
 | `src/world/environments/terrain/display/BedMap.cs` | The baked map of where the drawn water lies, which the terrain draws its beds by |
@@ -908,6 +910,12 @@ Death moves carried items to a recovery box and respawns the player after a 30-s
 Recovery boxes are never automation storage and disappear once empty.
 A box made for a player in the caves rests on the cave floor there (`World.RecoveryBox`).
 
+A player or worker killed in combat leaves a `HumanCorpse` for one in-game day measured from death, including across
+a save and load. It does not block movement or hold the victim’s inventory. When the living pose is visible, the
+body starts its fall from that pose. On the surface, a linked recovery box is still at the original spot but waits
+for the body to clear it before drawing. While wolves feed on a pinned player, the living player’s pinned pose is
+drawn instead of a second body.
+
 ### Sight and fog of war
 
 A player's **line of sight** is the circle of `SightRadius` (20 metres) around them, which ends where the grey fog starts.
@@ -1085,7 +1093,8 @@ The slam's sound and a chest's or crate's `close_chest` start as far ahead of th
 #### Targeted mode
 
 A left-click on a wolf or another player starts targeted mode. The movement keys aim toward, away from or around the
-target instead of following the camera. The player faces the target, and Space aims at it.
+target instead of following the camera. An amber ring marks the active target.
+The player faces the target, and Space aims at it.
 Right-click still aims at the pointer. While Shift is held the usual movement and aim take over without losing the target.
 A target that leaves sight, dies or disappears clears the mode, even while Shift is held.
 The movement report carries the current targeted facing (`PlayerState.TargetedYaw`) to the server and other windows.
@@ -1124,6 +1133,13 @@ Each wolf touched takes its own roll of the damage, the swing's own give or take
 A damaging swing can hit a worker or another player regardless of whom the attacker targeted. The server checks the
 body against the same swing and applies its damage once. It does not hit the attacker.
 The axe, torch and fist pass below someone whose feet stand higher than the swing reaches (`SwingShape.High`).
+A damaging contact sends one `CombatImpact` with the actor, position, direction and actual health taken.
+Swing starts, whooshes and impacts travel reliably and in order.
+A new swing blends out of the last pose already shown instead of rewinding an earlier follow-through.
+Each window draws a short blood spray at the impact. `CombatReactions` bends a struck person's torso and head briefly
+over their current pose, then eases it back. Their movement and action are not interrupted by the visual reaction.
+A miss shows the swing as before, with no impact. Wolf blows and reactions use their own movement but report their
+damage through the same impact path.
 Players use their usual health and recovery rules (`World.HurtByPlayer`). Workers start at 100 health. Damage is saved
 and sent to other windows as `Worker.HealthLost`. At zero health the worker leaves the settlement permanently and
 leaves their bag contents and tool in a recovery box (`World.HurtWorker`).

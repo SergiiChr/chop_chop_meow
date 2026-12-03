@@ -173,6 +173,9 @@ public static class WolfChecks {
         Require(maul.Player == pinned && leaper.Health == data.WolfHealth, "a pinned player can neither move nor fight back");
         for (int i = 0; i < 40 && !maul.Dead; i++) maul.Tick(.1f);
         Require(maul.Dead, "a pinned player should be killed within seconds");
+        var corpse = maul.ThingsOf(ThingKind.HumanCorpse).Single();
+        Require(corpse.Pos == pinned && corpse.HumanCorpse?.VisibleAfter == data.RespawnSeconds,
+            "the pinned body should leave a corpse when the respawn ends its live mauling pose");
         Require(said.Contains("Wolves ate food in your backpack."), $"a player wolves killed should be told only that they ate the food: told {string.Join(" | ", said)}");
         for (int i = 0; i < 20; i++) maul.Tick(.1f);
         Require(packmate.Feeding, "the rest of the pack should stay to feed");
@@ -188,6 +191,7 @@ public static class WolfChecks {
         SafeTick(maul, data.RespawnSeconds);
         Require(!maul.Dead, "respawning should revive the player");
         Require(!maul.Mauled, "respawning should end the mauling");
+        Require(maul.Find(corpse.Id) == corpse, "the player's corpse should remain after their return");
         Require(!maul.Wolves.Contains(leaper), "respawning should send the leaping wolf away");
         Require(!maul.Wolves.Contains(packmate), "respawning should send its packmate away");
     }
@@ -201,6 +205,8 @@ public static class WolfChecks {
         PlaceWolf(world, new Wolf { Pos = world.Player + new Vector2(.8f, 0) });
         for (int i = 0; i < 30 && !world.Dead; i++) world.Tick(.1f);
         Require(world.Dead && !world.Mauled, "a wolf's bite should kill a player on 5 health without pinning them");
+        Require(world.ThingsOf(ThingKind.HumanCorpse).Single().HumanCorpse?.VisibleAfter == 0,
+            "a lethal bite without a pin must leave a body immediately");
         var box = world.Things.Single(t => t.Kind == ThingKind.Grave);
         Require(box.Inventory["berries"] == 0, "a wolf that bites a player to death should eat their berries");
         Require(box.Inventory["wood"] == 4, "a wolf that bites a player to death should leave the rest in the recovery box");

@@ -1508,10 +1508,11 @@ A wolf that reaches you stops at biting distance, about a metre off, and waits t
 A swing keeps the direction you gave it at the start.
 Right-click open ground with a weapon selected to aim at the pointer. A shovel still digs and a bug net still catches
 firebugs with right-click. Press Space to attack with either tool, or with any other selected weapon.
-Left-click a wolf or another player to enter targeted mode. Your character faces them while you move.
+Left-click a wolf or another player to enter targeted mode. An amber ring marks them, and your character faces them
+while you move.
 W and S move toward and away from them, and A and D circle around them. The arrow keys work the same way.
 Space swings at the target. Right-click still aims at the pointer.
-Hold Shift to move and aim normally, then release it to resume targeting.
+Hold Shift to move and aim normally. The ring goes away until you release Shift to resume targeting.
 If you lose sight of the target, click them again to re-enter targeted mode.
 
 Without a target, Space aims along the held movement keys or, from a stand, the last direction you walked overhead.
@@ -1534,8 +1535,11 @@ swing overhead and come straight down. The bucket takes longer to wind up and fo
 When selected, chisels and hammers stay upright while standing or moving and tip forward to strike.
 A miss and a late swing do not hurt the wolf.
 Friendly fire is always on. Any damaging swing can hit a worker or another player in its path, even if you aimed at
-something else. A player killed by friendly fire respawns and can recover their belongings as usual.
-A worker starts at 100 health, dies permanently at zero and leaves their carried items and tool in a recovery box.
+something else. Blood sprays from a hit as it lands, and the one struck recoils. A missed swing keeps its motion and
+whoosh but shows no blood or reaction.
+A player killed in a fight respawns as usual. A worker starts at 100 health and dies permanently at zero.
+Players and workers killed in combat leave a body for one in-game day, separate from the recovery box holding their
+belongings. Bodies left to a pack stay where the player fell once the wolves finish feeding.
 Against a wolf, a torch and a fist reach only to biting distance. The flame reaches 1 metre, swung low with you
 bent over. The fist reaches 0.7 metres and a little to your right.
 A wolf winces, hops sideways and skids if it survives a weapon blow on its first hit. With room, it runs wide and takes a
