@@ -10,7 +10,7 @@ namespace ChopChopMeow;
 /// </summary>
 internal static class WolfJumpPoses {
     /// <summary>How tipped the body is while its hind paws push off a wall, in degrees, nose up.</summary>
-    private const float Upright = -70;
+    private const float Upright = -60;
     /// <summary>How far ahead of the ground point under the body the nose is with the body level, and how high the head is.</summary>
     private const float Nose = .80f, HeadUp = .70f;
     /// <summary>How far above the top the head rises while the body eases off tipping up to keep it out of the wall.</summary>
@@ -20,13 +20,17 @@ internal static class WolfJumpPoses {
         Span<Vector3> paws = stackalloc Vector3[4];
         var body = Body(jump, t, paws);
         var k = jump.Timing;
-        float contact = k.KickTo > 0 ? Window(t, k.Takeoff, k.KickFrom, k.KickTo, k.KickTo + .12f) : 0;
+        float scrape = jump.Kind == WolfJumpKind.FallsShort ? Window(t, k.Takeoff, k.KickFrom, k.KickTo, k.KickTo + .12f) : 0;
         for (int leg = 0; leg < 4; leg++) {
             bool hind = leg >= 2;
             float leaves = k.Takeoff + (hind ? .05f : 0), lands = hind ? k.Landed : k.Contact;
             float air = Window(t, leaves, leaves + .14f, lands - .14f, lands);
-            float onWall = hind ? 75 : jump.Kind == WolfJumpKind.FallsShort ? 40 : 0;
-            float paw = Mathf.Lerp(-22 * air, onWall, contact);
+            float paw = Mathf.Lerp(-22 * air, hind ? 75 : 40, scrape);
+            if (jump.Kind == WolfJumpKind.WallUp) {
+                var (plant, lift) = WallContact(k, hind);
+                float press = Window(t, k.Takeoff, plant - .025f, lift, lift + .10f);
+                paw = Mathf.Lerp(-22 * air, 75, press);
+            }
             body = body.WithLeg(leg, WolfModel.JumpLeg(body, leg, paws[leg], paw));
         }
         model.Pose(WolfMotion.Jump, body, dt);
@@ -45,7 +49,10 @@ internal static class WolfJumpPoses {
         // In the air the body lies along its flight, half as steep; on the ground it lies along its paws.
         float pitch = jump.Kind == WolfJumpKind.FallsShort ? Standing(paws) : Mathf.Lerp(Standing(paws), Flying(jump, t), air);
         float kick = k.KickTo > 0 ? Window(t, k.KickFrom - .06f, k.KickFrom, k.KickTo, k.KickTo + .06f) : 0;
-        if (jump.Kind == WolfJumpKind.WallUp) pitch = Mathf.Lerp(pitch, Upright, kick);
+        if (jump.Kind == WolfJumpKind.WallUp) {
+            float rear = Window(t, k.Takeoff, k.KickFrom, k.KickTo - .02f, k.KickTo + .18f);
+            pitch = Mathf.Lerp(pitch, Upright, rear);
+        }
         // Below the top, close to the face, the body tips up enough to keep its head out of the wall, easing off as the head
         // rises past the top.
         float room = (jump.Edge - jump.At(t)).Dot(jump.Forward);
@@ -55,11 +62,13 @@ internal static class WolfJumpPoses {
         float crouch = Window(t, 0, k.Takeoff * .7f, k.Takeoff * .7f, k.Takeoff + .04f);
         float absorb = Window(t, k.Contact, k.Landed, k.Landed, 1);
         float gather = MathF.Sin(Mathf.Pi * fly) * air;
-        var body = new WolfPose(Lift: -.13f * crouch - .11f * absorb, Pitch: pitch,
-            Flex: 18 * crouch - 19 * air + 36 * gather + 14 * kick + 12 * absorb,
+        float load = jump.Kind == WolfJumpKind.WallUp
+            ? Window(t, k.KickFrom - .07f, k.KickFrom, Mathf.Lerp(k.KickFrom, k.KickTo, .18f), k.KickTo) : 0;
+        var body = new WolfPose(Lift: -.13f * crouch - .11f * absorb - .065f * load, Surge: .035f * load, Pitch: pitch,
+            Flex: 18 * crouch - 19 * air + 36 * gather + 14 * kick + 22 * load + 12 * absorb,
             Neck: 10 + 12 * crouch - .45f * pitch - 14 * gather, Head: -8 - 6 * crouch - .15f * pitch,
             Jaw: 6 + 8 * air, Ears: 10 + 18 * air, Snarl: .5f,
-            Tail: -60 - 12 * crouch + 22 * air + 24 * gather + 20 * absorb, Curl: -6 + 15 * gather);
+            Tail: -60 - 12 * crouch + 22 * air + 24 * gather + 20 * absorb - 20 * load, Curl: -6 + 15 * gather);
         Paws(jump, t, fly, paws, body);
         return body;
     }
@@ -79,12 +88,12 @@ internal static class WolfJumpPoses {
         for (int leg = 0; leg < 4; leg++) {
             bool hind = leg >= 2;
             float x = WolfShape.Pivot(leg).X;
-            var folded = Folded(leg, body, fly, jump.Kind == WolfJumpKind.Down);
+            var folded = Folded(leg, body, fly, jump.Kind);
             float home = WolfModel.Home(leg);
             var takeoff = new Vector3(x, from + WolfShape.Sole, Ahead(jump.From + forward * home));
             var landed = new Vector3(x, to + WolfShape.Sole, Ahead(jump.Landing + forward * home));
             paws[leg] = jump.Kind switch {
-                WolfJumpKind.WallUp => WallUp(k, t, hind, x, wall, from, to, takeoff, landed, folded),
+                WolfJumpKind.WallUp => WallUp(k, t, leg, x, wall, from, to, takeoff, landed, folded),
                 WolfJumpKind.FallsShort => FallsShort(k, t, hind, x, wall, from, takeoff, jump),
                 _ => Leap(k, t, hind, takeoff, landed, folded)
             };
@@ -104,47 +113,49 @@ internal static class WolfJumpPoses {
         return inAir.Lerp(landed, Mathf.SmoothStep(lands - .3f * span, lands, t));
     }
 
+    /// <summary>The forepaws brace first and lift as the hind legs take the weight and kick.</summary>
+    private static (float Plant, float Lift) WallContact(WolfJump.Keys k, bool hind) => hind
+        ? (k.KickFrom, k.KickTo)
+        : (Mathf.Lerp(k.Takeoff, k.KickFrom, .78f), Mathf.Lerp(k.KickFrom, k.KickTo, .35f));
+
     /// <summary>
     /// Up a tall ledge: a spring at the face, the hind paws push off it once while the forepaws reach past the lip, then
     /// a leap clear over the top.
     /// </summary>
-    private static Vector3 WallUp(WolfJump.Keys k, float t, bool hind, float x, float wall, float from, float to,
+    private static Vector3 WallUp(WolfJump.Keys k, float t, int leg, float x, float wall, float from, float to,
         Vector3 takeoff, Vector3 landed, Vector3 folded) {
-        // The hind paws push off a little below where the body meets the wall, and the forepaws reach just past the lip
-        // without taking hold.
-        var onFace = hind ? new Vector3(x, Mathf.Lerp(from, to, WolfJump.KickAt) - .05f, wall - .05f)
-            : new Vector3(x, to + .12f, wall - .18f);
+        bool hind = leg >= 2;
+        float lead = leg % 2 == 0 ? .025f : -.025f;
+        float foothold = Mathf.Lerp(from, to, WolfJump.KickAt);
+        var onFace = new Vector3(x, foothold + (hind ? -.065f : .48f) + lead, wall - .051f);
         float leaves = k.Takeoff + (hind ? .03f : 0);
-        if (t < leaves) return takeoff;
-        if (t < k.KickFrom) return takeoff.Lerp(onFace, Mathf.SmoothStep(leaves, k.KickFrom, t));
-        if (t < k.KickTo) return onFace;
-        float lands = hind ? k.Landed : k.Contact, span = lands - k.KickTo;
+        var (grips, releases) = WallContact(k, hind);
+        if (t < grips) return takeoff.Lerp(onFace, Mathf.SmoothStep(leaves, grips, t));
+        if (t < releases) return onFace;
+        float lands = hind ? k.Landed : k.Contact, span = lands - releases;
         if (t >= lands) return landed;
-        // The forepaws swing from past the lip over the top to where they land, never below it.
-        if (!hind) return Arc(onFace, new Vector3(x, to + .30f, wall + .20f), landed, Mathf.SmoothStep(k.KickTo, lands, t));
-        // With the body upright, a paw tucked below the hip would swing into the wall before it cleared the lip.
-        folded.Z = Mathf.Lerp(Math.Min(folded.Z, wall - .16f), folded.Z, Mathf.SmoothStep(to + .08f, to + .24f, folded.Y));
-        var inAir = folded.Lerp(onFace, 1 - Mathf.SmoothStep(k.KickTo, k.KickTo + .18f * span, t));
+        var inAir = onFace.Lerp(folded, Mathf.SmoothStep(releases, releases + .22f * span, t));
+        // Keep the turning toes outside the face until the whole paw has risen past the lip.
+        float clear = Mathf.Lerp(.051f, .14f, Mathf.SmoothStep(releases, releases + .06f, t));
+        inAir.Z = Mathf.Lerp(Math.Min(inAir.Z, wall - clear), inAir.Z, Mathf.SmoothStep(to + .08f, to + .24f, inAir.Y));
         return inAir.Lerp(landed, Mathf.SmoothStep(lands - .35f * span, lands, t));
     }
-
-    /// <summary>A point on a smooth curve from <paramref name="a"/> through near <paramref name="mid"/> to <paramref name="b"/>.</summary>
-    private static Vector3 Arc(Vector3 a, Vector3 mid, Vector3 b, float u) => a.Lerp(mid, u).Lerp(mid.Lerp(b, u), u);
 
     /// <summary>
     /// Where a paw is with its leg folded under <paramref name="body"/> in the air: a little ahead of straight below the top
     /// of its leg, measured along the tipped body, or below a level body without one.
     /// Leaping down, the hind paws tuck further forward under the belly, so they pass over the lip while the body is still high.
     /// </summary>
-    private static Vector3 Folded(int leg, WolfPose? body, float fly, bool down) {
+    private static Vector3 Folded(int leg, WolfPose? body, float fly, WolfJumpKind kind) {
         // The hind feet trail the hips at push-off and sweep forward under the belly to clear the lip.
         // The forelegs gather on the rise and open ahead of the chest for landing.
         float lead = leg % 2 == 0 ? .04f : -.04f;
         float swing = Mathf.SmoothStep(.05f, .85f, fly + lead);
-        float reach = Mathf.SmoothStep(.40f, .93f, fly + lead);
+        bool down = kind == WolfJumpKind.Down, wall = kind == WolfJumpKind.WallUp;
+        float reach = Mathf.SmoothStep(wall ? .10f : .40f, .93f, fly + lead);
         var fold = leg >= 2
             ? new Vector3(0, -.36f + .09f * swing, Mathf.Lerp(down ? .06f : -.30f, down ? .28f : .16f, swing))
-            : new Vector3(0, -.28f - .13f * reach, -.06f + .32f * reach);
+            : new Vector3(0, (wall ? -.38f : -.28f) - .13f * reach, (wall ? .04f : -.06f) + .32f * reach);
         return body is WolfPose tipped ? WolfModel.FromLegTop(tipped, leg, fold) : WolfShape.Pivot(leg) + fold;
     }
 

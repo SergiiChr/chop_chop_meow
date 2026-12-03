@@ -11,6 +11,7 @@ using static WorldSteps;
 public static class WolfJumpChecks {
     public static void Run(GameData data) {
         Test(CheckAWolfJumpsUpToAPlayerOnALedgeAPersonCanClimb, data);
+        Test(CheckTheWallKickLaunchesFromPlantedHindPaws);
         Test(CheckTheHindLegsFoldSmoothlyDuringALedgeJump);
         Test(CheckAWolfLeapsClearOverALedgeUpToAPullUp);
         Test(CheckAWolfsPawsNeverSinkIntoALedgeItJumps);
@@ -32,6 +33,43 @@ public static class WolfJumpChecks {
                 $"a wolf must get onto a {height:F2} m ledge with one {kind}, made [{string.Join(", ", jumps)}]");
             RemoveWolves(world, w => w == wolf);
         }
+    }
+
+    private static void CheckTheWallKickLaunchesFromPlantedHindPaws() {
+        var model = new WolfModel();
+        try {
+            foreach (float height in new[] { 1.31f, 1.56f, SurfaceCrossing.TallestClimb }) {
+                var jump = new WolfJump {
+                    Kind = WolfJumpKind.WallUp,
+                    From = Vector2.Zero,
+                    Edge = new(.75f, 0),
+                    To = new(1.5f, 0),
+                    ToHeight = height
+                };
+                var k = jump.Timing;
+                float frame = 1 / (60 * k.Seconds);
+                float push = jump.HeightAt(k.KickTo) - jump.HeightAt(k.KickTo - frame);
+                float released = jump.HeightAt(k.KickTo + frame) - jump.HeightAt(k.KickTo);
+                Require(push > 0 && Math.Abs(released - push) < .012f,
+                    $"a {height:F2} m wall kick rose {push:F3} m in the frame before release and {released:F3} m after it");
+                for (int leg = 2; leg < 4; leg++) {
+                    float planted = 0, shortest = float.MaxValue, reach = 0;
+                    for (int sample = 0; sample <= 8; sample++) {
+                        float t = Mathf.Lerp(k.KickFrom, k.KickTo, sample / 8f);
+                        WolfJumpPoses.Show(model, jump, t, 1);
+                        var pad = model.SolePoint(leg, WolfModel.ToePoint);
+                        float gap = (jump.Edge - jump.At(t)).Dot(jump.Forward) - pad.Z;
+                        float up = jump.HeightAt(t) + pad.Y;
+                        if (sample == 0) planted = up;
+                        Require(Math.Abs(gap) < .012f && Math.Abs(planted - up) < .012f,
+                            $"hind pad {leg} lost its foothold on the {height:F2} m wall");
+                        reach = WolfModel.FromLegTop(model.Shown, leg, Vector3.Zero).DistanceTo(model.Paw(leg));
+                        shortest = Math.Min(shortest, reach);
+                    }
+                    Require(reach - shortest > .07f, $"hind leg {leg} extended just {reach - shortest:F3} m before release");
+                }
+            }
+        } finally { model.Root.Free(); }
     }
 
     private static void CheckTheHindLegsFoldSmoothlyDuringALedgeJump() {
@@ -81,7 +119,8 @@ public static class WolfJumpChecks {
     }
 
     private static void CheckAWolfsPawsNeverSinkIntoALedgeItJumps() {
-        foreach (var (kind, height) in new[] { (WolfJumpKind.WallUp, 1.56f), (WolfJumpKind.WallUp, SurfaceCrossing.TallestClimb),
+        foreach (var (kind, height) in new[] { (WolfJumpKind.WallUp, 1.31f), (WolfJumpKind.WallUp, 1.56f),
+            (WolfJumpKind.WallUp, SurfaceCrossing.TallestClimb),
             (WolfJumpKind.Down, -1.00f), (WolfJumpKind.Down, -2.20f) }) {
             var (closest, leg, at) = ClosestPaw(new WolfJump {
                 Kind = kind,

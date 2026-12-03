@@ -601,6 +601,8 @@ The jump (`WolfJump`) is saved and sent with the wolf, so every machine draws th
 its paws to the ground, the face and the top while the body passes over them.
 The back stretches at takeoff, rounds as the hind paws sweep under the belly, and stretches again as the forepaws reach
 for the landing. Each airborne leg folds its two joints together as the paw draws in.
+On a tall wall the forepaws brace first. The hips sink toward the planted hind paws as the forepaws lift.
+The hind legs extend against those footholds, giving the wolf its upward speed before the pads leave the wall.
 Wolves stand on any walkable surface, such as the Pier's deck.
 A player or worker hugging a barrel cannot make a crossing that puts a hand down: the hand step, leg over, muscle-up
 and hand-braced landing.

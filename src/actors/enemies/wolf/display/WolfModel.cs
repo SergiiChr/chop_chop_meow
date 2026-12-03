@@ -1090,7 +1090,7 @@ public sealed class WolfModel {
     private Vector3 HeldShift(int leg, Vector3 toes, float lowest) => new(anchor[leg].X - toes.X, -lowest, anchor[leg].Z - toes.Z);
 
     /// <summary>Which point of <see cref="SoleOutline"/> is the toe pads.</summary>
-    private const int ToePoint = 4;
+    internal const int ToePoint = 4;
     /// <summary>
     /// How near the ground, in metres, a paw's pose brings it to set it down, and how far up to lift it again; how far a paw
     /// that is down may be from where a standing pose has it before it steps there, and how far from where its leg can reach
