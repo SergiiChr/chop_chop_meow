@@ -31,6 +31,9 @@ public static class SimulationChecks {
         HumanModelChecks.Run();
         HardHatModelChecks.Run(data);
         NatureModelChecks.Run();
+        Test(PileModelChecks.CheckPileRestsOnFourSeparatePallets);
+        Test(PileModelChecks.CheckOnlyCompostPilesShowARaisedPlankBorder, data);
+        Test(PileModelChecks.CheckRememberedCompostModeChangeHidesTheOldHeap, data);
         Test(PileModelChecks.Run, data);
         Test(PileModelChecks.Goods, data);
         WaterModelChecks.Run(data);

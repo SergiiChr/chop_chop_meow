@@ -8,14 +8,19 @@ namespace ChopChopMeow;
 public enum Lay { Neat, Rows, Loose, Mound }
 
 /// <summary>
-/// The pile's ground and log frame, and how every good heaps up: the piece a heap is made of, taken from
+/// The pallets and compost border under a pile, and how every good heaps up: the piece a heap is made of, taken from
 /// <see cref="ItemShape"/>, and where the pieces go on a pad of a given size.
 /// </summary>
 internal static class PileShape {
-    private static ArrayMesh? yard, frame, farmFrame, stack;
+    private static ArrayMesh? yard, pileBase, compostBase, farmFrame, stack;
+    private static int? heapTriangleBudget;
+    private const float PalletScale = .5f, PalletTop = .18f;
+    public const float BoardTop = PalletScale * PalletTop;
     public static Mesh Yard => yard ??= BuildYard();
-    public static Mesh Frame => frame ??= BuildFrame(Construction.ZoneSize / 2);
-    public static Mesh FarmFrame => farmFrame ??= BuildFrame(Farms.HalfSize);
+    public static Mesh Base => pileBase ??= BuildBase();
+    public static Mesh CompostBase => compostBase ??= BuildCompostBase();
+    public static int HeapTriangleBudget => heapTriangleBudget ??= 2500 - Base.GetFaces().Length / 3;
+    public static Mesh FarmFrame => farmFrame ??= BuildFarmFrame();
     public static Mesh Stack => stack ??= BuildStack();
     public static readonly StandardMaterial3D Ground = ModelKit.Vertex(Surface.Earth, 1);
     public static readonly StandardMaterial3D Timber = ModelKit.Vertex(Surface.Wood, .9f);
@@ -179,9 +184,75 @@ internal static class PileShape {
         return s.Commit();
     }
 
-    /// <summary>The logs edging the yard; the cross logs butt against the long side logs rather than crossing through their ends.</summary>
-    private static ArrayMesh BuildFrame(float half) {
+    private static ArrayMesh BuildBase() {
         var s = Begin();
+        var pallet = BuildPallet();
+        var basis = Basis.FromScale(Vector3.One * PalletScale);
+        const float center = Construction.ZoneSize / 4;
+        foreach (float x in new[] { -center, center })
+            foreach (float z in new[] { -center, center })
+                s.AppendFrom(pallet, 0, new Transform3D(basis, new Vector3(x, 0, z)));
+        return s.Commit();
+    }
+
+    private static ArrayMesh BuildCompostBase() {
+        var s = Begin();
+        s.AppendFrom(Base, 0, Transform3D.Identity);
+        const float half = Construction.ZoneSize / 2 - .015f, thickness = .10f, height = .143f, gap = .012f;
+        const float inside = half - thickness;
+        for (int row = 0; row < 2; row++) {
+            float bottom = row * (height + gap), top = bottom + height;
+            string side = row == 0 ? "a77f55" : "b48d60";
+            // The short planks fit between the ends of the long planks, which show their end grain at each corner.
+            TimberBox(s, new(-half, bottom, -half), new(half, top, -inside), side, "c4a479", "8e6744");
+            TimberBox(s, new(-half, bottom, inside), new(half, top, half), side, "c4a479", "8e6744");
+            TimberBox(s, new(-half, bottom, -inside), new(-inside, top, inside), side, "c4a479");
+            TimberBox(s, new(inside, bottom, -inside), new(half, top, inside), side, "c4a479");
+        }
+        return s.Commit();
+    }
+
+    private static ArrayMesh BuildPallet() {
+        var s = Begin();
+        const float gap = .05f, half = Construction.ZoneSize / 2 - .06f;
+        const float runnerTop = .029f, boardBottom = PalletTop - .038f;
+        ReadOnlySpan<(float Width, float Shift, string Tint)> boards = [
+            (.49f, 0, "c2a17a"), (.59f, -.028f, "cfb28d"), (.54f, .018f, "b99c77"),
+            (.49f, -.016f, "cbb18a"), (.55f, .024f, "bfa685"),
+        ];
+        float edge = -1.43f;
+        foreach (var (width, shift, tint) in boards) {
+            TimberBox(s, new(-half + shift, boardBottom, edge), new(half + shift, PalletTop, edge + width),
+                "ad8c66", tint, "9b7854");
+            edge += width + gap;
+        }
+
+        // Three blocks along each runner leave the sides open below the boards.
+        foreach (float x in new[] { -1.30f, 1.30f }) {
+            TimberBox(s, new(x - .18f, 0, -half), new(x + .18f, runnerTop, half), "8e7052", "ac8e6a");
+            foreach (float z in new[] { -1.25f, 0, 1.25f }) {
+                TimberBox(s, new(x - .145f, runnerTop, z - .165f), new(x + .145f, boardBottom, z + .165f),
+                    z == 0 ? "a48a68" : "b59570");
+            }
+        }
+        return s.Commit();
+    }
+
+    private static void TimberBox(SurfaceTool s, Vector3 min, Vector3 max, string sides, string? top = null, string? ends = null) {
+        var a = new Vector3(min.X, max.Y, min.Z); var b = new Vector3(max.X, max.Y, min.Z);
+        var c = new Vector3(max.X, max.Y, max.Z); var d = new Vector3(min.X, max.Y, max.Z);
+        var drop = Vector3.Down * (max.Y - min.Y);
+        if (top != null) Quad(s, a, b, c, d, Vector3.Up, top);
+        Quad(s, a, b, b + drop, a + drop, Vector3.Forward, sides);
+        Quad(s, b, c, c + drop, b + drop, Vector3.Right, ends ?? sides);
+        Quad(s, c, d, d + drop, c + drop, Vector3.Back, sides);
+        Quad(s, d, a, a + drop, d + drop, Vector3.Left, ends ?? sides);
+    }
+
+    /// <summary>The logs edging the farm plot, with the cross logs fitted between the long sides.</summary>
+    private static ArrayMesh BuildFarmFrame() {
+        var s = Begin();
+        const float half = Farms.HalfSize;
         foreach (float side in new[] { -(half - .10f), half - .10f }) {
             Log(s, new(side, .08f, -half + .01f), new(side, .08f, half - .01f));
             Log(s, new(-half + .19f, .08f, side), new(half - .19f, .08f, side));
@@ -273,9 +344,12 @@ public sealed class StockPile {
     /// <summary>Where a piece stands on the pad; a mound's one piece is as large as its share made it.</summary>
     public Transform3D Place(int piece) => places.At.Length == 1 ? mound : places.At[piece];
 
+    /// <summary>Hides the heap without reading or changing the inventory.</summary>
+    public void Hide() { node.Visible = false; last = -1; }
+
     /// <summary>Shows a share of a full heap of an item, from nothing at 0 to every piece at 1; any at all shows at least one piece.</summary>
     public void Fill(string item, float share, GameData data) {
-        if (item == "" || share <= 0) { node.Visible = false; last = -1; return; }
+        if (item == "" || share <= 0) { Hide(); return; }
         if (shown == item && last == share) return;
         Change(item, data); last = share;
         share = MathF.Min(share, 1);
@@ -290,7 +364,7 @@ public sealed class StockPile {
 
     /// <summary>Shows a number of pieces of an item, as many as the heap holds at most.</summary>
     public void Show(string item, int count, GameData data) {
-        if (item == "" || count <= 0) { node.Visible = false; last = -1; return; }
+        if (item == "" || count <= 0) { Hide(); return; }
         if (shown == item && last == count) return;
         Change(item, data); last = count;
         pieces.VisibleInstanceCount = Math.Min(count, places.At.Length);

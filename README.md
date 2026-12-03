@@ -476,7 +476,9 @@ without asking.
 A gravel path tile turns red and comes up the same way, when the mouse is on gravel with no building over it.
 Right-click switches between the surface and underground.
 Press Esc to put the selector away.
-A building's cost and everything in it go to your backpack, and what does not fit waits in a recovery box where it stood; a mine also gives back the timber, iron and stone delivered to it.
+The materials in a building's current build recipe and everything inside it go to your backpack.
+Anything that does not fit waits in a recovery box where the building stood.
+A mine also gives back the timber, iron and stone delivered to it.
 A cabin someone is in, or a trading post with a cart out, stays up until they come out or the cart is back.
 
 ## Survival
@@ -641,7 +643,8 @@ Those spots stay clear of other buildings.
 | Storage chest | 8 wood |
 | Campfire | 6 wood, 4 stone |
 | Cabin | 20 wood, 8 stone |
-| Pile, farm plot | 8 wood |
+| Pile | 12 planks |
+| Farm plot | 8 wood |
 | Gravel path, one tile | 4 gravel |
 | Trading post | 10 wood, 4 stone |
 | Crafting bench | 10 planks |
@@ -962,7 +965,8 @@ A pile of crates takes more crates of the same good.
 
 ### Piles
 
-A pile (8 wood) is a 3×3 yard for one resource, holding 14 stacks that show as a heap of the resource itself, bigger the more it holds.
+A pile (12 planks) is a 3×3 yard for one resource, holding 14 stacks that show as a heap of the resource itself, bigger the more it holds.
+The heap rests on four wooden pallets in a square.
 Its resource is set by its filter, which has one row and one item: what workers bring is also what they take.
 A new pile takes nothing from workers until its filter names a resource.
 Set the filter on an empty pile, or put a first resource in by hand and the filter is set to it.
@@ -976,6 +980,7 @@ Piles are walkable and snap edge to edge to a pile beside them, so they line up 
 
 ### Compost
 
+Switching a pile to compost adds a raised border of two stacked planks on each side.
 The compost switch in the header of an empty pile with no filter makes it take leaves, grass and any food, cooked, raw or half-made, and turn 4 of them into 1 fertilizer every in-game hour.
 It keeps its own filters. An empty bottle stays in the pile after its jam composts.
 

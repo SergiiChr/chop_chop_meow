@@ -1495,8 +1495,11 @@ public partial class WorldView : Node3D {
             // That only changes when it is seen again, by this player or another, or when night falls or lifts,
             // so such a thing is settled once and then left alone: only what is in sight is drawn every frame.
             bool live = everything || InSight(t);
-            // What a thing drawn as last seen can show: what a memory keeps of it (World.LookAround) that its kind draws, and night in a cabin's windows.
-            var look = (t.Pos, t.Remaining, t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage : t.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.WolfCorpse || t.IsDug ? t.Progress : 0, t.MineStage, t.PierStage, t.FarmStage, t.Kind == ThingKind.Hut && dark, live);
+            // The look records details remembered in fog and whether a cabin's windows light up at night.
+            float progress = t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage
+                : t.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.WolfCorpse || t.IsDug ? t.Progress : 0;
+            var look = (t.Pos, t.Remaining, progress, t.MineStage, t.PierStage, t.FarmStage,
+                t.Compost, t.Kind == ThingKind.Hut && dark, live);
             if (!live && prop.Seen && prop.Look == look) continue;
             Show(prop, true);
             if (prop is not BoatProp && prop.Look.Pos != t.Pos) prop.Root.Position = RestsAt(t);
@@ -1827,9 +1830,9 @@ public partial class WorldView : Node3D {
                 prop.Body.Position = new Vector3(wobble * .02f, 0, 0);
                 break;
             case PileProp pile:
-                // Remembered piles carry no inventory, so they keep the stacks they had when last seen.
-                if (!live) break;
-                WorldModels.SyncPile(pile, t, World.Data);
+                // The border can be remembered, but the inventory must not be read again from outside sight.
+                if (live) WorldModels.SyncPile(pile, t, World.Data);
+                else pile.ShowCompostBorder(SurfaceFirstPerson ? World.Remembered(t.Id)?.Compost == true : t.Compost);
                 break;
             case FarmProp farm:
                 farm.Plumbing!.Water(live && t.PlumbingInstalled && t.ReceivingWater, Elapsed);

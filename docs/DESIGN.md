@@ -1746,6 +1746,8 @@ A compost pile (`Thing.Compost`) instead takes `Compostable` items (leaves, gras
 It turns `CompostBatch` of them into one fertilizer each in-game hour. Empty jam bottles remain in the pile.
 It keeps the player's filters rather than setting its own, and `Thing.SkipFood` keeps workers from delivering food to it.
 `DepositFor` ranks compost last for food, so harvests and berries go to storage first.
+Only compost piles show a raised plank border around the pallets, even when empty.
+Fog keeps the last seen border without keeping the pile's inventory.
 
 #### Crates
 
