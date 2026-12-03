@@ -13,6 +13,20 @@ internal static class SaltpeterSteps {
         return new Vector3(front.X, deposit.CaveFloor!.Value, front.Y);
     }
 
+    /// <summary>Places a charge up the passage from the player's feet, still close enough to shatter the deposit.</summary>
+    internal static Thing ChargeBeside(World world, Thing deposit) {
+        var front = Front(deposit);
+        var ground = ValleyCaves.Ground(front);
+        Require(ValleyCaves.Map.Stand(ground, front.Y, out var stand), "the player must have floor by the deposit");
+        foreach (float along in new[] { 1.5f, -1.5f, 2f, -2f }) {
+            var at = ground + stand.Ahead * along;
+            if (at.DistanceTo(deposit.Pos) < Explosives.BlastRadius
+                && world.Construction.PlacementBlock(ThingKind.ExplosiveCharge, at) == null)
+                return ExplosiveSteps.PutDownCharge(world, at);
+        }
+        throw new System.InvalidOperationException("the deposit must have open floor nearby for the charge");
+    }
+
     internal static bool DifferentWall(Thing a, Thing b) =>
         a.Pos.DistanceTo(b.Pos) > 1 || System.Math.Abs(a.CaveFloor!.Value - b.CaveFloor!.Value) >= CaveMap.StepHeight;
 

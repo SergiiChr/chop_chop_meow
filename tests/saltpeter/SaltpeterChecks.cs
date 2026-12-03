@@ -144,7 +144,7 @@ public static class SaltpeterChecks {
             return ValleyCaves.Map.Stand(ValleyCaves.Ground(stand), stand.Y, out var spot) && spot.Stance == CaveStance.Standing;
         });
         PutInCave(world, Front(deposit));
-        var charge = ExplosiveSteps.PutDownCharge(world, world.Player);
+        var charge = ChargeBeside(world, deposit);
         ExplosiveSteps.LightFuse(world, charge);
         WarpOutOfCave(world.Me, Terrain.Spawn);
         ExplosiveSteps.Burn(world, Explosives.FuseSeconds + .3f);
