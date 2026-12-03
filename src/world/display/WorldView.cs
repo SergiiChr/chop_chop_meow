@@ -267,6 +267,8 @@ public partial class WorldView : Node3D {
             Sky = overheadSky,
             AmbientLightEnergy = DayAmbientEnergy,
             VolumetricFogDensity = 0,
+            // Entrance dust scatters light over the rock, not over the empty cave background.
+            VolumetricFogSkyAffect = 0,
             VolumetricFogTemporalReprojectionEnabled = false,
             VolumetricFogAmbientInject = 0,
             VolumetricFogLength = 85,

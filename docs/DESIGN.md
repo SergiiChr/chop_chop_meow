@@ -2417,6 +2417,7 @@ The hole starts just behind the face all along it (`cave_face`, square to the fa
 In front of it the ground is let down to the valley's level in a narrow worn way (`ValleyCaves.MouthWay`), so the
 ground runs level into the hole, and the cave's floor lies just under it across the first metre in.
 Daylight reaches the cave floor and walls just inside the valley entrance, including when seen from outside.
+Inside X1, daylight scatters through dust over the rock, but the empty cave background stays black.
 An unlit black box behind the cave rock hides distant ground and sky seen through gaps.
 The rock's shader (`cave_rock.gdshader`) lays the cave rock scan on each face along the axis it faces most.
 A faint strip of smoother rock catches the light near forks, bends and passage ends.
