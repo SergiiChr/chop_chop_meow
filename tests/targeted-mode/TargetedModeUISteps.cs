@@ -7,6 +7,30 @@ using static Checks;
 namespace ChopChopMeow;
 
 public partial class Game {
+    /// <summary>Whether the other player and their visible model have both reached their assigned position.</summary>
+    private bool PlayerDrawnAt(int id, Vector2 at) {
+        if (world.PlayerById(id) is not PlayerState other || other.Pos.DistanceTo(at) >= .1f ||
+            view.RigOf(id) is not ActorRig rig || !rig.Root.IsVisibleInTree()) return false;
+        var feet = rig.Root.GlobalPosition;
+        return new Vector2(feet.X, feet.Z).DistanceTo(at) < .1f;
+    }
+
+    /// <summary>A point on the other player's visible body, clear of the interface and other world objects.</summary>
+    private Vector2 PointOnTargetedPlayer(PlayerState other) {
+        var root = view.RigOf(other.Id)!.Root;
+        foreach (float height in (ReadOnlySpan<float>)[.95f, 1.25f, 1.55f, .65f]) {
+            var body = root.ToGlobal(Vector3.Up * height);
+            var screen = view.Screen(new Vector2(body.X, body.Z), body.Y);
+            if (!GetViewport().GetVisibleRect().HasPoint(screen) || !Uncovered(screen)) continue;
+            view.Pick(screen, out float thingDistance);
+            view.PickWorker(screen, thingDistance, out float workerDistance);
+            if (view.PickTargetedActor(screen, Math.Min(thingDistance, workerDistance)) is TargetedActor.OtherPlayer(var picked) &&
+                picked.Id == other.Id) return screen;
+        }
+        Require(false, "The host must have a visible, unobstructed point on their body to click.");
+        return default;
+    }
+
     /// <summary>Clicks the middle of the wolf's body where the window draws it.</summary>
     private async Task ClickWolf(Wolf wolf) {
         var body = await ShownWolfPoint(wolf);
