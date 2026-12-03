@@ -16,7 +16,7 @@ public static class PierChecks {
         Test(CheckPierLeavesEverySandSquareDiggable, data);
         Test(CheckTheDeckAndStepsMatchTheModel, data);
         Test(CheckWalkingOverRaisedSurfaces, data);
-        Test(CheckBootsClearTheLipAndPlantOnBothLevels, data);
+        Test(CheckHandsAndBootsClearTheLipAndLand, data);
         Test(CheckSurfaceFootPlacementAllocatesNothing, data);
         Test(CheckMarkedPierTakesMaterialsImmediately, data);
         Test(CheckPartlySuppliedPierResumesDeliveries, data);
@@ -139,14 +139,26 @@ public static class PierChecks {
         var pier = PlaceFinishedPier(world);
         var edge = pier.ToWorld(new Vector2(.38f, PierSite.MainDeck.Position.Y));
         var forward = PierSite.Seaward(pier);
-        float yaw = ActorAnimation.Yaw(forward, 0);
+        const float dt = 1 / 60f, turnaround = 1.55f;
+        world.Player = edge - forward * turnaround;
+        bool up = true, climbed = false, hopped = false;
+        float time = 0;
         var surface = new SurfaceStep();
-        int frame = 0;
         AllocationChecks.Check("pose: walking over the deck edge", () => {
-            float time = frame++ / 60f;
-            var at = edge + forward * Mathf.Sin(4 * time);
-            surface.Stand(world, ActorAnimation.PoseAt(ActorAction.Jog, time, true), at, yaw, 1 / 60f);
+            float past = (world.Player - edge).Dot(forward);
+            if (past >= turnaround) up = false;
+            else if (past <= -turnaround) up = true;
+            var direction = up ? forward : -forward;
+            var before = world.Player;
+            world.MovePlayer(direction * (data.WalkSpeed * dt), dt);
+            time += ActorAnimation.Advance(ActorAction.Jog, dt, world.Player.DistanceTo(before));
+            var motion = world.Me.SurfaceCrossing;
+            climbed |= motion.Crossing?.Tier == SurfaceCrossingTier.HandStep;
+            hopped |= motion.Crossing?.Tier == SurfaceCrossingTier.HopDown;
+            surface.Stand(world, ActorAnimation.PoseAt(ActorAction.Jog, time, true), world.Player,
+                ActorAnimation.Yaw(direction, 0), dt, motion: motion);
         });
+        Require(climbed && hopped, "the allocation check must pose both real movements across the deck edge");
     }
 
     private static void CheckWalkingOverRaisedSurfaces(GameData data) {
@@ -166,7 +178,7 @@ public static class PierChecks {
                     if (frame > 0) world.MovePlayer(direction * (data.WalkSpeed / 60), 1 / 60f);
                     time += ActorAnimation.Advance(ActorAction.Jog, 1 / 60f, world.Player.DistanceTo(lastAt));
                     var pose = ActorAnimation.PoseAt(ActorAction.Jog, time, true);
-                    surface.Stand(world, pose, world.Player, yaw, 1 / 60f);
+                    surface.Stand(world, pose, world.Player, yaw, 1 / 60f, motion: world.Me.SurfaceCrossing);
                     largest = Mathf.Max(largest, Mathf.Abs(surface.Height - last));
                     if (surface.Height is > .05f and < PierSite.DeckHeight - .05f) between++;
                     last = surface.Height;
@@ -182,10 +194,10 @@ public static class PierChecks {
     }
 
     /// <summary>
-    /// Follows the same two boots from approach through landing. A continuous crossing lets the check see a boot plant,
-    /// carry weight while the other leg and axe pass the lip, and leave that foothold without a jump.
+    /// Follows the same limbs from approach through landing.
+    /// A palm supports the climb, and the legs and carried axe clear the lip as the player climbs or hops.
     /// </summary>
-    private static void CheckBootsClearTheLipAndPlantOnBothLevels(GameData data) {
+    private static void CheckHandsAndBootsClearTheLipAndLand(GameData data) {
         var axeHead = AxeHeadCorners();
         Require(axeHead.Length > 0, "the held axe must have a solid head");
         foreach (var (shore, angle, speed, gait, cameraTurn) in new[] {
@@ -206,9 +218,12 @@ public static class PierChecks {
                 foreach (var (up, gaitPhase) in new[] { (true, 0f), (true, .5f), (false, 0f), (false, .5f) }) {
                     var direction = intoDeck.Rotated(angle) * (up ? 1 : -1);
                     string crossing = $"{gait} {(up ? "up" : "down")} the deck lip at gait phase {gaitPhase}, approach {angle:F2}, camera turn {cameraTurn:F2}";
-                    var (longestPlant, landed) = CrossTheDeckLip(world, rig, axeHead, edge, intoDeck, direction, gait, speed, gaitPhase, cameraTurn, crossing);
-                    Require(longestPlant >= 4, $"{crossing}: the body must take its weight on a wide step with a planted foot on each level");
-                    Require(landed, $"{crossing}: both boots must finish the step on the destination surface");
+                    var (braced, flight, landed) = CrossTheDeckLip(world, rig, axeHead, edge, intoDeck, direction,
+                        gait, speed, gaitPhase, cameraTurn, crossing);
+                    if (up && cameraTurn == null && Mathf.Abs(angle) < .3f)
+                        Require(braced, $"{crossing}: a free palm must stay planted on the planks while the hips rise");
+                    if (!up) Require(flight >= 4, $"{crossing}: both boots must leave the ground for the hop down");
+                    Require(landed, $"{crossing}: both boots must finish the move on the destination surface");
                 }
             } finally { rig.Root.Free(); }
         }
@@ -318,7 +333,9 @@ public static class PierChecks {
         world.SetDuty(builder, pier, JobKind.Build, false);
         Work(world, 7, () => pier.BoatBuilder == -waiting.Id);
         Require(pier.BoatBuilder == -waiting.Id && pier.BoatProgress > before && pier.BoatBerth == 1,
-            "a reassigned worker releases the shed and the waiting worker continues the same supplied hull");
+            $"a reassigned worker releases the shed and the waiting worker continues the same supplied hull: " +
+            $"owner {pier.BoatBuilder}, hull {pier.BoatStage} at {pier.BoatProgress:F3}, berth {pier.BoatBerth}, " +
+            $"waiting worker at {waiting.Pos}, {waiting.Status}, route {waiting.Route.Count}, crossing {waiting.SurfaceCrossing.Crossing}");
     }
 
     private static void CheckPlayersTakeTurnsAndKeepHullProgress(GameData data) {

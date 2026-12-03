@@ -6,10 +6,13 @@ using static SetupSteps;
 
 public static class PierSteps {
     /// <summary>The posed leg in a cross-section of the deck lip. Positive X is over the planks and Y is height above sand.</summary>
-    internal readonly record struct LegAtLip(Vector2 Toe, Vector2 Heel, Vector2 Ankle, Vector2 Knee, Vector2 Hip, Vector2 GroundCenter) {
+    internal readonly record struct LegAtLip(Vector2 Toe, Vector2 Heel, Vector2 Ankle, Vector2 Knee, Vector2 Hip,
+        Vector3 WorldAnkle, Vector3 KneeFromHip) {
         internal bool OnSand => Mathf.Max(Toe.X, Heel.X) < 0 && Mathf.Abs(Mathf.Min(Toe.Y, Heel.Y)) < .035f;
         internal bool OnDeck => Mathf.Min(Toe.X, Heel.X) > 0 && Mathf.Abs(Mathf.Min(Toe.Y, Heel.Y) - PierSite.DeckHeight) < .035f;
         internal float Center => (Toe.X + Heel.X) / 2;
+        internal bool Airborne => Toe.Y > TopAt(Toe.X) + .035f && Heel.Y > TopAt(Heel.X) + .035f;
+        private static float TopAt(float across) => across > 0 ? PierSite.DeckHeight : 0;
 
         internal void CheckClear(string crossing, int frame) {
             void Above(Vector2 a, Vector2 b, float radius, string part) {
@@ -37,8 +40,29 @@ public static class PierSteps {
         }
         var (toe, heel) = rig.BootSole(left);
         var (hip, knee, ankle) = rig.LegJoints(left);
-        var center = root * ((toe + heel) / 2);
-        return new(At(toe), At(heel), At(ankle), At(knee), At(hip), new(center.X, center.Z));
+        return new(At(toe), At(heel), At(ankle), At(knee), At(hip), root * ankle, root.Basis * (knee - hip));
+    }
+
+    /// <summary>Reads the drawn palm, elbow and hips to see whether the body climbed over a stationary hand.</summary>
+    private struct PalmPlant {
+        private Vector3 plantedAt;
+        private float hipsAt;
+        private int frames;
+        internal bool TookWeight { get; private set; }
+
+        internal void Observe(ActorRig rig, bool left, bool active, Vector2 edge, Vector2 uphill) {
+            if (!active) { frames = 0; return; }
+            var root = rig.Root.Transform;
+            var palm = root * rig.HandPad(left);
+            var elbow = root * rig.Elbow(left);
+            var hip = root * ((rig.LegJoints(true).Hip + rig.LegJoints(false).Hip) / 2);
+            float inset = (new Vector2(palm.X, palm.Z) - edge).Dot(uphill);
+            bool touching = inset > .015f && Mathf.Abs(palm.Y - PierSite.DeckHeight) <= .037f && elbow.Y > palm.Y + .055f;
+            if (!touching) { frames = 0; return; }
+            if (frames == 0 || palm.DistanceTo(plantedAt) > .035f) { plantedAt = palm; hipsAt = hip.Y; frames = 0; }
+            frames++;
+            if (frames >= 6 && hip.Y - hipsAt >= .045f) TookWeight = true;
+        }
     }
 
     /// <summary>The corners of both pieces of the steel axe head measured from its grip.</summary>
@@ -54,9 +78,9 @@ public static class PierSteps {
     /// Walks a posed player or worker 1.5 m before the deck lip across it and 2.5 m on, one frame at a time, carrying the
     /// steel axe on gait phases past zero.
     /// Fails on a boot or leg through the sand or the planks, a boot jumping at the lip or the axe head under the planks.
-    /// Gives the most frames in a row both boots stood still on different levels, and whether both ended on the far level.
+    /// Reads the weight-bearing hand on ascent, time off the ground on descent and foot landings.
     /// </summary>
-    internal static (int LongestPlant, bool Landed) CrossTheDeckLip(World world, ActorRig rig, Vector3[] axeHead, Vector2 edge,
+    internal static (bool Braced, int AirFrames, bool Landed) CrossTheDeckLip(World world, ActorRig rig, Vector3[] axeHead, Vector2 edge,
         Vector2 intoDeck, Vector2 direction, ActorAction gait, float speed, float gaitPhase, float? cameraTurn, string crossing) {
         bool up = direction.Dot(intoDeck) > 0;
         var start = edge - direction * 1.50f;
@@ -64,19 +88,27 @@ public static class PierSteps {
         float yaw = ActorAnimation.Yaw(direction.Rotated(cameraTurn ?? 0), 0), time = gaitPhase * ActorAnimation.Duration(gait);
         var surface = new SurfaceStep();
         var previous = new LegAtLip[2];
-        int planted = 0, longestPlant = 0;
+        var leftHand = new PalmPlant();
+        var rightHand = new PalmPlant();
+        int flight = 0;
+        bool wasClimbing = false;
         var landed = new bool[2];
         for (int frame = 0; frame < 300 && (world.Player - start).Dot(direction) < 4; frame++) {
             var lastAt = world.Player;
             if (frame > 0) world.MovePlayer(direction * (speed / 60), 1 / 60f);
             time += ActorAnimation.Advance(gait, 1 / 60f, world.Player.DistanceTo(lastAt));
-            var pose = surface.Stand(world, ActorAnimation.PoseAt(gait, time, true), world.Player, yaw, 1 / 60f, cameraTurn.HasValue);
+            var pose = surface.Stand(world, ActorAnimation.PoseAt(gait, time, true), world.Player, yaw, 1 / 60f,
+                cameraTurn.HasValue, world.Me.SurfaceCrossing);
             bool armed = gaitPhase > 0;
-            rig.Show(armed ? surface.CarryTool(pose) : pose, armed ? "steel_axe" : null, false);
             var at = world.Player + surface.Offset;
             var root = new Transform3D(new Basis(Vector3.Up, surface.Yaw), new Vector3(at.X, surface.Height, at.Y));
             rig.Root.Transform = root;
+            if (armed) pose = surface.CarryTool(pose);
+            pose = surface.Brace(pose, root, leftFree: true, rightFree: !armed);
+            rig.Show(pose, armed ? "steel_axe" : null, false);
             surface.PlaceBoots(rig);
+            leftHand.Observe(rig, true, surface.Crossing, edge, intoDeck);
+            rightHand.Observe(rig, false, !armed && surface.Crossing, edge, intoDeck);
             // The extra stride on level ground is for observing both landings after the lip.
             if (armed && Mathf.Abs((world.Player - edge).Dot(intoDeck)) <= 1.5f) {
                 foreach (var vertex in axeHead) {
@@ -88,23 +120,30 @@ public static class PierSteps {
             }
             var left = ShownLegAtLip(rig, true, root, edge, intoDeck);
             var right = ShownLegAtLip(rig, false, root, edge, intoDeck);
-            bool settled = true;
+            float past = (world.Player - edge).Dot(direction);
+            if (surface.Crossing && left.Airborne && right.Airborne) flight++;
+            bool climbing = surface.Crossing && world.Me.SurfaceCrossing.Crossing?.Tier == SurfaceCrossingTier.HandStep;
             for (int side = 0; side < 2; side++) {
                 var foot = side == 0 ? left : right;
-                foot.CheckClear(crossing, frame);
-                if (frame > 0 && Mathf.Abs(foot.Center) < .70f) {
-                    float lift = Mathf.Max(Mathf.Abs(foot.Toe.Y - previous[side].Toe.Y), Mathf.Abs(foot.Heel.Y - previous[side].Heel.Y));
-                    Require(lift < .14f, $"{crossing} frame {frame}: boot jumped {lift:F3} m in one frame at the lip");
+                var motion = world.Me.SurfaceCrossing;
+                string shown = surface.Crossing ? $"{crossing}, phase {motion.Phase:F3}" : crossing;
+                foot.CheckClear(shown, frame);
+                var before = previous[side];
+                if (climbing && wasClimbing && foot.WorldAnkle.DistanceTo(before.WorldAnkle) <= .075f) {
+                    float knee = foot.KneeFromHip.DistanceTo(before.KneeFromHip);
+                    Require(knee < .14f, $"{shown} frame {frame}: the knee jumped {knee:F3} m while the boot barely moved");
                 }
-                settled &= foot.GroundCenter.DistanceTo(previous[side].GroundCenter) < .009f;
-                if (longestPlant > 0 && (up ? foot.OnDeck : foot.OnSand)) landed[side] = true;
+                if (frame > 0 && Mathf.Abs(foot.Center) < .70f) {
+                    float lift = Mathf.Max(Mathf.Abs(foot.Toe.Y - before.Toe.Y), Mathf.Abs(foot.Heel.Y - before.Heel.Y));
+                    Require(lift < .14f, $"{shown} frame {frame}: {(side == 0 ? "left" : "right")} boot jumped {lift:F3} m at the lip, " +
+                        $"toe from {before.Toe} to {foot.Toe}, heel from {before.Heel} to {foot.Heel}");
+                }
+                if (past > .15f && (up ? foot.OnDeck : foot.OnSand)) landed[side] = true;
                 previous[side] = foot;
             }
-            bool straddles = left.OnSand && right.OnDeck || right.OnSand && left.OnDeck;
-            planted = settled && straddles && left.GroundCenter.DistanceTo(right.GroundCenter) > .34f ? planted + 1 : 0;
-            longestPlant = Mathf.Max(longestPlant, planted);
+            wasClimbing = climbing;
         }
-        return (longestPlant, landed[0] && landed[1]);
+        return (leftHand.TookWeight || rightHand.TookWeight, flight, landed[0] && landed[1]);
     }
 
     public static Thing MarkPier(World world, float across = 0) {

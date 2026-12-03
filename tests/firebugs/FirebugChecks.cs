@@ -212,7 +212,7 @@ public static class FirebugChecks {
         var under = bug.Pos.Round();
         // Within a builder's reach of the spot, and past the 4 m the firebug darts from.
         world.Player = under + new Vector2(-4.5f, 0);
-        Give(world, "wood", 8);
+        Give(world, data.Buildings[ThingKind.Pile].Cost);
         string? hole = world.Construction.PlacementBlock(ThingKind.Hole, under), yard = world.Construction.PlacementBlock(ThingKind.Pile, under);
         Require(hole == null, $"a firebug in the air should leave the ground under it free to dig: {hole}");
         Require(yard == null, $"a yard should go where a firebug hovers: {yard}");

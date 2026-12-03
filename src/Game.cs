@@ -164,7 +164,7 @@ public partial class Game : Node, IGameFlow {
         // Under everything else of the interface, so panels and plates stay on top of it.
         ui.AddChild(view.InsideDoorPOV);
         ui.AddChild(view.CaveDenWindow);
-        caveMiniMap = new CaveMiniMap(world); ui.AddChild(caveMiniMap);
+        caveMiniMap = new CaveMiniMap(world, view); ui.AddChild(caveMiniMap);
         corner = new Corner(world); ui.AddChild(corner);
         modeLabel = new ModeLabel(kit, player); ui.AddChild(modeLabel);
         ui.AddChild(hotbar);
@@ -439,6 +439,8 @@ public partial class Game : Node, IGameFlow {
                 case Key.Escape:
                     if (!cursor.Empty) cursor.Release(); else if (!player.TryCancelMode() && !player.CancelEntry()) { if (panel.Visible || bag.Visible) panel.Close(); else menu.Open(); }
                     RefreshLive(); break;
+                case Key.Bracketleft: view.TurnOverheadCamera(-1); break;
+                case Key.Bracketright: view.TurnOverheadCamera(1); break;
                 case Key.B: panel.Open(Page.Build); break;
                 case Key.H: panel.Toggle(Page.Crew); break;
                 case Key.C:
@@ -463,6 +465,7 @@ public partial class Game : Node, IGameFlow {
         // A recording ends on its last frame, with no sound left playing to hold its stream at exit.
         if (framesLeft > 0 && --framesLeft == 0) { LeaveServer(); sounds.StopAll(); GetTree().Quit(); }
         float dt = Math.Min((float)delta, .1f); runTime += dt;
+        if (!kit.Paused) view.OverheadCamera.Advance(dt);
         bool looking = Looking;
         if (looking != view.MouseLook) {
             view.MouseLook = looking;

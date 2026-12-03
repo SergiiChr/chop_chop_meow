@@ -5,7 +5,7 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>Builds the Pier and shares the dry dock's unfinished hull between players and workers.</summary>
-public sealed class Piers(World world) {
+public sealed class Piers(World world) : IWalkingSurface {
     internal const string LaunchBlockedText = "Clear the slip and the launch dock.";
     private const float PlacementReach = 8, WorkReach = 1.2f;
     private readonly Dictionary<int, (int Key, string Text)> wants = new();
@@ -14,6 +14,8 @@ public sealed class Piers(World world) {
     public bool Walkable(Vector2 at) => Height(at) != null;
 
     public float? Height(Vector2 at) => Height(at, out _);
+
+    float? IWalkingSurface.HeightAt(Vector2 at, out bool nearby) => Height(at, out nearby);
 
     internal float? Height(Vector2 at, out bool nearDeck) {
         nearDeck = false;

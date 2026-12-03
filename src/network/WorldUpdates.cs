@@ -14,6 +14,8 @@ namespace ChopChopMeow;
 /// <summary>Names one entry of a world update: a thing, worker, wolf, trade order, player or player's backpack by its id, or one entry shared by all players.</summary>
 public readonly record struct EntryKey(byte Prefix, int Id) {
     public const byte Thing = (byte)'t', Worker = (byte)'w', Wolf = (byte)'f', Order = (byte)'o', Player = (byte)'p', State = (byte)'s', Work = (byte)'k', Paths = (byte)'g', Pipes = (byte)'u', PipeWater = (byte)'v', PipeJam = (byte)'j', Sand = (byte)'b', CampfireMusic = (byte)'m', Clock = (byte)'c', Backpack = (byte)'i';
+    /// <summary>A committed surface crossing, keyed by player ID or the negative of a worker ID.</summary>
+    public const byte Crossings = (byte)'x';
     /// <summary>A changed entry that carries only its changed fields is named with this in front.</summary>
     public const byte Patched = (byte)'~';
     /// <summary>Longest name: a patch mark, a prefix, a colon and an int.</summary>
@@ -129,7 +131,11 @@ public sealed class WorldUpdates {
         Write(snapshot, new EntryKey(EntryKey.PipeWater, 0), s.PipeWater, UpdateJson.Default.DictionaryInt32Double);
         Write(snapshot, new EntryKey(EntryKey.PipeJam, 0), s.PipeJam, UpdateJson.Default.DictionaryInt32Double);
         foreach (var t in s.Things) Write(snapshot, new EntryKey(EntryKey.Thing, t.Id), t, UpdateJson.Default.Thing);
-        foreach (var w in s.Workers) Write(snapshot, new EntryKey(EntryKey.Worker, w.Id), w, UpdateJson.Default.Worker);
+        foreach (var w in s.Workers) {
+            Write(snapshot, new EntryKey(EntryKey.Worker, w.Id), w, UpdateJson.Default.Worker);
+            if (w.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
+                KeepCrossing(snapshot, -w.Id, new CrossingRange(crossing.Start, crossing.End, w.SurfaceCrossing.MovingOn), w.Pos);
+        }
         foreach (var w in s.Wolves) Write(snapshot, new EntryKey(EntryKey.Wolf, w.Id), w, UpdateJson.Default.Wolf);
         foreach (var o in s.Orders) Write(snapshot, new EntryKey(EntryKey.Order, o.Id), o, UpdateJson.Default.TradeOrder);
         foreach (var p in s.Players) {
@@ -139,9 +145,21 @@ public sealed class WorldUpdates {
             p.Backpack = null!;
             try { Write(snapshot, new EntryKey(EntryKey.Player, p.Id), p, UpdateJson.Default.PlayerState); } finally { p.Backpack = backpack; }
             Write(snapshot, new EntryKey(EntryKey.Backpack, p.Id), backpack, UpdateJson.Default.Inventory);
+            if (p.CaveFloor != null || p.BoatId != 0 || p.PierShed != 0 || p.Sheltered != 0 || p.SleepingAt != 0 ||
+                p.Mauled || p.RespawnIn > 0 || p.Door != Doorway.None) continue;
+            if (p.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
+                KeepCrossing(snapshot, p.Id, new CrossingRange(crossing.Start, crossing.End, p.SurfaceCrossing.MovingOn), p.Pos);
+            else if (p.ReportedCrossingWarp == p.Warp)
+                KeepCrossing(snapshot, p.Id, p.ReportedCrossing, p.Pos);
         }
         last = snapshot;
         return snapshot;
+    }
+
+    private void KeepCrossing(Snapshot snapshot, int actor, CrossingRange range, Godot.Vector2 at) {
+        // A reported position starts gliding toward the beginning of the crossing before it reaches it.
+        if (range.Valid && range.Near(at, .50f))
+            Write(snapshot, new EntryKey(EntryKey.Crossings, actor), range, UpdateJson.Default.CrossingRange);
     }
 
     private void Write<T>(Snapshot snapshot, EntryKey key, T value, JsonTypeInfo<T> info) {

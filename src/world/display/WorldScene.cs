@@ -482,12 +482,13 @@ public partial class WorldView {
             case "wolf leap": {
                     float wind = Elapsed % 3.2f - .6f, air = wind - WolfSnap.Windup;
                     float progress = Math.Clamp(air / World.LeapSeconds, 0, 1);
-                    float gap = Mathf.Lerp(3, WolfSnap.ThroatJawsAhead + .12f, progress);
+                    float length = WolfSnap.Windup + World.LeapSeconds;
+                    float gap = Mathf.Lerp(3, WolfSnap.ThroatJawsAhead + .12f, Math.Clamp(wind / length, 0, 1));
                     place = To3(track * gap, Movement.Rise(progress * World.LeapSeconds, World.LeapSeconds));
                     wolf.Toward = track;
                     if (wind < 0) {
                         wolf.Pinned = 0; wolf.Stand(Elapsed, dt, true);
-                    } else if (air <= 0) wolf.Snap(wind / WolfSnap.Windup, 0, 0, dt);
+                    } else if (air <= 0) wolf.Move(dt * (3 - WolfSnap.ThroatJawsAhead - .12f) / length, dt, true, false);
                     else if (progress < 1)
                         wolf.Leap(progress, dt, jawsUp: FallBackView.Throat(Vector2.Zero, Vector2.Up, 0).Y);
                     else {
@@ -513,15 +514,14 @@ public partial class WorldView {
                     break;
                 }
             case "wolf snap": {
-                    // A snap at a player standing still: the wolf gathers itself at biting distance, leaps the last of the way and shuts its jaws on them, then steps back.
+                    // A snap at a player standing still: the wolf runs in, leaps, closes its jaws and steps back.
                     float snap = Elapsed % 2.4f - .6f, landed = snap - WolfSnap.Windup - WolfSnap.Flight;
                     float near = WolfSnap.Trigger - .02f, close = WolfSnap.JawsAhead + .12f, gap;
                     if (snap < 0) { wolf.Stand(Elapsed, dt, true); gap = near; } else if (landed < 0) {
                         float drive = Math.Max(0, snap - WolfSnap.Windup) / WolfSnap.Flight;
-                        gap = Mathf.Lerp(near, close, drive);
-                        wolf.Snap(Math.Min(1, snap / WolfSnap.Windup), drive, 0, dt);
-                    } else if (landed < WolfSnap.HitRecovery) {
-                        gap = close; wolf.Snap(1, 1, landed / WolfModel.SettleSeconds, dt);
+                        gap = Mathf.Lerp(near, close, snap / (WolfSnap.Windup + WolfSnap.Flight));
+                        if (snap < WolfSnap.Windup) wolf.Move(reviewLunge - gap, dt, true, false);
+                        else wolf.Snap(1, drive, 0, dt);
                     } else {
                         gap = Math.Min(near, reviewLunge + WolfBodies.BackOffSpeed * dt);
                         if (gap < near) wolf.Move(reviewLunge - gap, dt, false, true); else wolf.Stand(Elapsed, dt, true);

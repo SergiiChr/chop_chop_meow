@@ -13,6 +13,7 @@ uniform vec4 mines[5];
 uniform vec4 cave_mouth;
 // The way into the mountain square to its face at X1, which leans across the way into the cave.
 uniform vec2 cave_face;
+uniform bool overhead_mountain_cutaway = false;
 // The footpath photoscan, drawn in its own colours where the ground is worn; its height, white highest, shifts it with
 // the view so its leaves look raised.
 uniform sampler2D path_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;

@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 /// <summary>What a wolf model shows; a change blends from the pose it had into the new one.</summary>
 public enum WolfMotion {
     Stand, Walk, Trot, Gallop, Brake, Leap, Feed, Pin, Recoil, Fall, Howl, Tug, Rear, Door, Brace, Snap, Threaten,
-    CounterAir, CounterSlide, CounterPivot
+    CounterAir, CounterSlide, CounterPivot, Jump
 }
 
 /// <summary>
@@ -74,7 +74,9 @@ public sealed class WolfModel {
     public static readonly float MaxGlance = Mathf.DegToRad(105), GlanceRate = Mathf.DegToRad(260);
     /// <summary>Seconds from one glance of a following wolf at its player to the next, how long it looks, and how far apart wolves with neighbouring ids glance.</summary>
     public const float GlanceEvery = 4.6f, GlanceSeconds = 1.7f, GlanceApart = 1.3f;
-    /// <summary>The recovery clock last seen, and time since the paws landed on screen.</summary>
+    /// <summary>Whether the last frame showed a bite in progress.</summary>
+    public bool WasAttacking;
+    /// <summary>The last recovery clock shown, and seconds since the paws landed on screen.</summary>
     public float Recover, LandedFor;
     public WolfCounterStage CounterStage;
     public float CounterProgress;
@@ -91,6 +93,10 @@ public sealed class WolfModel {
     public float Settled;
     /// <summary>Seconds into its door check at a cabin the wolf is drawn at, which runs on between the world's updates.</summary>
     public float DoorCheckClock;
+    /// <summary>The height of the walkable surface at a point, such as a Pier's deck, where paws are set down; the ground when not given.</summary>
+    public Func<Vector2, float>? Ground;
+    /// <summary>Seconds into the jump the model shows, which runs on smoothly between the world's updates.</summary>
+    public float JumpClock;
     /// <summary>The position and turn of the door whose steps or floor the wolf stands on.</summary>
     public (Vector2 Door, float Rotation)? Steps;
     /// <summary>Seconds a wolf has fed at its spot at a fallen player, easing it there from where it stood.</summary>
@@ -949,6 +955,7 @@ public sealed class WolfModel {
         WolfMotion.CounterPivot => new(Planting.Held, .06f),
         WolfMotion.Leap or WolfMotion.Snap => new(Planting.Held, .08f),
         WolfMotion.Door => new(Planting.Set, .12f),
+        WolfMotion.Jump => new(Planting.Set, .08f),
         WolfMotion.Fall or WolfMotion.Tug or WolfMotion.Brake => new(Planting.Set),
         // The gaits.
         _ => new(Planting.Held),
@@ -1025,7 +1032,8 @@ public sealed class WolfModel {
             var placed = root * frame;
             var toes = placed * SoleOutline[ToePoint];
             // How high the paw is over the ground under it: the lake bed while wading in its shallows.
-            float ground = WorldView.StandsAt(new Vector2(toes.X, toes.Z)).Y, lowest = Lowest(placed) - ground;
+            var toesAt = new Vector2(toes.X, toes.Z);
+            float ground = Ground?.Invoke(toesAt) ?? WorldView.StandsAt(toesAt).Y, lowest = Lowest(placed) - ground;
             bool down = lowest < DownBy;
             // Where the paw bone goes, moved from where the pose has it.
             Vector3 shift;
@@ -1084,7 +1092,7 @@ public sealed class WolfModel {
     private Vector3 HeldShift(int leg, Vector3 toes, float lowest) => new(anchor[leg].X - toes.X, -lowest, anchor[leg].Z - toes.Z);
 
     /// <summary>Which point of <see cref="SoleOutline"/> is the toe pads.</summary>
-    private const int ToePoint = 4;
+    internal const int ToePoint = 4;
     /// <summary>
     /// How near the ground, in metres, a paw's pose brings it to set it down, and how far up to lift it again; how far a paw
     /// that is down may be from where a standing pose has it before it steps there, and how far from where its leg can reach
@@ -1142,6 +1150,36 @@ public sealed class WolfModel {
     private readonly record struct Halves(Half Chest, Half Pelvis) {
         public Halves(WolfPose pose) : this(Half.Of(pose, false), Half.Of(pose, true)) { }
         public Half Of(int leg) => leg >= 2 ? Pelvis : Chest;
+    }
+
+    /// <summary>
+    /// Where in the model a point is that lies <paramref name="offset"/> from the top of a leg, measured across, up and ahead
+    /// along the chest or pelvis as <paramref name="body"/> tips them.
+    /// </summary>
+    internal static Vector3 FromLegTop(WolfPose body, int leg, Vector3 offset) {
+        bool hind = leg >= 2;
+        var top = WolfShape.Pivot(leg) - WolfShape.Bones[hind ? WolfShape.Pelvis : WolfShape.Chest].At;
+        return Half.Of(body, hind).At * (top + offset);
+    }
+
+    /// <summary>
+    /// Reaches a jumping paw in the plane of its stride. The knee and hock fold together as the paw comes in.
+    /// The upper and lowest segments stay parallel, so their lengths add to one side of the triangle.
+    /// </summary>
+    internal static WolfLeg JumpLeg(WolfPose body, int leg, Vector3 paw, float pawAngle) {
+        bool hind = leg >= 2;
+        var half = Half.Of(body, hind);
+        var pivot = WolfShape.Pivot(leg) - WolfShape.Bones[hind ? WolfShape.Pelvis : WolfShape.Chest].At;
+        var aim = half.Back * paw - pivot;
+        var lengths = WolfShape.Lengths(leg);
+        float outer = lengths.X + lengths.Z, middle = lengths.Y;
+        float cosine = (aim.LengthSquared() - outer * outer - middle * middle) / (2 * outer * middle);
+        float bend = Mathf.RadToDeg(MathF.Acos(Math.Clamp(cosine, -1, 1)));
+        bend = hind ? -Math.Clamp(bend, -StifleOpen, -StifleFolded) : Math.Clamp(bend, ElbowOpen, ElbowFolded);
+        float folded = Mathf.DegToRad(bend);
+        float upper = Mathf.RadToDeg(MathF.Atan2(aim.Z, -aim.Y) -
+            MathF.Atan2(middle * MathF.Sin(folded), outer + middle * MathF.Cos(folded)));
+        return new WolfLeg(upper, bend, -bend, pawAngle - upper - Mathf.RadToDeg(half.Lean));
     }
 
     /// <summary>

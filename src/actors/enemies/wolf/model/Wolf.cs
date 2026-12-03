@@ -15,15 +15,15 @@ public sealed class Wolf : IWalker {
     /// <summary>Seconds until the wolf may start its next snap at a player.</summary>
     public float Attack { get; set; }
     /// <summary>
-    /// Seconds left in a snap at a player (<see cref="WolfSnap"/>): the wolf gathers itself, then leaps and bites as it
+    /// Seconds left in a snap at a player (<see cref="WolfSnap"/>): the wolf takes its last stride, then leaps and bites as it
     /// lands; zero while it is not snapping.
     /// </summary>
     public float Snap { get; set; }
-    /// <summary>Seconds a wolf keeps its paws planted and faces along its leap after it lands.</summary>
+    /// <summary>Seconds a wolf keeps its paws planted and faces along its leap after it misses.</summary>
     public float Recover { get; set; }
-    /// <summary>Where the leap is headed, set when the wolf gathers itself.</summary>
+    /// <summary>Where the wolf aims to land as it tracks its player.</summary>
     public Vector2 SnapTo { get; set; }
-    /// <summary>Seconds left gathering itself for a throat leap and flying through it, or zero.</summary>
+    /// <summary>Seconds left in the approach and flight of a throat leap, or zero.</summary>
     public float Leap { get; set; }
     /// <summary>True once the wolf has reached the downed player and is feeding.</summary>
     public bool Feeding { get; set; }
@@ -111,6 +111,10 @@ public sealed class Wolf : IWalker {
     public float Howl { get; set; }
     /// <summary>Seconds the current howl lasts in all, the length of its recording.</summary>
     public float HowlLength { get; set; }
+    /// <summary>The ledge the wolf is approaching for a jump or already jumping.</summary>
+    public WolfJump? Jump { get; set; }
+    /// <summary>Where the wolf stood as this tick began, to tell whether its move took it to a ledge.</summary>
+    [JsonIgnore] internal Vector2? TickFrom { get; set; }
     [JsonIgnore] public List<Vector2> Route { get; } = new();
     [JsonIgnore] public Vector2 RouteTarget { get; set; } = new(-100, -100);
     [JsonIgnore] public float RouteRetry { get; set; }

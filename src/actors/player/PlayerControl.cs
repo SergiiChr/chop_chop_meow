@@ -165,6 +165,13 @@ public sealed class PlayerControl {
             view.Gathering = false; view.GatheringTarget = null;
             return;
         }
+        if (world.Me.SurfaceCrossing.Crossing is SurfaceCrossing crossing) {
+            var held = crossing.Tier == SurfaceCrossingTier.HandLanding ? HeldDirection() : Vector2.Zero;
+            if (crossing.Tier == SurfaceCrossingTier.HandLanding && held == Vector2.Zero &&
+                (cabinApproach.Active || interactionApproach.Active)) held = crossing.Start.DirectionTo(crossing.End);
+            Walk(held, false, dt);
+            return;
+        }
         bool right = Input.IsMouseButtonPressed(MouseButton.Right);
         var direction = cabinApproach.Active ? cabinApproach.Direction()
             : interactionApproach.Direction(world.Door == Doorway.None ? HeldDirection() : Vector2.Zero, panel.Selection.Thing);
@@ -250,8 +257,9 @@ public sealed class PlayerControl {
     }
 
     private Vector2 HeldDirection() {
+        if (view.ReviewMovement is Vector2 review) return review;
         var keys = MovementKeys();
-        return view.FirstPerson ? view.FirstPersonMove(keys) : KeyDirection(keys.X, keys.Y);
+        return view.FirstPerson ? view.FirstPersonMove(keys) : view.OverheadCamera.RotateGround(KeyDirection(keys.X, keys.Y));
     }
 
     /// <summary>The ground direction for right <paramref name="x"/> and down <paramref name="y"/> on screen, each -1, 0 or 1 as movement keys give them.</summary>
@@ -333,7 +341,7 @@ public sealed class PlayerControl {
         && world.Hunger >= GameData.LowNeed && world.Thirst >= GameData.LowNeed;
 
     private void Walk(Vector2 direction, bool right, float dt) {
-        world.Me.Sprinting = Sprints(direction != Vector2.Zero);
+        world.Me.Sprinting = world.Me.SurfaceCrossing.Crossing == null && Sprints(direction != Vector2.Zero);
         var wanted = !world.Occupied ? direction : Vector2.Zero;
         Vector2 step;
         if (cabinApproach.Active || interactionApproach.Active) {
@@ -344,7 +352,8 @@ public sealed class PlayerControl {
         if (step != Vector2.Zero) walked = step.Normalized();
         world.Me.Braking = momentum.Braking;
         var move = step * dt * world.PlayerSpeed;
-        if (cabinApproach.Active) cabinApproach.Move(move.Length(), dt);
+        if (world.Me.SurfaceCrossing.Crossing != null) world.MovePlayer(direction * (dt * world.PlayerSpeed), dt);
+        else if (cabinApproach.Active) cabinApproach.Move(move.Length(), dt);
         else if (interactionApproach.Active) interactionApproach.Move(move.Length(), dt);
         else world.MovePlayer(move, dt);
         // Other players underground see the same facing: the view in first person and the walk overhead.

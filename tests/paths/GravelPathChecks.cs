@@ -93,10 +93,11 @@ public static class GravelPathChecks {
 
         var over = new Vector2I(80, 90);
         LayPath(world, over);
-        Give(world, "wood", 16);
+        Give(world, "wood", 8);
         world.Player = over + new Vector2(-1.5f, 0);
         Require(world.Construction.Build(ThingKind.Chest, over) != null && world.GravelPaths.Laid(over), "a chest should go up on a path tile and leave the tile under it");
         LayPath(world, new Vector2I(80, 100));
+        Give(world, data.Buildings[ThingKind.Pile].Cost);
         world.Player = new Vector2(80, 102.5f);
         Require(world.Construction.Build(ThingKind.Pile, new Vector2(80, 100)) != null && world.GravelPaths.Laid(new Vector2I(80, 100)), "a pile should go over a path tile and leave the tile under it");
     }

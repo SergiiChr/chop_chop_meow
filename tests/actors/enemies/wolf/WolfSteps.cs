@@ -82,8 +82,9 @@ internal static class WolfSteps {
     public static Wolf StepIntoBite(World world, Thing hut, Vector2 from, PlayerState? who = null) {
         who ??= world.Me;
         var wolf = PlaceWolf(world, new Wolf { Pos = who.Pos + from, Target = who.Id });
-        SnapTick(world, who.Health <= World.TakedownHealth ? .64f : .5f);
-        Require(WolfSnap.InAir(wolf), "a wolf should be in flight as the player starts entering");
+        for (int i = 0; i < 60 && !(WolfSnap.InAir(wolf) && WolfSnap.Remaining(wolf) <= .061f); i++)
+            SnapTick(world, SnapStep);
+        Require(WolfSnap.InAir(wolf) && WolfSnap.Remaining(wolf) <= .061f, "the wolf should be about to land as the player starts entering");
         world.As(who, () => Require(world.Doorways.Enter(hut, false), "the player should step into the cabin during the leap"));
         return wolf;
     }
@@ -100,7 +101,7 @@ internal static class WolfSteps {
 
     /// <summary>
     /// Ticks until a wolf has a player, the acting one by default, by the waist at a cabin's door, for 0.7 seconds at most:
-    /// a wolf at biting distance gathers itself and leaps before its jaws take hold.
+    /// a wolf at biting distance takes its last stride and leaps before its jaws take hold.
     /// </summary>
     public static void UntilTugged(World world, PlayerState? who = null) {
         who ??= world.Me;

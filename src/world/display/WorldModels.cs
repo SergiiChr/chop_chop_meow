@@ -21,7 +21,7 @@ public class Prop {
     public bool? Tint;
     public bool Seen;
     /// <summary>What the model was last drawn from: where its thing stood, what of it shows, and whether it was in sight.</summary>
-    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, PierStage Pier, FarmStage Farm, bool Night, bool Live) Look;
+    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, PierStage Pier, FarmStage Farm, bool Compost, bool Night, bool Live) Look;
     /// <summary>Whether the model is drawn, kept here so it is set in Godot only when it changes.</summary>
     public bool Shown = true;
     /// <summary>Seconds since a rock or ore deposit mined of its last piece broke apart, or below zero while it has some left.</summary>
@@ -192,8 +192,18 @@ public sealed class BenchProp : Prop {
 }
 
 public sealed class PileProp : Prop {
+    public MeshInstance3D Base = null!;
     /// <summary>The heap of the good the pile holds.</summary>
     public StockPile Stock = null!;
+    private bool compostBorder;
+
+    public void ShowCompostBorder(bool show) {
+        if (compostBorder == show) return;
+        compostBorder = show;
+        Base.Mesh = show ? PileShape.CompostBase : PileShape.Base;
+        // If only the remembered mode changes, the old heap no longer belongs there.
+        Stock.Hide();
+    }
 }
 
 public sealed class FarmProp : Prop {
@@ -255,6 +265,7 @@ public static class WorldModels {
                 Stage(prop.Root);
             }
         }
+        var compost = Pile(); compost.ShowCompostBorder(true); Stage(compost.Root);
         Stage(Build(new Thing { Kind = ThingKind.Tree, TreeStage = 1 }).Root);
         foreach (var ore in Cliff.Ores) Stage(Build(new Thing { Kind = ThingKind.Mine, Pos = Cliff.Of(ore).MineSpot }).Root);
         Stage(new WolfModel().Root);
@@ -842,21 +853,24 @@ public static class WorldModels {
         return prop;
     }
 
-    /// <summary>A 3×3 yard of packed earth edged with logs, with a heap of the good the pile holds, which the view fills from its inventory.</summary>
+    /// <summary>A 3×3 yard with four pallets and a heap of the good it holds.</summary>
     private static PileProp Pile() {
         var prop = new PileProp();
         var body = prop.Body;
-        Yard(body);
-        // The pad lies inside the log frame; with it the pile's ground and frame take 108 of a building's 2,500 triangles.
-        prop.Stock = new StockPile(body, new Vector3(0, .02f, 0), new Vector2(2.4f, 2.4f), 2390);
+        const float baseOffset = .01f;
+        prop.Base = Add(body, PileShape.Base, PileShape.Timber, new Vector3(0, baseOffset, 0));
+        prop.Stock = new StockPile(body, new Vector3(0, baseOffset + PileShape.BoardTop, 0),
+            new Vector2(2.4f, 2.4f), PileShape.HeapTriangleBudget);
         return prop;
     }
 
     /// <summary>
-    /// Refresh only visible inventory memory; the view guards this call with the existing sight check.
-    /// A pile heaps up the good it holds, more of it the fuller the pile is; a compost pile shows one mound of soil that swells with all it holds.
+    /// Shows the compost border and fills the visible heap from the pile's inventory.
+    /// The heap grows as the pile fills.
+    /// Compost shows one mound for everything it holds.
     /// </summary>
     public static void SyncPile(PileProp prop, Thing t, GameData data) {
+        prop.ShowCompostBorder(t.Compost);
         string item = t.Compost ? ItemShape.Compost : "", kind = ""; int count = 0, room = 0;
         foreach (var (id, held) in t.Inventory.Items) {
             if (t.Compost) { count += held; room = t.Inventory.Slots * t.Inventory.StackSize; continue; }
@@ -866,12 +880,6 @@ public static class WorldModels {
             if (held > count) { item = id; kind = Item.KindOf(id); count = held; room = t.Inventory.Slots * t.Inventory.StackOf(id); }
         }
         prop.Stock.Fill(item, room > 0 ? count / (float)room : 0, data);
-    }
-
-    /// <summary>The packed-earth pad and log frame under a pile.</summary>
-    private static void Yard(Node3D body) {
-        Add(body, PileShape.Yard, PileShape.Ground, new Vector3(0, .01f, 0));
-        Add(body, PileShape.Frame, PileShape.Timber, new Vector3(0, .01f, 0));
     }
 
     /// <summary>A farm plot with a 6×6 packed-earth pad and a long log frame, showing tilled rows and crops once sown.</summary>

@@ -54,7 +54,7 @@ public sealed partial class World {
     /// </summary>
     /// <summary>Whether the acting player is occupied, telling them so: anything they try then does nothing.</summary>
     internal bool Busy() {
-        if (!Occupied) return false;
+        if (!Occupied && S.Actor.SurfaceCrossing.Crossing == null) return false;
         Say("You are busy.");
         return true;
     }

@@ -254,7 +254,8 @@ UI and input:
 | `src/actors/enemies/wolf/DoorTug.cs` | A wolf tugging a player back out of a cabin's doorway, letting go and handing a badly hurt one to the takedown |
 | `src/actors/enemies/wolf/WolfBodies.cs` | How wolves at a player keep their distance: closing in only to biting reach, and stepping aside from another wolf's body |
 | `src/buildings/sleep/cabins/model/Doorway.cs` | `Doorway`, what a player is doing at a cabin's door |
-| `src/actors/HighStep.cs` | Locates a tall lip between two walkable surfaces and controls how quickly a player or worker crosses it |
+| `src/surface_crossing/SurfaceLip.cs`, `src/surface_crossing/SurfaceCrossing.cs`, `src/surface_crossing/CrossingMotion.cs` | Find ledges, choose a crossing by the signed height change and carry walkers across |
+| `src/surface_crossing/model/SurfaceCrossingTier.cs`, `src/surface_crossing/model/LedgeRule.cs`, `src/surface_crossing/model/CrossingRange.cs` | The nine crossings, which ledges a walker's route may cross, and the crossing a walker reports to other machines |
 | `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
 | `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river and streams, walkable ground and matching ground heights |
@@ -285,7 +286,7 @@ UI and input:
 | `src/actors/enemies/wolf/WolfPatrols.cs` | Wolf dens, the wolves they let out, patrols, smell, howls and the way home, and the dens a blast has brought down |
 | `src/actors/enemies/wolf/display/DenView.cs` | Each wolf den's rock and dark mouth, and for a fallen den the hollow in the slope and the rock fall in its crawl |
 | `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player: howling, closing in, leaping, pinning and backing off from firelight |
-| `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: planting its paws, leaping on a fixed line and closing its jaws |
+| `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: aiming ahead of its prey, adjusting its leap and closing its jaws |
 | `src/actors/enemies/wolf/WolfCounter.cs` | A struck wolf's sideways hop, skid, run, bound behind the attacker and pivot |
 | `src/actors/enemies/wolf/WolfFollow.cs`, `src/actors/enemies/wolf/model/FollowStage.cs` | Follow mode: campfire and torch circles, and a torch follower bracing, running or standing its ground |
 | `src/actors/player/Swings.cs`, `src/actors/player/model/Swing.cs`, `src/actors/player/model/SwingShape.cs` | Players' swings at wolves: when a swing lands, the ground its blade, flame or fist passes over, and the wolves it touches |
@@ -348,8 +349,10 @@ Rendering and sound:
 | `src/actors/enemies/wolf/display/WolfModel.cs`, `src/actors/enemies/wolf/display/WolfShape.cs` | Builds the wolf and poses it: its gaits, leap, howl, tug, recoil and fall |
 | `src/actors/enemies/wolf/display/WolfCounterPoses.cs` | Poses the wolf's sideways hop, sliding paws and forepaw landing |
 | `src/actors/display/Turning.cs` | How an actor's head, then body, turn toward where it heads, with inertia |
+| `src/surface_crossing/WalkingSurfaces.cs`, `src/surface_crossing/model/IWalkingSurface.cs` | Combines the walking heights provided by world objects with walkable tops or floors |
+| `src/actors/enemies/wolf/WolfJumps.cs`, `src/actors/enemies/wolf/model/WolfJump.cs`, `src/actors/enemies/wolf/model/WolfJumpKind.cs`, `src/actors/enemies/wolf/display/WolfJumpPoses.cs` | Wolves jumping up and leaping down ledges, the jump saved with the wolf, and its poses |
 | `src/actors/display/SurfaceStep.cs` | Samples the walkable height under each boot on slopes, steps and stairs |
-| `src/actors/display/HighStepPose.cs` | Places both boots across a high edge and transfers the walker's weight between them |
+| `src/surface_crossing/display/SurfaceCrossingPose.cs` | Times the weight shifts and places hands and boots across a ledge |
 | `src/actors/display/ActorState.cs` | How a player or worker is drawn: where, facing which way, doing what, and at which doorway stage |
 | `src/actors/display/ArmReach.cs` | Putting a hand on a point: the arm's joint angles for it, and a pose with the arm moved there |
 | `src/actors/display/StrikePoints.cs` | Where a blow lands its tool on what is worked: a trunk's side, a rock, a mine's rock face, a work top or a stump's foot |
@@ -490,7 +493,8 @@ When the field order matches, the host and guest step through the fields once to
 The welcome is a guest's first update, with the fog uncovered so far.
 
 - Updates go unreliably on their own channel, so a lost one never delays the next.
-  Other players and wolves glide between updates. On a bite's landing the host uses the target's latest movement report.
+  Other players and wolves glide between updates.
+  When a bite lands, the host takes the target's latest movement report and allows for the distance they moved.
   Observers align the landing wolf and its target to the same update. The target keeps their own movement input.
   A reliable sound message carries the first-hit effect even when the update showing the wince is lost.
 - The whole world after a long stall, or a change too large for one packet, goes reliably on a third channel, so messages and actions never wait behind it.
@@ -517,7 +521,12 @@ Meshes and materials are cached by parameters, so repeated objects share resourc
 `WorldModels.Warm` builds one model of every kind in each of its looks while the world loads, and `WorldView` draws them behind the ground for its first frames, so a building, crate, carcass or wolf that first appears mid-game builds no mesh, material, shader or pipeline; the three trade carts are built then too and reused for every trip.
 One tile is one world unit and an adult is about 1.65 units tall.
 The default camera is orthographic with a 30° pitch, giving a 2:1 isometric footprint.
-It keeps the player in the middle of the screen, a little below it, and stays put when a side panel opens, so a double click lands on the building the first click picked.
+It keeps the player a little below the middle of the screen, and stays put when a side panel opens,
+so a double click lands on the building the first click picked.
+The overhead camera eases through a quarter turn with each bracket press without changing its pitch or zoom.
+If another press changes its target while it moves, it keeps its turn speed and eases toward the new target.
+The movement keys turn with the view, so W and the up arrow still move the player up the screen.
+In a turned view, foreground mountains are cut away where they hide the valley floor, but still cast their shadows.
 The first-person preview switches the same camera to a perspective at eye level.
 `FirstPersonCamera` turns the camera from mouse motion and rotates walking directions to match.
 `WorldView` casts the same picking rays from the eye, and shows the sky, distant terrain and live objects without fog.
@@ -577,6 +586,65 @@ A half turn swings round the way the body already turns, or the way the head loo
 
 Away from hunting wolves, the window moves its own player through `Momentum`: a key for about the opposite way brakes the run to a stop over `Momentum.BrakeSeconds`, stands `Momentum.TurnSeconds` to turn round and builds back up to full pace over `Momentum.StartSeconds`; any other change of keys turns at once, and letting go stops at once.
 While it brakes, `PlayerState.Braking` is set and carried to other machines, and the view shows the `Brake` lunge: front heel planted ahead, the weight sunk onto the bent back leg, leaning back with the arms forward.
+
+#### Surface crossings
+
+A building with a walkable top or floor registers an `IWalkingSurface` with `World.WalkingSurfaces`.
+It reports its absolute height at points it covers and a nearby flag within two metres for edge probes.
+`World.WalkingHeight` uses the highest reported surface where providers overlap, before falling back to terrain.
+A provider can put the walking floor below the surrounding ground.
+Where it names the object that owns the surface, that object's solid footprint no longer blocks the walker.
+Unrelated objects still block both direct movement and searched routes.
+The Pier reports its deck and each tread through the same query.
+
+`SurfaceLip` brackets a sharp height change and samples across it to find the direction the face points.
+Continuous slopes and grouped stair treads stay in the normal walking gait.
+When a slope meets a lip, the pose uses the slope for the approach, exit and boot contacts.
+`SurfaceCrossing` chooses a move from the signed height change and checks for room to carry it out.
+`CrossingMotion` advances the player or worker from approach to exit, including when movement input ends during the crossing.
+Workers use the same crossings on their routes.
+Wolves find ledges with the same `SurfaceLip` and get over them their own way (`WolfJumps`): up to
+`SurfaceCrossing.TallestClimb`, the tallest climb of a person, pushing off the wall with all four paws above
+`SurfaceCrossing.MuscleUpFrom`, and down to `SurfaceCrossing.DeepestDrop`.
+A wolf's route search (`LedgeRule.Wolf`) and its patrol leave out taller or deeper ledges, and a lunge never crosses one.
+A wolf hunting a player who stands out of its reach on top, with no way round, tries once, falls back and goes back to
+patrolling, leaving that player alone until it is out of smell range.
+The jump (`WolfJump`) is saved and sent with the wolf, so every machine draws the same one, and `WolfJumpPoses` pins
+its paws to the ground, the face and the top while the body passes over them. On a diagonal approach each paw finds the face on its own side. A wolf running
+almost parallel to the wall turns toward it for the jump. A wolf climbs before biting prey across a ledge. A blow interrupts its jump.
+The back stretches at takeoff, rounds as the hind paws sweep under the belly, and stretches again as the forepaws reach
+for the landing. Each airborne leg folds its two joints together as the paw draws in.
+The wolf gathers for a tall wall about two metres out and keeps moving through takeoff. At close quarters it backs
+along clear ground and runs forward on the same line. A building or another ledge behind it can shorten the run-up
+or leave only room for a short jump. The run-up is saved with the jump.
+The wolf runs up the face with its chest upright and clear of the wall. Each forepaw plants near shoulder height and
+pushes down as the shoulder rises over it. The first paw folds away from the face and swings up past the second
+while the second is still planted.
+The hind paws gather underneath and push the wolf into its flight over the lip. In each pair one paw plants lower
+and lifts before the other.
+Wolves stand on any walkable surface, such as the Pier's deck.
+A player or worker hugging a barrel cannot make a crossing that puts a hand down: the hand step, leg over, muscle-up
+and hand-braced landing.
+The player stops at the edge and is told `SurfaceCrossing.HandsFullText` once, and a worker's route search leaves those
+ledges out (`LedgeRule.HandsFull`), so the worker walks round by a lower way or shows as blocked.
+The server sends the crossing's start and end while active, and whether the walker is continuing after a hand-braced landing.
+Other machines use that range and the shared height query to fit the pose to the walker's streamed position.
+
+`SurfaceCrossingPose` keys the body separately from the contact points, so a supporting boot or hand can stay on the
+surface while the body moves.
+The hand step lifts the lead boot before moving it over the face and keeps each knee bend continuous around a planted boot.
+It keeps the same bracing hand throughout the plant and keeps a carried vessel upright, even if the torch must be stowed.
+The hand-braced landing needs room on the lower surface for a palm. The palm and opposite boot stay planted while the
+walker absorbs the impact with the other knee low.
+The knee bends just enough to clear the floor without moving the boot.
+The recovery shifts weight onto the boot and blends into standing or the walk gait according to movement input.
+The two-handed climbs and the hand-braced landing stow held items in the drawing without changing the load or the selected slot.
+
+Motion references include [stair motion capture](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0239148),
+[one- and two-hand step demonstrations](https://www.youtube.com/watch?v=8LR6aA2JzsY),
+[a side climb with two hands](https://www.uipmworld.org/sites/default/files/uipm_obstacle_training_tips_1.0_1.pdf#page=10),
+[a climb-up photo sequence](https://motricidadehumana.org/wp-content/uploads/2015/08/parkour-techniques-and-movements.pdf#page=21),
+and [landing motion capture](https://pmc.ncbi.nlm.nih.gov/articles/PMC7126243/#F3).
 
 Digging (`ActorAction.Dig`) holds the shovel in both hands: the right on top of the handle and the left `ActorAnimation.ShovelGrip` down the shaft.
 `ActorAnimation.DigKeys` give where the blade's tip is and how the shaft leans at each moment: driven into the ground ahead, leant on, levered up and thrown aside to the left.
@@ -888,17 +956,22 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
   The night's first howl plays `wolf_howl`, a lone wolf, and later ones `wolf_howl_group` (`SaveState.Howled`).
   A howl is silent beyond `HowlRadius`, so a far pack sounds far; like every placed sound it fades with distance from the player and pans with its direction.
   The howl calls every patrolling wolf within `HowlRadius` to where it stood (`WolfMode.Called`, `Wolf.Call`); a called wolf still smells on its way and goes back to patrolling once there.
-- **Approach.** After its howl a wolf trots at its player out of firelight until within `WolfSightRange`, then sprints (`Wolf.Galloping`) at `WolfChase` times `WalkSpeed` with one distant growl (`Wolf.Sprinted`), which data validation keeps above walking and below `SprintSpeed`.
+- **Approach.** After its howl a wolf trots at its player out of firelight until within `WolfSightRange`, then sprints (`Wolf.Galloping`) with one distant growl (`Wolf.Sprinted`).
+  It runs at `WolfChase` times jogging speed and lengthens its stride to keep the same advantage over a faster runner.
   Within sight it closes in only to `WolfBodies.StandOff`, within biting reach, and backs off to it at a walk (`WolfBodies.BackOffSpeed`) from a player another wolf tugs toward it (`DoorTug.TuggedTo`).
   Wolves at a player keep their bodies apart (`WolfBodies.Body`, `WolfBodies.WolfHalfWidth`): one in another's way steps aside at `WolfBodies.SideStepSpeed`, unless it holds the player.
   A hunting wolf's body faces the way it runs, or its player while it stands, creeps or backs off (`Wolf.Heading`, `WolfHunt.Face`).
-- **Bite.** Within `WolfSnap.Trigger` the wolf plants its paws and fixes its bearing and destination (`Wolf.Heading`,
-  `Wolf.SnapTo`). After `WolfSnap.Windup` it leaps for `WolfSnap.Flight` along that line.
+- **Bite.** Within `WolfSnap.Trigger` the wolf keeps running and aims ahead along the player's current course (`Wolf.Heading`).
+  The last stride and bite normally take `WolfSnap.Windup` and `WolfSnap.Flight` seconds.
+  An oncoming runner closes part of the distance, so the wolf can meet them sooner.
+  It can shift its landing spot (`Wolf.SnapTo`) forward at a gallop, back toward an oncoming runner just as fast, and
+  across, or back from a player running off to the side, at the player's jogging pace.
+  It follows a jogging turn or a straight sprint. A sharp turn across the leap at a sprint can clear its jaws.
   Solid ground and buildings can stop the leap. At landing it hits only if its jaws reach the player's body and the way
   between them is clear (`WolfSnap.JawsAhead`, `WolfSnap.Reach`). Wolves approach the body
   on the doorway path (`DoorwayPath`), and their jaws can reach onto the exposed step.
-  The wolf stays facing the same way during `WolfSnap.MissRecovery` or `WolfSnap.HitRecovery`, and waits
-  `WolfSnap.Rest` before starting another attack.
+  An ordinary hit sends it straight back into pursuit. Only a miss leaves it planted along its bearing for `WolfSnap.MissRecovery`.
+  Either way it waits `WolfSnap.Rest` before starting another attack.
   A blow that lands first interrupts either leap. A torch wave can interrupt a normal snap's windup while the wolf is still wary.
   A bite that lands on a player in the open part of a doorway starts a tug (`DoorTug.TugOut`).
 - **First hit.** A wolf that survives a weapon blow in the open winces, hops sideways, and slides on its forepaws.
@@ -1571,7 +1644,7 @@ So a turn's inside corner is cut on the slant and a staircase of tiles has strai
 where gravel is drawn.
 Workers step `GameData.GravelSpeed` (1.2) times as far in `World.Walk` when they stand on gravel, and
 `PlayerControl.Walk` moves the player the same way; routes are found as before.
-Data validation keeps `GravelSpeed` below `WolfChase`, so a walk on gravel never outpaces a chasing wolf.
+Wolves can catch a player running on gravel.
 
 `GravelPathView` (`src/paths/display/GravelPathView.cs`) keeps a map of 8 texels a tile holding how far inside the
 gravel's edge each spot is, a half at the edge.
@@ -1737,6 +1810,8 @@ A compost pile (`Thing.Compost`) instead takes `Compostable` items (leaves, gras
 It turns `CompostBatch` of them into one fertilizer each in-game hour. Empty jam bottles remain in the pile.
 It keeps the player's filters rather than setting its own, and `Thing.SkipFood` keeps workers from delivering food to it.
 `DepositFor` ranks compost last for food, so harvests and berries go to storage first.
+Only compost piles show a raised plank border around the pallets, even when empty.
+Fog keeps the last seen border without keeping the pile's inventory.
 
 #### Crates
 
@@ -2412,9 +2487,7 @@ The hole starts just behind the face all along it (`cave_face`, square to the fa
 In front of it the ground is let down to the valley's level in a narrow worn way (`ValleyCaves.MouthWay`), so the
 ground runs level into the hole, and the cave's floor lies just under it across the first metre in.
 Daylight reaches the cave floor and walls just inside the valley entrance, including when seen from outside.
-An unlit black box behind the cave rock (`WorldView.BuildCaveMouthDark`) hides distant ground and sky seen through gaps.
-The valley's camera never turns and draws in parallel lines, so the mouth is seen from one way only: only from that
-way is it free of gaps.
+An unlit black box behind the cave rock hides distant ground and sky seen through gaps.
 The rock's shader (`cave_rock.gdshader`) lays the cave rock scan on each face along the axis it faces most.
 A faint strip of smoother rock catches the light near forks, bends and passage ends.
 It fades along straight stretches, including where the ceiling changes height.

@@ -12,6 +12,8 @@ namespace ChopChopMeow;
 /// </summary>
 internal sealed class TerrainView {
     private static readonly StringName Traffic = "traffic", Gravel = "gravel", CoastalTide = "coastal_tide";
+    private static readonly StringName OverheadMountainCutaway = "overhead_mountain_cutaway";
+    private bool overheadMountainCutaway;
     private readonly Rid materialRid;
     private readonly Node3D target;
     // RenderingServer uniforms take RIDs, so retain the texture resources for their lifetime.
@@ -201,6 +203,13 @@ internal sealed class TerrainView {
 
     /// <summary>The terrain's name for its height maps, among the kinds of map it keeps.</summary>
     private const int HeightMaps = 0;
+
+    /// <summary>Lets a turned overhead view show the valley floor behind raised terrain.</summary>
+    internal void SetOverheadMountainCutaway(bool show) {
+        if (show == overheadMountainCutaway) return;
+        overheadMountainCutaway = show;
+        RenderingServer.MaterialSetParam(materialRid, OverheadMountainCutaway, show);
+    }
 
     internal void SetCoastalTide(float tide) => RenderingServer.MaterialSetParam(materialRid, CoastalTide, tide);
 

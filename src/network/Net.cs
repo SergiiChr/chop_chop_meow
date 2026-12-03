@@ -47,7 +47,7 @@ public partial class Net : Node {
     private const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 50;
+    private const int Protocol = 53;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     private const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -246,7 +246,7 @@ public partial class Net : Node {
         World.Host = null; World.Relay = null; World.Made = null; World.LocalId = 1;
         World.PlaceBiteTarget = null;
         welcomed = farewell = open = false; Owning = Opened = false; owner = ""; ownerId = 0; connectTimer = null; stamp = 0; goals.Clear(); walks.Clear(); heard.Clear(); holding.Clear(); windows.Clear();
-        sequence = 0; acked.Clear(); appliedSequence = 0; work = new();
+        sequence = 0; acked.Clear(); appliedSequence = 0; work = new(); World.ReportedCrossings.Clear();
         foreach (var snapshot in sent.Values) updates.Release(snapshot);
         foreach (var snapshot in received.Values) updates.Release(snapshot);
         sent.Clear(); received.Clear(); applied = updates.Empty();
@@ -255,7 +255,9 @@ public partial class Net : Node {
 
     /// <summary>Server: a player has gone, by saying goodbye or losing the line.</summary>
     private void Forget(int id) {
-        walks.Remove(id); acked.Remove(id); heard.Remove(id); holding.Remove(id); windows.Remove(id); World.Depart(id);
+        walks.Remove(id); acked.Remove(id); heard.Remove(id); holding.Remove(id); windows.Remove(id);
+        if (World.PlayerById(id) is PlayerState player) player.ReportedCrossing = default;
+        World.Depart(id);
         if (id != ownerId) return;
         Log("Server: the owner left, which ends the game.");
         OwnerLeft?.Invoke();
@@ -418,8 +420,12 @@ public partial class Net : Node {
         } else if (welcomed && sendClock >= InputInterval) {
             sendClock = 0;
             var me = World.Me;
-            RpcId(ServerId, MethodName.Walked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected, me.Sprinting, me.Braking,
-                me.CaveFloor ?? float.NaN, me.CaveYaw, appliedSequence);
+            if (me.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
+                RpcId(ServerId, MethodName.CrossingWalked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
+                    me.Sprinting, me.Braking, me.CaveFloor ?? float.NaN, me.CaveYaw, appliedSequence,
+                    crossing.Start, crossing.End, me.SurfaceCrossing.MovingOn);
+            else RpcId(ServerId, MethodName.Walked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
+                me.Sprinting, me.Braking, me.CaveFloor ?? float.NaN, me.CaveYaw, appliedSequence);
         }
     }
 
@@ -437,7 +443,17 @@ public partial class Net : Node {
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
     private void Walked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, bool braking,
-            float caveFloor, float yaw, int seen) {
+            float caveFloor, float yaw, int seen) =>
+        ReceiveWalk(order, at, warp, gathering, selected, sprinting, braking, caveFloor, yaw, seen, default);
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
+    private void CrossingWalked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, bool braking,
+            float caveFloor, float yaw, int seen, Vector2 crossingStart, Vector2 crossingEnd, bool movingOn) =>
+        ReceiveWalk(order, at, warp, gathering, selected, sprinting, braking, caveFloor, yaw, seen,
+            new CrossingRange(crossingStart, crossingEnd, movingOn));
+
+    private void ReceiveWalk(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, bool braking,
+            float caveFloor, float yaw, int seen, CrossingRange range) {
         if (!Hosting || Guest() is not PlayerState p) return;
         if (sent.ContainsKey(seen) && seen > acked.GetValueOrDefault(p.Id)) acked[p.Id] = seen;
         // An action on the other channel may have overtaken this report and already put the guest further along.
@@ -447,6 +463,8 @@ public partial class Net : Node {
         using (World.ActAs(p))
             World.Caves.MoveGuest(at, float.IsNaN(caveFloor) ? null : caveFloor, yaw);
         p.GatherTarget = gathering; p.Selected = selected; p.Sprinting = sprinting && Barrel.In(p.Backpack) == null; p.Braking = braking;
+        p.ReportedCrossing = p.CaveFloor == null && range.Valid && range.Near(at, .12f) ? range : default;
+        p.ReportedCrossingWarp = warp;
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
@@ -586,6 +604,7 @@ public partial class Net : Node {
         Sync(s.Workers, EntryKey.Worker, static w => w.Id, entries, true, null, null);
         biteTargets.Clear();
         Sync(s.Wolves, EntryKey.Wolf, static w => w.Id, entries, true, null, null);
+        foreach (var wolf in s.Wolves) if (wolf.Jump is { Valid: false }) throw new JsonException("Invalid wolf jump.");
         Sync(s.Orders, EntryKey.Order, static o => o.Id, entries, false, null, null);
         if (Changed(entries, new EntryKey(EntryKey.Work, 0)) is byte[] working) work = WorldUpdates.Read<Dictionary<int, WorkerWorkState>>(working);
         if (Changed(entries, new EntryKey(EntryKey.CampfireMusic, 0)) is byte[] campfireMusic) {
@@ -618,9 +637,16 @@ public partial class Net : Node {
         var own = (me.Pos, me.Warp, me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Braking);
         var below = (me.CaveFloor, me.CaveYaw);
         Sync(s.Players, EntryKey.Player, static p => p.Id, entries, true, me, BackpackApart);
-        foreach (var key in differing)
+        foreach (var key in differing) {
             if (key.Prefix == EntryKey.Backpack && World.PlayerById(key.Id) is PlayerState owner && entries.TryGetValue(key, out var bag))
                 CopyExcept(owner.Backpack, WorldUpdates.Read<Inventory>(bag), null);
+            else if (key.Prefix == EntryKey.Crossings) {
+                if (!entries.TryGetValue(key, out var bytes)) { World.ReportedCrossings.Remove(key.Id); continue; }
+                var range = WorldUpdates.Read<CrossingRange>(bytes);
+                if (key.Id == 0 || !range.Valid) throw new JsonException("Invalid surface crossing.");
+                World.ReportedCrossings[key.Id] = range;
+            }
+        }
         foreach (int id in biteTargets)
             if (World.PlayerById(id) is PlayerState target && target != me && goals.Remove(target, out var at))
                 Place(target, at);
@@ -655,14 +681,15 @@ public partial class Net : Node {
             if (at < 0) { list.Add(WorldUpdates.Read<T>(json)); continue; }
             var old = list[at];
             var from = Position(old);
-            var (recovery, tugging, pinning) = old is Wolf before
-                ? (before.Recover, before.Tugging, before.Pinning) : default;
+            var (attacking, recovery, tugging, pinning) = old is Wolf before
+                ? (WolfSnap.Active(before), before.Recover, before.Tugging, before.Pinning) : default;
             // Setting numbers leaves those that did not change, so a glider starts from the last update's position, not from how far it has glided.
             if (glide && goals.TryGetValue(old, out var goal)) Place(old, goal);
             if (!SetInPlace(old, key, json)) CopyExcept(old, WorldUpdates.Read<T>(json), apart);
             if (!glide || old == except) continue;
             // At landing, use one snapshot for the wolf's place and the target's feet.
-            if (old is Wolf wolf && (wolf.Recover > recovery || wolf.Tugging && !tugging || wolf.Pinning && !pinning)) {
+            if (old is Wolf wolf && (WolfSnap.Landed(wolf, attacking) || wolf.Recover > recovery
+                || wolf.Tugging && !tugging || wolf.Pinning && !pinning)) {
                 goals.Remove(old);
                 biteTargets.Add(wolf.Target);
             } else { goals[old] = Position(old); Place(old, from); }

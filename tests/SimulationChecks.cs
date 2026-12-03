@@ -34,6 +34,9 @@ public static class SimulationChecks {
         HumanModelChecks.Run();
         HardHatModelChecks.Run(data);
         NatureModelChecks.Run();
+        Test(PileModelChecks.CheckPileRestsOnFourSeparatePallets);
+        Test(PileModelChecks.CheckOnlyCompostPilesShowARaisedPlankBorder, data);
+        Test(PileModelChecks.CheckRememberedCompostModeChangeHidesTheOldHeap, data);
         Test(PileModelChecks.Run, data);
         Test(PileModelChecks.Goods, data);
         WaterModelChecks.Run(data);
@@ -99,6 +102,8 @@ public static class SimulationChecks {
         TorchChecks.Run(data);
         BoatChecks.Run(data);
         MineChecks.Run(data);
+        SurfaceCrossingChecks.Run(data);
+        WolfJumpChecks.Run(data);
         PierChecks.Run(data);
         PierModelChecks.Run(data);
         ProductionChainChecks.Run(data);
