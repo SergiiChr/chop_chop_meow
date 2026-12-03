@@ -1125,6 +1125,7 @@ Taking down the building or picking up a barrel gives the installed steel pipes 
 | --- | --- |
 | Placed steel barrel | Fills its 50 L tank |
 | Cabin | Fills a mounted roof barrel through a pipe up the outside wall |
+| Tunnel site | Receives 300 L of fresh water for the stone lining |
 | Cooking table | A brass tap over a splash plate fills the water input for the next queued or marked batch |
 | Farm plot | Four low sprinkler heads top up the soil's 10 L water reserve |
 | Canning station | Berry jam for the next queued or marked can of jam |
@@ -1236,11 +1237,13 @@ The land and water stay in view beyond the circle in which you see live things.
 ### Build a tunnel
 
 Once someone reaches the Badlands, take the **Tunnel** plan to the valley site shown by the goal's GPS.
-Marking it is free. Select the site to see its progress and assign workers.
+The plan outlines the future entrance on the cliff. Mark the site for free, then select it to assign workers.
+Each hat shows one crew place. A filled hat names its worker when you hover over it.
 
 1. **Utility tunnel.** Up to two workers with pickaxes dig a straight passage to the existing Badlands cave exit.
-   A single worker needs three working days. You can explore the passage as it grows. At breakthrough it is just wide
-   enough for two people to pass.
+   A single worker needs three working days. To join the crew or dig on your own, carry a pickaxe and hold the right
+   mouse button on the rock face. You can walk the excavated length as it grows. At breakthrough the passage
+   is wide enough for two people to pass.
 2. **Rig the explosives.** Walk through the utility tunnel and lodge one explosive charge in each marked recess in the wall.
    The recesses are two metres apart. When every spot is supplied, a long fuse extends outside the valley entrance. Select it and light it.
    The charges fire in order along the tunnel and leave the widened passage full of rubble.

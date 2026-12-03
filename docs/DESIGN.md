@@ -199,6 +199,7 @@ UI and input:
 | `src/MessageStack.cs` | The fading message stack at the top of the screen |
 | `src/RecoveryPrompt.cs` | The "Skip to morning?" prompt |
 | `src/mines/display/MinePanel.cs` | The mine's building steps, miners and outputs |
+| `src/ui/WorkerHats.cs` | Hats showing open and assigned crew places at a mine or tunnel |
 | `src/Style.cs` | The shared enamel camp-gear look (speckled enamel boards with a cream rim, beige wells, cream slots, brick for what is active or wanted, Fredoka and Nunito) and the heat and cart-road dials |
 | `src/SidePanel.cs` | The side panel: opening and closing its pages, selecting what it inspects, its size, and `PageMemory`, what outlasts a page |
 | `src/BackpackDrawer.cs` | The backpack drawer above the hotbar |
@@ -2017,7 +2018,11 @@ Trades always use the live price, so the sheet can be out of date.
 The tunnel's work stages share progress across their workers.
 Two workers with pickaxes can dig the utility tunnel, five with shovels can clear rubble, and five with steel hammers can line it.
 Each stage takes three worker-days of actual work at the face, with walking, deliveries and breaks outside that time.
-The work stands advance as the face moves.
+The work stands advance as the face moves. A player with a pickaxe can hold right mouse on the rock face to dig
+the utility tunnel alongside the crew. The player and workers advance the same excavation.
+The stage panel shows one hat per available crew place and identifies the assigned workers on hover.
+During placement the cliff carries the outline of the planned entrance. From overhead the cutaway follows the
+excavated length so the player can see the floor and the current rock face.
 
 Every hour of clearing produces one 64-stone stack at the workface.
 Clearing pauses while any of that stack is still waiting to be picked up.
