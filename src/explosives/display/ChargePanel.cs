@@ -11,7 +11,7 @@ public partial class ChargePanel(PageTools tools, Thing charge) : PagePanel(tool
         headingIcon.TooltipText = world.Data.Items[Explosives.Item].Description;
         headingTitle.Text = world.Data.Items[Explosives.Item].Name;
         AddChild(new FuseGauge(() => Explosives.IsLit(charge) ? charge.Fuse / Explosives.FuseSeconds : 1));
-        var light = kit.Button("Light the fuse", () => world.Explosives.Light(charge));
+        var light = kit.Button("Light the fuse", () => panel.Player.LightFuse(charge));
         light.Name = "light_fuse";
         AddChild(light);
         var note = Style.Wrapped("", 15);

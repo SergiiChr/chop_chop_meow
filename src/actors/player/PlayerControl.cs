@@ -105,6 +105,21 @@ public sealed class PlayerControl {
             water ? "No clear path to the pump handle on the bank." : "No clear path to the furnace bellows.");
     }
 
+    /// <summary>Metres from a charge at which the player stops to light its fuse after walking up to it.</summary>
+    private const float FuseStand = 1;
+
+    /// <summary>Lights the selected charge's fuse, walking up to the charge first when it is out of reach on the surface.</summary>
+    internal void LightFuse(Thing charge) {
+        cabinApproach.Cancel();
+        if (Explosives.IsLit(charge) || world.Explosives.LightBlock(charge) == null || charge.CaveFloor != null || world.Caves.Underground) {
+            interactionApproach.Cancel();
+            world.Explosives.Light(charge);
+            return;
+        }
+        var stand = charge.Pos + charge.Pos.DirectionTo(world.Player) * FuseStand;
+        interactionApproach.Start(charge, stand, false, target => world.Explosives.Light(target), "No clear path to the explosive charge.");
+    }
+
     internal void BoardBoat(Thing boat) {
         if (kit.Paused) { kit.Notify("Resume before boarding."); return; }
         if (world.Occupied || world.Sheltered != 0) return;

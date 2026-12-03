@@ -32,10 +32,12 @@ public partial class Game {
         Require(panel.Selection.Thing == charge.Id && panel.HeadingTitle.Text == "Explosive charge", "a right click on a placed charge should show its panel");
         var light = Named("light_fuse")!;
         Require(light.Text == "Light the fuse" && !light.Disabled, "without a torch the Light the fuse button should still be offered");
-        Warp(Hosted, spot + (home - spot).Normalized());
-        await Until(() => world.Player.DistanceTo(spot) < Explosives.FlintReach, "the player standing right beside the charge", 4);
+        // The charge stands out of reach for flint and steel, so the click first walks the player up to it.
+        Warp(Hosted, spot + (home - spot).Normalized() * 2.5f);
+        await Until(() => world.Player.DistanceTo(spot) > Explosives.FlintReach, "the player standing a few steps from the charge", 4);
         await Click(light);
-        await Until(() => light.Disabled && !Explosives.IsLit(charge), "the player striking flint and steel at the fuse", 4);
+        await Until(() => world.Player.DistanceTo(spot) < Explosives.FlintReach && light.Disabled && !Explosives.IsLit(charge),
+            "the player walking up to the charge and striking flint and steel at its fuse", 8);
         await Until(() => Explosives.IsLit(charge) && light.Disabled && Named("pick_up_charge")!.Disabled, "the fuse burning and the charge fixed to the ground", 6);
         // The check stops the fuse of the charge it placed: a blast here would fell the trees later checks stand by.
         Hosted.Find(charge.Id)!.Fuse = 0;

@@ -1555,8 +1555,10 @@ On the recipe map both stay hidden until a player has seen a saltpeter deposit i
 Select a charge on the hotbar and click open ground to put it down, in the valley, the Badlands, on the pass or underground.
 Click a charge on the ground to open it. "Pick up" takes it back while its fuse is not burning.
 "Light the fuse" lights it at once with a burning torch in your hand, from as far as you can reach the charge.
-Without one you have to stand within 1.3 metres: you squat by the charge and strike flint and steel at its fuse for two
-seconds, as when lighting a torch, and the fuse catches if you are still beside it then.
+Without one you squat right by the charge and strike flint and steel at its fuse for two seconds, as when lighting a
+torch, and the fuse catches if you are still beside it then.
+On the surface a click on "Light the fuse" from further off first walks you up to the charge. Underground you have to
+walk up yourself: "Walk closer to light the fuse."
 The charge's panel draws the fuse from its free end to the charge, with a spark that eats along it and chars it as it burns.
 The charge goes off 10 seconds after its fuse is lit. Nothing stops a burning fuse, and a lit charge cannot be picked up.
 
