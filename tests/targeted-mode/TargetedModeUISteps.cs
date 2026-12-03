@@ -100,7 +100,8 @@ public partial class Game {
         var window = viewport.GetFinalTransform();
         var center = window * viewport.GetVisibleRect().GetCenter();
         Input.ParseInputEvent(new InputEventMouseMotion {
-            Position = center, GlobalPosition = center,
+            Position = center,
+            GlobalPosition = center,
             Relative = window.BasisXform(angles / radiansPerPixel)
         });
         await Frames();
