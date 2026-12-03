@@ -960,8 +960,8 @@ public partial class WorldView : Node3D {
         PosePlayer(playerRig, player, World.Me, ref playerArmPull, downedFor, Grade(tool, StationHammer(tool, worked, World.Me) ?? SelectedTool, World.S.Backpack), door, playerSleep, playerGait, dt);
         PlaceSpecialPose(playerRig, player);
         if (SwingsSlottedHammer(tool, worked, World.Me)) swung.Add(worked!.Id);
-        Torch(playerRig, player, World.TorchLit, World.TorchFlare, null);
         playerRig.Root.Visible = !ReviewPlayerHidden && (!World.Dead || World.Mauled) && World.Sheltered == 0;
+        Torch(playerRig, player, World.Me, null);
         Work(player, subject, playerRig);
         Groan(World.Me, null);
         UpdateOthers(dt);
@@ -1100,11 +1100,13 @@ public partial class WorldView : Node3D {
         who.TorchKindling > 0 && !who.Sprinting && (!moving || Caves.StanceOf(who) == CaveStance.Bent);
 
     /// <summary>The flame of a torch in hand, fanned by a swing, and the sparks of each strike while it is being lit.</summary>
-    private void Torch(ActorRig rig, ActorState state, bool lit, float flare, Vector2? at) {
-        rig.LightTorch(lit && (!state.Surface.Crossing || rig.TorchShown), Elapsed, flare, night);
-        // Each strike of steel on flint throws a few sparks onto the torch head.
+    private void Torch(ActorRig rig, ActorState state, PlayerState who, Vector2? at) {
+        rig.LightTorch(who.TorchLit && (!state.Surface.Crossing || rig.TorchShown), Elapsed, who.TorchFlare, night);
+        // Each strike of steel on flint throws a few sparks from the torch head.
         if (state.Action == ActorAction.Kindle && (state.Struck(.1875f) || state.Struck(.4375f) || state.Struck(.6875f) || state.Struck(.9375f))) {
-            Burst(rig.Flame.GlobalPosition, Sparks, 7, 2.2f, .3f, 6, .022f);
+            float? caveFloor = who.CaveFloor.HasValue ? state.Ground : null;
+            if (!caveFloor.HasValue || rig.Root.Visible && rig.TorchShown)
+                Burst(rig.Flame.GlobalPosition, Sparks, KindlingSparksPerStrike, 2.2f, .3f, 6, .022f, caveFloor: caveFloor);
             Sounds?.Play("anvil_work", at);
         }
     }
@@ -1175,10 +1177,10 @@ public partial class WorldView : Node3D {
             PosePlayer(other.Rig, state, p, ref other.ArmPull, other.DownedFor, Grade(tool, StationHammer(tool, worked, p) ?? p.Selected, p.Backpack), door, other.Sleep, other.Gait, dt);
             PlaceSpecialPose(other.Rig, state);
             if (SwingsSlottedHammer(tool, worked, p)) swung.Add(worked!.Id);
-            Torch(other.Rig, state, p.TorchLit, p.TorchFlare, p.Pos);
             // A player in the caves is seen only from the caves, and one outside only from outside.
             bool sameSide = p.CaveFloor != null ? World.Caves.Underground && p.Pos.DistanceTo(World.Player) <= World.Data.SightRadius : DrawsAt(p.Pos);
             other.Rig.Root.Visible = (p.RespawnIn <= 0 || p.Mauled) && p.Sheltered == 0 && sameSide;
+            Torch(other.Rig, state, p, p.Pos);
             Work(state, subject, other.Rig);
             Groan(p, p.Pos);
         }
@@ -2607,6 +2609,7 @@ public partial class WorldView : Node3D {
         belowShown = below;
         if (FirstPerson) SetFirstPersonBackground(!below);
         scene.Visible = sun.Visible = !below;
+        caveTorchEffects.Visible = below;
         environment.AmbientLightSource = !below ? Godot.Environment.AmbientSource.Sky
             : CaveReviewLight ? Godot.Environment.AmbientSource.Color : Godot.Environment.AmbientSource.Disabled;
         environment.AmbientLightColor = Colors.White;

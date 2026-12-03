@@ -31,6 +31,8 @@ public partial class Game {
             await Until(() => world.Caves.Stance == CaveStance.Bent && world.HotbarItem(8) == World.TorchItem,
                 "the player bent over in the cave with a torch on the hotbar", 5);
             await KeyStroke(Key.Key9);
+            var effects = view.FindChildren("*Effects", nameof(Node3D), true, false)
+                .SelectMany(root => root.GetChildren()).OfType<MeshInstance3D>().ToArray();
             var stood = world.Player;
             await Holding(Key.W, async () => {
                 await Until(() => world.Player.DistanceTo(stood) > .12f, "the player walking bent over", 2);
@@ -44,6 +46,9 @@ public partial class Game {
                     && view.PlayerAnimation == ActorAction.Kindle && sounds.Heard("anvil_work", soundsBefore)
                     && (rig.Fist(left: false) - rig.Fist(left: true)).DistanceTo(hands) > .08f,
                     "the player moving both feet and striking flint and steel while bent over", 1.5);
+                await Until(() => !world.TorchLit && effects.Any(p => p.IsVisibleInTree()
+                    && p.GlobalPosition.DistanceTo(rig.Flame.GlobalPosition) < .35f),
+                    "visible sparks flying from the torch head before the torch lights", .8);
             });
             await Until(() => world.TorchLit && view.PlayerRig.Flame.IsVisibleInTree(), "the torch catching in the cave", 3);
         } finally {
