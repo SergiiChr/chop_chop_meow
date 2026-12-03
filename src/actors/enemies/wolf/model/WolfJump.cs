@@ -51,9 +51,9 @@ public sealed class WolfJump {
     /// <summary>
     /// The height where the hind legs start their push, as a share of the face.
     /// </summary>
-    internal const float KickAt = .40f;
+    internal const float KickAt = .47f;
     /// <summary>Seconds on the forepaws and the rise from the foreleg and hind-leg strokes, in metres.</summary>
-    private const float ForePush = .18f, ForeLift = .26f, ReleaseLift = .29f;
+    private const float ForePush = .27f, ForeLift = .41f, ReleaseLift = .29f;
 
     internal Keys Timing {
         get {
@@ -80,7 +80,7 @@ public sealed class WolfJump {
     }
 
     /// <summary>How far from the face the incoming and outgoing flights would meet, in metres.</summary>
-    private const float WallGap = .38f;
+    private const float WallGap = .43f;
     /// <summary>The longest jump saved or sent, from take-off to landing, in metres.</summary>
     private const float Longest = 3;
 

@@ -95,8 +95,10 @@ public static class WolfJumpChecks {
                 Require(push > 0 && Math.Abs(released - push) < .012f,
                     $"a {height:F2} m wall kick rose {push:F3} m in the frame before release and {released:F3} m after it");
                 var lastPush = new int[4];
+                bool passedOtherPaw = false;
                 for (int leg = 0; leg < 4; leg++) {
                     float shortest = float.MaxValue, planted = 0, extension = 0;
+                    float highest = float.MinValue, lowest = float.MaxValue;
                     for (int sample = 0; sample * frame / 2 < k.Contact - k.Takeoff; sample++) {
                         float t = k.Takeoff + sample * frame / 2;
                         WolfJumpPoses.Show(model, jump, t, 1);
@@ -111,13 +113,28 @@ public static class WolfJumpChecks {
                             planted = up;
                         }
                         if (Math.Abs(gap) > .012f) continue;
-                        float reach = WolfModel.FromLegTop(model.Shown, leg, Vector3.Zero).DistanceTo(model.Paw(leg));
+                        var shoulderOrHip = WolfModel.FromLegTop(model.Shown, leg, Vector3.Zero);
+                        if (leg < 2 && up < height && t <= k.KickTo) {
+                            var chest = WolfModel.FromLegTop(model.Shown, 0, WolfShape.Brisket - WolfShape.Pivot(0));
+                            Require(wall - chest.Z > .15f, $"the wolf left only {wall - chest.Z:F2} m of chest clearance at {t:P1} during paw {leg} on a {height:F2} m wall");
+                            float stroke = pad.Y - shoulderOrHip.Y;
+                            highest = Math.Max(highest, stroke);
+                            lowest = Math.Min(lowest, stroke);
+                            if (leg == 1 && t >= k.KickFrom) {
+                                var other = model.SolePoint(0, WolfModel.ToePoint);
+                                if (wall - other.Z > .06f && other.Y > pad.Y + .08f) passedOtherPaw = true;
+                            }
+                        }
+                        float reach = shoulderOrHip.DistanceTo(model.Paw(leg));
                         shortest = Math.Min(shortest, reach);
                         extension = Math.Max(extension, reach - shortest);
                         if (reach - shortest > .09f) lastPush[leg] = sample;
                     }
+                    if (leg < 2) Require(highest > -.055f && lowest < -.14f,
+                        $"forepaw {leg} must plant near shoulder height and push down past it, reached {highest:F2} to {lowest:F2} m on a {height:F2} m wall");
                     Require(extension > .09f, $"paw {leg} extended just {extension:F3} m against its foothold on a {height:F2} m wall");
                 }
+                Require(passedOtherPaw, "the recovering forepaw must swing clear and pass the forepaw still pushing on the wall");
                 Require(Math.Min(lastPush[2], lastPush[3]) - Math.Max(lastPush[0], lastPush[1]) >= 5,
                     "the hind paws must finish the wall push after the forepaws");
                 Require(Math.Abs(lastPush[0] - lastPush[1]) >= 2 && Math.Abs(lastPush[2] - lastPush[3]) >= 2,

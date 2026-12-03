@@ -604,7 +604,9 @@ for the landing. Each airborne leg folds its two joints together as the paw draw
 The wolf gathers for a tall wall about two metres out and keeps moving through takeoff. At close quarters it backs
 along clear ground and runs forward on the same line. A building or another ledge behind it can shorten the run-up
 or leave only room for a short jump. The run-up is saved with the jump.
-On a tall wall the forelegs bend as they catch the face, then extend to drive the chest up.
+The wolf runs up the face with its chest upright and clear of the wall. Each forepaw plants near shoulder height and
+pushes down as the shoulder rises over it. The first paw folds away from the face and swings up past the second
+while the second is still planted.
 The hind paws gather underneath and push the wolf into its flight over the lip. In each pair one paw plants lower
 and lifts before the other.
 Wolves stand on any walkable surface, such as the Pier's deck.

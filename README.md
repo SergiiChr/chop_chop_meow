@@ -1411,8 +1411,8 @@ With a barrel in your arms, you can still step and push up or step, hop and jump
 needs a hand, and the game says "Can't climb with your hands full." Workers carrying a barrel walk round by a lower way.
 
 Wolves jump up anything you can climb and leap down anything you can drop. At a tall wall a wolf takes a running jump.
-If it starts close to the wall, it backs up for a run-up where the ground is clear. Its forepaws catch the wall and
-push its chest up. Its hind paws plant lower, then push it over the lip. In flight the hind paws tuck under the belly
+If it starts close to the wall, it backs up for a run-up where the ground is clear. Its chest stays clear of the wall as its forepaws run up the face,
+one reaching high while the other pushes down. Its hind paws plant lower, then push it over the lip. In flight the hind paws tuck under the belly
 as the forepaws reach for the landing.
 A wolf goes round a taller ledge. If you stand on top of one it cannot get up, it tries once, falls back and
 leaves you alone for a while.
