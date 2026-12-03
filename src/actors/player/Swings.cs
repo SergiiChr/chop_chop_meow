@@ -13,9 +13,12 @@ public sealed class Swings(World world) {
     /// What each swing passes over as it lands, measured on the player's model: the overhead chop comes down on a strip
     /// straight ahead to the height of a wolf's back, the sideways sweep crosses from behind the left shoulder all the way
     /// round the front to the right at chest height, over a wolf on the ground, the torch arm sweeps across in front, bent
-    /// over to bring the flame down to a wolf, and the right fist reaches out a little to the right. A fist counts at any height.
+    /// over to bring the flame down to a wolf, and the right fist reaches out a little to the right.
+    /// The highest point includes the working edge, flame or knuckles beyond the measured centre.
     /// </summary>
-    public static readonly SwingShape Chop = new(.5f, 1.35f, 10, 8, .7f), Sweep = new(.5f, 1.3f, 138, 62, 1.1f), Torch = new(0, 1, 52, 33, .65f), Punch = new(0, .7f, -10, 35);
+    public static readonly SwingShape Chop = new(.5f, 1.35f, 10, 8, .7f, 2.1f),
+        Sweep = new(.5f, 1.3f, 138, 62, 1.1f, 1.52f), Torch = new(0, 1, 52, 33, .65f, 1.25f),
+        Punch = new(0, .7f, -10, 35, High: 1.4f);
     /// <summary>
     /// What a bug net's hoop passes over at the height a firebug flies, measured on the player's model.
     /// The hoop comes down on a slant from behind the right shoulder to the ground at the left; from 50 degrees right
@@ -95,7 +98,7 @@ public sealed class Swings(World world) {
         // No wolf of the valley is in the caves: the only one to hit there is the den's.
         var shape = Shape(swing.Action);
         if (world.Caves.Underground) world.CaveDens.Struck(swing, weapon, elapsed);
-        else if (swing.Action == ActorAction.NetSwing) { world.Firebugs.Sweep(swing.Aim); return; }
+        else if (swing.Action == ActorAction.NetSwing) world.Firebugs.Sweep(swing.Aim);
         else LandOnWolves(swing, shape, weapon, elapsed);
         if (swing.Damage > 0) LandOnPeople(swing, shape, weapon, elapsed);
     }
@@ -135,7 +138,7 @@ public sealed class Swings(World world) {
             if (from.DistanceSquaredTo(at) > reach * reach) return false;
             float feet = (targetFloor ?? world.WalkingHeight(at)) - startHeight;
             return weapon != null ? weapon.TouchesDuring(from, swing, at, feet, top, elapsed, bent)
-                : feet <= StandingTop && shape.Touches(from, swing.Aim, at, CaveMap.BodyRadius, top + feet);
+                : shape.Touches(from, swing.Aim, at, CaveMap.BodyRadius, top + feet, feet);
         }
 
         foreach (var player in world.Players) {
@@ -157,7 +160,8 @@ public sealed class Swings(World world) {
         // A worker killed by this swing leaves the list.
         for (int i = workers.Count - 1; i >= 0; i--) {
             var worker = workers[i];
-            if (worker.Home || worker.Away > 0 || worker.WorkState == WorkerWorkState.Underground || hits.Contains(worker)) continue;
+            if (worker.Home || worker.WorkState == WorkerWorkState.Underground ||
+                world.TripLeg(worker) >= 1 || hits.Contains(worker)) continue;
             float top = worker.WorkState is WorkerWorkState.Resting or WorkerWorkState.Perching ? SeatedTop : StandingTop;
             if (!Touches(worker.Pos, null, top)) continue;
             hits.Add(worker);

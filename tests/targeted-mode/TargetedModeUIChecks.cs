@@ -13,6 +13,7 @@ public partial class Game {
         try {
             await TestClean(CheckTargetedMovementFollowsAWolfAndShiftTemporarilyRestoresFreeMovement);
             await TestClean(CheckSpaceAimsAtTheTargetWhileRightClickAimsAtThePointer);
+            await TestClean(CheckLookingAwayInFirstPersonClearsTheTargetEvenWhileHoldingShift);
         } finally { RunUntilMorning(Hosted); await Frames(); }
     }
 
@@ -74,5 +75,39 @@ public partial class Game {
         RemoveWolves(Hosted, w => w == wolf);
         world.SelectHotbar(previous);
         await Frames(4);
+    }
+
+    /// <summary>Looking away for a moment clears a first-person target, even while Shift suspends targeted mode.</summary>
+    private async Task CheckLookingAwayInFirstPersonClearsTheTargetEvenWhileHoldingShift() {
+        var spot = ClearSpotNearby(.65f);
+        var wolf = WolfSteps.StillWolf(Hosted, spot - Hosted.Player);
+        wolf.Howl = wolf.HowlLength = 12;
+        await ToggleFirstPersonPreviewInPauseMenu();
+        var camera = GetViewport().GetCamera3D();
+        var originalYaw = view.FirstPersonForward.Angle();
+        var originalPitch = camera.Rotation.X;
+        var body = await ShownWolfPoint(wolf);
+        var center = GetViewport().GetVisibleRect().GetCenter();
+        try {
+            await LookAtWolfInFirstPerson(body);
+            await Click(center);
+            await Until(() => world.Me.TargetedYaw != null, "selecting the wolf in first person", 2);
+
+            await Holding(Key.Shift, async () => {
+                await TurnFirstPersonView(new Vector2(Mathf.Pi, 0));
+                Require(camera.IsPositionBehind(body), "Turning around must put the wolf behind the camera.");
+                await TurnFirstPersonView(new Vector2(-Mathf.Pi, 0));
+            });
+            await Frames();
+            Require(world.Me.TargetedYaw == null, "Looking back and releasing Shift must not select the wolf again.");
+
+            await Click(center);
+            await Until(() => world.Me.TargetedYaw != null, "selecting the wolf again with another click", 2);
+        } finally {
+            RemoveWolves(Hosted, w => w == wolf);
+            await TurnFirstPersonView(new Vector2(Mathf.AngleDifference(view.FirstPersonForward.Angle(), originalYaw),
+                camera.Rotation.X - originalPitch));
+            await ToggleFirstPersonPreviewInPauseMenu();
+        }
     }
 }

@@ -823,13 +823,38 @@ public partial class WorldView : Node3D {
     }
 
     /// <summary>Where the selected actor stands, or nothing when that actor is gone or out of sight.</summary>
-    internal Vector2? TargetPosition(TargetedActor actor) => actor switch {
-        TargetedActor.OtherPlayer(var other) when World.PlayerById(other.Id) == other && Targetable(other) => other.Pos,
-        TargetedActor.SurfaceWolf(var wolf) when Targetable(wolf) && World.Wolves.Contains(wolf) => wolf.Pos,
-        TargetedActor.DenWolf(var den) when World.Caves.Underground &&
-            World.CaveDens.Hunt is { WolfOut: true, Health: > 0 } hunt && hunt.Den == den => hunt.Wolf,
-        _ => null
-    };
+    internal Vector2? TargetPosition(TargetedActor actor) {
+        // Mouse look updates before the next draw, so use the new camera angle even while Shift is held.
+        bool firstPerson = FirstPerson;
+        if (firstPerson) SyncCamera();
+        return actor switch {
+            TargetedActor.OtherPlayer(var other) when World.PlayerById(other.Id) == other && Targetable(other) &&
+                (!firstPerson || PlayerInCamera(RigOf(other.Id))) => other.Pos,
+            TargetedActor.SurfaceWolf(var wolf) when Targetable(wolf) && World.Wolves.Contains(wolf) &&
+                (!firstPerson || WolfInCamera(ModelOf(wolf))) => wolf.Pos,
+            TargetedActor.DenWolf(var den) when World.Caves.Underground &&
+                World.CaveDens.Hunt is { WolfOut: true, Health: > 0 } hunt && hunt.Den == den &&
+                (!firstPerson || WolfInCamera(denView.ShownWolf)) => hunt.Wolf,
+            _ => null
+        };
+    }
+
+    private bool PlayerInCamera(ActorRig? rig) =>
+        rig != null && rig.Root.IsVisibleInTree() &&
+        (camera.IsPositionInFrustum(rig.EyePosition) ||
+            camera.IsPositionInFrustum(rig.Root.ToGlobal(Vector3.Up * PersonHit[0].Top * .5f)) ||
+            camera.IsPositionInFrustum(rig.Root.GlobalPosition));
+
+    private bool WolfInCamera(WolfModel? model) {
+        if (model == null || !model.Root.IsVisibleInTree()) return false;
+        var root = model.Root.GlobalTransform;
+        if (camera.IsPositionInFrustum(root * (Vector3.Up * WolfShape.Brisket.Y))) return true;
+        Span<(Vector3 At, float Radius)> volumes = stackalloc (Vector3, float)[WolfModel.VolumeCount];
+        model.Volumes(volumes);
+        foreach (var (at, _) in volumes)
+            if (camera.IsPositionInFrustum(root * at)) return true;
+        return false;
+    }
 
     private bool Targetable(PlayerState other) =>
         other != World.Me && other.Health > 0 && other.RespawnIn <= 0 && other.Sheltered == 0 &&

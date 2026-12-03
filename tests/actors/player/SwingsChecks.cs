@@ -28,7 +28,9 @@ public static class SwingsChecks {
         Test(CheckAWolfStandsTwoBlowsOfASteelAxeAndFallsToTheThirdOrFourth, data);
         Test(CheckAnAxeCanHitANearbyPlayer, data);
         Test(CheckSwingsPassAboveAPlayerBelowAPlatform, data);
+        Test(CheckATorchSwingPassesBelowAPlayerOnAPlatform, data);
         Test(CheckAWorkingEndHitsAWorkerOnlyOnce, data);
+        Test(CheckAWorkerOnAnErrandCanOnlyBeHitWhileInTheValley, data);
         Test(CheckAWorkersFriendlyFireDamageSurvivesLoading, data);
         Test(CheckAWorkerKilledBySwingsLeavesTheirBelongings, data);
         Test(CheckAPlayerKilledByASwingLeavesTheirBelongingsAndRespawns, data);
@@ -76,6 +78,28 @@ public static class SwingsChecks {
         Require(guest.Health == 100, "Swings must pass above the player standing below the edge.");
     }
 
+    /// <summary>A torch swung from the ground reaches a nearby player only if the flame can reach their height.</summary>
+    private static void CheckATorchSwingPassesBelowAPlayerOnAPlatform(GameData data) {
+        var (world, guest, _) = Hosted(data);
+        var surface = InstallSurface(world);
+        surface.Height = 1.6f;
+        world.Player = surface.Edge + Vector2.Left * .45f;
+        guest.Pos = surface.Edge + Vector2.Right * .4f;
+        Give(world, "torch");
+        world.UseTorch(Vector2.Right);
+        world.Tick(World.KindleSeconds + .1f);
+        Require(world.TorchLit, "The torch must be lit before it can swing.");
+
+        world.UseTorch(Vector2.Right);
+        SnapTick(world, .65f);
+        Require(guest.Health == 100, "A low torch swing must pass below the raised player.");
+
+        surface.Height = 0;
+        world.UseTorch(Vector2.Right);
+        SnapTick(world, .3f);
+        Require(guest.Health is >= 98.8f and <= 99.2f, "At the same height, the same torch swing must hit that player.");
+    }
+
     /// <summary>The bucket can hit a worker with its working end, but the follow-through does not hit them again.</summary>
     private static void CheckAWorkingEndHitsAWorkerOnlyOnce(GameData data) {
         var world = EmptyWorld(data);
@@ -90,6 +114,27 @@ public static class SwingsChecks {
         Require(worker.Health is >= 97.85f and <= 98.25f,
             $"A worker takes one bucket hit and survives with about 98 health, not {worker.Health}.");
         Require(heard.Count(name => name == "bucket_hit") == 1, "The bucket must clang once when it hits the worker.");
+    }
+
+    /// <summary>The runner can be struck as they set out, but not while away in the village.</summary>
+    private static void CheckAWorkerOnAnErrandCanOnlyBeHitWhileInTheValley(GameData data) {
+        var world = EmptyWorld(data);
+        var post = world.Add(ThingKind.Signpost, new Vector2(20, 20));
+        var runner = AddWorker(world, post.Pos + Vector2.One);
+        world.Assign(runner, post);
+        Require(world.FetchPrices(post), "The assigned runner must set out for prices.");
+        Give(world, "steel_axe");
+        world.Player = runner.Pos - Vector2.Right * 1.15f;
+        world.Attack(Vector2.Right);
+        world.Tick(.45f);
+        Require(runner.Health < 100, "The axe must hurt the runner while they are still in the valley.");
+
+        float health = runner.Health;
+        world.Tick(data.TradeSeconds / 2);
+        world.Player = runner.Pos - Vector2.Right * 1.15f;
+        world.Attack(Vector2.Right);
+        world.Tick(.45f);
+        Require(runner.Health == health, "The axe must not hurt a runner who is away in the village.");
     }
 
     /// <summary>A worker hit again after saving returns with the health they had in the save.</summary>
@@ -435,6 +480,8 @@ public static class SwingsChecks {
                 float distance = new Vector2(at.X, at.Z).Length(), angle = Mathf.RadToDeg(MathF.Atan2(at.X, at.Z));
                 Require(distance <= shape.Far + .01f && angle <= shape.Left + 1 && angle >= -shape.Right - 1,
                     $"{action} carries its end to {distance:0.00} m at {angle:0} degrees left, {p:0.00} through, outside its shape {shape}");
+                Require(at.Y <= shape.High,
+                    $"{action} carries its end to {at.Y:0.00} m above the ground, higher than its {shape.High:0.00} m reach.");
                 far = Math.Max(far, distance); left = Math.Max(left, angle); right = Math.Max(right, -angle); low = Math.Min(low, at.Y);
             }
             // An axe head is 0.17 m tall, so its edge comes that much lower than its middle at most, and a flame's foot is below its middle; a fist counts at any height.

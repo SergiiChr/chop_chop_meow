@@ -9,11 +9,15 @@ namespace ChopChopMeow;
 public partial class Game {
     /// <summary>Clicks the middle of the wolf's body where the window draws it.</summary>
     private async Task ClickWolf(Wolf wolf) {
+        var body = await ShownWolfPoint(wolf);
+        await Click(view.Screen(new Vector2(body.X, body.Z), body.Y));
+    }
+
+    private async Task<Vector3> ShownWolfPoint(Wolf wolf) {
         WolfModel? model = null;
         await Until(() => world.Wolves.FirstOrDefault(w => w.Id == wolf.Id) is Wolf copy &&
             (model = view.ModelOf(copy)) is { Root.Visible: true }, "the wolf in sight", 2);
-        var body = WolfClickPoint(model!);
-        await Click(view.Screen(new Vector2(body.X, body.Z), body.Y));
+        return WolfClickPoint(model!);
     }
 
     private static Vector3 WolfClickPoint(WolfModel model) {
@@ -53,5 +57,28 @@ public partial class Game {
         }
         Require(false, "There must be open ground away from the selected wolf to click.");
         return default;
+    }
+
+    /// <summary>Uses captured mouse motion to bring the wolf's body under the first-person pointer.</summary>
+    private async Task LookAtWolfInFirstPerson(Vector3 body) {
+        var direction = world.Player.DirectionTo(new Vector2(body.X, body.Z));
+        await TurnFirstPersonView(new Vector2(Mathf.AngleDifference(view.FirstPersonForward.Angle(), direction.Angle()), 0));
+        var camera = GetViewport().GetCamera3D();
+        var toWolf = body - camera.GlobalPosition;
+        float pitch = Mathf.Atan2(toWolf.Y, new Vector2(toWolf.X, toWolf.Z).Length());
+        await TurnFirstPersonView(new Vector2(0, camera.Rotation.X - pitch));
+    }
+
+    /// <summary>Turns right and pitches down by the given angles, using captured mouse motion.</summary>
+    private async Task TurnFirstPersonView(Vector2 angles) {
+        const float radiansPerPixel = .0025f;
+        var viewport = GetViewport();
+        var window = viewport.GetFinalTransform();
+        var center = window * viewport.GetVisibleRect().GetCenter();
+        Input.ParseInputEvent(new InputEventMouseMotion {
+            Position = center, GlobalPosition = center,
+            Relative = window.BasisXform(angles / radiansPerPixel)
+        });
+        await Frames();
     }
 }

@@ -1123,6 +1123,7 @@ Each wolf touched takes its own roll of the damage, the swing's own give or take
 
 A damaging swing can hit a worker or another player regardless of whom the attacker targeted. The server checks the
 body against the same swing and applies its damage once. It does not hit the attacker.
+The axe, torch and fist pass below someone whose feet stand higher than the swing reaches (`SwingShape.High`).
 Players use their usual health and recovery rules (`World.HurtByPlayer`). Workers start at 100 health. Damage is saved
 and sent to other windows as `Worker.HealthLost`. At zero health the worker leaves the settlement permanently and
 leaves their bag contents and tool in a recovery box (`World.HurtWorker`).
