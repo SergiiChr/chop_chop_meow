@@ -1733,10 +1733,10 @@ It stays when the pile empties, and `SetFilter` and `ClearFilters` refuse to cha
 `World.SetCompost` turns only an empty pile with no filter into compost.
 A compost pile (`Thing.Compost`) instead takes `Compostable` items (leaves, grass and anything with `food`) and gives `fertilizer`.
 It turns `CompostBatch` of them into one fertilizer each in-game hour. Empty jam bottles remain in the pile.
-Only compost piles show a raised plank border around the pallets, even when empty.
-Fog keeps the last seen border without keeping the pile's inventory.
 It keeps the player's filters rather than setting its own, and `Thing.SkipFood` keeps workers from delivering food to it.
 `DepositFor` ranks compost last for food, so harvests and berries go to storage first.
+Only compost piles show a raised plank border around the pallets, even when empty.
+Fog keeps the last seen border without keeping the pile's inventory.
 
 #### Crates
 
