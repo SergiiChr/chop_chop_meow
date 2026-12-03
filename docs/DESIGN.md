@@ -599,6 +599,8 @@ A wolf hunting a player who stands out of its reach on top, with no way round, t
 patrolling, leaving that player alone until it is out of smell range.
 The jump (`WolfJump`) is saved and sent with the wolf, so every machine draws the same one, and `WolfJumpPoses` pins
 its paws to the ground, the face and the top while the body passes over them.
+The back stretches at takeoff, rounds as the hind paws sweep under the belly, and stretches again as the forepaws reach
+for the landing. Each airborne leg folds its two joints together as the paw draws in.
 Wolves stand on any walkable surface, such as the Pier's deck.
 A player or worker hugging a barrel cannot make a crossing that puts a hand down: the hand step, leg over, muscle-up
 and hand-braced landing.

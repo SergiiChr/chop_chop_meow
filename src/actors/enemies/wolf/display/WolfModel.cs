@@ -1161,6 +1161,26 @@ public sealed class WolfModel {
     }
 
     /// <summary>
+    /// Reaches a jumping paw in the plane of its stride. The knee and hock fold together as the paw comes in.
+    /// The upper and lowest segments stay parallel, so their lengths add to one side of the triangle.
+    /// </summary>
+    internal static WolfLeg JumpLeg(WolfPose body, int leg, Vector3 paw, float pawAngle) {
+        bool hind = leg >= 2;
+        var half = Half.Of(body, hind);
+        var pivot = WolfShape.Pivot(leg) - WolfShape.Bones[hind ? WolfShape.Pelvis : WolfShape.Chest].At;
+        var aim = half.Back * paw - pivot;
+        var lengths = WolfShape.Lengths(leg);
+        float outer = lengths.X + lengths.Z, middle = lengths.Y;
+        float cosine = (aim.LengthSquared() - outer * outer - middle * middle) / (2 * outer * middle);
+        float bend = Mathf.RadToDeg(MathF.Acos(Math.Clamp(cosine, -1, 1)));
+        bend = hind ? -Math.Clamp(bend, -StifleOpen, -StifleFolded) : Math.Clamp(bend, ElbowOpen, ElbowFolded);
+        float folded = Mathf.DegToRad(bend);
+        float upper = Mathf.RadToDeg(MathF.Atan2(aim.Z, -aim.Y) -
+            MathF.Atan2(middle * MathF.Sin(folded), outer + middle * MathF.Cos(folded)));
+        return new WolfLeg(upper, bend, -bend, pawAngle - upper - Mathf.RadToDeg(half.Lean));
+    }
+
+    /// <summary>
     /// Solves a leg as <see cref="Reach(WolfPose, int, Vector3, float, float)"/> does, then corrects it until the paw bone is at
     /// <paramref name="paw"/>: the plain solve leaves a paw that stands out to the side of its shoulder or hip a few centimetres off.
     /// </summary>

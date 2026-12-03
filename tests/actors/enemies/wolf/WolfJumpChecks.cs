@@ -11,6 +11,7 @@ using static WorldSteps;
 public static class WolfJumpChecks {
     public static void Run(GameData data) {
         Test(CheckAWolfJumpsUpToAPlayerOnALedgeAPersonCanClimb, data);
+        Test(CheckTheHindLegsFoldSmoothlyDuringALedgeJump);
         Test(CheckAWolfLeapsClearOverALedgeUpToAPullUp);
         Test(CheckAWolfsPawsNeverSinkIntoALedgeItJumps);
         Test(CheckAWolfLeapsDownToAPlayerBelowALedge, data);
@@ -31,6 +32,38 @@ public static class WolfJumpChecks {
                 $"a wolf must get onto a {height:F2} m ledge with one {kind}, made [{string.Join(", ", jumps)}]");
             RemoveWolves(world, w => w == wolf);
         }
+    }
+
+    private static void CheckTheHindLegsFoldSmoothlyDuringALedgeJump() {
+        var model = new WolfModel();
+        const float dt = 1f / 60;
+        try {
+            foreach (var (kind, height) in new[] { (WolfJumpKind.Up, .67f), (WolfJumpKind.Up, SurfaceCrossing.MuscleUpFrom),
+                (WolfJumpKind.WallUp, 1.56f), (WolfJumpKind.WallUp, SurfaceCrossing.TallestClimb),
+                (WolfJumpKind.Down, -SurfaceCrossing.DeepestDrop), (WolfJumpKind.FallsShort, 2.10f) }) {
+                var jump = new WolfJump {
+                    Kind = kind,
+                    From = Vector2.Zero,
+                    Edge = new(.75f, 0),
+                    To = new(kind == WolfJumpKind.Down ? 1.75f : 1.5f, 0),
+                    ToHeight = height
+                };
+                var k = jump.Timing;
+                for (float seconds = 0; seconds < k.Seconds; seconds += dt) {
+                    float t = seconds / k.Seconds;
+                    var before = model.Shown;
+                    WolfJumpPoses.Show(model, jump, t, dt);
+                    if (t < k.Takeoff || t > k.Landed) continue;
+                    for (int leg = 2; leg < 4; leg++) {
+                        var a = before.Leg(leg);
+                        var b = model.Shown.Leg(leg);
+                        float turn = Math.Max(Math.Abs(a.Upper - b.Upper), Math.Max(Math.Abs(a.Middle - b.Middle),
+                            Math.Max(Math.Abs(a.Lower - b.Lower), Math.Abs(a.Paw - b.Paw))));
+                        Require(turn < 45, $"hind leg {leg} snapped {turn:F0} degrees in one frame {t:P0} into a {height:F2} m jump");
+                    }
+                }
+            }
+        } finally { model.Root.Free(); }
     }
 
     private static void CheckAWolfLeapsClearOverALedgeUpToAPullUp() {
@@ -60,27 +93,6 @@ public static class WolfJumpChecks {
             Require(closest >= -.01f, $"a wolf's paws must stay out of a {height:F2} m ledge it jumps, paw {leg} sank " +
                 $"{-closest:F2} m into it {at:P0} into the jump");
         }
-    }
-
-    /// <summary>
-    /// How far above the ground under it the lowest sole gets during <paramref name="jump"/>, counting the ledge's top as
-    /// reaching <paramref name="face"/> metres out from its face, which paw that is and when, as a share of the jump.
-    /// </summary>
-    private static (float Gap, int Leg, float At) ClosestPaw(WolfJump jump, float face) {
-        Span<Vector3> paws = stackalloc Vector3[4];
-        (float Gap, int Leg, float At) closest = (float.MaxValue, 0, 0);
-        for (float t = 0; t <= 1; t += .002f) {
-            WolfJumpPoses.Body(jump, t, paws);
-            float ground = jump.HeightAt(t), wall = (jump.Edge - jump.At(t)).Dot(jump.Forward);
-            for (int leg = 0; leg < 4; leg++) {
-                var paw = paws[leg];
-                float under = paw.Z > wall - face == jump.ToHeight > jump.FromHeight ? Math.Max(jump.FromHeight, jump.ToHeight)
-                    : Math.Min(jump.FromHeight, jump.ToHeight);
-                float gap = ground + paw.Y - WolfShape.Sole - under;
-                if (gap < closest.Gap) closest = (gap, leg, t);
-            }
-        }
-        return closest;
     }
 
     private static void CheckAWolfLeapsDownToAPlayerBelowALedge(GameData data) {
