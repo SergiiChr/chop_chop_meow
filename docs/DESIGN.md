@@ -104,7 +104,7 @@ Simulation and data:
 | File | Owns |
 | --- | --- |
 | `src/world/World.cs` | The `World` simulation and `SaveState` |
-| `src/ThingKind.cs` | `ThingKind`, what a world object is, and its ids in saves, data and hotbar slots |
+| `src/world/model/ThingKind.cs` | `ThingKind`, what a world object is, and its ids in saves, data and hotbar slots |
 | `src/ThingList.cs` | `ThingList`, the world's things, also kept by kind and by id |
 | `src/Inventory.cs` | Inventories and their filter-aware transfers, the units of a stack that carry properties of their own, such as each firebug's time, and objects found by their key, and the read-only views `World`'s read members hand out: `ItemTotals`, `ListView` and `InventoryView`, and `FilterList`, a filter's entries in the order named |
 | `src/world/model/GameData.cs` | Time, pace and need values, the shapes of the game tables, and the check that they fit together |
@@ -112,7 +112,7 @@ Simulation and data:
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
 | `src/buildings/model/Removal.cs` | A removal target: a building, gravel path tile or steel pipe tile |
 | `src/paths/GravelPaths.cs` | Gravel path tiles: where one may go, laying and taking one up, and how much faster walkers are on gravel |
-| `src/paths/WalkSearch.cs` | Finds routes around water and building footprints |
+| `src/paths/WalkSearch.cs` | Finds routes around water and building footprints, over the valley, the pass and the Badlands |
 | `src/glass/GlassBlowing.cs` | Glass batches, worker readiness, temperature, and melting |
 | `src/pipes/SteelPipes.cs` | Steel pipe tiles beneath the surface, their shapes, rotations and shared connections |
 | `src/pipes/model/PipeShape.cs`, `src/pipes/model/PipeTile.cs` | Straight, tee and cross shapes, and tile rotation |
@@ -258,12 +258,17 @@ UI and input:
 | `src/surface_crossing/model/SurfaceCrossingTier.cs`, `src/surface_crossing/model/LedgeRule.cs`, `src/surface_crossing/model/CrossingRange.cs` | The nine crossings, which ledges a walker's route may cross, and the crossing a walker reports to other machines |
 | `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
-| `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, walkable steppe and matching ground heights |
-| `src/actors/enemies/eagle/EagleEncounter.cs` | The eagle's boundary, queue, flight and fatal drop |
-| `src/actors/enemies/eagle/display/EagleModel.cs`, `src/actors/enemies/eagle/display/EagleView.cs` | The eagle's wings and talons, the player's poses and the fade during flight |
+| `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river and streams, walkable ground and matching ground heights |
+| `src/world/environments/badlands/model/BadlandsWildlife.cs` | Deer and boar routes and each animal's place from the world's clock |
+| `src/world/environments/pass/model/PassTerrain.cs` | The trail over the hills, cut into the valley's and the Badlands' ground at the same height |
+| `src/world/environments/pass/MountainPass.cs` | The rock sections that close the trail and the blasts that bring them down |
+| `src/world/environments/pass/display/PassRockShape.cs`, `src/world/environments/pass/display/PassView.cs` | The standing rock sections as drawn, and a blasted one sinking to the trail |
+| `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits set in the walls of the cave's passages, their drawn size and their meshes |
+| `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs`, `src/explosives/model/BlastRock.cs` | Explosive charges: putting down, picking up, lighting the fuse with a torch or flint and steel, and what a blast kills, destroys and breaks |
+| `src/explosives/display/ChargeProp.cs`, `src/explosives/display/ChargeShape.cs`, `src/explosives/display/ChargePanel.cs`, `src/explosives/display/FuseGauge.cs` | A charge on the ground with the spark on its fuse, its panel and the burning fuse drawn in it |
+| `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, the dust over fallen pass rock and the stones that roll from it, and the torn body parts and blood |
 | `src/world/environments/caves/CaveBlockage.cs`, `src/world/environments/caves/display/CaveBlockageProp.cs` | The far exit's stone deposit and its falling rocks |
 | `src/world/environments/caves/model/CaveDaylight.cs`, `src/world/environments/caves/display/CaveMouthLight.cs`, `src/world/environments/caves/display/CaveSunshaft.cs` | Sunlight entering the valley and Badlands cave mouths and the light it scatters inside |
-| `src/showcase/EagleWalk.cs` | The walk from the Badlands entrance to the eagle for a recording |
 | `src/world/environments/badlands/display/BadlandsView.cs`, `src/world/environments/badlands/display/BadlandsMesh.cs`, `src/world/environments/badlands/display/BadlandsPlants.cs`, `src/world/environments/badlands/display/BadlandsPortal.cs` | Chunked Badlands rock and ground, shared valley grasses and textured foliage, and the far cave arch |
 | `src/world/environments/caves/ValleyCaves.cs` | The caves' passages and places in valley coordinates, from the hand-drawn map: X1, the campfire room, the skeleton's end, the dead ends, the blocked exit and each den's crawl |
 | `src/world/environments/caves/model/CaveMap.cs`, `src/world/environments/caves/model/CaveTunnel.cs`, `src/world/environments/caves/model/CaveBend.cs`, `src/world/environments/caves/model/CaveSpot.cs` | A cave as passages of bends half a metre apart: where a player can stand and slide, the ceiling over them, routes between places, and the open space the rock is drawn round |
@@ -278,7 +283,8 @@ UI and input:
 | `src/world/environments/caves/display/CaveMapView.cs`, `src/world/environments/caves/display/CaveMiniMap.cs` | The caves on the underground layer, with the den mouths, and the small map of them round the player for work on the caves |
 | `src/world/environments/caves/display/CaveRemainsModel.cs`, `src/world/environments/caves/display/CaveFindModels.cs`, `src/world/environments/caves/model/CaveRemains.cs`, `src/world/environments/caves/model/CaveFindKind.cs`, `src/world/environments/caves/model/CaveFinds.cs` | Skeletons, loose bones and a skull, and the models of what is found in and by the caves |
 | `src/world/environments/caves/display/CaveTorchAudio.cs` | The hiss and the groan of a torch burn |
-| `src/actors/enemies/wolf/WolfPatrols.cs` | Wolf dens, the wolves they let out, patrols, smell, howls and the way home |
+| `src/actors/enemies/wolf/WolfPatrols.cs` | Wolf dens, the wolves they let out, patrols, smell, howls and the way home, and the dens a blast has brought down |
+| `src/actors/enemies/wolf/display/DenView.cs` | Each wolf den's rock and dark mouth, and for a fallen den the hollow in the slope and the rock fall in its crawl |
 | `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player: howling, closing in, leaping, pinning and backing off from firelight |
 | `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: aiming ahead of its prey, adjusting its leap and closing its jaws |
 | `src/actors/enemies/wolf/WolfCounter.cs` | A struck wolf's sideways hop, skid, run, bound behind the attacker and pivot |
@@ -409,6 +415,7 @@ Checks and review tools:
 
 Keep balance and recipe values in `GameData` and `GameTables`, apart from the rules in the simulation code.
 Keep rendering and input separate from state transitions, so headless checks can exercise gameplay rules without relying on screenshots.
+Headless UI checks still cut the cave rock used for walking at startup, but do not build the meshes used to draw it.
 
 - `tests/EconomyChecks.cs` measures real workers through a day and checks the economy rules.
 - `tests/performance/AllocationChecks.cs` holds ticks to their allocation budgets.
@@ -893,12 +900,8 @@ As food falls under 20% (`GameData.GrowlBelow`), and with every further 5% gone 
 
 #### Death and recovery boxes
 
-Seven metres from the Badlands mouth, `EagleEncounter` stops the player and queues them for the eagle.
-The server advances one flight at a time, including a flight whose player disconnects.
-The scream and impact travel as reliable positional sounds. Each player sees the movements from their own camera.
-The first-person camera follows the player's eyes through impact, then returns to the overhead death view.
-Only the carried player's view fades for the move to the doorstep of the nearest cabin with room, or the spawn point.
-The eagle releases the player high above the landing site. The player tumbles, braces and hits the ground with a small blood splatter. Impact starts the ordinary death countdown and leaves the backpack in a recovery box.
+A blast kills differently (`World.Die(blown: true)`): the backpack is lost with no recovery box, and `PlayerState.Blown`
+marks the player until they respawn, so the wake-up message names no box.
 
 Death moves carried items to a recovery box and respawns the player after a 30-second timer in the free cabin nearest to where they fell, or at the clearing without one.
 Recovery boxes are never automation storage and disappear once empty.
@@ -2314,8 +2317,76 @@ The far mouth opens onto the Badlands (`BadlandsTerrain`).
 Its ground is surveyed once on a metre grid and drawn with the same triangles used for walking heights.
 A short cave apron overlaps the surface floor, so either direction crosses without a gap.
 The deposit blocks a body on either side until the last falling stone has settled (`Caves.ExitBlocked`).
-The exterior is a rocky steppe with green bunchgrass and scrub between layered cliffs, with distant terrain and plants
-built at load time so the view is complete from the entrance.
+The exterior is a rocky grassland 368 metres wide and 320 deep, with bunchgrass and scrub between layered cliffs and
+tablelands, built at load time so the view is complete from the entrance.
+A river and two streams run through it as short straight reaches (`BadlandsTerrain.Channels`).
+Their beds are part of the surveyed ground, so the water's surface is the ground mesh's triangles cut at
+`BadlandsTerrain.WaterLevel`, and a player wades wherever the bed lies within `WadeDepth` of it: along the banks.
+The river is deeper than that all the way across the map, so nobody crosses it on foot.
+Deer and boars take their places from the world's clock (`BadlandsWildlife.At`), so every window sees the same walk and
+no animal is saved. A window runs that clock on between updates (`LocalClock`).
+
+### The pass
+
+`PassTerrain` is a trail over the hills between the valley and the Badlands, along the world's Y.
+Both regions' ground is cut to it (`PassTerrain.Carve`, from `MountainShape.Height` and `BadlandsTerrain.BuildGround`):
+steep on the far side, and no higher than a low bank and a gentle rise on the side the camera looks from, so a player
+on the trail stays in view.
+A player on the trail walks at `PassTerrain.Height`, and the view draws the valley's ground or the Badlands' on either
+side of `PassTerrain.ViewSeam`, going dark for the change as it does at a cave mouth.
+`MountainPass` closes the trail with `MountainPass.Sections` sections of rock in a row. `SaveState.PassCleared` holds a
+bit for each one down. `World.GroundOpen` refuses a step into a standing section, and a blast brings down each
+section whose footprint lies within `Explosives.BlastRadius` of it.
+Each fallen section leaves two small stone deposits (`Thing.Small`, `World.SmallStonePile`) and three loose heaps in
+its middle third (`MountainPass.Litter`), clear of where the next charge goes.
+The view sinks the blasted section into its dust over a second (`PassView.Collapse`), so they come out of it, while
+loose stones roll off along the trail and fade.
+Route searches cover the valley, the pass and the Badlands (`WalkSearch`), so workers cross an opened pass and work
+on it and beyond.
+A search with no way through visits every tile it can reach, so the search keeps what the Badlands' ground, which
+never changes, answered for each tile.
+
+### Saltpeter
+
+`Saltpeter.Furnish` sets the deposits of a new world from a fixed seed: about one every 24 metres along each passage
+that is not a room or a crawl, each with 10 to 200 saltpeter and more small ones than large.
+A deposit sits in the face of the drawn wall to one side of the passage (`ValleyCaves.Wall`), where there is floor to
+stand on in front of it, and its `Thing.Rotation` points into the rock.
+It is a resource of the caves (`Thing.CaveFloor`) mined with a pickaxe, drawn at `Saltpeter.Size` of what is left in it.
+Its model is a vein of crusts (`SaltpeterShape.Seam`), each rooted behind the wall's face where that face really is
+(`SaltpeterShape.Wall`), so the crowns stand out of the uneven rock.
+The crusts take no shadows, since the wall's own shadow would cover what stands so little out of it.
+The caves keep no memory of what was seen, so `Saltpeter.Look` adds the `saw_saltpeter` milestone the first time a
+player has a deposit in sight, which the recipe map reads.
+
+### Explosive charges
+
+A charge on the ground is a `ThingKind.ExplosiveCharge` thing. `Thing.Fuse` holds the seconds its lit fuse still burns.
+`Explosives.Tick` burns fuses down on the server and sets off each charge that runs out (`Explosives.Explode`):
+
+1. Everything within `BlastRadius` on the charge's level is collected: the surface, or the cave floor within the same
+   reach in height.
+2. Players in reach, or inside a cabin, aboard a boat or on a Pier in reach, die with `World.Die(blown: true)`.
+   Workers in reach are removed (`World.Lose`), and so are valley wolves and a den wolf out after a player.
+3. Each thing in reach is felled, broken, cleared or destroyed (`Explosives.BlastThings`, `Construction.Blast`,
+   `Boats.Destroy`, `Piers.Destroy`). The blast keeps where each broken rock or deposit stood (`Blast.Rocks`), so each
+   window rolls rubble from it. Another charge has its fuse cut to a moment. Gravel path tiles and pipes in
+   reach go too.
+4. `MountainPass.Blast` brings down the rock sections in reach, and the blast keeps which (`Blast.PassSections`), so
+   each window rolls stones from them along the trail as far as the next standing rock (`BlastView`).
+5. `WolfPatrols.Blast` brings down each den whose mouth, or whose end of its crawl underground, is in reach
+   (`SaveState.DensDestroyed`, one bit a den). No wolf leaves such a den at dusk, none comes at a player in its
+   crawl, and its wolf is gone, in the den or out of it in the caves. The crawl is closed `WolfPatrols.CrawlFall`
+   metres in (`WolfPatrols.Buries`, asked by `Caves.Move` and `Caves.MoveGuest`), and a player past that is put out
+   at the fall. `DenView` hides the den's rock, has `TerrainView.HollowDen` lower the ground's heights to a bowl
+   where it stood, and shows the rock fall in the crawl. `GroundDressing` clears the meadow from the bowl and
+   darkens its ground. A den that stands again in a replaced world gets its slope back.
+6. The blast is added to `SaveState.Blasts` with its victims and stays there a few seconds.
+
+`SaveState.Blasts` travels in the world's state entry, so every window shows a blast it has not shown yet
+(`BlastView`), whatever it missed on the line. A person's parts are a fresh `ActorRig` taken apart (`ActorRig.Sever`).
+A recipe marked `RecipeDef.Hidden`, as black powder and the charge are, stays off the recipe map until a player holds
+its product or its first ingredient shows (`MapDiscovery.Shown`).
 
 A cave is passages of bends (`CaveMap`): each bend has a floor point, half the floor's width and a ceiling.
 A player underground has a floor height (`PlayerState.CaveFloor`) beside their place on the ground, which tells two

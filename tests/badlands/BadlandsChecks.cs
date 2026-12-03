@@ -1,0 +1,72 @@
+using System;
+using ChopChopMeow;
+using Godot;
+using static Checks;
+using static WorldSteps;
+
+/// <summary>What the far side of the caves lets a player walk through and around.</summary>
+public static class BadlandsChecks {
+    public static void Run(GameData data) {
+        Test(CheckNobodyCanWalkAcrossTheRiver, data);
+        Test(CheckDeepWaterAndSandstoneCliffsStopThePlayer, data);
+        Test(CheckTheStreamsHaveWaterAndDryGroundBetweenThem, data);
+        Test(CheckThePlayerReloadsOnTheFarBank, data);
+        BadlandsWildlifeChecks.Run(data);
+    }
+
+    private static void CheckNobodyCanWalkAcrossTheRiver(GameData data) {
+        var world = EmptyWorld(data);
+        // Walks every metre of ground that can be reached from the cave's far mouth.
+        const int half = BadlandsTerrain.HalfWidth, length = BadlandsTerrain.Length;
+        var reached = new bool[2 * half + 1, length + 1];
+        var next = new System.Collections.Generic.Queue<Vector2I>();
+        Visit(0, 2);
+        while (next.Count > 0) {
+            var at = next.Dequeue();
+            Visit(at.X + 1, at.Y); Visit(at.X - 1, at.Y); Visit(at.X, at.Y + 1); Visit(at.X, at.Y - 1);
+        }
+        Require(reached[9 + half, 35], "the near bank should be reached on foot from the far mouth");
+        for (int across = -half + 2; across <= half - 2; across++)
+            Require(!reached[across + half, 110], $"the ground beyond the river should be out of reach on foot, but {across} m across was reached");
+        world.Player = BadlandsTerrain.Point(9, 35);
+        for (int i = 0; i < 300; i++) world.MovePlayer(Vector2.Up * .05f);
+        Require(world.Player.DistanceTo(BadlandsTerrain.Point(9, 42)) > 1.5f,
+            $"the player should stop at the edge of the deep water, but reached {world.Player}");
+
+        void Visit(int across, int outwards) {
+            if (Math.Abs(across) > half || outwards < 0 || outwards > length || reached[across + half, outwards]) return;
+            if (!world.CanStand(BadlandsTerrain.Point(across, outwards))) return;
+            reached[across + half, outwards] = true;
+            next.Enqueue(new(across, outwards));
+        }
+    }
+
+    private static void CheckDeepWaterAndSandstoneCliffsStopThePlayer(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = BadlandsTerrain.Point(-20, 41);
+        Require(world.CanStandDry(world.Player), "the river approach should start dry");
+        for (int i = 0; i < 160; i++) world.MovePlayer(Vector2.Up * .05f);
+        Require(world.Player.DistanceTo(BadlandsTerrain.Point(-20, 48)) > 1.5f,
+            "the player must stop at the edge of deep water");
+        Require(!world.CanStand(BadlandsTerrain.Point(-76, 130)), "the tall mesa is solid rock");
+    }
+
+    private static void CheckTheStreamsHaveWaterAndDryGroundBetweenThem(GameData data) {
+        var world = EmptyWorld(data);
+        Require(!world.CanStandDry(BadlandsTerrain.Point(-147, 166)), "the western stream should carry water");
+        Require(!world.CanStandDry(BadlandsTerrain.Point(153, 210)), "the eastern stream should carry water");
+        Require(world.CanStandDry(BadlandsTerrain.Point(12, 137)), "the dry terraces between the streams should be walkable");
+    }
+
+    private static void CheckThePlayerReloadsOnTheFarBank(GameData data) {
+        var world = EmptyWorld(data);
+        var bank = BadlandsTerrain.Point(18, 61);
+        Require(world.CanStandDry(bank), "the far bank should be dry");
+        world.Player = bank;
+        var saved = world.Serialize();
+        world.Player = Terrain.Spawn;
+        world.Deserialize(saved);
+        Require(world.Player == bank && !world.Caves.Underground,
+            $"loading should return the player to daylight on the far bank, but they stand at {world.Player}");
+    }
+}

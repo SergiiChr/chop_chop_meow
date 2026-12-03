@@ -81,6 +81,8 @@ internal static class ItemShape {
         ["stone"] = new(f => First(f, NatureShape.Rocks(0), 80), NatureShape.PlainRock, .42f, Lay.Loose, .7f),
         ["iron_ore"] = Nugget("pile_iron", "a35a2e"),
         ["tin_ore"] = Nugget("pile_tin", "b9bcb4"),
+        [Saltpeter.Item] = new(f => Copy(f, SaltpeterShape.Piece, Transform3D.Identity,
+            Colors.White), SaltpeterShape.Material, .26f, Lay.Loose, .72f),
         ["coal"] = new(f => First(f, NatureShape.Lumps(0, 0), 20), NatureShape.CoalRock, .24f, Lay.Loose, .7f),
         ["charcoal"] = new(f => Copy(f, CharcoalShape.Briquette, Transform3D.Identity, Colors.White), CharcoalShape.Material, .32f, Lay.Loose, .8f),
         // Bars heap as six-packs: three lying side by side and three across them.
@@ -112,8 +114,11 @@ internal static class ItemShape {
         ["berries"] = new(Berry, Glossy, .16f, Lay.Loose, .7f),
         // Leaves, sand, gravel and compost are each one mound, which swells with what is in it.
         ["leaves"] = new(Leaves, Plain, Lay: Lay.Mound),
-        ["gravel"] = new(Gravel, Plain, Lay: Lay.Mound, Scan: ModelKit.Scanned(Scan.Gravel, 1)),
+        ["gravel"] = new(Gravel, Plain, Lay: Lay.Mound, Scan: ModelKit.Grains("a9ada8", 2.6f, .14f)),
         [Beach.Sand] = new(Sand, Plain, Lay: Lay.Mound),
+        // Black powder is a dark mound whose surface is drawn as coarse grains.
+        [Explosives.Powder] = new(faces => Mound(faces, .95f, .4f, 29, null), Plain, Lay: Lay.Mound, Scan: ModelKit.Grains("4a474c", 1.5f, .07f)),
+        [Explosives.Item] = new(Charge, Tin),
         [Compost] = new(Mulch, Plain, Lay: Lay.Mound, Scan: ModelKit.Scanned(Scan.Soil, 1)),
     };
 
@@ -673,7 +678,7 @@ internal static class ItemShape {
         Litter(faces, top, .95f, 16);
     }
 
-    /// <summary>A heap of gravel: a mound with the path's gravel photoscan draped over it, and loose stones that have rolled to its foot.</summary>
+    /// <summary>A heap of gravel: a mound whose surface is drawn as loose stones, and a few that have rolled to its foot.</summary>
     private static void Gravel(List<Face> faces) {
         const float radius = 1;
         Mound(faces, radius, .5f, 37, null);
@@ -688,6 +693,18 @@ internal static class ItemShape {
     private static readonly Color[] SandColors = [new("cfac78"), new("d1b17c"), new("d9b984"), new("c5a36e")];
 
     private static void Sand(List<Face> faces) => Mound(faces, .95f, .37f, 17, SandColors);
+
+    /// <summary>An explosive charge: a tin can bound with two turns of nettle rope, its fuse standing out of the powder at its mouth.</summary>
+    private static void Charge(List<Face> faces) {
+        const float radius = ChargeShape.Radius, height = ChargeShape.Height, band = radius + .012f;
+        const string rope = "b9b27a", powder = "2b2a2c";
+        Lathe(faces, Transform3D.Identity, new Ring[] {
+            (radius, 0, TinShade), (radius, .055f, TinShade), (band, .056f, rope), (band, .084f, rope), (radius, .085f, TinShade),
+            (radius, .165f, TinShade), (band, .166f, rope), (band, .194f, rope), (radius, .195f, TinShade),
+            (radius, height, TinShade), (radius * .82f, height, TinBright), (0, height * .98f, powder) }, 10);
+        Box(faces, new Transform3D(Basis.Identity, new Vector3(0, height + ChargeShape.FuseLength / 2, 0)),
+            new Vector3(.022f, ChargeShape.FuseLength, .022f), new Color("6e5a41"));
+    }
 
     /// <summary>A compost heap: a mound of dark soil with leaves on it and stalks and scraps poking out of it.</summary>
     private static void Mulch(List<Face> faces) {

@@ -47,8 +47,16 @@ Detail past these does not show at the game's camera distance and costs frame ti
 Models are assembled from code-built or baked Godot meshes.
 
 - `src/world/display/WorldModels.cs` — world objects, wolf carcass and trade cart.
-- `src/actors/enemies/eagle/display/EagleModel.cs` — the giant eagle with articulated broad wings,
-  pale head, hooked beak, tail feathers and shoulder-gripping talons.
+- `src/saltpeter/display/SaltpeterShape.cs` — pale saltpeter crusts set into a cave wall as a climbing vein, fitted to the wall each deposit sits in, and one piece for piles, loose heaps and the icon.
+- `src/items/display/ItemShape.cs` — the explosive charge, a tin can bound with two turns of nettle rope with a fuse out of its powder, and black powder as a dark mound whose surface is drawn as coarse grains.
+  `src/explosives/display/ChargeProp.cs` adds the spark that runs down a burning fuse.
+- `src/actors/enemies/wolf/display/DenView.cs` — each wolf den, from the mine outcrop's shape at half size, and the rock fall in a fallen den's crawl, from the rolling stone shapes.
+- `src/explosives/display/BlastView.cs` — a torn wolf as lumps of fur, blood pools, and the loose-stone shapes that roll from a fallen section of the pass or a broken rock and fade away, and the dust over the pass. A torn person is the game's own person model taken apart.
+- `src/world/environments/pass/display/PassRockShape.cs` — a section of the pass's rock: a ragged heap across the trail with sheer ends, drawn with the Badlands' rock.
+- `src/world/environments/badlands/display/BadlandsWildlifeShape.cs`, `src/world/environments/badlands/display/BadlandsWildlifeView.cs` — a slim deer, with or without antlers, and a heavier boar, each walking a four-beat gait on jointed legs.
+  References are the [NPS mule deer](https://www.nps.gov/articles/000/mule-deer.htm),
+  [Animal Diversity Web's wild boar](https://www.biokids.umich.edu/critters/Sus_scrofa/) and
+  [Muybridge's sow walk](https://www.nga.gov/artworks/220463-plate-number-673-sow-walking).
 - `src/world/environments/caves/display/CaveRemainsModel.cs` — cached meshes for a stretched-out skeleton, the side-lying curled skeleton at X2, and a skull.
   Loose bones have curved shafts and distinct joint ends, and rest across one another.
 - `src/world/environments/caves/model/CaveRock.cs`, `src/world/environments/caves/display/CaveMesher.cs` — the caves' rock, meshed from the passages' shape in flat
@@ -113,8 +121,10 @@ Models are assembled from code-built or baked Godot meshes.
   - Baked from Kenney's Food Kit and recoloured to the game's palette: bread (the round loaf), raw meat (the ham on the bone), burnt steak (the cooked steak, charred) and the bowls of meat stew and crushed berries (the bowl of soup). `tools/food_models.py` bakes them into `models/food/`; see [food/README.md](models/food/README.md).
   - Light copies of models the world already shows, for heaps alone, since their icons come from those models: the hand tools and the torch with their cylinders redrawn on six sides, the rake, the mortar turned on fewer sides, the cargo crate, the bottle lying on its back, a single berry, a log, a board, one boulder of the world's stones, one lump of its loose ore and coal, one charcoal briquette, and six cast bars stacked three across three.
   - Each good says how its heap is laid (`Lay`): neat grids for boxes, sacks, jars and six-packs; rows for logs, boards, tools and bottles, which lie the same way; loose and turned any way for stone, ore, coal, charcoal, berries, bread, meat and parts; and one mound that swells for leaves, sand, gravel and compost.
-  - Gravel is a mound with the gravel path's photoscan draped over it and loose stones at its foot, in its icon and on a
-    pile alike.
+  - Gravel and black powder are mounds whose surface is drawn as loose grains that stand out of it by parallax
+    (`ModelKit.Grains`), each in its own colour and grain size, in the icon and on a pile alike. Gravel has a few loose
+    stones at its foot as well. The grains' shade, bump and height maps, `grains_*.png` in `models/surfaces/`, are
+    drawn by `tools/grain_textures.py`.
   - Cans heap as six-packs and bars as six-packs stacked three across three; a compost pile is a mound of soil with leaves on it and scraps poking out, whatever it holds.
   - Cans in a heap are plainer than in their icons: no rim, rib, lid, bare tin or mark, which do not show at the game's distance.
   - A heap shows as many pieces as its triangles allow, so a full pile and a fully stocked packing station stay under their ceilings whatever the good.
@@ -299,6 +309,14 @@ How they are framed:
 - `fresh_water.svg` and `berry_jam.svg`, the loose liquids stations hold.
   Fresh water is a blue droplet like the thirst icon, and Berry jam is a rounder drop with a berry mark.
 
+`ui/` also holds two pictures drawn by an image generator from the explosive charge's icon, for the fuse in a charge's panel:
+
+- `fuse_cord.png`, a straight length of twisted nettle rope, which `src/explosives/display/FuseGauge.cs` draws pale where
+  the fuse is still to burn and darkened where it has burned.
+- `fuse_spark.png`, the spark at the place the fuse burns.
+
+Both were cut out of a plain background with ImageMagick. Playing does not generate anything.
+
 ## Fonts
 
 `fonts/` holds the interface typefaces under the SIL Open Font License, with licence texts beside them.
@@ -457,9 +475,12 @@ Each variant's loudest tenth of a second is brought toward one level, with a lim
 
 Credits: Kenney ([www.kenney.nl](https://www.kenney.nl)) and Little Robot Sound Factory ([www.littlerobotsoundfactory.com](https://www.littlerobotsoundfactory.com)).
 
-`eagle_scream` is loganzsound's [Red Tailed Hawk Cry](https://freesound.org/people/loganzsound/sounds/774252/),
-released under CC0 1.0. Its high-quality preview is mixed to mono, faded at both ends and levelled to -17 LUFS.
-`eagle_plop` is a generated descending low thump with a short noise impact and a soft decay.
+`explosion`, an explosive charge going off, is [Explosion](https://pixabay.com/sound-effects/film-special-effects-explosion-80108/),
+and `rock_blast`, laid over it when the blast brings down rock of the pass, is
+[Explosion FX](https://pixabay.com/sound-effects/film-special-effects-explosion-fx-343683/).
+Both are recordings supplied for this project, used under the
+[Pixabay Content License](https://pixabay.com/service/license-summary/), mixed to mono, levelled to -16 LUFS and faded
+out over their last quarter second.
 
 ### Intro film
 
@@ -532,6 +553,7 @@ No other external game art or third-party packs are used.
 
 `src/world/environments/badlands/display/BadlandsMesh.cs` builds the rocky ground from `BadlandsTerrain`'s metre grid.
 `environment/badlands/ground.gdshader` blends the valley's rock, grass and soil scans with subtle weathered strata.
-`BadlandsPlants` reuses the valley's meadow grass and Tree3D bushes and birches, with dry and green foliage.
+`BadlandsPlants` reuses the valley's meadow grass and Tree3D bushes and birches, with dry and green foliage, and builds reed clumps in the lake reeds' sizes and colours.
+The river and streams are the ground mesh cut at the water's level and drawn with the lake's water material.
 `BadlandsPortal` draws the far cave mouth, with its opening aligned to the overlapping cave floor.
 All meshes and materials are prepared during loading and included in the world warm-up.

@@ -94,6 +94,7 @@ public sealed class Caves(World world) {
         var person = world.S.Actor;
         if (Spot is not { } spot || world.Dead) return;
         person.CaveBurnAge = Math.Min(1, person.CaveBurnAge + dt);
+        Saltpeter.Look(world);
         world.CaveDens.Tick(dt, spot);
         bool atEnd = ValleyCaves.Ground(ValleyCaves.FarSide).DistanceTo(world.Player) <= FarEndReach;
         if (atEnd && ExitBlocked && !person.CaveFarMessage) world.Say(FarEndMessage);
@@ -106,7 +107,7 @@ public sealed class Caves(World world) {
 
     /// <summary>
     /// Lays what a new world's caves hold: the pile outside, the diary by the skeleton, a cold campfire with a half
-    /// burned page in its ashes, and what the dead left.
+    /// burned page in its ashes, what the dead left, and the saltpeter along the passages.
     /// </summary>
     internal void Furnish() {
         var blockage = world.Add(ThingKind.Stone, ValleyCaves.Ground(CaveBlockage.At), CaveBlockage.Stone);
@@ -118,6 +119,7 @@ public sealed class Caves(World world) {
         Lay(ThingKind.CaveAshes, ValleyCaves.Campfire, Vector2.Zero, 0, 0, .5f);
         Lay(ThingKind.LostPickaxe, ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0], .9f, -.3f, .45f);
         Lay(ThingKind.LostTorch, ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1], .8f, .25f, .3f);
+        Saltpeter.Furnish(world);
     }
 
     /// <summary>Lays a thing <paramref name="reach"/> metres across on the cave floor, <paramref name="along"/> metres back from a passage's end and <paramref name="aside"/> to its side.</summary>
@@ -133,19 +135,22 @@ public sealed class Caves(World world) {
     public static bool BuildsBelow(ThingKind kind) => kind is ThingKind.Chest or ThingKind.Campfire or ThingKind.StrawBed
         or ThingKind.Furnace or ThingKind.Reinforced or ThingKind.Anvil or ThingKind.Bench or ThingKind.Toolstation
         or ThingKind.Cooktable or ThingKind.Cannery or ThingKind.Packer
-        or ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern;
+        or ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern or ThingKind.ExplosiveCharge;
 
     internal const string NotBelow = "That cannot go up underground.";
     internal const string NoRoomBelow = "Choose open cave floor where you can stand upright.";
+    internal const string NoFloorBelow = "Choose open cave floor.";
 
     /// <summary>Whether the acting player, underground, could stand upright at a spot on their level.</summary>
     internal bool Open(Vector2 at) => world.S.Actor.CaveFloor is float floor && Map.Stand(at, floor, out var spot) && spot.Stance == CaveStance.Standing;
 
-    /// <summary>Whether a building or container has open floor under all of it at a spot, where one can stand upright.</summary>
+    /// <summary>Whether a building or container has open floor under all of it at a spot, where one can stand upright. A charge needs only the floor.</summary>
     internal bool Fits(ThingKind kind, Vector2 at) {
-        if (!Open(at)) return false;
+        bool low = kind == ThingKind.ExplosiveCharge;
+        bool Floor(Vector2 spot) => low ? world.S.Actor.CaveFloor is float floor && Map.Stand(spot, floor, out _) : Open(spot);
+        if (!Floor(at)) return false;
         float reach = World.Footprint(kind);
-        for (int i = 0; i < 8; i++) if (!Open(at + Vector2.FromAngle(i * Mathf.Tau / 8) * reach)) return false;
+        for (int i = 0; i < 8; i++) if (!Floor(at + Vector2.FromAngle(i * Mathf.Tau / 8) * reach)) return false;
         return true;
     }
 
@@ -186,7 +191,7 @@ public sealed class Caves(World world) {
         var person = world.S.Actor;
         if (person.CaveFloor is not float floor || person.CaveHunt is { Held: true }) return;
         var to = Map.Slide(world.Player, floor, step, out var spot);
-        if (BlocksExit(world.Player, to)) return;
+        if (BlocksExit(world.Player, to) || world.WolfPatrols.Buries(spot) >= 0) return;
         // A wolf in a crawl fills it: there is no way past, only back.
         if (person.CaveHunt is { WolfOut: true, Stage: not CaveDenStage.Standing } hunt && to.DistanceTo(hunt.Wolf) < WolfFills + CaveDens.Ahead(hunt)
             && to.DistanceTo(hunt.Wolf) < world.Player.DistanceTo(hunt.Wolf)) return;
@@ -235,10 +240,13 @@ public sealed class Caves(World world) {
     internal static bool Holds(Vector2 at, float floor) =>
         at.IsFinite() && float.IsFinite(floor) && Map.Stand(at, floor, out _);
 
-    /// <summary>Whether a saved thing of a kind can lie on the cave's floor at a place: what the caves hold, what can be built there, a recovery box or a wolf's carcass.</summary>
+    /// <summary>Metres of rock a saltpeter deposit, which sits in a wall's face, may have round it.</summary>
+    private const float InWall = .8f;
+
+    /// <summary>Whether a saved thing of a kind can lie on the cave's floor at a place, or for saltpeter in the wall beside it: what the caves hold, what can be built there, loose pieces a blast left, a recovery box or a wolf's carcass.</summary>
     internal static bool Lies(ThingKind kind, Vector2 at, float floor) =>
-        (BuildsBelow(kind) || kind is ThingKind.Stone or ThingKind.Grave or ThingKind.WolfCorpse or ThingKind.CaveDiary or ThingKind.CaveAshes or ThingKind.LostPickaxe or ThingKind.LostTorch)
-        && at.IsFinite() && float.IsFinite(floor) && Map.Rock(new Vector3(at.X, floor + .3f, at.Y), out _) < 0;
+        (BuildsBelow(kind) || kind is ThingKind.Stone or ThingKind.Saltpeter or ThingKind.LooseStone or ThingKind.LooseSaltpeter or ThingKind.Grave or ThingKind.WolfCorpse or ThingKind.CaveDiary or ThingKind.CaveAshes or ThingKind.LostPickaxe or ThingKind.LostTorch)
+        && at.IsFinite() && float.IsFinite(floor) && Map.Rock(new Vector3(at.X, floor + .3f, at.Y), out _) < (kind == ThingKind.Saltpeter ? InWall : 0);
 
     /// <summary>
     /// Takes a guest's report of where they stand: a place underground, or back on the surface out of X1.
@@ -251,7 +259,7 @@ public sealed class Caves(World world) {
         if (world.Occupied || person.CaveHunt is { Held: true } || !float.IsFinite(yaw)) return true;
         if (floor is float height) {
             // The guest's own window keeps them between the walls; here it is enough that a passage is there.
-            if (!Map.Spot(at, height, out _) || BlocksExit(world.Player, at)) return true;
+            if (!Map.Spot(at, height, out var spot) || BlocksExit(world.Player, at) || world.WolfPatrols.Buries(spot) >= 0) return true;
             person.CaveFloor = height;
             person.CaveYaw = yaw;
             world.MoveTo(at);

@@ -24,7 +24,7 @@ public abstract record ClickMode {
     public float Rotation => QuarterTurns * Mathf.Pi / 2;
 
     /// <summary>The kind being placed, or null when a click places nothing.</summary>
-    public ThingKind? Placing => this switch { Build build => build.Kind, Container container => Barrel.Is(container.Item) ? ThingKind.Barrel : Lanterns.IsItem(container.Item) ? ThingKind.Lantern : ThingKind.Crate, Dig => ThingKind.Hole, _ => null };
+    public ThingKind? Placing => this switch { Build build => build.Kind, Container container => Barrel.Is(container.Item) ? ThingKind.Barrel : Lanterns.IsItem(container.Item) ? ThingKind.Lantern : container.Item == Explosives.Item ? ThingKind.ExplosiveCharge : ThingKind.Crate, Dig => ThingKind.Hole, _ => null };
 }
 
 /// <summary>The player in the world: walking, gathering, lifting containers, placing buildings, taking them down and clicking things.</summary>
@@ -105,6 +105,21 @@ public sealed class PlayerControl {
             water ? "No clear path to the pump handle on the bank." : "No clear path to the furnace bellows.");
     }
 
+    /// <summary>Metres from a charge at which the player stops to light its fuse after walking up to it.</summary>
+    private const float FuseStand = 1;
+
+    /// <summary>Lights the selected charge's fuse, walking up to the charge first when it is out of reach on the surface.</summary>
+    internal void LightFuse(Thing charge) {
+        cabinApproach.Cancel();
+        if (Explosives.IsLit(charge) || world.Explosives.LightBlock(charge) == null || charge.CaveFloor != null || world.Caves.Underground) {
+            interactionApproach.Cancel();
+            world.Explosives.Light(charge);
+            return;
+        }
+        var stand = charge.Pos + charge.Pos.DirectionTo(world.Player) * FuseStand;
+        interactionApproach.Start(charge, stand, false, target => world.Explosives.Light(target), "No clear path to the explosive charge.");
+    }
+
     internal void BoardBoat(Thing boat) {
         if (kit.Paused) { kit.Notify("Resume before boarding."); return; }
         if (world.Occupied || world.Sheltered != 0) return;
@@ -126,18 +141,12 @@ public sealed class PlayerControl {
     /// <summary>Enters placement for a container from the backpack.</summary>
     public void PlaceContainer(string item, int backpackSlot = -1) {
         var container = new ClickMode.Container(item, backpackSlot);
-        if (ContainerCount(container) == 0) { kit.Notify(Barrel.Is(item) ? "No barrel in your backpack." : Lanterns.IsItem(item) ? "No lantern in your backpack." : "No empty crate in your backpack."); return; }
+        if (ContainerCount(container) == 0) { kit.Notify(Barrel.Is(item) ? "No barrel in your backpack." : Lanterns.IsItem(item) ? "No lantern in your backpack." : item == Explosives.Item ? "No explosive charge in your backpack." : "No empty crate in your backpack."); return; }
         Mode = container; panel.Close();
     }
 
     /// <summary>Moves the player for this frame from held keys and buttons, and carries on what a click started; <paramref name="overPanel"/> tells that the mouse is on the interface.</summary>
     public void Update(float dt, bool overPanel) {
-        if (world.Me.EagleStage != EagleStage.None) {
-            Stop(); momentum = default;
-            world.Me.Braking = world.Me.Sprinting = view.Gathering = false;
-            view.GatheringTarget = null;
-            return;
-        }
         if (world.Me.BoatId != 0) {
             var keys = !kit.Paused && !panel.Map.Visible && world.Me.BoatSeat == 0 && world.Me.BoatStep == BoatStep.None ? MovementKeys() : Vector2.Zero;
             (int Boat, int Thrust, int Helm) input = (world.Me.BoatId, -(int)keys.Y, (int)keys.X);
@@ -197,7 +206,7 @@ public sealed class PlayerControl {
     /// <summary>A container or building plan on the cursor goes into placement over open ground, and back to the cursor over the interface.</summary>
     private void PlaceHeld(bool overPanel) {
         var plan = cursor.Plan is string id ? Kinds.Parse(id) : null;
-        string? container = cursor.Stack is HeldStack held && (World.IsCrate(held.Item) || Barrel.Is(held.Item) || Lanterns.IsItem(held.Item)) ? held.Item : null;
+        string? container = cursor.Stack is HeldStack held && (World.IsCrate(held.Item) || Barrel.Is(held.Item) || Lanterns.IsItem(held.Item) || held.Item == Explosives.Item) ? held.Item : null;
         var previous = heldPlacement;
         // Built only when it changes, as this runs every frame.
         if (plan is ThingKind kind) {
@@ -406,7 +415,7 @@ public sealed class PlayerControl {
         if (!cursor.Empty) { cursor.Release(); gathering = null; lifting = null; return; }
         if (Layer == Layer.Underground) return;
         var t = view.Pick(at);
-        if (t is { Kind: ThingKind.Lantern }) { gathering = null; lifting = null; panel.Select(t); return; }
+        if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge }) { gathering = null; lifting = null; panel.Select(t); return; }
         // With a bug net selected a right click on a firebug swings at it, as one on open ground swings toward the pointer.
         if (t is { Kind: ThingKind.Firebug } && Mode is ClickMode.Normal && hotbar.ActiveItem() is string net && world.ToolKind(net) == "net") {
             gathering = null; lifting = null;
@@ -521,6 +530,7 @@ public sealed class PlayerControl {
         void Put() {
             if (Barrel.Is(item)) world.PlaceBarrel(item, at, container.Rotation);
             else if (Lanterns.IsItem(item)) world.Lanterns.Place(item, at, container.Rotation);
+            else if (item == Explosives.Item) world.Explosives.Place(item, at);
             else world.PlaceCrate(item, at, container.Rotation);
         }
         if (placingHeld && cursor.Stack?.Item == item) world.FromHeldStack(Put);

@@ -7,6 +7,7 @@ namespace ChopChopMeow;
 /// <summary>The command line, read once: fetching it from the engine allocates a fresh array each time.</summary>
 public static class Launch {
     public static readonly string[] Args = OS.GetCmdlineUserArgs();
+    internal static readonly bool HeadlessUICheck = Has("--ui-test") && DisplayServer.GetName() == "headless";
     // Review fixtures, driven play and UI checks keep their own files so they never touch the player's saves or settings.
     // A server started by a window writes its saves where that window reads them.
     public static readonly string FilePrefix = Value("--file-prefix") ?? (Has("--drive") ? "playtest-" : Has("--performance-run") ? "performance-" : Has("--showcase") || Has("--render-intro") ? "review-" : Has("--ui-test") ? "ui-check-" : Has("--net-check") ? "net-check-" : Has("--server-check") ? "server-check-" : "");

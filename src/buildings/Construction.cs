@@ -15,7 +15,7 @@ public sealed class Construction(World world) {
     /// <summary>Ground the middle of a building or a yard, or a cabin's door, can go on: open, and <see cref="ShoreRoom"/> back from the lake's shore.</summary>
     /// <summary>For a player underground it is open cave floor on their level, where they could stand upright.</summary>
     internal bool DryOpen(Vector2 p) => world.Caves.Underground ? world.Caves.Open(p) : DryGround(p) && !world.Piers.Walkable(p);
-    private bool DryGround(Vector2 p) => world.CanStand(p) && !Terrain.Sea(p) && !Terrain.InLake(p, ShoreRoom);
+    private bool DryGround(Vector2 p) => world.CanStand(p) && !Terrain.Sea(p) && !Terrain.InLake(p, ShoreRoom) && !BadlandsTerrain.InWater(p);
     /// <summary>
     /// The spots each kind of building is worked from, relative to it as placed unturned, each with what refuses a placement that leaves it off dry, open ground:
     /// only walking reaches into the lake's shallows.
@@ -63,7 +63,7 @@ public sealed class Construction(World world) {
     /// Why a building, a container, or a hole cannot go here.
     /// </summary>
     public string? PlacementBlock(ThingKind kind, Vector2 p, string? item = null, float rotation = 0, PipeShape pipeShape = PipeShape.Straight) {
-        bool portable = kind is ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern;
+        bool portable = kind is ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern or ThingKind.ExplosiveCharge;
         bool digging = kind == ThingKind.Hole, sand = digging && Beach.IsSand(p);
         if (!portable && !digging && !world.Data.Buildings.ContainsKey(kind)) return "Unknown building.";
         if (!ValidRotation(kind, rotation)) return "That building cannot go up at this angle.";
@@ -81,7 +81,8 @@ public sealed class Construction(World world) {
                 return "Different liquids cannot share connected pipes.";
             return Unaffordable(kind);
         }
-        if (!below && WolfPatrols.NearDen(p, Den.Clearance)) return "Leave the wolf den's mouth clear.";
+        // A charge may go by a den's mouth: its blast brings the den down.
+        if (!below && kind != ThingKind.ExplosiveCharge && world.WolfPatrols.NearStandingDen(p, Den.Clearance)) return "Leave the wolf den's mouth clear.";
         if (kind == ThingKind.Mine) return world.Mines.Block(p);
         if (kind == ThingKind.Pier) return world.Piers.PlacementBlock(p);
         if (kind == ThingKind.GravelPath) return world.GravelPaths.Block(Terrain.TileAt(p));
@@ -95,7 +96,7 @@ public sealed class Construction(World world) {
         if (digging && !sand && world.Piers.CoversTile(p)) return "Leave the Pier deck and steps clear.";
         if (kind == ThingKind.Pump) {
             if (!Terrain.InLake(p)) return "Place the intake in the freshwater lake’s shallows.";
-        } else if (below ? !world.Caves.Fits(kind, p) : !(sand ? DryGround(p) || SandIsland.Dry(p) && world.CanStand(p) : DryOpen(p))) return below ? Caves.NoRoomBelow : "Choose dry, open ground.";
+        } else if (below ? !world.Caves.Fits(kind, p) : !(sand ? DryGround(p) || SandIsland.Dry(p) && world.CanStand(p) : DryOpen(p))) return !below ? "Choose dry, open ground." : kind == ThingKind.ExplosiveCharge ? Caves.NoFloorBelow : Caves.NoRoomBelow;
         if (kind == ThingKind.StrawBed && !StrawBed.Fits(world, p, rotation)) return "Choose dry, open ground for the whole bed.";
         if (digging && world.GravelPaths.Laid(Terrain.TileAt(p))) return "Choose ground clear of gravel.";
         foreach (var t in world.S.Things)
@@ -122,6 +123,7 @@ public sealed class Construction(World world) {
         return kind switch {
             ThingKind.Crate => "That crate is no longer in your backpack.",
             ThingKind.Lantern => "That lantern is no longer available.",
+            ThingKind.ExplosiveCharge => "That explosive charge is no longer in your backpack.",
             _ => "That barrel is no longer available."
         };
     }
@@ -260,6 +262,16 @@ public sealed class Construction(World world) {
         }
         RemoveBuilding(t);
         world.Say($"A growing tree crushed the {world.Lower(world.Data.Name(t.Kind))}.");
+    }
+
+    /// <summary>A blast destroys a building or a container with everything it holds, and a cart that is out from it. Nothing comes back.</summary>
+    internal void Blast(Thing t) {
+        if (t.Kind == ThingKind.Hut) world.Doorways.Evacuate(t);
+        world.Sleep.WakeIn(t, "Your sleeping place was blown up.");
+        foreach (var box in World.Boxes(t)) if (box != null) world.ReleaseIn(box);
+        world.S.Orders.RemoveAll(order => order.Signpost == t.Id);
+        world.S.Things.Remove(t);
+        if (t.Kind == ThingKind.Toolstation) world.ToolsChanged();
     }
 
     private void RemoveBuilding(Thing t) {

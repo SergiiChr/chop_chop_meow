@@ -47,7 +47,7 @@ public partial class Net : Node {
     private const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 52;
+    private const int Protocol = 53;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     private const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -479,7 +479,7 @@ public partial class Net : Node {
         int made = echoes;
         World.Run(p, new Command((Verb)verb, target, other, item, count, at, held, spares, rotation, (PipeShape)pipeShape));
         // Only moving items by hand sounds like them: not what placing things spends, or picking them up off the ground gives.
-        bool placing = (Verb)verb is Verb.Build or Verb.PlaceCrate or Verb.PickUp or Verb.PickUpCrate or Verb.PlaceBarrel or Verb.PickUpBarrel or Verb.PlaceLantern or Verb.PickUpLantern;
+        bool placing = (Verb)verb is Verb.Build or Verb.PlaceCrate or Verb.PickUp or Verb.PickUpCrate or Verb.PlaceBarrel or Verb.PickUpBarrel or Verb.PlaceLantern or Verb.PickUpLantern or Verb.PlaceCharge or Verb.PickUpCharge;
         if (!placing && echoes == made && MostMoved(before, p.Backpack) is string moved) RpcId(p.Id, MethodName.Hear, Sounds.ForItem(moved), p.Pos);
     }
 
@@ -492,7 +492,7 @@ public partial class Net : Node {
     /// A long way from the last report, after a stall on the line, is still where it stands: the glide jumps there.
     /// </summary>
     private bool Stand(PlayerState p, Vector2 at, int warp) {
-        if (warp != p.Warp || p.EagleStage != EagleStage.None || !at.IsFinite() || p.BoatId != 0 || p.PierShed != 0) return false;
+        if (warp != p.Warp || !at.IsFinite() || p.BoatId != 0 || p.PierShed != 0) return false;
         walks[p.Id] = (at, warp);
         return true;
     }
@@ -516,7 +516,7 @@ public partial class Net : Node {
         if (!Hosting) return;
         echoes++;
         // A first hit can finish its brief wince between snapshots.
-        if (sound is "wolf_hit" or "bucket_hit" or "eagle_scream" or "eagle_plop") Rpc(MethodName.HearReliably, sound, at);
+        if (sound is "wolf_hit" or "bucket_hit" or "explosion" or "rock_blast") Rpc(MethodName.HearReliably, sound, at);
         else Rpc(MethodName.Hear, sound, at);
     }
 
@@ -650,7 +650,7 @@ public partial class Net : Node {
         foreach (int id in biteTargets)
             if (World.PlayerById(id) is PlayerState target && target != me && goals.Remove(target, out var at))
                 Place(target, at);
-        if (!joining && me.EagleStage == EagleStage.None && me.Warp == own.Warp && me.BoatId == 0 && me.PierShed == 0) {
+        if (!joining && me.Warp == own.Warp && me.BoatId == 0 && me.PierShed == 0) {
             me.Pos = own.Pos;
             (me.CaveFloor, me.CaveYaw) = below;
         }
@@ -687,7 +687,6 @@ public partial class Net : Node {
             if (glide && goals.TryGetValue(old, out var goal)) Place(old, goal);
             if (!SetInPlace(old, key, json)) CopyExcept(old, WorldUpdates.Read<T>(json), apart);
             if (!glide || old == except) continue;
-            if (old is PlayerState { EagleStage: not EagleStage.None }) { goals.Remove(old); continue; }
             // At landing, use one snapshot for the wolf's place and the target's feet.
             if (old is Wolf wolf && (WolfSnap.Landed(wolf, attacking) || wolf.Recover > recovery
                 || wolf.Tugging && !tugging || wolf.Pinning && !pinning)) {

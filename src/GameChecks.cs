@@ -838,6 +838,7 @@ public partial class Game {
             await RunLakeUIChecks();
             await RunDiaryUIChecks();
             await RunLanternUIChecks();
+            await RunExplosiveUIChecks();
             await RunDebugChestUIChecks();
             await RunBuildingRemovalUIChecks();
             await RunGravelPathUIChecks();

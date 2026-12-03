@@ -62,6 +62,13 @@ public sealed class ActorRig {
     internal static readonly Vector3 EyePoint = new(0, .145f, .108f);
     /// <summary>The midpoint of the two eyes after the head and body have been posed.</summary>
     internal Vector3 EyePosition => head.GlobalTransform * EyePoint;
+
+    /// <summary>
+    /// The body's parts for tearing it apart, each ready to be moved on its own: the head, the trunk, and each arm and
+    /// leg above and below its middle joint.
+    /// A lower part comes before the part it hangs from, so taking them out in order leaves each whole.
+    /// </summary>
+    internal Node3D[] Sever() => [head, elbowL, elbowR, shoulderL, shoulderR, kneeL, kneeR, legL, legR, hips];
     /// <summary>The ordinary eyes and brows, which close-ups can replace without changing the rig.</summary>
     internal Node3D FaceMarks { get; }
     /// <summary>The player's backpack and its straps, which a film hides before the journey starts; null on other skins.</summary>

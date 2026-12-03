@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace ChopChopMeow;
 
-public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern }
+public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern, Expansion }
 
 public enum GoalStatus { Hidden, Active, Completed }
 
@@ -30,6 +30,7 @@ public sealed class Goals(World world) {
         new(GoalId.Mines, "Infinite power", "", [ThingKind.Mine.Id(), .. Cliff.Ores.Select(World.ResourceItem)]),
         new(GoalId.Diary, "A success story", "Find all the diary pages."),
         new(GoalId.Lantern, "A safe light", "You burn yourself with a torch in tight spaces. Make a lantern for a safe source of light.", Lanterns.Item),
+        new(GoalId.Expansion, "Expansion", "Use explosives to clear the path to the new area.", Explosives.Item),
     ];
     public static ReadOnlySpan<Goal> Entries => entries;
 
@@ -43,6 +44,7 @@ public sealed class Goals(World world) {
             GoalId.Mines => Status(GoalId.SteelParts) == GoalStatus.Completed,
             GoalId.Diary => Diary.Started(world.Me),
             GoalId.Lantern => world.Me.CaveBurns > 0,
+            GoalId.Expansion => world.HadItself(Saltpeter.Item) || world.HadItself(Explosives.Item) || world.Pass.Open,
             _ => true,
         };
         if (!unlocked) return GoalStatus.Hidden;
@@ -60,6 +62,7 @@ public sealed class Goals(World world) {
             GoalId.Mines => MinesComplete,
             GoalId.Diary => Diary.FoundDays(world.Me) == DiaryDay.All.Length,
             GoalId.Lantern => world.Reached(Lanterns.Item),
+            GoalId.Expansion => world.Pass.Open,
             _ => throw new ArgumentOutOfRangeException(nameof(id)),
         };
         return completed ? GoalStatus.Completed : GoalStatus.Active;

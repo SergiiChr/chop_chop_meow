@@ -56,11 +56,15 @@ public sealed class PlayerState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool TorchStowed { get; set; }
     /// <summary>Seconds left striking flint and steel before the torch catches.</summary>
     public float TorchKindling { get; set; }
-    /// <summary>What the eagle is doing to this player, including their wait while it carries someone else.</summary>
-    public EagleStage EagleStage { get; set; }
-    /// <summary>Seconds spent in this part of the encounter.</summary>
-    public float EagleTime { get; set; }
+    /// <summary>Seconds left striking flint and steel at a charge's fuse before it catches.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float FuseKindling { get; set; }
+    /// <summary>The charge whose fuse this player is striking a light at.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int FuseCharge { get; set; }
     public float RespawnIn { get; set; }
+    /// <summary>Whether this player stands at the pass's rock and has been told what it takes.</summary>
+    internal bool PassNotice;
+    /// <summary>A blast tore this player apart, so on waking they are not told of a box of belongings to recover.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Blown { get; set; }
     /// <summary>A wolf has pinned the player; it stays set through the following death until respawn.</summary>
     public bool Mauled { get; set; }
     /// <summary>Id of the cabin the player is inside, or zero; inside, wolves back off and the player is hidden.</summary>
