@@ -85,23 +85,32 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
 
     /// <summary>A recipe card: the product with what a batch makes on a pill, its name, and under it its inputs or the tool it lacks; the queued count sits at the top right.</summary>
     private ItemSlot Card(string id) {
+        const int MinHeight = 64, Inset = 8;
         var r = world.Data.Recipes[id];
         var (cell, _) = ItemSlot.Create($"craft_{id}");
         kit.LinkRecipeMap(cell, () => r.Output);
-        cell.CustomMinimumSize = new Vector2(0, 64); cell.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        cell.CustomMinimumSize = new Vector2(0, MinHeight); cell.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var padding = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
+        padding.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        padding.AddThemeConstantOverride("margin_left", Inset); padding.AddThemeConstantOverride("margin_right", Inset);
+        padding.AddThemeConstantOverride("margin_top", Inset); padding.AddThemeConstantOverride("margin_bottom", Inset);
+        cell.AddChild(padding);
+        // The button does not take its children's size on its own, so leave room for every line they wrap onto.
+        padding.MinimumSizeChanged += () => cell.CustomMinimumSize = new Vector2(0, Math.Max(MinHeight, padding.GetCombinedMinimumSize().Y));
         var face = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        face.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.Minsize, 8); face.AddThemeConstantOverride("separation", 8); cell.AddChild(face);
+        face.AddThemeConstantOverride("separation", 8); padding.AddChild(face);
         var product = Style.Icon(Icons.Of(r.Output), 42); product.Name = "product"; product.SizeFlagsVertical = SizeFlags.ShrinkCenter; face.AddChild(product);
         if (r.Amount > 1) product.AddChild(Style.Corner(Style.Pill($"×{r.Amount}", Style.BeigePill, Style.Ink, 11), 1, 1, 5));
-        var text = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
+        var text = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         text.AddThemeConstantOverride("separation", 1); face.AddChild(text);
-        var name = Style.Text(r.Byproduct == null ? world.Data.Name(r.Output) : r.Name, 13, Style.Ink, wrap: true); name.MaxLinesVisible = 2; text.AddChild(name);
+        var name = Style.Text(r.Byproduct == null ? world.Data.Name(r.Output) : r.Name, 13, Style.Ink, wrap: true);
+        name.Name = "recipe_name"; text.AddChild(name);
         var inputs = new HBoxContainer { Name = "inputs", MouseFilter = MouseFilterEnum.Ignore }; inputs.AddThemeConstantOverride("separation", 3); text.AddChild(inputs);
         if (r.Byproduct is { } extra) {
             var byproduct = Style.Icon(Icons.Of(extra.Item), 28);
             byproduct.Name = "byproduct";
             byproduct.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            byproduct.AddChild(Style.Corner(Style.Pill($"×{extra.Count}", Style.BeigePill, Style.Ink, 10), 1, 1, 4));
+            byproduct.AddChild(Style.Corner(Style.Pill($"×{extra.Count}", Style.BeigePill, Style.Ink, 10), 1, 1, 2));
             face.AddChild(byproduct);
         }
         foreach (var (item, amount) in r.Inputs) {
@@ -113,7 +122,7 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         }
         string? fixedTool = station == null ? null : world.Data.FixedTool(station.Kind, r.Tool);
         string noTool = r.Tool == "" ? "" : fixedTool != null ? $"No slotted {world.Lower(world.Data.Name(fixedTool))}" : $"No {world.Data.ToolName(r)}";
-        // A recipe with words of its own for a tool too hard for it has them in smaller letters, so their two lines fit the card under its name.
+        // A recipe with words of its own for a tool too hard for it has them in smaller letters under its name.
         var lacks = Style.Text(noTool, r.TooHard == "" ? 12 : 10, Style.Brick, wrap: true); lacks.Name = "lacks"; lacks.Visible = false; text.AddChild(lacks);
         // One look for the tool a refresh: the card names a missing tool in place of its inputs, and its picture fades while the recipe cannot be made from the backpack now.
         // With a tool there that is too hard for the recipe, the card says the recipe's own words for it.

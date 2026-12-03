@@ -32,6 +32,7 @@ public partial class Game {
         await TestClean(CheckStationSlotsShakeWhenTheBackpackHasNoRoomForThem);
         await TestClean(CheckUnmarkedStationStaysOnItsRecipe);
         await TestClean(CheckRefusedDoubleClickKeepsTheWorkerMark);
+        await RunRecipeCardUIChecks();
         await RunRecipeReadyChecks();
         await TestClean(CheckRecipeGroupsCloseAndOpenOnAClick);
         await TestClean(CheckBenchShowsItsToolsBesideThePageAndWhereARecipesToolIs);

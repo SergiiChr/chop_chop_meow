@@ -379,6 +379,7 @@ Checks and review tools:
 | `tests/NetScene.cs` | `NetScene`, one feature's scene in the network session: what the host puts down, the host's half and the guest's |
 | `src/GameChecks.cs` | Input/UI checks through real input events for the features that have no folder yet, and the runner of them all, `Game.RunUIChecks` (`UI-TEST PASS`) |
 | `tests/crafting/RecipeReadyUIChecks.cs` | Every station recipe brought to the point where its next tick starts the batch, by double-click and by hand, and refused short of it with a shake and a message |
+| `tests/crafting/RecipeCardUIChecks.cs`, `tests/crafting/RecipeCardUISteps.cs` | The text and icons on each hand and station recipe card fitting inside its rim, with and without its tool |
 | `src/NetChecks.cs` | The host and guest network session (`NET-HOST PASS`, `NET-GUEST PASS`): joining, leaving and reconnecting, with each feature's `NetScene` played in between (`Game.NetScenes`) |
 | `src/ServerChecks.cs` | One window playing on the real server process (`SERVER-TEST PASS`) |
 | `src/InputSteps.cs`, `src/PanelSteps.cs`, `src/SessionSteps.cs` | Steps several features' UI and network checks share, and `Game.TestClean`, which fails a UI check that leaves a mess |
@@ -1470,6 +1471,7 @@ The board lists recipe cards under a heading per `RecipeGroup`; `PageMemory.Clos
 Its list scrolls by itself: the board hands it to `SidePanel.ShowPageRows`, and `SidePanel.Fit` gives it the room the rest of the page leaves.
 The panel keeps the list's place while the page draws again, so a click on a recipe leaves the list where it was scrolled to.
 A card names the tool its recipe lacks when `World.ToolInUse` finds none slotted or carried, and `RecipePopup` says where the tool is.
+Each row grows to fit its tallest card, including a wrapped name or message, with the text and icons centered vertically.
 A station's tool slots are drawn in the Tools window, which follows the panel (`StationPanel.ToolSlots`).
 `ToolsWindow` stands level with the page under the panel's title and opens rolled up: a roll of the blue board with an
 arrow and "Tools" written up its side.
@@ -1610,7 +1612,7 @@ Esc exits.
 ### Gravel paths
 
 Crush rocks (`gravel`, a steel hammer at the bench) makes 10 gravel from 1 stone.
-Cut stone bricks (`stone_brick`, a steel chisel at the bench) makes 2 stone bricks and 1 gravel from 1 stone.
+The Stone bricks recipe (`stone_brick`, a steel chisel at the bench) makes 2 stone bricks and 1 gravel from 1 stone.
 The recipe map hangs each item under the first ingredient of its main recipe, and its details show any extra product or
 other recipe that makes it. The chisel cuts successively dressed faces on a bench blank as the batch advances.
 The last face leaves the shape used for a finished brick, and the mark the chisel aims for belongs to the visible face.

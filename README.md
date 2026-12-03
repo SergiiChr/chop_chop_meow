@@ -75,7 +75,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
-| `--showcase --brickwork` | Cut stone bricks beside a brick pile. Add `--panel` for both bench output slots or `--brickwork-worker` for a worker cutting. |
+| `--showcase --brickwork` | Make stone bricks beside a brick pile. Add `--panel` for both bench output slots or `--brickwork-worker` for a worker cutting. |
 | `--showcase --pier open` | Show the finished Pier with three boats. Use `dock` to start beside one boat, `marked`, `delivering` or `supplied` for Pier construction, `keel`, `planking` or `launch` to watch the hull take shape, and `row`, `reverse`, `turn` or `passenger` to see the crew afloat. Add `--pier-low-tide` to expose the footings. |
 | `--showcase --surface-crossing 0.67` | Cross a ledge of the given height in metres. Use a negative height to go down, `--surface-angle 30` to cross it diagonally, `--surface-stop` to let go on commitment, or `--surface-manual` to control the walker. Add `--surface-wolf` for a wolf at dusk hunting the player on the far side. Set its distance from the ledge in metres with `--surface-wolf-start`. |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |
@@ -354,6 +354,7 @@ Every station and the crafting menu share one layout: recipe cards under a headi
 A click on a heading closes its group and another opens it; the list scrolls once it outgrows the page.
 A card shows the product, its name and what a batch takes, each count in brick while your backpack is short.
 A recipe whose tool is nowhere to hand names it instead, such as "No steel chisel".
+A row of cards grows when a name or tool message wraps, keeping the text and icons inside the card.
 A card shows how many batches of it wait at its top right corner.
 The crafting menu also shows its queue under the work in progress, one queue slot per recipe in the order first queued, however many batches of it wait.
 
@@ -800,7 +801,7 @@ Some recipes need a better tool:
 
 - Tin cans (1 tin sheet → 2) need a steel hammer.
 - Crush rocks (1 stone → 10 gravel) needs a steel hammer and is made only at the bench.
-- Cut stone bricks (1 stone → 2 stone bricks and 1 gravel) needs a steel chisel and is made only at the bench.
+- The Stone bricks recipe (1 stone → 2 stone bricks and 1 gravel) needs a steel chisel and is made only at the bench.
   The stone starts rough on the bench, loses its corners and takes the shape of a brick.
   The two goods have their own slots. A finished batch waits until both fit.
 - A mortar and pestle (3 stone, by hand or at the bench) needs a steel chisel.
