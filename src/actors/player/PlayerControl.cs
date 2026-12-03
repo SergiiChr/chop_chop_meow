@@ -521,7 +521,8 @@ public sealed class PlayerControl {
     /// The backpack still holds what a placement just sent will cost, and the mine's panel opens when the server names it.
     /// </summary>
     private void Place(Vector2 screen) {
-        if (!view.TryGroundPoint(screen, out var ground, Mode.Placing == ThingKind.SteelPiping ? PipeGround.FloorY : null, raisedSand: Mode.Placing == ThingKind.GravelPath)) return;
+        if (!view.TryGroundPoint(screen, out var ground, Mode.Placing == ThingKind.SteelPiping ? PipeGround.FloorY : null, raisedSand: Mode.Placing == ThingKind.GravelPath,
+                tunnelPlan: Mode.Placing == ThingKind.Tunnel)) return;
         var at = ground.Round();
         if (Mode is ClickMode.Container { BackpackSlot: >= 0 } selected && ContainerCount(selected) == 0) {
             Mode = new ClickMode.Normal();

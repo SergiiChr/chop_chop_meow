@@ -10,6 +10,7 @@ uniform vec2 camera_side;
 instance uniform vec2 span = vec2(-1000.0, 1000.0);
 instance uniform vec2 build_height = vec2(-1000.0, 1000.0);
 instance uniform bool interior = false;
+instance uniform bool cuttable = false;
 instance uniform float interior_light = 0.0;
 varying vec3 point;
 varying vec3 normal;
@@ -25,13 +26,13 @@ void fragment() {
     if (along < span.x || along > span.y || point.y < build_height.x || point.y > build_height.y) discard;
     // Above the walker's head, and on the camera's side, leave the wall open to the overhead camera.
     // Leave the stone nearest the other wall, including its upper arch, as a rim round the floor.
-    if (!IN_SHADOW_PASS && cutaway && interior) {
+    if (!IN_SHADOW_PASS && cutaway && cuttable) {
         vec2 side = vec2(-axis.w, axis.z);
         float camera_across = dot(camera_side, side);
         float across = dot(offset, side);
         float distance_from_viewer = abs(dot(point.xz - viewer, axis.zw));
         if (distance_from_viewer < 17.0 &&
-            (point.y > 2.13 || (point.y > 0.42 && across * sign(camera_across) > 0.36))) discard;
+            (point.y > 1.27 || (point.y > 0.27 && across * sign(camera_across) > 0.32))) discard;
     }
     vec3 blend = pow(abs(normalize(normal)), vec3(4.0));
     blend /= max(dot(blend, vec3(1.0)), 0.001);

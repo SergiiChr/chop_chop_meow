@@ -105,6 +105,8 @@ public partial class WorldView : Node3D {
     private Node3D people = null!;
     /// <summary>The placement preview, which shows over the cave floor as it does over the valley's ground.</summary>
     private Node3D marks = null!;
+    private MeshInstance3D tunnelOutline = null!;
+    private Vector3[] tunnelOutlineTrace = null!;
     private CaveView caves = null!;
     private readonly CaveDenView denView = new();
     /// <summary>What a player in a crawl sees of the den's wolf on them, in a window of the interface.</summary>
@@ -179,6 +181,8 @@ public partial class WorldView : Node3D {
     private readonly Font font = ThemeDB.FallbackFont;
     private static readonly StandardMaterial3D GhostValid = PlacementTint(new Color(.55f, .95f, .45f, .45f));
     private static readonly StandardMaterial3D GhostBlocked = PlacementTint(new Color(1, .35f, .3f, .5f));
+    private static readonly StandardMaterial3D TunnelOutlineValid = PlacementTint(new Color(.55f, .95f, .45f, .9f));
+    private static readonly StandardMaterial3D TunnelOutlineBlocked = PlacementTint(new Color(1, .35f, .3f, .84f));
     private static readonly StandardMaterial3D NightGlass = Mat("ffd58a", .3f, 0, 1.6f);
     private static readonly StandardMaterial3D Sparks = Flat(new Color("ffd27a"));
     private static readonly StandardMaterial3D GatherDust = Flat(new Color(.8f, .78f, .7f, .45f));
@@ -350,6 +354,12 @@ public partial class WorldView : Node3D {
         WorldModels.Warm(warmStage); PileShape.Stage(warmStage, World.Data); LakeDressing.Warm(warmStage);
         scene.AddChild(warmStage);
         BuildGhosts();
+        tunnelOutline = Add(marks, TunnelShape.PlacementOutline(out tunnelOutlineTrace), TunnelOutlineValid, Vector3.Zero);
+        tunnelOutline.Name = "TunnelPlacementOutline";
+        tunnelOutline.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        tunnelOutline.Visible = false;
+        Add(warmStage, new PlaneMesh { Size = Vector2.One * .2f }, TunnelOutlineValid, Vector3.Zero);
+        Add(warmStage, new PlaneMesh { Size = Vector2.One * .2f }, TunnelOutlineBlocked, Vector3.Zero);
         for (int i = 0; i < World.Carts; i++) idleCarts.Push(NewCart());
         playerShirt = Shirts[0];
         playerRig = MakePlayerRig(playerShirt, true);
@@ -553,11 +563,24 @@ public partial class WorldView : Node3D {
     /// unless a height is given.
     /// Aiming up still gives tools a direction to swing, but no ground to click.
     /// </summary>
-    public bool TryGroundPoint(Vector2 screen, out Vector2 at, float? height = null, bool raisedSand = false) {
+    public bool TryGroundPoint(Vector2 screen, out Vector2 at, float? height = null, bool raisedSand = false, bool tunnelPlan = false) {
         SyncCamera();
+        if (tunnelPlan && PointsAtTunnelOutline(screen)) { at = TunnelProject.Marker; return true; }
         var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
         if (raisedSand && sandIsland.Visible && SandIslandView.RaySurface(origin, direction, out at)) return true;
         return GroundPoint(origin, direction, height ?? (belowShown ? World.Caves.Floor : 0), out at);
+    }
+
+    private bool PointsAtTunnelOutline(Vector2 screen) {
+        if (!tunnelOutline.Visible) return false;
+        const float cursorReach = 8;
+        for (int i = 1; i < tunnelOutlineTrace.Length; i++) {
+            var from = tunnelOutlineTrace[i - 1]; var to = tunnelOutlineTrace[i];
+            if (camera.IsPositionBehind(from) || camera.IsPositionBehind(to)) continue;
+            var start = camera.UnprojectPosition(from); var end = camera.UnprojectPosition(to);
+            if (Geometry2D.GetClosestPointToSegment(screen, start, end).DistanceSquaredTo(screen) <= cursorReach * cursorReach) return true;
+        }
+        return false;
     }
 
     private bool GroundPoint(Vector3 origin, Vector3 direction, float height, out Vector2 at) {
@@ -2510,18 +2533,25 @@ public partial class WorldView : Node3D {
 
     private void UpdateMarkers() {
         if (EnvironmentReview || HideMarkers) {
-            playerRing.Visible = placeTile.Visible = false;
+            playerRing.Visible = placeTile.Visible = tunnelOutline.Visible = false;
             return;
         }
         playerRing.Visible = !World.Dead && Layer == Layer.Surface && !FirstPerson && !belowShown && World.Me.BoatId == 0 && World.Me.PierShed == 0;
         playerRing.Position = To3(World.Player + player.Surface.Offset, (player.Surface.Ready ? player.Surface.Height : World.WalkingHeight(World.Player)) + .015f);
+        bool showTunnel = Placing == ThingKind.Tunnel && Layer == Layer.Surface && !belowShown && World.Tunnel.Stage == TunnelStage.Unmarked;
+        if (tunnelOutline.Visible != showTunnel) tunnelOutline.Visible = showTunnel;
+        if (showTunnel) {
+            var tint = World.Construction.PlacementBlock(ThingKind.Tunnel, TunnelProject.Marker) == null
+                ? TunnelOutlineValid : TunnelOutlineBlocked;
+            if (tunnelOutline.MaterialOverride != tint) tunnelOutline.MaterialOverride = tint;
+        }
         float floor = belowShown ? World.Caves.Floor : 0;
         removalMark.Update(World, Removal);
         var ground = DiggingAt.GetValueOrDefault();
         var kind = Placing.GetValueOrDefault();
         bool digging = kind == ThingKind.Hole;
         bool canPoint = Placing != null && Layer == Layer.Surface
-            && (DiggingAt.HasValue || TryGroundPoint(Mouse, out ground, raisedSand: digging || kind == ThingKind.GravelPath));
+            && (DiggingAt.HasValue || TryGroundPoint(Mouse, out ground, raisedSand: digging || kind == ThingKind.GravelPath, tunnelPlan: kind == ThingKind.Tunnel));
         var at = canPoint ? World.Construction.Snap(kind, ground.Round()) : Vector2.Zero;
         bool sand = canPoint && digging && Beach.IsSand(at);
         placeTile.Visible = canPoint && (!digging || sand);
@@ -2665,12 +2695,13 @@ public partial class WorldView : Node3D {
     private void SyncRegion(float dt) {
         var project = World.Tunnel;
         bool inTunnel = !belowShown && TunnelView.Inside(World);
-        bool tunnelCut = inTunnel && !FirstPerson;
+        var tunnelCut = inTunnel && !FirstPerson ? TunnelView.CutSpan(World) : Vector2.Zero;
         var cameraBack = camera.GlobalBasis.Z;
         tunnelView.Update(World, World.Player, cameraBack, tunnelCut, belowShown);
-        terrainView.TunnelOpening(project.HalfWidthAt(TunnelTerrain.ValleyEnd), tunnelCut, World.Player);
+        terrainView.TunnelOpening(project.HalfWidthAt(TunnelTerrain.ValleyEnd), tunnelCut);
         bool farOpen = project.OpenLength >= TunnelTerrain.Length;
-        badlands.TunnelOpening(farOpen ? (project.ClearingProgress >= 1 ? TunnelTerrain.WideHalfWidth : TunnelTerrain.NarrowHalfWidth) : 0);
+        badlands.TunnelOpening(farOpen ? (project.ClearingProgress >= 1 ? TunnelTerrain.WideHalfWidth : TunnelTerrain.NarrowHalfWidth) : 0,
+            tunnelCut == Vector2.Zero ? Vector2.Zero : tunnelCut - Vector2.One * TunnelTerrain.Length);
         bool steppe = !belowShown && (inTunnel ? TunnelTerrain.Along(World.Player) > TunnelTerrain.Length * .5f : BadlandsTerrain.Contains(World.Player));
         if (steppe != badlandsShown) {
             badlandsShown = steppe;

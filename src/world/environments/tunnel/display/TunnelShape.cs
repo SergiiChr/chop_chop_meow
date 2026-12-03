@@ -221,7 +221,10 @@ internal static class TunnelShape {
         const int pieces = 38;
         var tint = new Color("45433f");
         for (int i = 0; i < pieces; i++) {
-            float from = TunnelTerrain.Length * i / pieces, to = TunnelTerrain.Length * (i + 1f) / pieces;
+            float from = Mathf.Lerp(-1.2f, TunnelTerrain.Length + 1.4f, i / (float)pieces);
+            float to = Mathf.Lerp(-1.2f, TunnelTerrain.Length + 1.4f, (i + 1f) / pieces);
+            Quad(mesh, At(-1, -.08f, from), At(1, -.08f, from), At(1, -.08f, to), At(-1, -.08f, to),
+                Tint(tint, i * 61));
             for (int side = -1; side <= 1; side += 2) {
                 var a = At(side * .92f, -.12f, from); var b = At(side * 5.4f, -.76f, from);
                 var c = At(side * 5.4f, -.76f, to); var d = At(side * .92f, -.12f, to);
@@ -260,6 +263,37 @@ internal static class TunnelShape {
             }
         }
         return mesh.Commit();
+    }
+
+    /// <summary>The outline of the utility entrance traced onto the existing cliff before the plan is placed.</summary>
+    internal static Mesh PlacementOutline(out Vector3[] trace) {
+        using var mesh = Begin();
+        const int pieces = 22;
+        const float halfStroke = .051f;
+        var points = new Vector2[pieces + 3];
+        points[0] = new Vector2(-TunnelTerrain.NarrowHalfWidth, .11f);
+        for (int i = 0; i <= pieces; i++)
+            points[i + 1] = Arch(i / (float)pieces, TunnelTerrain.NarrowHalfWidth, NarrowSpring, TunnelTerrain.NarrowCeiling);
+        points[^1] = new Vector2(TunnelTerrain.NarrowHalfWidth, .11f);
+        trace = new Vector3[points.Length];
+        for (int i = 0; i < points.Length; i++) trace[i] = AgainstCliff(points[i]);
+        for (int i = 1; i < points.Length; i++) {
+            Vector2 before = points[i - 1], next = points[i];
+            var n = (next - before).Orthogonal().Normalized() * halfStroke;
+            Quad(mesh, AgainstCliff(before - n), AgainstCliff(next - n), AgainstCliff(next + n), AgainstCliff(before + n), Colors.White);
+            Quad(mesh, AgainstCliff(next + n), AgainstCliff(next - n), AgainstCliff(before - n), AgainstCliff(before + n), Colors.White);
+        }
+        return mesh.Commit();
+
+        static Vector3 AgainstCliff(Vector2 point) {
+            float outside = -2.6f, inside = 5.8f;
+            for (int i = 0; i < 12; i++) {
+                float middle = (outside + inside) * .5f;
+                if (MountainShape.Surface(TunnelTerrain.At(middle, point.X)) >= point.Y) inside = middle;
+                else outside = middle;
+            }
+            return At(point.X, point.Y, outside - .04f);
+        }
     }
 
     /// <summary>The single fuse leaves the apron and follows the right wall past all of the charges.</summary>

@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 /// <summary>Shows the rock as it opens, the rubble left at its sides, and masonry laid in from the valley end.</summary>
 internal sealed partial class TunnelView : Node3D {
     private static readonly StringName Span = "span", BuildHeight = "build_height", Interior = "interior", InteriorLight = "interior_light",
-        Cutaway = "cutaway", Viewer = "viewer", CameraSide = "camera_side";
+        Cutaway = "cutaway", Viewer = "viewer", CameraSide = "camera_side", Cuttable = "cuttable";
     private static readonly Lazy<ShaderMaterial> Stone = new(Material);
     private const int Sections = 24, RocksPerSection = 9, MouthCourses = 13;
     private const float MouthWork = 2.2f;
@@ -32,13 +32,13 @@ internal sealed partial class TunnelView : Node3D {
             rubble[i] = Rubble(from, to, i);
         }
         for (int i = 0; i < valley.Length; i++) {
-            valley[i] = Add(TunnelShape.Portal(0, true, i != 0, i == 2));
-            badlands[i] = Add(TunnelShape.Portal(TunnelTerrain.Length, false, i != 0, i == 2));
+            valley[i] = Add(TunnelShape.Portal(0, true, i != 0, i == 2), cuttable: true);
+            badlands[i] = Add(TunnelShape.Portal(TunnelTerrain.Length, false, i != 0, i == 2), cuttable: true);
         }
         cutRock = Add(TunnelShape.CutRock());
         valleyApron = Add(TunnelShape.Apron(0, -3.1f));
         badlandsApron = Add(TunnelShape.Apron(TunnelTerrain.Length, 3.1f));
-        face = Add(TunnelShape.Face());
+        face = Add(TunnelShape.Face(), cuttable: true);
         face.Basis = new Basis(WorldView.To3(TunnelTerrain.Side), Vector3.Up, WorldView.To3(TunnelTerrain.Inward));
     }
 
@@ -48,14 +48,24 @@ internal sealed partial class TunnelView : Node3D {
         stage.AddChild(node);
     }
 
-    internal static bool Inside(World world) => !world.Caves.Underground && world.Tunnel.Stands(world.Player)
-        && TunnelTerrain.Along(world.Player) > 1.9f && TunnelTerrain.Along(world.Player) < TunnelTerrain.Length - 1.5f;
+    internal static bool Inside(World world) {
+        if (world.Caves.Underground || !world.Tunnel.Stands(world.Player)) return false;
+        float along = TunnelTerrain.Along(world.Player);
+        return along > 0 && along < TunnelTerrain.Length;
+    }
 
-    internal void Update(World world, Vector2 viewAt, Vector3 cameraBack, bool cutaway, bool below) {
+    /// <summary>The overhead opening ends just behind the work face, never down the unexcavated tunnel.</summary>
+    internal static Vector2 CutSpan(World world) {
+        float along = TunnelTerrain.Along(world.Player);
+        return new Vector2(Math.Max(-.48f, along - 17), Math.Min(world.Tunnel.OpenLength + .74f, along + 17));
+    }
+
+    internal void Update(World world, Vector2 viewAt, Vector3 cameraBack, Vector2 cutSpan, bool below) {
         var project = world.Tunnel;
         bool active = !below && project.Stage != TunnelStage.Unmarked;
         if (Visible != active) Visible = active;
         if (!active) return;
+        bool cutaway = cutSpan != Vector2.Zero;
         if (cutaway != lastCutaway) {
             Stone.Value.SetShaderParameter(Cutaway, cutaway);
             cutRock.Visible = cutaway;
@@ -63,6 +73,8 @@ internal sealed partial class TunnelView : Node3D {
         }
         if (cutaway) {
             Stone.Value.SetShaderParameter(Viewer, viewAt);
+            // The rock's skirt is below the floor the cut projects onto, so it needs overlap beneath both ends.
+            cutRock.SetInstanceShaderParameter(Span, cutSpan + new Vector2(-.65f, .65f));
             Stone.Value.SetShaderParameter(CameraSide, new Vector2(cameraBack.X, cameraBack.Z));
         }
 
@@ -118,7 +130,7 @@ internal sealed partial class TunnelView : Node3D {
 
     private static float Boundary(int index) => TunnelTerrain.Length * index / Sections;
 
-    private MeshInstance3D Add(Mesh mesh, bool inside = false) {
+    private MeshInstance3D Add(Mesh mesh, bool inside = false, bool cuttable = false) {
         var node = new MeshInstance3D {
             Mesh = mesh,
             MaterialOverride = Stone.Value,
@@ -126,6 +138,7 @@ internal sealed partial class TunnelView : Node3D {
             CastShadow = inside ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On
         };
         node.SetInstanceShaderParameter(Interior, inside);
+        node.SetInstanceShaderParameter(Cuttable, inside || cuttable);
         node.SetInstanceShaderParameter(InteriorLight, inside ? .10f : .035f);
         AddChild(node);
         return node;

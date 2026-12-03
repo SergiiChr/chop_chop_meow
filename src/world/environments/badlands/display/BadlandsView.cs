@@ -58,10 +58,15 @@ internal sealed partial class BadlandsView : Node3D {
 
     private bool clearing;
     private MeshInstance3D farCaveMouth = null!, nearTunnelRock = null!, farTunnelRock = null!;
-    private static readonly StringName TunnelWidth = "tunnel_width", TunnelAxis = "tunnel_axis";
+    private static readonly StringName TunnelWidth = "tunnel_width", TunnelAxis = "tunnel_axis", TunnelCutSpan = "tunnel_cut_span";
     private float tunnelWidth;
+    private Vector2 tunnelCutSpan;
 
-    internal void TunnelOpening(float width) {
+    internal void TunnelOpening(float width, Vector2 cutSpan) {
+        if (cutSpan != tunnelCutSpan) {
+            GroundMaterial.SetShaderParameter(TunnelCutSpan, cutSpan);
+            tunnelCutSpan = cutSpan;
+        }
         if (width == tunnelWidth) return;
         tunnelWidth = width;
         farCaveMouth.Visible = nearTunnelRock.Visible = farTunnelRock.Visible = width == 0;
