@@ -43,10 +43,12 @@ public static class SaltpeterChecks {
         Drop(world, "steel_pick");
         world.Gather(deposit, data.GatherSeconds);
         Require(world.Backpack[Saltpeter.Item] == 0 && deposit.Remaining == held, "saltpeter must stay in its deposit when the player has no pickaxe");
+        Require(world.Goals.Status(GoalId.Expansion) == GoalStatus.Hidden, "the Expansion goal should stay hidden until a player has saltpeter");
         Give(world, "steel_pick");
         world.Gather(deposit, data.GatherSeconds);
         int mined = world.Backpack[Saltpeter.Item];
         Require(mined > 0 && deposit.Remaining == held - mined, "a player with a pickaxe should mine saltpeter out of the deposit");
+        Require(world.Goals.Status(GoalId.Expansion) == GoalStatus.Active, "the first saltpeter should bring up the Expansion goal");
     }
 
     private static void CheckADepositIsDrawnSmallerTheLessItHolds(GameData data) {

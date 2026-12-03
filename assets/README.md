@@ -302,6 +302,14 @@ How they are framed:
 - `fresh_water.svg` and `berry_jam.svg`, the loose liquids stations hold.
   Fresh water is a blue droplet like the thirst icon, and Berry jam is a rounder drop with a berry mark.
 
+`ui/` also holds two pictures drawn by an image generator from the explosive charge's icon, for the fuse in a charge's panel:
+
+- `fuse_cord.png`, a straight length of twisted nettle rope, which `src/explosives/display/FuseGauge.cs` draws pale where
+  the fuse is still to burn and darkened where it has burned.
+- `fuse_spark.png`, the spark at the place the fuse burns.
+
+Both were cut out of a plain background with ImageMagick. Playing does not generate anything.
+
 ## Fonts
 
 `fonts/` holds the interface typefaces under the SIL Open Font License, with licence texts beside them.

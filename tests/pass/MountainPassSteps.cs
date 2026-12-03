@@ -36,5 +36,6 @@ internal static class MountainPassSteps {
             ExplosiveSteps.SetOff(world, ExplosiveSteps.PutDownCharge(world, Face(section)), PassTerrain.ValleyEnd + new Vector2(0, 8));
         }
         Checks.Require(world.Pass.Open, $"{MountainPass.Sections} charges, one at each rock, should open the pass");
+        Checks.Require(world.Goals.Status(GoalId.Expansion) == GoalStatus.Completed, "a pass that can be walked through should complete the Expansion goal");
     }
 }

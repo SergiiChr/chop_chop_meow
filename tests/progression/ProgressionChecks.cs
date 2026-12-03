@@ -92,9 +92,9 @@ public static class ProgressionChecks {
         world.Tick(.01f, true);
         Require(world.Goals.Status(GoalId.Lantern) == GoalStatus.Hidden,
             "the cave lantern goal should stay hidden in surface progression");
-        // Diary finds can need a detour, and the lantern goal only appears after a cave burn.
+        // Diary finds can need a detour, the lantern goal only appears after a cave burn and the expansion goal with the first saltpeter.
         foreach (var goal in Goals.Entries)
-            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern))
+            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern or GoalId.Expansion))
                 Require(world.Goals.Status(goal.Id) == GoalStatus.Completed, $"progression to first automation should complete {goal.Title}");
         GD.Print($"Progression simulation elapsed: {world.Time - startTime:0} seconds.");
     }

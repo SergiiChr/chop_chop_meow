@@ -132,7 +132,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     /// <summary>
     /// A charge with a burning fuse at a camp, by a campfire with a worker on every seat, at the pass's next standing
     /// rock, or at the mouth of the den <c>--den</c> numbers, for looking at the blast.
-    /// <c>--fuse</c> sets the seconds left, <c>--blast-near</c> stands the player in reach, <c>--pass-cleared</c> brings
+    /// <c>--fuse</c> sets the seconds left, <c>--strike</c> has the player light it with flint and steel, <c>--panel</c>
+    /// opens the charge's panel, <c>--blast-near</c> stands the player in reach, <c>--pass-cleared</c> brings
     /// down the first rocks beforehand and <c>--pass-from badlands</c> approaches from the far side.
     /// </summary>
     private void BlastReview(string scene) {
@@ -192,12 +193,19 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             view.CameraOn = at;
         }
         world.Player = stand;
-        world.Add(ThingKind.ExplosiveCharge, at).Fuse = Launch.Number("--fuse", 3);
+        var charge = world.Add(ThingKind.ExplosiveCharge, at);
+        charge.Fuse = Launch.Number("--fuse", 3);
+        if (Launch.Has("--strike")) {
+            // The player squats right by an unlit charge and strikes flint and steel at its fuse a second in.
+            charge.Fuse = 0;
+            world.Player = at + new Vector2(-.7f, .7f);
+            view.GetTree().CreateTimer(1).Timeout += () => world.Explosives.Light(charge);
+        }
         view.Zoom = Launch.Number("--zoom", view.Zoom);
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         if (Launch.Value("--camera-pitch") is string pitch) view.CameraPitch = float.Parse(pitch);
         if (Launch.Has("--hide-ui")) ui.Visible = false;
-        panel.Close();
+        if (Launch.Has("--panel")) panel.Select(charge); else panel.Close();
         world.Look();
     }
 

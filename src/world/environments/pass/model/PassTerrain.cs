@@ -14,8 +14,10 @@ public static class PassTerrain {
     public static readonly Vector2 ValleyEnd = new(27, 13), BadlandsEnd = new(40, -45);
     /// <summary>Where along the trail the view changes from the valley's ground to the Badlands'.</summary>
     public const float ViewSeam = -22;
-    /// <summary>Where the trail is highest, and how high.</summary>
-    private const float CrestAt = -13, CrestHeight = 8.25f;
+    /// <summary>Where along the world's Y the trail is highest.</summary>
+    internal const float CrestAt = -13;
+    /// <summary>How high the trail is there.</summary>
+    private const float CrestHeight = 8.25f;
     /// <summary>How far the level floor reaches from the middle, how far the far side's rock takes to stand up, and how far past its ends the cut dies away.</summary>
     private const float FloorReach = HalfWidth + 1.3f, FarReach = 7.2f, EndFade = 4;
     /// <summary>On the camera's side a low bank edges the floor, and the hill rises this much a metre beyond it.</summary>

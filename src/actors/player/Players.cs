@@ -413,7 +413,7 @@ public sealed partial class World {
         if (p.CaveFloor == null && p.Sheltered == 0 && p.BoatId == 0 && !CanStand(p.Pos)) p.Pos = Terrain.Spawn;
         Forget(p);
         p.SleepingAt = 0;
-        p.Mauled = false; p.GatherTarget = 0; p.Selected = ""; p.Sprinting = p.Braking = false; p.TorchKindling = 0;
+        p.Mauled = false; p.GatherTarget = 0; p.Selected = ""; p.Sprinting = p.Braking = false; p.TorchKindling = 0; p.FuseKindling = 0;
         GroundHoles.Clear(p);
         S.Players.Add(p);
         // A packed crate's own name is no item, so it leaves no mark.

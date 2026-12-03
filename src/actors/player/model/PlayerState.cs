@@ -53,6 +53,10 @@ public sealed class PlayerState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool TorchStowed { get; set; }
     /// <summary>Seconds left striking flint and steel before the torch catches.</summary>
     public float TorchKindling { get; set; }
+    /// <summary>Seconds left striking flint and steel at a charge's fuse before it catches.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float FuseKindling { get; set; }
+    /// <summary>The charge whose fuse this player is striking a light at.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int FuseCharge { get; set; }
     public float RespawnIn { get; set; }
     /// <summary>Whether this player stands at the pass's rock and has been told what it takes.</summary>
     internal bool PassNotice;

@@ -9,12 +9,13 @@ namespace ChopChopMeow;
 
 public partial class Game {
     private async Task RunExplosiveUIChecks() {
-        await TestClean(CheckAChargeIsPutDownFromTheHotbarAndLitWithATorch);
+        await TestClean(CheckAChargeIsPutDownFromTheHotbarAndStruckAlight);
+        await TestClean(CheckAChargeOnThePassGoesDownWhereItIsClicked);
         await TestClean(CheckABlastedPassRockSinksOutOfSight);
         await TestClean(CheckABlastedDenLeavesAHollow);
     }
 
-    private async Task CheckAChargeIsPutDownFromTheHotbarAndLitWithATorch() {
+    private async Task CheckAChargeIsPutDownFromTheHotbarAndStruckAlight() {
         string previous = world.HotbarItem(8);
         Give(Hosted, Explosives.Item);
         SetHotbarSlot(Hosted, 8, Explosives.Item);
@@ -30,20 +31,47 @@ public partial class Game {
         await RightClick(spot, .15f);
         Require(panel.Selection.Thing == charge.Id && panel.HeadingTitle.Text == "Explosive charge", "a right click on a placed charge should show its panel");
         var light = Named("light_fuse")!;
-        Require(light.Text == "Light the fuse" && light.Disabled && HasLabel(panel, "Requires a torch"),
-            "without a burning torch the Light the fuse button should be greyed out and say it requires a torch");
-        LightCaveTorch(Hosted);
-        await Until(() => !light.Disabled && !HasLabel(panel, "Requires a torch"), "a burning torch making the fuse lightable", 4);
+        Require(light.Text == "Light the fuse" && !light.Disabled, "without a torch the Light the fuse button should still be offered");
+        Warp(Hosted, spot + (home - spot).Normalized());
+        await Until(() => world.Player.DistanceTo(spot) < Explosives.FlintReach, "the player standing right beside the charge", 4);
         await Click(light);
-        await Until(() => Explosives.IsLit(charge) && light.Disabled && Named("pick_up_charge")!.Disabled, "the fuse burning and the charge fixed to the ground", 4);
+        await Until(() => light.Disabled && !Explosives.IsLit(charge), "the player striking flint and steel at the fuse", 4);
+        await Until(() => Explosives.IsLit(charge) && light.Disabled && Named("pick_up_charge")!.Disabled, "the fuse burning and the charge fixed to the ground", 6);
         // The check stops the fuse of the charge it placed: a blast here would fell the trees later checks stand by.
         Hosted.Find(charge.Id)!.Fuse = 0;
         await Until(() => !Named("pick_up_charge")!.Disabled, "the charge free to pick up again", 4);
         await Click(Named("pick_up_charge")!);
         await Until(() => world.Find(charge.Id) == null && world.Backpack[Explosives.Item] == 1, "the charge back in the backpack", 4);
         await CloseWithEsc();
-        Drop(Hosted, Explosives.Item); Drop(Hosted, World.TorchItem); Hosted.PutOutTorch();
+        Drop(Hosted, Explosives.Item);
+        Warp(Hosted, home);
         SetHotbarSlot(Hosted, 8, previous);
+        await Frames();
+    }
+
+    private async Task CheckAChargeOnThePassGoesDownWhereItIsClicked() {
+        string previous = world.HotbarItem(8);
+        var stood = Hosted.Player;
+        // The trail climbs from its valley end, so the spot lies higher than the player who clicks it.
+        var home = new Vector2(PassTerrain.Centre(12.6f), 12.6f);
+        var spot = new Vector2(PassTerrain.Centre(10) + .8f, 10);
+        float height = PassTerrain.Height(spot);
+        Warp(Hosted, home);
+        Give(Hosted, Explosives.Item);
+        SetHotbarSlot(Hosted, 8, Explosives.Item);
+        await Until(() => world.HotbarItem(8) == Explosives.Item && world.Player.DistanceTo(home) < .1f, "the player on the trail with a charge on the hotbar", 4);
+        await KeyStroke(Key.Key9);
+        await Frames(3);
+        Require(Uncovered(view.Screen(spot, height)), "the spot on the trail should be clear of the interface");
+        await Click(view.Screen(spot, height));
+        await Until(() => world.ThingsOf(ThingKind.ExplosiveCharge).Count == 1, "the charge standing on the trail", 4);
+        var charge = world.ThingsOf(ThingKind.ExplosiveCharge)[0];
+        Require(charge.Pos.DistanceTo(spot) < .15f, $"a charge clicked onto the trail's slope should stand under the pointer, not {charge.Pos.DistanceTo(spot):0.00} m from it");
+        await Until(() => view.Pick(view.Screen(charge.Pos, height + .15f))?.Id == charge.Id, "the charge on the slope becoming clickable", 4);
+        RemoveThings(Hosted, t => t.Id == charge.Id);
+        Drop(Hosted, Explosives.Item);
+        SetHotbarSlot(Hosted, 8, previous);
+        Warp(Hosted, stood);
         await Frames();
     }
 

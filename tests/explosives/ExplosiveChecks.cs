@@ -15,7 +15,7 @@ public static class ExplosiveChecks {
     public static void Run(GameData data) {
         Test(CheckBlackPowderAndTheChargeAreMadeByHand, data);
         Test(CheckAChargeIsPutDownAndPickedUp, data);
-        Test(CheckTheFuseNeedsABurningTorch, data);
+        Test(CheckAFuseIsStruckAlightWithoutATorch, data);
         Test(CheckALitChargeCannotBePickedUpAndGoesOffAfterTenSeconds, data);
         Test(CheckABurningFuseComesBackFromASave, data);
         Test(CheckTheBlastTearsAPlayerApartWithEverythingTheyCarry, data);
@@ -56,17 +56,27 @@ public static class ExplosiveChecks {
             "a charge that is not lit should go back into the backpack");
     }
 
-    private static void CheckTheFuseNeedsABurningTorch(GameData data) {
+    private static void CheckAFuseIsStruckAlightWithoutATorch(GameData data) {
         var world = EmptyWorld(data);
         var charge = PutDownCharge(world, Site);
         var told = Told(world);
-        Require(world.Explosives.LightBlock(charge) == "Requires a torch" && !world.Explosives.Light(charge) && !Explosives.IsLit(charge),
-            "the fuse must not light without a torch");
-        Require(told.Contains("Requires a torch"), "the player should be told the fuse requires a torch");
-        Give(world, "torch");
-        Require(!world.Explosives.Light(charge), "a torch that is not burning must not light the fuse");
-        Drop(world, "torch");
-        LightFuse(world, charge);
+        world.Player = charge.Pos + Vector2.Right * 2.5f;
+        Require(!world.Explosives.Light(charge) && told.Contains("Walk closer to light the fuse."),
+            "without a burning torch the player has to be right beside the charge to light it");
+        world.Player = charge.Pos + Vector2.Right;
+        Require(world.Explosives.Light(charge) && world.Explosives.Striking(charge) && !Explosives.IsLit(charge),
+            "beside the charge without a torch the player should start striking flint and steel, with the fuse not yet lit");
+        Burn(world, World.KindleSeconds - .2f);
+        Require(!Explosives.IsLit(charge), "the fuse must not catch before the striking is done");
+        Burn(world, .3f);
+        Require(Explosives.IsLit(charge) && !world.Explosives.Striking(charge), "the fuse should catch when the striking is done");
+
+        var left = PutDownCharge(world, Site + Vector2.Down * 12);
+        world.Player = left.Pos + Vector2.Right;
+        Require(world.Explosives.Light(left), "the player should start striking at the second charge");
+        world.Player = left.Pos + Vector2.Right * 3;
+        Burn(world, World.KindleSeconds + .1f);
+        Require(!Explosives.IsLit(left) && !world.Explosives.Striking(left), "a fuse must not catch once the player has walked off from it");
     }
 
     private static void CheckALitChargeCannotBePickedUpAndGoesOffAfterTenSeconds(GameData data) {

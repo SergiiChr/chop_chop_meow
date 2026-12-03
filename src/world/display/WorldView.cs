@@ -548,9 +548,42 @@ public partial class WorldView : Node3D {
         SyncCamera();
         var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
         if (raisedSand && sandIsland.Visible && SandIslandView.RaySurface(origin, direction, out at)) return true;
-        // On the pass the ground round the player lies well above the valley's, so a click is read at the trail's height there.
+        if (height == null && !belowShown && PassFloorPoint(origin, direction, out at)) return true;
+        // Beside the trail the ground lies about as high as the trail does where the player stands.
         float surface = PassTerrain.Contains(World.Player) ? PassTerrain.Height(World.Player) : 0;
         return GroundPoint(origin, direction, height ?? (belowShown ? World.Caves.Floor : surface), out at);
+    }
+
+    /// <summary>Metres between the points of a ray at which the pass's floor is looked for.</summary>
+    private const float PassRayStep = .1f;
+
+    /// <summary>
+    /// Where a ray meets the floor of the pass, which climbs steeply: a click there is read on the slope under the
+    /// pointer, not at one height for the whole trail.
+    /// </summary>
+    private static bool PassFloorPoint(Vector3 origin, Vector3 direction, out Vector2 at) {
+        at = default;
+        if (direction.Y > -1e-5f) return false;
+        float highest = PassTerrain.Height(new Vector2(0, PassTerrain.CrestAt));
+        float from = (highest - origin.Y) / direction.Y, to = -origin.Y / direction.Y;
+        float above = from;
+        for (float distance = Math.Max(0, from); distance <= to; distance += PassRayStep) {
+            var point = origin + direction * distance;
+            var ground = new Vector2(point.X, point.Z);
+            if (!PassTerrain.Contains(ground) || point.Y > PassTerrain.Height(ground)) { above = distance; continue; }
+            // Halve the last step until the ray's point lies on the floor.
+            float below = distance;
+            for (int i = 0; i < 6; i++) {
+                float middle = (above + below) / 2;
+                point = origin + direction * middle;
+                ground = new Vector2(point.X, point.Z);
+                if (PassTerrain.Contains(ground) && point.Y <= PassTerrain.Height(ground)) below = middle; else above = middle;
+            }
+            point = origin + direction * below;
+            at = new Vector2(point.X, point.Z);
+            return true;
+        }
+        return false;
     }
 
     private bool GroundPoint(Vector3 origin, Vector3 direction, float height, out Vector2 at) {
@@ -716,7 +749,7 @@ public partial class WorldView : Node3D {
                     : t.Kind == ThingKind.Pier ? RayPier(origin, direction, drawn, out d)
                     : PropOf(drawn.Id) is BoatProp boat ? RayBoat(origin, direction, boat, out d)
                     : PropOf(drawn.Id) is CaveBlockageProp blockage ? RayBlockage(origin, direction, blockage, out d)
-                    : RayHits(origin - Vector3.Up * (t.CaveFloor ?? 0), direction, World.Diary.At(t), hits, out d);
+                    : RayHits(origin - Vector3.Up * RestsAt(t).Y, direction, World.Diary.At(t), hits, out d);
             if (hit && d < nearest) { nearest = d; best = t; }
         }
         if (best != null) return World.Caves.PageOn(best) ?? best;
@@ -959,6 +992,7 @@ public partial class WorldView : Node3D {
         PlaceSpecialPose(playerRig, player);
         if (SwingsSlottedHammer(tool, worked, World.Me)) swung.Add(worked!.Id);
         Torch(playerRig, player, World.TorchLit, World.TorchFlare, null);
+        FuseSparks(player, pulseTarget, null);
         playerRig.Root.Visible = !ReviewPlayerHidden && (!World.Dead || World.Mauled) && World.Sheltered == 0;
         Work(player, subject, playerRig);
         Groan(World.Me, null);
@@ -1102,6 +1136,14 @@ public partial class WorldView : Node3D {
         }
     }
 
+    /// <summary>The sparks each strike of steel on flint throws onto the fuse of the charge a player squats by.</summary>
+    private void FuseSparks(ActorState state, Vector2 charge, Vector2? heardAt) {
+        if (state.Action != ActorAction.KindleFuse || !(state.Struck(.1875f) || state.Struck(.4375f) || state.Struck(.6875f) || state.Struck(.9375f))) return;
+        var foot = ThingAt(charge) is Thing thing ? RestsAt(thing) : StandsAt(charge);
+        Burst(foot + Vector3.Up * (ChargeShape.Height + ChargeShape.FuseLength), Sparks, 7, 2.2f, .3f, 6, .022f);
+        Sounds?.Play("anvil_work", heardAt);
+    }
+
     /// <summary>
     /// The other players, posed from what their machines report:
     /// walking, the resource they work on, the station they stand at, the tool in hand and their swings.
@@ -1164,6 +1206,7 @@ public partial class WorldView : Node3D {
             PlaceSpecialPose(other.Rig, state);
             if (SwingsSlottedHammer(tool, worked, p)) swung.Add(worked!.Id);
             Torch(other.Rig, state, p.TorchLit, p.TorchFlare, p.Pos);
+            FuseSparks(state, other.PulseTarget, p.Pos);
             // A player in the caves is seen only from the caves, and one outside only from outside.
             bool sameSide = p.CaveFloor != null ? World.Caves.Underground && p.Pos.DistanceTo(World.Player) <= World.Data.SightRadius : DrawsAt(p.Pos);
             other.Rig.Root.Visible = (p.RespawnIn <= 0 || p.Mauled) && p.Sheltered == 0 && sameSide;

@@ -59,7 +59,9 @@ public enum ActorAction {
     SteelChiselStrike,
     RakeStrike,
     NetStrike,
-    BucketStrike
+    BucketStrike,
+    /// <summary>Squatting by a charge, striking steel across flint at its fuse.</summary>
+    KindleFuse
 }
 
 /// <summary>
@@ -140,7 +142,7 @@ public static class ActorAnimation {
         ActorAction.Brake => Momentum.BrakeSeconds,
         ActorAction.Tugged => 2 * DoorTug.TugSeconds / DoorTug.Tugs,
         ActorAction.FallBack => FallBackSeconds,
-        ActorAction.Kindle => World.KindleSeconds,
+        ActorAction.Kindle or ActorAction.KindleFuse => World.KindleSeconds,
         ActorAction.TorchSwing => .6f,
         ActorAction.Sit or ActorAction.Perch => 4,
         ActorAction.Mauled => .5f,
@@ -645,6 +647,14 @@ public static class ActorAnimation {
                 var kneel = Stance with { Lean = 14, Head = 14, RaiseL = 40, OutL = -10, ElbowL = 70, RaiseR = 52, OutR = -20, ElbowR = 80 };
                 float strike = MathF.Sin(p * Mathf.Tau * 4);
                 return kneel with { RaiseR = 52 + strike * 18, ElbowR = 80 - strike * 34, Twist = strike * 4, RaiseL = 40 + MathF.Sin(p * Mathf.Tau) * 4 };
+            case ActorAction.KindleFuse: {
+                    // Squatting on the heels over the charge: the left hand holds the flint low by the fuse while the right strikes
+                    // steel down across it four times, as when lighting a torch.
+                    float blow = MathF.Sin(p * Mathf.Tau * 4);
+                    return new Pose(Lean: 34, Head: 26, Twist: blow * 3,
+                        RaiseL: 42 + MathF.Sin(p * Mathf.Tau) * 3, OutL: -14, ElbowL: 58, RaiseR: 50 + blow * 16, OutR: -18, ElbowR: 66 - blow * 30,
+                        Hips: .28f, TurnL: 14, TurnR: 14);
+                }
             case ActorAction.TorchSwing:
                 return Keys(p, TorchSwingKeys);
             case ActorAction.Brake:
@@ -832,7 +842,7 @@ public static class ActorAnimation {
             or ActorAction.Attack or ActorAction.Kindle or ActorAction.TorchSwing or ActorAction.Knock or ActorAction.Rake or ActorAction.NetSwing or ActorAction.TwistRope
             or ActorAction.Glassblow => StanceFeet,
         ActorAction.Gather => SquatFeet,
-        ActorAction.Craft => CraftFeet,
+        ActorAction.Craft or ActorAction.KindleFuse => CraftFeet,
         ActorAction.Perch => PerchFeet,
         ActorAction.PickUp => TogetherFeet,
         _ => WeaponSwing.Of(action) != null ? StanceFeet : null

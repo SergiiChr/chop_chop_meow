@@ -5,7 +5,7 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>
-/// Explosive charges in <paramref name="world"/>: putting one down, picking it up, lighting its fuse with a torch, and
+/// Explosive charges in <paramref name="world"/>: putting one down, picking it up, lighting its fuse with a torch or with flint and steel, and
 /// what its blast does to everyone and everything round it.
 /// </summary>
 public sealed class Explosives(World world) {
@@ -20,7 +20,8 @@ public sealed class Explosives(World world) {
     private const float ShownSeconds = 8;
     /// <summary>How many loose heaps a blasted rock or deposit leaves lying about, at most. Together they hold half of what was left in it.</summary>
     private const int Leftovers = 6;
-    internal const string NeedsTorch = "Requires a torch";
+    /// <summary>Metres from a charge within which a player squats to strike flint and steel at its fuse.</summary>
+    public const float FlintReach = 1.3f;
     internal const string FuseBurning = "The fuse is burning.";
     internal const string Blown = "An explosion tore you apart. Everything you carried is gone.";
 
@@ -67,22 +68,49 @@ public sealed class Explosives(World world) {
         return true;
     }
 
-    /// <summary>Why the acting player cannot light a charge's fuse now, or null: it takes a burning torch in hand.</summary>
-    public string? LightBlock(Thing charge) =>
-        IsLit(charge) ? FuseBurning : !world.TorchLit ? NeedsTorch : !world.Near(charge) ? "Walk closer to light the fuse." : null;
+    /// <summary>Whether the acting player is striking flint and steel at a charge's fuse.</summary>
+    public bool Striking(Thing charge) => world.S.Actor.FuseKindling > 0 && world.S.Actor.FuseCharge == charge.Id;
 
-    /// <summary>Lights the fuse with the acting player's torch. From then on nothing stops it.</summary>
+    /// <summary>
+    /// Why the acting player cannot light a charge's fuse now, or null.
+    /// A burning torch in hand lights it from arm's reach, and flint and steel from right beside it.
+    /// </summary>
+    public string? LightBlock(Thing charge) =>
+        IsLit(charge) ? FuseBurning : !(world.TorchLit ? world.Near(charge) : world.Near(charge, FlintReach)) ? "Walk closer to light the fuse." : null;
+
+    /// <summary>
+    /// Lights the fuse with the acting player's burning torch, or starts them striking flint and steel at it, which
+    /// lights it as long after as a torch takes to catch. Once lit nothing stops it.
+    /// </summary>
     public bool Light(Thing charge) {
         if (charge.Kind != ThingKind.ExplosiveCharge || world.Find(charge.Id) != charge) return false;
         if (LightBlock(charge) is string refused) { world.Say(refused); return false; }
-        if (world.Busy() || world.Forwarded(Verb.LightFuse, charge.Id)) return true;
+        if (world.S.Actor.FuseKindling > 0 || world.Busy() || world.Forwarded(Verb.LightFuse, charge.Id)) return true;
+        if (world.TorchLit) { Catch(charge); return true; }
+        world.S.Actor.FuseKindling = World.KindleSeconds;
+        world.S.Actor.FuseCharge = charge.Id;
+        world.PlayerActed?.Invoke(ActorAction.KindleFuse, charge.Pos);
+        return true;
+    }
+
+    private void Catch(Thing charge) {
         charge.Fuse = FuseSeconds;
         world.Play("start_fire", charge.Pos);
-        return true;
+    }
+
+    /// <summary>Counts down each player's striking at a fuse, which catches if they are still beside the charge and on their feet.</summary>
+    private void Strike(float dt) {
+        foreach (var player in world.S.Players) {
+            if (player.FuseKindling <= 0 || (player.FuseKindling -= dt) > 0) continue;
+            player.FuseKindling = 0;
+            using (world.ActAs(player))
+                if (world.Find(player.FuseCharge) is { Kind: ThingKind.ExplosiveCharge } charge && LightBlock(charge) == null) Catch(charge);
+        }
     }
 
     /// <summary>Burns every lit fuse down, sets off the charges whose fuse has run out and forgets blasts already shown.</summary>
     internal void Tick(float dt) {
+        Strike(dt);
         var charges = world.ThingsOf(ThingKind.ExplosiveCharge);
         for (int i = charges.Count - 1; i >= 0; i--) {
             var charge = charges[i];
