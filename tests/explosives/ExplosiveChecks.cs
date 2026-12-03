@@ -28,6 +28,9 @@ public static class ExplosiveChecks {
         Test(CheckAChargeGoesOffInTheCaves, data);
         Test(CheckTheBlastSinksABoatWithItsRower, data);
         Test(CheckTheRecipeMapHidesTheChargeUntilSaltpeterIsSeen, data);
+        Test(CheckABlastAtADensMouthBringsItDownForGood, data);
+        Test(CheckAChargeInADensCrawlBuriesItsWolf, data);
+        Test(CheckABrokenRockIsToldToEveryWindow, data);
     }
 
     private static void CheckBlackPowderAndTheChargeAreMadeByHand(GameData data) {
@@ -237,5 +240,50 @@ public static class ExplosiveChecks {
         world.MapDiscovery.ReadSeen();
         foreach (string item in (string[])[Saltpeter.Item, Explosives.Powder, Explosives.Item])
             Require(world.MapDiscovery.Of(item) == MapState.NotMade, $"{item} should show on the recipe map once a player has seen a saltpeter deposit");
+    }
+
+    private static void CheckABlastAtADensMouthBringsItDownForGood(GameData data) {
+        var world = new World(data);
+        var den = WolfPatrols.Dens[0];
+        SetOff(world, PutDownCharge(world, den.Door), den.Door + den.Face * 12);
+        Require(world.WolfPatrols.Destroyed(0), "a blast at a den's mouth should bring the den down");
+        for (int other = 1; other < WolfPatrols.Dens.Length; other++) Require(!world.WolfPatrols.Destroyed(other), $"den {other + 1} is out of the blast's reach and should stand");
+        world.Deserialize(world.Serialize());
+        Require(world.WolfPatrols.Destroyed(0), "a den brought down should stay down in a saved game");
+        world.Player = Terrain.Spawn;
+        RunUntil(world, data.DuskStarts * data.DaySeconds - 1);
+        SafeTick(world, 2 + WolfPatrols.Dens.Length * WolfPatrols.DenGapSeconds);
+        Require(world.Wolves.Count == WolfPatrols.Dens.Length - 1 && world.Wolves.All(wolf => wolf.Pos.DistanceTo(den.Door) > 8),
+            $"at dusk every den but the fallen one should let its wolf out, but {world.Wolves.Count} wolves are out");
+    }
+
+    private static void CheckAChargeInADensCrawlBuriesItsWolf(GameData data) {
+        var world = new World(data);
+        var crawl = ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[0]];
+        // Just out of the wolf's hearing, the player puts the charge down ahead of them under the low roof.
+        PutInCave(world, crawl.At(crawl.Length - CaveDens.GrowlDistance - .3f));
+        var charge = PutDownCharge(world, ValleyCaves.Ground(crawl.At(crawl.Length - 4.8f)));
+        Require(world.Caves.Stance == CaveStance.Crawling && charge.CaveFloor != null, "the charge should go down on the floor of the crawl, where the player is on hands and knees");
+        LightFuse(world, charge);
+        // They back out of the crawl and a few metres up the passage it opens from.
+        var passage = ValleyCaves.Map.Tunnels.ToArray().First(tunnel => tunnel != crawl && (tunnel.From == crawl.From || tunnel.To == crawl.From));
+        PutInCave(world, passage.At(passage.From == crawl.From ? 5 : passage.Length - 5));
+        Require(world.Player.DistanceTo(charge.Pos) > Explosives.BlastRadius, $"five metres up the passage, {world.Player.DistanceTo(charge.Pos)} m from the charge, should be out of its reach");
+        Burn(world, Explosives.FuseSeconds + .3f);
+        Require(world.Find(charge.Id) == null && !world.Dead, "the charge should go off and leave the player up the passage alive");
+        Require(world.WolfPatrols.Destroyed(0), "a blast within five metres of the den's end of its crawl should bring the den down");
+        PutInCave(world, crawl.At(1));
+        CaveSteps.CrawlToward(world, 0, 3);
+        Require(world.CaveDens.Hunt == null, "no wolf should come out of a den that a blast brought down");
+    }
+
+    private static void CheckABrokenRockIsToldToEveryWindow(GameData data) {
+        var world = EmptyWorld(data);
+        var rock = world.Add(ThingKind.Stone, Site + new Vector2(2, 0), 20);
+        var far = world.Add(ThingKind.Stone, Site + new Vector2(9, 0), 20);
+        SetOff(world, PutDownCharge(world, Site), Shelter);
+        var broken = world.Explosives.Recent[^1].Rocks;
+        Require(rock.Remaining == 0 && far.Remaining == 20, "the blast should break the rock in its reach and leave the one out of it");
+        Require(broken.Count == 1 && broken[0].Pos == rock.Pos, $"the blast should tell every window of the one rock it broke, so they roll its rubble, but tells of {broken.Count}");
     }
 }

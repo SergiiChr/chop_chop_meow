@@ -69,10 +69,10 @@ Play accepts Godot arguments after `--`:
 | `--showcase --trees`, `--bushes` | Show the three tree species, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den`, `mine` (with `--mine-ore iron`) or `cave`, the cave's mouth with nothing standing in front of it; add `--review-fog` for fog, `--day-phase 0.5` for another time of day, and `--zoom`, `--camera-turn` and `--camera-pitch` for another view |
 | `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
-| `--showcase --cave-play entrance` | Start in front of X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, `salt` for the largest saltpeter deposit or `salt5` for the sixth largest, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--day-phase 0.3` sets the time of day as a share of the day after 6:00, `--cave-build` adds wood, stone and planks to build with, `--cave-walk` walks the player on along their passage, `--zoom`, `--camera-turn` and `--camera-pitch` set the valley camera's view of them, `--cave-survey <folder>` stands the player every two metres along every passage and lists how brightly their light shows the floor, with a picture of each stand, `--cave-tour <folder>` walks every passage end to end both ways, down its middle and near each wall, by holding the movement keys and lists every place the player stops, with a picture of each (`--cave-tour-only 11:1:0.5` walks only passage 11 backward near one wall, `--cave-tour-hitch 120` holds up every frame by 120 ms), `--cave-lit` lights the whole cave evenly, `--cave-facing 90` turns the player |
+| `--showcase --cave-play entrance` | Start in front of X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, `crawl1` to `crawl5` for a spot in the crawl two and a half metres from the den, `salt` for the largest saltpeter deposit or `salt5` for the sixth largest, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--day-phase 0.3` sets the time of day as a share of the day after 6:00, `--cave-build` adds wood, stone and planks to build with, `--cave-walk` walks the player on along their passage, `--zoom`, `--camera-turn` and `--camera-pitch` set the valley camera's view of them, `--cave-survey <folder>` stands the player every two metres along every passage and lists how brightly their light shows the floor, with a picture of each stand, `--cave-tour <folder>` walks every passage end to end both ways, down its middle and near each wall, by holding the movement keys and lists every place the player stops, with a picture of each (`--cave-tour-only 11:1:0.5` walks only passage 11 backward near one wall, `--cave-tour-hitch 120` holds up every frame by 120 ms), `--cave-lit` lights the whole cave evenly, `--cave-facing 90` turns the player |
 | `--showcase --cave-blockage` | Start before the skeleton with a pickaxe and lit lantern. Use `--unlit` to see only the light from outside. Choose the stock with `--blockage-remaining` or hold the mining control automatically with `--blockage-mine` |
 | `--showcase --badlands-entrance 1` | Start one metre outside the cleared far cave mouth. Set the distance with the number, `--badlands-across` to stand to one side, and `--zoom`, `--camera-turn` or `--camera-pitch` to inspect the steppe from another angle, or `--badlands-first-person` to look out from the mouth. Add `--badlands-overview` with `--zoom .039 --camera-turn -45 --camera-pitch 79` to see the whole region from above |
-| `--showcase --blast camp` | Start by a camp with a lit explosive charge. `--blast campfire` starts by a campfire with a worker on every seat, and wolves near it at dusk. `--blast pass` starts at the pass's next standing rock instead. `--fuse 3` sets the seconds left, `--blast-near` stands the player in reach, `--pass-cleared 3` brings the first rocks down beforehand and `--pass-from badlands` comes from the far side |
+| `--showcase --blast camp` | Start by a camp with a lit explosive charge. `--blast campfire` starts by a campfire with a worker on every seat, and wolves near it at dusk. `--blast pass` starts at the pass's next standing rock instead, and `--blast den` at the mouth of the den `--den 2` numbers. `--den-down 2` has that den brought down already, in any scene. `--fuse 3` sets the seconds left, `--blast-near` stands the player in reach, `--pass-cleared 3` brings the first rocks down beforehand and `--pass-from badlands` comes from the far side |
 | `--showcase --world-map valley` | Draw half of the whole world from straight above with the interface hidden: `valley` or `badlands`, at the same scale and under the same line across, so the two pictures join on the pass. `--pass-cleared 7` brings the pass's rocks down beforehand. |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
@@ -1190,6 +1190,7 @@ Mine it with a pickaxe. Rounded boulders and smaller stones tumble out of the pi
 Everyone shares the deposit's progress, which is kept in the save. Workers cannot be assigned to it.
 
 Where you can stand upright you can build what stands alone: a chest, a campfire, a straw bed, either furnace, an anvil, a crafting bench, a tool station, a cooking table, a canning or packing station, and you can put down crates, barrels and lanterns.
+An explosive charge goes down on any cave floor, under a low roof too.
 They work for you as they do outside, and you walk round them.
 A cabin, a mine, a pile, a farm plot, pipes, a pump, a gravel path and a trading post need the valley and are refused with "That cannot go up underground."
 Workers do not go underground: they neither fetch from nor bring to what stands there, and cannot be assigned to it.
@@ -1231,7 +1232,7 @@ In the middle of where it stood it leaves two small stone deposits, each a third
 stone, and three heaps of 2 loose stone.
 Bring them all down, from either end, and you can walk between the valley and the Badlands above ground.
 The view goes dark for a moment halfway, where the hills round the trail change from the valley's to the Badlands'.
-Workers do not use the pass.
+Once the way is open workers use the pass like any other ground: they mine and gather the stone left on it and whatever lies in the Badlands, and carry it back.
 
 ## Gravel paths
 
@@ -1564,6 +1565,10 @@ underground reaches nothing on the surface:
   Anyone inside a cabin, aboard a boat or on a Pier that is destroyed dies with it.
 - A grown tree is felled and leaves its stump. Young trees, bushes, nettles and loose pieces are cleared. Stumps and holes stay.
 - A rock, an ore deposit, a saltpeter deposit or the stone across the cave's far exit is broken: nothing is left to mine, and half of what it held lies about in up to six loose heaps to pick up.
+  Rubble rolls a little way from it and fades.
+- A wolf den is brought down by a blast within reach of its mouth above ground, or of the end of its crawl below.
+  Stones close its mouth and the end of its crawl, and no wolf comes out of it again, at dusk or at a player in the crawl.
+  A charge can be put down right by a den's mouth, where nothing else may stand.
 - Another charge in reach goes off a moment later.
 - The diary, its pages and what the dead left in the caves are not harmed.
 

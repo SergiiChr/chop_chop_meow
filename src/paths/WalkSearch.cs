@@ -4,7 +4,10 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Searches walkable tiles with reusable buffers, checking solid footprints in the cells a step crosses.</summary>
+/// <summary>
+/// Searches walkable tiles with reusable buffers, checking solid footprints in the cells a step crosses.
+/// Its tiles cover the valley, the pass and the Badlands, so a route can lead from one to the other over the pass.
+/// </summary>
 internal sealed class WalkSearch(World world) {
     internal enum Result { Searching, Found, Blocked }
 
@@ -13,6 +16,23 @@ internal sealed class WalkSearch(World world) {
     private static readonly Vector2I[] Steps = {
         new(1, 0), new(-1, 0), new(0, 1), new(0, -1), new(1, 1), new(1, -1), new(-1, 1), new(-1, -1)
     };
+
+    /// <summary>The corner of the searched tiles with the lowest coordinates, and how many tiles lie along each side.</summary>
+    private static readonly Vector2I Corner = new(
+        Math.Min(0, Mathf.FloorToInt(BadlandsTerrain.Mouth.X - BadlandsTerrain.HalfWidth)),
+        Math.Min(0, Mathf.FloorToInt(BadlandsTerrain.Mouth.Y - BadlandsTerrain.Length)));
+    private static readonly int Width = Math.Max(Terrain.Size, Mathf.CeilToInt(BadlandsTerrain.Mouth.X + BadlandsTerrain.HalfWidth) + 1) - Corner.X,
+        Height = Terrain.Size - Corner.Y;
+
+    private static bool Searched(Vector2I tile) => (uint)(tile.X - Corner.X) < Width && (uint)(tile.Y - Corner.Y) < Height;
+    private static int Index(Vector2I tile) => (tile.Y - Corner.Y) * Width + tile.X - Corner.X;
+    private static Vector2 Tile(int index) => new(index % Width + Corner.X, index / Width + Corner.Y);
+
+    /// <summary>Tiles further toward the Badlands than this lie past the pass, on ground that never changes.</summary>
+    private static readonly int FixedGroundBelow = Mathf.FloorToInt(PassTerrain.BadlandsEnd.Y) - 1;
+    private const byte Stands = 1, Closed = 2;
+    /// <summary>What that ground answered for each tile asked so far, or zero. Every search shares it.</summary>
+    private static readonly byte[] fixedGround = new byte[Width * (FixedGroundBelow - Corner.Y)];
 
     private readonly record struct Obstacle(Vector2 Center, float Radius);
     private readonly Queue<Vector2I> queue = new();
@@ -39,8 +59,8 @@ internal sealed class WalkSearch(World world) {
             if (OpenSegment(from, destination)) { route.Add(destination); return Result.Found; }
         }
         start = Terrain.TileAt(from);
-        if (!Terrain.OnMap(start)) return Result.Blocked;
-        if (seen.Length == 0) { seen = new int[Terrain.Size * Terrain.Size]; previous = new int[seen.Length]; }
+        if (!Searched(start)) return Result.Blocked;
+        if (seen.Length == 0) { seen = new int[Width * Height]; previous = new int[seen.Length]; }
         search++;
         queue.Clear();
         near = from.DistanceTo(destination) < World.WalkReach;
@@ -49,7 +69,7 @@ internal sealed class WalkSearch(World world) {
             if (OpenSegment(from, start)) Seed(start);
             foreach (var step in Steps) {
                 var tile = start + step;
-                if (Terrain.OnMap(tile) && OpenSegment(from, tile)) Seed(tile);
+                if (Searched(tile) && OpenSegment(from, tile)) Seed(tile);
             }
         } else Seed(start);
         return queue.Count == 0 ? Result.Blocked : Result.Searching;
@@ -61,21 +81,21 @@ internal sealed class WalkSearch(World world) {
         while (tiles-- > 0 && queue.TryDequeue(out var current)) {
             if ((near || exact || current != start) && ((Vector2)current).DistanceSquaredTo(destination) <= endRange * endRange
                 && (!exact || OpenSegment(current, destination))) {
-                Finish(Terrain.TileIndex(current), route);
+                Finish(Index(current), route);
                 return Result.Found;
             }
             bool canLeave = !exact || Open(current);
             foreach (var step in Steps) {
                 var next = current + step;
-                if (!Terrain.OnMap(next)) continue;
-                int index = Terrain.TileIndex(next);
+                if (!Searched(next)) continue;
+                int index = Index(next);
                 if (seen[index] == search || !Open(next)) continue;
                 if (exact) {
                     if (canLeave && !OpenSegment(current, next)) continue;
                 } else if (step.X != 0 && step.Y != 0
                     && (!Open(current + new Vector2I(step.X, 0)) || !Open(current + new Vector2I(0, step.Y)))) continue;
                 seen[index] = search;
-                previous[index] = Terrain.TileIndex(current);
+                previous[index] = Index(current);
                 queue.Enqueue(next);
             }
         }
@@ -83,7 +103,7 @@ internal sealed class WalkSearch(World world) {
     }
 
     private void Seed(Vector2I tile) {
-        int index = Terrain.TileIndex(tile);
+        int index = Index(tile);
         seen[index] = search;
         previous[index] = -1;
         queue.Enqueue(tile);
@@ -91,8 +111,8 @@ internal sealed class WalkSearch(World world) {
 
     private void Finish(int node, List<Vector2> route) {
         int first = route.Count;
-        for (; previous[node] >= 0; node = previous[node]) route.Add(new Vector2(node % Terrain.Size, node / Terrain.Size));
-        var firstTile = new Vector2(node % Terrain.Size, node / Terrain.Size);
+        for (; previous[node] >= 0; node = previous[node]) route.Add(Tile(node));
+        var firstTile = Tile(node);
         if (exact && Open(firstTile) && from.DistanceSquaredTo(firstTile) > WaypointReach * WaypointReach) route.Add(firstTile);
         route.Reverse(first, route.Count - first);
         if (wholeWalk) route.Add(destination);
@@ -129,6 +149,20 @@ internal sealed class WalkSearch(World world) {
                     }
             }
         }
+    }
+
+    /// <summary>
+    /// Whether a walker can stand on a tile. Past the pass's far end nothing changes the Badlands' ground, so what it
+    /// answers for a tile there is kept: a search with no way through asks it of every tile it can reach.
+    /// </summary>
+    private bool Open(Vector2I tile) {
+        if (tile.Y >= FixedGroundBelow) return Open((Vector2)tile);
+        ref byte known = ref fixedGround[Index(tile)];
+        if (known == 0) known = world.GroundOpen(tile) ? Stands : Closed;
+        if (known == Closed) return false;
+        if (obstacles.TryGetValue(Cell(tile), out var list))
+            foreach (var obstacle in list) if (((Vector2)tile).DistanceTo(obstacle.Center) < obstacle.Radius) return false;
+        return true;
     }
 
     private bool Open(Vector2 at) {

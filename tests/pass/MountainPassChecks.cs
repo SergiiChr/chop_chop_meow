@@ -3,6 +3,7 @@ using ChopChopMeow;
 using Godot;
 using static Checks;
 using static ExplosiveSteps;
+using static SetupSteps;
 using static WorldSteps;
 
 /// <summary>Blasting a way over the hills between the valley and the Badlands.</summary>
@@ -13,6 +14,8 @@ public static class MountainPassChecks {
         Test(CheckSeveralChargesJoinTheValleyAndTheBadlands, data);
         Test(CheckClearedSectionsComeBackFromASave, data);
         Test(CheckABlastElsewhereLeavesThePassClosed, data);
+        Test(CheckAWorkerCrossesTheOpenedPassToGatherInTheBadlands, data);
+        Test(CheckAWorkerMinesTheStoneLeftOnThePass, data);
     }
 
     private static void CheckRockClosesThePassInANewWorld(GameData data) {
@@ -47,13 +50,7 @@ public static class MountainPassChecks {
 
     private static void CheckSeveralChargesJoinTheValleyAndTheBadlands(GameData data) {
         var world = EmptyWorld(data);
-        for (int section = 0; section < MountainPass.Sections; section++) {
-            Require(!world.Pass.Open, $"the pass should still be closed with {section} charges used");
-            MountainPassSteps.WalkTrail(world, PassTerrain.ValleyEnd, MountainPassSteps.Face(section));
-            Require(world.Player.DistanceTo(MountainPassSteps.Face(section)) < .3f, $"the player should reach rock {section + 1} through the gaps, but stands at {world.Player}");
-            SetOff(world, PutDownCharge(world, MountainPassSteps.Face(section)), PassTerrain.ValleyEnd + new Vector2(0, 8));
-        }
-        Require(world.Pass.Open, $"{MountainPass.Sections} charges, one at each rock, should open the pass");
+        MountainPassSteps.BlastOpen(world);
         MountainPassSteps.WalkTrail(world, PassTerrain.ValleyEnd, PassTerrain.BadlandsEnd);
         Require(world.Player.DistanceTo(PassTerrain.BadlandsEnd) < .3f && !world.Caves.Underground, $"the open pass should lead to the Badlands, but the player stands at {world.Player}");
         MountainPassSteps.WalkTrail(world, PassTerrain.BadlandsEnd + Vector2.Up * 3, PassTerrain.ValleyEnd);
@@ -79,5 +76,39 @@ public static class MountainPassChecks {
         for (int section = 0; section < MountainPass.Sections; section++)
             Require(!world.Pass.Cleared(section), "a blast out of reach of the rock should bring none of it down");
         Require(world.Explosives.Recent[^1].PassSections == 0, "a blast out of reach of the rock should tell of no fallen rock");
+    }
+
+    private static void CheckAWorkerCrossesTheOpenedPassToGatherInTheBadlands(GameData data) {
+        var world = EmptyWorld(data);
+        MountainPassSteps.BlastOpen(world);
+        var chest = TakeEverything(world, world.Add(ThingKind.Chest, PassTerrain.ValleyEnd + new Vector2(0, 6)));
+        var heap = world.Add(ThingKind.LooseStone, PassTerrain.BadlandsEnd + Vector2.Up * 6, 2);
+        Require(BadlandsTerrain.Contains(heap.Pos) && world.CanStand(heap.Pos + Vector2.Down), $"the heap at {heap.Pos} should lie on open ground of the Badlands");
+        var worker = AddWorker(world, chest.Pos + Vector2.One);
+        world.Player = chest.Pos + new Vector2(3, 3);
+        world.Assign(worker, heap);
+        bool crossed = false;
+        for (float waited = 0; waited < 240 && chest.Inventory["stone"] < 2; waited += Step) {
+            SafeTick(world, Step);
+            crossed |= BadlandsTerrain.Contains(worker.Pos) && !PassTerrain.Contains(worker.Pos);
+        }
+        Require(crossed, $"the worker should walk over the opened pass into the Badlands, but got as far as {worker.Pos}: {worker.Status}");
+        // On the way back they also pick up loose stone the blasts left on the trail.
+        Require(world.Find(heap.Id) == null && chest.Inventory["stone"] >= 2, $"the worker should carry the Badlands' stone back to the valley's chest, which holds {chest.Inventory["stone"]}: {worker.Status}");
+    }
+
+    private static void CheckAWorkerMinesTheStoneLeftOnThePass(GameData data) {
+        var world = EmptyWorld(data);
+        MountainPassSteps.BlastOpen(world);
+        var chest = TakeEverything(world, world.Add(ThingKind.Chest, PassTerrain.ValleyEnd + new Vector2(0, 6)));
+        var (valley, badlands) = MountainPass.Span(MountainPass.Sections - 1);
+        var deposit = world.Things.First(thing => thing.Kind == ThingKind.Stone && thing.Small && thing.Pos.Y < valley && thing.Pos.Y > badlands);
+        var worker = AddWorker(world, chest.Pos + Vector2.One);
+        worker.Tool = "steel_pick";
+        world.Player = chest.Pos + new Vector2(3, 3);
+        world.Assign(worker, deposit);
+        for (float waited = 0; waited < 240 && chest.Inventory["stone"] == 0; waited += Step) SafeTick(world, Step);
+        Require(chest.Inventory["stone"] > 0 && deposit.Remaining < World.SmallStonePile,
+            $"the worker should mine the small deposit on the far part of the pass and bring its stone to the chest, but the deposit holds {deposit.Remaining}: {worker.Status}");
     }
 }

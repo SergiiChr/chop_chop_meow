@@ -112,7 +112,7 @@ Simulation and data:
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
 | `src/buildings/model/Removal.cs` | A removal target: a building, gravel path tile or steel pipe tile |
 | `src/paths/GravelPaths.cs` | Gravel path tiles: where one may go, laying and taking one up, and how much faster walkers are on gravel |
-| `src/paths/WalkSearch.cs` | Finds routes around water and building footprints |
+| `src/paths/WalkSearch.cs` | Finds routes around water and building footprints, over the valley, the pass and the Badlands |
 | `src/glass/GlassBlowing.cs` | Glass batches, worker readiness, temperature, and melting |
 | `src/pipes/SteelPipes.cs` | Steel pipe tiles beneath the surface, their shapes, rotations and shared connections |
 | `src/pipes/model/PipeShape.cs`, `src/pipes/model/PipeTile.cs` | Straight, tee and cross shapes, and tile rotation |
@@ -263,7 +263,7 @@ UI and input:
 | `src/world/environments/pass/MountainPass.cs` | The rock sections that close the trail and the blasts that bring them down |
 | `src/world/environments/pass/display/PassRockShape.cs`, `src/world/environments/pass/display/PassView.cs` | The standing rock sections as drawn, and a blasted one sinking to the trail |
 | `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits set in the walls of the cave's passages, their drawn size and their meshes |
-| `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs` | Explosive charges: putting down, picking up, the fuse, and what a blast kills, destroys and breaks |
+| `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs`, `src/explosives/model/BlastRock.cs` | Explosive charges: putting down, picking up, the fuse, and what a blast kills, destroys and breaks |
 | `src/explosives/display/ChargeProp.cs`, `src/explosives/display/ChargeShape.cs`, `src/explosives/display/ChargePanel.cs` | A charge on the ground with the spark on its fuse, and its panel |
 | `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, the dust over fallen pass rock and the stones that roll from it, and the torn body parts and blood |
 | `src/world/environments/caves/CaveBlockage.cs`, `src/world/environments/caves/display/CaveBlockageProp.cs` | The far exit's stone deposit and its falling rocks |
@@ -282,7 +282,8 @@ UI and input:
 | `src/world/environments/caves/display/CaveMapView.cs`, `src/world/environments/caves/display/CaveMiniMap.cs` | The caves on the underground layer, with the den mouths, and the small map of them round the player for work on the caves |
 | `src/world/environments/caves/display/CaveRemainsModel.cs`, `src/world/environments/caves/display/CaveFindModels.cs`, `src/world/environments/caves/model/CaveRemains.cs`, `src/world/environments/caves/model/CaveFindKind.cs`, `src/world/environments/caves/model/CaveFinds.cs` | Skeletons, loose bones and a skull, and the models of what is found in and by the caves |
 | `src/world/environments/caves/display/CaveTorchAudio.cs` | The hiss and the groan of a torch burn |
-| `src/actors/enemies/wolf/WolfPatrols.cs` | Wolf dens, the wolves they let out, patrols, smell, howls and the way home |
+| `src/actors/enemies/wolf/WolfPatrols.cs` | Wolf dens, the wolves they let out, patrols, smell, howls and the way home, and the dens a blast has brought down |
+| `src/actors/enemies/wolf/display/DenRubbleView.cs` | The stones that close a fallen den's mouth and the end of its crawl |
 | `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player: howling, closing in, leaping, pinning and backing off from firelight |
 | `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: planting its paws, leaping on a fixed line and closing its jaws |
 | `src/actors/enemies/wolf/WolfCounter.cs` | A struck wolf's sideways hop, skid, run, bound behind the attacker and pivot |
@@ -2258,7 +2259,10 @@ Each fallen section leaves two small stone deposits (`Thing.Small`, `World.Small
 its middle third (`MountainPass.Litter`), clear of where the next charge goes.
 The view sinks the blasted section into its dust over a second (`PassView.Collapse`), so they come out of it, while
 loose stones roll off along the trail and fade.
-Route searches keep to the valley's tiles, so workers do not cross.
+Route searches cover the valley, the pass and the Badlands (`WalkSearch`), so workers cross an opened pass and work
+on it and beyond.
+A search with no way through visits every tile it can reach, so the search keeps what the Badlands' ground, which
+never changes, answered for each tile.
 
 ### Saltpeter
 
@@ -2283,11 +2287,15 @@ A charge on the ground is a `ThingKind.ExplosiveCharge` thing. `Thing.Fuse` hold
 2. Players in reach, or inside a cabin, aboard a boat or on a Pier in reach, die with `World.Die(blown: true)`.
    Workers in reach are removed (`World.Lose`), and so are valley wolves and a den wolf out after a player.
 3. Each thing in reach is felled, broken, cleared or destroyed (`Explosives.BlastThings`, `Construction.Blast`,
-   `Boats.Destroy`, `Piers.Destroy`). Another charge has its fuse cut to a moment. Gravel path tiles and pipes in
+   `Boats.Destroy`, `Piers.Destroy`). The blast keeps where each broken rock or deposit stood (`Blast.Rocks`), so each
+   window rolls rubble from it. Another charge has its fuse cut to a moment. Gravel path tiles and pipes in
    reach go too.
 4. `MountainPass.Blast` brings down the rock sections in reach, and the blast keeps which (`Blast.PassSections`), so
    each window rolls stones from them along the trail as far as the next standing rock (`BlastView`).
-5. The blast is added to `SaveState.Blasts` with its victims and stays there a few seconds.
+5. `WolfPatrols.Blast` brings down each den whose mouth, or whose end of its crawl underground, is in reach
+   (`SaveState.DensDestroyed`, one bit a den). No wolf leaves such a den at dusk, none comes at a player in its
+   crawl, and the wolf inside is gone. `DenRubbleView` shows the stones that close it.
+6. The blast is added to `SaveState.Blasts` with its victims and stays there a few seconds.
 
 `SaveState.Blasts` travels in the world's state entry, so every window shows a blast it has not shown yet
 (`BlastView`), whatever it missed on the line. A person's parts are a fresh `ActorRig` taken apart (`ActorRig.Sever`).

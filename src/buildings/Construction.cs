@@ -81,7 +81,8 @@ public sealed class Construction(World world) {
                 return "Different liquids cannot share connected pipes.";
             return Unaffordable(kind);
         }
-        if (!below && WolfPatrols.NearDen(p, Den.Clearance)) return "Leave the wolf den's mouth clear.";
+        // A charge may go by a den's mouth: its blast brings the den down.
+        if (!below && kind != ThingKind.ExplosiveCharge && world.WolfPatrols.NearStandingDen(p, Den.Clearance)) return "Leave the wolf den's mouth clear.";
         if (kind == ThingKind.Mine) return world.Mines.Block(p);
         if (kind == ThingKind.Pier) return world.Piers.PlacementBlock(p);
         if (kind == ThingKind.GravelPath) return world.GravelPaths.Block(Terrain.TileAt(p));
@@ -95,7 +96,7 @@ public sealed class Construction(World world) {
         if (digging && !sand && world.Piers.CoversTile(p)) return "Leave the Pier deck and steps clear.";
         if (kind == ThingKind.Pump) {
             if (!Terrain.InLake(p)) return "Place the intake in the freshwater lake’s shallows.";
-        } else if (below ? !world.Caves.Fits(kind, p) : !(sand ? DryGround(p) || SandIsland.Dry(p) && world.CanStand(p) : DryOpen(p))) return below ? Caves.NoRoomBelow : "Choose dry, open ground.";
+        } else if (below ? !world.Caves.Fits(kind, p) : !(sand ? DryGround(p) || SandIsland.Dry(p) && world.CanStand(p) : DryOpen(p))) return !below ? "Choose dry, open ground." : kind == ThingKind.ExplosiveCharge ? Caves.NoFloorBelow : Caves.NoRoomBelow;
         if (kind == ThingKind.StrawBed && !StrawBed.Fits(world, p, rotation)) return "Choose dry, open ground for the whole bed.";
         if (digging && world.GravelPaths.Laid(Terrain.TileAt(p))) return "Choose ground clear of gravel.";
         foreach (var t in world.S.Things)

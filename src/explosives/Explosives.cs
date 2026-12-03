@@ -30,8 +30,9 @@ public sealed class Explosives(World world) {
         foreach (var thing in save.Things)
             if (thing != null && (!float.IsFinite(thing.Fuse) || thing.Fuse < 0 || thing.Fuse > FuseSeconds || thing.Fuse > 0 && thing.Kind != ThingKind.ExplosiveCharge)) return false;
         foreach (var blast in save.Blasts) {
-            if (blast?.Victims == null || !blast.Pos.IsFinite() || !float.IsFinite(blast.Time) || blast.CaveFloor is float floor && !float.IsFinite(floor)) return false;
+            if (blast?.Victims == null || blast.Rocks == null || !blast.Pos.IsFinite() || !float.IsFinite(blast.Time) || blast.CaveFloor is float floor && !float.IsFinite(floor)) return false;
             foreach (var victim in blast.Victims) if (victim == null || !victim.Pos.IsFinite() || !Enum.IsDefined(victim.Kind)) return false;
+            foreach (var rock in blast.Rocks) if (rock == null || !rock.Pos.IsFinite() || rock.CaveFloor is float level && !float.IsFinite(level)) return false;
         }
         return true;
     }
@@ -114,7 +115,8 @@ public sealed class Explosives(World world) {
             if (inReach) reached.Add(thing);
         }
         BlastPeople(charge, blast);
-        BlastThings(charge);
+        BlastThings(charge, blast);
+        if (world.WolfPatrols.Blast(charge.Pos, charge.CaveFloor)) world.Play("rock_blast", charge.Pos);
         blast.PassSections = world.Pass.Blast(charge.Pos, charge.CaveFloor);
         world.S.Blasts.Add(blast);
         world.Play("explosion", charge.Pos);
@@ -174,7 +176,7 @@ public sealed class Explosives(World world) {
     /// into a few loose pieces, clears the other plants and loose things, and sets off other charges.
     /// What the diary's story needs, water, stumps and holes stay.
     /// </summary>
-    private void BlastThings(Thing charge) {
+    private void BlastThings(Thing charge, Blast blast) {
         foreach (var thing in reached) {
             if (world.Find(thing.Id) != thing) continue;
             switch (thing.Kind) {
@@ -188,7 +190,7 @@ public sealed class Explosives(World world) {
                     if (TreePlanting.IsYoung(thing)) { world.LeafSpots.TreeFelled(thing); world.S.Things.Remove(thing); } else world.Fell(thing, charge.Pos);
                     break;
                 case ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter:
-                    Shatter(thing);
+                    Shatter(thing, blast);
                     break;
                 case ThingKind.Boat:
                     world.Boats.Destroy(thing);
@@ -224,12 +226,23 @@ public sealed class Explosives(World world) {
             if (rock.CaveFloor is not float level) { if (world.CanStand(at)) return at; } else if (ValleyCaves.Map.Stand(at, level, out var spot)) { floor = spot.Floor; return at; }
         }
         // A saltpeter deposit sits in its wall, where nothing loose can lie: its leftovers fall to the floor in front of it.
-        return rock.Kind == ThingKind.Saltpeter ? rock.Pos - Vector2.FromAngle(rock.Rotation) * Saltpeter.StandOff : rock.Pos;
+        return rock.Kind == ThingKind.Saltpeter ? InFront(rock) : rock.Pos;
     }
 
-    /// <summary>Breaks a rock or a deposit: nothing is left to mine, and half of what it held lies about in loose heaps to pick up.</summary>
-    private void Shatter(Thing rock) {
+    /// <summary>The cave floor in front of a saltpeter deposit's wall.</summary>
+    private static Vector2 InFront(Thing saltpeter) => saltpeter.Pos - Vector2.FromAngle(saltpeter.Rotation) * Saltpeter.StandOff;
+
+    /// <summary>
+    /// Breaks a rock or a deposit: nothing is left to mine, and half of what it held lies about in loose heaps to pick up.
+    /// Every window rolls rubble from it, but for the far exit's deposit, whose own stones fall.
+    /// </summary>
+    private void Shatter(Thing rock, Blast blast) {
         if (rock.Remaining <= 0) return;
+        if (!CaveBlockage.Is(rock)) {
+            // A saltpeter deposit sits in its wall: its rubble rolls from the floor in front of it.
+            var from = rock.Kind == ThingKind.Saltpeter ? InFront(rock) : rock.Pos;
+            blast.Rocks.Add(new BlastRock { X = from.X, Y = from.Y, CaveFloor = rock.CaveFloor });
+        }
         int left = (rock.Remaining + 1) / 2, heaps = Math.Min(Leftovers, left);
         rock.Remaining = 0;
         if (CaveBlockage.Is(rock)) rock.Progress = world.Time;

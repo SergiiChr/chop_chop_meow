@@ -10,7 +10,7 @@ public sealed class CaveBlockageProp : Prop {
     private static readonly int Pieces = CaveBlockage.Pieces.Length, Progressive = Pieces - Supports;
     private const float FallSeconds = 1.1f;
     // Local triplanar mapping keeps the rock grain attached even as the underside rolls into view.
-    private static readonly StandardMaterial3D Rock = RollingMaterial();
+    internal static readonly StandardMaterial3D Rock = RollingMaterial();
     private static StandardMaterial3D RollingMaterial() {
         var rock = (StandardMaterial3D)NatureShape.PlainRock.Duplicate();
         rock.Uv1Triplanar = true;

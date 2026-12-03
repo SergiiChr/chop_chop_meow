@@ -90,6 +90,7 @@ public partial class WorldView : Node3D {
     private BadlandsWildlifeView badlandsWildlife = null!;
     private BlastView blasts = null!;
     private PassView passRock = null!;
+    private DenRubbleView denRubble = null!;
     private bool badlandsShown, caveDaylightShown, caveFogShown;
     public bool EntranceDaylight => caves.EntranceDaylight;
     /// <summary>The players' figures, which stay in view when the valley is hidden for someone in the caves.</summary>
@@ -327,6 +328,7 @@ public partial class WorldView : Node3D {
         badlands = new BadlandsView { Visible = false }; scene.AddChild(badlands);
         badlandsWildlife = new BadlandsWildlifeView(badlands);
         passRock = new PassView(scene);
+        denRubble = new DenRubbleView(scene, people);
         BadlandsView.Warm(warmStage);
         BadlandsWildlifeView.Warm(warmStage);
         BuildLook();
@@ -334,6 +336,7 @@ public partial class WorldView : Node3D {
         BuildEffects(this);
         blasts = new BlastView(this, this);
         BlastView.Warm(warmStage);
+        DenRubbleView.Warm(warmStage);
         PileShape.Warm(World.Data);
         DoorCheckView.Warm();
         WorldModels.Warm(warmStage); PileShape.Stage(warmStage, World.Data); LakeDressing.Warm(warmStage);
@@ -824,6 +827,7 @@ public partial class WorldView : Node3D {
         // The blasts first: one that brings a section of the pass down starts it sinking before the rock is drawn gone.
         blasts.Update(World, dt);
         passRock.Update(World.Pass, dt);
+        denRubble.Update(World);
         worldReplaced = false;
         UpdateCounterHits(dt);
         UpdateEffects(dt);

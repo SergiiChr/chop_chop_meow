@@ -26,4 +26,15 @@ internal static class MountainPassSteps {
             if (world.Player.DistanceTo(before) < Pace / 4) return;
         }
     }
+
+    /// <summary>The player brings down every rock of the pass, a charge at the face of each from the valley's side.</summary>
+    public static void BlastOpen(World world) {
+        for (int section = 0; section < MountainPass.Sections; section++) {
+            Checks.Require(!world.Pass.Open, $"the pass should still be closed with {section} charges used");
+            WalkTrail(world, PassTerrain.ValleyEnd, Face(section));
+            Checks.Require(world.Player.DistanceTo(Face(section)) < .3f, $"the player should reach rock {section + 1} through the gaps, but stands at {world.Player}");
+            ExplosiveSteps.SetOff(world, ExplosiveSteps.PutDownCharge(world, Face(section)), PassTerrain.ValleyEnd + new Vector2(0, 8));
+        }
+        Checks.Require(world.Pass.Open, $"{MountainPass.Sections} charges, one at each rock, should open the pass");
+    }
 }

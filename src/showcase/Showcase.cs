@@ -71,8 +71,12 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (popup) world.S.Milestones.Add("bench");
     }
 
-    /// <summary>Builds the scene; --zoom then overrides its camera zoom, for looking closely at a model.</summary>
+    /// <summary>
+    /// Builds the scene; --zoom then overrides its camera zoom, for looking closely at a model.
+    /// <c>--den-down</c> with a den's number has a blast already have brought that den down.
+    /// </summary>
     private void Stage() {
+        if (Launch.Value("--den-down") is string down) world.S.DensDestroyed |= 1 << int.Parse(down) - 1;
         if (Launch.Has("--cave-blockage")) { CaveBlockageReview(); return; }
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
         if (Launch.Value("--blast") is string blast) { BlastReview(blast); return; }
@@ -126,8 +130,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     }
 
     /// <summary>
-    /// A charge with a burning fuse at a camp, by a campfire with a worker on every seat, or at the pass's next standing
-    /// rock, for looking at the blast.
+    /// A charge with a burning fuse at a camp, by a campfire with a worker on every seat, at the pass's next standing
+    /// rock, or at the mouth of the den <c>--den</c> numbers, for looking at the blast.
     /// <c>--fuse</c> sets the seconds left, <c>--blast-near</c> stands the player in reach, <c>--pass-cleared</c> brings
     /// down the first rocks beforehand and <c>--pass-from badlands</c> approaches from the far side.
     /// </summary>
@@ -147,6 +151,12 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             // The camera looks at the rock rather than the player, so what the blast leaves of it shows.
             float middle = (span.Valley + span.Badlands) / 2;
             view.CameraOn = new Vector2(PassTerrain.Centre(middle), middle);
+        } else if (scene == "den") {
+            var den = WolfPatrols.Dens[(int)Launch.Number("--den", 1) - 1];
+            at = den.Door;
+            world.S.Things.RemoveAll(thing => thing.Pos.DistanceTo(den.Door) < 7);
+            stand = den.Door + den.Face * (Launch.Has("--blast-near") ? 2.5f : 8);
+            view.CameraOn = den.Mouth;
         } else if (scene == "campfire") {
             // Every seat round a campfire taken by a worker on a break, and wolves closing in once it is dusk.
             var fire = world.Add(ThingKind.Campfire, Terrain.Spawn + new Vector2(1, -3));
@@ -179,6 +189,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             world.S.Workers.Add(new Worker { Id = world.S.NextId++, Name = "Worker", Pos = at + new Vector2(-2, 1) });
             if (world.Dusk) world.S.Wolves.Add(new Wolf { Pos = at + new Vector2(1.5f, 2.5f) });
             stand = at + (Launch.Has("--blast-near") ? new Vector2(2.5f, 2) : new Vector2(7, 5));
+            view.CameraOn = at;
         }
         world.Player = stand;
         world.Add(ThingKind.ExplosiveCharge, at).Fuse = Launch.Number("--fuse", 3);
@@ -277,6 +288,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 "dead2" => Before(ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1]),
                 ['s', 'a', 'l', 't', .. var deposit] => BySaltpeter(deposit.Length > 0 ? int.Parse(deposit) : 0),
                 ['d', 'e', 'n', var den] => BeforeDen(den - '1'),
+                ['c', 'r', 'a', 'w', 'l', var den] => InCrawl(den - '1'),
                 ['t', .. var passage] => Along(passage),
                 _ => (ValleyCaves.Map.Places[int.Parse(start)], ValleyCaves.Map.Places[int.Parse(start)] + Vector3.Right),
             };
@@ -309,6 +321,12 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
 
     /// <summary>A spot a few steps back along the passage from one of its ends, and that end to look at.</summary>
     private static (Vector3 At, Vector3 Toward) Before(Vector3 end, Vector2 back) => (end + new Vector3(back.X, 0, back.Y) * 2.6f, end);
+
+    /// <summary>A spot in a den's crawl, two and a half metres before the den, and the crawl's end to look at.</summary>
+    private static (Vector3 At, Vector3 Toward) InCrawl(int den) {
+        var crawl = ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[den]];
+        return (crawl.At(crawl.Length - 2.5f), crawl.At(crawl.Length));
+    }
 
     /// <summary>A spot in the low passage that leads up to a den's crawl, three metres before the crawl, and the crawl to look into.</summary>
     private static (Vector3 At, Vector3 Toward) BeforeDen(int den) {

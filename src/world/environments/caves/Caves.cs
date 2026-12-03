@@ -139,15 +139,18 @@ public sealed class Caves(World world) {
 
     internal const string NotBelow = "That cannot go up underground.";
     internal const string NoRoomBelow = "Choose open cave floor where you can stand upright.";
+    internal const string NoFloorBelow = "Choose open cave floor.";
 
     /// <summary>Whether the acting player, underground, could stand upright at a spot on their level.</summary>
     internal bool Open(Vector2 at) => world.S.Actor.CaveFloor is float floor && Map.Stand(at, floor, out var spot) && spot.Stance == CaveStance.Standing;
 
-    /// <summary>Whether a building or container has open floor under all of it at a spot, where one can stand upright.</summary>
+    /// <summary>Whether a building or container has open floor under all of it at a spot, where one can stand upright. A charge needs only the floor.</summary>
     internal bool Fits(ThingKind kind, Vector2 at) {
-        if (!Open(at)) return false;
+        bool low = kind == ThingKind.ExplosiveCharge;
+        bool Floor(Vector2 spot) => low ? world.S.Actor.CaveFloor is float floor && Map.Stand(spot, floor, out _) : Open(spot);
+        if (!Floor(at)) return false;
         float reach = World.Footprint(kind);
-        for (int i = 0; i < 8; i++) if (!Open(at + Vector2.FromAngle(i * Mathf.Tau / 8) * reach)) return false;
+        for (int i = 0; i < 8; i++) if (!Floor(at + Vector2.FromAngle(i * Mathf.Tau / 8) * reach)) return false;
         return true;
     }
 

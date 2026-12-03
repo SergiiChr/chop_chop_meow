@@ -28,17 +28,27 @@ internal sealed class BlastView {
         public bool Landed;
     }
 
-    /// <summary>A stone of a fallen section of the pass, rolling along the trail: how far along and to the side it is and how fast it moves each way.</summary>
+    /// <summary>
+    /// A stone rolling from fallen pass rock or from a rock a blast broke: where it is, how fast it moves over the
+    /// ground and up, and for one on the pass how far along the trail it may roll.
+    /// </summary>
     private sealed class Stone {
         public required Node3D Node;
         public required MeshInstance3D Mesh;
         public Basis Shape;
         public Vector3 Scale;
-        public float Radius, Along, Side, Speed, Drift, Lift, Rise, Lowest, Highest, Age, Life;
+        public Vector2 At, Velocity;
+        /// <summary>The height of the cave floor it rolls on, or null for one on the ground above.</summary>
+        public float? Floor;
+        public bool OnTrail;
+        public float Radius, Lift, Rise, Lowest, Highest, Age, Life;
     }
 
-    /// <summary>Stones that roll from each fallen section, how far past the trail's ends they may roll, and the seconds one takes to fade away.</summary>
-    private const int StonesASection = 12;
+    /// <summary>
+    /// Stones that roll from each fallen section and from each broken rock, how many may roll at once, how far past
+    /// the trail's ends they may roll, and the seconds one takes to fade away.
+    /// </summary>
+    private const int StonesASection = 12, StonesARock = 5, MostStones = 72;
     private const float StonesPast = 5, StoneFade = 1.4f;
 
     private readonly List<Stone> stones = new();
@@ -126,6 +136,7 @@ internal sealed class BlastView {
             for (int section = 0; section < MountainPass.Sections; section++)
                 if ((blast.PassSections >> section & 1) != 0) Tumble(section, world.Pass);
         }
+        foreach (var rock in blast.Rocks) Scatter(rock, blast);
         foreach (var victim in blast.Victims) TearApart(victim, blast, floor);
     }
 
@@ -148,55 +159,74 @@ internal sealed class BlastView {
             float radius = .16f + Roll() * Roll() * .4f;
             float y = Mathf.Lerp(badlands, valley, Roll());
             bool toValley = lowest >= badlands || highest > valley && Roll() < .5f;
-            // One of the loose stones' own shapes, turned about its middle so it rolls.
-            var shape = NatureShape.Pebble(rolls.Next(NatureShape.Variants));
-            var bounds = shape.GetAabb();
-            var node = Pivot(root, Vector3.Zero);
-            var mesh = Add(node, shape, NatureShape.PlainRock, -bounds.GetCenter());
-            stones.Add(new Stone {
-                Node = node,
-                Mesh = mesh,
-                Shape = new Basis(new Vector3(Roll() - .5f, Roll() - .5f, Roll() - .5f).Normalized(), Roll() * Mathf.Tau),
-                Scale = Vector3.One * (2 * radius / bounds.GetLongestAxisSize()),
-                Radius = radius,
-                Along = y,
-                Side = (Roll() - .5f) * 2 * (PassTerrain.HalfWidth - radius),
-                Speed = (toValley ? 1 : -1) * (2.2f + Roll() * 4.5f),
-                Drift = (Roll() - .5f) * 1.6f,
-                Lift = .3f + Roll() * 2.6f,
-                Rise = Roll() * 3,
-                Lowest = lowest + radius,
-                Highest = highest - radius,
-                Life = 4 + Roll() * 3,
-            });
-            Place(stones[^1]);
+            var stone = StartStone(radius, new Vector2(PassTerrain.Centre(y) + (Roll() - .5f) * 2 * (PassTerrain.HalfWidth - radius), y),
+                new Vector2((Roll() - .5f) * 1.6f, (toValley ? 1 : -1) * (2.2f + Roll() * 4.5f)), .3f + Roll() * 2.6f, 4 + Roll() * 3);
+            stone.OnTrail = true;
+            stone.Lowest = lowest + radius;
+            stone.Highest = highest - radius;
         }
     }
 
-    /// <summary>Rolls a stone on along the trail until it lies still, then fades it away. False once it is gone.</summary>
+    /// <summary>Rubble of a rock or a deposit the blast broke rolls a little way off, away from the blast.</summary>
+    private void Scatter(BlastRock rock, Blast blast) {
+        var away = (rock.Pos - blast.Pos).Normalized();
+        if (!away.IsFinite() || away == Vector2.Zero) away = Vector2.Right;
+        for (int i = 0; i < StonesARock && stones.Count < MostStones; i++) {
+            float radius = .1f + Roll() * Roll() * .22f;
+            var heading = away.Rotated((Roll() - .5f) * 2.4f);
+            StartStone(radius, rock.Pos + heading * Roll() * .4f, heading * (1 + Roll() * 2.6f), .2f + Roll() * .9f, 3 + Roll() * 2).Floor = rock.CaveFloor;
+        }
+    }
+
+    /// <summary>Starts a stone of one of the loose stones' own shapes rolling, turned about its middle so it rolls.</summary>
+    private Stone StartStone(float radius, Vector2 at, Vector2 velocity, float lift, float life) {
+        var shape = NatureShape.Pebble(rolls.Next(NatureShape.Variants));
+        var bounds = shape.GetAabb();
+        var node = Pivot(root, Vector3.Zero);
+        var stone = new Stone {
+            Node = node,
+            Mesh = Add(node, shape, NatureShape.PlainRock, -bounds.GetCenter()),
+            Shape = new Basis(new Vector3(Roll() - .5f, Roll() - .5f, Roll() - .5f).Normalized(), Roll() * Mathf.Tau),
+            Scale = Vector3.One * (2 * radius / bounds.GetLongestAxisSize()),
+            Radius = radius,
+            At = at,
+            Velocity = velocity,
+            Lift = lift,
+            Rise = Roll() * 3,
+            Life = life,
+        };
+        stones.Add(stone);
+        Place(stone);
+        return stone;
+    }
+
+    /// <summary>Rolls a stone on until it lies still, then fades it away. False once it is gone.</summary>
     private static bool Move(Stone stone, float dt) {
         stone.Age += dt;
         if (stone.Age >= stone.Life) return false;
         stone.Rise -= Gravity * dt;
         stone.Lift += stone.Rise * dt;
         if (stone.Lift < 0) { stone.Lift = 0; stone.Rise = stone.Rise < -2 ? -stone.Rise * .3f : 0; }
-        float slowing = MathF.Exp(-(stone.Lift > 0 ? .25f : 1.1f) * dt);
-        stone.Speed *= slowing; stone.Drift *= slowing;
-        float along = Math.Clamp(stone.Along + stone.Speed * dt, stone.Lowest, stone.Highest);
-        float reach = PassTerrain.HalfWidth - stone.Radius, side = Math.Clamp(stone.Side + stone.Drift * dt, -reach, reach);
+        stone.Velocity *= MathF.Exp(-(stone.Lift > 0 ? .25f : 1.1f) * dt);
+        var next = stone.At + stone.Velocity * dt;
+        if (stone.OnTrail) {
+            // It stops at standing rock and keeps to the trail's width.
+            float along = Math.Clamp(next.Y, stone.Lowest, stone.Highest), reach = PassTerrain.HalfWidth - stone.Radius;
+            if (along != next.Y) stone.Velocity = stone.Velocity with { Y = 0 };
+            next = new Vector2(PassTerrain.Centre(along) + Math.Clamp(next.X - PassTerrain.Centre(along), -reach, reach), along);
+        }
         // A stone turns as far as it travels over the ground.
-        var moved = new Vector3(side - stone.Side, 0, along - stone.Along);
-        if (along == stone.Lowest || along == stone.Highest) stone.Speed = 0;
+        var moved = WorldView.To3(next - stone.At);
         if (moved.LengthSquared() > 1e-10f)
             stone.Shape = new Basis(Vector3.Up.Cross(moved).Normalized(), moved.Length() / stone.Radius) * stone.Shape;
-        stone.Along = along; stone.Side = side;
+        stone.At = next;
         Place(stone);
         return true;
     }
 
     private static void Place(Stone stone) {
-        var at = new Vector2(PassTerrain.Centre(stone.Along) + stone.Side, stone.Along);
-        stone.Node.Position = WorldView.To3(at, PassTerrain.Height(at) + stone.Lift + stone.Radius * .7f);
+        float ground = stone.Floor ?? WorldView.StandsAt(stone.At).Y;
+        stone.Node.Position = WorldView.To3(stone.At, ground + stone.Lift + stone.Radius * .7f);
         stone.Node.Basis = stone.Shape.Orthonormalized() * Basis.FromScale(stone.Scale);
         float fading = 1 - Math.Clamp((stone.Life - stone.Age) / StoneFade, 0, 1);
         if (fading > 0) SetFade(stone.Mesh, NatureShape.PlainRock, fading);

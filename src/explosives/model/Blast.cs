@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 
 /// <summary>
 /// An explosion that has just gone off, kept for a few seconds so every window can show it: where it was, which rock
-/// of the pass came down with it and who it tore apart.
+/// of the pass came down with it, which rocks and deposits it broke and who it tore apart.
 /// </summary>
 public sealed class Blast {
     public int Id { get; set; }
@@ -19,5 +19,6 @@ public sealed class Blast {
     /// <summary>The sections of the pass's rock it brought down, one bit each.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PassSections { get; set; }
     public List<BlastVictim> Victims { get; set; } = new();
+    public List<BlastRock> Rocks { get; set; } = new();
     [JsonIgnore] public Vector2 Pos => new(X, Y);
 }
