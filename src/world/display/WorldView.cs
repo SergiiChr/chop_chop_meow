@@ -64,6 +64,13 @@ public partial class WorldView : Node3D {
     internal bool ReviewPlayerHidden;
     public float? CameraPitch;
     private Camera3D camera = null!;
+    internal OverheadCameraTurn OverheadCamera { get; } = new();
+
+    /// <summary>Turns the overhead camera without changing the first-person view.</summary>
+    internal void TurnOverheadCamera(int quarters) {
+        if (!FirstPerson) OverheadCamera.Turn(quarters);
+    }
+
     private readonly FirstPersonCamera firstPerson = new();
     public bool FirstPersonPreview, MouseLook;
     /// <summary>The first-person view follows the eagle's landing before the usual overhead death view.</summary>
@@ -491,7 +498,8 @@ public partial class WorldView : Node3D {
         camera.Size = (AnimationReview ? (ReviewWolfClip >= 0 ? 3.2f : ReviewClip >= 0 ? 2.6f : WaterReview != null ? 3.4f : 11) / ReviewZoom : BaseSize) / Zoom;
         float pitch = Mathf.DegToRad(AnimationReview ? ReviewPitch : CameraPitch ?? Pitch), across = MathF.Cos(pitch) * Mathf.Sqrt2 / 2;
         float turn = AnimationReview && WaterReview != null ? CameraTurn - ReviewTurn : CameraTurn;
-        var back = new Vector3(across, MathF.Sin(pitch), across).Rotated(Vector3.Up, Mathf.DegToRad(turn));
+        var back = To3(OverheadCamera.RotateGround(new Vector2(across, across)), MathF.Sin(pitch))
+            .Rotated(Vector3.Up, Mathf.DegToRad(turn));
         var target = AnimationReview ? ReviewCenter + To3(reviewActor.Position, WaterReview != null ? reviewActor.Lift : 0)
             : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? followed, ReviewCameraLift + caveCameraFloor);
         if (badlandsShown) target.Y += BadlandsTerrain.Height(followed);
@@ -742,12 +750,14 @@ public partial class WorldView : Node3D {
 
     // The camera is orthogonal, so where a point shows on screen is a straight-line function of where it is in the world.
     // Read once a frame, it places every tree, building and head on screen without asking the camera for each.
-    private Vector2 screenOrigin, screenX, screenZ, screenUp;
+    private Vector2 screenOrigin, screenX, screenZ, screenUp, towardCamera;
     private void ReadScreenAxes() {
         screenOrigin = camera.UnprojectPosition(Vector3.Zero);
         screenX = camera.UnprojectPosition(Vector3.Right) - screenOrigin;
         screenZ = camera.UnprojectPosition(Vector3.Back) - screenOrigin;
         screenUp = camera.UnprojectPosition(Vector3.Up) - screenOrigin;
+        var back = camera.Basis.Z;
+        towardCamera = new Vector2(back.X, back.Z);
     }
     /// <summary>Where a world position shows on screen, by the axes last read.</summary>
     private Vector2 OnScreen(Vector2 at, float height = 0) => screenOrigin + screenX * at.X + screenZ * at.Y + screenUp * height;
@@ -770,7 +780,7 @@ public partial class WorldView : Node3D {
 
     private bool Covers(Thing tree, Thing thing, float ppu) {
         // Depth decides which object is in front; projected volumes must then actually overlap.
-        if (tree.X + tree.Y <= thing.X + thing.Y) return false;
+        if ((tree.Pos - thing.Pos).Dot(towardCamera) <= 0) return false;
         var thingHits = HitsOf(thing);
         Span<Rect2> thingRects = stackalloc Rect2[thingHits.Length];
         for (int i = 0; i < thingHits.Length; i++) thingRects[i] = ScreenRect(thing.Pos, thingHits[i], ppu);
@@ -782,7 +792,7 @@ public partial class WorldView : Node3D {
     }
 
     private bool TreeCoversPerson(Thing tree, Vector2 person, float ppu) {
-        if (tree.X + tree.Y <= person.X + person.Y) return false;
+        if ((tree.Pos - person).Dot(towardCamera) <= 0) return false;
         var head = OnScreen(person, 1.2f);
         foreach (var hit in HitsOf(tree)) if (ScreenRect(tree.Pos, hit, ppu).HasPoint(head)) return true;
         return false;
@@ -827,6 +837,8 @@ public partial class WorldView : Node3D {
         // The sun and the light move every frame by the window's own clock, which each server update corrects.
         UpdateLighting(Clocked(dayClock, World.Time, true, dt));
         UpdateLook(dt);
+        bool mountainCutaway = !OverheadCamera.AtStartingAngle && !FirstPerson && !belowShown && !badlandsShown;
+        terrainView.SetOverheadMountainCutaway(mountainCutaway);
         UpdateFog();
         overlay.QueueRedraw();
     }
@@ -965,7 +977,7 @@ public partial class WorldView : Node3D {
             if (work is ActorAction.Hammer or ActorAction.Pack or ActorAction.Grind or ActorAction.TwistRope && assignment?.Processing != true && assignment?.Kind is not (ThingKind.Mine or ThingKind.Pier)) work = ActorAction.Idle;
             var campfire = work is ActorAction.Sit or ActorAction.Perch ? CampfireMusicView.At(World, Sounds, worker) : default;
             // A protester turns the sign toward the camera.
-            var facing = work == ActorAction.Protest ? worker.Pos + Vector2.One
+            var facing = work == ActorAction.Protest ? worker.Pos + (FirstPerson ? Vector2.One : OverheadCamera.RotateGround(Vector2.One))
                 : work is ActorAction.Sit or ActorAction.Perch ? worker.Pos + Vector2.FromAngle(worker.LunchHeading) : work == ActorAction.Pack && assignment?.Kind == ThingKind.Packer ? worker.Pos + Vector2.Down.Rotated(assignment.Rotation)
                 : assignment is { Kind: ThingKind.Mine } mine ? Mines.Facing(mine, worker.Pos) : assignment?.Pos ?? worker.Pos;
             if (assignment is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) facing = PierSite.ConstructionTarget(assignment);

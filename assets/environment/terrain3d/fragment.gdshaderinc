@@ -1,4 +1,16 @@
 
+    // Keep a low rim at the foot of the mountain and leave its shadows intact.
+    // Take out higher rock only where the ray through it reaches the valley floor or people standing on it.
+    vec3 cutaway_back = INV_VIEW_MATRIX[2].xyz;
+    if (overhead_mountain_cutaway && !IN_SHADOW_PASS && v_vertex.y > 1.4 && cutaway_back.y > 0.05) {
+        vec2 back_per_metre = cutaway_back.xz / cutaway_back.y;
+        vec2 floor_uv = (v_vertex.xz - back_per_metre * v_vertex.y - map_corner) / map_span;
+        vec2 head_uv = floor_uv + back_per_metre * (1.7 / map_span);
+        float valley = max(texture(woods_distance, floor_uv).r, texture(woods_distance, head_uv).r) * woods_reach;
+        float grain = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+        if (valley > 0.2 + 0.45 * grain) discard;
+    }
+
     // Leave the mountain open where the cave's first metres run under it: an arch a little larger than the passage,
     // with a broken edge, as rock breaks.
     if (v_vertex.y > 0.01 && v_vertex.y < 2.2) {

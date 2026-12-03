@@ -242,7 +242,7 @@ public sealed class PlayerControl {
 
     private Vector2 HeldDirection() {
         var keys = MovementKeys();
-        return view.FirstPerson ? view.FirstPersonMove(keys) : KeyDirection(keys.X, keys.Y);
+        return view.FirstPerson ? view.FirstPersonMove(keys) : view.OverheadCamera.RotateGround(KeyDirection(keys.X, keys.Y));
     }
 
     /// <summary>The ground direction for right <paramref name="x"/> and down <paramref name="y"/> on screen, each -1, 0 or 1 as movement keys give them.</summary>
