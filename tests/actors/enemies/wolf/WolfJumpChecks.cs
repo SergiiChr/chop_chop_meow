@@ -11,6 +11,7 @@ using static WorldSteps;
 public static class WolfJumpChecks {
     public static void Run(GameData data) {
         Test(CheckAWolfJumpsUpToAPlayerOnALedgeAPersonCanClimb, data);
+        Test(CheckAWolfRunsUpToAWallJump, data);
         Test(CheckAllFourPawsPushOffTheWall);
         Test(CheckTheHindLegsFoldSmoothlyDuringALedgeJump);
         Test(CheckAWolfLeapsClearOverALedgeUpToAPullUp);
@@ -35,15 +36,56 @@ public static class WolfJumpChecks {
         }
     }
 
+    private static void CheckAWolfRunsUpToAWallJump(GameData data) {
+        foreach (var (start, obstacle) in new[] { (6f, 0f), (.85f, 0f), (.85f, 1.3f), (.85f, 3.4f) }) {
+            var world = NightWorld(data);
+            var wall = InstallSurface(world);
+            wall.Height = 1.84f;
+            if (obstacle > 0) world.WalkingSurfaces.Add(new FlatSurface(wall.Edge - Vector2.Right * (4 + obstacle)) { Height = .8f });
+            world.Player = wall.Edge + Vector2.Right * 3;
+            var wolf = PlaceWolf(world, new Wolf { Pos = wall.Edge - Vector2.Right * start, Target = world.Me.Id });
+            if (start < 1 && obstacle == 0) {
+                RunWolf(world, wolf, wall.Edge, 2, () => wolf.Jump?.RunUp == WolfRunUp.BackingUp);
+                string saved = world.Serialize();
+                RemoveWolves(world, w => w == wolf);
+                world.Deserialize(saved);
+                wolf = world.Wolves.Single();
+                Require(wolf.Jump?.RunUp == WolfRunUp.BackingUp, "a loaded wolf must resume backing up for the same wall");
+            }
+            float furthest = start;
+            RunWolf(world, wolf, wall.Edge, 10, () => {
+                furthest = Math.Max(furthest, wall.Edge.X - wolf.Pos.X);
+                return wolf.Jump is { RunUp: WolfRunUp.None };
+            });
+            Require(wolf.Jump != null, "the wolf never left the ground for the wall");
+            var jump = wolf.Jump!;
+            Require(jump.Kind == WolfJumpKind.WallUp && jump.Valid, "the wolf must start a valid wall jump");
+            var k = jump.Timing;
+            float gap = jump.At(k.Takeoff).DistanceTo(jump.Edge);
+            if (obstacle > 0) Require(furthest < obstacle, "the wolf backed across a second ledge for its run-up");
+            if (obstacle == 1.3f) {
+                Require(furthest < 1.3f && gap < 1.3f, "the wolf must jump short when a ledge cuts off its run-up");
+            } else {
+                Require(furthest > 3 && gap > 1.4f, $"the wolf ran from {furthest:F2} m and lifted off {gap:F2} m from the wall");
+                Require(jump.At(k.Takeoff).DistanceTo(jump.From) > .2f &&
+                    jump.At(k.Takeoff).DistanceTo(jump.At(k.ForePlant)) > .9f,
+                    "the final stride must carry straight into a forward leap before the forepaws catch");
+            }
+            RunWolf(world, wolf, wall.Edge, 4, () => wolf.Jump == null);
+            Require(Math.Abs(world.WalkingHeight(wolf.Pos) - wall.Height) < .01f, "the wolf must land on the wall it ran at");
+        }
+    }
+
     private static void CheckAllFourPawsPushOffTheWall() {
         var model = new WolfModel();
         try {
-            foreach (float height in new[] { 1.31f, 1.56f, SurfaceCrossing.TallestClimb }) {
+            foreach (var (height, gapAtStart) in new[] { (1.31f, .75f), (1.31f, 2.05f), (1.56f, 2.05f),
+                (SurfaceCrossing.TallestClimb, .75f), (SurfaceCrossing.TallestClimb, 2.05f) }) {
                 var jump = new WolfJump {
                     Kind = WolfJumpKind.WallUp,
                     From = Vector2.Zero,
-                    Edge = new(.75f, 0),
-                    To = new(1.5f, 0),
+                    Edge = new(gapAtStart, 0),
+                    To = new(gapAtStart + .75f, 0),
                     ToHeight = height
                 };
                 var k = jump.Timing;
@@ -94,8 +136,8 @@ public static class WolfJumpChecks {
                 var jump = new WolfJump {
                     Kind = kind,
                     From = Vector2.Zero,
-                    Edge = new(.75f, 0),
-                    To = new(kind == WolfJumpKind.Down ? 1.75f : 1.5f, 0),
+                    Edge = new(kind == WolfJumpKind.WallUp ? 2.05f : .75f, 0),
+                    To = new(kind == WolfJumpKind.WallUp ? 2.8f : kind == WolfJumpKind.Down ? 1.75f : 1.5f, 0),
                     ToHeight = height
                 };
                 var k = jump.Timing;
@@ -137,8 +179,8 @@ public static class WolfJumpChecks {
             var (closest, leg, at) = ClosestPaw(new WolfJump {
                 Kind = kind,
                 From = Vector2.Zero,
-                Edge = new(.75f, 0),
-                To = new(kind == WolfJumpKind.Down ? 1.75f : 1.5f, 0),
+                Edge = new(kind == WolfJumpKind.WallUp ? 2.05f : .75f, 0),
+                To = new(kind == WolfJumpKind.WallUp ? 2.8f : 1.75f, 0),
                 ToHeight = height
             }, face: 0);
             Require(closest >= -.01f, $"a wolf's paws must stay out of a {height:F2} m ledge it jumps, paw {leg} sank " +

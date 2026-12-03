@@ -4,6 +4,9 @@ using Godot;
 
 namespace ChopChopMeow;
 
+/// <summary>Ground movement before a wolf that met a wall at close quarters springs at it.</summary>
+public enum WolfRunUp { None, BackingUp, Running }
+
 /// <summary>
 /// A wolf's jump over a ledge, saved and sent with the wolf: where it took off, the ledge's face, where it aims to land,
 /// the heights of both sides and how far into the jump it is.
@@ -11,6 +14,7 @@ namespace ChopChopMeow;
 /// </summary>
 public sealed class WolfJump {
     public WolfJumpKind Kind { get; set; }
+    public WolfRunUp RunUp { get; set; }
     public float FromX { get; set; }
     public float FromY { get; set; }
     public float EdgeX { get; set; }
@@ -84,7 +88,8 @@ public sealed class WolfJump {
     internal bool Done => Time >= Timing.Seconds;
     internal Vector2 Forward => (Edge - From).Normalized();
 
-    internal bool Valid => Enum.IsDefined(Kind) && From.IsFinite() && Edge.IsFinite() && To.IsFinite() &&
+    internal bool Valid => Enum.IsDefined(Kind) && Enum.IsDefined(RunUp) &&
+        (RunUp == WolfRunUp.None || (Kind == WolfJumpKind.WallUp && Time == 0)) && From.IsFinite() && Edge.IsFinite() && To.IsFinite() &&
         float.IsFinite(FromHeight) && float.IsFinite(ToHeight) && Time >= 0 && Time <= Timing.Seconds &&
         From.DistanceTo(To) is > 0 and <= Longest && From.DistanceTo(Edge) > 0;
 
@@ -112,11 +117,17 @@ public sealed class WolfJump {
     /// <summary>The two flights meet at the wall, with the forward speed changing steadily through the push.</summary>
     private float OverWall(Keys k, float t) {
         float mid = (k.KickFrom + k.KickTo) / 2, wall = WallShare(WallGap);
-        float approach = wall / (mid - k.Takeoff), away = (1 - wall) / (k.Contact - mid);
-        if (t <= k.KickFrom) return approach * Math.Max(0, t - k.Takeoff);
+        float stride = Math.Max(0, From.DistanceTo(Edge) - WolfJumps.Takeoff) / From.DistanceTo(To);
+        float approach = (wall - stride) / (mid - k.Takeoff), away = (1 - wall) / (k.Contact - mid);
+        if (t <= k.KickFrom) {
+            // Carry the last running stride through takeoff. The forepaws absorb that extra forward speed as they plant.
+            float brake = .05f / k.Seconds, catching = Math.Clamp(t - k.ForePlant, 0, brake);
+            float run = (Math.Min(t, k.ForePlant) + catching * (1 - .5f * catching / brake)) / (k.ForePlant + .5f * brake);
+            return stride * run + approach * Math.Max(0, t - k.Takeoff);
+        }
         if (t >= k.KickTo) return 1 - away * Math.Max(0, k.Contact - t);
         float pushing = t - k.KickFrom;
-        return approach * (t - k.Takeoff) + .5f * (away - approach) * pushing * pushing / (k.KickTo - k.KickFrom);
+        return stride + approach * (t - k.Takeoff) + .5f * (away - approach) * pushing * pushing / (k.KickTo - k.KickFrom);
     }
 
     /// <summary>How high the ground point under the wolf's body is at <paramref name="t"/>, a share of the jump.</summary>

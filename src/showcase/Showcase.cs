@@ -237,8 +237,9 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         world.S.Workers.Clear(); world.S.Wolves.Clear();
         world.S.Time = world.Data.DaySeconds * .2f;
         var review = new SurfaceCrossingReview();
+        float wolfStart = change is > SurfaceCrossing.MuscleUpFrom and <= SurfaceCrossing.TallestClimb ? 6 : 2.5f;
         review.SetUp(world, view, at, change, Launch.Number("--surface-angle", 0), !Launch.Has("--surface-manual"),
-            Launch.Has("--surface-stop"), Launch.Has("--surface-wolf"));
+            Launch.Has("--surface-stop"), Launch.Has("--surface-wolf") ? Launch.Number("--surface-wolf-start", wolfStart) : null);
         view.AddChild(review);
         view.Zoom = Launch.Number("--zoom", 3.4f);
         view.ReviewCameraLift = Mathf.Abs(change) * .45f;

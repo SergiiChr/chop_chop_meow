@@ -85,6 +85,7 @@ internal static class WolfJumpPoses {
         var at = jump.At(t);
         float ground = jump.HeightAt(t);
         var forward = jump.Forward;
+        var lastStep = jump.Kind == WolfJumpKind.WallUp ? jump.At(k.Takeoff * .5f) : jump.From;
         float Ahead(Vector2 p) => (p - at).Dot(forward);
         float wall = Ahead(jump.Edge), from = jump.FromHeight - ground, to = jump.ToHeight - ground;
         for (int leg = 0; leg < 4; leg++) {
@@ -92,7 +93,7 @@ internal static class WolfJumpPoses {
             float x = WolfShape.Pivot(leg).X;
             var folded = Folded(leg, body, fly, jump.Kind);
             float home = WolfModel.Home(leg);
-            var takeoff = new Vector3(x, from + WolfShape.Sole, Ahead(jump.From + forward * home));
+            var takeoff = new Vector3(x, from + WolfShape.Sole, Ahead(lastStep + forward * home));
             var landed = new Vector3(x, to + WolfShape.Sole, Ahead(jump.Landing + forward * home));
             paws[leg] = jump.Kind switch {
                 WolfJumpKind.WallUp => WallUp(k, t, leg, x, wall, from, to, takeoff, landed, folded),

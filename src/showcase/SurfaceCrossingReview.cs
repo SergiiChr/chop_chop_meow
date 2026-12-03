@@ -11,19 +11,19 @@ internal sealed partial class SurfaceCrossingReview : Node3D, IWalkingSurface {
     private float top;
 
     internal void SetUp(World world, WorldView view, Vector2 edgePoint, float change, float angle, bool walk, bool stopOnCommit,
-        bool wolf = false) {
+        float? wolfStart = null) {
         edge = edgePoint;
         top = Mathf.Abs(change);
         var direction = (change > 0 ? Inward : -Inward).Rotated(Mathf.DegToRad(angle));
         world.WalkingSurfaces.Add(this);
         world.Player = edge - direction * Approach;
-        if (wolf) {
+        if (wolfStart is float distance) {
             // At dusk with the dens shut, one wolf hunts the player standing on the far side of the lip.
             world.S.Time = world.Data.DaySeconds * (world.Data.DuskStarts + .01f);
             world.S.DensOut = (1 << WolfPatrols.Dens.Length) - 1; world.S.DenHours = 24;
             world.Player = edge + direction * 3;
             world.S.Wolves.Add(new Wolf {
-                Pos = edge - direction * 2.5f,
+                Pos = edge - direction * distance,
                 Heading = direction.Angle(),
                 Target = world.Me.Id,
                 Health = world.Data.WolfHealth

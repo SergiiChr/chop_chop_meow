@@ -601,6 +601,9 @@ The jump (`WolfJump`) is saved and sent with the wolf, so every machine draws th
 its paws to the ground, the face and the top while the body passes over them.
 The back stretches at takeoff, rounds as the hind paws sweep under the belly, and stretches again as the forepaws reach
 for the landing. Each airborne leg folds its two joints together as the paw draws in.
+The wolf gathers for a tall wall about two metres out and keeps moving through takeoff. At close quarters it backs
+along clear ground and runs forward on the same line. A building or another ledge behind it can shorten the run-up
+or leave only room for a short jump. The run-up is saved with the jump.
 On a tall wall the forelegs bend as they catch the face, then extend to drive the chest up.
 The hind paws gather underneath and push the wolf into its flight over the lip. In each pair one paw plants lower
 and lifts before the other.
