@@ -76,8 +76,8 @@ public sealed class WolfModel {
     public const float GlanceEvery = 4.6f, GlanceSeconds = 1.7f, GlanceApart = 1.3f;
     /// <summary>Whether the last frame showed a bite in progress.</summary>
     public bool WasAttacking;
-    /// <summary>Seconds since the paws landed on screen.</summary>
-    public float LandedFor;
+    /// <summary>The last recovery clock shown, and seconds since the paws landed on screen.</summary>
+    public float Recover, LandedFor;
     public WolfCounterStage CounterStage;
     public float CounterProgress;
     public float CounterHitIn;

@@ -1475,7 +1475,8 @@ In tight ground it recoils and growls. A struck wolf runs whenever it moves in t
 
 A wolf at biting distance aims ahead of you and leaps out of its stride.
 Wolves leave room for packmates to land and run aside if they are too close to leap and blocked from backing up.
-Its jaws close as it lands. If the bite connects, the wolf keeps running. It can follow a jog through a turn or catch a straight sprint.
+Its jaws close as it lands. If the bite connects, the wolf keeps running.
+It can follow a jog through a turn or catch a straight sprint. Running toward the wolf brings you into its jaws sooner.
 Hold Shift and cut sharply across its path as it runs in or leaps to get clear.
 A blow that lands before the jaws close interrupts the bite.
 A wolf that misses lands hard and stands for about half a second, giving you time to counter.

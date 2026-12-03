@@ -20,6 +20,8 @@ public static class WolfSnapChecks {
         Test(CheckEndingAStraightSprintDoesNotDodge, data);
         Test(CheckAChangeOfSprintDirectionDodges, data);
         Test(CheckAJoggingPlayerCannotWeaveClear, data);
+        Test(CheckAWolfLeapsForwardAtAnOncomingRunner, data);
+        Test(CheckAJogPastAWolfAtCloseRangeCannotEvadeItsThroatLeap, data);
         Test(CheckASprintingPlayerCanDodgeAndCounter, data);
         Test(CheckAWoundedPlayerCanEvadeAThroatLeap, data);
         Test(CheckALeapStopsAtABuilding, data);
@@ -173,6 +175,37 @@ public static class WolfSnapChecks {
             Require(wolf.Recover > 0 && world.Health == health && !wolf.Pinning,
                 $"cutting across the leap at a sprint should evade it (health {health})");
         }
+    }
+
+    private static void CheckAWolfLeapsForwardAtAnOncomingRunner(GameData data) {
+        foreach (float health in new[] { 100f, 49f })
+            foreach (bool sprint in new[] { false, true })
+                foreach (float angle in new[] { 0f, Mathf.Pi / 12 }) {
+                    var world = NightWorld(data);
+                    SetNeeds(world, health: health);
+                    world.Me.Sprinting = sprint;
+                    WalkThroughSnap(world, Vector2.Right, .12f);
+                    var from = Vector2.Right.Rotated(angle) * (health == 100 ? 1.4f : 3.4f);
+                    var wolf = PlaceWolf(world, new Wolf { Pos = world.Player + from });
+                    for (int i = 0; i < 42 && world.Health == health && !wolf.Pinning; i++) {
+                        var before = wolf.Pos;
+                        WalkThroughSnap(world, Vector2.Right, .02f);
+                        if (WolfSnap.Active(wolf))
+                            Require((wolf.Pos - before).Dot(Vector2.FromAngle(wolf.Heading)) >= -.001f,
+                                $"the wolf should travel forward in a head-on leap (health {health}, sprint {sprint}, angle {angle})");
+                    }
+                    Require(health == 100 ? world.Health < health : wolf.Pinning,
+                        $"the wolf should catch an oncoming runner (health {health}, sprint {sprint}, angle {angle})");
+                }
+    }
+
+    private static void CheckAJogPastAWolfAtCloseRangeCannotEvadeItsThroatLeap(GameData data) {
+        var world = NightWorld(data);
+        SetNeeds(world, health: 49);
+        var wolf = PlaceWolf(world, new Wolf { Pos = world.Player - Vector2.Right * .15f });
+        SnapTick(world, .02f);
+        WalkThroughSnap(world, Vector2.Left, 1.1f);
+        Require(wolf.Pinning, "a wounded player jogging past the wolf at close range should be caught");
     }
 
     private static void CheckAJoggingPlayerCannotWeaveClear(GameData data) {

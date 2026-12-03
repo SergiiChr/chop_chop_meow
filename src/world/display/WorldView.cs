@@ -2118,13 +2118,14 @@ public partial class WorldView : Node3D {
             bool glances = (wolf.Follow == FollowStage.Circling || fire) && wolf.Flee <= 0 && (Elapsed + wolf.Id * WolfModel.GlanceApart) % WolfModel.GlanceEvery < WolfModel.GlanceSeconds;
             float glance = glances ? Math.Clamp(Mathf.AngleDifference(model.Yaw, ActorAnimation.Yaw(hunted - wolf.Pos, model.Yaw)), -WolfModel.MaxGlance, WolfModel.MaxGlance) : 0;
             model.Glance = Mathf.MoveToward(model.Glance, glance, dt * WolfModel.GlanceRate);
-            bool landed = WolfSnap.Landed(wolf, model.WasAttacking);
+            bool landed = WolfSnap.Landed(wolf, model.WasAttacking) || wolf.Recover > model.Recover;
             if (landed) {
                 model.LandedFor = 0;
                 Sounds?.Play(Footsteps.Sound(World, wolf.Pos), wolf.Pos, pitch: .78f);
                 if (World.Sees(wolf.Pos)) Burst(To3(wolf.Pos, .08f), FallDust, 3, .4f, .8f, -.25f, .14f, 1.4f);
             } else model.LandedFor += dt;
             model.WasAttacking = WolfSnap.Active(wolf);
+            model.Recover = wolf.Recover;
             bool committed = landed || WolfSnap.Active(wolf) || wolf.Recover > 0 || wolf.Pinning;
             bool struck = model.Struck || model.Recoiling > 0, running = moved.LengthSquared() > 1e-6f && !wolf.Feeding && !struck;
             // No faster than a wolf backs off.
@@ -2216,7 +2217,7 @@ public partial class WorldView : Node3D {
         int previousDust = (int)(model.CounterProgress * 4);
         model.CounterStage = stage; model.CounterProgress = progress;
         model.KnockBack = model.Drift = Vector2.Zero;
-        model.Struck = false; model.Recoiling = 0; model.WasAttacking = false; model.Stagger = wolf.Stagger;
+        model.Struck = false; model.Recoiling = model.Recover = 0; model.WasAttacking = false; model.Stagger = wolf.Stagger;
         model.Root.Visible = DrawsAt(wolf.Pos);
         model.Root.Position = StandsAt(wolf.Pos, WolfCounter.Height(wolf));
         model.Yaw = ActorAnimation.Yaw(Vector2.FromAngle(wolf.Heading), model.Yaw);

@@ -116,7 +116,8 @@ public sealed class WolfHunt(World world) {
             float closest = World.LeapRange * World.LeapRange;
             foreach (var wolf in hunters) {
                 float distance = wolf.Pos.DistanceSquaredTo(mark);
-                if (distance >= closest || WolfSnap.Active(wolf) || wolf.Attack > 0 || wolf.Follow == FollowStage.Routed ||
+                if (distance < WolfSnap.ThroatLandingGap * WolfSnap.ThroatLandingGap || distance >= closest ||
+                    WolfSnap.Active(wolf) || wolf.Attack > 0 || wolf.Follow == FollowStage.Routed ||
                     HoldOf(wolf, packHold) is var hold && (hold is LightHold.CirclesFire or LightHold.HeldByTorch
                         || hold == LightHold.None && world.Protected(wolf.Pos)) ||
                     wolf.Howl > 0 || wolf.HowlIn > 0 || wolf.Flee > 0 || wolf.Stagger > 0 ||
@@ -193,7 +194,7 @@ public sealed class WolfHunt(World world) {
             wolf.Pos = wolf.Pos.MoveToward(seat, dt * FeastSpeed);
             wolf.Feeding = wolf.Pos.DistanceTo(seat) < .05f;
         } else if (WolfSnap.Active(wolf)) {
-            world.WolfSnap.Tick(wolf, dt);
+            world.WolfSnap.Tick(wolf, dt, course);
         } else if (wolf.Recover > 0) {
             wolf.Recover = Math.Max(0, wolf.Recover - dt);
         } else if (wolf.Flee > 0) {
@@ -241,7 +242,7 @@ public sealed class WolfHunt(World world) {
     private void Close(Wolf wolf, float step, float dt) {
         var at = world.DoorTug.Tugged ? world.DoorTug.TuggedTo : world.WolfSnap.BitePosition();
         float direct = WolfBodies.Closing(wolf, at, step, dt);
-        if (wolf.Aggressive && direct < 0 && !world.DoorTug.Tugged) {
+        if ((wolf.Aggressive || wolf.Pos == at) && direct < 0 && !world.DoorTug.Tugged) {
             // Make room to leap at a run when the player comes inside reach.
             var from = wolf.Pos;
             var away = from == at ? Vector2.Right : (from - at).Normalized();
