@@ -1,0 +1,161 @@
+using ChopChopMeow;
+using static Checks;
+using static SetupSteps;
+using static WorldSteps;
+
+internal static class TunnelWorkerChecks {
+    public static void Run(GameData data) {
+        Test(CheckTwoWorkersCanDigTheUtilityTunnel, data);
+        Test(CheckAUtilityWorkerFetchesAPickaxeAndWalksToTheFace, data);
+        Test(CheckWorkersCarryRubbleFromTheFaceToStorage, data);
+        Test(CheckAStackTakesFiveFullTripsAndOnePartialTrip, data);
+        Test(CheckAnotherWorkerRecoversTheFinalLoadAfterDismissal, data);
+        Test(CheckAWorkerHaulsLiningMaterialsAndThePlayerPoursWater, data);
+        Test(CheckTheTunnelTakesPipedWaterAndClosesWhenSupplied, data);
+        Test(CheckLiningWorkersNeedASteelHammer, data);
+        Test(CheckAWorkerWalksFromTheValleyToFinishLining, data);
+    }
+
+    private static void CheckTwoWorkersCanDigTheUtilityTunnel(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        var first = AddWorker(world, site.Pos);
+        var second = AddWorker(world, site.Pos);
+        var third = AddWorker(world, site.Pos);
+        world.SetDuty(first, site, JobKind.TunnelWork, true);
+        world.SetDuty(second, site, JobKind.TunnelWork, true);
+        world.Assign(third, site);
+        Require(World.HasDuty(first, site.Id, JobKind.TunnelWork) && World.HasDuty(second, site.Id, JobKind.TunnelWork),
+            "the tunnel accepts two utility workers");
+        Require(!World.HasDuty(third, site.Id, JobKind.TunnelWork), "the third worker cannot join a full utility crew");
+        world.SetDuty(first, site, JobKind.TunnelWork, false);
+        world.SetDuty(third, site, JobKind.TunnelWork, true);
+        Require(World.HasDuty(third, site.Id, JobKind.TunnelWork), "another worker can take a freed slot");
+    }
+
+    private static void CheckAUtilityWorkerFetchesAPickaxeAndWalksToTheFace(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        var worker = AddWorker(world, site.Pos);
+        world.SetDuty(worker, site, JobKind.TunnelWork, true);
+        Work(world, 4);
+        Require(site.Progress == 0 && worker.Status.Contains("pickaxe"), "the worker must wait for a pickaxe without digging");
+        var rack = TakeEverything(world, world.Add(ThingKind.Toolstation, TunnelTerrain.At(-5, 1)));
+        rack.Inventory.Add("steel_pick", 1);
+        Work(world, 40, () => site.Progress > 0);
+        Require(worker.Tool == "steel_pick" && rack.Inventory["steel_pick"] == 0, "the worker must pick up the rack's pickaxe");
+        Require(site.Progress > 0 && worker.Pos.DistanceTo(site.Pos) > 1, "digging must start at the face, away from the marker");
+    }
+
+    private static void CheckWorkersCarryRubbleFromTheFaceToStorage(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        var worker = TunnelWorkerSteps.CollectRubble(world, site);
+        Require(worker.Bag["stone"] == 12 && worker.Pos.DistanceTo(site.Pos) > 1,
+            $"a shovel worker must gather one 12-stone load at the face, not at the marker: {worker.Status}");
+        var chest = TakeEverything(world, world.Add(ThingKind.Chest, TunnelTerrain.At(-5, 1)));
+        world.Assign(worker, null);
+        Require(chest.Inventory["stone"] == 0, "rubble must not appear in storage before the worker gets there");
+        Work(world, 30, () => chest.Inventory["stone"] > 0);
+        Require(worker.Bag["stone"] == 0 && chest.Inventory["stone"] == 12,
+            $"the worker must walk the rubble to settlement storage after reassignment: {worker.Status}");
+    }
+
+    private static void CheckAStackTakesFiveFullTripsAndOnePartialTrip(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        var worker = TunnelWorkerSteps.CollectRubble(world, site);
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+        world = loaded;
+        worker = world.Workers[0];
+        var chest = TakeEverything(world, world.Add(ThingKind.Chest, TunnelTerrain.At(-5, 1)));
+        foreach (int expected in new[] { 12, 24, 36, 48, 60, 64 }) {
+            int before = chest.Inventory["stone"];
+            Work(world, 45, () => chest.Inventory["stone"] > before);
+            Require(chest.Inventory["stone"] == expected,
+                $"expected {expected} stone after a trip to storage, got {chest.Inventory["stone"]}: {worker.Status}");
+        }
+    }
+
+    private static void CheckAnotherWorkerRecoversTheFinalLoadAfterDismissal(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        var carrier = TunnelWorkerSteps.CollectRubble(world, site);
+        site.Progress = world.Tunnel.StageSeconds;
+        world.Fire(carrier);
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+        world = loaded;
+        site = world.Find(site.Id)!;
+        Work(world, 1);
+        Require(site.TunnelStage == TunnelStage.ClearRubble, "loads at the face and in a recovery box must survive a reload");
+        var chest = TakeEverything(world, world.Add(ThingKind.Chest, TunnelTerrain.At(-5, 1)));
+        var replacement = AddWorker(world, site.Pos);
+        world.SetDuty(replacement, site, JobKind.TunnelWork, true);
+        Work(world, 45, () => chest.Inventory["stone"] > 0);
+        Require(site.TunnelStage == TunnelStage.ClearRubble && chest.Inventory["stone"] == 12,
+            $"the replacement must recover the dropped load but the face still has rubble: {replacement.Status}");
+        Work(world, 180, () => site.TunnelStage != TunnelStage.ClearRubble);
+        Require(site.TunnelStage == TunnelStage.SupplyMaterials && chest.Inventory["stone"] == 64,
+            $"clearing cannot finish until all 64 stone reach storage after the reload: {replacement.Status}");
+    }
+
+    private static void CheckAWorkerHaulsLiningMaterialsAndThePlayerPoursWater(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        site.TunnelStage = TunnelStage.SupplyMaterials;
+        var chest = TakeEverything(world, world.Add(ThingKind.Chest, TunnelTerrain.At(-5, 1)));
+        chest.Inventory.Add("stone_brick", 24);
+        chest.Inventory.Add(Beach.Sand, 24);
+        var worker = AddWorker(world, chest.Pos);
+        world.SetDuty(worker, site, JobKind.Haul, true);
+        Work(world, 40, () => site.Inventory["stone_brick"] == 24 && site.Inventory[Beach.Sand] == 24);
+        Require(chest.Inventory.Count == 0 && site.Inventory["stone_brick"] == 24 && site.Inventory[Beach.Sand] == 24,
+            $"the hauler must fetch and carry both lining materials: {worker.Status}");
+        world.Player = site.Pos;
+        string bottle = GiveVessel(world, Water.Empty, Water.Liquid, 3);
+        Require(world.Transfer(world.Backpack, site.Inventory, bottle, 1) == 1 && site.Inventory[Water.Liquid] == 3 && world.Carried(Water.Liquid) == 0,
+            "a player can pour a bottle into the tunnel without handing over the bottle");
+    }
+
+    private static void CheckTheTunnelTakesPipedWaterAndClosesWhenSupplied(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        site.TunnelStage = TunnelStage.SupplyMaterials;
+        site.Inventory.Add("stone_brick", 400);
+        site.Inventory.Add(Beach.Sand, 100);
+        site.Inventory.Add(Water.Liquid, 299);
+        var barrel = TunnelWorkerSteps.WaterLine(world, site);
+        SafeTick(world, 12);
+        Require(site.TunnelStage == TunnelStage.BuildLining, "the last piped liter should unlock lining");
+        int retained = site.Inventory[Water.Liquid];
+        int left = barrel.Inventory[Water.Liquid];
+        SafeTick(world, 2);
+        Require(site.Inventory[Water.Liquid] == retained && barrel.Inventory[Water.Liquid] == left,
+            "the finished delivery must close the tunnel's inlet");
+    }
+
+    private static void CheckLiningWorkersNeedASteelHammer(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        site.TunnelStage = TunnelStage.BuildLining;
+        var rack = TakeEverything(world, world.Add(ThingKind.Toolstation, TunnelTerrain.At(-5, 1)));
+        rack.Inventory.Add("wood_hammer", 1);
+        var worker = AddWorker(world, site.Pos);
+        world.SetDuty(worker, site, JobKind.TunnelWork, true);
+        Work(world, 8);
+        Require(site.Progress == 0 && rack.Inventory["wood_hammer"] == 1 && worker.Status.Contains("steel hammer"),
+            "a wooden hammer must stay on the rack and do no lining work");
+        rack.Inventory.Add("steel_hammer", 1);
+        Work(world, 40, () => site.Progress > 0);
+        Require(site.Progress > 0 && worker.Tool == "steel_hammer", $"the worker must fetch a steel hammer and begin lining: {worker.Status}");
+    }
+
+    private static void CheckAWorkerWalksFromTheValleyToFinishLining(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        site.TunnelStage = TunnelStage.BuildLining;
+        site.TunnelBlasts = world.Tunnel.SpotCount;
+        site.Progress = world.Tunnel.StageSeconds - 2;
+        var worker = AddWorker(world, TunnelTerrain.At(-8, 2));
+        worker.Tool = "steel_hammer";
+        world.SetDuty(worker, site, JobKind.TunnelWork, true);
+        Work(world, 90, () => site.TunnelStage == TunnelStage.Complete);
+        Require(TunnelTerrain.Along(worker.Pos) > TunnelTerrain.Length - 2,
+            $"the lining worker must walk from the valley to the far face: {worker.Pos}, {worker.Status}");
+        Require(site.TunnelStage == TunnelStage.Complete && world.Goals.Status(GoalId.BuildTunnel) == GoalStatus.Completed,
+            $"hammering at the far face must finish lining and complete the goal: {worker.Status}");
+    }
+}

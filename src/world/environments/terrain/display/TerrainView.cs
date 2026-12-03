@@ -161,7 +161,20 @@ internal sealed class TerrainView {
         var face = -new Vector2(Terrain.FromMountains(e + Vector2.Right * .1f) - Terrain.FromMountains(e - Vector2.Right * .1f),
             Terrain.FromMountains(e + Vector2.Down * .1f) - Terrain.FromMountains(e - Vector2.Down * .1f)).Normalized();
         RenderingServer.MaterialSetParam(materialRid, "cave_face", face);
+        var tunnelStart = TunnelTerrain.ValleyEnd; var axis = TunnelTerrain.Inward;
+        RenderingServer.MaterialSetParam(materialRid, "tunnel_axis", new Vector4(tunnelStart.X, tunnelStart.Y, axis.X, axis.Y));
         GD.Print($"TERRAIN3D: v1.1.0-rc1, 9 regions, {regionSize}² samples/region; playable floor {floor:0.000}");
+    }
+
+    private static readonly StringName TunnelWidth = "tunnel_width", TunnelCut = "tunnel_cut", TunnelViewer = "tunnel_viewer";
+    private float tunnelWidth;
+    private bool tunnelCut;
+
+    /// <summary>Leaves the tunnel entrance and the overhead view of its floor clear of the mountain's outer face.</summary>
+    internal void TunnelOpening(float width, bool cut, Vector2 viewer) {
+        if (width != tunnelWidth) { RenderingServer.MaterialSetParam(materialRid, TunnelWidth, width); tunnelWidth = width; }
+        if (cut != tunnelCut) { RenderingServer.MaterialSetParam(materialRid, TunnelCut, cut); tunnelCut = cut; }
+        if (cut) RenderingServer.MaterialSetParam(materialRid, TunnelViewer, viewer);
     }
 
     /// <summary>The ground's height: the mountains, the flat valley floor between them, and the beds under the water.</summary>

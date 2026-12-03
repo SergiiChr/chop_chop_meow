@@ -8,9 +8,11 @@ namespace ChopChopMeow;
 /// </summary>
 public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
     protected override void Build() {
+        RedrawOnChange(() => world.Reached(TunnelProject.Discovery));
         var grid = NewGrid(); AddChild(grid);
         var details = Style.Wrapped("Hover a plan to see what it needs. Pick it up and click open ground nearby, or put it on a hotbar slot.", 14, Style.Beige);
         foreach (var (id, def) in world.Data.Buildings) {
+            if (id == ThingKind.Tunnel && world.Goals.Status(GoalId.BuildTunnel) == GoalStatus.Hidden) continue;
             var (cell, _) = ItemSlot.Create($"build_{id.Id()}"); cell.Icon = Icons.Of(id.Id()); cell.TooltipText = $"{def.Name}\nLMB: pick up · Double LMB: place";
             cell.Controls = new SlotInput(cursor) {
                 Click = () => cursor.PickUp(id.Id()),
@@ -20,6 +22,7 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
             };
             // A mine costs nothing to mark, so it lists what each of its stages takes instead.
             cell.MouseEntered += () => details.Text = id switch {
+                ThingKind.Tunnel => $"{def.Name}\n{def.Description}",
                 ThingKind.Mine => $"{def.Name}\n{PageText.MinePlan(world)}",
                 ThingKind.Pier => $"{def.Name}\n{def.Description}\n\nBuild with: {PageText.Needs(world, world.Data.PierMaterials)}",
                 _ => $"{def.Name}\n{def.Description}\n\nNeeds: {PageText.Needs(world, def.Cost)}"

@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 
 /// <summary>
 /// Searches walkable tiles with reusable buffers, checking solid footprints in the cells a step crosses.
-/// Its tiles cover the valley, the pass and the Badlands, so a route can lead from one to the other over the pass.
+/// Its tiles cover the valley and the Badlands.
 /// </summary>
 internal sealed class WalkSearch(World world) {
     internal enum Result { Searching, Found, Blocked }
@@ -28,8 +28,8 @@ internal sealed class WalkSearch(World world) {
     private static int Index(Vector2I tile) => (tile.Y - Corner.Y) * Width + tile.X - Corner.X;
     private static Vector2 Tile(int index) => new(index % Width + Corner.X, index / Width + Corner.Y);
 
-    /// <summary>Tiles further toward the Badlands than this lie past the pass, on ground that never changes.</summary>
-    private static readonly int FixedGroundBelow = Mathf.FloorToInt(PassTerrain.BadlandsEnd.Y) - 1;
+    /// <summary>Tiles further into the Badlands than its cave mouth lie on ground that never changes.</summary>
+    private static readonly int FixedGroundBelow = Mathf.FloorToInt(TunnelTerrain.BadlandsEnd.Y - TunnelTerrain.BadlandsApron);
     private const byte Stands = 1, Closed = 2;
     /// <summary>What that ground answered for each tile asked so far, or zero. Every search shares it.</summary>
     private static readonly byte[] fixedGround = new byte[Width * (FixedGroundBelow - Corner.Y)];
@@ -156,8 +156,8 @@ internal sealed class WalkSearch(World world) {
     }
 
     /// <summary>
-    /// Whether a walker can stand on a tile. Past the pass's far end nothing changes the Badlands' ground, so what it
-    /// answers for a tile there is kept: a search with no way through asks it of every tile it can reach.
+    /// Whether a walker can stand on a tile. The Badlands' ground beyond the cave mouth never changes, so its answer
+    /// for a tile there is kept. A search with no way through asks it of every tile it can reach.
     /// </summary>
     private bool Open(Vector2I tile) {
         if (tile.Y >= FixedGroundBelow) return Open((Vector2)tile);

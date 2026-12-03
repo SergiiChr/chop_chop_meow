@@ -8,7 +8,7 @@ namespace ChopChopMeow;
 
 /// <summary>The kinds of work a worker can be given at a place, in the order the job buttons show them.</summary>
 [JsonConverter(typeof(JobConverter))]
-public enum JobKind { Gather, Haul, Craft, Bellows, Farm, Build, Mine, Deliveries, Fuel, Stock, Tend, Pump, BlowGlass }
+public enum JobKind { Gather, Haul, Craft, Bellows, Farm, Build, Mine, Deliveries, Fuel, Stock, Tend, Pump, BlowGlass, TunnelWork }
 
 /// <summary>Reads and writes a job as its id, such as "haul".</summary>
 public sealed class JobConverter() : JsonStringEnumConverter<JobKind>(JsonNamingPolicy.SnakeCaseLower);
@@ -92,6 +92,8 @@ public static class JobKinds {
 /// <summary>A worker's job list: the table of jobs, and adding, moving and grouping the entries.</summary>
 public sealed partial class World {
     private static readonly JobDef[] JobDefs = ByKind(
+        new(JobKind.TunnelWork, "Tunnel work", "Works at the tunnel face.", false, true, [],
+            static (world, w, _, place, dt) => world.tunnelJobs.Work(w, place!, dt)),
         new(JobKind.Gather, "Gather", "Gathers and carries to storage.", false, true, [],
             static (world, w, d, place, dt) => (place?.Kind == ThingKind.Water ? world.waterGathering : world.gathering).Work(w, d, place, dt)),
         new(JobKind.Haul, "Haul", "Brings ingredients and fuel and carries what is made to storage.", false, true, [], static (world, w, d, _, dt) => world.hauling.Haul(w, d, dt)),
@@ -135,13 +137,15 @@ public sealed partial class World {
         ThingKind.Farm => FarmJobs,
         ThingKind.Mine => MineJobs,
         ThingKind.Pier => PierJobs,
+        ThingKind.Tunnel => Tunnel.Stage == TunnelStage.SupplyMaterials ? HaulJobs
+            : TunnelJobs.WorkerLimit(Tunnel.Stage) > 0 ? TunnelWorkJobs : NoJobs,
         ThingKind.Toolstation => StockJobs,
         ThingKind.Pile when t.Compost => TendJobs,
         _ => NoJobs
     };
     private static readonly JobKind[] GatherJobs = [JobKind.Gather], BellowsJobs = [JobKind.Bellows, JobKind.BlowGlass, JobKind.Haul], CraftJobs = [JobKind.Craft, JobKind.Haul], HaulJobs = [JobKind.Haul],
         DeliveryJobs = [JobKind.Deliveries], FireJobs = [JobKind.Fuel], FarmJobs = [JobKind.Farm, JobKind.Haul], MineJobs = [JobKind.Build, JobKind.Haul, JobKind.Mine], PierJobs = [JobKind.Build, JobKind.Haul], StockJobs = [JobKind.Stock],
-        TendJobs = [JobKind.Tend], PumpJobs = [JobKind.Pump], NoJobs = [];
+        TendJobs = [JobKind.Tend], PumpJobs = [JobKind.Pump], TunnelWorkJobs = [JobKind.TunnelWork], NoJobs = [];
 
     /// <summary>Whether the worker has a job at a place, or the given job there, on its own or in a haul group.</summary>
     public static bool HasDuty(Worker w, int place, JobKind? job = null) {
@@ -170,6 +174,7 @@ public sealed partial class World {
         if (target != null && TreePlanting.IsYoung(target)) return;
         if (target?.CaveFloor != null) { Say(WorkersStayAbove); return; }
         if (Busy() || Forwarded(Verb.Assign, target?.Id ?? 0, w.Id)) return;
+        if (target is { Kind: ThingKind.Tunnel } && NoTunnelRoom(w, target)) return;
         bool mineFull = target != null && NoMiningRoom(w, target);
         w.Jobs.Clear(); ListChanged(w);
         if (target != null) foreach (var job in Jobs(target))
@@ -184,6 +189,7 @@ public sealed partial class World {
     public void SetDuty(Worker w, Thing target, JobKind job, bool on) {
         if (on && target.CaveFloor != null) { Say(WorkersStayAbove); return; }
         if (on == HasDuty(w, target.Id, job) || on && Array.IndexOf(Jobs(target), job) < 0) return;
+        if (on && job == JobKind.TunnelWork && NoTunnelRoom(w, target)) return;
         if (on && job == JobKind.Mine && NoMiningRoom(w, target)) return;
         if (Busy() || Forwarded(Verb.Duty, target.Id, w.Id, job.Id(), on ? 1 : 0)) return;
         if (on) GiveDuty(w, target, job);
@@ -194,6 +200,14 @@ public sealed partial class World {
         ListChanged(w);
         bool first = on && w.Jobs.Count == 1 && w.Jobs[0] is Duty;
         if (first || !on && w.Assignment == target.Id && !HasDuty(w, target.Id)) Started(w, Find(FirstPlace(w)));
+    }
+
+    /// <summary>Whether all tunnel jobs in this stage are taken and this worker does not have one.</summary>
+    private bool NoTunnelRoom(Worker w, Thing site) {
+        int limit = TunnelJobs.WorkerLimit(Tunnel.Stage);
+        if (limit == 0 || HasDuty(w, site.Id, JobKind.TunnelWork) || Crew(site, JobKind.TunnelWork) < limit) return false;
+        Say($"This tunnel stage has room for {limit} workers.");
+        return true;
     }
 
     /// <summary>Whether all mining jobs at this place are taken and this worker does not have one.</summary>

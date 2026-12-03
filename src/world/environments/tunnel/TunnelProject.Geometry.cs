@@ -1,0 +1,40 @@
+using System;
+using Godot;
+
+namespace ChopChopMeow;
+
+public sealed partial class TunnelProject {
+    /// <summary>How far the narrow excavation has reached from the valley.</summary>
+    internal float OpenLength => Stage switch {
+        TunnelStage.Unmarked => 0,
+        TunnelStage.UtilityTunnel => ExcavationProgress * TunnelTerrain.Length,
+        _ => TunnelTerrain.Length,
+    };
+
+    /// <summary>How far the widened floor is clear of rubble, measured from the valley.</summary>
+    internal float ClearedLength => ClearingProgress * TunnelTerrain.Length;
+
+    /// <summary>Half the open floor's width at this distance along the tunnel, or zero in rock.</summary>
+    internal float HalfWidthAt(Vector2 at) {
+        if (Stage == TunnelStage.Unmarked) return 0;
+        float along = TunnelTerrain.Along(at);
+        float length = OpenLength;
+        if (along < -TunnelTerrain.ValleyApron || along > length && (length < TunnelTerrain.Length || along > length + TunnelTerrain.BadlandsApron))
+            return 0;
+        return along < ClearedLength && ClearingProgress > 0
+            ? TunnelTerrain.WideHalfWidth : TunnelTerrain.NarrowHalfWidth;
+    }
+
+    internal bool Stands(Vector2 at) => TunnelTerrain.OnBed(at, HalfWidthAt(at) - TunnelTerrain.WallClearance);
+
+    /// <summary>Whether walking directly along the tunnel should pass the other cave without turning into it.</summary>
+    internal bool HeadsThrough(Vector2 from, Vector2 to) =>
+        OpenLength >= TunnelTerrain.Length && Stands(to) && (to - from).Normalized().Dot(-TunnelTerrain.Inward) > .96f;
+
+    /// <summary>Where each worker can reach the advancing face from the floor already open.</summary>
+    internal Vector2 WorkSpot(TunnelStage stage, float progress, int crewIndex) {
+        float distance = Mathf.Clamp(progress, 0, 1) * TunnelTerrain.Length - .9f;
+        if (stage == TunnelStage.UtilityTunnel) distance = Math.Min(distance, OpenLength - .65f);
+        return TunnelTerrain.At(distance - .48f * (crewIndex / 2), crewIndex % 2 == 0 ? -.43f : .43f);
+    }
+}

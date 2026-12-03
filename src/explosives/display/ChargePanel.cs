@@ -9,7 +9,7 @@ public partial class ChargePanel(PageTools tools, Thing charge) : PagePanel(tool
     protected override void Build() {
         headingIcon.Texture = Icons.Of(Explosives.Item); headingIcon.Visible = true;
         headingIcon.TooltipText = world.Data.Items[Explosives.Item].Description;
-        headingTitle.Text = world.Data.Items[Explosives.Item].Name;
+        headingTitle.Text = world.Data.Name(charge.Kind);
         AddChild(new FuseGauge(() => Explosives.IsLit(charge) ? charge.Fuse / Explosives.FuseSeconds : 1));
         var light = kit.Button("Light the fuse", () => panel.Player.LightFuse(charge));
         light.Name = "light_fuse";
@@ -20,6 +20,7 @@ public partial class ChargePanel(PageTools tools, Thing charge) : PagePanel(tool
         var pickUp = kit.Button("Pick up", () => world.Explosives.PickUp(charge));
         pickUp.Name = "pick_up_charge";
         AddChild(pickUp);
+        pickUp.Visible = charge.Kind == ThingKind.ExplosiveCharge;
         live.Watch(() => (Lit: Explosives.IsLit(charge), Striking: world.Explosives.Striking(charge)), now => {
             light.Disabled = now.Lit || now.Striking;
             pickUp.Disabled = now.Lit;

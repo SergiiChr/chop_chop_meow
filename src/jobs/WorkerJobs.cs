@@ -10,6 +10,7 @@ namespace ChopChopMeow;
 /// </summary>
 public sealed partial class World {
     private void WorkJobs(Worker w, float dt) {
+        if (tunnelJobs.DeliverStone(w, dt)) return;
         // A load nothing takes stays in hand, its status kept as what holds the worker up, while they do the jobs that need no hands.
         if (w.Bag.Count > 0 && !w.Loading && Deliver(w, dt)) return;
         string? held = w.Bag.Count > 0 && !w.Loading ? w.Status : null;
@@ -77,6 +78,7 @@ public sealed partial class World {
                 if (pier.PierStage != PierStage.Open && kind == Mines.FittingTool) return true;
                 continue;
             }
+            if (d.Job == JobKind.TunnelWork && TunnelJobs.Tool(Tunnel.Stage) == kind) return true;
             if (Array.IndexOf(Def(d.Job).Tools, kind) >= 0) return true;
             // A woodcutter's job covers trees and stumps, so the spot it is on now counts as well as the kind it was given.
             if (d.Job == JobKind.Gather && (Uses(d.Kind) || Uses(Find(d.Thing)?.Kind))) return true;
@@ -114,6 +116,7 @@ public sealed partial class World {
         if (!Walk(w, dest.Kind == ThingKind.Pier ? PierSite.Approach(dest) : dest.Pos, dt)) return true;
         // Every vessel carried pours, whatever it holds; the vessels stay in hand, emptier.
         if (PoursInto(dest, into, item, unit) is VesselDef pours) PourLiters(w.Bag, into, pours, room);
+        else if (dest.Kind == ThingKind.Tunnel) Tunnel.Deliver(dest, w.Bag, item, Math.Min(w.Bag[item], room));
         else if (FuelSplit(dest, item, w.Bag[item], unit) is (int fuel, int input)) {
             w.Bag.TransferTo(dest.Burner!, item, fuel, true);
             w.Bag.TransferTo(dest.Inventory, item, input, true);
@@ -144,6 +147,8 @@ public sealed partial class World {
         room = dest.Kind switch {
             ThingKind.Mine => Mines.Need(dest, item),
             ThingKind.Pier => Piers.Need(dest, item, hauling: true),
+            ThingKind.Tunnel when item != Water.Liquid => Tunnel.Need(dest, item),
+            ThingKind.Tunnel => 0,
             ThingKind.Farm => Farms.SowRoom(dest, item),
             ThingKind.Barrel when PoursInto(dest, dest.Inventory, item, unit) is VesselDef vessel && dest.Inventory.Accepts(vessel.Liquid)
                 => dest.Inventory.Room(vessel.Liquid),
@@ -195,14 +200,14 @@ public sealed partial class World {
     internal enum Kit { Ready, Busy, Lacking }
 
     /// <summary>Gets a worker the tool a job needs: puts back one of another kind, then takes the best from a tool station; tells whether they hold it, are on the way, or have none to take.</summary>
-    internal Kit Equip(Worker w, string need, Thing target, float dt) {
-        if (w.Tool != "" && ToolKind(w.Tool) != need) {
+    internal Kit Equip(Worker w, string need, Thing target, float dt, int tier = 0) {
+        if (w.Tool != "" && (ToolKind(w.Tool) != need || tier > 0 && Data.Items[w.Tool].Tier < tier)) {
             if (!ReturnTool(w, dt)) return Kit.Busy;
             // With no room in a tool station the tool stays in hand, and a job that needs another kind waits for room.
             if (w.Tool != "") { w.Status = Phrase("No room to put back the ", Lower(Data.Name(w.Tool))); return Kit.Lacking; }
         }
         if (w.Tool != "") return Kit.Ready;
-        FetchTool(w, need, target, dt);
+        FetchTool(w, need, target, dt, tier);
         return w.Missing != "" ? Kit.Lacking : Kit.Busy;
     }
 

@@ -6,8 +6,8 @@ using static ChopChopMeow.ModelKit;
 namespace ChopChopMeow;
 
 /// <summary>
-/// Shows each explosion once: its flash, fire, smoke and flying earth, the rock a blast in the pass throws and the stones that roll from it, and the
-/// people and wolves it tears into parts that fly out, land and lie in their blood for a while.
+/// Shows each explosion once: its flash, fire, smoke and flying earth, the stones that roll from broken rocks,
+/// and the body parts and blood it leaves behind.
 /// </summary>
 internal sealed class BlastView {
     /// <summary>A blast older than this when a window first sees it, such as one a loaded save still lists, is not shown.</summary>
@@ -17,7 +17,7 @@ internal sealed class BlastView {
     private const float Gravity = 14, FlashSeconds = .35f;
 
     private static readonly StandardMaterial3D Fire = Glowing("ffb347", 5), Ember = Glowing("ff6a1f", 3),
-        Smoke = Flat(new Color(.16f, .15f, .14f, .7f)), Earth = Mat("5a4330", .95f), Rubble = Stone("8f8478"), Dust = Flat(new Color(.46f, .42f, .37f, .45f)),
+        Smoke = Flat(new Color(.16f, .15f, .14f, .7f)), Earth = Mat("5a4330", .95f),
         Blood = Flat(new Color(.5f, .04f, .04f), true), Pool = Flat(new Color(.36f, .05f, .05f, .75f), true),
         Fur = Mat("6f6a66", .95f), DarkFur = Mat("4a4643", .95f), Flesh = Mat("8e2a26", .8f);
 
@@ -28,10 +28,7 @@ internal sealed class BlastView {
         public bool Landed;
     }
 
-    /// <summary>
-    /// A stone rolling from fallen pass rock or from a rock a blast broke: where it is, how fast it moves over the
-    /// ground and up, and for one on the pass how far along the trail it may roll.
-    /// </summary>
+    /// <summary>A stone rolling from a rock a blast broke, with its position and speed over the ground and up.</summary>
     private sealed class Stone {
         public required Node3D Node;
         public required MeshInstance3D Mesh;
@@ -40,16 +37,12 @@ internal sealed class BlastView {
         public Vector2 At, Velocity;
         /// <summary>The height of the cave floor it rolls on, or null for one on the ground above.</summary>
         public float? Floor;
-        public bool OnTrail;
-        public float Radius, Lift, Rise, Lowest, Highest, Age, Life;
+        public float Radius, Lift, Rise, Age, Life;
     }
 
-    /// <summary>
-    /// Stones that roll from each fallen section and from each broken rock, how many may roll at once, how far past
-    /// the trail's ends they may roll, and the seconds one takes to fade away.
-    /// </summary>
-    private const int StonesASection = 12, StonesARock = 5, MostStones = 72;
-    private const float StonesPast = 5, StoneFade = 1.4f;
+    /// <summary>Stones from each broken rock, how many can roll at once, and how many seconds they take to fade.</summary>
+    private const int StonesARock = 5, MostStones = 72;
+    private const float StoneFade = 1.4f;
 
     private readonly List<Stone> stones = new();
     private readonly WorldView view;
@@ -65,7 +58,7 @@ internal sealed class BlastView {
         this.view = view;
         scene.AddChild(root);
         root.AddChild(flash);
-        foreach (var material in (ReadOnlySpan<StandardMaterial3D>)[Fire, Ember, Smoke, Earth, Rubble, Blood, Dust]) WarmFades(material);
+        foreach (var material in (ReadOnlySpan<StandardMaterial3D>)[Fire, Ember, Smoke, Earth, Blood]) WarmFades(material);
         WarmFades(NatureShape.PlainRock);
     }
 
@@ -79,7 +72,7 @@ internal sealed class BlastView {
 
     /// <summary>Builds a blast's materials in the first frames, behind the ground, so the first explosion stalls nothing.</summary>
     public static void Warm(Node3D stage) {
-        foreach (var material in (ReadOnlySpan<StandardMaterial3D>)[Fire, Ember, Smoke, Earth, Rubble, Blood, Pool, Fur, DarkFur, Flesh, Dust])
+        foreach (var material in (ReadOnlySpan<StandardMaterial3D>)[Fire, Ember, Smoke, Earth, Blood, Pool, Fur, DarkFur, Flesh])
             Sphere(stage, .05f, Vector3.Zero, material, null, 4);
         // A rolling stone fades through see-through copies of the loose stones' rock, which draw differently from the rock itself.
         SetFade(Add(stage, NatureShape.Pebble(0), NatureShape.PlainRock, Vector3.Zero), NatureShape.PlainRock, .5f);
@@ -110,7 +103,7 @@ internal sealed class BlastView {
             if (blast.Id <= shown) continue;
             shown = blast.Id;
             bool sameLevel = blast.CaveFloor.HasValue == world.Caves.Underground;
-            if (sameLevel && world.Time - blast.Time <= Fresh) Show(blast, world);
+            if (sameLevel && world.Time - blast.Time <= Fresh) Show(blast);
         }
         if (flashAge < FlashSeconds) {
             flashAge += dt;
@@ -121,50 +114,17 @@ internal sealed class BlastView {
         for (int i = parts.Count - 1; i >= 0; i--) if (!Move(parts[i], dt)) { parts[i].Node.QueueFree(); parts.RemoveAt(i); }
     }
 
-    private void Show(Blast blast, World world) {
-        float floor = blast.CaveFloor ?? WorldView.StandsAt(blast.Pos).Y;
-        var at = WorldView.To3(blast.Pos, floor + .4f);
+    private void Show(Blast blast) {
+        float floor = blast.InTunnelWall ? TunnelTerrain.Floor : blast.CaveFloor ?? WorldView.StandsAt(blast.Pos).Y;
+        var at = WorldView.To3(blast.Pos, floor + (blast.InTunnelWall ? TunnelTerrain.ChargeHeight : .4f));
         flash.Position = at + Vector3.Up * 1.2f;
         flashAge = 0;
         view.Burst(at, Fire, 34, 11, .55f, 3, 1.1f, 2.2f);
         view.Burst(at, Ember, 24, 14, .9f, 9, .16f, floor: floor);
         view.Burst(at, Earth, 30, 10, 1.3f, Gravity, .16f, floor: floor);
         view.Burst(at + Vector3.Up * .8f, Smoke, 26, 3.5f, 3, -1.1f, 1.2f, 1.6f);
-        if (blast.PassSections != 0) {
-            view.Burst(at + Vector3.Up, Rubble, 44, 11, 1.6f, Gravity, .3f, floor: floor);
-            view.Burst(at + Vector3.Up * 1.5f, Smoke, 14, 5, 3.2f, -.8f, 1.1f, 1.8f);
-            for (int section = 0; section < MountainPass.Sections; section++)
-                if ((blast.PassSections >> section & 1) != 0) Tumble(section, world.Pass);
-        }
         foreach (var rock in blast.Rocks) Scatter(rock, blast);
         foreach (var victim in blast.Victims) TearApart(victim, blast, floor);
-    }
-
-    /// <summary>Stones of a fallen section roll out along the trail toward open ground, as far as the next standing rock.</summary>
-    private void Tumble(int section, MountainPass pass) {
-        var (valley, badlands) = MountainPass.Span(section);
-        // The trail runs from the valley toward lower Y. A stone may roll either way until it meets standing rock.
-        float highest = valley, lowest = badlands;
-        for (int next = section - 1; next >= -1 && (next < 0 || pass.Cleared(next)); next--) highest += next < 0 ? StonesPast : MountainPass.SectionLength;
-        for (int next = section + 1; next <= MountainPass.Sections && (next == MountainPass.Sections || pass.Cleared(next)); next++)
-            lowest -= next == MountainPass.Sections ? StonesPast : MountainPass.SectionLength;
-        view.CollapsePassRock(section);
-        // Dust hangs over the length of the rock while it sinks, and thins as it rises.
-        for (int cloud = 0; cloud < 4; cloud++) {
-            float y = Mathf.Lerp(valley, badlands, (cloud + .5f) / 4);
-            var over = new Vector2(PassTerrain.Centre(y), y);
-            view.Burst(WorldView.To3(over, PassTerrain.Height(over) + 1.4f), Dust, 7, 2.4f, 2.8f, -.45f, 1.3f, 1.4f);
-        }
-        for (int i = 0; i < StonesASection; i++) {
-            float radius = .16f + Roll() * Roll() * .4f;
-            float y = Mathf.Lerp(badlands, valley, Roll());
-            bool toValley = lowest >= badlands || highest > valley && Roll() < .5f;
-            var stone = StartStone(radius, new Vector2(PassTerrain.Centre(y) + (Roll() - .5f) * 2 * (PassTerrain.HalfWidth - radius), y),
-                new Vector2((Roll() - .5f) * 1.6f, (toValley ? 1 : -1) * (2.2f + Roll() * 4.5f)), .3f + Roll() * 2.6f, 4 + Roll() * 3);
-            stone.OnTrail = true;
-            stone.Lowest = lowest + radius;
-            stone.Highest = highest - radius;
-        }
     }
 
     /// <summary>Rubble of a rock or a deposit the blast broke rolls a little way off, away from the blast.</summary>
@@ -209,12 +169,6 @@ internal sealed class BlastView {
         if (stone.Lift < 0) { stone.Lift = 0; stone.Rise = stone.Rise < -2 ? -stone.Rise * .3f : 0; }
         stone.Velocity *= MathF.Exp(-(stone.Lift > 0 ? .25f : 1.1f) * dt);
         var next = stone.At + stone.Velocity * dt;
-        if (stone.OnTrail) {
-            // It stops at standing rock and keeps to the trail's width.
-            float along = Math.Clamp(next.Y, stone.Lowest, stone.Highest), reach = PassTerrain.HalfWidth - stone.Radius;
-            if (along != next.Y) stone.Velocity = stone.Velocity with { Y = 0 };
-            next = new Vector2(PassTerrain.Centre(along) + Math.Clamp(next.X - PassTerrain.Centre(along), -reach, reach), along);
-        }
         // A stone turns as far as it travels over the ground.
         var moved = WorldView.To3(next - stone.At);
         if (moved.LengthSquared() > 1e-10f)

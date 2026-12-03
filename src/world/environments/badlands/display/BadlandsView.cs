@@ -9,8 +9,7 @@ internal sealed partial class BadlandsView : Node3D {
     private static readonly StringName Viewer = "viewer", CameraBack = "camera_back", ClearForeground = "clear_foreground";
     private static readonly Lazy<BadlandsMesh.Chunk[]> Chunks = new(BadlandsMesh.Build);
     private static readonly Lazy<Mesh> Portal = new(BadlandsPortal.Build);
-    /// <summary>The ground and rock material, which the pass's rock shares.</summary>
-    internal static readonly ShaderMaterial GroundMaterial = Material("res://assets/environment/badlands/ground.gdshader");
+    private static readonly ShaderMaterial GroundMaterial = Material("res://assets/environment/badlands/ground.gdshader");
     private static readonly ShaderMaterial Water = LakeAppearance.CreateMaterial(WaterBody.Lake, false);
 
     public override void _Ready() {
@@ -31,10 +30,13 @@ internal sealed partial class BadlandsView : Node3D {
         var portal = new MeshInstance3D { Mesh = Portal.Value, Name = "FarCaveMouth", Position = new Vector3(mouth.X, 0, mouth.Y) };
         portal.SetSurfaceOverrideMaterial(0, GroundMaterial);
         AddChild(portal);
+        farCaveMouth = portal;
+        var axis = TunnelTerrain.Inward;
+        GroundMaterial.SetShaderParameter(TunnelAxis, new Vector4(mouth.X, mouth.Y, axis.X, axis.Y));
         Rock(-2.7f, 2.8f, 1.4f, .4f);
-        Rock(3.05f, 3.4f, 1.4f, 1);
+        nearTunnelRock = Rock(3.05f, 3.4f, 1.4f, 1);
         Rock(-5.4f, 5.1f, 1.15f, 2);
-        Rock(5.6f, 6.6f, 1.2f, .4f);
+        farTunnelRock = Rock(5.6f, 6.6f, 1.2f, .4f);
         Foliage(-4.8f, 6.25f, Tree3DShape.Bush, .55f, .6f, false);
         Foliage(5.1f, 9.2f, Tree3DShape.Bush, .65f, .1f, true);
         Foliage(13.8f, 35.5f, 2, .72f, 2.1f, false);
@@ -55,6 +57,16 @@ internal sealed partial class BadlandsView : Node3D {
     }
 
     private bool clearing;
+    private MeshInstance3D farCaveMouth = null!, nearTunnelRock = null!, farTunnelRock = null!;
+    private static readonly StringName TunnelWidth = "tunnel_width", TunnelAxis = "tunnel_axis";
+    private float tunnelWidth;
+
+    internal void TunnelOpening(float width) {
+        if (width == tunnelWidth) return;
+        tunnelWidth = width;
+        farCaveMouth.Visible = nearTunnelRock.Visible = farTunnelRock.Visible = width == 0;
+        GroundMaterial.SetShaderParameter(TunnelWidth, width);
+    }
 
     /// <summary>Leaves overhead foreground rock out round the player where they would otherwise be hidden.</summary>
     public void Watch(Vector3 viewer, Vector3 cameraBack, bool clear) {
@@ -93,20 +105,23 @@ internal sealed partial class BadlandsView : Node3D {
         warm.AddChild(new MultiMeshInstance3D { Multimesh = grass, MaterialOverride = BadlandsPlants.GrassMaterial });
     }
 
-    private void Rock(float u, float v, float size, float yaw) {
+    private MeshInstance3D Rock(float u, float v, float size, float yaw) {
         var at = BadlandsTerrain.Point(u, v);
-        Add(NatureShape.Rocks(Math.Abs((int)(u * 7)) % NatureShape.Variants), NatureShape.PlainRock,
+        return Add(NatureShape.Rocks(Math.Abs((int)(u * 7)) % NatureShape.Variants), NatureShape.PlainRock,
             new Vector3(at.X, BadlandsTerrain.Height(at), at.Y), size, yaw);
     }
 
-    private void Add(Mesh mesh, Material material, Vector3 at, float size, float yaw) =>
-        AddChild(new MeshInstance3D {
+    private MeshInstance3D Add(Mesh mesh, Material material, Vector3 at, float size, float yaw) {
+        var node = new MeshInstance3D {
             Mesh = mesh,
             MaterialOverride = material,
             Position = at,
             Rotation = new Vector3(0, yaw, 0),
             Scale = Vector3.One * size
-        });
+        };
+        AddChild(node);
+        return node;
+    }
 
     private void Foliage(float u, float v, int kind, float size, float yaw, bool dry) {
         var at = BadlandsTerrain.Point(u, v);

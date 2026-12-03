@@ -207,6 +207,8 @@ public sealed partial class World {
             case Verb.ClearFilters: ClearFilters(t); break;
             case Verb.SetCompost: SetCompost(t, c.Count != 0); break;
             case Verb.SkipFood: SetSkipFood(t, c.Count != 0); break;
+            case Verb.SupplyTunnelSpot: Tunnel.SupplySpot(t); break;
+            case Verb.SupplyTunnel: Tunnel.Supply(t, c.Item, c.Count); break;
             case Verb.SupplyPier: Piers.Supply(t, c.Item, c.Count); break;
             case Verb.SetBoatMark: Piers.SetBoatMark(t, c.Count != 0); break;
             case Verb.BuildBoat: Piers.StartBoat(t); break;
@@ -335,7 +337,7 @@ public sealed partial class World {
         }
         // A drop on another item's cell in another inventory still stores the stack wherever it fits, and so does a liquid or a vessel that pours.
         int moved;
-        if (from != to && (Data.VesselFor(item) != null || PoursInto(into, to, item, from.Object(item)) != null || into?.Kind == ThingKind.Farm)) {
+        if (from != to && (Data.VesselFor(item) != null || PoursInto(into, to, item, from.Object(item)) != null || into?.Kind is ThingKind.Farm or ThingKind.Tunnel)) {
             from.PreferredSlot = sourceSlot;
             try { moved = Carry(from, to, into, item, quantity); } finally { from.PreferredSlot = -1; }
         } else if (from != to && to.Layout[targetSlot].Item is var there && there != "" && there != item) {

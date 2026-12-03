@@ -1,0 +1,45 @@
+using System;
+using Godot;
+
+namespace ChopChopMeow;
+
+/// <summary>Looks at a stage of the tunnel from either mouth or from a point along its bed.</summary>
+internal sealed class TunnelReview(World world, WorldView view, SidePanel panel, Control ui) {
+    internal void Show(string label) {
+        if (!Enum.TryParse<TunnelStage>(label, true, out var stage)) throw new ArgumentException("Unknown tunnel stage.", nameof(label));
+        world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .31f);
+        world.Player = BadlandsTerrain.Point(0, 2);
+        world.Look();
+        world.Player = TunnelProject.Marker;
+        if (stage != TunnelStage.Unmarked) {
+            var site = world.Construction.Build(ThingKind.Tunnel, TunnelProject.Marker) ?? throw new InvalidOperationException("The tunnel cannot be marked for review.");
+            site.TunnelStage = stage;
+            site.Progress = Launch.Number("--tunnel-work", 0) * world.Tunnel.StageSeconds;
+            site.TunnelBlasts = stage >= TunnelStage.ClearRubble ? world.Tunnel.SpotCount : 0;
+            if (stage is TunnelStage.RigExplosives or TunnelStage.Blasting) {
+                bool all = stage == TunnelStage.Blasting || Launch.Has("--tunnel-rigged");
+                for (int i = 0; i < world.Tunnel.SpotCount; i++) {
+                    var spot = world.Add(ThingKind.TunnelSpot, world.Tunnel.Spot(i));
+                    spot.Remaining = all || i % 2 == 0 ? 1 : 0;
+                }
+                if (all) {
+                    var fuse = world.Add(ThingKind.TunnelFuse, world.Tunnel.FuseEnd);
+                    if (stage == TunnelStage.Blasting) fuse.Fuse = Explosives.FuseSeconds;
+                }
+            }
+            if (Launch.Has("--panel")) panel.Select(site);
+        }
+        world.Player = TunnelTerrain.At(Launch.Number("--tunnel-distance", -5), Launch.Number("--tunnel-side", 0));
+        world.Look();
+        view.Zoom = Launch.Number("--zoom", 1.8f);
+        view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
+        if (Launch.Value("--camera-pitch") is string pitch) view.CameraPitch = float.Parse(pitch);
+        if (Launch.Has("--tunnel-first-person")) {
+            view.FirstPersonPreview = true;
+            view.Face(Launch.Has("--tunnel-look-wall") ? (TunnelTerrain.Inward + TunnelTerrain.Side * .7f).Normalized()
+                : Launch.Has("--tunnel-look-valley") ? -TunnelTerrain.Inward : TunnelTerrain.Inward);
+        }
+        if (!Launch.Has("--panel")) panel.Close();
+        if (Launch.Has("--hide-ui")) ui.Visible = false;
+    }
+}

@@ -225,7 +225,7 @@ public sealed class PlayerControl {
         PlaceHeld(overPanel);
         var placement = heldPlacement ?? Mode;
         if (placement.Placing is not ThingKind kind || kind == ThingKind.Hole) return false;
-        if (kind is ThingKind.Mine or ThingKind.Pier) return true;
+        if (kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) return true;
         var turned = placement with { QuarterTurns = (placement.QuarterTurns + quarters + 4) % 4 };
         if (heldPlacement != null) heldPlacement = turned;
         if (placingHeld || heldPlacement == null) Mode = turned;
@@ -415,7 +415,7 @@ public sealed class PlayerControl {
         if (!cursor.Empty) { cursor.Release(); gathering = null; lifting = null; return; }
         if (Layer == Layer.Underground) return;
         var t = view.Pick(at);
-        if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge }) { gathering = null; lifting = null; panel.Select(t); return; }
+        if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.TunnelSpot or ThingKind.TunnelFuse or ThingKind.Tunnel }) { gathering = null; lifting = null; panel.Select(t); return; }
         // With a bug net selected a right click on a firebug swings at it, as one on open ground swings toward the pointer.
         if (t is { Kind: ThingKind.Firebug } && Mode is ClickMode.Normal && hotbar.ActiveItem() is string net && world.ToolKind(net) == "net") {
             gathering = null; lifting = null;
@@ -518,7 +518,7 @@ public sealed class PlayerControl {
         if (Mode is ClickMode.Container container) PlaceContainerAt(container, at);
         else if (Mode is ClickMode.Build build) world.Construction.Build(build.Kind, at, build.Rotation, build.Shape);
         // Pipe placement also takes up laid pipes, even with no materials left in the backpack.
-        if (!sent || Mode.Placing == ThingKind.SteelPiping || Mode.Placing is not (ThingKind.Mine or ThingKind.Pier) && CanPlaceAgain()) return;
+        if (!sent || Mode.Placing == ThingKind.SteelPiping || Mode.Placing is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) && CanPlaceAgain()) return;
         Mode = new ClickMode.Normal();
         // A plan on the cursor goes once nothing more can be paid for; a held container stack runs out by itself.
         if (placingHeld && cursor.Plan != null) cursor.Release();

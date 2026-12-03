@@ -29,7 +29,7 @@ public sealed class Explosives(World world) {
     internal static bool Valid(SaveState save) {
         if (save.Blasts == null) return false;
         foreach (var thing in save.Things)
-            if (thing != null && (!float.IsFinite(thing.Fuse) || thing.Fuse < 0 || thing.Fuse > FuseSeconds || thing.Fuse > 0 && thing.Kind != ThingKind.ExplosiveCharge)) return false;
+            if (thing != null && (!float.IsFinite(thing.Fuse) || thing.Fuse < 0 || thing.Fuse > FuseSeconds || thing.Fuse > 0 && thing.Kind is not (ThingKind.ExplosiveCharge or ThingKind.TunnelFuse))) return false;
         foreach (var blast in save.Blasts) {
             if (blast?.Victims == null || blast.Rocks == null || !blast.Pos.IsFinite() || !float.IsFinite(blast.Time) || blast.CaveFloor is float floor && !float.IsFinite(floor)) return false;
             foreach (var victim in blast.Victims) if (victim == null || !victim.Pos.IsFinite() || !Enum.IsDefined(victim.Kind)) return false;
@@ -83,7 +83,7 @@ public sealed class Explosives(World world) {
     /// lights it as long after as a torch takes to catch. Once lit nothing stops it.
     /// </summary>
     public bool Light(Thing charge) {
-        if (charge.Kind != ThingKind.ExplosiveCharge || world.Find(charge.Id) != charge) return false;
+        if (charge.Kind is not (ThingKind.ExplosiveCharge or ThingKind.TunnelFuse) || world.Find(charge.Id) != charge) return false;
         if (LightBlock(charge) is string refused) { world.Say(refused); return false; }
         if (world.S.Actor.FuseKindling > 0 || world.Busy() || world.Forwarded(Verb.LightFuse, charge.Id)) return true;
         if (world.TorchLit) { Catch(charge); return true; }
@@ -94,7 +94,8 @@ public sealed class Explosives(World world) {
     }
 
     private void Catch(Thing charge) {
-        charge.Fuse = FuseSeconds;
+        if (charge.Kind == ThingKind.TunnelFuse) world.Tunnel.Ignite(charge);
+        else charge.Fuse = FuseSeconds;
         world.Play("start_fire", charge.Pos);
     }
 
@@ -104,7 +105,7 @@ public sealed class Explosives(World world) {
             if (player.FuseKindling <= 0 || (player.FuseKindling -= dt) > 0) continue;
             player.FuseKindling = 0;
             using (world.ActAs(player))
-                if (world.Find(player.FuseCharge) is { Kind: ThingKind.ExplosiveCharge } charge && LightBlock(charge) == null) Catch(charge);
+                if (world.Find(player.FuseCharge) is { Kind: ThingKind.ExplosiveCharge or ThingKind.TunnelFuse } charge && LightBlock(charge) == null) Catch(charge);
         }
     }
 
@@ -132,9 +133,16 @@ public sealed class Explosives(World world) {
     /// <summary>The explosions of the last few seconds, oldest first, which every window shows once.</summary>
     public IReadOnlyList<Blast> Recent => world.S.Blasts;
 
-    private void Explode(Thing charge) {
+    internal void Explode(Thing charge) {
         world.S.Things.Remove(charge);
-        var blast = new Blast { Id = world.S.NextId++, X = charge.X, Y = charge.Y, CaveFloor = charge.CaveFloor, Time = world.Time };
+        var blast = new Blast {
+            Id = world.S.NextId++,
+            X = charge.X,
+            Y = charge.Y,
+            CaveFloor = charge.CaveFloor,
+            InTunnelWall = charge.Kind == ThingKind.TunnelSpot,
+            Time = world.Time
+        };
         reached.Clear();
         foreach (var thing in world.S.Things) {
             // A Pier is reached anywhere along its deck, a yard to its corners and anything else to its edge.
@@ -145,10 +153,8 @@ public sealed class Explosives(World world) {
         BlastPeople(charge, blast);
         BlastThings(charge, blast);
         if (world.WolfPatrols.Blast(charge.Pos, charge.CaveFloor)) world.Play("rock_blast", charge.Pos);
-        blast.PassSections = world.Pass.Blast(charge.Pos, charge.CaveFloor);
         world.S.Blasts.Add(blast);
         world.Play("explosion", charge.Pos);
-        if (blast.PassSections != 0) world.Play("rock_blast", charge.Pos);
     }
 
     private void BlastPeople(Thing charge, Blast blast) {
@@ -212,6 +218,7 @@ public sealed class Explosives(World world) {
                     thing.Fuse = IsLit(thing) ? Math.Min(thing.Fuse, ChainSeconds) : ChainSeconds;
                     break;
                 case ThingKind.Water or ThingKind.Stump or ThingKind.Hole or ThingKind.LeafSpot:
+                case ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse:
                 case ThingKind.CaveDiary or ThingKind.CaveAshes or ThingKind.LostPickaxe or ThingKind.LostTorch:
                     break;
                 case ThingKind.Tree:

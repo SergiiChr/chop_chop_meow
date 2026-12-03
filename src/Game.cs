@@ -202,7 +202,9 @@ public partial class Game : Node, IGameFlow {
             sheet.Open(DiaryFindDef.Of(find).Days[0], quiet: true);
         });
         startMenu = new StartMenu(kit, saves, net, panel, () => menu.Close(), this);
-        menu = new PauseMenu(kit, net, startMenu, this, recipeMap, () => panel.Open(Page.Diary));
+        var tunnelGps = new TunnelGps(world, view);
+        ui.AddChild(tunnelGps);
+        menu = new PauseMenu(kit, net, startMenu, this, recipeMap, () => panel.Open(Page.Diary), tunnelGps.PointToSite);
         // Over the side panel's diary, and under the menus, which cover a find's pop-up while they are open.
         ui.AddChild(sheet); ui.AddChild(findPrompt);
         // Under the pause menu, which a goal popup's click opens over it.

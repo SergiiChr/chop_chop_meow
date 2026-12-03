@@ -102,7 +102,7 @@ public sealed partial class World {
     private static int? HeldSource(Command c, int held) => c.Verb switch {
         Verb.Transfer or Verb.TransferSlot => c.Target,
         Verb.MoveInCrate => c.Other != 0 ? 0 : CrateCode - c.Target,
-        Verb.LoadFuel or Verb.LoadInput or Verb.SupplyMine or Verb.SupplyPier or Verb.SlotTool or Verb.RefillLantern => 0,
+        Verb.LoadFuel or Verb.LoadInput or Verb.SupplyMine or Verb.SupplyPier or Verb.SupplyTunnel or Verb.SlotTool or Verb.RefillLantern => 0,
         Verb.MoveInBarrel when c.Other != 0 => 0,
         Verb.PlaceCrate or Verb.PlaceBarrel or Verb.PlaceLantern or Verb.PlaceCharge or Verb.SetHotbar => held,
         _ => null

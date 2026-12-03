@@ -535,6 +535,8 @@ public sealed partial class GameData {
         return kind switch {
             ThingKind.Barrel => Items[Barrel.Item].Name,
             ThingKind.Boat => "Boat",
+            ThingKind.TunnelSpot => "Explosive spot",
+            ThingKind.TunnelFuse => "Tunnel fuse",
             ThingKind.Tree => "Tree",
             ThingKind.Hole => "Hole",
             ThingKind.LeafSpot => "Leaf spot",
