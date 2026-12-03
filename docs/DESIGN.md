@@ -895,7 +895,8 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
 - **Bite.** Within `WolfSnap.Trigger` the wolf keeps running and aims ahead along the player's current course (`Wolf.Heading`).
   The last stride and bite normally take `WolfSnap.Windup` and `WolfSnap.Flight` seconds.
   An oncoming runner closes part of the distance, so the wolf can meet them sooner.
-  It can shift its landing spot (`Wolf.SnapTo`) forward at a gallop and across or back at the player's jogging pace.
+  It can shift its landing spot (`Wolf.SnapTo`) forward at a gallop, back toward an oncoming runner just as fast, and
+  across, or back from a player running off to the side, at the player's jogging pace.
   It follows a jogging turn or a straight sprint. A sharp turn across the leap at a sprint can clear its jaws.
   Solid ground and buildings can stop the leap. At landing it hits only if its jaws reach the player's body and the way
   between them is clear (`WolfSnap.JawsAhead`, `WolfSnap.Reach`). Wolves approach the body

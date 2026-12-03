@@ -29,6 +29,9 @@ public sealed class WolfHunt(World world) {
 
     internal float RunSpeed => world.Data.WalkSpeed * world.Data.WolfChase;
 
+    /// <summary>The share of their own pace below which a player's move counts as standing still.</summary>
+    private const float StandingPace = .25f;
+
     /// <summary>A wolf in pursuit can match a faster player's pace and still close the gap.</summary>
     internal float ChaseSpeed => Math.Max(RunSpeed, world.PlayerSpeed * world.Data.WolfChase);
 
@@ -106,8 +109,11 @@ public sealed class WolfHunt(World world) {
         if (packHold is LightHold.CirclesFire or LightHold.HeldByTorch)
             world.WolfFollow.Arrange(hunters, packHold == LightHold.CirclesFire ? fire : null);
         var player = world.S.Actor;
-        var course = player.Door == Doorway.None && player.LastHuntPosition is { } last
-            && last.Warp == player.Warp ? (player.Pos - last.Pos).Normalized() : Vector2.Zero;
+        var moved = player.Door == Doorway.None && player.LastHuntPosition is { } last && last.Warp == player.Warp
+            ? player.Pos - last.Pos : Vector2.Zero;
+        // The server's copy of a player who has stopped still creeps toward their last report: that is no run.
+        float slowest = dt * world.PlayerSpeed * StandingPace;
+        var course = moved.LengthSquared() >= slowest * slowest ? moved.Normalized() : Vector2.Zero;
         player.LastHuntPosition = (player.Pos, player.Warp);
         // A wounded player invites a leap for the throat. While light holds the pack back, only a wolf that turned on them leaps.
         if (!world.Downed && world.S.Health <= World.TakedownHealth && !world.DoorTug.Tugged && !AnyLeaping(hunters)) {
@@ -125,7 +131,7 @@ public sealed class WolfHunt(World world) {
                 hunter = wolf; closest = distance;
             }
             if (hunter != null && world.WolfSnap.Commit(hunter, mark, course, throat: true))
-                world.Say("A wolf gathers to leap for your throat!");
+                world.Say("A wolf goes for your throat!");
         }
         float speed = world.Data.WolfTrot, chase = ChaseSpeed;
         foreach (var wolf in hunters) {

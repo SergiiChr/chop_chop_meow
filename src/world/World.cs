@@ -511,7 +511,7 @@ public sealed partial class World {
     public WolfPatrols WolfPatrols { get; }
     /// <summary>Wolves hunting a player: howling, closing in, leaping, biting and pinning.</summary>
     public WolfHunt WolfHunt { get; }
-    /// <summary>A wolf's bite: gathering itself, leaping and snapping at where the player is heading.</summary>
+    /// <summary>A wolf's bite: its last stride, leaping and snapping at where the player is heading.</summary>
     public WolfSnap WolfSnap { get; }
     public WolfCounter WolfCounter { get; }
     /// <summary>Follow mode: wolves scared by a torch circling a player, bracing, running or standing their ground.</summary>

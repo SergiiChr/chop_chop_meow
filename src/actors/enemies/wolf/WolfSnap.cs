@@ -49,11 +49,11 @@ public sealed class WolfSnap(World world) {
         // Aim along the course the player is already taking, allowing for them to accelerate to a sprint.
         // Looking ahead by at least gap / jogging speed keeps a straight runner within sideways reach.
         float duration = Windup + (throat ? World.LeapSeconds : Flight);
-        float leadTime = Math.Max(duration, gap / world.Data.WalkSpeed);
+        float jog = JogSpeed, leadTime = Math.Max(duration, gap / jog);
         float sprint = world.Data.MoveSpeed(true) * world.FoodEffects.SprintMultiplier;
         var bearing = toward.Normalized();
         // Meet an oncoming runner while the sideways part of their sprint is slow enough to follow.
-        bool oncoming = Oncoming(bearing, course, sprint, world.Data.WalkSpeed);
+        bool oncoming = Oncoming(bearing, course, sprint, jog);
         var aim = oncoming ? toward : toward + course * (sprint * leadTime);
         float landingGap = throat ? ThroatLandingGap : BiteLandingGap;
         float heading = aim.LengthSquared() > 1e-6f ? aim.Angle() : wolf.Heading;
@@ -79,7 +79,7 @@ public sealed class WolfSnap(World world) {
         float landingGap = throat ? ThroatLandingGap : BiteLandingGap;
         var mark = BitePosition();
         float gap = (landing - wolf.Pos).Dot(ahead);
-        float jog = world.Data.WalkSpeed * world.GravelPaths.SpeedAt(world.Player);
+        float jog = JogSpeed;
         bool approaching = Oncoming(ahead, course, world.PlayerSpeed, jog) && (mark - wolf.Pos).Dot(course) < 0;
         if (approaching && gap > .001f && world.S.Actor.Door == Doorway.None) {
             // An oncoming player closes part of the gap, so the wolf arrives sooner at the same forward pace.
@@ -106,10 +106,16 @@ public sealed class WolfSnap(World world) {
         if (next == 0) Land(wolf, throat);
     }
 
+    /// <summary>The acting player's speed without Shift where they stand, faster on gravel.</summary>
+    private float JogSpeed => world.Data.WalkSpeed * world.GravelPaths.SpeedAt(world.Player);
+
     private static bool Oncoming(Vector2 bearing, Vector2 course, float speed, float jog) =>
         bearing.Dot(course) < 0 && Math.Abs(bearing.Cross(course)) * speed <= jog;
 
-    /// <summary>The wolf can extend its leap along its bearing at a gallop, but can only adjust across it at a jog.</summary>
+    /// <summary>
+    /// The wolf can extend its leap along its bearing at a gallop, or shorten it as fast for an oncoming runner, but can only
+    /// adjust across it at a jog.
+    /// </summary>
     private void Track(Wolf wolf, Vector2 ahead, float landingGap, bool approaching, float jog, float dt) {
         var offset = world.Player - (wolf.SnapTo + ahead * landingGap);
         if (offset.LengthSquared() < 1e-8f) return;

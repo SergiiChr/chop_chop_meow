@@ -25,7 +25,14 @@ public partial class Game {
         await Until(() => guest.Pos.DistanceTo(stood) < .05f, "the host hearing where the guest stopped");
         // By day wolves are calmed and sent home at once.
         RunUntilNight(Hosted); ShutDens(Hosted); SetNeeds(guest, 100, 100, 100);
-        var ahead = PlaceWolf(Hosted, new Wolf { Pos = guest.Pos + NetSwingAim * 1.2f, Target = guest.Id });
+        // The wolf the chop aims at is held where it stands, as a howling wolf is: a wolf that bites walks round a still player.
+        var ahead = PlaceWolf(Hosted, new Wolf {
+            Pos = guest.Pos + NetSwingAim * 1.2f,
+            Target = guest.Id,
+            Heading = (-NetSwingAim).Angle(),
+            Howl = 5,
+            HowlLength = 5,
+        });
         var beside = PlaceWolf(Hosted, new Wolf { Pos = guest.Pos + PlayerControl.KeyDirection(0, 1) * 1.2f, Target = guest.Id });
         await Until(() => view.OtherAnimation(guest.Id) == ActorAction.SteelAxeSwing, "the host seeing the guest chop", 10);
         await Until(() => ahead.Health < Hosted.Data.WolfHealth, "the guest's chop landing on the wolf it was aimed at", 5);

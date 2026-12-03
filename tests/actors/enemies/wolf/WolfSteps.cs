@@ -101,7 +101,7 @@ internal static class WolfSteps {
 
     /// <summary>
     /// Ticks until a wolf has a player, the acting one by default, by the waist at a cabin's door, for 0.7 seconds at most:
-    /// a wolf at biting distance gathers itself and leaps before its jaws take hold.
+    /// a wolf at biting distance takes its last stride and leaps before its jaws take hold.
     /// </summary>
     public static void UntilTugged(World world, PlayerState? who = null) {
         who ??= world.Me;

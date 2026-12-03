@@ -11,7 +11,7 @@ public static class WolfSnapChecks {
     public static void Run(GameData data) {
         Test(CheckTwoWolvesLeaveRoomForEachOthersBites, data);
         Test(CheckAStruckWolfMakesRoomToBiteBesideAnObstacle, data);
-        Test(CheckAWolfGathersItselfBeforeItBites, data);
+        Test(CheckAWolfTakesALastStrideBeforeItBites, data);
         Test(CheckAWolfLeadsASprintAcrossItsPath, data);
         Test(CheckAStraightDiagonalSprintPastAWolfGetsCaught, data);
         Test(CheckAWolfRunsThroughABite, data);
@@ -22,6 +22,7 @@ public static class WolfSnapChecks {
         Test(CheckAJoggingPlayerCannotWeaveClear, data);
         Test(CheckAWolfMakesRoomForACloseBite, data);
         Test(CheckAWolfLeapsForwardAtAnOncomingRunner, data);
+        Test(CheckACreepTowardAWolfIsNoRun, data);
         Test(CheckAJogPastAWolfAtCloseRangeCannotEvadeItsThroatLeap, data);
         Test(CheckASprintingPlayerCanDodgeAndCounter, data);
         Test(CheckAWoundedPlayerCanEvadeAThroatLeap, data);
@@ -56,12 +57,12 @@ public static class WolfSnapChecks {
             "a struck wolf pressed up against a chest should run aside far enough to start another bite");
     }
 
-    private static void CheckAWolfGathersItselfBeforeItBites(GameData data) {
+    private static void CheckAWolfTakesALastStrideBeforeItBites(GameData data) {
         var world = NightWorld(data);
         var wolf = PlaceWolf(world, new Wolf { Pos = world.Player + new Vector2(1.05f, 0) });
         var heard = Listen(world);
         SnapTick(world, .25f);
-        Require(world.Health == 100 && WolfSnap.Winding(wolf), "a wolf at biting distance should gather itself for 0.3 seconds before it bites");
+        Require(world.Health == 100 && WolfSnap.Winding(wolf), "a wolf at biting distance should take a last stride of 0.3 seconds before it bites");
         SnapTick(world, .35f);
         Require(world.Health == 100 - data.WolfBite && heard.Contains("wolf_bite"), $"a wolf should bite a player who stands still as it lands, about 0.55 seconds in: health {world.Health}");
         for (int i = 0; i < 25; i++) {
@@ -216,6 +217,20 @@ public static class WolfSnapChecks {
                 }
     }
 
+    /// <summary>
+    /// The server's copy of a player who has stopped creeps on toward their last report for a moment: the wolf takes that
+    /// as standing still, so it takes its last stride rather than springing at once as it does at a runner coming at it.
+    /// </summary>
+    private static void CheckACreepTowardAWolfIsNoRun(GameData data) {
+        var world = NightWorld(data);
+        var wolf = PlaceWolf(world, new Wolf { Pos = world.Player + Vector2.Right * 3 });
+        for (int i = 0; i < 60 && !WolfSnap.Active(wolf); i++) {
+            world.MovePlayer(Vector2.Right * .0001f);
+            SnapTick(world, .02f);
+        }
+        Require(WolfSnap.Winding(wolf), "a wolf should take its last stride at a player creeping toward it, as at one standing still");
+    }
+
     private static void CheckAJogPastAWolfAtCloseRangeCannotEvadeItsThroatLeap(GameData data) {
         var world = NightWorld(data);
         SetNeeds(world, health: 49);
@@ -299,16 +314,16 @@ public static class WolfSnapChecks {
             "the player should step beyond the jaws before the bite lands on the empty doorstep");
     }
 
-    /// <summary>A blow knocks a wolf back and leaves it reeling, so one timed to land while the wolf gathers itself costs it the bite.</summary>
+    /// <summary>A blow knocks a wolf back and leaves it reeling, so one timed to land during the wolf's last stride costs it the bite.</summary>
     private static void CheckABlowThatLandsFirstStopsTheBite(GameData data) {
         var world = AxeNight(data);
         // The wolf starts its snap 0.15 seconds in, and the axe swung now comes down 0.4 seconds in, before the wolf leaps.
         var wolf = PlaceWolf(world, new Wolf { Pos = world.Player + new Vector2(1.05f, 0), Attack = .15f });
         world.Attack(Vector2.Right);
         SnapTick(world, .3f);
-        Require(WolfSnap.Winding(wolf), "the wolf should be gathering itself as the axe comes down");
+        Require(WolfSnap.Winding(wolf), "the wolf should be on its last stride as the axe comes down");
         SnapTick(world, .5f);
-        Require(world.Health == 100 && wolf.Health < data.WolfHealth, $"a blow that lands while a wolf gathers itself should stop its bite: health {world.Health}");
+        Require(world.Health == 100 && wolf.Health < data.WolfHealth, $"a blow that lands during a wolf's last stride should stop its bite: health {world.Health}");
     }
 
     private static void CheckAFirstHitSendsTheWolfAroundBeforeItAttacks(GameData data) {
@@ -333,7 +348,7 @@ public static class WolfSnapChecks {
             Require(world.Health == 100, "the wolf must not bite during either repositioning hop or its turn");
         }
         Require(bounded && pivoted && gotBehind && facedBehind && WolfSnap.Winding(wolf),
-            "the wolf should bound behind the player, land and turn before it gathers itself for the bite");
+            "the wolf should bound behind the player, land and turn before its last stride into the bite");
     }
 
     private static void CheckAWolfUsesTheClearSideAfterTheFirstHit(GameData data) {

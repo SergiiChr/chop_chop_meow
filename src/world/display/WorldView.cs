@@ -2167,15 +2167,15 @@ public partial class WorldView : Node3D {
             if (stepsRound) model.Drift += (ActorAnimation.Forward(model.Yaw) - ActorAnimation.Forward(faced)) * WolfModel.HipsBehind;
             model.Root.Visible = DrawsAt(wolf.Pos);
             bool wary = follows || HuntedTorchLit(wolf);
-            bool gathers = WolfSnap.Winding(wolf);
+            bool striding = WolfSnap.Winding(wolf);
             float flight = WolfSnap.FlightOf(wolf), left = WolfSnap.Remaining(wolf);
-            float drive = gathers ? 0 : 1 - left / flight;
+            float drive = striding ? 0 : 1 - left / flight;
             float rise = 0;
             if (!wolf.Pinning) model.Pinned = 0;
             if (model.Struck) model.Stand(Elapsed + wolf.Id % 7, dt, true);
             else if (model.Recoiling > 0) model.Recoil(1 - model.Recoiling / WolfModel.RecoilSeconds, dt, threatening);
             else if (threatening && !wolf.Feeding) model.Threaten(Elapsed + wolf.Id % 7, dt);
-            else if (wolf.Leap > 0 && !gathers) {
+            else if (wolf.Leap > 0 && !striding) {
                 model.Leap(drive, dt, jawsUp: FallBackView.Throat(Vector2.Zero, Vector2.Up, 0).Y);
                 rise = Movement.Rise(drive * flight, flight);
             } else if (wolf.Feeding) {
