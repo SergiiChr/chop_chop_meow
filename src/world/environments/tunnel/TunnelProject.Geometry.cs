@@ -4,6 +4,13 @@ using Godot;
 namespace ChopChopMeow;
 
 public sealed partial class TunnelProject {
+    internal const float DigReach = 1.35f;
+    internal Vector2 DigFace => TunnelTerrain.At(OpenLength);
+    internal Vector2 DigStand => TunnelTerrain.At(OpenLength - .95f);
+
+    /// <summary>A player must be on the open side of the face and close enough for the pick to reach it.</summary>
+    internal bool AtDigFace(Vector2 at) => Stands(at) && at.DistanceTo(DigFace) <= DigReach;
+
     /// <summary>How far the narrow excavation has reached from the valley.</summary>
     internal float OpenLength => Stage switch {
         TunnelStage.Unmarked => 0,

@@ -6,6 +6,7 @@ using static WorldSteps;
 internal static class TunnelWorkerChecks {
     public static void Run(GameData data) {
         Test(CheckTwoWorkersCanDigTheUtilityTunnel, data);
+        Test(CheckAPlayerDigsAtTheAdvancingFaceWithAPickaxe, data);
         Test(CheckAUtilityWorkerFetchesAPickaxeAndWalksToTheFace, data);
         Test(CheckWorkersCarryRubbleFromTheFaceToStorage, data);
         Test(CheckAStackTakesFiveFullTripsAndOnePartialTrip, data);
@@ -14,6 +15,35 @@ internal static class TunnelWorkerChecks {
         Test(CheckTheTunnelTakesPipedWaterAndClosesWhenSupplied, data);
         Test(CheckLiningWorkersNeedASteelHammer, data);
         Test(CheckAWorkerWalksFromTheValleyToFinishLining, data);
+    }
+
+    private static void CheckAPlayerDigsAtTheAdvancingFaceWithAPickaxe(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        world.Player = world.Tunnel.DigStand;
+        world.Gather(site, 1);
+        Require(site.Progress == 0, "a player cannot excavate without a pickaxe");
+        Give(world, "steel_pick");
+        world.Player = TunnelProject.Marker;
+        world.Gather(site, 1);
+        Require(site.Progress == 0, "the survey marker is too far from the rock face to dig");
+        world.Player = world.Tunnel.DigFace + TunnelTerrain.Inward * .2f;
+        world.Gather(site, 1);
+        Require(site.Progress == 0, "standing beyond the rock face cannot dig through solid rock");
+        world.Player = world.Tunnel.DigFace - TunnelTerrain.Inward * .2f + TunnelTerrain.Side;
+        world.Gather(site, 1);
+        Require(site.Progress == 0, "a swing from the solid side of the wall cannot dig the face");
+        world.Player = world.Tunnel.DigStand;
+        var before = world.GatherAt(site, world.Player);
+        world.Gather(site, 15);
+        Require(site.Progress == 15 && world.GatherAt(site, world.Player).DistanceTo(before) > .25f,
+            "manual digging must advance the same rock face as the workers");
+        site.Progress = world.Tunnel.StageSeconds - .25f;
+        world.Player = world.Tunnel.DigStand;
+        world.Gather(site, .25f);
+        Require(world.Tunnel.Stage == TunnelStage.RigExplosives && world.ThingsOf(ThingKind.TunnelSpot).Count > 0,
+            "the last manual stroke must break through and reveal the charge spots");
+        world.Gather(site, 1);
+        Require(site.Progress == 0, "holding the pick beyond breakthrough cannot work the next stage");
     }
 
     private static void CheckTwoWorkersCanDigTheUtilityTunnel(GameData data) {

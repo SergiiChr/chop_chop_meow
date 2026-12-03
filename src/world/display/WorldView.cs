@@ -683,6 +683,24 @@ public partial class WorldView : Node3D {
 
     private readonly List<Thing> picking = new();
     private const float StumpHeight = 1.3f;
+    /// <summary>On a work click the rendered rock face acts as the moving target of the tunnel site.</summary>
+    internal Thing? PickTunnelFace(Vector2 screen) {
+        if (World.Caves.Underground || World.Tunnel.Site is not { TunnelStage: TunnelStage.UtilityTunnel } site) return null;
+        if (!World.Sees(World.Tunnel.DigFace)) return null;
+        SyncCamera();
+        var origin = camera.ProjectRayOrigin(screen);
+        var ray = camera.ProjectRayNormal(screen);
+        var axis = To3(TunnelTerrain.Inward);
+        float across = ray.Dot(axis);
+        if (Math.Abs(across) < .0001f) return null;
+        var face = To3(World.Tunnel.DigFace);
+        float depth = (face - origin).Dot(axis) / across;
+        if (depth <= 0) return null;
+        var hit = origin + ray * depth - face;
+        return hit.Y >= 0 && hit.Y <= TunnelTerrain.NarrowCeiling
+            && Math.Abs(hit.Dot(To3(TunnelTerrain.Side))) <= TunnelTerrain.NarrowHalfWidth ? site : null;
+    }
+
     /// <summary>The visible object nearest the camera under the cursor, tested against the models' hit shapes.</summary>
     public Thing? Pick(Vector2 screen) => Pick(screen, out _);
 
@@ -1370,6 +1388,8 @@ public partial class WorldView : Node3D {
     private Vector3? Mark(Thing? subject, ActorState state, ActorAction action) {
         if (subject == null) return null;
         if (action == ActorAction.Rake) return To3(subject.Pos);
+        if (subject is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel } && action is ActorAction.Mine or ActorAction.SteelMine)
+            return To3(World.Tunnel.DigFace, .95f);
         if (subject is { Kind: ThingKind.Hole, Id: 0 } && action == ActorAction.Dig)
             return To3(subject.Pos, SandIsland.Dry(subject.Pos) ? SandIsland.Height(subject.Pos) : 0);
         if (!props.TryGetValue(subject.Id, out var prop)) return null;
@@ -1420,10 +1440,11 @@ public partial class WorldView : Node3D {
         };
         if (impact < 0 || !actor.Struck(impact)) return;
         props.TryGetValue(subject.Id, out var prop);
-        if (prop == null && subject is not { Kind: ThingKind.Hole, Id: 0 }) return;
+        if (prop == null && subject is not { Kind: ThingKind.Hole, Id: 0 } and not { Kind: ThingKind.Tunnel }) return;
+        var impactAt = World.GatherAt(subject, actor.Position);
         // What is out of sight is drawn as it was last seen, so nothing there shakes or throws chips.
-        bool inSight = World.Sees(subject.Pos);
-        if (inSight && prop != null && action != ActorAction.CutStoneBricks) prop.Shake = 1;
+        bool inSight = World.Sees(subject.Kind == ThingKind.Tunnel ? impactAt : subject.Pos);
+        if (inSight && prop != null && action != ActorAction.CutStoneBricks && subject.Kind != ThingKind.Tunnel) prop.Shake = 1;
         // A recipe with a sound of its own is heard in place of its station's.
         // Fitting a mine's frame knocks wood like a bench, and every other blow of each hammer also clinks on a rail.
         string? sound = action is ActorAction.Mine or ActorAction.SteelMine ? "mine_ore"
@@ -1434,10 +1455,9 @@ public partial class WorldView : Node3D {
             : subject.Kind is ThingKind.Bench or ThingKind.Mine or ThingKind.Pier ? "bench_work"
             : subject.Kind == ThingKind.Tree && action != ActorAction.Gather ? "chop_tree"
             : null;
-        if (sound != null) Sounds?.Play(sound, subject.Pos);
+        if (sound != null) Sounds?.Play(sound, subject.Kind == ThingKind.Tunnel ? impactAt : subject.Pos);
         if (action == ActorAction.Hammer && subject.Kind == ThingKind.Mine && Fitting(subject) && (int)(actor.Time / ActorAnimation.Duration(action)) % 2 == 1) Sounds?.Play("rail_clink", subject.Pos);
         if (!inSight) return;
-        var impactAt = World.GatherAt(subject, actor.Position);
         var toward = (actor.Position - impactAt).Normalized();
         var side = To3(impactAt + toward * .35f);
         // Chips and soil fly from where the blow lands, or from the side of what is worked toward the worker where no blow is aimed.
@@ -1450,7 +1470,7 @@ public partial class WorldView : Node3D {
                 Burst(Hit(1.1f), Mat("d9b07a"), 7, 2.6f, .55f, 9, .06f);
                 Burst(To3(subject.Pos, 3.6f * TreePlanting.BaseScale(subject.Id) * tree.GrowthScale), Mat("5d8a3c"), 3, .6f, 1.8f, 1.2f, .09f);
                 break;
-            case ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter or ThingKind.Mine:
+            case ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter or ThingKind.Mine or ThingKind.Tunnel:
                 Burst(Hit(.5f), Mat(RockColor(subject.Kind)), 6, 2.4f, .5f, 9, .07f);
                 Burst(Hit(.4f), GatherDust, 3, .5f, .9f, -.3f, .16f, 1.5f);
                 if (action == ActorAction.SteelMine) Burst(Hit(.5f), Sparks, 5, 3.2f, .3f, 4, .025f);

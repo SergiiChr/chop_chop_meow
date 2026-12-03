@@ -24,7 +24,13 @@ public partial class Game {
         var home = Hosted.Player;
         var guestHome = guest.Pos;
         await Signaled("tunnel-joined");
-        FinishTunnelWorkPhase(site);
+        site.Progress = Hosted.Tunnel.StageSeconds - 1.5f;
+        Give(guest, "steel_pick");
+        Warp(guest, Hosted.Tunnel.DigStand);
+        Signal("tunnel-dig");
+        await Until(() => Hosted.Tunnel.Stage == TunnelStage.RigExplosives,
+            "the guest digging the last of the utility tunnel with RMB", 20);
+        await Signaled("tunnel-dug");
         Require(Hosted.Tunnel.Stage == TunnelStage.RigExplosives,
             "the host's utility tunnel should be ready for its charges");
         var spots = Hosted.ThingsOf(ThingKind.TunnelSpot).ToArray();
@@ -71,6 +77,17 @@ public partial class Game {
             && world.Goals.Status(GoalId.BuildTunnel) == GoalStatus.Active,
             "joining should bring the marked utility tunnel and its active goal to the guest");
         Signal("tunnel-joined");
+        await Signaled("tunnel-dig");
+        await Until(() => world.Backpack["steel_pick"] > 0 && world.Tunnel.AtDigFace(world.Player),
+            "the guest reaching the advancing rock face with a pickaxe", 16);
+        var face = world.Tunnel.DigFace;
+        Require(view.PickTunnelFace(view.Screen(face, .95f))?.Kind == ThingKind.Tunnel,
+            "the rock face rather than the distant survey marker must be a usable right-click target");
+        var click = RightPress(face, .95f);
+        await Until(() => world.Tunnel.Stage == TunnelStage.RigExplosives, "the guest seeing the excavation break through", 20);
+        RightRelease(click);
+        await CloseWithEsc();
+        Signal("tunnel-dug");
         await GuestFitsTheLastWallCharge();
 
         await Signaled("tunnel-fuse");

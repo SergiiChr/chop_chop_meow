@@ -275,6 +275,15 @@ public sealed class PlayerControl {
             return direction;
         }
         // Step in close enough for the tool to reach the model; the lake edge keeps its wider reach.
+        bool diggingTunnel = gathering.Kind == ThingKind.Tunnel;
+        if (diggingTunnel && world.Tunnel.Stage != TunnelStage.UtilityTunnel) {
+            world.ResetGather(); gathering = null;
+            return direction;
+        }
+        if (diggingTunnel && !world.Tunnel.AtDigFace(world.Player)) {
+            world.ResetGather();
+            return world.Player.DirectionTo(world.Tunnel.DigStand);
+        }
         if (!world.Near(gathering, gathering.Kind == ThingKind.Water ? 2.5f : 1.35f)) return (world.GatherAt(gathering, world.Player) - world.Player).Normalized();
         if (gathering.TakenWhole) {
             world.Gather(gathering, dt);
@@ -289,7 +298,9 @@ public sealed class PlayerControl {
         bool had = gathering.Remaining > 0; world.Gather(gathering, dt); gatherHeld = true;
         // A busy player is told once per click, not every frame the button is held.
         if (world.Occupied) { gathering = null; return direction; }
-        if (world.GatherBlock(gathering) is string blocked) { if (!had || gathering.Remaining > 0) kit.Notify(blocked); gathering = null; }
+        if (diggingTunnel && world.Tunnel.Stage != TunnelStage.UtilityTunnel) {
+            world.ResetGather(); gathering = null;
+        } else if (world.GatherBlock(gathering) is string blocked) { if (!had || gathering.Remaining > 0) kit.Notify(blocked); gathering = null; }
         return direction;
     }
 
@@ -414,8 +425,9 @@ public sealed class PlayerControl {
         // A right click in the world lets go of a held stack, as a left one does, and does nothing else.
         if (!cursor.Empty) { cursor.Release(); gathering = null; lifting = null; return; }
         if (Layer == Layer.Underground) return;
-        var t = view.Pick(at);
-        if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.TunnelSpot or ThingKind.TunnelFuse or ThingKind.Tunnel }) { gathering = null; lifting = null; panel.Select(t); return; }
+        var t = Mode is ClickMode.Normal ? view.PickTunnelFace(at) ?? view.Pick(at) : view.Pick(at);
+        if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.TunnelSpot or ThingKind.TunnelFuse }
+            || t is { Kind: ThingKind.Tunnel, TunnelStage: not TunnelStage.UtilityTunnel }) { gathering = null; lifting = null; panel.Select(t); return; }
         // With a bug net selected a right click on a firebug swings at it, as one on open ground swings toward the pointer.
         if (t is { Kind: ThingKind.Firebug } && Mode is ClickMode.Normal && hotbar.ActiveItem() is string net && world.ToolKind(net) == "net") {
             gathering = null; lifting = null;
@@ -425,7 +437,8 @@ public sealed class PlayerControl {
         // The shovel targets sand even when a Pier or boat is drawn over it, and any ground under a firebug.
         if (Mode is ClickMode.Dig && (t is { Roams: true } ||
             t?.Kind is ThingKind.Pier or ThingKind.Boat && view.TryGroundPoint(at, out var beach, raisedSand: true) && Beach.IsSand(beach.Round()))) t = null;
-        if (t?.IsResource == true || t?.IsPage == true || t?.Kind == ThingKind.Farm || t is { Kind: ThingKind.Mine, MineStage: not MineStage.Open } or { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) {
+        if (t?.IsResource == true || t?.IsPage == true || t?.Kind == ThingKind.Farm || t is { Kind: ThingKind.Mine, MineStage: not MineStage.Open } or { Kind: ThingKind.Pier, PierStage: not PierStage.Open }
+            or { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel }) {
             gathering = t; gatherHeld = false;
             // A page has no page of its own to mark.
             if (!t.IsPage) panel.Mark(t);
