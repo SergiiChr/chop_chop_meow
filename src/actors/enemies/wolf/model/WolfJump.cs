@@ -30,7 +30,10 @@ public sealed class WolfJump {
     /// The share of the jump at which the paws leave the ground, the hind paws meet and leave the wall, the forepaws
     /// reach the far side and all four stand there.
     /// </summary>
-    internal readonly record struct Keys(float Seconds, float Takeoff, float KickFrom, float KickTo, float Contact, float Landed);
+    internal readonly record struct Keys(float Seconds, float Takeoff, float KickFrom, float KickTo, float Contact, float Landed) {
+        /// <summary>When the first forepaw catches the face on a wall jump.</summary>
+        internal float ForePlant => KickFrom - ForePush / Seconds;
+    }
 
     /// <summary>How fast a wolf in the air falls, in metres per second each second.</summary>
     private const float Gravity = 9.8f;
@@ -42,11 +45,11 @@ public sealed class WolfJump {
     /// <summary>Seconds crouched before the spring, between the forepaws and the hind paws landing, and settling after.</summary>
     private const float Crouch = .16f, HindsAfter = .07f, Settling = .20f;
     /// <summary>
-    /// The height the kick is centred on as a share of the face, the seconds the hind paws press it,
-    /// and how far above that height the wolf leaves the wall.
+    /// The height where the hind legs start their push, as a share of the face.
     /// </summary>
     internal const float KickAt = .40f;
-    private const float Push = .12f, ReleaseLift = .12f;
+    /// <summary>Seconds on the forepaws and the rise from the foreleg and hind-leg strokes, in metres.</summary>
+    private const float ForePush = .18f, ForeLift = .26f, ReleaseLift = .29f;
 
     internal Keys Timing {
         get {
@@ -57,10 +60,13 @@ public sealed class WolfJump {
                         return new(seconds, Crouch / seconds, 0, 0, (Crouch + air) / seconds, (Crouch + air + HindsAfter) / seconds);
                     }
                 case WolfJumpKind.WallUp: {
-                        float toWall = Flight(FromHeight, KickHeight, KickHeight), over = Flight(KickHeight + ReleaseLift, ToHeight, Peak);
-                        float kicked = Crouch + toWall + Push, landed = kicked + over;
+                        float catchHeight = KickHeight - ForeLift, release = KickHeight + ReleaseLift;
+                        float hindPlant = Crouch + Flight(FromHeight, catchHeight, catchHeight) + ForePush;
+                        float launch = MathF.Sqrt(2 * Gravity * (Peak - release));
+                        float kicked = hindPlant + 2 * ReleaseLift / launch;
+                        float landed = kicked + Flight(release, ToHeight, Peak);
                         float seconds = landed + HindsAfter + Settling;
-                        return new(seconds, Crouch / seconds, (Crouch + toWall) / seconds, kicked / seconds, landed / seconds,
+                        return new(seconds, Crouch / seconds, hindPlant / seconds, kicked / seconds, landed / seconds,
                             (landed + HindsAfter) / seconds);
                     }
                 default:
@@ -131,22 +137,17 @@ public sealed class WolfJump {
     }
 
     /// <summary>
-    /// Both flights fall under gravity. The hind paws take the weight just past the first apex and accelerate the body
-    /// upward through contact to the second flight's launch speed.
+    /// The forelegs drive the chest up to the hind paws' push. The hind legs straighten under the wolf, accelerating it
+    /// from that gather to the launch speed for the flight over the lip.
     /// </summary>
     private float WallHeight(Keys k, float t) {
+        float caught = KickHeight - ForeLift;
+        if (t < k.ForePlant) return Thrown(Ramp(t, k.Takeoff, k.ForePlant), FromHeight, caught, caught);
+        if (t < k.KickFrom) return Mathf.Lerp(caught, KickHeight, Mathf.SmoothStep(k.ForePlant, k.KickFrom, t));
         float release = KickHeight + ReleaseLift;
         if (t >= k.KickTo) return Thrown(Ramp(t, k.KickTo, k.Contact), release, ToHeight, Peak);
-        float launch = MathF.Sqrt(2 * Gravity * (Peak - release));
-        float flight = (k.KickFrom - k.Takeoff) * k.Seconds;
-        // Distance covered by the two flights and the push fixes the downward speed at first contact.
-        float incoming = (ReleaseLift - .5f * Push * launch) / (flight + .5f * Push);
-        if (t <= k.KickFrom) {
-            float seconds = Math.Max(0, t - k.Takeoff) * k.Seconds;
-            return FromHeight + (Gravity * (flight - .5f * seconds) + incoming) * seconds;
-        }
         float u = Ramp(t, k.KickFrom, k.KickTo);
-        return KickHeight + incoming * flight + Push * u * (incoming + .5f * (launch - incoming) * u);
+        return KickHeight + ReleaseLift * u * u;
     }
 
     /// <summary>Seconds in the air going from one height to another over a top at <paramref name="peak"/>.</summary>

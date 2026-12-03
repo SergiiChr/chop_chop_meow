@@ -1410,8 +1410,8 @@ Once you start crossing, you finish the move even if you let go of the movement 
 With a barrel in your arms, you can still step and push up or step, hop and jump down, but you stop at any ledge that
 needs a hand, and the game says "Can't climb with your hands full." Workers carrying a barrel walk round by a lower way.
 
-Wolves jump up anything you can climb and leap down anything you can drop. On the tallest ledges they brace against
-the face with their forepaws, gather their hind legs against the wall and spring over the lip.
+Wolves jump up anything you can climb and leap down anything you can drop. On the tallest ledges their forepaws catch the wall
+and push their chest up. Their hind paws plant lower, and the hind legs straighten to spring over the lip.
 Their hind paws trail at takeoff and tuck under the belly as the forepaws reach for the landing.
 A wolf goes round a taller ledge. If you stand on top of one it cannot get up, it tries once, falls back and
 leaves you alone for a while.

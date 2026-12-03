@@ -592,7 +592,7 @@ When a slope meets a lip, the pose uses the slope for the approach, exit and boo
 `CrossingMotion` advances the player or worker from approach to exit, including when movement input ends during the crossing.
 Workers use the same crossings on their routes.
 Wolves find ledges with the same `SurfaceLip` and get over them their own way (`WolfJumps`): up to
-`SurfaceCrossing.TallestClimb`, the tallest climb of a person, with one kick of the hind paws off the wall above
+`SurfaceCrossing.TallestClimb`, the tallest climb of a person, pushing off the wall with all four paws above
 `SurfaceCrossing.MuscleUpFrom`, and down to `SurfaceCrossing.DeepestDrop`.
 A wolf's route search (`LedgeRule.Wolf`) and its patrol leave out taller or deeper ledges, and a lunge never crosses one.
 A wolf hunting a player who stands out of its reach on top, with no way round, tries once, falls back and goes back to
@@ -601,8 +601,9 @@ The jump (`WolfJump`) is saved and sent with the wolf, so every machine draws th
 its paws to the ground, the face and the top while the body passes over them.
 The back stretches at takeoff, rounds as the hind paws sweep under the belly, and stretches again as the forepaws reach
 for the landing. Each airborne leg folds its two joints together as the paw draws in.
-On a tall wall the forepaws brace first. The hips sink toward the planted hind paws as the forepaws lift.
-The hind legs extend against those footholds, giving the wolf its upward speed before the pads leave the wall.
+On a tall wall the forelegs bend as they catch the face, then extend to drive the chest up.
+The hind paws gather underneath and push the wolf into its flight over the lip. In each pair one paw plants lower
+and lifts before the other.
 Wolves stand on any walkable surface, such as the Pier's deck.
 A player or worker hugging a barrel cannot make a crossing that puts a hand down: the hand step, leg over, muscle-up
 and hand-braced landing.

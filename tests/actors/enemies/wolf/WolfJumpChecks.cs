@@ -11,7 +11,7 @@ using static WorldSteps;
 public static class WolfJumpChecks {
     public static void Run(GameData data) {
         Test(CheckAWolfJumpsUpToAPlayerOnALedgeAPersonCanClimb, data);
-        Test(CheckTheWallKickLaunchesFromPlantedHindPaws);
+        Test(CheckAllFourPawsPushOffTheWall);
         Test(CheckTheHindLegsFoldSmoothlyDuringALedgeJump);
         Test(CheckAWolfLeapsClearOverALedgeUpToAPullUp);
         Test(CheckAWolfsPawsNeverSinkIntoALedgeItJumps);
@@ -35,7 +35,7 @@ public static class WolfJumpChecks {
         }
     }
 
-    private static void CheckTheWallKickLaunchesFromPlantedHindPaws() {
+    private static void CheckAllFourPawsPushOffTheWall() {
         var model = new WolfModel();
         try {
             foreach (float height in new[] { 1.31f, 1.56f, SurfaceCrossing.TallestClimb }) {
@@ -52,22 +52,34 @@ public static class WolfJumpChecks {
                 float released = jump.HeightAt(k.KickTo + frame) - jump.HeightAt(k.KickTo);
                 Require(push > 0 && Math.Abs(released - push) < .012f,
                     $"a {height:F2} m wall kick rose {push:F3} m in the frame before release and {released:F3} m after it");
-                for (int leg = 2; leg < 4; leg++) {
-                    float planted = 0, shortest = float.MaxValue, reach = 0;
-                    for (int sample = 0; sample <= 8; sample++) {
-                        float t = Mathf.Lerp(k.KickFrom, k.KickTo, sample / 8f);
+                var lastPush = new int[4];
+                for (int leg = 0; leg < 4; leg++) {
+                    float shortest = float.MaxValue, planted = 0, extension = 0;
+                    for (int sample = 0; sample * frame / 2 < k.Contact - k.Takeoff; sample++) {
+                        float t = k.Takeoff + sample * frame / 2;
                         WolfJumpPoses.Show(model, jump, t, 1);
+                        float wall = (jump.Edge - jump.At(t)).Dot(jump.Forward);
+                        if (leg == 0 && jump.HeightAt(t) + model.Bite.Y < height)
+                            Require(model.Bite.Z <= wall, $"the muzzle crossed the {height:F2} m face before clearing the lip at {t:P0}");
                         var pad = model.SolePoint(leg, WolfModel.ToePoint);
-                        float gap = (jump.Edge - jump.At(t)).Dot(jump.Forward) - pad.Z;
+                        float gap = wall - pad.Z;
                         float up = jump.HeightAt(t) + pad.Y;
-                        if (sample == 0) planted = up;
-                        Require(Math.Abs(gap) < .012f && Math.Abs(planted - up) < .012f,
-                            $"hind pad {leg} lost its foothold on the {height:F2} m wall");
-                        reach = WolfModel.FromLegTop(model.Shown, leg, Vector3.Zero).DistanceTo(model.Paw(leg));
+                        if (Math.Abs(gap) > .012f || Math.Abs(up - planted) > .012f) {
+                            shortest = float.MaxValue;
+                            planted = up;
+                        }
+                        if (Math.Abs(gap) > .012f) continue;
+                        float reach = WolfModel.FromLegTop(model.Shown, leg, Vector3.Zero).DistanceTo(model.Paw(leg));
                         shortest = Math.Min(shortest, reach);
+                        extension = Math.Max(extension, reach - shortest);
+                        if (reach - shortest > .09f) lastPush[leg] = sample;
                     }
-                    Require(reach - shortest > .07f, $"hind leg {leg} extended just {reach - shortest:F3} m before release");
+                    Require(extension > .09f, $"paw {leg} extended just {extension:F3} m against its foothold on a {height:F2} m wall");
                 }
+                Require(Math.Min(lastPush[2], lastPush[3]) - Math.Max(lastPush[0], lastPush[1]) >= 5,
+                    "the hind paws must finish the wall push after the forepaws");
+                Require(Math.Abs(lastPush[0] - lastPush[1]) >= 2 && Math.Abs(lastPush[2] - lastPush[3]) >= 2,
+                    $"each pair must leave the wall in stride, finished at samples {string.Join(", ", lastPush)}");
             }
         } finally { model.Root.Free(); }
     }
