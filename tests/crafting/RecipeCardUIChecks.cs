@@ -54,7 +54,7 @@ public partial class Game {
         RequireRecipeCardsFit(ids);
         if (kind == ThingKind.Bench) {
             var bricks = Named("craft_stone_brick")!;
-            Require(bricks.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.Text == "Stone bricks"),
+            Require(bricks.FindChild("recipe_name", true, false) is Label { Text: "Stone bricks" },
                 "The bench's stone brick card must say Stone bricks.");
             Require(bricks.FindChild("byproduct", true, false) is TextureRect { Visible: true } byproduct && byproduct.Texture == Icons.Of("gravel"),
                 "The Stone bricks card must show gravel as a byproduct.");

@@ -103,7 +103,8 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         if (r.Amount > 1) product.AddChild(Style.Corner(Style.Pill($"×{r.Amount}", Style.BeigePill, Style.Ink, 11), 1, 1, 5));
         var text = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         text.AddThemeConstantOverride("separation", 1); face.AddChild(text);
-        text.AddChild(Style.Text(r.Byproduct == null ? world.Data.Name(r.Output) : r.Name, 13, Style.Ink, wrap: true));
+        var name = Style.Text(r.Byproduct == null ? world.Data.Name(r.Output) : r.Name, 13, Style.Ink, wrap: true);
+        name.Name = "recipe_name"; text.AddChild(name);
         var inputs = new HBoxContainer { Name = "inputs", MouseFilter = MouseFilterEnum.Ignore }; inputs.AddThemeConstantOverride("separation", 3); text.AddChild(inputs);
         if (r.Byproduct is { } extra) {
             var byproduct = Style.Icon(Icons.Of(extra.Item), 28);
