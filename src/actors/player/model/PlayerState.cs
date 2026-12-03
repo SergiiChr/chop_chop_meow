@@ -148,6 +148,8 @@ public sealed class PlayerState {
     internal Thing? DigSubject;
     /// <summary>Seconds since the player last moved or gathered; hand crafting only goes on while they stand still.</summary>
     internal float Still;
+    /// <summary>Where the pack last saw the player, so a wolf starting a bite can lead their run.</summary>
+    internal (Vector2 Pos, int Warp)? LastHuntPosition;
     internal bool Busy, PackAttack;
     /// <summary>The swing this player has started that has yet to land.</summary>
     internal Swing? Swing;

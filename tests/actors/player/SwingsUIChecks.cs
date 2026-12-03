@@ -35,14 +35,14 @@ public partial class Game {
         // Space swings the way the player last walked: a step to the right on screen aims the punch at a wolf there.
         await Holding(Key.D, () => Seconds(.1));
         await Frames();
-        var wolf = PlaceWolf(Hosted, new Wolf { Pos = Hosted.Player + PlayerControl.KeyDirection(1, 0) * 1.2f, Health = 5 });
+        var aim = PlayerControl.KeyDirection(1, 0);
+        var wolf = WolfSteps.StillWolf(Hosted, aim * WolfBodies.StandOff);
         int soundsBefore = sounds.Played;
         await KeyStroke(Key.Space);
         Require(view.PlayerAnimation == ActorAction.Attack, "Space without an axe must trigger the dedicated unarmed attack.");
         Require(sounds.Heard("tool_air_swing", soundsBefore) && !sounds.Heard("wolf_hit", soundsBefore), "A punch must whoosh before it lands.");
         await Until(() => sounds.Heard("wolf_hit", soundsBefore), "the punch thudding as it lands on the wolf", 2);
 
-        var aim = PlayerControl.KeyDirection(1, 0);
         await Holding(Key.D, () => Seconds(.07));
         var turn = world.Player;
         await Holding(Key.A, () => Seconds(.07));
