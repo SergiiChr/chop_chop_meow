@@ -33,7 +33,12 @@ The counts are totals: the game lays them out in stacks of each item's real size
 `lantern=<n>` gives that many empty lanterns.
 
 The game refuses any save whose version number differs from its own. So when the versions differ, the script gives the
-copy the target's number and tries it as it is. If it loads, nothing in it needs porting.
+copy the target's number and tries it as it is. If it loads, nothing in it stops the game from reading it.
+
+A copy that loads can still lack what the change gives a new world, because the game lays that only when a world is
+created (`World.NewGame` and the `Furnish` methods it calls), such as saltpeter deposits in the caves.
+Read the change for anything it adds there. Add it to the copy's save and autosave by hand, taking it from a new
+world's save of the target build with new ids from `NextId`, and check it is there before handing over.
 
 - A later run for the same feature restocks that copy's chest with the new list. Add `--fresh` to copy the latest
   save again first.
