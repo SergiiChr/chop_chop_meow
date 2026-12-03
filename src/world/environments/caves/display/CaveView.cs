@@ -31,6 +31,7 @@ internal sealed partial class CaveView : Node3D {
         ShadowNormalBias = .03f,
         Visible = false,
     };
+    private readonly bool buildRockMeshes = !Launch.HeadlessUICheck;
     private readonly ConcurrentQueue<CaveMesher.Piece> built = new();
     private readonly List<(MeshInstance3D Mesh, bool NearMouth)> pieces = new();
     private Task? building;
@@ -61,14 +62,16 @@ internal sealed partial class CaveView : Node3D {
         farDaylight = new CaveMouthLight(BadlandsTerrain.Mouth, ValleyCaves.FarSideBack, true);
         AddChild(entranceDaylight); AddChild(farDaylight);
         var map = ValleyCaves.Map;
-        var squares = CaveMesher.Squares(map);
-        var (forks, floorWear) = CaveMesher.TracePassages(map);
+        var squares = buildRockMeshes ? CaveMesher.Squares(map) : null;
+        (Vector3[] forks, float[][] floorWear) = buildRockMeshes ? CaveMesher.TracePassages(map) : ([], []);
         clock = Stopwatch.StartNew();
         // Two processors stay free for the game itself, which is loading or already being played.
         var spare = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 2) };
         building = Task.Run(() => {
             // The floor to walk on first: whoever steps on a square before it is cut waits for it.
             map.Ground.CutAll(spare);
+            // Headless UI checks still walk on the rock, but do not draw it.
+            if (squares == null) return;
             Parallel.ForEach(squares, spare, square => {
                 if (CaveMesher.Build(map, square, forks, floorWear) is { } piece) built.Enqueue(piece);
             });
@@ -80,15 +83,16 @@ internal sealed partial class CaveView : Node3D {
         }
     }
 
-    /// <summary>Whether every part of the cave has its mesh.</summary>
-    public bool Built => building is { IsCompleted: true } && built.IsEmpty;
+    /// <summary>Whether the background cave build has finished and its meshes are in the scene.</summary>
+    private bool Built => building is { IsCompleted: true } && built.IsEmpty;
 
     public override void _Process(double delta) {
         // A few meshes a frame keeps each frame short while the rest of the game loads.
         for (int i = 0; i < 6 && built.TryDequeue(out var piece); i++) Add(piece);
         if (clock != null && Built) {
             if (building!.IsFaulted) GD.PushError(building.Exception!.ToString());
-            GD.Print($"CAVES: {pieces.Count} meshes, {triangles} triangles in {clock.Elapsed.TotalSeconds:0.0}s");
+            if (buildRockMeshes) GD.Print($"CAVES: {pieces.Count} meshes, {triangles} triangles in {clock.Elapsed.TotalSeconds:0.0}s");
+            else GD.Print($"CAVES: collision only in {clock.Elapsed.TotalSeconds:0.0}s");
             clock = null;
         }
     }

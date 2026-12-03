@@ -416,6 +416,7 @@ Checks and review tools:
 
 Keep balance and recipe values in `GameData` and `GameTables`, apart from the rules in the simulation code.
 Keep rendering and input separate from state transitions, so headless checks can exercise gameplay rules without relying on screenshots.
+Headless UI checks still cut the cave rock used for walking at startup, but do not build the meshes used to draw it.
 
 - `tests/EconomyChecks.cs` measures real workers through a day and checks the economy rules.
 - `tests/performance/AllocationChecks.cs` holds ticks to their allocation budgets.
