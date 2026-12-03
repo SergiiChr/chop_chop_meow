@@ -1237,7 +1237,8 @@ The land and water stay in view beyond the circle in which you see live things.
 ### Build a tunnel
 
 Once someone reaches the Badlands, take the **Tunnel** plan to the valley site shown by the goal's GPS.
-The plan outlines the future entrance on the cliff. Mark the site for free, then select it to assign workers.
+Left-click the entrance outline on the cliff or the site on the ground to mark the tunnel for free.
+Select the marked site to assign workers.
 Each hat shows one crew place. A filled hat names its worker when you hover over it.
 
 1. **Utility tunnel.** Up to two workers with pickaxes dig a straight passage to the existing Badlands cave exit.
