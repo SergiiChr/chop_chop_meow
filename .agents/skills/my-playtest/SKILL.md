@@ -53,11 +53,14 @@ into the chest by hand. Give it in the same form the target build saves it in.
 
 ## 4. Hand over
 
-Tell the player what to try first and what is in the chest. They launch from the worktree and choose **Continue**:
+Launch the game right away from the worktree, in the background, without asking:
 
 ```sh
 ./build.py play -- --file-prefix my-playtest-<feature>-
 ```
+
+Then tell the player to choose **Continue**, what to try first and what is in the chest.
+Give them the command too, so they can start the copy again later.
 
 Do not use `--drive` to launch this copy. Driven play erases the selected settings file at startup.
 Use the [playtest skill](../playtest/SKILL.md) for separate input-driven checks that do not need the player's settings.
