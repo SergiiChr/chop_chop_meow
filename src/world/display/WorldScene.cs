@@ -119,57 +119,36 @@ public partial class WorldView {
         public float Age, Life, Gravity, Size, Grow, Floor;
     }
 
-    private Node3D caveTorchEffects = null!;
-    private readonly List<Particle> particles = new(), caveTorchSparks = new();
+    private Node3D effects = null!;
+    private readonly List<Particle> particles = new();
     private static readonly SphereMesh Mote = new() { Radius = .5f, Height = 1, RadialSegments = 6, Rings = 3 };
 
-    private const int MaxParticles = 400, KindlingSparksPerStrike = 7;
-
+    private const int MaxParticles = 400;
     private void BuildEffects(Node3D parent) {
-        // The pools and the dust's faded copies are made while loading, so a burst instantiates nothing mid-game.
+        effects = new Node3D { Name = "Effects" }; parent.AddChild(effects);
+        // The whole pool and the dust's faded copies are made while loading, so a burst instantiates nothing mid-game.
         WarmFades(plopDust);
-        var effects = new Node3D { Name = "Effects" };
-        parent.AddChild(effects);
-        BuildEffectPool(effects, particles, MaxParticles);
-        // Cave torch sparks have their own pool so the valley's particles stay hidden underground.
-        caveTorchEffects = new Node3D { Name = "CaveTorchEffects", Visible = false };
-        AddChild(caveTorchEffects);
-        BuildEffectPool(caveTorchEffects, caveTorchSparks, Net.MaxPlayers * KindlingSparksPerStrike);
-    }
-
-    private static void BuildEffectPool(Node3D parent, List<Particle> pool, int capacity) {
-        for (int i = 0; i < capacity; i++) {
-            var node = new MeshInstance3D {
-                Mesh = Mote,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                Visible = false
-            };
-            parent.AddChild(node);
-            pool.Add(new Particle { Node = node });
+        for (int i = 0; i < MaxParticles; i++) {
+            var particle = new Particle { Node = new MeshInstance3D { Mesh = Mote, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false } };
+            effects.AddChild(particle.Node); particles.Add(particle);
         }
     }
 
-    private static Particle? FreeParticle(List<Particle> pool) {
-        foreach (var p in pool) if (!p.Live) return p;
+    private Particle? FreeParticle() {
+        foreach (var p in particles) if (!p.Live) return p;
         return null;
     }
 
-    /// <summary>Spawns short-lived motes in the valley. A falling mote settles at <paramref name="floor"/>.</summary>
-    internal void Burst(Vector3 at, StandardMaterial3D material, int count, float speed, float life, float gravity,
-        float size, float grow = 0, float floor = 0) =>
-        Burst(particles, at, material, count, speed, life, gravity, size, grow, floor);
-
-    private void Burst(List<Particle> pool, Vector3 at, StandardMaterial3D material, int count, float speed, float life,
-        float gravity, float size, float grow = 0, float floor = 0) {
+    /// <summary>Spawns short-lived motes; negative gravity makes smoke and embers rise, and falling ones settle at the height of <paramref name="floor"/>.</summary>
+    internal void Burst(Vector3 at, StandardMaterial3D material, int count, float speed, float life, float gravity, float size, float grow = 0, float floor = 0) {
         for (int i = 0; i < count; i++) {
-            if (FreeParticle(pool) is not Particle particle) return;
+            if (FreeParticle() is not Particle particle) return;
             var direction = new Vector3(Jitter() - .5f, Jitter() * .8f + .4f, Jitter() - .5f).Normalized();
             particle.Node.MaterialOverride = particle.Material = material;
             particle.Node.Position = at;
             particle.Node.Visible = particle.Live = true;
             particle.Velocity = direction * speed * (.6f + Jitter() * .6f);
-            particle.Age = 0; particle.Life = life * (.7f + Jitter() * .6f); particle.Gravity = gravity;
-            particle.Size = size; particle.Grow = grow; particle.Floor = floor + .02f;
+            particle.Age = 0; particle.Life = life * (.7f + Jitter() * .6f); particle.Gravity = gravity; particle.Size = size; particle.Grow = grow; particle.Floor = floor + .02f;
             particle.Node.Scale = Vector3.One * size;
         }
     }
@@ -180,7 +159,7 @@ public partial class WorldView {
     private void Plop(Vector2 at, float radius) {
         const int count = 18;
         for (int i = 0; i < count; i++) {
-            if (FreeParticle(particles) is not Particle particle) return;
+            if (FreeParticle() is not Particle particle) return;
             float angle = (i + Jitter() * .6f) / count * Mathf.Tau;
             var outward = new Vector3(MathF.Cos(angle), 0, MathF.Sin(angle));
             particle.Node.MaterialOverride = particle.Material = plopDust;
@@ -194,12 +173,7 @@ public partial class WorldView {
 
     private void UpdateEffects(float dt) {
         if (dt <= 0) return;
-        UpdateEffects(particles, dt);
-        UpdateEffects(caveTorchSparks, dt);
-    }
-
-    private static void UpdateEffects(List<Particle> pool, float dt) {
-        foreach (var p in pool) {
+        foreach (var p in particles) {
             if (!p.Live) continue;
             p.Age += dt;
             if (p.Age >= p.Life) { p.Node.Visible = p.Live = false; continue; }

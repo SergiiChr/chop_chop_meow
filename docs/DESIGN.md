@@ -1115,9 +1115,9 @@ Each wolf touched takes its own roll of the damage, the swing's own give or take
 
 A lit torch (`SaveState.Torch`, burn seconds left) burns as long as one log, only while `SaveState.TorchLit`; it stays in the backpack, burning out removes it, and a backpack with no torch left puts it out.
 Lighting it takes `World.KindleSeconds` (`SaveState.TorchKindling`).
-That same timer controls whether the strikes are drawn, including over the bent walk in a cave.
+That same timer sets the pace of the strikes, including over the bent walk in a cave.
 Each strike throws sparks from the torch head.
-Underground, they fall toward the cave floor and the valley's effects stay hidden.
+Underground, they fall toward the cave floor.
 A sprint prevents starting and clears any lighting already in progress, so slowing down does not resume it.
 Double-clicking the lit torch stows it with its remaining burn time. Taking a lantern in hand also puts out the torch.
 Swings share the axe cooldown and flare the light (`World.TorchFlare`).

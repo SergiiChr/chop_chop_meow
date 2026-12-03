@@ -39,6 +39,7 @@ public partial class Game {
                 int soundsBefore = sounds.Played;
                 await ClickGround(MouseButton.Right);
                 Require(world.TorchKindling > 0 && !world.TorchLit, "right-click while bent and walking should begin lighting the torch");
+                int stepsBefore = sounds.Played;
                 var from = world.Player;
                 var rig = view.PlayerRig;
                 var hands = rig.Fist(left: false) - rig.Fist(left: true);
@@ -49,6 +50,9 @@ public partial class Game {
                 await Until(() => !world.TorchLit && effects.Any(p => p.IsVisibleInTree()
                     && p.GlobalPosition.DistanceTo(rig.Flame.GlobalPosition) < .35f),
                     "visible sparks flying from the torch head before the torch lights", .8);
+                await Until(() => view.PlayerAnimation == ActorAction.Kindle && Sounds.Names.Any(name
+                    => name.StartsWith("footsteps_", StringComparison.Ordinal) && sounds.Heard(name, stepsBefore)),
+                    "footsteps while the bent player walks and lights the torch", 1);
             });
             await Until(() => world.TorchLit && view.PlayerRig.Flame.IsVisibleInTree(), "the torch catching in the cave", 3);
         } finally {

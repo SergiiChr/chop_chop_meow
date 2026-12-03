@@ -1479,14 +1479,20 @@ public sealed partial class World {
     /// A torch put out before, by wild swinging, lights again with the burn time it had left.
     /// </summary>
     public void UseTorch(Vector2 aim) {
-        if (S.Sheltered != 0 || S.TorchKindling > 0 || Busy()) return;
+        if (S.Sheltered != 0 || Busy()) return;
         if ((!S.TorchLit && Sprinting) || Forwarded(Verb.Torch, at: aim)) return;
+        if (S.TorchKindling > 0) return;
         if (S.TorchLit) { SwingTorch(aim); return; }
         if (S.Backpack[TorchItem] == 0) { Say("No torch in your backpack."); return; }
         if (S.Torch <= 0) S.Torch = Data.CampfireSeconds;
         S.Actor.TorchStowed = false;
         S.TorchKindling = KindleSeconds;
     }
+    /// <summary>Stops lighting the torch even if the sprint ends before its next movement report.</summary>
+    internal void CancelTorchKindling() {
+        if (!Forwarded(Verb.CancelTorchKindling)) S.TorchKindling = 0;
+    }
+
     /// <summary>Puts the burning torch back into the backpack with its remaining burn time.</summary>
     public void StowTorch() {
         if (!S.TorchLit || Busy()) return;

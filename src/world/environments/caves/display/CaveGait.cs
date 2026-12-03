@@ -18,6 +18,8 @@ internal sealed class CaveGait {
     public float Crawl => crawl;
     /// <summary>Whether the figure is bent or down at all.</summary>
     public bool Low => bend > 0 || crawl > 0;
+    /// <summary>Whether a foot landed in the bent walk this frame.</summary>
+    public bool FootLanded { get; private set; }
     /// <summary>Where the wrist points a long handle as the elbows move into its swing.</summary>
     public Basis? RightGrip { get; private set; }
     /// <summary>How a weapon drawn in the player's frame turns to clear the ceiling.</summary>
@@ -25,11 +27,14 @@ internal sealed class CaveGait {
 
     /// <summary>Takes the figure a frame on, to where it stands now under what the ceiling there asks of it.</summary>
     public void Step(Vector2 position, float yaw, CaveStance stance, float dt) {
+        FootLanded = false;
         float wantBend = stance == CaveStance.Standing ? 0 : 1, wantCrawl = stance == CaveStance.Crawling ? 1 : 0;
         if (!placed || position.DistanceSquaredTo(last) > 1) (bend, crawl) = (wantBend, wantCrawl);
         else {
             float covered = (position - last).Dot(ActorAnimation.Forward(yaw));
-            bentDistance = Mathf.PosMod(bentDistance + covered, CavePoses.WalkStride);
+            float walked = bentDistance + covered;
+            FootLanded = stance == CaveStance.Bent && CavePoses.BentFootLanded(bentDistance, walked);
+            bentDistance = Mathf.PosMod(walked, CavePoses.WalkStride);
             crawlDistance = Mathf.PosMod(crawlDistance + covered, CavePoses.CrawlStride);
             bend = Mathf.MoveToward(bend, wantBend, Settle * dt);
             crawl = Mathf.MoveToward(crawl, wantCrawl, Settle * dt);
