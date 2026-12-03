@@ -259,6 +259,7 @@ UI and input:
 | `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
 | `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river and streams, walkable ground and matching ground heights |
+| `src/world/environments/badlands/model/BadlandsGrowth.cs` | What grows on each square of the Badlands: grass and reeds to draw, and the birches, rocks and bushes a new world gets as real resources, some with dry leaves |
 | `src/world/environments/badlands/model/BadlandsWildlife.cs` | Deer and boar routes and each animal's place from the world's clock |
 | `src/world/environments/pass/model/PassTerrain.cs` | The trail over the hills, cut into the valley's and the Badlands' ground at the same height |
 | `src/world/environments/pass/MountainPass.cs` | The rock sections that close the trail and the blasts that bring them down |
@@ -269,7 +270,7 @@ UI and input:
 | `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, the dust over fallen pass rock and the stones that roll from it, and the torn body parts and blood |
 | `src/world/environments/caves/CaveBlockage.cs`, `src/world/environments/caves/display/CaveBlockageProp.cs` | The far exit's stone deposit and its falling rocks |
 | `src/world/environments/caves/model/CaveDaylight.cs`, `src/world/environments/caves/display/CaveMouthLight.cs`, `src/world/environments/caves/display/CaveSunshaft.cs` | Sunlight entering the valley and Badlands cave mouths and the light it scatters inside |
-| `src/world/environments/badlands/display/BadlandsView.cs`, `src/world/environments/badlands/display/BadlandsMesh.cs`, `src/world/environments/badlands/display/BadlandsPlants.cs`, `src/world/environments/badlands/display/BadlandsPortal.cs` | Chunked Badlands rock and ground, shared valley grasses and textured foliage, and the far cave arch |
+| `src/world/environments/badlands/display/BadlandsView.cs`, `src/world/environments/badlands/display/BadlandsMesh.cs`, `src/world/environments/badlands/display/BadlandsPlants.cs`, `src/world/environments/badlands/display/BadlandsPortal.cs` | Chunked Badlands rock and ground, its grass and reeds, the steppe's foliage and dry leaves, and the far cave arch |
 | `src/world/environments/caves/ValleyCaves.cs` | The caves' passages and places in valley coordinates, from the hand-drawn map: X1, the campfire room, the skeleton's end, the dead ends, the blocked exit and each den's crawl |
 | `src/world/environments/caves/model/CaveMap.cs`, `src/world/environments/caves/model/CaveTunnel.cs`, `src/world/environments/caves/model/CaveBend.cs`, `src/world/environments/caves/model/CaveSpot.cs` | A cave as passages of bends half a metre apart: where a player can stand and slide, the ceiling over them, routes between places, and the open space the rock is drawn round |
 | `src/world/environments/caves/model/CaveRock.cs`, `src/world/environments/caves/model/CaveGround.cs` | The rock round the passages broken into flat faces, and the floor and walls read from it for walking |
@@ -676,6 +677,8 @@ At a packing station the packer stands behind the table (`World.PackStand`) and 
 The player working a station they stand near packs the same way.
 
 At a cooking table, which is only worked for the mortar's recipes and dough, the `Grind` action holds the mortar in hand (`ActorAnimation.StationAction`); kneading dough uses the `Pack` action, facing the table.
+At a crafting bench black powder is ground the same way, and the explosive charge, which needs no tool, uses the `Pack` action.
+A player making a mortar recipe from the backpack grinds standing, with the mortar's sound and no station (`ActorAnimation.PlayerAction`).
 The left fist holds the bowl out in front, and the right takes the pestle twice round the bowl's floor, then lifts it and pounds.
 Both arms are solved from where the hands have to be (`ArmReach.ArmTo`), so the pestle stays over the bowl.
 `ActorRig` turns the bowl and pestle against their forearms in the resting pose (`ActorAnimation.GrindRest`), which keeps the bowl level and the pestle leaning toward its hand.
@@ -1545,7 +1548,7 @@ A save written before `Obtained` existed loads with it empty, so a raw resource 
 #### Tool slots
 
 `BuildingDef.ToolSlots` names the tool slots a station has (`Thing.Tools`), each with the tool it takes
-(`ToolSlotRule`): a chisel and a hammer at the bench, a mortar at the cooking table (`cooktable`) and a steel hammer at
+(`ToolSlotRule`): a chisel, a hammer and a mortar at the bench, a mortar at the cooking table (`cooktable`) and a steel hammer at
 the anvil.
 `GameData` checks that a station has a slot for each tool its recipes need, taking the plainest one any of them asks for.
 `World.SlotBlock` refuses a tool of the slot's kind below its tier, both for `World.SlotTool` and for a move by hand.

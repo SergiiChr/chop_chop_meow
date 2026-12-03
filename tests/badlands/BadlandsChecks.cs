@@ -1,7 +1,9 @@
 using System;
+using System.Linq;
 using ChopChopMeow;
 using Godot;
 using static Checks;
+using static SetupSteps;
 using static WorldSteps;
 
 /// <summary>What the far side of the caves lets a player walk through and around.</summary>
@@ -11,6 +13,8 @@ public static class BadlandsChecks {
         Test(CheckDeepWaterAndSandstoneCliffsStopThePlayer, data);
         Test(CheckTheStreamsHaveWaterAndDryGroundBetweenThem, data);
         Test(CheckThePlayerReloadsOnTheFarBank, data);
+        Test(CheckANewWorldHasBadlandsBirchesRocksAndBushesOnDryGround, data);
+        Test(CheckABadlandsBirchAndRockGiveWoodAndStone, data);
         BadlandsWildlifeChecks.Run(data);
     }
 
@@ -68,5 +72,26 @@ public static class BadlandsChecks {
         world.Deserialize(saved);
         Require(world.Player == bank && !world.Caves.Underground,
             $"loading should return the player to daylight on the far bank, but they stand at {world.Player}");
+    }
+
+    private static void CheckANewWorldHasBadlandsBirchesRocksAndBushesOnDryGround(GameData data) {
+        var world = new World(data);
+        foreach (var kind in (ThingKind[])[ThingKind.Tree, ThingKind.Stone, ThingKind.Bush]) {
+            var grown = world.ThingsOf(kind).Where(t => BadlandsTerrain.Contains(t.Pos)).ToList();
+            Require(grown.Count > 20, $"the Badlands should have its {kind} spots as real ones, but has {grown.Count}");
+            Require(grown.All(t => world.CanStandDry(t.Pos)), $"every Badlands {kind} should stand on dry ground");
+        }
+        Require(world.ThingsOf(ThingKind.Tree).Where(t => BadlandsTerrain.Contains(t.Pos)).All(t => WorldModels.TreeLook(t.Id).Species == BadlandsGrowth.Birch),
+            "every Badlands tree should be a birch");
+        Require(!world.ThingsOf(ThingKind.Tree).Any(t => t.Pos.DistanceTo(BadlandsTerrain.Point(-21, 45)) < 3), "no birch should stand in the river by the far mouth");
+    }
+
+    private static void CheckABadlandsBirchAndRockGiveWoodAndStone(GameData data) {
+        var world = new World(data);
+        var birch = world.ThingsOf(ThingKind.Tree).First(t => BadlandsTerrain.Contains(t.Pos));
+        var rock = world.ThingsOf(ThingKind.Stone).First(t => BadlandsTerrain.Contains(t.Pos));
+        PlayerSteps.GatherUntil(world, birch, "wood", 1);
+        Give(world, "steel_pick");
+        PlayerSteps.GatherUntil(world, rock, "stone", 1);
     }
 }

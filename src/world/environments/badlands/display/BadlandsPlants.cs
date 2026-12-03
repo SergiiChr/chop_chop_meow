@@ -55,9 +55,14 @@ internal static class BadlandsPlants {
     internal static Node3D Foliage(int kind, int variant, bool dry) {
         var root = new Node3D();
         Tree3DShape.Add(root, kind, variant);
-        if (!dry) return root;
-        for (int i = 0; i < root.GetChildCount(); i++) {
-            if (root.GetChild(i) is not MeshInstance3D { MaterialOverride: ShaderMaterial leaves } mesh) continue;
+        if (dry) Dry(root);
+        return root;
+    }
+
+    /// <summary>Gives the leaves among a plant's direct children the steppe's dry straw colour.</summary>
+    internal static void Dry(Node3D plant) {
+        for (int i = 0; i < plant.GetChildCount(); i++) {
+            if (plant.GetChild(i) is not MeshInstance3D { MaterialOverride: ShaderMaterial leaves } mesh) continue;
             if (!dryLeaves.TryGetValue(leaves, out var tinted)) {
                 tinted = (ShaderMaterial)leaves.Duplicate();
                 tinted.SetShaderParameter("albedo", new Color("c0b181"));
@@ -65,6 +70,5 @@ internal static class BadlandsPlants {
             }
             mesh.MaterialOverride = tinted;
         }
-        return root;
     }
 }

@@ -662,7 +662,10 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Has("--hide-ui")) ui.Visible = false;
     }
 
-    /// <summary>A stone-cutting bench and a pile of its bricks, with the player or a worker using the chisel.</summary>
+    /// <summary>
+    /// A stone-cutting bench and a pile of its bricks, with the player or a worker using the chisel.
+    /// <c>--bench-recipe</c> has the worker make that recipe instead, with a mortar slotted and the inputs stocked.
+    /// </summary>
     private void BrickworkReview() {
         var at = Terrain.Spawn + new Vector2(0, 10);
         world.S.Things.RemoveAll(t => t.Pos.DistanceSquaredTo(at) < 81);
@@ -670,13 +673,15 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         world.Player = at + new Vector2(0, .96f);
         var bench = world.Add(ThingKind.Bench, at);
         bench.Tools!.Add("steel_chisel", 1);
-        if (Launch.Has("--brickwork-worker")) {
+        bench.Tools.Add("mortar", 1);
+        string recipe = Launch.Value("--bench-recipe") ?? "stone_brick";
+        if (Launch.Has("--brickwork-worker") || recipe != "stone_brick") {
             var sign = world.Add(ThingKind.Signpost, at + new Vector2(0, 2.5f));
             world.S.Backpack.Add(Inventory.Coins, 140);
             if (world.Hire(sign, world.Data.HireOffers[1]) is Worker cutter) {
                 cutter.Pos = world.Player;
-                world.SetRecipe(bench, "stone_brick");
-                bench.Inventory.Add("stone", 8);
+                world.SetRecipe(bench, recipe);
+                foreach (var (item, count) in world.Data.Recipes[recipe].Inputs) bench.Inventory.Add(item, count * 4);
                 world.Assign(cutter, bench);
                 world.Player = at + new Vector2(-3.5f, 1.6f);
             }
