@@ -99,6 +99,8 @@ public static class SimulationChecks {
         TorchChecks.Run(data);
         BoatChecks.Run(data);
         MineChecks.Run(data);
+        SurfaceCrossingChecks.Run(data);
+        WolfJumpChecks.Run(data);
         PierChecks.Run(data);
         PierModelChecks.Run(data);
         ProductionChainChecks.Run(data);

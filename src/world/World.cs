@@ -203,6 +203,7 @@ public sealed class QueueJson : JsonConverter<List<Queued>> {
 public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Underground, Perching, Blowing, Boatbuilding }
 
 public sealed class Worker : IWalker {
+    internal CrossingMotion SurfaceCrossing;
     public int Id { get; set; }
     public string Name { get; set; } = "";
     public float X { get; set; }
@@ -416,11 +417,12 @@ public sealed partial class World {
     private readonly GlassBlowing glassBlowing;
     public World(GameData data, bool generate = true) {
         Data = data;
-        Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this);
+        Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this);
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
         WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); Swings = new Swings(this);
         Caves = new Caves(this); CaveDens = new CaveDens(this);
         Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this);
+        WalkingSurfaces.Add(Piers);
         Boats = new Boats(this);
         Farms = new Farms(this); SteelPipes = new SteelPipes(this);
         Holes = new GroundHoles(this); Replaced += Holes.Reset;
@@ -499,6 +501,8 @@ public sealed partial class World {
     public Boats Boats { get; }
     public Mines Mines { get; }
     public Piers Piers { get; }
+    internal WalkingSurfaces WalkingSurfaces { get; } = new();
+    internal Dictionary<int, CrossingRange> ReportedCrossings { get; } = new();
     /// <summary>Cabin doors: stepping in and out, the queue at the door and knocking.</summary>
     public Doorways Doorways { get; }
     /// <summary>Wolves tugging players back out of cabin doorways.</summary>
@@ -507,6 +511,7 @@ public sealed partial class World {
     public DoorCheck DoorCheck { get; }
     /// <summary>How wolves at a player keep their distance from them and from each other.</summary>
     public WolfBodies WolfBodies { get; }
+    public WolfJumps WolfJumps { get; }
     /// <summary>Wolves coming out of their dens at dusk, patrolling, smelling players and going home before dawn.</summary>
     public WolfPatrols WolfPatrols { get; }
     /// <summary>Wolves hunting a player: howling, closing in, leaping, biting and pinning.</summary>
@@ -803,21 +808,22 @@ public sealed partial class World {
         if (!GroundOpen(p)) return false;
         foreach (var kind in Blockers)
             foreach (var t in S.Things.Of(kind))
-                if (t != except && Blocks(t, p)) return false;
+                if (t != except && Blocks(t, p) && !WalkingSurfaces.BelongsTo(t, p)) return false;
         return true;
     }
-    internal bool GroundOpen(Vector2 p) => Open(p) || Piers.Walkable(p);
+    internal bool GroundOpen(Vector2 p) => Open(p) || WalkingSurfaces.HeightAt(p, out _) != null;
 
     /// <summary>The walkable surface at a foot. A foot hanging past an edge keeps its supported height over unwalkable water.</summary>
     internal float WalkingHeight(Vector2 p, float? offEdge = null) => WalkingHeight(p, out _, offEdge);
 
     internal float WalkingHeight(Vector2 p, out bool nearSteps, float? offEdge = null) {
-        if (BadlandsTerrain.Contains(p)) { nearSteps = true; return BadlandsTerrain.Height(p) + StrawBed.Height(this, p, out _); }
-        var deck = Piers.Height(p, out bool nearPier);
+        var built = WalkingSurfaces.HeightAt(p, out bool nearBuilt);
         float straw = StrawBed.Height(this, p, out bool nearBed);
-        bool levelGround = Terrain.LevelGroundAround(p);
-        nearSteps = nearPier || nearBed || !levelGround;
-        if (deck is float top) return top + straw;
+        bool badlands = BadlandsTerrain.Contains(p);
+        bool levelGround = !badlands && Terrain.LevelGroundAround(p);
+        nearSteps = nearBuilt || nearBed || !levelGround;
+        if (built is float top) return top + straw;
+        if (badlands) return BadlandsTerrain.Height(p) + straw;
         float ground = straw - (levelGround ? 0 : Terrain.BedDepth(p));
         return offEdge is float support && ground != support && !Open(p) ? support : ground;
     }
@@ -912,13 +918,22 @@ public sealed partial class World {
             return speed * (sprint ? FoodEffects.SprintMultiplier : 1) * GravelPaths.SpeedAt(Player);
         }
     }
-    public void MovePlayer(Vector2 delta, float? seconds = null) {
+    public void MovePlayer(Vector2 delta, float? seconds = null, Vector2? destination = null) {
         // Inside a cabin the player stays put until they step outside on purpose.
-        if (Occupied || S.Sheltered != 0) return;
-        if (delta == Vector2.Zero) return;
+        ref var crossing = ref S.Actor.SurfaceCrossing;
+        if (Occupied || S.Sheltered != 0) { crossing = default; return; }
+        if (delta == Vector2.Zero && crossing.Crossing == null) { crossing = default; return; }
         playerBusy = true;
-        if (Caves.Underground) Caves.Move(delta);
-        else if (!Caves.Enter(Player + delta)) Player = HighStep.Advance(this, Player, Slide(Player, delta), seconds ?? delta.Length() / PlayerSpeed);
+        if (Caves.Underground) { crossing = default; Caves.Move(delta); } else if (crossing.Crossing != null || !Caves.Enter(Player + delta)) {
+            float dt = seconds ?? delta.Length() / PlayerSpeed;
+            bool pressingOn = delta != Vector2.Zero;
+            bool toldHandsFull = crossing.HandsFull;
+            Player = crossing.Advance(this, Player, pressingOn ? Slide(Player, delta) : Player, dt,
+                SurfaceCrossing.LedgesFor(S.Backpack), destination,
+                movingOn: crossing.Crossing != null ? pressingOn : null);
+            // Said once on reaching the ledge, not on every frame the player keeps pushing into it.
+            if (crossing.HandsFull && !toldHandsFull) Say(SurfaceCrossing.HandsFullText);
+        }
         EagleEncounter.StopAtBoundary(this);
     }
     public string? GatherBlock(Thing t, bool worker = false) {
@@ -1490,6 +1505,7 @@ public sealed partial class World {
     /// </summary>
     internal void Strike(Wolf wolf, float damage, bool burnt = false) {
         wolf.Health -= damage;
+        wolf.Jump = null;
         wolf.Snap = wolf.Leap = wolf.Recover = wolf.Threaten = wolf.Circle = 0;
         wolf.Route.Clear(); WolfCounter.Clear(wolf);
         if (wolf.Health > 0 && WolfHunt.ReactToHit(wolf, burnt)) {
@@ -2322,7 +2338,7 @@ public sealed partial class World {
     }
     private readonly WalkSearch walkSearch;
     private const float RouteRetrySeconds = 1;
-    private static readonly float[] Swerves = { 0, MathF.PI / 4, -MathF.PI / 4, MathF.PI / 2, -MathF.PI / 2 };
+    private static readonly float[] Swerves = { MathF.PI / 4, -MathF.PI / 4, MathF.PI / 2, -MathF.PI / 2 };
     /// <summary>
     /// A step toward <paramref name="to"/> on ground a player can stand on.
     /// A route runs between open tiles, so its straight legs can clip the shore or something built: the step then swerves round it, or holds still.
@@ -2330,7 +2346,7 @@ public sealed partial class World {
     /// </summary>
     private Vector2 StepAround(Vector2 from, Vector2 to, float step) {
         var ahead = from.MoveToward(to, step);
-        if (ahead == from || !CanStand(from)) return ahead;
+        if (ahead == from || CanStand(ahead) || !CanStand(from)) return ahead;
         var heading = ahead - from;
         foreach (float swerve in Swerves) if (CanStand(from + heading.Rotated(swerve))) return from + heading.Rotated(swerve);
         return from;
@@ -2344,11 +2360,15 @@ public sealed partial class World {
     /// </summary>
     internal bool Walk(Worker w, Vector2 destination, float dt, float reach = WalkReach, bool exact = false) {
         float distance = w.Pos.DistanceTo(destination);
-        if (distance < reach) return true;
+        var delta = destination - w.Pos;
+        bool acrossLip = distance < reach && Mathf.Abs(WalkingHeight(destination) - WalkingHeight(w.Pos)) >= .09f &&
+            SurfaceLip.TryFind(this, w.Pos, delta.Normalized(), 0, distance, out _);
+        if (distance < reach && !acrossLip) return true;
         // Stop at arrival range rather than overshooting into the target's footprint, where the step would be refused.
         float step = dt * WorkerSpeed * GravelPaths.SpeedAt(w.Pos) * (Barrel.In(w.Bag) is string barrel ? Barrel.Speed(Vessels.LitersIn(w.Bag.Object(barrel))) : 1);
-        if (Travel(w, destination, Math.Min(step, distance - reach + .05f), step, exact: exact, walkingSeconds: dt)) return false;
-        if (!exact && distance < WalkReach) return true;
+        float direct = acrossLip ? step : Math.Min(step, distance - reach + .05f);
+        if (Travel(w, destination, direct, step, exact: exact, walkingSeconds: dt)) return false;
+        if (!exact && distance < WalkReach && !acrossLip) return true;
         w.Status = BlockedPath; w.WorkState = WorkerWorkState.Blocked;
         return false;
     }
@@ -2360,30 +2380,49 @@ public sealed partial class World {
     internal bool Travel(IWalker walker, Vector2 destination, float direct, float step, float repath = .2f, bool exact = false, float walkingSeconds = 0) {
         if (walker.RouteTarget.DistanceTo(destination) > repath) { walker.Route.Clear(); walker.RouteTarget = destination; walker.RouteRetry = 0; }
         var next = walker.Pos.MoveToward(destination, direct);
-        if (walker.Route.Count == 0 && CanStand(next)) {
-            walker.Pos = HighStep.Advance(this, walker.Pos, next, walkingSeconds);
-            return true;
+        var worker = walker as Worker;
+        if (walker.Route.Count == 0 && CanStand(next) && (worker != null || WolfJumps.WayOpen(walker.Pos, next))) {
+            walker.Pos = worker == null ? next : worker.SurfaceCrossing.Advance(this, walker.Pos, next, walkingSeconds,
+                SurfaceCrossing.LedgesFor(worker.Bag), destination);
+            if (worker == null || !worker.SurfaceCrossing.Blocked) return true;
         }
         if (walker.Route.Count > 0 && !CanStand(walker.Route[0])) walker.Route.Clear();
         // A search covers the whole map when no way leads there, so a failed one waits a while before the next.
         if (walker.Route.Count == 0 && S.Time >= walker.RouteRetry) {
-            if (walkSearch.Begin(walker.Pos, destination, walker.Route, exact) == WalkSearch.Result.Searching)
+            var ledges = worker == null ? LedgeRule.Wolf : SurfaceCrossing.LedgesFor(worker.Bag);
+            if (walkSearch.Begin(walker.Pos, destination, walker.Route, exact, ledges) ==
+                WalkSearch.Result.Searching)
                 walkSearch.Continue(walker.Route, int.MaxValue);
             if (walker.Route.Count == 0) walker.RouteRetry = S.Time + RouteRetrySeconds;
         }
         if (walker.Route.Count == 0) return false;
-        var along = StepAround(walker.Pos, walker.Route[0], step);
-        if (exact && along == walker.Pos && step > 0 && walker.Pos.DistanceSquaredTo(walker.Route[0]) >= WalkSearch.WaypointReach * WalkSearch.WaypointReach) {
+        var waypoint = walker.Route[0];
+        var along = StepAround(walker.Pos, waypoint, step);
+        bool exactWaypoint = exact && worker != null;
+        if (exact && along == walker.Pos && step > 0 && !ReachedWaypoint(walker.Pos, waypoint, exactWaypoint)) {
             walker.Route.Clear(); walker.RouteRetry = S.Time + RouteRetrySeconds;
             return false;
         }
-        walker.Pos = HighStep.Advance(this, walker.Pos, along, walkingSeconds);
-        if (walker.Pos.DistanceTo(walker.Route[0]) < WalkSearch.WaypointReach) walker.Route.RemoveAt(0);
+        walker.Pos = worker == null ? along : worker.SurfaceCrossing.Advance(this, walker.Pos, along, walkingSeconds,
+            SurfaceCrossing.LedgesFor(worker.Bag), waypoint);
+        if (worker?.SurfaceCrossing.Blocked == true) { walker.Route.Clear(); return false; }
+        // A crossing carries a worker past a waypoint on the lip rather than stopping with a boot on the edge.
+        bool carriesPast = exactWaypoint && worker?.SurfaceCrossing.Crossing is SurfaceCrossing crossing && crossing.CarriesPast(waypoint);
+        if (carriesPast || ReachedWaypoint(walker.Pos, waypoint, exactWaypoint)) walker.Route.RemoveAt(0);
         return true;
     }
+    // An exact route may turn along a surface boundary. Turning just short can leave the worker on the wrong side.
+    private static bool ReachedWaypoint(Vector2 at, Vector2 waypoint, bool exact) =>
+        exact ? at == waypoint : at.DistanceSquaredTo(waypoint) < WalkSearch.WaypointReach * WalkSearch.WaypointReach;
+
     private void WorkerTick(Worker w, float dt) {
         w.WorkState = WorkerWorkState.Idle;
         w.LunchHeading = 0;
+        if (w.SurfaceCrossing.Crossing != null) {
+            w.Pos = w.SurfaceCrossing.Advance(this, w.Pos, w.Pos, dt, SurfaceCrossing.LedgesFor(w.Bag),
+                movingOn: w.SurfaceCrossing.MovingOn);
+            return;
+        }
         if (barrelHaul.FinishAction(w, dt)) return;
         if (w.Away > 0) {
             w.Away = Math.Max(0, w.Away - dt); w.Status = Phrase("Fetching village prices · back in ", Number(w.Away), "s");
@@ -2778,7 +2817,9 @@ public sealed partial class World {
             }
         }
         // Wolves still hunt and check doors during sleep. A test tick that only skips ahead leaves them where they are.
-        if (!Dusk) { S.Wolves.Clear(); S.DensOut = 0; S.DenHours = 0; S.Howled = false; } else if (!sleeping || Sleep.Recovering) WolfPatrols.TickDens(dt);
+        bool wolvesMove = Dusk && (!sleeping || Sleep.Recovering);
+        if (wolvesMove) WolfJumps.Begin(dt);
+        if (!Dusk) { S.Wolves.Clear(); S.DensOut = 0; S.DenHours = 0; S.Howled = false; } else if (wolvesMove) WolfPatrols.TickDens(dt);
         acting.Clear(); acting.AddRange(S.Players);
         foreach (var p in acting)
             using (ActAs(p)) {
@@ -2798,6 +2839,7 @@ public sealed partial class World {
                 p.Still = playerBusy ? 0 : p.Still + dt;
                 playerBusy = false;
             }
+        if (wolvesMove) WolfJumps.Finish();
         everyone = false;
         if (!Sleep.Recovering) Look();
     }
@@ -3064,7 +3106,7 @@ public sealed partial class World {
         loaded.Actor = loaded.Absent.GetValueOrDefault("") ?? loaded.Absent.Values.First();
         RebuildAllStacks(loaded);
         if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !Enum.IsDefined(t.MineStage) || !Piers.Valid(t) || !Enum.IsDefined(t.FarmStage) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
-        if (loaded.Wolves.Any(w => w == null || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w)))
+        if (loaded.Wolves.Any(w => w == null || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");
         if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.

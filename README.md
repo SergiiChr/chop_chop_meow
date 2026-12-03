@@ -75,8 +75,9 @@ Play accepts Godot arguments after `--`:
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
-| `--showcase --brickwork` | Cut stone bricks beside a brick pile. Add `--panel` for both bench output slots or `--brickwork-worker` for a worker cutting. |
+| `--showcase --brickwork` | Make stone bricks beside a brick pile. Add `--panel` for both bench output slots or `--brickwork-worker` for a worker cutting. |
 | `--showcase --pier open` | Show the finished Pier with three boats. Use `dock` to start beside one boat, `marked`, `delivering` or `supplied` for Pier construction, `keel`, `planking` or `launch` to watch the hull take shape, and `row`, `reverse`, `turn` or `passenger` to see the crew afloat. Add `--pier-low-tide` to expose the footings. |
+| `--showcase --surface-crossing 0.67` | Cross a ledge of the given height in metres. Use a negative height to go down, `--surface-angle 30` to cross it diagonally, `--surface-stop` to let go on commitment, or `--surface-manual` to control the walker. Add `--surface-wolf` for a wolf at dusk hunting the player on the far side. Set its distance from the ledge in metres with `--surface-wolf-start`. |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |
 | `--showcase --hide-ui` | Hide the interface, leaving only the world in a screenshot |
 | `--showcase --steel-vessels` | Show a cabin's ladder and roof barrel, standing and stacked barrels, and vessels on the tool rack, with `--zoom`, `--camera-turn` and `--camera-pitch` for a closer look |
@@ -353,6 +354,7 @@ Every station and the crafting menu share one layout: recipe cards under a headi
 A click on a heading closes its group and another opens it; the list scrolls once it outgrows the page.
 A card shows the product, its name and what a batch takes, each count in brick while your backpack is short.
 A recipe whose tool is nowhere to hand names it instead, such as "No steel chisel".
+A row of cards grows when a name or tool message wraps, keeping the text and icons inside the card.
 A card shows how many batches of it wait at its top right corner.
 The crafting menu also shows its queue under the work in progress, one queue slot per recipe in the order first queued, however many batches of it wait.
 
@@ -799,7 +801,7 @@ Some recipes need a better tool:
 
 - Tin cans (1 tin sheet → 2) need a steel hammer.
 - Crush rocks (1 stone → 10 gravel) needs a steel hammer and is made only at the bench.
-- Cut stone bricks (1 stone → 2 stone bricks and 1 gravel) needs a steel chisel and is made only at the bench.
+- The Stone bricks recipe (1 stone → 2 stone bricks and 1 gravel) needs a steel chisel and is made only at the bench.
   The stone starts rough on the bench, loses its corners and takes the shape of a brick.
   The two goods have their own slots. A finished batch waits until both fit.
 - A mortar and pestle (3 stone, by hand or at the bench) needs a steel chisel.
@@ -1401,6 +1403,27 @@ Output fills two slots, ore and rocks, of one stack each.
 When either is full, mining stops and a miner carries a load of 12 out to the nearest place that takes it.
 With none, a message says the mine is full with no output available.
 
+## Crossing raised and recessed surfaces
+
+Walk toward a ledge with room on the other side. A small rise takes one ordinary step, while a bigger one takes a visible
+push from the lower foot. Higher ledges take a hand and a boot, then both hands with a leg swung over the side,
+and finally a pull and press up with both arms. Items are stowed for two-handed moves and come back out afterward.
+On a hand step, the player keeps a carried vessel upright and frees the other hand to brace.
+
+On the way down you step, hop, jump into a deeper landing, or brace with a hand on the ground for the biggest drop.
+For that drop, the player stows held items, lands low with a hand and a boot taking the weight, then brings the items back out.
+Let go of the movement keys to rise to standing, or keep moving to push straight into a walk.
+Once you start crossing, you finish the move even if you let go of the movement keys.
+With a barrel in your arms, you can still step and push up or step, hop and jump down, but you stop at any ledge that
+needs a hand, and the game says "Can't climb with your hands full." Workers carrying a barrel walk round by a lower way.
+
+Wolves jump up anything you can climb and leap down anything you can drop. At a tall wall a wolf takes a running jump.
+If it starts close to the wall, it backs up for a run-up where the ground is clear. Its chest stays clear of the wall as its forepaws run up the face,
+one reaching high while the other pushes down. Its hind paws plant lower, then push it over the lip. In flight the hind paws tuck under the belly
+as the forepaws reach for the landing.
+A wolf goes round a taller ledge. If you stand on top of one it cannot get up, it tries once, falls back and
+leaves you alone for a while.
+
 ## Pier
 
 Mark a Pier for free from the building plans at an open stretch of sea shore.
@@ -1410,7 +1433,8 @@ The marked site immediately accepts 100 wood planks and 100 stone bricks. Delive
 Once both are delivered, hold right mouse on the site with a hammer in your backpack or assign a worker to **Build**. A lone builder needs one workday.
 
 The finished Pier has a workbench in its shed, a dry dock and three berths.
-Walk toward the high edge from the beach to step up. You plant one boot on the planks, push up from the sand and bring the other boot over. You can also take the stairs.
+At the high edge, plant a hand and a boot on the planks to climb up from the beach, or hop down to the sand.
+You can also take the stairs.
 Supply the dry dock with 30 wood planks, 10 wood parts and 5 steel parts for one boat with oars.
 To make one boat yourself, deliver the materials and choose **Build** or double-click the boat recipe to walk to the shed.
 The dry dock shows the material slots beside a progress bar for the whole boat.
