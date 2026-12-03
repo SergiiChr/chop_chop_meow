@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -50,8 +51,23 @@ public partial class Game {
             net.CombatImpacted -= SawImpact;
         }
         SetNeeds(Hosted, health: health);
-        Warp(Hosted, home); Warp(guest, guestHome);
+        Warp(Hosted, home);
         Hosted.Fire(worker);
+        // Only the server knows it is too early. The guest can prepare, but neither window may see a real swing.
+        string previousSlot = guest.HotbarSlots[8];
+        using (Hosted.ActAs(guest)) SetHotbarSlot(Hosted, 8, "steel_axe");
+        guest.AttackClock = 12;
+        net.Acted += SawSwing;
+        try {
+            Signal("friendly-fire-cooldown");
+            await Signaled("friendly-fire-rejected");
+            Require(starts == 1, "The other player must not see the rejected swing.");
+        } finally {
+            net.Acted -= SawSwing;
+            guest.AttackClock = 0;
+            using (Hosted.ActAs(guest)) SetHotbarSlot(Hosted, 8, previousSlot);
+        }
+        Warp(guest, guestHome);
         Signal("friendly-fire-restored", GD.VarToStr(guestHome));
     }
 
@@ -74,22 +90,71 @@ public partial class Game {
         net.Acted += SawSwing;
         net.CombatImpacted += impacts.Add;
         try {
+            await Until(() => !Swings.IsSwing(view.PlayerAnimation), "the guest finishing the preceding swing", 3);
+            Pose ready = view.PlayerRig.ShownPose;
             pressed = Time.GetTicksUsec();
-            await KeyStroke(Key.Space);
+            ulong sawWindup = 0;
+            await Holding(Key.Space, async () => {
+                await Until(() => Anticipating(ready) || sawStart != 0, "the attack input moving the guest's arms", 2);
+                Require(sawStart == 0 && impacts.Count == 0 && world.PlayerById(host)!.Health == health,
+                    "Space must visibly start the guest's wind-up without waiting for the server or predicting a hit.");
+                sawWindup = Time.GetTicksUsec();
+            });
             await Until(() => world.PlayerById(host)!.Health < health && world.Workers.Any(w => w.Id == worker && w.Health < 100),
                 "the guest seeing damage to both the other player and the worker", 6);
             await Until(() => impacts.Exists(hit => hit.Kind == CombatantKind.Player && hit.Id == host) &&
                 impacts.Exists(hit => hit.Kind == CombatantKind.Worker && hit.Id == worker),
                 "the guest's window receiving both impacts", 4);
-            Require(impacts.Count == 2 && world.Health == ownHealth && sawStart >= pressed,
-                "The guest who swung must see their swing, see each impact once and take no damage from their own axe.");
-            GD.Print($"Combat input to confirmed swing over the test relay: {(sawStart - pressed) / 1000.0:0} ms");
+            Require(impacts.Count == 2 && world.Health == ownHealth && sawStart > sawWindup,
+                "The guest who swung must see their wind-up, their confirmed swing and each impact in order, without hitting themself.");
+            GD.Print($"Combat input to wind-up: {(sawWindup - pressed) / 1000.0:0} ms. Server-confirmed swing: {(sawStart - pressed) / 1000.0:0} ms.");
         } finally {
             net.Acted -= SawSwing;
             net.CombatImpacted -= impacts.Add;
         }
         Signal("friendly-fire-seen");
+        await Signaled("friendly-fire-cooldown");
+        await CheckRejectedWindup();
+        Signal("friendly-fire-rejected");
         var home = GD.StrToVar(await Signaled("friendly-fire-restored")).AsVector2();
         await Until(() => world.Player.DistanceTo(home) < .05f, "the guest returning from the swing check", 5);
+    }
+
+    private async Task CheckRejectedWindup() {
+        int previous = world.ActiveHotbar;
+        await Until(() => world.S.HotbarSlots[8] == "steel_axe" && !Swings.IsSwing(view.PlayerAnimation),
+            "the guest ready to swing the selected axe", 3);
+        await KeyStroke(Key.Key9);
+        await Until(() => view.PlayerRig.ToolShown == "steel_axe" && view.PlayerAnimation == ActorAction.Idle &&
+            view.PlayerAnimationTime >= ActorAnimation.BlendSeconds, "the guest holding the axe at rest", 3);
+        var open = ClearSpotNearby(0);
+        Pose ready = view.PlayerRig.ShownPose;
+        int order = 0;
+        bool rejected = false, confirmed = false;
+        void Requested(int stamp, Command _) => order = stamp;
+        void Rejected(int stamp) => rejected |= stamp == order;
+        void Confirmed(int stamp, ActorAction _, Vector2 at) => confirmed |= stamp == order;
+        net.WindupRequested += Requested;
+        net.WindupRejected += Rejected;
+        net.WindupConfirmed += Confirmed;
+        var point = RightPress(open, 0);
+        try {
+            await Until(() => Anticipating(ready) || rejected || confirmed, "right-click moving the guest's arms", 2);
+            Require(order > 0 && !rejected && !confirmed, "Right-click must move the guest's arms ahead of the server reply.");
+            await Until(() => rejected || confirmed, "the server declining the guest's early swing", 3);
+            Require(rejected && !confirmed && !Swings.IsSwing(view.PlayerAnimation), "A rejected wind-up must not start a real swing.");
+            await Until(() => !Anticipating(ready), "the guest's arms returning after the rejected wind-up", 2);
+        } finally {
+            RightRelease(point);
+            net.WindupRequested -= Requested;
+            net.WindupRejected -= Rejected;
+            net.WindupConfirmed -= Confirmed;
+            world.SelectHotbar(previous);
+        }
+    }
+
+    private bool Anticipating(Pose ready) {
+        Pose now = view.PlayerRig.ShownPose;
+        return !Swings.IsSwing(view.PlayerAnimation) && (Math.Abs(now.RaiseR - ready.RaiseR) + Math.Abs(now.ElbowR - ready.ElbowR) > 2);
     }
 }

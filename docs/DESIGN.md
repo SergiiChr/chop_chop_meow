@@ -324,6 +324,7 @@ Rendering and sound:
 | `src/props/display/TreeFall.cs`, `src/props/display/Thrown.cs` | A felled tree going over about its trunk's foot, and a dug out stump or bush or a chip thrown through the air |
 | `src/props/display/LocalClock.cs` | A count the server keeps, run on by the window between updates for a motion that follows it |
 | `src/actors/combat/display/CombatReactions.cs`, `src/actors/combat/display/HumanCorpseProp.cs` | Keyed hit recoil and the fall from the last visible living pose |
+| `src/actors/combat/display/LocalCombatWindup.cs` | The attacker’s provisional pose while the server confirms the swing |
 | `src/world/display/WorldScene.cs` | Ground dressing, particles and the animation review |
 | `src/world/environments/terrain/display/TerrainView.cs` | Mountain and valley terrain through the Terrain3D plugin |
 | `src/world/environments/terrain/display/BedMap.cs` | The baked map of where the drawn water lies, which the terrain draws its beds by |
@@ -1135,6 +1136,8 @@ body against the same swing and applies its damage once. It does not hit the att
 The axe, torch and fist pass below someone whose feet stand higher than the swing reaches (`SwingShape.High`).
 A damaging contact sends one `CombatImpact` with the actor, position, direction and actual health taken.
 Swing starts, whooshes and impacts travel reliably and in order.
+The local window can show a brief wind-up on attack input before the server confirms it. The command order
+matches the wind-up with its confirmation or rejection. No hit, whoosh or other window sees the provisional motion.
 A new swing blends out of the last pose already shown instead of rewinding an earlier follow-through.
 Each window draws a short blood spray at the impact. `CombatReactions` bends a struck person's torso and head briefly
 over their current pose, then eases it back. Their movement and action are not interrupted by the visual reaction.

@@ -1534,6 +1534,8 @@ Each other weapon hits with its working end, such as a pickaxe's point or a hamm
 swing overhead and come straight down. The bucket takes longer to wind up and follow through, and clangs only on a hit.
 When selected, chisels and hammers stay upright while standing or moving and tip forward to strike.
 A miss and a late swing do not hurt the wolf.
+Your character can start to wind up on the press, before the server confirms the swing.
+Only a confirmed swing can hit.
 Friendly fire is always on. Any damaging swing can hit a worker or another player in its path, even if you aimed at
 something else. Blood sprays from a hit as it lands, and the one struck recoils. A missed swing keeps its motion and
 whoosh but shows no blood or reaction.

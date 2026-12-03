@@ -241,6 +241,9 @@ public partial class Game : Node, IGameFlow {
         net.Heard += PlayWorldSound;
         net.Acted += view.Acted;
         net.CombatImpacted += view.ShowCombatImpact;
+        net.WindupRequested += view.RequestWindup;
+        net.WindupConfirmed += view.ConfirmWindup;
+        net.WindupRejected += view.RejectWindup;
         net.Joined += OnJoined;
         net.Disconnected += ShowReconnecting;
         net.Reconnecting += left => startMenu.ShowRetry(left);

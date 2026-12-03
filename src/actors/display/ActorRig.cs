@@ -753,12 +753,16 @@ public sealed class ActorRig {
     }
 
     /// <summary>Shows the swing's working end in the same place the contact check uses.</summary>
-    internal void ShowWeapon(WeaponSwing move, float time, Basis? tilt = null) {
+    internal void ShowWeapon(WeaponSwing move, float time, Basis? tilt = null, WeaponSwing.Frame? windup = null, float windupWeight = 0) {
         if (weaponModels == null) return;
         ToolShown = move.Item;
         var model = weaponShown = weaponModels[move.Action];
         var frame = move.At(time);
         if (tilt is Basis bend) frame = frame with { Turn = bend * frame.Turn };
+        if (windup is WeaponSwing.Frame prior) frame = frame with {
+            Turn = frame.Turn.Slerp(prior.Turn, windupWeight),
+            Lag = Mathf.Lerp(frame.Lag, prior.Lag, windupWeight)
+        };
         model.Transform = move.Held(frame, Fist(false), out var bail);
         if (move.IsBucket) model.GetChild<Node3D>(1).Transform =
             new Transform3D(bail, VesselShape.BucketHinge - bail * VesselShape.BucketHinge);

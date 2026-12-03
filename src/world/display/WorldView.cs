@@ -38,6 +38,7 @@ public partial class WorldView : Node3D {
     public bool Paused;
     private bool worldReplaced;
     private readonly CombatReactions combatReactions = new();
+    private readonly LocalCombatWindup localWindup = new();
     private readonly Dictionary<(CombatantKind Kind, int Id), (HumanCorpseProp.Handoff Pose, float At)> corpseStarts = new(4);
     /// <summary>One model of everything, drawn behind the ground for the first frames: a pipeline is built on its first draw, which stalls that frame, up to a second on a machine that has not played yet.</summary>
     private Node3D? warmStage;
@@ -264,7 +265,7 @@ public partial class WorldView : Node3D {
 
     public override void _Ready() {
         World.Replaced += () => {
-            combatReactions.Clear(); corpseStarts.Clear();
+            combatReactions.Clear(); localWindup.Clear(); corpseStarts.Clear();
             worldReplaced = true; Footpaths.Clear(); counterHits.Clear(); playerSleep.Clear();
             foreach (var other in others.Values) other.Sleep.Clear();
         };
@@ -430,14 +431,25 @@ public partial class WorldView : Node3D {
 
     private void PlayerActed(ActorAction action, Vector2 target) => Acted(World.S.Actor.Id, action, target);
 
+    internal void RequestWindup(int order, Command command) {
+        bool swinging = Swings.IsSwing(player.Action);
+        if (Paused || World.Occupied || World.Sheltered != 0 || World.Me.SurfaceCrossing.Crossing != null ||
+            swinging && player.Time < ActorAnimation.Contact(player.Action)) return;
+        localWindup.Request(World, order, command, fromReady: !swinging);
+    }
+
+    internal void ConfirmWindup(int order, ActorAction action, Vector2 aim) => localWindup.Confirm(order, action, aim);
+    internal void RejectWindup(int order) => localWindup.Reject(order);
+
     /// <summary>
     /// Plays an action on the player who made it, here or at another machine.
     /// A swing carries its fixed aim, and other actions carry a position.
     /// </summary>
     public void Acted(int id, ActorAction action, Vector2 target) {
-        if (id == World.Me.Id)
+        if (id == World.Me.Id) {
+            localWindup.Acted(action, target);
             StartPulse(player, action, target, ref pulseAction, ref pulseTarget, ref pulseRemaining);
-        else if (others.TryGetValue(id, out var other))
+        } else if (others.TryGetValue(id, out var other))
             StartPulse(other.State, action, target, ref other.Pulse, ref other.PulseTarget, ref other.PulseRemaining);
     }
 
@@ -1074,6 +1086,7 @@ public partial class WorldView : Node3D {
     }
 
     private void UpdateActors(float dt) {
+        localWindup.Step(World, dt);
         pumping.Clear(); pumpOperators.Clear(); glassBellows.Clear(); grinding.Clear(); swung.Clear(); cuttingStoneBricks.Clear(); openBungs.Clear();
         blowing.Clear();
         foreach (var forge in World.ThingsOf(ThingKind.Reinforced))
@@ -1403,10 +1416,17 @@ public partial class WorldView : Node3D {
         // Underground the figure stands on the cave floor rather than on the valley's ground and what is built on it.
         bool walking = !sleeping && downed == 0 && who.BoatId == 0 && who.PierShed == 0 && door == null && who.CaveFloor == null;
         if (!walking || worldReplaced) state.Surface = default;
+        float? windupYaw = null;
+        if (state == player) {
+            localWindup.RememberYaw(null);
+            // The underground first-person camera takes its eye position from the rig.
+            if (!sleeping && downed == 0 && door == null && gait.Crawl < .5f && Swings.IsSwing(state.Action) &&
+                (!FirstPerson || !who.CaveFloor.HasValue)) windupYaw = localWindup.Heading(state.Yaw);
+        }
         if (!sleeping) {
             var standing = downed > 0 ? state.Pose : StandingPose(rig, state, walking ? World : null, dt,
                 keepFacing: who.TargetedYaw != null || FirstPerson && state == player, underground: who.CaveFloor.HasValue,
-                motion: who == World.Me ? who.SurfaceCrossing : null, report: World.ReportedCrossings.GetValueOrDefault(who.Id));
+                motion: who == World.Me ? who.SurfaceCrossing : null, report: World.ReportedCrossings.GetValueOrDefault(who.Id), drawnYaw: windupYaw);
             var pose = tugs.PulledArms(standing, who, ref pull, dt);
             bool torch = who.Torch > 0 && !who.TorchStowed && who.RespawnIn <= 0 && (who.TorchLit || who.TorchKindling > 0 || equipped == null);
             if (downed > 0) FallBackView.FallBack(rig, state, pose, downed, torch, who.RespawnIn > 0 ? null : HoldingOff(who.Id));
@@ -1423,8 +1443,11 @@ public partial class WorldView : Node3D {
                 bool freeHands = tool == null && !torch && !holdLantern && !barrel && vessel == null && !gait.Low
                     && pull.PullL <= 0 && pull.PullR <= 0 && door == null;
                 pose = combatReactions.At(CombatantKind.Player, who.Id, Elapsed).Apply(pose, state.Yaw, freeHands);
+                var windup = state == player && door == null && !barrel && vessel == null && gait.Crawl < .5f && !state.Surface.Crossing
+                    ? localWindup.Shown(FirstPerson, who.CaveFloor.HasValue, gait.Low) : default;
                 ShowStanding(rig, state, pose, gait.Crawl > .5f ? null : tool, torch, door, dt, barrel, vessel,
-                    leftHeld: holdLantern || pull.PullL > 0, rightHeld: pull.PullR > 0, gait: gait.Low ? gait : null);
+                    leftHeld: holdLantern || pull.PullL > 0, rightHeld: pull.PullR > 0, gait: gait.Low ? gait : null, windup: windup);
+                if (windup.Active && !ReviewPlayerHidden) localWindup.RememberYaw(rig.Root.Rotation.Y);
                 gait.Finish(rig, torch, flinch, CaveDenView.Kick(who.CaveHunt), CaveDenView.Punch(who.CaveHunt));
             }
         }
@@ -1449,16 +1472,17 @@ public partial class WorldView : Node3D {
 
     /// <summary>Places the upright rig so the pose can aim at the actor's mark in its own frame.</summary>
     private static Pose StandingPose(ActorRig rig, ActorState state, World? surface, float dt, bool keepFacing = false,
-        bool underground = false, CrossingMotion? motion = null, CrossingRange report = default) {
+        bool underground = false, CrossingMotion? motion = null, CrossingRange report = default, float? drawnYaw = null) {
         var pose = state.Pose;
+        float yaw = drawnYaw ?? state.Yaw;
         if (underground) rig.Root.Position = To3(state.Position, state.Ground);
         else if (surface == null) rig.Root.Position = StandsAt(state.Position, state.Ground);
         else {
-            pose = state.Surface.Stand(surface, pose, state.Position, state.Yaw, dt, keepFacing, motion, report);
+            pose = state.Surface.Stand(surface, pose, state.Position, yaw, dt, keepFacing, motion, report);
             rig.Root.Position = To3(state.Position + state.Surface.Offset, state.Surface.Height);
         }
         // The body leans about its feet into a turn, and the head looks ahead of it.
-        rig.Root.Rotation = new Vector3(0, surface == null ? state.Yaw : state.Surface.Yaw,
+        rig.Root.Rotation = new Vector3(0, surface == null ? yaw : state.Surface.Yaw,
             state.Surface.Crossing ? 0 : state.Turning.Bank);
         state.MarkInRig = state.Mark is Vector3 mark ? rig.Root.Transform.AffineInverse() * mark : null;
         return pose;
@@ -1467,7 +1491,7 @@ public partial class WorldView : Node3D {
     /// <summary>Draws the actor in its standing pose, settling its feet onto the steps while at a cabin door.</summary>
     private static void ShowStanding(ActorRig rig, ActorState state, Pose pose, string? tool, bool torch,
         DoorShown? door, float dt, bool barrel, string? vessel, bool filled = false,
-        bool leftHeld = false, bool rightHeld = false, CaveGait? gait = null) {
+        bool leftHeld = false, bool rightHeld = false, CaveGait? gait = null, LocalCombatWindup.Drawing windup = default) {
         Vector3? jamb = null;
         if (door is DoorShown at) {
             (pose, jamb) = DoorwayView.StandAt(pose, state, at, state.OnSteps ? dt : StairSteps.Settle);
@@ -1492,12 +1516,20 @@ public partial class WorldView : Node3D {
         if (gait == null && torch && state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run) pose = pose with { RaiseL = 30, OutL = 4, ElbowL = 60 };
         if (!barrel)
             pose = state.Surface.Brace(pose, rig.Root.Transform, leftFree: !leftHeld && !torch, rightFree: !rightHeld && tool == null && vessel == null);
+        WeaponSwing.Frame? windupGrip = null;
+        if (windup.Active) {
+            pose = windup.Apply(pose, rig.Root.Rotation.Y, leftHeld || torch && !windup.Torch, rightHeld, out windupGrip);
+            if (!windup.Accepted && !rightHeld && windup.Axe != null) tool = windup.Axe;
+        }
         state.HipHeight = pose.HipHeight;
-        if (!state.Surface.Crossing && WeaponSwing.Of(state.Action) is WeaponSwing weapon) {
-            if (gait == null && weapon.CarriesUpright && state.Blend < 1) pose = weapon.FollowGrip(pose, state.Time);
+        if (!state.Surface.Crossing && WeaponSwing.Of(state.Action) is WeaponSwing weapon && (windup.Accepted || windupGrip == null)) {
+            if (!windup.Active && gait == null && weapon.CarriesUpright && state.Blend < 1) pose = weapon.FollowGrip(pose, state.Time);
             rig.Show(pose, null, false, lit: torch);
             // A two-handed shaft tips with the bent shoulders so its second grip stays under the other fist.
-            rig.ShowWeapon(weapon, state.Time, gait?.WeaponTilt);
+            rig.ShowWeapon(weapon, state.Time, gait?.WeaponTilt, weapon == windup.Weapon ? windupGrip : null, windup.Weight);
+        } else if (!windup.Accepted && windupGrip is WeaponSwing.Frame previewGrip && windup.Weapon is WeaponSwing preview) {
+            rig.Show(pose, null, false, lit: torch);
+            rig.ShowWeapon(preview, 0, gait?.WeaponTilt, previewGrip, windup.Weight);
         } else if (barrel) rig.HugBarrel(pose, torch);
         else if (vessel != null) WorkerWaterView.Carry(rig, pose, vessel, filled, torch);
         else if (tool != null && Carries(state) && WeaponSwing.ForItem(tool) is { CarriesUpright: true } ready) {

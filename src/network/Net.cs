@@ -47,7 +47,7 @@ public partial class Net : Node {
     private const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 55;
+    private const int Protocol = 56;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     private const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -71,6 +71,11 @@ public partial class Net : Node {
     public event Action<int>? Made;
     public event Action<string, Vector2>? Heard;
     public event Action<int, ActorAction, Vector2>? Acted;
+    /// <summary>The local swing request can be shown provisionally before it reaches the server.</summary>
+    internal event Action<int, Command>? WindupRequested;
+    /// <summary>The server started the requested swing, before the usual action notification.</summary>
+    internal event Action<int, ActorAction, Vector2>? WindupConfirmed;
+    internal event Action<int>? WindupRejected;
     internal event Action<CombatImpact>? CombatImpacted;
     public event Action<bool>? Joined;
     /// <summary>A joined game's line dropped and the guest has started trying to get back in.</summary>
@@ -93,6 +98,9 @@ public partial class Net : Node {
     private float sendClock, answerLeft;
     // Guest: counts what it sends, so the host can tell a position report from before an action.
     private int stamp;
+    private readonly HashSet<int> pendingWindups = new();
+    // Server: the request a swing can confirm while its command runs synchronously.
+    private (int Player, int Order) answeringWindup;
     private SceneTreeTimer? connectTimer;
     private ulong joinStarted;
     // A guest's copy glides workers, wolves and the other players toward where the host last put them.
@@ -246,6 +254,8 @@ public partial class Net : Node {
         Multiplayer.MultiplayerPeer = new OfflineMultiplayerPeer(); Hosting = false;
         World.Host = null; World.Relay = null; World.Made = null; World.LocalId = 1;
         World.PlaceBiteTarget = null;
+        foreach (int order in pendingWindups) WindupRejected?.Invoke(order);
+        pendingWindups.Clear();
         welcomed = farewell = open = false; Owning = Opened = false; owner = ""; ownerId = 0; connectTimer = null; stamp = 0; goals.Clear(); walks.Clear(); heard.Clear(); holding.Clear(); windows.Clear();
         sequence = 0; acked.Clear(); appliedSequence = 0; work = new(); World.ReportedCrossings.Clear();
         foreach (var snapshot in sent.Values) updates.Release(snapshot);
@@ -435,8 +445,15 @@ public partial class Net : Node {
 
     /// <summary>Sends an action with where this player stands, so the host checks its reach from there rather than from a position still gliding in.</summary>
     private void Send(Command c) {
-        RpcId(ServerId, MethodName.Do, ++stamp, World.Me.Pos, World.Me.Warp, (int)c.Verb, c.Target, c.Other, c.Item, c.Count, c.At, c.Held, c.Spares, c.Rotation, (int)c.PipeShape,
-            World.Me.CaveFloor ?? float.NaN, World.Me.CaveYaw);
+        int order = ++stamp;
+        var me = World.Me;
+        bool windup = c.Verb == Verb.Attack || c.Verb == Verb.Torch && me.TorchLit;
+        if (windup) {
+            pendingWindups.Add(order);
+            WindupRequested?.Invoke(order, c);
+        }
+        RpcId(ServerId, MethodName.Do, order, me.Pos, me.Warp, (int)c.Verb, c.Target, c.Other, c.Item, c.Count, c.At,
+            c.Held, c.Spares, c.Rotation, (int)c.PipeShape, me.CaveFloor ?? float.NaN, me.CaveYaw, windup);
         answerLeft = AnswerSeconds;
     }
 
@@ -471,7 +488,7 @@ public partial class Net : Node {
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void Do(int order, Vector2 standing, int warp, int verb, int target, int other, string item, int count, Vector2 at, bool held, bool spares, float rotation, int pipeShape,
-            float caveFloor, float yaw) {
+            float caveFloor, float yaw, bool windup) {
         if (!Hosting || Guest() is not PlayerState p) return;
         heard[p.Id] = Math.Max(order, heard.GetValueOrDefault(p.Id));
         // The action happened where the guest stood, so it goes there at once.
@@ -479,7 +496,14 @@ public partial class Net : Node {
             if (!World.Caves.MoveGuest(standing, float.IsNaN(caveFloor) ? null : caveFloor, yaw)) World.MoveTo(standing);
         var before = new Dictionary<string, int>(p.Backpack.Items);
         int made = echoes;
-        World.Run(p, new Command((Verb)verb, target, other, item, count, at, held, spares, rotation, (PipeShape)pipeShape));
+        var command = new Command((Verb)verb, target, other, item, count, at, held, spares, rotation, (PipeShape)pipeShape);
+        answeringWindup = windup && command.Verb is Verb.Attack or Verb.Torch ? (p.Id, order) : default;
+        bool rejected;
+        try {
+            World.Run(p, command);
+            rejected = answeringWindup.Player != 0;
+        } finally { answeringWindup = default; }
+        if (rejected) RpcId(p.Id, MethodName.RejectWindup, order);
         // Only moving items by hand sounds like them: not what placing things spends, or picking them up off the ground gives.
         bool placing = (Verb)verb is Verb.Build or Verb.PlaceCrate or Verb.PickUp or Verb.PickUpCrate or Verb.PlaceBarrel or Verb.PickUpBarrel or Verb.PlaceLantern or Verb.PickUpLantern or Verb.PlaceCharge or Verb.PickUpCharge;
         if (!placing && echoes == made && MostMoved(before, p.Backpack) is string moved) RpcId(p.Id, MethodName.Hear, Sounds.ForItem(moved), p.Pos);
@@ -531,12 +555,27 @@ public partial class Net : Node {
     /// <summary>Host: lets the guests see a player swing, pump or light a torch.</summary>
     public void Echo(int player, ActorAction action, Vector2 at) {
         if (!Hosting) return;
-        Rpc(Swings.IsSwing(action) ? MethodName.SeeSwing : MethodName.See, player, (int)action, at);
+        if (!Swings.IsSwing(action)) { Rpc(MethodName.See, player, (int)action, at); return; }
+        int order = 0;
+        if (answeringWindup.Player == player) {
+            order = answeringWindup.Order;
+            answeringWindup = default;
+        }
+        Rpc(MethodName.SeeSwing, player, (int)action, at, order);
     }
 
     // Keep the attack pose, its whoosh and its impact in order, even if their first packet is lost.
     [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void SeeSwing(int player, int action, Vector2 at) => See(player, action, at);
+    private void SeeSwing(int player, int action, Vector2 at, int order) {
+        if (!welcomed) return;
+        if (player == World.LocalId && pendingWindups.Remove(order)) WindupConfirmed?.Invoke(order, (ActorAction)action, at);
+        Acted?.Invoke(player, (ActorAction)action, at);
+    }
+
+    [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void RejectWindup(int order) {
+        if (welcomed && pendingWindups.Remove(order)) WindupRejected?.Invoke(order);
+    }
 
     [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable, TransferChannel = StreamChannel)]
     private void See(int player, int action, Vector2 at) { if (welcomed) Acted?.Invoke(player, (ActorAction)action, at); }
