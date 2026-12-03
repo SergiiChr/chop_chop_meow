@@ -44,7 +44,8 @@ public sealed class PlayerControl {
     private ClickMode? heldPlacement;
     private Thing? gathering;
     /// <summary>Whether the gather the button holds has gone on past the click that started it.</summary>
-    private bool gatherHeld;
+    private bool gatherHeld, followingTunnelFace, aligningTunnelFace;
+    private const float TunnelFollowReach = 1.08f, TunnelStandTolerance = .04f;
     private int digPress, digAttempt;
     private bool digDismissed;
     /// <summary>The spot under the mouse when this hold started, locked until it ends.</summary>
@@ -147,6 +148,7 @@ public sealed class PlayerControl {
 
     /// <summary>Moves the player for this frame from held keys and buttons, and carries on what a click started; <paramref name="overPanel"/> tells that the mouse is on the interface.</summary>
     public void Update(float dt, bool overPanel) {
+        followingTunnelFace = false;
         if (world.Me.BoatId != 0) {
             var keys = !kit.Paused && !panel.Map.Visible && world.Me.BoatSeat == 0 && world.Me.BoatStep == BoatStep.None ? MovementKeys() : Vector2.Zero;
             (int Boat, int Thrust, int Helm) input = (world.Me.BoatId, -(int)keys.Y, (int)keys.X);
@@ -271,6 +273,7 @@ public sealed class PlayerControl {
         if (gathering != null && world.Find(gathering.Id) == null) { panel.Deselect(gathering.Id); gathering = null; }
         if (gathering == null || !right && !gathering.TakenWhole || direction != Vector2.Zero || cabinApproach.Active || interactionApproach.Active) {
             world.ResetGather();
+            aligningTunnelFace = false;
             if (!right || gathering?.TakenWhole == true) gathering = null;
             return direction;
         }
@@ -280,10 +283,18 @@ public sealed class PlayerControl {
             world.ResetGather(); gathering = null;
             return direction;
         }
-        if (diggingTunnel && !world.Tunnel.AtDigFace(world.Player)) {
-            world.ResetGather();
-            return world.Player.DirectionTo(world.Tunnel.DigStand);
-        }
+        followingTunnelFace = diggingTunnel;
+        if (diggingTunnel) {
+            // Leave room for the advancing face and for the server to receive the player's last step.
+            var stand = world.Tunnel.DigStand;
+            aligningTunnelFace = !world.Tunnel.AtDigFace(world.Player) || (aligningTunnelFace
+                ? world.Player.DistanceTo(stand) > TunnelStandTolerance
+                : world.Player.DistanceTo(world.Tunnel.DigFace) > TunnelFollowReach);
+            if (aligningTunnelFace) {
+                world.ResetGather();
+                return world.Player.DirectionTo(stand);
+            }
+        } else aligningTunnelFace = false;
         if (!world.Near(gathering, gathering.Kind == ThingKind.Water ? 2.5f : 1.35f)) return (world.GatherAt(gathering, world.Player) - world.Player).Normalized();
         if (gathering.TakenWhole) {
             world.Gather(gathering, dt);
@@ -355,7 +366,8 @@ public sealed class PlayerControl {
         world.Me.Sprinting = world.Me.SurfaceCrossing.Crossing == null && Sprints(direction != Vector2.Zero);
         var wanted = !world.Occupied ? direction : Vector2.Zero;
         Vector2 step;
-        if (cabinApproach.Active || interactionApproach.Active) {
+        if (cabinApproach.Active || interactionApproach.Active || followingTunnelFace) {
+            // An automatic approach stops in reach instead of coasting past its working distance.
             momentum = default; step = direction;
         } else if (world.WolfNearby(world.Player)) {
             momentum = new Momentum { Heading = wanted, Pace = 1 }; step = wanted;
@@ -363,6 +375,7 @@ public sealed class PlayerControl {
         if (step != Vector2.Zero) walked = step.Normalized();
         world.Me.Braking = momentum.Braking;
         var move = step * dt * world.PlayerSpeed;
+        if (followingTunnelFace) move = move.LimitLength(world.Player.DistanceTo(world.Tunnel.DigStand));
         if (world.Me.SurfaceCrossing.Crossing != null) world.MovePlayer(direction * (dt * world.PlayerSpeed), dt);
         else if (cabinApproach.Active) cabinApproach.Move(move.Length(), dt);
         else if (interactionApproach.Active) interactionApproach.Move(move.Length(), dt);
