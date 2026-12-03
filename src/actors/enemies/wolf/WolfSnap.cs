@@ -38,7 +38,8 @@ public sealed class WolfSnap(World world) {
         var mark = BitePosition();
         float gap = wolf.Pos.DistanceTo(mark);
         // Up against the player it first backs up far enough to leap.
-        if (gap >= Trigger || gap < JawsAhead + ShortestHop - Reach * .6f) return;
+        float minimum = world.S.Actor.Door == Doorway.None ? BiteLandingGap : JawsAhead + ShortestHop - Reach * .6f;
+        if (gap >= Trigger || gap < minimum) return;
         Commit(wolf, mark, course, throat: false);
     }
 
@@ -61,6 +62,9 @@ public sealed class WolfSnap(World world) {
         if (!world.WolfBodies.HasLandingRoom(wolf, landing, heading)) return false;
         wolf.Heading = heading;
         wolf.SnapTo = landing;
+        // If the runner will reach the jaws during the last stride, spring straight from the chase.
+        if (oncoming && gap - landingGap <= world.PlayerSpeed * Windup)
+            duration = throat ? World.LeapSeconds : Flight;
         if (throat) wolf.Leap = duration;
         else wolf.Snap = duration;
         return true;
@@ -92,6 +96,9 @@ public sealed class WolfSnap(World world) {
         if (world.S.Actor.Door == Doorway.None) Track(wolf, ahead, landingGap, approaching, jog, trackTime);
         // Keep pace with the moving landing spot and close the remaining gap over the last stride and flight.
         var stepTo = wolf.SnapTo + (wolf.Pos - landing) * (next / left);
+        // The runner can cover the last few centimetres between ticks while already within biting reach.
+        if (approaching && next == 0 && gap > 0)
+            stepTo -= ahead * Math.Min(0, (stepTo - wolf.Pos).Dot(ahead));
         wolf.Pos = ClearTo(wolf.Pos, stepTo);
         if (wolf.Pos != stepTo) wolf.SnapTo = wolf.Pos;
         if (throat) wolf.Leap = next;

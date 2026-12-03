@@ -20,6 +20,7 @@ public static class WolfSnapChecks {
         Test(CheckEndingAStraightSprintDoesNotDodge, data);
         Test(CheckAChangeOfSprintDirectionDodges, data);
         Test(CheckAJoggingPlayerCannotWeaveClear, data);
+        Test(CheckAWolfMakesRoomForACloseBite, data);
         Test(CheckAWolfLeapsForwardAtAnOncomingRunner, data);
         Test(CheckAJogPastAWolfAtCloseRangeCannotEvadeItsThroatLeap, data);
         Test(CheckASprintingPlayerCanDodgeAndCounter, data);
@@ -177,6 +178,19 @@ public static class WolfSnapChecks {
         }
     }
 
+    private static void CheckAWolfMakesRoomForACloseBite(GameData data) {
+        var world = NightWorld(data);
+        var wolf = PlaceWolf(world, new Wolf { Pos = world.Player - Vector2.Right * .83f });
+        for (int i = 0; i < 55 && world.Health == 100; i++) {
+            var before = wolf.Pos;
+            bool biting = WolfSnap.Active(wolf);
+            SnapTick(world, .02f);
+            if (biting)
+                Require(wolf.Pos.X >= before.X - .001f, "once the wolf starts its bite it should leap forward to contact");
+        }
+        Require(world.Health == 100 - data.WolfBite, "a wolf starting close should make room and bite");
+    }
+
     private static void CheckAWolfLeapsForwardAtAnOncomingRunner(GameData data) {
         foreach (float health in new[] { 100f, 49f })
             foreach (bool sprint in new[] { false, true })
@@ -187,13 +201,16 @@ public static class WolfSnapChecks {
                     WalkThroughSnap(world, Vector2.Right, .12f);
                     var from = Vector2.Right.Rotated(angle) * (health == 100 ? 1.4f : 3.4f);
                     var wolf = PlaceWolf(world, new Wolf { Pos = world.Player + from });
+                    bool airborne = false;
                     for (int i = 0; i < 42 && world.Health == health && !wolf.Pinning; i++) {
                         var before = wolf.Pos;
                         WalkThroughSnap(world, Vector2.Right, .02f);
-                        if (WolfSnap.Active(wolf))
+                        airborne |= WolfSnap.InAir(wolf);
+                        if (WolfSnap.Active(wolf) || world.Health < health || wolf.Pinning)
                             Require((wolf.Pos - before).Dot(Vector2.FromAngle(wolf.Heading)) >= -.001f,
                                 $"the wolf should travel forward in a head-on leap (health {health}, sprint {sprint}, angle {angle})");
                     }
+                    Require(airborne, "the wolf should take off before hitting an oncoming runner");
                     Require(health == 100 ? world.Health < health : wolf.Pinning,
                         $"the wolf should catch an oncoming runner (health {health}, sprint {sprint}, angle {angle})");
                 }
