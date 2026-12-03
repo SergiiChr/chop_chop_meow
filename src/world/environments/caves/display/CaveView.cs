@@ -18,7 +18,7 @@ internal sealed partial class CaveView : Node3D {
     private static readonly StringName Viewer = "viewer", ShowFarOpening = "show_far_opening";
     private static readonly ShaderMaterial Rock = MakeRock();
     private static readonly StandardMaterial3D Shade = new();
-    private readonly Node3D ceilings = new() { Visible = false };
+    private readonly Node3D ceilings = new() { Visible = false }, remainsInCave = new() { Visible = false };
     private const uint RockLayer = 1u << 16;
     // A little carried light bounces back onto the floor in the player's shadow. Rock still blocks it.
     private readonly OmniLight3D bounce = new() {
@@ -53,6 +53,7 @@ internal sealed partial class CaveView : Node3D {
         Rock.SetShaderParameter(ShowFarOpening, false);
         AddChild(bounce);
         AddChild(ceilings);
+        AddChild(remainsInCave);
         // What is left of those who never got out: at the skeleton's end, the two dead ends and the blocked exit.
         Remains(CaveRemains.CurledSkeleton, ValleyCaves.Diary, ValleyCaves.DiaryBack, .35f, -.3f, .6f);
         Remains(CaveRemains.Bones, ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0], .25f, .2f, .4f);
@@ -102,7 +103,7 @@ internal sealed partial class CaveView : Node3D {
         CaveMouthLight.Receive(model);
         model.Position = ValleyCaves.OnFloor(end, back, along, aside, reach);
         model.Rotation = new Vector3(0, Mathf.Atan2(back.X, back.Y), 0);
-        AddChild(model);
+        remainsInCave.AddChild(model);
     }
 
     private void Add(CaveMesher.Piece piece) {
@@ -192,6 +193,7 @@ internal sealed partial class CaveView : Node3D {
         Rock.SetShaderParameter(Viewer, underground ? chest : new Vector3(0, -1000, 0));
         if (underground == below) return;
         below = underground;
+        remainsInCave.Visible = underground;
         foreach (var (mesh, nearMouth) in pieces) mesh.Visible = below || nearMouth;
     }
 }

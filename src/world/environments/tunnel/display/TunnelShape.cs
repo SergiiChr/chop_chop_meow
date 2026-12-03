@@ -94,9 +94,11 @@ internal static class TunnelShape {
         return mesh.Commit();
 
         static Vector3 Point(int x, int y) {
-            float rise = y * TunnelTerrain.NarrowCeiling / rows;
-            float arch = MathF.Sqrt(Math.Max(.027f, 1 - MathF.Pow(Math.Max(0, (rise - NarrowSpring) / (TunnelTerrain.NarrowCeiling - NarrowSpring)), 2)));
-            return new Vector3((x / (float)columns * 2 - 1) * (TunnelTerrain.NarrowHalfWidth + .08f) * arch, rise,
+            // The face reaches into the surrounding rock so the uneven roof never leaves a slit beyond it.
+            const float crown = TunnelTerrain.NarrowCeiling + .32f;
+            float rise = Mathf.Lerp(-.12f, crown, y / (float)rows);
+            float arch = MathF.Sqrt(Math.Max(.054f, 1 - MathF.Pow(Math.Max(0, (rise - NarrowSpring) / (crown - NarrowSpring)), 2)));
+            return new Vector3((x / (float)columns * 2 - 1) * (TunnelTerrain.NarrowHalfWidth + .16f) * arch, rise,
                 (Hash(x * 13 + y * 7) - .5f) * .22f);
         }
     }

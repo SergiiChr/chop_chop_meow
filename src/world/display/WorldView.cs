@@ -2708,9 +2708,9 @@ public partial class WorldView : Node3D {
             if (!steppe) badlands.Watch(default, default, false);
         }
         if (badlands.Visible != steppe) badlands.Visible = steppe;
-        if (valleyGround.Visible != (!steppe || inTunnel)) valleyGround.Visible = !steppe || inTunnel;
+        if (valleyGround.Visible == steppe) valleyGround.Visible = !steppe;
         if (steppe) {
-            badlands.Watch(To3(World.Player, World.WalkingHeight(World.Player)), camera.GlobalBasis.Z, true);
+            badlands.Watch(To3(World.Player, World.WalkingHeight(World.Player)), camera.GlobalBasis.Z, !inTunnel);
             badlandsWildlife.Update(World, dt, FirstPerson);
         }
         bool farInView = belowShown && MouthLightInView(BadlandsTerrain.Mouth, ValleyCaves.FarSideBack);
