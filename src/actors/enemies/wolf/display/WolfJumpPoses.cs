@@ -96,7 +96,7 @@ internal static class WolfJumpPoses {
             var takeoff = new Vector3(x, from + WolfShape.Sole, Ahead(lastStep + forward * home));
             var landed = new Vector3(x, to + WolfShape.Sole, Ahead(jump.Landing + forward * home));
             paws[leg] = jump.Kind switch {
-                WolfJumpKind.WallUp => WallUp(k, t, leg, x, wall, from, to, takeoff, landed, folded),
+                WolfJumpKind.WallUp => WallUp(k, t, leg, x, wall + (x > 0 ? jump.RightPawDepth : jump.LeftPawDepth), from, to, takeoff, landed, folded),
                 WolfJumpKind.FallsShort => FallsShort(k, t, hind, x, wall, from, takeoff, jump),
                 _ => Leap(k, t, hind, takeoff, landed, folded)
             };

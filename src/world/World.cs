@@ -1505,6 +1505,7 @@ public sealed partial class World {
     /// </summary>
     internal void Strike(Wolf wolf, float damage, bool burnt = false) {
         wolf.Health -= damage;
+        wolf.Jump = null;
         wolf.Snap = wolf.Leap = wolf.Recover = wolf.Threaten = wolf.Circle = 0;
         wolf.Route.Clear(); WolfCounter.Clear(wolf);
         if (wolf.Health > 0 && WolfHunt.ReactToHit(wolf, burnt)) {

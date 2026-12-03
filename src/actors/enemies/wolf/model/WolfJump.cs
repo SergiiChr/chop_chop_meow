@@ -23,6 +23,9 @@ public sealed class WolfJump {
     public float ToY { get; set; }
     public float FromHeight { get; set; }
     public float ToHeight { get; set; }
+    /// <summary>Distance along the approach from the centre of the face to each side's footholds.</summary>
+    public float RightPawDepth { get; set; }
+    public float LeftPawDepth { get; set; }
     /// <summary>Seconds since the wolf crouched to jump.</summary>
     public float Time { get; set; }
 
@@ -65,7 +68,7 @@ public sealed class WolfJump {
                     }
                 case WolfJumpKind.WallUp: {
                         float catchHeight = KickHeight - ForeLift, release = KickHeight + ReleaseLift;
-                        float hindPlant = Crouch + Flight(FromHeight, catchHeight, catchHeight) + ForePush;
+                        float hindPlant = Crouch + Flight(FromHeight, catchHeight, CatchPeak) + ForePush;
                         float launch = MathF.Sqrt(2 * Gravity * (Peak - release));
                         float kicked = hindPlant + 2 * ReleaseLift / launch;
                         float landed = kicked + Flight(release, ToHeight, Peak);
@@ -90,7 +93,8 @@ public sealed class WolfJump {
 
     internal bool Valid => Enum.IsDefined(Kind) && Enum.IsDefined(RunUp) &&
         (RunUp == WolfRunUp.None || (Kind == WolfJumpKind.WallUp && Time == 0)) && From.IsFinite() && Edge.IsFinite() && To.IsFinite() &&
-        float.IsFinite(FromHeight) && float.IsFinite(ToHeight) && Time >= 0 && Time <= Timing.Seconds &&
+        Math.Abs(RightPawDepth) <= .76f && Math.Abs(LeftPawDepth) <= .76f && float.IsFinite(FromHeight) && float.IsFinite(ToHeight) &&
+        Time >= 0 && Time <= Timing.Seconds &&
         From.DistanceTo(To) is > 0 and <= Longest && From.DistanceTo(Edge) > 0;
 
     /// <summary>The share of the way from takeoff to landing for a given gap to the face.</summary>
@@ -99,8 +103,11 @@ public sealed class WolfJump {
     /// <summary>The height on the face around which the hind paws brace and push.</summary>
     private float KickHeight => FromHeight + KickAt * (ToHeight - FromHeight);
 
+    // A downhill approach can put takeoff above the first foothold. Allow a short arc down to it.
+    private float CatchPeak => Math.Max(FromHeight + .06f, KickHeight - ForeLift);
+
     /// <summary>The highest the ground point under the body gets on the way over.</summary>
-    private float Peak => Kind == WolfJumpKind.Down ? FromHeight + Hop : ToHeight + Clear;
+    private float Peak => Math.Max(FromHeight, ToHeight) + (Kind == WolfJumpKind.Down ? Hop : Clear);
 
     /// <summary>Where the wolf is over the ground at <paramref name="t"/>, a share of the jump.</summary>
     internal Vector2 At(float t) {
@@ -153,7 +160,7 @@ public sealed class WolfJump {
     /// </summary>
     private float WallHeight(Keys k, float t) {
         float caught = KickHeight - ForeLift;
-        if (t < k.ForePlant) return Thrown(Ramp(t, k.Takeoff, k.ForePlant), FromHeight, caught, caught);
+        if (t < k.ForePlant) return Thrown(Ramp(t, k.Takeoff, k.ForePlant), FromHeight, caught, CatchPeak);
         if (t < k.KickFrom) return Mathf.Lerp(caught, KickHeight, Mathf.SmoothStep(k.ForePlant, k.KickFrom, t));
         float release = KickHeight + ReleaseLift;
         if (t >= k.KickTo) return Thrown(Ramp(t, k.KickTo, k.Contact), release, ToHeight, Peak);

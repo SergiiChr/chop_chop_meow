@@ -598,7 +598,8 @@ A wolf's route search (`LedgeRule.Wolf`) and its patrol leave out taller or deep
 A wolf hunting a player who stands out of its reach on top, with no way round, tries once, falls back and goes back to
 patrolling, leaving that player alone until it is out of smell range.
 The jump (`WolfJump`) is saved and sent with the wolf, so every machine draws the same one, and `WolfJumpPoses` pins
-its paws to the ground, the face and the top while the body passes over them.
+its paws to the ground, the face and the top while the body passes over them. On a diagonal approach each paw finds the face on its own side. A wolf running
+almost parallel to the wall turns toward it for the jump. A wolf climbs before biting prey across a ledge. A blow interrupts its jump.
 The back stretches at takeoff, rounds as the hind paws sweep under the belly, and stretches again as the forepaws reach
 for the landing. Each airborne leg folds its two joints together as the paw draws in.
 The wolf gathers for a tall wall about two metres out and keeps moving through takeoff. At close quarters it backs

@@ -227,7 +227,9 @@ public sealed class WolfHunt(World world) {
     /// <summary>Takes a wolf up to <paramref name="step"/> metres toward biting distance of the acting player, round what is in its way.</summary>
     private void Close(Wolf wolf, float step, float dt) {
         var at = world.DoorTug.Tugged ? world.DoorTug.TuggedTo : world.WolfSnap.BitePosition();
-        float direct = WolfBodies.Closing(wolf, at, step, dt);
+        // When the prey stands just across a ledge, keep moving toward the jump even at biting distance.
+        float direct = wolf.Pos.DistanceSquaredTo(at) <= WolfSnap.Trigger * WolfSnap.Trigger && !world.WolfJumps.SameLevel(wolf.Pos, at)
+            ? step : WolfBodies.Closing(wolf, at, step, dt);
         if (wolf.Aggressive && direct < 0 && !world.DoorTug.Tugged) {
             // Make room to leap at a run when the player comes inside reach.
             var from = wolf.Pos;

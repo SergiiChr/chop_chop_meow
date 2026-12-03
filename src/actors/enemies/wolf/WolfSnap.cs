@@ -46,7 +46,8 @@ public sealed class WolfSnap(World world) {
         float distance = Math.Clamp(toward.Length() - jawsAhead - NearSide, ShortestHop, longHop);
         var landing = wolf.Pos + Vector2.FromAngle(heading) * distance;
         // A lunge never carries a wolf up or down a ledge: it jumps those first.
-        if (!world.WolfBodies.HasLandingRoom(wolf, landing, heading) || !world.WolfJumps.SameLevel(wolf.Pos, landing)) return false;
+        if (!world.WolfBodies.HasLandingRoom(wolf, landing, heading) || !world.WolfJumps.SameLevel(wolf.Pos, mark) ||
+            !world.WolfJumps.SameLevel(wolf.Pos, landing)) return false;
         wolf.Heading = heading;
         wolf.SnapTo = landing;
         if (throat) wolf.Leap = Windup + World.LeapSeconds;
@@ -95,7 +96,7 @@ public sealed class WolfSnap(World world) {
         var jaws = wolf.Pos + Vector2.FromAngle(wolf.Heading) * (throat ? ThroatJawsAhead : JawsAhead);
         var steps = DoorwayPath.UsesBody(world.S.Actor.Door) ? world.Find(world.S.Actor.DoorCabin) : null;
         bool hit = !world.Downed && !world.DoorTug.Tugged && jaws.DistanceSquaredTo(mark) <= Reach * Reach &&
-            ClearTo(wolf.Pos, mark, steps) == mark;
+            world.WolfJumps.SameLevel(wolf.Pos, mark) && ClearTo(wolf.Pos, mark, steps) == mark;
         wolf.Recover = hit ? HitRecovery : MissRecovery;
         if (!hit) {
             if (wolf.Aggressive) world.WolfHunt.CircleOnMiss(wolf);

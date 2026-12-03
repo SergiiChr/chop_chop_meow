@@ -12,6 +12,11 @@ public static class WolfJumpChecks {
     public static void Run(GameData data) {
         Test(CheckAWolfJumpsUpToAPlayerOnALedgeAPersonCanClimb, data);
         Test(CheckAWolfRunsUpToAWallJump, data);
+        Test(CheckAWolfJumpsBeforeBitingAcrossALedge, data);
+        Test(CheckAnObliqueWallJumpPlantsEachPawOnTheFace, data);
+        Test(CheckAWolfCanLeapFromASlope, data);
+        Test(CheckABlockedLandingStopsTheRunUp, data);
+        Test(CheckAHitInterruptsTheWallJump, data);
         Test(CheckAllFourPawsPushOffTheWall);
         Test(CheckTheHindLegsFoldSmoothlyDuringALedgeJump);
         Test(CheckAWolfLeapsClearOverALedgeUpToAPullUp);
@@ -74,6 +79,92 @@ public static class WolfJumpChecks {
             RunWolf(world, wolf, wall.Edge, 4, () => wolf.Jump == null);
             Require(Math.Abs(world.WalkingHeight(wolf.Pos) - wall.Height) < .01f, "the wolf must land on the wall it ran at");
         }
+    }
+
+    private static void CheckAWolfJumpsBeforeBitingAcrossALedge(GameData data) {
+        var world = NightWorld(data);
+        var wall = InstallSurface(world);
+        wall.Height = 1.8f;
+        world.Player = wall.Edge + Vector2.Right * .10f;
+        var wolf = PlaceWolf(world, new Wolf { Pos = wall.Edge - Vector2.Right * .95f, Target = world.Me.Id });
+        Require(!world.WolfSnap.Commit(wolf, world.Player, false), "the wolf must not commit a snap through the wall");
+        var preyOnTop = world.Player;
+        world.Player = wall.Edge - Vector2.Right * .01f;
+        Require(world.WolfSnap.Commit(wolf, world.Player, false), "the wolf must be able to snap on its own side");
+        world.Player = preyOnTop;
+        world.WolfSnap.Tick(wolf, WolfSnap.Windup + WolfSnap.Flight);
+        Require(world.Health == 100, "a player who crossed the lip during windup must escape the bite");
+        RunWolf(world, wolf, wall.Edge, 3, () => wolf.Jump != null);
+        Require(world.Health == 100 && wolf.Jump?.Kind == WolfJumpKind.WallUp,
+            "a wolf within biting distance below the player must jump the ledge first");
+    }
+
+    private static void CheckAnObliqueWallJumpPlantsEachPawOnTheFace(GameData data) {
+        var model = new WolfModel();
+        try {
+            foreach (int angle in new[] { -85, -45, 45, 85 }) {
+                var world = NightWorld(data);
+                var wall = InstallSurface(world);
+                wall.Height = 1.8f;
+                var way = Vector2.Right.Rotated(Mathf.DegToRad(angle));
+                world.Player = wall.Edge + way * 3;
+                var wolf = PlaceWolf(world, new Wolf { Pos = wall.Edge - way * 3, Target = world.Me.Id });
+                RunWolf(world, wolf, wall.Edge, 2, () => wolf.Jump != null);
+                Require(wolf.Jump?.Kind == WolfJumpKind.WallUp, "the wolf must jump the wall it approaches diagonally");
+                var jump = wolf.Jump!;
+                if (Math.Abs(angle) == 85) Require(jump.Forward.X > .95f,
+                    "a wolf running almost parallel to the wall must turn toward the face to push with all four paws");
+                var planted = new int[4];
+                for (float t = jump.Timing.ForePlant; t < jump.Timing.KickTo; t += .003f) {
+                    WolfJumpPoses.Show(model, jump, t, 1);
+                    for (int leg = 0; leg < 4; leg++) {
+                        var toe = model.SolePoint(leg, WolfModel.ToePoint);
+                        var at = jump.At(t) + jump.Forward * toe.Z + jump.Forward.Orthogonal() * toe.X;
+                        if (Math.Abs(at.X - wall.Edge.X) < .012f) planted[leg]++;
+                    }
+                }
+                Require(planted.All(count => count >= 8),
+                    $"all four toes must stay on the diagonal approach's wall, got {string.Join(", ", planted)} samples");
+            }
+        } finally { model.Root.Free(); }
+    }
+
+    private static void CheckAWolfCanLeapFromASlope(GameData data) {
+        var world = NightWorld(data);
+        var wall = InstallSurface(world);
+        wall.Height = 1.32f;
+        world.WalkingSurfaces.Add(new FlatSurface(wall.Edge - Vector2.Right * 4) { Height = 1.2f, Slope = -.30f });
+        world.Player = wall.Edge + Vector2.Right * 3;
+        var wolf = PlaceWolf(world, new Wolf { Pos = wall.Edge - Vector2.Right * 3, Target = world.Me.Id });
+        var (jumps, _) = RunWolf(world, wolf, wall.Edge, 5, () => wolf.Jump == null && wolf.Pos.X > wall.Edge.X);
+        Require(jumps.SequenceEqual([WolfJumpKind.WallUp]) && wolf.Pos.X > wall.Edge.X,
+            "a wolf running downhill at a tall wall must finish its jump on top");
+    }
+
+    private static void CheckABlockedLandingStopsTheRunUp(GameData data) {
+        var world = NightWorld(data);
+        var wall = InstallSurface(world);
+        wall.Height = 1.8f;
+        world.Player = wall.Edge + Vector2.Right * 3;
+        var wolf = PlaceWolf(world, new Wolf { Pos = wall.Edge - Vector2.Right * .85f, Target = world.Me.Id });
+        RunWolf(world, wolf, wall.Edge, 2, () => wolf.Jump?.RunUp == WolfRunUp.BackingUp);
+        Require(wolf.Jump != null, "the wolf must back up before its landing is blocked");
+        var jump = wolf.Jump!;
+        world.Add(ThingKind.Furnace, jump.To);
+        RunWolf(world, wolf, wall.Edge, 5, () => wolf.Jump != jump || jump.RunUp == WolfRunUp.None);
+        Require(wolf.Jump != jump && wolf.Pos.X < wall.Edge.X, "the wolf must abandon a run-up if a building blocks its landing");
+    }
+
+    private static void CheckAHitInterruptsTheWallJump(GameData data) {
+        var world = NightWorld(data);
+        var wall = InstallSurface(world);
+        wall.Height = 1.8f;
+        world.Player = wall.Edge + Vector2.Right * 2;
+        var wolf = PlaceWolf(world, new Wolf { Pos = wall.Edge - Vector2.Right * 3, Target = world.Me.Id });
+        RunWolf(world, wolf, wall.Edge, 3, () => wolf.Jump is WolfJump j && j.Progress >= j.Timing.ForePlant);
+        Require(wolf.Jump != null, "the wolf must be on the wall when struck");
+        world.Strike(wolf, 1);
+        Require(wolf.Jump == null && wolf.Stagger > 0, "a surviving wolf must react to the hit where it was struck");
     }
 
     private static void CheckAllFourPawsPushOffTheWall() {

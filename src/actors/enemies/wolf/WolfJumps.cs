@@ -30,9 +30,12 @@ public sealed class WolfJumps(World world) {
         float rise = lip.ToHeight - lip.FromHeight;
         if (Math.Abs(rise) < WalkUnder) return true;
         if (rise is > SurfaceCrossing.TallestClimb or < -SurfaceCrossing.DeepestDrop) return false;
-        var to = lip.Edge + way * LandingPast(rise);
-        for (int i = 1; i <= 4; i++) if (!world.CanStand(lip.Edge.Lerp(to, i / 4f))) return false;
-        return !SurfaceLip.HasSharpChange(world, lip.Edge + way * .004f, to);
+        return LandingClear(world, lip.Edge, lip.Edge + way * LandingPast(rise), way);
+    }
+
+    private static bool LandingClear(World world, Vector2 edge, Vector2 to, Vector2 way) {
+        for (int i = 1; i <= 4; i++) if (!world.CanStand(edge.Lerp(to, i / 4f))) return false;
+        return !SurfaceLip.HasSharpChange(world, edge + way * .004f, to);
     }
 
     /// <summary>Whether a wolf may walk from one spot to the next without coming up against a ledge it cannot get over.</summary>
@@ -94,8 +97,23 @@ public sealed class WolfJumps(World world) {
         if (!near || !SurfaceLip.TryFind(world, from, way, 0, distance + WallStride, out var lip)) return;
         float rise = lip.ToHeight - lip.FromHeight;
         if (Math.Abs(rise) < WalkUnder) return;
-        float gap = from.DistanceTo(lip.Edge);
         bool wall = rise is > SurfaceCrossing.MuscleUpFrom and <= SurfaceCrossing.TallestClimb;
+        if (wall) {
+            var uphill = lip.Uphill(world, way);
+            if (uphill.Dot(way) < .65f) {
+                // At a grazing angle the far paws cannot reach. Turn toward the face before choosing the run-up.
+                if (!SurfaceLip.TryFind(world, from, uphill, 0, distance + WallStride, out var face)) {
+                    // Outside a corner, aim inside the top until the approach meets a face.
+                    uphill = (lip.Edge + uphill * WallStride - from).Normalized();
+                    if (!SurfaceLip.TryFind(world, from, uphill, 0, distance + WallStride, out face)) return;
+                }
+                rise = face.ToHeight - face.FromHeight;
+                if (rise is <= SurfaceCrossing.MuscleUpFrom or > SurfaceCrossing.TallestClimb) return;
+                way = uphill;
+                lip = face;
+            }
+        }
+        float gap = from.DistanceTo(lip.Edge);
         bool fits = Fits(world, lip, way);
         if (gap > distance + Takeoff && (!wall || !fits ||
             !ClearGround(from, lip.Edge - way * Takeoff))) return;
@@ -114,7 +132,9 @@ public sealed class WolfJumps(World world) {
                 Edge = lip.Edge,
                 To = to,
                 FromHeight = world.WalkingHeight(start),
-                ToHeight = world.WalkingHeight(to)
+                ToHeight = world.WalkingHeight(to),
+                RightPawDepth = wall ? PawDepth(lip, way, WolfShape.Pivot(0).X) : 0,
+                LeftPawDepth = wall ? PawDepth(lip, way, WolfShape.Pivot(1).X) : 0
             };
         } else if (rise > 0 && world.PlayerById(wolf.Target) is PlayerState prey && (prey.Pos - lip.Edge).Dot(way) > 0) {
             wolf.Jump = new WolfJump {
@@ -126,6 +146,13 @@ public sealed class WolfJumps(World world) {
                 ToHeight = lip.ToHeight
             };
         } else if (wolf.Target == 0) wolf.Heading = (-way).Angle();
+    }
+
+    /// <summary>Finds the face where a paw actually plants when the wolf approaches at an angle.</summary>
+    private float PawDepth(SurfaceLip lip, Vector2 way, float across) {
+        var at = lip.Edge + way.Orthogonal() * across;
+        return SurfaceLip.TryFind(world, at, way, -.75f, .75f, out var side) && side.ToHeight - side.FromHeight > WalkUnder
+            ? (side.Edge - at).Dot(way) : 0;
     }
 
     /// <summary>Backs along the chosen approach, then runs forward on the same line into the last stride.</summary>
@@ -144,7 +171,10 @@ public sealed class WolfJumps(World world) {
         }
         wolf.Pos = next;
         wolf.Heading = jump.Forward.Angle();
-        if (next == goal) jump.RunUp = backing ? WolfRunUp.Running : WolfRunUp.None;
+        if (next != goal) return;
+        if (!backing && (!LandingClear(world, jump.Edge, jump.To, jump.Forward) ||
+            Math.Abs(world.WalkingHeight(jump.From) - jump.FromHeight) > .05f)) wolf.Jump = null;
+        else jump.RunUp = backing ? WolfRunUp.Running : WolfRunUp.None;
     }
 
     /// <summary>The run-up needs continuous walking ground, clear of buildings and other ledges.</summary>
