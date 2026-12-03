@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 
 /// <summary>A pile heaps up the good it holds from its inventory, without changing stock or sharing what it shows with another pile.</summary>
 public static class PileModelChecks {
-    public static void CheckPileRestsOnFourIdenticalPallets() {
+    public static void CheckPileRestsOnFourSeparatePallets() {
         var pile = (PileProp)WorldModels.Build(new Thing { Kind = ThingKind.Pile });
         try {
             var corners = ModelSteps.AllMeshes(pile.Root).Single().Mesh.GetFaces();
@@ -19,7 +19,7 @@ public static class PileModelChecks {
                 quarters[(x > 0 ? 1 : 0) + (z > 0 ? 2 : 0)]++;
             }
             Require(quarters.All(count => count > 0 && count == quarters[0]),
-                "the four quarters of the pile should show matching pallets");
+                "each of the four quarters of the pile should have a pallet");
         } finally { pile.Root.Free(); }
     }
 
@@ -41,6 +41,19 @@ public static class PileModelChecks {
             thing.Compost = false;
             WorldModels.SyncPile(pile, thing, data);
             Require(model.Mesh == palletBase, "switching compost off should bring back the unchanged pallet base");
+        } finally { pile.Root.Free(); }
+    }
+
+    public static void CheckRememberedCompostModeChangeHidesTheOldHeap(GameData data) {
+        var thing = new Thing { Kind = ThingKind.Pile, Inventory = new Inventory { Slots = 14 } };
+        var pile = (PileProp)WorldModels.Build(thing);
+        try {
+            thing.Inventory.Add("wood", 64);
+            WorldModels.SyncPile(pile, thing, data);
+            Require(pile.Stock.Count > 0, "the visible storage pile should show its logs");
+
+            pile.ShowCompostBorder(true);
+            Require(pile.Stock.Count == 0, "a remembered switch to compost should not show the old logs inside its border");
         } finally { pile.Root.Free(); }
     }
 

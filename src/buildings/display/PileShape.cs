@@ -249,18 +249,15 @@ internal static class PileShape {
         Quad(s, d, a, a + drop, d + drop, Vector3.Left, ends ?? sides);
     }
 
+    /// <summary>The logs edging the farm plot, with the cross logs fitted between the long sides.</summary>
     private static ArrayMesh BuildFarmFrame() {
         var s = Begin();
-        AddFrame(s, Farms.HalfSize);
-        return s.Commit();
-    }
-
-    /// <summary>The logs edging the yard; the cross logs butt against the long side logs rather than crossing through their ends.</summary>
-    private static void AddFrame(SurfaceTool s, float half) {
+        const float half = Farms.HalfSize;
         foreach (float side in new[] { -(half - .10f), half - .10f }) {
             Log(s, new(side, .08f, -half + .01f), new(side, .08f, half - .01f));
             Log(s, new(-half + .19f, .08f, side), new(half - .19f, .08f, side));
         }
+        return s.Commit();
     }
 
     private static ArrayMesh BuildStack() {
@@ -347,9 +344,12 @@ public sealed class StockPile {
     /// <summary>Where a piece stands on the pad; a mound's one piece is as large as its share made it.</summary>
     public Transform3D Place(int piece) => places.At.Length == 1 ? mound : places.At[piece];
 
+    /// <summary>Hides the heap without reading or changing the inventory.</summary>
+    public void Hide() { node.Visible = false; last = -1; }
+
     /// <summary>Shows a share of a full heap of an item, from nothing at 0 to every piece at 1; any at all shows at least one piece.</summary>
     public void Fill(string item, float share, GameData data) {
-        if (item == "" || share <= 0) { node.Visible = false; last = -1; return; }
+        if (item == "" || share <= 0) { Hide(); return; }
         if (shown == item && last == share) return;
         Change(item, data); last = share;
         share = MathF.Min(share, 1);
@@ -364,7 +364,7 @@ public sealed class StockPile {
 
     /// <summary>Shows a number of pieces of an item, as many as the heap holds at most.</summary>
     public void Show(string item, int count, GameData data) {
-        if (item == "" || count <= 0) { node.Visible = false; last = -1; return; }
+        if (item == "" || count <= 0) { Hide(); return; }
         if (shown == item && last == count) return;
         Change(item, data); last = count;
         pieces.VisibleInstanceCount = Math.Min(count, places.At.Length);

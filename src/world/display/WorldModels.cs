@@ -201,6 +201,8 @@ public sealed class PileProp : Prop {
         if (compostBorder == show) return;
         compostBorder = show;
         Base.Mesh = show ? PileShape.CompostBase : PileShape.Base;
+        // If only the remembered mode changes, the old heap no longer belongs there.
+        Stock.Hide();
     }
 }
 
@@ -857,7 +859,8 @@ public static class WorldModels {
 
     /// <summary>
     /// Shows the compost border and fills the visible heap from the pile's inventory.
-    /// A pile heaps up the good it holds, more of it the fuller the pile is; a compost pile shows one mound of soil that swells with all it holds.
+    /// The heap grows as the pile fills.
+    /// Compost shows one mound for everything it holds.
     /// </summary>
     public static void SyncPile(PileProp prop, Thing t, GameData data) {
         prop.ShowCompostBorder(t.Compost);

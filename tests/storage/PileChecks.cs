@@ -11,6 +11,7 @@ using static PlayerSteps;
 public static class PileChecks {
     public static void Run(GameData data) {
         Test(CheckPileCostsTwelvePlanks, data);
+        Test(CheckTakingDownAnExistingPileRefundsTwelvePlanks, data);
         Test(CheckPilesSnapTogetherHoldOneResourceAndMakeCompost, data);
         Test(CheckCompostNamesBottlesOfJam, data);
         Test(CheckEmptiedPileKeepsItsFilterWhichChangesOnlyWhileEmpty, data);
@@ -34,6 +35,16 @@ public static class PileChecks {
         Give(world, "planks", 1);
         Require(world.Construction.Build(ThingKind.Pile, origin) != null, "twelve planks should build a pile");
         Require(world.Backpack["wood"] == 8 && world.Backpack["planks"] == 0, "building a pile should spend only twelve planks");
+    }
+
+    private static void CheckTakingDownAnExistingPileRefundsTwelvePlanks(GameData data) {
+        var world = EmptyWorld(data);
+        var pile = world.Add(ThingKind.Pile, new Vector2(20, 20));
+        world.Player = pile.Pos + Vector2.Down;
+
+        Require(world.Construction.Dismantle(pile) && world.Find(pile.Id) == null, "an existing pile should come down");
+        Require(world.Backpack["planks"] == 12 && world.Backpack["wood"] == 0,
+            "taking down an existing pile should refund its current recipe of twelve planks");
     }
 
     /// <summary>Piles snap into grids and hold one resource, the first put in, and compost turns leaves and food into fertilizer.</summary>
