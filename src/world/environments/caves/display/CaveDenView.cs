@@ -19,6 +19,8 @@ internal sealed class CaveDenView {
     /// <summary>The window onto the wolf, drawn in the game's own world as the window onto a cabin's door is in its own.</summary>
     public TapeWindow Window { get; } = new("den", ownWorld: false);
 
+    internal WolfModel? ShownWolf => wolfShown ? wolf : null;
+
     public CaveDenView() => Window.Picture.AddChild(camera);
 
     /// <summary>Puts the wolves, hidden, among <paramref name="models"/>, which stay in view underground.</summary>

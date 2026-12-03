@@ -212,6 +212,10 @@ public sealed class Worker : IWalker {
     public string Name { get; set; } = "";
     public float X { get; set; }
     public float Y { get; set; }
+    public const float FullHealth = 100;
+    /// <summary>Health lost to friendly fire. Omitted from saves and updates at full health.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float HealthLost { get; set; }
+    [JsonIgnore] public float Health => FullHealth - HealthLost;
     /// <summary>The place of the job in hand, or of their first job while none can be done.</summary>
     public int Assignment { get; set; }
     /// <summary>The job in hand at <see cref="Assignment"/>, or null while none can be done.</summary>
@@ -1595,15 +1599,30 @@ public sealed partial class World {
         p.Health = Math.Min(FoodEffects.NormalLimit + p.BonusHealth, p.Health - damage);
     }
 
+    /// <summary>Damages another player, bringing them down with their belongings intact on a killing blow.</summary>
+    internal void HurtByPlayer(PlayerState victim, float damage) {
+        using var acting = ActAs(victim);
+        HurtPlayer(damage);
+        if (S.Health <= 0) Die(DeathCause.FriendlyFire);
+        else if (Sleep.SleepingAt != 0) Sleep.WakeActor("A hit wakes you.");
+    }
+
+    private enum DeathCause { Collapse, Blast, FriendlyFire }
+
     /// <summary>
     /// The acting player falls. What they carried waits in a recovery box where they fell, unless a blast tore them
     /// apart (<paramref name="blown"/>), which leaves nothing of it.
     /// </summary>
-    public void Die(bool blown = false) {
+    public void Die(bool blown = false) => Die(blown ? DeathCause.Blast : DeathCause.Collapse);
+
+    private void Die(DeathCause cause) {
+        bool blown = cause == DeathCause.Blast;
+        if (cause == DeathCause.FriendlyFire) S.Mauled = false;
         bool aboard = S.Actor.BoatId != 0;
         if (aboard) Boats.FellOverboard(S.Actor);
         Piers.Release(S.Actor);
         S.Actor.SleepingAt = 0;
+        S.Actor.TargetedYaw = null;
         FoodEffects.Clear();
         Release();
         // After a mauling the box lands past the feet, behind the wolf standing over the player, so the feeding stays visible.
@@ -1622,7 +1641,8 @@ public sealed partial class World {
             return;
         }
         // A wolf that pinned the player, or bit them down without a leap, eats every scrap of food.
-        bool wolfKill = S.Mauled || Hunters.Any(w => w.Pos.DistanceTo(Player) < LeapRange);
+        bool wolfKill = cause == DeathCause.Collapse
+            && (S.Mauled || Hunters.Any(w => w.Pos.DistanceTo(Player) < LeapRange));
         if (wolfKill) foreach (var item in box.Inventory.Items.Keys.Where(id => IsFood(box.Inventory, id)).ToArray()) SpendContents(box.Inventory, item, box.Inventory[item]);
         const string ate = "Wolves ate food in your backpack.";
         // A pack that pinned the player stays to feed until they respawn.
@@ -2174,8 +2194,22 @@ public sealed partial class World {
     }
     public void Fire(Worker w) {
         if (Busy() || Forwarded(Verb.Fire, other: w.Id)) return;
+        RemoveWorker(w, leavesItems: true);
+        Say($"{w.Name} has left. Carried items were left in a recovery box.");
+    }
+
+    /// <summary>Damages a worker and leaves what they carried in a recovery box if they die.</summary>
+    internal void HurtWorker(Worker w, float damage) {
+        w.HealthLost = Math.Min(Worker.FullHealth, w.HealthLost + damage);
+        if (w.Health > 0) return;
+        RemoveWorker(w, leavesItems: true);
+        ToolsChanged();
+        SayToAll($"{w.Name} was killed by friendly fire.");
+    }
+
+    private void RemoveWorker(Worker w, bool leavesItems) {
         ReleaseIn(w.Bag); ReleaseIn(w.ToolSlot);
-        if (w.Bag.Count > 0 || w.Tool != "") {
+        if (leavesItems && (w.Bag.Count > 0 || w.Tool != "")) {
             var box = Add(ThingKind.Grave, w.Pos);
             box.Inventory = w.Bag;
             box.Inventory.CarriedBy = Inventory.Carrier.None;
@@ -2183,12 +2217,11 @@ public sealed partial class World {
             box.Inventory.Slots = box.Inventory.UsedSlots + 1;
             if (w.Tool != "") w.ToolSlot.TransferTo(box.Inventory, w.Tool, 1);
         }
-        S.Workers.Remove(w); Say($"{w.Name} has left. Carried items were left in a recovery box.");
+        S.Workers.Remove(w);
     }
     /// <summary>A worker is gone for good, with the tool and everything else they carried.</summary>
     internal void Lose(Worker w) {
-        ReleaseIn(w.Bag); ReleaseIn(w.ToolSlot);
-        S.Workers.Remove(w);
+        RemoveWorker(w, leavesItems: false);
         ToolsChanged();
     }
     private enum HoldRefusal { None, NotUsed, ToolsOnly, FilledTool, CompostOnly, OtherResource, FarmOnly, PackerOnly, SellOnly, WoodOnly, Barrel, LiquidOnly, BarrelOnly, TreeWaterOnly, TreeNoWater, AcornsOnly }
@@ -3060,6 +3093,7 @@ public sealed partial class World {
         foreach (var q in p.Crafting) if (q == null || !Hand(q.Recipe) || q.Count is <= 0 or > MaxQueued) return false;
         if (p.Making != "" && !Hand(p.Making)) return false;
         if (p.CaveFloor is float floor && !Caves.Holds(p.Pos, floor) || !float.IsFinite(p.CaveYaw) || p.CaveBurns < 0
+            || p.TargetedYaw is float yaw && !(MathF.Abs(yaw) <= MathF.PI)
             || p.CaveHunt is { } hunt && (p.CaveFloor == null || !hunt.Valid)) return false;
         if (!float.IsFinite(p.DoorTime) || p.DoorTime < 0 || !p.DoorFrom.IsFinite()
             || !p.DoorBody.IsFinite()) return false;
@@ -3100,7 +3134,8 @@ public sealed partial class World {
             if (t.Batches > 0 && t.Keep != "" && t.Keep != t.Asked) return false;
         }
         foreach (var w in save.Workers)
-            if (w == null || w.DrainingLiquid is string liquid && Data.VesselFor(liquid) == null || w.FarmWaterStop < 0 || w.FarmWaterStop >= BarrelHaul.FarmStops || !ValidJobs(w.Jobs) || !ValidToolSlot(w.ToolSlot) || !ValidInventory(w.Bag, true) || !w.Bag.ValidFor(Inventory.Carrier.Worker)) return false;
+            if (w == null || w.HealthLost is not (>= 0 and < Worker.FullHealth)
+                || w.DrainingLiquid is string liquid && Data.VesselFor(liquid) == null || w.FarmWaterStop < 0 || w.FarmWaterStop >= BarrelHaul.FarmStops || !ValidJobs(w.Jobs) || !ValidToolSlot(w.ToolSlot) || !ValidInventory(w.Bag, true) || !w.Bag.ValidFor(Inventory.Carrier.Worker)) return false;
         foreach (var order in save.Orders) if (order?.Goods == null || !ValidOrder(order)) return false;
         return true;
     }
@@ -3150,7 +3185,7 @@ public sealed partial class World {
         if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
-        foreach (var p in loaded.Absent.Values) { TidyHotbar(p); Piers.Release(p); }
+        foreach (var p in loaded.Absent.Values) { TidyHotbar(p); Piers.Release(p); p.TargetedYaw = null; }
         // A server sends this player away again until each player joins.
         var local = loaded.Actor;
         loaded.Absent.Remove(local.Key);

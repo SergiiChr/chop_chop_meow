@@ -289,7 +289,7 @@ UI and input:
 | `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: aiming ahead of its prey, adjusting its leap and closing its jaws |
 | `src/actors/enemies/wolf/WolfCounter.cs` | A struck wolf's sideways hop, skid, run, bound behind the attacker and pivot |
 | `src/actors/enemies/wolf/WolfFollow.cs`, `src/actors/enemies/wolf/model/FollowStage.cs` | Follow mode: campfire and torch circles, and a torch follower bracing, running or standing its ground |
-| `src/actors/player/Swings.cs`, `src/actors/player/model/Swing.cs`, `src/actors/player/model/SwingShape.cs` | Players' swings at wolves: when a swing lands, the ground its blade, flame or fist passes over, and the wolves it touches |
+| `src/actors/player/Swings.cs`, `src/actors/player/model/Swing.cs`, `src/actors/player/model/SwingShape.cs` | Players' swings: when a swing lands, the path of its blade, flame or fist, and whom it touches |
 | `src/actors/player/model/WeaponSwing.cs` | The motions and contact shapes of tool strikes, including the bucket's loose bail |
 | `src/actors/enemies/wolf/model/Wolf.cs` | `Wolf`, a wolf as the world saves it |
 | `src/actors/enemies/wolf/model/Den.cs` | `Den`, a wolf den's mouth, door and clearance |
@@ -309,7 +309,8 @@ UI and input:
 | `src/menus/StartMenu.cs` | The main menu and its save, load, options, join and Controls screens |
 | `src/menus/ControlsList.cs` | Key caps and actions on the shared Controls screen |
 | `src/Saves.cs`, `src/Settings.cs`, `src/Launch.cs` | The save slots with quick save and load, the settings file and the command line |
-| `src/actors/player/PlayerControl.cs` | The player in the world: walking, gathering, lifting crates, placing buildings, the remove selector, clicking things and using Space, and `ClickMode`, what the next click does |
+| `src/actors/player/PlayerControl.cs` | The player's world controls: walking, gathering, placement, selecting, targeting and using Space. `ClickMode` tells what the next click does |
+| `src/actors/player/TargetedActor.cs` | The wolf or other player selected in targeted mode |
 | `src/actors/player/InteractionApproach.cs` | The player's cancellable walk to a selected thing before using it once |
 | `src/actors/player/WalkKeys.cs` | The movement keys and Shift held by code that plays the player: the performance run and the firebug chase |
 | `src/ui/Hotbar.cs` | The tool belt: illustrated menu badges and nine saved item/plan references, assignment and use |
@@ -1081,15 +1082,24 @@ The door opens while someone steps in or out: it swings with `hut_door_normal` a
 A swing eases in and out over `Doorways.ShutSeconds`; a slam from wide open speeds up all the way into the frame over `DoorwayView.SlamSeconds`.
 The slam's sound and a chest's or crate's `close_chest` start as far ahead of the shut as each variant's loudest moment lies into it (`Sounds.Lead`), so it lands as the door hits its frame or the lid shuts; a slam's sound that builds up longer than the slam starts while the runner is still in the doorway.
 
+#### Targeted mode
+
+A left-click on a wolf or another player starts targeted mode. The movement keys aim toward, away from or around the
+target instead of following the camera. The player faces the target, and Space aims at it.
+Right-click still aims at the pointer. While Shift is held the usual movement and aim take over without losing the target.
+A target that leaves sight, dies or disappears clears the mode, even while Shift is held.
+The movement report carries the current targeted facing (`PlayerState.TargetedYaw`) to the server and other windows.
+
 #### Swings
 
-`Swings` (`src/actors/player/Swings.cs`) runs a player's swings at wolves.
+`Swings` (`src/actors/player/Swings.cs`) runs a player's swings.
 `World.Attack` swings the selected carried weapon, or the best axe or a fist with no weapon selected.
 The attack command names the weapon, which the host checks against the backpack.
 `World.UseTorch` lights the torch or swings it once lit.
 Space attacks with the selected tool. The shovel and bug net keep their normal jobs on right-click.
 The swing lands `ActorAnimation.Contact` into its animation (`PlayerState.Swing`, a `Swing` counting down), not when it starts, and a player who went down or indoors meanwhile lands nothing.
-It lands on every wolf whose body touches the ground it passes over then, a `SwingShape` seen from above, and that stands as tall as the swing comes low (`SwingShape.Low`):
+It lands on every body whose position touches the ground it passes over then, a `SwingShape` seen from above, and
+that stands as tall as the swing comes low (`SwingShape.Low`):
 
 | Swing | Shape | Passes over | Comes down to | Damage |
 | --- | --- | --- | --- | --- |
@@ -1110,6 +1120,12 @@ overhead. The bucket's body trails the held bail, swings past it, then settles. 
 A wolf's body is `Swings.Touches`' line of round sections from the root of its tail to its nose, the way it faces (`WolfBodies.Body`), as tall as `WolfBodies.Top`: `WolfBodies.StandingTop` on the ground, up to `WolfBodies.LeapRise` more through a leap for the throat, and `WolfBodies.RearedTop` reared up with an arm in its jaws, as its model stands.
 So the sweep passes over a wolf on the ground and catches one in the air or reared up.
 Each wolf touched takes its own roll of the damage, the swing's own give or take its spread (`Swings.AxeDamage` times the axe's speed, `AxeSpread`), and is knocked back and left reeling (`World.Strike`).
+
+A damaging swing can hit a worker or another player regardless of whom the attacker targeted. The server checks the
+body against the same swing and applies its damage once. It does not hit the attacker.
+Players use their usual health and recovery rules (`World.HurtByPlayer`). Workers start at 100 health. Damage is saved
+and sent to other windows as `Worker.HealthLost`. At zero health the worker leaves the settlement permanently and
+leaves their bag contents and tool in a recovery box (`World.HurtWorker`).
 
 #### Torch
 

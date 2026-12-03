@@ -4,12 +4,14 @@ using System.Linq;
 using ChopChopMeow;
 using Godot;
 using static Checks;
+using static FriendlyFireSteps;
 using static PlayerSteps;
 using static SetupSteps;
+using static WalkingSurfaceSteps;
 using static WolfSteps;
 using static WorldSteps;
 
-/// <summary>Checks for a player's swings at wolves: when a swing lands, what it reaches and how hard it hits.</summary>
+/// <summary>When a player's swing lands, what it reaches and how hard it hits.</summary>
 public static class SwingsChecks {
     public static void Run(GameData data) {
         Test(CheckAToolAttackSwingsTheSelectedTool, data);
@@ -24,12 +26,129 @@ public static class SwingsChecks {
         Test(CheckASwingHitsOnlyWhereItIsAimedAndAsFarAsTheBladeReaches, data);
         Test(CheckAxeSwingsTakeTurnsAndTheSweepCatchesOnlyAWolfInTheAir, data);
         Test(CheckAWolfStandsTwoBlowsOfASteelAxeAndFallsToTheThirdOrFourth, data);
+        Test(CheckAnAxeCanHitANearbyPlayer, data);
+        Test(CheckSwingsPassAboveAPlayerBelowAPlatform, data);
+        Test(CheckAWorkingEndHitsAWorkerOnlyOnce, data);
+        Test(CheckAWorkersFriendlyFireDamageSurvivesLoading, data);
+        Test(CheckAWorkerKilledBySwingsLeavesTheirBelongings, data);
+        Test(CheckAPlayerKilledByASwingLeavesTheirBelongingsAndRespawns, data);
         Test(CheckATorchBurnsOnlyAWolfItsFlameReaches, data);
         Test(CheckAPunchReachesAWolfAtBitingDistance, data);
         Test(CheckABlowThrowsAWolfBackAndLeavesItReeling, data);
         Test(CheckABurntWolfRunsFromThePlayerForAMoment, data);
         Test(CheckSwingShapesFollowThePlayersModel, data);
         Test(CheckTorchSwingScaresOnlyWolvesItIsAimedAt, data);
+    }
+
+    /// <summary>An axe does not hurt its user or anyone to the side, but its blade can hit another player.</summary>
+    private static void CheckAnAxeCanHitANearbyPlayer(GameData data) {
+        var (world, ahead, _) = Hosted(data);
+        var beside = world.Arrive("beside", 8);
+        world.Player = new Vector2(20, 20);
+        ahead.Pos = world.Player + Vector2.Right * 1.15f;
+        beside.Pos = world.Player + Vector2.Down * 1.15f;
+        Give(world, "steel_axe");
+
+        world.Attack(Vector2.Right);
+        SnapTick(world, .14f);
+        Require(ahead.Health == 100, "The axe must not hurt another player during its wind-up.");
+        SnapTick(world, .46f);
+        Require(ahead.Health is >= 96.8f and <= 97.8f,
+            $"The axe should deal one chop to the player in its path, who has {ahead.Health} health left.");
+        Require(world.Health == 100 && beside.Health == 100, "The axe must not hit its owner or the player beside them.");
+    }
+
+    /// <summary>A nearby player below a high platform is out of reach of both an axe and a bucket swung from the top.</summary>
+    private static void CheckSwingsPassAboveAPlayerBelowAPlatform(GameData data) {
+        var (world, guest, _) = Hosted(data);
+        var surface = InstallSurface(world);
+        surface.Height = 1.6f;
+        world.Player = surface.Edge + Vector2.Right * .55f;
+        guest.Pos = surface.Edge + Vector2.Left * .60f;
+        Give(world, "steel_axe");
+        Give(world, Bucket.Item);
+
+        world.Attack(Vector2.Left, "steel_axe");
+        world.Tick(.65f);
+        world.Attack(Vector2.Left, Bucket.Item);
+        SnapTick(world, 1.25f);
+
+        Require(guest.Health == 100, "Swings must pass above the player standing below the edge.");
+    }
+
+    /// <summary>The bucket can hit a worker with its working end, but the follow-through does not hit them again.</summary>
+    private static void CheckAWorkingEndHitsAWorkerOnlyOnce(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = new Vector2(20, 20);
+        Give(world, Bucket.Item);
+        var worker = AddWorkerOnStrike(world, world.Player + Vector2.Right * .86f);
+        var heard = Listen(world);
+
+        world.Attack(Vector2.Right, Bucket.Item);
+        SnapTick(world, 1.25f);
+
+        Require(worker.Health is >= 97.85f and <= 98.25f,
+            $"A worker takes one bucket hit and survives with about 98 health, not {worker.Health}.");
+        Require(heard.Count(name => name == "bucket_hit") == 1, "The bucket must clang once when it hits the worker.");
+    }
+
+    /// <summary>A worker hit again after saving returns with the health they had in the save.</summary>
+    private static void CheckAWorkersFriendlyFireDamageSurvivesLoading(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = new Vector2(20, 20);
+        Give(world, "steel_axe");
+        var worker = AddWorkerOnStrike(world, world.Player + Vector2.Right * 1.15f);
+        world.Attack(Vector2.Right);
+        SnapTick(world, .65f);
+        float savedHealth = worker.Health;
+        Require(savedHealth < 100, "A swing must hurt the worker before saving.");
+        string save = world.Serialize();
+        world.Attack(Vector2.Right);
+        SnapTick(world, .65f);
+        Require(worker.Health < savedHealth, "Another swing must hurt the worker after saving.");
+        world.Deserialize(save);
+        Require(world.Workers.Single().Health == savedHealth, "The loaded worker must have the same injuries as when saved.");
+    }
+
+    /// <summary>A worker killed by player swings is gone and leaves their tool and materials in a recovery box.</summary>
+    private static void CheckAWorkerKilledBySwingsLeavesTheirBelongings(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = new Vector2(20, 20);
+        Give(world, "steel_axe");
+        var worker = AddWorkerOnStrike(world, world.Player + Vector2.Right * 1.15f);
+        worker.Bag.Add("wood", 3);
+        worker.Tool = "steel_pick";
+
+        for (int swing = 0; swing < 48 && world.Workers.Count > 0; swing++) {
+            world.Attack(Vector2.Right);
+            world.Tick(.65f);
+        }
+
+        Require(world.Workers.Count == 0, "Repeated swings must kill the worker instead of only hurting them.");
+        var box = world.ThingsOf(ThingKind.Grave).Single();
+        Require(box.Pos == worker.Pos && box.Inventory["wood"] == 3 && box.Inventory["steel_pick"] == 1,
+            "The worker's recovery box must leave their materials and tool where they died.");
+    }
+
+    /// <summary>A lethal hit on another player leaves their backpack where they fell and starts their usual respawn.</summary>
+    private static void CheckAPlayerKilledByASwingLeavesTheirBelongingsAndRespawns(GameData data) {
+        var (world, guest, _) = Hosted(data);
+        world.Player = new Vector2(20, 20);
+        guest.Pos = world.Player + Vector2.Right * 1.15f;
+        Give(world, "steel_axe");
+        Give(guest, "berries", 3);
+        SetNeeds(guest, health: 2);
+
+        world.Attack(Vector2.Right);
+        world.Tick(.55f);
+
+        Require(guest.RespawnIn > 0 && guest.Backpack.Count == 0, "The hit must start the guest's ordinary respawn.");
+        var box = world.ThingsOf(ThingKind.Grave).Single();
+        Require(box.Pos == guest.Pos && box.Inventory["berries"] == 3 && box.Inventory["steel_axe"] == 1,
+            "The guest's belongings must remain where they fell.");
+        world.Tick(data.RespawnSeconds + .1f);
+        Require(guest.RespawnIn == 0 && guest.Health == 100 && guest.Pos == Terrain.Spawn,
+            "The guest must wake in the clearing after their normal respawn time.");
     }
 
     /// <summary>A command swings the carried tool it names, even with a steel axe in the same backpack.</summary>

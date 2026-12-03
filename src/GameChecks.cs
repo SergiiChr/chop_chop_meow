@@ -824,6 +824,7 @@ public partial class Game {
             await RunFirstPersonUIChecks(inGame: true);
             await RunOverheadCameraUIChecks();
             await TestClean(CheckWasdJogsAndShiftSprintsUnlessTooThirsty);
+            await RunTargetedModeUIChecks();
             await TestClean(CheckMessagesStackFadeAndKeepClearOfHud);
             await RunPanelUIChecks();
             await TestClean(CheckLowFoodGlowsScreenEdges);

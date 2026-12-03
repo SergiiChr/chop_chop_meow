@@ -16,6 +16,11 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
     public float Damage { get; } = damage;
     public float ActiveFrom => Contact - Duration * .13f;
     public float ActiveUntil => Contact + Duration * .10f;
+    /// <summary>Conservative ground reach with the arm extended, including the working end and the target's width.</summary>
+    public float ReachToPerson { get; } = FistReach + Math.Max(edgeStart.Length(), edgeEnd.Length()) + radius
+        + CaveMap.BodyRadius + (item == Bucket.Item ? VesselShape.BucketGrip.Length() : 0);
+    // The hips' shift, the trunk's lean and the outstretched arm cannot put the fist this far from the feet.
+    private const float FistReach = 1.6f;
     /// <summary>The middle of the striking edge, in the weapon model's frame.</summary>
     public Vector3 Edge => (edgeStart + edgeEnd) * .5f;
     public bool IsBucket => Item == Bucket.Item;
@@ -187,15 +192,30 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
 
     /// <summary>Whether the sweep of the working end reaches the wolf's body, not the handle or wind-up.</summary>
     public bool TouchesDuring(Vector2 player, Vector2 aim, Wolf wolf, float from, float until, bool bent = false) {
-        from = Math.Max(from, ActiveFrom);
-        until = Math.Min(until, ActiveUntil);
-        if (from > until) return false;
         var (tail, nose) = WolfBodies.Body(wolf);
         var side = BodySide.Out(aim, BodySide.Left);
         float y = WolfBodies.Top(wolf) - .22f;
         var rear = new Vector3((tail - player).Dot(side), y, (tail - player).Dot(aim));
         var front = new Vector3((nose - player).Dot(side), y, (nose - player).Dot(aim));
-        float combined = radius + WolfBodies.WolfHalfWidth;
+        return TouchesDuring(rear, front, WolfBodies.WolfHalfWidth, from, until, bent);
+    }
+
+    /// <summary>Whether the working end reaches a body running upright from its feet to its head.</summary>
+    public bool TouchesDuring(Vector2 player, Swing swing, Vector2 at, float feet, float top, float until, bool bent) {
+        var offset = at - player;
+        float x = offset.Dot(BodySide.Out(swing.Aim, BodySide.Left));
+        float z = offset.Dot(swing.Aim);
+        const float halfWidth = CaveMap.BodyRadius;
+        float inset = Math.Min(halfWidth, top / 2);
+        return TouchesDuring(new(x, feet + inset, z), new(x, feet + top - inset, z),
+            halfWidth, swing.Elapsed, until, bent);
+    }
+
+    private bool TouchesDuring(Vector3 first, Vector3 last, float bodyRadius, float from, float until, bool bent) {
+        from = Math.Max(from, ActiveFrom);
+        until = Math.Min(until, ActiveUntil);
+        if (from > until) return false;
+        float combined = radius + bodyRadius;
         // A long tick traces the space between frames rather than jumping the working end over a target.
         int steps = Math.Max(1, (int)MathF.Ceiling((until - from) * 120));
         const int sections = 9;
@@ -208,7 +228,7 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
             var a = held * edgeStart;
             var b = held * edgeEnd;
             for (int i = 0; i < sections; i++) {
-                var body = rear.Lerp(front, i / (sections - 1f));
+                var body = first.Lerp(last, i / (sections - 1f));
                 var near = Geometry3D.GetClosestPointToSegment(body, a, b);
                 if (body.DistanceSquaredTo(near) <= combined * combined) return true;
             }

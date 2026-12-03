@@ -4,9 +4,9 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>
-/// Players' swings in <paramref name="world"/>: an axe, a torch or a fist is swung the way the player aims,
-/// and lands when the animation brings it down, on every wolf whose body it touches then.
-/// A bug net is swung the same way and lands on firebugs.
+/// Players' swings in <paramref name="world"/> land where the player aims when the animation brings the blow down.
+/// Damage is dealt to every wolf, worker or other player the blow touches.
+/// A bug net swung to catch firebugs deals no damage.
 /// </summary>
 public sealed class Swings(World world) {
     /// <summary>
@@ -23,7 +23,7 @@ public sealed class Swings(World world) {
     /// It counts at any height, since a firebug flies at the height the hoop crosses the front at.
     /// </summary>
     public static readonly SwingShape Net = new(.98f, 1.42f, 55, 55);
-    /// <summary>What a punch and a torch take off a wolf's health, and an axe for each unit of its speed.</summary>
+    /// <summary>What a punch and a torch take off a target's health, and an axe for each unit of its speed.</summary>
     public const float PunchDamage = .5f, TorchDamage = 1, AxeDamage = 1.5f;
     /// <summary>How far either side of its damage a blow can land: each one is weaker or stronger by up to this much.</summary>
     public const float PunchSpread = .1f, TorchSpread = .2f, AxeSpread = .5f;
@@ -31,8 +31,11 @@ public sealed class Swings(World world) {
     public const float Cooldown = .6f;
     /// <summary>How many round sections along a wolf's body, from the root of its tail to its nose, a swing is tried against.</summary>
     private const int BodySections = 7;
+    /// <summary>Heights of people above their feet as they stand, bend, sit or lie down.</summary>
+    private const float StandingTop = 1.75f, BentTop = 1.3f, SeatedTop = 1.15f, LowTop = .65f;
     // Seeded, so a recording of a fight plays the same every time.
     private readonly Random rolls = new(7919);
+    private readonly Random friendlyRolls = new(7927);
 
     /// <summary>The ground a swing passes over as it lands; nothing for an action that is not a swing.</summary>
     public static SwingShape Shape(ActorAction action) => action switch {
@@ -52,7 +55,7 @@ public sealed class Swings(World world) {
         return false;
     }
 
-    /// <summary>What a swing takes off a wolf's health, and how far either side of that a blow can land.</summary>
+    /// <summary>What a swing takes off a target's health, and how far either side of that a blow can land.</summary>
     private static (float Damage, float Spread) Blow(ActorAction action) => action switch {
         ActorAction.NetSwing => (0, 0),
         ActorAction.Attack => (PunchDamage, PunchSpread),
@@ -87,16 +90,21 @@ public sealed class Swings(World world) {
         }
     }
 
-    /// <summary>
-    /// A swing lands on every wolf it touches: each takes its own roll of the damage and is knocked back.
-    /// A torch leaves alone a wolf in the air in a throat leap or feeding, and sends the ones it burns running for a
-    /// moment.
-    /// </summary>
+    /// <summary>Deals damage to those the swing touches, or uses a net to catch firebugs.</summary>
     private void Land(Swing swing, WeaponSwing? weapon, float elapsed) {
         // No wolf of the valley is in the caves: the only one to hit there is the den's.
-        if (world.Caves.Underground) { world.CaveDens.Struck(swing, weapon, elapsed); return; }
-        if (swing.Action == ActorAction.NetSwing) { world.Firebugs.Sweep(swing.Aim); return; }
         var shape = Shape(swing.Action);
+        if (world.Caves.Underground) world.CaveDens.Struck(swing, weapon, elapsed);
+        else if (swing.Action == ActorAction.NetSwing) { world.Firebugs.Sweep(swing.Aim); return; }
+        else LandOnWolves(swing, shape, weapon, elapsed);
+        if (swing.Damage > 0) LandOnPeople(swing, shape, weapon, elapsed);
+    }
+
+    /// <summary>
+    /// Each wolf touched takes its own roll of the damage and is knocked back.
+    /// A torch leaves alone a wolf in the air in a throat leap or feeding, and sends the ones it burns running.
+    /// </summary>
+    private void LandOnWolves(Swing swing, SwingShape shape, WeaponSwing? weapon, float elapsed) {
         bool torch = swing.Action == ActorAction.TorchSwing;
         var wolves = world.S.Wolves;
         // A wolf that falls leaves the list, so it is walked from its end.
@@ -109,8 +117,54 @@ public sealed class Swings(World world) {
                 hits.Add(wolf);
                 if (weapon.IsBucket) world.Play("bucket_hit", wolf.Pos);
             } else if (!Touches(shape, world.Player, swing.Aim, wolf)) continue;
-            world.Strike(wolf, swing.Damage + ((float)rolls.NextDouble() * 2 - 1) * swing.Spread, burnt: torch);
+            world.Strike(wolf, Damage(swing, rolls), burnt: torch);
             if (torch) wolf.Flee = World.FleeSeconds;
         }
     }
+
+    /// <summary>Every worker or other player the swing reaches can take damage, including bystanders.</summary>
+    private void LandOnPeople(Swing swing, SwingShape shape, WeaponSwing? weapon, float elapsed) {
+        var attacker = world.S.Actor;
+        var from = world.Player;
+        var hits = attacker.SwingHits;
+        float? floor = attacker.CaveFloor;
+        bool bent = floor != null && world.Caves.Stance == CaveStance.Bent;
+        float reach = weapon?.ReachToPerson ?? shape.Far + CaveMap.BodyRadius;
+        float startHeight = floor ?? world.WalkingHeight(from);
+        bool Touches(Vector2 at, float? targetFloor, float top) {
+            if (from.DistanceSquaredTo(at) > reach * reach) return false;
+            float feet = (targetFloor ?? world.WalkingHeight(at)) - startHeight;
+            return weapon != null ? weapon.TouchesDuring(from, swing, at, feet, top, elapsed, bent)
+                : feet <= StandingTop && shape.Touches(from, swing.Aim, at, CaveMap.BodyRadius, top + feet);
+        }
+
+        foreach (var player in world.Players) {
+            if (player == attacker || player.RespawnIn > 0 || Doorways.Indoors(player) || hits.Contains(player)) continue;
+            if (floor.HasValue != player.CaveFloor.HasValue ||
+                (floor, player.CaveFloor) is (float here, float there) && Math.Abs(here - there) >= CaveMap.StepHeight) continue;
+            float top = player.Mauled || player.SleepingAt != 0 ? LowTop : Caves.StanceOf(player) switch {
+                CaveStance.Bent => BentTop,
+                CaveStance.Crawling => LowTop,
+                _ => StandingTop
+            };
+            if (!Touches(player.Pos, player.CaveFloor, top)) continue;
+            hits.Add(player);
+            if (weapon?.IsBucket == true) world.Play("bucket_hit", player.Pos);
+            world.HurtByPlayer(player, Damage(swing, friendlyRolls));
+        }
+        if (floor != null) return;
+        var workers = world.Workers;
+        // A worker killed by this swing leaves the list.
+        for (int i = workers.Count - 1; i >= 0; i--) {
+            var worker = workers[i];
+            if (worker.Home || worker.Away > 0 || worker.WorkState == WorkerWorkState.Underground || hits.Contains(worker)) continue;
+            float top = worker.WorkState is WorkerWorkState.Resting or WorkerWorkState.Perching ? SeatedTop : StandingTop;
+            if (!Touches(worker.Pos, null, top)) continue;
+            hits.Add(worker);
+            if (weapon?.IsBucket == true) world.Play("bucket_hit", worker.Pos);
+            world.HurtWorker(worker, Damage(swing, friendlyRolls));
+        }
+    }
+
+    private static float Damage(Swing swing, Random random) => swing.Damage + ((float)random.NextDouble() * 2 - 1) * swing.Spread;
 }

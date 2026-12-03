@@ -779,11 +779,14 @@ public partial class WorldView : Node3D {
         firstPerson ? trunk : trunk with { Top = Math.Min(trunk.Top, StumpHeight) };
 
     private static readonly Hit[] PersonHit = { new(.38f, 0, 1.75f) };
-    public Worker? PickWorker(Vector2 screen, float thingDistance = float.MaxValue) {
+    public Worker? PickWorker(Vector2 screen, float thingDistance = float.MaxValue) =>
+        PickWorker(screen, thingDistance, out _);
+
+    internal Worker? PickWorker(Vector2 screen, float thingDistance, out float nearest) {
         SyncCamera();
         var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
         // Overhead clicks prefer workers. From eye level the object in front takes the click.
-        Worker? best = null; float nearest = FirstPerson ? thingDistance : float.MaxValue;
+        Worker? best = null; nearest = FirstPerson ? thingDistance : float.MaxValue;
         foreach (var w in World.Workers) {
             if (!World.Sees(w)) continue;
             var feet = WorkerFeet(w);
@@ -792,6 +795,68 @@ public partial class WorldView : Node3D {
             }
         }
         return best;
+    }
+
+    /// <summary>The visible combat target in front of anything else the click would pick.</summary>
+    internal TargetedActor? PickTargetedActor(Vector2 screen, float nearest) {
+        SyncCamera();
+        var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
+        TargetedActor? target = null;
+        foreach (var other in World.Players) {
+            if (!Targetable(other) || RigOf(other.Id) is not ActorRig rig || !rig.Root.IsVisibleInTree()) continue;
+            var feet = rig.Root.GlobalPosition;
+            if (!RayHits(origin - Vector3.Up * feet.Y, direction, new Vector2(feet.X, feet.Z), PersonHit, out float at) ||
+                at >= nearest) continue;
+            nearest = at; target = new TargetedActor.OtherPlayer(other);
+        }
+        if (World.Caves.Underground) {
+            if (World.CaveDens.Hunt is { WolfOut: true, Health: > 0 } hunt && denView.ShownWolf is WolfModel model &&
+                RayWolf(origin, direction, model, out float at) && at < nearest) target = new TargetedActor.DenWolf(hunt.Den);
+        } else {
+            foreach (var wolf in World.Wolves) {
+                if (!Targetable(wolf) || ModelOf(wolf) is not WolfModel model ||
+                    !RayWolf(origin, direction, model, out float at) || at >= nearest) continue;
+                nearest = at; target = new TargetedActor.SurfaceWolf(wolf);
+            }
+        }
+        return target;
+    }
+
+    /// <summary>Where the selected actor stands, or nothing when that actor is gone or out of sight.</summary>
+    internal Vector2? TargetPosition(TargetedActor actor) => actor switch {
+        TargetedActor.OtherPlayer(var other) when World.PlayerById(other.Id) == other && Targetable(other) => other.Pos,
+        TargetedActor.SurfaceWolf(var wolf) when Targetable(wolf) && World.Wolves.Contains(wolf) => wolf.Pos,
+        TargetedActor.DenWolf(var den) when World.Caves.Underground &&
+            World.CaveDens.Hunt is { WolfOut: true, Health: > 0 } hunt && hunt.Den == den => hunt.Wolf,
+        _ => null
+    };
+
+    private bool Targetable(PlayerState other) =>
+        other != World.Me && other.Health > 0 && other.RespawnIn <= 0 && other.Sheltered == 0 &&
+        other.CaveFloor.HasValue == World.Caves.Underground && other.Pos.DistanceTo(World.Player) <= World.Data.SightRadius;
+
+    private bool Targetable(Wolf wolf) => wolf.Health > 0 && World.Sees(wolf.Pos);
+
+    /// <summary>Picks the wolf's body as drawn, including raised or stretched poses.</summary>
+    private static bool RayWolf(Vector3 origin, Vector3 direction, WolfModel wolf, out float nearest) {
+        nearest = float.MaxValue;
+        if (!wolf.Root.IsVisibleInTree()) return false;
+        var into = wolf.Root.GlobalTransform.AffineInverse();
+        origin = into * origin; direction = into.Basis * direction;
+        float length = direction.LengthSquared();
+        Span<(Vector3 At, float Radius)> volumes = stackalloc (Vector3, float)[WolfModel.VolumeCount];
+        wolf.Volumes(volumes);
+        foreach (var (at, radius) in volumes) {
+            const float clearance = .05f;
+            var from = origin - at;
+            float along = from.Dot(direction);
+            float spread = radius + clearance;
+            float disc = along * along - length * (from.LengthSquared() - spread * spread);
+            if (disc < 0) continue;
+            float distance = (-along - MathF.Sqrt(disc)) / length;
+            if (distance >= 0 && distance < nearest) nearest = distance;
+        }
+        return nearest < float.MaxValue;
     }
 
     private Vector3 WorkerFeet(Worker worker) =>
@@ -991,10 +1056,15 @@ public partial class WorldView : Node3D {
             if (ActorAnimation.SwingsOnTheMove(pulseAction)) pulseRemaining = 0;
         }
         action = WorkPose(action, subject);
-        player.Update(at, action, target, dt, door?.Backing ?? false,
+        bool locomotion = action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake;
+        bool targeted = false;
+        if (door == null && locomotion && World.Me.TargetedYaw is float yaw) {
+            target = at + Vector2.FromAngle(yaw);
+            targeted = true;
+        }
+        player.Update(at, action, target, dt, door?.Backing ?? targeted,
             ActorAnimation.SwingsOnTheMove(action) ? target : null);
-        if (FirstPerson && door == null &&
-            action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake) {
+        if (FirstPerson && door == null && locomotion && !targeted) {
             // In first person the body faces the view, including while walking sideways or backward.
             player.Yaw = ActorAnimation.Yaw(FirstPersonForward, player.Yaw);
             player.Turning.Hold(player.Yaw);
@@ -1211,10 +1281,12 @@ public partial class WorldView : Node3D {
                 if (ActorAnimation.SwingsOnTheMove(other.Pulse)) other.PulseRemaining = 0;
             }
             action = WorkPose(action, subject);
-            bool steered = p.CaveFloor != null && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run;
+            bool steered = door == null && (p.CaveFloor != null || p.TargetedYaw != null) &&
+                action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake;
             if (steered) {
-                if (action is ActorAction.Jog or ActorAction.Run && Caves.StanceOf(p) != CaveStance.Standing) action = ActorAction.Walk;
-                facing = p.Pos + Vector2.FromAngle(p.CaveYaw);
+                if (p.CaveFloor != null && action is ActorAction.Jog or ActorAction.Run && Caves.StanceOf(p) != CaveStance.Standing)
+                    action = ActorAction.Walk;
+                facing = p.Pos + Vector2.FromAngle(p.TargetedYaw ?? p.CaveYaw);
             }
             state.Update(at, action, facing, dt, door?.Backing ?? steered,
                 ActorAnimation.SwingsOnTheMove(action) ? facing : null);
@@ -1271,7 +1343,7 @@ public partial class WorldView : Node3D {
         if (!walking || worldReplaced) state.Surface = default;
         if (!sleeping) {
             var standing = downed > 0 ? state.Pose : StandingPose(rig, state, walking ? World : null, dt,
-                keepFacing: FirstPerson && state == player, underground: who.CaveFloor.HasValue,
+                keepFacing: who.TargetedYaw != null || FirstPerson && state == player, underground: who.CaveFloor.HasValue,
                 motion: who == World.Me ? who.SurfaceCrossing : null, report: World.ReportedCrossings.GetValueOrDefault(who.Id));
             var pose = tugs.PulledArms(standing, who, ref pull, dt);
             bool torch = who.Torch > 0 && !who.TorchStowed && who.RespawnIn <= 0 && (who.TorchLit || who.TorchKindling > 0 || equipped == null);

@@ -43,6 +43,8 @@ public sealed class PlayerState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float? CaveFloor { get; set; }
     /// <summary>The way the player faces underground, in radians on the ground.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float CaveYaw { get; set; }
+    /// <summary>The direction the player faces in targeted mode, in radians, or null while not targeting.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float? TargetedYaw { get; set; }
     /// <summary>Times a lit torch has burned the player in a crawl.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int CaveBurns { get; set; }
     internal CaveTorchHeat CaveHeat;
@@ -163,7 +165,8 @@ public sealed class PlayerState {
     /// <summary>The next axe swing is the sideways sweep: it takes turns with the overhead chop.</summary>
     internal bool SweepNext;
     internal readonly List<float> TorchSwings = new();
-    internal readonly List<Wolf> SwingHits = new(16);
+    /// <summary>The wolves, workers and players already touched by the working end of this swing.</summary>
+    internal readonly List<object> SwingHits = new(16);
     /// <summary>Server: the inventory and slot the held stack lies in; the slot keeps its identity when a swap or a sort moves it.</summary>
     internal Inventory? HeldBox;
     internal Inventory.Slot? HeldSlot;
