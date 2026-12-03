@@ -61,17 +61,17 @@ internal sealed class CaveGait {
             pose = ChopChopMeow.Pose.Lerp(pose, guard, bent);
             WeaponTilt = Basis.Identity.Slerp(tilt, bent);
         }
-        bool swinging = ActorAnimation.SwingsOnTheMove(actor.Action);
-        bool recovering = actor.Blend < 1 && ActorAnimation.SwingsOnTheMove(actor.From);
-        if (!swinging && !recovering) return pose;
+        bool working = KeepsGait(actor.Action);
+        bool recovering = actor.Blend < 1 && KeepsGait(actor.From);
+        if (!working && !recovering) return pose;
 
-        // Keep the gait's hips and boots. The shoulders still wind up and the arms carry the weapon through.
-        var action = swinging ? actor.Action : actor.From;
-        float time = swinging ? actor.Time : actor.FromTime;
+        // Keep the gait's hips and boots while the shoulders and arms strike.
+        var action = working ? actor.Action : actor.From;
+        float time = working ? actor.Time : actor.FromTime;
         var upper = ActorAnimation.PoseAt(action, time, actor.Moving);
-        var swing = pose with {
-            Twist = upper.Twist * .75f,
-            Sway = upper.Sway,
+        var work = pose with {
+            Twist = action == ActorAction.Kindle ? pose.Twist + upper.Twist : upper.Twist * .75f,
+            Sway = action == ActorAction.Kindle ? pose.Sway : upper.Sway,
             Grip = upper.Grip,
             RaiseL = upper.RaiseL,
             OutL = upper.OutL,
@@ -83,18 +83,20 @@ internal sealed class CaveGait {
             ArmRollR = upper.ArmRollR,
         };
         if (WeaponSwing.Of(action) is WeaponSwing weapon) {
-            swing = weapon.BentSwing(swing, time, out var tilt);
+            work = weapon.BentSwing(work, time, out var tilt);
             WeaponTilt = Basis.Identity.Slerp(tilt, bent);
-        } else if (action is not (ActorAction.Attack or ActorAction.TorchSwing)) {
+        } else if (action is not (ActorAction.Attack or ActorAction.TorchSwing or ActorAction.Kindle)) {
             // The long handle runs along the forearm. Shorten the overhead arc so the head stays near waist height.
-            float reach = Math.Clamp(upper.RaiseR + upper.ElbowR - swing.Lean, 86, 108);
-            swing = swing with { RaiseR = swing.Lean + reach - upper.ElbowR };
-            if (action != ActorAction.NetSwing) swing = ActorAnimation.TwoHanded(swing);
-            if (swinging) RightGrip = ArmReach.RightGrip(standing).Slerp(ArmReach.RightGrip(swing), bent);
+            float reach = Math.Clamp(upper.RaiseR + upper.ElbowR - work.Lean, 86, 108);
+            work = work with { RaiseR = work.Lean + reach - upper.ElbowR };
+            if (action != ActorAction.NetSwing) work = ActorAnimation.TwoHanded(work);
+            if (working) RightGrip = ArmReach.RightGrip(standing).Slerp(ArmReach.RightGrip(work), bent);
         }
-        float weight = Mathf.Lerp(recovering ? 1 : 0, swinging ? 1 : 0, Mathf.SmoothStep(0, 1, actor.Blend));
-        return ChopChopMeow.Pose.Lerp(pose, swing, bent * weight);
+        float weight = Mathf.Lerp(recovering ? 1 : 0, working ? 1 : 0, Mathf.SmoothStep(0, 1, actor.Blend));
+        return ChopChopMeow.Pose.Lerp(pose, work, bent * weight);
     }
+
+    private static bool KeepsGait(ActorAction action) => action == ActorAction.Kindle || ActorAnimation.SwingsOnTheMove(action);
 
     /// <summary>
     /// What the pose alone cannot place: a torch held under the face in a crawl or thrust at a wolf,

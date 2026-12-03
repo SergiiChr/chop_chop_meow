@@ -913,13 +913,15 @@ public partial class WorldView : Node3D {
         Vector2 target = GatherFacing(subject, World.Player);
         // Under a low ceiling nobody jogs.
         if (World.Caves.Low && action is ActorAction.Jog or ActorAction.Run) action = ActorAction.Walk;
-        if (pulseRemaining > 0 && (!moving || ActorAnimation.SwingsOnTheMove(pulseAction))) {
+        if (ShowsKindling(World.Me, moving)) {
+            action = ActorAction.Kindle; target = World.Player; subject = null;
+        } else if (pulseRemaining > 0 && (!moving || ActorAnimation.SwingsOnTheMove(pulseAction))) {
             action = pulseAction; target = pulseTarget;
             subject = ActorAnimation.SwingsOnTheMove(action) ? null : ThingAt(target);
         }
         Thing? worked = action == ActorAction.Idle ? StationToHammer(World.Me) : null;
         if (worked != null) { action = ActorAnimation.StationAction(worked, World.Data); target = worked.Pos; subject = worked; }
-        if (World.Me.Braking && moving && !ActorAnimation.SwingsOnTheMove(action)) action = ActorAction.Brake;
+        if (World.Me.Braking && moving && action != ActorAction.Kindle && !ActorAnimation.SwingsOnTheMove(action)) action = ActorAction.Brake;
         if (blowing.TryGetValue(World.Me.Id, out var glass)) {
             action = ActorAction.Glassblow; target = glass.Pos; subject = glass;
         }
@@ -945,7 +947,7 @@ public partial class WorldView : Node3D {
         player.Update(at, action, target, dt, door?.Backing ?? false,
             ActorAnimation.SwingsOnTheMove(action) ? target : null);
         if (FirstPerson && door == null &&
-            action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake) {
+            action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Kindle) {
             // In first person the body faces the view, including while walking sideways or backward.
             player.Yaw = ActorAnimation.Yaw(FirstPersonForward, player.Yaw);
             player.Turning.Hold(player.Yaw);
@@ -1093,6 +1095,10 @@ public partial class WorldView : Node3D {
     /// <summary>How high a flame leaps at <paramref name="phase"/>, from 0 to 1 and back twice a turn, smoothly at both ends.</summary>
     private static float Rising(float phase) => MathF.Sin(phase) * MathF.Sin(phase);
 
+    /// <summary>Shows the strikes while the torch is being lit, including while walking bent over.</summary>
+    private static bool ShowsKindling(PlayerState who, bool moving) =>
+        who.TorchKindling > 0 && !who.Sprinting && (!moving || Caves.StanceOf(who) == CaveStance.Bent);
+
     /// <summary>The flame of a torch in hand, fanned by a swing, and the sparks of each strike while it is being lit.</summary>
     private void Torch(ActorRig rig, ActorState state, bool lit, float flare, Vector2? at) {
         rig.LightTorch(lit && (!state.Surface.Crossing || rig.TorchShown), Elapsed, flare, night);
@@ -1126,13 +1132,15 @@ public partial class WorldView : Node3D {
             var action = ActorAnimation.PlayerAction(target?.Kind, gathering, moving, p.Backpack, p.Sprinting, p.Making != "" || p.Crafting.Count > 0, Fitting(target));
             var subject = gathering ? target : null;
             var facing = GatherFacing(subject, p.Pos);
-            if (other.PulseRemaining > 0 && (!moving || ActorAnimation.SwingsOnTheMove(other.Pulse))) {
+            if (ShowsKindling(p, moving)) {
+                action = ActorAction.Kindle; facing = p.Pos; subject = null;
+            } else if (other.PulseRemaining > 0 && (!moving || ActorAnimation.SwingsOnTheMove(other.Pulse))) {
                 action = other.Pulse; facing = other.PulseTarget;
                 subject = ActorAnimation.SwingsOnTheMove(action) ? null : ThingAt(facing);
             }
             Thing? worked = action == ActorAction.Idle ? StationToHammer(p) : null;
             if (worked != null) { action = ActorAnimation.StationAction(worked, World.Data); facing = worked.Pos; subject = worked; }
-            if (p.Braking && moving && !ActorAnimation.SwingsOnTheMove(action)) action = ActorAction.Brake;
+            if (p.Braking && moving && action != ActorAction.Kindle && !ActorAnimation.SwingsOnTheMove(action)) action = ActorAction.Brake;
             if (blowing.TryGetValue(p.Id, out var glass)) { action = ActorAction.Glassblow; facing = glass.Pos; subject = glass; }
             if (p.Mauled) {
                 subject = null;
@@ -1153,7 +1161,7 @@ public partial class WorldView : Node3D {
                 if (ActorAnimation.SwingsOnTheMove(other.Pulse)) other.PulseRemaining = 0;
             }
             action = WorkPose(action, subject);
-            bool steered = p.CaveFloor != null && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run;
+            bool steered = p.CaveFloor != null && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Kindle;
             if (steered) {
                 if (action is ActorAction.Jog or ActorAction.Run && Caves.StanceOf(p) != CaveStance.Standing) action = ActorAction.Walk;
                 facing = p.Pos + Vector2.FromAngle(p.CaveYaw);

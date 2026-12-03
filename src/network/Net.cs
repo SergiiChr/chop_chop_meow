@@ -526,7 +526,7 @@ public partial class Net : Node {
     [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void HearReliably(string sound, Vector2 at) => Hear(sound, at);
 
-    /// <summary>Host: lets the guests see a player swing, pump or light a torch.</summary>
+    /// <summary>Host: lets the guests see a player's one-off action, such as a swing or a pump stroke.</summary>
     public void Echo(int player, ActorAction action, Vector2 at) {
         if (Hosting) Rpc(MethodName.See, player, (int)action, at);
     }

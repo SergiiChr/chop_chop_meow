@@ -10,6 +10,40 @@ public static class TorchChecks {
     public static void Run(GameData data) {
         Test(CheckALitTorchMovedOutOfTheBackpackGoesOut, data);
         Test(CheckTorchLightsAndBurnsOut, data);
+        Test(CheckSprintingCancelsLightingATorch, data);
+        Test(CheckATorchCannotStartLightingDuringASprint, data);
+    }
+
+    private static void CheckSprintingCancelsLightingATorch(GameData data) {
+        var world = EmptyWorld(data);
+        Give(world, World.TorchItem);
+        world.UseTorch(Vector2.Zero);
+        SafeTick(world, 1);
+        Require(world.TorchKindling > 0 && !world.TorchLit, "the torch should still be lighting before the sprint");
+
+        var from = world.Player;
+        world.Me.Sprinting = true;
+        world.MovePlayer(Vector2.Right * (world.PlayerSpeed * .1f), .1f);
+        SafeTick(world, .1f);
+        Require(world.Player.DistanceTo(from) > .1f && world.TorchKindling == 0, "starting to sprint should stop lighting the torch");
+        world.Me.Sprinting = false;
+        SafeTick(world, 2);
+        Require(!world.TorchLit && world.Backpack[World.TorchItem] == 1, "slowing down must not light the canceled torch or use it up");
+
+        world.UseTorch(Vector2.Zero);
+        SafeTick(world, 1.9f);
+        Require(world.TorchKindling > 0 && !world.TorchLit, "lighting the torch again should take the whole two seconds");
+        SafeTick(world, .2f);
+        Require(world.TorchLit, "the torch should light when retried at a slower pace");
+    }
+
+    private static void CheckATorchCannotStartLightingDuringASprint(GameData data) {
+        var world = EmptyWorld(data);
+        Give(world, World.TorchItem);
+        world.Me.Sprinting = true;
+        world.MovePlayer(Vector2.Right * (world.PlayerSpeed * .1f), .1f);
+        world.UseTorch(Vector2.Zero);
+        Require(world.TorchKindling == 0 && !world.TorchLit, "using an unlit torch while sprinting should not start lighting it");
     }
 
     private static void CheckALitTorchMovedOutOfTheBackpackGoesOut(GameData data) {
