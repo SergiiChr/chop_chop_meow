@@ -145,6 +145,7 @@ public sealed partial class World {
             case Verb.PlaceCrate: Preferring(S.Backpack, c.Count, () => PlaceCrate(c.Item, c.At, c.Rotation)); break;
             case Verb.ToggleLanternInHand: Lanterns.ToggleInHand(c.Target); break;
             case Verb.PlaceLantern: Preferring(S.Backpack, c.Count, () => Lanterns.Place(c.Item, c.At, c.Rotation)); break;
+            case Verb.PlaceCharge: Preferring(S.Backpack, c.Count, () => Explosives.Place(c.Item, c.At)); break;
             case Verb.RefillLantern: if (c.Target == 0 || t != null) Preferring(S.Backpack, (int)c.At.X, () => Lanterns.Refill(c.Other, t, c.Count)); break;
             case Verb.PlaceBarrel: Preferring(S.Backpack, c.Count, () => PlaceBarrel(c.Item, c.At, c.Rotation)); break;
             case Verb.MoveInBarrel:
@@ -221,6 +222,8 @@ public sealed partial class World {
             case Verb.SetPacking: SetPacking(t, c.Item); break;
             case Verb.Buy: Buy(t, c.Item, Math.Min(c.Count, 5)); break;
             case Verb.PickUpLantern: Lanterns.PickUp(t); break;
+            case Verb.PickUpCharge: Explosives.PickUp(t); break;
+            case Verb.LightFuse: Explosives.Light(t); break;
             case Verb.PickUpBarrel: PickUpBarrel(t); break;
             case Verb.PickUpCrate: PickUpCrate(t); break;
             case Verb.Dismantle: Construction.Dismantle(t); break;
@@ -391,7 +394,6 @@ public sealed partial class World {
     public void MoveTo(Vector2 p) {
         if (Occupied || S.Sheltered != 0 || p == Player) return;
         playerBusy = true; Player = p;
-        EagleEncounter.StopAtBoundary(this);
     }
 
     /// <summary>
@@ -411,7 +413,7 @@ public sealed partial class World {
         if (p.CaveFloor == null && p.Sheltered == 0 && p.BoatId == 0 && !CanStand(p.Pos)) p.Pos = Terrain.Spawn;
         Forget(p);
         p.SleepingAt = 0;
-        p.Mauled = false; p.GatherTarget = 0; p.Selected = ""; p.Sprinting = p.Braking = false; p.TorchKindling = 0;
+        p.Mauled = false; p.GatherTarget = 0; p.Selected = ""; p.Sprinting = p.Braking = false; p.TorchKindling = 0; p.FuseKindling = 0;
         GroundHoles.Clear(p);
         S.Players.Add(p);
         // A packed crate's own name is no item, so it leaves no mark.

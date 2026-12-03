@@ -14,7 +14,7 @@ public enum MapState { Undiscovered, NotMade, Made }
 /// </summary>
 public sealed class MapDiscovery {
     private readonly World world;
-    /// <summary>The chains of every building and of everything made by hand, which show from a new game.</summary>
+    /// <summary>The chains of every building and of everything made by hand that is not hidden, which show from a new game.</summary>
     private readonly HashSet<string> alwaysShown = new();
     /// <summary>For each entry, the items whose chain holds it, so it shows once any of them shows.</summary>
     private readonly Dictionary<string, List<string>> shownWith = new();
@@ -28,7 +28,7 @@ public sealed class MapDiscovery {
         this.world = world;
         var data = world.Data;
         foreach (var kind in data.Buildings.Keys) AddChain(kind.Id(), alwaysShown);
-        foreach (var recipe in data.Recipes.Values) if (recipe.Station == null || recipe.Hand) AddChain(recipe.Output, alwaysShown);
+        foreach (var recipe in data.Recipes.Values) if ((recipe.Station == null || recipe.Hand) && !recipe.Hidden) AddChain(recipe.Output, alwaysShown);
         foreach (string item in data.Items.Keys.Where(item => data.MapEntryOf(item) == item)) {
             var chain = new HashSet<string>();
             AddChain(item, chain);
@@ -63,10 +63,16 @@ public sealed class MapDiscovery {
     /// <summary>
     /// Whether the player sees an item: a built station makes it, they hold it, the settlement has seen where it is
     /// gathered, or a goal in the Goal Log names it.
+    /// A hidden recipe's product shows only once held, or once what it is made from has been made or shows.
     /// </summary>
     private bool Shown(string item) {
-        if (world.Data.RecipeOf(item)?.Station is ThingKind station && world.Reached(station.Id())) return true;
+        var recipe = world.Data.RecipeOf(item);
         foreach (string held in world.Me.Backpack.Items.Keys) if (world.Data.MapEntryOf(held) == item) return true;
+        if (recipe is { Hidden: true }) {
+            foreach (string input in recipe.Inputs.Keys) return Made(input) || Shown(world.Data.MapEntryOf(input));
+            return false;
+        }
+        if (recipe?.Station is ThingKind station && world.Reached(station.Id())) return true;
         if (seen.Contains(item)) return true;
         if (namedBy.TryGetValue(item, out var goals))
             foreach (var goal in goals) if (world.Goals.Status(goal) != GoalStatus.Hidden) return true;
@@ -85,6 +91,8 @@ public sealed class MapDiscovery {
         for (int tile = 0; !sandSeen && tile < world.S.Explored.Length; tile++)
             sandSeen = world.S.Explored[tile] != 0 && Beach.IsSand(Beach.Position(tile));
         if (sandSeen) seen.Add(Beach.Sand);
+        // The caves keep no memory of what was seen in them, so the world notes the first saltpeter a player sees.
+        if (world.Reached(Saltpeter.Seen)) seen.Add(Saltpeter.Item);
     }
 
     private void AddSeen(ThingKind kind) {

@@ -71,10 +71,16 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (popup) world.S.Milestones.Add("bench");
     }
 
-    /// <summary>Builds the scene; --zoom then overrides its camera zoom, for looking closely at a model.</summary>
+    /// <summary>
+    /// Builds the scene; --zoom then overrides its camera zoom, for looking closely at a model.
+    /// <c>--den-down</c> with a den's number has a blast already have brought that den down.
+    /// </summary>
     private void Stage() {
+        if (Launch.Value("--den-down") is string down) world.S.DensDestroyed |= 1 << int.Parse(down) - 1;
         if (Launch.Has("--cave-blockage")) { CaveBlockageReview(); return; }
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
+        if (Launch.Value("--blast") is string blast) { BlastReview(blast); return; }
+        if (Launch.Value("--world-map") is string half) { WorldMap(half); return; }
         if (Launch.Has("--brickwork")) { BrickworkReview(); return; }
         if (Launch.Value("--pier") is string pier) { PierReview(pier); return; }
         if (Launch.Has("--surface-crossing")) { SurfaceCrossingScene(); return; }
@@ -124,6 +130,109 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Has("--hide-ui")) ui.Visible = false;
     }
 
+    /// <summary>
+    /// A charge with a burning fuse at a camp, by a campfire with a worker on every seat, at the pass's next standing
+    /// rock, or at the mouth of the den <c>--den</c> numbers, for looking at the blast.
+    /// <c>--fuse</c> sets the seconds left, <c>--strike</c> has the player light it with flint and steel, <c>--panel</c>
+    /// opens the charge's panel, <c>--blast-near</c> stands the player in reach, <c>--pass-cleared</c> brings
+    /// down the first rocks beforehand and <c>--pass-from badlands</c> approaches from the far side.
+    /// </summary>
+    private void BlastReview(string scene) {
+        world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .31f);
+        Vector2 at, stand;
+        if (scene == "pass") {
+            int cleared = (int)Launch.Number("--pass-cleared", 0);
+            bool fromBadlands = Launch.Value("--pass-from") == "badlands";
+            for (int section = 0; section < cleared; section++) world.S.PassCleared |= 1 << (fromBadlands ? MountainPass.Sections - 1 - section : section);
+            int next = fromBadlands ? MountainPass.Sections - 1 - cleared : cleared;
+            var span = MountainPass.Span(Math.Clamp(next, 0, MountainPass.Sections - 1));
+            float y = fromBadlands ? span.Badlands - .6f : span.Valley + .6f, back = fromBadlands ? -1 : 1;
+            at = new Vector2(PassTerrain.Centre(y), y);
+            float away = y + back * (Launch.Has("--blast-near") ? 2.5f : 6.5f);
+            stand = new Vector2(PassTerrain.Centre(away), away);
+            // The camera looks at the rock rather than the player, so what the blast leaves of it shows.
+            float middle = (span.Valley + span.Badlands) / 2;
+            view.CameraOn = new Vector2(PassTerrain.Centre(middle), middle);
+        } else if (scene == "den") {
+            var den = WolfPatrols.Dens[(int)Launch.Number("--den", 1) - 1];
+            at = den.Door;
+            world.S.Things.RemoveAll(thing => thing.Pos.DistanceTo(den.Door) < 7);
+            stand = den.Door + den.Face * (Launch.Has("--blast-near") ? 2.5f : 8);
+            view.CameraOn = den.Mouth;
+        } else if (scene == "campfire") {
+            // Every seat round a campfire taken by a worker on a break, and wolves closing in once it is dusk.
+            var fire = world.Add(ThingKind.Campfire, Terrain.Spawn + new Vector2(1, -3));
+            world.S.Things.RemoveAll(thing => thing != fire && thing.Pos.DistanceTo(fire.Pos) < 12);
+            world.ClearGround(fire);
+            var post = world.Add(ThingKind.Signpost, fire.Pos + Vector2.Left * 7);
+            world.S.Backpack.Add(Inventory.Coins, 2000);
+            world.Player = post.Pos + Vector2.One;
+            for (int seat = 0; seat < BreakSeats.FireSeats; seat++)
+                if (world.Hire(post, world.Data.HireOffers[1]) is Worker worker)
+                    worker.Pos = fire.Pos + Vector2.FromAngle(seat * Mathf.Tau / BreakSeats.FireSeats) * BreakSeats.FireRadius;
+            stand = fire.Pos + (Launch.Has("--blast-near") ? new Vector2(2.5f, 2) : new Vector2(7, 5));
+            world.Player = stand;
+            for (int frame = 0; frame < 600 && world.CampfireMusic.SongAt(fire.Id).Track == 0; frame++) world.Tick(1f / 60);
+            if (world.Dusk)
+                foreach (var from in (ReadOnlySpan<Vector2>)[new(-3.2f, 1.5f), new(.5f, -3.6f), new(3.4f, -1.2f)])
+                    world.S.Wolves.Add(new Wolf { Pos = fire.Pos + from });
+            at = fire.Pos + new Vector2(.9f, .9f);
+            view.CameraOn = fire.Pos;
+        } else {
+            at = Terrain.Spawn + new Vector2(9, 2);
+            world.S.Things.RemoveAll(thing => thing.Pos.DistanceTo(at) < 12);
+            world.Add(ThingKind.Chest, at + new Vector2(-3, -1)).Inventory.Add("planks", 12);
+            world.Add(ThingKind.Bench, at + new Vector2(2, -3));
+            world.Add(ThingKind.Crate, at + new Vector2(-1, 3));
+            world.Add(ThingKind.Tree, at + new Vector2(3, 2), World.TreeWood);
+            world.Add(ThingKind.Tree, at + new Vector2(-4, 2), World.TreeWood);
+            world.Add(ThingKind.Stone, at + new Vector2(0, -4), World.StonePile);
+            world.Add(ThingKind.Berries, at + new Vector2(4, -1), World.BushBerries);
+            world.S.Workers.Add(new Worker { Id = world.S.NextId++, Name = "Worker", Pos = at + new Vector2(-2, 1) });
+            if (world.Dusk) world.S.Wolves.Add(new Wolf { Pos = at + new Vector2(1.5f, 2.5f) });
+            stand = at + (Launch.Has("--blast-near") ? new Vector2(2.5f, 2) : new Vector2(7, 5));
+            view.CameraOn = at;
+        }
+        world.Player = stand;
+        var charge = world.Add(ThingKind.ExplosiveCharge, at);
+        charge.Fuse = Launch.Number("--fuse", 3);
+        if (Launch.Has("--strike")) {
+            // The player squats right by an unlit charge and strikes flint and steel at its fuse a second in.
+            charge.Fuse = 0;
+            world.Player = at + new Vector2(-.7f, .7f);
+            view.GetTree().CreateTimer(1).Timeout += () => world.Explosives.Light(charge);
+        }
+        view.Zoom = Launch.Number("--zoom", view.Zoom);
+        view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
+        if (Launch.Value("--camera-pitch") is string pitch) view.CameraPitch = float.Parse(pitch);
+        if (Launch.Has("--hide-ui")) ui.Visible = false;
+        if (Launch.Has("--panel")) panel.Select(charge); else panel.Close();
+        world.Look();
+    }
+
+    /// <summary>
+    /// Half of the whole world from straight above, the "valley" or the "badlands", each drawn on its own ground at the
+    /// same scale and under the same line across, so the two pictures join where the view changes on the pass.
+    /// <c>--pass-cleared</c> brings down the pass's first rocks beforehand.
+    /// </summary>
+    private void WorldMap(string half) {
+        const float span = 400;
+        world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .31f);
+        world.S.PassCleared = (1 << (int)Launch.Number("--pass-cleared", 0)) - 1;
+        bool badlands = half == "badlands";
+        world.Player = badlands ? BadlandsTerrain.Point(0, span / 2) : Terrain.Spawn;
+        view.EnvironmentReview = true;
+        view.EnvironmentCenter = new Vector2(BadlandsTerrain.Mouth.X, badlands ? BadlandsTerrain.Mouth.Y - span * .4f : BadlandsTerrain.Mouth.Y + span * .4f);
+        view.EnvironmentCameraDistance = 370;
+        view.CameraTurn = -45;
+        view.CameraPitch = 89.9f;
+        view.Zoom = WorldView.OverheadSize / span;
+        kit.HoldWhile(() => true);
+        ui.Visible = false;
+        panel.Close();
+        world.Look();
+    }
+
     /// <summary>Starts outside the cleared far cave mouth for reviewing the steppe from a normal walking camera.</summary>
     private void BadlandsEntrance() {
         world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .31f);
@@ -135,17 +244,34 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         view.Zoom = Launch.Number("--zoom", view.Zoom);
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         if (Launch.Value("--camera-pitch") is string pitch) view.CameraPitch = float.Parse(pitch);
+        if (Launch.Has("--badlands-overview")) {
+            // The whole region from high above, with the interface out of the picture.
+            view.EnvironmentReview = true;
+            view.EnvironmentCameraDistance = 370;
+            kit.HoldWhile(() => true);
+            ui.Visible = false;
+        }
+        if (Launch.Has("--hide-ui")) ui.Visible = false;
         panel.Close();
         world.Look();
-        if (Launch.Has("--eagle-encounter")) {
-            var cabinAt = Terrain.Spawn + new Vector2(-3, -2);
-            world.S.Things.RemoveAll(thing => thing.Pos.DistanceTo(cabinAt) < 3);
-            world.Add(ThingKind.Hut, cabinAt);
-            view.AddChild(new EagleWalk { World = world });
-        }
     }
 
     /// <summary>Puts the player by X1 or at a named spot in the caves, with a lit torch unless <c>--unlit</c> is given, or with a full lantern in hand for <c>--cave-lantern</c>.</summary>
+    /// <summary>A step from one of the cave's saltpeter deposits, largest first, looking at it.</summary>
+    private (Vector3 At, Vector3 Toward) BySaltpeter(int number) {
+        var deposit = world.ThingsOf(ThingKind.Saltpeter).OrderByDescending(thing => thing.Remaining).ElementAt(number);
+        float floor = deposit.CaveFloor!.Value;
+        var lies = new Vector3(deposit.Pos.X, floor, deposit.Pos.Y);
+        // Out from the wall and a little along it, so the vein shows against the rock.
+        var into = Vector2.FromAngle(deposit.Rotation);
+        foreach (float along in (ReadOnlySpan<float>)[.6f, -.6f, 0])
+            for (float off = 1.2f; off >= Saltpeter.StandOff; off -= .25f) {
+                var at = deposit.Pos - into * off + into.Orthogonal() * along;
+                if (ValleyCaves.Map.Stand(at, floor, out var spot)) return (new Vector3(at.X, spot.Floor, at.Y), lies);
+            }
+        return (lies, lies + Vector3.Right);
+    }
+
     private void CavePlay(string start) {
         world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .31f);
         if (Launch.Has("--cave-lantern")) {
@@ -169,7 +295,9 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 "far" => Before(ValleyCaves.FarSide, ValleyCaves.FarSideBack),
                 "dead1" => Before(ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0]),
                 "dead2" => Before(ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1]),
+                ['s', 'a', 'l', 't', .. var deposit] => BySaltpeter(deposit.Length > 0 ? int.Parse(deposit) : 0),
                 ['d', 'e', 'n', var den] => BeforeDen(den - '1'),
+                ['c', 'r', 'a', 'w', 'l', var den] => InCrawl(den - '1'),
                 ['t', .. var passage] => Along(passage),
                 _ => (ValleyCaves.Map.Places[int.Parse(start)], ValleyCaves.Map.Places[int.Parse(start)] + Vector3.Right),
             };
@@ -202,6 +330,12 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
 
     /// <summary>A spot a few steps back along the passage from one of its ends, and that end to look at.</summary>
     private static (Vector3 At, Vector3 Toward) Before(Vector3 end, Vector2 back) => (end + new Vector3(back.X, 0, back.Y) * 2.6f, end);
+
+    /// <summary>A spot in a den's crawl, two and a half metres before the den, and the crawl's end to look at.</summary>
+    private static (Vector3 At, Vector3 Toward) InCrawl(int den) {
+        var crawl = ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[den]];
+        return (crawl.At(crawl.Length - 2.5f), crawl.At(crawl.Length));
+    }
 
     /// <summary>A spot in the low passage that leads up to a den's crawl, three metres before the crawl, and the crawl to look into.</summary>
     private static (Vector3 At, Vector3 Toward) BeforeDen(int den) {
@@ -833,12 +967,13 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         }
         if (Launch.Has("--goods")) {
             // A pile of every good, eight to a row and --goods-share full (six tenths unless given), then a compost pile.
-            // --goods-pile N looks at the Nth pile, counting from 0.
+            // --goods-pile N looks at the Nth pile, counting from 0, and --goods-item looks at the pile of the item it names.
             const int perRow = 8;
             var at = Terrain.Spawn + new Vector2(-3, 9);
             string[] goods = world.Data.Items.Keys.Where(item => item != Inventory.Coins
                 && ChopChopMeow.Item.KindOf(item) == item).ToArray();
-            float share = Launch.Number("--goods-share", .6f); int look = (int)Launch.Number("--goods-pile", 0);
+            float share = Launch.Number("--goods-share", .6f);
+            int look = Launch.Value("--goods-item") is string named ? Math.Max(0, Array.IndexOf(goods, named)) : (int)Launch.Number("--goods-pile", 0);
             Vector2 Spot(int pile) => at + new Vector2(pile % perRow * 3.2f, pile / perRow * 3.2f);
             world.S.Things.RemoveAll(t => t.Pos.X > at.X - 4 && t.Pos.X < at.X + perRow * 3.2f + 4 && t.Pos.Y > at.Y - 4 && t.Pos.Y < at.Y + (goods.Length / perRow + 1) * 3.2f + 4);
             world.S.Workers.Clear(); world.S.Orders.Clear();

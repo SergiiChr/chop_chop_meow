@@ -61,7 +61,7 @@ public sealed class CaveDens(World world) {
         var person = world.S.Actor;
         if (person.CaveHunt is not { } hunt) {
             for (int den = 0; den < WolfPatrols.Dens.Length && person.CaveHunt == null; den++)
-                if (FromDen(den, spot) <= GrowlDistance)
+                if (!world.WolfPatrols.Destroyed(den) && FromDen(den, spot) <= GrowlDistance)
                     person.CaveHunt = new CaveHunt { Den = den, Health = world.Data.WolfHealth, Wolf = OnCrawl(den, 0) };
             if (person.CaveHunt is not { } started) return;
             hunt = started;

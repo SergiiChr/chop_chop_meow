@@ -85,6 +85,11 @@ public sealed class RecipeDef {
     public bool Worked { get; set; }
     /// <summary>Also craftable from the backpack through the personal crafting menu.</summary>
     public bool Hand { get; set; }
+    /// <summary>
+    /// Stays off the recipe map until a player holds it or has found what it is made from, whatever makes it:
+    /// the first of <see cref="Inputs"/> has to show first.
+    /// </summary>
+    public bool Hidden { get; set; }
     /// <summary>The fuels a batch can burn, one unit per batch from the station's fuel slot, in the order workers look for them; empty for a recipe that burns none.</summary>
     public List<string> Fuels { get; set; } = new();
     public bool Burns => Fuels.Count > 0;
@@ -537,6 +542,9 @@ public sealed partial class GameData {
             ThingKind.Bush => "Bush",
             ThingKind.Iron => "Iron deposit",
             ThingKind.Tin => "Tin deposit",
+            ThingKind.Saltpeter => "Saltpeter deposit",
+            ThingKind.LooseSaltpeter => "Saltpeter",
+            ThingKind.ExplosiveCharge => "Explosive charge",
             ThingKind.LooseCoal => "Coal",
             ThingKind.LooseStone => "Loose stone",
             ThingKind.Stick => "Stick",

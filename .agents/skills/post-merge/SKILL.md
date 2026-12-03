@@ -90,6 +90,10 @@ For each raise after the slot's version, compare the merge with its first parent
 - The load checks in `World.Deserialize`, `ValidPlayer` and `ValidSettlement`, and the `Valid` methods they call.
   A new rule can refuse an old building that lacks a new part.
   For example, the reinforced furnace gained a one-slot holder for the glassblowing pipe, so older furnaces had none.
+- What a new world is given: `World.NewGame` and the `Furnish` methods it calls.
+  The game lays these only when a world is created, so an older save loads without them and nothing reports it.
+  Add them to the slot, taking them from a new world's save of main's build with new ids from `NextId`.
+  For example, saltpeter deposits were added to the caves, so older saves had none to mine.
 
 Write the conversion as a throwaway Python script in the test worktree's `tmp/saves/`, run it with `python3 -I`, and
 give it one step per change.

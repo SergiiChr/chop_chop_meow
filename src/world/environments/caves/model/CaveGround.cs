@@ -39,6 +39,9 @@ internal sealed class CaveGround(CaveMap map) {
     private CaveRock? RockAt(Vector2 at) =>
         Rock(new Vector2I(Mathf.FloorToInt(at.X / Square), Mathf.FloorToInt(at.Y / Square)));
 
+    /// <summary>Metres of drawn rock at a point, negative in the open, and solid where no passage is near.</summary>
+    public float Depth(Vector3 p) => RockAt(new Vector2(p.X, p.Z))?.At(p) ?? CaveMap.Solid;
+
     /// <summary>The cut rock of one square of ground. Safe to call from any thread.</summary>
     public CaveRock? Rock(Vector2I square) => squares.TryGetValue(square, out var rock) ? rock : squares.GetOrAdd(square, Cut);
 

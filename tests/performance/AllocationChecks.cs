@@ -18,8 +18,8 @@ public static class AllocationChecks {
         Test(CheckHoldingAStackFromAChestAllocatesNothing, data);
         Test(CheckWalkingAGravelPathAllocatesNothing, data);
         Test(CheckWalkingACavePassageAllocatesNothing, data);
+        Test(CheckABurningFuseAllocatesNothing, data);
         Test(CheckADenWolfChasingAPlayerAllocatesNothing, data);
-        Test(EagleEncounterChecks.CheckFlyingAboveTheSteppeAllocatesNothing, data);
         Test(PlumbingAllocationChecks.CheckPumpingIntoTwoBarrelsStaysWithinAllocationBudget, data);
         Test(CheckAWorkingSettlementStaysWithinItsBudget, data);
         Test(GlassJarChecks.CheckAWorkingGlassCrewAllocatesNothing, data);
@@ -91,6 +91,14 @@ public static class AllocationChecks {
         var (paved, walker) = GravelPathSteps.WorkerSentAlongARow(data, pathStart, 36, 40);
         Check("tick: worker walking a gravel path", () => { paved.Tick(1 / 60f); Fed(paved); });
         Require(walker.Pos.X > pathStart.X + 25 && paved.GravelPaths.Covers(walker.Pos), "the worker should have walked the path through the ticks and still be on it");
+    }
+
+    private static void CheckABurningFuseAllocatesNothing(GameData data) {
+        var world = EmptyWorld(data);
+        var charge = ExplosiveSteps.PutDownCharge(world, Terrain.Spawn + new Vector2(12, 0));
+        // The fuse is kept at its full length, so it burns on every tick of the check and never runs out.
+        Check("tick: burning fuse", () => { charge.Fuse = Explosives.FuseSeconds; world.Tick(1 / 60f); Fed(world); });
+        Require(world.Find(charge.Id) == charge && Explosives.IsLit(charge), "the charge should still be burning its fuse after the ticks");
     }
 
     private static void CheckAWorkingSettlementStaysWithinItsBudget(GameData data) {

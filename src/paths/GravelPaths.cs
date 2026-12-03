@@ -59,7 +59,8 @@ public sealed class GravelPaths(World world) {
     /// </summary>
     public string? Block(Vector2I tile) {
         if (world.Construction.TooFar(tile) is string far) return far;
-        if (!World.Open(tile) || Terrain.InLake(tile, Construction.ShoreRoom)) return "Choose dry, open ground.";
+        // The tiles are the valley's: none lie in the Badlands or on the far part of the pass.
+        if (!Terrain.OnMap(tile) || !World.Open(tile) || world.Pass.Blocks(tile) || Terrain.InLake(tile, Construction.ShoreRoom)) return "Choose dry, open ground.";
         if (Laid(tile)) return "Gravel is already laid here.";
         foreach (var t in world.S.Things)
             if (t.IsResource && !t.IsLoose && t.TakesGround && !World.BuiltOver(t.Kind) && t.Kind != ThingKind.Water && Terrain.TileAt(t.Pos) == tile) return "A resource is in the way.";
@@ -99,6 +100,14 @@ public sealed class GravelPaths(World world) {
         world.Play("take_down_building", tile);
         if (!world.Construction.GiveBack(world.Data.Buildings[ThingKind.GravelPath].Cost, tile)) world.Say("The gravel did not fit in your backpack. It is in a box where the path lay.");
         return true;
+    }
+
+    /// <summary>A blast takes a laid tile away with its gravel.</summary>
+    internal void Destroy(Vector2I tile) {
+        if (!Laid(tile)) return;
+        world.S.GravelPaths.Remove(Terrain.TileIndex(tile));
+        laid[Terrain.TileIndex(tile)] = false;
+        revision++;
     }
 
     /// <summary>

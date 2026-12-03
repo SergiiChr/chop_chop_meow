@@ -32,7 +32,7 @@ public static class ProgressionChecks {
         for (bool grew = true; grew;) {
             grew = false;
             if (HasTool("axe")) { grew |= have.Add("wood"); grew |= have.Add("acorn"); }
-            foreach (var ore in new[] { "iron_ore", "coal", "tin_ore" }) if (HasTool("pickaxe")) grew |= have.Add(ore);
+            foreach (var ore in new[] { "iron_ore", "coal", "tin_ore", Saltpeter.Item }) if (HasTool("pickaxe")) grew |= have.Add(ore);
             // Crates of berries sold at a signpost buy what the village sells, the first pickaxe among it.
             if (built.Contains(ThingKind.Signpost) && have.Contains("crate") && have.Contains("berries")) foreach (var item in data.Market.Buys.Keys) grew |= have.Add(item);
             if (HasTool("rake")) grew |= have.Add("leaves");
@@ -92,9 +92,9 @@ public static class ProgressionChecks {
         world.Tick(.01f, true);
         Require(world.Goals.Status(GoalId.Lantern) == GoalStatus.Hidden,
             "the cave lantern goal should stay hidden in surface progression");
-        // Diary finds can need a detour, and the lantern goal only appears after a cave burn.
+        // Diary finds can need a detour, the lantern goal only appears after a cave burn and the expansion goal with the first saltpeter.
         foreach (var goal in Goals.Entries)
-            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern))
+            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern or GoalId.Expansion))
                 Require(world.Goals.Status(goal.Id) == GoalStatus.Completed, $"progression to first automation should complete {goal.Title}");
         GD.Print($"Progression simulation elapsed: {world.Time - startTime:0} seconds.");
     }

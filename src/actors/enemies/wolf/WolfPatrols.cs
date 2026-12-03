@@ -4,15 +4,69 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Wolves at night in <paramref name="world"/>: they come out of the dens from dusk and patrol until one smells a player, howls and goes after them, and before dawn they all go home.</summary>
+/// <summary>
+/// Wolves at night in <paramref name="world"/>: they come out of the dens from dusk and patrol until one smells a player, howls and goes after them, and before dawn they all go home.
+/// A blast that reaches a den brings it down, and no wolf comes out of it again.
+/// </summary>
 public sealed class WolfPatrols(World world) {
     /// <summary>The dens along the valley from its inland end, each dug into the range on one side.</summary>
     public static readonly Den[] Dens = { FootDen(17, 1), FootDen(56, -1), FootDen(92, 1), FootDen(166, -1), FootDen(211, 1) };
     private static Den FootDen(float along, int side) => new(Terrain.Point(along, side * (Terrain.HalfWidth(along, side) - 1)), Terrain.Sideways * -side);
-    public static Den NearestDen(Vector2 p) {
-        var nearest = Dens[0];
-        foreach (var den in Dens) if (den.Door.DistanceTo(p) < nearest.Door.DistanceTo(p)) nearest = den;
-        return nearest;
+    internal static bool Valid(int destroyed) => (uint)destroyed < 1u << Dens.Length;
+
+    /// <summary>Whether a blast has brought a den down.</summary>
+    public bool Destroyed(int den) => (world.S.DensDestroyed >> den & 1) != 0;
+
+    /// <summary>The den a wolf at a place goes home to: the nearest that stands, or the nearest of all once none does.</summary>
+    private Den Home(Vector2 p) {
+        int nearest = -1;
+        bool anyStands = world.S.DensDestroyed != (1 << Dens.Length) - 1;
+        for (int i = 0; i < Dens.Length; i++)
+            if ((!anyStands || !Destroyed(i)) && (nearest < 0 || Dens[i].Door.DistanceTo(p) < Dens[nearest].Door.DistanceTo(p))) nearest = i;
+        return Dens[nearest];
+    }
+
+    /// <summary>Where a den's crawl ends at the den, on the cave floor.</summary>
+    internal static Vector3 CrawlEnd(int den) {
+        var crawl = ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[den]];
+        return crawl.At(crawl.Length);
+    }
+
+    /// <summary>Metres into a den's crawl, from the passage it leaves, that the rock fall lies once the den is down.</summary>
+    internal const float CrawlFall = 1.5f;
+    /// <summary>How near the middle of the fall a player in the crawl can come.</summary>
+    internal const float FallKeep = .45f + CaveMap.BodyRadius;
+
+    /// <summary>The fallen den whose crawl a place on the cave floor lies in, at its rock fall or past it, or -1.</summary>
+    internal int Buries(CaveSpot spot) {
+        for (int i = 0; i < Dens.Length; i++)
+            if (Destroyed(i) && spot.Tunnel == ValleyCaves.DenCrawls[i] && spot.Metres > CrawlFall - FallKeep) return i;
+        return -1;
+    }
+
+    /// <summary>
+    /// A blast brings down each standing den it reaches: at its mouth above ground, or at the end of its crawl below.
+    /// Its crawl falls in: its wolf is buried there, in the den or out of it, and whoever the blast left alive in the
+    /// crawl is put out at the fall. Returns whether any den came down.
+    /// </summary>
+    internal bool Blast(Vector2 at, float? caveFloor) {
+        int before = world.S.DensDestroyed;
+        for (int i = 0; i < Dens.Length; i++) {
+            if (Destroyed(i)) continue;
+            var end = CrawlEnd(i);
+            bool reached = caveFloor is float floor ? Math.Abs(floor - end.Y) <= Explosives.BlastRadius && at.DistanceTo(ValleyCaves.Ground(end)) <= Explosives.BlastRadius
+                : at.DistanceTo(Dens[i].Mouth) <= Explosives.BlastRadius;
+            if (!reached) continue;
+            world.S.DensDestroyed |= 1 << i;
+            var crawl = ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[i]];
+            foreach (var player in world.S.Players) {
+                if (player.CaveHunt?.Den == i) player.CaveHunt = null;
+                if (player.CaveFloor is not float level || !ValleyCaves.Map.Spot(player.Pos, level, out var spot) || Buries(spot) != i) continue;
+                var outside = crawl.At(CrawlFall - FallKeep);
+                (player.Pos, player.CaveFloor) = (ValleyCaves.Ground(outside), outside.Y);
+            }
+        }
+        return world.S.DensDestroyed != before;
     }
     private readonly Random wolfRandom = new(1913);
     /// <summary>A wolf hunting nobody walks its patrol at this share of its trot.</summary>
@@ -31,6 +85,11 @@ public sealed class WolfPatrols(World world) {
         foreach (var den in Dens) if (den.Door.DistanceTo(p) < distance) return true;
         return false;
     }
+    /// <summary>Whether a place is within a distance of the door of a den that still stands, which its wolves need clear.</summary>
+    public bool NearStandingDen(Vector2 p, float distance) {
+        for (int i = 0; i < Dens.Length; i++) if (!Destroyed(i) && Dens[i].Door.DistanceTo(p) < distance) return true;
+        return false;
+    }
 
     /// <summary>
     /// Lets each den's wolves out in turn at dusk once nobody can see its door, then one more from a den picked at random every hour,
@@ -41,7 +100,7 @@ public sealed class WolfPatrols(World world) {
         float sinceDusk = (world.DayPhase - data.DuskStarts) * data.DaySeconds;
         if (!WolvesRetreat) {
             for (int i = 0; i < Dens.Length; i++) {
-                if ((s.DensOut & 1 << i) != 0 || sinceDusk < i * DenGapSeconds || !world.Unseen(Dens[i].Door)) continue;
+                if ((s.DensOut & 1 << i) != 0 || Destroyed(i) || sinceDusk < i * DenGapSeconds || !world.Unseen(Dens[i].Door)) continue;
                 s.DensOut |= 1 << i;
                 // Each wolf of a den sets off its own way.
                 float heading = (float)wolfRandom.NextDouble() * MathF.Tau;
@@ -69,7 +128,7 @@ public sealed class WolfPatrols(World world) {
                     if (!Smell(wolf, data.SmellRadius, wolf.Pos - from)) world.DoorCheck.Smell(wolf);
                     break;
                 case WolfMode.Home:
-                    var door = NearestDen(wolf.Pos).Door;
+                    var door = Home(wolf.Pos).Door;
                     world.Travel(wolf, door, step, step);
                     if (wolf.Pos.DistanceTo(door) < 1) s.Wolves.RemoveAt(i);
                     break;
@@ -77,10 +136,10 @@ public sealed class WolfPatrols(World world) {
         }
     }
     private void LetOut(Den den, float heading) => world.S.Wolves.Add(new Wolf { Pos = den.Door, Health = world.Data.WolfHealth, Heading = heading });
-    /// <summary>One of the dens whose door no player sees, each as likely as the next, or null when every door is watched.</summary>
+    /// <summary>One of the standing dens whose door no player sees, each as likely as the next, or null when every door is watched.</summary>
     private Den? RandomUnseenDen() {
         Den? pick = null; int unseen = 0;
-        foreach (var den in Dens) if (world.Unseen(den.Door) && wolfRandom.Next(++unseen) == 0) pick = den;
+        for (int i = 0; i < Dens.Length; i++) if (!Destroyed(i) && world.Unseen(Dens[i].Door) && wolfRandom.Next(++unseen) == 0) pick = Dens[i];
         return pick;
     }
     /// <summary>
@@ -130,7 +189,7 @@ public sealed class WolfPatrols(World world) {
             if (!InSmell(wolf, wolf.Shunned[i])) wolf.Shunned.RemoveAt(i);
         PlayerState? prey = null;
         foreach (var p in s.Players)
-            if (p.RespawnIn <= 0 && p.EagleStage == EagleStage.None && p.CaveFloor == null && !Doorways.Indoors(p) && !wolf.Shunned.Contains(p.Id) && p.Pos.DistanceTo(wolf.Pos) <= within && (prey == null || p.Pos.DistanceTo(wolf.Pos) < prey.Pos.DistanceTo(wolf.Pos))) prey = p;
+            if (p.RespawnIn <= 0 && p.CaveFloor == null && !Doorways.Indoors(p) && !wolf.Shunned.Contains(p.Id) && p.Pos.DistanceTo(wolf.Pos) <= within && (prey == null || p.Pos.DistanceTo(wolf.Pos) < prey.Pos.DistanceTo(wolf.Pos))) prey = p;
         if (prey == null) return false;
         Patrol(wolf, wolf.Heading);
         wolf.Target = prey.Id;

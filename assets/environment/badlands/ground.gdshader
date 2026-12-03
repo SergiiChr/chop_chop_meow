@@ -38,6 +38,8 @@ void fragment() {
 	dirt = mix(dirt, vec3(soil_light) * vec3(1.08, 1.05, 0.86), 0.82);
 	vec3 grass = texture(grass_ground, at.xz / 2.5).rgb * vec3(0.94, 0.97, 0.82);
 	vec3 earth = mix(dirt, grass, cover);
+	// The water keeps its banks damp and dark, and the bed under it darker still.
+	earth = mix(earth, dirt * vec3(0.62, 0.60, 0.55), COLOR.g * 0.85);
 	float drift = sin(at.x * 0.073 + at.z * 0.049) * 0.8 + (grains - 0.5) * 1.3;
 	float strata = sin(at.y * 0.85 + drift) * 0.035;
 	vec3 stratum = rock * (0.95 + strata) * vec3(0.97, 0.98, 0.92);

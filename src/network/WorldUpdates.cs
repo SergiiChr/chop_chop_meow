@@ -146,7 +146,7 @@ public sealed class WorldUpdates {
             try { Write(snapshot, new EntryKey(EntryKey.Player, p.Id), p, UpdateJson.Default.PlayerState); } finally { p.Backpack = backpack; }
             Write(snapshot, new EntryKey(EntryKey.Backpack, p.Id), backpack, UpdateJson.Default.Inventory);
             if (p.CaveFloor != null || p.BoatId != 0 || p.PierShed != 0 || p.Sheltered != 0 || p.SleepingAt != 0 ||
-                p.Mauled || p.RespawnIn > 0 || p.Door != Doorway.None || p.EagleStage != EagleStage.None) continue;
+                p.Mauled || p.RespawnIn > 0 || p.Door != Doorway.None) continue;
             if (p.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
                 KeepCrossing(snapshot, p.Id, new CrossingRange(crossing.Start, crossing.End, p.SurfaceCrossing.MovingOn), p.Pos);
             else if (p.ReportedCrossingWarp == p.Warp)
