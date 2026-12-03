@@ -1567,7 +1567,10 @@ underground reaches nothing on the surface:
 - A rock, an ore deposit, a saltpeter deposit or the stone across the cave's far exit is broken: nothing is left to mine, and half of what it held lies about in up to six loose heaps to pick up.
   Rubble rolls a little way from it and fades.
 - A wolf den is brought down by a blast within reach of its mouth above ground, or of the end of its crawl below.
-  Stones close its mouth and the end of its crawl, and no wolf comes out of it again, at dusk or at a player in the crawl.
+  Its rock is gone and a scorched hollow is left in the foot of the mountain where it stood.
+  Its crawl falls in: a rock fall closes it a metre and a half from the passage it leaves, and nobody can go in past that.
+  Whoever is in the crawl and out of the blast's reach is put out at the rock fall.
+  No wolf comes out of the den again, at dusk or at a player in the caves.
   A charge can be put down right by a den's mouth, where nothing else may stand.
 - Another charge in reach goes off a moment later.
 - The diary, its pages and what the dead left in the caves are not harmed.

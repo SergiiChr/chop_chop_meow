@@ -191,7 +191,7 @@ public sealed class Caves(World world) {
         var person = world.S.Actor;
         if (person.CaveFloor is not float floor || person.CaveHunt is { Held: true }) return;
         var to = Map.Slide(world.Player, floor, step, out var spot);
-        if (BlocksExit(world.Player, to)) return;
+        if (BlocksExit(world.Player, to) || world.WolfPatrols.Buries(spot) >= 0) return;
         // A wolf in a crawl fills it: there is no way past, only back.
         if (person.CaveHunt is { WolfOut: true, Stage: not CaveDenStage.Standing } hunt && to.DistanceTo(hunt.Wolf) < WolfFills + CaveDens.Ahead(hunt)
             && to.DistanceTo(hunt.Wolf) < world.Player.DistanceTo(hunt.Wolf)) return;
@@ -259,7 +259,7 @@ public sealed class Caves(World world) {
         if (world.Occupied || person.CaveHunt is { Held: true } || !float.IsFinite(yaw)) return true;
         if (floor is float height) {
             // The guest's own window keeps them between the walls; here it is enough that a passage is there.
-            if (!Map.Spot(at, height, out _) || BlocksExit(world.Player, at)) return true;
+            if (!Map.Spot(at, height, out var spot) || BlocksExit(world.Player, at) || world.WolfPatrols.Buries(spot) >= 0) return true;
             person.CaveFloor = height;
             person.CaveYaw = yaw;
             world.MoveTo(at);

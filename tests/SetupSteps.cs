@@ -249,6 +249,9 @@ internal static class SetupSteps {
         world.Player = new Vector2(at.X, at.Z);
     }
 
+    /// <summary>Has a den a blast brought down stand again.</summary>
+    internal static void StandDenAgain(World world, int den) => world.S.DensDestroyed &= ~(1 << den);
+
     /// <summary>Moves a player straight onto the cave floor at a spot, facing a way: the far passages are minutes of walking from the surface.</summary>
     internal static void WarpIntoCave(PlayerState player, Vector3 at, float yaw) {
         (player.CaveFloor, player.CaveYaw) = (at.Y, yaw);

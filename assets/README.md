@@ -50,7 +50,7 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/saltpeter/display/SaltpeterShape.cs` — pale saltpeter crusts set into a cave wall as a climbing vein, fitted to the wall each deposit sits in, and one piece for piles, loose heaps and the icon.
 - `src/items/display/ItemShape.cs` — the explosive charge, a tin can bound with two turns of nettle rope with a fuse out of its powder, and black powder as a dark mound whose surface is drawn as coarse grains.
   `src/explosives/display/ChargeProp.cs` adds the spark that runs down a burning fuse.
-- `src/actors/enemies/wolf/display/DenRubbleView.cs` — the stones that close a wolf den a blast brought down, from the rolling stone shapes.
+- `src/actors/enemies/wolf/display/DenView.cs` — each wolf den, from the mine outcrop's shape at half size, and the rock fall in a fallen den's crawl, from the rolling stone shapes.
 - `src/explosives/display/BlastView.cs` — a torn wolf as lumps of fur, blood pools, and the loose-stone shapes that roll from a fallen section of the pass or a broken rock and fade away, and the dust over the pass. A torn person is the game's own person model taken apart.
 - `src/world/environments/pass/display/PassRockShape.cs` — a section of the pass's rock: a ragged heap across the trail with sheer ends, drawn with the Badlands' rock.
 - `src/world/environments/badlands/display/BadlandsWildlifeShape.cs`, `src/world/environments/badlands/display/BadlandsWildlifeView.cs` — a slim deer, with or without antlers, and a heavier boar, each walking a four-beat gait on jointed legs.

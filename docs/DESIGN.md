@@ -283,7 +283,7 @@ UI and input:
 | `src/world/environments/caves/display/CaveRemainsModel.cs`, `src/world/environments/caves/display/CaveFindModels.cs`, `src/world/environments/caves/model/CaveRemains.cs`, `src/world/environments/caves/model/CaveFindKind.cs`, `src/world/environments/caves/model/CaveFinds.cs` | Skeletons, loose bones and a skull, and the models of what is found in and by the caves |
 | `src/world/environments/caves/display/CaveTorchAudio.cs` | The hiss and the groan of a torch burn |
 | `src/actors/enemies/wolf/WolfPatrols.cs` | Wolf dens, the wolves they let out, patrols, smell, howls and the way home, and the dens a blast has brought down |
-| `src/actors/enemies/wolf/display/DenRubbleView.cs` | The stones that close a fallen den's mouth and the end of its crawl |
+| `src/actors/enemies/wolf/display/DenView.cs` | Each wolf den's rock and dark mouth, and for a fallen den the hollow in the slope and the rock fall in its crawl |
 | `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player: howling, closing in, leaping, pinning and backing off from firelight |
 | `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: planting its paws, leaping on a fixed line and closing its jaws |
 | `src/actors/enemies/wolf/WolfCounter.cs` | A struck wolf's sideways hop, skid, run, bound behind the attacker and pivot |
@@ -2294,7 +2294,11 @@ A charge on the ground is a `ThingKind.ExplosiveCharge` thing. `Thing.Fuse` hold
    each window rolls stones from them along the trail as far as the next standing rock (`BlastView`).
 5. `WolfPatrols.Blast` brings down each den whose mouth, or whose end of its crawl underground, is in reach
    (`SaveState.DensDestroyed`, one bit a den). No wolf leaves such a den at dusk, none comes at a player in its
-   crawl, and the wolf inside is gone. `DenRubbleView` shows the stones that close it.
+   crawl, and its wolf is gone, in the den or out of it in the caves. The crawl is closed `WolfPatrols.CrawlFall`
+   metres in (`WolfPatrols.Buries`, asked by `Caves.Move` and `Caves.MoveGuest`), and a player past that is put out
+   at the fall. `DenView` hides the den's rock, has `TerrainView.HollowDen` lower the ground's heights to a bowl
+   where it stood, and shows the rock fall in the crawl. `GroundDressing` clears the meadow from the bowl and
+   darkens its ground. A den that stands again in a replaced world gets its slope back.
 6. The blast is added to `SaveState.Blasts` with its victims and stays there a few seconds.
 
 `SaveState.Blasts` travels in the world's state entry, so every window shows a blast it has not shown yet

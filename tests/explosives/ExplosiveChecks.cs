@@ -30,6 +30,7 @@ public static class ExplosiveChecks {
         Test(CheckTheRecipeMapHidesTheChargeUntilSaltpeterIsSeen, data);
         Test(CheckABlastAtADensMouthBringsItDownForGood, data);
         Test(CheckAChargeInADensCrawlBuriesItsWolf, data);
+        Test(CheckAFallingCrawlPutsOutWhoeverIsInIt, data);
         Test(CheckABrokenRockIsToldToEveryWindow, data);
     }
 
@@ -272,9 +273,25 @@ public static class ExplosiveChecks {
         Burn(world, Explosives.FuseSeconds + .3f);
         Require(world.Find(charge.Id) == null && !world.Dead, "the charge should go off and leave the player up the passage alive");
         Require(world.WolfPatrols.Destroyed(0), "a blast within five metres of the den's end of its crawl should bring the den down");
-        PutInCave(world, crawl.At(1));
-        CaveSteps.CrawlToward(world, 0, 3);
+        // Back at the crawl, they try to go in on hands and knees.
+        PutInCave(world, crawl.At(.2f));
+        for (int step = 0; step < 150; step++) CaveSteps.Walk(world, world.Caves.Spot!.Value.Ahead, .04f);
+        float inside = world.Player.DistanceTo(ValleyCaves.Ground(crawl.At(0)));
+        Require(inside > .3f && inside < WolfPatrols.CrawlFall, $"the rock fall {WolfPatrols.CrawlFall} m into the crawl should stop the player before it, but they are {inside} m in");
         Require(world.CaveDens.Hunt == null, "no wolf should come out of a den that a blast brought down");
+    }
+
+    private static void CheckAFallingCrawlPutsOutWhoeverIsInIt(GameData data) {
+        var world = new World(data);
+        var crawl = ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[0]];
+        PutInCave(world, crawl.At(3));
+        // A charge goes off at the den's mouth above ground, out of reach of the crawl below.
+        world.Add(ThingKind.ExplosiveCharge, WolfPatrols.Dens[0].Door).Fuse = .2f;
+        Burn(world, .5f);
+        Require(world.WolfPatrols.Destroyed(0) && !world.Dead, "the blast above should bring the den down and leave the player below alive");
+        float inside = world.Player.DistanceTo(ValleyCaves.Ground(crawl.At(0)));
+        Require(world.Caves.Underground && inside < WolfPatrols.CrawlFall, $"whoever is in a crawl when it falls in should be put out at the rock fall, but the player is {inside} m in");
+        Require(world.CaveDens.Hunt == null, "the wolf that had heard them should be buried with its den");
     }
 
     private static void CheckABrokenRockIsToldToEveryWindow(GameData data) {

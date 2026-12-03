@@ -132,6 +132,9 @@ public partial class WorldView {
             float radius = t.Kind switch { ThingKind.Hut or ThingKind.Pile => 3.4f, ThingKind.Mine => 3, ThingKind.Campfire => 2.3f, ThingKind.Hole => 1.25f, _ => 1.8f };
             Stamp(disturbed, t.Pos, radius, 1);
         }
+        // No meadow grows in the hollow a blast left of a den.
+        for (int den = 0; den < WolfPatrols.Dens.Length; den++)
+            if (World.WolfPatrols.Destroyed(den)) Stamp(disturbed, TerrainView.HollowMiddle(WolfPatrols.Dens[den]), TerrainView.HollowReach + .8f, 1);
         disturbanceImage.SetData(Terrain.Size, Terrain.Size, false, Image.Format.R8, disturbed);
         disturbanceTexture.Update(disturbanceImage);
         // Scenery is placed before the first refresh and never changes after it.
@@ -142,6 +145,13 @@ public partial class WorldView {
         }
         Array.Clear(objectShade);
         foreach (var t in World.Things) ShadeThing(t);
+        // The hollow is scorched earth, darkest in its middle.
+        for (int den = 0; den < WolfPatrols.Dens.Length; den++) {
+            if (!World.WolfPatrols.Destroyed(den)) continue;
+            var middle = TerrainView.HollowMiddle(WolfPatrols.Dens[den]);
+            BareSoil(middle, TerrainView.HollowReach + .6f);
+            ShadeObject(middle, TerrainView.HollowReach, .8f);
+        }
         objectShadeImage.SetData(ContactSize, ContactSize, false, Image.Format.Rg8, objectShade);
         objectShadeTexture.Update(objectShadeImage);
     }

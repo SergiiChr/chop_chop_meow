@@ -11,6 +11,7 @@ public partial class Game {
     private async Task RunExplosiveUIChecks() {
         await TestClean(CheckAChargeIsPutDownFromTheHotbarAndLitWithATorch);
         await TestClean(CheckABlastedPassRockSinksOutOfSight);
+        await TestClean(CheckABlastedDenLeavesAHollow);
     }
 
     private async Task CheckAChargeIsPutDownFromTheHotbarAndLitWithATorch() {
@@ -62,5 +63,17 @@ public partial class Game {
         Require(world.RespawnIn == 0, "a blast on the pass should not reach the player at home");
         Drop(Hosted, World.TorchItem); Hosted.PutOutTorch();
         await Frames();
+    }
+
+    private async Task CheckABlastedDenLeavesAHollow() {
+        const int den = 1;
+        var rock = (Node3D)view.FindChild("Den2", true, false);
+        Require(rock.Visible, "a den's rock should be drawn while the den stands");
+        Hosted.Add(ThingKind.ExplosiveCharge, WolfPatrols.Dens[den].Door).Fuse = .3f;
+        await Until(() => world.WolfPatrols.Destroyed(den), "the charge bringing the den down", 6);
+        await Until(() => !rock.Visible, "the den's rock gone, with the hollow cut into the slope", 4);
+        // Later checks need every den: it stands again, and the slope is put back.
+        StandDenAgain(Hosted, den);
+        await Until(() => rock.Visible, "the den's rock drawn again", 4);
     }
 }

@@ -24,7 +24,6 @@ public partial class WorldView {
         coast.TrackIsland(sandIsland);
         LakeDressing.Build(parent, EnvironmentReview);
         foreach (var cliff in Cliff.All) BuildCliff(parent, cliff);
-        foreach (var den in WolfPatrols.Dens) BuildDen(parent, den);
         BuildCaveMouthDark(parent);
         BuildPlacedEnvironment(parent);
     }
@@ -74,16 +73,6 @@ public partial class WorldView {
     private const float DarkLean = 1.6f, DarkBehind = .15f;
     /// <summary>Metres to each side of X1's middle, and up, that the dark's side toward the mouth is open, a little more than the hole.</summary>
     private const float Opening = 1.4f, OpeningTop = 2.35f;
-
-    /// <summary>A wolf den: a mine's rock outcrop and dark tunnel at half size, with no timber, rails or cart, so the mouth is about a wolf's height.</summary>
-    private static void BuildDen(Node3D parent, Den den) {
-        // The outcrop is built around a cliff's mine spot; this cliff puts that spot at the den's.
-        var rock = new Cliff(ThingKind.Stone, den.Spot - den.Face * Cliff.MineOut, den.Face, 0);
-        var cave = Pivot(parent, new Vector3(den.Spot.X, 0, den.Spot.Y)); cave.Rotation = MineModel.Yaw(den.Face);
-        cave.Scale = Vector3.One * Den.Scale;
-        Add(cave, MineRockShape.Mesh(rock, new[] { "5b5a52", "66645a", "4f4f48" }, Den.Scale), MineRockShape.Rock, Vector3.Zero);
-        Add(Pivot(cave, new Vector3(0, 0, MineModel.PortalDepth)), MineShape.Tunnel, MineShape.Unlit, Vector3.Zero);
-    }
 
     /// <summary>A jagged wall of faceted columns with ore seams on the face and scree at its foot.</summary>
     private static void BuildCliff(Node3D parent, Cliff cliff) {

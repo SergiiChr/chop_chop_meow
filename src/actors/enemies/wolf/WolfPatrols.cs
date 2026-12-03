@@ -32,15 +32,22 @@ public sealed class WolfPatrols(World world) {
         return crawl.At(crawl.Length);
     }
 
-    /// <summary>A place on the floor of a den's crawl a metre before its end.</summary>
-    internal static Vector3 CrawlBefore(int den) {
-        var crawl = ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[den]];
-        return crawl.At(crawl.Length - 1);
+    /// <summary>Metres into a den's crawl, from the passage it leaves, that the rock fall lies once the den is down.</summary>
+    internal const float CrawlFall = 1.5f;
+    /// <summary>How near the middle of the fall a player in the crawl can come.</summary>
+    internal const float FallKeep = .45f + CaveMap.BodyRadius;
+
+    /// <summary>The fallen den whose crawl a place on the cave floor lies in, at its rock fall or past it, or -1.</summary>
+    internal int Buries(CaveSpot spot) {
+        for (int i = 0; i < Dens.Length; i++)
+            if (Destroyed(i) && spot.Tunnel == ValleyCaves.DenCrawls[i] && spot.Metres > CrawlFall - FallKeep) return i;
+        return -1;
     }
 
     /// <summary>
     /// A blast brings down each standing den it reaches: at its mouth above ground, or at the end of its crawl below.
-    /// The wolf still inside is buried with it. Returns whether any den came down.
+    /// Its crawl falls in: its wolf is buried there, in the den or out of it, and whoever the blast left alive in the
+    /// crawl is put out at the fall. Returns whether any den came down.
     /// </summary>
     internal bool Blast(Vector2 at, float? caveFloor) {
         int before = world.S.DensDestroyed;
@@ -51,7 +58,13 @@ public sealed class WolfPatrols(World world) {
                 : at.DistanceTo(Dens[i].Mouth) <= Explosives.BlastRadius;
             if (!reached) continue;
             world.S.DensDestroyed |= 1 << i;
-            foreach (var player in world.S.Players) if (player.CaveHunt is { WolfOut: false } hunt && hunt.Den == i) player.CaveHunt = null;
+            var crawl = ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[i]];
+            foreach (var player in world.S.Players) {
+                if (player.CaveHunt?.Den == i) player.CaveHunt = null;
+                if (player.CaveFloor is not float level || !ValleyCaves.Map.Spot(player.Pos, level, out var spot) || Buries(spot) != i) continue;
+                var outside = crawl.At(CrawlFall - FallKeep);
+                (player.Pos, player.CaveFloor) = (ValleyCaves.Ground(outside), outside.Y);
+            }
         }
         return world.S.DensDestroyed != before;
     }

@@ -47,7 +47,7 @@ internal sealed class TerrainView {
         terrain.Set("collision_mode", 0);
         terrain.Call("set_camera", camera);
         parent.AddChild(terrain);
-        var data = terrain.Get("data").AsGodotObject()!;
+        data = terrain.Get("data").AsGodotObject()!;
         const int regionSize = 256;
         var samples = new float[regionSize * regionSize];
         var bytes = new byte[samples.Length * sizeof(float)];
@@ -165,6 +165,43 @@ internal sealed class TerrainView {
     /// <summary>The ground's height: the mountains, the flat valley floor between them, and the beds under the water.</summary>
     private static float GroundHeight(Vector2 p) => Math.Max(0, MountainShape.Height(p) - .03f) * (1 - ValleyCaves.MouthWay(p)) - Terrain.FloorDepth(p);
 
+    /// <summary>The slope's height where a den's hollow has its middle, how far the hollow reaches from there, and how high its floor is above the valley's.</summary>
+    private const float HollowHeight = .5f, HollowFloor = .05f;
+    internal const float HollowReach = 2.6f;
+    /// <summary>Metres the hollow's floor has risen at its reach: it rises slowly from the middle and steeply near the edge, as a bowl does.</summary>
+    private const float HollowRise = 7;
+
+    /// <summary>The middle of the hollow a blast leaves where a den stood: square into the mountain's face from the den's mouth, a little way up the slope.</summary>
+    internal static Vector2 HollowMiddle(Den den) {
+        // The way the distance from the valley shrinks fastest, which is not quite the way the den looks.
+        var mouth = den.Mouth;
+        var inward = -new Vector2(Terrain.FromMountains(mouth + Vector2.Right * .1f) - Terrain.FromMountains(mouth - Vector2.Right * .1f),
+            Terrain.FromMountains(mouth + Vector2.Down * .1f) - Terrain.FromMountains(mouth - Vector2.Down * .1f)).Normalized();
+        var middle = mouth;
+        for (int step = 0; step < 80 && GroundHeight(middle) < HollowHeight; step++) middle += inward * .1f;
+        return middle;
+    }
+
+    /// <summary>
+    /// Cuts the bowl a blast leaves where a wolf den stood into the mountain's foot, or with <paramref name="hollow"/>
+    /// false puts the slope back as it was.
+    /// </summary>
+    internal void HollowDen(Den den, bool hollow) {
+        var middle = HollowMiddle(den);
+        int reach = Mathf.CeilToInt(HollowReach) + 1;
+        for (int z = -reach; z <= reach; z++)
+            for (int x = -reach; x <= reach; x++) {
+                var at = middle.Round() + new Vector2(x, z);
+                float far = at.DistanceTo(middle) / HollowReach, ground = GroundHeight(at);
+                float bowl = HollowFloor + HollowRise * far * far * far * far;
+                if (bowl < ground) data.Call("set_height", To3(at), hollow ? bowl : ground);
+            }
+        data.Call("update_maps", HeightMaps);
+    }
+
+    /// <summary>The terrain's name for its height maps, among the kinds of map it keeps.</summary>
+    private const int HeightMaps = 0;
+
     internal void SetCoastalTide(float tide) => RenderingServer.MaterialSetParam(materialRid, CoastalTide, tide);
 
     /// <summary>Wears footpaths into the ground where <paramref name="traffic"/>, the map of how much the ground has been walked, says.</summary>
@@ -176,5 +213,6 @@ internal sealed class TerrainView {
     /// <summary>Keeps Terrain3D's finest detail under <paramref name="at"/>.</summary>
     public void Follow(Vector2 at) => target.Position = To3(at);
 
+    private readonly GodotObject data;
     private static Vector3 To3(Vector2 p) => new(p.X, 0, p.Y);
 }
