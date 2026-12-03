@@ -30,7 +30,7 @@ public sealed class Goals(World world) {
         new(GoalId.Mines, "Infinite power", "", [ThingKind.Mine.Id(), .. Cliff.Ores.Select(World.ResourceItem)]),
         new(GoalId.Diary, "A success story", "Find all the diary pages."),
         new(GoalId.Lantern, "A safe light", "You burn yourself with a torch in tight spaces. Make a lantern for a safe source of light.", Lanterns.Item),
-        new(GoalId.BuildTunnel, "Build a tunnel", "Mark the narrow valley cliff and build a stone-lined tunnel to the Badlands cave exit.", ThingKind.Tunnel.Id()),
+        new(GoalId.BuildTunnel, "Build a tunnel", "Establish presence in a new area and connect it to your base via a tunnel.", ThingKind.Tunnel.Id()),
     ];
     public static ReadOnlySpan<Goal> Entries => entries;
 

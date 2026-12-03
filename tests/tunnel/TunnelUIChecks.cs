@@ -6,7 +6,11 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
-    private async Task RunTunnelUIChecks() => await TestClean(CheckTheGoalGpsGuidesThePlayerToTheUnmarkedTunnel);
+    private async Task RunTunnelUIChecks() {
+        await TestClean(CheckTheGoalGpsGuidesThePlayerToTheUnmarkedTunnel);
+        await TestClean(CheckHoldingAtTheRockFaceFollowsItWithAPickaxe);
+        await TestClean(CheckTheTunnelShowsItsAssignedCrewAndTools);
+    }
 
     private async Task CheckTheGoalGpsGuidesThePlayerToTheUnmarkedTunnel() {
         const string title = "Build a tunnel";
@@ -27,6 +31,8 @@ public partial class Game {
         Require(goal != null && goal.IsVisibleInTree(),
             "the goal log should offer Build a tunnel after a visit to the Badlands");
         await Click(goal!);
+        Require(HasLabel(menu.GoalDetails, "Establish presence in a new area and connect it to your base via a tunnel."),
+            "the goal should explain that the tunnel connects a new area to your base");
         var gps = menu.GoalDetails.FindChild("goal_gps", true, false) as Button;
         Require(gps is { Disabled: false } && gps.IsVisibleInTree(), "the unmarked goal should offer a GPS button");
         await Click(gps!);
@@ -48,4 +54,42 @@ public partial class Game {
         // The goal notification is independent of GPS and must not cover a later check.
         goalPopup.SkipKnownGoals();
     }
+
+    private async Task CheckTheTunnelShowsItsAssignedCrewAndTools() {
+        var home = Hosted.Player;
+        Warp(Hosted, BadlandsTerrain.Point(0, 2));
+        Hosted.Look();
+        Warp(Hosted, TunnelProject.Marker);
+        var site = Hosted.Construction.Build(ThingKind.Tunnel, TunnelProject.Marker);
+        Require(site != null, "the player can mark the tunnel after finding the Badlands");
+        var worker = AddWorker(Hosted, TunnelProject.Marker + Vector2.Down);
+        await Until(() => panel.Visible && HasLabel(panel, "Digging utility tunnel. Requires a pickaxe.")
+            && Named("job_tunnel_work")?.IsVisibleInTree() == true, "the utility tunnel panel");
+        Require(panel.FindChild("tunnel_worker_1", true, false) is TextureRect { Modulate: var free } && free == Style.Unready
+            && ShowsChild(panel, "tunnel_worker_2") && !ShowsChild(panel, "tunnel_worker_3"),
+            "utility digging should show two empty worker slots");
+        await Click(Named("job_tunnel_work")!);
+        string duty = $"duty_{worker.Id}";
+        await Until(() => OnPage(duty) is CheckBox tick && tick.IsVisibleInTree(), "the worker on the tunnel job list");
+        await Click(OnPage(duty)!);
+        await Until(() => panel.FindChild("tunnel_worker_1", true, false) is TextureRect hat
+            && hat.Modulate == Colors.White && hat.TooltipText == worker.Name, "the assigned worker's lit, named hat");
+        await Click(OnPage(duty)!);
+        await Until(() => panel.FindChild("tunnel_worker_1", true, false) is TextureRect hat
+            && hat.Modulate == Style.Unready && hat.TooltipText == "", "the unassigned worker's hat going dim");
+
+        site!.TunnelStage = TunnelStage.ClearRubble;
+        site.TunnelBlasts = Hosted.Tunnel.SpotCount;
+        await Until(() => HasLabel(panel, "Clearing rubble. Requires a shovel.")
+            && ShowsChild(panel, "tunnel_worker_5"), "the rubble stage showing five slots and a shovel");
+        site.TunnelStage = TunnelStage.BuildLining;
+        await Until(() => HasLabel(panel, "Building the lining. Requires a steel hammer.")
+            && ShowsChild(panel, "tunnel_worker_5"), "the lining stage showing five slots and a steel hammer");
+        await CloseWithEsc();
+        Hosted.Fire(worker);
+        RemoveThings(Hosted, thing => thing == site);
+        Warp(Hosted, home);
+        await Frames();
+    }
+
 }

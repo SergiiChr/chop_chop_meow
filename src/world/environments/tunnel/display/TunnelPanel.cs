@@ -18,7 +18,8 @@ public partial class TunnelPanel(PageTools tools, Thing site) : ThingPage(tools,
         }, 18);
         switch (stage) {
             case TunnelStage.UtilityTunnel:
-                AddLabel("Assign up to two workers with pickaxes. The tunnel opens as they dig.");
+                AddLabel("Digging utility tunnel. Requires a pickaxe.");
+                AddLabel("With a pickaxe in your backpack, hold the right mouse button on the rock face to dig.");
                 break;
             case TunnelStage.RigExplosives:
                 Dynamic(text => {
@@ -32,18 +33,24 @@ public partial class TunnelPanel(PageTools tools, Thing site) : ThingPage(tools,
                 Dynamic(text => text.Append(project.BlastedSpots).Append(" / ").Append(project.SpotCount).Append(" charges fired"));
                 break;
             case TunnelStage.ClearRubble:
-                AddLabel("Assign up to five workers with shovels. Each hour of digging produces 64 stone to carry to settlement storage.");
+                AddLabel("Clearing rubble. Requires a shovel.");
+                AddLabel($"Each hour of digging produces {TunnelJobs.RubbleStack} stone to carry to settlement storage.");
                 Dynamic(text => text.Append(thing.TunnelRubble).Append(" stone waiting at the workface"));
                 break;
             case TunnelStage.SupplyMaterials:
                 Materials();
                 break;
             case TunnelStage.BuildLining:
-                AddLabel("Assign up to five workers with steel hammers to lay the stone lining.");
+                AddLabel("Building the lining. Requires a steel hammer.");
                 break;
         }
-        if (stage is TunnelStage.UtilityTunnel or TunnelStage.ClearRubble or TunnelStage.BuildLining)
+        int limit = TunnelJobs.WorkerLimit(stage);
+        if (limit > 0) {
             Dynamic(text => text.Append((int)(thing.Progress * 100 / project.StageSeconds)).Append("% of three worker-days"));
+            var hats = new WorkerHats(limit, "tunnel_worker"); AddChild(hats);
+            live.Add(() => hats.Refresh(world, thing,
+                static (worker, site) => World.HasDuty(worker, site.Id, JobKind.TunnelWork)));
+        }
         JobButtons();
     }
 
