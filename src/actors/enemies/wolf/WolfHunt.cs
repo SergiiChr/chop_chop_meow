@@ -29,6 +29,12 @@ public sealed class WolfHunt(World world) {
 
     internal float RunSpeed => world.Data.WalkSpeed * world.Data.WolfChase;
 
+    /// <summary>The share of their own pace below which a player's move counts as standing still.</summary>
+    private const float StandingPace = .25f;
+
+    /// <summary>A wolf in pursuit can match a faster player's pace and still close the gap.</summary>
+    internal float ChaseSpeed => Math.Max(RunSpeed, world.PlayerSpeed * world.Data.WolfChase);
+
     /// <summary>The first hit turns a surviving wolf on its attacker, if it hasn't got prey to let go of.</summary>
     internal bool ReactToHit(Wolf wolf, bool burnt) {
         if (wolf.Aggressive) return false;
@@ -102,6 +108,13 @@ public sealed class WolfHunt(World world) {
         world.S.Actor.PackAttack = pack;
         if (packHold is LightHold.CirclesFire or LightHold.HeldByTorch)
             world.WolfFollow.Arrange(hunters, packHold == LightHold.CirclesFire ? fire : null);
+        var player = world.S.Actor;
+        var moved = player.Door == Doorway.None && player.LastHuntPosition is { } last && last.Warp == player.Warp
+            ? player.Pos - last.Pos : Vector2.Zero;
+        // The server's copy of a player who has stopped still creeps toward their last report: that is no run.
+        float slowest = dt * world.PlayerSpeed * StandingPace;
+        var course = moved.LengthSquared() >= slowest * slowest ? moved.Normalized() : Vector2.Zero;
+        player.LastHuntPosition = (player.Pos, player.Warp);
         // A wounded player invites a leap for the throat. While light holds the pack back, only a wolf that turned on them leaps.
         if (!world.Downed && world.S.Health <= World.TakedownHealth && !world.DoorTug.Tugged && !AnyLeaping(hunters)) {
             Wolf? hunter = null;
@@ -109,25 +122,26 @@ public sealed class WolfHunt(World world) {
             float closest = World.LeapRange * World.LeapRange;
             foreach (var wolf in hunters) {
                 float distance = wolf.Pos.DistanceSquaredTo(mark);
-                if (distance >= closest || wolf.Jump != null || WolfSnap.Active(wolf) || wolf.Attack > 0 || wolf.Follow == FollowStage.Routed ||
+                if (distance < WolfSnap.ThroatLandingGap * WolfSnap.ThroatLandingGap || distance >= closest ||
+                    wolf.Jump != null || WolfSnap.Active(wolf) || wolf.Attack > 0 || wolf.Follow == FollowStage.Routed ||
                     HoldOf(wolf, packHold) is var hold && (hold is LightHold.CirclesFire or LightHold.HeldByTorch
                         || hold == LightHold.None && world.Protected(wolf.Pos)) ||
                     wolf.Howl > 0 || wolf.HowlIn > 0 || wolf.Flee > 0 || wolf.Stagger > 0 ||
                     wolf.Threaten > 0 || wolf.Recover > 0 || wolf.Circle != 0 || WolfCounter.Active(wolf)) continue;
                 hunter = wolf; closest = distance;
             }
-            if (hunter != null && world.WolfSnap.Commit(hunter, mark, throat: true))
-                world.Say("A wolf gathers to leap for your throat!");
+            if (hunter != null && world.WolfSnap.Commit(hunter, mark, course, throat: true))
+                world.Say("A wolf goes for your throat!");
         }
-        // A chase always outpaces a walk but not a sprint.
-        float speed = world.Data.WolfTrot, chase = RunSpeed;
+        float speed = world.Data.WolfTrot, chase = ChaseSpeed;
         foreach (var wolf in hunters) {
             if (wolf.Jump != null) continue;
             var from = wolf.Pos;
             wolf.Attack = Math.Max(0, wolf.Attack - dt);
             var hold = HoldOf(wolf, packHold);
-            Hunt(wolf, dt, hold, speed, chase);
-            Face(wolf, from, dt, KeepsRound(wolf, hold));
+            bool attacking = WolfSnap.Active(wolf);
+            Hunt(wolf, dt, hold, speed, chase, course);
+            if (!WolfSnap.Landed(wolf, attacking)) Face(wolf, from, dt, KeepsRound(wolf, hold));
         }
         world.WolfBodies.KeepApart(hunters, dt, packHold == LightHold.CirclesFire);
         if (world.S.Mauled && !world.Dead) {
@@ -162,7 +176,7 @@ public sealed class WolfHunt(World world) {
     /// Moves one wolf hunting the acting player through this tick: at a doorway, howling, in the air, feeding, reeling,
     /// snapping, running off, or closing in as the light and the torch let it.
     /// </summary>
-    private void Hunt(Wolf wolf, float dt, LightHold hold, float speed, float chase) {
+    private void Hunt(Wolf wolf, float dt, LightHold hold, float speed, float chase, Vector2 course) {
         // A wolf stands braced only for as long as follow mode keeps finding its player close.
         bool braced = wolf.Follow == FollowStage.Braced;
         if (braced) wolf.Follow = FollowStage.Circling;
@@ -187,13 +201,13 @@ public sealed class WolfHunt(World world) {
             wolf.Pos = wolf.Pos.MoveToward(seat, dt * FeastSpeed);
             wolf.Feeding = wolf.Pos.DistanceTo(seat) < .05f;
         } else if (WolfSnap.Active(wolf)) {
-            world.WolfSnap.Tick(wolf, dt);
+            world.WolfSnap.Tick(wolf, dt, course);
         } else if (wolf.Recover > 0) {
             wolf.Recover = Math.Max(0, wolf.Recover - dt);
         } else if (wolf.Flee > 0) {
             // A burnt wolf runs off for a moment; one routed gallops until the player has lost sight of it.
             wolf.Flee -= dt; wolf.Galloping = false;
-            float pace = wolf.Aggressive || wolf.Follow == FollowStage.Routed ? chase : speed;
+            float pace = wolf.Aggressive || wolf.Follow == FollowStage.Routed ? RunSpeed : speed;
             wolf.Pos = world.Slide(wolf.Pos, AwayFromPlayer(wolf) * dt * pace);
             if (wolf.Follow == FollowStage.Routed && (wolf.Flee <= 0 || !world.Sees(wolf.Pos))) world.WolfFollow.GiveUp(wolf);
         } else if (KeepsRound(wolf, hold)) {
@@ -207,10 +221,10 @@ public sealed class WolfHunt(World world) {
             wolf.Galloping = false;
             Close(wolf, dt * speed * CreepPace, dt);
             Growl(wolf);
-            world.WolfSnap.Start(wolf);
+            world.WolfSnap.Start(wolf, course);
         } else if (wolf.Circle != 0) {
             wolf.Galloping = true;
-            Circle(wolf, dt, chase);
+            Circle(wolf, dt, RunSpeed);
         } else if (!wolf.Aggressive && !wolf.Galloping
             && wolf.Pos.DistanceTo(world.Player) > world.Data.WolfSightRange) {
             // Out of the light a wolf closes in unseen, then sprints once it is near enough to see the player.
@@ -218,9 +232,16 @@ public sealed class WolfHunt(World world) {
         } else {
             if (!wolf.Sprinted) { wolf.Sprinted = true; world.Play("wolf_growl_distance", wolf.Pos); }
             wolf.Galloping = true;
-            Close(wolf, dt * chase, dt);
+            var offset = wolf.Pos - world.Player;
+            const float inside = WolfBodies.StandOff - .01f;
+            if (wolf.Attack > 0 && course == Vector2.Zero && world.S.Actor.Door == Doorway.None && !world.DoorTug.Tugged
+                && offset.LengthSquared() < inside * inside && offset != Vector2.Zero && world.WolfJumps.SameLevel(wolf.Pos, world.Player)) {
+                // At contact with a stationary player, step round them while staying within reach.
+                float turn = ((wolf.Id & 1) == 0 ? 1 : -1) * dt * WolfBodies.BackOffSpeed / WolfBodies.StandOff;
+                wolf.Pos = world.Slide(wolf.Pos, offset.Rotated(turn) - offset);
+            } else Close(wolf, dt * chase, dt);
             Growl(wolf);
-            world.WolfSnap.Start(wolf);
+            world.WolfSnap.Start(wolf, course);
         }
     }
 
@@ -230,7 +251,7 @@ public sealed class WolfHunt(World world) {
         // When the prey stands just across a ledge, keep moving toward the jump even at biting distance.
         float direct = wolf.Pos.DistanceSquaredTo(at) <= WolfSnap.Trigger * WolfSnap.Trigger && !world.WolfJumps.SameLevel(wolf.Pos, at)
             ? step : WolfBodies.Closing(wolf, at, step, dt);
-        if (wolf.Aggressive && direct < 0 && !world.DoorTug.Tugged) {
+        if ((wolf.Aggressive || wolf.Pos == at) && direct < 0 && !world.DoorTug.Tugged) {
             // Make room to leap at a run when the player comes inside reach.
             var from = wolf.Pos;
             var away = from == at ? Vector2.Right : (from - at).Normalized();

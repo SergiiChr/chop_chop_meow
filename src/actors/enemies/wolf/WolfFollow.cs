@@ -68,7 +68,7 @@ public sealed class WolfFollow(World world) {
                 && (wolf.Pos - world.Player).Normalized().Dot(direction) > .7f) {
                 // Every wave sends it back out to its circle, one already following too.
                 wolf.Follow = FollowStage.BackingOff; wolf.Watched = world.Player;
-                // The fire stops a wolf still gathering itself to snap; one already in the air lands.
+                // The fire stops a wolf still on its last stride before a snap; one already in the air lands.
                 if (wolf.Snap > 0 && WolfSnap.Winding(wolf)) wolf.Snap = 0;
             }
     }

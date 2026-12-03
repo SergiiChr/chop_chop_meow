@@ -82,21 +82,24 @@ public static class WolfJumpChecks {
     }
 
     private static void CheckAWolfJumpsBeforeBitingAcrossALedge(GameData data) {
-        var world = NightWorld(data);
-        var wall = InstallSurface(world);
-        wall.Height = 1.8f;
-        world.Player = wall.Edge + Vector2.Right * .10f;
-        var wolf = PlaceWolf(world, new Wolf { Pos = wall.Edge - Vector2.Right * .95f, Target = world.Me.Id });
-        Require(!world.WolfSnap.Commit(wolf, world.Player, false), "the wolf must not commit a snap through the wall");
-        var preyOnTop = world.Player;
-        world.Player = wall.Edge - Vector2.Right * .01f;
-        Require(world.WolfSnap.Commit(wolf, world.Player, false), "the wolf must be able to snap on its own side");
-        world.Player = preyOnTop;
-        world.WolfSnap.Tick(wolf, WolfSnap.Windup + WolfSnap.Flight);
-        Require(world.Health == 100, "a player who crossed the lip during windup must escape the bite");
-        RunWolf(world, wolf, wall.Edge, 3, () => wolf.Jump != null);
-        Require(world.Health == 100 && wolf.Jump?.Kind == WolfJumpKind.WallUp,
-            "a wolf within biting distance below the player must jump the ledge first");
+        foreach (float pastLip in new[] { .10f, 1.1f }) {
+            var world = NightWorld(data);
+            var wall = InstallSurface(world);
+            wall.Height = 1.8f;
+            world.Player = wall.Edge + Vector2.Right * pastLip;
+            var wolf = PlaceWolf(world, new Wolf { Pos = wall.Edge - Vector2.Right * .99f, Target = world.Me.Id });
+            Require(!world.WolfSnap.Commit(wolf, world.Player, Vector2.Zero, throat: false), "the wolf must not commit a snap through the wall");
+            var preyOnTop = world.Player;
+            world.Player = wall.Edge - Vector2.Right * .01f;
+            Require(world.WolfSnap.Commit(wolf, world.Player, Vector2.Zero, throat: false), "the wolf must be able to snap on its own side");
+            world.Player = preyOnTop;
+            world.WolfSnap.Tick(wolf, WolfSnap.Windup + WolfSnap.Flight, Vector2.Zero);
+            Require(world.Health == 100 && wolf.Pos.X < wall.Edge.X,
+                "the snap must stop below the ledge when the player crosses the lip during windup");
+            RunWolf(world, wolf, wall.Edge, 3, () => wolf.Jump != null);
+            Require(world.Health == 100 && wolf.Jump?.Kind == WolfJumpKind.WallUp,
+                "a wolf within biting distance below the player must jump the ledge first");
+        }
     }
 
     private static void CheckAnObliqueWallJumpPlantsEachPawOnTheFace(GameData data) {

@@ -65,6 +65,13 @@ public partial class WorldView : Node3D {
     internal bool ReviewPlayerHidden;
     public float? CameraPitch;
     private Camera3D camera = null!;
+    internal OverheadCameraTurn OverheadCamera { get; } = new();
+
+    /// <summary>Turns the overhead camera without changing the first-person view.</summary>
+    internal void TurnOverheadCamera(int quarters) {
+        if (!FirstPerson) OverheadCamera.Turn(quarters);
+    }
+
     private readonly FirstPersonCamera firstPerson = new();
     public bool FirstPersonPreview, MouseLook;
     /// <summary>The first-person view follows the eagle's landing before the usual overhead death view.</summary>
@@ -493,7 +500,8 @@ public partial class WorldView : Node3D {
         camera.Size = (AnimationReview ? (ReviewWolfClip >= 0 ? 3.2f : ReviewClip >= 0 ? 2.6f : WaterReview != null ? 3.4f : 11) / ReviewZoom : BaseSize) / Zoom;
         float pitch = Mathf.DegToRad(AnimationReview ? ReviewPitch : CameraPitch ?? Pitch), across = MathF.Cos(pitch) * Mathf.Sqrt2 / 2;
         float turn = AnimationReview && WaterReview != null ? CameraTurn - ReviewTurn : CameraTurn;
-        var back = new Vector3(across, MathF.Sin(pitch), across).Rotated(Vector3.Up, Mathf.DegToRad(turn));
+        var back = To3(OverheadCamera.RotateGround(new Vector2(across, across)), MathF.Sin(pitch))
+            .Rotated(Vector3.Up, Mathf.DegToRad(turn));
         var target = AnimationReview ? ReviewCenter + To3(reviewActor.Position, WaterReview != null ? reviewActor.Lift : 0)
             : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? followed, ReviewCameraLift + caveCameraFloor);
         if (badlandsShown) target.Y += BadlandsTerrain.Height(followed);
@@ -744,12 +752,14 @@ public partial class WorldView : Node3D {
 
     // The camera is orthogonal, so where a point shows on screen is a straight-line function of where it is in the world.
     // Read once a frame, it places every tree, building and head on screen without asking the camera for each.
-    private Vector2 screenOrigin, screenX, screenZ, screenUp;
+    private Vector2 screenOrigin, screenX, screenZ, screenUp, towardCamera;
     private void ReadScreenAxes() {
         screenOrigin = camera.UnprojectPosition(Vector3.Zero);
         screenX = camera.UnprojectPosition(Vector3.Right) - screenOrigin;
         screenZ = camera.UnprojectPosition(Vector3.Back) - screenOrigin;
         screenUp = camera.UnprojectPosition(Vector3.Up) - screenOrigin;
+        var back = camera.Basis.Z;
+        towardCamera = new Vector2(back.X, back.Z);
     }
     /// <summary>Where a world position shows on screen, by the axes last read.</summary>
     private Vector2 OnScreen(Vector2 at, float height = 0) => screenOrigin + screenX * at.X + screenZ * at.Y + screenUp * height;
@@ -772,7 +782,7 @@ public partial class WorldView : Node3D {
 
     private bool Covers(Thing tree, Thing thing, float ppu) {
         // Depth decides which object is in front; projected volumes must then actually overlap.
-        if (tree.X + tree.Y <= thing.X + thing.Y) return false;
+        if ((tree.Pos - thing.Pos).Dot(towardCamera) <= 0) return false;
         var thingHits = HitsOf(thing);
         Span<Rect2> thingRects = stackalloc Rect2[thingHits.Length];
         for (int i = 0; i < thingHits.Length; i++) thingRects[i] = ScreenRect(thing.Pos, thingHits[i], ppu);
@@ -784,7 +794,7 @@ public partial class WorldView : Node3D {
     }
 
     private bool TreeCoversPerson(Thing tree, Vector2 person, float ppu) {
-        if (tree.X + tree.Y <= person.X + person.Y) return false;
+        if ((tree.Pos - person).Dot(towardCamera) <= 0) return false;
         var head = OnScreen(person, 1.2f);
         foreach (var hit in HitsOf(tree)) if (ScreenRect(tree.Pos, hit, ppu).HasPoint(head)) return true;
         return false;
@@ -829,6 +839,8 @@ public partial class WorldView : Node3D {
         // The sun and the light move every frame by the window's own clock, which each server update corrects.
         UpdateLighting(Clocked(dayClock, World.Time, true, dt));
         UpdateLook(dt);
+        bool mountainCutaway = !OverheadCamera.AtStartingAngle && !FirstPerson && !belowShown && !badlandsShown;
+        terrainView.SetOverheadMountainCutaway(mountainCutaway);
         UpdateFog();
         overlay.QueueRedraw();
     }
@@ -967,7 +979,7 @@ public partial class WorldView : Node3D {
             if (work is ActorAction.Hammer or ActorAction.Pack or ActorAction.Grind or ActorAction.TwistRope && assignment?.Processing != true && assignment?.Kind is not (ThingKind.Mine or ThingKind.Pier)) work = ActorAction.Idle;
             var campfire = work is ActorAction.Sit or ActorAction.Perch ? CampfireMusicView.At(World, Sounds, worker) : default;
             // A protester turns the sign toward the camera.
-            var facing = work == ActorAction.Protest ? worker.Pos + Vector2.One
+            var facing = work == ActorAction.Protest ? worker.Pos + (FirstPerson ? Vector2.One : OverheadCamera.RotateGround(Vector2.One))
                 : work is ActorAction.Sit or ActorAction.Perch ? worker.Pos + Vector2.FromAngle(worker.LunchHeading) : work == ActorAction.Pack && assignment?.Kind == ThingKind.Packer ? worker.Pos + Vector2.Down.Rotated(assignment.Rotation)
                 : assignment is { Kind: ThingKind.Mine } mine ? Mines.Facing(mine, worker.Pos) : assignment?.Pos ?? worker.Pos;
             if (assignment is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) facing = PierSite.ConstructionTarget(assignment);
@@ -1511,8 +1523,11 @@ public partial class WorldView : Node3D {
             // That only changes when it is seen again, by this player or another, or when night falls or lifts,
             // so such a thing is settled once and then left alone: only what is in sight is drawn every frame.
             bool live = everything || InSight(t);
-            // What a thing drawn as last seen can show: what a memory keeps of it (World.LookAround) that its kind draws, and night in a cabin's windows.
-            var look = (t.Pos, t.Remaining, t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage : t.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.WolfCorpse || t.IsDug ? t.Progress : 0, t.MineStage, t.PierStage, t.FarmStage, t.Kind == ThingKind.Hut && dark, live);
+            // The look records details remembered in fog and whether a cabin's windows light up at night.
+            float progress = t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage
+                : t.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.WolfCorpse || t.IsDug ? t.Progress : 0;
+            var look = (t.Pos, t.Remaining, progress, t.MineStage, t.PierStage, t.FarmStage,
+                t.Compost, t.Kind == ThingKind.Hut && dark, live);
             if (!live && prop.Seen && prop.Look == look) continue;
             Show(prop, true);
             if (prop is not BoatProp && prop.Look.Pos != t.Pos) prop.Root.Position = RestsAt(t);
@@ -1843,9 +1858,9 @@ public partial class WorldView : Node3D {
                 prop.Body.Position = new Vector3(wobble * .02f, 0, 0);
                 break;
             case PileProp pile:
-                // Remembered piles carry no inventory, so they keep the stacks they had when last seen.
-                if (!live) break;
-                WorldModels.SyncPile(pile, t, World.Data);
+                // The border can be remembered, but the inventory must not be read again from outside sight.
+                if (live) WorldModels.SyncPile(pile, t, World.Data);
+                else pile.ShowCompostBorder(SurfaceFirstPerson ? World.Remembered(t.Id)?.Compost == true : t.Compost);
                 break;
             case FarmProp farm:
                 farm.Plumbing!.Water(live && t.PlumbingInstalled && t.ReceivingWater, Elapsed);
@@ -2151,13 +2166,15 @@ public partial class WorldView : Node3D {
             bool glances = (wolf.Follow == FollowStage.Circling || fire) && wolf.Flee <= 0 && (Elapsed + wolf.Id * WolfModel.GlanceApart) % WolfModel.GlanceEvery < WolfModel.GlanceSeconds;
             float glance = glances ? Math.Clamp(Mathf.AngleDifference(model.Yaw, ActorAnimation.Yaw(hunted - wolf.Pos, model.Yaw)), -WolfModel.MaxGlance, WolfModel.MaxGlance) : 0;
             model.Glance = Mathf.MoveToward(model.Glance, glance, dt * WolfModel.GlanceRate);
-            if (wolf.Recover > model.Recover) {
+            bool landed = WolfSnap.Landed(wolf, model.WasAttacking) || wolf.Recover > model.Recover;
+            if (landed) {
                 model.LandedFor = 0;
                 Sounds?.Play(Footsteps.Sound(World, wolf.Pos), wolf.Pos, pitch: .78f);
                 if (World.Sees(wolf.Pos)) Burst(To3(wolf.Pos, .08f), FallDust, 3, .4f, .8f, -.25f, .14f, 1.4f);
             } else model.LandedFor += dt;
+            model.WasAttacking = WolfSnap.Active(wolf);
             model.Recover = wolf.Recover;
-            bool committed = WolfSnap.Active(wolf) || wolf.Recover > 0 || wolf.Pinning;
+            bool committed = landed || WolfSnap.Active(wolf) || wolf.Recover > 0 || wolf.Pinning;
             bool struck = model.Struck || model.Recoiling > 0, running = moved.LengthSquared() > 1e-6f && !wolf.Feeding && !struck;
             // No faster than a wolf backs off.
             bool slow = moved.Length() <= dt * WolfBodies.BackOffSpeed + 1e-4f;
@@ -2199,16 +2216,15 @@ public partial class WorldView : Node3D {
             if (stepsRound) model.Drift += (ActorAnimation.Forward(model.Yaw) - ActorAnimation.Forward(faced)) * WolfModel.HipsBehind;
             model.Root.Visible = DrawsAt(wolf.Pos);
             bool wary = follows || HuntedTorchLit(wolf);
-            bool gathers = WolfSnap.Winding(wolf);
+            bool striding = WolfSnap.Winding(wolf);
             float flight = WolfSnap.FlightOf(wolf), left = WolfSnap.Remaining(wolf);
-            float wind = gathers ? 1 - (left - flight) / WolfSnap.Windup : 1;
-            float drive = gathers ? 0 : 1 - left / flight;
+            float drive = striding ? 0 : 1 - left / flight;
             float rise = 0;
             if (!wolf.Pinning) model.Pinned = 0;
             if (model.Struck) model.Stand(Elapsed + wolf.Id % 7, dt, true);
             else if (model.Recoiling > 0) model.Recoil(1 - model.Recoiling / WolfModel.RecoilSeconds, dt, threatening);
             else if (threatening && !wolf.Feeding) model.Threaten(Elapsed + wolf.Id % 7, dt);
-            else if (wolf.Leap > 0 && !gathers) {
+            else if (wolf.Leap > 0 && !striding) {
                 model.Leap(drive, dt, jawsUp: FallBackView.Throat(Vector2.Zero, Vector2.Up, 0).Y);
                 rise = Movement.Rise(drive * flight, flight);
             } else if (wolf.Feeding) {
@@ -2217,9 +2233,9 @@ public partial class WorldView : Node3D {
                     model.Pinned += dt;
                     PinAt(model, hunted, FeedingSpots.PawsOnChest(model, RigOf(wolf.Target)), Elapsed + wolf.Id % 7, dt);
                 } else model.Feed(Elapsed + wolf.Id % 7, dt, false);
-            } else if (committed) {
+            } else if (WolfSnap.InAir(wolf) || wolf.Recover > 0 || landed) {
                 float settle = wolf.Recover > 0 ? model.LandedFor / WolfModel.SettleSeconds : 0;
-                model.Snap(wind, drive, settle, dt);
+                model.Snap(1, drive, settle, dt);
             } else if (stepsRound) model.Move(Math.Abs(turned) * WolfModel.TurnStep, dt, false, wary);
             else if (wolf.Howl > 0) model.Howl(1 - wolf.Howl / wolf.HowlLength, dt);
             else if (braking) model.Brake(moved.Length(), dt);
@@ -2269,7 +2285,7 @@ public partial class WorldView : Node3D {
         int previousDust = (int)(model.CounterProgress * 4);
         model.CounterStage = stage; model.CounterProgress = progress;
         model.KnockBack = model.Drift = Vector2.Zero;
-        model.Struck = false; model.Recoiling = model.Recover = 0; model.Stagger = wolf.Stagger;
+        model.Struck = false; model.Recoiling = model.Recover = 0; model.WasAttacking = false; model.Stagger = wolf.Stagger;
         model.Root.Visible = DrawsAt(wolf.Pos);
         model.Root.Position = To3(wolf.Pos, World.WalkingHeight(wolf.Pos) + WolfCounter.Height(wolf));
         model.Yaw = ActorAnimation.Yaw(Vector2.FromAngle(wolf.Heading), model.Yaw);

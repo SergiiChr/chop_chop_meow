@@ -217,6 +217,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Space otherwise | Swing an axe or fist along the held movement keys, the last direction you walked, or where you look in first person |
 | F5 / F9 | Quick save / load to the current slot; until a slot is chosen they open the save or load screen |
 | Escape | Cancel placement, assignment or the walk to a cabin, close a day open in the Diary, close a panel, or open the pause menu with the Goal Log, save, load, options, Controls, new game and quit |
+| `[` / `]` | Glide the overhead camera through a 90° turn in either direction |
 | Mouse wheel | Zoom in the overhead view |
 | LMB on an item slot | Pick up the entire stack or put down the held stack |
 | Alt-click an item slot or recipe card | Open the Recipe map at that item without moving, using or crafting it |
@@ -476,7 +477,9 @@ without asking.
 A gravel path tile turns red and comes up the same way, when the mouse is on gravel with no building over it.
 Right-click switches between the surface and underground.
 Press Esc to put the selector away.
-A building's cost and everything in it go to your backpack, and what does not fit waits in a recovery box where it stood; a mine also gives back the timber, iron and stone delivered to it.
+The materials in a building's current build recipe and everything inside it go to your backpack.
+Anything that does not fit waits in a recovery box where the building stood.
+A mine also gives back the timber, iron and stone delivered to it.
 A cabin someone is in, or a trading post with a cart out, stays up until they come out or the cart is back.
 
 ## Survival
@@ -641,7 +644,8 @@ Those spots stay clear of other buildings.
 | Storage chest | 8 wood |
 | Campfire | 6 wood, 4 stone |
 | Cabin | 20 wood, 8 stone |
-| Pile, farm plot | 8 wood |
+| Pile | 12 planks |
+| Farm plot | 8 wood |
 | Gravel path, one tile | 4 gravel |
 | Trading post | 10 wood, 4 stone |
 | Crafting bench | 10 planks |
@@ -962,7 +966,8 @@ A pile of crates takes more crates of the same good.
 
 ### Piles
 
-A pile (8 wood) is a 3×3 yard for one resource, holding 14 stacks that show as a heap of the resource itself, bigger the more it holds.
+A pile (12 planks) is a 3×3 yard for one resource, holding 14 stacks that show as a heap of the resource itself, bigger the more it holds.
+The heap rests on four wooden pallets in a square.
 Its resource is set by its filter, which has one row and one item: what workers bring is also what they take.
 A new pile takes nothing from workers until its filter names a resource.
 Set the filter on an empty pile, or put a first resource in by hand and the filter is set to it.
@@ -976,6 +981,7 @@ Piles are walkable and snap edge to edge to a pile beside them, so they line up 
 
 ### Compost
 
+Switching a pile to compost adds a raised border of two stacked planks on each side.
 The compost switch in the header of an empty pile with no filter makes it take leaves, grass and any food, cooked, raw or half-made, and turn 4 of them into 1 fertilizer every in-game hour.
 It keeps its own filters. An empty bottle stays in the pile after its jam composts.
 
@@ -1171,8 +1177,8 @@ A wall between you and the camera is left out of view down to a low rim along th
 Where your passage runs under another, the one above is left out of view round you.
 Bent over, you carry a lantern out in front of you at the height of your chest.
 
-Underground the camera stays as it is outside, the keys move you as they do there, and the mouse wheel zooms as it does outside.
-You keep the zoom you walked in with.
+You keep the overhead camera angle and zoom you walked in with.
+The bracket keys, movement keys and mouse wheel work the same underground as outside.
 The Layer button shows the caves on the underground layer.
 
 The options have "Cave minimap (debug)", for work on the caves, off at first.
@@ -1215,8 +1221,8 @@ If you die underground, the recovery box stays where you fell, and one for what 
 
 Crush rocks at a bench with a steel hammer for 10 gravel per stone, or cut stone bricks for 1 gravel alongside each pair.
 A gravel path is a building of one tile, a metre square, for 4 gravel.
-You and your workers move 1.2 times as fast on gravel, walking or sprinting, and your steps crunch; a wolf at your heels
-still outruns a walk.
+You and your workers move 1.2 times as fast on gravel, walking or sprinting, and your steps crunch.
+A chasing wolf can still catch you.
 Workers keep their usual routes, so lay paths along the lines they already walk.
 
 Tiles join into paths three quarters of a metre wide with round ends:
@@ -1464,7 +1470,7 @@ Wolves are the same every night: one stands two blows of a steel axe and falls t
 A wolf that smells you within 30 metres while you are out in the open, but too far off to see you, turns to you where it stands, up to 1.3 seconds for a wolf walking away from you, then howls, and every patrolling wolf within 80 metres runs to the howl, ready to smell you on the way.
 After its howl it closes in, and once it is near enough to see you outside firelight it breaks into a sprint.
 A wolf that finds you already within sight goes for you without a howl.
-A sprinting wolf gallops faster than you walk, but sprinting outruns it.
+A galloping wolf can catch you even if you sprint straight away.
 A wolf that reaches you stops at biting distance, about a metre off, and waits there without biting while another wolf tugs you and it has no arm of yours to take.
 
 ### Fighting
@@ -1496,9 +1502,11 @@ A wolf winces, hops sideways and skids if it survives a weapon blow on its first
 second hop behind you, lands on its forepaws and slides its hindquarters round to face you. Only then can it bite again.
 In tight ground it recoils and growls. A struck wolf runs whenever it moves in the open, and later hits still make it reel.
 
-A wolf at biting distance plants its paws and crouches for 0.3 seconds, then makes a short leap along that line.
+A wolf at biting distance aims ahead of you and leaps out of its stride.
 Wolves leave room for packmates to land and run aside if they are too close to leap and blocked from backing up.
-Its jaws close as it lands. Step sideways during the crouch or leap to get clear.
+Its jaws close as it lands. If the bite connects, the wolf keeps running.
+It can follow a jog through a turn or catch a straight sprint. Running toward the wolf brings you into its jaws sooner.
+Hold Shift and cut sharply across its path as it runs in or leaps to get clear.
 A blow that lands before the jaws close interrupts the bite.
 A wolf that misses lands hard and stands for about half a second, giving you time to counter.
 A wolf you have hit then runs in an arc away from you and back in for another bite.
@@ -1529,7 +1537,7 @@ Double-click a lit torch in the backpack or on the hotbar to put it out and stow
 Swinging four times within 2 seconds, as fast as swings go, puts it out with a message.
 Relighting takes the same 2 seconds and keeps the burn time it had left.
 
-While it burns, a lone wolf that you have yet to hit still creeps in slowly. A swing toward it scares it into follow mode and stops a bite it was gathering itself for.
+While it burns, a lone wolf that you have yet to hit still creeps in slowly. A swing toward it scares it into follow mode and stops a bite it was running in for.
 Every wave sends the wolves it reaches walking back out to their circle, however near they were, a second wave as much as a first.
 Take any step toward one that is still backing off and it stops backing off: alone it runs, and among others it stands its ground, both as below.
 Wolves in follow mode keep circling you at a walk at the edge of the light, about 4.5 metres off, each the way round it took at random; those going the same way spread evenly, and each wanders a little in and out and ahead and back, and turns its head to you now and then.
@@ -1635,8 +1643,9 @@ A player left inside goes on seeing the other one dragged out for a moment befor
 
 ### Wolf kills
 
-At half health or less, away from fire and shelter, a nearby wolf crouches for a longer leap at your throat.
-You can step clear of this leap too. If it catches you, the wolf pins you, the pack rushes in to feed and you die within seconds.
+At half health or less, away from fire and shelter, a nearby wolf takes a running leap at your throat.
+A sharp turn across the leap during a Shift sprint can dodge it too.
+If it catches you, the wolf pins you, the pack rushes in to feed and you die within seconds.
 Wolves that kill you by a pin or a bite eat your food, but leave empty jam bottles in the recovery box. After a pin the pack keeps feeding until you respawn.
 
 A slain wolf falls over and leaves a carcass that lasts until it is butchered: hold right mouse on it for 4 raw meat.

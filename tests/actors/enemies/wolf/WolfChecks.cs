@@ -23,7 +23,7 @@ public static class WolfChecks {
         Test(CheckWolfLeapPinsAndKillsAPlayerOnHalfHealth, data);
         Test(CheckWolfThatBitesAPlayerToDeathEatsTheirFood, data);
         Test(CheckAWolfThatFindsAPlayerInSightGoesForThemWithoutAHowl, data);
-        Test(CheckSprintOutrunsWolf, data);
+        Test(CheckAWolfCatchesAStraightRun, data);
         Test(CheckDensLetWolvesOutAtDusk, data);
         Test(CheckARandomDenLetsOneMoreWolfOutEveryHour, data);
         Test(CheckWolvesAreNoStrongerOnLaterNights, data);
@@ -217,25 +217,21 @@ public static class WolfChecks {
         Require(wolf.Target == world.Me.Id && wolf.Howl == 0 && !heard.Any(name => name.StartsWith("wolf_howl", StringComparison.Ordinal)), "a wolf that finds a player within its sight should go for them without a howl");
     }
 
-    private static void CheckSprintOutrunsWolf(GameData data) {
-        // Fleeing straight away from a wolf four tiles behind for two seconds: walking loses ground, sprinting slowly gains it.
-        float Gap(bool sprinting) {
-            var world = NightWorld(data);
-            var wolf = new Wolf { Pos = world.Player + new Vector2(-4, 0) };
-            PlaceWolf(world, wolf);
-            world.Me.Sprinting = sprinting;
-            var start = world.Player;
-            float closest = float.MaxValue;
-            for (int i = 0; i < 40; i++) {
-                world.MovePlayer(Vector2.Right * .05f * data.MoveSpeed(sprinting));
-                world.Tick(.05f);
-                closest = Math.Min(closest, wolf.Pos.DistanceTo(world.Player));
+    private static void CheckAWolfCatchesAStraightRun(GameData data) {
+        foreach (bool sprinting in new[] { false, true }) {
+            foreach (float health in new[] { 100f, 49f }) {
+                var world = NightWorld(data);
+                SetNeeds(world, health: health);
+                PlaceWolf(world, new Wolf { Pos = world.Player - Vector2.Right * 4 });
+                world.Me.Sprinting = sprinting;
+                var start = world.Player;
+                for (int i = 0; i < 150 && world.Health == health && !world.Mauled; i++)
+                    WolfSteps.WalkThroughSnap(world, Vector2.Right, .02f);
+                Require(world.Player.X > start.X + 2, "the player should have room to run east from the wolf");
+                Require(health == 100 ? world.Health < health : world.Mauled,
+                    $"a wolf should catch and hit a player running straight away (sprinting {sprinting}, health {health})");
             }
-            Require(world.Player.DistanceTo(start) > 7, "the open ground east of the test spot must let the player flee");
-            return sprinting ? wolf.Pos.DistanceTo(world.Player) : closest;
         }
-        Require(Gap(false) < 3, "a chasing wolf must be faster than a walking player");
-        Require(Gap(true) > 4.1f, "a sprinting player must outrun a chasing wolf");
     }
 
     private static void CheckDensLetWolvesOutAtDusk(GameData data) {
