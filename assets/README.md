@@ -66,7 +66,9 @@ Models are assembled from code-built or baked Godot meshes.
   with rounded, uneven boulders and smaller stones that roll on their own faces. They use the same scan as surface stone.
 - `src/world/environments/tunnel/display/TunnelShape.cs` builds the fractured rock and the stone lining of the tunnel.
   Its finished mouths have wedge-shaped arch stones, staggered grey masonry, a mossy top course and sloping wing walls.
-  `TunnelView` shows the tunnel as it opens and keeps the player visible from above by cutting away the near wall.
+  The placement outline follows the cliff surface at the valley entrance.
+  `TunnelView` cuts away the near wall and roof in the overhead view. The valley and Badlands terrain share
+  `assets/environment/tunnel/cutaway.gdshaderinc` so the opening stops at the advancing rock face.
   `TunnelMarkerProp` draws the survey board, explosive spots and the one fuse at the valley entrance.
 - `assets/environment/cave/sunshaft.gdshader` softens the beams through the gaps in the far cave deposit.
   `exit_daylight.gdshader` shows the bright steppe through the outline of the cleared arch.
