@@ -53,7 +53,7 @@ public sealed class WolfPatrols(World world) {
         for (int i = s.Wolves.Count - 1; i >= 0; i--) {
             var wolf = s.Wolves[i];
             if (WolvesRetreat && wolf.Mode != WolfMode.Home) GoHome(wolf);
-            if (wolf.Target != 0) continue;
+            if (wolf.Target != 0 || wolf.Jump != null) continue;
             if (wolf.DoorCheck != DoorCheckStage.None) { world.DoorCheck.Tick(wolf, dt); continue; }
             if (world.WolfHunt.RecoverFromHit(wolf, dt)) continue;
             float step = dt * (wolf.Aggressive ? world.WolfHunt.RunSpeed : data.WolfTrot);
@@ -84,17 +84,21 @@ public sealed class WolfPatrols(World world) {
         return pick;
     }
     /// <summary>
-    /// Walks a patrolling wolf on its heading; ground ahead nobody can stand on, or firelight, turns it a new random way it can take.
+    /// Walks a patrolling wolf on its heading; ground ahead nobody can stand on, a ledge too tall or deep for it, or
+    /// firelight, turns it a new random way it can take.
     /// A wolf already in firelight, such as one let out of a den beside a camp, may walk on to get out of it.
     /// </summary>
     private void Wander(Wolf wolf, float step) {
         bool lit = world.Protected(wolf.Pos);
         var ahead = wolf.Pos + Vector2.Right.Rotated(wolf.Heading) * step;
-        for (int tries = 0; !Roams(ahead, lit) && tries < 12; tries++) {
+        for (int tries = 0; !Open(ahead) && tries < 12; tries++) {
             wolf.Heading = (float)wolfRandom.NextDouble() * MathF.Tau;
             ahead = wolf.Pos + Vector2.Right.Rotated(wolf.Heading) * step;
         }
-        if (Roams(ahead, lit)) wolf.Pos = ahead;
+        if (Open(ahead)) wolf.Pos = ahead;
+
+        // Ground ahead it can stand on and get to, past any ledge too tall or deep for it.
+        bool Open(Vector2 p) => Roams(p, lit) && world.WolfJumps.WayOpen(wolf.Pos, p);
     }
     private bool Roams(Vector2 p, bool lit) => world.CanStand(p) && (lit || !world.Protected(p));
     /// <summary>Sends a wolf back to patrolling on a heading, hunting nobody.</summary>

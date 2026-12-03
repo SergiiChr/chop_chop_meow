@@ -28,6 +28,8 @@ internal static class WolfShape {
 
     /// <summary>How far the sole sits below the paw bone when the paw is flat on the ground.</summary>
     public const float Sole = .035f;
+    /// <summary>The lowest point on the front ring of the chest, in the standing model.</summary>
+    public static readonly Vector3 Brisket = new(0, .38f, .30f);
     /// <summary>Where the jaws close on what the wolf bites, just behind the nose, at rest.</summary>
     public static readonly Vector3 Bite = new(0, .826f, .76f);
 
@@ -172,7 +174,7 @@ internal static class WolfShape {
         (float Z, float Top, float Bottom, float Half, float Keel)[] body = {
             (-.53f, .67f, .6f, .03f, 0), (-.5f, .72f, .54f, .1f, .1f), (-.44f, .755f, .5f, .145f, .15f), (-.34f, .775f, .49f, .155f, .2f),
             (-.22f, .785f, .51f, .145f, .2f), (-.08f, .795f, .47f, .15f, .3f), (.07f, .815f, .41f, .17f, .4f), (.19f, .835f, .37f, .178f, .45f),
-            (.3f, .835f, .38f, .17f, .45f) };
+            (Brisket.Z, .835f, Brisket.Y, .17f, .45f) };
         // The thick maned neck carries on from the chest as one surface, its sections tipping back as it rises to the head.
         var neck = new[] {
             new Ring(new Vector3(0, .64f, .385f), .16f, .2f, Chest, -1, 0, .4f, 18), new Ring(new Vector3(0, .71f, .45f), .148f, .165f, Chest, Neck, .5f, .3f, 38),

@@ -47,7 +47,7 @@ internal sealed class InteractionApproach(World world, UiKit kit) {
         if (route.Count == 0) {
             next = 0;
             var found = searching ? WalkSearch.Result.Searching
-                : search.Begin(world.Player, use.Stand, route, exact: true, wholeWalk: true);
+                : search.Begin(world.Player, use.Stand, route, exact: true, SurfaceCrossing.LedgesFor(world.S.Backpack), wholeWalk: true);
             if (found == WalkSearch.Result.Searching) found = search.Continue(route, TilesPerFrame);
             searching = found == WalkSearch.Result.Searching;
             if (searching) return Vector2.Zero;
@@ -63,7 +63,7 @@ internal sealed class InteractionApproach(World world, UiKit kit) {
     internal void Move(float distance, float? seconds = null) {
         if (distance <= 0 || next >= route.Count) return;
         var from = world.Player;
-        world.MovePlayer(from.MoveToward(route[next], distance) - from, seconds);
+        world.MovePlayer(from.MoveToward(route[next], distance) - from, seconds, route[next]);
         if (world.Player != from) retried = false;
         else if (retried) NoPath();
         else { route.Clear(); retried = true; }

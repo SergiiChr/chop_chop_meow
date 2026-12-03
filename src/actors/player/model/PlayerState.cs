@@ -6,6 +6,9 @@ namespace ChopChopMeow;
 
 /// <summary>One player's body and belongings, saved with the world under the key of the machine they play from.</summary>
 public sealed class PlayerState {
+    internal CrossingMotion SurfaceCrossing;
+    internal CrossingRange ReportedCrossing;
+    internal int ReportedCrossingWarp;
     /// <summary>The key of the machine this player plays from, which the save stores them under; empty until a machine claims them.</summary>
     [JsonIgnore] public string Key { get; set; } = "";
     /// <summary>Network peer id while playing on a server; 1 in a world this machine runs itself.</summary>

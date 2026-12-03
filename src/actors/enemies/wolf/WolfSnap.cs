@@ -59,7 +59,9 @@ public sealed class WolfSnap(World world) {
         float heading = aim.LengthSquared() > 1e-6f ? aim.Angle() : wolf.Heading;
         if (world.S.Actor.Door != Doorway.None) landingGap = Math.Min(landingGap, gap - ShortestHop);
         var landing = mark - Vector2.FromAngle(heading) * landingGap;
-        if (!world.WolfBodies.HasLandingRoom(wolf, landing, heading)) return false;
+        // A lunge never carries a wolf up or down a ledge: it jumps those first.
+        if (!world.WolfBodies.HasLandingRoom(wolf, landing, heading) || !world.WolfJumps.SameLevel(wolf.Pos, mark) ||
+            !world.WolfJumps.SameLevel(wolf.Pos, landing)) return false;
         wolf.Heading = heading;
         wolf.SnapTo = landing;
         // If the runner will reach the jaws during the last stride, spring straight from the chase.
@@ -99,7 +101,8 @@ public sealed class WolfSnap(World world) {
         // The runner can cover the last few centimetres between ticks while already within biting reach.
         if (approaching && next == 0 && gap > 0)
             stepTo -= ahead * Math.Min(0, (stepTo - wolf.Pos).Dot(ahead));
-        wolf.Pos = ClearTo(wolf.Pos, stepTo);
+        // The landing can move as the prey runs. A snap still stops at any ledge along its path.
+        if (world.WolfJumps.SameLevel(wolf.Pos, stepTo)) wolf.Pos = ClearTo(wolf.Pos, stepTo);
         if (wolf.Pos != stepTo) wolf.SnapTo = wolf.Pos;
         if (throat) wolf.Leap = next;
         else wolf.Snap = next;
@@ -151,7 +154,7 @@ public sealed class WolfSnap(World world) {
         var jaws = wolf.Pos + Vector2.FromAngle(wolf.Heading) * (throat ? ThroatJawsAhead : JawsAhead);
         var steps = DoorwayPath.UsesBody(world.S.Actor.Door) ? world.Find(world.S.Actor.DoorCabin) : null;
         bool hit = !world.Downed && !world.DoorTug.Tugged && jaws.DistanceSquaredTo(mark) <= Reach * Reach &&
-            ClearTo(wolf.Pos, mark, steps) == mark;
+            world.WolfJumps.SameLevel(wolf.Pos, mark) && ClearTo(wolf.Pos, mark, steps) == mark;
         if (!hit) {
             wolf.Recover = MissRecovery;
             if (wolf.Aggressive) world.WolfHunt.CircleOnMiss(wolf);

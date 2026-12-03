@@ -111,6 +111,10 @@ public sealed class Wolf : IWalker {
     public float Howl { get; set; }
     /// <summary>Seconds the current howl lasts in all, the length of its recording.</summary>
     public float HowlLength { get; set; }
+    /// <summary>The ledge the wolf is approaching for a jump or already jumping.</summary>
+    public WolfJump? Jump { get; set; }
+    /// <summary>Where the wolf stood as this tick began, to tell whether its move took it to a ledge.</summary>
+    [JsonIgnore] internal Vector2? TickFrom { get; set; }
     [JsonIgnore] public List<Vector2> Route { get; } = new();
     [JsonIgnore] public Vector2 RouteTarget { get; set; } = new(-100, -100);
     [JsonIgnore] public float RouteRetry { get; set; }
