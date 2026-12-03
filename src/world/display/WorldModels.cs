@@ -21,7 +21,7 @@ public class Prop {
     public bool? Tint;
     public bool Seen;
     /// <summary>What the model was last drawn from: where its thing stood, what of it shows, and whether it was in sight.</summary>
-    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, PierStage Pier, FarmStage Farm, bool Night, bool Live) Look;
+    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, PierStage Pier, FarmStage Farm, bool Compost, bool Night, bool Live) Look;
     /// <summary>Whether the model is drawn, kept here so it is set in Godot only when it changes.</summary>
     public bool Shown = true;
     /// <summary>Seconds since a rock or ore deposit mined of its last piece broke apart, or below zero while it has some left.</summary>
@@ -192,8 +192,16 @@ public sealed class BenchProp : Prop {
 }
 
 public sealed class PileProp : Prop {
+    public MeshInstance3D Base = null!;
     /// <summary>The heap of the good the pile holds.</summary>
     public StockPile Stock = null!;
+    private bool compostBorder;
+
+    public void ShowCompostBorder(bool show) {
+        if (compostBorder == show) return;
+        compostBorder = show;
+        Base.Mesh = show ? PileShape.CompostBase : PileShape.Base;
+    }
 }
 
 public sealed class FarmProp : Prop {
@@ -255,6 +263,7 @@ public static class WorldModels {
                 Stage(prop.Root);
             }
         }
+        var compost = Pile(); compost.ShowCompostBorder(true); Stage(compost.Root);
         Stage(Build(new Thing { Kind = ThingKind.Tree, TreeStage = 1 }).Root);
         foreach (var ore in Cliff.Ores) Stage(Build(new Thing { Kind = ThingKind.Mine, Pos = Cliff.Of(ore).MineSpot }).Root);
         Stage(new WolfModel().Root);
@@ -840,17 +849,18 @@ public static class WorldModels {
         var prop = new PileProp();
         var body = prop.Body;
         const float baseOffset = .01f;
-        Add(body, PileShape.Base, PileShape.Timber, new Vector3(0, baseOffset, 0));
+        prop.Base = Add(body, PileShape.Base, PileShape.Timber, new Vector3(0, baseOffset, 0));
         prop.Stock = new StockPile(body, new Vector3(0, baseOffset + PileShape.BoardTop, 0),
             new Vector2(2.4f, 2.4f), PileShape.HeapTriangleBudget);
         return prop;
     }
 
     /// <summary>
-    /// Refresh only visible inventory memory; the view guards this call with the existing sight check.
+    /// Shows the compost border and fills the visible heap from the pile's inventory.
     /// A pile heaps up the good it holds, more of it the fuller the pile is; a compost pile shows one mound of soil that swells with all it holds.
     /// </summary>
     public static void SyncPile(PileProp prop, Thing t, GameData data) {
+        prop.ShowCompostBorder(t.Compost);
         string item = t.Compost ? ItemShape.Compost : "", kind = ""; int count = 0, room = 0;
         foreach (var (id, held) in t.Inventory.Items) {
             if (t.Compost) { count += held; room = t.Inventory.Slots * t.Inventory.StackSize; continue; }

@@ -146,6 +146,11 @@ public static class PileChecks {
         Require(!world.SetCompost(pile, true) && said.Contains("Empty the pile before composting."), "a pile holding leaves should not turn into compost");
         pile.Inventory.Remove("leaves", 2);
         Require(world.SetCompost(pile, true), "an empty pile with no filter should turn into compost");
+        pile.Inventory.Add("leaves", 2);
+        world.Player = pile.Pos;
+        world.Look();
+        Require(world.Remembered(pile.Id) is { Compost: true, Inventory.Count: 0 },
+            "the map should remember the compost pile's appearance without copying its inventory");
     }
 
     /// <summary>A tender feeds compost from storage, skipping food when told to, and carries its fertilizer back.</summary>

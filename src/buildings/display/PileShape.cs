@@ -8,16 +8,17 @@ namespace ChopChopMeow;
 public enum Lay { Neat, Rows, Loose, Mound }
 
 /// <summary>
-/// The four pallets under a pile, and how every good heaps up: the piece a heap is made of, taken from
+/// The pallets and compost border under a pile, and how every good heaps up: the piece a heap is made of, taken from
 /// <see cref="ItemShape"/>, and where the pieces go on a pad of a given size.
 /// </summary>
 internal static class PileShape {
-    private static ArrayMesh? yard, pileBase, farmFrame, stack;
+    private static ArrayMesh? yard, pileBase, compostBase, farmFrame, stack;
     private static int? heapTriangleBudget;
     private const float PalletScale = .5f, PalletTop = .18f;
     public const float BoardTop = PalletScale * PalletTop;
     public static Mesh Yard => yard ??= BuildYard();
     public static Mesh Base => pileBase ??= BuildBase();
+    public static Mesh CompostBase => compostBase ??= BuildCompostBase();
     public static int HeapTriangleBudget => heapTriangleBudget ??= 2500 - Base.GetFaces().Length / 3;
     public static Mesh FarmFrame => farmFrame ??= BuildFarmFrame();
     public static Mesh Stack => stack ??= BuildStack();
@@ -191,6 +192,23 @@ internal static class PileShape {
         foreach (float x in new[] { -center, center })
             foreach (float z in new[] { -center, center })
                 s.AppendFrom(pallet, 0, new Transform3D(basis, new Vector3(x, 0, z)));
+        return s.Commit();
+    }
+
+    private static ArrayMesh BuildCompostBase() {
+        var s = Begin();
+        s.AppendFrom(Base, 0, Transform3D.Identity);
+        const float half = Construction.ZoneSize / 2 - .015f, thickness = .10f, height = .143f, gap = .012f;
+        const float inside = half - thickness;
+        for (int row = 0; row < 2; row++) {
+            float bottom = row * (height + gap), top = bottom + height;
+            string side = row == 0 ? "a77f55" : "b48d60";
+            // The short planks fit between the ends of the long planks, which show their end grain at each corner.
+            TimberBox(s, new(-half, bottom, -half), new(half, top, -inside), side, "c4a479", "8e6744");
+            TimberBox(s, new(-half, bottom, inside), new(half, top, half), side, "c4a479", "8e6744");
+            TimberBox(s, new(-half, bottom, -inside), new(-inside, top, inside), side, "c4a479");
+            TimberBox(s, new(inside, bottom, -inside), new(half, top, inside), side, "c4a479");
+        }
         return s.Commit();
     }
 

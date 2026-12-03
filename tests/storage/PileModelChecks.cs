@@ -23,6 +23,27 @@ public static class PileModelChecks {
         } finally { pile.Root.Free(); }
     }
 
+    public static void CheckOnlyCompostPilesShowARaisedPlankBorder(GameData data) {
+        var thing = new Thing { Kind = ThingKind.Pile, Inventory = new Inventory { Slots = 14 } };
+        var pile = (PileProp)WorldModels.Build(thing);
+        try {
+            var model = ModelSteps.AllMeshes(pile.Root).Single();
+            var palletBase = model.Mesh;
+            thing.Compost = true;
+            WorldModels.SyncPile(pile, thing, data);
+            Require(model.Mesh.GetAabb().End.Y > palletBase.GetAabb().End.Y + .1f && pile.Stock.Count == 0,
+                "even an empty compost pile should show a border above its pallets");
+            thing.Inventory.Add("leaves", 14 * 64);
+            WorldModels.SyncPile(pile, thing, data);
+            Require(pile.Stock.Count == 1 && ModelSteps.Triangles(pile.Root) <= 2500,
+                "a full bordered compost pile should show one mound within the building triangle limit");
+            thing.Inventory.Clear();
+            thing.Compost = false;
+            WorldModels.SyncPile(pile, thing, data);
+            Require(model.Mesh == palletBase, "switching compost off should bring back the unchanged pallet base");
+        } finally { pile.Root.Free(); }
+    }
+
     public static void Run(GameData data) {
         PileShape.Warm(data);
         var thing = new Thing { Kind = ThingKind.Pile, Inventory = new Inventory { Slots = 14 } };

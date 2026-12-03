@@ -32,6 +32,7 @@ public static class SimulationChecks {
         HardHatModelChecks.Run(data);
         NatureModelChecks.Run();
         Test(PileModelChecks.CheckPileRestsOnFourIdenticalPallets);
+        Test(PileModelChecks.CheckOnlyCompostPilesShowARaisedPlankBorder, data);
         Test(PileModelChecks.Run, data);
         Test(PileModelChecks.Goods, data);
         WaterModelChecks.Run(data);

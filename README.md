@@ -979,6 +979,7 @@ Piles are walkable and snap edge to edge to a pile beside them, so they line up 
 
 ### Compost
 
+Switching a pile to compost adds a raised border of two stacked planks on each side.
 The compost switch in the header of an empty pile with no filter makes it take leaves, grass and any food, cooked, raw or half-made, and turn 4 of them into 1 fertilizer every in-game hour.
 It keeps its own filters. An empty bottle stays in the pile after its jam composts.
 

@@ -183,7 +183,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   It also lays out every good across the four pallets, taking each piece from `ItemShape`.
   `WorldModels.SyncPile` fills the pile's `StockPile` from its inventory, the fuller the pile the more pieces, while
   `WorldView` keeps its sight guard, so a remembered heap shows in fog.
-  A compost pile shows one mound for all it holds.
+  A compost pile adds a raised border of two stacked planks on each side and shows one mound for all it holds.
   The 6×6 farm yard has a dirt pad inside a fitted log frame.
 - `GravelPathShape` (`src/paths/display/GravelPathShape.cs`) — one gravel path tile on its own, a flat round pad as wide
   as a path in the gravel photoscan, for the plan's icon and its ghost while placing. Laid tiles are drawn by the
