@@ -49,9 +49,10 @@ public static class BadlandsGrowth {
                 if (!BadlandsTerrain.Open(p)) continue;
                 float roll = Next(), cover = GrassCover(u, v, ground);
                 bool bigger = x % 2 == 0 && z % 2 == 0 && v > 10;
+                float height = BadlandsTerrain.Height(p);
                 // Reeds stand in the shallows and on the wet edge. Nothing else grows in the water.
-                if (ground.Bank > .44f && BadlandsTerrain.Height(p) < .32f) {
-                    if (BadlandsTerrain.Height(p) > BadlandsTerrain.WaterLevel - .12f && roll < .23f) into.Add(new(Plant.Reeds, p, .8f + Next() * .5f, Turn: Next() * Mathf.Tau));
+                if (ground.Bank > .44f && height < .32f) {
+                    if (height > BadlandsTerrain.WaterLevel - .12f && roll < .23f) into.Add(new(Plant.Reeds, p, .8f + Next() * .5f, Turn: Next() * Mathf.Tau));
                     continue;
                 }
                 // Birches gather in groves on the green ground the water keeps.
@@ -123,9 +124,13 @@ public static class BadlandsGrowth {
         static Vector2I Cell(Vector2 at) => new(Mathf.FloorToInt(at.X / 2), Mathf.FloorToInt(at.Y / 2));
     }
 
-    /// <summary>Whether a birch or bush of the Badlands has dry leaves: some of each, though never a birch on the water's green ground.</summary>
+    /// <summary>
+    /// Whether a birch or bush of the Badlands has dry leaves: some of each, though never a birch on the water's green
+    /// ground, nor an oak a player planted there.
+    /// </summary>
     public static bool Dry(Thing t) {
-        if (t.Kind is not (ThingKind.Tree or ThingKind.Bush) || !BadlandsTerrain.Contains(t.Pos)) return false;
+        bool plant = t.Kind == ThingKind.Bush || t.Kind == ThingKind.Tree && t.Id % World.TreeSpecies == Birch;
+        if (!plant || !BadlandsTerrain.Contains(t.Pos)) return false;
         float share = t.Kind == ThingKind.Bush ? DryBushes : BadlandsTerrain.Green(t.Pos) ? 0 : DryTrees;
         return Thing.Variation(t.Id, 11) < share;
     }

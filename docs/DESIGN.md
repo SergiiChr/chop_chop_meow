@@ -682,7 +682,7 @@ A player making a mortar recipe from the backpack grinds standing, with the mort
 The left fist holds the bowl out in front, and the right takes the pestle twice round the bowl's floor, then lifts it and pounds.
 Both arms are solved from where the hands have to be (`ArmReach.ArmTo`), so the pestle stays over the bowl.
 `ActorRig` turns the bowl and pestle against their forearms in the resting pose (`ActorAnimation.GrindRest`), which keeps the bowl level and the pestle leaning toward its hand.
-While someone grinds, the table's own mortar is off the counter (`WorldView.grinding`).
+While someone grinds, the table's or the bench's own mortar is off its top (`WorldView.grinding`).
 Likewise a bench's or an anvil's slotted hammer is off its top while someone swings it (`WorldView.swung`): a worker,
 who works a station only with its slotted tool and is drawn with it, or a player who carries no hammer as fast
 (`World.WorksWithSlotted`).
@@ -1441,7 +1441,7 @@ The first one waiting moves to `PlayerState.Making` when work on it starts and c
 They run at base speed times the tool's speed while the player carries it, and only while the player has stood still for `World.CraftSettle` (`PlayerState.Still`).
 The queue is written by `QueueJson`, since the generic list writer allocates on every world update.
 
-The bench runs at `BenchSpeed` times the speed of the tool in its own chisel or hammer slot (`Thing.Tools`), and like the anvil only while someone works it.
+The bench runs at `BenchSpeed` times the speed of the tool in its own chisel, hammer or mortar slot (`Thing.Tools`), and like the anvil only while someone works it.
 At a station someone has to work, a batch a player queued moves while a player or a paid worker works it; a batch for the mark moves only with a worker (`World.Hammered`).
 `Thing.Batch` says who the batch in progress was started for (`BatchFor`), and `World.PlayersWork` says whether players work it: only a queued one takes a carried tool or shows the player hammering.
 The packing station has no queue: whoever works it packs.
@@ -2316,8 +2316,12 @@ The far mouth opens onto the Badlands (`BadlandsTerrain`).
 Its ground is surveyed once on a metre grid and drawn with the same triangles used for walking heights.
 A short cave apron overlaps the surface floor, so either direction crosses without a gap.
 The deposit blocks a body on either side until the last falling stone has settled (`Caves.ExitBlocked`).
-The exterior is a rocky grassland 368 metres wide and 320 deep, with bunchgrass and scrub between layered cliffs and
-tablelands, built at load time so the view is complete from the entrance.
+The exterior is a rocky grassland 368 metres wide and 320 deep, with bunchgrass between layered cliffs and tablelands,
+built at load time so the view is complete from the entrance.
+Its birches, rocks and bushes are world things a new world gets (`BadlandsGrowth.Sow`), on the same scatter the grass
+and reeds come from, each on dry ground off the pass's trail and at least `Room` from anything else.
+Their ids are bumped to the birch species, and some birches off the water's green and some bushes have dry leaves,
+picked by id (`BadlandsGrowth.Dry`).
 A river and two streams run through it as short straight reaches (`BadlandsTerrain.Channels`).
 Their beds are part of the surveyed ground, so the water's surface is the ground mesh's triangles cut at
 `BadlandsTerrain.WaterLevel`, and a player wades wherever the bed lies within `WadeDepth` of it: along the banks.

@@ -673,15 +673,15 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         world.Player = at + new Vector2(0, .96f);
         var bench = world.Add(ThingKind.Bench, at);
         bench.Tools!.Add("steel_chisel", 1);
-        bench.Tools.Add("mortar", 1);
         string recipe = Launch.Value("--bench-recipe") ?? "stone_brick";
+        if (recipe != "stone_brick") bench.Tools.Add("mortar", 1);
         if (Launch.Has("--brickwork-worker") || recipe != "stone_brick") {
             var sign = world.Add(ThingKind.Signpost, at + new Vector2(0, 2.5f));
             world.S.Backpack.Add(Inventory.Coins, 140);
             if (world.Hire(sign, world.Data.HireOffers[1]) is Worker cutter) {
                 cutter.Pos = world.Player;
                 world.SetRecipe(bench, recipe);
-                foreach (var (item, count) in world.Data.Recipes[recipe].Inputs) bench.Inventory.Add(item, count * 4);
+                foreach (var (item, count) in world.Data.Recipes[recipe].Inputs) bench.Inventory.Add(item, count * 8);
                 world.Assign(cutter, bench);
                 world.Player = at + new Vector2(-3.5f, 1.6f);
             }

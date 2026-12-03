@@ -84,6 +84,10 @@ public static class BadlandsChecks {
         Require(world.ThingsOf(ThingKind.Tree).Where(t => BadlandsTerrain.Contains(t.Pos)).All(t => WorldModels.TreeLook(t.Id).Species == BadlandsGrowth.Birch),
             "every Badlands tree should be a birch");
         Require(!world.ThingsOf(ThingKind.Tree).Any(t => t.Pos.DistanceTo(BadlandsTerrain.Point(-21, 45)) < 3), "no birch should stand in the river by the far mouth");
+        // Oaks planted where a dry birch stands: none of 64 oak ids has dry leaves.
+        var dry = world.ThingsOf(ThingKind.Tree).FirstOrDefault(t => BadlandsTerrain.Contains(t.Pos) && BadlandsGrowth.Dry(t));
+        Require(dry != null && !Enumerable.Range(0, 64).Any(i => BadlandsGrowth.Dry(new Thing { Id = World.TreeSpecies * i, Kind = ThingKind.Tree, Pos = dry.Pos })),
+            "some Badlands birches should have dry leaves, but never an oak planted there");
     }
 
     private static void CheckABadlandsBirchAndRockGiveWoodAndStone(GameData data) {

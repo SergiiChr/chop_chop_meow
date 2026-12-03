@@ -1427,10 +1427,10 @@ public partial class WorldView : Node3D {
 
     private float BrickworkProgress(Thing bench) => bench.Progress / World.Data.Recipes["stone_brick"].Seconds;
 
-    /// <summary>Feeds an actor's work into the object it works on: bellows travel, impact shakes, chips and sparks.</summary>
     /// <summary>Where in a grinding loop the pestle comes down and its sound plays.</summary>
     private const float GrindStrike = .03f;
 
+    /// <summary>Feeds an actor's work into the object it works on: bellows travel, impact shakes, chips and sparks.</summary>
     private void Work(ActorState actor, Thing? subject, ActorRig rig) {
         var action = actor.Action;
         // Grinding from the backpack works on no station: only its sound plays, where the grinder stands.
