@@ -3,65 +3,69 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Angular broken stone piled from the floor to the arch, packed more tightly at the working edge.</summary>
+/// <summary>Rounded cave boulders packed against the blocking face, and smaller stones heaped on the clear floor.</summary>
 internal static class TunnelRubbleShape {
-    private static readonly Color Stone = new("625b52"), DarkStone = new("383431");
+    private const int Variants = 8;
+    private static readonly Lazy<(Vector3[] Points, Vector3[] Normals)[]> Stones = new(() => {
+        var stones = new (Vector3[], Vector3[])[Variants];
+        for (int i = 0; i < stones.Length; i++) {
+            var surface = NatureShape.RollingStone(i).SurfaceGetArrays(0);
+            stones[i] = (surface[(int)Mesh.ArrayType.Vertex].AsVector3Array(), surface[(int)Mesh.ArrayType.Normal].AsVector3Array());
+        }
+        return stones;
+    });
+    private static readonly Color Stone = new("8e8576"), DarkStone = new("655d55");
 
     internal static Mesh Heap(float from, float to, int seed, bool edge = false) {
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
         var random = new Random(3719 + seed);
-        int rows = edge ? 1 : 2;
-        for (int row = 0; row < rows; row++) {
-            float depth = Mathf.Lerp(from, to, (row + .5f) / rows);
-            for (int layer = 0; layer < 5; layer++) {
-                int columns = layer < 2 ? 5 : layer < 4 ? 4 : 2;
-                for (int column = 0; column < columns; column++) {
-                    float side = (column - (columns - 1) * .5f) * .79f + .19f * (random.NextSingle() - .5f);
-                    float height = .26f + layer * .57f + random.NextSingle() * .22f;
-                    float along = depth + (random.NextSingle() - .5f) * .55f + (edge ? layer * .14f : 0);
-                    StoneAt(side, height, along, .49f + .15f * random.NextSingle(), .33f + .14f * random.NextSingle(),
-                        .40f + .31f * random.NextSingle());
-                }
+        float depth = (from + to) * .5f;
+        for (int layer = 0; layer < 4; layer++) {
+            int columns = layer == 3 ? 3 : 4;
+            for (int column = 0; column < columns; column++) {
+                float side = (column - (columns - 1) * .5f) * .95f + Jitter(random, .28f);
+                float height = .35f + layer * .78f + Jitter(random, .28f);
+                float along = depth + Jitter(random, .52f) + (edge ? layer * .13f : 0);
+                AddStone(mesh, WorldView.To3(TunnelTerrain.At(along, side), height),
+                    new Vector3(.56f + .17f * random.NextSingle(), .60f + .14f * random.NextSingle(),
+                        .48f + .21f * random.NextSingle()), random);
             }
-            for (int shard = 0; shard < 10; shard++) {
-                float side = (random.NextSingle() - .5f) * 3.7f;
-                float along = depth + (random.NextSingle() - .7f) * (edge ? .94f : 1.27f);
-                float size = .11f + random.NextSingle() * .19f;
-                StoneAt(side, size * .45f, along, size, size * .78f, size * 1.17f);
-            }
+        }
+        for (int i = 0; i < 7; i++) {
+            float size = .12f + .16f * random.NextSingle();
+            float side = Jitter(random, 3.6f), along = depth + Jitter(random, .68f) - .25f;
+            AddStone(mesh, WorldView.To3(TunnelTerrain.At(along, side), size * .45f), new Vector3(size, size * .8f, size), random);
         }
         return mesh.Commit();
+    }
 
-        void StoneAt(float side, float height, float depth, float width, float rise, float length) {
-            const int sides = 6;
-            Span<Vector3> lower = stackalloc Vector3[sides], upper = stackalloc Vector3[sides];
-            float turn = random.NextSingle() * Mathf.Tau;
-            var paint = Stone.Lerp(DarkStone, random.NextSingle() * .50f);
-            for (int j = 0; j < sides; j++) {
-                float angle = turn + Mathf.Tau * j / sides;
-                float x = Mathf.Cos(angle) * width, z = Mathf.Sin(angle) * length;
-                lower[j] = At(side + x, height - rise * (.42f + .37f * random.NextSingle()), depth + z);
-                upper[j] = At(side + x * .68f, height + rise * (.49f + .36f * random.NextSingle()), depth + z * .75f);
-            }
-            var bottom = At(side, height - rise, depth);
-            var top = At(side + width * .17f, height + rise, depth + length * .13f);
-            for (int j = 0; j < sides; j++) {
-                int k = (j + 1) % sides;
-                var face = paint.Lightened((random.NextSingle() - .45f) * .20f);
-                Tri(bottom, lower[k], lower[j], face.Darkened(.17f));
-                Tri(lower[j], lower[k], upper[k], face);
-                Tri(lower[j], upper[k], upper[j], face.Darkened(.04f));
-                Tri(upper[j], upper[k], top, face.Lightened(.05f));
-            }
+    internal static Mesh LoosePile(int stones, int seed) {
+        using var mesh = new SurfaceTool();
+        mesh.Begin(Mesh.PrimitiveType.Triangles);
+        var random = new Random(7023 + seed);
+        for (int i = 0; i < stones; i++) {
+            float size = .105f + .085f * random.NextSingle();
+            float angle = i * 2.4f + Jitter(random, .28f);
+            float radius = i == 0 ? 0 : i < 9 ? .13f * Mathf.Sqrt(i) : .10f * Mathf.Sqrt(i - 8);
+            float height = size * .60f + (i < 9 ? 0 : .11f);
+            var at = new Vector3(Mathf.Cos(angle) * radius, height, Mathf.Sin(angle) * radius);
+            AddStone(mesh, at, new Vector3(size, size * .80f, size * 1.15f), random);
         }
+        return mesh.Commit();
+    }
 
-        static Vector3 At(float side, float y, float depth) => WorldView.To3(TunnelTerrain.At(depth, side), y);
+    private static float Jitter(Random random, float span) => (random.NextSingle() - .5f) * span;
 
-        void Tri(Vector3 a, Vector3 b, Vector3 c, Color color) {
-            mesh.SetNormal((c - a).Cross(b - a).Normalized());
-            mesh.SetColor(color);
-            mesh.AddVertex(a); mesh.AddVertex(b); mesh.AddVertex(c);
+    private static void AddStone(SurfaceTool mesh, Vector3 at, Vector3 size, Random random) {
+        var (points, normals) = Stones.Value[random.Next(Variants)];
+        var rotation = Basis.FromEuler(new Vector3(Jitter(random, .65f), random.NextSingle() * Mathf.Tau, Jitter(random, .65f)));
+        var shape = rotation * Basis.FromScale(size);
+        var normalBasis = shape.Inverse().Transposed();
+        mesh.SetColor(Stone.Lerp(DarkStone, random.NextSingle()));
+        for (int i = 0; i < points.Length; i++) {
+            mesh.SetNormal((normalBasis * normals[i]).Normalized());
+            mesh.AddVertex(at + shape * points[i]);
         }
     }
 }

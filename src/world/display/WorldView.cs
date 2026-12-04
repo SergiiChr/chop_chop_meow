@@ -1091,8 +1091,8 @@ public partial class WorldView : Node3D {
             PlaceSpecialPose(entry.Rig, state);
             entry.Rig.AnimateCampfireMusic(campfire.Instrument, campfire.Playing, campfire.Nodding, campfire.Beat);
             entry.Rig.Root.Visible = DrawsWorker(worker);
-            bool worksInTunnel = assignment?.Kind == ThingKind.Tunnel && work is ActorAction.Mine or ActorAction.SteelMine or ActorAction.Dig or ActorAction.Hammer;
-            entry.Rig.Headlamp?.Light(worksInTunnel && TunnelLightView.DarkAt(World, worker.Pos));
+            entry.Rig.Headlamp?.Light(!worker.Home && worker.WorkState != WorkerWorkState.Underground &&
+                TunnelView.Contains(World, worker.Pos));
             Fade(entry.Parts, entry.Rig.Root, TripFade(World.TripLeg(worker)));
             Work(state, work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry or ActorAction.Sit or ActorAction.Perch or ActorAction.Protest
                 or ActorAction.ClimbLadder or ActorAction.PourWater or ActorAction.FillVessel ? null : assignment, entry.Rig);

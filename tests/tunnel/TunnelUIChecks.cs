@@ -10,7 +10,7 @@ public partial class Game {
         await TestClean(CheckTheGoalGpsGuidesThePlayerToTheUnmarkedTunnel);
         await TestClean(CheckHoldingAtTheRockFaceFollowsItWithAPickaxe);
         await TestClean(CheckTheTunnelShowsItsAssignedCrewAndTools);
-        await TestClean(CheckTheWorkerLightsTheDarkWorkFace);
+        await TestClean(CheckTheWorkerLightsTheTunnelUntilLeaving);
     }
 
     private async Task CheckTheGoalGpsGuidesThePlayerToTheUnmarkedTunnel() {
@@ -81,8 +81,10 @@ public partial class Game {
 
         site!.TunnelStage = TunnelStage.ClearRubble;
         site.TunnelBlasts = Hosted.Tunnel.SpotCount;
-        await Until(() => HasLabel(panel, "Clearing rubble. Requires a shovel.")
-            && ShowsChild(panel, "tunnel_worker_5"), "the rubble stage showing five slots and a shovel");
+        await Until(() => Named("job_tunnel_work") is Button clear && HasLabel(clear, "Clear")
+            && ShowsChild(panel, "tunnel_worker_5"), "the Clear crew showing five slots");
+        Require(Named("job_tunnel_work")!.GetParent().GetChildCount() == 1,
+            "the clearing stage must offer one assignment for shovelling and hauling");
         site.TunnelStage = TunnelStage.BuildLining;
         await Until(() => HasLabel(panel, "Building the lining. Requires a steel hammer.")
             && ShowsChild(panel, "tunnel_worker_5"), "the lining stage showing five slots and a steel hammer");

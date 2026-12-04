@@ -10,9 +10,14 @@ internal sealed partial class TunnelView : Node3D {
     private static readonly Lazy<ShaderMaterial> Stone = new(Material);
     private const int Sections = 24, MouthCourses = 13;
     private const float MouthWork = 2.2f;
+    private const int PileLevels = 9;
+    private static readonly Lazy<Mesh[][]> PileMeshes = new(() => [
+        PileMeshesFor(1), PileMeshesFor(2),
+    ]);
     private readonly MeshInstance3D[] narrow = new MeshInstance3D[Sections], wide = new MeshInstance3D[Sections],
         lined = new MeshInstance3D[Sections], narrowFloor = new MeshInstance3D[Sections], wideFloor = new MeshInstance3D[Sections];
     private readonly MeshInstance3D[] rubble = new MeshInstance3D[Sections];
+    private readonly MeshInstance3D[] loosePiles = new MeshInstance3D[2];
     private MeshInstance3D rubbleFace = null!, farRubbleFace = null!;
     private readonly MeshInstance3D[] valley = new MeshInstance3D[3], badlands = new MeshInstance3D[3];
     private MeshInstance3D face = null!, valleyApron = null!, badlandsApron = null!;
@@ -34,6 +39,7 @@ internal sealed partial class TunnelView : Node3D {
         }
         rubbleFace = Rubble(TunnelRubbleShape.Heap(.21f, .51f, 71, edge: true));
         farRubbleFace = Rubble(TunnelRubbleShape.Heap(TunnelTerrain.Length - 1.06f, TunnelTerrain.Length - .84f, 67, edge: true));
+        for (int i = 0; i < loosePiles.Length; i++) loosePiles[i] = Rubble(PileMeshes.Value[i][0]);
         for (int i = 0; i < valley.Length; i++) {
             valley[i] = Add(TunnelShape.Portal(0, true, i != 0, i == 2), cuttable: true);
             badlands[i] = Add(TunnelShape.Portal(TunnelTerrain.Length, false, i != 0, i == 2), cuttable: true);
@@ -50,10 +56,11 @@ internal sealed partial class TunnelView : Node3D {
         stage.AddChild(node);
     }
 
-    internal static bool Inside(World world) {
-        if (world.Caves.Underground || !world.Tunnel.Stands(world.Player)) return false;
-        float along = TunnelTerrain.Along(world.Player);
-        return along > 0 && along < TunnelTerrain.Length;
+    internal static bool Inside(World world) => !world.Caves.Underground && Contains(world, world.Player);
+
+    internal static bool Contains(World world, Vector2 at) {
+        float along = TunnelTerrain.Along(at);
+        return along > 0 && along < TunnelTerrain.Length && world.Tunnel.Stands(at);
     }
 
     internal void Update(World world, Vector2 viewAt, Vector3 cameraBack, bool cutaway, bool below) {
@@ -87,6 +94,7 @@ internal sealed partial class TunnelView : Node3D {
             fuse.ShowBurn(world, ends.Count > 0 ? ends[0] : null, covered);
         } else if (fuse is { Visible: true }) fuse.Visible = false;
 
+        ShowLoosePiles(project);
         float open = project.OpenLength;
         float wideLength = project.WidenedLength;
         float clear = project.ClearedLength;
@@ -101,7 +109,7 @@ internal sealed partial class TunnelView : Node3D {
             Show(narrow[i], Math.Max(from, wideLength), Math.Min(to, open));
             Show(wide[i], Math.Max(from, line), Math.Min(to, wideLength));
             Show(lined[i], from, Math.Min(to, line));
-            Show(rubble[i], Math.Max(from, clear), Math.Min(to, wideLength));
+            Show(rubble[i], to > clear && from < wideLength ? clear : wideLength, wideLength);
         }
         bool blocked = wideLength > clear;
         rubbleFace.Visible = blocked;
@@ -119,6 +127,29 @@ internal sealed partial class TunnelView : Node3D {
         badlandsApron.Visible = through;
         face.Visible = open < TunnelTerrain.Length;
         if (face.Visible) face.Position = WorldView.To3(TunnelTerrain.At(open));
+    }
+
+    private static Mesh[] PileMeshesFor(int pile) {
+        var levels = new Mesh[PileLevels];
+        for (int i = 0; i < levels.Length; i++) levels[i] = TunnelRubbleShape.LoosePile(1 + i * 2, pile);
+        return levels;
+    }
+
+    private void ShowLoosePiles(TunnelProject project) {
+        var site = project.Site;
+        for (int i = 0; i < loosePiles.Length; i++) {
+            int pile = i + 1;
+            var node = loosePiles[i];
+            int count = site == null ? 0 : project.RubbleShownInPile(site, pile);
+            bool visible = count > 0;
+            if (node.Visible != visible) node.Visible = visible;
+            if (!visible) continue;
+            int level = Math.Min(PileLevels - 1, (count - 1) / 4);
+            var mesh = PileMeshes.Value[i][level];
+            if (node.Mesh != mesh) node.Mesh = mesh;
+            var position = WorldView.To3(project.RubblePile(site!, pile));
+            if (node.Position != position) node.Position = position;
+        }
     }
 
     private static void Portal(MeshInstance3D[] parts, bool open, bool wide, float built, ref int lastCourse) {

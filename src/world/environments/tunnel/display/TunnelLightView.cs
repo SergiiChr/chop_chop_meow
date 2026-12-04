@@ -5,7 +5,6 @@ namespace ChopChopMeow;
 /// <summary>Entrance daylight and the bounded view outdoors, with no skylight elsewhere in the tunnel.</summary>
 internal sealed partial class TunnelLightView : Node3D {
     internal const uint PlayerLayer = 1u << 15;
-    private const float DaylightReach = 8;
     private static readonly StringName Radiance = "radiance";
     private static readonly Shader Outside = GD.Load<Shader>("res://assets/environment/cave/exit_daylight.gdshader");
     private readonly CaveMouthLight valley = new(TunnelTerrain.ValleyEnd, TunnelTerrain.Inward, false);
@@ -33,13 +32,6 @@ internal sealed partial class TunnelLightView : Node3D {
     internal static void ReceivePlayer(Node root) {
         if (root is GeometryInstance3D part) part.Layers |= PlayerLayer;
         for (int i = 0; i < root.GetChildCount(); i++) ReceivePlayer(root.GetChild(i));
-    }
-
-    internal static bool DarkAt(World world, Vector2 at) {
-        float daylight = CaveDaylight.Sunlight(world.DayPhase, world.Data.Sunset);
-        float distance = TunnelTerrain.Along(at);
-        float fromMouth = FarOpen(world.Tunnel) ? Mathf.Min(distance, TunnelTerrain.Length - distance) : distance;
-        return daylight * (1 - Mathf.SmoothStep(1.25f, DaylightReach, fromMouth)) < .22f;
     }
 
     internal void Update(World world, bool inside, bool firstPerson, Vector3 cameraBack, Color color) {
