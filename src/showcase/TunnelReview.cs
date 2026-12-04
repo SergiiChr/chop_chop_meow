@@ -60,8 +60,8 @@ internal sealed class TunnelReview(World world, WorldView view, SidePanel panel,
             site.Progress = Math.Max(world.Data.HourSeconds,
                 MathF.Round(site.Progress / world.Data.HourSeconds) * world.Data.HourSeconds) - 1.35f;
             var store = TunnelTerrain.At(world.Tunnel.ClearedLength - 6, -.9f);
-            world.Add(ThingKind.Chest, store);
-            view.CameraOn = TunnelTerrain.At(world.Tunnel.ClearedLength - 2);
+            world.SetFilter(world.Add(ThingKind.Chest, store), "stone", false, true);
+            view.CameraOn = TunnelTerrain.At(world.Tunnel.ClearedLength - 2.8f);
         }
         for (int i = 0; i < count; i++) {
             var at = world.Tunnel.WorkSpot(stage, site.Progress / world.Tunnel.StageSeconds, i);
