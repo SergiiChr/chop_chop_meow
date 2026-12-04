@@ -20,9 +20,11 @@ public partial class Game {
         Require(anvil.Inventory["steel_bar"] == 1 && anvil.Inventory["steel_parts"] == 0
             && guest.Backpack["steel_bar"] == 0 && Hosted.Backpack["steel_bar"] == 0,
             "the spent bar should stay lost, and the other bar should stay in the host's anvil");
-        // The anvil stands where the guest sprints in later scenes, so it goes once the guest has closed its page.
+        // The anvil and its smith stand where the guest sprints and swings in later scenes, so both go once the guest
+        // has closed its page.
         await Signaled("cancel-page-closed");
         RemoveThings(Hosted, t => t == anvil);
+        Hosted.Fire(Hosted.Workers.Single());
     }
 
     /// <summary>The guest cancels the batch begun on the host's anvil using the X on its process row.</summary>
