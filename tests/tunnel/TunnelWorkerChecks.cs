@@ -17,6 +17,7 @@ internal static class TunnelWorkerChecks {
         Test(CheckTheTunnelTakesPipedWaterAndClosesWhenSupplied, data);
         Test(CheckLiningWorkersNeedASteelHammer, data);
         Test(CheckAWorkerWalksFromTheValleyToFinishLining, data);
+        Test(CheckAllFiveMasonsCanWorkWithoutCrowding, data);
     }
 
     private static void CheckAPlayerDigsAtTheAdvancingFaceWithAPickaxe(GameData data) {
@@ -189,5 +190,27 @@ internal static class TunnelWorkerChecks {
             $"the lining worker must walk from the valley to the far face: {worker.Pos}, {worker.Status}");
         Require(site.TunnelStage == TunnelStage.Complete && world.Goals.Status(GoalId.BuildTunnel) == GoalStatus.Completed,
             $"hammering at the far face must finish lining and complete the goal: {worker.Status}");
+    }
+
+    private static void CheckAllFiveMasonsCanWorkWithoutCrowding(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        site.TunnelStage = TunnelStage.BuildLining;
+        site.TunnelBlasts = world.Tunnel.SpotCount;
+        for (int i = 0; i < 5; i++) {
+            var worker = AddWorker(world, TunnelTerrain.At(-8 - i * .85f));
+            worker.Tool = "steel_hammer";
+            world.SetDuty(worker, site, JobKind.TunnelWork, true);
+        }
+        // Let the crew walk in and settle at its work places before measuring.
+        SafeTick(world, 45, .1f);
+        var working = new int[5];
+        for (int step = 0; step < 180; step++) {
+            SafeTick(world, .1f, .1f);
+            for (int i = 0; i < working.Length; i++)
+                if (world.Workers[i].WorkState == WorkerWorkState.Hammering) working[i]++;
+        }
+        foreach (int ticks in working)
+            Require(ticks >= 120,
+                $"each of the five masons can work at least two thirds of the time: got {string.Join(", ", working)} ticks of 180");
     }
 }

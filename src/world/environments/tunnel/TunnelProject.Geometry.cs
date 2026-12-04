@@ -108,6 +108,11 @@ public sealed partial class TunnelProject {
             float side = (crewIndex % 3) switch { 0 => -.84f, 1 => .84f, _ => 0 };
             return TunnelTerrain.At(distance - .55f * (crewIndex / 3), side);
         }
-        return TunnelTerrain.At(distance - .48f * (crewIndex / 2), crewIndex % 2 == 0 ? -.43f : .43f);
+        if (stage == TunnelStage.BuildLining) {
+            // Give each mason enough space that the workers' normal separation does not push them out of reach.
+            float side = crewIndex switch { 0 => -.92f, 1 => .92f, 2 => 0, 3 => -.56f, _ => .56f };
+            return TunnelTerrain.At(distance - (crewIndex < 3 ? 0 : 1.1f), side);
+        }
+        return TunnelTerrain.At(distance, crewIndex % 2 == 0 ? -.43f : .43f);
     }
 }
