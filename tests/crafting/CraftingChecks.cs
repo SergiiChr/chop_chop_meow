@@ -34,7 +34,7 @@ public static class CraftingChecks {
         Test(CheckPlayerStartsOnlyQueuedBatches, data);
         Test(CheckPlayerFinishesTheWorkersAnvilBatchWithACarriedHammer, data);
         Test(CheckCancelDiscardsAWorkerBatchButKeepsTheQueueAndMark, data);
-        Test(CheckCancelSpendsFuelAndCannotDiscardTheNextBatch, data);
+        Test(CheckCancelDoesNotRefundFuelOrDiscardTheNextBatch, data);
         Test(CheckAnvilHammersOnlyWithASteelHammer, data);
         Test(CheckAnvilHammersABarIntoTwoSheets, data);
         Test(CheckGuestStandingAtAnAnvilHammersIt, data);
@@ -509,7 +509,7 @@ public static class CraftingChecks {
     }
 
     /// <summary>Fuel spent on a cancelled batch stays gone, and an old cancellation cannot cancel the batch that follows.</summary>
-    private static void CheckCancelSpendsFuelAndCannotDiscardTheNextBatch(GameData data) {
+    private static void CheckCancelDoesNotRefundFuelOrDiscardTheNextBatch(GameData data) {
         var world = EmptyWorld(data);
         var furnace = world.Add(ThingKind.Furnace, new Vector2(20, 20));
         world.Player = furnace.Pos + Vector2.One;

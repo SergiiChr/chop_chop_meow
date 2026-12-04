@@ -30,6 +30,7 @@ public partial class Game {
         await TestClean(CheckOutputSlotTakesBackOnlyWhatTheRecipeMakes);
         await TestClean(CheckRecipeBoardsMarkAndQueueWithModifiers);
         await TestClean(CheckStationShakesWhileBusyThenTurnsToAnotherRecipe);
+        await TestClean(CheckHoldingTheXDoesNotCancelTheNextBatch);
         await TestClean(CheckStationSlotsShakeWhenTheBackpackHasNoRoomForThem);
         await TestClean(CheckUnmarkedStationStaysOnItsRecipe);
         await TestClean(CheckRefusedDoubleClickKeepsTheWorkerMark);
@@ -351,6 +352,41 @@ public partial class Game {
         await Until(() => furnace.Recipe == "charcoal" && world.Backpack["tin_bar"] == 1 && furnace.Inventory["wood"] == 2 && Named("input_wood") != null,
             "a double-click on charcoal taking the bar into the backpack and turning the furnace to charcoal, loaded with its wood", 2);
         RemoveThings(Hosted, t => t == furnace); Drop(Hosted, "tin_bar", 1); await CloseWithEsc();
+    }
+
+    /// <summary>Releasing an X held across batches cannot cancel the next batch of the same recipe.</summary>
+    private async Task CheckHoldingTheXDoesNotCancelTheNextBatch() {
+        var furnace = Hosted.Add(ThingKind.Furnace, ClearSpotNearby());
+        Give(Hosted, "tin_ore", 4); Give(Hosted, "coal", 2); Hosted.QueueBatch(furnace, "tin_bar", 2);
+        await ClickOn(furnace);
+        float seconds = Hosted.Data.Recipes["tin_bar"].Seconds;
+        await Until(() => furnace.Processing, "the first tin batch starting", 2);
+        furnace.Progress = seconds / 2;
+        await Until(() => Named("cancel_batch")?.IsVisibleInTree() == true
+            && OnPage("progress") is ProgressBar { Value: > .45 }, "the X over the first batch partway through smelting", 2);
+        var cancel = Named("cancel_batch")!;
+        int first = Shown(furnace).BatchNumber;
+        bool clicked = false;
+        cancel.Pressed += () => clicked = true;
+        var point = await At(cancel);
+        await HoldOver(point, point);
+        Require(!clicked && furnace.Processing && furnace.BatchNumber == first,
+            "The press must start on the first batch and stay down without clicking.");
+        // Advance twice before yielding a frame, so the panel never sees the idle furnace between batches.
+        furnace.Progress = seconds;
+        Hosted.Tick(.01f); Hosted.Tick(.25f);
+        int second = furnace.BatchNumber;
+        Require(second == first + 1 && furnace.Processing && furnace.Inventory["tin_bar"] == 1,
+            "The second batch must start after the first produces its tin bar, while the X is held.");
+        await Until(() => Shown(furnace).BatchNumber == second && OnPage("progress") is ProgressBar { Value: > 0 and < .45 },
+            "the progress bar resetting to the second batch before releasing the X", 2);
+        Require(Named("cancel_batch") == cancel && cancel.IsVisibleInTree(),
+            "The same X must stay on screen across both batches.");
+        await LetGo(point);
+        Require(clicked, "The release must click the X.");
+        Require(furnace.Processing && furnace.BatchNumber == second,
+            "Releasing the X held from the first batch must not cancel the second batch.");
+        RemoveThings(Hosted, t => t == furnace); await CloseWithEsc();
     }
 
     /// <summary>
