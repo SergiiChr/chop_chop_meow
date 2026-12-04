@@ -96,7 +96,8 @@ public partial class Game {
         Warp(Hosted, clearing);
         var worker = AddWorker(Hosted, clearing + new Vector2(-2, 2));
         await ToggleFirstPersonPreviewInPauseMenu();
-        var heading = view.FirstPersonForward.Rotated(Mathf.Pi / 2);
+        var originalHeading = view.FirstPersonForward;
+        var heading = originalHeading.Rotated(Mathf.Pi / 2);
         var tree = Hosted.Add(ThingKind.Tree, clearing + heading * 4, 12);
         await Frames();
         await KeyStroke(Key.H);
@@ -126,6 +127,9 @@ public partial class Game {
         Hosted.Fire(worker);
         RemoveThings(Hosted, t => t == tree);
         await CloseWithEsc();
+        await Until(() => view.MouseLook, "mouse look returning once the worker page closes", 2);
+        LookAlong(originalHeading);
+        await Until(() => view.FirstPersonForward.Dot(originalHeading) > .999f, "the heading before the gathering check", 2);
         await ToggleFirstPersonPreviewInPauseMenu();
         Warp(Hosted, home); await Frames(4);
     }
