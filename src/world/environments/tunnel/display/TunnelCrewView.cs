@@ -29,7 +29,7 @@ internal sealed class TunnelCrewView(ActorRig rig) {
             var pile = WorldView.To3(target, PileHeight(world.Tunnel.RubbleShownInPile(site, worker.TunnelPile)));
             var contact = inverse * WorldView.To3(
                 TunnelTerrain.At(world.Tunnel.ClearedLength + .04f, TunnelTerrain.Across(worker.Pos)), .18f);
-            rig.Show(ActorAnimation.TunnelScoop(phase, contact, MathF.CopySign(1, (inverse * pile).X)), "steel_shovel", false);
+            rig.Show(ActorAnimation.TunnelScoop(phase, contact, worker.TunnelPile == 1 ? 1 : -1), "steel_shovel", false);
             var blade = rig.ShovelLoad;
             if (same && shownPhase < Scoop && phase >= Scoop) sounds?.Play("dig_earth", worker.Pos);
             if (same && shownPhase < Release && phase >= Release) sounds?.Play("dig_toss", worker.Pos);
