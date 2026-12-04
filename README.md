@@ -1250,7 +1250,7 @@ Each hat shows one crew place. A filled hat names its worker when you hover over
    the valley entrance. Light it and you can watch the ember travel into the tunnel, leaving charred cord behind it.
    Each charge that goes off fills its stretch with rubble.
 3. **Clear the rubble.** The rubble blocks the passage from both ends. Assign up to five workers to **Clear**.
-   Shovelers dig from the valley end and toss stone into small piles behind them. Others pick it up there and carry
+   Shovelers dig from the valley end, toss stone into small piles behind them and step forward between strokes. Others pick up the stone and carry
    it to settlement storage. A lone worker does both. The face takes three worker-days of shovelling and produces
    64 stone per hour of digging. You can follow the crew along the cleared floor.
 4. **Supply the lining.** Deliver 400 stone bricks, 100 sand and 300 L of fresh water. Water can be poured from

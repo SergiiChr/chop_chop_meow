@@ -1047,20 +1047,26 @@ public partial class WorldView : Node3D {
             var facing = work == ActorAction.Protest ? worker.Pos + (FirstPerson ? Vector2.One : OverheadCamera.RotateGround(Vector2.One))
                 : work is ActorAction.Sit or ActorAction.Perch ? worker.Pos + Vector2.FromAngle(worker.LunchHeading) : work == ActorAction.Pack && assignment?.Kind == ThingKind.Packer ? worker.Pos + Vector2.Down.Rotated(assignment.Rotation)
                 : assignment is { Kind: ThingKind.Mine } mine ? Mines.Facing(mine, worker.Pos) : assignment?.Pos ?? worker.Pos;
-            if (assignment?.Kind == ThingKind.Tunnel && work is ActorAction.Mine or ActorAction.Dig or ActorAction.Hammer)
-                facing = worker.Pos + (TunnelTerrain.BadlandsEnd - TunnelTerrain.ValleyEnd);
+            bool atRubble = assignment?.Kind == ThingKind.Tunnel && worker.TunnelPile != 0 &&
+                worker.WorkState is WorkerWorkState.TunnelShoveling or WorkerWorkState.TunnelStepping or WorkerWorkState.TunnelPicking;
+            if (atRubble && worker.WorkState == WorkerWorkState.TunnelPicking)
+                facing = World.Tunnel.RubblePile(assignment!, worker.TunnelPile);
+            else if (atRubble || assignment?.Kind == ThingKind.Tunnel && work is ActorAction.Mine or ActorAction.Dig or ActorAction.Hammer)
+                facing = worker.Pos + TunnelTerrain.Inward;
+            else if (worker.TunnelStone && work == ActorAction.Carry) facing = worker.Pos;
             if (assignment is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) facing = PierSite.ConstructionTarget(assignment);
             bool sameAction = state.Action == work;
-            state.Update(worker.Pos, work, facing, dt, eating: campfire.Eating);
+            state.Update(worker.Pos, work, facing, dt, backing: atRubble, eating: campfire.Eating);
             state.Mark = Mark(assignment, state, work);
             bool waterTool = BarrelHaul.Vessel(worker.Tool);
             var toolUnit = waterTool ? worker.ToolSlot.Object(worker.Tool) : null;
             string? vessel = waterTool ? Vessels.LookOf(World.Data, worker.Tool, toolUnit) : null;
             bool filled = waterTool && Vessels.LitersIn(toolUnit) > 0;
             var waterTarget = worker.WaterAction is WorkerWaterAction.None or WorkerWaterAction.WalkFarm ? null : World.Find(worker.WaterTarget);
-            bool tunnelPose = !walking && assignment is { Kind: ThingKind.Tunnel } site && entry.Tunnel.ShowWork(World, worker, site, dt, Sounds);
-            if (tunnelPose) state.Surface = default;
-            else if (waterTarget != null && vessel != null && waterTool) {
+            if (atRubble) {
+                entry.Tunnel.ShowWork(World, worker, assignment!, state, dt, Sounds);
+                state.Surface = default;
+            } else if (waterTarget != null && vessel != null && waterTool) {
                 var point = waterTarget.Kind switch {
                     ThingKind.Barrel when worker.WaterAction == WorkerWaterAction.Fill => To3(waterTarget.Pos) + VesselShape.BarrelSpout.Rotated(Vector3.Up, -waterTarget.Rotation),
                     ThingKind.Barrel => To3(waterTarget.Pos) + VesselShape.BarrelFillOpening.Rotated(Vector3.Up, -waterTarget.Rotation),
@@ -1091,7 +1097,7 @@ public partial class WorldView : Node3D {
                     motion: World.Remote ? null : worker.SurfaceCrossing, report: World.ReportedCrossings.GetValueOrDefault(-worker.Id));
                 if (slotted != null) swung.Add(assignment!.Id);
             }
-            if (!tunnelPose) {
+            if (!atRubble) {
                 PlaceSpecialPose(entry.Rig, state);
                 entry.Tunnel.Carry(worker.TunnelStone && work == ActorAction.Carry && !state.Surface.StowsProps);
             }
@@ -1100,7 +1106,7 @@ public partial class WorldView : Node3D {
             entry.Rig.Headlamp?.Light(!worker.Home && worker.WorkState != WorkerWorkState.Underground &&
                 TunnelView.Contains(World, worker.Pos));
             Fade(entry.Parts, entry.Rig.Root, TripFade(World.TripLeg(worker)));
-            if (!tunnelPose) Work(state, work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry or ActorAction.Sit or ActorAction.Perch or ActorAction.Protest
+            if (!atRubble) Work(state, work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry or ActorAction.Sit or ActorAction.Perch or ActorAction.Protest
                 or ActorAction.ClimbLadder or ActorAction.PourWater or ActorAction.FillVessel ? null : assignment, entry.Rig);
         }
         foreach (var (rig, actor, pump) in pumpOperators) {

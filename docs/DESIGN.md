@@ -2032,7 +2032,7 @@ mouth are ten metres apart and each leads back to its own passage.
 
 Each blast blocks a stretch of the widened passage. Shovelling reopens the floor from the valley end.
 The site offers one **Clear** assignment. Shovelers work side by side and throw stone onto small piles behind their
-positions. Other crew members collect stone there while shovelling continues. A worker alone alternates between the two.
+positions. They keep both hands on the shovel as they step up between strokes. Other crew members collect stone there while shovelling continues. A worker alone alternates between the two.
 Each combined hour of shovelling produces 64 stone. Carriers take up to 12 stone at a time to a chest, pile or placed
 crate that accepts it, even after reassignment.
 Another tunnel worker can retrieve rubble left in a recovery box when its carrier leaves.

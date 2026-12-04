@@ -1422,8 +1422,11 @@ public static class ActorAnimation {
                 _ => ActorAction.Gather
             };
         }
-        if (!moving && worker.WorkState == WorkerWorkState.TunnelShoveling) return ActorAction.Dig;
-        if (!moving && worker.WorkState == WorkerWorkState.TunnelPicking) return ActorAction.PickUp;
+        if (assignment?.Kind == ThingKind.Tunnel && worker.TunnelPile != 0) {
+            if (worker.WorkState == WorkerWorkState.TunnelShoveling) return ActorAction.Dig;
+            if (worker.WorkState == WorkerWorkState.TunnelPicking) return ActorAction.PickUp;
+            if (worker.WorkState == WorkerWorkState.TunnelStepping) return ActorAction.Walk;
+        }
         if (worker.Bag.Count > 0) return ActorAction.Carry;
         if (moving) return ActorAction.Walk;
 

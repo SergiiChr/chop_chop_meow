@@ -3,11 +3,12 @@ using Godot;
 using static Checks;
 
 internal static class TunnelCrewPoseChecks {
-    internal static void Run() {
+    internal static void Run(GameData data) {
         Test(CheckTheShovelBitesTheRubbleAndTurnsBeforeTheThrow);
         Test(CheckTheHandsMeetTheStoneAndTheThrownStoneMeetsItsPile);
         Test(CheckTheShovelTurnsSmoothlyOverPlantedBoots);
         Test(CheckTheAirborneStoneDoesNotFollowTheWorker);
+        Test(CheckTheCrewKeepsItsPoseThroughStepsAndPickups, data);
     }
 
     private static void CheckTheShovelBitesTheRubbleAndTurnsBeforeTheThrow() {
@@ -73,7 +74,7 @@ internal static class TunnelCrewPoseChecks {
     private static void CheckTheAirborneStoneDoesNotFollowTheWorker() {
         var blade = new Vector3(10.7f, .9f, 12.2f);
         var pile = new Vector3(10.5f, .2f, 11.1f);
-        var toss = new TunnelCrewView.Toss(blade, pile, 1.13f);
+        var toss = new TunnelCrewView.Toss(blade, pile);
         var start = new Transform3D(Basis.Identity, new Vector3(10, 0, 12));
         var moved = new Transform3D(new Basis(Vector3.Up, .6f), new Vector3(9.4f, 0, 12.1f));
         Require((start * toss.In(start, 0)).DistanceTo(blade) < .001f, "the airborne stone must start on the shovel blade");
@@ -82,4 +83,31 @@ internal static class TunnelCrewPoseChecks {
         Require((moved * toss.In(moved, 1)).DistanceTo(pile) < .001f, "the stone must land where the pile was at release");
     }
 
+    private static void CheckTheCrewKeepsItsPoseThroughStepsAndPickups(GameData data) {
+        var site = new Thing { Kind = ThingKind.Tunnel };
+        var worker = new Worker { WorkState = WorkerWorkState.TunnelShoveling, TunnelPile = 1 };
+        Require(ActorAnimation.WorkerAction(worker, site, true, data) == ActorAction.Dig,
+            "a position correction at the face must keep the worker shovelling");
+        worker.WorkState = WorkerWorkState.TunnelStepping;
+        Require(ActorAnimation.WorkerAction(worker, site, false, data) == ActorAction.Walk,
+            "the step should continue between movement updates");
+
+        worker.WorkState = WorkerWorkState.TunnelPicking;
+        Require(ActorAnimation.WorkerAction(worker, site, true, data) == ActorAction.PickUp,
+            "a position correction must not interrupt a pickup");
+        var state = new ActorState { Action = ActorAction.PickUp };
+        var rig = new ActorRig(ActorSkin.Worker);
+        var stone = new Vector3(0, .18f, .5f);
+        rig.Show(state.AtWork(ActorAnimation.TunnelLift(.99f, stone)), null, false);
+        var lastGrip = rig.Fist(true);
+        worker.TunnelPile = 0;
+        worker.Bag.Add("stone", Worker.BagStack);
+        var carry = ActorAnimation.WorkerAction(worker, site, false, data);
+        Require(carry == ActorAction.Carry, "the load should be visible as soon as the stone enters the bag");
+        state.Update(worker.Pos, carry, worker.Pos, 1f / 60);
+        rig.Show(state.Pose, null, false);
+        Require(lastGrip.DistanceTo(rig.Fist(true)) < .035f,
+            "the carrier must leave the pickup with their hands still around the load");
+        rig.Root.Free();
+    }
 }

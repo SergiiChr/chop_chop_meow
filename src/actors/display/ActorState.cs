@@ -36,6 +36,8 @@ public sealed class ActorState {
     public ActorAction From;
     public float FromTime;
     public bool FromMoving;
+    // A pose fitted to the work site supplies the actual starting point of the next blend.
+    private Pose? workPose, fromWorkPose;
     private float eatingWeight = 1, fromEatingWeight = 1;
     public float Blend = 1;
     /// <summary>Where a blow lands its tool's working end, a point in the world, or null when the action strikes nothing.</summary>
@@ -61,6 +63,8 @@ public sealed class ActorState {
         Position = position;
         float wantsEating = eating ? 1 : 0;
         if (Action != action) {
+            fromWorkPose = workPose;
+            workPose = null;
             From = Action; FromTime = Time; FromMoving = Moving; Blend = 0;
             fromEatingWeight = eatingWeight; eatingWeight = wantsEating;
             (aim, fromAim) = (fromAim, aim);
@@ -74,7 +78,19 @@ public sealed class ActorState {
         Blend = Math.Min(1, Blend + dt / ActorAnimation.BlendSeconds);
         Moving = moving;
     }
-    public Pose Pose => ActorAnimation.Blended(From, FromTime, FromMoving, Action, Time, Moving, Blend, aim, fromAim, eatingWeight, fromEatingWeight);
+    public Pose Pose => fromWorkPose is Pose from && Blend < 1
+        ? Pose.Lerp(from, ActorAnimation.PoseAt(Action, Time, Moving, aim, eatingWeight), Mathf.SmoothStep(0, 1, Blend))
+        : ActorAnimation.Blended(From, FromTime, FromMoving, Action, Time, Moving, Blend, aim, fromAim, eatingWeight, fromEatingWeight);
+
+    /// <summary>Blends a pose fitted to the scene and remembers how the actor stood when leaving it.</summary>
+    internal Pose AtWork(Pose target) {
+        if (Blend < 1) {
+            var from = fromWorkPose ?? ActorAnimation.PoseAt(From, FromTime, FromMoving, fromAim, fromEatingWeight);
+            target = Pose.Lerp(from, target, Mathf.SmoothStep(0, 1, Blend));
+        }
+        workPose = target;
+        return target;
+    }
 
     /// <summary>True on the frame an action loop passes its impact moment.</summary>
     public bool Struck(float at) {

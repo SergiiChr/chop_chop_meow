@@ -10,55 +10,63 @@ internal sealed class TunnelCrewView(ActorRig rig) {
     private readonly LocalClock clock = new(.22f);
     private MeshInstance3D? stone;
     private WorkerWorkState last;
-    private float previous, shownPhase;
+    private float previous, shownPhase, airSeconds;
     private Toss? toss;
 
-    internal bool ShowWork(World world, Worker worker, Thing site, float dt, Sounds? sounds) {
-        bool shovel = worker.WorkState == WorkerWorkState.TunnelShoveling;
-        if ((!shovel && worker.WorkState != WorkerWorkState.TunnelPicking) || worker.TunnelPile == 0) return false;
-        bool same = last == worker.WorkState && worker.TunnelWorkClock + .2f >= previous;
+    internal void ShowWork(World world, Worker worker, Thing site, ActorState state, float dt, Sounds? sounds) {
+        bool stepping = worker.WorkState == WorkerWorkState.TunnelStepping;
+        bool shovel = stepping || worker.WorkState == WorkerWorkState.TunnelShoveling;
+        var stroke = shovel ? WorkerWorkState.TunnelShoveling : WorkerWorkState.TunnelPicking;
+        bool same = last == stroke && worker.TunnelWorkClock + .2f >= previous;
         float seconds = same ? clock.Follow(worker.TunnelWorkClock, world.Time, dt) : clock.Set(worker.TunnelWorkClock, world.Time);
         if (!same) toss = null;
-        last = worker.WorkState;
+        last = stroke;
         previous = worker.TunnelWorkClock;
+        var root = new Transform3D(new Basis(Vector3.Up, state.Yaw), WorldView.To3(worker.Pos));
+        rig.Root.Transform = root;
         if (shovel) {
             float phase = Math.Clamp(seconds / TunnelJobs.ShovelStrokeSeconds, 0, 1);
             var target = world.Tunnel.RubblePile(site, worker.TunnelPile);
-            var root = Stand(worker.Pos, TunnelTerrain.Inward);
             var inverse = root.AffineInverse();
             var pile = WorldView.To3(target, PileHeight(world.Tunnel.RubbleShownInPile(site, worker.TunnelPile)));
             var contact = inverse * WorldView.To3(
                 TunnelTerrain.At(world.Tunnel.ClearedLength + .04f, TunnelTerrain.Across(worker.Pos)), .18f);
-            rig.Show(ActorAnimation.TunnelScoop(phase, contact, worker.TunnelPile == 1 ? 1 : -1), "steel_shovel", false);
+            var pose = ActorAnimation.TunnelScoop(phase, contact, worker.TunnelPile == 1 ? 1 : -1);
+            if (stepping) {
+                var gait = ActorAnimation.PoseAt(ActorAction.Walk, state.Time, state.Moving);
+                pose = pose.WithLegs(gait.Leg(true), gait.Leg(false)) with { Hips = gait.HipHeight };
+            }
+            rig.Show(state.AtWork(pose), "steel_shovel", false);
             var blade = rig.ShovelLoad;
             if (same && shownPhase < Scoop && phase >= Scoop) sounds?.Play("dig_earth", worker.Pos);
-            if (same && shownPhase < Release && phase >= Release) sounds?.Play("dig_toss", worker.Pos);
+            if (same && shownPhase < Release && phase >= Release) {
+                sounds?.Play("dig_toss", worker.Pos);
+                toss = new Toss(root * blade, pile);
+                airSeconds = 0;
+            } else airSeconds += dt;
             shownPhase = phase;
             if (phase < Scoop) Hide();
             else if (phase < Release) Stone(blade, .42f, Vector3.Zero);
-            else {
-                var flight = toss ??= new Toss(root * blade, pile, seconds);
-                float air = (seconds - flight.Start) / AirTime;
-                if (air > 1) Hide(); else Stone(flight.In(root, air), .42f, new Vector3(air * 4.4f, air * 3.3f, air));
-            }
+            else if (toss is Toss flight && airSeconds <= AirTime) {
+                float air = airSeconds / AirTime;
+                Stone(flight.In(root, air), .42f, new Vector3(air * 4.4f, air * 3.3f, air));
+            } else Hide();
         } else {
             float phase = Math.Clamp(seconds / TunnelJobs.PickUpSeconds, 0, 1);
             var target = world.Tunnel.RubblePile(site, worker.TunnelPile);
-            var root = Stand(worker.Pos, worker.Pos.DirectionTo(target));
             var below = root.AffineInverse() * WorldView.To3(target, PileHeight(world.Tunnel.RubbleShownInPile(site, worker.TunnelPile)));
-            rig.Show(ActorAnimation.TunnelLift(phase, below), null, false);
+            rig.Show(state.AtWork(ActorAnimation.TunnelLift(phase, below)), null, false);
             if (same && shownPhase < Pick && phase >= Pick) sounds?.Play("wood_rocks_inventory", target);
             shownPhase = phase;
             if (phase < Pick) Hide();
             else Stone((rig.Fist(true) + rig.Fist(false)) * .5f, .55f, Vector3.Zero);
         }
-        return true;
     }
 
     private static float PileHeight(int count) => Mathf.Lerp(.13f, .25f, Mathf.SmoothStep(6, 24, count));
 
     /// <summary>Holds the rock's path still even if the shovel or pile moves after release.</summary>
-    internal readonly record struct Toss(Vector3 Blade, Vector3 Pile, float Start) {
+    internal readonly record struct Toss(Vector3 Blade, Vector3 Pile) {
         internal Vector3 In(Transform3D stand, float share) => stand.AffineInverse() * Flight(Blade, Pile, share);
     }
 
@@ -78,12 +86,6 @@ internal sealed class TunnelCrewView(ActorRig rig) {
         last = default;
         toss = null;
         Hide();
-    }
-
-    private Transform3D Stand(Vector2 at, Vector2 facing) {
-        var root = new Transform3D(new Basis(Vector3.Up, ActorAnimation.Yaw(facing, 0)), WorldView.To3(at));
-        rig.Root.Transform = root;
-        return root;
     }
 
     private void Hide() { if (stone is { Visible: true }) stone.Hide(); }

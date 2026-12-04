@@ -12,7 +12,7 @@ internal static class TunnelChecks {
         Test(CheckLoadingResumesBlastsFromTheNextSpot, data);
         Test(CheckGuestsReceiveTheClearingCrewAndTheirPiles, data);
         TunnelGeometryChecks.Run(data);
-        TunnelCrewPoseChecks.Run();
+        TunnelCrewPoseChecks.Run(data);
     }
 
     private static void CheckMarkingRequiresTheBadlandsAndTheExactSite(GameData data) {
