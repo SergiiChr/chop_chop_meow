@@ -267,10 +267,10 @@ UI and input:
 | `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, the stones that roll from broken rocks, and the torn body parts and blood |
 | `src/world/environments/caves/CaveBlockage.cs`, `src/world/environments/caves/display/CaveBlockageProp.cs` | The far exit's stone deposit and its falling rocks |
 | `src/world/environments/caves/model/CaveDaylight.cs`, `src/world/environments/caves/display/CaveMouthLight.cs`, `src/world/environments/caves/display/CaveSunshaft.cs` | Sunlight entering the valley and Badlands cave mouths and the light it scatters inside |
-| `src/world/environments/tunnel/TunnelProject.cs`, `src/world/environments/tunnel/model/TunnelStage.cs` | Progress at the single surveyed site, individual charge spots, the wall-mounted charges, common fuse, supplies and completion |
+| `src/world/environments/tunnel/TunnelProject.cs`, `src/world/environments/tunnel/TunnelProject.Rubble.cs`, `src/world/environments/tunnel/model/TunnelStage.cs` | Progress at the single surveyed site, individual charge spots, the wall-mounted charges, common fuse, supplies and completion |
 | `src/world/environments/tunnel/display/TunnelFuseView.cs` | Burning cord and ember from its free end to each charge, driven by the fuse timer and the blast sequence |
 | `src/world/environments/tunnel/display/TunnelLightView.cs`, `src/world/environments/tunnel/display/TunnelHeadlamp.cs` | Daylight at the mouths and working headlamps |
-| `src/world/environments/tunnel/display/TunnelRubbleShape.cs` | Rounded boulders across the face and small piles behind the shovelers |
+| `src/world/environments/tunnel/display/TunnelRubbleShape.cs` | The sloping bank of fallen rock across the passage and the small piles behind the shovelers |
 | `src/world/environments/tunnel/display/TunnelCrewView.cs` | The worker's shovel stroke, toss to a pile, pickup and carried stone |
 | `src/world/environments/tunnel/display/TunnelGps.cs`, `src/world/environments/tunnel/display/TunnelPanel.cs`, `src/world/environments/tunnel/display/TunnelSpotPanel.cs` | Direction to the valley marker and controls for each stage |
 | `src/world/environments/tunnel/model/TunnelTerrain.cs`, `src/world/environments/tunnel/TunnelProject.Geometry.cs` | The straight floor, limits of the excavation and work spots between the valley cliff and the tunnel’s Badlands entrance |
@@ -2026,17 +2026,20 @@ Each stage takes three worker-days of actual work at the face, with walking, del
 The work stands advance as the face moves. A player with a pickaxe can hold right mouse on the rock face to dig
 the utility tunnel alongside the crew. Each worker steps into reach, plants their feet for the pickaxe swing, and
 strikes their own part of the face with the same rock chips, dust, sparks and sound as the player.
+Timed construction at a tunnel, mine or Pier uses the same progress bar, with one builder's total working days above it.
 The stage panel shows one hat per available crew place and identifies the assigned workers on hover.
 During placement the cliff carries the outline of the planned entrance.
 Once marked, either the entrance rock or the survey sign opens the Tunnel panel.
+During rigging, **Haul** workers fetch available charges and carry each to its own empty wall spot.
+The player can still supply a spot by hand and lights the common fuse when the last charge is in.
 The interior uses the cave's dark surroundings, entrance daylight and overhead cutaway around the player.
 Worker headlamps switch on at the tunnel mouth and stay lit while the worker walks, waits, shovels or carries stone inside. The Badlands tunnel mouth and the natural cave
 mouth are ten metres apart and each leads back to its own passage.
 
-Each blast blocks a stretch of the widened passage. Shovelling reopens the floor from the valley end.
+The charges go off 90 milliseconds apart. Each blast blocks a stretch of the widened passage. Shovelling reopens the floor from the valley end.
 The site offers one **Clear** assignment. Shovelers work side by side and throw stone onto small piles behind their
-positions. They keep both hands on the shovel as they step up between strokes. One carrier at a time approaches each pile, and waiting
-workers stand back so the carrier can lift the stone. A worker alone alternates between shovelling and carrying.
+positions. They keep both hands on the shovel as they step up between strokes. Carriers prefer a full load, reserve it and approach their piles from different sides. Equipped workers shovel whenever there is no load for them. Each new batch
+stays where it was dug while workers carry earlier batches. A lone worker alternates between shovelling and carrying.
 Each combined hour of shovelling produces 64 stone. Carriers take up to 12 stone at a time to a chest, pile or placed
 crate that accepts it, even after reassignment.
 Another tunnel worker can retrieve rubble left in a recovery box when its carrier leaves.

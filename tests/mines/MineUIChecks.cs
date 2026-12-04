@@ -73,7 +73,8 @@ public partial class Game {
         var cliff = await StandAtIronCliff();
         var mine = Hosted.Construction.Build(ThingKind.Mine, cliff.MineSpot)!;
         await ClickOn(mine);
-        await Until(() => HasLabel(panel, "Stage 1 · Dig the entrance"), "the mine's page opening on its first stage", 3);
+        await Until(() => HasLabel(panel, "Stage 1 · Dig the entrance") && HasLabel(panel, "1 working day")
+            && OnPage("progress") is ProgressBar { Value: 0 }, "the mine's page opening on its first stage", 3);
         mine.MineStage = MineStage.Dug;
         await Until(() => HasLabel(panel, "Stage 2 · Shore it up") && ShowsChild(panel, "supply_wood"), "the open mine page moving on to the supplies", 3);
         mine.MineStage = MineStage.Supplied;

@@ -15,15 +15,16 @@ public partial class MinePanel(PageTools tools, Thing subject) : ThingPage(tools
         var tag = Style.Pill(open ? "open" : $"{stage + 1} / 3", open ? Style.TagPill : Style.Tag(Style.Mustard), open ? Style.Rim : Style.Line, 13);
         panel.AddToHeader(tag);
         if (!open) {
-            string workday = PageText.Workdays(data.StageWorkdays);
             (string Title, string Needs, string Icon)[] stages = {
-                ("Dig the entrance", $"You or a worker with a pickaxe for {workday}", "steel_pick"),
+                ("Dig the entrance", "You or a worker with a pickaxe", "steel_pick"),
                 ("Shore it up", PageText.Cost(world, data.Materials), "wood"),
-                ("Fit the frame and rails", $"You or a worker with a hammer for {workday}", "steel_hammer"),
+                ("Fit the frame and rails", "You or a worker with a hammer", "steel_hammer"),
             };
             var nodes = new PanelContainer[stages.Length];
             for (int i = 0; i < stages.Length; i++) {
-                nodes[i] = new PanelContainer { Name = $"stage_{i + 1}", CustomMinimumSize = new Vector2(48, 48), MouseFilter = Control.MouseFilterEnum.Pass, TooltipText = $"Stage {i + 1} · {stages[i].Title}\n{stages[i].Needs}" };
+                string needs = stages[i].Needs;
+                if (i != (int)MineStage.Dug) needs += $" for {PageText.Workdays(data.StageWorkdays)}";
+                nodes[i] = new PanelContainer { Name = $"stage_{i + 1}", CustomMinimumSize = new Vector2(48, 48), MouseFilter = Control.MouseFilterEnum.Pass, TooltipText = $"Stage {i + 1} · {stages[i].Title}\n{needs}" };
                 var icon = Style.Icon(Icons.Of(stages[i].Icon), 30); if (i > stage) icon.Modulate = Style.Unready;
                 nodes[i].AddChild(icon);
             }
@@ -43,7 +44,10 @@ public partial class MinePanel(PageTools tools, Thing subject) : ThingPage(tools
                         cell.TooltipText = $"{world.Data.Name(item)} · {drawn} of {amount}\nPut it here from your backpack · {StationSlots.SlotHint}";
                     });
                 }
-            } else Dynamic(text => text.Append(stages[stage].Needs).Append(" · ").Append((int)(thing.Progress / world.Mines.StageSeconds * 100)).Append("% done"), 14, Style.Beige);
+            } else {
+                AddLabel(stages[stage].Needs, 14, Style.Beige);
+                ConstructionProgress(world.Mines.StageSeconds);
+            }
             BagGrid(id => world.Mines.Supply(thing, id, ItemMoves.Amount(world.S.Backpack, id)), $"{BagHint}\nShift: deliver a stack · Ctrl: all the mine needs", wanted: id => world.Mines.Need(thing, id) > 0);
         } else {
             var hats = new WorkerHats(data.Workers, "miner"); AddChild(hats);

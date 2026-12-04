@@ -34,7 +34,18 @@ public partial class ProcessRow(LiveUpdates live, IEnumerable<Control> inputs, s
         var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 14); AddChild(row);
         left = new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }; left.AddThemeConstantOverride("separation", 12); row.AddChild(left);
         foreach (var input in inputs) left.AddChild(input);
-        var middle = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; middle.AddThemeConstantOverride("separation", 8); row.AddChild(middle);
+        var middle = ProgressColumn(live, time, progress); row.AddChild(middle);
+        if (fuel != null) { fuel.SizeFlagsHorizontal = SizeFlags.ShrinkCenter; middle.AddChild(fuel); }
+        right = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }; right.AddThemeConstantOverride("separation", 10); row.AddChild(right);
+        if (main != null) right.AddChild(main);
+        var extras = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; extras.AddThemeConstantOverride("separation", 10); right.AddChild(extras);
+        foreach (var output in side) extras.AddChild(output);
+        extras.Visible = extras.GetChildCount() > 0;
+    }
+
+    /// <summary>The total time above the live progress bar for one batch or construction stage.</summary>
+    internal static VBoxContainer ProgressColumn(LiveUpdates live, string time, Func<float> progress) {
+        var middle = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; middle.AddThemeConstantOverride("separation", 8);
         var clock = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; clock.AddThemeConstantOverride("separation", 4); middle.AddChild(clock);
         var timeLabel = Style.Text(time, 14, Style.Ink); timeLabel.Name = "batch_time";
         clock.AddChild(Style.Glyph("line_clock", 16, Style.Ink)); clock.AddChild(timeLabel);
@@ -42,12 +53,7 @@ public partial class ProcessRow(LiveUpdates live, IEnumerable<Control> inputs, s
         middle.AddChild(bar);
         // Redrawn only when the bar moves a pixel's worth.
         live.Watch(() => (int)(progress() * 200), at => bar.Value = at / 200f);
-        if (fuel != null) { fuel.SizeFlagsHorizontal = SizeFlags.ShrinkCenter; middle.AddChild(fuel); }
-        right = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }; right.AddThemeConstantOverride("separation", 10); row.AddChild(right);
-        if (main != null) right.AddChild(main);
-        var extras = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; extras.AddThemeConstantOverride("separation", 10); right.AddChild(extras);
-        foreach (var output in side) extras.AddChild(output);
-        extras.Visible = extras.GetChildCount() > 0;
+        return middle;
     }
 }
 

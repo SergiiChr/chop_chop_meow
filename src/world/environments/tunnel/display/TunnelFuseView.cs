@@ -35,11 +35,12 @@ internal sealed partial class TunnelFuseView : Node3D {
         ember.AddChild(new OmniLight3D { LightColor = new Color("ffa351"), LightEnergy = 1.4f, OmniRange = 1.7f });
     }
 
-    internal void ShowBurn(World world, Thing? fuse, bool inside) {
+    internal void ShowBurn(World world, Thing? fuse, bool inside, Vector2 visibleFloor) {
         var project = world.Tunnel;
         float viewer = TunnelTerrain.Along(world.Player);
         var span = inside ? new Vector2(Math.Max(0, viewer - world.Data.SightRadius), viewer + world.Data.SightRadius)
             : new Vector2(tail, last);
+        span = new Vector2(Math.Max(span.X, visibleFloor.X), Math.Min(span.Y, visibleFloor.Y));
         if (span != shownSpan) { rope.SetInstanceShaderParameter(SightSpan, span); shownSpan = span; }
         bool lit = project.Stage == TunnelStage.Blasting;
         float along = !lit ? tail - 1 : fuse != null

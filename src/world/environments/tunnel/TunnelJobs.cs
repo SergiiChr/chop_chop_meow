@@ -10,10 +10,11 @@ internal sealed class TunnelJobs(World world) {
     internal const float ShovelStrokeSeconds = 1.6f, PickUpSeconds = .85f;
     private static readonly float PickStrokeSeconds = ActorAnimation.Duration(ActorAction.SteelMine);
     private const float PickStep = .18f, PickArrival = .055f;
-    private const float PickupStagger = .08f;
+    private const float PickupStagger = .08f, PickupReach = .77f;
     private const float ShovelRecovered = 1.39f, ShovelStepAt = .22f, ShovelReachLimit = .35f, ShovelArrival = .09f;
 
-    internal static bool ValidWorker(Worker worker) => worker.TunnelPile is >= 0 and <= 2
+    internal static bool ValidWorker(Worker worker, int pileLimit) => worker.TunnelPile >= 0
+        && worker.TunnelPile <= (worker.TunnelPickup ? pileLimit : 2)
         && (worker.TunnelPickup ? worker.TunnelPile != 0
             && worker.TunnelWorkClock >= -2 * PickupStagger && worker.TunnelWorkClock < PickUpSeconds
             : worker.TunnelWorkClock is >= 0 and < ShovelStrokeSeconds)
@@ -92,27 +93,29 @@ internal sealed class TunnelJobs(World world) {
 
     private bool Clear(Worker w, Thing site, float dt) {
         var project = world.Tunnel;
-        var (crew, index, rank, shovel) = ClearingCrew(w, site);
-        float work = site.Progress >= project.StageSeconds ? 0 : ShovelTime(site, dt);
-        if (site.TunnelRubble > 0 && (crew <= 1 || !shovel || work <= 0 || w.TunnelPickup))
-            return CollectFromPile(w, site, crew <= 1 ? 1 : rank % 2 + 1, index, dt);
-        if ((crew <= 1 || !shovel || work <= 0) && RecoverStone(w, dt)) { ResetPose(w); return true; }
-        if (site.Progress >= project.StageSeconds) {
-            w.Status = "Waiting for the last rubble load to reach storage";
-            ResetPose(w);
-            return false;
+        var (crew, index, shovel) = ClearingCrew(w, site);
+        bool finished = site.Progress >= project.StageSeconds;
+        if (crew == 1 || !shovel || finished || w.TunnelPickup) {
+            if (site.TunnelRubble > 0 && CollectFromPile(w, site, index, dt)) return true;
+            if (RecoverStone(w, dt)) { ResetPose(w); return true; }
         }
-        if (!shovel && crew > 1) {
+        if (finished) {
             ResetPose(w);
-            w.Status = "Waiting by a tunnel rubble pile";
-            world.Walk(w, PickupStand(site, rank % 2 + 1), dt, .25f, exact: true);
-            return true;
+            w.Status = "Waiting for the last rubble load to reach storage";
+            return false;
         }
         switch (world.Equip(w, "shovel", site, dt)) {
             case World.Kit.Busy: ResetPose(w); return true;
-            case World.Kit.Lacking: ResetPose(w); return false;
+            case World.Kit.Lacking:
+                if (site.TunnelRubble > 0 && CollectFromPile(w, site, index, dt)) return true;
+                ResetPose(w);
+                if (w.Jobs.Count > 1 || crew == 1) return false;
+                w.Status = "Waiting for tunnel rubble to carry";
+                world.Walk(w, project.GrowingPile(index % 2 + 1) - TunnelTerrain.Inward * .8f, dt, .25f, exact: true);
+                return true;
         }
-        var spot = project.WorkSpot(TunnelStage.ClearRubble, project.ClearingProgress, rank);
+        if (w.TunnelPickup) ResetPose(w);
+        var spot = project.WorkSpot(TunnelStage.ClearRubble, project.ClearingProgress, index);
         bool starting = w.TunnelPile == 0 || w.TunnelPickup;
         // A shoveller plants their feet for the stroke. Once recovered, take the whole step instead of nudging
         // forward every time the growing face is just outside the arrival radius. Pause the stroke while stepping.
@@ -129,72 +132,66 @@ internal sealed class TunnelJobs(World world) {
         }
         w.Status = "Shovelling at the tunnel face";
         w.WorkState = WorkerWorkState.TunnelShoveling;
-        int pile = rank % 2 + 1;
-        if (starting) w.TunnelWorkClock = rank % 3 * ShovelStrokeSeconds / 3;
+        int pile = index % 2 + 1;
+        if (starting) w.TunnelWorkClock = index % 3 * ShovelStrokeSeconds / 3;
         w.TunnelPile = pile;
         w.TunnelPickup = false;
-        w.TunnelWorkClock = (w.TunnelWorkClock + work) % ShovelStrokeSeconds;
-        if (project.Work(site, work)) {
-            site.TunnelRubble = RubbleStack;
-            site.TunnelRubbleSecond = SecondPileCapacity;
-            site.TunnelRubbleAt = project.ClearingProgress;
+        w.TunnelWorkClock = (w.TunnelWorkClock + dt) % ShovelStrokeSeconds;
+        int hour = (int)(site.Progress / world.Data.HourSeconds);
+        if (project.Work(site, dt)) {
+            while (++hour <= (int)(site.Progress / world.Data.HourSeconds)) project.AddRubble(site, hour);
             world.Got("stone");
         }
         return true;
     }
 
-    /// <summary>Leaves room for the next hourly batch before allowing that hour to finish.</summary>
-    private float ShovelTime(Thing site, float dt) {
-        if (site.TunnelRubble == 0) return dt;
-        float hour = world.Data.HourSeconds;
-        float next = (MathF.Floor(site.Progress / hour) + 1) * hour;
-        return Math.Clamp(next - .01f - site.Progress, 0, dt);
-    }
-
-    /// <summary>Shares the work among the workers who can clear now, with equipped shovelers first.</summary>
-    private (int Count, int Index, int Rank, bool Shovel) ClearingCrew(Worker w, Thing site) {
-        int crew = 0, equipped = 0, crewBefore = 0, equippedBefore = 0, readyBefore = 0;
+    /// <summary>Gives shovel-equipped workers first choice of face work while the rest have stone to carry.</summary>
+    private (int Count, int Index, bool Shovel) ClearingCrew(Worker w, Thing site) {
+        int crew = 0, index = 0, equipped = 0, equippedBefore = 0;
         bool before = true;
         foreach (var other in world.Workers) {
             if (other == w) before = false;
             if (other != w && !CanClearNow(other, site)) continue;
             crew++;
-            if (before) crewBefore++;
-            if (other.Bag.Count > 0) continue;
-            if (before) readyBefore++;
-            if (other.Tool != "steel_shovel") continue;
+            if (before) index++;
+            if (other.Tool != "steel_shovel" || other.Bag.Count > 0) continue;
             equipped++;
             if (before) equippedBefore++;
         }
-        int shovelSlots = (crew + 1) / 2;
-        if (w.Tool == "steel_shovel" && equippedBefore < shovelSlots) return (crew, crewBefore, equippedBefore, true);
-        int unequippedBefore = readyBefore - equippedBefore;
-        bool fetching = equipped < shovelSlots && world.StationsHold("shovel");
-        if (w.Tool != "steel_shovel" && fetching && equipped + unequippedBefore < shovelSlots)
-            return (crew, crewBefore, equipped + unequippedBefore, true);
-        bool needsFirstShovel = equipped == 0 && readyBefore == 0 && site.TunnelRubble == 0;
-        int fetchingBefore = fetching ? Math.Min(unequippedBefore, shovelSlots - equipped) : 0;
-        return (crew, crewBefore, crewBefore - Math.Min(equippedBefore, shovelSlots) - fetchingBefore, needsFirstShovel);
+        int shovels = site.TunnelRubble > RubbleStack ? 1 : (crew + 1) / 2;
+        return (crew, index, w.Tool == "steel_shovel" ? equippedBefore < shovels : equipped == 0 && index == 0);
     }
 
     private bool CanClearNow(Worker worker, Thing site) => world.OnDuty(worker) && worker.WageDebt <= 0
         && worker.Away == 0 && worker.Commute == 0 && World.HasDuty(worker, site.Id, JobKind.TunnelWork)
         && worker.InHand is not (HaulGroup or Duty { Job: not JobKind.TunnelWork });
 
-    /// <summary>Walks to an unclaimed pile and picks up at most one worker load.</summary>
-    private bool CollectFromPile(Worker w, Thing site, int preferred, int index, float dt) {
-        w.TunnelRepositioning = false;
-        int pile = w.TunnelPickup ? w.TunnelPile : preferred;
-        if (!CanPickUp(w, site, pile, out var spot)) {
-            pile = 3 - pile;
-            if (!CanPickUp(w, site, pile, out spot)) return WaitForPickup(w, site, preferred, index, dt);
+    /// <summary>Reserves a worker-sized load. Different stands let several carriers lift from the same heap.</summary>
+    private bool CollectFromPile(Worker w, Thing site, int index, float dt) {
+        int count = site.TunnelPiles?.Length ?? 2;
+        int pile = w.TunnelPickup && w.TunnelPile <= count ? w.TunnelPile : 0;
+        Vector2 spot = default;
+        int load = pile == 0 ? 0 : PickupSize(w, site, pile, index, out spot, out _);
+        if (load == 0) {
+            float best = float.MaxValue;
+            for (int i = 1; i <= count; i++) {
+                int available = PickupSize(w, site, i, index, out var stand, out int others);
+                if (available == 0 || available < load) continue;
+                float score = w.Pos.DistanceSquaredTo(stand) + others * 16;
+                if (available == load && score >= best) continue;
+                (load, best, pile, spot) = (available, score, i, stand);
+            }
+            if (load == 0) return false;
         }
+        w.TunnelRepositioning = false;
         float stagger = -PickupStagger * Math.Abs(w.Id % 3);
         if (!w.TunnelPickup || w.TunnelPile != pile) w.TunnelWorkClock = stagger;
         w.TunnelPile = pile;
         w.TunnelPickup = true;
         w.Status = "Picking up tunnel rubble";
-        if (!world.Walk(w, spot, dt, .25f, exact: true)) {
+        // A nearby carrier can nudge someone off their approach stand while their hands can still reach the stones.
+        var at = world.Tunnel.RubblePile(site, pile);
+        if (w.Pos.DistanceSquaredTo(at) > PickupReach * PickupReach && !world.Walk(w, spot, dt, .12f, exact: true)) {
             if (w.WorkState == WorkerWorkState.Blocked) ResetPose(w);
             else w.TunnelWorkClock = stagger;
             return true;
@@ -203,47 +200,35 @@ internal sealed class TunnelJobs(World world) {
         if (w.TunnelWorkClock < 0) return true;
         w.WorkState = WorkerWorkState.TunnelPicking;
         if (w.TunnelWorkClock < PickUpSeconds) return true;
-        int taken = w.Bag.Add("stone", Math.Min(TunnelProject.RubbleInPile(site, pile), Worker.BagStack));
-        site.TunnelRubble -= taken;
-        if (pile == 2) site.TunnelRubbleSecond -= taken;
-        if (site.TunnelRubble == 0) site.TunnelRubbleAt = 0;
+        int taken = w.Bag.Add("stone", load);
+        TunnelProject.TakeRubble(site, pile, taken);
         if (taken > 0) StartStoneLoad(w);
         ResetPose(w);
         return true;
     }
 
-    /// <summary>Only one worker may approach a pile at a time, including while they walk to it.</summary>
-    private bool CanPickUp(Worker w, Thing site, int pile, out Vector2 spot) {
-        spot = default;
-        if (TunnelProject.RubbleInPile(site, pile) <= 0) return false;
+    private int PickupSize(Worker w, Thing site, int pile, int index, out Vector2 stand, out int others) {
+        stand = default;
+        others = 0;
+        int ready = TunnelProject.RubbleInPile(site, pile);
+        if (ready == 0) return 0;
+        bool claimed = w.TunnelPickup && w.TunnelPile == pile;
         foreach (var other in world.Workers) {
-            if (!other.TunnelPickup || other.TunnelPile != pile || !CanClearNow(other, site) || other.Bag.Count > 0) continue;
-            // The first claimant also wins when an older save contains more than one.
-            if (other != w) return false;
-            break;
+            if (other == w && claimed) break;
+            if (other != w && other.TunnelPickup && other.TunnelPile == pile && other.Bag.Count == 0 && CanClearNow(other, site))
+                others++;
         }
-        spot = PickupStand(site, pile);
-        if (world.CanStand(spot)) return true;
+        int load = Math.Min(Worker.BagStack, ready - others * Worker.BagStack);
+        if (load <= 0) return 0;
         var at = world.Tunnel.RubblePile(site, pile);
-        var inwardSide = pile == 1 ? TunnelTerrain.Side : -TunnelTerrain.Side;
-        spot = at + inwardSide * .55f;
-        if (world.CanStand(spot)) return true;
-        spot = at - (TunnelTerrain.Inward - inwardSide) * .44f;
-        return world.CanStand(spot);
+        // Spread the approaches around the heap so carriers can lift from different sides.
+        for (int step = 0; step < 5; step++) {
+            var offset = (-TunnelTerrain.Inward).Rotated((index + step) * Mathf.Tau / 5) * .60f;
+            stand = at + offset;
+            if (world.CanStand(stand)) return load;
+        }
+        return 0;
     }
-
-    /// <summary>Leaves the picking worker room to plant their feet, even when everyone is waiting on one pile.</summary>
-    private bool WaitForPickup(Worker w, Thing site, int preferred, int index, float dt) {
-        ResetPose(w);
-        w.Status = "Waiting for room to pick up tunnel rubble";
-        var pile = world.Tunnel.RubblePile(site, preferred);
-        float along = Math.Max(-3.65f, TunnelTerrain.Along(pile) - 1.9f - index / 2 * .88f);
-        var spot = TunnelTerrain.At(along, index % 2 == 0 ? -.67f : .67f);
-        world.Walk(w, spot, dt, .25f, exact: true);
-        return true;
-    }
-
-    private Vector2 PickupStand(Thing site, int pile) => world.Tunnel.RubblePile(site, pile) - TunnelTerrain.Inward * .5f;
 
     private static void ResetPose(Worker w) {
         w.TunnelWorkClock = 0;

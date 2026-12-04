@@ -71,7 +71,8 @@ public partial class Game {
             Give(Hosted, item, amount);
             Hosted.Piers.Supply(pier, item, amount);
         }
-        await Until(() => HasLabel(panel, "2 / 2 · Build the Pier"), "the supplied Pier page offering hammer work", 3);
+        await Until(() => HasLabel(panel, "2 / 2 · Build the Pier") && HasLabel(panel, "1 working day")
+            && OnPage("progress") is ProgressBar { Value: 0 }, "the supplied Pier page offering hammer work", 3);
         var builder = AddWorker(Hosted, PierSite.Approach(pier));
         builder.Tool = "wood_hammer";
         Hosted.SetDuty(builder, pier, JobKind.Build, true);
@@ -105,7 +106,8 @@ public partial class Game {
         float top = textBox.Position.Y - cardBox.Position.Y, bottom = cardBox.End.Y - textBox.End.Y;
         Require(top > 4 && bottom > 4 && Mathf.Abs(top - bottom) <= 2,
             $"The Boat name and ingredients should sit centered inside the recipe card, not {top:0.0} px and {bottom:0.0} px from its edges.");
-        Require(panel.FindChild("progress", true, false) is ProgressBar { Value: 0 } && ShowsChild(panel, "supply_planks") && ShowsChild(panel, "supply_steel_parts"),
+        Require(HasLabel(panel, "0.04 working days") && panel.FindChild("progress", true, false) is ProgressBar { Value: 0 }
+            && ShowsChild(panel, "supply_planks") && ShowsChild(panel, "supply_steel_parts"),
             "The idle dry dock should show its empty process bar beside the input slots.");
         Require(HasLabel(panel, "Docks") && Named("berth_1") is ItemSlot { Disabled: true, Icon: not null, TooltipText: "Dock 1 · Empty" },
             "The empty dock should show an outlined boat with an empty-dock tooltip.");

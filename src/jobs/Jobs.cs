@@ -141,7 +141,7 @@ public sealed partial class World {
         ThingKind.Farm => FarmJobs,
         ThingKind.Mine => MineJobs,
         ThingKind.Pier => PierJobs,
-        ThingKind.Tunnel => Tunnel.Stage == TunnelStage.SupplyMaterials ? HaulJobs
+        ThingKind.Tunnel => t.TunnelStage is TunnelStage.RigExplosives or TunnelStage.SupplyMaterials ? HaulJobs
             : TunnelJobs.WorkerLimit(Tunnel.Stage) > 0 ? TunnelWorkJobs : NoJobs,
         ThingKind.Toolstation => StockJobs,
         ThingKind.Pile when t.Compost => TendJobs,

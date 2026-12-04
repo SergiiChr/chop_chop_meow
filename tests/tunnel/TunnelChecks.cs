@@ -9,6 +9,7 @@ internal static class TunnelChecks {
         Test(CheckMarkingRequiresTheBadlandsAndTheExactSite, data);
         Test(CheckTheCavesCanSupplyTheTunnelAndEveryDen, data);
         Test(CheckAChargeIsSpentOnlyOnceAtEachSpot, data);
+        Test(CheckHaulersPlantChargesFromOpenStorage, data);
         Test(CheckLoadingResumesBlastsFromTheNextSpot, data);
         Test(CheckGuestsReceiveTheClearingCrewAndTheirPiles, data);
         TunnelPlaythroughChecks.Run(data);
@@ -48,6 +49,37 @@ internal static class TunnelChecks {
         Require(world.ThingsOf(ThingKind.TunnelFuse).Count == 0, "the fuse cannot appear while spots still need charges");
     }
 
+    private static void CheckHaulersPlantChargesFromOpenStorage(GameData data) {
+        var world = TunnelSteps.BreakThrough(data);
+        var site = world.Tunnel.Site!;
+        var source = world.Add(ThingKind.Chest, TunnelTerrain.At(-7, 1.2f));
+        source.Inventory.Add(Explosives.Item, 2);
+        world.SetFilter(source, "stone", true, true);
+        var crew = new[] { SetupSteps.AddWorker(world, site.Pos), SetupSteps.AddWorker(world, site.Pos) };
+        foreach (var w in crew) world.SetDuty(w, site, JobKind.Haul, true);
+        Require(crew.All(w => World.HasDuty(w, site.Id, JobKind.Haul)), "both workers should be assignable to Haul at the rigging stage");
+        WorldSteps.Work(world, 8);
+        Require(source.Inventory[Explosives.Item] == 2, "a chest with closed charge output must keep both charges");
+        world.SetFilter(source, Explosives.Item, true, true);
+        WorldSteps.Work(world, 30, () => crew.All(w => w.Bag[Explosives.Item] == 1));
+        Require(crew.All(w => w.Bag[Explosives.Item] == 1) && crew[0].Destination != crew[1].Destination,
+            "each hauler should fetch one charge for a separate empty spot");
+        string saved = world.Serialize();
+        var (first, second) = (crew[0].Destination, crew[1].Destination);
+        var loaded = WorldSteps.EmptyWorld(data);
+        loaded.Deserialize(saved);
+        var spot = loaded.Find(first)!;
+        SetupSteps.Give(loaded, Explosives.Item);
+        loaded.Player = TunnelTerrain.At(TunnelTerrain.Along(spot.Pos));
+        Require(loaded.Tunnel.SupplySpot(spot), "a player can fill a marked spot while a hauler approaches it");
+        var spots = loaded.ThingsOf(ThingKind.TunnelSpot);
+        WorldSteps.Work(loaded, 60, () => spots.Sum(s => s.Remaining) == 3);
+        Require(spots.Sum(s => s.Remaining) == 3 && loaded.Find(second)!.Remaining == 1
+            && loaded.Workers.All(w => w.Bag.Count == 0) && loaded.Find(source.Id)!.Inventory.Count == 0
+            && loaded.ThingsOf(ThingKind.TunnelFuse).Count == 0,
+            "the two saved deliveries should reach separate free spots after the player fills one, spending each charge once");
+    }
+
     private static void CheckLoadingResumesBlastsFromTheNextSpot(GameData data) {
         var world = TunnelSteps.BreakThrough(data);
         SetupSteps.Give(world, Explosives.Item, world.Tunnel.SpotCount);
@@ -58,14 +90,22 @@ internal static class TunnelChecks {
         var fuse = world.ThingsOf(ThingKind.TunnelFuse).Single();
         ExplosiveSteps.LightFuse(world, fuse);
         world.Player = Terrain.Spawn;
-        ExplosiveSteps.Burn(world, Explosives.FuseSeconds + .45f);
+        world.Tick(Explosives.FuseSeconds);
+        Require(world.Tunnel.BlastedSpots == 1, "the first charge fires when the entrance fuse burns down");
+        world.Tick(.089f);
+        Require(world.Tunnel.BlastedSpots == 1, "the second charge must wait for the ember");
+        world.Tick(.002f);
+        Require(world.Tunnel.BlastedSpots == 2, "the next charge should fire 90 milliseconds after the first");
+        world.Tick(.27f);
         int blasted = world.Tunnel.BlastedSpots;
-        Require(blasted > 0 && blasted < world.Tunnel.SpotCount, "blasts should advance one at a time along the gallery");
+        Require(blasted == 5, "a long frame should advance through three more charges in order");
         for (int i = 0; i < blasted; i++)
             Require(world.Explosives.Recent[i].Pos.IsEqualApprox(world.Tunnel.Spot(i)), "each effect should start at its own charge spot");
         string saved = world.Serialize();
-        ExplosiveSteps.Burn(world, 6);
-        Require(world.Tunnel.Stage == TunnelStage.ClearRubble, "the last blast starts rubble clearing");
+        world.Tick(2.068f);
+        Require(world.Tunnel.BlastedSpots == world.Tunnel.SpotCount - 1, "the last charge should still be in the wall at 2.429 seconds");
+        world.Tick(.002f);
+        Require(world.Tunnel.Stage == TunnelStage.ClearRubble, "the last of the 28 charges should fire at 2.43 seconds");
         world.Deserialize(saved);
         Require(world.Tunnel.Stage == TunnelStage.Blasting && world.Tunnel.BlastedSpots == blasted,
             "the saved sequence should resume at the first unfired spot");

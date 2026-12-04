@@ -213,13 +213,12 @@ public static class AllocationChecks {
 
     private static void CheckATunnelClearingCrewAllocatesNothing(GameData data) {
         var (world, site, crew) = TunnelCrewSteps.NearHourlyBatch(data, 2);
-        site.Progress = 8;
-        Work(world, 6, () => crew[0].WorkState == WorkerWorkState.TunnelShoveling);
+        site.Progress = 0;
+        Work(world, 6, () => crew.All(w => w.WorkState == WorkerWorkState.TunnelShoveling));
         float progress = site.Progress;
-        Check("tick: tunnel crew shovelling and following a pile", () => { world.Tick(1 / 60f); Fed(world); }, warmup: 240);
-        Require(site.Progress > progress + 8 && site.TunnelRubble == 0
-            && crew[1].Pos.DistanceTo(world.Tunnel.RubblePile(site, 1)) < .9f,
-            "one worker must shovel while the unladen carrier follows the growing pile during the measured ticks");
+        Check("tick: tunnel crew shovelling together", () => { world.Tick(1 / 60f); Fed(world); }, warmup: 240);
+        Require(site.Progress > progress + 17 && site.TunnelRubble == 0,
+            "both equipped workers should keep shovelling between hourly loads throughout the measured ticks");
     }
 
     private static void CheckPatrollingWolvesAtDuskAllocateNothing(GameData data) {

@@ -40,14 +40,20 @@ internal static class TunnelPlaythroughChecks {
         Require(dug.Take(2).All(x => x) && dug.Skip(2).All(x => !x) && tunnel.TunnelStage == TunnelStage.RigExplosives,
             $"the two assigned pickaxe workers must dig through from zero: {Workers(crew)}");
 
-        Give(world, Explosives.Item, world.Tunnel.SpotCount);
-        var spots = world.ThingsOf(ThingKind.TunnelSpot).ToArray();
-        Require(spots.Length == world.Tunnel.SpotCount, "breakthrough must expose every charge spot");
-        foreach (var spot in spots.OrderBy(t => TunnelTerrain.Along(t.Pos))) {
-            WalkStraightTo(world, TunnelTerrain.At(TunnelTerrain.Along(spot.Pos)));
-            Require(world.Tunnel.SupplySpot(spot), $"the player must lodge a charge at {spot.Pos}");
-        }
-        WalkStraightTo(world, TunnelTerrain.At(-4));
+        var charges = world.Add(ThingKind.Chest, TunnelTerrain.At(-6, -1.8f));
+        int spots = world.ThingsOf(ThingKind.TunnelSpot).Count;
+        Require(spots == world.Tunnel.SpotCount && charges.Inventory.Add(Explosives.Item, spots) == spots,
+            "breakthrough must expose every spot and the supply chest must hold a charge for each one");
+        foreach (var worker in crew) world.SetDuty(worker, tunnel, JobKind.Haul, true);
+        WaitingFor("the haulers to fit every wall charge and expose the entrance fuse");
+        var planted = Observe(world, crew, () => world.ThingsOf(ThingKind.TunnelFuse).Count > 0,
+            w => w.Bag[Explosives.Item] > 0, 2_000);
+        Require(planted.All(x => x) && charges.Inventory.Count == 0 && crew.All(w => w.Bag.Count == 0)
+            && world.Tunnel.Stage == TunnelStage.RigExplosives && world.ThingsOf(ThingKind.TunnelSpot).All(t => t.Remaining == 1),
+            $"all haulers must plant their charges and leave the entrance fuse for the player: {Workers(crew)}");
+        foreach (var worker in crew) world.SetDuty(worker, tunnel, JobKind.Haul, false);
+        Work(world, 800, () => crew.All(w => TunnelTerrain.Along(w.Pos) < -4));
+        Require(crew.All(w => TunnelTerrain.Along(w.Pos) < -4), "the crew should return to the trading post before the player lights the fuse");
         var fuse = world.ThingsOf(ThingKind.TunnelFuse).Single();
         WalkStraightTo(world, TunnelTerrain.At(-4, .8f));
         Require(world.Explosives.Light(fuse), "the player must be able to strike the entrance fuse");
@@ -56,7 +62,7 @@ internal static class TunnelPlaythroughChecks {
         Walk(world, -TunnelTerrain.Inward, 6);
         Work(world, 15, () => tunnel.TunnelStage == TunnelStage.ClearRubble);
         Require(tunnel.TunnelStage == TunnelStage.ClearRubble && tunnel.Progress == 0 && tunnel.TunnelRubble == 0
-            && world.Tunnel.BlastedSpots == spots.Length, "every spot must blast before the crew starts clearing");
+            && world.Tunnel.BlastedSpots == spots, "every spot must blast before the crew starts clearing");
 
         Tools(world, TunnelTerrain.At(-8, -1.8f), "steel_shovel", 3);
         var piles = Enumerable.Range(0, 4).Select(i => world.Add(ThingKind.Pile, TunnelTerrain.At(-11 - i * 2, 1.6f))).ToArray();

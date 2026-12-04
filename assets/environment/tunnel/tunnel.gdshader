@@ -11,6 +11,8 @@ uniform vec2 viewer;
 uniform vec3 camera_back;
 uniform bool covered;
 uniform bool sockets;
+// Metres to the foot of the rockfall, the direction it rises, and its length as the last rubble is cleared.
+uniform vec3 rockfall;
 instance uniform vec2 span = vec2(-1000.0, 1000.0);
 instance uniform vec2 build_height = vec2(-1000.0, 1000.0);
 instance uniform bool interior = false;
@@ -33,23 +35,25 @@ void fragment() {
     vec2 offset = point.xz - axis.xy;
     float along = dot(offset, axis.zw);
     if (along < span.x || along > span.y || point.y < build_height.x || point.y > build_height.y) discard;
+    // The tunnel floor and wall end where the solid debris covers them.
+    if (raw_rock && interior && (along - rockfall.x) * rockfall.y > (0.52 + max(0.0, point.y) * 1.1) * rockfall.z) discard;
     vec3 surface_normal = normalize(normal);
     // Above the walker's head, and on the camera's side, leave the wall open to the overhead camera.
     // Leave the stone nearest the other wall, including its upper arch, as a rim round the floor.
-    if (!IN_SHADOW_PASS && cutaway && (cuttable || interior)) {
+    if (!IN_SHADOW_PASS && cutaway && cuttable) {
         vec2 side = vec2(-axis.w, axis.z);
         float camera_across = dot(camera_back.xz, side);
         float across = dot(offset, side);
         float distance_from_viewer = abs(dot(point.xz - viewer, axis.zw));
         // Keep a continuous strip of the charge wall under its sockets, even from its camera-side angle.
         bool charge_wall = sockets && across > 0.9;
-        float near_wall_top = charge_wall ? 1.08 : 0.22;
+        float near_wall_top = charge_wall ? 1.08 : -0.25;
         float rim = raw_rock ? 1.59 + broken_edge : 1.27;
         if (work_face) rim = 1.86 + broken_edge;
-        if (cuttable && distance_from_viewer < 17.0 &&
+        if (distance_from_viewer < 17.0 &&
             (point.y > rim || (!work_face && point.y > near_wall_top && across * sign(camera_across) > 0.32))) discard;
         // From this angle the cut face stands in for the lit inner wall.
-        if (cuttable && charge_wall && camera_across > 0.0 && abs(normal.y) < 0.45) {
+        if (charge_wall && camera_across > 0.0 && abs(normal.y) < 0.45) {
             vec3 wall_normal = normalize(normal);
             if (dot(wall_normal.xz, side) > 0.0) wall_normal = -wall_normal;
             surface_normal = wall_normal;

@@ -9,17 +9,17 @@ public partial class TunnelPanel(PageTools tools, Thing site) : ThingPage(tools,
         var stage = thing.TunnelStage;
         RedrawOnChange(() => thing.TunnelStage);
         AddLabel(stage switch {
-            TunnelStage.UtilityTunnel => "1 / 5 · Utility tunnel",
-            TunnelStage.RigExplosives or TunnelStage.Blasting => "2 / 5 · Rig the explosives",
-            TunnelStage.ClearRubble => "3 / 5 · Clear the rubble",
-            TunnelStage.SupplyMaterials => "4 / 5 · Supply the lining",
-            TunnelStage.BuildLining => "5 / 5 · Build the lining",
+            TunnelStage.UtilityTunnel => "1 / 5 · Dig a utility tunnel.",
+            TunnelStage.RigExplosives => "2 / 5 · Lodge charges in marked spots along the tunnel and light the fuse.",
+            TunnelStage.Blasting => "2 / 5 · Detonate the charges.",
+            TunnelStage.ClearRubble => "3 / 5 · Clear the rubble.",
+            TunnelStage.SupplyMaterials => "4 / 5 · Supply the lining materials.",
+            TunnelStage.BuildLining => "5 / 5 · Build the tunnel lining.",
             _ => "Stone-lined tunnel complete"
         }, 18);
         switch (stage) {
             case TunnelStage.UtilityTunnel:
-                AddLabel("Digging utility tunnel. Requires a pickaxe.");
-                AddLabel("With a pickaxe in your backpack, hold the right mouse button on the rock face to dig.");
+                AddLabel("Requires a pickaxe.");
                 break;
             case TunnelStage.RigExplosives:
                 Dynamic(text => {
@@ -27,26 +27,24 @@ public partial class TunnelPanel(PageTools tools, Thing site) : ThingPage(tools,
                     foreach (var spot in world.ThingsOf(ThingKind.TunnelSpot)) supplied += spot.Remaining;
                     text.Append(supplied).Append(" / ").Append(project.SpotCount).Append(" explosive spots supplied");
                 });
-                AddLabel("Lodge a charge in each marked spot in the tunnel wall. Light the fuse at the valley entrance when it appears.");
                 break;
             case TunnelStage.Blasting:
                 Dynamic(text => text.Append(project.BlastedSpots).Append(" / ").Append(project.SpotCount).Append(" charges fired"));
                 break;
             case TunnelStage.ClearRubble:
-                AddLabel("Workers with shovels toss rubble into small piles behind them. Others carry the stone to settlement storage.");
-                AddLabel($"Each hour of shovelling produces {TunnelJobs.RubbleStack} stone.");
-                Dynamic(text => text.Append(thing.TunnelRubble).Append(" stone ready to carry"));
+                AddLabel("Requires a shovel.");
+                AddLabel("Stone needs to be removed.");
                 break;
             case TunnelStage.SupplyMaterials:
                 Materials();
                 break;
             case TunnelStage.BuildLining:
-                AddLabel("Building the lining. Requires a steel hammer.");
+                AddLabel("Requires a steel hammer.");
                 break;
         }
         int limit = TunnelJobs.WorkerLimit(stage);
         if (limit > 0) {
-            Dynamic(text => text.Append((int)(thing.Progress * 100 / project.StageSeconds)).Append("% of three worker-days"));
+            ConstructionProgress(project.StageSeconds);
             var hats = new WorkerHats(limit, "tunnel_worker"); AddChild(hats);
             live.Add(() => hats.Refresh(world, thing,
                 static (worker, site) => World.HasDuty(worker, site.Id, JobKind.TunnelWork)));

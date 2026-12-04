@@ -101,6 +101,8 @@ public sealed partial class World {
         foreach (var (held, _) in w.Bag.Items) if (w.Bag.Free(held) > 0) { item = held; break; }
         if (item == null) { w.Status = "Waiting for the player to let go"; return true; }
         var dest = Find(w.Destination);
+        if (dest is { Kind: ThingKind.TunnelSpot, Remaining: 1 } && item == Explosives.Item
+            && Tunnel.Stage == TunnelStage.RigExplosives) dest = TunnelHaul.NextSpot(this, w, w.Pos);
         if (FillsLeftover(w, dest, item, dt)) return true;
         // Rules are read again every tick, so a filter changed or a slot filled while a load is on its way sends it elsewhere.
         var unit = w.Bag.Object(item);
@@ -113,9 +115,16 @@ public sealed partial class World {
         }
         if (dest == null || intake is not (Inventory into, int room)) return takeBack.Bring(w, dest, item, dt);
         w.Destination = dest.Id; w.Status = Phrase("Carrying ", NameIn(w.Bag, item), " → ", Data.Name(dest.Kind));
-        if (!Walk(w, dest.Kind == ThingKind.Pier ? PierSite.Approach(dest) : dest.Pos, dt)) return true;
+        var stand = dest.Kind switch {
+            ThingKind.Pier => PierSite.Approach(dest),
+            ThingKind.TunnelSpot => dest.Pos - TunnelTerrain.Side * .65f,
+            _ => dest.Pos
+        };
+        bool wallSpot = dest.Kind == ThingKind.TunnelSpot;
+        if (!Walk(w, stand, dt, wallSpot ? .45f : WalkReach, exact: wallSpot)) return true;
         // Every vessel carried pours, whatever it holds; the vessels stay in hand, emptier.
         if (PoursInto(dest, into, item, unit) is VesselDef pours) PourLiters(w.Bag, into, pours, room);
+        else if (wallSpot) Tunnel.PlantCharge(dest, w.Bag);
         else if (dest.Kind == ThingKind.Tunnel) Tunnel.Deliver(dest, w.Bag, item, Math.Min(w.Bag[item], room));
         else if (FuelSplit(dest, item, w.Bag[item], unit) is (int fuel, int input)) {
             w.Bag.TransferTo(dest.Burner!, item, fuel, true);
@@ -149,6 +158,7 @@ public sealed partial class World {
             ThingKind.Pier => Piers.Need(dest, item, hauling: true),
             ThingKind.Tunnel when item != Water.Liquid => Tunnel.Need(dest, item),
             ThingKind.Tunnel => 0,
+            ThingKind.TunnelSpot => item == Explosives.Item && dest.Remaining == 0 && Tunnel.Stage == TunnelStage.RigExplosives ? 1 : 0,
             ThingKind.Farm => Farms.SowRoom(dest, item),
             ThingKind.Barrel when PoursInto(dest, dest.Inventory, item, unit) is VesselDef vessel && dest.Inventory.Accepts(vessel.Liquid)
                 => dest.Inventory.Room(vessel.Liquid),

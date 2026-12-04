@@ -10,7 +10,7 @@ public sealed partial class TunnelProject(World world) {
     public Vector2 FuseEnd => TunnelTerrain.At(-4, 1.6f);
     public static readonly Dictionary<string, int> Materials = new() { ["stone_brick"] = 400, [Beach.Sand] = 100, [Water.Liquid] = 300 };
     internal const string Discovery = "reached_badlands";
-    private const float Spacing = 2, BlastInterval = .18f;
+    private const float Spacing = 2, BlastInterval = .09f;
 
     public Thing? Site => world.ThingsOf(ThingKind.Tunnel) is { Count: > 0 } sites ? sites[0] : null;
     public TunnelStage Stage => Site?.TunnelStage ?? TunnelStage.Unmarked;
@@ -66,7 +66,13 @@ public sealed partial class TunnelProject(World world) {
         if (Stage != TunnelStage.RigExplosives || spot.Kind != ThingKind.TunnelSpot || world.Find(spot.Id) != spot || spot.Remaining != 0) return false;
         if (!world.Near(spot, 1.8f)) { world.Say("Walk up to the explosive spot."); return false; }
         if (world.Busy() || world.Forwarded(Verb.SupplyTunnelSpot, spot.Id, item: Explosives.Item, count: 1)) return true;
-        if (world.S.Backpack.Remove(Explosives.Item, 1) == 0) { world.Say("Bring one explosive charge."); return false; }
+        if (PlantCharge(spot, world.S.Backpack)) return true;
+        world.Say("Bring one explosive charge.");
+        return false;
+    }
+
+    internal bool PlantCharge(Thing spot, Inventory from) {
+        if (spot.Remaining != 0 || Stage != TunnelStage.RigExplosives || from.Remove(Explosives.Item, 1) == 0) return false;
         spot.Remaining = 1;
         world.Play("place_building", spot.Pos);
         foreach (var other in world.ThingsOf(ThingKind.TunnelSpot)) if (other.Remaining == 0) return true;
@@ -128,11 +134,7 @@ public sealed partial class TunnelProject(World world) {
             || !Enum.IsDefined(stage) || stage == TunnelStage.Unmarked || !float.IsFinite(site.Progress)
             || site.Progress < 0 || site.Progress > StageSeconds || site.TunnelBlasts < 0 || site.TunnelBlasts > SpotCount)
             return false;
-        if (site.TunnelRubbleSecond < 0 || site.TunnelRubbleSecond > Math.Min(site.TunnelRubble, TunnelJobs.SecondPileCapacity)
-            || site.TunnelRubble is < 0 or > TunnelJobs.RubbleStack
-            || site.TunnelRubble == 0 && site.TunnelRubbleAt != 0
-            || site.TunnelRubble > 0 && (stage != TunnelStage.ClearRubble || !float.IsFinite(site.TunnelRubbleAt)
-                || site.TunnelRubbleAt <= 0 || site.TunnelRubbleAt > site.Progress / StageSeconds)) return false;
+        if (!ValidRubble(site)) return false;
         if (stage < TunnelStage.Blasting && site.TunnelBlasts != 0 || stage > TunnelStage.Blasting && site.TunnelBlasts != SpotCount)
             return false;
         foreach (var (item, count) in site.Inventory.Items)

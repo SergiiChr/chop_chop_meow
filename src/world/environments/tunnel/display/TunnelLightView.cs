@@ -18,19 +18,17 @@ internal sealed partial class TunnelLightView : Node3D {
         }
     }
 
-    internal void Update(World world, bool inside, bool firstPerson, Color color) {
+    internal void Update(World world, bool inside, bool firstPerson, Color color, Vector2 visibleFloor) {
         var project = world.Tunnel;
         float sunlight = inside ? CaveDaylight.Sunlight(world.DayPhase, world.Data.Sunset) : 0;
-        bool farOpen = FarOpen(project);
-        valley.Show(sunlight, 1, 1, color, false);
+        bool valleyOpen = visibleFloor.X <= 0;
+        bool farOpen = project.OpenLength >= TunnelTerrain.Length && visibleFloor.Y >= TunnelTerrain.Length;
+        valley.Show(valleyOpen ? sunlight : 0, 1, 1, color, false);
         badlands.Show(farOpen ? sunlight : 0, 1, 1, color, false);
-        ShowWindows(valleyWindow, outsideValley, inside && firstPerson, project.WidenedLength > 0, sunlight, color);
+        ShowWindows(valleyWindow, outsideValley, inside && firstPerson && valleyOpen, project.WidenedLength > 0, sunlight, color);
         ShowWindows(badlandsWindow, outsideBadlands, inside && firstPerson && farOpen,
             project.WidenedLength >= TunnelTerrain.Length, sunlight, color);
     }
-
-    private static bool FarOpen(TunnelProject project) => project.OpenLength >= TunnelTerrain.Length
-        && (project.WidenedLength < TunnelTerrain.Length || project.ClearedLength >= TunnelTerrain.Length);
 
     private MeshInstance3D Window(float along, bool wide, ShaderMaterial material) {
         var node = new MeshInstance3D {

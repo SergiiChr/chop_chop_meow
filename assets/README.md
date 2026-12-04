@@ -69,7 +69,9 @@ Models are assembled from code-built or baked Godot meshes.
   The placement outline follows the cliff surface at the valley entrance.
   The raw walls have fractured ledges and the floor has a worn centre and raised edges. Both use the cave rock scan.
   The foot of the digging face slopes toward the workers. The overhead cutaway hides the exterior rim.
-  Entrance daylight and headlamps illuminate the exposed rock. `TunnelRubbleShape` uses the natural cave blockage's rounded boulders across the face.
+  Entrance daylight and headlamps illuminate the exposed rock.
+  `TunnelRubbleShape` embeds rounded boulders in a solid slope, with smaller fragments at its foot.
+  From either approach, only the exposed side of the collapse is drawn.
   Smaller stones collect in two piles behind the shovelers. `TunnelCrewView` follows a stone from the shovel blade
   to its pile and shows the stone in a carrier's hands on the way out.
   `TunnelMarkerProp` draws the survey board and charge recesses. `TunnelFuseView` draws the cord, charred section

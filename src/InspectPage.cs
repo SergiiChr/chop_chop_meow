@@ -123,6 +123,10 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
         });
     }
 
+    /// <summary>The working days one builder needs above the progress of the current stage.</summary>
+    protected void ConstructionProgress(float seconds) =>
+        Well(ProcessRow.ProgressColumn(live, PageText.Workdays(seconds / world.Data.WorkdaySeconds), () => thing.Progress / seconds));
+
     /// <summary>The thing's slots in a grid; Shift takes the stack clicked to the backpack and Ctrl all of that item.</summary>
     protected GridContainer StorageGrid(int columns = GridColumns, float size = 52) =>
         NewInventoryGrid(() => thing.Inventory, thing, id => moves.Stack(thing.Inventory, world.S.Backpack, id, thing), StationSlots.SlotHint, columns: columns, size: size);

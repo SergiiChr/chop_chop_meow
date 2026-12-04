@@ -1591,8 +1591,9 @@ public partial class WorldView : Node3D {
 
     private bool InTunnelPassage(Vector2 at) {
         float along = TunnelTerrain.Along(at);
-        return along >= 0 && along <= TunnelTerrain.Length &&
-            TunnelTerrain.OnBed(at, World.Tunnel.HalfWidthAt(at));
+        return along >= 0 && along <= TunnelTerrain.Length
+            && (!tunnelShown || along >= tunnelView.VisibleFloor.X && along <= tunnelView.VisibleFloor.Y)
+            && TunnelTerrain.OnBed(at, World.Tunnel.HalfWidthAt(at));
     }
 
     private bool InTunnelView(Vector2 at) => World.Sees(at) && InTunnelPassage(at);
@@ -2709,7 +2710,7 @@ public partial class WorldView : Node3D {
             environment.AmbientLightEnergy = belowShown && CaveReviewLight ? .55f : 0;
             environment.BackgroundColor = Colors.Black;
         }
-        tunnelLight.Update(World, tunnelShown, FirstPerson, lightColor);
+        tunnelLight.Update(World, tunnelShown, FirstPerson, lightColor, tunnelView.VisibleFloor);
     }
 
     /// <summary>Hides the valley and its daylight from a player in the caves, and shows them the rock round them.</summary>

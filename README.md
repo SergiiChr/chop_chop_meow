@@ -1236,27 +1236,30 @@ The land and water stay in view beyond the circle in which you see live things.
 
 ### Build a tunnel
 
+Timed building jobs show the total working days for one builder above a bar that fills as the crew works.
+
 Once someone reaches the Badlands, take the **Tunnel** plan to the valley site shown by the goal's GPS.
 Left-click the entrance outline on the cliff or the site on the ground to mark the tunnel for free.
 Click the entrance rock or the survey sign to open the Tunnel panel and assign workers.
 Each hat shows one crew place. A filled hat names its worker when you hover over it.
 
-1. **Utility tunnel.** Up to two workers with pickaxes dig a straight passage to its own opening in the Badlands.
+1. **Dig a utility tunnel.** Up to two workers with pickaxes dig a straight passage to its own opening in the Badlands.
    A single worker needs three working days. To join the crew or dig on your own, carry a pickaxe and hold the right
    mouse button on the rock face. You can walk the excavated length as it grows. At breakthrough the passage
    is wide enough for two people to pass. Outside, the natural cave has its own mouth ten metres along the bluff.
-2. **Rig the explosives.** The marked recesses along the wall are two metres apart. Select each one and put a charge
-   from your backpack into the **Supply explosives.** slot. Once they are all supplied, a long fuse extends outside
+2. **Lodge charges in marked spots along the tunnel and light the fuse.** The marked recesses along the wall are two metres apart. Select each one and put a charge
+   from your backpack into the **Supply explosives.** slot, or assign **Haul** at the tunnel. Workers fetch charges
+   from storage and plant one in each empty spot. Once they are all supplied, a long fuse extends outside
    the valley entrance. Light it and you can watch the ember travel into the tunnel, leaving charred cord behind it.
-   Each charge that goes off fills its stretch with rubble.
-3. **Clear the rubble.** The rubble blocks the passage from both ends. Assign up to five workers to **Clear**.
+   The charges go off 90 milliseconds apart. Each blast fills its stretch with rubble.
+3. **Clear the rubble.** A slope of fallen rock blocks the view and the passage from either end. Assign up to five workers to **Clear**.
    Shovelers dig from the valley end, toss stone into small piles behind them and step forward between strokes.
-   One worker picks up from each pile at a time. The others leave room for the carriers to take the stone to settlement
-   storage. A lone worker does both. The face takes three worker-days of shovelling and produces
+   Workers carry available loads to settlement storage and help shovel between trips. Each finished hour leaves
+   its own piles until carriers empty them. A lone worker does both. The face takes three worker-days of shovelling and produces
    64 stone per hour of digging. You can follow the crew along the cleared floor.
-4. **Supply the lining.** Deliver 400 stone bricks, 100 sand and 300 L of fresh water. Water can be poured from
+4. **Supply the lining materials.** Deliver 400 stone bricks, 100 sand and 300 L of fresh water. Water can be poured from
    vessels or supplied by the site's plumbing.
-5. **Build the lining.** Up to five workers with steel hammers share three worker-days of masonry. The lining advances
+5. **Build the tunnel lining.** Up to five workers with steel hammers share three worker-days of masonry. The lining advances
    through the tunnel from the valley and finishes at the far portal. Both routes through the mountain remain open.
 
 Inside the tunnel, daylight fades with distance from an open entrance. A torch or lantern lights your way farther in.

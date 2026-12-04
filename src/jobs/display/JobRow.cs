@@ -59,6 +59,7 @@ public partial class JobRow(UiKit kit, LiveUpdates live, Thing t, JobChoice choi
         JobKind.Build when t.Kind == ThingKind.Pier => "Builds the supplied Pier with a hammer, then works on boats in the shed.",
         JobKind.Build when t.Kind == ThingKind.Mine => "Digs the entrance and fits the frame. Needs a pickaxe, then a hammer.",
         JobKind.Haul when t.Kind == ThingKind.Pier => "Brings materials to the Pier and its dry dock.",
+        JobKind.Haul when t.TunnelStage == TunnelStage.RigExplosives => "Fetches charges and lodges one in each marked spot.",
         JobKind.Haul when t.Kind == ThingKind.Tunnel => "Brings stone bricks and sand for the tunnel lining.",
         JobKind.TunnelWork when t.TunnelStage == TunnelStage.ClearRubble => "Shovels rubble into piles or carries stone from the piles to storage.",
         JobKind.TunnelWork => $"{World.Def(job).Hint} Up to {TunnelJobs.WorkerLimit(world.Tunnel.Stage)} workers.",

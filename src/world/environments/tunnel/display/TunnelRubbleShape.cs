@@ -3,7 +3,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Rounded cave boulders packed against the blocking face, and smaller stones heaped on the clear floor.</summary>
+/// <summary>The continuous sloping face of a rockfall, the boulders lodged in it, and the loose stone left on the clear floor.</summary>
 internal static class TunnelRubbleShape {
     private const int Variants = 8;
     private static readonly Lazy<(Vector3[] Points, Vector3[] Normals)[]> Stones = new(() => {
@@ -16,28 +16,74 @@ internal static class TunnelRubbleShape {
     });
     private static readonly Color Stone = new("8e8576"), DarkStone = new("655d55");
 
-    internal static Mesh Heap(float from, float to, int seed, bool edge = false) {
+    // The first chips sit at the edge of the walkable floor. The crown is farther into the blocked passage.
+    internal const float Run = 3.9f;
+    private const float Crown = TunnelTerrain.WideCeiling + .12f;
+
+    internal static Mesh Collapse(int seed) {
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
         var random = new Random(3719 + seed);
-        float depth = (from + to) * .5f;
-        for (int layer = 0; layer < 4; layer++) {
-            int columns = layer == 3 ? 3 : 4;
-            for (int column = 0; column < columns; column++) {
-                float side = (column - (columns - 1) * .5f) * .95f + Jitter(random, .28f);
-                float height = .35f + layer * .78f + Jitter(random, .28f);
-                float along = depth + Jitter(random, .52f) + (edge ? layer * .13f : 0);
-                AddStone(mesh, WorldView.To3(TunnelTerrain.At(along, side), height),
-                    new Vector3(.56f + .17f * random.NextSingle(), .60f + .14f * random.NextSingle(),
-                        .48f + .21f * random.NextSingle()), random);
+        const int rows = 8, columns = 10;
+        var points = new Vector3[rows + 1, columns + 1];
+        for (int row = 0; row <= rows; row++)
+            for (int col = 0; col <= columns; col++) {
+                float u = col / (float)columns, v = row / (float)rows;
+                if (col > 0 && col < columns) u += Jitter(random, .05f);
+                if (row > 0 && row < rows) v += Jitter(random, .055f);
+                float foot = Mathf.Lerp(-.12f, .09f, Mathf.SmoothStep(.78f, 1, Math.Abs(2 * u - 1)));
+                float y = Mathf.Lerp(foot, Crown, v);
+                float x = (2 * u - 1) * HalfWidth(y);
+                points[row, col] = new Vector3(x, y, Slope(x, y));
             }
-        }
-        for (int i = 0; i < 7; i++) {
-            float size = .12f + .16f * random.NextSingle();
-            float side = Jitter(random, 3.6f), along = depth + Jitter(random, .68f) - .25f;
-            AddStone(mesh, WorldView.To3(TunnelTerrain.At(along, side), size * .45f), new Vector3(size, size * .8f, size), random);
+        for (int row = 0; row < rows; row++)
+            for (int col = 0; col < columns; col++) {
+                var a = points[row, col]; var b = points[row, col + 1];
+                var c = points[row + 1, col + 1]; var d = points[row + 1, col];
+                Facet(a, b, c); Facet(a, c, d);
+            }
+
+        // Seal the flanks where the overhead camera cuts away the near wall.
+        for (int row = 0; row < rows; row++)
+            for (int col = 0; col <= columns; col += columns) {
+                var a = points[row, col]; var b = points[row + 1, col];
+                var c = points[0, col] with { Z = b.Z }; var d = points[0, col] with { Z = a.Z };
+                if (col == 0) {
+                    Facet(a, b, c);
+                    if (row > 0) Facet(a, c, d);
+                } else {
+                    Facet(c, b, a);
+                    if (row > 0) Facet(d, c, a);
+                }
+            }
+
+        // Scatter broken blocks at different depths in the bank. Low chips spill out between the larger blocks.
+        const int blocks = 33;
+        for (int i = 0; i < blocks; i++) {
+            float rise = (i + random.NextSingle()) / blocks;
+            float y = .08f + rise * 3.02f;
+            float x = Jitter(random, 1.88f * HalfWidth(y));
+            float radius = .13f + random.NextSingle() * .24f + rise * .22f;
+            float depth = Slope(x, y) - radius * .24f;
+            AddStone(mesh, new Vector3(x, y, depth), new Vector3(radius * (1.15f + random.NextSingle() * .65f),
+                radius * (.65f + random.NextSingle() * .5f), radius), random);
         }
         return mesh.Commit();
+
+        float Slope(float x, float y) => .12f + Run * Math.Max(y, 0) / Crown
+            + .18f * CaveNoise.Ground(x * 2, y * 1.9f, seed) + .08f * Math.Abs(x);
+
+        static float HalfWidth(float y) {
+            float arch = Math.Max(0, (y - 1.47f) / (Crown - 1.47f));
+            float width = TunnelTerrain.WideHalfWidth + .09f * Mathf.SmoothStep(.09f, .5f, y);
+            return width * MathF.Sqrt(Math.Max(.04f, 1 - arch * arch));
+        }
+
+        void Facet(Vector3 a, Vector3 b, Vector3 c) {
+            mesh.SetColor(DarkStone.Lerp(Stone, random.NextSingle() * .63f));
+            mesh.SetNormal((c - a).Cross(b - a).Normalized());
+            mesh.AddVertex(a); mesh.AddVertex(b); mesh.AddVertex(c);
+        }
     }
 
     internal static Mesh LoosePile(int stones, int seed) {

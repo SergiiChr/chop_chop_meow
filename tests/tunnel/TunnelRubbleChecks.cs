@@ -4,10 +4,29 @@ using static SetupSteps;
 
 internal static class TunnelRubbleChecks {
     internal static void Run(GameData data) {
+        Test(CheckFallenRockClosesTheViewFromFloorToRoof);
         Test(CheckTheBlastedPassageIsBlockedAtBothMouths, data);
         Test(CheckClearingOpensOnlyTheFloorBehindItsAdvancingFace, data);
         Test(CheckRollingBlastsBlockOnlyTheWidenedSpan, data);
         Test(CheckLoadingMovesEmbeddedPlayersAndWorkersToClearFloor, data);
+    }
+
+    private static void CheckFallenRockClosesTheViewFromFloorToRoof() {
+        foreach (int seed in new[] { 71, 67 }) {
+            using var mesh = TunnelRubbleShape.Collapse(seed);
+            var faces = mesh.GetFaces();
+            foreach (float x in new[] { -1.85f, -.89f, 0, .93f, 1.85f }) {
+                float toe = TunnelRubbleSteps.SurfaceDepth(faces, x, .14f);
+                float shoulder = TunnelRubbleSteps.SurfaceDepth(faces, x, 1.5f);
+                Require(toe is > -1 and < .75f && shoulder > toe + .55f && shoulder < 2.5f,
+                    $"the rock must slope back from its foot and fill the passage at shoulder height, got {toe}, {shoulder}");
+            }
+            for (float y = .1f; y <= 3.4f; y += .17f)
+                for (float x = -2; x <= 2; x += .19f)
+                    if (TunnelShape.InOpening(x, y, true))
+                        Require(float.IsFinite(TunnelRubbleSteps.SurfaceDepth(faces, x, y)),
+                            $"the collapse must close the view through the tunnel at {x}, {y}");
+        }
     }
 
     private static void CheckTheBlastedPassageIsBlockedAtBothMouths(GameData data) {

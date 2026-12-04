@@ -6,13 +6,24 @@ using static WorldSteps;
 
 internal static class TunnelCrewChecks {
     internal static void Run(GameData data) {
+        Test(CheckFiveEquippedWorkersShovelWhileThePilesAreEmpty, data);
         Test(CheckTwoWorkersShovelAndHaulAtTheSameTime, data);
-        Test(CheckACarrierReturnsToTheirPileBeforeTheNextBatch, data);
+        Test(CheckACarrierGoesBackToShovellingBetweenBatches, data);
         Test(CheckFiveWorkersShovelAtSeparateSpotsAndConserveStone, data);
         Test(CheckShovellersAdvanceWithoutRestartingAStroke, data);
         Test(CheckBackedUpPilesDoNotLoseStoneAndResumeWhenStorageOpens, data);
+        Test(CheckFiveCarriersCanCollectSeparateLoadsFromOnePile, data);
         Test(CheckOneWorkerCanPickUpTheLastPileWithoutBeingCrowdedOut, data);
         Test(CheckALegacySinglePileLoadsAndCanStillBeHauled, data);
+    }
+
+    private static void CheckFiveEquippedWorkersShovelWhileThePilesAreEmpty(GameData data) {
+        var (world, site, crew) = TunnelCrewSteps.DeepCrew(data);
+        site.Progress = 9 * data.HourSeconds;
+        for (int i = 0; i < crew.Length; i++) crew[i].Pos = world.Tunnel.WorkSpot(TunnelStage.ClearRubble, world.Tunnel.ClearingProgress, i);
+        Work(world, 5, () => crew.All(w => w.WorkState == WorkerWorkState.TunnelShoveling));
+        Require(site.TunnelRubble == 0 && crew.All(w => w.WorkState == WorkerWorkState.TunnelShoveling),
+            $"all five workers with shovels should use the open face before there is a load to carry: {string.Join(", ", crew.Select(w => w.Status))}");
     }
 
     private static void CheckTwoWorkersShovelAndHaulAtTheSameTime(GameData data) {
@@ -30,18 +41,15 @@ internal static class TunnelCrewChecks {
         TunnelCrewSteps.CheckStoneBalance(world, site, crew, chest);
     }
 
-    private static void CheckACarrierReturnsToTheirPileBeforeTheNextBatch(GameData data) {
+    private static void CheckACarrierGoesBackToShovellingBetweenBatches(GameData data) {
         var (world, site, crew) = TunnelCrewSteps.NearHourlyBatch(data, 2);
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, TunnelTerrain.At(-5, 1)));
         var hauler = crew[1];
         Work(world, 100, () => chest.Inventory["stone"] >= 64);
         Require(chest.Inventory["stone"] == 64, "first deliver the full first batch to test a return before the next one");
-        float before = TunnelTerrain.Along(hauler.Pos);
-        Work(world, 10, () => TunnelTerrain.Along(hauler.Pos) > before + .75f);
-        Require(site.TunnelRubble == 0 && hauler.Bag.Count == 0 && TunnelTerrain.Along(hauler.Pos) > before + .75f,
-            "the empty-handed hauler must return toward the pile even before more stone is ready");
-        Require(TunnelTerrain.Along(hauler.Pos) < TunnelTerrain.Along(crew[0].Pos),
-            "the returning worker must stay behind the shoveller's face station");
+        Work(world, 15, () => hauler.WorkState == WorkerWorkState.TunnelShoveling);
+        Require(site.TunnelRubble == 0 && hauler.WorkState == WorkerWorkState.TunnelShoveling,
+            "after delivering the last load, an equipped carrier should return to the face and shovel");
     }
 
     private static void CheckFiveWorkersShovelAtSeparateSpotsAndConserveStone(GameData data) {
@@ -93,13 +101,34 @@ internal static class TunnelCrewChecks {
     private static void CheckBackedUpPilesDoNotLoseStoneAndResumeWhenStorageOpens(GameData data) {
         var (world, site, crew) = TunnelCrewSteps.NearHourlyBatch(data, 2);
         Work(world, 60);
-        Require(site.Progress < 2 * data.HourSeconds && site.TunnelRubble > 0 && crew.Any(w => w.Bag["stone"] == 12),
-            "with no storage, the clearing must hold before making more stone than it can pile");
+        Require(site.Progress >= 2 * data.HourSeconds && site.TunnelRubble > 64 && crew.Any(w => w.Bag["stone"] == 12),
+            "a worker must be able to shovel the next hourly batch while a carrier waits for accepting storage");
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+        site = loaded.Find(site.Id)!;
+        crew = loaded.Workers.ToArray();
+        world = loaded;
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, TunnelTerrain.At(-5, 1)));
+        TunnelCrewSteps.CheckStoneBalance(world, site, crew, chest);
         Work(world, 60, () => chest.Inventory["stone"] >= 64 && site.Progress >= 2 * data.HourSeconds);
         Require(chest.Inventory["stone"] >= 64 && site.Progress >= 2 * data.HourSeconds,
             "adding accepting storage should restart hauling and shovelling without reassigning the crew");
         TunnelCrewSteps.CheckStoneBalance(world, site, crew, chest);
+    }
+
+    private static void CheckFiveCarriersCanCollectSeparateLoadsFromOnePile(GameData data) {
+        var (world, site, crew) = TunnelCrewSteps.DeepCrew(data);
+        site.Progress = world.Tunnel.StageSeconds;
+        site.TunnelRubble = 64;
+        site.TunnelRubbleAt = 1;
+        for (int i = 0; i < crew.Length; i++)
+            crew[i].Pos = TunnelTerrain.At(TunnelTerrain.Length - 7 - i * .85f);
+        world.Tick(.1f, sleeping: true);
+        Require(crew.All(w => w.TunnelPickup && w.TunnelPile == 1),
+            "all five workers must be able to approach separate loads at the same pile before the first worker arrives");
+        Work(world, 30, () => crew.All(w => w.Bag["stone"] > 0));
+        Require(crew.All(w => w.Bag["stone"] == 12) && site.TunnelRubble == 4,
+            $"all five carriers must be able to lift a full load without crowding each other out: {string.Join(", ", crew.Select(w => w.Status))}");
     }
 
     private static void CheckOneWorkerCanPickUpTheLastPileWithoutBeingCrowdedOut(GameData data) {

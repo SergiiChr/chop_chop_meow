@@ -26,9 +26,9 @@ internal sealed class TunnelCrewView(ActorRig rig) {
         rig.Root.Transform = root;
         if (shovel) {
             float phase = Math.Clamp(seconds / TunnelJobs.ShovelStrokeSeconds, 0, 1);
-            var target = world.Tunnel.RubblePile(site, worker.TunnelPile);
+            var target = world.Tunnel.GrowingPile(worker.TunnelPile);
             var inverse = root.AffineInverse();
-            var pile = WorldView.To3(target, PileHeight(world.Tunnel.RubbleShownInPile(site, worker.TunnelPile)));
+            var pile = WorldView.To3(target, PileHeight(world.Tunnel.GrowingPileCount(site, worker.TunnelPile)));
             var contact = inverse * WorldView.To3(
                 TunnelTerrain.At(world.Tunnel.ClearedLength + .04f, TunnelTerrain.Across(worker.Pos)), .18f);
             var pose = ActorAnimation.TunnelScoop(phase, contact, worker.TunnelPile == 1 ? 1 : -1);
@@ -54,7 +54,7 @@ internal sealed class TunnelCrewView(ActorRig rig) {
         } else {
             float phase = Math.Clamp(seconds / TunnelJobs.PickUpSeconds, 0, 1);
             var target = world.Tunnel.RubblePile(site, worker.TunnelPile);
-            var below = root.AffineInverse() * WorldView.To3(target, PileHeight(world.Tunnel.RubbleShownInPile(site, worker.TunnelPile)));
+            var below = root.AffineInverse() * WorldView.To3(target, PileHeight(TunnelProject.RubbleInPile(site, worker.TunnelPile)));
             rig.Show(state.AtWork(ActorAnimation.TunnelLift(phase, below)), null, false);
             if (same && shownPhase < Pick && phase >= Pick) sounds?.Play("wood_rocks_inventory", target);
             shownPhase = phase;

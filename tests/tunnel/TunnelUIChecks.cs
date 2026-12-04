@@ -69,11 +69,16 @@ public partial class Game {
         var site = Hosted.Construction.Build(ThingKind.Tunnel, TunnelProject.Marker);
         Require(site != null, "the player can mark the tunnel after finding the Badlands");
         var worker = AddWorker(Hosted, TunnelProject.Marker + Vector2.Down);
-        await Until(() => panel.Visible && HasLabel(panel, "Digging utility tunnel. Requires a pickaxe.")
+        await Until(() => panel.Visible && HasLabel(panel, "1 / 5 · Dig a utility tunnel.") && HasLabel(panel, "Requires a pickaxe.")
             && Named("job_tunnel_work")?.IsVisibleInTree() == true, "the utility tunnel panel");
         Require(panel.FindChild("tunnel_worker_1", true, false) is TextureRect { Modulate: var free } && free == Style.Unready
             && ShowsChild(panel, "tunnel_worker_2") && !ShowsChild(panel, "tunnel_worker_3"),
             "utility digging should show two empty worker slots");
+        Require(!HasLabel(panel, "hold the right mouse button") && OnPage("batch_time") is Label { Text: "3 working days" } time
+            && OnPage("progress") is ProgressBar { Value: 0 } bar && time.GetGlobalRect().End.Y <= bar.GlobalPosition.Y,
+            "the digging page should show its total above an empty progress bar");
+        site!.Progress = Hosted.Tunnel.StageSeconds * .25f;
+        await Until(() => OnPage("progress") is ProgressBar { Value: .25 }, "a quarter of the digging work shown on the bar");
         await Click(Named("job_tunnel_work")!);
         string duty = $"duty_{worker.Id}";
         await Until(() => OnPage(duty) is CheckBox tick && tick.IsVisibleInTree(), "the worker on the tunnel job list");
@@ -84,14 +89,18 @@ public partial class Game {
         await Until(() => panel.FindChild("tunnel_worker_1", true, false) is TextureRect hat
             && hat.Modulate == Style.Unready && hat.TooltipText == "", "the unassigned worker's hat going dim");
 
-        site!.TunnelStage = TunnelStage.ClearRubble;
+        site.TunnelStage = TunnelStage.RigExplosives;
+        await Until(() => Named("job_haul") is Button haul && HasLabel(haul, "Haul")
+            && HasLabel(panel, "2 / 5 · Lodge charges in marked spots along the tunnel and light the fuse."), "the rigging stage offering Haul");
+        site.TunnelStage = TunnelStage.ClearRubble;
         site.TunnelBlasts = Hosted.Tunnel.SpotCount;
         await Until(() => Named("job_tunnel_work") is Button clear && HasLabel(clear, "Clear")
-            && ShowsChild(panel, "tunnel_worker_5"), "the Clear crew showing five slots");
+            && HasLabel(panel, "Requires a shovel.") && HasLabel(panel, "Stone needs to be removed.")
+            && ShowsChild(panel, "tunnel_worker_5"), "the Clear crew showing five slots and the shovel requirement");
         Require(Named("job_tunnel_work")!.GetParent().GetChildCount() == 1,
             "the clearing stage must offer one assignment for shovelling and hauling");
         site.TunnelStage = TunnelStage.BuildLining;
-        await Until(() => HasLabel(panel, "Building the lining. Requires a steel hammer.")
+        await Until(() => HasLabel(panel, "5 / 5 · Build the tunnel lining.") && HasLabel(panel, "Requires a steel hammer.")
             && ShowsChild(panel, "tunnel_worker_5"), "the lining stage showing five slots and a steel hammer");
         await CloseWithEsc();
         Hosted.Fire(worker);
