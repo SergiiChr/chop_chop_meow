@@ -73,6 +73,9 @@ internal sealed partial class CaveMouthLight : Node3D {
         shafts = far ? new CaveSunshaft[3] : [];
         gapLight = far ? new OmniLight3D[3] : [];
         landingLight = far ? new OmniLight3D[3] : [];
+        // The bend changed the entrance, not the direction of the gaps in the blocking stone.
+        var blockedBack = ValleyCaves.FarSideBack;
+        var blockedWay = Basis.LookingAt(new Vector3(blockedBack.X, 0, blockedBack.Y), Vector3.Up);
         for (int i = 0; i < shaftLights.Length; i++) {
             var (gapIndex, ray, reach) = i switch {
                 0 => (0, new Vector3(.28f, -.2f, -1), 5.5f),
@@ -80,7 +83,7 @@ internal sealed partial class CaveMouthLight : Node3D {
                 _ => (1, new Vector3(-.95f, -.7f, -1), 3f),
             };
             var gap = CaveBlockage.At + CaveBlockage.Facing * (CaveBlockage.Gap(gapIndex) + Vector3.Back * (CaveBlockage.HalfDepth + .04f));
-            var direction = Basis * ray;
+            var direction = blockedWay * ray;
             shafts[i] = new CaveSunshaft(gap, direction, new Transform3D(Basis, Position), .75f + Thing.Variation(12 + gapIndex, 13) * .6f, reach);
             AddChild(shafts[i]);
             shaftLights[i] = new SpotLight3D {
@@ -133,7 +136,7 @@ internal sealed partial class CaveMouthLight : Node3D {
         Visible = false,
     };
 
-    internal void Show(float amount, float opening, float fill, Color color, bool showDust) {
+    internal void Show(float amount, float opening, float fill, Color color, bool showDust, float shaftAmount = 0) {
         bool visible = amount > .002f && opening > 0;
         if (visible != lit) {
             lit = visible;
@@ -152,11 +155,11 @@ internal sealed partial class CaveMouthLight : Node3D {
         bool bounced = visible && fill > 0;
         nearFill.Visible = deepFill.Visible = bounced;
         for (int i = 0; i < shafts.Length; i++) {
-            float shaftStrength = amount * MathF.Sqrt(CaveDaylight.ShaftOpening(opening, i)) * (1 - fill);
-            shafts[i].Show(visible ? shaftStrength : 0, color);
-            bool shaft = visible && shaftStrength > .002f;
+            float shaftStrength = shaftAmount * MathF.Sqrt(CaveDaylight.ShaftOpening(opening, i)) * (1 - fill);
+            shafts[i].Show(shaftStrength, color);
+            bool shaft = shaftStrength > .002f;
             shaftLights[i].Visible = gapLight[i].Visible = landingLight[i].Visible = shaft;
-            if (!visible) continue;
+            if (!shaft) continue;
             shaftLights[i].LightEnergy = shaftStrength * 2;
             gapLight[i].LightEnergy = shaftStrength * .18f;
             landingLight[i].LightEnergy = shaftStrength * .25f;

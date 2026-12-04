@@ -2714,17 +2714,19 @@ public partial class WorldView : Node3D {
             badlandsWildlife.Update(World, dt, FirstPerson);
         }
         bool farInView = belowShown && MouthLightInView(BadlandsTerrain.Mouth, BadlandsTerrain.Inward);
+        bool blockedInView = belowShown && MouthLightInView(ValleyCaves.Ground(ValleyCaves.FarSide), ValleyCaves.FarSideBack);
         bool entranceInView = belowShown && MouthLightInView(ValleyCaves.Entrance, ValleyCaves.Inward);
         float entranceReach = CaveView.EntranceLightViewReach;
         bool nearEntrance = (!belowShown || entranceInView) && World.Player.DistanceSquaredTo(ValleyCaves.Entrance) < entranceReach * entranceReach;
         bool daylight = false;
-        if (farInView || nearEntrance) {
+        if (farInView || blockedInView || nearEntrance) {
             int remaining = 0;
             float age = CaveBlockage.CollapseSeconds;
-            if (farInView)
+            if (farInView || blockedInView)
                 foreach (var stone in World.ThingsOf(ThingKind.Stone))
                     if (CaveBlockage.Is(stone)) { remaining = stone.Remaining; age = World.Time - stone.Progress; break; }
-            daylight = caves.Daylight(belowShown, World.Player, CaveDaylight.Sunlight(World.DayPhase, World.Data.Sunset), sun.LightColor, remaining, age, farInView);
+            daylight = caves.Daylight(belowShown, World.Player, CaveDaylight.Sunlight(World.DayPhase, World.Data.Sunset),
+                sun.LightColor, remaining, age, farInView, blockedInView);
         } else if (caveDaylightShown) caves.Daylight(false, World.Player, 0, default, CaveDaylight.OpeningThreshold, 0, false);
         caveDaylightShown = daylight;
         bool fog = Warming || entranceInView && caves.EntranceDaylight;

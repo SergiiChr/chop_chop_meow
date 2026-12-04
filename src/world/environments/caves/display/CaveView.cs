@@ -162,7 +162,8 @@ internal sealed partial class CaveView : Node3D {
     internal bool EntranceDaylight => entranceDaylight.Lit;
 
     /// <summary>Lights only the passage near each mouth, with shafts cut by the actual rock shadows.</summary>
-    public bool Daylight(bool underground, Vector2 viewer, float amount, Color color, int remaining, float collapseAge, bool farInView) {
+    public bool Daylight(bool underground, Vector2 viewer, float amount, Color color, int remaining, float collapseAge,
+        bool farInView, bool blockedInView = false) {
         float entranceDistance = viewer.DistanceTo(ValleyCaves.Entrance);
         bool entrance = entranceDistance < EntranceLightViewReach;
         float entranceFade = Math.Clamp((EntranceLightViewReach - entranceDistance) / 12, 0, 1);
@@ -173,13 +174,16 @@ internal sealed partial class CaveView : Node3D {
         float entranceLight = amount * entranceFade * (underground ? 1 : .012f);
         entranceDaylight.Show(entrance ? entranceLight : 0, 1, 1, color, underground);
         float fill = CaveDaylight.FarFill(remaining, collapseAge, CaveBlockage.CollapseSeconds);
-        farDaylight.Show(far ? amount * farFade : 0, CaveDaylight.FarOpening(remaining), fill, color, underground);
+        float opening = CaveDaylight.FarOpening(remaining);
+        float blockedDistance = viewer.DistanceTo(ValleyCaves.Ground(ValleyCaves.FarSide));
+        float shafts = blockedInView ? amount * Math.Clamp((EntranceLightViewReach - blockedDistance) / 12, 0, 1) : 0;
+        farDaylight.Show(far ? amount * farFade : 0, opening, fill, color, underground, shafts);
         bool openingShown = farDaylight.Lit && fill > 0;
         if (farOpeningShown != openingShown) {
             farOpeningShown = openingShown;
             Rock.SetShaderParameter(ShowFarOpening, openingShown);
         }
-        return entranceDaylight.Lit || farDaylight.Lit;
+        return entranceDaylight.Lit || farDaylight.Lit || shafts > .002f && opening > 0 && fill < 1;
     }
 
     /// <summary>
