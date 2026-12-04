@@ -5,6 +5,7 @@ using static WorldSteps;
 
 internal static class TunnelWorkerChecks {
     public static void Run(GameData data) {
+        TunnelRubbleChecks.Run(data);
         Test(CheckTwoWorkersCanDigTheUtilityTunnel, data);
         Test(CheckAPlayerDigsAtTheAdvancingFaceWithAPickaxe, data);
         Test(CheckAUtilityWorkerFetchesAPickaxeAndWalksToTheFace, data);

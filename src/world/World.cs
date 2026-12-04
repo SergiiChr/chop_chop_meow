@@ -836,7 +836,8 @@ public sealed partial class World {
                 if (t != except && Blocks(t, p) && !WalkingSurfaces.BelongsTo(t, p)) return false;
         return true;
     }
-    internal bool GroundOpen(Vector2 p) => Tunnel.Stands(p) || Open(p) || WalkingSurfaces.HeightAt(p, out _) != null;
+    internal bool GroundOpen(Vector2 p) => !Tunnel.RubbleBlocks(p)
+        && (Tunnel.Stands(p) || Open(p) || WalkingSurfaces.HeightAt(p, out _) != null);
 
     /// <summary>The walkable surface at a foot. A foot hanging past an edge keeps its supported height over unwalkable water.</summary>
     internal float WalkingHeight(Vector2 p, float? offEdge = null) => WalkingHeight(p, out _, offEdge);
@@ -3177,6 +3178,7 @@ public sealed partial class World {
         if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
+        Tunnel.ClearEmbeddedActors();
         foreach (var p in loaded.Absent.Values) { TidyHotbar(p); Piers.Release(p); }
         // A server sends this player away again until each player joins.
         var local = loaded.Actor;

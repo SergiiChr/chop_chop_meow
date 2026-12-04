@@ -3,22 +3,23 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Shows the rock as it opens, the rubble left at its sides, and masonry laid in from the valley end.</summary>
+/// <summary>Shows the rock as it opens, the rubble that fills the blasted passage, and masonry laid in from the valley end.</summary>
 internal sealed partial class TunnelView : Node3D {
     private static readonly StringName Span = "span", BuildHeight = "build_height", Interior = "interior", InteriorLight = "interior_light",
-        Cutaway = "cutaway", Viewer = "viewer", CameraSide = "camera_side", Cuttable = "cuttable";
+        Cutaway = "cutaway", Viewer = "viewer", CameraBack = "camera_back", Cuttable = "cuttable", Covered = "covered";
     private static readonly Lazy<ShaderMaterial> Stone = new(Material);
-    private const int Sections = 24, RocksPerSection = 9, MouthCourses = 13;
+    private const int Sections = 24, MouthCourses = 13;
     private const float MouthWork = 2.2f;
     private readonly MeshInstance3D[] narrow = new MeshInstance3D[Sections], wide = new MeshInstance3D[Sections],
         lined = new MeshInstance3D[Sections], narrowFloor = new MeshInstance3D[Sections], wideFloor = new MeshInstance3D[Sections];
-    private readonly Node3D[] rubble = new Node3D[Sections];
+    private readonly MeshInstance3D[] rubble = new MeshInstance3D[Sections];
+    private MeshInstance3D rubbleFace = null!, farRubbleFace = null!;
     private readonly MeshInstance3D[] valley = new MeshInstance3D[3], badlands = new MeshInstance3D[3];
     private MeshInstance3D face = null!, cutRock = null!, valleyApron = null!, badlandsApron = null!;
-    private MeshInstance3D? fuse;
+    private TunnelFuseView? fuse;
     private float lastOpen = -1, lastWide = -1, lastCleared = -1, lastLined = -1;
     private bool lastActive;
-    private bool lastCutaway;
+    private bool lastCutaway, lastCovered;
     private int valleyCourse = -1, badlandsCourse = -1;
 
     public override void _Ready() {
@@ -29,8 +30,10 @@ internal sealed partial class TunnelView : Node3D {
             narrow[i] = Add(TunnelShape.Shell(from, to, false, false), true);
             wide[i] = Add(TunnelShape.Shell(from, to, true, false), true);
             lined[i] = Add(TunnelShape.Shell(from, to, true, true), true);
-            rubble[i] = Rubble(from, to, i);
+            rubble[i] = Rubble(TunnelRubbleShape.Heap(from, to, i));
         }
+        rubbleFace = Rubble(TunnelRubbleShape.Heap(.21f, .51f, 71, edge: true));
+        farRubbleFace = Rubble(TunnelRubbleShape.Heap(TunnelTerrain.Length - 1.06f, TunnelTerrain.Length - .84f, 67, edge: true));
         for (int i = 0; i < valley.Length; i++) {
             valley[i] = Add(TunnelShape.Portal(0, true, i != 0, i == 2), cuttable: true);
             badlands[i] = Add(TunnelShape.Portal(TunnelTerrain.Length, false, i != 0, i == 2), cuttable: true);
@@ -65,6 +68,11 @@ internal sealed partial class TunnelView : Node3D {
         bool active = !below && project.Stage != TunnelStage.Unmarked;
         if (Visible != active) Visible = active;
         if (!active) return;
+        bool covered = Inside(world);
+        if (covered != lastCovered) {
+            Stone.Value.SetShaderParameter(Covered, covered);
+            lastCovered = covered;
+        }
         bool cutaway = cutSpan != Vector2.Zero;
         if (cutaway != lastCutaway) {
             Stone.Value.SetShaderParameter(Cutaway, cutaway);
@@ -75,18 +83,18 @@ internal sealed partial class TunnelView : Node3D {
             Stone.Value.SetShaderParameter(Viewer, viewAt);
             // The rock's skirt is below the floor the cut projects onto, so it needs overlap beneath both ends.
             cutRock.SetInstanceShaderParameter(Span, cutSpan + new Vector2(-.65f, .65f));
-            Stone.Value.SetShaderParameter(CameraSide, new Vector2(cameraBack.X, cameraBack.Z));
+            Stone.Value.SetShaderParameter(CameraBack, cameraBack);
         }
 
-        bool fuseRun = project.Stage is TunnelStage.RigExplosives or TunnelStage.Blasting && world.ThingsOf(ThingKind.TunnelFuse).Count > 0;
-        if (fuseRun) {
-            fuse ??= Add(TunnelShape.Fuse(project.FuseEnd, project.Spot(0), project.Spot(project.SpotCount - 1)), true);
+        var ends = world.ThingsOf(ThingKind.TunnelFuse);
+        if (project.Stage == TunnelStage.Blasting || project.Stage == TunnelStage.RigExplosives && ends.Count > 0) {
+            if (fuse == null) { fuse = new TunnelFuseView(project); AddChild(fuse); }
             if (!fuse.Visible) fuse.Visible = true;
+            fuse.ShowBurn(project, ends.Count > 0 ? ends[0] : null, world.Time);
         } else if (fuse is { Visible: true }) fuse.Visible = false;
 
         float open = project.OpenLength;
-        float wideLength = project.Stage >= TunnelStage.ClearRubble ? TunnelTerrain.Length
-            : project.BlastedSpots * TunnelTerrain.Length / project.SpotCount;
+        float wideLength = project.WidenedLength;
         float clear = project.ClearedLength;
         float line = project.LiningProgress * TunnelTerrain.Length;
         if (lastActive && open == lastOpen && wideLength == lastWide && clear == lastCleared && line == lastLined) return;
@@ -99,8 +107,16 @@ internal sealed partial class TunnelView : Node3D {
             Show(narrow[i], Math.Max(from, wideLength), Math.Min(to, open));
             Show(wide[i], Math.Max(from, line), Math.Min(to, wideLength));
             Show(lined[i], from, Math.Min(to, line));
-            rubble[i].Visible = wideLength > from && clear < to;
+            Show(rubble[i], Math.Max(from, clear), Math.Min(to, wideLength));
         }
+        bool blocked = wideLength > clear;
+        rubbleFace.Visible = blocked;
+        if (blocked) {
+            rubbleFace.Position = WorldView.To3(TunnelTerrain.Inward * clear);
+            Show(rubbleFace, clear - .06f, wideLength);
+        }
+        farRubbleFace.Visible = blocked && wideLength >= TunnelTerrain.Length;
+        if (farRubbleFace.Visible) Show(farRubbleFace, clear, wideLength + .06f);
         bool through = open >= TunnelTerrain.Length;
         bool valleyWide = wideLength > 0, badlandsWide = wideLength >= TunnelTerrain.Length;
         Portal(valley, true, valleyWide, line / MouthWork, ref valleyCourse);
@@ -144,19 +160,10 @@ internal sealed partial class TunnelView : Node3D {
         return node;
     }
 
-    private Node3D Rubble(float from, float to, int section) {
-        var random = new Random(3719 + section);
-        var shape = NatureShape.Rocks(section % NatureShape.Variants);
-        var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = shape, InstanceCount = RocksPerSection };
-        for (int i = 0; i < RocksPerSection; i++) {
-            float x = (i % 2 == 0 ? -1 : 1) * (1.08f + .69f * random.NextSingle());
-            float z = Mathf.Lerp(from, to, random.NextSingle()), s = .19f + .32f * random.NextSingle();
-            var basis = new Basis(Vector3.Up, random.NextSingle() * Mathf.Tau).Scaled(new Vector3(s, s * .75f, s * .84f));
-            multi.SetInstanceTransform(i, new Transform3D(basis, WorldView.To3(TunnelTerrain.At(z, x), .04f)));
-        }
-        var rocks = new MultiMeshInstance3D { Multimesh = multi, MaterialOverride = NatureShape.PlainRock, Visible = false };
-        AddChild(rocks);
-        return rocks;
+    private MeshInstance3D Rubble(Mesh mesh) {
+        var part = Add(mesh, inside: true);
+        part.SetInstanceShaderParameter(Cuttable, false);
+        return part;
     }
 
     private static ShaderMaterial Material() {

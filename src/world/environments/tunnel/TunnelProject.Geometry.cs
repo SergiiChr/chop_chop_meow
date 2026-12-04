@@ -32,11 +32,55 @@ public sealed partial class TunnelProject {
             ? TunnelTerrain.WideHalfWidth : TunnelTerrain.NarrowHalfWidth;
     }
 
-    internal bool Stands(Vector2 at) => TunnelTerrain.OnBed(at, HalfWidthAt(at, TunnelTerrain.WallClearance) - TunnelTerrain.WallClearance);
+    internal float WidenedLength => Stage >= TunnelStage.ClearRubble ? TunnelTerrain.Length
+        : TunnelTerrain.Length * BlastedSpots / SpotCount;
 
-    /// <summary>Whether walking directly along the tunnel should pass the other cave without turning into it.</summary>
-    internal bool HeadsThrough(Vector2 from, Vector2 to) =>
-        OpenLength >= TunnelTerrain.Length && Stands(to) && (to - from).Normalized().Dot(-TunnelTerrain.Inward) > .96f;
+    /// <summary>The blasted span ahead of the advancing clear floor is filled wall to wall with rubble.</summary>
+    internal bool RubbleBlocks(Vector2 at) {
+        var stage = Stage;
+        if (stage is not (TunnelStage.Blasting or TunnelStage.ClearRubble)) return false;
+        float end = WidenedLength, front = ClearedLength;
+        if (end <= front) return false;
+        float along = TunnelTerrain.Along(at);
+        return along >= front - TunnelTerrain.WallClearance && along <= end + TunnelTerrain.WallClearance
+            && TunnelTerrain.OnBed(at, TunnelTerrain.WideHalfWidth + TunnelTerrain.WallClearance);
+    }
+
+    internal bool Stands(Vector2 at) => !RubbleBlocks(at)
+        && TunnelTerrain.OnBed(at, HalfWidthAt(at, TunnelTerrain.WallClearance) - TunnelTerrain.WallClearance);
+
+    /// <summary>Brings anyone still in the rubble to an open edge after the blasts or when loading a world.</summary>
+    internal void ClearEmbeddedActors() {
+        if (Stage is not (TunnelStage.Blasting or TunnelStage.ClearRubble) || WidenedLength <= ClearedLength) return;
+        foreach (var player in world.Players) ClearPlayer(player);
+        foreach (var player in world.S.Absent.Values) ClearPlayer(player);
+        foreach (var worker in world.Workers) {
+            if (!RubbleBlocks(worker.Pos)) continue;
+            worker.Pos = OpenEdge(worker.Pos);
+            worker.SurfaceCrossing = default;
+            worker.Route.Clear(); worker.RouteRetry = 0;
+        }
+    }
+
+    private void ClearPlayer(PlayerState player) {
+        if (player.CaveFloor != null || player.RespawnIn > 0 || !RubbleBlocks(player.Pos)) return;
+        player.Pos = OpenEdge(player.Pos);
+        player.SurfaceCrossing = default;
+        player.GatherTarget = 0;
+        player.Warp++;
+    }
+
+    private Vector2 OpenEdge(Vector2 from) {
+        float near = ClearedLength - .9f, far = WidenedLength + .9f, along = TunnelTerrain.Along(from);
+        bool valley = along - near <= far - along;
+        float side = Math.Clamp(TunnelTerrain.Across(from), -.6f, .6f);
+        var close = TunnelTerrain.At(valley ? near : far, side);
+        if (world.CanStand(close)) return close;
+        var other = TunnelTerrain.At(valley ? far : near, -side);
+        if (world.CanStand(other)) return other;
+        var entrance = TunnelTerrain.At(-3);
+        return world.CanStand(entrance) ? entrance : Terrain.Spawn;
+    }
 
     /// <summary>Where each worker can reach the advancing face from the floor already open.</summary>
     internal Vector2 WorkSpot(TunnelStage stage, float progress, int crewIndex) {

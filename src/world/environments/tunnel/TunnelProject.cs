@@ -19,6 +19,8 @@ public sealed partial class TunnelProject(World world) {
     public float ClearingProgress => Share(TunnelStage.ClearRubble);
     public float LiningProgress => Share(TunnelStage.BuildLining);
     public int BlastedSpots => Site?.TunnelBlasts ?? 0;
+    /// <summary>The fractional charge index the burning tip has reached during the chain of blasts.</summary>
+    internal float BlastFront => Math.Clamp(BlastedSpots - (Site?.Progress ?? 0) / BlastInterval, 0, SpotCount - 1);
     public int SpotCount => (int)(TunnelTerrain.Length / Spacing);
     public Vector2 Spot(int index) => TunnelTerrain.At((index + 1) * Spacing, TunnelTerrain.ChargeSide);
     public int SpotIndex(Vector2 at) => Mathf.RoundToInt(TunnelTerrain.Along(at) / Spacing) - 1;
@@ -99,6 +101,7 @@ public sealed partial class TunnelProject(World world) {
         if (site.TunnelBlasts < SpotCount) return;
         site.TunnelStage = TunnelStage.ClearRubble;
         site.Progress = 0;
+        ClearEmbeddedActors();
         world.Say("The tunnel is full of rubble. Assign workers with shovels.");
     }
 
