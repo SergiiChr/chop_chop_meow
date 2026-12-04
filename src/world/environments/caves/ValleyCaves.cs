@@ -109,7 +109,7 @@ internal static class ValleyCaves {
         Route(outer2, h, CaveStance.Standing, At(-10, -38), At(-3, -56));
         Gated(h, roomHigh, CaveStance.Bent, At(14, -65));
         Gated(h, roomLow, CaveStance.Standing, At(10, -80), At(20, -88), At(32, -86), At(38, -76), At(36, -68));
-        var farMouth = BadlandsTerrain.Mouth;
+        var farMouth = BadlandsTerrain.Origin;
         int far = Place(new Vector3(farMouth.X, 0, farMouth.Y));
         FarSide = places[far];
         Gated(g, far, CaveStance.Standing, At(25, 44), At(19, 56));
@@ -143,10 +143,19 @@ internal static class ValleyCaves {
         }
         foreach (var room in rooms)
             tunnels.Add(new CaveTunnel(room.From, room.To, places[room.From], places[room.To], room.FromWidth, room.ToWidth, room.Ceiling));
+        // The short end of the passage keeps its floor by the blockage.
+        int recess = Place(Steppe(0, 1.6f));
+        tunnels.Add(new CaveTunnel(far, recess, FarSide, places[recess], 1.05f, 1.05f, 2.5f));
+        // Bend behind the bluff to the cave's own opening, away from the settlement tunnel.
+        float opening = BadlandsTerrain.CaveAcross;
+        int mouth = Place(Steppe(opening, 0));
+        Vector3[] exit = [FarSide, Steppe(-3, .65f), Steppe(-6.8f, .25f), Steppe(opening + 1.4f, -2.6f),
+            Steppe(opening, -2.2f), places[mouth]];
+        var standing = CaveTunnel.Size(CaveStance.Standing);
+        tunnels.Add(new CaveTunnel(far, mouth, CaveStance.Standing, exit, standing, standing, 153));
         // A short apron belongs to both floors so walking can cross the mouth in either direction.
-        var lip = Ground(FarSide) - Vector2.Down * 1.6f;
-        int farOutside = Place(new Vector3(lip.X, 0, lip.Y));
-        tunnels.Add(new CaveTunnel(far, farOutside, FarSide, places[farOutside], 1.05f, 1.05f, 2.5f));
+        int farOutside = Place(Steppe(opening, 1.6f));
+        tunnels.Add(new CaveTunnel(mouth, farOutside, places[mouth], places[farOutside], 1.05f, 1.05f, 2.5f));
         Map = new CaveMap(places.ToArray(), tunnels.ToArray());
         DiaryBack = Back(diary);
         FarSideBack = Back(far);
@@ -159,6 +168,11 @@ internal static class ValleyCaves {
                 return Ground(bends[Math.Max(0, bends.Length - 5)].Floor - bends[^1].Floor).Normalized();
             }
             throw new ArgumentException("No passage ends at this place.", nameof(end));
+        }
+
+        static Vector3 Steppe(float across, float outward) {
+            var at = BadlandsTerrain.Point(across, outward);
+            return new Vector3(at.X, 0, at.Y);
         }
 
         int Place(Vector3 at) { places.Add(at); return places.Count - 1; }

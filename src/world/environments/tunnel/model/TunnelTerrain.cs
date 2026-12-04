@@ -3,9 +3,9 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>The straight bed between the cliff at the valley's narrow inland end and the existing Badlands cave mouth.</summary>
+/// <summary>The straight bed between the valley's narrow inland cliff and the settlement tunnel's Badlands portal.</summary>
 public static class TunnelTerrain {
-    public static readonly Vector2 ValleyEnd = new(26, 9.8f), BadlandsEnd = BadlandsTerrain.Mouth;
+    public static readonly Vector2 ValleyEnd = new(26, 9.8f), BadlandsEnd = BadlandsTerrain.Origin;
     public static readonly float Length = ValleyEnd.DistanceTo(BadlandsEnd);
     public static readonly Vector2 Inward = (BadlandsEnd - ValleyEnd) / Length;
     public static readonly Vector2 Side = new(-Inward.Y, Inward.X);

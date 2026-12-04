@@ -30,9 +30,9 @@ internal sealed partial class BadlandsView : Node3D {
         var portal = new MeshInstance3D { Mesh = Portal.Value, Name = "FarCaveMouth", Position = new Vector3(mouth.X, 0, mouth.Y) };
         portal.SetSurfaceOverrideMaterial(0, GroundMaterial);
         AddChild(portal);
-        farCaveMouth = portal;
         var axis = TunnelTerrain.Inward;
-        GroundMaterial.SetShaderParameter(TunnelAxis, new Vector4(mouth.X, mouth.Y, axis.X, axis.Y));
+        var tunnel = TunnelTerrain.BadlandsEnd;
+        GroundMaterial.SetShaderParameter(TunnelAxis, new Vector4(tunnel.X, tunnel.Y, axis.X, axis.Y));
         Rock(-2.7f, 2.8f, 1.4f, .4f);
         nearTunnelRock = Rock(3.05f, 3.4f, 1.4f, 1);
         Rock(-5.4f, 5.1f, 1.15f, 2);
@@ -57,7 +57,7 @@ internal sealed partial class BadlandsView : Node3D {
     }
 
     private bool clearing;
-    private MeshInstance3D farCaveMouth = null!, nearTunnelRock = null!, farTunnelRock = null!;
+    private MeshInstance3D nearTunnelRock = null!, farTunnelRock = null!;
     private static readonly StringName TunnelWidth = "tunnel_width", TunnelAxis = "tunnel_axis", TunnelCutSpan = "tunnel_cut_span";
     private float tunnelWidth;
     private Vector2 tunnelCutSpan;
@@ -69,7 +69,7 @@ internal sealed partial class BadlandsView : Node3D {
         }
         if (width == tunnelWidth) return;
         tunnelWidth = width;
-        farCaveMouth.Visible = nearTunnelRock.Visible = farTunnelRock.Visible = width == 0;
+        nearTunnelRock.Visible = farTunnelRock.Visible = width == 0;
         GroundMaterial.SetShaderParameter(TunnelWidth, width);
     }
 
@@ -142,7 +142,7 @@ internal sealed partial class BadlandsView : Node3D {
         mesh.Begin(Mesh.PrimitiveType.Triangles);
         mesh.SetNormal(Vector3.Up);
         mesh.SetColor(new Color(0, 0, 0, 0));
-        Vector2[] corners = [new(-12, -12), new(12, -12), new(12, 3), new(-12, 3)];
+        Vector2[] corners = [new(-15, -12), new(12, -12), new(12, 3), new(-15, 3)];
         foreach (int index in new[] { 0, 2, 1, 0, 3, 2 }) {
             var at = BadlandsTerrain.Point(corners[index].X, corners[index].Y);
             mesh.AddVertex(new Vector3(at.X, -.035f, at.Y));
@@ -159,7 +159,7 @@ internal sealed partial class BadlandsView : Node3D {
         for (int z = Math.Max(0, chunk.Outwards); z < toZ; z++)
             for (int x = chunk.Across; x < toX; x++) {
                 float u = x + .94f * Next(), v = z + .94f * Next();
-                if (Math.Abs(u) < 1.7f && v < 5) continue;
+                if (v < 5 && (Math.Abs(u) < 1.7f || Math.Abs(u - BadlandsTerrain.CaveAcross) < 1.7f)) continue;
                 var p = BadlandsTerrain.Point(u, v);
                 var ground = BadlandsTerrain.Sample(x, z);
                 if (!BadlandsTerrain.Open(p)) continue;

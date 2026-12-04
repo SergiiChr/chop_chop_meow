@@ -2713,7 +2713,7 @@ public partial class WorldView : Node3D {
             badlands.Watch(To3(World.Player, World.WalkingHeight(World.Player)), camera.GlobalBasis.Z, !inTunnel);
             badlandsWildlife.Update(World, dt, FirstPerson);
         }
-        bool farInView = belowShown && MouthLightInView(BadlandsTerrain.Mouth, ValleyCaves.FarSideBack);
+        bool farInView = belowShown && MouthLightInView(BadlandsTerrain.Mouth, BadlandsTerrain.Inward);
         bool entranceInView = belowShown && MouthLightInView(ValleyCaves.Entrance, ValleyCaves.Inward);
         float entranceReach = CaveView.EntranceLightViewReach;
         bool nearEntrance = (!belowShown || entranceInView) && World.Player.DistanceSquaredTo(ValleyCaves.Entrance) < entranceReach * entranceReach;

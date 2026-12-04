@@ -44,9 +44,13 @@ internal static class TunnelGeometryChecks {
         Cross(world, valley, badlands);
         Cross(world, badlands, valley);
 
-        world.Player = BadlandsTerrain.Point(0, 1.1f);
+        Require(TunnelTerrain.BadlandsEnd.DistanceTo(BadlandsTerrain.Mouth) >= 8,
+            "each passage should have its own separate opening");
+        world.Player = BadlandsTerrain.OutsideCave(1.1f);
         for (int i = 0; i < 13 && !world.Caves.Underground; i++) world.MovePlayer(BadlandsTerrain.Inward * .1f);
         Require(world.Caves.Underground, "walking toward the original cave from its Badlands approach still goes into that cave");
+        for (int i = 0; i < 22 && world.Caves.Underground; i++) world.MovePlayer(-BadlandsTerrain.Inward * .1f);
+        Require(!world.Caves.Underground && world.CanStand(world.Player), "the original cave should still lead out onto walkable Badlands");
     }
 
     private static void Cross(World world, Vector2 from, Vector2 to) {

@@ -207,7 +207,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         bool badlands = half == "badlands";
         world.Player = badlands ? BadlandsTerrain.Point(0, span / 2) : Terrain.Spawn;
         view.EnvironmentReview = true;
-        view.EnvironmentCenter = new Vector2(BadlandsTerrain.Mouth.X, badlands ? BadlandsTerrain.Mouth.Y - span * .4f : BadlandsTerrain.Mouth.Y + span * .4f);
+        view.EnvironmentCenter = new Vector2(BadlandsTerrain.Origin.X, badlands ? BadlandsTerrain.Origin.Y - span * .4f : BadlandsTerrain.Origin.Y + span * .4f);
         view.EnvironmentCameraDistance = 370;
         view.CameraTurn = -45;
         view.CameraPitch = 89.9f;
@@ -225,7 +225,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             if (CaveBlockage.Is(stone)) { stone.Remaining = 0; stone.Progress = world.Time - CaveBlockage.CollapseSeconds; }
         Caves.Leave(world.Me);
         if (Launch.Has("--badlands-first-person")) { view.FirstPersonPreview = true; view.Face(-BadlandsTerrain.Inward); }
-        world.Player = BadlandsTerrain.Point(Launch.Number("--badlands-across", 0), Launch.Number("--badlands-entrance", 1));
+        world.Player = BadlandsTerrain.OutsideCave(Launch.Number("--badlands-entrance", 1))
+            + Vector2.Right * Launch.Number("--badlands-across", 0);
         view.Zoom = Launch.Number("--zoom", view.Zoom);
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         if (Launch.Value("--camera-pitch") is string pitch) view.CameraPitch = float.Parse(pitch);

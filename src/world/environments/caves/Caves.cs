@@ -176,7 +176,7 @@ public sealed class Caves(World world) {
     internal bool Enter(Vector2 to) {
         Mouth mouth;
         if (ValleyMouth.Enters(world.Player, to)) mouth = ValleyMouth;
-        else if (BadlandsMouth.Enters(world.Player, to) && !world.Tunnel.HeadsThrough(world.Player, to)) mouth = BadlandsMouth;
+        else if (BadlandsMouth.Enters(world.Player, to)) mouth = BadlandsMouth;
         else return false;
         if (!Map.Stand(to, 0, out var spot)) return false;
         var person = world.S.Actor;

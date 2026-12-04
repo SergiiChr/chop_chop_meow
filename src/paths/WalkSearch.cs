@@ -19,9 +19,9 @@ internal sealed class WalkSearch(World world) {
 
     /// <summary>The corner of the searched tiles with the lowest coordinates, and how many tiles lie along each side.</summary>
     private static readonly Vector2I Corner = new(
-        Math.Min(0, Mathf.FloorToInt(BadlandsTerrain.Mouth.X - BadlandsTerrain.HalfWidth)),
-        Math.Min(0, Mathf.FloorToInt(BadlandsTerrain.Mouth.Y - BadlandsTerrain.Length)));
-    private static readonly int Width = Math.Max(Terrain.Size, Mathf.CeilToInt(BadlandsTerrain.Mouth.X + BadlandsTerrain.HalfWidth) + 1) - Corner.X,
+        Math.Min(0, Mathf.FloorToInt(BadlandsTerrain.Origin.X - BadlandsTerrain.HalfWidth)),
+        Math.Min(0, Mathf.FloorToInt(BadlandsTerrain.Origin.Y - BadlandsTerrain.Length)));
+    private static readonly int Width = Math.Max(Terrain.Size, Mathf.CeilToInt(BadlandsTerrain.Origin.X + BadlandsTerrain.HalfWidth) + 1) - Corner.X,
         Height = Terrain.Size - Corner.Y;
 
     private static bool Searched(Vector2I tile) => (uint)(tile.X - Corner.X) < Width && (uint)(tile.Y - Corner.Y) < Height;

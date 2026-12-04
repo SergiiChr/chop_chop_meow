@@ -60,7 +60,7 @@ internal sealed partial class CaveView : Node3D {
         Remains(CaveRemains.Skull, ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1], .2f, -.2f, .15f);
         Remains(CaveRemains.Skeleton, ValleyCaves.FarSide, ValleyCaves.FarSideBack, CaveBlockage.SkeletonAlong, .3f, .8f);
         entranceDaylight = new CaveMouthLight(ValleyCaves.Entrance, ValleyCaves.Inward, false);
-        farDaylight = new CaveMouthLight(BadlandsTerrain.Mouth, ValleyCaves.FarSideBack, true);
+        farDaylight = new CaveMouthLight(BadlandsTerrain.Mouth, BadlandsTerrain.Inward, true);
         AddChild(entranceDaylight); AddChild(farDaylight);
         var map = ValleyCaves.Map;
         var squares = buildRockMeshes ? CaveMesher.Squares(map) : null;
