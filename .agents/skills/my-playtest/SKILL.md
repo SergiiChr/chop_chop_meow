@@ -29,6 +29,8 @@ It copies the latest of the player's four slots and their settings under the pre
 1 in the worktree's game data. It then puts an unlimited debug chest on open ground 1.2 to 2.4 m from the player that the
 settings select. It loads the copy on a headless server of the worktree's build, and prints the result and the launch
 command.
+Both worker filters start empty. Players can move items by hand and enable worker access in the chest’s filter window.
+Restocking keeps the player’s filter choices.
 The counts are totals: the game lays them out in stacks of each item's real size, with a spare slot.
 `lantern=<n>` gives that many empty lanterns.
 

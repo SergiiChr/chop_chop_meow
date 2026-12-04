@@ -114,11 +114,13 @@ def stock(save: dict[str, Any], player: dict[str, Any], items: dict[str, int], w
         totals[key] = 1
         jar = {"Items": {}, "Layout": [], "InputFilter": [], "OutputFilter": [], "Slots": 1, "StackSize": 10}
         layout.append({"Item": key, "Count": 1, "Units": [{"Kind": "lantern", "Id": lantern, "Contents": jar}]})
+    previous = chest.get("Inventory") or {}
     chest["Inventory"] = {
         "Items": totals,
         "Layout": layout,
-        "InputFilter": [],
-        "OutputFilter": [],
+        "Gated": True,
+        "InputFilter": previous.get("InputFilter", []),
+        "OutputFilter": previous.get("OutputFilter", []),
         "Slots": 1,
         "StackSize": 64,
         "CoinStack": 1000,
