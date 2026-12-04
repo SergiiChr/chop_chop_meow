@@ -66,18 +66,20 @@ Models are assembled from code-built or baked Godot meshes.
   with rounded, uneven boulders and smaller stones that roll on their own faces. They use the same scan as surface stone.
 - `src/world/environments/tunnel/display/TunnelShape.cs` builds the fractured rock and the stone lining of the tunnel.
   Its finished mouths have wedge-shaped arch stones, staggered grey masonry, a mossy top course and sloping wing walls.
-  The placement outline follows the cliff surface at the valley entrance.
+  The unlined mouths follow each cliff surface, with a chipped lip joining the excavated wall to the hillside.
+  The placement outline follows the same surface at the valley entrance.
   The raw walls have fractured ledges and the floor has a worn centre and raised edges. Both use the cave rock scan.
   The foot of the digging face slopes toward the workers. The overhead cutaway hides the exterior rim.
   Entrance daylight and headlamps illuminate the exposed rock.
   `TunnelRubbleShape` embeds rounded boulders in a solid slope, with smaller fragments at its foot.
+  At the far mouth, the two slopes meet at a lowering ridge. Removing the upper layers exposes the sky.
   From either approach, only the exposed side of the collapse is drawn.
   Smaller stones collect in two piles behind the shovelers. `TunnelCrewView` follows a stone from the shovel blade
   to its pile and shows the stone in a carrier's hands on the way out.
   `TunnelMarkerProp` draws the survey board and charge recesses. `TunnelFuseView` draws the cord, charred section
   and moving ember from the wooden block outside to the last wall charge.
 - `assets/environment/cave/sunshaft.gdshader` softens the beams through the gaps in the far cave deposit.
-  `exit_daylight.gdshader` shows the bright steppe through the outline of the cleared arch.
+  `exit_daylight.gdshader` shows the bright landscape within each cave and tunnel mouth. The height of the last tunnel rubble sets the lower edge of the daylight.
 - `src/world/environments/caves/display/CaveFindModels.cs` — the pile and its crumpled page, the diary, the half burned page, and the lost
   pickaxe and torch.
 - `src/world/environments/terrain/plants/trees/display/TreePlantingShape.cs` — the dig outline, the Pirate Kit hole scaled to fit the outline, and the planted nub.

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 
 #include "res://assets/environment/cave/rock_surface.gdshaderinc"
+#include "res://assets/environment/badlands/foreground.gdshaderinc"
 
 uniform sampler2D grain : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 axis;
@@ -10,6 +11,7 @@ uniform bool cutaway;
 uniform vec2 viewer;
 uniform vec3 camera_back;
 uniform bool covered;
+uniform float steppe_viewer_height = -1000.0;
 uniform bool sockets;
 // Metres to the foot of the rockfall, the direction it rises, and its length as the last rubble is cleared.
 uniform vec3 rockfall;
@@ -32,6 +34,8 @@ void vertex() {
 }
 
 void fragment() {
+    if (!covered && interior && raw_rock && !work_face && !FRONT_FACING) discard;
+    if (steppe_viewer_height > -100.0 && in_front_of_walker(point, vec3(viewer.x, steppe_viewer_height, viewer.y), camera_back, FRAGCOORD.xy)) discard;
     vec2 offset = point.xz - axis.xy;
     float along = dot(offset, axis.zw);
     if (along < span.x || along > span.y || point.y < build_height.x || point.y > build_height.y) discard;
@@ -70,9 +74,12 @@ void fragment() {
     if (raw_rock) {
         // Even when viewed through the cutaway, lamplight strikes the side of the digging face exposed to the workers.
         if (work_face && dot(surface_normal.xz, axis.zw) > 0.0) surface_normal = -surface_normal;
+        // From inside, light falls on the reverse side of the exposed rock lip around the mouth.
+        vec3 eye = mat3(INV_VIEW_MATRIX) * VIEW;
+        if (covered && !interior && dot(surface_normal, eye) < 0.0) surface_normal = -surface_normal;
         float wear = smoothstep(0.73, 0.96, surface_normal.y) * (1.0 - smoothstep(0.04, 0.18, point.y)) * 0.42;
         vec3 lit_normal;
-        sample_rock(point, surface_normal, mat3(INV_VIEW_MATRIX) * VIEW, wear, ALBEDO, lit_normal);
+        sample_rock(point, surface_normal, eye, wear, ALBEDO, lit_normal);
         NORMAL = mat3(VIEW_MATRIX) * lit_normal;
     } else {
         vec3 blend = pow(abs(normalize(normal)), vec3(4.0));

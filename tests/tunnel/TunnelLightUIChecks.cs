@@ -6,6 +6,38 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
+    private async Task CheckDaylightShowsBeyondTheLastTunnelRubble() {
+        var home = Hosted.Player;
+        float time = Hosted.Time;
+        Warp(Hosted, BadlandsTerrain.Point(0, 2));
+        Hosted.Look();
+        Warp(Hosted, TunnelProject.Marker);
+        var site = Hosted.Construction.Build(ThingKind.Tunnel, TunnelProject.Marker)
+            ?? throw new System.InvalidOperationException("The tunnel can be marked after reaching the Badlands.");
+        try {
+            SkipClock(Hosted, (Hosted.Day - 1 + .28f) * Hosted.Data.DaySeconds - time);
+            site.TunnelStage = TunnelStage.ClearRubble;
+            site.TunnelBlasts = Hosted.Tunnel.SpotCount;
+            site.Progress = Hosted.Tunnel.StageSeconds * .5f;
+            Warp(Hosted, TunnelTerrain.At(4));
+            await Until(() => VisibleOpening(TunnelTerrain.ValleyEnd) != null
+                && VisibleOpening(TunnelTerrain.BadlandsEnd) == null, "only the near opening lit behind the clearing crew");
+            site.Progress = Hosted.Tunnel.StageSeconds * .97f;
+            Warp(Hosted, TunnelTerrain.At(Hosted.Tunnel.ClearedLength - 1));
+            await Until(() => VisibleOpening(TunnelTerrain.BadlandsEnd)?.MaterialOverride is ShaderMaterial light
+                && light.GetShaderParameter("sill").AsSingle() > 0, "daylight above the last bank of rubble");
+            site.TunnelStage = TunnelStage.SupplyMaterials;
+            await Until(() => VisibleOpening(TunnelTerrain.BadlandsEnd)?.MaterialOverride is ShaderMaterial light
+                && light.GetShaderParameter("sill").AsSingle() < 0, "the entire open arch visible from the overhead camera");
+        } finally {
+            SkipClock(Hosted, time - Hosted.Time);
+            RemoveThings(Hosted, t => t == site);
+            Warp(Hosted, home);
+        }
+        await CloseWithEsc();
+        await Frames();
+    }
+
     private async Task CheckTheWorkerLightsTheTunnelUntilLeaving() {
         var home = Hosted.Player;
         Warp(Hosted, BadlandsTerrain.Point(0, 2));

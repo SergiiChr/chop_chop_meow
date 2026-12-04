@@ -199,6 +199,15 @@ public static class BadlandsTerrain {
         float archBack = 4.5f * (1 - Transition(3.2f, 6.8f, caveSide))
             * Transition(-8, -3, p.Y) * (1 - Transition(-2.2f, -.3f, p.Y));
         rim = Math.Max(rim, archBack);
+        // The southern bluff continues over the excavated vault to the back of the portal.
+        if (p.Y is > -24 and < 6 && Math.Abs(p.X) < 19) {
+            var at = Point(p.X, p.Y);
+            float depth = TunnelTerrain.Length - TunnelTerrain.Along(at);
+            float sideRock = 1 - Transition(2.9f, 8.4f, Math.Abs(TunnelTerrain.Across(at)));
+            float crest = 4.72f + .43f * breaking + .35f * MathF.Sin(p.X * .45f);
+            float shoulderRock = crest * sideRock * Transition(-1.2f, .82f, depth) * (1 - Transition(12, 19, depth));
+            rim = Math.Max(rim, shoulderRock);
+        }
         return rim;
     }
 

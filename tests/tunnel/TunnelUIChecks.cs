@@ -10,6 +10,7 @@ public partial class Game {
         await TestClean(CheckTheGoalGpsGuidesThePlayerToTheUnmarkedTunnel);
         await TestClean(CheckHoldingAtTheRockFaceFollowsItWithAPickaxe);
         await TestClean(CheckTheTunnelShowsItsAssignedCrewAndTools);
+        await TestClean(CheckDaylightShowsBeyondTheLastTunnelRubble);
         await TestClean(CheckTheWorkerLightsTheTunnelUntilLeaving);
     }
 
@@ -54,6 +55,19 @@ public partial class Game {
         await Click(view.Screen(TunnelTerrain.At(.4f, 1.5f), 1.05f));
         await Until(() => panel.Visible && panel.Selection.Thing == site!.Id, "clicking the rock rim opening the tunnel panel");
         await CloseWithEsc();
+
+        site!.TunnelStage = TunnelStage.SupplyMaterials;
+        Warp(Hosted, TunnelTerrain.At(TunnelTerrain.Length + 3));
+        Hosted.Look();
+        float originalTurn = view.CameraTurn;
+        view.CameraTurn = 135;
+        await Until(() => world.Tunnel.Stage == TunnelStage.SupplyMaterials && world.Player.DistanceTo(Hosted.Player) < .2f,
+            "standing outside the widened Badlands entrance");
+        await Frames(6);
+        await Click(view.Screen(TunnelTerrain.At(TunnelTerrain.Length, -2.16f), 1.05f));
+        await Until(() => panel.Visible && panel.Selection.Thing == site.Id, "clicking the Badlands rock rim from the front");
+        await CloseWithEsc();
+        view.CameraTurn = originalTurn;
         RemoveThings(Hosted, thing => thing == site);
         Warp(Hosted, home);
         await Frames();

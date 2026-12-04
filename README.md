@@ -1256,14 +1256,17 @@ Each hat shows one crew place. A filled hat names its worker when you hover over
    Shovelers dig from the valley end, toss stone into small piles behind them and step forward between strokes.
    Workers carry available loads to settlement storage and help shovel between trips. Each finished hour leaves
    its own piles until carriers empty them. A lone worker does both. The face takes three worker-days of shovelling and produces
-   64 stone per hour of digging. You can follow the crew along the cleared floor.
-4. **Supply the lining materials.** Deliver 400 stone bricks, 100 sand and 300 L of fresh water. Water can be poured from
-   vessels or supplied by the site's plumbing.
+   64 stone per hour of digging. You can follow the crew along the cleared floor. Near the Badlands, daylight appears over
+   the last bank of rubble as workers remove its upper stones.
+4. **Supply the lining materials.** Deliver 400 stone bricks, 100 sand and 300 L of fresh water. Pour water from
+   vessels or pipe it in. To supply it from barrels, run the line beneath each barrel and the tunnel sign, then fit
+   ten steel pipes in the **Plumbing** slot of each. Six full barrels supply all 300 L.
 5. **Build the tunnel lining.** Up to five workers with steel hammers share three worker-days of masonry. The lining advances
    through the tunnel from the valley and finishes at the far portal. Both routes through the mountain remain open.
 
-Inside the tunnel, daylight fades with distance from an open entrance. A torch or lantern lights your way farther in.
+From inside a cave or tunnel, an open mouth shows the bright landscape outside. Daylight fades with distance from the entrance. A torch or lantern lights your way farther in.
 Workers switch on their headlamps as they enter the tunnel and keep them lit until they step outside.
+Outside, the excavated mouths open directly in the mountainside. The retaining walls are set into that rock as the crew builds them.
 The overhead view cuts away the roof and near wall.
 Beyond the reach of daylight, torches and lamps, both your character and the rock disappear into darkness.
 

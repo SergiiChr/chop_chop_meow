@@ -1,5 +1,8 @@
 shader_type spatial;
 
+#include "res://assets/environment/badlands/foreground.gdshaderinc"
+#include "res://assets/environment/tunnel/mountain_opening.gdshaderinc"
+
 uniform sampler2D grain : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D grass_ground : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D soil_ground : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -8,7 +11,7 @@ uniform vec3 viewer;
 uniform vec3 camera_back;
 uniform bool clear_foreground = false;
 uniform vec4 tunnel_axis;
-uniform float tunnel_width;
+uniform vec2 tunnel_size;
 
 varying vec3 at;
 varying vec3 facing;
@@ -20,25 +23,12 @@ void vertex() {
 
 void fragment() {
 	// Cut foreground rock round the player's body, but leave the ground under their feet.
-	if (clear_foreground && COLOR.r > 0.25 && at.y > viewer.y - 0.25) {
-		vec3 offset = at - viewer;
-		float along = dot(offset, camera_back);
-		vec3 aside = offset - along * camera_back;
-		float dither = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
-		if (along > 0.35 && dot(aside, aside) < 3.6 + 0.3 * dither) discard;
-	}
+	if (clear_foreground && COLOR.r > 0.25 && in_front_of_walker(at, viewer, camera_back, FRAGCOORD.xy)) discard;
 
-	if (tunnel_width > 0.0 && at.y > 0.12) {
-		vec2 offset = at.xz - tunnel_axis.xy;
-		float distance = dot(offset, tunnel_axis.zw);
-		float side = dot(offset, vec2(-tunnel_axis.w, tunnel_axis.z));
-		bool wide = tunnel_width > 1.5;
-		float spring = wide ? 1.46 : 1.16;
-		float height = wide ? 3.45 : 2.32;
-		float arc = max(0.0, (at.y - spring) / (height - spring));
-		float half_open = tunnel_width * sqrt(max(0.0, 1.0 - arc * arc));
-		if (distance > -8.0 && distance < 1.8 && abs(side) < half_open) discard;
-	}
+	vec2 offset = at.xz - tunnel_axis.xy;
+	float depth = -dot(offset, tunnel_axis.zw);
+	float across = dot(offset, vec2(-tunnel_axis.w, tunnel_axis.z));
+	if (tunnel_opening(vec3(depth, across, at.y), tunnel_size)) discard;
 	vec3 along = abs(normalize(facing));
 	along *= along;
 	along /= max(dot(along, vec3(1.0)), 0.001);

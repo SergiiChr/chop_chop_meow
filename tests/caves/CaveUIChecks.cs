@@ -25,10 +25,12 @@ public partial class Game {
             // Check noon and midnight at the same entrance without running the settlement for half a day.
             SkipClock(Hosted, (Hosted.Day - 1 + .25f) * Hosted.Data.DaySeconds - before);
             WarpIntoCave(HostedMe, ValleyCaves.Map.Tunnels[0].At(2), ValleyCaves.Inward.Angle());
-            await Until(() => world.Caves.Underground && view.EntranceDaylight, "sunlight inside the valley entrance", 5);
+            await Until(() => world.Caves.Underground && view.EntranceDaylight
+                && VisibleOpening(ValleyCaves.Entrance) != null, "sunlight inside the valley entrance", 5);
             Require(Hosted.Caves.ExitBlocked, "the valley entrance must admit light while the far exit is still blocked");
             SkipClock(Hosted, Hosted.Data.DaySeconds * .5f);
-            await Until(() => world.MoonUpAt(world.Time) && !view.EntranceDaylight, "the valley entrance losing daylight at night", 5);
+            await Until(() => world.MoonUpAt(world.Time) && !view.EntranceDaylight
+                && VisibleOpening(ValleyCaves.Entrance) == null, "the valley entrance losing daylight at night", 5);
         } finally {
             SkipClock(Hosted, before - Hosted.Time);
             WarpOutOfCave(HostedMe, home);

@@ -21,6 +21,21 @@ public sealed partial class TunnelProject {
     /// <summary>How far the widened floor is clear of rubble, measured from the valley.</summary>
     internal float ClearedLength => ClearingProgress * TunnelTerrain.Length;
 
+    // Two slopes meet at the crown of the last bank of rubble before the Badlands.
+    internal const float RockfallRun = 4.3f;
+    internal const int RubbleLayers = 24;
+
+    /// <summary>How many layers are still standing in the last bank, from its toe to the roof.</summary>
+    internal int RemainingRubbleLayers => Mathf.Clamp(Mathf.CeilToInt((WidenedLength - ClearedLength)
+        * RubbleLayers / (2 * RockfallRun)), 0, RubbleLayers);
+
+    /// <summary>The share of the far arch above the rubble where daylight can enter from the Badlands.</summary>
+    internal float BadlandsDaylightOpening => Stage switch {
+        TunnelStage.ClearRubble => 1 - RemainingRubbleLayers / (float)RubbleLayers,
+        TunnelStage.Blasting when BlastedSpots > 0 => 0,
+        _ => OpenLength >= TunnelTerrain.Length ? 1 : 0,
+    };
+
     /// <summary>Half the open floor's width at this distance along the tunnel, or zero in rock.</summary>
     internal float HalfWidthAt(Vector2 at, float faceClearance = 0) {
         if (Stage == TunnelStage.Unmarked) return 0;

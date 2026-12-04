@@ -7,6 +7,7 @@ internal static class TunnelGeometryChecks {
         Test(CheckTheUnfinishedTunnelKeepsTheWalkerClearOfItsRockFace, data);
         Test(CheckTheUtilityTunnelCanBeWalkedBothWays, data);
         Test(CheckTheWidenedTunnelKeepsTheCaveMouth, data);
+        Test(CheckTheBadlandsBluffCoversTheWidenedRoof);
     }
 
     private static void CheckTheUnfinishedTunnelKeepsTheWalkerClearOfItsRockFace(GameData data) {
@@ -51,6 +52,15 @@ internal static class TunnelGeometryChecks {
         Require(world.Caves.Underground, "walking toward the original cave from its Badlands approach still goes into that cave");
         for (int i = 0; i < 22 && world.Caves.Underground; i++) world.MovePlayer(-BadlandsTerrain.Inward * .1f);
         Require(!world.Caves.Underground && world.CanStand(world.Player), "the original cave should still lead out onto walkable Badlands");
+    }
+
+    private static void CheckTheBadlandsBluffCoversTheWidenedRoof() {
+        for (int depth = 2; depth <= 15; depth++)
+            for (int side = -1; side <= 1; side++) {
+                var at = TunnelTerrain.At(TunnelTerrain.Length - depth, side);
+                Require(BadlandsTerrain.Height(at) > TunnelTerrain.WideCeiling + .12f,
+                    $"the roof must stay buried {depth} metres behind the Badlands entrance at offset {side}");
+            }
     }
 
     private static void Cross(World world, Vector2 from, Vector2 to) {

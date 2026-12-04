@@ -26,19 +26,10 @@
         if (behind > front && depth < 6.5 && abs(across) < span) discard;
     }
 
-    if (tunnel_width > 0.0 && v_vertex.y > 0.035) {
-        vec2 aside = vec2(-tunnel_axis.w, tunnel_axis.z);
-        vec2 offset = v_vertex.xz - tunnel_axis.xy;
-        float along = dot(offset, tunnel_axis.zw);
-        float across = dot(offset, aside);
-        bool wide = tunnel_width > 1.5;
-        float spring = wide ? 1.46 : 1.16;
-        float height = wide ? 3.45 : 2.32;
-        float arc = max(0.0, (v_vertex.y - spring) / (height - spring));
-        float half_open = tunnel_width * sqrt(max(0.0, 1.0 - arc * arc));
-        if (along > -1.7 && along < 7.0 && abs(across) < half_open) discard;
-
-    }
+    vec2 tunnel_offset = v_vertex.xz - tunnel_axis.xy;
+    float tunnel_depth = dot(tunnel_offset, tunnel_axis.zw);
+    float tunnel_across = dot(tunnel_offset, vec2(-tunnel_axis.w, tunnel_axis.z));
+    if (tunnel_opening(vec3(tunnel_depth, tunnel_across, v_vertex.y), tunnel_size)) discard;
 
     // Keep the existing mine tunnel openings beneath their separately modelled rock shells.
     for (int mine = 0; mine < 5; mine++) {

@@ -2710,7 +2710,7 @@ public partial class WorldView : Node3D {
             environment.AmbientLightEnergy = belowShown && CaveReviewLight ? .55f : 0;
             environment.BackgroundColor = Colors.Black;
         }
-        tunnelLight.Update(World, tunnelShown, FirstPerson, lightColor, tunnelView.VisibleFloor);
+        tunnelLight.Update(World, tunnelShown, lightColor, tunnelView.VisibleFloor);
     }
 
     /// <summary>Hides the valley and its daylight from a player in the caves, and shows them the rock round them.</summary>
@@ -2760,9 +2760,8 @@ public partial class WorldView : Node3D {
         bool tunnelCut = inTunnel && !FirstPerson;
         var cameraBack = camera.GlobalBasis.Z;
         tunnelView.Update(World, World.Player, cameraBack, tunnelCut, belowShown);
-        terrainView.TunnelOpening(project.HalfWidthAt(TunnelTerrain.ValleyEnd));
-        bool farOpen = project.OpenLength >= TunnelTerrain.Length;
-        badlands.TunnelOpening(farOpen ? (project.ClearingProgress >= 1 ? TunnelTerrain.WideHalfWidth : TunnelTerrain.NarrowHalfWidth) : 0);
+        terrainView.TunnelOpening(tunnelView.MountainOpening(project, false));
+        badlands.TunnelOpening(tunnelView.MountainOpening(project, true));
         bool steppe = !belowShown && (inTunnel ? TunnelTerrain.Along(World.Player) > TunnelTerrain.Length * .5f : BadlandsTerrain.Contains(World.Player));
         if (steppe != badlandsShown) {
             badlandsShown = steppe;

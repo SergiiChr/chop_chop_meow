@@ -5,6 +5,7 @@ using static SetupSteps;
 internal static class TunnelRubbleChecks {
     internal static void Run(GameData data) {
         Test(CheckFallenRockClosesTheViewFromFloorToRoof);
+        Test(CheckClearingTheLastBankLetsLightOverTheRemainingStone, data);
         Test(CheckTheBlastedPassageIsBlockedAtBothMouths, data);
         Test(CheckClearingOpensOnlyTheFloorBehindItsAdvancingFace, data);
         Test(CheckRollingBlastsBlockOnlyTheWidenedSpan, data);
@@ -27,6 +28,41 @@ internal static class TunnelRubbleChecks {
                         Require(float.IsFinite(TunnelRubbleSteps.SurfaceDepth(faces, x, y)),
                             $"the collapse must close the view through the tunnel at {x}, {y}");
         }
+    }
+
+    private static void CheckClearingTheLastBankLetsLightOverTheRemainingStone(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        var project = world.Tunnel;
+        site.TunnelStage = TunnelStage.ClearRubble;
+        site.Progress = project.StageSeconds * .8f;
+        Require(project.BadlandsDaylightOpening == 0, "the far daylight must be hidden while the cave-in fills the arch");
+        float previous = 0;
+        foreach (float progress in new[] { .9f, .95f, .98f }) {
+            site.Progress = project.StageSeconds * progress;
+            float opening = project.BadlandsDaylightOpening;
+            Require(opening > previous && opening < 1 && !world.CanStand(TunnelTerrain.At(TunnelTerrain.Length - .4f)),
+                "more daylight must enter over the last bank while it still blocks the floor");
+            previous = opening;
+            foreach (int seed in new[] { 67, 71 }) {
+                using var mesh = TunnelRubbleShape.Collapse(seed, project.RemainingRubbleLayers, advancing: seed == 71);
+                var faces = mesh.GetFaces();
+                float height = (1 - opening) * TunnelTerrain.WideCeiling;
+                float rise = 0;
+                // A single boulder can jut out from the bank. Sample the incline across the walking floor.
+                foreach (float x in new[] { -1.2f, -.6f, 0, .6f, 1.2f }) {
+                    float low = TunnelRubbleSteps.SurfaceDepth(faces, x, height * .18f);
+                    float shoulder = TunnelRubbleSteps.SurfaceDepth(faces, x, height * .64f);
+                    float sky = TunnelRubbleSteps.SurfaceDepth(faces, x, height + .45f);
+                    Require(float.IsFinite(low) && float.IsFinite(shoulder) && float.IsPositiveInfinity(sky),
+                        $"the bank at {progress:P0} must still block the floor with open sky above it at {x}: {low}, {shoulder}, {sky}");
+                    rise += shoulder - low;
+                }
+                Require(rise / 5 > height * .2f, $"the slope below the opening should retain its depth at {progress:P0}");
+            }
+        }
+        site.Progress = project.StageSeconds;
+        Require(project.BadlandsDaylightOpening == 1 && world.CanStand(TunnelTerrain.At(TunnelTerrain.Length - .4f)),
+            "finishing the last stones should open the whole arch and the path under it");
     }
 
     private static void CheckTheBlastedPassageIsBlockedAtBothMouths(GameData data) {

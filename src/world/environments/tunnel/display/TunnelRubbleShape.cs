@@ -17,24 +17,28 @@ internal static class TunnelRubbleShape {
     private static readonly Color Stone = new("8e8576"), DarkStone = new("655d55");
 
     // The first chips sit at the edge of the walkable floor. The crown is farther into the blocked passage.
-    internal const float Run = 3.9f;
     private const float Crown = TunnelTerrain.WideCeiling + .12f;
 
-    internal static Mesh Collapse(int seed) {
+    internal static Mesh Collapse(int seed, int layers = TunnelProject.RubbleLayers, bool advancing = false) {
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
         var random = new Random(3719 + seed);
-        const int rows = 8, columns = 10;
+        float remaining = layers / (float)TunnelProject.RubbleLayers;
+        float ridge = remaining * TunnelProject.RockfallRun;
+        int rows = Mathf.CeilToInt(remaining * 8);
+        const int columns = 10;
         var points = new Vector3[rows + 1, columns + 1];
         for (int row = 0; row <= rows; row++)
             for (int col = 0; col <= columns; col++) {
                 float u = col / (float)columns, v = row / (float)rows;
-                if (col > 0 && col < columns) u += Jitter(random, .05f);
-                if (row > 0 && row < rows) v += Jitter(random, .055f);
+                if (row < rows && col > 0 && col < columns) u += Jitter(random, .05f);
+                if (row > 0 && row < rows) v += Jitter(random, .4f / rows);
                 float foot = Mathf.Lerp(-.12f, .09f, Mathf.SmoothStep(.78f, 1, Math.Abs(2 * u - 1)));
-                float y = Mathf.Lerp(foot, Crown, v);
+                // The two exposed slopes share this uneven ridge. The arch opens above it as the top stones go.
+                float high = remaining * Crown - 4 * remaining * (1 - remaining) * (.13f + .23f * Math.Abs(2 * u - 1));
+                float y = Mathf.Lerp(foot, high, v);
                 float x = (2 * u - 1) * HalfWidth(y);
-                points[row, col] = new Vector3(x, y, Slope(x, y));
+                points[row, col] = new Vector3(x, y, Mathf.Lerp(Slope(x, y), ridge, v * v * v));
             }
         for (int row = 0; row < rows; row++)
             for (int col = 0; col < columns; col++) {
@@ -58,20 +62,34 @@ internal static class TunnelRubbleShape {
             }
 
         // Scatter broken blocks at different depths in the bank. Low chips spill out between the larger blocks.
-        const int blocks = 33;
-        for (int i = 0; i < blocks; i++) {
-            float rise = (i + random.NextSingle()) / blocks;
-            float y = .08f + rise * 3.02f;
-            float x = Jitter(random, 1.88f * HalfWidth(y));
-            float radius = .13f + random.NextSingle() * .24f + rise * .22f;
-            float depth = Slope(x, y) - radius * .24f;
-            AddStone(mesh, new Vector3(x, y, depth), new Vector3(radius * (1.15f + random.NextSingle() * .65f),
-                radius * (.65f + random.NextSingle() * .5f), radius), random);
+        // The valley toe retreats through successive bands of buried stone. Surviving blocks stay
+        // at the same world position until the shovel reaches them or their layer is removed.
+        const float bandDepth = .65f;
+        float excavated = advancing ? 2 * (TunnelProject.RockfallRun - ridge) : 0;
+        int firstBand = Mathf.FloorToInt(excavated / bandDepth);
+        int lastBand = advancing && excavated > 0 ? firstBand + 1 : firstBand;
+        for (int band = firstBand; band <= lastBand; band++) {
+            float offset = band * bandDepth - excavated;
+            const int blocks = 33;
+            for (int i = 0; i < blocks; i++) {
+                var block = new Random(seed * 37 + band * 1399 + i);
+                float rise = (i + block.NextSingle()) / blocks;
+                float y = .08f + rise * 3.02f;
+                float x = Jitter(block, 1.88f * HalfWidth(y));
+                float radius = .13f + block.NextSingle() * .24f + rise * .22f;
+                if (layers < TunnelProject.RubbleLayers && y + radius * .45f > remaining * Crown) continue;
+                float depth = Slope(x, y) + radius * .22f + offset;
+                float v = Mathf.Clamp(y / (remaining * Crown), 0, 1);
+                float exposedFace = Mathf.Lerp(Slope(x, y), ridge, v * v * v);
+                if (depth < exposedFace - radius * .14f || depth > exposedFace + radius * 1.25f) continue;
+                AddStone(mesh, new Vector3(x, y, depth), new Vector3(radius * (1.15f + block.NextSingle() * .65f),
+                    radius * (.65f + block.NextSingle() * .5f), radius), block);
+            }
         }
         return mesh.Commit();
 
-        float Slope(float x, float y) => .12f + Run * Math.Max(y, 0) / Crown
-            + .18f * CaveNoise.Ground(x * 2, y * 1.9f, seed) + .08f * Math.Abs(x);
+        float Slope(float x, float y) => (TunnelProject.RockfallRun - .24f) * Math.Max(y, 0) / Crown
+            + Mathf.SmoothStep(0, .65f, y) * (.18f * CaveNoise.Ground(x * 2, y * 1.9f, seed) + .08f * Math.Abs(x));
 
         static float HalfWidth(float y) {
             float arch = Math.Max(0, (y - 1.47f) / (Crown - 1.47f));

@@ -58,14 +58,14 @@ internal sealed partial class BadlandsView : Node3D {
 
     private bool clearing;
     private MeshInstance3D nearTunnelRock = null!, farTunnelRock = null!;
-    private static readonly StringName TunnelWidth = "tunnel_width", TunnelAxis = "tunnel_axis";
-    private float tunnelWidth;
+    private static readonly StringName TunnelSize = "tunnel_size", TunnelAxis = "tunnel_axis";
+    private Vector2 tunnelSize;
 
-    internal void TunnelOpening(float width) {
-        if (width == tunnelWidth) return;
-        tunnelWidth = width;
-        nearTunnelRock.Visible = farTunnelRock.Visible = width == 0;
-        GroundMaterial.SetShaderParameter(TunnelWidth, width);
+    internal void TunnelOpening(Vector2 size) {
+        if (size == tunnelSize) return;
+        tunnelSize = size;
+        nearTunnelRock.Visible = farTunnelRock.Visible = size.X == 0;
+        GroundMaterial.SetShaderParameter(TunnelSize, size);
     }
 
     /// <summary>Leaves overhead foreground rock out round the player where they would otherwise be hidden.</summary>

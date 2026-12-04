@@ -9,6 +9,8 @@ internal sealed partial class TunnelView : Node3D {
     private static readonly StringName Span = "span", BuildHeight = "build_height", Interior = "interior", InteriorLight = "interior_light",
         Cutaway = "cutaway", Viewer = "viewer", CameraBack = "camera_back", Cuttable = "cuttable", Covered = "covered", Sockets = "sockets";
     private static readonly StringName RawRock = "raw_rock", WorkFace = "work_face", Rockfall = "rockfall";
+    private static readonly StringName SteppeViewerHeight = "steppe_viewer_height";
+    private float steppeViewerHeight = -1000;
     private static readonly Lazy<ShaderMaterial> Stone = new(Material);
     private const int Sections = 24, MouthCourses = 13;
     private const float MouthWork = 2.2f;
@@ -19,6 +21,7 @@ internal sealed partial class TunnelView : Node3D {
     private readonly MeshInstance3D[] narrow = new MeshInstance3D[Sections], wide = new MeshInstance3D[Sections],
         lined = new MeshInstance3D[Sections], narrowFloor = new MeshInstance3D[Sections], wideFloor = new MeshInstance3D[Sections];
     private readonly List<MeshInstance3D> loosePiles = new();
+    private readonly Mesh?[,] rockfallSlopes = new Mesh?[2, TunnelProject.RubbleLayers + 1];
     private MeshInstance3D rubbleFace = null!, farRubbleFace = null!;
     private readonly MeshInstance3D[] valley = new MeshInstance3D[3], badlands = new MeshInstance3D[3];
     private MeshInstance3D face = null!, valleyApron = null!, badlandsApron = null!;
@@ -43,13 +46,13 @@ internal sealed partial class TunnelView : Node3D {
             narrowFloor[i].SetInstanceShaderParameter(Cuttable, false);
             wideFloor[i].SetInstanceShaderParameter(Cuttable, false);
         }
-        rubbleFace = Rubble(TunnelRubbleShape.Collapse(71));
-        farRubbleFace = Rubble(TunnelRubbleShape.Collapse(67));
+        rubbleFace = Rubble(SlopeMesh(false, TunnelProject.RubbleLayers));
+        farRubbleFace = Rubble(SlopeMesh(true, TunnelProject.RubbleLayers));
         for (int i = 0; i < 4; i++) loosePiles.Add(Rubble(PileMeshes.Value[i % 2][0]));
         AddChild(portals);
         for (int i = 0; i < valley.Length; i++) {
-            valley[i] = Add(TunnelShape.Portal(0, true, i != 0, i == 2), parent: portals);
-            badlands[i] = Add(TunnelShape.Portal(TunnelTerrain.Length, false, i != 0, i == 2), parent: portals);
+            valley[i] = Add(TunnelShape.Portal(0, true, i != 0, i == 2), raw: i < 2, parent: portals);
+            badlands[i] = Add(TunnelShape.Portal(TunnelTerrain.Length, false, i != 0, i == 2), raw: i < 2, parent: portals);
             entranceRock[0, i] = new PickSurface(valley[i].Mesh);
             entranceRock[1, i] = new PickSurface(badlands[i].Mesh);
         }
@@ -149,7 +152,13 @@ internal sealed partial class TunnelView : Node3D {
             portals.Visible = !cutaway;
             lastCutaway = cutaway;
         }
-        if (cutaway) {
+        bool outsideFarMouth = !covered && viewAt.DistanceSquaredTo(TunnelTerrain.BadlandsEnd) < 18 * 18 && BadlandsTerrain.Contains(viewAt);
+        float height = outsideFarMouth ? world.WalkingHeight(viewAt) : -1000;
+        if (height != steppeViewerHeight) {
+            Stone.Value.SetShaderParameter(SteppeViewerHeight, height);
+            steppeViewerHeight = height;
+        }
+        if (cutaway || outsideFarMouth) {
             Stone.Value.SetShaderParameter(Viewer, viewAt);
             Stone.Value.SetShaderParameter(CameraBack, cameraBack);
         }
@@ -175,15 +184,15 @@ internal sealed partial class TunnelView : Node3D {
         lastActive = true; lastFarSide = farSide;
         lastOpen = open; lastWide = wideLength; lastCleared = clear; lastLined = line;
 
-        // Draw up to the slope on the player's side. During the first and last metres of collapse,
-        // both faces fit into the actual remaining length of blocked ground.
-        float scale = Math.Min(1, (wideLength - clear) / (2 * (TunnelRubbleShape.Run + .8f)));
-        float toe = farSide ? wideLength : clear;
+        // Where the last two slopes meet, removing their upper stones exposes the Badlands above the ridge.
+        bool finalBank = blocked && project.Stage == TunnelStage.ClearRubble && project.RemainingRubbleLayers < TunnelProject.RubbleLayers;
         float direction = farSide ? -1 : 1;
-        Stone.Value.SetShaderParameter(Rockfall, new Vector3(toe, blocked ? direction : 0, scale));
-        float crest = toe + direction * (TunnelRubbleShape.Run + .8f) * scale;
-        float visibleFrom = farSide ? crest : 0;
-        float visibleTo = blocked && !farSide ? crest : open;
+        float toe = farSide ? wideLength : clear;
+        float scale = project.Stage == TunnelStage.Blasting ? Math.Min(1, (wideLength - clear) / (2 * TunnelProject.RockfallRun)) : 1;
+        float crest = toe + direction * (TunnelProject.RockfallRun + .4f) * scale;
+        float visibleFrom = farSide && !finalBank ? crest : 0;
+        float visibleTo = blocked && !farSide && !finalBank ? crest : open;
+        Stone.Value.SetShaderParameter(Rockfall, new Vector3(toe, blocked && !finalBank ? direction : 0, scale));
         for (int i = 0; i < Sections; i++) {
             float from = Math.Max(Boundary(i), visibleFrom), to = Math.Min(Boundary(i + 1), visibleTo);
             Show(narrowFloor[i], Math.Max(from, wideLength), to);
@@ -192,23 +201,33 @@ internal sealed partial class TunnelView : Node3D {
             Show(wide[i], Math.Max(from, line), Math.Min(to, wideLength));
             Show(lined[i], from, Math.Min(to, line));
         }
-        rubbleFace.Visible = blocked && !farSide;
-        farRubbleFace.Visible = farSide;
-        if (blocked) {
-            var slope = farSide ? farRubbleFace : rubbleFace;
-            var basis = new Basis(WorldView.To3(-TunnelTerrain.Side * direction), Vector3.Up,
-                WorldView.To3(TunnelTerrain.Inward * direction * scale));
-            slope.Transform = new Transform3D(basis, WorldView.To3(TunnelTerrain.At(toe)));
-        }
+        int layers = finalBank ? project.RemainingRubbleLayers : TunnelProject.RubbleLayers;
+        float bankLength = 2 * TunnelProject.RockfallRun * layers / TunnelProject.RubbleLayers;
+        ShowSlope(rubbleFace, blocked && (!farSide || finalBank), false, finalBank ? wideLength - bankLength : clear, layers, scale);
+        ShowSlope(farRubbleFace, blocked && (farSide || finalBank), true, wideLength, layers, scale);
         bool through = open >= TunnelTerrain.Length;
         bool valleyWide = wideLength > 0, badlandsWide = wideLength >= TunnelTerrain.Length;
         Portal(valley, !farSide, valleyWide, line / MouthWork, ref valleyCourse);
-        Portal(badlands, through && (!blocked || farSide), badlandsWide,
+        Portal(badlands, through && (!blocked || farSide || finalBank), badlandsWide,
             (line - (TunnelTerrain.Length - MouthWork)) / MouthWork, ref badlandsCourse);
         valleyApron.Visible = !farSide;
         badlandsApron.Visible = through && (!blocked || farSide);
         face.Visible = open < TunnelTerrain.Length;
         if (face.Visible) face.Position = WorldView.To3(TunnelTerrain.At(open));
+    }
+
+    private Mesh SlopeMesh(bool far, int layers) =>
+        rockfallSlopes[far ? 1 : 0, layers] ??= TunnelRubbleShape.Collapse(far ? 67 : 71, layers, advancing: !far);
+
+    private void ShowSlope(MeshInstance3D slope, bool visible, bool far, float toe, int layers, float depthScale) {
+        slope.Visible = visible;
+        if (!visible) return;
+        var mesh = SlopeMesh(far, layers);
+        if (slope.Mesh != mesh) slope.Mesh = mesh;
+        float direction = far ? -1 : 1;
+        var basis = new Basis(WorldView.To3(-TunnelTerrain.Side * direction), Vector3.Up,
+            WorldView.To3(TunnelTerrain.Inward * direction * depthScale));
+        slope.Transform = new Transform3D(basis, WorldView.To3(TunnelTerrain.At(toe)));
     }
 
     private static Mesh[] PileMeshesFor(int pile) {
@@ -245,6 +264,15 @@ internal sealed partial class TunnelView : Node3D {
             if (node.Position != position) node.Position = position;
             if (!node.Visible) node.Visible = true;
         }
+    }
+
+    internal Vector2 MountainOpening(TunnelProject project, bool far) {
+        bool open = !far && project.Stage != TunnelStage.Unmarked || far && project.OpenLength >= TunnelTerrain.Length;
+        if (!open) return Vector2.Zero;
+        bool wide = far ? project.WidenedLength >= TunnelTerrain.Length : project.WidenedLength > 0;
+        int course = far ? badlandsCourse : valleyCourse;
+        return new Vector2(wide ? TunnelTerrain.WideHalfWidth : TunnelTerrain.NarrowHalfWidth,
+            TunnelShape.PortalHeight * Math.Max(0, course) / MouthCourses);
     }
 
     private static void Portal(MeshInstance3D[] parts, bool open, bool wide, float built, ref int lastCourse) {

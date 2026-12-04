@@ -232,34 +232,52 @@ internal static class TunnelShape {
             Quad(mesh, Recess(d), dd, aa, Recess(a), color.Darkened(.22f));
             Quad(mesh, Recess(a), Recess(b), Recess(c), Recess(d), Mortar);
             Quad(mesh, Recess(a), Recess(b), At(b.X, b.Y, back), At(a.X, a.Y, back), color.Darkened(.15f));
+            if (paint.HasValue)
+                Quad(mesh, Recess(b), Recess(c), At(c.X, c.Y, back), At(b.X, b.Y, back), color);
         }
     }
 
     private static void RawPortal(SurfaceTool mesh, float distance, float outside, float width, float spring, float crown) {
         const int edges = RingStones + 2;
         for (int i = 0; i < edges; i++) {
-            Vector2 a = Opening(i), b = Opening(i + 1), c = Rim(i + 1), d = Rim(i);
-            var nearA = At(a.X, a.Y, distance + outside * .1f);
-            var nearB = At(b.X, b.Y, distance + outside * .1f);
-            var rimC = At(c.X, c.Y, distance - outside * (.26f + .6f * Hash(i + 1)));
-            var rimD = At(d.X, d.Y, distance - outside * (.26f + .6f * Hash(i)));
-            var middle = (nearA + nearB + rimC + rimD) * .25f + WorldView.To3(TunnelTerrain.Inward * (outside * .19f * Hash(i)));
-            Triangle(mesh, nearA, nearB, middle, Tint(Raw, i * 87));
-            Triangle(mesh, nearB, rimC, middle, Tint(Raw, i * 43));
-            Triangle(mesh, rimC, rimD, middle, Tint(Raw, i * 19));
-            Triangle(mesh, rimD, nearA, middle, Tint(Raw, i * 27));
-            Quad(mesh, rimC, At(c.X * 1.23f, c.Y + .29f, distance - outside * 2.2f),
-                At(d.X * 1.23f, d.Y + .29f, distance - outside * 2.2f), rimD, Tint(Raw.Darkened(.16f), i * 91));
+            var a = Opening(i); var b = Opening(i + 1);
+            var nearA = Lip(i, a); var nearB = Lip(i + 1, b);
+            var rimA = Bank(i, a); var rimB = Bank(i + 1, b);
+            Quad(mesh, rimA, rimB, nearB, nearA, Raw);
+            // The short exposed return joins the cut rock to the bore, even on a sloping face.
+            var backA = At(a.X, a.Y, distance - outside * 2.4f);
+            var backB = At(b.X, b.Y, distance - outside * 2.4f);
+            Quad(mesh, nearA, nearB, backB, backA, Raw);
         }
 
         Vector2 Opening(int i) => i == 0 ? new(-width, -.06f) : i == edges ? new(width, -.06f)
             : Arch((i - 1f) / RingStones, width, spring, crown);
 
-        Vector2 Rim(int i) {
-            var at = Opening(i);
-            float broken = .47f + Hash(i * 13) * .51f;
-            return at + new Vector2(Mathf.Sign(at.X) * broken, Math.Max(0, at.Y - .6f) / crown * broken);
+        Vector3 Lip(int i, Vector2 at) {
+            var p = at * (.96f + .025f * Hash(i * 31));
+            return OnCliff(distance, outside, p, .03f + .07f * Hash(i * 19));
         }
+
+        Vector3 Bank(int i, Vector2 at) {
+            float reach = .36f + .19f * Hash(i * 13);
+            var edge = at + new Vector2(Mathf.Sign(at.X) * reach, Math.Max(0, at.Y - .6f) / crown * reach);
+            return OnCliff(distance, outside, edge, -.14f);
+        }
+    }
+
+    /// <summary>Fits a point on the opening to the surface of its cliff, with a small offset along the passage.</summary>
+    private static Vector3 OnCliff(float distance, float outside, Vector2 p, float projection) {
+        // At foot level, find the cliff rising above the soil on the approach.
+        float heightOnCliff = Math.Max(.42f, p.Y);
+        float front = -4, back = 6;
+        for (int i = 0; i < 12; i++) {
+            float depth = (front + back) * .5f;
+            var at = TunnelTerrain.At(distance - outside * depth, p.X);
+            float height = outside < 0 ? MountainShape.Surface(at) : BadlandsTerrain.Height(at);
+            if (height >= heightOnCliff) back = depth;
+            else front = depth;
+        }
+        return At(p.X, p.Y, distance + outside * (projection - front));
     }
 
     internal static Mesh Apron(float mouth, float outwards) {
@@ -289,7 +307,7 @@ internal static class TunnelShape {
         return mesh.Commit();
     }
 
-    internal static Mesh Daylight(float along, bool wide) {
+    internal static Mesh Daylight(bool wide) {
         const int sides = 16;
         using var mesh = Begin();
         float width = wide ? TunnelTerrain.WideHalfWidth : TunnelTerrain.NarrowHalfWidth;
@@ -299,7 +317,6 @@ internal static class TunnelShape {
             var a = Edge(i); var b = Edge((i + 1) % (sides + 3));
             var center = new Vector2(0, 1.15f);
             Add(a, 0); Add(b, 0); Add(center, 1);
-            Add(b, 0); Add(a, 0); Add(center, 1);
         }
         return mesh.Commit();
 
@@ -309,7 +326,7 @@ internal static class TunnelShape {
         void Add(Vector2 at, float center) {
             mesh.SetUV(at);
             mesh.SetUV2(new Vector2(center, 0));
-            mesh.AddVertex(At(at.X, at.Y, along));
+            mesh.AddVertex(new Vector3(at.X, at.Y, 0));
         }
     }
 
@@ -333,15 +350,7 @@ internal static class TunnelShape {
         }
         return mesh.Commit();
 
-        static Vector3 AgainstCliff(Vector2 point) {
-            float outside = -2.6f, inside = 5.8f;
-            for (int i = 0; i < 12; i++) {
-                float middle = (outside + inside) * .5f;
-                if (MountainShape.Surface(TunnelTerrain.At(middle, point.X)) >= point.Y) inside = middle;
-                else outside = middle;
-            }
-            return At(point.X, point.Y, outside - .04f);
-        }
+        static Vector3 AgainstCliff(Vector2 point) => OnCliff(0, -1, point, .04f);
     }
 
     internal static bool InOpening(float across, float y, bool wide) {

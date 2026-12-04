@@ -2032,11 +2032,12 @@ During placement the cliff carries the outline of the planned entrance.
 Once marked, either the entrance rock or the survey sign opens the Tunnel panel.
 During rigging, **Haul** workers fetch available charges and carry each to its own empty wall spot.
 The player can still supply a spot by hand and lights the common fuse when the last charge is in.
-The interior uses the cave's dark surroundings, entrance daylight and overhead cutaway around the player.
+The interior uses the cave's dark surroundings and overhead cutaway around the player. All cave and tunnel mouths show the same sunlit view outdoors in either camera, bounded by each opening and dimming with the sun.
 Worker headlamps switch on at the tunnel mouth and stay lit while the worker walks, waits, shovels or carries stone inside. The Badlands tunnel mouth and the natural cave
 mouth are ten metres apart and each leads back to its own passage.
 
 The charges go off 90 milliseconds apart. Each blast blocks a stretch of the widened passage. Shovelling reopens the floor from the valley end.
+At the Badlands mouth the last two rubble slopes meet. Workers uncover daylight above the bank before the floor opens.
 The site offers one **Clear** assignment. Shovelers work side by side and throw stone onto small piles behind their
 positions. They keep both hands on the shovel as they step up between strokes. Carriers prefer a full load, reserve it and approach their piles from different sides. Equipped workers shovel whenever there is no load for them. Each new batch
 stays where it was dug while workers carry earlier batches. A lone worker alternates between shovelling and carrying.
