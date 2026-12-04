@@ -1,5 +1,6 @@
 using System.Linq;
 using ChopChopMeow;
+using Godot;
 using static Checks;
 using static WorldSteps;
 
@@ -10,6 +11,7 @@ internal static class TunnelCrewChecks {
         Test(CheckFiveWorkersShovelAtSeparateSpotsAndConserveStone, data);
         Test(CheckShovellersAdvanceWithoutRestartingAStroke, data);
         Test(CheckBackedUpPilesDoNotLoseStoneAndResumeWhenStorageOpens, data);
+        Test(CheckOneWorkerCanPickUpTheLastPileWithoutBeingCrowdedOut, data);
         Test(CheckALegacySinglePileLoadsAndCanStillBeHauled, data);
     }
 
@@ -98,6 +100,22 @@ internal static class TunnelCrewChecks {
         Require(chest.Inventory["stone"] >= 64 && site.Progress >= 2 * data.HourSeconds,
             "adding accepting storage should restart hauling and shovelling without reassigning the crew");
         TunnelCrewSteps.CheckStoneBalance(world, site, crew, chest);
+    }
+
+    private static void CheckOneWorkerCanPickUpTheLastPileWithoutBeingCrowdedOut(GameData data) {
+        var (world, site, crew) = TunnelCrewSteps.DeepCrew(data);
+        site.Progress = 11 * data.HourSeconds - .01f;
+        site.TunnelRubble = 12;
+        site.TunnelRubbleAt = 10 * data.HourSeconds / world.Tunnel.StageSeconds;
+        var pickup = world.Tunnel.RubblePile(site, 1) - TunnelTerrain.Inward * .5f;
+        for (int i = 0; i < crew.Length; i++) crew[i].Pos = pickup + Vector2.FromAngle(Mathf.Tau * i / crew.Length) * .48f;
+        var chest = world.ThingsOf(ThingKind.Chest).Single();
+        for (int frame = 0; frame < 600 && (chest.Inventory["stone"] < 12 || site.Progress <= 11 * data.HourSeconds); frame++)
+            world.Tick(1f / 30, sleeping: true);
+        Require(chest.Inventory["stone"] >= 12,
+            $"one worker must be able to finish pickup and deliver the last load when the whole crew reaches one pile: "
+            + $"{string.Join(", ", crew.Select(w => w.Status))}");
+        Require(site.Progress > 11 * data.HourSeconds, "emptying the backed-up pile must allow the next worker-hour to complete");
     }
 
     private static void CheckALegacySinglePileLoadsAndCanStillBeHauled(GameData data) {
