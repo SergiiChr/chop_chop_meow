@@ -313,7 +313,7 @@ public sealed class SaveState {
     /// Raised whenever a change would make saves written before it load wrong.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 31;
+    public int Version { get; set; } = 32;
     public ThingList Things { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
@@ -758,6 +758,7 @@ public sealed partial class World {
         // Last, so every other thing keeps the id its look comes from.
         Diary.Float();
         Caves.Furnish();
+        BadlandsGrowth.Sow(this);
         Look();
         Replaced?.Invoke();
     }

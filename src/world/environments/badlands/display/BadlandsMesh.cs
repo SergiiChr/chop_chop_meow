@@ -7,8 +7,6 @@ namespace ChopChopMeow;
 
 /// <summary>Draws the same ground triangles people stand on, and the water surface cut to where they dip under it.</summary>
 internal static class BadlandsMesh {
-    internal const int Side = 32;
-
     private sealed class Pieces(List<Vector3> vertices, List<Vector3> normals, List<Color>? paints, List<int> indices) {
         public Mesh Commit() {
             using var data = new Godot.Collections.Array();
@@ -31,14 +29,14 @@ internal static class BadlandsMesh {
     internal static Chunk[] Build() {
         const int span = 2 * BadlandsTerrain.HalfWidth;
         const int length = BadlandsTerrain.Length - BadlandsTerrain.Back;
-        const int columns = (span + Side - 1) / Side, rows = (length + Side - 1) / Side;
+        const int columns = (span + BadlandsGrowth.Square - 1) / BadlandsGrowth.Square, rows = (length + BadlandsGrowth.Square - 1) / BadlandsGrowth.Square;
         var corners = new (int Across, int Outwards, Pieces Ground, Pieces? Water)[columns * rows];
         // Finish the shared survey before the workers start reading it.
         _ = BadlandsTerrain.Sample(-BadlandsTerrain.HalfWidth, BadlandsTerrain.Back);
         var spare = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 2) };
         Parallel.For(0, corners.Length, spare, i => {
-            int u = -BadlandsTerrain.HalfWidth + i % columns * Side, v = BadlandsTerrain.Back + i / columns * Side;
-            var (ground, water) = Build(u, v, Math.Min(BadlandsTerrain.HalfWidth, u + Side), Math.Min(BadlandsTerrain.Length, v + Side));
+            int u = -BadlandsTerrain.HalfWidth + i % columns * BadlandsGrowth.Square, v = BadlandsTerrain.Back + i / columns * BadlandsGrowth.Square;
+            var (ground, water) = Build(u, v, Math.Min(BadlandsTerrain.HalfWidth, u + BadlandsGrowth.Square), Math.Min(BadlandsTerrain.Length, v + BadlandsGrowth.Square));
             corners[i] = (u, v, ground, water);
         });
         var chunks = new Chunk[corners.Length];
@@ -67,7 +65,7 @@ internal static class BadlandsMesh {
                 float dx = (BadlandsTerrain.Sample(right, v).Height - BadlandsTerrain.Sample(left, v).Height) / (right - left);
                 float dv = (BadlandsTerrain.Sample(u, far).Height - BadlandsTerrain.Sample(u, near).Height) / (far - near);
                 normals.Add(new Vector3(-dx, 1, dv).Normalized());
-                paints.Add(new Color(BadlandsTerrain.Transition(.32f, 3, at.Rock), at.Bank, GrassCover(u, v, at), at.Verge));
+                paints.Add(new Color(BadlandsTerrain.Transition(.32f, 3, at.Rock), at.Bank, BadlandsGrowth.GrassCover(u, v, at), at.Verge));
             }
         for (int v = fromZ; v < toZ; v++)
             for (int u = fromX; u < toX; u++) {
@@ -99,16 +97,5 @@ internal static class BadlandsMesh {
             }
             for (int i = 1; i + 1 < count; i++) { waterIndices.Add(start); waterIndices.Add(start + i); waterIndices.Add(start + i + 1); }
         }
-    }
-
-    /// <summary>Irregular stands of bunchgrass and the open animal tracks and washes between them.</summary>
-    internal static float GrassCover(float u, float v, BadlandsTerrain.Ground at) {
-        if (v < 0) return 0;
-        float stands = .51f + .23f * MathF.Sin(u * .22f + v * .096f) * MathF.Cos(v * .15f - u * .041f);
-        stands += .17f * MathF.Sin(u * .059f - v * .19f) * MathF.Sin(v * .13f + u * .057f + 1.7f);
-        stands += .11f * MathF.Cos(v * .49f + u * .47f) * MathF.Sin(u * .28f);
-        float path = Math.Abs(u - 1.2f * MathF.Sin(v * .26f));
-        float track = Mathf.Lerp(BadlandsTerrain.Transition(.72f, 2.1f, path), 1, BadlandsTerrain.Transition(12, 23, v));
-        return Math.Clamp((stands + at.Verge * .32f) * track - at.Rock * .09f, 0, 1);
     }
 }

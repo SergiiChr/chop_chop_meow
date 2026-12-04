@@ -957,7 +957,7 @@ public partial class WorldView : Node3D {
             playerRig = MakePlayerRig(playerShirt, true);
         }
         bool moving = World.Me.SurfaceCrossing.LandingMovement ?? (World.Player.DistanceSquaredTo(player.Position) > .000001f);
-        ActorAction action = ActorAnimation.PlayerAction(GatheringTarget?.Kind, Gathering, moving, World.S.Backpack, World.Me.Sprinting, World.CraftRate > 0, Fitting(GatheringTarget));
+        ActorAction action = ActorAnimation.PlayerAction(GatheringTarget?.Kind, Gathering, moving, World.S.Backpack, World.Me.Sprinting, World.CraftRate > 0 ? HandRecipe(World.Me) : null, Fitting(GatheringTarget));
         Thing? subject = Gathering ? GatheringTarget : null;
         Vector2 target = GatherFacing(subject, World.Player);
         // Under a low ceiling nobody jogs.
@@ -1196,7 +1196,7 @@ public partial class WorldView : Node3D {
                 : p.Pos.DistanceSquaredTo(state.Position) > .000001f;
             var target = World.Find(p.GatherTarget) ?? GroundHoles.AnimationTarget(p);
             bool gathering = target != null && p.Pos.DistanceTo(World.GatherAt(target, p.Pos)) < 2.5f;
-            var action = ActorAnimation.PlayerAction(target?.Kind, gathering, moving, p.Backpack, p.Sprinting, p.Making != "" || p.Crafting.Count > 0, Fitting(target));
+            var action = ActorAnimation.PlayerAction(target?.Kind, gathering, moving, p.Backpack, p.Sprinting, HandRecipe(p), Fitting(target));
             var subject = gathering ? target : null;
             var facing = GatherFacing(subject, p.Pos);
             if (other.PulseRemaining > 0 && (!moving || ActorAnimation.SwingsOnTheMove(other.Pulse))) {
@@ -1315,9 +1315,13 @@ public partial class WorldView : Node3D {
 
     private bool UsesTool(ActorAction action, PlayerState who, string? tool) {
         if (tool != null || action is ActorAction.Pump or ActorAction.PumpWater or ActorAction.Glassblow) return true;
-        if (action != ActorAction.Craft) return false;
+        return action == ActorAction.Craft && HandRecipe(who) is { Tool: not "" };
+    }
+
+    /// <summary>The hand recipe a player is making, else the first they have waiting, or null.</summary>
+    private RecipeDef? HandRecipe(PlayerState who) {
         string? recipe = who.Making != "" ? who.Making : who.Crafting.Count > 0 ? who.Crafting[0].Recipe : null;
-        return recipe != null && World.Data.Recipes.TryGetValue(recipe, out var handCraft) && handCraft.Tool != "";
+        return recipe != null && World.Data.Recipes.TryGetValue(recipe, out var r) ? r : null;
     }
 
     private static void Pose(ActorRig rig, ActorState state, string? tool, bool torch = false, DoorShown? door = null,
@@ -1440,10 +1444,17 @@ public partial class WorldView : Node3D {
 
     private float BrickworkProgress(Thing bench) => bench.Progress / World.Data.Recipes["stone_brick"].Seconds;
 
+    /// <summary>Where in a grinding loop the pestle comes down and its sound plays.</summary>
+    private const float GrindStrike = .03f;
+
     /// <summary>Feeds an actor's work into the object it works on: bellows travel, impact shakes, chips and sparks.</summary>
     private void Work(ActorState actor, Thing? subject, ActorRig rig) {
-        if (subject == null) return;
         var action = actor.Action;
+        // Grinding from the backpack works on no station: only its sound plays, where the grinder stands.
+        if (subject == null) {
+            if (action == ActorAction.Grind && actor.Struck(GrindStrike)) Sounds?.Play("grind_mortar", AnimationReview ? null : actor.Position);
+            return;
+        }
         if (action == ActorAction.PumpWater) {
             pumping[subject.Id] = Math.Max(pumping.GetValueOrDefault(subject.Id), ActorAnimation.WaterPumpPress(actor.Time));
             pumpOperators.Add((rig, actor, subject));
@@ -1457,7 +1468,7 @@ public partial class WorldView : Node3D {
         string? handSound = action switch {
             ActorAction.Gather when actor.Struck(.22f) || actor.Struck(.72f) => GrabSound(subject.Kind),
             ActorAction.Pack when actor.Struck(.04f) => "rustle",
-            ActorAction.Grind when actor.Struck(.03f) => "grind_mortar",
+            ActorAction.Grind when actor.Struck(GrindStrike) => "grind_mortar",
             ActorAction.Dig when actor.Struck(ActorAnimation.DigToss) => "dig_toss",
             ActorAction.Rake when actor.Struck(RakeStroke.Contact) => "rake_leaves",
             _ => null
@@ -1937,6 +1948,7 @@ public partial class WorldView : Node3D {
                 if (!cutting && bench.StoneBrickBlank.Visible) bench.StoneBrickCut(BrickworkProgress(t));
                 bench.Chisel.Show(cutting && World.BenchTool(t, "chisel") == "steel_chisel" ? null : World.BenchTool(t, "chisel"));
                 bench.Hammer.Show(swung.Contains(t.Id) ? null : World.BenchTool(t, "hammer"));
+                bench.Mortar.Visible = World.BenchTool(t, "mortar") != null && !grinding.Contains(t.Id);
                 prop.Body.Position = new Vector3(wobble * .02f, 0, 0);
                 break;
             case PileProp pile:
