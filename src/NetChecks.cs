@@ -17,7 +17,7 @@ public partial class Game {
     /// <summary>The session's scenes in the order both sides play them: a feature adds its own here.</summary>
     private NetScene[] NetScenes => [
         BoatNetScene, PierNetScene, SurfaceCrossingNetScene, GoalNetScene, CampfireMusicNetScene, SwingsNetScene,
-        FriendlyFireNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, BarrelNetScene,
+        FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, BarrelNetScene,
         ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene, DiaryNetScene,
         TargetedModeNetScene, CabinNetScene, FoodEffectNetScene,
     ];

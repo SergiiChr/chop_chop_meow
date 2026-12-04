@@ -180,11 +180,11 @@ public sealed class CaveDens(World world) {
     }
 
     /// <summary>A swing of the acting player's weapon against the wolf that fights them on their feet.</summary>
-    internal void Struck(Swing swing, WeaponSwing? weapon, float elapsed) {
+    internal void Struck(Swing swing, SwingShape shape, WeaponSwing? weapon, float elapsed) {
         if (Hunt is not { Stage: CaveDenStage.Standing } hunt || world.S.Actor.SwingHits.Contains(struck) || hunt.Wolf.DistanceTo(world.Player) > 2) return;
         struck.Pos = hunt.Wolf;
         struck.SnapTo = world.Player;
-        bool lands = weapon == null ? Swings.Touches(Swings.Shape(swing.Action), world.Player, swing.Aim, struck)
+        bool lands = weapon == null ? Swings.Touches(shape, world.Player, swing.Aim, struck)
             : weapon.TouchesDuring(world.Player, swing.Aim, struck, swing.Elapsed, elapsed, bent: world.Caves.Stance == CaveStance.Bent);
         if (!lands) return;
         // One swing hits once.

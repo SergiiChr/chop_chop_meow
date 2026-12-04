@@ -233,11 +233,12 @@ public static class ActorAnimation {
     };
     // An axe swept sideways in the air: wound far round behind the left shoulder with the arms out level, then swung wide
     // across the front at chest height and on round to the right in one stroke, the shoulders turning all the way with it.
+    internal const float AxeSweepWindup = .34f, AxeSweepThrough = .6f;
     private static readonly Pose SweepReady = TwoHanded(Stance with { Lean = 4, Twist = 20, RaiseR = 60, OutR = -35, ElbowR = 35, Grip = 60 });
     private static readonly (float At, Pose Pose)[] SweepKeys = {
         (0, SweepReady),
-        (.34f, TwoHanded(Stance with { Lean = -2, Twist = 75, Sway = -5, RaiseR = 74, OutR = -72, ElbowR = 18, Grip = 85 })),
-        (.6f, TwoHanded(Stance with { Lean = 4, Twist = -60, Sway = 4, RaiseR = 82, OutR = -15, ElbowR = 10, Grip = 90, Hips = .799f })),
+        (AxeSweepWindup, TwoHanded(Stance with { Lean = -2, Twist = 75, Sway = -5, RaiseR = 74, OutR = -72, ElbowR = 18, Grip = 85 })),
+        (AxeSweepThrough, TwoHanded(Stance with { Lean = 4, Twist = -60, Sway = 4, RaiseR = 82, OutR = -15, ElbowR = 10, Grip = 90, Hips = .799f })),
         (.74f, TwoHanded(Stance with { Lean = 4, Twist = -55, Sway = 3, RaiseR = 80, OutR = -18, ElbowR = 16, Grip = 90, Hips = .801f })),
     };
     // A bug net swung in the air in the right hand: taken up and back to the right of a trunk turned that way, the left

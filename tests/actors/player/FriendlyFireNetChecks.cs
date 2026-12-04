@@ -122,7 +122,7 @@ public partial class Game {
 
     private async Task CheckRejectedWindup() {
         int previous = world.ActiveHotbar;
-        await Until(() => world.S.HotbarSlots[8] == "steel_axe" && !Swings.IsSwing(view.PlayerAnimation),
+        await Until(() => world.HotbarItem(8) == "steel_axe" && !Swings.IsSwing(view.PlayerAnimation),
             "the guest ready to swing the selected axe", 3);
         await KeyStroke(Key.Key9);
         await Until(() => view.PlayerRig.ToolShown == "steel_axe" && view.PlayerAnimation == ActorAction.Idle &&

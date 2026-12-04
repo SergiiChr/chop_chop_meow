@@ -325,6 +325,7 @@ Rendering and sound:
 | `src/props/display/LocalClock.cs` | A count the server keeps, run on by the window between updates for a motion that follows it |
 | `src/actors/combat/display/CombatReactions.cs`, `src/actors/combat/display/HumanCorpseProp.cs` | Keyed hit recoil and the fall from the last visible living pose |
 | `src/actors/combat/display/LocalCombatWindup.cs` | The attacker’s provisional pose while the server confirms the swing |
+| `src/actors/combat/display/FirstPersonMelee.cs` | The local hands and axe as seen from the eye during combat |
 | `src/world/display/WorldScene.cs` | Ground dressing, particles and the animation review |
 | `src/world/environments/terrain/display/TerrainView.cs` | Mountain and valley terrain through the Terrain3D plugin |
 | `src/world/environments/terrain/display/BedMap.cs` | The baked map of where the drawn water lies, which the terrain draws its beds by |
@@ -537,6 +538,9 @@ The first-person preview switches the same camera to a perspective at eye level.
 `FirstPersonCamera` turns the camera from mouse motion and rotates walking directions to match.
 `WorldView` casts the same picking rays from the eye, and shows the sky, distant terrain and live objects without fog.
 The first-person camera hides the local player's head so its view from the eyes can show the body, hands and tools.
+Above ground the local fists and axe use poses framed from the eye during wind-up, the blow and recovery.
+The world rig keeps its pose and shadow, and the eye view does not change the aim, contact or damage.
+Other tools and cave actions still use the hands of the world rig.
 `FirstPersonSky` is created when the preview first opens and draws a sun or moon following the world light's arc.
 Overhead view uses its own ambient sky resource and a solid background.
 Cabins, downed players and underground pipe work keep the overhead view.
@@ -1107,9 +1111,13 @@ The movement report carries the current targeted facing (`PlayerState.TargetedYa
 The attack command names the weapon, which the host checks against the backpack.
 `World.UseTorch` lights the torch or swings it once lit.
 Space attacks with the selected tool. The shovel and bug net keep their normal jobs on right-click.
-The swing lands `ActorAnimation.Contact` into its animation (`PlayerState.Swing`, a `Swing` counting down), not when it starts, and a player who went down or indoors meanwhile lands nothing.
-It lands on every body whose position touches the ground it passes over then, a `SwingShape` seen from above, and
-that stands as tall as the swing comes low (`SwingShape.Low`):
+A swing hits during its stroke (`PlayerState.Swing`), not when it starts.
+A player who goes down or indoors before contact lands nothing.
+The overhead chop, torch and punch check for a hit at `ActorAnimation.Contact`.
+A sideways axe sweep follows the bearing of the axe head through the forward stroke, checking only the part of
+its arc the blade has just crossed.
+Each body in the path can take one hit, so a person on the left can react before one on the right.
+A swing's ground reach and height are given by its `SwingShape`:
 
 | Swing | Shape | Passes over | Comes down to | Damage |
 | --- | --- | --- | --- | --- |
@@ -1119,9 +1127,9 @@ that stands as tall as the swing comes low (`SwingShape.Low`):
 | Bug net | `Swings.Net` | 0.98 to 1.42 m out, from 55° left of the aim to 55° right, where the hoop's slant from behind the right shoulder to the ground at the left crosses the height a firebug flies at | any height | none: it catches firebugs |
 | Punch | `Swings.Punch` | within 0.7 m, 10° to 35° right | any height | 0.4 to 0.6 |
 
-Those shapes are where the player's model carries the axe head (`ActorRig.AxeHead`), flame and fist through each
-stroke. For the other weapons, `WeaponSwing` moves the grip and turns the tool through a path shared by drawing and
-hit detection.
+Those shapes cover where the player's model carries the axe head (`ActorRig.AxeHead`), flame and fist through each
+stroke. The sideways sweep keeps the same reach and height bounds as its active part travels across the arc.
+For the other weapons, `WeaponSwing` moves the grip and turns the tool through a path shared by drawing and hit detection.
 In a bent passage both follow the lower grip and forward shaft of the same swing.
 The tool's working end traces a short sweep across the wolf's body between ticks, excluding the handle and the wind-up.
 A wolf reacts at first touch and can be hit only once per swing. The rake and bucket come down from

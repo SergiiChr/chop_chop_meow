@@ -17,9 +17,64 @@ public partial class Game {
     /// <summary>The UI checks of a player's swings: a punch with Space and a torch with right-click.</summary>
     private async Task RunSwingsUIChecks() {
         await TestClean(CheckSpaceWithoutAnAxeThrowsAPunchTheWayThePlayerLastWalked);
+        await TestClean(CheckFirstPersonKeepsTheFistAndAxeInView);
         await TestClean(CheckSpaceSwingsTheSelectedBucket);
         await TestClean(CheckSelectedChiselsAndHammersAreCarriedUpright);
         await TestClean(CheckRightClickLightsAndSwingsATorch);
+    }
+
+    private async Task CheckFirstPersonKeepsTheFistAndAxeInView() {
+        int active = world.ActiveHotbar;
+        string previous = world.HotbarItem(8);
+        int axes = Drop(Hosted, "steel_axe");
+        await ToggleFirstPersonPreviewInPauseMenu();
+        try {
+            var camera = GetViewport().GetCamera3D();
+            await KeyStroke(Key.Space);
+            var drawn = camera.GetNodeOrNull<Node3D>("FirstPersonMelee");
+            Require(drawn != null, "An eye-level punch must draw a fist in front of the camera.");
+            var elbow = drawn!.GetNode<Node3D>("RightArm/Elbow");
+            await AtMeleeBeat(ActorAction.Attack, .08f);
+            var guard = EyeFist(elbow);
+            RequireMeleeInView(camera, drawn, guard, "The fist in guard");
+            await AtMeleeBeat(ActorAction.Attack, .28f);
+            var strike = EyeFist(elbow);
+            RequireMeleeInView(camera, drawn, strike, "The fist at contact");
+            Require(camera.ToLocal(strike).Z < camera.ToLocal(guard).Z - .075f, "The fist must reach forward on contact.");
+            await Until(() => !Swings.IsSwing(view.PlayerAnimation), "the punch recovering", 2);
+
+            Give(Hosted, "steel_axe"); SetHotbarSlot(Hosted, 8, "steel_axe");
+            await Until(() => world.HotbarItem(8) == "steel_axe", "the axe in slot nine", 2);
+            await KeyStroke(Key.Key9);
+            var blade = drawn.GetNode<Node3D>("Axe");
+            var support = drawn.GetNode<Node3D>("LeftArm/Elbow");
+            await Until(() => blade.IsVisibleInTree(), "the ready axe visible below the eye", 2);
+            RequireMeleeInView(camera, blade, blade.ToGlobal(ActorRig.AxeHeadPoint), "The axe in guard");
+
+            bool sweepFirst = HostedMe.SweepNext;
+            foreach (bool sweep in new[] { sweepFirst, !sweepFirst }) {
+                await KeyStroke(Key.Space);
+                var action = sweep ? ActorAction.SteelAxeSweep : ActorAction.SteelAxeSwing;
+                foreach (float time in new[] { .14f, .23f, .4f, .55f }) {
+                    await AtMeleeBeat(action, time);
+                    RequireMeleeInView(camera, blade, blade.ToGlobal(ActorRig.AxeHeadPoint), $"The axe during {action} at {time:0.00}s");
+                    var grip = blade.ToLocal(EyeFist(support));
+                    Require(new Vector2(grip.X, grip.Z).Length() < .025f && grip.Y is > -.19f and < -.06f,
+                        $"The supporting palm must stay on the axe handle during {action}, but was at {grip}.");
+                }
+                await Until(() => !Swings.IsSwing(view.PlayerAnimation), "the axe recovering to guard", 2);
+            }
+            await ToggleFirstPersonPreviewInPauseMenu();
+            Require(!drawn.IsVisibleInTree() && view.PlayerRig.ToolShown == "steel_axe",
+                "Returning overhead must hide the eye-level axe and restore the ordinary held axe.");
+        } finally {
+            if (FirstPersonPreview) await ToggleFirstPersonPreviewInPauseMenu();
+            Drop(Hosted, "steel_axe");
+            if (axes > 0) Give(Hosted, "steel_axe", axes);
+            SetHotbarSlot(Hosted, 8, previous);
+            world.SelectHotbar(active);
+            await Frames();
+        }
     }
 
     /// <summary>
