@@ -1522,7 +1522,8 @@ Under a low cave ceiling you stay bent over as you swing.
 A tool can hit a den wolf when its working end crosses the wolf on this lower arc.
 You can move during the swing, and near a hunting wolf the movement keys reverse you immediately.
 Starting a doorway action interrupts a swing before it lands.
-The overhead chop of a steel axe lands 0.4 seconds into the swing.
+The axe rises once and comes down into the overhead chop.
+A steel axe lands its overhead chop 0.4 seconds into the swing.
 The sideways sweep hits each body in its path as the blade passes it, from left to right.
 Axe swings take turns:
 

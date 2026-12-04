@@ -22,6 +22,7 @@ public static class SwingsChecks {
         Test(CheckRakeAndBucketComeDownFromOverhead);
         Test(CheckHammerAndChiselSwingsKeepTheirWorkingEndsUp);
         Test(CheckSteppingIntoACabinStopsAnUnlandedSwing, data);
+        Test(CheckAnOverheadChopRisesThenFallsWithoutASecondLift);
         Test(CheckAnAxeLandsWhenItComesDownNotWhenItIsSwung, data);
         Test(CheckASwingHitsOnlyWhereItIsAimedAndAsFarAsTheBladeReaches, data);
         Test(CheckAxeSwingsTakeTurnsAndTheSweepCatchesOnlyAWolfInTheAir, data);
@@ -547,6 +548,28 @@ public static class SwingsChecks {
         world.Attack(Vector2.Down);
         world.Tick(.4f);
         Require(off.Health == data.WolfHealth, "a punch should fall short of a wolf 2 m off");
+    }
+
+    /// <summary>The visible axe head should rise once, then fall without stopping to draw back again.</summary>
+    private static void CheckAnOverheadChopRisesThenFallsWithoutASecondLift() {
+        var rig = new ActorRig(ActorSkin.Player);
+        foreach (var chop in new[] { ActorAction.AxeSwing, ActorAction.SteelAxeSwing }) {
+            float peak = 0, low = float.PositiveInfinity;
+            bool falling = false;
+            int endOfStrike = (int)MathF.Ceiling(60 * (ActorAnimation.Contact(chop) + .02f));
+            for (int frame = 0; frame <= endOfStrike; frame++) {
+                rig.Show(ActorAnimation.PoseAt(chop, frame / 60f, false), "steel_axe", false);
+                float height = rig.AxeHead.Y;
+                peak = Math.Max(peak, height);
+                if (peak - height > .08f) falling = true;
+                if (!falling) continue;
+                low = Math.Min(low, height);
+                Require(height <= low + .035f, $"After starting down, the axe head must not climb back up on frame {frame}.");
+            }
+            Require(peak > 2.2f && low < 1 && peak - low > 1,
+                "The axe head must rise above the player and travel over a metre down through the strike.");
+        }
+        rig.Root.Free();
     }
 
     /// <summary>

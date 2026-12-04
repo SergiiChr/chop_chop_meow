@@ -55,23 +55,27 @@ internal sealed class FirstPersonMelee {
         (1, FistRest)
     ];
 
-    // The same two grips lift together. The head stays ahead of the eye as it climbs and bites down.
+    // Draw the hands in, raise the head above the aim, then rotate it down past the guard with the edge leading.
     private static readonly (float At, Frame Grip)[] ChopKeys = [
         (0, AxeGuard),
-        (.27f, Holding(-.14f, -.20f, .31f, .12f, .64f, .76f, Vector3.Down)),
-        (.39f, Holding(-.115f, -.18f, .365f, .09f, .41f, .9f, Vector3.Down)),
-        (.50f, Holding(-.11f, -.245f, .44f, .13f, -.16f, .98f, Vector3.Down)),
-        (.64f, Holding(-.13f, -.285f, .405f, .18f, -.24f, .95f, Vector3.Down)),
+        (.19f, Holding(-.16f, -.22f, .27f, .18f, .68f, .71f, Vector3.Down)),
+        (.33f, Holding(-.12f, -.172f, .31f, .13f, .82f, .55f, Vector3.Down)),
+        (.40f, Holding(-.115f, -.13f, .33f, .09f, .73f, .68f, Vector3.Down)),
+        (.50f, Holding(-.11f, -.19f, .40f, .09f, -.20f, .98f, Vector3.Down)),
+        (.64f, Holding(-.13f, -.195f, .40f, .15f, -.32f, .94f, Vector3.Down)),
         (1, AxeRest)
     ];
 
-    // Take the blade left, drive it across the middle, then bring it back in low from the right.
+    // Open the sweep out to the left, meet the aim with the edge, and let the blade run right before lowering it.
+    // The cutting edge points along the turn, from forward-right at the wind-up to back-right at the finish.
     private static readonly (float At, Frame Grip)[] SweepKeys = [
         (0, AxeGuard),
-        (ActorAnimation.AxeSweepWindup, Holding(-.075f, -.235f, .36f, .75f, .12f, .66f, Vector3.Right)),
-        (.50f, Holding(-.105f, -.253f, .43f, .10f, .02f, .995f, Vector3.Right)),
-        (ActorAnimation.AxeSweepThrough, Holding(-.14f, -.255f, .37f, -.61f, -.08f, .78f, Vector3.Right)),
-        (.77f, Holding(-.165f, -.305f, .33f, -.41f, .12f, .90f, Vector3.Right)),
+        (.19f, Holding(-.10f, -.254f, .365f, .62f, .23f, .75f, new(-.75f, 0, .62f))),
+        (ActorAnimation.AxeSweepWindup, Holding(-.036f, -.232f, .43f, .926f, .08f, .37f, new(-.37f, 0, .926f))),
+        (.43f, Holding(-.05f, -.225f, .45f, .68f, .03f, .732f, new(-.732f, 0, .68f))),
+        (.50f, Holding(-.106f, -.226f, .456f, .25f, -.02f, .968f, new(-.968f, 0, .25f))),
+        (ActorAnimation.AxeSweepThrough, Holding(-.128f, -.265f, .432f, -.72f, -.05f, .69f, new(-.69f, 0, -.72f))),
+        (.76f, Holding(-.165f, -.295f, .353f, -.45f, .10f, .887f, new(-.887f, 0, -.45f))),
         (1, AxeRest)
     ];
 

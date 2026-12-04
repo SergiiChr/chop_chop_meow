@@ -403,9 +403,6 @@ public static class AnimationChecks {
             Require(Math.Abs(start.SwingL - end.SwingL) < 2,
                 $"{action} should end with its left swing where it started");
         }
-        var windup = ActorAnimation.PoseAt(ActorAction.AxeSwing, .38f, false);
-        var strike = ActorAnimation.PoseAt(ActorAction.AxeSwing, .52f, false);
-        Require(windup.RaiseR > 150 && strike.RaiseR < 100, "an axe swung in the air should rise overhead and come down");
         var back = ActorAnimation.PoseAt(ActorAction.Chop, .38f, false);
         var cut = ActorAnimation.PoseAt(ActorAction.Chop, .52f, false);
         Require(back.Twist > 30 && cut.Twist < 0 && back.RaiseR < 100, "felling should wind the axe round to the side and swing it across, not overhead");

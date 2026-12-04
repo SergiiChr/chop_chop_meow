@@ -54,14 +54,7 @@ public partial class Game {
             bool sweepFirst = HostedMe.SweepNext;
             foreach (bool sweep in new[] { sweepFirst, !sweepFirst }) {
                 await KeyStroke(Key.Space);
-                var action = sweep ? ActorAction.SteelAxeSweep : ActorAction.SteelAxeSwing;
-                foreach (float time in new[] { .14f, .23f, .4f, .55f }) {
-                    await AtMeleeBeat(action, time);
-                    RequireMeleeInView(camera, blade, blade.ToGlobal(ActorRig.AxeHeadPoint), $"The axe during {action} at {time:0.00}s");
-                    var grip = blade.ToLocal(EyeFist(support));
-                    Require(new Vector2(grip.X, grip.Z).Length() < .025f && grip.Y is > -.19f and < -.06f,
-                        $"The supporting palm must stay on the axe handle during {action}, but was at {grip}.");
-                }
+                await WatchEyeAxeStrike(camera, blade, support, sweep ? ActorAction.SteelAxeSweep : ActorAction.SteelAxeSwing);
                 await Until(() => !Swings.IsSwing(view.PlayerAnimation), "the axe recovering to guard", 2);
             }
             await ToggleFirstPersonPreviewInPauseMenu();

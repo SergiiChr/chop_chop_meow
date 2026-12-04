@@ -214,7 +214,8 @@ public static class ActorAnimation {
     private static readonly Pose Crouch = new(Lean: 38, Head: 18, Hips: .49f);
 
     // Each action's key poses are made once: every worker and player is posed every frame, and a list made per call is garbage.
-    // An axe swung in the air goes up overhead and comes straight down in front.
+    // The free chop rises to the top of its stroke, with no dip behind the shoulders before the descent.
+    private const float AxeSwingLift = .30f, AxeSwingCrest = .395f, AxeSwingApproach = .46f;
     private static readonly Pose AxeSwingReady = Stance with { Lean = 6, RaiseL = 50, OutL = -24, ElbowL = 35, RaiseR = 55, OutR = -16, ElbowR = 25 };
     private static readonly (float At, Pose Pose)[] AxeSwingKeys = {
         (0, AxeSwingReady),
@@ -222,6 +223,20 @@ public static class ActorAnimation {
         (AxeSwingStrike, AxeSwingReady with { Lean = 18, Twist = -12, RaiseL = 80, OutL = -26, ElbowL = 14, RaiseR = 86, OutR = -12, ElbowR = 4 }),
         (.66f, AxeSwingReady with { Lean = 20, Twist = -14, RaiseL = 76, OutL = -26, ElbowL = 14, RaiseR = 80, OutR = -12, ElbowR = 6 }),
     };
+    private static readonly Pose AxeSwingRaised = Keys(AxeSwingCrest, AxeSwingKeys, AxeSwingStop);
+
+    /// <summary>Lifts to the crest and accelerates into the part of the stroke that can hit.</summary>
+    private static Pose AxeSwingPose(float phase) {
+        if (phase < AxeSwingLift) return Pose.Lerp(AxeSwingReady, AxeSwingRaised, Mathf.SmoothStep(0, AxeSwingLift, phase));
+        if (phase < AxeSwingApproach) {
+            // Enter the strike curve at its own speed, with no pause or change to the pose at contact.
+            float t = (phase - AxeSwingLift) / (AxeSwingApproach - AxeSwingLift);
+            float speed = (AxeSwingApproach - AxeSwingLift) / (AxeSwingApproach - AxeSwingCrest);
+            phase = Mathf.Lerp(AxeSwingCrest, AxeSwingApproach, t * t * (3 - speed + (speed - 2) * t));
+        }
+        return Keys(phase, AxeSwingKeys, AxeSwingStop);
+    }
+
     // Felling: the axe is wound round to the left at shoulder height, then swung across, almost level, into the trunk's flank.
     // The shoulders turn through the stroke and the grip turns the blade to cut sideways.
     private static readonly Pose ChopReady = TwoHanded(Stance with { Lean = 6, Twist = 14, RaiseR = 42, OutR = -30, ElbowR = 40, Grip = 35 });
@@ -618,7 +633,7 @@ public static class ActorAnimation {
             case ActorAction.NetSwing:
                 return Flow(p, NetKeys);
             case ActorAction.AxeSwing or ActorAction.SteelAxeSwing:
-                return Keys(p, AxeSwingKeys, AxeSwingStop);
+                return AxeSwingPose(p);
             case ActorAction.Rake:
                 return RakeStroke.PoseAt(p, aim?.Mark);
             case ActorAction.Gather:
