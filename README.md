@@ -1556,6 +1556,8 @@ Cabin windows glow but do not deter wolves; a campfire whose light reaches a cab
 
 A torch burns just as long as a log, once.
 With a torch selected, the first right-click on open ground strikes flint and steel for 2 seconds to light it.
+Each strike throws sparks from the torch head, even while walking bent over in a cave.
+Sprinting stops the strikes and leaves the torch unlit. Slow down and try again to light it.
 The lit torch shows in the left hand but stays in the backpack, and burning out uses it up; moving it out of the backpack, such as into a chest, puts it out, and it goes as a fresh torch.
 After that each right-click on open ground swings it, which briefly widens its light by a fifth.
 

@@ -12,6 +12,14 @@ internal static class CavePoses {
     /// <summary>Metres over the floor that a hand holds a lantern in a crawl: the lantern hangs below it, clear of the floor.</summary>
     private const float LanternHand = .5f, LanternAhead = .82f;
 
+    /// <summary>Whether a foot reaches the floor between two points in the bent walk, forward or backward.</summary>
+    internal static bool BentFootLanded(float from, float to) {
+        const float step = WalkStride / 2;
+        if (to >= from) return Mathf.FloorToInt(from / step) != Mathf.FloorToInt(to / step);
+        const float backwardLanding = Stance * WalkStride;
+        return Mathf.CeilToInt((from - backwardLanding) / step) != Mathf.CeilToInt((to - backwardLanding) / step);
+    }
+
     /// <summary>
     /// The pose of a figure bent over or on hands and knees, by the ground it has covered.
     /// On hands and knees its left hand holds a <paramref name="torch"/> under its face, or a <paramref name="lantern"/>

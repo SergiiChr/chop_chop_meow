@@ -927,13 +927,14 @@ public sealed partial class World {
     public float Speed(string? tool) => tool == null ? 1 : Data.Items[tool].Speed;
     /// <summary>How many times faster than a recipe's own seconds work goes: a bench's speed, or 1 elsewhere and by hand, times the tool's.</summary>
     public float WorkRate(ThingKind? station, string? tool) => (station == ThingKind.Bench ? Data.BenchSpeed : 1) * Speed(tool);
-    /// <summary>Tiles a second the acting player moves where they stand: walking or sprinting, and faster on gravel.</summary>
     public bool CanSprint => Barrel.In(S.Backpack) == null && !Caves.Low;
-    internal float NeedsDrain => Sleep.SleepingAt == 0 && S.Actor.Sprinting && CanSprint ? Data.SprintDrain : 1;
+    private bool Sprinting => S.Actor.Sprinting && CanSprint;
+    internal float NeedsDrain => Sleep.SleepingAt == 0 && Sprinting ? Data.SprintDrain : 1;
+    /// <summary>Tiles a second the acting player moves where they stand: walking or sprinting, and faster on gravel.</summary>
     public float PlayerSpeed {
         get {
             if (Caves.Low) return Caves.LowSpeed;
-            bool sprint = S.Actor.Sprinting && CanSprint;
+            bool sprint = Sprinting;
             float speed = Barrel.FilledIn(S.Backpack) is string barrel ? Data.WalkSpeed * Barrel.Speed(Vessels.LitersIn(S.Backpack.Object(barrel))) : Data.MoveSpeed(sprint);
             return speed * (sprint ? FoodEffects.SprintMultiplier : 1) * GravelPaths.SpeedAt(Player);
         }
@@ -1478,13 +1479,20 @@ public sealed partial class World {
     /// A torch put out before, by wild swinging, lights again with the burn time it had left.
     /// </summary>
     public void UseTorch(Vector2 aim) {
-        if (S.Sheltered != 0 || S.TorchKindling > 0 || Busy() || Forwarded(Verb.Torch, at: aim)) return;
+        if (S.Sheltered != 0 || Busy()) return;
+        if ((!S.TorchLit && Sprinting) || Forwarded(Verb.Torch, at: aim)) return;
+        if (S.TorchKindling > 0) return;
         if (S.TorchLit) { SwingTorch(aim); return; }
         if (S.Backpack[TorchItem] == 0) { Say("No torch in your backpack."); return; }
         if (S.Torch <= 0) S.Torch = Data.CampfireSeconds;
         S.Actor.TorchStowed = false;
-        S.TorchKindling = KindleSeconds; PlayerActed?.Invoke(ActorAction.Kindle, Player);
+        S.TorchKindling = KindleSeconds;
     }
+    /// <summary>Stops lighting the torch even if the sprint ends before its next movement report.</summary>
+    internal void CancelTorchKindling() {
+        if (!Forwarded(Verb.CancelTorchKindling)) S.TorchKindling = 0;
+    }
+
     /// <summary>Puts the burning torch back into the backpack with its remaining burn time.</summary>
     public void StowTorch() {
         if (!S.TorchLit || Busy()) return;
@@ -2963,6 +2971,7 @@ public sealed partial class World {
             }
         }
         TorchFlare = Math.Max(0, TorchFlare - dt);
+        if (S.TorchKindling > 0 && Sprinting) S.TorchKindling = 0;
         if (S.TorchKindling > 0 && (S.TorchKindling -= dt) <= 0) {
             S.TorchKindling = 0;
             if (!Downed && S.Torch > 0) { S.TorchLit = true; Play("start_fire", Player); Say($"Torch lit: {S.Torch / Data.DaySeconds * 24:0.#} hours of light left."); }

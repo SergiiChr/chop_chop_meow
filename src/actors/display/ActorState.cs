@@ -37,6 +37,7 @@ public sealed class ActorState {
     public float FromTime;
     public bool FromMoving;
     private float eatingWeight = 1, fromEatingWeight = 1;
+    private float? lastPlayedTime;
     public float Blend = 1;
     /// <summary>Where a blow lands its tool's working end, a point in the world, or null when the action strikes nothing.</summary>
     public Vector3? Mark;
@@ -47,9 +48,12 @@ public sealed class ActorState {
     /// which its pose keeps through the blend.
     /// </summary>
     private ActorAnimation.BlowAim aim = new(), fromAim = new();
-    /// <summary>Moves and poses the actor for a frame; it faces where it moves, or <paramref name="facingTarget"/> while standing or <paramref name="backing"/> away from it.</summary>
+    /// <summary>
+    /// Moves and poses the actor for a frame. It faces where it moves, or <paramref name="facingTarget"/> while
+    /// standing or backing away from it. A one-off action with a <paramref name="playedTime"/> follows that clock.
+    /// </summary>
     public void Update(Vector2 position, ActorAction action, Vector2 facingTarget, float dt, bool backing = false,
-        Vector2? swingAim = null, bool eating = true) {
+        Vector2? swingAim = null, bool eating = true, float? playedTime = null) {
         float moved = position.DistanceTo(Position);
         bool moving = moved > .001f;
         float yaw = ActorAnimation.Yaw(moving && !backing ? position - Position : facingTarget - position, Yaw);
@@ -65,11 +69,18 @@ public sealed class ActorState {
             fromEatingWeight = eatingWeight; eatingWeight = wantsEating;
             (aim, fromAim) = (fromAim, aim);
             aim.Mark = fromAim.Mark;
-            Action = action; Time = 0; PreviousTime = -1;
+            Action = action; Time = playedTime ?? 0; PreviousTime = -1;
         } else {
-            PreviousTime = Time; Time += ActorAnimation.Advance(action, dt, moved);
+            PreviousTime = Time;
+            if (playedTime is not float now) Time += ActorAnimation.Advance(action, dt, moved);
+            else if (now < lastPlayedTime) { Time = now; PreviousTime = -1; } else {
+                // Play ahead by at most one frame, without rewinding when the frame rate changes.
+                float next = Math.Max(Time, Math.Clamp(Time + dt, now, now + dt));
+                Time = Math.Min(next, MathF.BitDecrement(ActorAnimation.Duration(action)));
+            }
             eatingWeight = Mathf.MoveToward(eatingWeight, wantsEating, dt / ActorAnimation.BlendSeconds);
         }
+        lastPlayedTime = playedTime;
         FromTime += ActorAnimation.Advance(From, dt, moved);
         Blend = Math.Min(1, Blend + dt / ActorAnimation.BlendSeconds);
         Moving = moving;
