@@ -325,7 +325,6 @@ Rendering and sound:
 | `src/props/display/LocalClock.cs` | A count the server keeps, run on by the window between updates for a motion that follows it |
 | `src/actors/combat/display/CombatReactions.cs`, `src/actors/combat/display/HumanCorpseProp.cs` | Keyed hit recoil and the fall from the last visible living pose |
 | `src/actors/combat/display/LocalCombatWindup.cs` | The attacker’s provisional pose while the server confirms the swing |
-| `src/actors/combat/display/FirstPersonMelee.cs` | The local hands and axe as seen from the eye during combat |
 | `src/world/display/WorldScene.cs` | Ground dressing, particles and the animation review |
 | `src/world/environments/terrain/display/TerrainView.cs` | Mountain and valley terrain through the Terrain3D plugin |
 | `src/world/environments/terrain/display/BedMap.cs` | The baked map of where the drawn water lies, which the terrain draws its beds by |
@@ -538,11 +537,8 @@ The first-person preview switches the same camera to a perspective at eye level.
 `FirstPersonCamera` turns the camera from mouse motion and rotates walking directions to match.
 `WorldView` casts the same picking rays from the eye, and shows the sky, distant terrain and live objects without fog.
 The first-person camera hides the local player's head so its view from the eyes can show the body, hands and tools.
-Above ground the local fists and axe use poses framed from the eye during wind-up, the blow and recovery.
-The axe chop rises above the aim and comes down past it, and the sweep opens left and follows through right with
-the cutting edge leading.
-The world rig keeps its pose and shadow, and the eye view does not change the aim, contact or damage.
-Other tools and cave actions still use the hands of the world rig.
+Both cameras see the same animated body, including the hands, weapons and local wind-up.
+Aim and movement still follow each camera's controls.
 `FirstPersonSky` is created when the preview first opens and draws a sun or moon following the world light's arc.
 Overhead view uses its own ambient sky resource and a solid background.
 Cabins, downed players and underground pipe work keep the overhead view.

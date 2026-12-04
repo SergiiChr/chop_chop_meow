@@ -1516,8 +1516,8 @@ Hold Shift to move and aim normally. The ring goes away until you release Shift 
 If you lose sight of the target, click them again to re-enter targeted mode.
 
 Without a target, Space aims along the held movement keys or, from a stand, the last direction you walked overhead.
-In first person it aims where you look. Above ground, the hands and axe stay in view through the wind-up, strike and
-recovery. With no weapon selected, Space swings the best axe in the backpack, or a bare fist if you have no axe.
+In first person it aims where you look. Both views show the same animation from different angles.
+With no weapon selected, Space swings the best axe in the backpack, or a bare fist if you have no axe.
 Under a low cave ceiling you stay bent over as you swing.
 A tool can hit a den wolf when its working end crosses the wolf on this lower arc.
 You can move during the swing, and near a hunting wolf the movement keys reverse you immediately.

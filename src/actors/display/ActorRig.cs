@@ -41,8 +41,6 @@ public sealed class ActorRig {
     private Node3D? campfireInstrumentShown;
     private Node3D shovel = null!, rake = null!;
     private readonly List<(Skeleton3D Skeleton, Node3D Joint)> limbs = new();
-    private List<(GeometryInstance3D Mesh, GeometryInstance3D.ShadowCastingSetting Mode)>? leftEyeMeshes, rightEyeMeshes;
-    private bool leftEyeHidden, rightEyeHidden;
     // The leg skins, whose third bone turns the foot at the ankle.
     private readonly Skeleton3D footL, footR;
     /// <summary>The torch flame and its light, animated by the view while the torch burns.</summary>
@@ -784,27 +782,6 @@ public sealed class ActorRig {
 
     /// <summary>The last body pose drawn, including work, carried items and flinches.</summary>
     internal Pose ShownPose { get; private set; }
-
-    /// <summary>The arms posed in the world still cast shadows when the local eye sees the separately framed arms.</summary>
-    internal void WorldArmsInEye(bool leftHidden, bool rightHidden) {
-        Set(shoulderL, leftHidden, ref leftEyeHidden, ref leftEyeMeshes);
-        Set(shoulderR, rightHidden, ref rightEyeHidden, ref rightEyeMeshes);
-
-        static void Set(Node root, bool hide, ref bool hidden,
-            ref List<(GeometryInstance3D Mesh, GeometryInstance3D.ShadowCastingSetting Mode)>? meshes) {
-            if (hide == hidden) return;
-            hidden = hide;
-            if (meshes == null) { meshes = new(); Find(root, meshes); }
-            foreach (var (mesh, mode) in meshes)
-                mesh.CastShadow = hide ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : mode;
-        }
-
-        static void Find(Node node, List<(GeometryInstance3D, GeometryInstance3D.ShadowCastingSetting)> meshes) {
-            if (node is GeometryInstance3D mesh && mesh.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off)
-                meshes.Add((mesh, mesh.CastShadow));
-            for (int i = 0; i < node.GetChildCount(); i++) Find(node.GetChild(i), meshes);
-        }
-    }
 
     public void Show(Pose pose, string? tool, bool carrying, bool onRock = false, bool lit = false) {
         ShownPose = pose;

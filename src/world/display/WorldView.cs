@@ -79,7 +79,6 @@ public partial class WorldView : Node3D {
     }
 
     private readonly FirstPersonCamera firstPerson = new();
-    private FirstPersonMelee firstPersonMelee = null!;
     public bool FirstPersonPreview, MouseLook;
     /// <summary>Cabin scenes, downed players and pipe work under the ground keep the overhead camera.</summary>
     public bool FirstPerson => FirstPersonPreview && !Warming && Layer == Layer.Surface && !World.Downed && World.Sheltered == 0;
@@ -365,7 +364,6 @@ public partial class WorldView : Node3D {
         for (int i = 0; i < World.Carts; i++) idleCarts.Push(NewCart());
         playerShirt = Shirts[0];
         playerRig = MakePlayerRig(playerShirt, true);
-        firstPersonMelee = new FirstPersonMelee(camera, playerShirt);
         playerRing = Torus(scene, .9f, 1, Vector3.Zero, Flat(new Color(.95f, .88f, .57f, .6f)));
         playerRing.Scale = new Vector3(.42f, 1, .42f);
         playerRing.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
@@ -437,7 +435,7 @@ public partial class WorldView : Node3D {
         bool swinging = Swings.IsSwing(player.Action);
         if (Paused || World.Occupied || World.Sheltered != 0 || World.Me.SurfaceCrossing.Crossing != null ||
             swinging && player.Time < ActorAnimation.Contact(player.Action)) return;
-        localWindup.Request(World, order, command, fromReady: !swinging);
+        localWindup.Request(World, order, command);
     }
 
     internal void ConfirmWindup(int order, ActorAction action, Vector2 aim) => localWindup.Confirm(order, action, aim);
@@ -1004,7 +1002,6 @@ public partial class WorldView : Node3D {
         ShowCaves(dt);
         SyncThings(dt);
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
-        ShowFirstPersonMelee();
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
         SyncInsideDoorPOV();
         playerRig.Lanterns?.FollowHand(playerRig, player);
@@ -1097,8 +1094,6 @@ public partial class WorldView : Node3D {
         if (ShirtOf(World.Me) != playerShirt) {
             playerShirt = ShirtOf(World.Me); playerRig.Root.QueueFree();
             playerRig = MakePlayerRig(playerShirt, true);
-            firstPersonMelee.Root.QueueFree();
-            firstPersonMelee = new FirstPersonMelee(camera, playerShirt);
         }
         bool moving = World.Me.SurfaceCrossing.LandingMovement ?? (World.Player.DistanceSquaredTo(player.Position) > .000001f);
         ActorAction action = ActorAnimation.PlayerAction(GatheringTarget?.Kind, Gathering, moving, World.S.Backpack, World.Me.Sprinting, World.CraftRate > 0, Fitting(GatheringTarget));
@@ -1424,9 +1419,8 @@ public partial class WorldView : Node3D {
         float? windupYaw = null;
         if (state == player) {
             localWindup.RememberYaw(null);
-            // The underground first-person camera takes its eye position from the rig.
-            if (!sleeping && downed == 0 && door == null && gait.Crawl < .5f && Swings.IsSwing(state.Action) &&
-                (!FirstPerson || !who.CaveFloor.HasValue)) windupYaw = localWindup.Heading(state.Yaw);
+            if (!sleeping && downed == 0 && door == null && gait.Crawl < .5f && Swings.IsSwing(state.Action))
+                windupYaw = localWindup.Heading(state.Yaw);
         }
         if (!sleeping) {
             var standing = downed > 0 ? state.Pose : StandingPose(rig, state, walking ? World : null, dt,
@@ -1449,7 +1443,7 @@ public partial class WorldView : Node3D {
                     && pull.PullL <= 0 && pull.PullR <= 0 && door == null;
                 pose = combatReactions.At(CombatantKind.Player, who.Id, Elapsed).Apply(pose, state.Yaw, freeHands);
                 var windup = state == player && door == null && !barrel && vessel == null && gait.Crawl < .5f && !state.Surface.Crossing
-                    ? localWindup.Shown(FirstPerson, who.CaveFloor.HasValue, gait.Low) : default;
+                    ? localWindup.Shown(gait.Low) : default;
                 ShowStanding(rig, state, pose, gait.Crawl > .5f ? null : tool, torch, door, dt, barrel, vessel,
                     leftHeld: holdLantern || pull.PullL > 0, rightHeld: pull.PullR > 0, gait: gait.Low ? gait : null, windup: windup);
                 if (windup.Active && !ReviewPlayerHidden) localWindup.RememberYaw(rig.Root.Rotation.Y);
@@ -1466,19 +1460,6 @@ public partial class WorldView : Node3D {
         if (action != ActorAction.Craft) return false;
         string? recipe = who.Making != "" ? who.Making : who.Crafting.Count > 0 ? who.Crafting[0].Recipe : null;
         return recipe != null && World.Data.Recipes.TryGetValue(recipe, out var handCraft) && handCraft.Tool != "";
-    }
-
-    private void ShowFirstPersonMelee() {
-        // A narrow passage needs its real wall and floor clearances, not the open-valley grips.
-        if (SurfaceFirstPerson && !belowShown && !playerGait.Low && !World.Occupied && !player.Surface.Crossing && playerRig.Root.Visible) {
-            var windup = localWindup.Shown(firstPerson: true, underground: false, low: false);
-            if (FirstPersonMelee.Supports(player, playerRig, windup)) {
-                firstPersonMelee.Show(player, playerRig, windup, FirstPersonForward, combatReactions.At(CombatantKind.Player, World.Me.Id, Elapsed),
-                    leftFree: !playerRig.TorchShown && Lanterns.InHand(World.Me) == null, axeSelected: SelectedTool == "steel_axe");
-                return;
-            }
-        }
-        firstPersonMelee.Hide(playerRig);
     }
 
     private static void Pose(ActorRig rig, ActorState state, string? tool, bool torch = false, DoorShown? door = null,
