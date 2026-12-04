@@ -148,7 +148,7 @@ public static class WolfChecks {
     private static void CheckWolfLeapPinsAndKillsAPlayerOnHalfHealth(GameData data) {
         var maul = NightWorld(data);
         SetNeeds(maul, health: 49);
-        foreach (var (item, count) in new[] { ("berries", 3), ("burnt_steak", 2), ("raw_meat", 1), ("steel_axe", 1), ("wood", 4) })
+        foreach (var (item, count) in new[] { ("berries", 3), ("burnt_steak", 2), ("raw_meat", 1), ("canned_jam", 1), ("canned_meat_stew", 2), ("steel_axe", 1), ("wood", 4) })
             Give(maul, item, count);
         GiveWater(maul, count: 2);
         var leaper = new Wolf { Pos = maul.Player + new Vector2(3, 0) };
@@ -182,6 +182,7 @@ public static class WolfChecks {
         Require(box.Inventory["berries"] == 0, "a wolf kill should leave no berries in the recovery box");
         Require(box.Inventory["burnt_steak"] == 0, "a wolf kill should leave no steak in the recovery box");
         Require(box.Inventory["raw_meat"] == 0, "a wolf kill should leave no raw meat in the recovery box");
+        Require(box.Inventory["canned_jam"] == 1 && box.Inventory["canned_meat_stew"] == 2, "a wolf kill should keep canned food in the recovery box");
         Require(Vessels.Count(box.Inventory, Water.Empty, Water.Liquid, 3) == 2, "a wolf kill should keep water in the recovery box");
         Require(box.Inventory["steel_axe"] == 1, "a wolf kill should keep tools in the recovery box");
         Require(box.Inventory["wood"] == 4, "a wolf kill should keep wood in the recovery box");

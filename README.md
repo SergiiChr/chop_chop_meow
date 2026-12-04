@@ -1728,7 +1728,7 @@ A player left inside goes on seeing the other one dragged out for a moment befor
 At half health or less, away from fire and shelter, a nearby wolf takes a running leap at your throat.
 A sharp turn across the leap during a Shift sprint can dodge it too.
 If it catches you, the wolf pins you, the pack rushes in to feed and you die within seconds.
-Wolves that kill you by a pin or a bite eat your food, but leave empty jam bottles in the recovery box. After a pin the pack keeps feeding until you respawn.
+Wolves that kill you by a pin or a bite eat your food, but leave canned food and empty jam bottles in the recovery box. After a pin the pack keeps feeding until you respawn.
 
 A slain wolf falls over and leaves a carcass that lasts until it is butchered: hold right mouse on it for 4 raw meat.
 

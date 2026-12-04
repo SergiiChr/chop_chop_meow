@@ -16,8 +16,10 @@ public sealed class ItemDef {
     public float Speed { get; set; } = 1;
     /// <summary>The tool's material grade: 0 for wood and stone, 1 for iron, 2 for steel.</summary>
     public int Tier { get; set; }
-    /// <summary>Wolves eat it and compost takes it, cooked or not; only items that restore hunger or thirst can be eaten.</summary>
+    /// <summary>Wolves eat it, unless it is canned, and compost takes it, cooked or not; only items that restore hunger or thirst can be eaten.</summary>
     public bool Food { get; set; }
+    /// <summary>Food sealed in a tin can, which wolves that kill the player leave in the recovery box.</summary>
+    public bool Canned { get; set; }
     /// <summary>How much hunger or thirst eating or drinking one restores.</summary>
     public float Hunger { get; set; }
     public float Thirst { get; set; }
@@ -490,6 +492,7 @@ public sealed partial class GameData {
     /// <summary>Eaten from the backpack or hotbar: food and drink, plus raw food, which only says it needs cooking.</summary>
     public bool IsConsumable(string item) => Items.TryGetValue(item, out var def) && def.FullOf == null && (def.Food || def.Thirst > 0);
     public bool IsFood(string item) => Items.TryGetValue(item, out var def) && def.Food;
+    public bool IsCanned(string item) => Items.TryGetValue(item, out var def) && def.Canned;
     /// <summary>What the player says of an item, as a tooltip line of its own after the name, or nothing.</summary>
     public string DescriptionLine(string item) => DescriptionOf(item) is { Length: > 0 } description ? "\n" + description : "";
     public string DescriptionOf(string item) => ItemDefinition(item)?.Description ?? "";
