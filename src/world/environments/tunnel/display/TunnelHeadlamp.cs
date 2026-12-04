@@ -19,16 +19,25 @@ internal sealed class TunnelHeadlamp {
             Name = "TunnelHeadlampBeam",
             Position = new Vector3(0, .22f, .21f),
             Basis = Basis.LookingAt(new Vector3(0, -.43f, 1), Vector3.Up),
-            SpotRange = 5.5f, SpotAngle = 39, SpotAttenuation = 1.6f,
-            LightColor = new Color("ffe4b9"), LightEnergy = 3.4f,
-            ShadowEnabled = true, ShadowBias = .01f, ShadowNormalBias = .02f,
-            LightVolumetricFogEnergy = 0, Visible = false,
+            SpotRange = 5.5f,
+            SpotAngle = 39,
+            SpotAttenuation = 1.6f,
+            LightColor = new Color("ffe4b9"),
+            LightEnergy = 3.4f,
+            ShadowEnabled = true,
+            ShadowBias = .01f,
+            ShadowNormalBias = .02f,
+            LightVolumetricFogEnergy = 0,
+            Visible = false,
         };
         spill = new OmniLight3D {
             Position = new Vector3(0, .20f, .34f),
-            OmniRange = 1.8f, OmniAttenuation = 1.45f,
-            LightColor = beam.LightColor, LightEnergy = .72f,
-            LightVolumetricFogEnergy = 0, Visible = false,
+            OmniRange = 1.8f,
+            OmniAttenuation = 1.45f,
+            LightColor = beam.LightColor,
+            LightEnergy = .72f,
+            LightVolumetricFogEnergy = 0,
+            Visible = false,
         };
         head.AddChild(beam); head.AddChild(spill);
     }

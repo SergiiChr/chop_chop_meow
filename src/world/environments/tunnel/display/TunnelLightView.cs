@@ -13,8 +13,13 @@ internal sealed partial class TunnelLightView : Node3D {
     private readonly ShaderMaterial outsideValley = new() { Shader = Outside }, outsideBadlands = new() { Shader = Outside };
     private readonly MeshInstance3D[] valleyWindow = new MeshInstance3D[2], badlandsWindow = new MeshInstance3D[2];
     private readonly OmniLight3D playerFill = new() {
-        LightCullMask = PlayerLayer, OmniRange = 2.5f, OmniAttenuation = 1.25f, LightEnergy = .36f,
-        LightColor = new Color("d8ddef"), LightVolumetricFogEnergy = 0, Visible = false,
+        LightCullMask = PlayerLayer,
+        OmniRange = 2.5f,
+        OmniAttenuation = 1.25f,
+        LightEnergy = .36f,
+        LightColor = new Color("d8ddef"),
+        LightVolumetricFogEnergy = 0,
+        Visible = false,
     };
 
     public override void _Ready() {
@@ -56,7 +61,9 @@ internal sealed partial class TunnelLightView : Node3D {
     private MeshInstance3D Window(float along, bool wide, ShaderMaterial material) {
         var node = new MeshInstance3D {
             Mesh = TunnelShape.Daylight(along, wide),
-            MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false,
+            MaterialOverride = material,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false,
         };
         AddChild(node);
         return node;

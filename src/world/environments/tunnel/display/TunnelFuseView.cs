@@ -25,8 +25,11 @@ internal sealed partial class TunnelFuseView : Node3D {
         ember = new Node3D { Name = "TunnelFuseEmber", Visible = false };
         AddChild(ember);
         var glow = new StandardMaterial3D {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color("fff2a1"),
-            EmissionEnabled = true, Emission = new Color("ff9a32"), EmissionEnergyMultiplier = 5
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            AlbedoColor = new Color("fff2a1"),
+            EmissionEnabled = true,
+            Emission = new Color("ff9a32"),
+            EmissionEnergyMultiplier = 5
         };
         ModelKit.Sphere(ember, .064f, Vector3.Zero, glow, new Vector3(1, 1.25f, 1), 8);
         ember.AddChild(new OmniLight3D { LightColor = new Color("ffa351"), LightEnergy = 1.4f, OmniRange = 1.7f });
