@@ -101,6 +101,7 @@ public sealed partial class World {
     /// <summary>The inventory, as <see cref="Locate"/> numbers it, that a command takes its units from; null for a command that takes none.</summary>
     private static int? HeldSource(Command c, int held) => c.Verb switch {
         Verb.Transfer or Verb.TransferSlot => c.Target,
+        Verb.SupplyTunnelSpot when c.Item == Explosives.Item => 0,
         Verb.MoveInCrate => c.Other != 0 ? 0 : CrateCode - c.Target,
         Verb.LoadFuel or Verb.LoadInput or Verb.SupplyMine or Verb.SupplyPier or Verb.SupplyTunnel or Verb.SlotTool or Verb.RefillLantern => 0,
         Verb.MoveInBarrel when c.Other != 0 => 0,

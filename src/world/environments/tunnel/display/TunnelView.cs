@@ -79,7 +79,7 @@ internal sealed partial class TunnelView : Node3D {
         if (project.Stage == TunnelStage.Blasting || project.Stage == TunnelStage.RigExplosives && ends.Count > 0) {
             if (fuse == null) { fuse = new TunnelFuseView(project); AddChild(fuse); }
             if (!fuse.Visible) fuse.Visible = true;
-            fuse.ShowBurn(project, ends.Count > 0 ? ends[0] : null, world.Time);
+            fuse.ShowBurn(world, ends.Count > 0 ? ends[0] : null, covered);
         } else if (fuse is { Visible: true }) fuse.Visible = false;
 
         float open = project.OpenLength;

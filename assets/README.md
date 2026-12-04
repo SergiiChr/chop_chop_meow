@@ -67,9 +67,10 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/world/environments/tunnel/display/TunnelShape.cs` builds the fractured rock and the stone lining of the tunnel.
   Its finished mouths have wedge-shaped arch stones, staggered grey masonry, a mossy top course and sloping wing walls.
   The placement outline follows the cliff surface at the valley entrance.
-  `TunnelView` cuts away the near wall and roof in the overhead view. The valley and Badlands terrain share
-  `assets/environment/tunnel/cutaway.gdshaderinc` so the opening stops at the advancing rock face.
-  `TunnelMarkerProp` draws the survey board, explosive spots and the one fuse at the valley entrance.
+  Inside, the overhead camera cuts away the near wall and roof around the player. Entrance daylight and headlamps
+  illuminate the exposed rock. `TunnelRubbleShape` fills the blocked length with broken stone.
+  `TunnelMarkerProp` draws the survey board and charge recesses. `TunnelFuseView` draws the cord, charred section
+  and moving ember from the wooden block outside to the last wall charge.
 - `assets/environment/cave/sunshaft.gdshader` softens the beams through the gaps in the far cave deposit.
   `exit_daylight.gdshader` shows the bright steppe through the outline of the cleared arch.
 - `src/world/environments/caves/display/CaveFindModels.cs` — the pile and its crumpled page, the diary, the half burned page, and the lost

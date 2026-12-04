@@ -268,9 +268,12 @@ UI and input:
 | `src/world/environments/caves/CaveBlockage.cs`, `src/world/environments/caves/display/CaveBlockageProp.cs` | The far exit's stone deposit and its falling rocks |
 | `src/world/environments/caves/model/CaveDaylight.cs`, `src/world/environments/caves/display/CaveMouthLight.cs`, `src/world/environments/caves/display/CaveSunshaft.cs` | Sunlight entering the valley and Badlands cave mouths and the light it scatters inside |
 | `src/world/environments/tunnel/TunnelProject.cs`, `src/world/environments/tunnel/model/TunnelStage.cs` | Progress at the single surveyed site, individual charge spots, the wall-mounted charges, common fuse, supplies and completion |
+| `src/world/environments/tunnel/display/TunnelFuseView.cs` | Burning cord and ember from its free end to each charge, driven by the fuse timer and the blast sequence |
+| `src/world/environments/tunnel/display/TunnelLightView.cs`, `src/world/environments/tunnel/display/TunnelHeadlamp.cs` | Daylight at the mouths, character visibility and working headlamps |
+| `src/world/environments/tunnel/display/TunnelRubbleShape.cs` | The packed rubble and the exposed face at the end of the cleared floor |
 | `src/world/environments/tunnel/display/TunnelGps.cs`, `src/world/environments/tunnel/display/TunnelPanel.cs`, `src/world/environments/tunnel/display/TunnelSpotPanel.cs` | Direction to the valley marker and controls for each stage |
-| `src/world/environments/tunnel/model/TunnelTerrain.cs`, `src/world/environments/tunnel/TunnelProject.Geometry.cs` | The straight floor, limits of the excavation and work spots between the valley cliff and the Badlands cave mouth |
-| `src/world/environments/tunnel/display/TunnelShape.cs`, `src/world/environments/tunnel/display/TunnelView.cs`, `src/world/environments/tunnel/display/TunnelMarkerProp.cs` | The rock, rubble, grey masonry and cutaway, together with the survey board, explosive spots and one fuse |
+| `src/world/environments/tunnel/model/TunnelTerrain.cs`, `src/world/environments/tunnel/TunnelProject.Geometry.cs` | The straight floor, limits of the excavation and work spots between the valley cliff and the tunnel’s Badlands entrance |
+| `src/world/environments/tunnel/display/TunnelShape.cs`, `src/world/environments/tunnel/display/TunnelView.cs`, `src/world/environments/tunnel/display/TunnelMarkerProp.cs` | The rock, grey masonry and cutaway, together with the survey board and explosive spots |
 | `src/world/environments/badlands/display/BadlandsView.cs`, `src/world/environments/badlands/display/BadlandsMesh.cs`, `src/world/environments/badlands/display/BadlandsPlants.cs`, `src/world/environments/badlands/display/BadlandsPortal.cs` | Chunked Badlands rock and ground, shared valley grasses and textured foliage, and the far cave arch |
 | `src/world/environments/caves/ValleyCaves.cs` | The caves' passages and places in valley coordinates, from the hand-drawn map: X1, the campfire room, the skeleton's end, the dead ends, the blocked exit and each den's crawl |
 | `src/world/environments/caves/model/CaveMap.cs`, `src/world/environments/caves/model/CaveTunnel.cs`, `src/world/environments/caves/model/CaveBend.cs`, `src/world/environments/caves/model/CaveSpot.cs` | A cave as passages of bends half a metre apart: where a player can stand and slide, the ceiling over them, routes between places, and the open space the rock is drawn round |
@@ -2021,9 +2024,12 @@ Each stage takes three worker-days of actual work at the face, with walking, del
 The work stands advance as the face moves. A player with a pickaxe can hold right mouse on the rock face to dig
 the utility tunnel alongside the crew. The player and workers advance the same excavation.
 The stage panel shows one hat per available crew place and identifies the assigned workers on hover.
-During placement the cliff carries the outline of the planned entrance. From overhead the cutaway follows the
-excavated length so the player can see the floor and the current rock face.
+During placement the cliff carries the outline of the planned entrance.
+The interior uses the cave's dark surroundings, entrance daylight and overhead cutaway around the player.
+Workers light the rock face with their headlamps when daylight is weak. The Badlands tunnel mouth and the natural cave
+mouth are ten metres apart and each leads back to its own passage.
 
+Each blast blocks a stretch of the widened passage. Shovelling reopens the floor from the valley end.
 Every hour of clearing produces one 64-stone stack at the workface.
 Clearing pauses while any of that stack is still waiting to be picked up.
 Workers carry it in loads of up to 12 stone to a chest, pile or placed crate that accepts it, even after reassignment.

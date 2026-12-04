@@ -1,14 +1,31 @@
+using Godot;
+
 namespace ChopChopMeow;
 
-/// <summary>The charge a player fits into a marked recess in the utility tunnel wall.</summary>
+/// <summary>The one-charge input slot in a marked recess in the utility tunnel wall.</summary>
 public partial class TunnelSpotPanel(PageTools tools, Thing spot) : ThingPage(tools, spot) {
+    public override bool OpensBackpack => true;
+
     protected override void Body() {
-        var supply = kit.Button("Supply one explosive charge", () => world.Tunnel.SupplySpot(thing));
-        supply.Name = "tunnel_supply_spot";
-        AddChild(supply);
-        live.Watch(() => (thing.Remaining, world.Backpack[Explosives.Item], world.Near(thing, 1.8f)), now => {
-            supply.Disabled = now.Remaining != 0 || now.Item2 < 1 || !now.Item3;
-            supply.Text = now.Remaining != 0 ? "Charge supplied" : now.Item3 ? "Supply one explosive charge" : "Walk closer to supply the charge";
+        AddLabel("Supply explosives.");
+        var row = Well(new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center });
+        var (cell, count) = ItemSlot.Create("input_explosive_charge");
+        cell.Icon = Icons.Of(Explosives.Item);
+        cell.Controls = new SlotInput(cursor) {
+            Takes = held => held.Stack is { Box: 0, Item: Explosives.Item } && CanSupply(),
+            Put = (_, _) => kit.Run(() => world.FromHeldStack(() => world.Tunnel.SupplySpot(thing)))
+        };
+        row.AddChild(cell);
+        live.Watch(() => (thing.Remaining, Near: world.Near(thing, 1.8f)), now => {
+            bool full = now.Remaining == 1;
+            count.Text = full ? "1/1" : "0/1";
+            cell.AddThemeColorOverride(ItemSlot.IconNormal, full ? Colors.White : Style.Ghost);
+            cell.TooltipText = full ? "Explosive charge lodged in the wall."
+                : now.Near ? "Put one explosive charge here from your backpack." : "Walk up to the explosive spot.";
         });
+        BagGrid(item => { if (item == Explosives.Item) world.Tunnel.SupplySpot(thing); },
+            $"{BagHint}\nShift or Ctrl: supply one charge", wanted: item => item == Explosives.Item && CanSupply());
     }
+
+    private bool CanSupply() => thing.Remaining == 0 && world.Tunnel.Stage == TunnelStage.RigExplosives && world.Near(thing, 1.8f);
 }

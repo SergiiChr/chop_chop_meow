@@ -1241,19 +1241,24 @@ Left-click the entrance outline on the cliff or the site on the ground to mark t
 Select the marked site to assign workers.
 Each hat shows one crew place. A filled hat names its worker when you hover over it.
 
-1. **Utility tunnel.** Up to two workers with pickaxes dig a straight passage to the existing Badlands cave exit.
+1. **Utility tunnel.** Up to two workers with pickaxes dig a straight passage to its own opening in the Badlands.
    A single worker needs three working days. To join the crew or dig on your own, carry a pickaxe and hold the right
    mouse button on the rock face. You can walk the excavated length as it grows. At breakthrough the passage
-   is wide enough for two people to pass.
-2. **Rig the explosives.** Walk through the utility tunnel and lodge one explosive charge in each marked recess in the wall.
-   The recesses are two metres apart. When every spot is supplied, a long fuse extends outside the valley entrance. Select it and light it.
-   The charges fire in order along the tunnel and leave the widened passage full of rubble.
-3. **Clear the rubble.** Up to five workers with shovels share three worker-days of digging. Each hour of shovel work
+   is wide enough for two people to pass. Outside, the natural cave has its own mouth ten metres along the bluff.
+2. **Rig the explosives.** The marked recesses along the wall are two metres apart. Select each one and put a charge
+   from your backpack into the **Supply explosives.** slot. Once they are all supplied, a long fuse extends outside
+   the valley entrance. Light it and you can watch the ember travel into the tunnel, leaving charred cord behind it.
+   Each charge that goes off fills its stretch with rubble.
+3. **Clear the rubble.** The rubble blocks passage from both ends. Up to five workers with shovels dig from the
+   valley end over three worker-days. You can walk up to the rubble as the cleared floor lengthens. Each hour of work
    produces 64 stone. Workers make several trips to carry it to settlement storage that accepts stone.
 4. **Supply the lining.** Deliver 400 stone bricks, 100 sand and 300 L of fresh water. Water can be poured from
    vessels or supplied by the site's plumbing.
 5. **Build the lining.** Up to five workers with steel hammers share three worker-days of masonry. The lining advances
    through the tunnel from the valley and finishes at the far portal. Both routes through the mountain remain open.
+
+Inside the tunnel, daylight fades with distance from an open entrance. A torch or lantern lights your way farther in.
+Workers switch on their headlamps when working in the dark. In overhead view the rock parts around your character.
 
 ## Gravel paths
 

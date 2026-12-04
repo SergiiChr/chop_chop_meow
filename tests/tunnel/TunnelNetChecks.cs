@@ -57,8 +57,8 @@ public partial class Game {
         Warp(guest, fuse.Pos - TunnelTerrain.Inward * .8f);
         Signal("tunnel-fuse");
         await Until(() => Hosted.Tunnel.Stage == TunnelStage.Blasting, "the guest lighting the tunnel fuse", 20);
-        Warp(guest, guestHome);
         await Signaled("tunnel-fuse-lit");
+        Warp(guest, guestHome);
         // The normal fuse duration is covered by the simulation check.
         fuse.Fuse = 1;
         await Until(() => Hosted.Tunnel.Stage == TunnelStage.ClearRubble, "all of the guest's charges going off", 40);
@@ -103,6 +103,9 @@ public partial class Game {
         await Click(Named("light_fuse")!);
         await Until(() => world.Tunnel.Stage == TunnelStage.Blasting && Explosives.IsLit(commonFuse),
             "the common fuse burning on the guest's screen", 10);
+        await Until(() => view.FindChild("TunnelFuseEmber", true, false) is Node3D { Visible: true } spark
+            && spark.IsVisibleInTree() && spark.GlobalPosition.DistanceTo(WorldView.To3(commonFuse.Pos)) > 1.2f,
+            "the burning tip moving away from the end of the world fuse", 8);
         Signal("tunnel-fuse-lit");
         await Until(() => world.Tunnel.Stage == TunnelStage.ClearRubble,
             "the guest seeing the tunnel ready for rubble clearing", 45);
@@ -133,13 +136,16 @@ public partial class Game {
         Require(Uncovered(point) && view.Pick(point)?.Id == id,
             "the visible mark on the wall should be a usable click target");
         await Click(point);
-        await Until(() => Named("tunnel_supply_spot") is { Disabled: false },
-            "the spot's panel offering to supply it", 8);
+        await Until(() => Named("input_explosive_charge") is ItemSlot && HasLabel(panel, "Supply explosives."),
+            "the explosive spot showing its single input slot", 8);
         Require(panel.Selection.Thing == id, "clicking the wall mark should select its charge spot");
-        await Click(Named("tunnel_supply_spot")!);
-        await Until(() => charge.IsVisibleInTree()
-            && Named("tunnel_supply_spot") is { Disabled: true, Text: "Charge supplied" },
-            "the installed charge appearing in the wall", 8);
+        await ShowBackpack();
+        await Click(await ShownBagCellOf(Explosives.Item));
+        await Until(() => world.Held?.Item == Explosives.Item, "holding the charge from the backpack", 8);
+        var slot = (ItemSlot)Named("input_explosive_charge")!;
+        await Click(slot);
+        await Until(() => charge.IsVisibleInTree() && slot.GetNode<Badge>("count").Text == "1/1",
+            "the slot filling and the installed charge appearing in the wall", 8);
         var fitted = charge.GlobalPosition;
         Require(fitted.Y > .7f && TunnelTerrain.Across(new Vector2(fitted.X, fitted.Z)) > .9f
             && charge.GetChildren().OfType<MeshInstance3D>().Any(mesh => mesh.Mesh != null && mesh.IsVisibleInTree()),

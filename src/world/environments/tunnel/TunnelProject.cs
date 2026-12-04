@@ -65,7 +65,7 @@ public sealed partial class TunnelProject(World world) {
     public bool SupplySpot(Thing spot) {
         if (Stage != TunnelStage.RigExplosives || spot.Kind != ThingKind.TunnelSpot || world.Find(spot.Id) != spot || spot.Remaining != 0) return false;
         if (!world.Near(spot, 1.8f)) { world.Say("Walk up to the explosive spot."); return false; }
-        if (world.Busy() || world.Forwarded(Verb.SupplyTunnelSpot, spot.Id)) return true;
+        if (world.Busy() || world.Forwarded(Verb.SupplyTunnelSpot, spot.Id, item: Explosives.Item, count: 1)) return true;
         if (world.S.Backpack.Remove(Explosives.Item, 1) == 0) { world.Say("Bring one explosive charge."); return false; }
         spot.Remaining = 1;
         world.Play("place_building", spot.Pos);

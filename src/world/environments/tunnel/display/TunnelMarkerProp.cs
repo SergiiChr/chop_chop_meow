@@ -10,15 +10,8 @@ internal sealed class TunnelMarkerProp : Prop {
     private static readonly Material Chalk = Mat("d1a465", .91f);
     private static readonly Material Socket = Stone("252221");
     private static readonly Material ChippedRock = Stone("79706b");
-    private static readonly Material Rope = Cloth("b4a187");
     private static readonly Material Plan = Mat("d6bd86", .9f);
-    private static readonly Material Spark = new StandardMaterial3D {
-        AlbedoColor = new Color("ffd084"),
-        EmissionEnabled = true,
-        Emission = new Color("ff9517"),
-        EmissionEnergyMultiplier = 6,
-    };
-    private readonly Node3D? charge, marking, spark;
+    private readonly Node3D? charge, marking;
     private const float BoardX = -2.06f;
     private static readonly Aabb SpotPick = new(new Vector3(-.23f, TunnelTerrain.ChargeHeight - .22f, -.26f), new Vector3(.46f, .44f, .39f));
     private static readonly Aabb BoardPick = new(new Vector3(BoardX - .45f, 0, -.23f), new Vector3(.9f, .91f, .45f));
@@ -57,13 +50,6 @@ internal sealed class TunnelMarkerProp : Prop {
         } else {
             Box(Body, new Vector3(.29f, .12f, .27f), new Vector3(0, .065f, 0), Timber);
             Box(Body, new Vector3(.23f, .035f, .22f), new Vector3(0, .14f, 0), Paint);
-            for (int i = 0; i < 5; i++) {
-                Box(Body, new Vector3(.034f, .034f, .21f), new Vector3((i - 2) * .027f, .043f, -.16f - i * .11f),
-                    Rope, new Vector3(i * 4, i % 2 == 0 ? 13 : -10, 0));
-            }
-            Box(Body, new Vector3(.034f, .12f, .035f), new Vector3(.035f, .193f, -.04f), Rope, new Vector3(18, 0, -14));
-            spark = Sphere(Body, .032f, new Vector3(.035f, .25f, -.04f), Spark, null, 6);
-            spark.Visible = false;
         }
     }
 
@@ -79,16 +65,6 @@ internal sealed class TunnelMarkerProp : Prop {
         surface.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
         Add(root, TunnelShape.Portal(0, true, true, true), surface, -WorldView.To3(TunnelTerrain.ValleyEnd));
         return root;
-    }
-
-    internal void ShowFuse(float seconds, float time) {
-        if (spark == null) return;
-        bool lit = seconds > 0;
-        if (spark.Visible != lit) spark.Visible = lit;
-        if (!lit) return;
-        float left = seconds / Explosives.FuseSeconds;
-        spark.Position = new Vector3(.035f, .16f + .09f * left, -.04f - .03f * left);
-        spark.Scale = Vector3.One * (1 + .33f * Mathf.Sin(time * 43));
     }
 
     internal void ShowCharge(bool supplied) {

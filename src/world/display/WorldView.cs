@@ -1795,9 +1795,6 @@ public partial class WorldView : Node3D {
             case TunnelMarkerProp marker when t.Kind == ThingKind.TunnelSpot:
                 marker.ShowCharge(t.Remaining == 1);
                 break;
-            case TunnelMarkerProp marker when t.Kind == ThingKind.TunnelFuse:
-                marker.ShowFuse(t.Fuse, World.Time);
-                break;
             case ChargeProp charge:
                 charge.Show(t, World.Time);
                 break;

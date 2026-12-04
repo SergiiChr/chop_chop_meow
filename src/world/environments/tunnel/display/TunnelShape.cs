@@ -299,29 +299,6 @@ internal static class TunnelShape {
         }
     }
 
-    /// <summary>The single fuse leaves the apron and follows the right wall past all of the charges.</summary>
-    internal static Mesh Fuse(Vector2 tail, Vector2 first, Vector2 last) {
-        using var mesh = Begin();
-        var paint = new Color("c1a279");
-        var face = TunnelTerrain.Side * .20f;
-        var firstCap = WorldView.To3(first - face, TunnelTerrain.ChargeHeight);
-        var lastCap = WorldView.To3(last - face, TunnelTerrain.ChargeHeight);
-        Line(WorldView.To3(tail, BedEdge + .07f), firstCap, 12);
-        Line(firstCap, lastCap, 72);
-        return mesh.Commit();
-
-        void Line(Vector3 start, Vector3 end, int pieces) {
-            for (int i = 0; i < pieces; i++) {
-                var a = Point(i); var b = Point(i + 1);
-                var edge = WorldView.To3(TunnelTerrain.Inward * .013f + TunnelTerrain.Side * .013f) + Vector3.Up * .019f;
-                Quad(mesh, a - edge, b - edge, b + edge, a + edge, paint);
-                Quad(mesh, a, b, b + Vector3.Up * .026f, a + Vector3.Up * .026f, paint.Darkened(.15f));
-            }
-
-            Vector3 Point(int i) => start.Lerp(end, i / (float)pieces) + Vector3.Up * (.041f * Mathf.Sin(i * 2.2f));
-        }
-    }
-
     private static Vector2 Arch(float fraction, float width, float spring, float crown) =>
         new(-width * Mathf.Cos(fraction * Mathf.Pi), spring + (crown - spring) * Mathf.Sin(fraction * Mathf.Pi));
 
