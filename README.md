@@ -244,6 +244,7 @@ Move with WASD or the arrow keys relative to where you look. Move the mouse to l
 Left and right click act on nearby things under the centre dot.
 Space swings where you look, or walks into position and pumps once if a furnace or water pump is selected.
 Opening a panel or menu frees the pointer so you can click its controls. Close it to look around again.
+On a worker's page, choose **Gather…** to aim at a resource or **Choose resource…** to open the list with the pointer free.
 The valley is visible out to the horizon. Look down to see your body, and swing to see your arms and weapon move.
 In the caves you look from the player’s eyes as they stand, bend and crawl. A carried light shows the rock overhead.
 Cabins, being downed and underground pipe work use the overhead view.

@@ -17,6 +17,7 @@ public partial class Game {
     private async Task RunGatheringUIChecks() {
         await TestClean(CheckClickingAPickedBushSendsTheWorkerToAnotherBush);
         await TestClean(CheckResourceMenuAssignsBerriesWithoutClickingABush);
+        await TestClean(CheckFirstPersonCanAimAtAResourceOrChooseItFromTheList);
         await TestClean(CheckAnAxeBlowBitesTheTrunksSide);
         await TestClean(CheckAPickBlowLandsOnTheRocksFace);
         await TestClean(CheckAShovelBlowDigsInAtTheStumpsFoot);
@@ -63,6 +64,9 @@ public partial class Game {
         await Frames(2);
         await Click(view.Screen(worker.Pos, 1));
         await Click(FindButton(panel, "Gather…")!);
+        Require(modeLabel.GetChildren().OfType<Label>().Any(label => label.IsVisibleInTree() &&
+            label.Text == "Click on a resource for a worker to gather. Or choose one from the list."),
+            "The gathering prompt must use the approved wording in full.");
         Require(modeLabel.FindChild("gather_resources", true, false) is Button { Visible: true },
             "Work Order must offer a resource menu alongside picking a spot on the map.");
         var menuButton = (Button)modeLabel.FindChild("gather_resources", true, false);
@@ -82,6 +86,41 @@ public partial class Game {
             "Choosing berries must reopen the worker's page and close the resource menu.");
         Hosted.Fire(worker);
         await CloseWithEsc();
+    }
+
+    /// <summary>First-person gathering keeps mouse look for a spot, and frees the pointer for the resource list.</summary>
+    private async Task CheckFirstPersonCanAimAtAResourceOrChooseItFromTheList() {
+        var home = Hosted.Player;
+        var clearing = Terrain.Spawn - Vector2.One * 30;
+        RemoveThings(Hosted, t => t.Pos.DistanceTo(clearing) < 12);
+        Warp(Hosted, clearing);
+        var worker = AddWorker(Hosted, clearing + new Vector2(-2, 2));
+        await ToggleFirstPersonPreviewInPauseMenu();
+        var heading = view.FirstPersonForward.Rotated(Mathf.Pi / 2);
+        var tree = Hosted.Add(ThingKind.Tree, clearing + heading * 4, 12);
+        await Frames();
+        await KeyStroke(Key.H);
+        await Click(Named($"crew_{worker.Id}")!);
+        await Click(FindButton(panel, "Gather…")!);
+        LookAlong(heading);
+        await Until(() => view.FirstPersonForward.Dot(heading) > .99f, "turning toward a tree in first-person Gather…", 2);
+        await Click(GetViewport().GetVisibleRect().GetCenter());
+        await Until(() => World.HasDuty(worker, tree.Id, JobKind.Gather), "the worker receiving the tree under the centre dot", 3);
+
+        var choose = FindButton(panel, "Choose resource…");
+        Require(choose?.IsVisibleInTree() == true, "The first-person worker page must offer the resource list directly.");
+        await Click(choose!);
+        var berries = modeLabel.FindChild("gather_berries", true, false) as Button;
+        Require(berries?.IsVisibleInTree() == true, "Choosing a resource in first person must open the list at once.");
+        await Click(berries!);
+        await Until(() => worker.Jobs.OfType<Duty>().Any(d => d.Job == JobKind.Gather && d.Kind == ThingKind.Berries),
+            "the worker receiving a berry order chosen with the pointer in first person", 3);
+
+        Hosted.Fire(worker);
+        RemoveThings(Hosted, t => t == tree);
+        await CloseWithEsc();
+        await ToggleFirstPersonPreviewInPauseMenu();
+        Warp(Hosted, home); await Frames(4);
     }
 
     /// <summary>Holding the right mouse button on a tree or a ripe farm plot walks over and works it.</summary>

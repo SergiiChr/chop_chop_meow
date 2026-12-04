@@ -14,8 +14,8 @@ public abstract record ClickMode {
     public sealed record Container(string Item, int BackpackSlot = -1) : ClickMode;
     /// <summary>Holding right mouse on open ground digs a hole.</summary>
     public sealed record Dig : ClickMode;
-    /// <summary>A click on a resource makes it this worker's gathering spot.</summary>
-    public sealed record Assign(int Worker) : ClickMode;
+    /// <summary>Assigns a gathering job to this worker by clicking a spot or picking from the resource list.</summary>
+    public sealed record Assign(int Worker, bool ResourceListOpen = false) : ClickMode;
     /// <summary>The remove selector takes down what the player clicks on the selected layer.</summary>
     public sealed record Remove(Layer Layer = Layer.Surface) : ClickMode;
 
@@ -496,6 +496,7 @@ public sealed class PlayerControl {
         if (t.Kind != ThingKind.Berries && world.GatherBlock(t, true) is string blocked) { kit.Notify(blocked); return; }
         world.SetDuty(worker, t, JobKind.Gather, true);
         FinishWorkOrder(worker);
+        kit.Refresh();
     }
 
     /// <summary>Assigns gathering from the resource menu without pointing at a spot in the world.</summary>
@@ -508,7 +509,6 @@ public sealed class PlayerControl {
     private void FinishWorkOrder(Worker worker) {
         Mode = new ClickMode.Normal();
         panel.Select(worker);
-        kit.Refresh();
     }
 
     /// <summary>Opens a thing's page; a cabin's is the one the second press of a double click then walks into. A page lying in the world has none: the player walks over and picks it up.</summary>

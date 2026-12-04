@@ -69,6 +69,7 @@ public partial class FrameRate : Label {
 
 /// <summary>Shows what the next click in the world does, and offers resource choices during a work order.</summary>
 public partial class ModeLabel : VBoxContainer {
+    internal const string ChooseResource = "Choose resource…";
     private readonly World world;
     private readonly PlayerControl player;
     private readonly Label title = Style.Outlined(new Label { HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore });
@@ -76,6 +77,7 @@ public partial class ModeLabel : VBoxContainer {
     private readonly Button chooseResource;
     private readonly PanelContainer resources = new() { SizeFlagsHorizontal = SizeFlags.ShrinkCenter, Visible = false };
     private ClickMode shown = new ClickMode.Normal();
+    private bool shownFirstPerson;
 
     public ModeLabel(UiKit kit, PlayerControl player) {
         world = kit.World; this.player = player;
@@ -89,7 +91,9 @@ public partial class ModeLabel : VBoxContainer {
         }
         AddChild(pipeKeys);
 
-        chooseResource = kit.Button("Choose resource…", () => resources.Visible = !resources.Visible);
+        chooseResource = kit.Button(ChooseResource, () => {
+            if (player.Mode is ClickMode.Assign assign) player.Mode = assign with { ResourceListOpen = !assign.ResourceListOpen };
+        });
         chooseResource.Name = "gather_resources";
         chooseResource.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         chooseResource.Visible = false;
@@ -127,12 +131,13 @@ public partial class ModeLabel : VBoxContainer {
         static string ResourceItem(ThingKind kind) => kind == ThingKind.Water ? Water.Liquid : World.ResourceItem(kind);
     }
 
-    public void Refresh() {
-        if (player.Mode == shown) return;
+    public void Refresh(bool firstPerson) {
+        if (player.Mode == shown && firstPerson == shownFirstPerson) return;
         shown = player.Mode;
+        shownFirstPerson = firstPerson;
         pipeKeys.Visible = shown.Placing == ThingKind.SteelPiping;
-        chooseResource.Visible = shown is ClickMode.Assign;
-        resources.Visible = false;
+        resources.Visible = shown is ClickMode.Assign { ResourceListOpen: true };
+        chooseResource.Visible = shown is ClickMode.Assign && (!firstPerson || resources.Visible);
         title.Text = shown switch {
             { Placing: ThingKind.SteelPiping } => "Place steel piping",
             ClickMode.Assign => "Click on a resource for a worker to gather. Or choose one from the list.",

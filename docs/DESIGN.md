@@ -1304,8 +1304,9 @@ touches, a body `BodyRadius` wide at any height, into the swinger's backpack whi
 Every other firebug within `ScareRadius` darts off, resting or not, and so does one a full backpack could not take.
 `CheckSwingShapesFollowThePlayersModel` holds the net's shape to where the model carries the hoop (`ActorRig.NetMouth`).
 
-A firebug moves about, so it leaves no memory under fog (`GatherRule.Roams`), and a worker's next spot is any firebug
-out rather than one a player has seen.
+A firebug moves about, so it leaves no memory under fog (`GatherRule.Roams`).
+An order from the resource menu starts with a firebug in a player's sight.
+A worker moving on to the next firebug goes to any that is out.
 A worker with the job takes a bug net (`GatherRule.Needs`) and takes the firebug they reach at once, as a loose piece
 is taken (`GatherRule.TakenAtOnce`); no worker is on duty while firebugs are out.
 Held right mouse on a firebug catches nothing: `World.GatherBlock` asks for a swing.

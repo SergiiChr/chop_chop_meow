@@ -33,6 +33,8 @@ public abstract class JobEntry;
 public sealed class Duty : JobEntry {
     public int Thing { get; set; }
     public JobKind Job { get; set; }
+    /// <summary>The command id of a resource-menu order, which does not change when the order moves to another spot.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int GatherOrderId { get; init; }
     /// <summary>For a gather job, the kind of resource it keeps gathering once its spot is spent or gone.</summary>
     [JsonConverter(typeof(OptionalKind))] public ThingKind? Kind { get; set; }
 }
@@ -188,14 +190,12 @@ public sealed partial class World {
         string job = GatherRules.Of(kind)!.Value.JobName;
         foreach (var d in w.Duties)
             if (d is { Job: JobKind.Gather, Kind: ThingKind existing } && GatherRules.Of(existing)?.JobName == job) return;
-        w.Jobs.Add(new Duty { Thing = GatherOrderId(kind), Job = JobKind.Gather, Kind = kind });
+        int id = -S.NextId++;
+        w.Jobs.Add(new Duty { Thing = id, Job = JobKind.Gather, Kind = kind, GatherOrderId = id });
         S.Milestones.Add("assigned");
         ListChanged(w);
         if (w.Jobs.Count == 1) Started(w, null);
     }
-
-    /// <summary>A gather order without a spot has its own negative id until it takes a real spot's id.</summary>
-    private static int GatherOrderId(ThingKind kind) => -1 - (int)kind;
 
     /// <summary>What a player is told who gives a worker work at a place in the caves.</summary>
     internal const string WorkersStayAbove = "Workers do not go underground.";
@@ -214,6 +214,21 @@ public sealed partial class World {
         ListChanged(w);
         bool first = on && w.Jobs.Count == 1 && w.Jobs[0] is Duty;
         if (first || !on && w.Assignment == target.Id && !HasDuty(w, target.Id)) Started(w, Find(FirstPlace(w)));
+    }
+
+    /// <summary>Takes a job away by its order id if it has one, or its place otherwise.</summary>
+    internal void RemoveDuty(Worker w, Duty duty) {
+        if (duty.GatherOrderId != 0 && (Busy() || Forwarded(Verb.Duty, duty.GatherOrderId, w.Id, duty.Job.Id()))) return;
+        if (DutyPlace(w, duty.Thing) is Thing place) SetDuty(w, place, duty.Job, false);
+    }
+
+    /// <summary>Takes away the order the guest named, even if it has reached a different spot in the meantime.</summary>
+    private void RemoveGatherOrder(Worker w, int id) {
+        foreach (var duty in w.Duties) {
+            if (duty.GatherOrderId != id) continue;
+            RemoveDuty(w, duty);
+            return;
+        }
     }
 
     /// <summary>Whether all mining jobs at this place are taken and this worker does not have one.</summary>
@@ -251,7 +266,11 @@ public sealed partial class World {
     }
 
     /// <summary>What tells an entry from the others in a command, such as "haul@12" or "group#1".</summary>
-    public static string JobKey(JobEntry entry) => entry is HaulGroup group ? $"group#{group.Id}" : $"{((Duty)entry).Job.Id()}@{((Duty)entry).Thing}";
+    public static string JobKey(JobEntry entry) {
+        if (entry is HaulGroup group) return $"group#{group.Id}";
+        var duty = (Duty)entry;
+        return $"{duty.Job.Id()}@{(duty.GatherOrderId != 0 ? duty.GatherOrderId : duty.Thing)}";
+    }
 
     /// <summary>
     /// Moves an entry of a worker's list to another spot, which is the order the jobs come first in.
@@ -296,12 +315,15 @@ public sealed partial class World {
     private static bool ValidJobs(List<JobEntry>? jobs) {
         if (jobs == null) return false;
         var groups = new HashSet<int>();
+        HashSet<int>? orders = null;
         foreach (var entry in jobs) {
             // The job converter also reads a number, which may name no job.
             if (entry is Duty duty) {
                 if (!Enum.IsDefined(duty.Job)) return false;
-                if (duty.Thing < 0 && (duty.Job != JobKind.Gather || duty.Kind is not ThingKind kind
-                    || !GatherRules.IsWorkOrderKind(kind) || duty.Thing != GatherOrderId(kind))) return false;
+                if (duty.Thing < 0 && duty.Thing != duty.GatherOrderId) return false;
+                if (duty.GatherOrderId != 0 && (duty.GatherOrderId > 0 || duty.Thing == 0 || duty.Job != JobKind.Gather
+                    || duty.Kind is not ThingKind kind || !GatherRules.IsWorkOrderKind(kind)
+                    || !(orders ??= new()).Add(duty.GatherOrderId))) return false;
                 continue;
             }
             if (entry is not HaulGroup { Hauls: not null } group || group.Id <= 0 || !groups.Add(group.Id)) return false;

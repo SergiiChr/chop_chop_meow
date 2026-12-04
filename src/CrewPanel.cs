@@ -14,7 +14,7 @@ public abstract partial class WorkerPage(PageTools tools) : PagePanel(tools) {
         foreach (var entry in w.Jobs) {
             if (entry is Duty duty) {
                 int boats = duty.Job == JobKind.Build && JobRow.BuildsBoats(duty.Job, world.Find(duty.Thing)) ? 1 : 0;
-                code = code * 31 + duty.Thing * 32 + (int)duty.Job * 2 + boats;
+                code = (code * 31 + duty.Thing * 32 + (int)duty.Job * 2 + boats) * 31 + duty.GatherOrderId;
                 continue;
             }
             var group = (HaulGroup)entry;
@@ -121,6 +121,8 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
 
 /// <summary>One worker: what they carry and hold, what they are doing, their jobs with a button to drop each, and what can be done with them.</summary>
 public partial class WorkerPanel(PageTools tools, Worker? w) : WorkerPage(tools) {
+    private readonly WorldView view = tools.View;
+
     public override bool Current => w == null || world.Workers.Contains(w);
 
     protected override void Build() {
@@ -152,10 +154,20 @@ public partial class WorkerPanel(PageTools tools, Worker? w) : WorkerPage(tools)
         jobs.AddChild(new JobList(kit, live, w) { Name = "jobs" });
         RedrawOnChange(() => DutyCode(w));
         var buttons = Row(); buttons.AddThemeConstantOverride("separation", 12);
-        buttons.AddChild(kit.BigButton("Gather…", Style.Sage, () => { panel.Player.Mode = new ClickMode.Assign(w.Id); panel.Close(); kit.Refresh(); }));
+        int workerId = w.Id;
+        buttons.AddChild(kit.BigButton("Gather…", Style.Sage, () => StartWorkOrder(false)));
+        if (view.FirstPerson) {
+            buttons.AddChild(kit.BigButton(ModeLabel.ChooseResource, Style.Enamel, () => StartWorkOrder(true)));
+            buttons = Row(); buttons.AddThemeConstantOverride("separation", 12);
+        }
         buttons.AddChild(kit.BigButton("Clear jobs", Style.Enamel, () => world.Assign(w, null)));
         buttons.AddChild(kit.BigButton("Dismiss", Style.Brick, () => { world.Fire(w); panel.Open(Page.Crew); }));
         if (w.WageDebt > 0) AddChild(kit.BigButton("Pay outstanding wages", Style.Mustard, () => world.SettleDebt(w)));
         BagGrid(id => moves.Stack(world.S.Backpack, w.Bag, id), $"{BagHint}\nShift: give a stack · Ctrl: all of it");
+
+        void StartWorkOrder(bool resourceListOpen) {
+            panel.Player.Mode = new ClickMode.Assign(workerId, resourceListOpen);
+            panel.Close();
+        }
     }
 }

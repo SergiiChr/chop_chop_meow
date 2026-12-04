@@ -227,7 +227,7 @@ public partial class Game : Node, IGameFlow {
     }
     private void RefreshLive() {
         if (recovery == null) return;
-        corner.Refresh(); deathLabel.Refresh(); modeLabel.Refresh(); recovery.Refresh(); findPrompt.Refresh();
+        corner.Refresh(); deathLabel.Refresh(); modeLabel.Refresh(view.FirstPerson); recovery.Refresh(); findPrompt.Refresh();
         float messagesTop = Math.Max(56, modeLabel.OffsetTop + modeLabel.GetCombinedMinimumSize().Y + 10);
         if (messages.OffsetTop != messagesTop) messages.OffsetTop = messagesTop;
         menu.RefreshGoalLog(); goalPopup.Refresh();
@@ -413,7 +413,7 @@ public partial class Game : Node, IGameFlow {
     }
     private bool OverInterface => !view.MouseLook && GetViewport().GuiGetHoveredControl() != null;
     private bool Looking => view.FirstPerson && !kit.Paused && !panel.Visible && !bag.Visible && !recipeMap.Visible
-        && player.Mode is not ClickMode.Assign;
+        && player.Mode is not ClickMode.Assign { ResourceListOpen: true };
 
     public override void _Input(InputEvent ev) {
         if (view == null) return;
