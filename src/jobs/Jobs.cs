@@ -143,8 +143,10 @@ public sealed partial class World {
     };
     private static readonly JobKind[] GatherJobs = [JobKind.Gather], BellowsJobs = [JobKind.Bellows, JobKind.BlowGlass, JobKind.Haul], CraftJobs = [JobKind.Craft, JobKind.Haul], HaulJobs = [JobKind.Haul],
         DeliveryJobs = [JobKind.Deliveries], FireJobs = [JobKind.Fuel], FarmJobs = [JobKind.Farm, JobKind.Haul], StockJobs = [JobKind.Stock],
-        MineSiteJobs = [JobKind.Build, JobKind.Haul, JobKind.Mine], OpenMineJobs = [JobKind.Haul, JobKind.Mine], PierJobs = [JobKind.Build, JobKind.Haul],
+        OpenMineJobs = [JobKind.Haul, JobKind.Mine], PierJobs = [JobKind.Build, JobKind.Haul],
         TendJobs = [JobKind.Tend], PumpJobs = [JobKind.Pump], NoJobs = [];
+    /// <summary>The jobs at a mine before it opens, whose order also gives each mine job its colour.</summary>
+    internal static readonly JobKind[] MineSiteJobs = [JobKind.Build, JobKind.Haul, JobKind.Mine];
 
     /// <summary>Whether the worker has a job at a place, or the given job there, on its own or in a haul group.</summary>
     public static bool HasDuty(Worker w, int place, JobKind? job = null) {
@@ -206,14 +208,24 @@ public sealed partial class World {
         if (on == HasDuty(w, target.Id, job) || on && Array.IndexOf(Jobs(target), job) < 0) return;
         if (on && job == JobKind.Mine && NoMiningRoom(w, target)) return;
         if (Busy() || Forwarded(Verb.Duty, target.Id, w.Id, job.Id(), on ? 1 : 0)) return;
-        if (on) GiveDuty(w, target, job);
-        else {
-            w.Jobs.RemoveAll(e => e is Duty d && d.Thing == target.Id && d.Job == job);
-            foreach (var e in w.Jobs) if (e is HaulGroup group) group.Hauls.RemoveAll(d => d.Thing == target.Id && d.Job == job);
-        }
+        if (on) {
+            GiveDuty(w, target, job);
+            ListChanged(w);
+            if (w.Jobs.Count == 1 && w.Jobs[0] is Duty) Started(w, Find(FirstPlace(w)));
+        } else TakeDuty(w, target, job);
+    }
+
+    /// <summary>Takes a job at a place off a worker, on its own or in a haul group, and starts them on their next job if it was the one they were at.</summary>
+    private void TakeDuty(Worker w, Thing target, JobKind job) {
+        w.Jobs.RemoveAll(e => e is Duty d && d.Thing == target.Id && d.Job == job);
+        foreach (var e in w.Jobs) if (e is HaulGroup group) group.Hauls.RemoveAll(d => d.Thing == target.Id && d.Job == job);
         ListChanged(w);
-        bool first = on && w.Jobs.Count == 1 && w.Jobs[0] is Duty;
-        if (first || !on && w.Assignment == target.Id && !HasDuty(w, target.Id)) Started(w, Find(FirstPlace(w)));
+        if (w.Assignment == target.Id && !HasDuty(w, target.Id)) Started(w, Find(FirstPlace(w)));
+    }
+
+    /// <summary>Takes a job a place no longer offers off every worker who has it, such as Build once a mine opens.</summary>
+    internal void DropJob(Thing place, JobKind job) {
+        foreach (var w in S.Workers) if (HasDuty(w, place.Id, job)) TakeDuty(w, place, job);
     }
 
     /// <summary>Takes a job away by its order id if it has one, or its place otherwise.</summary>

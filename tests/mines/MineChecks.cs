@@ -109,6 +109,8 @@ public static class MineChecks {
         started = world.Time;
         Work(world, data.DaySeconds * 3, () => mine.MineStage == MineStage.Open);
         Require(mine.MineStage == MineStage.Open && world.Time - started >= world.Mines.StageSeconds, "a worker with a hammer must fit the frame in about one working day");
+        Require(!World.HasDuty(worker, mine.Id, JobKind.Build) && World.HasDuty(worker, mine.Id, JobKind.Haul) && World.HasDuty(worker, mine.Id, JobKind.Mine),
+            "the builder should lose Build once the mine opens and keep Haul and Mine");
     }
 
     private static void CheckWorkerTakesTheFreeHammerFromTheRack(GameData data) {

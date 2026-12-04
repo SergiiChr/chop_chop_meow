@@ -2042,6 +2042,7 @@ Workers fetch the pickaxe or hammer a stage needs from a tool station, like any 
 
 Up to `Mine.Workers` workers can be assigned to `JobKind.Mine`. Build and Haul jobs do not count toward this limit.
 An open mine offers Haul and Mine, without Build. `World.Assign` skips Mine when no slot is available and adds the other offered jobs.
+When the frame is fitted, `World.DropJob` takes Build at that mine off every worker.
 Miners work underground (`WorkerWorkState.Underground`, hidden by the view).
 `MinePanel` lights the hard hats for workers underground at that mine and names them on hover. Empty slots stay dim.
 Each adds one ore and one stone to the mine's two-slot `Thing.Output` every `Mine.Seconds`.

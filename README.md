@@ -1433,6 +1433,7 @@ Workers take the pickaxe and hammer from a tool station.
 Up to 3 workers can be assigned to Mine. They mine out of sight underground with pickaxes.
 The mine panel lights a hard hat for each worker underground. Hover a lit hat to see the worker's name.
 Build and Haul jobs do not use those slots. Once the mine is open, its page offers Haul and Mine instead of Build.
+Workers who had Build there lose it when the mine opens and keep their other jobs.
 Assigning a worker to a mine with all three slots taken still gives them Haul, and gives them Build only if the mine is unfinished.
 The cart goes underground with them, and the lantern on the frame lights the area like a torch.
 When nobody is working, the cart stands outside, loaded once there is output.

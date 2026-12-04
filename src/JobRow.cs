@@ -60,12 +60,10 @@ public partial class JobRow(UiKit kit, LiveUpdates live, Thing t, JobChoice choi
     /// <summary>What a job is called at its place, on both the place and the worker.</summary>
     internal static string JobTitle(JobKind job, Thing? at) => BuildsBoats(job, at) ? "Build boats" : World.Def(job).Title;
 
-    /// <summary>The job's position in the palette, keeping the mine's colours when its Build button is gone.</summary>
+    /// <summary>The job's colour: its place in the site's job list, so a mine keeps its colours once Build is gone.</summary>
     internal static Color JobColor(World world, Thing at, JobKind job) {
-        int index = at.Kind == ThingKind.Mine
-            ? job switch { JobKind.Haul => 1, JobKind.Mine => 2, _ => 0 }
-            : Math.Max(0, Array.IndexOf(world.Jobs(at), job));
-        return Style.JobColors[index % Style.JobColors.Length];
+        var jobs = at.Kind == ThingKind.Mine ? World.MineSiteJobs : world.Jobs(at);
+        return Style.JobColors[Math.Max(0, Array.IndexOf(jobs, job)) % Style.JobColors.Length];
     }
 
     /// <summary>What a job does here: the table's words, with a haul's goods and a mine's crew named for the place.</summary>
