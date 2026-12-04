@@ -22,8 +22,7 @@ public sealed class PageMemory {
 }
 
 /// <summary>What every page is built with.</summary>
-public sealed record PageTools(SidePanel Panel, UiKit Kit, ItemMoves Moves, PageMemory Memory, HeldCursor Cursor,
-    WorldView View);
+public sealed record PageTools(SidePanel Panel, UiKit Kit, ItemMoves Moves, PageMemory Memory, HeldCursor Cursor);
 
 /// <summary>The pages of the side panel.</summary>
 public enum Page { None, Welcome, Build, Backpack, Crew, Craft, Inspect, Crate, Barrel, Diary, Lantern }
@@ -126,7 +125,7 @@ public partial class SidePanel : MovableWindow {
 
     public SidePanel(UiKit kit, WorldView view, ItemMoves moves, Control ui, HeldCursor cursor) {
         this.kit = kit; this.view = view; this.ui = ui; world = kit.World; this.cursor = cursor;
-        tools = new PageTools(this, kit, moves, new PageMemory(), cursor, view);
+        tools = new PageTools(this, kit, moves, new PageMemory(), cursor);
         // The panel hugs what it shows, up to the room above the hotbar, and scrolls beyond that.
         AnchorLeft = 1; AnchorRight = 1; OffsetLeft = Left; OffsetRight = -20; OffsetTop = Top; OffsetBottom = Top; Visible = false;
         // A page wider than the panel, such as the Diary's four pages a row, widens it to the left, so its right edge stays on the screen.

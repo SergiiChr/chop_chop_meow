@@ -297,6 +297,7 @@ UI and input:
 | `src/actors/model/IWalker.cs` | `IWalker`, anything that walks the map on its own, along a route around what blocks it |
 | `src/CampfirePanel.cs` | A campfire |
 | `src/resources/display/ResourcePanel.cs` | Shared resource inspection with stock slots and any extra controls |
+| `src/resources/display/ResourceList.cs` | The work order's list beside the worker's page: Pick manually and one choice per gather job |
 | `src/PilePanel.cs` | A pile or compost heap |
 | `src/ToolRackPanel.cs` | A tool station |
 | `src/items/containers/barrel/display/BarrelPanel.cs`, `src/items/containers/barrel/display/CarriedBarrelPanel.cs` | Water and hauling on a placed barrel and the water slot in a backpack barrel |
@@ -1305,7 +1306,7 @@ Every other firebug within `ScareRadius` darts off, resting or not, and so does 
 `CheckSwingShapesFollowThePlayersModel` holds the net's shape to where the model carries the hoop (`ActorRig.NetMouth`).
 
 A firebug moves about, so it leaves no memory under fog (`GatherRule.Roams`).
-An order from the resource menu starts with a firebug in a player's sight.
+An order from the resource list starts with a firebug in a player's sight.
 A worker moving on to the next firebug goes to any that is out.
 A worker with the job takes a bug net (`GatherRule.Needs`) and takes the firebug they reach at once, as a loose piece
 is taken (`GatherRule.TakenAtOnce`); no worker is on duty while firebugs are out.
@@ -1428,8 +1429,8 @@ that take a recipe (`World.BestTool`, `BenchTool`, `ToolInUse`) pass over a tool
 `GatherRules` holds every resource's rule in one table: the tool it needs (an axe for trees, a pickaxe for boulders and deposits, a shovel for stumps and bushes), one that only speeds gathering up (a rake for leaves, which take three times as long by hand), the loose piece a pickaxe chips off it, and the job it belongs to (`GatherRule.JobName`).
 A job is every spot yielding the same item unless a rule names its own: stumps go with trees and sticks as wood, while bushes are apart from leaf spots.
 Stone, leaves, berries and loose pieces need no tool.
-A work order from the resource menu stores its gather job without a spot until the worker can find a known one.
-The menu lists one choice for each job workers can do above ground, with loose pieces grouped with their sources.
+A work order from the resource list (`ResourceList`, beside the worker's page) stores its gather job without a spot until the worker can find a known one.
+The list starts with Pick manually, then one choice for each job workers can do above ground, with loose pieces grouped with their sources.
 Clicking a picked berry bush starts the same search from the bush.
 The world's things are also kept by kind (`ThingList.Of`), so a search for one kind, such as tool stations, stores or campfires, and the tick, which runs only kinds that change by themselves, pass over trees and rocks.
 Searches by place, such as what a player sees and room to build, still look at every thing.

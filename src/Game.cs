@@ -30,6 +30,7 @@ public partial class Game : Node, IGameFlow {
     private Button layerButton = null!;
     private DamageEdges damageEdges = null!;
     private ModeLabel modeLabel = null!;
+    private ResourceList resourceList = null!;
     private DeathLabel deathLabel = null!;
     private UiKit kit = null!;
     private SidePanel panel = null!;
@@ -173,6 +174,7 @@ public partial class Game : Node, IGameFlow {
         // The menus and pages added after it cover it.
         goalPopup = new GoalPopup(world, sounds, OpenGoalFromPopup, () => findPrompt.Visible || sheet.Visible); ui.AddChild(goalPopup);
         ui.AddChild(panel.ToolsWindow); ui.AddChild(panel); ui.AddChild(bag);
+        resourceList = new ResourceList(kit, player, panel); ui.AddChild(resourceList);
         deathLabel = new DeathLabel(world); ui.AddChild(deathLabel);
         damageEdges = new DamageEdges(); damageEdges.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         layerButton = kit.HeaderButton("layers", "Layer · Switch between the surface and underground", player.ToggleLayer, Style.TabRound, "layer");
@@ -227,7 +229,7 @@ public partial class Game : Node, IGameFlow {
     }
     private void RefreshLive() {
         if (recovery == null) return;
-        corner.Refresh(); deathLabel.Refresh(); modeLabel.Refresh(view.FirstPerson); recovery.Refresh(); findPrompt.Refresh();
+        corner.Refresh(); deathLabel.Refresh(); modeLabel.Refresh(); recovery.Refresh(); findPrompt.Refresh();
         float messagesTop = Math.Max(56, modeLabel.OffsetTop + modeLabel.GetCombinedMinimumSize().Y + 10);
         if (messages.OffsetTop != messagesTop) messages.OffsetTop = messagesTop;
         menu.RefreshGoalLog(); goalPopup.Refresh();
@@ -412,8 +414,7 @@ public partial class Game : Node, IGameFlow {
         branch.QueueFree();
     }
     private bool OverInterface => !view.MouseLook && GetViewport().GuiGetHoveredControl() != null;
-    private bool Looking => view.FirstPerson && !kit.Paused && !panel.Visible && !bag.Visible && !recipeMap.Visible
-        && player.Mode is not ClickMode.Assign { ResourceListOpen: true };
+    private bool Looking => view.FirstPerson && !kit.Paused && !panel.Visible && !bag.Visible && !recipeMap.Visible;
 
     public override void _Input(InputEvent ev) {
         if (view == null) return;
@@ -515,6 +516,7 @@ public partial class Game : Node, IGameFlow {
         }
         // Every frame, so a page that just opened takes its size once its wrapped text has a width.
         panel.Fit();
+        resourceList.Refresh();
         // The messages keep clear of the needs plate, which grows with the bank count, and stay centred on the screen, as the
         // view does when a side panel opens.
         float messagesLeft = needsPlate.GetRect().End.X + 24, messagesRight = -messagesLeft;

@@ -121,8 +121,6 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
 
 /// <summary>One worker: what they carry and hold, what they are doing, their jobs with a button to drop each, and what can be done with them.</summary>
 public partial class WorkerPanel(PageTools tools, Worker? w) : WorkerPage(tools) {
-    private readonly WorldView view = tools.View;
-
     public override bool Current => w == null || world.Workers.Contains(w);
 
     protected override void Build() {
@@ -152,22 +150,15 @@ public partial class WorkerPanel(PageTools tools, Worker? w) : WorkerPage(tools)
         var jobs = Well(new VBoxContainer()); jobs.AddThemeConstantOverride("separation", 6);
         jobs.AddChild(Style.WellLabel("Jobs · first one first"));
         jobs.AddChild(new JobList(kit, live, w) { Name = "jobs" });
-        RedrawOnChange(() => (DutyCode(w), view.FirstPerson));
+        RedrawOnChange(() => DutyCode(w));
         var buttons = Row(); buttons.AddThemeConstantOverride("separation", 12);
         int workerId = w.Id;
-        buttons.AddChild(kit.BigButton("Gather…", Style.Sage, () => StartWorkOrder(false)));
-        if (view.FirstPerson) {
-            buttons.AddChild(kit.BigButton(ModeLabel.ChooseResource, Style.Enamel, () => StartWorkOrder(true)));
-            buttons = Row(); buttons.AddThemeConstantOverride("separation", 12);
-        }
+        var gather = kit.BigButton("Gather…", Style.Sage, () => panel.Player.Mode = new ClickMode.Assign(workerId, true));
+        gather.Name = ResourceList.GatherButton;
+        buttons.AddChild(gather);
         buttons.AddChild(kit.BigButton("Clear jobs", Style.Enamel, () => world.Assign(w, null)));
         buttons.AddChild(kit.BigButton("Dismiss", Style.Brick, () => { world.Fire(w); panel.Open(Page.Crew); }));
         if (w.WageDebt > 0) AddChild(kit.BigButton("Pay outstanding wages", Style.Mustard, () => world.SettleDebt(w)));
         BagGrid(id => moves.Stack(world.S.Backpack, w.Bag, id), $"{BagHint}\nShift: give a stack · Ctrl: all of it");
-
-        void StartWorkOrder(bool resourceListOpen) {
-            panel.Player.Mode = new ClickMode.Assign(workerId, resourceListOpen);
-            panel.Close();
-        }
     }
 }

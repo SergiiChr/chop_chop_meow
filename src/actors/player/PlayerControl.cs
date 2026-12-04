@@ -14,8 +14,8 @@ public abstract record ClickMode {
     public sealed record Container(string Item, int BackpackSlot = -1) : ClickMode;
     /// <summary>Holding right mouse on open ground digs a hole.</summary>
     public sealed record Dig : ClickMode;
-    /// <summary>Assigns a gathering job to this worker by clicking a spot or picking from the resource list.</summary>
-    public sealed record Assign(int Worker, bool ResourceListOpen = false) : ClickMode;
+    /// <summary>Gives this worker a gathering job: from the resource list while it is open, else by a click on a spot.</summary>
+    public sealed record Assign(int Worker, bool ResourceListOpen) : ClickMode;
     /// <summary>The remove selector takes down what the player clicks on the selected layer.</summary>
     public sealed record Remove(Layer Layer = Layer.Surface) : ClickMode;
 

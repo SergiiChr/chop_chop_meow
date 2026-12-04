@@ -244,7 +244,7 @@ Move with WASD or the arrow keys relative to where you look. Move the mouse to l
 Left and right click act on nearby things under the centre dot.
 Space swings where you look, or walks into position and pumps once if a furnace or water pump is selected.
 Opening a panel or menu frees the pointer so you can click its controls. Close it to look around again.
-On a worker's page, choose **Gather…** to aim at a resource or **Choose resource…** to open the list with the pointer free.
+On a worker's page, **Gather…** opens the resource list with the pointer free. Its **Pick manually** closes the page so you can aim at a resource with the centre dot.
 The valley is visible out to the horizon. Look down to see your body, and swing to see your arms and weapon move.
 In the caves you look from the player’s eyes as they stand, bend and crawl. A carried light shows the rock overhead.
 Cabins, being downed and underground pipe work use the overhead view.
@@ -1382,9 +1382,10 @@ With no other spot known they say so and go on to their other jobs, or wait by a
 
 Clicking a worker, or their card in the crew overview, opens their page.
 
-**Gather…** starts a work order. Click a resource in the world or use **Choose resource…** to pick what to gather.
+**Gather…** starts a work order and opens the list of resources beside the page, which stays open.
+Choose a resource there, or **Pick manually** to close the page and click a resource in the world. Esc closes the list.
 A picked berry bush still gives a berry-gathering order. The worker looks for the next known bush with berries.
-Choosing from the menu sends the worker to a known spot, even if it is out of view.
+Choosing from the list sends the worker to a known spot, even if it is out of view.
 If there is no suitable spot yet, they keep the job and try again when one becomes known or available.
 
 - **Hands and tool.** The page shows what they carry, 12 items in all, and the tool they hold in a slot of its own.

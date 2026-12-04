@@ -67,17 +67,13 @@ public partial class FrameRate : Label {
     }
 }
 
-/// <summary>Shows what the next click in the world does, and offers resource choices during a work order.</summary>
+/// <summary>Says what the next click in the world does while a placement or a work order is under way.</summary>
 public partial class ModeLabel : VBoxContainer {
-    internal const string ChooseResource = "Choose resource…";
     private readonly World world;
     private readonly PlayerControl player;
     private readonly Label title = Style.Outlined(new Label { HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore });
     private readonly GridContainer pipeKeys = new() { Columns = 2, SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-    private readonly Button chooseResource;
-    private readonly PanelContainer resources = new() { SizeFlagsHorizontal = SizeFlags.ShrinkCenter, Visible = false };
     private ClickMode shown = new ClickMode.Normal();
-    private bool shownFirstPerson;
 
     public ModeLabel(UiKit kit, PlayerControl player) {
         world = kit.World; this.player = player;
@@ -90,54 +86,12 @@ public partial class ModeLabel : VBoxContainer {
             pipeKeys.AddChild(Style.Outlined(Style.Text(action, 15, Style.Rim)));
         }
         AddChild(pipeKeys);
-
-        chooseResource = kit.Button(ChooseResource, () => {
-            if (player.Mode is ClickMode.Assign assign) player.Mode = assign with { ResourceListOpen = !assign.ResourceListOpen };
-        });
-        chooseResource.Name = "gather_resources";
-        chooseResource.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
-        chooseResource.Visible = false;
-        chooseResource.AddThemeFontSizeOverride("font_size", 14);
-        Style.SkinPill(chooseResource, Style.Enamel);
-        AddChild(chooseResource);
-        AddChild(resources);
-        BuildResourceChoices(kit);
     }
 
-    /// <summary>One button per gathering job, whether or not the worker knows a spot for it.</summary>
-    private void BuildResourceChoices(UiKit kit) {
-        resources.AddThemeStyleboxOverride("panel", Style.Plate);
-        var choices = new GridContainer { Columns = 4 };
-        choices.AddThemeConstantOverride("h_separation", 5);
-        choices.AddThemeConstantOverride("v_separation", 5);
-        resources.AddChild(choices);
-        var kinds = GatherRules.WorkOrderKinds.ToArray();
-        Array.Sort(kinds, (a, b) => StringComparer.Ordinal.Compare(ResourceName(a), ResourceName(b)));
-        foreach (var kind in kinds) {
-            var button = kit.Button(ResourceName(kind), () => player.AssignGather(kind));
-            button.Name = $"gather_{kind.Id()}";
-            button.CustomMinimumSize = new Vector2(120, 34);
-            button.Alignment = HorizontalAlignment.Left;
-            button.Icon = Icons.Of(ResourceItem(kind));
-            button.ExpandIcon = true;
-            button.AddThemeConstantOverride("icon_max_width", 22);
-            button.AddThemeFontSizeOverride("font_size", 14);
-            Style.Skin(button, Style.PlateNormal, Style.PlateHover, Style.PlateSelected);
-            Style.InkText(button);
-            choices.AddChild(button);
-        }
-
-        string ResourceName(ThingKind kind) => kind == ThingKind.Bush ? "Bushes" : world.Data.Name(ResourceItem(kind));
-        static string ResourceItem(ThingKind kind) => kind == ThingKind.Water ? Water.Liquid : World.ResourceItem(kind);
-    }
-
-    public void Refresh(bool firstPerson) {
-        if (player.Mode == shown && firstPerson == shownFirstPerson) return;
+    public void Refresh() {
+        if (player.Mode == shown) return;
         shown = player.Mode;
-        shownFirstPerson = firstPerson;
         pipeKeys.Visible = shown.Placing == ThingKind.SteelPiping;
-        resources.Visible = shown is ClickMode.Assign { ResourceListOpen: true };
-        chooseResource.Visible = shown is ClickMode.Assign && (!firstPerson || resources.Visible);
         title.Text = shown switch {
             { Placing: ThingKind.SteelPiping } => "Place steel piping",
             ClickMode.Assign => "Click on a resource for a worker to gather. Or choose one from the list.",
