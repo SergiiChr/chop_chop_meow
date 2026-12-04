@@ -19,6 +19,7 @@ public partial class Game {
         await TestClean(CheckIdlePlayerBesideACookingTableGrindsWithItsMortar);
         await TestClean(CheckIdlePlayerBesideABenchKnocksWithItsHammer);
         await TestClean(CheckStrikerBesideAStationLeavesThePlayerHammering);
+        await TestClean(CheckPlayerCanCancelOnlyTheCurrentStationBatch);
         await TestClean(CheckAnvilWithoutAHammerLeavesThePlayerIdle);
         await TestClean(CheckIdlePlayerAtAnAnvilSwingsItsSlottedSteelHammerOffTheStand);
         await TestClean(CheckSmithSwingsTheAnvilsSlottedHammerOffTheStand);
@@ -124,6 +125,29 @@ public partial class Game {
         await Until(() => view.PlayerAnimation == ActorAction.Hammer, "the player hammering beside a worker on strike", 2);
         smith.WageDebt = 0; Hosted.Fire(smith);
         RemoveThings(Hosted, t => t == anvil);
+    }
+
+    /// <summary>The X discards a paused batch at the anvil without spending the next batch's steel or taking the worker mark off.</summary>
+    private async Task CheckPlayerCanCancelOnlyTheCurrentStationBatch() {
+        // Within reach of the slots, but too far to start hammering the waiting batch once the current one is gone.
+        var anvil = Hosted.Add(ThingKind.Anvil, Hosted.Player + new Vector2(2, 0)); SlotPlainestTools(Hosted, anvil);
+        await ClickOn(anvil);
+        Require(Named("cancel_batch")?.IsVisibleInTree() != true, "An idle station must show no X over its progress bar.");
+        int carried = Hosted.Backpack["steel_bar"];
+        Give(Hosted, "steel_bar", 2); Hosted.LoadInput(anvil, "steel_bar", 1);
+        var smith = AddWorker(Hosted, anvil.Pos + new Vector2(0, 1.2f)); Hosted.Assign(smith, anvil);
+        await Until(() => anvil.Processing, "the smith starting a hard-hat batch of steel parts", 3);
+        Hosted.Fire(smith); Hosted.QueueBatch(anvil, "steel_parts");
+        await Until(() => Named("cancel_batch")?.IsVisibleInTree() == true, "an X over the current batch", 2);
+        var cancel = Named("cancel_batch")!;
+        Require(cancel.GetGlobalRect().End.Y <= OnPage("progress")!.GetGlobalRect().Position.Y, "The X must sit above the progress bar.");
+        await Click(cancel);
+        await Until(() => !anvil.Processing && Named("cancel_batch")?.IsVisibleInTree() != true, "the current batch and its X going away", 2);
+        Require(anvil.Batches == 1 && anvil.Keep == "steel_parts" && anvil.Inventory["steel_bar"] == 1,
+            "The waiting batch, its steel bar and the worker mark must stay.");
+        Require(anvil.Inventory["steel_parts"] == 0 && world.Backpack["steel_bar"] == carried,
+            "The cancelled batch must make no product and give back no steel bar.");
+        RemoveThings(Hosted, t => t == anvil); await CloseWithEsc();
     }
 
     /// <summary>An anvil whose hammer is taken off mid-batch waits for one, so the player beside it with none stops hammering.</summary>

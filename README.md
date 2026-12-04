@@ -379,7 +379,11 @@ A station's tool slots sit in the Tools window left of its page, "Available tool
 | Right-click, with Shift or Ctrl | Take 1, 5 or 10 waiting batches off | Take 1, 5 or 10 off and get their materials back |
 
 A right-click on a queue slot in the crafting menu takes batches off the same way.
-A batch leaves the count when it starts, and one in progress cannot be taken off.
+A batch leaves the waiting count when it starts.
+At a station, click the X above the progress bar to cancel just the current batch.
+Ingredients and fuel it already spent are lost.
+The station keeps its hard hat, any waiting batches and everything still in its slots.
+A batch already being made by hand cannot be cancelled.
 
 A station is on one recipe at a time, and its page shows that recipe's slots; the crafting menu queues as many recipes as you like.
 The card of the recipe a station is on has an outline, thicker and with the hard hat when it is also the marked one.

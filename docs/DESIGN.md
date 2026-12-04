@@ -204,7 +204,7 @@ UI and input:
 | `src/BackpackDrawer.cs` | The backpack drawer above the hotbar |
 | `src/InspectPage.cs` | Picks the page for the selected thing or worker, and `ThingPage`, the base of a page about one thing |
 | `src/PagePanel.cs` | `PagePanel`, the base of every page |
-| `src/ProcessRow.cs` | The process row every station shares and the fuel row under its bar |
+| `src/buildings/stations/display/ProcessRow.cs` | The process row every station shares and the fuel row under its bar |
 | `src/JobRow.cs` | A place's job buttons, their worker lists and what each job is called |
 | `src/storage/display/FilterWindow.cs` | The filter window beside the panel |
 | `src/items/display/ItemMoves.cs` | What clicking an item does: reach, refusals and the crate-in-crate warning |
@@ -1462,6 +1462,9 @@ It always puts the mark on the recipe queued.
 `World.SwitchBlock` refuses that turn while a batch is in progress or while the backpack has no room for what leaves (`Inventory.Fits`).
 So batches only wait for the recipe in progress when there is one, and `World.Deserialize` refuses a save where they wait for another.
 `World.Unqueue` takes waiting batches off the count.
+The X in a station's `ProcessRow` calls `World.CancelBatch` to discard the batch without making anything or returning what it spent.
+The mark, waiting count and whatever is still in the slots are unchanged.
+`Thing.BatchNumber` changes when a batch starts, so a late click cannot discard the next batch.
 `World.SetRecipe` moves the mark, and a move to a recipe other than the selected one turns the station to it and drops the batches that waited; `World.MarkBlock` refuses that move while a batch is in progress or `Thing.Inventory` holds anything.
 So a station with a mark is on its marked recipe, and `World.Deserialize` refuses a save where batches wait for another.
 A station takes inputs for the selected recipe and the kept one, and haulers carry out only what neither takes.
