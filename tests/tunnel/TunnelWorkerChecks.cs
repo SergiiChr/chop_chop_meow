@@ -8,6 +8,7 @@ internal static class TunnelWorkerChecks {
         TunnelRubbleChecks.Run(data);
         TunnelCrewChecks.Run(data);
         Test(CheckTwoWorkersCanDigTheUtilityTunnel, data);
+        Test(CheckPickaxeWorkersPlantForAFullSwingBeforeAdvancing, data);
         Test(CheckAPlayerDigsAtTheAdvancingFaceWithAPickaxe, data);
         Test(CheckAUtilityWorkerFetchesAPickaxeAndWalksToTheFace, data);
         Test(CheckWorkersCarryRubbleFromTheFaceToStorage, data);
@@ -63,6 +64,39 @@ internal static class TunnelWorkerChecks {
         world.SetDuty(first, site, JobKind.TunnelWork, false);
         world.SetDuty(third, site, JobKind.TunnelWork, true);
         Require(World.HasDuty(third, site.Id, JobKind.TunnelWork), "another worker can take a freed slot");
+    }
+
+    private static void CheckPickaxeWorkersPlantForAFullSwingBeforeAdvancing(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        site.Progress = world.Tunnel.StageSeconds * .12f;
+        var crew = new Worker[2];
+        for (int i = 0; i < crew.Length; i++) {
+            var at = world.Tunnel.WorkSpot(TunnelStage.UtilityTunnel, .12f, i) - TunnelTerrain.Inward * (.6f + .35f * i);
+            crew[i] = AddWorker(world, at);
+            crew[i].Tool = "steel_pick";
+            world.SetDuty(crew[i], site, JobKind.TunnelWork, true);
+        }
+        var digging = new int[2];
+        var steps = new int[2];
+        for (int frame = 0; frame < 900; frame++) {
+            var before = (crew[0].Pos, crew[1].Pos);
+            world.Tick(1f / 60);
+            for (int i = 0; i < crew.Length; i++) {
+                var miner = crew[i];
+                if (miner.WorkState == WorkerWorkState.Digging) {
+                    Require(miner.Pos.DistanceTo(i == 0 ? before.Item1 : before.Item2) < .001f,
+                        "each miner must plant both feet while swinging");
+                    Require(world.Tunnel.OpenLength - TunnelTerrain.Along(miner.Pos) < 1.08f,
+                        "the miner must step into pickaxe reach before swinging");
+                    digging[i]++;
+                } else if (digging[i] > 0) {
+                    Require(digging[i] >= 47, "a miner must finish at least one full steel-pick swing before stepping again");
+                    steps[i]++;
+                    digging[i] = 0;
+                }
+            }
+        }
+        Require(steps[0] >= 2 && steps[1] >= 2, "both workers must advance again as successive swings open the face");
     }
 
     private static void CheckAUtilityWorkerFetchesAPickaxeAndWalksToTheFace(GameData data) {

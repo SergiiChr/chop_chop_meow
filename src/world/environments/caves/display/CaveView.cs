@@ -42,11 +42,15 @@ internal sealed partial class CaveView : Node3D {
 
     private static ShaderMaterial MakeRock() {
         var rock = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/environment/cave/cave_rock.gdshader") };
+        ApplyRockScan(rock);
+        rock.SetShaderParameter("far_opening", BadlandsTerrain.Mouth + Vector2.Down * BadlandsPortal.DaylightDepth);
+        return rock;
+    }
+
+    internal static void ApplyRockScan(ShaderMaterial rock) {
         rock.SetShaderParameter("rock_albedo", ModelKit.ScanMap(Scan.CaveRock, "albedo"));
         rock.SetShaderParameter("rock_normal", ModelKit.ScanMap(Scan.CaveRock, "bump"));
         rock.SetShaderParameter("rock_height", ModelKit.ScanMap(Scan.CaveRock, "height"));
-        rock.SetShaderParameter("far_opening", BadlandsTerrain.Mouth + Vector2.Down * BadlandsPortal.DaylightDepth);
-        return rock;
     }
 
     public override void _Ready() {

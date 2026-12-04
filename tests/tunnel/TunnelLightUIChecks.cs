@@ -23,6 +23,24 @@ public partial class Game {
         Hosted.SetDuty(worker, site, JobKind.TunnelWork, true);
         Warp(Hosted, TunnelTerrain.At(TunnelTerrain.Along(stand) - 1.6f));
         await Until(HeadlampBeams, "a nearby worker's headlamp lighting the dark excavation face");
+        int before = sounds.Played;
+        await Until(() => sounds.Heard("mine_ore", before), "the worker striking the rock with the steel pick", 5);
+        var rig = view.WorkerRig(worker.Id);
+        var tip = rig.Root.Transform * rig.Holds(ActorRig.PickPoint);
+        var flat = new Vector2(tip.X, tip.Z);
+        float side = TunnelTerrain.Across(flat);
+        float surface = world.Tunnel.OpenLength + TunnelShape.FaceDepth(side, tip.Y);
+        Checks.Require(view.WorkerAnimation(worker.Id) == ActorAction.SteelMine && tip.Y is > 1.3f and < 1.85f
+            && Mathf.Abs(TunnelTerrain.Along(flat) - surface) < .12f
+            && Mathf.Abs(side - TunnelTerrain.Across(worker.Pos)) < .43f,
+            $"the steel point should hit the worker's side of the face as the blow sounds, got {tip} at {world.Tunnel.DigFace}");
+        var motes = view.FindChild("Effects", true, false)!.GetChildren().OfType<MeshInstance3D>();
+        Checks.Require(motes.Count(mote => mote.IsVisibleInTree() && mote.GlobalPosition.DistanceTo(tip) < .40f) >= 10,
+            "a steel pick should throw rock chips, dust and sparks from the contact");
+        await Until(() => {
+            var lifted = rig.Root.Transform * rig.Holds(ActorRig.PickPoint);
+            return lifted.Y > tip.Y + .15f && (tip - lifted).Dot(WorldView.To3(TunnelTerrain.Inward)) > .25f;
+        }, "the pick lifting clear of the rock after the blow", 3);
         Hosted.SetDuty(worker, site, JobKind.TunnelWork, false);
         await Frames();
         Checks.Require(HeadlampBeams(), "the worker keeps the headlamp on when the job ends but they are still inside");

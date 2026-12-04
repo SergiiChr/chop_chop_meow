@@ -103,7 +103,7 @@ public sealed partial class TunnelProject {
     /// <summary>Where each worker can reach the advancing face from the floor already open.</summary>
     internal Vector2 WorkSpot(TunnelStage stage, float progress, int crewIndex) {
         float distance = Mathf.Clamp(progress, 0, 1) * TunnelTerrain.Length - .9f;
-        if (stage == TunnelStage.UtilityTunnel) distance = Math.Min(distance, OpenLength - .65f);
+        if (stage == TunnelStage.UtilityTunnel) distance = Math.Min(progress * TunnelTerrain.Length, OpenLength) - .72f;
         if (stage == TunnelStage.ClearRubble) {
             float side = (crewIndex % 3) switch { 0 => -.84f, 1 => .84f, _ => 0 };
             return TunnelTerrain.At(distance - .55f * (crewIndex / 3), side);

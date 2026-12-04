@@ -7,6 +7,7 @@ namespace ChopChopMeow;
 internal sealed partial class TunnelView : Node3D {
     private static readonly StringName Span = "span", BuildHeight = "build_height", Interior = "interior", InteriorLight = "interior_light",
         Cutaway = "cutaway", Viewer = "viewer", CameraBack = "camera_back", Cuttable = "cuttable", Covered = "covered", Sockets = "sockets";
+    private static readonly StringName RawRock = "raw_rock", WorkFace = "work_face";
     private static readonly Lazy<ShaderMaterial> Stone = new(Material);
     private const int Sections = 24, MouthCourses = 13;
     private const float MouthWork = 2.2f;
@@ -21,6 +22,9 @@ internal sealed partial class TunnelView : Node3D {
     private MeshInstance3D rubbleFace = null!, farRubbleFace = null!;
     private readonly MeshInstance3D[] valley = new MeshInstance3D[3], badlands = new MeshInstance3D[3];
     private MeshInstance3D face = null!, valleyApron = null!, badlandsApron = null!;
+    private readonly Node3D portals = new();
+    private readonly PickSurface[,] entranceRock = new PickSurface[2, 3];
+    private PickSurface faceRock;
     private TunnelFuseView? fuse;
     private float lastOpen = -1, lastWide = -1, lastCleared = -1, lastLined = -1;
     private bool lastActive;
@@ -30,24 +34,84 @@ internal sealed partial class TunnelView : Node3D {
     public override void _Ready() {
         for (int i = 0; i < Sections; i++) {
             float from = Boundary(i), to = Boundary(i + 1);
-            narrowFloor[i] = Add(TunnelShape.Bed(from, to, TunnelTerrain.NarrowHalfWidth), true);
-            wideFloor[i] = Add(TunnelShape.Bed(from, to, TunnelTerrain.WideHalfWidth), true);
-            narrow[i] = Add(TunnelShape.Shell(from, to, false, false), true);
-            wide[i] = Add(TunnelShape.Shell(from, to, true, false), true);
+            narrowFloor[i] = Add(TunnelShape.Bed(from, to, TunnelTerrain.NarrowHalfWidth), true, raw: true);
+            wideFloor[i] = Add(TunnelShape.Bed(from, to, TunnelTerrain.WideHalfWidth), true, raw: true);
+            narrow[i] = Add(TunnelShape.Shell(from, to, false, false), true, raw: true);
+            wide[i] = Add(TunnelShape.Shell(from, to, true, false), true, raw: true);
             lined[i] = Add(TunnelShape.Shell(from, to, true, true), true);
             rubble[i] = Rubble(TunnelRubbleShape.Heap(from, to, i));
         }
         rubbleFace = Rubble(TunnelRubbleShape.Heap(.21f, .51f, 71, edge: true));
         farRubbleFace = Rubble(TunnelRubbleShape.Heap(TunnelTerrain.Length - 1.06f, TunnelTerrain.Length - .84f, 67, edge: true));
         for (int i = 0; i < loosePiles.Length; i++) loosePiles[i] = Rubble(PileMeshes.Value[i][0]);
+        AddChild(portals);
         for (int i = 0; i < valley.Length; i++) {
-            valley[i] = Add(TunnelShape.Portal(0, true, i != 0, i == 2), cuttable: true);
-            badlands[i] = Add(TunnelShape.Portal(TunnelTerrain.Length, false, i != 0, i == 2), cuttable: true);
+            valley[i] = Add(TunnelShape.Portal(0, true, i != 0, i == 2), parent: portals);
+            badlands[i] = Add(TunnelShape.Portal(TunnelTerrain.Length, false, i != 0, i == 2), parent: portals);
+            entranceRock[0, i] = new PickSurface(valley[i].Mesh);
+            entranceRock[1, i] = new PickSurface(badlands[i].Mesh);
         }
-        valleyApron = Add(TunnelShape.Apron(0, -3.1f));
-        badlandsApron = Add(TunnelShape.Apron(TunnelTerrain.Length, 3.1f));
-        face = Add(TunnelShape.Face(), cuttable: true);
+        valleyApron = Add(TunnelShape.Apron(0, -3.1f), parent: portals);
+        badlandsApron = Add(TunnelShape.Apron(TunnelTerrain.Length, 3.1f), parent: portals);
+        face = Add(TunnelShape.Face(), cuttable: true, raw: true);
+        face.SetInstanceShaderParameter(WorkFace, true);
+        faceRock = new PickSurface(face.Mesh);
         face.Basis = new Basis(WorldView.To3(TunnelTerrain.Side), Vector3.Up, WorldView.To3(TunnelTerrain.Inward));
+    }
+
+    /// <summary>The opening itself and the visible rock or masonry around it select the project from outside.</summary>
+    internal bool PickEntrance(Vector3 origin, Vector3 direction, bool far, out float nearest) {
+        nearest = float.MaxValue;
+        var parts = far ? badlands : valley;
+        if (!Visible || !(parts[0].Visible || parts[1].Visible || parts[2].Visible)) return false;
+        float courseHeight = TunnelShape.PortalHeight * (far ? badlandsCourse : valleyCourse) / MouthCourses;
+        for (int i = 0; i < parts.Length; i++) {
+            if (!parts[i].Visible) continue;
+            bool partial = parts[1].Visible && parts[2].Visible;
+            float low = partial && i == 1 ? courseHeight : float.MinValue;
+            float high = partial && i == 2 ? courseHeight : float.MaxValue;
+            nearest = entranceRock[far ? 1 : 0, i].Hit(origin, direction, nearest, low, high);
+        }
+        // Early in digging, the foot of the sloping face sticks out past the mouth.
+        if (!far && face.Visible && lastOpen + faceRock.Bounds.Position.Z <= 0) {
+            var local = face.Transform.AffineInverse();
+            nearest = faceRock.Hit(local * origin, local.Basis * direction, nearest);
+        }
+        var axis = WorldView.To3(TunnelTerrain.Inward);
+        var mouth = WorldView.To3(far ? TunnelTerrain.BadlandsEnd : TunnelTerrain.ValleyEnd);
+        float step = direction.Dot(axis);
+        if (Math.Abs(step) > .0001f) {
+            float depth = (mouth - origin).Dot(axis) / step;
+            var point = origin + direction * depth - mouth;
+            if (depth > 0 && depth < nearest && TunnelShape.InOpening(point.Dot(WorldView.To3(TunnelTerrain.Side)),
+                    point.Y, !parts[0].Visible)) nearest = depth;
+        }
+        return nearest < float.MaxValue;
+    }
+
+    /// <summary>A miner close to the sloping face strikes higher, reaching down as the face moves away.</summary>
+    internal Vector3? PickStrike(Vector2 stand) {
+        if (!face.Visible) return null;
+        var local = face.Transform.AffineInverse() * WorldView.To3(stand);
+        local.Y = Mathf.Clamp(2.23f + .73f * local.Z, 1.15f, 1.72f);
+        var direction = Vector3.Back;
+        float hit = faceRock.Hit(local, direction, float.MaxValue);
+        return hit < float.MaxValue ? face.Transform * (local + direction * hit) : null;
+    }
+
+    private readonly struct PickSurface(Mesh mesh) {
+        internal readonly Aabb Bounds = mesh.GetAabb();
+        private readonly Vector3[] faces = mesh.GetFaces();
+
+        internal float Hit(Vector3 origin, Vector3 direction, float nearest, float low = float.MinValue, float high = float.MaxValue) {
+            if (!WorldView.RayBox(origin, direction, Bounds, out float box) || box >= nearest) return nearest;
+            for (int i = 0; i < faces.Length; i += 3) {
+                if (NatureShape.Hit(origin, direction, faces[i], faces[i + 1], faces[i + 2]) is not float hit || hit >= nearest) continue;
+                float y = origin.Y + direction.Y * hit;
+                if (y >= low && y <= high) nearest = hit;
+            }
+            return nearest;
+        }
     }
 
     internal static void Warm(Node3D stage) {
@@ -80,6 +144,7 @@ internal sealed partial class TunnelView : Node3D {
         }
         if (cutaway != lastCutaway) {
             Stone.Value.SetShaderParameter(Cutaway, cutaway);
+            portals.Visible = !cutaway;
             lastCutaway = cutaway;
         }
         if (cutaway) {
@@ -171,7 +236,7 @@ internal sealed partial class TunnelView : Node3D {
 
     private static float Boundary(int index) => TunnelTerrain.Length * index / Sections;
 
-    private MeshInstance3D Add(Mesh mesh, bool inside = false, bool cuttable = false) {
+    private MeshInstance3D Add(Mesh mesh, bool inside = false, bool cuttable = false, bool raw = false, Node3D? parent = null) {
         var node = new MeshInstance3D {
             Mesh = mesh,
             MaterialOverride = Stone.Value,
@@ -179,9 +244,10 @@ internal sealed partial class TunnelView : Node3D {
             CastShadow = inside ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On
         };
         node.SetInstanceShaderParameter(Interior, inside);
+        node.SetInstanceShaderParameter(RawRock, raw);
         node.SetInstanceShaderParameter(Cuttable, inside || cuttable);
         node.SetInstanceShaderParameter(InteriorLight, inside ? .10f : .035f);
-        AddChild(node);
+        (parent ?? this).AddChild(node);
         return node;
     }
 
@@ -193,6 +259,7 @@ internal sealed partial class TunnelView : Node3D {
 
     private static ShaderMaterial Material() {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/environment/tunnel/tunnel.gdshader") };
+        CaveView.ApplyRockScan(material);
         var start = TunnelTerrain.ValleyEnd; var axis = TunnelTerrain.Inward;
         material.SetShaderParameter("axis", new Vector4(start.X, start.Y, axis.X, axis.Y));
         material.SetShaderParameter("tunnel_length", TunnelTerrain.Length);

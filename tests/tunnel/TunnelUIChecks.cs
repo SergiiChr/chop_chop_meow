@@ -49,6 +49,11 @@ public partial class Game {
             "the GPS ceasing to point at the site once marked");
         await Until(() => panel.Visible && panel.Selection.Thing == site!.Id, "the newly marked tunnel opening its panel");
         await CloseWithEsc();
+        await Click(view.Screen(TunnelTerrain.At(0, 4.8f), 1.05f));
+        Require(!panel.Visible || panel.Selection.Thing != site!.Id, "the cliff beside the entrance should not select the tunnel");
+        await Click(view.Screen(TunnelTerrain.At(.4f, 1.5f), 1.05f));
+        await Until(() => panel.Visible && panel.Selection.Thing == site!.Id, "clicking the rock rim opening the tunnel panel");
+        await CloseWithEsc();
         RemoveThings(Hosted, thing => thing == site);
         Warp(Hosted, home);
         await Frames();

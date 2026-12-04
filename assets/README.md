@@ -67,8 +67,9 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/world/environments/tunnel/display/TunnelShape.cs` builds the fractured rock and the stone lining of the tunnel.
   Its finished mouths have wedge-shaped arch stones, staggered grey masonry, a mossy top course and sloping wing walls.
   The placement outline follows the cliff surface at the valley entrance.
-  Inside, the overhead camera cuts away the near wall and roof around the player. Entrance daylight and headlamps
-  illuminate the exposed rock. `TunnelRubbleShape` uses the natural cave blockage's rounded boulders across the face.
+  The raw walls have fractured ledges and the floor has a worn centre and raised edges. Both use the cave rock scan.
+  The foot of the digging face slopes toward the workers. The overhead cutaway hides the exterior rim.
+  Entrance daylight and headlamps illuminate the exposed rock. `TunnelRubbleShape` uses the natural cave blockage's rounded boulders across the face.
   Smaller stones collect in two piles behind the shovelers. `TunnelCrewView` follows a stone from the shovel blade
   to its pile and shows the stone in a carrier's hands on the way out.
   `TunnelMarkerProp` draws the survey board and charge recesses. `TunnelFuseView` draws the cord, charred section

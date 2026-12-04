@@ -152,7 +152,7 @@ public partial class WorldView : Node3D {
     }
     // The host keeps the original teal; each guest keeps the first one free when it joined.
     internal static readonly string[] Shirts = { "2f7f86", "a8473a", "7a5c9e", "c9a23b" };
-    private readonly Dictionary<int, (ActorRig Rig, ActorState State, LocalClock WaterClock, TunnelCrewView Tunnel, (MeshInstance3D Mesh, Material Material)[] Parts)> crew = new();
+    private readonly Dictionary<int, (ActorRig Rig, ActorState State, LocalClock WorkClock, TunnelCrewView Tunnel, (MeshInstance3D Mesh, Material Material)[] Parts)> crew = new();
     private readonly Dictionary<Wolf, WolfModel> wolves = new();
     private readonly Dictionary<TradeOrder, WorldModels.CartModel> carts = new();
     /// <summary>The village's carts no order holds, built while loading and reused for every trip.</summary>
@@ -385,10 +385,7 @@ public partial class WorldView : Node3D {
 
     private ActorRig MakePlayerRig(string shirt, bool local) {
         var rig = new ActorRig(ActorSkin.Player, shirt);
-        if (local) {
-            FirstPersonCamera.SetHeadLayer(rig.Head);
-            TunnelLightView.ReceivePlayer(rig.Root);
-        }
+        if (local) FirstPersonCamera.SetHeadLayer(rig.Head);
         CaveMouthLight.Receive(rig.Root);
         people.AddChild(rig.Root);
         return rig;
@@ -465,6 +462,7 @@ public partial class WorldView : Node3D {
     /// <summary>Where the window's own player's blow lands, or null when it lands on nothing.</summary>
     public Vector3? PlayerMark => player.Mark;
     public ActorAction OtherAnimation(int id) => others.TryGetValue(id, out var other) ? other.State.Action : ActorAction.Idle;
+    internal ActorRig WorkerRig(int id) => crew[id].Rig;
     public ActorAction WorkerAnimation(int id) => crew.TryGetValue(id, out var entry) ? entry.State.Action : ActorAction.Idle;
     /// <summary>The tool a worker's figure shows in hand, or null for none.</summary>
     public string? WorkerTool(int id) => crew.TryGetValue(id, out var entry) ? entry.Rig.ToolShown : null;
@@ -519,7 +517,7 @@ public partial class WorldView : Node3D {
         }
         if (camera.Projection != Camera3D.ProjectionType.Orthogonal) {
             camera.SetOrthogonal(BaseSize, 1, OverheadFar);
-            camera.CullMask |= FirstPersonCamera.HeadLayer | TunnelLightView.PlayerLayer;
+            camera.CullMask |= FirstPersonCamera.HeadLayer;
             SetFirstPersonBackground(false);
         }
         camera.Size = (AnimationReview ? (ReviewWolfClip >= 0 ? 3.2f : ReviewClip >= 0 ? 2.6f : WaterReview != null ? 3.4f : 11) / ReviewZoom : BaseSize) / Zoom;
@@ -742,6 +740,9 @@ public partial class WorldView : Node3D {
         Thing? best = null, wideTrunk = null;
         nearest = float.MaxValue;
         float wideTrunkDistance = float.MaxValue;
+        if (!belowShown && !tunnelShown && World.Tunnel.Site is Thing site
+            && World.Sees(badlandsShown ? TunnelTerrain.BadlandsEnd : TunnelTerrain.ValleyEnd)
+            && tunnelView.PickEntrance(origin, direction, badlandsShown, out nearest)) best = site;
         // Hits follow what is drawn, including memories, but only things that still exist can be picked.
         World.CollectKnown(picking);
         bool firstPerson = FirstPerson;
@@ -1051,12 +1052,17 @@ public partial class WorldView : Node3D {
                 worker.WorkState is WorkerWorkState.TunnelShoveling or WorkerWorkState.TunnelStepping or WorkerWorkState.TunnelPicking;
             if (atRubble && worker.WorkState == WorkerWorkState.TunnelPicking)
                 facing = World.Tunnel.RubblePile(assignment!, worker.TunnelPile);
-            else if (atRubble || assignment?.Kind == ThingKind.Tunnel && work is ActorAction.Mine or ActorAction.Dig or ActorAction.Hammer)
+            else if (atRubble || assignment?.Kind == ThingKind.Tunnel && work is ActorAction.Mine or ActorAction.SteelMine or ActorAction.Dig or ActorAction.Hammer)
                 facing = worker.Pos + TunnelTerrain.Inward;
             else if (worker.TunnelStone && work == ActorAction.Carry) facing = worker.Pos;
             if (assignment is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) facing = PierSite.ConstructionTarget(assignment);
             bool sameAction = state.Action == work;
-            state.Update(worker.Pos, work, facing, dt, backing: atRubble, eating: campfire.Eating);
+            bool pickingTunnel = work == ActorAction.SteelMine && assignment?.Kind == ThingKind.Tunnel;
+            state.Update(worker.Pos, work, facing, dt, backing: atRubble, swingAim: pickingTunnel ? TunnelTerrain.Inward : null, eating: campfire.Eating);
+            if (pickingTunnel) {
+                float swing = Clocked(entry.WorkClock, worker.TunnelWorkClock, sameAction, dt);
+                state.Time = Math.Clamp(swing, 0, ActorAnimation.Duration(work));
+            }
             state.Mark = Mark(assignment, state, work);
             bool waterTool = BarrelHaul.Vessel(worker.Tool);
             var toolUnit = waterTool ? worker.ToolSlot.Object(worker.Tool) : null;
@@ -1074,7 +1080,7 @@ public partial class WorldView : Node3D {
                     ThingKind.Water => To3(Terrain.WaterPoint(worker.Pos) - (worker.Pos - Terrain.Lake).Normalized() * .45f),
                     _ => To3(waterTarget.Pos)
                 };
-                float progress = Math.Clamp(Clocked(entry.WaterClock, worker.WaterProgress, sameAction, dt), 0, 1);
+                float progress = Math.Clamp(Clocked(entry.WorkClock, worker.WaterProgress, sameAction, dt), 0, 1);
                 bool watering = waterTarget.Kind == ThingKind.Farm;
                 state.Surface = default;
                 WorkerWaterView.Show(entry.Rig, worker.Pos, point, worker.WaterAction, waterTarget.Kind == ThingKind.Hut, progress, vessel, filled,
@@ -1091,7 +1097,9 @@ public partial class WorldView : Node3D {
                     vessel = Vessels.LookOf(World.Data, load, loadUnit);
                     filled = Vessels.LitersIn(loadUnit) > 0;
                 }
-                Pose(entry.Rig, state, Grade(ActorAnimation.Tool(work), slotted ?? worker.Tool, assignment?.Tools),
+                var held = assignment?.TunnelStage == TunnelStage.UtilityTunnel && worker.WorkState == WorkerWorkState.TunnelStepping
+                    ? worker.Tool : ActorAnimation.Tool(work);
+                Pose(entry.Rig, state, Grade(held, slotted ?? worker.Tool, assignment?.Tools),
                     surface: World, dt: dt, barrel: work == ActorAction.Carry && Barrel.In(worker.Bag) != null,
                     vessel: work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry ? vessel : null, filled: filled,
                     motion: World.Remote ? null : worker.SurfaceCrossing, report: World.ReportedCrossings.GetValueOrDefault(-worker.Id));
@@ -1432,10 +1440,15 @@ public partial class WorldView : Node3D {
 
     /// <summary>Where the rake, shovel or other tool aims during work.</summary>
     private Vector3? Mark(Thing? subject, ActorState state, ActorAction action) {
+        state.PickingWall = subject is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel };
         if (subject == null) return null;
         if (action == ActorAction.Rake) return To3(subject.Pos);
-        if (subject is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel } && action is ActorAction.Mine or ActorAction.SteelMine)
-            return To3(World.Tunnel.DigFace, .95f);
+        if (subject.Kind == ThingKind.Tunnel && action is ActorAction.Mine or ActorAction.SteelMine) {
+            if (tunnelView.PickStrike(state.Position) is Vector3 contact) return contact;
+            const float height = .95f;
+            float side = Math.Clamp(TunnelTerrain.Across(state.Position), -.78f, .78f);
+            return To3(TunnelTerrain.At(World.Tunnel.OpenLength + TunnelShape.FaceDepth(side, height), side), height);
+        }
         if (subject is { Kind: ThingKind.Hole, Id: 0 } && action == ActorAction.Dig)
             return To3(subject.Pos, SandIsland.Dry(subject.Pos) ? SandIsland.Height(subject.Pos) : 0);
         if (!props.TryGetValue(subject.Id, out var prop)) return null;
@@ -2696,7 +2709,7 @@ public partial class WorldView : Node3D {
             environment.AmbientLightEnergy = belowShown && CaveReviewLight ? .55f : 0;
             environment.BackgroundColor = Colors.Black;
         }
-        tunnelLight.Update(World, tunnelShown, FirstPerson, camera.GlobalBasis.Z, lightColor);
+        tunnelLight.Update(World, tunnelShown, FirstPerson, lightColor);
     }
 
     /// <summary>Hides the valley and its daylight from a player in the caves, and shows them the rock round them.</summary>

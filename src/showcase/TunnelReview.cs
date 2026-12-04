@@ -54,7 +54,7 @@ internal sealed class TunnelReview(World world, WorldView view, SidePanel panel,
         if (Launch.Has("--hide-ui")) ui.Visible = false;
     }
     private void Crew(Thing site, TunnelStage stage) {
-        int count = stage == TunnelStage.ClearRubble ? 5 : 1;
+        int count = stage == TunnelStage.ClearRubble ? 5 : stage == TunnelStage.UtilityTunnel && Launch.Has("--tunnel-pair") ? 2 : 1;
         if (stage == TunnelStage.ClearRubble) {
             // Start just before a load comes loose, with storage behind the crew.
             site.Progress = Math.Max(world.Data.HourSeconds,
@@ -65,6 +65,7 @@ internal sealed class TunnelReview(World world, WorldView view, SidePanel panel,
         }
         for (int i = 0; i < count; i++) {
             var at = world.Tunnel.WorkSpot(stage, site.Progress / world.Tunnel.StageSeconds, i);
+            if (stage == TunnelStage.UtilityTunnel) at -= TunnelTerrain.Inward * (.48f + .30f * i);
             var worker = new Worker {
                 Id = world.S.NextId++,
                 Name = $"Tunnel worker {i + 1}",

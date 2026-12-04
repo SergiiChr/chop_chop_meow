@@ -267,7 +267,7 @@ public sealed class Worker : IWalker {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? DrainingLiquid { get; set; }
     /// <summary>When on the world's clock a load with nowhere to go looks for a place to take it again.</summary>
     [JsonIgnore] public float LookAgain { get; set; }
-    /// <summary>The clearing worker's current shovel stroke or stone pickup, in seconds.</summary>
+    /// <summary>Seconds into a tunnel worker's pickaxe swing, shovel stroke or stone pickup.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float TunnelWorkClock { get; set; }
     /// <summary>The pile the clearing worker tosses to or picks up from, or zero while they do neither.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int TunnelPile { get; set; }
@@ -287,7 +287,7 @@ public sealed class Worker : IWalker {
     [JsonIgnore] public Vector2 RouteTarget { get; set; } = new(-100, -100);
     [JsonIgnore] public float RouteRetry { get; set; }
     [JsonIgnore] public WorkerWorkState WorkState { get; set; }
-    /// <summary>A shoveller already taking a deliberate step up to the advancing face.</summary>
+    /// <summary>A worker taking a step up to the advancing tunnel face.</summary>
     [JsonIgnore] internal bool TunnelRepositioning { get; set; }
     /// <summary>The direction the worker faces while sitting at lunch, in radians.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float LunchHeading { get; set; }

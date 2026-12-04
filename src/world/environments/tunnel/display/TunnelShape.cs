@@ -6,21 +6,40 @@ namespace ChopChopMeow;
 /// <summary>Fractured rock, the dressed stone vault, and the retaining walls at each mouth.</summary>
 internal static class TunnelShape {
     private static readonly Color Raw = new("66605a"), Mortar = new("524d45"), Brick = new("78777a"), Moss = new("60634d");
-    private const int RingStones = 11;
+    private const int RingStones = 11, RockRows = 6;
     private const float WideSpring = 1.47f, NarrowSpring = 1.17f;
     private const float BedEdge = .085f;
     internal const float PortalHeight = TunnelTerrain.WideCeiling + .84f;
 
     internal static Mesh Bed(float from, float to, float width) {
         using var mesh = Begin();
-        var earth = new Color("777064");
-        for (int i = 0; i < 5; i++) {
-            float left = Mathf.Lerp(-width, width, i / 5f);
-            float right = Mathf.Lerp(-width, width, (i + 1) / 5f);
-            Quad(mesh, At(left, BedEdge, from), At(right, BedEdge, from), At(right, BedEdge, to), At(left, BedEdge, to),
-                earth.Darkened(.07f * (i % 3)));
+        const int lanes = 8;
+        for (int row = 0; row < RockRows; row++) {
+            for (int lane = 0; lane < lanes; lane++) {
+                var a = Point(lane, row); var b = Point(lane + 1, row);
+                var c = Point(lane + 1, row + 1); var d = Point(lane, row + 1);
+                if ((row + lane) % 2 == 0) Quad(mesh, d, c, b, a, Raw);
+                else Quad(mesh, c, b, a, d, Raw);
+            }
         }
         return mesh.Commit();
+
+        Vector3 Point(int lane, int row) {
+            float along = Mathf.Lerp(from, to, row / (float)RockRows);
+            float side = (lane * 2f / lanes - 1) * width;
+            if (lane == 0 || lane == lanes) return At(side, BedHeight(side, width, along), along);
+            side += .09f * CaveNoise.Line(along * 3, lane);
+            if (row > 0 && row < RockRows) along += .10f * CaveNoise.Ground(side * 3, along * 3, 61);
+            return At(side, BedHeight(side, width, along), along);
+        }
+    }
+
+    private static float BedHeight(float side, float width, float along) {
+        float edge = Mathf.SmoothStep(width * .5f, width, Math.Abs(side));
+        float height = .029f * CaveNoise.Ground(side * 2.3f, along * 2.3f, 11)
+            + edge * (.09f + .08f * CaveNoise.Ground(side * 2, along * 2, 12));
+        float apron = Mathf.SmoothStep(0, .7f, Math.Min(along, TunnelTerrain.Length - along));
+        return Mathf.Lerp(BedEdge, .035f + height, apron);
     }
 
     internal static Mesh Shell(float from, float to, bool wide, bool lined) {
@@ -28,12 +47,12 @@ internal static class TunnelShape {
         float w = wide ? TunnelTerrain.WideHalfWidth : TunnelTerrain.NarrowHalfWidth;
         float spring = wide ? WideSpring : NarrowSpring;
         float crown = wide ? TunnelTerrain.WideCeiling : TunnelTerrain.NarrowCeiling;
-        Strip(-w, -.08f, -w, spring);
+        Wall(-w, lined ? -.10f : 0, spring);
         for (int i = 0; i < RingStones; i++) {
             Vector2 a = Arch(i / (float)RingStones, w, spring, crown), b = Arch((i + 1f) / RingStones, w, spring, crown);
             Strip(a.X, a.Y, b.X, b.Y);
         }
-        Strip(w, spring, w, -.08f);
+        Wall(w, spring, lined ? -.10f : 0);
 
         if (lined) {
             int courses = Math.Max(1, (int)MathF.Ceiling((to - from) / .39f));
@@ -60,20 +79,36 @@ internal static class TunnelShape {
         }
         return mesh.Commit();
 
+        void Wall(float x, float low, float high) {
+            int rows = lined ? 1 : 4;
+            for (int j = 0; j < rows; j++)
+                Strip(x, Mathf.Lerp(low, high, j / (float)rows), x, Mathf.Lerp(low, high, (j + 1f) / rows));
+        }
+
         void Strip(float ax, float ay, float bx, float by) {
             if (lined) {
                 Quad(mesh, At(ax, ay, from), At(bx, by, from), At(bx, by, to), At(ax, ay, to), Mortar);
                 return;
             }
-            for (int k = 0; k < 3; k++) {
-                float start = Mathf.Lerp(from, to, k / 3f), end = Mathf.Lerp(from, to, (k + 1f) / 3);
-                Vector3 a = Broken(ax, ay, start), b = Broken(bx, by, start), c = Broken(bx, by, end), d = Broken(ax, ay, end);
-                float roll = Mathf.Sin(ax * 4.5f + ay * 4.3f + start * 4.9f);
-                var middle = (a + b + c + d) * .25f + Vector3.Up * (.08f * roll);
-                Triangle(mesh, a, b, middle, Raw.Lightened(.045f + roll * .025f));
-                Triangle(mesh, b, c, middle, Raw.Darkened(.025f - roll * .025f));
-                Triangle(mesh, c, d, middle, Raw.Darkened(.07f + roll * .03f));
-                Triangle(mesh, d, a, middle, Raw.Lightened(.035f - roll * .03f));
+            for (int k = 0; k < RockRows; k++) {
+                var a = RockPoint(ax, ay, k); var b = RockPoint(bx, by, k);
+                var c = RockPoint(bx, by, k + 1); var d = RockPoint(ax, ay, k + 1);
+                if ((k + Mathf.RoundToInt(ay * 5)) % 2 == 0) Quad(mesh, a, b, c, d, Raw);
+                else Quad(mesh, b, c, d, a, Raw);
+            }
+
+            Vector3 RockPoint(float side, float height, int ring) {
+                float along = Mathf.Lerp(from, to, ring / (float)RockRows);
+                if (height == 0) return At(side, BedHeight(side, w, along), along);
+                float band = height + side * .35f;
+                if (ring > 0 && ring < RockRows) along += .11f * CaveNoise.Ground(along * 3, band * 3, 43);
+                float chip = CaveNoise.Ground(along * 2.8f, band * 2.8f, 47);
+                float seam = CaveNoise.Ground(along * 1.2f, band * 4.1f, 53);
+                float relief = .12f * chip + .12f * seam;
+                // The right wall meets the charge collars at shoulder height.
+                if (!wide && side > 0) relief *= Mathf.SmoothStep(.15f, .52f, Math.Abs(height - TunnelTerrain.ChargeHeight));
+                float y = height + .095f * CaveNoise.Ground(along * 2.1f, band * 2.7f, 59);
+                return At(side + side / w * relief, y, along);
             }
         }
     }
@@ -85,7 +120,8 @@ internal static class TunnelShape {
         for (int y = 0; y < rows; y++)
             for (int x = 0; x < columns; x++) {
                 var a = Point(x, y); var b = Point(x + 1, y); var c = Point(x + 1, y + 1); var d = Point(x, y + 1);
-                var m = (a + b + c + d) * .25f + Vector3.Back * (.14f * Hash(x * 9 + y));
+                var m = (a + b + c + d) * .25f;
+                m.Z = FaceDepth(m.X, m.Y);
                 Triangle(mesh, a, b, m, Tint(Raw, x + y * 3));
                 Triangle(mesh, b, c, m, Tint(Raw, x * 2 + y * 5));
                 Triangle(mesh, c, d, m, Tint(Raw, x * 3 + y * 7));
@@ -98,9 +134,18 @@ internal static class TunnelShape {
             const float crown = TunnelTerrain.NarrowCeiling + .32f;
             float rise = Mathf.Lerp(-.12f, crown, y / (float)rows);
             float arch = MathF.Sqrt(Math.Max(.054f, 1 - MathF.Pow(Math.Max(0, (rise - NarrowSpring) / (crown - NarrowSpring)), 2)));
-            return new Vector3((x / (float)columns * 2 - 1) * (TunnelTerrain.NarrowHalfWidth + .16f) * arch, rise,
-                Hash(x * 13 + y * 7) * .16f - .036f);
+            float side = (x / (float)columns * 2 - 1) * (TunnelTerrain.NarrowHalfWidth + .19f) * arch;
+            return new Vector3(side, rise, FaceDepth(side, rise));
         }
+    }
+
+    /// <summary>The foot of the working face projects into the passage below the fractured rock at pick height.</summary>
+    internal static float FaceDepth(float across, float height) {
+        float depth = Mathf.Clamp((height - 1.03f) * .62f, -.65f, .48f)
+            + .105f * CaveNoise.Ground(across * 3.4f, height * 3.1f, 79);
+        float edge = Mathf.SmoothStep(.78f, TunnelTerrain.NarrowHalfWidth, Math.Abs(across));
+        edge = Math.Max(edge, Mathf.SmoothStep(1.65f, TunnelTerrain.NarrowCeiling, height));
+        return Mathf.Lerp(depth, Math.Min(-.06f, depth), edge);
     }
 
     /// <summary>The opening ring, coursed grey retaining face, lintel courses and sloped wing walls.</summary>
@@ -299,12 +344,18 @@ internal static class TunnelShape {
         }
     }
 
+    internal static bool InOpening(float across, float y, bool wide) {
+        float width = wide ? TunnelTerrain.WideHalfWidth : TunnelTerrain.NarrowHalfWidth;
+        float spring = wide ? WideSpring : NarrowSpring;
+        float crown = wide ? TunnelTerrain.WideCeiling : TunnelTerrain.NarrowCeiling;
+        float rise = Math.Max(0, y - spring) / (crown - spring);
+        return y >= 0 && across * across / (width * width) + rise * rise <= 1;
+    }
+
     private static Vector2 Arch(float fraction, float width, float spring, float crown) =>
         new(-width * Mathf.Cos(fraction * Mathf.Pi), spring + (crown - spring) * Mathf.Sin(fraction * Mathf.Pi));
 
     private static Vector3 At(float side, float y, float distance) => WorldView.To3(TunnelTerrain.At(distance, side), y);
-    private static Vector3 Broken(float x, float y, float distance) =>
-        At(x * (1 + .045f * Mathf.Sin(distance * 1.7f + y * 4.1f)), y + .05f * Mathf.Sin(distance * 2.1f + x * 5.1f), distance);
     private static Color Tint(Color c, int seed) => c.Lerp(new Color("4a443b"), .38f * Hash(seed));
     private static float Hash(int seed) => Mathf.PosMod(Mathf.Sin(seed * 42.117f + .4f) * 997.321f, 1);
 

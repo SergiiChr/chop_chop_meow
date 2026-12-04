@@ -4,37 +4,21 @@ namespace ChopChopMeow;
 
 /// <summary>Entrance daylight and the bounded view outdoors, with no skylight elsewhere in the tunnel.</summary>
 internal sealed partial class TunnelLightView : Node3D {
-    internal const uint PlayerLayer = 1u << 15;
     private static readonly StringName Radiance = "radiance";
     private static readonly Shader Outside = GD.Load<Shader>("res://assets/environment/cave/exit_daylight.gdshader");
     private readonly CaveMouthLight valley = new(TunnelTerrain.ValleyEnd, TunnelTerrain.Inward, false);
     private readonly CaveMouthLight badlands = new(TunnelTerrain.BadlandsEnd, -TunnelTerrain.Inward, false);
     private readonly ShaderMaterial outsideValley = new() { Shader = Outside }, outsideBadlands = new() { Shader = Outside };
     private readonly MeshInstance3D[] valleyWindow = new MeshInstance3D[2], badlandsWindow = new MeshInstance3D[2];
-    private readonly OmniLight3D playerFill = new() {
-        LightCullMask = PlayerLayer,
-        OmniRange = 2.5f,
-        OmniAttenuation = 1.25f,
-        LightEnergy = .36f,
-        LightColor = new Color("d8ddef"),
-        LightVolumetricFogEnergy = 0,
-        Visible = false,
-    };
-
     public override void _Ready() {
-        AddChild(valley); AddChild(badlands); AddChild(playerFill);
+        AddChild(valley); AddChild(badlands);
         for (int i = 0; i < 2; i++) {
             valleyWindow[i] = Window(-.14f, i == 1, outsideValley);
             badlandsWindow[i] = Window(TunnelTerrain.Length + .14f, i == 1, outsideBadlands);
         }
     }
 
-    internal static void ReceivePlayer(Node root) {
-        if (root is GeometryInstance3D part) part.Layers |= PlayerLayer;
-        for (int i = 0; i < root.GetChildCount(); i++) ReceivePlayer(root.GetChild(i));
-    }
-
-    internal void Update(World world, bool inside, bool firstPerson, Vector3 cameraBack, Color color) {
+    internal void Update(World world, bool inside, bool firstPerson, Color color) {
         var project = world.Tunnel;
         float sunlight = inside ? CaveDaylight.Sunlight(world.DayPhase, world.Data.Sunset) : 0;
         bool farOpen = FarOpen(project);
@@ -43,8 +27,6 @@ internal sealed partial class TunnelLightView : Node3D {
         ShowWindows(valleyWindow, outsideValley, inside && firstPerson, project.WidenedLength > 0, sunlight, color);
         ShowWindows(badlandsWindow, outsideBadlands, inside && firstPerson && farOpen,
             project.WidenedLength >= TunnelTerrain.Length, sunlight, color);
-        playerFill.Visible = inside && !firstPerson;
-        if (playerFill.Visible) playerFill.Position = WorldView.To3(world.Player, .95f) + cameraBack * .65f;
     }
 
     private static bool FarOpen(TunnelProject project) => project.OpenLength >= TunnelTerrain.Length

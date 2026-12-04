@@ -269,7 +269,7 @@ UI and input:
 | `src/world/environments/caves/model/CaveDaylight.cs`, `src/world/environments/caves/display/CaveMouthLight.cs`, `src/world/environments/caves/display/CaveSunshaft.cs` | Sunlight entering the valley and Badlands cave mouths and the light it scatters inside |
 | `src/world/environments/tunnel/TunnelProject.cs`, `src/world/environments/tunnel/model/TunnelStage.cs` | Progress at the single surveyed site, individual charge spots, the wall-mounted charges, common fuse, supplies and completion |
 | `src/world/environments/tunnel/display/TunnelFuseView.cs` | Burning cord and ember from its free end to each charge, driven by the fuse timer and the blast sequence |
-| `src/world/environments/tunnel/display/TunnelLightView.cs`, `src/world/environments/tunnel/display/TunnelHeadlamp.cs` | Daylight at the mouths, character visibility and working headlamps |
+| `src/world/environments/tunnel/display/TunnelLightView.cs`, `src/world/environments/tunnel/display/TunnelHeadlamp.cs` | Daylight at the mouths and working headlamps |
 | `src/world/environments/tunnel/display/TunnelRubbleShape.cs` | Rounded boulders across the face and small piles behind the shovelers |
 | `src/world/environments/tunnel/display/TunnelCrewView.cs` | The worker's shovel stroke, toss to a pile, pickup and carried stone |
 | `src/world/environments/tunnel/display/TunnelGps.cs`, `src/world/environments/tunnel/display/TunnelPanel.cs`, `src/world/environments/tunnel/display/TunnelSpotPanel.cs` | Direction to the valley marker and controls for each stage |
@@ -2024,9 +2024,11 @@ The tunnel's work stages share progress across their workers.
 Two workers with pickaxes can dig the utility tunnel, five with shovels can clear rubble, and five with steel hammers can line it.
 Each stage takes three worker-days of actual work at the face, with walking, deliveries and breaks outside that time.
 The work stands advance as the face moves. A player with a pickaxe can hold right mouse on the rock face to dig
-the utility tunnel alongside the crew. The player and workers advance the same excavation.
+the utility tunnel alongside the crew. Each worker steps into reach, plants their feet for the pickaxe swing, and
+strikes their own part of the face with the same rock chips, dust, sparks and sound as the player.
 The stage panel shows one hat per available crew place and identifies the assigned workers on hover.
 During placement the cliff carries the outline of the planned entrance.
+Once marked, either the entrance rock or the survey sign opens the Tunnel panel.
 The interior uses the cave's dark surroundings, entrance daylight and overhead cutaway around the player.
 Worker headlamps switch on at the tunnel mouth and stay lit while the worker walks, waits, shovels or carries stone inside. The Badlands tunnel mouth and the natural cave
 mouth are ten metres apart and each leads back to its own passage.

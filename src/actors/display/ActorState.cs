@@ -42,6 +42,7 @@ public sealed class ActorState {
     public float Blend = 1;
     /// <summary>Where a blow lands its tool's working end, a point in the world, or null when the action strikes nothing.</summary>
     public Vector3? Mark;
+    internal bool PickingWall { set => aim.PickingWall = value; }
     /// <summary>That point in the rig's own frame as the rig was last placed, which the pose aims at.</summary>
     public Vector3? MarkInRig { get => aim.Mark; set => aim.Mark = value; }
     /// <summary>

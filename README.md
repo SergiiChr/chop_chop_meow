@@ -1238,7 +1238,7 @@ The land and water stay in view beyond the circle in which you see live things.
 
 Once someone reaches the Badlands, take the **Tunnel** plan to the valley site shown by the goal's GPS.
 Left-click the entrance outline on the cliff or the site on the ground to mark the tunnel for free.
-Select the marked site to assign workers.
+Click the entrance rock or the survey sign to open the Tunnel panel and assign workers.
 Each hat shows one crew place. A filled hat names its worker when you hover over it.
 
 1. **Utility tunnel.** Up to two workers with pickaxes dig a straight passage to its own opening in the Badlands.
@@ -1261,7 +1261,8 @@ Each hat shows one crew place. A filled hat names its worker when you hover over
 
 Inside the tunnel, daylight fades with distance from an open entrance. A torch or lantern lights your way farther in.
 Workers switch on their headlamps as they enter the tunnel and keep them lit until they step outside.
-In overhead view the rock parts around your character.
+The overhead view cuts away the roof and near wall.
+Beyond the reach of daylight, torches and lamps, both your character and the rock disappear into darkness.
 
 ## Gravel paths
 

@@ -291,6 +291,12 @@ public static class ActorAnimation {
         (MineStrike, MineGuard with { Lean = 32, Head = 10, RaiseL = 34, OutL = -26, ElbowL = 10, RaiseR = 36, OutR = -12, ElbowR = 0, Hips = .79f }),
         (.68f, MineGuard with { Lean = 30, Head = 10, RaiseL = 32, OutL = -26, ElbowL = 12, RaiseR = 34, OutR = -12, ElbowR = 2, Hips = .793f }),
     };
+    // With the face just ahead, the miner pulls the pick back up before the next step.
+    private static readonly (float At, Pose Pose)[] TunnelPickKeys = {
+        (0, TwoHanded(MineGuard with { Lean = 0, RaiseR = 85, OutR = -12, ElbowR = 125 })),
+        (.28f, TwoHanded(MineGuard with { Lean = -4, RaiseR = 125, ElbowR = 125, OutR = -17, Hips = .72f })),
+        MineKeys[2], MineKeys[3],
+    };
     // Reach with one hand, close it on the find and pull it in while the other hand reaches.
     private static readonly (float At, Pose Pose)[] GatherKeys = {
         (0, Crouch with { RaiseR = 66, ElbowR = 6, OutR = -6, RaiseL = 24, ElbowL = 70 }),
@@ -614,7 +620,8 @@ public static class ActorAnimation {
         float p = Phase(action, elapsed);
         float wave = MathF.Sin(p * Mathf.Tau);
         if (BlowOf(action)?.Swung is ToolSwing swung) {
-            var pose = Keys(p, swung.Keys, swung.StrikeKey, aim?.Mark is Vector3 at ? aim.Offset(action, swung, at) : default);
+            var keys = aim?.PickingWall == true && action is ActorAction.Mine or ActorAction.SteelMine ? TunnelPickKeys : swung.Keys;
+            var pose = Keys(p, keys, swung.StrikeKey, aim?.Mark is Vector3 at ? aim.Offset(action, swung, at) : default);
             if (action == ActorAction.CutStoneBricks && aim?.Mark is Vector3 stone) {
                 var brace = ArmReach.ToTrunk(pose, stone + new Vector3(.115f, .04f, -.035f));
                 var (raise, outward, elbow) = ArmReach.ArmTo(brace, left: true);
@@ -1230,6 +1237,7 @@ public static class ActorAnimation {
     public sealed class BlowAim {
         /// <summary>Where the blow lands its tool's working end in the rig's frame, or null to land as keyed.</summary>
         public Vector3? Mark;
+        internal bool PickingWall;
         /// <summary>The action and the mark the aim below was worked out for, or null before it is.</summary>
         private (ActorAction Action, Vector3 Mark)? aimed;
         /// <summary>How far a swung tool's blow and the keys after it move to land on the mark.</summary>
@@ -1421,6 +1429,10 @@ public static class ActorAnimation {
                 ThingKind.LeafSpot when worker.Tool == "rake" => ActorAction.Rake,
                 _ => ActorAction.Gather
             };
+        }
+        if (assignment is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel }) {
+            if (worker.WorkState == WorkerWorkState.Digging) return ActorAction.SteelMine;
+            if (worker.WorkState == WorkerWorkState.TunnelStepping) return ActorAction.Walk;
         }
         if (assignment?.Kind == ThingKind.Tunnel && worker.TunnelPile != 0) {
             if (worker.WorkState == WorkerWorkState.TunnelShoveling) return ActorAction.Dig;
