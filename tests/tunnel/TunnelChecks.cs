@@ -11,6 +11,7 @@ internal static class TunnelChecks {
         Test(CheckAChargeIsSpentOnlyOnceAtEachSpot, data);
         Test(CheckLoadingResumesBlastsFromTheNextSpot, data);
         Test(CheckGuestsReceiveTheClearingCrewAndTheirPiles, data);
+        TunnelPlaythroughChecks.Run(data);
         TunnelGeometryChecks.Run(data);
         TunnelCrewPoseChecks.Run(data);
     }
