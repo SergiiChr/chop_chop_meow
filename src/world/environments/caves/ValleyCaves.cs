@@ -149,10 +149,12 @@ internal static class ValleyCaves {
         // Bend behind the bluff to the cave's own opening, away from the settlement tunnel.
         float opening = BadlandsTerrain.CaveAcross;
         int mouth = Place(Steppe(opening, 0));
-        Vector3[] exit = [FarSide, Steppe(-3, .65f), Steppe(-6.8f, .25f), Steppe(opening + 1.4f, -2.6f),
-            Steppe(opening, -2.2f), places[mouth]];
+        int turn = Place(Steppe(opening, -1.45f));
+        Vector3[] exit = [FarSide, Steppe(-3, .65f), Steppe(-6.8f, .25f), places[turn]];
         var standing = CaveTunnel.Size(CaveStance.Standing);
-        tunnels.Add(new CaveTunnel(far, mouth, CaveStance.Standing, exit, standing, standing, 153));
+        tunnels.Add(new CaveTunnel(far, turn, CaveStance.Standing, exit, standing, standing, 153));
+        // The side passage opens into a broad turn that narrows to the mouth's straight throat.
+        tunnels.Add(new CaveTunnel(turn, mouth, places[turn], places[mouth], standing.HalfWidth, 1.05f, 2.5f));
         // A short apron belongs to both floors so walking can cross the mouth in either direction.
         int farOutside = Place(Steppe(opening, 1.6f));
         tunnels.Add(new CaveTunnel(mouth, farOutside, places[mouth], places[farOutside], 1.05f, 1.05f, 2.5f));
