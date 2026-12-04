@@ -7,6 +7,7 @@ internal static class TunnelCrewPoseChecks {
         Test(CheckTheShovelBitesTheRubbleAndTurnsBeforeTheThrow);
         Test(CheckTheHandsMeetTheStoneAndTheThrownStoneMeetsItsPile);
         Test(CheckTheShovelTurnsSmoothlyOverPlantedBoots);
+        Test(CheckTheAirborneStoneDoesNotFollowTheWorker);
     }
 
     private static void CheckTheShovelBitesTheRubbleAndTurnsBeforeTheThrow() {
@@ -42,22 +43,43 @@ internal static class TunnelCrewPoseChecks {
 
     private static void CheckTheShovelTurnsSmoothlyOverPlantedBoots() {
         var rig = new ActorRig(ActorSkin.Worker);
-        var contact = new Vector3(.02f, .18f, .91f);
-        foreach (float side in (float[])[-1, 1]) {
-            Vector3 before = default, heel = default, toe = default;
-            for (int frame = 0; frame < 96; frame++) {
-                rig.Show(ActorAnimation.TunnelScoop(frame / 96f, contact, side), "steel_shovel", false);
-                var front = rig.BootSole(true).Heel;
-                var back = rig.BootSole(false).Toe;
-                if (frame == 0) (heel, toe) = (front, back);
-                else Require(before.DistanceTo(rig.ShovelTip) < .24f,
-                    $"the shovel must turn without jumping on frame {frame}, but moved {before.DistanceTo(rig.ShovelTip):.00} m");
-                Require(front.DistanceTo(heel) < .05f && back.DistanceTo(toe) < .05f,
-                    $"the boots must remain on their supports on frame {frame}");
-                before = rig.ShovelTip;
+        float[] reaches = [.69f, .91f, 1.06f];
+        foreach (float reach in reaches)
+            foreach (float side in (float[])[-1, 1]) {
+                Vector3 before = default, heel = default, toe = default, gripL = default, gripR = default;
+                for (int frame = 0; frame <= 96; frame++) {
+                    // The face can move a little as other shovels clear it during this stroke.
+                    var contact = new Vector3(.02f, .18f, reach + frame * .0015f);
+                    rig.Show(ActorAnimation.TunnelScoop(frame / 96f, contact, side), "steel_shovel", false);
+                    var front = rig.BootSole(true).Heel;
+                    var back = rig.BootSole(false).Toe;
+                    var left = rig.Fist(true);
+                    var right = rig.Fist(false);
+                    if (frame == 0) (heel, toe) = (front, back);
+                    else {
+                        Require(before.DistanceTo(rig.ShovelTip) < .24f,
+                            $"the shovel must turn without jumping on frame {frame}, but moved {before.DistanceTo(rig.ShovelTip):.00} m");
+                        Require(gripL.DistanceTo(left) < .15f && gripR.DistanceTo(right) < .15f,
+                            $"the hands must hold the turning shaft without jumping on frame {frame}, moved {gripL.DistanceTo(left):.00} m and {gripR.DistanceTo(right):.00} m");
+                    }
+                    Require(front.DistanceTo(heel) < .05f && back.DistanceTo(toe) < .05f,
+                        $"the boots must remain on their supports on frame {frame}");
+                    (before, gripL, gripR) = (rig.ShovelTip, left, right);
+                }
             }
-        }
         rig.Root.Free();
+    }
+
+    private static void CheckTheAirborneStoneDoesNotFollowTheWorker() {
+        var blade = new Vector3(10.7f, .9f, 12.2f);
+        var pile = new Vector3(10.5f, .2f, 11.1f);
+        var toss = new TunnelCrewView.Toss(blade, pile, 1.13f);
+        var start = new Transform3D(Basis.Identity, new Vector3(10, 0, 12));
+        var moved = new Transform3D(new Basis(Vector3.Up, .6f), new Vector3(9.4f, 0, 12.1f));
+        Require((start * toss.In(start, 0)).DistanceTo(blade) < .001f, "the airborne stone must start on the shovel blade");
+        Require((moved * toss.In(moved, .5f)).DistanceTo(start * toss.In(start, .5f)) < .001f,
+            "the stone must stay on its arc even if the worker walks or turns after release");
+        Require((moved * toss.In(moved, 1)).DistanceTo(pile) < .001f, "the stone must land where the pile was at release");
     }
 
 }

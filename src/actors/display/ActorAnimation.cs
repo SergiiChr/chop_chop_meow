@@ -562,8 +562,8 @@ public static class ActorAnimation {
             new(.50f, 23, side * 25, .71f, new(side * .42f, .59f, .72f), 62, side * 55, 0),
             new(TunnelCrewView.Release, 14, side * 72, .75f, new(side * .85f, .90f, -.24f), 87, side * 105, 0),
             new(.79f, 13, side * 67, .75f, new(side * .76f, .80f, -.28f), 82, side * 105, 0),
-            new(.88f, 15, side * 40, .74f, new(side * .56f, .64f, .28f), 67, side * 80, 0),
-            new(.98f, 13, side * 4, .74f, new(.16f, .44f, .72f), 39, 42, 0)
+            new(.87f, 15, side * 40, .74f, new(side * .56f, .64f, .28f), 67, side * 80, 0),
+            new(.995f, 13, side * 4, .74f, new(.16f, .44f, .72f), 39, 42, 0)
         ];
         return Dig(phase, scoop, turnsToThrow: true);
     }
