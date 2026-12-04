@@ -739,7 +739,8 @@ Opening or closing a day turns a page.
 
 The crafting menu (C) crafts at base speed, about 10 seconds a recipe, and queues up to 99 of each recipe.
 Queueing takes the materials from the backpack at once.
-Crafting goes on only while you stand still, squatting over the work: walking stands you up and pauses it until you stop.
+Crafting goes on only while you stand still, squatting over the work, or standing and grinding for a recipe made with
+the mortar: walking stands you up and pauses it until you stop.
 Recipes are grouped by what they make; one that needs a tool you do not carry names it on its card.
 
 A stone chisel takes 2 stone and no tool.
@@ -866,7 +867,7 @@ Each dough bakes into 4 bread at the stone furnace.
 The cooking table (2 steel bars, 6 stone, 8 planks) is a steel grill over a stone firebox with a plank counter and a mortar slot.
 With a mortar and pestle slotted and someone working it, or carried by you while you work it, it crushes 10 berries into 1 serving of crushed berries and grinds wheat into flour.
 Whoever works it takes the mortar off the counter, holds the bowl in one hand and grinds with the pestle in the other.
-You can do both by hand from the crafting menu with a carried mortar.
+You can do both by hand from the crafting menu with a carried mortar, standing and grinding the same way.
 
 Dough is kneaded by hand at the table, with no fire, and only while you or an assigned worker work it there:
 
@@ -1234,6 +1235,7 @@ bushes with a shovel.
 Some birches away from the water and some bushes have dry, straw-coloured leaves.
 Deer and boars roam the grassland. They are there to watch: they cannot be hunted.
 The land and water stay in view beyond the circle in which you see live things.
+Its birches, rocks and bushes show once you have been near them, as the valley's do.
 
 ### The pass
 
