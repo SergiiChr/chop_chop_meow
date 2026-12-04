@@ -42,13 +42,13 @@ public static class MapChecks {
     private static void CheckResourcesScatterAcrossTheOpenValley(GameData data) {
         var world = new World(data);
         foreach (var (kind, spacing) in new[] { (ThingKind.Stone, 15f), (ThingKind.Berries, 14f) }) {
-            var found = world.Things.Where(t => t.Kind == kind).ToList();
+            var found = world.Things.Where(t => t.Kind == kind && !BadlandsTerrain.Contains(t.Pos)).ToList();
             Require(found.Count >= 15 && found.All(t => t.Pos.DistanceTo(Terrain.Spawn) >= 9 && found.All(o => o == t || o.Pos.DistanceTo(t.Pos) >= spacing)),
                     $"{kind} should be scattered singly away from the clearing, so more of it takes exploring");
         }
-        // What lies in the caves is under the mountains, not on them.
-        Require(world.Things.All(t => Terrain.Open(t.Pos) || t.IsDeposit || t.CaveFloor != null),
-                "nothing should be placed in the sea, the lake or the mountains");
+        // What lies in the caves is under the mountains, not on them, and what grows in the Badlands is on its dry ground.
+        Require(world.Things.All(t => Terrain.Open(t.Pos) || t.IsDeposit || t.CaveFloor != null || world.CanStandDry(t.Pos) && BadlandsTerrain.Contains(t.Pos)),
+                "nothing should be placed in the sea, the lake, the mountains or the Badlands' water");
         var trees = world.Things.Where(t => t.Kind == ThingKind.Tree).ToList();
         float woods = trees.Count(t => Terrain.FromMountains(t.Pos) < 15), plains = trees.Count(t => Terrain.FromMountains(t.Pos) >= 30);
         Require(trees.Count > 400 && woods > plains * 3, $"trees should thicken toward the mountains ({trees.Count} in all, {woods} near them, {plains} on the plains)");

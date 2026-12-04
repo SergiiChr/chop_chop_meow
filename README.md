@@ -77,7 +77,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
-| `--showcase --brickwork` | Make stone bricks beside a brick pile. Add `--panel` for both bench output slots or `--brickwork-worker` for a worker cutting. |
+| `--showcase --brickwork` | Make stone bricks beside a brick pile. Add `--panel` for both bench output slots or `--brickwork-worker` for a worker cutting. `--bench-recipe black_powder` or `--bench-recipe explosive_charge` has the worker make that at the bench instead, with a mortar slotted. |
 | `--showcase --pier open` | Show the finished Pier with three boats. Use `dock` to start beside one boat, `marked`, `delivering` or `supplied` for Pier construction, `keel`, `planking` or `launch` to watch the hull take shape, and `row`, `reverse`, `turn` or `passenger` to see the crew afloat. Add `--pier-low-tide` to expose the footings. |
 | `--showcase --surface-crossing 0.67` | Cross a ledge of the given height in metres. Use a negative height to go down, `--surface-angle 30` to cross it diagonally, `--surface-stop` to let go on commitment, or `--surface-manual` to control the walker. Add `--surface-wolf` for a wolf at dusk hunting the player on the far side. Set its distance from the ledge in metres with `--surface-wolf-start`. |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |
@@ -739,7 +739,8 @@ Opening or closing a day turns a page.
 
 The crafting menu (C) crafts at base speed, about 10 seconds a recipe, and queues up to 99 of each recipe.
 Queueing takes the materials from the backpack at once.
-Crafting goes on only while you stand still, squatting over the work: walking stands you up and pauses it until you stop.
+Crafting goes on only while you stand still, squatting over the work, or standing and grinding for a recipe made with
+the mortar: walking stands you up and pauses it until you stop.
 Recipes are grouped by what they make; one that needs a tool you do not carry names it on its card.
 
 A stone chisel takes 2 stone and no tool.
@@ -789,7 +790,7 @@ An item discovered while the map is open reveals its name and icon without reope
 ### Crafting bench
 
 The crafting bench costs 10 planks, works twice as fast and must be worked like the anvil, by you or an assigned worker.
-It has a chisel slot and a hammer slot, and a slotted tool's speed multiplies its rate.
+It has a chisel slot, a hammer slot and a mortar slot, and a slotted tool's speed multiplies its rate.
 You can also work the bench with a tool from your backpack, and the faster of that and the slotted one counts; a worker needs the tool slotted.
 
 It makes what the menu's chisel makes (planks, wood parts, the mallet, torches and the mortar), plus these, all with any hammer:
@@ -866,7 +867,7 @@ Each dough bakes into 4 bread at the stone furnace.
 The cooking table (2 steel bars, 6 stone, 8 planks) is a steel grill over a stone firebox with a plank counter and a mortar slot.
 With a mortar and pestle slotted and someone working it, or carried by you while you work it, it crushes 10 berries into 1 serving of crushed berries and grinds wheat into flour.
 Whoever works it takes the mortar off the counter, holds the bowl in one hand and grinds with the pestle in the other.
-You can do both by hand from the crafting menu with a carried mortar.
+You can do both by hand from the crafting menu with a carried mortar, standing and grinding the same way.
 
 Dough is kneaded by hand at the table, with no fire, and only while you or an assigned worker work it there:
 
@@ -1229,8 +1230,12 @@ The Badlands lie past the cave's far mouth: a rocky grassland wider than the val
 A broad river cuts across it, and two streams run down to the river from the outer ridges.
 The river is too deep to wade anywhere, so the land beyond it is out of reach on foot. Steep rock stops you too.
 Reeds stand in the shallows and birches gather in groves on the green ground by the water.
+Its birches, rocks and bushes are like the valley's: chop the birches for wood, mine the rocks for stone and dig up the
+bushes with a shovel.
+Some birches away from the water and some bushes have dry, straw-coloured leaves.
 Deer and boars roam the grassland. They are there to watch: they cannot be hunted.
 The land and water stay in view beyond the circle in which you see live things.
+Its birches, rocks and bushes show once you have been near them, as the valley's do.
 
 ### The pass
 
@@ -1583,7 +1588,9 @@ A torch that lands on a wolf burns it and sends it running for a moment.
 ### Explosive charge
 
 One saltpeter and one coal make one black powder. A tin can, a nettle rope and five black powder make an explosive charge.
-Both are made by hand or at a crafting bench, and neither takes a tool.
+Both are made by hand or at a crafting bench.
+Black powder is ground with a mortar and pestle, from your backpack or slotted at the bench.
+The charge is put together by hand and takes no tool, at the bench too.
 On the recipe map both stay hidden until a player has seen a saltpeter deposit in the caves or holds one of them.
 
 Select a charge on the hotbar and click open ground to put it down, in the valley, the Badlands, on the pass or underground.

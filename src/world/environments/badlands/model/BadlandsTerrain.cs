@@ -49,6 +49,9 @@ public static class BadlandsTerrain {
     /// <summary>Whether the ground at this point lies under the river or a stream.</summary>
     public static bool InWater(Vector2 at) => Contains(at) && At(Local(at)).Height < WaterLevel;
 
+    /// <summary>Whether a point lies on the green ground the water keeps.</summary>
+    internal static bool Green(Vector2 at) => At(Local(at)).Verge > .45f;
+
     /// <summary>The height of the ground or water bed under this point in the Badlands.</summary>
     public static float Height(Vector2 at) => At(Local(at)).Height;
 

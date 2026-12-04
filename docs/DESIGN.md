@@ -259,6 +259,7 @@ UI and input:
 | `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
 | `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river and streams, walkable ground and matching ground heights |
+| `src/world/environments/badlands/model/BadlandsGrowth.cs` | What grows on each square of the Badlands: grass and reeds to draw, and the birches, rocks and bushes a new world gets as real resources, some with dry leaves |
 | `src/world/environments/badlands/model/BadlandsWildlife.cs` | Deer and boar routes and each animal's place from the world's clock |
 | `src/world/environments/pass/model/PassTerrain.cs` | The trail over the hills, cut into the valley's and the Badlands' ground at the same height |
 | `src/world/environments/pass/MountainPass.cs` | The rock sections that close the trail and the blasts that bring them down |
@@ -269,7 +270,7 @@ UI and input:
 | `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, the dust over fallen pass rock and the stones that roll from it, and the torn body parts and blood |
 | `src/world/environments/caves/CaveBlockage.cs`, `src/world/environments/caves/display/CaveBlockageProp.cs` | The far exit's stone deposit and its falling rocks |
 | `src/world/environments/caves/model/CaveDaylight.cs`, `src/world/environments/caves/display/CaveMouthLight.cs`, `src/world/environments/caves/display/CaveSunshaft.cs` | Sunlight entering the valley and Badlands cave mouths and the light it scatters inside |
-| `src/world/environments/badlands/display/BadlandsView.cs`, `src/world/environments/badlands/display/BadlandsMesh.cs`, `src/world/environments/badlands/display/BadlandsPlants.cs`, `src/world/environments/badlands/display/BadlandsPortal.cs` | Chunked Badlands rock and ground, shared valley grasses and textured foliage, and the far cave arch |
+| `src/world/environments/badlands/display/BadlandsView.cs`, `src/world/environments/badlands/display/BadlandsMesh.cs`, `src/world/environments/badlands/display/BadlandsPlants.cs`, `src/world/environments/badlands/display/BadlandsPortal.cs` | Chunked Badlands rock and ground, its grass and reeds, the steppe's foliage and dry leaves, and the far cave arch |
 | `src/world/environments/caves/ValleyCaves.cs` | The caves' passages and places in valley coordinates, from the hand-drawn map: X1, the campfire room, the skeleton's end, the dead ends, the blocked exit and each den's crawl |
 | `src/world/environments/caves/model/CaveMap.cs`, `src/world/environments/caves/model/CaveTunnel.cs`, `src/world/environments/caves/model/CaveBend.cs`, `src/world/environments/caves/model/CaveSpot.cs` | A cave as passages of bends half a metre apart: where a player can stand and slide, the ceiling over them, routes between places, and the open space the rock is drawn round |
 | `src/world/environments/caves/model/CaveRock.cs`, `src/world/environments/caves/model/CaveGround.cs` | The rock round the passages broken into flat faces, and the floor and walls read from it for walking |
@@ -676,10 +677,12 @@ At a packing station the packer stands behind the table (`World.PackStand`) and 
 The player working a station they stand near packs the same way.
 
 At a cooking table, which is only worked for the mortar's recipes and dough, the `Grind` action holds the mortar in hand (`ActorAnimation.StationAction`); kneading dough uses the `Pack` action, facing the table.
+At a crafting bench black powder is ground the same way, and the explosive charge, which needs no tool, uses the `Pack` action.
+A player making a mortar recipe from the backpack grinds standing, with the mortar's sound and no station (`ActorAnimation.PlayerAction`).
 The left fist holds the bowl out in front, and the right takes the pestle twice round the bowl's floor, then lifts it and pounds.
 Both arms are solved from where the hands have to be (`ArmReach.ArmTo`), so the pestle stays over the bowl.
 `ActorRig` turns the bowl and pestle against their forearms in the resting pose (`ActorAnimation.GrindRest`), which keeps the bowl level and the pestle leaning toward its hand.
-While someone grinds, the table's own mortar is off the counter (`WorldView.grinding`).
+While someone grinds, the table's or the bench's own mortar is off its top (`WorldView.grinding`).
 Likewise a bench's or an anvil's slotted hammer is off its top while someone swings it (`WorldView.swung`): a worker,
 who works a station only with its slotted tool and is drawn with it, or a player who carries no hammer as fast
 (`World.WorksWithSlotted`).
@@ -1442,7 +1445,7 @@ The first one waiting moves to `PlayerState.Making` when work on it starts and c
 They run at base speed times the tool's speed while the player carries it, and only while the player has stood still for `World.CraftSettle` (`PlayerState.Still`).
 The queue is written by `QueueJson`, since the generic list writer allocates on every world update.
 
-The bench runs at `BenchSpeed` times the speed of the tool in its own chisel or hammer slot (`Thing.Tools`), and like the anvil only while someone works it.
+The bench runs at `BenchSpeed` times the speed of the tool in its own chisel, hammer or mortar slot (`Thing.Tools`), and like the anvil only while someone works it.
 At a station someone has to work, a batch a player queued moves while a player or a paid worker works it; a batch for the mark moves only with a worker (`World.Hammered`).
 `Thing.Batch` says who the batch in progress was started for (`BatchFor`), and `World.PlayersWork` says whether players work it: only a queued one takes a carried tool or shows the player hammering.
 The packing station has no queue: whoever works it packs.
@@ -1549,7 +1552,7 @@ A save written before `Obtained` existed loads with it empty, so a raw resource 
 #### Tool slots
 
 `BuildingDef.ToolSlots` names the tool slots a station has (`Thing.Tools`), each with the tool it takes
-(`ToolSlotRule`): a chisel and a hammer at the bench, a mortar at the cooking table (`cooktable`) and a steel hammer at
+(`ToolSlotRule`): a chisel, a hammer and a mortar at the bench, a mortar at the cooking table (`cooktable`) and a steel hammer at
 the anvil.
 `GameData` checks that a station has a slot for each tool its recipes need, taking the plainest one any of them asks for.
 `World.SlotBlock` refuses a tool of the slot's kind below its tier, both for `World.SlotTool` and for a move by hand.
@@ -2317,8 +2320,12 @@ The far mouth opens onto the Badlands (`BadlandsTerrain`).
 Its ground is surveyed once on a metre grid and drawn with the same triangles used for walking heights.
 A short cave apron overlaps the surface floor, so either direction crosses without a gap.
 The deposit blocks a body on either side until the last falling stone has settled (`Caves.ExitBlocked`).
-The exterior is a rocky grassland 368 metres wide and 320 deep, with bunchgrass and scrub between layered cliffs and
-tablelands, built at load time so the view is complete from the entrance.
+The exterior is a rocky grassland 368 metres wide and 320 deep, with bunchgrass between layered cliffs and tablelands,
+built at load time so the view is complete from the entrance.
+Its birches, rocks and bushes are world things a new world gets (`BadlandsGrowth.Sow`), on the same scatter the grass
+and reeds come from, each on dry ground off the pass's trail and at least `Room` from anything else.
+Their ids are bumped to the birch species, and some birches off the water's green and some bushes have dry leaves,
+picked by id (`BadlandsGrowth.Dry`).
 A river and two streams run through it as short straight reaches (`BadlandsTerrain.Channels`).
 Their beds are part of the surveyed ground, so the water's surface is the ground mesh's triangles cut at
 `BadlandsTerrain.WaterLevel`, and a player wades wherever the bed lies within `WadeDepth` of it: along the banks.
