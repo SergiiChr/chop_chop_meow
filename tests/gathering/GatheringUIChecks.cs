@@ -100,7 +100,14 @@ public partial class Game {
         var tree = Hosted.Add(ThingKind.Tree, clearing + heading * 4, 12);
         await Frames();
         await KeyStroke(Key.H);
+        var layer = (Button)ui.FindChild("layer", true, false);
+        await Click(layer);
+        await Until(() => !view.FirstPerson, "the underground layer taking the camera overhead", 2);
         await Click(Named($"crew_{worker.Id}")!);
+        Require(FindButton(panel, "Choose resource…") == null, "The overhead worker page should leave the list under Gather….");
+        await Click(layer);
+        await Until(() => FindButton(panel, "Choose resource…")?.IsVisibleInTree() == true,
+            "the open worker page offering the resource list on returning to first person", 2);
         await Click(FindButton(panel, "Gather…")!);
         LookAlong(heading);
         await Until(() => view.FirstPersonForward.Dot(heading) > .99f, "turning toward a tree in first-person Gather…", 2);

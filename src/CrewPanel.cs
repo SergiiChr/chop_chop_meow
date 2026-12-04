@@ -152,7 +152,7 @@ public partial class WorkerPanel(PageTools tools, Worker? w) : WorkerPage(tools)
         var jobs = Well(new VBoxContainer()); jobs.AddThemeConstantOverride("separation", 6);
         jobs.AddChild(Style.WellLabel("Jobs · first one first"));
         jobs.AddChild(new JobList(kit, live, w) { Name = "jobs" });
-        RedrawOnChange(() => DutyCode(w));
+        RedrawOnChange(() => (DutyCode(w), view.FirstPerson));
         var buttons = Row(); buttons.AddThemeConstantOverride("separation", 12);
         int workerId = w.Id;
         buttons.AddChild(kit.BigButton("Gather…", Style.Sage, () => StartWorkOrder(false)));
