@@ -96,6 +96,8 @@ public partial class WorldView : Node3D {
     private Node3D scene = null!, valleyGround = null!;
     private BadlandsView badlands = null!;
     private TunnelView tunnelView = null!;
+    private TunnelLightView tunnelLight = null!;
+    private bool tunnelShown;
     private BadlandsWildlifeView badlandsWildlife = null!;
     private BlastView blasts = null!;
     private DenView dens = null!;
@@ -340,6 +342,8 @@ public partial class WorldView : Node3D {
         badlands = new BadlandsView { Visible = false }; scene.AddChild(badlands);
         badlandsWildlife = new BadlandsWildlifeView(badlands);
         tunnelView = new TunnelView { Visible = false }; scene.AddChild(tunnelView);
+        CaveMouthLight.Receive(tunnelView);
+        tunnelLight = new TunnelLightView(); AddChild(tunnelLight);
         TunnelView.Warm(warmStage);
         dens = new DenView(scene, people, terrainView);
         BadlandsView.Warm(warmStage);
@@ -380,7 +384,10 @@ public partial class WorldView : Node3D {
 
     private ActorRig MakePlayerRig(string shirt, bool local) {
         var rig = new ActorRig(ActorSkin.Player, shirt);
-        if (local) FirstPersonCamera.SetHeadLayer(rig.Head);
+        if (local) {
+            FirstPersonCamera.SetHeadLayer(rig.Head);
+            TunnelLightView.ReceivePlayer(rig.Root);
+        }
         CaveMouthLight.Receive(rig.Root);
         people.AddChild(rig.Root);
         return rig;
@@ -489,7 +496,7 @@ public partial class WorldView : Node3D {
         if (FirstPerson) {
             if (camera.Projection != Camera3D.ProjectionType.Perspective) {
                 if (World.Caves.Underground) firstPerson.Face(World.Caves.Heading);
-                SetFirstPersonBackground(!belowShown);
+                SetFirstPersonBackground(!belowShown && !tunnelShown);
                 foreach (var prop in props.Values) {
                     if (prop is not TreeProp tree || tree.Fade == 0) continue;
                     tree.Fade = 0; SetFade(tree.SwayParts, 0);
@@ -511,7 +518,7 @@ public partial class WorldView : Node3D {
         }
         if (camera.Projection != Camera3D.ProjectionType.Orthogonal) {
             camera.SetOrthogonal(BaseSize, 1, OverheadFar);
-            camera.CullMask |= FirstPersonCamera.HeadLayer;
+            camera.CullMask |= FirstPersonCamera.HeadLayer | TunnelLightView.PlayerLayer;
             SetFirstPersonBackground(false);
         }
         camera.Size = (AnimationReview ? (ReviewWolfClip >= 0 ? 3.2f : ReviewClip >= 0 ? 2.6f : WaterReview != null ? 3.4f : 11) / ReviewZoom : BaseSize) / Zoom;
@@ -738,6 +745,7 @@ public partial class WorldView : Node3D {
         World.CollectKnown(picking);
         bool firstPerson = FirstPerson;
         foreach (var drawn in picking) {
+            if (tunnelShown && (drawn.CaveFloor != null || !InTunnelView(drawn.Pos))) continue;
             if (drawn.Remaining <= 0 && drawn.IsResource && drawn.Kind is not (ThingKind.Berries or ThingKind.Tree) || World.Find(drawn.Id) is not Thing t) continue;
             // The first-person view shows the valley, but its pointer works on nearby live objects.
             if (firstPerson && drawn != t) continue;
@@ -790,7 +798,7 @@ public partial class WorldView : Node3D {
         // Overhead clicks prefer workers. From eye level the object in front takes the click.
         Worker? best = null; float nearest = FirstPerson ? thingDistance : float.MaxValue;
         foreach (var w in World.Workers) {
-            if (!World.Sees(w)) continue;
+            if (!World.Sees(w) || tunnelShown && !InTunnelPassage(w.Pos)) continue;
             var feet = WorkerFeet(w);
             if (RayHits(origin - Vector3.Up * feet.Y, direction, new Vector2(feet.X, feet.Z), PersonHit, out float d) && d < nearest) {
                 nearest = d; best = w;
@@ -1021,6 +1029,7 @@ public partial class WorldView : Node3D {
                 var rig = new ActorRig(ActorSkin.Worker);
                 // Gathered and warmed now, so the first walk home at dusk makes no faded materials.
                 entry = (rig, new ActorState { Position = worker.Pos }, new LocalClock(.25f), FadeParts(rig.Root));
+                CaveMouthLight.Receive(rig.Root);
                 scene.AddChild(entry.Rig.Root); crew.Add(worker.Id, entry);
             }
             var state = entry.State;
@@ -1082,6 +1091,8 @@ public partial class WorldView : Node3D {
             PlaceSpecialPose(entry.Rig, state);
             entry.Rig.AnimateCampfireMusic(campfire.Instrument, campfire.Playing, campfire.Nodding, campfire.Beat);
             entry.Rig.Root.Visible = DrawsWorker(worker);
+            bool worksInTunnel = assignment?.Kind == ThingKind.Tunnel && work is ActorAction.Mine or ActorAction.SteelMine or ActorAction.Dig or ActorAction.Hammer;
+            entry.Rig.Headlamp?.Light(worksInTunnel && TunnelLightView.DarkAt(World, worker.Pos));
             Fade(entry.Parts, entry.Rig.Root, TripFade(World.TripLeg(worker)));
             Work(state, work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry or ActorAction.Sit or ActorAction.Perch or ActorAction.Protest
                 or ActorAction.ClimbLadder or ActorAction.PourWater or ActorAction.FillVessel ? null : assignment, entry.Rig);
@@ -1553,10 +1564,20 @@ public partial class WorldView : Node3D {
     /// <summary>Dark enough for cabin windows to be lit, which is all that night changes in a thing drawn as last seen.</summary>
     private bool Dark => night > .45f;
 
-    private bool DrawsAt(Vector2 at) => SurfaceFirstPerson || World.Sees(at);
+    private bool InTunnelPassage(Vector2 at) {
+        float along = TunnelTerrain.Along(at);
+        return along >= 0 && along <= TunnelTerrain.Length &&
+            TunnelTerrain.OnBed(at, World.Tunnel.HalfWidthAt(at));
+    }
+
+    private bool InTunnelView(Vector2 at) => World.Sees(at) && InTunnelPassage(at);
+
+    private bool DrawsAt(Vector2 at) => tunnelShown ? InTunnelView(at) : SurfaceFirstPerson || World.Sees(at);
     /// <summary>Whether this window's player sees a thing now: in the valley from the valley, in the caves from its level of them.</summary>
     private bool InSight(Thing t) => t.CaveFloor != null ? World.Caves.Sees(t) : World.Sees(t.Pos);
-    private bool DrawsWorker(Worker w) => SurfaceFirstPerson ? !w.Home && w.WorkState != WorkerWorkState.Underground : World.Sees(w);
+    private bool DrawsWorker(Worker w) => tunnelShown
+        ? World.Sees(w) && InTunnelPassage(w.Pos)
+        : SurfaceFirstPerson ? !w.Home && w.WorkState != WorkerWorkState.Underground : World.Sees(w);
 
     private void CollectDrawnThings(List<Thing> into, bool everything) {
         if (!everything) { World.CollectKnown(into); return; }
@@ -1587,6 +1608,7 @@ public partial class WorldView : Node3D {
         CollectDrawnThings(known, everything);
         bool dark = Dark;
         foreach (var t in known) {
+            if (tunnelShown && (t.CaveFloor != null || !InTunnelView(t.Pos))) continue;
             seen.Add(t.Id);
             var prop = PropFor(t);
             // Most of an explored valley is out of sight, drawn as it was last seen.
@@ -1656,7 +1678,8 @@ public partial class WorldView : Node3D {
         if (prop != null) prop.Root.QueueFree();
         prop = WorldModels.Build(t);
         // What lies in the caves stays in view when the valley is hidden.
-        if (t.CaveFloor != null) CaveMouthLight.Receive(prop.Root);
+        if (t.CaveFloor != null || t.Kind is ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse || InTunnelPassage(t.Pos))
+            CaveMouthLight.Receive(prop.Root);
         (t.CaveFloor != null ? caves : scene).AddChild(prop.Root);
         props[t.Id] = prop;
         prop.Root.Position = RestsAt(t);
@@ -2536,7 +2559,7 @@ public partial class WorldView : Node3D {
             playerRing.Visible = placeTile.Visible = tunnelOutline.Visible = false;
             return;
         }
-        playerRing.Visible = !World.Dead && Layer == Layer.Surface && !FirstPerson && !belowShown && World.Me.BoatId == 0 && World.Me.PierShed == 0;
+        playerRing.Visible = !World.Dead && Layer == Layer.Surface && !FirstPerson && !belowShown && !tunnelShown && World.Me.BoatId == 0 && World.Me.PierShed == 0;
         playerRing.Position = To3(World.Player + player.Surface.Offset, (player.Surface.Ready ? player.Surface.Height : World.WalkingHeight(World.Player)) + .015f);
         bool showTunnel = Placing == ThingKind.Tunnel && Layer == Layer.Surface && !belowShown && World.Tunnel.Stage == TunnelStage.Unmarked;
         if (tunnelOutline.Visible != showTunnel) tunnelOutline.Visible = showTunnel;
@@ -2659,7 +2682,12 @@ public partial class WorldView : Node3D {
         environment.AmbientLightEnergy = Mathf.Lerp(DayAmbientEnergy, Mathf.Lerp(NewMoonAmbient, .3f, moonlight), night);
         environment.BackgroundColor = DayGround.Lerp(NightGround, night);
         // The cave mouths supply their own daylight. Deeper passages have no ambient sky light.
-        if (belowShown) { night = 1; environment.AmbientLightEnergy = CaveReviewLight ? .55f : 0; environment.BackgroundColor = Colors.Black; }
+        if (belowShown || tunnelShown) {
+            night = 1;
+            environment.AmbientLightEnergy = belowShown && CaveReviewLight ? .55f : 0;
+            environment.BackgroundColor = Colors.Black;
+        }
+        tunnelLight.Update(World, tunnelShown, FirstPerson, camera.GlobalBasis.Z, lightColor);
     }
 
     /// <summary>Hides the valley and its daylight from a player in the caves, and shows them the rock round them.</summary>
@@ -2680,36 +2708,46 @@ public partial class WorldView : Node3D {
         caveCameraFloor = belowShown && Math.Abs(floor - caveCameraFloor) < 1 ? Mathf.Lerp(caveCameraFloor, floor, 1 - MathF.Exp(-4 * dt)) : floor;
         if (below == belowShown || changing) { SyncRegion(dt); return; }
         belowShown = below;
-        if (FirstPerson) SetFirstPersonBackground(!below);
-        scene.Visible = sun.Visible = !below;
-        environment.AmbientLightSource = !below ? Godot.Environment.AmbientSource.Sky
-            : CaveReviewLight ? Godot.Environment.AmbientSource.Color : Godot.Environment.AmbientSource.Disabled;
-        environment.AmbientLightColor = Colors.White;
-        environment.ReflectedLightSource = below ? Godot.Environment.ReflectionSource.Disabled : Godot.Environment.ReflectionSource.Sky;
-        // Eyes used to the dark make more of the same torchlight.
-        environment.TonemapExposure = below ? CaveExposure : SurfaceExposure;
+        scene.Visible = !below;
+        SetCoveredLighting();
         SyncRegion(dt);
+    }
+
+    private void SetCoveredLighting() {
+        bool covered = belowShown || tunnelShown;
+        if (FirstPerson) SetFirstPersonBackground(!covered);
+        sun.Visible = !covered;
+        environment.AmbientLightSource = !covered ? Godot.Environment.AmbientSource.Sky
+            : belowShown && CaveReviewLight ? Godot.Environment.AmbientSource.Color : Godot.Environment.AmbientSource.Disabled;
+        environment.AmbientLightColor = Colors.White;
+        environment.ReflectedLightSource = covered ? Godot.Environment.ReflectionSource.Disabled : Godot.Environment.ReflectionSource.Sky;
+        // Eyes used to the dark make more of the same torchlight.
+        environment.TonemapExposure = covered ? CaveExposure : SurfaceExposure;
     }
 
     /// <summary>Shows the ground of the side the player is on.</summary>
     private void SyncRegion(float dt) {
         var project = World.Tunnel;
         bool inTunnel = !belowShown && TunnelView.Inside(World);
-        var tunnelCut = inTunnel && !FirstPerson ? TunnelView.CutSpan(World) : Vector2.Zero;
+        if (tunnelShown != inTunnel) {
+            tunnelShown = inTunnel;
+            caves.Visible = !inTunnel;
+            SetCoveredLighting();
+        }
+        bool tunnelCut = inTunnel && !FirstPerson;
         var cameraBack = camera.GlobalBasis.Z;
         tunnelView.Update(World, World.Player, cameraBack, tunnelCut, belowShown);
-        terrainView.TunnelOpening(project.HalfWidthAt(TunnelTerrain.ValleyEnd), tunnelCut);
+        terrainView.TunnelOpening(project.HalfWidthAt(TunnelTerrain.ValleyEnd));
         bool farOpen = project.OpenLength >= TunnelTerrain.Length;
-        badlands.TunnelOpening(farOpen ? (project.ClearingProgress >= 1 ? TunnelTerrain.WideHalfWidth : TunnelTerrain.NarrowHalfWidth) : 0,
-            tunnelCut == Vector2.Zero ? Vector2.Zero : tunnelCut - Vector2.One * TunnelTerrain.Length);
+        badlands.TunnelOpening(farOpen ? (project.ClearingProgress >= 1 ? TunnelTerrain.WideHalfWidth : TunnelTerrain.NarrowHalfWidth) : 0);
         bool steppe = !belowShown && (inTunnel ? TunnelTerrain.Along(World.Player) > TunnelTerrain.Length * .5f : BadlandsTerrain.Contains(World.Player));
         if (steppe != badlandsShown) {
             badlandsShown = steppe;
             if (!steppe) badlands.Watch(default, default, false);
         }
-        if (badlands.Visible != steppe) badlands.Visible = steppe;
-        if (valleyGround.Visible == steppe) valleyGround.Visible = !steppe;
-        if (steppe) {
+        badlands.Visible = steppe && !inTunnel;
+        valleyGround.Visible = !steppe && !inTunnel;
+        if (steppe && !inTunnel) {
             badlands.Watch(To3(World.Player, World.WalkingHeight(World.Player)), camera.GlobalBasis.Z, !inTunnel);
             badlandsWildlife.Update(World, dt, FirstPerson);
         }
@@ -2717,7 +2755,7 @@ public partial class WorldView : Node3D {
         bool blockedInView = belowShown && MouthLightInView(ValleyCaves.Ground(ValleyCaves.FarSide), ValleyCaves.FarSideBack);
         bool entranceInView = belowShown && MouthLightInView(ValleyCaves.Entrance, ValleyCaves.Inward);
         float entranceReach = CaveView.EntranceLightViewReach;
-        bool nearEntrance = (!belowShown || entranceInView) && World.Player.DistanceSquaredTo(ValleyCaves.Entrance) < entranceReach * entranceReach;
+        bool nearEntrance = !inTunnel && (!belowShown || entranceInView) && World.Player.DistanceSquaredTo(ValleyCaves.Entrance) < entranceReach * entranceReach;
         bool daylight = false;
         if (farInView || blockedInView || nearEntrance) {
             int remaining = 0;

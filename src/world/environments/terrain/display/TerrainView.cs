@@ -166,14 +166,12 @@ internal sealed class TerrainView {
         GD.Print($"TERRAIN3D: v1.1.0-rc1, 9 regions, {regionSize}² samples/region; playable floor {floor:0.000}");
     }
 
-    private static readonly StringName TunnelWidth = "tunnel_width", TunnelCutSpan = "tunnel_cut_span";
+    private static readonly StringName TunnelWidth = "tunnel_width";
     private float tunnelWidth;
-    private Vector2 tunnelCutSpan;
 
-    /// <summary>Leaves the tunnel entrance and the overhead view of its floor clear of the mountain's outer face.</summary>
-    internal void TunnelOpening(float width, Vector2 cutSpan) {
+    /// <summary>Leaves the tunnel entrance clear of the mountain's outer face.</summary>
+    internal void TunnelOpening(float width) {
         if (width != tunnelWidth) { RenderingServer.MaterialSetParam(materialRid, TunnelWidth, width); tunnelWidth = width; }
-        if (cutSpan != tunnelCutSpan) { RenderingServer.MaterialSetParam(materialRid, TunnelCutSpan, cutSpan); tunnelCutSpan = cutSpan; }
     }
 
     /// <summary>The ground's height: the mountains, the flat valley floor between them, and the beds under the water.</summary>

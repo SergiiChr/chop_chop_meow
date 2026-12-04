@@ -10,6 +10,7 @@ public partial class Game {
         await TestClean(CheckTheGoalGpsGuidesThePlayerToTheUnmarkedTunnel);
         await TestClean(CheckHoldingAtTheRockFaceFollowsItWithAPickaxe);
         await TestClean(CheckTheTunnelShowsItsAssignedCrewAndTools);
+        await TestClean(CheckTheWorkerLightsTheDarkWorkFace);
     }
 
     private async Task CheckTheGoalGpsGuidesThePlayerToTheUnmarkedTunnel() {

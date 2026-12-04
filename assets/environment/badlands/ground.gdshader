@@ -9,8 +9,6 @@ uniform vec3 camera_back;
 uniform bool clear_foreground = false;
 uniform vec4 tunnel_axis;
 uniform float tunnel_width;
-uniform vec2 tunnel_cut_span;
-#include "res://assets/environment/tunnel/cutaway.gdshaderinc"
 
 varying vec3 at;
 varying vec3 facing;
@@ -30,7 +28,7 @@ void fragment() {
 		if (along > 0.35 && dot(aside, aside) < 3.6 + 0.3 * dither) discard;
 	}
 
-	if (tunnel_width > 0.0 && at.y > 0.12 && tunnel_cut_span.y <= tunnel_cut_span.x) {
+	if (tunnel_width > 0.0 && at.y > 0.12) {
 		vec2 offset = at.xz - tunnel_axis.xy;
 		float distance = dot(offset, tunnel_axis.zw);
 		float side = dot(offset, vec2(-tunnel_axis.w, tunnel_axis.z));
@@ -41,7 +39,6 @@ void fragment() {
 		float half_open = tunnel_width * sqrt(max(0.0, 1.0 - arc * arc));
 		if (distance > -8.0 && distance < 1.8 && abs(side) < half_open) discard;
 	}
-	if (!IN_SHADOW_PASS && tunnel_roof_cut(at, tunnel_axis, tunnel_cut_span, INV_VIEW_MATRIX[2].xyz)) discard;
 	vec3 along = abs(normalize(facing));
 	along *= along;
 	along /= max(dot(along, vec3(1.0)), 0.001);

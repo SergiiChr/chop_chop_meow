@@ -27,7 +27,7 @@ internal sealed class FirstPersonCamera {
         if (camera.Projection != Camera3D.ProjectionType.Perspective) {
             camera.HOffset = camera.VOffset = 0;
             camera.SetPerspective(FieldOfView, Near, Far);
-            camera.CullMask &= ~HeadLayer;
+            camera.CullMask &= ~(HeadLayer | TunnelLightView.PlayerLayer);
         }
         camera.Rotation = new Vector3(pitch, yaw, 0);
         camera.Position = eye;

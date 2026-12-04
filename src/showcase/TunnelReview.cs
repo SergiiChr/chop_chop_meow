@@ -27,9 +27,26 @@ internal sealed class TunnelReview(World world, WorldView view, SidePanel panel,
                     if (stage == TunnelStage.Blasting) fuse.Fuse = Explosives.FuseSeconds;
                 }
             }
+            if (Launch.Has("--tunnel-crew")) {
+                var position = world.Tunnel.WorkSpot(stage, site.Progress / world.Tunnel.StageSeconds, 0);
+                var worker = new Worker { Id = world.S.NextId++, Name = "Tunnel worker", Pos = position, Tool = "steel_pick" };
+                world.S.Workers.Add(worker);
+                world.SetDuty(worker, site, JobKind.TunnelWork, true);
+                world.Tick(.05f);
+            }
             if (Launch.Has("--panel")) panel.Select(site);
         }
         world.Player = TunnelTerrain.At(Launch.Number("--tunnel-distance", -5), Launch.Number("--tunnel-side", 0));
+        if (Launch.Has("--tunnel-torch")) {
+            world.S.Backpack.Add("torch", 1);
+            world.UseTorch(Vector2.Zero);
+            world.Tick(World.KindleSeconds);
+        } else if (Launch.Has("--tunnel-lantern")) {
+            var lantern = world.Lanterns.NewEmpty();
+            world.Lanterns.FillForReview(lantern, Lanterns.Capacity);
+            world.S.Backpack.Add(lantern);
+            world.Lanterns.ToggleInHand(Lanterns.Id(lantern.Key));
+        }
         world.Look();
         view.Zoom = Launch.Number("--zoom", 1.8f);
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);

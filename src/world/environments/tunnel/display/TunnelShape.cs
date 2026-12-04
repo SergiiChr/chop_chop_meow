@@ -217,29 +217,6 @@ internal static class TunnelShape {
         }
     }
 
-    /// <summary>Rough stone left round the overhead opening so the cut never opens a hole to the sky.</summary>
-    internal static Mesh CutRock() {
-        using var mesh = Begin();
-        const int pieces = 38;
-        var tint = new Color("45433f");
-        for (int i = 0; i < pieces; i++) {
-            float from = Mathf.Lerp(-1.2f, TunnelTerrain.Length + 1.4f, i / (float)pieces);
-            float to = Mathf.Lerp(-1.2f, TunnelTerrain.Length + 1.4f, (i + 1f) / pieces);
-            Quad(mesh, At(-1, -.08f, from), At(1, -.08f, from), At(1, -.08f, to), At(-1, -.08f, to),
-                Tint(tint, i * 61));
-            for (int side = -1; side <= 1; side += 2) {
-                var a = At(side * .92f, -.12f, from); var b = At(side * 5.4f, -.76f, from);
-                var c = At(side * 5.4f, -.76f, to); var d = At(side * .92f, -.12f, to);
-                var middle = (a + b + c + d) * .25f + Vector3.Up * (.25f * Hash(i * 11 + side));
-                Triangle(mesh, a, b, middle, Tint(tint, i * 7));
-                Triangle(mesh, b, c, middle, Tint(tint, i * 3 + side));
-                Triangle(mesh, c, d, middle, Tint(tint, i * 5));
-                Triangle(mesh, d, a, middle, Tint(tint, i * 13 + side));
-            }
-        }
-        return mesh.Commit();
-    }
-
     internal static Mesh Apron(float mouth, float outwards) {
         using var mesh = Begin();
         var stone = new Color("847869");
@@ -265,6 +242,30 @@ internal static class TunnelShape {
             }
         }
         return mesh.Commit();
+    }
+
+    internal static Mesh Daylight(float along, bool wide) {
+        const int sides = 16;
+        using var mesh = Begin();
+        float width = wide ? TunnelTerrain.WideHalfWidth : TunnelTerrain.NarrowHalfWidth;
+        float spring = wide ? WideSpring : NarrowSpring;
+        float crown = wide ? TunnelTerrain.WideCeiling : TunnelTerrain.NarrowCeiling;
+        for (int i = 0; i <= sides + 2; i++) {
+            var a = Edge(i); var b = Edge((i + 1) % (sides + 3));
+            var center = new Vector2(0, 1.15f);
+            Add(a, 0); Add(b, 0); Add(center, 1);
+            Add(b, 0); Add(a, 0); Add(center, 1);
+        }
+        return mesh.Commit();
+
+        Vector2 Edge(int i) => i == 0 ? new Vector2(-width, -.03f) : i == sides + 2 ? new Vector2(width, -.03f)
+            : Arch((i - 1f) / sides, width, spring, crown);
+
+        void Add(Vector2 at, float center) {
+            mesh.SetUV(at);
+            mesh.SetUV2(new Vector2(center, 0));
+            mesh.AddVertex(At(at.X, at.Y, along));
+        }
     }
 
     /// <summary>The outline of the utility entrance traced onto the existing cliff before the plan is placed.</summary>

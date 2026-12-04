@@ -6,7 +6,8 @@ uniform vec4 axis;
 uniform float tunnel_length;
 uniform bool cutaway;
 uniform vec2 viewer;
-uniform vec2 camera_side;
+uniform vec3 camera_back;
+uniform bool covered;
 instance uniform vec2 span = vec2(-1000.0, 1000.0);
 instance uniform vec2 build_height = vec2(-1000.0, 1000.0);
 instance uniform bool interior = false;
@@ -26,13 +27,17 @@ void fragment() {
     if (along < span.x || along > span.y || point.y < build_height.x || point.y > build_height.y) discard;
     // Above the walker's head, and on the camera's side, leave the wall open to the overhead camera.
     // Leave the stone nearest the other wall, including its upper arch, as a rim round the floor.
-    if (!IN_SHADOW_PASS && cutaway && cuttable) {
+    if (!IN_SHADOW_PASS && cutaway && (cuttable || interior)) {
         vec2 side = vec2(-axis.w, axis.z);
-        float camera_across = dot(camera_side, side);
+        float camera_across = dot(camera_back.xz, side);
         float across = dot(offset, side);
         float distance_from_viewer = abs(dot(point.xz - viewer, axis.zw));
-        if (distance_from_viewer < 17.0 &&
+        if (cuttable && distance_from_viewer < 17.0 &&
             (point.y > 1.27 || (point.y > 0.27 && across * sign(camera_across) > 0.32))) discard;
+        vec3 offset_from_player = point - vec3(viewer.x, 0.88, viewer.y);
+        float front = dot(offset_from_player, camera_back);
+        vec3 silhouette = offset_from_player - camera_back * front;
+        if (point.y > 0.28 && front > 0.06 && dot(silhouette, silhouette) < 0.94) discard;
     }
     vec3 blend = pow(abs(normalize(normal)), vec3(4.0));
     blend /= max(dot(blend, vec3(1.0)), 0.001);
@@ -46,5 +51,5 @@ void fragment() {
     float shade = interior && !cutaway ? mix(1.0, 0.28, smoothstep(0.7, 15.0, depth)) : 1.0;
     ALBEDO = COLOR.rgb * mix(0.69, 1.47, texture_grain) * shade;
     ROUGHNESS = 0.94;
-    EMISSION = ALBEDO * interior_light;
+    EMISSION = covered ? vec3(0.0) : ALBEDO * interior_light;
 }

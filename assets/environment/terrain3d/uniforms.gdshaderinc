@@ -13,8 +13,6 @@ uniform vec4 mines[5];
 uniform vec4 cave_mouth;
 uniform vec4 tunnel_axis;
 uniform float tunnel_width;
-uniform vec2 tunnel_cut_span;
-#include "res://assets/environment/tunnel/cutaway.gdshaderinc"
 // The way into the mountain square to its face at X1, which leans across the way into the cave.
 uniform vec2 cave_face;
 uniform bool overhead_mountain_cutaway = false;

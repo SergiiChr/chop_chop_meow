@@ -15,7 +15,7 @@ internal sealed partial class TunnelView : Node3D {
     private readonly MeshInstance3D[] rubble = new MeshInstance3D[Sections];
     private MeshInstance3D rubbleFace = null!, farRubbleFace = null!;
     private readonly MeshInstance3D[] valley = new MeshInstance3D[3], badlands = new MeshInstance3D[3];
-    private MeshInstance3D face = null!, cutRock = null!, valleyApron = null!, badlandsApron = null!;
+    private MeshInstance3D face = null!, valleyApron = null!, badlandsApron = null!;
     private TunnelFuseView? fuse;
     private float lastOpen = -1, lastWide = -1, lastCleared = -1, lastLined = -1;
     private bool lastActive;
@@ -38,7 +38,6 @@ internal sealed partial class TunnelView : Node3D {
             valley[i] = Add(TunnelShape.Portal(0, true, i != 0, i == 2), cuttable: true);
             badlands[i] = Add(TunnelShape.Portal(TunnelTerrain.Length, false, i != 0, i == 2), cuttable: true);
         }
-        cutRock = Add(TunnelShape.CutRock());
         valleyApron = Add(TunnelShape.Apron(0, -3.1f));
         badlandsApron = Add(TunnelShape.Apron(TunnelTerrain.Length, 3.1f));
         face = Add(TunnelShape.Face(), cuttable: true);
@@ -57,13 +56,7 @@ internal sealed partial class TunnelView : Node3D {
         return along > 0 && along < TunnelTerrain.Length;
     }
 
-    /// <summary>The overhead opening ends just behind the work face, never down the unexcavated tunnel.</summary>
-    internal static Vector2 CutSpan(World world) {
-        float along = TunnelTerrain.Along(world.Player);
-        return new Vector2(Math.Max(-.48f, along - 17), Math.Min(world.Tunnel.OpenLength + .74f, along + 17));
-    }
-
-    internal void Update(World world, Vector2 viewAt, Vector3 cameraBack, Vector2 cutSpan, bool below) {
+    internal void Update(World world, Vector2 viewAt, Vector3 cameraBack, bool cutaway, bool below) {
         var project = world.Tunnel;
         bool active = !below && project.Stage != TunnelStage.Unmarked;
         if (Visible != active) Visible = active;
@@ -73,16 +66,12 @@ internal sealed partial class TunnelView : Node3D {
             Stone.Value.SetShaderParameter(Covered, covered);
             lastCovered = covered;
         }
-        bool cutaway = cutSpan != Vector2.Zero;
         if (cutaway != lastCutaway) {
             Stone.Value.SetShaderParameter(Cutaway, cutaway);
-            cutRock.Visible = cutaway;
             lastCutaway = cutaway;
         }
         if (cutaway) {
             Stone.Value.SetShaderParameter(Viewer, viewAt);
-            // The rock's skirt is below the floor the cut projects onto, so it needs overlap beneath both ends.
-            cutRock.SetInstanceShaderParameter(Span, cutSpan + new Vector2(-.65f, .65f));
             Stone.Value.SetShaderParameter(CameraBack, cameraBack);
         }
 
