@@ -117,6 +117,7 @@ public partial class Net : Node {
     private readonly Dictionary<int, Snapshot> received = new();
     private Snapshot applied;
     private int appliedSequence;
+    private int torchCancelOrder, torchCanceledThrough;
     private Dictionary<int, WorkerWorkState> work = new();
     private readonly WorldUpdates updates = new();
     // Reused while a guest merges an update into its copy.
@@ -247,6 +248,7 @@ public partial class Net : Node {
         World.PlaceBiteTarget = null;
         welcomed = farewell = open = false; Owning = Opened = false; owner = ""; ownerId = 0; connectTimer = null; stamp = 0; goals.Clear(); walks.Clear(); heard.Clear(); holding.Clear(); windows.Clear();
         sequence = 0; acked.Clear(); appliedSequence = 0; work = new(); World.ReportedCrossings.Clear();
+        torchCancelOrder = torchCanceledThrough = 0;
         foreach (var snapshot in sent.Values) updates.Release(snapshot);
         foreach (var snapshot in received.Values) updates.Release(snapshot);
         sent.Clear(); received.Clear(); applied = updates.Empty();
@@ -432,10 +434,15 @@ public partial class Net : Node {
     /// <summary>Most of the way there each frame, so thirty updates a second read as steady movement; a long way off is a jump.</summary>
     private static Vector2 Glide(Vector2 from, Vector2 to, float dt) => from.DistanceTo(to) > MaxStep ? to : from.Lerp(to, 1 - MathF.Exp(-dt * 12));
 
-    /// <summary>Sends an action with where this player stands, so the host checks its reach from there rather than from a position still gliding in.</summary>
+    /// <summary>Sends an action with the player's position and sprint state rather than waiting for the next walk report.</summary>
     private void Send(Command c) {
-        RpcId(ServerId, MethodName.Do, ++stamp, World.Me.Pos, World.Me.Warp, (int)c.Verb, c.Target, c.Other, c.Item, c.Count, c.At, c.Held, c.Spares, c.Rotation, (int)c.PipeShape,
-            World.Me.CaveFloor ?? float.NaN, World.Me.CaveYaw);
+        int order = ++stamp;
+        if (c.Verb == Verb.CancelTorchKindling) {
+            torchCancelOrder = order; torchCanceledThrough = int.MaxValue;
+            World.Me.TorchKindling = 0;
+        }
+        RpcId(ServerId, MethodName.Do, order, World.Me.Pos, World.Me.Warp, (int)c.Verb, c.Target, c.Other, c.Item, c.Count, c.At, c.Held, c.Spares, c.Rotation, (int)c.PipeShape,
+            World.Me.CaveFloor ?? float.NaN, World.Me.CaveYaw, World.Me.Sprinting);
         answerLeft = AnswerSeconds;
     }
 
@@ -469,18 +476,34 @@ public partial class Net : Node {
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void Do(int order, Vector2 standing, int warp, int verb, int target, int other, string item, int count, Vector2 at, bool held, bool spares, float rotation, int pipeShape,
-            float caveFloor, float yaw) {
+            float caveFloor, float yaw, bool sprinting) {
         if (!Hosting || Guest() is not PlayerState p) return;
-        heard[p.Id] = Math.Max(order, heard.GetValueOrDefault(p.Id));
+        if ((Verb)verb == Verb.CancelTorchKindling) {
+            // Cancelling has no reach check and must not roll back movement if a newer walk arrived first.
+            if (p.Warp == warp) p.TorchKindling = 0;
+            RpcId(p.Id, MethodName.ConfirmTorchCancellation, order, sequence);
+            return;
+        }
+        bool latest = order >= heard.GetValueOrDefault(p.Id);
+        if (latest) heard[p.Id] = order;
         // The action happened where the guest stood, so it goes there at once.
-        if (Stand(p, standing, warp)) using (World.ActAs(p))
-            if (!World.Caves.MoveGuest(standing, float.IsNaN(caveFloor) ? null : caveFloor, yaw)) World.MoveTo(standing);
+        if (Stand(p, standing, warp)) {
+            using (World.ActAs(p))
+                if (!World.Caves.MoveGuest(standing, float.IsNaN(caveFloor) ? null : caveFloor, yaw)) World.MoveTo(standing);
+            if (latest && (Verb)verb == Verb.Torch) p.Sprinting = sprinting && Barrel.In(p.Backpack) == null;
+        }
         var before = new Dictionary<string, int>(p.Backpack.Items);
         int made = echoes;
         World.Run(p, new Command((Verb)verb, target, other, item, count, at, held, spares, rotation, (PipeShape)pipeShape));
         // Only moving items by hand sounds like them: not what placing things spends, or picking them up off the ground gives.
         bool placing = (Verb)verb is Verb.Build or Verb.PlaceCrate or Verb.PickUp or Verb.PickUpCrate or Verb.PlaceBarrel or Verb.PickUpBarrel or Verb.PlaceLantern or Verb.PickUpLantern or Verb.PlaceCharge or Verb.PickUpCharge;
         if (!placing && echoes == made && MostMoved(before, p.Backpack) is string moved) RpcId(p.Id, MethodName.Hear, Sounds.ForItem(moved), p.Pos);
+    }
+
+    /// <summary>Releases the window's immediate cancellation once no older update can bring the strikes back.</summary>
+    [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ConfirmTorchCancellation(int order, int lastUpdate) {
+        if (welcomed && order == torchCancelOrder) torchCanceledThrough = lastUpdate;
     }
 
     /// <summary>The item a backpack changed by most, whose sound an action gets when it made none of its own; null when it did not change.</summary>
@@ -526,7 +549,7 @@ public partial class Net : Node {
     [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void HearReliably(string sound, Vector2 at) => Hear(sound, at);
 
-    /// <summary>Host: lets the guests see a player swing, pump or light a torch.</summary>
+    /// <summary>Host: lets the guests see a player's one-off action, such as a swing or a pump stroke.</summary>
     public void Echo(int player, ActorAction action, Vector2 at) {
         if (Hosting) Rpc(MethodName.See, player, (int)action, at);
     }
@@ -586,6 +609,7 @@ public partial class Net : Node {
         // Confirmations only move forward, so the host never builds on anything older than this update did.
         foreach (var (old, snapshot) in received) if (old < baseline || old <= update - History) { received.Remove(old); if (snapshot != applied) updates.Release(snapshot); }
         Apply(entries);
+        if (update <= torchCanceledThrough) World.Me.TorchKindling = 0;
         var was = applied;
         applied = entries; appliedSequence = update;
         if (!received.ContainsValue(was)) updates.Release(was);
