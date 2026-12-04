@@ -506,7 +506,7 @@ public static class ActorAnimation {
     /// The front foot stays flat and the back one on its toe, the heel lifting as the hips come down.
     /// </summary>
     /// <param name="keys">The dig's keys, as keyed or turned and reached out to where the blade goes in.</param>
-    private static Pose Dig(float p, ReadOnlySpan<DigKey> keys) {
+    private static Pose Dig(float p, ReadOnlySpan<DigKey> keys, bool turnsToThrow = false) {
         int from = keys.Length - 1;
         while (from > 0 && p < keys[from].At) from--;
         int to = (from + 1) % keys.Length;
@@ -526,7 +526,7 @@ public static class ActorAnimation {
         // A blade sent further out than the hands reach from this lean bends the trunk further, just far enough for both to hold the shaft.
         float Short(float bent) => Math.Max(Leaned(topTurned, bent).DistanceTo(HumanShape.Standard.Shoulder(false)),
             Leaned(gripTurned, bent).DistanceTo(HumanShape.Standard.Shoulder(true))) - DigArm;
-        if (Short(lean) > 0) {
+        if (!turnsToThrow && Short(lean) > 0) {
             float within = DigLeanMost, beyond = lean;
             if (Short(within) < 0)
                 for (int i = 0; i < 16; i++) {
@@ -535,11 +535,56 @@ public static class ActorAnimation {
                 }
             lean = within;
         }
+        if (turnsToThrow) {
+            var upper = ArmReach.ArmTo(Leaned(topTurned, lean), false, new Vector3(-1, -.8f, .2f), ActorRig.Palm);
+            var lower = ArmReach.ArmTo(Leaned(gripTurned, lean), true, new Vector3(1, -.8f, .2f), ActorRig.Palm);
+            return new Pose(Lean: lean, Twist: twist, Head: 14 + lean * .3f, Hips: height,
+                RaiseL: lower.Raise, OutL: lower.Out, ElbowL: lower.Elbow,
+                RaiseR: upper.Raise, OutR: upper.Out, ElbowR: upper.Elbow) {
+                ArmRollL = lower.Roll,
+                ArmRollR = upper.Roll
+            }.WithLegs(front, back);
+        }
         var right = ArmReach.ArmTo(Leaned(topTurned, lean), left: false, ActorRig.Palm);
         var left = ArmReach.ArmTo(Leaned(gripTurned, lean), left: true, ActorRig.Palm);
         return new Pose(Lean: lean, Twist: twist, Head: 14 + lean * .3f, Hips: height,
             RaiseL: left.Raise, OutL: left.Out, ElbowL: left.Elbow,
             RaiseR: right.Raise, OutR: right.Out, ElbowR: right.Elbow).WithLegs(front, back);
+    }
+
+    /// <summary>A rubble scoop with a turn over the hip to empty the shovel behind the worker.</summary>
+    internal static Pose TunnelScoop(float phase, Vector3 contact, float side) {
+        contact = contact with { X = Math.Clamp(contact.X, -.16f, .16f), Z = Math.Clamp(contact.Z, .69f, 1.06f) };
+        ReadOnlySpan<DigKey> scoop = [
+            new(0, 12, 0, .74f, new(.14f, .43f, .74f), 36, 38, 0),
+            new(TunnelCrewView.Scoop, 54, 0, .68f, contact, 36, 38, 0),
+            new(.37f, 48, 0, .65f, contact + new Vector3(0, .12f, -.08f), 51, 41, 0),
+            new(.50f, 23, side * 25, .71f, new(side * .42f, .59f, .72f), 62, side * 55, 0),
+            new(TunnelCrewView.Release, 14, side * 72, .75f, new(side * .85f, .90f, -.24f), 87, side * 105, 0),
+            new(.79f, 13, side * 67, .75f, new(side * .76f, .80f, -.28f), 82, side * 105, 0),
+            new(.88f, 15, side * 40, .74f, new(side * .56f, .64f, .28f), 67, side * 80, 0),
+            new(.98f, 13, side * 4, .74f, new(.16f, .44f, .72f), 39, 42, 0)
+        ];
+        return Dig(phase, scoop, turnsToThrow: true);
+    }
+
+    /// <summary>Reaches down to the stone with both hands before straightening with its weight.</summary>
+    internal static Pose TunnelLift(float phase, Vector3 contact) {
+        float bend = Mathf.SmoothStep(0, TunnelCrewView.Pick, phase);
+        float rise = Mathf.SmoothStep(TunnelCrewView.Pick, .98f, phase);
+        float fold = bend * (1 - rise), lean = Mathf.Lerp(9, 57, fold), hips = Mathf.Lerp(.74f, .46f, fold);
+        var closed = new Vector3(0, .88f, .42f);
+        var low = contact with { Z = Math.Clamp(contact.Z, .27f, .65f) };
+        var hold = closed.Lerp(low, fold) - Vector3.Up * hips;
+        var left = ArmReach.ArmTo((hold + Vector3.Right * .11f).Rotated(Vector3.Right, -Mathf.DegToRad(lean)),
+            true, new Vector3(1, -.5f, -.3f), ActorRig.Palm);
+        var right = ArmReach.ArmTo((hold - Vector3.Right * .11f).Rotated(Vector3.Right, -Mathf.DegToRad(lean)),
+            false, new Vector3(-1, -.5f, -.3f), ActorRig.Palm);
+        return OnFeet(new Pose(Lean: lean, Head: 16 * fold, Hips: hips, RaiseL: left.Raise, OutL: left.Out,
+            ElbowL: left.Elbow, RaiseR: right.Raise, OutR: right.Out, ElbowR: right.Elbow) {
+            ArmRollL = left.Roll,
+            ArmRollR = right.Roll
+        }, .10f, -.10f);
     }
 
     /// <summary>Swings that play out in full on the move: the arms and body keep swinging while the legs keep walking.</summary>
@@ -1377,6 +1422,8 @@ public static class ActorAnimation {
                 _ => ActorAction.Gather
             };
         }
+        if (!moving && worker.WorkState == WorkerWorkState.TunnelShoveling) return ActorAction.Dig;
+        if (!moving && worker.WorkState == WorkerWorkState.TunnelPicking) return ActorAction.PickUp;
         if (worker.Bag.Count > 0) return ActorAction.Carry;
         if (moving) return ActorAction.Walk;
 

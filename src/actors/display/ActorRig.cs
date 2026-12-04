@@ -500,6 +500,11 @@ public sealed class ActorRig {
     /// <summary>Where the tip of the shovel's blade is from the rig's root, under the pose just shown.</summary>
     public Vector3 ShovelTip => FromForearm(false, shovel.Transform * new Vector3(0, -ActorAnimation.ShovelLength, 0));
 
+    /// <summary>The hollow of the blade where its load rests.</summary>
+    internal Vector3 ShovelLoad => FromForearm(false, shovel.Transform * new Vector3(0, -.82f, -.06f));
+
+    internal void HideCrate() => crate.Hide();
+
     /// <summary>
     /// Lays the shovel's shaft from the right fist through the left, as both hands hold it, and turns the blade's face up and away from the digger.
     /// </summary>

@@ -27,13 +27,7 @@ internal sealed class TunnelReview(World world, WorldView view, SidePanel panel,
                     if (stage == TunnelStage.Blasting) fuse.Fuse = Explosives.FuseSeconds;
                 }
             }
-            if (Launch.Has("--tunnel-crew")) {
-                var position = world.Tunnel.WorkSpot(stage, site.Progress / world.Tunnel.StageSeconds, 0);
-                var worker = new Worker { Id = world.S.NextId++, Name = "Tunnel worker", Pos = position, Tool = "steel_pick" };
-                world.S.Workers.Add(worker);
-                world.SetDuty(worker, site, JobKind.TunnelWork, true);
-                world.Tick(.05f);
-            }
+            if (Launch.Has("--tunnel-crew")) Crew(site, stage);
             if (Launch.Has("--panel")) panel.Select(site);
         }
         world.Player = TunnelTerrain.At(Launch.Number("--tunnel-distance", -5), Launch.Number("--tunnel-side", 0));
@@ -59,4 +53,28 @@ internal sealed class TunnelReview(World world, WorldView view, SidePanel panel,
         if (!Launch.Has("--panel")) panel.Close();
         if (Launch.Has("--hide-ui")) ui.Visible = false;
     }
+    private void Crew(Thing site, TunnelStage stage) {
+        int count = stage == TunnelStage.ClearRubble ? 5 : 1;
+        if (stage == TunnelStage.ClearRubble) {
+            // Start just before a load comes loose, with storage behind the crew.
+            site.Progress = Math.Max(world.Data.HourSeconds,
+                MathF.Round(site.Progress / world.Data.HourSeconds) * world.Data.HourSeconds) - 1.35f;
+            var store = TunnelTerrain.At(world.Tunnel.ClearedLength - 6, -.9f);
+            world.Add(ThingKind.Chest, store);
+            view.CameraOn = TunnelTerrain.At(world.Tunnel.ClearedLength - 2);
+        }
+        for (int i = 0; i < count; i++) {
+            var at = world.Tunnel.WorkSpot(stage, site.Progress / world.Tunnel.StageSeconds, i);
+            var worker = new Worker {
+                Id = world.S.NextId++,
+                Name = $"Tunnel worker {i + 1}",
+                Pos = at,
+                Tool = stage == TunnelStage.ClearRubble ? "steel_shovel" : "steel_pick"
+            };
+            world.S.Workers.Add(worker);
+            world.SetDuty(worker, site, JobKind.TunnelWork, true);
+        }
+        world.Tick(.05f);
+    }
+
 }

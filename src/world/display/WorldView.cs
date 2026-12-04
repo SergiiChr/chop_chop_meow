@@ -152,7 +152,7 @@ public partial class WorldView : Node3D {
     }
     // The host keeps the original teal; each guest keeps the first one free when it joined.
     internal static readonly string[] Shirts = { "2f7f86", "a8473a", "7a5c9e", "c9a23b" };
-    private readonly Dictionary<int, (ActorRig Rig, ActorState State, LocalClock WaterClock, (MeshInstance3D Mesh, Material Material)[] Parts)> crew = new();
+    private readonly Dictionary<int, (ActorRig Rig, ActorState State, LocalClock WaterClock, TunnelCrewView Tunnel, (MeshInstance3D Mesh, Material Material)[] Parts)> crew = new();
     private readonly Dictionary<Wolf, WolfModel> wolves = new();
     private readonly Dictionary<TradeOrder, WorldModels.CartModel> carts = new();
     /// <summary>The village's carts no order holds, built while loading and reused for every trip.</summary>
@@ -345,6 +345,7 @@ public partial class WorldView : Node3D {
         CaveMouthLight.Receive(tunnelView);
         tunnelLight = new TunnelLightView(); AddChild(tunnelLight);
         TunnelView.Warm(warmStage);
+        TunnelCrewView.Warm(warmStage);
         dens = new DenView(scene, people, terrainView);
         BadlandsView.Warm(warmStage);
         BadlandsWildlifeView.Warm(warmStage);
@@ -1028,12 +1029,12 @@ public partial class WorldView : Node3D {
             if (!crew.TryGetValue(worker.Id, out var entry)) {
                 var rig = new ActorRig(ActorSkin.Worker);
                 // Gathered and warmed now, so the first walk home at dusk makes no faded materials.
-                entry = (rig, new ActorState { Position = worker.Pos }, new LocalClock(.25f), FadeParts(rig.Root));
+                entry = (rig, new ActorState { Position = worker.Pos }, new LocalClock(.25f), new TunnelCrewView(rig), FadeParts(rig.Root));
                 CaveMouthLight.Receive(rig.Root);
                 scene.AddChild(entry.Rig.Root); crew.Add(worker.Id, entry);
             }
             var state = entry.State;
-            if (worldReplaced) state.Surface = default;
+            if (worldReplaced) { state.Surface = default; entry.Tunnel.Reset(); }
             bool walking = worker.Pos.DistanceSquaredTo(state.Position) > .000001f;
             var assignment = World.Find(worker.Assignment);
             var work = ActorAnimation.WorkerAction(worker, assignment, walking, World.Data);
@@ -1057,7 +1058,9 @@ public partial class WorldView : Node3D {
             string? vessel = waterTool ? Vessels.LookOf(World.Data, worker.Tool, toolUnit) : null;
             bool filled = waterTool && Vessels.LitersIn(toolUnit) > 0;
             var waterTarget = worker.WaterAction is WorkerWaterAction.None or WorkerWaterAction.WalkFarm ? null : World.Find(worker.WaterTarget);
-            if (waterTarget != null && vessel != null && waterTool) {
+            bool tunnelPose = !walking && assignment is { Kind: ThingKind.Tunnel } site && entry.Tunnel.ShowWork(World, worker, site, dt, Sounds);
+            if (tunnelPose) state.Surface = default;
+            else if (waterTarget != null && vessel != null && waterTool) {
                 var point = waterTarget.Kind switch {
                     ThingKind.Barrel when worker.WaterAction == WorkerWaterAction.Fill => To3(waterTarget.Pos) + VesselShape.BarrelSpout.Rotated(Vector3.Up, -waterTarget.Rotation),
                     ThingKind.Barrel => To3(waterTarget.Pos) + VesselShape.BarrelFillOpening.Rotated(Vector3.Up, -waterTarget.Rotation),
@@ -1088,13 +1091,16 @@ public partial class WorldView : Node3D {
                     motion: World.Remote ? null : worker.SurfaceCrossing, report: World.ReportedCrossings.GetValueOrDefault(-worker.Id));
                 if (slotted != null) swung.Add(assignment!.Id);
             }
-            PlaceSpecialPose(entry.Rig, state);
+            if (!tunnelPose) {
+                PlaceSpecialPose(entry.Rig, state);
+                entry.Tunnel.Carry(worker.TunnelStone && work == ActorAction.Carry && !state.Surface.StowsProps);
+            }
             entry.Rig.AnimateCampfireMusic(campfire.Instrument, campfire.Playing, campfire.Nodding, campfire.Beat);
             entry.Rig.Root.Visible = DrawsWorker(worker);
             entry.Rig.Headlamp?.Light(!worker.Home && worker.WorkState != WorkerWorkState.Underground &&
                 TunnelView.Contains(World, worker.Pos));
             Fade(entry.Parts, entry.Rig.Root, TripFade(World.TripLeg(worker)));
-            Work(state, work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry or ActorAction.Sit or ActorAction.Perch or ActorAction.Protest
+            if (!tunnelPose) Work(state, work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry or ActorAction.Sit or ActorAction.Perch or ActorAction.Protest
                 or ActorAction.ClimbLadder or ActorAction.PourWater or ActorAction.FillVessel ? null : assignment, entry.Rig);
         }
         foreach (var (rig, actor, pump) in pumpOperators) {
