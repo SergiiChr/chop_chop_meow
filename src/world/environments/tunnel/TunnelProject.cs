@@ -35,7 +35,7 @@ public sealed partial class TunnelProject(World world) {
         return world.Construction.TooFar(at);
     }
 
-    /// <summary>Advances one stroke of paid work. Each whole hour of shovelling leaves a stack at the workface.</summary>
+    /// <summary>Advances one stroke of paid work. Each whole hour of shovelling supplies the piles behind the workface.</summary>
     internal bool Work(Thing site, float dt) {
         if (site != Site || site.TunnelStage is not (TunnelStage.UtilityTunnel or TunnelStage.ClearRubble or TunnelStage.BuildLining) || dt <= 0) return false;
         float before = site.Progress;
@@ -128,7 +128,8 @@ public sealed partial class TunnelProject(World world) {
             || !Enum.IsDefined(stage) || stage == TunnelStage.Unmarked || !float.IsFinite(site.Progress)
             || site.Progress < 0 || site.Progress > StageSeconds || site.TunnelBlasts < 0 || site.TunnelBlasts > SpotCount)
             return false;
-        if (site.TunnelRubble is < 0 or > TunnelJobs.RubbleStack
+        if (site.TunnelRubbleSecond < 0 || site.TunnelRubbleSecond > Math.Min(site.TunnelRubble, TunnelJobs.SecondPileCapacity)
+            || site.TunnelRubble is < 0 or > TunnelJobs.RubbleStack
             || site.TunnelRubble == 0 && site.TunnelRubbleAt != 0
             || site.TunnelRubble > 0 && (stage != TunnelStage.ClearRubble || !float.IsFinite(site.TunnelRubbleAt)
                 || site.TunnelRubbleAt <= 0 || site.TunnelRubbleAt > site.Progress / StageSeconds)) return false;

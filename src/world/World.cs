@@ -120,8 +120,9 @@ public sealed class Thing {
     /// <summary>How far the tunnel is built.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public TunnelStage TunnelStage { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int TunnelBlasts { get; set; }
-    /// <summary>Stone at the tunnel workface and the clearing progress where it was produced.</summary>
+    /// <summary>Stone waiting in the clearing crew's piles and where it was produced.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int TunnelRubble { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int TunnelRubbleSecond { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float TunnelRubbleAt { get; set; }
     /// <summary>How far a mine is built.</summary>
     public MineStage MineStage { get; set; }
@@ -210,7 +211,7 @@ public sealed class QueueJson : JsonConverter<List<Queued>> {
         writer.WriteEndArray();
     }
 }
-public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Underground, Perching, Blowing, Boatbuilding }
+public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Underground, Perching, Blowing, Boatbuilding, TunnelShoveling, TunnelPicking }
 
 public sealed class Worker : IWalker {
     internal CrossingMotion SurfaceCrossing;
@@ -266,6 +267,12 @@ public sealed class Worker : IWalker {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? DrainingLiquid { get; set; }
     /// <summary>When on the world's clock a load with nowhere to go looks for a place to take it again.</summary>
     [JsonIgnore] public float LookAgain { get; set; }
+    /// <summary>The clearing worker's current shovel stroke or stone pickup, in seconds.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float TunnelWorkClock { get; set; }
+    /// <summary>The pile the clearing worker tosses to or picks up from, or zero while they do neither.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int TunnelPile { get; set; }
+    /// <summary>Whether the clearing clock is for a pickup rather than a shovel stroke.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool TunnelPickup { get; set; }
     public float Timer { get; set; }
     public float WageDebt { get; set; }
     /// <summary>Coins due at each dawn, fixed by the hiring offer.</summary>
@@ -3128,7 +3135,10 @@ public sealed partial class World {
             if (t.Batches > 0 && t.Keep != "" && t.Keep != t.Asked) return false;
         }
         foreach (var w in save.Workers)
-            if (w == null || w.DrainingLiquid is string liquid && Data.VesselFor(liquid) == null || w.FarmWaterStop < 0 || w.FarmWaterStop >= BarrelHaul.FarmStops || !ValidJobs(w.Jobs) || !ValidToolSlot(w.ToolSlot) || !ValidInventory(w.Bag, true) || !w.Bag.ValidFor(Inventory.Carrier.Worker)) return false;
+            if (w == null || w.DrainingLiquid is string liquid && Data.VesselFor(liquid) == null
+                || w.FarmWaterStop < 0 || w.FarmWaterStop >= BarrelHaul.FarmStops || !TunnelJobs.ValidWorker(w)
+                || !ValidJobs(w.Jobs) || !ValidToolSlot(w.ToolSlot) || !ValidInventory(w.Bag, true)
+                || !w.Bag.ValidFor(Inventory.Carrier.Worker)) return false;
         foreach (var order in save.Orders) if (order?.Goods == null || !ValidOrder(order)) return false;
         return true;
     }

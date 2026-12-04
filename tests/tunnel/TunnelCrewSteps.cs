@@ -1,0 +1,29 @@
+using System.Linq;
+using ChopChopMeow;
+using static Checks;
+using static SetupSteps;
+
+internal static class TunnelCrewSteps {
+    /// <summary>Places the crew just before a batch so the checks can focus on the split between shovelling and hauling.</summary>
+    internal static (World World, Thing Site, Worker[] Crew) NearHourlyBatch(GameData data, int count) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        site.TunnelStage = TunnelStage.ClearRubble;
+        site.TunnelBlasts = world.Tunnel.SpotCount;
+        site.Progress = data.HourSeconds - .25f;
+        var crew = new Worker[count];
+        for (int i = 0; i < crew.Length; i++) {
+            float side = (i % 3 - 1) * .65f;
+            crew[i] = AddWorker(world, TunnelTerrain.At(-2.5f - .65f * (i / 3), side));
+            crew[i].Tool = "steel_shovel";
+            world.SetDuty(crew[i], site, JobKind.TunnelWork, true);
+        }
+        return (world, site, crew);
+    }
+
+    internal static void CheckStoneBalance(World world, Thing site, Worker[] crew, Thing chest) {
+        int produced = (int)(site.Progress / world.Data.HourSeconds) * 64;
+        int accountedFor = site.TunnelRubble + crew.Sum(w => w.Bag["stone"]) + chest.Inventory["stone"];
+        Require(produced == accountedFor,
+            $"{produced} stone from whole worker-hours must equal stone in piles, bags and storage, got {accountedFor}");
+    }
+}

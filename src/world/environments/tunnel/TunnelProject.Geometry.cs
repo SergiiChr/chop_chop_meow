@@ -82,10 +82,32 @@ public sealed partial class TunnelProject {
         return world.CanStand(entrance) ? entrance : Terrain.Spawn;
     }
 
+    /// <summary>The load waiting at either pile. Older sites have all their stone at the first pile.</summary>
+    internal static int RubbleInPile(Thing site, int pile) =>
+        pile == 1 ? site.TunnelRubble - site.TunnelRubbleSecond : site.TunnelRubbleSecond;
+
+    internal Vector2 RubblePile(Thing site, int pile) =>
+        PileAt((site.TunnelRubble > 0 ? site.TunnelRubbleAt * TunnelTerrain.Length : ClearedLength) - 2.1f, pile);
+
+    /// <summary>Shows the stone being accumulated for the next hour along with the stone ready to haul.</summary>
+    internal int RubbleShownInPile(Thing site, int pile) {
+        int ready = RubbleInPile(site, pile);
+        if (site.TunnelStage != TunnelStage.ClearRubble || site.Progress >= StageSeconds) return ready;
+        float hour = world.Data.HourSeconds;
+        int batch = pile == 1 ? TunnelJobs.RubbleStack - TunnelJobs.SecondPileCapacity : TunnelJobs.SecondPileCapacity;
+        return ready + (int)(site.Progress % hour * batch / hour);
+    }
+
+    private static Vector2 PileAt(float along, int pile) => TunnelTerrain.At(Math.Max(-3.15f, along), pile == 1 ? -.82f : .82f);
+
     /// <summary>Where each worker can reach the advancing face from the floor already open.</summary>
     internal Vector2 WorkSpot(TunnelStage stage, float progress, int crewIndex) {
         float distance = Mathf.Clamp(progress, 0, 1) * TunnelTerrain.Length - .9f;
         if (stage == TunnelStage.UtilityTunnel) distance = Math.Min(distance, OpenLength - .65f);
+        if (stage == TunnelStage.ClearRubble) {
+            float side = (crewIndex % 3) switch { 0 => -.68f, 1 => .68f, _ => 0 };
+            return TunnelTerrain.At(distance - .55f * (crewIndex / 3), side);
+        }
         return TunnelTerrain.At(distance - .48f * (crewIndex / 2), crewIndex % 2 == 0 ? -.43f : .43f);
     }
 }
