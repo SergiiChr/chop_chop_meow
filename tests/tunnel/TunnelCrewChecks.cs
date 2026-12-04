@@ -8,6 +8,7 @@ internal static class TunnelCrewChecks {
         Test(CheckTwoWorkersShovelAndHaulAtTheSameTime, data);
         Test(CheckACarrierReturnsToTheirPileBeforeTheNextBatch, data);
         Test(CheckFiveWorkersShovelAtSeparateSpotsAndConserveStone, data);
+        Test(CheckShovellersAdvanceWithoutRestartingAStroke, data);
         Test(CheckBackedUpPilesDoNotLoseStoneAndResumeWhenStorageOpens, data);
         Test(CheckALegacySinglePileLoadsAndCanStillBeHauled, data);
     }
@@ -57,6 +58,34 @@ internal static class TunnelCrewChecks {
         Work(world, 60, () => chest.Inventory["stone"] >= 64);
         Require(chest.Inventory["stone"] >= 64 && crew.All(w => w.Bag["stone"] <= 12), "the crew must carry each stone in worker-sized loads");
         TunnelCrewSteps.CheckStoneBalance(world, site, crew, chest);
+    }
+
+    private static void CheckShovellersAdvanceWithoutRestartingAStroke(GameData data) {
+        var (world, site, crew) = TunnelCrewSteps.DeepCrew(data);
+        var shovelers = crew.Take(3).ToArray();
+        var previous = new float[3];
+        var moving = new int[3];
+        int completed = 0;
+        for (int frame = 0; frame < 420; frame++) {
+            for (int i = 0; i < shovelers.Length; i++) previous[i] = shovelers[i].TunnelWorkClock;
+            world.Tick(1f / 60);
+            for (int i = 0; i < shovelers.Length; i++) {
+                var worker = shovelers[i];
+                if (worker.WorkState == WorkerWorkState.TunnelStepping && previous[i] > 0) {
+                    Require(worker.TunnelWorkClock == previous[i], "walking to the next stand must pause the current stroke");
+                    moving[i]++;
+                } else if (moving[i] > 0) {
+                    Require(moving[i] >= 3 && worker.WorkState == WorkerWorkState.TunnelShoveling,
+                        "a deliberate step should last several ticks, then resume shovelling");
+                    Require(worker.TunnelWorkClock >= previous[i] || previous[i] + 1f / 60 >= 1.6f,
+                        "returning to the face must resume the same stroke unless that stroke has finished");
+                    moving[i] = 0;
+                    completed++;
+                }
+            }
+        }
+        Require(completed >= 3 && site.Progress > .28f * world.Tunnel.StageSeconds + 10,
+            "the crew must advance step by step and still clear rubble at a useful pace");
     }
 
     private static void CheckBackedUpPilesDoNotLoseStoneAndResumeWhenStorageOpens(GameData data) {

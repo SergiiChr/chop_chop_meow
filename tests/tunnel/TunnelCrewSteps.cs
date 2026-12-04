@@ -20,6 +20,17 @@ internal static class TunnelCrewSteps {
         return (world, site, crew);
     }
 
+    /// <summary>Starts all five workers deep enough that the widened face has room for a complete shovel stroke.</summary>
+    internal static (World World, Thing Site, Worker[] Crew) DeepCrew(GameData data) {
+        var (world, site, crew) = NearHourlyBatch(data, 5);
+        site.Progress = .28f * world.Tunnel.StageSeconds;
+        for (int i = 0; i < crew.Length; i++)
+            crew[i].Pos = world.Tunnel.WorkSpot(TunnelStage.ClearRubble, world.Tunnel.ClearingProgress, i);
+        var store = world.Add(ThingKind.Chest, TunnelTerrain.At(world.Tunnel.ClearedLength - 6, -.9f));
+        WorldSteps.TakeEverything(world, store);
+        return (world, site, crew);
+    }
+
     internal static void CheckStoneBalance(World world, Thing site, Worker[] crew, Thing chest) {
         int produced = (int)(site.Progress / world.Data.HourSeconds) * 64;
         int accountedFor = site.TunnelRubble + crew.Sum(w => w.Bag["stone"]) + chest.Inventory["stone"];

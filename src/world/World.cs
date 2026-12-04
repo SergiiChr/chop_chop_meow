@@ -211,7 +211,7 @@ public sealed class QueueJson : JsonConverter<List<Queued>> {
         writer.WriteEndArray();
     }
 }
-public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Underground, Perching, Blowing, Boatbuilding, TunnelShoveling, TunnelPicking }
+public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Underground, Perching, Blowing, Boatbuilding, TunnelShoveling, TunnelPicking, TunnelStepping }
 
 public sealed class Worker : IWalker {
     internal CrossingMotion SurfaceCrossing;
@@ -287,6 +287,8 @@ public sealed class Worker : IWalker {
     [JsonIgnore] public Vector2 RouteTarget { get; set; } = new(-100, -100);
     [JsonIgnore] public float RouteRetry { get; set; }
     [JsonIgnore] public WorkerWorkState WorkState { get; set; }
+    /// <summary>A shoveller already taking a deliberate step up to the advancing face.</summary>
+    [JsonIgnore] internal bool TunnelRepositioning { get; set; }
     /// <summary>The direction the worker faces while sitting at lunch, in radians.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float LunchHeading { get; set; }
     [JsonIgnore] public Vector2 Pos { get => new(X, Y); set { X = value.X; Y = value.Y; } }

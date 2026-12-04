@@ -105,7 +105,7 @@ public sealed partial class TunnelProject {
         float distance = Mathf.Clamp(progress, 0, 1) * TunnelTerrain.Length - .9f;
         if (stage == TunnelStage.UtilityTunnel) distance = Math.Min(distance, OpenLength - .65f);
         if (stage == TunnelStage.ClearRubble) {
-            float side = (crewIndex % 3) switch { 0 => -.68f, 1 => .68f, _ => 0 };
+            float side = (crewIndex % 3) switch { 0 => -.84f, 1 => .84f, _ => 0 };
             return TunnelTerrain.At(distance - .55f * (crewIndex / 3), side);
         }
         return TunnelTerrain.At(distance - .48f * (crewIndex / 2), crewIndex % 2 == 0 ? -.43f : .43f);
