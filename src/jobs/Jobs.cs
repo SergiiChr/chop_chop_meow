@@ -93,7 +93,7 @@ public static class JobKinds {
 public sealed partial class World {
     private static readonly JobDef[] JobDefs = ByKind(
         new(JobKind.Gather, "Gather", "Gathers and carries to storage.", false, true, [],
-            static (world, w, d, place, dt) => (place?.Kind == ThingKind.Water ? world.waterGathering : world.gathering).Work(w, d, place, dt)),
+            static (world, w, d, place, dt) => ((place?.Kind ?? d.Kind) == ThingKind.Water ? world.waterGathering : world.gathering).Work(w, d, place, dt)),
         new(JobKind.Haul, "Haul", "Brings ingredients and fuel and carries what is made to storage.", false, true, [], static (world, w, d, _, dt) => world.hauling.Haul(w, d, dt)),
         new(JobKind.Craft, "Craft", "Works the station; it only makes progress while someone works it.", true, false, [],
             static (world, w, _, place, dt) => (place!.Kind == ThingKind.Packer ? world.packCraft : world.crafting).Work(w, place, dt)),
@@ -133,14 +133,15 @@ public sealed partial class World {
         ThingKind.Signpost => DeliveryJobs,
         ThingKind.Campfire => FireJobs,
         ThingKind.Farm => FarmJobs,
-        ThingKind.Mine => MineJobs,
+        ThingKind.Mine => t.MineStage == MineStage.Open ? OpenMineJobs : MineSiteJobs,
         ThingKind.Pier => PierJobs,
         ThingKind.Toolstation => StockJobs,
         ThingKind.Pile when t.Compost => TendJobs,
         _ => NoJobs
     };
     private static readonly JobKind[] GatherJobs = [JobKind.Gather], BellowsJobs = [JobKind.Bellows, JobKind.BlowGlass, JobKind.Haul], CraftJobs = [JobKind.Craft, JobKind.Haul], HaulJobs = [JobKind.Haul],
-        DeliveryJobs = [JobKind.Deliveries], FireJobs = [JobKind.Fuel], FarmJobs = [JobKind.Farm, JobKind.Haul], MineJobs = [JobKind.Build, JobKind.Haul, JobKind.Mine], PierJobs = [JobKind.Build, JobKind.Haul], StockJobs = [JobKind.Stock],
+        DeliveryJobs = [JobKind.Deliveries], FireJobs = [JobKind.Fuel], FarmJobs = [JobKind.Farm, JobKind.Haul], StockJobs = [JobKind.Stock],
+        MineSiteJobs = [JobKind.Build, JobKind.Haul, JobKind.Mine], OpenMineJobs = [JobKind.Haul, JobKind.Mine], PierJobs = [JobKind.Build, JobKind.Haul],
         TendJobs = [JobKind.Tend], PumpJobs = [JobKind.Pump], NoJobs = [];
 
     /// <summary>Whether the worker has a job at a place, or the given job there, on its own or in a haul group.</summary>
@@ -176,6 +177,25 @@ public sealed partial class World {
             if (job != JobKind.Mine || !mineFull) GiveDuty(w, target, job);
         Started(w, target);
     }
+
+    /// <summary>
+    /// Gives a worker a gather job without a specific spot, to start at the nearest suitable spot they know.
+    /// If they already have that gather job, their existing order stays where it is.
+    /// </summary>
+    public void GiveGatherOrder(Worker w, ThingKind kind) {
+        if (!GatherRules.IsWorkOrderKind(kind) || Busy() || Forwarded(Verb.GatherOrder, other: w.Id, item: kind.Id()))
+            return;
+        string job = GatherRules.Of(kind)!.Value.JobName;
+        foreach (var d in w.Duties)
+            if (d is { Job: JobKind.Gather, Kind: ThingKind existing } && GatherRules.Of(existing)?.JobName == job) return;
+        w.Jobs.Add(new Duty { Thing = GatherOrderId(kind), Job = JobKind.Gather, Kind = kind });
+        S.Milestones.Add("assigned");
+        ListChanged(w);
+        if (w.Jobs.Count == 1) Started(w, null);
+    }
+
+    /// <summary>A gather order without a spot has its own negative id until it takes a real spot's id.</summary>
+    private static int GatherOrderId(ThingKind kind) => -1 - (int)kind;
 
     /// <summary>What a player is told who gives a worker work at a place in the caves.</summary>
     internal const string WorkersStayAbove = "Workers do not go underground.";
@@ -278,7 +298,12 @@ public sealed partial class World {
         var groups = new HashSet<int>();
         foreach (var entry in jobs) {
             // The job converter also reads a number, which may name no job.
-            if (entry is Duty duty) { if (!Enum.IsDefined(duty.Job)) return false; continue; }
+            if (entry is Duty duty) {
+                if (!Enum.IsDefined(duty.Job)) return false;
+                if (duty.Thing < 0 && (duty.Job != JobKind.Gather || duty.Kind is not ThingKind kind
+                    || !GatherRules.IsWorkOrderKind(kind) || duty.Thing != GatherOrderId(kind))) return false;
+                continue;
+            }
             if (entry is not HaulGroup { Hauls: not null } group || group.Id <= 0 || !groups.Add(group.Id)) return false;
             foreach (var haul in group.Hauls) if (haul?.Job != JobKind.Haul) return false;
         }

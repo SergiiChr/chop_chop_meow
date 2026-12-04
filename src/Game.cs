@@ -412,7 +412,8 @@ public partial class Game : Node, IGameFlow {
         branch.QueueFree();
     }
     private bool OverInterface => !view.MouseLook && GetViewport().GuiGetHoveredControl() != null;
-    private bool Looking => view.FirstPerson && !kit.Paused && !panel.Visible && !bag.Visible && !recipeMap.Visible;
+    private bool Looking => view.FirstPerson && !kit.Paused && !panel.Visible && !bag.Visible && !recipeMap.Visible
+        && player.Mode is not ClickMode.Assign;
 
     public override void _Input(InputEvent ev) {
         if (view == null) return;

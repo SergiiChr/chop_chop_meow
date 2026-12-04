@@ -183,6 +183,7 @@ public sealed partial class World {
             case Verb.RowBoat: if (c.Target == S.Actor.BoatId) Boats.Row(c.Count, c.Other); break;
             case Verb.Wake: Sleep.Wake(); break;
             case Verb.Assign: if (w != null) Assign(w, t); break;
+            case Verb.GatherOrder: if (w != null && Kinds.Parse(c.Item) is ThingKind gatherKind) GiveGatherOrder(w, gatherKind); break;
             case Verb.Duty: if (w != null && JobKinds.TryParse(c.Item, out var job) && (t ?? DutyPlace(w, c.Target)) is Thing place) SetDuty(w, place, job, c.Count != 0); break;
             case Verb.Fire: if (w != null) Fire(w); break;
             case Verb.HaulGroup: if (w != null) { if (c.Count != 0) AddHaulGroup(w); else RemoveHaulGroup(w, (int)c.At.X); } break;

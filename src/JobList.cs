@@ -1,6 +1,4 @@
-using System;
 using System.Collections.Generic;
-using System.Linq;
 using Godot;
 
 namespace ChopChopMeow;
@@ -134,8 +132,8 @@ public partial class JobList(UiKit kit, LiveUpdates live, Worker w) : VBoxContai
         var place = Style.Text(world.Data.Name(at.Kind), 15, Style.Ink); place.SizeFlagsHorizontal = SizeFlags.ExpandFill; place.ClipText = true; place.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         row.AddChild(place);
         row.AddChild(MadeCup(world, live, at, 22));
-        int colour = Array.IndexOf(world.Jobs(at), duty.Job);
-        var tag = Style.Pill(World.Def(duty.Job).Title, Style.Tag(Style.JobColors[Math.Max(0, colour) % Style.JobColors.Length]), Style.Rim, 13); tag.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        var tag = Style.Pill(JobRow.JobTitle(duty.Job, at), Style.Tag(JobRow.JobColor(world, at, duty.Job)), Style.Rim, 13);
+        tag.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(tag);
     }
 

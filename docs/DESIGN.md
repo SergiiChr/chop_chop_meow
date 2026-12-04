@@ -1424,6 +1424,9 @@ that take a recipe (`World.BestTool`, `BenchTool`, `ToolInUse`) pass over a tool
 `GatherRules` holds every resource's rule in one table: the tool it needs (an axe for trees, a pickaxe for boulders and deposits, a shovel for stumps and bushes), one that only speeds gathering up (a rake for leaves, which take three times as long by hand), the loose piece a pickaxe chips off it, and the job it belongs to (`GatherRule.JobName`).
 A job is every spot yielding the same item unless a rule names its own: stumps go with trees and sticks as wood, while bushes are apart from leaf spots.
 Stone, leaves, berries and loose pieces need no tool.
+A work order from the resource menu stores its gather job without a spot until the worker can find a known one.
+The menu lists one choice for each job workers can do above ground, with loose pieces grouped with their sources.
+Clicking a picked berry bush starts the same search from the bush.
 The world's things are also kept by kind (`ThingList.Of`), so a search for one kind, such as tool stations, stores or campfires, and the tick, which runs only kinds that change by themselves, pass over trees and rocks.
 Searches by place, such as what a player sees and room to build, still look at every thing.
 Tool stations report changes to what they hold and to their filters (`Inventory.Changed`), so the world works out which tool kinds they give out only after a change, and a waiting worker checks that rather than every station.
@@ -2033,7 +2036,8 @@ The two worker stages take `StageWorkdays` of `GameData.WorkdaySeconds`.
 The player holding a gather on the mine (`World.Gather`, standing at `Mines.WorkSpot`) adds to the same progress with a pickaxe or hammer carried (`Mines.Work`), swinging the pickaxe or hammering (`ActorAnimation.PlayerAction`).
 Workers fetch the pickaxe or hammer a stage needs from a tool station, like any other job.
 
-Up to `Mine.Workers` workers can be assigned to `JobKind.Mine`. Build and Haul jobs do not count toward this limit. `World.Assign` skips Mine when no slot is available and still adds Build and Haul.
+Up to `Mine.Workers` workers can be assigned to `JobKind.Mine`. Build and Haul jobs do not count toward this limit.
+An open mine offers Haul and Mine, without Build. `World.Assign` skips Mine when no slot is available and adds the other offered jobs.
 Miners work underground (`WorkerWorkState.Underground`, hidden by the view).
 `MinePanel` lights the hard hats for workers underground at that mine and names them on hover. Empty slots stay dim.
 Each adds one ore and one stone to the mine's two-slot `Thing.Output` every `Mine.Seconds`.
@@ -2058,6 +2062,7 @@ The Pier blocks planting holes through the deck but does not change the beach ti
 
 A new Pier opens with its boat recipe unmarked. A player can deliver supplies by hand and start one hull at the shed.
 Marking the boat recipe with the hard hat lets haulers supply it while a berth is free and lets an assigned builder start the next boat.
+The open Pier calls that worker job Build boats, and the dry dock calls the player's action Build boat.
 The builder spends a complete set of materials and reserves a berth on starting the hull. Removing the hard hat stops new work and leaves the current hull available to finish.
 The builder goes to the shed door, then works on the keel and ribs, hull planks and launch in order.
 The dry dock puts the material slots beside one `ProcessRow` bar, weighted by the time each step takes.

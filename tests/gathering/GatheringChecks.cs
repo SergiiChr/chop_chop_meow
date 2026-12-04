@@ -13,6 +13,7 @@ using static GatheringSteps;
 /// <summary>Checks of gathering: the player's and a worker's gathering of trees, ore, leaves, berries and loose pieces, digging up stumps and bushes, and where a gatherer's load goes.</summary>
 public static class GatheringChecks {
     public static void Run(GameData data) {
+        Test(CheckResourceOrdersWaitForKnownSpotsAndSurviveSave, data);
         Test(CheckGathererHoldsALoadNothingTakesAndDoesJobsThatNeedNoHands, data);
         Test(CheckWorkerGathersFourPiecesACycleUntilTwelveAreInHand, data);
         Test(CheckGathererGoesOnToTheNextSpotUntilTheirHandsAreFull, data);
@@ -45,6 +46,35 @@ public static class GatheringChecks {
         Test(CheckLeafRakerLeavesBushesAlone, data);
         Test(CheckBottlesRefillFromWaterAndCanBeDrunkDirectly, data);
         Test(CheckGuestHoldingOnToATreeChopsIntoTheirOwnBackpack, data);
+    }
+
+    /// <summary>Two resource orders wait independently for known spots, even if neither had a spot when saved.</summary>
+    private static void CheckResourceOrdersWaitForKnownSpotsAndSurviveSave(GameData data) {
+        var world = EmptyWorld(data);
+        var at = Terrain.Spawn;
+        var bush = world.Add(ThingKind.Berries, at + Vector2.Right * 2, World.BushBerries);
+        var leaves = world.Add(ThingKind.LeafSpot, at + Vector2.Down * 3, World.LeavesPerSpot);
+        world.Player = at + Vector2.Down * 40;
+        world.Look();
+        var worker = AddWorker(world, at);
+        world.GiveGatherOrder(worker, ThingKind.Berries);
+        world.GiveGatherOrder(worker, ThingKind.LeafSpot);
+        world.GiveGatherOrder(worker, ThingKind.Berries);
+        Work(world, 1);
+        Require(worker.Jobs.Count == 2 && !World.HasDuty(worker, bush.Id) && !World.HasDuty(worker, leaves.Id),
+            "resource orders should not duplicate or send a worker to a spot no player has seen");
+
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+        worker = loaded.Workers.Single();
+        Require(worker.Jobs.OfType<Duty>().Select(d => d.Kind).SequenceEqual(new ThingKind?[] { ThingKind.Berries, ThingKind.LeafSpot }),
+            "loading should restore both waiting resource orders in the same order");
+        loaded.Player = at;
+        loaded.Look();
+        loaded.Player = at + Vector2.Down * 40;
+        Work(loaded, 2, () => World.HasDuty(worker, bush.Id) && World.HasDuty(worker, leaves.Id));
+        Require(World.HasDuty(worker, bush.Id, JobKind.Gather) && World.HasDuty(worker, leaves.Id, JobKind.Gather),
+            "each order should find its own resource once a player has seen it, even after the player walks away");
     }
 
     /// <summary>A steel axe makes a cycle 2 s / 1.8, and a cycle yields 4 pieces as it does for the player.</summary>

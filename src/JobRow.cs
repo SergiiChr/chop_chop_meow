@@ -26,11 +26,11 @@ public partial class JobRow(UiKit kit, LiveUpdates live, Thing t, JobChoice choi
         for (int i = 0; i < jobs.Length; i++) {
             var job = jobs[i];
             var button = new Button { Name = $"job_{job.Id()}", CustomMinimumSize = new Vector2(0, 48), SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand, ToggleMode = true, ButtonPressed = choice.Job == job };
-            Style.SkinPill(button, Style.JobColors[i % Style.JobColors.Length]);
+            Style.SkinPill(button, JobColor(world, t, job));
             button.TooltipText = Hint(job);
             var inner = new HBoxContainer { Alignment = AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore }; inner.AddThemeConstantOverride("separation", 8);
             inner.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); button.AddChild(inner);
-            inner.AddChild(Style.Text(World.Def(job).Title, 16, Style.Rim, Style.Head));
+            inner.AddChild(Style.Text(JobTitle(job, t), 16, Style.Rim, Style.Head));
             var count = Style.Pill("0", Style.BeigePill, Style.Line, 13); count.CustomMinimumSize = new Vector2(24, 24); inner.AddChild(count);
             // The label sits on the button rather than in it, so the button is widened to fit it.
             button.CustomMinimumSize = new Vector2(inner.GetCombinedMinimumSize().X + 32, 48);
@@ -53,12 +53,29 @@ public partial class JobRow(UiKit kit, LiveUpdates live, Thing t, JobChoice choi
         if (choice.Job is JobKind open && jobs.Contains(open)) WorkerList(open);
     }
 
+    /// <summary>The same Build job makes boats once the Pier is open.</summary>
+    internal static bool BuildsBoats(JobKind job, Thing? at) =>
+        job == JobKind.Build && at is { Kind: ThingKind.Pier, PierStage: PierStage.Open };
+
+    /// <summary>What a job is called at its place, on both the place and the worker.</summary>
+    internal static string JobTitle(JobKind job, Thing? at) => BuildsBoats(job, at) ? "Build boats" : World.Def(job).Title;
+
+    /// <summary>The job's position in the palette, keeping the mine's colours when its Build button is gone.</summary>
+    internal static Color JobColor(World world, Thing at, JobKind job) {
+        int index = at.Kind == ThingKind.Mine
+            ? job switch { JobKind.Haul => 1, JobKind.Mine => 2, _ => 0 }
+            : Math.Max(0, Array.IndexOf(world.Jobs(at), job));
+        return Style.JobColors[index % Style.JobColors.Length];
+    }
+
     /// <summary>What a job does here: the table's words, with a haul's goods and a mine's crew named for the place.</summary>
     private string Hint(JobKind job) => job switch {
         JobKind.Haul when t.Kind == ThingKind.Farm => "Brings seeds and fertilizer, waters wheat with a steel bucket and carries the harvest to storage.",
+        JobKind.Build when BuildsBoats(job, t) => "Finishes boats in the shed. Starts new boats when the Boat recipe is marked and a berth is free.",
         JobKind.Build when t.Kind == ThingKind.Pier => "Builds the supplied Pier with a hammer, then works on boats in the shed.",
         JobKind.Build when t.Kind == ThingKind.Mine => "Digs the entrance and fits the frame. Needs a pickaxe, then a hammer.",
         JobKind.Haul when t.Kind == ThingKind.Pier => "Brings materials to the Pier and its dry dock.",
+        JobKind.Haul when t is { Kind: ThingKind.Mine, MineStage: MineStage.Open } => "The mine needs no more supplies. Miners carry out ore and stone when it is full.",
         JobKind.Haul when t.Kind == ThingKind.Mine => "Brings the timber, iron and stone the mine needs.",
         JobKind.Haul when t.Kind == ThingKind.Barrel => "Hauls water to fill this barrel.",
         JobKind.Haul when t.Kind == ThingKind.Hut => "Climbs the ladder to fill the roof barrel with water.",
@@ -86,7 +103,10 @@ public partial class JobRow(UiKit kit, LiveUpdates live, Thing t, JobChoice choi
             if (elsewhere.Count == 0) continue;
             var circle = Style.Pill(elsewhere.Count.ToString(), Style.Round(Style.Enamel, 11).Item1, Style.Rim, 12);
             circle.CustomMinimumSize = new Vector2(22, 22); circle.MouseFilter = MouseFilterEnum.Pass;
-            circle.TooltipText = string.Join("\n", elsewhere.Select(d => $"{(world.DutyPlace(w, d.Thing) is Thing at ? world.Data.Name(at.Kind) : "?")} · {World.Def(d.Job).Title.ToLowerInvariant()}"));
+            circle.TooltipText = string.Join("\n", elsewhere.Select(d => {
+                var at = world.DutyPlace(w, d.Thing);
+                return $"{(at == null ? "?" : world.Data.Name(at.Kind))} · {JobTitle(d.Job, at).ToLowerInvariant()}";
+            }));
             line.AddChild(circle);
         }
     }

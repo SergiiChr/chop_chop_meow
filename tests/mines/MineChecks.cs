@@ -21,6 +21,7 @@ public static class MineChecks {
         Test(CheckPlayerDeliversOnlyWhatAMineStillNeeds, data);
         Test(CheckHaulAndBuildDoNotUseMiningSlots, data);
         Test(CheckFullMineAssignsSurfaceJobs, data);
+        Test(CheckOpenMineDoesNotOfferBuild, data);
         Test(CheckMinersBringOreOutAndStopWhenOutputIsFull, data);
         Test(CheckOnlyAvailableMinersUnload, data);
         Test(CheckAMinerFetchesNoPickaxeForAFullMineWithNowhereToUnload, data);
@@ -215,6 +216,17 @@ public static class MineChecks {
             "assigning a current miner to the same full mine must preserve their mining slot");
     }
 
+    private static void CheckOpenMineDoesNotOfferBuild(GameData data) {
+        var world = FundedWorld(data);
+        var mine = MarkMine(world); mine.MineStage = MineStage.Open;
+        var worker = AddWorker(world, world.Player);
+        world.SetDuty(worker, mine, JobKind.Build, true);
+        Require(!World.HasDuty(worker, mine.Id, JobKind.Build), "a finished mine should not accept a new Build job");
+        world.Assign(worker, mine);
+        Require(!World.HasDuty(worker, mine.Id, JobKind.Build) && World.HasDuty(worker, mine.Id, JobKind.Mine) &&
+            World.HasDuty(worker, mine.Id, JobKind.Haul), "assigning a worker to a finished mine should give only Haul and Mine");
+    }
+
     private static void CheckMinersBringOreOutAndStopWhenOutputIsFull(GameData data) {
         var world = FundedWorld(data);
         var mine = MarkMine(world);
@@ -301,11 +313,12 @@ public static class MineChecks {
 
     private static void CheckOnlyAvailableMinersUnload(GameData data) {
         var world = FundedWorld(data);
-        var mine = MarkMine(world); mine.MineStage = MineStage.Open;
+        var mine = MarkMine(world);
         var cliff = Cliff.Nearest(mine.Pos);
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, mine.Pos + cliff.Face * 3));
         var builder = AddWorker(world, mine.Pos);
         world.SetDuty(builder, mine, JobKind.Build, true);
+        mine.MineStage = MineStage.Open;
         var elsewhere = AddWorker(world, chest.Pos);
         var tree = world.Add(ThingKind.Tree, chest.Pos + cliff.Face * 3, 100);
         world.SetDuty(elsewhere, tree, JobKind.Gather, true);

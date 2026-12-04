@@ -15,6 +15,8 @@ namespace ChopChopMeow;
 public partial class Game {
     /// <summary>The UI checks of gathering: right-click gathering, loose pieces, berry bushes, and felling and digging up stumps.</summary>
     private async Task RunGatheringUIChecks() {
+        await TestClean(CheckClickingAPickedBushSendsTheWorkerToAnotherBush);
+        await TestClean(CheckResourceMenuAssignsBerriesWithoutClickingABush);
         await TestClean(CheckAnAxeBlowBitesTheTrunksSide);
         await TestClean(CheckAPickBlowLandsOnTheRocksFace);
         await TestClean(CheckAShovelBlowDigsInAtTheStumpsFoot);
@@ -26,6 +28,60 @@ public partial class Game {
         await TestClean(CheckATreeCrownKeepsALoosePieceBehindItClickable);
         await TestClean(CheckFelledTreeTopplesOverItsStumpWhichAShovelDigsUp);
         await TestClean(CheckStumpBuiltOverGoesWithoutBeingThrownUp);
+    }
+
+    /// <summary>A picked bush still gives a berry-gathering order, and the worker finds the next ripe bush.</summary>
+    private async Task CheckClickingAPickedBushSendsTheWorkerToAnotherBush() {
+        var home = Hosted.Player;
+        var clearing = Terrain.Spawn - Vector2.One * 30;
+        RemoveThings(Hosted, t => t.Pos.DistanceTo(clearing) < 12);
+        Warp(Hosted, clearing);
+        var worker = AddWorker(Hosted, clearing + new Vector2(-2, 2));
+        var picked = Hosted.Add(ThingKind.Berries, clearing + new Vector2(1, -1), 0);
+        var ripe = Hosted.Add(ThingKind.Berries, picked.Pos + new Vector2(2, -.5f), World.BushBerries);
+        Hosted.Look();
+        await Frames(2);
+        await Click(view.Screen(worker.Pos, 1));
+        await Click(FindButton(panel, "Gather…")!);
+        var point = view.Screen(picked.Pos, .35f);
+        Require(view.Pick(point)?.Id == picked.Id, "The picked berry bush must be selectable.");
+        await Click(point);
+        Require(panel.Visible && panel.HeadingTitle.Text == worker.Name,
+            "Giving a work order at a picked berry bush must return to the worker's page.");
+        await Until(() => World.HasDuty(world.Workers.Single(w => w.Id == worker.Id), ripe.Id, JobKind.Gather),
+            "the worker's berry-gathering job moving from the picked bush to the next ripe bush", 3);
+        Hosted.Fire(worker);
+        RemoveThings(Hosted, t => t == picked || t == ripe);
+        await CloseWithEsc();
+        Warp(Hosted, home); await Frames(4);
+    }
+
+    /// <summary>The resource menu gives a berry-gathering order without pointing at a bush on the map.</summary>
+    private async Task CheckResourceMenuAssignsBerriesWithoutClickingABush() {
+        var home = Hosted.Player;
+        var worker = AddWorker(Hosted, home + new Vector2(-2, 2));
+        await Frames(2);
+        await Click(view.Screen(worker.Pos, 1));
+        await Click(FindButton(panel, "Gather…")!);
+        Require(modeLabel.FindChild("gather_resources", true, false) is Button { Visible: true },
+            "Work Order must offer a resource menu alongside picking a spot on the map.");
+        var menuButton = (Button)modeLabel.FindChild("gather_resources", true, false);
+        await Click(menuButton);
+        Require(modeLabel.FindChild("gather_berries", true, false) is Button berries && berries.IsVisibleInTree(),
+            "The resource menu must show an option for berries without having to point at a bush.");
+        await KeyStroke(Key.Escape);
+        Require(!menuButton.IsVisibleInTree() && worker.Jobs.Count == 0,
+            "Escape must close the resource menu without giving a work order.");
+        await Click(view.Screen(worker.Pos, 1));
+        await Click(FindButton(panel, "Gather…")!);
+        await Click(menuButton);
+        await Click((Button)modeLabel.FindChild("gather_berries", true, false));
+        await Until(() => world.Workers.Single(w => w.Id == worker.Id).Jobs.OfType<Duty>().Any(d => d.Job == JobKind.Gather && d.Kind == ThingKind.Berries),
+            "the worker receiving the berry-gathering job from the menu", 3);
+        Require(panel.Visible && panel.HeadingTitle.Text == worker.Name && !menuButton.IsVisibleInTree(),
+            "Choosing berries must reopen the worker's page and close the resource menu.");
+        Hosted.Fire(worker);
+        await CloseWithEsc();
     }
 
     /// <summary>Holding the right mouse button on a tree or a ripe farm plot walks over and works it.</summary>

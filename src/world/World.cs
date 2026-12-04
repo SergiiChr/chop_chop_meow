@@ -2566,8 +2566,11 @@ public sealed partial class World {
     /// </summary>
     internal bool NextSpot(Worker w, int spent, ThingKind kind, Vector2 from) {
         if (NearestSpot(w, kind, from) is Thing next) { MoveTo(w, spent, next); return true; }
-        if (w.Exhausted != kind) { w.Exhausted = kind; Say($"{w.Name} knows no other {Lower(Data.Name(kind))} to gather."); }
-        w.Status = Phrase("No other known ", Lower(Data.Name(kind)));
+        if (spent > 0 && w.Exhausted != kind) {
+            w.Exhausted = kind;
+            Say($"{w.Name} knows no other {Lower(Data.Name(kind))} to gather.");
+        }
+        w.Status = Phrase(spent < 0 ? "No known " : "No other known ", Lower(Data.Name(kind)));
         return false;
     }
     /// <summary>
@@ -2580,7 +2583,7 @@ public sealed partial class World {
         foreach (var kind in Kinds.All) {
             if (GatherRules.Of(kind)?.JobName != job || !CanWork(w, kind)) continue;
             foreach (var t in S.Things.Of(kind)) {
-                if (t.Remaining <= 0 || TreePlanting.IsYoung(t) || !S.Remembered.ContainsKey(t.Id) && !t.Roams || HasDuty(w, t.Id)) continue;
+                if (t.CaveFloor != null || t.Remaining <= 0 || TreePlanting.IsYoung(t) || !S.Remembered.ContainsKey(t.Id) && !t.Roams || HasDuty(w, t.Id)) continue;
                 float distance = t.Pos.DistanceSquaredTo(from);
                 if (t.IsLoose) { if (loose == null || distance < nearestLoose) { loose = t; nearestLoose = distance; } } else if (next == null || distance < nearest) { next = t; nearest = distance; }
             }
@@ -2999,7 +3002,7 @@ public sealed partial class World {
         // Only the look is remembered: no inventory, and no fire, heat or work, so nothing out of sight smokes or glows.
         foreach (var t in S.Things) {
             // A firebug is never where it was last seen, and a page shows to one player: neither is part of the ground everyone remembers.
-            if (t.CaveFloor != null || !Sees(t.Pos) || !t.TakesGround) continue;
+            if (t.CaveFloor != null || !t.TakesGround || !Sees(t.Kind == ThingKind.Water ? Terrain.WaterPoint(Player) : t.Pos)) continue;
             if (seekOre && t.IsDeposit && t.Remaining > 0) {
                 S.Milestones.Add(Goals.OreSeen);
                 seekOre = false;
