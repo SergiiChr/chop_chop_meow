@@ -198,8 +198,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | WASD or arrow keys | Move in screen directions. Away from hunting wolves, reversing a run brakes, turns and runs back |
 | W / S in a boat | Row forward / backward |
 | A / D in a boat | Turn with the oars, including while stationary |
-| Shift while moving | Move normally without targeting and sprint 1.6× as fast if you can; food and drink drain 1.7× as fast; no sprint below 15% food or drink |
-| Left mouse button on a wolf or another player | Enter targeted mode. W/S move toward or away, and A/D circle. Hold Shift for normal controls without losing the target |
+| Shift while moving | Sprint 1.6× as fast if you can; food and drink drain 1.7× as fast; no sprint below 15% food or drink |
 | Walk or sprint on a gravel path | Move 1.2× as fast |
 | Right mouse button on a loose resource or a piece of paper | Walk over and pick it up |
 | Hold right mouse button on a resource | Approach and gather while held |
@@ -217,9 +216,8 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | 1–9 or click a hotbar slot | Select and outline that slot. Start placement if it holds a plan or placeable container |
 | Pick up a plan or backpack item and click a hotbar slot | Assign it to that slot |
 | Layer button below the status bar | Switch between the surface and underground. Underground, click a pipe to see its contents and flow rate |
-| Space in targeted mode | Swing at the target |
 | Space with a reinforced furnace or water pump selected | Walk into position if needed and pump once |
-| Space otherwise | Swing an axe or fist along the held movement keys, the last direction you walked, or where you look in first person |
+| Space otherwise | Swing or punch along the held movement keys, the last direction you walked, or where you look in first person |
 | F5 / F9 | Quick save / load to the current slot; until a slot is chosen they open the save or load screen |
 | Escape | Cancel placement, assignment or the walk to a cabin, close a day open in the Diary, close a panel, or open the pause menu with the Goal Log, save, load, options, Controls, new game and quit |
 | `[` / `]` | Glide the overhead camera through a 90° turn in either direction |
@@ -244,8 +242,7 @@ The hotbar starts with an axe, pickaxe, chest, campfire, furnace, anvil, craftin
 Open **Options** from the start or pause menu and switch on **First-person preview**. Each launch starts overhead.
 Move with WASD or the arrow keys relative to where you look. Move the mouse to look around.
 Left and right click act on nearby things under the centre dot.
-Space swings at the target in targeted mode. Otherwise, it swings where you look or pumps once if a furnace or
-water pump is selected, walking into position first if needed.
+Space swings where you look or pumps once if a furnace or water pump is selected, walking into position first if needed.
 Opening a panel or menu frees the pointer so you can click its controls. Close it to look around again.
 The valley is visible out to the horizon. Look down to see your body, and swing to see your arms and weapon move.
 In the caves you look from the player’s eyes as they stand, bend and crawl. A carried light shows the rock overhead.
@@ -1508,14 +1505,7 @@ A wolf that reaches you stops at biting distance, about a metre off, and waits t
 A swing keeps the direction you gave it at the start.
 Right-click open ground with a weapon selected to aim at the pointer. A shovel still digs and a bug net still catches
 firebugs with right-click. Press Space to attack with either tool, or with any other selected weapon.
-Left-click a wolf or another player to enter targeted mode. An amber ring marks them, and your character faces them
-while you move.
-W and S move toward and away from them, and A and D circle around them. The arrow keys work the same way.
-Space swings at the target. Right-click still aims at the pointer.
-Hold Shift to move and aim normally. The ring goes away until you release Shift to resume targeting.
-If you lose sight of the target, click them again to re-enter targeted mode.
-
-Without a target, Space aims along the held movement keys or, from a stand, the last direction you walked overhead.
+Overhead, Space aims along the held movement keys or, from a stand, the last direction you walked.
 In first person it aims where you look. Both views show the same animation from different angles.
 With no weapon selected, Space swings the best axe in the backpack, or a bare fist if you have no axe.
 Under a low cave ceiling you stay bent over as you swing.

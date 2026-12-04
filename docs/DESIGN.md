@@ -310,8 +310,7 @@ UI and input:
 | `src/menus/StartMenu.cs` | The main menu and its save, load, options, join and Controls screens |
 | `src/menus/ControlsList.cs` | Key caps and actions on the shared Controls screen |
 | `src/Saves.cs`, `src/Settings.cs`, `src/Launch.cs` | The save slots with quick save and load, the settings file and the command line |
-| `src/actors/player/PlayerControl.cs` | The player's world controls: walking, gathering, placement, selecting, targeting and using Space. `ClickMode` tells what the next click does |
-| `src/actors/player/TargetedActor.cs` | The wolf or other player selected in targeted mode |
+| `src/actors/player/PlayerControl.cs` | The player's world controls: walking, gathering, placement, selecting and using Space. `ClickMode` tells what the next click does |
 | `src/actors/player/InteractionApproach.cs` | The player's cancellable walk to a selected thing before using it once |
 | `src/actors/player/WalkKeys.cs` | The movement keys and Shift held by code that plays the player: the performance run and the firebug chase |
 | `src/ui/Hotbar.cs` | The tool belt: illustrated menu badges and nine saved item/plan references, assignment and use |
@@ -1093,22 +1092,14 @@ The door opens while someone steps in or out: it swings with `hut_door_normal` a
 A swing eases in and out over `Doorways.ShutSeconds`; a slam from wide open speeds up all the way into the frame over `DoorwayView.SlamSeconds`.
 The slam's sound and a chest's or crate's `close_chest` start as far ahead of the shut as each variant's loudest moment lies into it (`Sounds.Lead`), so it lands as the door hits its frame or the lid shuts; a slam's sound that builds up longer than the slam starts while the runner is still in the doorway.
 
-#### Targeted mode
-
-A left-click on a wolf or another player starts targeted mode. The movement keys aim toward, away from or around the
-target instead of following the camera. An amber ring marks the active target.
-The player faces the target, and Space aims at it.
-Right-click still aims at the pointer. While Shift is held the usual movement and aim take over without losing the target.
-A target that leaves sight, dies or disappears clears the mode, even while Shift is held.
-The movement report carries the current targeted facing (`PlayerState.TargetedYaw`) to the server and other windows.
-
 #### Swings
 
 `Swings` (`src/actors/player/Swings.cs`) runs a player's swings.
 `World.Attack` swings the selected carried weapon, or the best axe or a fist with no weapon selected.
 The attack command names the weapon, which the host checks against the backpack.
 `World.UseTorch` lights the torch or swings it once lit.
-Space attacks with the selected tool. The shovel and bug net keep their normal jobs on right-click.
+Space attacks where the player looks in first person. Overhead it uses the held movement keys or the last walked direction.
+Right-click attacks toward the pointer with a weapon selected. The shovel and bug net keep their normal jobs on right-click.
 A swing hits during its stroke (`PlayerState.Swing`), not when it starts.
 A player who goes down or indoors before contact lands nothing.
 The overhead chop, torch and punch check for a hit at `ActorAnimation.Contact`.
@@ -1137,8 +1128,8 @@ A wolf's body is `Swings.Touches`' line of round sections from the root of its t
 So the sweep passes over a wolf on the ground and catches one in the air or reared up.
 Each wolf touched takes its own roll of the damage, the swing's own give or take its spread (`Swings.AxeDamage` times the axe's speed, `AxeSpread`), and is knocked back and left reeling (`World.Strike`).
 
-A damaging swing can hit a worker or another player regardless of whom the attacker targeted. The server checks the
-body against the same swing and applies its damage once. It does not hit the attacker.
+A damaging swing can hit a worker or another player in its path.
+The server checks the body against the same swing and applies its damage once. It does not hit the attacker.
 The axe, torch and fist pass below someone whose feet stand higher than the swing reaches (`SwingShape.High`).
 A damaging contact sends one `CombatImpact` with the actor, position, direction and actual health taken.
 Swing starts, whooshes and impacts travel reliably and in order.

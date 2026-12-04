@@ -55,8 +55,6 @@ public sealed class PlayerControl {
     private (int Boat, int Thrust, int Helm) rowing;
     /// <summary>The way the player last walked, which is the way Space swings.</summary>
     private Vector2 walked;
-    private TargetedActor? targetedActor;
-    private bool targetedMovement;
     /// <summary>A container held under the right mouse button; it is lifted once held for <see cref="LiftSeconds"/>.</summary>
     private Thing? lifting;
     private float liftClock;
@@ -84,7 +82,6 @@ public sealed class PlayerControl {
     /// <summary>Drops actions whose targets belong to the previous world.</summary>
     private void Stop() {
         DiggingAt = null; digAttempt = 0;
-        targetedActor = null;
         gathering = null; lifting = null; clickedCabin = null; cabinApproach.Cancel(); interactionApproach.Cancel();
     }
 
@@ -150,13 +147,6 @@ public sealed class PlayerControl {
 
     /// <summary>Moves the player for this frame from held keys and buttons, and carries on what a click started; <paramref name="overPanel"/> tells that the mouse is on the interface.</summary>
     public void Update(float dt, bool overPanel) {
-        var targetedAt = TargetedPosition();
-        var aim = TowardTarget(targetedAt);
-        bool targeted = aim != Vector2.Zero;
-        // A key held through a change of movement controls starts in its new direction immediately.
-        if (targetedMovement != targeted) { targetedMovement = targeted; momentum = default; }
-        world.Me.TargetedYaw = targeted ? aim.Angle() : null;
-        view.TargetedAt = targetedAt;
         if (world.Me.BoatId != 0) {
             var keys = !kit.Paused && !panel.Map.Visible && world.Me.BoatSeat == 0 && world.Me.BoatStep == BoatStep.None ? MovementKeys() : Vector2.Zero;
             (int Boat, int Thrust, int Helm) input = (world.Me.BoatId, -(int)keys.Y, (int)keys.X);
@@ -176,19 +166,19 @@ public sealed class PlayerControl {
             return;
         }
         if (world.Me.SurfaceCrossing.Crossing is SurfaceCrossing crossing) {
-            var held = crossing.Tier == SurfaceCrossingTier.HandLanding ? HeldDirection(aim) : Vector2.Zero;
+            var held = crossing.Tier == SurfaceCrossingTier.HandLanding ? HeldDirection() : Vector2.Zero;
             if (crossing.Tier == SurfaceCrossingTier.HandLanding && held == Vector2.Zero &&
                 (cabinApproach.Active || interactionApproach.Active)) held = crossing.Start.DirectionTo(crossing.End);
-            Walk(held, false, dt, targetedAt);
+            Walk(held, false, dt);
             return;
         }
         bool right = Input.IsMouseButtonPressed(MouseButton.Right);
         var direction = cabinApproach.Active ? cabinApproach.Direction()
-            : interactionApproach.Direction(world.Door == Doorway.None ? HeldDirection(aim) : Vector2.Zero, panel.Selection.Thing);
+            : interactionApproach.Direction(world.Door == Doorway.None ? HeldDirection() : Vector2.Zero, panel.Selection.Thing);
         direction = Gather(direction, right, dt);
         direction = DigGround(direction, right);
         direction = Lift(direction, right, dt);
-        Walk(direction, right, dt, targetedAt);
+        Walk(direction, right, dt);
     }
 
     /// <summary>Shows the dig outline again once a temporary action ends, unless the player put it away.</summary>
@@ -266,25 +256,11 @@ public sealed class PlayerControl {
         return new Vector2(x, y);
     }
 
-    private Vector2 HeldDirection(Vector2 aim = default) {
+    private Vector2 HeldDirection() {
         if (view.ReviewMovement is Vector2 review) return review;
         var keys = MovementKeys();
-        if (aim != Vector2.Zero) return (new Vector2(-aim.Y, aim.X) * keys.X - aim * keys.Y).Normalized();
         return view.FirstPerson ? view.FirstPersonMove(keys) : view.OverheadCamera.RotateGround(KeyDirection(keys.X, keys.Y));
     }
-
-    /// <summary>The selected actor's position, unless Shift temporarily gives the player free movement.</summary>
-    private Vector2? TargetedPosition() {
-        if (targetedActor == null) return null;
-        if (world.Downed || world.Sheltered != 0 || world.Me.BoatId != 0 || world.Me.PierShed != 0 ||
-            view.TargetPosition(targetedActor) is not Vector2 at) {
-            targetedActor = null;
-            return null;
-        }
-        return Input.IsPhysicalKeyPressed(Key.Shift) ? null : at;
-    }
-
-    private Vector2 TowardTarget(Vector2? at) => at is Vector2 target ? world.Player.DirectionTo(target) : Vector2.Zero;
 
     /// <summary>The ground direction for right <paramref name="x"/> and down <paramref name="y"/> on screen, each -1, 0 or 1 as movement keys give them.</summary>
     public static Vector2 KeyDirection(float x, float y) => new Vector2(x + y * 2, y * 2 - x).Normalized();
@@ -364,7 +340,7 @@ public sealed class PlayerControl {
     private bool Sprints(bool moving) => moving && !world.Occupied && world.CanSprint && Input.IsPhysicalKeyPressed(Key.Shift)
         && world.Hunger >= GameData.LowNeed && world.Thirst >= GameData.LowNeed;
 
-    private void Walk(Vector2 direction, bool right, float dt, Vector2? targetedAt) {
+    private void Walk(Vector2 direction, bool right, float dt) {
         world.Me.Sprinting = world.Me.SurfaceCrossing.Crossing == null && Sprints(direction != Vector2.Zero);
         var wanted = !world.Occupied ? direction : Vector2.Zero;
         Vector2 step;
@@ -380,12 +356,8 @@ public sealed class PlayerControl {
         else if (cabinApproach.Active) cabinApproach.Move(move.Length(), dt);
         else if (interactionApproach.Active) interactionApproach.Move(move.Length(), dt);
         else world.MovePlayer(move, dt);
-        // Other players underground see the same facing: the target, the view in first person or the walk overhead.
-        var aim = TowardTarget(targetedAt);
-        if (aim != Vector2.Zero) {
-            world.Me.TargetedYaw = aim.Angle();
-            world.Caves.Face(aim);
-        } else if (step != Vector2.Zero) world.Caves.Face(view.FirstPerson ? view.FirstPersonForward : walked);
+        // Other players underground see the same facing: the view in first person and the walk overhead.
+        if (step != Vector2.Zero) world.Caves.Face(view.FirstPerson ? view.FirstPersonForward : walked);
         view.GatheringTarget = gathering is { TakenWhole: false } && right && world.Near(gathering, 2.5f) ? gathering
             : digAttempt != 0 ? GroundHoles.AnimationTarget(world.Me) : null;
         view.Gathering = view.GatheringTarget != null;
@@ -398,8 +370,6 @@ public sealed class PlayerControl {
     public void Swing() {
         // In a crawl with a den's wolf on them, the player kicks.
         if (world.CaveDens.Hunt?.Stage is CaveDenStage.Chase or CaveDenStage.Bite or CaveDenStage.Pull) { world.CaveDens.Kick(); return; }
-        var targetedAim = TowardTarget(TargetedPosition());
-        if (targetedAim != Vector2.Zero) { world.Attack(targetedAim, hotbar.ActiveWeapon()); return; }
         var station = world.Find(panel.Selection.Thing);
         if (station is { Kind: ThingKind.Pump or ThingKind.Reinforced }) UsePump(station);
         else if (GlassBlowing.PumpAtPlayer(world) is Thing glass) world.Pump(glass);
@@ -504,13 +474,8 @@ public sealed class PlayerControl {
         if (Mode.Placing != null && Mode is not ClickMode.Dig) { Place(at); return; }
         if (Mode is ClickMode.Remove) { world.Construction.Remove(RemovalAt(t, at)); return; }
         if (Mode is ClickMode.Assign assign) { AssignGather(assign, t); return; }
-        var w = view.PickWorker(at, thingDistance, out float workerDistance);
-        if (view.PickTargetedActor(at, Math.Min(thingDistance, workerDistance)) is TargetedActor actor) {
-            targetedActor = actor;
-            momentum = default;
-            cabinApproach.Cancel(); interactionApproach.Cancel();
-            gathering = null; lifting = null; StopGroundDig();
-        } else if (w != null) panel.Select(w);
+        var w = view.PickWorker(at, thingDistance);
+        if (w != null) panel.Select(w);
         else if (t != null) ClickThing(t);
         else panel.Close();
     }

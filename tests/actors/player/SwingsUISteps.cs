@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
@@ -7,6 +8,36 @@ using static ModelSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
+    /// <summary>A free visible spot for a wolf far enough off the line of the desired walk to distinguish the two directions.</summary>
+    private Vector2 SpotForWolfOffToTheSide(Vector2 direction) {
+        foreach (var at in SpotsNearby()) {
+            if (world.Player.DirectionTo(at).Dot(direction) > .25f || !world.CanStand(at)) continue;
+            var screen = view.Screen(at, .65f);
+            if (GetViewport().GetVisibleRect().HasPoint(screen) && Uncovered(screen) &&
+                view.Pick(screen) == null && view.PickWorker(screen) == null) return at;
+        }
+        Require(false, "There must be a visible, open spot for the wolf away from the walking direction.");
+        return default;
+    }
+
+    /// <summary>Uses the drawn wolf's rib cage to click the world through the same input as a player.</summary>
+    private async Task ClickVisibleWolf(Wolf wolf) {
+        WolfModel? model = null;
+        await Until(() => world.Wolves.FirstOrDefault(w => w.Id == wolf.Id) is Wolf local &&
+            (model = view.ModelOf(local)) is { Root.Visible: true }, "the wolf in sight", 2);
+        var body = WolfRibCage(model!);
+        var point = view.Screen(new Vector2(body.X, body.Z), body.Y);
+        Require(Uncovered(point) && view.Pick(point) == null && view.PickWorker(point) == null,
+            "The wolf must have a clear point on its body to click.");
+        await Click(point);
+    }
+
+    private static Vector3 WolfRibCage(WolfModel model) {
+        Span<(Vector3 At, float Radius)> volumes = stackalloc (Vector3, float)[WolfModel.VolumeCount];
+        model.Volumes(volumes);
+        return model.Root.ToGlobal(volumes[2].At);
+    }
+
     private readonly record struct WorldStrikePose(Vector3 Left, Vector3 Right, Vector3 AxeHead) {
         public WorldStrikePose Lerp(WorldStrikePose to, float weight) =>
             new(Left.Lerp(to.Left, weight), Right.Lerp(to.Right, weight), AxeHead.Lerp(to.AxeHead, weight));

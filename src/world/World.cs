@@ -1665,7 +1665,6 @@ public sealed partial class World {
         if (aboard) Boats.FellOverboard(S.Actor);
         Piers.Release(S.Actor);
         S.Actor.SleepingAt = 0;
-        S.Actor.TargetedYaw = null;
         FoodEffects.Clear();
         Release();
         // After a mauling the box lands past the feet, behind the wolf standing over the player, so the feeding stays visible.
@@ -3150,7 +3149,6 @@ public sealed partial class World {
         foreach (var q in p.Crafting) if (q == null || !Hand(q.Recipe) || q.Count is <= 0 or > MaxQueued) return false;
         if (p.Making != "" && !Hand(p.Making)) return false;
         if (p.CaveFloor is float floor && !Caves.Holds(p.Pos, floor) || !float.IsFinite(p.CaveYaw) || p.CaveBurns < 0
-            || p.TargetedYaw is float yaw && !(MathF.Abs(yaw) <= MathF.PI)
             || p.CaveHunt is { } hunt && (p.CaveFloor == null || !hunt.Valid)) return false;
         if (!float.IsFinite(p.DoorTime) || p.DoorTime < 0 || !p.DoorFrom.IsFinite()
             || !p.DoorBody.IsFinite()) return false;
@@ -3242,7 +3240,7 @@ public sealed partial class World {
         if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
-        foreach (var p in loaded.Absent.Values) { TidyHotbar(p); Piers.Release(p); p.TargetedYaw = null; }
+        foreach (var p in loaded.Absent.Values) { TidyHotbar(p); Piers.Release(p); }
         // A server sends this player away again until each player joins.
         var local = loaded.Actor;
         loaded.Absent.Remove(local.Key);

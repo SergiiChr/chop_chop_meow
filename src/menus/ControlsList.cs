@@ -6,14 +6,13 @@ namespace ChopChopMeow;
 public partial class ControlsList : PanelContainer {
     private static readonly (string Key, string Action)[] Bindings = {
         ("WASD / Arrows", "Move."),
-        ("Shift", "Sprint. Hold to suspend targeted mode, then release to resume."),
+        ("Shift", "Sprint."),
         ("[ / ]", "Glide the overhead camera through a 90° turn in either direction."),
         ("Mouse wheel", "Zoom the overhead view."),
         ("LMB", "Select a resource, building, container, or worker. Put a held stack into storage, or place a building, pipe, or container."),
-        ("LMB on a wolf or player", "Enter targeted mode. Move toward, away from, or around the target."),
         ("RMB", "Pick up loose resources. On open ground, eat, drink, light a torch, or swing using the hotbar selection. On a hotbar slot, use its item."),
         ("Hold RMB", "Gather from a resource or pick up a placed crate or barrel. With a shovel selected, dig a planting hole or gather sand."),
-        ("Space", "Swing at the target in targeted mode. Otherwise, swing or punch. Pump a selected water pump or reinforced furnace once, walking to it if needed."),
+        ("Space", "Swing or punch. Pump a selected water pump or reinforced furnace once, walking to it if needed."),
         ("1–9 / Click slot", "Select a hotbar slot. A plan or placeable container starts placement."),
         ("Assign to hotbar", "Pick up a building plan or backpack item, then click a hotbar slot."),
         ("B", "Building plans."), ("Tab", "Backpack."), ("C", "Crafting outside placement."), ("H", "Crew."),

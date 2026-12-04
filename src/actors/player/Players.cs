@@ -413,7 +413,6 @@ public sealed partial class World {
         if (p.CaveFloor == null && p.Sheltered == 0 && p.BoatId == 0 && !CanStand(p.Pos)) p.Pos = Terrain.Spawn;
         Forget(p);
         p.SleepingAt = 0;
-        p.TargetedYaw = null;
         p.Mauled = false; p.GatherTarget = 0; p.Selected = ""; p.Sprinting = p.Braking = false; p.TorchKindling = 0; p.FuseKindling = 0;
         GroundHoles.Clear(p);
         S.Players.Add(p);
@@ -436,7 +435,6 @@ public sealed partial class World {
         ReleaseFor(p);
         Piers.Release(p);
         p.SleepingAt = 0;
-        p.TargetedYaw = null;
         GroundHoles.Clear(p);
         Boats.Disconnect(p);
         S.Players.Remove(p); S.Absent[p.Key] = p;

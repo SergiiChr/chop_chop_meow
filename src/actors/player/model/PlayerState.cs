@@ -43,8 +43,6 @@ public sealed class PlayerState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float? CaveFloor { get; set; }
     /// <summary>The way the player faces underground, in radians on the ground.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float CaveYaw { get; set; }
-    /// <summary>The direction the player faces in targeted mode, in radians, or null while not targeting.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float? TargetedYaw { get; set; }
     /// <summary>Times a lit torch has burned the player in a crawl.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int CaveBurns { get; set; }
     internal CaveTorchHeat CaveHeat;
