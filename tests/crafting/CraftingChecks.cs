@@ -31,7 +31,11 @@ public static class CraftingChecks {
         Test(CheckFurnacesBurnOneFuelAndWaitForSteelHeat, data);
         Test(CheckPlayerWorksAStationOnlyWithinAMetreOfItsEdge, data);
         Test(CheckAnvilNeedsHammering, data);
-        Test(CheckPlayerWorksOnlyTheBatchesTheyQueued, data);
+        Test(CheckPlayerStartsOnlyQueuedBatches, data);
+        Test(CheckPlayerFinishesTheWorkersAnvilBatchWithACarriedHammer, data);
+        Test(CheckCancelDiscardsAWorkerBatchButKeepsTheQueueAndMark, data);
+        Test(CheckCancelDoesNotRefundFuelOrDiscardTheNextBatch, data);
+        Test(CheckCancelLeavesAMadeBatchWaitingForRoom, data);
         Test(CheckAnvilHammersOnlyWithASteelHammer, data);
         Test(CheckAnvilHammersABarIntoTwoSheets, data);
         Test(CheckGuestStandingAtAnAnvilHammersIt, data);
@@ -457,10 +461,8 @@ public static class CraftingChecks {
         Require(chest.Inventory["steel_parts"] >= 1, "a worker hammering at the anvil should finish the batches and store the parts");
     }
 
-    /// <summary>
-    /// A player standing at an anvil hammers the batch they queued but not the one after it, which is made for the hard hat; a smith hammers that one.
-    /// </summary>
-    private static void CheckPlayerWorksOnlyTheBatchesTheyQueued(GameData data) {
+    /// <summary>A player starts the batch they queued and leaves the next one, which only has the hard hat, to a smith.</summary>
+    private static void CheckPlayerStartsOnlyQueuedBatches(GameData data) {
         var world = EmptyWorld(data);
         var anvil = world.Add(ThingKind.Anvil, new Vector2(10, 10));
         SlotPlainestTools(world, anvil);
@@ -474,6 +476,84 @@ public static class CraftingChecks {
         world.Assign(smith, anvil);
         Work(world, 30, () => anvil.Inventory["steel_parts"] == 2);
         Require(anvil.Inventory["steel_parts"] == 2, $"a smith should hammer the hard-hat batch: status={smith.Status}, state={smith.WorkState}");
+    }
+
+    /// <summary>A player with a hammer can finish a batch a smith left under way, without starting the next one.</summary>
+    private static void CheckPlayerFinishesTheWorkersAnvilBatchWithACarriedHammer(GameData data) {
+        var world = EmptyWorld(data);
+        var anvil = CraftingSteps.PausedMarkedAnvilBatch(world, new Vector2(10, 10));
+        world.Player = anvil.Pos + new Vector2(1.2f, 0);
+        Give(world, "steel_hammer", 1);
+        SafeTick(world, data.Recipes["steel_parts"].Seconds * 2);
+        Require(anvil.Inventory["steel_parts"] == 1, "the player should finish the smith's batch with the hammer in their backpack");
+        Require(!anvil.Processing && anvil.Inventory["steel_bar"] == 1 && anvil.Keep == "steel_parts",
+            "standing there after the batch finishes should leave the marked recipe and its next bar alone");
+    }
+
+    /// <summary>A player can discard a worker's paused batch without returning its spent bar or cancelling future work.</summary>
+    private static void CheckCancelDiscardsAWorkerBatchButKeepsTheQueueAndMark(GameData data) {
+        var world = EmptyWorld(data);
+        var anvil = CraftingSteps.PausedMarkedAnvilBatch(world, new Vector2(10, 10));
+        world.Player = anvil.Pos + new Vector2(1.2f, 0);
+        Give(world, "steel_bar", 2);
+        world.QueueBatch(anvil, "steel_parts");
+        float progress = anvil.Progress;
+        SafeTick(world, 1);
+        Require(anvil.Progress == progress, "with no hammer the player should leave the smith's batch paused");
+
+        world.CancelBatch(anvil, anvil.BatchNumber);
+        Require(!anvil.Processing && anvil.Progress == 0, "cancelling should clear the batch and its progress");
+        Require(anvil.Inventory["steel_parts"] == 0 && world.Backpack["steel_bar"] == 1 && anvil.Inventory["steel_bar"] == 2,
+            "the spent bar should stay lost and the unspent bars should stay where they were");
+        Require(world.Waiting(anvil, "steel_parts") == 1 && anvil.Keep == "steel_parts",
+            "the waiting batch and the hard hat should stay");
+    }
+
+    /// <summary>Fuel spent on a cancelled batch stays gone, and an old cancellation cannot cancel the batch that follows.</summary>
+    private static void CheckCancelDoesNotRefundFuelOrDiscardTheNextBatch(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = world.Add(ThingKind.Furnace, new Vector2(20, 20));
+        world.Player = furnace.Pos + Vector2.One;
+        Give(world, "iron_ore", 4); Give(world, "coal", 2);
+        world.QueueBatch(furnace, "iron_bar", 2);
+        world.Tick(.25f);
+        Require(furnace.Processing && furnace.Progress > 0, "the first furnace batch should have started");
+        int first = furnace.BatchNumber;
+
+        world.CancelBatch(furnace, first);
+        Require(!furnace.Processing && furnace.Burner!["coal"] == 1 && furnace.Inventory["iron_ore"] == 2
+            && world.Backpack["coal"] == 0 && world.Backpack["iron_ore"] == 0,
+            "fuel and ore spent on the first batch should stay gone without touching what the next batch needs");
+        world.Tick(.25f);
+        Require(furnace.Processing && furnace.BatchNumber != first, "the next batch should start with its own number");
+        world.CancelBatch(furnace, first);
+        Require(furnace.Processing, "an old cancellation should leave the next batch in progress");
+
+        CompleteBatches(world, furnace, "iron_bar", 1);
+        Require(!furnace.Processing && furnace.Inventory["iron_bar"] == 1, "only the second batch should produce an iron bar");
+    }
+
+    /// <summary>A batch already made and waiting for output room is no longer cancellable, and its product and the next batch's ore stay.</summary>
+    private static void CheckCancelLeavesAMadeBatchWaitingForRoom(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = world.Add(ThingKind.Furnace, new Vector2(20, 20));
+        world.Player = furnace.Pos + Vector2.One;
+        Give(world, "iron_ore", 4); Give(world, "coal", 2);
+        world.QueueBatch(furnace, "iron_bar", 2);
+        world.Tick(.25f);
+        Require(furnace.Processing && furnace.Inventory["iron_ore"] == 2, "the first batch should start with the next batch's ore waiting");
+        furnace.Inventory.Add("iron_bar", furnace.Inventory.SlotRoom("iron_bar"));
+        int made = furnace.Inventory["iron_bar"];
+        world.Tick(data.Recipes["iron_bar"].Seconds + 1);
+        Require(furnace.Processing && furnace.Progress == data.Recipes["iron_bar"].Seconds && !world.Cancellable(furnace),
+            "a made batch held by a full output slot should not be cancellable");
+
+        world.CancelBatch(furnace, furnace.BatchNumber);
+        Require(furnace.Processing && furnace.Inventory["iron_ore"] == 2 && furnace.Burner!["coal"] == 1 && furnace.Inventory["iron_bar"] == made,
+            "cancelling should leave the made batch, the waiting ore and fuel, and the bars already made");
+        Require(world.Transfer(furnace.Inventory, world.Backpack, "iron_bar", 1) == 1, "take one bar to make room");
+        world.Tick(.25f);
+        Require(furnace.Inventory["iron_bar"] == made, "the held batch should still put its bar out once there is room");
     }
 
     /// <summary>

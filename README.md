@@ -379,7 +379,12 @@ A station's tool slots sit in the Tools window left of its page, "Available tool
 | Right-click, with Shift or Ctrl | Take 1, 5 or 10 waiting batches off | Take 1, 5 or 10 off and get their materials back |
 
 A right-click on a queue slot in the crafting menu takes batches off the same way.
-A batch leaves the count when it starts, and one in progress cannot be taken off.
+A batch leaves the waiting count when it starts.
+At a station, click the X above the progress bar to cancel just the current batch.
+Ingredients and fuel it already spent are lost.
+The station keeps its hard hat, any waiting batches and everything still in its slots.
+Once a batch is made and only waits for room in the output slot, the X goes away and the batch is kept.
+A batch already being made by hand cannot be cancelled.
 
 A station is on one recipe at a time, and its page shows that recipe's slots; the crafting menu queues as many recipes as you like.
 The card of the recipe a station is on has an outline, thicker and with the hard hat when it is also the marked one.
@@ -405,13 +410,16 @@ Taking the hard hat off, and putting it on the recipe the station is on, always 
 A hard hat moved to another recipe drops the batches that still waited.
 
 So a station with a hard hat is always on the hard-hat recipe: once the batches you queued are done, workers go on making it.
-Only a worker works a hard-hat batch at the bench, anvil or cooking table: you work only the batches you queued there.
+At a bench, anvil or cooking table that needs someone to work it, only a worker can start an unqueued hard-hat batch.
 Click the hard hat off for a station to stop after your batches.
 It starts no batch while its slots hold something another recipe left there, such as a hauler's late delivery: haulers carry that to storage, or you take it out.
 A station page opens with the group of the recipe the station is on open.
 A station with nothing queued and nothing marked makes nothing, and stays on the recipe it was on.
 
-A bench, anvil or cooking table with a batch you queued is worked by a player standing still within 1 m of its edge, or by a worker; a packing station by either, whatever it packs.
+At a station that needs someone to work it, a player standing still within 1 m of its edge can start a queued batch or
+finish a batch in progress, no matter who started it.
+A worker can also work either batch.
+A packing station is worked by either, whatever it packs.
 A reinforced furnace pumps at once within reach.
 For glass, the pump position is behind the furnace.
 Press Space with the furnace selected, or click Pump, to walk to the bellows and press once if out of reach.

@@ -48,10 +48,13 @@ internal sealed class GlassBlowing(World world) {
             if (forge.GlassBlower != 0 && Blower(forge) != forge.GlassBlower) forge.GlassBlower = 0;
             return true;
         }
-        forge.GlassResultLeft = 0;
-        forge.GlassResult = GlassResult.None;
-        forge.GlassBlower = 0;
+        ClearBatch(forge);
         return false;
+    }
+
+    /// <summary>Clears the motion and heat tracked for the glass on the pipe, without changing the furnace's heat.</summary>
+    internal static void ClearBatch(Thing forge) {
+        forge.GlassBlower = 0; forge.GlassOverheat = 0; forge.GlassResult = GlassResult.None; forge.GlassResultLeft = 0;
     }
 
     internal void Tick(Thing forge, RecipeDef recipe, float dt, bool wasBurning) {
@@ -88,10 +91,7 @@ internal sealed class GlassBlowing(World world) {
     /// <summary>The sand and fuel are already spent. A lost batch still owes the jar that was queued.</summary>
     private static void Melt(Thing forge) {
         if (forge.Batch == BatchFor.Queue) forge.Batches = Math.Min(World.MaxQueued, forge.Batches + 1);
-        forge.Processing = false;
-        forge.Making = "";
-        forge.Progress = 0;
-        forge.Rounds++;
+        World.EndStationBatch(forge);
         Finish(forge, GlassResult.Melted);
     }
 

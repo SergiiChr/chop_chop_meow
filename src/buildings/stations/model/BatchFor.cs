@@ -1,4 +1,4 @@
 namespace ChopChopMeow;
 
-/// <summary>Who a station's batch in progress was started for: none in progress, the mark, which only workers work, or a player's queue.</summary>
+/// <summary>Whether a station has a batch in progress and whether it came from the mark or the waiting queue.</summary>
 public enum BatchFor { None, Mark, Queue }
