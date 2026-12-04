@@ -35,6 +35,7 @@ public static class CraftingChecks {
         Test(CheckPlayerFinishesTheWorkersAnvilBatchWithACarriedHammer, data);
         Test(CheckCancelDiscardsAWorkerBatchButKeepsTheQueueAndMark, data);
         Test(CheckCancelDoesNotRefundFuelOrDiscardTheNextBatch, data);
+        Test(CheckCancelLeavesAMadeBatchWaitingForRoom, data);
         Test(CheckAnvilHammersOnlyWithASteelHammer, data);
         Test(CheckAnvilHammersABarIntoTwoSheets, data);
         Test(CheckGuestStandingAtAnAnvilHammersIt, data);
@@ -530,6 +531,29 @@ public static class CraftingChecks {
 
         CompleteBatches(world, furnace, "iron_bar", 1);
         Require(!furnace.Processing && furnace.Inventory["iron_bar"] == 1, "only the second batch should produce an iron bar");
+    }
+
+    /// <summary>A batch already made and waiting for output room is no longer cancellable, and its product and the next batch's ore stay.</summary>
+    private static void CheckCancelLeavesAMadeBatchWaitingForRoom(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = world.Add(ThingKind.Furnace, new Vector2(20, 20));
+        world.Player = furnace.Pos + Vector2.One;
+        Give(world, "iron_ore", 4); Give(world, "coal", 2);
+        world.QueueBatch(furnace, "iron_bar", 2);
+        world.Tick(.25f);
+        Require(furnace.Processing && furnace.Inventory["iron_ore"] == 2, "the first batch should start with the next batch's ore waiting");
+        furnace.Inventory.Add("iron_bar", furnace.Inventory.SlotRoom("iron_bar"));
+        int made = furnace.Inventory["iron_bar"];
+        world.Tick(data.Recipes["iron_bar"].Seconds + 1);
+        Require(furnace.Processing && furnace.Progress == data.Recipes["iron_bar"].Seconds && !world.Cancellable(furnace),
+            "a made batch held by a full output slot should not be cancellable");
+
+        world.CancelBatch(furnace, furnace.BatchNumber);
+        Require(furnace.Processing && furnace.Inventory["iron_ore"] == 2 && furnace.Burner!["coal"] == 1 && furnace.Inventory["iron_bar"] == made,
+            "cancelling should leave the made batch, the waiting ore and fuel, and the bars already made");
+        Require(world.Transfer(furnace.Inventory, world.Backpack, "iron_bar", 1) == 1, "take one bar to make room");
+        world.Tick(.25f);
+        Require(furnace.Inventory["iron_bar"] == made, "the held batch should still put its bar out once there is room");
     }
 
     /// <summary>

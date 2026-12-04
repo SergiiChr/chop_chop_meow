@@ -2,6 +2,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using static Checks;
+using static SetupSteps;
 
 namespace ChopChopMeow;
 
@@ -12,13 +13,16 @@ public partial class Game {
         () => CraftingSteps.PausedMarkedAnvilBatch(Hosted, NetPausedAnvil),
         HostSeesTheGuestDiscardABatch, GuestDiscardsTheHostsBatch);
 
-    /// <summary>The host sees the guest discard a paused batch, and no player gets its materials back.</summary>
+    /// <summary>The host sees the guest discard a paused batch, and no player gets its materials back, then takes the anvil away.</summary>
     private async Task HostSeesTheGuestDiscardABatch(PlayerState guest) {
         var anvil = Hosted.Things.Single(t => t.Kind == ThingKind.Anvil && t.Pos == NetPausedAnvil);
         await Until(() => !anvil.Processing, "the guest cancelling a batch on the host's anvil", 15);
         Require(anvil.Inventory["steel_bar"] == 1 && anvil.Inventory["steel_parts"] == 0
             && guest.Backpack["steel_bar"] == 0 && Hosted.Backpack["steel_bar"] == 0,
             "the spent bar should stay lost, and the other bar should stay in the host's anvil");
+        // The anvil stands where the guest sprints in later scenes, so it goes once the guest has closed its page.
+        await Signaled("cancel-page-closed");
+        RemoveThings(Hosted, t => t == anvil);
     }
 
     /// <summary>The guest cancels the batch begun on the host's anvil using the X on its process row.</summary>
@@ -31,5 +35,7 @@ public partial class Game {
         await Until(() => !anvil.Processing && (Named("cancel_batch") is not Control button || !button.IsVisibleInTree()),
             "the host's answer clearing the batch and hiding its cancel button");
         await CloseWithEsc();
+        Signal("cancel-page-closed");
+        await Until(() => !world.Things.Any(t => t.Pos == NetPausedAnvil), "the host taking the anvil away");
     }
 }

@@ -31,6 +31,7 @@ public partial class Game {
         await TestClean(CheckRecipeBoardsMarkAndQueueWithModifiers);
         await TestClean(CheckStationShakesWhileBusyThenTurnsToAnotherRecipe);
         await TestClean(CheckHoldingTheXDoesNotCancelTheNextBatch);
+        await TestClean(CheckTheXHidesOnceTheBatchIsMade);
         await TestClean(CheckStationSlotsShakeWhenTheBackpackHasNoRoomForThem);
         await TestClean(CheckUnmarkedStationStaysOnItsRecipe);
         await TestClean(CheckRefusedDoubleClickKeepsTheWorkerMark);
@@ -352,6 +353,19 @@ public partial class Game {
         await Until(() => furnace.Recipe == "charcoal" && world.Backpack["tin_bar"] == 1 && furnace.Inventory["wood"] == 2 && Named("input_wood") != null,
             "a double-click on charcoal taking the bar into the backpack and turning the furnace to charcoal, loaded with its wood", 2);
         RemoveThings(Hosted, t => t == furnace); Drop(Hosted, "tin_bar", 1); await CloseWithEsc();
+    }
+
+    /// <summary>The X goes away once the batch is made and only waits for room in a full output slot.</summary>
+    private async Task CheckTheXHidesOnceTheBatchIsMade() {
+        var furnace = Hosted.Add(ThingKind.Furnace, ClearSpotNearby());
+        Give(Hosted, "tin_ore", 2); Give(Hosted, "coal", 1); Hosted.QueueBatch(furnace, "tin_bar");
+        await ClickOn(furnace);
+        await Until(() => Named("cancel_batch")?.IsVisibleInTree() == true, "an X over the tin batch", 2);
+        furnace.Inventory.Add("tin_bar", furnace.Inventory.SlotRoom("tin_bar"));
+        furnace.Progress = Hosted.Data.Recipes["tin_bar"].Seconds;
+        await Until(() => Named("cancel_batch")?.IsVisibleInTree() != true, "the X going away over a made batch", 2);
+        Require(furnace.Processing, "The made batch must still wait for room in the output slot.");
+        RemoveThings(Hosted, t => t == furnace); await CloseWithEsc();
     }
 
     /// <summary>Releasing an X held across batches cannot cancel the next batch of the same recipe.</summary>

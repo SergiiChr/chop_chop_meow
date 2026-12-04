@@ -1469,6 +1469,7 @@ It always puts the mark on the recipe queued.
 So batches only wait for the recipe in progress when there is one, and `World.Deserialize` refuses a save where they wait for another.
 `World.Unqueue` takes waiting batches off the count.
 The X in a station's `ProcessRow` calls `World.CancelBatch` to discard the batch without making anything or returning what it spent.
+It shows only while `World.Cancellable` holds: a batch at full progress, waiting for output room, is made and stays.
 The mark, waiting count and whatever is still in the slots are unchanged.
 `Thing.BatchNumber` changes when a batch starts, so a late click cannot discard the next batch.
 `World.SetRecipe` moves the mark, and a move to a recipe other than the selected one turns the station to it and drops the batches that waited; `World.MarkBlock` refuses that move while a batch is in progress or `Thing.Inventory` holds anything.

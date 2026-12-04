@@ -383,6 +383,7 @@ A batch leaves the waiting count when it starts.
 At a station, click the X above the progress bar to cancel just the current batch.
 Ingredients and fuel it already spent are lost.
 The station keeps its hard hat, any waiting batches and everything still in its slots.
+Once a batch is made and only waits for room in the output slot, the X goes away and the batch is kept.
 A batch already being made by hand cannot be cancelled.
 
 A station is on one recipe at a time, and its page shows that recipe's slots; the crafting menu queues as many recipes as you like.

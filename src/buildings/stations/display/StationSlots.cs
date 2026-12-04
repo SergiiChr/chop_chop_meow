@@ -63,7 +63,10 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
             StationSlot(recipe.Output, false, PerBatch(recipe.Output, recipe.Amount), 64), side.ToArray(), CancelButton(selected));
     }
 
-    /// <summary>The X for the current batch, if there is one. It never cancels a batch that started after the press.</summary>
+    /// <summary>
+    /// The X for the current batch while it is still being made, hidden once it is made and waits for output room.
+    /// It never cancels a batch that started after the press.
+    /// </summary>
     private Button CancelButton(string recipe) {
         int? shown = null, pressed = null;
         var button = kit.HeaderButton("close", "Cancel current batch\nIngredients and fuel already spent are lost.",
@@ -72,7 +75,7 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
         button.AddThemeConstantOverride("icon_max_width", 14);
         button.Visible = false;
         button.ButtonDown += () => pressed = shown;
-        live.Watch(() => t.Processing && t.Making == recipe ? (int?)t.BatchNumber : null, batch => {
+        live.Watch(() => t.Making == recipe && world.Cancellable(t) ? (int?)t.BatchNumber : null, batch => {
             shown = batch;
             button.Visible = batch.HasValue;
         });

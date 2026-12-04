@@ -1168,9 +1168,14 @@ public sealed partial class World {
         if (count <= 0 || t.Asked != recipe || Busy() || Forwarded(Verb.Unqueue, t.Id, item: recipe, count: count)) return;
         Ask(t, recipe, t.Batches - count);
     }
-    /// <summary>Discards the active batch with the given number without returning its ingredients or fuel.</summary>
+    /// <summary>Whether a station's batch is still being made, so the X can discard it; a made batch waiting for output room is not.</summary>
+    public bool Cancellable(Thing t) => t.Processing && Data.Recipes.TryGetValue(t.Making, out var r) && r.Station == t.Kind && t.Progress < r.Seconds;
+    /// <summary>
+    /// Discards the batch with the given number while it is still being made, without returning its ingredients or fuel.
+    /// Inputs waiting in the slots and products already made stay.
+    /// </summary>
     public void CancelBatch(Thing t, int batchNumber) {
-        if (!t.Processing || t.BatchNumber != batchNumber || !Makes(t, t.Making)) return;
+        if (t.BatchNumber != batchNumber || !Cancellable(t)) return;
         if (!Reaches(t)) { Say("Walk closer to cancel this batch."); return; }
         if (Busy() || Forwarded(Verb.CancelBatch, t.Id, count: batchNumber)) return;
         EndStationBatch(t);
