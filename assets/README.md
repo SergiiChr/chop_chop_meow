@@ -68,7 +68,9 @@ Models are assembled from code-built or baked Godot meshes.
   Its finished mouths have wedge-shaped arch stones, staggered grey masonry, a mossy top course and sloping wing walls.
   The placement outline follows the cliff surface at the valley entrance.
   Inside, the overhead camera cuts away the near wall and roof around the player. Entrance daylight and headlamps
-  illuminate the exposed rock. `TunnelRubbleShape` fills the blocked length with broken stone.
+  illuminate the exposed rock. `TunnelRubbleShape` uses the natural cave blockage's rounded boulders across the face.
+  Smaller stones collect in two piles behind the shovelers. `TunnelCrewView` follows a stone from the shovel blade
+  to its pile and shows the stone in a carrier's hands on the way out.
   `TunnelMarkerProp` draws the survey board and charge recesses. `TunnelFuseView` draws the cord, charred section
   and moving ember from the wooden block outside to the last wall charge.
 - `assets/environment/cave/sunshaft.gdshader` softens the beams through the gaps in the far cave deposit.

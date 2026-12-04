@@ -30,7 +30,7 @@ public partial class JobRow(UiKit kit, LiveUpdates live, Thing t, JobChoice choi
             button.TooltipText = Hint(job);
             var inner = new HBoxContainer { Alignment = AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore }; inner.AddThemeConstantOverride("separation", 8);
             inner.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); button.AddChild(inner);
-            inner.AddChild(Style.Text(World.Def(job).Title, 16, Style.Rim, Style.Head));
+            inner.AddChild(Style.Text(world.JobTitle(job), 16, Style.Rim, Style.Head));
             var count = Style.Pill("0", Style.BeigePill, Style.Line, 13); count.CustomMinimumSize = new Vector2(24, 24); inner.AddChild(count);
             // The label sits on the button rather than in it, so the button is widened to fit it.
             button.CustomMinimumSize = new Vector2(inner.GetCombinedMinimumSize().X + 32, 48);
@@ -60,6 +60,7 @@ public partial class JobRow(UiKit kit, LiveUpdates live, Thing t, JobChoice choi
         JobKind.Build when t.Kind == ThingKind.Mine => "Digs the entrance and fits the frame. Needs a pickaxe, then a hammer.",
         JobKind.Haul when t.Kind == ThingKind.Pier => "Brings materials to the Pier and its dry dock.",
         JobKind.Haul when t.Kind == ThingKind.Tunnel => "Brings stone bricks and sand for the tunnel lining.",
+        JobKind.TunnelWork when t.TunnelStage == TunnelStage.ClearRubble => "Shovels rubble into piles or carries stone from the piles to storage.",
         JobKind.TunnelWork => $"{World.Def(job).Hint} Up to {TunnelJobs.WorkerLimit(world.Tunnel.Stage)} workers.",
         JobKind.Haul when t.Kind == ThingKind.Mine => "Brings the timber, iron and stone the mine needs.",
         JobKind.Haul when t.Kind == ThingKind.Barrel => "Hauls water to fill this barrel.",
@@ -88,7 +89,7 @@ public partial class JobRow(UiKit kit, LiveUpdates live, Thing t, JobChoice choi
             if (elsewhere.Count == 0) continue;
             var circle = Style.Pill(elsewhere.Count.ToString(), Style.Round(Style.Enamel, 11).Item1, Style.Rim, 12);
             circle.CustomMinimumSize = new Vector2(22, 22); circle.MouseFilter = MouseFilterEnum.Pass;
-            circle.TooltipText = string.Join("\n", elsewhere.Select(d => $"{(world.DutyPlace(w, d.Thing) is Thing at ? world.Data.Name(at.Kind) : "?")} · {World.Def(d.Job).Title.ToLowerInvariant()}"));
+            circle.TooltipText = string.Join("\n", elsewhere.Select(d => $"{(world.DutyPlace(w, d.Thing) is Thing at ? world.Data.Name(at.Kind) : "?")} · {world.JobTitle(d.Job).ToLowerInvariant()}"));
             line.AddChild(circle);
         }
     }

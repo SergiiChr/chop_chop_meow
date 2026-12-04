@@ -114,6 +114,10 @@ public sealed partial class World {
     /// <summary>A job's row in the table.</summary>
     public static JobDef Def(JobKind job) => JobDefs[(int)job];
 
+    /// <summary>The name of the assignment on the site and in the worker's job list.</summary>
+    public string JobTitle(JobKind job) => job == JobKind.TunnelWork && Tunnel.Stage == TunnelStage.ClearRubble
+        ? "Clear" : Def(job).Title;
+
     /// <summary>The table's rows by job, for <see cref="Def"/> to look up; the game does not start with a job that has no row or two.</summary>
     private static JobDef[] ByKind(params JobDef[] rows) {
         var byKind = new JobDef?[Enum.GetValues<JobKind>().Length];

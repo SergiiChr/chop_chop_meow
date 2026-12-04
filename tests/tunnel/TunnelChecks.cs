@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using ChopChopMeow;
 using Godot;
@@ -9,7 +10,9 @@ internal static class TunnelChecks {
         Test(CheckTheCavesCanSupplyTheTunnelAndEveryDen, data);
         Test(CheckAChargeIsSpentOnlyOnceAtEachSpot, data);
         Test(CheckLoadingResumesBlastsFromTheNextSpot, data);
+        Test(CheckGuestsReceiveTheClearingCrewAndTheirPiles, data);
         TunnelGeometryChecks.Run(data);
+        TunnelCrewPoseChecks.Run();
     }
 
     private static void CheckMarkingRequiresTheBadlandsAndTheExactSite(GameData data) {
@@ -68,6 +71,31 @@ internal static class TunnelChecks {
         ExplosiveSteps.Burn(world, 6);
         Require(world.Tunnel.Stage == TunnelStage.ClearRubble && world.ThingsOf(ThingKind.TunnelSpot).Count == 0
             && world.Explosives.Recent.Count == world.Tunnel.SpotCount, "the saved sequence must fire every remaining spot exactly once");
+    }
+
+    private static void CheckGuestsReceiveTheClearingCrewAndTheirPiles(GameData data) {
+        var (world, site, crew) = TunnelCrewSteps.NearHourlyBatch(data, 2);
+        var host = new WorldUpdates();
+        var guest = new WorldUpdates();
+        var before = host.Capture(world);
+        var snapshot = guest.Merge(null, host.Delta(before, null));
+        WorldSteps.Work(world, 60, () => crew.Any(w => w.WorkState == WorkerWorkState.TunnelPicking)
+            && crew.Any(w => w.WorkState == WorkerWorkState.TunnelShoveling));
+        var after = host.Capture(world);
+        snapshot = guest.Merge(snapshot, host.Delta(after, before));
+        var remoteSite = WorldUpdates.Read<Thing>(snapshot[new EntryKey(EntryKey.Thing, site.Id)]);
+        Require(remoteSite.TunnelRubbleAt == site.TunnelRubbleAt && remoteSite.TunnelRubble == site.TunnelRubble
+            && remoteSite.TunnelRubbleSecond == site.TunnelRubbleSecond && remoteSite.TunnelRubbleSecond > 0,
+            "a guest must see stone at both of the piles where the crew is working");
+        var actions = WorldUpdates.Read<Dictionary<int, WorkerWorkState>>(snapshot[new EntryKey(EntryKey.Work, 0)]);
+        Require(actions.ContainsValue(WorkerWorkState.TunnelPicking) && actions.ContainsValue(WorkerWorkState.TunnelShoveling),
+            "a guest must see a worker lifting stone while another is shovelling");
+        foreach (var worker in crew) {
+            var copy = WorldUpdates.Read<Worker>(snapshot[new EntryKey(EntryKey.Worker, worker.Id)]);
+            Require(copy.TunnelPile == worker.TunnelPile && copy.TunnelPile != 0
+                && copy.TunnelWorkClock == worker.TunnelWorkClock && copy.TunnelWorkClock > 0,
+                "each guest animation must follow the same pile and stroke as the server");
+        }
     }
 
     private static void CheckTheCavesCanSupplyTheTunnelAndEveryDen(GameData data) {

@@ -33,9 +33,9 @@ public partial class TunnelPanel(PageTools tools, Thing site) : ThingPage(tools,
                 Dynamic(text => text.Append(project.BlastedSpots).Append(" / ").Append(project.SpotCount).Append(" charges fired"));
                 break;
             case TunnelStage.ClearRubble:
-                AddLabel("Clearing rubble. Requires a shovel.");
-                AddLabel($"Each hour of digging produces {TunnelJobs.RubbleStack} stone to carry to settlement storage.");
-                Dynamic(text => text.Append(thing.TunnelRubble).Append(" stone waiting at the workface"));
+                AddLabel("Workers with shovels toss rubble into small piles behind them. Others carry the stone to settlement storage.");
+                AddLabel($"Each hour of shovelling produces {TunnelJobs.RubbleStack} stone.");
+                Dynamic(text => text.Append(thing.TunnelRubble).Append(" stone ready to carry"));
                 break;
             case TunnelStage.SupplyMaterials:
                 Materials();

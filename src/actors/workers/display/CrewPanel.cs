@@ -9,10 +9,14 @@ public abstract partial class WorkerPage(PageTools tools) : PagePanel(tools) {
     protected static readonly Texture2D? Hardhat = Icons.Of("hardhat");
 
     /// <summary>A number that changes with a worker's jobs, their order and their haul groups.</summary>
-    protected static int DutyCode(Worker w) {
+    protected int DutyCode(Worker w) {
         int code = 0;
         foreach (var entry in w.Jobs) {
-            if (entry is Duty duty) { code = code * 31 + duty.Thing * 16 + (int)duty.Job; continue; }
+            if (entry is Duty duty) {
+                code = code * 31 + duty.Thing * 16 + (int)duty.Job;
+                if (duty.Job == JobKind.TunnelWork) code = code * 31 + (int)world.Tunnel.Stage;
+                continue;
+            }
             var group = (HaulGroup)entry;
             code = code * 31 + group.Id * 7919;
             foreach (var haul in group.Hauls) code = code * 31 + haul.Thing;
@@ -92,7 +96,7 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
     private Control DutyChip(int number, Thing at, JobKind job) {
         var row = Chip(number, Style.Chip);
         row.AddChild(Style.Icon(JobList.PlaceIcon(at), 20));
-        row.AddChild(Style.Text(World.Def(job).Title, 13, Style.Ink, Style.Bold));
+        row.AddChild(Style.Text(world.JobTitle(job), 13, Style.Ink, Style.Bold));
         var made = Style.Icon(null, 18); row.AddChild(made);
         live.Watch(() => JobList.Made(world, at), item => { made.Texture = item == null ? null : Icons.Of(item); made.Visible = item != null; });
         return row.GetParent<Control>();

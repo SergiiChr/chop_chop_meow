@@ -135,7 +135,7 @@ public partial class JobList(UiKit kit, LiveUpdates live, Worker w) : VBoxContai
         row.AddChild(place);
         row.AddChild(MadeCup(world, live, at, 22));
         int colour = Array.IndexOf(world.Jobs(at), duty.Job);
-        var tag = Style.Pill(World.Def(duty.Job).Title, Style.Tag(Style.JobColors[Math.Max(0, colour) % Style.JobColors.Length]), Style.Rim, 13); tag.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        var tag = Style.Pill(world.JobTitle(duty.Job), Style.Tag(Style.JobColors[Math.Max(0, colour) % Style.JobColors.Length]), Style.Rim, 13); tag.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(tag);
     }
 

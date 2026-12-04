@@ -206,7 +206,7 @@ UI and input:
 | `src/InspectPage.cs` | Picks the page for the selected thing or worker, and `ThingPage`, the base of a page about one thing |
 | `src/PagePanel.cs` | `PagePanel`, the base of every page |
 | `src/ProcessRow.cs` | The process row every station shares and the fuel row under its bar |
-| `src/JobRow.cs` | A place's job buttons, their worker lists and what each job is called |
+| `src/jobs/display/JobRow.cs` | A place's job buttons, their worker lists and what each job is called |
 | `src/storage/display/FilterWindow.cs` | The filter window beside the panel |
 | `src/items/display/ItemMoves.cs` | What clicking an item does: reach, refusals and the crate-in-crate warning |
 | `src/items/display/Grid.cs` | Draws the icon-slot grids |
@@ -236,8 +236,8 @@ UI and input:
 | `src/PageText.cs` | How panels word durations and costs |
 | `src/BlackHole.cs` | The crate-in-crate warning, collapse shader and game over screen |
 | `src/trade/display/MarketPanel.cs` | The trading post market, hiring offers and price sheet |
-| `src/CrewPanel.cs` | The crew cards and a worker's own panel, with their hands and tool slot |
-| `src/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
+| `src/actors/workers/display/CrewPanel.cs` | The crew cards and a worker's own panel, with their hands and tool slot |
+| `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
 | `src/farms/display/FarmPanel.cs` | A farm plot's stages, input column, harvest row and fill bars |
 | `src/buildings/sleep/cabins/display/CabinPanel.cs` | A cabin: its door and key, the roof barrel and the shared sleep controls |
@@ -270,7 +270,8 @@ UI and input:
 | `src/world/environments/tunnel/TunnelProject.cs`, `src/world/environments/tunnel/model/TunnelStage.cs` | Progress at the single surveyed site, individual charge spots, the wall-mounted charges, common fuse, supplies and completion |
 | `src/world/environments/tunnel/display/TunnelFuseView.cs` | Burning cord and ember from its free end to each charge, driven by the fuse timer and the blast sequence |
 | `src/world/environments/tunnel/display/TunnelLightView.cs`, `src/world/environments/tunnel/display/TunnelHeadlamp.cs` | Daylight at the mouths, character visibility and working headlamps |
-| `src/world/environments/tunnel/display/TunnelRubbleShape.cs` | The packed rubble and the exposed face at the end of the cleared floor |
+| `src/world/environments/tunnel/display/TunnelRubbleShape.cs` | Rounded boulders across the face and small piles behind the shovelers |
+| `src/world/environments/tunnel/display/TunnelCrewView.cs` | The worker's shovel stroke, toss to a pile, pickup and carried stone |
 | `src/world/environments/tunnel/display/TunnelGps.cs`, `src/world/environments/tunnel/display/TunnelPanel.cs`, `src/world/environments/tunnel/display/TunnelSpotPanel.cs` | Direction to the valley marker and controls for each stage |
 | `src/world/environments/tunnel/model/TunnelTerrain.cs`, `src/world/environments/tunnel/TunnelProject.Geometry.cs` | The straight floor, limits of the excavation and work spots between the valley cliff and the tunnel’s Badlands entrance |
 | `src/world/environments/tunnel/display/TunnelShape.cs`, `src/world/environments/tunnel/display/TunnelView.cs`, `src/world/environments/tunnel/display/TunnelMarkerProp.cs` | The rock, grey masonry and cutaway, together with the survey board and explosive spots |
@@ -2026,13 +2027,14 @@ the utility tunnel alongside the crew. The player and workers advance the same e
 The stage panel shows one hat per available crew place and identifies the assigned workers on hover.
 During placement the cliff carries the outline of the planned entrance.
 The interior uses the cave's dark surroundings, entrance daylight and overhead cutaway around the player.
-Workers light the rock face with their headlamps when daylight is weak. The Badlands tunnel mouth and the natural cave
+Worker headlamps switch on at the tunnel mouth and stay lit while the worker walks, waits, shovels or carries stone inside. The Badlands tunnel mouth and the natural cave
 mouth are ten metres apart and each leads back to its own passage.
 
 Each blast blocks a stretch of the widened passage. Shovelling reopens the floor from the valley end.
-Every hour of clearing produces one 64-stone stack at the workface.
-Clearing pauses while any of that stack is still waiting to be picked up.
-Workers carry it in loads of up to 12 stone to a chest, pile or placed crate that accepts it, even after reassignment.
+The site offers one **Clear** assignment. Shovelers work side by side and throw stone onto small piles behind their
+positions. Other crew members collect stone there while shovelling continues. A worker alone alternates between the two.
+Each combined hour of shovelling produces 64 stone. Carriers take up to 12 stone at a time to a chest, pile or placed
+crate that accepts it, even after reassignment.
 Another tunnel worker can retrieve rubble left in a recovery box when its carrier leaves.
 The supply stage waits until the crew has cleared the full length and delivered its last load.
 
