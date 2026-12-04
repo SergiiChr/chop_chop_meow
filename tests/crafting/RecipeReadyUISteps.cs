@@ -74,7 +74,7 @@ public partial class Game {
 
     /// <summary>
     /// Waits for a station loaded for its hard-hat recipe to begin a batch: on its own, or at a station someone works, once a worker
-    /// with the recipe's tool slotted comes to it, since the player works only batches they queued.
+    /// with the recipe's tool slotted comes to it, since a player cannot start an unqueued hard-hat batch.
     /// </summary>
     private async Task ExpectStartsForTheHardHat(Thing station, string recipe, RecipeDef r, string how) {
         if (!Hosted.Worked(station)) { await ExpectStarts(station, recipe, how); return; }

@@ -51,7 +51,8 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
 
     /// <summary>A station's work: what one batch takes, how long it runs, what it burns and what it makes.</summary>
     public ProcessRow Machine() {
-        var recipe = world.Data.Recipes[world.Selected(t)];
+        string selected = world.Selected(t);
+        var recipe = world.Data.Recipes[selected];
         float seconds = recipe.Seconds / Math.Max(.01f, Rate(recipe));
         var inputs = recipe.Inputs.Select(p => (Control)StationSlot(p.Key, true, PerBatch(p.Key, p.Value)));
         // Leftovers and inputs loaded for the kept recipe stay reachable as side outputs.
@@ -59,7 +60,26 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
         if (recipe.Byproduct is { } extra) side = side.Prepend(StationSlot(extra.Item, false, PerBatch(extra.Item, extra.Count), 44));
         return new ProcessRow(live, inputs, LiveText.Of(text => PageText.AppendDuration(text, seconds)), () => t.Processing ? t.Progress / recipe.Seconds : 0,
             recipe.Burns && t.Burner != null ? FuelSlot(recipe, seconds) : null,
-            StationSlot(recipe.Output, false, PerBatch(recipe.Output, recipe.Amount), 64), side.ToArray());
+            StationSlot(recipe.Output, false, PerBatch(recipe.Output, recipe.Amount), 64), side.ToArray(), CancelButton(selected));
+    }
+
+    /// <summary>
+    /// The X for the current batch while it is still being made, hidden once it is made and waits for output room.
+    /// It never cancels a batch that started after the press.
+    /// </summary>
+    private Button CancelButton(string recipe) {
+        int? shown = null, pressed = null;
+        var button = kit.HeaderButton("close", "Cancel current batch\nIngredients and fuel already spent are lost.",
+            () => { if (pressed is int batchNumber) world.CancelBatch(t, batchNumber); }, Style.Round(Style.Brick, 14), "cancel_batch");
+        button.CustomMinimumSize = new Vector2(28, 28);
+        button.AddThemeConstantOverride("icon_max_width", 14);
+        button.Visible = false;
+        button.ButtonDown += () => pressed = shown;
+        live.Watch(() => t.Making == recipe && world.Cancellable(t) ? (int?)t.BatchNumber : null, batch => {
+            shown = batch;
+            button.Visible = batch.HasValue;
+        });
+        return button;
     }
 
     private string PerBatch(string item, int amount) => world.Data.VesselFor(item) != null ? $"{amount} L" : $"×{amount}";
