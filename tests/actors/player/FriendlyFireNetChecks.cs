@@ -6,6 +6,7 @@ using Godot;
 using static Checks;
 using static FriendlyFireSteps;
 using static SetupSteps;
+using static WorkerSteps;
 
 namespace ChopChopMeow;
 
@@ -16,11 +17,14 @@ public partial class Game {
 
     private async Task HostReceivesFriendlyFire(PlayerState guest) {
         var guestHome = guest.Pos;
+        float before = Hosted.Health;
+        // One axe blow takes up to 64, so the host starts whole to survive it.
+        SetNeeds(Hosted, health: 100);
         Signal("friendly-fire-start");
         var stood = GD.StrToVar(await Signaled("friendly-fire-aim")).AsVector2();
         await Until(() => guest.Pos.DistanceTo(stood) < .05f, "the server receiving where the guest stopped");
         var home = Hosted.Player;
-        float health = Hosted.Health;
+        const float health = 100;
         Warp(Hosted, stood + NetSwingAim * .88f);
         var worker = AddWorkerOnStrike(Hosted, stood + NetSwingAim * 1.30f);
         var impacts = new List<CombatImpact>();
@@ -43,14 +47,14 @@ public partial class Game {
                 impacts.Exists(hit => hit.Kind == CombatantKind.Worker && hit.Id == worker.Id),
                 "the struck player's window receiving both impacts", 4);
             Require(impacts.Count == 2 && impacts.TrueForAll(hit => hit is { CaveFloor: null, Damage: > 0, Fatal: false }
-                && hit.Direction.Dot(NetSwingAim) > .9f), "The two impacts must describe the nonfatal blows in the clearing.");
+                && hit.Direction.Dot(NetSwingAim) > .9f), $"The two impacts must describe the nonfatal blows in the clearing: {string.Join(", ", impacts)}.");
             Require(starts == 1 && startBeforeImpact, "The swing must be shown exactly once, before either impact arrives.");
             await Signaled("friendly-fire-seen");
         } finally {
             net.Acted -= SawSwing;
             net.CombatImpacted -= SawImpact;
         }
-        SetNeeds(Hosted, health: health);
+        SetNeeds(Hosted, health: before);
         Warp(Hosted, home);
         Hosted.Fire(worker);
         // Only the server knows it is too early. The guest can prepare, but neither window may see a real swing.
@@ -117,7 +121,7 @@ public partial class Game {
                 impacts.Exists(hit => hit.Kind == CombatantKind.Worker && hit.Id == worker),
                 "the guest's window receiving both impacts", 4);
             Require(impacts.Count == 2 && world.Health == ownHealth && sawStart > sawWindup,
-                "The guest who swung must see their wind-up, their confirmed swing and each impact in order, without hitting themself.");
+                $"The guest who swung must see their wind-up, their confirmed swing and each impact in order, without hitting themself: {string.Join(", ", impacts)}, own health {world.Health} of {ownHealth}.");
             GD.Print($"Combat input to wind-up: {(sawWindup - pressed) / 1000.0:0} ms. Server-confirmed swing: {(sawStart - pressed) / 1000.0:0} ms.");
         } finally {
             net.Acted -= SawSwing;

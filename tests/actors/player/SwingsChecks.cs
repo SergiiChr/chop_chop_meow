@@ -10,6 +10,7 @@ using static SetupSteps;
 using static WalkingSurfaceSteps;
 using static WolfSteps;
 using static WorldSteps;
+using static WorkerSteps;
 
 /// <summary>When a player's swing lands, what it reaches and how hard it hits.</summary>
 public static class SwingsChecks {
@@ -38,6 +39,7 @@ public static class SwingsChecks {
         Test(CheckAWorkingEndHitsAWorkerOnlyOnce, data);
         Test(CheckAWorkerOnAnErrandCanOnlyBeHitWhileInTheValley, data);
         Test(CheckAWorkersFriendlyFireDamageSurvivesLoading, data);
+        Test(CheckAHurtWorkerIsHealedFullyAtDawn, data);
         Test(CheckAWorkerKilledBySwingsLeavesTheirBelongings, data);
         Test(CheckAPlayerKilledByASwingLeavesTheirBelongingsAndRespawns, data);
         Test(CheckATorchBurnsOnlyAWolfItsFlameReaches, data);
@@ -63,7 +65,7 @@ public static class SwingsChecks {
         SnapTick(world, .14f);
         Require(ahead.Health == 100 && impacts.Count == 0, "A wind-up must neither hurt another player nor show an impact.");
         SnapTick(world, .46f);
-        Require(ahead.Health is >= 96.8f and <= 97.8f,
+        Require(ahead.Health is >= 36 and <= 56,
             $"The axe should deal one chop to the player in its path, who has {ahead.Health} health left.");
         Require(world.Health == 100 && beside.Health == 100, "The axe must not hit its owner or the player beside them.");
         Require(impacts is [{ Kind: CombatantKind.Player, Fatal: false } hit] && hit.Id == ahead.Id &&
@@ -123,7 +125,7 @@ public static class SwingsChecks {
         surface.Height = 0;
         world.UseTorch(Vector2.Right);
         SnapTick(world, .3f);
-        Require(guest.Health is >= 98.8f and <= 99.2f, "At the same height, the same torch swing must hit that player.");
+        Require(guest.Health is >= 76 and <= 84, "At the same height, the same torch swing must hit that player.");
     }
 
     /// <summary>The bucket can hit a worker with its working end, but the follow-through does not hit them again.</summary>
@@ -137,8 +139,8 @@ public static class SwingsChecks {
         world.Attack(Vector2.Right, Bucket.Item);
         SnapTick(world, 1.25f);
 
-        Require(worker.Health is >= 97.85f and <= 98.25f,
-            $"A worker takes one bucket hit and survives with about 98 health, not {worker.Health}.");
+        Require(worker.Health is >= 57 and <= 65,
+            $"A worker takes one bucket hit and survives with about 61 health, not {worker.Health}.");
         Require(heard.Count(name => name == "bucket_hit") == 1, "The bucket must clang once when it hits the worker.");
     }
 
@@ -164,6 +166,20 @@ public static class SwingsChecks {
     }
 
     /// <summary>A worker hit again after saving returns with the health they had in the save.</summary>
+    private static void CheckAHurtWorkerIsHealedFullyAtDawn(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = new Vector2(20, 20);
+        Give(world, "steel_axe");
+        var worker = AddWorkerOnStrike(world, world.Player + Vector2.Right * 1.15f);
+        world.Attack(Vector2.Right);
+        SnapTick(world, .65f);
+        Require(worker.Health is > 0 and < 100, $"A chop must hurt the worker without killing them, not leave {worker.Health}.");
+        RunUntilPhase(world, .9f);
+        Require(worker.Health < 100, "A hurt worker must stay hurt through the day and the night.");
+        RunUntilDawn(world);
+        Require(world.Workers.Single().Health == 100, $"A worker must be healed fully at dawn, not left at {worker.Health}.");
+    }
+
     private static void CheckAWorkersFriendlyFireDamageSurvivesLoading(GameData data) {
         var world = EmptyWorld(data);
         world.Player = new Vector2(20, 20);
@@ -365,7 +381,7 @@ public static class SwingsChecks {
         Require(wolf.Health == data.WolfHealth, "a steel axe should still be on its way down 0.3 seconds into the swing");
         world.Tick(.15f);
         float taken = data.WolfHealth - wolf.Health;
-        Require(taken is >= 2.2f and <= 3.2f, $"a steel axe should take 2.2 to 3.2 health as it comes down 0.4 seconds in, not {taken}");
+        Require(taken is >= 44 and <= 64, $"a steel axe should take 44 to 64 health as it comes down 0.4 seconds in, not {taken}");
         Require(wolf.Stagger > 0, "a wolf an axe lands on should be knocked back and reel");
     }
 
@@ -430,7 +446,7 @@ public static class SwingsChecks {
             world.Tick(.2f);
             Require(impacts.SequenceEqual([CombatantKind.Worker, CombatantKind.Player]),
                 "A sweep must visit the left victim and then the right, once each and never again on the return.");
-            Require(left.Health is >= 96.8f and <= 97.8f && right.Health is >= 96.8f and <= 97.8f,
+            Require(left.Health is >= 36 and <= 56 && right.Health is >= 36 and <= 56,
                 "Each swept victim must take one steel axe blow.");
         }
     }
@@ -520,7 +536,7 @@ public static class SwingsChecks {
         Require(close.Health == data.WolfHealth, "a torch should not burn a wolf the moment it is swung");
         near.Tick(.3f);
         float taken = data.WolfHealth - close.Health;
-        Require(taken is >= .8f and <= 1.2f, $"a torch crossing a wolf's muzzle should take 0.8 to 1.2 health, not {taken}");
+        Require(taken is >= 16 and <= 24, $"a torch crossing a wolf's muzzle should take 16 to 24 health, not {taken}");
         Require(close.Stagger > 0 && close.Flee > 0, "a burnt wolf should be knocked back and run for a moment");
     }
 
@@ -563,7 +579,7 @@ public static class SwingsChecks {
         world.Attack(Vector2.Right);
         world.Tick(.4f);
         float taken = data.WolfHealth - close.Health;
-        Require(taken is >= .4f and <= .6f, $"a punch should take 0.4 to 0.6 health off a wolf at biting distance, not {taken}");
+        Require(taken is >= 8 and <= 12, $"a punch should take 8 to 12 health off a wolf at biting distance, not {taken}");
         world.Tick(.3f);
         world.Attack(Vector2.Down);
         world.Tick(.4f);

@@ -178,7 +178,7 @@ public static class WolfChecks {
             "the pinned body should leave a corpse when the respawn ends its live mauling pose");
         Require(said.Contains("Wolves ate food in your backpack."), $"a player wolves killed should be told only that they ate the food: told {string.Join(" | ", said)}");
         for (int i = 0; i < 20; i++) maul.Tick(.1f);
-        Require(packmate.Feeding, "the rest of the pack should stay to feed");
+        Require(packmate.Feeding && packmate.Meal == corpse.Id, "the rest of the pack should stay to eat the body");
         Require(packmate.Pos.DistanceTo(pinned) < 1.6f, "the rest of the pack should run in to the pinned player");
         Require(maul.Wolves.Contains(leaper), "the leaping wolf should stay on the kill");
         var box = maul.Things.Single(t => t.Kind == ThingKind.Grave);
@@ -192,8 +192,8 @@ public static class WolfChecks {
         Require(!maul.Dead, "respawning should revive the player");
         Require(!maul.Mauled, "respawning should end the mauling");
         Require(maul.Find(corpse.Id) == corpse, "the player's corpse should remain after their return");
-        Require(!maul.Wolves.Contains(leaper), "respawning should send the leaping wolf away");
-        Require(!maul.Wolves.Contains(packmate), "respawning should send its packmate away");
+        Require(maul.Wolves.Contains(leaper) && maul.Wolves.Contains(packmate) && packmate.Mode == WolfMode.Eat
+            && packmate.Meal == corpse.Id, "the pack should stay eating the body after the player respawns");
     }
 
     private static void CheckWolfThatBitesAPlayerToDeathEatsTheirFood(GameData data) {

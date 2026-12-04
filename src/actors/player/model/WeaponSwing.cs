@@ -95,15 +95,15 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
     }
 
     private static readonly WeaponSwing[] Swings = [
-        new("steel_pick", ActorAction.PickStrike, .87f, .51f, 2.4f, new(0, -.66f, -.29f), new(0, -.66f, -.19f), .035f, Pick, .18f),
-        new("steel_shovel", ActorAction.ShovelStrike, .93f, .53f, 1.8f, new(-.07f, -.91f, 0), new(.07f, -.95f, 0), .055f, Shovel, .28f),
-        new("steel_hammer", ActorAction.SteelHammerStrike, .81f, .51f, 2.2f, new(0, -.32f, -.095f), new(0, -.32f, -.07f), .046f, Hammer, carriesUpright: true),
-        new("wood_hammer", ActorAction.MalletStrike, .88f, .51f, 1.65f, new(0, -.32f, -.075f), new(0, -.32f, -.047f), .06f, Hammer, carriesUpright: true),
-        new("stone_chisel", ActorAction.StoneChiselStrike, .68f, .52f, 1.1f, new(0, -.21f, -.02f), new(0, -.21f, .02f), .027f, Thrust, carriesUpright: true),
-        new("steel_chisel", ActorAction.SteelChiselStrike, .65f, .52f, 1.4f, new(0, -.256f, -.025f), new(0, -.256f, .025f), .023f, Thrust, carriesUpright: true),
-        new("rake", ActorAction.RakeStrike, 1.01f, .56f, 1.4f, RakeStroke.Tines + Vector3.Left * .17f, RakeStroke.Tines + Vector3.Right * .17f, .047f, Rake, .28f),
-        new("bug_net", ActorAction.NetStrike, .87f, .54f, .8f, ActorRig.NetMouth + Vector3.Left * .11f, ActorRig.NetMouth + Vector3.Right * .11f, .074f, Net),
-        new(Bucket.Item, ActorAction.BucketStrike, 1.23f, .58f, 1.95f, new(0, .085f, 0), new(0, .183f, 0), .118f, BucketKeys)
+        new("steel_pick", ActorAction.PickStrike, .87f, .51f, 48, new(0, -.66f, -.29f), new(0, -.66f, -.19f), .035f, Pick, .18f),
+        new("steel_shovel", ActorAction.ShovelStrike, .93f, .53f, 36, new(-.07f, -.91f, 0), new(.07f, -.95f, 0), .055f, Shovel, .28f),
+        new("steel_hammer", ActorAction.SteelHammerStrike, .81f, .51f, 44, new(0, -.32f, -.095f), new(0, -.32f, -.07f), .046f, Hammer, carriesUpright: true),
+        new("wood_hammer", ActorAction.MalletStrike, .88f, .51f, 33, new(0, -.32f, -.075f), new(0, -.32f, -.047f), .06f, Hammer, carriesUpright: true),
+        new("stone_chisel", ActorAction.StoneChiselStrike, .68f, .52f, 22, new(0, -.21f, -.02f), new(0, -.21f, .02f), .027f, Thrust, carriesUpright: true),
+        new("steel_chisel", ActorAction.SteelChiselStrike, .65f, .52f, 28, new(0, -.256f, -.025f), new(0, -.256f, .025f), .023f, Thrust, carriesUpright: true),
+        new("rake", ActorAction.RakeStrike, 1.01f, .56f, 28, RakeStroke.Tines + Vector3.Left * .17f, RakeStroke.Tines + Vector3.Right * .17f, .047f, Rake, .28f),
+        new("bug_net", ActorAction.NetStrike, .87f, .54f, 16, ActorRig.NetMouth + Vector3.Left * .11f, ActorRig.NetMouth + Vector3.Right * .11f, .074f, Net),
+        new(Bucket.Item, ActorAction.BucketStrike, 1.23f, .58f, 39, new(0, .085f, 0), new(0, .183f, 0), .118f, BucketKeys)
     ];
     private static readonly Dictionary<ActorAction, WeaponSwing> ByAction = IndexActions();
     private static Dictionary<ActorAction, WeaponSwing> IndexActions() {

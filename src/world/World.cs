@@ -321,7 +321,7 @@ public sealed class SaveState {
     /// Raised whenever a change would make saves written before it load wrong.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 32;
+    public int Version { get; set; } = 33;
     public ThingList Things { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
@@ -440,7 +440,7 @@ public sealed partial class World {
         Data = data;
         Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this);
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
-        WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); Swings = new Swings(this);
+        WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); Swings = new Swings(this);
         CombatCorpses = new CombatCorpses(this);
         Caves = new Caves(this); CaveDens = new CaveDens(this); Explosives = new Explosives(this); Pass = new MountainPass(this);
         Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this);
@@ -476,6 +476,8 @@ public sealed partial class World {
     public Construction Construction { get; }
     public Explosives Explosives { get; }
     internal CombatCorpses CombatCorpses { get; }
+    /// <summary>Wolves eating the bodies left by combat.</summary>
+    internal WolfMeals WolfMeals { get; }
     /// <summary>The pass over the hills to the Badlands and the rock that closes it.</summary>
     public MountainPass Pass { get; }
     public Farms Farms { get; }
@@ -1720,9 +1722,10 @@ public sealed partial class World {
             && (S.Mauled || Hunters.Any(w => w.Pos.DistanceTo(Player) < LeapRange));
         if (wolfKill) foreach (var item in box.Inventory.Items.Keys.Where(id => IsFood(box.Inventory, id)).ToArray()) SpendContents(box.Inventory, item, box.Inventory[item]);
         const string ate = "Wolves ate food in your backpack.";
-        // A pack that pinned the player stays to feed until they respawn.
+        // The wolves that hunted the player eat the body they left, or leave when there is none.
+        if (corpseId != 0) WolfMeals.Release(S.Actor.Id);
+        else if (S.Players.Contains(S.Actor)) S.Wolves.RemoveAll(w => w.Target == S.Actor.Id);
         if (S.Mauled) { Say(ate); return; }
-        if (S.Players.Contains(S.Actor)) S.Wolves.RemoveAll(w => w.Target == S.Actor.Id);
         string location = aboard ? "where you boarded the boat" : "where you fell";
         Say(wolfKill ? ate : $"You collapsed. Your belongings are in a recovery box {location}. Respawning in {Data.RespawnSeconds:0} seconds.");
     }
@@ -2901,6 +2904,8 @@ public sealed partial class World {
             PayWages(); CloseDay(wages); S.WageDay = Day; Say(Phrase("Day ", Number(Day), "."));
             foreach (var leaves in S.Things.Of(ThingKind.LeafSpot)) leaves.Remaining = LeavesPerSpot;
             Holes.AtDawn();
+            // A night's rest heals every worker the day before left hurt.
+            foreach (var worker in S.Workers) worker.HealthLost = 0;
         }
         if (S.Workers.Count > 0 && Dusk && !wasDusk) Say("Dusk. Workers head home until morning.");
         if (S.Workers.Count > 0 && Lunch && !wasLunch) Say("Midday. Your workers take an hour for lunch.");
@@ -3193,7 +3198,7 @@ public sealed partial class World {
     private bool ValidSettlement(SaveState save) {
         if (!MountainPass.Valid(save.PassCleared) || !WolfPatrols.Valid(save.DensDestroyed) || !Explosives.Valid(save)) return false;
         foreach (var t in save.Things) {
-            if (t?.Inventory == null || !StrawBed.Valid(t, save.Time) || !CombatCorpses.Valid(t, save.Time, Data.DaySeconds)
+            if (t?.Inventory == null || !StrawBed.Valid(t, save.Time) || !CombatCorpses.Valid(t, save.Time, Data.DaySeconds, Data.HourSeconds)
                 || t.CaveFloor is float floor && !Caves.Lies(t.Kind, t.Pos, floor)) return false;
             foreach (var box in Boxes(t))
                 if (box != null && !ValidInventory(box, true, t.Kind == ThingKind.Chest && box == t.Inventory)) return false;
@@ -3265,7 +3270,7 @@ public sealed partial class World {
         loaded.Actor = loaded.Absent.GetValueOrDefault("") ?? loaded.Absent.Values.First();
         RebuildAllStacks(loaded);
         if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !Enum.IsDefined(t.MineStage) || !Piers.Valid(t) || !Enum.IsDefined(t.FarmStage) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
-        if (loaded.Wolves.Any(w => w == null || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
+        if (loaded.Wolves.Any(w => w == null || (w.Mode == WolfMode.Eat) != (w.Meal > 0) || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");
         if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.

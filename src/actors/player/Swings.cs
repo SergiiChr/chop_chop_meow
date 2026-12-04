@@ -27,9 +27,9 @@ public sealed class Swings(World world) {
     /// </summary>
     public static readonly SwingShape Net = new(.98f, 1.42f, 55, 55);
     /// <summary>What a punch and a torch take off a target's health, and an axe for each unit of its speed.</summary>
-    public const float PunchDamage = .5f, TorchDamage = 1, AxeDamage = 1.5f;
+    public const float PunchDamage = 10, TorchDamage = 20, AxeDamage = 30;
     /// <summary>How far either side of its damage a blow can land: each one is weaker or stronger by up to this much.</summary>
-    public const float PunchSpread = .1f, TorchSpread = .2f, AxeSpread = .5f;
+    public const float PunchSpread = 2, TorchSpread = 4, AxeSpread = 10, WeaponSpread = 4;
     /// <summary>Seconds a player waits between one swing and the next.</summary>
     public const float Cooldown = .6f;
     /// <summary>How many round sections along a wolf's body, from the root of its tail to its nose, a swing is tried against.</summary>
@@ -67,7 +67,7 @@ public sealed class Swings(World world) {
         ActorAction.NetSwing => (0, 0),
         ActorAction.Attack => (PunchDamage, PunchSpread),
         ActorAction.TorchSwing => (TorchDamage, TorchSpread),
-        _ => WeaponSwing.Of(action) is WeaponSwing weapon ? (weapon.Damage, .2f) : (AxeDamage, AxeSpread)
+        _ => WeaponSwing.Of(action) is WeaponSwing weapon ? (weapon.Damage, WeaponSpread) : (AxeDamage, AxeSpread)
     };
 
     /// <summary>

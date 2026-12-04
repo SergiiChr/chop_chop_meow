@@ -5,6 +5,7 @@ using Godot;
 using static Checks;
 using static FriendlyFireSteps;
 using static SetupSteps;
+using static WorkerSteps;
 
 namespace ChopChopMeow;
 
@@ -16,7 +17,10 @@ public partial class Game {
     private async Task HostChecksSweepContact(PlayerState guest) {
         var guestHome = guest.Pos;
         var home = Hosted.Player;
-        float health = Hosted.Health;
+        float before = Hosted.Health;
+        // One axe blow takes up to 64, so the host starts whole to survive it.
+        SetNeeds(Hosted, health: 100);
+        const float health = 100;
         Warp(Hosted, guestHome - NetSwingAim * 3.5f);
         Signal("sweep-contact-start");
         var pose = GD.StrToVar(await Signaled("sweep-contact-aim")).AsVector4();
@@ -43,7 +47,7 @@ public partial class Game {
         } finally {
             Hosted.CombatImpacted -= Landed;
             net.CombatImpacted -= seen.Add;
-            SetNeeds(Hosted, health: health);
+            SetNeeds(Hosted, health: before);
             Hosted.Fire(first);
             Warp(Hosted, home);
             Warp(guest, guestHome);

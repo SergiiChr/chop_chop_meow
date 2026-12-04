@@ -84,7 +84,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --hide-ui` | Hide the interface, leaving only the world in a screenshot |
 | `--showcase --steel-vessels` | Show a cabin's ladder and roof barrel, standing and stacked barrels, and vessels on the tool rack, with `--zoom`, `--camera-turn` and `--camera-pitch` for a closer look |
 | `--showcase --doorway queue` | Play two players at a cabin's door under the game's rules: `queue` (both walk up, one steps in, the other follows and knocks), `occupied` (one knocks while the other is inside, then stands aside as the other steps out and goes in), `wolf` (wolves tug each out of the doorway at dusk), `wounded` (a badly hurt player tugged out and pinned), `locked` (a wolf scratches at the locked door of a cabin with a player inside and goes away), `forced` (a wolf forces the unlocked door and takes the player out), `pair` (the same with two players inside, seen by the one left inside) `pack` (three wolves, two waiting behind the one at the door), `sides` (three wolves at a player stepping in: one tugs them out and one takes each arm) or `takedown` (the same with a player hurt enough to go down, pinned and fed on; the scene keeps them alive); `--panel` opens the cabin's page beside the scene; `--zoom` brings the camera closer and `--camera-turn 90` turns it that many degrees round the player, and `--camera-pitch 89` looks down from that angle |
-| `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it) or `fight` (two snap at a player who swings an axe at them); every scene but the first two keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
+| `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it) or `fight` (two snap at a player who swings an axe at them); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
@@ -1534,7 +1534,8 @@ Axe swings take turns:
 - the sideways sweep goes from behind your left shoulder all the way round the front to your right at chest height, out to 1.3 metres.
   It passes over a wolf on the ground, and lands on every wolf in its way that is in the air, leaping for your throat, or reared up on someone's arm.
 
-A steel axe takes 2.2 to 3.2 of a wolf's 8 health a blow, a torch 0.8 to 1.2 and a punch 0.4 to 0.6.
+A steel axe takes 44 to 64 of a wolf's 160 health a blow, a torch 16 to 24 and a punch 8 to 12.
+A person has 100 health, so a steel axe kills them on its second blow.
 Each other weapon hits with its working end, such as a pickaxe's point or a hammer's face. The rake and Steel bucket
 swing overhead and come straight down. The bucket takes longer to wind up and follow through, and clangs only on a hit.
 When selected, chisels and hammers stay upright while standing or moving and tip forward to strike.
@@ -1544,9 +1545,9 @@ Only a confirmed swing can hit.
 Friendly fire is always on. Any damaging swing can hit a worker or another player in its path, even if you aimed at
 something else. Blood sprays from a hit as it lands, and the one struck recoils. A missed swing keeps its motion and
 whoosh but shows no blood or reaction.
-A player killed in a fight respawns as usual. A worker starts at 100 health and dies permanently at zero.
+A player killed in a fight respawns as usual. A worker starts at 100 health, dies permanently at zero and is healed fully at dawn.
 Players and workers killed in combat leave a body for one in-game day, separate from the recovery box holding their
-belongings. Bodies left to a pack stay where the player fell once the wolves finish feeding.
+belongings.
 A torch and a fist reach only a wolf at biting distance: the flame 1 metre, swung low with you bent over, and the fist 0.7 metres and a little to your right.
 A wolf winces, hops sideways and skids if it survives a weapon blow on its first hit. With room, it runs wide and takes a
 second hop behind you, lands on its forepaws and slides its hindquarters round to face you. Only then can it bite again.
@@ -1738,7 +1739,11 @@ A player left inside goes on seeing the other one dragged out for a moment befor
 At half health or less, away from fire and shelter, a nearby wolf takes a running leap at your throat.
 A sharp turn across the leap during a Shift sprint can dodge it too.
 If it catches you, the wolf pins you, the pack rushes in to feed and you die within seconds.
-Wolves that kill you by a pin or a bite eat your food, but leave empty jam bottles in the recovery box. After a pin the pack keeps feeding until you respawn.
+Wolves that kill you by a pin or a bite eat your food, but leave empty jam bottles in the recovery box.
+Wolves eat any body they smell, a player's or a worker's, each going to the one nearest it.
+A body feeds them for one in-game hour of eating in all and stays where it lies after that.
+While they eat, wolves notice only a player they can see, and leave the body to hunt them.
+So if a friend kills you while you are pinned, the pack turns on them, and your food stays in the recovery box.
 
 A slain wolf falls over and leaves a carcass that lasts until it is butchered: hold right mouse on it for 4 raw meat.
 

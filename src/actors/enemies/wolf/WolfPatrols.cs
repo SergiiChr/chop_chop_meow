@@ -5,7 +5,7 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>
-/// Wolves at night in <paramref name="world"/>: they come out of the dens from dusk and patrol until one smells a player, howls and goes after them, and before dawn they all go home.
+/// Wolves at night in <paramref name="world"/>: they come out of the dens from dusk and patrol until one smells a player, howls and goes after them, or smells a body and eats it, and before dawn they all go home.
 /// A blast that reaches a den brings it down, and no wolf comes out of it again.
 /// </summary>
 public sealed class WolfPatrols(World world) {
@@ -120,12 +120,16 @@ public sealed class WolfPatrols(World world) {
             switch (wolf.Mode) {
                 case WolfMode.Patrol:
                     Wander(wolf, wolf.Aggressive ? step : step * PatrolPace);
-                    if (!Smell(wolf, data.SmellRadius, wolf.Pos - from)) world.DoorCheck.Smell(wolf);
+                    if (!Smell(wolf, data.SmellRadius, wolf.Pos - from) && !world.DoorCheck.Smell(wolf)) world.WolfMeals.Find(wolf);
                     break;
                 case WolfMode.Called:
                     // A called wolf still noses the air on the way, so it does not run past a player or a cabin with someone inside.
                     if (!world.Travel(wolf, wolf.Call, step, step) || wolf.Pos.DistanceTo(wolf.Call) < 2) Patrol(wolf, wolf.Heading);
-                    if (!Smell(wolf, data.SmellRadius, wolf.Pos - from)) world.DoorCheck.Smell(wolf);
+                    if (!Smell(wolf, data.SmellRadius, wolf.Pos - from) && !world.DoorCheck.Smell(wolf)) world.WolfMeals.Find(wolf);
+                    break;
+                case WolfMode.Eat:
+                    // An eating wolf watches for the living only as far as it sees.
+                    world.WolfMeals.Tick(wolf, step);
                     break;
                 case WolfMode.Home:
                     var door = Home(wolf.Pos).Door;
@@ -134,6 +138,7 @@ public sealed class WolfPatrols(World world) {
                     break;
             }
         }
+        world.WolfMeals.Eat(dt);
     }
     private void LetOut(Den den, float heading) => world.S.Wolves.Add(new Wolf { Pos = den.Door, Health = world.Data.WolfHealth, Heading = heading });
     /// <summary>One of the standing dens whose door no player sees, each as likely as the next, or null when every door is watched.</summary>
@@ -175,6 +180,7 @@ public sealed class WolfPatrols(World world) {
         wolf.Leap = wolf.Snap = wolf.Recover = wolf.Attack = 0;
         wolf.Threaten = wolf.Circle = 0; WolfCounter.Clear(wolf);
         wolf.Feeding = wolf.Pinning = wolf.Tugging = wolf.Growled = wolf.Sprinted = false; wolf.LungeFrom = Vector2.Zero; wolf.Route.Clear();
+        wolf.Meal = 0;
         wolf.LetGoOfArm(); wolf.EndDoorCheck();
     }
     /// <summary>

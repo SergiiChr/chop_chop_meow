@@ -5,6 +5,7 @@ using static Checks;
 using static FriendlyFireSteps;
 using static SetupSteps;
 using static WorldSteps;
+using static WorkerSteps;
 
 /// <summary>Human bodies left by combat stay separate from the living players and their belongings.</summary>
 public static class HumanCorpseChecks {

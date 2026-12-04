@@ -54,6 +54,15 @@ internal sealed class HumanCorpseProp : Prop {
     private float posed = -1;
     internal readonly LocalClock Age = new(.2f);
     internal bool Settled => posed >= 1;
+    internal ActorRig Rig => rig;
+
+    /// <summary>Where the drawn body has its feet, and the way from there to its throat, for wolves eating it.</summary>
+    internal (Vector2 Feet, Vector2 Length) BodyLine() {
+        var frame = rig.Root.GlobalTransform;
+        var feet = frame * ((rig.BootSole(true).Heel + rig.BootSole(false).Heel) * .5f);
+        var throat = rig.Head.GlobalPosition;
+        return (new Vector2(feet.X, feet.Z), new Vector2(throat.X - feet.X, throat.Z - feet.Z));
+    }
 
     internal HumanCorpseProp(Thing thing) {
         var corpse = thing.HumanCorpse;

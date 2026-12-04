@@ -2493,7 +2493,7 @@ public partial class WorldView : Node3D {
             var place = To3(stands, World.WalkingHeight(stands) + rise);
             if (wolf.Pinning) place = AtTheThroat(model, hunted);
             else model.Toward = Vector2.Zero;
-            if (wolf.Feeding && !wolf.Pinning && Fallen(wolf) is var (lying, lyingRig)) place = feeding.Place(wolf, model, lying, lyingRig, dt);
+            if (wolf.Feeding && !wolf.Pinning && Eaten(wolf) is var (body, bodyRig)) place = feeding.Place(wolf, model, body, bodyRig, dt);
             else { model.Fed = 0; model.FeedSide = 0; }
             model.Root.Position = place;
             // Only a wolf in sight has its paws set on the ground; one coming into sight stands where its pose has it.
@@ -2623,9 +2623,21 @@ public partial class WorldView : Node3D {
     /// <summary>How a player is drawn, or null for one not drawn yet.</summary>
     private ActorState? StateOf(int id) => id == World.Me.Id ? player : others.TryGetValue(id, out var other) ? other.State : null;
 
-    /// <summary>The drawn player a wolf hunts once they lie fallen, or null.</summary>
-    private (ActorState State, ActorRig Rig)? Fallen(Wolf wolf) =>
-        StateOf(wolf.Target) is { Action: ActorAction.Mauled or ActorAction.Devoured } state && RigOf(wolf.Target) is ActorRig rig ? (state, rig) : null;
+    /// <summary>A drawn player lying fallen to wolves, or null.</summary>
+    private (ActorState State, ActorRig Rig)? Fallen(int player) =>
+        StateOf(player) is { Action: ActorAction.Mauled or ActorAction.Devoured } state && RigOf(player) is ActorRig rig ? (state, rig) : null;
+
+    /// <summary>
+    /// The drawn body a feeding wolf eats, and the rig that draws it: the player it hunts lying fallen, or the body it
+    /// eats, drawn as the player lying pinned until they respawn and as a body after that. Null while neither is drawn.
+    /// </summary>
+    private ((Vector2 Feet, Vector2 Length) Body, ActorRig Rig)? Eaten(Wolf wolf) {
+        if (Fallen(wolf.Target) is var (hunted, huntedRig)) return (FeedingSpots.BodyLine(hunted), huntedRig);
+        if (World.Find(wolf.Meal)?.HumanCorpse is not HumanCorpse corpse) return null;
+        if (corpse.Kind == HumanCorpseKind.Player && Fallen(corpse.ActorId) is var (lying, lyingRig))
+            return (FeedingSpots.BodyLine(lying), lyingRig);
+        return props.GetValueOrDefault(wolf.Meal) is HumanCorpseProp body && body.Body.Visible ? (body.BodyLine(), body.Rig) : null;
+    }
 
     /// <summary>Tufts of fur knocked loose by a hit, and embers off a burning torch.</summary>
     private void FurAndEmbers(Vector3 at) {
