@@ -198,7 +198,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | WASD or arrow keys | Move in screen directions. Away from hunting wolves, reversing a run brakes, turns and runs back |
 | W / S in a boat | Row forward / backward |
 | A / D in a boat | Turn with the oars, including while stationary |
-| Shift while moving | Sprint 1.6× as fast if you can; food and drink drain 1.7× as fast; no sprint below 15% food or drink |
+| Shift while moving | Sprint 1.6× as fast; food and drink drain 1.7× as fast; not under 15% food or drink |
 | Walk or sprint on a gravel path | Move 1.2× as fast |
 | Right mouse button on a loose resource or a piece of paper | Walk over and pick it up |
 | Hold right mouse button on a resource | Approach and gather while held |
@@ -217,7 +217,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Pick up a plan or backpack item and click a hotbar slot | Assign it to that slot |
 | Layer button below the status bar | Switch between the surface and underground. Underground, click a pipe to see its contents and flow rate |
 | Space with a reinforced furnace or water pump selected | Walk into position if needed and pump once |
-| Space otherwise | Swing or punch along the held movement keys, the last direction you walked, or where you look in first person |
+| Space otherwise | Swing an axe or fist along the held movement keys, the last direction you walked, or where you look in first person |
 | F5 / F9 | Quick save / load to the current slot; until a slot is chosen they open the save or load screen |
 | Escape | Cancel placement, assignment or the walk to a cabin, close a day open in the Diary, close a panel, or open the pause menu with the Goal Log, save, load, options, Controls, new game and quit |
 | `[` / `]` | Glide the overhead camera through a 90° turn in either direction |
@@ -242,7 +242,7 @@ The hotbar starts with an axe, pickaxe, chest, campfire, furnace, anvil, craftin
 Open **Options** from the start or pause menu and switch on **First-person preview**. Each launch starts overhead.
 Move with WASD or the arrow keys relative to where you look. Move the mouse to look around.
 Left and right click act on nearby things under the centre dot.
-Space swings where you look or pumps once if a furnace or water pump is selected, walking into position first if needed.
+Space swings where you look, or walks into position and pumps once if a furnace or water pump is selected.
 Opening a panel or menu frees the pointer so you can click its controls. Close it to look around again.
 The valley is visible out to the horizon. Look down to see your body, and swing to see your arms and weapon move.
 In the caves you look from the player’s eyes as they stand, bend and crawl. A carried light shows the rock overhead.
@@ -1539,8 +1539,7 @@ whoosh but shows no blood or reaction.
 A player killed in a fight respawns as usual. A worker starts at 100 health and dies permanently at zero.
 Players and workers killed in combat leave a body for one in-game day, separate from the recovery box holding their
 belongings. Bodies left to a pack stay where the player fell once the wolves finish feeding.
-Against a wolf, a torch and a fist reach only to biting distance. The flame reaches 1 metre, swung low with you
-bent over. The fist reaches 0.7 metres and a little to your right.
+A torch and a fist reach only a wolf at biting distance: the flame 1 metre, swung low with you bent over, and the fist 0.7 metres and a little to your right.
 A wolf winces, hops sideways and skids if it survives a weapon blow on its first hit. With room, it runs wide and takes a
 second hop behind you, lands on its forepaws and slides its hindquarters round to face you. Only then can it bite again.
 In tight ground it recoils and growls. A struck wolf runs whenever it moves in the open, and later hits still make it reel.

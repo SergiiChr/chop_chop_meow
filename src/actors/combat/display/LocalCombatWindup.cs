@@ -18,6 +18,8 @@ internal sealed class LocalCombatWindup {
     private (ActorAction Action, Vector2 Aim)? confirmation;
 
     public void Request(World world, int order, Command command) {
+        // Keep the pose already shown while its first request is still on the way.
+        if (pending && actor == world.Me.Id && warp == world.Me.Warp) return;
         string? item = string.IsNullOrEmpty(command.Item) ? null : command.Item;
         Grip grip;
         if (command.Verb == Verb.Torch) {

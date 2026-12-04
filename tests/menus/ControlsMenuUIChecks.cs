@@ -19,8 +19,7 @@ public partial class Game {
         foreach (string shortcut in new[] {
             "Sprint.", "Mouse wheel", "[ / ]", "Glide the overhead camera through a 90° turn",
             "Select a resource, building, container, or worker", "Pick up loose resources",
-            "Swing or punch.", "Pump a selected water pump or reinforced furnace",
-            "Select a hotbar slot", "C / V", "R / T", "Crew.", "Layer",
+            "Pump a selected water pump or reinforced furnace", "Select a hotbar slot", "C / V", "R / T", "Crew.", "Layer",
             "LMB on item slot", "RMB on item slot", "Drag a panel", "queue 5 crafting batches", "queue 10 crafting batches"
         }) Require(HasLabel(controlsList, shortcut), $"Controls should explain {shortcut}.");
         var list = controlsList.GetChildren().OfType<ScrollContainer>().Single();

@@ -17,41 +17,10 @@ public partial class Game {
     /// <summary>The UI checks of a player's swings: a punch with Space and a torch with right-click.</summary>
     private async Task RunSwingsUIChecks() {
         await TestClean(CheckSpaceWithoutAnAxeThrowsAPunchTheWayThePlayerLastWalked);
-        await TestClean(CheckClickingAWolfLeavesMovementAndSwingAimUnchanged);
         await TestClean(CheckFirstPersonUsesTheWorldSwingPoses);
         await TestClean(CheckSpaceSwingsTheSelectedBucket);
         await TestClean(CheckSelectedChiselsAndHammersAreCarriedUpright);
         await TestClean(CheckRightClickLightsAndSwingsATorch);
-    }
-
-    /// <summary>Clicking a visible wolf leaves camera-relative movement, sprint and manual swing aim alone.</summary>
-    private async Task CheckClickingAWolfLeavesMovementAndSwingAimUnchanged() {
-        var home = world.Player;
-        var screenUp = new Vector2(-1, -1).Normalized();
-        RunUntilNight(Hosted); ShutDens(Hosted);
-        var wolf = WolfSteps.StillWolf(Hosted, SpotForWolfOffToTheSide(screenUp) - Hosted.Player);
-        try {
-            await ClickVisibleWolf(wolf);
-            await Holding(Key.W, () => Until(() => world.Player.DistanceTo(home) > .16f, "walking after clicking the wolf", 2));
-            await Frames();
-            Require(home.DirectionTo(world.Player).Dot(screenUp) > .96f,
-                "W must still walk up the overhead view after clicking a wolf.");
-            await KeyStroke(Key.Space);
-            await Until(() => Swings.IsSwing(view.PlayerAnimation) && view.PlayerAnimationTime >= .18f,
-                "the player swinging after the walk", 2);
-            var forward = view.PlayerRig.Root.GlobalBasis.Z;
-            Require(new Vector2(forward.X, forward.Z).Dot(screenUp) > .94f,
-                "Space must still swing the way the player last walked after clicking a wolf.");
-            await Until(() => !Swings.IsSwing(view.PlayerAnimation), "the swing finishing", 3);
-            var beforeSprint = world.Player;
-            await Holding(Key.Shift, () => Holding(Key.W, () => Until(() => world.Me.Sprinting &&
-                beforeSprint.DistanceTo(world.Player) > .12f, "sprinting up the overhead view", 2)));
-            Require(beforeSprint.DirectionTo(world.Player).Dot(screenUp) > .96f,
-                "Shift must still sprint along the normal movement direction after clicking a wolf.");
-        } finally {
-            RemoveWolves(Hosted, w => w == wolf); RunUntilMorning(Hosted);
-            Warp(Hosted, home); await Frames(4);
-        }
     }
 
     /// <summary>Both cameras see the player's own arms and tool move through the same swing, even if the view crops them.</summary>

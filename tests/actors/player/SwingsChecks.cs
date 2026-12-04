@@ -23,10 +23,12 @@ public static class SwingsChecks {
         Test(CheckHammerAndChiselSwingsKeepTheirWorkingEndsUp);
         Test(CheckSteppingIntoACabinStopsAnUnlandedSwing, data);
         Test(CheckAnOverheadChopRisesThenFallsWithoutASecondLift);
+        Test(CheckWolfSweepReactionsWaitForTheBladesSide);
         Test(CheckAnAxeLandsWhenItComesDownNotWhenItIsSwung, data);
         Test(CheckASwingHitsOnlyWhereItIsAimedAndAsFarAsTheBladeReaches, data);
         Test(CheckAxeSwingsTakeTurnsAndTheSweepCatchesOnlyAWolfInTheAir, data);
         Test(CheckAnAxeSweepHitsEachBodyInBladeOrder, data);
+        Test(CheckAnAxeSweepMissesAWorkerInsideTheBladePath, data);
         Test(CheckAnAxeSweepDoesNotReachAcrossHeightsOrOutOfCaves, data);
         Test(CheckAWolfStandsTwoBlowsOfASteelAxeAndFallsToTheThirdOrFourth, data);
         Test(CheckAnAxeCanHitANearbyPlayer, data);
@@ -433,6 +435,24 @@ public static class SwingsChecks {
         }
     }
 
+    /// <summary>The moving axe head can hit the farther worker at the same bearing without hitting the nearer one.</summary>
+    private static void CheckAnAxeSweepMissesAWorkerInsideTheBladePath(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = new Vector2(20, 20);
+        Give(world, "steel_axe");
+        var bearing = Vector2.Right.Rotated(Mathf.DegToRad(-70));
+        var inside = AddWorkerOnStrike(world, world.Player + bearing * .60f);
+        var onPath = AddWorkerOnStrike(world, world.Player + bearing * 1.12f);
+
+        world.Attack(Vector2.Left);
+        world.Tick(.65f);
+        world.Attack(Vector2.Right);
+        world.Tick(.65f);
+
+        Require(inside.Health == 100, "A worker inside the sweep must not be hit when the axe head passes farther out.");
+        Require(onPath.Health < 100, "The same sweep must hit the worker standing in the blade's path.");
+    }
+
     /// <summary>Only bodies at swing height and on the same layer are in reach.</summary>
     private static void CheckAnAxeSweepDoesNotReachAcrossHeightsOrOutOfCaves(GameData data) {
         var (world, guest, _) = Hosted(data);
@@ -570,6 +590,24 @@ public static class SwingsChecks {
                 "The axe head must rise above the player and travel over a metre down through the strike.");
         }
         rig.Root.Free();
+    }
+
+    /// <summary>A wolf on the left of a sweep reacts before the centre, and one on the right after it.</summary>
+    private static void CheckWolfSweepReactionsWaitForTheBladesSide() {
+        const ActorAction sweep = ActorAction.SteelAxeSweep;
+        const float duration = .8f, middle = .4f, halfWidth = WolfBodies.WolfHalfWidth;
+        var aim = Vector2.Right;
+        var left = new Vector2(0, -1.2f);
+        var right = new Vector2(.65f, .95f);
+        float leftAt = ActorAnimation.UntilContact(sweep, duration, aim, left, halfWidth);
+        float rightAt = ActorAnimation.UntilContact(sweep, duration, aim, right, halfWidth);
+        Require(leftAt is > .28f and < .37f && rightAt is > .42f and < .49f,
+            $"The left wolf should react before the midpoint and the right one after it. Got {leftAt:F3}, {rightAt:F3}.");
+        Require(ActorAnimation.UntilContact(sweep, duration - middle, aim, left, halfWidth) == 0,
+            "The wolf on the left must not keep waiting after the axe has passed it.");
+        float chopAt = ActorAnimation.UntilContact(ActorAction.SteelAxeSwing, duration, aim, right, halfWidth);
+        Require(Mathf.IsEqualApprox(chopAt, middle),
+            "The overhead chop must still use its usual contact time.");
     }
 
     /// <summary>

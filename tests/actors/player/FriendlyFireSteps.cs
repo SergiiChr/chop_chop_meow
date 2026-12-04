@@ -1,9 +1,14 @@
+using System;
 using System.Collections.Generic;
 using ChopChopMeow;
 using Godot;
 using static SetupSteps;
 
 internal static class FriendlyFireSteps {
+    /// <summary>How far the striking arm has moved away from its ready pose at the shoulder and elbow.</summary>
+    internal static float StrikeArmTravel(Pose ready, Pose shown) =>
+        Math.Abs(shown.RaiseR - ready.RaiseR) + Math.Abs(shown.ElbowR - ready.ElbowR);
+
     /// <summary>Puts a worker on strike so they stand where placed instead of walking to the trading post.</summary>
     internal static Worker AddWorkerOnStrike(World world, Vector2 at) {
         var worker = AddWorker(world, at);

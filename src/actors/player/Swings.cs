@@ -102,10 +102,26 @@ public sealed class Swings(World world) {
     private static bool IsAxeSweep(ActorAction action) => action is ActorAction.AxeSweep or ActorAction.SteelAxeSweep;
 
     /// <summary>The angle of the axe head from the fixed aim, positive to the left.</summary>
-    private static float SweepBearing(ActorAction action, float time) {
+    internal static float SweepBearing(ActorAction action, float time) => SweepBearing(SweepHead(action, time));
+
+    private static float SweepBearing(Vector2 head) =>
+        Mathf.Clamp(Mathf.RadToDeg(MathF.Atan2(head.X, head.Y)), -Sweep.Right, Sweep.Left);
+
+    private static Vector2 SweepHead(ActorAction action, float time) {
         var pose = ActorAnimation.PoseAt(action, time, false);
         var blade = ArmReach.InRightHand(pose, ActorRig.AxeHeadPoint);
-        return Mathf.Clamp(Mathf.RadToDeg(MathF.Atan2(blade.X, blade.Z)), -Sweep.Right, Sweep.Left);
+        return new Vector2(blade.X, blade.Z);
+    }
+
+    /// <summary>The radial band the metal head can reach in this part of the sweep, approximated by a padded chord.</summary>
+    private static SwingShape AtSweepHead(SwingShape slice, Vector2 from, Vector2 to) {
+        // Both metal boxes fit within this radius of AxeHeadPoint; the handle does not count as the blade.
+        const float HeadRadius = .14f;
+        var closest = Geometry2D.GetClosestPointToSegment(Vector2.Zero, from, to);
+        return slice with {
+            Near = Math.Max(slice.Near, closest.Length() - HeadRadius),
+            Far = Math.Min(slice.Far, Math.Max(from.Length(), to.Length()) + HeadRadius)
+        };
     }
 
     /// <summary>The blade passes one part of the fan at a time during its forward stroke.</summary>
@@ -114,13 +130,17 @@ public sealed class Swings(World world) {
         float start = duration * ActorAnimation.AxeSweepWindup, finish = duration * ActorAnimation.AxeSweepThrough;
         if (elapsed >= start) {
             float from = Math.Max(start, swing.Elapsed), to = Math.Min(finish, elapsed);
-            float left = from <= start ? Sweep.Left : SweepBearing(swing.Action, from);
+            var head = SweepHead(swing.Action, from);
+            float left = from <= start ? Sweep.Left : SweepBearing(head);
             // Even a long simulation tick visits the left of the stroke before the right.
             const float step = .5f / World.TicksPerSecond;
             do {
                 float next = Math.Min(from + step, to);
-                float right = next >= finish ? -Sweep.Right : SweepBearing(swing.Action, next);
-                Land(swing, Sweep with { Left = left, Right = -right }, null, next);
+                var nextHead = SweepHead(swing.Action, next);
+                float right = next >= finish ? -Sweep.Right : SweepBearing(nextHead);
+                var slice = Sweep with { Left = left, Right = -right };
+                Land(swing, slice, null, next, AtSweepHead(slice, head, nextHead));
+                head = nextHead;
                 left = right;
                 from = next;
             } while (from < to);
@@ -129,12 +149,13 @@ public sealed class Swings(World world) {
     }
 
     /// <summary>Deals damage to those the swing touches, or uses a net to catch firebugs.</summary>
-    private void Land(Swing swing, SwingShape shape, WeaponSwing? weapon, float elapsed) {
+    private void Land(Swing swing, SwingShape shape, WeaponSwing? weapon, float elapsed, SwingShape? peopleShape = null) {
         // No wolf of the valley is in the caves: the only one to hit there is the den's.
         if (world.Caves.Underground) world.CaveDens.Struck(swing, shape, weapon, elapsed);
         else if (swing.Action == ActorAction.NetSwing) world.Firebugs.Sweep(swing.Aim);
         else LandOnWolves(swing, shape, weapon, elapsed);
-        if (swing.Damage > 0) LandOnPeople(swing, shape, weapon, elapsed);
+        var people = peopleShape ?? shape;
+        if (swing.Damage > 0 && people.Near <= people.Far) LandOnPeople(swing, people, weapon, elapsed);
     }
 
     /// <summary>

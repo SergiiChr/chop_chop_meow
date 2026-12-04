@@ -84,10 +84,13 @@ public partial class Game {
 
         var impacts = new List<CombatImpact>();
         ulong pressed = 0, sawStart = 0;
+        int requested = 0;
+        void Requested(int _, Command command) { if (command.Verb == Verb.Attack) requested++; }
         void SawSwing(int id, ActorAction action, Vector2 _) {
             if (id == world.Me.Id && Swings.IsSwing(action)) sawStart = Time.GetTicksUsec();
         }
         net.Acted += SawSwing;
+        net.WindupRequested += Requested;
         net.CombatImpacted += impacts.Add;
         try {
             await Until(() => !Swings.IsSwing(view.PlayerAnimation), "the guest finishing the preceding swing", 3);
@@ -100,6 +103,14 @@ public partial class Game {
                     "Space must visibly start the guest's wind-up without waiting for the server or predicting a hit.");
                 sawWindup = Time.GetTicksUsec();
             });
+            // Give the first wind-up time to rise before pressing again on the lagged line.
+            await Seconds(.045);
+            float raised = StrikeArmTravel(ready, view.PlayerRig.ShownPose);
+            await Holding(Key.Space, () => Until(() => requested == 2, "sending the second attack input", 2));
+            await Frames(1);
+            float afterRepeat = StrikeArmTravel(ready, view.PlayerRig.ShownPose);
+            Require(sawStart != 0 || afterRepeat >= raised - 1,
+                $"A second press must not rewind an unanswered wind-up. Arm motion went from {raised:0.0}° to {afterRepeat:0.0}°.");
             await Until(() => world.PlayerById(host)!.Health < health && world.Workers.Any(w => w.Id == worker && w.Health < 100),
                 "the guest seeing damage to both the other player and the worker", 6);
             await Until(() => impacts.Exists(hit => hit.Kind == CombatantKind.Player && hit.Id == host) &&
@@ -110,6 +121,7 @@ public partial class Game {
             GD.Print($"Combat input to wind-up: {(sawWindup - pressed) / 1000.0:0} ms. Server-confirmed swing: {(sawStart - pressed) / 1000.0:0} ms.");
         } finally {
             net.Acted -= SawSwing;
+            net.WindupRequested -= Requested;
             net.CombatImpacted -= impacts.Add;
         }
         Signal("friendly-fire-seen");
@@ -153,8 +165,6 @@ public partial class Game {
         }
     }
 
-    private bool Anticipating(Pose ready) {
-        Pose now = view.PlayerRig.ShownPose;
-        return !Swings.IsSwing(view.PlayerAnimation) && (Math.Abs(now.RaiseR - ready.RaiseR) + Math.Abs(now.ElbowR - ready.ElbowR) > 2);
-    }
+    private bool Anticipating(Pose ready) =>
+        !Swings.IsSwing(view.PlayerAnimation) && StrikeArmTravel(ready, view.PlayerRig.ShownPose) > 2;
 }

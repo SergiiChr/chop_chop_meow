@@ -311,7 +311,7 @@ UI and input:
 | `src/menus/StartMenu.cs` | The main menu and its save, load, options, join and Controls screens |
 | `src/menus/ControlsList.cs` | Key caps and actions on the shared Controls screen |
 | `src/Saves.cs`, `src/Settings.cs`, `src/Launch.cs` | The save slots with quick save and load, the settings file and the command line |
-| `src/actors/player/PlayerControl.cs` | The player's world controls: walking, gathering, placement, selecting and using Space. `ClickMode` tells what the next click does |
+| `src/actors/player/PlayerControl.cs` | The player in the world: walking, gathering, lifting crates, placing buildings, the remove selector, clicking things and using Space, and `ClickMode`, what the next click does |
 | `src/actors/player/InteractionApproach.cs` | The player's cancellable walk to a selected thing before using it once |
 | `src/actors/player/WalkKeys.cs` | The movement keys and Shift held by code that plays the player: the performance run and the firebug chase |
 | `src/ui/Hotbar.cs` | The tool belt: illustrated menu badges and nine saved item/plan references, assignment and use |
@@ -1121,6 +1121,7 @@ A swing's ground reach and height are given by its `SwingShape`:
 
 Those shapes cover where the player's model carries the axe head (`ActorRig.AxeHead`), flame and fist through each
 stroke. The sideways sweep keeps the same reach and height bounds as its active part travels across the arc.
+When the sweep passes a person, the metal head must also reach them. A person closer than the blade goes is not hit.
 For the other weapons, `WeaponSwing` moves the grip and turns the tool through a path shared by drawing and hit detection.
 In a bent passage both follow the lower grip and forward shaft of the same swing.
 The tool's working end traces a short sweep across the wolf's body between ticks, excluding the handle and the wind-up.

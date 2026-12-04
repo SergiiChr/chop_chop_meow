@@ -181,6 +181,28 @@ public static class ActorAnimation {
     public static float UntilContact(ActorAction action, float remaining) =>
         Math.Max(0, (WeaponSwing.Of(action)?.ActiveFrom ?? Contact(action)) - (Duration(action) - remaining));
 
+    /// <summary>
+    /// Seconds until the swing reaches the near side of a target at <paramref name="offset"/> from the swinger.
+    /// The sideways sweep reaches different bearings at different times. Other swings keep their usual contact time.
+    /// </summary>
+    internal static float UntilContact(ActorAction action, float remaining,
+        Vector2 aim, Vector2 offset, float targetRadius) {
+        if (action is not (ActorAction.AxeSweep or ActorAction.SteelAxeSweep)) return UntilContact(action, remaining);
+        float duration = Duration(action), elapsed = duration - remaining;
+        float early = duration * AxeSweepWindup, late = duration * AxeSweepThrough;
+        if (elapsed >= late) return 0;
+        float distance = offset.Length();
+        if (distance <= targetRadius) return Math.Max(0, early - elapsed);
+        float bearing = Mathf.RadToDeg(MathF.Atan2(offset.Dot(BodySide.Out(aim, BodySide.Left)), offset.Dot(aim))
+            + MathF.Asin(targetRadius / distance));
+        // The rendered blade moves left to right through the stroke, so narrow down when it passes this bearing.
+        while (late - early > .001f) {
+            float middle = (early + late) * .5f;
+            if (Swings.SweepBearing(action, middle) > bearing) early = middle; else late = middle;
+        }
+        return Math.Max(0, late - elapsed);
+    }
+
     /// <summary>Position within the current loop, from 0 inclusive to 1 exclusive.</summary>
     public static float Phase(ActorAction action, float elapsed) {
         if (!float.IsFinite(elapsed)) return 0;
