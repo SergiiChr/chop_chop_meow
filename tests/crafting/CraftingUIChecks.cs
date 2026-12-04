@@ -19,6 +19,7 @@ public partial class Game {
         await TestClean(CheckIdlePlayerBesideACookingTableGrindsWithItsMortar);
         await TestClean(CheckIdlePlayerBesideABenchKnocksWithItsHammer);
         await TestClean(CheckStrikerBesideAStationLeavesThePlayerHammering);
+        await TestClean(CheckPlayerCanCancelOnlyTheCurrentStationBatch);
         await TestClean(CheckAnvilWithoutAHammerLeavesThePlayerIdle);
         await TestClean(CheckIdlePlayerAtAnAnvilSwingsItsSlottedSteelHammerOffTheStand);
         await TestClean(CheckSmithSwingsTheAnvilsSlottedHammerOffTheStand);
@@ -29,6 +30,8 @@ public partial class Game {
         await TestClean(CheckOutputSlotTakesBackOnlyWhatTheRecipeMakes);
         await TestClean(CheckRecipeBoardsMarkAndQueueWithModifiers);
         await TestClean(CheckStationShakesWhileBusyThenTurnsToAnotherRecipe);
+        await TestClean(CheckHoldingTheXDoesNotCancelTheNextBatch);
+        await TestClean(CheckTheXHidesOnceTheBatchIsMade);
         await TestClean(CheckStationSlotsShakeWhenTheBackpackHasNoRoomForThem);
         await TestClean(CheckUnmarkedStationStaysOnItsRecipe);
         await TestClean(CheckRefusedDoubleClickKeepsTheWorkerMark);
@@ -114,16 +117,43 @@ public partial class Game {
         if (wood > 0) Give(Hosted, "wood_hammer", wood);
     }
 
-    /// <summary>A smith who walks out mid-batch is no longer working the station, so the player standing there takes over the hammering.</summary>
+    /// <summary>The player beside the anvil takes over a hard-hat batch when the smith goes on strike.</summary>
     private async Task CheckStrikerBesideAStationLeavesThePlayerHammering() {
-        var anvil = Hosted.Add(ThingKind.Anvil, world.Player + new Vector2(1.4f, 0)); SlotPlainestTools(Hosted, anvil);
-        Give(Hosted, "steel_bar", 4); Hosted.QueueBatch(anvil, "steel_parts", 4);
+        var anvil = Hosted.Add(ThingKind.Anvil, Hosted.Player + new Vector2(1.4f, 0)); SlotPlainestTools(Hosted, anvil);
+        Hosted.SetRecipe(anvil, "steel_parts");
+        Give(Hosted, "steel_bar", 1); Hosted.LoadInput(anvil, "steel_bar", 1);
         var smith = AddWorker(Hosted, anvil.Pos + new Vector2(0, 1.2f)); Hosted.Assign(smith, anvil);
-        await Until(() => anvil.Processing && smith.WorkState == WorkerWorkState.Hammering, "the smith hammering a batch at the anvil", 3);
+        await Until(() => anvil.Processing && smith.WorkState == WorkerWorkState.Hammering,
+            "the smith hammering a hard-hat batch at the anvil", 3);
+        Require(view.PlayerAnimation != ActorAction.Hammer, "Only the smith should be shown hammering while at work.");
         smith.WageDebt = 1;
-        await Until(() => view.PlayerAnimation == ActorAction.Hammer, "the player hammering beside a worker on strike", 2);
+        await Until(() => anvil.Processing && view.PlayerAnimation == ActorAction.Hammer,
+            "the player taking over the smith's hard-hat batch", 2);
         smith.WageDebt = 0; Hosted.Fire(smith);
         RemoveThings(Hosted, t => t == anvil);
+    }
+
+    /// <summary>The X discards a paused batch at the anvil without spending the next batch's steel or taking the worker mark off.</summary>
+    private async Task CheckPlayerCanCancelOnlyTheCurrentStationBatch() {
+        // Within reach of the slots, but too far to start hammering the waiting batch once the current one is gone.
+        var anvil = Hosted.Add(ThingKind.Anvil, Hosted.Player + new Vector2(2, 0)); SlotPlainestTools(Hosted, anvil);
+        await ClickOn(anvil);
+        Require(Named("cancel_batch")?.IsVisibleInTree() != true, "An idle station must show no X over its progress bar.");
+        int carried = Hosted.Backpack["steel_bar"];
+        Give(Hosted, "steel_bar", 2); Hosted.LoadInput(anvil, "steel_bar", 1);
+        var smith = AddWorker(Hosted, anvil.Pos + new Vector2(0, 1.2f)); Hosted.Assign(smith, anvil);
+        await Until(() => anvil.Processing, "the smith starting a hard-hat batch of steel parts", 3);
+        Hosted.Fire(smith); Hosted.QueueBatch(anvil, "steel_parts");
+        await Until(() => Named("cancel_batch")?.IsVisibleInTree() == true, "an X over the current batch", 2);
+        var cancel = Named("cancel_batch")!;
+        Require(cancel.GetGlobalRect().End.Y <= OnPage("progress")!.GetGlobalRect().Position.Y, "The X must sit above the progress bar.");
+        await Click(cancel);
+        await Until(() => !anvil.Processing && Named("cancel_batch")?.IsVisibleInTree() != true, "the current batch and its X going away", 2);
+        Require(anvil.Batches == 1 && anvil.Keep == "steel_parts" && anvil.Inventory["steel_bar"] == 1,
+            "The waiting batch, its steel bar and the worker mark must stay.");
+        Require(anvil.Inventory["steel_parts"] == 0 && world.Backpack["steel_bar"] == carried,
+            "The cancelled batch must make no product and give back no steel bar.");
+        RemoveThings(Hosted, t => t == anvil); await CloseWithEsc();
     }
 
     /// <summary>An anvil whose hammer is taken off mid-batch waits for one, so the player beside it with none stops hammering.</summary>
@@ -323,6 +353,54 @@ public partial class Game {
         await Until(() => furnace.Recipe == "charcoal" && world.Backpack["tin_bar"] == 1 && furnace.Inventory["wood"] == 2 && Named("input_wood") != null,
             "a double-click on charcoal taking the bar into the backpack and turning the furnace to charcoal, loaded with its wood", 2);
         RemoveThings(Hosted, t => t == furnace); Drop(Hosted, "tin_bar", 1); await CloseWithEsc();
+    }
+
+    /// <summary>The X goes away once the batch is made and only waits for room in a full output slot.</summary>
+    private async Task CheckTheXHidesOnceTheBatchIsMade() {
+        var furnace = Hosted.Add(ThingKind.Furnace, ClearSpotNearby());
+        Give(Hosted, "tin_ore", 2); Give(Hosted, "coal", 1); Hosted.QueueBatch(furnace, "tin_bar");
+        await ClickOn(furnace);
+        await Until(() => Named("cancel_batch")?.IsVisibleInTree() == true, "an X over the tin batch", 2);
+        furnace.Inventory.Add("tin_bar", furnace.Inventory.SlotRoom("tin_bar"));
+        furnace.Progress = Hosted.Data.Recipes["tin_bar"].Seconds;
+        await Until(() => Named("cancel_batch")?.IsVisibleInTree() != true, "the X going away over a made batch", 2);
+        Require(furnace.Processing, "The made batch must still wait for room in the output slot.");
+        RemoveThings(Hosted, t => t == furnace); await CloseWithEsc();
+    }
+
+    /// <summary>Releasing an X held across batches cannot cancel the next batch of the same recipe.</summary>
+    private async Task CheckHoldingTheXDoesNotCancelTheNextBatch() {
+        var furnace = Hosted.Add(ThingKind.Furnace, ClearSpotNearby());
+        Give(Hosted, "tin_ore", 4); Give(Hosted, "coal", 2); Hosted.QueueBatch(furnace, "tin_bar", 2);
+        await ClickOn(furnace);
+        float seconds = Hosted.Data.Recipes["tin_bar"].Seconds;
+        await Until(() => furnace.Processing, "the first tin batch starting", 2);
+        furnace.Progress = seconds / 2;
+        await Until(() => Named("cancel_batch")?.IsVisibleInTree() == true
+            && OnPage("progress") is ProgressBar { Value: > .45 }, "the X over the first batch partway through smelting", 2);
+        var cancel = Named("cancel_batch")!;
+        int first = Shown(furnace).BatchNumber;
+        bool clicked = false;
+        cancel.Pressed += () => clicked = true;
+        var point = await At(cancel);
+        await HoldOver(point, point);
+        Require(!clicked && furnace.Processing && furnace.BatchNumber == first,
+            "The press must start on the first batch and stay down without clicking.");
+        // Advance twice before yielding a frame, so the panel never sees the idle furnace between batches.
+        furnace.Progress = seconds;
+        Hosted.Tick(.01f); Hosted.Tick(.25f);
+        int second = furnace.BatchNumber;
+        Require(second == first + 1 && furnace.Processing && furnace.Inventory["tin_bar"] == 1,
+            "The second batch must start after the first produces its tin bar, while the X is held.");
+        await Until(() => Shown(furnace).BatchNumber == second && OnPage("progress") is ProgressBar { Value: > 0 and < .45 },
+            "the progress bar resetting to the second batch before releasing the X", 2);
+        Require(Named("cancel_batch") == cancel && cancel.IsVisibleInTree(),
+            "The same X must stay on screen across both batches.");
+        await LetGo(point);
+        Require(clicked, "The release must click the X.");
+        Require(furnace.Processing && furnace.BatchNumber == second,
+            "Releasing the X held from the first batch must not cancel the second batch.");
+        RemoveThings(Hosted, t => t == furnace); await CloseWithEsc();
     }
 
     /// <summary>

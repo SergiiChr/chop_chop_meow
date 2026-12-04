@@ -50,8 +50,10 @@ public sealed class Thing {
     [JsonIgnore] public string Asked { get => asked ?? ""; set => asked = value == "" ? null : value; }
     /// <summary>How many batches of <see cref="Asked"/> still wait; a batch leaves the count as it starts.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Batches { get; set; }
-    /// <summary>Who the batch in progress was started for: a batch a player queued is worked by players as well as the crew, one made for the mark only by a worker.</summary>
+    /// <summary>Whether a batch is in progress and whether it took an order off the waiting queue.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public BatchFor Batch { get; set; }
+    /// <summary>The number of the last batch begun here, so a late cancellation cannot discard the next batch.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int BatchNumber { get; set; }
     private string? making, keep, asked;
     // Saves and updates carry these only when set, so a tree or a rock carries none of them.
     [JsonInclude, JsonPropertyName("Recipe"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] internal string? SavedMaking { get => making; set => Making = value ?? ""; }
@@ -60,7 +62,7 @@ public sealed class Thing {
     public float Progress { get; set; }
     /// <summary>Whether a batch is in progress; setting it starts one for the mark unless one is already going, as a packing station packs.</summary>
     [JsonIgnore] public bool Processing { get => Batch != BatchFor.None; set => Batch = !value ? BatchFor.None : Batch == BatchFor.None ? BatchFor.Mark : Batch; }
-    /// <summary>Units of work finished here since the world loaded: batches made, pieces mined, harvests and building stages; a worker reads their job list again after each.</summary>
+    /// <summary>Rounds of work ended here since the world loaded; a worker reads their job list again after each.</summary>
     [JsonIgnore] public int Rounds { get; set; }
     public float Heat { get; set; }
     /// <summary>The actor holding the glass blowing pipe, a player by positive id or a worker by negative id.</summary>
@@ -1059,8 +1061,7 @@ public sealed partial class World {
     /// <summary>Whether the station's current recipe only advances while someone works at it; at the cooking table, a recipe marked <see cref="RecipeDef.Worked"/>.</summary>
     public bool Worked(Thing t) => Worked(t.Kind) && (t.Kind != ThingKind.Cooktable || Data.Recipes.TryGetValue(t.Recipe, out var r) && r.Worked);
     /// <summary>
-    /// Whether a station someone has to work moves now: a paid worker hammering at it, or a player when players work what it is doing (<see cref="PlayersWork"/>).
-    /// Standing near is not working it.
+    /// Whether a paid worker is hammering here, or a player is standing still within reach of a batch they can work.
     /// </summary>
     public bool Hammered(Thing t) {
         if (CrewHammers(t)) return true;
@@ -1069,10 +1070,10 @@ public sealed partial class World {
         return false;
     }
     /// <summary>
-    /// Whether players work what a station is doing now: a packing station always, any other a batch a player queued,
-    /// in progress or the next to start while batches wait.
+    /// Whether players can work here: packing, a batch already in progress, or the next one waiting in the queue.
+    /// An unqueued hard-hat batch needs a worker to start it.
     /// </summary>
-    public static bool PlayersWork(Thing t) => t.Kind == ThingKind.Packer || (t.Processing ? t.Batch == BatchFor.Queue : t.Batches > 0);
+    public static bool PlayersWork(Thing t) => t.Kind == ThingKind.Packer || t.Processing || t.Batches > 0;
     /// <summary>Whether a paid worker is hammering at a station right now.</summary>
     public bool CrewHammers(Thing anvil) {
         foreach (var w in S.Workers) if (w.Assignment == anvil.Id && w.WageDebt <= 0 && w.WorkState == WorkerWorkState.Hammering && HasDuty(w, anvil.Id, JobKind.Craft)) return true;
@@ -1167,6 +1168,20 @@ public sealed partial class World {
         if (count <= 0 || t.Asked != recipe || Busy() || Forwarded(Verb.Unqueue, t.Id, item: recipe, count: count)) return;
         Ask(t, recipe, t.Batches - count);
     }
+    /// <summary>Whether a station's batch is still being made, so the X can discard it; a made batch waiting for output room is not.</summary>
+    public bool Cancellable(Thing t) => t.Processing && Data.Recipes.TryGetValue(t.Making, out var r) && r.Station == t.Kind && t.Progress < r.Seconds;
+    /// <summary>
+    /// Discards the batch with the given number while it is still being made, without returning its ingredients or fuel.
+    /// Inputs waiting in the slots and products already made stay.
+    /// </summary>
+    public void CancelBatch(Thing t, int batchNumber) {
+        if (t.BatchNumber != batchNumber || !Cancellable(t)) return;
+        if (!Reaches(t)) { Say("Walk closer to cancel this batch."); return; }
+        if (Busy() || Forwarded(Verb.CancelBatch, t.Id, count: batchNumber)) return;
+        EndStationBatch(t);
+        t.Burn = 0;
+        if (t.Kind == ThingKind.Reinforced) GlassBlowing.ClearBatch(t);
+    }
     /// <summary>Sets the recipe asked of a station and how many batches of it wait, between none and <see cref="MaxQueued"/>.</summary>
     private static void Ask(Thing t, string recipe, int batches) { t.Asked = recipe; t.Batches = Math.Clamp(batches, 0, MaxQueued); }
     /// <summary>Adds to or takes from the entry for a recipe in a hand's queue, between none and <see cref="MaxQueued"/>, and returns how many it moved.</summary>
@@ -1210,7 +1225,8 @@ public sealed partial class World {
     public string? TooHardBlock(Thing? station, RecipeDef r) =>
         r.TooHard != "" && !HasToolFor(station, r) && (station != null && BenchTool(station, r.Tool, r.Tier) != null || BestTool(r.Tool, null, r.Tier) != null) ? r.TooHard : null;
     /// <summary>
-    /// The tool a station's recipe is worked with: the fastest of the one slotted and, for a batch a player queued, those carried by players working at the station.
+    /// The fastest tool for the recipe among the one slotted and those carried by players working at the station.
+    /// A carried tool counts for a batch already under way or one the player can start from the queue.
     /// A worker brings none, so a station worked only by its crew works with the slotted tool and waits when there is none.
     /// </summary>
     private string? StationTool(Thing t, RecipeDef r) {
@@ -2903,7 +2919,7 @@ public sealed partial class World {
         if (GlassBlowing.IsRecipe(t)) { glassBlowing.Tick(t, recipe, dt, wasBurning); return; }
         bool hot = t.Kind != ThingKind.Reinforced || t.Heat >= SteelHeat;
         bool atAnvil = !Worked(t) || Hammered(t);
-        // A recipe at a station with tool slots needs its tool slotted or carried by a player working a queued batch there, and the tool's speed sets the pace.
+        // A recipe at a station with tool slots needs its tool slotted or carried by a player working there.
         string? tool = atAnvil ? StationTool(t, recipe) : null;
         if (t.Tools != null && recipe.Tool != "" && tool == null) atAnvil = false;
         float rate = WorkRate(t.Kind, tool);
@@ -2922,6 +2938,7 @@ public sealed partial class World {
     /// <summary>Spends one station batch's ingredients and fuel and starts it for the queue while batches wait.</summary>
     internal void StartStationBatch(Thing t, RecipeDef recipe, bool wasBurning) {
         t.Inventory.Spend(BatchCost(t)); t.Making = t.Recipe; t.Batch = t.Batches > 0 ? BatchFor.Queue : BatchFor.Mark; t.Progress = 0;
+        t.BatchNumber++;
         if (t.Batches > 0) t.Batches--;
         if (FuelOf(t) is string fuel) t.Burner!.Remove(fuel, 1);
         if (recipe.Burns && !wasBurning) Play("start_fire", t.Pos);
@@ -2931,13 +2948,16 @@ public sealed partial class World {
         if (!recipe.OutputFits(t.Inventory)) return;
         if (recipe.Output == Lanterns.Item) for (int i = 0; i < recipe.Amount; i++) t.Inventory.Add(Lanterns.NewEmpty());
         else t.Inventory.Add(recipe.Output, recipe.Amount);
-        t.Processing = false; t.Making = ""; t.Progress = 0; t.Rounds++; stillBurning.Add(t.Id);
+        EndStationBatch(t); stillBurning.Add(t.Id);
         S.Milestones.Add(recipe.Output);
         if (recipe.Byproduct is { } extra) {
             t.Inventory.Add(extra.Item, extra.Count);
             S.Milestones.Add(extra.Item);
         }
     }
+    /// <summary>Clears the active batch and lets a worker at the station read their job list again.</summary>
+    internal static void EndStationBatch(Thing t) { t.Processing = false; t.Making = ""; t.Progress = 0; t.Rounds++; }
+
     private List<Thing> Ticking(ThingKind kind) {
         ticking.Clear();
         foreach (var t in S.Things.Of(kind)) ticking.Add(t);
