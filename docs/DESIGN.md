@@ -161,7 +161,7 @@ Simulation and data:
 | `src/buildings/stations/StationHaul.cs`, `src/farms/FarmHaul.cs`, `src/mines/MineHaul.cs`, `src/packing/PackerHaul.cs`, `src/storage/StoreHaul.cs` | What a crafting station, a farm plot, a mine site, a packing station, and a chest or placed crate offer a hauler |
 | `src/jobs/gathering/Gathering.cs`, `src/world/environments/water/WaterGathering.cs` | The Gather job at resource spots, and the lake's version of it, which fills bottles |
 | `src/buildings/stations/model/ToolSlotRule.cs` | What one of a station's tool slots takes: a kind of tool at a tier or better |
-| `src/buildings/stations/model/BatchFor.cs` | `BatchFor`, who a station's batch in progress was started for: none in progress, the mark or a player's queue |
+| `src/buildings/stations/model/BatchFor.cs` | `BatchFor`, whether a station has a batch in progress and whether it came from the mark or the waiting queue |
 | `src/buildings/stations/display/SlottedTool.cs` | A tool lying in a station's slot, at the bench and the anvil, showing the grade slotted |
 | `src/jobs/crafting/Crafting.cs`, `src/packing/PackCraft.cs` | The Craft job at a station, and the packing station's version of it, which packs crates |
 | `src/world/environments/terrain/Terrain.cs` | The fixed valley map, with the beds under the lake and the sea |
@@ -389,7 +389,7 @@ Checks and review tools:
 | `src/NetChecks.cs` | The host and guest network session (`NET-HOST PASS`, `NET-GUEST PASS`): joining, leaving and reconnecting, with each feature's `NetScene` played in between (`Game.NetScenes`) |
 | `src/ServerChecks.cs` | One window playing on the real server process (`SERVER-TEST PASS`) |
 | `src/InputSteps.cs`, `src/PanelSteps.cs`, `src/SessionSteps.cs` | Steps several features' UI and network checks share, and `Game.TestClean`, which fails a UI check that leaves a mess |
-| `src/RecipeSteps.cs` | Steps that open a fresh station for a recipe, give and load its items and fuel, and expect a batch to start or be refused |
+| `tests/crafting/RecipeReadyUISteps.cs` | Steps that open a fresh station for a recipe, give and load its items and fuel, and expect a batch to start or be refused |
 | `src/showcase/Showcase.cs` | The review scenes behind `--showcase` |
 | `src/showcase/CaveSurvey.cs`, `src/showcase/CaveWalk.cs`, `src/showcase/CaveTour.cs` | Cave review fixtures: `--cave-survey` stands the player along every passage and measures how lit the floor is, `--cave-walk` walks them on along their passage for a recording, `--cave-tour` walks every passage both ways with the keys and keeps a picture of each stop |
 | `src/playtest/ReviewDrive.cs` | Plays the window from a command file behind `--drive`, for the `playtest` skill |
@@ -1443,8 +1443,11 @@ They run at base speed times the tool's speed while the player carries it, and o
 The queue is written by `QueueJson`, since the generic list writer allocates on every world update.
 
 The bench runs at `BenchSpeed` times the speed of the tool in its own chisel or hammer slot (`Thing.Tools`), and like the anvil only while someone works it.
-At a station someone has to work, a batch a player queued moves while a player or a paid worker works it; a batch for the mark moves only with a worker (`World.Hammered`).
-`Thing.Batch` says who the batch in progress was started for (`BatchFor`), and `World.PlayersWork` says whether players work it: only a queued one takes a carried tool or shows the player hammering.
+At a station someone has to work, a player can start a queued batch, and a paid worker can start one from the queue or the mark.
+Once underway, either can work the batch (`World.Hammered`).
+`World.PlayersWork` allows a carried tool while a player works an active batch or starts one from the queue.
+`Thing.Batch` records whether there is a batch and where it came from (`BatchFor`).
+A melted glass batch is re-queued only if it took a queued order.
 The packing station has no queue: whoever works it packs.
 
 A station counts batches of one recipe at a time: `Thing.Asked` is the recipe a player queued last and `Thing.Batches` how many of it still wait; a batch leaves the count as it starts.

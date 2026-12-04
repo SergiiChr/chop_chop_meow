@@ -115,14 +115,18 @@ public partial class Game {
         if (wood > 0) Give(Hosted, "wood_hammer", wood);
     }
 
-    /// <summary>A smith who walks out mid-batch is no longer working the station, so the player standing there takes over the hammering.</summary>
+    /// <summary>The player beside the anvil takes over a hard-hat batch when the smith goes on strike.</summary>
     private async Task CheckStrikerBesideAStationLeavesThePlayerHammering() {
-        var anvil = Hosted.Add(ThingKind.Anvil, world.Player + new Vector2(1.4f, 0)); SlotPlainestTools(Hosted, anvil);
-        Give(Hosted, "steel_bar", 4); Hosted.QueueBatch(anvil, "steel_parts", 4);
+        var anvil = Hosted.Add(ThingKind.Anvil, Hosted.Player + new Vector2(1.4f, 0)); SlotPlainestTools(Hosted, anvil);
+        Hosted.SetRecipe(anvil, "steel_parts");
+        Give(Hosted, "steel_bar", 1); Hosted.LoadInput(anvil, "steel_bar", 1);
         var smith = AddWorker(Hosted, anvil.Pos + new Vector2(0, 1.2f)); Hosted.Assign(smith, anvil);
-        await Until(() => anvil.Processing && smith.WorkState == WorkerWorkState.Hammering, "the smith hammering a batch at the anvil", 3);
+        await Until(() => anvil.Processing && smith.WorkState == WorkerWorkState.Hammering,
+            "the smith hammering a hard-hat batch at the anvil", 3);
+        Require(view.PlayerAnimation != ActorAction.Hammer, "Only the smith should be shown hammering while at work.");
         smith.WageDebt = 1;
-        await Until(() => view.PlayerAnimation == ActorAction.Hammer, "the player hammering beside a worker on strike", 2);
+        await Until(() => anvil.Processing && view.PlayerAnimation == ActorAction.Hammer,
+            "the player taking over the smith's hard-hat batch", 2);
         smith.WageDebt = 0; Hosted.Fire(smith);
         RemoveThings(Hosted, t => t == anvil);
     }

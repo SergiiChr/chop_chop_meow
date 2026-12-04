@@ -31,7 +31,8 @@ public static class CraftingChecks {
         Test(CheckFurnacesBurnOneFuelAndWaitForSteelHeat, data);
         Test(CheckPlayerWorksAStationOnlyWithinAMetreOfItsEdge, data);
         Test(CheckAnvilNeedsHammering, data);
-        Test(CheckPlayerWorksOnlyTheBatchesTheyQueued, data);
+        Test(CheckPlayerStartsOnlyQueuedBatches, data);
+        Test(CheckPlayerFinishesTheWorkersAnvilBatchWithACarriedHammer, data);
         Test(CheckCancelDiscardsAWorkerBatchButKeepsTheQueueAndMark, data);
         Test(CheckCancelSpendsFuelAndCannotDiscardTheNextBatch, data);
         Test(CheckAnvilHammersOnlyWithASteelHammer, data);
@@ -459,10 +460,8 @@ public static class CraftingChecks {
         Require(chest.Inventory["steel_parts"] >= 1, "a worker hammering at the anvil should finish the batches and store the parts");
     }
 
-    /// <summary>
-    /// A player standing at an anvil hammers the batch they queued but not the one after it, which is made for the hard hat; a smith hammers that one.
-    /// </summary>
-    private static void CheckPlayerWorksOnlyTheBatchesTheyQueued(GameData data) {
+    /// <summary>A player starts the batch they queued and leaves the next one, which only has the hard hat, to a smith.</summary>
+    private static void CheckPlayerStartsOnlyQueuedBatches(GameData data) {
         var world = EmptyWorld(data);
         var anvil = world.Add(ThingKind.Anvil, new Vector2(10, 10));
         SlotPlainestTools(world, anvil);
@@ -478,6 +477,18 @@ public static class CraftingChecks {
         Require(anvil.Inventory["steel_parts"] == 2, $"a smith should hammer the hard-hat batch: status={smith.Status}, state={smith.WorkState}");
     }
 
+    /// <summary>A player with a hammer can finish a batch a smith left under way, without starting the next one.</summary>
+    private static void CheckPlayerFinishesTheWorkersAnvilBatchWithACarriedHammer(GameData data) {
+        var world = EmptyWorld(data);
+        var anvil = CraftingSteps.PausedMarkedAnvilBatch(world, new Vector2(10, 10));
+        world.Player = anvil.Pos + new Vector2(1.2f, 0);
+        Give(world, "steel_hammer", 1);
+        SafeTick(world, data.Recipes["steel_parts"].Seconds * 2);
+        Require(anvil.Inventory["steel_parts"] == 1, "the player should finish the smith's batch with the hammer in their backpack");
+        Require(!anvil.Processing && anvil.Inventory["steel_bar"] == 1 && anvil.Keep == "steel_parts",
+            "standing there after the batch finishes should leave the marked recipe and its next bar alone");
+    }
+
     /// <summary>A player can discard a worker's paused batch without returning its spent bar or cancelling future work.</summary>
     private static void CheckCancelDiscardsAWorkerBatchButKeepsTheQueueAndMark(GameData data) {
         var world = EmptyWorld(data);
@@ -487,7 +498,7 @@ public static class CraftingChecks {
         world.QueueBatch(anvil, "steel_parts");
         float progress = anvil.Progress;
         SafeTick(world, 1);
-        Require(anvil.Progress == progress, "standing at the anvil with another batch queued should not resume the worker's batch");
+        Require(anvil.Progress == progress, "with no hammer the player should leave the smith's batch paused");
 
         world.CancelBatch(anvil, anvil.BatchNumber);
         Require(!anvil.Processing && anvil.Progress == 0, "cancelling should clear the batch and its progress");

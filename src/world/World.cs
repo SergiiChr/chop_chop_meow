@@ -50,7 +50,7 @@ public sealed class Thing {
     [JsonIgnore] public string Asked { get => asked ?? ""; set => asked = value == "" ? null : value; }
     /// <summary>How many batches of <see cref="Asked"/> still wait; a batch leaves the count as it starts.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Batches { get; set; }
-    /// <summary>Who the batch in progress was started for: a batch a player queued is worked by players as well as the crew, one made for the mark only by a worker.</summary>
+    /// <summary>Whether a batch is in progress and whether it took an order off the waiting queue.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public BatchFor Batch { get; set; }
     /// <summary>The number of the last batch begun here, so a late cancellation cannot discard the next batch.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int BatchNumber { get; set; }
@@ -1060,8 +1060,7 @@ public sealed partial class World {
     /// <summary>Whether the station's current recipe only advances while someone works at it; at the cooking table, a recipe marked <see cref="RecipeDef.Worked"/>.</summary>
     public bool Worked(Thing t) => Worked(t.Kind) && (t.Kind != ThingKind.Cooktable || Data.Recipes.TryGetValue(t.Recipe, out var r) && r.Worked);
     /// <summary>
-    /// Whether a station someone has to work moves now: a paid worker hammering at it, or a player when players work what it is doing (<see cref="PlayersWork"/>).
-    /// Standing near is not working it.
+    /// Whether a paid worker is hammering here, or a player is standing still within reach of a batch they can work.
     /// </summary>
     public bool Hammered(Thing t) {
         if (CrewHammers(t)) return true;
@@ -1070,10 +1069,10 @@ public sealed partial class World {
         return false;
     }
     /// <summary>
-    /// Whether players work what a station is doing now: a packing station always, any other a batch a player queued,
-    /// in progress or the next to start while batches wait.
+    /// Whether players can work here: packing, a batch already in progress, or the next one waiting in the queue.
+    /// An unqueued hard-hat batch needs a worker to start it.
     /// </summary>
-    public static bool PlayersWork(Thing t) => t.Kind == ThingKind.Packer || (t.Processing ? t.Batch == BatchFor.Queue : t.Batches > 0);
+    public static bool PlayersWork(Thing t) => t.Kind == ThingKind.Packer || t.Processing || t.Batches > 0;
     /// <summary>Whether a paid worker is hammering at a station right now.</summary>
     public bool CrewHammers(Thing anvil) {
         foreach (var w in S.Workers) if (w.Assignment == anvil.Id && w.WageDebt <= 0 && w.WorkState == WorkerWorkState.Hammering && HasDuty(w, anvil.Id, JobKind.Craft)) return true;
@@ -1220,7 +1219,8 @@ public sealed partial class World {
     public string? TooHardBlock(Thing? station, RecipeDef r) =>
         r.TooHard != "" && !HasToolFor(station, r) && (station != null && BenchTool(station, r.Tool, r.Tier) != null || BestTool(r.Tool, null, r.Tier) != null) ? r.TooHard : null;
     /// <summary>
-    /// The tool a station's recipe is worked with: the fastest of the one slotted and, for a batch a player queued, those carried by players working at the station.
+    /// The fastest tool for the recipe among the one slotted and those carried by players working at the station.
+    /// A carried tool counts for a batch already under way or one the player can start from the queue.
     /// A worker brings none, so a station worked only by its crew works with the slotted tool and waits when there is none.
     /// </summary>
     private string? StationTool(Thing t, RecipeDef r) {
@@ -2907,7 +2907,7 @@ public sealed partial class World {
         if (GlassBlowing.IsRecipe(t)) { glassBlowing.Tick(t, recipe, dt, wasBurning); return; }
         bool hot = t.Kind != ThingKind.Reinforced || t.Heat >= SteelHeat;
         bool atAnvil = !Worked(t) || Hammered(t);
-        // A recipe at a station with tool slots needs its tool slotted or carried by a player working a queued batch there, and the tool's speed sets the pace.
+        // A recipe at a station with tool slots needs its tool slotted or carried by a player working there.
         string? tool = atAnvil ? StationTool(t, recipe) : null;
         if (t.Tools != null && recipe.Tool != "" && tool == null) atAnvil = false;
         float rate = WorkRate(t.Kind, tool);
