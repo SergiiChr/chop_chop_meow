@@ -70,9 +70,12 @@ public static class AnimationChecks {
 
     private static void CheckCraftingSquatsOnlyWhileStandingStill() {
         var empty = new Inventory();
-        Require(ActorAnimation.PlayerAction(null, false, false, empty, crafting: true) == ActorAction.Craft, "a player crafting by hand should squat over the work while standing still");
-        Require(ActorAnimation.PlayerAction(null, false, true, empty, crafting: true) == ActorAction.Jog, "moving should stand the crafting player up to jog");
-        Require(ActorAnimation.PlayerAction(ThingKind.Berries, true, false, empty, crafting: true) == ActorAction.Gather, "gathering should come before crafting");
+        var recipe = new RecipeDef { Group = RecipeGroup.Materials };
+        Require(ActorAnimation.PlayerAction(null, false, false, empty, crafting: recipe) == ActorAction.Craft, "a player crafting by hand should squat over the work while standing still");
+        Require(ActorAnimation.PlayerAction(null, false, true, empty, crafting: recipe) == ActorAction.Jog, "moving should stand the crafting player up to jog");
+        Require(ActorAnimation.PlayerAction(ThingKind.Berries, true, false, empty, crafting: recipe) == ActorAction.Gather, "gathering should come before crafting");
+        Require(ActorAnimation.PlayerAction(null, false, false, empty, crafting: new RecipeDef { Group = RecipeGroup.Food, Tool = "mortar" }) == ActorAction.Grind,
+            "a player making a mortar recipe by hand should stand and grind with it");
         var squat = ActorAnimation.PoseAt(ActorAction.Craft, .3f, false);
         Require(squat.KneeL > 120 && squat.KneeR > 120 && squat.SwingL > 80, "the crafting pose should be a deep squat");
         Require(Math.Abs(squat.ElbowL - ActorAnimation.PoseAt(ActorAction.Craft, 1.1f, false).ElbowL) > 1, "the hands should keep working while squatting");
@@ -346,6 +349,10 @@ public static class AnimationChecks {
             "grinding flour at the cooking table should select grinding with the mortar, not hammering");
         Require(ActorAnimation.WorkerAction(worker, new Thing { Kind = ThingKind.Cooktable, Keep = "dough" }, false, data) == ActorAction.Pack,
             "kneading dough at the cooking table should work it by hand as goods are packed");
+        Require(ActorAnimation.WorkerAction(worker, new Thing { Kind = ThingKind.Bench, Keep = Explosives.Powder }, false, data) == ActorAction.Grind,
+            "black powder at the bench should be ground with the mortar, not hammered");
+        Require(ActorAnimation.WorkerAction(worker, new Thing { Kind = ThingKind.Bench, Keep = Explosives.Item }, false, data) == ActorAction.Pack,
+            "an explosive charge at the bench should be put together by hand, not hammered");
     }
 
     private static void CheckStrikingWorkerProtestsUntilWalking() {

@@ -11,11 +11,58 @@ public partial class Game {
     /// <summary>The caves in the window: steering and zoom, the pile's question and the cave's music.</summary>
     private async Task RunCaveUIChecks() {
         await TestClean(CheckTheCaveIsSteeredAndZoomedLikeTheValley);
+        await TestClean(CheckATorchCanBeLitWhileWalkingBentOver);
         await TestClean(CheckDaylightAtTheValleyEntrance);
         await TestClean(CheckThePileAsksYesOrNo);
         await TestClean(CheckTheFarExitStoneCanBeSelected);
         await TestClean(CheckThePlayerStaysOnTheCaveFloorUnderTheSteppe);
         await TestClean(CheckCaveMusicRotatesAndCrossfadesAtTheFarExit);
+    }
+
+    private async Task CheckATorchCanBeLitWhileWalkingBentOver() {
+        await CloseWithEsc();
+        var home = Hosted.Player;
+        int active = world.ActiveHotbar;
+        string previous = world.HotbarItem(8);
+        Give(Hosted, World.TorchItem);
+        SetHotbarSlot(Hosted, 8, World.TorchItem);
+        try {
+            WarpIntoCave(HostedMe, ValleyCaves.Map.Tunnels[0].At(8), ValleyCaves.Inward.Angle());
+            await Until(() => world.Caves.Stance == CaveStance.Bent && world.HotbarItem(8) == World.TorchItem,
+                "the player bent over in the cave with a torch on the hotbar", 5);
+            await KeyStroke(Key.Key9);
+            var effects = view.FindChildren("*Effects", nameof(Node3D), true, false)
+                .SelectMany(root => root.GetChildren()).OfType<MeshInstance3D>().ToArray();
+            var stood = world.Player;
+            await Holding(Key.W, async () => {
+                await Until(() => world.Player.DistanceTo(stood) > .12f, "the player walking bent over", 2);
+                int soundsBefore = sounds.Played;
+                await ClickGround(MouseButton.Right);
+                Require(world.TorchKindling > 0 && !world.TorchLit, "right-click while bent and walking should begin lighting the torch");
+                int stepsBefore = sounds.Played;
+                var from = world.Player;
+                var rig = view.PlayerRig;
+                var hands = rig.Fist(left: false) - rig.Fist(left: true);
+                await Until(() => world.Caves.Stance == CaveStance.Bent && world.Player.DistanceTo(from) > .12f
+                    && view.PlayerAnimation == ActorAction.Kindle && sounds.Heard("anvil_work", soundsBefore)
+                    && (rig.Fist(left: false) - rig.Fist(left: true)).DistanceTo(hands) > .08f,
+                    "the player moving both feet and striking flint and steel while bent over", 1.5);
+                await Until(() => !world.TorchLit && effects.Any(p => p.IsVisibleInTree()
+                    && p.GlobalPosition.DistanceTo(rig.Flame.GlobalPosition) < .35f),
+                    "visible sparks flying from the torch head before the torch lights", .8);
+                await Until(() => view.PlayerAnimation == ActorAction.Kindle && Sounds.Names.Any(name
+                    => name.StartsWith("footsteps_", StringComparison.Ordinal) && sounds.Heard(name, stepsBefore)),
+                    "footsteps while the bent player walks and lights the torch", 1);
+            });
+            await Until(() => world.TorchLit && view.PlayerRig.Flame.IsVisibleInTree(), "the torch catching in the cave", 3);
+        } finally {
+            Drop(Hosted, World.TorchItem, 1);
+            SetHotbarSlot(Hosted, 8, previous);
+            world.SelectHotbar(active);
+            WarpOutOfCave(HostedMe, home);
+        }
+        await Until(() => !world.Caves.Underground && world.Player.DistanceTo(home) < .01f && !world.TorchLit,
+            "the player back outside without the torch", 5);
     }
 
     private async Task CheckDaylightAtTheValleyEntrance() {

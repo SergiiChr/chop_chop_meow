@@ -456,8 +456,9 @@ public partial class WorldView : Node3D {
             return;
         }
         (pulse, pulseAt, remaining) = (action, target, duration);
-        if (!Swings.IsSwing(action)) actor.Time = 0;
-        else if (actor.Action == action) actor.RestartSwing();
+        if (Swings.IsSwing(action)) {
+            if (actor.Action == action) actor.RestartSwing();
+        } else if (actor.Action != ActorAction.Kindle) actor.Time = 0;
     }
 
     private sealed class Avatar(ActorRig rig, string shirt) {
@@ -1000,7 +1001,7 @@ public partial class WorldView : Node3D {
             playerRig = MakePlayerRig(playerShirt, true);
         }
         bool moving = World.Me.SurfaceCrossing.LandingMovement ?? (World.Player.DistanceSquaredTo(player.Position) > .000001f);
-        ActorAction action = ActorAnimation.PlayerAction(GatheringTarget?.Kind, Gathering, moving, World.S.Backpack, World.Me.Sprinting, World.CraftRate > 0, Fitting(GatheringTarget));
+        ActorAction action = ActorAnimation.PlayerAction(GatheringTarget?.Kind, Gathering, moving, World.S.Backpack, World.Me.Sprinting, World.CraftRate > 0 ? HandRecipe(World.Me) : null, Fitting(GatheringTarget));
         Thing? subject = Gathering ? GatheringTarget : null;
         Vector2 target = GatherFacing(subject, World.Player);
         // Under a low ceiling nobody jogs.
@@ -1008,10 +1009,12 @@ public partial class WorldView : Node3D {
         if (pulseRemaining > 0 && (!moving || ActorAnimation.SwingsOnTheMove(pulseAction))) {
             action = pulseAction; target = pulseTarget;
             subject = ActorAnimation.SwingsOnTheMove(action) ? null : ThingAt(target);
+        } else if (ShowsKindling(World.Me, moving)) {
+            action = ActorAction.Kindle; target = World.Player; subject = null;
         }
         Thing? worked = action == ActorAction.Idle ? StationToHammer(World.Me) : null;
         if (worked != null) { action = ActorAnimation.StationAction(worked, World.Data); target = worked.Pos; subject = worked; }
-        if (World.Me.Braking && moving && !ActorAnimation.SwingsOnTheMove(action)) action = ActorAction.Brake;
+        if (World.Me.Braking && moving && action != ActorAction.Kindle && !ActorAnimation.SwingsOnTheMove(action)) action = ActorAction.Brake;
         if (blowing.TryGetValue(World.Me.Id, out var glass)) {
             action = ActorAction.Glassblow; target = glass.Pos; subject = glass;
         }
@@ -1035,24 +1038,23 @@ public partial class WorldView : Node3D {
         }
         action = WorkPose(action, subject);
         player.Update(at, action, target, dt, door?.Backing ?? false,
-            ActorAnimation.SwingsOnTheMove(action) ? target : null);
+            ActorAnimation.SwingsOnTheMove(action) ? target : null, playedTime: KindlingTime(action, World.Me));
         if (FirstPerson && door == null &&
-            action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake) {
+            action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Kindle) {
             // In first person the body faces the view, including while walking sideways or backward.
             player.Yaw = ActorAnimation.Yaw(FirstPersonForward, player.Yaw);
             player.Turning.Hold(player.Yaw);
         }
         player.Mark = Mark(subject, player, action);
-        // A foot lands at each extreme of the stride.
-        if (action is ActorAction.Walk or ActorAction.Jog or ActorAction.Run && (player.Struck(.25f) || player.Struck(.75f))) Sounds?.Play(Footsteps.Sound(World, World.Player));
         pulseRemaining = Math.Max(0, pulseRemaining - dt);
         string? tool = ActorAnimation.Tool(action) ?? (Carries(player) ? HeldTool(SelectedTool, World.S.Backpack) : null);
         PosePlayer(playerRig, player, World.Me, ref playerArmPull, downedFor, Grade(tool, StationHammer(tool, worked, World.Me) ?? SelectedTool, World.S.Backpack), door, playerSleep, playerGait, dt);
         PlaceSpecialPose(playerRig, player);
         if (SwingsSlottedHammer(tool, worked, World.Me)) swung.Add(worked!.Id);
-        Torch(playerRig, player, World.TorchLit, World.TorchFlare, null);
-        FuseSparks(player, pulseTarget, null);
         playerRig.Root.Visible = !ReviewPlayerHidden && (!World.Dead || World.Mauled) && World.Sheltered == 0;
+        if (FootLanded(player, playerGait)) Sounds?.Play(Footsteps.Sound(World, World.Player));
+        Torch(playerRig, player, World.Me, null);
+        FuseSparks(player, pulseTarget, null);
         Work(player, subject, playerRig);
         Groan(World.Me, null);
         UpdateOthers(dt);
@@ -1187,14 +1189,28 @@ public partial class WorldView : Node3D {
     /// <summary>How high a flame leaps at <paramref name="phase"/>, from 0 to 1 and back twice a turn, smoothly at both ends.</summary>
     private static float Rising(float phase) => MathF.Sin(phase) * MathF.Sin(phase);
 
+    /// <summary>Shows the strikes while the torch is being lit, including while walking bent over.</summary>
+    private static bool ShowsKindling(PlayerState who, bool moving) =>
+        who.TorchKindling > 0 && !who.Sprinting && (!moving || Caves.StanceOf(who) == CaveStance.Bent);
+
+    private static float? KindlingTime(ActorAction action, PlayerState who) =>
+        action == ActorAction.Kindle ? Math.Max(0, World.KindleSeconds - who.TorchKindling) : null;
+
+    private static bool FootLanded(ActorState actor, CaveGait gait) => actor.Action switch {
+        ActorAction.Kindle => gait.FootLanded,
+        ActorAction.Walk or ActorAction.Jog or ActorAction.Run => actor.Struck(.25f) || actor.Struck(.75f),
+        _ => false,
+    };
+
     /// <summary>The flame of a torch in hand, fanned by a swing, and the sparks of each strike while it is being lit.</summary>
-    private void Torch(ActorRig rig, ActorState state, bool lit, float flare, Vector2? at) {
-        rig.LightTorch(lit && (!state.Surface.Crossing || rig.TorchShown), Elapsed, flare, night);
-        // Each strike of steel on flint throws a few sparks onto the torch head.
-        if (state.Action == ActorAction.Kindle && (state.Struck(.1875f) || state.Struck(.4375f) || state.Struck(.6875f) || state.Struck(.9375f))) {
-            Burst(rig.Flame.GlobalPosition, Sparks, 7, 2.2f, .3f, 6, .022f);
-            Sounds?.Play("anvil_work", at);
-        }
+    private void Torch(ActorRig rig, ActorState state, PlayerState who, Vector2? at) {
+        rig.LightTorch(who.TorchLit && (!state.Surface.Crossing || rig.TorchShown), Elapsed, who.TorchFlare, night);
+        // Each strike of steel on flint throws a few sparks from the torch head.
+        if (state.Action != ActorAction.Kindle || !(state.Struck(.1875f) || state.Struck(.4375f)
+            || state.Struck(.6875f) || state.Struck(.9375f))) return;
+        if (rig.Root.Visible && rig.TorchShown && who.CaveFloor.HasValue == belowShown)
+            Burst(rig.Flame.GlobalPosition, Sparks, 7, 2.2f, .3f, 6, .022f, floor: who.CaveFloor.HasValue ? state.Ground : 0);
+        Sounds?.Play("anvil_work", at);
     }
 
     /// <summary>The sparks each strike of steel on flint throws onto the fuse of the charge a player squats by.</summary>
@@ -1225,16 +1241,18 @@ public partial class WorldView : Node3D {
                 : p.Pos.DistanceSquaredTo(state.Position) > .000001f;
             var target = World.Find(p.GatherTarget) ?? GroundHoles.AnimationTarget(p);
             bool gathering = target != null && p.Pos.DistanceTo(World.GatherAt(target, p.Pos)) < 2.5f;
-            var action = ActorAnimation.PlayerAction(target?.Kind, gathering, moving, p.Backpack, p.Sprinting, p.Making != "" || p.Crafting.Count > 0, Fitting(target));
+            var action = ActorAnimation.PlayerAction(target?.Kind, gathering, moving, p.Backpack, p.Sprinting, HandRecipe(p), Fitting(target));
             var subject = gathering ? target : null;
             var facing = GatherFacing(subject, p.Pos);
             if (other.PulseRemaining > 0 && (!moving || ActorAnimation.SwingsOnTheMove(other.Pulse))) {
                 action = other.Pulse; facing = other.PulseTarget;
                 subject = ActorAnimation.SwingsOnTheMove(action) ? null : ThingAt(facing);
+            } else if (ShowsKindling(p, moving)) {
+                action = ActorAction.Kindle; facing = p.Pos; subject = null;
             }
             Thing? worked = action == ActorAction.Idle ? StationToHammer(p) : null;
             if (worked != null) { action = ActorAnimation.StationAction(worked, World.Data); facing = worked.Pos; subject = worked; }
-            if (p.Braking && moving && !ActorAnimation.SwingsOnTheMove(action)) action = ActorAction.Brake;
+            if (p.Braking && moving && action != ActorAction.Kindle && !ActorAnimation.SwingsOnTheMove(action)) action = ActorAction.Brake;
             if (blowing.TryGetValue(p.Id, out var glass)) { action = ActorAction.Glassblow; facing = glass.Pos; subject = glass; }
             if (p.Mauled) {
                 subject = null;
@@ -1255,26 +1273,26 @@ public partial class WorldView : Node3D {
                 if (ActorAnimation.SwingsOnTheMove(other.Pulse)) other.PulseRemaining = 0;
             }
             action = WorkPose(action, subject);
-            bool steered = door == null && p.CaveFloor != null &&
-                action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake;
+            bool steered = door == null && p.CaveFloor != null && action is ActorAction.Idle or ActorAction.Walk or
+                ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Kindle;
             if (steered) {
                 if (action is ActorAction.Jog or ActorAction.Run && Caves.StanceOf(p) != CaveStance.Standing) action = ActorAction.Walk;
                 facing = p.Pos + Vector2.FromAngle(p.CaveYaw);
             }
             state.Update(at, action, facing, dt, door?.Backing ?? steered,
-                ActorAnimation.SwingsOnTheMove(action) ? facing : null);
+                ActorAnimation.SwingsOnTheMove(action) ? facing : null, playedTime: KindlingTime(action, p));
             state.Mark = Mark(subject, state, action);
             other.PulseRemaining = Math.Max(0, other.PulseRemaining - dt);
-            if (action is ActorAction.Walk or ActorAction.Jog or ActorAction.Run && (state.Struck(.25f) || state.Struck(.75f))) Sounds?.Play(Footsteps.Sound(World, p.Pos), p.Pos);
             string? tool = ActorAnimation.Tool(action) ?? (Carries(state) ? HeldTool(p.Selected, p.Backpack) : null);
             PosePlayer(other.Rig, state, p, ref other.ArmPull, other.DownedFor, Grade(tool, StationHammer(tool, worked, p) ?? p.Selected, p.Backpack), door, other.Sleep, other.Gait, dt);
             PlaceSpecialPose(other.Rig, state);
             if (SwingsSlottedHammer(tool, worked, p)) swung.Add(worked!.Id);
-            Torch(other.Rig, state, p.TorchLit, p.TorchFlare, p.Pos);
-            FuseSparks(state, other.PulseTarget, p.Pos);
             // A player in the caves is seen only from the caves, and one outside only from outside.
             bool sameSide = p.CaveFloor != null ? World.Caves.Underground && p.Pos.DistanceTo(World.Player) <= World.Data.SightRadius : DrawsAt(p.Pos);
             other.Rig.Root.Visible = (p.RespawnIn <= 0 || p.Mauled) && p.Sheltered == 0 && sameSide;
+            if (FootLanded(state, other.Gait)) Sounds?.Play(Footsteps.Sound(World, p.Pos), p.Pos);
+            Torch(other.Rig, state, p, p.Pos);
+            FuseSparks(state, other.PulseTarget, p.Pos);
             Work(state, subject, other.Rig);
             Groan(p, p.Pos);
         }
@@ -1355,9 +1373,13 @@ public partial class WorldView : Node3D {
 
     private bool UsesTool(ActorAction action, PlayerState who, string? tool) {
         if (tool != null || action is ActorAction.Pump or ActorAction.PumpWater or ActorAction.Glassblow) return true;
-        if (action != ActorAction.Craft) return false;
+        return action == ActorAction.Craft && HandRecipe(who) is { Tool: not "" };
+    }
+
+    /// <summary>The hand recipe a player is making, else the first they have waiting, or null.</summary>
+    private RecipeDef? HandRecipe(PlayerState who) {
         string? recipe = who.Making != "" ? who.Making : who.Crafting.Count > 0 ? who.Crafting[0].Recipe : null;
-        return recipe != null && World.Data.Recipes.TryGetValue(recipe, out var handCraft) && handCraft.Tool != "";
+        return recipe != null && World.Data.Recipes.TryGetValue(recipe, out var r) ? r : null;
     }
 
     private static void Pose(ActorRig rig, ActorState state, string? tool, bool torch = false, DoorShown? door = null,
@@ -1490,10 +1512,17 @@ public partial class WorldView : Node3D {
 
     private float BrickworkProgress(Thing bench) => bench.Progress / World.Data.Recipes["stone_brick"].Seconds;
 
+    /// <summary>Where in a grinding loop the pestle comes down and its sound plays.</summary>
+    private const float GrindStrike = .03f;
+
     /// <summary>Feeds an actor's work into the object it works on: bellows travel, impact shakes, chips and sparks.</summary>
     private void Work(ActorState actor, Thing? subject, ActorRig rig) {
-        if (subject == null) return;
         var action = actor.Action;
+        // Grinding from the backpack works on no station: only its sound plays, where the grinder stands.
+        if (subject == null) {
+            if (action == ActorAction.Grind && actor.Struck(GrindStrike)) Sounds?.Play("grind_mortar", AnimationReview ? null : actor.Position);
+            return;
+        }
         if (action == ActorAction.PumpWater) {
             pumping[subject.Id] = Math.Max(pumping.GetValueOrDefault(subject.Id), ActorAnimation.WaterPumpPress(actor.Time));
             pumpOperators.Add((rig, actor, subject));
@@ -1507,7 +1536,7 @@ public partial class WorldView : Node3D {
         string? handSound = action switch {
             ActorAction.Gather when actor.Struck(.22f) || actor.Struck(.72f) => GrabSound(subject.Kind),
             ActorAction.Pack when actor.Struck(.04f) => "rustle",
-            ActorAction.Grind when actor.Struck(.03f) => "grind_mortar",
+            ActorAction.Grind when actor.Struck(GrindStrike) => "grind_mortar",
             ActorAction.Dig when actor.Struck(ActorAnimation.DigToss) => "dig_toss",
             ActorAction.Rake when actor.Struck(RakeStroke.Contact) => "rake_leaves",
             _ => null
@@ -2068,6 +2097,7 @@ public partial class WorldView : Node3D {
                 if (!cutting && bench.StoneBrickBlank.Visible) bench.StoneBrickCut(BrickworkProgress(t));
                 bench.Chisel.Show(cutting && World.BenchTool(t, "chisel") == "steel_chisel" ? null : World.BenchTool(t, "chisel"));
                 bench.Hammer.Show(swung.Contains(t.Id) ? null : World.BenchTool(t, "hammer"));
+                bench.Mortar.Visible = World.BenchTool(t, "mortar") != null && !grinding.Contains(t.Id);
                 prop.Body.Position = new Vector3(wobble * .02f, 0, 0);
                 break;
             case PileProp pile:

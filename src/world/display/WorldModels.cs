@@ -177,6 +177,8 @@ public sealed class AnvilProp : Prop {
 
 public sealed class BenchProp : Prop {
     public SlottedTool Chisel = null!, Hammer = null!;
+    /// <summary>The mortar standing on the bench top while one is slotted.</summary>
+    public Node3D Mortar = null!;
     public MeshInstance3D StoneBrickBlank = null!;
     internal int StoneBrickStage;
 
@@ -380,6 +382,7 @@ public static class WorldModels {
             case ThingKind.Tree: prop = Tree(t); break;
             case ThingKind.Hole: prop = new Prop(); TreePlantingShape.Hole(prop.Body); break;
             case ThingKind.Stump: prop = Stump(t.OfTree != 0 ? t.OfTree : t.Id, t.TreeStage); break;
+            case ThingKind.Bush when BadlandsTerrain.Contains(t.Pos): prop = new DugProp(); SteppeBush(prop.Body, t); break;
             case ThingKind.Bush: prop = new DugProp(); Shrub(prop.Body, t.Id); break;
             case ThingKind.Nettle: prop = new Prop(); Add(prop.Body, NettleShape.Plant(t.Id), NettleShape.Leaves, Vector3.Zero); break;
             case ThingKind.Firebug: prop = FirebugShape.Build(); break;
@@ -535,6 +538,7 @@ public static class WorldModels {
         sway.Scale = Vector3.One * TreePlanting.BaseScale(id) * prop.GrowthScale;
         var (species, variant) = TreeLook(id);
         var leaves = Tree3DShape.Add(sway, species, variant);
+        if (BadlandsGrowth.Dry(thing)) BadlandsPlants.Dry(sway);
         PreserveShadows(sway);
         Tree3DShape.AddShadowCore(sway, species, leaves);
         prop.SwayParts = FadeParts(sway);
@@ -589,6 +593,13 @@ public static class WorldModels {
             Add(body, NatureShape.Scrub, NatureShape.ScrubMaterials[(id + lobe) % NatureShape.ScrubHues], new Vector3(MathF.Cos(angle) * .23f, radius * .35f, MathF.Sin(angle) * .23f),
                 new Vector3(0, Mathf.RadToDeg(angle), 0), new Vector3(radius, radius * .75f, radius));
         }
+    }
+
+    /// <summary>A Badlands bush: the steppe's leafy bush, green or dry, instead of the valley's scrub.</summary>
+    private static void SteppeBush(Node3D body, Thing t) {
+        var bush = BadlandsPlants.Foliage(Tree3DShape.Bush, t.Id % NatureShape.Variants, BadlandsGrowth.Dry(t));
+        bush.Scale = Vector3.One * (.3f + Thing.Variation(t.Id, 3) * .3f);
+        body.AddChild(bush);
     }
 
     /// <summary>An ore deposit: a boulder group in its rock colour, with veins across the rock faces and ore chunks set into it.</summary>
@@ -773,6 +784,9 @@ public static class WorldModels {
         prop.StoneBrickBlank.Visible = false;
         prop.Chisel = new SlottedTool(body, new Vector3(-.3f, .815f, .05f), 30, ("stone_chisel", .02f), ("steel_chisel", .02f));
         prop.Hammer = new SlottedTool(body, new Vector3(.05f, .815f, -.1f), -20, ("wood_hammer", .052f), ("steel_hammer", .034f));
+        prop.Mortar = Pivot(body, new Vector3(-.36f, .815f, -.22f));
+        Add(prop.Mortar, CookShape.Mortar, CookShape.Ceramic, Vector3.Zero);
+        prop.Mortar.Visible = false;
         return prop;
     }
 
