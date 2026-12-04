@@ -8,6 +8,7 @@ uniform bool cutaway;
 uniform vec2 viewer;
 uniform vec3 camera_back;
 uniform bool covered;
+uniform bool sockets;
 instance uniform vec2 span = vec2(-1000.0, 1000.0);
 instance uniform vec2 build_height = vec2(-1000.0, 1000.0);
 instance uniform bool interior = false;
@@ -32,12 +33,22 @@ void fragment() {
         float camera_across = dot(camera_back.xz, side);
         float across = dot(offset, side);
         float distance_from_viewer = abs(dot(point.xz - viewer, axis.zw));
+        // Keep a continuous strip of the charge wall under its sockets, even from its camera-side angle.
+        bool charge_wall = sockets && across > 0.9;
+        float near_wall_top = charge_wall ? 1.08 : 0.27;
         if (cuttable && distance_from_viewer < 17.0 &&
-            (point.y > 1.27 || (point.y > 0.27 && across * sign(camera_across) > 0.32))) discard;
+            (point.y > 1.27 || (point.y > near_wall_top && across * sign(camera_across) > 0.32))) discard;
+        // From this angle the cut face stands in for the lit inner wall.
+        if (cuttable && charge_wall && camera_across > 0.0 && abs(normal.y) < 0.45) {
+            vec3 wall_normal = normalize(normal);
+            if (dot(wall_normal.xz, side) > 0.0) wall_normal = -wall_normal;
+            NORMAL = mat3(VIEW_MATRIX) * wall_normal;
+        }
         vec3 offset_from_player = point - vec3(viewer.x, 0.88, viewer.y);
         float front = dot(offset_from_player, camera_back);
         vec3 silhouette = offset_from_player - camera_back * front;
-        if (point.y > 0.28 && front > 0.06 && dot(silhouette, silhouette) < 0.94) discard;
+        float clear_above = charge_wall ? 0.61 : 0.28;
+        if (point.y > clear_above && front > 0.06 && dot(silhouette, silhouette) < 0.94) discard;
     }
     vec3 blend = pow(abs(normalize(normal)), vec3(4.0));
     blend /= max(dot(blend, vec3(1.0)), 0.001);

@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 /// <summary>Shows the rock as it opens, the rubble that fills the blasted passage, and masonry laid in from the valley end.</summary>
 internal sealed partial class TunnelView : Node3D {
     private static readonly StringName Span = "span", BuildHeight = "build_height", Interior = "interior", InteriorLight = "interior_light",
-        Cutaway = "cutaway", Viewer = "viewer", CameraBack = "camera_back", Cuttable = "cuttable", Covered = "covered";
+        Cutaway = "cutaway", Viewer = "viewer", CameraBack = "camera_back", Cuttable = "cuttable", Covered = "covered", Sockets = "sockets";
     private static readonly Lazy<ShaderMaterial> Stone = new(Material);
     private const int Sections = 24, MouthCourses = 13;
     private const float MouthWork = 2.2f;
@@ -19,7 +19,7 @@ internal sealed partial class TunnelView : Node3D {
     private TunnelFuseView? fuse;
     private float lastOpen = -1, lastWide = -1, lastCleared = -1, lastLined = -1;
     private bool lastActive;
-    private bool lastCutaway, lastCovered;
+    private bool lastCutaway, lastCovered, lastSockets;
     private int valleyCourse = -1, badlandsCourse = -1;
 
     public override void _Ready() {
@@ -65,6 +65,11 @@ internal sealed partial class TunnelView : Node3D {
         if (covered != lastCovered) {
             Stone.Value.SetShaderParameter(Covered, covered);
             lastCovered = covered;
+        }
+        bool sockets = project.Stage is TunnelStage.RigExplosives or TunnelStage.Blasting;
+        if (sockets != lastSockets) {
+            Stone.Value.SetShaderParameter(Sockets, sockets);
+            lastSockets = sockets;
         }
         if (cutaway != lastCutaway) {
             Stone.Value.SetShaderParameter(Cutaway, cutaway);
