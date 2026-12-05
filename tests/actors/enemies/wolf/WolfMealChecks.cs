@@ -8,14 +8,15 @@ using static WorldSteps;
 /// <summary>Wolves eating the bodies of players and workers killed in combat.</summary>
 public static class WolfMealChecks {
     public static void Run(GameData data) {
-        Test(CheckAWolfEatsABodyItSmellsForAnHourAndLeavesIt, data);
+        Test(CheckAWolfEatsABodyItSmellsForAnHourThenGoesHomeFed, data);
         Test(CheckEachWolfEatsTheBodyNearestIt, data);
         Test(CheckAnEatingWolfTurnsOnlyOnAPlayerItSees, data);
         Test(CheckAFriendKillingAPinnedPlayerDrawsThePackAndKeepsTheFood, data);
     }
 
-    private static void CheckAWolfEatsABodyItSmellsForAnHourAndLeavesIt(GameData data) {
-        var (world, bodies) = NightWithBodies(data, Field);
+    private static void CheckAWolfEatsABodyItSmellsForAnHourThenGoesHomeFed(GameData data) {
+        // A second body lies within the wolf's smell, farther than the first.
+        var (world, bodies) = NightWithBodies(data, Field, Field + new Vector2(8, 0));
         var body = bodies[0];
         var wolf = PatrolWolf(world, new Wolf { Pos = Field + new Vector2(0, 12), Heading = Vector2.Down.Angle() });
         UntilEating(world, wolf);
@@ -23,10 +24,11 @@ public static class WolfMealChecks {
         SafeTick(world, data.HourSeconds - 2);
         Require(wolf.Mode == WolfMode.Eat && wolf.Feeding, "the wolf should still be eating just before an hour has passed");
         SafeTick(world, 3);
-        Require(wolf.Mode != WolfMode.Eat && !wolf.Feeding && world.Find(body.Id) == body,
-            "after an hour of eating the wolf should leave the body, which stays where it lies");
+        Require(wolf.Mode == WolfMode.Home && !wolf.Feeding && world.Find(body.Id) == body,
+            $"after an hour of eating the wolf should be fed and go home, not {wolf.Mode}, and the body should stay where it lies");
         SafeTick(world, 5);
-        Require(wolf.Mode != WolfMode.Eat, "a wolf should not go back to a body that has been eaten for an hour");
+        Require(!world.Wolves.Contains(wolf) || wolf.Mode == WolfMode.Home,
+            "a fed wolf should keep going home past the other body it smells");
     }
 
     private static void CheckEachWolfEatsTheBodyNearestIt(GameData data) {

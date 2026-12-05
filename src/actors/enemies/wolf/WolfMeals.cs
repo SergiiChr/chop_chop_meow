@@ -6,6 +6,7 @@ namespace ChopChopMeow;
 /// Wolves in <paramref name="world"/> eating the bodies of players and workers killed in combat.
 /// A wolf that hunts nobody goes to the nearest body it smells, eats it and keeps an eye out: a living player it sees
 /// is prey first. A body feeds wolves for one in-game hour of eating in all and stays where it lies after that.
+/// A wolf that was eating a body when it was finished is fed and goes back to its den for the night.
 /// </summary>
 public sealed class WolfMeals(World world) {
     /// <summary>How far from the middle of a body a wolf eating it stands, and how near that it has to come to start.</summary>
@@ -44,12 +45,16 @@ public sealed class WolfMeals(World world) {
     }
 
     /// <summary>
-    /// Moves a wolf that eats through this tick: it turns on a living player it sees, walks up to its body and eats it,
-    /// and once the body is eaten looks for the next.
+    /// Moves a wolf that eats through this tick: it turns on a living player it sees, walks up to its body and eats it.
+    /// Once the body is eaten, a wolf that was eating it goes home fed, and one still on its way looks for the next.
     /// </summary>
     internal void Tick(Wolf wolf, float step) {
         if (world.WolfPatrols.Smell(wolf, world.Data.WolfSightRange)) return;
         if (world.Find(wolf.Meal) is not { Kind: ThingKind.HumanCorpse } body || !Edible(body)) {
+            if (wolf.Feeding) {
+                WolfPatrols.GoHome(wolf);
+                return;
+            }
             WolfPatrols.Patrol(wolf, wolf.Heading);
             Find(wolf);
             return;

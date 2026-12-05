@@ -289,7 +289,7 @@ UI and input:
 | `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player: howling, closing in, leaping, pinning and backing off from firelight |
 | `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: aiming ahead of its prey, adjusting its leap and closing its jaws |
 | `src/actors/enemies/wolf/WolfCounter.cs` | A struck wolf's sideways hop, skid, run, bound behind the attacker and pivot |
-| `src/actors/enemies/wolf/WolfMeals.cs` | Wolves eating the bodies left by combat: finding the nearest, eating it for an hour, and turning on a player they see |
+| `src/actors/enemies/wolf/WolfMeals.cs` | Wolves eating the bodies left by combat: finding the nearest, eating it for an hour, turning on a player they see, and going home fed |
 | `src/actors/enemies/wolf/WolfFollow.cs`, `src/actors/enemies/wolf/model/FollowStage.cs` | Follow mode: campfire and torch circles, and a torch follower bracing, running or standing its ground |
 | `src/actors/player/Swings.cs`, `src/actors/player/model/Swing.cs`, `src/actors/player/model/SwingShape.cs` | Players' swings: when a swing lands, the path of its blade, flame or fist, and whom it touches |
 | `src/actors/combat/CombatImpact.cs`, `src/actors/combat/CombatCorpses.cs`, `src/actors/combat/model/HumanCorpse.cs` | Combat damage reports and the pose, identity and lifetime of bodies left behind |
@@ -926,7 +926,8 @@ Wolves eat bodies (`WolfMeals`). When a player dies and leaves a body, the wolve
 eat (`WolfMode.Eat`, `Wolf.Meal`) the nearest body within `GameData.SmellRadius`. A patrolling or called wolf that
 smells no player and no cabin with someone inside does the same. Each wolf walks to its body and feeds over it.
 A body's `Thing.Progress` counts the seconds wolves have eaten it, once however many share it. After an hour of
-eating (`GameData.HourSeconds`) wolves leave it and look for the next, and the body stays for the rest of its day.
+eating (`GameData.HourSeconds`) the body stays for the rest of its day. Each wolf that was eating it is fed and
+goes back to its den for the night (`WolfMode.Home`), and one still on its way to it looks for the next body.
 An eating wolf notices only a player within `GameData.WolfSightRange` and hunts them. Bodies in the caves are not
 eaten. A death that leaves no body, such as one from hunger, still sends the wolves that hunted that player away.
 

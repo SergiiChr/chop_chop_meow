@@ -170,7 +170,7 @@ public sealed class WolfPatrols(World world) {
         Calm(wolf); wolf.Mode = WolfMode.Patrol; wolf.Heading = heading;
     }
     /// <summary>Calls a wolf off whatever it is doing and sends it to the nearest den.</summary>
-    private static void GoHome(Wolf wolf) {
+    internal static void GoHome(Wolf wolf) {
         Calm(wolf); wolf.Mode = WolfMode.Home;
     }
     /// <summary>Clears everything a wolf was doing to the player it hunted.</summary>

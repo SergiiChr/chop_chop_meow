@@ -1742,6 +1742,7 @@ If it catches you, the wolf pins you, the pack rushes in to feed and you die wit
 Wolves that kill you by a pin or a bite eat your food, but leave empty jam bottles in the recovery box.
 Wolves eat any body they smell, a player's or a worker's, each going to the one nearest it.
 A body feeds them for one in-game hour of eating in all and stays where it lies after that.
+The wolves that ate it are then fed and go back to their den for the night.
 While they eat, wolves notice only a player they can see, and leave the body to hunt them.
 So if a friend kills you while you are pinned, the pack turns on them, and your food stays in the recovery box.
 
