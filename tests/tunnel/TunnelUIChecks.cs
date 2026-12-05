@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using static Checks;
@@ -13,6 +15,7 @@ public partial class Game {
         await TestClean(CheckDaylightShowsBeyondTheLastTunnelRubble);
         await TestClean(CheckTheWorkerLightsTheTunnelUntilLeaving);
         await TestClean(CheckTheRecoveryBoxRestsOnTheBadlandsTunnelFloor);
+        await TestClean(CheckWolvesPinAndFeedOnTheBadlandsTunnelFloor);
     }
 
     private async Task CheckTheGoalGpsGuidesThePlayerToTheUnmarkedTunnel() {
@@ -100,6 +103,48 @@ public partial class Game {
         RemoveThings(Hosted, thing => thing == site || thing == box);
         Warp(Hosted, home);
         await Frames();
+    }
+
+    private async Task CheckWolvesPinAndFeedOnTheBadlandsTunnelFloor() {
+        var home = Hosted.Player;
+        float health = Hosted.Health;
+        var site = Hosted.Add(ThingKind.Tunnel, TunnelProject.Marker);
+        site.TunnelStage = TunnelStage.Complete;
+        site.TunnelBlasts = Hosted.Tunnel.SpotCount;
+        WorldSteps.RunUntilNight(Hosted);
+        var at = TunnelTerrain.At(TunnelTerrain.Length - .65f);
+        Warp(Hosted, at);
+        await Until(() => world.Tunnel.Stage == TunnelStage.Complete && world.Player.DistanceTo(at) < .1f,
+            "standing on the tunnel floor under the Badlands bluff");
+        var pin = PlaceWolf(Hosted, new Wolf { Pos = at + TunnelTerrain.Inward * .8f, Heading = (-TunnelTerrain.Inward).Angle() });
+        Hosted.WolfHunt.Pin(pin);
+        var feeder = PlaceWolf(Hosted, new Wolf { Pos = at + TunnelTerrain.Side, Feeding = true });
+        WolfModel? Shown(Wolf wolf) => world.Wolves.FirstOrDefault(w => w.Id == wolf.Id) is Wolf seen ? view.ModelOf(seen) : null;
+        try {
+            await Until(() => view.PlayerAnimation == ActorAction.Mauled && Shown(pin) is { Motion: WolfMotion.Pin }
+                && Shown(feeder) is { Motion: WolfMotion.Feed, Fed: >= .4f }, "both wolves settling over the fallen player", 3);
+            var pinned = Shown(pin)!;
+            var feeding = Shown(feeder)!;
+            var player = view.PlayerRig.Root.Position;
+            float floor = Hosted.WalkingHeight(at);
+            Require(BadlandsTerrain.Height(at) > floor + 1 && Math.Abs(player.Y - floor) < .3f,
+                $"The fallen player should lie on the excavated floor at {floor}, with the rig drawn at {player.Y}.");
+            foreach (var wolf in new[] { pinned, feeding }) {
+                var place = wolf.Root.Position;
+                Require(Hosted.Tunnel.Stands(new Vector2(place.X, place.Z)) && Math.Abs(place.Y - floor) < .03f,
+                    $"The {wolf.Motion} wolf should stand on the tunnel floor at {floor}, with its paws drawn at {place}.");
+            }
+            var bite = pinned.Root.GlobalTransform * pinned.Bite;
+            Require(Math.Abs(bite.Y - (floor + .23f)) < .18f, $"The pinning wolf should hold the throat near the floor, with jaws at {bite.Y}.");
+        } finally {
+            RemoveWolves(Hosted, w => w == pin || w == feeder);
+            SetMauled(Hosted, false);
+            RemoveThings(Hosted, t => t == site);
+            Warp(Hosted, home);
+            WorldSteps.RunUntilMorning(Hosted);
+            SetNeeds(Hosted, health: health);
+            await Frames();
+        }
     }
 
     private async Task CheckTheTunnelShowsItsAssignedCrewAndTools() {

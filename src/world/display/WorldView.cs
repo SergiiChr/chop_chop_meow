@@ -253,7 +253,7 @@ public partial class WorldView : Node3D {
         return World.Tunnel.Stands(t.Pos) ? To3(t.Pos, TunnelTerrain.Floor) : StandsAt(t.Pos);
     }
 
-    // Some actions put down the whole rig themselves, including falling and pouring water.
+    // Some actions put down the whole rig themselves, including pouring water.
     private void PlaceSpecialPose(ActorRig rig, ActorState state) {
         if (state.Surface.Ready) return;
         var p = rig.Root.Position;
@@ -1021,7 +1021,6 @@ public partial class WorldView : Node3D {
         pulseRemaining = Math.Max(0, pulseRemaining - dt);
         string? tool = ActorAnimation.Tool(action) ?? (Carries(player) ? HeldTool(SelectedTool, World.S.Backpack) : null);
         PosePlayer(playerRig, player, World.Me, ref playerArmPull, downedFor, Grade(tool, StationHammer(tool, worked, World.Me) ?? SelectedTool, World.S.Backpack), door, playerSleep, playerGait, dt);
-        PlaceSpecialPose(playerRig, player);
         if (SwingsSlottedHammer(tool, worked, World.Me)) swung.Add(worked!.Id);
         playerRig.Root.Visible = !ReviewPlayerHidden && (!World.Dead || World.Mauled) && World.Sheltered == 0;
         if (FootLanded(player, playerGait)) Sounds?.Play(Footsteps.Sound(World, World.Player));
@@ -1283,7 +1282,6 @@ public partial class WorldView : Node3D {
             other.PulseRemaining = Math.Max(0, other.PulseRemaining - dt);
             string? tool = ActorAnimation.Tool(action) ?? (Carries(state) ? HeldTool(p.Selected, p.Backpack) : null);
             PosePlayer(other.Rig, state, p, ref other.ArmPull, other.DownedFor, Grade(tool, StationHammer(tool, worked, p) ?? p.Selected, p.Backpack), door, other.Sleep, other.Gait, dt);
-            PlaceSpecialPose(other.Rig, state);
             if (SwingsSlottedHammer(tool, worked, p)) swung.Add(worked!.Id);
             // A player in the caves is seen only from the caves, and one outside only from outside.
             bool sameSide = p.CaveFloor != null ? World.Caves.Underground && p.Pos.DistanceTo(World.Player) <= World.Data.SightRadius : DrawsAt(p.Pos);
@@ -1336,7 +1334,8 @@ public partial class WorldView : Node3D {
                 motion: who == World.Me ? who.SurfaceCrossing : null, report: World.ReportedCrossings.GetValueOrDefault(who.Id));
             var pose = tugs.PulledArms(standing, who, ref pull, dt);
             bool torch = who.Torch > 0 && !who.TorchStowed && who.RespawnIn <= 0 && (who.TorchLit || who.TorchKindling > 0 || equipped == null);
-            if (downed > 0) FallBackView.FallBack(rig, state, pose, downed, torch, who.RespawnIn > 0 ? null : HoldingOff(who.Id));
+            if (downed > 0) FallBackView.FallBack(rig, state, pose, downed, torch, who.RespawnIn > 0 ? null : HoldingOff(who.Id),
+                To3(state.Position, who.CaveFloor ?? World.WalkingHeight(state.Position)));
             else {
                 string? vessel = Carries(state) && Water.IsBottle(who.Selected) && who.Backpack[who.Selected] > 0 ? Vessels.LookOf(World.Data, who.Backpack, who.Selected) : null;
                 bool barrel = HugsBarrel(state.Action, who.Backpack);
@@ -1355,6 +1354,7 @@ public partial class WorldView : Node3D {
         // A wolf that has a player in its jaws drags them along the floor, alive or dead.
         if (CaveDenView.Dragged(who.CaveHunt)) CaveDenView.Drag(rig, who.CaveHunt!, To3(state.Position, state.Ground), who.TorchLit);
         rig.Lanterns?.Sync(World, who, equipped, holdLantern, ActorRig.TorchLightEnergy(night), state);
+        if (downed == 0) PlaceSpecialPose(rig, state);
     }
 
     private bool UsesTool(ActorAction action, PlayerState who, string? tool) {
@@ -2390,7 +2390,7 @@ public partial class WorldView : Node3D {
             else if (model.Recoiling > 0) model.Recoil(1 - model.Recoiling / WolfModel.RecoilSeconds, dt, threatening);
             else if (threatening && !wolf.Feeding) model.Threaten(Elapsed + wolf.Id % 7, dt);
             else if (wolf.Leap > 0 && !striding) {
-                model.Leap(drive, dt, jawsUp: FallBackView.Throat(Vector2.Zero, Vector2.Up, 0).Y);
+                model.Leap(drive, dt, jawsUp: FallBackView.Throat(Vector3.Zero, Vector2.Up, 0).Y);
                 rise = Movement.Rise(drive * flight, flight);
             } else if (wolf.Feeding) {
                 if (wolf.Pinning) {
@@ -2514,8 +2514,8 @@ public partial class WorldView : Node3D {
     /// <summary>Places the wolf at the player's throat as they fall, then holds its paws where they landed.</summary>
     private static Vector3 AtTheThroat(WolfModel model, Vector2 hunted) {
         if (model.Pinned > ActorAnimation.FallBackSeconds) return model.Root.Position;
-        var held = FallBackView.Throat(hunted, model.Toward, model.Pinned) - model.Root.Basis * model.Bite;
-        return StandsAt(new Vector2(held.X, held.Z));
+        var held = FallBackView.Throat(To3(hunted), model.Toward, model.Pinned) - model.Root.Basis * model.Bite;
+        return model.StandsAt(new Vector2(held.X, held.Z));
     }
 
     /// <summary>
@@ -2523,9 +2523,9 @@ public partial class WorldView : Node3D {
     /// up to hold it as they go down, then leaning to keep its jaws on it where they lie, with its forepaws at <paramref name="chest"/>.
     /// </summary>
     private static void PinAt(WolfModel model, Vector2 hunted, (Vector3 Left, Vector3 Right)? chest, float time, float dt) {
-        var throat = FallBackView.Throat(hunted, model.Toward, model.Pinned);
+        var throat = FallBackView.Throat(model.StandsAt(hunted), model.Toward, model.Pinned);
         bool lying = model.Pinned > ActorAnimation.FallBackSeconds;
-        model.Feed(time, dt, true, model.Pinned / ActorAnimation.FallBackSeconds, chest: chest, jawsUp: lying ? null : throat.Y, jaws: lying ? model.Root.Transform.AffineInverse() * throat : null);
+        model.Feed(time, dt, true, model.Pinned / ActorAnimation.FallBackSeconds, chest: chest, jawsUp: lying ? null : throat.Y - model.StandsAt(new Vector2(model.Root.Position.X, model.Root.Position.Z)).Y, jaws: lying ? model.Root.Transform.AffineInverse() * throat : null);
     }
 
     /// <summary>The wolf a downed player pushes at: the one knocking them down or pinning them, as drawn, or null.</summary>

@@ -32,9 +32,9 @@ public static class WolfBodiesChecks {
         var spots = new FeedingSpots(new Dictionary<Wolf, WolfModel> { [feeder] = model, [neighbor] = lowering });
         var fallen = new ActorState();
         var rig = new ActorRig(ActorSkin.Player);
-        FallBackView.FallBack(rig, fallen, fallen.Pose, 1, false, null);
+        FallBackView.FallBack(rig, fallen, fallen.Pose, 1, false, null, Vector3.Zero);
         var line = FeedingSpots.BodyLine(fallen);
-        model.Root.Position = FeedingSpots.OnTheBody(line, .3f, BodySide.Left).At;
+        model.Root.Position = FeedingSpots.OnTheBody(model, line, .3f, BodySide.Left).At;
         var free = spots.Place(feeder, model, fallen, rig, 1);
         // The neighbor stands nose to tail behind this spot. Its resting feeding pose clears the feeder,
         // but its muzzle still reaches into the spot as it lowers its head from standing.
@@ -78,7 +78,7 @@ public static class WolfBodiesChecks {
         float reared = ModelSteps.WolfTop(WolfModel.Rearing(1.1f, 0));
         Require(Math.Abs(reared - WolfBodies.RearedTop) < .05f, $"a reared wolf's model is {reared:0.00} m tall, not {WolfBodies.RearedTop} m");
         // The flight comes down on the hind paws, reared up with the jaws at the throat.
-        float throat = FallBackView.Throat(Vector2.Zero, Vector2.Down, 0).Y;
+        float throat = FallBackView.Throat(Vector3.Zero, Vector2.Down, 0).Y;
         for (float progress = 0; progress <= 1; progress += .125f) {
             model.Stand(0, 1, true); model.Leap(progress, 1, jawsUp: throat);
             float flown = Movement.Rise(progress * World.LeapSeconds, World.LeapSeconds);

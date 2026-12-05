@@ -130,7 +130,7 @@ public sealed class TugView(Func<World> world, Func<int, ActorState?> stateOf, F
         if (model.Pinned == 0) model.StepFrom = model.Root.Position;
         model.Pinned += dt;
         float fell = model.Pinned / ActorAnimation.FallBackSeconds;
-        var throat = FallBackView.Throat(fallen.Position, ActorAnimation.Forward(fallen.Yaw), float.MaxValue);
+        var throat = FallBackView.Throat(WorldView.StandsAt(fallen.Position), ActorAnimation.Forward(fallen.Yaw), float.MaxValue);
         var wait = (throat + WorldView.To3(wolf.LungeFrom) * WaitAside) with { Y = 0 };
         model.Yaw = Mathf.LerpAngle(model.Yaw, ActorAnimation.Yaw(-wolf.LungeFrom, model.Yaw), Math.Min(1, dt * 8));
         model.StandPlaced(wolf.Stagger);
