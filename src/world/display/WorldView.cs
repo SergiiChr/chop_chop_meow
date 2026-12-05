@@ -148,7 +148,10 @@ public partial class WorldView : Node3D {
     }
     // The host keeps the original teal; each guest keeps the first one free when it joined.
     internal static readonly string[] Shirts = { "2f7f86", "a8473a", "7a5c9e", "c9a23b" };
-    private readonly Dictionary<int, (ActorRig Rig, ActorState State, LocalClock WaterClock, (MeshInstance3D Mesh, Material Material)[] Parts)> crew = new();
+    private readonly Dictionary<int, (ActorRig Rig, ActorState State, LocalClock WaterClock)> crew = new();
+    private FerryView ferries = null!;
+    /// <summary>Workers who were in the air off a ferry's ramp on the last frame, who splash as they land.</summary>
+    private readonly HashSet<int> hopping = new();
     private readonly Dictionary<Wolf, WolfModel> wolves = new();
     private readonly Dictionary<TradeOrder, WorldModels.CartModel> carts = new();
     /// <summary>Town's carts no order holds, built while loading and reused for every trip.</summary>
@@ -352,7 +355,9 @@ public partial class WorldView : Node3D {
         WorldModels.Warm(warmStage); PileShape.Stage(warmStage, World.Data); LakeDressing.Warm(warmStage);
         scene.AddChild(warmStage);
         BuildGhosts();
-        for (int i = 0; i < World.Carts; i++) idleCarts.Push(NewCart());
+        for (int i = 0; i < Carts.Count; i++) idleCarts.Push(NewCart());
+        ferries = new FerryView(scene);
+        warmStage.AddChild(new FerryModel().Root);
         playerShirt = Shirts[0];
         playerRig = MakePlayerRig(playerShirt, true);
         playerRing = Torus(scene, .9f, 1, Vector3.Zero, Flat(new Color(.95f, .88f, .57f, .6f)));
@@ -860,6 +865,7 @@ public partial class WorldView : Node3D {
         if (AnimationReview) { UpdateReview(dt); SyncCamera(); UpdateFog(); overlay.QueueRedraw(); return; }
         // A menu holds everyone still, but what a replaced world had goes at once, or the start menu would show it.
         bool moved = dt > 0 || worldReplaced;
+        if (moved || EnvironmentReview) ferries.Sync(World, dt, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview, DrawsAt);
         if (moved || EnvironmentReview) UpdateActors(dt);
         ShowCaves(dt);
         SyncThings(dt);
@@ -962,6 +968,8 @@ public partial class WorldView : Node3D {
         Vector2 target = GatherFacing(subject, World.Player);
         // Under a low ceiling nobody jogs.
         if (World.Caves.Low && action is ActorAction.Jog or ActorAction.Run) action = ActorAction.Walk;
+        player.Wade(WadingAt(World.Me), dt);
+        action = ActorAnimation.InWater(action, player.Wading);
         if (pulseRemaining > 0 && (!moving || ActorAnimation.SwingsOnTheMove(pulseAction))) {
             action = pulseAction; target = pulseTarget;
             subject = ActorAnimation.SwingsOnTheMove(action) ? null : ThingAt(target);
@@ -1017,15 +1025,20 @@ public partial class WorldView : Node3D {
         foreach (var worker in World.Workers) {
             if (!crew.TryGetValue(worker.Id, out var entry)) {
                 var rig = new ActorRig(ActorSkin.Worker);
-                // Gathered and warmed now, so the first walk home at dusk makes no faded materials.
-                entry = (rig, new ActorState { Position = worker.Pos }, new LocalClock(.25f), FadeParts(rig.Root));
+                entry = (rig, new ActorState { Position = worker.Pos }, new LocalClock(.25f));
                 scene.AddChild(entry.Rig.Root); crew.Add(worker.Id, entry);
             }
             var state = entry.State;
             if (worldReplaced) state.Surface = default;
-            bool walking = worker.Pos.DistanceSquaredTo(state.Position) > .000001f;
+            // Someone standing on a ferry's deck is carried along without taking a step.
+            var deck = ferries.Stand(World, worker, out float hop);
+            bool aboard = worker.Passage == Passage.Aboard;
+            bool walking = !aboard && worker.Pos.DistanceSquaredTo(state.Position) > .000001f;
             var assignment = World.Find(worker.Assignment);
-            var work = ActorAnimation.WorkerAction(worker, assignment, walking, World.Data);
+            var work = hop >= 0 ? ActorAction.Hop : ActorAnimation.WorkerAction(worker, assignment, walking, World.Data);
+            if (deck != null) state.Surface = default;
+            if (hop < 0 && hopping.Remove(worker.Id) && worker.Passage == Passage.Landing) SplashAt(worker.Pos);
+            if (hop >= 0) hopping.Add(worker.Id);
             if (blowing.TryGetValue(-worker.Id, out var glassForge)) {
                 work = ActorAction.Glassblow; assignment = glassForge;
             }
@@ -1036,8 +1049,11 @@ public partial class WorldView : Node3D {
                 : work is ActorAction.Sit or ActorAction.Perch ? worker.Pos + Vector2.FromAngle(worker.LunchHeading) : work == ActorAction.Pack && assignment?.Kind == ThingKind.Packer ? worker.Pos + Vector2.Down.Rotated(assignment.Rotation)
                 : assignment is { Kind: ThingKind.Mine } mine ? Mines.Facing(mine, worker.Pos) : assignment?.Pos ?? worker.Pos;
             if (assignment is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) facing = PierSite.ConstructionTarget(assignment);
+            // A passenger looks the way the ferry's bow points: at the landing.
+            if (aboard && World.Ferries.Find(worker.Ferry) is FerryState ridden) facing = worker.Pos + World.Ferries.PoseOf(ridden).Bow;
             bool sameAction = state.Action == work;
-            state.Update(worker.Pos, work, facing, dt, eating: campfire.Eating);
+            state.Wade(deck == null ? Wading.Share(World.WaterDepth(worker.Pos)) : 0, dt);
+            state.Update(worker.Pos, work, facing, dt, backing: aboard, eating: campfire.Eating, playedTime: hop >= 0 ? hop * Ferries.HopSeconds : null);
             state.Mark = Mark(assignment, state, work);
             bool waterTool = BarrelHaul.Vessel(worker.Tool);
             var toolUnit = waterTool ? worker.ToolSlot.Object(worker.Tool) : null;
@@ -1070,15 +1086,14 @@ public partial class WorldView : Node3D {
                     filled = Vessels.LitersIn(loadUnit) > 0;
                 }
                 Pose(entry.Rig, state, Grade(ActorAnimation.Tool(work), slotted ?? worker.Tool, assignment?.Tools),
-                    surface: World, dt: dt, barrel: work == ActorAction.Carry && Barrel.In(worker.Bag) != null,
+                    surface: deck == null ? World : null, dt: dt, barrel: work == ActorAction.Carry && Barrel.In(worker.Bag) != null,
                     vessel: work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry ? vessel : null, filled: filled,
                     motion: World.Remote ? null : worker.SurfaceCrossing, report: World.ReportedCrossings.GetValueOrDefault(-worker.Id));
                 if (slotted != null) swung.Add(assignment!.Id);
             }
-            PlaceSpecialPose(entry.Rig, state);
+            if (deck is Vector3 onDeck) entry.Rig.Root.Position = onDeck; else PlaceSpecialPose(entry.Rig, state);
             entry.Rig.AnimateCampfireMusic(campfire.Instrument, campfire.Playing, campfire.Nodding, campfire.Beat);
             entry.Rig.Root.Visible = DrawsWorker(worker);
-            Fade(entry.Parts, entry.Rig.Root, TripFade(World.TripLeg(worker)));
             Work(state, work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry or ActorAction.Sit or ActorAction.Perch or ActorAction.Protest
                 or ActorAction.ClimbLadder or ActorAction.PourWater or ActorAction.FillVessel ? null : assignment, entry.Rig);
         }
@@ -1092,7 +1107,7 @@ public partial class WorldView : Node3D {
         // Removing while walking a dictionary is allowed, so no copy of its keys is needed.
         foreach (var (id, entry) in crew) {
             if (HasWorker(id)) continue;
-            fades.Remove(entry.Rig.Root); entry.Rig.Root.QueueFree(); crew.Remove(id);
+            entry.Rig.Root.QueueFree(); crew.Remove(id); hopping.Remove(id);
         }
     }
 
@@ -1147,6 +1162,10 @@ public partial class WorldView : Node3D {
     /// <summary>Shows the strikes while the torch is being lit, including while walking bent over.</summary>
     private static bool ShowsKindling(PlayerState who, bool moving) =>
         who.TorchKindling > 0 && !who.Sprinting && (!moving || Caves.StanceOf(who) == CaveStance.Bent);
+
+    /// <summary>How far toward knee-deep the water a player on foot stands in is; none underground, aboard a boat or inside a building.</summary>
+    private float WadingAt(PlayerState who) =>
+        who.CaveFloor != null || who.BoatId != 0 || who.PierShed != 0 || who.Sheltered != 0 ? 0 : Wading.Share(World.WaterDepth(who.Pos));
 
     private static float? KindlingTime(ActorAction action, PlayerState who) =>
         action == ActorAction.Kindle ? Math.Max(0, World.KindleSeconds - who.TorchKindling) : null;
@@ -1228,6 +1247,8 @@ public partial class WorldView : Node3D {
                 if (ActorAnimation.SwingsOnTheMove(other.Pulse)) other.PulseRemaining = 0;
             }
             action = WorkPose(action, subject);
+            state.Wade(WadingAt(p), dt);
+            action = ActorAnimation.InWater(action, state.Wading);
             bool steered = p.CaveFloor != null && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Kindle;
             if (steered) {
                 if (action is ActorAction.Jog or ActorAction.Run && Caves.StanceOf(p) != CaveStance.Standing) action = ActorAction.Walk;
@@ -1577,7 +1598,7 @@ public partial class WorldView : Node3D {
     private bool DrawsAt(Vector2 at) => SurfaceFirstPerson || World.Sees(at);
     /// <summary>Whether this window's player sees a thing now: in the valley from the valley, in the caves from its level of them.</summary>
     private bool InSight(Thing t) => t.CaveFloor != null ? World.Caves.Sees(t) : World.Sees(t.Pos);
-    private bool DrawsWorker(Worker w) => SurfaceFirstPerson ? !w.Home && w.WorkState != WorkerWorkState.Underground : World.Sees(w);
+    private bool DrawsWorker(Worker w) => SurfaceFirstPerson ? !World.Ferries.Hides(w) && w.WorkState != WorkerWorkState.Underground : World.Sees(w);
 
     private void CollectDrawnThings(List<Thing> into, bool everything) {
         if (!everything) { World.CollectKnown(into); return; }
@@ -2478,19 +2499,6 @@ public partial class WorldView : Node3D {
         if (World.TorchFlare > 0) Burst(at, Embers, 9, 2.8f, .35f, 3, .03f);
     }
 
-    /// <summary>Fully drawn for the first part of a trip, then fading to nothing at the turn.</summary>
-    private static float TripFade(float leg) => Math.Clamp((leg - .35f) / .55f, 0, 1);
-    // The cart walks at a steady pace until it is well down the valley, waits there out of view, and walks back for the return; the trade delay is unchanged.
-    internal const float CartSpeed = 2.2f, CartDistance = 16;
-    /// <summary>Seconds a cart takes to reach its pace as it sets off, and to stop at the signpost on its return, gathering and losing pace evenly.</summary>
-    private const float CartPicksUp = 1;
-    /// <summary>How far out a cart is <paramref name="elapsed"/> seconds into a trip of <paramref name="trip"/> seconds, from 0 at the signpost to 1 where it has gone from view.</summary>
-    internal static float CartLeg(float elapsed, float trip) {
-        float walking = Math.Max(0, Math.Min(elapsed, trip - elapsed));
-        return Math.Clamp(CartSpeed * Movement.Ramped(walking, CartPicksUp) / CartDistance, 0, 1);
-    }
-    /// <summary>Fully drawn for most of the walk, fading out over its last quarter.</summary>
-    private static float CartFade(float leg) => Math.Clamp((leg - .75f) / .25f, 0, 1);
     private readonly Dictionary<Node, float> fades = new();
     /// <summary>Rounds a fade to tenths and records it for the node, returning false when the node already shows that step.</summary>
     private bool FadeStep(Node node, float transparency, out float step) {
@@ -2504,38 +2512,46 @@ public partial class WorldView : Node3D {
         if (FadeStep(node, transparency, out float step)) SetFade(parts, step);
     }
 
+    /// <summary>Water thrown up where someone lands in it, with the sound of it.</summary>
+    private void SplashAt(Vector2 at) {
+        Burst(StandsAt(at) with { Y = CoastView.LevelAtTide(World.Beach.Tide) + .05f }, Splash, 9, 2.2f, .5f, 7, .05f);
+        Sounds?.Play("footsteps_water", at);
+    }
+
     private void SyncCarts(float dt) {
         // Carts whose trip ended go back to the pool first, so an order starting the same frame finds one.
         foreach (var (order, cart) in carts)
-            if (!World.Orders.Contains(order)) { fades.Remove(cart.Root); SetFade(cart.Parts, 0); cart.Root.Visible = false; carts.Remove(order); idleCarts.Push(cart); }
+            if (!World.Orders.Contains(order)) { cart.Root.Visible = false; carts.Remove(order); idleCarts.Push(cart); }
         foreach (var order in World.Orders) {
-            var sign = World.Find(order.Signpost);
             if (!carts.TryGetValue(order, out var cart)) {
                 // An order beyond Town's carts, such as an edited save's, gets a new one.
                 cart = idleCarts.Count > 0 ? idleCarts.Pop() : NewCart();
-                cart.Trip.Set(order.Elapsed, World.Time); cart.Distance = 0;
+                cart.Distance = 0; cart.Last = order.Pos; cart.Wading = 0;
+                cart.Yaw = ActorAnimation.Yaw(Terrain.Seaward, 0);
                 carts[order] = cart;
             }
-            float elapsed = cart.Trip.Follow(order.Elapsed, World.Time, dt), phase = elapsed / World.Data.TradeSeconds;
-            // The cart sets off down the valley and fades out on its way to Town, then fades back in on return.
-            float leg = CartLeg(elapsed, World.Data.TradeSeconds);
-            var pos = (sign?.Pos ?? Terrain.Spawn) + Terrain.Seaward * CartDistance * leg;
-            if (cart.Distance == 0) cart.Last = pos;
-            cart.Distance += (pos - cart.Last).Length();
-            // Out of view at the far end, it turns round to come back.
-            cart.Yaw = ActorAnimation.Yaw(phase < .5f ? Terrain.Seaward : -Terrain.Seaward, 0);
-            cart.Last = pos;
-            cart.Root.Position = To3(pos);
-            cart.Root.Visible = DrawsAt(pos) && leg < 1;
-            Fade(cart.Parts, cart.Root, CartFade(leg));
+            var deck = ferries.Stand(World, order, out _);
+            var step = order.Pos - cart.Last;
+            float moved = order.Passage == Passage.Aboard ? 0 : step.Length();
+            cart.Last = order.Pos;
+            // The courier pulls the cart the way it moves; aboard, it stands along the deck, turned round in Town for the way home.
+            if (order.Passage == Passage.Aboard && World.Ferries.Find(order.Ferry) is FerryState ridden) {
+                var bow = World.Ferries.PoseOf(ridden).Bow;
+                cart.Yaw = ActorAnimation.Yaw(order.Back ? bow : -bow, 0);
+            } else if (moved > .0005f) cart.Yaw = Mathf.LerpAngle(cart.Yaw, ActorAnimation.Yaw(step, cart.Yaw), 1 - MathF.Exp(-10 * dt));
+            cart.Distance += moved;
+            cart.Root.Position = deck ?? To3(order.Pos, World.WalkingHeight(order.Pos));
             cart.Root.Rotation = new Vector3(0, cart.Yaw, 0);
+            cart.Root.Visible = DrawsAt(order.Pos) && !World.Ferries.Hides(order);
             cart.Roll(cart.Distance);
-            // The courier walks with arms trailing back to the cart handle.
-            var stride = ActorAnimation.PoseAt(ActorAction.Walk, ActorAnimation.Advance(ActorAction.Walk, 0, cart.Distance), true) with { RaiseL = -22, RaiseR = -22, OutL = 12, OutR = 12, ElbowL = 8, ElbowR = 8, Lean = 10 };
+            // The courier walks with arms trailing back to the cart handle, and wades where the water is deep.
+            cart.Wading = Mathf.MoveToward(cart.Wading, deck == null ? Wading.Share(World.WaterDepth(order.Pos)) : 0, dt * 2.5f);
+            var walk = moved > .0005f ? ActorAnimation.PoseAt(ActorAction.Walk, ActorAnimation.Advance(ActorAction.Walk, 0, cart.Distance), true)
+                : ActorAnimation.PoseAt(ActorAction.Idle, 0, false);
+            var stride = ActorAnimation.Waded(walk, ActorAction.Carry, cart.Wading) with { RaiseL = -22, RaiseR = -22, OutL = 12, OutR = 12, ElbowL = 8, ElbowR = 8, Lean = 10 };
             cart.Courier.Show(stride, null, false);
             // A sale leaves with its crates and returns with the payment; a purchase leaves with the payment and returns with the goods.
-            bool back = phase >= .5f;
-            cart.Load(order.Buying == back ? order.Crates : 0, order.Buying && back, order.Buying != back);
+            cart.Load(order.Buying == order.Back ? order.Crates : 0, order.Buying && order.Back, order.Buying != order.Back);
         }
     }
 

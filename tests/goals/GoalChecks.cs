@@ -24,7 +24,7 @@ public static class GoalChecks {
     private static void CheckADeliveriesJobMeetsTheGoalOfAssigningAJob(GameData data) {
         foreach (bool ticked in new[] { false, true }) {
             var world = EmptyWorld(data);
-            var sign = world.Add(ThingKind.Signpost, new Vector2(10, 10));
+            var sign = world.Add(ThingKind.Signpost, ByTheSea);
             var worker = AddWorker(world, sign.Pos + Vector2.One);
             Require(!world.Reached("assigned"), "a worker with no job should not meet the goal of assigning one");
             if (ticked) world.SetDuty(worker, sign, JobKind.Deliveries, true); else world.Assign(worker, sign);

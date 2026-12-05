@@ -47,7 +47,7 @@ public partial class Net : Node {
     private const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 56;
+    private const int Protocol = 57;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     private const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -629,7 +629,8 @@ public partial class Net : Node {
         biteTargets.Clear();
         Sync(s.Wolves, EntryKey.Wolf, static w => w.Id, entries, true, null, null);
         foreach (var wolf in s.Wolves) if (wolf.Jump is { Valid: false }) throw new JsonException("Invalid wolf jump.");
-        Sync(s.Orders, EntryKey.Order, static o => o.Id, entries, false, null, null);
+        Sync(s.Orders, EntryKey.Order, static o => o.Id, entries, true, null, null);
+        Sync(s.Ferries, EntryKey.Ferry, static f => f.Id, entries, false, null, null);
         if (Changed(entries, new EntryKey(EntryKey.Work, 0)) is byte[] working) work = WorldUpdates.Read<Dictionary<int, WorkerWorkState>>(working);
         if (Changed(entries, new EntryKey(EntryKey.CampfireMusic, 0)) is byte[] campfireMusic) {
             var playing = WorldUpdates.Read<CampfireMusicState>(campfireMusic);
@@ -680,7 +681,7 @@ public partial class Net : Node {
         }
         if (!joining) (me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Braking) = (own.ActiveHotbar, own.InHand, own.GatherTarget, own.Selected, own.Sprinting, own.Braking);
         gone.Clear();
-        foreach (var o in goals.Keys) if (o is Worker w ? !s.Workers.Contains(w) : o is Wolf wolf ? !s.Wolves.Contains(wolf) : o is PlayerState p && !s.Players.Contains(p)) gone.Add(o);
+        foreach (var o in goals.Keys) if (o is Worker w ? !s.Workers.Contains(w) : o is Wolf wolf ? !s.Wolves.Contains(wolf) : o is TradeOrder cart ? !s.Orders.Contains(cart) : o is PlayerState p && !s.Players.Contains(p)) gone.Add(o);
         foreach (var o in gone) goals.Remove(o);
         s.Actor = me;
         Work();
@@ -728,10 +729,10 @@ public partial class Net : Node {
 
     // ---------- Merging into a guest's copy ----------
 
-    private static Vector2 Position(object o) => o switch { Worker w => w.Pos, Wolf w => w.Pos, PlayerState p => p.Pos, _ => Vector2.Zero };
+    private static Vector2 Position(object o) => o switch { Worker w => w.Pos, Wolf w => w.Pos, PlayerState p => p.Pos, TradeOrder cart => cart.Pos, _ => Vector2.Zero };
 
     private static void Place(object o, Vector2 at) {
-        if (o is Worker w) w.Pos = at; else if (o is Wolf wolf) wolf.Pos = at; else if (o is PlayerState p) p.Pos = at;
+        if (o is Worker w) w.Pos = at; else if (o is Wolf wolf) wolf.Pos = at; else if (o is PlayerState p) p.Pos = at; else if (o is TradeOrder cart) cart.Pos = at;
     }
 
     private static readonly Dictionary<Type, PropertyInfo[]> properties = new();

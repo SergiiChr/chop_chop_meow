@@ -85,7 +85,14 @@ public sealed class ActorState {
         Blend = Math.Min(1, Blend + dt / ActorAnimation.BlendSeconds);
         Moving = moving;
     }
-    public Pose Pose => ActorAnimation.Blended(From, FromTime, FromMoving, Action, Time, Moving, Blend, aim, fromAim, eatingWeight, fromEatingWeight);
+    /// <summary>How far toward knee-deep the water the actor walks through is, eased so the wading comes on and goes over a few steps.</summary>
+    public float Wading { get; private set; }
+
+    /// <summary>Eases <see cref="Wading"/> toward the water at the actor's feet, <paramref name="share"/> of the way to knee-deep.</summary>
+    public void Wade(float share, float dt) => Wading = Mathf.MoveToward(Wading, share, dt * 2.5f);
+
+    public Pose Pose => ActorAnimation.Waded(
+        ActorAnimation.Blended(From, FromTime, FromMoving, Action, Time, Moving, Blend, aim, fromAim, eatingWeight, fromEatingWeight), Action, Wading);
 
     /// <summary>True on the frame an action loop passes its impact moment.</summary>
     public bool Struck(float at) {

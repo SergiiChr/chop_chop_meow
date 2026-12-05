@@ -30,10 +30,10 @@ internal static class BoatChecks {
         var pier = PlaceFinishedPier(world);
         var boat = world.Boats.PlaceDocked(pier, 2);
         var host = world.Me;
-        world.Player = pier.ToWorld(new Vector2(-.15f, 8.9f));
+        world.Player = pier.ToWorld(new Vector2(1, 10.95f));
         Require(!world.Sees(SandIsland.Centre) && world.Boats.Board(boat), "the island should be beyond sight of the dock where the rower boards");
         var passenger = world.Arrive("passenger", 2);
-        passenger.Pos = pier.ToWorld(new Vector2(-.15f, 8.9f));
+        passenger.Pos = pier.ToWorld(new Vector2(1, 10.95f));
         Require(world.As(passenger, () => world.Boats.Board(boat)), "two players should fit on the same boat");
         world.As(passenger, () => world.Boats.Row(1, 1));
         Require(boat.Boat!.Thrust == 0 && boat.Boat.Helm == 0, "only the rower should steer the boat");
@@ -61,7 +61,7 @@ internal static class BoatChecks {
         var world = EmptyWorld(data);
         var pier = PlaceFinishedPier(world);
         var boat = world.Boats.PlaceDocked(pier, 2);
-        var dock = pier.ToWorld(new Vector2(-.15f, 8.9f));
+        var dock = pier.ToWorld(new Vector2(1, 10.95f));
         world.Player = dock;
         Give(world, "stone", 2);
         Require(world.Craft("stone_chisel"), "a hand recipe must be queued before boarding");
@@ -284,13 +284,13 @@ internal static class BoatChecks {
         var world = EmptyWorld(data);
         var pier = PlaceFinishedPier(world);
         var boat = world.Boats.PlaceDocked(pier, 2);
-        world.Player = pier.ToWorld(new Vector2(-.15f, 8.9f));
+        world.Player = pier.ToWorld(new Vector2(1, 10.95f));
         Require(world.Boats.Board(boat), "the rower must board at the end of the Pier");
         world.Tick(Boats.StepSeconds + .01f);
         var hull = FinishedBoatVertices();
 
         foreach (var (start, angle, thrust, endRail) in new[] {
-            (new Vector2(-.15f, 10.85f), MathF.PI / 2, -1, true),
+            (new Vector2(-.15f, 14.45f), MathF.PI / 2, -1, true),
             (new Vector2(3.1f, 4.5f), MathF.PI, 1, false),
             (new Vector2(2.1f, 3.3f), MathF.PI / 2 + .06f, 1, false),
             (new Vector2(2.1f, 3.3f), -MathF.PI / 2 + .06f, -1, false)
@@ -301,7 +301,7 @@ internal static class BoatChecks {
             world.Boats.Row(thrust, 0);
             world.Boats.Tick(3);
             var center = (boat.Pos - pier.Pos).Rotated(-pier.Rotation);
-            float rail = endRail ? 9.03f : 1.26f;
+            float rail = endRail ? PierSite.Finger.End.Y + .03f : 1.26f;
             float nearest = NearestHullPoint(hull, boat, pier, endRail);
             Require(center.DistanceTo(start) > .05f && nearest >= rail - .0001f && nearest < rail + .10f,
                 $"rowing at {Mathf.RadToDeg(angle):F1} degrees should bring the rocking hull just clear of the rail at {rail:F3} m, nearest timber {nearest:F3} m");
@@ -355,7 +355,7 @@ internal static class BoatChecks {
         var world = EmptyWorld(data);
         var pier = PlaceFinishedPier(world);
         var boat = world.Boats.PlaceDocked(pier, 2);
-        world.Player = pier.ToWorld(new Vector2(-.15f, 8.9f));
+        world.Player = pier.ToWorld(new Vector2(1, 10.95f));
         Require(world.Boats.Board(boat), "the helmsman starts aboard");
         world.Tick(Boats.StepSeconds + .01f);
         boat.Pos = Terrain.Point(264, 64);
@@ -372,7 +372,7 @@ internal static class BoatChecks {
         var world = EmptyWorld(data);
         var pier = PlaceFinishedPier(world);
         var boat = world.Boats.PlaceDocked(pier, 2);
-        world.Player = pier.ToWorld(new Vector2(-.15f, 8.9f));
+        world.Player = pier.ToWorld(new Vector2(1, 10.95f));
         Require(world.Boats.Board(boat), "the rower must be aboard for the allocation check");
         world.Tick(Boats.StepSeconds + .01f);
         world.Boats.Row(1, 1);

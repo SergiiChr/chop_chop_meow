@@ -39,12 +39,12 @@ public static class InventoryChecks {
         Require(bag.Room(Inventory.Coins) == 500 && bag.Room("wood") == 0, "only coins should use the larger stack");
 
         var world = EmptyWorld(data);
-        var sign = world.Add(ThingKind.Signpost, new Vector2(10, 10));
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
         world.Player = sign.Pos;
         SetCoins(world, 5);
         world.Transfer(world.Backpack, sign.Inventory, PackCrate(world, ("steel_axe", 1)), 1);
         Require(world.Sell(sign), "a loaded crate should sell");
-        SafeTick(world, data.TradeSeconds + .1f);
+        UntilCartsReturn(world);
         Require(world.Coins == 5 && sign.Wages![Inventory.Coins] == 42, "sale proceeds for the goods and their crate should arrive as whole coins in the wage slot");
         sign.Inventory.Add(Inventory.Coins, 1);
         Require(!world.Sell(sign) && sign.Inventory[Inventory.Coins] == 1, "coins themselves cannot be sold");

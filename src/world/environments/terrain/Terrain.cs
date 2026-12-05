@@ -17,6 +17,8 @@ public static class Terrain {
     public static readonly Vector2 Spawn = new(129, 146);
     public static readonly Vector2 Lake = Point(160, 14);
     public const float LakeRadius = 15;
+    /// <summary>The height of the lake's surface above the valley floor.</summary>
+    public const float LakeLevel = .025f;
     /// <summary>Where the shore starts, measured along the valley; beyond it is sea.</summary>
     public const float CoastLine = 240;
     internal const float LowTideShift = -.8f;
@@ -83,7 +85,7 @@ public static class Terrain {
     /// <summary>Deepest the sea floor gets.</summary>
     private const float SeaDepth = 6;
     /// <summary>Units out over which the sea floor drops one unit.</summary>
-    private const float SeaSlope = 8;
+    internal const float SeaSlope = 8;
 
     /// <summary>How far the ground lies below the valley floor: a bowl under the lake, falling from its shore, so whoever wades
     /// its shallows stands a little down, and a floor under the sea, falling from where walking stops; zero everywhere else.</summary>

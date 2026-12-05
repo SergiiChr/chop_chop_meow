@@ -33,7 +33,7 @@ internal static class WorkerSteps {
         return new DayCrew(world, tree, chest, near, forge, cutter, pumper, hauler);
     }
 
-    /// <summary>Runs a crew to dusk with a load in the cutter's bag and nowhere to put it, adds a trading post with a worker, and lets them all sign out.</summary>
+    /// <summary>Runs a crew to dusk with a load in the cutter's bag and nowhere to put it, adds a trading post with a worker, and lets them all take the ferry to Town.</summary>
     public static Thing SignOutCrew(DayCrew crew) {
         var world = crew.World;
         RunUntil(world, world.Data.DuskStarts * world.Data.DaySeconds - 2);
@@ -41,7 +41,8 @@ internal static class WorkerSteps {
         crew.Chest.Inventory.Filter("iron_bar", false, true);
         var sign = world.Add(ThingKind.Signpost, new Vector2(30, 20));
         world.Assign(AddWorker(world, sign.Pos), sign);
-        Work(world, 40);
+        Work(world, 320, () => world.Workers.All(w => w.Passage == Passage.Town));
+        Checks.Require(world.Workers.All(w => w.Passage == Passage.Town), "the whole crew should reach Town on the ferry before the night is out");
         return sign;
     }
 

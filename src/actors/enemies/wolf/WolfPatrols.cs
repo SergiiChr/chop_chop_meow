@@ -115,7 +115,7 @@ public sealed class WolfPatrols(World world) {
             if (wolf.Target != 0 || wolf.Jump != null) continue;
             if (wolf.DoorCheck != DoorCheckStage.None) { world.DoorCheck.Tick(wolf, dt); continue; }
             if (world.WolfHunt.RecoverFromHit(wolf, dt)) continue;
-            float step = dt * (wolf.Aggressive ? world.WolfHunt.RunSpeed : data.WolfTrot);
+            float step = dt * (wolf.Aggressive ? world.WolfHunt.RunSpeed : data.WolfTrot) * world.WadingPace(wolf.Pos);
             var from = wolf.Pos;
             switch (wolf.Mode) {
                 case WolfMode.Patrol:

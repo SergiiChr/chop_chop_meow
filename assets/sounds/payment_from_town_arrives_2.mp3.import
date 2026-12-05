@@ -3,12 +3,12 @@
 importer="mp3"
 type="AudioStreamMP3"
 uid="uid://ron3l5as6yas"
-path="res://.godot/imported/payment_from_town_arrives_2.mp3-60389a177f0a8d498f226b0b69e78006.mp3str"
+path="res://.godot/imported/payment_from_town_arrives_2.mp3-d128ccd9e52a9a70c821ce58c9190445.mp3str"
 
 [deps]
 
 source_file="res://assets/sounds/payment_from_town_arrives_2.mp3"
-dest_files=["res://.godot/imported/payment_from_town_arrives_2.mp3-60389a177f0a8d498f226b0b69e78006.mp3str"]
+dest_files=["res://.godot/imported/payment_from_town_arrives_2.mp3-d128ccd9e52a9a70c821ce58c9190445.mp3str"]
 
 [params]
 

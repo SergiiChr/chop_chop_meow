@@ -140,7 +140,9 @@ public sealed class WolfHunt(World world) {
             wolf.Attack = Math.Max(0, wolf.Attack - dt);
             var hold = HoldOf(wolf, packHold);
             bool attacking = WolfSnap.Active(wolf);
-            Hunt(wolf, dt, hold, speed, chase, course);
+            // Water slows a wolf as it slows its player, so wading in gains neither any ground.
+            float pace = world.WadingPace(wolf.Pos);
+            Hunt(wolf, dt, hold, speed * pace, chase * pace, course);
             if (!WolfSnap.Landed(wolf, attacking)) Face(wolf, from, dt, KeepsRound(wolf, hold));
         }
         world.WolfBodies.KeepApart(hunters, dt, packHold == LightHold.CirclesFire);

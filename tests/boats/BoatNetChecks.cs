@@ -16,7 +16,7 @@ public partial class Game {
         var guestStart = guest.Pos;
         var pier = PlaceFinishedPier(Hosted);
         var boat = Hosted.Boats.PlaceDocked(pier, 2);
-        var landing = pier.ToWorld(new Vector2(-.15f, 8.9f));
+        var landing = pier.ToWorld(new Vector2(1, 10.95f));
         Warp(Hosted, landing); Warp(guest, landing);
         bool SeesGuestCross(BoatStep step) {
             if (world.PlayerById(guest.Id) is not PlayerState copy || copy.BoatStep != step ||

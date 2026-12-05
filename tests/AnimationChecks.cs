@@ -404,6 +404,12 @@ public static class AnimationChecks {
             }
             var start = ActorAnimation.PoseAt(action, 0, false);
             var end = ActorAnimation.PoseAt(action, ActorAnimation.Duration(action) - .001f, false);
+            // A hop off a ferry's ramp happens once: it starts sunk at the edge with the arms back and ends landed on bent knees with the arms up.
+            if (action == ActorAction.Hop) {
+                Require(start.RaiseR < -10 && end.RaiseR > 20 && start.KneeL > 50 && end.KneeL > 50,
+                    "a hop should start sunk with the arms back and land on bent knees with the arms forward");
+                continue;
+            }
             Require(Math.Abs(start.RaiseR - end.RaiseR) < 2,
                 $"{action} should end with its right arm where it started");
             Require(Math.Abs(start.Lean - end.Lean) < 2, $"{action} should end with its lean where it started");

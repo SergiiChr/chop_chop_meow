@@ -42,6 +42,20 @@ public sealed class Beach(World world) {
         fromWaterline < -Terrain.SandWidth(across) ? 1.25f
             : -Terrain.OutToSea(at) / (HighTideShift(across) - Terrain.LowTideShift);
 
+    /// <summary>
+    /// Metres of sea a walker at this point stands in at the current tide.
+    /// The water deepens a metre every eight from its edge, over the flat sand the tide covers as over the sea floor.
+    /// </summary>
+    internal float Depth(Vector2 at) {
+        // No tide brings the sea this far up the valley.
+        if (Terrain.Along(at) < Terrain.CoastLine - 22) return 0;
+        float tide = Tide, level = LevelAtTide(tide);
+        if (SandIsland.NearShore(at)) return Math.Max(0, level - SandIsland.Height(at));
+        float across = Terrain.Across(at);
+        float inside = Terrain.Along(at) - Terrain.Waterline(across) + Shift(across, tide);
+        return inside <= 0 ? 0 : Math.Min(level + Terrain.FloorDepth(at), inside / Terrain.SeaSlope);
+    }
+
     /// <summary>Whether a point is sandy ground exposed at low tide on the mainland or island.</summary>
     internal static bool IsSand(Vector2 at) {
         if (SandIsland.Dry(at)) return true;

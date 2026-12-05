@@ -32,55 +32,57 @@ public static class TradeChecks {
     /// <summary>A crate of goods Town does not buy goes on the cart as a donation, which is no sale.</summary>
     private static void CheckASaveWithAWaterBottleOnTheWayLoads(GameData data) {
         var world = EmptyWorld(data);
-        var sign = world.Add(ThingKind.Signpost, new Vector2(10, 10));
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
         world.Player = sign.Pos;
         SetCoins(world, 100);
         Require(world.Buy(sign, Water.Full, 1), "Town should sell a water bottle");
         world.Deserialize(world.Serialize());
         var post = world.Find(sign.Id)!;
-        SafeTick(world, data.TradeSeconds + .1f);
+        UntilCartsReturn(world);
         Require(Vessels.Count(post.Output!, Water.Empty, Water.Liquid, Water.Capacity) == 1,
             "a save made while a bought water bottle is on its way should load, and the bottle arrive full");
     }
 
     private static void CheckDonationIsNoSale(GameData data) {
         var world = EmptyWorld(data);
-        var sign = world.Add(ThingKind.Signpost, new Vector2(10, 10));
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
         world.Player = sign.Pos;
         // A steel chisel is a steel tool, so only Town not buying it keeps this from counting as selling steel.
         world.Transfer(world.Backpack, sign.Inventory, PackCrate(world, ("steel_chisel", 1)), 1);
         Require(!world.Had(Inventory.Coins), "the recipe map should show coins as unknown before a payout");
         Require(world.Sell(sign), "a cart should take a crate of goods Town does not buy");
-        SafeTick(world, data.TradeSeconds + .1f);
+        UntilCartsReturn(world);
         Require(world.Orders.Count == 0 && !world.Reached("sold"), "a donation should not count as a sale");
         Require(world.Had(Inventory.Coins), "the recipe map should know coins from the payout for the crate itself");
     }
 
     /// <summary>
-    /// A worker assigned to the trading post fetches current prices once asked, walking down the valley and back in a
-    /// trade's time; with nobody assigned, prices cannot be fetched.
+    /// A worker assigned to the trading post fetches current prices once asked, taking the ferry to Town and back; with
+    /// nobody assigned, prices cannot be fetched.
     /// </summary>
     private static void CheckAssignedRunnerFetchesCurrentPrices(GameData data) {
         var world = EmptyWorld(data);
-        var sign = world.Add(ThingKind.Signpost, new Vector2(10, 10));
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
         world.Player = sign.Pos;
         SkipClock(world, data.DaySeconds * 2);
         Require(world.PriceAge == 2, "the price sheet should have aged before the errand");
-        // Past the skipped dawn, so its wages fall due before the runner is hired.
-        SafeTick(world, 90);
+        // Past the skipped dawn, so its wages fall due before the runner is hired, and early enough for the hire to come
+        // on the ferry and go to Town and back before lunch.
+        SafeTick(world, 10);
         Require(world.FetchBlock(sign) == "No worker assigned." && !world.FetchPrices(sign), "fetching prices needs a worker assigned to the signpost");
         var offer = data.HireOffers.OrderBy(o => o.Upfront).Last();
         SetCoins(world, (int)offer.Upfront);
         var runner = world.Hire(sign, offer);
         Require(runner != null, "a hiring offer should bring a worker");
+        UntilAshore(world, runner!);
         world.Assign(runner!, sign);
         Require(world.FetchPrices(sign), "the assigned worker should agree to fetch prices");
-        Require(runner!.Away > 0, "the assigned worker should set off for fresh prices");
+        Require(runner!.Errand == PriceErrand.Going, "the assigned worker should set off for fresh prices");
         Require(world.FetchBlock(sign) != null, "the assigned worker should set off only once");
-        SafeTick(world, data.TradeSeconds / 2);
-        Require(runner!.Pos.DistanceTo(sign.Pos + Vector2.One + Terrain.Seaward * World.TripDistance) < 1, "the runner should be furthest down the valley halfway through the errand");
-        SafeTick(world, data.TradeSeconds / 2 + .1f);
-        Require(runner.Away == 0, "the runner should be back from Town");
+        Work(world, 60, () => runner.Passage == Passage.Aboard);
+        Require(runner.Passage == Passage.Aboard && world.PriceAge == 2, "the runner should board the ferry for Town, the sheet still old");
+        Work(world, 300, () => runner.Errand == PriceErrand.None);
+        Require(runner.Errand == PriceErrand.None && runner.Passage == Passage.None, "the runner should be back from Town");
         Require(world.PriceAge == 0, "the runner should return with current prices");
         Require(Math.Abs(world.KnownPrice("berries") - world.UnitPrice("berries", false)) < .01f, "the runner should return with prices matching the market");
         Require(world.FetchBlock(sign) == null, "the runner's return should let prices be fetched again");
@@ -88,7 +90,7 @@ public static class TradeChecks {
 
     private static void CheckCartDeliversAfterFullTrip(GameData data) {
         var world = EmptyWorld(data);
-        var sign = world.Add(ThingKind.Signpost, new Vector2(10, 10));
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
         var output = sign.Output!;
         world.Player = sign.Pos;
         SetCoins(world, 100);
@@ -98,10 +100,10 @@ public static class TradeChecks {
         Require(world.Coins == coinsBeforeBuy - 16, "buy order should reserve coins immediately");
         Require(world.Orders.Count == 1, "buy order should put one cart on the road");
         Require(output.Count == 0, "buy order should leave goods in transit, not in the output");
-        SafeTick(world, 29.9f);
+        SafeTick(world, 20);
         Require(world.Orders.Count == 1 && output.Count == 0,
-                "cart must not deliver before the full 30-second trip");
-        SafeTick(world, .2f);
+                "cart must not deliver before it is home from Town");
+        UntilCartsReturn(world);
         var box = output.Items.Keys.SingleOrDefault(World.IsCrate);
         Require(world.Orders.Count == 0, "cart should finish the order after delivering");
         Require(box == null, "cart should not leave a box for a refillable bottle");
@@ -112,7 +114,7 @@ public static class TradeChecks {
     /// <summary>A sale pays when the cart returns and lowers demand, and the price sheet only changes when someone brings news.</summary>
     private static void CheckLooseGoodsNeverSellOrSendACart(GameData data) {
         var world = EmptyWorld(data);
-        var sign = world.Add(ThingKind.Signpost, new Vector2(10, 10));
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
         world.Player = sign.Pos;
         // The post refuses loose goods by hand, so they are put in directly.
         sign.Inventory.Add("wood", 3);
@@ -123,7 +125,7 @@ public static class TradeChecks {
 
     private static void CheckSaleLowersDemandAndNewsTravels(GameData data) {
         var world = EmptyWorld(data);
-        var sign = world.Add(ThingKind.Signpost, new Vector2(10, 10));
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
         var output = sign.Output!;
         world.Player = sign.Pos;
         SetCoins(world, 100);
@@ -138,8 +140,7 @@ public static class TradeChecks {
         float loweredDemand = world.Demand("steel_axe");
         Require(loweredDemand < 1 && world.KnownPrice("steel_axe") == quotedPrice, "selling should lower demand while the price sheet still shows old news");
         Require(!world.Sell(sign), "an empty market has nothing to sell");
-        SafeTick(world, 30.1f);
-        Require(world.Orders.Count == 0, "sale proceeds should arrive after the order is complete");
+        UntilCartsReturn(world);
         Require(sign.Wages![Inventory.Coins] > 0, "sale proceeds should arrive in the wage slot when the cart returns");
         Require(output[Inventory.Coins] == 0, "sale proceeds should not go to the market output");
         Require(world.Coins == coinsBeforeSale, "sale proceeds should not go straight to the player");
@@ -155,12 +156,12 @@ public static class TradeChecks {
 
     private static void CheckBoughtToolsArriveOneByOneAndSellBackInCrate(GameData data) {
         var world = EmptyWorld(data);
-        var sign = world.Add(ThingKind.Signpost, new Vector2(10, 10));
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
         world.Player = sign.Pos;
         SetCoins(world, 20000);
         int lot = data.CrateCapacity;
         Require(world.Buy(sign, "steel_axe", lot), "market should accept a large affordable purchase of tools");
-        SafeTick(world, data.TradeSeconds + .1f);
+        UntilCartsReturn(world);
         // Tools take a slot each, so what the output boxes cannot hold waits in a box beside the post.
         int delivered = sign.Output!["steel_axe"] + world.Things.Where(t => t.Kind == ThingKind.Grave).Sum(t => t.Inventory["steel_axe"]);
         Require(delivered == lot, "every bought tool should arrive");
@@ -170,7 +171,7 @@ public static class TradeChecks {
         string crate = PackCrate(world, ("steel_axe", lot));
         world.Player = sign.Pos;
         Require(world.Transfer(world.Backpack, sign.Inventory, crate, 1) == 1 && world.Sell(sign), "market should accept the purchased tools back in a crate");
-        SafeTick(world, data.TradeSeconds + .1f);
+        UntilCartsReturn(world);
         int paid = sign.Wages![Inventory.Coins] + sign.Output[Inventory.Coins];
         Require(world.Coins + paid < 20000, "buying tools and selling them straight back must lose coins");
         // 12 axes at 39 coins and the crate at 3.15, rounded down.
@@ -183,23 +184,23 @@ public static class TradeChecks {
         world.Player = sign.Pos;
         SetCoins(world, 100);
         Require(world.Buy(sign, "wheat_seeds", 1) && world.Buy(sign, "fertilizer", 1), "Town should sell wheat seeds and fertilizer");
-        SafeTick(world, data.TradeSeconds + .1f);
+        UntilCartsReturn(world);
         var bags = sign.Output!.Items.Keys.Where(World.IsCrate).Select(id => world.Packed(id)!).ToList();
         Require(bags.Any(b => b["wheat_seeds"] == data.Market.Buys["wheat_seeds"]) && bags.Any(b => b["fertilizer"] == data.Market.Buys["fertilizer"]), "seeds and fertilizer should arrive by the crate");
     }
 
     private static void CheckCartTakesACrateWhoseFirebugsDiedAsADonation(GameData data) {
         var world = EmptyWorld(data);
-        var byHand = world.Add(ThingKind.Signpost, new Vector2(10, 10));
-        var whenFull = world.Add(ThingKind.Signpost, new Vector2(12, 10));
-        world.Player = new Vector2(11, 11);
+        var byHand = world.Add(ThingKind.Signpost, ByTheSea);
+        var whenFull = world.Add(ThingKind.Signpost, ByTheSea + new Vector2(2, 0));
+        world.Player = ByTheSea + new Vector2(1, 1);
         float caught = world.Time;
         world.Transfer(world.Backpack, byHand.Inventory, PackCrate(world, (Firebugs.Item, 1)), 1);
         world.Transfer(world.Backpack, whenFull.Inventory, PackCrate(world, (Firebugs.Item, 1)), 1);
         for (int i = 2; i < World.MarketSlots; i++) world.Transfer(world.Backpack, whenFull.Inventory, PackCrate(world, ("berries", 12)), 1);
         world.SetAutoSell(whenFull, true);
         RunUntil(world, caught + 3 * data.DaySeconds + 1);
-        world.Player = new Vector2(11, 11);
+        world.Player = ByTheSea + new Vector2(1, 1);
         Require(byHand.Inventory["crate"] == 1 && whenFull.Inventory["crate"] == 1 && world.Orders.Count == 0,
             "a crate whose firebugs all died should wait in the market as an empty crate");
         Require(world.Sell(byHand) && world.Orders.Single().Value == 0 && byHand.Inventory.Count == 0,
@@ -209,13 +210,13 @@ public static class TradeChecks {
         Require(world.Orders.Count == 2 && world.Orders[1].Crates == World.MarketSlots && whenFull.Inventory.Count == 0,
             "a post set to sell on its own should send its empty crate along once every slot holds a crate");
         var said = new List<string>(); world.Notify = said.Add;
-        SafeTick(world, data.TradeSeconds + .1f);
+        UntilCartsReturn(world);
         Require(said.Contains("Cart returned with 0 coins. Donated 1 Wood crate."), "the returning cart should say the empty crate was donated");
     }
 
     private static void CheckMarketTakesCratesAndDonations(GameData data) {
         var world = EmptyWorld(data);
-        var sign = world.Add(ThingKind.Signpost, new Vector2(10, 10));
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
         world.Player = sign.Pos;
         string chisel = PackCrate(world, ("steel_chisel", 1));
         string empty = PackCrate(world);
@@ -236,7 +237,7 @@ public static class TradeChecks {
         Require(world.Sell(sign), "a cart should take a crate of goods Town does not buy");
         Require(world.Orders.Last().Value == 3, "donated goods should pay nothing beyond the crate");
         var said = new List<string>(); world.Notify = said.Add;
-        SafeTick(world, data.TradeSeconds + .1f);
+        UntilCartsReturn(world);
         Require(said.Any(m => m.EndsWith("Donated 1 Steel chisel.")), "the returning cart should say what was donated");
         SetCoins(world, 1000);
         Require(world.Buy(sign, "canned_meat_stew", 2), "boxed goods should be bought from the post");
@@ -244,7 +245,7 @@ public static class TradeChecks {
         // A crate of 12 at 12.15 each plus its crate at 3.15 is 148.95; a quarter more, rounded up, is 187.
         Require(world.Coins == 1000 - 2 * 187, "boxed goods should cost the crate price");
         Require(world.LotPrice("canned_meat_stew") > data.Market.Buys["canned_meat_stew"] * world.UnitPrice("canned_meat_stew", false), "a bought crate costs more than its contents would sell for");
-        SafeTick(world, data.TradeSeconds + .1f);
+        UntilCartsReturn(world);
         var bought = sign.Output!.Items.Keys.Where(World.IsCrate).ToList();
         Require(bought.Count == 2 && bought.All(id => world.Packed(id)?["canned_meat_stew"] == 12), "each bought crate should arrive packed with one purchase");
         SetNeeds(world, hunger: 30); Give(world, "canned_meat_stew", 1); world.Consume("canned_meat_stew");
@@ -309,12 +310,14 @@ public static class TradeChecks {
     /// <summary>A runner reassigned on the way to Town calls the errand off rather than freezing on the road.</summary>
     private static void CheckReassigningARunnerCallsOffTheErrand(GameData data) {
         var world = EmptyWorld(data);
-        var sign = world.Add(ThingKind.Signpost, new Vector2(10, 10));
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
         var runner = AddWorker(world, sign.Pos);
         world.Player = sign.Pos; world.Assign(runner, sign);
         Require(world.FetchPrices(sign), "the assigned worker should set off for prices");
-        SafeTick(world, data.TradeSeconds / 4);
+        SafeTick(world, 2);
         world.Assign(runner, null);
-        Require(runner.Away == 0, "reassigning a runner should call off the errand rather than freeze them on the road");
+        Require(runner.Errand == PriceErrand.None, "reassigning a runner should call off the errand");
+        SafeTick(world, 1);
+        Require(runner.Passage == Passage.None, "a runner called off before boarding should stay in the valley");
     }
 }

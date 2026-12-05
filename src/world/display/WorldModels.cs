@@ -1033,10 +1033,8 @@ public static class WorldModels {
         private readonly Node3D[] wheels = new Node3D[2];
         public float Distance, Yaw;
         public Vector2 Last;
-        /// <summary>Seconds into its order's trip as the cart's walk shows them.</summary>
-        public readonly LocalClock Trip = new(1);
-        /// <summary>The meshes and their own materials, whose faded copies are made with the cart, for fading it as it leaves view.</summary>
-        public readonly (MeshInstance3D Mesh, Material Material)[] Parts;
+        /// <summary>How far toward knee-deep the water the courier pulls the cart through is, eased like a walker's.</summary>
+        public float Wading;
 
         public CartModel() {
             Root.AddChild(Courier.Root);
@@ -1060,7 +1058,6 @@ public static class WorldModels {
             }
             Cash = Pivot(cart, new Vector3(0, .4f, 0));
             Add(Cash, CartShape.Payment, CartShape.Steel, Vector3.Zero);
-            Parts = FadeParts(Root);
             BuildShaders(Root);
         }
 

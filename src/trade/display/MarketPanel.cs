@@ -75,21 +75,23 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
         var road = new CartRoad { Name = "cart", Cart = Icons.Of("trade_cart"), CustomMinimumSize = new Vector2(0, 30), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Pass };
         row.AddChild(road);
         row.AddChild(Style.Glyph("line_town", 26, Style.Rim));
-        var left = Style.Heading("", 15); left.CustomMinimumSize = new Vector2(40, 0); left.HorizontalAlignment = HorizontalAlignment.Right; row.AddChild(left);
+        var left = Style.Heading("", 15); left.CustomMinimumSize = new Vector2(48, 0); left.HorizontalAlignment = HorizontalAlignment.Right; row.AddChild(left);
         // Redrawn only when a cart moves a whole pixel's worth, and the time when the seconds left change.
+        // A trip is as long as the walk to the ferry and the crossing take, so the time left is an estimate.
         int seconds = -1;
         live.Watch(() => {
             road.Trips.Clear();
-            TradeOrder? next = null; int moved = 0;
+            float soonest = float.PositiveInfinity; int moved = 0;
             foreach (var o in world.Orders) {
                 if (o.Signpost != thing.Id) continue;
-                float trip = o.Elapsed / world.Data.TradeSeconds; road.Trips.Add(trip); moved += (int)(trip * 400);
-                if (next == null || o.Elapsed > next.Elapsed) next = o;
+                float left = world.Carts.SecondsLeft(o), trip = o.Elapsed / Math.Max(.001f, o.Elapsed + left);
+                road.Trips.Add(trip); moved += (int)(trip * 400);
+                soonest = Math.Min(soonest, left);
             }
-            seconds = next == null ? -1 : (int)MathF.Ceiling(Math.Max(0, world.Data.TradeSeconds - next.Elapsed));
+            seconds = float.IsInfinity(soonest) ? -1 : (int)MathF.Ceiling(soonest);
             return moved;
         }, _ => road.QueueRedraw());
-        live.Watch(() => seconds, away => { left.Text = away < 0 ? "" : $"{away} s"; road.TooltipText = away < 0 ? "No carts on the road." : $"Cart back in {away} s"; });
+        live.Watch(() => seconds, away => { left.Text = away < 0 ? "" : $"~{away} s"; road.TooltipText = away < 0 ? "No carts on the road." : $"Cart back in about {away} s"; });
     }
 
     private void HireOffers() {

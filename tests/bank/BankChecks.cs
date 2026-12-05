@@ -15,11 +15,11 @@ public static class BankChecks {
 
     private static void CheckWageSlotTakesOnlyCoinsAndPaysWagesFirst(GameData data) {
         var world = EmptyWorld(data);
-        var sign = world.Add(ThingKind.Signpost, new Vector2(10, 10));
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
         world.Player = sign.Pos;
         sign.Wages!.Add(Inventory.Coins, 4995);
-        PlaceOrder(world, new TradeOrder { Goods = new() { ["wood"] = 1 }, Buying = false, Value = 12, Signpost = sign.Id });
-        SafeTick(world, data.TradeSeconds + .1f);
+        PlaceOrder(world, new TradeOrder { Goods = new() { ["wood"] = 1 }, Buying = false, Value = 12, Signpost = sign.Id, Back = true });
+        SafeTick(world, .5f);
         Require(sign.Wages[Inventory.Coins] == 5007 && sign.Output![Inventory.Coins] == 0, "the wage slot should have no limit: every sale coin lands there, past a thousand too");
         sign.Output.Add(Inventory.Coins, 7);
         Give(world, "wood", 1);
@@ -40,7 +40,7 @@ public static class BankChecks {
     /// <summary>A bank holding more than a stack of coins keeps them in its one cell through a save and still takes more.</summary>
     private static void CheckBankKeepsCoinsPastAThousandAcrossASave(GameData data) {
         var world = EmptyWorld(data);
-        var sign = world.Add(ThingKind.Signpost, new Vector2(10, 10));
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
         sign.Wages!.Add(Inventory.Coins, 5000);
         var loaded = EmptyWorld(data);
         loaded.Deserialize(world.Serialize());

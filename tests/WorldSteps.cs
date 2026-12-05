@@ -246,6 +246,27 @@ internal static class WorldSteps {
         }
     }
 
+    /// <summary>
+    /// A spot ten metres up the valley from the middle of the mainland shore.
+    /// A trading post here has a short way to the ferry, so a trade or a trip to Town takes about a minute.
+    /// </summary>
+    public static readonly Vector2 ByTheSea = Terrain.Point(Terrain.Waterline(0) - 10, 0);
+
+    /// <summary>Seconds within which a cart from a post by the sea, or from the starting clearing, is surely home.</summary>
+    private const float CartLimit = 400;
+
+    /// <summary>Runs the world with the player fed until every trade cart is home from Town and its order settled.</summary>
+    public static void UntilCartsReturn(World world) {
+        Work(world, CartLimit, () => world.Orders.Count == 0);
+        Require(world.Orders.Count == 0, $"every cart should be home from Town within {CartLimit} seconds");
+    }
+
+    /// <summary>Runs the world with the player fed until a worker is in the valley on no trip to Town.</summary>
+    public static void UntilAshore(World world, Worker worker) {
+        Work(world, CartLimit, () => worker.Passage == Passage.None);
+        Require(worker.Passage == Passage.None, $"{worker.Name} should be ashore within {CartLimit} seconds, not {worker.Passage}");
+    }
+
     /// <summary>Runs the world with the player fed and out of the wolves' way, through nights as well, until a condition holds.</summary>
     public static void Work(World world, float seconds, Func<bool>? until = null) {
         for (; seconds > 0 && until?.Invoke() != true; seconds -= Step) {

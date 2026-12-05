@@ -10,7 +10,7 @@ public static class PierSite {
     internal const float ApproachDepth = -2.15f;
     internal const float StairWidth = 2.22f, StairDepth = .20f, StairThickness = .17f;
     internal static readonly Rect2 MainDeck = new(-4.4f, -1.4f, 5.6f, 6.24f), WestApron = new(-4.4f, 4.84f, 1.12f, .36f),
-        Finger = new(-1.68f, 4.84f, 2.88f, 4.16f);
+        Finger = new(-1.68f, 4.84f, 2.88f, 7.76f);
     public static readonly Vector2 Shed = new(-2.5f, 3);
 
     /// <summary>Metres from a spot to the nearest of the Pier's deck and its finger out to sea, or zero on them.</summary>
@@ -89,8 +89,8 @@ public static class PierSite {
     internal static System.ReadOnlySpan<float> SlipTieZ => slipTieZ;
 
     private static readonly Rect2[] rubRails = [
-        Centered(new(1.215f, 3.8f), new(.09f, 10.31f)),
-        Centered(new(-.23f, 8.985f), new(2.90f, .09f))
+        Centered(new(1.215f, (Finger.End.Y - 1.4f) / 2), new(.09f, Finger.End.Y + 1.31f)),
+        Centered(new(-.23f, Finger.End.Y - .015f), new(2.90f, .09f))
     ];
     internal static System.ReadOnlySpan<Rect2> RubRails => rubRails;
     // Rub rails and the cradle are boat obstacles, not walking surfaces or sand footprints.

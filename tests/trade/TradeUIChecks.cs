@@ -52,7 +52,7 @@ public partial class Game {
         await Click(Named("filters_close")!);
         int before = world.DayRevenue;
         Require(world.DailyWages == 0 && BankRevenue() == ($"+{before}", Style.Warn), "With no sale today the bank must show today's coins in red, under the wages.");
-        Hosted.Tick(world.Data.TradeSeconds);
+        CartsReturn();
         // A crate of 12 berries at 0.82 and the crate at 3.15 pay 12 coins.
         await Until(() => BankRevenue() == ($"+{before + 12}", Style.Ready), "the bank showing the sale's 12 coins in green, above no wages", 2);
         RemoveThings(Hosted, t => t == sign); Drop(Hosted, Inventory.Coins, 999);
@@ -88,8 +88,8 @@ public partial class Game {
         Hosted.Assign(hired!, sign); await ClickOn(sign);
         Require(!Named("fetch")!.Disabled, "With a worker assigned, fresh prices can be fetched.");
         await Click(Named("fetch")!);
-        Require(hired!.Away > 0, "Fetching must send the assigned worker to Town.");
-        Hosted.Fire(hired); Hosted.Tick(world.Data.TradeSeconds); RemoveThings(Hosted, t => t == sign || t.Kind == ThingKind.Grave); Drop(Hosted, Inventory.Coins, 999);
+        Require(hired!.Errand != PriceErrand.None, "Fetching must send the assigned worker for Town's prices.");
+        Hosted.Fire(hired); RemoveThings(Hosted, t => t == sign || t.Kind == ThingKind.Grave); Drop(Hosted, Inventory.Coins, 999);
         await CloseWithEsc();
     }
 

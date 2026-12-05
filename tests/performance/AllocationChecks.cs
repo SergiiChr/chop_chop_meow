@@ -37,6 +37,7 @@ public static class AllocationChecks {
         Test(CheckSleepWhileTimeRunsFasterAllocatesNothing, data);
         Test(CheckWolvesAtACabinsDoorAllocateNothing, data);
         Test(CheckAFirebugDartingFromThePlayerAllocatesNothing, data);
+        Test(FerryChecks.CheckAWorkerRidingTheFerryToTownAndBackAllocatesNothing, data);
     }
 
     private static void CheckWalkingAFreshValleyAllocatesNothing(GameData data) {

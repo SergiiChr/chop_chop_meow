@@ -31,8 +31,11 @@ public sealed class Boats(World world) {
         ? Mathf.SmoothStep(.38f, .95f, 1 - SeatShare(rower, time)) : 0;
 
     internal const float HullHalfLength = 1.17f, HullRadius = .425f;
+    internal const string FerryLandsHere = "The ferry lands here. Row clear of it to get out.";
     private const float BoardReach = 2.65f, MoorReach = 2.3f;
-    private static readonly Vector2[] BerthOffsets = [new(2.35f, 2.15f), new(2.35f, 6.55f), new(-.15f, 10.77f)];
+    /// <summary>Metres between one berth and the next along the Pier's side.</summary>
+    internal const float BerthSpacing = 4.4f;
+    private static readonly Vector2[] BerthOffsets = [new(2.35f, 2.15f), new(2.35f, 2.15f + BerthSpacing), new(2.35f, 2.15f + 2 * BerthSpacing)];
 
     private static readonly BoatLaunch[] LaunchRoutes = Array.ConvertAll(BerthOffsets, static at => new BoatLaunch(at));
     // A saved timer can outlast its current course when its dock has moved.
@@ -204,6 +207,8 @@ public sealed class Boats(World world) {
         if (p.BoatStep != BoatStep.None || world.Find(p.BoatId) is not { Boat: not null } boat) return false;
         if (world.Forwarded(Verb.LeaveBoat)) return true;
         if (LandingPoint(boat) is not Vector2 landing) { world.Say("Row alongside a dock or a sandy shore to get out."); return false; }
+        // A boat left where a ferry lands would keep it from coming in.
+        if (p.BoatSeat == 0 && world.Ferries.LandsAt(boat.Pos, Vector2.FromAngle(boat.Boat!.Heading))) { world.Say(FerryLandsHere); return false; }
         if (p.BoatSeat == 0) {
             Stop(boat.Boat!);
             MoorAtLanding(boat);
@@ -277,6 +282,7 @@ public sealed class Boats(World world) {
     private bool CanFloat(Thing boat, Vector2 at, Vector2 forward) {
         var bow = forward * 1.09f;
         if (!Navigable(at - bow) || !Navigable(at + bow) || !DeckAllows(boat, at, forward)) return false;
+        if (world.Ferries.Blocks(at, forward, boat.Boat!.LaunchLeft > 0)) return false;
         foreach (var other in world.ThingsOf(ThingKind.Boat))
             if (other != boat && HullTouches(at, forward, other)) return false;
         return true;

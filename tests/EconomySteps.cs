@@ -35,7 +35,7 @@ internal static class EconomySteps {
                 world.Transfer(world.Backpack, sign.Inventory, PackCrate(world, (item, count)), 1);
             }
             Require(world.Sell(sign), "Town should take a day's basket");
-            Work(world, world.Data.TradeSeconds + .5f);
+            UntilCartsReturn(world);
             coins += sign.Wages!.Remove(Inventory.Coins, sign.Wages[Inventory.Coins]) + sign.Output!.Remove(Inventory.Coins, sign.Output[Inventory.Coins]);
         }
         return coins;

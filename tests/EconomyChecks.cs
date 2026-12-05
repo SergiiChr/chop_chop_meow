@@ -74,7 +74,7 @@ public static class EconomyChecks {
         Require(sells.Where(p => data.IsFood(p.Key)).All(food => sells.Where(p => data.Items[p.Key].Tool != "").All(tool => food.Value.Drop < tool.Value.Drop)),
                 "food demand should be steadier than tool demand");
         var world = new World(data, false);
-        var sign = world.Add(ThingKind.Signpost, new Vector2(20, 20));
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
         world.Player = sign.Pos;
         var takings = new List<int>();
         for (int day = 1; day <= 4; day++) {
@@ -82,12 +82,13 @@ public static class EconomyChecks {
             takings.Add(Sell(world, sign, sells.ToDictionary(p => p.Key, p => p.Value.Daily)));
         }
         GD.Print($"Economy: a day's basket sells for {string.Join(", ", takings)} coins on four days running");
-        // Sales round down to whole coins, so the float recovery can cost one coin.
-        Require(takings.All(t => Math.Abs(t - takings[0]) <= 1), "a day's basket should sell for the same every day");
+        // A basket goes out on several carts, and demand recovers a little while each is away.
+        // The tide changes how long a cart wades, so a day's takings move by a few coins: within a five-hundredth.
+        Require(takings.All(t => Math.Abs(t - takings[0]) <= takings[0] / 500), "a day's basket should sell for the same every day");
 
         foreach (var (item, demand) in sells.Where(p => p.Value.Steady > 0)) {
             var fresh = new World(data, false);
-            var post = fresh.Add(ThingKind.Signpost, new Vector2(20, 20));
+            var post = fresh.Add(ThingKind.Signpost, ByTheSea);
             fresh.Player = post.Pos;
             int crates = (demand.Steady + data.CrateCapacity - 1) / data.CrateCapacity;
             int full = (int)MathF.Floor(demand.Steady * data.Market.Goods[item].Price + crates * data.Market.CratePrice);
@@ -105,7 +106,7 @@ public static class EconomyChecks {
         var sign = world.Add(ThingKind.Signpost, world.Player + new Vector2(2, 0));
         world.Transfer(world.Backpack, sign.Inventory, PackCrate(world, ("berries", 12)), 1);
         Require(world.Sell(sign), "a crate of berries should go to Town");
-        Work(world, data.TradeSeconds + .5f);
+        UntilCartsReturn(world);
         int revenue = sign.Wages![Inventory.Coins] + sign.Output![Inventory.Coins];
         Require(revenue > 0 && world.DayRevenue == revenue, "coins from a returned sale must count as the day's revenue");
 

@@ -211,7 +211,8 @@ public sealed partial class GameData {
     public float LunchHour { get; } = 12;
     /// <summary>Days from one full moon to the next; new-moon nights are the darkest.</summary>
     public float MoonCycleDays { get; } = 8;
-    public float TradeSeconds { get; } = 30;
+    /// <summary>Seconds of a morning the ferry in and the walk from it are counted as when a workday's length is worked out.</summary>
+    public float MorningFerrySeconds { get; } = 15;
     public float GatherSeconds { get; } = 2;
     /// <summary>Tiles a second the player walks.</summary>
     public float WalkSpeed { get; } = 4.2f;
@@ -274,8 +275,8 @@ public sealed partial class GameData {
     public float PackSeconds { get; } = 1.5f;
     /// <summary>How much faster a crafting bench works than crafting by hand.</summary>
     public float BenchSpeed { get; } = 2;
-    /// <summary>A worker's time on duty in a day: dawn to dusk, less lunch and the walk in.</summary>
-    public float WorkdaySeconds => DuskStarts * DaySeconds - HourSeconds - TradeSeconds / 2;
+    /// <summary>A worker's time on duty in a day: dawn to dusk, less lunch and the ferry in.</summary>
+    public float WorkdaySeconds => DuskStarts * DaySeconds - HourSeconds - MorningFerrySeconds;
     public static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true, WriteIndented = true };
     /// <summary>The game's values, checked to fit together.</summary>
     public static GameData Create() {
@@ -291,7 +292,7 @@ public sealed partial class GameData {
         return data;
     }
     private void Validate() {
-        if (DaySeconds <= 0 || TradeSeconds <= 0 || GatherSeconds <= 0 || DuskStarts <= 0 || NightStarts >= 1 || LunchHour < 6 || LunchHour + 1 > 6 + DuskStarts * 24 || RespawnSeconds < 0 || HungerHours <= 0 || ThirstHours <= 0 || CampfireHours <= 0 || MoonCycleDays <= 0 || BerryRegrowHours <= 0 || HireOffers.Count == 0 || HireOffers.Exists(o => o.Upfront < 0 || o.Wage < 0) || SightRadius <= 0 || CrateCapacity <= 0 || PackSeconds <= 0 || BenchSpeed <= 0 || SprintSpeed < 1 || SprintDrain < 1 || WalkSpeed <= 0 || GravelSpeed < 1 || WolfChase <= 1 || WolvesPerDen < 1 || WolfHealth <= 0 || WolfBite <= 0 || WolfTrot <= 0 || WolfSightRange <= 0 || WolfSightRange >= SmellRadius || HowlRadius <= 0 || LoneHowlSeconds <= 0 || PackHowlSeconds <= 0 || WolfRetreatStarts <= NightStarts || !Items.ContainsKey(World.Crate) || !Items.ContainsKey(Water.Empty) || !Items.ContainsKey(Water.Full))
+        if (DaySeconds <= 0 || MorningFerrySeconds <= 0 || GatherSeconds <= 0 || DuskStarts <= 0 || NightStarts >= 1 || LunchHour < 6 || LunchHour + 1 > 6 + DuskStarts * 24 || RespawnSeconds < 0 || HungerHours <= 0 || ThirstHours <= 0 || CampfireHours <= 0 || MoonCycleDays <= 0 || BerryRegrowHours <= 0 || HireOffers.Count == 0 || HireOffers.Exists(o => o.Upfront < 0 || o.Wage < 0) || SightRadius <= 0 || CrateCapacity <= 0 || PackSeconds <= 0 || BenchSpeed <= 0 || SprintSpeed < 1 || SprintDrain < 1 || WalkSpeed <= 0 || GravelSpeed < 1 || WolfChase <= 1 || WolvesPerDen < 1 || WolfHealth <= 0 || WolfBite <= 0 || WolfTrot <= 0 || WolfSightRange <= 0 || WolfSightRange >= SmellRadius || HowlRadius <= 0 || LoneHowlSeconds <= 0 || PackHowlSeconds <= 0 || WolfRetreatStarts <= NightStarts || !Items.ContainsKey(World.Crate) || !Items.ContainsKey(Water.Empty) || !Items.ContainsKey(Water.Full))
             throw new InvalidOperationException("Invalid time or economy balance in GameData.");
         foreach (var building in Buildings) {
             foreach (var cost in building.Value.Cost)

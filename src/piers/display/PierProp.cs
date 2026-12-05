@@ -70,7 +70,9 @@ internal sealed class PierProp : Prop {
     }
 
     private static void Foundations(Node3D stage) {
-        foreach (var point in new Vector2[] { new(-4.0f, -.34f), new(.76f, -.34f), new(-4.0f, 4.39f), new(.76f, 4.39f), new(.76f, 8.44f) }) {
+        float fingerEnd = PierSite.Finger.End.Y;
+        foreach (var point in new Vector2[] { new(-4.0f, -.34f), new(.76f, -.34f), new(-4.0f, 4.39f), new(.76f, 4.39f), new(.76f, 8.44f),
+            new(.76f, fingerEnd - .56f), new(-1.24f, fingerEnd - .56f) }) {
             Box(stage, new(.54f, 1.28f, .54f), V(point.X, -.84f, point.Y), Joist);
             if (point.X < 0 || point.Y > 5) continue;
             for (int row = 0; row < 2; row++) {
@@ -82,10 +84,10 @@ internal sealed class PierProp : Prop {
             }
         }
         foreach (float x in new[] { -4.04f, -.97f, .75f }) {
-            float end = x < -2 ? 5.16f : 8.96f;
+            float end = x < -2 ? 5.16f : fingerEnd - .04f;
             Box(stage, new(.19f, .19f, end + 1.29f), V(x, -.155f, (end - 1.29f) / 2), Joist);
         }
-        foreach (float z in new[] { -.35f, 4.39f, 8.44f }) {
+        foreach (float z in new[] { -.35f, 4.39f, 8.44f, fingerEnd - .56f }) {
             float start = z > 5.2f ? -1.66f : -4.36f;
             Box(stage, new(1.16f - start, .20f, .20f), V((1.16f + start) / 2, -.185f, z), Joist);
         }
@@ -94,7 +96,8 @@ internal sealed class PierProp : Prop {
     private static void Deck(Node3D stage) {
         PlankRun(stage, PierSite.MainDeck, 16);
         PlankRun(stage, PierSite.WestApron, 1);
-        PlankRun(stage, PierSite.Finger, 11);
+        // The long finger's planks run along it, eight wide, which takes fewer boards than laying them across.
+        PlankRun(stage, PierSite.Finger, 8, lengthwise: true);
         for (int step = 0; step < PierSite.StairCount; step++)
             Box(stage, new(PierSite.StairWidth, PierSite.StairThickness, PierSite.StairDepth),
                 new(PierSite.Shed.X, PierSite.StairTop(step) - PierSite.StairThickness / 2, PierSite.StairCenter(step)), Joist);
@@ -104,7 +107,7 @@ internal sealed class PierProp : Prop {
             var at = rail.GetCenter();
             Box(stage, new(rail.Size.X, .28f, rail.Size.Y), V(at.X, -.095f, at.Y), Trim);
         }
-        foreach (var cleat in new Vector2[] { new(1.04f, 2.15f), new(1.04f, 6.55f), new(-.15f, 8.84f) }) {
+        foreach (var cleat in new Vector2[] { new(1.04f, 2.15f), new(1.04f, 6.55f), new(1.04f, 10.95f) }) {
             Box(stage, new(.073f, .13f, .12f), V(cleat.X, .056f, cleat.Y), Fastener);
             Box(stage, new(.11f, .058f, .31f), V(cleat.X, .122f, cleat.Y), Fastener);
         }
@@ -115,11 +118,13 @@ internal sealed class PierProp : Prop {
         }
     }
 
-    private static void PlankRun(Node3D root, Rect2 deck, int count) {
-        float spacing = deck.Size.Y / count;
-        for (int i = 0; i < count; i++)
-            Box(root, new(deck.Size.X, .081f, spacing - .018f),
-                V(deck.GetCenter().X, -.0405f, deck.Position.Y + (i + .5f) * spacing), Wood(PlankTints[(i * 3) % PlankTints.Length]));
+    private static void PlankRun(Node3D root, Rect2 deck, int count, bool lengthwise = false) {
+        float spacing = (lengthwise ? deck.Size.X : deck.Size.Y) / count;
+        for (int i = 0; i < count; i++) {
+            var tint = Wood(PlankTints[(i * 3) % PlankTints.Length]);
+            if (lengthwise) Box(root, new(spacing - .018f, .081f, deck.Size.Y), V(deck.Position.X + (i + .5f) * spacing, -.0405f, deck.GetCenter().Y), tint);
+            else Box(root, new(deck.Size.X, .081f, spacing - .018f), V(deck.GetCenter().X, -.0405f, deck.Position.Y + (i + .5f) * spacing), tint);
+        }
     }
 
     private static void ShedWall(Node3D stage, float start, float end, float across, int bricks, bool alongSlip) {
