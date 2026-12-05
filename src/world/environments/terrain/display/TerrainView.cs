@@ -161,11 +161,30 @@ internal sealed class TerrainView {
         var face = -new Vector2(Terrain.FromMountains(e + Vector2.Right * .1f) - Terrain.FromMountains(e - Vector2.Right * .1f),
             Terrain.FromMountains(e + Vector2.Down * .1f) - Terrain.FromMountains(e - Vector2.Down * .1f)).Normalized();
         RenderingServer.MaterialSetParam(materialRid, "cave_face", face);
+        RenderingServer.MaterialSetParam(materialRid, "portal_inset", TunnelTerrain.PortalInset);
+        var tunnelStart = TunnelTerrain.ValleyEnd; var axis = TunnelTerrain.Inward;
+        RenderingServer.MaterialSetParam(materialRid, "tunnel_axis", new Vector4(tunnelStart.X, tunnelStart.Y, axis.X, axis.Y));
         GD.Print($"TERRAIN3D: v1.1.0-rc1, 9 regions, {regionSize}² samples/region; playable floor {floor:0.000}");
+    }
+
+    private static readonly StringName TunnelSize = "tunnel_size";
+    private Vector2 tunnelSize;
+
+    /// <summary>Leaves the tunnel entrance clear of the mountain's outer face.</summary>
+    internal void TunnelOpening(Vector2 size) {
+        if (size != tunnelSize) { RenderingServer.MaterialSetParam(materialRid, TunnelSize, size); tunnelSize = size; }
     }
 
     /// <summary>The ground's height: the mountains, the flat valley floor between them, and the beds under the water.</summary>
     private static float GroundHeight(Vector2 p) => Math.Max(0, MountainShape.Height(p) - .03f) * (1 - ValleyCaves.MouthWay(p)) - Terrain.FloorDepth(p);
+
+    /// <summary>Fits the tunnel rim to the metre-spaced height samples beneath the valley cliff.</summary>
+    internal static float CliffHeight(Vector2 at) {
+        var corner = at.Floor();
+        var offset = at - corner;
+        return Mathf.Lerp(Mathf.Lerp(GroundHeight(corner), GroundHeight(corner + Vector2.Right), offset.X),
+            Mathf.Lerp(GroundHeight(corner + Vector2.Down), GroundHeight(corner + Vector2.One), offset.X), offset.Y);
+    }
 
     /// <summary>The slope's height where a den's hollow has its middle, how far the hollow reaches from there, and how high its floor is above the valley's.</summary>
     private const float HollowHeight = .5f, HollowFloor = .05f;

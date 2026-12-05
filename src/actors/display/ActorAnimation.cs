@@ -291,6 +291,12 @@ public static class ActorAnimation {
         (MineStrike, MineGuard with { Lean = 32, Head = 10, RaiseL = 34, OutL = -26, ElbowL = 10, RaiseR = 36, OutR = -12, ElbowR = 0, Hips = .79f }),
         (.68f, MineGuard with { Lean = 30, Head = 10, RaiseL = 32, OutL = -26, ElbowL = 12, RaiseR = 34, OutR = -12, ElbowR = 2, Hips = .793f }),
     };
+    // With the face just ahead, the miner pulls the pick back up before the next step.
+    private static readonly (float At, Pose Pose)[] TunnelPickKeys = {
+        (0, TwoHanded(MineGuard with { Lean = 0, RaiseR = 85, OutR = -12, ElbowR = 125 })),
+        (.28f, TwoHanded(MineGuard with { Lean = -4, RaiseR = 125, ElbowR = 125, OutR = -17, Hips = .72f })),
+        MineKeys[2], MineKeys[3],
+    };
     // Reach with one hand, close it on the find and pull it in while the other hand reaches.
     private static readonly (float At, Pose Pose)[] GatherKeys = {
         (0, Crouch with { RaiseR = 66, ElbowR = 6, OutR = -6, RaiseL = 24, ElbowL = 70 }),
@@ -506,7 +512,7 @@ public static class ActorAnimation {
     /// The front foot stays flat and the back one on its toe, the heel lifting as the hips come down.
     /// </summary>
     /// <param name="keys">The dig's keys, as keyed or turned and reached out to where the blade goes in.</param>
-    private static Pose Dig(float p, ReadOnlySpan<DigKey> keys) {
+    private static Pose Dig(float p, ReadOnlySpan<DigKey> keys, bool turnsToThrow = false) {
         int from = keys.Length - 1;
         while (from > 0 && p < keys[from].At) from--;
         int to = (from + 1) % keys.Length;
@@ -526,7 +532,7 @@ public static class ActorAnimation {
         // A blade sent further out than the hands reach from this lean bends the trunk further, just far enough for both to hold the shaft.
         float Short(float bent) => Math.Max(Leaned(topTurned, bent).DistanceTo(HumanShape.Standard.Shoulder(false)),
             Leaned(gripTurned, bent).DistanceTo(HumanShape.Standard.Shoulder(true))) - DigArm;
-        if (Short(lean) > 0) {
+        if (!turnsToThrow && Short(lean) > 0) {
             float within = DigLeanMost, beyond = lean;
             if (Short(within) < 0)
                 for (int i = 0; i < 16; i++) {
@@ -535,11 +541,56 @@ public static class ActorAnimation {
                 }
             lean = within;
         }
+        if (turnsToThrow) {
+            var upper = ArmReach.ArmTo(Leaned(topTurned, lean), false, new Vector3(-1, -.8f, .2f), ActorRig.Palm);
+            var lower = ArmReach.ArmTo(Leaned(gripTurned, lean), true, new Vector3(1, -.8f, .2f), ActorRig.Palm);
+            return new Pose(Lean: lean, Twist: twist, Head: 14 + lean * .3f, Hips: height,
+                RaiseL: lower.Raise, OutL: lower.Out, ElbowL: lower.Elbow,
+                RaiseR: upper.Raise, OutR: upper.Out, ElbowR: upper.Elbow) {
+                ArmRollL = lower.Roll,
+                ArmRollR = upper.Roll
+            }.WithLegs(front, back);
+        }
         var right = ArmReach.ArmTo(Leaned(topTurned, lean), left: false, ActorRig.Palm);
         var left = ArmReach.ArmTo(Leaned(gripTurned, lean), left: true, ActorRig.Palm);
         return new Pose(Lean: lean, Twist: twist, Head: 14 + lean * .3f, Hips: height,
             RaiseL: left.Raise, OutL: left.Out, ElbowL: left.Elbow,
             RaiseR: right.Raise, OutR: right.Out, ElbowR: right.Elbow).WithLegs(front, back);
+    }
+
+    /// <summary>A rubble scoop with a turn over the hip to empty the shovel behind the worker.</summary>
+    internal static Pose TunnelScoop(float phase, Vector3 contact, float side) {
+        contact = contact with { X = Math.Clamp(contact.X, -.16f, .16f), Z = Math.Clamp(contact.Z, .69f, 1.06f) };
+        ReadOnlySpan<DigKey> scoop = [
+            new(0, 12, 0, .74f, new(.14f, .43f, .74f), 36, 38, 0),
+            new(TunnelCrewView.Scoop, 54, 0, .68f, contact, 36, 38, 0),
+            new(.37f, 48, 0, .65f, contact + new Vector3(0, .12f, -.08f), 51, 41, 0),
+            new(.50f, 23, side * 25, .71f, new(side * .42f, .59f, .72f), 62, side * 55, 0),
+            new(TunnelCrewView.Release, 14, side * 72, .75f, new(side * .85f, .90f, -.24f), 87, side * 105, 0),
+            new(.79f, 13, side * 67, .75f, new(side * .76f, .80f, -.28f), 82, side * 105, 0),
+            new(.87f, 15, side * 40, .74f, new(side * .56f, .64f, .28f), 67, side * 80, 0),
+            new(.995f, 13, side * 4, .74f, new(.16f, .44f, .72f), 39, 42, 0)
+        ];
+        return Dig(phase, scoop, turnsToThrow: true);
+    }
+
+    /// <summary>Reaches down to the stone with both hands before straightening with its weight.</summary>
+    internal static Pose TunnelLift(float phase, Vector3 contact) {
+        float bend = Mathf.SmoothStep(0, TunnelCrewView.Pick, phase);
+        float rise = Mathf.SmoothStep(TunnelCrewView.Pick, .98f, phase);
+        float fold = bend * (1 - rise), lean = Mathf.Lerp(9, 57, fold), hips = Mathf.Lerp(.74f, .46f, fold);
+        var closed = new Vector3(0, .88f, .42f);
+        var low = contact with { Z = Math.Clamp(contact.Z, .27f, .65f) };
+        var hold = closed.Lerp(low, fold) - Vector3.Up * hips;
+        var left = ArmReach.ArmTo((hold + Vector3.Right * .11f).Rotated(Vector3.Right, -Mathf.DegToRad(lean)),
+            true, new Vector3(1, -.5f, -.3f), ActorRig.Palm);
+        var right = ArmReach.ArmTo((hold - Vector3.Right * .11f).Rotated(Vector3.Right, -Mathf.DegToRad(lean)),
+            false, new Vector3(-1, -.5f, -.3f), ActorRig.Palm);
+        return OnFeet(new Pose(Lean: lean, Head: 16 * fold, Hips: hips, RaiseL: left.Raise, OutL: left.Out,
+            ElbowL: left.Elbow, RaiseR: right.Raise, OutR: right.Out, ElbowR: right.Elbow) {
+            ArmRollL = left.Roll,
+            ArmRollR = right.Roll
+        }, .10f, -.10f);
     }
 
     /// <summary>Swings that play out in full on the move: the arms and body keep swinging while the legs keep walking.</summary>
@@ -569,7 +620,8 @@ public static class ActorAnimation {
         float p = Phase(action, elapsed);
         float wave = MathF.Sin(p * Mathf.Tau);
         if (BlowOf(action)?.Swung is ToolSwing swung) {
-            var pose = Keys(p, swung.Keys, swung.StrikeKey, aim?.Mark is Vector3 at ? aim.Offset(action, swung, at) : default);
+            var keys = aim?.PickingWall == true && action is ActorAction.Mine or ActorAction.SteelMine ? TunnelPickKeys : swung.Keys;
+            var pose = Keys(p, keys, swung.StrikeKey, aim?.Mark is Vector3 at ? aim.Offset(action, swung, at) : default);
             if (action == ActorAction.CutStoneBricks && aim?.Mark is Vector3 stone) {
                 var brace = ArmReach.ToTrunk(pose, stone + new Vector3(.115f, .04f, -.035f));
                 var (raise, outward, elbow) = ArmReach.ArmTo(brace, left: true);
@@ -1142,7 +1194,7 @@ public static class ActorAnimation {
     // a stump or bush.
     private static readonly Blow Felling = new(new[] { ThingKind.Tree },
         new ToolSwing(ChopKeys, 2, ActorRig.AxeHeadPoint, TwoHanded: true, ChopElbowMost));
-    private static readonly Blow Picking = new(new[] { ThingKind.Stone, ThingKind.Iron, ThingKind.Coal, ThingKind.Tin, ThingKind.Saltpeter, ThingKind.Mine },
+    private static readonly Blow Picking = new(new[] { ThingKind.Stone, ThingKind.Iron, ThingKind.Coal, ThingKind.Tin, ThingKind.Saltpeter, ThingKind.Mine, ThingKind.Tunnel },
         new ToolSwing(MineKeys, 2, ActorRig.PickPoint, TwoHanded: true, ElbowMost));
     private static readonly Blow Hammering = new(new[] { ThingKind.Anvil, ThingKind.Bench, ThingKind.Pier },
         new ToolSwing(HammerKeys, 2, ActorRig.HammerFace, TwoHanded: false, ElbowMost));
@@ -1185,6 +1237,7 @@ public static class ActorAnimation {
     public sealed class BlowAim {
         /// <summary>Where the blow lands its tool's working end in the rig's frame, or null to land as keyed.</summary>
         public Vector3? Mark;
+        internal bool PickingWall;
         /// <summary>The action and the mark the aim below was worked out for, or null before it is.</summary>
         private (ActorAction Action, Vector3 Mark)? aimed;
         /// <summary>How far a swung tool's blow and the keys after it move to land on the mark.</summary>
@@ -1334,6 +1387,7 @@ public static class ActorAnimation {
             ThingKind.Stump or ThingKind.Bush or ThingKind.Hole => backpack["steel_shovel"] > 0 ? ActorAction.Dig : ActorAction.Idle,
             // A mine is dug with a pickaxe, then its frame and rails are hammered in.
             ThingKind.Mine => fitting ? ActorAction.Hammer : ActorAction.SteelMine,
+            ThingKind.Tunnel when backpack["steel_pick"] > 0 => ActorAction.SteelMine,
             ThingKind.Pier => fitting ? ActorAction.Hammer : ActorAction.Idle,
             _ => ActorAction.Idle
         };
@@ -1378,12 +1432,23 @@ public static class ActorAnimation {
                 _ => ActorAction.Gather
             };
         }
+        if (assignment is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel or TunnelStage.BuildLining }) {
+            if (worker.WorkState == WorkerWorkState.Digging) return ActorAction.SteelMine;
+            if (worker.WorkState == WorkerWorkState.Hammering) return ActorAction.Hammer;
+            if (worker.WorkState == WorkerWorkState.TunnelStepping) return ActorAction.Walk;
+        }
+        if (assignment?.Kind == ThingKind.Tunnel && worker.TunnelPile != 0) {
+            if (worker.WorkState == WorkerWorkState.TunnelShoveling) return ActorAction.Dig;
+            if (worker.WorkState == WorkerWorkState.TunnelPicking) return ActorAction.PickUp;
+            if (worker.WorkState == WorkerWorkState.TunnelStepping) return ActorAction.Walk;
+        }
         if (worker.Bag.Count > 0) return ActorAction.Carry;
         if (moving) return ActorAction.Walk;
 
         return worker.WorkState switch {
             WorkerWorkState.Pumping => assignment?.Kind == ThingKind.Pump ? ActorAction.PumpWater : ActorAction.Pump,
-            WorkerWorkState.Hammering when assignment != null && (World.Worked(assignment.Kind) || assignment.Kind is ThingKind.Mine or ThingKind.Pier) => StationAction(assignment, data),
+            WorkerWorkState.Hammering when assignment != null && (World.Worked(assignment.Kind) || assignment.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) => StationAction(assignment, data),
+            WorkerWorkState.Digging when assignment?.Kind == ThingKind.Tunnel && worker.Tool == "steel_shovel" => ActorAction.Dig,
             WorkerWorkState.Digging => ActorAction.Mine,
             _ => ActorAction.Idle
         };

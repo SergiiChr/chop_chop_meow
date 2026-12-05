@@ -30,6 +30,8 @@ public static class AllocationChecks {
         Test(CheckPackingForThePostStaysWithinItsBudget, data);
         Test(CheckCookingWithWaterBottlesAllocatesNothing, data);
         Test(CheckMinersUndergroundAllocateNothing, data);
+        Test(CheckATunnelWorkerAtTheAdvancingFaceAllocatesNothing, data);
+        Test(CheckATunnelClearingCrewAllocatesNothing, data);
         Test(CheckPatrollingWolvesAtDuskAllocateNothing, data);
         Test(CheckHuntingWolvesAtNightAllocateNothing, data);
         Test(CheckWolvesFollowingATorchAllocateNothing, data);
@@ -192,6 +194,31 @@ public static class AllocationChecks {
         // Emptying the output each tick keeps the crew digging underground instead of hauling.
         Check("tick: miners underground", () => { mine.Tick(1 / 60f); Fed(mine); shaft.Output!.Clear(); }, warmup: 1200);
         Require(mine.Workers.All(w => w.WorkState == WorkerWorkState.Underground), "the mine crew should be underground");
+    }
+
+    private static void CheckATunnelWorkerAtTheAdvancingFaceAllocatesNothing(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        var worker = AddWorker(world, site.Pos);
+        worker.Tool = "steel_pick";
+        world.SetDuty(worker, site, JobKind.TunnelWork, true);
+        Work(world, 10, () => site.Progress > 0);
+        Require(site.Progress > 0, "the tunnel worker must have reached the face");
+        float progress = site.Progress;
+        var start = worker.Pos;
+        Check("tick: worker digging the utility tunnel", () => { world.Tick(1 / 60f); Fed(world); }, warmup: 240, runs: 900);
+        Require(site.TunnelStage == TunnelStage.UtilityTunnel && site.Progress > progress + 8
+            && TunnelTerrain.Along(worker.Pos) > TunnelTerrain.Along(start) + .2f,
+            "the worker must keep digging and following the advancing face through the measured ticks");
+    }
+
+    private static void CheckATunnelClearingCrewAllocatesNothing(GameData data) {
+        var (world, site, crew) = TunnelCrewSteps.NearHourlyBatch(data, 2);
+        site.Progress = 0;
+        Work(world, 6, () => crew.All(w => w.WorkState == WorkerWorkState.TunnelShoveling));
+        float progress = site.Progress;
+        Check("tick: tunnel crew shovelling together", () => { world.Tick(1 / 60f); Fed(world); }, warmup: 240);
+        Require(site.Progress > progress + 17 && site.TunnelRubble == 0,
+            "both equipped workers should keep shovelling between hourly loads throughout the measured ticks");
     }
 
     private static void CheckPatrollingWolvesAtDuskAllocateNothing(GameData data) {

@@ -3,6 +3,8 @@ using ChopChopMeow;
 using Godot;
 using static Checks;
 using static SetupSteps;
+using static SaltpeterSteps;
+using static WorldSteps;
 
 /// <summary>Finding and mining the saltpeter in the cave's passages.</summary>
 public static class SaltpeterChecks {
@@ -11,6 +13,10 @@ public static class SaltpeterChecks {
         Test(CheckThePlayerMinesSaltpeterWithAPickaxe, data);
         Test(CheckADepositIsDrawnSmallerTheLessItHolds, data);
         Test(CheckAMinedDepositStaysMinedAfterALoad, data);
+        Test(CheckDawnReplacesAtMostOneDepositAtADifferentWall, data);
+        Test(CheckTheNextDepositSurvivesSavingWithAVacancy, data);
+        Test(CheckANewDepositAvoidsAPlayerAtItsWall, data);
+        Test(CheckSleepingThroughDawnReplacesABlastedDeposit, data);
     }
 
     private static void CheckDepositsOfManySizesLieSpreadThroughThePassages(GameData data) {
@@ -43,12 +49,12 @@ public static class SaltpeterChecks {
         Drop(world, "steel_pick");
         world.Gather(deposit, data.GatherSeconds);
         Require(world.Backpack[Saltpeter.Item] == 0 && deposit.Remaining == held, "saltpeter must stay in its deposit when the player has no pickaxe");
-        Require(world.Goals.Status(GoalId.Expansion) == GoalStatus.Hidden, "the Expansion goal should stay hidden until a player has saltpeter");
+        Require(world.Goals.Status(GoalId.BuildTunnel) == GoalStatus.Hidden, "the tunnel goal should stay hidden underground before reaching the Badlands");
         Give(world, "steel_pick");
         world.Gather(deposit, data.GatherSeconds);
         int mined = world.Backpack[Saltpeter.Item];
         Require(mined > 0 && deposit.Remaining == held - mined, "a player with a pickaxe should mine saltpeter out of the deposit");
-        Require(world.Goals.Status(GoalId.Expansion) == GoalStatus.Active, "the first saltpeter should bring up the Expansion goal");
+        Require(world.Goals.Status(GoalId.BuildTunnel) == GoalStatus.Hidden, "mining saltpeter before reaching the Badlands must leave the tunnel goal hidden");
     }
 
     private static void CheckADepositIsDrawnSmallerTheLessItHolds(GameData data) {
@@ -70,5 +76,88 @@ public static class SaltpeterChecks {
         world.Deserialize(saved);
         Require(world.Find(deposit.Id) is Thing loaded && loaded.Remaining < held && loaded.Remaining == held - world.Backpack[Saltpeter.Item],
             "a load should bring the deposit back as it was saved, with what was mined still out of it");
+    }
+
+    private static void CheckDawnReplacesAtMostOneDepositAtADifferentWall(GameData data) {
+        var world = new World(data);
+        var original = Active(world);
+        MineOut(world, original[0]);
+        MineOut(world, original[1]);
+        Require(Active(world).Length == 11, "two mined deposits must stay empty until dawn");
+        RunUntilDawn(world);
+        var afterOne = Active(world);
+        Require(afterOne.Length == 12 && world.Find(original[0].Id) == null && world.Find(original[1].Id) == null,
+            "one dawn should add just one deposit and discard the spent records");
+        RunUntilDawn(world);
+        var afterTwo = Active(world);
+        var replacement = afterTwo.Where(deposit => !original.Any(old => old.Id == deposit.Id)).ToArray();
+        Require(afterTwo.Length == 13 && replacement.Length == 2 && DifferentWall(replacement[0], replacement[1])
+            && replacement.All(deposit => original.All(old => DifferentWall(old, deposit))),
+            "two dawns should fill the vacancies at distinct new walls, without restoring the old deposits");
+        foreach (var deposit in replacement) {
+            var front = Front(deposit);
+            Require(ValleyCaves.Map.Stand(ValleyCaves.Ground(front), front.Y, out var spot) && spot.Stance != CaveStance.Crawling,
+                "a replacement deposit must have a walkable or crouching floor in front of it");
+            int held = deposit.Remaining;
+            PutInCave(world, front);
+            world.Gather(deposit, data.GatherSeconds);
+            Require(deposit.Remaining < held, "a pickaxe must mine the replacement deposit from the floor by its wall");
+        }
+        RunUntilDawn(world);
+        Require(Active(world).Length == 13, "once there are thirteen active deposits, dawn must not add another");
+    }
+
+    private static void CheckTheNextDepositSurvivesSavingWithAVacancy(GameData data) {
+        var world = new World(data);
+        var initial = Active(world);
+        MineOut(world, initial[0]);
+        string save = world.Serialize();
+        RunUntilDawn(world);
+        var expected = Active(world).Single(deposit => initial.All(old => old.Id != deposit.Id));
+        world.Deserialize(save);
+        Require(Active(world).Length == 12, "loading before dawn must restore the vacancy, not add a deposit early");
+        RunUntilDawn(world);
+        var restored = Active(world).Single(deposit => initial.All(old => old.Id != deposit.Id));
+        Require(restored.Pos == expected.Pos && restored.CaveFloor == expected.CaveFloor && restored.Remaining == expected.Remaining,
+            "reloading must keep the same next deposit location and amount");
+    }
+
+    private static void CheckANewDepositAvoidsAPlayerAtItsWall(GameData data) {
+        var world = new World(data);
+        var initial = Active(world);
+        MineOut(world, initial[0]);
+        string save = world.Serialize();
+        RunUntilDawn(world);
+        var expected = Active(world).Single(deposit => initial.All(old => old.Id != deposit.Id));
+        world.Deserialize(save);
+        PutInCave(world, Front(expected));
+        RunUntilDawn(world);
+        var away = Active(world).Single(deposit => initial.All(old => old.Id != deposit.Id));
+        Require(away.Pos != expected.Pos, "dawn must choose a different wall when a player is standing at the next one");
+    }
+
+    private static void CheckSleepingThroughDawnReplacesABlastedDeposit(GameData data) {
+        var world = new World(data);
+        var initial = Active(world);
+        var deposit = initial.First(deposit => {
+            var stand = Front(deposit);
+            return ValleyCaves.Map.Stand(ValleyCaves.Ground(stand), stand.Y, out var spot) && spot.Stance == CaveStance.Standing;
+        });
+        PutInCave(world, Front(deposit));
+        var charge = ChargeBeside(world, deposit);
+        ExplosiveSteps.LightFuse(world, charge);
+        WarpOutOfCave(world.Me, Terrain.Spawn);
+        ExplosiveSteps.Burn(world, Explosives.FuseSeconds + .3f);
+        Require(deposit.Remaining == 0 && Active(world).Length == 12, "a blast must leave one vacant deposit slot");
+        var bed = StrawBedSteps.Build(world);
+        RunUntilPhase(world, .72f);
+        RemoveWolves(world, _ => true);
+        ShutDens(world);
+        world.Sleep.Start(bed);
+        world.Tick(.5f);
+        Require(world.Me.SleepingAt == bed.Id, "the player must fall asleep before dawn");
+        UntilAllAwake(world);
+        Require(world.Day == 2 && Active(world).Length == 13 && world.Find(deposit.Id) == null,
+            "crossing dawn during sleep must add one new deposit in place of the blasted one");
     }
 }

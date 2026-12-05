@@ -13,7 +13,7 @@ public sealed class FeedingSpots(IReadOnlyDictionary<Wolf, WolfModel> wolves) {
     public static (Vector2 Feet, Vector2 Length) BodyLine(ActorState fallen) {
         var forward = ActorAnimation.Forward(fallen.Yaw);
         var feet = fallen.Position + forward * FallBackView.KnockDownSlide;
-        var throat = FallBackView.Throat(fallen.Position, forward, float.MaxValue);
+        var throat = FallBackView.Throat(WorldView.To3(fallen.Position), forward, float.MaxValue);
         return (feet, new Vector2(throat.X, throat.Z) - feet);
     }
 
@@ -22,7 +22,12 @@ public sealed class FeedingSpots(IReadOnlyDictionary<Wolf, WolfModel> wolves) {
     /// at <paramref name="along"/> of the way from their feet to their throat, from their <see cref="BodySide"/>
     /// <paramref name="side"/>, standing perpendicular to the body.
     /// </summary>
-    public static (Vector3 At, float Yaw) OnTheBody((Vector2 Feet, Vector2 Length) body, float along, int side) {
+    public static (Vector3 At, float Yaw) OnTheBody(WolfModel model, (Vector2 Feet, Vector2 Length) body, float along, int side) {
+        var (at, yaw) = Beside(body, along, side);
+        return (model.StandsAt(at), yaw);
+    }
+
+    private static (Vector2 At, float Yaw) Beside((Vector2 Feet, Vector2 Length) body, float along, int side) {
         var near = body.Feet + body.Length * along;
         // A player on their back fell from facing the way their feet now point.
         var outward = BodySide.Out(-body.Length, side);
@@ -30,7 +35,7 @@ public sealed class FeedingSpots(IReadOnlyDictionary<Wolf, WolfModel> wolves) {
         bool legs = along < LegsEnd;
         float yaw = ActorAnimation.Yaw(-outward, 0);
         var at = WorldView.To3(near + outward * (legs ? LegSide : TrunkSide), legs ? LegTop : TrunkTop) - new Basis(Vector3.Up, yaw) * WolfModel.FeedingBite;
-        return (WorldView.StandsAt(new Vector2(at.X, at.Z)), yaw);
+        return (new Vector2(at.X, at.Z), yaw);
     }
 
     /// <summary>
@@ -62,7 +67,7 @@ public sealed class FeedingSpots(IReadOnlyDictionary<Wolf, WolfModel> wolves) {
         FillObstacles(wolf, rig);
         var body = BodyLine(lying);
         if (model.FeedSide != 0) {
-            var (at, yaw) = OnTheBody(body, model.FeedAlong / (float)FeedSpots, model.FeedSide);
+            var (at, yaw) = OnTheBody(model, body, model.FeedAlong / (float)FeedSpots, model.FeedSide);
             if (Free(at, yaw)) return (at, yaw, model.FeedAlong, model.FeedSide);
         }
         Span<(float Away, int Along, int Side)> spots = stackalloc (float, int, int)[2 * (FeedSpots + 1)];
@@ -70,17 +75,17 @@ public sealed class FeedingSpots(IReadOnlyDictionary<Wolf, WolfModel> wolves) {
         int near = BodySide.Of(body.Feet, -body.Length, drawn), count = 0;
         for (int i = 0; i <= FeedSpots; i++)
             foreach (int side in (ReadOnlySpan<int>)[near, -near]) {
-                var (at, _) = OnTheBody(body, i / (float)FeedSpots, side);
+                var (at, _) = Beside(body, i / (float)FeedSpots, side);
                 // A spot across the body counts as that much further off, so a wolf goes round only when its own side is full.
-                spots[count++] = (new Vector2(at.X, at.Z).DistanceTo(drawn) + (side == near ? 0 : AcrossTheBody), i, side);
+                spots[count++] = (at.DistanceTo(drawn) + (side == near ? 0 : AcrossTheBody), i, side);
             }
         spots.Sort();
         foreach (var (_, along, side) in spots) {
-            var (at, yaw) = OnTheBody(body, along / (float)FeedSpots, side);
+            var (at, yaw) = OnTheBody(model, body, along / (float)FeedSpots, side);
             if (Free(at, yaw)) return (at, yaw, along, side);
         }
         int lastSide = model.FeedSide == 0 ? 1 : model.FeedSide;
-        var (last, lastYaw) = OnTheBody(body, model.FeedAlong / (float)FeedSpots, lastSide);
+        var (last, lastYaw) = OnTheBody(model, body, model.FeedAlong / (float)FeedSpots, lastSide);
         return (last, lastYaw, model.FeedAlong, lastSide);
     }
 

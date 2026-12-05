@@ -15,7 +15,7 @@ public enum MapState { Undiscovered, NotMade, Made }
 public sealed class MapDiscovery {
     private readonly World world;
     /// <summary>The chains of every building and of everything made by hand that is not hidden, which show from a new game.</summary>
-    private readonly HashSet<string> alwaysShown = new();
+    private readonly HashSet<string> alwaysShown = new(), tunnelMaterials = new();
     /// <summary>For each entry, the items whose chain holds it, so it shows once any of them shows.</summary>
     private readonly Dictionary<string, List<string>> shownWith = new();
     /// <summary>The goals that name each item.</summary>
@@ -27,7 +27,7 @@ public sealed class MapDiscovery {
     public MapDiscovery(World world) {
         this.world = world;
         var data = world.Data;
-        foreach (var kind in data.Buildings.Keys) AddChain(kind.Id(), alwaysShown);
+        foreach (var kind in data.Buildings.Keys) AddChain(kind.Id(), kind == ThingKind.Tunnel ? tunnelMaterials : alwaysShown);
         foreach (var recipe in data.Recipes.Values) if ((recipe.Station == null || recipe.Hand) && !recipe.Hidden) AddChain(recipe.Output, alwaysShown);
         foreach (string item in data.Items.Keys.Where(item => data.MapEntryOf(item) == item)) {
             var chain = new HashSet<string>();
@@ -49,8 +49,13 @@ public sealed class MapDiscovery {
     /// discover.
     /// </summary>
     public MapState Of(string item) {
+        if (item == ThingKind.Tunnel.Id()) return world.Goals.Status(GoalId.BuildTunnel) switch {
+            GoalStatus.Hidden => MapState.Undiscovered,
+            GoalStatus.Completed => MapState.Made,
+            _ => MapState.NotMade
+        };
         if (Made(item)) return MapState.Made;
-        if (alwaysShown.Contains(item)) return MapState.NotMade;
+        if (alwaysShown.Contains(item) || tunnelMaterials.Contains(item) && world.Reached(TunnelProject.Discovery)) return MapState.NotMade;
         if (!shownWith.TryGetValue(item, out var roots)) return MapState.Undiscovered;
         foreach (string root in roots) if (Shown(root)) return MapState.NotMade;
         return MapState.Undiscovered;

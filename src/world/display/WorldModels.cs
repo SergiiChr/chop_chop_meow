@@ -289,7 +289,7 @@ public static class WorldModels {
     }
     /// <summary>How full a resource is against its size from world generation; the view shrinks deposits toward 55% as they are worked.</summary>
     public static float Fullness(Thing t) => t.Kind switch {
-        ThingKind.Stone => t.Remaining / (float)(t.Small ? World.SmallStonePile : World.StonePile),
+        ThingKind.Stone => t.Remaining / (float)World.StonePile,
         ThingKind.Iron or ThingKind.Coal or ThingKind.Tin => t.Remaining / (float)World.DepositOre,
         ThingKind.Saltpeter => t.Remaining / (float)Saltpeter.Most,
         ThingKind.WolfCorpse => t.Remaining / (float)World.WolfMeat,
@@ -326,12 +326,14 @@ public static class WorldModels {
     public static Hit[] Hits(Thing t) => t.Kind switch {
         ThingKind.Tree => TreeHits(t.Id, t.TreeStage),
         ThingKind.Hole => [new Hit(.46f, 0, .12f)],
-        ThingKind.Stone when t.Small => [new Hit(.75f * World.SmallStoneSize, 0, .9f * World.SmallStoneSize)],
         ThingKind.Stone => new[] { new Hit(.75f, 0, .9f) },
         ThingKind.Iron or ThingKind.Coal or ThingKind.Tin => new[] { new Hit(.8f, 0, 1) },
         ThingKind.Saltpeter => [new Hit(.55f, 0, 1.1f)],
         ThingKind.LooseCoal or ThingKind.LooseStone or ThingKind.IronChip or ThingKind.TinChip or ThingKind.LooseSaltpeter => new[] { new Hit(.45f, 0, .35f) },
         ThingKind.ExplosiveCharge => [new Hit(.3f, 0, .3f)],
+        ThingKind.Tunnel => [new Hit(.48f, 0, .9f)],
+        ThingKind.TunnelSpot => [new Hit(.29f, TunnelTerrain.ChargeHeight - .22f, TunnelTerrain.ChargeHeight + .22f)],
+        ThingKind.TunnelFuse => [new Hit(.32f, 0, .31f)],
         ThingKind.Stick => new[] { new Hit(.5f, 0, .3f) },
         ThingKind.Acorn => new[] { new Hit(.28f, 0, .3f) },
         ThingKind.WolfCorpse => new[] { new Hit(.65f, 0, .5f) },
@@ -396,6 +398,7 @@ public static class WorldModels {
             case ThingKind.LooseCoal: prop = new LooseProp(); Add(prop.Body, NatureShape.Lumps(t.Id % NatureShape.Variants, 1), NatureShape.CoalRock, Vector3.Zero); break;
             case ThingKind.LooseSaltpeter: prop = new LooseProp(); Add(prop.Body, SaltpeterShape.Piece, SaltpeterShape.Material, Vector3.Zero, new Vector3(0, t.Id * 47 % 360, 0)); break;
             case ThingKind.ExplosiveCharge: prop = new ChargeProp(); break;
+            case ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse: prop = new TunnelMarkerProp(t.Kind); break;
             case ThingKind.LooseStone: prop = new LooseProp(); Add(prop.Body, NatureShape.Pebble(t.Id % NatureShape.Variants), NatureShape.PlainRock, Vector3.Zero, new Vector3(0, t.Id * 47 % 360, 0)); break;
             case ThingKind.IronChip: prop = new LooseProp(); LooseOre(prop.Body, "loose_iron", t.Id, "a35a2e", "8b4f2b"); break;
             case ThingKind.TinChip: prop = new LooseProp(); LooseOre(prop.Body, t.Kind.Id(), t.Id, "b9bcb4", "8f928b"); break;
@@ -442,7 +445,7 @@ public static class WorldModels {
         var body = prop.Body;
         prop.Plumbing = InstalledPlumbingShape.Build(t.Kind, body);
         prop.Plumbing?.Show(t.ShowsPlumbing);
-        if (t.Kind != ThingKind.Water) body.RotationDegrees = new Vector3(0, CaveBlockage.Is(t) ? Mathf.RadToDeg(Mathf.Atan2(ValleyCaves.FarSideBack.X, ValleyCaves.FarSideBack.Y)) : t.Kind == ThingKind.Tree || t.IsResource ? Turn(t.Id) : 0, 0);
+        if (t.Kind != ThingKind.Water && prop is not TunnelMarkerProp) body.RotationDegrees = new Vector3(0, CaveBlockage.Is(t) ? Mathf.RadToDeg(Mathf.Atan2(ValleyCaves.FarSideBack.X, ValleyCaves.FarSideBack.Y)) : t.Kind == ThingKind.Tree || t.IsResource ? Turn(t.Id) : 0, 0);
         if (t.Kind == ThingKind.Mine) body.Rotation = MineModel.Yaw(Cliff.Nearest(t.Pos).Face);
         if (prop is DugProp dug) { dug.Yaw = body.RotationDegrees.Y; dug.Middle = Bounds(body).GetCenter(); }
         if (prop is LooseProp loose) (loose.Rest, loose.Middle) = (body.Basis, body.Basis * Bounds(body).GetCenter() with { Y = 0 });
@@ -495,6 +498,7 @@ public static class WorldModels {
             case "iron_ore": { var lump = new Node3D(); LooseOre(lump, "loose_iron", 0, "a35a2e", "8b4f2b"); return lump; }
             case "charcoal": { var heap = new Node3D(); Add(heap, CharcoalShape.Heap, CharcoalShape.Material, Vector3.Zero); return heap; }
             case "coal" or "tin_ore": return Build(new Thing { Kind = id == "coal" ? ThingKind.LooseCoal : ThingKind.Tin }).Root;
+            case "tunnel": return TunnelMarkerProp.Icon();
             case "mine": {
                     var prop = MineModel.Build(ThingKind.Iron);
                     prop.Outline.Visible = prop.Supplies.Visible = prop.Glow.Visible = prop.Fire.Visible = false;

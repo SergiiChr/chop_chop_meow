@@ -72,8 +72,8 @@ Play accepts Godot arguments after `--`:
 | `--showcase --cave-play entrance` | Start in front of X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, `crawl1` to `crawl5` for a spot in the crawl two and a half metres from the den, `salt` for the largest saltpeter deposit or `salt5` for the sixth largest, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--day-phase 0.3` sets the time of day as a share of the day after 6:00, `--cave-build` adds wood, stone and planks to build with, `--cave-walk` walks the player on along their passage, `--zoom`, `--camera-turn` and `--camera-pitch` set the valley camera's view of them, `--cave-survey <folder>` stands the player every two metres along every passage and lists how brightly their light shows the floor, with a picture of each stand, `--cave-tour <folder>` walks every passage end to end both ways, down its middle and near each wall, by holding the movement keys and lists every place the player stops, with a picture of each (`--cave-tour-only 11:1:0.5` walks only passage 11 backward near one wall, `--cave-tour-hitch 120` holds up every frame by 120 ms), `--cave-lit` lights the whole cave evenly, `--cave-facing 90` turns the player |
 | `--showcase --cave-blockage` | Start before the skeleton with a pickaxe and lit lantern. Use `--unlit` to see only the light from outside. Choose the stock with `--blockage-remaining` or hold the mining control automatically with `--blockage-mine` |
 | `--showcase --badlands-entrance 1` | Start one metre outside the cleared far cave mouth. Set the distance with the number, `--badlands-across` to stand to one side, and `--zoom`, `--camera-turn` or `--camera-pitch` to inspect the steppe from another angle, or `--badlands-first-person` to look out from the mouth. Add `--badlands-overview` with `--zoom .039 --camera-turn -45 --camera-pitch 79` to see the whole region from above |
-| `--showcase --blast camp` | Start by a camp with a lit explosive charge. `--blast campfire` starts by a campfire with a worker on every seat, and wolves near it at dusk. `--blast pass` starts at the pass's next standing rock instead, and `--blast den` at the mouth of the den `--den 2` numbers. `--den-down 2` has that den brought down already, in any scene. `--fuse 3` sets the seconds left, `--strike` starts with the charge unlit and has the player squat by it and light it with flint and steel, `--panel` opens the charge's panel, `--blast-near` stands the player in reach, `--pass-cleared 3` brings the first rocks down beforehand and `--pass-from badlands` comes from the far side |
-| `--showcase --world-map valley` | Draw half of the whole world from straight above with the interface hidden: `valley` or `badlands`, at the same scale and under the same line across, so the two pictures join on the pass. `--pass-cleared 7` brings the pass's rocks down beforehand. |
+| `--showcase --blast camp` | Start by a camp with a lit explosive charge. `--blast campfire` starts by a campfire with a worker on every seat, and wolves near it at dusk. `--blast den` starts at the mouth of the den `--den 2` numbers. `--den-down 2` has that den brought down already, in any scene. `--fuse 3` sets the seconds left, `--strike` starts with the charge unlit and has the player squat by it and light it with flint and steel, `--panel` opens the charge's panel and `--blast-near` stands the player in reach |
+| `--showcase --world-map valley` | Draw half of the whole world from straight above with the interface hidden: `valley` or `badlands`, at the same scale and under the same line across. |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
@@ -686,8 +686,8 @@ The bench reveals **Road to riches**, the stone furnace reveals **Hotter than fi
 reveals **Steel tools**.
 Getting a steel bar reveals **Too soft**.
 Completing it reveals **Infinite power**.
-Your first saltpeter or explosive charge reveals **Expansion**: "Use explosives to clear the path to the new area."
-It is complete once the trail over the pass can be walked from the valley to the Badlands.
+Reaching the Badlands reveals **Build a tunnel** for the settlement. Open the goal and click **GPS · Show tunnel site**
+to point to the exact marking spot in the valley. Finishing the stone lining completes the goal.
 
 Your first diary page reveals **A success story**, which is yours alone: it counts the pages you have found, and the
 diary in its details opens your Diary as its badge does.
@@ -1136,6 +1136,7 @@ Taking down the building or picking up a barrel gives the installed steel pipes 
 | --- | --- |
 | Placed steel barrel | Fills its 50 L tank |
 | Cabin | Fills a mounted roof barrel through a pipe up the outside wall |
+| Tunnel site | Receives 300 L of fresh water for the stone lining |
 | Cooking table | A brass tap over a splash plate fills the water input for the next queued or marked batch |
 | Farm plot | Four low sprinkler heads top up the soil's 10 L water reserve |
 | Canning station | Berry jam for the next queued or marked can of jam |
@@ -1232,7 +1233,8 @@ If you die underground, the recovery box stays where you fell, and one for what 
 
 Pale saltpeter deposits sit in the walls of the passages where you can walk or bend, as veins of crusts climbing the rock.
 Each holds from 10 to 200 saltpeter and is drawn larger the more it holds, shrinking as you mine it.
-Mine one with a pickaxe. A mined-out deposit does not fill up again, and workers do not go underground for it.
+Mine one with a pickaxe. Workers do not go underground for it.
+Depleted deposits do not fill back up. At dawn, one new deposit can grow elsewhere on a random cave wall, up to 13 active deposits.
 
 ## Badlands
 
@@ -1247,17 +1249,42 @@ Deer and boars roam the grassland. They are there to watch: they cannot be hunte
 The land and water stay in view beyond the circle in which you see live things.
 Its birches, rocks and bushes show once you have been near them, as the valley's do.
 
-### The pass
+### Build a tunnel
 
-A trail climbs over the hills from the valley's inland end, by the right-hand cliff, to the Badlands beside the cave's far mouth.
-Seven sections of rock stand on it in a row, and walking up to one tells you what it takes.
-An [explosive charge](#explosive-charge) that goes off within 5 metres of a section brings it down for good.
-The rock sinks into a cloud of dust, and stones roll from it along the trail and fade away.
-In the middle of where it stood it leaves two small stone deposits, each a third the size of an ordinary one with 21
-stone, and three heaps of 2 loose stone.
-Bring them all down, from either end, and you can walk between the valley and the Badlands above ground.
-The view goes dark for a moment halfway, where the hills round the trail change from the valley's to the Badlands'.
-Once the way is open workers use the pass like any other ground: they mine and gather the stone left on it and whatever lies in the Badlands, and carry it back.
+Timed building jobs show the total working days for one builder above a bar that fills as the crew works.
+
+Once someone reaches the Badlands, take the **Tunnel** plan to the valley site shown by the goal's GPS.
+Left-click the entrance outline on the cliff or the site on the ground to mark the tunnel for free.
+Click the entrance rock or the survey sign to open the Tunnel panel and assign workers.
+Each hat shows one crew place. A filled hat names its worker when you hover over it.
+
+1. **Dig a utility tunnel.** Up to two workers with pickaxes dig a straight passage to its own opening in the Badlands.
+   A single worker needs three working days. To join the crew or dig on your own, carry a pickaxe and hold the right
+   mouse button on the rock face. You can walk the excavated length as it grows. At breakthrough the passage
+   is wide enough for two people to pass. Outside, the natural cave has its own mouth ten metres along the bluff.
+2. **Lodge charges in marked spots along the tunnel and light the fuse.** The marked recesses along the wall are two metres apart. Select each one and put a charge
+   from your backpack into the **Supply explosives.** slot, or assign **Haul** at the tunnel. Workers fetch charges
+   from storage and plant one in each empty spot. Once they are all supplied, a long fuse extends outside
+   the valley entrance. Light it and you can watch the ember travel into the tunnel, leaving charred cord behind it.
+   The charges go off 90 milliseconds apart. Each blast fills its stretch with rubble.
+3. **Clear the rubble.** A slope of fallen rock blocks the view and the passage from either end. Assign up to five workers to **Clear**.
+   Shovelers dig from the valley end, toss stone into small piles behind them and step forward between strokes.
+   Workers carry available loads to settlement storage and help shovel between trips. Each finished hour leaves
+   its own piles until carriers empty them. A lone worker does both. The face takes three worker-days of shovelling and produces
+   64 stone per hour of digging. You can follow the crew along the cleared floor. Near the Badlands, daylight appears over
+   the last bank of rubble as workers remove its upper stones.
+4. **Supply the lining materials.** Deliver 400 stone bricks, 100 sand and 300 L of fresh water. Pour water from
+   vessels or pipe it in. To supply it from barrels, run the line beneath each barrel and the tunnel sign, then fit
+   ten steel pipes in the **Plumbing** slot of each. Six full barrels supply all 300 L.
+5. **Build the tunnel lining.** Up to five workers with steel hammers share three worker-days of masonry.
+   They fit bricks along both walls, stepping to the next brick between swings. The brick vault and paved floor
+   advance from the valley to the far portal. Both routes through the mountain remain open.
+
+From inside a cave or tunnel, an open mouth shows the bright landscape outside. Daylight fades with distance from the entrance. A torch or lantern lights your way farther in.
+Workers switch on their headlamps as they enter the tunnel and keep them lit until they step outside.
+Outside, the excavated mouths open directly in the mountainside. The retaining walls are set into that rock as the crew builds them.
+The overhead view opens the near wall and follows the far wall up to the crown. Each end arch frames the daylight.
+Beyond the reach of daylight, torches and lamps, both your character and the rock disappear into darkness.
 
 ## Gravel paths
 
@@ -1612,7 +1639,7 @@ Black powder is ground with a mortar and pestle, from your backpack or slotted a
 The charge is put together by hand and takes no tool, at the bench too.
 On the recipe map both stay hidden until a player has seen a saltpeter deposit in the caves or holds one of them.
 
-Select a charge on the hotbar and click open ground to put it down, in the valley, the Badlands, on the pass or underground.
+Select a charge on the hotbar and click open ground to put it down, in the valley, the Badlands or underground.
 Click a charge on the ground to open it. "Pick up" takes it back while its fuse is not burning.
 "Light the fuse" lights it at once with a burning torch in your hand, from as far as you can reach the charge.
 Without one you squat right by the charge and strike flint and steel at its fuse for two seconds, as when lighting a

@@ -9,6 +9,10 @@ namespace ChopChopMeow;
 
 /// <summary>Starts and leaves games for the UI and network checks.</summary>
 public partial class Game {
+    private MeshInstance3D? VisibleOpening(Vector2 mouth) =>
+        view.FindChildren("CaveOpening", "MeshInstance3D", true, false).OfType<MeshInstance3D>()
+            .FirstOrDefault(m => m.IsVisibleInTree() && m.GlobalPosition.DistanceTo(WorldView.To3(mouth)) < 1);
+
     private static void RemoveCheckFiles() {
         var signals = DirAccess.GetFilesAt("user://").Where(name => name.StartsWith($"{Launch.FilePrefix}signal-")).Select(name => $"user://{name}");
         foreach (var path in Enumerable.Range(0, Saves.SlotCount + 1).Select(Saves.SlotPath).Append(Settings.Path).Concat(signals)) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(path));

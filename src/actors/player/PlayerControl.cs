@@ -44,7 +44,8 @@ public sealed class PlayerControl {
     private ClickMode? heldPlacement;
     private Thing? gathering;
     /// <summary>Whether the gather the button holds has gone on past the click that started it.</summary>
-    private bool gatherHeld;
+    private bool gatherHeld, followingTunnelFace, aligningTunnelFace;
+    private const float TunnelFollowReach = 1.08f, TunnelStandTolerance = .04f;
     private int digPress, digAttempt;
     private bool digDismissed;
     /// <summary>The spot under the mouse when this hold started, locked until it ends.</summary>
@@ -147,6 +148,7 @@ public sealed class PlayerControl {
 
     /// <summary>Moves the player for this frame from held keys and buttons, and carries on what a click started; <paramref name="overPanel"/> tells that the mouse is on the interface.</summary>
     public void Update(float dt, bool overPanel) {
+        followingTunnelFace = false;
         if (world.Me.BoatId != 0) {
             var keys = !kit.Paused && !panel.Map.Visible && world.Me.BoatSeat == 0 && world.Me.BoatStep == BoatStep.None ? MovementKeys() : Vector2.Zero;
             (int Boat, int Thrust, int Helm) input = (world.Me.BoatId, -(int)keys.Y, (int)keys.X);
@@ -225,7 +227,7 @@ public sealed class PlayerControl {
         PlaceHeld(overPanel);
         var placement = heldPlacement ?? Mode;
         if (placement.Placing is not ThingKind kind || kind == ThingKind.Hole) return false;
-        if (kind is ThingKind.Mine or ThingKind.Pier) return true;
+        if (kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) return true;
         var turned = placement with { QuarterTurns = (placement.QuarterTurns + quarters + 4) % 4 };
         if (heldPlacement != null) heldPlacement = turned;
         if (placingHeld || heldPlacement == null) Mode = turned;
@@ -271,10 +273,28 @@ public sealed class PlayerControl {
         if (gathering != null && world.Find(gathering.Id) == null) { panel.Deselect(gathering.Id); gathering = null; }
         if (gathering == null || !right && !gathering.TakenWhole || direction != Vector2.Zero || cabinApproach.Active || interactionApproach.Active) {
             world.ResetGather();
+            aligningTunnelFace = false;
             if (!right || gathering?.TakenWhole == true) gathering = null;
             return direction;
         }
         // Step in close enough for the tool to reach the model; the lake edge keeps its wider reach.
+        bool diggingTunnel = gathering.Kind == ThingKind.Tunnel;
+        if (diggingTunnel && world.Tunnel.Stage != TunnelStage.UtilityTunnel) {
+            world.ResetGather(); gathering = null;
+            return direction;
+        }
+        followingTunnelFace = diggingTunnel;
+        if (diggingTunnel) {
+            // Leave room for the advancing face and for the server to receive the player's last step.
+            var stand = world.Tunnel.DigStand;
+            aligningTunnelFace = !world.Tunnel.AtDigFace(world.Player) || (aligningTunnelFace
+                ? world.Player.DistanceTo(stand) > TunnelStandTolerance
+                : world.Player.DistanceTo(world.Tunnel.DigFace) > TunnelFollowReach);
+            if (aligningTunnelFace) {
+                world.ResetGather();
+                return world.Player.DirectionTo(stand);
+            }
+        } else aligningTunnelFace = false;
         if (!world.Near(gathering, gathering.Kind == ThingKind.Water ? 2.5f : 1.35f)) return (world.GatherAt(gathering, world.Player) - world.Player).Normalized();
         if (gathering.TakenWhole) {
             world.Gather(gathering, dt);
@@ -289,7 +309,9 @@ public sealed class PlayerControl {
         bool had = gathering.Remaining > 0; world.Gather(gathering, dt); gatherHeld = true;
         // A busy player is told once per click, not every frame the button is held.
         if (world.Occupied) { gathering = null; return direction; }
-        if (world.GatherBlock(gathering) is string blocked) { if (!had || gathering.Remaining > 0) kit.Notify(blocked); gathering = null; }
+        if (diggingTunnel && world.Tunnel.Stage != TunnelStage.UtilityTunnel) {
+            world.ResetGather(); gathering = null;
+        } else if (world.GatherBlock(gathering) is string blocked) { if (!had || gathering.Remaining > 0) kit.Notify(blocked); gathering = null; }
         return direction;
     }
 
@@ -346,7 +368,8 @@ public sealed class PlayerControl {
         if (!wasSprinting && world.Me.Sprinting && world.Backpack[World.TorchItem] > 0) world.CancelTorchKindling();
         var wanted = !world.Occupied ? direction : Vector2.Zero;
         Vector2 step;
-        if (cabinApproach.Active || interactionApproach.Active) {
+        if (cabinApproach.Active || interactionApproach.Active || followingTunnelFace) {
+            // An automatic approach stops in reach instead of coasting past its working distance.
             momentum = default; step = direction;
         } else if (world.WolfNearby(world.Player)) {
             momentum = new Momentum { Heading = wanted, Pace = 1 }; step = wanted;
@@ -354,6 +377,7 @@ public sealed class PlayerControl {
         if (step != Vector2.Zero) walked = step.Normalized();
         world.Me.Braking = momentum.Braking;
         var move = step * dt * world.PlayerSpeed;
+        if (followingTunnelFace) move = move.LimitLength(world.Player.DistanceTo(world.Tunnel.DigStand));
         if (world.Me.SurfaceCrossing.Crossing != null) world.MovePlayer(direction * (dt * world.PlayerSpeed), dt);
         else if (cabinApproach.Active) cabinApproach.Move(move.Length(), dt);
         else if (interactionApproach.Active) interactionApproach.Move(move.Length(), dt);
@@ -416,8 +440,9 @@ public sealed class PlayerControl {
         // A right click in the world lets go of a held stack, as a left one does, and does nothing else.
         if (!cursor.Empty) { cursor.Release(); gathering = null; lifting = null; return; }
         if (Layer == Layer.Underground) return;
-        var t = view.Pick(at);
-        if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge }) { gathering = null; lifting = null; panel.Select(t); return; }
+        var t = Mode is ClickMode.Normal ? view.PickTunnelFace(at) ?? view.Pick(at) : view.Pick(at);
+        if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.TunnelSpot or ThingKind.TunnelFuse }
+            || t is { Kind: ThingKind.Tunnel, TunnelStage: not TunnelStage.UtilityTunnel }) { gathering = null; lifting = null; panel.Select(t); return; }
         // With a bug net selected a right click on a firebug swings at it, as one on open ground swings toward the pointer.
         if (t is { Kind: ThingKind.Firebug } && Mode is ClickMode.Normal && hotbar.ActiveItem() is string net && world.ToolKind(net) == "net") {
             gathering = null; lifting = null;
@@ -427,7 +452,8 @@ public sealed class PlayerControl {
         // The shovel targets sand even when a Pier or boat is drawn over it, and any ground under a firebug.
         if (Mode is ClickMode.Dig && (t is { Roams: true } ||
             t?.Kind is ThingKind.Pier or ThingKind.Boat && view.TryGroundPoint(at, out var beach, raisedSand: true) && Beach.IsSand(beach.Round()))) t = null;
-        if (t?.IsResource == true || t?.IsPage == true || t?.Kind == ThingKind.Farm || t is { Kind: ThingKind.Mine, MineStage: not MineStage.Open } or { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) {
+        if (t?.IsResource == true || t?.IsPage == true || t?.Kind == ThingKind.Farm || t is { Kind: ThingKind.Mine, MineStage: not MineStage.Open } or { Kind: ThingKind.Pier, PierStage: not PierStage.Open }
+            or { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel }) {
             gathering = t; gatherHeld = false;
             // A page has no page of its own to mark.
             if (!t.IsPage) panel.Mark(t);
@@ -524,7 +550,8 @@ public sealed class PlayerControl {
     /// The backpack still holds what a placement just sent will cost, and the mine's panel opens when the server names it.
     /// </summary>
     private void Place(Vector2 screen) {
-        if (!view.TryGroundPoint(screen, out var ground, Mode.Placing == ThingKind.SteelPiping ? PipeGround.FloorY : null, raisedSand: Mode.Placing == ThingKind.GravelPath)) return;
+        if (!view.TryGroundPoint(screen, out var ground, Mode.Placing == ThingKind.SteelPiping ? PipeGround.FloorY : null, raisedSand: Mode.Placing == ThingKind.GravelPath,
+                tunnelPlan: Mode.Placing == ThingKind.Tunnel)) return;
         var at = ground.Round();
         if (Mode is ClickMode.Container { BackpackSlot: >= 0 } selected && ContainerCount(selected) == 0) {
             Mode = new ClickMode.Normal();
@@ -534,7 +561,7 @@ public sealed class PlayerControl {
         if (Mode is ClickMode.Container container) PlaceContainerAt(container, at);
         else if (Mode is ClickMode.Build build) world.Construction.Build(build.Kind, at, build.Rotation, build.Shape);
         // Pipe placement also takes up laid pipes, even with no materials left in the backpack.
-        if (!sent || Mode.Placing == ThingKind.SteelPiping || Mode.Placing is not (ThingKind.Mine or ThingKind.Pier) && CanPlaceAgain()) return;
+        if (!sent || Mode.Placing == ThingKind.SteelPiping || Mode.Placing is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) && CanPlaceAgain()) return;
         Mode = new ClickMode.Normal();
         // A plan on the cursor goes once nothing more can be paid for; a held container stack runs out by itself.
         if (placingHeld && cursor.Plan != null) cursor.Release();

@@ -43,7 +43,7 @@ public static class BadlandsGrowth {
         for (int z = Math.Max(0, outwards); z < toZ; z++)
             for (int x = across; x < toX; x++) {
                 float u = x + .94f * Next(), v = z + .94f * Next();
-                if (Math.Abs(u) < 1.7f && v < 5) continue;
+                if (v < 5 && (Math.Abs(u) < 1.7f || Math.Abs(u - BadlandsTerrain.CaveAcross) < 1.7f)) continue;
                 var p = BadlandsTerrain.Point(u, v);
                 var ground = BadlandsTerrain.Sample(x, z);
                 if (!BadlandsTerrain.Open(p)) continue;
@@ -80,7 +80,7 @@ public static class BadlandsGrowth {
     }
 
     /// <summary>
-    /// Sets every birch, rock and bush of the Badlands into a new world, each on dry ground off the pass's trail and
+    /// Sets every birch, rock and bush of the Badlands into a new world, each on dry ground clear of the tunnel entrance and
     /// as far from anything already there as the valley keeps its loose resources.
     /// </summary>
     internal static void Sow(World world) {
@@ -96,7 +96,7 @@ public static class BadlandsGrowth {
         }
 
         void Add(Plant plant, Vector2 at) {
-            if (plant is Plant.Grass or Plant.Reeds || BadlandsTerrain.InWater(at) || PassTerrain.Contains(at) || Crowded(at)) return;
+            if (plant is Plant.Grass or Plant.Reeds || BadlandsTerrain.InWater(at) || InTunnelApproach(at) || Crowded(at)) return;
             switch (plant) {
                 case Plant.Tree:
                     world.S.NextId += (Birch - world.S.NextId % World.TreeSpecies + World.TreeSpecies) % World.TreeSpecies;
@@ -106,6 +106,11 @@ public static class BadlandsGrowth {
                 case Plant.Bush: world.Add(ThingKind.Bush, at, World.BushLeaves); break;
             }
             Take(at);
+        }
+
+        static bool InTunnelApproach(Vector2 at) {
+            float pastMouth = TunnelTerrain.Along(at) - TunnelTerrain.Length;
+            return pastMouth is >= -1 and < 10 && Math.Abs(TunnelTerrain.Across(at)) < TunnelTerrain.WideHalfWidth + 1;
         }
 
         bool Crowded(Vector2 at) {

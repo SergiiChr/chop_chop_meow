@@ -98,6 +98,7 @@ public partial class ModeLabel : VBoxContainer {
             ClickMode.Remove { Layer: Layer.Underground } => "REMOVE · Underground · Right click for surface · Esc to finish",
             ClickMode.Remove => "REMOVE · Surface · Right click for underground · Esc to finish",
             { Placing: ThingKind.Pier } => "PLACE PIER · Left click sea shore · Esc to cancel",
+            { Placing: ThingKind.Tunnel } => "MARK TUNNEL · Left click the cliff outline or GPS site · Esc to cancel",
             { Placing: ThingKind.Mine } => "PLACE MINE · Left click ground · Esc to cancel",
             ClickMode.Dig => "DIG · Hold right mouse on open ground",
             { Placing: ThingKind kind } => $"PLACE {world.Data.Name(kind).ToUpperInvariant()} · Left click ground · C / V to turn · Esc to cancel",

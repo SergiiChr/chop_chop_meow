@@ -52,8 +52,7 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/items/display/ItemShape.cs` — the explosive charge, a tin can bound with two turns of nettle rope with a fuse out of its powder, and black powder as a dark mound whose surface is drawn as coarse grains.
   `src/explosives/display/ChargeProp.cs` adds the spark that runs down a burning fuse.
 - `src/actors/enemies/wolf/display/DenView.cs` — each wolf den, from the mine outcrop's shape at half size, and the rock fall in a fallen den's crawl, from the rolling stone shapes.
-- `src/explosives/display/BlastView.cs` — a torn wolf as lumps of fur, blood pools, and the loose-stone shapes that roll from a fallen section of the pass or a broken rock and fade away, and the dust over the pass. A torn person is the game's own person model taken apart.
-- `src/world/environments/pass/display/PassRockShape.cs` — a section of the pass's rock: a ragged heap across the trail with sheer ends, drawn with the Badlands' rock.
+- `src/explosives/display/BlastView.cs` — a torn wolf as lumps of fur, blood pools, and the loose-stone shapes that roll from a broken rock and fade away. A torn person is the game's own person model taken apart.
 - `src/world/environments/badlands/display/BadlandsWildlifeShape.cs`, `src/world/environments/badlands/display/BadlandsWildlifeView.cs` — a slim deer, with or without antlers, and a heavier boar, each walking a four-beat gait on jointed legs.
   References are the [NPS mule deer](https://www.nps.gov/articles/000/mule-deer.htm),
   [Animal Diversity Web's wild boar](https://www.biokids.umich.edu/critters/Sus_scrofa/) and
@@ -66,8 +65,26 @@ Models are assembled from code-built or baked Godot meshes.
   where the passage floor is worn. At a fork the overhead view cuts the walls down to reveal each branch.
 - `src/world/environments/caves/display/CaveBlockageProp.cs` — separate stones across the far exit, falling from the upper face as mined,
   with rounded, uneven boulders and smaller stones that roll on their own faces. They use the same scan as surface stone.
+- `src/world/environments/tunnel/display/TunnelShape.cs` builds the fractured rock and the stone lining of the tunnel.
+  Its finished mouths have wedge-shaped arch stones, staggered grey masonry, a mossy top course and sloping wing walls.
+  The chipped lip of each unlined mouth follows the sampled cliff surface. Soil blends into the stone threshold
+  beneath the footings. The retaining wall sits back in the excavation. Its outer courses taper into the bank
+  and take on the colour of the surrounding rock.
+  The placement outline follows the same surface at the valley entrance.
+  The raw walls have fractured ledges and the floor has a worn centre and raised edges. Both use the cave rock scan.
+  The finished vault has staggered courses of dressed stone and raised arch ribs. The overhead cutaway shows the
+  curve of the far wall. Stone flags with a shallow crown and long edging stones cover the lined section of floor.
+  The foot of the digging face slopes toward the workers. The overhead cutaway hides the exterior rim.
+  The last course frames the daylight at each end and meets the paved sill. Headlamps illuminate the exposed rock.
+  `TunnelRubbleShape` embeds rounded boulders in a solid slope, with smaller fragments at its foot.
+  At the far mouth, the two slopes meet at a lowering ridge. Removing the upper layers exposes the sky.
+  From either approach, only the exposed side of the collapse is drawn.
+  Smaller stones collect in two piles behind the shovelers. `TunnelCrewView` follows a stone from the shovel blade
+  to its pile and shows the stone in a carrier's hands on the way out.
+  `TunnelMarkerProp` draws the survey board and charge recesses. `TunnelFuseView` draws the cord, charred section
+  and moving ember from the wooden block outside to the last wall charge.
 - `assets/environment/cave/sunshaft.gdshader` softens the beams through the gaps in the far cave deposit.
-  `exit_daylight.gdshader` shows the bright steppe through the outline of the cleared arch.
+  `exit_daylight.gdshader` shows the bright landscape within each cave and tunnel mouth. The height of the last tunnel rubble sets the lower edge of the daylight.
 - `src/world/environments/caves/display/CaveFindModels.cs` — the pile and its crumpled page, the diary, the half burned page, and the lost
   pickaxe and torch.
 - `src/world/environments/terrain/plants/trees/display/TreePlantingShape.cs` — the dig outline, the Pirate Kit hole scaled to fit the outline, and the planted nub.
@@ -477,7 +494,7 @@ Each variant's loudest tenth of a second is brought toward one level, with a lim
 Credits: Kenney ([www.kenney.nl](https://www.kenney.nl)) and Little Robot Sound Factory ([www.littlerobotsoundfactory.com](https://www.littlerobotsoundfactory.com)).
 
 `explosion`, an explosive charge going off, is [Explosion](https://pixabay.com/sound-effects/film-special-effects-explosion-80108/),
-and `rock_blast`, laid over it when the blast brings down rock of the pass, is
+and `rock_blast`, laid over it when the blast brings down a wolf den, is
 [Explosion FX](https://pixabay.com/sound-effects/film-special-effects-explosion-fx-343683/).
 Both are recordings supplied for this project, used under the
 [Pixabay Content License](https://pixabay.com/service/license-summary/), mixed to mono, levelled to -16 LUFS and faded

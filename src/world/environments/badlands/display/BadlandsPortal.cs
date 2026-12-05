@@ -49,7 +49,7 @@ internal static class BadlandsPortal {
     }
 
     /// <summary>The recess seen from the steppe and the daylight seen from the cave share the arch's outline.</summary>
-    internal static ArrayMesh OpeningMesh(float z, Material material, ArrayMesh? mesh = null) {
+    internal static ArrayMesh OpeningMesh(float z, Material? material = null, ArrayMesh? mesh = null, float scale = 1) {
         using var opening = new SurfaceTool();
         opening.Begin(Mesh.PrimitiveType.Triangles);
         opening.SetMaterial(material);
@@ -62,6 +62,7 @@ internal static class BadlandsPortal {
         return opening.Commit(mesh);
 
         void Corner(Vector2 at, float interior) {
+            at *= scale;
             opening.SetUV(at);
             opening.SetUV2(new Vector2(interior, 0));
             opening.AddVertex(At(at, z));

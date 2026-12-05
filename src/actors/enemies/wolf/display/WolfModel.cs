@@ -95,6 +95,8 @@ public sealed class WolfModel {
     public float DoorCheckClock;
     /// <summary>The height of the walkable surface at a point, such as a Pier's deck, where paws are set down; the ground when not given.</summary>
     public Func<Vector2, float>? Ground;
+    /// <summary>Where the wolf stands on the scene's walkable surface.</summary>
+    internal Vector3 StandsAt(Vector2 at) => Ground is { } ground ? WorldView.To3(at, ground(at)) : WorldView.StandsAt(at);
     /// <summary>Seconds into the jump the model shows, which runs on smoothly between the world's updates.</summary>
     public float JumpClock;
     /// <summary>The position and turn of the door whose steps or floor the wolf stands on.</summary>
@@ -1033,7 +1035,7 @@ public sealed class WolfModel {
             var toes = placed * SoleOutline[ToePoint];
             // How high the paw is over the ground under it: the lake bed while wading in its shallows.
             var toesAt = new Vector2(toes.X, toes.Z);
-            float ground = Ground?.Invoke(toesAt) ?? WorldView.StandsAt(toesAt).Y, lowest = Lowest(placed) - ground;
+            float ground = StandsAt(toesAt).Y, lowest = Lowest(placed) - ground;
             bool down = lowest < DownBy;
             // Where the paw bone goes, moved from where the pose has it.
             Vector3 shift;
