@@ -878,6 +878,7 @@ Food, water, the day/night cycle, shelter, wages and wolf encounters support the
   Bonus health continues the normal fill in a brighter color. Only health or hunger above 100% wraps to a second lap.
   Additional servings add their timed effects’ durations to the time left, without increasing their strength.
 - Food is what wolves eat and compost will take, cooked or not.
+  Wolves leave canned food (`ItemDef.Canned`) alone.
 - An item that restores nothing, such as raw meat, wheat or dough, only says it needs cooking.
 - `HungerHours` and `ThirstHours` in `GameData` set how many in-game hours a full bar lasts.
 
@@ -1156,7 +1157,8 @@ The windup and fixed bearing work as in a snap. This leap can start further away
 air for `World.LeapSeconds`.
 A miss leaves the wolf recovering on the ground. Contact knocks the player onto their back and the wolf stands over them.
 The pinned state (`SaveState.Mauled`) blocks movement and actions and drains health while the pack feeds.
-The death that follows strips food from the recovery box, as does a death with a hunting wolf within `LeapRange`, such as one bitten down behind a torch. Empty jam bottles remain in the box.
+The death that follows strips food from the recovery box, as does a death with a hunting wolf within `LeapRange`, such as one bitten down behind a torch.
+Canned food and empty jam bottles remain in the box.
 
 Killed wolves leave a `wolf_corpse` resource that yields raw meat, which the stone furnace cooks into edible meat.
 
