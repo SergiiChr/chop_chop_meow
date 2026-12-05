@@ -48,6 +48,9 @@ Detail past these does not show at the game's camera distance and costs frame ti
 Models are assembled from code-built or baked Godot meshes.
 
 - `src/world/display/WorldModels.cs` — world objects, wolf carcass and trade cart.
+- `src/ferry/display/FerryModel.cs` — the ferry to Town: a welded steel workboat with a plank deck, a plywood cabin under
+  a corrugated roof, an outboard motor, tyres for fenders and a ramp at the bow that drops onto the landing.
+  It keeps to a building's triangle ceiling.
 - `src/saltpeter/display/SaltpeterShape.cs` — pale saltpeter crusts set into a cave wall as a climbing vein, fitted to the wall each deposit sits in, and one piece for piles, loose heaps and the icon.
 - `src/items/display/ItemShape.cs` — the explosive charge, a tin can bound with two turns of nettle rope with a fuse out of its powder, and black powder as a dark mound whose surface is drawn as coarse grains.
   `src/explosives/display/ChargeProp.cs` adds the spark that runs down a burning fuse.

@@ -128,7 +128,7 @@ public sealed class SleepCycle(World world) {
     }
 
     private void AnnounceDawn() => world.SayToAll(world.Workers.Count > 0
-        ? "Dawn breaks. Your workers are walking back from Town." : "Dawn breaks.");
+        ? "Dawn breaks. Your workers are on the ferry back from Town." : "Dawn breaks.");
 
     private bool SomeoneAsleep() {
         foreach (var p in world.Players) if (p.SleepingAt != 0) return true;

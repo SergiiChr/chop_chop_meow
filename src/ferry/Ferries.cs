@@ -64,8 +64,8 @@ public sealed class Ferries(World world) {
 
     // ---------- Landings and lanes ----------
 
-    internal FerryLanding LandingOf(FerryState ferry) => ferry.Id == Shore
-        ? FerryLanding.OffShore(ferry.ShorePoint, ferry.Rotation) : FerryLanding.At(world.Find(ferry.Id)!);
+    internal static FerryLanding LandingOf(FerryState ferry) => ferry.Id == Shore
+        ? FerryLanding.OffShore(ferry.Anchor, ferry.Rotation) : FerryLanding.AtFinger(ferry.Id, ferry.Anchor, ferry.Rotation);
 
     private FerryLane LaneOf(FerryState ferry, in FerryLanding landing) {
         if (!lanes.TryGetValue(ferry.Id, out var lane) || lane.Dock != landing.Dock || lane.Seaward != landing.Seaward)
@@ -109,7 +109,7 @@ public sealed class Ferries(World world) {
             float rotation = PierSite.RotationAt(edge), distance = edge.DistanceSquaredTo(anchor);
             var landing = FerryLanding.OffShore(edge, rotation);
             if (distance >= nearest || !world.CanStand(landing.Gate) || Terrain.FromMountains(landing.Dock) < 3) continue;
-            nearest = distance; ferry.ShorePoint = edge; ferry.Rotation = rotation;
+            nearest = distance; ferry.Anchor = edge; ferry.Rotation = rotation;
         }
     }
 
@@ -121,7 +121,7 @@ public sealed class Ferries(World world) {
         foreach (var pier in world.ThingsOf(ThingKind.Pier)) {
             if (pier.PierStage != PierStage.Open) continue;
             piers = true;
-            if (Find(pier.Id) == null) All.Add(new FerryState { Id = pier.Id });
+            if (Find(pier.Id) == null) All.Add(new FerryState { Id = pier.Id, Anchor = pier.Pos, Rotation = pier.Rotation });
         }
         for (int i = All.Count - 1; i >= 0; i--) {
             var ferry = All[i];
@@ -533,8 +533,9 @@ public sealed class Ferries(World world) {
         var ids = new HashSet<int>();
         foreach (var ferry in save.Ferries) {
             if (ferry == null || !ids.Add(ferry.Id) || !Enum.IsDefined(ferry.Leg) || !float.IsFinite(ferry.Out) || ferry.Out < 0 ||
-                !float.IsFinite(ferry.Timer) || ferry.Timer < 0 || !float.IsFinite(ferry.NextMove) || !ferry.ShorePoint.IsFinite() || !float.IsFinite(ferry.Rotation)) return false;
-            if (ferry.Id != Shore && save.Things.Find(ferry.Id) is not { Kind: ThingKind.Pier, PierStage: PierStage.Open }) return false;
+                !float.IsFinite(ferry.Timer) || ferry.Timer < 0 || !float.IsFinite(ferry.NextMove) || !ferry.Anchor.IsFinite() || !float.IsFinite(ferry.Rotation)) return false;
+            if (ferry.Id != Shore && (save.Things.Find(ferry.Id) is not { Kind: ThingKind.Pier, PierStage: PierStage.Open } pier ||
+                pier.Pos != ferry.Anchor || pier.Rotation != ferry.Rotation)) return false;
         }
         foreach (var w in save.Workers) if (!Valid(w, ids)) return false;
         foreach (var o in save.Orders) if (!Valid(o, ids) || !o.Pos.IsFinite()) return false;

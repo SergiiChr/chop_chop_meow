@@ -2848,8 +2848,9 @@ public sealed partial class World {
         Firebugs.Age();
         Beach.Tick(before);
         Boats.Tick(dt);
-        Ferries.Tick(dt);
         Explosives.Tick(dt);
+        // After the blasts, so a ferry whose Pier one of them destroyed is gone within the same tick.
+        Ferries.Tick(dt);
         if (!sleeping && !Sleep.AdvancingTime) S.PlaySeconds += dt;
         // A wolf whose player left the game goes back to patrolling.
         foreach (var wolf in S.Wolves) if (wolf.Target != 0 && PlayerById(wolf.Target) == null) WolfPatrols.Patrol(wolf, wolf.Heading);

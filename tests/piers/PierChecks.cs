@@ -106,13 +106,8 @@ public static class PierChecks {
         world.Piers.StartBoat(pier);
         world.Tick(.1f);
         world.Boats.Tick(45);
-        string Hulls() {
-            string hulls = $"berth {pier.BoatBerth} stage {pier.BoatStage}";
-            foreach (var b in world.ThingsOf(ThingKind.Boat)) hulls += $"; boat at {(b.Pos - pier.Pos).Rotated(-pier.Rotation)} berth {b.Boat!.Berth} left {b.Boat.LaunchLeft:0.0}";
-            return hulls;
-        }
         Require(world.Boats.Docked(pier, 2) != null && world.Boats.Docked(pier, 1) == null && pier.BoatBerth == 0,
-            $"a saved hull must launch into the clear outside berth when a neighboring deck blocks the old reservation: {Hulls()}");
+            "a saved hull must launch into the clear outside berth when a neighboring deck blocks the old reservation");
     }
 
     private static void CheckPierLeavesEverySandSquareDiggable(GameData data) {

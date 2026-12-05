@@ -43,7 +43,8 @@ internal sealed class FerryModel {
     }
 
     private static void Hull(Node3D stage) {
-        float depth = FerryPlan.Freeboard + Draft, middle = -depth / 2;
+        // The steel stops just under the planks, so the two never share a face.
+        float depth = FerryPlan.Freeboard + Draft - .03f, middle = -.03f - depth / 2;
         // The pontoon's flat bottom rakes up under the bow and the stern.
         Box(stage, new(Beam, depth, Length - 1.4f), new(0, middle, 0), Steel);
         foreach (int end in new[] { -1, 1 }) {

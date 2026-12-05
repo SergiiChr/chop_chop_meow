@@ -63,7 +63,7 @@ The slot has no limit, so every sale coin lands there.
 
 ### Output
 
-Worker output is measured by running one worker through a whole day: walking, hauling, lunch and the commute included, with chests 2.5 tiles away and steel tools at the bench.
+Worker output is measured by running one worker through a whole day: walking, hauling, lunch and the ferry to and from Town included, with chests 2.5 tiles away and steel tools at the bench.
 A product's worker-days are its materials' worker-days plus one over its station's daily output.
 Each good is judged by a full crate of it, making and packing the crate included.
 

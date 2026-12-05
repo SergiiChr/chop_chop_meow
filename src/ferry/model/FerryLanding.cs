@@ -23,11 +23,14 @@ internal readonly record struct FerryLanding(int Id, Vector2 Gate, Vector2 RampT
     /// <summary>The way a landed ferry's bow points.</summary>
     internal Vector2 Bow => -Seaward;
 
-    internal static FerryLanding At(Thing pier) {
+    /// <summary>The landing at the end of the finger of a Pier anchored at a point of the shore and turned to face the sea.</summary>
+    internal static FerryLanding AtFinger(int id, Vector2 anchor, float rotation) {
         float middle = PierSite.Finger.GetCenter().X, end = PierSite.Finger.End.Y;
-        return new FerryLanding(pier.Id, pier.ToWorld(new Vector2(middle, end - RampOverlap - PierQueue)),
-            pier.ToWorld(new Vector2(middle, end - RampOverlap)), PierSite.Seaward(pier));
+        return new FerryLanding(id, anchor + new Vector2(middle, end - RampOverlap - PierQueue).Rotated(rotation),
+            anchor + new Vector2(middle, end - RampOverlap).Rotated(rotation), new Vector2(0, 1).Rotated(rotation));
     }
+
+    internal static FerryLanding At(Thing pier) => AtFinger(pier.Id, pier.Pos, pier.Rotation);
 
     /// <summary>The landing off a point on the low-tide edge of the shore that faces the sea at <paramref name="rotation"/>.</summary>
     internal static FerryLanding OffShore(Vector2 edge, float rotation) {

@@ -991,14 +991,21 @@ public static class ActorAnimation {
     internal static Pose Waded(Pose pose, ActorAction action, float wading) {
         if (wading <= 0 || action is not (ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Carry)) return pose;
         pose = pose with {
-            Sway = pose.Sway * (1 + WadeRock * wading), Lean = pose.Lean + WadeLean * wading, Head = pose.Head - WadeLean * wading,
-            SplayL = pose.SplayL + WadeSplay * wading, SplayR = pose.SplayR + WadeSplay * wading
+            Sway = pose.Sway * (1 + WadeRock * wading),
+            Lean = pose.Lean + WadeLean * wading,
+            Head = pose.Head - WadeLean * wading,
+            SplayL = pose.SplayL + WadeSplay * wading,
+            SplayR = pose.SplayR + WadeSplay * wading
         };
         if (action == ActorAction.Carry) return pose;
         float swing = 1 - WadeArmStill * wading;
         return pose with {
-            RaiseL = pose.RaiseL * swing, RaiseR = pose.RaiseR * swing, OutL = pose.OutL + WadeArmsOut * wading, OutR = pose.OutR + WadeArmsOut * wading,
-            ElbowL = pose.ElbowL + WadeElbows * wading, ElbowR = pose.ElbowR + WadeElbows * wading
+            RaiseL = pose.RaiseL * swing,
+            RaiseR = pose.RaiseR * swing,
+            OutL = pose.OutL + WadeArmsOut * wading,
+            OutR = pose.OutR + WadeArmsOut * wading,
+            ElbowL = pose.ElbowL + WadeElbows * wading,
+            ElbowR = pose.ElbowR + WadeElbows * wading
         };
     }
     // Knee-deep, the side-to-side rock grows by this many times its own size, the trunk leans this many degrees further and each thigh splays this many degrees wider.

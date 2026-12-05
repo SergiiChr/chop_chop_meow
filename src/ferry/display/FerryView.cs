@@ -62,7 +62,7 @@ internal sealed class FerryView {
             !shown.TryGetValue(ferry.Id, out var entry)) return null;
         bool cart = t is TradeOrder;
         if (t.Passage == Passage.Aboard) return entry.Model.OnDeck(FerryWay.Place(cart, t.Spot));
-        var landing = world.Ferries.LandingOf(ferry);
+        var landing = Ferries.LandingOf(ferry);
         var plan = FerryPlan.ToPlan(landing.Dock, landing.Bow, t.Pos);
         switch (FerryWay.Stretch(landing.AtPier, t.Passage == Passage.Boarding ? t.PassageStep - 1 : t.PassageStep)) {
             case FerryStretch.Deck: return plan.X > FerryPlan.HalfLength ? null : entry.Model.OnDeck(plan);

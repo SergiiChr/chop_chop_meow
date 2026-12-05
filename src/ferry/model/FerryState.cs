@@ -17,9 +17,9 @@ public sealed class FerryState {
     public float Timer { get; set; }
     /// <summary>When on <see cref="Timer"/> the next one may start on or off the landed ferry.</summary>
     public float NextMove { get; set; }
-    /// <summary>The point of the shore it lands off, and the way the shore faces there; a Pier's ferry takes both from its Pier.</summary>
+    /// <summary>The point of the shore its landing is anchored at, its Pier's own or the one it stops off, and the way the shore faces there.</summary>
     public float X { get; set; }
     public float Y { get; set; }
     public float Rotation { get; set; }
-    [JsonIgnore] internal Vector2 ShorePoint { get => new(X, Y); set { X = value.X; Y = value.Y; } }
+    [JsonIgnore] internal Vector2 Anchor { get => new(X, Y); set { X = value.X; Y = value.Y; } }
 }
