@@ -21,6 +21,11 @@ public static class FerryChecks {
         Test(CheckAWorkerCutOffFromTheFerryStaysTheNight, data);
         Test(CheckASaveWithTheCrewOnTheFerryLoadsAndLandsThem, data);
         Test(CheckABoatCannotBeLeftWhereTheFerryLandsAndTheFerryWaitsForOneInItsWay, data);
+        Test(CheckABoatCannotRowIntoAFerryAtItsLanding, data);
+        Test(CheckAThirdCartWaitsForTheFerrysNextTrip, data);
+        Test(CheckADismissedWorkerInTownLeavesTheirLoadByTheTradingPost, data);
+        Test(CheckAPierCannotComeDownWhileItsFerryIsOnATrip, data);
+        Test(CheckACartWhosePierIsLostComesHomeByAnotherFerry, data);
     }
 
     private static void CheckTheFerryStopsShortOfTheShoreAndWorkersWadeInOneByOne(GameData data) {
@@ -125,17 +130,20 @@ public static class FerryChecks {
     }
 
     private static void CheckASaveWithTheCrewOnTheFerryLoadsAndLandsThem(GameData data) {
-        var (world, post) = PostByTheSea(data);
-        HireCrew(world, post, 2);
-        var ferry = TheFerry(world);
-        Work(world, 60, () => ferry.Leg == FerryLeg.Inbound && ferry.Out < 10);
-        var loaded = EmptyWorld(data);
-        loaded.Deserialize(world.Serialize());
-        var crew = loaded.Workers.ToList();
-        Require(crew.Count == 2 && crew.All(w => w.Passage == Passage.Aboard) && loaded.Ferries.Fleet[0].Leg == FerryLeg.Inbound,
-            "a save made with the crew on the ferry should load with them still aboard");
-        // The loaded world's own trip has to finish, so the one it was saved from is left where it was.
-        ComeAshore(loaded, crew);
+        foreach (bool atPier in new[] { false, true }) {
+            var (world, post) = PostByTheSea(data);
+            if (atPier) PlaceFinishedPier(world);
+            HireCrew(world, post, 2);
+            var ferry = TheFerry(world);
+            Work(world, 60, () => ferry.Leg == FerryLeg.Inbound && ferry.Out < 10);
+            var loaded = EmptyWorld(data);
+            loaded.Deserialize(world.Serialize());
+            var crew = loaded.Workers.ToList();
+            Require(crew.Count == 2 && crew.All(w => w.Passage == Passage.Aboard) && loaded.Ferries.Fleet[0].Leg == FerryLeg.Inbound,
+                $"a save made with the crew on the ferry {(atPier ? "to a Pier" : "to the open shore")} should load with them still aboard");
+            // The loaded world's own trip has to finish, so the one it was saved from is left where it was.
+            ComeAshore(loaded, crew);
+        }
     }
 
     private static void CheckABoatCannotBeLeftWhereTheFerryLandsAndTheFerryWaitsForOneInItsWay(GameData data) {
@@ -157,24 +165,108 @@ public static class FerryChecks {
         UntilLanded(world, ferry);
     }
 
+    private static void CheckABoatCannotRowIntoAFerryAtItsLanding(GameData data) {
+        var world = FundedWorld(data);
+        var (pier, boat, _, _) = BoatSteps.BoardBothAt(world, new Vector2(8, 17), 0);
+        // A runner with a long walk to the Pier keeps its ferry waiting at the landing.
+        var runner = AddWorker(world, PierSite.Approach(pier) - Terrain.Seaward * 45);
+        runner.Errand = PriceErrand.Going;
+        var ferry = world.Ferries.Find(pier.Id);
+        Work(world, 30, () => ferry is { Leg: FerryLeg.Landed });
+        Require(ferry is { Leg: FerryLeg.Landed }, "the Pier's ferry should come in and wait for the runner");
+        // The boat lies off the ferry's side with its bow toward it: rowing ahead should stop at the ferry's hull.
+        var (at, bow) = world.Ferries.PoseOf(ferry!);
+        boat.Pos = at + bow.Orthogonal() * 4;
+        boat.Boat!.Heading = (-bow.Orthogonal()).Angle();
+        world.Boats.Row(1, 0);
+        for (int i = 0; i < 150; i++) world.Tick(1 / 30f, true);
+        Require(ferry!.Leg == FerryLeg.Landed, "the ferry should still lie at the landing while the boat rows at it");
+        Require(!FerryPlan.Covers(FerryPlan.ToPlan(at, bow, boat.Pos), 0), $"a boat should not row into a ferry at its landing: it lies {FerryPlan.ToPlan(at, bow, boat.Pos)} on the ferry's plan");
+        Require(boat.Pos.DistanceTo(at + bow.Orthogonal() * 4) > .5f, "the boat should have rowed up to the ferry's side");
+    }
+
+    private static void CheckAThirdCartWaitsForTheFerrysNextTrip(GameData data) {
+        var (world, post) = PostByTheSea(data);
+        var carts = new[] { SellBerries(world, post), SellBerries(world, post), SellBerries(world, post) };
+        var ferry = TheFerry(world);
+        Work(world, 120, () => ferry.Leg == FerryLeg.Outbound);
+        Require(ferry.Leg == FerryLeg.Outbound, "the ferry should cast off with the carts it has room for");
+        Require(carts.Count(cart => cart.Passage == Passage.Aboard) == 2 && carts.Count(cart => cart.Passage == Passage.ToLanding) == 1,
+            $"a ferry should take two carts and leave the third at the landing, not {string.Join(", ", carts.Select(cart => cart.Passage))}");
+        UntilCartsReturn(world);
+    }
+
+    private static void CheckADismissedWorkerInTownLeavesTheirLoadByTheTradingPost(GameData data) {
+        var (world, post) = PostByTheSea(data);
+        var worker = AddWorker(world, post.Pos + Vector2.One);
+        worker.Bag.Add("wood", 3);
+        RunUntilDusk(world);
+        Work(world, 200, () => worker.Passage == Passage.Town);
+        Require(worker.Passage == Passage.Town, "the worker should reach Town with their load");
+        world.Player = post.Pos + new Vector2(-1, 1);
+        world.Fire(worker);
+        var box = world.Things.SingleOrDefault(t => t.Kind == ThingKind.Grave);
+        Require(box != null && box.Inventory["wood"] == 3 && box.Pos.DistanceTo(post.Pos) < 3,
+            $"a worker dismissed while in Town should leave their load by the trading post, not at {box?.Pos}");
+    }
+
+    private static void CheckAPierCannotComeDownWhileItsFerryIsOnATrip(GameData data) {
+        var (world, post) = PostByTheSea(data);
+        var pier = PlaceFinishedPier(world);
+        world.Player = PierSite.Approach(pier);
+        var said = Told(world);
+        SellBerries(world, post);
+        // The cart picks its ferry as it sets out, on the next tick.
+        SafeTick(world, .25f);
+        world.Player = PierSite.Approach(pier);
+        Require(!world.Construction.Dismantle(pier) && world.Find(pier.Id) == pier && said.Contains("Wait for the ferry to finish its trip."),
+            $"a Pier should not come down while a cart is on its way to its ferry: {string.Join(" / ", said)}");
+        UntilCartsReturn(world);
+        Work(world, 30, () => world.Ferries.Find(pier.Id) is { Leg: FerryLeg.Away });
+        world.Player = PierSite.Approach(pier);
+        Require(world.Construction.Dismantle(pier), $"a Pier should come down once its ferry is away with nobody on a trip: {string.Join(" / ", said)}");
+    }
+
+    private static void CheckACartWhosePierIsLostComesHomeByAnotherFerry(GameData data) {
+        var (world, post) = PostByTheSea(data);
+        var pier = PlaceFinishedPier(world);
+        var order = SellBerries(world, post);
+        Work(world, 90, () => order.Passage == Passage.Aboard);
+        Require(order.Passage == Passage.Aboard && order.Ferry == pier.Id, "the cart should be aboard the Pier's ferry");
+        // A blast would take the Pier like this: it goes while its ferry lies at it with the cart aboard.
+        RemoveThings(world, t => t == pier);
+        SafeTick(world, .5f);
+        Require(world.Ferries.Find(pier.Id) == null && world.Ferries.Find(Ferries.Shore) != null, "the lost Pier's ferry should go, and the open shore's take its place");
+        Require(order.Passage is Passage.Town or Passage.Aboard && order.Ferry != pier.Id, $"the cart should be in Town or on another ferry, not {order.Passage} on {order.Ferry}");
+        UntilCartsReturn(world);
+        Require(post.Wages![Inventory.Coins] > 0, "the cart should still bring the sale's coins home");
+    }
+
     /// <summary>
-    /// A worker going to Town and back by a Pier's ferry, over and over: the walk to it, the ride and the way off it
-    /// allocate nothing. Only their return does, which says so and refreshes the price sheet, once a round trip.
+    /// A worker going to Town and back over and over, by a Pier's ferry and by the open shore's: after a first trip that
+    /// meets every stretch of the way, no tick of the walk, the ride, the hop or the wade allocates.
+    /// Only the tick the runner steps ashore may, which says so and refreshes the price sheet.
     /// </summary>
     public static void CheckAWorkerRidingTheFerryToTownAndBackAllocatesNothing(GameData data) {
-        var (world, post) = PostByTheSea(data);
-        PlaceFinishedPier(world);
-        var runner = AddWorker(world, post.Pos + Vector2.One);
-        int trips = 0;
-        void Tick() {
-            if (runner.Passage == Passage.None && runner.Errand == PriceErrand.None) { runner.Errand = PriceErrand.Going; trips++; }
-            world.Tick(1 / 60f);
-            Fed(world);
+        foreach (bool atPier in new[] { true, false }) {
+            var (world, post) = PostByTheSea(data);
+            if (atPier) PlaceFinishedPier(world);
+            var runner = AddWorker(world, post.Pos + Vector2.One);
+            int trips = 0;
+            long wasted = 0;
+            for (int tick = 0; trips < 4 && tick < 40000; tick++) {
+                if (runner.Passage == Passage.None && runner.Errand == PriceErrand.None) { runner.Errand = PriceErrand.Going; trips++; }
+                bool returning = runner.Errand == PriceErrand.Returning;
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                world.Tick(1 / 60f);
+                long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+                if (trips >= 2 && !(returning && runner.Errand == PriceErrand.None)) wasted += bytes;
+                Fed(world);
+            }
+            string landing = atPier ? "a Pier" : "the open shore";
+            GD.Print($"tick: a worker to Town and back by {landing}: {wasted} B over three trips");
+            Require(trips == 4, $"the runner should make four trips to Town by {landing} within the measured ticks, not {trips}");
+            Require(wasted == 0, $"Allocation budget exceeded: a worker's trips to Town by {landing} allocated {wasted} B outside the tick they come back");
         }
-        // The warm-up makes one whole trip, so the lane and every stretch of the way are met before the measured runs.
-        while (trips < 2) Tick();
-        // A return allocates about 1.5 kB for its message and the price sheet, once in some 2,500 ticks.
-        AllocationChecks.Check("tick: a worker to Town and back by ferry", Tick, maxBytesPerRun: 1, warmup: 0, runs: 6000);
-        Require(trips >= 3, "the measured ticks should cover whole trips to Town and back");
     }
 }

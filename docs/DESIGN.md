@@ -490,7 +490,7 @@ Shared rules:
 #### Network updates
 
 An update holds only what changed since the last one the guest confirmed.
-The host keeps each recent update as one JSON entry per thing, worker, wolf, trade cart, player and player's backpack.
+The host keeps each recent update as one JSON entry per thing, worker, wolf, trade cart, ferry, player and player's backpack.
 Shared entries hold the clock, the remaining state, worker jobs, gravel paths, steel pipes, stripped sand and packed crates.
 A guest copies each changed entry whole, so the clock and the backpacks have entries of their own: an update in which only time passes and a player walks copies two small entries.
 Entries leave out fields at their type's default and write a fresh inventory as `{}` (`UpdateJson`).
@@ -515,7 +515,7 @@ The welcome is a guest's first update, with the fog uncovered so far.
 - An action's result comes back with a later update. A window checks what it can before sending, and `Net.Made` names a new mine or worker so the panel opens on it. Panels refresh with every update while `Net.AwaitingAnswer` holds, and a page draws itself again when what sets its layout changes (`PagePanel.RedrawOnChange`), since drawing it right after an action would show the world before the answer.
 - Leaving waits for the server to confirm before the line closes, so actions still in flight arrive; the owner's server closes instead, and the line going is the confirmation.
 - Joining another game from your own autosaves it and leaves with `Game.StepAway`, which keeps its server up: a failed or cancelled join goes back to it, and after a good one it ends with nobody in it, 30 seconds later.
-- A window applies updates thirty times a second and draws more often, so a motion the view drives from a count the server keeps runs on its own clock in between (`LocalClock`): a stump or bush leaning as it is dug, a thrown wolf carcass, a mine's hole and frame, a forge's heat and gauge, a cart's trip and the time of day the sun and light show. The clock moves every drawn frame at the rate the count last ran at against the world's clock; an update makes up a small difference over the next frames without turning the motion back, and a big one, such as a pump of the bellows or skipping to dawn from the recovery screen, is taken at once.
+- A window applies updates thirty times a second and draws more often, so a motion the view drives from a count the server keeps runs on its own clock in between (`LocalClock`): a stump or bush leaning as it is dug, a thrown wolf carcass, a mine's hole and frame, a forge's heat and gauge, a ferry's way along its lane and the time of day the sun and light show. The clock moves every drawn frame at the rate the count last ran at against the world's clock; an update makes up a small difference over the next frames without turning the motion back, and a big one, such as a pump of the bellows or skipping to dawn from the recovery screen, is taken at once.
 - A player whose line drops lets `Net.Retry` join the same address again until `Net.ReconnectLimit` runs out. A new connection gets a new id, and takes the machine's player over from the old line, which the server may not have noticed has gone. Only the same window can: each sends its process id, because two windows on one computer share a key. It goes on trying while the server says the game is not open yet, as after the host loads a save.
 - Until the owner opens the game, the server refuses peers that are not on this computer. Only the owner can save; any player can hold the world, and it stands still while all of them do.
 - The server's welcome says whether the player owns the game, from their machine's key, so an owner who types their own game's address into the join popup still owns it.
@@ -1985,6 +1985,8 @@ As dusk begins (`GameData.DuskStarts`, a tenth of a day before night) each worke
 ferry to Town (`World.TownTrip`, [The ferry to Town](#the-ferry-to-town)).
 At dawn they come back on it and walk to their jobs; a runner off for prices rides there and back.
 A worker with no way to the ferry stays where they are, with the status `World.CutOff`, and the ferry leaves without them.
+A worker walking to the ferry can still be handed things (`World.Reaches`), and one on the morning ferry in counts as on duty (`World.OnDuty`).
+What a dismissed worker carried is left by the nearest trading post when they are in Town, aboard or wading (`World.Fire`).
 
 Assignments and carried items are kept throughout.
 A crew at lunch or signed out does not hold the forge at the clear bar or hammer an anvil, and cannot run price errands.
@@ -2064,8 +2066,9 @@ A miner then carries a load of it to the nearest place that takes it (`Mines.Min
 
 `Ferries` runs the ferries and everyone's trips on them. A ferry is named by where it lands (`FerryState.Id`): a
 finished Pier's id, or `Ferries.Shore` for the one off the open shore, which exists only while there is no Pier.
-`Ferries.Muster` keeps that so on every tick, and a ferry whose Pier is gone leaves those aboard in Town and those on
-their way to start over.
+`Ferries.Muster` keeps that so on every tick and before anyone picks a ferry. A ferry whose Pier is gone leaves those
+aboard, and those between it and the landing, in Town to come on another ferry, and those walking to it start over
+(`Ferries.Strand`). A price runner left in Town that way comes back with the prices.
 
 A landing (`FerryLanding`) has a gate, where travellers wait and step back onto ground they can walk, and the spot the
 tip of the ramp rests on. At a Pier the tip rests on the end of the finger. Off the open shore it stops
@@ -2106,6 +2109,8 @@ an unseen sheet over the hull's opening marks what lies under it (`water_mask.gd
 tide (`Beach.Depth`), and none on built decking.
 `Wading.Pace` turns it into the share of their pace a walker keeps, from all of it at the edge to half knee-deep
 (`Wading.KneeDeep`). Players, workers, carts and wolves on the move are slowed alike; a wolf's leap is not.
+A chasing wolf matches its player's pace on dry ground (`World.DryPlayerSpeed`) and is then slowed by the water it wades
+itself, so in the same water it closes on them as fast as on dry ground.
 `ActorState.Wade` eases the same share into the pose (`ActorAnimation.Waded`): the body rocks, the feet land wider and
 free arms come out. From half way to knee-deep a jog or run is drawn as a walk (`ActorAnimation.InWater`).
 

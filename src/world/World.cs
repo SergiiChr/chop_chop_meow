@@ -590,8 +590,8 @@ public sealed partial class World {
     /// <summary>From the first fading light until dawn; workers are off duty and wolves hunt.</summary>
     public bool Dusk => DayPhase >= Data.DuskStarts;
     public bool Lunch => Hour >= Data.LunchHour && Hour < Data.LunchHour + 1;
-    /// <summary>In the valley on no trip to Town, and neither signed out nor at lunch.</summary>
-    public bool OnDuty(Worker w) => w.Passage == Passage.None && !Dusk && !Lunch;
+    /// <summary>Not in Town, and neither signed out nor at lunch; one on the morning ferry in already counts.</summary>
+    public bool OnDuty(Worker w) => w.Passage != Passage.Town && !Dusk && !Lunch;
     /// <summary>A worker in sight on the map; one mining underground is out of sight inside the hill, and so is one in Town or in a ferry's cabin.</summary>
     public bool Sees(Worker w) => !Ferries.Hides(w) && w.WorkState != WorkerWorkState.Underground && Sees(w.Pos);
     public bool Dead => S.RespawnIn > 0;
@@ -642,7 +642,7 @@ public sealed partial class World {
     /// <summary>Whether the player can move items to or from a thing.</summary>
     public bool Reaches(Thing t) => Near(t, ItemReach);
     /// <summary>Whether the player can take from a worker's hands or put something in them: the worker is in sight and within the reach of a building's slots.</summary>
-    public bool Reaches(Worker w) => Sees(w) && w.Passage == Passage.None && Reaches(w.Pos);
+    public bool Reaches(Worker w) => Sees(w) && w.Passage is Passage.None or Passage.ToLanding && Reaches(w.Pos);
     /// <summary>Whether a spot on the ground is within the player's reach, which nothing is while they are down or in a cabin.</summary>
     public bool Reaches(Vector2 spot) => !Caves.Underground && !Downed && S.Sheltered == 0 && Player.DistanceTo(spot) <= ItemReach;
     public bool Near(Thing t, float radius = 3.2f, Vector2? at = null) => !Downed
@@ -969,12 +969,14 @@ public sealed partial class World {
     private bool Sprinting => S.Actor.Sprinting && CanSprint;
     internal float NeedsDrain => Sleep.SleepingAt == 0 && Sprinting ? Data.SprintDrain : 1;
     /// <summary>Tiles a second the acting player moves where they stand: walking or sprinting, faster on gravel and slower in water.</summary>
-    public float PlayerSpeed {
+    public float PlayerSpeed => Caves.Underground ? DryPlayerSpeed : DryPlayerSpeed * WadingPace(Player);
+    /// <summary>The acting player's speed with no water to slow them, which a chasing wolf matches before its own water slows it.</summary>
+    internal float DryPlayerSpeed {
         get {
             if (Caves.Low) return Caves.LowSpeed;
             bool sprint = Sprinting;
             float speed = Barrel.FilledIn(S.Backpack) is string barrel ? Data.WalkSpeed * Barrel.Speed(Vessels.LitersIn(S.Backpack.Object(barrel))) : Data.MoveSpeed(sprint);
-            return speed * (sprint ? FoodEffects.SprintMultiplier : 1) * GravelPaths.SpeedAt(Player) * (Caves.Underground ? 1 : WadingPace(Player));
+            return speed * (sprint ? FoodEffects.SprintMultiplier : 1) * GravelPaths.SpeedAt(Player);
         }
     }
     public void MovePlayer(Vector2 delta, float? seconds = null, Vector2? destination = null) {
@@ -2240,8 +2242,8 @@ public sealed partial class World {
         if (Busy() || Forwarded(Verb.Fire, other: w.Id)) return;
         ReleaseIn(w.Bag); ReleaseIn(w.ToolSlot);
         if (w.Bag.Count > 0 || w.Tool != "") {
-            // What a worker out of the valley carried is left by the nearest trading post instead of out at sea.
-            var box = Add(ThingKind.Grave, Ferries.Hides(w) ? Nearest(ThingKind.Signpost, Player)?.Pos + Vector2.One ?? Terrain.Spawn : w.Pos);
+            // What a worker in Town, aboard a ferry or wading to one carried is left by the nearest trading post instead of out at sea.
+            var box = Add(ThingKind.Grave, w.Passage == Passage.Town || !CanStand(w.Pos) ? Nearest(ThingKind.Signpost, Player)?.Pos + Vector2.One ?? Terrain.Spawn : w.Pos);
             box.Inventory = w.Bag;
             box.Inventory.CarriedBy = Inventory.Carrier.None;
             box.Inventory.Capacity = 0;
@@ -2541,20 +2543,23 @@ public sealed partial class World {
     /// Returns whether the worker is taken up with a trip.
     /// </summary>
     private bool TownTrip(Worker w, float dt) {
-        bool leaving = ((ITraveller)w).TownBound(Dusk);
+        // A runner whose ferry was lost with its Pier is in Town with the prices, or already ashore with them.
+        if (w.Errand == PriceErrand.Going && w.Passage == Passage.Town) w.Errand = PriceErrand.Returning;
+        if (w.Errand == PriceErrand.Returning && w.Passage == Passage.None) BringPrices(w);
+        bool townBound = ((ITraveller)w).TownBound(Dusk);
         switch (w.Passage) {
             case Passage.Town:
-                if (leaving) { w.Status = "Signed out · back in the morning"; return true; }
+                if (townBound) { w.Status = "Signed out · back in the morning"; return true; }
                 w.Status = "Waiting in Town for the ferry";
                 Ferries.ComeBack(w, (Find(w.Assignment) ?? Nearest(ThingKind.Signpost, w.Pos))?.Pos ?? Terrain.Spawn);
                 return true;
             case Passage.None:
-                if (!leaving) return false;
+                if (!townBound) return false;
                 Ferries.Depart(w);
                 goto case Passage.ToLanding;
             case Passage.ToLanding:
                 // Dawn broke, or the errand was called off, before they were aboard.
-                if (!leaving) { w.Passage = Passage.None; w.Ferry = 0; w.Route.Clear(); return false; }
+                if (!townBound) { w.Passage = Passage.None; w.Ferry = 0; w.Route.Clear(); return false; }
                 w.Status = w.Errand == PriceErrand.Going ? "Fetching Town prices · heading for the ferry" : "Heading home to Town";
                 if (w.Errand == PriceErrand.None && w.Tool != "" && !ReturnTool(w, dt)) return true;
                 Ferries.Advance(w, dt);
@@ -2564,14 +2569,16 @@ public sealed partial class World {
                 Ferries.Advance(w, dt);
                 w.Status = w.Passage switch {
                     Passage.Boarding => "Boarding the ferry",
-                    Passage.Aboard => leaving ? "On the ferry to Town" : "On the ferry from Town",
+                    Passage.Aboard => townBound ? "On the ferry to Town" : "On the ferry from Town",
                     _ => "Coming ashore"
                 };
-                if (w.Passage == Passage.None && w.Errand == PriceErrand.Returning) {
-                    w.Errand = PriceErrand.None; UpdatePrices(); Say($"{w.Name} is back with fresh prices from Town.");
-                }
+                if (w.Passage == Passage.None && w.Errand == PriceErrand.Returning) BringPrices(w);
                 return true;
         }
+    }
+    /// <summary>A runner back from Town refreshes the price sheet and says so.</summary>
+    private void BringPrices(Worker w) {
+        w.Errand = PriceErrand.None; UpdatePrices(); Say($"{w.Name} is back with fresh prices from Town.");
     }
     /// <summary>
     /// A post's runner fetches prices on request and carries what the cart delivered, other than coins, to storage.

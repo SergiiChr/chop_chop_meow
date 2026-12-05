@@ -1422,6 +1422,8 @@ The crew overview shows each worker's jobs as numbered chips in that order, with
 - A worker with no way to the ferry stays where they are for the night, shown as "Cut off from the ferry", and goes
   back to work at dawn.
 - A new hire starts in Town and comes on the next ferry: at once by day, at dawn otherwise.
+- What a dismissed worker carried is left in a recovery box where they stand, or by the nearest trading post when they
+  are in Town, on the ferry or wading to it.
 - While they are away a forge cools and an anvil stops.
 
 An unpaid worker strikes, standing with a "No pay - no work" sign, and owed wages stop growing until the strike is settled.

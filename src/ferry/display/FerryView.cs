@@ -26,9 +26,6 @@ internal sealed class FerryView {
         return model;
     }
 
-    /// <summary>The ferry's model, which the world's first frames draw once behind the ground.</summary>
-    internal Node3D Warm => spare.Peek().Root;
-
     /// <summary>Places every ferry in view on the sea at this tide, with its ramp where its landing has it.</summary>
     internal void Sync(World world, float dt, float seaLevel, bool still, Func<Vector2, bool> draws) {
         gone.Clear();
@@ -58,7 +55,7 @@ internal sealed class FerryView {
     /// </summary>
     internal Vector3? Stand(World world, ITraveller t, out float hop) {
         hop = -1;
-        if (t.Passage is not (Passage.Aboard or Passage.Boarding or Passage.Landing) || world.Ferries.Find(t.Ferry) is not FerryState ferry ||
+        if (t.Passage is not (Passage.Aboard or Passage.Boarding or Passage.GettingOff) || world.Ferries.Find(t.Ferry) is not FerryState ferry ||
             !shown.TryGetValue(ferry.Id, out var entry)) return null;
         bool cart = t is TradeOrder;
         if (t.Passage == Passage.Aboard) return entry.Model.OnDeck(FerryWay.Place(cart, t.Spot));
@@ -73,7 +70,7 @@ internal sealed class FerryView {
                 var water = WorldView.StandsAt(t.Pos);
                 float height = Mathf.Lerp(tip.Y, water.Y, share);
                 if (cart) return water with { Y = height };
-                hop = t.Passage == Passage.Landing ? share : 1 - share;
+                hop = t.Passage == Passage.GettingOff ? share : 1 - share;
                 return water with { Y = height + 4 * HopRise * share * (1 - share) };
             default: return null;
         }

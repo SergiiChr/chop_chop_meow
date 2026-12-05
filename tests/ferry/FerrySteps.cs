@@ -51,7 +51,7 @@ internal static class FerrySteps {
         for (float waited = 0; waited < 300 && crew.Any(w => w.Passage != Passage.None); waited += .05f) {
             Nourished(world);
             world.Tick(.05f, true);
-            foreach (var worker in crew) if (worker.Passage is Passage.Landing or Passage.None && !started.ContainsKey(worker)) started[worker] = world.Time;
+            foreach (var worker in crew) if (worker.Passage is Passage.GettingOff or Passage.None && !started.ContainsKey(worker)) started[worker] = world.Time;
         }
         Require(crew.All(w => w.Passage == Passage.None), "the whole crew should come ashore within 300 seconds");
         var order = started.Values.OrderBy(time => time).ToList();
@@ -65,7 +65,7 @@ internal static class FerrySteps {
         return said;
     }
 
-    /// <summary>The player sells a crate of berries at a trading post, and its cart sets out.</summary>
+    /// <summary>The player walks to a trading post and sells a crate of berries there, and its cart sets out.</summary>
     public static TradeOrder SellBerries(World world, Thing post) {
         world.Player = post.Pos + new Vector2(-1, 1);
         int before = world.Orders.Count;

@@ -14,8 +14,8 @@ public sealed class Carts(World world) {
     public const float Speed = 2.2f;
     /// <summary>Where a cart stands by its trading post, measured from the post.</summary>
     internal static readonly Vector2 Stand = Vector2.One;
-    /// <summary>Metres from a spot within which a cart is at it, and within which it counts as there when it can get no closer.</summary>
-    private const float There = .6f, NearEnough = 2.5f;
+    /// <summary>Metres from a spot within which a cart is at it, and from its trading post within which it counts as home when it can get no closer.</summary>
+    private const float There = .6f, HomeEnough = 2.5f;
     internal const string NoWay = "A cart cannot get through. Clear a way between the trading post and the ferry.";
 
     /// <summary>Where an order's cart sets out from and comes home to.</summary>
@@ -25,7 +25,7 @@ public sealed class Carts(World world) {
         order.Elapsed += dt;
         switch (order.Passage) {
             case Passage.None when order.Back:
-                if (Roll(order, Home(order), dt)) world.Arrive(order);
+                if (Roll(order, Home(order), dt, HomeEnough)) world.Arrive(order);
                 break;
             case Passage.None: world.Ferries.Depart(order); break;
             case Passage.Town:
@@ -37,13 +37,16 @@ public sealed class Carts(World world) {
         }
     }
 
-    /// <summary>Pulls a cart toward a spot over ground and stairs it can roll on, and returns whether it is there.</summary>
-    internal bool Roll(TradeOrder order, Vector2 to, float dt) {
+    /// <summary>
+    /// Pulls a cart toward a spot over ground and stairs it can roll on, and returns whether it is there.
+    /// One that can get no closer counts as there within <paramref name="nearEnough"/> metres, and as stuck further off.
+    /// </summary>
+    internal bool Roll(TradeOrder order, Vector2 to, float dt, float nearEnough) {
         float distance = order.Pos.DistanceTo(to);
         if (distance < There) { order.Stuck = false; return true; }
         float step = dt * Speed * world.GravelPaths.SpeedAt(order.Pos) * world.WadingPace(order.Pos);
         bool stuck = !world.Travel(order, to, Math.Min(step, distance), step);
-        if (stuck && distance < NearEnough) { order.Stuck = false; return true; }
+        if (stuck && distance < nearEnough) { order.Stuck = false; return true; }
         if (stuck && !order.Stuck) world.Say(NoWay);
         order.Stuck = stuck;
         return false;

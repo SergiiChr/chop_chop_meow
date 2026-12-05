@@ -12,7 +12,7 @@ public sealed class FerryState {
     public float Out { get; set; }
     /// <summary>
     /// Seconds: while away, until it sails back in with those it took to Town and zero while it waits for a call;
-    /// while landed, since it landed; while outbound, since it cast off.
+    /// while inbound, since it entered its lane; while landed, since it landed; while outbound, since it cast off.
     /// </summary>
     public float Timer { get; set; }
     /// <summary>When on <see cref="Timer"/> the next one may start on or off the landed ferry.</summary>

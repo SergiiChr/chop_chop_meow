@@ -13,5 +13,5 @@ public enum Passage {
     /// <summary>In Town, out of the valley.</summary>
     Town,
     /// <summary>Getting off the ferry onto the landing.</summary>
-    Landing
+    GettingOff
 }

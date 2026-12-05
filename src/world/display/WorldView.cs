@@ -1039,7 +1039,7 @@ public partial class WorldView : Node3D {
             var assignment = World.Find(worker.Assignment);
             var work = hop >= 0 ? ActorAction.Hop : ActorAnimation.WorkerAction(worker, assignment, walking, World.Data);
             if (deck != null) state.Surface = default;
-            if (hop < 0 && hopping.Remove(worker.Id) && worker.Passage == Passage.Landing) SplashAt(worker.Pos);
+            if (hop < 0 && hopping.Remove(worker.Id) && worker.Passage == Passage.GettingOff) SplashAt(worker.Pos);
             if (hop >= 0) hopping.Add(worker.Id);
             if (blowing.TryGetValue(-worker.Id, out var glassForge)) {
                 work = ActorAction.Glassblow; assignment = glassForge;

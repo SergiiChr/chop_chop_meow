@@ -32,8 +32,11 @@ public sealed class WolfHunt(World world) {
     /// <summary>The share of their own pace below which a player's move counts as standing still.</summary>
     private const float StandingPace = .25f;
 
-    /// <summary>A wolf in pursuit can match a faster player's pace and still close the gap.</summary>
-    internal float ChaseSpeed => Math.Max(RunSpeed, world.PlayerSpeed * world.Data.WolfChase);
+    /// <summary>
+    /// A wolf in pursuit can match a faster player's pace and still close the gap.
+    /// It goes by the player's pace on dry ground: water slows the wolf where the wolf wades, as it slows the player where they do.
+    /// </summary>
+    internal float ChaseSpeed => Math.Max(RunSpeed, world.DryPlayerSpeed * world.Data.WolfChase);
 
     /// <summary>The first hit turns a surviving wolf on its attacker, if it hasn't got prey to let go of.</summary>
     internal bool ReactToHit(Wolf wolf, bool burnt) {
@@ -140,7 +143,7 @@ public sealed class WolfHunt(World world) {
             wolf.Attack = Math.Max(0, wolf.Attack - dt);
             var hold = HoldOf(wolf, packHold);
             bool attacking = WolfSnap.Active(wolf);
-            // Water slows a wolf as it slows its player, so wading in gains neither any ground.
+            // Water slows a wolf as it slows its player, so in the same water it closes on them as fast as on dry ground.
             float pace = world.WadingPace(wolf.Pos);
             Hunt(wolf, dt, hold, speed * pace, chase * pace, course);
             if (!WolfSnap.Landed(wolf, attacking)) Face(wolf, from, dt, KeepsRound(wolf, hold));

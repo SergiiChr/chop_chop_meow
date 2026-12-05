@@ -43,6 +43,8 @@ public sealed class Ferries(World world) {
     public const float TownSeconds = 5;
     /// <summary>Metres out a ferry enters its lane at the nearest, and the step it tries further out while a player would see it appear.</summary>
     private const float NearestStart = 14, StartStep = 2;
+    /// <summary>Seconds after a ferry enters its lane within which someone in Town still counts as aboard it.</summary>
+    private const float JoinSeconds = .5f;
     /// <summary>Seconds a hop between the ramp's tip and the water takes.</summary>
     internal const float HopSeconds = .45f;
     /// <summary>Seconds a landed ferry with nobody left to wait for stays before casting off.</summary>
@@ -146,16 +148,20 @@ public sealed class Ferries(World world) {
         return false;
     }
 
-    /// <summary>Whoever was aboard a ferry that is gone is back in Town, and whoever was on the way to it starts over.</summary>
+    /// <summary>
+    /// A ferry is gone with its landing: whoever was on the way to it over ground they can walk starts over, and
+    /// whoever was aboard or between it and the landing is back in Town, to come on another ferry.
+    /// </summary>
     private void Strand(FerryState ferry) {
         foreach (var w in world.S.Workers) Strand(w, ferry);
         foreach (var o in world.S.Orders) Strand(o, ferry);
     }
 
-    private static void Strand(ITraveller t, FerryState ferry) {
+    private void Strand(ITraveller t, FerryState ferry) {
         if (t.Ferry != ferry.Id) return;
+        bool ashore = t.Passage == Passage.ToLanding && world.CanStand(t.Pos);
         t.Ferry = 0; t.PassageStep = 0; t.Route.Clear();
-        t.Passage = t.Passage is Passage.Aboard or Passage.Town ? Passage.Town : Passage.None;
+        t.Passage = ashore ? Passage.None : Passage.Town;
     }
 
     // ---------- A ferry's round ----------
@@ -165,7 +171,7 @@ public sealed class Ferries(World world) {
         /// <summary>Aboard at the landing and due to get off.</summary>
         public int Off;
         /// <summary>On the way off the ferry, and on the way onto it.</summary>
-        public int Leaving, Boarding;
+        public int GettingOff, Boarding;
         /// <summary>Workers and carts on the way to the landing, with a way there.</summary>
         public int Coming, CartsComing;
         /// <summary>Aboard and staying aboard, and the carts among everyone aboard or boarding.</summary>
@@ -187,7 +193,7 @@ public sealed class Ferries(World world) {
                 if (cart) load.Carts++;
                 break;
             case Passage.Boarding: load.Boarding++; if (cart) load.Carts++; break;
-            case Passage.Landing: load.Leaving++; break;
+            case Passage.GettingOff: load.GettingOff++; break;
             case Passage.ToLanding when !t.Stuck && t.TownBound(night): if (cart) load.CartsComing++; else load.Coming++; break;
         }
     }
@@ -207,6 +213,7 @@ public sealed class Ferries(World world) {
                     } else if (coming > 0 || load.Staying > 0) SailIn(ferry);
                     break;
                 case FerryLeg.Inbound:
+                    ferry.Timer += dt;
                     Sail(ferry, dt, -1);
                     if (ferry.Out <= 0) { ferry.Leg = FerryLeg.Landed; ferry.Out = 0; ferry.Timer = 0; ferry.NextMove = RampSeconds; }
                     break;
@@ -218,7 +225,7 @@ public sealed class Ferries(World world) {
                         for (int beside = 1; beside < (ferry.Id == Shore ? 1 : FerryPlan.Abreast); beside++) Release(ferry, ref load, night);
                         ferry.NextMove = Math.Max(ferry.NextMove, ferry.Timer - dt) + gap;
                     }
-                    if (load.Off == 0 && load.Leaving == 0 && load.Boarding == 0 && coming == 0 && ferry.Timer >= ferry.NextMove + Linger) {
+                    if (load.Off == 0 && load.GettingOff == 0 && load.Boarding == 0 && coming == 0 && ferry.Timer >= ferry.NextMove + Linger) {
                         ferry.Leg = FerryLeg.Outbound; ferry.Timer = 0;
                     }
                     break;
@@ -279,11 +286,11 @@ public sealed class Ferries(World world) {
             if (next == null) return false;
             Span<Vector2> way = stackalloc Vector2[FerryWay.Longest];
             next.PassageStep = FerryWay.Fill(way, landing, next is TradeOrder, next.Spot) - 2;
-            next.Passage = Passage.Landing;
-            load.Off--; load.Leaving++;
+            next.Passage = Passage.GettingOff;
+            load.Off--; load.GettingOff++;
             return true;
         }
-        if (load.Leaving > 0) return false;
+        if (load.GettingOff > 0) return false;
         ITraveller? boarder = null;
         foreach (var w in world.S.Workers) if (AtGate(w, ferry, landing, night)) { boarder = w; break; }
         if (boarder == null && load.Carts < FerryPlan.CartSpots.Length)
@@ -355,12 +362,13 @@ public sealed class Ferries(World world) {
     /// <summary>
     /// Brings someone in Town back on the ferry that gets them to <paramref name="destination"/> soonest, counting
     /// those already aboard it and the walk from its landing.
-    /// They board once that ferry is at Town, and count as aboard one sailing in that no player has seen yet.
+    /// They board once that ferry is at Town, and count as aboard one that has only just entered its lane or that no
+    /// player has seen yet, so a crew called at the same moment comes together.
     /// </summary>
     internal void ComeBack(ITraveller t, Vector2 destination) {
         var ferry = Find(t.Ferry) ?? Soonest(t, destination, toTown: false);
         t.Ferry = ferry.Id;
-        if (ferry.Leg != FerryLeg.Away && !(ferry.Leg == FerryLeg.Inbound && Hidden(PoseOf(ferry).At))) return;
+        if (ferry.Leg != FerryLeg.Away && !(ferry.Leg == FerryLeg.Inbound && (ferry.Timer < JoinSeconds || Hidden(PoseOf(ferry).At)))) return;
         t.Spot = FreeSpot(ferry, t is TradeOrder); t.Passage = Passage.Aboard;
         if (ferry.Leg == FerryLeg.Away && ferry.Timer == 0) SailIn(ferry);
     }
@@ -420,7 +428,7 @@ public sealed class Ferries(World world) {
         var landing = LandingOf(ferry);
         float ashore = landing.AtPier ? 2 : 2 + FerryLanding.StandOff / (speed * Wading.SlowestPace);
         float walkHome = landing.Gate.DistanceTo(home) / speed;
-        if (back) return (t.Passage == Passage.Landing ? ashore / 2 : LandsHere(ferry) + ashore) + walkHome;
+        if (back) return (t.Passage == Passage.GettingOff ? ashore / 2 : LandsHere(ferry) + ashore) + walkHome;
         float aboard = t.Passage == Passage.Aboard ? 0
             : Math.Max(t.Passage == Passage.ToLanding ? t.Pos.DistanceTo(landing.Gate) / speed : 0, ReadyIn(ferry)) + ashore;
         return aboard + RampSeconds + Out(ferry).Seconds(NearestStart) + TownSeconds + SailSeconds(ferry, NearestStart) + ashore + walkHome;
@@ -446,10 +454,10 @@ public sealed class Ferries(World world) {
         switch (t.Passage) {
             case Passage.ToLanding:
                 if (t is Worker w) world.Walk(w, LandingOf(ferry).Gate, dt);
-                else world.Carts.Roll((TradeOrder)t, LandingOf(ferry).Gate, dt);
+                else world.Carts.Roll((TradeOrder)t, LandingOf(ferry).Gate, dt, GateReach);
                 break;
             case Passage.Boarding: Follow(t, ferry, dt, 1); break;
-            case Passage.Landing: Follow(t, ferry, dt, -1); break;
+            case Passage.GettingOff: Follow(t, ferry, dt, -1); break;
             case Passage.Aboard:
                 var (at, bow) = PoseOf(ferry);
                 t.Pos = FerryPlan.ToWorld(at, bow, FerryWay.Place(t is TradeOrder, t.Spot));
