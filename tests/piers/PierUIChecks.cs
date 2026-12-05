@@ -51,6 +51,8 @@ public partial class Game {
                 return past > 1.1f;
             }, $"crossing the Pier lip with {key}", 5));
             Require(crossingFrames >= 3, $"the {key} crossing must show the walker going over the lip");
+            // A step the window sent before the key came up still reaches the server, so the next warp waits for it.
+            await UntilStandingStill($"the walker stopping after the {key} crossing");
         }
         LookAlong(original);
         await Frames();
@@ -58,6 +60,17 @@ public partial class Game {
         RemoveThings(Hosted, t => t == pier);
         Warp(Hosted, home);
         await Frames();
+    }
+
+    /// <summary>Waits until the player stands in the same spot for five frames, on the server and in the window alike.</summary>
+    private async Task UntilStandingStill(string what) {
+        var (last, server) = (world.Player, Hosted.Player);
+        int still = 0;
+        await Until(() => {
+            still = world.Player == last && Hosted.Player == server && world.Player.DistanceTo(server) < .01f ? still + 1 : 0;
+            (last, server) = (world.Player, Hosted.Player);
+            return still >= 5;
+        }, what, 3);
     }
 
     private async Task CheckMarkedPierShowsDeliveriesAndWorkerConstruction() {
