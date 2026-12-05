@@ -1717,10 +1717,10 @@ public sealed partial class World {
             Say($"{Explosives.Blown} Respawning in {Data.RespawnSeconds:0} seconds.");
             return;
         }
-        // A wolf that pinned the player, or bit them down without a leap, eats every scrap of food.
+        // A wolf that pinned the player, or bit them down without a leap, eats every scrap of food it can open: not canned food.
         bool wolfKill = cause == DeathCause.Collapse
             && (S.Mauled || Hunters.Any(w => w.Pos.DistanceTo(Player) < LeapRange));
-        if (wolfKill) foreach (var item in box.Inventory.Items.Keys.Where(id => IsFood(box.Inventory, id)).ToArray()) SpendContents(box.Inventory, item, box.Inventory[item]);
+        if (wolfKill) foreach (var item in box.Inventory.Items.Keys.Where(id => IsFood(box.Inventory, id) && !Data.IsCanned(id)).ToArray()) SpendContents(box.Inventory, item, box.Inventory[item]);
         const string ate = "Wolves ate food in your backpack.";
         // The wolves that hunted the player eat the body they left, or leave when there is none.
         if (corpseId != 0) WolfMeals.Release(S.Actor.Id);
