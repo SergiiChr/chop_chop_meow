@@ -2023,6 +2023,7 @@ Trades always use the live price, so the sheet can be out of date.
 The tunnel's work stages share progress across their workers.
 Two workers with pickaxes can dig the utility tunnel, five with shovels can clear rubble, and five with steel hammers can line it.
 Each stage takes three worker-days of actual work at the face, with walking, deliveries and breaks outside that time.
+Masons work on separate bricks along both side walls. Each finishes the hammer swing before walking to the next brick.
 The work stands advance as the face moves. A player with a pickaxe can hold right mouse on the rock face to dig
 the utility tunnel alongside the crew. Each worker steps into reach, plants their feet for the pickaxe swing, and
 strikes their own part of the face with the same rock chips, dust, sparks and sound as the player.

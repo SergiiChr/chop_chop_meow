@@ -5,6 +5,7 @@ namespace ChopChopMeow;
 
 public sealed partial class TunnelProject {
     internal const float DigReach = 1.35f;
+    private const float LiningStep = .60f;
     internal Vector2 DigFace => TunnelTerrain.At(OpenLength);
     internal Vector2 DigStand => TunnelTerrain.At(OpenLength - .95f);
 
@@ -97,6 +98,15 @@ public sealed partial class TunnelProject {
         return world.CanStand(entrance) ? entrance : Terrain.Spawn;
     }
 
+    /// <summary>The stone in front of the mason's hammer at their current stand on either wall.</summary>
+    internal static Vector3 LiningStrike(Vector2 stand) {
+        int side = Math.Sign(TunnelTerrain.Across(stand));
+        float along = TunnelTerrain.Along(stand);
+        float height = .98f + .20f * Mathf.PosMod(Mathf.RoundToInt(along / LiningStep) + side, 3);
+        var wall = TunnelTerrain.At(along, side * (TunnelTerrain.WideHalfWidth - .04f));
+        return new Vector3(wall.X, height, wall.Y);
+    }
+
     /// <summary>Where each worker can reach the advancing face from the floor already open.</summary>
     internal Vector2 WorkSpot(TunnelStage stage, float progress, int crewIndex) {
         float distance = Mathf.Clamp(progress, 0, 1) * TunnelTerrain.Length - .9f;
@@ -106,9 +116,13 @@ public sealed partial class TunnelProject {
             return TunnelTerrain.At(distance, side);
         }
         if (stage == TunnelStage.BuildLining) {
-            // Give each mason enough space that the workers' normal separation does not push them out of reach.
-            float side = crewIndex switch { 0 => -.92f, 1 => .92f, 2 => 0, 3 => -.56f, _ => .56f };
-            return TunnelTerrain.At(distance - (crewIndex < 3 ? 0 : 1.1f), side);
+            // Alternate walls and stagger the joints along each course. The rear pair finishes earlier bricks
+            // while the leading pair works the next ones. A stand moves a whole brick at a time.
+            const float spacing = 2.12f;
+            float front = Mathf.Clamp(progress * TunnelTerrain.Length, 2 * spacing + .35f, TunnelTerrain.Length - .35f);
+            float joint = front - crewIndex / 2 * spacing - (crewIndex % 2) * .84f;
+            float along = Math.Max(.12f, MathF.Floor(joint / LiningStep) * LiningStep);
+            return TunnelTerrain.At(along, (crewIndex % 2 == 0 ? -1 : 1) * (TunnelTerrain.WideHalfWidth - .88f));
         }
         return TunnelTerrain.At(distance, crewIndex % 2 == 0 ? -.43f : .43f);
     }

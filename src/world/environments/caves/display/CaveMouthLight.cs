@@ -15,9 +15,9 @@ internal sealed partial class CaveMouthLight : Node3D {
     private readonly MeshInstance3D outside;
     private readonly ShaderMaterial outsideMaterial = new() { Shader = ExitDaylight };
     private readonly Mesh openingMesh;
-    private readonly Mesh? wideMesh;
+    private readonly Mesh? wideMesh, linedMesh;
     private readonly OmniLight3D thresholdLight;
-    private static readonly StringName Radiance = "radiance", Sill = "sill";
+    private static readonly StringName Radiance = "radiance", Sill = "sill", Lined = "lined";
     private static readonly Shader ExitDaylight = GD.Load<Shader>("res://assets/environment/cave/exit_daylight.gdshader");
     private readonly bool far;
     private readonly OmniLight3D nearFill, deepFill;
@@ -25,17 +25,18 @@ internal sealed partial class CaveMouthLight : Node3D {
     private readonly float directEnergy, fillEnergy;
     private bool lit;
 
-    internal CaveMouthLight(Vector2 mouth, Vector2 inward, Mesh openingMesh, Mesh? wideMesh = null, bool far = false) {
+    internal CaveMouthLight(Vector2 mouth, Vector2 inward, Mesh openingMesh, Mesh? wideMesh = null, bool far = false, float skyDepth = .12f, Mesh? linedMesh = null) {
         this.far = far;
         Position = new Vector3(mouth.X, 0, mouth.Y);
         Basis = Basis.LookingAt(new Vector3(inward.X, 0, inward.Y), Vector3.Up);
         this.openingMesh = openingMesh;
         this.wideMesh = wideMesh;
+        this.linedMesh = linedMesh;
         outside = new MeshInstance3D {
             Name = "CaveOpening",
             Mesh = openingMesh,
             MaterialOverride = outsideMaterial,
-            Position = Vector3.Back * (far ? -BadlandsPortal.DaylightDepth : -.12f),
+            Position = Vector3.Back * (far ? -BadlandsPortal.DaylightDepth : -skyDepth),
             Rotation = Vector3.Up * Mathf.Pi,
             ExtraCullMargin = 5,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
@@ -141,7 +142,7 @@ internal sealed partial class CaveMouthLight : Node3D {
     };
 
     internal void Show(float amount, float opening, float fill, Color color, bool underground, float shaftAmount = 0,
-        bool wide = false, float topOpening = 1) {
+        bool wide = false, float topOpening = 1, bool lined = false) {
         bool visible = amount > .002f && opening > 0 && topOpening > 0;
         if (visible != lit) {
             lit = visible;
@@ -150,7 +151,7 @@ internal sealed partial class CaveMouthLight : Node3D {
         if (dust != null) dust.Visible = visible && underground;
         outside.Visible = thresholdLight.Visible = underground && visible && fill > 0;
         if (outside.Visible) {
-            var mesh = wide && wideMesh != null ? wideMesh : openingMesh;
+            var mesh = lined && linedMesh != null ? linedMesh : wide && wideMesh != null ? wideMesh : openingMesh;
             if (outside.Mesh != mesh) outside.Mesh = mesh;
             float crown = mesh.GetAabb().End.Y;
             float sill = topOpening < 1 ? crown * (1 - topOpening) : -1;
@@ -158,6 +159,7 @@ internal sealed partial class CaveMouthLight : Node3D {
             float daylight = amount * fill;
             outsideMaterial.SetShaderParameter(Radiance, new Vector3(color.R, color.G, color.B) * daylight);
             outsideMaterial.SetShaderParameter(Sill, sill);
+            outsideMaterial.SetShaderParameter(Lined, lined);
             thresholdLight.LightColor = color;
             thresholdLight.LightEnergy = daylight * topOpening * 1.25f;
             float height = sill < 0 ? crown * .55f : (sill + crown) * .5f;

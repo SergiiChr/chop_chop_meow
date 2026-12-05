@@ -37,9 +37,9 @@ void fragment() {
 		+ along.z * texture(grain, at.xy / 3.8).rgb;
 	float grains = dot(rock, vec3(0.3333));
 	float cover = smoothstep(0.20, 0.75, COLOR.b + (grains - 0.45) * 0.30);
-	vec3 dirt = texture(soil_ground, at.xz / 2.0).rgb;
-	float soil_light = dot(dirt, vec3(0.299, 0.587, 0.114));
-	dirt = mix(dirt, vec3(soil_light) * vec3(1.08, 1.05, 0.86), 0.82);
+	vec3 soil = texture(soil_ground, at.xz / 2.0).rgb;
+	float soil_light = dot(soil, vec3(0.299, 0.587, 0.114));
+	vec3 dirt = mix(soil, vec3(soil_light) * vec3(1.08, 1.05, 0.86), 0.82);
 	vec3 grass = texture(grass_ground, at.xz / 2.5).rgb * vec3(0.94, 0.97, 0.82);
 	vec3 earth = mix(dirt, grass, cover);
 	// The water keeps its banks damp and dark, and the bed under it darker still.
@@ -49,6 +49,11 @@ void fragment() {
 	vec3 stratum = rock * (0.95 + strata) * vec3(0.97, 0.98, 0.92);
 	float cliff = max(COLOR.r, (1.0 - along.y) * 0.78);
 	ALBEDO = mix(earth, stratum, clamp(cliff, 0.0, 1.0));
+	float approach = tunnel_approach(vec3(depth, across, at.y), tunnel_size);
+	if (approach > 0.0) {
+		ALBEDO = mix(ALBEDO, soil, approach);
+		NORMAL = normalize(mix(NORMAL, mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0), approach));
+	}
 	ROUGHNESS = mix(0.95, 0.76, cliff);
 	SPECULAR = 0.17;
 }

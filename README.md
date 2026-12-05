@@ -1261,13 +1261,14 @@ Each hat shows one crew place. A filled hat names its worker when you hover over
 4. **Supply the lining materials.** Deliver 400 stone bricks, 100 sand and 300 L of fresh water. Pour water from
    vessels or pipe it in. To supply it from barrels, run the line beneath each barrel and the tunnel sign, then fit
    ten steel pipes in the **Plumbing** slot of each. Six full barrels supply all 300 L.
-5. **Build the tunnel lining.** Up to five workers with steel hammers share three worker-days of masonry. The lining advances
-   through the tunnel from the valley and finishes at the far portal. Both routes through the mountain remain open.
+5. **Build the tunnel lining.** Up to five workers with steel hammers share three worker-days of masonry.
+   They fit bricks along both walls, stepping to the next brick between swings. The brick vault and paved floor
+   advance from the valley to the far portal. Both routes through the mountain remain open.
 
 From inside a cave or tunnel, an open mouth shows the bright landscape outside. Daylight fades with distance from the entrance. A torch or lantern lights your way farther in.
 Workers switch on their headlamps as they enter the tunnel and keep them lit until they step outside.
 Outside, the excavated mouths open directly in the mountainside. The retaining walls are set into that rock as the crew builds them.
-The overhead view cuts away the roof and near wall.
+The overhead view opens the near wall and follows the far wall up to the crown. Each end arch frames the daylight.
 Beyond the reach of daylight, torches and lamps, both your character and the rock disappear into darkness.
 
 ## Gravel paths

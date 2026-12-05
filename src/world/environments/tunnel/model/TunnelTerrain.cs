@@ -17,6 +17,7 @@ public static class TunnelTerrain {
     internal const float NarrowCeiling = 2.32f, WideCeiling = 3.45f;
     internal const float ValleyApron = 4, BadlandsApron = 3.6f, WallClearance = .22f;
     internal const float Floor = 0;
+    internal const float PortalInset = 1.35f;
 
     /// <summary>Point on the tunnel bed, in metres from the valley portal and to its right looking into it.</summary>
     public static Vector2 At(float distance, float side = 0) => ValleyEnd + Inward * distance + Side * side;

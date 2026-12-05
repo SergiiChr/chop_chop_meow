@@ -1430,8 +1430,9 @@ public static class ActorAnimation {
                 _ => ActorAction.Gather
             };
         }
-        if (assignment is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel }) {
+        if (assignment is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel or TunnelStage.BuildLining }) {
             if (worker.WorkState == WorkerWorkState.Digging) return ActorAction.SteelMine;
+            if (worker.WorkState == WorkerWorkState.Hammering) return ActorAction.Hammer;
             if (worker.WorkState == WorkerWorkState.TunnelStepping) return ActorAction.Walk;
         }
         if (assignment?.Kind == ThingKind.Tunnel && worker.TunnelPile != 0) {

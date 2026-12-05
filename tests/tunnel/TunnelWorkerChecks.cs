@@ -19,6 +19,7 @@ internal static class TunnelWorkerChecks {
         Test(CheckLiningWorkersNeedASteelHammer, data);
         Test(CheckAWorkerWalksFromTheValleyToFinishLining, data);
         Test(CheckAllFiveMasonsCanWorkWithoutCrowding, data);
+        Test(CheckMasonsStepBetweenCompleteStrokesAtSeparateWalls, data);
     }
 
     private static void CheckAPlayerDigsAtTheAdvancingFaceWithAPickaxe(GameData data) {
@@ -224,6 +225,45 @@ internal static class TunnelWorkerChecks {
             $"the lining worker must walk from the valley to the far face: {worker.Pos}, {worker.Status}");
         Require(site.TunnelStage == TunnelStage.Complete && world.Goals.Status(GoalId.BuildTunnel) == GoalStatus.Completed,
             $"hammering at the far face must finish lining and complete the goal: {worker.Status}");
+    }
+
+    private static void CheckMasonsStepBetweenCompleteStrokesAtSeparateWalls(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        site.TunnelStage = TunnelStage.BuildLining;
+        site.Progress = world.Tunnel.StageSeconds * .15f;
+        const float dt = 1f / 30;
+        var crew = new Worker[5];
+        var hammered = new int[crew.Length];
+        var transitions = new int[crew.Length];
+        for (int i = 0; i < crew.Length; i++) {
+            var stand = world.Tunnel.WorkSpot(site.TunnelStage, .15f, i);
+            crew[i] = AddWorker(world, stand - TunnelTerrain.Inward * .9f);
+            crew[i].Tool = "steel_hammer";
+            world.SetDuty(crew[i], site, JobKind.TunnelWork, true);
+        }
+        for (int frame = 0; frame < 540; frame++) {
+            var before = System.Array.ConvertAll(crew, worker => worker.Pos);
+            world.Tick(dt);
+            for (int i = 0; i < crew.Length; i++) {
+                var worker = crew[i];
+                if (worker.WorkState == WorkerWorkState.Hammering) {
+                    Require(worker.Pos.DistanceTo(before[i]) < .001f, "masons must keep both boots planted during a stroke");
+                    var contact = TunnelProject.LiningStrike(worker.Pos);
+                    float wall = TunnelTerrain.Across(new Godot.Vector2(contact.X, contact.Z));
+                    Require(System.Math.Abs(wall) > 1.9f && System.Math.Abs(wall - TunnelTerrain.Across(worker.Pos)) is > .70f and < 1.0f,
+                        "each hammer must be within reach of the wall it is fitting");
+                    for (int j = 0; j < i; j++)
+                        Require(worker.Pos.DistanceTo(crew[j].Pos) > .82f, "each mason must have room to swing");
+                    hammered[i]++;
+                } else if (hammered[i] > 0) {
+                    Require(worker.WorkState == WorkerWorkState.TunnelStepping && hammered[i] * dt >= ActorAnimation.Duration(ActorAction.Hammer) - dt,
+                        "the mason must recover from a full hammer swing before stepping to the next brick");
+                    transitions[i]++;
+                    hammered[i] = 0;
+                }
+            }
+        }
+        foreach (int shifts in transitions) Require(shifts >= 2, "all five masons must walk on as the lining advances");
     }
 
     private static void CheckAllFiveMasonsCanWorkWithoutCrowding(GameData data) {

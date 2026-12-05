@@ -66,11 +66,15 @@ Models are assembled from code-built or baked Godot meshes.
   with rounded, uneven boulders and smaller stones that roll on their own faces. They use the same scan as surface stone.
 - `src/world/environments/tunnel/display/TunnelShape.cs` builds the fractured rock and the stone lining of the tunnel.
   Its finished mouths have wedge-shaped arch stones, staggered grey masonry, a mossy top course and sloping wing walls.
-  The unlined mouths follow each cliff surface, with a chipped lip joining the excavated wall to the hillside.
+  The chipped lip of each unlined mouth follows the sampled cliff surface. Soil blends into the stone threshold
+  beneath the footings. The retaining wall sits back in the excavation. Its outer courses taper into the bank
+  and take on the colour of the surrounding rock.
   The placement outline follows the same surface at the valley entrance.
   The raw walls have fractured ledges and the floor has a worn centre and raised edges. Both use the cave rock scan.
+  The finished vault has staggered courses of dressed stone and raised arch ribs. The overhead cutaway shows the
+  curve of the far wall. Stone flags with a shallow crown and long edging stones cover the lined section of floor.
   The foot of the digging face slopes toward the workers. The overhead cutaway hides the exterior rim.
-  Entrance daylight and headlamps illuminate the exposed rock.
+  The last course frames the daylight at each end and meets the paved sill. Headlamps illuminate the exposed rock.
   `TunnelRubbleShape` embeds rounded boulders in a solid slope, with smaller fragments at its foot.
   At the far mouth, the two slopes meet at a lowering ridge. Removing the upper layers exposes the sky.
   From either approach, only the exposed side of the collapse is drawn.

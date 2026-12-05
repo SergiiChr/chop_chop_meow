@@ -269,7 +269,7 @@ public sealed class Worker : IWalker {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? DrainingLiquid { get; set; }
     /// <summary>When on the world's clock a load with nowhere to go looks for a place to take it again.</summary>
     [JsonIgnore] public float LookAgain { get; set; }
-    /// <summary>Seconds into a tunnel worker's pickaxe swing, shovel stroke or stone pickup.</summary>
+    /// <summary>Seconds into a tunnel worker's pickaxe or hammer swing, shovel stroke or stone pickup.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float TunnelWorkClock { get; set; }
     /// <summary>The pile the clearing worker tosses to or picks up from, or zero while they do neither.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int TunnelPile { get; set; }

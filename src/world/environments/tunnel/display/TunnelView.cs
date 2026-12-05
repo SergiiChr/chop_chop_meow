@@ -40,9 +40,9 @@ internal sealed partial class TunnelView : Node3D {
             float from = Boundary(i), to = Boundary(i + 1);
             narrowFloor[i] = Add(TunnelShape.Bed(from, to, TunnelTerrain.NarrowHalfWidth), true, raw: true);
             wideFloor[i] = Add(TunnelShape.Bed(from, to, TunnelTerrain.WideHalfWidth), true, raw: true);
-            narrow[i] = Add(TunnelShape.Shell(from, to, false, false), true, raw: true);
-            wide[i] = Add(TunnelShape.Shell(from, to, true, false), true, raw: true);
-            lined[i] = Add(TunnelShape.Shell(from, to, true, true), true);
+            narrow[i] = Add(TunnelShape.Shell(from, to, false), true, raw: true);
+            wide[i] = Add(TunnelShape.Shell(from, to, true), true, raw: true);
+            lined[i] = Add(TunnelShape.Lining(from, to), true);
             narrowFloor[i].SetInstanceShaderParameter(Cuttable, false);
             wideFloor[i].SetInstanceShaderParameter(Cuttable, false);
         }
@@ -56,8 +56,8 @@ internal sealed partial class TunnelView : Node3D {
             entranceRock[0, i] = new PickSurface(valley[i].Mesh);
             entranceRock[1, i] = new PickSurface(badlands[i].Mesh);
         }
-        valleyApron = Add(TunnelShape.Apron(0, -3.1f), parent: portals);
-        badlandsApron = Add(TunnelShape.Apron(TunnelTerrain.Length, 3.1f), parent: portals);
+        valleyApron = Add(TunnelShape.Apron(0, -1), raw: true, parent: portals);
+        badlandsApron = Add(TunnelShape.Apron(TunnelTerrain.Length, 1), raw: true, parent: portals);
         face = Add(TunnelShape.Face(), cuttable: true, raw: true);
         face.SetInstanceShaderParameter(WorkFace, true);
         faceRock = new PickSurface(face.Mesh);
@@ -196,7 +196,7 @@ internal sealed partial class TunnelView : Node3D {
         for (int i = 0; i < Sections; i++) {
             float from = Math.Max(Boundary(i), visibleFrom), to = Math.Min(Boundary(i + 1), visibleTo);
             Show(narrowFloor[i], Math.Max(from, wideLength), to);
-            Show(wideFloor[i], from, Math.Min(to, wideLength));
+            Show(wideFloor[i], Math.Max(from, line), Math.Min(to, wideLength));
             Show(narrow[i], Math.Max(from, wideLength), to);
             Show(wide[i], Math.Max(from, line), Math.Min(to, wideLength));
             Show(lined[i], from, Math.Min(to, line));
@@ -319,9 +319,13 @@ internal sealed partial class TunnelView : Node3D {
     private static ShaderMaterial Material() {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/environment/tunnel/tunnel.gdshader") };
         CaveView.ApplyRockScan(material);
+        material.SetShaderParameter("valley_soil", GD.Load<Texture2D>("res://assets/environment/terrain3d/path_albedo.jpg"));
+        material.SetShaderParameter("badlands_soil", ModelKit.ScanMap(Scan.Soil, "albedo"));
         var start = TunnelTerrain.ValleyEnd; var axis = TunnelTerrain.Inward;
         material.SetShaderParameter("axis", new Vector4(start.X, start.Y, axis.X, axis.Y));
         material.SetShaderParameter("tunnel_length", TunnelTerrain.Length);
+        material.SetShaderParameter("portal_inset", TunnelTerrain.PortalInset);
+        material.SetShaderParameter("portal_size", new Vector2(TunnelTerrain.WideHalfWidth, TunnelShape.PortalHeight));
         material.SetShaderParameter("grain", ModelKit.ScanMap(Scan.Rock, "albedo"));
         return material;
     }

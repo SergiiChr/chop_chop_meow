@@ -109,6 +109,13 @@
         ALBEDO = mix(ALBEDO, vec3(0.2, 0.17, 0.11), objectShade.g * 0.6 * (1.0 - bare));
         ALBEDO *= 1.0 - min(scenery * (1.0 - wear) * 0.6 + objectShade.r * 0.6, 0.65) * (1.0 - bare);
     }
+    float approach = tunnel_approach(vec3(tunnel_depth, tunnel_across, v_vertex.y), tunnel_size);
+    if (approach > 0.0) {
+        ALBEDO = mix(ALBEDO, texture(path_albedo, v_vertex.xz * .5).rgb, approach);
+        AO = mix(AO, 1.0, approach);
+        NORMAL_MAP = mix(NORMAL_MAP, vec3(.5, .5, 1.0), approach);
+        NORMAL = normalize(mix(NORMAL, mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0), approach));
+    }
     // The bed takes the shore photoscan as it is, as dark as the shore at its wet waterline: mossy stones in the lake,
     // sand under the sea.
     if (submerged > 0.0) {

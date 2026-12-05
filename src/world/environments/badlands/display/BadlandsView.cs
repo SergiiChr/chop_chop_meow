@@ -32,6 +32,7 @@ internal sealed partial class BadlandsView : Node3D {
         AddChild(portal);
         var axis = TunnelTerrain.Inward;
         var tunnel = TunnelTerrain.BadlandsEnd;
+        GroundMaterial.SetShaderParameter("portal_inset", TunnelTerrain.PortalInset);
         GroundMaterial.SetShaderParameter(TunnelAxis, new Vector4(tunnel.X, tunnel.Y, axis.X, axis.Y));
         Rock(-2.7f, 2.8f, 1.4f, .4f);
         nearTunnelRock = Rock(3.05f, 3.4f, 1.4f, 1);

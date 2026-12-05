@@ -63,7 +63,7 @@ internal sealed class TunnelMarkerProp : Prop {
         // Put the completed mouth at the icon's origin, not at its place in the world.
         var surface = Vertex(Surface.Stone, .91f);
         surface.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
-        Add(root, TunnelShape.Portal(0, true, true, true), surface, -WorldView.To3(TunnelTerrain.ValleyEnd));
+        Add(root, TunnelShape.Portal(0, true, true, true), surface, -WorldView.To3(TunnelTerrain.At(TunnelTerrain.PortalInset)));
         return root;
     }
 

@@ -9,6 +9,31 @@ internal static class TunnelCrewPoseChecks {
         Test(CheckTheShovelTurnsSmoothlyOverPlantedBoots);
         Test(CheckTheAirborneStoneDoesNotFollowTheWorker);
         Test(CheckTheCrewKeepsItsPoseThroughStepsAndPickups, data);
+        Test(CheckTheHammerMeetsEachBrickCourse, data);
+    }
+
+    private static void CheckTheHammerMeetsEachBrickCourse(GameData data) {
+        var rig = new ActorRig(ActorSkin.Worker);
+        var worker = new Worker { WorkState = WorkerWorkState.Hammering };
+        var site = new Thing { Kind = ThingKind.Tunnel, TunnelStage = TunnelStage.BuildLining };
+        Require(ActorAnimation.WorkerAction(worker, site, true, data) == ActorAction.Hammer,
+            "a corrected position must not interrupt a mason during a stroke");
+        worker.WorkState = WorkerWorkState.TunnelStepping;
+        Require(ActorAnimation.WorkerAction(worker, site, false, data) == ActorAction.Walk,
+            "a mason must keep walking between position updates");
+        float duration = ActorAnimation.Duration(ActorAction.Hammer);
+        float impact = duration * ActorAnimation.StrikeShare(ActorAction.Hammer)!.Value;
+        foreach (float along in (float[])[3.6f, 4.2f, 4.8f]) {
+            var stand = TunnelTerrain.At(along, TunnelTerrain.WideHalfWidth - .88f);
+            var brick = TunnelProject.LiningStrike(stand);
+            var flat = new Vector2(brick.X, brick.Z);
+            var local = new Vector3(0, brick.Y, flat.DistanceTo(stand));
+            var aim = new ActorAnimation.BlowAim { Mark = local };
+            rig.Show(ActorAnimation.PoseAt(ActorAction.Hammer, impact, false, aim), "steel_hammer", false);
+            Require(rig.Holds(ActorRig.HammerFace).DistanceTo(local) < .1f,
+                $"the hammer must meet the brick at {local}, got {rig.Holds(ActorRig.HammerFace)}");
+        }
+        rig.Root.Free();
     }
 
     private static void CheckTheShovelBitesTheRubbleAndTurnsBeforeTheThrow() {

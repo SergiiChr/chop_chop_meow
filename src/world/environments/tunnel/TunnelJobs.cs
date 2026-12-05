@@ -8,8 +8,9 @@ internal sealed class TunnelJobs(World world) {
     public const int RubbleStack = 64;
     internal const int SecondPileCapacity = 28;
     internal const float ShovelStrokeSeconds = 1.6f, PickUpSeconds = .85f;
-    private static readonly float PickStrokeSeconds = ActorAnimation.Duration(ActorAction.SteelMine);
-    private const float PickStep = .18f, PickArrival = .055f;
+    private static readonly float PickStrokeSeconds = ActorAnimation.Duration(ActorAction.SteelMine),
+        HammerStrokeSeconds = ActorAnimation.Duration(ActorAction.Hammer);
+    private const float StrikeStep = .18f, StrikeArrival = .055f;
     private const float PickupStagger = .08f, PickupReach = .77f;
     private const float ShovelRecovered = 1.39f, ShovelStepAt = .22f, ShovelReachLimit = .35f, ShovelArrival = .09f;
 
@@ -46,7 +47,7 @@ internal sealed class TunnelJobs(World world) {
         string? tool = Tool(stage);
         if (tool == null) { w.Status = "Waiting for the next tunnel stage"; return false; }
         if (stage == TunnelStage.ClearRubble) return Clear(w, site, dt);
-        if (stage == TunnelStage.BuildLining || w.TunnelPile != 0) ResetPose(w);
+        if (w.TunnelPile != 0) ResetPose(w);
         switch (world.Equip(w, tool, site, dt, tier: stage == TunnelStage.BuildLining ? 2 : 0)) {
             case World.Kit.Busy: ResetPose(w); return true;
             case World.Kit.Lacking: ResetPose(w); return false;
@@ -65,29 +66,24 @@ internal sealed class TunnelJobs(World world) {
             if (World.HasDuty(other, site.Id, JobKind.TunnelWork)) index++;
         }
         Vector2 spot = project.WorkSpot(stage, progress, index);
-        if (stage == TunnelStage.UtilityTunnel) return Dig(w, site, spot, dt);
-        if (!world.Walk(w, spot, dt, .45f, exact: true)) return true;
-        w.WorkState = WorkerWorkState.Hammering;
-        project.Work(site, dt);
-        return true;
-    }
-
-    private bool Dig(Worker w, Thing site, Vector2 stand, float dt) {
-        float distance = w.Pos.DistanceTo(stand);
-        if (w.TunnelWorkClock >= PickStrokeSeconds || distance > .6f) w.TunnelWorkClock = 0;
-        if (w.TunnelWorkClock == 0 && distance > PickStep) w.TunnelRepositioning = true;
+        bool lining = stage == TunnelStage.BuildLining;
+        float stroke = lining ? HammerStrokeSeconds : PickStrokeSeconds;
+        float distance = w.Pos.DistanceTo(spot);
+        // A mason stays planted until the hammer recovers, even when the next brick is a full step away.
+        if (w.TunnelWorkClock >= stroke || distance > (lining ? 1.2f : .6f)) w.TunnelWorkClock = 0;
+        if (w.TunnelWorkClock == 0 && distance > StrikeStep) w.TunnelRepositioning = true;
         if (w.TunnelRepositioning) {
             // Close the last step slowly enough to shift weight onto the leading foot.
             float step = distance < .55f ? dt * .38f : dt;
-            if (!world.Walk(w, stand, step, PickArrival, exact: true)) {
+            if (!world.Walk(w, spot, step, StrikeArrival, exact: true)) {
                 if (w.WorkState != WorkerWorkState.Blocked) w.WorkState = WorkerWorkState.TunnelStepping;
                 return true;
             }
             w.TunnelRepositioning = false;
         }
-        w.WorkState = WorkerWorkState.Digging;
-        w.TunnelWorkClock = Math.Min(w.TunnelWorkClock + dt, PickStrokeSeconds);
-        world.Tunnel.Work(site, dt);
+        w.WorkState = lining ? WorkerWorkState.Hammering : WorkerWorkState.Digging;
+        w.TunnelWorkClock = Math.Min(w.TunnelWorkClock + dt, stroke);
+        project.Work(site, dt);
         return true;
     }
 

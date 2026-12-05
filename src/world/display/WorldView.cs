@@ -1052,14 +1052,19 @@ public partial class WorldView : Node3D {
                 worker.WorkState is WorkerWorkState.TunnelShoveling or WorkerWorkState.TunnelStepping or WorkerWorkState.TunnelPicking;
             if (atRubble && worker.WorkState == WorkerWorkState.TunnelPicking)
                 facing = World.Tunnel.RubblePile(assignment!, worker.TunnelPile);
-            else if (atRubble || assignment?.Kind == ThingKind.Tunnel && work is ActorAction.Mine or ActorAction.SteelMine or ActorAction.Dig or ActorAction.Hammer)
+            else if (assignment is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.BuildLining } && work == ActorAction.Hammer) {
+                var brick = TunnelProject.LiningStrike(worker.Pos);
+                facing = new Vector2(brick.X, brick.Z);
+            } else if (assignment is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.BuildLining } && work == ActorAction.Walk)
+                facing = worker.Pos;
+            else if (atRubble || assignment?.Kind == ThingKind.Tunnel && work is ActorAction.Mine or ActorAction.SteelMine or ActorAction.Dig)
                 facing = worker.Pos + TunnelTerrain.Inward;
             else if (worker.TunnelStone && work == ActorAction.Carry) facing = worker.Pos;
             if (assignment is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) facing = PierSite.ConstructionTarget(assignment);
             bool sameAction = state.Action == work;
             bool pickingTunnel = work == ActorAction.SteelMine && assignment?.Kind == ThingKind.Tunnel;
             state.Update(worker.Pos, work, facing, dt, backing: atRubble, swingAim: pickingTunnel ? TunnelTerrain.Inward : null, eating: campfire.Eating);
-            if (pickingTunnel) {
+            if (pickingTunnel || assignment?.Kind == ThingKind.Tunnel && work == ActorAction.Hammer) {
                 float swing = Clocked(entry.WorkClock, worker.TunnelWorkClock, sameAction, dt);
                 state.Time = Math.Clamp(swing, 0, ActorAnimation.Duration(work));
             }
@@ -1097,7 +1102,7 @@ public partial class WorldView : Node3D {
                     vessel = Vessels.LookOf(World.Data, load, loadUnit);
                     filled = Vessels.LitersIn(loadUnit) > 0;
                 }
-                var held = assignment?.TunnelStage == TunnelStage.UtilityTunnel && worker.WorkState == WorkerWorkState.TunnelStepping
+                var held = assignment?.Kind == ThingKind.Tunnel && worker.WorkState == WorkerWorkState.TunnelStepping
                     ? worker.Tool : ActorAnimation.Tool(work);
                 Pose(entry.Rig, state, Grade(held, slotted ?? worker.Tool, assignment?.Tools),
                     surface: World, dt: dt, barrel: work == ActorAction.Carry && Barrel.In(worker.Bag) != null,
@@ -1443,6 +1448,7 @@ public partial class WorldView : Node3D {
         state.PickingWall = subject is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel };
         if (subject == null) return null;
         if (action == ActorAction.Rake) return To3(subject.Pos);
+        if (action == ActorAction.Hammer && subject.Kind == ThingKind.Tunnel) return TunnelProject.LiningStrike(state.Position);
         if (subject.Kind == ThingKind.Tunnel && action is ActorAction.Mine or ActorAction.SteelMine) {
             if (tunnelView.PickStrike(state.Position) is Vector3 contact) return contact;
             const float height = .95f;
@@ -1500,13 +1506,14 @@ public partial class WorldView : Node3D {
         if (impact < 0 || !actor.Struck(impact)) return;
         props.TryGetValue(subject.Id, out var prop);
         if (prop == null && subject is not { Kind: ThingKind.Hole, Id: 0 } and not { Kind: ThingKind.Tunnel }) return;
-        var impactAt = World.GatherAt(subject, actor.Position);
+        var impactAt = subject.Kind == ThingKind.Tunnel && actor.Mark is Vector3 hit
+            ? new Vector2(hit.X, hit.Z) : World.GatherAt(subject, actor.Position);
         // What is out of sight is drawn as it was last seen, so nothing there shakes or throws chips.
         bool inSight = World.Sees(subject.Kind == ThingKind.Tunnel ? impactAt : subject.Pos);
         if (inSight && prop != null && action != ActorAction.CutStoneBricks && subject.Kind != ThingKind.Tunnel) prop.Shake = 1;
         // A recipe with a sound of its own is heard in place of its station's.
         // Fitting a mine's frame knocks wood like a bench, and every other blow of each hammer also clinks on a rail.
-        string? sound = action is ActorAction.Mine or ActorAction.SteelMine ? "mine_ore"
+        string? sound = action is ActorAction.Mine or ActorAction.SteelMine || action == ActorAction.Hammer && subject.Kind == ThingKind.Tunnel ? "mine_ore"
             : action == ActorAction.Dig ? "dig_earth"
             : action is ActorAction.Pump or ActorAction.PumpWater ? "bellows_pump"
             : World.Data.Recipes.GetValueOrDefault(subject.Making)?.Sound is { Length: > 0 } made ? made
@@ -1522,6 +1529,9 @@ public partial class WorldView : Node3D {
         // Chips and soil fly from where the blow lands, or from the side of what is worked toward the worker where no blow is aimed.
         Vector3 Hit(float height) => actor.Mark is Vector3 mark ? mark + Vector3.Up * (height < .2f ? height : 0) : side + Vector3.Up * height;
         switch (subject.Kind) {
+            case ThingKind.Tunnel when action == ActorAction.Hammer:
+                Burst(Hit(1), Stone("99988d", .94f), 3, 1.2f, .45f, 9, .025f);
+                break;
             case ThingKind.Bench when action == ActorAction.CutStoneBricks && prop is BenchProp bench:
                 Burst(Hit(1), Stone("99988d", .94f), 4, 1.5f, .6f, 9, .034f - .005f * bench.StoneBrickStage);
                 break;

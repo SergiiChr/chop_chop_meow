@@ -64,10 +64,24 @@ public partial class Game {
         await Until(() => Hosted.Tunnel.Stage == TunnelStage.ClearRubble, "all of the guest's charges going off", 40);
         Require(site.TunnelBlasts == Hosted.Tunnel.SpotCount, "the server should record every blast");
         await Signaled("tunnel-blasted");
-        // The timed hauling and lining work belong to the worker checks.
+        // Join the final stretch with two masons walking to opposite walls. Real work opens the passage.
         site.TunnelStage = TunnelStage.BuildLining;
-        FinishTunnelWorkPhase(site);
-        Require(Hosted.Tunnel.Stage == TunnelStage.Complete, "finishing the lining should open the tunnel");
+        site.Progress = Hosted.Tunnel.StageSeconds - 12;
+        float time = Hosted.Time;
+        SkipClock(Hosted, (.12f - Hosted.DayPhase) * Hosted.Data.DaySeconds);
+        Warp(guest, TunnelTerrain.At(TunnelTerrain.Length - 4));
+        var masons = new Worker[2];
+        for (int i = 0; i < masons.Length; i++) {
+            var brickStand = Hosted.Tunnel.WorkSpot(site.TunnelStage, Hosted.Tunnel.LiningProgress, i);
+            masons[i] = AddWorker(Hosted, brickStand - TunnelTerrain.Inward * 5);
+            masons[i].Tool = "steel_hammer";
+            Hosted.SetDuty(masons[i], site, JobKind.TunnelWork, true);
+        }
+        await Signaled("tunnel-masons-seen");
+        await Until(() => Hosted.Tunnel.Stage == TunnelStage.Complete, "the masons finishing the lining", 20);
+        foreach (var mason in masons) { mason.Tool = ""; Hosted.Fire(mason); }
+        Warp(guest, guestHome);
+        SkipClock(Hosted, time - Hosted.Time);
     }
 
     private async Task GuestFitsAndLightsTheTunnel() {
@@ -113,7 +127,17 @@ public partial class Game {
             "the guest should receive every blast count");
         await CloseWithEsc();
         Signal("tunnel-blasted");
-        await Until(() => world.Tunnel.Stage == TunnelStage.Complete, "the lined tunnel reaching the guest", 12);
+        bool MasonsDoing(WorkerWorkState state, ActorAction action) {
+            var masons = world.Workers.Where(w => w.WorkState == state && w.Tool == "steel_hammer").ToArray();
+            return masons.Length == 2 && masons.All(w => view.WorkerAnimation(w.Id) == action)
+                && TunnelTerrain.Across(masons[0].Pos) * TunnelTerrain.Across(masons[1].Pos) < -1;
+        }
+        await Until(() => MasonsDoing(WorkerWorkState.TunnelStepping, ActorAction.Walk),
+            "the guest seeing both masons walk to their brick courses", 10);
+        await Until(() => MasonsDoing(WorkerWorkState.Hammering, ActorAction.Hammer),
+            "the guest seeing both masons hammer opposite walls", 10);
+        Signal("tunnel-masons-seen");
+        await Until(() => world.Tunnel.Stage == TunnelStage.Complete, "the lined tunnel reaching the guest", 18);
         RequireFinishedTunnelInWindow();
     }
 
@@ -162,9 +186,4 @@ public partial class Game {
             "the finished tunnel should have no charge spots or fuse left");
     }
 
-    private void FinishTunnelWorkPhase(Thing site) {
-        // Put progress just before the next milestone instead of waiting for a crew's full work time.
-        site.Progress = Hosted.Tunnel.StageSeconds - .1f;
-        Hosted.Tunnel.Work(site, .2f);
-    }
 }

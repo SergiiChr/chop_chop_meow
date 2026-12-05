@@ -8,6 +8,7 @@ internal static class TunnelGeometryChecks {
         Test(CheckTheUtilityTunnelCanBeWalkedBothWays, data);
         Test(CheckTheWidenedTunnelKeepsTheCaveMouth, data);
         Test(CheckTheBadlandsBluffCoversTheWidenedRoof);
+        Test(CheckTheThresholdCoversTheExcavationUnderBothDoorways);
     }
 
     private static void CheckTheUnfinishedTunnelKeepsTheWalkerClearOfItsRockFace(GameData data) {
@@ -52,6 +53,39 @@ internal static class TunnelGeometryChecks {
         Require(world.Caves.Underground, "walking toward the original cave from its Badlands approach still goes into that cave");
         for (int i = 0; i < 22 && world.Caves.Underground; i++) world.MovePlayer(-BadlandsTerrain.Inward * .1f);
         Require(!world.Caves.Underground && world.CanStand(world.Player), "the original cave should still lead out onto walkable Badlands");
+    }
+
+    private static void CheckTheThresholdCoversTheExcavationUnderBothDoorways() {
+        foreach (bool valley in new[] { true, false }) {
+            float mouth = valley ? 0 : TunnelTerrain.Length, outside = valley ? -1 : 1;
+            using var floor = TunnelShape.Apron(mouth, outside);
+            var faces = floor.GetFaces();
+            foreach (float depth in new[] { -2.7f, -.6f, .4f, 1.5f }) {
+                foreach (float side in new[] { -3.15f, -.9f, .08f, 1.01f, 3.15f }) {
+                    var at = TunnelTerrain.At(mouth - outside * depth, side);
+                    var eye = new Vector3(at.X, 1, at.Y);
+                    float hit = float.PositiveInfinity;
+                    for (int i = 0; i < faces.Length; i += 3)
+                        if (NatureShape.Hit(eye, Vector3.Down, faces[i], faces[i + 1], faces[i + 2]) is float distance)
+                            hit = Mathf.Min(hit, distance);
+                    Require(hit is > .90f and < 1.08f, $"the ground must close the excavation at {at}");
+                    if (Mathf.Abs(side) > 3)
+                        Require(hit > 1, "the shoulders of the threshold must stay below the undisturbed soil");
+                }
+            }
+            foreach (int side in new[] { -1, 1 }) {
+                var at = TunnelTerrain.At(mouth - outside * 1.5f);
+                var bank = at + side * TunnelTerrain.Side * (TunnelTerrain.WideHalfWidth + 1.65f);
+                float height = valley ? TerrainView.CliffHeight(bank) : BadlandsTerrain.Height(bank);
+                if (height < .3f) continue;
+                var eye = WorldView.To3(at, height * .5f);
+                var direction = WorldView.To3(side * TunnelTerrain.Side);
+                bool closed = false;
+                for (int i = 0; i < faces.Length && !closed; i += 3)
+                    closed = NatureShape.Hit(eye, direction, faces[i], faces[i + 1], faces[i + 2]) is >= 3 and < 4;
+                Require(closed, "the cut beneath each sloping bank must hide the sky behind the doorway");
+            }
+        }
     }
 
     private static void CheckTheBadlandsBluffCoversTheWidenedRoof() {
