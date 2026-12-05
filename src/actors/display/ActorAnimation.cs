@@ -1373,11 +1373,11 @@ public static class ActorAnimation {
         bool moving,
         Inventory backpack,
         bool sprinting = false,
-        bool crafting = false,
+        RecipeDef? crafting = null,
         bool fitting = false) {
         if (moving && Barrel.FilledIn(backpack) != null) return ActorAction.Walk;
         if (moving) return sprinting ? ActorAction.Run : ActorAction.Jog;
-        if (!gathering || resourceKind == null) return crafting ? ActorAction.Craft : ActorAction.Idle;
+        if (!gathering || resourceKind == null) return crafting == null ? ActorAction.Idle : crafting.Tool == "mortar" ? ActorAction.Grind : ActorAction.Craft;
 
         return resourceKind switch {
             ThingKind.Tree => backpack["steel_axe"] > 0 ? ActorAction.SteelChop : ActorAction.Gather,
@@ -1405,8 +1405,10 @@ public static class ActorAnimation {
         // Rope is beaten with the mallet and twisted by hand in turn, as far as the batch has come.
         ThingKind.Bench when data.Recipes.TryGetValue(station.Recipe, out var twisted) && twisted.Twists => station.Progress / twisted.Seconds * TwistRounds % 1 < TwistBlowShare ? ActorAction.Hammer : ActorAction.TwistRope,
         ThingKind.Packer => ActorAction.Pack,
-        // At a cooking table the mortar's recipes are ground, and dough is worked by hand as goods are packed.
-        ThingKind.Cooktable => data.Recipes.TryGetValue(station.Recipe, out var r) && r.Tool == "mortar" ? ActorAction.Grind : ActorAction.Pack,
+        // The mortar's recipes are ground. Dough at a cooking table and a bench recipe that needs no tool are worked by hand as goods are packed.
+        ThingKind.Cooktable or ThingKind.Bench when data.Recipes.TryGetValue(station.Recipe, out var ground) && ground.Tool == "mortar" => ActorAction.Grind,
+        ThingKind.Cooktable => ActorAction.Pack,
+        ThingKind.Bench when data.Recipes.TryGetValue(station.Recipe, out var assembled) && assembled.Tool == "" => ActorAction.Pack,
         _ => ActorAction.Hammer
     };
 

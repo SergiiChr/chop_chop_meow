@@ -7,8 +7,10 @@ namespace ChopChopMeow;
 /// <summary>
 /// The process row every station shares: inputs with what one batch takes under each, the batch time over the progress bar,
 /// the fuel under it with how long it lasts, and the main output with its side outputs in a second row.
+/// A recipe station also puts its X beside the batch time.
 /// </summary>
-public partial class ProcessRow(LiveUpdates live, IEnumerable<Control> inputs, string time, Func<float> progress, Control? fuel, Control? main, IEnumerable<Control> side) : PanelContainer {
+public partial class ProcessRow(LiveUpdates live, IEnumerable<Control> inputs, string time, Func<float> progress,
+        Control? fuel, Control? main, IEnumerable<Control> side, Button? cancel = null) : PanelContainer {
     // The input slots and the output slots, each group in a box of its own.
     private HBoxContainer left = null!;
     private VBoxContainer right = null!;
@@ -34,7 +36,7 @@ public partial class ProcessRow(LiveUpdates live, IEnumerable<Control> inputs, s
         var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 14); AddChild(row);
         left = new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }; left.AddThemeConstantOverride("separation", 12); row.AddChild(left);
         foreach (var input in inputs) left.AddChild(input);
-        var middle = ProgressColumn(live, time, progress); row.AddChild(middle);
+        var middle = ProgressColumn(live, time, progress, cancel); row.AddChild(middle);
         if (fuel != null) { fuel.SizeFlagsHorizontal = SizeFlags.ShrinkCenter; middle.AddChild(fuel); }
         right = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }; right.AddThemeConstantOverride("separation", 10); row.AddChild(right);
         if (main != null) right.AddChild(main);
@@ -44,11 +46,20 @@ public partial class ProcessRow(LiveUpdates live, IEnumerable<Control> inputs, s
     }
 
     /// <summary>The total time above the live progress bar for one batch or construction stage.</summary>
-    internal static VBoxContainer ProgressColumn(LiveUpdates live, string time, Func<float> progress) {
+    internal static VBoxContainer ProgressColumn(LiveUpdates live, string time, Func<float> progress, Button? cancel = null) {
         var middle = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; middle.AddThemeConstantOverride("separation", 8);
-        var clock = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; clock.AddThemeConstantOverride("separation", 4); middle.AddChild(clock);
+        var clock = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; clock.AddThemeConstantOverride("separation", 4);
         var timeLabel = Style.Text(time, 14, Style.Ink); timeLabel.Name = "batch_time";
         clock.AddChild(Style.Glyph("line_clock", 16, Style.Ink)); clock.AddChild(timeLabel);
+        if (cancel != null) {
+            // Reserve the X's room so neither the time nor the progress bar moves when a batch starts or ends.
+            var header = new HBoxContainer(); header.AddThemeConstantOverride("separation", 6); middle.AddChild(header);
+            var size = cancel.CustomMinimumSize;
+            header.AddChild(new Control { CustomMinimumSize = new Vector2(size.X, 0), MouseFilter = MouseFilterEnum.Ignore });
+            clock.SizeFlagsHorizontal = SizeFlags.ExpandFill; header.AddChild(clock);
+            var action = new Control { CustomMinimumSize = size, MouseFilter = MouseFilterEnum.Ignore }; header.AddChild(action);
+            action.AddChild(cancel); cancel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        } else middle.AddChild(clock);
         var bar = new ProgressBar { MaxValue = 1, ShowPercentage = false, CustomMinimumSize = new Vector2(60, 14), Name = "progress" };
         middle.AddChild(bar);
         // Redrawn only when the bar moves a pixel's worth.

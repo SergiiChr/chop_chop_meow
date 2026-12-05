@@ -363,7 +363,9 @@ public sealed class PlayerControl {
         && world.Hunger >= GameData.LowNeed && world.Thirst >= GameData.LowNeed;
 
     private void Walk(Vector2 direction, bool right, float dt) {
+        bool wasSprinting = world.Me.Sprinting;
         world.Me.Sprinting = world.Me.SurfaceCrossing.Crossing == null && Sprints(direction != Vector2.Zero);
+        if (!wasSprinting && world.Me.Sprinting && world.Backpack[World.TorchItem] > 0) world.CancelTorchKindling();
         var wanted = !world.Occupied ? direction : Vector2.Zero;
         Vector2 step;
         if (cabinApproach.Active || interactionApproach.Active || followingTunnelFace) {

@@ -15,7 +15,8 @@ Buildings are DIY:
 - a plywood storage box
 - a dropped canvas backpack
 - an anvil on a welded stand, with its slotted steel hammer lying on the stand in front of it while nobody swings it
-- a crafting bench with its slotted chisel and hammer, the hammer gone from its top while someone swings it
+- a crafting bench with its slotted chisel, hammer and mortar, the hammer gone from its top while someone swings it
+  and the mortar while someone grinds with it
 - slatted wood crates
 - a market post with a mailbox
 - a fieldstone campfire
@@ -195,7 +196,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `src/buildings/display/ForgeShape.cs` — the reinforced forge's continuous rounded tank shell, fitted steel bands, recessed refractory chamber and continuous teardrop bellows boards. Its shared meshes keep separate animated bellows pivots and heat glow.
 - `src/buildings/display/AnvilShape.cs` — the anvil's shared cast body with a curved waist, bevelled working face and swept horn.
 - `src/buildings/display/ChestShape.cs` — the hollow wooden chest: bevelled shell and lid, fitted corner guards, loop handles and rear hinge hardware.
-- `src/buildings/display/BenchShape.cs` — shared workbench planks with bevelled edges, fitted aprons and lower stretchers, and a mounted vise with separate jaws. The slotted chisel and hammer keep their visibility handles.
+- `src/buildings/display/BenchShape.cs` — shared workbench planks with bevelled edges, fitted aprons and lower stretchers, and a mounted vise with separate jaws. The slotted chisel, hammer and mortar keep their visibility handles.
 - `CookShape` — caches the cooking table's recessed masonry hearth, bevelled timber joinery, grill and open stew pot, hollow mortar with fitted pestle, and fire mesh, plus the bowl and the pestle as separate meshes for `ActorRig` to put in a grinding actor's hands. `WorldModels.CookingTable` holds the independently visible `Glow` and `Mortar` handles, the light and smoke vent, and the hit volumes.
 - `CanneryShape` — caches the cannery's bevelled steel stove with an open firebox and flue, fitted timber counter, shaped stockpot and lid with open handles, and hand press with cans. Bevels are limited to broad edges. Simplified can profiles and omitted covered caps keep the model light. The fire, light and smoke controls are on `WorldModels.Cannery`.
 - `WorldModels.PackingStation` — a long waist-high table with a sage-painted top, sled-footed legs, straw on the shelf, kraft paper and a twine spool, built in `BenchShape.Packing`.

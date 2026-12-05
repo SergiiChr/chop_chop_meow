@@ -161,7 +161,7 @@ Simulation and data:
 | `src/buildings/stations/StationHaul.cs`, `src/farms/FarmHaul.cs`, `src/mines/MineHaul.cs`, `src/packing/PackerHaul.cs`, `src/storage/StoreHaul.cs` | What a crafting station, a farm plot, a mine site, a packing station, and a chest or placed crate offer a hauler |
 | `src/jobs/gathering/Gathering.cs`, `src/world/environments/water/WaterGathering.cs` | The Gather job at resource spots, and the lake's version of it, which fills bottles |
 | `src/buildings/stations/model/ToolSlotRule.cs` | What one of a station's tool slots takes: a kind of tool at a tier or better |
-| `src/buildings/stations/model/BatchFor.cs` | `BatchFor`, who a station's batch in progress was started for: none in progress, the mark or a player's queue |
+| `src/buildings/stations/model/BatchFor.cs` | `BatchFor`, whether a station has a batch in progress and whether it came from the mark or the waiting queue |
 | `src/buildings/stations/display/SlottedTool.cs` | A tool lying in a station's slot, at the bench and the anvil, showing the grade slotted |
 | `src/jobs/crafting/Crafting.cs`, `src/packing/PackCraft.cs` | The Craft job at a station, and the packing station's version of it, which packs crates |
 | `src/world/environments/terrain/Terrain.cs` | The fixed valley map, with the beds under the lake and the sea |
@@ -205,7 +205,7 @@ UI and input:
 | `src/BackpackDrawer.cs` | The backpack drawer above the hotbar |
 | `src/InspectPage.cs` | Picks the page for the selected thing or worker, and `ThingPage`, the base of a page about one thing |
 | `src/PagePanel.cs` | `PagePanel`, the base of every page |
-| `src/ProcessRow.cs` | The process row every station shares and the fuel row under its bar |
+| `src/buildings/stations/display/ProcessRow.cs` | The process row every station shares and the fuel row under its bar |
 | `src/jobs/display/JobRow.cs` | A place's job buttons, their worker lists and what each job is called |
 | `src/storage/display/FilterWindow.cs` | The filter window beside the panel |
 | `src/items/display/ItemMoves.cs` | What clicking an item does: reach, refusals and the crate-in-crate warning |
@@ -260,6 +260,7 @@ UI and input:
 | `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
 | `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river and streams, walkable ground and matching ground heights |
+| `src/world/environments/badlands/model/BadlandsGrowth.cs` | What grows on each square of the Badlands: grass and reeds to draw, and the birches, rocks and bushes a new world gets as real resources, some with dry leaves |
 | `src/world/environments/badlands/model/BadlandsWildlife.cs` | Deer and boar routes and each animal's place from the world's clock |
 | `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits set in the walls of the cave's passages, their drawn size and their meshes |
 | `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs`, `src/explosives/model/BlastRock.cs` | Explosive charges: putting down, picking up, lighting the fuse with a torch or flint and steel, and what a blast kills, destroys and breaks |
@@ -275,7 +276,7 @@ UI and input:
 | `src/world/environments/tunnel/display/TunnelGps.cs`, `src/world/environments/tunnel/display/TunnelPanel.cs`, `src/world/environments/tunnel/display/TunnelSpotPanel.cs` | Direction to the valley marker and controls for each stage |
 | `src/world/environments/tunnel/model/TunnelTerrain.cs`, `src/world/environments/tunnel/TunnelProject.Geometry.cs` | The straight floor, limits of the excavation and work spots between the valley cliff and the tunnel’s Badlands entrance |
 | `src/world/environments/tunnel/display/TunnelShape.cs`, `src/world/environments/tunnel/display/TunnelView.cs`, `src/world/environments/tunnel/display/TunnelMarkerProp.cs` | The rock, grey masonry and cutaway, together with the survey board and explosive spots |
-| `src/world/environments/badlands/display/BadlandsView.cs`, `src/world/environments/badlands/display/BadlandsMesh.cs`, `src/world/environments/badlands/display/BadlandsPlants.cs`, `src/world/environments/badlands/display/BadlandsPortal.cs` | Chunked Badlands rock and ground, shared valley grasses and textured foliage, and the far cave arch |
+| `src/world/environments/badlands/display/BadlandsView.cs`, `src/world/environments/badlands/display/BadlandsMesh.cs`, `src/world/environments/badlands/display/BadlandsPlants.cs`, `src/world/environments/badlands/display/BadlandsPortal.cs` | Chunked Badlands rock and ground, its grass and reeds, the steppe's foliage and dry leaves, and the far cave arch |
 | `src/world/environments/caves/ValleyCaves.cs` | The caves' passages and places in valley coordinates, from the hand-drawn map: X1, the campfire room, the skeleton's end, the dead ends, the blocked exit and each den's crawl |
 | `src/world/environments/caves/model/CaveMap.cs`, `src/world/environments/caves/model/CaveTunnel.cs`, `src/world/environments/caves/model/CaveBend.cs`, `src/world/environments/caves/model/CaveSpot.cs` | A cave as passages of bends half a metre apart: where a player can stand and slide, the ceiling over them, routes between places, and the open space the rock is drawn round |
 | `src/world/environments/caves/model/CaveRock.cs`, `src/world/environments/caves/model/CaveGround.cs` | The rock round the passages broken into flat faces, and the floor and walls read from it for walking |
@@ -395,7 +396,7 @@ Checks and review tools:
 | `src/NetChecks.cs` | The host and guest network session (`NET-HOST PASS`, `NET-GUEST PASS`): joining, leaving and reconnecting, with each feature's `NetScene` played in between (`Game.NetScenes`) |
 | `src/ServerChecks.cs` | One window playing on the real server process (`SERVER-TEST PASS`) |
 | `src/InputSteps.cs`, `src/PanelSteps.cs`, `src/SessionSteps.cs` | Steps several features' UI and network checks share, and `Game.TestClean`, which fails a UI check that leaves a mess |
-| `src/RecipeSteps.cs` | Steps that open a fresh station for a recipe, give and load its items and fuel, and expect a batch to start or be refused |
+| `tests/crafting/RecipeReadyUISteps.cs` | Steps that open a fresh station for a recipe, give and load its items and fuel, and expect a batch to start or be refused |
 | `src/showcase/Showcase.cs` | The review scenes behind `--showcase` |
 | `src/showcase/CaveSurvey.cs`, `src/showcase/CaveWalk.cs`, `src/showcase/CaveTour.cs` | Cave review fixtures: `--cave-survey` stands the player along every passage and measures how lit the floor is, `--cave-walk` walks them on along their passage for a recording, `--cave-tour` walks every passage both ways with the keys and keeps a picture of each stop |
 | `src/playtest/ReviewDrive.cs` | Plays the window from a command file behind `--drive`, for the `playtest` skill |
@@ -682,10 +683,12 @@ At a packing station the packer stands behind the table (`World.PackStand`) and 
 The player working a station they stand near packs the same way.
 
 At a cooking table, which is only worked for the mortar's recipes and dough, the `Grind` action holds the mortar in hand (`ActorAnimation.StationAction`); kneading dough uses the `Pack` action, facing the table.
+At a crafting bench black powder is ground the same way, and the explosive charge, which needs no tool, uses the `Pack` action.
+A player making a mortar recipe from the backpack grinds standing, with the mortar's sound and no station (`ActorAnimation.PlayerAction`).
 The left fist holds the bowl out in front, and the right takes the pestle twice round the bowl's floor, then lifts it and pounds.
 Both arms are solved from where the hands have to be (`ArmReach.ArmTo`), so the pestle stays over the bowl.
 `ActorRig` turns the bowl and pestle against their forearms in the resting pose (`ActorAnimation.GrindRest`), which keeps the bowl level and the pestle leaning toward its hand.
-While someone grinds, the table's own mortar is off the counter (`WorldView.grinding`).
+While someone grinds, the table's or the bench's own mortar is off its top (`WorldView.grinding`).
 Likewise a bench's or an anvil's slotted hammer is off its top while someone swings it (`WorldView.swung`): a worker,
 who works a station only with its slotted tool and is drawn with it, or a player who carries no hammer as fast
 (`World.WorksWithSlotted`).
@@ -1121,6 +1124,10 @@ Each wolf touched takes its own roll of the damage, the swing's own give or take
 
 A lit torch (`SaveState.Torch`, burn seconds left) burns as long as one log, only while `SaveState.TorchLit`; it stays in the backpack, burning out removes it, and a backpack with no torch left puts it out.
 Lighting it takes `World.KindleSeconds` (`SaveState.TorchKindling`).
+That same timer sets the pace of the strikes, including over the bent walk in a cave.
+Each strike throws sparks from the torch head.
+Underground, they fall toward the cave floor.
+A sprint prevents starting and clears any lighting already in progress, so slowing down does not resume it.
 Double-clicking the lit torch stows it with its remaining burn time. Taking a lantern in hand also puts out the torch.
 Swings share the axe cooldown and flare the light (`World.TorchFlare`).
 They put the torch out after `World.WildSwings` within `World.WildWindow` seconds.
@@ -1444,9 +1451,12 @@ The first one waiting moves to `PlayerState.Making` when work on it starts and c
 They run at base speed times the tool's speed while the player carries it, and only while the player has stood still for `World.CraftSettle` (`PlayerState.Still`).
 The queue is written by `QueueJson`, since the generic list writer allocates on every world update.
 
-The bench runs at `BenchSpeed` times the speed of the tool in its own chisel or hammer slot (`Thing.Tools`), and like the anvil only while someone works it.
-At a station someone has to work, a batch a player queued moves while a player or a paid worker works it; a batch for the mark moves only with a worker (`World.Hammered`).
-`Thing.Batch` says who the batch in progress was started for (`BatchFor`), and `World.PlayersWork` says whether players work it: only a queued one takes a carried tool or shows the player hammering.
+The bench runs at `BenchSpeed` times the speed of the tool in its own chisel, hammer or mortar slot (`Thing.Tools`), and like the anvil only while someone works it.
+At a station someone has to work, a player can start a queued batch, and a paid worker can start one from the queue or the mark.
+Once underway, either can work the batch (`World.Hammered`).
+`World.PlayersWork` allows a carried tool while a player works an active batch or starts one from the queue.
+`Thing.Batch` records whether there is a batch and where it came from (`BatchFor`).
+A melted glass batch is re-queued only if it took a queued order.
 The packing station has no queue: whoever works it packs.
 
 A station counts batches of one recipe at a time: `Thing.Asked` is the recipe a player queued last and `Thing.Batches` how many of it still wait; a batch leaves the count as it starts.
@@ -1464,6 +1474,10 @@ It always puts the mark on the recipe queued.
 `World.SwitchBlock` refuses that turn while a batch is in progress or while the backpack has no room for what leaves (`Inventory.Fits`).
 So batches only wait for the recipe in progress when there is one, and `World.Deserialize` refuses a save where they wait for another.
 `World.Unqueue` takes waiting batches off the count.
+The X in a station's `ProcessRow` calls `World.CancelBatch` to discard the batch without making anything or returning what it spent.
+It shows only while `World.Cancellable` holds: a batch at full progress, waiting for output room, is made and stays.
+The mark, waiting count and whatever is still in the slots are unchanged.
+`Thing.BatchNumber` changes when a batch starts, so a late click cannot discard the next batch.
 `World.SetRecipe` moves the mark, and a move to a recipe other than the selected one turns the station to it and drops the batches that waited; `World.MarkBlock` refuses that move while a batch is in progress or `Thing.Inventory` holds anything.
 So a station with a mark is on its marked recipe, and `World.Deserialize` refuses a save where batches wait for another.
 A station takes inputs for the selected recipe and the kept one, and haulers carry out only what neither takes.
@@ -1551,7 +1565,7 @@ A save written before `Obtained` existed loads with it empty, so a raw resource 
 #### Tool slots
 
 `BuildingDef.ToolSlots` names the tool slots a station has (`Thing.Tools`), each with the tool it takes
-(`ToolSlotRule`): a chisel and a hammer at the bench, a mortar at the cooking table (`cooktable`) and a steel hammer at
+(`ToolSlotRule`): a chisel, a hammer and a mortar at the bench, a mortar at the cooking table (`cooktable`) and a steel hammer at
 the anvil.
 `GameData` checks that a station has a slot for each tool its recipes need, taking the plainest one any of them asks for.
 `World.SlotBlock` refuses a tool of the slot's kind below its tier, both for `World.SlotTool` and for a move by hand.
@@ -2354,8 +2368,12 @@ The far mouth opens onto the Badlands (`BadlandsTerrain`).
 Its ground is surveyed once on a metre grid and drawn with the same triangles used for walking heights.
 A short cave apron overlaps the surface floor, so either direction crosses without a gap.
 The deposit blocks a body on either side until the last falling stone has settled (`Caves.ExitBlocked`).
-The exterior is a rocky grassland 368 metres wide and 320 deep, with bunchgrass and scrub between layered cliffs and
-tablelands, built at load time so the view is complete from the entrance.
+The exterior is a rocky grassland 368 metres wide and 320 deep, with bunchgrass between layered cliffs and tablelands,
+built at load time so the view is complete from the entrance.
+Its birches, rocks and bushes are world things a new world gets (`BadlandsGrowth.Sow`), on the same scatter the grass
+and reeds come from, each on dry ground off the pass's trail and at least `Room` from anything else.
+Their ids are bumped to the birch species, and some birches off the water's green and some bushes have dry leaves,
+picked by id (`BadlandsGrowth.Dry`).
 A river and two streams run through it as short straight reaches (`BadlandsTerrain.Channels`).
 Their beds are part of the surveyed ground, so the water's surface is the ground mesh's triangles cut at
 `BadlandsTerrain.WaterLevel`, and a player wades wherever the bed lies within `WadeDepth` of it: along the banks.

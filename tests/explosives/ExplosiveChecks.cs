@@ -13,7 +13,7 @@ public static class ExplosiveChecks {
     private static readonly Vector2 Shelter = Site + new Vector2(0, 12);
 
     public static void Run(GameData data) {
-        Test(CheckBlackPowderAndTheChargeAreMadeByHand, data);
+        Test(CheckBlackPowderIsGroundWithAMortarAndTheChargeMadeByHand, data);
         Test(CheckAChargeIsPutDownAndPickedUp, data);
         Test(CheckAFuseIsStruckAlightWithoutATorch, data);
         Test(CheckALitChargeCannotBePickedUpAndGoesOffAfterTenSeconds, data);
@@ -35,9 +35,11 @@ public static class ExplosiveChecks {
         Test(CheckABrokenRockIsToldToEveryWindow, data);
     }
 
-    private static void CheckBlackPowderAndTheChargeAreMadeByHand(GameData data) {
+    private static void CheckBlackPowderIsGroundWithAMortarAndTheChargeMadeByHand(GameData data) {
         var world = EmptyWorld(data);
         Give(world, "coal", 5); Give(world, Saltpeter.Item, 5); Give(world, "tin_can"); Give(world, "nettle_rope");
+        Require(!world.CanCraft(Explosives.Powder), "black powder should not be made by hand without a mortar");
+        Give(world, "mortar");
         PlayerSteps.CraftByHand(world, Explosives.Powder, 5);
         Require(world.Backpack[Explosives.Powder] == 5 && world.Backpack["coal"] == 0 && world.Backpack[Saltpeter.Item] == 0,
             $"one coal and one saltpeter should make one black powder by hand, but five of each made {world.Backpack[Explosives.Powder]}");
@@ -45,8 +47,8 @@ public static class ExplosiveChecks {
         Require(world.Backpack[Explosives.Item] == 1 && world.Backpack[Explosives.Powder] == 0 && world.Backpack["tin_can"] == 0 && world.Backpack["nettle_rope"] == 0,
             "a tin can, a nettle rope and five black powder should make one explosive charge by hand");
         var bench = data.Recipes[Explosives.Item];
-        Require(bench.Station == ThingKind.Bench && bench.Tool == "" && data.Recipes[Explosives.Powder] is { Station: ThingKind.Bench, Tool: "" },
-            "both should also be made at a crafting bench, with no tool");
+        Require(bench.Station == ThingKind.Bench && bench.Tool == "" && data.Recipes[Explosives.Powder] is { Station: ThingKind.Bench, Tool: "mortar" },
+            "both should also be made at a crafting bench, the powder with a mortar and the charge with no tool");
     }
 
     private static void CheckAChargeIsPutDownAndPickedUp(GameData data) {
