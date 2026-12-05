@@ -18,7 +18,7 @@ public partial class Game {
     private NetScene[] NetScenes => [
         CancelBatchNetScene,
         BoatNetScene, PierNetScene, SurfaceCrossingNetScene, GoalNetScene, CampfireMusicNetScene, SwingsNetScene,
-        GravelPathNetScene, SteelPipeNetScene, StorageNetScene, BarrelNetScene,
+        GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene, BarrelNetScene,
         ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene, DiaryNetScene, CabinNetScene, FoodEffectNetScene,
     ];
 

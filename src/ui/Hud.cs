@@ -94,7 +94,7 @@ public partial class ModeLabel : VBoxContainer {
         pipeKeys.Visible = shown.Placing == ThingKind.SteelPiping;
         title.Text = shown switch {
             { Placing: ThingKind.SteelPiping } => "Place steel piping",
-            ClickMode.Assign => "WORK ORDER · Click a resource to assign this villager. Esc cancels.",
+            ClickMode.Assign => "Click on a resource for a worker to gather. Or choose one from the list.",
             ClickMode.Remove { Layer: Layer.Underground } => "REMOVE · Underground · Right click for surface · Esc to finish",
             ClickMode.Remove => "REMOVE · Surface · Right click for underground · Esc to finish",
             { Placing: ThingKind.Pier } => "PLACE PIER · Left click sea shore · Esc to cancel",

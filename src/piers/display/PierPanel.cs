@@ -29,7 +29,7 @@ public partial class PierPanel(PageTools tools, Thing subject) : ThingPage(tools
         BoatRecipe();
         DryDockProcess();
         bool inside = world.Me.PierShed == thing.Id;
-        var button = kit.BigButton(inside ? "Exit building" : "Build", Style.Sage, () => {
+        var button = kit.BigButton(inside ? "Exit building" : "Build boat", Style.Sage, () => {
             if (world.Me.PierShed == thing.Id) world.Piers.Leave();
             else panel.Player.UsePier(thing);
         });

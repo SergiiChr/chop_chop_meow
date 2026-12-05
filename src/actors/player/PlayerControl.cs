@@ -14,8 +14,8 @@ public abstract record ClickMode {
     public sealed record Container(string Item, int BackpackSlot = -1) : ClickMode;
     /// <summary>Holding right mouse on open ground digs a hole.</summary>
     public sealed record Dig : ClickMode;
-    /// <summary>A click on a resource makes it this worker's gathering spot.</summary>
-    public sealed record Assign(int Worker) : ClickMode;
+    /// <summary>Gives this worker a gathering job: from the resource list while it is open, else by a click on a spot.</summary>
+    public sealed record Assign(int Worker, bool ResourceListOpen) : ClickMode;
     /// <summary>The remove selector takes down what the player clicks on the selected layer.</summary>
     public sealed record Remove(Layer Layer = Layer.Surface) : ClickMode;
 
@@ -492,9 +492,23 @@ public sealed class PlayerControl {
 
     private void AssignGather(ClickMode.Assign assign, Thing? t) {
         var worker = world.Workers.FirstOrDefault(w => w.Id == assign.Worker);
-        if (worker == null || t?.IsResource != true) { kit.Notify("Choose a tree, stump, bush, leaves, stone, ore, coal, berry bush, nettle, firebug or water source."); return; }
-        if (world.GatherBlock(t, true) is string blocked) { kit.Notify(blocked); return; }
-        world.SetDuty(worker, t, JobKind.Gather, true); Mode = new ClickMode.Normal(); panel.Select(worker);
+        if (worker == null || t?.IsResource != true) { kit.Notify("Choose a resource in the world or from the menu."); return; }
+        if (t.Kind != ThingKind.Berries && world.GatherBlock(t, true) is string blocked) { kit.Notify(blocked); return; }
+        world.SetDuty(worker, t, JobKind.Gather, true);
+        FinishWorkOrder(worker);
+        kit.Refresh();
+    }
+
+    /// <summary>Assigns gathering from the resource menu without pointing at a spot in the world.</summary>
+    public void AssignGather(ThingKind kind) {
+        if (Mode is not ClickMode.Assign assign || world.Workers.FirstOrDefault(w => w.Id == assign.Worker) is not Worker worker) return;
+        world.GiveGatherOrder(worker, kind);
+        FinishWorkOrder(worker);
+    }
+
+    private void FinishWorkOrder(Worker worker) {
+        Mode = new ClickMode.Normal();
+        panel.Select(worker);
     }
 
     /// <summary>Opens a thing's page; a cabin's is the one the second press of a double click then walks into. A page lying in the world has none: the player walks over and picks it up.</summary>
