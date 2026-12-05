@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
@@ -12,6 +13,27 @@ public partial class Game {
             new(Left.Lerp(to.Left, weight), Right.Lerp(to.Right, weight), AxeHead.Lerp(to.AxeHead, weight));
     }
 
+    /// <summary>
+    /// The stretch of swing the last frame before contact aims to cover. The hands cover up to 10 cm in 6 ms near
+    /// contact, so frames either side of it have to lie this close for the pose between them to be where it was drawn.
+    /// </summary>
+    private const float ContactStep = .002f;
+    /// <summary>The longest stretch of swing the two frames either side of contact may span, allowing for a late frame.</summary>
+    private const float ContactStraddle = .01f;
+
+    /// <summary>How many times longer than the last frame the next may take, as a busy machine's frames sometimes do.</summary>
+    private const float LateFrame = 4;
+
+    /// <summary>
+    /// Slows the game so the next frame covers half the swing left before contact, and no less than
+    /// <see cref="ContactStep"/>, even if it takes <see cref="LateFrame"/> times as long as the last one: a few dozen
+    /// frames close in on contact however long each takes.
+    /// </summary>
+    private void SlowTowards(float left) {
+        double real = GetProcessDeltaTime() / Engine.TimeScale;
+        if (real > 0) Engine.TimeScale = Math.Clamp(Math.Max(left / 2, ContactStep) / (LateFrame * real), .01, 1);
+    }
+
     private async Task<WorldStrikePose> ObserveWorldStrike(ActorAction action, Camera3D camera) {
         await KeyStroke(Key.Space);
         await Until(() => view.PlayerAnimation == action, $"the player starting {action}", 2);
@@ -19,13 +41,20 @@ public partial class Game {
         var earlier = DrawnWorldStrike(rig);
         float earlierTime = view.PlayerAnimationTime;
         float contact = ActorAnimation.Contact(action);
-        await Until(() => {
-            if (view.PlayerAnimation != action) return false;
-            if (view.PlayerAnimationTime >= contact) return true;
-            earlierTime = view.PlayerAnimationTime;
-            earlier = DrawnWorldStrike(rig);
-            return false;
-        }, $"the player's {action} reaching contact", 2);
+        try {
+            await Until(() => {
+                if (view.PlayerAnimation != action) return false;
+                if (view.PlayerAnimationTime >= contact) return true;
+                SlowTowards(contact - view.PlayerAnimationTime);
+                earlierTime = view.PlayerAnimationTime;
+                earlier = DrawnWorldStrike(rig);
+                return false;
+            }, $"the player's {action} reaching contact", 3);
+        } finally {
+            Engine.TimeScale = 1;
+        }
+        float step = view.PlayerAnimationTime - earlierTime;
+        Require(step <= ContactStraddle, $"the frames either side of {action}'s contact should lie close in the swing, not {step:0.000} s apart");
 
         // The view may crop an arm. It must still draw both original arm meshes, not paint different hands at the lens.
         var arms = AllMeshes(rig.Root).Where(IsArm).ToArray();
@@ -36,7 +65,6 @@ public partial class Game {
         Require(rig.ToolShown == (action == ActorAction.Attack ? null : "steel_axe"),
             $"The player's own rig must show the right held tool for {action}.");
 
-        float step = view.PlayerAnimationTime - earlierTime;
         // Compare the same beat even when the two render frames straddle it at different times.
         var pose = earlier.Lerp(DrawnWorldStrike(rig), step > 0 ? (contact - earlierTime) / step : 1);
         await Until(() => !Swings.IsSwing(view.PlayerAnimation), $"the player's {action} recovering", 2);
