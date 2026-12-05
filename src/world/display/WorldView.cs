@@ -150,6 +150,8 @@ public partial class WorldView : Node3D {
     internal static readonly string[] Shirts = { "2f7f86", "a8473a", "7a5c9e", "c9a23b" };
     private readonly Dictionary<int, (ActorRig Rig, ActorState State, LocalClock WaterClock)> crew = new();
     private FerryView ferries = null!;
+    /// <summary>Whether a spot is in view, kept as one delegate so handing it to the ferries every frame allocates nothing.</summary>
+    private Func<Vector2, bool>? drawsAt;
     /// <summary>Workers who were in the air off a ferry's ramp on the last frame, who splash as they land.</summary>
     private readonly HashSet<int> hopping = new();
     private readonly Dictionary<Wolf, WolfModel> wolves = new();
@@ -865,7 +867,7 @@ public partial class WorldView : Node3D {
         if (AnimationReview) { UpdateReview(dt); SyncCamera(); UpdateFog(); overlay.QueueRedraw(); return; }
         // A menu holds everyone still, but what a replaced world had goes at once, or the start menu would show it.
         bool moved = dt > 0 || worldReplaced;
-        if (moved || EnvironmentReview) ferries.Sync(World, dt, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview, DrawsAt);
+        if (moved || EnvironmentReview) ferries.Sync(World, dt, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview, drawsAt ??= DrawsAt);
         if (moved || EnvironmentReview) UpdateActors(dt);
         ShowCaves(dt);
         SyncThings(dt);

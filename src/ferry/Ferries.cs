@@ -366,7 +366,8 @@ public sealed class Ferries(World world) {
     }
 
     private FerryState Soonest(ITraveller t, Vector2 place, bool toTown) {
-        if (All.Count == 0) Muster();
+        // A Pier finished earlier in this tick has its ferry from here on, and the open shore's takes no one new.
+        Muster();
         float speed = t is TradeOrder ? Carts.Speed : World.WorkerSpeed, least = float.PositiveInfinity;
         FerryState? best = null;
         foreach (var ferry in All) {

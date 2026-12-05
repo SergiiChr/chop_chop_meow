@@ -1369,9 +1369,8 @@ The price sheet stays open to the left of the trading post and lists sell and bu
 | Wheat seeds, fertilizer | Crate of 4 |
 
 The sheet only shows sale prices as last heard from Town and says how many days old they are.
-It updates when a cart returns, or when a worker on Manage deliveries is sent to fetch fresh prices (a one-time errand down the road and back).
+It updates when a cart returns, or when a worker on Manage deliveries is sent to fetch fresh prices (a one-time errand to Town and back on the ferry).
 That worker also carries what the cart brings back, other than coins, to storage.
-Errand runners only walk a short way down the valley before fading from view.
 
 ### Prices
 

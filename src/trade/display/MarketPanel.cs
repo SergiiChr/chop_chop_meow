@@ -119,7 +119,7 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
         fetch.AddThemeConstantOverride("icon_max_width", 18); Style.SkinPill(fetch, Style.Enamel);
         top.AddChild(fetch);
         live.Watch(() => world.FetchBlock(thing), blocked => {
-            fetch.Disabled = blocked != null; fetch.TooltipText = blocked ?? "The worker managing deliveries walks to Town and back with fresh prices.";
+            fetch.Disabled = blocked != null; fetch.TooltipText = blocked ?? "The worker managing deliveries takes the ferry to Town and back with fresh prices.";
         });
         board.AddChild(new ColorRect { Color = Style.Enamel, CustomMinimumSize = new Vector2(0, 3) });
         var header = new HBoxContainer(); header.AddThemeConstantOverride("separation", 6); board.AddChild(header);
