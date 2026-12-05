@@ -63,6 +63,7 @@ public enum ThingKind {
     Saltpeter,
     LooseSaltpeter,
     ExplosiveCharge,
+    HumanCorpse,
 }
 
 /// <summary>Converts kinds to and from the ids that hotbar slots, icons and sounds use.</summary>

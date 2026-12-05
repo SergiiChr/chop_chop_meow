@@ -7,6 +7,8 @@ public static class WaterPumpModelChecks {
     public static void Run() {
         Test(CheckPistonSlidesAndRockerStaysPinned);
         Test(CheckBothOperatorsKeepTheirHandsAndFeetPlanted);
+        Test(CheckPumpingHandsFollowTheDrawnTorso);
+        Test(CheckAHitKeepsBothHandsOnThePumpHandle);
         Test(CheckInterruptedStrokeReturnsGradually);
     }
 
@@ -64,7 +66,7 @@ public static class WaterPumpModelChecks {
                             && right.DistanceTo(WaterPumpShape.GripAt(pressed, false)) < .001f,
                             "The contact points must match the ends of the drawn grip.");
                         rig.Show(pose, null, false);
-                        rig.HoldPumpHandle(pose, turn * left, turn * right, 1);
+                        rig.HoldPumpHandle(turn * left, turn * right, 1);
                         Require((rig.Root.Transform * rig.Fist(true)).DistanceTo(turn * left) < .012f
                             && (rig.Root.Transform * rig.Fist(false)).DistanceTo(turn * right) < .012f,
                             $"{skin}'s hands must stay on the grip at turn {quarter}, frame {frame}.");
@@ -85,6 +87,54 @@ public static class WaterPumpModelChecks {
                 && Mathf.Abs(toe.Y - pose.HipHeight) < .003f && heel.Y < pose.HipHeight + .003f,
                 "The boot must keep its toe planted without sinking its heel as the hips move.");
         }
+    }
+
+    private static void CheckPumpingHandsFollowTheDrawnTorso() {
+        var rig = new ActorRig(ActorSkin.Player);
+        try {
+            var stance = World.BellowsStand;
+            rig.Root.Position = new Vector3(stance.X, 0, stance.Y);
+            const float time = .38f;
+            var pose = ActorAnimation.PoseAt(ActorAction.PumpWater, time, false);
+            var recoiled = pose with { Lean = pose.Lean + 6, Sway = pose.Sway + 4, Twist = pose.Twist - 3 };
+            float pressed = ActorAnimation.WaterPumpPress(time);
+            var left = WaterPumpShape.GripAt(pressed, true);
+            var right = WaterPumpShape.GripAt(pressed, false);
+            rig.Show(recoiled, null, false);
+            rig.HoldPumpHandle(left, right, 1);
+            Require(rig.Torso.RotationDegrees.IsEqualApprox(new Vector3(recoiled.Lean, recoiled.Twist, recoiled.Sway)),
+                "The pump must keep the torso recoiled.");
+            Require((rig.Root.Transform * rig.Fist(true)).DistanceTo(left) < .012f
+                && (rig.Root.Transform * rig.Fist(false)).DistanceTo(right) < .012f,
+                "Both hands must stay on the moving handle after recoiling.");
+        } finally { rig.Root.Free(); }
+    }
+
+    private static void CheckAHitKeepsBothHandsOnThePumpHandle() {
+        var rig = new ActorRig(ActorSkin.Player);
+        try {
+            var stand = World.BellowsStand;
+            rig.Root.Position = new Vector3(stand.X, 0, stand.Y);
+            for (int frame = 6; frame < 60; frame += 6) {
+                float time = frame / 60f;
+                var pose = ActorAnimation.PoseAt(ActorAction.PumpWater, time, false);
+                float pressed = ActorAnimation.WaterPumpPress(time);
+                var left = WaterPumpShape.GripAt(pressed, true);
+                var right = WaterPumpShape.GripAt(pressed, false);
+                for (int direction = 0; direction < 8; direction++) {
+                    var reaction = new CombatReactions.Reaction(Vector2.Right.Rotated(direction * Mathf.Tau / 8), .8f,
+                        new(1, 1, .86f, .6f, .68f, .7f));
+                    rig.Show(pose, null, false);
+                    rig.HoldPumpHandle(left, right, 1, reaction);
+                    Require(rig.ShownPose.Head > pose.Head + 8, "A hit must still visibly recoil the operator's head.");
+                    Require((rig.Root.Transform * rig.Fist(true)).DistanceTo(left) < .012f
+                        && (rig.Root.Transform * rig.Fist(false)).DistanceTo(right) < .012f,
+                        $"Both hands must stay on the handle after a hit from direction {direction} at frame {frame}.");
+                    Require(rig.ShownPose.Leg(true) == pose.Leg(true) && rig.ShownPose.Leg(false) == pose.Leg(false),
+                        "A hit while pumping must not disturb the stance.");
+                }
+            }
+        } finally { rig.Root.Free(); }
     }
 
     private static void CheckInterruptedStrokeReturnsGradually() {

@@ -146,8 +146,12 @@ public sealed class WolfHunt(World world) {
         world.WolfBodies.KeepApart(hunters, dt, packHold == LightHold.CirclesFire);
         if (world.S.Mauled && !world.Dead) {
             int feeding = 0;
-            foreach (var w in hunters) if (w.Feeding) feeding++;
-            world.HurtPlayer(dt * (16 + 8 * feeding));
+            Wolf? feeder = null;
+            foreach (var w in hunters) if (w.Feeding) { feeding++; feeder ??= w; }
+            var person = world.S.Actor;
+            bool show = world.Time >= person.NextMaulingImpact;
+            if (show) person.NextMaulingImpact = world.Time + .55f;
+            world.HurtByWolf(feeder?.Pos ?? world.Player, world.Player, dt * (16 + 8 * feeding), .27f, show: show);
         }
     }
     /// <summary>What a torch or a lit campfire by its player makes a hunting wolf do this tick.</summary>
@@ -295,6 +299,7 @@ public sealed class WolfHunt(World world) {
     internal void Pin(Wolf wolf, Vector2 lungeFrom = default) {
         wolf.Leap = wolf.Snap = wolf.Recover = 0; wolf.LungeFrom = lungeFrom;
         wolf.Feeding = wolf.Pinning = true; world.S.Mauled = true;
+        world.S.Actor.NextMaulingImpact = 0;
         if (lungeFrom != Vector2.Zero)
             wolf.Pos = world.Player + world.Doorways.OutOfDoorAt(world.S.Actor.DoorCabin) * DoorTug.FallenThroat
                 + lungeFrom * DoorTug.AsideReach;

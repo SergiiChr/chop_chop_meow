@@ -45,6 +45,7 @@ public partial class Server : Node {
         var net = new Net { Name = "Net", World = world, Saver = n => Saves.Write(world, n) };
         world.Sound = net.Echo;
         world.PlayerActed += (action, at) => net.Echo(world.ActorId, action, at);
+        world.CombatImpacted += net.Echo;
         parent.AddChild(net);
         var server = new Server { Name = "Server", World = world, Net = net };
         parent.AddChild(server);

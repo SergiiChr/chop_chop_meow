@@ -48,6 +48,13 @@ public sealed class ActorState {
     /// which its pose keeps through the blend.
     /// </summary>
     private ActorAnimation.BlowAim aim = new(), fromAim = new();
+    // Six frames bring the new swing in without rewinding its predecessor's follow-through.
+    private const float SwingBlendSeconds = .1f;
+    private float blendSeconds = ActorAnimation.BlendSeconds;
+    private bool restartSwing;
+
+    internal void RestartSwing() => restartSwing = true;
+
     /// <summary>
     /// Moves and poses the actor for a frame. It faces where it moves, or <paramref name="facingTarget"/> while
     /// standing or backing away from it. A one-off action with a <paramref name="playedTime"/> follows that clock.
@@ -64,8 +71,10 @@ public sealed class ActorState {
         } else Turning.Step(ref Yaw, yaw, dt > 0 ? Math.Min(moved / dt, 8) : 0, dt, action == ActorAction.Run);
         Position = position;
         float wantsEating = eating ? 1 : 0;
-        if (Action != action) {
+        if (Action != action || restartSwing) {
+            restartSwing = false;
             From = Action; FromTime = Time; FromMoving = Moving; Blend = 0;
+            blendSeconds = Swings.IsSwing(action) ? SwingBlendSeconds : ActorAnimation.BlendSeconds;
             fromEatingWeight = eatingWeight; eatingWeight = wantsEating;
             (aim, fromAim) = (fromAim, aim);
             aim.Mark = fromAim.Mark;
@@ -82,7 +91,7 @@ public sealed class ActorState {
         }
         lastPlayedTime = playedTime;
         FromTime += ActorAnimation.Advance(From, dt, moved);
-        Blend = Math.Min(1, Blend + dt / ActorAnimation.BlendSeconds);
+        Blend = Math.Min(1, Blend + dt / blendSeconds);
         Moving = moving;
     }
     public Pose Pose => ActorAnimation.Blended(From, FromTime, FromMoving, Action, Time, Moving, Blend, aim, fromAim, eatingWeight, fromEatingWeight);

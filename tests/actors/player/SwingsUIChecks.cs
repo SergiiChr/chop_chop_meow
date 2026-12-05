@@ -17,9 +17,48 @@ public partial class Game {
     /// <summary>The UI checks of a player's swings: a punch with Space and a torch with right-click.</summary>
     private async Task RunSwingsUIChecks() {
         await TestClean(CheckSpaceWithoutAnAxeThrowsAPunchTheWayThePlayerLastWalked);
+        await TestClean(CheckFirstPersonUsesTheWorldSwingPoses);
         await TestClean(CheckSpaceSwingsTheSelectedBucket);
         await TestClean(CheckSelectedChiselsAndHammersAreCarriedUpright);
         await TestClean(CheckRightClickLightsAndSwingsATorch);
+    }
+
+    /// <summary>Both cameras see the player's own arms and tool move through the same swing, even if the view crops them.</summary>
+    private async Task CheckFirstPersonUsesTheWorldSwingPoses() {
+        int active = world.ActiveHotbar;
+        string previous = world.HotbarItem(8);
+        int axes = Drop(Hosted, "steel_axe");
+        try {
+            var camera = GetViewport().GetCamera3D();
+            var rig = view.PlayerRig;
+            var worldPunch = await ObserveWorldStrike(ActorAction.Attack, camera);
+            await ToggleFirstPersonPreviewInPauseMenu();
+            Require(camera.Projection == Camera3D.ProjectionType.Perspective && view.PlayerRig == rig,
+                "First person must look at the same player model from eye level.");
+            var firstPersonPunch = await ObserveWorldStrike(ActorAction.Attack, camera);
+            RequireSharedStrike(worldPunch, firstPersonPunch, ActorAction.Attack);
+
+            Give(Hosted, "steel_axe"); SetHotbarSlot(Hosted, 8, "steel_axe");
+            await Until(() => world.HotbarItem(8) == "steel_axe", "the axe in slot nine", 2);
+            await KeyStroke(Key.Key9);
+            await Until(() => view.PlayerRig.ToolShown == "steel_axe", "the player's axe in hand", 2);
+            var strokes = HostedMe.SweepNext ? new[] { ActorAction.SteelAxeSweep, ActorAction.SteelAxeSwing }
+                : new[] { ActorAction.SteelAxeSwing, ActorAction.SteelAxeSweep };
+            var firstPersonAxe = new WorldStrikePose[strokes.Length];
+            for (int i = 0; i < strokes.Length; i++) firstPersonAxe[i] = await ObserveWorldStrike(strokes[i], camera);
+            await ToggleFirstPersonPreviewInPauseMenu();
+            Require(camera.Projection == Camera3D.ProjectionType.Orthogonal && view.PlayerRig == rig,
+                "Returning overhead must keep the same player model.");
+            for (int i = 0; i < strokes.Length; i++)
+                RequireSharedStrike(await ObserveWorldStrike(strokes[i], camera), firstPersonAxe[i], strokes[i]);
+        } finally {
+            if (FirstPersonPreview) await ToggleFirstPersonPreviewInPauseMenu();
+            Drop(Hosted, "steel_axe");
+            if (axes > 0) Give(Hosted, "steel_axe", axes);
+            SetHotbarSlot(Hosted, 8, previous);
+            world.SelectHotbar(active);
+            await Frames();
+        }
     }
 
     /// <summary>

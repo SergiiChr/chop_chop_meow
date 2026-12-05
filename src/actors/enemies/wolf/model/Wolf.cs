@@ -5,13 +5,13 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>What a wolf that hunts nobody is doing.</summary>
-public enum WolfMode { Patrol, Called, Home }
+public enum WolfMode { Patrol, Called, Home, Eat }
 
 /// <summary>A wolf: where it is and what it is doing, saved with the world.</summary>
 public sealed class Wolf : IWalker {
     public float X { get; set; }
     public float Y { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float Health { get; set; } = 8;
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float Health { get; set; } = 160;
     /// <summary>Seconds until the wolf may start its next snap at a player.</summary>
     public float Attack { get; set; }
     /// <summary>
@@ -25,7 +25,7 @@ public sealed class Wolf : IWalker {
     public Vector2 SnapTo { get; set; }
     /// <summary>Seconds left in the approach and flight of a throat leap, or zero.</summary>
     public float Leap { get; set; }
-    /// <summary>True once the wolf has reached the downed player and is feeding.</summary>
+    /// <summary>True once the wolf has reached the downed player or the body it eats and is feeding.</summary>
     public bool Feeding { get; set; }
     /// <summary>The wolf whose leap landed; it holds the player's throat.</summary>
     public bool Pinning { get; set; }
@@ -96,6 +96,8 @@ public sealed class Wolf : IWalker {
     /// <summary>Id of the player this wolf hunts, or zero while it patrols, answers a howl or heads home.</summary>
     public int Target { get; set; }
     public WolfMode Mode { get; set; }
+    /// <summary>Id of the body a wolf in <see cref="WolfMode.Eat"/> eats, or zero.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Meal { get; set; }
     /// <summary>
     /// The way the wolf's body faces, in radians: the way a patrolling wolf walks, which it keeps until the ground ahead is
     /// impassable, and for one hunting a player the way it runs, or the way to them while it stands, creeps or backs off.
