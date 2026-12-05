@@ -405,8 +405,9 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         world.S.Backpack.Add(Inventory.Coins, 2000);
         world.Player = post.Pos + new Vector2(-1, 1);
         if (scene == "wade") {
-            world.Player = edge - seaward * 1.5f - Terrain.Sideways * 6;
-            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.D, Pressed = true });
+            world.Player = edge - seaward * 3.5f - Terrain.Sideways * 6;
+            // The view's review walk moves the player as a held key would, whether or not the window has the keyboard.
+            view.ReviewMovement = Terrain.Sideways;
         } else if (scene.EndsWith("cart", StringComparison.Ordinal)) world.Buy(post, "steel_axe", 1);
         else {
             int crew = (int)Launch.Number("--ferry-crew", 5);
@@ -421,7 +422,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (scene != "wade") world.Player = pier?.ToWorld(new Vector2(.6f, PierSite.Finger.End.Y - 3.5f)) ?? edge - seaward * 4 + seaward.Orthogonal() * 4;
         world.Tick(0);
         var landing = pier != null ? FerryLanding.At(pier) : FerryLanding.OffShore(edge, PierSite.RotationAt(edge));
-        AimAt(scene == "wade" ? world.Player + Terrain.Sideways * 3 : landing.Gate.Lerp(landing.Dock, atPier ? .25f : .45f));
+        if (scene != "wade") AimAt(landing.Gate.Lerp(landing.Dock, atPier ? .25f : .45f));
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         view.CameraPitch = Launch.Number("--camera-pitch", view.CameraPitch ?? 30);
         view.Zoom = Launch.Number("--zoom", scene == "wade" ? 2.2f : 1.15f);
