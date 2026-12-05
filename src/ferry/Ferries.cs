@@ -34,7 +34,10 @@ public sealed class Ferries(World world) {
     private static Approach Out(FerryState ferry) => ferry.Id == Shore ? ShoreOut : PierOut;
     /// <summary>Seconds the ramp takes to come down after landing, and to go up before casting off.</summary>
     public const float RampSeconds = 1;
-    /// <summary>Seconds between one traveller and the next starting on or off: one by one into the water, or filing across a Pier.</summary>
+    /// <summary>
+    /// Seconds between one traveller and the next starting on or off: one by one into the water, or, across a Pier,
+    /// between one pair of workers side by side and the next.
+    /// </summary>
     private const float ShoreGap = 1.3f, PierGap = .45f;
     /// <summary>Seconds a ferry bringing someone back from Town stays out of view.</summary>
     public const float TownSeconds = 5;
@@ -210,8 +213,11 @@ public sealed class Ferries(World world) {
                 case FerryLeg.Landed:
                     ferry.Timer += dt;
                     float gap = ferry.Id == Shore ? ShoreGap : PierGap;
-                    while (ferry.Timer >= ferry.NextMove && Release(ferry, ref load, night))
+                    while (ferry.Timer >= ferry.NextMove && Release(ferry, ref load, night)) {
+                        // At a Pier a second worker starts beside the first.
+                        for (int beside = 1; beside < (ferry.Id == Shore ? 1 : FerryPlan.Abreast); beside++) Release(ferry, ref load, night);
                         ferry.NextMove = Math.Max(ferry.NextMove, ferry.Timer - dt) + gap;
+                    }
                     if (load.Off == 0 && load.Leaving == 0 && load.Boarding == 0 && coming == 0 && ferry.Timer >= ferry.NextMove + Linger) {
                         ferry.Leg = FerryLeg.Outbound; ferry.Timer = 0;
                     }
@@ -367,7 +373,8 @@ public sealed class Ferries(World world) {
             if (!Serves(ferry)) continue;
             var landing = LandingOf(ferry);
             float walk = place.DistanceTo(landing.Gate) / speed;
-            float cost = toTown ? Math.Max(walk, ReadyIn(ferry)) : LandsIn(ferry) + Aboard(ferry) * (ferry.Id == Shore ? ShoreGap : PierGap) + walk;
+            float queue = ferry.Id == Shore ? Aboard(ferry) * ShoreGap : Aboard(ferry) / FerryPlan.Abreast * PierGap;
+            float cost = toTown ? Math.Max(walk, ReadyIn(ferry)) : LandsIn(ferry) + queue + walk;
             if (cost < least) { least = cost; best = ferry; }
         }
         return best!;

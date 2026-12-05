@@ -29,6 +29,7 @@ internal sealed class FerryModel {
     private static Material Rubber => Mat("26282a", .95f);
     private static Material Glass => Mat("23323a", .25f);
     private static Material Dark => Mat("1b1c1d", .95f);
+    private static PlaneMesh? opening;
     private static readonly string[] PlankTints = ["b99569", "ae8a61", "a37f5a", "b28a5f", "be9a70"];
 
     internal FerryModel() {
@@ -37,6 +38,8 @@ internal sealed class FerryModel {
         Deck(hull);
         Cabin(hull);
         Motor(hull);
+        // The water is kept off the deck between the sides, as it is out of a rowing boat.
+        WaterMask.Add(hull, opening ??= new PlaneMesh { Size = new Vector2(Beam, Length) }, Vector3.Up * Bulwark);
         ramp = Pivot(hull, new Vector3(0, 0, FerryPlan.HalfLength));
         Ramp(ramp);
         BuildShaders(Root);

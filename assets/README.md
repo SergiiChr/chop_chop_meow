@@ -50,6 +50,7 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/world/display/WorldModels.cs` — world objects, wolf carcass and trade cart.
 - `src/ferry/display/FerryModel.cs` — the ferry to Town: a welded steel workboat with a plank deck, a plywood cabin under
   a corrugated roof, an outboard motor, tyres for fenders and a ramp at the bow that drops onto the landing.
+  The shared water mask spans its sides so no wave shows on the deck.
   It keeps to a building's triangle ceiling.
 - `src/saltpeter/display/SaltpeterShape.cs` — pale saltpeter crusts set into a cave wall as a climbing vein, fitted to the wall each deposit sits in, and one piece for piles, loose heaps and the icon.
 - `src/items/display/ItemShape.cs` — the explosive charge, a tin can bound with two turns of nettle rope with a fuse out of its powder, and black powder as a dark mound whose surface is drawn as coarse grains.
@@ -174,7 +175,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   an open-front shed with a bench, tools and a slip into the sea. The raised deck clears high tide. The roof stays in place as the builder works inside the open-front shed.
 - `src/boats/display/BoatShape.cs` and `src/boats/display/BoatModel.cs` — a wide-transomed wooden boat with curved
   strakes, fitted ribs and two benches. The dry dock and the water share the same hull. Oars stow in the empty boat
-  and pivot in the oarlocks under the rower's hands. The hull tilts and rises with the tide and waves. A water mask follows the inner edge of the gunwales so the floor stays dry.
+  and pivot in the oarlocks under the rower's hands. The hull tilts and rises with the tide and waves. A water mask (`src/world/environments/water/display/WaterMask.cs`, shared with the ferry) follows the inner edge of the gunwales so the floor stays dry.
 
 
 - `src/buildings/sleep/cabins/display/CabinShape.cs` and `src/buildings/sleep/cabins/display/CabinModel.cs` — the cabin's shared sloped wall shell with door and window openings, its continuous corrugated roof, and a simple interior. The interior has contrasting wall lining, a wooden floor and a sleeping platform, visible through the open doorway.

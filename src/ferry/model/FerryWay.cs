@@ -28,17 +28,25 @@ internal static class FerryWay {
 
     /// <summary>The place on the ferry's plan of a worker's spot or seat, or of a cart's place in its lane.</summary>
     internal static Vector2 Place(bool cart, int spot) =>
-        cart ? FerryPlan.CartSpots[Math.Clamp(spot, 0, FerryPlan.CartSpots.Length - 1)] : InCabin(spot) ? FerryPlan.Inside : FerryPlan.DeckSpots[spot];
+        cart ? FerryPlan.CartSpots[Math.Clamp(spot, 0, FerryPlan.CartSpots.Length - 1)]
+        : InCabin(spot) ? FerryPlan.Inside(FerryPlan.Row(spot)) : FerryPlan.DeckSpots[spot];
 
-    /// <summary>Fills <paramref name="way"/> with the points from the gate to the place aboard, and returns how many there are.</summary>
+    /// <summary>How far from the ferry's middle someone crosses the ramp: a cart in its lane, a walker in theirs.</summary>
+    internal static float Lane(bool atPier, bool cart, int spot) => cart ? FerryPlan.CartLane : FerryPlan.Lane(atPier, spot);
+
+    /// <summary>
+    /// Fills <paramref name="way"/> with the points from the gate to the place aboard, and returns how many there are.
+    /// At a Pier walkers keep to their row all the way, so two cross the ramp side by side.
+    /// </summary>
     internal static int Fill(Span<Vector2> way, FerryLanding landing, bool cart, int spot) {
         Vector2 dock = landing.Dock, bow = landing.Bow;
-        var tip = FerryPlan.ToWorld(dock, bow, FerryPlan.RampTip(cart));
+        float lane = Lane(landing.AtPier, cart, spot);
+        var tip = FerryPlan.ToWorld(dock, bow, FerryPlan.RampTip(lane));
         int count = 0;
-        way[count++] = landing.Gate;
+        way[count++] = landing.AtPier ? landing.Gate + bow.Orthogonal() * lane : landing.Gate;
         if (!landing.AtPier) way[count++] = tip - landing.Seaward * FerryLanding.Hop;
         way[count++] = tip;
-        way[count++] = FerryPlan.ToWorld(dock, bow, FerryPlan.RampTop(cart));
+        way[count++] = FerryPlan.ToWorld(dock, bow, FerryPlan.RampTop(lane));
         if (!cart && InCabin(spot)) way[count++] = FerryPlan.ToWorld(dock, bow, FerryPlan.Door);
         way[count++] = FerryPlan.ToWorld(dock, bow, Place(cart, spot));
         return count;

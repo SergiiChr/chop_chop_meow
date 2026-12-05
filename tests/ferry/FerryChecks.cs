@@ -14,7 +14,7 @@ using static WorldSteps;
 public static class FerryChecks {
     public static void Run(GameData data) {
         Test(CheckTheFerryStopsShortOfTheShoreAndWorkersWadeInOneByOne, data);
-        Test(CheckAPierLandsTheFerryAtItsEndAndTheCrewFilesOffSooner, data);
+        Test(CheckAPierLandsTheFerryAtItsEndAndTheCrewFilesOffTwoAbreast, data);
         Test(CheckATradeCartRidesTheFerryToTownAndHomeWithTheCoins, data);
         Test(CheckATradeTakesLongerFromAPostFurtherFromTheSea, data);
         Test(CheckEachPierHasItsOwnFerryAndCartsTakeTheNearer, data);
@@ -42,7 +42,7 @@ public static class FerryChecks {
         Require(ferry.Leg == FerryLeg.Away, "the ferry should sail off out of view once everyone is ashore");
     }
 
-    private static void CheckAPierLandsTheFerryAtItsEndAndTheCrewFilesOffSooner(GameData data) {
+    private static void CheckAPierLandsTheFerryAtItsEndAndTheCrewFilesOffTwoAbreast(GameData data) {
         float Ashore(bool withPier, out float widestGap) {
             var (world, post) = PostByTheSea(data);
             var pier = withPier ? PlaceFinishedPier(world) : null;
@@ -55,7 +55,10 @@ public static class FerryChecks {
                 Require(ferry.Id == pier.Id, "a finished Pier should have the ferry land at it");
                 Require(PierSite.Height(pier, at + bow * (FerryPlan.Reach - .1f)) != null, "the ferry's ramp should rest on the end of the Pier's finger");
             }
-            widestGap = ComeAshore(world, crew).Max();
+            var gaps = ComeAshore(world, crew);
+            widestGap = gaps.Max();
+            // Four workers at a Pier are two pairs: the second of each pair starts with the first.
+            if (pier != null) Require(gaps.Count(gap => gap < .1f) == 2, $"a crew should cross a Pier's ramp two abreast, not {string.Join(", ", gaps.Select(g => g.ToString("0.00")))} s apart");
             return world.Time - hired;
         }
         float shore = Ashore(false, out float oneByOne), pier = Ashore(true, out float filing);

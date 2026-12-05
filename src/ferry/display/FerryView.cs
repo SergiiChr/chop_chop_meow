@@ -69,7 +69,7 @@ internal sealed class FerryView {
             case FerryStretch.Ramp: return entry.Model.OnRamp(plan);
             case FerryStretch.Hop:
                 float share = Math.Clamp((plan.X - FerryPlan.Reach) / FerryLanding.Hop, 0, 1);
-                var tip = entry.Model.OnRamp(FerryPlan.RampTip(cart));
+                var tip = entry.Model.OnRamp(FerryPlan.RampTip(plan.Y));
                 var water = WorldView.StandsAt(t.Pos);
                 float height = Mathf.Lerp(tip.Y, water.Y, share);
                 if (cart) return water with { Y = height };

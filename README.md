@@ -1486,7 +1486,7 @@ fresh prices, and every trade cart.
   It lowers its ramp, and workers hop off into the water one by one and wade ashore. A cart rolls down the ramp and
   through the water.
 - **A finished Pier** has a ferry of its own, which lands at the end of the Pier's finger. It comes in faster, and a
-  crew files off across the ramp without getting wet.
+  crew files off across the ramp two abreast without getting wet. A crew boards there the same way.
 - **More Piers** mean more ferries, which run at the same time. Everyone takes the ferry that gets them there soonest,
   counting the walk to it and the wait for it.
 

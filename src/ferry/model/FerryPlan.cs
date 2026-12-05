@@ -13,16 +13,26 @@ internal static class FerryPlan {
     internal const float CabinFront = -2.3f, CabinHalfWidth = 1.25f, CabinHeight = 1.9f;
     /// <summary>How far from the middle people walk along the deck, carts roll along it and passengers stand at the rail.</summary>
     internal const float WalkLane = .15f, CartLane = -.75f, StandRow = 1.02f;
-    internal static readonly Vector2 Door = new(CabinFront, WalkLane), Inside = new(CabinFront - .8f, WalkLane);
+    /// <summary>The two rows a crew files in at a Pier, side by side, measured from the middle like the lanes.</summary>
+    internal const float NearRow = .45f, FarRow = -.12f;
+    /// <summary>How many workers cross a Pier's ramp side by side.</summary>
+    internal const int Abreast = 2;
+    internal static readonly Vector2 Door = new(CabinFront, WalkLane);
+    /// <summary>Where those in the cabin wait behind its door: the second of a pair a step behind the first.</summary>
+    internal static Vector2 Inside(int row) => new(CabinFront - .8f - .45f * row, WalkLane);
+    /// <summary>The row a worker keeps to on the way on or off at a Pier, by their place aboard, so two neighbours walk side by side.</summary>
+    internal static int Row(int spot) => spot % Abreast;
+    /// <summary>How far from the middle a walker crosses the ramp: one lane off the open shore, their row at a Pier.</summary>
+    internal static float Lane(bool atPier, int spot) => !atPier ? WalkLane : Row(spot) == 0 ? NearRow : FarRow;
     /// <summary>Where the first workers aboard stand on deck, from the bow back; the rest sit in the cabin.</summary>
     internal static readonly Vector2[] DeckSpots = [
         new(3.3f, StandRow), new(2.3f, StandRow), new(1.3f, StandRow), new(.3f, StandRow), new(-.7f, StandRow), new(-1.7f, StandRow)
     ];
     /// <summary>Where carts stand, from the bow back.</summary>
     internal static readonly Vector2[] CartSpots = [new(2.6f, CartLane), new(.3f, CartLane)];
-    /// <summary>The top of the ramp at the bow and its tip on the landing, in a walker's lane or a cart's.</summary>
-    internal static Vector2 RampTop(bool cart) => new(HalfLength, cart ? CartLane : WalkLane);
-    internal static Vector2 RampTip(bool cart) => new(HalfLength + RampLength, cart ? CartLane : WalkLane);
+    /// <summary>The top of the ramp at the bow and its tip on the landing, this far from the middle.</summary>
+    internal static Vector2 RampTop(float lane) => new(HalfLength, lane);
+    internal static Vector2 RampTip(float lane) => new(HalfLength + RampLength, lane);
     /// <summary>Metres from its middle the hull and its lowered ramp reach.</summary>
     internal const float Reach = HalfLength + RampLength;
 

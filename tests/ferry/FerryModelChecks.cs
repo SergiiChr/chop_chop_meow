@@ -32,12 +32,12 @@ public static class FerryModelChecks {
                 Require(new Vector2(stand.X, stand.Z).DistanceTo(expected) < .05f, $"a passenger at {spot} should be drawn over their place on the plan, not {stand}");
                 Require(stand.Y is > .3f and < .6f, $"the deck should ride about {FerryPlan.Freeboard} m over the water, not {stand.Y:0.00}");
             }
-            var tip = ferry.OnRamp(FerryPlan.RampTip(false));
-            var reach = FerryPlan.ToWorld(at, bow, FerryPlan.RampTip(false));
+            var tip = ferry.OnRamp(FerryPlan.RampTip(FerryPlan.WalkLane));
+            var reach = FerryPlan.ToWorld(at, bow, FerryPlan.RampTip(FerryPlan.WalkLane));
             Require(Mathf.Abs(tip.Y - PierSite.DeckHeight) < .03f, $"the lowered ramp's tip should rest on the Pier's deck, not at {tip.Y:0.00} m");
             Require(new Vector2(tip.X, tip.Z).DistanceTo(reach) < .08f, "the lowered ramp should reach as far past the bow as the plan says");
             ferry.Float(at, bow, .02f, true, 0, PierSite.DeckHeight);
-            Require(ferry.OnRamp(FerryPlan.RampTip(false)).Y > 1.5f, "a sailing ferry should carry its ramp raised");
+            Require(ferry.OnRamp(FerryPlan.RampTip(FerryPlan.WalkLane)).Y > 1.5f, "a sailing ferry should carry its ramp raised");
         } finally {
             ferry.Root.Free();
         }

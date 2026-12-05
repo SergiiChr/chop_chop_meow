@@ -2080,7 +2080,7 @@ A ferry's round (`FerryLeg`):
 | --- | --- |
 | Away | Out of view. It waits for a call, or for `Ferries.TownSeconds` when it brings someone back from Town. |
 | Inbound | It enters its lane as far out as no player sees it appear and slows toward the landing, creeping in over the shallows of the open shore. |
-| Landed | The ramp comes down. Those due off start one at a time, `ShoreGap` or `PierGap` seconds apart, then those at the gate board. It casts off once nobody is left to wait for. |
+| Landed | The ramp comes down. Those due off start `ShoreGap` seconds apart off the open shore, one at a time. At a Pier they start `PierGap` seconds apart in pairs, side by side in two rows (`FerryPlan.Abreast`). Then those at the gate board the same way. It casts off once nobody is left to wait for. |
 | Outbound | The ramp goes up and it sails out of view. Those staying in Town get off there, and a cart or a runner stays aboard for the way back. |
 
 A traveller (`ITraveller`: a `Worker` or a `TradeOrder`) is at a stage of a trip (`Passage`).
@@ -2097,7 +2097,8 @@ A hull gliding from the slip stops only for a ferry lying at the Pier's end.
 
 Ferries are saved in `SaveState.Ferries` and travel in update entries of their own (`EntryKey.Ferry`).
 `FerryView` draws each on the sea at the tide's level with its ramp resting on its landing, and places riders on the
-deck and ramp as drawn. A worker hops between the ramp's tip and the water (`ActorAction.Hop`) and splashes as they land.
+deck and ramp as drawn. `WaterMask` keeps the water from being drawn over the deck, as it keeps it out of a rowing boat:
+an unseen sheet over the hull's opening marks what lies under it (`water_mask.gdshader`), and the water's shader skips it. A worker hops between the ramp's tip and the water (`ActorAction.Hop`) and splashes as they land.
 
 ### Wading
 
