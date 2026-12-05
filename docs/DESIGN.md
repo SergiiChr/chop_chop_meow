@@ -2066,7 +2066,8 @@ stays where it was dug while workers carry earlier batches. A lone worker altern
 Each combined hour of shovelling produces 64 stone. Carriers take up to 12 stone at a time to a chest, pile or placed
 crate that accepts it, even after reassignment. They use storage on their side of the rubble until the passage opens.
 Another tunnel worker can retrieve rubble left in a recovery box when its carrier leaves.
-The supply stage waits until the crew has cleared the full length and delivered its last load.
+The supply stage waits until the crew has cleared the full length, finished its last shovel stroke and delivered
+its last load.
 
 Workers on Haul bring stone bricks and sand to the site, and a player can deliver them directly.
 Water can be poured from vessels or delivered through the site's installed plumbing.
