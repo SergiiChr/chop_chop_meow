@@ -147,6 +147,7 @@ public sealed class Mines(World world) {
         if (mine.Progress < StageSeconds) return;
         bool dug = mine.MineStage == MineStage.Marked;
         mine.MineStage++; mine.Progress = 0; mine.Rounds++;
+        if (!dug) world.DropJob(mine, JobKind.Build);
         world.Say(dug ? $"The {Name(mine)} entrance is dug. Deliver {materials}." : $"The {Name(mine)} is open. Up to {world.Data.Mine.Workers} workers with pickaxes can mine it.");
     }
 

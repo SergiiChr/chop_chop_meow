@@ -79,8 +79,11 @@ public partial class Game {
         await Until(() => HasLabel(panel, "Stage 2 · Shore it up") && ShowsChild(panel, "supply_wood"), "the open mine page moving on to the supplies", 3);
         mine.MineStage = MineStage.Supplied;
         await Until(() => HasLabel(panel, "Stage 3 · Fit the frame and rails"), "the open mine page moving on to the fitting", 3);
+        Require(ShowsChild(panel, "job_build"), "the mine should offer Build while the frame and rails need fitting");
         mine.MineStage = MineStage.Open;
         await Until(() => ShowsChild(panel, "output_stone") && !HasLabel(panel, "Stage 3"), "the open mine page showing the mine's outputs once it opens", 3);
+        Require(!ShowsChild(panel, "job_build") && ShowsChild(panel, "job_haul") && ShowsChild(panel, "job_mine"),
+            "an open mine should offer Haul and Mine without Build");
         var miner = AddWorker(Hosted, Mines.Door(mine));
         miner.Tool = "steel_pick";
         Hosted.Assign(miner, mine);
