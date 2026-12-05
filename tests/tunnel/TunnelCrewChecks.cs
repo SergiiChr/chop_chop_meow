@@ -10,6 +10,8 @@ internal static class TunnelCrewChecks {
         Test(CheckTwoWorkersShovelAndHaulAtTheSameTime, data);
         Test(CheckShovellersFinishTheirStrokeBeforeTakingANewLoad, data);
         Test(CheckTheFinalPartialHourLetsTheLastShovellerRecover, data);
+        Test(CheckTheLastShovellerRecoversWhileTheLastLoadIsInTransit, data);
+        Test(CheckTheLastShovellerCanLeaveTheJobDuringRecovery, data);
         Test(CheckACarrierGoesBackToShovellingBetweenBatches, data);
         Test(CheckFiveWorkersShovelAtSeparateSpotsAndConserveStone, data);
         Test(CheckShovellersAdvanceWithoutRestartingAStroke, data);
@@ -76,22 +78,48 @@ internal static class TunnelCrewChecks {
     }
 
     private static void CheckTheFinalPartialHourLetsTheLastShovellerRecover(GameData data) {
-        var (world, site, crew) = TunnelCrewSteps.NearHourlyBatch(data, 1);
-        var worker = crew[0];
-        site.Progress = world.Tunnel.StageSeconds - .1f;
-        worker.Pos = world.Tunnel.WorkSpot(site.TunnelStage, world.Tunnel.ClearingProgress, 0);
-        world.Tick(.25f, sleeping: true);
-        Require(site.Progress == world.Tunnel.StageSeconds && site.TunnelRubble == 0 && worker.TunnelWorkClock == .25f,
-            "the final fraction of an hour can end partway through a stroke without producing another stone batch");
-        // A previous hourly batch still has one worker-sized load at the face.
-        site.TunnelRubble = 12;
-        site.TunnelRubbleAt = (int)(site.Progress / data.HourSeconds) * data.HourSeconds / world.Tunnel.StageSeconds;
+        var (world, site, worker) = TunnelCrewSteps.FinalStroke(data);
         world.Tick(.75f, sleeping: true);
-        Require(worker.WorkState == WorkerWorkState.TunnelShoveling && worker.TunnelWorkClock == 1 && !worker.TunnelPickup,
-            "the last shoveller must finish the underway stroke before collecting an older batch");
-        for (int step = 0; step < 12 && worker.Bag.Count == 0; step++) world.Tick(.75f, sleeping: true);
-        Require(worker.Bag["stone"] == 12 && site.TunnelRubble == 0 && site.Progress == world.Tunnel.StageSeconds,
-            "long ticks spanning recovery must still pick up exactly the remaining stone without any extra work");
+        Require(site.TunnelStage == TunnelStage.ClearRubble && worker.WorkState == WorkerWorkState.TunnelShoveling
+            && worker.TunnelWorkClock == 1 && site.Progress == world.Tunnel.StageSeconds && site.TunnelRubble == 0,
+            "with all stone stored, the last shoveller must still finish their underway stroke without producing stone");
+        world.Tick(.75f, sleeping: true);
+        world.Tick(.05f, sleeping: true);
+        Require(site.TunnelStage == TunnelStage.SupplyMaterials && site.TunnelRubble == 0 && worker.Bag.Count == 0,
+            "once the final stroke has recovered, the supply stage must open without waiting for another load");
+    }
+
+    private static void CheckTheLastShovellerCanLeaveTheJobDuringRecovery(GameData data) {
+        foreach (bool reassign in new[] { true, false }) {
+            var (world, site, worker) = TunnelCrewSteps.FinalStroke(data);
+            if (reassign) world.SetDuty(worker, site, JobKind.TunnelWork, false);
+            else worker.WageDebt = 1;
+            world.Tick(.05f, sleeping: true);
+            Require(site.TunnelStage == TunnelStage.SupplyMaterials,
+                "an unfinished stroke from a reassigned or striking worker must not hold up the completed stage");
+        }
+    }
+
+    private static void CheckTheLastShovellerRecoversWhileTheLastLoadIsInTransit(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        var carrier = TunnelWorkerSteps.CollectRubble(world, site);
+        var chest = TakeEverything(world, world.Add(ThingKind.Chest, TunnelTerrain.At(-12)));
+        Work(world, 240, () => site.TunnelRubble == 0 && carrier.TunnelStone);
+        Require(site.TunnelRubble == 0 && carrier.Bag["stone"] > 0 && chest.Inventory["stone"] + carrier.Bag["stone"] == 64,
+            "the first worker must have the final load from an hourly batch on its way to storage");
+        world.SetDuty(carrier, site, JobKind.TunnelWork, false);
+        site.Progress = world.Tunnel.StageSeconds - .1f;
+        var shoveller = SetupSteps.AddWorker(world, world.Tunnel.WorkSpot(site.TunnelStage, world.Tunnel.ClearingProgress, 0));
+        shoveller.Tool = "steel_shovel";
+        world.SetDuty(shoveller, site, JobKind.TunnelWork, true);
+        world.Tick(.25f, sleeping: true);
+        world.Tick(.75f, sleeping: true);
+        Require(carrier.TunnelStone && site.TunnelStage == TunnelStage.ClearRubble
+            && shoveller.WorkState == WorkerWorkState.TunnelShoveling && shoveller.TunnelWorkClock == 1,
+            "while the carrier delivers the last load, the last shoveller must recover their stroke at the face");
+        Work(world, 40, () => site.TunnelStage == TunnelStage.SupplyMaterials);
+        Require(site.TunnelStage == TunnelStage.SupplyMaterials && chest.Inventory["stone"] == 64,
+            "the stage should open after the stroke and delivery finish, with the whole batch accounted for");
     }
 
     private static void CheckFiveWorkersShovelAtSeparateSpotsAndConserveStone(GameData data) {

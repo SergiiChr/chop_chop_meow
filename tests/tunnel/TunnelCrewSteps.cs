@@ -37,4 +37,16 @@ internal static class TunnelCrewSteps {
         Require(produced == accountedFor,
             $"{produced} stone from whole worker-hours must equal stone in piles, bags and storage, got {accountedFor}");
     }
+
+    /// <summary>Finishes the last partial worker-hour with all earlier stone delivered and the shovel still moving.</summary>
+    internal static (World World, Thing Site, Worker Worker) FinalStroke(GameData data) {
+        var (world, site, crew) = NearHourlyBatch(data, 1);
+        var worker = crew[0];
+        site.Progress = world.Tunnel.StageSeconds - .1f;
+        worker.Pos = world.Tunnel.WorkSpot(site.TunnelStage, world.Tunnel.ClearingProgress, 0);
+        world.Tick(.25f, sleeping: true);
+        Require(site.Progress == world.Tunnel.StageSeconds && site.TunnelRubble == 0 && worker.TunnelWorkClock == .25f,
+            "the final fraction of an hour must end partway through a stroke without producing another stone batch");
+        return (world, site, worker);
+    }
 }
