@@ -129,6 +129,7 @@ internal sealed class WalkSearch(World world) {
         int i = 0;
         foreach (var kind in World.WalkBlockers)
             foreach (var thing in world.ThingsOf(kind)) {
+                if (thing.CaveFloor.HasValue) continue;
                 if (i >= layout.Count || layout[i++] != (thing.Id, thing.Pos)) return true;
             }
         return i != layout.Count;
@@ -141,6 +142,7 @@ internal sealed class WalkSearch(World world) {
         foreach (var kind in World.WalkBlockers) {
             float radius = World.Footprint(kind);
             foreach (var thing in world.ThingsOf(kind)) {
+                if (thing.CaveFloor.HasValue) continue;
                 var center = thing.Pos;
                 if (rememberLayout) layout.Add((thing.Id, center));
                 var min = Cell(center - Vector2.One * radius);

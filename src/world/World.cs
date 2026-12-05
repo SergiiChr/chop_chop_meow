@@ -847,7 +847,7 @@ public sealed partial class World {
         if (!GroundOpen(p)) return false;
         foreach (var kind in Blockers)
             foreach (var t in S.Things.Of(kind))
-                if (t != except && Blocks(t, p) && !WalkingSurfaces.BelongsTo(t, p)) return false;
+                if (t.CaveFloor == null && t != except && Blocks(t, p) && !WalkingSurfaces.BelongsTo(t, p)) return false;
         return true;
     }
     internal bool GroundOpen(Vector2 p) => !Tunnel.RubbleBlocks(p)
@@ -2414,7 +2414,7 @@ public sealed partial class World {
             foreach (var t in S.Things.Of(kind)) {
                 if (t.Id == exclude || t.CaveFloor != null) continue;
                 string? stocked = Item.IsObject(item) ? t.Inventory.FirstOfKind(item, free: true, withdrawal: true) : item;
-                if (stocked == null || t.Inventory[stocked] <= 0 || !t.Inventory.AllowsWithdrawal(stocked) || station && Pending(t, stocked)) continue;
+                if (stocked == null || t.Inventory.Free(stocked) <= 0 || !t.Inventory.AllowsWithdrawal(stocked) || station && Pending(t, stocked)) continue;
                 float distance = t.Pos.DistanceSquaredTo(origin);
                 if (best == null || distance < bestDistance) { best = t; bestItem = stocked; bestDistance = distance; }
             }

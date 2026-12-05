@@ -10,8 +10,7 @@ public partial class TunnelPanel(PageTools tools, Thing site) : ThingPage(tools,
         RedrawOnChange(() => thing.TunnelStage);
         AddLabel(stage switch {
             TunnelStage.UtilityTunnel => "1 / 5 · Dig a utility tunnel.",
-            TunnelStage.RigExplosives => "2 / 5 · Lodge charges in marked spots along the tunnel and light the fuse.",
-            TunnelStage.Blasting => "2 / 5 · Detonate the charges.",
+            TunnelStage.RigExplosives or TunnelStage.Blasting => "2 / 5 · Lodge charges in marked spots along the tunnel and light the fuse.",
             TunnelStage.ClearRubble => "3 / 5 · Clear the rubble.",
             TunnelStage.SupplyMaterials => "4 / 5 · Supply the lining materials.",
             TunnelStage.BuildLining => "5 / 5 · Build the tunnel lining.",

@@ -4,14 +4,21 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>Draws the worker's shovel load, the toss to the pile, and the stone they lift and carry.</summary>
-internal sealed class TunnelCrewView(ActorRig rig) {
+internal sealed class TunnelCrewView {
     internal const float Scoop = .24f, Release = .69f, Pick = .53f;
     private const float AirTime = .40f;
     private readonly LocalClock clock = new(.22f);
-    private MeshInstance3D? stone;
+    private readonly ActorRig rig;
+    private readonly MeshInstance3D stone;
     private WorkerWorkState last;
     private float previous, shownPhase, airSeconds;
     private Toss? toss;
+
+    internal TunnelCrewView(ActorRig rig) {
+        this.rig = rig;
+        stone = ModelKit.Add(rig.Root, NatureShape.Pebble(4), NatureShape.PlainRock, Vector3.Zero);
+        stone.Hide();
+    }
 
     internal void ShowWork(World world, Worker worker, Thing site, ActorState state, float dt, Sounds? sounds) {
         bool stepping = worker.WorkState == WorkerWorkState.TunnelStepping;
@@ -88,13 +95,9 @@ internal sealed class TunnelCrewView(ActorRig rig) {
         Hide();
     }
 
-    private void Hide() { if (stone is { Visible: true }) stone.Hide(); }
+    private void Hide() { if (stone.Visible) stone.Hide(); }
 
     private void Stone(Vector3 at, float size, Vector3 turn) {
-        if (stone == null) {
-            stone = ModelKit.Add(rig.Root, NatureShape.Pebble(4), NatureShape.PlainRock, at);
-            CaveMouthLight.Receive(stone);
-        }
         stone.Transform = new Transform3D(Basis.FromEuler(turn).Scaled(Vector3.One * size), at - Vector3.Up * (.05f * size));
         if (!stone.Visible) stone.Show();
     }

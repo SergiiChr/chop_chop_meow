@@ -190,11 +190,17 @@ internal static class TunnelWorkerChecks {
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, TunnelTerrain.At(-5, 1)));
         chest.Inventory.Add("stone_brick", 24);
         chest.Inventory.Add(Beach.Sand, 24);
-        var worker = AddWorker(world, chest.Pos);
+        var held = TakeEverything(world, world.Add(ThingKind.Chest, TunnelTerrain.At(-3, -1)));
+        held.Inventory.Add("stone_brick", 12);
+        world.Hold(held.Inventory, 0, 12);
+        var worker = AddWorker(world, site.Pos);
         world.SetDuty(worker, site, JobKind.Haul, true);
         Work(world, 40, () => site.Inventory["stone_brick"] == 24 && site.Inventory[Beach.Sand] == 24);
         Require(chest.Inventory.Count == 0 && site.Inventory["stone_brick"] == 24 && site.Inventory[Beach.Sand] == 24,
             $"the hauler must fetch and carry both lining materials: {worker.Status}");
+        Require(held.Inventory.Free("stone_brick") == 0 && held.Inventory["stone_brick"] == 12,
+            "haulers should pass over a fully held stack and collect the free bricks in the other chest");
+        world.Release();
         world.Player = site.Pos;
         string bottle = GiveVessel(world, Water.Empty, Water.Liquid, 3);
         Require(world.Transfer(world.Backpack, site.Inventory, bottle, 1) == 1 && site.Inventory[Water.Liquid] == 3 && world.Carried(Water.Liquid) == 0,

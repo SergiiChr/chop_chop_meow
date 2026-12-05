@@ -7,6 +7,7 @@ internal static class TunnelGeometryChecks {
         Test(CheckTheUnfinishedTunnelKeepsTheWalkerClearOfItsRockFace, data);
         Test(CheckTheUtilityTunnelCanBeWalkedBothWays, data);
         Test(CheckTheWidenedTunnelKeepsTheCaveMouth, data);
+        Test(CheckCaveFurnitureLeavesTheBadlandsTunnelOpen, data);
         Test(CheckTheBadlandsBluffCoversTheWidenedRoof);
         Test(CheckTheThresholdCoversTheExcavationUnderBothDoorways);
     }
@@ -54,6 +55,33 @@ internal static class TunnelGeometryChecks {
         Require(world.Caves.Underground, "walking toward the original cave from its Badlands approach still goes into that cave");
         for (int i = 0; i < 22 && world.Caves.Underground; i++) world.MovePlayer(-BadlandsTerrain.Inward * .1f);
         Require(!world.Caves.Underground && world.CanStand(world.Player), "the original cave should still lead out onto walkable Badlands");
+    }
+
+    private static void CheckCaveFurnitureLeavesTheBadlandsTunnelOpen(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        site.TunnelStage = TunnelStage.Complete;
+        var at = ValleyCaves.Ground(ValleyCaves.FarSide);
+        var guest = world.Arrive("Caver", WorldSteps.GuestId);
+        world.As(guest, () => {
+            SetupSteps.PutInCave(world, ValleyCaves.FarSide + Vector3.Forward * 1.5f);
+            SetupSteps.Give(world, data.Buildings[ThingKind.Chest].Cost);
+            var chest = world.Construction.Build(ThingKind.Chest, at);
+            Require(chest is { CaveFloor: not null }, $"the chest must fit in the cave below the tunnel: {world.Construction.PlacementBlock(ThingKind.Chest, at)}");
+            for (int i = 0; i < 30; i++) world.MovePlayer(Vector2.Down * .05f);
+            float gap = world.Player.DistanceTo(at);
+            Require(world.Caves.Underground && gap >= World.Footprint(ThingKind.Chest) && gap < .8f,
+                $"the underground walker should stop at the chest, {gap} m from its centre");
+        });
+        Cross(world, at - TunnelTerrain.Inward * 1.5f, at + TunnelTerrain.Inward * 1.5f);
+
+        // A surface chest forces a route search with its destination directly above the cave chest.
+        world.Add(ThingKind.Chest, at + Vector2.Up);
+        var worker = SetupSteps.AddWorker(world, at + Vector2.Up * 2.4f);
+        float detour = 0;
+        for (int i = 0; i < 240 && !world.Walk(worker, at, 1 / 60f, reach: .08f, exact: true); i++)
+            detour = Mathf.Max(detour, Mathf.Abs(worker.Pos.X - at.X));
+        Require(detour >= World.Footprint(ThingKind.Chest) && worker.Pos.DistanceTo(at) < .08f,
+            $"the worker should go round the surface chest and reach the empty tunnel floor above the cave chest, reached {worker.Pos}");
     }
 
     private static void CheckTheThresholdCoversTheExcavationUnderBothDoorways() {

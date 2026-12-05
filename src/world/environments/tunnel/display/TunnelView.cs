@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Godot;
 
 namespace ChopChopMeow;
@@ -20,8 +19,9 @@ internal sealed partial class TunnelView(TunnelProject project) : Node3D {
     ]);
     private readonly MeshInstance3D[] narrow = new MeshInstance3D[Sections], wide = new MeshInstance3D[Sections],
         lined = new MeshInstance3D[Sections], narrowFloor = new MeshInstance3D[Sections], wideFloor = new MeshInstance3D[Sections];
-    private readonly List<MeshInstance3D> loosePiles = new();
-    private readonly Mesh?[,] rockfallSlopes = new Mesh?[2, TunnelProject.RubbleLayers + 1];
+    private static readonly Lazy<Mesh[,]> RockfallSlopes = new(BuildRockfallSlopes);
+    private readonly MeshInstance3D[] loosePiles = new MeshInstance3D[project.PileLimit + 2];
+    private int shownPiles;
     private MeshInstance3D rubbleFace = null!, farRubbleFace = null!;
     private readonly MeshInstance3D[] valley = new MeshInstance3D[3], badlands = new MeshInstance3D[3];
     private MeshInstance3D face = null!, valleyApron = null!, badlandsApron = null!;
@@ -48,7 +48,7 @@ internal sealed partial class TunnelView(TunnelProject project) : Node3D {
         }
         rubbleFace = Rubble(SlopeMesh(false, TunnelProject.RubbleLayers));
         farRubbleFace = Rubble(SlopeMesh(true, TunnelProject.RubbleLayers));
-        for (int i = 0; i < 4; i++) loosePiles.Add(Rubble(PileMeshes.Value[i % 2][0]));
+        for (int i = 0; i < loosePiles.Length; i++) loosePiles[i] = Rubble(PileMeshes.Value[i % 2][0]);
         AddChild(fuse);
         AddChild(portals);
         for (int i = 0; i < valley.Length; i++) {
@@ -217,8 +217,16 @@ internal sealed partial class TunnelView(TunnelProject project) : Node3D {
         if (face.Visible) face.Position = WorldView.To3(TunnelTerrain.At(open));
     }
 
-    private Mesh SlopeMesh(bool far, int layers) =>
-        rockfallSlopes[far ? 1 : 0, layers] ??= TunnelRubbleShape.Collapse(far ? 67 : 71, layers, advancing: !far);
+    private static Mesh[,] BuildRockfallSlopes() {
+        var slopes = new Mesh[2, TunnelProject.RubbleLayers];
+        for (int layers = 1; layers <= TunnelProject.RubbleLayers; layers++) {
+            slopes[0, layers - 1] = TunnelRubbleShape.Collapse(71, layers, advancing: true);
+            slopes[1, layers - 1] = TunnelRubbleShape.Collapse(67, layers);
+        }
+        return slopes;
+    }
+
+    private static Mesh SlopeMesh(bool far, int layers) => RockfallSlopes.Value[far ? 1 : 0, layers - 1];
 
     private void ShowSlope(MeshInstance3D slope, bool visible, bool far, float toe, int layers, float depthScale) {
         slope.Visible = visible;
@@ -250,15 +258,13 @@ internal sealed partial class TunnelView(TunnelProject project) : Node3D {
                 if (stones > 0) ShowPile(stones, side, project.GrowingPile(side));
             }
         }
-        for (int i = shown; i < loosePiles.Count; i++) {
-            if (loosePiles[i].Visible) loosePiles[i].Visible = false;
-        }
+        for (int i = shown; i < shownPiles; i++) loosePiles[i].Visible = false;
+        shownPiles = shown;
 
         void ShowPile(int stones, int pile, Vector2 at) {
             float along = TunnelTerrain.Along(at);
             if (along < VisibleFloor.X || along > VisibleFloor.Y) return;
             var mesh = PileMeshes.Value[(pile - 1) % 2][Math.Min(PileLevels - 1, (stones - 1) / 4)];
-            if (shown == loosePiles.Count) loosePiles.Add(Rubble(mesh));
             var node = loosePiles[shown++];
             if (node.Mesh != mesh) node.Mesh = mesh;
             var position = WorldView.To3(at);

@@ -93,7 +93,7 @@ internal sealed class TunnelJobs(World world) {
         bool finished = site.Progress >= project.StageSeconds;
         if (crew == 1 || !shovel || finished || w.TunnelPickup) {
             if (site.TunnelRubble > 0 && CollectFromPile(w, site, index, dt)) return true;
-            if (RecoverStone(w, dt)) { ResetPose(w); return true; }
+            if (RecoverStone(w, site, dt)) return true;
         }
         if (finished) {
             ResetPose(w);
@@ -126,19 +126,40 @@ internal sealed class TunnelJobs(World world) {
             }
             w.TunnelRepositioning = false;
         }
-        w.Status = "Shovelling at the tunnel face";
-        w.WorkState = WorkerWorkState.TunnelShoveling;
         int pile = index % 2 + 1;
         if (starting) w.TunnelWorkClock = index % 3 * ShovelStrokeSeconds / 3;
         w.TunnelPile = pile;
         w.TunnelPickup = false;
         w.TunnelWorkClock = (w.TunnelWorkClock + dt) % ShovelStrokeSeconds;
+        Shovel(w, site, dt);
+        return true;
+    }
+
+    private void Shovel(Worker w, Thing site, float dt) {
+        w.Status = "Shovelling at the tunnel face";
+        w.WorkState = WorkerWorkState.TunnelShoveling;
         int hour = (int)(site.Progress / world.Data.HourSeconds);
-        if (project.Work(site, dt)) {
-            while (++hour <= (int)(site.Progress / world.Data.HourSeconds)) project.AddRubble(site, hour);
+        if (world.Tunnel.Work(site, dt)) {
+            while (++hour <= (int)(site.Progress / world.Data.HourSeconds)) world.Tunnel.AddRubble(site, hour);
             world.Got("stone");
         }
-        return true;
+    }
+
+    /// <summary>Finishes the planted stroke and leaves the rest of the tick for walking to collect the stone.</summary>
+    private bool FinishShovelStroke(Worker w, Thing site, ref float dt) {
+        if (w.TunnelPickup || w.TunnelPile == 0 || w.Tool != "steel_shovel" || w.TunnelRepositioning
+            || w.TunnelWorkClock <= 0) return false;
+        var face = world.Tunnel.WorkSpot(TunnelStage.ClearRubble, world.Tunnel.ClearingProgress, 0);
+        // A worker who left for a break may still have a stroke saved, but can only shovel at the face.
+        if (!TunnelTerrain.OnBed(w.Pos, TunnelTerrain.WideHalfWidth)
+            || Math.Abs((w.Pos - face).Dot(TunnelTerrain.Inward)) > ShovelReachLimit) return false;
+        float left = ShovelStrokeSeconds - w.TunnelWorkClock;
+        float worked = Math.Min(dt, left);
+        w.TunnelWorkClock = worked == left ? 0 : (w.TunnelWorkClock + worked) % ShovelStrokeSeconds;
+        Shovel(w, site, worked);
+        dt -= worked;
+        if (dt > 0) w.WorkState = WorkerWorkState.Idle;
+        return dt <= 0;
     }
 
     /// <summary>Gives shovel-equipped workers first choice of face work while the rest have stone to carry.</summary>
@@ -179,6 +200,7 @@ internal sealed class TunnelJobs(World world) {
             }
             if (load == 0) return false;
         }
+        if (FinishShovelStroke(w, site, ref dt)) return true;
         w.TunnelRepositioning = false;
         float stagger = -PickupStagger * Math.Abs(w.Id % 3);
         if (!w.TunnelPickup || w.TunnelPile != pile) w.TunnelWorkClock = stagger;
@@ -261,9 +283,11 @@ internal sealed class TunnelJobs(World world) {
     }
 
     /// <summary>A worker dismissed while hauling leaves their rubble for another tunnel worker to pick up.</summary>
-    private bool RecoverStone(Worker w, float dt) {
+    private bool RecoverStone(Worker w, Thing site, float dt) {
         foreach (var box in world.ThingsOf(ThingKind.Grave)) {
             if (!box.TunnelStone || box.Inventory.Free("stone") == 0) continue;
+            if (FinishShovelStroke(w, site, ref dt)) return true;
+            ResetPose(w);
             w.Status = "Picking up a dropped tunnel rubble load";
             if (world.Walk(w, box.Pos, dt) && box.Inventory.TransferTo(w.Bag, "stone", Worker.BagStack, true) > 0) {
                 if (box.Inventory["stone"] == 0) box.TunnelStone = false;

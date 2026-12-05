@@ -2059,7 +2059,9 @@ mouth are ten metres apart and each leads back to its own passage.
 The charges go off 90 milliseconds apart. Each blast blocks a stretch of the widened passage. Shovelling reopens the floor from the valley end.
 At the Badlands mouth the last two rubble slopes meet. Workers uncover daylight above the bank before the floor opens.
 The site offers one **Clear** assignment. Shovelers work side by side and throw stone onto small piles behind their
-positions. They keep both hands on the shovel as they step up between strokes. Carriers prefer a full load, reserve it and approach their piles from different sides. Equipped workers shovel whenever there is no load for them. Each new batch
+positions. They finish their current stroke before leaving the face to carry stone.
+They keep both hands on the shovel as they step up between strokes. Carriers prefer a full load, reserve it and
+approach their piles from different sides. Equipped workers shovel whenever there is no load for them. Each new batch
 stays where it was dug while workers carry earlier batches. A lone worker alternates between shovelling and carrying.
 Each combined hour of shovelling produces 64 stone. Carriers take up to 12 stone at a time to a chest, pile or placed
 crate that accepts it, even after reassignment. They use storage on their side of the rubble until the passage opens.
