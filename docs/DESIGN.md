@@ -2057,14 +2057,14 @@ The site offers one **Clear** assignment. Shovelers work side by side and throw 
 positions. They keep both hands on the shovel as they step up between strokes. Carriers prefer a full load, reserve it and approach their piles from different sides. Equipped workers shovel whenever there is no load for them. Each new batch
 stays where it was dug while workers carry earlier batches. A lone worker alternates between shovelling and carrying.
 Each combined hour of shovelling produces 64 stone. Carriers take up to 12 stone at a time to a chest, pile or placed
-crate that accepts it, even after reassignment.
+crate that accepts it, even after reassignment. They use storage on their side of the rubble until the passage opens.
 Another tunnel worker can retrieve rubble left in a recovery box when its carrier leaves.
 The supply stage waits until the crew has cleared the full length and delivered its last load.
 
 Workers on Haul bring stone bricks and sand to the site, and a player can deliver them directly.
 Water can be poured from vessels or delivered through the site's installed plumbing.
-The site consumes the full order when it switches to lining and then stops accepting deliveries. The masons spread across
-two rows at the work face so all five have room to swing their hammers.
+The site consumes the full order once any held supply stacks are released, then stops accepting deliveries.
+The masons spread across two rows at the work face so all five have room to swing their hammers.
 
 ### Mines
 

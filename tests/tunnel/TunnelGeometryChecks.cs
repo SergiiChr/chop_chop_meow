@@ -40,11 +40,12 @@ internal static class TunnelGeometryChecks {
     private static void CheckTheWidenedTunnelKeepsTheCaveMouth(GameData data) {
         var (world, site) = TunnelWorkerSteps.Marked(data);
         site.TunnelStage = TunnelStage.Complete;
-        Require(world.CanStand(TunnelTerrain.At(18, 1.55f)), "the cleared tunnel gives walkers more space");
-        var valley = TunnelTerrain.At(-4);
-        var badlands = TunnelTerrain.At(TunnelTerrain.Length + 3);
-        Cross(world, valley, badlands);
-        Cross(world, badlands, valley);
+        foreach (float side in new[] { -1.55f, 1.55f }) {
+            var valley = TunnelTerrain.At(-3, side);
+            var badlands = TunnelTerrain.At(TunnelTerrain.Length + 3, side);
+            Cross(world, valley, badlands);
+            Cross(world, badlands, valley);
+        }
 
         Require(TunnelTerrain.BadlandsEnd.DistanceTo(BadlandsTerrain.Mouth) >= 8,
             "each passage should have its own separate opening");
@@ -99,8 +100,12 @@ internal static class TunnelGeometryChecks {
 
     private static void Cross(World world, Vector2 from, Vector2 to) {
         world.Player = from;
-        for (int i = 0; i < 640 && world.Player.DistanceTo(to) > .12f; i++)
-            world.MovePlayer((to - world.Player).LimitLength(.12f));
+        var direction = from.DirectionTo(to);
+        for (int i = 0; i < 640 && world.Player.DistanceTo(to) > .12f; i++) {
+            world.MovePlayer(direction * .12f);
+            Require(Mathf.Abs((world.Player - from).Cross(direction)) < .05f,
+                $"a walker crossing from {from} to {to} should stay in their lane at {world.Player}");
+        }
         Require(!world.Caves.Underground && world.Player.DistanceTo(to) <= .14f,
             $"the tunnel should carry a walker from {from} to {to} without entering the cave, reached {world.Player}");
     }

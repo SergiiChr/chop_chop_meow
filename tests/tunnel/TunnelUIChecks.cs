@@ -12,6 +12,7 @@ public partial class Game {
         await TestClean(CheckTheTunnelShowsItsAssignedCrewAndTools);
         await TestClean(CheckDaylightShowsBeyondTheLastTunnelRubble);
         await TestClean(CheckTheWorkerLightsTheTunnelUntilLeaving);
+        await TestClean(CheckTheRecoveryBoxRestsOnTheBadlandsTunnelFloor);
     }
 
     private async Task CheckTheGoalGpsGuidesThePlayerToTheUnmarkedTunnel() {
@@ -73,6 +74,32 @@ public partial class Game {
         await Frames();
         // The goal notification is independent of GPS and must not cover a later check.
         goalPopup.SkipKnownGoals();
+    }
+
+    private async Task CheckTheRecoveryBoxRestsOnTheBadlandsTunnelFloor() {
+        var home = Hosted.Player;
+        Warp(Hosted, BadlandsTerrain.Point(0, 2));
+        Hosted.Look();
+        Warp(Hosted, TunnelProject.Marker);
+        var site = Hosted.Construction.Build(ThingKind.Tunnel, TunnelProject.Marker)
+            ?? throw new System.InvalidOperationException("The tunnel site could not be marked.");
+        site.TunnelStage = TunnelStage.Complete;
+        site.TunnelBlasts = Hosted.Tunnel.SpotCount;
+        var at = TunnelTerrain.At(TunnelTerrain.Length - .65f);
+        Require(BadlandsTerrain.Contains(at) && BadlandsTerrain.Height(at) > 1, "the bluff must cover the doorway here");
+        Warp(Hosted, at - TunnelTerrain.Inward * 1.8f);
+        var box = Hosted.RecoveryBox(at);
+        box.Inventory.Add("stone", 1);
+        await CloseWithEsc();
+        await Until(() => world.Player.DistanceTo(Hosted.Player) < .1f && view.PropOf(box.Id) is { Shown: true } prop
+            && prop.Root.GlobalPosition.DistanceTo(WorldView.To3(at, TunnelTerrain.Floor)) < .02f,
+            "the recovery box on the tunnel floor beneath the Badlands bluff");
+        await Click(view.Screen(at, TunnelTerrain.Floor + .35f));
+        await Until(() => panel.Visible && panel.Selection.Thing == box.Id, "opening the box where it rests");
+        await CloseWithEsc();
+        RemoveThings(Hosted, thing => thing == site || thing == box);
+        Warp(Hosted, home);
+        await Frames();
     }
 
     private async Task CheckTheTunnelShowsItsAssignedCrewAndTools() {

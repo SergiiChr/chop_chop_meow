@@ -5,7 +5,7 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>Shows the rock as it opens, the rubble that fills the blasted passage, and masonry laid in from the valley end.</summary>
-internal sealed partial class TunnelView : Node3D {
+internal sealed partial class TunnelView(TunnelProject project) : Node3D {
     private static readonly StringName Span = "span", BuildHeight = "build_height", Interior = "interior", InteriorLight = "interior_light",
         Cutaway = "cutaway", Viewer = "viewer", CameraBack = "camera_back", Cuttable = "cuttable", Covered = "covered", Sockets = "sockets";
     private static readonly StringName RawRock = "raw_rock", WorkFace = "work_face", Rockfall = "rockfall";
@@ -28,7 +28,7 @@ internal sealed partial class TunnelView : Node3D {
     private readonly Node3D portals = new();
     private readonly PickSurface[,] entranceRock = new PickSurface[2, 3];
     private PickSurface faceRock;
-    private TunnelFuseView? fuse;
+    private readonly TunnelFuseView fuse = new(project) { Visible = false };
     private float lastOpen = -1, lastWide = -1, lastCleared = -1, lastLined = -1;
     internal Vector2 VisibleFloor { get; private set; }
     private bool lastActive, lastFarSide;
@@ -49,6 +49,7 @@ internal sealed partial class TunnelView : Node3D {
         rubbleFace = Rubble(SlopeMesh(false, TunnelProject.RubbleLayers));
         farRubbleFace = Rubble(SlopeMesh(true, TunnelProject.RubbleLayers));
         for (int i = 0; i < 4; i++) loosePiles.Add(Rubble(PileMeshes.Value[i % 2][0]));
+        AddChild(fuse);
         AddChild(portals);
         for (int i = 0; i < valley.Length; i++) {
             valley[i] = Add(TunnelShape.Portal(0, true, i != 0, i == 2), raw: i < 2, parent: portals);
@@ -119,7 +120,8 @@ internal sealed partial class TunnelView : Node3D {
         }
     }
 
-    internal static void Warm(Node3D stage) {
+    internal void Warm(Node3D stage) {
+        fuse.Warm(stage);
         var node = new MeshInstance3D { Mesh = new BoxMesh { Size = Vector3.One * .2f }, MaterialOverride = Stone.Value };
         node.MaterialOverride.GetRid();
         stage.AddChild(node);
@@ -173,10 +175,9 @@ internal sealed partial class TunnelView : Node3D {
             blocked && !farSide ? clear : open + TunnelTerrain.BadlandsApron);
         var ends = world.ThingsOf(ThingKind.TunnelFuse);
         if (project.Stage == TunnelStage.Blasting || project.Stage == TunnelStage.RigExplosives && ends.Count > 0) {
-            if (fuse == null) { fuse = new TunnelFuseView(project); AddChild(fuse); }
             if (!fuse.Visible) fuse.Visible = true;
             fuse.ShowBurn(world, ends.Count > 0 ? ends[0] : null, covered, VisibleFloor);
-        } else if (fuse is { Visible: true }) fuse.Visible = false;
+        } else if (fuse.Visible) fuse.Visible = false;
 
         ShowLoosePiles(project);
         if (lastActive && open == lastOpen && wideLength == lastWide && clear == lastCleared && line == lastLined

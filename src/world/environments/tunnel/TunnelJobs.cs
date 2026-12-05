@@ -238,7 +238,7 @@ internal sealed class TunnelJobs(World world) {
         if (!w.TunnelStone) return false;
         if (w.Bag["stone"] > 0) {
             var dest = world.Find(w.Destination);
-            if (dest == null || dest.CaveFloor != null || Array.IndexOf(World.Stores, dest.Kind) < 0 || world.Intake(dest, "stone", false, null) == null) {
+            if (dest == null || Array.IndexOf(World.Stores, dest.Kind) < 0 || !TakesRubble(w, dest)) {
                 dest = world.Time >= w.LookAgain ? Storage(w) : null;
                 if (dest == null) {
                     if (world.Time >= w.LookAgain) w.LookAgain = world.Time + .25f;
@@ -284,12 +284,15 @@ internal sealed class TunnelJobs(World world) {
         float distance = 0;
         foreach (var kind in World.Stores)
             foreach (var store in world.ThingsOf(kind)) {
-                if (store.CaveFloor != null || world.Intake(store, "stone", false, null) == null) continue;
+                if (!TakesRubble(w, store)) continue;
                 float next = w.Pos.DistanceSquaredTo(store.Pos);
                 if (best == null || next < distance) { best = store; distance = next; }
             }
         return best;
     }
+
+    private bool TakesRubble(Worker worker, Thing store) => store.CaveFloor == null
+        && world.Intake(store, "stone", false, null) != null && !world.Tunnel.RubbleSeparates(worker.Pos, store.Pos);
 
     public void FinishClearing() {
         var project = world.Tunnel;

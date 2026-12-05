@@ -12,10 +12,12 @@ internal static class TunnelWorkerChecks {
         Test(CheckAPlayerDigsAtTheAdvancingFaceWithAPickaxe, data);
         Test(CheckAUtilityWorkerFetchesAPickaxeAndWalksToTheFace, data);
         Test(CheckWorkersCarryRubbleFromTheFaceToStorage, data);
+        Test(CheckALoneWorkerDeliversToStorageOnTheClearedSide, data);
         Test(CheckAStackTakesFiveFullTripsAndOnePartialTrip, data);
         Test(CheckAnotherWorkerRecoversTheFinalLoadAfterDismissal, data);
         Test(CheckAWorkerHaulsLiningMaterialsAndThePlayerPoursWater, data);
         Test(CheckTheTunnelTakesPipedWaterAndClosesWhenSupplied, data);
+        Test(CheckReleasingTheLastSupplyStackStartsLining, data);
         Test(CheckLiningWorkersNeedASteelHammer, data);
         Test(CheckAWorkerWalksFromTheValleyToFinishLining, data);
         Test(CheckAllFiveMasonsCanWorkWithoutCrowding, data);
@@ -142,6 +144,24 @@ internal static class TunnelWorkerChecks {
         }
     }
 
+    private static void CheckALoneWorkerDeliversToStorageOnTheClearedSide(GameData data) {
+        var (world, site, crew) = TunnelCrewSteps.NearHourlyBatch(data, 1);
+        site.Progress = 22 * data.HourSeconds - .25f;
+        var worker = crew[0];
+        worker.Pos = world.Tunnel.WorkSpot(site.TunnelStage, world.Tunnel.ClearingProgress, 0);
+        var valley = TakeEverything(world, world.Add(ThingKind.Chest, TunnelTerrain.At(-7)));
+        var badlands = TakeEverything(world, world.Add(ThingKind.Chest, BadlandsTerrain.Point(0, 2)));
+        Require(worker.Pos.DistanceTo(badlands.Pos) < worker.Pos.DistanceTo(valley.Pos),
+            "the nearer chest must be across the remaining rubble");
+        Work(world, 90, () => valley.Inventory["stone"] > 0);
+        Require(valley.Inventory["stone"] == 12 && badlands.Inventory["stone"] == 0,
+            $"a lone carrier must deliver on the cleared side so they can resume digging: {worker.Status}");
+        site.Progress = world.Tunnel.StageSeconds;
+        Work(world, 90, () => badlands.Inventory["stone"] > 0);
+        Require(badlands.Inventory["stone"] == 12,
+            $"when the bank opens, the next load can use the nearer Badlands chest: {worker.Status}");
+    }
+
     private static void CheckAnotherWorkerRecoversTheFinalLoadAfterDismissal(GameData data) {
         var (world, site) = TunnelWorkerSteps.Marked(data);
         var carrier = TunnelWorkerSteps.CollectRubble(world, site);
@@ -195,6 +215,29 @@ internal static class TunnelWorkerChecks {
         SafeTick(world, 2);
         Require(site.Inventory[Water.Liquid] == retained && barrel.Inventory[Water.Liquid] == left,
             "the finished delivery must close the tunnel's inlet");
+    }
+
+    private static void CheckReleasingTheLastSupplyStackStartsLining(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        site.TunnelStage = TunnelStage.SupplyMaterials;
+        site.TunnelBlasts = world.Tunnel.SpotCount;
+        site.Inventory.Add("stone_brick", 400);
+        site.Inventory.Add(Beach.Sand, 100);
+        site.Inventory.Add(Water.Liquid, 299);
+        world.Hold(site.Inventory, site.Inventory.Layout.FindIndex(slot => slot.Item == "stone_brick"), 1);
+        string bottle = GiveWater(world, 1);
+        Require(world.Tunnel.Supply(site, bottle, 1) == 1 && world.Held != null
+            && site.TunnelStage == TunnelStage.SupplyMaterials && site.Inventory[Water.Liquid] == 300,
+            "holding a delivered brick must allow the last liter to arrive and preserve the held brick");
+        string saved = world.Serialize();
+        world.Release();
+        world.Tick(.1f);
+        Require(site.TunnelStage == TunnelStage.BuildLining && site.Inventory.Count == 0,
+            "letting go of the delivered brick must start lining and spend the full order");
+        world.Deserialize(saved);
+        world.Tick(.1f);
+        Require(world.Tunnel.Site is { TunnelStage: TunnelStage.BuildLining, Inventory.Count: 0 },
+            "loading the completed delivery must also release the held brick and begin lining");
     }
 
     private static void CheckLiningWorkersNeedASteelHammer(GameData data) {

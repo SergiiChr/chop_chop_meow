@@ -87,9 +87,11 @@ public sealed partial class TunnelProject(World world) {
         fuse.Fuse = Explosives.FuseSeconds;
     }
 
-    /// <summary>The entrance fuse burns down once, then each occupied spot goes off in order from the valley.</summary>
+    /// <summary>Advances the fuse and blasts. A full lining order waits for any held stack to be released.</summary>
     internal void Tick(float dt) {
-        if (Site is not { TunnelStage: TunnelStage.Blasting } site) return;
+        var site = Site;
+        if (site?.TunnelStage == TunnelStage.SupplyMaterials) CheckSupplies(site);
+        if (site?.TunnelStage != TunnelStage.Blasting) return;
         var fuses = world.ThingsOf(ThingKind.TunnelFuse);
         if (fuses.Count > 0) {
             var fuse = fuses[0];

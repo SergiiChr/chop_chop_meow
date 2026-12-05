@@ -7,6 +7,13 @@ namespace ChopChopMeow;
 internal sealed partial class TunnelFuseView : Node3D {
     private static readonly StringName BurnedTo = "burned_to", SightSpan = "sight_span";
     private static readonly ShaderMaterial Cord = new() { Shader = GD.Load<Shader>("res://assets/environment/tunnel/fuse.gdshader") };
+    private static readonly StandardMaterial3D Glow = new() {
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        AlbedoColor = new Color("fff2a1"),
+        EmissionEnabled = true,
+        Emission = new Color("ff9a32"),
+        EmissionEnergyMultiplier = 5
+    };
     private readonly MeshInstance3D rope;
     private readonly Node3D ember;
     private readonly float tail, first, last, tailSide, wallSide;
@@ -24,15 +31,14 @@ internal sealed partial class TunnelFuseView : Node3D {
         rope.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         ember = new Node3D { Name = "TunnelFuseEmber", Visible = false };
         AddChild(ember);
-        var glow = new StandardMaterial3D {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            AlbedoColor = new Color("fff2a1"),
-            EmissionEnabled = true,
-            Emission = new Color("ff9a32"),
-            EmissionEnergyMultiplier = 5
-        };
-        ModelKit.Sphere(ember, .064f, Vector3.Zero, glow, new Vector3(1, 1.25f, 1), 8);
+        ModelKit.Sphere(ember, .064f, Vector3.Zero, Glow, new Vector3(1, 1.25f, 1), 8);
         ember.AddChild(new OmniLight3D { LightColor = new Color("ffa351"), LightEnergy = 1.4f, OmniRange = 1.7f });
+    }
+
+    // Draw the cord and spark on the loading stage to prepare their first visible frame.
+    internal void Warm(Node3D stage) {
+        ModelKit.Add(stage, rope.Mesh, Cord, Vector3.Zero, scale: Vector3.One * .01f).CastShadow = rope.CastShadow;
+        ModelKit.Sphere(stage, .064f, Vector3.Zero, Glow, segments: 8);
     }
 
     internal void ShowBurn(World world, Thing? fuse, bool inside, Vector2 visibleFloor) {

@@ -4,9 +4,7 @@ using ChopChopMeow;
 using Godot;
 using static CaveSteps;
 using static Checks;
-using static PlumbingSteps;
 using static SetupSteps;
-using static SteelPipeSteps;
 using static WorldSteps;
 
 internal static class TunnelPlaythroughChecks {
@@ -79,12 +77,7 @@ internal static class TunnelPlaythroughChecks {
         foreach (var worker in crew) world.SetDuty(worker, tunnel, JobKind.TunnelWork, false);
         var bricks = Material(world, "stone_brick", TunnelTerrain.At(-6, 2.6f));
         var sand = Material(world, Beach.Sand, TunnelTerrain.At(-9, 2.6f));
-        var socket = Terrain.TileAt(tunnel.Pos);
-        var pumpAt = socket + Vector2I.Left;
-        var pump = world.Add(ThingKind.Pump, pumpAt);
-        LayPipe(world, pumpAt);
-        LayPipe(world, socket);
-        InstallPlumbing(world, tunnel);
+        var pump = TunnelWorkerSteps.ConnectLakePump(world, tunnel);
         foreach (var worker in crew.Take(4)) world.SetDuty(worker, tunnel, JobKind.Haul, true);
         world.Assign(crew[4], pump);
         WaitingFor("haulers and the pump to deliver the lining supplies");

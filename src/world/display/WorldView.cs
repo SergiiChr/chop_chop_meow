@@ -246,9 +246,12 @@ public partial class WorldView : Node3D {
     /// Where a thing's model stands: on the lake bed for one lying in the shallows, and on the ground everywhere else.
     /// A page floats on the water instead, a firebug flies above it and a pump's intake is built into it.
     /// </summary>
-    private static Vector3 RestsAt(Thing t) => t.CaveFloor is float floor ? To3(t.Pos, floor)
-        : t.IsPage || t.Roams || t.Kind is ThingKind.Pump or ThingKind.Pier or ThingKind.Boat or ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse
-            ? To3(t.Pos) : StandsAt(t.Pos);
+    private Vector3 RestsAt(Thing t) {
+        if (t.CaveFloor is float floor) return To3(t.Pos, floor);
+        if (t.IsPage || t.Roams || t.Kind is ThingKind.Pump or ThingKind.Pier or ThingKind.Boat or ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse)
+            return To3(t.Pos);
+        return World.Tunnel.Stands(t.Pos) ? To3(t.Pos, TunnelTerrain.Floor) : StandsAt(t.Pos);
+    }
 
     // Some actions put down the whole rig themselves, including falling and pouring water.
     private void PlaceSpecialPose(ActorRig rig, ActorState state) {
@@ -341,10 +344,10 @@ public partial class WorldView : Node3D {
         BuildGround(valleyGround, warmStage);
         badlands = new BadlandsView { Visible = false }; scene.AddChild(badlands);
         badlandsWildlife = new BadlandsWildlifeView(badlands);
-        tunnelView = new TunnelView { Visible = false }; scene.AddChild(tunnelView);
+        tunnelView = new TunnelView(World.Tunnel) { Visible = false }; scene.AddChild(tunnelView);
         CaveMouthLight.Receive(tunnelView);
         tunnelLight = new TunnelLightView(); AddChild(tunnelLight);
-        TunnelView.Warm(warmStage);
+        tunnelView.Warm(warmStage);
         TunnelCrewView.Warm(warmStage);
         dens = new DenView(scene, people, terrainView);
         BadlandsView.Warm(warmStage);

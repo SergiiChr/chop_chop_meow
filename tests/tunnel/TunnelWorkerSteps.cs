@@ -29,6 +29,22 @@ internal static class TunnelWorkerSteps {
         return barrel;
     }
 
+    /// <summary>Places the pump in the lake's northern shallows and lays a connected pipe to the valley tunnel.</summary>
+    internal static Thing ConnectLakePump(World world, Thing site) {
+        var bank = Terrain.WaterPoint(Terrain.Lake + Vector2.Up * 25);
+        var intake = Terrain.TileAt(bank + Vector2.Down * 1.1f);
+        world.Player = (Vector2)intake + Vector2.Up * 3;
+        Give(world, world.Data.Buildings[ThingKind.Pump].Cost);
+        var pump = world.Construction.Build(ThingKind.Pump, intake);
+        Require(pump != null, "the lake intake must allow a pump with its handle on dry ground");
+        var socket = Terrain.TileAt(site.Pos);
+        for (int x = intake.X; x > socket.X; x--) LayPipe(world, new Vector2I(x, intake.Y));
+        LayPipe(world, new Vector2I(socket.X, intake.Y), shape: PipeShape.Cross);
+        for (int y = intake.Y - 1; y >= socket.Y; y--) LayPipe(world, new Vector2I(socket.X, y), Mathf.Pi / 2);
+        InstallPlumbing(world, site);
+        return pump;
+    }
+
     /// <summary>Starts a quarter-second before a rubble load so the check can focus on where the worker carries it.</summary>
     internal static Worker CollectRubble(World world, Thing site) {
         site.TunnelStage = TunnelStage.ClearRubble;

@@ -44,7 +44,9 @@ public sealed partial class TunnelProject {
         float length = OpenLength;
         float end = length < TunnelTerrain.Length ? length - faceClearance : length + TunnelTerrain.BadlandsApron;
         if (along < -TunnelTerrain.ValleyApron || along > end) return 0;
-        return along < ClearedLength && ClearingProgress > 0
+        float cleared = ClearedLength;
+        // Once the last rubble is clear, the widened floor extends through the Badlands doorway and its apron.
+        return cleared >= TunnelTerrain.Length || cleared > 0 && along < cleared
             ? TunnelTerrain.WideHalfWidth : TunnelTerrain.NarrowHalfWidth;
     }
 
@@ -64,6 +66,16 @@ public sealed partial class TunnelProject {
 
     internal bool Stands(Vector2 at) => !RubbleBlocks(at)
         && TunnelTerrain.OnBed(at, HalfWidthAt(at, TunnelTerrain.WallClearance) - TunnelTerrain.WallClearance);
+
+    /// <summary>While the fallen rock divides the two regions, a carrier can only reach stores on their side.</summary>
+    internal bool RubbleSeparates(Vector2 from, Vector2 to) {
+        if (Stage != TunnelStage.ClearRubble || ClearingProgress >= 1) return false;
+        float middle = (ClearedLength + TunnelTerrain.Length) / 2;
+        return BadlandsSide(from) != BadlandsSide(to);
+
+        bool BadlandsSide(Vector2 at) => TunnelTerrain.OnBed(at, TunnelTerrain.WideHalfWidth)
+            ? TunnelTerrain.Along(at) > middle : BadlandsTerrain.Contains(at);
+    }
 
     /// <summary>Brings anyone still in the rubble to an open edge after the blasts or when loading a world.</summary>
     internal void ClearEmbeddedActors() {
