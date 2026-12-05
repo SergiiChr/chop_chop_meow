@@ -106,6 +106,6 @@ public static class NettleRopeChecks {
 
     private static void CheckNettlesAndFirebugGoodsAreNotTraded(GameData data) {
         foreach (string item in new[] { "nettle", "nettle_rope", "bug_net", "firebug" })
-            Require(!data.Market.Goods.ContainsKey(item), $"the village should neither buy nor sell {item}");
+            Require(!data.Market.Goods.ContainsKey(item), $"Town should neither buy nor sell {item}");
     }
 }

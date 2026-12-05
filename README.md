@@ -791,7 +791,7 @@ An item discovered while the map is open reveals its name and icon without reope
   When a tree has one result, it connects the item and result on a straight line.
   Tools that can strike wolves show **Weapon**, including Torch and Steel bucket. Torch also shows **Source of light**.
   Mortar and pestle is a recipe tool only.
-  Items the village buys say **Can be sold for profit.**
+  Items Town buys say **Can be sold for profit.**
   A station's tree shows what it makes. Empty branches are hidden. Click a card to highlight it on the main map, or
   Alt-click a discovered card to open its tree. The upper-left **Recipe map** button returns to the view you left.
 
@@ -888,7 +888,7 @@ Its other recipes cook on their own:
 
 Pour jam into a bottle, steel bucket or barrel. The same bottle shows pink gauge bars for jam and blue bars for water. Each can of jam takes 1 L and 1 tin can.
 The canning station (2 steel bars, 8 planks) seals jam or meat stew over one wood, coal or charcoal.
-The village buys canned jam at a base price of 80 coins per can, but does not buy loose or bottled jam.
+Town buys canned jam at a base price of 80 coins per can, but does not buy loose or bottled jam.
 Raw meat sells as it is, in crates.
 
 A berry restores 5% hunger and crushed berries restore 55%. A liter of bottled jam or a can of jam fills hunger to 100%.
@@ -1310,7 +1310,7 @@ While the wheat grows, the panel shows how much growing time is left and says wh
   When a growing plot runs dry, the hauler takes a steel bucket from a tool station, fills it at the lake or a full
   barrel, and walks around the plot, pouring at four spots.
 
-Wheat seeds and fertilizer can also be bought from the village.
+Wheat seeds and fertilizer can also be bought from Town.
 
 ## Trading post
 
@@ -1321,7 +1321,7 @@ The tabs and Filters share a slate-blue background, active controls have a gold 
 
 The market works like a station with six unlabeled input boxes and six output boxes.
 It only takes packed crates.
-The village pays for:
+Town pays for:
 
 - raw meat, burnt steak, berries, bread, meat stew, canned jam, canned meat stew;
 - steel axes, pickaxes, shovels and hammers.
@@ -1330,7 +1330,7 @@ Anything else in a crate goes as a donation: the cart takes it and pays nothing 
 The returning cart says what was donated.
 A crate whose firebugs have all died stays in the market as an empty crate, and the next cart takes it as a donation too.
 A sale pays for the goods and the crate.
-Load crates and press Sell goods. A cart takes them to Bramblewick and returns 30 seconds later with the coins.
+Load crates and press Sell goods. A cart takes them to Town and returns 30 seconds later with the coins.
 Bought goods also arrive in the output boxes.
 
 The Filters button opens the list of crates workers bring here without hiding the price sheet.
@@ -1350,7 +1350,7 @@ The slot only holds coins, and you can move coins in or out by hand.
 
 ### Price sheet
 
-The price sheet stays open to the left of the trading post and lists sell and buy prices with a Buy button for what the village sells:
+The price sheet stays open to the left of the trading post and lists sell and buy prices with a Buy button for what Town sells:
 
 | Goods | Sold by |
 | --- | --- |
@@ -1359,7 +1359,7 @@ The price sheet stays open to the left of the trading post and lists sell and bu
 | Filled bottle, empty bottle | One bottle |
 | Wheat seeds, fertilizer | Crate of 4 |
 
-The sheet only shows sale prices as last heard from the village and says how many days old they are.
+The sheet only shows sale prices as last heard from Town and says how many days old they are.
 It updates when a cart returns, or when a worker on Manage deliveries is sent to fetch fresh prices (a one-time errand down the road and back).
 That worker also carries what the cart brings back, other than coins, to storage.
 Errand runners only walk a short way down the valley before fading from view.
@@ -1367,7 +1367,7 @@ Errand runners only walk a short way down the valley before fading from view.
 ### Prices
 
 A sale pays every unit at the price before it, then lowers the price by what it sold; a day restores one day's worth.
-The village pays the full price for three crates of berries and two of each meat a day before food prices slowly slip.
+Town pays the full price for three crates of berries and two of each meat a day before food prices slowly slip.
 Every steel tool sold lowers its price sharply, and about a crate of each a day keeps them steady ([docs/ECONOMY.md](docs/ECONOMY.md)).
 
 Buying costs a fixed 1.25× the base price, so a buy-and-resell loop never profits.

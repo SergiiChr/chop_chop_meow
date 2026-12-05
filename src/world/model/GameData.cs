@@ -27,7 +27,7 @@ public sealed class ItemDef {
     /// <summary>In-game days each unit lasts from when it is caught, or 0 for one that never expires.</summary>
     public int LifeDays { get; set; }
     /// <summary>
-    /// For an id that stands for a vessel full of a liquid, such as the water bottle the village sells: the liquid.
+    /// For an id that stands for a vessel full of a liquid, such as the water bottle Town sells: the liquid.
     /// Such an id is bought, waited for on the hotbar and shown on the map, but never lies in a box: it arrives as the vessel holding the liquid.
     /// </summary>
     public string? FullOf { get; set; }
@@ -143,24 +143,24 @@ public sealed class MapRowDef {
     public string Title { get; set; } = "";
     public List<string> Roots { get; set; } = new();
 }
-/// <summary>How the village's appetite for a good it takes moves with sales.</summary>
+/// <summary>How Town's appetite for a good it takes moves with sales.</summary>
 public sealed class DemandDef {
-    /// <summary>Units the village absorbs in a day: a day restores what selling this many takes.</summary>
+    /// <summary>Units Town absorbs in a day: a day restores what selling this many takes.</summary>
     public int Daily { get; set; }
     /// <summary>Units of the daily amount that sell at the full price before it starts to fall.</summary>
     public int Steady { get; set; }
     /// <summary>Fraction of the full price each crate's worth sold past the steady amount takes off; small for staples, large for tools.</summary>
     public float Drop { get; set; }
 }
-/// <summary>A good the village trades: its full price, its demand if the village takes it, and how many units make one purchase if the village sells it.</summary>
+/// <summary>A good Town trades: its full price, its demand if Town takes it, and how many units make one purchase if Town sells it.</summary>
 public sealed class TradeDef {
     public float Price { get; set; }
     public DemandDef? Sells { get; set; }
     public int? Buys { get; set; }
 }
 /// <summary>
-/// Every good the village trades, each with its price, and the price of the crate goods travel in; nothing else has a price.
-/// <see cref="Sells"/> and <see cref="Buys"/> list the goods the village takes and sells, filled from <see cref="Goods"/> when the game starts.
+/// Every good Town trades, each with its price, and the price of the crate goods travel in; nothing else has a price.
+/// <see cref="Sells"/> and <see cref="Buys"/> list the goods Town takes and sells, filled from <see cref="Goods"/> when the game starts.
 /// </summary>
 public sealed class MarketDef {
     public Dictionary<string, TradeDef> Goods { get; set; } = new();
@@ -355,7 +355,7 @@ public sealed partial class GameData {
         }
         foreach (var (id, item) in Items)
             if (item.FullOf is string liquid && (VesselFor(liquid) == null || Market.Sells.ContainsKey(id) || Recipes.Values.Any(r => r.Makes(id) || r.Inputs.ContainsKey(id))))
-                throw new InvalidOperationException($"{id}: a full vessel the village sells needs a vessel for its liquid and is no recipe's input or output.");
+                throw new InvalidOperationException($"{id}: a full vessel Town sells needs a vessel for its liquid and is no recipe's input or output.");
         // Every diary day is in exactly one find, and the finds hold as many days as the diary, so none holds a day it lacks.
         int held = 0;
         foreach (var find in DiaryFindDef.All) {

@@ -4,7 +4,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Trading post panel: outgoing crates, the cart's road and the mailbox, or hiring; and the village's prices on a sign beside the panel.</summary>
+/// <summary>Trading post panel: outgoing crates, the cart's road and the mailbox, or hiring; and Town's prices on a sign beside the panel.</summary>
 public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(tools, subject) {
     /// <summary>How far the price sign reaches left of the panel.</summary>
     public const int SheetWidth = 420;
@@ -36,7 +36,7 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
         ship.AddChild(NewInventoryGrid(() => thing.Inventory, thing, id => moves.Stack(thing.Inventory, world.S.Backpack, id, thing), $"{StationSlots.SlotHint}\nPut a packed crate here to sell it", held => held.Stack is { Box: 0 } stack && World.CanSell(stack.Item), columns: 3));
         // Sold goods go on the cart rather than into the backpack, so the sale sounds like its largest stack being loaded.
         var sell = kit.Button("Sell goods", () => { var load = thing.Inventory.Items.Keys.Where(World.IsCrate).OrderByDescending(id => thing.Inventory[id]).FirstOrDefault(); if (world.Sell(thing) && load != null) kit.Sounds.Play(Sounds.ForItem(load)); });
-        sell.Name = "sell"; sell.TooltipText = "Send the cart to the village with these crates";
+        sell.Name = "sell"; sell.TooltipText = "Send the cart to Town with these crates";
         sell.CustomMinimumSize = new Vector2(0, 56); sell.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; sell.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         Style.SkinPill(sell, Style.Brick);
         ship.AddChild(sell);
@@ -56,7 +56,7 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
         var mail = new HBoxContainer(); mail.AddThemeConstantOverride("separation", 14); inbound.AddChild(mail);
         var mailbox = Style.Icon(Icons.Of("mailbox"), 30); mailbox.MouseFilter = Control.MouseFilterEnum.Pass; mailbox.TooltipText = "Mailbox: what the cart brought back · click to take"; mail.AddChild(mailbox);
         mail.AddChild(NewInventoryGrid(() => output, thing, id => moves.Stack(output, world.S.Backpack, id, thing), StationSlots.SlotHint, _ => false, columns: 5));
-        BagGrid(id => { if (World.CanSell(id)) moves.Stack(world.S.Backpack, thing.Inventory, id, thing); else kit.Notify("Pack goods in a crate to send them to the village."); }, $"{BagHint}\nShift or Ctrl: put a packed crate on the cart", wanted: World.CanSell);
+        BagGrid(id => { if (World.CanSell(id)) moves.Stack(world.S.Backpack, thing.Inventory, id, thing); else kit.Notify("Pack goods in a crate to send them to Town."); }, $"{BagHint}\nShift or Ctrl: put a packed crate on the cart", wanted: World.CanSell);
     }
 
     /// <summary>What the crates waiting at the post would fetch at the last known prices.</summary>
@@ -65,7 +65,7 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
         return (int)world.SaleValue(World.Contents(thing.Inventory, crates), crates.Count, world.KnownPrice);
     }
 
-    /// <summary>The road to the village with every cart from this post drawn where it is.</summary>
+    /// <summary>The road to Town with every cart from this post drawn where it is.</summary>
     private void Road() {
         var strip = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Pass }; strip.AddThemeStyleboxOverride("panel", Style.Round(Style.Line, 22).Item1); AddChild(strip);
         var pad = new MarginContainer(); pad.AddThemeConstantOverride("margin_left", 12); pad.AddThemeConstantOverride("margin_right", 12); pad.AddThemeConstantOverride("margin_top", 6); pad.AddThemeConstantOverride("margin_bottom", 6);
@@ -74,7 +74,7 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
         row.AddChild(Style.Icon(Icons.Of("signpost"), 26));
         var road = new CartRoad { Name = "cart", Cart = Icons.Of("trade_cart"), CustomMinimumSize = new Vector2(0, 30), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Pass };
         row.AddChild(road);
-        row.AddChild(Style.Glyph("line_village", 26, Style.Rim));
+        row.AddChild(Style.Glyph("line_town", 26, Style.Rim));
         var left = Style.Heading("", 15); left.CustomMinimumSize = new Vector2(40, 0); left.HorizontalAlignment = HorizontalAlignment.Right; row.AddChild(left);
         // Redrawn only when a cart moves a whole pixel's worth, and the time when the seconds left change.
         int seconds = -1;
@@ -105,19 +105,19 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
         AddLabel("Hiring and wages come out of the bank first, then your backpack. Wages are paid at dawn; unpaid workers strike.", 13, Style.Beige);
     }
 
-    /// <summary>Prices as last heard from the village, on an enamel shop sign beside the panel; buying is always at the current price.</summary>
+    /// <summary>Prices as last heard from Town, on an enamel shop sign beside the panel; buying is always at the current price.</summary>
     private void PriceSheet() {
         var board = panel.SideBoard(Style.Sign, SheetWidth - 56);
         var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 8); board.AddChild(top);
         top.AddChild(Style.Icon(Icons.Of("prices"), 26));
-        var title = Style.Text("Bramblewick prices", 19, Style.Ink, Style.Head); title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; top.AddChild(title);
+        var title = Style.Text("Town prices", 19, Style.Ink, Style.Head); title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; top.AddChild(title);
         var age = Style.Pill("", Style.Tag(Style.Mustard), Style.Line, 12); top.AddChild(age);
         live.Watch(() => world.PriceAge, days => age.Text = days == 0 ? "today" : days == 1 ? "yesterday" : $"{days} days old");
         var fetch = kit.Button("→", () => world.FetchPrices(thing)); fetch.Name = "fetch"; fetch.Icon = Icons.Of("hardhat_illustration"); fetch.ExpandIcon = true; fetch.CustomMinimumSize = new Vector2(64, 32);
         fetch.AddThemeConstantOverride("icon_max_width", 18); Style.SkinPill(fetch, Style.Enamel);
         top.AddChild(fetch);
         live.Watch(() => world.FetchBlock(thing), blocked => {
-            fetch.Disabled = blocked != null; fetch.TooltipText = blocked ?? "The worker managing deliveries walks to Bramblewick and back with fresh prices.";
+            fetch.Disabled = blocked != null; fetch.TooltipText = blocked ?? "The worker managing deliveries walks to Town and back with fresh prices.";
         });
         board.AddChild(new ColorRect { Color = Style.Enamel, CustomMinimumSize = new Vector2(0, 3) });
         var header = new HBoxContainer(); header.AddThemeConstantOverride("separation", 6); board.AddChild(header);
@@ -154,13 +154,13 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
                 live.Watch(() => (int)MathF.Round(world.KnownPrice(id) * 10), tenths => {
                     float known = world.KnownPrice(id), full = world.Data.Market.Goods[id].Price;
                     sellPrice.Text = $"{tenths / 10}.{tenths % 10}";
-                    // Below its full price the village has had its fill; the arrow shows which way the price stands.
+                    // Below its full price Town has had its fill; the arrow shows which way the price stands.
                     trend.Text = known < full * .99f ? "↘" : known > full * 1.01f ? "↗" : "";
                     trend.AddThemeColorOverride("font_color", known < full ? Style.Brick : Style.Rise);
                 });
             }
             var buySlot = new CenterContainer { CustomMinimumSize = new Vector2(PriceColumn, 36) }; row.AddChild(buySlot);
-            // Goods the village does not take show no sell price, and goods it does not sell no buy button.
+            // Goods Town does not take show no sell price, and goods it does not sell no buy button.
             if (!buys) continue;
             var buy = kit.Button($"{world.LotPrice(id)}", () => world.Buy(thing, id, ItemMoves.All ? 5 : 1)); buy.Name = $"buy_{id}"; buy.Icon = coins; buy.ExpandIcon = true; buy.IconAlignment = HorizontalAlignment.Right; buy.CustomMinimumSize = new Vector2(80, 30);
             buy.AddThemeConstantOverride("icon_max_width", 16); Style.SkinPill(buy, Style.Brick);

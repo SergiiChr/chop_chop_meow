@@ -44,7 +44,7 @@ public abstract partial class WorkerPage(PageTools tools) : PagePanel(tools) {
 public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
     protected override void Build() {
         RedrawOnChange(() => world.Workers.Count);
-        var count = Style.Pill("", Style.BlueTag, Style.Rim, 13); count.MouseFilter = Control.MouseFilterEnum.Pass; count.TooltipText = "Villagers hired, of the most who will come";
+        var count = Style.Pill("", Style.BlueTag, Style.Rim, 13); count.MouseFilter = Control.MouseFilterEnum.Pass; count.TooltipText = "Townsfolk hired, of the most who will come";
         var wages = Style.Pill("", Style.Tag(Style.Brick), Style.Rim, 13); wages.MouseFilter = Control.MouseFilterEnum.Pass; wages.TooltipText = "Wages paid each dawn";
         foreach (var pill in new[] { count, wages }) { pill.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; panel.AddToHeader(pill); }
         live.Watch(() => (world.Workers.Count, world.DailyWages), now => {
@@ -54,7 +54,7 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
         if (world.Workers.Count == 0) {
             var empty = Well(new HBoxContainer()); empty.AddThemeConstantOverride("separation", 14);
             empty.AddChild(Style.Icon(Hardhat, 40));
-            var hint = Style.Text("No crew yet. Hire villagers at a trading post: more coins up front means a lower daily wage.", 15, Style.Ink, wrap: true);
+            var hint = Style.Text("No crew yet. Hire townsfolk at a trading post: more coins up front means a lower daily wage.", 15, Style.Ink, wrap: true);
             hint.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; empty.AddChild(hint);
             return;
         }

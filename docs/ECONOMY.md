@@ -18,7 +18,7 @@ Up to ten caught firebugs fit inside.
 
 ## 1. Prices and whole chains
 
-Prices live only in the market: each good the village trades has its `Price` in `Market.Goods`, and the crate has `Market.CratePrice`, so nothing else can have one.
+Prices live only in the market: each good Town trades has its `Price` in `Market.Goods`, and the crate has `Market.CratePrice`, so nothing else can have one.
 A good in the middle of a chain, such as flour, dough or an iron bar, has no value of its own.
 A good is judged by its whole chain: every step from the ground up against what a crate of it sells for.
 
@@ -48,7 +48,7 @@ Measured, at 18 coins a worker-day, a crate of 12 and full price:
 | Steel hammer | 0.71 | 13 | 0 | 13 | 243 | 230 | | 0.7 days |
 
 Not costed: raw meat, burnt steak, meat stew and canned meat stew.
-A crate of canned jam needs 240 berries and 6 tin ore. The village buys the cans, not loose or bottled jam.
+A crate of canned jam needs 240 berries and 6 tin ore. Town buys the cans, not loose or bottled jam.
 The `Economy:` lines print this table on every run.
 
 ## 2. Hiring
@@ -67,7 +67,7 @@ Worker output is measured by running one worker through a whole day: walking, ha
 A product's worker-days are its materials' worker-days plus one over its station's daily output.
 Each good is judged by a full crate of it, making and packing the crate included.
 
-- A hired berry picker barely breaks even: 0.9 to 1.25 times a worker-day's cost. Bushes fruit once a day (`BerryRegrowHours`), so one picker brings in two crates of berries a day, within what the village takes at the full price.
+- A hired berry picker barely breaks even: 0.9 to 1.25 times a worker-day's cost. Bushes fruit once a day (`BerryRegrowHours`), so one picker brings in two crates of berries a day, within what Town takes at the full price.
 - A worker in a steel tool chain earns at least 4 times their pay.
 - A cook earns at least 1.5 times their pay.
 - A longer chain earns more per worker-day than a shorter one, comparing tools with tools and food with food.
@@ -82,7 +82,7 @@ by the reinforced furnace, and still earns several times its pay.
 
 ## 3. Demand
 
-Each good the village takes has `Daily`, `Steady` and `Drop` in its `Sells` entry in `Market.Goods`:
+Each good Town takes has `Daily`, `Steady` and `Drop` in its `Sells` entry in `Market.Goods`:
 
 - A sale pays every unit at the price before it, so selling in bulk loses nothing; the sale then lowers the price.
 - The first `Steady` units sold keep the full price. Past them, each crate's worth sold takes `Drop` off the full price, down to a quarter of it.

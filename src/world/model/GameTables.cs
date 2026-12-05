@@ -121,7 +121,7 @@ public sealed partial class GameData {
         [ThingKind.SteelPiping] = new() { Name = "Steel piping", Cost = new() { ["steel_pipe"] = 1 }, Description = "Lay a steel pipe underground to carry water between a pump and buildings with plumbing." },
         [ThingKind.Pump] = new() { Name = "Water pump", Cost = new() { ["steel_bar"] = 4, ["stone"] = 10, ["wood_parts"] = 4 }, Description = "Place in shallow water. Work the handle or assign a worker to build pressure, up to 5 L/s." },
         [ThingKind.GravelPath] = new() { Name = "Gravel path", Cost = new() { ["gravel"] = 4 }, Description = FormattableString.Invariant($"One metre of path. Tiles join into paths and turns, and lie under buildings as well as beside them. You and your workers move {GravelSpeed} times faster on gravel.") },
-        [ThingKind.Signpost] = new() { Name = "Trading post", Cost = new() { ["wood"] = 10, ["stone"] = 4 }, Description = "Trade by cart. Hire and manage neighboring villagers." },
+        [ThingKind.Signpost] = new() { Name = "Trading post", Cost = new() { ["wood"] = 10, ["stone"] = 4 }, Description = "Trade by cart. Hire and manage neighboring townsfolk." },
     };
     public Dictionary<string, SourceDef> Sources { get; } = new() {
         [Inventory.Coins] = new() { How = "Sell goods for money" },

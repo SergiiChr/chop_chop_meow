@@ -72,7 +72,7 @@ void fragment() {
         singularity = ConsolePanel(Neon); singularity.Name = "game_over";
         var over = new VBoxContainer(); over.AddThemeConstantOverride("separation", 12); singularity.AddChild(over);
         over.AddChild(ConsoleLabel("SINGULARITY EVENT", 26, Neon));
-        over.AddChild(ConsoleLabel("A crate folded into a crate. Space time collapsed around it and took Bramblewick, the woods and you with it.", 16, Style.Rim));
+        over.AddChild(ConsoleLabel("A crate folded into a crate. Space time collapsed around it and took Town, the woods and you with it.", 16, Style.Rim));
         over.AddChild(ConsoleLabel("SIGNAL LOST · NO TIMELINE TO RESUME", 12, Alarm));
         reloadAfterCollapse = ConsoleButton("Reload save", Neon, () => { End(); flow.LoadSlot(saves.Latest()); }); reloadAfterCollapse.Name = "reload_after_collapse"; over.AddChild(reloadAfterCollapse);
         var menuButton = ConsoleButton("Main menu", Neon, () => { End(); flow.ShowStart(); }); menuButton.Name = "menu_after_collapse"; over.AddChild(menuButton);

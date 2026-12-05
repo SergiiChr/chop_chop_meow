@@ -3,7 +3,7 @@ namespace ChopChopMeow;
 /// <summary>The refillable three-liter bottle, and a liter drunk straight from a water source.</summary>
 public static class Water {
     public const string BottleTool = "bottle";
-    /// <summary>The empty bottle, the full water bottle the village sells, and the water a bottle pours into a station.</summary>
+    /// <summary>The empty bottle, the full water bottle Town sells, and the water a bottle pours into a station.</summary>
     public const string Full = "water", Empty = "empty_bottle", Liquid = "fresh_water";
     public const float LiterThirst = 100f / 3f;
     public const int Capacity = 3;

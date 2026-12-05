@@ -945,7 +945,7 @@ public static class WorldModels {
         return prop;
     }
 
-    /// <summary>A village market post with a mailbox, framed chalkboard and shipping storage.</summary>
+    /// <summary>A Town market post with a mailbox, framed chalkboard and shipping storage.</summary>
     private static SignpostProp Signpost() {
         var prop = new SignpostProp();
         var body = prop.Body;

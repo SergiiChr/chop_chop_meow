@@ -151,7 +151,7 @@ public partial class WorldView : Node3D {
     private readonly Dictionary<int, (ActorRig Rig, ActorState State, LocalClock WaterClock, (MeshInstance3D Mesh, Material Material)[] Parts)> crew = new();
     private readonly Dictionary<Wolf, WolfModel> wolves = new();
     private readonly Dictionary<TradeOrder, WorldModels.CartModel> carts = new();
-    /// <summary>The village's carts no order holds, built while loading and reused for every trip.</summary>
+    /// <summary>Town's carts no order holds, built while loading and reused for every trip.</summary>
     private readonly Stack<WorldModels.CartModel> idleCarts = new();
     private readonly Dictionary<int, float> pumping = new();
     private readonly Dictionary<int, Thing> blowing = new();
@@ -2511,13 +2511,13 @@ public partial class WorldView : Node3D {
         foreach (var order in World.Orders) {
             var sign = World.Find(order.Signpost);
             if (!carts.TryGetValue(order, out var cart)) {
-                // An order beyond the village's carts, such as an edited save's, gets a new one.
+                // An order beyond Town's carts, such as an edited save's, gets a new one.
                 cart = idleCarts.Count > 0 ? idleCarts.Pop() : NewCart();
                 cart.Trip.Set(order.Elapsed, World.Time); cart.Distance = 0;
                 carts[order] = cart;
             }
             float elapsed = cart.Trip.Follow(order.Elapsed, World.Time, dt), phase = elapsed / World.Data.TradeSeconds;
-            // The cart sets off down the valley and fades out on its way to Bramblewick, then fades back in on return.
+            // The cart sets off down the valley and fades out on its way to Town, then fades back in on return.
             float leg = CartLeg(elapsed, World.Data.TradeSeconds);
             var pos = (sign?.Pos ?? Terrain.Spawn) + Terrain.Seaward * CartDistance * leg;
             if (cart.Distance == 0) cart.Last = pos;

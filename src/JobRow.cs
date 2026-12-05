@@ -71,7 +71,7 @@ public partial class JobRow(UiKit kit, LiveUpdates live, Thing t, JobChoice choi
     private void WorkerList(JobKind job) {
         var list = new VBoxContainer(); list.AddThemeConstantOverride("separation", 2);
         var box = new PanelContainer(); box.AddThemeStyleboxOverride("panel", Style.Dropdown); box.AddChild(list); AddChild(box);
-        if (world.Workers.Count == 0) { list.AddChild(Style.Text("Hire villagers at a trading post.", 14, Style.Ink)); return; }
+        if (world.Workers.Count == 0) { list.AddChild(Style.Text("Hire townsfolk at a trading post.", 14, Style.Ink)); return; }
         foreach (var w in world.Workers) {
             var worker = w;
             var line = new HBoxContainer(); line.AddThemeConstantOverride("separation", 8); list.AddChild(line);

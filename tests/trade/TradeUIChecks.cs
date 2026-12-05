@@ -70,10 +70,10 @@ public partial class Game {
         Require(fetch != null, "The price sheet must offer a fetch button.");
         Require(fetch.Disabled, "The fetch button must be disabled while no worker is assigned.");
         Require(fetch.TooltipText == "No worker assigned.", "The fetch button must explain that no worker is assigned.");
-        Require(Named("buy_wood") == null, "The price sheet must not offer wood, which the village does not sell.");
+        Require(Named("buy_wood") == null, "The price sheet must not offer wood, which Town does not sell.");
         Require(Named("buy_berries") == null,
-            "The price sheet must not offer berries, which the village does not sell.");
-        Require(Named("buy_water") != null, "The price sheet must offer water, which the village sells.");
+            "The price sheet must not offer berries, which Town does not sell.");
+        Require(Named("buy_water") != null, "The price sheet must offer water, which Town sells.");
         await Click(Named("buy_water")!);
         Require(world.Orders.Count == 1 && world.Orders[0].Buying, "Buy on the price sheet must order goods.");
         await Click(Named("hardhat")!);
@@ -88,7 +88,7 @@ public partial class Game {
         Hosted.Assign(hired!, sign); await ClickOn(sign);
         Require(!Named("fetch")!.Disabled, "With a worker assigned, fresh prices can be fetched.");
         await Click(Named("fetch")!);
-        Require(hired!.Away > 0, "Fetching must send the assigned worker to the village.");
+        Require(hired!.Away > 0, "Fetching must send the assigned worker to Town.");
         Hosted.Fire(hired); Hosted.Tick(world.Data.TradeSeconds); RemoveThings(Hosted, t => t == sign || t.Kind == ThingKind.Grave); Drop(Hosted, Inventory.Coins, 999);
         await CloseWithEsc();
     }

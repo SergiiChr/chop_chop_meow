@@ -25,7 +25,7 @@ internal static class ProgressionSteps {
     /// <summary>Buys one of an item at a trading post and takes it into the backpack once the cart brings it.</summary>
     public static void BuyOne(World world, Thing sign, string item) {
         Require(world.Coins >= world.LotPrice(item), $"the backpack should hold the {world.LotPrice(item):0.00} coins one {item} costs, not {world.Coins:0.00}");
-        Require(world.Buy(sign, item, 1), $"the village should sell a {item}");
+        Require(world.Buy(sign, item, 1), $"Town should sell a {item}");
         SafeTick(world, world.Data.TradeSeconds + .2f);
         Require(world.Transfer(sign.Output!, world.Backpack, item, 1) == 1, $"the bought {item} should arrive at the trading post");
     }
@@ -71,7 +71,7 @@ internal static class ProgressionSteps {
     }
 
     /// <summary>
-    /// Two more crates of berries buy the steel hammer the anvil needs, which only the village sells before there are
+    /// Two more crates of berries buy the steel hammer the anvil needs, which only Town sells before there are
     /// steel parts.
     /// </summary>
     public static void BuySteelHammerWithBerryCrates(World world, Thing sign) {

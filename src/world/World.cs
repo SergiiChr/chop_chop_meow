@@ -264,9 +264,9 @@ public sealed class Worker : IWalker {
     public float WageDebt { get; set; }
     /// <summary>Coins due at each dawn, fixed by the hiring offer.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Wage { get; set; } = 8;
-    /// <summary>Seconds until the worker returns from fetching village prices; while away they are off the map.</summary>
+    /// <summary>Seconds until the worker returns from fetching Town prices; while away they are off the map.</summary>
     public float Away { get; set; }
-    /// <summary>Signed out for the night: off the map in the village until dawn, still holding their assignment and anything carried.</summary>
+    /// <summary>Signed out for the night: off the map in Town until dawn, still holding their assignment and anything carried.</summary>
     public bool Home { get; set; }
     /// <summary>Seconds into the walk down the valley at dusk, counted back down on the way in at dawn; the view fades the worker with it.</summary>
     public float Commute { get; set; }
@@ -338,7 +338,7 @@ public sealed class SaveState {
     public int DoorArrivals { get; set; }
     [JsonIgnore] public Inventory Backpack { get => Actor.Backpack; set => Actor.Backpack = value; }
     public Dictionary<string, float> Demand { get; set; } = new();
-    /// <summary>Sale prices as last reported by someone arriving from the village, and when that was.</summary>
+    /// <summary>Sale prices as last reported by someone arriving from Town, and when that was.</summary>
     public Dictionary<string, float> Prices { get; set; } = new();
     public float PricesTime { get; set; }
     public HashSet<string> Milestones { get; set; } = new();
@@ -401,7 +401,7 @@ public sealed partial class World {
     public Action? Replaced;
     /// <summary>A named sound effect and where it happens; the simulation only names it.</summary>
     public Action<string, Vector2>? Sound;
-    /// <summary>How far down the valley an errand runner walks before fading from view on the way to Bramblewick.</summary>
+    /// <summary>How far down the valley an errand runner walks before fading from view on the way to Town.</summary>
     public const float TripDistance = 8;
     /// <summary>How fast a worker walks, in tiles a second.</summary>
     public const float WorkerSpeed = 2.25f;
@@ -1672,7 +1672,7 @@ public sealed partial class World {
     private float DemandStep(string item) => Data.Market.Sells[item].Drop / Data.CrateCapacity;
     private float FullDemand(string item) => Data.Market.Sells.TryGetValue(item, out var demand) ? 1 + demand.Steady * DemandStep(item) : 1;
     public float Demand(string item) => S.Demand.TryGetValue(item, out float demand) ? demand : FullDemand(item);
-    /// <summary>Units in one purchase of a good the village sells; more than one arrive packed in a crate.</summary>
+    /// <summary>Units in one purchase of a good Town sells; more than one arrive packed in a crate.</summary>
     public int Lot(string item) => Data.Market.Buys.GetValueOrDefault(item, 1);
     /// <summary>The whole coins one purchase costs, crate included for boxed goods.</summary>
     public int LotPrice(string item) => (int)MathF.Ceiling(1.25f * (Data.Market.Goods[item].Price * Lot(item) + (Lot(item) > 1 ? Data.Market.CratePrice : 0)));
@@ -1723,28 +1723,28 @@ public sealed partial class World {
         foreach (var t in S.Things.Of(ThingKind.Signpost)) if (t.Wages != null) amount -= t.Wages.Remove(Inventory.Coins, amount);
         return Pay(amount);
     }
-    /// <summary>The village takes any packed crate that holds something; goods it does not buy go as donations.</summary>
+    /// <summary>Town takes any packed crate that holds something; goods it does not buy go as donations.</summary>
     public static bool CanSell(string item) => IsPacked(item);
-    private bool VillageBuys(string item) => Data.Market.Sells.ContainsKey(item);
-    /// <summary>The sale price as last reported from the village; it goes stale until someone arrives with news.</summary>
+    private bool TownBuys(string item) => Data.Market.Sells.ContainsKey(item);
+    /// <summary>The sale price as last reported from Town; it goes stale until someone arrives with news.</summary>
     public float KnownPrice(string item) => S.Prices.TryGetValue(item, out float price) ? price : Data.Market.Goods[item].Price;
     public int PriceAge => Day - (int)(S.PricesTime / Data.DaySeconds) - 1;
     private void UpdatePrices() {
         S.Prices = Data.Market.Sells.Keys.ToDictionary(item => item, item => UnitPrice(item, false)); S.PricesTime = S.Time;
     }
-    private string? CartBlock(Thing sign) => !Near(sign) || sign.Kind != ThingKind.Signpost ? "Walk closer to the trading post." : S.Orders.Count >= Carts ? "All three village carts are busy." : null;
+    private string? CartBlock(Thing sign) => !Near(sign) || sign.Kind != ThingKind.Signpost ? "Walk closer to the trading post." : S.Orders.Count >= Carts ? "All three Town carts are busy." : null;
     /// <summary>Sends every acceptable crate in the market input on one cart; the coins come back into the market output.</summary>
     public bool Sell(Thing sign) {
         if (CartBlock(sign) is string blocked) { Say(blocked); return false; }
         if (Busy() || Forwarded(Verb.Sell, sign.Id)) return true;
         if (Ship(sign)) return true;
-        Say(sign.Inventory.Count > 0 ? "The village only takes packed crates." : "Put a packed crate in the market first."); return false;
+        Say(sign.Inventory.Count > 0 ? "Town only takes packed crates." : "Put a packed crate in the market first."); return false;
     }
     /// <summary>Sends the cart once every market slot holds a crate, for a post set to sell on its own.</summary>
     private void AutoSell(Thing sign) {
         if (sign.AutoSell && sign.Inventory.Room(AnyPacked) == 0 && S.Orders.Count < Carts) Ship(sign);
     }
-    /// <summary>Crates with goods that can still be sent to the village.</summary>
+    /// <summary>Crates with goods that can still be sent to Town.</summary>
     internal int OutboundCrates(Thing sign) {
         int count = 0;
         foreach (string item in sign.Inventory.Items.Keys) if (CanSell(item)) count++;
@@ -1762,9 +1762,9 @@ public sealed partial class World {
             if (box.Object(crate)?.Contents is Inventory packed) foreach (var (item, quantity) in packed.Items) goods[item] = goods.GetValueOrDefault(item) + quantity;
         return goods;
     }
-    /// <summary>What a sale pays at the given unit prices: every unit of a good the village takes, plus the crates, which go with the goods.</summary>
+    /// <summary>What a sale pays at the given unit prices: every unit of a good Town takes, plus the crates, which go with the goods.</summary>
     public float SaleValue(Dictionary<string, int> goods, int crates, Func<string, float> price) =>
-        crates * Data.Market.CratePrice + goods.Where(p => VillageBuys(p.Key)).Sum(p => p.Value * price(p.Key));
+        crates * Data.Market.CratePrice + goods.Where(p => TownBuys(p.Key)).Sum(p => p.Value * price(p.Key));
     /// <summary>
     /// Sends the post's crates on a cart.
     /// An empty crate, left once the firebugs packed in it have died, goes along as a donation and pays nothing.
@@ -1777,7 +1777,7 @@ public sealed partial class World {
         if (empty > 0) { goods["crate"] = goods.GetValueOrDefault("crate") + empty; sign.Inventory.Remove("crate", empty); }
         // The whole sale is paid at the pre-sale price, so selling in bulk loses nothing; demand drops after it.
         float price = SaleValue(goods, crates.Count, item => UnitPrice(item, false));
-        foreach (var (item, quantity) in goods) if (VillageBuys(item)) S.Demand[item] = Math.Max(.25f, Demand(item) - quantity * DemandStep(item));
+        foreach (var (item, quantity) in goods) if (TownBuys(item)) S.Demand[item] = Math.Max(.25f, Demand(item) - quantity * DemandStep(item));
         foreach (var crate in crates) sign.Inventory.TakeObject(crate);
         // Coins are whole: sales round down and purchases round up, so a round trip never profits.
         S.Orders.Add(new TradeOrder { Goods = goods, Value = MathF.Floor(price), Signpost = sign.Id, Crates = crates.Count + empty });
@@ -1793,7 +1793,7 @@ public sealed partial class World {
         }
         if (lanterns > 0) yield return new(Lanterns.Item, lanterns);
     }
-    /// <summary>Orders <paramref name="lots"/> purchases of a good the village sells: tools one by one, the rest in crates.</summary>
+    /// <summary>Orders <paramref name="lots"/> purchases of a good Town sells: tools one by one, the rest in crates.</summary>
     public bool Buy(Thing sign, string item, int lots) {
         if (!Data.Market.Buys.ContainsKey(item) || lots <= 0) return false;
         if (CartBlock(sign) is string blocked) { Say(blocked); return false; }
@@ -2160,12 +2160,12 @@ public sealed partial class World {
         foreach (var w in S.Workers) if (HasDuty(w, sign.Id, JobKind.Deliveries) && w.Away > 0) return Phrase(w.Name, " is already on the way.");
         return working ? null : "The assigned worker is on strike.";
     }
-    /// <summary>Sends the post's worker to the village; the price sheet refreshes when they return.</summary>
+    /// <summary>Sends the post's worker to Town; the price sheet refreshes when they return.</summary>
     public bool FetchPrices(Thing sign) {
         if (FetchBlock(sign) is string blocked) { Say(blocked); return false; }
         if (Busy() || Forwarded(Verb.FetchPrices, sign.Id)) return false;
         var w = S.Workers.First(w => HasDuty(w, sign.Id, JobKind.Deliveries) && w.WageDebt <= 0);
-        w.Assignment = sign.Id; w.Away = Data.TradeSeconds; Say($"{w.Name} set off to Bramblewick for fresh prices."); return true;
+        w.Assignment = sign.Id; w.Away = Data.TradeSeconds; Say($"{w.Name} set off to Town for fresh prices."); return true;
     }
     private static readonly string[] WorkerNames = {
         "Rowan", "Hazel", "Milo", "Fern", "Jasper", "Willow", "Clover", "Ash", "Bramble", "Linden", "Sorrel", "Tansy", "Alder", "Juniper",
@@ -2258,7 +2258,7 @@ public sealed partial class World {
         HoldRefusal.CompostOnly => "The compost takes leaves, grass and food.",
         HoldRefusal.OtherResource => Phrase("This is ", A(PileName(t)!), " pile."),
         HoldRefusal.PackerOnly => t.Packs == "" ? "Choose what to pack first." : $"The packing station takes {Data.Name(t.Packs).ToLowerInvariant()} and empty crates.",
-        HoldRefusal.SellOnly => "The village only takes packed crates.",
+        HoldRefusal.SellOnly => "Town only takes packed crates.",
         HoldRefusal.WoodOnly => "The campfire burns only wood.",
         HoldRefusal.FarmOnly => $"A farm plot takes {string.Join(" and ", Data.Farm.Sow.Keys.Select(Data.Name)).ToLowerInvariant()}, and water.",
         _ => null
@@ -2487,17 +2487,17 @@ public sealed partial class World {
         }
         if (barrelHaul.FinishAction(w, dt)) return;
         if (w.Away > 0) {
-            w.Away = Math.Max(0, w.Away - dt); w.Status = Phrase("Fetching village prices · back in ", Number(w.Away), "s");
+            w.Away = Math.Max(0, w.Away - dt); w.Status = Phrase("Fetching Town prices · back in ", Number(w.Away), "s");
             // Like a cart, the runner walks a little way down the valley and fades from view rather than pathing around the woods.
             if (Find(w.Assignment) is { Kind: ThingKind.Signpost } post) w.Pos = post.Pos + Vector2.One + Terrain.Seaward * TripDistance * TripLeg(w);
-            if (w.Away == 0) { UpdatePrices(); Say($"{w.Name} is back with fresh prices from Bramblewick."); }
+            if (w.Away == 0) { UpdatePrices(); Say($"{w.Name} is back with fresh prices from Town."); }
             return;
         }
         // Like a cart, the walk home goes a little way down the valley while the worker fades out, and back at dawn, over half a trade trip in all.
         float half = Data.TradeSeconds / 2;
         if (w.Home && Dusk) { w.Status = "Signed out · back in the morning"; return; }
         if (!Dusk && w.Commute > 0) {
-            w.Home = false; w.Status = "Walking in from Bramblewick";
+            w.Home = false; w.Status = "Walking in from Town";
             float step = Math.Min(dt, w.Commute), before = TripLeg(w);
             w.Commute -= step; w.Pos -= Terrain.Seaward * TripDistance * (before - TripLeg(w));
             if (w.Commute == 0) w.Route.Clear();
@@ -2507,7 +2507,7 @@ public sealed partial class World {
         if (Dusk) {
             // Everyone signs out from the nearest signpost, or the clearing without one, and comes back there at dawn.
             // Assignments and loads are kept, and one cut off from the way still sets off.
-            w.Status = "Heading home to Bramblewick";
+            w.Status = "Heading home to Town";
             if (w.Commute == 0) {
                 if (w.Tool != "" && !ReturnTool(w, dt)) return;
                 var post = Nearest(ThingKind.Signpost, w.Pos);
@@ -2716,7 +2716,7 @@ public sealed partial class World {
     private readonly List<Wolf> hunting = new();
     private readonly List<TradeOrder> arriving = new();
     private readonly List<string> demanded = new();
-    /// <summary>Unloads a cart back from the village; kept apart from the tick loop, whose carts on the road must not allocate.</summary>
+    /// <summary>Unloads a cart back from Town; kept apart from the tick loop, whose carts on the road must not allocate.</summary>
     private void Arrive(TradeOrder order) {
         // The cart unloads into the market output; whatever does not fit waits in a box beside the signpost.
         var sign = Find(order.Signpost);
@@ -2736,7 +2736,7 @@ public sealed partial class World {
         }
         if (order.Buying) foreach (string item in order.Goods.Keys) Got(item);
         foreach (var (item, quantity) in goods) {
-            // A full vessel the village sells, such as a water bottle, comes as the vessel holding its liquid.
+            // A full vessel Town sells, such as a water bottle, comes as the vessel holding its liquid.
             if (Data.Items.GetValueOrDefault(item)?.FullOf is string liquid && Data.VesselFor(liquid) is VesselDef full) {
                 // The ones that do not fit wait together in one box, as other goods do.
                 Thing? spare = null;
@@ -2756,16 +2756,16 @@ public sealed partial class World {
             delivery.Inventory.Add(item, overflow);
         }
         if (!order.Buying) {
-            if (order.Goods.Keys.Any(VillageBuys)) S.Milestones.Add("sold");
+            if (order.Goods.Keys.Any(TownBuys)) S.Milestones.Add("sold");
             int payment = (int)order.Value;
             if (payment > 0) Got(Inventory.Coins);
             // Played at the player so the payment is heard wherever the player is.
-            Play("payment_from_village_arrives", Player);
+            Play("payment_from_town_arrives", Player);
             S.DayRevenue += payment;
         }
         S.Orders.Remove(order); UpdatePrices();
         if (order.Buying) { Say($"Cart returned with {Goods(order.Goods)}."); return; }
-        var donated = order.Goods.Where(p => !VillageBuys(p.Key)).ToList();
+        var donated = order.Goods.Where(p => !TownBuys(p.Key)).ToList();
         Say($"Cart returned with {(int)order.Value} coins.{(donated.Count > 0 ? $" Donated {Goods(donated)}." : "")}");
     }
     /// <summary>Target rate of the server's ordinary steps and maximum size of an accelerated sleep step.</summary>
@@ -2871,7 +2871,7 @@ public sealed partial class World {
         Piers.ReleaseIdleWorkers();
         for (int i = 0; i < S.Workers.Count; i++) for (int j = i + 1; j < S.Workers.Count; j++) {
             var a = S.Workers[i]; var b = S.Workers[j]; var offset = a.Pos - b.Pos;
-            // Miners underground are inside the hill, so they never crowd anyone at the entrance; workers on the walk to or from the village keep to their way.
+            // Miners underground are inside the hill, so they never crowd anyone at the entrance; workers on the walk to or from Town keep to their way.
             if (Crowds(a) && Crowds(b) && offset.LengthSquared() < .64f) {
                 var push = (offset.LengthSquared() > .001f ? offset.Normalized() : Vector2.Right) * Math.Min(dt, .08f);
                 if (CanStand(a.Pos + push)) a.Pos += push;
@@ -3043,7 +3043,7 @@ public sealed partial class World {
     }
     public string Serialize() => JsonSerializer.Serialize(S, GameData.Json);
     // ---------- Validation of saves and guests ----------
-    /// <summary>Whether an order holds positive counts of known items; one the village is filling may also name a full vessel it sells, such as a water bottle.</summary>
+    /// <summary>Whether an order holds positive counts of known items; one Town is filling may also name a full vessel it sells, such as a water bottle.</summary>
     private bool ValidOrder(TradeOrder order) {
         foreach (var (item, count) in order.Goods)
             if (count <= 0 || !KnownItem(item, true) && !(order.Buying && Data.Items.GetValueOrDefault(item)?.FullOf != null)) return false;

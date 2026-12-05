@@ -27,7 +27,7 @@ public static class EconomyChecks {
     private static float DayCost(GameData data) => data.HireOffers.Min(o => o.Wage);
 
     /// <summary>
-    /// A crate of every good the village takes sells for more than its whole chain costs: the worker-days of every step from the ground up at a worker-day's cost,
+    /// A crate of every good Town takes sells for more than its whole chain costs: the worker-days of every step from the ground up at a worker-day's cost,
     /// the coins spent buying what a harvest uses up, and the crate itself and its packing.
     /// Intermediate goods have no price of their own; only the finished good is judged.
     /// Days for one worker add the days the chain waits on a crop to the crate's worker-days.
@@ -104,7 +104,7 @@ public static class EconomyChecks {
         worker.Wage = 26;
         var sign = world.Add(ThingKind.Signpost, world.Player + new Vector2(2, 0));
         world.Transfer(world.Backpack, sign.Inventory, PackCrate(world, ("berries", 12)), 1);
-        Require(world.Sell(sign), "a crate of berries should go to the village");
+        Require(world.Sell(sign), "a crate of berries should go to Town");
         Work(world, data.TradeSeconds + .5f);
         int revenue = sign.Wages![Inventory.Coins] + sign.Output![Inventory.Coins];
         Require(revenue > 0 && world.DayRevenue == revenue, "coins from a returned sale must count as the day's revenue");

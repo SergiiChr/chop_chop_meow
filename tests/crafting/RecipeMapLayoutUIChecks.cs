@@ -245,7 +245,7 @@ public partial class Game {
         await Click(RecipeMapCard("stone"), alt: true);
         await ItemTreeShows("stone");
         Require(recipeMap.FindChild("item_tree_role_Actions", true, false) == null,
-            "Stone must show neither a packing action nor a sale the village does not take.");
+            "Stone must show neither a packing action nor a sale Town does not take.");
         await KeyStroke(Key.Escape);
     }
 
