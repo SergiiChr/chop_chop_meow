@@ -8,6 +8,7 @@ internal sealed class WaterGathering : Gathering {
     public WaterGathering(World world) : base(world) { }
 
     public override bool Work(Worker w, Duty duty, Thing? spot, float dt) {
+        if (spot == null && !world.NextSpot(w, duty.Thing, ThingKind.Water, w.Pos)) return false;
         string? carried = Water.FindBottle(w.Bag);
         if (carried != null && Water.BottleLiters(w.Bag, carried) < Water.Capacity) {
             w.Loading = true;

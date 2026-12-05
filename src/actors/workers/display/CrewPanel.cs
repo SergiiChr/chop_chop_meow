@@ -8,12 +8,13 @@ namespace ChopChopMeow;
 public abstract partial class WorkerPage(PageTools tools) : PagePanel(tools) {
     protected static readonly Texture2D? Hardhat = Icons.Of("hardhat");
 
-    /// <summary>A number that changes with a worker's jobs, their order and their haul groups.</summary>
+    /// <summary>A number that changes with the jobs, their order, haul groups and stage-specific titles.</summary>
     protected int DutyCode(Worker w) {
         int code = 0;
         foreach (var entry in w.Jobs) {
             if (entry is Duty duty) {
-                code = code * 31 + duty.Thing * 16 + (int)duty.Job;
+                int boats = duty.Job == JobKind.Build && JobRow.BuildsBoats(duty.Job, world.Find(duty.Thing)) ? 1 : 0;
+                code = (code * 31 + duty.Thing * 32 + (int)duty.Job * 2 + boats) * 31 + duty.GatherOrderId;
                 if (duty.Job == JobKind.TunnelWork) code = code * 31 + (int)world.Tunnel.Stage;
                 continue;
             }
@@ -96,7 +97,7 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
     private Control DutyChip(int number, Thing at, JobKind job) {
         var row = Chip(number, Style.Chip);
         row.AddChild(Style.Icon(JobList.PlaceIcon(at), 20));
-        row.AddChild(Style.Text(world.JobTitle(job), 13, Style.Ink, Style.Bold));
+        row.AddChild(Style.Text(JobRow.JobTitle(job, at), 13, Style.Ink, Style.Bold));
         var made = Style.Icon(null, 18); row.AddChild(made);
         live.Watch(() => JobList.Made(world, at), item => { made.Texture = item == null ? null : Icons.Of(item); made.Visible = item != null; });
         return row.GetParent<Control>();
@@ -152,7 +153,10 @@ public partial class WorkerPanel(PageTools tools, Worker? w) : WorkerPage(tools)
         jobs.AddChild(new JobList(kit, live, w) { Name = "jobs" });
         RedrawOnChange(() => DutyCode(w));
         var buttons = Row(); buttons.AddThemeConstantOverride("separation", 12);
-        buttons.AddChild(kit.BigButton("Gather…", Style.Sage, () => { panel.Player.Mode = new ClickMode.Assign(w.Id); panel.Close(); kit.Refresh(); }));
+        int workerId = w.Id;
+        var gather = kit.BigButton("Gather…", Style.Sage, () => panel.Player.Mode = new ClickMode.Assign(workerId, true));
+        gather.Name = ResourceList.GatherButton;
+        buttons.AddChild(gather);
         buttons.AddChild(kit.BigButton("Clear jobs", Style.Enamel, () => world.Assign(w, null)));
         buttons.AddChild(kit.BigButton("Dismiss", Style.Brick, () => { world.Fire(w); panel.Open(Page.Crew); }));
         if (w.WageDebt > 0) AddChild(kit.BigButton("Pay outstanding wages", Style.Mustard, () => world.SettleDebt(w)));

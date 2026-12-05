@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace ChopChopMeow;
@@ -23,8 +24,9 @@ public enum GatherAction { DigUpThings, ChopTrees, MineOres, RakeLeaves, CatchFi
 /// <param name="Sting">Health a second that gathering it takes from a player who carries no tool of the <paramref name="Spares"/> kind.</param>
 /// <param name="Spares">The tool kind that keeps a gatherer from being stung, or null: a player may do without it, and a worker always takes one.</param>
 /// <param name="ToolAction">The direct action that a required, helpful or protective tool enables.</param>
+/// <param name="UndergroundOnly">Whether every spot of this kind is in the caves, where workers cannot go.</param>
 public readonly record struct GatherRule(string Item, string? Needs = null, string? Helps = null, float ByHand = 1, ThingKind? Chip = null, GatherShape Shape = GatherShape.Patch, string? Job = null,
-    float Sting = 0, string? Spares = null, GatherAction? ToolAction = null) {
+    float Sting = 0, string? Spares = null, GatherAction? ToolAction = null, bool UndergroundOnly = false) {
     /// <summary>The job a gatherer of this resource does: they move on only to spots of the same job.</summary>
     public string JobName => Job ?? Item;
     /// <summary>The tool kind a worker has to hold to gather it, or null when bare hands do.</summary>
@@ -49,8 +51,8 @@ public static class GatherRules {
     private static readonly Dictionary<ThingKind, GatherRule> All = new() {
         [ThingKind.Tree] = new("wood", Needs: "axe", Chip: ThingKind.Acorn, ToolAction: GatherAction.ChopTrees),
         [ThingKind.Stone] = new("stone", Needs: "pickaxe", Chip: ThingKind.LooseStone, ToolAction: GatherAction.MineOres),
-        [ThingKind.Saltpeter] = new(Saltpeter.Item, Needs: "pickaxe", ToolAction: GatherAction.MineOres),
-        [ThingKind.LooseSaltpeter] = new(Saltpeter.Item, Shape: GatherShape.Loose),
+        [ThingKind.Saltpeter] = new(Saltpeter.Item, Needs: "pickaxe", ToolAction: GatherAction.MineOres, UndergroundOnly: true),
+        [ThingKind.LooseSaltpeter] = new(Saltpeter.Item, Shape: GatherShape.Loose, UndergroundOnly: true),
         [ThingKind.LeafSpot] = new("leaves", Helps: "rake", ByHand: 3, ToolAction: GatherAction.RakeLeaves),
         [ThingKind.Berries] = new("berries"),
         [ThingKind.Water] = new(Water.Full),
@@ -65,8 +67,8 @@ public static class GatherRules {
         [ThingKind.IronChip] = new("iron_ore", Shape: GatherShape.Loose),
         [ThingKind.TinChip] = new("tin_ore", Shape: GatherShape.Loose),
         // What the dead left in the caves.
-        [ThingKind.LostPickaxe] = new("steel_pick", Shape: GatherShape.Loose),
-        [ThingKind.LostTorch] = new(World.TorchItem, Shape: GatherShape.Loose),
+        [ThingKind.LostPickaxe] = new("steel_pick", Shape: GatherShape.Loose, UndergroundOnly: true),
+        [ThingKind.LostTorch] = new(World.TorchItem, Shape: GatherShape.Loose, UndergroundOnly: true),
         // A woodcutter with a shovel to hand digs up stumps too, while bushes are a job apart from raking leaves.
         [ThingKind.Stump] = new("wood", Needs: GroundHoles.Tool, Shape: GatherShape.Dug, ToolAction: GatherAction.DigUpThings),
         [ThingKind.Bush] = new("leaves", Needs: GroundHoles.Tool, Shape: GatherShape.Dug, Job: "bushes", ToolAction: GatherAction.DigUpThings),
@@ -78,6 +80,19 @@ public static class GatherRules {
 
     // The same rules by kind, since every resource check in the tick and the view asks for one.
     private static readonly GatherRule?[] ByKind = ByKindOf(All);
+    private static readonly ThingKind[] workOrderKinds = SurfaceJobKinds();
+
+    /// <summary>One resource kind for each gather job workers can do, with loose pieces grouped under their source.</summary>
+    internal static ReadOnlySpan<ThingKind> WorkOrderKinds => workOrderKinds;
+    internal static bool IsWorkOrderKind(ThingKind kind) => Array.IndexOf(workOrderKinds, kind) >= 0;
+
+    private static ThingKind[] SurfaceJobKinds() {
+        var jobs = new HashSet<string>();
+        var kinds = new List<ThingKind>();
+        foreach (var (kind, rule) in All)
+            if (!rule.UndergroundOnly && jobs.Add(rule.JobName)) kinds.Add(kind);
+        return kinds.ToArray();
+    }
 
     private static GatherRule?[] ByKindOf(Dictionary<ThingKind, GatherRule> rules) {
         var byKind = new GatherRule?[Kinds.All.Length];
