@@ -2669,26 +2669,32 @@ public sealed partial class World {
         w.Status = "Compost tended"; return false;
     }
     /// <summary>
-    /// Moves a gatherer whose spot is spent or gone to the nearest spot of the same job that any player has seen, even one now under fog, and tells whether there was one.
-    /// With none known they say so once, and their status says it.
+    /// Finds the nearest known spot for an order that has none or whose spot is spent or gone.
+    /// A worker who runs out of known spots announces it.
     /// </summary>
     internal bool NextSpot(Worker w, int spent, ThingKind kind, Vector2 from) {
-        if (NearestSpot(w, kind, from) is Thing next) { MoveTo(w, spent, next); return true; }
-        if (w.Exhausted != kind) { w.Exhausted = kind; Say($"{w.Name} knows no other {Lower(Data.Name(kind))} to gather."); }
-        w.Status = Phrase("No other known ", Lower(Data.Name(kind)));
+        if (NearestSpot(w, kind, from, startingOrder: spent < 0) is Thing next) { MoveTo(w, spent, next); return true; }
+        if (spent > 0 && w.Exhausted != kind) {
+            w.Exhausted = kind;
+            Say($"{w.Name} knows no other {Lower(Data.Name(kind))} to gather.");
+        }
+        w.Status = Phrase(spent < 0 ? "No known " : "No other known ", Lower(Data.Name(kind)));
         return false;
     }
     /// <summary>
     /// The nearest known spot with stock left, of the job that gathering <paramref name="of"/> is, which the worker has no duty on.
     /// Spots that need a tool count only while the worker has one or a tool station does, and loose pieces come after every other spot.
     /// </summary>
-    private Thing? NearestSpot(Worker w, ThingKind of, Vector2 from) {
+    private Thing? NearestSpot(Worker w, ThingKind of, Vector2 from, bool startingOrder = false) {
         if (GatherRules.Of(of)?.JobName is not string job) return null;
         Thing? next = null, loose = null; float nearest = 0, nearestLoose = 0;
         foreach (var kind in Kinds.All) {
             if (GatherRules.Of(kind)?.JobName != job || !CanWork(w, kind)) continue;
             foreach (var t in S.Things.Of(kind)) {
-                if (t.Remaining <= 0 || TreePlanting.IsYoung(t) || !S.Remembered.ContainsKey(t.Id) && !t.Roams || HasDuty(w, t.Id)) continue;
+                if (t.CaveFloor != null || t.Remaining <= 0 || TreePlanting.IsYoung(t)) continue;
+                // Roaming firebugs leave no memory, so a new order needs one in a player's sight to start.
+                if ((t.Roams ? startingOrder && Unseen(t.Pos) : !S.Remembered.ContainsKey(t.Id)) || HasDuty(w, t.Id))
+                    continue;
                 float distance = t.Pos.DistanceSquaredTo(from);
                 if (t.IsLoose) { if (loose == null || distance < nearestLoose) { loose = t; nearestLoose = distance; } } else if (next == null || distance < nearest) { next = t; nearest = distance; }
             }
@@ -3114,7 +3120,8 @@ public sealed partial class World {
         // Only the look is remembered: no inventory, and no fire, heat or work, so nothing out of sight smokes or glows.
         foreach (var t in S.Things) {
             // A firebug is never where it was last seen, and a page shows to one player: neither is part of the ground everyone remembers.
-            if (t.CaveFloor != null || !Sees(t.Pos) || !t.TakesGround) continue;
+            if (t.CaveFloor != null || !Sees(t.Pos) && (t.Kind != ThingKind.Water || S.Remembered.ContainsKey(t.Id)
+                || !Sees(Terrain.WaterPoint(Player))) || !t.TakesGround) continue;
             if (seekOre && t.IsDeposit && t.Remaining > 0) {
                 S.Milestones.Add(Goals.OreSeen);
                 seekOre = false;

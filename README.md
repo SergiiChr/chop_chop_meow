@@ -244,6 +244,7 @@ Move with WASD or the arrow keys relative to where you look. Move the mouse to l
 Left and right click act on nearby things under the centre dot.
 Space swings where you look, or walks into position and pumps once if a furnace or water pump is selected.
 Opening a panel or menu frees the pointer so you can click its controls. Close it to look around again.
+On a worker's page, **Gather…** opens the resource list with the pointer free. Its **Pick manually** closes the page so you can aim at a resource with the centre dot.
 The valley is visible out to the horizon. Look down to see your body, and swing to see your arms and weapon move.
 In the caves you look from the player’s eyes as they stand, bend and crawl. A carried light shows the rock overhead.
 Cabins, being downed and underground pipe work use the overhead view.
@@ -446,7 +447,8 @@ Every building's panel ends in a row of job buttons, one per kind of work there 
 | Stone furnace, canning station | Haul |
 | Reinforced furnace | Bellows, Glass blower, Haul |
 | Water pump | Pump |
-| Mine | Build, Haul, Mine |
+| Mine | Build (before opening), Haul, Mine |
+| Pier | Build (before opening), Build boats (once open), Haul |
 | Farm plot | Farm, Haul |
 | Trading post | Manage deliveries |
 | Chest, placed crate | Haul |
@@ -1388,6 +1390,12 @@ With no other spot known they say so and go on to their other jobs, or wait by a
 
 Clicking a worker, or their card in the crew overview, opens their page.
 
+**Gather…** starts a work order and opens the list of resources beside the page, which stays open.
+Choose a resource there, or **Pick manually** to close the page and click a resource in the world. Esc closes the list.
+A picked berry bush still gives a berry-gathering order. The worker looks for the next known bush with berries.
+Choosing from the list sends the worker to a known spot, even if it is out of view.
+If there is no suitable spot yet, they keep the job and try again when one becomes known or available.
+
 - **Hands and tool.** The page shows what they carry, 12 items in all, and the tool they hold in a slot of its own.
   While you stand within reach, these slots work like a building's: left click picks a stack up, right click half, Shift or Ctrl sends it to the backpack.
   A stack put on their hands is theirs to carry to where it goes.
@@ -1433,7 +1441,9 @@ Workers take the pickaxe and hammer from a tool station.
 
 Up to 3 workers can be assigned to Mine. They mine out of sight underground with pickaxes.
 The mine panel lights a hard hat for each worker underground. Hover a lit hat to see the worker's name.
-Build and Haul jobs do not use those slots. Assigning a worker to a mine with all three slots taken still gives them Build and Haul.
+Build and Haul jobs do not use those slots. Once the mine is open, its page offers Haul and Mine instead of Build.
+Workers who had Build there lose it when the mine opens and keep their other jobs.
+Assigning a worker to a mine with all three slots taken still gives them Haul, and gives them Build only if the mine is unfinished.
 The cart goes underground with them, and the lantern on the frame lights the area like a torch.
 When nobody is working, the cart stands outside, loaded once there is output.
 
@@ -1475,9 +1485,10 @@ The finished Pier has a workbench in its shed, a dry dock and three berths.
 At the high edge, plant a hand and a boot on the planks to climb up from the beach, or hop down to the sand.
 You can also take the stairs.
 Supply the dry dock with 30 wood planks, 10 wood parts and 5 steel parts for one boat with oars.
-To make one boat yourself, deliver the materials and choose **Build** or double-click the boat recipe to walk to the shed.
+To make one boat yourself, deliver the materials and choose **Build boat** or double-click the boat recipe to walk to the shed.
 The dry dock shows the material slots beside a progress bar for the whole boat.
-Click the boat recipe to put the hard hat on it. Assigned haulers then bring materials from storage and a builder makes a boat whenever a berth is free.
+Click the boat recipe to put the hard hat on it. Assigned haulers bring materials from storage.
+Assign a worker to **Build boats** to make a boat whenever a berth is free.
 Click the recipe again to take the hat off. A hull already started can be finished, and workers stop bringing supplies for the next one.
 Only one player or worker can work on a hull at a time.
 They fit the ribs to the keel, hammer on the planks and give the stern a final push. The boat floats off the slip and glides around the Pier into its reserved dock.

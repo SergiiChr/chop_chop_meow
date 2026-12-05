@@ -100,6 +100,8 @@ public partial class Game {
         await Until(() => view.PlayerAnimation == ActorAction.Hammer, "the player swinging their own hammer on the Pier", 3);
         await Until(() => pier.PierStage == PierStage.Open, "the player finishing Pier construction by holding right mouse", 5);
         RightRelease(press);
+        await Until(() => Named("job_build") is Button job && HasLabel(job, "Build boats"),
+            "a finished Pier offering workers Build boats", 3);
         Drop(Hosted, "wood_hammer", 1);
         RemoveThings(Hosted, t => t == pier);
         Warp(Hosted, home);
@@ -140,9 +142,9 @@ public partial class Game {
         var pier = PlaceFinishedPier(Hosted);
         await OpenFinishedPierPage(pier);
         SupplyDryDock(pier);
-        await Until(() => Named("build_boat") is Button { Disabled: false, Text: "Build" }, "the supplied Pier offering manual Build", 3);
+        await Until(() => Named("build_boat") is Button { Disabled: false, Text: "Build boat" }, "the dry dock offering Build boat", 3);
         Require(pier.BoatBerth == 0 && pier.Inventory.Short(Hosted.Data.BoatMaterials) == null,
-            "With the hat off, the dry dock should keep its materials until Build is pressed.");
+            "With the hat off, the dry dock should keep its materials until a player starts a boat.");
         await StartHullByHand(pier);
         Require(!pier.BoatMarked, "Double-clicking to build one boat should leave automatic boatbuilding off.");
         var stood = world.Player;

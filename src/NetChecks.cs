@@ -18,9 +18,9 @@ public partial class Game {
     private NetScene[] NetScenes => [
         CancelBatchNetScene,
         BoatNetScene, PierNetScene, SurfaceCrossingNetScene, GoalNetScene, CampfireMusicNetScene, SwingsNetScene,
-        FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, BarrelNetScene,
-        ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene, DiaryNetScene,
-        CabinNetScene, FoodEffectNetScene,
+        FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene,
+        BarrelNetScene, ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene,
+        DiaryNetScene, CabinNetScene, FoodEffectNetScene,
     ];
 
     private async void RunNetCheck(bool hosting) {
