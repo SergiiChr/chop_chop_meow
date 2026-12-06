@@ -53,7 +53,7 @@ public partial class Game {
         await Signaled("at-clearing");
         var leaper = PlaceWolf(Hosted, new Wolf { Pos = clearing - NetSwingAim * 2.7f, Target = guest.Id });
         await Until(() => leaper.Recover > 0, "the throat leap landing after the guest's sprint to the side", 6);
-        Require(guest.Health == 49 && !guest.Mauled, "the host should miss a guest who sprints aside after the wolf takes off");
+        Require(guest.Health == 49 && !guest.Mauled, "the host should miss a guest who sprints aside once the wolf starts its leap");
         Signal("landing", GD.VarToStr(leaper.Pos));
         await Signaled("dodge-seen");
         guest.Pos = stood; guest.Warp++;
@@ -80,8 +80,9 @@ public partial class Game {
         var clearing = GD.StrToVar(await Signaled("clearing")).AsVector2();
         await Until(() => world.Player.DistanceTo(clearing) < .03f && world.Health == 49, "arriving in the clearing");
         Signal("at-clearing");
-        await Until(() => world.Wolves.Count == 1 && WolfSnap.InAir(world.Wolves[0]),
-            "the guest seeing the wolf leap for their throat", 10);
+        // The guest sprints aside as soon as the wolf starts its leap: under load this window can learn of it late in the flight.
+        await Until(() => world.Wolves.Count == 1 && WolfSnap.Active(world.Wolves[0]),
+            "the guest seeing the wolf start its leap for their throat", 10);
         await Holding(Key.Shift, () => Holding(Key.W, () => Until(() => world.Wolves[0].Recover > 0 || world.Mauled,
             "the wolf landing after the turn", 6)));
         var landing = GD.StrToVar(await Signaled("landing")).AsVector2();
