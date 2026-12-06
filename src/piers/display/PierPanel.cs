@@ -20,8 +20,8 @@ public partial class PierPanel(PageTools tools, Thing subject) : ThingPage(tools
             return;
         }
         AddLabel("2 / 2 · Build the Pier", 16);
-        Dynamic(text => text.Append("Hold right mouse with a hammer, or assign a worker · ")
-            .Append((int)(100 * thing.Progress / world.Piers.StageSeconds)).Append("% done"), 14, Style.Beige);
+        AddLabel("Hold right mouse with a hammer, or assign a worker.", 14, Style.Beige);
+        ConstructionProgress(world.Piers.StageSeconds);
     }
 
     private void OpenPier() {
@@ -53,7 +53,7 @@ public partial class PierPanel(PageTools tools, Thing subject) : ThingPage(tools
         var output = new PanelContainer { TooltipText = "Boat · launches into its reserved dock", MouseFilter = MouseFilterEnum.Stop };
         output.AddThemeStyleboxOverride("panel", Style.SlotWanted);
         output.AddChild(Style.Icon(Icons.Of("boat"), 36));
-        AddChild(new ProcessRow(live, inputs, LiveText.Of(text => PageText.AppendDuration(text, total)), Done, null,
+        AddChild(new ProcessRow(live, inputs, PageText.Workdays(total / world.Data.WorkdaySeconds), Done, null,
             StationSlots.Labelled(output, "×1"), []));
         if (thing.BoatBerth == 0) { SupplyBag(); return; }
         if (world.Piers.LaunchBlocked(thing)) AddLabel(Piers.LaunchBlockedText, 14);

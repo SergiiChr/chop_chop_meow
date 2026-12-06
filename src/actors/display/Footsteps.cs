@@ -9,8 +9,9 @@ internal static class Footsteps {
     /// cliffs, boulders and deposits, and grass elsewhere.
     /// </summary>
     public static string Sound(World world, Vector2 p) {
-        if (PassTerrain.Contains(p)) return "footsteps_rocks";
         if (world.GravelPaths.Covers(p)) return "footsteps_gravel";
+        float along = TunnelTerrain.Along(p);
+        if (along >= 0 && along <= TunnelTerrain.Length && world.Tunnel.Stands(p)) return "footsteps_rocks";
         if (Terrain.InLake(p, 1) || BadlandsTerrain.InWater(p)) return "footsteps_water";
         foreach (var c in Cliff.All) if (c.DistanceTo(p) < Cliff.Depth + 3) return "footsteps_rocks";
         foreach (var t in world.Things) if ((t.Kind == ThingKind.Stone || t.IsDeposit) && t.Remaining > 0 && t.Pos.DistanceTo(p) < 1.3f) return "footsteps_rocks";

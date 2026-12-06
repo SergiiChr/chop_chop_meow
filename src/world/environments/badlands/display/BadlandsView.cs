@@ -9,8 +9,7 @@ internal sealed partial class BadlandsView : Node3D {
     private static readonly StringName Viewer = "viewer", CameraBack = "camera_back", ClearForeground = "clear_foreground";
     private static readonly Lazy<BadlandsMesh.Chunk[]> Chunks = new(BadlandsMesh.Build);
     private static readonly Lazy<Mesh> Portal = new(BadlandsPortal.Build);
-    /// <summary>The ground and rock material, which the pass's rock shares.</summary>
-    internal static readonly ShaderMaterial GroundMaterial = Material("res://assets/environment/badlands/ground.gdshader");
+    private static readonly ShaderMaterial GroundMaterial = Material("res://assets/environment/badlands/ground.gdshader");
     private static readonly ShaderMaterial Water = LakeAppearance.CreateMaterial(WaterBody.Lake, false);
 
     public override void _Ready() {
@@ -32,6 +31,10 @@ internal sealed partial class BadlandsView : Node3D {
         var portal = new MeshInstance3D { Mesh = Portal.Value, Name = "FarCaveMouth", Position = new Vector3(mouth.X, 0, mouth.Y) };
         portal.SetSurfaceOverrideMaterial(0, GroundMaterial);
         AddChild(portal);
+        var axis = TunnelTerrain.Inward;
+        var tunnel = TunnelTerrain.BadlandsEnd;
+        GroundMaterial.SetShaderParameter("portal_inset", TunnelTerrain.PortalInset);
+        GroundMaterial.SetShaderParameter(TunnelAxis, new Vector4(tunnel.X, tunnel.Y, axis.X, axis.Y));
         var grass = new List<(Transform3D, Color)>(80);
         for (int i = 0; i < 80; i++) {
             float angle = i * 2.399963f, distance = 2.1f + i % 17 * .24f;
@@ -47,6 +50,14 @@ internal sealed partial class BadlandsView : Node3D {
     }
 
     private bool clearing;
+    private static readonly StringName TunnelSize = "tunnel_size", TunnelAxis = "tunnel_axis";
+    private Vector2 tunnelSize;
+
+    internal void TunnelOpening(Vector2 size) {
+        if (size == tunnelSize) return;
+        tunnelSize = size;
+        GroundMaterial.SetShaderParameter(TunnelSize, size);
+    }
 
     /// <summary>Leaves overhead foreground rock out round the player where they would otherwise be hidden.</summary>
     public void Watch(Vector3 viewer, Vector3 cameraBack, bool clear) {
@@ -91,7 +102,7 @@ internal sealed partial class BadlandsView : Node3D {
         mesh.Begin(Mesh.PrimitiveType.Triangles);
         mesh.SetNormal(Vector3.Up);
         mesh.SetColor(new Color(0, 0, 0, 0));
-        Vector2[] corners = [new(-12, -12), new(12, -12), new(12, 3), new(-12, 3)];
+        Vector2[] corners = [new(-15, -12), new(12, -12), new(12, 3), new(-15, 3)];
         foreach (int index in new[] { 0, 2, 1, 0, 3, 2 }) {
             var at = BadlandsTerrain.Point(corners[index].X, corners[index].Y);
             mesh.AddVertex(new Vector3(at.X, -.035f, at.Y));

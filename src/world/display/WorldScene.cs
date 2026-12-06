@@ -486,7 +486,7 @@ public partial class WorldView {
             case "wolf feed": {
                     // Tearing at the side of the fallen player's belly.
                     wolf.Feed(Elapsed, dt, false);
-                    (place, wolf.Yaw) = FeedingSpots.OnTheBody(FeedingSpots.BodyLine(reviewPerson), .4f, 1);
+                    (place, wolf.Yaw) = FeedingSpots.OnTheBody(wolf, FeedingSpots.BodyLine(reviewPerson), .4f, 1);
                     wolf.Root.Rotation = new Vector3(0, wolf.Yaw, 0);
                     person = ActorAction.Devoured; downed = 1;
                     break;
@@ -502,7 +502,7 @@ public partial class WorldView {
                         wolf.Pinned = 0; wolf.Stand(Elapsed, dt, true);
                     } else if (air <= 0) wolf.Move(dt * (3 - WolfSnap.ThroatJawsAhead - .12f) / length, dt, true, false);
                     else if (progress < 1)
-                        wolf.Leap(progress, dt, jawsUp: FallBackView.Throat(Vector2.Zero, Vector2.Up, 0).Y);
+                        wolf.Leap(progress, dt, jawsUp: FallBackView.Throat(Vector3.Zero, Vector2.Up, 0).Y);
                     else {
                         wolf.Pinned += dt;
                         PinAt(wolf, Vector2.Zero, FeedingSpots.PawsOnChest(wolf, reviewRigs[0]), Elapsed, dt);
@@ -574,7 +574,7 @@ public partial class WorldView {
         if (reviewRigs.Count == 0) return;
         reviewPerson.Update(Vector2.Zero, person, track, dt);
         Pose(reviewRigs[0], reviewPerson, null);
-        if (downed > 0) FallBackView.FallBack(reviewRigs[0], reviewPerson, reviewPerson.Pose, downed, false, clip == "wolf leap" ? wolf : null);
+        if (downed > 0) FallBackView.FallBack(reviewRigs[0], reviewPerson, reviewPerson.Pose, downed, false, clip == "wolf leap" ? wolf : null, StandsAt(reviewPerson.Position));
     }
 
     private void UpdateWaterReview(string vessel) {

@@ -112,7 +112,7 @@ Simulation and data:
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
 | `src/buildings/model/Removal.cs` | A removal target: a building, gravel path tile or steel pipe tile |
 | `src/paths/GravelPaths.cs` | Gravel path tiles: where one may go, laying and taking one up, and how much faster walkers are on gravel |
-| `src/paths/WalkSearch.cs` | Finds routes around water and building footprints, over the valley, the pass and the Badlands |
+| `src/paths/WalkSearch.cs` | Finds routes around water and building footprints, over the valley and the Badlands |
 | `src/glass/GlassBlowing.cs` | Glass batches, worker readiness, temperature, and melting |
 | `src/pipes/SteelPipes.cs` | Steel pipe tiles beneath the surface, their shapes, rotations and shared connections |
 | `src/pipes/model/PipeShape.cs`, `src/pipes/model/PipeTile.cs` | Straight, tee and cross shapes, and tile rotation |
@@ -199,13 +199,14 @@ UI and input:
 | `src/MessageStack.cs` | The fading message stack at the top of the screen |
 | `src/RecoveryPrompt.cs` | The "Skip to morning?" prompt |
 | `src/mines/display/MinePanel.cs` | The mine's building steps, miners and outputs |
+| `src/ui/WorkerHats.cs` | Hats showing open and assigned crew places at a mine or tunnel |
 | `src/Style.cs` | The shared enamel camp-gear look (speckled enamel boards with a cream rim, beige wells, cream slots, brick for what is active or wanted, Fredoka and Nunito) and the heat and cart-road dials |
 | `src/SidePanel.cs` | The side panel: opening and closing its pages, selecting what it inspects, its size, and `PageMemory`, what outlasts a page |
 | `src/BackpackDrawer.cs` | The backpack drawer above the hotbar |
 | `src/InspectPage.cs` | Picks the page for the selected thing or worker, and `ThingPage`, the base of a page about one thing |
 | `src/PagePanel.cs` | `PagePanel`, the base of every page |
 | `src/buildings/stations/display/ProcessRow.cs` | The process row every station shares and the fuel row under its bar |
-| `src/JobRow.cs` | A place's job buttons, their worker lists and what each job is called |
+| `src/jobs/display/JobRow.cs` | A place's job buttons, their worker lists and what each job is called |
 | `src/storage/display/FilterWindow.cs` | The filter window beside the panel |
 | `src/items/display/ItemMoves.cs` | What clicking an item does: reach, refusals and the crate-in-crate warning |
 | `src/items/display/Grid.cs` | Draws the icon-slot grids |
@@ -235,8 +236,8 @@ UI and input:
 | `src/PageText.cs` | How panels word durations and costs |
 | `src/BlackHole.cs` | The crate-in-crate warning, collapse shader and game over screen |
 | `src/trade/display/MarketPanel.cs` | The trading post market, hiring offers and price sheet |
-| `src/CrewPanel.cs` | The crew cards and a worker's own panel, with their hands and tool slot |
-| `src/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
+| `src/actors/workers/display/CrewPanel.cs` | The crew cards and a worker's own panel, with their hands and tool slot |
+| `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
 | `src/farms/display/FarmPanel.cs` | A farm plot's stages, input column, harvest row and fill bars |
 | `src/buildings/sleep/cabins/display/CabinPanel.cs` | A cabin: its door and key, the roof barrel and the shared sleep controls |
@@ -261,15 +262,20 @@ UI and input:
 | `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river and streams, walkable ground and matching ground heights |
 | `src/world/environments/badlands/model/BadlandsGrowth.cs` | What grows on each square of the Badlands: grass and reeds to draw, and the birches, rocks and bushes a new world gets as real resources, some with dry leaves |
 | `src/world/environments/badlands/model/BadlandsWildlife.cs` | Deer and boar routes and each animal's place from the world's clock |
-| `src/world/environments/pass/model/PassTerrain.cs` | The trail over the hills, cut into the valley's and the Badlands' ground at the same height |
-| `src/world/environments/pass/MountainPass.cs` | The rock sections that close the trail and the blasts that bring them down |
-| `src/world/environments/pass/display/PassRockShape.cs`, `src/world/environments/pass/display/PassView.cs` | The standing rock sections as drawn, and a blasted one sinking to the trail |
 | `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits set in the walls of the cave's passages, their drawn size and their meshes |
 | `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs`, `src/explosives/model/BlastRock.cs` | Explosive charges: putting down, picking up, lighting the fuse with a torch or flint and steel, and what a blast kills, destroys and breaks |
 | `src/explosives/display/ChargeProp.cs`, `src/explosives/display/ChargeShape.cs`, `src/explosives/display/ChargePanel.cs`, `src/explosives/display/FuseGauge.cs` | A charge on the ground with the spark on its fuse, its panel and the burning fuse drawn in it |
-| `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, the dust over fallen pass rock and the stones that roll from it, and the torn body parts and blood |
+| `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, the stones that roll from broken rocks, and the torn body parts and blood |
 | `src/world/environments/caves/CaveBlockage.cs`, `src/world/environments/caves/display/CaveBlockageProp.cs` | The far exit's stone deposit and its falling rocks |
 | `src/world/environments/caves/model/CaveDaylight.cs`, `src/world/environments/caves/display/CaveMouthLight.cs`, `src/world/environments/caves/display/CaveSunshaft.cs` | Sunlight entering the valley and Badlands cave mouths and the light it scatters inside |
+| `src/world/environments/tunnel/TunnelProject.cs`, `src/world/environments/tunnel/TunnelProject.Rubble.cs`, `src/world/environments/tunnel/model/TunnelStage.cs` | Progress at the single surveyed site, individual charge spots, the wall-mounted charges, common fuse, supplies and completion |
+| `src/world/environments/tunnel/display/TunnelFuseView.cs` | Burning cord and ember from its free end to each charge, driven by the fuse timer and the blast sequence |
+| `src/world/environments/tunnel/display/TunnelLightView.cs`, `src/world/environments/tunnel/display/TunnelHeadlamp.cs` | Daylight at the mouths and working headlamps |
+| `src/world/environments/tunnel/display/TunnelRubbleShape.cs` | The sloping bank of fallen rock across the passage and the small piles behind the shovelers |
+| `src/world/environments/tunnel/display/TunnelCrewView.cs` | The worker's shovel stroke, toss to a pile, pickup and carried stone |
+| `src/world/environments/tunnel/display/TunnelGps.cs`, `src/world/environments/tunnel/display/TunnelPanel.cs`, `src/world/environments/tunnel/display/TunnelSpotPanel.cs` | Direction to the valley marker and controls for each stage |
+| `src/world/environments/tunnel/model/TunnelTerrain.cs`, `src/world/environments/tunnel/TunnelProject.Geometry.cs` | The straight floor, limits of the excavation and work spots between the valley cliff and the tunnel’s Badlands entrance |
+| `src/world/environments/tunnel/display/TunnelShape.cs`, `src/world/environments/tunnel/display/TunnelView.cs`, `src/world/environments/tunnel/display/TunnelMarkerProp.cs` | The rock, grey masonry and cutaway, together with the survey board and explosive spots |
 | `src/world/environments/badlands/display/BadlandsView.cs`, `src/world/environments/badlands/display/BadlandsMesh.cs`, `src/world/environments/badlands/display/BadlandsPlants.cs`, `src/world/environments/badlands/display/BadlandsPortal.cs` | Chunked Badlands rock and ground, its grass and reeds, the steppe's foliage and dry leaves, and the far cave arch |
 | `src/world/environments/caves/ValleyCaves.cs` | The caves' passages and places in valley coordinates, from the hand-drawn map: X1, the campfire room, the skeleton's end, the dead ends, the blocked exit and each den's crawl |
 | `src/world/environments/caves/model/CaveMap.cs`, `src/world/environments/caves/model/CaveTunnel.cs`, `src/world/environments/caves/model/CaveBend.cs`, `src/world/environments/caves/model/CaveSpot.cs` | A cave as passages of bends half a metre apart: where a player can stand and slide, the ceiling over them, routes between places, and the open space the rock is drawn round |
@@ -1839,6 +1845,7 @@ Both are boxes a player in reach of the worker (`World.Reaches`) picks up from a
 
 Chests have separate item allowlists for input and output.
 A debug chest in a playtest save sets the inventory's `UnlimitedSlots` and adds a spare cell whenever the last one fills.
+Its input and output filters start empty. Players can move supplies by hand or enable worker access in the filter window.
 Storage with a filter window has `Inventory.Gated` set: there an empty list lets nothing through and `Inventory.Everything`, shown as an "A" cell, lets every item through.
 `Inventory.Filter` keeps `Everything` alone in its row.
 `World.Add` gives a chest and tool station an empty input list and `Everything` as output (`Inventory.GateNew`), and a pile, barrel and trading post empty lists; every crate's contents get the chest's lists when made (`World.NewCrate`), packed or not.
@@ -2077,6 +2084,46 @@ The price sheet stays open beside the trading post while the player ships, hires
 The price sheet shows `SaveState.Prices`, a snapshot of sale prices.
 It is taken when a cart returns, or when a worker on the trading post's deliveries job comes back from a price errand (`Worker.Away`).
 Trades always use the live price, so the sheet can be out of date.
+
+### Tunnel workers
+
+The tunnel's work stages share progress across their workers.
+Two workers with pickaxes can dig the utility tunnel, five with shovels can clear rubble, and five with steel hammers can line it.
+Each stage takes three worker-days of actual work at the face, with walking, deliveries and breaks outside that time.
+Masons work on separate bricks along both side walls. Each finishes the hammer swing before walking to the next brick.
+The work stands advance as the face moves. A player with a pickaxe can hold right mouse on the rock face to dig
+the utility tunnel alongside the crew. Each worker steps into reach, plants their feet for the pickaxe swing, and
+strikes their own part of the face with the same rock chips, dust, sparks and sound as the player.
+Timed construction at a tunnel, mine or Pier uses the same progress bar, with one builder's total working days above it.
+The stage panel shows one hat per available crew place and identifies the assigned workers on hover.
+During placement the cliff carries the outline of the planned entrance.
+Once marked, either the entrance rock or the survey sign opens the Tunnel panel.
+During rigging, **Haul** workers fetch available charges and carry each to its own empty wall spot.
+The player can still supply a spot by hand and lights the common fuse when the last charge is in.
+The interior uses the cave's dark surroundings and overhead cutaway around the player. All cave and tunnel mouths show the same sunlit view outdoors in either camera, bounded by each opening and dimming with the sun.
+Worker headlamps switch on at the tunnel mouth and stay lit while the worker walks, waits, shovels or carries stone inside. The Badlands tunnel mouth and the natural cave
+mouth are ten metres apart and each leads back to its own passage.
+
+The charges go off 90 milliseconds apart. Each blast blocks a stretch of the widened passage. Shovelling reopens the floor from the valley end.
+At the Badlands mouth the last two rubble slopes meet. Workers uncover daylight above the bank before the floor opens.
+The site offers one **Clear** assignment. Shovelers work side by side and throw stone onto small piles behind their
+positions. They finish their current stroke before leaving the face to carry stone.
+They keep both hands on the shovel as they step up between strokes. Carriers prefer a full load, reserve it and
+approach their piles from different sides. Equipped workers shovel whenever there is no load for them. Each new batch
+stays where it was dug while workers carry earlier batches. A lone worker alternates between shovelling and carrying.
+Each combined hour of shovelling produces 64 stone, and the stage's last part-hour its share of that. Carriers take up to 12 stone at a time to a chest, pile or placed
+crate that accepts it, even after reassignment. They use storage on their side of the rubble until the passage opens.
+Another tunnel worker can retrieve rubble left in a recovery box when its carrier leaves.
+One worker at a time goes for each box (`Worker.TunnelBox`).
+While no worker in the crew holds a steel shovel, the clearers say they need one rather than wait for rubble.
+The supply stage waits until the crew has cleared the full length, finished its last shovel stroke and delivered
+its last load.
+
+Workers on Haul bring stone bricks and sand to the site, and a player can deliver them directly.
+Water can be poured from vessels or delivered through the site's installed plumbing.
+The site consumes the full order once any held supply stacks are released, then stops accepting deliveries.
+The masons spread across two rows at the work face so all five have room to swing their hammers.
+When the lining is complete, the site's tunnel work and Haul jobs come off every worker (`World.DropJob`).
 
 ### Mines
 
@@ -2396,32 +2443,16 @@ The river is deeper than that all the way across the map, so nobody crosses it o
 Deer and boars take their places from the world's clock (`BadlandsWildlife.At`), so every window sees the same walk and
 no animal is saved. A window runs that clock on between updates (`LocalClock`).
 
-### The pass
-
-`PassTerrain` is a trail over the hills between the valley and the Badlands, along the world's Y.
-Both regions' ground is cut to it (`PassTerrain.Carve`, from `MountainShape.Height` and `BadlandsTerrain.BuildGround`):
-steep on the far side, and no higher than a low bank and a gentle rise on the side the camera looks from, so a player
-on the trail stays in view.
-A player on the trail walks at `PassTerrain.Height`, and the view draws the valley's ground or the Badlands' on either
-side of `PassTerrain.ViewSeam`, going dark for the change as it does at a cave mouth.
-`MountainPass` closes the trail with `MountainPass.Sections` sections of rock in a row. `SaveState.PassCleared` holds a
-bit for each one down. `World.GroundOpen` refuses a step into a standing section, and a blast brings down each
-section whose footprint lies within `Explosives.BlastRadius` of it.
-Each fallen section leaves two small stone deposits (`Thing.Small`, `World.SmallStonePile`) and three loose heaps in
-its middle third (`MountainPass.Litter`), clear of where the next charge goes.
-The view sinks the blasted section into its dust over a second (`PassView.Collapse`), so they come out of it, while
-loose stones roll off along the trail and fade.
-Route searches cover the valley, the pass and the Badlands (`WalkSearch`), so workers cross an opened pass and work
-on it and beyond.
-A search with no way through visits every tile it can reach, so the search keeps what the Badlands' ground, which
-never changes, answered for each tile.
-
 ### Saltpeter
 
 `Saltpeter.Furnish` sets the deposits of a new world from a fixed seed: about one every 24 metres along each passage
 that is not a room or a crawl, each with 10 to 200 saltpeter and more small ones than large.
 A deposit sits in the face of the drawn wall to one side of the passage (`ValleyCaves.Wall`), where there is floor to
 stand on in front of it, and its `Thing.Rotation` points into the rock.
+At dawn `Saltpeter.AtDawn` replaces at most one mined-out or blasted deposit, up to 13 active deposits.
+The server chooses the next free mineable wall site in a shuffled pool, taking care not to place a deposit near
+an existing cave object or player. Each new world starts at a random place in that pool and saves its position there
+as `SaveState.NextSaltpeterSite`. Added deposits travel in ordinary thing updates.
 It is a resource of the caves (`Thing.CaveFloor`) mined with a pickaxe, drawn at `Saltpeter.Size` of what is left in it.
 Its model is a vein of crusts (`SaltpeterShape.Seam`), each rooted behind the wall's face where that face really is
 (`SaltpeterShape.Wall`), so the crowns stand out of the uneven rock.
@@ -2442,16 +2473,14 @@ A charge on the ground is a `ThingKind.ExplosiveCharge` thing. `Thing.Fuse` hold
    `Boats.Destroy`, `Piers.Destroy`). The blast keeps where each broken rock or deposit stood (`Blast.Rocks`), so each
    window rolls rubble from it. Another charge has its fuse cut to a moment. Gravel path tiles and pipes in
    reach go too.
-4. `MountainPass.Blast` brings down the rock sections in reach, and the blast keeps which (`Blast.PassSections`), so
-   each window rolls stones from them along the trail as far as the next standing rock (`BlastView`).
-5. `WolfPatrols.Blast` brings down each den whose mouth, or whose end of its crawl underground, is in reach
+4. `WolfPatrols.Blast` brings down each den whose mouth, or whose end of its crawl underground, is in reach
    (`SaveState.DensDestroyed`, one bit a den). No wolf leaves such a den at dusk, none comes at a player in its
    crawl, and its wolf is gone, in the den or out of it in the caves. The crawl is closed `WolfPatrols.CrawlFall`
    metres in (`WolfPatrols.Buries`, asked by `Caves.Move` and `Caves.MoveGuest`), and a player past that is put out
    at the fall. `DenView` hides the den's rock, has `TerrainView.HollowDen` lower the ground's heights to a bowl
    where it stood, and shows the rock fall in the crawl. `GroundDressing` clears the meadow from the bowl and
    darkens its ground. A den that stands again in a replaced world gets its slope back.
-6. The blast is added to `SaveState.Blasts` with its victims and stays there a few seconds.
+5. The blast is added to `SaveState.Blasts` with its victims and stays there a few seconds.
 
 `SaveState.Blasts` travels in the world's state entry, so every window shows a blast it has not shown yet
 (`BlastView`), whatever it missed on the line. A person's parts are a fresh `ActorRig` taken apart (`ActorRig.Sever`).

@@ -20,7 +20,7 @@ public partial class Game {
         BoatNetScene, PierNetScene, SurfaceCrossingNetScene, GoalNetScene, CampfireMusicNetScene, SwingsNetScene,
         FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene,
         BarrelNetScene, ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene,
-        DiaryNetScene, CabinNetScene, FoodEffectNetScene,
+        DiaryNetScene, TunnelNetScene, CabinNetScene, FoodEffectNetScene,
     ];
 
     private async void RunNetCheck(bool hosting) {
@@ -214,6 +214,7 @@ public partial class Game {
         Require(player.Mode is ClickMode.Normal, "Joining must end placement.");
         Require(view.Selection == default, "Joining must clear the selection.");
         Require(world.Backpack["coal"] == 2, "A guest must come back with what it carried when it left.");
+        RequireFinishedTunnelInWindow();
         await CloseWithEsc(); await Click(view.Screen(NetChest, .3f));
         Require(view.Selection != default, "The guest must select the chest before the line drops.");
         await KeyStroke(Key.Key3);
@@ -225,6 +226,7 @@ public partial class Game {
         Require(view.Selection == default, "A lost connection must clear the selection.");
         await Until(() => world.Remote && !startMenu.Visible, "a dropped guest getting back in by itself", 90);
         Require(world.Backpack["coal"] == 2, "A guest must reconnect with what it carried when the line dropped.");
+        RequireFinishedTunnelInWindow();
         await LeaveGame();
         await JoinFromStart();
         Signal("joined");

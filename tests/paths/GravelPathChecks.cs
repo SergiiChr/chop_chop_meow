@@ -18,7 +18,7 @@ public static class GravelPathChecks {
         Test(CheckASteelHammerAtTheBenchCrushesAStoneIntoGravel, data);
         Test(CheckGravelCannotBeCrushedByHand, data);
         Test(CheckAPathTileCostsFourGravel, data);
-        Test(CheckNoPathIsLaidInTheBadlandsOrInThePassRock, data);
+        Test(CheckNoPathIsLaidInTheBadlands, data);
         Test(CheckAPathTileGoesUnderBuildingsAndBuildingsGoOverIt, data);
         Test(CheckAPathTileKeepsOffWaterAndStandingResources, data);
         Test(CheckAPathTileClearsAStumpAway, data);
@@ -68,7 +68,7 @@ public static class GravelPathChecks {
             "a path tile should not be laid with three gravel");
     }
 
-    private static void CheckNoPathIsLaidInTheBadlandsOrInThePassRock(GameData data) {
+    private static void CheckNoPathIsLaidInTheBadlands(GameData data) {
         var world = EmptyWorld(data);
         Give(world, "gravel", 8);
         var steppe = BadlandsTerrain.Point(9, 35);
@@ -76,11 +76,6 @@ public static class GravelPathChecks {
         var tile = Terrain.TileAt(steppe + new Vector2(0, 1));
         world.Construction.Build(ThingKind.GravelPath, tile);
         Require(!world.GravelPaths.Laid(tile) && world.Backpack["gravel"] == 8, "gravel should not be laid in the Badlands, which have none of the valley's tiles");
-        // The first rock of the pass stands over the valley's tiles.
-        var rock = Terrain.TileAt(new Vector2(PassTerrain.Centre(5), 5));
-        world.Player = new Vector2(PassTerrain.Centre(10.5f), 10.5f);
-        world.Construction.Build(ThingKind.GravelPath, rock);
-        Require(!world.GravelPaths.Laid(rock) && world.Backpack["gravel"] == 8, "gravel should not be laid inside the pass's standing rock");
     }
 
     private static void CheckAPathTileGoesUnderBuildingsAndBuildingsGoOverIt(GameData data) {

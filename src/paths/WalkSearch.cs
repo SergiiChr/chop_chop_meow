@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 
 /// <summary>
 /// Searches walkable tiles with reusable buffers, checking solid footprints in the cells a step crosses.
-/// Its tiles cover the valley, the pass and the Badlands, so a route can lead from one to the other over the pass.
+/// Its tiles cover the valley and the Badlands.
 /// </summary>
 internal sealed class WalkSearch(World world) {
     internal enum Result { Searching, Found, Blocked }
@@ -19,17 +19,17 @@ internal sealed class WalkSearch(World world) {
 
     /// <summary>The corner of the searched tiles with the lowest coordinates, and how many tiles lie along each side.</summary>
     private static readonly Vector2I Corner = new(
-        Math.Min(0, Mathf.FloorToInt(BadlandsTerrain.Mouth.X - BadlandsTerrain.HalfWidth)),
-        Math.Min(0, Mathf.FloorToInt(BadlandsTerrain.Mouth.Y - BadlandsTerrain.Length)));
-    private static readonly int Width = Math.Max(Terrain.Size, Mathf.CeilToInt(BadlandsTerrain.Mouth.X + BadlandsTerrain.HalfWidth) + 1) - Corner.X,
+        Math.Min(0, Mathf.FloorToInt(BadlandsTerrain.Origin.X - BadlandsTerrain.HalfWidth)),
+        Math.Min(0, Mathf.FloorToInt(BadlandsTerrain.Origin.Y - BadlandsTerrain.Length)));
+    private static readonly int Width = Math.Max(Terrain.Size, Mathf.CeilToInt(BadlandsTerrain.Origin.X + BadlandsTerrain.HalfWidth) + 1) - Corner.X,
         Height = Terrain.Size - Corner.Y;
 
     private static bool Searched(Vector2I tile) => (uint)(tile.X - Corner.X) < Width && (uint)(tile.Y - Corner.Y) < Height;
     private static int Index(Vector2I tile) => (tile.Y - Corner.Y) * Width + tile.X - Corner.X;
     private static Vector2 Tile(int index) => new(index % Width + Corner.X, index / Width + Corner.Y);
 
-    /// <summary>Tiles further toward the Badlands than this lie past the pass, on ground that never changes.</summary>
-    private static readonly int FixedGroundBelow = Mathf.FloorToInt(PassTerrain.BadlandsEnd.Y) - 1;
+    /// <summary>Tiles further into the Badlands than its cave mouth lie on ground that never changes.</summary>
+    private static readonly int FixedGroundBelow = Mathf.FloorToInt(TunnelTerrain.BadlandsEnd.Y - TunnelTerrain.BadlandsApron);
     private const byte Stands = 1, Closed = 2;
     /// <summary>What that ground answered for each tile asked so far, or zero. Every search shares it.</summary>
     private static readonly byte[] fixedGround = new byte[Width * (FixedGroundBelow - Corner.Y)];
@@ -129,6 +129,7 @@ internal sealed class WalkSearch(World world) {
         int i = 0;
         foreach (var kind in World.WalkBlockers)
             foreach (var thing in world.ThingsOf(kind)) {
+                if (thing.CaveFloor.HasValue) continue;
                 if (i >= layout.Count || layout[i++] != (thing.Id, thing.Pos)) return true;
             }
         return i != layout.Count;
@@ -141,6 +142,7 @@ internal sealed class WalkSearch(World world) {
         foreach (var kind in World.WalkBlockers) {
             float radius = World.Footprint(kind);
             foreach (var thing in world.ThingsOf(kind)) {
+                if (thing.CaveFloor.HasValue) continue;
                 var center = thing.Pos;
                 if (rememberLayout) layout.Add((thing.Id, center));
                 var min = Cell(center - Vector2.One * radius);
@@ -156,8 +158,8 @@ internal sealed class WalkSearch(World world) {
     }
 
     /// <summary>
-    /// Whether a walker can stand on a tile. Past the pass's far end nothing changes the Badlands' ground, so what it
-    /// answers for a tile there is kept: a search with no way through asks it of every tile it can reach.
+    /// Whether a walker can stand on a tile. The Badlands' ground beyond the cave mouth never changes, so its answer
+    /// for a tile there is kept. A search with no way through asks it of every tile it can reach.
     /// </summary>
     private bool Open(Vector2I tile) {
         if (tile.Y >= FixedGroundBelow) return Open((Vector2)tile);

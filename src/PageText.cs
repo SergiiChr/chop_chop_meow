@@ -50,7 +50,7 @@ public static class PageText {
     }
 
     /// <summary>A number of working days in words, such as "1 working day".</summary>
-    public static string Workdays(float days) => days == 1 ? "1 working day" : $"{days:0.#} working days";
+    public static string Workdays(float days) => days == 1 ? "1 working day" : $"{days:0.##} working days";
 
     /// <summary>Each input with how many it takes.</summary>
     public static string Cost(World world, Dictionary<string, int> cost) {

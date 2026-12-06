@@ -173,6 +173,7 @@ public sealed partial class World {
 
     private bool TakesLiquid(Thing t, string liquid) =>
         t.Kind == ThingKind.Barrel ? Barrels.CanHold(t, liquid)
+        : t.Kind == ThingKind.Tunnel ? liquid == Water.Liquid && Tunnel.Need(t, liquid) > 0
         : t.Kind == ThingKind.Farm || TreePlanting.NeedsWater(t) ? liquid == Water.Liquid : Pending(t, liquid);
 
     /// <summary>
@@ -183,7 +184,22 @@ public sealed partial class World {
     /// </summary>
     /// <param name="into">The thing that owns <paramref name="to"/>, or null for the backpack or a worker's bag.</param>
     /// <param name="room">Most units, or liters of a liquid, that may land in <paramref name="to"/>, such as what a station's input slot has left.</param>
-    private int Carry(Inventory from, Inventory to, Thing? into, string item, int quantity, int room = int.MaxValue) {
+    private int Carry(Inventory from, Inventory to, Thing? into, string item, int quantity, int room = int.MaxValue) =>
+        into?.Kind == ThingKind.Tunnel && to == into.Inventory
+            ? CarryTunnelSupplies(into, from, item, quantity, room)
+            : CarryItems(from, to, into, item, quantity, room);
+
+    /// <summary>Hands over solid lining materials or pours water from the selected vessels while the tunnel still needs it.</summary>
+    internal int CarryTunnelSupplies(Thing site, Inventory from, string item, int count, int room = int.MaxValue) {
+        string supply = PoursInto(site, site.Inventory, item, from.Object(item))?.Liquid ?? item;
+        int need = Math.Min(room, Tunnel.Need(site, supply));
+        if (count <= 0 || need <= 0) return 0;
+        int moved = CarryItems(from, site.Inventory, site, item, count, need);
+        if (moved > 0) Tunnel.CheckSupplies(site);
+        return moved;
+    }
+
+    private int CarryItems(Inventory from, Inventory to, Thing? into, string item, int quantity, int room) {
         if (into?.Kind == ThingKind.Farm && to == into.Inventory)
             room = Math.Min(room, Barrels.CanPourWater(Data, item, from.Object(item)) ? Farms.WaterRoom(into) : to.SlotRoom(item));
         if (into?.Kind == ThingKind.Packer && to == into.Inventory) room = Math.Min(room, PackingRoom(into, item));

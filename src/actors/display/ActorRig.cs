@@ -46,6 +46,7 @@ public sealed class ActorRig {
     /// <summary>The torch flame and its light, animated by the view while the torch burns.</summary>
     public readonly Node3D Flame;
     public readonly OmniLight3D TorchLight;
+    internal readonly TunnelHeadlamp? Headlamp;
     internal const float TorchLightRange = 5, TorchLightAttenuation = 1.4f;
     internal static float TorchLightEnergy(float night) => .3f + night * 1.3f;
     internal LanternWear? Lanterns { get; }
@@ -125,6 +126,7 @@ public sealed class ActorRig {
             case ActorSkin.Worker:
                 BuildWorkerDetails(worn.Skin, worn.Hair, worn.Hips);
                 HardHat(head);
+                Headlamp = new TunnelHeadlamp(head);
                 campfireInstruments = new(3);
                 foreach (var instrument in CampfireInstrumentShape.All) {
                     var prop = CampfireInstrumentShape.Create(instrument, worn.Skin);
@@ -497,6 +499,11 @@ public sealed class ActorRig {
 
     /// <summary>Where the tip of the shovel's blade is from the rig's root, under the pose just shown.</summary>
     public Vector3 ShovelTip => FromForearm(false, shovel.Transform * new Vector3(0, -ActorAnimation.ShovelLength, 0));
+
+    /// <summary>The hollow of the blade where its load rests.</summary>
+    internal Vector3 ShovelLoad => FromForearm(false, shovel.Transform * new Vector3(0, -.82f, -.06f));
+
+    internal void HideCrate() => crate.Hide();
 
     /// <summary>
     /// Lays the shovel's shaft from the right fist through the left, as both hands hold it, and turns the blade's face up and away from the digger.
