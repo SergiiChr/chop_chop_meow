@@ -1713,7 +1713,7 @@ public sealed partial class World {
         if (box == null) {
             S.Actor.Blown = true; S.Mauled = false;
             S.Health = S.Actor.BonusHealth = 0;
-            S.Wolves.RemoveAll(w => w.Target == S.Actor.Id);
+            WolfMeals.Release(S.Actor.Id);
             Say($"{Explosives.Blown} Respawning in {Data.RespawnSeconds:0} seconds.");
             return;
         }
@@ -1722,9 +1722,8 @@ public sealed partial class World {
             && (S.Mauled || Hunters.Any(w => w.Pos.DistanceTo(Player) < LeapRange));
         if (wolfKill) foreach (var item in box.Inventory.Items.Keys.Where(id => IsFood(box.Inventory, id) && !Data.IsCanned(id)).ToArray()) SpendContents(box.Inventory, item, box.Inventory[item]);
         const string ate = "Wolves ate food in your backpack.";
-        // The wolves that hunted the player eat the body they left, or leave when there is none.
-        if (corpseId != 0) WolfMeals.Release(S.Actor.Id);
-        else if (S.Players.Contains(S.Actor)) S.Wolves.RemoveAll(w => w.Target == S.Actor.Id);
+        // The wolves that hunted the player stop hunting them and look for a body to eat: they go home only once fed.
+        if (corpseId != 0 || S.Players.Contains(S.Actor)) WolfMeals.Release(S.Actor.Id);
         if (S.Mauled) { Say(ate); return; }
         string location = aboard ? "where you boarded the boat" : "where you fell";
         Say(wolfKill ? ate : $"You collapsed. Your belongings are in a recovery box {location}. Respawning in {Data.RespawnSeconds:0} seconds.");

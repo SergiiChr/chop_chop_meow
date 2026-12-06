@@ -931,7 +931,8 @@ A body's `Thing.Progress` counts the seconds wolves have eaten it, once however 
 eating (`GameData.HourSeconds`) the body stays for the rest of its day. Each wolf that was eating it is fed and
 goes back to its den for the night (`WolfMode.Home`), and one still on its way to it looks for the next body.
 An eating wolf notices only a player within `GameData.WolfSightRange` and hunts them. Bodies in the caves are not
-eaten. A death that leaves no body, such as one from hunger, still sends the wolves that hunted that player away.
+eaten. A death that leaves no body, such as one from hunger or a blast, also stops the wolves that hunted that player
+hunting them: they patrol and look for a body, and go home only once fed.
 
 ### Sight and fog of war
 

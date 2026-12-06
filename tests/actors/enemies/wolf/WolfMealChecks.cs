@@ -12,6 +12,7 @@ public static class WolfMealChecks {
         Test(CheckEachWolfEatsTheBodyNearestIt, data);
         Test(CheckAnEatingWolfTurnsOnlyOnAPlayerItSees, data);
         Test(CheckAFriendKillingAPinnedPlayerDrawsThePackAndKeepsTheFood, data);
+        Test(CheckWolvesStayOutWhenTheirPlayerDiesWithoutABody, data);
     }
 
     private static void CheckAWolfEatsABodyItSmellsForAnHourThenGoesHomeFed(GameData data) {
@@ -75,5 +76,18 @@ public static class WolfMealChecks {
         world.Tick(.1f);
         Require(world.Wolves.Contains(leaper) && leaper.Target == guest.Id && !leaper.Pinning,
             "the wolf should let go of the body and turn on the friend standing over it");
+    }
+
+    private static void CheckWolvesStayOutWhenTheirPlayerDiesWithoutABody(GameData data) {
+        var world = NightWorld(data);
+        world.Player = Field;
+        var hunter = PlaceWolf(world, new Wolf { Pos = Field + new Vector2(0, 10) });
+        // A collapse from hunger leaves a recovery box but no body.
+        world.Die();
+        Require(world.ThingsOf(ThingKind.HumanCorpse).Count == 0, "a collapse should leave no body");
+        Require(world.Wolves.Contains(hunter) && hunter.Target == 0 && hunter.Mode == WolfMode.Patrol,
+            $"the wolf should stop hunting the dead player and stay out on patrol, not {hunter.Mode} after {hunter.Target}");
+        SafeTick(world, data.RespawnSeconds + 1);
+        Require(world.Wolves.Contains(hunter) && !world.Dead, "the unfed wolf should still be out after the player wakes");
     }
 }
