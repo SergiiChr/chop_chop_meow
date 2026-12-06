@@ -89,7 +89,8 @@ internal sealed class TunnelJobs(World world) {
 
     private bool Clear(Worker w, Thing site, float dt) {
         var project = world.Tunnel;
-        var (crew, index, shovel) = ClearingCrew(w, site);
+        var (crew, index, shovel, crewHasShovel) = ClearingCrew(w, site);
+        w.TunnelBox = 0;
         bool finished = site.Progress >= project.StageSeconds;
         if (finished && FinishShovelStroke(w, site, ref dt)) return true;
         if (crew == 1 || !shovel || finished || w.TunnelPickup) {
@@ -106,7 +107,8 @@ internal sealed class TunnelJobs(World world) {
             case World.Kit.Lacking:
                 if (site.TunnelRubble > 0 && CollectFromPile(w, site, index, dt)) return true;
                 ResetPose(w);
-                if (w.Jobs.Count > 1 || crew == 1) return false;
+                // Without a shovel in the crew no rubble comes, so keep the missing tool as the worker's status.
+                if (w.Jobs.Count > 1 || crew == 1 || shovel || !crewHasShovel) return false;
                 w.Status = "Waiting for tunnel rubble to carry";
                 world.Walk(w, project.GrowingPile(index % 2 + 1) - TunnelTerrain.Inward * .8f, dt, .25f, exact: true);
                 return true;
@@ -143,11 +145,7 @@ internal sealed class TunnelJobs(World world) {
         w.Status = "Shovelling at the tunnel face";
         w.WorkState = WorkerWorkState.TunnelShoveling;
         if (site.Progress >= world.Tunnel.StageSeconds) return;
-        int hour = (int)(site.Progress / world.Data.HourSeconds);
-        if (world.Tunnel.Work(site, dt)) {
-            while (++hour <= (int)(site.Progress / world.Data.HourSeconds)) world.Tunnel.AddRubble(site, hour);
-            world.Got("stone");
-        }
+        if (world.Tunnel.Work(site, dt)) world.Got("stone");
     }
 
     /// <summary>A saved stroke is still underway only while the worker holds their shovel at the face.</summary>
@@ -171,20 +169,22 @@ internal sealed class TunnelJobs(World world) {
     }
 
     /// <summary>Gives shovel-equipped workers first choice of face work while the rest have stone to carry.</summary>
-    private (int Count, int Index, bool Shovel) ClearingCrew(Worker w, Thing site) {
+    private (int Count, int Index, bool Shovel, bool CrewHasShovel) ClearingCrew(Worker w, Thing site) {
         int crew = 0, index = 0, equipped = 0, equippedBefore = 0;
-        bool before = true;
+        bool before = true, crewHasShovel = false;
         foreach (var other in world.Workers) {
             if (other == w) before = false;
             if (other != w && !CanClearNow(other, site)) continue;
             crew++;
             if (before) index++;
-            if (other.Tool != "steel_shovel" || other.Bag.Count > 0) continue;
+            if (other.Tool != "steel_shovel") continue;
+            crewHasShovel = true;
+            if (other.Bag.Count > 0) continue;
             equipped++;
             if (before) equippedBefore++;
         }
         int shovels = site.TunnelRubble > RubbleStack ? 1 : (crew + 1) / 2;
-        return (crew, index, w.Tool == "steel_shovel" ? equippedBefore < shovels : equipped == 0 && index == 0);
+        return (crew, index, w.Tool == "steel_shovel" ? equippedBefore < shovels : equipped == 0 && index == 0, crewHasShovel);
     }
 
     private bool CanClearNow(Worker worker, Thing site) => world.OnDuty(worker) && worker.WageDebt <= 0
@@ -290,12 +290,16 @@ internal sealed class TunnelJobs(World world) {
         return true;
     }
 
-    /// <summary>A worker dismissed while hauling leaves their rubble for another tunnel worker to pick up.</summary>
+    /// <summary>
+    /// A worker dismissed while hauling leaves their rubble for another tunnel worker to pick up.
+    /// One worker at a time goes for each box.
+    /// </summary>
     private bool RecoverStone(Worker w, Thing site, float dt) {
         foreach (var box in world.ThingsOf(ThingKind.Grave)) {
-            if (!box.TunnelStone || box.Inventory.Free("stone") == 0) continue;
+            if (!box.TunnelStone || box.Inventory.Free("stone") == 0 || Claimed(box, w, site)) continue;
             if (FinishShovelStroke(w, site, ref dt)) return true;
             ResetPose(w);
+            w.TunnelBox = box.Id;
             w.Status = "Picking up a dropped tunnel rubble load";
             if (world.Walk(w, box.Pos, dt) && box.Inventory.TransferTo(w.Bag, "stone", Worker.BagStack, true) > 0) {
                 if (box.Inventory["stone"] == 0) box.TunnelStone = false;
@@ -303,6 +307,12 @@ internal sealed class TunnelJobs(World world) {
             }
             return true;
         }
+        return false;
+    }
+
+    private bool Claimed(Thing box, Worker w, Thing site) {
+        foreach (var other in world.Workers)
+            if (other != w && other.TunnelBox == box.Id && !other.TunnelStone && CanClearNow(other, site)) return true;
         return false;
     }
 

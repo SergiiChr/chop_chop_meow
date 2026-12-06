@@ -274,6 +274,7 @@ internal static class TunnelWorkerChecks {
             $"the lining worker must walk from the valley to the far face: {worker.Pos}, {worker.Status}");
         Require(site.TunnelStage == TunnelStage.Complete && world.Goals.Status(GoalId.BuildTunnel) == GoalStatus.Completed,
             $"hammering at the far face must finish lining and complete the goal: {worker.Status}");
+        Require(!World.HasDuty(worker, site.Id), "the finished tunnel must free its mason for other jobs");
     }
 
     private static void CheckMasonsStepBetweenCompleteStrokesAtSeparateWalls(GameData data) {

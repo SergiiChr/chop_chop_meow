@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using ChopChopMeow;
 using static Checks;
@@ -38,15 +39,47 @@ internal static class TunnelCrewSteps {
             $"{produced} stone from whole worker-hours must equal stone in piles, bags and storage, got {accountedFor}");
     }
 
-    /// <summary>Finishes the last partial worker-hour with all earlier stone delivered and the shovel still moving.</summary>
+    /// <summary>
+    /// Finishes the last partial worker-hour with all earlier stone delivered and the shovel still moving.
+    /// That part-hour puts its share of an hour's 64 stone on the piles.
+    /// </summary>
     internal static (World World, Thing Site, Worker Worker) FinalStroke(GameData data) {
         var (world, site, crew) = NearHourlyBatch(data, 1);
         var worker = crew[0];
         site.Progress = world.Tunnel.StageSeconds - .1f;
         worker.Pos = world.Tunnel.WorkSpot(site.TunnelStage, world.Tunnel.ClearingProgress, 0);
         world.Tick(.25f, sleeping: true);
-        Require(site.Progress == world.Tunnel.StageSeconds && site.TunnelRubble == 0 && worker.TunnelWorkClock == .25f,
-            "the final fraction of an hour must end partway through a stroke without producing another stone batch");
+        float hours = world.Tunnel.StageSeconds / data.HourSeconds;
+        float share = 64 * (hours - MathF.Floor(hours));
+        Require(site.Progress == world.Tunnel.StageSeconds && worker.TunnelWorkClock == .25f
+            && site.TunnelRubble > 0 && Math.Abs(site.TunnelRubble - share) <= 2,
+            $"the final fraction of an hour must end partway through a stroke with about {share:0} stone on the piles, not {site.TunnelRubble}");
         return (world, site, worker);
+    }
+
+    /// <summary>Puts a chest that takes stone on the cleared floor a few metres behind the face, for the crew to carry rubble to.</summary>
+    internal static Thing StoneChest(World world) =>
+        WorldSteps.TakeEverything(world, world.Add(ThingKind.Chest, TunnelTerrain.At(world.Tunnel.ClearedLength - 6, -.9f)));
+
+    /// <summary>
+    /// A cleared tunnel whose only stone left is a load a dismissed carrier dropped in a recovery box inside the mouth.
+    /// The box is placed as the game leaves it, since dismissing a carrier with a load also leaves stone on the piles.
+    /// </summary>
+    internal static (World World, Thing Site, Thing Box) DroppedLoad(GameData data) {
+        var (world, site) = TunnelWorkerSteps.Marked(data);
+        site.TunnelStage = TunnelStage.ClearRubble;
+        site.TunnelBlasts = world.Tunnel.SpotCount;
+        site.Progress = world.Tunnel.StageSeconds;
+        var box = world.Add(ThingKind.Grave, TunnelTerrain.At(4));
+        box.TunnelStone = true;
+        Require(box.Inventory.Add("stone", 12) == 12, "the recovery box must hold the dropped load");
+        return (world, site, box);
+    }
+
+    /// <summary>A clearing crew of workers with no tools and no tool station anywhere.</summary>
+    internal static (World World, Thing Site, Worker[] Crew) CrewWithoutShovels(GameData data, int count) {
+        var (world, site, crew) = NearHourlyBatch(data, count);
+        foreach (var worker in crew) worker.Tool = "";
+        return (world, site, crew);
     }
 }

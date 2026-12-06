@@ -10,6 +10,8 @@ internal sealed partial class TunnelGps : Control {
     private readonly Label caption;
     private bool lookingForUnmarked;
     private int lastMetres = -1;
+    /// <summary>The caption for each distance in whole metres, made the first time it shows.</summary>
+    private string?[] captions = new string?[256];
     private Vector2 heading;
     private bool atEdge;
 
@@ -51,8 +53,13 @@ internal sealed partial class TunnelGps : Control {
         Position = atEdge && scale > 0 ? center + direction / scale : projected;
         heading = direction.Normalized();
         int metres = Mathf.RoundToInt(world.Player.DistanceTo(site));
-        if (metres != lastMetres) { lastMetres = metres; caption.Text = $"Tunnel site · {metres} m"; }
+        if (metres != lastMetres) { lastMetres = metres; caption.Text = Caption(metres); }
         QueueRedraw();
+    }
+
+    private string Caption(int metres) {
+        if (metres >= captions.Length) Array.Resize(ref captions, metres * 2);
+        return captions[metres] ??= $"Tunnel site · {metres} m";
     }
 
     public override void _Draw() {

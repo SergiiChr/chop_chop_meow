@@ -1271,7 +1271,7 @@ Each hat shows one crew place. A filled hat names its worker when you hover over
    Shovelers dig from the valley end, toss stone into small piles behind them and step forward between strokes.
    Workers carry available loads to settlement storage and help shovel between trips. Each finished hour leaves
    its own piles until carriers empty them. A lone worker does both. The face takes three worker-days of shovelling and produces
-   64 stone per hour of digging. You can follow the crew along the cleared floor. Near the Badlands, daylight appears over
+   64 stone per hour of digging, and its last part-hour its share. You can follow the crew along the cleared floor. Near the Badlands, daylight appears over
    the last bank of rubble as workers remove its upper stones.
 4. **Supply the lining materials.** Deliver 400 stone bricks, 100 sand and 300 L of fresh water. Pour water from
    vessels or pipe it in. To supply it from barrels, run the line beneath each barrel and the tunnel sign, then fit
@@ -1279,6 +1279,7 @@ Each hat shows one crew place. A filled hat names its worker when you hover over
 5. **Build the tunnel lining.** Up to five workers with steel hammers share three worker-days of masonry.
    They fit bricks along both walls, stepping to the next brick between swings. The brick vault and paved floor
    advance from the valley to the far portal. Both routes through the mountain remain open.
+   Once the lining is complete, its workers are free for other jobs.
 
 From inside a cave or tunnel, an open mouth shows the bright landscape outside. Daylight fades with distance from the entrance. A torch or lantern lights your way farther in.
 Workers switch on their headlamps as they enter the tunnel and keep them lit until they step outside.

@@ -19,7 +19,7 @@ Up to ten caught firebugs fit inside.
 Tunnel lining consumes 400 stone bricks, 100 sand and 300 liters of water.
 The utility tunnel, rubble clearing and lining each cost three worker-days at the face, excluding trips for tools,
 settlement storage and the lining supplies.
-Clearing yields one stack of 64 stone per hour of shovel work, carried to storage in loads of up to 12.
+Clearing yields one stack of 64 stone per hour of shovel work, and the last part-hour its share, carried to storage in loads of up to 12.
 The caves start with 13 saltpeter deposits. At dawn a depleted slot can be filled by one new deposit elsewhere,
 up to 13 active deposits. A deposit holds 10 to 200 saltpeter.
 

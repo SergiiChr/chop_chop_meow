@@ -69,10 +69,11 @@ internal static class TunnelPlaythroughChecks {
         WaitingFor("five workers to clear and haul the paid rubble");
         var cleared = Observe(world, crew, () => tunnel.TunnelStage != TunnelStage.ClearRubble,
             w => w.WorkState is WorkerWorkState.TunnelPicking or WorkerWorkState.TunnelShoveling, 8_000);
-        int expectedStone = (int)(world.Tunnel.StageSeconds / data.HourSeconds) * TunnelJobs.RubbleStack;
+        // 64 stone an hour of shovelling, with the last part-hour giving its share, rounded down on each of its two piles.
+        float expectedStone = 64 * world.Tunnel.StageSeconds / data.HourSeconds;
         Require(cleared.All(x => x) && tunnel.TunnelStage == TunnelStage.SupplyMaterials && tunnel.TunnelRubble == 0
-            && crew.All(w => !w.TunnelStone) && piles.Sum(p => p.Inventory["stone"]) == expectedStone,
-            $"all five workers must clear the face and store all {expectedStone} stone, got {piles.Sum(p => p.Inventory["stone"])} at {tunnel.Progress}: {Workers(crew)}");
+            && crew.All(w => !w.TunnelStone) && Math.Abs(piles.Sum(p => p.Inventory["stone"]) - expectedStone) <= 2,
+            $"all five workers must clear the face and store all {expectedStone:0} stone, got {piles.Sum(p => p.Inventory["stone"])} at {tunnel.Progress}: {Workers(crew)}");
 
         foreach (var worker in crew) world.SetDuty(worker, tunnel, JobKind.TunnelWork, false);
         var bricks = Material(world, "stone_brick", TunnelTerrain.At(-6, 2.6f));

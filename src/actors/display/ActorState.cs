@@ -67,9 +67,11 @@ public sealed class ActorState {
         } else Turning.Step(ref Yaw, yaw, dt > 0 ? Math.Min(moved / dt, 8) : 0, dt, action == ActorAction.Run);
         Position = position;
         float wantsEating = eating ? 1 : 0;
+        // Only a pose fitted on the frame before is where the actor stands now.
+        var fitted = workPose;
+        workPose = null;
         if (Action != action) {
-            fromWorkPose = workPose;
-            workPose = null;
+            fromWorkPose = fitted;
             From = Action; FromTime = Time; FromMoving = Moving; Blend = 0;
             fromEatingWeight = eatingWeight; eatingWeight = wantsEating;
             (aim, fromAim) = (fromAim, aim);

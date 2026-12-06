@@ -2063,9 +2063,11 @@ positions. They finish their current stroke before leaving the face to carry sto
 They keep both hands on the shovel as they step up between strokes. Carriers prefer a full load, reserve it and
 approach their piles from different sides. Equipped workers shovel whenever there is no load for them. Each new batch
 stays where it was dug while workers carry earlier batches. A lone worker alternates between shovelling and carrying.
-Each combined hour of shovelling produces 64 stone. Carriers take up to 12 stone at a time to a chest, pile or placed
+Each combined hour of shovelling produces 64 stone, and the stage's last part-hour its share of that. Carriers take up to 12 stone at a time to a chest, pile or placed
 crate that accepts it, even after reassignment. They use storage on their side of the rubble until the passage opens.
 Another tunnel worker can retrieve rubble left in a recovery box when its carrier leaves.
+One worker at a time goes for each box (`Worker.TunnelBox`).
+While no worker in the crew holds a steel shovel, the clearers say they need one rather than wait for rubble.
 The supply stage waits until the crew has cleared the full length, finished its last shovel stroke and delivered
 its last load.
 
@@ -2073,6 +2075,7 @@ Workers on Haul bring stone bricks and sand to the site, and a player can delive
 Water can be poured from vessels or delivered through the site's installed plumbing.
 The site consumes the full order once any held supply stacks are released, then stops accepting deliveries.
 The masons spread across two rows at the work face so all five have room to swing their hammers.
+When the lining is complete, the site's tunnel work and Haul jobs come off every worker (`World.DropJob`).
 
 ### Mines
 

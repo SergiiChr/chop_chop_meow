@@ -35,17 +35,21 @@ public sealed partial class TunnelProject(World world) {
         return world.Construction.TooFar(at);
     }
 
-    /// <summary>Advances one stroke of paid work. Each whole hour of shovelling supplies the piles behind the workface.</summary>
+    /// <summary>
+    /// Advances one stroke of paid work, and says whether it put new rubble on the piles behind the workface.
+    /// Each whole hour of shovelling fills a pair of piles, and the last part-hour of the stage fills its share of one.
+    /// </summary>
     internal bool Work(Thing site, float dt) {
         if (site != Site || site.TunnelStage is not (TunnelStage.UtilityTunnel or TunnelStage.ClearRubble or TunnelStage.BuildLining) || dt <= 0) return false;
         float before = site.Progress;
         site.Progress = Math.Min(StageSeconds, before + dt);
-        if (site.TunnelStage == TunnelStage.ClearRubble)
-            return (int)(site.Progress / world.Data.HourSeconds) > (int)(before / world.Data.HourSeconds);
+        if (site.TunnelStage == TunnelStage.ClearRubble) return AddRubble(site, before);
         if (site.Progress < StageSeconds) return false;
         site.Progress = 0;
         if (site.TunnelStage == TunnelStage.BuildLining) {
             site.TunnelStage = TunnelStage.Complete;
+            world.DropJob(site, JobKind.TunnelWork);
+            world.DropJob(site, JobKind.Haul);
             world.Say("The stone-lined tunnel is complete.");
         } else {
             site.TunnelStage = TunnelStage.RigExplosives;

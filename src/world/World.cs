@@ -293,6 +293,8 @@ public sealed class Worker : IWalker {
     [JsonIgnore] public WorkerWorkState WorkState { get; set; }
     /// <summary>A worker taking a step up to the advancing tunnel face.</summary>
     [JsonIgnore] internal bool TunnelRepositioning { get; set; }
+    /// <summary>The recovery box of tunnel rubble a clearing worker is walking to, which no other worker goes for.</summary>
+    [JsonIgnore] internal int TunnelBox { get; set; }
     /// <summary>The direction the worker faces while sitting at lunch, in radians.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float LunchHeading { get; set; }
     [JsonIgnore] public Vector2 Pos { get => new(X, Y); set { X = value.X; Y = value.Y; } }

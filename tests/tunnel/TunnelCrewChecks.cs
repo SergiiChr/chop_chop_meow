@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using ChopChopMeow;
 using Godot;
@@ -19,6 +20,29 @@ internal static class TunnelCrewChecks {
         Test(CheckFiveCarriersCanCollectSeparateLoadsFromOnePile, data);
         Test(CheckOneWorkerCanPickUpTheLastPileWithoutBeingCrowdedOut, data);
         Test(CheckALegacySinglePileLoadsAndCanStillBeHauled, data);
+        Test(CheckAClearingCrewWithoutAShovelSaysItNeedsOne, data);
+        Test(CheckOnlyOneWorkerGoesForADroppedRubbleLoad, data);
+    }
+
+    private static void CheckAClearingCrewWithoutAShovelSaysItNeedsOne(GameData data) {
+        var (world, site, crew) = TunnelCrewSteps.CrewWithoutShovels(data, 2);
+        Work(world, 5);
+        Require(crew.All(w => w.Status.StartsWith("Needs a shovel")) && site.TunnelRubble == 0,
+            $"a crew with no shovel must say it needs one rather than wait for rubble: {string.Join(", ", crew.Select(w => w.Status))}");
+    }
+
+    private static void CheckOnlyOneWorkerGoesForADroppedRubbleLoad(GameData data) {
+        var (world, site, _) = TunnelCrewSteps.DroppedLoad(data);
+        var chest = TunnelCrewSteps.StoneChest(world);
+        var crew = new[] { SetupSteps.AddWorker(world, TunnelTerrain.At(-6, -1)), SetupSteps.AddWorker(world, TunnelTerrain.At(-6, 1)) };
+        foreach (var worker in crew) world.SetDuty(worker, site, JobKind.TunnelWork, true);
+        int mostGoing = 0;
+        Work(world, 45, () => {
+            mostGoing = Math.Max(mostGoing, crew.Count(w => w.Status == "Picking up a dropped tunnel rubble load"));
+            return chest.Inventory["stone"] > 0;
+        });
+        Require(mostGoing == 1 && chest.Inventory["stone"] == 12,
+            $"exactly one worker must go for the dropped load and store it, but {mostGoing} went at once");
     }
 
     private static void CheckFiveEquippedWorkersShovelWhileThePilesAreEmpty(GameData data) {
@@ -79,14 +103,16 @@ internal static class TunnelCrewChecks {
 
     private static void CheckTheFinalPartialHourLetsTheLastShovellerRecover(GameData data) {
         var (world, site, worker) = TunnelCrewSteps.FinalStroke(data);
+        int last = site.TunnelRubble;
+        var chest = TunnelCrewSteps.StoneChest(world);
         world.Tick(.75f, sleeping: true);
         Require(site.TunnelStage == TunnelStage.ClearRubble && worker.WorkState == WorkerWorkState.TunnelShoveling
-            && worker.TunnelWorkClock == 1 && site.Progress == world.Tunnel.StageSeconds && site.TunnelRubble == 0,
-            "with all stone stored, the last shoveller must still finish their underway stroke without producing stone");
-        world.Tick(.75f, sleeping: true);
-        world.Tick(.05f, sleeping: true);
-        Require(site.TunnelStage == TunnelStage.SupplyMaterials && site.TunnelRubble == 0 && worker.Bag.Count == 0,
-            "once the final stroke has recovered, the supply stage must open without waiting for another load");
+            && worker.TunnelWorkClock == 1 && site.Progress == world.Tunnel.StageSeconds && site.TunnelRubble == last,
+            "the last shoveller must finish their underway stroke before carrying the last part-hour's stone");
+        Work(world, 240, () => site.TunnelStage == TunnelStage.SupplyMaterials);
+        Require(site.TunnelStage == TunnelStage.SupplyMaterials && site.TunnelRubble == 0 && worker.Bag.Count == 0
+            && chest.Inventory["stone"] == last,
+            $"the supply stage must open once the last part-hour's {last} stone are stored, not {chest.Inventory["stone"]}: {worker.Status}");
     }
 
     private static void CheckTheLastShovellerCanLeaveTheJobDuringRecovery(GameData data) {
@@ -94,9 +120,12 @@ internal static class TunnelCrewChecks {
             var (world, site, worker) = TunnelCrewSteps.FinalStroke(data);
             if (reassign) world.SetDuty(worker, site, JobKind.TunnelWork, false);
             else worker.WageDebt = 1;
-            world.Tick(.05f, sleeping: true);
-            Require(site.TunnelStage == TunnelStage.SupplyMaterials,
-                "an unfinished stroke from a reassigned or striking worker must not hold up the completed stage");
+            var chest = TunnelCrewSteps.StoneChest(world);
+            var carrier = SetupSteps.AddWorker(world, TunnelTerrain.At(-4));
+            world.SetDuty(carrier, site, JobKind.TunnelWork, true);
+            Work(world, 240, () => site.TunnelStage == TunnelStage.SupplyMaterials);
+            Require(site.TunnelStage == TunnelStage.SupplyMaterials && chest.Inventory["stone"] > 0,
+                "an unfinished stroke from a reassigned or striking worker must not hold up the stage once its stone is stored");
         }
     }
 
@@ -113,13 +142,16 @@ internal static class TunnelCrewChecks {
         shoveller.Tool = "steel_shovel";
         world.SetDuty(shoveller, site, JobKind.TunnelWork, true);
         world.Tick(.25f, sleeping: true);
+        int last = site.TunnelRubble;
         world.Tick(.75f, sleeping: true);
         Require(carrier.TunnelStone && site.TunnelStage == TunnelStage.ClearRubble
             && shoveller.WorkState == WorkerWorkState.TunnelShoveling && shoveller.TunnelWorkClock == 1,
             "while the carrier delivers the last load, the last shoveller must recover their stroke at the face");
-        Work(world, 40, () => site.TunnelStage == TunnelStage.SupplyMaterials);
-        Require(site.TunnelStage == TunnelStage.SupplyMaterials && chest.Inventory["stone"] == 64,
-            "the stage should open after the stroke and delivery finish, with the whole batch accounted for");
+        var near = TunnelCrewSteps.StoneChest(world);
+        Work(world, 240, () => site.TunnelStage == TunnelStage.SupplyMaterials);
+        int stored = chest.Inventory["stone"] + near.Inventory["stone"];
+        Require(site.TunnelStage == TunnelStage.SupplyMaterials && last > 0 && stored == 64 + last,
+            $"the stage should open after the stroke and both deliveries finish, with {64 + last} stone stored, not {stored}");
     }
 
     private static void CheckFiveWorkersShovelAtSeparateSpotsAndConserveStone(GameData data) {
