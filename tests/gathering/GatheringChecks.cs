@@ -13,6 +13,9 @@ using static GatheringSteps;
 /// <summary>Checks of gathering: the player's and a worker's gathering of trees, ore, leaves, berries and loose pieces, digging up stumps and bushes, and where a gatherer's load goes.</summary>
 public static class GatheringChecks {
     public static void Run(GameData data) {
+        Test(CheckGuestCanMoveAndRemoveAnOrderAfterItFindsItsFirstSpot, data);
+        Test(CheckResourceOrdersWaitForKnownSpotsAndSurviveSave, data);
+        Test(CheckWaterOrderWorksFromEitherShore, data);
         Test(CheckGathererHoldsALoadNothingTakesAndDoesJobsThatNeedNoHands, data);
         Test(CheckWorkerGathersFourPiecesACycleUntilTwelveAreInHand, data);
         Test(CheckGathererGoesOnToTheNextSpotUntilTheirHandsAreFull, data);
@@ -45,6 +48,78 @@ public static class GatheringChecks {
         Test(CheckLeafRakerLeavesBushesAlone, data);
         Test(CheckBottlesRefillFromWaterAndCanBeDrunkDirectly, data);
         Test(CheckGuestHoldingOnToATreeChopsIntoTheirOwnBackpack, data);
+    }
+
+    /// <summary>Two resource orders wait independently for known spots, even if neither had a spot when saved.</summary>
+    private static void CheckResourceOrdersWaitForKnownSpotsAndSurviveSave(GameData data) {
+        var world = EmptyWorld(data);
+        var at = Terrain.Spawn;
+        var bush = world.Add(ThingKind.Berries, at + Vector2.Right * 2, World.BushBerries);
+        var leaves = world.Add(ThingKind.LeafSpot, at + Vector2.Down * 3, World.LeavesPerSpot);
+        world.Player = at + Vector2.Down * 40;
+        world.Look();
+        var worker = AddWorker(world, at);
+        world.GiveGatherOrder(worker, ThingKind.Berries);
+        world.GiveGatherOrder(worker, ThingKind.LeafSpot);
+        world.GiveGatherOrder(worker, ThingKind.Berries);
+        Work(world, 1);
+        Require(worker.Jobs.Count == 2 && !World.HasDuty(worker, bush.Id) && !World.HasDuty(worker, leaves.Id),
+            "resource orders should not duplicate or send a worker to a spot no player has seen");
+
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+        worker = loaded.Workers.Single();
+        Require(worker.Jobs.OfType<Duty>().Select(d => d.Kind).SequenceEqual(new ThingKind?[] { ThingKind.Berries, ThingKind.LeafSpot }),
+            "loading should restore both waiting resource orders in the same order");
+        loaded.Player = at;
+        loaded.Look();
+        loaded.Player = at + Vector2.Down * 40;
+        Work(loaded, 2, () => World.HasDuty(worker, bush.Id) && World.HasDuty(worker, leaves.Id));
+        Require(World.HasDuty(worker, bush.Id, JobKind.Gather) && World.HasDuty(worker, leaves.Id, JobKind.Gather),
+            "each order should find its own resource once a player has seen it, even after the player walks away");
+    }
+
+    /// <summary>Moving or removing a waiting order still works if the host finds its first spot before the input arrives.</summary>
+    private static void CheckGuestCanMoveAndRemoveAnOrderAfterItFindsItsFirstSpot(GameData data) {
+        var (world, guest, _) = Hosted(data);
+        var at = Terrain.Spawn;
+        var bush = world.Add(ThingKind.Berries, at + Vector2.Right * 2, World.BushBerries);
+        world.Player = guest.Pos = at + Vector2.Down * 40;
+        world.Look();
+        var worker = AddWorker(world, at);
+        world.GiveGatherOrder(worker, ThingKind.Berries);
+        var waiting = (Duty)worker.Jobs.Single();
+        world.GiveGatherOrder(worker, ThingKind.LeafSpot);
+        var move = new Command(Verb.MoveJob, 0, worker.Id, World.JobKey(waiting), -1, new Vector2(2, -1));
+        var remove = new Command(Verb.Duty, waiting.Thing, worker.Id, "gather", 0, default);
+        world.Player = at;
+        world.Look();
+        Work(world, 2, () => World.HasDuty(worker, bush.Id));
+        Require(World.HasDuty(worker, bush.Id, JobKind.Gather), "the order should start at the bush before the click arrives");
+        world.Run(guest, move);
+        Require(worker.Jobs[1] == waiting, "a guest's drag should still move the order after it finds a bush");
+        world.Run(guest, remove);
+        Require(worker.Jobs is [Duty { Kind: ThingKind.LeafSpot }],
+            "a guest's remove click should take away the berry order, leaving the separate leaf order");
+    }
+
+    /// <summary>Seeing the near shore is enough to send a water collector, even with the map's water point out of sight.</summary>
+    private static void CheckWaterOrderWorksFromEitherShore(GameData data) {
+        var world = EmptyWorld(data);
+        var opposite = Terrain.WaterPoint(Terrain.Lake - Vector2.Right);
+        var shore = Terrain.WaterPoint(Terrain.Lake + Vector2.Right);
+        var water = world.Add(ThingKind.Water, opposite, 9999);
+        world.Player = shore + Vector2.Right * 3;
+        Require(!world.Sees(opposite), "the water's map point should be out of sight across the lake");
+        world.Look();
+        var store = TakeEverything(world, world.Add(ThingKind.Chest, shore + Vector2.Right * 2));
+        store.Inventory.Add(Water.Empty, 1);
+        var collector = AddWorker(world, store.Pos);
+        world.GiveGatherOrder(collector, ThingKind.Water);
+        Work(world, 30, () => Vessels.Count(store.Inventory, Water.Empty, Water.Liquid, Water.Capacity) == 1);
+        Require(World.HasDuty(collector, water.Id, JobKind.Gather) &&
+            Vessels.Count(store.Inventory, Water.Empty, Water.Liquid, Water.Capacity) == 1,
+            $"the worker should bring a full bottle from the known shore to storage, but says '{collector.Status}'");
     }
 
     /// <summary>A steel axe makes a cycle 2 s / 1.8, and a cycle yields 4 pieces as it does for the player.</summary>

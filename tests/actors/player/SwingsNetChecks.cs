@@ -36,9 +36,9 @@ public partial class Game {
         var beside = PlaceWolf(Hosted, new Wolf { Pos = guest.Pos + PlayerControl.KeyDirection(0, 1) * 1.2f, Target = guest.Id });
         await Until(() => view.OtherAnimation(guest.Id) == ActorAction.SteelAxeSwing, "the host seeing the guest chop", 10);
         await Until(() => ahead.Health < Hosted.Data.WolfHealth, "the guest's chop landing on the wolf it was aimed at", 5);
-        // A steel axe takes 2.2 to 3.2 off a wolf's 8.
-        Require(ahead.Health is > 4.7f and < 5.9f, $"One chop of a steel axe must take 2.2 to 3.2 off the wolf ahead, which has {ahead.Health} left.");
-        Require(beside.Health == 8, "A chop must miss a wolf standing to the side of it.");
+        // A steel axe takes 44 to 64 off a wolf's 160.
+        Require(ahead.Health is >= 96 and <= 116, $"One chop of a steel axe must take 44 to 64 off the wolf ahead, which has {ahead.Health} left.");
+        Require(beside.Health == Hosted.Data.WolfHealth, "A chop must miss a wolf standing to the side of it.");
         await Until(() => guest.Health <= 85, "a wolf's snap taking 15 health off a guest who stands still", 10);
         await Signaled("fought");
         RemoveWolves(Hosted, wolf => true);
@@ -53,7 +53,7 @@ public partial class Game {
         await Signaled("at-clearing");
         var leaper = PlaceWolf(Hosted, new Wolf { Pos = clearing - NetSwingAim * 2.7f, Target = guest.Id });
         await Until(() => leaper.Recover > 0, "the throat leap landing after the guest's sprint to the side", 6);
-        Require(guest.Health == 49 && !guest.Mauled, "the host should miss a guest who sprints aside after the wolf takes off");
+        Require(guest.Health == 49 && !guest.Mauled, "the host should miss a guest who sprints aside once the wolf starts its leap");
         Signal("landing", GD.VarToStr(leaper.Pos));
         await Signaled("dodge-seen");
         guest.Pos = stood; guest.Warp++;
@@ -73,15 +73,16 @@ public partial class Game {
         Signal("fight", GD.VarToStr(world.Player));
         await Until(() => world.Wolves.Count == 2, "the host's two wolves showing up beside the guest", 30);
         await KeyStroke(Key.Space);
-        await Until(() => world.Wolves.Any(wolf => wolf.Health is > 4.7f and < 5.9f), "the guest's window showing the wolf its chop hurt", 10);
+        await Until(() => world.Wolves.Any(wolf => wolf.Health is >= 96 and <= 116), "the guest's window showing the wolf its chop hurt", 10);
         await Until(() => sounds.LastVariant("wolf_hit") >= 0, "the guest hearing its chop land", 5);
         await Until(() => world.Health <= 85, "the guest's window showing the bite it took", 10);
         Signal("fought");
         var clearing = GD.StrToVar(await Signaled("clearing")).AsVector2();
         await Until(() => world.Player.DistanceTo(clearing) < .03f && world.Health == 49, "arriving in the clearing");
         Signal("at-clearing");
-        await Until(() => world.Wolves.Count == 1 && WolfSnap.InAir(world.Wolves[0]),
-            "the guest seeing the wolf leap for their throat", 10);
+        // The guest sprints aside as soon as the wolf starts its leap: under load this window can learn of it late in the flight.
+        await Until(() => world.Wolves.Count == 1 && WolfSnap.Active(world.Wolves[0]),
+            "the guest seeing the wolf start its leap for their throat", 10);
         await Holding(Key.Shift, () => Holding(Key.W, () => Until(() => world.Wolves[0].Recover > 0 || world.Mauled,
             "the wolf landing after the turn", 6)));
         var landing = GD.StrToVar(await Signaled("landing")).AsVector2();

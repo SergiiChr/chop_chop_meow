@@ -11,6 +11,9 @@ uniform sampler2D contact : filter_linear, repeat_disable;
 uniform vec4 mines[5];
 // The middle of the cave's mouth on the ground, and the way in from it.
 uniform vec4 cave_mouth;
+uniform vec4 tunnel_axis;
+uniform vec2 tunnel_size;
+#include "res://assets/environment/tunnel/mountain_opening.gdshaderinc"
 // The way into the mountain square to its face at X1, which leans across the way into the cave.
 uniform vec2 cave_face;
 uniform bool overhead_mountain_cutaway = false;

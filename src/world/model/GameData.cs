@@ -16,8 +16,10 @@ public sealed class ItemDef {
     public float Speed { get; set; } = 1;
     /// <summary>The tool's material grade: 0 for wood and stone, 1 for iron, 2 for steel.</summary>
     public int Tier { get; set; }
-    /// <summary>Wolves eat it and compost takes it, cooked or not; only items that restore hunger or thirst can be eaten.</summary>
+    /// <summary>Wolves eat it, unless it is canned, and compost takes it, cooked or not; only items that restore hunger or thirst can be eaten.</summary>
     public bool Food { get; set; }
+    /// <summary>Food sealed in a tin can, which wolves that kill the player leave in the recovery box.</summary>
+    public bool Canned { get; set; }
     /// <summary>How much hunger or thirst eating or drinking one restores.</summary>
     public float Hunger { get; set; }
     public float Thirst { get; set; }
@@ -221,7 +223,7 @@ public sealed partial class GameData {
     /// <summary>Wolves that come out of each den at dusk; after them one den lets one more out every hour until the wolves head home.</summary>
     public int WolvesPerDen { get; } = 1;
     /// <summary>A wolf's health: it stands two blows of a steel axe and falls to the third or the fourth, as each lands weaker or stronger.</summary>
-    public float WolfHealth { get; } = 8;
+    public float WolfHealth { get; } = 160;
     /// <summary>Health one bite takes: the fourth bite, not the third, brings a healthy player to half.</summary>
     public float WolfBite { get; } = 15;
     /// <summary>Metres a second a wolf stalks and backs off at; it patrols at half of it.</summary>
@@ -331,7 +333,7 @@ public sealed partial class GameData {
         }
         if (Market.CratePrice <= 0 || Market.Goods.Any(p => p.Value.Price <= 0 || p.Value.Sells == null && p.Value.Buys == null))
             throw new InvalidOperationException("Invalid market in GameData: every good it lists has a price and is taken or sold, and the crate has a price.");
-        if (Items.Values.Any(i => i.Speed <= 0 || i.LifeDays < 0 || i.Hunger < 0 || i.Thirst < 0 || i.Hunger > 0 && !i.Food) || Market.Goods.Keys.Any(id => !Items.ContainsKey(id) || id == "coins" || id == World.Crate) || Market.Sells.Values.Any(d => d.Daily <= 0 || d.Steady < 0 || d.Steady > d.Daily || d.Drop <= 0 || d.Drop >= .75f) || Market.Buys.Values.Any(n => n <= 0 || n > CrateCapacity))
+        if (Items.Values.Any(i => i.Speed <= 0 || i.LifeDays < 0 || i.Hunger < 0 || i.Thirst < 0 || i.Hunger > 0 && !i.Food || i.Canned && !i.Food) || Market.Goods.Keys.Any(id => !Items.ContainsKey(id) || id == "coins" || id == World.Crate) || Market.Sells.Values.Any(d => d.Daily <= 0 || d.Steady < 0 || d.Steady > d.Daily || d.Drop <= 0 || d.Drop >= .75f) || Market.Buys.Values.Any(n => n <= 0 || n > CrateCapacity))
             throw new InvalidOperationException("Invalid tool speed or market goods in GameData.");
         if (PierMaterials.Concat(BoatMaterials).Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0))
             throw new InvalidOperationException("Invalid Pier or boat materials in GameData.");
@@ -491,6 +493,7 @@ public sealed partial class GameData {
     /// <summary>Eaten from the backpack or hotbar: food and drink, plus raw food, which only says it needs cooking.</summary>
     public bool IsConsumable(string item) => Items.TryGetValue(item, out var def) && def.FullOf == null && (def.Food || def.Thirst > 0);
     public bool IsFood(string item) => Items.TryGetValue(item, out var def) && def.Food;
+    public bool IsCanned(string item) => Items.TryGetValue(item, out var def) && def.Canned;
     /// <summary>What the player says of an item, as a tooltip line of its own after the name, or nothing.</summary>
     public string DescriptionLine(string item) => DescriptionOf(item) is { Length: > 0 } description ? "\n" + description : "";
     public string DescriptionOf(string item) => ItemDefinition(item)?.Description ?? "";
@@ -536,6 +539,8 @@ public sealed partial class GameData {
         return kind switch {
             ThingKind.Barrel => Items[Barrel.Item].Name,
             ThingKind.Boat => "Boat",
+            ThingKind.TunnelSpot => "Explosive spot",
+            ThingKind.TunnelFuse => "Tunnel fuse",
             ThingKind.Tree => "Tree",
             ThingKind.Hole => "Hole",
             ThingKind.LeafSpot => "Leaf spot",
@@ -553,6 +558,7 @@ public sealed partial class GameData {
             ThingKind.TinChip => "Tin ore",
             ThingKind.Grave => "Recovery box",
             ThingKind.WolfCorpse => "Wolf carcass",
+            ThingKind.HumanCorpse => "Human corpse",
             ThingKind.FloatingPage or ThingKind.FallenPage => "Piece of paper",
             ThingKind.CrumpledPage => "Pile of shit",
             ThingKind.CaveDiary => "Diary",

@@ -13,6 +13,13 @@ internal sealed record Woodlot(World World, Thing Next, Thing Chest, Thing Rack,
 
 /// <summary>Adding workers to a world for the simulation checks.</summary>
 internal static class WorkerSteps {
+    /// <summary>Puts a worker on strike so they stand where placed instead of walking to the trading post.</summary>
+    public static Worker AddWorkerOnStrike(World world, Vector2 at) {
+        var worker = AddWorker(world, at);
+        worker.WageDebt = worker.Wage;
+        return worker;
+    }
+
     /// <summary>Starts a crew with wood and room for a whole day's work, and two campfires, one much nearer than the other.</summary>
     public static DayCrew StartDayCrew(GameData data) {
         var world = EmptyWorld(data);

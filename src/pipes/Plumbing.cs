@@ -12,7 +12,7 @@ public sealed class Plumbing(World world, Barrels barrels) {
 
     /// <summary>Whether this kind of building can connect to steel pipes.</summary>
     public static bool HasPlumbing(ThingKind kind) =>
-        kind is ThingKind.Barrel or ThingKind.Hut or ThingKind.Cooktable or ThingKind.Cannery or ThingKind.Farm;
+        kind is ThingKind.Barrel or ThingKind.Hut or ThingKind.Cooktable or ThingKind.Cannery or ThingKind.Farm or ThingKind.Tunnel;
 
     private sealed class FillRoute {
         public readonly List<int> Tiles = [];
@@ -296,6 +296,7 @@ public sealed class Plumbing(World world, Barrels barrels) {
     private int StorageRoom(Thing receiver, string liquid) {
         if (!receiver.PlumbingInstalled) return 0;
         return receiver.Kind switch {
+            ThingKind.Tunnel when liquid == Water.Liquid => world.Tunnel.Need(receiver, liquid),
             ThingKind.Hut when liquid == Water.Liquid => Barrels.Room(receiver),
             ThingKind.Barrel when TankAccepts(receiver, liquid) => receiver.Inventory.Room(liquid),
             ThingKind.Farm when liquid == Water.Liquid => Math.Min(world.Farms.WaterRoom(receiver), receiver.Inventory.Room(liquid)),
@@ -354,6 +355,7 @@ public sealed class Plumbing(World world, Barrels barrels) {
         if (receiver.Kind == ThingKind.Hut) return barrels.AddWater(receiver, liters);
         int put = receiver.Inventory.Add(liquid, liters);
         if (receiver.Kind == ThingKind.Barrel) world.PileFilters(receiver);
+        if (receiver.Kind == ThingKind.Tunnel) world.Tunnel.CheckSupplies(receiver);
         return put;
     }
 

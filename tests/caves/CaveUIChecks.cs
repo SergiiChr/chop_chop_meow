@@ -72,10 +72,12 @@ public partial class Game {
             // Check noon and midnight at the same entrance without running the settlement for half a day.
             SkipClock(Hosted, (Hosted.Day - 1 + .25f) * Hosted.Data.DaySeconds - before);
             WarpIntoCave(HostedMe, ValleyCaves.Map.Tunnels[0].At(2), ValleyCaves.Inward.Angle());
-            await Until(() => world.Caves.Underground && view.EntranceDaylight, "sunlight inside the valley entrance", 5);
+            await Until(() => world.Caves.Underground && view.EntranceDaylight
+                && VisibleOpening(ValleyCaves.Entrance) != null, "sunlight inside the valley entrance", 5);
             Require(Hosted.Caves.ExitBlocked, "the valley entrance must admit light while the far exit is still blocked");
             SkipClock(Hosted, Hosted.Data.DaySeconds * .5f);
-            await Until(() => world.MoonUpAt(world.Time) && !view.EntranceDaylight, "the valley entrance losing daylight at night", 5);
+            await Until(() => world.MoonUpAt(world.Time) && !view.EntranceDaylight
+                && VisibleOpening(ValleyCaves.Entrance) == null, "the valley entrance losing daylight at night", 5);
         } finally {
             SkipClock(Hosted, before - Hosted.Time);
             WarpOutOfCave(HostedMe, home);
@@ -151,8 +153,10 @@ public partial class Game {
             Require(HasLabel(findPrompt, "You find a pile of shit. There's a crumpled piece of paper next to it. Pick it up?"), "the pile must ask in the words it was given");
             var answers = findPrompt.FindChildren("*", nameof(Button), true, false).Cast<Button>().Where(button => button.Visible).Select(button => button.Text).ToArray();
             Require(answers.SequenceEqual(["Yes", "No"]), $"the pile must offer Yes and No, not {string.Join(", ", answers)}");
+            await Until(() => HostedMe.GatherTarget == 0, "the server receiving the finished right click on the pile", 5);
             await Click(findPrompt.FindChild("diary_leave", true, false) as Control ?? throw new InvalidOperationException("no No button"));
-            await Until(() => !findPrompt.Visible && world.Me.DiaryFinding == DiaryFind.None, "No closing the question", 5);
+            await Until(() => !findPrompt.Visible && world.Me.DiaryFinding == DiaryFind.None && HostedMe.DiaryFinding == DiaryFind.None,
+                "No closing the question on the window and server", 5);
             Require(Diary.Left(world.Me, DiaryFind.Droppings), "No must leave the page by the pile");
         } finally { Warp(HostedMe, home); }
         await Until(() => world.Player.DistanceTo(home) < .01f, "the player back where they started", 5);

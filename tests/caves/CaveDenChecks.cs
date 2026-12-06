@@ -84,11 +84,15 @@ public static class CaveDenChecks {
         Require(world.Player.DistanceTo(end) < from.DistanceTo(end), "the wolf should drag the player toward its den");
         Until(world, 30, () => world.Dead, "the wolves should kill a player dragged all the way into the den");
         Require(world.Mauled, "a player pulled into the den should be eaten");
+        var corpse = world.ThingsOf(ThingKind.HumanCorpse).Single();
+        Require(corpse.CaveFloor == world.Me.CaveFloor && corpse.Pos.DistanceTo(world.Player) < .01f,
+            "the corpse should stay on the cave floor where the den wolf killed the player");
         var box = world.ThingsOf(ThingKind.Grave).Single();
         Require(box.CaveFloor != null && box.Pos.DistanceTo(world.Player) < .01f, "the recovery box should lie in the cave where the player fell");
         for (float t = 0; t < data.RespawnSeconds + 1; t += .1f) world.Tick(.1f);
         Require(!world.Dead && !world.Caves.Underground && world.CaveDens.Hunt == null, "the player should wake on the surface with no wolf after them");
         Require(world.Find(box.Id)?.CaveFloor != null, "the recovery box should stay in the cave for the player to come back for");
+        Require(world.Find(corpse.Id)?.CaveFloor != null, "the corpse should remain underground after the player returns");
     }
 
     private static void CheckAWolfInFrontTakesThePlayerByTheArm(GameData data) {

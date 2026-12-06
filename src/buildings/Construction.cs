@@ -33,11 +33,12 @@ public sealed class Construction(World world) {
     public const float ZoneSize = 3;
     internal static bool IsQuarterTurn(float rotation) => rotation is 0 or Mathf.Pi / 2 or Mathf.Pi or 3 * Mathf.Pi / 2;
     internal static bool ValidRotation(ThingKind kind, float rotation) => rotation == 0 ||
-        (kind == ThingKind.Pier ? rotation is >= -Mathf.Pi / 2 and < 0 : kind != ThingKind.Mine && IsQuarterTurn(rotation));
+        (kind == ThingKind.Pier ? rotation is >= -Mathf.Pi / 2 and < 0 : kind is not (ThingKind.Mine or ThingKind.Tunnel) && IsQuarterTurn(rotation));
     /// <summary>
     /// Snaps a mine to its cliff, a yard to a neighboring yard's grid, and gravel paths and pipes to tile centers.
     /// </summary>
     public Vector2 Snap(ThingKind kind, Vector2 p) {
+        if (kind == ThingKind.Tunnel) return p.DistanceSquaredTo(TunnelProject.Marker) <= 1.5f * 1.5f ? TunnelProject.Marker : p;
         if (kind == ThingKind.Mine) return Mines.Snap(p);
         if (kind == ThingKind.Pier) return PierSite.Snap(p);
         if (kind is ThingKind.GravelPath or ThingKind.SteelPiping) return Terrain.TileAt(p);
@@ -83,6 +84,7 @@ public sealed class Construction(World world) {
         }
         // A charge may go by a den's mouth: its blast brings the den down.
         if (!below && kind != ThingKind.ExplosiveCharge && world.WolfPatrols.NearStandingDen(p, Den.Clearance)) return "Leave the wolf den's mouth clear.";
+        if (kind == ThingKind.Tunnel) return world.Tunnel.PlacementBlock(p);
         if (kind == ThingKind.Mine) return world.Mines.Block(p);
         if (kind == ThingKind.Pier) return world.Piers.PlacementBlock(p);
         if (kind == ThingKind.GravelPath) return world.GravelPaths.Block(Terrain.TileAt(p));
@@ -186,6 +188,10 @@ public sealed class Construction(World world) {
         var t = world.Add(kind, p, rotation: rotation); world.Settle(t); world.Play("place_building", p);
         if (kind == ThingKind.Campfire) { t.Burn = world.Data.CampfireSeconds; world.Play("start_fire", p); }
         if (kind == ThingKind.Mine) { world.Say($"Marked the {Mines.Name(t)} site. Dig the entrance with a pickaxe, or assign a worker to."); world.Made?.Invoke(world.S.Actor.Id, t.Id); }
+        if (kind == ThingKind.Tunnel) {
+            world.Say("Tunnel marked. Digging the utility tunnel requires a pickaxe.");
+            world.Made?.Invoke(world.S.Actor.Id, t.Id);
+        }
         if (kind == ThingKind.Pier) { world.Say("Marked the Pier site. Deliver planks and stone bricks, or assign a hauler."); world.Made?.Invoke(world.S.Actor.Id, t.Id); }
         return t;
     }
@@ -193,6 +199,7 @@ public sealed class Construction(World world) {
     /// Why a building cannot come down now, or null: someone shelters in it, or a cart is out from it.
     /// </summary>
     private string? DismantleBlock(Thing t) {
+        if (t.Kind == ThingKind.Tunnel) return "The tunnel is part of the cliff.";
         if (t.Kind == ThingKind.Pier && world.Piers.DismantleBlock(t) is string pierBlock) return pierBlock;
         foreach (var w in world.Workers) if (BarrelHaul.OnLadderOrRoof(w, t)) return "Wait for the worker to come down the ladder.";
         foreach (var p in world.S.Players) if (p.Sheltered == t.Id || p.Door != Doorway.None && p.DoorCabin == t.Id) return "Someone is inside. It can come down once they step out.";

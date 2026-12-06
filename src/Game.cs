@@ -30,6 +30,7 @@ public partial class Game : Node, IGameFlow {
     private Button layerButton = null!;
     private DamageEdges damageEdges = null!;
     private ModeLabel modeLabel = null!;
+    private ResourceList resourceList = null!;
     private DeathLabel deathLabel = null!;
     private UiKit kit = null!;
     private SidePanel panel = null!;
@@ -173,6 +174,7 @@ public partial class Game : Node, IGameFlow {
         // The menus and pages added after it cover it.
         goalPopup = new GoalPopup(world, sounds, OpenGoalFromPopup, () => findPrompt.Visible || sheet.Visible); ui.AddChild(goalPopup);
         ui.AddChild(panel.ToolsWindow); ui.AddChild(panel); ui.AddChild(bag);
+        resourceList = new ResourceList(kit, player, panel); ui.AddChild(resourceList);
         deathLabel = new DeathLabel(world); ui.AddChild(deathLabel);
         damageEdges = new DamageEdges(); damageEdges.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         layerButton = kit.HeaderButton("layers", "Layer · Switch between the surface and underground", player.ToggleLayer, Style.TabRound, "layer");
@@ -202,7 +204,9 @@ public partial class Game : Node, IGameFlow {
             sheet.Open(DiaryFindDef.Of(find).Days[0], quiet: true);
         });
         startMenu = new StartMenu(kit, saves, net, panel, () => menu.Close(), this);
-        menu = new PauseMenu(kit, net, startMenu, this, recipeMap, () => panel.Open(Page.Diary));
+        var tunnelGps = new TunnelGps(world, view);
+        ui.AddChild(tunnelGps);
+        menu = new PauseMenu(kit, net, startMenu, this, recipeMap, () => panel.Open(Page.Diary), tunnelGps.PointToSite);
         // Over the side panel's diary, and under the menus, which cover a find's pop-up while they are open.
         ui.AddChild(sheet); ui.AddChild(findPrompt);
         // Under the pause menu, which a goal popup's click opens over it.
@@ -240,6 +244,10 @@ public partial class Game : Node, IGameFlow {
         net.Said += Notify;
         net.Heard += PlayWorldSound;
         net.Acted += view.Acted;
+        net.CombatImpacted += view.ShowCombatImpact;
+        net.WindupRequested += view.RequestWindup;
+        net.WindupConfirmed += view.ConfirmWindup;
+        net.WindupRejected += view.RejectWindup;
         net.Joined += OnJoined;
         net.Disconnected += ShowReconnecting;
         net.Reconnecting += left => startMenu.ShowRetry(left);
@@ -514,6 +522,7 @@ public partial class Game : Node, IGameFlow {
         }
         // Every frame, so a page that just opened takes its size once its wrapped text has a width.
         panel.Fit();
+        resourceList.Refresh();
         // The messages keep clear of the needs plate, which grows with the bank count, and stay centred on the screen, as the
         // view does when a side panel opens.
         float messagesLeft = needsPlate.GetRect().End.X + 24, messagesRight = -messagesLeft;

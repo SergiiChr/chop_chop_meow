@@ -72,8 +72,8 @@ Play accepts Godot arguments after `--`:
 | `--showcase --cave-play entrance` | Start in front of X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, `crawl1` to `crawl5` for a spot in the crawl two and a half metres from the den, `salt` for the largest saltpeter deposit or `salt5` for the sixth largest, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--day-phase 0.3` sets the time of day as a share of the day after 6:00, `--cave-build` adds wood, stone and planks to build with, `--cave-walk` walks the player on along their passage, `--zoom`, `--camera-turn` and `--camera-pitch` set the valley camera's view of them, `--cave-survey <folder>` stands the player every two metres along every passage and lists how brightly their light shows the floor, with a picture of each stand, `--cave-tour <folder>` walks every passage end to end both ways, down its middle and near each wall, by holding the movement keys and lists every place the player stops, with a picture of each (`--cave-tour-only 11:1:0.5` walks only passage 11 backward near one wall, `--cave-tour-hitch 120` holds up every frame by 120 ms), `--cave-lit` lights the whole cave evenly, `--cave-facing 90` turns the player |
 | `--showcase --cave-blockage` | Start before the skeleton with a pickaxe and lit lantern. Use `--unlit` to see only the light from outside. Choose the stock with `--blockage-remaining` or hold the mining control automatically with `--blockage-mine` |
 | `--showcase --badlands-entrance 1` | Start one metre outside the cleared far cave mouth. Set the distance with the number, `--badlands-across` to stand to one side, and `--zoom`, `--camera-turn` or `--camera-pitch` to inspect the steppe from another angle, or `--badlands-first-person` to look out from the mouth. Add `--badlands-overview` with `--zoom .039 --camera-turn -45 --camera-pitch 79` to see the whole region from above |
-| `--showcase --blast camp` | Start by a camp with a lit explosive charge. `--blast campfire` starts by a campfire with a worker on every seat, and wolves near it at dusk. `--blast pass` starts at the pass's next standing rock instead, and `--blast den` at the mouth of the den `--den 2` numbers. `--den-down 2` has that den brought down already, in any scene. `--fuse 3` sets the seconds left, `--strike` starts with the charge unlit and has the player squat by it and light it with flint and steel, `--panel` opens the charge's panel, `--blast-near` stands the player in reach, `--pass-cleared 3` brings the first rocks down beforehand and `--pass-from badlands` comes from the far side |
-| `--showcase --world-map valley` | Draw half of the whole world from straight above with the interface hidden: `valley` or `badlands`, at the same scale and under the same line across, so the two pictures join on the pass. `--pass-cleared 7` brings the pass's rocks down beforehand. |
+| `--showcase --blast camp` | Start by a camp with a lit explosive charge. `--blast campfire` starts by a campfire with a worker on every seat, and wolves near it at dusk. `--blast den` starts at the mouth of the den `--den 2` numbers. `--den-down 2` has that den brought down already, in any scene. `--fuse 3` sets the seconds left, `--strike` starts with the charge unlit and has the player squat by it and light it with flint and steel, `--panel` opens the charge's panel and `--blast-near` stands the player in reach |
+| `--showcase --world-map valley` | Draw half of the whole world from straight above with the interface hidden: `valley` or `badlands`, at the same scale and under the same line across. |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
 | `--screenshot /absolute/path.png` | Capture the running view after startup and exit |
 | `--showcase --neighbor` | Show a second player working at the bench |
@@ -85,7 +85,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --hide-ui` | Hide the interface, leaving only the world in a screenshot |
 | `--showcase --steel-vessels` | Show a cabin's ladder and roof barrel, standing and stacked barrels, and vessels on the tool rack, with `--zoom`, `--camera-turn` and `--camera-pitch` for a closer look |
 | `--showcase --doorway queue` | Play two players at a cabin's door under the game's rules: `queue` (both walk up, one steps in, the other follows and knocks), `occupied` (one knocks while the other is inside, then stands aside as the other steps out and goes in), `wolf` (wolves tug each out of the doorway at dusk), `wounded` (a badly hurt player tugged out and pinned), `locked` (a wolf scratches at the locked door of a cabin with a player inside and goes away), `forced` (a wolf forces the unlocked door and takes the player out), `pair` (the same with two players inside, seen by the one left inside) `pack` (three wolves, two waiting behind the one at the door), `sides` (three wolves at a player stepping in: one tugs them out and one takes each arm) or `takedown` (the same with a player hurt enough to go down, pinned and fed on; the scene keeps them alive); `--panel` opens the cabin's page beside the scene; `--zoom` brings the camera closer and `--camera-turn 90` turns it that many degrees round the player, and `--camera-pitch 89` looks down from that angle |
-| `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it) or `fight` (two snap at a player who swings an axe at them); every scene but the first two keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
+| `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it) or `fight` (two snap at a player who swings an axe at them); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
@@ -245,6 +245,7 @@ Move with WASD or the arrow keys relative to where you look. Move the mouse to l
 Left and right click act on nearby things under the centre dot.
 Space swings where you look, or walks into position and pumps once if a furnace or water pump is selected.
 Opening a panel or menu frees the pointer so you can click its controls. Close it to look around again.
+On a worker's page, **Gather…** opens the resource list with the pointer free. Its **Pick manually** closes the page so you can aim at a resource with the centre dot.
 The valley is visible out to the horizon. Look down to see your body, and swing to see your arms and weapon move.
 In the caves you look from the player’s eyes as they stand, bend and crawl. A carried light shows the rock overhead.
 Cabins, being downed and underground pipe work use the overhead view.
@@ -447,7 +448,8 @@ Every building's panel ends in a row of job buttons, one per kind of work there 
 | Stone furnace, canning station | Haul |
 | Reinforced furnace | Bellows, Glass blower, Haul |
 | Water pump | Pump |
-| Mine | Build, Haul, Mine |
+| Mine | Build (before opening), Haul, Mine |
+| Pier | Build (before opening), Build boats (once open), Haul |
 | Farm plot | Farm, Haul |
 | Trading post | Manage deliveries |
 | Chest, placed crate | Haul |
@@ -689,8 +691,8 @@ The bench reveals **Road to riches**, the stone furnace reveals **Hotter than fi
 reveals **Steel tools**.
 Getting a steel bar reveals **Too soft**.
 Completing it reveals **Infinite power**.
-Your first saltpeter or explosive charge reveals **Expansion**: "Use explosives to clear the path to the new area."
-It is complete once the trail over the pass can be walked from the valley to the Badlands.
+Reaching the Badlands reveals **Build a tunnel** for the settlement. Open the goal and click **GPS · Show tunnel site**
+to point to the exact marking spot in the valley. Finishing the stone lining completes the goal.
 
 Your first diary page reveals **A success story**, which is yours alone: it counts the pages you have found, and the
 diary in its details opens your Diary as its badge does.
@@ -1139,6 +1141,7 @@ Taking down the building or picking up a barrel gives the installed steel pipes 
 | --- | --- |
 | Placed steel barrel | Fills its 50 L tank |
 | Cabin | Fills a mounted roof barrel through a pipe up the outside wall |
+| Tunnel site | Receives 300 L of fresh water for the stone lining |
 | Cooking table | A brass tap over a splash plate fills the water input for the next queued or marked batch |
 | Farm plot | Four low sprinkler heads top up the soil's 10 L water reserve |
 | Canning station | Berry jam for the next queued or marked can of jam |
@@ -1235,7 +1238,8 @@ If you die underground, the recovery box stays where you fell, and one for what 
 
 Pale saltpeter deposits sit in the walls of the passages where you can walk or bend, as veins of crusts climbing the rock.
 Each holds from 10 to 200 saltpeter and is drawn larger the more it holds, shrinking as you mine it.
-Mine one with a pickaxe. A mined-out deposit does not fill up again, and workers do not go underground for it.
+Mine one with a pickaxe. Workers do not go underground for it.
+Depleted deposits do not fill back up. At dawn, one new deposit can grow elsewhere on a random cave wall, up to 13 active deposits.
 
 ## Badlands
 
@@ -1250,17 +1254,43 @@ Deer and boars roam the grassland. They are there to watch: they cannot be hunte
 The land and water stay in view beyond the circle in which you see live things.
 Its birches, rocks and bushes show once you have been near them, as the valley's do.
 
-### The pass
+### Build a tunnel
 
-A trail climbs over the hills from the valley's inland end, by the right-hand cliff, to the Badlands beside the cave's far mouth.
-Seven sections of rock stand on it in a row, and walking up to one tells you what it takes.
-An [explosive charge](#explosive-charge) that goes off within 5 metres of a section brings it down for good.
-The rock sinks into a cloud of dust, and stones roll from it along the trail and fade away.
-In the middle of where it stood it leaves two small stone deposits, each a third the size of an ordinary one with 21
-stone, and three heaps of 2 loose stone.
-Bring them all down, from either end, and you can walk between the valley and the Badlands above ground.
-The view goes dark for a moment halfway, where the hills round the trail change from the valley's to the Badlands'.
-Once the way is open workers use the pass like any other ground: they mine and gather the stone left on it and whatever lies in the Badlands, and carry it back.
+Timed building jobs show the total working days for one builder above a bar that fills as the crew works.
+
+Once someone reaches the Badlands, take the **Tunnel** plan to the valley site shown by the goal's GPS.
+Left-click the entrance outline on the cliff or the site on the ground to mark the tunnel for free.
+Click the entrance rock or the survey sign to open the Tunnel panel and assign workers.
+Each hat shows one crew place. A filled hat names its worker when you hover over it.
+
+1. **Dig a utility tunnel.** Up to two workers with pickaxes dig a straight passage to its own opening in the Badlands.
+   A single worker needs three working days. To join the crew or dig on your own, carry a pickaxe and hold the right
+   mouse button on the rock face. You can walk the excavated length as it grows. At breakthrough the passage
+   is wide enough for two people to pass. Outside, the natural cave has its own mouth ten metres along the bluff.
+2. **Lodge charges in marked spots along the tunnel and light the fuse.** The marked recesses along the wall are two metres apart. Select each one and put a charge
+   from your backpack into the **Supply explosives.** slot, or assign **Haul** at the tunnel. Workers fetch charges
+   from storage and plant one in each empty spot. Once they are all supplied, a long fuse extends outside
+   the valley entrance. Light it and you can watch the ember travel into the tunnel, leaving charred cord behind it.
+   The charges go off 90 milliseconds apart. Each blast fills its stretch with rubble.
+3. **Clear the rubble.** A slope of fallen rock blocks the view and the passage from either end. Assign up to five workers to **Clear**.
+   Shovelers dig from the valley end, toss stone into small piles behind them and step forward between strokes.
+   Workers carry available loads to settlement storage and help shovel between trips. Each finished hour leaves
+   its own piles until carriers empty them. A lone worker does both. The face takes three worker-days of shovelling and produces
+   64 stone per hour of digging, and its last part-hour its share. You can follow the crew along the cleared floor. Near the Badlands, daylight appears over
+   the last bank of rubble as workers remove its upper stones.
+4. **Supply the lining materials.** Deliver 400 stone bricks, 100 sand and 300 L of fresh water. Pour water from
+   vessels or pipe it in. To supply it from barrels, run the line beneath each barrel and the tunnel sign, then fit
+   ten steel pipes in the **Plumbing** slot of each. Six full barrels supply all 300 L.
+5. **Build the tunnel lining.** Up to five workers with steel hammers share three worker-days of masonry.
+   They fit bricks along both walls, stepping to the next brick between swings. The brick vault and paved floor
+   advance from the valley to the far portal. Both routes through the mountain remain open.
+   Once the lining is complete, its workers are free for other jobs.
+
+From inside a cave or tunnel, an open mouth shows the bright landscape outside. Daylight fades with distance from the entrance. A torch or lantern lights your way farther in.
+Workers switch on their headlamps as they enter the tunnel and keep them lit until they step outside.
+Outside, the excavated mouths open directly in the mountainside. The retaining walls are set into that rock as the crew builds them.
+The overhead view opens the near wall and follows the far wall up to the crown. Each end arch frames the daylight.
+Beyond the reach of daylight, torches and lamps, both your character and the rock disappear into darkness.
 
 ## Gravel paths
 
@@ -1396,6 +1426,12 @@ With no other spot known they say so and go on to their other jobs, or wait by a
 
 Clicking a worker, or their card in the crew overview, opens their page.
 
+**Gather…** starts a work order and opens the list of resources beside the page, which stays open.
+Choose a resource there, or **Pick manually** to close the page and click a resource in the world. Esc closes the list.
+A picked berry bush still gives a berry-gathering order. The worker looks for the next known bush with berries.
+Choosing from the list sends the worker to a known spot, even if it is out of view.
+If there is no suitable spot yet, they keep the job and try again when one becomes known or available.
+
 - **Hands and tool.** The page shows what they carry, 12 items in all, and the tool they hold in a slot of its own.
   While you stand within reach, these slots work like a building's: left click picks a stack up, right click half, Shift or Ctrl sends it to the backpack.
   A stack put on their hands is theirs to carry to where it goes.
@@ -1447,7 +1483,9 @@ Workers take the pickaxe and hammer from a tool station.
 
 Up to 3 workers can be assigned to Mine. They mine out of sight underground with pickaxes.
 The mine panel lights a hard hat for each worker underground. Hover a lit hat to see the worker's name.
-Build and Haul jobs do not use those slots. Assigning a worker to a mine with all three slots taken still gives them Build and Haul.
+Build and Haul jobs do not use those slots. Once the mine is open, its page offers Haul and Mine instead of Build.
+Workers who had Build there lose it when the mine opens and keep their other jobs.
+Assigning a worker to a mine with all three slots taken still gives them Haul, and gives them Build only if the mine is unfinished.
 The cart goes underground with them, and the lantern on the frame lights the area like a torch.
 When nobody is working, the cart stands outside, loaded once there is output.
 
@@ -1514,9 +1552,10 @@ The [ferry to Town](#the-ferry-to-town) lands at the finger's end.
 At the high edge, plant a hand and a boot on the planks to climb up from the beach, or hop down to the sand.
 You can also take the stairs.
 Supply the dry dock with 30 wood planks, 10 wood parts and 5 steel parts for one boat with oars.
-To make one boat yourself, deliver the materials and choose **Build** or double-click the boat recipe to walk to the shed.
+To make one boat yourself, deliver the materials and choose **Build boat** or double-click the boat recipe to walk to the shed.
 The dry dock shows the material slots beside a progress bar for the whole boat.
-Click the boat recipe to put the hard hat on it. Assigned haulers then bring materials from storage and a builder makes a boat whenever a berth is free.
+Click the boat recipe to put the hard hat on it. Assigned haulers bring materials from storage.
+Assign a worker to **Build boats** to make a boat whenever a berth is free.
 Click the recipe again to take the hat off. A hull already started can be finished, and workers stop bringing supplies for the next one.
 Only one player or worker can work on a hull at a time.
 They fit the ribs to the keel, hammer on the planks and give the stern a final push. The boat floats off the slip and glides around the Pier into its reserved dock.
@@ -1559,24 +1598,35 @@ A swing keeps the direction you gave it at the start.
 Right-click open ground with a weapon selected to aim at the pointer. A shovel still digs and a bug net still catches
 firebugs with right-click. Press Space to attack with either tool, or with any other selected weapon.
 Overhead, Space aims along the held movement keys or, from a stand, the last direction you walked.
-In first person, Space aims where you look. With no weapon selected, Space swings the best axe in the backpack, or a
-bare fist if you have no axe.
+In first person it aims where you look. Both views show the same animation from different angles.
+With no weapon selected, Space swings the best axe in the backpack, or a bare fist if you have no axe.
 Under a low cave ceiling you stay bent over as you swing.
 A tool can hit a den wolf when its working end crosses the wolf on this lower arc.
 You can move during the swing, and near a hunting wolf the movement keys reverse you immediately.
 Starting a doorway action interrupts a swing before it lands.
-A steel axe lands 0.4 seconds into its swing and hits every wolf the blade reaches.
+The axe rises once and comes down into the overhead chop.
+A steel axe lands its overhead chop 0.4 seconds into the swing.
+The sideways sweep hits each body in its path as the blade passes it, from left to right.
 Axe swings take turns:
 
 - the overhead chop comes down on a strip straight ahead, out to 1.35 metres;
 - the sideways sweep goes from behind your left shoulder all the way round the front to your right at chest height, out to 1.3 metres.
   It passes over a wolf on the ground, and lands on every wolf in its way that is in the air, leaping for your throat, or reared up on someone's arm.
 
-A steel axe takes 2.2 to 3.2 of a wolf's 8 health a blow, a torch 0.8 to 1.2 and a punch 0.4 to 0.6.
+A steel axe takes 44 to 64 of a wolf's 160 health a blow, a torch 16 to 24 and a punch 8 to 12.
+A person has 100 health, so a steel axe kills them on its second blow.
 Each other weapon hits with its working end, such as a pickaxe's point or a hammer's face. The rake and Steel bucket
 swing overhead and come straight down. The bucket takes longer to wind up and follow through, and clangs only on a hit.
 When selected, chisels and hammers stay upright while standing or moving and tip forward to strike.
 A miss and a late swing do not hurt the wolf.
+Your character can start to wind up on the press, before the server confirms the swing.
+Only a confirmed swing can hit.
+Friendly fire is always on. Any damaging swing can hit a worker or another player in its path, even if you aimed at
+something else. A worker boarding a ferry, aboard it or coming off it cannot be hit. Blood sprays from a hit as it lands, and the one struck recoils. A missed swing keeps its motion and
+whoosh but shows no blood or reaction.
+A player killed in a fight respawns as usual. A worker starts at 100 health, dies permanently at zero and is healed fully at dawn.
+Players and workers killed in combat leave a body for one in-game day, separate from the recovery box holding their
+belongings.
 A torch and a fist reach only a wolf at biting distance: the flame 1 metre, swung low with you bent over, and the fist 0.7 metres and a little to your right.
 A wolf winces, hops sideways and skids if it survives a weapon blow on its first hit. With room, it runs wide and takes a
 second hop behind you, lands on its forepaws and slides its hindquarters round to face you. Only then can it bite again.
@@ -1641,7 +1691,7 @@ Black powder is ground with a mortar and pestle, from your backpack or slotted a
 The charge is put together by hand and takes no tool, at the bench too.
 On the recipe map both stay hidden until a player has seen a saltpeter deposit in the caves or holds one of them.
 
-Select a charge on the hotbar and click open ground to put it down, in the valley, the Badlands, on the pass or underground.
+Select a charge on the hotbar and click open ground to put it down, in the valley, the Badlands or underground.
 Click a charge on the ground to open it. "Pick up" takes it back while its fuse is not burning.
 "Light the fuse" lights it at once with a burning torch in your hand, from as far as you can reach the charge.
 Without one you squat right by the charge and strike flint and steel at its fuse for two seconds, as when lighting a
@@ -1768,7 +1818,12 @@ A player left inside goes on seeing the other one dragged out for a moment befor
 At half health or less, away from fire and shelter, a nearby wolf takes a running leap at your throat.
 A sharp turn across the leap during a Shift sprint can dodge it too.
 If it catches you, the wolf pins you, the pack rushes in to feed and you die within seconds.
-Wolves that kill you by a pin or a bite eat your food, but leave empty jam bottles in the recovery box. After a pin the pack keeps feeding until you respawn.
+Wolves that kill you by a pin or a bite eat your food, but leave canned food and empty jam bottles in the recovery box.
+Wolves eat any body they smell, a player's or a worker's, each going to the one nearest it.
+A body feeds them for one in-game hour of eating in all and stays where it lies after that.
+The wolves that ate it are then fed and go back to their den for the night.
+While they eat, wolves notice only a player they can see, and leave the body to hunt them.
+So if a friend kills you while you are pinned, the pack turns on them, and your food stays in the recovery box.
 
 A slain wolf falls over and leaves a carcass that lasts until it is butchered: hold right mouse on it for 4 raw meat.
 

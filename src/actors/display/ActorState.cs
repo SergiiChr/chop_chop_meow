@@ -36,11 +36,14 @@ public sealed class ActorState {
     public ActorAction From;
     public float FromTime;
     public bool FromMoving;
+    // A pose fitted to the work site supplies the actual starting point of the next blend.
+    private Pose? workPose, fromWorkPose;
     private float eatingWeight = 1, fromEatingWeight = 1;
     private float? lastPlayedTime;
     public float Blend = 1;
     /// <summary>Where a blow lands its tool's working end, a point in the world, or null when the action strikes nothing.</summary>
     public Vector3? Mark;
+    internal bool PickingWall { set => aim.PickingWall = value; }
     /// <summary>That point in the rig's own frame as the rig was last placed, which the pose aims at.</summary>
     public Vector3? MarkInRig { get => aim.Mark; set => aim.Mark = value; }
     /// <summary>
@@ -48,6 +51,13 @@ public sealed class ActorState {
     /// which its pose keeps through the blend.
     /// </summary>
     private ActorAnimation.BlowAim aim = new(), fromAim = new();
+    // Six frames bring the new swing in without rewinding its predecessor's follow-through.
+    private const float SwingBlendSeconds = .1f;
+    private float blendSeconds = ActorAnimation.BlendSeconds;
+    private bool restartSwing;
+
+    internal void RestartSwing() => restartSwing = true;
+
     /// <summary>
     /// Moves and poses the actor for a frame. It faces where it moves, or <paramref name="facingTarget"/> while
     /// standing or backing away from it. A one-off action with a <paramref name="playedTime"/> follows that clock.
@@ -64,8 +74,14 @@ public sealed class ActorState {
         } else Turning.Step(ref Yaw, yaw, dt > 0 ? Math.Min(moved / dt, 8) : 0, dt, action == ActorAction.Run);
         Position = position;
         float wantsEating = eating ? 1 : 0;
-        if (Action != action) {
+        // Only a pose fitted on the frame before is where the actor stands now.
+        var fitted = workPose;
+        workPose = null;
+        if (Action != action || restartSwing) {
+            restartSwing = false;
+            fromWorkPose = fitted;
             From = Action; FromTime = Time; FromMoving = Moving; Blend = 0;
+            blendSeconds = Swings.IsSwing(action) ? SwingBlendSeconds : ActorAnimation.BlendSeconds;
             fromEatingWeight = eatingWeight; eatingWeight = wantsEating;
             (aim, fromAim) = (fromAim, aim);
             aim.Mark = fromAim.Mark;
@@ -82,7 +98,7 @@ public sealed class ActorState {
         }
         lastPlayedTime = playedTime;
         FromTime += ActorAnimation.Advance(From, dt, moved);
-        Blend = Math.Min(1, Blend + dt / ActorAnimation.BlendSeconds);
+        Blend = Math.Min(1, Blend + dt / blendSeconds);
         Moving = moving;
     }
     /// <summary>How far toward knee-deep the water the actor walks through is, eased so the wading comes on and goes over a few steps.</summary>
@@ -91,8 +107,19 @@ public sealed class ActorState {
     /// <summary>Eases <see cref="Wading"/> toward the water at the actor's feet, <paramref name="share"/> of the way to knee-deep.</summary>
     public void Wade(float share, float dt) => Wading = Mathf.MoveToward(Wading, share, dt * 2.5f);
 
-    public Pose Pose => ActorAnimation.Waded(
-        ActorAnimation.Blended(From, FromTime, FromMoving, Action, Time, Moving, Blend, aim, fromAim, eatingWeight, fromEatingWeight), Action, Wading);
+    public Pose Pose => ActorAnimation.Waded(fromWorkPose is Pose from && Blend < 1
+        ? Pose.Lerp(from, ActorAnimation.PoseAt(Action, Time, Moving, aim, eatingWeight), Mathf.SmoothStep(0, 1, Blend))
+        : ActorAnimation.Blended(From, FromTime, FromMoving, Action, Time, Moving, Blend, aim, fromAim, eatingWeight, fromEatingWeight), Action, Wading);
+
+    /// <summary>Blends a pose fitted to the scene and remembers how the actor stood when leaving it.</summary>
+    internal Pose AtWork(Pose target) {
+        if (Blend < 1) {
+            var from = fromWorkPose ?? ActorAnimation.PoseAt(From, FromTime, FromMoving, fromAim, fromEatingWeight);
+            target = Pose.Lerp(from, target, Mathf.SmoothStep(0, 1, Blend));
+        }
+        workPose = target;
+        return target;
+    }
 
     /// <summary>True on the frame an action loop passes its impact moment.</summary>
     public bool Struck(float at) {

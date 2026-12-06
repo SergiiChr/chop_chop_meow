@@ -12,7 +12,7 @@ internal static class MountainShape {
         if (depth <= 0) return 0;
         float h = 26 * (1 - MathF.Exp(-depth / 16)) + (Ridges.GetNoise2D(p.X, p.Y) + 1) * 13 * Math.Clamp(depth / 18, 0, 1);
         float seaward = Math.Clamp((Terrain.Coast(Terrain.Across(p)) + HeadlandLength - Terrain.Along(p)) / HeadlandLength, 0, 1);
-        return PassTerrain.Carve(p, h * seaward);
+        return h * seaward;
     }
 
     /// <summary>Interpolate a stable two-unit height proxy used to fit mine rock and talus to the mountains.</summary>

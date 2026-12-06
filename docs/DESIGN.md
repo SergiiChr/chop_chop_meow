@@ -112,7 +112,7 @@ Simulation and data:
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
 | `src/buildings/model/Removal.cs` | A removal target: a building, gravel path tile or steel pipe tile |
 | `src/paths/GravelPaths.cs` | Gravel path tiles: where one may go, laying and taking one up, and how much faster walkers are on gravel |
-| `src/paths/WalkSearch.cs` | Finds routes around water and building footprints, over the valley, the pass and the Badlands |
+| `src/paths/WalkSearch.cs` | Finds routes around water and building footprints, over the valley and the Badlands |
 | `src/glass/GlassBlowing.cs` | Glass batches, worker readiness, temperature, and melting |
 | `src/pipes/SteelPipes.cs` | Steel pipe tiles beneath the surface, their shapes, rotations and shared connections |
 | `src/pipes/model/PipeShape.cs`, `src/pipes/model/PipeTile.cs` | Straight, tee and cross shapes, and tile rotation |
@@ -205,13 +205,14 @@ UI and input:
 | `src/MessageStack.cs` | The fading message stack at the top of the screen |
 | `src/RecoveryPrompt.cs` | The "Skip to morning?" prompt |
 | `src/mines/display/MinePanel.cs` | The mine's building steps, miners and outputs |
+| `src/ui/WorkerHats.cs` | Hats showing open and assigned crew places at a mine or tunnel |
 | `src/Style.cs` | The shared enamel camp-gear look (speckled enamel boards with a cream rim, beige wells, cream slots, brick for what is active or wanted, Fredoka and Nunito) and the heat and cart-road dials |
 | `src/SidePanel.cs` | The side panel: opening and closing its pages, selecting what it inspects, its size, and `PageMemory`, what outlasts a page |
 | `src/BackpackDrawer.cs` | The backpack drawer above the hotbar |
 | `src/InspectPage.cs` | Picks the page for the selected thing or worker, and `ThingPage`, the base of a page about one thing |
 | `src/PagePanel.cs` | `PagePanel`, the base of every page |
 | `src/buildings/stations/display/ProcessRow.cs` | The process row every station shares and the fuel row under its bar |
-| `src/JobRow.cs` | A place's job buttons, their worker lists and what each job is called |
+| `src/jobs/display/JobRow.cs` | A place's job buttons, their worker lists and what each job is called |
 | `src/storage/display/FilterWindow.cs` | The filter window beside the panel |
 | `src/items/display/ItemMoves.cs` | What clicking an item does: reach, refusals and the crate-in-crate warning |
 | `src/items/display/Grid.cs` | Draws the icon-slot grids |
@@ -241,8 +242,8 @@ UI and input:
 | `src/PageText.cs` | How panels word durations and costs |
 | `src/BlackHole.cs` | The crate-in-crate warning, collapse shader and game over screen |
 | `src/trade/display/MarketPanel.cs` | The trading post market, hiring offers and price sheet |
-| `src/CrewPanel.cs` | The crew cards and a worker's own panel, with their hands and tool slot |
-| `src/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
+| `src/actors/workers/display/CrewPanel.cs` | The crew cards and a worker's own panel, with their hands and tool slot |
+| `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
 | `src/farms/display/FarmPanel.cs` | A farm plot's stages, input column, harvest row and fill bars |
 | `src/buildings/sleep/cabins/display/CabinPanel.cs` | A cabin: its door and key, the roof barrel and the shared sleep controls |
@@ -267,15 +268,20 @@ UI and input:
 | `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river and streams, walkable ground and matching ground heights |
 | `src/world/environments/badlands/model/BadlandsGrowth.cs` | What grows on each square of the Badlands: grass and reeds to draw, and the birches, rocks and bushes a new world gets as real resources, some with dry leaves |
 | `src/world/environments/badlands/model/BadlandsWildlife.cs` | Deer and boar routes and each animal's place from the world's clock |
-| `src/world/environments/pass/model/PassTerrain.cs` | The trail over the hills, cut into the valley's and the Badlands' ground at the same height |
-| `src/world/environments/pass/MountainPass.cs` | The rock sections that close the trail and the blasts that bring them down |
-| `src/world/environments/pass/display/PassRockShape.cs`, `src/world/environments/pass/display/PassView.cs` | The standing rock sections as drawn, and a blasted one sinking to the trail |
 | `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits set in the walls of the cave's passages, their drawn size and their meshes |
 | `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs`, `src/explosives/model/BlastRock.cs` | Explosive charges: putting down, picking up, lighting the fuse with a torch or flint and steel, and what a blast kills, destroys and breaks |
 | `src/explosives/display/ChargeProp.cs`, `src/explosives/display/ChargeShape.cs`, `src/explosives/display/ChargePanel.cs`, `src/explosives/display/FuseGauge.cs` | A charge on the ground with the spark on its fuse, its panel and the burning fuse drawn in it |
-| `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, the dust over fallen pass rock and the stones that roll from it, and the torn body parts and blood |
+| `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, the stones that roll from broken rocks, and the torn body parts and blood |
 | `src/world/environments/caves/CaveBlockage.cs`, `src/world/environments/caves/display/CaveBlockageProp.cs` | The far exit's stone deposit and its falling rocks |
 | `src/world/environments/caves/model/CaveDaylight.cs`, `src/world/environments/caves/display/CaveMouthLight.cs`, `src/world/environments/caves/display/CaveSunshaft.cs` | Sunlight entering the valley and Badlands cave mouths and the light it scatters inside |
+| `src/world/environments/tunnel/TunnelProject.cs`, `src/world/environments/tunnel/TunnelProject.Rubble.cs`, `src/world/environments/tunnel/model/TunnelStage.cs` | Progress at the single surveyed site, individual charge spots, the wall-mounted charges, common fuse, supplies and completion |
+| `src/world/environments/tunnel/display/TunnelFuseView.cs` | Burning cord and ember from its free end to each charge, driven by the fuse timer and the blast sequence |
+| `src/world/environments/tunnel/display/TunnelLightView.cs`, `src/world/environments/tunnel/display/TunnelHeadlamp.cs` | Daylight at the mouths and working headlamps |
+| `src/world/environments/tunnel/display/TunnelRubbleShape.cs` | The sloping bank of fallen rock across the passage and the small piles behind the shovelers |
+| `src/world/environments/tunnel/display/TunnelCrewView.cs` | The worker's shovel stroke, toss to a pile, pickup and carried stone |
+| `src/world/environments/tunnel/display/TunnelGps.cs`, `src/world/environments/tunnel/display/TunnelPanel.cs`, `src/world/environments/tunnel/display/TunnelSpotPanel.cs` | Direction to the valley marker and controls for each stage |
+| `src/world/environments/tunnel/model/TunnelTerrain.cs`, `src/world/environments/tunnel/TunnelProject.Geometry.cs` | The straight floor, limits of the excavation and work spots between the valley cliff and the tunnel’s Badlands entrance |
+| `src/world/environments/tunnel/display/TunnelShape.cs`, `src/world/environments/tunnel/display/TunnelView.cs`, `src/world/environments/tunnel/display/TunnelMarkerProp.cs` | The rock, grey masonry and cutaway, together with the survey board and explosive spots |
 | `src/world/environments/badlands/display/BadlandsView.cs`, `src/world/environments/badlands/display/BadlandsMesh.cs`, `src/world/environments/badlands/display/BadlandsPlants.cs`, `src/world/environments/badlands/display/BadlandsPortal.cs` | Chunked Badlands rock and ground, its grass and reeds, the steppe's foliage and dry leaves, and the far cave arch |
 | `src/world/environments/caves/ValleyCaves.cs` | The caves' passages and places in valley coordinates, from the hand-drawn map: X1, the campfire room, the skeleton's end, the dead ends, the blocked exit and each den's crawl |
 | `src/world/environments/caves/model/CaveMap.cs`, `src/world/environments/caves/model/CaveTunnel.cs`, `src/world/environments/caves/model/CaveBend.cs`, `src/world/environments/caves/model/CaveSpot.cs` | A cave as passages of bends half a metre apart: where a player can stand and slide, the ceiling over them, routes between places, and the open space the rock is drawn round |
@@ -295,14 +301,17 @@ UI and input:
 | `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player: howling, closing in, leaping, pinning and backing off from firelight |
 | `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: aiming ahead of its prey, adjusting its leap and closing its jaws |
 | `src/actors/enemies/wolf/WolfCounter.cs` | A struck wolf's sideways hop, skid, run, bound behind the attacker and pivot |
+| `src/actors/enemies/wolf/WolfMeals.cs` | Wolves eating the bodies left by combat: finding the nearest, eating it for an hour, turning on a player they see, and going home fed |
 | `src/actors/enemies/wolf/WolfFollow.cs`, `src/actors/enemies/wolf/model/FollowStage.cs` | Follow mode: campfire and torch circles, and a torch follower bracing, running or standing its ground |
-| `src/actors/player/Swings.cs`, `src/actors/player/model/Swing.cs`, `src/actors/player/model/SwingShape.cs` | Players' swings at wolves: when a swing lands, the ground its blade, flame or fist passes over, and the wolves it touches |
+| `src/actors/player/Swings.cs`, `src/actors/player/model/Swing.cs`, `src/actors/player/model/SwingShape.cs` | Players' swings: when a swing lands, the path of its blade, flame or fist, and whom it touches |
+| `src/actors/combat/CombatImpact.cs`, `src/actors/combat/CombatCorpses.cs`, `src/actors/combat/model/HumanCorpse.cs` | Combat damage reports and the pose, identity and lifetime of bodies left behind |
 | `src/actors/player/model/WeaponSwing.cs` | The motions and contact shapes of tool strikes, including the bucket's loose bail |
 | `src/actors/enemies/wolf/model/Wolf.cs` | `Wolf`, a wolf as the world saves it |
 | `src/actors/enemies/wolf/model/Den.cs` | `Den`, a wolf den's mouth, door and clearance |
 | `src/actors/model/IWalker.cs` | `IWalker`, anything that walks the map on its own, along a route around what blocks it |
 | `src/CampfirePanel.cs` | A campfire |
 | `src/resources/display/ResourcePanel.cs` | Shared resource inspection with stock slots and any extra controls |
+| `src/resources/display/ResourceList.cs` | The work order's list beside the worker's page: Pick manually and one choice per gather job |
 | `src/PilePanel.cs` | A pile or compost heap |
 | `src/ToolRackPanel.cs` | A tool station |
 | `src/items/containers/barrel/display/BarrelPanel.cs`, `src/items/containers/barrel/display/CarriedBarrelPanel.cs` | Water and hauling on a placed barrel and the water slot in a backpack barrel |
@@ -328,6 +337,8 @@ Rendering and sound:
 | `src/world/display/WorldView.cs` | The 3D scene, orthographic camera, picking, lighting and world animation |
 | `src/props/display/TreeFall.cs`, `src/props/display/Thrown.cs` | A felled tree going over about its trunk's foot, and a dug out stump or bush or a chip thrown through the air |
 | `src/props/display/LocalClock.cs` | A count the server keeps, run on by the window between updates for a motion that follows it |
+| `src/actors/combat/display/CombatReactions.cs`, `src/actors/combat/display/HumanCorpseProp.cs` | Keyed hit recoil and the fall from the last visible living pose |
+| `src/actors/combat/display/LocalCombatWindup.cs` | The attacker’s provisional pose while the server confirms the swing |
 | `src/world/display/WorldScene.cs` | Ground dressing, particles and the animation review |
 | `src/world/environments/terrain/display/TerrainView.cs` | Mountain and valley terrain through the Terrain3D plugin |
 | `src/world/environments/terrain/display/BedMap.cs` | The baked map of where the drawn water lies, which the terrain draws its beds by |
@@ -405,7 +416,7 @@ Checks and review tools:
 | `src/performance/PerformanceRoute.cs` | The run's sprint from the beach past the camp and the lake to the valley's top corner |
 | `src/performance/ResidentMemory.cs`, `src/performance/model/PerformanceSample.cs` | Reading resident memory without allocating, and one sampled frame |
 | `src/buildings/sleep/cabins/DoorwayReview.cs` | The `--doorway` scenes: two players and wolves at a cabin's door, outside it or inside behind it, moved by a script and run by the game's rules |
-| `src/actors/enemies/wolf/WolfReview.cs` | The `--wolf-scene` scenes: wolves turning on a patrol, turning to a player they smell and howling, feeding on one they brought down, following one with a torch, assembling a pack at a campfire, and fighting one with an axe |
+| `src/actors/enemies/wolf/WolfReview.cs` | The `--wolf-scene` scenes: wolves turning on a patrol, turning to a player they smell and howling, feeding on one they brought down, eating a body, following one with a torch, assembling a pack at a campfire, and fighting one with an axe |
 | `src/intro/WorldIntro.cs` | The intro film behind `--render-intro`: its shots, film camera, lighting, fades and sound cues |
 | `src/intro/IntroSets.cs`, `src/intro/IntroPoses.cs` | The film's office, rented room, alley and train car, and the poses nobody strikes in the game |
 | `src/intro/display/BossFace.cs` | The boss's face, with a mouth that moves as he shouts and teeth that come loose in the close-up |
@@ -540,6 +551,8 @@ The first-person preview switches the same camera to a perspective at eye level.
 `FirstPersonCamera` turns the camera from mouse motion and rotates walking directions to match.
 `WorldView` casts the same picking rays from the eye, and shows the sky, distant terrain and live objects without fog.
 The first-person camera hides the local player's head so its view from the eyes can show the body, hands and tools.
+Both cameras see the same animated body, including the hands, weapons and local wind-up.
+Aim and movement still follow each camera's controls.
 `FirstPersonSky` is created when the preview first opens and draws a sun or moon following the world light's arc.
 Overhead view uses its own ambient sky resource and a solid background.
 Cabins, downed players and underground pipe work keep the overhead view.
@@ -883,6 +896,7 @@ Food, water, the day/night cycle, shelter, wages and wolf encounters support the
   Bonus health continues the normal fill in a brighter color. Only health or hunger above 100% wraps to a second lap.
   Additional servings add their timed effects’ durations to the time left, without increasing their strength.
 - Food is what wolves eat and compost will take, cooked or not.
+  Wolves leave canned food (`ItemDef.Canned`) alone.
 - An item that restores nothing, such as raw meat, wheat or dough, only says it needs cooking.
 - `HungerHours` and `ThirstHours` in `GameData` set how many in-game hours a full bar lasts.
 
@@ -915,6 +929,22 @@ marks the player until they respawn, so the wake-up message names no box.
 Death moves carried items to a recovery box and respawns the player after a 30-second timer in the free cabin nearest to where they fell, or at the clearing without one.
 Recovery boxes are never automation storage and disappear once empty.
 A box made for a player in the caves rests on the cave floor there (`World.RecoveryBox`).
+
+A player or worker killed in combat leaves a `HumanCorpse` for one in-game day measured from death, including across
+a save and load. It does not block movement or hold the victim’s inventory. When the living pose is visible, the
+body starts its fall from that pose. On the surface, a linked recovery box is still at the original spot but waits
+for the body to clear it before drawing. Until a pinned player respawns, their living pinned pose is drawn instead
+of a second body.
+
+Wolves eat bodies (`WolfMeals`). When a player dies and leaves a body, the wolves that hunted them stop hunting and
+eat (`WolfMode.Eat`, `Wolf.Meal`) the nearest body within `GameData.SmellRadius`. A patrolling or called wolf that
+smells no player and no cabin with someone inside does the same. Each wolf walks to its body and feeds over it.
+A body's `Thing.Progress` counts the seconds wolves have eaten it, once however many share it. After an hour of
+eating (`GameData.HourSeconds`) the body stays for the rest of its day. Each wolf that was eating it is fed and
+goes back to its den for the night (`WolfMode.Home`), and one still on its way to it looks for the next body.
+An eating wolf notices only a player within `GameData.WolfSightRange` and hunts them. Bodies in the caves are not
+eaten. A death that leaves no body, such as one from hunger or a blast, also stops the wolves that hunted that player
+hunting them: they patrol and look for a body, and go home only once fed.
 
 ### Sight and fog of war
 
@@ -959,7 +989,7 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
   The outcrop is solid like a mine's (`WolfPatrols.InOutcrop`), and nothing may be built within `Den.Clearance` of a door, so the wolves always have a way out.
   From `GameData.DuskStarts` (20:24), each den lets out `WolvesPerDen` wolves at its `Den.Door` once no player sees it (`SaveState.DensOut`), one den every `DenGapSeconds` so their wolves never all appear on one frame.
   After each further hour one den, picked at random among those whose door no player sees, lets one more out until the wolves head home (`SaveState.DenHours`).
-- **Strength.** A wolf's health, bite and pace are `GameData.WolfHealth`, `WolfBite` and `WolfTrot`, the same every night: it stands two blows of a steel axe and falls to the third or fourth, and its fourth bite brings a healthy player to half health.
+- **Strength.** A wolf's health, bite and pace are `GameData.WolfHealth`, `WolfBite` and `WolfTrot`, the same every night: it has 160 health, stands two blows of a steel axe and falls to the third or fourth, and its fourth bite brings a healthy player to half health.
 - **Patrol.** A wolf hunting nobody (`Wolf.Target` zero, `WolfMode.Patrol`) walks its `Wolf.Heading` at `PatrolPace` (half) of the trot it stalks at, a walk, and picks a new random heading it can take when the ground ahead is blocked or in campfire light.
 - **Smell and howl.** A patrolling or called wolf within `SmellRadius` of a player out in the open takes them as its target.
   One that finds them beyond `WolfSightRange` first turns to them where it stands (`Wolf.HowlIn`): `WolfPatrols.HowlTurnSeconds` for half a turn from the way it was walking, and the square root of its share of that for a smaller turn, which is how long the view's slow turn takes.
@@ -1092,25 +1122,32 @@ The slam's sound and a chest's or crate's `close_chest` start as far ahead of th
 
 #### Swings
 
-`Swings` (`src/actors/player/Swings.cs`) runs a player's swings at wolves.
+`Swings` (`src/actors/player/Swings.cs`) runs a player's swings.
 `World.Attack` swings the selected carried weapon, or the best axe or a fist with no weapon selected.
 The attack command names the weapon, which the host checks against the backpack.
 `World.UseTorch` lights the torch or swings it once lit.
-Space attacks with the selected tool. The shovel and bug net keep their normal jobs on right-click.
-The swing lands `ActorAnimation.Contact` into its animation (`PlayerState.Swing`, a `Swing` counting down), not when it starts, and a player who went down or indoors meanwhile lands nothing.
-It lands on every wolf whose body touches the ground it passes over then, a `SwingShape` seen from above, and that stands as tall as the swing comes low (`SwingShape.Low`):
+Space attacks where the player looks in first person. Overhead it uses the held movement keys or the last walked direction.
+Right-click attacks toward the pointer with a weapon selected. The shovel and bug net keep their normal jobs on right-click.
+A swing hits during its stroke (`PlayerState.Swing`), not when it starts.
+A player who goes down or indoors before contact lands nothing.
+The overhead chop, torch and punch check for a hit at `ActorAnimation.Contact`.
+A sideways axe sweep follows the bearing of the axe head through the forward stroke, checking only the part of
+its arc the blade has just crossed.
+Each body in the path can take one hit, so a person on the left can react before one on the right.
+A swing's ground reach and height are given by its `SwingShape`:
 
 | Swing | Shape | Passes over | Comes down to | Damage |
 | --- | --- | --- | --- | --- |
-| Overhead chop | `Swings.Chop` | 0.5 to 1.35 m ahead, 10° left to 8° right of the aim | 0.7 m | 2.2 to 3.2 with a steel axe |
-| Sideways sweep | `Swings.Sweep` | 0.5 to 1.3 m out, from 138° left of the aim round the front to 62° right | 1.1 m | 2.2 to 3.2 with a steel axe |
-| Torch | `Swings.Torch` | within 1 m, 52° left to 33° right | 0.65 m | 0.8 to 1.2 |
+| Overhead chop | `Swings.Chop` | 0.5 to 1.35 m ahead, 10° left to 8° right of the aim | 0.7 m | 44 to 64 with a steel axe |
+| Sideways sweep | `Swings.Sweep` | 0.5 to 1.3 m out, from 138° left of the aim round the front to 62° right | 1.1 m | 44 to 64 with a steel axe |
+| Torch | `Swings.Torch` | within 1 m, 52° left to 33° right | 0.65 m | 16 to 24 |
 | Bug net | `Swings.Net` | 0.98 to 1.42 m out, from 55° left of the aim to 55° right, where the hoop's slant from behind the right shoulder to the ground at the left crosses the height a firebug flies at | any height | none: it catches firebugs |
-| Punch | `Swings.Punch` | within 0.7 m, 10° to 35° right | any height | 0.4 to 0.6 |
+| Punch | `Swings.Punch` | within 0.7 m, 10° to 35° right | any height | 8 to 12 |
 
-Those shapes are where the player's model carries the axe head (`ActorRig.AxeHead`), flame and fist through each
-stroke. For the other weapons, `WeaponSwing` moves the grip and turns the tool through a path shared by drawing and
-hit detection.
+Those shapes cover where the player's model carries the axe head (`ActorRig.AxeHead`), flame and fist through each
+stroke. The sideways sweep keeps the same reach and height bounds as its active part travels across the arc.
+When the sweep passes a person, the metal head must also reach them. A person closer than the blade goes is not hit.
+For the other weapons, `WeaponSwing` moves the grip and turns the tool through a path shared by drawing and hit detection.
 In a bent passage both follow the lower grip and forward shaft of the same swing.
 The tool's working end traces a short sweep across the wolf's body between ticks, excluding the handle and the wind-up.
 A wolf reacts at first touch and can be hit only once per swing. The rake and bucket come down from
@@ -1119,6 +1156,23 @@ overhead. The bucket's body trails the held bail, swings past it, then settles. 
 A wolf's body is `Swings.Touches`' line of round sections from the root of its tail to its nose, the way it faces (`WolfBodies.Body`), as tall as `WolfBodies.Top`: `WolfBodies.StandingTop` on the ground, up to `WolfBodies.LeapRise` more through a leap for the throat, and `WolfBodies.RearedTop` reared up with an arm in its jaws, as its model stands.
 So the sweep passes over a wolf on the ground and catches one in the air or reared up.
 Each wolf touched takes its own roll of the damage, the swing's own give or take its spread (`Swings.AxeDamage` times the axe's speed, `AxeSpread`), and is knocked back and left reeling (`World.Strike`).
+
+A damaging swing can hit a worker or another player in its path.
+The server checks the body against the same swing and applies its damage once. It does not hit the attacker.
+The axe, torch and fist pass below someone whose feet stand higher than the swing reaches (`SwingShape.High`).
+A damaging contact sends one `CombatImpact` with the actor, position, direction and actual health taken.
+Swing starts, whooshes and impacts travel reliably and in order.
+The local window can show a brief wind-up on attack input before the server confirms it. The command order
+matches the wind-up with its confirmation or rejection. No hit, whoosh or other window sees the provisional motion.
+A new swing blends out of the last pose already shown instead of rewinding an earlier follow-through.
+Each window draws a short blood spray at the impact. `CombatReactions` bends a struck person's torso and head briefly
+over their current pose, then eases it back. Their movement and action are not interrupted by the visual reaction.
+A miss shows the swing as before, with no impact. Wolf blows and reactions use their own movement but report their
+damage through the same impact path.
+Players use their usual health and recovery rules (`World.HurtByPlayer`). Workers start at 100 health. Damage is saved
+and sent to other windows as `Worker.HealthLost`. At zero health the worker leaves the settlement permanently and
+leaves their bag contents and tool in a recovery box (`World.HurtWorker`).
+Every worker is healed to full at dawn, when wages are paid.
 
 #### Torch
 
@@ -1161,7 +1215,8 @@ The windup and fixed bearing work as in a snap. This leap can start further away
 air for `World.LeapSeconds`.
 A miss leaves the wolf recovering on the ground. Contact knocks the player onto their back and the wolf stands over them.
 The pinned state (`SaveState.Mauled`) blocks movement and actions and drains health while the pack feeds.
-The death that follows strips food from the recovery box, as does a death with a hunting wolf within `LeapRange`, such as one bitten down behind a torch. Empty jam bottles remain in the box.
+The death that follows strips food from the recovery box, as does a death with a hunting wolf within `LeapRange`, such as one bitten down behind a torch.
+Canned food and empty jam bottles remain in the box.
 
 Killed wolves leave a `wolf_corpse` resource that yields raw meat, which the stone furnace cooks into edible meat.
 
@@ -1310,8 +1365,9 @@ touches, a body `BodyRadius` wide at any height, into the swinger's backpack whi
 Every other firebug within `ScareRadius` darts off, resting or not, and so does one a full backpack could not take.
 `CheckSwingShapesFollowThePlayersModel` holds the net's shape to where the model carries the hoop (`ActorRig.NetMouth`).
 
-A firebug moves about, so it leaves no memory under fog (`GatherRule.Roams`), and a worker's next spot is any firebug
-out rather than one a player has seen.
+A firebug moves about, so it leaves no memory under fog (`GatherRule.Roams`).
+An order from the resource list starts with a firebug in a player's sight.
+A worker moving on to the next firebug goes to any that is out.
 A worker with the job takes a bug net (`GatherRule.Needs`) and takes the firebug they reach at once, as a loose piece
 is taken (`GatherRule.TakenAtOnce`); no worker is on duty while firebugs are out.
 Held right mouse on a firebug catches nothing: `World.GatherBlock` asks for a swing.
@@ -1433,6 +1489,9 @@ that take a recipe (`World.BestTool`, `BenchTool`, `ToolInUse`) pass over a tool
 `GatherRules` holds every resource's rule in one table: the tool it needs (an axe for trees, a pickaxe for boulders and deposits, a shovel for stumps and bushes), one that only speeds gathering up (a rake for leaves, which take three times as long by hand), the loose piece a pickaxe chips off it, and the job it belongs to (`GatherRule.JobName`).
 A job is every spot yielding the same item unless a rule names its own: stumps go with trees and sticks as wood, while bushes are apart from leaf spots.
 Stone, leaves, berries and loose pieces need no tool.
+A work order from the resource list (`ResourceList`, beside the worker's page) stores its gather job without a spot until the worker can find a known one.
+The list starts with Pick manually, then one choice for each job workers can do above ground, with loose pieces grouped with their sources.
+Clicking a picked berry bush starts the same search from the bush.
 The world's things are also kept by kind (`ThingList.Of`), so a search for one kind, such as tool stations, stores or campfires, and the tick, which runs only kinds that change by themselves, pass over trees and rocks.
 Searches by place, such as what a player sees and room to build, still look at every thing.
 Tool stations report changes to what they hold and to their filters (`Inventory.Changed`), so the world works out which tool kinds they give out only after a change, and a waiting worker checks that rather than every station.
@@ -1792,6 +1851,7 @@ Both are boxes a player in reach of the worker (`World.Reaches`) picks up from a
 
 Chests have separate item allowlists for input and output.
 A debug chest in a playtest save sets the inventory's `UnlimitedSlots` and adds a spare cell whenever the last one fills.
+Its input and output filters start empty. Players can move supplies by hand or enable worker access in the filter window.
 Storage with a filter window has `Inventory.Gated` set: there an empty list lets nothing through and `Inventory.Everything`, shown as an "A" cell, lets every item through.
 `Inventory.Filter` keeps `Everything` alone in its row.
 `World.Add` gives a chest and tool station an empty input list and `Everything` as output (`Inventory.GateNew`), and a pile, barrel and trading post empty lists; every crate's contents get the chest's lists when made (`World.NewCrate`), packed or not.
@@ -2037,6 +2097,46 @@ The price sheet shows `SaveState.Prices`, a snapshot of sale prices.
 It is taken when a cart returns, or when a worker on the trading post's deliveries job comes back from a price errand (`Worker.Errand`).
 Trades always use the live price, so the sheet can be out of date.
 
+### Tunnel workers
+
+The tunnel's work stages share progress across their workers.
+Two workers with pickaxes can dig the utility tunnel, five with shovels can clear rubble, and five with steel hammers can line it.
+Each stage takes three worker-days of actual work at the face, with walking, deliveries and breaks outside that time.
+Masons work on separate bricks along both side walls. Each finishes the hammer swing before walking to the next brick.
+The work stands advance as the face moves. A player with a pickaxe can hold right mouse on the rock face to dig
+the utility tunnel alongside the crew. Each worker steps into reach, plants their feet for the pickaxe swing, and
+strikes their own part of the face with the same rock chips, dust, sparks and sound as the player.
+Timed construction at a tunnel, mine or Pier uses the same progress bar, with one builder's total working days above it.
+The stage panel shows one hat per available crew place and identifies the assigned workers on hover.
+During placement the cliff carries the outline of the planned entrance.
+Once marked, either the entrance rock or the survey sign opens the Tunnel panel.
+During rigging, **Haul** workers fetch available charges and carry each to its own empty wall spot.
+The player can still supply a spot by hand and lights the common fuse when the last charge is in.
+The interior uses the cave's dark surroundings and overhead cutaway around the player. All cave and tunnel mouths show the same sunlit view outdoors in either camera, bounded by each opening and dimming with the sun.
+Worker headlamps switch on at the tunnel mouth and stay lit while the worker walks, waits, shovels or carries stone inside. The Badlands tunnel mouth and the natural cave
+mouth are ten metres apart and each leads back to its own passage.
+
+The charges go off 90 milliseconds apart. Each blast blocks a stretch of the widened passage. Shovelling reopens the floor from the valley end.
+At the Badlands mouth the last two rubble slopes meet. Workers uncover daylight above the bank before the floor opens.
+The site offers one **Clear** assignment. Shovelers work side by side and throw stone onto small piles behind their
+positions. They finish their current stroke before leaving the face to carry stone.
+They keep both hands on the shovel as they step up between strokes. Carriers prefer a full load, reserve it and
+approach their piles from different sides. Equipped workers shovel whenever there is no load for them. Each new batch
+stays where it was dug while workers carry earlier batches. A lone worker alternates between shovelling and carrying.
+Each combined hour of shovelling produces 64 stone, and the stage's last part-hour its share of that. Carriers take up to 12 stone at a time to a chest, pile or placed
+crate that accepts it, even after reassignment. They use storage on their side of the rubble until the passage opens.
+Another tunnel worker can retrieve rubble left in a recovery box when its carrier leaves.
+One worker at a time goes for each box (`Worker.TunnelBox`).
+While no worker in the crew holds a steel shovel, the clearers say they need one rather than wait for rubble.
+The supply stage waits until the crew has cleared the full length, finished its last shovel stroke and delivered
+its last load.
+
+Workers on Haul bring stone bricks and sand to the site, and a player can deliver them directly.
+Water can be poured from vessels or delivered through the site's installed plumbing.
+The site consumes the full order once any held supply stacks are released, then stops accepting deliveries.
+The masons spread across two rows at the work face so all five have room to swing their hammers.
+When the lining is complete, the site's tunnel work and Haul jobs come off every worker (`World.DropJob`).
+
 ### Mines
 
 A mine (`src/mines/`, `Mine` in `GameTables`) is marked free and snaps to `Cliff.MineSpot`, in front of the middle of an ore cliff's face between its two deposits, one per cliff.
@@ -2055,7 +2155,9 @@ The two worker stages take `StageWorkdays` of `GameData.WorkdaySeconds`.
 The player holding a gather on the mine (`World.Gather`, standing at `Mines.WorkSpot`) adds to the same progress with a pickaxe or hammer carried (`Mines.Work`), swinging the pickaxe or hammering (`ActorAnimation.PlayerAction`).
 Workers fetch the pickaxe or hammer a stage needs from a tool station, like any other job.
 
-Up to `Mine.Workers` workers can be assigned to `JobKind.Mine`. Build and Haul jobs do not count toward this limit. `World.Assign` skips Mine when no slot is available and still adds Build and Haul.
+Up to `Mine.Workers` workers can be assigned to `JobKind.Mine`. Build and Haul jobs do not count toward this limit.
+An open mine offers Haul and Mine, without Build. `World.Assign` skips Mine when no slot is available and adds the other offered jobs.
+When the frame is fitted, `World.DropJob` takes Build at that mine off every worker.
 Miners work underground (`WorkerWorkState.Underground`, hidden by the view).
 `MinePanel` lights the hard hats for workers underground at that mine and names them on hover. Empty slots stay dim.
 Each adds one ore and one stone to the mine's two-slot `Thing.Output` every `Mine.Seconds`.
@@ -2132,6 +2234,7 @@ The Pier blocks planting holes through the deck but does not change the beach ti
 
 A new Pier opens with its boat recipe unmarked. A player can deliver supplies by hand and start one hull at the shed.
 Marking the boat recipe with the hard hat lets haulers supply it while a berth is free and lets an assigned builder start the next boat.
+The open Pier calls that worker job Build boats, and the dry dock calls the player's action Build boat.
 The builder spends a complete set of materials and reserves a berth on starting the hull. Removing the hard hat stops new work and leaves the current hull available to finish.
 The builder goes to the shed door, then works on the keel and ribs, hull planks and launch in order.
 The dry dock puts the material slots beside one `ProcessRow` bar, weighted by the time each step takes.
@@ -2404,32 +2507,16 @@ The river is deeper than that all the way across the map, so nobody crosses it o
 Deer and boars take their places from the world's clock (`BadlandsWildlife.At`), so every window sees the same walk and
 no animal is saved. A window runs that clock on between updates (`LocalClock`).
 
-### The pass
-
-`PassTerrain` is a trail over the hills between the valley and the Badlands, along the world's Y.
-Both regions' ground is cut to it (`PassTerrain.Carve`, from `MountainShape.Height` and `BadlandsTerrain.BuildGround`):
-steep on the far side, and no higher than a low bank and a gentle rise on the side the camera looks from, so a player
-on the trail stays in view.
-A player on the trail walks at `PassTerrain.Height`, and the view draws the valley's ground or the Badlands' on either
-side of `PassTerrain.ViewSeam`, going dark for the change as it does at a cave mouth.
-`MountainPass` closes the trail with `MountainPass.Sections` sections of rock in a row. `SaveState.PassCleared` holds a
-bit for each one down. `World.GroundOpen` refuses a step into a standing section, and a blast brings down each
-section whose footprint lies within `Explosives.BlastRadius` of it.
-Each fallen section leaves two small stone deposits (`Thing.Small`, `World.SmallStonePile`) and three loose heaps in
-its middle third (`MountainPass.Litter`), clear of where the next charge goes.
-The view sinks the blasted section into its dust over a second (`PassView.Collapse`), so they come out of it, while
-loose stones roll off along the trail and fade.
-Route searches cover the valley, the pass and the Badlands (`WalkSearch`), so workers cross an opened pass and work
-on it and beyond.
-A search with no way through visits every tile it can reach, so the search keeps what the Badlands' ground, which
-never changes, answered for each tile.
-
 ### Saltpeter
 
 `Saltpeter.Furnish` sets the deposits of a new world from a fixed seed: about one every 24 metres along each passage
 that is not a room or a crawl, each with 10 to 200 saltpeter and more small ones than large.
 A deposit sits in the face of the drawn wall to one side of the passage (`ValleyCaves.Wall`), where there is floor to
 stand on in front of it, and its `Thing.Rotation` points into the rock.
+At dawn `Saltpeter.AtDawn` replaces at most one mined-out or blasted deposit, up to 13 active deposits.
+The server chooses the next free mineable wall site in a shuffled pool, taking care not to place a deposit near
+an existing cave object or player. Each new world starts at a random place in that pool and saves its position there
+as `SaveState.NextSaltpeterSite`. Added deposits travel in ordinary thing updates.
 It is a resource of the caves (`Thing.CaveFloor`) mined with a pickaxe, drawn at `Saltpeter.Size` of what is left in it.
 Its model is a vein of crusts (`SaltpeterShape.Seam`), each rooted behind the wall's face where that face really is
 (`SaltpeterShape.Wall`), so the crowns stand out of the uneven rock.
@@ -2450,16 +2537,14 @@ A charge on the ground is a `ThingKind.ExplosiveCharge` thing. `Thing.Fuse` hold
    `Boats.Destroy`, `Piers.Destroy`). The blast keeps where each broken rock or deposit stood (`Blast.Rocks`), so each
    window rolls rubble from it. Another charge has its fuse cut to a moment. Gravel path tiles and pipes in
    reach go too.
-4. `MountainPass.Blast` brings down the rock sections in reach, and the blast keeps which (`Blast.PassSections`), so
-   each window rolls stones from them along the trail as far as the next standing rock (`BlastView`).
-5. `WolfPatrols.Blast` brings down each den whose mouth, or whose end of its crawl underground, is in reach
+4. `WolfPatrols.Blast` brings down each den whose mouth, or whose end of its crawl underground, is in reach
    (`SaveState.DensDestroyed`, one bit a den). No wolf leaves such a den at dusk, none comes at a player in its
    crawl, and its wolf is gone, in the den or out of it in the caves. The crawl is closed `WolfPatrols.CrawlFall`
    metres in (`WolfPatrols.Buries`, asked by `Caves.Move` and `Caves.MoveGuest`), and a player past that is put out
    at the fall. `DenView` hides the den's rock, has `TerrainView.HollowDen` lower the ground's heights to a bowl
    where it stood, and shows the rock fall in the crawl. `GroundDressing` clears the meadow from the bowl and
    darkens its ground. A den that stands again in a replaced world gets its slope back.
-6. The blast is added to `SaveState.Blasts` with its victims and stays there a few seconds.
+5. The blast is added to `SaveState.Blasts` with its victims and stays there a few seconds.
 
 `SaveState.Blasts` travels in the world's state entry, so every window shows a blast it has not shown yet
 (`BlastView`), whatever it missed on the line. A person's parts are a fresh `ActorRig` taken apart (`ActorRig.Sever`).

@@ -184,6 +184,28 @@ public static class ActorAnimation {
     public static float UntilContact(ActorAction action, float remaining) =>
         Math.Max(0, (WeaponSwing.Of(action)?.ActiveFrom ?? Contact(action)) - (Duration(action) - remaining));
 
+    /// <summary>
+    /// Seconds until the swing reaches the near side of a target at <paramref name="offset"/> from the swinger.
+    /// The sideways sweep reaches different bearings at different times. Other swings keep their usual contact time.
+    /// </summary>
+    internal static float UntilContact(ActorAction action, float remaining,
+        Vector2 aim, Vector2 offset, float targetRadius) {
+        if (action is not (ActorAction.AxeSweep or ActorAction.SteelAxeSweep)) return UntilContact(action, remaining);
+        float duration = Duration(action), elapsed = duration - remaining;
+        float early = duration * AxeSweepWindup, late = duration * AxeSweepThrough;
+        if (elapsed >= late) return 0;
+        float distance = offset.Length();
+        if (distance <= targetRadius) return Math.Max(0, early - elapsed);
+        float bearing = Mathf.RadToDeg(MathF.Atan2(offset.Dot(BodySide.Out(aim, BodySide.Left)), offset.Dot(aim))
+            + MathF.Asin(targetRadius / distance));
+        // The rendered blade moves left to right through the stroke, so narrow down when it passes this bearing.
+        while (late - early > .001f) {
+            float middle = (early + late) * .5f;
+            if (Swings.SweepBearing(action, middle) > bearing) early = middle; else late = middle;
+        }
+        return Math.Max(0, late - elapsed);
+    }
+
     /// <summary>Position within the current loop, from 0 inclusive to 1 exclusive.</summary>
     public static float Phase(ActorAction action, float elapsed) {
         if (!float.IsFinite(elapsed)) return 0;
@@ -217,7 +239,8 @@ public static class ActorAnimation {
     private static readonly Pose Crouch = new(Lean: 38, Head: 18, Hips: .49f);
 
     // Each action's key poses are made once: every worker and player is posed every frame, and a list made per call is garbage.
-    // An axe swung in the air goes up overhead and comes straight down in front.
+    // The free chop rises to the top of its stroke, with no dip behind the shoulders before the descent.
+    private const float AxeSwingLift = .30f, AxeSwingCrest = .395f, AxeSwingApproach = .46f;
     private static readonly Pose AxeSwingReady = Stance with { Lean = 6, RaiseL = 50, OutL = -24, ElbowL = 35, RaiseR = 55, OutR = -16, ElbowR = 25 };
     private static readonly (float At, Pose Pose)[] AxeSwingKeys = {
         (0, AxeSwingReady),
@@ -225,6 +248,20 @@ public static class ActorAnimation {
         (AxeSwingStrike, AxeSwingReady with { Lean = 18, Twist = -12, RaiseL = 80, OutL = -26, ElbowL = 14, RaiseR = 86, OutR = -12, ElbowR = 4 }),
         (.66f, AxeSwingReady with { Lean = 20, Twist = -14, RaiseL = 76, OutL = -26, ElbowL = 14, RaiseR = 80, OutR = -12, ElbowR = 6 }),
     };
+    private static readonly Pose AxeSwingRaised = Keys(AxeSwingCrest, AxeSwingKeys, AxeSwingStop);
+
+    /// <summary>Lifts to the crest and accelerates into the part of the stroke that can hit.</summary>
+    private static Pose AxeSwingPose(float phase) {
+        if (phase < AxeSwingLift) return Pose.Lerp(AxeSwingReady, AxeSwingRaised, Mathf.SmoothStep(0, AxeSwingLift, phase));
+        if (phase < AxeSwingApproach) {
+            // Enter the strike curve at its own speed, with no pause or change to the pose at contact.
+            float t = (phase - AxeSwingLift) / (AxeSwingApproach - AxeSwingLift);
+            float speed = (AxeSwingApproach - AxeSwingLift) / (AxeSwingApproach - AxeSwingCrest);
+            phase = Mathf.Lerp(AxeSwingCrest, AxeSwingApproach, t * t * (3 - speed + (speed - 2) * t));
+        }
+        return Keys(phase, AxeSwingKeys, AxeSwingStop);
+    }
+
     // Felling: the axe is wound round to the left at shoulder height, then swung across, almost level, into the trunk's flank.
     // The shoulders turn through the stroke and the grip turns the blade to cut sideways.
     private static readonly Pose ChopReady = TwoHanded(Stance with { Lean = 6, Twist = 14, RaiseR = 42, OutR = -30, ElbowR = 40, Grip = 35 });
@@ -236,11 +273,12 @@ public static class ActorAnimation {
     };
     // An axe swept sideways in the air: wound far round behind the left shoulder with the arms out level, then swung wide
     // across the front at chest height and on round to the right in one stroke, the shoulders turning all the way with it.
+    internal const float AxeSweepWindup = .34f, AxeSweepThrough = .6f;
     private static readonly Pose SweepReady = TwoHanded(Stance with { Lean = 4, Twist = 20, RaiseR = 60, OutR = -35, ElbowR = 35, Grip = 60 });
     private static readonly (float At, Pose Pose)[] SweepKeys = {
         (0, SweepReady),
-        (.34f, TwoHanded(Stance with { Lean = -2, Twist = 75, Sway = -5, RaiseR = 74, OutR = -72, ElbowR = 18, Grip = 85 })),
-        (.6f, TwoHanded(Stance with { Lean = 4, Twist = -60, Sway = 4, RaiseR = 82, OutR = -15, ElbowR = 10, Grip = 90, Hips = .799f })),
+        (AxeSweepWindup, TwoHanded(Stance with { Lean = -2, Twist = 75, Sway = -5, RaiseR = 74, OutR = -72, ElbowR = 18, Grip = 85 })),
+        (AxeSweepThrough, TwoHanded(Stance with { Lean = 4, Twist = -60, Sway = 4, RaiseR = 82, OutR = -15, ElbowR = 10, Grip = 90, Hips = .799f })),
         (.74f, TwoHanded(Stance with { Lean = 4, Twist = -55, Sway = 3, RaiseR = 80, OutR = -18, ElbowR = 16, Grip = 90, Hips = .801f })),
     };
     // A bug net swung in the air in the right hand: taken up and back to the right of a trunk turned that way, the left
@@ -293,6 +331,12 @@ public static class ActorAnimation {
         (.28f, MineGuard with { Lean = -6, RaiseL = 160, OutL = -24, ElbowL = 50, RaiseR = 175, OutR = -10, ElbowR = 35 }),
         (MineStrike, MineGuard with { Lean = 32, Head = 10, RaiseL = 34, OutL = -26, ElbowL = 10, RaiseR = 36, OutR = -12, ElbowR = 0, Hips = .79f }),
         (.68f, MineGuard with { Lean = 30, Head = 10, RaiseL = 32, OutL = -26, ElbowL = 12, RaiseR = 34, OutR = -12, ElbowR = 2, Hips = .793f }),
+    };
+    // With the face just ahead, the miner pulls the pick back up before the next step.
+    private static readonly (float At, Pose Pose)[] TunnelPickKeys = {
+        (0, TwoHanded(MineGuard with { Lean = 0, RaiseR = 85, OutR = -12, ElbowR = 125 })),
+        (.28f, TwoHanded(MineGuard with { Lean = -4, RaiseR = 125, ElbowR = 125, OutR = -17, Hips = .72f })),
+        MineKeys[2], MineKeys[3],
     };
     // Reach with one hand, close it on the find and pull it in while the other hand reaches.
     private static readonly (float At, Pose Pose)[] GatherKeys = {
@@ -509,7 +553,7 @@ public static class ActorAnimation {
     /// The front foot stays flat and the back one on its toe, the heel lifting as the hips come down.
     /// </summary>
     /// <param name="keys">The dig's keys, as keyed or turned and reached out to where the blade goes in.</param>
-    private static Pose Dig(float p, ReadOnlySpan<DigKey> keys) {
+    private static Pose Dig(float p, ReadOnlySpan<DigKey> keys, bool turnsToThrow = false) {
         int from = keys.Length - 1;
         while (from > 0 && p < keys[from].At) from--;
         int to = (from + 1) % keys.Length;
@@ -529,7 +573,7 @@ public static class ActorAnimation {
         // A blade sent further out than the hands reach from this lean bends the trunk further, just far enough for both to hold the shaft.
         float Short(float bent) => Math.Max(Leaned(topTurned, bent).DistanceTo(HumanShape.Standard.Shoulder(false)),
             Leaned(gripTurned, bent).DistanceTo(HumanShape.Standard.Shoulder(true))) - DigArm;
-        if (Short(lean) > 0) {
+        if (!turnsToThrow && Short(lean) > 0) {
             float within = DigLeanMost, beyond = lean;
             if (Short(within) < 0)
                 for (int i = 0; i < 16; i++) {
@@ -538,11 +582,56 @@ public static class ActorAnimation {
                 }
             lean = within;
         }
+        if (turnsToThrow) {
+            var upper = ArmReach.ArmTo(Leaned(topTurned, lean), false, new Vector3(-1, -.8f, .2f), ActorRig.Palm);
+            var lower = ArmReach.ArmTo(Leaned(gripTurned, lean), true, new Vector3(1, -.8f, .2f), ActorRig.Palm);
+            return new Pose(Lean: lean, Twist: twist, Head: 14 + lean * .3f, Hips: height,
+                RaiseL: lower.Raise, OutL: lower.Out, ElbowL: lower.Elbow,
+                RaiseR: upper.Raise, OutR: upper.Out, ElbowR: upper.Elbow) {
+                ArmRollL = lower.Roll,
+                ArmRollR = upper.Roll
+            }.WithLegs(front, back);
+        }
         var right = ArmReach.ArmTo(Leaned(topTurned, lean), left: false, ActorRig.Palm);
         var left = ArmReach.ArmTo(Leaned(gripTurned, lean), left: true, ActorRig.Palm);
         return new Pose(Lean: lean, Twist: twist, Head: 14 + lean * .3f, Hips: height,
             RaiseL: left.Raise, OutL: left.Out, ElbowL: left.Elbow,
             RaiseR: right.Raise, OutR: right.Out, ElbowR: right.Elbow).WithLegs(front, back);
+    }
+
+    /// <summary>A rubble scoop with a turn over the hip to empty the shovel behind the worker.</summary>
+    internal static Pose TunnelScoop(float phase, Vector3 contact, float side) {
+        contact = contact with { X = Math.Clamp(contact.X, -.16f, .16f), Z = Math.Clamp(contact.Z, .69f, 1.06f) };
+        ReadOnlySpan<DigKey> scoop = [
+            new(0, 12, 0, .74f, new(.14f, .43f, .74f), 36, 38, 0),
+            new(TunnelCrewView.Scoop, 54, 0, .68f, contact, 36, 38, 0),
+            new(.37f, 48, 0, .65f, contact + new Vector3(0, .12f, -.08f), 51, 41, 0),
+            new(.50f, 23, side * 25, .71f, new(side * .42f, .59f, .72f), 62, side * 55, 0),
+            new(TunnelCrewView.Release, 14, side * 72, .75f, new(side * .85f, .90f, -.24f), 87, side * 105, 0),
+            new(.79f, 13, side * 67, .75f, new(side * .76f, .80f, -.28f), 82, side * 105, 0),
+            new(.87f, 15, side * 40, .74f, new(side * .56f, .64f, .28f), 67, side * 80, 0),
+            new(.995f, 13, side * 4, .74f, new(.16f, .44f, .72f), 39, 42, 0)
+        ];
+        return Dig(phase, scoop, turnsToThrow: true);
+    }
+
+    /// <summary>Reaches down to the stone with both hands before straightening with its weight.</summary>
+    internal static Pose TunnelLift(float phase, Vector3 contact) {
+        float bend = Mathf.SmoothStep(0, TunnelCrewView.Pick, phase);
+        float rise = Mathf.SmoothStep(TunnelCrewView.Pick, .98f, phase);
+        float fold = bend * (1 - rise), lean = Mathf.Lerp(9, 57, fold), hips = Mathf.Lerp(.74f, .46f, fold);
+        var closed = new Vector3(0, .88f, .42f);
+        var low = contact with { Z = Math.Clamp(contact.Z, .27f, .65f) };
+        var hold = closed.Lerp(low, fold) - Vector3.Up * hips;
+        var left = ArmReach.ArmTo((hold + Vector3.Right * .11f).Rotated(Vector3.Right, -Mathf.DegToRad(lean)),
+            true, new Vector3(1, -.5f, -.3f), ActorRig.Palm);
+        var right = ArmReach.ArmTo((hold - Vector3.Right * .11f).Rotated(Vector3.Right, -Mathf.DegToRad(lean)),
+            false, new Vector3(-1, -.5f, -.3f), ActorRig.Palm);
+        return OnFeet(new Pose(Lean: lean, Head: 16 * fold, Hips: hips, RaiseL: left.Raise, OutL: left.Out,
+            ElbowL: left.Elbow, RaiseR: right.Raise, OutR: right.Out, ElbowR: right.Elbow) {
+            ArmRollL = left.Roll,
+            ArmRollR = right.Roll
+        }, .10f, -.10f);
     }
 
     /// <summary>Swings that play out in full on the move: the arms and body keep swinging while the legs keep walking.</summary>
@@ -572,7 +661,8 @@ public static class ActorAnimation {
         float p = Phase(action, elapsed);
         float wave = MathF.Sin(p * Mathf.Tau);
         if (BlowOf(action)?.Swung is ToolSwing swung) {
-            var pose = Keys(p, swung.Keys, swung.StrikeKey, aim?.Mark is Vector3 at ? aim.Offset(action, swung, at) : default);
+            var keys = aim?.PickingWall == true && action is ActorAction.Mine or ActorAction.SteelMine ? TunnelPickKeys : swung.Keys;
+            var pose = Keys(p, keys, swung.StrikeKey, aim?.Mark is Vector3 at ? aim.Offset(action, swung, at) : default);
             if (action == ActorAction.CutStoneBricks && aim?.Mark is Vector3 stone) {
                 var brace = ArmReach.ToTrunk(pose, stone + new Vector3(.115f, .04f, -.035f));
                 var (raise, outward, elbow) = ArmReach.ArmTo(brace, left: true);
@@ -622,7 +712,7 @@ public static class ActorAnimation {
             case ActorAction.NetSwing:
                 return Flow(p, NetKeys);
             case ActorAction.AxeSwing or ActorAction.SteelAxeSwing:
-                return Keys(p, AxeSwingKeys, AxeSwingStop);
+                return AxeSwingPose(p);
             case ActorAction.Rake:
                 return RakeStroke.PoseAt(p, aim?.Mark);
             case ActorAction.Gather:
@@ -1148,7 +1238,7 @@ public static class ActorAnimation {
     /// The pose a share of the way through <paramref name="keys"/>, which run from 0 to 1, carried through each key on
     /// one smooth curve, so the motion neither stops at a key nor turns a corner there.
     /// </summary>
-    private static Pose Flow(float phase, (float At, Pose Pose)[] keys) {
+    internal static Pose Flow(float phase, (float At, Pose Pose)[] keys) {
         int i = 0;
         while (i + 2 < keys.Length && phase >= keys[i + 1].At) i++;
         var (from, to) = (keys[i], keys[i + 1]);
@@ -1194,7 +1284,7 @@ public static class ActorAnimation {
     // a stump or bush.
     private static readonly Blow Felling = new(new[] { ThingKind.Tree },
         new ToolSwing(ChopKeys, 2, ActorRig.AxeHeadPoint, TwoHanded: true, ChopElbowMost));
-    private static readonly Blow Picking = new(new[] { ThingKind.Stone, ThingKind.Iron, ThingKind.Coal, ThingKind.Tin, ThingKind.Saltpeter, ThingKind.Mine },
+    private static readonly Blow Picking = new(new[] { ThingKind.Stone, ThingKind.Iron, ThingKind.Coal, ThingKind.Tin, ThingKind.Saltpeter, ThingKind.Mine, ThingKind.Tunnel },
         new ToolSwing(MineKeys, 2, ActorRig.PickPoint, TwoHanded: true, ElbowMost));
     private static readonly Blow Hammering = new(new[] { ThingKind.Anvil, ThingKind.Bench, ThingKind.Pier },
         new ToolSwing(HammerKeys, 2, ActorRig.HammerFace, TwoHanded: false, ElbowMost));
@@ -1237,6 +1327,7 @@ public static class ActorAnimation {
     public sealed class BlowAim {
         /// <summary>Where the blow lands its tool's working end in the rig's frame, or null to land as keyed.</summary>
         public Vector3? Mark;
+        internal bool PickingWall;
         /// <summary>The action and the mark the aim below was worked out for, or null before it is.</summary>
         private (ActorAction Action, Vector3 Mark)? aimed;
         /// <summary>How far a swung tool's blow and the keys after it move to land on the mark.</summary>
@@ -1386,6 +1477,7 @@ public static class ActorAnimation {
             ThingKind.Stump or ThingKind.Bush or ThingKind.Hole => backpack["steel_shovel"] > 0 ? ActorAction.Dig : ActorAction.Idle,
             // A mine is dug with a pickaxe, then its frame and rails are hammered in.
             ThingKind.Mine => fitting ? ActorAction.Hammer : ActorAction.SteelMine,
+            ThingKind.Tunnel when backpack["steel_pick"] > 0 => ActorAction.SteelMine,
             ThingKind.Pier => fitting ? ActorAction.Hammer : ActorAction.Idle,
             _ => ActorAction.Idle
         };
@@ -1430,12 +1522,23 @@ public static class ActorAnimation {
                 _ => ActorAction.Gather
             };
         }
+        if (assignment is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel or TunnelStage.BuildLining }) {
+            if (worker.WorkState == WorkerWorkState.Digging) return ActorAction.SteelMine;
+            if (worker.WorkState == WorkerWorkState.Hammering) return ActorAction.Hammer;
+            if (worker.WorkState == WorkerWorkState.TunnelStepping) return ActorAction.Walk;
+        }
+        if (assignment?.Kind == ThingKind.Tunnel && worker.TunnelPile != 0) {
+            if (worker.WorkState == WorkerWorkState.TunnelShoveling) return ActorAction.Dig;
+            if (worker.WorkState == WorkerWorkState.TunnelPicking) return ActorAction.PickUp;
+            if (worker.WorkState == WorkerWorkState.TunnelStepping) return ActorAction.Walk;
+        }
         if (worker.Bag.Count > 0) return ActorAction.Carry;
         if (moving) return ActorAction.Walk;
 
         return worker.WorkState switch {
             WorkerWorkState.Pumping => assignment?.Kind == ThingKind.Pump ? ActorAction.PumpWater : ActorAction.Pump,
-            WorkerWorkState.Hammering when assignment != null && (World.Worked(assignment.Kind) || assignment.Kind is ThingKind.Mine or ThingKind.Pier) => StationAction(assignment, data),
+            WorkerWorkState.Hammering when assignment != null && (World.Worked(assignment.Kind) || assignment.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) => StationAction(assignment, data),
+            WorkerWorkState.Digging when assignment?.Kind == ThingKind.Tunnel && worker.Tool == "steel_shovel" => ActorAction.Dig,
             WorkerWorkState.Digging => ActorAction.Mine,
             _ => ActorAction.Idle
         };

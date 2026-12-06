@@ -24,12 +24,18 @@ public static class BadlandsTerrain {
         return t * t * (3 - 2 * t);
     }
 
-    /// <summary>The far mouth of the cave, and the way through it from daylight into rock.</summary>
-    public static readonly Vector2 Mouth = Terrain.Point(9, 67), Inward = Vector2.Down;
+    /// <summary>The Badlands' fixed map origin, at the settlement tunnel's portal.</summary>
+    public static readonly Vector2 Origin = Terrain.Point(9, 67);
+    internal const float CaveAcross = -10;
+    /// <summary>The original cave's opening and the way through it from daylight into rock.</summary>
+    public static readonly Vector2 Mouth = Point(CaveAcross, 0), Inward = Vector2.Down;
 
-    /// <summary>The place of a point measured across the Badlands and out from the cave mouth.</summary>
-    public static Vector2 Point(float across, float outwards) => Mouth + new Vector2(across, -outwards);
-    internal static Vector2 Local(Vector2 at) => new(at.X - Mouth.X, Mouth.Y - at.Y);
+    /// <summary>The place of a point measured across the Badlands and out from its southern edge.</summary>
+    public static Vector2 Point(float across, float outwards) => Origin + new Vector2(across, -outwards);
+    internal static Vector2 Local(Vector2 at) => new(at.X - Origin.X, Origin.Y - at.Y);
+
+    /// <summary>A point straight out from the cave mouth into the Badlands.</summary>
+    public static Vector2 OutsideCave(float distance) => Mouth - Inward * distance;
 
     /// <summary>Whether a point is inside the Badlands' footprint, including its cliffs and water.</summary>
     public static bool Contains(Vector2 at) {
@@ -41,7 +47,7 @@ public static class BadlandsTerrain {
     public static bool Open(Vector2 at) {
         var p = Local(at);
         if (!p.IsFinite() || Math.Abs(p.X) >= HalfWidth - 1 || p.Y is < 0 or >= Length - 1) return false;
-        if (p.Y < 1 && Math.Abs(p.X) > 1) return false;
+        if (p.Y < 1 && Math.Abs(p.X - CaveAcross) > 1 && Math.Abs(p.X) > 1) return false;
         var ground = At(p);
         return ground.Rock < 1.1f && ground.Height >= WaterLevel - WadeDepth;
     }
@@ -166,14 +172,15 @@ public static class BadlandsTerrain {
         float ridge = 12 + 4 * MathF.Sin(p.X * .071f + p.Y * .023f)
             + 3.5f * MathF.Sin(p.X * .17f - p.Y * .041f) + 2 * MathF.Sin(p.X * .31f + .7f);
         float rim = ridge * (1 - Transition(0, 15 + 3 * breaking, Math.Min(side, end)));
-        float spread = Transition(3, 22, Math.Abs(p.X));
+        float caveSide = Math.Abs(p.X - CaveAcross);
+        float spread = Transition(3, 22, Math.Min(Math.Abs(p.X), caveSide));
         float shoulder = .73f + .27f * MathF.Sin(p.X * .14f + 1.7f);
         float shoulderEdge = p.Y - spread * (6 + 2 * MathF.Sin(p.X * .093f));
         float back = 12 + 4 * MathF.Sin(p.X * .052f + .91f) + 1.3f * breaking;
         float bluff = back * (1 - Transition(-23, -1, shoulderEdge));
         bluff += 3.5f * shoulder * (1 - Transition(-8, 2, shoulderEdge));
         // A notch joins the opening in the arch. The wall fills in behind where the view changes to the cave.
-        float throat = (1 - Transition(1.12f, 3.4f, Math.Abs(p.X))) * Transition(-6.5f, -2.1f, p.Y);
+        float throat = (1 - Transition(1.12f, 3.4f, caveSide)) * Transition(-6.5f, -2.1f, p.Y);
         rim = Math.Max(rim, bluff * (1 - throat));
         foreach (var mesa in Mesas) {
             var offset = p - mesa.Centre;
@@ -192,9 +199,18 @@ public static class BadlandsTerrain {
         float entranceBack = Transition(32, 48, Math.Abs(p.X));
         float shoulderTop = 2.6f + Math.Max(0, -p.Y) * .1f;
         if (p.Y < 0) rim = Mathf.Lerp(Math.Min(rim, shoulderTop), rim, entranceBack);
-        float archBack = 4.5f * (1 - Transition(3.2f, 6.8f, Math.Abs(p.X)))
+        float archBack = 4.5f * (1 - Transition(3.2f, 6.8f, caveSide))
             * Transition(-8, -3, p.Y) * (1 - Transition(-2.2f, -.3f, p.Y));
         rim = Math.Max(rim, archBack);
+        // The southern bluff continues over the excavated vault to the back of the portal.
+        if (p.Y is > -24 and < 6 && Math.Abs(p.X) < 19) {
+            var at = Point(p.X, p.Y);
+            float depth = TunnelTerrain.Length - TunnelTerrain.Along(at);
+            float sideRock = 1 - Transition(2.9f, 8.4f, Math.Abs(TunnelTerrain.Across(at)));
+            float crest = 4.72f + .43f * breaking + .35f * MathF.Sin(p.X * .45f);
+            float shoulderRock = crest * sideRock * Transition(-1.2f, .82f, depth) * (1 - Transition(12, 19, depth));
+            rim = Math.Max(rim, shoulderRock);
+        }
         return rim;
     }
 
@@ -206,7 +222,7 @@ public static class BadlandsTerrain {
         float rock = RockAt(p, broken);
         var water = WaterAt(p, reaches);
         float bank = 1 - Transition(0, BankReach, water.Edge);
-        float height = PassTerrain.Carve(Point(p.X, p.Y), Mathf.Lerp(dry + rock * (1 - bank * .88f), Math.Min(water.Bed, .45f), bank));
+        float height = Mathf.Lerp(dry + rock * (1 - bank * .88f), Math.Min(water.Bed, .45f), bank);
         return new Ground(height, rock * (1 - bank), bank, 1 - Transition(1.8f, GreenReach, water.Edge));
     }
 

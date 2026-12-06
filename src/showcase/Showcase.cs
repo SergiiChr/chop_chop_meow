@@ -79,6 +79,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Value("--den-down") is string down) world.S.DensDestroyed |= 1 << int.Parse(down) - 1;
         if (Launch.Has("--cave-blockage")) { CaveBlockageReview(); return; }
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
+        if (Launch.Value("--tunnel") is string tunnel) { new TunnelReview(world, view, panel, ui).Show(tunnel); return; }
         if (Launch.Value("--blast") is string blast) { BlastReview(blast); return; }
         if (Launch.Value("--world-map") is string half) { WorldMap(half); return; }
         if (Launch.Has("--brickwork")) { BrickworkReview(); return; }
@@ -132,29 +133,15 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     }
 
     /// <summary>
-    /// A charge with a burning fuse at a camp, by a campfire with a worker on every seat, at the pass's next standing
-    /// rock, or at the mouth of the den <c>--den</c> numbers, for looking at the blast.
+    /// A charge with a burning fuse at a camp, by a campfire with a worker on every seat, or at the mouth of the den
+    /// <c>--den</c> numbers, for looking at the blast.
     /// <c>--fuse</c> sets the seconds left, <c>--strike</c> has the player light it with flint and steel, <c>--panel</c>
-    /// opens the charge's panel, <c>--blast-near</c> stands the player in reach, <c>--pass-cleared</c> brings
-    /// down the first rocks beforehand and <c>--pass-from badlands</c> approaches from the far side.
+    /// opens the charge's panel and <c>--blast-near</c> stands the player in reach.
     /// </summary>
     private void BlastReview(string scene) {
         world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .31f);
         Vector2 at, stand;
-        if (scene == "pass") {
-            int cleared = (int)Launch.Number("--pass-cleared", 0);
-            bool fromBadlands = Launch.Value("--pass-from") == "badlands";
-            for (int section = 0; section < cleared; section++) world.S.PassCleared |= 1 << (fromBadlands ? MountainPass.Sections - 1 - section : section);
-            int next = fromBadlands ? MountainPass.Sections - 1 - cleared : cleared;
-            var span = MountainPass.Span(Math.Clamp(next, 0, MountainPass.Sections - 1));
-            float y = fromBadlands ? span.Badlands - .6f : span.Valley + .6f, back = fromBadlands ? -1 : 1;
-            at = new Vector2(PassTerrain.Centre(y), y);
-            float away = y + back * (Launch.Has("--blast-near") ? 2.5f : 6.5f);
-            stand = new Vector2(PassTerrain.Centre(away), away);
-            // The camera looks at the rock rather than the player, so what the blast leaves of it shows.
-            float middle = (span.Valley + span.Badlands) / 2;
-            view.CameraOn = new Vector2(PassTerrain.Centre(middle), middle);
-        } else if (scene == "den") {
+        if (scene == "den") {
             var den = WolfPatrols.Dens[(int)Launch.Number("--den", 1) - 1];
             at = den.Door;
             world.S.Things.RemoveAll(thing => thing.Pos.DistanceTo(den.Door) < 7);
@@ -213,17 +200,15 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
 
     /// <summary>
     /// Half of the whole world from straight above, the "valley" or the "badlands", each drawn on its own ground at the
-    /// same scale and under the same line across, so the two pictures join where the view changes on the pass.
-    /// <c>--pass-cleared</c> brings down the pass's first rocks beforehand.
+    /// same scale and under the same line across.
     /// </summary>
     private void WorldMap(string half) {
         const float span = 400;
         world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .31f);
-        world.S.PassCleared = (1 << (int)Launch.Number("--pass-cleared", 0)) - 1;
         bool badlands = half == "badlands";
         world.Player = badlands ? BadlandsTerrain.Point(0, span / 2) : Terrain.Spawn;
         view.EnvironmentReview = true;
-        view.EnvironmentCenter = new Vector2(BadlandsTerrain.Mouth.X, badlands ? BadlandsTerrain.Mouth.Y - span * .4f : BadlandsTerrain.Mouth.Y + span * .4f);
+        view.EnvironmentCenter = new Vector2(BadlandsTerrain.Origin.X, badlands ? BadlandsTerrain.Origin.Y - span * .4f : BadlandsTerrain.Origin.Y + span * .4f);
         view.EnvironmentCameraDistance = 370;
         view.CameraTurn = -45;
         view.CameraPitch = 89.9f;
@@ -241,7 +226,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             if (CaveBlockage.Is(stone)) { stone.Remaining = 0; stone.Progress = world.Time - CaveBlockage.CollapseSeconds; }
         Caves.Leave(world.Me);
         if (Launch.Has("--badlands-first-person")) { view.FirstPersonPreview = true; view.Face(-BadlandsTerrain.Inward); }
-        world.Player = BadlandsTerrain.Point(Launch.Number("--badlands-across", 0), Launch.Number("--badlands-entrance", 1));
+        world.Player = BadlandsTerrain.OutsideCave(Launch.Number("--badlands-entrance", 1))
+            + Vector2.Right * Launch.Number("--badlands-across", 0);
         view.Zoom = Launch.Number("--zoom", view.Zoom);
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         if (Launch.Value("--camera-pitch") is string pitch) view.CameraPitch = float.Parse(pitch);

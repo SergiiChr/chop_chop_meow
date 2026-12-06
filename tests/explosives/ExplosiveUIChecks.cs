@@ -2,7 +2,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using static Checks;
-using static ExplosiveSteps;
 using static SetupSteps;
 
 namespace ChopChopMeow;
@@ -10,8 +9,6 @@ namespace ChopChopMeow;
 public partial class Game {
     private async Task RunExplosiveUIChecks() {
         await TestClean(CheckAChargeIsPutDownFromTheHotbarAndStruckAlight);
-        await TestClean(CheckAChargeOnThePassGoesDownWhereItIsClicked);
-        await TestClean(CheckABlastedPassRockSinksOutOfSight);
         await TestClean(CheckABlastedDenLeavesAHollow);
     }
 
@@ -48,50 +45,6 @@ public partial class Game {
         Drop(Hosted, Explosives.Item);
         Warp(Hosted, home);
         SetHotbarSlot(Hosted, 8, previous);
-        await Frames();
-    }
-
-    private async Task CheckAChargeOnThePassGoesDownWhereItIsClicked() {
-        string previous = world.HotbarItem(8);
-        var stood = Hosted.Player;
-        // The trail climbs from its valley end, so the spot lies higher than the player who clicks it.
-        var home = new Vector2(PassTerrain.Centre(12.6f), 12.6f);
-        var spot = new Vector2(PassTerrain.Centre(10) + .8f, 10);
-        float height = PassTerrain.Height(spot);
-        Warp(Hosted, home);
-        Give(Hosted, Explosives.Item);
-        SetHotbarSlot(Hosted, 8, Explosives.Item);
-        await Until(() => world.HotbarItem(8) == Explosives.Item && world.Player.DistanceTo(home) < .1f, "the player on the trail with a charge on the hotbar", 4);
-        await KeyStroke(Key.Key9);
-        await Frames(3);
-        Require(Uncovered(view.Screen(spot, height)), "the spot on the trail should be clear of the interface");
-        await Click(view.Screen(spot, height));
-        await Until(() => world.ThingsOf(ThingKind.ExplosiveCharge).Count == 1, "the charge standing on the trail", 4);
-        var charge = world.ThingsOf(ThingKind.ExplosiveCharge)[0];
-        Require(charge.Pos.DistanceTo(spot) < .15f, $"a charge clicked onto the trail's slope should stand under the pointer, not {charge.Pos.DistanceTo(spot):0.00} m from it");
-        await Until(() => view.Pick(view.Screen(charge.Pos, height + .15f))?.Id == charge.Id, "the charge on the slope becoming clickable", 4);
-        RemoveThings(Hosted, t => t.Id == charge.Id);
-        Drop(Hosted, Explosives.Item);
-        SetHotbarSlot(Hosted, 8, previous);
-        Warp(Hosted, stood);
-        await Frames();
-    }
-
-    private async Task CheckABlastedPassRockSinksOutOfSight() {
-        var rock = (MeshInstance3D)view.FindChild("PassRock1", true, false);
-        Require(rock.Visible, "the first rock of the pass should be drawn while it stands");
-        var stood = Hosted.Player;
-        var charge = PutDownCharge(Hosted, MountainPassSteps.Face(0));
-        LightFuse(Hosted, charge);
-        Hosted.Player = stood;
-        charge.Fuse = .5f;
-        await Until(() => world.Pass.Cleared(0), "the charge bringing the first rock down", 6);
-        Require(rock.Visible, "the rock should still be drawn as it starts to sink into its dust");
-        await Until(() => !rock.Visible, "the rock sinking out of sight", 4);
-        // The stones that rolled from it lie still and fade away over the next seconds.
-        await Seconds(7.5);
-        Require(world.RespawnIn == 0, "a blast on the pass should not reach the player at home");
-        Drop(Hosted, World.TorchItem); Hosted.PutOutTorch();
         await Frames();
     }
 

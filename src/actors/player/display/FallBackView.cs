@@ -67,11 +67,11 @@ public static class FallBackView {
     /// Poses a player knocked or yanked off their feet backward as <see cref="FallingBack"/> has them, onto
     /// their back, <see cref="KnockDownSlide"/> on from where they stood, where <see cref="Throat"/> finds their throat.
     /// </summary>
-    public static void FallBack(ActorRig rig, ActorState state, Pose standing, float downedFor, bool torch, WolfModel? wolf) {
+    public static void FallBack(ActorRig rig, ActorState state, Pose standing, float downedFor, bool torch, WolfModel? wolf, Vector3 feet) {
         var (pose, tip, hips) = FallingBack(standing, downedFor / ActorAnimation.FallBackSeconds, KnockDownSlide - FallHips);
         state.HipHeight = pose.HipHeight; state.Lift = 0; state.LiftSpeed = 0; state.OnSteps = false;
         float t = Mathf.DegToRad(tip);
-        rig.Root.Position = FallRoot(state.Position, ActorAnimation.Forward(state.Yaw), t, hips);
+        rig.Root.Position = FallRoot(feet, ActorAnimation.Forward(state.Yaw), t, hips);
         rig.Root.Rotation = new Vector3(-t, state.Yaw, 0);
         // The hands push the wolf's head off by the back of the jaw, while it is in their reach; with the head too close for the
         // arm to stay out at the side, a hand takes the neck further back instead.
@@ -113,11 +113,11 @@ public static class FallBackView {
     /// <paramref name="hips"/>, ahead of where they stood at <paramref name="at"/> facing <paramref name="forward"/> and up: the rig
     /// turns about its feet, so they go where the tipped hips need them.
     /// </summary>
-    private static Vector3 FallRoot(Vector2 at, Vector2 forward, float tip, Vector2 hips) =>
-        WorldView.StandsAt(at) + WorldView.To3(forward) * (hips.X + FallHips * MathF.Sin(tip)) + Vector3.Up * (hips.Y - FallHips * MathF.Cos(tip));
+    private static Vector3 FallRoot(Vector3 at, Vector2 forward, float tip, Vector2 hips) =>
+        at + WorldView.To3(forward) * (hips.X + FallHips * MathF.Sin(tip)) + Vector3.Up * (hips.Y - FallHips * MathF.Cos(tip));
 
     /// <summary>Where the throat of a player at <paramref name="at"/> facing <paramref name="toward"/> is, <paramref name="downedFor"/> seconds into being knocked down; it follows FallBack.</summary>
-    public static Vector3 Throat(Vector2 at, Vector2 toward, float downedFor) {
+    public static Vector3 Throat(Vector3 at, Vector2 toward, float downedFor) {
         var (tip, hips) = FallPath(downedFor / ActorAnimation.FallBackSeconds, KnockDownSlide - FallHips);
         float back = Mathf.DegToRad(tip);
         var forward = toward.Normalized();

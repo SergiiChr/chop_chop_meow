@@ -13,6 +13,7 @@ internal static class BarrelAnimationChecks {
         Test(CheckWorkerKeepsTheirHandOnTheLadderUntilTheNextReach);
         Test(CheckBothVesselsPourIntoTheRoofOpening);
         Test(CheckBucketPoursOntoTheFarmSoil);
+        Test(CheckWorkerRecoilsWhileKeepingTheVesselOnTheWater);
         Test(CheckBottleGaugeKeepsItsFillAfterFading);
         Test(CheckHandsShowTheSelectedFlaskLiquid);
     }
@@ -104,6 +105,33 @@ internal static class BarrelAnimationChecks {
         }
         Require(flowing is >= 20 and <= 35, "the bucket should pour visibly for about half a second");
         rig.Root.Free();
+    }
+
+    private static void CheckWorkerRecoilsWhileKeepingTheVesselOnTheWater() {
+        var rig = new ActorRig(ActorSkin.Worker);
+        try {
+            var stream = rig.Root.GetNode<Node3D>("WaterStream");
+            var reaction = new CombatReactions.Reaction(Vector2.Right, .8f, new(1, 1, .86f, .6f, .68f, .7f));
+            const string vessel = Water.Empty;
+            foreach (var (action, at) in new[] { (WorkerWaterAction.Fill, new Vector3(0, .77f, .46f)),
+                (WorkerWaterAction.Pour, new Vector3(0, .03f, .46f)) }) {
+                WorkerWaterView.Show(rig, Vector2.Zero, at, action, false, .5f, vessel, true, ground: true);
+                var standing = rig.ShownPose;
+                WorkerWaterView.Show(rig, Vector2.Zero, at, action, false, .5f, vessel, true, ground: true, reaction: reaction);
+                var recoiled = rig.ShownPose;
+                var bottle = rig.BottleShown;
+                Require(recoiled.Head > standing.Head + 8 && Mathf.Abs(recoiled.Sway - standing.Sway) > 10,
+                    "The worker must visibly recoil from the side while filling or pouring.");
+                Require(recoiled.Leg(true) == standing.Leg(true) && recoiled.Leg(false) == standing.Leg(false)
+                    && Mathf.IsEqualApprox(recoiled.HipHeight, standing.HipHeight),
+                    "The worker must keep their feet planted during the recoil.");
+                Require(bottle != null && (bottle.Transform * ActorRig.BottleGrip).DistanceTo(rig.Fist(false)) < .001f,
+                    "The recoiling worker must keep the flask in their fist.");
+                var endAtOpening = stream.Position + stream.Basis.Y * (action == WorkerWaterAction.Fill ? .5f : -.5f);
+                Require(stream.Visible && (rig.Root.Transform * endAtOpening).DistanceTo(at) < .004f,
+                    "The stream must keep flowing between the flask and its opening as the worker recoils.");
+            }
+        } finally { rig.Root.Free(); }
     }
 
     private static void CheckBottleGaugeKeepsItsFillAfterFading() {

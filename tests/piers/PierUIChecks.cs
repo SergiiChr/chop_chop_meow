@@ -51,6 +51,8 @@ public partial class Game {
                 return past > 1.1f;
             }, $"crossing the Pier lip with {key}", 5));
             Require(crossingFrames >= 3, $"the {key} crossing must show the walker going over the lip");
+            // A step the window sent before the key came up still reaches the server, so the next warp waits for it.
+            await UntilStandingStill($"the walker stopping after the {key} crossing");
         }
         LookAlong(original);
         await Frames();
@@ -58,6 +60,17 @@ public partial class Game {
         RemoveThings(Hosted, t => t == pier);
         Warp(Hosted, home);
         await Frames();
+    }
+
+    /// <summary>Waits until the player stands in the same spot for five frames, on the server and in the window alike.</summary>
+    private async Task UntilStandingStill(string what) {
+        var (last, server) = (world.Player, Hosted.Player);
+        int still = 0;
+        await Until(() => {
+            still = world.Player == last && Hosted.Player == server && world.Player.DistanceTo(server) < .01f ? still + 1 : 0;
+            (last, server) = (world.Player, Hosted.Player);
+            return still >= 5;
+        }, what, 3);
     }
 
     private async Task CheckMarkedPierShowsDeliveriesAndWorkerConstruction() {
@@ -71,7 +84,8 @@ public partial class Game {
             Give(Hosted, item, amount);
             Hosted.Piers.Supply(pier, item, amount);
         }
-        await Until(() => HasLabel(panel, "2 / 2 · Build the Pier"), "the supplied Pier page offering hammer work", 3);
+        await Until(() => HasLabel(panel, "2 / 2 · Build the Pier") && HasLabel(panel, "1 working day")
+            && OnPage("progress") is ProgressBar { Value: 0 }, "the supplied Pier page offering hammer work", 3);
         var builder = AddWorker(Hosted, PierSite.Approach(pier));
         builder.Tool = "wood_hammer";
         Hosted.SetDuty(builder, pier, JobKind.Build, true);
@@ -87,6 +101,8 @@ public partial class Game {
         await Until(() => view.PlayerAnimation == ActorAction.Hammer, "the player swinging their own hammer on the Pier", 3);
         await Until(() => pier.PierStage == PierStage.Open, "the player finishing Pier construction by holding right mouse", 5);
         RightRelease(press);
+        await Until(() => Named("job_build") is Button job && HasLabel(job, "Build boats"),
+            "a finished Pier offering workers Build boats", 3);
         Drop(Hosted, "wood_hammer", 1);
         RemoveThings(Hosted, t => t == pier);
         Warp(Hosted, home);
@@ -105,7 +121,8 @@ public partial class Game {
         float top = textBox.Position.Y - cardBox.Position.Y, bottom = cardBox.End.Y - textBox.End.Y;
         Require(top > 4 && bottom > 4 && Mathf.Abs(top - bottom) <= 2,
             $"The Boat name and ingredients should sit centered inside the recipe card, not {top:0.0} px and {bottom:0.0} px from its edges.");
-        Require(panel.FindChild("progress", true, false) is ProgressBar { Value: 0 } && ShowsChild(panel, "supply_planks") && ShowsChild(panel, "supply_steel_parts"),
+        Require(HasLabel(panel, "0.04 working days") && panel.FindChild("progress", true, false) is ProgressBar { Value: 0 }
+            && ShowsChild(panel, "supply_planks") && ShowsChild(panel, "supply_steel_parts"),
             "The idle dry dock should show its empty process bar beside the input slots.");
         Require(HasLabel(panel, "Docks") && Named("berth_1") is ItemSlot { Disabled: true, Icon: not null, TooltipText: "Dock 1 · Empty" },
             "The empty dock should show an outlined boat with an empty-dock tooltip.");
@@ -127,9 +144,9 @@ public partial class Game {
         var pier = PlaceFinishedPier(Hosted);
         await OpenFinishedPierPage(pier);
         SupplyDryDock(pier);
-        await Until(() => Named("build_boat") is Button { Disabled: false, Text: "Build" }, "the supplied Pier offering manual Build", 3);
+        await Until(() => Named("build_boat") is Button { Disabled: false, Text: "Build boat" }, "the dry dock offering Build boat", 3);
         Require(pier.BoatBerth == 0 && pier.Inventory.Short(Hosted.Data.BoatMaterials) == null,
-            "With the hat off, the dry dock should keep its materials until Build is pressed.");
+            "With the hat off, the dry dock should keep its materials until a player starts a boat.");
         await StartHullByHand(pier);
         Require(!pier.BoatMarked, "Double-clicking to build one boat should leave automatic boatbuilding off.");
         var stood = world.Player;

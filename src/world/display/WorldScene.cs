@@ -121,17 +121,28 @@ public partial class WorldView {
 
     private Node3D effects = null!;
     private readonly List<Particle> particles = new();
+    private static readonly StandardMaterial3D ImpactBlood = Flat(new Color(.55f, .055f, .043f), true);
     private static readonly SphereMesh Mote = new() { Radius = .5f, Height = 1, RadialSegments = 6, Rings = 3 };
 
     private const int MaxParticles = 400;
     private void BuildEffects(Node3D parent) {
         effects = new Node3D { Name = "Effects" }; parent.AddChild(effects);
         // The whole pool and the dust's faded copies are made while loading, so a burst instantiates nothing mid-game.
-        WarmFades(plopDust);
+        WarmFades(plopDust); WarmFades(ImpactBlood);
         for (int i = 0; i < MaxParticles; i++) {
             var particle = new Particle { Node = new MeshInstance3D { Mesh = Mote, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false } };
             effects.AddChild(particle.Node); particles.Add(particle);
         }
+    }
+
+    private static void WarmImpactBlood(Node3D stage) {
+        var mote = Add(stage, Mote, ImpactBlood, Vector3.Zero);
+        mote.Scale = Vector3.One * .05f;
+        mote.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        var fading = Add(stage, Mote, ImpactBlood, Vector3.Right * .08f);
+        fading.Scale = mote.Scale;
+        fading.CastShadow = mote.CastShadow;
+        SetFade(fading, ImpactBlood, .5f);
     }
 
     private Particle? FreeParticle() {
@@ -140,10 +151,11 @@ public partial class WorldView {
     }
 
     /// <summary>Spawns short-lived motes; negative gravity makes smoke and embers rise, and falling ones settle at the height of <paramref name="floor"/>.</summary>
-    internal void Burst(Vector3 at, StandardMaterial3D material, int count, float speed, float life, float gravity, float size, float grow = 0, float floor = 0) {
+    internal void Burst(Vector3 at, StandardMaterial3D material, int count, float speed, float life, float gravity,
+        float size, float grow = 0, float floor = 0, Vector3 push = default) {
         for (int i = 0; i < count; i++) {
             if (FreeParticle() is not Particle particle) return;
-            var direction = new Vector3(Jitter() - .5f, Jitter() * .8f + .4f, Jitter() - .5f).Normalized();
+            var direction = (new Vector3(Jitter() - .5f, Jitter() * .8f + .4f, Jitter() - .5f) + push).Normalized();
             particle.Node.MaterialOverride = particle.Material = material;
             particle.Node.Position = at;
             particle.Node.Visible = particle.Live = true;
@@ -474,7 +486,7 @@ public partial class WorldView {
             case "wolf feed": {
                     // Tearing at the side of the fallen player's belly.
                     wolf.Feed(Elapsed, dt, false);
-                    (place, wolf.Yaw) = FeedingSpots.OnTheBody(FeedingSpots.BodyLine(reviewPerson), .4f, 1);
+                    (place, wolf.Yaw) = FeedingSpots.OnTheBody(wolf, FeedingSpots.BodyLine(reviewPerson), .4f, 1);
                     wolf.Root.Rotation = new Vector3(0, wolf.Yaw, 0);
                     person = ActorAction.Devoured; downed = 1;
                     break;
@@ -490,7 +502,7 @@ public partial class WorldView {
                         wolf.Pinned = 0; wolf.Stand(Elapsed, dt, true);
                     } else if (air <= 0) wolf.Move(dt * (3 - WolfSnap.ThroatJawsAhead - .12f) / length, dt, true, false);
                     else if (progress < 1)
-                        wolf.Leap(progress, dt, jawsUp: FallBackView.Throat(Vector2.Zero, Vector2.Up, 0).Y);
+                        wolf.Leap(progress, dt, jawsUp: FallBackView.Throat(Vector3.Zero, Vector2.Up, 0).Y);
                     else {
                         wolf.Pinned += dt;
                         PinAt(wolf, Vector2.Zero, FeedingSpots.PawsOnChest(wolf, reviewRigs[0]), Elapsed, dt);
@@ -562,7 +574,7 @@ public partial class WorldView {
         if (reviewRigs.Count == 0) return;
         reviewPerson.Update(Vector2.Zero, person, track, dt);
         Pose(reviewRigs[0], reviewPerson, null);
-        if (downed > 0) FallBackView.FallBack(reviewRigs[0], reviewPerson, reviewPerson.Pose, downed, false, clip == "wolf leap" ? wolf : null);
+        if (downed > 0) FallBackView.FallBack(reviewRigs[0], reviewPerson, reviewPerson.Pose, downed, false, clip == "wolf leap" ? wolf : null, StandsAt(reviewPerson.Position));
     }
 
     private void UpdateWaterReview(string vessel) {

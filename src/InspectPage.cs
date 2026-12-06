@@ -18,6 +18,9 @@ public static class InspectPage {
             { Kind: ThingKind.Hut } t => new CabinPanel(tools, t),
             { Kind: ThingKind.Signpost } t => new MarketPanel(tools, t),
             { Kind: ThingKind.Mine } t => new MinePanel(tools, t),
+            { Kind: ThingKind.Tunnel } t => new TunnelPanel(tools, t),
+            { Kind: ThingKind.TunnelSpot } t => new TunnelSpotPanel(tools, t),
+            { Kind: ThingKind.TunnelFuse } t => new ChargePanel(tools, t),
             { Kind: ThingKind.Pier } t => new PierPanel(tools, t),
             { Kind: ThingKind.Farm } t => new FarmPanel(tools, t),
             { Kind: ThingKind.Campfire } t => new CampfirePanel(tools, t),
@@ -102,6 +105,7 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
         headingTitle.Text = water ? "Collect water" : world.Data.Name(thing.Kind);
         headingIcon.Texture = Icons.Of(thing.Kind switch {
             ThingKind.Water => Water.Liquid,
+            ThingKind.TunnelSpot => Explosives.Item,
             ThingKind.LeafSpot => World.ResourceItem(thing),
             _ => thing.Kind.Id()
         });
@@ -118,6 +122,10 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
             if (tenths >= 0) label.Text = $"{tenths / 10}.{tenths % 10} tiles away · walk closer";
         });
     }
+
+    /// <summary>The working days one builder needs above the progress of the current stage.</summary>
+    protected void ConstructionProgress(float seconds) =>
+        Well(ProcessRow.ProgressColumn(live, PageText.Workdays(seconds / world.Data.WorkdaySeconds), () => thing.Progress / seconds));
 
     /// <summary>The thing's slots in a grid; Shift takes the stack clicked to the backpack and Ctrl all of that item.</summary>
     protected GridContainer StorageGrid(int columns = GridColumns, float size = 52) =>

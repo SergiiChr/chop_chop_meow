@@ -24,6 +24,7 @@ public static class ExplosiveChecks {
         Test(CheckTheBlastKillsAWolfInReachAndLeavesNoCarcass, data);
         Test(CheckTheBlastDestroysBuildingsWithWhatTheyHold, data);
         Test(CheckTheBlastFellsTreesBreaksRocksAndClearsPlants, data);
+        Test(CheckABlastCannotOpenAWayThroughTheMountain, data);
         Test(CheckOneBlastSetsOffAnotherChargeInReach, data);
         Test(CheckAChargeGoesOffInTheCaves, data);
         Test(CheckTheBlastSinksABoatWithItsRower, data);
@@ -118,6 +119,7 @@ public static class ExplosiveChecks {
         SetOff(world, charge, Site + new Vector2(4.9f, 0));
         Require(world.Dead && world.Me.Blown, "a player within five metres of the blast should be torn apart");
         Require(world.Backpack.Count == 0 && world.ThingsOf(ThingKind.Grave).Count == 0, "nothing the player carried should be left, in the backpack or in a recovery box");
+        Require(world.ThingsOf(ThingKind.HumanCorpse).Count == 0, "a blast should not leave an intact player corpse");
         Require(told.Any(line => line.StartsWith(Explosives.Blown)), "the player should be told an explosion tore them apart");
         Burn(world, data.RespawnSeconds + 1);
         Require(!world.Dead && !world.Me.Blown && world.Health > 0, "the player should come back as after any death");
@@ -146,6 +148,7 @@ public static class ExplosiveChecks {
         Require(world.Find(charge.Id) == null, "the charge should have gone off");
         Require(!world.Workers.Contains(near) && world.Workers.Contains(far), "the blast should kill the worker within five metres and spare the one beyond");
         Require(world.ThingsOf(ThingKind.Grave).Count == 0, "a blast should leave no box of the worker's belongings");
+        Require(world.ThingsOf(ThingKind.HumanCorpse).Count == 0, "a blast should not leave an intact worker corpse");
     }
 
     private static void CheckTheBlastKillsAWolfInReachAndLeavesNoCarcass(GameData data) {
@@ -195,6 +198,17 @@ public static class ExplosiveChecks {
         var loose = world.ThingsOf(ThingKind.LooseStone);
         Require(loose.Count is > 0 and <= 6 && loose.Sum(heap => heap.Remaining) == 20 && loose.All(heap => heap.Pos.DistanceTo(rock.Pos) <= 2.3f),
             $"half of the rock's 40 stone should lie about it in a few loose heaps, but {loose.Sum(heap => heap.Remaining)} lie in {loose.Count}");
+    }
+
+    private static void CheckABlastCannotOpenAWayThroughTheMountain(GameData data) {
+        var world = EmptyWorld(data);
+        var mountain = new Vector2(28, 2);
+        Require(!world.CanStand(mountain), "the mountain should block walking before the blast");
+        var charge = PutDownCharge(world, new Vector2(27, 13));
+        SetOff(world, charge, Terrain.Spawn);
+        Require(!world.CanStand(mountain), "a blast should not open a trail through the mountain");
+        Require(world.ThingsOf(ThingKind.Stone).Count == 0 && world.ThingsOf(ThingKind.LooseStone).Count == 0,
+            "a blast against the mountain should not leave new deposits or stone heaps");
     }
 
     private static void CheckOneBlastSetsOffAnotherChargeInReach(GameData data) {

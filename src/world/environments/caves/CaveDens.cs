@@ -79,7 +79,10 @@ public sealed class CaveDens(World world) {
             hunt.KickTime += dt;
             if (before < KickLands && hunt.KickTime >= KickLands && gap <= KickReach) {
                 hunt.Kicks++;
+                float health = hunt.Health;
                 hunt.Health -= world.Data.WolfHealth / 5;
+                world.ReportCombatImpact(CombatantKind.DenWolf, hunt.Den, hunt.Wolf, .28f, person.CaveFloor,
+                    world.Player, health, hunt.Health, canKill: false);
                 hunt.Stagger = StaggerSeconds;
                 world.Play("wolf_hit", hunt.Wolf);
                 // A punch with a lit torch in the fist is fire in its face: it goes home at once, as from a torch swung at it.
@@ -106,7 +109,7 @@ public sealed class CaveDens(World world) {
                 break;
             case CaveDenStage.Bite:
                 if (hunt.StageAge < BiteSeconds) break;
-                if (gap <= BiteReach + .2f) Bite(person, kills: false);
+                if (gap <= BiteReach + .2f) Bite(hunt, kills: false);
                 if (person.Health < World.TakedownHealth) {
                     hunt.Change(CaveDenStage.Pull);
                     hunt.BiteTime = 1;
@@ -115,7 +118,7 @@ public sealed class CaveDens(World world) {
                 break;
             case CaveDenStage.Pull:
                 Drag(person, hunt, left, PullSpeed * dt);
-                if (hunt.BiteTime <= 0) { Bite(person, kills: false); hunt.BiteTime = 1; }
+                if (hunt.BiteTime <= 0) { Bite(hunt, kills: false); hunt.BiteTime = 1; }
                 // With one bite left in them, or at the den, the wolf has them.
                 if (person.Health <= world.Data.WolfBite || left < .5f) hunt.Change(CaveDenStage.DragIn);
                 break;
@@ -125,13 +128,13 @@ public sealed class CaveDens(World world) {
                     hunt.Change(CaveDenStage.Feeding);
                     world.Play("wolf_bite", world.Player);
                     world.S.Mauled = true;
-                    person.Health = 0;
+                    world.HurtByWolf(hunt.Wolf, world.Player, person.Health, .25f);
                 }
                 break;
             case CaveDenStage.Standing:
                 var toward = (world.Player - hunt.Wolf).Normalized();
                 if (gap > StandOff) hunt.Wolf = Map.Slide(hunt.Wolf, spot.Floor, toward * Math.Min(gap - StandOff, world.WolfHunt.RunSpeed * dt), out _);
-                if (gap <= StandingBite && hunt.BiteTime <= 0) { Bite(person, kills: true); hunt.BiteTime = .97f; }
+                if (gap <= StandingBite && hunt.BiteTime <= 0) { Bite(hunt, kills: true); hunt.BiteTime = .97f; }
                 break;
             case CaveDenStage.Retreat:
                 var den = OnCrawl(hunt.Den, 0);
@@ -152,9 +155,8 @@ public sealed class CaveDens(World world) {
     /// <summary>Metres the end of a player toward the wolf is ahead of the place the game has them at.</summary>
     internal static float Ahead(CaveHunt hunt) => hunt.Front && hunt.Stage != CaveDenStage.Standing ? HeadAhead : 0;
 
-    private void Bite(PlayerState person, bool kills) {
-        world.HurtPlayer(world.Data.WolfBite);
-        if (!kills) person.Health = Math.Max(1, person.Health);
+    private void Bite(CaveHunt hunt, bool kills) {
+        world.HurtByWolf(hunt.Wolf, world.Player, world.Data.WolfBite, kills ? .76f : .25f, canKill: kills);
         world.Play("wolf_bite", world.Player);
     }
 
@@ -178,16 +180,19 @@ public sealed class CaveDens(World world) {
     }
 
     /// <summary>A swing of the acting player's weapon against the wolf that fights them on their feet.</summary>
-    internal void Struck(Swing swing, WeaponSwing? weapon, float elapsed) {
+    internal void Struck(Swing swing, SwingShape shape, WeaponSwing? weapon, float elapsed) {
         if (Hunt is not { Stage: CaveDenStage.Standing } hunt || world.S.Actor.SwingHits.Contains(struck) || hunt.Wolf.DistanceTo(world.Player) > 2) return;
         struck.Pos = hunt.Wolf;
         struck.SnapTo = world.Player;
-        bool lands = weapon == null ? Swings.Touches(Swings.Shape(swing.Action), world.Player, swing.Aim, struck)
+        bool lands = weapon == null ? Swings.Touches(shape, world.Player, swing.Aim, struck)
             : weapon.TouchesDuring(world.Player, swing.Aim, struck, swing.Elapsed, elapsed, bent: world.Caves.Stance == CaveStance.Bent);
         if (!lands) return;
         // One swing hits once.
         world.S.Actor.SwingHits.Add(struck);
+        float health = hunt.Health;
         hunt.Health -= swing.Damage;
+        world.ReportCombatImpact(CombatantKind.DenWolf, hunt.Den, hunt.Wolf, .48f, world.S.Actor.CaveFloor,
+            world.Player, health, hunt.Health);
         hunt.Stagger = StaggerSeconds;
         world.Play(weapon?.IsBucket == true ? "bucket_hit" : "wolf_hit", hunt.Wolf);
         if (hunt.Health <= 0) Falls(hunt);
