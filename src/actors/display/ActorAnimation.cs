@@ -181,6 +181,28 @@ public static class ActorAnimation {
     public static float UntilContact(ActorAction action, float remaining) =>
         Math.Max(0, (WeaponSwing.Of(action)?.ActiveFrom ?? Contact(action)) - (Duration(action) - remaining));
 
+    /// <summary>
+    /// Seconds until the swing reaches the near side of a target at <paramref name="offset"/> from the swinger.
+    /// The sideways sweep reaches different bearings at different times. Other swings keep their usual contact time.
+    /// </summary>
+    internal static float UntilContact(ActorAction action, float remaining,
+        Vector2 aim, Vector2 offset, float targetRadius) {
+        if (action is not (ActorAction.AxeSweep or ActorAction.SteelAxeSweep)) return UntilContact(action, remaining);
+        float duration = Duration(action), elapsed = duration - remaining;
+        float early = duration * AxeSweepWindup, late = duration * AxeSweepThrough;
+        if (elapsed >= late) return 0;
+        float distance = offset.Length();
+        if (distance <= targetRadius) return Math.Max(0, early - elapsed);
+        float bearing = Mathf.RadToDeg(MathF.Atan2(offset.Dot(BodySide.Out(aim, BodySide.Left)), offset.Dot(aim))
+            + MathF.Asin(targetRadius / distance));
+        // The rendered blade moves left to right through the stroke, so narrow down when it passes this bearing.
+        while (late - early > .001f) {
+            float middle = (early + late) * .5f;
+            if (Swings.SweepBearing(action, middle) > bearing) early = middle; else late = middle;
+        }
+        return Math.Max(0, late - elapsed);
+    }
+
     /// <summary>Position within the current loop, from 0 inclusive to 1 exclusive.</summary>
     public static float Phase(ActorAction action, float elapsed) {
         if (!float.IsFinite(elapsed)) return 0;
@@ -214,7 +236,8 @@ public static class ActorAnimation {
     private static readonly Pose Crouch = new(Lean: 38, Head: 18, Hips: .49f);
 
     // Each action's key poses are made once: every worker and player is posed every frame, and a list made per call is garbage.
-    // An axe swung in the air goes up overhead and comes straight down in front.
+    // The free chop rises to the top of its stroke, with no dip behind the shoulders before the descent.
+    private const float AxeSwingLift = .30f, AxeSwingCrest = .395f, AxeSwingApproach = .46f;
     private static readonly Pose AxeSwingReady = Stance with { Lean = 6, RaiseL = 50, OutL = -24, ElbowL = 35, RaiseR = 55, OutR = -16, ElbowR = 25 };
     private static readonly (float At, Pose Pose)[] AxeSwingKeys = {
         (0, AxeSwingReady),
@@ -222,6 +245,20 @@ public static class ActorAnimation {
         (AxeSwingStrike, AxeSwingReady with { Lean = 18, Twist = -12, RaiseL = 80, OutL = -26, ElbowL = 14, RaiseR = 86, OutR = -12, ElbowR = 4 }),
         (.66f, AxeSwingReady with { Lean = 20, Twist = -14, RaiseL = 76, OutL = -26, ElbowL = 14, RaiseR = 80, OutR = -12, ElbowR = 6 }),
     };
+    private static readonly Pose AxeSwingRaised = Keys(AxeSwingCrest, AxeSwingKeys, AxeSwingStop);
+
+    /// <summary>Lifts to the crest and accelerates into the part of the stroke that can hit.</summary>
+    private static Pose AxeSwingPose(float phase) {
+        if (phase < AxeSwingLift) return Pose.Lerp(AxeSwingReady, AxeSwingRaised, Mathf.SmoothStep(0, AxeSwingLift, phase));
+        if (phase < AxeSwingApproach) {
+            // Enter the strike curve at its own speed, with no pause or change to the pose at contact.
+            float t = (phase - AxeSwingLift) / (AxeSwingApproach - AxeSwingLift);
+            float speed = (AxeSwingApproach - AxeSwingLift) / (AxeSwingApproach - AxeSwingCrest);
+            phase = Mathf.Lerp(AxeSwingCrest, AxeSwingApproach, t * t * (3 - speed + (speed - 2) * t));
+        }
+        return Keys(phase, AxeSwingKeys, AxeSwingStop);
+    }
+
     // Felling: the axe is wound round to the left at shoulder height, then swung across, almost level, into the trunk's flank.
     // The shoulders turn through the stroke and the grip turns the blade to cut sideways.
     private static readonly Pose ChopReady = TwoHanded(Stance with { Lean = 6, Twist = 14, RaiseR = 42, OutR = -30, ElbowR = 40, Grip = 35 });
@@ -233,11 +270,12 @@ public static class ActorAnimation {
     };
     // An axe swept sideways in the air: wound far round behind the left shoulder with the arms out level, then swung wide
     // across the front at chest height and on round to the right in one stroke, the shoulders turning all the way with it.
+    internal const float AxeSweepWindup = .34f, AxeSweepThrough = .6f;
     private static readonly Pose SweepReady = TwoHanded(Stance with { Lean = 4, Twist = 20, RaiseR = 60, OutR = -35, ElbowR = 35, Grip = 60 });
     private static readonly (float At, Pose Pose)[] SweepKeys = {
         (0, SweepReady),
-        (.34f, TwoHanded(Stance with { Lean = -2, Twist = 75, Sway = -5, RaiseR = 74, OutR = -72, ElbowR = 18, Grip = 85 })),
-        (.6f, TwoHanded(Stance with { Lean = 4, Twist = -60, Sway = 4, RaiseR = 82, OutR = -15, ElbowR = 10, Grip = 90, Hips = .799f })),
+        (AxeSweepWindup, TwoHanded(Stance with { Lean = -2, Twist = 75, Sway = -5, RaiseR = 74, OutR = -72, ElbowR = 18, Grip = 85 })),
+        (AxeSweepThrough, TwoHanded(Stance with { Lean = 4, Twist = -60, Sway = 4, RaiseR = 82, OutR = -15, ElbowR = 10, Grip = 90, Hips = .799f })),
         (.74f, TwoHanded(Stance with { Lean = 4, Twist = -55, Sway = 3, RaiseR = 80, OutR = -18, ElbowR = 16, Grip = 90, Hips = .801f })),
     };
     // A bug net swung in the air in the right hand: taken up and back to the right of a trunk turned that way, the left
@@ -669,7 +707,7 @@ public static class ActorAnimation {
             case ActorAction.NetSwing:
                 return Flow(p, NetKeys);
             case ActorAction.AxeSwing or ActorAction.SteelAxeSwing:
-                return Keys(p, AxeSwingKeys, AxeSwingStop);
+                return AxeSwingPose(p);
             case ActorAction.Rake:
                 return RakeStroke.PoseAt(p, aim?.Mark);
             case ActorAction.Gather:
@@ -1148,7 +1186,7 @@ public static class ActorAnimation {
     /// The pose a share of the way through <paramref name="keys"/>, which run from 0 to 1, carried through each key on
     /// one smooth curve, so the motion neither stops at a key nor turns a corner there.
     /// </summary>
-    private static Pose Flow(float phase, (float At, Pose Pose)[] keys) {
+    internal static Pose Flow(float phase, (float At, Pose Pose)[] keys) {
         int i = 0;
         while (i + 2 < keys.Length && phase >= keys[i + 1].At) i++;
         var (from, to) = (keys[i], keys[i + 1]);

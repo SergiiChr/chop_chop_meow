@@ -7,11 +7,11 @@ namespace ChopChopMeow;
 /// <summary>
 /// Developer review fixture for <c>--wolf-scene</c>: wolves by a cabin at dusk, moved by a script and run by the game's own
 /// rules, for a look at how they turn on a patrol, turn to a player they smell and howl, feed on one they brought down,
-/// follow one who waved a torch at them, charge through a campfire as a pack, and fight one with an axe.
+/// eat a worker's body left by a fight, follow one who waved a torch at them, charge through a campfire as a pack, and fight one with an axe.
 /// </summary>
 public sealed partial class WolfReview : Node {
     /// <summary>The scenes <c>--wolf-scene</c> takes.</summary>
-    public static readonly string[] Scenes = { "patrol", "howl", "feast", "follow", "campfire", "rout", "stand", "fight" };
+    public static readonly string[] Scenes = { "patrol", "howl", "feast", "body", "follow", "campfire", "rout", "stand", "fight" };
     public World World = null!;
     public WorldView View = null!;
     public Thing Cabin = null!;
@@ -43,6 +43,14 @@ public sealed partial class WolfReview : Node {
             "feast" => new (float, Action)[] {
                 (0, () => { World.Player = door + new Vector2(0, 5); World.S.Health = 40; }),
                 (.2f, () => Hunters(new Vector2(2.5f, .5f), new Vector2(-3, 1.5f), new Vector2(1, 4), new Vector2(-1.5f, -3.5f))),
+            },
+            // A worker killed in a fight lies in the open while the player is in the cabin: two patrolling wolves smell the body and eat it.
+            "body" => new (float, Action)[] {
+                (0, () => {
+                    StayIn();
+                    World.CombatCorpses.Leave(new Worker { Pos = door + new Vector2(0, 7) }, Vector2.Right);
+                    Patrol(door + new Vector2(-6, 12), 0); Patrol(door + new Vector2(7, 13), 180);
+                }),
             },
             // Three wolves come at a player with a lit torch from one side; a wave of it puts them in follow mode, and they spread round the player and keep circling.
             "follow" => new (float, Action)[] {
@@ -108,7 +116,7 @@ public sealed partial class WolfReview : Node {
         time += dt;
         while (next < script.Length && script[next].At <= time) script[next++].Do();
         if (Scene == "feast" && !World.S.Mauled) return;
-        if (Scene is "patrol" or "howl") {
+        if (Scene is "patrol" or "howl" or "body") {
             var middle = Vector2.Zero;
             foreach (var wolf in World.S.Wolves) middle += wolf.Pos / World.S.Wolves.Count;
             if (World.S.Wolves.Count > 0) View.CameraOn = middle;

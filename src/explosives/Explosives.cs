@@ -220,6 +220,7 @@ public sealed class Explosives(World world) {
                 case ThingKind.Water or ThingKind.Stump or ThingKind.Hole or ThingKind.LeafSpot:
                 case ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse:
                 case ThingKind.CaveDiary or ThingKind.CaveAshes or ThingKind.LostPickaxe or ThingKind.LostTorch:
+                case ThingKind.HumanCorpse:
                     break;
                 case ThingKind.Tree:
                     if (TreePlanting.IsYoung(thing)) { world.LeafSpots.TreeFelled(thing); world.S.Things.Remove(thing); } else world.Fell(thing, charge.Pos);

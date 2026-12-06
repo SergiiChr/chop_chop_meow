@@ -80,6 +80,7 @@ public static class SimulationChecks {
         SwingsChecks.Run(data);
         WolfSnapChecks.Run(data);
         WolfFollowChecks.Run(data);
+        WolfMealChecks.Run(data);
         WolfPatrolsChecks.Run(data);
         BankChecks.Run(data);
         CabinChecks.Run(data);

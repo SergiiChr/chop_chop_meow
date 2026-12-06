@@ -16,6 +16,11 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
     public float Damage { get; } = damage;
     public float ActiveFrom => Contact - Duration * .13f;
     public float ActiveUntil => Contact + Duration * .10f;
+    /// <summary>Conservative ground reach with the arm extended, including the working end and the target's width.</summary>
+    public float ReachToPerson { get; } = FistReach + Math.Max(edgeStart.Length(), edgeEnd.Length()) + radius
+        + CaveMap.BodyRadius + (item == Bucket.Item ? VesselShape.BucketGrip.Length() : 0);
+    // The hips' shift, the trunk's lean and the outstretched arm cannot put the fist this far from the feet.
+    private const float FistReach = 1.6f;
     /// <summary>The middle of the striking edge, in the weapon model's frame.</summary>
     public Vector3 Edge => (edgeStart + edgeEnd) * .5f;
     public bool IsBucket => Item == Bucket.Item;
@@ -90,15 +95,15 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
     }
 
     private static readonly WeaponSwing[] Swings = [
-        new("steel_pick", ActorAction.PickStrike, .87f, .51f, 2.4f, new(0, -.66f, -.29f), new(0, -.66f, -.19f), .035f, Pick, .18f),
-        new("steel_shovel", ActorAction.ShovelStrike, .93f, .53f, 1.8f, new(-.07f, -.91f, 0), new(.07f, -.95f, 0), .055f, Shovel, .28f),
-        new("steel_hammer", ActorAction.SteelHammerStrike, .81f, .51f, 2.2f, new(0, -.32f, -.095f), new(0, -.32f, -.07f), .046f, Hammer, carriesUpright: true),
-        new("wood_hammer", ActorAction.MalletStrike, .88f, .51f, 1.65f, new(0, -.32f, -.075f), new(0, -.32f, -.047f), .06f, Hammer, carriesUpright: true),
-        new("stone_chisel", ActorAction.StoneChiselStrike, .68f, .52f, 1.1f, new(0, -.21f, -.02f), new(0, -.21f, .02f), .027f, Thrust, carriesUpright: true),
-        new("steel_chisel", ActorAction.SteelChiselStrike, .65f, .52f, 1.4f, new(0, -.256f, -.025f), new(0, -.256f, .025f), .023f, Thrust, carriesUpright: true),
-        new("rake", ActorAction.RakeStrike, 1.01f, .56f, 1.4f, RakeStroke.Tines + Vector3.Left * .17f, RakeStroke.Tines + Vector3.Right * .17f, .047f, Rake, .28f),
-        new("bug_net", ActorAction.NetStrike, .87f, .54f, .8f, ActorRig.NetMouth + Vector3.Left * .11f, ActorRig.NetMouth + Vector3.Right * .11f, .074f, Net),
-        new(Bucket.Item, ActorAction.BucketStrike, 1.23f, .58f, 1.95f, new(0, .085f, 0), new(0, .183f, 0), .118f, BucketKeys)
+        new("steel_pick", ActorAction.PickStrike, .87f, .51f, 48, new(0, -.66f, -.29f), new(0, -.66f, -.19f), .035f, Pick, .18f),
+        new("steel_shovel", ActorAction.ShovelStrike, .93f, .53f, 36, new(-.07f, -.91f, 0), new(.07f, -.95f, 0), .055f, Shovel, .28f),
+        new("steel_hammer", ActorAction.SteelHammerStrike, .81f, .51f, 44, new(0, -.32f, -.095f), new(0, -.32f, -.07f), .046f, Hammer, carriesUpright: true),
+        new("wood_hammer", ActorAction.MalletStrike, .88f, .51f, 33, new(0, -.32f, -.075f), new(0, -.32f, -.047f), .06f, Hammer, carriesUpright: true),
+        new("stone_chisel", ActorAction.StoneChiselStrike, .68f, .52f, 22, new(0, -.21f, -.02f), new(0, -.21f, .02f), .027f, Thrust, carriesUpright: true),
+        new("steel_chisel", ActorAction.SteelChiselStrike, .65f, .52f, 28, new(0, -.256f, -.025f), new(0, -.256f, .025f), .023f, Thrust, carriesUpright: true),
+        new("rake", ActorAction.RakeStrike, 1.01f, .56f, 28, RakeStroke.Tines + Vector3.Left * .17f, RakeStroke.Tines + Vector3.Right * .17f, .047f, Rake, .28f),
+        new("bug_net", ActorAction.NetStrike, .87f, .54f, 16, ActorRig.NetMouth + Vector3.Left * .11f, ActorRig.NetMouth + Vector3.Right * .11f, .074f, Net),
+        new(Bucket.Item, ActorAction.BucketStrike, 1.23f, .58f, 39, new(0, .085f, 0), new(0, .183f, 0), .118f, BucketKeys)
     ];
     private static readonly Dictionary<ActorAction, WeaponSwing> ByAction = IndexActions();
     private static Dictionary<ActorAction, WeaponSwing> IndexActions() {
@@ -187,15 +192,30 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
 
     /// <summary>Whether the sweep of the working end reaches the wolf's body, not the handle or wind-up.</summary>
     public bool TouchesDuring(Vector2 player, Vector2 aim, Wolf wolf, float from, float until, bool bent = false) {
-        from = Math.Max(from, ActiveFrom);
-        until = Math.Min(until, ActiveUntil);
-        if (from > until) return false;
         var (tail, nose) = WolfBodies.Body(wolf);
         var side = BodySide.Out(aim, BodySide.Left);
         float y = WolfBodies.Top(wolf) - .22f;
         var rear = new Vector3((tail - player).Dot(side), y, (tail - player).Dot(aim));
         var front = new Vector3((nose - player).Dot(side), y, (nose - player).Dot(aim));
-        float combined = radius + WolfBodies.WolfHalfWidth;
+        return TouchesDuring(rear, front, WolfBodies.WolfHalfWidth, from, until, bent);
+    }
+
+    /// <summary>Whether the working end reaches a body running upright from its feet to its head.</summary>
+    public bool TouchesDuring(Vector2 player, Swing swing, Vector2 at, float feet, float top, float until, bool bent) {
+        var offset = at - player;
+        float x = offset.Dot(BodySide.Out(swing.Aim, BodySide.Left));
+        float z = offset.Dot(swing.Aim);
+        const float halfWidth = CaveMap.BodyRadius;
+        float inset = Math.Min(halfWidth, top / 2);
+        return TouchesDuring(new(x, feet + inset, z), new(x, feet + top - inset, z),
+            halfWidth, swing.Elapsed, until, bent);
+    }
+
+    private bool TouchesDuring(Vector3 first, Vector3 last, float bodyRadius, float from, float until, bool bent) {
+        from = Math.Max(from, ActiveFrom);
+        until = Math.Min(until, ActiveUntil);
+        if (from > until) return false;
+        float combined = radius + bodyRadius;
         // A long tick traces the space between frames rather than jumping the working end over a target.
         int steps = Math.Max(1, (int)MathF.Ceiling((until - from) * 120));
         const int sections = 9;
@@ -208,7 +228,7 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
             var a = held * edgeStart;
             var b = held * edgeEnd;
             for (int i = 0; i < sections; i++) {
-                var body = rear.Lerp(front, i / (sections - 1f));
+                var body = first.Lerp(last, i / (sections - 1f));
                 var near = Geometry3D.GetClosestPointToSegment(body, a, b);
                 if (body.DistanceSquaredTo(near) <= combined * combined) return true;
             }

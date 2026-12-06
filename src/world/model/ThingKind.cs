@@ -63,6 +63,7 @@ public enum ThingKind {
     Saltpeter,
     LooseSaltpeter,
     ExplosiveCharge,
+    HumanCorpse,
     Tunnel,
     TunnelSpot,
     TunnelFuse,

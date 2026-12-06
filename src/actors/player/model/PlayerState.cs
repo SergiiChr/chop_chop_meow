@@ -156,12 +156,17 @@ public sealed class PlayerState {
     /// <summary>Where the pack last saw the player, so a wolf starting a bite can lead their run.</summary>
     internal (Vector2 Pos, int Warp)? LastHuntPosition;
     internal bool Busy, PackAttack;
+    /// <summary>The direction and posture of a fatal wolf blow, until the simulation brings the player down.</summary>
+    internal (Vector2 Direction, bool Prone)? FatalWolfBlow;
+    /// <summary>World time when a pinning wolf's next bite can show another impact.</summary>
+    internal float NextMaulingImpact;
     /// <summary>The swing this player has started that has yet to land.</summary>
     internal Swing? Swing;
     /// <summary>The next axe swing is the sideways sweep: it takes turns with the overhead chop.</summary>
     internal bool SweepNext;
     internal readonly List<float> TorchSwings = new();
-    internal readonly List<Wolf> SwingHits = new(16);
+    /// <summary>The wolves, workers and players already touched by the working end of this swing.</summary>
+    internal readonly List<object> SwingHits = new(16);
     /// <summary>Server: the inventory and slot the held stack lies in; the slot keeps its identity when a swap or a sort moves it.</summary>
     internal Inventory? HeldBox;
     internal Inventory.Slot? HeldSlot;

@@ -65,7 +65,7 @@ internal sealed class GlassBlowingView {
         float since = Math.Clamp(Read(ending, elapsed), 0, GlassBlowing.ResultSeconds);
         float batch = Math.Clamp(Read(progress, forge.Progress) / GlassBlowing.Seconds, 0, 1);
         float droop = Mathf.SmoothStep(0, GlassBlowing.OverheatSeconds, Read(overheat, forge.GlassOverheat));
-        var pose = actor.Pose;
+        var pose = rig.ShownPose;
         float lift = Mathf.SmoothStep(.06f, LiftSeconds, actor.Time);
         if (result != GlassResult.None) lift = 1;
         float showJar = result == GlassResult.Success ? Mathf.SmoothStep(0, .42f, since) : 0;
@@ -125,7 +125,7 @@ internal sealed class GlassBlowingView {
                 jar.Show();
             }
         } else {
-            lastRadius = Mathf.Lerp(.071f, .148f, batch) * (1 + .014f * (pose.Lean - 3));
+            lastRadius = Mathf.Lerp(.071f, .148f, batch) * (1 + .014f * (actor.Pose.Lean - 3));
             Bulb(toForge, tip, along, lastRadius * Mathf.SmoothStep(0, .14f, actor.Time), droop);
         }
         lastDroop = droop;
