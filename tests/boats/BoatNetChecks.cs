@@ -35,6 +35,9 @@ public partial class Game {
         Signal("passenger-saw-coast");
         await Until(() => SeesGuestCross(BoatStep.Leaving), "the host seeing the guest step ashore", 20);
         await Until(() => guest.BoatId == 0 && Hosted.Me.BoatSeat == 0, "the guest stepping onto the dock and passing over the oars", 20);
+        // The boat page redraws its buttons when this window learns of the new seat, so it clicks only once that page is up.
+        await Until(() => world.Me.BoatSeat == 0 && HasLabel(panel, "W/S to row forward or backward · A/D to turn"),
+            "the host's boat page showing the oars passed over", 5);
         await Click(FindButton(panel, "Get off")!);
         await Until(() => Hosted.Me.BoatId == 0 && Hosted.Boats.Docked(pier, 2) == boat, "the host leaving the boat moored in its berth");
         await CloseWithEsc();

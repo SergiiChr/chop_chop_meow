@@ -4,12 +4,15 @@ using System.Linq;
 using ChopChopMeow;
 using Godot;
 using static Checks;
+using static FriendlyFireSteps;
 using static PlayerSteps;
 using static SetupSteps;
+using static WalkingSurfaceSteps;
 using static WolfSteps;
 using static WorldSteps;
+using static WorkerSteps;
 
-/// <summary>Checks for a player's swings at wolves: when a swing lands, what it reaches and how hard it hits.</summary>
+/// <summary>When a player's swing lands, what it reaches and how hard it hits.</summary>
 public static class SwingsChecks {
     public static void Run(GameData data) {
         Test(CheckAToolAttackSwingsTheSelectedTool, data);
@@ -20,16 +23,219 @@ public static class SwingsChecks {
         Test(CheckRakeAndBucketComeDownFromOverhead);
         Test(CheckHammerAndChiselSwingsKeepTheirWorkingEndsUp);
         Test(CheckSteppingIntoACabinStopsAnUnlandedSwing, data);
+        Test(CheckAnOverheadChopRisesThenFallsWithoutASecondLift);
+        Test(CheckWolfSweepReactionsWaitForTheBladesSide);
         Test(CheckAnAxeLandsWhenItComesDownNotWhenItIsSwung, data);
         Test(CheckASwingHitsOnlyWhereItIsAimedAndAsFarAsTheBladeReaches, data);
         Test(CheckAxeSwingsTakeTurnsAndTheSweepCatchesOnlyAWolfInTheAir, data);
+        Test(CheckAnAxeSweepHitsEachBodyInBladeOrder, data);
+        Test(CheckAnAxeSweepMissesAWorkerInsideTheBladePath, data);
+        Test(CheckAnAxeSweepDoesNotReachAcrossHeightsOrOutOfCaves, data);
         Test(CheckAWolfStandsTwoBlowsOfASteelAxeAndFallsToTheThirdOrFourth, data);
+        Test(CheckAnAxeCanHitANearbyPlayer, data);
+        Test(CheckAMissedSwingDoesNotShowAnImpact, data);
+        Test(CheckSwingsPassAboveAPlayerBelowAPlatform, data);
+        Test(CheckATorchSwingPassesBelowAPlayerOnAPlatform, data);
+        Test(CheckAWorkingEndHitsAWorkerOnlyOnce, data);
+        Test(CheckAWorkerOnAnErrandCanOnlyBeHitWhileInTheValley, data);
+        Test(CheckAWorkersFriendlyFireDamageSurvivesLoading, data);
+        Test(CheckAHurtWorkerIsHealedFullyAtDawn, data);
+        Test(CheckAWorkerKilledBySwingsLeavesTheirBelongings, data);
+        Test(CheckAPlayerKilledByASwingLeavesTheirBelongingsAndRespawns, data);
         Test(CheckATorchBurnsOnlyAWolfItsFlameReaches, data);
         Test(CheckAPunchReachesAWolfAtBitingDistance, data);
         Test(CheckABlowThrowsAWolfBackAndLeavesItReeling, data);
         Test(CheckABurntWolfRunsFromThePlayerForAMoment, data);
         Test(CheckSwingShapesFollowThePlayersModel, data);
         Test(CheckTorchSwingScaresOnlyWolvesItIsAimedAt, data);
+    }
+
+    /// <summary>An axe does not hurt its user or anyone to the side, but its blade can hit another player.</summary>
+    private static void CheckAnAxeCanHitANearbyPlayer(GameData data) {
+        var (world, ahead, _) = Hosted(data);
+        var beside = world.Arrive("beside", 8);
+        world.Player = new Vector2(20, 20);
+        ahead.Pos = world.Player + Vector2.Right * 1.15f;
+        beside.Pos = world.Player + Vector2.Down * 1.15f;
+        Give(world, "steel_axe");
+        var impacts = new List<CombatImpact>();
+        world.CombatImpacted = impacts.Add;
+
+        world.Attack(Vector2.Right);
+        SnapTick(world, .14f);
+        Require(ahead.Health == 100 && impacts.Count == 0, "A wind-up must neither hurt another player nor show an impact.");
+        SnapTick(world, .46f);
+        Require(ahead.Health is >= 36 and <= 56,
+            $"The axe should deal one chop to the player in its path, who has {ahead.Health} health left.");
+        Require(world.Health == 100 && beside.Health == 100, "The axe must not hit its owner or the player beside them.");
+        Require(impacts is [{ Kind: CombatantKind.Player, Fatal: false } hit] && hit.Id == ahead.Id &&
+            hit.At == ahead.Pos && hit.Direction == Vector2.Right && hit.Damage == 100 - ahead.Health,
+            "The hit must report the victim, position, direction and health lost exactly once at contact.");
+    }
+
+    /// <summary>Missing with a blow still plays the swing, but shows no blood or reaction.</summary>
+    private static void CheckAMissedSwingDoesNotShowAnImpact(GameData data) {
+        var (world, guest, _) = Hosted(data);
+        guest.Pos = world.Player + Vector2.Left * 1.15f;
+        Give(world, "steel_axe");
+        var impacts = new List<CombatImpact>();
+        world.CombatImpacted = impacts.Add;
+        var heard = Listen(world);
+
+        world.Attack(Vector2.Right);
+        SnapTick(world, .85f);
+        Require(guest.Health == 100 && impacts.Count == 0, "A swing away from another player must not report a hit.");
+        Require(heard.Contains("tool_air_swing"), "A miss must still play the swing's whoosh.");
+    }
+
+    /// <summary>A nearby player below a high platform is out of reach of both an axe and a bucket swung from the top.</summary>
+    private static void CheckSwingsPassAboveAPlayerBelowAPlatform(GameData data) {
+        var (world, guest, _) = Hosted(data);
+        var surface = InstallSurface(world);
+        surface.Height = 1.6f;
+        world.Player = surface.Edge + Vector2.Right * .55f;
+        guest.Pos = surface.Edge + Vector2.Left * .60f;
+        Give(world, "steel_axe");
+        Give(world, Bucket.Item);
+
+        world.Attack(Vector2.Left, "steel_axe");
+        world.Tick(.65f);
+        world.Attack(Vector2.Left, Bucket.Item);
+        SnapTick(world, 1.25f);
+
+        Require(guest.Health == 100, "Swings must pass above the player standing below the edge.");
+    }
+
+    /// <summary>A torch swung from the ground reaches a nearby player only if the flame can reach their height.</summary>
+    private static void CheckATorchSwingPassesBelowAPlayerOnAPlatform(GameData data) {
+        var (world, guest, _) = Hosted(data);
+        var surface = InstallSurface(world);
+        surface.Height = 1.6f;
+        world.Player = surface.Edge + Vector2.Left * .45f;
+        guest.Pos = surface.Edge + Vector2.Right * .4f;
+        Give(world, "torch");
+        world.UseTorch(Vector2.Right);
+        world.Tick(World.KindleSeconds + .1f);
+        Require(world.TorchLit, "The torch must be lit before it can swing.");
+
+        world.UseTorch(Vector2.Right);
+        SnapTick(world, .65f);
+        Require(guest.Health == 100, "A low torch swing must pass below the raised player.");
+
+        surface.Height = 0;
+        world.UseTorch(Vector2.Right);
+        SnapTick(world, .3f);
+        Require(guest.Health is >= 76 and <= 84, "At the same height, the same torch swing must hit that player.");
+    }
+
+    /// <summary>The bucket can hit a worker with its working end, but the follow-through does not hit them again.</summary>
+    private static void CheckAWorkingEndHitsAWorkerOnlyOnce(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = new Vector2(20, 20);
+        Give(world, Bucket.Item);
+        var worker = AddWorkerOnStrike(world, world.Player + Vector2.Right * .86f);
+        var heard = Listen(world);
+
+        world.Attack(Vector2.Right, Bucket.Item);
+        SnapTick(world, 1.25f);
+
+        Require(worker.Health is >= 57 and <= 65,
+            $"A worker takes one bucket hit and survives with about 61 health, not {worker.Health}.");
+        Require(heard.Count(name => name == "bucket_hit") == 1, "The bucket must clang once when it hits the worker.");
+    }
+
+    /// <summary>The runner can be struck as they set out, but not while away in the village.</summary>
+    private static void CheckAWorkerOnAnErrandCanOnlyBeHitWhileInTheValley(GameData data) {
+        var world = EmptyWorld(data);
+        var post = world.Add(ThingKind.Signpost, new Vector2(20, 20));
+        var runner = AddWorker(world, post.Pos + Vector2.One);
+        world.Assign(runner, post);
+        Require(world.FetchPrices(post), "The assigned runner must set out for prices.");
+        Give(world, "steel_axe");
+        world.Player = runner.Pos - Vector2.Right * 1.15f;
+        world.Attack(Vector2.Right);
+        world.Tick(.45f);
+        Require(runner.Health < 100, "The axe must hurt the runner while they are still in the valley.");
+
+        float health = runner.Health;
+        world.Tick(data.TradeSeconds / 2);
+        world.Player = runner.Pos - Vector2.Right * 1.15f;
+        world.Attack(Vector2.Right);
+        world.Tick(.45f);
+        Require(runner.Health == health, "The axe must not hurt a runner who is away in the village.");
+    }
+
+    /// <summary>A worker hit again after saving returns with the health they had in the save.</summary>
+    private static void CheckAHurtWorkerIsHealedFullyAtDawn(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = new Vector2(20, 20);
+        Give(world, "steel_axe");
+        var worker = AddWorkerOnStrike(world, world.Player + Vector2.Right * 1.15f);
+        world.Attack(Vector2.Right);
+        SnapTick(world, .65f);
+        Require(worker.Health is > 0 and < 100, $"A chop must hurt the worker without killing them, not leave {worker.Health}.");
+        RunUntilPhase(world, .9f);
+        Require(worker.Health < 100, "A hurt worker must stay hurt through the day and the night.");
+        RunUntilDawn(world);
+        Require(world.Workers.Single().Health == 100, $"A worker must be healed fully at dawn, not left at {worker.Health}.");
+    }
+
+    private static void CheckAWorkersFriendlyFireDamageSurvivesLoading(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = new Vector2(20, 20);
+        Give(world, "steel_axe");
+        var worker = AddWorkerOnStrike(world, world.Player + Vector2.Right * 1.15f);
+        world.Attack(Vector2.Right);
+        SnapTick(world, .65f);
+        float savedHealth = worker.Health;
+        Require(savedHealth < 100, "A swing must hurt the worker before saving.");
+        string save = world.Serialize();
+        world.Attack(Vector2.Right);
+        SnapTick(world, .65f);
+        Require(worker.Health < savedHealth, "Another swing must hurt the worker after saving.");
+        world.Deserialize(save);
+        Require(world.Workers.Single().Health == savedHealth, "The loaded worker must have the same injuries as when saved.");
+    }
+
+    /// <summary>A worker killed by player swings is gone and leaves their tool and materials in a recovery box.</summary>
+    private static void CheckAWorkerKilledBySwingsLeavesTheirBelongings(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = new Vector2(20, 20);
+        Give(world, "steel_axe");
+        var worker = AddWorkerOnStrike(world, world.Player + Vector2.Right * 1.15f);
+        worker.Bag.Add("wood", 3);
+        worker.Tool = "steel_pick";
+
+        for (int swing = 0; swing < 48 && world.Workers.Count > 0; swing++) {
+            world.Attack(Vector2.Right);
+            world.Tick(.65f);
+        }
+
+        Require(world.Workers.Count == 0, "Repeated swings must kill the worker instead of only hurting them.");
+        var box = world.ThingsOf(ThingKind.Grave).Single();
+        Require(box.Pos == worker.Pos && box.Inventory["wood"] == 3 && box.Inventory["steel_pick"] == 1,
+            "The worker's recovery box must leave their materials and tool where they died.");
+    }
+
+    /// <summary>A lethal hit on another player leaves their backpack where they fell and starts their usual respawn.</summary>
+    private static void CheckAPlayerKilledByASwingLeavesTheirBelongingsAndRespawns(GameData data) {
+        var (world, guest, _) = Hosted(data);
+        world.Player = new Vector2(20, 20);
+        guest.Pos = world.Player + Vector2.Right * 1.15f;
+        Give(world, "steel_axe");
+        Give(guest, "berries", 3);
+        SetNeeds(guest, health: 2);
+
+        world.Attack(Vector2.Right);
+        world.Tick(.55f);
+
+        Require(guest.RespawnIn > 0 && guest.Backpack.Count == 0, "The hit must start the guest's ordinary respawn.");
+        var box = world.ThingsOf(ThingKind.Grave).Single();
+        Require(box.Pos == guest.Pos && box.Inventory["berries"] == 3 && box.Inventory["steel_axe"] == 1,
+            "The guest's belongings must remain where they fell.");
+        world.Tick(data.RespawnSeconds + .1f);
+        Require(guest.RespawnIn == 0 && guest.Health == 100 && guest.Pos == Terrain.Spawn,
+            "The guest must wake in the clearing after their normal respawn time.");
     }
 
     /// <summary>A command swings the carried tool it names, even with a steel axe in the same backpack.</summary>
@@ -175,7 +381,7 @@ public static class SwingsChecks {
         Require(wolf.Health == data.WolfHealth, "a steel axe should still be on its way down 0.3 seconds into the swing");
         world.Tick(.15f);
         float taken = data.WolfHealth - wolf.Health;
-        Require(taken is >= 2.2f and <= 3.2f, $"a steel axe should take 2.2 to 3.2 health as it comes down 0.4 seconds in, not {taken}");
+        Require(taken is >= 44 and <= 64, $"a steel axe should take 44 to 64 health as it comes down 0.4 seconds in, not {taken}");
         Require(wolf.Stagger > 0, "a wolf an axe lands on should be knocked back and reel");
     }
 
@@ -214,6 +420,89 @@ public static class SwingsChecks {
         Require(behind.Health == data.WolfHealth, "the sideways sweep, which ends to the player's right, should miss a wolf leaping in from behind that");
     }
 
+    /// <summary>The left victim takes one hit before the right victim, even within one long simulation tick.</summary>
+    private static void CheckAnAxeSweepHitsEachBodyInBladeOrder(GameData data) {
+        foreach (bool batched in new[] { false, true }) {
+            var (world, right, _) = Hosted(data);
+            world.Player = new Vector2(20, 20);
+            var left = AddWorkerOnStrike(world, world.Player + Vector2.Right.Rotated(Mathf.DegToRad(-70)) * 1.12f);
+            right.Pos = world.Player + Vector2.Right.Rotated(Mathf.DegToRad(48)) * 1.12f;
+            Give(world, "steel_axe");
+            var impacts = new List<CombatantKind>();
+            world.CombatImpacted += hit => impacts.Add(hit.Kind);
+
+            world.Attack(Vector2.Left);
+            world.Tick(.65f);
+            world.Attack(Vector2.Right);
+            if (batched) world.Tick(.58f);
+            else {
+                world.Tick(.26f);
+                Require(impacts.Count == 0, "The axe must not hit either target during the wind-up.");
+                world.Tick(.11f);
+                Require(left.Health < 100 && right.Health == 100,
+                    "The axe must hit the worker on the left before reaching the player on the right.");
+                world.Tick(.21f);
+            }
+            world.Tick(.2f);
+            Require(impacts.SequenceEqual([CombatantKind.Worker, CombatantKind.Player]),
+                "A sweep must visit the left victim and then the right, once each and never again on the return.");
+            Require(left.Health is >= 36 and <= 56 && right.Health is >= 36 and <= 56,
+                "Each swept victim must take one steel axe blow.");
+        }
+    }
+
+    /// <summary>The moving axe head can hit the farther worker at the same bearing without hitting the nearer one.</summary>
+    private static void CheckAnAxeSweepMissesAWorkerInsideTheBladePath(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = new Vector2(20, 20);
+        Give(world, "steel_axe");
+        var bearing = Vector2.Right.Rotated(Mathf.DegToRad(-70));
+        var inside = AddWorkerOnStrike(world, world.Player + bearing * .60f);
+        var onPath = AddWorkerOnStrike(world, world.Player + bearing * 1.12f);
+
+        world.Attack(Vector2.Left);
+        world.Tick(.65f);
+        world.Attack(Vector2.Right);
+        world.Tick(.65f);
+
+        Require(inside.Health == 100, "A worker inside the sweep must not be hit when the axe head passes farther out.");
+        Require(onPath.Health < 100, "The same sweep must hit the worker standing in the blade's path.");
+    }
+
+    /// <summary>Only bodies at swing height and on the same layer are in reach.</summary>
+    private static void CheckAnAxeSweepDoesNotReachAcrossHeightsOrOutOfCaves(GameData data) {
+        var (world, guest, _) = Hosted(data);
+        var surface = InstallSurface(world);
+        surface.Height = 1.6f;
+        Give(world, "steel_axe");
+        foreach (var aim in new[] { Vector2.Right, Vector2.Left }) {
+            world.Player = surface.Edge - aim * .6f;
+            guest.Pos = surface.Edge + aim * .55f;
+            world.Attack(-aim);
+            world.Tick(.65f);
+            world.Attack(aim);
+            world.Tick(.65f);
+            Require(guest.Health == 100, "The axe must sweep under the body on the platform and over the body below it.");
+        }
+
+        var room = ValleyCaves.Campfire;
+        PutInCave(world, room);
+        var beside = room + Vector3.Right * 1.15f;
+        guest.Pos = ValleyCaves.Ground(beside);
+        world.Attack(Vector2.Left);
+        world.Tick(.65f);
+        world.Attack(Vector2.Right);
+        world.Tick(.65f);
+        Require(guest.Health == 100, "The cave swing must not hit through the ground to the surface.");
+
+        WarpIntoCave(guest, beside, 0);
+        world.Attack(Vector2.Left);
+        world.Tick(.65f);
+        world.Attack(Vector2.Right);
+        world.Tick(.65f);
+        Require(guest.Health < 100, "The same swing must reach the standing person next to the attacker on this cave floor.");
+    }
+
     private static void CheckAWolfStandsTwoBlowsOfASteelAxeAndFallsToTheThirdOrFourth(GameData data) {
         var world = AxeNight(data);
         var blows = new HashSet<int>();
@@ -247,7 +536,7 @@ public static class SwingsChecks {
         Require(close.Health == data.WolfHealth, "a torch should not burn a wolf the moment it is swung");
         near.Tick(.3f);
         float taken = data.WolfHealth - close.Health;
-        Require(taken is >= .8f and <= 1.2f, $"a torch crossing a wolf's muzzle should take 0.8 to 1.2 health, not {taken}");
+        Require(taken is >= 16 and <= 24, $"a torch crossing a wolf's muzzle should take 16 to 24 health, not {taken}");
         Require(close.Stagger > 0 && close.Flee > 0, "a burnt wolf should be knocked back and run for a moment");
     }
 
@@ -290,11 +579,51 @@ public static class SwingsChecks {
         world.Attack(Vector2.Right);
         world.Tick(.4f);
         float taken = data.WolfHealth - close.Health;
-        Require(taken is >= .4f and <= .6f, $"a punch should take 0.4 to 0.6 health off a wolf at biting distance, not {taken}");
+        Require(taken is >= 8 and <= 12, $"a punch should take 8 to 12 health off a wolf at biting distance, not {taken}");
         world.Tick(.3f);
         world.Attack(Vector2.Down);
         world.Tick(.4f);
         Require(off.Health == data.WolfHealth, "a punch should fall short of a wolf 2 m off");
+    }
+
+    /// <summary>The visible axe head should rise once, then fall without stopping to draw back again.</summary>
+    private static void CheckAnOverheadChopRisesThenFallsWithoutASecondLift() {
+        var rig = new ActorRig(ActorSkin.Player);
+        foreach (var chop in new[] { ActorAction.AxeSwing, ActorAction.SteelAxeSwing }) {
+            float peak = 0, low = float.PositiveInfinity;
+            bool falling = false;
+            int endOfStrike = (int)MathF.Ceiling(60 * (ActorAnimation.Contact(chop) + .02f));
+            for (int frame = 0; frame <= endOfStrike; frame++) {
+                rig.Show(ActorAnimation.PoseAt(chop, frame / 60f, false), "steel_axe", false);
+                float height = rig.AxeHead.Y;
+                peak = Math.Max(peak, height);
+                if (peak - height > .08f) falling = true;
+                if (!falling) continue;
+                low = Math.Min(low, height);
+                Require(height <= low + .035f, $"After starting down, the axe head must not climb back up on frame {frame}.");
+            }
+            Require(peak > 2.2f && low < 1 && peak - low > 1,
+                "The axe head must rise above the player and travel over a metre down through the strike.");
+        }
+        rig.Root.Free();
+    }
+
+    /// <summary>A wolf on the left of a sweep reacts before the centre, and one on the right after it.</summary>
+    private static void CheckWolfSweepReactionsWaitForTheBladesSide() {
+        const ActorAction sweep = ActorAction.SteelAxeSweep;
+        const float duration = .8f, middle = .4f, halfWidth = WolfBodies.WolfHalfWidth;
+        var aim = Vector2.Right;
+        var left = new Vector2(0, -1.2f);
+        var right = new Vector2(.65f, .95f);
+        float leftAt = ActorAnimation.UntilContact(sweep, duration, aim, left, halfWidth);
+        float rightAt = ActorAnimation.UntilContact(sweep, duration, aim, right, halfWidth);
+        Require(leftAt is > .28f and < .37f && rightAt is > .42f and < .49f,
+            $"The left wolf should react before the midpoint and the right one after it. Got {leftAt:F3}, {rightAt:F3}.");
+        Require(ActorAnimation.UntilContact(sweep, duration - middle, aim, left, halfWidth) == 0,
+            "The wolf on the left must not keep waiting after the axe has passed it.");
+        float chopAt = ActorAnimation.UntilContact(ActorAction.SteelAxeSwing, duration, aim, right, halfWidth);
+        Require(Mathf.IsEqualApprox(chopAt, middle),
+            "The overhead chop must still use its usual contact time.");
     }
 
     /// <summary>
@@ -305,7 +634,8 @@ public static class SwingsChecks {
     private static void CheckSwingShapesFollowThePlayersModel(GameData data) {
         var rig = new ActorRig(ActorSkin.Player);
         foreach (var (action, windup, end, shape) in new[] {
-            (ActorAction.SteelAxeSwing, .46f, .52f, Swings.Chop), (ActorAction.SteelAxeSweep, .34f, .6f, Swings.Sweep),
+            (ActorAction.SteelAxeSwing, .46f, .52f, Swings.Chop),
+            (ActorAction.SteelAxeSweep, ActorAnimation.AxeSweepWindup, ActorAnimation.AxeSweepThrough, Swings.Sweep),
             (ActorAction.TorchSwing, .2f, .45f, Swings.Torch), (ActorAction.Attack, .18f, .32f, Swings.Punch), (ActorAction.NetSwing, ActorAnimation.NetReaches, ActorAnimation.NetPasses, Swings.Net) }) {
             float lands = ActorAnimation.Contact(action) / ActorAnimation.Duration(action), far = 0, left = -180, right = -180, low = float.MaxValue;
             Require(lands >= windup && lands <= end, $"{action} should land during its stroke, {windup} to {end} through, not {lands:0.00} through");
@@ -316,6 +646,8 @@ public static class SwingsChecks {
                 float distance = new Vector2(at.X, at.Z).Length(), angle = Mathf.RadToDeg(MathF.Atan2(at.X, at.Z));
                 Require(distance <= shape.Far + .01f && angle <= shape.Left + 1 && angle >= -shape.Right - 1,
                     $"{action} carries its end to {distance:0.00} m at {angle:0} degrees left, {p:0.00} through, outside its shape {shape}");
+                Require(at.Y <= shape.High,
+                    $"{action} carries its end to {at.Y:0.00} m above the ground, higher than its {shape.High:0.00} m reach.");
                 far = Math.Max(far, distance); left = Math.Max(left, angle); right = Math.Max(right, -angle); low = Math.Min(low, at.Y);
             }
             // An axe head is 0.17 m tall, so its edge comes that much lower than its middle at most, and a flame's foot is below its middle; a fist counts at any height.

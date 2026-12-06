@@ -151,8 +151,10 @@ public partial class Game {
             Require(HasLabel(findPrompt, "You find a pile of shit. There's a crumpled piece of paper next to it. Pick it up?"), "the pile must ask in the words it was given");
             var answers = findPrompt.FindChildren("*", nameof(Button), true, false).Cast<Button>().Where(button => button.Visible).Select(button => button.Text).ToArray();
             Require(answers.SequenceEqual(["Yes", "No"]), $"the pile must offer Yes and No, not {string.Join(", ", answers)}");
+            await Until(() => HostedMe.GatherTarget == 0, "the server receiving the finished right click on the pile", 5);
             await Click(findPrompt.FindChild("diary_leave", true, false) as Control ?? throw new InvalidOperationException("no No button"));
-            await Until(() => !findPrompt.Visible && world.Me.DiaryFinding == DiaryFind.None, "No closing the question", 5);
+            await Until(() => !findPrompt.Visible && world.Me.DiaryFinding == DiaryFind.None && HostedMe.DiaryFinding == DiaryFind.None,
+                "No closing the question on the window and server", 5);
             Require(Diary.Left(world.Me, DiaryFind.Droppings), "No must leave the page by the pile");
         } finally { Warp(HostedMe, home); }
         await Until(() => world.Player.DistanceTo(home) < .01f, "the player back where they started", 5);

@@ -335,6 +335,7 @@ public static class WorldModels {
         ThingKind.Stick => new[] { new Hit(.5f, 0, .3f) },
         ThingKind.Acorn => new[] { new Hit(.28f, 0, .3f) },
         ThingKind.WolfCorpse => new[] { new Hit(.65f, 0, .5f) },
+        ThingKind.HumanCorpse => [],
         ThingKind.Berries => new[] { new Hit(.65f, 0, 1) },
         ThingKind.Stump => new[] { new Hit(.4f, 0, .4f) },
         ThingKind.Bush => new[] { new Hit(.6f, 0, .6f) },
@@ -406,6 +407,7 @@ public static class WorldModels {
             case ThingKind.Stick: prop = new LooseProp(); Stick(prop.Body, t.Id); break;
             case ThingKind.LeafSpot: prop = new Prop(); LeafSpot(prop.Body, t.Id); break;
             case ThingKind.WolfCorpse: prop = Carcass(); break;
+            case ThingKind.HumanCorpse: prop = new HumanCorpseProp(t); break;
             case ThingKind.Berries: prop = Bush(t.Id); break;
             // The lake is the drinking spot; this thing only provides the hit area.
             case ThingKind.Water: prop = new Prop(); break;

@@ -11,6 +11,7 @@ public static class DeathChecks {
     public static void Run(GameData data) {
         Test(CheckRecoveryBoxesStayPrivate, data);
         Test(CheckDeathLeavesRecoveryBoxAndRespawnsAndSavesKeepState, data);
+        HumanCorpseChecks.Run(data);
     }
 
     private static void CheckRecoveryBoxesStayPrivate(GameData data) {
@@ -50,6 +51,7 @@ public static class DeathChecks {
         Give(world, "iron_ore", 7);
         Give(world, "berries", 3);
         world.Die();
+        Require(world.ThingsOf(ThingKind.HumanCorpse).Count == 0, "A collapse unrelated to combat must leave no combat corpse.");
         var grave = world.Things.LastOrDefault(t => t.Kind == ThingKind.Grave);
         Require(grave != null, "death should leave a recovery box");
         Require(grave.Pos == new Vector2(9, 12), "death should place the box at the death location");

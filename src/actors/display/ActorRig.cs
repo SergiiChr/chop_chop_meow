@@ -753,12 +753,16 @@ public sealed class ActorRig {
     }
 
     /// <summary>Shows the swing's working end in the same place the contact check uses.</summary>
-    internal void ShowWeapon(WeaponSwing move, float time, Basis? tilt = null) {
+    internal void ShowWeapon(WeaponSwing move, float time, Basis? tilt = null, WeaponSwing.Frame? windup = null, float windupWeight = 0) {
         if (weaponModels == null) return;
         ToolShown = move.Item;
         var model = weaponShown = weaponModels[move.Action];
         var frame = move.At(time);
         if (tilt is Basis bend) frame = frame with { Turn = bend * frame.Turn };
+        if (windup is WeaponSwing.Frame prior) frame = frame with {
+            Turn = frame.Turn.Slerp(prior.Turn, windupWeight),
+            Lag = Mathf.Lerp(frame.Lag, prior.Lag, windupWeight)
+        };
         model.Transform = move.Held(frame, Fist(false), out var bail);
         if (move.IsBucket) model.GetChild<Node3D>(1).Transform =
             new Transform3D(bail, VesselShape.BucketHinge - bail * VesselShape.BucketHinge);
@@ -776,10 +780,12 @@ public sealed class ActorRig {
     internal bool TorchShown => torch.Visible;
     internal Node3D? BottleShown => bottle is { Visible: true } ? bottle : null;
 
+    /// <summary>The last body pose drawn, including work, carried items and flinches.</summary>
+    internal Pose ShownPose { get; private set; }
+
     public void Show(Pose pose, string? tool, bool carrying, bool onRock = false, bool lit = false) {
-        torso.RotationDegrees = new Vector3(pose.Lean, pose.Twist, pose.Sway);
-        // The head stays nearer upright than the body under it.
-        head.RotationDegrees = new Vector3(pose.Head - pose.Lean * .4f, -pose.Twist * .5f, -pose.Sway * .6f);
+        ShownPose = pose;
+        ShowTorso(pose);
         shoulderL.RotationDegrees = new Vector3(-pose.RaiseL, 0, pose.OutL);
         shoulderR.RotationDegrees = new Vector3(-pose.RaiseR, 0, -pose.OutR);
         elbowL.RotationDegrees = new Vector3(-pose.ElbowL, 0, 0);
@@ -817,16 +823,64 @@ public sealed class ActorRig {
 
     private (Vector3 Left, Vector3 Right)? lastPumpGrip;
 
+    private void ShowTorso(Pose pose) {
+        torso.RotationDegrees = new Vector3(pose.Lean, pose.Twist, pose.Sway);
+        // The head stays nearer upright than the body under it.
+        head.RotationDegrees = new Vector3(pose.Head - pose.Lean * .4f, -pose.Twist * .5f, -pose.Sway * .6f);
+    }
+
+    /// <summary>The torso recoils only as far as its shoulders can move without pulling the fists off fixed grips.</summary>
+    internal Pose RecoilAtGrips(Pose pose, CombatReactions.Reaction reaction, float yaw, Vector3 right, Vector3? left = null) {
+        if (reaction.Strength <= 0) return pose;
+        var recoiled = reaction.Apply(pose, yaw, freeHands: false);
+        float palmReach = build.UpperArm + MathF.Sqrt(build.Forearm * build.Forearm + Palm * Palm) - .001f;
+        float reachSquared = palmReach * palmReach;
+        var hipsAt = new Vector3(0, pose.HipHeightFor(build.Shin), pose.HipShift);
+        var (restR, restL) = Reach(pose);
+        float limitR = Math.Max(restR, reachSquared), limitL = Math.Max(restL, reachSquared);
+        if (Fits(recoiled)) return recoiled;
+        float near = 0, far = 1;
+        // Keep the head's full flinch even if straight arms leave the torso no room.
+        for (int i = 0; i < 6; i++) {
+            float middle = (near + far) * .5f;
+            if (Fits(At(middle))) near = middle;
+            else far = middle;
+        }
+        return At(near);
+
+        Pose At(float share) => pose with {
+            Lean = Mathf.Lerp(pose.Lean, recoiled.Lean, share),
+            Twist = Mathf.Lerp(pose.Twist, recoiled.Twist, share),
+            Sway = Mathf.Lerp(pose.Sway, recoiled.Sway, share),
+            Head = recoiled.Head
+        };
+        (float Right, float Left) Reach(Pose frame) {
+            var fromTrunk = ArmReach.TrunkBasis(frame).Inverse();
+            return ((fromTrunk * (right - hipsAt)).DistanceSquaredTo(build.Shoulder(false)),
+                left is Vector3 grip ? (fromTrunk * (grip - hipsAt)).DistanceSquaredTo(build.Shoulder(true)) : 0);
+        }
+        bool Fits(Pose frame) {
+            var (r, l) = Reach(frame);
+            return r <= limitR && l <= limitL;
+        }
+    }
+
     /// <summary>Fits both fists to the live pump grip while keeping the operator's weight shift.</summary>
-    internal void HoldPumpHandle(Pose pose, Vector3 leftGrip, Vector3 rightGrip, float weight) {
+    internal void HoldPumpHandle(Vector3 leftGrip, Vector3 rightGrip, float weight, CombatReactions.Reaction reaction = default) {
         var fromWorld = Root.Transform.AffineInverse();
-        ReachPumpGrip(pose, fromWorld * leftGrip, fromWorld * rightGrip, weight);
+        var left = fromWorld * leftGrip;
+        var right = fromWorld * rightGrip;
+        if (reaction.Strength > 0) {
+            ShownPose = RecoilAtGrips(ShownPose, reaction, Root.Rotation.Y, right, left);
+            ShowTorso(ShownPose);
+        }
+        ReachPumpGrip(left, right, weight);
         lastPumpGrip = (Fist(true), Fist(false));
     }
 
     /// <summary>Lowers the hands from where they last held the pump into the next action's arm pose.</summary>
-    internal void ReleasePumpHandle(Pose pose, float weight) {
-        if (lastPumpGrip is { } grip) ReachPumpGrip(pose, grip.Left, grip.Right, weight);
+    internal void ReleasePumpHandle(float weight) {
+        if (lastPumpGrip is { } grip) ReachPumpGrip(grip.Left, grip.Right, weight);
     }
 
     /// <summary>Adds a held instrument and the music's motion over the seated pose, without moving its hips or feet.</summary>
@@ -873,8 +927,8 @@ public sealed class ActorRig {
         }
     }
 
-    private void ReachPumpGrip(Pose pose, Vector3 leftGrip, Vector3 rightGrip, float weight) {
-        var fromBody = ArmReach.TrunkBasis(pose).Inverse();
+    private void ReachPumpGrip(Vector3 leftGrip, Vector3 rightGrip, float weight) {
+        var fromBody = (hips.Transform * torso.Transform * chest.Transform).AffineInverse();
         Reach(true, leftGrip, shoulderL, elbowL);
         Reach(false, rightGrip, shoulderR, elbowR);
         foreach (var (skeleton, joint) in limbs)
@@ -882,7 +936,7 @@ public sealed class ActorRig {
 
         void Reach(bool left, Vector3 at, Node3D shoulder, Node3D elbow) {
             if (at.Z < .05f) return;
-            var local = fromBody * (Fist(left).Lerp(at, weight) - hips.Position);
+            var local = fromBody * Fist(left).Lerp(at, weight);
             var buildShoulder = build.Shoulder(left);
             var elbowToward = new Vector3(left ? .3f : -.3f, -1, -.25f);
             var (raise, outward, bend, roll) =

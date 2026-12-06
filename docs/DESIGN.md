@@ -289,8 +289,10 @@ UI and input:
 | `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player: howling, closing in, leaping, pinning and backing off from firelight |
 | `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: aiming ahead of its prey, adjusting its leap and closing its jaws |
 | `src/actors/enemies/wolf/WolfCounter.cs` | A struck wolf's sideways hop, skid, run, bound behind the attacker and pivot |
+| `src/actors/enemies/wolf/WolfMeals.cs` | Wolves eating the bodies left by combat: finding the nearest, eating it for an hour, turning on a player they see, and going home fed |
 | `src/actors/enemies/wolf/WolfFollow.cs`, `src/actors/enemies/wolf/model/FollowStage.cs` | Follow mode: campfire and torch circles, and a torch follower bracing, running or standing its ground |
-| `src/actors/player/Swings.cs`, `src/actors/player/model/Swing.cs`, `src/actors/player/model/SwingShape.cs` | Players' swings at wolves: when a swing lands, the ground its blade, flame or fist passes over, and the wolves it touches |
+| `src/actors/player/Swings.cs`, `src/actors/player/model/Swing.cs`, `src/actors/player/model/SwingShape.cs` | Players' swings: when a swing lands, the path of its blade, flame or fist, and whom it touches |
+| `src/actors/combat/CombatImpact.cs`, `src/actors/combat/CombatCorpses.cs`, `src/actors/combat/model/HumanCorpse.cs` | Combat damage reports and the pose, identity and lifetime of bodies left behind |
 | `src/actors/player/model/WeaponSwing.cs` | The motions and contact shapes of tool strikes, including the bucket's loose bail |
 | `src/actors/enemies/wolf/model/Wolf.cs` | `Wolf`, a wolf as the world saves it |
 | `src/actors/enemies/wolf/model/Den.cs` | `Den`, a wolf den's mouth, door and clearance |
@@ -323,6 +325,8 @@ Rendering and sound:
 | `src/world/display/WorldView.cs` | The 3D scene, orthographic camera, picking, lighting and world animation |
 | `src/props/display/TreeFall.cs`, `src/props/display/Thrown.cs` | A felled tree going over about its trunk's foot, and a dug out stump or bush or a chip thrown through the air |
 | `src/props/display/LocalClock.cs` | A count the server keeps, run on by the window between updates for a motion that follows it |
+| `src/actors/combat/display/CombatReactions.cs`, `src/actors/combat/display/HumanCorpseProp.cs` | Keyed hit recoil and the fall from the last visible living pose |
+| `src/actors/combat/display/LocalCombatWindup.cs` | The attacker’s provisional pose while the server confirms the swing |
 | `src/world/display/WorldScene.cs` | Ground dressing, particles and the animation review |
 | `src/world/environments/terrain/display/TerrainView.cs` | Mountain and valley terrain through the Terrain3D plugin |
 | `src/world/environments/terrain/display/BedMap.cs` | The baked map of where the drawn water lies, which the terrain draws its beds by |
@@ -400,7 +404,7 @@ Checks and review tools:
 | `src/performance/PerformanceRoute.cs` | The run's sprint from the beach past the camp and the lake to the valley's top corner |
 | `src/performance/ResidentMemory.cs`, `src/performance/model/PerformanceSample.cs` | Reading resident memory without allocating, and one sampled frame |
 | `src/buildings/sleep/cabins/DoorwayReview.cs` | The `--doorway` scenes: two players and wolves at a cabin's door, outside it or inside behind it, moved by a script and run by the game's rules |
-| `src/actors/enemies/wolf/WolfReview.cs` | The `--wolf-scene` scenes: wolves turning on a patrol, turning to a player they smell and howling, feeding on one they brought down, following one with a torch, assembling a pack at a campfire, and fighting one with an axe |
+| `src/actors/enemies/wolf/WolfReview.cs` | The `--wolf-scene` scenes: wolves turning on a patrol, turning to a player they smell and howling, feeding on one they brought down, eating a body, following one with a torch, assembling a pack at a campfire, and fighting one with an axe |
 | `src/intro/WorldIntro.cs` | The intro film behind `--render-intro`: its shots, film camera, lighting, fades and sound cues |
 | `src/intro/IntroSets.cs`, `src/intro/IntroPoses.cs` | The film's office, rented room, alley and train car, and the poses nobody strikes in the game |
 | `src/intro/display/BossFace.cs` | The boss's face, with a mouth that moves as he shouts and teeth that come loose in the close-up |
@@ -535,6 +539,8 @@ The first-person preview switches the same camera to a perspective at eye level.
 `FirstPersonCamera` turns the camera from mouse motion and rotates walking directions to match.
 `WorldView` casts the same picking rays from the eye, and shows the sky, distant terrain and live objects without fog.
 The first-person camera hides the local player's head so its view from the eyes can show the body, hands and tools.
+Both cameras see the same animated body, including the hands, weapons and local wind-up.
+Aim and movement still follow each camera's controls.
 `FirstPersonSky` is created when the preview first opens and draws a sun or moon following the world light's arc.
 Overhead view uses its own ambient sky resource and a solid background.
 Cabins, downed players and underground pipe work keep the overhead view.
@@ -912,6 +918,22 @@ Death moves carried items to a recovery box and respawns the player after a 30-s
 Recovery boxes are never automation storage and disappear once empty.
 A box made for a player in the caves rests on the cave floor there (`World.RecoveryBox`).
 
+A player or worker killed in combat leaves a `HumanCorpse` for one in-game day measured from death, including across
+a save and load. It does not block movement or hold the victim’s inventory. When the living pose is visible, the
+body starts its fall from that pose. On the surface, a linked recovery box is still at the original spot but waits
+for the body to clear it before drawing. Until a pinned player respawns, their living pinned pose is drawn instead
+of a second body.
+
+Wolves eat bodies (`WolfMeals`). When a player dies and leaves a body, the wolves that hunted them stop hunting and
+eat (`WolfMode.Eat`, `Wolf.Meal`) the nearest body within `GameData.SmellRadius`. A patrolling or called wolf that
+smells no player and no cabin with someone inside does the same. Each wolf walks to its body and feeds over it.
+A body's `Thing.Progress` counts the seconds wolves have eaten it, once however many share it. After an hour of
+eating (`GameData.HourSeconds`) the body stays for the rest of its day. Each wolf that was eating it is fed and
+goes back to its den for the night (`WolfMode.Home`), and one still on its way to it looks for the next body.
+An eating wolf notices only a player within `GameData.WolfSightRange` and hunts them. Bodies in the caves are not
+eaten. A death that leaves no body, such as one from hunger or a blast, also stops the wolves that hunted that player
+hunting them: they patrol and look for a body, and go home only once fed.
+
 ### Sight and fog of war
 
 A player's **line of sight** is the circle of `SightRadius` (20 metres) around them, which ends where the grey fog starts.
@@ -955,7 +977,7 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
   The outcrop is solid like a mine's (`WolfPatrols.InOutcrop`), and nothing may be built within `Den.Clearance` of a door, so the wolves always have a way out.
   From `GameData.DuskStarts` (20:24), each den lets out `WolvesPerDen` wolves at its `Den.Door` once no player sees it (`SaveState.DensOut`), one den every `DenGapSeconds` so their wolves never all appear on one frame.
   After each further hour one den, picked at random among those whose door no player sees, lets one more out until the wolves head home (`SaveState.DenHours`).
-- **Strength.** A wolf's health, bite and pace are `GameData.WolfHealth`, `WolfBite` and `WolfTrot`, the same every night: it stands two blows of a steel axe and falls to the third or fourth, and its fourth bite brings a healthy player to half health.
+- **Strength.** A wolf's health, bite and pace are `GameData.WolfHealth`, `WolfBite` and `WolfTrot`, the same every night: it has 160 health, stands two blows of a steel axe and falls to the third or fourth, and its fourth bite brings a healthy player to half health.
 - **Patrol.** A wolf hunting nobody (`Wolf.Target` zero, `WolfMode.Patrol`) walks its `Wolf.Heading` at `PatrolPace` (half) of the trot it stalks at, a walk, and picks a new random heading it can take when the ground ahead is blocked or in campfire light.
 - **Smell and howl.** A patrolling or called wolf within `SmellRadius` of a player out in the open takes them as its target.
   One that finds them beyond `WolfSightRange` first turns to them where it stands (`Wolf.HowlIn`): `WolfPatrols.HowlTurnSeconds` for half a turn from the way it was walking, and the square root of its share of that for a smaller turn, which is how long the view's slow turn takes.
@@ -1088,25 +1110,32 @@ The slam's sound and a chest's or crate's `close_chest` start as far ahead of th
 
 #### Swings
 
-`Swings` (`src/actors/player/Swings.cs`) runs a player's swings at wolves.
+`Swings` (`src/actors/player/Swings.cs`) runs a player's swings.
 `World.Attack` swings the selected carried weapon, or the best axe or a fist with no weapon selected.
 The attack command names the weapon, which the host checks against the backpack.
 `World.UseTorch` lights the torch or swings it once lit.
-Space attacks with the selected tool. The shovel and bug net keep their normal jobs on right-click.
-The swing lands `ActorAnimation.Contact` into its animation (`PlayerState.Swing`, a `Swing` counting down), not when it starts, and a player who went down or indoors meanwhile lands nothing.
-It lands on every wolf whose body touches the ground it passes over then, a `SwingShape` seen from above, and that stands as tall as the swing comes low (`SwingShape.Low`):
+Space attacks where the player looks in first person. Overhead it uses the held movement keys or the last walked direction.
+Right-click attacks toward the pointer with a weapon selected. The shovel and bug net keep their normal jobs on right-click.
+A swing hits during its stroke (`PlayerState.Swing`), not when it starts.
+A player who goes down or indoors before contact lands nothing.
+The overhead chop, torch and punch check for a hit at `ActorAnimation.Contact`.
+A sideways axe sweep follows the bearing of the axe head through the forward stroke, checking only the part of
+its arc the blade has just crossed.
+Each body in the path can take one hit, so a person on the left can react before one on the right.
+A swing's ground reach and height are given by its `SwingShape`:
 
 | Swing | Shape | Passes over | Comes down to | Damage |
 | --- | --- | --- | --- | --- |
-| Overhead chop | `Swings.Chop` | 0.5 to 1.35 m ahead, 10° left to 8° right of the aim | 0.7 m | 2.2 to 3.2 with a steel axe |
-| Sideways sweep | `Swings.Sweep` | 0.5 to 1.3 m out, from 138° left of the aim round the front to 62° right | 1.1 m | 2.2 to 3.2 with a steel axe |
-| Torch | `Swings.Torch` | within 1 m, 52° left to 33° right | 0.65 m | 0.8 to 1.2 |
+| Overhead chop | `Swings.Chop` | 0.5 to 1.35 m ahead, 10° left to 8° right of the aim | 0.7 m | 44 to 64 with a steel axe |
+| Sideways sweep | `Swings.Sweep` | 0.5 to 1.3 m out, from 138° left of the aim round the front to 62° right | 1.1 m | 44 to 64 with a steel axe |
+| Torch | `Swings.Torch` | within 1 m, 52° left to 33° right | 0.65 m | 16 to 24 |
 | Bug net | `Swings.Net` | 0.98 to 1.42 m out, from 55° left of the aim to 55° right, where the hoop's slant from behind the right shoulder to the ground at the left crosses the height a firebug flies at | any height | none: it catches firebugs |
-| Punch | `Swings.Punch` | within 0.7 m, 10° to 35° right | any height | 0.4 to 0.6 |
+| Punch | `Swings.Punch` | within 0.7 m, 10° to 35° right | any height | 8 to 12 |
 
-Those shapes are where the player's model carries the axe head (`ActorRig.AxeHead`), flame and fist through each
-stroke. For the other weapons, `WeaponSwing` moves the grip and turns the tool through a path shared by drawing and
-hit detection.
+Those shapes cover where the player's model carries the axe head (`ActorRig.AxeHead`), flame and fist through each
+stroke. The sideways sweep keeps the same reach and height bounds as its active part travels across the arc.
+When the sweep passes a person, the metal head must also reach them. A person closer than the blade goes is not hit.
+For the other weapons, `WeaponSwing` moves the grip and turns the tool through a path shared by drawing and hit detection.
 In a bent passage both follow the lower grip and forward shaft of the same swing.
 The tool's working end traces a short sweep across the wolf's body between ticks, excluding the handle and the wind-up.
 A wolf reacts at first touch and can be hit only once per swing. The rake and bucket come down from
@@ -1115,6 +1144,23 @@ overhead. The bucket's body trails the held bail, swings past it, then settles. 
 A wolf's body is `Swings.Touches`' line of round sections from the root of its tail to its nose, the way it faces (`WolfBodies.Body`), as tall as `WolfBodies.Top`: `WolfBodies.StandingTop` on the ground, up to `WolfBodies.LeapRise` more through a leap for the throat, and `WolfBodies.RearedTop` reared up with an arm in its jaws, as its model stands.
 So the sweep passes over a wolf on the ground and catches one in the air or reared up.
 Each wolf touched takes its own roll of the damage, the swing's own give or take its spread (`Swings.AxeDamage` times the axe's speed, `AxeSpread`), and is knocked back and left reeling (`World.Strike`).
+
+A damaging swing can hit a worker or another player in its path.
+The server checks the body against the same swing and applies its damage once. It does not hit the attacker.
+The axe, torch and fist pass below someone whose feet stand higher than the swing reaches (`SwingShape.High`).
+A damaging contact sends one `CombatImpact` with the actor, position, direction and actual health taken.
+Swing starts, whooshes and impacts travel reliably and in order.
+The local window can show a brief wind-up on attack input before the server confirms it. The command order
+matches the wind-up with its confirmation or rejection. No hit, whoosh or other window sees the provisional motion.
+A new swing blends out of the last pose already shown instead of rewinding an earlier follow-through.
+Each window draws a short blood spray at the impact. `CombatReactions` bends a struck person's torso and head briefly
+over their current pose, then eases it back. Their movement and action are not interrupted by the visual reaction.
+A miss shows the swing as before, with no impact. Wolf blows and reactions use their own movement but report their
+damage through the same impact path.
+Players use their usual health and recovery rules (`World.HurtByPlayer`). Workers start at 100 health. Damage is saved
+and sent to other windows as `Worker.HealthLost`. At zero health the worker leaves the settlement permanently and
+leaves their bag contents and tool in a recovery box (`World.HurtWorker`).
+Every worker is healed to full at dawn, when wages are paid.
 
 #### Torch
 

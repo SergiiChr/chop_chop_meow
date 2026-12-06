@@ -243,9 +243,11 @@ public sealed class Caves(World world) {
     /// <summary>Metres of rock a saltpeter deposit, which sits in a wall's face, may have round it.</summary>
     private const float InWall = .8f;
 
-    /// <summary>Whether a saved thing of a kind can lie on the cave's floor at a place, or for saltpeter in the wall beside it: what the caves hold, what can be built there, loose pieces a blast left, a recovery box or a wolf's carcass.</summary>
+    /// <summary>Whether a saved thing can lie on the cave floor at that place, or for saltpeter on the wall beside it.</summary>
     internal static bool Lies(ThingKind kind, Vector2 at, float floor) =>
-        (BuildsBelow(kind) || kind is ThingKind.Stone or ThingKind.Saltpeter or ThingKind.LooseStone or ThingKind.LooseSaltpeter or ThingKind.Grave or ThingKind.WolfCorpse or ThingKind.CaveDiary or ThingKind.CaveAshes or ThingKind.LostPickaxe or ThingKind.LostTorch)
+        (BuildsBelow(kind) || kind is ThingKind.Stone or ThingKind.Saltpeter or ThingKind.LooseStone or ThingKind.LooseSaltpeter
+            or ThingKind.Grave or ThingKind.WolfCorpse or ThingKind.HumanCorpse or ThingKind.CaveDiary or ThingKind.CaveAshes
+            or ThingKind.LostPickaxe or ThingKind.LostTorch)
         && at.IsFinite() && float.IsFinite(floor) && Map.Rock(new Vector3(at.X, floor + .3f, at.Y), out _) < (kind == ThingKind.Saltpeter ? InWall : 0);
 
     /// <summary>
