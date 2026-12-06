@@ -19,7 +19,9 @@ public sealed class Beach(World world) {
     internal static float LevelAtTide(float tide) => Mathf.Lerp(LowLevel, HighLevel, tide);
 
     /// <summary>How far the tide has risen, from 0 at the new moon to 1 at the full moon.</summary>
-    internal float Tide => world.Moonlight;
+    internal float Tide => HeldTide ?? world.Moonlight;
+    /// <summary>A tide level that stays put while the moon moves on. Only checks set it, and it is not saved.</summary>
+    internal float? HeldTide { get; set; }
 
     /// <summary>Days until the next tidal extreme, and whether it is high rather than low.</summary>
     public (float Days, bool High) NextTide {

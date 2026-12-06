@@ -12,6 +12,12 @@ using static Checks;
 /// Placing the player with <c>world.Player</c>, or <see cref="Warp"/> on a server's world, and holding a player's input are allowed too.
 /// </summary>
 internal static class SetupSteps {
+    /// <summary>
+    /// Holds the tide at one level while days pass, so trips by sea take as long on each day: in play the tide follows
+    /// the moon and never stands still.
+    /// </summary>
+    public static void HoldTide(World world, float tide) => world.Beach.HeldTide = tide;
+
     /// <summary>Whether a backpack holds what a new guest starts with and nothing else.</summary>
     public static bool HoldsNewcomerKit(InventoryView bag) => bag.Count == 2 && bag["steel_axe"] == 1 && bag["empty_bottle"] == 1;
 
