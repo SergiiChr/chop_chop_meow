@@ -88,12 +88,12 @@ public static class WolfJumpChecks {
             wall.Height = 1.8f;
             world.Player = wall.Edge + Vector2.Right * pastLip;
             var wolf = PlaceWolf(world, new Wolf { Pos = wall.Edge - Vector2.Right * .99f, Target = world.Me.Id });
-            Require(!world.WolfSnap.Commit(wolf, world.Player, Vector2.Zero, throat: false), "the wolf must not commit a snap through the wall");
+            Require(!world.WolfSnap.Commit(wolf, Vector2.Zero, throat: false), "the wolf must not commit a snap through the wall");
             var preyOnTop = world.Player;
             world.Player = wall.Edge - Vector2.Right * .01f;
-            Require(world.WolfSnap.Commit(wolf, world.Player, Vector2.Zero, throat: false), "the wolf must be able to snap on its own side");
+            Require(world.WolfSnap.Commit(wolf, Vector2.Zero, throat: false), "the wolf must be able to snap on its own side");
             world.Player = preyOnTop;
-            world.WolfSnap.Tick(wolf, WolfSnap.Windup + WolfSnap.Flight, Vector2.Zero);
+            world.WolfSnap.Tick(wolf, WolfSnap.Windup + WolfSnap.Flight);
             Require(world.Health == 100 && wolf.Pos.X < wall.Edge.X,
                 "the snap must stop below the ledge when the player crosses the lip during windup");
             RunWolf(world, wolf, wall.Edge, 3, () => wolf.Jump != null);

@@ -133,7 +133,7 @@ public sealed class WolfHunt(World world) {
                     wolf.Threaten > 0 || wolf.Recover > 0 || wolf.Circle != 0 || WolfCounter.Active(wolf)) continue;
                 hunter = wolf; closest = distance;
             }
-            if (hunter != null && world.WolfSnap.Commit(hunter, mark, course, throat: true))
+            if (hunter != null && world.WolfSnap.Commit(hunter, course, throat: true))
                 world.Say("A wolf goes for your throat!");
         }
         float speed = world.Data.WolfTrot, chase = ChaseSpeed;
@@ -210,7 +210,7 @@ public sealed class WolfHunt(World world) {
             wolf.Pos = wolf.Pos.MoveToward(seat, dt * FeastSpeed);
             wolf.Feeding = wolf.Pos.DistanceTo(seat) < .05f;
         } else if (WolfSnap.Active(wolf)) {
-            world.WolfSnap.Tick(wolf, dt, course);
+            world.WolfSnap.Tick(wolf, dt);
         } else if (wolf.Recover > 0) {
             wolf.Recover = Math.Max(0, wolf.Recover - dt);
         } else if (wolf.Flee > 0) {

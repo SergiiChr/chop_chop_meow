@@ -159,7 +159,7 @@ public static class WolfChecks {
         maul.Notify += said.Add;
         maul.Tick(.1f);
         Require(leaper.Leap > 0 && !maul.Mauled, "a nearby wolf should leap at a player on half health");
-        WolfSteps.SnapTick(maul, .64f);
+        WolfSteps.SnapTick(maul, .74f);
         Require(maul.Mauled, "the leap should pin the player");
         Require(said.Contains("You are pinned and can't move."), $"a pinned player should be told they cannot move: told {string.Join(" | ", said)}");
         Require(heard.Count(name => name == "takedown_scream") == 1, $"a player pinned by a leap should scream once: heard {string.Join(", ", heard)}");

@@ -255,7 +255,7 @@ public partial class WorldView {
     /// <summary>Wolf close-ups for <c>--animation-clip</c>; the leap, hit, feed, snap and brace play against a player the way SyncWolves sets them up.</summary>
     /// <summary>How fast, in metres a second, a wolf in the review gallops, and how many seconds the turn clip takes to go out and back.</summary>
     private const float ReviewGallop = 6.3f, ReviewTurnLoop = 4;
-    private static readonly string[] WolfClips = { "wolf idle", "wolf howl", "wolf walk", "wolf trot", "wolf gallop", "wolf speeds", "wolf turn", "wolf leap", "wolf hit", "wolf feed", "wolf fall", "wolf snap", "wolf brace" };
+    private static readonly string[] WolfClips = { "wolf idle", "wolf howl", "wolf walk", "wolf trot", "wolf gallop", "wolf strike", "wolf speeds", "wolf turn", "wolf leap", "wolf hit", "wolf feed", "wolf fall", "wolf snap", "wolf brace" };
     private static readonly int ReviewWolfClip = Array.IndexOf(WolfClips, ReviewRequestedClip);
     private static readonly string? WaterReview = ReviewRequestedClip switch {
         "worker bucket roof" => Bucket.Item,
@@ -469,7 +469,7 @@ public partial class WorldView {
         }
         var wolf = reviewWolf!;
         // Moving wolves head along the track; the rest face back toward the player at the middle.
-        bool moving = clip is "wolf walk" or "wolf trot" or "wolf gallop" or "wolf speeds";
+        bool moving = clip is "wolf walk" or "wolf trot" or "wolf gallop" or "wolf strike" or "wolf speeds";
         wolf.Root.Rotation = new Vector3(0, ActorAnimation.Yaw(moving ? track : -track, 0) + Mathf.DegToRad(ReviewTurn), 0);
         var place = Vector3.Zero;
         var person = ActorAction.Idle;
@@ -526,14 +526,13 @@ public partial class WorldView {
                     break;
                 }
             case "wolf snap": {
-                    // A snap at a player standing still: the wolf runs in, leaps, closes its jaws and steps back.
+                    // A snap at a player standing still: the wolf gathers, leaps, closes its jaws and steps back.
                     float snap = Elapsed % 2.4f - .6f, landed = snap - WolfSnap.Windup - WolfSnap.Flight;
                     float near = WolfSnap.Trigger - .02f, close = WolfSnap.JawsAhead + .12f, gap;
                     if (snap < 0) { wolf.Stand(Elapsed, dt, true); gap = near; } else if (landed < 0) {
                         float drive = Math.Max(0, snap - WolfSnap.Windup) / WolfSnap.Flight;
-                        gap = Mathf.Lerp(near, close, snap / (WolfSnap.Windup + WolfSnap.Flight));
-                        if (snap < WolfSnap.Windup) wolf.Move(reviewLunge - gap, dt, true, false);
-                        else wolf.Snap(1, drive, 0, dt);
+                        gap = Mathf.Lerp(near, close, drive);
+                        wolf.Snap(Math.Min(1, snap / WolfSnap.Windup), drive, 0, dt);
                     } else {
                         gap = Math.Min(near, reviewLunge + WolfBodies.BackOffSpeed * dt);
                         if (gap < near) wolf.Move(reviewLunge - gap, dt, false, true); else wolf.Stand(Elapsed, dt, true);
@@ -559,10 +558,12 @@ public partial class WorldView {
                     break;
                 }
             default: {
-                    float speed = clip switch { "wolf walk" => 1.5f, "wolf trot" => 3, "wolf gallop" => ReviewGallop, _ => ReviewSpeeds(Elapsed % 11) };
+                    float speed = clip switch { "wolf walk" => 1.5f, "wolf trot" => 3, "wolf gallop" or "wolf strike" => ReviewGallop, _ => ReviewSpeeds(Elapsed % 11) };
+                    // The last stride before a bite: every two seconds the galloping wolf runs low with its jaws open for as long as a snap's.
+                    bool striking = clip == "wolf strike" && Elapsed % 2 >= 2 - WolfSnap.Windup;
                     // The wolf crosses 40 tiles of track, then starts over.
                     reviewGround = Mathf.PosMod(reviewGround + speed * dt + 20, 40) - 20;
-                    if (speed < .05f) wolf.Stand(Elapsed, dt, false); else wolf.Move(speed * dt, dt, speed > 4.5f, false);
+                    if (speed < .05f) wolf.Stand(Elapsed, dt, false); else wolf.Move(speed * dt, dt, speed > 4.5f, false, striking);
                     place = To3(track * reviewGround);
                     break;
                 }

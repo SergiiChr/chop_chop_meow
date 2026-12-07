@@ -35,7 +35,9 @@ Use these notes for wolf motion and scenes at a cabin's door.
 
 ## Recording
 
-- Close-ups include `wolf idle`, `wolf howl`, `wolf walk`, `wolf trot`, `wolf gallop`, `wolf speeds` and `wolf turn`.
+- Close-ups include `wolf idle`, `wolf howl`, `wolf walk`, `wolf trot`, `wolf gallop`, `wolf strike`, `wolf speeds` and
+  `wolf turn`.
+  `wolf strike` gallops and every two seconds runs the low, open-jawed last stride before a bite.
   `wolf speeds` goes from standing to a gallop and back.
   `wolf turn` reverses a gallop every two seconds and shows the head leading the turn and the braking step.
   The other clips are `wolf leap`, `wolf hit`, `wolf feed`, `wolf fall`, `wolf snap` (the bite) and `wolf brace`.

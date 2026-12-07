@@ -1646,11 +1646,14 @@ A wolf winces, hops sideways and skids if it survives a weapon blow on its first
 second hop behind you, lands on its forepaws and slides its hindquarters round to face you. Only then can it bite again.
 In tight ground it recoils and growls. A struck wolf runs whenever it moves in the open, and later hits still make it reel.
 
-A wolf at biting distance aims ahead of you and leaps out of its stride.
+A wolf at biting distance snarls and picks where it will bite: where you will be if you keep going the way and at the pace you are.
+For its last stride of 0.4 seconds it runs low with its head down, ears flat and jaws wide open, then it leaps there.
+Once it has snarled it does not follow you any more.
 Wolves leave room for packmates to land and run aside if they are too close to leap and blocked from backing up.
 Its jaws close as it lands. If the bite connects, the wolf keeps running.
-It can follow a jog through a turn or catch a straight sprint. Running toward the wolf brings you into its jaws sooner.
-Hold Shift and cut sharply across its path as it runs in or leaps to get clear.
+Standing still, a straight jog and a straight sprint are all bitten. Running toward the wolf brings you into its jaws sooner.
+To get clear, change what you do after the snarl: turn, stop, or set off from standing.
+A turn at a sprint gets clear when made up to about half a second after the snarl, and stopping needs to come a little earlier.
 A blow that lands before the jaws close interrupts the bite.
 A wolf that misses lands hard and stands for about half a second, giving you time to counter.
 A wolf you have hit then runs in an arc away from you and back in for another bite.
@@ -2005,6 +2008,8 @@ Sound credits:
 - Little Robot Sound Factory ([www.littlerobotsoundfactory.com](https://www.littlerobotsoundfactory.com))
 - jimmybombimmy for [Pushing Leaves](https://freesound.org/people/jimmybombimmy/sounds/368022/)
 - locontrario23 for [Very angry dog](https://freesound.org/people/locontrario23/sounds/395921/)
+- xpoki for [six_as_growl_female.wav](https://freesound.org/people/xpoki/sounds/432751/)
+  ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), the wolf's snarl before a bite
 - kokoreli777, thellywellyn and freesound_community on [Pixabay](https://pixabay.com/sound-effects/), for the grass
   and gravel footsteps, the digging, the stomach growl and the intro film's train and office recordings
   ([assets/README.md](assets/README.md#intro-film))

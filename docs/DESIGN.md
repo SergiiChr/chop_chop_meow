@@ -299,7 +299,7 @@ UI and input:
 | `src/actors/enemies/wolf/WolfPatrols.cs` | Wolf dens, the wolves they let out, patrols, smell, howls and the way home, and the dens a blast has brought down |
 | `src/actors/enemies/wolf/display/DenView.cs` | Each wolf den's rock and dark mouth, and for a fallen den the hollow in the slope and the rock fall in its crawl |
 | `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player: howling, closing in, leaping, pinning and backing off from firelight |
-| `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: aiming ahead of its prey, adjusting its leap and closing its jaws |
+| `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: picking its landing ahead of its prey, leaping there and closing its jaws |
 | `src/actors/enemies/wolf/WolfCounter.cs` | A struck wolf's sideways hop, skid, run, bound behind the attacker and pivot |
 | `src/actors/enemies/wolf/WolfMeals.cs` | Wolves eating the bodies left by combat: finding the nearest, eating it for an hour, turning on a player they see, and going home fed |
 | `src/actors/enemies/wolf/WolfFollow.cs`, `src/actors/enemies/wolf/model/FollowStage.cs` | Follow mode: campfire and torch circles, and a torch follower bracing, running or standing its ground |
@@ -766,7 +766,9 @@ The path is the simulation's, unchanged: the brake is only drawn.
   The wolf rises under gravity and its jaws can catch the player at landing.
   On a hit the wolf keeps its jaws on the player's throat as they fall and while they lie on the ground (`FallBackView.Throat`);
 - a wolf that recoils from a swing (`Wolf.Stagger` rising) hops back `World.KnockBackDistance`, moving only while in the air, at an even pace and rising and falling under gravity (`WolfModel.HopSeconds`), and ducks low once it has landed before rising wary; where the blow reaches a machine a moment before the swing it shows comes down (`ActorAnimation.Contact`), the wolf stands until it does (`WolfModel.Struck`);
-- a snapping wolf (`Wolf.Snap`) sinks onto its haunches, springs out with its jaws open and shuts them as it lands.
+- a snapping wolf (`Wolf.Snap`) takes its last stride as a gallop run low, head down, ears flat and jaws wide open
+  (`WolfModel.Gallop`), or sinks onto its haunches when it bites from where it stands; it springs out with its jaws
+  open and shuts them as it lands.
   The forelegs absorb the landing as the wolf holds its place (`WolfModel.Snap`);
 - a following wolf its player has walked up to (`FollowStage.Braced`) stands braced, low over forepaws set wide, ears flat and lips drawn back (`WolfModel.Brace`);
 - a following wolf walking round its player turns its head to them for `GlanceSeconds` in every `GlanceEvery`, each wolf at its own moments by its id (`WolfModel.Glance`, up to `WolfModel.MaxGlance` from its body);
@@ -1003,12 +1005,16 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
   Within sight it closes in only to `WolfBodies.StandOff`, within biting reach, and backs off to it at a walk (`WolfBodies.BackOffSpeed`) from a player another wolf tugs toward it (`DoorTug.TuggedTo`).
   Wolves at a player keep their bodies apart (`WolfBodies.Body`, `WolfBodies.WolfHalfWidth`): one in another's way steps aside at `WolfBodies.SideStepSpeed`, unless it holds the player.
   A hunting wolf's body faces the way it runs, or its player while it stands, creeps or backs off (`Wolf.Heading`, `WolfHunt.Face`).
-- **Bite.** Within `WolfSnap.Trigger` the wolf keeps running and aims ahead along the player's current course (`Wolf.Heading`).
-  The last stride and bite normally take `WolfSnap.Windup` and `WolfSnap.Flight` seconds.
-  An oncoming runner closes part of the distance, so the wolf can meet them sooner.
-  It can shift its landing spot (`Wolf.SnapTo`) forward at a gallop, back toward an oncoming runner just as fast, and
-  across, or back from a player running off to the side, at the player's jogging pace.
-  It follows a jogging turn or a straight sprint. A sharp turn across the leap at a sprint can clear its jaws.
+- **Bite.** Within `WolfSnap.Trigger` the wolf snarls and picks its landing (`WolfSnap.Commit`, `Wolf.SnapTo`): where its
+  player will be after the last stride and the leap (`WolfSnap.Windup`, `WolfSnap.Flight`) if they keep their course
+  and pace. It reckons from the newest position their window reported (`World.PlaceBiteTarget`), not from the server's
+  glide behind it, and faces the landing (`Wolf.Heading`).
+  From then on it does not follow them: standing still and a straight run are bitten, and a turn, a stop or setting
+  off gets clear.
+  A runner who would be inside the leap by then is bitten sooner, as they come within the jaws.
+  A window's reports can be a little ahead of or behind the server's clock, so as it lands the wolf comes down up to
+  `WolfSnap.ReportGive` seconds of the player's run further or shorter along the way they ran (`Wolf.SnapGive`),
+  never to the side of it.
   Solid ground and buildings can stop the leap. At landing it hits only if its jaws reach the player's body and the way
   between them is clear (`WolfSnap.JawsAhead`, `WolfSnap.Reach`). Wolves approach the body
   on the doorway path (`DoorwayPath`), and their jaws can reach onto the exposed step.

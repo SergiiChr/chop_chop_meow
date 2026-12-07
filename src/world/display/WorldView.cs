@@ -2581,8 +2581,10 @@ public partial class WorldView : Node3D {
             } else if (stepsRound) model.Move(Math.Abs(turned) * WolfModel.TurnStep, dt, false, wary);
             else if (wolf.Howl > 0) model.Howl(1 - wolf.Howl / wolf.HowlLength, dt);
             else if (braking) model.Brake(moved.Length(), dt);
-            else if (running) model.Move(backing ? -walked : walked, dt, (wolf.Jump?.RunUp == WolfRunUp.Running || wolf.Aggressive || wolf.Galloping
-                || wolf.Follow == FollowStage.Routed) && !backing, wary);
+            // A wolf that picked its bite from where it stood gathers on its hind legs; one on the run takes a last stride.
+            else if (striding && !running) model.Snap(1 - (left - flight) / WolfSnap.Windup, 0, 0, dt);
+            else if (running) model.Move(backing ? -walked : walked, dt, striding || (wolf.Jump?.RunUp == WolfRunUp.Running || wolf.Aggressive || wolf.Galloping
+                || wolf.Follow == FollowStage.Routed) && !backing, wary, striding);
             else if (wolf.Follow == FollowStage.Braced) model.Brace(Elapsed + wolf.Id % 7, dt);
             else model.Stand(Elapsed + wolf.Id % 7, dt, wary);
             var stands = wolf.Pos + model.KnockBack + model.Drift;
