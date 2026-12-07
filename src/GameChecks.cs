@@ -874,6 +874,7 @@ public partial class Game {
             await TestClean(CheckFilterRowKeepsTheOrderAdded);
             await RunGoalUIChecks(freshGame: false);
             await RunCraftingUIChecks();
+            await RunWorkSpotUIChecks();
             await RunBrickworkUIChecks();
             await RunGlassJarUIChecks();
             var furnace = await Test(CheckSteelFurnaceSlotsLoadHeldStacksThenPump);

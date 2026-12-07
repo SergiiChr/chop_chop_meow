@@ -10,21 +10,31 @@ internal sealed class InteractionApproach(World world, UiKit kit) {
     private const int TilesPerFrame = 256;
     private readonly WalkSearch search = new(world);
     private readonly List<Vector2> route = new();
-    private readonly record struct Use(int Id, Vector2 Stand, Action<Thing> Act, string Blocked);
+    /// <param name="Blocked">What the player is told when no path leads to the spot, or null to say nothing.</param>
+    /// <param name="AnySelection">Whether the walk goes on whatever the player selects; otherwise selecting something else ends it.</param>
+    /// <param name="Slow">Whether the player walks at a worker's pace rather than their own.</param>
+    private readonly record struct Use(int Id, Vector2 Stand, Action<Thing> Act, string? Blocked, bool AnySelection, bool Slow);
     private Use? pending;
     private int next, warp;
     private bool searching, retried;
 
     internal bool Active => pending != null;
+    /// <summary>Whether the walk under way goes at a worker's pace.</summary>
+    internal bool Slow => pending?.Slow == true;
+    /// <summary>The last spot no path led to, so a walk started again every frame does not search for it again.</summary>
+    internal Vector2? Unreached { get; private set; }
 
-    internal void Start(Thing thing, Vector2 stand, bool ready, Action<Thing> act, string blocked) {
+    /// <summary>Lets a walk to the last unreached spot search for a path again.</summary>
+    internal void ForgetUnreached() => Unreached = null;
+
+    internal void Start(Thing thing, Vector2 stand, bool ready, Action<Thing> act, string? blocked, bool anySelection = false, bool slow = false) {
         if (world.Occupied || world.Sheltered != 0) return;
         if (ready || world.Player.DistanceSquaredTo(stand) <= Arrival * Arrival) {
             Cancel();
             act(thing);
             return;
         }
-        var use = new Use(thing.Id, stand, act, blocked);
+        var use = new Use(thing.Id, stand, act, blocked, anySelection, slow);
         if (pending == use) return;
         Cancel();
         pending = use;
@@ -39,7 +49,7 @@ internal sealed class InteractionApproach(World world, UiKit kit) {
 
     internal Vector2 Direction(Vector2 input, int selected) {
         if (pending is not Use use) return input;
-        if (input != Vector2.Zero || world.Occupied || world.Sheltered != 0 || selected != use.Id
+        if (input != Vector2.Zero || world.Occupied || world.Sheltered != 0 || selected != use.Id && !use.AnySelection
             || warp != world.Me.Warp || world.Find(use.Id) is not Thing thing) {
             Cancel();
             return input;
@@ -70,7 +80,10 @@ internal sealed class InteractionApproach(World world, UiKit kit) {
     }
 
     private void NoPath() {
-        if (pending is Use use) kit.Notify(use.Blocked);
+        if (pending is Use use) {
+            Unreached = use.Stand;
+            if (use.Blocked != null) kit.Notify(use.Blocked);
+        }
         Cancel();
     }
 }

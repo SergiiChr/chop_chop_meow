@@ -52,6 +52,7 @@ public sealed class PlayerControl {
     public Vector2? DiggingAt { get; private set; }
     private readonly CabinApproach cabinApproach;
     private readonly InteractionApproach interactionApproach;
+    private readonly WorkSpotPull workSpotPull;
     private Momentum momentum;
     private (int Boat, int Thrust, int Helm) rowing;
     /// <summary>The way the player last walked, which is the way Space swings.</summary>
@@ -77,6 +78,7 @@ public sealed class PlayerControl {
         this.kit = kit; this.view = view; this.panel = panel; this.hotbar = hotbar; this.cursor = cursor; this.moves = moves; world = kit.World;
         cabinApproach = new CabinApproach(world);
         interactionApproach = new InteractionApproach(world, kit);
+        workSpotPull = new WorkSpotPull(world, panel, interactionApproach);
         world.Replaced += () => { Stop(); heldPlacement = null; placingHeld = false; selectedLayer = Layer.Surface; digDismissed = false; Mode = new ClickMode.Normal(); };
     }
 
@@ -104,6 +106,19 @@ public sealed class PlayerControl {
         bool ready = !water && (GlassBlowing.IsRecipe(station) ? GlassBlowing.AtPump(world, station) : world.AtStation(station));
         interactionApproach.Start(station, station.ToWorld(World.BellowsStand), ready, world.Pump,
             water ? "No clear path to the pump handle on the bank." : "No clear path to the furnace bellows.");
+    }
+
+    /// <summary>Walks to the spot for working a recipe at a station, even from within reach; a recipe that needs nobody there leaves the player where they are.</summary>
+    internal void WalkToWork(Thing station, string recipe) {
+        if (kit.Paused || world.Occupied || world.Sheltered != 0 || world.WorkSpot(station, recipe) is not Vector2 spot) return;
+        cabinApproach.Cancel();
+        interactionApproach.Start(station, spot, false, _ => { }, $"No clear path to the {world.Lower(world.Data.Name(station.Kind))}.");
+    }
+
+    /// <summary>Once the player's glass batch starts from anywhere near the glass blower's spot, walks them onto it, so the pipe reaches the fire.</summary>
+    private void StepOntoBlowStand() {
+        if (cabinApproach.Active || interactionApproach.Active || GlassBlowing.BlownBy(world, world.Me.Id) is not Thing forge) return;
+        interactionApproach.Start(forge, forge.ToWorld(GlassBlowing.BlowStand), false, _ => { }, "No clear path to the front of the furnace.", anySelection: true);
     }
 
     /// <summary>Metres from a charge at which the player stops to light its fuse after walking up to it.</summary>
@@ -175,6 +190,8 @@ public sealed class PlayerControl {
             return;
         }
         bool right = Input.IsMouseButtonPressed(MouseButton.Right);
+        StepOntoBlowStand();
+        workSpotPull.Tick(right || cabinApproach.Active || Mode is not ClickMode.Normal || !cursor.Empty || world.Door != Doorway.None || HeldDirection() != Vector2.Zero, dt);
         var direction = cabinApproach.Active ? cabinApproach.Direction()
             : interactionApproach.Direction(world.Door == Doorway.None ? HeldDirection() : Vector2.Zero, panel.Selection.Thing);
         direction = Gather(direction, right, dt);
@@ -380,7 +397,7 @@ public sealed class PlayerControl {
         if (followingTunnelFace) move = move.LimitLength(world.Player.DistanceTo(world.Tunnel.DigStand));
         if (world.Me.SurfaceCrossing.Crossing != null) world.MovePlayer(direction * (dt * world.PlayerSpeed), dt);
         else if (cabinApproach.Active) cabinApproach.Move(move.Length(), dt);
-        else if (interactionApproach.Active) interactionApproach.Move(move.Length(), dt);
+        else if (interactionApproach.Active) interactionApproach.Move(move.Length() * (interactionApproach.Slow ? World.WorkerSpeed / world.Data.WalkSpeed : 1), dt);
         else world.MovePlayer(move, dt);
         // Other players underground see the same facing: the view in first person and the walk overhead.
         if (step != Vector2.Zero) world.Caves.Face(view.FirstPerson ? view.FirstPersonForward : walked);

@@ -376,9 +376,19 @@ A station's tool slots sit in the Tools window left of its page, "Available tool
 | Input on a card | At a station | In the crafting menu |
 | --- | --- | --- |
 | Click | Mark it for workers to keep making once the batches you queued are done (a thick outline with a hard hat); click again to unmark | Queue one |
-| Double-click | Queue one and load one batch of its inputs and a fuel from the backpack; the hard hat goes on the recipe | Queue one |
+| Double-click | Queue one and load one batch of its inputs and a fuel from the backpack; the hard hat goes on the recipe. At a station someone has to work, also walk to its work spot | Queue one |
 | Shift-click, Ctrl-click | Queue 5 or 10 and load their inputs and a fuel each from the backpack; the hard hat goes on the recipe | Queue 5 or 10 |
 | Right-click, with Shift or Ctrl | Take 1, 5 or 10 waiting batches off | Take 1, 5 or 10 off and get their materials back |
+
+The work spot of glass jars is the glass blower's place in front of the reinforced furnace.
+At an anvil, a bench, or a cooking table making a recipe that needs work, it is half a metre inside the working reach, on the side you come from, or the nearest open ground round the station.
+The player walks there even when already within reach. Stations that work by themselves leave the player where they are.
+
+While such a station's page is open, a batch is made or waiting there, and you are close enough to use its slots, you walk
+to its work spot at a worker's pace after half a second without input.
+A movement key, the right mouse button, an item on the cursor or a build or remove mode stops the walk, and it goes on
+half a second after you let go.
+At the glass furnace you stay at the bellows once Space or Pump has walked you there.
 
 A right-click on a queue slot in the crafting menu takes batches off the same way.
 A batch leaves the waiting count when it starts.
@@ -862,6 +872,8 @@ Each attempt uses 5 Sand and 1 coal from the fuel slot.
 
 Work in pairs.
 The glass blower stands in front, faces the furnace and aims the pipe at the glowing center of the chamber.
+A player counts as the glass blower while standing still within 1 m of that spot, and steps onto it once the batch starts.
+Double-click the Glass jar card to walk there.
 The other person presses Space or clicks Pump to walk to the bellows and work them.
 Either job can be done by a player or a hired worker.
 Leave clear ground at both ends.

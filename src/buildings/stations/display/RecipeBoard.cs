@@ -158,6 +158,7 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
             doubled = true;
             if (station == null) return;
             Queue(1);
+            panel.Player.WalkToWork(station, id);
             if (unmarked) kit.Run(() => world.SetRecipe(station, id));
         };
         // The server answers a refusal, or a batch short of items or fuel, with its reason; the slots shake at once.

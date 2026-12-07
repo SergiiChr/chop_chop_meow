@@ -1665,11 +1665,16 @@ A manual bellows stroke adds 145 °C for either recipe.
 Space or Pump on a selected furnace routes the player to its bellows when out of reach, then presses once.
 `InteractionApproach` walks to the working spot and calls the requested action once, here and at a water pump.
 Movement input or a change of selection cancels the walk.
+A double-clicked recipe card at a station someone has to work walks the player the same way to `World.WorkSpot`.
+`WorkSpotPull` starts the same walk at a worker's pace (`World.WorkerSpeed`) for a player idle for half a second who `World.Reaches` a station whose page is open, while `World.PlayersWork` holds there.
+Input stops it at once and it goes on after another half second idle, except at a glass furnace's bellows. A spot no path leads to is tried again only once the page closes or the player leaves its range.
 
 `GlassBlowing` runs a glass batch in the same station slots.
 The Glass blowing pipe slot accepts exactly one steel pipe, which stays stackable outside the slot.
 One player or worker works from each end of the furnace.
 The glass blower faces the furnace and aims the pipe at the glowing center of the chamber.
+A still player within 1 m of `GlassBlowing.BlowStand` counts as the blower, while the bellows take one within half a metre of theirs.
+Once the batch starts, the blower's window walks them onto the spot, with any selection, so the pipe reaches the fire.
 At the rear a player pumps manually or a worker keeps the heat near 1,450 °C.
 No progress is made with either operator missing or outside the working range.
 A cooldown below 1,300 °C does not spend another coal.
