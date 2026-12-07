@@ -341,7 +341,7 @@ public static class WorldModels {
         ThingKind.Berries => new[] { new Hit(.65f, 0, 1) },
         ThingKind.Stump => new[] { new Hit(.4f, 0, .4f) },
         ThingKind.Bush => new[] { new Hit(.6f, 0, .6f) },
-        ThingKind.Nettle => [new Hit(.35f, 0, 1.05f)],
+        ThingKind.Nettle => [new Hit(.5f, 0, 1.1f)],
         ThingKind.Firebug => [new Hit(.5f, FirebugShape.Height - .5f, FirebugShape.Height + .5f)],
         ThingKind.FloatingPage or ThingKind.FallenPage => [new Hit(.3f, 0, .2f)],
         ThingKind.CrumpledPage or ThingKind.CaveDiary or ThingKind.LostTorch => [new Hit(.42f, 0, .3f)],

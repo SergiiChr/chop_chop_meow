@@ -268,7 +268,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 - `src/world/environments/terrain/plants/nettles/display/NettleShape.cs` — the nettle, whose leaves are cut out of the
   texture of Poly Haven's photoscanned Nettle Plant at its lightest level of detail, drawn 1.6 times lighter and a little
-  more yellow.
+  greener.
   A plant in the world is built in code: a clump of eight thin stems 0.85 to 1.05 units tall, about waist height, each
   with six pairs of the scan's leaves that turn a quarter round from pair to pair and get smaller towards the top, and
   pale yellow strings of flowers hanging under its three middle pairs.
@@ -566,7 +566,7 @@ The meshes in `models/food/` are baked from four models of [Kenney's Food Kit](h
 The meshes and the texture in `models/nettle/` are baked from two CC0 1.0 models as [Patch's asset library](https://patch.gg) serves them:
 [Nettle Plant](https://polyhaven.com/a/nettle_plant) by Rob Tuytel and Rico Cilliers (Poly Haven), at its lightest level of detail, and
 [Rope bundle A](https://kaylousberg.itch.io/rpg-tools-bits) by Kay Lousberg (KayKit RPG Tools Bits).
-`tools/nettle_models.py` downloads the pinned files and checks their SHA-256; `tools/bake_cards.gd` bakes each nettle sprig with its place on the shared texture, saved at 512 px, and `tools/bake_models.gd` bakes the rope bundle's palette colours into its corners.
+`tools/nettle_models.py` downloads the pinned files and checks their SHA-256; `tools/bake_cards.gd` bakes the two nettle sprigs the item is drawn with, each with its place on the shared texture, saved at 512 px, and `tools/bake_models.gd` bakes the rope bundle's palette colours into its corners.
 A firebug's glow colours follow the fireflies effect of [pixelfx](https://patch.gg/patch/pixel-effects), Patch's pixel
 effects library (MIT), which adapts Sprite Fusion's open-source fireflies by Hugo Duprez (MIT).
 The dug hole comes from Kenney's Pirate Kit under CC0 1.0. [Kenney's Pirate Kit](https://kenney.nl/assets/pirate-kit)

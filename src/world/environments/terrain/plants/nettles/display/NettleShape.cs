@@ -13,8 +13,8 @@ internal static class NettleShape {
     /// <summary>How many times its scanned size a sprig of the item stands: the tallest, 21 cm as scanned, comes to 71 cm.</summary>
     public const float Scale = 3.4f;
     private const int Stems = 8, Looks = 3, Nodes = 6, Size = 512;
-    // How much lighter and how much more yellow the scan's leaves are drawn, and the flower strings' colour.
-    private const float Lighter = 1.6f, Yellower = .03f;
+    // How much lighter and how much greener the scan's leaves are drawn, and the flower strings' colour.
+    private const float Lighter = 1.6f, Greener = .03f;
     private static readonly Color Flowers = new(.86f, .84f, .42f);
     // Two squares of 4 pixels a side, painted in an empty corner of the texture, that the stems and flower strings take their flat colours from at their middles.
     private static readonly Vector2I StemSpot = new(0, 0), FlowerSpot = new(4, 0);
@@ -33,7 +33,7 @@ internal static class NettleShape {
     };
     private static readonly ArrayMesh?[] plants = new ArrayMesh?[Looks];
 
-    /// <summary>One scanned sprig at its scanned size, standing on its origin: tall, medium or small, a or b.</summary>
+    /// <summary>One scanned sprig at its scanned size, standing on its origin: `tall_a` for the item's icon or `small_b` for its heaps.</summary>
     public static ArrayMesh Sprig(string name) => GD.Load<ArrayMesh>($"{Folder}nettle_plant_{name}.res");
 
     /// <summary>The scan's texture with its leaves lightened, and the stem and flower colours painted in its empty corner.</summary>
@@ -45,7 +45,7 @@ internal static class NettleShape {
         byte[] data = image.GetData();
         for (int i = 0; i < data.Length; i += 4) {
             var c = Color.Color8(data[i], data[i + 1], data[i + 2]);
-            var lit = Color.FromHsv((c.H + Yellower) % 1, c.S, Math.Min(1, c.V * Lighter));
+            var lit = Color.FromHsv((c.H + Greener) % 1, c.S, Math.Min(1, c.V * Lighter));
             (data[i], data[i + 1], data[i + 2]) = ((byte)lit.R8, (byte)lit.G8, (byte)lit.B8);
         }
         image.SetData(image.GetWidth(), image.GetHeight(), false, Image.Format.Rgba8, data);
