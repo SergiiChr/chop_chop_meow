@@ -25,12 +25,9 @@ public partial class Game {
             Require(Mathf.Abs(product.GetGlobalRect().GetCenter().Y - bounds.GetCenter().Y) <= 1,
                 $"The card for {id} must center its product icon vertically.");
             var name = card.FindChild("recipe_name", true, false) as Label;
-            var detail = card.FindChild("inputs", true, false) is Control { Visible: true } inputs
-                ? inputs : card.FindChild("lacks", true, false) as Control;
-            Require(name is { Visible: true } && detail is { Visible: true }, $"The card for {id} must show its name and ingredients or tool message.");
-            var textBounds = name.GetGlobalRect().Merge(detail.GetGlobalRect());
-            Require(Mathf.Abs(textBounds.GetCenter().Y - bounds.GetCenter().Y) <= 1,
-                $"The card for {id} must center its name and ingredients or tool message vertically.");
+            Require(name is { Visible: true }, $"The card for {id} must show its name.");
+            Require(Mathf.Abs(name.GetGlobalRect().GetCenter().Y - bounds.GetCenter().Y) <= 1, $"The card for {id} must center its name vertically.");
+            Require(card.FindChild("inputs", true, false) == null && card.FindChild("lacks", true, false) == null, $"The card for {id} must leave what it takes and the tool it lacks to its popup.");
         }
     }
 }

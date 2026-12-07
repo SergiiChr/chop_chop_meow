@@ -34,7 +34,7 @@ public static class WadingSteps {
         var bench = WorkerSteps.Bench(world, LowTideEdge(8), "planks", "stone_chisel");
         bench.Inventory.Add("wood", 4);
         var worker = AddWorker(world, from);
-        world.SetDuty(worker, bench, JobKind.Craft, true);
+        world.SetDuty(worker, bench, JobKind.Produce, true);
         SafeTick(world, seconds);
         Require(worker.Pos.DistanceTo(bench.Pos) > 2, "the worker should still be on the way to the bench");
         return worker.Pos.DistanceTo(from);

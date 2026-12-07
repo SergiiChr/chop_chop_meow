@@ -73,6 +73,7 @@ public static class InventoryChecks {
         world.Player = new Vector2(20, 20);
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, world.Player + new Vector2(14, 0)));
         var furnace = world.Add(ThingKind.Furnace, world.Player + new Vector2(0, 14));
+        world.SetRecipe(furnace, "iron_bar");
         var far = TakeEverything(world, world.Add(ThingKind.Chest, world.Player + new Vector2(-17, 0)));
         Give(world, "wood", 6); Give(world, "iron_ore", 4);
         Require(world.Transfer(world.Backpack, chest.Inventory, "wood", 2) == 2, "a chest 14 m away should take items from the backpack");

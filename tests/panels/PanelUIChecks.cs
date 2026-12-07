@@ -86,8 +86,8 @@ public partial class Game {
         var at = world.Player;
         var chest = Hosted.Add(ThingKind.Chest, at + new Vector2(2, 0)); chest.Inventory.Add("wood", 40); chest.Inventory.Add("coal", 12);
         var pile = Hosted.Add(ThingKind.Pile, at + new Vector2(-4, 2)); pile.Inventory.Add("stone", 9);
-        var forge = Hosted.Add(ThingKind.Reinforced, at + new Vector2(-2, 0)); forge.Inventory.Add("iron_bar", 4); forge.Inventory.Add("coal", 6); forge.Heat = 85; forge.Processing = true; forge.Progress = 2;
-        var furnace = Hosted.Add(ThingKind.Furnace, at + new Vector2(0, 2)); furnace.Inventory.Add("iron_ore", 4);
+        var forge = Hosted.Add(ThingKind.Reinforced, at + new Vector2(-2, 0)); Hosted.SetRecipe(forge, "steel_bar"); forge.Inventory.Add("iron_bar", 4); forge.Inventory.Add("coal", 6); forge.Heat = 85; forge.Processing = true; forge.Progress = 2;
+        var furnace = Hosted.Add(ThingKind.Furnace, at + new Vector2(0, 2)); Hosted.SetRecipe(furnace, "iron_bar"); furnace.Inventory.Add("iron_ore", 4);
         var fire = Hosted.Add(ThingKind.Campfire, at + new Vector2(0, -2)); fire.Burn = 120;
         var hut = Hosted.Add(ThingKind.Hut, at + new Vector2(4, -3));
         var sign = Hosted.Add(ThingKind.Signpost, at + new Vector2(-4, -3));

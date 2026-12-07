@@ -90,6 +90,7 @@ public partial class Game {
             "double-clicking Glass jar loading sand and coal in separate slots", 2);
         Require(panel.FindChild("heat", true, false) is Control { TooltipText: "Glass requires 1,300–1,600 °C" },
             "The glass heat dial should show its lower and upper heat limits.");
+        await OpenWorkers();
         Require(Named($"job_{JobKind.BlowGlass.Id()}") is Button job
             && job.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.Text == "Glass blower"),
             "The furnace should show the separate Glass blower job.");

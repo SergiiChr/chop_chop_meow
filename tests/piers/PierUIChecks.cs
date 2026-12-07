@@ -10,7 +10,7 @@ public partial class Game {
     /// <summary>The UI checks of the Pier: marking and building it, its dry dock and docks, and walking over its lip.</summary>
     private async Task RunPierUIChecks() {
         await TestClean(CheckMarkedPierShowsDeliveriesAndWorkerConstruction);
-        await TestClean(CheckBoatRecipeMarksWorkersAndRefusesWithoutSupplies);
+        await TestClean(CheckWorkersProduceBoatsAndTheCardRefusesWithoutSupplies);
         await TestClean(CheckExitBuildingLeavesTheHullInTheDryDock);
         await TestClean(CheckADockedBoatBoardsFromThePierPage);
         await TestClean(CheckTheLastPushWalksTheBuilderOutOntoTheDeck);
@@ -101,6 +101,7 @@ public partial class Game {
         await Until(() => view.PlayerAnimation == ActorAction.Hammer, "the player swinging their own hammer on the Pier", 3);
         await Until(() => pier.PierStage == PierStage.Open, "the player finishing Pier construction by holding right mouse", 5);
         RightRelease(press);
+        await OpenWorkers();
         await Until(() => Named("job_build") is Button job && HasLabel(job, "Build boats"),
             "a finished Pier offering workers Build boats", 3);
         Drop(Hosted, "wood_hammer", 1);
@@ -109,8 +110,8 @@ public partial class Game {
         await CloseWithEsc();
     }
 
-    /// <summary>The Boat recipe card marks the recipe for workers with a click and refuses to start a hull without supplies.</summary>
-    private async Task CheckBoatRecipeMarksWorkersAndRefusesWithoutSupplies() {
+    /// <summary>The Worker assignment window sets the Pier producing boats, which puts the hard hat on the Boat card, and the card refuses to start a hull without supplies.</summary>
+    private async Task CheckWorkersProduceBoatsAndTheCardRefusesWithoutSupplies() {
         var home = Hosted.Player;
         var pier = PlaceFinishedPier(Hosted);
         await OpenFinishedPierPage(pier);
@@ -126,10 +127,11 @@ public partial class Game {
             "The idle dry dock should show its empty process bar beside the input slots.");
         Require(HasLabel(panel, "Docks") && Named("berth_1") is ItemSlot { Disabled: true, Icon: not null, TooltipText: "Dock 1 · Empty" },
             "The empty dock should show an outlined boat with an empty-dock tooltip.");
-        await Click(Named("craft_boat")!);
-        await Until(() => pier.BoatMarked && ShowsChild(panel, "kept"), "marking the Boat recipe and showing its worker hat", 3);
-        await Click(Named("craft_boat")!);
-        await Until(() => !pier.BoatMarked && !ShowsChild(panel, "kept"), "clearing the worker hat with a second click", 3);
+        await OpenWorkers();
+        await ChooseProducing("Boat");
+        await Until(() => pier.BoatMarked && ShowsChild(panel, "kept"), "producing boats showing the worker hat on the Boat card", 3);
+        await ChooseProducing("Nothing");
+        await Until(() => !pier.BoatMarked && !ShowsChild(panel, "kept"), "producing Nothing taking the worker hat off", 3);
         await DoubleClick(Named("craft_boat")!);
         await Until(() => messages.Shown.Contains("Bring materials to the dry dock first."), "double-click without supplies reporting the Build refusal", 3);
         Require(!pier.BoatMarked && pier.BoatBerth == 0, "A refused double-click must not change the worker mark or claim a dock.");

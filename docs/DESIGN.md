@@ -91,8 +91,9 @@ The side panel builds a new `PagePanel` node when a page opens; the page holds i
 A page whose subject has gone (`PagePanel.Current`), such as an emptied recovery box or a building another player took down, closes on the next refresh.
 A page that names another (`PagePanel.GivesWayTo`) opens that one instead: an emptied or placed carried crate's page gives way to the backpack's.
 A tab or other choice on a page calls `Redraw`, which builds its body again and keeps that state; `PageMemory` keeps only what outlasts the page.
-A `ThingPage` is a page about one thing in the world, with its job buttons and filters; a page calls `RedrawOnChange` beside what its layout reads, such as a mine's stage, so it draws itself again when that changes.
+A `ThingPage` is a page about one thing in the world, with its filters and a hard hat header button that fills `SidePanel.Workers`, the Worker assignment window, with its job buttons; a page calls `RedrawOnChange` beside what its layout reads, such as a mine's stage, so it draws itself again when that changes.
 The side panel and the backpack drawer are `MovableWindow`s: a drag on an empty spot moves one within the screen, `Redraw` keeps it there, and opening a different page or building puts both back.
+The Worker assignment window is one too: it opens over the panel's left edge, stays where it was dragged while its page draws again, and closes with the page.
 The board beside the panel moves with it, and the panel shifts right when the board would open past the screen's left edge.
 Wells and boxes on the panel pass a press on their own surface on, so they move it too.
 UI checks stay in `partial class Game` and reach the parts through their public members.
@@ -167,9 +168,9 @@ Simulation and data:
 | `src/buildings/stations/StationHaul.cs`, `src/farms/FarmHaul.cs`, `src/mines/MineHaul.cs`, `src/packing/PackerHaul.cs`, `src/storage/StoreHaul.cs` | What a crafting station, a farm plot, a mine site, a packing station, and a chest or placed crate offer a hauler |
 | `src/jobs/gathering/Gathering.cs`, `src/world/environments/water/WaterGathering.cs` | The Gather job at resource spots, and the lake's version of it, which fills bottles |
 | `src/buildings/stations/model/ToolSlotRule.cs` | What one of a station's tool slots takes: a kind of tool at a tier or better |
-| `src/buildings/stations/model/BatchFor.cs` | `BatchFor`, whether a station has a batch in progress and whether it came from the mark or the waiting queue |
+| `src/buildings/stations/model/BatchFor.cs` | `BatchFor`, whether a station has a batch in progress and whether it came from what the station produces or the waiting queue |
 | `src/buildings/stations/display/SlottedTool.cs` | A tool lying in a station's slot, at the bench and the anvil, showing the grade slotted |
-| `src/jobs/crafting/Crafting.cs`, `src/packing/PackCraft.cs` | The Craft job at a station, and the packing station's version of it, which packs crates |
+| `src/jobs/crafting/Crafting.cs`, `src/packing/PackCraft.cs` | The Produce job at a station, and the packing station's version of it, which packs crates |
 | `src/world/environments/terrain/Terrain.cs` | The fixed valley map, with the beds under the lake and the sea |
 | `src/Recovery.cs` | Skipping to dawn while downed |
 | `src/items/containers/bottles/Water.cs` | The refillable three-liter bottle and drinking at a water source |
@@ -209,10 +210,12 @@ UI and input:
 | `src/Style.cs` | The shared enamel camp-gear look (speckled enamel boards with a cream rim, beige wells, cream slots, brick for what is active or wanted, Fredoka and Nunito) and the heat and cart-road dials |
 | `src/SidePanel.cs` | The side panel: opening and closing its pages, selecting what it inspects, its size, and `PageMemory`, what outlasts a page |
 | `src/BackpackDrawer.cs` | The backpack drawer above the hotbar |
-| `src/InspectPage.cs` | Picks the page for the selected thing or worker, and `ThingPage`, the base of a page about one thing |
+| `src/InspectPage.cs` | Picks the page for the selected thing or worker, and `ThingPage`, the base of a page about one thing, with the hard hat button that fills the Worker assignment window |
 | `src/PagePanel.cs` | `PagePanel`, the base of every page |
 | `src/buildings/stations/display/ProcessRow.cs` | The process row every station shares and the fuel row under its bar |
 | `src/jobs/display/JobRow.cs` | A place's job buttons, their worker lists and what each job is called |
+| `src/jobs/display/WorkerWindow.cs` | The Worker assignment window a page's hard hat button opens beside the panel |
+| `src/jobs/display/ProduceLine.cs` | The Currently producing line and its dropdown of what a place's workers make |
 | `src/storage/display/FilterWindow.cs` | The filter window beside the panel |
 | `src/items/display/ItemMoves.cs` | What clicking an item does: reach, refusals and the crate-in-crate warning |
 | `src/items/display/Grid.cs` | Draws the icon-slot grids |
@@ -223,10 +226,11 @@ UI and input:
 | `src/items/display/SlotInput.cs` | What a click does on an item slot |
 | `src/HotbarStacks.cs` | `World`'s hotbar slots bound to backpack stacks: binding, waiting slots and reading what a slot shows |
 | `src/HeldStacks.cs` | `World`'s held stacks: picking up, running commands marked "from held stack", letting go, and the lock on held units |
-| `src/buildings/stations/display/StationPanel.cs` | A station's page: recipe board, process row, bellows and jobs, with its tool slots in the Tools window beside it |
+| `src/buildings/stations/display/StationPanel.cs` | A station's page: recipe board, process row and bellows, with its tool slots in the Tools window beside it |
 | `src/buildings/stations/display/StationSlots.cs` | `StationSlots`: a building's item slots and a station's process row |
 | `src/crafting/display/CraftPanel.cs` | The crafting menu |
 | `src/buildings/stations/display/RecipeBoard.cs` | The recipe board the crafting menu and every station show, a recipe's hover popup, and the crafting menu's queue strip under the work |
+| `src/buildings/stations/display/RecipeDetails.cs` | A recipe's hover popup made bigger beside the panel, which a click on a station's card opens |
 | `src/crafting/display/RecipeMap.cs` | The Recipe map overlay, category layout and item details |
 | `src/crafting/display/MapItemLink.cs` | A link to an item or building that hides its identity until discovery and greys it until made |
 | `src/crafting/model/MapDiscovery.cs` | Which map entries are made, seen by the player but not made yet, or undiscovered |
@@ -1326,8 +1330,8 @@ Nothing the player reads says a shovel spares the sting; only a worker's status 
 
 Nettle rope's recipe has a `MaxTier` of 0, so only the wooden mallet makes it ([Tools](#tools)).
 `World.TooHardBlock` gives the recipe's `TooHard` words when every hammer a player has, slotted or carried, is too
-hard: `World.QueueBatch`, `World.LoadBatch` and the mark (`World.MarkBlock`) then refuse with them, so the station stays on
-its recipe with the batches that waited, and the recipe's card and tool line say them too.
+hard: `World.QueueBatch`, `World.LoadBatch` and `World.SetRecipe` then refuse with them, so the station stays on
+its recipe with the batches that waited, and the recipe's popup says them too in its tool line.
 Putting nettles into the bench's slots by hand is not refused.
 A recipe marked `RecipeDef.Twists` is worked in rounds (`ActorAnimation.StationAction`): by the batch's `Thing.Progress`,
 `ActorAnimation.TwistRounds` rounds a batch, each a `TwistBlowShare` of mallet blows and then `ActorAction.TwistRope` with empty hands.
@@ -1511,7 +1515,7 @@ They run at base speed times the tool's speed while the player carries it, and o
 The queue is written by `QueueJson`, since the generic list writer allocates on every world update.
 
 The bench runs at `BenchSpeed` times the speed of the tool in its own chisel, hammer or mortar slot (`Thing.Tools`), and like the anvil only while someone works it.
-At a station someone has to work, a player can start a queued batch, and a paid worker can start one from the queue or the mark.
+At a station someone has to work, a player can start a queued batch, and a paid worker can start one from the queue or from what it produces.
 Once underway, either can work the batch (`World.Hammered`).
 `World.PlayersWork` allows a carried tool while a player works an active batch or starts one from the queue.
 `Thing.Batch` records whether there is a batch and where it came from (`BatchFor`).
@@ -1519,26 +1523,26 @@ A melted glass batch is re-queued only if it took a queued order.
 The packing station has no queue: whoever works it packs.
 
 A station counts batches of one recipe at a time: `Thing.Asked` is the recipe a player queued last and `Thing.Batches` how many of it still wait; a batch leaves the count as it starts.
-`Thing.Keep` is the recipe workers keep it making once those batches are done, and a building's `Recipe` in `GameTables` names the one it starts with.
+`Thing.Keep` is the recipe workers keep it making once those batches are done, which the player picks in the Worker assignment window; "" is Nothing, where every station starts.
 `Thing.Making` is the batch in progress, as `PlayerState.Making` is by hand.
 `Thing.Recipe` is worked out, not stored: the batch in progress, else `Asked` while batches of it wait, else `Keep`; with none the station stands idle.
 `World.Selected` is the recipe the station is on, whose slots its page draws and whose card is outlined: `Recipe`, else `Asked`, else the first recipe on its board.
-A station is always on one: taking the mark off with no batches waiting leaves the marked recipe in `Asked`.
+A station is always on one: picking Nothing with no batches waiting leaves the recipe it produced in `Asked`.
 So a station with nothing to make keeps showing its slots, and more batches of that recipe are not a turn to another.
-Saves and world updates leave out an empty mark, count and batch, so a tree or a rock carries none of them.
+Saves and world updates leave out an empty `Keep`, count and batch, so a tree or a rock carries none of them.
 `World.QueueBatch` adds to the count, and for a recipe other than the selected one it first turns the station to it:
 it drops the batches that waited and moves to the acting player's backpack what the new recipe has no use for: in `Thing.Inventory` all but its inputs, and the old products even where the new recipe uses them, and in the fuel slot (`Thing.Burner`) a fuel it does not burn (`World.Stays`).
 It then loads from the backpack only what the slots still lack for the batches queued, where more of the same recipe loads a whole batch on top.
-It always puts the mark on the recipe queued.
+It leaves `Keep` as it is.
 `World.SwitchBlock` refuses that turn while a batch is in progress or while the backpack has no room for what leaves (`Inventory.Fits`).
 So batches only wait for the recipe in progress when there is one, and `World.Deserialize` refuses a save where they wait for another.
 `World.Unqueue` takes waiting batches off the count.
 The X in a station's `ProcessRow` calls `World.CancelBatch` to discard the batch without making anything or returning what it spent.
 It shows only while `World.Cancellable` holds: a batch at full progress, waiting for output room, is made and stays.
-The mark, waiting count and whatever is still in the slots are unchanged.
+`Keep`, the waiting count and whatever is still in the slots are unchanged.
 `Thing.BatchNumber` changes when a batch starts, so a late click cannot discard the next batch.
-`World.SetRecipe` moves the mark, and a move to a recipe other than the selected one turns the station to it and drops the batches that waited; `World.MarkBlock` refuses that move while a batch is in progress or `Thing.Inventory` holds anything.
-So a station with a mark is on its marked recipe, and `World.Deserialize` refuses a save where batches wait for another.
+`World.SetRecipe` sets `Keep` at any time and leaves the batches that wait; it refuses only a recipe whose tool is too hard (`World.TooHardBlock`).
+The station turns to it once the batch in progress and the batches that waited are done and `World.Blocked` no longer holds, as haulers carry out what the old recipe left.
 A station takes inputs for the selected recipe and the kept one, and haulers carry out only what neither takes.
 A station starts no batch while its slots hold something that is neither such an input nor what its recipe makes (`World.Blocked`), as when a hauler delivers after the station has turned.
 What no storage takes stays in the station. A finished batch waits for room in every output slot (`RecipeDef.OutputFits`).
@@ -1546,14 +1550,16 @@ Each output slot takes back by hand what that recipe makes, one stack at most (`
 Every move by hand into a station's slots goes through `World.HoldCheck`, which lets in only an input of the recipe it is on or keeps to, a vessel holding a liquid input, or what the recipe makes (`World.SlotsTake`); its fuel slot takes what `World.FuelBlock` allows.
 `World.SourceFor` gives out those leftovers too, so a hauler fetches an input from storage or straight from the station that made it.
 Every station page shows the same `RecipeBoard` as the crafting menu; only the crafting menu has a `QueueStrip` under the work.
-The board asks `World.SwitchBlock` before it queues at a station and `World.MarkBlock` before it marks, and when the answer is a refusal it shakes the slots of the station's `ProcessRow` (`ProcessRow.Shake`).
-A click on a station's card marks at once, also as the first press of a double-click: queueing puts the mark on the recipe whatever that press did.
-A mark the station refuses is sent and shown only after `RecipeBoard.DoubleClickSeconds`, the time a double-click's second press may take, since a double-click empties the slots in the way.
+The board asks `World.SwitchBlock` and `World.BatchShort` before it queues at a station, and when the answer is a refusal it shakes the slots of the station's `ProcessRow` (`ProcessRow.Shake`).
+A click on a station's card opens its `RecipePopup` at `RecipeDetails.Zoom` in `SidePanel.Details`, left of the panel; the station and its page stay as they are.
+`RecipeDetails` closes on its button, on Esc and on a left or right press anywhere else, which still goes on to what is there, so a press on another card shows that card's details.
+`ThingPage.Producing` fills the top of the Worker assignment window with a `ProduceLine`: Nothing, then the board's recipes under their group names; the Pier's open stage offers Nothing and Boat (`PierPanel.Producing`).
+The dropdown shows a pick at once and goes back to `Keep` if the server has not taken it after `Net.AnswerSeconds`.
 The board lists recipe cards under a heading per `RecipeGroup`; `PageMemory.ClosedGroups` keeps the groups the player closed, for every board.
 Its list scrolls by itself: the board hands it to `SidePanel.ShowPageRows`, and `SidePanel.Fit` gives it the room the rest of the page leaves.
-The panel keeps the list's place while the page draws again, so a click on a recipe leaves the list where it was scrolled to.
-A card names the tool its recipe lacks when `World.ToolInUse` finds none slotted or carried, and `RecipePopup` says where the tool is.
-Each row grows to fit its tallest card, including a wrapped name or message, with the text and icons centered vertically.
+The panel keeps the list's place while the page draws again, so a queue that turns the station leaves the list where it was scrolled to.
+A card shows only its product and name, its picture faded while `World.HasToolFor` or the backpack falls short; `RecipePopup` lists what a batch takes, one line each, and says where the tool is.
+Each row grows to fit its tallest card, including a wrapped name, with the text and icons centered vertically.
 A station's tool slots are drawn in the Tools window, which follows the panel (`StationPanel.ToolSlots`).
 `ToolsWindow` stands level with the page under the panel's title and opens rolled up: a roll of the blue board with an
 arrow and "Tools" written up its side.
@@ -1783,7 +1789,7 @@ Only a cannery set to can jam draws jam from a pipe.
 A connection keeps fractions in `Thing.PipedWaterRemainder` or `Thing.PipedJamRemainder`.
 A receiver keeps a fraction until it can store a whole liter. A supply barrel can also leave part of a liter at its outlet.
 The measurements stay separate, even when a building is moved from one line to another.
-A cooking table requests water for the next queued or marked batch.
+A cooking table requests water for the next queued batch, or batch of what it produces.
 A batch already being worked has spent its water.
 A farm with plumbing takes its share in every crop stage.
 The sprinklers top up the 10 L soil reserve and use any excess.
@@ -1923,7 +1929,7 @@ A full crate, or one of another good after the choice changes, waits in the outp
   It brings the chosen good and empty crates up to their input limits (`PackerHaul`).
   A batch is one crate.
 - `DepositFor` counts the station as storage for its good, ranked with explicit filters, and accepts deliveries until the chosen good reaches its input limit (`World.PackingRoom`).
-- A crate packed full is a round of the Craft job.
+- A crate packed full is a round of the Produce job.
 
 Putting a packed crate into a placed crate asks for confirmation.
 If confirmed, it ends the run in a black hole with a reload or main-menu choice.
@@ -1941,7 +1947,7 @@ Workers are tracked individually.
 #### Jobs
 
 The kinds of work are `JobKind`, each with an id in saves and commands (`JobKinds.Id`), and one table holds each job's title, hint, whether a round of it is a unit of the place's work, whether it carries loads in the worker's hands, the tools it takes and what it does (`World.Def`, `JobDef`).
-A place offers some of them (`World.Jobs`), such as Craft and Haul at a crafting bench.
+A place offers some of them (`World.Jobs`), such as Produce and Haul at a crafting bench.
 A job that several kinds of place offer is a class in `src/jobs/` that `World` holds: `Hauling`, `Gathering` and `Crafting`.
 A place with its own way of doing it extends it in its feature's folder: every place that offers Haul has a `PlaceHaul`, the lake gathers through `WaterGathering` and a packing station is worked through `PackCraft`.
 

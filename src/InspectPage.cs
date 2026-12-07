@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
@@ -164,6 +165,30 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
         } else panel.SideBoard(Style.Board, 340).AddChild(window);
     }
 
-    /// <summary>The row of job buttons, for a place that offers jobs.</summary>
-    protected void JobButtons() { if (world.Jobs(thing).Length > 0) AddChild(new JobRow(kit, live, thing, job, Redraw)); }
+    /// <summary>
+    /// The hard hat in the header, for a place that offers jobs, ringed while the Worker assignment window it opens is open.
+    /// The window holds what the place's workers produce, if it makes anything, over its jobs.
+    /// </summary>
+    protected void JobButtons() {
+        if (world.Jobs(thing).Length == 0) return;
+        var button = kit.HeaderButton(Icons.Of("hardhat"), "Worker assignment", () => { job.Open = !job.Open; Redraw(); }, Style.FilterRound, "workers", null);
+        button.AddThemeConstantOverride("icon_max_width", 26);
+        panel.AddToHeader(button);
+        if (!job.Open) return;
+        Style.Skin(button, Style.Round(Style.Mustard, 18).Item1, Style.FilterRound.Hover);
+        var window = panel.ShowWorkers(() => { job.Open = false; Redraw(); });
+        if (Producing() is Control producing) window.AddChild(producing);
+        window.AddChild(new JobRow(kit, live, thing, job, Redraw));
+    }
+
+    /// <summary>The Currently producing line of the Worker assignment window, or null for a place that makes nothing.</summary>
+    protected virtual Control? Producing() {
+        var recipes = world.RecipesAt(thing).ToList();
+        if (recipes.Count == 0) return null;
+        var choices = new List<ProduceChoice> { new("", "Nothing", null) };
+        foreach (var group in Enum.GetValues<RecipeGroup>())
+            foreach (string id in recipes)
+                if (world.Data.Recipes[id] is { } r && r.Group == group) choices.Add(new(id, RecipeBoard.Title(world, r), r.Output, group.ToString()));
+        return new ProduceLine(live, choices, () => thing.Keep, id => kit.Run(() => world.SetRecipe(thing, id)));
+    }
 }

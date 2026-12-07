@@ -52,7 +52,7 @@ public static class WaterPumpChecks {
         SlotPlainestTools(world, anvil);
         world.SetRecipe(anvil, "steel_parts");
         var operatorAtBank = AddWorker(world, pump.ToWorld(World.BellowsStand));
-        world.SetDuty(operatorAtBank, anvil, JobKind.Craft, true);
+        world.SetDuty(operatorAtBank, anvil, JobKind.Produce, true);
         world.SetDuty(operatorAtBank, pump, JobKind.Pump, true);
         Work(world, 5, () => pump.Pressure > 0);
         Require(pump.Pressure > 0, "With the anvil empty, the worker should take their next job at the pump.");
