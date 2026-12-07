@@ -319,8 +319,9 @@ public partial class WorldView : Node3D {
             ShadowEnabled = true,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal,
             DirectionalShadowMaxDistance = 90,
-            // A smaller offset keeps the shadow attached to feet and low props within the wide shadow map.
-            ShadowBias = .018f,
+            // Below this offset the ground shades itself in thin stripes across the sun's path, seen up close in first person.
+            // A larger one lifts the shadow off feet and low props.
+            ShadowBias = .05f,
             ShadowNormalBias = .7f,
             ShadowBlur = 1,
             LightEnergy = DaySun,
