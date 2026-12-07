@@ -266,10 +266,16 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 ### Nature
 
-- `src/world/environments/terrain/plants/nettles/display/NettleShape.cs` — the nettle: sprigs of Poly Haven's photoscanned Nettle Plant at its lightest
-  level of detail, whose leaves are cut out of one shared texture drawn as it is.
-  A plant in the world is a clump of three sprigs at 3.4 times their scanned size, in one of three looks by its id,
-  under 2,600 triangles; the item's icon is the tallest sprig, 935 triangles, and a heap is made of the smallest.
+- `src/world/environments/terrain/plants/nettles/display/NettleShape.cs` — the nettle, whose leaves are cut out of the
+  texture of Poly Haven's photoscanned Nettle Plant at its lightest level of detail, drawn 1.6 times lighter and a little
+  more yellow.
+  A plant in the world is built in code: a clump of eight thin stems 0.85 to 1.05 units tall, about waist height, each
+  with six pairs of the scan's leaves that turn a quarter round from pair to pair and get smaller towards the top, and
+  pale yellow strings of flowers hanging under its three middle pairs.
+  The stems and strings take their flat colours from two squares painted into an empty corner of the texture.
+  It comes in one of three looks by its id, 1,200 triangles each.
+  The item's icon is the scan's tallest sprig at 3.4 times its scanned size, 935 triangles, and a heap is made of the
+  smallest.
   Preview nettles and firebugs with `./build.py play -- --showcase --firebugs`, by day with `--day-phase 0.3`.
 - `src/firebugs/display/FirebugShape.cs` — a firebug in the air: a dark body with a lantern over it and a soft halo.
 - `src/diary/display/PageShape.cs` — a loose diary page: one cupped sheet of aged paper written over in rows of ink,

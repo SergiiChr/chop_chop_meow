@@ -590,6 +590,7 @@ A pale grey cliff further inland holds tin. Mine it with a pickaxe.
 ### Nettles and firebugs
 
 Three nettles come up each night where nobody is looking, until ten stand in the valley.
+A nettle stands about waist high: a clump of light green stems with strings of pale yellow flowers hanging under its leaves.
 Hold right mouse on one to pick it: it takes 3 seconds, gives 1 nettle and stings for 1% of health a second, which can kill.
 The player groans in pain for as long as it stings, and other players hear the groan from where the picker stands.
 A picked nettle is gone for good, a backpack with no room for it leaves it standing, and nothing is built or laid where one stands.
