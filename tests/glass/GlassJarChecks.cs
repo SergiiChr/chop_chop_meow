@@ -9,6 +9,7 @@ internal static class GlassJarChecks {
     public static void Run(GameData data) {
         Test(CheckGlassFurnaceNeedsAnInstalledPipe, data);
         Test(CheckPlayerBlowsGlassWithHiredBellows, data);
+        Test(CheckPlayerBlowsGlassWithinAMetreOfTheFront, data);
         Test(CheckHiredBlowerNeedsAPlayerAtTheBellows, data);
         Test(CheckSleepingByTheBellowsDoesNotWorkTheGlass, data);
         Test(CheckTwoHiredWorkersCanBlowGlass, data);
@@ -59,6 +60,18 @@ internal static class GlassJarChecks {
         Require(furnace.Inventory[GlassBlowing.Item] == 1 && furnace.Burner?["coal"] == 0 && furnace.Inventory[Beach.Sand] == 0,
             $"Standing at the front should blow a jar with hired bellows, but the worker said \"{pumper.Status}\".");
         Require(world.BenchTool(furnace, GlassBlowing.Tool) == "steel_pipe", "A finished jar should leave the pipe in place.");
+    }
+
+    private static void CheckPlayerBlowsGlassWithinAMetreOfTheFront(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = GlassFurnace(world, Terrain.Spawn + new Vector2(6, 6));
+        HireAtGlassFurnace(world, furnace, JobKind.Bellows);
+        world.Player = furnace.ToWorld(GlassBlowing.BlowStand + new Vector2(1.1f, 0));
+        TickGlassAt(world, furnace, 80, 8);
+        Require(!furnace.Processing, "A player 1.1 m to the side of the glass blower's spot should not blow glass.");
+        world.Player = furnace.ToWorld(GlassBlowing.BlowStand + new Vector2(.9f, 0));
+        TickGlassAt(world, furnace, 80, 8);
+        Require(furnace.Processing && furnace.GlassBlower == world.Me.Id, "A player standing still 0.9 m to the side of the glass blower's spot should blow glass.");
     }
 
     private static void CheckHiredBlowerNeedsAPlayerAtTheBellows(GameData data) {

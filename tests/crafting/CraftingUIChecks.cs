@@ -34,6 +34,7 @@ public partial class Game {
         await TestClean(CheckTheXHidesOnceTheBatchIsMade);
         await TestClean(CheckStationSlotsShakeWhenTheBackpackHasNoRoomForThem);
         await TestClean(CheckWorkerWindowSetsWhatTheStationProduces);
+        await TestClean(CheckDoubleClickedRecipeWalksToTheWorkSpotOfAWorkedStationOnly);
         await RunRecipeCardUIChecks();
         await RunRecipeReadyChecks();
         await TestClean(CheckRecipeGroupsCloseAndOpenOnAClick);
@@ -134,7 +135,9 @@ public partial class Game {
 
     /// <summary>The X discards a paused batch at the anvil without spending the next batch's steel or taking the worker mark off.</summary>
     private async Task CheckPlayerCanCancelOnlyTheCurrentStationBatch() {
-        // Within reach of the slots, but too far to start hammering the waiting batch once the current one is gone.
+        // Once the smith has begun, nobody has a hammer for the waiting batch, so it stays waiting when the current one is gone.
+        var home = world.Player;
+        int hammers = Drop(Hosted, "steel_hammer");
         var anvil = Hosted.Add(ThingKind.Anvil, Hosted.Player + new Vector2(2, 0)); SlotPlainestTools(Hosted, anvil);
         Hosted.SetRecipe(anvil, "steel_parts");
         await ClickOn(anvil);
@@ -143,7 +146,7 @@ public partial class Game {
         Give(Hosted, "steel_bar", 2); Hosted.LoadInput(anvil, "steel_bar", 1);
         var smith = AddWorker(Hosted, anvil.Pos + new Vector2(0, 1.2f)); Hosted.Assign(smith, anvil);
         await Until(() => anvil.Processing, "the smith starting a hard-hat batch of steel parts", 3);
-        Hosted.Fire(smith); Hosted.QueueBatch(anvil, "steel_parts");
+        Hosted.Fire(smith); anvil.Tools!.Remove("steel_hammer", 1); Hosted.QueueBatch(anvil, "steel_parts");
         await Until(() => Named("cancel_batch")?.IsVisibleInTree() == true, "an X over the current batch", 2);
         var cancel = Named("cancel_batch")!;
         Require(cancel.GetGlobalRect().End.Y <= OnPage("progress")!.GetGlobalRect().Position.Y, "The X must sit above the progress bar.");
@@ -154,6 +157,10 @@ public partial class Game {
         Require(anvil.Inventory["steel_parts"] == 0 && world.Backpack["steel_bar"] == carried,
             "The cancelled batch must make no product and give back no steel bar.");
         RemoveThings(Hosted, t => t == anvil); await CloseWithEsc();
+        if (hammers > 0) Give(Hosted, "steel_hammer", hammers);
+        // The open page pulled the player to the anvil.
+        Warp(Hosted, home);
+        await Until(() => world.Player.DistanceTo(home) < .1f, "returning to the clearing", 2);
     }
 
     /// <summary>An anvil whose hammer is taken off mid-batch waits for one, so the player beside it with none stops hammering.</summary>
@@ -456,6 +463,38 @@ public partial class Game {
         await Click(Named("worker_window_close")!);
         await Until(() => !panel.Workers.Visible, "the window's close button closing it", 2);
         RemoveThings(Hosted, t => t == anvil); await CloseWithEsc();
+    }
+
+    /// <summary>
+    /// A double-clicked recipe at an anvil walks the player half a metre inside its reach on the side they come from, even from within reach.
+    /// A stone furnace works by itself, so its recipe leaves the player where they are.
+    /// </summary>
+    private async Task CheckDoubleClickedRecipeWalksToTheWorkSpotOfAWorkedStationOnly() {
+        await CloseWithEsc();
+        var home = world.Player;
+        // The anvil reaches 1.45 m from its middle, so 3 m east is out of reach and its spot is .95 m from its middle.
+        var anvil = Hosted.Add(ThingKind.Anvil, home + new Vector2(3, 0));
+        await ClickOn(anvil);
+        if (Named("craft_steel_parts") == null) await Click(Named($"group_{world.Data.Recipes["steel_parts"].Group}")!);
+        await DoubleClick(Named("craft_steel_parts")!);
+        await Until(() => world.Player.DistanceTo(home + new Vector2(2.05f, 0)) < .05f, "the player walking up to the west side of the anvil", 7);
+
+        Warp(Hosted, home + new Vector2(3, 1.2f));
+        await Until(() => world.Player.DistanceTo(home + new Vector2(3, 1.2f)) < .05f, "the player standing beside the anvil, within reach", 2);
+        await DoubleClick(Named("craft_steel_parts")!);
+        await Until(() => world.Player.DistanceTo(home + new Vector2(3, .95f)) < .05f, "the player stepping onto the anvil's spot on that side from within reach", 4);
+        RemoveThings(Hosted, t => t == anvil);
+        await CloseWithEsc();
+
+        Warp(Hosted, home);
+        var furnace = Hosted.Add(ThingKind.Furnace, home + new Vector2(3, 0));
+        await ClickOn(furnace);
+        await DoubleClick(Named("craft_iron_bar")!);
+        await Seconds(.5f);
+        Require(world.Player.DistanceTo(home) < .05f, "A stone furnace's recipe must leave the player where they stand.");
+        RemoveThings(Hosted, t => t == furnace);
+        await CloseWithEsc();
+        await Frames();
     }
 
     /// <summary>A recipe group closes on a click on its heading and opens on the next, on the crafting menu and on a station alike.</summary>

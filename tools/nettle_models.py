@@ -21,6 +21,8 @@ ROPE = (
     "rope_bundle_A.glb",
     "0436c349d94bd66ea633ec6f7228200cb256410ab8b93f42c821990876a46731",
 )
+# The sprigs the item is drawn with: the tallest for its icon and the smallest for its heaps.
+SPRIGS = "nettle_plant_tall_a,nettle_plant_small_b"
 # The sprigs' shared texture, and its size on each side in the game.
 TEXTURE = "nettle_plant.png"
 TEXTURE_SIZE = 512
@@ -36,7 +38,7 @@ def main() -> None:
     rope = build.fetch_patch_asset(*ROPE, CACHE)
     build.run_tool_script(
         ROOT / "tools" / "bake_cards.gd",
-        [OUTPUT, nettle, TEXTURE, str(TEXTURE_SIZE)],
+        [OUTPUT, nettle, TEXTURE, str(TEXTURE_SIZE), SPRIGS],
         "CARD-BAKE PASS",
         timeout=300,
     )

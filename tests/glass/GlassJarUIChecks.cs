@@ -15,6 +15,78 @@ public partial class Game {
         await TestClean(CheckGlassFurnaceShowsSlotsAndStartsWithASpaceStroke);
         await TestClean(CheckBellowsControlsWalkAroundTheSelectedFurnace);
         await TestClean(CheckBothGlassBlowersAimAtTheFire);
+        await TestClean(CheckDoubleClickingGlassJarWalksToTheBlowersSpot);
+        await TestClean(CheckABlowerStartingOffTheSpotStepsOntoIt);
+        await TestClean(CheckSpaceTakesAPulledPlayerToTheBellowsWhereTheyStay);
+    }
+
+    /// <summary>An open glass furnace page pulls the player to the front, but Space walks them to the bellows, and they stay there.</summary>
+    private async Task CheckSpaceTakesAPulledPlayerToTheBellowsWhereTheyStay() {
+        var home = world.Player;
+        var forge = GlassFurnace(Hosted, home + new Vector2(3, 0));
+        Warp(Hosted, home);
+        Give(Hosted, Beach.Sand, 5); Give(Hosted, "coal");
+        Hosted.QueueBatch(forge, GlassBlowing.Item);
+        var rear = forge.ToWorld(World.BellowsStand);
+        await ClickOn(forge);
+        await Until(() => world.Player.DistanceTo(home) > .05f, "the open page pulling the player toward the front", 2);
+        await KeyStroke(Key.Space);
+        await Until(() => world.Player.DistanceTo(rear) < .06f, "Space walking the player round to the bellows", 7);
+        await Seconds(.6f);
+        Require(world.Player.DistanceTo(rear) < .1f, "A player at the bellows should stay there while the page is open.");
+
+        Warp(Hosted, home);
+        await Until(() => world.Player.DistanceTo(home) < .1f, "returning to the clearing", 2);
+        RemoveThings(Hosted, t => t == forge);
+        await CloseWithEsc();
+        await Frames();
+    }
+
+    /// <summary>A player counts as the blower within a metre of the spot, and steps onto it half a second later so the pipe reaches the fire.</summary>
+    private async Task CheckABlowerStartingOffTheSpotStepsOntoIt() {
+        var home = world.Player;
+        var forge = GlassFurnace(Hosted, home + new Vector2(3, 0));
+        var pumper = HireAtGlassFurnace(Hosted, forge, JobKind.Bellows);
+        var front = forge.ToWorld(GlassBlowing.BlowStand);
+        var start = forge.ToWorld(GlassBlowing.BlowStand + new Vector2(0, .9f));
+        Warp(Hosted, start);
+        await Until(() => {
+            forge.Heat = 80;
+            return world.Find(forge.Id)?.GlassBlower == world.Me.Id;
+        }, "the player 0.9 m further out than the glass blower's spot starting the batch", 4);
+        ulong blowing = Time.GetTicksMsec();
+        await Until(() => { forge.Heat = 80; return world.Player.DistanceTo(start) > .02f; }, "the blower stepping toward the spot", 3);
+        ulong waited = Time.GetTicksMsec() - blowing;
+        Require(waited >= 400, $"The blower should wait half a second before stepping onto the spot, not {waited} ms.");
+        await Until(() => {
+            forge.Heat = 80;
+            return world.Player.DistanceTo(front) < .05f && world.Find(forge.Id)?.GlassBlower == world.Me.Id;
+        }, "the blower on the spot, blowing again", 4);
+
+        Warp(Hosted, home);
+        await Until(() => world.Player.DistanceTo(home) < .1f, "returning to the clearing", 2);
+        Hosted.Fire(pumper);
+        RemoveThings(Hosted, t => t == forge);
+        await Frames();
+    }
+
+    /// <summary>The glass blower counts only close to one spot, so the Glass jar card walks the player onto it.</summary>
+    private async Task CheckDoubleClickingGlassJarWalksToTheBlowersSpot() {
+        var home = world.Player;
+        var forge = Hosted.Add(ThingKind.Reinforced, home + new Vector2(3, 0));
+        Hosted.SetRecipe(forge, GlassBlowing.Item);
+        var front = forge.ToWorld(GlassBlowing.BlowStand);
+        await ClickOn(forge);
+        string cardName = $"craft_{GlassBlowing.Item}";
+        if (Named(cardName) == null) await Click(Named($"group_{world.Data.Recipes[GlassBlowing.Item].Group}")!);
+        await DoubleClick(Named(cardName)!);
+        await Until(() => world.Player.DistanceTo(front) < .05f, "double-clicking Glass jar walking the player to the front of the furnace", 7);
+
+        Warp(Hosted, home);
+        await Until(() => world.Player.DistanceTo(home) < .1f, "returning to the clearing", 2);
+        RemoveThings(Hosted, t => t == forge);
+        await CloseWithEsc();
+        await Frames();
     }
 
     private async Task CheckBellowsControlsWalkAroundTheSelectedFurnace() {
@@ -126,6 +198,8 @@ public partial class Game {
         RemoveThings(Hosted, t => t == furnace);
         Drop(Hosted, "steel_pipe", 2);
         await CloseWithEsc();
-        await Frames();
+        // The open page pulled the player toward the batch under way.
+        Warp(Hosted, home);
+        await Until(() => world.Player.DistanceTo(home) < .1f, "returning to the clearing", 2);
     }
 }

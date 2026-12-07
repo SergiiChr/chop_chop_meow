@@ -1,0 +1,146 @@
+using System.Threading.Tasks;
+using Godot;
+using static Checks;
+using static SetupSteps;
+
+namespace ChopChopMeow;
+
+public partial class Game {
+    private async Task RunWorkSpotUIChecks() {
+        await TestClean(CheckAnIdlePlayerNearAWorkedStationWalksToItsSpotAtAWorkersPace);
+        await TestClean(CheckMovementKeysWalkOutOfThePullUntilTheyAreLetGo);
+        await TestClean(CheckStationsPullOnlyWithTheirPageOpenWorkWaitingAndWithinReachOfTheirSlots);
+        await TestClean(CheckAShovelInHandLeavesThePullOn);
+    }
+
+    /// <summary>
+    /// An anvil 3 m away with a batch queued pulls the idle player .95 m from its middle, at 2.25 m a second even with Shift held,
+    /// half a second after its page opens.
+    /// </summary>
+    private async Task CheckAnIdlePlayerNearAWorkedStationWalksToItsSpotAtAWorkersPace() {
+        await CloseWithEsc();
+        var home = world.Player;
+        var anvil = Hosted.Add(ThingKind.Anvil, home + new Vector2(3, 0));
+        Hosted.QueueBatch(anvil, "steel_parts");
+        await ClickOn(anvil);
+        ulong opened = Time.GetTicksMsec();
+        await Until(() => world.Player.DistanceTo(home) > .05f, "the pull starting", 2);
+        ulong waited = Time.GetTicksMsec() - opened;
+        Require(waited >= 400, $"The pull should wait half a second after the page opens, not {waited} ms.");
+        var from = world.Player;
+        await Holding(Key.Shift, () => Seconds(.4f));
+        float pace = world.Player.DistanceTo(from) / .4f;
+        Require(pace is > 1.6f and < 3, $"The pull should walk at a worker's 2.25 m a second, not {pace:0.00}.");
+        await Until(() => world.Player.DistanceTo(home + new Vector2(2.05f, 0)) < .05f, "the player reaching the anvil's spot on their side", 3);
+
+        RemoveThings(Hosted, t => t == anvil);
+        await CloseWithEsc();
+        Warp(Hosted, home);
+        await Until(() => world.Player.DistanceTo(home) < .05f, "returning to the clearing", 2);
+    }
+
+    /// <summary>A held movement key walks the player away from a pulling anvil as usual, and half a second after letting go the pull starts again.</summary>
+    private async Task CheckMovementKeysWalkOutOfThePullUntilTheyAreLetGo() {
+        await CloseWithEsc();
+        var home = world.Player;
+        var anvil = Hosted.Add(ThingKind.Anvil, home + new Vector2(3, 0));
+        Hosted.QueueBatch(anvil, "steel_parts");
+        await ClickOn(anvil);
+        await Until(() => world.Player.DistanceTo(home) > .2f, "the pull under way", 2);
+        float near = world.Player.DistanceTo(anvil.Pos);
+        var keys = new WalkKeys();
+        keys.Hold(right: -1);
+        await Seconds(.2f);
+        float away = world.Player.DistanceTo(anvil.Pos);
+        keys.Hold();
+        ulong released = Time.GetTicksMsec();
+        Require(away > near + .3f, $"Holding A should walk the player away from the anvil, from {near:0.00} m to only {away:0.00} m.");
+        // The player brakes for a quarter of a second after letting go, then stands until the pull resumes.
+        await Seconds(.3f);
+        var stopped = world.Player;
+        await Until(() => world.Player.DistanceTo(stopped) > .02f, "the pull resuming", 2);
+        ulong waited = Time.GetTicksMsec() - released;
+        Require(waited >= 450, $"The pull should resume half a second after letting go of A, not {waited} ms.");
+        await Until(() => world.Player.DistanceTo(anvil.Pos) < 1, $"letting go of A starting the pull to the anvil again (from {away:0.00} m)", 4);
+        Require(world.Player.DistanceTo(anvil.Pos) > .9f, "The pull should stop at the anvil's spot.");
+
+        RemoveThings(Hosted, t => t == anvil);
+        await CloseWithEsc();
+        Warp(Hosted, home);
+        await Until(() => world.Player.DistanceTo(home) < .05f, "returning to the clearing", 2);
+    }
+
+    /// <summary>
+    /// Nothing pulls a player out of reach of the slots of an anvil with a batch queued, from an anvil with nothing to make, from one whose page is closed,
+    /// from a packing table, or from a stone furnace, which works by itself.
+    /// </summary>
+    private async Task CheckStationsPullOnlyWithTheirPageOpenWorkWaitingAndWithinReachOfTheirSlots() {
+        await CloseWithEsc();
+        var home = world.Player;
+        var far = Hosted.Add(ThingKind.Anvil, home + new Vector2(3, 0));
+        Hosted.QueueBatch(far, "steel_parts");
+        await ClickOn(far);
+        // 16 m from the anvil the player is out of reach of its slots.
+        var away = home + new Vector2(-13, 0);
+        Warp(Hosted, away);
+        await Until(() => world.Player.DistanceTo(away) < .01f, "the player standing 16 m from the anvil", 2);
+        await Seconds(.8f);
+        Require(world.Player.DistanceTo(away) < .01f, "An anvil out of reach of its slots should not pull the player.");
+        RemoveThings(Hosted, t => t == far);
+        await CloseWithEsc();
+        Warp(Hosted, home);
+        await Until(() => world.Player.DistanceTo(home) < .01f, "returning to the clearing", 2);
+
+        var idle = Hosted.Add(ThingKind.Anvil, home + new Vector2(3, 0));
+        await ClickOn(idle);
+        await Seconds(.5f);
+        Require(world.Player.DistanceTo(home) < .01f, "An anvil with no batch made or waiting should not pull the player.");
+        Hosted.QueueBatch(idle, "steel_parts");
+        await CloseWithEsc();
+        await Seconds(.5f);
+        Require(world.Player.DistanceTo(home) < .01f, "An anvil whose page is closed should not pull the player.");
+        RemoveThings(Hosted, t => t == idle);
+
+        var packer = Hosted.Add(ThingKind.Packer, home + new Vector2(3, 0));
+        await ClickOn(packer);
+        await Seconds(.8f);
+        Require(world.Player.DistanceTo(home) < .01f, "A packing table should not pull the player.");
+        RemoveThings(Hosted, t => t == packer);
+        await CloseWithEsc();
+
+        var furnace = Hosted.Add(ThingKind.Furnace, home + new Vector2(3, 0));
+        Hosted.QueueBatch(furnace, "iron_bar");
+        await ClickOn(furnace);
+        await Seconds(.5f);
+        Require(world.Player.DistanceTo(home) < .01f, "A stone furnace works by itself, so it should not pull the player.");
+        RemoveThings(Hosted, t => t == furnace);
+        await CloseWithEsc();
+    }
+
+    /// <summary>A shovel in hand shows the dig outline, which is no input, so an anvil still pulls the player.</summary>
+    private async Task CheckAShovelInHandLeavesThePullOn() {
+        await CloseWithEsc();
+        var home = world.Player;
+        int previousSlot = world.ActiveHotbar;
+        string previousTool = world.InHand;
+        int shovels = world.Backpack["steel_shovel"];
+        if (shovels == 0) Give(Hosted, "steel_shovel");
+        await KeyStroke(Key.Tab);
+        await DoubleClick(BagCell(c => c.TooltipText.StartsWith("Steel shovel")));
+        // Escape would put the dig outline away too.
+        await KeyStroke(Key.Tab);
+        await Until(() => panel.Player.Mode is ClickMode.Dig, "the shovel in hand showing the dig outline", 2);
+        var anvil = Hosted.Add(ThingKind.Anvil, home + new Vector2(3, 0));
+        Hosted.QueueBatch(anvil, "steel_parts");
+        await ClickOn(anvil);
+        await Until(() => world.Player.DistanceTo(home + new Vector2(2.05f, 0)) < .05f, "the anvil pulling the player with the shovel in hand", 4);
+
+        RemoveThings(Hosted, t => t == anvil);
+        await CloseWithEsc();
+        world.SelectHotbar(previousSlot);
+        if (previousTool != "") world.SelectInHand(previousTool);
+        if (shovels == 0) Drop(Hosted, "steel_shovel");
+        Warp(Hosted, home);
+        await Until(() => world.Player.DistanceTo(home) < .05f && panel.Player.Mode is ClickMode.Normal, "returning to the clearing with empty hands", 2);
+    }
+}

@@ -16,6 +16,7 @@ public partial class Game {
     /// <summary>The host sees the guest discard a paused batch, and no player gets its materials back, then takes the anvil away.</summary>
     private async Task HostSeesTheGuestDiscardABatch(PlayerState guest) {
         var anvil = Hosted.Things.Single(t => t.Kind == ThingKind.Anvil && t.Pos == NetPausedAnvil);
+        var home = guest.Pos;
         await Until(() => !anvil.Processing, "the guest cancelling a batch on the host's anvil", 15);
         Require(anvil.Inventory["steel_bar"] == 1 && anvil.Inventory["steel_parts"] == 0
             && guest.Backpack["steel_bar"] == 0 && Hosted.Backpack["steel_bar"] == 0,
@@ -25,6 +26,8 @@ public partial class Game {
         await Signaled("cancel-page-closed");
         RemoveThings(Hosted, t => t == anvil);
         Hosted.Fire(Hosted.Workers.Single());
+        // The open page pulled the guest toward the anvil, away from where later scenes expect them.
+        Warp(guest, home);
     }
 
     /// <summary>The guest cancels the batch begun on the host's anvil using the X on its process row.</summary>

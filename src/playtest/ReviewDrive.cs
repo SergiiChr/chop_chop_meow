@@ -31,6 +31,8 @@ public partial class ReviewDrive : Node {
         double real = delta / Math.Max(Engine.TimeScale, 0.0001);
         if (waitLeft > 0) { waitLeft -= real; return; }
         if (queue.Count == 0) {
+            // A batch that ended on a wait is done once the wait runs out.
+            Status("ready");
             if ((poll -= real) > 0) return;
             poll = 0.1;
             string file = System.IO.Path.Combine(Folder, "cmd.txt");
@@ -40,7 +42,6 @@ public partial class ReviewDrive : Node {
             Status("busy");
         }
         while (queue.Count > 0 && waitLeft <= 0) Run(queue.Dequeue());
-        if (queue.Count == 0 && waitLeft <= 0) Status("ready");
     }
 
     private void Run(string line) {

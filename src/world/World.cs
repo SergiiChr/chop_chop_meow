@@ -1130,6 +1130,27 @@ public sealed partial class World {
     public bool AtStation(Thing t) => Near(t, Footprint(t.Kind) + WorkReach)
         || t.Kind == ThingKind.Pump && Near(t, WorkReach, t.ToWorld(BellowsStand))
         || t.Kind == ThingKind.Reinforced && GlassBlowing.AtPump(this, t);
+    /// <summary>Where on the way out from a station's middle a player walks to work it: halfway into <see cref="WorkReach"/>.</summary>
+    private const float WorkSpotDepth = WorkReach / 2;
+    /// <summary>Turns, each way, tried round a station for open ground when the side the player comes from is taken.</summary>
+    private const int WorkSpotTurns = 8;
+    /// <summary>
+    /// Where the player walks to work a recipe at an anvil, a bench, a cooking table or a glass furnace, or null elsewhere and when the recipe needs nobody there.
+    /// Glass is blown from the spot in front of the furnace. At other stations it is the nearest open ground on the side the player comes from.
+    /// </summary>
+    public Vector2? WorkSpot(Thing t, string recipe) {
+        if (t.Kind == ThingKind.Reinforced) return recipe == GlassBlowing.Item ? t.ToWorld(GlassBlowing.BlowStand) : null;
+        if (t.Kind is not (ThingKind.Anvil or ThingKind.Bench or ThingKind.Cooktable) || t.Kind == ThingKind.Cooktable && !Data.Recipes[recipe].Worked) return null;
+        float away = Footprint(t.Kind) + WorkSpotDepth;
+        var toward = Player.DistanceSquaredTo(t.Pos) > .0001f ? t.Pos.DirectionTo(Player) : Vector2.Down;
+        for (int turn = 0; turn <= WorkSpotTurns; turn++)
+            foreach (int way in (ReadOnlySpan<int>)[1, -1]) {
+                if (turn == 0 && way < 0) continue;
+                var spot = t.Pos + toward.Rotated(way * turn * Mathf.Pi / WorkSpotTurns) * away;
+                if (CanStand(spot)) return spot;
+            }
+        return t.Pos + toward * away;
+    }
     /// <summary>Stations that can need someone working at them.</summary>
     public static bool Worked(ThingKind kind) => kind is ThingKind.Anvil or ThingKind.Bench or ThingKind.Cooktable or ThingKind.Packer;
     public static readonly ThingKind[] WorkedKinds = Array.FindAll(Kinds.All, Worked);

@@ -133,7 +133,9 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         };
         cell.DoubleClicked = () => {
             doubled = true;
-            if (station != null) Queue(1);
+            if (station == null) return;
+            Queue(1);
+            panel.Player.WalkToWork(station, id);
         };
         // The server answers a refusal, or a batch short of items or fuel, with its reason; the slots shake at once.
         void Queue(int batches) {
