@@ -72,6 +72,9 @@ public partial class Game {
     private async Task ExpectStarts(Thing station, string recipe, string how) =>
         await Until(() => station.Processing && station.Making == recipe, $"{recipe} starting {how}", 3);
 
+    /// <summary>Seconds of game time a worker placed beside a station has to walk to it and begin its batch.</summary>
+    private const float WorkerReachSeconds = 10;
+
     /// <summary>
     /// Waits for a station loaded for its hard-hat recipe to begin a batch: on its own, or at a station someone works, once a worker
     /// with the recipe's tool slotted comes to it, since a player cannot start an unqueued hard-hat batch.
@@ -80,7 +83,10 @@ public partial class Game {
         if (!Hosted.Worked(station)) { await ExpectStarts(station, recipe, how); return; }
         if (r.Tool != "") Require(Hosted.SlotTool(station, world.Data.PlainestTool(r.Tool, r.Tier, station.Kind)), $"The {r.Tool} {recipe} takes should fit the station's slot.");
         var crafter = AddWorker(Hosted, station.Pos + new Vector2(0, 1.2f)); Hosted.Assign(crafter, station);
-        await ExpectStarts(station, recipe, $"{how}, with a worker at it");
+        // The worker's walk to the station is run on the world's own clock, so a slow machine has no part in how long it takes.
+        Work(Hosted, WorkerReachSeconds, () => station.Processing && station.Making == recipe);
+        Require(station.Processing && station.Making == recipe, $"{recipe} must start {how}, with a worker at it, within {WorkerReachSeconds} seconds of game time.");
+        await Frames();
         Hosted.Fire(crafter);
     }
 
