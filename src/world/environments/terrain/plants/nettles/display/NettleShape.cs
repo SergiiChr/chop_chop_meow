@@ -21,7 +21,7 @@ internal static class NettleShape {
     /// <summary>The texture's leaves, each from where its stalk meets the blade to its tip, and half its width, in pixels.</summary>
     private static readonly (Vector2 Base, Vector2 Tip, float HalfWidth)[] Blades = [
         (new(248, 430), new(248, 322), 55), (new(92, 75), new(10, 70), 45), (new(268, 112), new(178, 140), 45),
-        (new(410, 432), new(492, 445), 40), (new(97, 325), new(12, 320), 42), (new(285, 200), new(318, 290), 38),
+        (new(97, 325), new(12, 320), 42), (new(292, 212), new(318, 290), 38),
     ];
     /// <summary>The leaves, lighter than scanned, with the stems' and flowers' colours, seen from both sides.</summary>
     public static readonly StandardMaterial3D Leaves = new() {
@@ -40,11 +40,15 @@ internal static class NettleShape {
     private static ImageTexture Texture() {
         var image = GD.Load<Texture2D>(Folder + "nettle_plant.png").GetImage();
         image.ClearMipmaps();
-        for (int y = 0; y < image.GetHeight(); y++)
-            for (int x = 0; x < image.GetWidth(); x++) {
-                var c = image.GetPixel(x, y);
-                image.SetPixel(x, y, Color.FromHsv((c.H + Yellower) % 1, c.S, Math.Min(1, c.V * Lighter), c.A));
-            }
+        image.Convert(Image.Format.Rgba8);
+        // Recoloured in one array rather than pixel by pixel through the engine, which is half a million calls.
+        byte[] data = image.GetData();
+        for (int i = 0; i < data.Length; i += 4) {
+            var c = Color.Color8(data[i], data[i + 1], data[i + 2]);
+            var lit = Color.FromHsv((c.H + Yellower) % 1, c.S, Math.Min(1, c.V * Lighter));
+            (data[i], data[i + 1], data[i + 2]) = ((byte)lit.R8, (byte)lit.G8, (byte)lit.B8);
+        }
+        image.SetData(image.GetWidth(), image.GetHeight(), false, Image.Format.Rgba8, data);
         image.FillRect(new Rect2I(StemSpot, new Vector2I(4, 4)), image.GetPixel(248, 380));
         image.FillRect(new Rect2I(FlowerSpot, new Vector2I(4, 4)), Flowers);
         image.GenerateMipmaps();
@@ -65,7 +69,7 @@ internal static class NettleShape {
             var foot = outward * spread;
             float height = random.RandfRange(.85f, 1.05f), lean = s == 0 ? .04f : random.RandfRange(.1f, .22f);
             Vector3 At(float t) => foot + Vector3.Up * height * t + outward * lean * t * t;
-            Stem(tool, At, height);
+            Stem(tool, At);
             float pairTurn = random.Randf() * MathF.Tau;
             for (int n = 0; n < Nodes; n++) {
                 // Each pair of leaves stands across the pair below it, and they get smaller towards the top.
@@ -83,18 +87,17 @@ internal static class NettleShape {
     }
 
     /// <summary>A thin three-sided stem in three lengths, narrowing to the top.</summary>
-    private static void Stem(SurfaceTool tool, Func<float, Vector3> at, float height) {
+    private static void Stem(SurfaceTool tool, Func<float, Vector3> at) {
         const int Segments = 3;
         var uv = Middle(StemSpot);
+        Vector3 Ring(float t, int corner) {
+            float a = corner * MathF.Tau / 3, r = Mathf.Lerp(.009f, .004f, t);
+            return at(t) + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * r;
+        }
         for (int i = 0; i < Segments; i++) {
             float t0 = i / (float)Segments, t1 = (i + 1) / (float)Segments;
-            for (int k = 0; k < 3; k++) {
-                Vector3 Ring(float t, int corner) {
-                    float a = corner * MathF.Tau / 3, r = Mathf.Lerp(.009f, .004f, t);
-                    return at(t) + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * r;
-                }
+            for (int k = 0; k < 3; k++)
                 Quad(tool, Ring(t0, k), Ring(t0, k + 1), Ring(t1, k + 1), Ring(t1, k), uv, uv, uv, uv);
-            }
         }
     }
 
