@@ -70,7 +70,7 @@ public partial class Game {
 
     /// <summary>
     /// Nothing pulls a player out of reach of the slots of an anvil with a batch queued, from an anvil with nothing to make, from one whose page is closed,
-    /// or from a stone furnace, which works by itself.
+    /// from a packing table, or from a stone furnace, which works by itself.
     /// </summary>
     private async Task CheckStationsPullOnlyWithTheirPageOpenWorkWaitingAndWithinReachOfTheirSlots() {
         await CloseWithEsc();
@@ -98,6 +98,13 @@ public partial class Game {
         await Seconds(.5f);
         Require(world.Player.DistanceTo(home) < .01f, "An anvil whose page is closed should not pull the player.");
         RemoveThings(Hosted, t => t == idle);
+
+        var packer = Hosted.Add(ThingKind.Packer, home + new Vector2(3, 0));
+        await ClickOn(packer);
+        await Seconds(.8f);
+        Require(world.Player.DistanceTo(home) < .01f, "A packing table should not pull the player.");
+        RemoveThings(Hosted, t => t == packer);
+        await CloseWithEsc();
 
         var furnace = Hosted.Add(ThingKind.Furnace, home + new Vector2(3, 0));
         Hosted.QueueBatch(furnace, "iron_bar");

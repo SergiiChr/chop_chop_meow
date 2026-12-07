@@ -1138,16 +1138,17 @@ public sealed partial class World {
     /// <summary>Turns, each way, tried round a station for open ground when the side the player comes from is taken.</summary>
     private const int WorkSpotTurns = 8;
     /// <summary>
-    /// Where the player walks to work a recipe at a station, or null when the recipe needs nobody there.
+    /// Where the player walks to work a recipe at an anvil, a bench, a cooking table or a glass furnace, or null elsewhere and when the recipe needs nobody there.
     /// Glass is blown from the spot in front of the furnace. At other stations it is the nearest open ground on the side the player comes from.
     /// </summary>
     public Vector2? WorkSpot(Thing t, string recipe) {
         if (t.Kind == ThingKind.Reinforced) return recipe == GlassBlowing.Item ? t.ToWorld(GlassBlowing.BlowStand) : null;
-        if (!Worked(t.Kind) || t.Kind == ThingKind.Cooktable && !Data.Recipes[recipe].Worked) return null;
+        if (t.Kind is not (ThingKind.Anvil or ThingKind.Bench or ThingKind.Cooktable) || t.Kind == ThingKind.Cooktable && !Data.Recipes[recipe].Worked) return null;
         float away = Footprint(t.Kind) + WorkSpotDepth;
         var toward = Player.DistanceSquaredTo(t.Pos) > .0001f ? t.Pos.DirectionTo(Player) : Vector2.Down;
         for (int turn = 0; turn <= WorkSpotTurns; turn++)
             foreach (int way in (ReadOnlySpan<int>)[1, -1]) {
+                if (turn == 0 && way < 0) continue;
                 var spot = t.Pos + toward.Rotated(way * turn * Mathf.Pi / WorkSpotTurns) * away;
                 if (CanStand(spot)) return spot;
             }
