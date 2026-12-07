@@ -10,10 +10,12 @@ public partial class Game {
         await TestClean(CheckAnIdlePlayerNearAWorkedStationWalksToItsSpotAtAWorkersPace);
         await TestClean(CheckMovementKeysWalkOutOfThePullUntilTheyAreLetGo);
         await TestClean(CheckStationsPullOnlyWithTheirPageOpenWorkWaitingAndWithinReachOfTheirSlots);
+        await TestClean(CheckAShovelInHandLeavesThePullOn);
     }
 
     /// <summary>
-    /// An anvil 3 m away with a batch queued pulls the idle player .95 m from its middle, at 2.25 m a second, half a second after its page opens.
+    /// An anvil 3 m away with a batch queued pulls the idle player .95 m from its middle, at 2.25 m a second even with Shift held,
+    /// half a second after its page opens.
     /// </summary>
     private async Task CheckAnIdlePlayerNearAWorkedStationWalksToItsSpotAtAWorkersPace() {
         await CloseWithEsc();
@@ -26,7 +28,7 @@ public partial class Game {
         ulong waited = Time.GetTicksMsec() - opened;
         Require(waited >= 400, $"The pull should wait half a second after the page opens, not {waited} ms.");
         var from = world.Player;
-        await Seconds(.4f);
+        await Holding(Key.Shift, () => Seconds(.4f));
         float pace = world.Player.DistanceTo(from) / .4f;
         Require(pace is > 1.6f and < 3, $"The pull should walk at a worker's 2.25 m a second, not {pace:0.00}.");
         await Until(() => world.Player.DistanceTo(home + new Vector2(2.05f, 0)) < .05f, "the player reaching the anvil's spot on their side", 3);
@@ -113,5 +115,32 @@ public partial class Game {
         Require(world.Player.DistanceTo(home) < .01f, "A stone furnace works by itself, so it should not pull the player.");
         RemoveThings(Hosted, t => t == furnace);
         await CloseWithEsc();
+    }
+
+    /// <summary>A shovel in hand shows the dig outline, which is no input, so an anvil still pulls the player.</summary>
+    private async Task CheckAShovelInHandLeavesThePullOn() {
+        await CloseWithEsc();
+        var home = world.Player;
+        int previousSlot = world.ActiveHotbar;
+        string previousTool = world.InHand;
+        int shovels = world.Backpack["steel_shovel"];
+        if (shovels == 0) Give(Hosted, "steel_shovel");
+        await KeyStroke(Key.Tab);
+        await DoubleClick(BagCell(c => c.TooltipText.StartsWith("Steel shovel")));
+        // Escape would put the dig outline away too.
+        await KeyStroke(Key.Tab);
+        await Until(() => panel.Player.Mode is ClickMode.Dig, "the shovel in hand showing the dig outline", 2);
+        var anvil = Hosted.Add(ThingKind.Anvil, home + new Vector2(3, 0));
+        Hosted.QueueBatch(anvil, "steel_parts");
+        await ClickOn(anvil);
+        await Until(() => world.Player.DistanceTo(home + new Vector2(2.05f, 0)) < .05f, "the anvil pulling the player with the shovel in hand", 4);
+
+        RemoveThings(Hosted, t => t == anvil);
+        await CloseWithEsc();
+        world.SelectHotbar(previousSlot);
+        if (previousTool != "") world.SelectInHand(previousTool);
+        if (shovels == 0) Drop(Hosted, "steel_shovel");
+        Warp(Hosted, home);
+        await Until(() => world.Player.DistanceTo(home) < .05f && panel.Player.Mode is ClickMode.Normal, "returning to the clearing with empty hands", 2);
     }
 }

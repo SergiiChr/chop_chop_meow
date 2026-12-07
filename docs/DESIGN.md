@@ -327,6 +327,7 @@ UI and input:
 | `src/Saves.cs`, `src/Settings.cs`, `src/Launch.cs` | The save slots with quick save and load, the settings file and the command line |
 | `src/actors/player/PlayerControl.cs` | The player in the world: walking, gathering, lifting crates, placing buildings, the remove selector, clicking things and using Space, and `ClickMode`, what the next click does |
 | `src/actors/player/InteractionApproach.cs` | The player's cancellable walk to a selected thing before using it once |
+| `src/actors/player/WorkSpotPull.cs` | The walk at a worker's pace to the work spot of a station whose page is open, after half a second without input |
 | `src/actors/player/WalkKeys.cs` | The movement keys and Shift held by code that plays the player: the performance run and the firebug chase |
 | `src/ui/Hotbar.cs` | The tool belt: illustrated menu badges and nine saved item/plan references, assignment and use |
 

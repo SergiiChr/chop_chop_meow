@@ -191,7 +191,7 @@ public sealed class PlayerControl {
         }
         bool right = Input.IsMouseButtonPressed(MouseButton.Right);
         StepOntoBlowStand();
-        workSpotPull.Tick(right || cabinApproach.Active || Mode is not ClickMode.Normal || !cursor.Empty || world.Door != Doorway.None || HeldDirection() != Vector2.Zero, dt);
+        workSpotPull.Tick(right || cabinApproach.Active || Mode is not (ClickMode.Normal or ClickMode.Dig) || !cursor.Empty || world.Door != Doorway.None || HeldDirection() != Vector2.Zero, dt);
         var direction = cabinApproach.Active ? cabinApproach.Direction()
             : interactionApproach.Direction(world.Door == Doorway.None ? HeldDirection() : Vector2.Zero, panel.Selection.Thing);
         direction = Gather(direction, right, dt);
@@ -381,7 +381,8 @@ public sealed class PlayerControl {
 
     private void Walk(Vector2 direction, bool right, float dt) {
         bool wasSprinting = world.Me.Sprinting;
-        world.Me.Sprinting = world.Me.SurfaceCrossing.Crossing == null && Sprints(direction != Vector2.Zero);
+        // A walk at a worker's pace never sprints.
+        world.Me.Sprinting = world.Me.SurfaceCrossing.Crossing == null && !interactionApproach.Slow && Sprints(direction != Vector2.Zero);
         if (!wasSprinting && world.Me.Sprinting && world.Backpack[World.TorchItem] > 0) world.CancelTorchKindling();
         var wanted = !world.Occupied ? direction : Vector2.Zero;
         Vector2 step;
@@ -397,7 +398,7 @@ public sealed class PlayerControl {
         if (followingTunnelFace) move = move.LimitLength(world.Player.DistanceTo(world.Tunnel.DigStand));
         if (world.Me.SurfaceCrossing.Crossing != null) world.MovePlayer(direction * (dt * world.PlayerSpeed), dt);
         else if (cabinApproach.Active) cabinApproach.Move(move.Length(), dt);
-        else if (interactionApproach.Active) interactionApproach.Move(move.Length() * (interactionApproach.Slow ? World.WorkerSpeed / world.Data.WalkSpeed : 1), dt);
+        else if (interactionApproach.Active) interactionApproach.Move(interactionApproach.Slow ? step.Length() * dt * World.WorkerSpeed : move.Length(), dt);
         else world.MovePlayer(move, dt);
         // Other players underground see the same facing: the view in first person and the walk overhead.
         if (step != Vector2.Zero) world.Caves.Face(view.FirstPerson ? view.FirstPersonForward : walked);
