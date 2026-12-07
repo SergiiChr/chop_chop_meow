@@ -42,17 +42,26 @@ public partial class Game {
         await Frames();
     }
 
-    /// <summary>A player counts as the blower within a metre of the spot, and steps onto it once the batch starts so the pipe reaches the fire.</summary>
+    /// <summary>A player counts as the blower within a metre of the spot, and steps onto it half a second later so the pipe reaches the fire.</summary>
     private async Task CheckABlowerStartingOffTheSpotStepsOntoIt() {
         var home = world.Player;
         var forge = GlassFurnace(Hosted, home + new Vector2(3, 0));
         var pumper = HireAtGlassFurnace(Hosted, forge, JobKind.Bellows);
         var front = forge.ToWorld(GlassBlowing.BlowStand);
-        Warp(Hosted, forge.ToWorld(GlassBlowing.BlowStand + new Vector2(0, .9f)));
+        var start = forge.ToWorld(GlassBlowing.BlowStand + new Vector2(0, .9f));
+        Warp(Hosted, start);
+        await Until(() => {
+            forge.Heat = 80;
+            return world.Find(forge.Id)?.GlassBlower == world.Me.Id;
+        }, "the player 0.9 m further out than the glass blower's spot starting the batch", 4);
+        ulong blowing = Time.GetTicksMsec();
+        await Until(() => { forge.Heat = 80; return world.Player.DistanceTo(start) > .02f; }, "the blower stepping toward the spot", 3);
+        ulong waited = Time.GetTicksMsec() - blowing;
+        Require(waited >= 400, $"The blower should wait half a second before stepping onto the spot, not {waited} ms.");
         await Until(() => {
             forge.Heat = 80;
             return world.Player.DistanceTo(front) < .05f && world.Find(forge.Id)?.GlassBlower == world.Me.Id;
-        }, "the player 0.9 m further out than the glass blower's spot starting the batch and stepping onto the spot", 6);
+        }, "the blower on the spot, blowing again", 4);
 
         Warp(Hosted, home);
         await Until(() => world.Player.DistanceTo(home) < .1f, "returning to the clearing", 2);

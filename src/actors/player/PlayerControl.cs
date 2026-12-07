@@ -53,6 +53,8 @@ public sealed class PlayerControl {
     private readonly CabinApproach cabinApproach;
     private readonly InteractionApproach interactionApproach;
     private readonly WorkSpotPull workSpotPull;
+    // Seconds the player has been the glass blower without input.
+    private float blowerIdle;
     private Momentum momentum;
     private (int Boat, int Thrust, int Helm) rowing;
     /// <summary>The way the player last walked, which is the way Space swings.</summary>
@@ -115,9 +117,14 @@ public sealed class PlayerControl {
         interactionApproach.Start(station, spot, false, _ => { }, $"No clear path to the {world.Lower(world.Data.Name(station.Kind))}.");
     }
 
-    /// <summary>Once the player's glass batch starts from anywhere near the glass blower's spot, walks them onto it, so the pipe reaches the fire.</summary>
-    private void StepOntoBlowStand() {
-        if (cabinApproach.Active || interactionApproach.Active || GlassBlowing.BlownBy(world, world.Me.Id) is not Thing forge) return;
+    /// <summary>
+    /// Once the player blows glass from anywhere near the glass blower's spot, walks them onto it after <see cref="WorkSpotPull.Delay"/> without input,
+    /// so the pipe reaches the fire.
+    /// </summary>
+    private void StepOntoBlowStand(bool busy, float dt) {
+        var forge = GlassBlowing.BlownBy(world, world.Me.Id);
+        blowerIdle = busy || forge == null ? 0 : blowerIdle + dt;
+        if (blowerIdle < WorkSpotPull.Delay || interactionApproach.Active || forge == null) return;
         interactionApproach.Start(forge, forge.ToWorld(GlassBlowing.BlowStand), false, _ => { }, "No clear path to the front of the furnace.", anySelection: true);
     }
 
@@ -190,8 +197,9 @@ public sealed class PlayerControl {
             return;
         }
         bool right = Input.IsMouseButtonPressed(MouseButton.Right);
-        StepOntoBlowStand();
-        workSpotPull.Tick(right || cabinApproach.Active || Mode is not (ClickMode.Normal or ClickMode.Dig) || !cursor.Empty || world.Door != Doorway.None || HeldDirection() != Vector2.Zero, dt);
+        bool busy = right || cabinApproach.Active || Mode is not (ClickMode.Normal or ClickMode.Dig) || !cursor.Empty || world.Door != Doorway.None || HeldDirection() != Vector2.Zero;
+        StepOntoBlowStand(busy, dt);
+        workSpotPull.Tick(busy, dt);
         var direction = cabinApproach.Active ? cabinApproach.Direction()
             : interactionApproach.Direction(world.Door == Doorway.None ? HeldDirection() : Vector2.Zero, panel.Selection.Thing);
         direction = Gather(direction, right, dt);

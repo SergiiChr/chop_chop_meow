@@ -9,7 +9,7 @@ namespace ChopChopMeow;
 /// </summary>
 internal sealed class WorkSpotPull(World world, SidePanel panel, InteractionApproach approach) {
     /// <summary>Seconds the player stays idle, with the station's page open and work there, before the walk starts or goes on.</summary>
-    private const float Delay = .5f;
+    internal const float Delay = .5f;
     // Seconds the player has been idle while the station pulls them.
     private float idle;
 

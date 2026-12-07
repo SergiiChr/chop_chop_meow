@@ -872,7 +872,8 @@ Each attempt uses 5 Sand and 1 coal from the fuel slot.
 
 Work in pairs.
 The glass blower stands in front, faces the furnace and aims the pipe at the glowing center of the chamber.
-A player counts as the glass blower while standing still within 1 m of that spot, and steps onto it once the batch starts.
+A player counts as the glass blower while standing still within 1 m of that spot, and steps onto it after half a second
+without input.
 Double-click the Glass jar card to walk there.
 The other person presses Space or clicks Pump to walk to the bellows and work them.
 Either job can be done by a player or a hired worker.
