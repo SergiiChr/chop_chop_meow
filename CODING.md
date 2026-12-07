@@ -2,6 +2,7 @@
 
 Project rules on top of the global coding and testing guides.
 `./build.py check` enforces the parts a tool can check.
+Lines have no length limit, in place of the global guide's 120 characters: C#, GDScript and Markdown are not wrapped at a fixed width, and Python is wrapped by `ruff format`.
 
 ## C#
 
