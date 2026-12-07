@@ -10,7 +10,8 @@ internal sealed class GlassBlowing(World world) {
     internal const string Item = "glass_jar", Tool = "glass blowing pipe";
     private const string NeedPipe = "Needs a steel pipe in the Glass blowing pipe slot";
     internal const float Seconds = 10, ResultSeconds = 1, OverheatSeconds = .5f;
-    private const float Reach = .45f;
+    /// <summary>How far from its spot, in metres, a player stands to work the bellows, or to blow glass.</summary>
+    private const float Reach = .45f, BlowReach = 1;
     internal static readonly float MinHeat = World.FurnaceHeat(1300), MaxHeat = World.FurnaceHeat(1600);
     internal static readonly Vector2 BlowStand = new(0, 1.7f);
 
@@ -31,6 +32,12 @@ internal sealed class GlassBlowing(World world) {
             }
         }
         return closest;
+    }
+
+    /// <summary>The furnace whose glass this player blows, or null.</summary>
+    internal static Thing? BlownBy(World world, int player) {
+        foreach (var forge in world.ThingsOf(ThingKind.Reinforced)) if (forge.GlassBlower == player) return forge;
+        return null;
     }
 
     /// <summary>Whole degrees without rounding an out-of-range reading into the working range.</summary>
@@ -69,7 +76,7 @@ internal sealed class GlassBlowing(World world) {
         } else {
             forge.GlassBlower = Blower(forge);
         }
-        bool paired = forge.GlassBlower != 0 && (PlayerAt(forge, World.BellowsStand, still: false) != 0 || WorkerAt(forge, JobKind.Bellows, WorkerWorkState.Pumping) != 0);
+        bool paired = forge.GlassBlower != 0 && (PlayerAt(forge, World.BellowsStand, still: false, Reach) != 0 || WorkerAt(forge, JobKind.Bellows, WorkerWorkState.Pumping) != 0);
         if (!forge.Processing) {
             if (!paired || !InRange(forge.Heat)) { forge.GlassBlower = 0; return; }
             world.StartStationBatch(forge, recipe, wasBurning);
@@ -122,7 +129,7 @@ internal sealed class GlassBlowing(World world) {
         if (forge.GlassResult != GlassResult.None && forge.GlassBlower == -w.Id) { w.Status = "Finishing a glass batch"; return false; }
         if (WorkBlock(forge) is string reason) { w.Status = reason; return false; }
         int other = WorkerAt(forge, JobKind.Bellows, WorkerWorkState.Pumping);
-        if (PlayerAt(forge, World.BellowsStand, still: false) != 0 || other != 0 && other != -w.Id) {
+        if (PlayerAt(forge, World.BellowsStand, still: false, Reach) != 0 || other != 0 && other != -w.Id) {
             w.Status = "Bellows are manned";
             return false;
         }
@@ -147,11 +154,11 @@ internal sealed class GlassBlowing(World world) {
     }
 
     private int Blower(Thing forge) {
-        int player = PlayerAt(forge, BlowStand, still: true);
+        int player = PlayerAt(forge, BlowStand, still: true, BlowReach);
         return player != 0 ? player : WorkerAt(forge, JobKind.BlowGlass, WorkerWorkState.Blowing);
     }
 
-    private int PlayerAt(Thing forge, Vector2 offset, bool still) {
+    private int PlayerAt(Thing forge, Vector2 offset, bool still, float reach) {
         Vector2 spot = forge.ToWorld(offset);
         foreach (var p in world.Players) {
             if (p.SleepingAt != 0 || p.Sheltered != 0 || p.Door != Doorway.None || p.RespawnIn != 0 || p.Mauled) continue;
@@ -159,7 +166,7 @@ internal sealed class GlassBlowing(World world) {
             if (still && !canBlow) continue;
             var pos = new Vector2(p.PlayerX, p.PlayerY);
             float distance = pos.DistanceSquaredTo(spot);
-            if (distance <= Reach * Reach && ClosestWorkSpot(forge, pos, distance, canBlow)) return p.Id;
+            if (distance <= reach * reach && ClosestWorkSpot(forge, pos, distance, canBlow)) return p.Id;
         }
         return 0;
     }
