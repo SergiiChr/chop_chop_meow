@@ -15,7 +15,7 @@ public sealed class FilterState {
 /// Drop an item on a row to add it, click one to take it off; a row shows its items in the order they were added.
 /// An empty row lets nothing through, and Everything (an "A" cell, first in the item list) lets all through and stands alone in its row.
 /// The item list runs in <see cref="GameData.ListOrder"/>, with crates of goods after the items in their goods' order, and crates of mixed goods last.
-/// A crate of a good the village buys can be named too; a trading post has only the row of crates workers bring, and an empty one takes no deliveries.
+/// A crate of a good Town buys can be named too; a trading post has only the row of crates workers bring, and an empty one takes no deliveries.
 /// A plain pile has only the row of what workers bring, naming one resource, which also sets what they take.
 /// A barrel has the same single row and names one liquid. Neither offers Everything.
 /// A placed crate's filters name no crate.

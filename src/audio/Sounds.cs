@@ -69,7 +69,7 @@ public partial class Sounds : Node {
         ["hire_sign"] = -7,
         ["page_turn"] = -6,
         ["paper_fall"] = -4,
-        ["payment_from_village_arrives"] = -6,
+        ["payment_from_town_arrives"] = -6,
         ["wolf_growl_distance"] = -11,
         ["wolf_howl"] = -11,
         ["wolf_howl_group"] = -11,

@@ -79,6 +79,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --neighbor` | Show a second player working at the bench |
 | `--showcase --brickwork` | Make stone bricks beside a brick pile. Add `--panel` for both bench output slots or `--brickwork-worker` for a worker cutting. `--bench-recipe black_powder` or `--bench-recipe explosive_charge` has the worker make that at the bench instead, with a mortar slotted. |
 | `--showcase --pier open` | Show the finished Pier with three boats. Use `dock` to start beside one boat, `marked`, `delivering` or `supplied` for Pier construction, `keel`, `planking` or `launch` to watch the hull take shape, and `row`, `reverse`, `turn` or `passenger` to see the crew afloat. Add `--pier-low-tide` to expose the footings. |
+| `--showcase --ferry shore` | Bring a crew in on the ferry off the open shore. Use `pier` for the same at a Pier's end, `shore-dusk` or `pier-dusk` to send a crew home, `shore-cart` or `pier-cart` for a trade cart's trip, and `wade` to walk the player along the flooded beach. Add `--ferry-crew 12` to set the crew and `--ferry-low-tide` to uncover the beach. |
 | `--showcase --surface-crossing 0.67` | Cross a ledge of the given height in metres. Use a negative height to go down, `--surface-angle 30` to cross it diagonally, `--surface-stop` to let go on commitment, or `--surface-manual` to control the walker. Add `--surface-wolf` for a wolf at dusk hunting the player on the far side. Set its distance from the ledge in metres with `--surface-wolf-start`. |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |
 | `--showcase --hide-ui` | Hide the interface, leaving only the world in a screenshot |
@@ -562,6 +563,10 @@ The world is a fixed 216×216-tile valley.
 It opens onto the sea at the bottom of the screen, which cannot be drunk. Boats from a Pier can head out to sea.
 Impassable mountain ranges close in from the left and right toward the valley's inland end, and a lake lies in the middle.
 You can wade 2 metres into the lake's shallows, and so can workers and wolves.
+Water slows whoever walks through it, you, workers and wolves alike, more the deeper it is: not at all at the water's
+edge and down to half speed knee-deep, walking or sprinting.
+The lake's shallows are ankle-deep and slow you a little. A Badlands river and the beach under a high tide are knee-deep.
+In deeper water you wade at a walk, rocking from side to side with your arms out.
 Things can fall into the shallows and sink to the lake bed, except a page, which floats.
 A building's middle stays 0.8 m back from the shore, so a large one, such as a cabin, may still reach a little over
 the shallows.
@@ -793,7 +798,7 @@ An item discovered while the map is open reveals its name and icon without reope
   When a tree has one result, it connects the item and result on a straight line.
   Tools that can strike wolves show **Weapon**, including Torch and Steel bucket. Torch also shows **Source of light**.
   Mortar and pestle is a recipe tool only.
-  Items the village buys say **Can be sold for profit.**
+  Items Town buys say **Can be sold for profit.**
   A station's tree shows what it makes. Empty branches are hidden. Click a card to highlight it on the main map, or
   Alt-click a discovered card to open its tree. The upper-left **Recipe map** button returns to the view you left.
 
@@ -890,7 +895,7 @@ Its other recipes cook on their own:
 
 Pour jam into a bottle, steel bucket or barrel. The same bottle shows pink gauge bars for jam and blue bars for water. Each can of jam takes 1 L and 1 tin can.
 The canning station (2 steel bars, 8 planks) seals jam or meat stew over one wood, coal or charcoal.
-The village buys canned jam at a base price of 80 coins per can, but does not buy loose or bottled jam.
+Town buys canned jam at a base price of 80 coins per can, but does not buy loose or bottled jam.
 Raw meat sells as it is, in crates.
 
 A berry restores 5% hunger and crushed berries restore 55%. A liter of bottled jam or a can of jam fills hunger to 100%.
@@ -1340,7 +1345,7 @@ While the wheat grows, the panel shows how much growing time is left and says wh
   When a growing plot runs dry, the hauler takes a steel bucket from a tool station, fills it at the lake or a full
   barrel, and walks around the plot, pouring at four spots.
 
-Wheat seeds and fertilizer can also be bought from the village.
+Wheat seeds and fertilizer can also be bought from Town.
 
 ## Trading post
 
@@ -1351,7 +1356,7 @@ The tabs and Filters share a slate-blue background, active controls have a gold 
 
 The market works like a station with six unlabeled input boxes and six output boxes.
 It only takes packed crates.
-The village pays for:
+Town pays for:
 
 - raw meat, burnt steak, berries, bread, meat stew, canned jam, canned meat stew;
 - steel axes, pickaxes, shovels and hammers.
@@ -1360,14 +1365,18 @@ Anything else in a crate goes as a donation: the cart takes it and pays nothing 
 The returning cart says what was donated.
 A crate whose firebugs have all died stays in the market as an empty crate, and the next cart takes it as a donation too.
 A sale pays for the goods and the crate.
-Load crates and press Sell goods. A cart takes them to Bramblewick and returns 30 seconds later with the coins.
-Bought goods also arrive in the output boxes.
+Load crates and press Sell goods. A courier pulls them on a cart to the ferry, rides to Town and comes back the same
+way with the coins.
+Bought goods also arrive in the output boxes when their cart is home.
+A trade takes as long as the walk and the crossing take: about a minute from a trading post by the sea, and longer
+the further the post stands from it. See [the ferry](#the-ferry-to-town).
 
 The Filters button opens the list of crates workers bring here without hiding the price sheet.
 With no crates named, workers bring nothing.
 Tick Send when full and the cart leaves on its own once all six boxes hold a crate.
 
-Trade carts keep their timing: a cart walks down the valley at a steady pace, fades out once it is well along, and waits out of view before walking back.
+The road strip in the market shows each cart on its way and about how many seconds are left until the next is home.
+A cart rolls round buildings and takes a Pier's stairs. One with no way through waits, and the game says so.
 
 ### Coins and wage slot
 
@@ -1380,7 +1389,7 @@ The slot only holds coins, and you can move coins in or out by hand.
 
 ### Price sheet
 
-The price sheet stays open to the left of the trading post and lists sell and buy prices with a Buy button for what the village sells:
+The price sheet stays open to the left of the trading post and lists sell and buy prices with a Buy button for what Town sells:
 
 | Goods | Sold by |
 | --- | --- |
@@ -1389,15 +1398,14 @@ The price sheet stays open to the left of the trading post and lists sell and bu
 | Filled bottle, empty bottle | One bottle |
 | Wheat seeds, fertilizer | Crate of 4 |
 
-The sheet only shows sale prices as last heard from the village and says how many days old they are.
-It updates when a cart returns, or when a worker on Manage deliveries is sent to fetch fresh prices (a one-time errand down the road and back).
+The sheet only shows sale prices as last heard from Town and says how many days old they are.
+It updates when a cart returns, or when a worker on Manage deliveries is sent to fetch fresh prices (a one-time errand to Town and back on the ferry).
 That worker also carries what the cart brings back, other than coins, to storage.
-Errand runners only walk a short way down the valley before fading from view.
 
 ### Prices
 
 A sale pays every unit at the price before it, then lowers the price by what it sold; a day restores one day's worth.
-The village pays the full price for three crates of berries and two of each meat a day before food prices slowly slip.
+Town pays the full price for three crates of berries and two of each meat a day before food prices slowly slip.
 Every steel tool sold lowers its price sharply, and about a crate of each a day keeps them steady ([docs/ECONOMY.md](docs/ECONOMY.md)).
 
 Buying costs a fixed 1.25× the base price, so a buy-and-resell loop never profits.
@@ -1444,8 +1452,14 @@ The crew overview shows each worker's jobs as numbered chips in that order, with
   They take the closest open campfire seats they can reach, up to six workers per fire, and the fire burns while they sit at it, with no wood if it has none.
   Workers without a fire seat sit on the ground facing each other in groups of up to three.
   When the crew changes, a worker keeps their ground seat unless they take an open seat by a fire.
-- As dusk falls they walk to the nearest trading post and head off down the valley like a trade cart, fading from view, then walk back in the same way at dawn.
+- As dusk falls they put their tools back, walk to the ferry and ride to Town. At dawn the ferry brings them back, and
+  they walk from it to their jobs.
 - Assignments and anything they carry stay as they were.
+- A worker with no way to the ferry stays where they are for the night, shown as "Cut off from the ferry", and goes
+  back to work at dawn.
+- A new hire starts in Town and comes on the next ferry: at once by day, at dawn otherwise.
+- What a dismissed worker carried is left in a recovery box where they stand, or by the nearest trading post when they
+  are in Town, on the ferry or wading to it.
 - While they are away a forge cools and an anvil stops.
 
 An unpaid worker strikes, standing with a "No pay - no work" sign, and owed wages stop growing until the strike is settled.
@@ -1501,6 +1515,30 @@ as the forepaws reach for the landing.
 A wolf goes round a taller ledge. If you stand on top of one it cannot get up, it tries once, falls back and
 leaves you alone for a while.
 
+## The ferry to Town
+
+Everyone who goes to Town or comes from it takes the ferry: workers at dusk and dawn, a new hire, the worker sent for
+fresh prices, and every trade cart.
+
+- **Without a Pier** one ferry serves the valley. It cannot dock, so it stops 4 metres short of the shore, at the
+  stretch nearest your oldest trading post, or nearest the starting clearing while you have none.
+  It lowers its ramp, and workers hop off into the water one by one and wade ashore. A cart rolls down the ramp and
+  through the water.
+- **A finished Pier** has a ferry of its own, which lands at the end of the Pier's finger. It comes in faster, and a
+  crew files off across the ramp two abreast without getting wet. A crew boards there the same way.
+- **More Piers** mean more ferries, which run at the same time. Everyone takes the ferry that gets them there soonest,
+  counting the walk to it and the wait for it.
+
+A ferry waits out of view until someone needs it. It sails in when someone sets off for it and waits at its landing
+until everyone on their way to it is aboard. A ferry bringing someone back from Town is out of view for a few seconds.
+The first few workers aboard stand on deck and the rest sit in the cabin. A ferry carries two carts at a time, and a
+third waits for its next trip.
+At dawn the ferries sail into view with the crew aboard.
+
+You cannot board a ferry or wade out to it. A rowing boat cannot row through one, and you cannot get out of a boat
+where a ferry lands. A ferry waits for a boat in its way.
+A Pier cannot be taken down while its ferry is in view or someone is on a trip by it.
+
 ## Pier
 
 Mark a Pier for free from the building plans at an open stretch of sea shore.
@@ -1509,7 +1547,8 @@ Marking the site reserves room for the deck and steps. You can still collect san
 The marked site immediately accepts 100 wood planks and 100 stone bricks. Deliver them from your backpack or assign a worker to **Haul**.
 Once both are delivered, hold right mouse on the site with a hammer in your backpack or assign a worker to **Build**. A lone builder needs one workday.
 
-The finished Pier has a workbench in its shed, a dry dock and three berths.
+The finished Pier has a workbench in its shed, a dry dock and three berths along one side of its long finger.
+The [ferry to Town](#the-ferry-to-town) lands at the finger's end.
 At the high edge, plant a hand and a boot on the planks to climb up from the beach, or hop down to the sand.
 You can also take the stairs.
 Supply the dry dock with 30 wood planks, 10 wood parts and 5 steel parts for one boat with oars.
@@ -1520,6 +1559,7 @@ Assign a worker to **Build boats** to make a boat whenever a berth is free.
 Click the recipe again to take the hat off. A hull already started can be finished, and workers stop bringing supplies for the next one.
 Only one player or worker can work on a hull at a time.
 They fit the ribs to the keel, hammer on the planks and give the stern a final push. The boat floats off the slip and glides around the Pier into its reserved dock.
+It waits while a ferry lies at the end of the Pier.
 The roof stays on, and your view stays where you entered the shed while you build. After the push, you walk out onto the open deck beside the shed as the boat glides away.
 You cannot walk while you work in the shed. Choose **Exit building** to step out and leave the hull where you got to.
 A different builder can take over without spending the materials again.
@@ -1582,7 +1622,7 @@ A miss and a late swing do not hurt the wolf.
 Your character can start to wind up on the press, before the server confirms the swing.
 Only a confirmed swing can hit.
 Friendly fire is always on. Any damaging swing can hit a worker or another player in its path, even if you aimed at
-something else. Blood sprays from a hit as it lands, and the one struck recoils. A missed swing keeps its motion and
+something else. A worker boarding a ferry, aboard it or coming off it cannot be hit. Blood sprays from a hit as it lands, and the one struck recoils. A missed swing keeps its motion and
 whoosh but shows no blood or reaction.
 A player killed in a fight respawns as usual. A worker starts at 100 health, dies permanently at zero and is healed fully at dawn.
 Players and workers killed in combat leave a body for one in-game day, separate from the recovery box holding their

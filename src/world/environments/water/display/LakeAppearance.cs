@@ -12,7 +12,7 @@ public static class LakeAppearance {
     private const float ReviewSeconds = 1.25f;
     private static readonly StringName ReviewTime = "review_time";
     /// <summary>Height of the water's surface at rest over the valley floor.</summary>
-    internal const float Level = .025f;
+    internal const float Level = Terrain.LakeLevel;
     /// <summary>Columns and rows of vertices in one tile of a large surface, which Godot leaves undrawn while it is off screen.</summary>
     private const int TileVertices = 100;
     private static Shader? shader;

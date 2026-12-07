@@ -343,7 +343,7 @@ public partial class HeatDial : Control {
     }
 }
 
-/// <summary>The road from the trading post to the village, with each cart drawn where it is on its trip.</summary>
+/// <summary>The road from the trading post to Town, with each cart drawn where it is on its trip.</summary>
 public partial class CartRoad : Control {
     public Texture2D? Cart { get; set; }
     /// <summary>How far each cart on this road has gone, out and back, from 0 to 1.</summary>

@@ -33,7 +33,7 @@ public static class ProgressionChecks {
             grew = false;
             if (HasTool("axe")) { grew |= have.Add("wood"); grew |= have.Add("acorn"); }
             foreach (var ore in new[] { "iron_ore", "coal", "tin_ore", Saltpeter.Item }) if (HasTool("pickaxe")) grew |= have.Add(ore);
-            // Crates of berries sold at a signpost buy what the village sells, the first pickaxe among it.
+            // Crates of berries sold at a signpost buy what Town sells, the first pickaxe among it.
             if (built.Contains(ThingKind.Signpost) && have.Contains("crate") && have.Contains("berries")) foreach (var item in data.Market.Buys.Keys) grew |= have.Add(item);
             if (HasTool("rake")) grew |= have.Add("leaves");
             if (HasTool("net")) grew |= have.Add("firebug");
@@ -59,7 +59,7 @@ public static class ProgressionChecks {
         }
         var unreachable = data.Items.Keys.Where(id => id != Inventory.Coins && !data.Market.Buys.ContainsKey(id) && !have.Contains(id)).Concat(data.Buildings.Keys.Where(kind => !built.Contains(kind)).Select(kind => kind.Id())).ToList();
         Require(unreachable.Count == 0, $"everything should be reachable from a fresh start: {string.Join(", ", unreachable)}");
-        // The village never takes the tools that make crates, so selling cannot strand the player.
+        // Town never takes the tools that make crates, so selling cannot strand the player.
         Require(!data.Market.Sells.Keys.Any(id => id is "stone_chisel" or "wood_hammer"), "bootstrap tools must not be sellable");
         // The first pickaxe, and a lost axe, are bought with berry money; a crate needs only planks and a mallet.
         Require(data.Market.Sells.ContainsKey("berries"), "berries must be sellable");

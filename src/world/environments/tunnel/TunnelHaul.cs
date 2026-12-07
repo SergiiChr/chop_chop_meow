@@ -30,7 +30,7 @@ internal sealed class TunnelHaul(World world) : PlaceHaul(world) {
             if (spot.Remaining != 0 || distance >= nearest) continue;
             bool claimed = false;
             foreach (var other in world.Workers) {
-                if (other == worker || !world.OnDuty(other) || other.WageDebt > 0 || other.Away > 0 || other.Commute > 0) continue;
+                if (other == worker || !world.OnDuty(other) || other.WageDebt > 0 || other.Passage != Passage.None) continue;
                 if (other.Plan.To == spot || other.Destination == spot.Id && other.Bag.Free(Explosives.Item) > 0) {
                     claimed = true;
                     break;

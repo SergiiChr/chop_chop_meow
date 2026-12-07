@@ -18,7 +18,7 @@ public static class HiringChecks {
     /// </summary>
     private static void CheckHiringOfferPaysUpFrontFromTheBankFirst(GameData data) {
         var world = EmptyWorld(data);
-        var sign = world.Add(ThingKind.Signpost, new Vector2(10, 10));
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
         world.Player = sign.Pos;
         var cheap = data.HireOffers.OrderBy(o => o.Upfront).First(); var dear = data.HireOffers.OrderBy(o => o.Upfront).Last();
         Require(cheap.Wage > dear.Wage, "a smaller payment up front must come with a higher wage");

@@ -8,6 +8,8 @@ namespace ChopChopMeow;
 public sealed class Piers(World world) : IWalkingSurface {
     internal const string LaunchBlockedText = "Clear the slip and the launch dock.";
     private const float PlacementReach = 8, WorkReach = 1.2f;
+    /// <summary>Metres from a Pier's shore anchor within which a spot can be on or beside its decks.</summary>
+    private static readonly float DeckReach = PierSite.Finger.End.Y + 2;
     private readonly Dictionary<int, (int Key, string Text)> wants = new();
     public float StageSeconds => world.Data.WorkdaySeconds;
 
@@ -20,8 +22,8 @@ public sealed class Piers(World world) : IWalkingSurface {
     internal float? Height(Vector2 at, out bool nearDeck) {
         nearDeck = false;
         foreach (var pier in world.ThingsOf(ThingKind.Pier)) {
-            // The finger ends nine metres out. Include the actor's whole stride at the perimeter.
-            if (pier.PierStage != PierStage.Open || pier.Pos.DistanceSquaredTo(at) > 11 * 11) continue;
+            // Include the actor's whole stride past the end of the finger.
+            if (pier.PierStage != PierStage.Open || pier.Pos.DistanceSquaredTo(at) > DeckReach * DeckReach) continue;
             nearDeck = true;
             if (PierSite.Height(pier, at) is float y) return y;
         }
@@ -43,6 +45,7 @@ public sealed class Piers(World world) : IWalkingSurface {
 
     internal string? DismantleBlock(Thing pier) {
         if (pier.BoatBerth != 0) return "Finish the hull in the dry dock first.";
+        if (world.Ferries.Busy(pier)) return "Wait for the ferry to finish its trip.";
         for (int berth = 0; berth < Boats.Berths; berth++)
             if (world.Boats.Docked(pier, berth) != null || world.Boats.Arriving(pier, berth)) return "Move the boats out of their berths first.";
         if (pier.PierStage != PierStage.Open) return null;
@@ -62,7 +65,7 @@ public sealed class Piers(World world) : IWalkingSurface {
         for (int x = -5; x <= 2; x++) {
             var bank = shore + new Vector2(x, -1.7f).Rotated(rotation);
             if (!world.CanStandDry(bank) || Terrain.Sea(bank)) return "Leave an open stretch of sea shore for the Pier.";
-            for (int z = 3; z <= 9; z += 2) {
+            for (int z = 3; z <= PierSite.Finger.End.Y + 1; z += 2) {
                 var sea = shore + new Vector2(x, z).Rotated(rotation);
                 if (!Terrain.Sea(sea) || Terrain.FromMountains(sea) < 1) return "Leave open water around the Pier.";
             }

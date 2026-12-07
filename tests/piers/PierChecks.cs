@@ -91,11 +91,12 @@ public static class PierChecks {
 
     private static void CheckReservedHullUsesAnOpenCourse(GameData data) {
         var world = EmptyWorld(data);
-        var pier = PlaceFinishedPier(world, -23);
+        // Ten metres along this stretch of shore, a neighbor's deck lies across the courses to the two inner berths.
+        var pier = PlaceFinishedPier(world, 20);
         pier.BoatBerth = 2;
         pier.BoatStage = BoatStage.Launch;
         pier.BoatProgress = 1;
-        var neighbor = PlaceFinishedPier(world, -13.5f);
+        var neighbor = PlaceFinishedPier(world, 30);
         string save = world.Serialize();
         neighbor.Pos += Terrain.Sideways * 30;
         world.Deserialize(save);
@@ -104,7 +105,7 @@ public static class PierChecks {
         world.Player = PierSite.Door(pier);
         world.Piers.StartBoat(pier);
         world.Tick(.1f);
-        world.Boats.Tick(30);
+        world.Boats.Tick(45);
         Require(world.Boats.Docked(pier, 2) != null && world.Boats.Docked(pier, 1) == null && pier.BoatBerth == 0,
             "a saved hull must launch into the clear outside berth when a neighboring deck blocks the old reservation");
     }
@@ -448,7 +449,7 @@ public static class PierChecks {
             world.Boats.Tick(.25f);
             Require(boat.Pos.DistanceTo(released) is > .05f and < 1, "the empty boat must move on from the push without jumping");
             world.Tick(2);
-            world.Boats.Tick(30);
+            world.Boats.Tick(45);
             Require(world.Boats.Docked(pier, berth) == boat && boat.Pos.IsEqualApprox(world.Boats.DockPoint(pier, berth)),
                 "the empty boat must glide all the way into its own dock");
         }
@@ -465,15 +466,15 @@ public static class PierChecks {
         var world = EmptyWorld(data);
         var pier = PlaceFinishedPier(world);
         var boat = world.Boats.Launch(pier, 2);
-        // Version 26 placed the last dock slightly closer to shore, making its final approach longer.
-        boat.Boat!.LaunchLeft = new BoatLaunch(new(-.15f, 10.65f)).Seconds;
+        // A launch saved while its course was longer, as the one to the middle dock is, has more seconds left than the course now takes.
+        boat.Boat!.LaunchLeft = new BoatLaunch((world.Boats.DockPoint(pier, 1) - pier.Pos).Rotated(-pier.Rotation)).Seconds;
         var start = boat.Pos;
         world.Deserialize(world.Serialize());
         pier = world.Find(pier.Id)!;
         boat = world.Find(boat.Id)!;
         world.Boats.Tick(1 / 60f);
         Require(boat.Pos.DistanceTo(start) is > 0 and < .08f, "a saved launch should resume smoothly from the slip");
-        world.Boats.Tick(30);
+        world.Boats.Tick(45);
         Require(world.Boats.Docked(pier, 2) == boat, "the saved boat must reach the third dock at its current position");
     }
 
@@ -484,7 +485,7 @@ public static class PierChecks {
             for (int other = 0; other < Boats.Berths; other++)
                 if (other != berth) world.Boats.PlaceDocked(pier, other);
             var boat = world.Boats.Launch(pier, berth);
-            world.Boats.Tick(30);
+            world.Boats.Tick(45);
             Require(world.Boats.Docked(pier, berth) == boat, $"a launch into dock {berth + 1} must pass the other two occupied docks");
         }
     }
@@ -495,7 +496,7 @@ public static class PierChecks {
         var boat = world.Boats.Launch(pier, 0);
         var crossing = world.Add(ThingKind.Boat, boat.Pos + PierSite.Seaward(pier) * 3.7f);
         crossing.Boat!.Heading = boat.Boat!.Heading;
-        world.Boats.Tick(30);
+        world.Boats.Tick(45);
         var held = boat.Pos;
         Require(world.Boats.Arriving(pier, 0), "a boat crossing the course must hold up an empty boat on its way into dock");
         world.Boats.Tick(1);
@@ -503,7 +504,7 @@ public static class PierChecks {
         world.Player = held;
         Require(!world.Boats.Board(boat), "a launch must finish before anyone takes its oars");
         crossing.Pos += PierSite.Seaward(pier) * 20;
-        world.Boats.Tick(30);
+        world.Boats.Tick(45);
         Require(world.Boats.Docked(pier, 0) == boat, "clearing the course must let the waiting boat finish its launch");
     }
 
@@ -519,14 +520,14 @@ public static class PierChecks {
         world.Tick(Piers.BoatSeconds(BoatStage.Launch) + .1f);
         Require(world.Piers.LaunchBlocked(pier) && world.Boats.Docked(pier, 0) == null && world.ThingsOf(ThingKind.Boat).Count == 1,
             "a boat passing through a reserved berth must stop a launch without displacing either hull");
-        loose.Pos += PierSite.Seaward(pier) * 16;
+        loose.Pos += PierSite.Seaward(pier) * 24;
         world.Tick(.1f);
         Require(world.Boats.Arriving(pier, 0) && pier.BoatBuilder == 0, "the finished hull must launch as soon as the berth clears");
         world.Boats.Tick(2);
         world.Deserialize(world.Serialize());
         pier = world.Find(pier.Id)!;
         Require(world.Boats.Arriving(pier, 0) && world.Boats.OpenBerth(pier) != 0, "the destination must stay reserved when reloading a launch");
-        world.Boats.Tick(30);
+        world.Boats.Tick(45);
         Require(world.Boats.Docked(pier, 0) != null, "the voyage into dock must finish after a reload");
     }
 

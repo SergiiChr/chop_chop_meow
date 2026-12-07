@@ -16,8 +16,7 @@ internal static class BoatShape {
     private static Material DarkTimber => Wood("754d2d");
     private static Material HullWood => hullWood ??= Vertex(Surface.Wood, .85f);
     private static Material Hardware => Metal("52606a", .62f, .55f);
-    private static ArrayMesh? trim, waterMask;
-    private static ShaderMaterial? waterMaskMaterial;
+    private static ArrayMesh? trim, opening;
     private static Material? hullWood;
 
     internal static void AddFrame(Node3D root, int index) {
@@ -44,8 +43,7 @@ internal static class BoatShape {
 
     internal static void AddFittings(Node3D root) {
         Add(root, trim ??= Rails(), DarkTimber, Vector3.Zero);
-        waterMaskMaterial ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/environment/lake/boat_water_mask.gdshader") };
-        Add(root, waterMask ??= WaterMask(), waterMaskMaterial, Vector3.Zero).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        WaterMask.Add(root, opening ??= Opening());
         Box(root, new(1.12f, .067f, .28f), new(0, SeatTop - .0335f, RowerZ), Timber);
         Box(root, new(.99f, .067f, .27f), new(0, SeatTop - .0335f, PassengerZ), Timber);
         foreach (float side in new[] { -1f, 1f }) {
@@ -158,8 +156,8 @@ internal static class BoatShape {
         return mesh.Commit();
     }
 
-    /// <summary>The opening follows the top plank from stern to bow and moves with the hull.</summary>
-    private static ArrayMesh WaterMask() {
+    /// <summary>The opening the water is kept out of follows the top plank from stern to bow.</summary>
+    private static ArrayMesh Opening() {
         var mesh = Begin();
         for (int i = 0; i < Stations.Length - 1; i++)
             Face(mesh, PlankEdge(i, Strakes, -1), PlankEdge(i, Strakes, 1),

@@ -105,13 +105,13 @@ public static class ToolStationChecks {
         Require(worker.Tool == "steel_axe", "back on the tree the worker should fetch the axe again");
         RunUntil(world, (world.Day - 1 + data.DuskStarts) * data.DaySeconds - .5f);
         // By dusk the day's wood has filled the chest, so the worker waits in the clearing holding a load and walks back to the rack with the axe first.
-        for (int i = 0; i < 800 && !worker.Home; i++) SafeTick(world, Step);
-        Require(worker.Home, "a worker going home should be home");
+        Work(world, 320, () => worker.Passage == Passage.Town);
+        Require(worker.Passage == Passage.Town, "a worker going home should reach Town on the ferry");
         Require(worker.Tool == "", "a worker going home should put the axe back");
         Require(station.Inventory["steel_axe"] == 1, "a worker going home should leave the axe in the tool station");
         Require(worker.Assignment == tree.Id, "a worker going home should keep the assignment");
 
-        worker.Home = false; worker.Commute = 0; worker.Tool = "steel_pick";
+        worker.Passage = Passage.None; worker.Tool = "steel_pick";
         world.Fire(worker);
         Require(world.Things.Any(t => t.Kind == ThingKind.Grave && t.Inventory["steel_pick"] == 1), "a dismissed worker's tool should be left in a recovery box");
     }

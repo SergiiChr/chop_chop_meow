@@ -12,6 +12,12 @@ using static Checks;
 /// Placing the player with <c>world.Player</c>, or <see cref="Warp"/> on a server's world, and holding a player's input are allowed too.
 /// </summary>
 internal static class SetupSteps {
+    /// <summary>
+    /// Holds the tide at one level while days pass, so trips by sea take as long on each day: in play the tide follows
+    /// the moon and never stands still.
+    /// </summary>
+    public static void HoldTide(World world, float tide) => world.Beach.HeldTide = tide;
+
     /// <summary>Whether a backpack holds what a new guest starts with and nothing else.</summary>
     public static bool HoldsNewcomerKit(InventoryView bag) => bag.Count == 2 && bag["steel_axe"] == 1 && bag["empty_bottle"] == 1;
 
@@ -164,8 +170,11 @@ internal static class SetupSteps {
     /// <summary>Fells a tree at once, away from the player, and returns the stump it leaves: a woodcutter out of the player's sight would take minutes over it.</summary>
     public static Thing Fell(World world, Thing tree) => world.Fell(tree, world.Player);
 
-    /// <summary>Sets a cart on the road with an exact value and trip time, which a real sale's changing price would not give.</summary>
-    public static TradeOrder PlaceOrder(World world, TradeOrder order) { world.S.Orders.Add(order); return order; }
+    /// <summary>
+    /// Sets a cart beside its trading post with an exact value, which a real sale's changing price would not give.
+    /// One marked <see cref="TradeOrder.Back"/> is home from Town and settles on the next tick.
+    /// </summary>
+    public static TradeOrder PlaceOrder(World world, TradeOrder order) { order.Pos = world.Carts.Home(order); world.S.Orders.Add(order); return order; }
 
     /// <summary>Pins the player down as a wolf's leap does: the real leap also kills within seconds, and this check needs them alive.</summary>
     public static void SetMauled(World world, bool mauled) => world.S.Mauled = mauled;

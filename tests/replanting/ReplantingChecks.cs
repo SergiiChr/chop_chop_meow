@@ -204,7 +204,7 @@ public static class ReplantingChecks {
         Require(world.Buy(post, "steel_axe", 1), "the post should have a cart out before it is crushed");
         world.Tick(2, true);
         Require(world.Find(post.Id) == null && world.Orders.Count == 1, "the trunk should destroy the post immediately");
-        RunUntil(world, world.Time + data.TradeSeconds);
+        UntilCartsReturn(world);
         Require(world.Orders.Count == 0 && world.Backpack["steel_axe"] == axes + 1, "the cart should still deliver its order");
     }
 

@@ -2,7 +2,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>The course from the end of the slip, around the end of the Pier, into one dock.</summary>
+/// <summary>The course from the end of the slip, around the end of the Pier, into one dock along its side.</summary>
 internal sealed class BoatLaunch {
     private const float SlowSeconds = 1.2f;
     private readonly Curve2D course = new() { BakeInterval = .08f };
@@ -14,15 +14,18 @@ internal sealed class BoatLaunch {
 
     internal BoatLaunch(Vector2 dock) {
         var slip = PierSite.Shed + Vector2.Down * PierSite.LaunchDistance;
-        // A boat heading for the innermost dock passes outside the boat at the middle one.
-        float lane = dock.Y < PierSite.Shed.Y ? dock.X + 2.1f : dock.X;
-        var turn = new Vector2((slip.X + lane) / 2, 14.6f);
+        // A boat heading for a dock nearer the shore passes outside the boats at the docks further out.
+        float end = PierSite.Finger.End.Y, straight = end + 2.9f;
+        float lane = dock.Y + Boats.BerthSpacing < end ? dock.X + 2.1f : dock.X;
+        var turn = new Vector2((slip.X + lane) / 2, end + 5.6f);
         float radius = (lane - slip.X) / 2;
         course.AddPoint(slip, Vector2.Zero, Vector2.Down * 3);
+        // The hull runs straight along the finger to its end before it turns round it.
+        if (end > slip.Y) course.AddPoint(new(slip.X, end), Vector2.Up * 2, Vector2.Down * 2.4f);
         course.AddPoint(turn, Vector2.Left * radius, Vector2.Right * radius);
-        course.AddPoint(new(lane, 11.9f), Vector2.Down, Vector2.Up);
-        if (lane != dock.X) course.AddPoint(new(lane, 6), Vector2.Down, Vector2.Up);
-        course.AddPoint(dock, Vector2.Down * Mathf.Min(1.3f, (11.9f - dock.Y) / 2), Vector2.Zero);
+        course.AddPoint(new(lane, straight), Vector2.Down, Vector2.Up);
+        if (lane != dock.X) course.AddPoint(new(lane, dock.Y + 3.85f), Vector2.Down, Vector2.Up);
+        course.AddPoint(dock, Vector2.Down * Mathf.Min(1.3f, (straight - dock.Y) / 2), Vector2.Zero);
         length = course.GetBakedLength();
         // Each metre of the course keeps the water swept by the whole hull, including its final berth.
         hullWater = new Rect2[Mathf.CeilToInt(length)];

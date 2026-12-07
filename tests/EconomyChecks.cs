@@ -27,7 +27,7 @@ public static class EconomyChecks {
     private static float DayCost(GameData data) => data.HireOffers.Min(o => o.Wage);
 
     /// <summary>
-    /// A crate of every good the village takes sells for more than its whole chain costs: the worker-days of every step from the ground up at a worker-day's cost,
+    /// A crate of every good Town takes sells for more than its whole chain costs: the worker-days of every step from the ground up at a worker-day's cost,
     /// the coins spent buying what a harvest uses up, and the crate itself and its packing.
     /// Intermediate goods have no price of their own; only the finished good is judged.
     /// Days for one worker add the days the chain waits on a crop to the crate's worker-days.
@@ -74,8 +74,9 @@ public static class EconomyChecks {
         Require(sells.Where(p => data.IsFood(p.Key)).All(food => sells.Where(p => data.Items[p.Key].Tool != "").All(tool => food.Value.Drop < tool.Value.Drop)),
                 "food demand should be steadier than tool demand");
         var world = new World(data, false);
-        var sign = world.Add(ThingKind.Signpost, new Vector2(20, 20));
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
         world.Player = sign.Pos;
+        HoldTide(world, world.Beach.Tide);
         var takings = new List<int>();
         for (int day = 1; day <= 4; day++) {
             Work(world, (day - 1) * data.DaySeconds + 60 - world.Time);
@@ -87,7 +88,7 @@ public static class EconomyChecks {
 
         foreach (var (item, demand) in sells.Where(p => p.Value.Steady > 0)) {
             var fresh = new World(data, false);
-            var post = fresh.Add(ThingKind.Signpost, new Vector2(20, 20));
+            var post = fresh.Add(ThingKind.Signpost, ByTheSea);
             fresh.Player = post.Pos;
             int crates = (demand.Steady + data.CrateCapacity - 1) / data.CrateCapacity;
             int full = (int)MathF.Floor(demand.Steady * data.Market.Goods[item].Price + crates * data.Market.CratePrice);
@@ -104,8 +105,8 @@ public static class EconomyChecks {
         worker.Wage = 26;
         var sign = world.Add(ThingKind.Signpost, world.Player + new Vector2(2, 0));
         world.Transfer(world.Backpack, sign.Inventory, PackCrate(world, ("berries", 12)), 1);
-        Require(world.Sell(sign), "a crate of berries should go to the village");
-        Work(world, data.TradeSeconds + .5f);
+        Require(world.Sell(sign), "a crate of berries should go to Town");
+        UntilCartsReturn(world);
         int revenue = sign.Wages![Inventory.Coins] + sign.Output![Inventory.Coins];
         Require(revenue > 0 && world.DayRevenue == revenue, "coins from a returned sale must count as the day's revenue");
 

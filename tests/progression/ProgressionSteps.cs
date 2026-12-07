@@ -12,7 +12,7 @@ internal static class ProgressionSteps {
     public static void SellCrates(World world, Thing sign, string item, int crates) {
         for (int i = 0; i < crates; i++) LoadCrate(world, sign, item, world.Data.CrateCapacity);
         Require(world.Sell(sign), $"the trading post should send {crates} crates of {item}");
-        SafeTick(world, world.Data.TradeSeconds + .2f);
+        UntilCartsReturn(world);
         CollectCoins(world, sign);
     }
 
@@ -25,8 +25,8 @@ internal static class ProgressionSteps {
     /// <summary>Buys one of an item at a trading post and takes it into the backpack once the cart brings it.</summary>
     public static void BuyOne(World world, Thing sign, string item) {
         Require(world.Coins >= world.LotPrice(item), $"the backpack should hold the {world.LotPrice(item):0.00} coins one {item} costs, not {world.Coins:0.00}");
-        Require(world.Buy(sign, item, 1), $"the village should sell a {item}");
-        SafeTick(world, world.Data.TradeSeconds + .2f);
+        Require(world.Buy(sign, item, 1), $"Town should sell a {item}");
+        UntilCartsReturn(world);
         Require(world.Transfer(sign.Output!, world.Backpack, item, 1) == 1, $"the bought {item} should arrive at the trading post");
     }
 
@@ -71,7 +71,7 @@ internal static class ProgressionSteps {
     }
 
     /// <summary>
-    /// Two more crates of berries buy the steel hammer the anvil needs, which only the village sells before there are
+    /// Two more crates of berries buy the steel hammer the anvil needs, which only Town sells before there are
     /// steel parts.
     /// </summary>
     public static void BuySteelHammerWithBerryCrates(World world, Thing sign) {
@@ -145,10 +145,10 @@ internal static class ProgressionSteps {
         Require(world.Backpack["crate"] == 0, "both crates the bench made should be on the cart");
         Require(world.Sell(sign), "signpost should dispatch a crate of steel tools and one of berries");
         float beforeReturn = world.Coins;
-        SafeTick(world, data.TradeSeconds - .1f);
+        SafeTick(world, 10);
         Require(world.Coins == beforeReturn && world.Orders.Count == 1,
-                "steel-tool payment should remain in transit until the trade delay elapses");
-        SafeTick(world, .2f);
+                "steel-tool payment should remain in transit until the cart is home from Town");
+        UntilCartsReturn(world);
         CollectCoins(world, sign);
         var offer = data.HireOffers[1];
         Require(world.Coins >= offer.Upfront,

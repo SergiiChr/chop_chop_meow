@@ -217,8 +217,8 @@ public sealed class Swings(World world) {
         // A worker killed by this swing leaves the list.
         for (int i = workers.Count - 1; i >= 0; i--) {
             var worker = workers[i];
-            if (worker.Home || worker.WorkState == WorkerWorkState.Underground ||
-                world.TripLeg(worker) >= 1 || hits.Contains(worker)) continue;
+            // A worker boarding a ferry, aboard it or coming off it is out of a swing's way, as one in Town is.
+            if (worker.Passage is not (Passage.None or Passage.ToLanding) || worker.WorkState == WorkerWorkState.Underground || hits.Contains(worker)) continue;
             float top = worker.WorkState is WorkerWorkState.Resting or WorkerWorkState.Perching ? SeatedTop : StandingTop;
             if (!Touches(worker.Pos, null, top)) continue;
             hits.Add(worker);

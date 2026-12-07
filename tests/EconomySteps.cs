@@ -34,8 +34,8 @@ internal static class EconomySteps {
             foreach (var (item, count) in load) {
                 world.Transfer(world.Backpack, sign.Inventory, PackCrate(world, (item, count)), 1);
             }
-            Require(world.Sell(sign), "the village should take a day's basket");
-            Work(world, world.Data.TradeSeconds + .5f);
+            Require(world.Sell(sign), "Town should take a day's basket");
+            UntilCartsReturn(world);
             coins += sign.Wages!.Remove(Inventory.Coins, sign.Wages[Inventory.Coins]) + sign.Output!.Remove(Inventory.Coins, sign.Output[Inventory.Coins]);
         }
         return coins;
@@ -166,7 +166,7 @@ internal sealed class ChainCost {
         return EconomySteps.BatchCost(world, key).Sum(p => WorkerDays(p.Key) * p.Value) / data.Recipes[key].Amount + 1 / Made(key);
     }
 
-    /// <summary>Coins spent per unit buying from the village what a harvest uses up, such as fertilizer; seeds a harvest gives back more of cost nothing.</summary>
+    /// <summary>Coins spent per unit buying from Town what a harvest uses up, such as fertilizer; seeds a harvest gives back more of cost nothing.</summary>
     public float Coins(string item) {
         if (Gathered.ContainsKey(item)) return 0;
         if (item == Crop)

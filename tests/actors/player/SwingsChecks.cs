@@ -144,10 +144,10 @@ public static class SwingsChecks {
         Require(heard.Count(name => name == "bucket_hit") == 1, "The bucket must clang once when it hits the worker.");
     }
 
-    /// <summary>The runner can be struck as they set out, but not while away in the village.</summary>
+    /// <summary>The runner can be struck as they set out, but not while away in Town.</summary>
     private static void CheckAWorkerOnAnErrandCanOnlyBeHitWhileInTheValley(GameData data) {
         var world = EmptyWorld(data);
-        var post = world.Add(ThingKind.Signpost, new Vector2(20, 20));
+        var post = world.Add(ThingKind.Signpost, ByTheSea);
         var runner = AddWorker(world, post.Pos + Vector2.One);
         world.Assign(runner, post);
         Require(world.FetchPrices(post), "The assigned runner must set out for prices.");
@@ -158,11 +158,13 @@ public static class SwingsChecks {
         Require(runner.Health < 100, "The axe must hurt the runner while they are still in the valley.");
 
         float health = runner.Health;
-        world.Tick(data.TradeSeconds / 2);
+        // A runner stays aboard through Town and comes back on the same ferry.
+        Work(world, 320, () => runner.Errand == PriceErrand.Returning);
+        Require(runner.Errand == PriceErrand.Returning, "The runner must reach Town on the ferry.");
         world.Player = runner.Pos - Vector2.Right * 1.15f;
         world.Attack(Vector2.Right);
         world.Tick(.45f);
-        Require(runner.Health == health, "The axe must not hurt a runner who is away in the village.");
+        Require(runner.Health == health, "The axe must not hurt a runner who is away in Town.");
     }
 
     /// <summary>A worker hit again after saving returns with the health they had in the save.</summary>

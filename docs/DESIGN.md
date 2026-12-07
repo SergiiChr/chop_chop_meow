@@ -68,7 +68,7 @@ These came from the user; change them only after asking.
 - **Wolves:** the same every night, never stronger or faster with the days; three or four bites bring a healthy player to half health. After the five let out at dusk, one den picked at random lets one more out every hour.
 - **Canning:** meat stew and jam are canned; raw meat is not, and sells in crates as it is.
 - **Saves:** a save from another version is refused, and no code converts old saves; the user's own save is fixed by hand when asked.
-- **Market:** reached at a trading post; selling lowers a price, which recovers over time; deeper goods are worth more; orders settle after a visible 30-second cart trip.
+- **Market:** reached at a trading post; selling lowers a price, which recovers over time; deeper goods are worth more; orders settle when their cart is home from Town by the ferry.
 - **Workers:** hired individually, paid daily, assigned, reassigned and dismissed; they carry station inputs and outputs, preferring matching filtered storage.
 - **Pacing:** 10–15 minutes to the first goal is a target, not a measured playthrough.
 - **Out of scope:** pollution, vampires, terraforming and technology beyond steel.
@@ -133,6 +133,12 @@ Simulation and data:
 | `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline and the clearance checks for rowing, turning and visual prediction against Pier decks |
 | `src/boats/display/BoatPanel.cs`, `src/boats/display/BoatProp.cs`, `src/boats/display/BoatModel.cs`, `src/boats/display/BoatShape.cs` | Boarding and landing controls, hull construction, oar strokes and both seated riders |
 | `src/boats/SandIsland.cs`, `src/boats/display/SandIslandView.cs` | Where the sand island rises through the water, where players can walk and how its sand is shaded |
+| `src/ferry/Ferries.cs` | The ferries to Town: one for each finished Pier or one off the open shore, their rounds, who boards and gets off when, and the choice of the soonest ferry |
+| `src/ferry/model/FerryState.cs`, `src/ferry/model/FerryLeg.cs`, `src/ferry/model/FerryLanding.cs`, `src/ferry/model/FerryLane.cs` | A ferry's saved state, what it is doing, where it lands and the way it sails in and out |
+| `src/ferry/model/FerryPlan.cs`, `src/ferry/model/FerryWay.cs`, `src/ferry/model/ITraveller.cs`, `src/ferry/model/Passage.cs` | The ferry's deck plan, the way between a landing and a place aboard, and a traveller's stage of a trip to Town |
+| `src/ferry/display/FerryModel.cs`, `src/ferry/display/FerryView.cs` | The ferry's model with its ramp, and where its riders stand on it as drawn |
+| `src/trade/Carts.cs`, `src/trade/model/PriceErrand.cs` | The trade carts' trips between a trading post and Town, and a worker's errand there for prices |
+| `src/world/environments/water/model/Wading.cs` | How much water of a given depth slows whoever walks through it |
 | `src/piers/Piers.cs`, `src/piers/PierHaul.cs` | Shore placement, Pier construction, material deliveries, and the shared dry dock's shed work and berth reservation |
 | `src/piers/model/PierSite.cs`, `src/piers/model/BoatRibs.cs`, `src/piers/model/PierStage.cs`, `src/piers/model/BoatStage.cs` | Pier geometry, building stages and the stages of an unfinished hull |
 | `src/piers/display/PierProp.cs`, `src/piers/display/PierWorkView.cs` | The timber and masonry Pier, its dry dock and the builder fitting and launching a hull |
@@ -495,7 +501,7 @@ Shared rules:
 #### Network updates
 
 An update holds only what changed since the last one the guest confirmed.
-The host keeps each recent update as one JSON entry per thing, worker, wolf, trade cart, player and player's backpack.
+The host keeps each recent update as one JSON entry per thing, worker, wolf, trade cart, ferry, player and player's backpack.
 Shared entries hold the clock, the remaining state, worker jobs, gravel paths, steel pipes, stripped sand and packed crates.
 A guest copies each changed entry whole, so the clock and the backpacks have entries of their own: an update in which only time passes and a player walks copies two small entries.
 Entries leave out fields at their type's default and write a fresh inventory as `{}` (`UpdateJson`).
@@ -520,7 +526,7 @@ The welcome is a guest's first update, with the fog uncovered so far.
 - An action's result comes back with a later update. A window checks what it can before sending, and `Net.Made` names a new mine or worker so the panel opens on it. Panels refresh with every update while `Net.AwaitingAnswer` holds, and a page draws itself again when what sets its layout changes (`PagePanel.RedrawOnChange`), since drawing it right after an action would show the world before the answer.
 - Leaving waits for the server to confirm before the line closes, so actions still in flight arrive; the owner's server closes instead, and the line going is the confirmation.
 - Joining another game from your own autosaves it and leaves with `Game.StepAway`, which keeps its server up: a failed or cancelled join goes back to it, and after a good one it ends with nobody in it, 30 seconds later.
-- A window applies updates thirty times a second and draws more often, so a motion the view drives from a count the server keeps runs on its own clock in between (`LocalClock`): a stump or bush leaning as it is dug, a thrown wolf carcass, a mine's hole and frame, a forge's heat and gauge, a cart's trip and the time of day the sun and light show. The clock moves every drawn frame at the rate the count last ran at against the world's clock; an update makes up a small difference over the next frames without turning the motion back, and a big one, such as a pump of the bellows or skipping to dawn from the recovery screen, is taken at once.
+- A window applies updates thirty times a second and draws more often, so a motion the view drives from a count the server keeps runs on its own clock in between (`LocalClock`): a stump or bush leaning as it is dug, a thrown wolf carcass, a mine's hole and frame, a forge's heat and gauge, a ferry's way along its lane and the time of day the sun and light show. The clock moves every drawn frame at the rate the count last ran at against the world's clock; an update makes up a small difference over the next frames without turning the motion back, and a big one, such as a pump of the bellows or skipping to dawn from the recovery screen, is taken at once.
 - A player whose line drops lets `Net.Retry` join the same address again until `Net.ReconnectLimit` runs out. A new connection gets a new id, and takes the machine's player over from the old line, which the server may not have noticed has gone. Only the same window can: each sends its process id, because two windows on one computer share a key. It goes on trying while the server says the game is not open yet, as after the host loads a save.
 - Until the owner opens the game, the server refuses peers that are not on this computer. Only the owner can save; any player can hold the world, and it stands still while all of them do.
 - The server's welcome says whether the player owns the game, from their machine's key, so an owner who types their own game's address into the join popup still owns it.
@@ -2035,10 +2041,12 @@ Lunch and ground seats do not take part. Songs, solos and visit rolls travel in 
 The guitarist supports the neck from underneath, curls their fingers onto the fretboard and arcs the strumming hand
 away from the body at either end of a stroke.
 
-As dusk begins (`GameData.DuskStarts`, a tenth of a day before night) they walk to the nearest trading post, or the clearing without one.
-Then they walk a cart's trip down the valley at walking pace while fading out, wait out of view for the rest of half a trade trip (`Worker.Commute`, `World.WalkLeg`), and sign out (`Worker.Home`).
-At dawn they walk back the same way, fading in, and return to work; a runner off for prices walks the same way out and back.
-Workers on these walks keep to their way rather than being pushed apart by the crew.
+As dusk begins (`GameData.DuskStarts`, a tenth of a day before night) each worker puts their tool back and takes the
+ferry to Town (`World.TownTrip`, [The ferry to Town](#the-ferry-to-town)).
+At dawn they come back on it and walk to their jobs; a runner off for prices rides there and back.
+A worker with no way to the ferry stays where they are, with the status `World.CutOff`, and the ferry leaves without them.
+A worker walking to the ferry can still be handed things (`World.Reaches`), and one on the morning ferry in counts as on duty (`World.OnDuty`).
+What a dismissed worker carried is left by the nearest trading post when they are in Town, aboard or wading (`World.Fire`).
 
 Assignments and carried items are kept throughout.
 A crew at lunch or signed out does not hold the forge at the clear bar or hammer an anvil, and cannot run price errands.
@@ -2051,14 +2059,14 @@ Prices, wages and demand follow the rules in [ECONOMY.md](ECONOMY.md).
 #### Market
 
 The market accepts any packed crate.
-`Market.Goods` lists every good the village trades with its price: a `Sells` entry for one it takes, a `Buys` lot for one it sells.
+`Market.Goods` lists every good Town trades with its price: a `Sells` entry for one it takes, a `Buys` lot for one it sells.
 The game gathers them into `Market.Sells` and `Market.Buys` when it starts.
 Goods outside `Market.Sells` are donated: they pay nothing and leave demand alone.
 An empty crate in the market, left when the firebugs packed in it die, is donated as well and pays nothing, not even its crate price.
 The returning cart names them.
 A sale pays for every unit of its contents at the pre-sale price, plus the crates.
 
-`Market.Buys` lists what the village sells and in what lot, as the [README price sheet](../README.md#price-sheet) shows.
+`Market.Buys` lists what Town sells and in what lot, as the [README price sheet](../README.md#price-sheet) shows.
 
 #### Demand and prices
 
@@ -2069,7 +2077,11 @@ Buying costs a fixed 1.25× the base price.
 
 #### Carts and coins
 
-A cart trip takes 30 seconds.
+An order's cart is a traveller like a worker (`TradeOrder`, `Carts`): a courier pulls it from the trading post to the
+ferry, rides to Town and back, and pulls it home, where `World.Arrive` settles the order.
+It rolls where someone with their hands full could walk (`LedgeRule.HandsFull`), so it takes a Pier's stairs.
+A trade takes as long as that takes. `Carts.SecondsLeft` estimates what is left for the market's road strip.
+A cart with no way through waits and says so once (`Carts.NoWay`).
 Purchases settle on return into the trading post's market output (`Thing.Output`), with overflow in a box beside it.
 
 The trading post's input filter names the crates it asks for, or holds `Inventory.Everything` for every kind of crate it buys.
@@ -2082,7 +2094,7 @@ Dawn wages, settled strikes and hiring payments draw on every wage slot before t
 
 The price sheet stays open beside the trading post while the player ships, hires or edits filters.
 The price sheet shows `SaveState.Prices`, a snapshot of sale prices.
-It is taken when a cart returns, or when a worker on the trading post's deliveries job comes back from a price errand (`Worker.Away`).
+It is taken when a cart returns, or when a worker on the trading post's deliveries job comes back from a price errand (`Worker.Errand`).
 Trades always use the live price, so the sheet can be out of date.
 
 ### Tunnel workers
@@ -2152,6 +2164,58 @@ Each adds one ore and one stone to the mine's two-slot `Thing.Output` every `Min
 Mining stops while either slot holds a full stack.
 A miner then carries a load of it to the nearest place that takes it (`Mines.Mine`), and with none the mine reports once that it is full and the mine job has nothing to do.
 
+### The ferry to Town
+
+`Ferries` runs the ferries and everyone's trips on them. A ferry is named by where it lands (`FerryState.Id`): a
+finished Pier's id, or `Ferries.Shore` for the one off the open shore, which exists only while there is no Pier.
+`Ferries.Muster` keeps that so on every tick and before anyone picks a ferry. A ferry whose Pier is gone leaves those
+aboard, and those between it and the landing, in Town to come on another ferry, and those walking to it start over
+(`Ferries.Strand`). A price runner left in Town that way comes back with the prices.
+
+A landing (`FerryLanding`) has a gate, where travellers wait and step back onto ground they can walk, and the spot the
+tip of the ramp rests on. At a Pier the tip rests on the end of the finger. Off the open shore it stops
+`FerryLanding.StandOff` metres short of the low-tide edge, at the clear stretch nearest the oldest trading post
+(`Ferries.Fix`).
+A ferry sails along a lane (`FerryLane`): straight off the landing, then a bend onto the valley's line out to sea that
+keeps clear of the sand island.
+
+A ferry's round (`FerryLeg`):
+
+| Leg | What happens |
+| --- | --- |
+| Away | Out of view. It waits for a call, or for `Ferries.TownSeconds` when it brings someone back from Town. |
+| Inbound | It enters its lane as far out as no player sees it appear and slows toward the landing, creeping in over the shallows of the open shore. |
+| Landed | The ramp comes down. Those due off start `ShoreGap` seconds apart off the open shore, one at a time. At a Pier they start `PierGap` seconds apart in pairs, side by side in two rows (`FerryPlan.Abreast`). Then those at the gate board the same way. It casts off once nobody is left to wait for. |
+| Outbound | The ramp goes up and it sails out of view. Those staying in Town get off there, and a cart or a runner stays aboard for the way back. |
+
+A traveller (`ITraveller`: a `Worker` or a `TradeOrder`) is at a stage of a trip (`Passage`).
+`Ferries.Depart` and `Ferries.ComeBack` pick the ferry that gets them there soonest, counting the walk, the wait and
+those already aboard, and `Ferries.Advance` moves them on.
+Between the gate and their place aboard they follow `FerryWay`, on no ground the walk search knows: a wade and a hop
+onto the ramp's tip off the open shore, then the ramp and the deck.
+The first workers aboard take `FerryPlan.DeckSpots` and the rest a seat in the cabin, out of sight (`Ferries.Hides`).
+Carts take `FerryPlan.CartSpots`, two a ferry.
+
+Rowing boats and ferries keep clear of each other: a sailing ferry stops short of a hull in its way, a boat cannot row
+into a ferry, and nobody leaves a boat where a ferry lands (`Ferries.Blocks`, `Ferries.LandsAt`).
+A hull gliding from the slip stops only for a ferry lying at the Pier's end.
+
+Ferries are saved in `SaveState.Ferries` and travel in update entries of their own (`EntryKey.Ferry`).
+`FerryView` draws each on the sea at the tide's level with its ramp resting on its landing, and places riders on the
+deck and ramp as drawn. `WaterMask` keeps the water from being drawn over the deck, as it keeps it out of a rowing boat:
+an unseen sheet over the hull's opening marks what lies under it (`water_mask.gdshader`), and the water's shader skips it. A worker hops between the ramp's tip and the water (`ActorAction.Hop`) and splashes as they land.
+
+### Wading
+
+`World.WaterDepth` gives the metres of water over the ground at a point: the lake, a Badlands river or the sea at this
+tide (`Beach.Depth`), and none on built decking.
+`Wading.Pace` turns it into the share of their pace a walker keeps, from all of it at the edge to half knee-deep
+(`Wading.KneeDeep`). Players, workers, carts and wolves on the move are slowed alike; a wolf's leap is not.
+A chasing wolf matches its player's pace on dry ground (`World.DryPlayerSpeed`) and is then slowed by the water it wades
+itself, so in the same water it closes on them as fast as on dry ground.
+`ActorState.Wade` eases the same share into the pose (`ActorAnimation.Waded`): the body rocks, the feet land wider and
+free arms come out. From half way to knee-deep a jog or run is drawn as a walk (`ActorAnimation.InWater`).
+
 ### Pier and dry dock
 
 The Pier plan is free to mark and snaps to the low-tide sea shore, facing the local curve's outward direction.
@@ -2180,7 +2244,7 @@ empty docks from ones reserved for a launch.
 A worker who stops working releases the shed. Neither leaving nor disconnecting resets the hull's stage or progress.
 The shed roof stays in place and the player's camera keeps its position at the entrance while they work.
 During launch the builder pushes against the stern and releases the floating hull at the end of the slip.
-The empty boat glides around the offshore end of the Pier and slows into its reserved dock. The boat waits when another hull crosses its path.
+The empty boat runs along the finger, glides around its end and slows into its reserved dock on the far side. The boat waits when another hull crosses its path or a ferry lies at the Pier's end.
 The dock shows an outline until the boat arrives and can be boarded.
 A dry dock skips courses blocked by a neighboring deck. A hull already reserved for one can launch into another free dock.
 

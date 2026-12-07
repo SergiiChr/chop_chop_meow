@@ -29,6 +29,7 @@ public static class SimulationChecks {
         ChopChopMeow.Tests.WaterChecks.Run(data);
         ChopChopMeow.Tests.BarrelChecks.Run(data);
         LakeChecks.Run(data);
+        WadingChecks.Run(data);
         EconomyChecks.Run(data);
         AnimationChecks.Run(data);
         PropMotionChecks.Run();
@@ -94,6 +95,8 @@ public static class SimulationChecks {
         CatgirlDanceChecks.Run();
         SaveChecks.Run(data);
         DailyRoutineChecks.Run(data);
+        FerryChecks.Run(data);
+        FerryModelChecks.Run();
         CrateChecks.Run(data);
         ToolStationChecks.Run(data);
         PileChecks.Run(data);

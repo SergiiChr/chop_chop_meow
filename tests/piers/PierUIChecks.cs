@@ -180,7 +180,7 @@ public partial class Game {
         var boat = Hosted.Boats.Launch(pier, 2);
         await Until(() => Named("berth_3") is ItemSlot { Disabled: true, TooltipText: "Dock 3 · Boat arriving" } arriving
             && arriving.Icon == Icons.Of("line_boat"), "the far dock showing an outline while its boat is arriving", 3);
-        Hosted.Boats.Tick(30);
+        Hosted.Boats.Tick(45);
         await Until(() => Named("berth_3") is ItemSlot { Disabled: false } dock && dock.Icon == Icons.Of("boat")
             && dock.TooltipText.Contains("Click to board"), "the far dock showing a filled boat ready to board", 3);
         await Click(Named("berth_3")!);

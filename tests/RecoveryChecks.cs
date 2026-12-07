@@ -41,7 +41,7 @@ public static class RecoveryChecks {
             Goods = new Dictionary<string, int> { ["berries"] = 1 },
             Value = 20,
             Signpost = sign.Id,
-            Elapsed = data.TradeSeconds - .1f
+            Back = true
         });
         var furnace = world.Add(ThingKind.Furnace, Terrain.Spawn + new Vector2(-4, 0));
         furnace.Inventory.Add("iron_ore", 2); furnace.Burner!.Add("wood", 1);

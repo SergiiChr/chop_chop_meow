@@ -242,7 +242,7 @@ public static class ExplosiveChecks {
 
     private static void CheckTheBlastSinksABoatWithItsRower(GameData data) {
         var world = EmptyWorld(data);
-        var (pier, boat, rower, passenger) = BoatSteps.BoardBothAt(world, new Vector2(1, 14), 0);
+        var (pier, boat, rower, passenger) = BoatSteps.BoardBothAt(world, new Vector2(1, 18), 0);
         // No one can stand on the water to put a charge down by a boat at sea, so a lit one is placed there.
         var charge = world.Add(ThingKind.ExplosiveCharge, boat.Pos + new Vector2(2, 0));
         charge.Fuse = .1f;
@@ -250,7 +250,7 @@ public static class ExplosiveChecks {
         Require(world.Find(boat.Id) == null, "a blast should destroy the boat within five metres");
         Require(rower.RespawnIn > 0 && rower.Blown && passenger.RespawnIn > 0 && passenger.Blown && rower.BoatId == 0 && passenger.BoatId == 0,
             "the blast should kill both players aboard the boat");
-        Require(world.Find(pier.Id) == pier, "the Pier fourteen metres away should stand");
+        Require(world.Find(pier.Id) == pier, "the Pier eighteen metres away should stand");
     }
 
     private static void CheckTheRecipeMapHidesTheChargeUntilSaltpeterIsSeen(GameData data) {

@@ -16,7 +16,7 @@ public static class WageChecks {
     /// <summary>A worker the player cannot pay at dawn strikes for that one wage until the debt is paid in full.</summary>
     private static void CheckUnpaidWorkerStrikes(GameData data) {
         var world = EmptyWorld(data);
-        var sign = world.Add(ThingKind.Signpost, new Vector2(10, 10));
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
         world.Player = sign.Pos;
         RunUntil(world, data.DaySeconds * world.Day - .1f);
         var cheap = data.HireOffers.OrderBy(o => o.Upfront).First();

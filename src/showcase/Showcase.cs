@@ -83,6 +83,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Value("--blast") is string blast) { BlastReview(blast); return; }
         if (Launch.Value("--world-map") is string half) { WorldMap(half); return; }
         if (Launch.Has("--brickwork")) { BrickworkReview(); return; }
+        if (Launch.Value("--ferry") is string ferry) { FerryReview(ferry); return; }
         if (Launch.Value("--pier") is string pier) { PierReview(pier); return; }
         if (Launch.Has("--surface-crossing")) { SurfaceCrossingScene(); return; }
         if (Launch.Value("--straw-bed") is string bedPose) { StrawBedScene(bedPose); return; }
@@ -368,6 +369,53 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Has("--hide-ui")) ui.Visible = false;
     }
 
+    /// <summary>
+    /// Stages the ferry for review, off the open shore or at a Pier's end.
+    /// <c>shore</c> and <c>pier</c> bring a crew in from Town, <c>shore-dusk</c> and <c>pier-dusk</c> send one home,
+    /// <c>shore-cart</c> and <c>pier-cart</c> send a trade cart, and <c>wade</c> walks the player along the flooded beach.
+    /// <c>--ferry-crew</c> sets how many workers there are, and <c>--ferry-low-tide</c> uncovers the beach.
+    /// </summary>
+    private void FerryReview(string scene) {
+        var edge = PierSite.Snap(Terrain.Point(Terrain.CoastLine, -8));
+        var seaward = new Vector2(0, 1).Rotated(PierSite.RotationAt(edge));
+        world.S.Things.RemoveAll(t => t.Pos.DistanceTo(edge) < 26);
+        bool atPier = scene.StartsWith("pier", StringComparison.Ordinal), dusk = scene.EndsWith("dusk", StringComparison.Ordinal);
+        Thing? pier = null;
+        if (atPier) {
+            pier = world.Add(ThingKind.Pier, edge, rotation: PierSite.RotationAt(edge));
+            pier.PierStage = PierStage.Open;
+        }
+        float tideDay = Launch.Has("--ferry-low-tide") ? world.Data.MoonCycleDays / 2 : 0;
+        world.S.Time = world.Data.DaySeconds * (tideDay + (dusk ? world.Data.DuskStarts - .004f : .2f));
+        var post = world.Add(ThingKind.Signpost, edge - seaward * 9 + seaward.Orthogonal() * 3);
+        world.S.Backpack.Add(Inventory.Coins, 2000);
+        world.Player = post.Pos + new Vector2(-1, 1);
+        if (scene == "wade") {
+            world.Player = edge - seaward * 3.5f - Terrain.Sideways * 6;
+            // The view's review walk moves the player as a held key would, whether or not the window has the keyboard.
+            view.ReviewMovement = Terrain.Sideways;
+        } else if (scene.EndsWith("cart", StringComparison.Ordinal)) world.Buy(post, "steel_axe", 1);
+        else {
+            int crew = (int)Launch.Number("--ferry-crew", 5);
+            for (int i = 0; i < crew; i++) {
+                var worker = world.Hire(post, world.Data.HireOffers[^1]) ?? throw new InvalidOperationException("No ferry crew.");
+                if (!dusk) continue;
+                worker.Passage = Passage.None;
+                worker.Pos = post.Pos + new Vector2(1 + i % 3, 1 + i / 3) * 1.1f;
+            }
+        }
+        // The watcher stands where the whole ferry is in sight: out on the Pier's finger, or at the water's edge.
+        if (scene != "wade") world.Player = pier?.ToWorld(new Vector2(.6f, PierSite.Finger.End.Y - 3.5f)) ?? edge - seaward * 4 + seaward.Orthogonal() * 4;
+        world.Tick(0);
+        var landing = pier != null ? FerryLanding.At(pier) : FerryLanding.OffShore(edge, PierSite.RotationAt(edge));
+        if (scene != "wade") AimAt(landing.Gate.Lerp(landing.Dock, atPier ? .25f : .45f));
+        view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
+        view.CameraPitch = Launch.Number("--camera-pitch", view.CameraPitch ?? 30);
+        view.Zoom = Launch.Number("--zoom", scene == "wade" ? 2.2f : 1.15f);
+        panel.Close();
+        if (Launch.Has("--hide-ui")) ui.Visible = false;
+    }
+
     /// <summary>Stages the pier, its active dry dock or a rower off the shore for close review.</summary>
     private void PierReview(string scene) {
         if (scene == "island-sand") { IslandSandReview(); return; }
@@ -417,6 +465,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 world.Player = post.Pos + Vector2.Right;
                 var builder = world.Hire(post, world.Data.HireOffers[1]) ?? throw new InvalidOperationException("No Pier builder.");
                 world.Player = observer;
+                builder.Passage = Passage.None;
                 builder.Pos = PierSite.Door(pier);
                 world.Assign(builder, pier);
             } else {

@@ -4,10 +4,10 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>A placed crate: its fill out of twelve, whether the village would buy it packed, how to pick it up, its filters and its haul job.</summary>
+/// <summary>A placed crate: its fill out of twelve, whether Town would buy it packed, how to pick it up, its filters and its haul job.</summary>
 public partial class CratePanel(PageTools tools, Thing subject) : ThingPage(tools, subject) {
     protected override void Body() {
-        var sells = Style.Pill("✓", Style.TagPill, Style.Rim, 13); sells.MouseFilter = Control.MouseFilterEnum.Pass; sells.TooltipText = "The village buys this crate packed";
+        var sells = Style.Pill("✓", Style.TagPill, Style.Rim, 13); sells.MouseFilter = Control.MouseFilterEnum.Pass; sells.TooltipText = "Town buys this crate packed";
         panel.AddToHeader(sells);
         FilterButton();
         AddChild(Meter(world, live, () => thing.Inventory, sells));
@@ -18,7 +18,7 @@ public partial class CratePanel(PageTools tools, Thing subject) : ThingPage(tool
         StoreBagGrid();
     }
 
-    /// <summary>How full a crate is out of its capacity, which also shows <paramref name="sells"/> while the village buys everything in it.</summary>
+    /// <summary>How full a crate is out of its capacity, which also shows <paramref name="sells"/> while Town buys everything in it.</summary>
     public static Control Meter(World world, LiveUpdates live, Func<Inventory> contents, Control sells) {
         var meter = new HBoxContainer(); meter.AddThemeConstantOverride("separation", 10);
         var cells = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; cells.AddThemeConstantOverride("separation", 4); meter.AddChild(cells);
@@ -55,7 +55,7 @@ public partial class CarriedCratePanel(PageTools tools, int crate) : PagePanel(t
 
     protected override void Build() {
         headingIcon.Texture = Icons.Of("crate"); headingIcon.Visible = true;
-        var sells = Style.Pill("✓", Style.TagPill, Style.Rim, 13); sells.MouseFilter = Control.MouseFilterEnum.Pass; sells.TooltipText = "The village buys this crate packed";
+        var sells = Style.Pill("✓", Style.TagPill, Style.Rim, 13); sells.MouseFilter = Control.MouseFilterEnum.Pass; sells.TooltipText = "Town buys this crate packed";
         panel.AddToHeader(sells);
         AddChild(CratePanel.Meter(world, live, () => Contents, sells));
         // Goods put on an empty crate's cells pack into it wherever they fit.

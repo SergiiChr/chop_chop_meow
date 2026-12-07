@@ -61,7 +61,9 @@ public enum ActorAction {
     NetStrike,
     BucketStrike,
     /// <summary>Squatting by a charge, striking steel across flint at its fuse.</summary>
-    KindleFuse
+    KindleFuse,
+    /// <summary>A hop off the tip of a ferry's ramp into the water, or back up onto it.</summary>
+    Hop
 }
 
 /// <summary>
@@ -158,6 +160,7 @@ public static class ActorAnimation {
         ActorAction.Dig => 1.1f,
         ActorAction.Rake => RakeStroke.Seconds,
         ActorAction.Glassblow => 1.45f,
+        ActorAction.Hop => Ferries.HopSeconds,
         _ => WeaponSwing.Of(action)?.Duration ?? 1
     };
 
@@ -673,6 +676,8 @@ public static class ActorAnimation {
                 return Stance with { Lean = 3 + 1.8f * wave, Head = 1.5f + .9f * MathF.Cos(p * Mathf.Tau) };
             case ActorAction.Walk:
                 return Walk(p);
+            case ActorAction.Hop:
+                return Keys(p, HopKeys);
             case ActorAction.Jog:
                 return Run(Jogging, p);
             case ActorAction.Run:
@@ -1050,6 +1055,53 @@ public static class ActorAnimation {
         float toe = heel + Heel + Toe;
         return OnToe(toe, hips, Math.Max(0, HeelLift(toe, hips, knee)));
     }
+
+    // A hop off a ramp's tip: sunk at the edge with the arms back, pushed off with the arms coming up, tucked in the air, and landed deep on bent knees.
+    private static readonly (float At, Pose Pose)[] HopKeys = {
+        (0, new Pose(Lean: 16, Head: 6, RaiseL: -28, OutL: 14, ElbowL: 24, RaiseR: -28, OutR: 14, ElbowR: 24, SwingL: 38, KneeL: 70, SwingR: 38, KneeR: 70)),
+        (.3f, new Pose(Lean: 8, RaiseL: 40, OutL: 22, ElbowL: 30, RaiseR: 40, OutR: 22, ElbowR: 30, SwingL: 8, KneeL: 14, SwingR: 4, KneeR: 10)),
+        (.62f, new Pose(Lean: 4, Head: 8, RaiseL: 78, OutL: 34, ElbowL: 38, RaiseR: 78, OutR: 34, ElbowR: 38, SwingL: 42, KneeL: 66, SwingR: 26, KneeR: 52)),
+        (1, new Pose(Lean: 20, Head: 4, RaiseL: 34, OutL: 30, ElbowL: 46, RaiseR: 34, OutR: 30, ElbowR: 46, SwingL: 44, KneeL: 78, SwingR: 40, KneeR: 74))
+    };
+
+    // ---------- Wading ----------
+
+    /// <summary>How far toward knee-deep the water is from which nobody jogs or runs: they wade at a walk.</summary>
+    public const float WadesFrom = .5f;
+
+    /// <summary>The way of moving through water <paramref name="wading"/> of the way to knee-deep: a jog or a run turns into a walk once it is deep enough.</summary>
+    public static ActorAction InWater(ActorAction action, float wading) =>
+        wading >= WadesFrom && action is ActorAction.Jog or ActorAction.Run ? ActorAction.Walk : action;
+
+    /// <summary>
+    /// A pose on the move as it is made through water <paramref name="wading"/> of the way to knee-deep.
+    /// The body rocks further from side to side over each planted foot, the feet land wider apart and the trunk leans into the water.
+    /// Free arms come out from the sides to balance and swing less; arms carrying a load stay on it.
+    /// </summary>
+    internal static Pose Waded(Pose pose, ActorAction action, float wading) {
+        if (wading <= 0 || action is not (ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Carry)) return pose;
+        pose = pose with {
+            Sway = pose.Sway * (1 + WadeRock * wading),
+            Lean = pose.Lean + WadeLean * wading,
+            Head = pose.Head - WadeLean * wading,
+            SplayL = pose.SplayL + WadeSplay * wading,
+            SplayR = pose.SplayR + WadeSplay * wading
+        };
+        if (action == ActorAction.Carry) return pose;
+        float swing = 1 - WadeArmStill * wading;
+        return pose with {
+            RaiseL = pose.RaiseL * swing,
+            RaiseR = pose.RaiseR * swing,
+            OutL = pose.OutL + WadeArmsOut * wading,
+            OutR = pose.OutR + WadeArmsOut * wading,
+            ElbowL = pose.ElbowL + WadeElbows * wading,
+            ElbowR = pose.ElbowR + WadeElbows * wading
+        };
+    }
+    // Knee-deep, the side-to-side rock grows by this many times its own size, the trunk leans this many degrees further and each thigh splays this many degrees wider.
+    private const float WadeRock = 2.4f, WadeLean = 5, WadeSplay = 5;
+    // The arms lose this share of their swing, and come out from the sides and bend at the elbow by this many degrees.
+    private const float WadeArmStill = .5f, WadeArmsOut = 26, WadeElbows = 28;
 
     // ---------- Running ----------
 

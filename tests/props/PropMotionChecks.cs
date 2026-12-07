@@ -19,7 +19,6 @@ public static class PropMotionChecks {
         Test(CheckADugOutStumpOrBushIsThrownUnderGravityAndStaysOutOfTheGround);
         Test(CheckAChipArcsUnderGravityAndSkidsToAStop);
         Test(CheckASlammedDoorSpeedsUpIntoItsFrame);
-        Test(CheckACartSetsOffAndStopsWithoutAJump);
         Test(CheckTheWindowsClockMovesEveryFrameBetweenUpdates);
         Test(CheckAFireThatGoesOutFadesOverHalfASecond);
     }
@@ -104,13 +103,6 @@ public static class PropMotionChecks {
         var speeds = SlamDoor(Frame);
         for (int i = 1; i < speeds.Length - 1; i++) Require(speeds[i] > speeds[i - 1], $"a slammed door should speed up until it hits its frame, but frame {i} turned {speeds[i]:0}°/s after {speeds[i - 1]:0}°/s");
         Require(speeds.Length * Frame <= DoorwayView.SlamSeconds + Frame, $"a slam should shut the door within {DoorwayView.SlamSeconds} s, not {speeds.Length * Frame:0.000}");
-    }
-
-    private static void CheckACartSetsOffAndStopsWithoutAJump() {
-        const float trip = 30;
-        float first = WorldView.CartLeg(Frame, trip) * WorldView.CartDistance / Frame, last = WorldView.CartLeg(trip - Frame, trip) * WorldView.CartDistance / Frame;
-        Require(first < .1f && last < .1f, $"a cart should set off from the signpost and stop back there at a walk's start, not at {first:0.00} and {last:0.00} m/s");
-        Require(Math.Abs(WorldView.CartLeg(4, trip) - WorldView.CartLeg(4 - Frame, trip) - WorldView.CartSpeed * Frame / WorldView.CartDistance) < 1e-4f, "a cart should walk at its pace once it has picked up");
     }
 
     /// <summary>A count the server moves 30 times a second, drawn at 60 frames a second, moves on every frame, never back, and keeps up with the count.</summary>

@@ -182,7 +182,7 @@ public sealed class Explosives(World world) {
         var workers = world.S.Workers;
         for (int i = workers.Count - 1; i >= 0; i--) {
             var worker = workers[i];
-            if (worker.Away > 0 || worker.Commute != 0 || !OnPier(worker.Pos, -worker.Id) && !Reaches(charge, worker.Pos, null)) continue;
+            if (world.Ferries.Hides(worker) || !OnPier(worker.Pos, -worker.Id) && !Reaches(charge, worker.Pos, null)) continue;
             blast.Victims.Add(new BlastVictim { Kind = BlastVictimKind.Worker, X = worker.Pos.X, Y = worker.Pos.Y });
             world.Lose(worker);
         }

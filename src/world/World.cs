@@ -221,7 +221,7 @@ public sealed class QueueJson : JsonConverter<List<Queued>> {
 }
 public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Underground, Perching, Blowing, Boatbuilding, TunnelShoveling, TunnelPicking, TunnelStepping }
 
-public sealed class Worker : IWalker {
+public sealed class Worker : ITraveller {
     internal CrossingMotion SurfaceCrossing;
     public int Id { get; set; }
     public string Name { get; set; } = "";
@@ -289,12 +289,23 @@ public sealed class Worker : IWalker {
     public float WageDebt { get; set; }
     /// <summary>Coins due at each dawn, fixed by the hiring offer.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Wage { get; set; } = 8;
-    /// <summary>Seconds until the worker returns from fetching village prices; while away they are off the map.</summary>
-    public float Away { get; set; }
-    /// <summary>Signed out for the night: off the map in the village until dawn, still holding their assignment and anything carried.</summary>
-    public bool Home { get; set; }
-    /// <summary>Seconds into the walk down the valley at dusk, counted back down on the way in at dawn; the view fades the worker with it.</summary>
-    public float Commute { get; set; }
+    /// <summary>
+    /// Where the worker is on a trip to Town: they take the ferry there at dusk and back at dawn, still holding their
+    /// assignment and anything carried, and there and back for fresh prices.
+    /// </summary>
+    public Passage Passage { get; set; }
+    public int Ferry { get; set; }
+    public int Spot { get; set; }
+    public int PassageStep { get; set; }
+    /// <summary>The errand to Town for fresh prices the worker is on.</summary>
+    public PriceErrand Errand { get; set; }
+    bool ITraveller.Stuck => WorkState == WorkerWorkState.Blocked;
+    bool ITraveller.TownBound(bool night) => Errand == PriceErrand.Going || night && Errand == PriceErrand.None;
+    bool ITraveller.ArriveInTown(bool night) {
+        if (Errand != PriceErrand.Going) return night && Errand == PriceErrand.None;
+        Errand = PriceErrand.Returning;
+        return false;
+    }
     [JsonIgnore] public List<Vector2> Route { get; } = new();
     [JsonIgnore] public Vector2 RouteTarget { get; set; } = new(-100, -100);
     [JsonIgnore] public float RouteRetry { get; set; }
@@ -307,11 +318,29 @@ public sealed class Worker : IWalker {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float LunchHeading { get; set; }
     [JsonIgnore] public Vector2 Pos { get => new(X, Y); set { X = value.X; Y = value.Y; } }
 }
-public sealed class TradeOrder {
+public sealed class TradeOrder : ITraveller {
     public Dictionary<string, int> Goods { get; set; } = new();
     public bool Buying { get; set; }
     public float Value { get; set; }
+    /// <summary>Seconds since the cart set out.</summary>
     public float Elapsed { get; set; }
+    /// <summary>Where the cart is.</summary>
+    public float X { get; set; }
+    public float Y { get; set; }
+    [JsonIgnore] public Vector2 Pos { get => new(X, Y); set { X = value.X; Y = value.Y; } }
+    public Passage Passage { get; set; }
+    public int Ferry { get; set; }
+    public int Spot { get; set; }
+    public int PassageStep { get; set; }
+    /// <summary>Whether the cart has been to Town and is on its way home with the payment or the goods.</summary>
+    public bool Back { get; set; }
+    /// <summary>The cart has no way to where it is going and waits for one.</summary>
+    [JsonIgnore] public bool Stuck { get; set; }
+    [JsonIgnore] public List<Vector2> Route { get; } = new();
+    [JsonIgnore] public Vector2 RouteTarget { get; set; } = new(-100, -100);
+    [JsonIgnore] public float RouteRetry { get; set; }
+    bool ITraveller.TownBound(bool night) => !Back;
+    bool ITraveller.ArriveInTown(bool night) { Back = true; return false; }
     public int Signpost { get; set; }
     /// <summary>Crates on the cart: sold crates on the way out, bought boxes on the way back.</summary>
     public int Crates { get; set; }
@@ -342,10 +371,12 @@ public sealed class SaveState {
     /// Raised whenever a change would make saves written before it load wrong.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 34;
+    public int Version { get; set; } = 35;
     public ThingList Things { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
+    /// <summary>The ferries to Town: one for each finished Pier, or one off the open shore.</summary>
+    public List<FerryState> Ferries { get; set; } = new();
     public List<Wolf> Wolves { get; set; } = new();
     /// <summary>The explosions of the last few seconds, which every window shows once.</summary>
     public List<Blast> Blasts { get; set; } = new();
@@ -367,7 +398,7 @@ public sealed class SaveState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int NextSaltpeterSite { get; set; }
     [JsonIgnore] public Inventory Backpack { get => Actor.Backpack; set => Actor.Backpack = value; }
     public Dictionary<string, float> Demand { get; set; } = new();
-    /// <summary>Sale prices as last reported by someone arriving from the village, and when that was.</summary>
+    /// <summary>Sale prices as last reported by someone arriving from Town, and when that was.</summary>
     public Dictionary<string, float> Prices { get; set; } = new();
     public float PricesTime { get; set; }
     public HashSet<string> Milestones { get; set; } = new();
@@ -431,17 +462,8 @@ public sealed partial class World {
     public Action? Replaced;
     /// <summary>A named sound effect and where it happens; the simulation only names it.</summary>
     public Action<string, Vector2>? Sound;
-    /// <summary>How far down the valley an errand runner walks before fading from view on the way to Bramblewick.</summary>
-    public const float TripDistance = 8;
     /// <summary>How fast a worker walks, in tiles a second.</summary>
     public const float WorkerSpeed = 2.25f;
-    /// <summary>
-    /// How far down the valley a worker walking off is, from 0 at the signpost to 1 out of view, after <paramref name="out"/> seconds away and <paramref name="back"/> seconds before coming back.
-    /// The walker goes at a worker's walking pace over <see cref="TripDistance"/>, and waits out of view for the rest of the trip.
-    /// </summary>
-    public static float WalkLeg(float @out, float back) => Math.Clamp(Math.Min(@out, back) * WorkerSpeed / TripDistance, 0, 1);
-    /// <summary>How far down the valley a worker is, from 0 at the signpost to 1 out of view: running off for prices, or walking home or back over half a trade trip.</summary>
-    public float TripLeg(Worker w) => w.Away > 0 ? WalkLeg(Data.TradeSeconds - w.Away, w.Away) : WalkLeg(w.Commute, Data.TradeSeconds / 2);
     public const float LeapSeconds = .4f;
     internal const float LeapRange = 3.5f;
     /// <summary>Minimum reinforced furnace heat: steel only progresses at or above it.</summary>
@@ -466,7 +488,7 @@ public sealed partial class World {
         Caves = new Caves(this); CaveDens = new CaveDens(this); Explosives = new Explosives(this);
         Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this); Tunnel = new TunnelProject(this);
         WalkingSurfaces.Add(Piers);
-        Boats = new Boats(this);
+        Boats = new Boats(this); Ferries = new Ferries(this); Carts = new Carts(this);
         Farms = new Farms(this); SteelPipes = new SteelPipes(this);
         Holes = new GroundHoles(this); Replaced += Holes.Reset;
         Beach = new Beach(this);
@@ -547,6 +569,10 @@ public sealed partial class World {
     internal bool PipesWouldMix(Vector2I tile, int connections) => plumbing.WouldMix(tile, connections);
     /// <summary>Mines: marking one at a cliff, building it in stages and working it underground.</summary>
     public Boats Boats { get; }
+    /// <summary>The ferries to Town and everyone's trips on them.</summary>
+    public Ferries Ferries { get; }
+    /// <summary>The trade carts on their way between a trading post and Town.</summary>
+    public Carts Carts { get; }
     public Mines Mines { get; }
     public Piers Piers { get; }
     public TunnelProject Tunnel { get; }
@@ -598,10 +624,10 @@ public sealed partial class World {
     /// <summary>From the first fading light until dawn; workers are off duty and wolves hunt.</summary>
     public bool Dusk => DayPhase >= Data.DuskStarts;
     public bool Lunch => Hour >= Data.LunchHour && Hour < Data.LunchHour + 1;
-    /// <summary>On the map and neither signed out nor at lunch.</summary>
-    public bool OnDuty(Worker w) => !w.Home && !Dusk && !Lunch;
-    /// <summary>A worker in sight on the map; one mining underground is out of sight inside the hill.</summary>
-    public bool Sees(Worker w) => !w.Home && w.WorkState != WorkerWorkState.Underground && Sees(w.Pos);
+    /// <summary>Not in Town, and neither signed out nor at lunch; one on the morning ferry in already counts.</summary>
+    public bool OnDuty(Worker w) => w.Passage != Passage.Town && !Dusk && !Lunch;
+    /// <summary>A worker in sight on the map; one mining underground is out of sight inside the hill, and so is one in Town or in a ferry's cabin.</summary>
+    public bool Sees(Worker w) => !Ferries.Hides(w) && w.WorkState != WorkerWorkState.Underground && Sees(w.Pos);
     public bool Dead => S.RespawnIn > 0;
     /// <summary>Dead or pinned by a wolf: the player cannot move or act.</summary>
     public bool Downed => Dead || S.Mauled;
@@ -651,7 +677,7 @@ public sealed partial class World {
     /// <summary>Whether the player can move items to or from a thing.</summary>
     public bool Reaches(Thing t) => Near(t, ItemReach, t.Kind == ThingKind.Tunnel ? t.Pos : null);
     /// <summary>Whether the player can take from a worker's hands or put something in them: the worker is in sight and within the reach of a building's slots.</summary>
-    public bool Reaches(Worker w) => Sees(w) && w.Away <= 0 && w.Commute == 0 && Reaches(w.Pos);
+    public bool Reaches(Worker w) => Sees(w) && w.Passage is Passage.None or Passage.ToLanding && Reaches(w.Pos);
     /// <summary>Whether a spot on the ground is within the player's reach, which nothing is while they are down or in a cabin.</summary>
     public bool Reaches(Vector2 spot) => !Caves.Underground && !Downed && S.Sheltered == 0 && Player.DistanceTo(spot) <= ItemReach;
     public bool Near(Thing t, float radius = 3.2f, Vector2? at = null) => !Downed
@@ -883,6 +909,15 @@ public sealed partial class World {
         float ground = straw - (levelGround ? 0 : Terrain.BedDepth(p));
         return offEdge is float support && ground != support && !Open(p) ? support : ground;
     }
+    /// <summary>Metres of water over the ground a walker stands on at a point: the lake, a Badlands river or the sea at this tide, and none on built decking.</summary>
+    public float WaterDepth(Vector2 p) {
+        if (BadlandsTerrain.Contains(p)) return Math.Max(0, BadlandsTerrain.WaterLevel - BadlandsTerrain.Height(p));
+        if (Terrain.InLake(p)) return Terrain.LakeLevel + Terrain.FloorDepth(p);
+        float sea = Beach.Depth(p);
+        return sea > 0 && WalkingSurfaces.HeightAt(p, out _) == null ? sea : 0;
+    }
+    /// <summary>The share of their pace a walker keeps at a point: less the deeper the water they wade through.</summary>
+    public float WadingPace(Vector2 p) => Wading.Pace(WaterDepth(p));
     /// <summary>Walkable ground ignoring buildings: inside the valley, off the water but for the lake's shallows, and clear of cliff walls and their outcrops.</summary>
     internal static bool Open(Vector2 p) {
         if (BadlandsTerrain.Contains(p)) return BadlandsTerrain.Open(p);
@@ -968,8 +1003,10 @@ public sealed partial class World {
     public bool CanSprint => Barrel.In(S.Backpack) == null && !Caves.Low;
     private bool Sprinting => S.Actor.Sprinting && CanSprint;
     internal float NeedsDrain => Sleep.SleepingAt == 0 && Sprinting ? Data.SprintDrain : 1;
-    /// <summary>Tiles a second the acting player moves where they stand: walking or sprinting, and faster on gravel.</summary>
-    public float PlayerSpeed {
+    /// <summary>Tiles a second the acting player moves where they stand: walking or sprinting, faster on gravel and slower in water.</summary>
+    public float PlayerSpeed => Caves.Underground ? DryPlayerSpeed : DryPlayerSpeed * WadingPace(Player);
+    /// <summary>The acting player's speed with no water to slow them, which a chasing wolf matches before its own water slows it.</summary>
+    internal float DryPlayerSpeed {
         get {
             if (Caves.Low) return Caves.LowSpeed;
             bool sprint = Sprinting;
@@ -1771,7 +1808,7 @@ public sealed partial class World {
     private float DemandStep(string item) => Data.Market.Sells[item].Drop / Data.CrateCapacity;
     private float FullDemand(string item) => Data.Market.Sells.TryGetValue(item, out var demand) ? 1 + demand.Steady * DemandStep(item) : 1;
     public float Demand(string item) => S.Demand.TryGetValue(item, out float demand) ? demand : FullDemand(item);
-    /// <summary>Units in one purchase of a good the village sells; more than one arrive packed in a crate.</summary>
+    /// <summary>Units in one purchase of a good Town sells; more than one arrive packed in a crate.</summary>
     public int Lot(string item) => Data.Market.Buys.GetValueOrDefault(item, 1);
     /// <summary>The whole coins one purchase costs, crate included for boxed goods.</summary>
     public int LotPrice(string item) => (int)MathF.Ceiling(1.25f * (Data.Market.Goods[item].Price * Lot(item) + (Lot(item) > 1 ? Data.Market.CratePrice : 0)));
@@ -1782,7 +1819,6 @@ public sealed partial class World {
     // Stations with a recipe that burns fuel, worked out once from the data.
     private HashSet<ThingKind?>? burning;
     public const int MaxWorkers = 40;
-    public const int Carts = 3;
     /// <summary>Whether a kind of building has a fuel slot.</summary>
     public bool Burns(ThingKind kind) => (burning ??= Data.Recipes.Values.Where(r => r.Burns).Select(r => r.Station).ToHashSet()).Contains(kind);
     /// <summary>Whether a station's fuel slot takes an item: what its recipe burns, or without one what any of its recipes burns.</summary>
@@ -1822,28 +1858,28 @@ public sealed partial class World {
         foreach (var t in S.Things.Of(ThingKind.Signpost)) if (t.Wages != null) amount -= t.Wages.Remove(Inventory.Coins, amount);
         return Pay(amount);
     }
-    /// <summary>The village takes any packed crate that holds something; goods it does not buy go as donations.</summary>
+    /// <summary>Town takes any packed crate that holds something; goods it does not buy go as donations.</summary>
     public static bool CanSell(string item) => IsPacked(item);
-    private bool VillageBuys(string item) => Data.Market.Sells.ContainsKey(item);
-    /// <summary>The sale price as last reported from the village; it goes stale until someone arrives with news.</summary>
+    private bool TownBuys(string item) => Data.Market.Sells.ContainsKey(item);
+    /// <summary>The sale price as last reported from Town; it goes stale until someone arrives with news.</summary>
     public float KnownPrice(string item) => S.Prices.TryGetValue(item, out float price) ? price : Data.Market.Goods[item].Price;
     public int PriceAge => Day - (int)(S.PricesTime / Data.DaySeconds) - 1;
     private void UpdatePrices() {
         S.Prices = Data.Market.Sells.Keys.ToDictionary(item => item, item => UnitPrice(item, false)); S.PricesTime = S.Time;
     }
-    private string? CartBlock(Thing sign) => !Near(sign) || sign.Kind != ThingKind.Signpost ? "Walk closer to the trading post." : S.Orders.Count >= Carts ? "All three village carts are busy." : null;
+    private string? CartBlock(Thing sign) => !Near(sign) || sign.Kind != ThingKind.Signpost ? "Walk closer to the trading post." : S.Orders.Count >= Carts.Count ? "All three Town carts are busy." : null;
     /// <summary>Sends every acceptable crate in the market input on one cart; the coins come back into the market output.</summary>
     public bool Sell(Thing sign) {
         if (CartBlock(sign) is string blocked) { Say(blocked); return false; }
         if (Busy() || Forwarded(Verb.Sell, sign.Id)) return true;
         if (Ship(sign)) return true;
-        Say(sign.Inventory.Count > 0 ? "The village only takes packed crates." : "Put a packed crate in the market first."); return false;
+        Say(sign.Inventory.Count > 0 ? "Town only takes packed crates." : "Put a packed crate in the market first."); return false;
     }
     /// <summary>Sends the cart once every market slot holds a crate, for a post set to sell on its own.</summary>
     private void AutoSell(Thing sign) {
-        if (sign.AutoSell && sign.Inventory.Room(AnyPacked) == 0 && S.Orders.Count < Carts) Ship(sign);
+        if (sign.AutoSell && sign.Inventory.Room(AnyPacked) == 0 && S.Orders.Count < Carts.Count) Ship(sign);
     }
-    /// <summary>Crates with goods that can still be sent to the village.</summary>
+    /// <summary>Crates with goods that can still be sent to Town.</summary>
     internal int OutboundCrates(Thing sign) {
         int count = 0;
         foreach (string item in sign.Inventory.Items.Keys) if (CanSell(item)) count++;
@@ -1861,9 +1897,9 @@ public sealed partial class World {
             if (box.Object(crate)?.Contents is Inventory packed) foreach (var (item, quantity) in packed.Items) goods[item] = goods.GetValueOrDefault(item) + quantity;
         return goods;
     }
-    /// <summary>What a sale pays at the given unit prices: every unit of a good the village takes, plus the crates, which go with the goods.</summary>
+    /// <summary>What a sale pays at the given unit prices: every unit of a good Town takes, plus the crates, which go with the goods.</summary>
     public float SaleValue(Dictionary<string, int> goods, int crates, Func<string, float> price) =>
-        crates * Data.Market.CratePrice + goods.Where(p => VillageBuys(p.Key)).Sum(p => p.Value * price(p.Key));
+        crates * Data.Market.CratePrice + goods.Where(p => TownBuys(p.Key)).Sum(p => p.Value * price(p.Key));
     /// <summary>
     /// Sends the post's crates on a cart.
     /// An empty crate, left once the firebugs packed in it have died, goes along as a donation and pays nothing.
@@ -1876,10 +1912,10 @@ public sealed partial class World {
         if (empty > 0) { goods["crate"] = goods.GetValueOrDefault("crate") + empty; sign.Inventory.Remove("crate", empty); }
         // The whole sale is paid at the pre-sale price, so selling in bulk loses nothing; demand drops after it.
         float price = SaleValue(goods, crates.Count, item => UnitPrice(item, false));
-        foreach (var (item, quantity) in goods) if (VillageBuys(item)) S.Demand[item] = Math.Max(.25f, Demand(item) - quantity * DemandStep(item));
+        foreach (var (item, quantity) in goods) if (TownBuys(item)) S.Demand[item] = Math.Max(.25f, Demand(item) - quantity * DemandStep(item));
         foreach (var crate in crates) sign.Inventory.TakeObject(crate);
         // Coins are whole: sales round down and purchases round up, so a round trip never profits.
-        S.Orders.Add(new TradeOrder { Goods = goods, Value = MathF.Floor(price), Signpost = sign.Id, Crates = crates.Count + empty });
+        S.Orders.Add(new TradeOrder { Goods = goods, Value = MathF.Floor(price), Signpost = sign.Id, Crates = crates.Count + empty, Pos = sign.Pos + Carts.Stand });
         Say($"Goods sent: {string.Join(", ", GoodsByKind(goods).Select(p => $"{Data.Name(p.Key)} x {p.Value}"))}."); return true;
     }
     internal string Goods(IEnumerable<KeyValuePair<string, int>> goods) => string.Join(", ", GoodsByKind(goods).Select(p => $"{p.Value} {Data.Name(p.Key)}"));
@@ -1892,7 +1928,7 @@ public sealed partial class World {
         }
         if (lanterns > 0) yield return new(Lanterns.Item, lanterns);
     }
-    /// <summary>Orders <paramref name="lots"/> purchases of a good the village sells: tools one by one, the rest in crates.</summary>
+    /// <summary>Orders <paramref name="lots"/> purchases of a good Town sells: tools one by one, the rest in crates.</summary>
     public bool Buy(Thing sign, string item, int lots) {
         if (!Data.Market.Buys.ContainsKey(item) || lots <= 0) return false;
         if (CartBlock(sign) is string blocked) { Say(blocked); return false; }
@@ -1900,8 +1936,8 @@ public sealed partial class World {
         int price = LotPrice(item) * lots, units = Lot(item) * lots;
         if (!Pay(price)) { Say("Not enough coins in your backpack."); return false; }
         Play("buy_coins", sign.Pos);
-        S.Orders.Add(new TradeOrder { Goods = new() { [item] = units }, Buying = true, Value = price, Signpost = sign.Id, Crates = Lot(item) > 1 ? lots : 0 });
-        Say($"Ordered {(Lot(item) > 1 ? $"{lots} {(lots == 1 ? "crate" : "crates")} of " : "")}{units} {Data.Name(item)} for {price} coins. Back in {Data.TradeSeconds:0} seconds."); return true;
+        S.Orders.Add(new TradeOrder { Goods = new() { [item] = units }, Buying = true, Value = price, Signpost = sign.Id, Crates = Lot(item) > 1 ? lots : 0, Pos = sign.Pos + Carts.Stand });
+        Say($"Ordered {(Lot(item) > 1 ? $"{lots} {(lots == 1 ? "crate" : "crates")} of " : "")}{units} {Data.Name(item)} for {price} coins."); return true;
     }
     // ---------- Crates ----------
     /// <summary>An empty crate, a plain item; a crate holding goods is an <see cref="Item"/> object found by its key, such as <c>crate#17</c>.</summary>
@@ -2256,15 +2292,17 @@ public sealed partial class World {
         if (!assigned) return "No worker assigned.";
         if (Dusk) return "Your workers have signed out until morning.";
         if (Lunch) return "Your workers are at lunch.";
-        foreach (var w in S.Workers) if (HasDuty(w, sign.Id, JobKind.Deliveries) && w.Away > 0) return Phrase(w.Name, " is already on the way.");
+        foreach (var w in S.Workers) if (HasDuty(w, sign.Id, JobKind.Deliveries) && w.Errand != PriceErrand.None) return Phrase(w.Name, " is already on the way.");
         return working ? null : "The assigned worker is on strike.";
     }
-    /// <summary>Sends the post's worker to the village; the price sheet refreshes when they return.</summary>
+    /// <summary>Sends the post's worker to Town; the price sheet refreshes when they return.</summary>
     public bool FetchPrices(Thing sign) {
         if (FetchBlock(sign) is string blocked) { Say(blocked); return false; }
         if (Busy() || Forwarded(Verb.FetchPrices, sign.Id)) return false;
         var w = S.Workers.First(w => HasDuty(w, sign.Id, JobKind.Deliveries) && w.WageDebt <= 0);
-        w.Assignment = sign.Id; w.Away = Data.TradeSeconds; Say($"{w.Name} set off to Bramblewick for fresh prices."); return true;
+        // One still in Town, such as a new hire waiting for the ferry, brings the prices when they come.
+        w.Assignment = sign.Id; w.Errand = w.Passage == Passage.Town ? PriceErrand.Returning : PriceErrand.Going;
+        Say($"{w.Name} set off to Town for fresh prices."); return true;
     }
     private static readonly string[] WorkerNames = {
         "Rowan", "Hazel", "Milo", "Fern", "Jasper", "Willow", "Clover", "Ash", "Bramble", "Linden", "Sorrel", "Tansy", "Alder", "Juniper",
@@ -2276,8 +2314,11 @@ public sealed partial class World {
         // Hiring is paid from the bank first, like wages; purchases stay paid from the backpack.
         if (!PayWage(offer.Upfront)) { Say($"This offer needs {offer.Upfront:0} coins up front from the bank or your backpack."); return null; }
         string name = WorkerNames.FirstOrDefault(n => S.Workers.All(w => w.Name != n)) ?? "Neighbor";
-        var w = new Worker { Id = S.NextId++, Name = name, Pos = sign.Pos + new Vector2(1, 0), Wage = offer.Wage };
-        S.Workers.Add(w); Play("hire_sign", sign.Pos); Say($"New worker {name} is ready for a job."); Made?.Invoke(S.Actor.Id, w.Id); return w;
+        // A new worker starts in Town and comes on the next ferry: at once by day, at dawn otherwise.
+        var w = new Worker { Id = S.NextId++, Name = name, Pos = sign.Pos + new Vector2(1, 0), Wage = offer.Wage, Passage = Passage.Town };
+        S.Workers.Add(w); Play("hire_sign", sign.Pos);
+        Say(Dusk ? $"New worker {name} comes on the morning ferry." : $"New worker {name} is coming on the ferry.");
+        Made?.Invoke(S.Actor.Id, w.Id); return w;
     }
     /// <summary>Counts workers assigned to a particular job at a place.</summary>
     private int Crew(Thing t, JobKind job) {
@@ -2292,8 +2333,8 @@ public sealed partial class World {
         return null;
     }
     private void Started(Worker w, Thing? target) {
-        // Reassigning calls off a price errand, so the worker never freezes on the road.
-        w.Assignment = target?.Id ?? 0; w.Away = 0; w.WorkState = WorkerWorkState.Idle; w.DrainingLiquid = null;
+        // Reassigning calls off a price errand: one already on the ferry rides back without the prices.
+        w.Assignment = target?.Id ?? 0; w.Errand = PriceErrand.None; w.WorkState = WorkerWorkState.Idle; w.DrainingLiquid = null;
         w.Destination = 0; w.Timer = 0; w.Status = target == null ? "Available" : "Starting work";
     }
     public void Fire(Worker w) {
@@ -2318,7 +2359,10 @@ public sealed partial class World {
     private void RemoveWorker(Worker w, bool leavesItems, int corpseId = 0) {
         ReleaseIn(w.Bag); ReleaseIn(w.ToolSlot);
         if (leavesItems && (w.Bag.Count > 0 || w.Tool != "")) {
-            var box = Add(ThingKind.Grave, w.Pos);
+            // What a dismissed worker in Town, aboard a ferry or wading to one carried is left by the nearest trading post
+            // instead of out at sea. A killed worker's box stays with the body.
+            bool atSea = corpseId == 0 && (w.Passage == Passage.Town || !CanStand(w.Pos));
+            var box = Add(ThingKind.Grave, atSea ? Nearest(ThingKind.Signpost, Player)?.Pos + Vector2.One ?? Terrain.Spawn : w.Pos);
             box.TunnelStone = w.TunnelStone;
             box.HumanCorpseId = corpseId;
             box.Inventory = w.Bag;
@@ -2385,7 +2429,7 @@ public sealed partial class World {
         HoldRefusal.CompostOnly => "The compost takes leaves, grass and food.",
         HoldRefusal.OtherResource => Phrase("This is ", A(PileName(t)!), " pile."),
         HoldRefusal.PackerOnly => t.Packs == "" ? "Choose what to pack first." : $"The packing station takes {Data.Name(t.Packs).ToLowerInvariant()} and empty crates.",
-        HoldRefusal.SellOnly => "The village only takes packed crates.",
+        HoldRefusal.SellOnly => "Town only takes packed crates.",
         HoldRefusal.WoodOnly => "The campfire burns only wood.",
         HoldRefusal.FarmOnly => $"A farm plot takes {string.Join(" and ", Data.Farm.Sow.Keys.Select(Data.Name)).ToLowerInvariant()}, and water.",
         _ => null
@@ -2554,7 +2598,7 @@ public sealed partial class World {
             SurfaceLip.TryFind(this, w.Pos, delta.Normalized(), 0, distance, out _);
         if (distance < reach && !acrossLip) return true;
         // Stop at arrival range rather than overshooting into the target's footprint, where the step would be refused.
-        float step = dt * WorkerSpeed * GravelPaths.SpeedAt(w.Pos) * (Barrel.In(w.Bag) is string barrel ? Barrel.Speed(Vessels.LitersIn(w.Bag.Object(barrel))) : 1);
+        float step = dt * WorkerSpeed * GravelPaths.SpeedAt(w.Pos) * WadingPace(w.Pos) * (Barrel.In(w.Bag) is string barrel ? Barrel.Speed(Vessels.LitersIn(w.Bag.Object(barrel))) : 1);
         float direct = acrossLip ? step : Math.Min(step, distance - reach + .05f);
         if (Travel(w, destination, direct, step, exact: exact, walkingSeconds: dt)) return false;
         if (!exact && distance < WalkReach && !acrossLip) return true;
@@ -2570,7 +2614,10 @@ public sealed partial class World {
         if (walker.RouteTarget.DistanceTo(destination) > repath) { walker.Route.Clear(); walker.RouteTarget = destination; walker.RouteRetry = 0; }
         var next = walker.Pos.MoveToward(destination, direct);
         var worker = walker as Worker;
-        if (walker.Route.Count == 0 && CanStand(next) && (worker != null || WolfJumps.WayOpen(walker.Pos, next))) {
+        // A cart rolls only where someone with their hands full could walk; a wolf also takes the ledges it can jump.
+        var ledges = walker switch { Worker w => SurfaceCrossing.LedgesFor(w.Bag), TradeOrder => LedgeRule.HandsFull, _ => LedgeRule.Wolf };
+        bool open = walker switch { Worker => true, TradeOrder => SurfaceCrossing.RouteOpen(this, walker.Pos, next, ledges), _ => WolfJumps.WayOpen(walker.Pos, next) };
+        if (walker.Route.Count == 0 && CanStand(next) && open) {
             walker.Pos = worker == null ? next : worker.SurfaceCrossing.Advance(this, walker.Pos, next, walkingSeconds,
                 SurfaceCrossing.LedgesFor(worker.Bag), destination);
             if (worker == null || !worker.SurfaceCrossing.Blocked) return true;
@@ -2578,7 +2625,6 @@ public sealed partial class World {
         if (walker.Route.Count > 0 && !CanStand(walker.Route[0])) walker.Route.Clear();
         // A search covers the whole map when no way leads there, so a failed one waits a while before the next.
         if (walker.Route.Count == 0 && S.Time >= walker.RouteRetry) {
-            var ledges = worker == null ? LedgeRule.Wolf : SurfaceCrossing.LedgesFor(worker.Bag);
             if (walkSearch.Begin(walker.Pos, destination, walker.Route, exact, ledges) ==
                 WalkSearch.Result.Searching)
                 walkSearch.Continue(walker.Route, int.MaxValue);
@@ -2613,43 +2659,55 @@ public sealed partial class World {
             return;
         }
         if (barrelHaul.FinishAction(w, dt)) return;
-        if (w.Away > 0) {
-            w.Away = Math.Max(0, w.Away - dt); w.Status = Phrase("Fetching village prices · back in ", Number(w.Away), "s");
-            // Like a cart, the runner walks a little way down the valley and fades from view rather than pathing around the woods.
-            if (Find(w.Assignment) is { Kind: ThingKind.Signpost } post) w.Pos = post.Pos + Vector2.One + Terrain.Seaward * TripDistance * TripLeg(w);
-            if (w.Away == 0) { UpdatePrices(); Say($"{w.Name} is back with fresh prices from Bramblewick."); }
-            return;
-        }
-        // Like a cart, the walk home goes a little way down the valley while the worker fades out, and back at dawn, over half a trade trip in all.
-        float half = Data.TradeSeconds / 2;
-        if (w.Home && Dusk) { w.Status = "Signed out · back in the morning"; return; }
-        if (!Dusk && w.Commute > 0) {
-            w.Home = false; w.Status = "Walking in from Bramblewick";
-            float step = Math.Min(dt, w.Commute), before = TripLeg(w);
-            w.Commute -= step; w.Pos -= Terrain.Seaward * TripDistance * (before - TripLeg(w));
-            if (w.Commute == 0) w.Route.Clear();
-            return;
-        }
-        w.Home = false;
-        if (Dusk) {
-            // Everyone signs out from the nearest signpost, or the clearing without one, and comes back there at dawn.
-            // Assignments and loads are kept, and one cut off from the way still sets off.
-            w.Status = "Heading home to Bramblewick";
-            if (w.Commute == 0) {
-                if (w.Tool != "" && !ReturnTool(w, dt)) return;
-                var post = Nearest(ThingKind.Signpost, w.Pos);
-                if (!Walk(w, post?.Pos + Vector2.One ?? Terrain.Spawn, dt) && w.WorkState != WorkerWorkState.Blocked) return;
-                w.WorkState = WorkerWorkState.Idle;
-            }
-            float step = Math.Min(dt, half - w.Commute), before = TripLeg(w);
-            w.Commute += step; w.Pos += Terrain.Seaward * TripDistance * (TripLeg(w) - before);
-            if (w.Commute >= half) { w.Home = true; w.Status = "Signed out · back in the morning"; }
-            return;
-        }
+        if (TownTrip(w, dt)) return;
         if (w.WageDebt > 0) { w.Status = "On strike · wages owed"; return; }
         if (Lunch) { breakSeats.Sit(w, dt); return; }
         TidyDuties(w);
         WorkJobs(w, dt);
+    }
+    internal const string CutOff = "Cut off from the ferry";
+    /// <summary>
+    /// A worker's trips to Town: home on the ferry as dusk falls and back at dawn, and there and back for fresh prices.
+    /// Assignments and loads are kept. One with no way to the ferry stays where they are.
+    /// Returns whether the worker is taken up with a trip.
+    /// </summary>
+    private bool TownTrip(Worker w, float dt) {
+        // A runner whose ferry was lost with its Pier is in Town with the prices, or already ashore with them.
+        if (w.Errand == PriceErrand.Going && w.Passage == Passage.Town) w.Errand = PriceErrand.Returning;
+        if (w.Errand == PriceErrand.Returning && w.Passage == Passage.None) BringPrices(w);
+        bool townBound = ((ITraveller)w).TownBound(Dusk);
+        switch (w.Passage) {
+            case Passage.Town:
+                if (townBound) { w.Status = "Signed out · back in the morning"; return true; }
+                w.Status = "Waiting in Town for the ferry";
+                Ferries.ComeBack(w, (Find(w.Assignment) ?? Nearest(ThingKind.Signpost, w.Pos))?.Pos ?? Terrain.Spawn);
+                return true;
+            case Passage.None:
+                if (!townBound) return false;
+                Ferries.Depart(w);
+                goto case Passage.ToLanding;
+            case Passage.ToLanding:
+                // Dawn broke, or the errand was called off, before they were aboard.
+                if (!townBound) { w.Passage = Passage.None; w.Ferry = 0; w.Route.Clear(); return false; }
+                w.Status = w.Errand == PriceErrand.Going ? "Fetching Town prices · heading for the ferry" : "Heading home to Town";
+                if (w.Errand == PriceErrand.None && w.Tool != "" && !ReturnTool(w, dt)) return true;
+                Ferries.Advance(w, dt);
+                if (w.WorkState == WorkerWorkState.Blocked) w.Status = CutOff;
+                return true;
+            default:
+                Ferries.Advance(w, dt);
+                w.Status = w.Passage switch {
+                    Passage.Boarding => "Boarding the ferry",
+                    Passage.Aboard => townBound ? "On the ferry to Town" : "On the ferry from Town",
+                    _ => "Coming ashore"
+                };
+                if (w.Passage == Passage.None && w.Errand == PriceErrand.Returning) BringPrices(w);
+                return true;
+        }
+    }
+    /// <summary>A runner back from Town refreshes the price sheet and says so.</summary>
+    private void BringPrices(Worker w) {
+        w.Errand = PriceErrand.None; UpdatePrices(); Say($"{w.Name} is back with fresh prices from Town.");
     }
     /// <summary>
     /// A post's runner fetches prices on request and carries what the cart delivered, other than coins, to storage.
@@ -2744,7 +2802,7 @@ public sealed partial class World {
         foreach (var duty in w.Duties) if (duty.Thing == spent) duty.Thing = next.Id;
         w.Assignment = next.Id; w.Timer = 0; w.Exhausted = null;
     }
-    private static bool Crowds(Worker w) => !w.Home && w.Commute == 0 && w.Away == 0 && w.WorkState is not (WorkerWorkState.Underground or WorkerWorkState.Resting or WorkerWorkState.Perching or WorkerWorkState.Boatbuilding);
+    private static bool Crowds(Worker w) => w.Passage is Passage.None or Passage.ToLanding && w.WorkState is not (WorkerWorkState.Underground or WorkerWorkState.Resting or WorkerWorkState.Perching or WorkerWorkState.Boatbuilding);
     private void WaitAtPost(Worker w, float dt) => Walk(w, Nearest(ThingKind.Signpost, w.Pos)?.Pos + Vector2.One ?? Terrain.Spawn, dt);
     /// <summary>Walks a tool the job no longer needs to the nearest tool station with room, and reports when it is put back; with no such station the worker keeps it.</summary>
     private bool ReturnTool(Worker w, float dt) {
@@ -2850,8 +2908,8 @@ public sealed partial class World {
     private readonly List<Wolf> hunting = new();
     private readonly List<TradeOrder> arriving = new();
     private readonly List<string> demanded = new();
-    /// <summary>Unloads a cart back from the village; kept apart from the tick loop, whose carts on the road must not allocate.</summary>
-    private void Arrive(TradeOrder order) {
+    /// <summary>Unloads a cart back from Town; kept apart from the tick loop, whose carts on the road must not allocate.</summary>
+    internal void Arrive(TradeOrder order) {
         // The cart unloads into the market output; whatever does not fit waits in a box beside the signpost.
         var sign = Find(order.Signpost);
         var output = sign?.Output ?? S.Backpack;
@@ -2870,7 +2928,7 @@ public sealed partial class World {
         }
         if (order.Buying) foreach (string item in order.Goods.Keys) Got(item);
         foreach (var (item, quantity) in goods) {
-            // A full vessel the village sells, such as a water bottle, comes as the vessel holding its liquid.
+            // A full vessel Town sells, such as a water bottle, comes as the vessel holding its liquid.
             if (Data.Items.GetValueOrDefault(item)?.FullOf is string liquid && Data.VesselFor(liquid) is VesselDef full) {
                 // The ones that do not fit wait together in one box, as other goods do.
                 Thing? spare = null;
@@ -2890,16 +2948,16 @@ public sealed partial class World {
             delivery.Inventory.Add(item, overflow);
         }
         if (!order.Buying) {
-            if (order.Goods.Keys.Any(VillageBuys)) S.Milestones.Add("sold");
+            if (order.Goods.Keys.Any(TownBuys)) S.Milestones.Add("sold");
             int payment = (int)order.Value;
             if (payment > 0) Got(Inventory.Coins);
             // Played at the player so the payment is heard wherever the player is.
-            Play("payment_from_village_arrives", Player);
+            Play("payment_from_town_arrives", Player);
             S.DayRevenue += payment;
         }
         S.Orders.Remove(order); UpdatePrices();
         if (order.Buying) { Say($"Cart returned with {Goods(order.Goods)}."); return; }
-        var donated = order.Goods.Where(p => !VillageBuys(p.Key)).ToList();
+        var donated = order.Goods.Where(p => !TownBuys(p.Key)).ToList();
         Say($"Cart returned with {(int)order.Value} coins.{(donated.Count > 0 ? $" Donated {Goods(donated)}." : "")}");
     }
     /// <summary>Target rate of the server's ordinary steps and maximum size of an accelerated sleep step.</summary>
@@ -2934,6 +2992,8 @@ public sealed partial class World {
         Beach.Tick(before);
         Boats.Tick(dt);
         Explosives.Tick(dt);
+        // After the blasts, so a ferry whose Pier one of them destroyed is gone within the same tick.
+        Ferries.Tick(dt);
         Tunnel.Tick(dt);
         tunnelJobs.FinishClearing();
         if (!sleeping && !Sleep.AdvancingTime) S.PlaySeconds += dt;
@@ -2962,10 +3022,7 @@ public sealed partial class World {
             S.Demand[item] = Mathf.MoveToward(S.Demand[item], FullDemand(item), dt * demand.Daily * DemandStep(item) / Data.DaySeconds);
         }
         arriving.Clear(); arriving.AddRange(S.Orders);
-        foreach (var order in arriving) {
-            order.Elapsed += dt;
-            if (order.Elapsed >= Data.TradeSeconds) Arrive(order);
-        }
+        foreach (var order in arriving) Carts.Tick(order, dt);
         S.Things.RemoveAll(ThingKind.Grave, t => t.Inventory.Count == 0);
         S.Things.RemoveAll(ThingKind.WolfCorpse, t => t.Remaining <= 0);
         CombatCorpses.Tick();
@@ -3011,7 +3068,7 @@ public sealed partial class World {
         Piers.ReleaseIdleWorkers();
         for (int i = 0; i < S.Workers.Count; i++) for (int j = i + 1; j < S.Workers.Count; j++) {
             var a = S.Workers[i]; var b = S.Workers[j]; var offset = a.Pos - b.Pos;
-            // Miners underground are inside the hill, so they never crowd anyone at the entrance; workers on the walk to or from the village keep to their way.
+            // Miners underground are inside the hill, so they never crowd anyone at the entrance; workers getting on or off a ferry keep to their way.
             if (Crowds(a) && Crowds(b) && offset.LengthSquared() < .64f) {
                 var push = (offset.LengthSquared() > .001f ? offset.Normalized() : Vector2.Right) * Math.Min(dt, .08f);
                 if (CanStand(a.Pos + push)) a.Pos += push;
@@ -3185,7 +3242,7 @@ public sealed partial class World {
     }
     public string Serialize() => JsonSerializer.Serialize(S, GameData.Json);
     // ---------- Validation of saves and guests ----------
-    /// <summary>Whether an order holds positive counts of known items; one the village is filling may also name a full vessel it sells, such as a water bottle.</summary>
+    /// <summary>Whether an order holds positive counts of known items; one Town is filling may also name a full vessel it sells, such as a water bottle.</summary>
     private bool ValidOrder(TradeOrder order) {
         foreach (var (item, count) in order.Goods)
             if (count <= 0 || !KnownItem(item, true) && !(order.Buying && Data.Items.GetValueOrDefault(item)?.FullOf != null)) return false;
@@ -3313,7 +3370,7 @@ public sealed partial class World {
     public void Deserialize(string json) {
         var loaded = JsonSerializer.Deserialize<SaveState>(json, GameData.Json) ?? throw new InvalidOperationException("Invalid save.");
         if (loaded.Version != new SaveState().Version) throw new InvalidOperationException("This save is from another version of the game and cannot be loaded. Start a new game.");
-        if (loaded.Things == null || loaded.Workers == null || loaded.Orders == null || loaded.Wolves == null || loaded.Demand == null || loaded.Milestones == null || loaded.Obtained == null || loaded.Prices == null
+        if (loaded.Things == null || loaded.Workers == null || loaded.Orders == null || loaded.Ferries == null || loaded.Wolves == null || loaded.Demand == null || loaded.Milestones == null || loaded.Obtained == null || loaded.Prices == null
             || loaded.Remembered == null || loaded.GravelPaths == null || loaded.GravelPaths.Exists(tile => (uint)tile >= Terrain.Size * Terrain.Size) || loaded.GravelPaths.Distinct().Count() != loaded.GravelPaths.Count || !Beach.Valid(loaded.StrippedSand) || !SteelPipes.ValidLayout(loaded.SteelPipes) || !this.SteelPipes.ValidContents(loaded.PipeWater, loaded.PipeJam, loaded.SteelPipes) || loaded.Profits == null || loaded.Explored?.Length != Terrain.Size * Terrain.Size || loaded.Absent.Count == 0)
             throw new InvalidOperationException("Unsupported or incomplete save.");
         loaded.Players = new();
@@ -3323,7 +3380,7 @@ public sealed partial class World {
         if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !Enum.IsDefined(t.MineStage) || !Piers.Valid(t) || !Enum.IsDefined(t.FarmStage) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
         if (loaded.Wolves.Any(w => w == null || (w.Mode == WolfMode.Eat) != (w.Meal > 0) || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");
-        if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
+        if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
         Tunnel.ClearEmbeddedActors();

@@ -36,7 +36,7 @@ public partial class EndingScreen : PanelContainer {
         seen = true; closePanel();
         if (!guest) world.MarkEndingShown();
         int seconds = (int)world.PlaySeconds;
-        stats.Text = $"Every ore in the valley has its mine, and the settlement cleared {world.Data.Goals.DailyProfit} coins a day for {world.Data.Goals.ProfitDays} days.\nPlay time {seconds / 60}:{seconds % 60:00} · day {world.Day} · {world.Workers.Count} villagers";
+        stats.Text = $"Every ore in the valley has its mine, and the settlement cleared {world.Data.Goals.DailyProfit} coins a day for {world.Data.Goals.ProfitDays} days.\nPlay time {seconds / 60}:{seconds % 60:00} · day {world.Day} · {world.Workers.Count} townsfolk";
         Visible = true;
     }
 

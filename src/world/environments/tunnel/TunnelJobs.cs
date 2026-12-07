@@ -188,7 +188,7 @@ internal sealed class TunnelJobs(World world) {
     }
 
     private bool CanClearNow(Worker worker, Thing site) => world.OnDuty(worker) && worker.WageDebt <= 0
-        && worker.Away == 0 && worker.Commute == 0 && World.HasDuty(worker, site.Id, JobKind.TunnelWork)
+        && worker.Passage == Passage.None && World.HasDuty(worker, site.Id, JobKind.TunnelWork)
         && worker.InHand is not (HaulGroup or Duty { Job: not JobKind.TunnelWork });
 
     /// <summary>Reserves a worker-sized load. Different stands let several carriers lift from the same heap.</summary>

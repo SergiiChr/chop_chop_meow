@@ -3,8 +3,8 @@ using System;
 namespace ChopChopMeow;
 
 /// <summary>
-/// A count the server keeps that a drawn motion follows, such as how far a stump has been dug or how far a cart is into
-/// its trip, run on by the window between the server's updates.
+/// A count the server keeps that a drawn motion follows, such as how far a stump has been dug or how far out a ferry is
+/// along its lane, run on by the window between the server's updates.
 /// A window applies updates thirty times a second, so a motion drawn straight from the count would step every other frame.
 /// The clock moves on every drawn frame at the rate the count last ran at against the world's own clock, and each update
 /// corrects it: a small difference is made up over the next frames without going back the way the count came, and a

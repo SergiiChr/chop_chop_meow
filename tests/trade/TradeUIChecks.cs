@@ -52,7 +52,7 @@ public partial class Game {
         await Click(Named("filters_close")!);
         int before = world.DayRevenue;
         Require(world.DailyWages == 0 && BankRevenue() == ($"+{before}", Style.Warn), "With no sale today the bank must show today's coins in red, under the wages.");
-        Hosted.Tick(world.Data.TradeSeconds);
+        CartsReturn();
         // A crate of 12 berries at 0.82 and the crate at 3.15 pay 12 coins.
         await Until(() => BankRevenue() == ($"+{before + 12}", Style.Ready), "the bank showing the sale's 12 coins in green, above no wages", 2);
         RemoveThings(Hosted, t => t == sign); Drop(Hosted, Inventory.Coins, 999);
@@ -70,10 +70,10 @@ public partial class Game {
         Require(fetch != null, "The price sheet must offer a fetch button.");
         Require(fetch.Disabled, "The fetch button must be disabled while no worker is assigned.");
         Require(fetch.TooltipText == "No worker assigned.", "The fetch button must explain that no worker is assigned.");
-        Require(Named("buy_wood") == null, "The price sheet must not offer wood, which the village does not sell.");
+        Require(Named("buy_wood") == null, "The price sheet must not offer wood, which Town does not sell.");
         Require(Named("buy_berries") == null,
-            "The price sheet must not offer berries, which the village does not sell.");
-        Require(Named("buy_water") != null, "The price sheet must offer water, which the village sells.");
+            "The price sheet must not offer berries, which Town does not sell.");
+        Require(Named("buy_water") != null, "The price sheet must offer water, which Town sells.");
         await Click(Named("buy_water")!);
         Require(world.Orders.Count == 1 && world.Orders[0].Buying, "Buy on the price sheet must order goods.");
         await Click(Named("hardhat")!);
@@ -88,8 +88,8 @@ public partial class Game {
         Hosted.Assign(hired!, sign); await ClickOn(sign);
         Require(!Named("fetch")!.Disabled, "With a worker assigned, fresh prices can be fetched.");
         await Click(Named("fetch")!);
-        Require(hired!.Away > 0, "Fetching must send the assigned worker to the village.");
-        Hosted.Fire(hired); Hosted.Tick(world.Data.TradeSeconds); RemoveThings(Hosted, t => t == sign || t.Kind == ThingKind.Grave); Drop(Hosted, Inventory.Coins, 999);
+        Require(hired!.Errand != PriceErrand.None, "Fetching must send the assigned worker for Town's prices.");
+        Hosted.Fire(hired); RemoveThings(Hosted, t => t == sign || t.Kind == ThingKind.Grave); Drop(Hosted, Inventory.Coins, 999);
         await CloseWithEsc();
     }
 
