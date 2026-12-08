@@ -7,11 +7,12 @@ namespace ChopChopMeow;
 /// <summary>
 /// Developer review fixture for <c>--wolf-scene</c>: wolves by a cabin at dusk, moved by a script and run by the game's own
 /// rules, for a look at how they turn on a patrol, turn to a player they smell and howl, feed on one they brought down,
-/// eat a worker's body left by a fight, follow one who waved a torch at them, charge through a campfire as a pack, and fight one with an axe.
+/// eat a worker's body left by a fight, follow one who waved a torch at them, charge through a campfire as a pack, fight one with an axe,
+/// and bite at one who weaves, steps aside or runs straight.
 /// </summary>
 public sealed partial class WolfReview : Node {
     /// <summary>The scenes <c>--wolf-scene</c> takes.</summary>
-    public static readonly string[] Scenes = { "patrol", "howl", "feast", "body", "follow", "campfire", "rout", "stand", "fight" };
+    public static readonly string[] Scenes = { "patrol", "howl", "feast", "body", "follow", "campfire", "rout", "stand", "fight", "weave", "dodge", "flee" };
     public World World = null!;
     public WorldView View = null!;
     public Thing Cabin = null!;
@@ -70,6 +71,14 @@ public sealed partial class WolfReview : Node {
                 (.8f, () => World.UseTorch(Vector2.Right)),
                 (6, () => WalkAt(2.6f)), (11, () => WalkAt(1.8f)),
             },
+            // A player sprints from two wolves, swapping between two diagonals of a wide circle: the wolves' bites land where the player was heading.
+            "weave" => new (float, Action)[] { (0, () => Chased(open)) },
+            // A player sprints from two wolves in a straight line and is bitten.
+            "flee" => new (float, Action)[] { (0, () => Chased(open)) },
+            // A player with a steel axe stands up to two wolves: a step aside from each bite once the wolf snarls, and a chop at a wolf that staggers after missing.
+            "dodge" => new (float, Action)[] {
+                (0, () => { World.Player = open; World.S.Backpack.Add("steel_axe", 1); Hunters(new Vector2(6, .5f), new Vector2(9, -2.5f)); }),
+            },
             // A player with a steel axe and no torch meets two wolves: each runs in and snaps, and the player swings at
             // them, the overhead chop and the sideways sweep in turn; the sweep passes over them.
             _ => new (float, Action)[] {
@@ -110,6 +119,76 @@ public sealed partial class WolfReview : Node {
         if (World.S.Wolves.Count > 0) World.Attack(World.S.Wolves.MinBy(wolf => wolf.Pos.DistanceTo(World.Player))!.Pos - World.Player);
     }
 
+    /// <summary>Seconds between a weaving player's swaps of diagonal.</summary>
+    private const float WeaveBeat = .35f;
+    /// <summary>The seconds a player fighting back steps aside for, how long after the snarl, and how near a staggering wolf they chop from.</summary>
+    private const float StepSeconds = .14f, StepAfter = .25f, ChopFrom = 1.15f;
+    private float stepLeft, stepIn = -1, swingRest;
+    private Key stepKey = Key.W;
+    private Wolf? steppedFrom;
+
+    /// <summary>The four movement keys, each with the keys to its left and right, as (x, y) on screen.</summary>
+    private static readonly (Key Key, int X, int Y)[] Ways = { (Key.W, 0, -1), (Key.D, 1, 0), (Key.S, 0, 1), (Key.A, -1, 0) };
+    /// <summary>The key the player of <c>weave</c> and <c>flee</c> holds to run: the one with the longest open ground ahead.</summary>
+    private int runKey;
+    private readonly System.Collections.Generic.HashSet<Key> held = new();
+
+    /// <summary>The way on the ground a movement key walks the player.</summary>
+    private Vector2 WayOf(int way) => View.OverheadCamera.RotateGround(PlayerControl.KeyDirection(Ways[way].X, Ways[way].Y));
+
+    /// <summary>Holds a key down or lets it go, as the player's keyboard would, so the scene's player moves as a played one does.</summary>
+    private void Hold(Key key, bool down) {
+        if (down ? !held.Add(key) : !held.Remove(key)) return;
+        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = down });
+    }
+
+    public override void _ExitTree() { foreach (var key in held.ToArray()) Hold(key, false); }
+
+    /// <summary>Stands the player at a spot with two wolves behind them, facing the longest run of open ground a key leads along.</summary>
+    private void Chased(Vector2 at) {
+        World.Player = at;
+        float Clear(int way) {
+            float run = 0;
+            while (run < 80 && World.CanStand(at + WayOf(way) * (run + .5f))) run += .5f;
+            return run;
+        }
+        runKey = Enumerable.Range(0, Ways.Length).MaxBy(Clear);
+        Hunters(-WayOf(runKey).Rotated(.1f) * 7, -WayOf(runKey).Rotated(-.2f) * 8.5f);
+    }
+
+    /// <summary>
+    /// Holds Shift and the run key: alone for <c>flee</c>, and for <c>weave</c> with the keys to its left and right in turn.
+    /// </summary>
+    private void Run() {
+        Hold(Key.Shift, true); Hold(Ways[runKey].Key, true);
+        if (Scene != "weave") return;
+        bool left = (int)(time / WeaveBeat) % 2 == 0;
+        Hold(Ways[(runKey + 3) % 4].Key, left); Hold(Ways[(runKey + 1) % 4].Key, !left);
+    }
+
+    /// <summary>The player steps aside a moment after a wolf snarls, and walks up to and chops a wolf that staggers after missing.</summary>
+    private void Dodge(float dt) {
+        swingRest -= dt;
+        var biting = World.S.Wolves.FirstOrDefault(wolf => WolfSnap.Winding(wolf) && wolf != steppedFrom);
+        if (biting != null && stepIn < 0 && stepLeft <= 0) {
+            steppedFrom = biting; stepIn = StepAfter;
+            // The key that takes them most squarely off the wolf's line.
+            var line = Vector2.FromAngle(biting.Heading);
+            Hold(stepKey, false);
+            stepKey = Ways[Enumerable.Range(0, Ways.Length).MaxBy(way => Math.Abs(WayOf(way).Cross(line)))].Key;
+        }
+        if (stepIn >= 0 && (stepIn -= dt) < 0) stepLeft = StepSeconds;
+        bool stepping = stepLeft > 0;
+        Hold(Key.Shift, stepping); Hold(stepKey, stepping);
+        if (stepping) { stepLeft -= dt; return; }
+        if (steppedFrom != null && !WolfSnap.Active(steppedFrom)) steppedFrom = null;
+        var staggering = World.S.Wolves.Where(wolf => wolf.Recover > 0 && !WolfSnap.Bounding(wolf)).MinBy(wolf => wolf.Pos.DistanceTo(World.Player));
+        if (staggering == null || stepIn >= 0) return;
+        var to = staggering.Pos - World.Player;
+        if (to.Length() > ChopFrom) World.MovePlayer(to.Normalized() * Math.Min(to.Length() - ChopFrom, dt * World.PlayerSpeed));
+        else if (swingRest <= 0) { World.Attack(to); swingRest = .7f; }
+    }
+
     /// <summary>Runs the script up to this frame, walks the player at the wolf they were sent at, and keeps the camera on the wolves, or on the player they come for.</summary>
     public override void _Process(double delta) {
         float dt = Math.Min((float)delta, .1f);
@@ -125,6 +204,8 @@ public sealed partial class WolfReview : Node {
         // A scene keeps its player alive, so the wolves on them can be looked at for longer than the game gives them;
         // all but the feast keep them above half health too, where no wolf leaps for the throat.
         World.S.Health = Math.Max(World.S.Health, Scene == "feast" ? DoorwayReview.KeptAlive : World.TakedownHealth + 10);
+        if (Scene is "weave" or "flee") Run();
+        if (Scene == "dodge") Dodge(dt);
         // The player stops once the wolf they walk at has run or turned on them.
         if (walkAt == null || walkAt.Follow is FollowStage.Routed or FollowStage.Bold || !World.S.Wolves.Contains(walkAt)) return;
         var to = walkAt.Pos - World.Player;
