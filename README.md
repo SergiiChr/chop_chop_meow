@@ -85,6 +85,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --hide-ui` | Hide the interface, leaving only the world in a screenshot |
 | `--showcase --steel-vessels` | Show a cabin's ladder and roof barrel, standing and stacked barrels, and vessels on the tool rack, with `--zoom`, `--camera-turn` and `--camera-pitch` for a closer look |
 | `--showcase --doorway queue` | Play two players at a cabin's door under the game's rules: `queue` (both walk up, one steps in, the other follows and knocks), `occupied` (one knocks while the other is inside, then stands aside as the other steps out and goes in), `wolf` (wolves tug each out of the doorway at dusk), `wounded` (a badly hurt player tugged out and pinned), `locked` (a wolf scratches at the locked door of a cabin with a player inside and goes away), `forced` (a wolf forces the unlocked door and takes the player out), `pair` (the same with two players inside, seen by the one left inside) `pack` (three wolves, two waiting behind the one at the door), `sides` (three wolves at a player stepping in: one tugs them out and one takes each arm) or `takedown` (the same with a player hurt enough to go down, pinned and fed on; the scene keeps them alive); `--panel` opens the cabin's page beside the scene; `--zoom` brings the camera closer and `--camera-turn 90` turns it that many degrees round the player, and `--camera-pitch 89` looks down from that angle |
+| `--showcase --shotgun-scene shoot` | Play a player with a loaded makeshift shotgun on open ground at dusk through the game's own keys and rules: `aim` (the aim swept round), `step` (steps each way under a steady aim), `shoot` (both barrels, the reload and a shot on the move), `sprint` (the gun lowered in a sprint), `kill` (four wolves shot from 3 m), `people` (a worker and another player shot from 3 m), `butt` (the butt driven at a wolf) or `press` (three shells pressed at a weapon station); takes `--zoom` |
 | `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it) or `fight` (two snap at a player who swings an axe at them); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
@@ -219,6 +220,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Layer button below the status bar | Switch between the surface and underground. Underground, click a pipe to see its contents and flow rate |
 | Space with a reinforced furnace or water pump selected | Walk into position if needed and pump once |
 | Space otherwise | Swing an axe or fist along the held movement keys, the last direction you walked, or where you look in first person |
+| Shotgun selected | You face the pointer, which becomes a red dot, and walk any way with the movement keys. Right mouse button anywhere in the world shoots, R reloads, Space hits with the butt toward the pointer, and sprinting lowers the gun |
 | F5 / F9 | Quick save / load to the current slot; until a slot is chosen they open the save or load screen |
 | Escape | Cancel placement, assignment or the walk to a cabin, close a day open in the Diary, close a panel, or open the pause menu with the Goal Log, save, load, options, Controls, new game and quit |
 | `[` / `]` | Glide the overhead camera through a 90° turn in either direction |
@@ -692,6 +694,7 @@ Those spots stay clear of other buildings.
 | Reinforced furnace | 20 stone, 5 iron bars, 8 wood |
 | Cooking table | 2 steel bars, 6 stone, 8 planks |
 | Canning station | 2 steel bars, 8 planks |
+| Weapon station | 10 planks, 2 steel sheets, 4 steel parts |
 | Mine | free to mark; its second stage takes 50 wood, 10 iron bars and 50 stone |
 
 ### Goal Log
@@ -864,6 +867,23 @@ You can also work the anvil with one from your backpack, while a worker needs it
 The steel hammer's speed multiplies the anvil's rate, as a tool's does at the bench.
 Making a steel hammer takes steel parts, so the first one is bought at a trading post.
 A small steel tool such as a hammer takes 1 steel part and a big one such as an axe, pickaxe or shovel 2, plus 1 wood part for the handle.
+
+### Weapon station
+
+The weapon station costs 10 planks, 2 steel sheets and 4 steel parts. Like the anvil it only works while someone stands
+at it, you or a worker with the Produce job, and it has a chisel slot and a hammer slot that take only steel ones.
+You can also work it with a steel chisel or hammer from your backpack, while a worker needs the tool slotted.
+
+| Recipe | Takes | Tool |
+| --- | --- | --- |
+| 10 shotgun shell casings | 1 steel pipe | steel chisel |
+| 1 shotgun shell | 1 casing + 1 black powder + 1 steel part | none: the press |
+| Makeshift shotgun | 2 steel pipes + 2 wood parts + 2 steel parts | steel hammer |
+
+A shell is pressed by holding the lever of the press down for 2 seconds: whoever works the station leans on the lever
+until the shell is done, lets it up and brings it down again for the next.
+The press turns on its base to face whoever works it.
+None of the three is bought or sold.
 
 ## Furnaces, steel and glass
 
@@ -1743,6 +1763,55 @@ underground reaches nothing on the surface:
 
 An explosion is heard as far as a wolf's howl.
 
+### Shotgun
+
+The makeshift shotgun has two barrels. Put it on the hotbar and select it, or double-click it in the backpack, to hold
+it ready:
+
+- The pointer becomes a red dot over the world, and you face it with the gun at your shoulder, whichever way you walk.
+  You step sideways and backwards at your usual pace.
+- A right click anywhere in the world shoots toward the pointer, whatever is under it, so nothing is gathered or picked
+  up while the shotgun is selected. Select another slot to do that.
+- R reloads. After the second shot the reload starts by itself when the backpack holds shells.
+  You open the barrels over your hip, the spent casings drop by your feet, a shell goes into each empty barrel and the
+  barrels snap shut: half a second to open, 0.6 seconds a shell and 0.45 to close.
+  You can walk while you reload. A sprint, a blow with the butt or another slot stops it, and shells not yet in the
+  barrels stay in the backpack.
+- Space drives the butt forward and down toward the pointer: a weak blow, 26 to 34 against a steel axe's 44 to 64,
+  that spends no shell.
+- Sprinting lowers the gun across your body: you face the way you run and cannot shoot or reload until you let go of Shift.
+- An empty shotgun with no shells in the backpack only clicks.
+
+The slot of a shotgun counts the shells in its barrels, and its name says the same.
+A shotgun keeps its shells and its spent casings wherever it goes: in a chest, a recovery box or another player's backpack.
+Spent casings lie on the ground where they dropped, in one heap when you reload on one spot, until someone picks them up
+with a right click, as loose stones are. They are shotgun shell casings again, ready for the press.
+Workers leave them alone.
+
+A shell throws nine pellets in a narrow cone: about a metre across 13 metres out, where the screen ends at the default
+zoom, with most pellets near its middle. Each pellet takes 27 health, a wolf has 160, and a pellet stops in the first
+thing it meets:
+
+- A wolf, a worker or another player on your level. Friendly fire is on, as for every swing.
+- A grown tree's trunk, a boulder, an ore deposit, a cliff, a den's or a mine's rock, a cabin, a furnace, an anvil, a
+  bench, a cooking table, a canning, packing, tool or weapon station, a placed barrel or a water pump.
+  Chests, crates, campfires, piles, plots and everything else lower than a wolf's back stop nothing.
+- Nothing at all after 20 metres, the edge of your sight.
+
+So one shot kills a wolf from under 5 metres, where every pellet lands, and from the edge of the screen it takes one or
+two, depending on how much of the wolf faces you. There is no other fall-off with distance.
+A wolf that survives is knocked back and reels as from any blow.
+Underground the pellets stop at the cave's walls, and reach a den's wolf once it fights you on your feet.
+You cannot shoot from a crawl, a boat, a cabin or a doorway.
+
+A kill from under 5 metres tears the body: seven times in ten an arm or a leg comes off, any of the four as likely,
+flies a step or two and lies by the body in its own blood; otherwise the shot leaves a hole through the chest or in the
+head. This goes for wolves, workers and players alike, and the body shows it for as long as it lies there.
+A torn wolf still gives all its meat.
+
+A shot is heard as far as a wolf's howl. Each window shows a shot's flash, smoke, pellet streaks and the dust or
+splinters where they stop.
+
 ### Lantern
 
 Finally a sustainable source of light.
@@ -2011,8 +2080,9 @@ Sound credits:
 - Little Robot Sound Factory ([www.littlerobotsoundfactory.com](https://www.littlerobotsoundfactory.com))
 - jimmybombimmy for [Pushing Leaves](https://freesound.org/people/jimmybombimmy/sounds/368022/)
 - locontrario23 for [Very angry dog](https://freesound.org/people/locontrario23/sounds/395921/)
-- kokoreli777, thellywellyn and freesound_community on [Pixabay](https://pixabay.com/sound-effects/), for the grass
-  and gravel footsteps, the digging, the stomach growl and the intro film's train and office recordings
+- kokoreli777, thellywellyn, melbeebelbee and freesound_community on [Pixabay](https://pixabay.com/sound-effects/),
+  for the grass and gravel footsteps, the digging, the stomach growl, the shotgun and the intro film's train and office
+  recordings
   ([assets/README.md](assets/README.md#intro-film))
 
 Music credits:

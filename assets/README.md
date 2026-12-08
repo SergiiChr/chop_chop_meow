@@ -150,6 +150,19 @@ Models are assembled from code-built or baked Godot meshes.
   - Cans heap as six-packs and bars as six-packs stacked three across three; a compost pile is a mound of soil with leaves on it and scraps poking out, whatever it holds.
   - Cans in a heap are plainer than in their icons: no rim, rib, lid, bare tin or mark, which do not show at the game's distance.
   - A heap shows as many pieces as its triangles allow, so a full pile and a fully stocked packing station stay under their ceilings whatever the good.
+- `src/items/shotgun/display/ShotgunShape.cs` — the makeshift shotgun: two steel pipes clamped side by side over a
+  wooden fore-end, hinged to a steel block on a hand-cut stock bound with cord, with a brass bead at the muzzles.
+  The barrels are a node of their own that drops open, and the heads of the shells or spent casings in them show in
+  the opened breech. The hands, a pile, the icon and the weapon station's cradle use the same model.
+  A shell is a steel tube with a brass foot and a wax-red crimp, and a casing the same tube open at the top; their
+  icons show three, two standing and one lying (`ItemShape`).
+  `CasingsProp` lays up to six spent casings on the ground.
+- `src/buildings/stations/weapon_station/display/WeaponStationProp.cs` — the weapon station: the crafting bench's
+  timber table with a steel plate on its top, a red cast shell press on a turning base with a long lever and a wooden
+  knob, a tray of shells, a tin of powder and a shotgun on two cradles. The press, its lever and its ram are nodes of
+  their own.
+- `src/actors/combat/display/WoundView.cs` — what a close shot leaves on a body: raw flesh where a limb came off, a
+  wolf's leg as a tan and pale lump to lie apart, and patches of flesh for a hole through the chest or in the head.
 - `src/items/stone_brick/display/StoneBrickShape.cs` — a split-faced grey brick with clipped corners, shared by the stone brick heap,
   icon, bench and pier. The heap lays bricks in rows, and the icon shows two offset bricks.
 - `src/items/stone_brick/display/StoneBrickCutting.cs` — the rough bench stone and two partly dressed forms. The last form uses
@@ -500,6 +513,21 @@ The tree sounds are cut and mixed with ffmpeg from three recordings supplied for
 - `tree_crash`: each fall from its landing on, the first fall's second thud over the other's settling crown, and both landings mixed at different pitches.
 
 Each variant's loudest tenth of a second is brought toward one level, with a limiter taking at most 4 dB off the peaks, or 6 dB off a crack's.
+
+The shotgun's sounds are cut with ffmpeg from three recordings supplied for this project, used under the
+[Pixabay Content License](https://pixabay.com/service/license-summary/), each mixed to mono:
+
+- `shotgun_shot` is the first second of freesound_community's
+  [shotgun shot](https://pixabay.com/sound-effects/film-special-effects-doom-shotgun-2017-80549/), faded out over
+  its last fifth of a second and levelled to -16 LUFS, as the explosions are.
+- `shotgun_shell_in`, a shell pushed into a barrel, is freesound_community's
+  [Shell Load](https://pixabay.com/sound-effects/film-special-effects-shell-load-87813/) with the silence cut from
+  both ends, peak-normalised.
+- `shotgun_break`, the barrels dropping open and snapping shut, is the second of the four sounds in melbeebelbee's
+  [Gun Full Reload Spaced](https://pixabay.com/sound-effects/film-special-effects-gun-full-reload-spaced-385104/),
+  peak-normalised. `shotgun_empty`, the click of an empty shotgun, is the third.
+
+Spent casings reaching the ground play `rail_clink`.
 
 Credits: Kenney ([www.kenney.nl](https://www.kenney.nl)) and Little Robot Sound Factory ([www.littlerobotsoundfactory.com](https://www.littlerobotsoundfactory.com)).
 

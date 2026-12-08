@@ -429,6 +429,7 @@ public partial class WorldView : Node3D {
             shot.CaveFloor is float floor && Math.Abs(floor - World.Caves.Floor) >= CaveMap.StepHeight ||
             World.Player.DistanceSquaredTo(shot.From) > 4 * World.Data.SightRadius * World.Data.SightRadius) return;
         shotguns.Show(shot, shot.CaveFloor ?? World.WalkingHeight(shot.From));
+        ShotsShown++;
     }
 
     /// <summary>
@@ -535,6 +536,10 @@ public partial class WorldView : Node3D {
     internal string ShirtOfPlayer(int id) => World.PlayerById(id) is PlayerState player ? ShirtOf(player) : Shirts[0];
 
     public ActorAction PlayerAnimation => player.Action;
+    /// <summary>Whether a player's figure shows a shotgun in its hands.</summary>
+    public bool ShotgunShown(int id) => shotguns.Muzzle(id) != null;
+    /// <summary>How many shots this window has drawn.</summary>
+    public int ShotsShown { get; private set; }
     public float PlayerAnimationTime => player.Time;
     /// <summary>The window's own player's rig, as last posed.</summary>
     public ActorRig PlayerRig => playerRig;

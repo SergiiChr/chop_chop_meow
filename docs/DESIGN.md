@@ -38,6 +38,20 @@ These came from the user; change them only after asking.
   None of nettle, nettle rope, bug net and firebug is bought or sold, and none has a sound of its own yet, apart from
   the player's groan: a player picking a nettle with no shovel groans for as long as it stings (`sting_groan`,
   `PlayerState.Stung`).
+- **Shotgun:** a weapon station (the player's name for it) makes 10 shotgun shell casings from 1 steel pipe with a
+  steel chisel, 1 shotgun shell from 1 casing, 1 black powder and 1 steel part by a lever held down for about 2 seconds,
+  and a makeshift shotgun from 2 steel pipes, 2 wood parts and 2 steel parts with a steel hammer.
+  Selected, the shotgun turns the pointer into a red dot and the player faces it always, walking any way.
+  A right click always shoots, whatever is under the pointer; Space is a melee hit with the shotgun itself.
+  Two shots, then a reload: by itself when empty, and with R. The player may walk while reloading; a sprint, a Space
+  hit or another slot stops it. A sprint lowers the gun: no aiming and no shot.
+  The spread is modest, about 1 m wide at the end of the screen, with no other loss over distance: one shot kills a
+  wolf under 5 m and one or two at full distance.
+  Pellets fly to the edge of sight, stop at the first tree, boulder, building or cliff, and hurt workers and other
+  players as swings do.
+  Spent casings drop on the ground and can be picked up, with another slot selected.
+  Every kill from under 5 m takes a random limb off or, sometimes, leaves a gaping hole in the torso or the head, on
+  people and wolves alike.
 - **Item text:** what the player says of an item shows on a line under its name in its tooltip and in its details on
   the recipe map.
 - **Mining:** coal, iron and tin deposits need a carried pickaxe; loose pieces need no tool. A pickaxe hit on rock or ore chips a loose piece off one time in twenty, so loose iron exists only from mining.
@@ -275,6 +289,13 @@ UI and input:
 | `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits set in the walls of the cave's passages, their drawn size and their meshes |
 | `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs`, `src/explosives/model/BlastRock.cs` | Explosive charges: putting down, picking up, lighting the fuse with a torch or flint and steel, and what a blast kills, destroys and breaks |
 | `src/explosives/display/ChargeProp.cs`, `src/explosives/display/ChargeShape.cs`, `src/explosives/display/ChargePanel.cs`, `src/explosives/display/FuseGauge.cs` | A charge on the ground with the spark on its fuse, its panel and the burning fuse drawn in it |
+| `src/items/shotgun/Shotguns.cs`, `src/items/shotgun/model/Shot.cs` | Makeshift shotguns: the shells and spent casings in their barrels, a shot's pellets and what they hit, the reload and the casings it drops; and a shot as the windows are told of it |
+| `src/items/shotgun/display/ShotgunShape.cs`, `src/items/shotgun/display/CasingsProp.cs` | The shotgun with its hinged barrels, a shell and a casing, and the spent casings lying on the ground |
+| `src/items/shotgun/display/ShotgunView.cs`, `src/items/shotgun/display/AimGait.cs` | The shotgun in a player's hands, at the shoulder, lowered or opened to reload, the feet that step any way under the aim, and a shot's flash, smoke and pellet streaks |
+| `src/items/shotgun/display/AimDot.cs` | The red dot the pointer becomes while a shotgun is held ready |
+| `src/items/shotgun/ShotgunReview.cs` | The `--shotgun-scene` scenes: aiming, stepping, shooting, reloading, the sprint, close kills, the butt and the press |
+| `src/buildings/stations/weapon_station/display/WeaponStationProp.cs` | The weapon station: its bench, the shell press that turns to its worker and its lever |
+| `src/actors/combat/model/Wound.cs`, `src/actors/combat/display/WoundView.cs` | What a close shot did to a body, and its drawing: the raw end, the limb lying apart and the holes |
 | `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, the stones that roll from broken rocks, and the torn body parts and blood |
 | `src/world/environments/caves/CaveBlockage.cs`, `src/world/environments/caves/display/CaveBlockageProp.cs` | The far exit's stone deposit and its falling rocks |
 | `src/world/environments/caves/model/CaveDaylight.cs`, `src/world/environments/caves/display/CaveMouthLight.cs`, `src/world/environments/caves/display/CaveSunshaft.cs` | Sunlight entering the valley and Badlands cave mouths and the light it scatters inside |
@@ -1213,6 +1234,75 @@ A torch that lands on a wolf sets `Wolf.Flee`; it leaves alone one in the air or
 - **Among others.** With more than one wolf following within the player's line of sight, the one walked at stands its ground: it growls every `WolfFollow.GrowlEvery` from `WolfFollow.GrowlFrom`, and at `WolfFollow.StandOrRunAt` every wolf hunting the player within their line of sight turns on them (`FollowStage.Bold`).
   Each attacks as a wolf does with no torch lit, leap for the throat included, and no torch wave scares it again; one out of sight keeps following.
 
+#### Shotgun
+
+`Shotguns` (`src/items/shotgun/Shotguns.cs`, `World.Shotguns`) runs the makeshift shotgun.
+A shotgun is an item object found by its key, as a lantern is (`Item.Keyed`): its `Item.Contents` are its two barrels,
+which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotguns.Casing`), two at most in all
+(`Shotguns.Valid`). So it keeps what it holds in any box, and a cell shows the shells in it (`Shotguns.Badge`,
+`Shotguns.Name`).
+
+- **Ready.** A player holds the selected shotgun ready unless they sprint, are downed, asleep, in a doorway, a cabin
+  or a boat, or crawl (`Shotguns.Ready`, `Shotguns.Aims`). The window sends the way it points with each movement report
+  (`PlayerState.Aim`), keeps its own, and moves its player without `Momentum` (`PlayerControl.ArmedWith`).
+- **Shot.** `Shotguns.Shoot` takes the gun's key and the aim from the command (`Verb.Shoot`), turns a shell into a
+  casing, waits `Shotguns.ShotSeconds` before the next and throws `Shotguns.Pellets` pellets (`Shotguns.Fire`).
+  Each flies at an angle within `Shotguns.SpreadDegrees` of the aim, the sum of two even rolls, so most fly near the
+  middle, to the edge of sight (`GameData.SightRadius`).
+  It stops in the first cover (`Shotguns.Cover`): a grown tree's trunk (`TreePlanting.TrunkRadius`), a rock, a deposit,
+  a building of `Shotguns.CoverKinds` by its footprint, the mountains, an outcrop, Badlands ground that rises above
+  `Shotguns.MuzzleHeight`, or underground the passage's wall (`CaveMap.Spot`).
+  A shooter standing inside a trunk shoots out of it.
+  Nearer than that it stops in the first body (`Shotguns.Nearest`): a wolf's line of round sections, a worker or
+  another player on the shooter's level, or underground the den's wolf once it stands.
+  Every body takes its pellets' damage (`Shotguns.PelletDamage` each) as one blow through `World.Strike`,
+  `World.HurtByPlayer`, `World.HurtWorker` or `CaveDens.Shot`.
+- **Wounds.** A kill from within `Shotguns.CloseRange` rolls a `Wound`: a limb, or `Shotguns.HolesInTen` times in ten
+  a hole in the torso or the head. It goes into the `CombatImpact`, onto the wolf's carcass (`Thing.Wound`) and into a
+  person's `HumanCorpse.Wound`, so it is saved and sent with the body.
+- **Reload.** `Shotguns.Reload` (`Verb.Reload`), or the gun by itself `Shotguns.ReloadDelay` after its last shell,
+  starts a reload of as many shells as the barrels lack and the backpack holds (`PlayerState.ReloadShells`,
+  `PlayerState.ReloadTime`). `Shotguns.Tick` drops the casings at `Shotguns.EjectAt` (`Shotguns.Eject`), onto a heap
+  already lying within a metre or as a new `ThingKind.SpentCasing`, and seats each shell at its moment
+  (`Shotguns.Seat`). A sprint, a swing or another selection stops it where it is.
+- **Casings.** A heap of spent casings is a loose piece only players pick up (`GatherRule.PlayersOnly`).
+- **Butt.** With the shotgun selected `World.Attack` swings it as a `WeaponSwing` (`ActorAction.ShotgunStrike`), the
+  model turned butt down like a hand tool (`ShotgunShape.AsTool`).
+
+A shot reaches every window as a `Shot` (`World.ShotFired`, `Net.Echo`): who fired, from where, and each pellet's
+angle, reach and end (`PelletEnd`). The message is reliable, as the hits it explains are.
+`ShotgunView.Show` kicks the shooter's gun, flashes a light and a cone at the muzzles, puffs smoke, runs a streak
+along each pellet's way and throws dust where a pellet came down or splinters where it met cover.
+
+`WorldView.AimsShotgun` gives a player who holds the shotgun ready the `ActorAction.Aim` action while they stand or
+move: the body turns to the pointer as it turns to anything (`Turning`), and `ShotgunView.Pose` turns the chest the
+rest of the way, so the gun points exactly where the shot goes while the feet catch up.
+The gun's place is worked out from the rig's root (`ShotgunView.Shouldered`, `Lowered`, `OverTheHip`), each arm
+reaches its grip (`ArmReach.Reaching`), and the model then hangs from the fist that holds it (`ShotgunView.Place`).
+A kick drives it back and tips it up (`ShotgunView.Kicked`).
+The reload is drawn from its seconds alone (`ShotgunView.ReloadPose`): the gun comes down over the hip, the barrels
+drop (`ShotgunShape.Open`), the right hand goes to the pocket and to the breech for each shell, and the gun comes back
+up. The dropped casings fly from the breech to where they lie, as a chip flies from its rock (`CasingsProp`).
+`AimGait` stands the boots: each stays where it landed while the body passes over it and swings to where the body
+will be, any way the keys go, and a standing boot left behind by a turn steps back under the hips.
+`ShotgunView.Place` puts each boot there with `ActorRig.PlaceBoot`.
+In a sprint the usual run plays with the gun across the body.
+The pointer is `AimDot`: a custom pointer over the world, or a dot in the middle of the screen in first person.
+
+A wound shows on the body left behind (`WoundView`): a person's limb is hidden on the rig with its raw end left, and
+the same limb of a spare rig lies apart (`SeveredLimb`); a wolf's leg shrinks into its joint on the skinned mesh
+(`WolfModel.ShowWound`) and a plain leg lies apart; a hole is a patch of raw flesh on both sides of the chest or on
+the head. A limb is drawn from the seconds since the kill: it leaves its joint, turns over, lands a step or two the way
+the shot threw the body and lies in a pool. A body first seen later shows it at rest.
+
+The weapon station's press (`WeaponStationProp`) turns to whoever works it and follows the shell's progress: the lever
+comes down as the shell starts, is held, and comes up as it is done (`ActorAnimation.LeverPressed`), with both hands
+on it and the weight over it (`ActorAnimation.LeverPress`, `ActorRig.HoldPumpHandle`).
+Casings and the shotgun are made with blows on the top, as at a bench.
+
+The animation review's `player shotgun aim`, `player shotgun step`, `player shotgun shoot`, `player shotgun sprint`
+and `player shotgun strike` clips show the stance, the steps, the shots with the reload, the sprint and the butt.
+
 #### Mauling and wolf meat
 
 At half health or less, an unprotected player can be pinned by a wolf that lands a throat leap.
@@ -1474,7 +1564,7 @@ and bellows spots and a packing table's packer spot.
 
 ### Tools
 
-Tools carry a `Tool` kind (axe, pickaxe, shovel, hammer, chisel, rake, mortar, net), a `Speed` and a `Tier` in `GameTables`:
+Tools carry a `Tool` kind (axe, pickaxe, shovel, hammer, chisel, rake, mortar, net, shotgun), a `Speed` and a `Tier` in `GameTables`:
 
 | `Tier` | Material |
 | --- | --- |
@@ -1631,8 +1721,8 @@ A save written before `Obtained` existed loads with it empty, so a raw resource 
 #### Tool slots
 
 `BuildingDef.ToolSlots` names the tool slots a station has (`Thing.Tools`), each with the tool it takes
-(`ToolSlotRule`): a chisel, a hammer and a mortar at the bench, a mortar at the cooking table (`cooktable`) and a steel hammer at
-the anvil.
+(`ToolSlotRule`): a chisel, a hammer and a mortar at the bench, a mortar at the cooking table (`cooktable`), a steel hammer at
+the anvil, and a steel chisel and a steel hammer at the weapon station.
 `GameData` checks that a station has a slot for each tool its recipes need, taking the plainest one any of them asks for.
 `World.SlotBlock` refuses a tool of the slot's kind below its tier, both for `World.SlotTool` and for a move by hand.
 A recipe that needs a tool at such a station runs at the speed of the fastest of the slotted tool and those carried by players working there (`World.StationTool`).
@@ -2438,6 +2528,7 @@ It plays at full volume at the player and fades with the square of the distance 
 Its reach (`Sounds.ReachOf`) is:
 
 - 16 metres for most sounds;
+- `HowlRadius` for an explosion and for a shot;
 - twice `WolfSightRange` for the growl of a wolf breaking into its sprint, so it plays at a quarter from where the sprint starts;
 - `HowlRadius` for a howl.
 
