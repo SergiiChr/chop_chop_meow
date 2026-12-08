@@ -86,13 +86,14 @@ public static class WolfDodgeChecks {
         float reportIn = random.NextSingle() * Report, updateIn = random.NextSingle() * Update, turnIn = float.PositiveInfinity;
         var heading = moves ? away : Vector2.Zero;
         bool seen = false, snarled = false;
+        var momentum = new Momentum();
         for (float time = 0; time < 6; time += Frame) {
             // The window: what the player sees, decides and walks.
             while (updates.Count > 0 && updates.Peek().Due <= time)
                 if (updates.Dequeue().Snarled && !seen) { seen = true; turnIn = reaction; }
             if ((turnIn -= Frame) <= 0 && reacts) { heading = away.Rotated(Mathf.Pi / 2); turnIn = float.PositiveInfinity; }
             bool sprinting = heading != Vector2.Zero && plan is not (Plan.JogOn or Plan.JogAndTurn);
-            window += heading * (data.MoveSpeed(sprinting) * Frame);
+            window += momentum.Step(heading, Frame) * (data.MoveSpeed(sprinting) * Frame);
             Require(world.CanStand(window), "the chase should stay on open ground");
             if ((reportIn -= Frame) <= 0) { reportIn += Report; reports.Enqueue((time + Delay(random, lag), window, sprinting)); }
 

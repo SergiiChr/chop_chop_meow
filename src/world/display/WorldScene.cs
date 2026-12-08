@@ -336,7 +336,7 @@ public partial class WorldView {
             // D then A, each held a while, run the actor one way, brake it, turn it round and run it back.
             var wanted = PlayerControl.KeyDirection((int)(Elapsed / ReviewBackSeconds) % 2 == 0 ? 1 : -1, 0);
             var step = reviewMomentum.Step(wanted, dt) * ReviewSpeed(action) * dt;
-            var shown = reviewMomentum.Braking ? ActorAction.Brake : action;
+            var shown = reviewMomentum.Phase == MoveStep.Back ? ActorAction.Brake : action;
             reviewActor.Update(reviewActor.Position + step, shown, reviewActor.Position + reviewMomentum.Heading, dt);
             Pose(reviewRigs[0], reviewActor, null);
             return;

@@ -245,6 +245,7 @@ public partial class Game : Node, IGameFlow {
         net.Heard += PlayWorldSound;
         net.Acted += view.Acted;
         net.CombatImpacted += view.ShowCombatImpact;
+        net.CombatImpacted += player.Struck; world.CombatImpacted += player.Struck;
         net.WindupRequested += view.RequestWindup;
         net.WindupConfirmed += view.ConfirmWindup;
         net.WindupRejected += view.RejectWindup;

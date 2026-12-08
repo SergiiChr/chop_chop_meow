@@ -141,7 +141,7 @@ public static class ActorAnimation {
         ActorAction.Hammer => .6f,
         ActorAction.Attack => .875f,
         ActorAction.Knock => Doorways.KnockSeconds / Doorways.Knocks,
-        ActorAction.Brake => Momentum.BrakeSeconds,
+        ActorAction.Brake => Momentum.BackSeconds + Momentum.TurnSeconds,
         ActorAction.Tugged => 2 * DoorTug.TugSeconds / DoorTug.Tugs,
         ActorAction.FallBack => FallBackSeconds,
         ActorAction.Kindle or ActorAction.KindleFuse => World.KindleSeconds,

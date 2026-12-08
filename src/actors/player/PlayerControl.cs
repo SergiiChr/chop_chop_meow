@@ -185,7 +185,7 @@ public sealed class PlayerControl {
         // The recipe map covers the world, so nothing held over it walks or gathers.
         if (kit.Paused || panel.Map.Visible) { StopGroundDig(); world.Me.Sprinting = false; return; }
         if (view.RisingFromStrawBed) {
-            momentum = default; world.Me.Sprinting = world.Me.Braking = false;
+            momentum = default; world.Me.Sprinting = false; world.Me.Step = MoveStep.None;
             view.Gathering = false; view.GatheringTarget = null;
             return;
         }
@@ -387,21 +387,37 @@ public sealed class PlayerControl {
     private bool Sprints(bool moving) => moving && !world.Occupied && world.CanSprint && Input.IsPhysicalKeyPressed(Key.Shift)
         && world.Hunger >= GameData.LowNeed && world.Thirst >= GameData.LowNeed;
 
+    /// <summary>Seconds a blow taken leaves the player unable to move or swing, the first of them knocked a step along it.</summary>
+    public const float StaggerSeconds = .3f, KnockSeconds = .12f, KnockLength = .35f;
+    private float rooted, staggered;
+    private Vector2 knock;
+
+    /// <summary>A blow that did not bring the player down knocks them a step the way it went and takes their feet for a moment.</summary>
+    internal void Struck(CombatImpact hit) {
+        if (hit.Kind != CombatantKind.Player || hit.Id != world.Me.Id || hit.Fatal || world.Downed || world.Occupied) return;
+        staggered = StaggerSeconds; knock = hit.Direction.Normalized(); rooted = 0;
+    }
+
     private void Walk(Vector2 direction, bool right, float dt) {
         bool wasSprinting = world.Me.Sprinting;
         // A walk at a worker's pace never sprints.
         world.Me.Sprinting = world.Me.SurfaceCrossing.Crossing == null && !interactionApproach.Slow && Sprints(direction != Vector2.Zero);
         if (!wasSprinting && world.Me.Sprinting && world.Backpack[World.TorchItem] > 0) world.CancelTorchKindling();
-        var wanted = !world.Occupied ? direction : Vector2.Zero;
+        rooted = Math.Max(0, rooted - dt);
+        // A swing roots the player until its blow has landed and they have recovered, and a blow taken until they have their feet again.
+        var wanted = !world.Occupied && rooted <= 0 && staggered <= 0 ? direction : Vector2.Zero;
         Vector2 step;
-        if (cabinApproach.Active || interactionApproach.Active || followingTunnelFace) {
+        if (staggered > 0) {
+            // Knocked a short step the way the blow went, at an even pace.
+            float knocked = Math.Min(dt, staggered - (StaggerSeconds - KnockSeconds));
+            staggered -= dt; momentum = default; step = Vector2.Zero;
+            if (knocked > 0) world.MovePlayer(knock * (KnockLength / KnockSeconds * knocked), dt);
+        } else if (cabinApproach.Active || interactionApproach.Active || followingTunnelFace) {
             // An automatic approach stops in reach instead of coasting past its working distance.
             momentum = default; step = direction;
-        } else if (world.WolfNearby(world.Player)) {
-            momentum = new Momentum { Heading = wanted, Pace = 1 }; step = wanted;
         } else step = momentum.Step(wanted, dt);
         if (step != Vector2.Zero) walked = step.Normalized();
-        world.Me.Braking = momentum.Braking;
+        world.Me.Step = momentum.Phase;
         var move = step * dt * world.PlayerSpeed;
         if (followingTunnelFace) move = move.LimitLength(world.Player.DistanceTo(world.Tunnel.DigStand));
         if (world.Me.SurfaceCrossing.Crossing != null) world.MovePlayer(direction * (dt * world.PlayerSpeed), dt);
@@ -426,8 +442,13 @@ public sealed class PlayerControl {
         if (station is { Kind: ThingKind.Pump or ThingKind.Reinforced }) UsePump(station);
         else if (GlassBlowing.PumpAtPlayer(world) is Thing glass) world.Pump(glass);
         else {
+            if (staggered > 0) return;
             var aim = view.FirstPerson ? view.FirstPersonForward : HeldDirection();
-            world.Attack(aim == Vector2.Zero ? walked : aim, hotbar.ActiveWeapon());
+            string? weapon = hotbar.ActiveWeapon();
+            world.Attack(aim == Vector2.Zero ? walked : aim, weapon);
+            // Each swing is as long as the wait before the next, so one that the wait refuses roots nobody.
+            if (rooted <= 0 && !world.Occupied)
+                rooted = weapon != null && WeaponSwing.ForItem(weapon) is WeaponSwing swing ? swing.Duration : Swings.Cooldown;
         }
     }
 

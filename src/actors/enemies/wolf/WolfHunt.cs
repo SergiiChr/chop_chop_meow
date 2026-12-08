@@ -204,7 +204,7 @@ public sealed class WolfHunt(World world) {
         if (wolf.Howl > 0) { wolf.Howl = Math.Max(0, wolf.Howl - dt); return; }
         if (hold == LightHold.CirclesFire && WolfSnap.Winding(wolf)) wolf.Snap = wolf.Leap = 0;
         if (world.S.Mauled) {
-            wolf.Snap = wolf.Leap = wolf.Recover = wolf.Circle = 0;
+            wolf.Snap = wolf.Leap = wolf.Recover = wolf.Skid = wolf.Circle = 0;
             if (wolf.Feeding) return;
             var seat = world.Player + (wolf.Pos - world.Player).Normalized() * FeastSeat;
             wolf.Pos = wolf.Pos.MoveToward(seat, dt * FeastSpeed);
@@ -213,6 +213,8 @@ public sealed class WolfHunt(World world) {
             world.WolfSnap.Tick(wolf, dt);
         } else if (wolf.Recover > 0) {
             world.WolfSnap.Recover(wolf, dt);
+        } else if (wolf.Skid > 0) {
+            world.WolfSnap.Skid(wolf, dt);
         } else if (wolf.Flee > 0) {
             // A burnt wolf runs off for a moment; one routed gallops until the player has lost sight of it.
             wolf.Flee -= dt; wolf.Galloping = false;
@@ -292,7 +294,7 @@ public sealed class WolfHunt(World world) {
     /// </summary>
     private void Face(Wolf wolf, Vector2 from, float dt, bool following) {
         if (WolfCounter.Active(wolf) || wolf.Stagger > 0 || wolf.Threaten > 0 || WolfSnap.Active(wolf)
-            || wolf.Recover > 0 || wolf.Pinning) return;
+            || wolf.Recover > 0 || wolf.Pinning || wolf.Skid > 0) return;
         var went = wolf.Pos - from;
         // A following wolf walks round its player, slower than that, and still faces its way.
         float pace = following ? FollowsItsWayFrom : FacesItsWayFrom;

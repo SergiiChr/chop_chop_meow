@@ -43,7 +43,7 @@ public static class WolfChecks {
         RunUntilNight(dark);
         SetNeeds(dark, health: 100);
         PlaceWolf(dark, new Wolf { Pos = dark.Player + new Vector2(.8f, 0) });
-        WolfSteps.SnapTick(dark, .9f);
+        WolfSteps.SnapTick(dark, 1);
         Require(dark.Health < 100, "an unprotected player near a wolf should take damage at night");
 
         var lit = EmptyWorld(data);
@@ -159,7 +159,7 @@ public static class WolfChecks {
         maul.Notify += said.Add;
         maul.Tick(.1f);
         Require(leaper.Leap > 0 && !maul.Mauled, "a nearby wolf should leap at a player on half health");
-        WolfSteps.SnapTick(maul, .74f);
+        WolfSteps.SnapTick(maul, .84f);
         Require(maul.Mauled, "the leap should pin the player");
         Require(said.Contains("You are pinned and can't move."), $"a pinned player should be told they cannot move: told {string.Join(" | ", said)}");
         Require(heard.Count(name => name == "takedown_scream") == 1, $"a player pinned by a leap should scream once: heard {string.Join(", ", heard)}");
@@ -285,7 +285,7 @@ public static class WolfChecks {
             float pace = wolf.Pos.DistanceTo(from);
             SetNeeds(world, health: 100);
             PlaceWolf(world, new Wolf { Pos = world.Player + new Vector2(.8f, 0) });
-            WolfSteps.SnapTick(world, .85f);
+            WolfSteps.SnapTick(world, .95f);
             return (wolf.Health, pace, 100 - world.Health);
         }
         var (first, later) = (Wolf(1), Wolf(30));

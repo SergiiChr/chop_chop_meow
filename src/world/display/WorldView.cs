@@ -1040,7 +1040,7 @@ public partial class WorldView : Node3D {
         }
         Thing? worked = action == ActorAction.Idle ? StationToHammer(World.Me) : null;
         if (worked != null) { action = ActorAnimation.StationAction(worked, World.Data); target = worked.Pos; subject = worked; }
-        if (World.Me.Braking && moving && action != ActorAction.Kindle && !ActorAnimation.SwingsOnTheMove(action)) action = ActorAction.Brake;
+        if (World.Me.Step == MoveStep.Back && moving && action != ActorAction.Kindle && !ActorAnimation.SwingsOnTheMove(action)) action = ActorAction.Brake;
         if (blowing.TryGetValue(World.Me.Id, out var glass)) {
             action = ActorAction.Glassblow; target = glass.Pos; subject = glass;
         }
@@ -1317,7 +1317,7 @@ public partial class WorldView : Node3D {
             }
             Thing? worked = action == ActorAction.Idle ? StationToHammer(p) : null;
             if (worked != null) { action = ActorAnimation.StationAction(worked, World.Data); facing = worked.Pos; subject = worked; }
-            if (p.Braking && moving && action != ActorAction.Kindle && !ActorAnimation.SwingsOnTheMove(action)) action = ActorAction.Brake;
+            if (p.Step == MoveStep.Back && moving && action != ActorAction.Kindle && !ActorAnimation.SwingsOnTheMove(action)) action = ActorAction.Brake;
             if (blowing.TryGetValue(p.Id, out var glass)) { action = ActorAction.Glassblow; facing = glass.Pos; subject = glass; }
             if (p.Mauled) {
                 subject = null;
@@ -2516,7 +2516,8 @@ public partial class WorldView : Node3D {
             } else model.LandedFor += dt;
             model.WasAttacking = WolfSnap.Active(wolf);
             model.Recover = wolf.Recover;
-            bool committed = landed || WolfSnap.Active(wolf) || wolf.Recover > 0 || wolf.Pinning;
+            bool skidding = wolf.Skid > 0;
+            bool committed = landed || WolfSnap.Active(wolf) || wolf.Recover > 0 || wolf.Pinning || skidding;
             bool struck = model.Struck || model.Recoiling > 0, running = moved.LengthSquared() > 1e-6f && !wolf.Feeding && !struck;
             // No faster than a wolf backs off.
             bool slow = moved.Length() <= dt * WolfBodies.BackOffSpeed + 1e-4f;
@@ -2580,6 +2581,8 @@ public partial class WorldView : Node3D {
                 float bound = 1 - (wolf.Recover - WolfSnap.MissStagger) / WolfSnap.MissBound;
                 model.Stumble(bound, 1 - wolf.Recover / WolfSnap.MissStagger, Elapsed + wolf.Id % 7, dt);
                 if (WolfSnap.Bounding(wolf)) rise = Movement.Rise(bound * WolfSnap.MissBound, WolfSnap.MissBound);
+            } else if (skidding && !landed) {
+                model.Brake(moved.Length(), dt);
             } else if (WolfSnap.InAir(wolf) || landed) {
                 float settle = wolf.Recover > 0 ? model.LandedFor / WolfModel.SettleSeconds : 0;
                 model.Snap(1, drive, settle, dt);

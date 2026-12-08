@@ -47,7 +47,7 @@ public partial class Net : Node {
     private const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 60;
+    private const int Protocol = 61;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     private const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -435,10 +435,10 @@ public partial class Net : Node {
             var me = World.Me;
             if (me.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
                 RpcId(ServerId, MethodName.CrossingWalked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
-                    me.Sprinting, me.Braking, me.CaveFloor ?? float.NaN, me.CaveYaw, appliedSequence,
+                    me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, appliedSequence,
                     crossing.Start, crossing.End, me.SurfaceCrossing.MovingOn);
             else RpcId(ServerId, MethodName.Walked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
-                me.Sprinting, me.Braking, me.CaveFloor ?? float.NaN, me.CaveYaw, appliedSequence);
+                me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, appliedSequence);
         }
     }
 
@@ -466,17 +466,17 @@ public partial class Net : Node {
     private PlayerState? Guest() => World.PlayerById(Multiplayer.GetRemoteSenderId());
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
-    private void Walked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, bool braking,
+    private void Walked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, int step,
             float caveFloor, float yaw, int seen) =>
-        ReceiveWalk(order, at, warp, gathering, selected, sprinting, braking, caveFloor, yaw, seen, default);
+        ReceiveWalk(order, at, warp, gathering, selected, sprinting, step, caveFloor, yaw, seen, default);
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
-    private void CrossingWalked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, bool braking,
+    private void CrossingWalked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, int step,
             float caveFloor, float yaw, int seen, Vector2 crossingStart, Vector2 crossingEnd, bool movingOn) =>
-        ReceiveWalk(order, at, warp, gathering, selected, sprinting, braking, caveFloor, yaw, seen,
+        ReceiveWalk(order, at, warp, gathering, selected, sprinting, step, caveFloor, yaw, seen,
             new CrossingRange(crossingStart, crossingEnd, movingOn));
 
-    private void ReceiveWalk(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, bool braking,
+    private void ReceiveWalk(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, int step,
             float caveFloor, float yaw, int seen, CrossingRange range) {
         if (!Hosting || Guest() is not PlayerState p) return;
         if (sent.ContainsKey(seen) && seen > acked.GetValueOrDefault(p.Id)) acked[p.Id] = seen;
@@ -486,7 +486,7 @@ public partial class Net : Node {
         if (!Stand(p, at, warp) || p.SleepingAt != 0) return;
         using (World.ActAs(p))
             World.Caves.MoveGuest(at, float.IsNaN(caveFloor) ? null : caveFloor, yaw);
-        p.GatherTarget = gathering; p.Selected = selected; p.Sprinting = sprinting && Barrel.In(p.Backpack) == null; p.Braking = braking;
+        p.GatherTarget = gathering; p.Selected = selected; p.Sprinting = sprinting && Barrel.In(p.Backpack) == null; p.Step = (MoveStep)step;
         p.ReportedCrossing = p.CaveFloor == null && range.Valid && range.Near(at, .12f) ? range : default;
         p.ReportedCrossingWarp = warp;
     }
@@ -721,7 +721,7 @@ public partial class Net : Node {
         // Hotbar slots come from the server, which binds them to backpack stacks.
         // The welcome's first update brings all of it, over the stand-in this copy started with.
         bool joining = applied.Count == 0;
-        var own = (me.Pos, me.Warp, me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Braking);
+        var own = (me.Pos, me.Warp, me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Step);
         var below = (me.CaveFloor, me.CaveYaw);
         Sync(s.Players, EntryKey.Player, static p => p.Id, entries, true, me, BackpackApart);
         foreach (var key in differing) {
@@ -741,7 +741,7 @@ public partial class Net : Node {
             me.Pos = own.Pos;
             (me.CaveFloor, me.CaveYaw) = below;
         }
-        if (!joining) (me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Braking) = (own.ActiveHotbar, own.InHand, own.GatherTarget, own.Selected, own.Sprinting, own.Braking);
+        if (!joining) (me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Step) = (own.ActiveHotbar, own.InHand, own.GatherTarget, own.Selected, own.Sprinting, own.Step);
         gone.Clear();
         foreach (var o in goals.Keys) if (o is Worker w ? !s.Workers.Contains(w) : o is Wolf wolf ? !s.Wolves.Contains(wolf) : o is TradeOrder cart ? !s.Orders.Contains(cart) : o is PlayerState p && !s.Players.Contains(p)) gone.Add(o);
         foreach (var o in gone) goals.Remove(o);

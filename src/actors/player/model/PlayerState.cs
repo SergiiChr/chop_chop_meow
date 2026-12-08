@@ -135,8 +135,8 @@ public sealed class PlayerState {
     public HeldStack? HeldStack { get; set; }
     /// <summary>Moving with Shift held, which drains food and drink faster; carried so other machines show the run.</summary>
     public bool Sprinting { get; set; }
-    /// <summary>Braking against a key for the other way (<see cref="Momentum"/>); carried so other machines show the lunge.</summary>
-    public bool Braking { get; set; }
+    /// <summary>The step their run is in as the keys change it (<see cref="Momentum"/>); carried so other machines show it.</summary>
+    public MoveStep Step { get; set; }
     /// <summary>Seconds left of the brighter flare that follows a torch swing.</summary>
     public float TorchFlare { get; set; }
     /// <summary>Counts moves the simulation made, such as a respawn; a guest only takes its own position from the host when it changes.</summary>
