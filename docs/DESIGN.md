@@ -562,7 +562,7 @@ Aim and movement still follow each camera's controls.
 Overhead view uses its own ambient sky resource and a solid background.
 Cabins, downed players and underground pipe work keep the overhead view.
 The sun and moon share one shadow map across this view.
-Its small shadow offset keeps the shade attached to feet, trunks and low props, while ambient occlusion shades creases.
+Its shadow offset is just large enough that the ground does not shade itself in thin stripes up close, and small enough to keep the shade near feet, trunks and low props, while ambient occlusion shades creases.
 
 Picking and canopy fading use the same per-kind vertical hit cylinders (`WorldModels.Hits`).
 Hover labels name buildings, resources and workers in the world.
