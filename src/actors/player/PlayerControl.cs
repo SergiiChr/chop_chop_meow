@@ -57,7 +57,7 @@ public sealed class PlayerControl {
     private float blowerIdle;
     private Momentum momentum;
     private (int Boat, int Thrust, int Helm) rowing;
-    /// <summary>The way the player last walked, which is the way Space swings.</summary>
+    /// <summary>The way the player last walked, which is the way they face underground.</summary>
     private Vector2 walked;
     /// <summary>A container held under the right mouse button; it is lifted once held for <see cref="LiftSeconds"/>.</summary>
     private Thing? lifting;
@@ -449,7 +449,8 @@ public sealed class PlayerControl {
             if (staggered > 0) return;
             var aim = view.FirstPerson ? view.FirstPersonForward : HeldDirection();
             string? weapon = hotbar.ActiveWeapon();
-            world.Attack(aim == Vector2.Zero ? walked : aim, weapon);
+            // With no key held the swing goes the way the body is seen to face, so a blow lands where it is drawn.
+            world.Attack(aim == Vector2.Zero ? ActorAnimation.Forward(view.PlayerRig.Root.Rotation.Y) : aim, weapon);
             // Each swing is as long as the wait before the next, so one that the wait refuses roots nobody.
             if (rooted <= 0 && !world.Occupied)
                 rooted = weapon != null && WeaponSwing.ForItem(weapon) is WeaponSwing swing ? swing.Duration : Swings.Cooldown;
