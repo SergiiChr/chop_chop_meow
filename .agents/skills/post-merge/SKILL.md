@@ -27,7 +27,8 @@ A long command that deletes or stops something gets blocked, so split those step
 - First look at what you will remove in a command of its own, such as `git -C <worktree> status --short` or
   `cat tmp/server-<n>-<try>.pid`.
   Then remove it in the next command, with the path or process id written out.
-- Never use `rm -rf`, `git worktree remove --force` or `git branch -D`.
+- Never use `rm -rf` or `git worktree remove --force`.
+  Use `git branch -D` only for a [branch whose pull request was merged in another form](#clean-up).
 - Give each run's scratch files new names instead of deleting the last run's.
 
 ## Bring the saves forward
@@ -187,8 +188,20 @@ Remove one thing a command, as [small steps](#small-steps-for-deleting-and-stopp
    - Remove it, with the scratch files in its `tmp/`: `git worktree remove <worktree>`.
    - Remove the local branch: `git branch -d <branch>`.
 
-   `git worktree remove` refuses a worktree with changes: stop and ask when it or the merge test refuses, never force
-   them.
+   `git worktree remove` refuses a worktree with changes: stop and ask when it refuses, never force it.
+
+   The merge test also refuses a branch whose pull request was merged in another form, such as squashed, or rebased
+   after the local branch was last updated.
+   Such a branch counts as merged when both of these hold:
+   - Its pull request is merged: `merged_at` is set in
+     `https://api.github.com/repos/<owner>/<repo>/pulls?state=closed&head=<owner>:<branch>`, with the owner and repo
+     from `git remote get-url origin`.
+   - The local branch holds nothing the pull request lacked: its tip, `git rev-parse <branch>`, is the commit that
+     pull request gives as its head, or `git cherry main <branch>` lists no line starting with `+`.
+
+   Then remove its worktree as above and the branch with `git branch -D <branch>`, and name the branch's last commit
+   in the report.
+   Stop and ask when either one fails.
 3. Remove any other worktree the merged branch's session made, such as a frozen review copy, once nothing in it is
    uncommitted work.
    Look at and remove each one in its own commands, as in step 2.
