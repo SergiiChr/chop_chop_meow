@@ -12,7 +12,7 @@ namespace ChopChopMeow;
 /// </summary>
 public sealed partial class WolfReview : Node {
     /// <summary>The scenes <c>--wolf-scene</c> takes.</summary>
-    public static readonly string[] Scenes = { "patrol", "howl", "feast", "body", "follow", "campfire", "rout", "stand", "fight", "weave", "dodge", "flee", "meet", "circle" };
+    public static readonly string[] Scenes = { "patrol", "howl", "feast", "body", "follow", "campfire", "rout", "stand", "fight", "weave", "dodge", "flee", "meet", "circle", "hits" };
     public World World = null!;
     public WorldView View = null!;
     public Thing Cabin = null!;
@@ -27,6 +27,7 @@ public sealed partial class WolfReview : Node {
     public override void _Ready() {
         if (!Scenes.Contains(Scene)) throw new ArgumentException($"--wolf-scene takes {string.Join(", ", Scenes)}, not {Scene}");
         DoorwayReview.Stage(World, View, Cabin, true);
+        dusk = World.S.Time;
         var door = Doorways.DoorPoint(Cabin);
         var open = door + new Vector2(0, 5.5f);
         script = Scene switch {
@@ -84,6 +85,9 @@ public sealed partial class WolfReview : Node {
                     Patrol(circleCentre + new Vector2(-CircleRadius, 0), 90);
                 }),
             },
+            // A wolf stands in one place after another round a player who swings a steel axe at it, a chop and then a sweep
+            // at each: every swing's verdict is said and logged, to look at beside the picture.
+            "hits" => new (float, Action)[] { (0, () => { World.Player = open; World.S.Backpack.Add("steel_axe", 1); Patrol(open + Vector2.Right * 2, 0); }) },
             // A player with a steel axe meets two wolves and is left to whoever holds the keys.
             "meet" => new (float, Action)[] {
                 (0, () => { World.Player = open; World.S.Backpack.Add("steel_axe", 1); Hunters(new Vector2(7, .5f), new Vector2(9, -2.5f)); }),
@@ -158,6 +162,52 @@ public sealed partial class WolfReview : Node {
             var fromCentre = wolf.Pos - circleCentre;
             float off = fromCentre.Length() - CircleRadius;
             wolf.Heading = fromCentre.Angle() + Mathf.Pi / 2 + Math.Clamp(off, -1, 1) * .8f;
+        }
+    }
+
+    /// <summary>Seconds each swing of <c>hits</c> gets, and how far into them it starts.</summary>
+    private const float HitSeconds = 1, HitSwingAt = .1f;
+    /// <summary>Where the wolf of <c>hits</c> stands for each pair of swings: metres from the player, degrees off the aim, and degrees it is turned from facing the player.</summary>
+    private static readonly (float Distance, float Bearing, float Turn)[] HitCases = [
+        (.9f, 0, 0), (.9f, 0, 90), (.9f, 30, 0), (.9f, -30, 90), (1.3f, 0, 0), (1.3f, 0, 90), (1.3f, 0, 180), (1.3f, 30, 0), (1.3f, -30, 90),
+        (1.7f, 0, 0), (1.7f, 0, 90), (1.7f, 0, 180), (1.7f, 20, 0), (1.7f, -20, 90), (.6f, 0, 180), (.6f, 0, 90), (2.1f, 0, 0), (1.1f, 60, 0)
+    ];
+    private int hitSwing = -1;
+    /// <summary>The time of day the scene starts at, which <c>hits</c> holds so its swings stay in the light.</summary>
+    private float dusk;
+
+    /// <summary>
+    /// Stands the wolf of <c>hits</c> where each case has it and swings at it, a chop then a sweep, each aimed a way of
+    /// its own on the screen so every case is seen from another side.
+    /// </summary>
+    private void Hits() {
+        World.S.Time = dusk;
+        int swing = (int)(time / HitSeconds), which = swing / 2 % HitCases.Length;
+        var (distance, bearing, turn) = HitCases[which];
+        var aim = Vector2.Right.Rotated(which * Mathf.Pi * 3 / 4);
+        var at = World.Player + aim.Rotated(Mathf.DegToRad(bearing)) * distance;
+        foreach (var wolf in World.S.Wolves) {
+            wolf.Health = World.Data.WolfHealth;
+            wolf.Target = 0; wolf.Aggressive = false; wolf.Follow = FollowStage.None; wolf.Threaten = wolf.Howl = wolf.HowlIn = wolf.Circle = wolf.Stagger = 0;
+            if (!wolf.Shunned.Contains(World.Me.Id)) wolf.Shunned.Add(World.Me.Id);
+            wolf.Pos = at; wolf.Heading = (World.Player - at).Angle() + Mathf.DegToRad(turn);
+        }
+        if (swing != hitSwing && time - swing * HitSeconds >= HitSwingAt && World.S.Wolves.Count > 0) {
+            hitSwing = swing;
+            bool sweep = swing % 2 == 1;
+            World.Me.SweepNext = sweep;
+            var action = sweep ? ActorAction.SteelAxeSweep : ActorAction.SteelAxeSwing;
+            // When the axe comes nearest the wolf, to find the frame that shows it.
+            var (from, until) = Swings.BladeStroke(action);
+            float nearestAt = from, nearestGap = float.MaxValue;
+            for (float t = from; t < until; t += 1 / 120f) {
+                float gap = Swings.BladeGap(action, World.Player, aim, World.S.Wolves[0], t, t + 1 / 120f);
+                if (gap < nearestGap) { nearestGap = gap; nearestAt = t; }
+            }
+            string line = FormattableString.Invariant($"swing {swing} {(sweep ? "sweep" : "chop")} wolf {distance} m, {bearing} off aim, turned {turn}: {(nearestGap <= 0 ? "HIT" : "miss")} gap {Math.Max(0, nearestGap):0.00} nearest at {time + nearestAt:0.000} s");
+            GD.Print("HITCASE " + line);
+            World.Say(line);
+            World.Attack(aim);
         }
     }
 
@@ -290,6 +340,7 @@ public sealed partial class WolfReview : Node {
         // all but the feast keep them above half health too, where no wolf leaps for the throat.
         World.S.Health = Math.Max(World.S.Health, Scene == "feast" ? DoorwayReview.KeptAlive : World.TakedownHealth + 10);
         if (Scene == "circle") { Circle(); return; }
+        if (Scene == "hits") { Hits(); return; }
         if (Scene is "weave" or "flee") Run();
         if (Scene == "dodge") Dodge(dt);
         // The player stops once the wolf they walk at has run or turned on them.
