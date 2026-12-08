@@ -87,7 +87,7 @@ public sealed class WolfSnap(World world) {
         wolf.SnapTo = landing;
         wolf.SnapAim = aim;
         wolf.SnapGive = run * ReportGive;
-        wolf.SnapStretch = 0;
+        wolf.SnapStretch = wolf.SnapStood = 0; wolf.SnapSeen = mark;
         if (throat) wolf.Leap = duration;
         else wolf.Snap = duration;
         world.Play("wolf_snarl", wolf.Pos);
@@ -124,9 +124,37 @@ public sealed class WolfSnap(World world) {
         // A snap stops at any ledge along its path.
         if (world.WolfJumps.SameLevel(wolf.Pos, stepTo)) wolf.Pos = ClearTo(wolf.Pos, stepTo);
         if (wolf.Pos != stepTo) wolf.SnapTo = wolf.Pos;
+        // Its jaws, open from the snarl on, close on a player who stands in their way, such as one who stopped short of where it aimed.
+        bool passing = Passes(wolf, throat, dt) && next > 0;
+        if (passing) next = 0;
         if (throat) wolf.Leap = next;
         else wolf.Snap = next;
-        if (next == 0) Land(wolf, throat);
+        if (passing) { wolf.Attack = Rest; Bite(wolf, throat, BitePosition()); } else if (next == 0) Land(wolf, throat);
+    }
+
+    /// <summary>
+    /// Seconds a player has to have stood on one spot to count as standing in the way of a leap: longer than the gap
+    /// between two of their window's reports, so a runner between reports does not count.
+    /// </summary>
+    private const float StoodSeconds = .12f;
+
+    /// <summary>
+    /// Whether the wolf's jaws have come level with or gone over a player who stands still within their reach to either
+    /// side, with nothing between them. Called every tick of a snap, it also keeps count of how long the player has stood.
+    /// </summary>
+    private bool Passes(Wolf wolf, bool throat, float dt) {
+        if (world.S.Actor.Door != Doorway.None || world.Downed || world.DoorTug.Tugged) return false;
+        // Where the player's own window last had them, as the bite itself goes by.
+        world.PlaceBiteTarget?.Invoke(world.S.Actor);
+        var mark = BitePosition();
+        wolf.SnapStood = mark.DistanceSquaredTo(wolf.SnapSeen) < 1e-4f ? wolf.SnapStood + dt : 0;
+        wolf.SnapSeen = mark;
+        var ahead = Vector2.FromAngle(wolf.Heading);
+        float reach = throat ? ThroatJawsAhead : JawsAhead;
+        // Anywhere from its jaws back to its chest counts: it snaps at what it runs over.
+        var off = mark - wolf.Pos;
+        return wolf.SnapStood >= StoodSeconds && off.Dot(ahead) >= 0 && off.Dot(ahead) <= reach && Math.Abs(off.Cross(ahead)) <= Reach
+            && world.WolfJumps.SameLevel(wolf.Pos, mark) && ClearTo(wolf.Pos, mark) == mark;
     }
 
     /// <summary>
@@ -220,6 +248,11 @@ public sealed class WolfSnap(World world) {
             if (wolf.Aggressive) world.WolfHunt.CircleOnMiss(wolf);
             return;
         }
+        Bite(wolf, throat, mark);
+    }
+
+    /// <summary>The wolf's jaws close on the player at <paramref name="mark"/>: a bite, a hold at a cabin's door, or a pin by the throat.</summary>
+    private void Bite(Wolf wolf, bool throat, Vector2 mark) {
         bool pins = throat && !world.FireDeters(wolf, world.Player);
         if (!pins) world.HurtByWolf(wolf.Pos, mark, world.Data.WolfBite, throat ? 1.37f : .78f);
         if (world.DoorTug.TugOut(wolf)) world.Play("wolf_bite", mark);

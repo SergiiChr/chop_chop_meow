@@ -17,7 +17,7 @@ public static class WolfSnapChecks {
         Test(CheckAWolfRunsThroughABite, data);
         Test(CheckAStraightRunnerIsCaughtOnTheLatestReport, data);
         Test(CheckStartingASprintAfterTheSnarlGetsClear, data);
-        Test(CheckStoppingOrTurningAfterTheSnarlGetsClear, data);
+        Test(CheckTurningAfterTheSnarlGetsClearAndStoppingInItsWayDoesNot, data);
         Test(CheckStoppingAsTheWolfLandsIsBitten, data);
         Test(CheckAChangeOfSprintDirectionDodges, data);
         Test(CheckAWolfMakesRoomForACloseBite, data);
@@ -151,7 +151,11 @@ public static class WolfSnapChecks {
         }
     }
 
-    private static void CheckStoppingOrTurningAfterTheSnarlGetsClear(GameData data) {
+    /// <summary>
+    /// With the wolf behind them, a runner who turns after the snarl gets off its line, and one who stops stands in its
+    /// way: its jaws close on them as it passes.
+    /// </summary>
+    private static void CheckTurningAfterTheSnarlGetsClearAndStoppingInItsWayDoesNot(GameData data) {
         foreach (float health in new[] { 100f, 49f }) {
             foreach (bool sprinting in new[] { false, true }) {
                 foreach (var after in new[] { Vector2.Zero, Vector2.Up }) {
@@ -163,8 +167,11 @@ public static class WolfSnapChecks {
                     WalkThroughSnap(world, Vector2.Right, .24f);
                     Require(WolfSnap.Winding(wolf), "the wolf should have picked its landing behind the runner");
                     WalkThroughSnap(world, after, .7f);
-                    Require(wolf.Recover > 0 && world.Health == health && !wolf.Pinning,
-                        $"stopping or turning after the snarl should get clear (health {health}, sprinting {sprinting}, move {after})");
+                    bool bitten = health == 100 ? world.Health < health : wolf.Pinning;
+                    if (after == Vector2.Zero)
+                        Require(bitten && wolf.Recover == 0, $"a wolf should bite a runner who stops in its way (health {health}, sprinting {sprinting})");
+                    else
+                        Require(!bitten && wolf.Recover > 0, $"turning after the snarl should get clear (health {health}, sprinting {sprinting})");
                 }
             }
         }

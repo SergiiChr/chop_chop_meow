@@ -1653,8 +1653,8 @@ Wolves leave room for packmates to land and run aside if they are too close to l
 Its jaws close as it lands. A bite that connects knocks you a short step and takes your feet for 0.3 seconds, and the wolf skids to a stop before it turns to come again.
 Both bodies hold still for a moment as a bite or a blow lands.
 Standing still, a straight jog and a straight sprint are all bitten. Running toward the wolf brings you into its jaws sooner.
-To get clear, change what you do after the snarl: turn, stop, or set off from standing.
-A turn takes a moment to brake and push off, so it gets clear when made up to about half a second after the snarl, and stopping needs to come a little earlier.
+To get clear, get off its line after the snarl: turn, or set off from standing. Its jaws are open from the snarl on and close on anyone standing in their way, so stopping in front of a wolf that chases you does not save you.
+A turn takes a moment to brake and push off, so it gets clear when made up to about half a second after the snarl.
 A blow that lands before the jaws close interrupts the bite.
 A wolf that misses is carried on past you in one more bound, then stands staggering and shaking its head for a little over half a second, giving you time to counter.
 A wolf you have hit then runs in an arc away from you and back in for another bite.

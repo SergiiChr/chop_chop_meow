@@ -34,6 +34,9 @@ public sealed class Wolf : IWalker {
     [JsonIgnore] public Vector2 SnapGive { get; set; }
     /// <summary>The metres further along its leap than it first picked that the wolf now aims to land; negative for shorter.</summary>
     [JsonIgnore] public float SnapStretch { get; set; }
+    /// <summary>Where its player was on the last tick of the snap, and for how many seconds they have stood there.</summary>
+    [JsonIgnore] public Vector2 SnapSeen { get; set; }
+    [JsonIgnore] public float SnapStood { get; set; }
     /// <summary>Seconds left in the approach and flight of a throat leap, or zero.</summary>
     public float Leap { get; set; }
     /// <summary>True once the wolf has reached the downed player or the body it eats and is feeding.</summary>

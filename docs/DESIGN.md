@@ -1016,8 +1016,9 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
   player will be after the last stride and the leap (`WolfSnap.Windup`, `WolfSnap.Flight`) if they keep their course
   and pace. It reckons from the newest position their window reported (`World.PlaceBiteTarget`), not from the server's
   glide behind it, and faces the landing (`Wolf.Heading`).
-  From then on it does not follow them: standing still and a straight run are bitten, and a turn, a stop or setting
-  off gets clear.
+  From then on it does not follow them: standing still and a straight run are bitten, and a turn or setting off
+  gets clear. Its jaws close early on a player who has stood for `WolfSnap.StoodSeconds` in their way as they pass
+  (`WolfSnap.Passes`, `Wolf.SnapStood`), such as one who stopped or was staggered short of where it aimed.
   A runner who would be inside the leap by then is bitten sooner, as they come within the jaws.
   The wolf keeps to one line from where it springs to where it lands, facing along it.
   A window's reports can be a little ahead of or behind the server's clock, so in the air the wolf lengthens or
