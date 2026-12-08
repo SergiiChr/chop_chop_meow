@@ -77,11 +77,4 @@ internal static class WeaponStationChecks {
 
         Require(station.Inventory[Shotguns.Shell] == 2, "a worker with the Produce job should press both shells with no player at the station");
     }
-
-    /// <summary>A weapon station with the player standing at it, its tool slots empty.</summary>
-    private static Thing WeaponStation(World world) {
-        var station = world.Add(ThingKind.WeaponStation, Site(0, 4));
-        world.Player = station.Pos + new Vector2(1.1f, 0);
-        return station;
-    }
 }

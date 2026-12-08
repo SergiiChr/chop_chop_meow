@@ -47,6 +47,20 @@ internal static class ShotgunSteps {
     /// <summary>The spent casings lying on the ground, all heaps together.</summary>
     public static int CasingsOnTheGround(World world) => world.ThingsOf(ThingKind.SpentCasing).ToList().Sum(heap => heap.Remaining);
 
+    /// <summary>A weapon station with the player standing at it, its tool slots empty.</summary>
+    public static Thing WeaponStation(World world) {
+        var station = world.Add(ThingKind.WeaponStation, Site(0, 4));
+        world.Player = station.Pos + new Vector2(1.1f, 0);
+        return station;
+    }
+
+    /// <summary>The drawn body of a worker a close shot killed with this wound.</summary>
+    public static HumanCorpseProp WoundedBody(Wound wound) => (HumanCorpseProp)WorldModels.Build(new Thing {
+        Id = 41,
+        Kind = ThingKind.HumanCorpse,
+        HumanCorpse = new HumanCorpse(HumanCorpseKind.Worker, 0, 0, 0, Wound: wound),
+    });
+
     /// <summary>The wolf carcass lying nearest a spot.</summary>
     public static Thing CarcassNear(World world, Vector2 at) {
         var carcass = world.ThingsOf(ThingKind.WolfCorpse).ToList().OrderBy(t => t.Pos.DistanceTo(at)).FirstOrDefault();

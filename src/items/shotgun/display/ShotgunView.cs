@@ -26,11 +26,13 @@ internal sealed class ShotgunView {
         /// <summary>Whether the model shows this frame, and the mode it was posed in.</summary>
         public bool Shown;
         public Transform3D Planned;
-        public float Open, ReloadTime;
+        public float ReloadTime;
         public int ReloadShells;
         /// <summary>How far the right hand is off the grip, at the breech or the pocket, from 0 to 1.</summary>
         public float HandOff;
         public bool Aiming;
+        /// <summary>How much the stepping feet stand the boots: all while aiming, fading out as a sprint's own legs take over.</summary>
+        public float Stepping;
     }
 
     /// <summary>How high over the shooter's ground the pointer is taken to be: the middle of a standing wolf's body.</summary>
@@ -39,8 +41,6 @@ internal sealed class ShotgunView {
     private const float RaiseSeconds = .2f;
     /// <summary>How far the gun drives back and its muzzles rise as it fires, and the seconds the kick takes to die away.</summary>
     private const float KickBack = .075f, KickRise = 13, KickSeconds = .32f;
-    /// <summary>How high the hips stand in the aiming stance, knees bent.</summary>
-    private const float StanceHips = .785f;
     /// <summary>Degrees the chest turns its left shoulder toward the target, and the most it turns to follow the pointer ahead of the feet.</summary>
     private const float Bladed = 28, MostTwist = 75;
     private const float TracerSeconds = .09f, FlashSeconds = .07f;
@@ -137,21 +137,26 @@ internal sealed class ShotgunView {
         float ahead = Math.Clamp(Mathf.RadToDeg(Mathf.AngleDifference(yaw, aimYaw)), -MostTwist, MostTwist);
         if (aiming) {
             // The first step starts from where the boots were last drawn.
-            if (!hold.Gait.Started) hold.Gait.Start(state.Position, OnGround(rig, true), OnGround(rig, false));
+            if (!hold.Gait.Started) hold.Gait.Start(state.Position, Boot(rig, true), Boot(rig, false));
             hold.Gait.Advance(state.Position, yaw, dt);
             var stepping = hold.Gait.Way;
             var forward = ActorAnimation.Forward(yaw);
             float along = stepping.Dot(forward) * hold.Gait.Pace, across = stepping.Dot(BodySide.Out(forward, BodySide.Left)) * hold.Gait.Pace;
             pose = pose with {
-                Hips = StanceHips - hold.Gait.Dip,
+                // The hips sink into the stance as the aim blends in, not at once.
+                Hips = Mathf.Lerp(pose.HipHeight, ActorAnimation.AimHips - hold.Gait.Dip, Mathf.SmoothStep(0, 1, state.Blend)),
                 Lean = 7 + 5 * along - 4 * kick,
                 Sway = -5 * across,
                 Twist = Mathf.Lerp(0, -Bladed, raised) + ahead + 5 * kick,
                 Head = 4,
             };
+            hold.Stepping = 1;
         } else {
-            hold.Gait.Reset();
-            pose = pose with { Twist = pose.Twist * .4f };
+            // Breaking into a sprint, the feet step on under the body until the run's own legs have blended in.
+            hold.Stepping = state.From == ActorAction.Aim && state.Blend < 1 && hold.Gait.Started ? 1 - Mathf.SmoothStep(0, 1, state.Blend) : 0;
+            if (hold.Stepping > 0) hold.Gait.Advance(state.Position, yaw, dt); else hold.Gait.Reset();
+            // The hips rise out of the stance as the stepping feet give way, not at once.
+            pose = pose with { Twist = pose.Twist * .4f, Hips = Mathf.Lerp(pose.HipHeight, ActorAnimation.AimHips - hold.Gait.Dip, hold.Stepping) };
         }
         var turn = new Basis(Vector3.Up, Mathf.DegToRad(aiming ? ahead : 0));
         var lowered = Lowered(pose);
@@ -159,7 +164,7 @@ internal sealed class ShotgunView {
         var held = lowered.InterpolateWith(shouldered, raised);
         if (reload.Lowered > 0) held = held.InterpolateWith(new Transform3D(turn, Vector3.Zero) * OverTheHip(pose), reload.Lowered * Mathf.SmoothStep(0, 1, hold.Raised));
         hold.Planned = held;
-        hold.Open = reload.Open; hold.HandOff = reload.HandOff;
+        hold.HandOff = reload.HandOff;
         hold.Gun.Open = reload.Open;
         // The left hand holds the fore-end. The right holds the grip, or goes to the pocket and the breech for a shell.
         (pose, float rollL) = ArmReach.Reaching(pose, held * hold.Gun.ForeGrip, Transform3D.Identity, left: true, elbowToward: new(1, -1, .1f));
@@ -169,10 +174,10 @@ internal sealed class ShotgunView {
         return pose with { ArmRollL = rollL, ArmRollR = rollR };
     }
 
-    /// <summary>Where a rig's boot stands on the ground in the world, as last drawn.</summary>
-    private static Vector2 OnGround(ActorRig rig, bool left) {
-        var boot = rig.Root.Transform * rig.BootTransform(left).Origin;
-        return new Vector2(boot.X, boot.Z);
+    /// <summary>Where a rig's boot is in the world as last drawn, with its sole's height over the rig's ground.</summary>
+    private static Vector3 Boot(ActorRig rig, bool left) {
+        var ankle = rig.BootTransform(left).Origin;
+        return (rig.Root.Transform * ankle) with { Y = ankle.Y - ActorAnimation.AboveSole };
     }
 
     /// <summary>How hard the gun is still kicking, from 1 as it fires down to 0: a blow that dies away.</summary>
@@ -184,7 +189,7 @@ internal sealed class ShotgunView {
     /// barrels level, driven back and tipped up by a kick.
     /// </summary>
     private static Transform3D Shouldered(Pose pose, float kick) {
-        var butt = new Vector3(-.135f, pose.HipHeight + .485f, .0f + pose.Lean * .004f);
+        var butt = new Vector3(-.135f, pose.HipHeight + .485f, pose.Lean * .004f);
         var tip = new Basis(Vector3.Right, Mathf.DegToRad(-KickRise * kick));
         return new Transform3D(tip, butt - tip * ShotgunShape.Butt - Vector3.Back * (KickBack * kick));
     }
@@ -250,20 +255,25 @@ internal sealed class ShotgunView {
         var reload = ReloadPose(hold);
         hold.Shell.Visible = reload.Carries;
         if (reload.Carries) hold.Shell.Transform = new Transform3D(held.Basis * new Basis(Vector3.Right, -MathF.PI / 2), rig.Fist(false) + held.Basis * new Vector3(0, .02f, .03f));
-        if (!hold.Aiming) return;
-        var pose = rig.ShownPose;
-        // The eyes follow the barrels, the cheek down on the stock.
-        float ahead = Mathf.RadToDeg(Mathf.AngleDifference(yaw, aimYaw));
-        rig.Head.RotationDegrees = new Vector3(6 - pose.Lean * .5f, Math.Clamp(ahead, -MostTwist, MostTwist) - pose.Twist, -6 * Mathf.SmoothStep(0, 1, hold.Raised) - pose.Sway * .6f);
+        if (hold.Aiming) {
+            var pose = rig.ShownPose;
+            // The eyes follow the barrels, the cheek down on the stock.
+            float ahead = Mathf.RadToDeg(Mathf.AngleDifference(yaw, aimYaw));
+            rig.Head.RotationDegrees = new Vector3(6 - pose.Lean * .5f, Math.Clamp(ahead, -MostTwist, MostTwist) - pose.Twist, -6 * Mathf.SmoothStep(0, 1, hold.Raised) - pose.Sway * .6f);
+        }
+        if (hold.Stepping <= 0) return;
         var toRoot = rig.Root.Transform.AffineInverse();
         float? cave = who.CaveFloor;
         foreach (bool left in (ReadOnlySpan<bool>)[true, false]) {
             var (at, lift, step) = hold.Gait.Boot(left);
             float ground = cave ?? world.WalkingHeight(at);
             var ankle = toRoot * new Vector3(at.X, ground + ActorAnimation.AboveSole + lift, at.Y);
-            // The toes hang as a boot swings and it comes down flat, turned a little the way it goes.
-            float toes = step < 0 ? 0 : 24 * MathF.Sin(step * MathF.PI);
-            rig.PlaceBoot(left, ankle, new Basis(Vector3.Right, Mathf.DegToRad(toes)));
+            // A boot left behind the hips rolls onto its toes to push off, hangs them as it swings and comes down flat.
+            float behind = (state.Position - at).Dot(hold.Gait.Way) * Math.Min(1, hold.Gait.Pace * 2);
+            float toes = step < 0 ? 38 * Mathf.SmoothStep(.12f, .34f, behind) : Mathf.Lerp(38, 0, Mathf.SmoothStep(0, .7f, step));
+            var drawn = rig.BootTransform(left);
+            var boot = new Basis(Vector3.Right, Mathf.DegToRad(toes));
+            rig.PlaceBoot(left, drawn.Origin.Lerp(ankle, hold.Stepping), drawn.Basis.Orthonormalized().Slerp(boot, hold.Stepping));
         }
     }
 

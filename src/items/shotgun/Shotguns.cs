@@ -83,9 +83,8 @@ public sealed class Shotguns(World world) {
     /// <summary>Whether a player holds their selected shotgun up at the pointer.</summary>
     public static bool Aims(PlayerState player) => Is(player.Selected) && Ready(player);
 
-    /// <summary>Whether a player is reloading, and how far into it they are, from 0 to 1.</summary>
+    /// <summary>Whether a player is reloading.</summary>
     public static bool Reloading(PlayerState player) => player.ReloadShells > 0;
-    public static float ReloadShare(PlayerState player) => Reloading(player) ? player.ReloadTime / ReloadSeconds(player.ReloadShells) : 0;
 
     /// <summary>Seconds a reload of so many shells takes.</summary>
     public static float ReloadSeconds(int shells) => OpenSeconds + shells * ShellSeconds + CloseSeconds;

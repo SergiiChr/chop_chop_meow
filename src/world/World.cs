@@ -3336,6 +3336,8 @@ public sealed partial class World {
                 || t.Kind != ThingKind.Pump && (t.Pressure != 0 || t.PumpStrokeLeft != 0)) return false;
             if (t.Kind == ThingKind.Hole && !GroundHoles.Valid(t)) return false;
             if (!Plumbing.ValidReceiver(t) || !GlassBlowing.Valid(t) || !Lanterns.Valid(t)) return false;
+            // Only a wolf's carcass carries a wound of its own: a person's is in their corpse.
+            if (!Enum.IsDefined(t.Wound) || t.Wound != Wound.None && t.Kind != ThingKind.WolfCorpse) return false;
             if (t.Kind == ThingKind.Hut && (t.Inventory.Slots != 1 || t.Inventory.StackSize != 1 || t.Inventory.Count > 1
                 || t.Inventory.Count == 1 && (Barrel.In(t.Inventory) is not string barrel || Barrel.LiquidOf(t.Inventory.Object(barrel)) != Water.Liquid))) return false;
             // A building has the boxes its kind is made with.

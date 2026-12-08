@@ -66,11 +66,14 @@ public sealed partial class ShotgunReview : Node {
                 (6, () => target = Still(new Vector2(-3, 0))), (6.9f, Shoot),
                 (7.9f, () => target = Still(new Vector2(0, -3))), (8.8f, Shoot),
             },
-            // A worker and another player 3 m off each take a shot.
+            // A worker and another player 3 m off each take a shot, beside two workers' bodies a close shot left
+            // earlier: one with an arm off and one with a hole in the head.
             "people" => new (float, Action)[] {
                 (0, () => {
                     World.S.Workers.Add(new Worker { Id = World.S.NextId++, Name = "Review worker", Pos = World.Player + new Vector2(3, 0) });
                     World.Arrive("review-guest", 7).Pos = World.Player + new Vector2(0, 3);
+                    World.CombatCorpses.Leave(new Worker { Pos = World.Player + new Vector2(-2.5f, -1.5f) }, Vector2.Left, Wound.RightArm);
+                    World.CombatCorpses.Leave(new Worker { Pos = World.Player + new Vector2(-2.5f, 1.5f) }, Vector2.Left, Wound.Head);
                 }),
                 (.5f, () => Aim(0)), (1.2f, Shoot), (2.2f, () => Aim(90)), (3, Shoot),
             },

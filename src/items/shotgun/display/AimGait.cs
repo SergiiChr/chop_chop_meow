@@ -9,10 +9,14 @@ namespace ChopChopMeow;
 /// Standing, a boot left behind by a turn or a stop steps back under the hips.
 /// </summary>
 internal sealed class AimGait {
-    /// <summary>Seconds two steps take at a run, and the share of them a boot is down.</summary>
-    private const float Cycle = .64f, Down = .3f;
-    /// <summary>Metres a boot lifts in a running step and in a step taken standing, and seconds a standing step takes.</summary>
-    private const float RunLift = .14f, ShuffleLift = .05f, ShuffleSeconds = .17f;
+    /// <summary>
+    /// Seconds two steps take on the move, quicker and shorter than a jog's, and the share of them a boot is down.
+    /// A boot lands <see cref="LandsAhead"/> of what the hips cover while it is down ahead of them, and leaves the
+    /// ground the rest of that behind them.
+    /// </summary>
+    private const float Cycle = .46f, Down = .26f, LandsAhead = .34f;
+    /// <summary>Metres a boot lifts in a step on the move and in a step taken standing, and seconds a standing step takes.</summary>
+    private const float RunLift = .13f, ShuffleLift = .05f, ShuffleSeconds = .17f;
     /// <summary>Metres a standing boot may be from its place under the hips before it steps back there.</summary>
     private const float Slack = .13f;
     /// <summary>Metres a second below which the body counts as standing.</summary>
@@ -28,6 +32,8 @@ internal sealed class AimGait {
         /// <summary>How far through its step the boot is, or below zero while it is down.</summary>
         public float Step;
         public float Seconds, Lift;
+        /// <summary>How high the boot was when the feet were taken over in the air, which it comes down from through its first step.</summary>
+        public float Drop;
         public readonly bool Down => Step < 0;
     }
 
@@ -48,17 +54,28 @@ internal sealed class AimGait {
     public void Reset() => started = false;
     public bool Started => started;
 
-    /// <summary>Stands the boots where a rig has them now, so the first step starts from the pose just shown.</summary>
-    public void Start(Vector2 position, Vector2 leftBoot, Vector2 rightBoot) {
-        left = new Foot { At = leftBoot, Step = -1 };
-        right = new Foot { At = rightBoot, Step = -1 };
+    /// <summary>Metres off the ground above which a boot taken over counts as in the air.</summary>
+    private const float Airborne = .04f;
+
+    /// <summary>
+    /// Takes the boots over where a rig has them now, each given as its place on the ground and its height over it,
+    /// so the first step starts from the pose just shown: a boot in the air carries on down from there.
+    /// </summary>
+    public void Start(Vector2 position, Vector3 leftBoot, Vector3 rightBoot) {
+        left = Taken(leftBoot); right = Taken(rightBoot);
         last = position; speed = 0; running = false; started = true;
+    }
+
+    private static Foot Taken(Vector3 boot) {
+        var at = new Vector2(boot.X, boot.Z);
+        return boot.Y <= Airborne ? new Foot { At = at, Step = -1 }
+            : new Foot { At = at, From = at, To = at, Step = 0, Seconds = ShuffleSeconds, Lift = ShuffleLift, Drop = boot.Y };
     }
 
     /// <summary>Moves the feet on for a frame under a body at <paramref name="position"/> facing <paramref name="yaw"/>.</summary>
     public void Advance(Vector2 position, float yaw, float dt) {
         Landed = false;
-        if (!started || position.DistanceSquaredTo(last) > 9) Start(position, Home(position, yaw, true), Home(position, yaw, false));
+        if (!started || position.DistanceSquaredTo(last) > 9) Start(position, OnGround(Home(position, yaw, true)), OnGround(Home(position, yaw, false)));
         if (dt <= 0) return;
         var velocity = (position - last) / dt;
         last = position;
@@ -66,9 +83,10 @@ internal sealed class AimGait {
         bool moves = velocity.Length() > Moving;
         if (moves) way = velocity.Normalized();
         if (moves && !running) {
-            // The boot further back along the way lifts first.
+            // A boot already in the air is halfway through its step; otherwise the boot further back along the way lifts first.
+            const float midStep = Down + (1 - Down) / 2;
             bool leftBehind = (left.At - right.At).Dot(way) < 0;
-            clock = leftBehind ? Down : Down + .5f;
+            clock = !left.Down ? midStep : !right.Down ? midStep + .5f : leftBehind ? Down : Down + .5f;
         }
         running = moves;
         if (running) {
@@ -80,10 +98,12 @@ internal sealed class AimGait {
             Settle(ref left, ref right, position, yaw, true, dt);
             Settle(ref right, ref left, position, yaw, false, dt);
         }
-        Dip = Mathf.Lerp(Dip, .03f + .045f * Pace, 1 - MathF.Exp(-10 * dt));
+        Dip = Mathf.Lerp(Dip, .02f + .03f * Pace, 1 - MathF.Exp(-10 * dt));
     }
 
     private static float Phase(float clock) => clock % 1;
+
+    private static Vector3 OnGround(Vector2 at) => new(at.X, 0, at.Y);
 
     /// <summary>Where a boot stands under hips at a place, facing a way: to its own side, the left a little ahead.</summary>
     private static Vector2 Home(Vector2 position, float yaw, bool left) {
@@ -97,13 +117,13 @@ internal sealed class AimGait {
             if (foot.Down) return;
             // Its turn on the ground has come: it lands where its step was going, or where it is when it began another way.
             if (now < before) foot.At = foot.To;
-            foot.Step = -1; Landed = true;
+            foot.Step = -1; foot.Drop = 0; Landed = true;
             return;
         }
         if (foot.Down) { foot.From = foot.At; foot.Seconds = (1 - Down) * Cycle; foot.Lift = RunLift * Math.Clamp(Pace, .35f, 1); }
         float share = (now - Down) / (1 - Down), left = (1 - share) * foot.Seconds;
-        // It comes down ahead of where the hips will be, by half of what they cover while it is down.
-        foot.To = Home(position + velocity * left, yaw, isLeft) + velocity * (Down * Cycle / 2);
+        // It comes down a little ahead of where the hips will be, so they pass over it while it is down.
+        foot.To = Home(position + velocity * left, yaw, isLeft) + velocity * (Down * Cycle * LandsAhead);
         foot.Step = share;
         foot.At = foot.From.Lerp(foot.To, Mathf.SmoothStep(0, 1, share));
     }
@@ -117,14 +137,15 @@ internal sealed class AimGait {
         }
         foot.To = home;
         foot.Step += dt / Math.Min(foot.Seconds, ShuffleSeconds * 1.5f);
-        if (foot.Step >= 1) { foot.At = foot.To; foot.Step = -1; Landed = true; return; }
+        if (foot.Step >= 1) { foot.At = foot.To; foot.Step = -1; foot.Drop = 0; Landed = true; return; }
         foot.At = foot.From.Lerp(foot.To, Mathf.SmoothStep(0, 1, foot.Step));
     }
 
     /// <summary>Where a boot is on the ground, how high it is lifted and how far through its step, or below zero while down.</summary>
     public (Vector2 At, float Lift, float Step) Boot(bool isLeft) {
         ref var foot = ref isLeft ? ref left : ref right;
-        float lift = foot.Down ? 0 : foot.Lift * MathF.Sin(foot.Step * MathF.PI);
+        // It lifts quickly off the ground and comes down more gently.
+        float lift = foot.Down ? 0 : foot.Lift * MathF.Sin(MathF.Pow(foot.Step, .7f) * MathF.PI) + foot.Drop * (1 - Mathf.SmoothStep(0, 1, foot.Step));
         return (foot.At, lift, foot.Step);
     }
 }

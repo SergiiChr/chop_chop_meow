@@ -35,8 +35,9 @@ internal static class WoundView {
                 Sphere(rig.Chest, .065f, new Vector3(-.02f, .14f, -.1f), Gore, new Vector3(1, 1.1f, .4f), 8);
                 return null;
             case Wound.Head:
-                Sphere(rig.Head, .085f, new Vector3(.035f, .17f, .03f), Flesh, new Vector3(1, .9f, 1), 8);
-                Sphere(rig.Head, .06f, new Vector3(.05f, .2f, .05f), Gore, null, 8);
+                // In the face, below the brim of a hat.
+                Sphere(rig.Head, .075f, new Vector3(.035f, .11f, .075f), Flesh, new Vector3(1, 1, .6f), 8);
+                Sphere(rig.Head, .05f, new Vector3(.04f, .115f, .1f), Gore, new Vector3(1, 1, .55f), 8);
                 return null;
         }
         var gone = rig.Limb(wound);
@@ -70,16 +71,20 @@ internal sealed class SeveredLimb {
     private readonly Basis hanging, lying;
     private readonly float turns;
     private float shown = -1;
+    /// <summary>Where the limb is now, from what it lies under.</summary>
+    public Vector3 At => limb.Position;
 
     /// <summary>
     /// Lays <paramref name="limb"/> under <paramref name="parent"/>: thrown from <paramref name="from"/> the way
-    /// <paramref name="away"/> points on the ground, a distance and a turn to one side that <paramref name="id"/> picks.
+    /// <paramref name="away"/> points on the ground, at a distance and off to a side that <paramref name="id"/> picks.
     /// </summary>
     public SeveredLimb(Node3D parent, Node3D limb, Vector3 from, Vector2 away, int id) {
         this.limb = limb; this.from = from;
         parent.AddChild(limb);
-        var way = away.Rotated(Mathf.DegToRad(70 * (Thing.Variation(id, 31) - .5f)));
-        float far = 1 + .6f * Thing.Variation(id, 32);
+        // Well to one side of the way the body is thrown, so it comes to lie beside the body and not under it.
+        float side = Thing.Variation(id, 31) < .5f ? -1 : 1;
+        var way = away.Rotated(side * Mathf.DegToRad(40 + 35 * Thing.Variation(id, 36)));
+        float far = 1.2f + .6f * Thing.Variation(id, 32);
         rest = new Vector3(from.X + way.X * far, .055f, from.Z + way.Y * far);
         hanging = limb.Basis;
         // It lies along the ground, turned its own way.

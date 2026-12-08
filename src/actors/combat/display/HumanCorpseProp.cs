@@ -50,6 +50,8 @@ internal sealed class HumanCorpseProp : Prop {
     private readonly float yaw;
     private Vector3 landingOffset;
     private readonly SeveredLimb? severed;
+    /// <summary>The limb a close shot took off, lying apart, or null.</summary>
+    internal SeveredLimb? Severed => severed;
     private Handoff? handoff;
     internal readonly record struct Handoff(Pose Pose, Transform3D Frame);
     private float posed = -1;

@@ -388,6 +388,10 @@ public static class ActorAnimation {
             Head = Mathf.Lerp(8, 22, pressed)
         }, StanceFeet), weight);
 
+    /// <summary>How high the hips stand in the aiming stance, knees bent.</summary>
+    internal const float AimHips = .785f;
+    private static readonly Pose AimStance = new(Lean: 7, Twist: -28, Head: 4, RaiseL: 72, OutL: -34, ElbowL: 38, RaiseR: 48, OutR: 8, ElbowR: 104, Hips: AimHips);
+
     // The operator braces before the lever moves, drives it down with their weight, then straightens as it comes back.
     internal const float WaterPumpBottom = .38f;
     internal static float WaterPumpPress(float time) {
@@ -775,6 +779,9 @@ public static class ActorAnimation {
                 }
             case ActorAction.TorchSwing:
                 return Keys(p, TorchSwingKeys);
+            case ActorAction.Aim:
+                // Knees bent under a shotgun at the shoulder, breathing. The view puts the hands on the gun and the boots where they step.
+                return AimStance with { Lean = AimStance.Lean + wave * .6f, Head = AimStance.Head + wave };
             case ActorAction.Brake:
                 // A runner stopping hard plants the front heel well ahead with the leg nearly straight, sinks onto the bent back
                 // leg and leans back against the run, arms thrown forward for balance, the weight rocking a little as it holds.
