@@ -1161,8 +1161,8 @@ A swing's ground reach and height are given by its `SwingShape`:
 
 | Swing | Shape | Passes over | Comes down to | Damage |
 | --- | --- | --- | --- | --- |
-| Overhead chop | `Swings.Chop` | 0.5 to 1.35 m ahead, 10° left to 8° right of the aim | 0.7 m | 44 to 64 with a steel axe |
-| Sideways sweep | `Swings.Sweep` | 0.5 to 1.3 m out, from 138° left of the aim round the front to 62° right | 1.1 m | 44 to 64 with a steel axe |
+| Overhead chop | `Swings.Chop`, against people | 0.5 to 1.35 m ahead, 10° left to 8° right of the aim | 0.7 m | 44 to 64 with a steel axe |
+| Sideways sweep | `Swings.Sweep`, against people | 0.5 to 1.3 m out, from 138° left of the aim round the front to 62° right | 1.05 m | 44 to 64 with a steel axe |
 | Torch | `Swings.Torch` | within 1 m, 52° left to 33° right | 0.65 m | 16 to 24 |
 | Bug net | `Swings.Net` | 0.98 to 1.42 m out, from 55° left of the aim to 55° right, where the hoop's slant from behind the right shoulder to the ground at the left crosses the height a firebug flies at | any height | none: it catches firebugs |
 | Punch | `Swings.Punch` | within 0.7 m, 10° to 35° right | any height | 8 to 12 |
@@ -1176,8 +1176,14 @@ The tool's working end traces a short sweep across the wolf's body between ticks
 A wolf reacts at first touch and can be hit only once per swing. The rake and bucket come down from
 overhead. The bucket's body trails the held bail, swings past it, then settles. A confirmed bucket hit plays
 `bucket_hit`, once per wolf struck. Chisels and hammers start and finish on the same upright grip used while carried.
-A wolf's body is `Swings.Touches`' line of round sections from the root of its tail to its nose, the way it faces (`WolfBodies.Body`), as tall as `WolfBodies.Top`: `WolfBodies.StandingTop` on the ground, up to `WolfBodies.LeapRise` more through a leap for the throat, and `WolfBodies.RearedTop` reared up with an arm in its jaws, as its model stands.
-So the sweep passes over a wolf on the ground and catches one in the air or reared up.
+Against a wolf, a blow counts where it is drawn to land.
+A wolf's hit body is the wolf as modelled: slices a tenth of a metre long from the tip of its tail to its nose, each as wide and as tall as the model is there (`WolfBodies.Drawn`, `WolfBodies.GapTo`), lifted with its back through a leap or a rearing (`WolfBodies.Top`).
+A weapon's working end is traced against it (`WeaponSwing.GapDuring`), and so is the axe, head and handle, where the swing's pose carries it through its stroke (`Swings.BladeGap`, `Swings.BladeStroke`, `Swings.BladeRadius`, `Swings.HandleRadius`).
+An overhead chop or a weapon's working end lands when it comes within `Swings.NearMiss` of the wolf, since from above a blow that near cannot be told from one that touches.
+The sideways sweep gets no such allowance: its blade passes at the height a wolf carries its head, so it clips a head or the top of the shoulders in its way and passes over the back of a wolf on the ground, and it catches one in the air or reared up.
+The torch and the fist still go by their `SwingShape` and the wolf's line from tail to nose (`Swings.Touches`, `WolfBodies.Body`).
+`WolfHitChecks` holds the slices to the model's mesh, and the verdict on a chop and a sweep to the mesh and the axe as the player's model carries it, for wolves all round the swing.
+A right click on the drawn wolf aims the swing at the wolf (`WorldView.PickWolf`): the ground seen through its body lies well behind it.
 Each wolf touched takes its own roll of the damage, the swing's own give or take its spread (`Swings.AxeDamage` times the axe's speed, `AxeSpread`), and is knocked back and left reeling (`World.Strike`).
 
 A damaging swing can hit a worker or another player in its path.

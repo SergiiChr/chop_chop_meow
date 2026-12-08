@@ -220,7 +220,7 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
                 gap = Math.Min(gap, WolfBodies.GapTo(wolf, player + side * point.X + aim * point.Z, point.Y));
             }
         }
-        return gap - radius;
+        return gap - radius - ChopChopMeow.Swings.NearMiss;
     }
 
     /// <summary>Whether the working end reaches a body running upright from its feet to its head.</summary>

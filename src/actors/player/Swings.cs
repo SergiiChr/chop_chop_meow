@@ -61,6 +61,11 @@ public sealed class Swings(World world) {
     /// </summary>
     public const float BladeRadius = .14f, HandleRadius = .04f;
     private const int HandlePoints = 4;
+    /// <summary>
+    /// How near a wolf an overhead chop or a weapon's working end has to come to land, in metres: seen from above, a blow
+    /// that close cannot be told from one that touches. A sweep gets none, so it still passes over a back it clears.
+    /// </summary>
+    public const float NearMiss = .12f;
 
     /// <summary>The part of an axe swing, in seconds, through which its blade can land: the downstroke of a chop, or the forward stroke of a sweep.</summary>
     public static (float From, float Until) BladeStroke(ActorAction action) {
@@ -92,7 +97,7 @@ public sealed class Swings(World world) {
                 gap = Math.Min(gap, WolfBodies.GapTo(wolf, player + side * point.X + aim * point.Z, point.Y) - HandleRadius);
             }
         }
-        return gap;
+        return IsAxeSweep(action) ? gap : gap - NearMiss;
     }
 
     private static bool IsAxe(ActorAction action) =>

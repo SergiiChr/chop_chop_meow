@@ -85,9 +85,9 @@ public sealed partial class WolfReview : Node {
                     Patrol(circleCentre + new Vector2(-CircleRadius, 0), 90);
                 }),
             },
-            // A wolf stands in one place after another round a player who swings a steel axe at it, a chop and then a sweep
-            // at each: every swing's verdict is said and logged, to look at beside the picture.
-            "hits" => new (float, Action)[] { (0, () => { World.Player = open; World.S.Backpack.Add("steel_axe", 1); Patrol(open + Vector2.Right * 2, 0); }) },
+            // A wolf stands in one place after another round a player who swings at it, a chop and a sweep of a steel axe and a
+            // stroke of a steel pickaxe at each: every swing's verdict is said and logged, to look at beside the picture.
+            "hits" => new (float, Action)[] { (0, () => { World.Player = open; World.S.Backpack.Add("steel_axe", 1); World.S.Backpack.Add("steel_pick", 1); Patrol(open + Vector2.Right * 2, 0); }) },
             // A player with a steel axe meets two wolves and is left to whoever holds the keys.
             "meet" => new (float, Action)[] {
                 (0, () => { World.Player = open; World.S.Backpack.Add("steel_axe", 1); Hunters(new Vector2(7, .5f), new Vector2(9, -2.5f)); }),
@@ -166,7 +166,7 @@ public sealed partial class WolfReview : Node {
     }
 
     /// <summary>Seconds each swing of <c>hits</c> gets, and how far into them it starts.</summary>
-    private const float HitSeconds = 1, HitSwingAt = .1f;
+    private const float HitSeconds = 1.3f, HitSwingAt = .1f;
     /// <summary>Where the wolf of <c>hits</c> stands for each pair of swings: metres from the player, degrees off the aim, and degrees it is turned from facing the player.</summary>
     private static readonly (float Distance, float Bearing, float Turn)[] HitCases = [
         (.9f, 0, 0), (.9f, 0, 90), (.9f, 30, 0), (.9f, -30, 90), (1.3f, 0, 0), (1.3f, 0, 90), (1.3f, 0, 180), (1.3f, 30, 0), (1.3f, -30, 90),
@@ -177,12 +177,12 @@ public sealed partial class WolfReview : Node {
     private float dusk;
 
     /// <summary>
-    /// Stands the wolf of <c>hits</c> where each case has it and swings at it, a chop then a sweep, each aimed a way of
-    /// its own on the screen so every case is seen from another side.
+    /// Stands the wolf of <c>hits</c> where each case has it and swings at it, each place aimed a way of its own on the
+    /// screen so every case is seen from another side.
     /// </summary>
     private void Hits() {
         World.S.Time = dusk;
-        int swing = (int)(time / HitSeconds), which = swing / 2 % HitCases.Length;
+        int swing = (int)(time / HitSeconds), which = swing / 3 % HitCases.Length;
         var (distance, bearing, turn) = HitCases[which];
         var aim = Vector2.Right.Rotated(which * Mathf.Pi * 3 / 4);
         var at = World.Player + aim.Rotated(Mathf.DegToRad(bearing)) * distance;
@@ -194,20 +194,24 @@ public sealed partial class WolfReview : Node {
         }
         if (swing != hitSwing && time - swing * HitSeconds >= HitSwingAt && World.S.Wolves.Count > 0) {
             hitSwing = swing;
-            bool sweep = swing % 2 == 1;
-            World.Me.SweepNext = sweep;
-            var action = sweep ? ActorAction.SteelAxeSweep : ActorAction.SteelAxeSwing;
-            // When the axe comes nearest the wolf, to find the frame that shows it.
-            var (from, until) = Swings.BladeStroke(action);
+            // A chop, a sweep and a pickaxe at each place.
+            int kind = swing % 3;
+            World.Me.SweepNext = kind == 1;
+            var action = kind switch { 0 => ActorAction.SteelAxeSwing, 1 => ActorAction.SteelAxeSweep, _ => WeaponSwing.ForItem("steel_pick")!.Action };
+            var weapon = WeaponSwing.Of(action);
+            // When the tool comes nearest the wolf, to find the frame that shows it.
+            var (from, until) = weapon != null ? (weapon.ActiveFrom, weapon.ActiveUntil) : Swings.BladeStroke(action);
             float nearestAt = from, nearestGap = float.MaxValue;
             for (float t = from; t < until; t += 1 / 120f) {
-                float gap = Swings.BladeGap(action, World.Player, aim, World.S.Wolves[0], t, t + 1 / 120f);
+                float gap = weapon?.GapDuring(World.Player, aim, World.S.Wolves[0], t, t + 1 / 120f)
+                    ?? Swings.BladeGap(action, World.Player, aim, World.S.Wolves[0], t, t + 1 / 120f);
                 if (gap < nearestGap) { nearestGap = gap; nearestAt = t; }
             }
-            string line = FormattableString.Invariant($"swing {swing} {(sweep ? "sweep" : "chop")} wolf {distance} m, {bearing} off aim, turned {turn}: {(nearestGap <= 0 ? "HIT" : "miss")} gap {Math.Max(0, nearestGap):0.00} nearest at {time + nearestAt:0.000} s");
+            string name = kind switch { 0 => "chop", 1 => "sweep", _ => "pick" };
+            string line = FormattableString.Invariant($"swing {swing} {name} wolf {distance} m, {bearing} off aim, turned {turn}: {(nearestGap <= 0 ? "HIT" : "miss")} gap {Math.Max(0, nearestGap):0.00} nearest at frame {Engine.GetProcessFrames() + (ulong)MathF.Round(nearestAt * 60 / (float)Engine.TimeScale)}");
             GD.Print("HITCASE " + line);
             World.Say(line);
-            World.Attack(aim);
+            World.Attack(aim, kind == 2 ? "steel_pick" : null);
         }
     }
 

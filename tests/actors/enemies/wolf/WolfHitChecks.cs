@@ -49,8 +49,10 @@ public static class WolfHitChecks {
         for (float time = from; time <= until + .0001f; time += 1 / 160f) {
             rig.Show(ActorAnimation.PoseAt(action, time, false), ActorAnimation.Tool(action), false);
             Vector3 head = rig.AxeHead, fist = rig.Fist(false);
-            stroke.Add((head, Swings.BladeRadius));
-            for (int i = 0; i < 4; i++) stroke.Add((fist.Lerp(head, i / 4f), Swings.HandleRadius));
+            // A chop lands as near as it cannot be told from touching.
+            float near = action == ActorAction.SteelAxeSwing ? Swings.NearMiss : 0;
+            stroke.Add((head, Swings.BladeRadius + near));
+            for (int i = 0; i < 4; i++) stroke.Add((fist.Lerp(head, i / 4f), Swings.HandleRadius + near));
         }
         return stroke;
     }
