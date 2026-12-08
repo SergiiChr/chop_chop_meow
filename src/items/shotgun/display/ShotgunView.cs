@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 
 /// <summary>
 /// Draws shotguns in players' hands and what a shot throws out: the flash and smoke at the muzzles, each pellet's
-/// streak, and the dust, splinters or sparks where it stops.
+/// streak, and the dust or splinters where it stops.
 /// A player holding one faces the pointer with it at the shoulder and steps any way under it (<see cref="AimGait"/>),
 /// lowers it across the body in a sprint, and breaks it open over the hip to reload.
 /// </summary>
@@ -46,12 +46,12 @@ internal sealed class ShotgunView {
     private const float TracerSeconds = .09f, FlashSeconds = .07f;
     private const int MostTracers = 4 * Shotguns.Pellets;
 
-    private static readonly StandardMaterial3D Fire = Glowing("ffd58a", 6), Streak = Glowing("ffe9bd", 3),
+    private static readonly StandardMaterial3D Fire = Glowing("ffd58a", 6), Flare = Fading("ffd58a", 6, .55f), Streak = Glowing("ffe9bd", 3),
         Smoke = Flat(new Color(.78f, .78f, .76f, .5f)), Dust = Flat(new Color(.62f, .55f, .44f, .75f)),
-        Splinter = Mat("b98552", .9f), Spark = Flat(new Color("ffd27a"));
+        Splinter = Mat("b98552", .9f);
     private static readonly CylinderMesh StreakMesh = new() { TopRadius = .006f, BottomRadius = .012f, Height = 1, RadialSegments = 4, Rings = 1, CapTop = false, CapBottom = false };
     // The flash opens out from the muzzles.
-    private static readonly CylinderMesh FlashMesh = new() { TopRadius = .12f, BottomRadius = .025f, Height = .34f, RadialSegments = 6, Rings = 1 };
+    private static readonly CylinderMesh FlashMesh = new() { TopRadius = .085f, BottomRadius = .02f, Height = .28f, RadialSegments = 8, Rings = 1, CapTop = false, CapBottom = false };
 
     private static StandardMaterial3D Glowing(string hex, float energy) => new() {
         AlbedoColor = new Color(hex),
@@ -60,6 +60,15 @@ internal sealed class ShotgunView {
         EmissionEnergyMultiplier = energy,
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
     };
+
+    /// <summary>A glowing material that is partly seen through from both sides, for the flash's open cone.</summary>
+    private static StandardMaterial3D Fading(string hex, float energy, float alpha) {
+        var material = Glowing(hex, energy);
+        material.AlbedoColor = new Color(material.AlbedoColor, alpha);
+        material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+        material.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        return material;
+    }
 
     private sealed class Tracer {
         public required MeshInstance3D Node;
@@ -84,14 +93,14 @@ internal sealed class ShotgunView {
             node.Visible = false; node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             tracers[i] = new Tracer { Node = node };
         }
-        flash = Add(root, FlashMesh, Fire, Vector3.Zero);
+        flash = Add(root, FlashMesh, Flare, Vector3.Zero);
         flash.Visible = false; flash.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         root.AddChild(light);
     }
 
     /// <summary>Builds a shot's materials in the first frames, behind the ground, so the first shot stalls nothing.</summary>
     public static void Warm(Node3D stage) {
-        foreach (var material in (ReadOnlySpan<StandardMaterial3D>)[Fire, Streak, Smoke, Dust, Splinter, Spark])
+        foreach (var material in (ReadOnlySpan<StandardMaterial3D>)[Fire, Flare, Streak, Smoke, Dust, Splinter])
             Sphere(stage, .05f, Vector3.Zero, material, null, 4);
         stage.AddChild(new ShotgunShape().Root);
         stage.AddChild(ShotgunShape.Shell(true));
@@ -185,11 +194,11 @@ internal sealed class ShotgunView {
         : since < .03f ? since / .03f : MathF.Pow(1 - (since - .03f) / (KickSeconds - .03f), 2.2f);
 
     /// <summary>
-    /// The gun at the shoulder, from the rig's root, facing forward: its butt in the right shoulder's pocket and its
-    /// barrels level, driven back and tipped up by a kick.
+    /// The gun at the shoulder, from the rig's root, facing forward: the heel of its butt level with the top of the right
+    /// shoulder, so the barrels run a hand's width under the eye, level, driven back and tipped up by a kick.
     /// </summary>
     private static Transform3D Shouldered(Pose pose, float kick) {
-        var butt = new Vector3(-.135f, pose.HipHeight + .485f, pose.Lean * .004f);
+        var butt = new Vector3(-.125f, pose.HipHeight + .545f, pose.Lean * .004f);
         var tip = new Basis(Vector3.Right, Mathf.DegToRad(-KickRise * kick));
         return new Transform3D(tip, butt - tip * ShotgunShape.Butt - Vector3.Back * (KickBack * kick));
     }

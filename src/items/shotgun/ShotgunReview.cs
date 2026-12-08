@@ -40,6 +40,8 @@ public sealed partial class ShotgunReview : Node {
         gun = carried.Key;
         World.SelectInHand(gun);
         Aim(0);
+        // With --shotgun-first-person the scene is seen from the player's eyes, looking the way it first aims.
+        if (Launch.Has("--shotgun-first-person")) { View.FirstPersonPreview = true; View.Face(Vector2.Right); }
         script = Scene switch {
             // Standing, the aim goes right round and back.
             "aim" => new (float, Action)[] { (.6f, () => sweep = 120), (3.6f, () => sweep = -200), (5.4f, () => sweep = 0) },
