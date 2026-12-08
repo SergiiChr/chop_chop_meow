@@ -9,6 +9,7 @@ internal static class CraftingSteps {
     /// <summary>A smith starts a hard-hat batch of Steel parts, then leaves before finishing it and the hammer comes out.</summary>
     public static Thing PausedMarkedAnvilBatch(World world, Vector2 at) {
         var anvil = world.Add(ThingKind.Anvil, at);
+        world.SetRecipe(anvil, "steel_parts");
         SlotPlainestTools(world, anvil);
         anvil.Inventory.Add("steel_bar", 2);
         var smith = AddWorker(world, at + Vector2.One);

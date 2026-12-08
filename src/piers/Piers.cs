@@ -91,7 +91,7 @@ public sealed class Piers(World world) : IWalkingSurface {
 
     internal string Wants(Thing pier) {
         if (Materials(pier, hauling: true) is not { } materials)
-            return pier.PierStage == PierStage.Open && !pier.BoatMarked ? "No boat marked for workers" : "Waiting for the next load";
+            return pier.PierStage == PierStage.Open && !pier.BoatMarked ? "Nothing set to produce" : "Waiting for the next load";
         int key = (int)pier.PierStage;
         foreach (var item in materials.Keys) key = key * 101 + Need(pier, item);
         if (!wants.TryGetValue(pier.Id, out var cached) || cached.Key != key) {
@@ -239,7 +239,7 @@ public sealed class Piers(World world) : IWalkingSurface {
             return false;
         }
         if (pier.BoatBuilder != -worker.Id) {
-            if (pier.BoatBerth == 0 && !pier.BoatMarked) { worker.Status = "No boat marked for workers"; return false; }
+            if (pier.BoatBerth == 0 && !pier.BoatMarked) { worker.Status = "Nothing set to produce"; return false; }
             if (BoatBlock(pier) is string reason) { worker.Status = reason; return false; }
             worker.Status = "Walking to the Pier shed";
             if (!world.Walk(worker, PierSite.Door(pier), dt, .2f)) return true;

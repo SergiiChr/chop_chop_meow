@@ -98,6 +98,7 @@ internal static class ProgressionSteps {
             Require(world.Transfer(world.Backpack, fire.Inventory, "wood", 3) == 3, "a campfire should take wood to burn through the night");
         }
         var furnace = BuildAt(world, ThingKind.Furnace, Site(25, 25));
+        world.SetRecipe(furnace, "iron_bar");
         world.LoadBatch(furnace, 11);
         Require(furnace.Inventory["iron_ore"] == 22 && furnace.Burner!["coal"] == 11,
                 "loading the furnace should transfer the recipe inputs, and one fuel per batch into its fuel slot");
@@ -107,6 +108,7 @@ internal static class ProgressionSteps {
         Require(world.Backpack["iron_bar"] == 11, $"player should collect bars actually smelted by the furnace from mined ore: {string.Join(", ", world.Backpack.Items.Select(p => $"{p.Key}={p.Value}"))}");
 
         var reinforced = BuildAt(world, ThingKind.Reinforced, Site(31, 25));
+        world.SetRecipe(reinforced, "steel_bar");
         world.Player = reinforced.Pos;
         int bars = world.Backpack["iron_bar"];
         world.LoadBatch(reinforced, 1);

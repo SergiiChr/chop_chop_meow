@@ -98,8 +98,8 @@ internal static class WorldSteps {
         var rack = TakeEverything(world, world.Add(ThingKind.Toolstation, at + new Vector2(-2, 0)));
         rack.Inventory.Add("steel_axe", 2);
         var fire = world.Add(ThingKind.Campfire, at + new Vector2(0, 3)); fire.Inventory.Add("wood", 20);
-        var furnace = world.Add(ThingKind.Furnace, at + new Vector2(3, 3));
-        var forge = world.Add(ThingKind.Reinforced, at + new Vector2(-3, 3)); forge.Heat = 90;
+        var furnace = world.Add(ThingKind.Furnace, at + new Vector2(3, 3)); world.SetRecipe(furnace, "iron_bar");
+        var forge = world.Add(ThingKind.Reinforced, at + new Vector2(-3, 3)); world.SetRecipe(forge, "steel_bar"); forge.Heat = 90;
         foreach (var tree in world.Things.Where(t => t.Kind == ThingKind.Tree).OrderBy(t => t.Pos.DistanceTo(at)).Take(2))
             world.Assign(AddWorker(world, rack.Pos), tree);
         world.Assign(AddWorker(world, forge.Pos + World.BellowsStand), forge);

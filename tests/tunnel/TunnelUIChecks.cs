@@ -156,7 +156,7 @@ public partial class Game {
         Require(site != null, "the player can mark the tunnel after finding the Badlands");
         var worker = AddWorker(Hosted, TunnelProject.Marker + Vector2.Down);
         await Until(() => panel.Visible && HasLabel(panel, "1 / 5 · Dig a utility tunnel.") && HasLabel(panel, "Requires a pickaxe.")
-            && Named("job_tunnel_work")?.IsVisibleInTree() == true, "the utility tunnel panel");
+            && Named("workers")?.IsVisibleInTree() == true, "the utility tunnel panel");
         Require(panel.FindChild("tunnel_worker_1", true, false) is TextureRect { Modulate: var free } && free == Style.Unready
             && ShowsChild(panel, "tunnel_worker_2") && !ShowsChild(panel, "tunnel_worker_3"),
             "utility digging should show two empty worker slots");
@@ -165,6 +165,7 @@ public partial class Game {
             "the digging page should show its total above an empty progress bar");
         site!.Progress = Hosted.Tunnel.StageSeconds * .25f;
         await Until(() => OnPage("progress") is ProgressBar { Value: .25 }, "a quarter of the digging work shown on the bar");
+        await OpenWorkers();
         await Click(Named("job_tunnel_work")!);
         string duty = $"duty_{worker.Id}";
         await Until(() => OnPage(duty) is CheckBox tick && tick.IsVisibleInTree(), "the worker on the tunnel job list");
@@ -183,7 +184,7 @@ public partial class Game {
         await Until(() => Named("job_tunnel_work") is Button clear && HasLabel(clear, "Clear")
             && HasLabel(panel, "Requires a shovel.") && HasLabel(panel, "Stone needs to be removed.")
             && ShowsChild(panel, "tunnel_worker_5"), "the Clear crew showing five slots and the shovel requirement");
-        Require(Named("job_tunnel_work")!.GetParent().GetChildCount() == 1,
+        Require(Named("job_tunnel_work")!.GetParent().GetChildren().OfType<Button>().Count() == 1,
             "the clearing stage must offer one assignment for shovelling and hauling");
         site.TunnelStage = TunnelStage.BuildLining;
         await Until(() => HasLabel(panel, "5 / 5 · Build the tunnel lining.") && HasLabel(panel, "Requires a steel hammer.")

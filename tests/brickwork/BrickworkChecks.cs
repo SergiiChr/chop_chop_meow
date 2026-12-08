@@ -78,7 +78,7 @@ internal static class BrickworkChecks {
         var world = EmptyWorld(data);
         var bench = BrickworkBench(world, "steel_chisel");
         world.Player = bench.Pos + new Vector2(3, 0);
-        Staff(world, bench, JobKind.Craft);
+        Staff(world, bench, JobKind.Produce);
         SafeTick(world, 20);
         Require(bench.Inventory["stone_brick"] == 2 && bench.Inventory["gravel"] == 1,
             "A worker should cut the stone with the steel chisel slotted even when the player is out of reach.");

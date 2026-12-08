@@ -105,14 +105,17 @@ public partial class Game {
     }
 
     /// <summary>
-    /// Loads one batch of a recipe by hand: its card clicked once when the station is on another recipe, the fuel carried onto the fuel slot first,
+    /// Loads one batch of a recipe by hand: the station turned to it in the Worker assignment window when it is on another recipe, the fuel carried onto the fuel slot first,
     /// then each input carried from the backpack onto its input slot.
     /// </summary>
     private async Task LoadByHand(Thing station, string id, RecipeDef r) {
         await ShowBackpack();
         if (station.Recipe != id) {
-            await Click(Named($"craft_{id}")!);
-            await Until(() => station.Recipe == id && Named($"input_{r.Inputs.Keys.First()}") != null, $"a click on {id} turning the station to it", 2);
+            await OpenWorkers();
+            await ChooseProducing(RecipeBoard.Title(world, r));
+            await Until(() => station.Recipe == id && Named($"input_{r.Inputs.Keys.First()}") != null, $"picking {id} to produce turning the station to it", 2);
+            await Click(Named("worker_window_close")!);
+            await Until(() => !panel.Workers.Visible, "the Worker assignment window closing", 2);
         }
         if (r.Burns) {
             GiveFuel(r);

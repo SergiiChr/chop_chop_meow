@@ -13,10 +13,13 @@ using static EconomySteps;
 /// <summary>Checks of crafting: recipes at stations and by hand, the mark, the queue and batches, the tools a recipe needs, the workers who craft or pump a station, and the stations the recipe map shows.</summary>
 public static class CraftingChecks {
     public static void Run(GameData data) {
-        Test(CheckMarkFollowsTheRecipeAskedFor, data);
+        Test(CheckStationGoesBackToWhatItProducesAfterTheBatchesAsked, data);
         Test(CheckStationWaitsWhileAnotherRecipesGoodsSitInItsSlots, data);
         Test(CheckStationTurnsToAnotherRecipeOnlyWhenFree, data);
-        Test(CheckMarkMovesOnlyOnAnIdleEmptyStation, data);
+        Test(CheckANewStationProducesNothing, data);
+        Test(CheckProducingAnotherRecipeWaitsForTheBatchesAskedFirst, data);
+        Test(CheckProducingAnotherRecipeWaitsForLeftoversToGo, data);
+        Test(CheckProducingNothingLeavesTheStationOnItsRecipe, data);
         Test(CheckTurningToAnotherRecipeTakesTheFuelOut, data);
         Test(CheckTurningKeepsTheInputsTheNewRecipeUses, data);
         Test(CheckTurningSendsTheProductAndUnusedInputsToTheBackpack, data);
@@ -40,7 +43,7 @@ public static class CraftingChecks {
         Test(CheckAnvilHammersABarIntoTwoSheets, data);
         Test(CheckGuestStandingAtAnAnvilHammersIt, data);
         Test(CheckFinishedBatchWaitsForOutputRoom, data);
-        Test(CheckStationBatchesAndMarkSurviveALoad, data);
+        Test(CheckStationBatchesAndWhatItProducesSurviveALoad, data);
         Test(CheckStationLoadsMidBatchAndFinishesIt, data);
         Test(CheckEveryBuildingAndHandRecipeShowsOnTheRecipeMapFromTheStart, data);
         Test(CheckABuiltStationShowsWhatItMakesOnTheRecipeMap, data);
@@ -64,35 +67,33 @@ public static class CraftingChecks {
     }
 
     /// <summary>
-    /// Asking a marked station for another recipe turns its mark to that recipe too, so it goes on making it once the batches asked for are done.
-    /// A batch leaves the count as it starts, and with no mark the station stops.
+    /// Asking a furnace that produces iron for steak leaves what it produces as it is: it sears the steak asked for, then goes back to iron.
+    /// A batch leaves the count as it starts, and producing Nothing the furnace stops.
     /// </summary>
-    private static void CheckMarkFollowsTheRecipeAskedFor(GameData data) {
+    private static void CheckStationGoesBackToWhatItProducesAfterTheBatchesAsked(GameData data) {
         var world = EmptyWorld(data);
         var furnace = world.Add(ThingKind.Furnace, new Vector2(20, 20));
-        Require(furnace.Keep == "iron_bar" && furnace.Recipe == "iron_bar", "a stone furnace should start out keeping to iron");
+        world.SetRecipe(furnace, "iron_bar");
         world.Player = furnace.Pos + Vector2.One;
-        Give(world, "raw_meat", 4); Give(world, "coal", 4);
+        Give(world, "raw_meat", 2); Give(world, "coal", 1);
         world.QueueBatch(furnace, "burnt_steak");
-        Require(furnace.Keep == "burnt_steak" && world.Waiting(furnace, "burnt_steak") == 1 && furnace.Inventory["raw_meat"] == 2 && furnace.Burner!["coal"] == 1,
-            "asking a marked station for another recipe should move its mark there and load a batch with one fuel");
+        Require(furnace.Keep == "iron_bar" && world.Waiting(furnace, "burnt_steak") == 1 && furnace.Inventory["raw_meat"] == 2 && furnace.Burner!["coal"] == 1,
+            "asking for steak should load a batch with one fuel and leave the furnace producing iron");
         world.Tick(.1f);
         Require(furnace.Processing && world.Waiting(furnace, "burnt_steak") == 0, "a batch should leave the count as it starts");
         world.Unqueue(furnace, "burnt_steak", 1);
         Require(furnace.Processing && furnace.Recipe == "burnt_steak", "taking batches off should leave the one in progress");
-        world.LoadInput(furnace, "raw_meat", 2); world.LoadFuel(furnace, "coal", 1);
-        SafeTick(world, data.Recipes["burnt_steak"].Seconds * 2 + 1);
-        Require(furnace.Inventory["burnt_steak"] == 4, "with the batch asked for done, the furnace should go on searing under its mark");
-        world.SetRecipe(furnace, "");
-        Give(world, "raw_meat", 2); world.LoadInput(furnace, "raw_meat", 2); world.LoadFuel(furnace, "coal", 1);
         SafeTick(world, data.Recipes["burnt_steak"].Seconds + 1);
-        Require(furnace.Recipe == "" && furnace.Inventory["burnt_steak"] == 4 && furnace.Inventory["raw_meat"] == 2, "with nothing asked for or marked the furnace should stop");
+        Require(furnace.Recipe == "iron_bar" && furnace.Inventory["burnt_steak"] > 0, "with the batch asked for done, the furnace should go back to iron");
+        world.SetRecipe(furnace, "");
+        Require(furnace.Recipe == "" && world.Selected(furnace) == "iron_bar", "producing Nothing the furnace should stop");
     }
 
     /// <summary>A station starts no batch while its slots hold something another recipe left, as a hauler's late delivery can; taking it out lets the station go on.</summary>
     private static void CheckStationWaitsWhileAnotherRecipesGoodsSitInItsSlots(GameData data) {
         var world = EmptyWorld(data);
         var furnace = world.Add(ThingKind.Furnace, new Vector2(20, 20));
+        world.SetRecipe(furnace, "iron_bar");
         world.Player = furnace.Pos + Vector2.One;
         Give(world, "iron_ore", 2); Give(world, "coal", 1);
         world.LoadInput(furnace, "iron_ore", 2); world.LoadFuel(furnace, "coal", 1);
@@ -125,8 +126,8 @@ public static class CraftingChecks {
         SafeTick(world, data.Recipes["tin_bar"].Seconds + 1);
         Require(!furnace.Processing && furnace.Inventory["tin_bar"] == 1 && world.Waiting(furnace, "tin_bar") == 2, "the furnace should stand with its bar and two batches waiting for ore");
         world.QueueBatch(furnace, "charcoal");
-        Require(furnace.Recipe == "charcoal" && world.Waiting(furnace, "charcoal") == 1 && world.Waiting(furnace, "tin_bar") == 0 && furnace.Keep == "charcoal",
-            "asking for another recipe between batches should turn the station and its mark to it and drop the batches that waited");
+        Require(furnace.Recipe == "charcoal" && world.Waiting(furnace, "charcoal") == 1 && world.Waiting(furnace, "tin_bar") == 0 && furnace.Keep == "",
+            "asking for another recipe between batches should turn the station to it and drop the batches that waited, and leave what workers produce as it was");
         Require(world.Backpack["tin_bar"] == 1 && furnace.Inventory["tin_bar"] == 0 && furnace.Inventory["wood"] == 2 && furnace.Burner!["coal"] == 1,
             "turning to another recipe should take the boxes' contents into the backpack and load the new batch with a fuel");
         // Stone in every free slot leaves no room for the furnace's wood and coal.
@@ -142,33 +143,64 @@ public static class CraftingChecks {
             "wood and coal that top up stacks in a full backpack should let the station turn");
     }
 
+    /// <summary>A station just built produces Nothing for its workers, and its page shows the first recipe of its board.</summary>
+    private static void CheckANewStationProducesNothing(GameData data) {
+        var world = EmptyWorld(data);
+        var bench = world.Add(ThingKind.Bench, new Vector2(24, 20));
+        Require(bench.Keep == "" && bench.Recipe == "" && world.Selected(bench) == "torch", "a new bench should produce Nothing and be on the first recipe of its board, the torch");
+    }
+
     /// <summary>
-    /// A mark moves to another recipe only on a station with empty slots and no batch in the works.
-    /// Taking it off and marking the recipe the station is on always work, and a station with no mark stays on its recipe.
+    /// Setting what a furnace produces while the player's iron batches wait keeps them: the furnace smelts them first, then turns to the recipe it produces.
+    /// Asking for batches leaves what it produces as it is.
     /// </summary>
-    private static void CheckMarkMovesOnlyOnAnIdleEmptyStation(GameData data) {
+    private static void CheckProducingAnotherRecipeWaitsForTheBatchesAskedFirst(GameData data) {
         var world = EmptyWorld(data);
         var furnace = world.Add(ThingKind.Furnace, new Vector2(20, 20));
         world.Player = furnace.Pos + Vector2.One;
-        Give(world, "iron_ore", 2); world.LoadInput(furnace, "iron_ore", 2);
+        Give(world, "iron_ore", 4); Give(world, "coal", 2);
+        world.QueueBatch(furnace, "iron_bar");
         world.SetRecipe(furnace, "tin_bar");
-        Require(world.MarkBlock(furnace, "tin_bar") != null && furnace.Keep == "iron_bar", "a mark should not move to another recipe while the slots hold something");
-        world.SetRecipe(furnace, "");
-        Require(furnace.Keep == "" && furnace.Recipe == "" && world.Selected(furnace) == "iron_bar", "taking the mark off should leave the station on its recipe, with nothing to make");
+        Require(furnace.Keep == "tin_bar" && furnace.Recipe == "iron_bar" && world.Waiting(furnace, "iron_bar") >= 1,
+            "setting tin while iron batches wait should keep the batches and the furnace on iron");
+        world.QueueBatch(furnace, "iron_bar");
+        Require(furnace.Keep == "tin_bar", "asking for more iron should leave the furnace producing tin");
+        CompleteBatches(world, furnace, "iron_bar", 2);
+        Require(furnace.Recipe == "tin_bar" && world.Waiting(furnace, "iron_bar") == 0, "once its iron batches are done the furnace should turn to tin");
+    }
+
+    /// <summary>
+    /// Setting what a furnace produces while it works a batch and holds ore for another is taken at once:
+    /// it finishes its batch, starts no tin while the iron is in its slots, and smelts tin once they are emptied.
+    /// </summary>
+    private static void CheckProducingAnotherRecipeWaitsForLeftoversToGo(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = world.Add(ThingKind.Furnace, new Vector2(20, 20));
+        world.Player = furnace.Pos + Vector2.One;
         world.SetRecipe(furnace, "iron_bar");
-        Require(furnace.Keep == "iron_bar", "marking the recipe the station is on should work with its slots full");
-        // Three batches wait for ore: the backpack has none to load.
-        world.QueueBatch(furnace, "iron_bar", 3);
-        world.Transfer(furnace.Inventory, world.Backpack, "iron_ore", 2);
-        world.SetRecipe(furnace, "tin_bar");
-        Require(furnace.Keep == "tin_bar" && furnace.Recipe == "tin_bar" && world.Waiting(furnace, "iron_bar") == 0,
-            "with empty slots and no batch the mark should move, turn the station and drop the batches that waited");
-        Give(world, "tin_ore", 2); Give(world, "coal", 1); world.LoadInput(furnace, "tin_ore", 2); world.LoadFuel(furnace, "coal", 1);
+        Give(world, "iron_ore", 4); Give(world, "coal", 3); world.LoadInput(furnace, "iron_ore", 4); world.LoadFuel(furnace, "coal", 2);
         world.Tick(.1f);
-        world.SetRecipe(furnace, "iron_bar");
-        Require(furnace.Processing && world.MarkBlock(furnace, "iron_bar") != null && furnace.Keep == "tin_bar", "a mark should not move while a batch is worked");
-        var bench = world.Add(ThingKind.Bench, new Vector2(24, 20));
-        Require(bench.Keep == "" && bench.Recipe == "" && world.Selected(bench) == "torch", "a bench nobody marked should be on the first recipe of its board, the torch");
+        Require(furnace.Processing && furnace.Making == "iron_bar", "the furnace should be smelting iron");
+        world.SetRecipe(furnace, "tin_bar");
+        Require(furnace.Keep == "tin_bar" && furnace.Making == "iron_bar", "setting tin mid-batch should be taken while the iron batch goes on");
+        Give(world, "tin_ore", 2); world.LoadInput(furnace, "tin_ore", 2);
+        SafeTick(world, data.Recipes["iron_bar"].Seconds * 3);
+        Require(furnace.Inventory["iron_bar"] == 1 && furnace.Inventory["tin_bar"] == 0 && furnace.Inventory["iron_ore"] == 2,
+            "the furnace should finish its iron and start no tin while iron and its ore are in its slots");
+        world.Collect(furnace);
+        world.Transfer(furnace.Inventory, world.Backpack, "iron_ore", 2);
+        SafeTick(world, data.Recipes["tin_bar"].Seconds + 1);
+        Require(furnace.Inventory["tin_bar"] == 1, "with the iron taken out the furnace should smelt tin");
+    }
+
+    /// <summary>A station set to produce Nothing with no batches waiting stays on the recipe it was producing, and produces nothing more.</summary>
+    private static void CheckProducingNothingLeavesTheStationOnItsRecipe(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = world.Add(ThingKind.Furnace, new Vector2(20, 20));
+        world.Player = furnace.Pos + Vector2.One;
+        world.SetRecipe(furnace, "tin_bar");
+        world.SetRecipe(furnace, "");
+        Require(furnace.Keep == "" && furnace.Recipe == "" && world.Selected(furnace) == "tin_bar", "producing Nothing should leave the furnace on tin, with nothing to make");
     }
 
     /// <summary>A turn to another recipe takes the fuel out of the fuel slot too, into the backpack; what a batch burned is gone.</summary>
@@ -305,21 +337,20 @@ public static class CraftingChecks {
             "the crushed berries should go to the backpack and the meat load in");
     }
 
-    /// <summary>A station with no mark that has run out of batches stays on the recipe asked for last: more of it counts up and leaves its slots alone, even with a full backpack.</summary>
+    /// <summary>A station producing Nothing that has run out of batches stays on the recipe asked for last: more of it counts up and leaves its slots alone, even with a full backpack.</summary>
     private static void CheckIdleStationStaysOnTheRecipeAskedLast(GameData data) {
         var world = EmptyWorld(data);
         var furnace = world.Add(ThingKind.Furnace, new Vector2(20, 20));
         world.SetRecipe(furnace, "");
         world.Player = furnace.Pos + Vector2.One;
         Give(world, "tin_ore", 2); Give(world, "coal", 1);
-        // Asking marks the recipe; the mark comes off again, so only the batch asked for is made.
-        world.QueueBatch(furnace, "tin_bar"); world.SetRecipe(furnace, "");
+        world.QueueBatch(furnace, "tin_bar");
         SafeTick(world, data.Recipes["tin_bar"].Seconds + 1);
         Require(furnace.Recipe == "" && furnace.Inventory["tin_bar"] == 1, "the furnace should stand idle with its bar once the batch asked for is done");
         Give(world, "stone", world.Backpack.Slots * world.Backpack.StackOf("stone"));
         world.QueueBatch(furnace, "tin_bar");
-        Require(world.Waiting(furnace, "tin_bar") == 1 && furnace.Keep == "tin_bar" && furnace.Inventory["tin_bar"] == 1 && world.Backpack["tin_bar"] == 0,
-            "asking again for the recipe made last should count up, mark it and leave the bar in its slot, with no room asked of the backpack");
+        Require(world.Waiting(furnace, "tin_bar") == 1 && furnace.Inventory["tin_bar"] == 1 && world.Backpack["tin_bar"] == 0,
+            "asking again for the recipe made last should count up and leave the bar in its slot, with no room asked of the backpack");
         world.QueueBatch(furnace, "charcoal");
         Require(world.SwitchBlock(furnace, "charcoal") != null && world.Waiting(furnace, "tin_bar") == 1, "another recipe should still be refused while the backpack has no room for the bar");
     }
@@ -370,6 +401,7 @@ public static class CraftingChecks {
                 "basic furnace should burn the coal in its fuel slot and take one kind of fuel at a time");
 
         var reinforced = world.Add(ThingKind.Reinforced, new Vector2(15, 10));
+        world.SetRecipe(reinforced, "steel_bar");
         reinforced.Burner!.Add("charcoal", 4); // Even malformed or edited state must not make charcoal a steel fuel.
         Require(world.FuelOf(reinforced) == null && world.FuelBlock(reinforced, "wood") != null && world.FuelBlock(reinforced, "charcoal") != null,
                 "the reinforced furnace should only ever burn coal, even with other fuel in its slot");
@@ -465,6 +497,7 @@ public static class CraftingChecks {
     private static void CheckPlayerStartsOnlyQueuedBatches(GameData data) {
         var world = EmptyWorld(data);
         var anvil = world.Add(ThingKind.Anvil, new Vector2(10, 10));
+        world.SetRecipe(anvil, "steel_parts");
         SlotPlainestTools(world, anvil);
         world.Player = anvil.Pos + new Vector2(1.2f, 0);
         Give(world, "steel_bar", 2);
@@ -624,6 +657,7 @@ public static class CraftingChecks {
     private static void CheckFinishedBatchWaitsForOutputRoom(GameData data) {
         var world = EmptyWorld(data);
         var furnace = world.Add(ThingKind.Furnace, new Vector2(10, 10));
+        world.SetRecipe(furnace, "iron_bar");
         furnace.Inventory.Slots = 2;
         world.Player = furnace.Pos;
         Give(world, "iron_ore", 2);
@@ -660,19 +694,19 @@ public static class CraftingChecks {
                 "an input slot must hold exactly one stack");
     }
 
-    private static void CheckStationBatchesAndMarkSurviveALoad(GameData data) {
+    private static void CheckStationBatchesAndWhatItProducesSurviveALoad(GameData data) {
         var old = EmptyWorld(data);
         var anvil = old.Add(ThingKind.Anvil, new Vector2(10, 10));
-        old.SetRecipe(anvil, "");
         var furnace = old.Add(ThingKind.Furnace, new Vector2(14, 10));
+        old.SetRecipe(furnace, "iron_bar");
         old.Player = furnace.Pos + Vector2.One;
         old.QueueBatch(furnace, "charcoal", 3);
         var loaded = EmptyWorld(data);
         loaded.Deserialize(old.Serialize());
-        Require(loaded.Find(anvil.Id)!.Keep == "" && loaded.Find(anvil.Id)!.Recipe == "", "an anvil the player unmarked should load unmarked");
+        Require(loaded.Find(anvil.Id)!.Keep == "" && loaded.Find(anvil.Id)!.Recipe == "", "an anvil producing Nothing should load producing Nothing");
         var station = loaded.Find(furnace.Id)!;
-        Require(loaded.Waiting(station, "charcoal") == 3 && station.Recipe == "charcoal" && station.Keep == "charcoal",
-            "a station should load with the batches asked of it, on their recipe, and the mark that moved there with them");
+        Require(loaded.Waiting(station, "charcoal") == 3 && station.Recipe == "charcoal" && station.Keep == "iron_bar",
+            "a station should load with the batches asked of it, on their recipe, and what it produces after them");
     }
 
     /// <summary>A station saved part way through a batch loads still making it, with the batches asked of it waiting behind.</summary>
@@ -748,6 +782,7 @@ public static class CraftingChecks {
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(14, 10)));
         chest.Inventory.Add("wood", 2);
         world.UnslotTool(bench, "stone_chisel");
+        world.SetRecipe(bench, "planks");
         world.Assign(worker, bench);
         world.Player = new Vector2(30, 30);
         SafeTick(world, 12);
@@ -918,7 +953,7 @@ public static class CraftingChecks {
         var packer = world.Add(ThingKind.Packer, Terrain.Spawn + new Vector2(6, 6));
         world.SetPacking(packer, "berries");
         packer.Inventory.Add("berries", 12); packer.Inventory.Add("crate", 2);
-        var worker = Staff(world, packer, JobKind.Craft);
+        var worker = Staff(world, packer, JobKind.Produce);
         worker.Pos = packer.Pos + new Vector2(-.49f, .5f);
         Work(world, 10, () => worker.WorkState == WorkerWorkState.Hammering);
         Require(worker.WorkState == WorkerWorkState.Hammering, $"a packer beside the far side of the station should walk round it and pack, not \"{worker.Status}\"");
@@ -1001,7 +1036,7 @@ public static class CraftingChecks {
         world.Add(ThingKind.Pile, bench.Pos + new Vector2(8, 0)).Inventory.Add("wood_parts", 10);
         var worker = AddWorker(world, bench.Pos + new Vector2(0, 1));
         worker.Wage = 18;
-        world.SetDuty(worker, bench, JobKind.Craft, true); world.SetDuty(worker, bench, JobKind.Haul, true);
+        world.SetDuty(worker, bench, JobKind.Produce, true); world.SetDuty(worker, bench, JobKind.Haul, true);
         Work(world, 180, () => bench.Inventory["steel_pick"] >= 3);
         Require(bench.Inventory["steel_pick"] >= 3, $"the bench should keep making pickaxes it has nowhere else to put: {bench.Inventory["steel_pick"]} made");
     }

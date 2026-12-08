@@ -43,7 +43,7 @@ public static class WorkerJobChecks {
         var world = EmptyWorld(data);
         var bench = Bench(world, new Vector2(10, 10), "planks", "steel_chisel");
         var tree = world.Add(ThingKind.Tree, new Vector2(14, 10), 4000);
-        var crafter = Staff(world, bench, JobKind.Craft);
+        var crafter = Staff(world, bench, JobKind.Produce);
         world.SetDuty(crafter, tree, JobKind.Gather, true);
         TakeEverything(world, world.Add(ThingKind.Toolstation, new Vector2(12, 12))).Inventory.Add("steel_axe", 1);
         Work(world, 200, () => bench.Inventory["planks"] >= 8);
@@ -54,6 +54,7 @@ public static class WorkerJobChecks {
     private static void CheckBellowsWorkerStopsWhenThereIsNothingToSmelt(GameData data) {
         var world = EmptyWorld(data);
         var forge = world.Add(ThingKind.Reinforced, new Vector2(20, 20));
+        world.SetRecipe(forge, "steel_bar");
         var berries = world.Add(ThingKind.Berries, new Vector2(20, 25), 400);
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(24, 22)));
         chest.Inventory.Filter("berries", false, true); chest.Inventory.Filter("steel_bar", false, true);
@@ -90,7 +91,7 @@ public static class WorkerJobChecks {
         second.Inventory.Add("wood", 5);
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(13, 13)));
         var worker = Staff(world, first, JobKind.Haul);
-        world.SetDuty(worker, second, JobKind.Craft, true);
+        world.SetDuty(worker, second, JobKind.Produce, true);
         Work(world, 10, () => second.Processing);
         Require(second.Processing, "with nothing to haul, the worker should work the second table");
         chest.Inventory.Add("wood", 40);
@@ -103,7 +104,7 @@ public static class WorkerJobChecks {
         var world = EmptyWorld(data);
         var a = Bench(world, new Vector2(10, 10), "planks");
         var b = Bench(world, new Vector2(10, 16), "planks");
-        var worker = Staff(world, a, JobKind.Craft, JobKind.Haul);
+        var worker = Staff(world, a, JobKind.Produce, JobKind.Haul);
         world.SetDuty(worker, b, JobKind.Haul, true);
         GroupHauls(world, worker, b, a);
         worker.Tool = "steel_axe";

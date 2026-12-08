@@ -38,8 +38,6 @@ public sealed class BuildingDef {
     public string Name { get; set; } = "";
     public Dictionary<string, int> Cost { get; set; } = new();
     public string Description { get; set; } = "";
-    /// <summary>The recipe a station starts on, or empty for one that waits for the player's choice.</summary>
-    public string Recipe { get; set; } = "";
     /// <summary>The station's tool slots, each with the tool it takes; empty for a building with none.</summary>
     public ToolSlotRule[] ToolSlots { get; set; } = [];
 }
@@ -299,10 +297,6 @@ public sealed partial class GameData {
         foreach (var building in Buildings) {
             foreach (var cost in building.Value.Cost)
                 if (!Items.ContainsKey(cost.Key) || cost.Value <= 0) throw new InvalidOperationException($"Invalid cost for {building.Key}: {cost.Key}.");
-            if (building.Value.Recipe != "" && (!Recipes.TryGetValue(building.Value.Recipe, out var starting) || starting.Station != building.Key))
-                throw new InvalidOperationException($"Invalid starting recipe for {building.Key}: {building.Value.Recipe}.");
-            if (building.Value.Recipe == "" && Recipes.Values.Count(r => r.Station == building.Key) == 1)
-                throw new InvalidOperationException($"{building.Key} has one recipe, so it must start on it.");
             // A station with tool slots has one for each tool its recipes need, taking the plainest tool any of them asks for.
             var slots = building.Value.ToolSlots;
             var needs = Recipes.Values.Where(r => r.Station == building.Key && r.Tool != "").ToList();

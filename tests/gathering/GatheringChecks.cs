@@ -636,7 +636,7 @@ public static class GatheringChecks {
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(16, 12)));
         chest.Inventory.Add("wood", 20);
         var worker = Staff(world, leaves, JobKind.Gather);
-        world.SetDuty(worker, bench, JobKind.Haul, true); world.SetDuty(worker, bench, JobKind.Craft, true);
+        world.SetDuty(worker, bench, JobKind.Haul, true); world.SetDuty(worker, bench, JobKind.Produce, true);
         Work(world, 30, () => worker.Bag["leaves"] > 0);
         // The chest now takes only wood in and lets only wood out, to a hauler, so it takes no leaves back either.
         world.SetFilter(chest, "wood", false, true); world.SetFilter(chest, "wood", true, true);

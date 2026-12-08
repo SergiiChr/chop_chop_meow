@@ -44,10 +44,27 @@ public partial class Game {
         return null;
     }
 
-    private Button? Named(string name) => panel.FindChild(name, true, false) as Button;
+    private Button? Named(string name) => OnPage(name) as Button;
 
-    /// <summary>A control of the open page by name, such as a job's row or grip, or null.</summary>
-    private Control? OnPage(string name) => panel.FindChild(name, true, false) as Control;
+    /// <summary>A control of the open page, its Worker assignment window or a recipe's details by name, such as a job's row or grip, or null.</summary>
+    private Control? OnPage(string name) => (panel.FindChild(name, true, false) ?? panel.Workers.FindChild(name, true, false) ?? panel.Details.FindChild(name, true, false)) as Control;
+
+    /// <summary>Picks what the place of the open Worker assignment window produces, by its name in the Currently producing dropdown.</summary>
+    private async Task ChooseProducing(string name) {
+        var picker = (OptionButton)OnPage("producing")!;
+        int index = Enumerable.Range(0, picker.ItemCount).First(i => !picker.IsItemSeparator(i) && picker.GetItemText(i) == name);
+        await Click(picker);
+        // Focused at once rather than walked to with Down, which would also walk the player and take a key press per row.
+        picker.GetPopup().SetFocusedItem(index);
+        await KeyStroke(Key.Enter);
+    }
+
+    /// <summary>Opens the open page's Worker assignment window with its hard hat, unless it is open.</summary>
+    private async Task OpenWorkers() {
+        if (panel.Workers.Visible) return;
+        await Click(Named("workers")!);
+        await Until(() => panel.Workers.Visible, "the Worker assignment window", 2);
+    }
 
     /// <summary>Whether a resource's item and its count, if any, are visible in a stock slot.</summary>
     private bool ShowsResourceStock(string item, string? amount) => OnPage($"resource_{item}") is ItemSlot slot
@@ -149,7 +166,7 @@ public partial class Game {
 
     private IEnumerable<Button> Slots() => panel.FindChildren("slot_*", "Button", true, false).Concat(bag.FindChildren("slot_*", "Button", true, false)).OfType<Button>();
 
-    /// <summary>A bench with a worker on Craft and Haul there, whose page is open; the worker owes wages, so they stand still for the check.</summary>
+    /// <summary>A bench with a worker on Produce and Haul there, whose page is open; the worker owes wages, so they stand still for the check.</summary>
     private async Task<(Thing Bench, Worker Worker)> OpenBenchWorkerPage() {
         await CloseWithEsc();
         var bench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-2, 0));

@@ -110,7 +110,7 @@ internal static class WorkerSteps {
         return group.Id;
     }
 
-    /// <summary>A worker's jobs as text, such as "craft@3 group[haul@3 haul@5]", to compare a whole list at once.</summary>
+    /// <summary>A worker's jobs as text, such as "produce@3 group[haul@3 haul@5]", to compare a whole list at once.</summary>
     public static string JobsText(Worker worker) => string.Join(" ", worker.Jobs.Select(e => e is HaulGroup group ? $"group[{string.Join(" ", group.Hauls.Select(World.JobKey))}]" : World.JobKey(e)));
 
     /// <summary>Runs the world until a worker has something in hand, and names it; null when they pick nothing up in a minute.</summary>

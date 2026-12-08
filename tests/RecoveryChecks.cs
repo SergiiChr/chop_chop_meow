@@ -44,6 +44,8 @@ public static class RecoveryChecks {
             Back = true
         });
         var furnace = world.Add(ThingKind.Furnace, Terrain.Spawn + new Vector2(-4, 0));
+        // The player is waiting to respawn, too busy to pick a recipe.
+        furnace.Keep = "iron_bar";
         furnace.Inventory.Add("iron_ore", 2); furnace.Burner!.Add("wood", 1);
         furnace.Processing = true; furnace.Progress = data.Recipes["iron_bar"].Seconds - .1f;
 

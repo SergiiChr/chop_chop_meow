@@ -93,10 +93,7 @@ public partial class PierPanel(PageTools tools, Thing subject) : ThingPage(tools
         var (card, _) = ItemSlot.Create("craft_boat");
         card.CustomMinimumSize = new Vector2(0, 64);
         card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        card.Controls = new SlotInput(cursor) {
-            Click = () => kit.Run(() => world.Piers.SetBoatMark(thing, !thing.BoatMarked)),
-            Use = () => kit.Run(() => panel.Player.UsePier(thing))
-        };
+        card.Controls = new SlotInput(cursor) { Use = () => kit.Run(() => panel.Player.UsePier(thing)) };
         var face = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         face.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.Minsize, 8);
         face.AddThemeConstantOverride("separation", 8);
@@ -128,11 +125,14 @@ public partial class PierPanel(PageTools tools, Thing subject) : ThingPage(tools
             hat.Visible = marked;
             var plate = marked ? Style.PlateKept : Style.PlateSelected;
             Style.Skin(card, plate, plate);
-            string mark = marked ? "Click to stop automatic boat supply and building." : "Click to let workers supply and build boats automatically.";
-            card.TooltipText = $"{mark}\nDouble-click to build one yourself.";
+            card.TooltipText = "Double-click to build one yourself.";
         });
         AddChild(card);
     }
+
+    /// <summary>Once the Pier is open its workers produce boats or Nothing.</summary>
+    protected override Control? Producing() => thing.PierStage != PierStage.Open ? null
+        : new ProduceLine(live, [new("", "Nothing", null), new("boat", "Boat", "boat")], () => thing.BoatMarked ? "boat" : "", id => kit.Run(() => world.Piers.SetBoatMark(thing, id != "")));
 
     private void Supplies(Dictionary<string, int> materials) {
         var row = Well(new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center });

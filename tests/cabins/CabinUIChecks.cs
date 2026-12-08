@@ -79,11 +79,11 @@ public partial class Game {
         Require(panel.ToolsWindow.Visible && slot != null && HasLabel(panel.ToolsWindow, "Roof barrel") && HasLabel(panel.ToolsWindow, "Empty"),
             "The cabin must show an empty barrel slot in its Tools window.");
         Require(panel.ToolsWindow.GetGlobalRect().End.X <= panel.GetGlobalRect().Position.X, "The Tools window must stand left of the cabin page.");
-        Require(Named("job_haul") == null, "A cabin without a barrel must not offer Haul.");
+        Require(Named("workers") == null, "A cabin without a barrel must not offer Haul.");
 
         await UnrollTools(); await ShowBackpack();
         await Carry(BagCellOf(item), slot!);
-        await Until(() => cursor.Empty && world.Find(cabin.Id)?.Inventory[item] == 1 && Named("job_haul") is { Visible: true },
+        await Until(() => cursor.Empty && world.Find(cabin.Id)?.Inventory[item] == 1 && Named("workers") is { Visible: true },
             "the cabin offering Haul as soon as the barrel goes in", 3);
         Require(HasLabel(panel.ToolsWindow, "Steel barrel") && HasLabel(panel.ToolsWindow, "20/50 L"),
             "The Tools window must name the mounted barrel and show its fill.");
@@ -92,7 +92,7 @@ public partial class Game {
             "A cabin barrel with plenty of water must show a full thirst gauge at dawn.");
 
         await Holding(Key.Shift, () => Click((ItemSlot)panel.ToolsWindow.FindChild("cabin_barrel", true, false)!));
-        await Until(() => world.Backpack[item] == 1 && Named("job_haul") == null && HasLabel(panel.ToolsWindow, "Empty"),
+        await Until(() => world.Backpack[item] == 1 && Named("workers") == null && HasLabel(panel.ToolsWindow, "Empty"),
             "taking back the barrel, hiding Haul and leaving the slot empty", 3);
         Require(!HasLabel(panel, "Water is refilled"), "Removing the roof barrel should also remove the sleep refill note.");
         Drop(Hosted, item);

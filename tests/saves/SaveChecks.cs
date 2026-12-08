@@ -22,7 +22,7 @@ public static class SaveChecks {
         var worker = AddWorker(world, new Vector2(12, 12));
         worker.Tool = "steel_hammer"; worker.Bag.Add("wood", 2);
         // An anvil does not make pickaxes, which are made at the bench.
-        world.Add(ThingKind.Anvil, new Vector2(10, 10));
+        world.SetRecipe(world.Add(ThingKind.Anvil, new Vector2(10, 10)), "steel_parts");
         string json = world.Serialize();
         EmptyWorld(data).Deserialize(json);
         foreach (var edit in new[] { ("\"tin_can\"", "\"unobtainium\""), ("\"steel_hammer\": 1", "\"unobtainium\": 1"), ("\"wood\": 2", "\"unobtainium\": 2"), ("\"Keep\": \"steel_parts\"", "\"Keep\": \"steel_pick\"") }) {

@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 
 /// <summary>
 /// A station's page: the recipe board, the work of its current recipe, the bellows of a reinforced furnace
-/// and the jobs it offers, with its tool slots in a window of their own to the left.
+/// and the hard hat that opens its jobs, with its tool slots in a window of their own to the left.
 /// </summary>
 public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(tools, subject) {
     // The board opens the group of what the station makes when the page opens, and keeps the groups as the player leaves them after that.
@@ -22,8 +22,7 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         if (thing.Kind == ThingKind.Bench) headingIcon.TooltipText = $"Works {world.Data.BenchSpeed:0.#}× as fast as by hand, at the speed of the slotted tool, or of the one you carry while you work it. Someone has to work it.";
         string? openOn = opened ? null : world.Selected(thing);
         opened = true;
-        // A refused mark is answered a moment after its click, when the page may have closed.
-        AddChild(new RecipeBoard(kit, live, memory, panel, Redraw, thing, openOn, () => { if (IsInstanceValid(this) && IsInstanceValid(work)) work.Shake(); }));
+        AddChild(new RecipeBoard(kit, live, memory, panel, Redraw, thing, openOn, () => work.Shake()));
         AddChild(work = stationSlots.Machine());
         // The side slots are the leftovers the station held when the page was drawn.
         RedrawOnChange(stationSlots.SideCode);
