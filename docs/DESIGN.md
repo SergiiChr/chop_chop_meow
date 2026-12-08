@@ -1288,6 +1288,9 @@ will be, any way the keys go, and a standing boot left behind by a turn steps ba
 `ShotgunView.Place` puts each boot there with `ActorRig.PlaceBoot`.
 In a sprint the usual run plays with the gun across the body.
 The pointer is `AimDot`: a custom pointer over the world, or a dot in the middle of the screen in first person.
+Overhead the aim goes to where the pointer's line of sight passes `ShotgunView.AimHeight`, the middle of a wolf's
+body, over the player's ground (`WorldView.AimPoint`): a dot on a wolf's body aims at the wolf from any side, where
+the ground seen behind it would lie up to a step to one side.
 
 A wound shows on the body left behind (`WoundView`): a person's limb is hidden on the rig with its raw end left, and
 the same limb of a spare rig lies apart (`SeveredLimb`); a wolf's leg shrinks into its joint on the skinned mesh

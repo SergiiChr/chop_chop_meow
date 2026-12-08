@@ -1770,6 +1770,7 @@ it ready:
 
 - The pointer becomes a red dot over the world, and you face it with the gun at your shoulder, whichever way you walk.
   You step sideways and backwards at your usual pace.
+  The dot is taken at the height of a wolf's body, so put it on the wolf, not on the ground under it.
 - A right click anywhere in the world shoots toward the pointer, whatever is under it, so nothing is gathered or picked
   up while the shotgun is selected. Select another slot to do that.
 - R reloads. After the second shot the reload starts by itself when the backpack holds shells.

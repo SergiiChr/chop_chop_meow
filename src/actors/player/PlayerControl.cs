@@ -427,8 +427,8 @@ public sealed class PlayerControl {
     public string? ArmedWith => Mode is ClickMode.Normal && Layer == Layer.Surface && cursor.Empty && world.Me.BoatId == 0
         && hotbar.ActiveItem() is string gun && Shotguns.Is(gun) && world.Backpack[gun] > 0 ? gun : null;
 
-    /// <summary>The way from the player to the pointer on the ground, or the way they look in first person.</summary>
-    private Vector2 AimWay(Vector2 pointer) => view.ReviewAim ?? (view.FirstPerson ? view.FirstPersonForward : view.ToWorld(pointer) - world.Player);
+    /// <summary>The way from the player to the spot the pointer is on (<see cref="WorldView.AimPoint"/>), or the way they look in first person.</summary>
+    private Vector2 AimWay(Vector2 pointer) => view.ReviewAim ?? (view.FirstPerson ? view.FirstPersonForward : view.AimPoint(pointer) - world.Player);
 
     /// <summary>R reloads the shotgun the player holds ready.</summary>
     public void Reload() {

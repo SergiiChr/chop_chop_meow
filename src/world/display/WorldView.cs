@@ -643,6 +643,12 @@ public partial class WorldView : Node3D {
     public Vector2 Screen(Vector2 p) => Screen(p, 0);
     public Vector2 Screen(Vector2 p, float height) { SyncCamera(); return camera.UnprojectPosition(To3(p, height)); }
 
+    /// <summary>
+    /// The spot a shotgun's pointer is on: where its line of sight passes the height of a wolf's body over the player's
+    /// ground, so a dot put on a wolf aims at the wolf from any side, not at the ground seen behind it.
+    /// </summary>
+    public Vector2 AimPoint(Vector2 screen) => ToWorld(screen, (World.Me.CaveFloor ?? World.WalkingHeight(World.Player)) + ShotgunView.AimHeight);
+
     public Vector2 ToWorld(Vector2 screen, float? height = null) {
         TryGroundPoint(screen, out var at, height);
         return at;

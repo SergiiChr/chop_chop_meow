@@ -34,6 +34,8 @@ public partial class Game {
         RemoveThings(Hosted, thing => thing.Kind is ThingKind.WolfCorpse or ThingKind.SpentCasing);
         SetHotbarSlot(Hosted, 8, armed.Slot);
         RunUntilMorning(Hosted); SetNeeds(Hosted, health: armed.Health);
+        // Another slot a check selected may have started placing its plan.
+        if (player.Mode is not ClickMode.Normal) await KeyStroke(Key.Escape);
         world.SelectHotbar(armed.Active);
         Warp(Hosted, home);
         await Until(() => player.ArmedWith == null && view.PlayerAnimation != ActorAction.Aim, "the shotgun put away", 3);

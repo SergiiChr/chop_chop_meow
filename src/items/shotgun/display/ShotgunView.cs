@@ -33,6 +33,8 @@ internal sealed class ShotgunView {
         public bool Aiming;
     }
 
+    /// <summary>How high over the shooter's ground the pointer is taken to be: the middle of a standing wolf's body.</summary>
+    public const float AimHeight = .45f;
     /// <summary>Seconds the gun takes to come up to the shoulder or down across the body.</summary>
     private const float RaiseSeconds = .2f;
     /// <summary>How far the gun drives back and its muzzles rise as it fires, and the seconds the kick takes to die away.</summary>
