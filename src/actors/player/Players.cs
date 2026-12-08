@@ -160,6 +160,8 @@ public sealed partial class World {
             case Verb.StowTorch: StowTorch(); break;
             case Verb.Attack: Attack(c.At, c.Item == "" ? null : c.Item); break;
             case Verb.SwingNet: SwingNet(c.At); break;
+            case Verb.Shoot: Shotguns.Shoot(c.At, c.Item); break;
+            case Verb.Reload: Shotguns.Reload(c.Item); break;
             case Verb.LeavePier: Piers.Leave(); break;
             case Verb.Leave: Doorways.Leave(); break;
             case Verb.TurnKey: Doorways.TurnKey(); break;

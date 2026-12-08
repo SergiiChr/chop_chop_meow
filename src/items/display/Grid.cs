@@ -90,7 +90,7 @@ public partial class PagePanel {
                 // An object lies alone in the cell its key names.
                 var unit = stacks[i] is (string key, _) && ChopChopMeow.Item.IsKey(key) ? held.Layout[i].Units![0] : null;
                 var looks = stacks[i] is (string item, int n)
-                    ? (item, n, held[item], bound, item == Firebugs.Item ? world.Firebugs.AverageMinutes(held, i) : -1, Lanterns.IsItem(item) ? Lanterns.BugCount(unit) : -1, unit?.Contents?.Count ?? 0)
+                    ? (item, n, held[item], bound, item == Firebugs.Item ? world.Firebugs.AverageMinutes(held, i) : -1, Lanterns.IsItem(item) ? Lanterns.BugCount(unit) : -1, Shotguns.Is(item) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0)
                     : ((string?)null, 0, 0, false, -1, -1, 0);
                 if (first || looks != drawn[i]) {
                     drawn[i] = looks;
@@ -114,6 +114,7 @@ public partial class PagePanel {
             if (stack is (string barrel, 1) && Barrel.Is(barrel)) count.SetCount($"{Vessels.LitersIn(unit)}/{Barrel.Capacity} L");
             else if (stack is (string bottle, 1) && world.Data.VesselOf(bottle) is VesselDef vessel)
                 count.SetCount($"{Vessels.LitersIn(unit)}/{vessel.Capacity}");
+            else if (stack is (string gun, 1) && Shotguns.Is(gun)) count.SetCount(Shotguns.Badge(unit));
             else if (contents != null) count.SetCount(contents.Count.ToString());
             else count.SetStack(stack?.Count ?? 0, bugs);
             bool takes = wanted != null && stack is (string item, _) && wanted(item);

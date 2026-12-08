@@ -139,6 +139,11 @@ public sealed class PlayerState {
     public bool Braking { get; set; }
     /// <summary>Seconds left of the brighter flare that follows a torch swing.</summary>
     public float TorchFlare { get; set; }
+    /// <summary>The way the player points a selected shotgun, in radians on the ground; carried so other machines show it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float Aim { get; set; }
+    /// <summary>The shells the reload in progress loads, or zero while none is; and the seconds into it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int ReloadShells { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float ReloadTime { get; set; }
     /// <summary>Counts moves the simulation made, such as a respawn; a guest only takes its own position from the host when it changes.</summary>
     public int Warp { get; set; }
     /// <summary>Which shirt colour tells this player apart: the first one no other player wears when they join.</summary>
@@ -146,6 +151,10 @@ public sealed class PlayerState {
     [JsonIgnore] public Vector2 Pos { get => new(PlayerX, PlayerY); set { PlayerX = value.X; PlayerY = value.Y; } }
     // Only the host's simulation uses these.
     internal float GatherClock, AttackClock, DigWork;
+    /// <summary>Seconds until the shotgun can fire again, and until a reload starts by itself after its last shell.</summary>
+    internal float ShotClock, ReloadIn;
+    /// <summary>The shotgun being reloaded, or about to be, by its key.</summary>
+    internal string ReloadGun = "";
     /// <summary>World time when this sleeper has finished lying down and time can speed up.</summary>
     internal float SleepReadyAt;
     /// <summary>A wolf is within hearing range and this sleeper is not in a locked cabin.</summary>

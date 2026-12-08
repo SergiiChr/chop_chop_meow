@@ -40,6 +40,19 @@ internal static class SetupSteps {
     }
 
     /// <summary>
+    /// Puts a new shotgun in a player's backpack with this many shells already in its barrels, without making it at a
+    /// weapon station and reloading it; returns the key it is found by.
+    /// </summary>
+    public static string GiveShotgun(World world, int loaded = 0) => GiveShotgun(world, world.S.Actor, loaded);
+
+    public static string GiveShotgun(World world, PlayerState player, int loaded = 0) {
+        var gun = world.Shotguns.NewEmpty();
+        Require(gun.Contents!.Add(Shotguns.Shell, loaded) == loaded, "a shotgun's barrels should take the shells");
+        Require(player.Backpack.Add(gun), "a backpack with room should take a new shotgun");
+        return gun.Key;
+    }
+
+    /// <summary>
     /// Puts containers holding liters of a liquid in a player's backpack, such as full water bottles, without filling them at
     /// the lake or a station; returns the key of the last one, or the plain container for 0 liters.
     /// </summary>

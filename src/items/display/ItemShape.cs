@@ -52,6 +52,9 @@ internal static class ItemShape {
         ["tin_can"] = new(f => OpenCan(f, true), Tin, .42f, Piece: f => SixPack(f, one => OpenCan(one, false))),
         ["canned_jam"] = new(f => Can(f, BerryJam.Color, "8f2436"), Tin, .42f, Piece: f => SixPack(f, one => Can(one, BerryJam.Color, null, false))),
         ["canned_meat_stew"] = new(f => Can(f, "c07a48", "7a4a26"), Tin, .42f, Piece: f => SixPack(f, one => Can(one, "c07a48", null, false))),
+        // Casings and shells show as three, two standing and one lying, and heap one by one.
+        [Shotguns.Casing] = new(f => Shells(f, false), Steel, .2f, Lay.Loose, .6f),
+        [Shotguns.Shell] = new(f => Shells(f, true), Steel, .2f, Lay.Loose, .6f),
         [GlassBlowing.Item] = new(null, GlassJarShape.Finish),
         [Lanterns.Item] = new(null, Plain),
         ["grass"] = new(f => Sheaf(f, 20, .5f, .24f, false, "8fae55", "7c9c46", "a3bf63"), Plain, .32f, Rise: .7f),
@@ -98,6 +101,7 @@ internal static class ItemShape {
         ["stone_chisel"] = Held("stone_chisel"),
         ["steel_chisel"] = Held("steel_chisel"),
         ["torch"] = new(f => Lighter(f, ActorRig.Torch().Torch, Basis.Identity), Plain, Lay: Lay.Rows),
+        [Shotguns.Item] = new(f => Lighter(f, new ShotgunShape().Root, new Basis(Vector3.Back, MathF.PI / 2)), Plain, Lay: Lay.Rows),
         ["rake"] = new(f => Copy(f, RackShape.Rake, new Transform3D(new Basis(Vector3.Right, MathF.PI / 2), Vector3.Zero), Colors.White), Plain, Lay: Lay.Rows),
         [Barrel.Item] = new(f => Copy(f, VesselShape.BarrelHeap, Transform3D.Identity, Colors.White), VesselShape.Finish),
         [Bucket.Item] = new(BucketPiece, VesselShape.Finish),
@@ -449,6 +453,24 @@ internal static class ItemShape {
             Tri(faces, middle, Edge(i), Edge(i + 1), inside, new Color(TinBright));
             Tri(faces, middle, Edge(i), Edge(i + 1), -inside, new Color(TinShade));
         }
+    }
+
+    /// <summary>
+    /// Three shotgun shell casings, two standing and one lying across in front of them: steel tubes with a rim at the
+    /// foot, open at the top. A live shell is closed by a wax-red crimp and has a brass foot.
+    /// </summary>
+    private static void Shells(List<Face> faces, bool live) {
+        const float radius = ShotgunShape.ShellRadius, length = ShotgunShape.ShellLength, rim = radius * 1.14f;
+        const string steel = "9aa5ac", shade = "7d888f", brass = "c9a24a", wax = "b5432e", dark = "2a2c30";
+        string foot = live ? brass : shade;
+        var rings = new List<Ring> { (0, 0, foot), (rim, 0, foot), (rim, .007f, foot), (radius, .007f, shade), (radius, length * (live ? .7f : 1), steel) };
+        if (live) rings.AddRange(new Ring[] { (radius * 1.03f, length * .72f, wax), (radius * .82f, length, wax), (0, length, wax) });
+        else rings.AddRange(new Ring[] { (radius * .8f, length, steel), (0, length - .02f, dark) });
+        var standing = new[] { new Vector3(-.016f, 0, -.012f), new Vector3(.016f, 0, -.004f) };
+        foreach (var at in standing) Lathe(faces, new Transform3D(Basis.Identity, at), rings.ToArray(), 8);
+        // The third lies on its side, its mouth turned a little toward the camera.
+        var lying = new Basis(Vector3.Up, Mathf.DegToRad(-25)) * new Basis(Vector3.Back, MathF.PI / 2);
+        Lathe(faces, new Transform3D(lying, new Vector3(.036f, rim, .03f)), rings.ToArray(), 8);
     }
 
     /// <summary>

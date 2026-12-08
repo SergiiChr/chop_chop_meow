@@ -1,0 +1,56 @@
+using System.Collections.Generic;
+using System.Linq;
+using ChopChopMeow;
+using Godot;
+using static Checks;
+using static SetupSteps;
+using static WolfSteps;
+using static WorldSteps;
+
+/// <summary>Steps that arm a player with a makeshift shotgun and follow its shots and reloads.</summary>
+internal static class ShotgunSteps {
+    /// <summary>
+    /// A night with the player holding a shotgun at the ready, this many shells in its barrels and this many more in
+    /// the backpack; returns the shotgun's key.
+    /// </summary>
+    public static (World World, string Gun) Armed(GameData data, int loaded = Shotguns.Barrels, int spare = 0) {
+        var world = NightWorld(data);
+        return (world, Arm(world, loaded, spare));
+    }
+
+    /// <summary>Gives the player a shotgun and shells and selects it, as its hotbar slot does.</summary>
+    public static string Arm(World world, int loaded = Shotguns.Barrels, int spare = 0) {
+        string gun = GiveShotgun(world, loaded);
+        if (spare > 0) Require(Give(world, Shotguns.Shell, spare) == spare, "the backpack should take the spare shells");
+        world.Me.Selected = gun;
+        return gun;
+    }
+
+    /// <summary>Every shot fired in the world from now on, as the windows are told of them.</summary>
+    public static List<Shot> WatchShots(World world) {
+        var shots = new List<Shot>();
+        world.ShotFired = shots.Add;
+        return shots;
+    }
+
+    /// <summary>Fires the shotgun and lets it come ready for the next shot.</summary>
+    public static void Fire(World world, string gun, Vector2 aim) {
+        int loaded = Shotguns.Loaded(world.Backpack, gun);
+        world.Shotguns.Shoot(aim, gun);
+        Require(Shotguns.Loaded(world.Backpack, gun) == loaded - 1, $"a shot should spend one of the {loaded} shells in the barrels");
+        SnapTick(world, Shotguns.ShotSeconds);
+    }
+
+    /// <summary>The shells in the barrels of the player's shotgun.</summary>
+    public static int Loaded(World world, string gun) => Shotguns.Loaded(world.Backpack, gun);
+
+    /// <summary>The spent casings lying on the ground, all heaps together.</summary>
+    public static int CasingsOnTheGround(World world) => world.ThingsOf(ThingKind.SpentCasing).ToList().Sum(heap => heap.Remaining);
+
+    /// <summary>The wolf carcass lying nearest a spot.</summary>
+    public static Thing CarcassNear(World world, Vector2 at) {
+        var carcass = world.ThingsOf(ThingKind.WolfCorpse).ToList().OrderBy(t => t.Pos.DistanceTo(at)).FirstOrDefault();
+        Require(carcass != null && carcass.Pos.DistanceTo(at) < 2, "the wolf should leave a carcass where it fell");
+        return carcass!;
+    }
+}

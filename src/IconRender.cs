@@ -68,6 +68,8 @@ public partial class IconRender : Node {
         // Tools are built along -Y toward the head with the blade facing -Z; the rake's head and the shovel's blade span X, so they turn to face the camera first.
         "steel_axe" or "steel_pick" or "wood_hammer" or "steel_hammer" or "stone_chisel" or "steel_chisel" or "bug_net" => new Basis(Vector3.Right, Mathf.DegToRad(135)),
         "rake" or "steel_shovel" => new Basis(Vector3.Right, Mathf.DegToRad(135)) * new Basis(Vector3.Up, Mathf.DegToRad(90)),
+        // The shotgun is built along +Z toward its muzzles, top up: it lies across the icon, muzzles to the upper right.
+        Shotguns.Item => new Basis(Vector3.Up, Mathf.DegToRad(110)) * new Basis(Vector3.Right, Mathf.DegToRad(-32)),
         // The torch is built along +Z toward its flame.
         "torch" => new Basis(Vector3.Right, Mathf.DegToRad(-135)),
         Bucket.Item => new Basis(Vector3.Up, Mathf.DegToRad(30)),

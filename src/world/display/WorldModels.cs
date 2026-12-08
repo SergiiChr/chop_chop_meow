@@ -50,7 +50,7 @@ public sealed class TreeProp : Prop {
 }
 
 /// <summary>A loose stone, stick or chip; a chip knocked off rock flies there from where it was hit.</summary>
-public sealed class LooseProp : Prop {
+public class LooseProp : Prop {
     /// <summary>Where a chip flew from, relative to where it lands.</summary>
     public Vector3 From;
     /// <summary>Seconds into the chip's flight, or past <see cref="WorldModels.ChipFlight"/> and <see cref="WorldModels.ChipSettle"/> once it lies still.</summary>
@@ -356,6 +356,8 @@ public static class WorldModels {
         ThingKind.Crate => new[] { new Hit(.4f, 0, .55f) },
         ThingKind.Lantern => [new Hit(.2f, 0, .52f)],
         ThingKind.Bench => new[] { new Hit(.6f, 0, .95f) },
+        ThingKind.WeaponStation => [new Hit(.6f, 0, 1.25f)],
+        ThingKind.SpentCasing => [new Hit(.3f, 0, .2f)],
         ThingKind.Cooktable => new[] { new Hit(.7f, 0, .9f) },
         ThingKind.Cannery => new[] { new Hit(.6f, 0, 1f) },
         ThingKind.Packer => new[] { new Hit(1, 0, 1.1f) },
@@ -426,6 +428,8 @@ public static class WorldModels {
             case ThingKind.Crate: prop = Crate(); break;
             case ThingKind.Lantern: prop = new LanternProp(); break;
             case ThingKind.Bench: prop = Workbench(); break;
+            case ThingKind.WeaponStation: prop = new WeaponStationProp(); break;
+            case ThingKind.SpentCasing: { var casings = new CasingsProp(t.Id); casings.Show(Math.Max(1, t.Remaining)); prop = casings; break; }
             case ThingKind.Cooktable: prop = CookingTable(); break;
             case ThingKind.Cannery: prop = Cannery(); break;
             case ThingKind.Packer: prop = PackingStation(); break;
@@ -484,6 +488,7 @@ public static class WorldModels {
             case "steel_axe" or "steel_pick" or "steel_shovel" or "stone_chisel" or "steel_chisel" or "wood_hammer" or "steel_hammer" or "bug_net": return ActorRig.Tool(id);
             case "torch": var (torch, _, _) = ActorRig.Torch(); return torch;
             case Lanterns.Item: return LanternShape.Build(out _, out _);
+            case Shotguns.Item: return new ShotgunShape().Root;
             case "rake": return Part(ThingKind.Toolstation, p => ((RackProp)p).Pegs[0]["rake"]);
             case "mortar": return Part(ThingKind.Cooktable, p => ((StoveProp)p).Mortar!);
             case "berries": { var heap = new Node3D(); Add(heap, NatureShape.BerryHeap, NatureShape.Glossy, Vector3.Zero); return heap; }

@@ -1021,7 +1021,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 var pile = world.Add(ThingKind.Pile, Spot(i));
                 int amount = Math.Max(1, (int)(pile.Inventory.Slots * pile.Inventory.StackOf(goods[i]) * share));
                 if (goods[i] == Firebugs.Item) world.Firebugs.Catch(pile.Inventory, amount);
-                else if (goods[i] == Lanterns.Item) for (int n = 0; n < amount; n++) pile.Inventory.Add(world.Lanterns.NewEmpty());
+                else if (Item.IsObject(goods[i])) for (int n = 0; n < amount; n++) pile.Inventory.Add(Item.Empty(goods[i], world.S.NextId++));
                 else pile.Inventory.Add(goods[i], amount);
             }
             var compost = world.Add(ThingKind.Pile, Spot(goods.Length)); compost.Compost = true;

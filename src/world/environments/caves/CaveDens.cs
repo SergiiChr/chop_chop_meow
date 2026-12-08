@@ -172,11 +172,23 @@ public sealed class CaveDens(World world) {
     }
 
     /// <summary>The den's wolf, beaten on the player's feet, falls as a valley wolf does and leaves its carcass on the cave floor.</summary>
-    private void Falls(CaveHunt hunt) {
+    private void Falls(CaveHunt hunt, Wound wound = Wound.None) {
         var carcass = world.Add(ThingKind.WolfCorpse, hunt.Wolf, World.WolfMeat);
+        carcass.Wound = wound;
         world.Caves.Rest(carcass);
         world.S.Actor.CaveHunt = null;
         world.Say(World.WolfFalls);
+    }
+
+    /// <summary>Pellets of the acting player's shot hit the wolf that fights them on their feet.</summary>
+    internal void Shot(CaveHunt hunt, float damage, Wound wound) {
+        float health = hunt.Health;
+        hunt.Health -= damage;
+        world.ReportCombatImpact(CombatantKind.DenWolf, hunt.Den, hunt.Wolf, .48f, world.S.Actor.CaveFloor,
+            world.Player, health, hunt.Health, wound: wound);
+        hunt.Stagger = StaggerSeconds;
+        world.Play("wolf_hit", hunt.Wolf);
+        if (hunt.Health <= 0) Falls(hunt, wound);
     }
 
     /// <summary>A swing of the acting player's weapon against the wolf that fights them on their feet.</summary>
