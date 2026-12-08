@@ -5,7 +5,7 @@ namespace ChopChopMeow;
 
 /// <summary>What a wolf model shows; a change blends from the pose it had into the new one.</summary>
 public enum WolfMotion {
-    Stand, Walk, Trot, Gallop, Brake, Leap, Feed, Pin, Recoil, Fall, Howl, Tug, Rear, Door, Brace, Snap, Threaten,
+    Stand, Walk, Trot, Gallop, Brake, Leap, Feed, Pin, Recoil, Fall, Howl, Tug, Rear, Door, Brace, Snap, Stumble, Threaten,
     CounterAir, CounterSlide, CounterPivot, Jump
 }
 
@@ -428,6 +428,30 @@ public sealed class WolfModel {
     }
 
     private static readonly float SnapBite = BiteOf(Snapping(1, 1, 0, 0)).Z;
+
+    /// <summary>
+    /// After a miss: through <paramref name="bound"/> the wolf's run carries it on in one low bound, nose down, and
+    /// through <paramref name="stagger"/> it stands on splayed legs, swaying and shaking its head, and comes back up.
+    /// </summary>
+    public void Stumble(float bound, float stagger, float time, float dt) => Show(WolfMotion.Stumble, Stumbling(bound, stagger, time), dt);
+
+    private static WolfPose Stumbling(float bound, float stagger, float time) {
+        float b = Math.Clamp(bound, 0, 1), s = Math.Clamp(stagger, 0, 1), air = b < 1 ? MathF.Sin(MathF.PI * b) : 0;
+        float hop = b < 1 ? Movement.Rise(b * WolfSnap.MissBound, WolfSnap.MissBound) : 0;
+        // The sway and the head shake die away as it finds its feet.
+        float down = b < 1 ? b : 1 - Mathf.SmoothStep(.55f, 1, s), reel = b < 1 ? 0 : 1 - Mathf.SmoothStep(.3f, 1, s);
+        var body = new WolfPose(Lift: hop - .13f * down, Pitch: 9 * down - 5 * air, Roll: 7 * reel * MathF.Sin(time * 13), Shift: .03f * reel * MathF.Sin(time * 13),
+            Flex: 8 * air, Neck: 14 + 22 * down, Head: -12 - 14 * down, HeadTurn: 24 * reel * MathF.Sin(time * 21), HeadTilt: 8 * reel * MathF.Sin(time * 21),
+            Jaw: 26 - 14 * down, Ears: 22 + 18 * down, Snarl: 1 - .6f * s, Tail: -40 - 38 * down, Wag: 10 * reel * MathF.Sin(time * 13), Curl: -4);
+        var halves = new Halves(body);
+        for (int leg = 0; leg < 4; leg++) {
+            bool hind = leg >= 2;
+            var at = new Vector3(WolfShape.Pivot(leg).X * (1 + .45f * down), WolfShape.Sole + hop + (hind ? .04f : .08f) * air,
+                Home(leg) + (hind ? -.08f : .1f) * air + (hind ? 0 : .08f * down));
+            body = body.WithLeg(leg, Reach(halves, leg, at, hind ? 2 - 18 * air : 10 - 30 * air, hind ? -20 * air : -16 * air));
+        }
+        return body;
+    }
 
     /// <summary>
     /// Howling: the wolf braces on all four paws, lifts its chest and throws its head back with the muzzle to the sky, the jaw opening as the note swells and closing as it fades.
@@ -964,7 +988,7 @@ public sealed class WolfModel {
         WolfMotion.Threaten => new(Planting.Stepped, .1f),
         WolfMotion.CounterAir or WolfMotion.CounterSlide => new(Planting.Held, .055f),
         WolfMotion.CounterPivot => new(Planting.Held, .06f),
-        WolfMotion.Leap or WolfMotion.Snap => new(Planting.Held, .08f),
+        WolfMotion.Leap or WolfMotion.Snap or WolfMotion.Stumble => new(Planting.Held, .08f),
         WolfMotion.Door => new(Planting.Set, .12f),
         WolfMotion.Jump => new(Planting.Set, .08f),
         WolfMotion.Fall or WolfMotion.Tug or WolfMotion.Brake => new(Planting.Set),

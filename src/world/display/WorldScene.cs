@@ -255,7 +255,7 @@ public partial class WorldView {
     /// <summary>Wolf close-ups for <c>--animation-clip</c>; the leap, hit, feed, snap and brace play against a player the way SyncWolves sets them up.</summary>
     /// <summary>How fast, in metres a second, a wolf in the review gallops, and how many seconds the turn clip takes to go out and back.</summary>
     private const float ReviewGallop = 6.3f, ReviewTurnLoop = 4;
-    private static readonly string[] WolfClips = { "wolf idle", "wolf howl", "wolf walk", "wolf trot", "wolf gallop", "wolf strike", "wolf speeds", "wolf turn", "wolf leap", "wolf hit", "wolf feed", "wolf fall", "wolf snap", "wolf brace" };
+    private static readonly string[] WolfClips = { "wolf idle", "wolf howl", "wolf walk", "wolf trot", "wolf gallop", "wolf strike", "wolf speeds", "wolf turn", "wolf leap", "wolf hit", "wolf feed", "wolf fall", "wolf snap", "wolf miss", "wolf brace" };
     private static readonly int ReviewWolfClip = Array.IndexOf(WolfClips, ReviewRequestedClip);
     private static readonly string? WaterReview = ReviewRequestedClip switch {
         "worker bucket roof" => Bucket.Item,
@@ -538,6 +538,24 @@ public partial class WorldView {
                         if (gap < near) wolf.Move(reviewLunge - gap, dt, false, true); else wolf.Stand(Elapsed, dt, true);
                     }
                     reviewLunge = gap; place = To3(track * gap);
+                    break;
+                }
+            case "wolf miss": {
+                    // A snap at nobody: the wolf gathers, leaps, bounds on past where it bit, staggers and stands.
+                    float snap = Elapsed % 3 - .6f, flown = snap - WolfSnap.Windup, missed = flown - WolfSnap.Flight;
+                    float near = WolfSnap.Trigger - .02f, close = WolfSnap.JawsAhead + .12f, gap = near;
+                    if (snap < 0) wolf.Stand(Elapsed, dt, true);
+                    else if (missed < 0) {
+                        float drive = Math.Max(0, flown) / WolfSnap.Flight;
+                        gap = Mathf.Lerp(near, close, drive);
+                        wolf.Snap(Math.Min(1, snap / WolfSnap.Windup), drive, 0, dt);
+                    } else {
+                        float bound = Math.Min(1, missed / WolfSnap.MissBound);
+                        gap = close - WolfSnap.MissBoundLength * bound;
+                        wolf.Stumble(bound, (missed - WolfSnap.MissBound) / WolfSnap.MissStagger, Elapsed, dt);
+                        place.Y = bound < 1 ? Movement.Rise(missed, WolfSnap.MissBound) : 0;
+                    }
+                    place = To3(track * gap, place.Y);
                     break;
                 }
             case "wolf brace": {

@@ -1018,7 +1018,9 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
   Solid ground and buildings can stop the leap. At landing it hits only if its jaws reach the player's body and the way
   between them is clear (`WolfSnap.JawsAhead`, `WolfSnap.Reach`). Wolves approach the body
   on the doorway path (`DoorwayPath`), and their jaws can reach onto the exposed step.
-  An ordinary hit sends it straight back into pursuit. Only a miss leaves it planted along its bearing for `WolfSnap.MissRecovery`.
+  An ordinary hit sends it straight back into pursuit. A miss costs it `WolfSnap.MissRecovery`: its run carries it on
+  along its bearing in one bound (`WolfSnap.MissBound`, `WolfSnap.MissBoundLength`, `WolfSnap.Recover`), as far as the
+  ground lets it, and it then stands staggering for `WolfSnap.MissStagger` (`WolfModel.Stumble`).
   Either way it waits `WolfSnap.Rest` before starting another attack.
   A blow that lands first interrupts either leap. A torch wave can interrupt a normal snap's windup while the wolf is still wary.
   A bite that lands on a player in the open part of a doorway starts a tug (`DoorTug.TugOut`).

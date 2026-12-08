@@ -19,7 +19,7 @@ public sealed class Wolf : IWalker {
     /// lands; zero while it is not snapping.
     /// </summary>
     public float Snap { get; set; }
-    /// <summary>Seconds a wolf keeps its paws planted and faces along its leap after it misses.</summary>
+    /// <summary>Seconds left of what a miss costs the wolf: a bound on past where it bit, then a stagger where it stands, facing along its leap.</summary>
     public float Recover { get; set; }
     /// <summary>Where the wolf aims to land as it tracks its player.</summary>
     public Vector2 SnapTo { get; set; }

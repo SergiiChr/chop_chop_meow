@@ -40,7 +40,8 @@ Use these notes for wolf motion and scenes at a cabin's door.
   `wolf strike` gallops and every two seconds runs the low, open-jawed last stride before a bite.
   `wolf speeds` goes from standing to a gallop and back.
   `wolf turn` reverses a gallop every two seconds and shows the head leading the turn and the braking step.
-  The other clips are `wolf leap`, `wolf hit`, `wolf feed`, `wolf fall`, `wolf snap` (the bite) and `wolf brace`.
+  The other clips are `wolf leap`, `wolf hit`, `wolf feed`, `wolf fall`, `wolf snap` (the bite), `wolf miss` (a bite at nobody,
+  the bound on past and the stagger) and `wolf brace`.
   Leap, hit, feed, snap and brace play against a player, as `SyncWolves` sets them up.
   `./build.py play -- --animation-review` shows seven wolf clips alongside the human clips.
   Use `--animation-clip` to see any of the 13 wolf close-ups individually.

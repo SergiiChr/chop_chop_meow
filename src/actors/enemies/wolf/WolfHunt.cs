@@ -212,7 +212,7 @@ public sealed class WolfHunt(World world) {
         } else if (WolfSnap.Active(wolf)) {
             world.WolfSnap.Tick(wolf, dt);
         } else if (wolf.Recover > 0) {
-            wolf.Recover = Math.Max(0, wolf.Recover - dt);
+            world.WolfSnap.Recover(wolf, dt);
         } else if (wolf.Flee > 0) {
             // A burnt wolf runs off for a moment; one routed gallops until the player has lost sight of it.
             wolf.Flee -= dt; wolf.Galloping = false;
@@ -260,11 +260,11 @@ public sealed class WolfHunt(World world) {
         // When the prey stands just across a ledge, keep moving toward the jump even at biting distance.
         float direct = wolf.Pos.DistanceSquaredTo(at) <= WolfSnap.Trigger * WolfSnap.Trigger && !world.WolfJumps.SameLevel(wolf.Pos, at)
             ? step : WolfBodies.Closing(wolf, at, step, dt);
-        if ((wolf.Aggressive || wolf.Pos == at) && direct < 0 && !world.DoorTug.Tugged) {
-            // Make room to leap at a run when the player comes inside reach.
+        if (direct < 0 && !world.DoorTug.Tugged) {
+            // Make room to leap when the player is inside reach: a wolf that turned on them at a run, another at a walk.
             var from = wolf.Pos;
             var away = from == at ? Vector2.Right : (from - at).Normalized();
-            var retreat = away * Math.Min(step, WolfBodies.StandOff - from.DistanceTo(at));
+            var retreat = away * (wolf.Aggressive || from == at ? Math.Min(step, WolfBodies.StandOff - from.DistanceTo(at)) : -direct);
             wolf.Pos = world.Slide(from, retreat);
             if (wolf.Pos == from) {
                 // Something is behind it. Run outward along the first side that has room.

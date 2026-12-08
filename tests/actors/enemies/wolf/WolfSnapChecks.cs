@@ -276,8 +276,12 @@ public static class WolfSnapChecks {
         Require(wolf.Pos.DistanceTo(world.Player) > WolfSnap.Reach, "the step should leave the player beyond the landing");
 
         var landing = wolf.Pos;
-        SnapTick(world, .04f);
-        Require(wolf.Pos == landing && wolf.Heading == aim, "after missing the wolf should stay planted where it landed");
+        SnapTick(world, WolfSnap.MissBound + .02f);
+        var stopped = wolf.Pos;
+        Require(stopped.X < approach.X - WolfSnap.MissBoundLength && wolf.Heading == aim,
+            $"after missing, the wolf's run should carry it on past where the player stood, from {landing - approach} to {stopped - approach}");
+        SnapTick(world, .1f);
+        Require(wolf.Pos == stopped && wolf.Heading == aim && wolf.Recover > 0, "it should then stand staggering where it stopped");
         world.Attack(wolf.Pos - world.Player);
         SnapTick(world, .42f);
         Require(wolf.Health < data.WolfHealth && world.Health == 100, "a player can counter an exposed wolf after evading");
@@ -385,11 +389,12 @@ public static class WolfSnapChecks {
         world.Me.Sprinting = true;
         WalkThroughSnap(world, Vector2.Up, .65f);
         Require(world.Health == 100 && wolf.Recover > 0, "the aggravated wolf should still miss a player who sidesteps the committed bite");
+        SnapTick(world, WolfSnap.MissBound + .02f);
         var landing = wolf.Pos;
         var landed = landing - world.Player;
         SnapTick(world, .28f);
-        Require(wolf.Pos == landing, "the missed bite should still leave the wolf planted for a moment");
-        SnapTick(world, .5f);
+        Require(wolf.Pos == landing, "the missed bite should leave the wolf standing for a moment once its run has carried it on");
+        SnapTick(world, .8f);
         var rounded = wolf.Pos - world.Player;
         Require(rounded.Length() > landed.Length() + .45f && MathF.Abs(landed.AngleTo(rounded)) > .25f && wolf.Galloping,
             "the wolf should run outward and around the player before closing in again");

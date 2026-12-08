@@ -206,7 +206,8 @@ public static class CabinChecks {
         var exposed = PlaceWolf(world, new Wolf { Pos = world.Player + new Vector2(1.15f, 0) });
         WolfSteps.SnapTick(world, .24f);
         Require(WolfSnap.Winding(exposed), "a wolf can start a bite once the player is through the doorway");
-        WolfSteps.SnapTick(world, 1.85f);
+        // A first bite that misses costs the wolf its bound and stagger before the next.
+        WolfSteps.SnapTick(world, 2.6f);
         Require(world.Health < 100 && world.Door == Doorway.None, "a wolf can bite a player who stops outside after stepping out");
     }
     private static void CheckACabinHoldsTwoPlayersAndTheThirdKnocksOnTheDoor(GameData data) {

@@ -54,6 +54,7 @@ public partial class Game {
         var leaper = PlaceWolf(Hosted, new Wolf { Pos = clearing - NetSwingAim * 2.7f, Target = guest.Id });
         await Until(() => leaper.Recover > 0, "the throat leap landing after the guest's sprint to the side", 6);
         Require(guest.Health == 49 && !guest.Mauled, "the host should miss a guest who sprints aside once the wolf starts its leap");
+        await Until(() => !WolfSnap.Bounding(leaper), "the wolf's run carrying it on past where it bit", 2);
         Signal("landing", GD.VarToStr(leaper.Pos));
         await Signaled("dodge-seen");
         guest.Pos = stood; guest.Warp++;
@@ -86,9 +87,9 @@ public partial class Game {
         await Holding(Key.Shift, () => Holding(Key.W, () => Until(() => world.Wolves[0].Recover > 0 || world.Mauled,
             "the wolf landing after the turn", 6)));
         var landing = GD.StrToVar(await Signaled("landing")).AsVector2();
-        await Until(() => world.Wolves.Count == 1 && world.Wolves[0].Recover > 0, "the guest seeing where the wolf landed", 3);
-        Require(world.Wolves[0].Pos.DistanceTo(landing) < .025f && world.Health == 49,
-            "the guest should see the wolf planted on the host's landing spot and take no damage");
+        await Until(() => world.Wolves.Count == 1 && world.Wolves[0].Pos.DistanceTo(landing) < .025f,
+            "the guest seeing the wolf stop where the host has it after its miss", 3);
+        Require(world.Health == 49, "the guest should take no damage from the leap it got clear of");
         Signal("dodge-seen");
         await Signaled("fight-over");
         await Until(() => world.Wolves.Count == 0 && world.Health == 100, "the guest's window showing the wolves gone and its health back");

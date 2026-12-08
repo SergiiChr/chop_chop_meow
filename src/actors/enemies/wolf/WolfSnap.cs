@@ -12,8 +12,13 @@ public sealed class WolfSnap(World world) {
     public const float Trigger = 1.45f;
     /// <summary>Seconds in the last stride and seconds in the air for an ordinary snap.</summary>
     public const float Windup = .4f, Flight = .24f;
-    /// <summary>Seconds spent planted after a miss.</summary>
-    public const float MissRecovery = .55f;
+    /// <summary>
+    /// Seconds a miss costs the wolf: its run carries it on in one bound past where it bit (<see cref="MissBound"/>), and it
+    /// then stands staggering (<see cref="MissStagger"/>).
+    /// </summary>
+    public const float MissBound = .25f, MissStagger = .6f, MissRecovery = MissBound + MissStagger;
+    /// <summary>How far the bound after a miss carries the wolf, in metres: its whole body past where it bit.</summary>
+    public const float MissBoundLength = 1.6f;
     /// <summary>Seconds after a snap before the wolf can start another.</summary>
     public const float Rest = .6f;
     /// <summary>How far ahead of its feet a wolf's jaws close, in metres.</summary>
@@ -141,6 +146,19 @@ public sealed class WolfSnap(World world) {
         landing += ahead * Math.Max(0, (wolf.Pos - landing).Dot(ahead));
         if (!world.WolfBodies.HasLandingRoom(wolf, landing, wolf.Heading)) return;
         wolf.SnapTo = landing; wolf.SnapStretch = stretch;
+    }
+
+    /// <summary>Whether a wolf that missed is still in the bound that carries it past where it bit.</summary>
+    public static bool Bounding(Wolf wolf) => wolf.Recover > MissStagger;
+
+    /// <summary>Takes a wolf that missed on past where it bit, as far as the ground lets it, then holds it while it staggers.</summary>
+    internal void Recover(Wolf wolf, float dt) {
+        if (Bounding(wolf)) {
+            float seconds = Math.Min(dt, wolf.Recover - MissStagger);
+            var to = wolf.Pos + Vector2.FromAngle(wolf.Heading) * (MissBoundLength / MissBound * seconds);
+            if (world.WolfJumps.SameLevel(wolf.Pos, to)) wolf.Pos = ClearTo(wolf.Pos, to);
+        }
+        wolf.Recover = Math.Max(0, wolf.Recover - dt);
     }
 
     /// <summary>Checks each stretch of the leap in short steps so a wall stops it.</summary>

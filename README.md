@@ -1655,7 +1655,7 @@ Standing still, a straight jog and a straight sprint are all bitten. Running tow
 To get clear, change what you do after the snarl: turn, stop, or set off from standing.
 A turn at a sprint gets clear when made up to about half a second after the snarl, and stopping needs to come a little earlier.
 A blow that lands before the jaws close interrupts the bite.
-A wolf that misses lands hard and stands for about half a second, giving you time to counter.
+A wolf that misses is carried on past you in one more bound, then stands staggering and shaking its head for a little over half a second, giving you time to counter.
 A wolf you have hit then runs in an arc away from you and back in for another bite.
 In a cabin's doorway the same snap is how a wolf takes hold of you: only a bite that lands starts a tug.
 

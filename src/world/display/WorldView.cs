@@ -2575,7 +2575,12 @@ public partial class WorldView : Node3D {
                     model.Pinned += dt;
                     PinAt(model, hunted, FeedingSpots.PawsOnChest(model, RigOf(wolf.Target)), Elapsed + wolf.Id % 7, dt);
                 } else model.Feed(Elapsed + wolf.Id % 7, dt, false);
-            } else if (WolfSnap.InAir(wolf) || wolf.Recover > 0 || landed) {
+            } else if (wolf.Recover > 0 && !landed) {
+                // A miss: one bound on past where it bit, then it staggers where it stands.
+                float bound = 1 - (wolf.Recover - WolfSnap.MissStagger) / WolfSnap.MissBound;
+                model.Stumble(bound, 1 - wolf.Recover / WolfSnap.MissStagger, Elapsed + wolf.Id % 7, dt);
+                if (WolfSnap.Bounding(wolf)) rise = Movement.Rise(bound * WolfSnap.MissBound, WolfSnap.MissBound);
+            } else if (WolfSnap.InAir(wolf) || landed) {
                 float settle = wolf.Recover > 0 ? model.LandedFor / WolfModel.SettleSeconds : 0;
                 model.Snap(1, drive, settle, dt);
             } else if (stepsRound) model.Move(Math.Abs(turned) * WolfModel.TurnStep, dt, false, wary);
