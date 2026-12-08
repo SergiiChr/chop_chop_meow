@@ -201,6 +201,7 @@ public static class HaulingChecks {
     private static void CheckALoadOfCoalForSteelIsSharedBetweenInputAndFuel(GameData data) {
         var world = EmptyWorld(data);
         var forge = world.Add(ThingKind.Reinforced, new Vector2(10, 10));
+        world.SetRecipe(forge, "steel_bar");
         forge.Inventory.Add("iron_bar", 64);
         TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(13, 10))).Inventory.Add("coal", 100);
         var hauler = Staff(world, forge, JobKind.Haul);
@@ -255,25 +256,25 @@ public static class HaulingChecks {
         var world = EmptyWorld(data);
         var a = Bench(world, new Vector2(10, 10), "planks");
         var b = Bench(world, new Vector2(10, 16), "planks");
-        var worker = Staff(world, a, JobKind.Craft, JobKind.Haul);
-        world.SetDuty(worker, b, JobKind.Craft, true); world.SetDuty(worker, b, JobKind.Haul, true);
+        var worker = Staff(world, a, JobKind.Produce, JobKind.Haul);
+        world.SetDuty(worker, b, JobKind.Produce, true); world.SetDuty(worker, b, JobKind.Haul, true);
         string A = a.Id.ToString(), B = b.Id.ToString();
         int group = GroupHauls(world, worker, a, b);
-        Require(JobsText(worker) == $"craft@{A} craft@{B} group[haul@{A} haul@{B}]", $"hauls moved into a new group should be in it in the order they were added: {JobsText(worker)}");
+        Require(JobsText(worker) == $"produce@{A} produce@{B} group[haul@{A} haul@{B}]", $"hauls moved into a new group should be in it in the order they were added: {JobsText(worker)}");
         world.MoveJob(worker, new JobSpot(2), new JobSpot(0));
-        Require(JobsText(worker) == $"group[haul@{A} haul@{B}] craft@{A} craft@{B}", $"a group moved to the top should take its hauls along: {JobsText(worker)}");
+        Require(JobsText(worker) == $"group[haul@{A} haul@{B}] produce@{A} produce@{B}", $"a group moved to the top should take its hauls along: {JobsText(worker)}");
         world.MoveJob(worker, new JobSpot(0, 1), new JobSpot(0, 0));
-        Require(JobsText(worker) == $"group[haul@{B} haul@{A}] craft@{A} craft@{B}", $"a haul moved up inside its group should come first there: {JobsText(worker)}");
+        Require(JobsText(worker) == $"group[haul@{B} haul@{A}] produce@{A} produce@{B}", $"a haul moved up inside its group should come first there: {JobsText(worker)}");
         world.MoveJob(worker, new JobSpot(0, 0), new JobSpot(0, 2));
-        Require(JobsText(worker) == $"group[haul@{A} haul@{B}] craft@{A} craft@{B}", $"a haul moved to the end of its group should come last there: {JobsText(worker)}");
+        Require(JobsText(worker) == $"group[haul@{A} haul@{B}] produce@{A} produce@{B}", $"a haul moved to the end of its group should come last there: {JobsText(worker)}");
         world.MoveJob(worker, new JobSpot(2), new JobSpot(0, 1));
-        Require(JobsText(worker) == $"group[haul@{A} haul@{B}] craft@{A} craft@{B}", $"a craft job should not go into a haul group: {JobsText(worker)}");
+        Require(JobsText(worker) == $"group[haul@{A} haul@{B}] produce@{A} produce@{B}", $"a produce job should not go into a haul group: {JobsText(worker)}");
         world.MoveJob(worker, new JobSpot(0, 1), new JobSpot(3));
-        Require(JobsText(worker) == $"group[haul@{A}] craft@{A} craft@{B} haul@{B}", $"a haul moved out of its group should be a job of its own: {JobsText(worker)}");
+        Require(JobsText(worker) == $"group[haul@{A}] produce@{A} produce@{B} haul@{B}", $"a haul moved out of its group should be a job of its own: {JobsText(worker)}");
         world.RemoveHaulGroup(worker, group);
-        Require(JobsText(worker) == $"haul@{A} craft@{A} craft@{B} haul@{B}", $"a group taken apart should leave its hauls in its place: {JobsText(worker)}");
+        Require(JobsText(worker) == $"haul@{A} produce@{A} produce@{B} haul@{B}", $"a group taken apart should leave its hauls in its place: {JobsText(worker)}");
         world.AddHaulGroup(worker);
-        Require(JobsText(worker) == $"haul@{A} craft@{A} craft@{B} haul@{B} group[]", $"a new group should start empty at the end of the list: {JobsText(worker)}");
+        Require(JobsText(worker) == $"haul@{A} produce@{A} produce@{B} haul@{B} group[]", $"a new group should start empty at the end of the list: {JobsText(worker)}");
     }
 
     private static void CheckAHaulGroupTakesAChestsCarryBeforeToppingUpAStation(GameData data) {
@@ -293,12 +294,12 @@ public static class HaulingChecks {
     private static void CheckSaveWithAJobOtherThanAHaulInAGroupIsRefused(GameData data) {
         var world = EmptyWorld(data);
         var bench = Bench(world, new Vector2(10, 10), "planks");
-        var worker = Staff(world, bench, JobKind.Haul, JobKind.Craft);
+        var worker = Staff(world, bench, JobKind.Haul, JobKind.Produce);
         GroupHauls(world, worker, bench);
         string json = world.Serialize();
         EmptyWorld(data).Deserialize(json);
-        // Edited by hand, the group holds a craft job.
-        ((HaulGroup)worker.Jobs[^1]).Hauls[0].Job = JobKind.Craft;
+        // Edited by hand, the group holds a produce job.
+        ((HaulGroup)worker.Jobs[^1]).Hauls[0].Job = JobKind.Produce;
         bool refused = false;
         try { EmptyWorld(data).Deserialize(world.Serialize()); } catch (System.InvalidOperationException error) { refused = error.Message.Contains("unknown items"); }
         Require(refused, "a save whose haul group holds a job other than a haul should be refused with a clear reason");
@@ -457,7 +458,7 @@ public static class HaulingChecks {
         Require(bench.Inventory["planks"] == 0, "a bench hauler should not make planks");
         Require(!bench.Processing, "a bench hauler should not start the bench");
         var crafter = AddWorker(world, new Vector2(28, 25));
-        world.SetDuty(crafter, bench, JobKind.Craft, true);
+        world.SetDuty(crafter, bench, JobKind.Produce, true);
         SafeTick(world, 20);
         Require(bench.Inventory["planks"] + chest.Inventory["planks"] > 0, "a crafter should work the stocked bench");
     }
@@ -508,6 +509,7 @@ public static class HaulingChecks {
     private static void CheckTheSecondFurnaceWorkerHaulsRecipeInputsAndStoresSteel(GameData data) {
         var world = EmptyWorld(data);
         var furnace = world.Add(ThingKind.Reinforced, new Vector2(20, 20));
+        world.SetRecipe(furnace, "steel_bar");
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(23, 20)));
         chest.Inventory.Add("iron_bar", 4);
         chest.Inventory.Add("coal", 6);
@@ -596,7 +598,7 @@ public static class HaulingChecks {
         var table = world.Add(ThingKind.Cooktable, new Vector2(26, 22));
         world.SetRecipe(table, "dough");
         var hauler = AddWorker(world, new Vector2(24, 21));
-        world.SetDuty(hauler, table, JobKind.Haul, true); world.SetDuty(hauler, table, JobKind.Craft, true);
+        world.SetDuty(hauler, table, JobKind.Haul, true); world.SetDuty(hauler, table, JobKind.Produce, true);
         SafeTick(world, 40);
         Require(chest.Inventory["dough"] == 3 && Vessels.Count(table.Inventory, Water.Empty, Water.Liquid, 3) + table.Inventory[Water.Empty] == 0,
             "a hauler must pour a full bottle into the table for its dough, leaving no bottle there");

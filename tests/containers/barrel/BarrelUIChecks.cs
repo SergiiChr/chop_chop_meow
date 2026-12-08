@@ -95,6 +95,7 @@ public partial class Game {
         Require(barrel.Rotation == 3 * Mathf.Pi / 2, "Putting the filled barrel down should turn its spout as chosen.");
         await ClickOn(barrel);
         await Until(() => Named("barrel_water")?.TooltipText.Contains("2/50 L") == true, "the placed barrel showing its two liters", 2);
+        await OpenWorkers();
         Require(Named("job_haul") != null, "A placed barrel must offer a hauling job.");
         await Click(Named("filters")!);
         string waterFilter = $"filter_in_{Water.Liquid}";

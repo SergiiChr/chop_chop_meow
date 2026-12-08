@@ -183,6 +183,7 @@ public static class HeldStackChecks {
     private static void CheckAStationInputTakesOnlyWhatItsRecipeUses(GameData data) {
         var world = EmptyWorld(data);
         var furnace = world.Add(ThingKind.Furnace, new Vector2(20, 20));
+        world.SetRecipe(furnace, "iron_bar");
         world.Player = furnace.Pos + Vector2.One;
         Give(world, "iron_ore", 10); Give(world, "stone", 5);
         world.Hold(world.Backpack, SlotOf(world.Backpack, "iron_ore"), 10);

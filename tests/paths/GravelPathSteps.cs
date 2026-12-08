@@ -50,7 +50,7 @@ internal static class GravelPathSteps {
         bench.Inventory.Add("wood", 4);
         var worker = AddWorker(world, from);
         worker.Wage = 18;
-        world.SetDuty(worker, bench, JobKind.Craft, true);
+        world.SetDuty(worker, bench, JobKind.Produce, true);
         world.Player = from + new Vector2(0, 20);
         return (world, worker);
     }

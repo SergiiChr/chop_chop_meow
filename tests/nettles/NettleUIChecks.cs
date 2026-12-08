@@ -10,7 +10,7 @@ public partial class Game {
     private async Task RunNettleUIChecks() {
         await TestClean(CheckItemTextShowsUnderItsNameInTheBackpackAndOnTheHotbar);
         await TestClean(CheckRecipeMapShowsTheMalletRopeNeeds);
-        await TestClean(CheckRopeCardSaysASteelHammerWillDamageTheFibers);
+        await TestClean(CheckRopePopupSaysASteelHammerWillDamageTheFibers);
         await TestClean(CheckADoubleClickOnRopeWithOnlyASteelHammerKeepsTheBenchsBatches);
         await TestClean(CheckPickingANettleByHandGroansUntilItIsPicked);
         await TestClean(CheckPickingANettleWithAShovelMakesNoGroan);
@@ -42,19 +42,19 @@ public partial class Game {
         await CloseWithEsc();
     }
 
-    private async Task CheckRopeCardSaysASteelHammerWillDamageTheFibers() {
+    private async Task CheckRopePopupSaysASteelHammerWillDamageTheFibers() {
         await CloseWithEsc();
         var bench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-1.5f, 0));
         bench.Tools!.Add("steel_hammer", 1);
         await Frames(4);
         await ClickOn(bench);
         await Until(() => Named("craft_nettle_rope") != null, "the bench's page with the rope card", 2);
-        Label Lacks() => (Label)Named("craft_nettle_rope")!.FindChild("lacks", true, false);
-        await Until(() => Lacks().Visible && Lacks().Text == "Steel hammer will damage the fibers.", "the rope card saying a steel hammer will damage the fibers", 2);
+        string Popup(string label) => PopupLabel("nettle_rope", label);
+        await Until(() => Popup("tool_hint") == "Steel hammer will damage the fibers.", "the rope popup saying a steel hammer will damage the fibers", 2);
         bench.Tools.Clear();
-        await Until(() => Lacks().Visible && Lacks().Text == "No wooden mallet", "the rope card naming the mallet it lacks at a bench with no hammer", 2);
+        await Until(() => Popup("tool_state") == "not available", "the rope popup saying its mallet is not available at a bench with no hammer", 2);
         bench.Tools.Add("wood_hammer", 1);
-        await Until(() => !Lacks().Visible, "the rope card showing its inputs once a mallet is slotted", 2);
+        await Until(() => Popup("tool_state") == "available", "the rope popup showing the mallet available once it is slotted", 2);
         RemoveThings(Hosted, t => t == bench);
         await CloseWithEsc();
     }
@@ -63,7 +63,7 @@ public partial class Game {
         await CloseWithEsc();
         var bench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-1.5f, 0));
         bench.Tools!.Add("steel_hammer", 1);
-        // With nothing of a bug net carried, its batches wait at a bench with empty slots, which a mark may turn.
+        // With nothing of a bug net carried, its batches wait at a bench with empty slots.
         int wood = world.Backpack["wood"], parts = world.Backpack["wood_parts"];
         Drop(Hosted, "wood", wood); Drop(Hosted, "wood_parts", parts);
         Hosted.QueueBatch(bench, "bug_net", 2);
@@ -72,10 +72,9 @@ public partial class Game {
         await ClickOn(bench);
         await Until(() => Named("craft_nettle_rope") != null, "the bench's page with the rope card", 2);
         await DoubleClick(Named("craft_nettle_rope")!);
-        // Longer than the wait for a second press, after which a refused mark is sent.
         await Frames(40);
-        Require(bench.Keep == "bug_net" && Hosted.Waiting(bench, "bug_net") == 2,
-            $"A refused double-click on rope must leave the bench on bug nets with both batches waiting: {bench.Keep}, {Hosted.Waiting(bench, "bug_net")}.");
+        Require(bench.Recipe == "bug_net" && Hosted.Waiting(bench, "bug_net") == 2,
+            $"A refused double-click on rope must leave the bench on bug nets with both batches waiting: {bench.Recipe}, {Hosted.Waiting(bench, "bug_net")}.");
         RemoveThings(Hosted, t => t == bench);
         Give(Hosted, "wood", wood); Give(Hosted, "wood_parts", parts);
         await CloseWithEsc();

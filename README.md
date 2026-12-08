@@ -357,13 +357,16 @@ Their page then says "Carrying a barrel" or "Carrying a packed crate" above thei
 
 Every station and the crafting menu share one layout: recipe cards under a heading for each group of what they make (tools, materials, containers, food).
 A click on a heading closes its group and another opens it; the list scrolls once it outgrows the page.
-A card shows the product, its name and what a batch takes, each count in brick while your backpack is short.
-A recipe whose tool is nowhere to hand names it instead, such as "No steel chisel".
-A row of cards grows when a name or tool message wraps, keeping the text and icons inside the card.
+A card shows the product and its name; the picture fades while your backpack is short of what a batch takes or the tool is nowhere to hand.
+What a batch takes and where its tool is are in the card's popup, each requirement on a line of its own.
+A row of cards grows when a name wraps, keeping the text and icons inside the card.
 A card shows how many batches of it wait at its top right corner.
 The crafting menu also shows its queue under the work in progress, one queue slot per recipe in the order first queued, however many batches of it wait.
 
-Hovering a card shows what the recipe requires, how long it takes, what its product is used for and where its tool is:
+Hovering a card shows the item's description, what the recipe requires, one line each, how long it takes, what its product is used for and where its tool is.
+At a station a click on a card shows the same details bigger, left of the page.
+They close with their X, with Esc or with a click anywhere else; a click on another card shows that card's details instead.
+The station stays on its recipe.
 
 | Tool line | Means |
 | --- | --- |
@@ -375,9 +378,9 @@ A station's tool slots sit in the Tools window left of its page, "Available tool
 
 | Input on a card | At a station | In the crafting menu |
 | --- | --- | --- |
-| Click | Mark it for workers to keep making once the batches you queued are done (a thick outline with a hard hat); click again to unmark | Queue one |
-| Double-click | Queue one and load one batch of its inputs and a fuel from the backpack; the hard hat goes on the recipe. At a station someone has to work, also walk to its work spot | Queue one |
-| Shift-click, Ctrl-click | Queue 5 or 10 and load their inputs and a fuel each from the backpack; the hard hat goes on the recipe | Queue 5 or 10 |
+| Click | Show its details bigger | Queue one |
+| Double-click | Queue one and load one batch of its inputs and a fuel from the backpack. At a station someone has to work, also walk to its work spot | Queue one |
+| Shift-click, Ctrl-click | Queue 5 or 10 and load their inputs and a fuel each from the backpack | Queue 5 or 10 |
 | Right-click, with Shift or Ctrl | Take 1, 5 or 10 waiting batches off | Take 1, 5 or 10 off and get their materials back |
 
 The work spot of glass jars is the glass blower's place in front of the reinforced furnace.
@@ -394,39 +397,39 @@ A right-click on a queue slot in the crafting menu takes batches off the same wa
 A batch leaves the waiting count when it starts.
 At a station, click the X above the progress bar to cancel just the current batch.
 Ingredients and fuel it already spent are lost.
-The station keeps its hard hat, any waiting batches and everything still in its slots.
+The station keeps what its workers produce, any waiting batches and everything still in its slots.
 Once a batch is made and only waits for room in the output slot, the X goes away and the batch is kept.
 A batch already being made by hand cannot be cancelled.
 
 A station is on one recipe at a time, and its page shows that recipe's slots; the crafting menu queues as many recipes as you like.
-The card of the recipe a station is on has an outline, thicker and with the hard hat when it is also the marked one.
-A station nobody has marked or queued anything at is on the first recipe of its list.
+The card of the recipe a station is on has an outline, thicker and with a hard hat when it is also the one its workers produce.
+A station that produces Nothing and has nothing queued is on the first recipe of its list.
 Queueing more of the recipe a station is on adds to its count.
 Queueing another recipe depends on what the station is doing:
 
 | The station | Queueing another recipe |
 | --- | --- |
 | Is working a batch | Nothing changes, and its input and output slots shake |
-| Is between batches, with something in its slots | Inputs the new recipe uses stay in its slots, and fuel it burns stays in the fuel slot; the rest goes into your backpack, its product too even where the new recipe uses it, the batches that still waited are dropped, and it turns to the new recipe, its hard hat with it |
+| Is between batches, with something in its slots | Inputs the new recipe uses stay in its slots, and fuel it burns stays in the fuel slot; the rest goes into your backpack, its product too even where the new recipe uses it, the batches that still waited are dropped, and it turns to the new recipe |
 | Is between batches, with no room in your backpack for what leaves its slots and fuel slot | Nothing changes, and its slots shake |
-| Has empty slots | It turns to the new recipe, its hard hat with it |
+| Has empty slots | It turns to the new recipe |
 
 So a station turned from the steel pickaxe to the steel shovel keeps its steel parts and wood parts, and one turned to the bucket keeps the wood parts left over.
 A turn loads from your backpack only what the slots still lack for the batches queued; more of the recipe a station is on loads a whole batch on top of what it holds.
 Fuel a batch has already burned is gone; queueing a recipe loads its fuel again from your backpack.
 When your backpack holds less than one batch, queueing loads what it has, its slots shake, and a message names everything still missing, such as "Missing fuel (wood, coal or charcoal)." or "Missing 2L of water."
 
-A click that would move the hard hat to another recipe than the one the station is on is refused while a batch is being worked or the slots hold anything.
-The slots shake a moment after such a click, once it is clear no second press makes it a double-click.
-Taking the hard hat off, and putting it on the recipe the station is on, always work.
-A hard hat moved to another recipe drops the batches that still waited.
-
-So a station with a hard hat is always on the hard-hat recipe: once the batches you queued are done, workers go on making it.
-At a bench, anvil or cooking table that needs someone to work it, only a worker can start an unqueued hard-hat batch.
-Click the hard hat off for a station to stop after your batches.
+What workers produce is set in the station's Worker assignment window, under **Currently producing**: Nothing, or any recipe of the station, grouped as on its page.
+A new station produces Nothing.
+The card of the recipe it produces wears a hard hat; queueing never moves it.
+A pick always works, also while a batch is being worked or the slots hold another recipe's items, and the batches you queued still wait.
+The station finishes its batch and your batches first, then turns to the recipe it produces once haulers have carried the leftovers to storage or you have taken them out.
+Once the batches you queued are done, workers go on making the recipe it produces.
+At a bench, anvil or cooking table that needs someone to work it, only a worker can start an unqueued batch of it.
+Pick Nothing for a station to stop after your batches.
 It starts no batch while its slots hold something another recipe left there, such as a hauler's late delivery: haulers carry that to storage, or you take it out.
 A station page opens with the group of the recipe the station is on open.
-A station with nothing queued and nothing marked makes nothing, and stays on the recipe it was on.
+A station that produces Nothing and has nothing queued makes nothing, and stays on the recipe it was on.
 
 At a station that needs someone to work it, a player standing still within 1 m of its edge can start a queued batch or
 finish a batch in progress, no matter who started it.
@@ -448,13 +451,16 @@ Each slot holds a single stack of 64.
 - LMB on a slot picks up its stack, RMB half; Shift-click or Ctrl-click moves it back to the backpack.
 - A farm plot, campfire, mine and packing station have input and output slots that work the same way. Compost, chests and the tool station are storage, whose slots take what the building holds.
 
-### Job buttons
+### Worker assignment
 
-Every building's panel ends in a row of job buttons, one per kind of work there with how many workers do it:
+The round hard hat button in a building's page header, left of its close button, opens the Worker assignment window over the page.
+It closes with its own close button, with the hard hat button again or with the page, and you can drag it by an empty spot.
+At a station and at an open Pier its top line, **Currently producing**, picks what workers make there.
+Under it is a job button for each kind of work there, with how many workers do it:
 
 | Place | Jobs |
 | --- | --- |
-| Crafting bench, anvil, cooking table, packing station | Craft, Haul |
+| Crafting bench, anvil, cooking table, packing station | Produce, Haul |
 | Stone furnace, canning station | Haul |
 | Reinforced furnace | Bellows, Glass blower, Haul |
 | Water pump | Pump |
@@ -842,7 +848,7 @@ Some recipes need a better tool:
 
 Nettle rope (1 nettle → 1 rope) is the one recipe a better tool spoils: it is made only at the bench and only with a wooden mallet.
 The mallet may be the one in the bench's hammer slot or one in your backpack, whichever hammer the other is.
-Asked for with a steel hammer and no mallet, the bench queues and loads nothing for it, does not take its mark, keeps the batches it had waiting, and says "Steel hammer will damage the fibers.", which the recipe's card says too.
+Asked for with a steel hammer and no mallet, the bench queues and loads nothing for it, refuses it under **Currently producing**, keeps the batches it had waiting, and says "Steel hammer will damage the fibers.", which the recipe's popup says too.
 Nettles can still be put into the bench's slots by hand, where they wait for a mallet.
 A worker needs the mallet in the slot, so a bench with one hammer slot makes either rope or what a steel hammer makes.
 
@@ -991,7 +997,7 @@ Tools take individual spaces, with room for up to a crate's worth.
 It packs one item every 1.5 seconds while you or an assigned worker work it.
 The crate being packed shows on the right with how full it is; a full crate waits there until someone takes it.
 
-- Craft: works the station.
+- Produce: works the station.
 - Haul: carries out the full crate, and anything it no longer packs, to storage; brings the good and empty crates, up to a stack of each ([hauling](#hauling)).
 
 Workers deliver the good straight to the station while its input has room.
@@ -1051,7 +1057,7 @@ Only when none of those has room does it go to the nearest storage taking everyt
 With none of those either, the load goes back, wherever it came from, to the nearest building whose output filter lets it out, up to one stack of it.
 Storage counts by the output filter set on it, so a new chest or placed crate, whose output row holds A, takes back anything it holds.
 A building with output slots has an output filter of what it outputs: a station its recipe's product, a farm plot its harvest, an open mine its ore and stone, and a packing station crates of its good.
-With no such place, the load stays in hand: the worker says "Holding … · no accepting storage" and goes on with the jobs of their list that need no hands, such as Craft, Bellows and Farm, until something takes it.
+With no such place, the load stays in hand: the worker says "Holding … · no accepting storage" and goes on with the jobs of their list that need no hands, such as Produce, Bellows and Farm, until something takes it.
 Workers send a load elsewhere when a filter changes or a slot fills while they carry it.
 A hauler sizes a load carried out again when picking it up, to what the place it goes to still has room for.
 A chest or pile near a source fills first and buffers the goods; without one, a gatherer walks each load to the nearest station with room.
@@ -1156,9 +1162,9 @@ Taking down the building or picking up a barrel gives the installed steel pipes 
 | Placed steel barrel | Fills its 50 L tank |
 | Cabin | Fills a mounted roof barrel through a pipe up the outside wall |
 | Tunnel site | Receives 300 L of fresh water for the stone lining |
-| Cooking table | A brass tap over a splash plate fills the water input for the next queued or marked batch |
+| Cooking table | A brass tap over a splash plate fills the water input for the next queued batch, or batch of what it produces |
 | Farm plot | Four low sprinkler heads top up the soil's 10 L water reserve |
-| Canning station | Berry jam for the next queued or marked can of jam |
+| Canning station | Berry jam for the next queued can of jam, or the next one it produces |
 
 A cabin can connect to the line before a roof barrel is mounted.
 Farm sprinklers spray whenever water arrives, even on fallow or ripe plots and when the soil reserve is full.
@@ -1568,9 +1574,9 @@ You can also take the stairs.
 Supply the dry dock with 30 wood planks, 10 wood parts and 5 steel parts for one boat with oars.
 To make one boat yourself, deliver the materials and choose **Build boat** or double-click the boat recipe to walk to the shed.
 The dry dock shows the material slots beside a progress bar for the whole boat.
-Click the boat recipe to put the hard hat on it. Assigned haulers bring materials from storage.
+Pick Boat under **Currently producing** in the Pier's Worker assignment window to put the hard hat on the boat recipe. Assigned haulers bring materials from storage.
 Assign a worker to **Build boats** to make a boat whenever a berth is free.
-Click the recipe again to take the hat off. A hull already started can be finished, and workers stop bringing supplies for the next one.
+Pick Nothing to take the hat off. A hull already started can be finished, and workers stop bringing supplies for the next one.
 Only one player or worker can work on a hull at a time.
 They fit the ribs to the keel, hammer on the planks and give the stern a final push. The boat floats off the slip and glides around the Pier into its reserved dock.
 It waits while a ferry lies at the end of the Pier.
@@ -1995,7 +2001,7 @@ The music volume setting also controls campfire songs and solo sounds.
 
 ## Limitations
 
-- Worker automation is limited to the jobs in the [job table](#job-buttons); workers do not hunt, cook by hand, place buildings or trade.
+- Worker automation is limited to the jobs in the [job table](#worker-assignment); workers do not hunt, cook by hand, place buildings or trade.
 - Workers use simple grid detours around water and buildings; this is not a full navigation system.
 - There is no pollution, vampire threat, or technology beyond steel in this POC.
 

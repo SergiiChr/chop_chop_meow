@@ -1,6 +1,6 @@
 namespace ChopChopMeow;
 
-/// <summary>A packing station's part of the Craft job: a packer works it while it has its good and a crate to pack it into; each crate filled is a round.</summary>
+/// <summary>A packing station's part of the Produce job: a packer works it while it has its good and a crate to pack it into; each crate filled is a round.</summary>
 internal sealed class PackCraft : Crafting {
     public PackCraft(World world) : base(world) { }
 

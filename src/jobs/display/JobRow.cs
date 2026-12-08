@@ -5,13 +5,14 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Which job's worker list is open under its button.</summary>
+/// <summary>Whether a page's Worker assignment window is open, and which job's worker list is open under its button.</summary>
 public sealed class JobChoice {
+    public bool Open;
     public JobKind? Job;
 }
 
 /// <summary>
-/// A place's job buttons, side by side along the bottom: each shows how many workers do it, and opens a list of workers to tick.
+/// A place's job buttons, one under another in the Worker assignment window: each shows how many workers do it, and opens a list of workers to tick under it.
 /// Each worker shows how many jobs they have elsewhere, listed on hover.
 /// </summary>
 /// <param name="redraw">Draws the page again after a job's list opens or closes.</param>
@@ -21,7 +22,7 @@ public partial class JobRow(UiKit kit, LiveUpdates live, Thing t, JobChoice choi
 
     public override void _Ready() {
         var jobs = world.Jobs(t);
-        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 12); AddChild(row);
+        AddThemeConstantOverride("separation", 8);
         var counts = new Label[jobs.Length];
         for (int i = 0; i < jobs.Length; i++) {
             var job = jobs[i];
@@ -36,7 +37,8 @@ public partial class JobRow(UiKit kit, LiveUpdates live, Thing t, JobChoice choi
             button.CustomMinimumSize = new Vector2(inner.GetCombinedMinimumSize().X + 32, 48);
             counts[i] = count;
             button.Pressed += () => { choice.Job = choice.Job == job ? null : job; redraw(); };
-            row.AddChild(button);
+            AddChild(button);
+            if (choice.Job == job) WorkerList(job);
         }
         var shown = new int[jobs.Length];
         var now = new int[jobs.Length];
@@ -50,7 +52,6 @@ public partial class JobRow(UiKit kit, LiveUpdates live, Thing t, JobChoice choi
                 shown[i] = now[i]; counts[i].Text = now[i].ToString();
             }
         });
-        if (choice.Job is JobKind open && jobs.Contains(open)) WorkerList(open);
     }
 
     /// <summary>The same Build job makes boats once the Pier is open.</summary>
@@ -70,7 +71,7 @@ public partial class JobRow(UiKit kit, LiveUpdates live, Thing t, JobChoice choi
     /// <summary>What a job does here: the table's words, with a haul's goods and a mine's crew named for the place.</summary>
     private string Hint(JobKind job) => job switch {
         JobKind.Haul when t.Kind == ThingKind.Farm => "Brings seeds and fertilizer, waters wheat with a steel bucket and carries the harvest to storage.",
-        JobKind.Build when BuildsBoats(job, t) => "Finishes boats in the shed. Starts new boats when the Boat recipe is marked and a berth is free.",
+        JobKind.Build when BuildsBoats(job, t) => "Finishes boats in the shed. Starts new boats when the Pier is producing Boat and a berth is free.",
         JobKind.Build when t.Kind == ThingKind.Pier => "Builds the supplied Pier with a hammer, then works on boats in the shed.",
         JobKind.Build when t.Kind == ThingKind.Mine => "Digs the entrance and fits the frame. Needs a pickaxe, then a hammer.",
         JobKind.Haul when t.Kind == ThingKind.Pier => "Brings materials to the Pier and its dry dock.",

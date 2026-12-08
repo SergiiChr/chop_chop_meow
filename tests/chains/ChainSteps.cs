@@ -81,8 +81,8 @@ internal sealed class ChainSite(World world) {
 
     /// <summary>Crates from wood.</summary>
     public void AddCrateBenches() {
-        Employ(Place(ThingKind.Bench, "planks", "steel_chisel"), JobKind.Craft, JobKind.Haul);
-        Employ(Place(ThingKind.Bench, "crate", "steel_hammer"), JobKind.Craft, JobKind.Haul);
+        Employ(Place(ThingKind.Bench, "planks", "steel_chisel"), JobKind.Produce, JobKind.Haul);
+        Employ(Place(ThingKind.Bench, "crate", "steel_hammer"), JobKind.Produce, JobKind.Haul);
     }
 
     /// <summary>
@@ -91,8 +91,8 @@ internal sealed class ChainSite(World world) {
     public void AddCannedStewChain() {
         Employ(Place(ThingKind.Cooktable, "meat_stew"), JobKind.Haul);
         Employ(Place(ThingKind.Furnace, "tin_bar"), JobKind.Haul);
-        Employ(Place(ThingKind.Anvil, "tin_sheet", "steel_hammer"), JobKind.Craft, JobKind.Haul);
-        Employ(Place(ThingKind.Bench, "tin_can", "steel_hammer"), JobKind.Craft, JobKind.Haul);
+        Employ(Place(ThingKind.Anvil, "tin_sheet", "steel_hammer"), JobKind.Produce, JobKind.Haul);
+        Employ(Place(ThingKind.Bench, "tin_can", "steel_hammer"), JobKind.Produce, JobKind.Haul);
         Employ(Place(ThingKind.Cannery, "canned_meat_stew"), JobKind.Haul);
     }
 
@@ -106,8 +106,8 @@ internal sealed class ChainSite(World world) {
             farm.Inventory.Add(Water.Liquid, 10);
             Employ(farm, JobKind.Farm, JobKind.Haul);
         }
-        Employ(Place(ThingKind.Cooktable, "flour", "mortar"), JobKind.Craft, JobKind.Haul);
-        Employ(Place(ThingKind.Cooktable, "dough"), JobKind.Craft, JobKind.Haul);
+        Employ(Place(ThingKind.Cooktable, "flour", "mortar"), JobKind.Produce, JobKind.Haul);
+        Employ(Place(ThingKind.Cooktable, "dough"), JobKind.Produce, JobKind.Haul);
         Employ(Place(ThingKind.Furnace, "bread"), JobKind.Haul);
         return farms;
     }
@@ -115,15 +115,15 @@ internal sealed class ChainSite(World world) {
     /// <summary>Steel pickaxes: iron bars, steel at the forge with one on the bellows and one hauling, parts at the anvil, handles and the pickaxe at benches.</summary>
     public void AddSteelPickChain() {
         Employ(Place(ThingKind.Furnace, "iron_bar"), JobKind.Haul);
-        var forge = Place(ThingKind.Reinforced);
+        var forge = Place(ThingKind.Reinforced, "steel_bar");
         Employ(forge, JobKind.Bellows); Employ(forge, JobKind.Haul);
-        Employ(Place(ThingKind.Anvil, tool: "steel_hammer"), JobKind.Craft, JobKind.Haul);
-        Employ(Place(ThingKind.Bench, "wood_parts", "steel_chisel"), JobKind.Craft, JobKind.Haul);
-        Employ(Place(ThingKind.Bench, "steel_pick", "steel_hammer"), JobKind.Craft, JobKind.Haul);
+        Employ(Place(ThingKind.Anvil, "steel_parts", "steel_hammer"), JobKind.Produce, JobKind.Haul);
+        Employ(Place(ThingKind.Bench, "wood_parts", "steel_chisel"), JobKind.Produce, JobKind.Haul);
+        Employ(Place(ThingKind.Bench, "steel_pick", "steel_hammer"), JobKind.Produce, JobKind.Haul);
     }
 
     /// <summary>One packing station for each product.</summary>
     public void AddPackers(string[] products) {
-        foreach (string product in products) { var packer = Place(ThingKind.Packer); world.SetPacking(packer, product); Employ(packer, JobKind.Craft, JobKind.Haul); }
+        foreach (string product in products) { var packer = Place(ThingKind.Packer); world.SetPacking(packer, product); Employ(packer, JobKind.Produce, JobKind.Haul); }
     }
 }

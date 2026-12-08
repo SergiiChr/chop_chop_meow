@@ -211,12 +211,12 @@ public partial class Game {
     private async Task CheckDraggingAJobBelowAnotherMakesItComeAfter() {
         var (bench, worker) = await OpenBenchWorkerPage();
         float Row(string job) => Named($"drop_{job}_{bench.Id}")!.GlobalPosition.Y;
-        Require(Row("craft") < Row("haul"), "A worker put on a bench must list Craft before Haul.");
+        Require(Row("produce") < Row("haul"), "A worker put on a bench must list Produce before Haul.");
         var held = await HoldOver(await At(OnPage("grip_0")!), await AtFoot(Named($"drop_haul_{bench.Id}")!));
         Require(OnPage("drop_mark") is { Visible: true } mark && mark.GlobalPosition.Y > Row("haul") && OnPage("lifted") != null,
             "A job dragged by its grip must follow the mouse and mark where it would land.");
         await LetGo(held);
-        await Until(() => OnPage("lifted") == null && Named($"drop_haul_{bench.Id}") != null && Row("haul") < Row("craft"), "the craft job landing below the haul job", 2);
+        await Until(() => OnPage("lifted") == null && Named($"drop_haul_{bench.Id}") != null && Row("haul") < Row("produce"), "the produce job landing below the haul job", 2);
         await CloseWorkerPage(bench, worker);
     }
 
@@ -258,6 +258,7 @@ public partial class Game {
         var worker = AddWorker(Hosted, world.Player + Vector2.One); await Frames();
         await ClickOn(forge);
         var job = world.Jobs(Shown(forge))[0];
+        await OpenWorkers();
         await Click(Named($"job_{job.Id()}")!); await Click(Named($"duty_{worker.Id}")!);
         await Until(() => World.HasDuty(worker, forge.Id, job), "the tick giving the worker the job", 2);
         await Click(Named($"duty_{worker.Id}")!);

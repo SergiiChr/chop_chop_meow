@@ -433,6 +433,7 @@ public static class CabinChecks {
         var hut = world.Add(ThingKind.Hut, world.Player + new Vector2(2, 0));
         var sign = world.Add(ThingKind.Signpost, world.Player + new Vector2(1, 2));
         var furnace = world.Add(ThingKind.Furnace, world.Player + new Vector2(-2, 1));
+        world.SetRecipe(furnace, "iron_bar");
         furnace.Processing = true;
         var order = new TradeOrder { Goods = new() { ["wood"] = 1 }, Buying = false, Value = 12, Signpost = sign.Id };
         PlaceOrder(world, order);

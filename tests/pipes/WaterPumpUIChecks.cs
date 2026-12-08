@@ -157,6 +157,7 @@ public partial class Game {
         var stand = pump.ToWorld(World.BellowsStand);
         Warp(Hosted, stand + new Vector2(.5f, -.65f));
         await ClickOn(pump);
+        await OpenWorkers();
         Require(Named("job_pump") != null, "A pump should offer the Pump job.");
         var gauge = OnPage("pump_pressure") as Godot.Range;
         Require(gauge is { Value: 0, MaxValue: 5 } && gauge.IsVisibleInTree() && HasLabel(panel, "Pressure"),

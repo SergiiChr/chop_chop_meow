@@ -174,7 +174,7 @@ public partial class Game : Node, IGameFlow {
         messages = new MessageStack(() => Style.Outlined(Style.Wrapped("", 17))) { Name = "messages", AnchorRight = 1, OffsetTop = 56 }; ui.AddChild(messages);
         // The menus and pages added after it cover it.
         goalPopup = new GoalPopup(world, sounds, OpenGoalFromPopup, () => findPrompt.Visible || sheet.Visible); ui.AddChild(goalPopup);
-        ui.AddChild(panel.ToolsWindow); ui.AddChild(panel); ui.AddChild(bag);
+        ui.AddChild(panel.ToolsWindow); ui.AddChild(panel); ui.AddChild(bag); ui.AddChild(panel.Workers); ui.AddChild(panel.Details);
         resourceList = new ResourceList(kit, player, panel); ui.AddChild(resourceList);
         deathLabel = new DeathLabel(world); ui.AddChild(deathLabel);
         damageEdges = new DamageEdges(); damageEdges.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -446,7 +446,7 @@ public partial class Game : Node, IGameFlow {
         if (ev is InputEventKey key && key.Pressed && !key.Echo) {
             switch (key.PhysicalKeycode) {
                 case Key.Escape:
-                    if (!cursor.Empty) cursor.Release(); else if (!player.TryCancelMode() && !player.CancelEntry()) { if (panel.Visible || bag.Visible) panel.Close(); else menu.Open(); }
+                    if (!cursor.Empty) cursor.Release(); else if (panel.Details.Visible) panel.Details.Close(); else if (!player.TryCancelMode() && !player.CancelEntry()) { if (panel.Visible || bag.Visible) panel.Close(); else menu.Open(); }
                     RefreshLive(); break;
                 case Key.Bracketleft: view.TurnOverheadCamera(-1); break;
                 case Key.Bracketright: view.TurnOverheadCamera(1); break;

@@ -26,8 +26,10 @@ public partial class Game {
         var chest = Hosted.Add(ThingKind.Chest, world.Player + new Vector2(-2, 0));
         var crate = Hosted.Add(ThingKind.Crate, world.Player + new Vector2(2, 0)); await Frames();
         panel.Select(Shown(chest)); await Frames();
+        await OpenWorkers();
         Require(OnPage("job_haul") != null, "A chest's page must offer Haul.");
         panel.Select(Shown(crate)); await Frames();
+        await OpenWorkers();
         Require(OnPage("job_haul") != null, "A placed crate's page must offer Haul.");
         await Click(Named("filters")!);
         Require(OnPage("filter_in") != null && OnPage("filter_out") != null, "A placed crate's filter must show a row of what workers bring and one of what they take.");
@@ -58,14 +60,14 @@ public partial class Game {
     private async Task CheckAJobBelowAHaulGroupDragsIntoIt() {
         var (bench, worker) = await OpenBenchWorkerPage();
         var anvil = Hosted.Add(ThingKind.Anvil, world.Player + new Vector2(-4, 0));
-        Hosted.SetDuty(worker, anvil, JobKind.Craft, true); Hosted.SetDuty(worker, anvil, JobKind.Haul, true);
+        Hosted.SetDuty(worker, anvil, JobKind.Produce, true); Hosted.SetDuty(worker, anvil, JobKind.Haul, true);
         await Until(() => OnPage("job_3") != null, "the worker's page listing the anvil's jobs", 2);
         await Click(Named("new_group")!);
         await Until(() => OnPage("group_1") != null, "the new haul group's box", 2);
         await LetGo(await HoldOver(await At(OnPage("grip_1")!), await At(OnPage("group_1")!)));
         await Until(() => OnPage("group_1")?.FindChild($"drop_haul_{bench.Id}", true, false) != null, "the bench's haul showing inside the group", 2);
         // The group goes above the anvil's haul, which is then the row right under its box.
-        await LetGo(await HoldOver(await At(OnPage("grip_3")!), await AtFoot(Named($"drop_craft_{anvil.Id}")!)));
+        await LetGo(await HoldOver(await At(OnPage("grip_3")!), await AtFoot(Named($"drop_produce_{anvil.Id}")!)));
         await Until(() => OnPage("group_1") is Control box && Named($"drop_haul_{anvil.Id}") is Button below && box.GlobalPosition.Y < below.GlobalPosition.Y, "the group landing above the anvil's haul", 2);
         // The anvil's haul is the fourth entry, the group, holding the bench's haul, the third.
         var held = await HoldOver(await At(OnPage("grip_3")!), await At(OnPage("group_1")!));

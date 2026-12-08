@@ -20,8 +20,6 @@ public partial class Game {
         Require(panel.Page == Page.Craft, "C must open the hand recipe cards.");
         RequireRecipeCardsFit(world.HandRecipes);
         foreach (string tool in new[] { "steel_chisel", "mortar" }) Give(Hosted, tool);
-        await Until(() => Named("craft_flour")?.FindChild("inputs", true, false) is Control { Visible: true },
-            "the hand recipe cards showing ingredients after their tools arrive", 2);
         await Frames(5);
         RequireRecipeCardsFit(world.HandRecipes);
         EmptyBackpack(Hosted); await CloseWithEsc();
@@ -35,21 +33,12 @@ public partial class Game {
         var recipes = StationRecipes.Where(pair => pair.Recipe.Station == kind).ToArray();
         var ids = recipes.Select(pair => pair.Id);
         RequireRecipeCardsFit(ids);
-        if (kind == ThingKind.Bench) {
-            Give(Hosted, "steel_hammer");
-            await Until(() => Named("craft_nettle_rope")?.FindChild("lacks", true, false) is Label { Text: "Steel hammer will damage the fibers." },
-                "the nettle rope showing its steel hammer warning", 2);
-            await Frames(5);
-            RequireRecipeCardsFit(ids);
-        }
         foreach (var recipe in recipes.Select(pair => pair.Recipe).Where(recipe => recipe.Tool != "").DistinctBy(recipe => (recipe.Tool, recipe.Tier))) {
             string tool = world.Data.PlainestTool(recipe.Tool, recipe.Tier, kind);
             if (Hosted.Carried(tool) == 0) Give(Hosted, tool);
             if (world.Data.FixedTool(kind, recipe.Tool) != null)
                 Require(Hosted.SlotTool(station, tool), $"The {kind} must accept its {tool}.");
         }
-        await Until(() => ids.All(id => Named($"craft_{id}")?.FindChild("inputs", true, false) is Control { Visible: true }),
-            $"the {kind}'s recipe cards showing every recipe's ingredients", 2);
         await Frames(5);
         RequireRecipeCardsFit(ids);
         if (kind == ThingKind.Bench) {

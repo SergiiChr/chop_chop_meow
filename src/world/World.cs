@@ -46,9 +46,9 @@ public sealed class Thing {
     internal string NextRecipe => Batches > 0 ? Asked : Keep;
     /// <summary>The recipe of a station's batch in progress, or empty between batches.</summary>
     [JsonIgnore] public string Making { get => making ?? ""; set => making = value == "" ? null : value; }
-    /// <summary>The recipe workers keep a station making once the batches asked of it are done, or empty. A marked station is on its marked recipe: asking for batches marks their recipe.</summary>
+    /// <summary>The recipe workers keep a station producing once the batches asked of it are done, or empty for Nothing; asking for batches leaves it as it is.</summary>
     [JsonIgnore] public string Keep { get => keep ?? ""; set => keep = value == "" ? null : value; }
-    /// <summary>The one recipe a player asked a station for batches of last, or the one it lost its mark on since; a station with nothing to make stays on it.</summary>
+    /// <summary>The one recipe a player asked a station for batches of last, or the one it produced before it was set to Nothing; a station with nothing to make stays on it.</summary>
     [JsonIgnore] public string Asked { get => asked ?? ""; set => asked = value == "" ? null : value; }
     /// <summary>How many batches of <see cref="Asked"/> still wait; a batch leaves the count as it starts.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Batches { get; set; }
@@ -62,7 +62,7 @@ public sealed class Thing {
     [JsonInclude, JsonPropertyName("Keep"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] internal string? SavedKeep { get => keep; set => Keep = value ?? ""; }
     [JsonInclude, JsonPropertyName("Asked"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] internal string? SavedAsked { get => asked; set => Asked = value ?? ""; }
     public float Progress { get; set; }
-    /// <summary>Whether a batch is in progress; setting it starts one for the mark unless one is already going, as a packing station packs.</summary>
+    /// <summary>Whether a batch is in progress; setting it starts one for what the station produces unless one is already going, as a packing station packs.</summary>
     [JsonIgnore] public bool Processing { get => Batch != BatchFor.None; set => Batch = !value ? BatchFor.None : Batch == BatchFor.None ? BatchFor.Mark : Batch; }
     /// <summary>Rounds of work ended here since the world loaded; a worker reads their job list again after each.</summary>
     [JsonIgnore] public int Rounds { get; set; }
@@ -371,7 +371,7 @@ public sealed class SaveState {
     /// Raised whenever a change would make saves written before it load wrong.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 35;
+    public int Version { get; set; } = 36;
     public ThingList Things { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
@@ -754,8 +754,6 @@ public sealed partial class World {
     }
     // Extra sleep steps stay silent so ordinary sounds do not pile up at the accelerated rate.
     internal void Play(string sound, Vector2 at) { if (!Sleep.AdvancingTime) Sound?.Invoke(sound, at); }
-    /// <summary>The recipe game data names for a station placed or loaded without one, or empty.</summary>
-    private string StartingRecipe(ThingKind kind) => Data.Buildings.TryGetValue(kind, out var building) ? building.Recipe : "";
     public Thing Add(ThingKind kind, Vector2 pos, int remaining = 0, float rotation = 0) {
         var t = new Thing {
             Id = S.NextId++,
@@ -763,7 +761,6 @@ public sealed partial class World {
             Pos = pos,
             Rotation = rotation,
             Remaining = remaining,
-            Keep = StartingRecipe(kind),
             BedBuiltAt = kind == ThingKind.StrawBed ? Time : 0
         };
         if (kind == ThingKind.Boat) t.Boat = new BoatState();
@@ -1175,7 +1172,7 @@ public sealed partial class World {
     public static bool PlayersWork(Thing t) => t.Kind == ThingKind.Packer || t.Processing || t.Batches > 0;
     /// <summary>Whether a paid worker is hammering at a station right now.</summary>
     public bool CrewHammers(Thing anvil) {
-        foreach (var w in S.Workers) if (w.Assignment == anvil.Id && w.WageDebt <= 0 && w.WorkState == WorkerWorkState.Hammering && HasDuty(w, anvil.Id, JobKind.Craft)) return true;
+        foreach (var w in S.Workers) if (w.Assignment == anvil.Id && w.WageDebt <= 0 && w.WorkState == WorkerWorkState.Hammering && HasDuty(w, anvil.Id, JobKind.Produce)) return true;
         return false;
     }
     public void Consume(string item) {
@@ -1224,30 +1221,20 @@ public sealed partial class World {
         t.Burn += Data.CampfireSeconds; Say($"Campfire fed: +{Data.CampfireHours:0} hours of light.");
     }
     /// <summary>
-    /// Marks the recipe workers keep a station making once the batches asked of it are done; an empty one clears the mark.
-    /// A mark on another recipe than the one the station is on turns the station to it and drops the batches that waited; <see cref="MarkBlock"/> says when it cannot.
+    /// Sets the recipe workers keep a station producing once the batches asked of it are done; an empty one is Nothing.
+    /// The station finishes its batch and the batches that wait first, and starts the new recipe once haulers or a player have taken out what another recipe left in its slots.
+    /// A recipe whose only tool there is too hard for it is refused in the recipe's own words (<see cref="TooHardBlock"/>).
     /// </summary>
     public void SetRecipe(Thing t, string recipe) {
         if (recipe != "" && !Makes(t, recipe)) return;
         if (Busy() || Forwarded(Verb.SetRecipe, t.Id, item: recipe)) return;
-        // Only the server knows the mark as it is now: a window's copy can still show the one from before its last click.
+        // Only the server knows the recipe as it is now: a window's copy can still show the one from before its last pick.
         if (recipe == t.Keep) return;
-        if (MarkBlock(t, recipe) is string blocked) { Say(blocked); return; }
-        // A station that loses its mark with no batches waiting stays on the recipe it was marked with.
+        if (recipe != "" && TooHardBlock(t, Data.Recipes[recipe]) is string tooHard) { Say(tooHard); return; }
+        // A station set to produce Nothing with no batches waiting stays on the recipe it was producing.
         if (recipe == "" && t.Batches == 0) t.Asked = t.Keep;
-        else if (recipe != "" && recipe != Selected(t)) Ask(t, recipe, 0);
         t.Keep = recipe;
     }
-    /// <summary>
-    /// Why a station's mark cannot move to a recipe now, or null: a mark turns a station to another recipe only while no batch is worked and its slots are empty,
-    /// and never to one whose only tool there is too hard for it (<see cref="TooHardBlock"/>), so a refused recipe leaves the station and its waiting batches as they were.
-    /// Taking the mark off, and marking the recipe the station is on, are never refused.
-    /// </summary>
-    public string? MarkBlock(Thing t, string recipe) =>
-        recipe == "" || recipe == Selected(t) ? null
-        : TooHardBlock(t, Data.Recipes[recipe]) is string tooHard ? tooHard
-        : t.Processing ? Busy(t)
-        : t.Inventory.Count > 0 ? $"Empty the {Lower(Data.Name(t.Kind))}'s slots first." : null;
     private string Busy(Thing t) => $"The {Lower(Data.Name(t.Kind))} has to finish its batch first.";
     // The first recipe on each kind's board, found once.
     private readonly Dictionary<ThingKind, string> firstRecipes = new();
@@ -1347,7 +1334,7 @@ public sealed partial class World {
     /// <summary>
     /// Asks a station for batches of a recipe and loads their inputs and one fuel each from the backpack, on top of what the station holds.
     /// A station counts batches of one recipe at a time.
-    /// The recipe asked for gets the station's mark, so workers go on making it once the batches are done.
+    /// What workers produce there stays as it is: once the batches are done, the station goes back to it.
     /// Turning from the recipe it is on to another drops the batches still waiting and keeps in its slots the inputs the new recipe uses and the fuel it burns;
     /// the rest goes into the backpack, and only what the first batches still lack loads from it.
     /// A recipe whose only tool there is too hard for it is refused in the recipe's own words (<see cref="TooHardBlock"/>).
@@ -1365,7 +1352,6 @@ public sealed partial class World {
         string? missing = BatchShort(t, recipe);
         bool switching = recipe != Selected(t);
         if (switching) Unload(t, SelectedRecipe(t), r);
-        t.Keep = recipe;
         Ask(t, recipe, waiting + batches);
         batches = t.Batches - waiting;
         // What loads, loads; one message names all that is still missing for the first batch, or else why the fuel slot takes no fuel.
@@ -3345,9 +3331,8 @@ public sealed partial class World {
             if (SlotRules(t.Kind).Length > 0 && t.Tools == null || Burns(t.Kind) && t.Burner == null || t.Kind == ThingKind.Signpost && t.Wages == null
                 || t.Kind is ThingKind.Signpost or ThingKind.Farm or ThingKind.Packer or ThingKind.Mine && t.Output == null) return false;
             if (t.Keep != "" && !Makes(t, t.Keep) || t.Making != "" && !Makes(t, t.Making)) return false;
-            // Batches wait only for the recipe asked for, which is the one in progress when there is one, and the marked one on a station with a mark.
+            // Batches wait only for the recipe asked for, which is the one in progress when there is one.
             if (t.Batches is < 0 or > MaxQueued || t.Asked != "" && !Makes(t, t.Asked) || t.Batches > 0 && (t.Asked == "" || t.Making != "" && t.Making != t.Asked)) return false;
-            if (t.Batches > 0 && t.Keep != "" && t.Keep != t.Asked) return false;
         }
         foreach (var w in save.Workers)
             if (w == null || w.HealthLost is not (>= 0 and < Worker.FullHealth)

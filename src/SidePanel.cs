@@ -101,6 +101,10 @@ public partial class SidePanel : MovableWindow {
     public BackpackDrawer Bag { get; }
     /// <summary>The Tools window beside the panel, level with the top of the page under its title, which a page fills through <see cref="ShowTools"/>; it follows the panel.</summary>
     public ToolsWindow ToolsWindow { get; }
+    /// <summary>The Worker assignment window over the panel, which a page fills through <see cref="ShowWorkers"/>.</summary>
+    public WorkerWindow Workers { get; }
+    /// <summary>The bigger details of a recipe a click on a station's card shows beside the panel.</summary>
+    public RecipeDetails Details { get; }
     private bool toolsShown;
     /// <summary>Room right of and below a page for the pills that sit on its slots' corners.</summary>
     public const int PillRoom = 8;
@@ -133,6 +137,8 @@ public partial class SidePanel : MovableWindow {
         Bag = new BackpackDrawer(kit, this);
         AddChild(DoorKey);
         ToolsWindow = new ToolsWindow();
+        Workers = new WorkerWindow(kit, this);
+        Details = new RecipeDetails(kit, this);
         var frame = new HBoxContainer(); frame.AddThemeConstantOverride("separation", 20); AddChild(frame);
         // Boxes on the panel pass a press on their own surface on, so it moves the panel.
         board = new PanelContainer { Visible = false, SizeFlagsVertical = SizeFlags.ShrinkBegin, MouseFilter = MouseFilterEnum.Pass }; frame.AddChild(board);
@@ -179,6 +185,8 @@ public partial class SidePanel : MovableWindow {
         // The Tools window stays up while a page that fills it draws again; Fit hides it once no page does.
         ToolsWindow.Clear();
         toolsShown = false;
+        Workers.Clear(redrawing);
+        if (!redrawing) Details.Close();
         OffsetLeft = LeftEdge; scroll.ScrollVertical = 0;
         Bag.Clear();
     }
@@ -190,7 +198,7 @@ public partial class SidePanel : MovableWindow {
     public bool Shows(PagePanel shown) => page == shown;
 
     /// <summary>Leaves only the backpack drawer on screen, so the camera keeps the player centred.</summary>
-    public void DrawerOnly() { Visible = false; ToolsWindow.Visible = false; view.PanelOpen = false; }
+    public void DrawerOnly() { Visible = false; ToolsWindow.Visible = false; Workers.Visible = false; Details.Close(); view.PanelOpen = false; }
 
     /// <summary>
     /// Shows or hides the backpack under the open page and keeps the page, as the player sees it: a list that hid it makes room for it.
@@ -205,7 +213,7 @@ public partial class SidePanel : MovableWindow {
     /// <summary>Opens a page, or closes it if it is the one showing.</summary>
     public void Toggle(Page name) { if (Page == name) Close(); else Open(name); }
 
-    public void Close() { cursor.Release(); Visible = false; Bag.Opened = false; ToolsWindow.Visible = false; view.PanelOpen = false; Page = Page.None; page = null; }
+    public void Close() { cursor.Release(); Visible = false; Bag.Opened = false; ToolsWindow.Visible = false; Workers.Visible = false; Details.Close(); view.PanelOpen = false; Page = Page.None; page = null; }
 
     /// <summary>Whether the open page shows something that has gone, and so closes or gives way on the next refresh.</summary>
     public bool SubjectGone => page is { Current: false };
@@ -320,6 +328,12 @@ public partial class SidePanel : MovableWindow {
         return ToolsWindow.Content;
     }
 
+    /// <summary>Shows the Worker assignment window and gives the column a page fills it with; <paramref name="close"/> is what its close button does.</summary>
+    public VBoxContainer ShowWorkers(Action close) {
+        Workers.Close = close;
+        return Workers.Content;
+    }
+
     /// <summary>
     /// Hands over the page's own long list, such as a recipe board's, so <see cref="Fit"/> lets it scroll in the room the rest of the page leaves rather than push that out of view.
     /// A list handed over when the page draws again takes the height of the one before it at once, and its place once its rows have their size; it is hidden until then.
@@ -352,6 +366,8 @@ public partial class SidePanel : MovableWindow {
     public void Fit() {
         if (!Visible) return;
         ToolsWindow.Visible = toolsShown;
+        Workers.Fit();
+        Details.Fit();
         if (toolsShown) {
             ToolsWindow.Fit();
             // Left of the panel, or right of it where the panel stands too near the screen's left edge for it unrolled, so it keeps its side while it unrolls.

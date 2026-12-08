@@ -25,7 +25,7 @@ internal static class IdleChecks {
         world.Add(ThingKind.Signpost, new Vector2(24, 10));
         var near = world.Add(ThingKind.Campfire, new Vector2(10, 18));
         world.Add(ThingKind.Campfire, new Vector2(30, 30));
-        var crafter = Staff(world, bench, JobKind.Craft);
+        var crafter = Staff(world, bench, JobKind.Produce);
         Work(world, 60, () => Seated(crafter));
         Require(Seated(crafter) && crafter.Pos.DistanceTo(near.Pos) < 1.6f,
             $"a worker whose jobs cannot be done should sit at the nearest campfire, not {crafter.Pos.DistanceTo(near.Pos):0.0} m from it");
@@ -65,7 +65,7 @@ internal static class IdleChecks {
         var world = FundedWorld(data);
         var fire = world.Add(ThingKind.Campfire, new Vector2(20, 20));
         var bench = Bench(world, new Vector2(10, 10), "planks", "steel_chisel");
-        var crafter = Staff(world, bench, JobKind.Craft);
+        var crafter = Staff(world, bench, JobKind.Produce);
         Require(fire.Burn == 0 && fire.Inventory["wood"] == 0, "the campfire should start out with no wood and unlit");
         Work(world, 60, () => Seated(crafter));
         Work(world, 1);
@@ -94,7 +94,7 @@ internal static class IdleChecks {
         var world = EmptyWorld(data);
         var bench = Bench(world, new Vector2(10, 10), "planks", "steel_chisel");
         var post = world.Add(ThingKind.Signpost, new Vector2(24, 10));
-        var crafter = Staff(world, bench, JobKind.Craft);
+        var crafter = Staff(world, bench, JobKind.Produce);
         Work(world, 60, () => crafter.Pos.DistanceTo(post.Pos) < 3);
         Require(crafter.Pos.DistanceTo(post.Pos) < 3, $"a worker whose jobs cannot be done should wait at the trading post, not {crafter.Pos.DistanceTo(post.Pos):0} m from it");
         Require(crafter.Status.Contains("wood", StringComparison.OrdinalIgnoreCase), $"a waiting worker's status should say what their first job lacks, not \"{crafter.Status}\"");
