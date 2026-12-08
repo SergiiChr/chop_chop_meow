@@ -180,7 +180,15 @@ public sealed partial class WolfReview : Node {
     private void ReportSwings() {
         if (!listening) { listening = true; World.CombatImpacted += hit => swingHit |= hit.Kind == CombatantKind.Wolf; }
         var swing = World.Me.Swing;
-        if (swing is Swing started && watched == null) { swingStart = Against(started.Aim); swingHit = false; nearest = float.PositiveInfinity; nearestAt = ""; }
+        if (swing is Swing started && watched == null) {
+            swingStart = Against(started.Aim); swingHit = false; nearest = float.PositiveInfinity; nearestAt = "";
+            // How the swing was asked for, and whether the body is drawn facing the way the game aims it.
+            string keys = string.Concat(new[] { Key.W, Key.A, Key.S, Key.D }.Where(Input.IsPhysicalKeyPressed).Select(key => key.ToString()));
+            string by = Input.IsMouseButtonPressed(MouseButton.Right) ? "right click" : Input.IsMouseButtonPressed(MouseButton.Left) ? "left click" : "Space";
+            float drawn = Mathf.RadToDeg(ActorAnimation.Forward(View.PlayerRig.Root.Rotation.Y).AngleTo(started.Aim));
+            var pointer = View.ToWorld(GetViewport().GetMousePosition()) - World.Player;
+            swingAsked = FormattableString.Invariant($"by {by}, keys held [{keys}], body drawn {drawn:0} degrees off the aim, pointer {Mathf.RadToDeg(pointer.AngleTo(started.Aim)):0} degrees off the aim at {pointer.Length():0.0} m, pointer on wolf {View.PickWolf(GetViewport().GetMousePosition()) != null}");
+        }
         // A weapon's working end is traced through the part of its swing that strikes: note how near the wolf it came, and where the wolf was then.
         if (swing is Swing now && watched is Swing before && WeaponSwing.Of(now.Action) is WeaponSwing weapon && World.S.Wolves.Count > 0) {
             float gap = weapon.GapDuring(World.Player, now.Aim, World.S.Wolves[0], before.Elapsed, now.Elapsed);
@@ -192,7 +200,8 @@ public sealed partial class WolfReview : Node {
             string landing = float.IsFinite(nearest)
                 ? FormattableString.Invariant($"nearest, its working end was {Math.Max(0, nearest):0.00} m from the wolf's body, with the wolf {nearestAt}")
                 : $"at the landing the wolf was {Against(ended.Aim)}";
-            string line = $"{kind}: {(swingHit ? "HIT" : "miss")}. Wolf at the start {swingStart}; {landing}.";
+            float facing = Mathf.RadToDeg(ActorAnimation.Forward(View.PlayerRig.Root.Rotation.Y).AngleTo(ended.Aim));
+            string line = $"{kind}: {(swingHit ? "HIT" : "miss")}. Wolf at the start {swingStart}; {landing}. Asked {swingAsked}; at the end the body is drawn {facing:0} degrees off the aim.";
             World.Say(line);
             GD.Print("SWING " + line);
         }
@@ -200,6 +209,7 @@ public sealed partial class WolfReview : Node {
     }
 
     private float nearest;
+    private string swingAsked = "";
     private string nearestAt = "";
 
     /// <summary>The four movement keys, each with the keys to its left and right, as (x, y) on screen.</summary>

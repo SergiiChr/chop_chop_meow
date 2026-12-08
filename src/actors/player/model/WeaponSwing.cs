@@ -194,28 +194,18 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
     public bool TouchesDuring(Vector2 player, Vector2 aim, Wolf wolf, float from, float until, bool bent = false) =>
         GapDuring(player, aim, wolf, from, until, bent) <= 0;
 
-    /// <summary>
-    /// A wolf's body as a weapon meets it, measured on the model: how far above the ground it starts, under the chest,
-    /// and half its width at the shoulders. Its legs and its tail beyond the root are too thin to count.
-    /// </summary>
-    private const float WolfLegs = .3f, WolfShoulders = .21f;
-    private const int WolfSections = 9;
+    /// <summary>How many points along the working end are tried against a wolf.</summary>
+    private const int EdgePoints = 5;
 
     /// <summary>
-    /// How far the working end stays from the wolf's body between two moments of the swing, in metres: zero or less
-    /// when it touches, and endless outside the part of the swing that strikes.
-    /// The body is the wolf as drawn: as long as it is from the root of its tail to its nose, as wide, and as deep from
-    /// its back down to its chest, at the height its leap or its rearing has it.
+    /// How far the working end stays from the wolf as drawn (<see cref="WolfBodies.GapTo"/>) between two moments of the
+    /// swing, in metres: zero or less when it touches, and endless outside the part of the swing that strikes.
     /// </summary>
     public float GapDuring(Vector2 player, Vector2 aim, Wolf wolf, float from, float until, bool bent = false) {
         from = Math.Max(from, ActiveFrom);
         until = Math.Min(until, ActiveUntil);
         if (from > until) return float.PositiveInfinity;
-        var (tail, nose) = WolfBodies.Body(wolf);
         var side = BodySide.Out(aim, BodySide.Left);
-        float high = WolfBodies.Top(wolf), low = high - WolfBodies.StandingTop + WolfLegs;
-        var rear = new Vector3((tail - player).Dot(side), 0, (tail - player).Dot(aim));
-        var front = new Vector3((nose - player).Dot(side), 0, (nose - player).Dot(aim));
         float gap = float.PositiveInfinity;
         // A long tick traces the space between frames rather than jumping the working end over a target.
         int steps = Math.Max(1, (int)MathF.Ceiling((until - from) * 120));
@@ -225,14 +215,12 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
             if (bent) frame = BentFrame(frame);
             var fist = bent ? frame.Grip : ArmReach.InRightHand(ActorAnimation.PoseAt(Action, elapsed, false), Vector3.Zero);
             var held = Held(frame, fist, out _);
-            Vector3 a = held * edgeStart, b = held * edgeEnd;
-            for (int i = 0; i < WolfSections; i++) {
-                var under = rear.Lerp(front, i / (WolfSections - 1f));
-                var nearest = Geometry3D.GetClosestPointsBetweenSegments(a, b, under with { Y = low }, under with { Y = high });
-                gap = Math.Min(gap, nearest[0].DistanceTo(nearest[1]));
+            for (int i = 0; i < EdgePoints; i++) {
+                var point = held * edgeStart.Lerp(edgeEnd, i / (EdgePoints - 1f));
+                gap = Math.Min(gap, WolfBodies.GapTo(wolf, player + side * point.X + aim * point.Z, point.Y));
             }
         }
-        return gap - radius - WolfShoulders;
+        return gap - radius;
     }
 
     /// <summary>Whether the working end reaches a body running upright from its feet to its head.</summary>

@@ -871,22 +871,25 @@ public partial class WorldView : Node3D {
         return best;
     }
 
-    /// <summary>How near the pointer's line of sight has to pass a wolf's spine to be on the wolf, in metres.</summary>
-    private const float PointerOnWolf = .38f;
+    /// <summary>How near the pointer's line of sight has to pass the drawn wolf to be on it, in metres: a finger's width of forgiveness.</summary>
+    private const float PointerOnWolf = .06f;
 
-    /// <summary>The wolf whose body the pointer is over, the nearest to the camera when it is over several.</summary>
+    /// <summary>The wolf whose drawn body the pointer is over (<see cref="WolfBodies.GapTo"/>), the nearest to the camera when it is over several.</summary>
     public Wolf? PickWolf(Vector2 screen) {
         SyncCamera();
         var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
         Wolf? best = null; float nearest = float.MaxValue;
         foreach (var wolf in World.Wolves) {
             if (!World.Sees(wolf.Pos)) continue;
-            var (tail, nose) = WolfBodies.Body(wolf);
-            // Along the middle of its body, between its chest and its back.
-            float height = World.WalkingHeight(wolf.Pos) + WolfBodies.Top(wolf) - WolfBodies.StandingTop * .35f;
-            var points = Geometry3D.GetClosestPointsBetweenSegments(origin, origin + direction * 500, To3(tail, height), To3(nose, height));
-            float away = origin.DistanceTo(points[0]);
-            if (points[0].DistanceTo(points[1]) <= PointerOnWolf && away < nearest) { nearest = away; best = wolf; }
+            float ground = World.WalkingHeight(wolf.Pos);
+            // Along the line of sight where it passes the wolf, a few centimetres at a time.
+            float middle = (To3(wolf.Pos, ground + .5f) - origin).Dot(direction);
+            for (float along = middle - 1.6f; along <= middle + 1.6f; along += .04f) {
+                var point = origin + direction * along;
+                if (along >= nearest || WolfBodies.GapTo(wolf, new Vector2(point.X, point.Z), point.Y - ground) > PointerOnWolf) continue;
+                nearest = along; best = wolf;
+                break;
+            }
         }
         return best;
     }

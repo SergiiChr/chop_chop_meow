@@ -1627,6 +1627,7 @@ Starting a doorway action interrupts a swing before it lands.
 The axe rises once and comes down into the overhead chop.
 A steel axe lands its overhead chop 0.4 seconds into the swing.
 The sideways sweep hits each body in its path as the blade passes it, from left to right.
+It passes over the body of a wolf on the ground but clips its head, which the wolf carries higher than its back.
 Axe swings take turns:
 
 - the overhead chop comes down on a strip straight ahead, out to 1.35 metres;
