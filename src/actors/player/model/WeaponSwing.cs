@@ -211,6 +211,32 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
             halfWidth, swing.Elapsed, until, bent);
     }
 
+    /// <summary>
+    /// How far the working end stays from the wolf's body between two moments of the swing, in metres: zero or less
+    /// when it touches, and endless outside the part of the swing that strikes.
+    /// </summary>
+    public float GapDuring(Vector2 player, Vector2 aim, Wolf wolf, float from, float until) {
+        var (tail, nose) = WolfBodies.Body(wolf);
+        var side = BodySide.Out(aim, BodySide.Left);
+        float y = WolfBodies.Top(wolf) - .22f;
+        var first = new Vector3((tail - player).Dot(side), y, (tail - player).Dot(aim));
+        var last = new Vector3((nose - player).Dot(side), y, (nose - player).Dot(aim));
+        from = Math.Max(from, ActiveFrom);
+        until = Math.Min(until, ActiveUntil);
+        float gap = float.PositiveInfinity;
+        if (from > until) return gap;
+        int steps = Math.Max(1, (int)MathF.Ceiling((until - from) * 120));
+        for (int step = 0; step <= steps; step++) {
+            float elapsed = Mathf.Lerp(from, until, step / (float)steps);
+            var held = Held(At(elapsed), ArmReach.InRightHand(ActorAnimation.PoseAt(Action, elapsed, false), Vector3.Zero), out _);
+            for (int i = 0; i < 9; i++) {
+                var body = first.Lerp(last, i / 8f);
+                gap = Math.Min(gap, body.DistanceTo(Geometry3D.GetClosestPointToSegment(body, held * edgeStart, held * edgeEnd)));
+            }
+        }
+        return gap - radius - WolfBodies.WolfHalfWidth;
+    }
+
     private bool TouchesDuring(Vector3 first, Vector3 last, float bodyRadius, float from, float until, bool bent) {
         from = Math.Max(from, ActiveFrom);
         until = Math.Min(until, ActiveUntil);

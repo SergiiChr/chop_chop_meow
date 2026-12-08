@@ -180,15 +180,27 @@ public sealed partial class WolfReview : Node {
     private void ReportSwings() {
         if (!listening) { listening = true; World.CombatImpacted += hit => swingHit |= hit.Kind == CombatantKind.Wolf; }
         var swing = World.Me.Swing;
-        if (swing is Swing started && watched == null) { swingStart = Against(started.Aim); swingHit = false; }
+        if (swing is Swing started && watched == null) { swingStart = Against(started.Aim); swingHit = false; nearest = float.PositiveInfinity; nearestAt = ""; }
+        // A weapon's working end is traced through the part of its swing that strikes: note how near the wolf it came, and where the wolf was then.
+        if (swing is Swing now && watched is Swing before && WeaponSwing.Of(now.Action) is WeaponSwing weapon && World.S.Wolves.Count > 0) {
+            float gap = weapon.GapDuring(World.Player, now.Aim, World.S.Wolves[0], before.Elapsed, now.Elapsed);
+            if (gap < nearest) { nearest = gap; nearestAt = Against(now.Aim); }
+        }
         if (swing == null && watched is Swing ended) {
-            string kind = ended.Action is ActorAction.AxeSweep or ActorAction.SteelAxeSweep ? "Sweep (passes over a wolf on the ground)" : ended.Action.ToString();
-            string line = $"{kind}: {(swingHit ? "HIT" : "miss")}. Wolf at the start {swingStart}; at the landing {Against(ended.Aim)}.";
+            bool sweep = ended.Action is ActorAction.AxeSweep or ActorAction.SteelAxeSweep;
+            string kind = sweep ? "Sweep (passes over a wolf on the ground)" : ended.Action.ToString();
+            string landing = float.IsFinite(nearest)
+                ? FormattableString.Invariant($"nearest, its working end was {Math.Max(0, nearest):0.00} m from the wolf's body, with the wolf {nearestAt}")
+                : $"at the landing the wolf was {Against(ended.Aim)}";
+            string line = $"{kind}: {(swingHit ? "HIT" : "miss")}. Wolf at the start {swingStart}; {landing}.";
             World.Say(line);
             GD.Print("SWING " + line);
         }
         watched = swing;
     }
+
+    private float nearest;
+    private string nearestAt = "";
 
     /// <summary>The four movement keys, each with the keys to its left and right, as (x, y) on screen.</summary>
     private static readonly (Key Key, int X, int Y)[] Ways = { (Key.W, 0, -1), (Key.D, 1, 0), (Key.S, 0, 1), (Key.A, -1, 0) };
