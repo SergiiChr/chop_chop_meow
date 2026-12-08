@@ -1,3 +1,4 @@
+using System;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -7,8 +8,8 @@ using static WorldSteps;
 public static class MovementChecks {
     public static void Run(GameData data) {
         Test(CheckSettingOffBuildsUpPaceAndLettingGoBrakes, data);
-        Test(CheckAKeyNearTheRunBendsItAtOnce, data);
-        Test(CheckAKeyToTheSideBrakesAndPushesOff, data);
+        Test(CheckAKeyForAnotherWaySwingsTheRunRoundWithoutSlowing, data);
+        Test(CheckARunnerCanRunInCircles, data);
         Test(CheckPressingTheOppositeWayBrakesBeforeRunningBack, data);
     }
 
@@ -33,24 +34,30 @@ public static class MovementChecks {
         Require(momentum.Phase == MoveStep.None && step == Vector2.Zero, "the player should stand 0.15 s after letting go");
     }
 
-    private static void CheckAKeyNearTheRunBendsItAtOnce(GameData data) {
-        var momentum = Running(Vector2.Right);
-        var bent = Vector2.Right.Rotated(Mathf.DegToRad(53));
-        Require(momentum.Step(bent, Frame).IsEqualApprox(bent), "a key 53 degrees off the run, as between two diagonals of a weave, should bend it at once at full pace");
-    }
-
-    private static void CheckAKeyToTheSideBrakesAndPushesOff(GameData data) {
-        foreach (var (side, phase) in new[] { (BodySide.Left, MoveStep.SideLeft), (BodySide.Right, MoveStep.SideRight) }) {
+    private static void CheckAKeyForAnotherWaySwingsTheRunRoundWithoutSlowing(GameData data) {
+        foreach (int side in new[] { BodySide.Left, BodySide.Right }) {
             var momentum = Running(Vector2.Right);
             var aside = BodySide.Out(Vector2.Right, side);
             var step = Vector2.Zero;
-            for (int i = 0; i < 3; i++) step = momentum.Step(aside, Frame);
-            Require(momentum.Phase == phase && step.X is > 0 and < 1 && step.Dot(aside) == 0,
-                $"0.05 s after a key to their {(side == BodySide.Left ? "left" : "right")} the player should still slide on along the run, slower, not {step}");
+            for (int i = 0; i < 4; i++) {
+                step = momentum.Step(aside, Frame);
+                Require(Math.Abs(step.Length() - 1) < 1e-4f && momentum.Phase == MoveStep.None, $"a run swinging round to another way should keep its full pace, not {step.Length()}");
+            }
+            Require(step.X > .5f && step.Dot(aside) > .5f, $"0.07 s after a key a quarter turn off, the run should be part way round to it, not along {step}");
             for (int i = 0; i < 6; i++) step = momentum.Step(aside, Frame);
-            Require(momentum.Phase == MoveStep.Start && step.Dot(aside) > 0 && step.X == 0, $"0.15 s after the key the player should be pushing off to the side, not {step}");
-            for (int i = 0; i < 9; i++) step = momentum.Step(aside, Frame);
-            Require(step.IsEqualApprox(aside) && momentum.Phase == MoveStep.None, "the player should be at full pace to the side 0.3 s after the key");
+            Require(step.IsEqualApprox(aside), $"the run should have swung a quarter turn round within 0.17 s, not be along {step}");
+        }
+    }
+
+    /// <summary>Eight keys in turn, each held a moment, take a runner round in a circle without ever braking.</summary>
+    private static void CheckARunnerCanRunInCircles(GameData data) {
+        var momentum = Running(Vector2.Right);
+        for (int key = 1; key <= 16; key++) {
+            var wanted = Vector2.Right.Rotated(key * Mathf.Pi / 4);
+            for (int i = 0; i < 12; i++) {
+                var step = momentum.Step(wanted, Frame);
+                Require(Math.Abs(step.Length() - 1) < 1e-4f && momentum.Phase == MoveStep.None, "a runner going round in a circle should keep their full pace");
+            }
         }
     }
 

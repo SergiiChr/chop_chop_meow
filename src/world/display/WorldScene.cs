@@ -336,7 +336,7 @@ public partial class WorldView {
         string clip = ReviewClips[ReviewClip].Name;
         if (clip.EndsWith(" back") || clip.EndsWith(" side") || clip.EndsWith(" stop")) {
             // The keys of a turn, each held a while, as the player's own momentum answers them: D then A run the actor one
-            // way, brake it, turn it round and run it back; D, W, A then S cut to the side at each corner of a square; and D
+            // way, brake it, turn it round and run it back; D, W, A then S swing it round each corner of a square; and D
             // held then let go sets off and halts.
             int beat = (int)(Elapsed / ReviewBackSeconds);
             var wanted = clip.EndsWith(" back") ? PlayerControl.KeyDirection(beat % 2 == 0 ? 1 : -1, 0)

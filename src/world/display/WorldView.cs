@@ -1081,7 +1081,7 @@ public partial class WorldView : Node3D {
         player.Update(stopped ? player.Position : at, action, target, stopped ? 0 : dt, door?.Backing ?? false,
             ActorAnimation.SwingsOnTheMove(action) ? target : null, playedTime: KindlingTime(action, World.Me));
         if (FirstPerson && door == null &&
-            action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt or ActorAction.SideStepLeft or ActorAction.SideStepRight or ActorAction.Kindle) {
+            action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt or ActorAction.Kindle) {
             // In first person the body faces the view, including while walking sideways or backward.
             player.Yaw = ActorAnimation.Yaw(FirstPersonForward, player.Yaw);
             player.Turning.Hold(player.Yaw);
@@ -1218,15 +1218,15 @@ public partial class WorldView : Node3D {
     }
 
     private static bool HugsBarrel(ActorAction action, Inventory backpack) =>
-        action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt or ActorAction.SideStepLeft or ActorAction.SideStepRight && Barrel.In(backpack) != null;
+        action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt && Barrel.In(backpack) != null;
 
     /// <summary>
     /// Whether a player shows the tool they have selected: standing or moving about, once their arms have come down from an
     /// action that put it away, such as knocking on a door.
     /// </summary>
     private static bool Carries(ActorState state) =>
-        state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt or ActorAction.SideStepLeft or ActorAction.SideStepRight
-        && (state.Blend >= 1 || state.From is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt or ActorAction.SideStepLeft or ActorAction.SideStepRight || ActorAnimation.Tool(state.From) != null);
+        state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt
+        && (state.Blend >= 1 || state.From is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt || ActorAnimation.Tool(state.From) != null);
 
     /// <summary>
     /// A worked station near an idle player with a batch in progress and nobody from the crew working it.

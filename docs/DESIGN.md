@@ -267,7 +267,7 @@ UI and input:
 | `src/buildings/sleep/cabins/model/Doorway.cs` | `Doorway`, what a player is doing at a cabin's door |
 | `src/surface_crossing/SurfaceLip.cs`, `src/surface_crossing/SurfaceCrossing.cs`, `src/surface_crossing/CrossingMotion.cs` | Find ledges, choose a crossing by the signed height change and carry walkers across |
 | `src/surface_crossing/model/SurfaceCrossingTier.cs`, `src/surface_crossing/model/LedgeRule.cs`, `src/surface_crossing/model/CrossingRange.cs` | The nine crossings, which ledges a walker's route may cross, and the crossing a walker reports to other machines |
-| `src/actors/Momentum.cs` | How the player's movement answers the keys with a runner's weight: setting off, halting, side steps and turning round |
+| `src/actors/Momentum.cs` | How the player's movement answers the keys with a runner's weight: setting off, halting, swinging round to a new way and turning round |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
 | `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river and streams, walkable ground and matching ground heights |
 | `src/world/environments/badlands/model/BadlandsGrowth.cs` | What grows on each square of the Badlands: grass and reeds to draw, and the birches, rocks and bushes a new world gets as real resources, some with dry leaves |
@@ -613,10 +613,10 @@ A half turn swings round the way the body already turns, or the way the head loo
 
 The window moves its own player through `Momentum`, near wolves as anywhere, so a run has weight.
 Setting off builds up pace over `Momentum.StartSeconds`, and letting go of the keys brakes to a stand over `Momentum.StopSeconds`.
-A key within a sixth of a turn of the run bends it at once, as between the two diagonals of a weave.
-A key about a quarter turn off brakes the run over `Momentum.SideSeconds` and pushes off the new way, and a key for about the opposite way brakes it over `Momentum.BackSeconds`, stands `Momentum.TurnSeconds` to turn round and runs back.
+A key for another way swings the run round to it at `Momentum.SwingRate`, a quarter turn in 0.15 seconds, without slowing, so the player can weave and run in circles.
+A key for about the opposite way brakes the run over `Momentum.BackSeconds`, stands `Momentum.TurnSeconds` to turn round and runs back.
 The step the run is in (`Momentum.Phase`, a `MoveStep`) is set on `PlayerState.Step` and carried to other machines, and the view shows it (`ActorAnimation.InStep`):
-the `Halt` braking step, `SideStepLeft` or `SideStepRight` with the boot away from the new way planted wide and the trunk tipped toward it, and the `Brake` lunge of a turn round: front heel planted ahead, the weight sunk onto the bent back leg, leaning back with the arms forward.
+the `Halt` braking step, and the `Brake` lunge of a turn round: front heel planted ahead, the weight sunk onto the bent back leg, leaning back with the arms forward.
 A running player's trunk also tips forward as they speed up and back as they slow (`ActorState.SurgeLean`).
 A swing roots the player from its start until its blow has landed and they have recovered (`Swings.Cooldown`, or a weapon's `WeaponSwing.Duration`), and a blow that does not bring them down knocks them `PlayerControl.KnockLength` the way it went and leaves them unable to move or swing for `PlayerControl.StaggerSeconds` (`PlayerControl.Struck`).
 As a blow lands, the bodies within `WorldView.HitStopReach` of it hold their pose and place for `WorldView.HitStopSeconds` (`WorldView.HitStopped`).
@@ -1138,7 +1138,7 @@ Its picture is a cabin of its own in a viewport with its own world, lit only by 
 The window draws that picture through the VHS shader.
 `DoorKeyView` draws the round lock and the flat key in it that the cabin's page shows, seen from above and from the left, the key turning a quarter turn to the right from the first click of the lock's sound to its clack (`DoorKeyView.TurnFrom`, `DoorKeyView.TurnTo`) and lying across the lock while the door is locked.
 
-The animation review's `player cabin` clip plays every stage at a cabin, `player jog back` and `player run back` a run braking and turning round, `player run side` a run cutting to the side at each corner of a square, `player run stop` a run setting off and halting, and `player jog turns` and `player run turns` the keys A, W, D and S pressed in quick turn.
+The animation review's `player cabin` clip plays every stage at a cabin, `player jog back` and `player run back` a run braking and turning round, `player run side` a run swinging round each corner of a square, `player run stop` a run setting off and halting, and `player jog turns` and `player run turns` the keys A, W, D and S pressed in quick turn.
 The door opens while someone steps in or out: it swings with `hut_door_normal` after a walk, and slams shut with `hut_door_escaping` after a run.
 A swing eases in and out over `Doorways.ShutSeconds`; a slam from wide open speeds up all the way into the frame over `DoorwayView.SlamSeconds`.
 The slam's sound and a chest's or crate's `close_chest` start as far ahead of the shut as each variant's loudest moment lies into it (`Sounds.Lead`), so it lands as the door hits its frame or the lid shuts; a slam's sound that builds up longer than the slam starts while the runner is still in the doorway.
