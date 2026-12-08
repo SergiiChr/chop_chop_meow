@@ -1149,7 +1149,7 @@ The slam's sound and a chest's or crate's `close_chest` start as far ahead of th
 `World.Attack` swings the selected carried weapon, or the best axe or a fist with no weapon selected.
 The attack command names the weapon, which the host checks against the backpack.
 `World.UseTorch` lights the torch or swings it once lit.
-Space attacks where the player looks in first person. Overhead it uses the held movement keys, or with none held the way the player's body is drawn facing, so a blow lands where it is seen to.
+Space attacks where the player looks in first person. Overhead it uses the held movement keys, or with none held the way the player's body is drawn facing, so a blow lands where it is seen to: the way just walked while the body is still turning to it, and after that wherever it was last turned, as by a swing aimed with the pointer.
 Right-click attacks toward the pointer with a weapon selected. The shovel and bug net keep their normal jobs on right-click.
 A swing hits during its stroke (`PlayerState.Swing`), not when it starts.
 A player who goes down or indoors before contact lands nothing.

@@ -57,8 +57,11 @@ public sealed class PlayerControl {
     private float blowerIdle;
     private Momentum momentum;
     private (int Boat, int Thrust, int Helm) rowing;
-    /// <summary>The way the player last walked, which is the way they face underground.</summary>
+    /// <summary>The way the player last walked, which their body turns to and they face underground.</summary>
     private Vector2 walked;
+    /// <summary>Seconds since the player last walked, and the seconds their body takes to finish turning the way they did.</summary>
+    private float sinceWalked = float.PositiveInfinity;
+    private const float TurnsWithin = .5f;
     /// <summary>A container held under the right mouse button; it is lifted once held for <see cref="LiftSeconds"/>.</summary>
     private Thing? lifting;
     private float liftClock;
@@ -420,6 +423,7 @@ public sealed class PlayerControl {
             // A walk the game makes stops in reach instead of coasting past its working distance.
             momentum = default; step = rooted > 0 ? Vector2.Zero : direction;
         } else step = momentum.Step(wanted, dt);
+        sinceWalked = step != Vector2.Zero ? 0 : sinceWalked + dt;
         if (step != Vector2.Zero) walked = step.Normalized();
         world.Me.Step = momentum.Phase;
         var move = step * dt * world.PlayerSpeed;
@@ -449,8 +453,11 @@ public sealed class PlayerControl {
             if (staggered > 0) return;
             var aim = view.FirstPerson ? view.FirstPersonForward : HeldDirection();
             string? weapon = hotbar.ActiveWeapon();
-            // With no key held the swing goes the way the body is seen to face, so a blow lands where it is drawn.
-            world.Attack(aim == Vector2.Zero ? ActorAnimation.Forward(view.PlayerRig.Root.Rotation.Y) : aim, weapon);
+            // With no key held the swing goes the way the body is seen to face, so a blow lands where it is drawn: the way
+            // just walked while the body is still turning to it, and after that wherever it was last turned, as by a swing
+            // aimed with the pointer.
+            if (aim == Vector2.Zero) aim = sinceWalked < TurnsWithin && walked != Vector2.Zero ? walked : ActorAnimation.Forward(view.PlayerRig.Root.Rotation.Y);
+            world.Attack(aim, weapon);
             // Each swing is as long as the wait before the next, so one that the wait refuses roots nobody.
             if (rooted <= 0 && !world.Occupied)
                 rooted = weapon != null && WeaponSwing.ForItem(weapon) is WeaponSwing swing ? swing.Duration : Swings.Cooldown;

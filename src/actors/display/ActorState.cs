@@ -55,6 +55,8 @@ public sealed class ActorState {
     private const float SwingBlendSeconds = .1f, StepBlendSeconds = .07f;
     /// <summary>Degrees the trunk tips forward as the actor speeds up, or back as they slow down.</summary>
     public float SurgeLean;
+    /// <summary>The way the body last turned to, in radians, and where that left it facing after the last frame.</summary>
+    private float heading, settled;
     private float pace;
     private float blendSeconds = ActorAnimation.BlendSeconds;
     private bool restartSwing;
@@ -69,12 +71,21 @@ public sealed class ActorState {
         Vector2? swingAim = null, bool eating = true, float? playedTime = null) {
         float moved = position.DistanceTo(Position);
         bool moving = moved > .001f;
-        float yaw = ActorAnimation.Yaw(moving && !backing ? position - Position : facingTarget - position, Yaw);
+        // Something else turned the body since the last frame, as the first-person view does: that is where it faces now.
+        if (Yaw != settled) heading = Yaw;
+        // Standing with nothing to face, it finishes turning the way it last went or faced, so a short step turns it all the way.
+        var toward = moving && !backing ? position - Position : facingTarget - position;
+        float yaw = toward.LengthSquared() < 0.0001f ? heading : ActorAnimation.Yaw(toward, Yaw);
         // A jump such as a respawn is no speed to lean into.
         if (swingAim is Vector2 aimDirection) {
             Yaw = ActorAnimation.Yaw(aimDirection, Yaw);
             Turning.Hold(Yaw);
-        } else Turning.Step(ref Yaw, yaw, dt > 0 ? Math.Min(moved / dt, 8) : 0, dt, action == ActorAction.Run);
+            heading = Yaw;
+        } else {
+            heading = yaw;
+            Turning.Step(ref Yaw, yaw, dt > 0 ? Math.Min(moved / dt, 8) : 0, dt, action == ActorAction.Run);
+        }
+        settled = Yaw;
         // The trunk tips by about half the angle the change of pace makes with gravity, as far as a runner's does.
         float paceNow = dt > 0 ? Math.Min(moved / dt, 8) : pace, surge = dt > 0 ? (paceNow - pace) / dt : 0;
         pace = paceNow;
