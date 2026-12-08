@@ -196,8 +196,8 @@ Remove one thing a command, as [small steps](#small-steps-for-deleting-and-stopp
    - Its pull request is merged: `merged_at` is set in
      `https://api.github.com/repos/<owner>/<repo>/pulls?state=closed&head=<owner>:<branch>`, with the owner and repo
      from `git remote get-url origin`.
-   - The local branch holds nothing the pull request lacked: its tip, `git rev-parse <branch>`, is that pull
-     request's `head.sha`, or `git cherry main <branch>` lists no line starting with `+`.
+   - The local branch holds nothing the pull request lacked: its tip, `git rev-parse <branch>`, is the commit that
+     pull request gives as its head, or `git cherry main <branch>` lists no line starting with `+`.
 
    Then remove its worktree as above and the branch with `git branch -D <branch>`, and name the branch's last commit
    in the report.
