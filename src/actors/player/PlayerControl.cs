@@ -193,19 +193,20 @@ public sealed class PlayerControl {
             var held = crossing.Tier == SurfaceCrossingTier.HandLanding ? HeldDirection() : Vector2.Zero;
             if (crossing.Tier == SurfaceCrossingTier.HandLanding && held == Vector2.Zero &&
                 (cabinApproach.Active || interactionApproach.Active)) held = crossing.Start.DirectionTo(crossing.End);
-            Walk(held, false, dt);
+            Walk(held, false, dt, led: false);
             return;
         }
         bool right = Input.IsMouseButtonPressed(MouseButton.Right);
         bool busy = right || cabinApproach.Active || Mode is not (ClickMode.Normal or ClickMode.Dig) || !cursor.Empty || world.Door != Doorway.None || HeldDirection() != Vector2.Zero;
         StepOntoBlowStand(busy, dt);
         workSpotPull.Tick(busy, dt);
-        var direction = cabinApproach.Active ? cabinApproach.Direction()
-            : interactionApproach.Direction(world.Door == Doorway.None ? HeldDirection() : Vector2.Zero, panel.Selection.Thing);
+        var own = world.Door == Doorway.None ? HeldDirection() : Vector2.Zero;
+        var direction = cabinApproach.Active ? cabinApproach.Direction() : interactionApproach.Direction(own, panel.Selection.Thing);
         direction = Gather(direction, right, dt);
         direction = DigGround(direction, right);
         direction = Lift(direction, right, dt);
-        Walk(direction, right, dt);
+        // Only the player's own keys have a run's weight: a walk the game makes for them goes and stops exactly.
+        Walk(direction, right, dt, led: direction != own);
     }
 
     /// <summary>Shows the dig outline again once a temporary action ends, unless the player put it away.</summary>
@@ -390,6 +391,7 @@ public sealed class PlayerControl {
     /// <summary>Seconds a blow taken leaves the player unable to move or swing, the first of them knocked a step along it.</summary>
     public const float StaggerSeconds = .3f, KnockSeconds = .12f, KnockLength = .35f;
     private float rooted, staggered;
+    private int warp;
     private Vector2 knock;
 
     /// <summary>A blow that did not bring the player down knocks them a step the way it went and takes their feet for a moment.</summary>
@@ -398,11 +400,13 @@ public sealed class PlayerControl {
         staggered = StaggerSeconds; knock = hit.Direction.Normalized(); rooted = 0;
     }
 
-    private void Walk(Vector2 direction, bool right, float dt) {
+    private void Walk(Vector2 direction, bool right, float dt, bool led) {
         bool wasSprinting = world.Me.Sprinting;
         // A walk at a worker's pace never sprints.
         world.Me.Sprinting = world.Me.SurfaceCrossing.Crossing == null && !interactionApproach.Slow && Sprints(direction != Vector2.Zero);
         if (!wasSprinting && world.Me.Sprinting && world.Backpack[World.TorchItem] > 0) world.CancelTorchKindling();
+        // A move the game made, such as a respawn or a way out of a cave, leaves no run to carry on.
+        if (world.Me.Warp != warp) { warp = world.Me.Warp; momentum = default; }
         rooted = Math.Max(0, rooted - dt);
         // A swing roots the player until its blow has landed and they have recovered, and a blow taken until they have their feet again.
         var wanted = !world.Occupied && rooted <= 0 && staggered <= 0 ? direction : Vector2.Zero;
@@ -412,9 +416,9 @@ public sealed class PlayerControl {
             float knocked = Math.Min(dt, staggered - (StaggerSeconds - KnockSeconds));
             staggered -= dt; momentum = default; step = Vector2.Zero;
             if (knocked > 0) world.MovePlayer(knock * (KnockLength / KnockSeconds * knocked), dt);
-        } else if (cabinApproach.Active || interactionApproach.Active || followingTunnelFace) {
-            // An automatic approach stops in reach instead of coasting past its working distance.
-            momentum = default; step = direction;
+        } else if (led || cabinApproach.Active || interactionApproach.Active || followingTunnelFace) {
+            // A walk the game makes stops in reach instead of coasting past its working distance.
+            momentum = default; step = rooted > 0 ? Vector2.Zero : direction;
         } else step = momentum.Step(wanted, dt);
         if (step != Vector2.Zero) walked = step.Normalized();
         world.Me.Step = momentum.Phase;

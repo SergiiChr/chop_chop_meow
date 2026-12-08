@@ -37,6 +37,17 @@ public partial class WorldView : Node3D {
     public bool Paused;
     private bool worldReplaced;
     private readonly CombatReactions combatReactions = new();
+    /// <summary>Where blows have just landed, and until when the bodies there hold still.</summary>
+    private readonly List<(Vector2 At, float Until)> hitStops = new(4);
+    /// <summary>Seconds the bodies at a blow hold still as it lands, so it reads as heavy, and how near it they stand.</summary>
+    private const float HitStopSeconds = .07f, HitStopReach = 1.7f;
+
+    /// <summary>Whether a body at <paramref name="at"/> holds still for a blow that has just landed by it.</summary>
+    private bool HitStopped(Vector2 at) {
+        foreach (var stop in hitStops)
+            if (Elapsed < stop.Until && stop.At.DistanceSquaredTo(at) < HitStopReach * HitStopReach) return true;
+        return false;
+    }
     private readonly LocalCombatWindup localWindup = new();
     private readonly Dictionary<(CombatantKind Kind, int Id), (HumanCorpseProp.Handoff Pose, float At)> corpseStarts = new(4);
     /// <summary>One model of everything, drawn behind the ground for the first frames: a pipeline is built on its first draw, which stalls that frame, up to a second on a machine that has not played yet.</summary>
@@ -421,6 +432,7 @@ public partial class WorldView : Node3D {
             World.Player.DistanceSquaredTo(hit.At) > World.Data.SightRadius * World.Data.SightRadius) return;
         if (hit.Fatal) RememberCorpseStart(hit.Kind, hit.Id, hit.At);
         combatReactions.Hit(hit, Elapsed);
+        hitStops.Add((hit.At, Elapsed + HitStopSeconds));
         var away = To3(hit.Direction);
         var contact = To3(hit.At, hit.Height) - away * .16f;
         float ground = hit.CaveFloor ?? World.WalkingHeight(hit.At);
@@ -919,6 +931,7 @@ public partial class WorldView : Node3D {
         float dt = Paused ? 0 : Math.Min((float)delta, .1f);
         Elapsed += dt;
         combatReactions.Expire(Elapsed);
+        hitStops.RemoveAll(stop => Elapsed >= stop.Until);
         SyncCamera();
         ShowWarmStage();
         // The review camera follows its actor to where it moved this frame.
@@ -1040,7 +1053,7 @@ public partial class WorldView : Node3D {
         }
         Thing? worked = action == ActorAction.Idle ? StationToHammer(World.Me) : null;
         if (worked != null) { action = ActorAnimation.StationAction(worked, World.Data); target = worked.Pos; subject = worked; }
-        if (World.Me.Step == MoveStep.Back && moving && action != ActorAction.Kindle && !ActorAnimation.SwingsOnTheMove(action)) action = ActorAction.Brake;
+        action = ActorAnimation.InStep(action, World.Me.Step, World.Me.Sprinting);
         if (blowing.TryGetValue(World.Me.Id, out var glass)) {
             action = ActorAction.Glassblow; target = glass.Pos; subject = glass;
         }
@@ -1063,10 +1076,11 @@ public partial class WorldView : Node3D {
             if (ActorAnimation.SwingsOnTheMove(pulseAction)) pulseRemaining = 0;
         }
         action = WorkPose(action, subject);
-        player.Update(at, action, target, dt, door?.Backing ?? false,
+        bool stopped = HitStopped(World.Player);
+        player.Update(stopped ? player.Position : at, action, target, stopped ? 0 : dt, door?.Backing ?? false,
             ActorAnimation.SwingsOnTheMove(action) ? target : null, playedTime: KindlingTime(action, World.Me));
         if (FirstPerson && door == null &&
-            action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Kindle) {
+            action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt or ActorAction.SideStepLeft or ActorAction.SideStepRight or ActorAction.Kindle) {
             // In first person the body faces the view, including while walking sideways or backward.
             player.Yaw = ActorAnimation.Yaw(FirstPersonForward, player.Yaw);
             player.Turning.Hold(player.Yaw);
@@ -1203,15 +1217,15 @@ public partial class WorldView : Node3D {
     }
 
     private static bool HugsBarrel(ActorAction action, Inventory backpack) =>
-        action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake && Barrel.In(backpack) != null;
+        action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt or ActorAction.SideStepLeft or ActorAction.SideStepRight && Barrel.In(backpack) != null;
 
     /// <summary>
     /// Whether a player shows the tool they have selected: standing or moving about, once their arms have come down from an
     /// action that put it away, such as knocking on a door.
     /// </summary>
     private static bool Carries(ActorState state) =>
-        state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake
-        && (state.Blend >= 1 || state.From is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake || ActorAnimation.Tool(state.From) != null);
+        state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt or ActorAction.SideStepLeft or ActorAction.SideStepRight
+        && (state.Blend >= 1 || state.From is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt or ActorAction.SideStepLeft or ActorAction.SideStepRight || ActorAnimation.Tool(state.From) != null);
 
     /// <summary>
     /// A worked station near an idle player with a batch in progress and nobody from the crew working it.
@@ -1317,7 +1331,7 @@ public partial class WorldView : Node3D {
             }
             Thing? worked = action == ActorAction.Idle ? StationToHammer(p) : null;
             if (worked != null) { action = ActorAnimation.StationAction(worked, World.Data); facing = worked.Pos; subject = worked; }
-            if (p.Step == MoveStep.Back && moving && action != ActorAction.Kindle && !ActorAnimation.SwingsOnTheMove(action)) action = ActorAction.Brake;
+            action = ActorAnimation.InStep(action, p.Step, p.Sprinting);
             if (blowing.TryGetValue(p.Id, out var glass)) { action = ActorAction.Glassblow; facing = glass.Pos; subject = glass; }
             if (p.Mauled) {
                 subject = null;
@@ -1345,7 +1359,8 @@ public partial class WorldView : Node3D {
                 if (action is ActorAction.Jog or ActorAction.Run && Caves.StanceOf(p) != CaveStance.Standing) action = ActorAction.Walk;
                 facing = p.Pos + Vector2.FromAngle(p.CaveYaw);
             }
-            state.Update(at, action, facing, dt, door?.Backing ?? steered,
+            bool stopped = HitStopped(p.Pos);
+            state.Update(stopped ? state.Position : at, action, facing, stopped ? 0 : dt, door?.Backing ?? steered,
                 ActorAnimation.SwingsOnTheMove(action) ? facing : null, playedTime: KindlingTime(action, p));
             state.Mark = Mark(subject, state, action);
             other.PulseRemaining = Math.Max(0, other.PulseRemaining - dt);
@@ -1423,6 +1438,8 @@ public partial class WorldView : Node3D {
                 if (gait.Low) pose = gait.Pose(pose, state, tool, torch, holdLantern, flinch, CaveDenView.Punch(who.CaveHunt));
                 bool freeHands = tool == null && !torch && !holdLantern && !barrel && vessel == null && !gait.Low
                     && pull.PullL <= 0 && pull.PullR <= 0 && door == null;
+                if (state.Action is ActorAction.Walk or ActorAction.Jog or ActorAction.Run || ActorAnimation.IsStep(state.Action))
+                    pose = pose with { Lean = pose.Lean + state.SurgeLean };
                 if (state.Action != ActorAction.PumpWater)
                     pose = combatReactions.At(CombatantKind.Player, who.Id, Elapsed).Apply(pose, state.Yaw, freeHands);
                 var windup = state == player && door == null && !barrel && vessel == null && gait.Crawl < .5f && !state.Surface.Crossing
@@ -2467,6 +2484,8 @@ public partial class WorldView : Node3D {
                 model = new WolfModel { Last = wolf.Pos, Yaw = ActorAnimation.Yaw(Hunted(wolf) - wolf.Pos, 0), Ground = walkingGround ??= p => World.WalkingHeight(p) };
                 scene.AddChild(model.Root); wolves[wolf] = model;
             }
+            // A wolf at a blow that has just landed holds its pose and its place, then catches up.
+            if (HitStopped(wolf.Pos)) continue;
             var hunted = Hunted(wolf);
             var moved = wolf.Pos - model.Last;
             model.Last = wolf.Pos;

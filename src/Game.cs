@@ -162,6 +162,7 @@ public partial class Game : Node, IGameFlow {
         panel = new SidePanel(kit, view, moves, ui, cursor); bag = panel.Bag;
         hotbar = new Hotbar(kit, panel, cursor); panel.Hotbar = hotbar;
         player = new PlayerControl(kit, view, panel, hotbar, cursor, moves); panel.Player = player;
+        net.CombatImpacted += player.Struck; world.CombatImpacted += player.Struck;
         // Under everything else of the interface, so panels and plates stay on top of it.
         ui.AddChild(view.InsideDoorPOV);
         ui.AddChild(view.CaveDenWindow);
@@ -245,7 +246,6 @@ public partial class Game : Node, IGameFlow {
         net.Heard += PlayWorldSound;
         net.Acted += view.Acted;
         net.CombatImpacted += view.ShowCombatImpact;
-        net.CombatImpacted += player.Struck; world.CombatImpacted += player.Struck;
         net.WindupRequested += view.RequestWindup;
         net.WindupConfirmed += view.ConfirmWindup;
         net.WindupRejected += view.RejectWindup;

@@ -226,6 +226,7 @@ public partial class WorldView {
         ("player shovel", ActorSkin.Player, ActorAction.Dig), ("worker shovel", ActorSkin.Worker, ActorAction.Dig),
         ("player jog turns", ActorSkin.Player, ActorAction.Jog), ("player run turns", ActorSkin.Player, ActorAction.Run),
         ("player cabin", ActorSkin.Player, ActorAction.Walk), ("player jog back", ActorSkin.Player, ActorAction.Jog), ("player run back", ActorSkin.Player, ActorAction.Run),
+        ("player run side", ActorSkin.Player, ActorAction.Run), ("player run stop", ActorSkin.Player, ActorAction.Run),
         ("player barrel", ActorSkin.Player, ActorAction.Walk), ("worker barrel", ActorSkin.Worker, ActorAction.Carry),
     };
     /// <summary>Seconds each key is held in a back clip, which presses D and A in turn.</summary>
@@ -332,11 +333,17 @@ public partial class WorldView {
             }
         }
         if (ReviewClips[ReviewClip].Name == "player cabin") { ReviewCabin(dt); return; }
-        if (ReviewClips[ReviewClip].Name.EndsWith(" back")) {
-            // D then A, each held a while, run the actor one way, brake it, turn it round and run it back.
-            var wanted = PlayerControl.KeyDirection((int)(Elapsed / ReviewBackSeconds) % 2 == 0 ? 1 : -1, 0);
+        string clip = ReviewClips[ReviewClip].Name;
+        if (clip.EndsWith(" back") || clip.EndsWith(" side") || clip.EndsWith(" stop")) {
+            // The keys of a turn, each held a while, as the player's own momentum answers them: D then A run the actor one
+            // way, brake it, turn it round and run it back; D, W, A then S cut to the side at each corner of a square; and D
+            // held then let go sets off and halts.
+            int beat = (int)(Elapsed / ReviewBackSeconds);
+            var wanted = clip.EndsWith(" back") ? PlayerControl.KeyDirection(beat % 2 == 0 ? 1 : -1, 0)
+                : clip.EndsWith(" stop") ? beat % 2 == 0 ? PlayerControl.KeyDirection(1, 0) : Vector2.Zero
+                : (beat % 4) switch { 0 => PlayerControl.KeyDirection(1, 0), 1 => PlayerControl.KeyDirection(0, -1), 2 => PlayerControl.KeyDirection(-1, 0), _ => PlayerControl.KeyDirection(0, 1) };
             var step = reviewMomentum.Step(wanted, dt) * ReviewSpeed(action) * dt;
-            var shown = reviewMomentum.Phase == MoveStep.Back ? ActorAction.Brake : action;
+            var shown = ActorAnimation.InStep(step == Vector2.Zero ? ActorAction.Idle : action, reviewMomentum.Phase, action == ActorAction.Run);
             reviewActor.Update(reviewActor.Position + step, shown, reviewActor.Position + reviewMomentum.Heading, dt);
             Pose(reviewRigs[0], reviewActor, null);
             return;

@@ -196,7 +196,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 
 | Input | Action |
 | --- | --- |
-| WASD or arrow keys | Move in screen directions. Away from hunting wolves, reversing a run brakes, turns and runs back |
+| WASD or arrow keys | Move in screen directions. A run has weight: it takes a moment to get up to pace and to stop, a key to the side brakes and pushes off, and reversing brakes, turns and runs back. A key near the way you run bends it at once |
 | W / S in a boat | Row forward / backward |
 | A / D in a boat | Turn with the oars, including while stationary |
 | Shift while moving | Sprint 1.6× as fast; food and drink drain 1.7× as fast; not under 15% food or drink |
@@ -1616,7 +1616,7 @@ In first person it aims where you look. Both views show the same animation from 
 With no weapon selected, Space swings the best axe in the backpack, or a bare fist if you have no axe.
 Under a low cave ceiling you stay bent over as you swing.
 A tool can hit a den wolf when its working end crosses the wolf on this lower arc.
-You can move during the swing, and near a hunting wolf the movement keys reverse you immediately.
+A swing roots you where you stand until its blow has landed and you have recovered, 0.6 seconds for an axe, so a badly timed swing gets you bitten.
 Starting a doorway action interrupts a swing before it lands.
 The axe rises once and comes down into the overhead chop.
 A steel axe lands its overhead chop 0.4 seconds into the swing.
@@ -1647,13 +1647,14 @@ second hop behind you, lands on its forepaws and slides its hindquarters round t
 In tight ground it recoils and growls. A struck wolf runs whenever it moves in the open, and later hits still make it reel.
 
 A wolf at biting distance snarls and picks where it will bite: where you will be if you keep going the way and at the pace you are.
-For its last stride of 0.4 seconds it runs low with its head down, ears flat and jaws wide open, then it leaps there.
-Once it has snarled it does not follow you any more.
+For its last stride of 0.5 seconds it runs low with its head down, ears flat and jaws wide open, then it leaps there.
+Once it has snarled it does not follow you any more: it leaps along one straight line and faces along it.
 Wolves leave room for packmates to land and run aside if they are too close to leap and blocked from backing up.
-Its jaws close as it lands. If the bite connects, the wolf keeps running.
+Its jaws close as it lands. A bite that connects knocks you a short step and takes your feet for 0.3 seconds, and the wolf skids to a stop before it turns to come again.
+Both bodies hold still for a moment as a bite or a blow lands.
 Standing still, a straight jog and a straight sprint are all bitten. Running toward the wolf brings you into its jaws sooner.
 To get clear, change what you do after the snarl: turn, stop, or set off from standing.
-A turn at a sprint gets clear when made up to about half a second after the snarl, and stopping needs to come a little earlier.
+A turn takes a moment to brake and push off, so it gets clear when made up to about half a second after the snarl, and stopping needs to come a little earlier.
 A blow that lands before the jaws close interrupts the bite.
 A wolf that misses is carried on past you in one more bound, then stands staggering and shaking its head for a little over half a second, giving you time to counter.
 A wolf you have hit then runs in an arc away from you and back in for another bite.

@@ -63,7 +63,13 @@ public enum ActorAction {
     /// <summary>Squatting by a charge, striking steel across flint at its fuse.</summary>
     KindleFuse,
     /// <summary>A hop off the tip of a ferry's ramp into the water, or back up onto it.</summary>
-    Hop
+    Hop,
+    /// <summary>A runner braking to a stand: a short braking step with the weight thrown back.</summary>
+    Halt,
+    /// <summary>A runner braking to push off to their left: the right boot planted wide, the body leaning left over it.</summary>
+    SideStepLeft,
+    /// <summary>A runner braking to push off to their right.</summary>
+    SideStepRight
 }
 
 /// <summary>
@@ -142,6 +148,9 @@ public static class ActorAnimation {
         ActorAction.Attack => .875f,
         ActorAction.Knock => Doorways.KnockSeconds / Doorways.Knocks,
         ActorAction.Brake => Momentum.BackSeconds + Momentum.TurnSeconds,
+        // Each step's pose loops over twice the step, so the step itself plays the half that goes into it.
+        ActorAction.Halt => 2 * Momentum.StopSeconds,
+        ActorAction.SideStepLeft or ActorAction.SideStepRight => 2 * Momentum.SideSeconds,
         ActorAction.Tugged => 2 * DoorTug.TugSeconds / DoorTug.Tugs,
         ActorAction.FallBack => FallBackSeconds,
         ActorAction.Kindle or ActorAction.KindleFuse => World.KindleSeconds,
@@ -757,6 +766,26 @@ public static class ActorAnimation {
                 // leg and leans back against the run, arms thrown forward for balance, the weight rocking a little as it holds.
                 return new Pose(Lean: -14 + wave * 2, Head: 10 + MathF.Cos(p * Mathf.Tau) * 2, RaiseL: 55, OutL: 18, ElbowL: 45, RaiseR: 40, OutR: 22, ElbowR: 55,
                     Hips: BrakeHips, SplayL: 4, SplayR: 4).WithLegs(BrakeFront, BrakeBack);
+            case ActorAction.Halt:
+                // A lighter braking step than a turn round takes: the front heel set down ahead, the back knee giving, the
+                // trunk back against the run and the arms a little out for balance.
+                // The trunk goes on tipping back and the arms out as the step takes the weight.
+                float taken = .5f - .5f * MathF.Cos(p * Mathf.Tau);
+                return new Pose(Lean: -3 - 6 * taken, Head: 3 + 4 * taken, RaiseL: 20 + 12 * taken, OutL: 14, ElbowL: 40, RaiseR: 16 + 10 * taken, OutR: 16, ElbowR: 45,
+                    Hips: HaltHips, SplayL: 3, SplayR: 3).WithLegs(HaltFront, HaltBack);
+            case ActorAction.SideStepLeft or ActorAction.SideStepRight: {
+                    // A cut: the boot away from the new way planted wide with its knee bent, the hips sunk and the trunk
+                    // tipped toward the new way over the other leg, which lifts and opens to step that way.
+                    int side = action == ActorAction.SideStepLeft ? BodySide.Left : BodySide.Right;
+                    // The trunk goes on tipping and turning toward the new way as the planted leg takes the weight.
+                    float over = .6f + .2f * (1 - MathF.Cos(p * Mathf.Tau));
+                    var cut = new Pose(Lean: 11, Head: 4, Sway: SideStepSway * side * over, Twist: SideStepTwist * side * over, Hips: SideStepHips);
+                    var planted = Stood(.06f, SideStepHips);
+                    var free = new LegAngles(26, 48, 0);
+                    return side == BodySide.Left
+                        ? (cut with { RaiseR = 34, OutR = 42, ElbowR = 35, RaiseL = 12, OutL = 10, ElbowL = 60, SplayR = SideStepPlant, SplayL = SideStepOpen }).WithLegs(free, planted)
+                        : (cut with { RaiseL = 34, OutL = 42, ElbowL = 35, RaiseR = 12, OutR = 10, ElbowR = 60, SplayL = SideStepPlant, SplayR = SideStepOpen }).WithLegs(planted, free);
+                }
             case ActorAction.Tugged: {
                     // Tugged back by the waist: bent over at the hips with the arms reaching for the doorway and the head up to keep it in sight.
                     // Each tug, half the loop, jerks the hips back and the trunk lower; the front boot steps back in the air while the other stays
@@ -990,6 +1019,34 @@ public static class ActorAnimation {
 
     /// <summary>Places the boots at fixed points in a film pose while its hips shift over them.</summary>
     internal static Pose OnFeet(Pose pose, float left, float right) => OnFeet(pose, new Footing(left, right));
+
+    // A runner halting: the hips this high, the left heel set down this far ahead with the toes up, the right boot on its toe behind.
+    private const float HaltHips = .7f;
+    private static readonly LegAngles HaltFront = OnHeel(.4f, HaltHips, -Mathf.DegToRad(15)), HaltBack = OnToe(-.2f, HaltHips, Mathf.DegToRad(35));
+    // A runner cutting to the side: the hips this high, the planted thigh tipped this many degrees out and the free one opened
+    // this many, and the trunk tipped and turned this many degrees toward the new way.
+    private const float SideStepHips = .7f, SideStepPlant = 24, SideStepOpen = 10, SideStepSway = 15, SideStepTwist = 20;
+
+    /// <summary>The pose that shows a step of a player's run, or null while the gait itself shows it.</summary>
+    public static ActorAction? StepAction(MoveStep step) => step switch {
+        MoveStep.Back => ActorAction.Brake,
+        MoveStep.Stop => ActorAction.Halt,
+        MoveStep.SideLeft => ActorAction.SideStepLeft,
+        MoveStep.SideRight => ActorAction.SideStepRight,
+        _ => null
+    };
+
+    /// <summary>
+    /// What a standing or running actor shows in a step of their run: the step's own pose, and their gait from the first
+    /// moment of setting off, before they have moved far enough to count as running.
+    /// </summary>
+    public static ActorAction InStep(ActorAction action, MoveStep step, bool sprinting) =>
+        action is not (ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run) ? action
+        : StepAction(step) ?? (step == MoveStep.Start && action == ActorAction.Idle ? sprinting ? ActorAction.Run : ActorAction.Jog : action);
+
+    /// <summary>Whether an action is a step of a run, which comes and goes faster than a change of gait.</summary>
+    public static bool IsStep(ActorAction action) =>
+        action is ActorAction.Brake or ActorAction.Halt or ActorAction.SideStepLeft or ActorAction.SideStepRight;
 
     // A runner braking: the hips this high, the left heel dug in this far ahead of them with the toes up this many degrees,
     // and the right boot on its toe this far behind with the heel lifted this many degrees.

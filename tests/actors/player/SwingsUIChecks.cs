@@ -82,13 +82,13 @@ public partial class Game {
         Require(sounds.Heard("tool_air_swing", soundsBefore) && !sounds.Heard("wolf_hit", soundsBefore), "A punch must whoosh before it lands.");
         await Until(() => sounds.Heard("wolf_hit", soundsBefore), "the punch thudding as it lands on the wolf", 2);
 
-        await Holding(Key.D, () => Seconds(.07));
-        var turn = world.Player;
+        // The punch roots the player until it has landed and they have recovered.
+        var rooted = world.Player;
         await Holding(Key.A, () => Seconds(.07));
-        Require((world.Player - turn).Dot(aim) < -.05f, "the player can immediately reverse direction during a fight");
+        Require(world.Player.DistanceTo(rooted) < .02f, "a swing should root the player where they stand");
         var facing = view.PlayerRig.Root.Basis.Z;
         Require(view.PlayerAnimation == ActorAction.Attack && new Vector2(facing.X, facing.Z).Dot(aim) > .99f,
-            "the punch should keep facing its original aim while retreating");
+            "the punch should keep facing its original aim with another key held");
 
         RemoveWolves(Hosted, w => w == wolf); RunUntilMorning(Hosted); SetNeeds(Hosted, health: health);
         await Until(() => view.PlayerAnimation != ActorAction.Attack, "the unarmed attack finishing", 3);

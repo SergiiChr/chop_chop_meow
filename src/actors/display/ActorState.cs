@@ -52,7 +52,10 @@ public sealed class ActorState {
     /// </summary>
     private ActorAnimation.BlowAim aim = new(), fromAim = new();
     // Six frames bring the new swing in without rewinding its predecessor's follow-through.
-    private const float SwingBlendSeconds = .1f;
+    private const float SwingBlendSeconds = .1f, StepBlendSeconds = .07f;
+    /// <summary>Degrees the trunk tips forward as the actor speeds up, or back as they slow down.</summary>
+    public float SurgeLean;
+    private float pace;
     private float blendSeconds = ActorAnimation.BlendSeconds;
     private bool restartSwing;
 
@@ -72,6 +75,10 @@ public sealed class ActorState {
             Yaw = ActorAnimation.Yaw(aimDirection, Yaw);
             Turning.Hold(Yaw);
         } else Turning.Step(ref Yaw, yaw, dt > 0 ? Math.Min(moved / dt, 8) : 0, dt, action == ActorAction.Run);
+        // The trunk tips by about half the angle the change of pace makes with gravity, as far as a runner's does.
+        float paceNow = dt > 0 ? Math.Min(moved / dt, 8) : pace, surge = dt > 0 ? (paceNow - pace) / dt : 0;
+        pace = paceNow;
+        SurgeLean = Mathf.Lerp(SurgeLean, Math.Clamp(Mathf.RadToDeg(MathF.Atan(surge / Movement.Gravity)) * .5f, -12, 28), 1 - MathF.Exp(-dt * 14));
         Position = position;
         float wantsEating = eating ? 1 : 0;
         // Only a pose fitted on the frame before is where the actor stands now.
@@ -81,7 +88,8 @@ public sealed class ActorState {
             restartSwing = false;
             fromWorkPose = fitted;
             From = Action; FromTime = Time; FromMoving = Moving; Blend = 0;
-            blendSeconds = Swings.IsSwing(action) ? SwingBlendSeconds : ActorAnimation.BlendSeconds;
+            blendSeconds = Swings.IsSwing(action) ? SwingBlendSeconds
+                : ActorAnimation.IsStep(action) || ActorAnimation.IsStep(From) ? StepBlendSeconds : ActorAnimation.BlendSeconds;
             fromEatingWeight = eatingWeight; eatingWeight = wantsEating;
             (aim, fromAim) = (fromAim, aim);
             aim.Mark = fromAim.Mark;
