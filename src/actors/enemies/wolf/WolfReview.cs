@@ -149,6 +149,7 @@ public sealed partial class WolfReview : Node {
     /// then it walks on, unhurt and with no mind to its player.
     /// </summary>
     private void Circle() {
+        ReportSwings();
         foreach (var wolf in World.S.Wolves) {
             wolf.Health = World.Data.WolfHealth;
             wolf.Target = 0; wolf.Aggressive = false; wolf.Follow = FollowStage.None; wolf.Threaten = wolf.Howl = wolf.HowlIn = wolf.Circle = 0;
@@ -158,6 +159,35 @@ public sealed partial class WolfReview : Node {
             float off = fromCentre.Length() - CircleRadius;
             wolf.Heading = fromCentre.Angle() + Mathf.Pi / 2 + Math.Clamp(off, -1, 1) * .8f;
         }
+    }
+
+    private Swing? watched;
+    private string swingStart = "";
+    private bool swingHit, listening;
+
+    /// <summary>Where the wolf is from the player against a swing's aim: metres to its middle and degrees off the aim, positive to the left.</summary>
+    private string Against(Vector2 aim) {
+        if (World.S.Wolves.Count == 0) return "no wolf";
+        var to = World.S.Wolves[0].Pos - World.Player;
+        float degrees = Mathf.RadToDeg(MathF.Atan2(to.Dot(BodySide.Out(aim, BodySide.Left)), to.Dot(aim)));
+        return FormattableString.Invariant($"{to.Length():0.00} m, {degrees:0} degrees off the aim");
+    }
+
+    /// <summary>
+    /// Says on screen and writes to the log what each swing of <c>circle</c> did: its kind, where the wolf was against its
+    /// aim as it started and as it landed, and whether it touched the wolf.
+    /// </summary>
+    private void ReportSwings() {
+        if (!listening) { listening = true; World.CombatImpacted += hit => swingHit |= hit.Kind == CombatantKind.Wolf; }
+        var swing = World.Me.Swing;
+        if (swing is Swing started && watched == null) { swingStart = Against(started.Aim); swingHit = false; }
+        if (swing == null && watched is Swing ended) {
+            string kind = ended.Action is ActorAction.AxeSweep or ActorAction.SteelAxeSweep ? "Sweep (passes over a wolf on the ground)" : ended.Action.ToString();
+            string line = $"{kind}: {(swingHit ? "HIT" : "miss")}. Wolf at the start {swingStart}; at the landing {Against(ended.Aim)}.";
+            World.Say(line);
+            GD.Print("SWING " + line);
+        }
+        watched = swing;
     }
 
     /// <summary>The four movement keys, each with the keys to its left and right, as (x, y) on screen.</summary>
