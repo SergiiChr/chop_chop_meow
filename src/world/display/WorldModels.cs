@@ -93,6 +93,8 @@ public sealed class CarcassProp : Prop {
     public bool Landed;
     /// <summary>Seconds since the wolf was killed as its fall shows them.</summary>
     public readonly LocalClock Dead = new(.5f);
+    /// <summary>The leg a shot from close by took off it, lying apart.</summary>
+    internal SeveredLimb? Severed;
 }
 
 /// <summary>A chest, crate or dropped backpack, whose lid opens while it is used.</summary>

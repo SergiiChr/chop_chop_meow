@@ -80,6 +80,15 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
         Stand(1)
     ];
 
+    // The butt stroke: the gun drawn back across the chest, then its butt driven forward and down.
+    private static readonly Key[] ButtKeys = [
+        At(0, -.2f, 1.12f, .2f, new(-.2f, -.8f, -.45f), 4, -6, .8f),
+        At(.3f, -.3f, 1.2f, .04f, new(-.1f, -.45f, -.88f), -4, -30, .8f),
+        At(.5f, -.12f, .98f, .46f, new(.06f, -.42f, .9f), 26, 22, .75f),
+        At(.66f, -.12f, .93f, .44f, new(.1f, -.5f, .86f), 24, 24, .75f),
+        At(1, -.2f, 1.12f, .2f, new(-.2f, -.8f, -.45f), 4, -6, .8f)
+    ];
+
     private static Key UprightReady(float at) =>
         At(at, -.27f, 1.04f, .26f, new(.07f, .98f, .19f), 3, -6, .80f);
     private static Key RakeReady(float at) =>
@@ -103,7 +112,8 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
         new("steel_chisel", ActorAction.SteelChiselStrike, .65f, .52f, 28, new(0, -.256f, -.025f), new(0, -.256f, .025f), .023f, Thrust, carriesUpright: true),
         new("rake", ActorAction.RakeStrike, 1.01f, .56f, 28, RakeStroke.Tines + Vector3.Left * .17f, RakeStroke.Tines + Vector3.Right * .17f, .047f, Rake, .28f),
         new("bug_net", ActorAction.NetStrike, .87f, .54f, 16, ActorRig.NetMouth + Vector3.Left * .11f, ActorRig.NetMouth + Vector3.Right * .11f, .074f, Net),
-        new(Bucket.Item, ActorAction.BucketStrike, 1.23f, .58f, 39, new(0, .085f, 0), new(0, .183f, 0), .118f, BucketKeys)
+        new(Bucket.Item, ActorAction.BucketStrike, 1.23f, .58f, 39, new(0, .085f, 0), new(0, .183f, 0), .118f, BucketKeys),
+        new(Shotguns.Item, ActorAction.ShotgunStrike, .8f, .5f, 30, ShotgunShape.ButtAsTool + Vector3.Left * .02f, ShotgunShape.ButtAsTool + Vector3.Right * .02f, .05f, ButtKeys, -ShotgunShape.ForeGripAsTool)
     ];
     private static readonly Dictionary<ActorAction, WeaponSwing> ByAction = IndexActions();
     private static Dictionary<ActorAction, WeaponSwing> IndexActions() {
@@ -117,6 +127,7 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
 
     public static WeaponSwing? ForItem(string item) {
         if (Bucket.Is(item)) item = Bucket.Item;
+        else if (Shotguns.Is(item)) item = Shotguns.Item;
         foreach (var swing in Swings) if (swing.Item == item) return swing;
         return null;
     }

@@ -103,6 +103,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             if (Launch.Has("--panel")) panel.Select(cabin);
         }
         if (Launch.Value("--wolf-scene") is string wolves) view.AddChild(new WolfReview { World = world, View = view, Cabin = world.Things.First(t => t.Kind == ThingKind.Hut), Scene = wolves });
+        if (Launch.Value("--shotgun-scene") is string shotgun) view.AddChild(new ShotgunReview { World = world, View = view, Scene = shotgun });
     }
 
     /// <summary>Playable mining at the blocked exit, with optional automatic mining for a recording.</summary>

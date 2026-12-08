@@ -13,7 +13,7 @@ public sealed class WeaponStationProp : Prop {
     /// <summary>How high the bench top stands, where the press's base sits.</summary>
     public const float Top = .815f;
     /// <summary>Degrees the lever leans toward the worker at rest, and held all the way down.</summary>
-    private const float LeverUp = 18, LeverDown = 94;
+    private const float LeverUp = 54, LeverDown = 94;
     /// <summary>How long the lever is from its pin to the middle of its knob, and how far the ram rises.</summary>
     private const float LeverLength = .5f, RamTravel = .07f;
     private static readonly Vector3 LeverPin = new(0, .2f, .07f);
@@ -67,8 +67,11 @@ public sealed class WeaponStationProp : Prop {
         Press(0);
     }
 
-    /// <summary>Where the middle of the lever's knob is in the world, for the hand that holds it.</summary>
+    /// <summary>The count of the shell being pressed, run on between the server's updates.</summary>
+    public readonly LocalClock Pressing = new(.5f);
+    /// <summary>Where the middle of the lever's knob is in the world, and a hand's width down the lever from it, for the hands that hold it.</summary>
     public Vector3 KnobAt => knob.GlobalPosition;
+    public Vector3 BelowKnob => lever.GlobalTransform * new Vector3(0, LeverLength - .1f, 0);
     /// <summary>How far down the lever is held, from 0 at rest to 1.</summary>
     public float Pressed => pressed;
 

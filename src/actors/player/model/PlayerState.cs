@@ -155,6 +155,8 @@ public sealed class PlayerState {
     internal float ShotClock, ReloadIn;
     /// <summary>The shotgun being reloaded, or about to be, by its key.</summary>
     internal string ReloadGun = "";
+    /// <summary>Whether the reload in progress dropped casings, which clink as they reach the ground.</summary>
+    internal bool CasingsDropped;
     /// <summary>World time when this sleeper has finished lying down and time can speed up.</summary>
     internal float SleepReadyAt;
     /// <summary>A wolf is within hearing range and this sleeper is not in a locked cabin.</summary>

@@ -222,12 +222,14 @@ public partial class Sounds : Node {
     /// Metres from the player at which a sound falls silent.
     /// A howl carries across the valley, to where wolves stop hearing it.
     /// A wolf's growl as it breaks into its sprint carries twice as far as the wolf sees, so it plays at a quarter of its volume from where the sprint starts.
-    /// An explosion carries as far as a howl.
+    /// An explosion carries as far as a howl, and so does a shot.
     /// </summary>
     private float ReachOf(string name) => IsHowl(name) ? World.Data.HowlRadius : name switch {
         "wolf_growl_distance" => 2 * World.Data.WolfSightRange,
         // A blast is heard across the valley.
         "explosion" or "rock_blast" => World.Data.HowlRadius,
+        // So is a shot.
+        "shotgun_shot" => World.Data.HowlRadius,
         _ => Reach
     };
     // A howl keeps its pitch, so it lasts exactly as long as the wolf holds its howl, and the mortar's, so its tap lands as the pestle comes down.

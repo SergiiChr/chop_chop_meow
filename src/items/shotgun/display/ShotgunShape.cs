@@ -103,6 +103,22 @@ internal sealed class ShotgunShape {
     public Vector3 BreechWay => Barrels.Transform.Basis * Vector3.Forward;
 
     /// <summary>
+    /// The shotgun as a tool swung butt first: gripped at the origin with its butt down along -Y, as the hand tools
+    /// have their heads, and its top toward the target.
+    /// </summary>
+    public static Node3D AsTool() {
+        var tool = new Node3D();
+        var gun = new ShotgunShape().Root;
+        gun.Basis = ToTool;
+        tool.AddChild(gun);
+        return tool;
+    }
+    private static readonly Basis ToTool = new(Vector3.Right, Vector3.Forward, Vector3.Up);
+    /// <summary>Where the butt's plate is in that tool, and how far up it from the grip the other hand holds the fore-end.</summary>
+    public static readonly Vector3 ButtAsTool = ToTool * Butt;
+    public static readonly float ForeGripAsTool = (ToTool * ShutForeGrip).Y;
+
+    /// <summary>
     /// One shell or casing standing on the origin: a steel tube with a rim, and for a shell a wax-red crimped top and
     /// a brass primer in its foot.
     /// </summary>

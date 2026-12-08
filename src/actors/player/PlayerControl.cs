@@ -397,7 +397,8 @@ public sealed class PlayerControl {
         if (cabinApproach.Active || interactionApproach.Active || followingTunnelFace) {
             // An automatic approach stops in reach instead of coasting past its working distance.
             momentum = default; step = direction;
-        } else if (world.WolfNearby(world.Player)) {
+        } else if (world.WolfNearby(world.Player) || ArmedWith != null) {
+            // Aiming at the pointer, the player steps any way at once, as they do with wolves on them.
             momentum = new Momentum { Heading = wanted, Pace = 1 }; step = wanted;
         } else step = momentum.Step(wanted, dt);
         if (step != Vector2.Zero) walked = step.Normalized();
@@ -416,6 +417,22 @@ public sealed class PlayerControl {
         // A tool in hand that has left the backpack leaves the hand empty.
         if (world.InHand != "" && world.Backpack[world.InHand] == 0) world.SelectInHand("");
         world.Me.Selected = hotbar.ActiveItem() ?? "";
+        if (ArmedWith != null && AimWay(view.Mouse) is var aim && aim != Vector2.Zero) world.Me.Aim = aim.Angle();
+    }
+
+    /// <summary>
+    /// The shotgun the player holds ready: the one selected, while nothing is on the cursor or being placed and the
+    /// surface shows.
+    /// </summary>
+    public string? ArmedWith => Mode is ClickMode.Normal && Layer == Layer.Surface && cursor.Empty && world.Me.BoatId == 0
+        && hotbar.ActiveItem() is string gun && Shotguns.Is(gun) && world.Backpack[gun] > 0 ? gun : null;
+
+    /// <summary>The way from the player to the pointer on the ground, or the way they look in first person.</summary>
+    private Vector2 AimWay(Vector2 pointer) => view.ReviewAim ?? (view.FirstPerson ? view.FirstPersonForward : view.ToWorld(pointer) - world.Player);
+
+    /// <summary>R reloads the shotgun the player holds ready.</summary>
+    public void Reload() {
+        if (ArmedWith is string gun) world.Shotguns.Reload(gun);
     }
 
     /// <summary>Space works a pump or bellows, or swings with the current aim.</summary>
@@ -426,7 +443,8 @@ public sealed class PlayerControl {
         if (station is { Kind: ThingKind.Pump or ThingKind.Reinforced }) UsePump(station);
         else if (GlassBlowing.PumpAtPlayer(world) is Thing glass) world.Pump(glass);
         else {
-            var aim = view.FirstPerson ? view.FirstPersonForward : HeldDirection();
+            // A shotgun is aimed at the pointer, so its butt goes that way too.
+            var aim = ArmedWith != null ? AimWay(view.Mouse) : view.FirstPerson ? view.FirstPersonForward : HeldDirection();
             world.Attack(aim == Vector2.Zero ? walked : aim, hotbar.ActiveWeapon());
         }
     }
@@ -466,6 +484,8 @@ public sealed class PlayerControl {
         // A right click in the world lets go of a held stack, as a left one does, and does nothing else.
         if (!cursor.Empty) { cursor.Release(); gathering = null; lifting = null; return; }
         if (Layer == Layer.Underground) return;
+        // With a shotgun held ready, every right click in the world shoots toward the pointer, whatever is under it.
+        if (ArmedWith is string gun) { gathering = null; lifting = null; world.Shotguns.Shoot(AimWay(at), gun); return; }
         var t = Mode is ClickMode.Normal ? view.PickTunnelFace(at) ?? view.Pick(at) : view.Pick(at);
         if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.TunnelSpot or ThingKind.TunnelFuse }
             || t is { Kind: ThingKind.Tunnel, TunnelStage: not TunnelStage.UtilityTunnel }) { gathering = null; lifting = null; panel.Select(t); return; }

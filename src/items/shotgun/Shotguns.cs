@@ -26,14 +26,16 @@ public sealed class Shotguns(World world) {
     private const int HolesInTen = 3;
     /// <summary>Seconds between one shot and the next.</summary>
     public const float ShotSeconds = .5f;
-    /// <summary>Seconds a held press lever takes to press one shell.</summary>
-    public const float PressSeconds = 2;
+    /// <summary>Seconds a held press lever takes to press one shell, and seconds the lever is let up between shells.</summary>
+    public const float PressSeconds = 2, LeverUpSeconds = .6f;
     /// <summary>
     /// Seconds a reload spends opening the barrels, on each shell and closing them.
     /// The spent casings fall <see cref="EjectAt"/> into the opening, and a shell is in its barrel
     /// <see cref="SeatAt"/> into its turn.
     /// </summary>
     public const float OpenSeconds = .5f, ShellSeconds = .6f, CloseSeconds = .45f, EjectAt = .38f, SeatAt = .45f;
+    /// <summary>Seconds into the opening the barrels drop with a clack, into the closing they snap shut, and after they drop that the casings reach the ground.</summary>
+    private const float BreakAt = .26f, ShutAt = .14f, CasingsFall = .3f;
     /// <summary>Seconds after the last shell's shot before the reload starts by itself.</summary>
     public const float ReloadDelay = .35f;
     /// <summary>Metres within which spent casings fall onto a heap already lying there.</summary>
@@ -127,7 +129,6 @@ public sealed class Shotguns(World world) {
             return;
         }
         player.ReloadGun = gun; player.ReloadShells = shells; player.ReloadTime = 0;
-        world.Play("shotgun_open", world.Player);
     }
 
     /// <summary>Stops the acting player's reload where it is: shells already in the barrels stay there.</summary>
@@ -150,19 +151,21 @@ public sealed class Shotguns(World world) {
             if (player.ReloadIn == 0) StartReload(player.ReloadGun, gun, tell: false);
             return;
         }
-        float before = player.ReloadTime, now = before + dt;
-        if (Passes(before, now, EjectAt)) Eject(gun);
+        float before = player.ReloadTime, now = before + dt, total = ReloadSeconds(player.ReloadShells);
+        if (Passes(before, now, BreakAt) || Passes(before, now, total - CloseSeconds + ShutAt)) world.Play("shotgun_break", world.Player);
+        if (Passes(before, now, EjectAt)) player.CasingsDropped = Eject(gun);
+        if (Passes(before, now, EjectAt + CasingsFall) && player.CasingsDropped) world.Play("rail_clink", world.Player);
         for (int shell = 0; shell < player.ReloadShells; shell++)
             if (Passes(before, now, OpenSeconds + shell * ShellSeconds + SeatAt)) Seat(gun);
-        if (now >= ReloadSeconds(player.ReloadShells)) { world.Play("shotgun_close", world.Player); StopReload(); } else player.ReloadTime = now;
+        if (now >= total) StopReload(); else player.ReloadTime = now;
     }
 
     private static bool Passes(float before, float now, float moment) => before < moment && now >= moment;
 
-    /// <summary>The spent casings drop out of the opened barrels onto the ground by the player's feet.</summary>
-    private void Eject(ChopChopMeow.Item gun) {
+    /// <summary>The spent casings drop out of the opened barrels onto the ground by the player's feet; tells whether any did.</summary>
+    private bool Eject(ChopChopMeow.Item gun) {
         int spent = gun.Contents!.Remove(Casing, Barrels);
-        if (spent == 0) return;
+        if (spent == 0) return false;
         var at = world.Player;
         Thing? heap = null;
         foreach (var lying in world.ThingsOf(ThingKind.SpentCasing))
@@ -175,7 +178,7 @@ public sealed class Shotguns(World world) {
             heap = world.Add(ThingKind.SpentCasing, world.CanStand(spot) ? spot : at, spent);
             if (world.S.Actor.CaveFloor != null) world.Caves.Rest(heap);
         }
-        world.Play("shotgun_casings", heap.Pos);
+        return true;
     }
 
     /// <summary>One shell goes from the backpack into a barrel.</summary>

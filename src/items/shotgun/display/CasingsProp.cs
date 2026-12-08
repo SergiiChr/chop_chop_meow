@@ -19,8 +19,12 @@ public sealed class CasingsProp : LooseProp {
         }
     }
 
+    /// <summary>How many casings the heap was last shown with.</summary>
+    public int Count { get; private set; }
+
     /// <summary>Shows as many casings as lie in the heap.</summary>
     public void Show(int count) {
+        Count = count;
         for (int i = 0; i < Most; i++) casings[i].Visible = i < count;
     }
 }
