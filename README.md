@@ -1615,7 +1615,7 @@ A wolf that reaches you stops at biting distance, about a metre off, and waits t
 ### Fighting
 
 A swing keeps the direction you gave it at the start.
-Right-click open ground with a weapon selected to aim at the pointer. A shovel still digs and a bug net still catches
+Right-click open ground with a weapon selected to aim at the pointer, or right-click a wolf to aim at the wolf. A shovel still digs and a bug net still catches
 firebugs with right-click. Press Space to attack with either tool, or with any other selected weapon.
 Overhead, Space aims along the held movement keys or, from a stand, the last direction you walked.
 In first person it aims where you look. Both views show the same animation from different angles.

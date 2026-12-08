@@ -517,7 +517,11 @@ public sealed class PlayerControl {
             var spot = ground.Round();
             if (world.Holes.Block(spot) is string blocked) { kit.Notify(blocked); return; }
             DiggingAt = spot;
-        } else if (Mode is ClickMode.Normal && view.PickWorker(at) == null) hotbar.UseSelected(view.ToWorld(at));
+        } else if (Mode is ClickMode.Normal && view.PickWorker(at) == null) {
+            // A click on a wolf aims at the wolf: the ground seen through its body lies well behind it, on the far side of
+            // the player when the wolf stands between them and the camera.
+            hotbar.UseSelected(view.PickWolf(at)?.Pos ?? view.ToWorld(at));
+        }
     }
 
     /// <summary>
