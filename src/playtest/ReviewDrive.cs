@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using Godot;
 
@@ -12,6 +13,10 @@ namespace ChopChopMeow;
 /// </remarks>
 public partial class ReviewDrive : Node {
     public string Folder = "";
+    /// <summary>The world played, whose player and wolves <c>track</c> writes down.</summary>
+    public World? World;
+    private System.IO.StreamWriter? track;
+    private double tracked;
     private readonly Queue<string> queue = new();
     private readonly HashSet<Key> held = new();
     private double waitLeft, poll;
@@ -29,6 +34,13 @@ public partial class ReviewDrive : Node {
 
     public override void _Process(double delta) {
         double real = delta / Math.Max(Engine.TimeScale, 0.0001);
+        if (track != null && World != null) {
+            tracked += real;
+            var at = World.Player;
+            string wolves = string.Join(" ", World.Wolves.Select(w =>
+                FormattableString.Invariant($"{w.Pos.DistanceTo(at):0.00}:{(w.Snap > 0 || w.Leap > 0 ? "bite" : w.Recover > 0 ? "missed" : w.Skid > 0 ? "skid" : "run")}")));
+            track.WriteLine(FormattableString.Invariant($"{tracked:0.000},{at.X:0.000},{at.Y:0.000},{World.Health:0},{World.Me.Step},{string.Join("+", held)},{wolves}"));
+        }
         if (waitLeft > 0) { waitLeft -= real; return; }
         if (queue.Count == 0) {
             // A batch that ended on a wait is done once the wait runs out.
@@ -59,6 +71,14 @@ public partial class ReviewDrive : Node {
                 case "wait": waitLeft = Number(p[1]); break;
                 case "scale": Engine.TimeScale = Number(p[1]); break;
                 case "shot": Shot(p[1]); break;
+                case "track":
+                    track?.Dispose(); track = null;
+                    if (p[1] != "off") {
+                        track = new System.IO.StreamWriter(System.IO.Path.Combine(Folder, p[1] + ".csv"));
+                        track.WriteLine("seconds,x,y,health,step,keys,wolves");
+                        tracked = 0;
+                    }
+                    break;
                 // The close request goes through the game's own quit, which leaves the server and stops the sounds first.
                 case "quit": GetTree().Root.PropagateNotification((int)NotificationWMCloseRequest); break;
                 default: throw new ArgumentException("unknown command");
