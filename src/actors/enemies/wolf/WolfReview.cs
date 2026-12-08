@@ -12,7 +12,7 @@ namespace ChopChopMeow;
 /// </summary>
 public sealed partial class WolfReview : Node {
     /// <summary>The scenes <c>--wolf-scene</c> takes.</summary>
-    public static readonly string[] Scenes = { "patrol", "howl", "feast", "body", "follow", "campfire", "rout", "stand", "fight", "weave", "dodge", "flee", "meet" };
+    public static readonly string[] Scenes = { "patrol", "howl", "feast", "body", "follow", "campfire", "rout", "stand", "fight", "weave", "dodge", "flee", "meet", "circle" };
     public World World = null!;
     public WorldView View = null!;
     public Thing Cabin = null!;
@@ -75,6 +75,15 @@ public sealed partial class WolfReview : Node {
             "weave" => new (float, Action)[] { (0, () => Chased(open)) },
             // A player sprints from two wolves in a straight line and is bitten.
             "flee" => new (float, Action)[] { (0, () => Chased(open)) },
+            // A wolf walks round in a circle beside a player with a steel axe and a steel pickaxe, and never turns on them:
+            // a target to try swings on, left to whoever holds the keys.
+            "circle" => new (float, Action)[] {
+                (0, () => {
+                    World.Player = open; World.S.Backpack.Add("steel_axe", 1); World.S.Backpack.Add("steel_pick", 1);
+                    circleCentre = open + new Vector2(CircleRadius + 1.2f, 0);
+                    Patrol(circleCentre + new Vector2(-CircleRadius, 0), 90);
+                }),
+            },
             // A player with a steel axe meets two wolves and is left to whoever holds the keys.
             "meet" => new (float, Action)[] {
                 (0, () => { World.Player = open; World.S.Backpack.Add("steel_axe", 1); Hunters(new Vector2(7, .5f), new Vector2(9, -2.5f)); }),
@@ -130,6 +139,26 @@ public sealed partial class WolfReview : Node {
     private float stepLeft, stepIn = -1, swingRest;
     private Key stepKey = Key.W;
     private Wolf? steppedFrom;
+
+    /// <summary>The middle of the circle the wolf of <c>circle</c> walks, and its radius in metres.</summary>
+    private Vector2 circleCentre;
+    private const float CircleRadius = 2.2f;
+
+    /// <summary>
+    /// Keeps the wolf of <c>circle</c> walking round its circle whatever is done to it: a blow makes it wince and reel,
+    /// then it walks on, unhurt and with no mind to its player.
+    /// </summary>
+    private void Circle() {
+        foreach (var wolf in World.S.Wolves) {
+            wolf.Health = World.Data.WolfHealth;
+            wolf.Target = 0; wolf.Aggressive = false; wolf.Follow = FollowStage.None; wolf.Threaten = wolf.Howl = wolf.HowlIn = wolf.Circle = 0;
+            if (!wolf.Shunned.Contains(World.Me.Id)) wolf.Shunned.Add(World.Me.Id);
+            // Along the circle, leaning back in toward it when knocked off it.
+            var fromCentre = wolf.Pos - circleCentre;
+            float off = fromCentre.Length() - CircleRadius;
+            wolf.Heading = fromCentre.Angle() + Mathf.Pi / 2 + Math.Clamp(off, -1, 1) * .8f;
+        }
+    }
 
     /// <summary>The four movement keys, each with the keys to its left and right, as (x, y) on screen.</summary>
     private static readonly (Key Key, int X, int Y)[] Ways = { (Key.W, 0, -1), (Key.D, 1, 0), (Key.S, 0, 1), (Key.A, -1, 0) };
@@ -208,6 +237,7 @@ public sealed partial class WolfReview : Node {
         // A scene keeps its player alive, so the wolves on them can be looked at for longer than the game gives them;
         // all but the feast keep them above half health too, where no wolf leaps for the throat.
         World.S.Health = Math.Max(World.S.Health, Scene == "feast" ? DoorwayReview.KeptAlive : World.TakedownHealth + 10);
+        if (Scene == "circle") { Circle(); return; }
         if (Scene is "weave" or "flee") Run();
         if (Scene == "dodge") Dodge(dt);
         // The player stops once the wolf they walk at has run or turned on them.
