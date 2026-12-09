@@ -27,7 +27,7 @@ public sealed partial class WolfReview : Node {
     public override void _Ready() {
         if (!Scenes.Contains(Scene)) throw new ArgumentException($"--wolf-scene takes {string.Join(", ", Scenes)}, not {Scene}");
         DoorwayReview.Stage(World, View, Cabin, true);
-        dusk = World.S.Time;
+        heldTime = World.S.Time;
         var door = Doorways.DoorPoint(Cabin);
         var open = door + new Vector2(0, 5.5f);
         script = Scene switch {
@@ -76,10 +76,12 @@ public sealed partial class WolfReview : Node {
             "weave" => new (float, Action)[] { (0, () => Chased(open)) },
             // A player sprints from two wolves in a straight line and is bitten.
             "flee" => new (float, Action)[] { (0, () => Chased(open)) },
-            // A wolf walks round in a circle beside a player with a steel axe and a steel pickaxe, and never turns on them:
-            // a target to try swings on, left to whoever holds the keys.
+            // Lit as by day, a wolf walks round in a circle beside a player with a steel axe and a steel pickaxe, and never turns
+            // on them: a target to try swings on, left to whoever holds the keys. --wolf-track writes down every frame of it.
             "circle" => new (float, Action)[] {
                 (0, () => {
+                    // The world's clock stays at dusk, when wolves are out, and only the light is the day's.
+                    View.LitAt = World.Data.DaySeconds * .45f;
                     World.Player = open; World.S.Backpack.Add("steel_axe", 1); World.S.Backpack.Add("steel_pick", 1);
                     circleCentre = open + new Vector2(CircleRadius + 1.2f, 0);
                     Patrol(circleCentre + new Vector2(-CircleRadius, 0), 90);
@@ -153,6 +155,8 @@ public sealed partial class WolfReview : Node {
     /// then it walks on, unhurt and with no mind to its player.
     /// </summary>
     private void Circle() {
+        World.S.Time = heldTime;
+        Track();
         ReportSwings();
         foreach (var wolf in World.S.Wolves) {
             wolf.Health = World.Data.WolfHealth;
@@ -173,15 +177,15 @@ public sealed partial class WolfReview : Node {
         (1.7f, 0, 0), (1.7f, 0, 90), (1.7f, 0, 180), (1.7f, 20, 0), (1.7f, -20, 90), (.6f, 0, 180), (.6f, 0, 90), (2.1f, 0, 0), (1.1f, 60, 0)
     ];
     private int hitSwing = -1;
-    /// <summary>The time of day the scene starts at, which <c>hits</c> holds so its swings stay in the light.</summary>
-    private float dusk;
+    /// <summary>The time of day the scene starts at, which <c>hits</c> and <c>circle</c> hold so their wolf stays out and night does not fall.</summary>
+    private float heldTime;
 
     /// <summary>
     /// Stands the wolf of <c>hits</c> where each case has it and swings at it, each place aimed a way of its own on the
     /// screen so every case is seen from another side.
     /// </summary>
     private void Hits() {
-        World.S.Time = dusk;
+        World.S.Time = heldTime;
         int swing = (int)(time / HitSeconds), which = swing / 3 % HitCases.Length;
         var (distance, bearing, turn) = HitCases[which];
         var aim = Vector2.Right.Rotated(which * Mathf.Pi * 3 / 4);
@@ -215,9 +219,62 @@ public sealed partial class WolfReview : Node {
         }
     }
 
+    private System.IO.StreamWriter? track;
+    /// <summary>The mouse buttons and Space pressed since the last frame written down, and the last of them, which asked for the swing that follows.</summary>
+    private readonly System.Collections.Generic.List<string> presses = new();
+    private string lastPress = "nothing";
+
+    public override void _Input(InputEvent input) {
+        string? press = input switch {
+            InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right } button => button.ButtonIndex + " click",
+            InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Space } => "Space",
+            _ => null
+        };
+        if (press == null) return;
+        presses.Add(press); lastPress = press;
+    }
+
+    /// <summary>
+    /// Writes a line for this frame of <c>circle</c> to the file <c>--wolf-track</c> names: where the player and the wolf
+    /// are and face, the keys held, the mouse buttons and Space pressed since the frame before, the pointer, the swing in hand and how near its tool is to the wolf.
+    /// Angles are in degrees on the ground, east at 0 and south at 90.
+    /// </summary>
+    private void Track() {
+        if (Launch.Value("--wolf-track") is not string file || World.S.Wolves.Count == 0) return;
+        if (track == null) {
+            track = new System.IO.StreamWriter(file) { AutoFlush = true };
+            track.WriteLine("seconds,frame,player_x,player_y,facing,step,keys,pressed,pointer_x,pointer_y,pointer_on_wolf,swing,swing_seconds,aim,tool_gap,wolf_x,wolf_y,wolf_heading,wolf_stagger,hit");
+        }
+        var wolf = World.S.Wolves[0];
+        string keys = string.Concat(new[] { Key.W, Key.A, Key.S, Key.D }.Where(Input.IsPhysicalKeyPressed).Select(key => key.ToString()))
+            + (Input.IsPhysicalKeyPressed(Key.Shift) ? "+Shift" : "") + (Input.IsPhysicalKeyPressed(Key.Space) ? "+Space" : "");
+        string pressed = string.Join("+", presses);
+        presses.Clear();
+        var screen = GetViewport().GetMousePosition();
+        var pointer = View.ToWorld(screen);
+        float facing = Mathf.RadToDeg(ActorAnimation.Forward(View.PlayerRig.Root.Rotation.Y).Angle());
+        string swing = ",,,";
+        if (World.Me.Swing is Swing now) {
+            // Since the frame before, or over this swing's first moment.
+            float from = watched is Swing before && before.Action == now.Action && before.Elapsed <= now.Elapsed ? before.Elapsed : now.Elapsed;
+            float? gap = ToolGap(now, wolf, from);
+            swing = FormattableString.Invariant($"{now.Action},{now.Elapsed:0.000},{Mathf.RadToDeg(now.Aim.Angle()):0.0},{gap:0.000}");
+        }
+        track.WriteLine(FormattableString.Invariant($"{time:0.000},{Engine.GetProcessFrames()},{World.Player.X:0.000},{World.Player.Y:0.000},{facing:0.0},{World.Me.Step},{keys},{pressed},{pointer.X:0.00},{pointer.Y:0.00},{(View.PickWolf(screen) != null ? 1 : 0)},{swing},{wolf.Pos.X:0.000},{wolf.Pos.Y:0.000},{Mathf.RadToDeg(wolf.Heading):0.0},{wolf.Stagger:0.00},{(trackedHit ? 1 : 0)}"));
+        trackedHit = false;
+    }
+
+    /// <summary>
+    /// How near a swing's tool came to a wolf's body between two of its moments, in metres, at or below zero when it
+    /// lands; null for a swing that is not traced, such as a fist's.
+    /// </summary>
+    private float? ToolGap(Swing swing, Wolf wolf, float from) =>
+        WeaponSwing.Of(swing.Action) is WeaponSwing weapon ? weapon.GapDuring(World.Player, swing.Aim, wolf, from, swing.Elapsed)
+        : Swings.IsAxe(swing.Action) ? Swings.BladeGap(swing.Action, World.Player, swing.Aim, wolf, from, swing.Elapsed) : null;
+
     private Swing? watched;
     private string swingStart = "";
-    private bool swingHit, listening;
+    private bool swingHit, trackedHit, listening;
 
     /// <summary>Where the wolf is from the player against a swing's aim: metres to its middle and degrees off the aim, positive to the left.</summary>
     private string Against(Vector2 aim) {
@@ -232,13 +289,13 @@ public sealed partial class WolfReview : Node {
     /// aim as it started and as it landed, and whether it touched the wolf.
     /// </summary>
     private void ReportSwings() {
-        if (!listening) { listening = true; World.CombatImpacted += hit => swingHit |= hit.Kind == CombatantKind.Wolf; }
+        if (!listening) { listening = true; World.CombatImpacted += hit => { if (hit.Kind == CombatantKind.Wolf) swingHit = trackedHit = true; }; }
         var swing = World.Me.Swing;
         if (swing is Swing started && watched == null) {
             swingStart = Against(started.Aim); swingHit = false; nearest = float.PositiveInfinity; nearestAt = "";
             // How the swing was asked for, and whether the body is drawn facing the way the game aims it.
             string keys = string.Concat(new[] { Key.W, Key.A, Key.S, Key.D }.Where(Input.IsPhysicalKeyPressed).Select(key => key.ToString()));
-            string by = Input.IsMouseButtonPressed(MouseButton.Right) ? "right click" : Input.IsMouseButtonPressed(MouseButton.Left) ? "left click" : "Space";
+            string by = lastPress;
             float drawn = Mathf.RadToDeg(ActorAnimation.Forward(View.PlayerRig.Root.Rotation.Y).AngleTo(started.Aim));
             var pointer = View.ToWorld(GetViewport().GetMousePosition()) - World.Player;
             swingAsked = FormattableString.Invariant($"by {by}, keys held [{keys}], body drawn {drawn:0} degrees off the aim, pointer {Mathf.RadToDeg(pointer.AngleTo(started.Aim)):0} degrees off the aim at {pointer.Length():0.0} m, pointer on wolf {View.PickWolf(GetViewport().GetMousePosition()) != null}");
@@ -250,7 +307,7 @@ public sealed partial class WolfReview : Node {
         }
         if (swing == null && watched is Swing ended) {
             bool sweep = ended.Action is ActorAction.AxeSweep or ActorAction.SteelAxeSweep;
-            string kind = sweep ? "Sweep (passes over a wolf on the ground)" : ended.Action.ToString();
+            string kind = sweep ? "Sweep (clips shoulders, neck and head, passes over a back)" : ended.Action.ToString();
             string landing = float.IsFinite(nearest)
                 ? FormattableString.Invariant($"nearest, its working end was {Math.Max(0, nearest):0.00} m from the wolf's body, with the wolf {nearestAt}")
                 : $"at the landing the wolf was {Against(ended.Aim)}";
@@ -281,7 +338,10 @@ public sealed partial class WolfReview : Node {
         Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = down });
     }
 
-    public override void _ExitTree() { foreach (var key in held.ToArray()) Hold(key, false); }
+    public override void _ExitTree() {
+        foreach (var key in held.ToArray()) Hold(key, false);
+        track?.Dispose();
+    }
 
     /// <summary>Stands the player at a spot with two wolves behind them, facing the longest run of open ground a key leads along.</summary>
     private void Chased(Vector2 at) {

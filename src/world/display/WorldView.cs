@@ -992,7 +992,7 @@ public partial class WorldView : Node3D {
         pipeLayer.Update(World, known, surfacePeople, camera, Layer == Layer.Underground, PipePreviewTile,
             PlacingRotation, PlacingPipeShape, removalMark.Shown.Pipe);
         // The sun and the light move every frame by the window's own clock, which each server update corrects.
-        UpdateLighting(Clocked(dayClock, World.Time, true, dt));
+        UpdateLighting(LitAt ?? Clocked(dayClock, World.Time, true, dt));
         UpdateLook(dt);
         bool mountainCutaway = !OverheadCamera.AtStartingAngle && !FirstPerson && !belowShown && !badlandsShown;
         terrainView.SetOverheadMountainCutaway(mountainCutaway);
@@ -2948,6 +2948,11 @@ public partial class WorldView : Node3D {
 
     /// <summary>The world's time of day as the sun and light show it; a sleep that skips the night jumps it.</summary>
     private readonly LocalClock dayClock = new(1);
+    /// <summary>
+    /// A review scene's own time on the world's clock to light the world for, so wolves, which are out only from dusk, can be
+    /// looked at in daylight.
+    /// </summary>
+    public float? LitAt;
 
     /// <summary>Lights the world for <paramref name="time"/> on the world's clock.</summary>
     private void UpdateLighting(float time) {

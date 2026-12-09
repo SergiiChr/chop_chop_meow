@@ -49,16 +49,18 @@ public static class WolfHitChecks {
         for (float time = from; time <= until + .0001f; time += 1 / 160f) {
             rig.Show(ActorAnimation.PoseAt(action, time, false), ActorAnimation.Tool(action), false);
             Vector3 head = rig.AxeHead, fist = rig.Fist(false);
-            // A chop lands as near as it cannot be told from touching.
-            float near = action == ActorAction.SteelAxeSwing ? Swings.NearMiss : 0;
-            stroke.Add((head, Swings.BladeRadius + near));
-            for (int i = 0; i < 4; i++) stroke.Add((fist.Lerp(head, i / 4f), Swings.HandleRadius + near));
+            stroke.Add((head, Swings.BladeRadius));
+            for (int i = 0; i < 4; i++) stroke.Add((fist.Lerp(head, i / 4f), Swings.HandleRadius));
         }
         return stroke;
     }
 
-    /// <summary>How far the drawn tool stays from the wolf's model through its stroke, beyond its reach, in metres.</summary>
-    private static float DrawnGap(List<(Vector3 At, float Reach)> stroke, Vector3[] wolfPoints, Wolf wolf) {
+    /// <summary>
+    /// How far the drawn tool stays from the wolf's model through its stroke, beyond its reach, in metres.
+    /// A blow lands as near as it cannot be told from touching: a chop anywhere on the wolf, and a <paramref name="sweep"/>
+    /// only from the shoulders forward, where the wolf stands at its blade's height.
+    /// </summary>
+    private static float DrawnGap(List<(Vector3 At, float Reach)> stroke, Vector3[] wolfPoints, Wolf wolf, bool sweep) {
         var ahead = Vector2.FromAngle(wolf.Heading);
         var side = BodySide.Out(ahead, BodySide.Left);
         float gap = float.MaxValue;
@@ -68,9 +70,13 @@ public static class WolfHitChecks {
         foreach (var (at, reach) in stroke) {
             var ground = left * at.X + aim * at.Z - wolf.Pos;
             var inWolf = new Vector3(ground.Dot(side), at.Y, ground.Dot(ahead));
-            float nearest = float.MaxValue;
-            for (int i = 0; i < wolfPoints.Length; i += Thinned) nearest = Math.Min(nearest, wolfPoints[i].DistanceSquaredTo(inWolf));
-            gap = Math.Min(gap, MathF.Sqrt(nearest) - reach);
+            float nearest = float.MaxValue, front = float.MaxValue;
+            for (int i = 0; i < wolfPoints.Length; i += Thinned) {
+                float away = wolfPoints[i].DistanceSquaredTo(inWolf);
+                nearest = Math.Min(nearest, away);
+                if (wolfPoints[i].Z >= WolfBodies.Shoulders) front = Math.Min(front, away);
+            }
+            gap = Math.Min(gap, sweep ? Math.Min(MathF.Sqrt(nearest), MathF.Sqrt(front) - Swings.NearMiss) - reach : MathF.Sqrt(nearest) - reach - Swings.NearMiss);
         }
         return gap;
     }
@@ -94,7 +100,7 @@ public static class WolfHitChecks {
                 for (float bearing = -60; bearing <= 60; bearing += 20)
                     for (float turn = 0; turn < 360; turn += 45) {
                         var wolf = new Wolf { Pos = Vector2.Right.Rotated(Mathf.DegToRad(bearing)) * distance, Heading = Mathf.DegToRad(turn) };
-                        float drawn = DrawnGap(stroke, wolfPoints, wolf);
+                        float drawn = DrawnGap(stroke, wolfPoints, wolf, action == ActorAction.SteelAxeSweep);
                         float counted = Swings.BladeGap(action, Vector2.Zero, Vector2.Right, wolf, 0, 9);
                         string where = $"{action} at a wolf {distance:0.00} m off, {bearing:0} degrees off the aim, turned {turn:0}";
                         if (drawn <= Touching) { hits++; Require(counted <= Touching, $"{where} is drawn {drawn:0.00} m into it but counts as {counted:0.00} m clear"); }
@@ -105,12 +111,20 @@ public static class WolfHitChecks {
         rig.Root.Free();
     }
 
-    /// <summary>The sideways sweep is drawn at the height a wolf carries its head: it clips that and passes over the back behind it.</summary>
+    /// <summary>
+    /// The sideways sweep is drawn at the height a wolf carries its head: it clips that, the neck and the shoulders, and
+    /// passes over the back behind them.
+    /// </summary>
     private static void CheckASweepClipsAHeadAndPassesOverABack() {
         float Gap(float distance, float turn) => Swings.BladeGap(ActorAction.SteelAxeSweep, Vector2.Zero, Vector2.Right,
             new Wolf { Pos = Vector2.Right * distance, Heading = Mathf.DegToRad(turn) }, 0, 9);
         Require(Gap(1.7f, 180) <= 0, "a sweep should clip the head of a wolf facing the player from 1.7 m, where the blade passes");
         Require(Gap(.6f, 0) <= 0, "a sweep should clip the head of a wolf facing away at the player's feet, where the blade passes");
-        Require(Gap(1.1f, 180) > 0 && Gap(1.4f, 0) > 0, "a sweep should pass over a wolf whose head the blade does not reach, whichever way it faces");
+        Require(Gap(1.1f, 180) <= 0, "a sweep should clip a wolf facing the player from 1.1 m, whose head and neck the axe passes just over");
+        Require(Gap(1.4f, 0) > 0, "a sweep should pass over the back of a wolf facing away, whose shoulders the blade does not reach");
+        // As a player met it: a wolf walking past and away, the blade passing a hand over its shoulders beside the neck.
+        var passing = new Wolf { Pos = new Vector2(1.143f, .06f), Heading = Mathf.DegToRad(44) };
+        Require(Swings.BladeGap(ActorAction.SteelAxeSweep, Vector2.Zero, Vector2.Right, passing, 0, 9) <= 0,
+            "a sweep that passes a hand over a wolf's shoulders, beside its neck, should clip it");
     }
 }

@@ -226,7 +226,7 @@ public partial class WorldView {
         ("player shovel", ActorSkin.Player, ActorAction.Dig), ("worker shovel", ActorSkin.Worker, ActorAction.Dig),
         ("player jog turns", ActorSkin.Player, ActorAction.Jog), ("player run turns", ActorSkin.Player, ActorAction.Run),
         ("player cabin", ActorSkin.Player, ActorAction.Walk), ("player jog back", ActorSkin.Player, ActorAction.Jog), ("player run back", ActorSkin.Player, ActorAction.Run),
-        ("player run side", ActorSkin.Player, ActorAction.Run), ("player run stop", ActorSkin.Player, ActorAction.Run),
+        ("player run side", ActorSkin.Player, ActorAction.Run), ("player run stop", ActorSkin.Player, ActorAction.Run), ("player jog stop", ActorSkin.Player, ActorAction.Jog),
         ("player barrel", ActorSkin.Player, ActorAction.Walk), ("worker barrel", ActorSkin.Worker, ActorAction.Carry),
     };
     /// <summary>Seconds each key is held in a back clip, which presses D and A in turn.</summary>

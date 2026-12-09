@@ -53,6 +53,12 @@ public sealed class Swings(World world) {
     internal static bool IsSwing(ActorAction action) =>
         Shape(action).Far > 0 || action == ActorAction.NetSwing || WeaponSwing.Of(action) != null;
 
+    /// <summary>
+    /// Whether a swing roots its player until its blow has landed and they have recovered: every swing that strikes.
+    /// A torch is waved, and a net swept for firebugs, on the move.
+    /// </summary>
+    internal static bool Roots(ActorAction action) => IsSwing(action) && action is not (ActorAction.TorchSwing or ActorAction.NetSwing);
+
     /// <summary>The share of an overhead chop from the top of its swing to just past its blow, through which its blade can land.</summary>
     private const float ChopFrom = .3f, ChopUntil = .56f;
     /// <summary>
@@ -63,7 +69,8 @@ public sealed class Swings(World world) {
     private const int HandlePoints = 4;
     /// <summary>
     /// How near a wolf an overhead chop or a weapon's working end has to come to land, in metres: seen from above, a blow
-    /// that close cannot be told from one that touches. A sweep gets none, so it still passes over a back it clears.
+    /// that close cannot be told from one that touches. A sweep gets it only at the wolf's shoulders, neck and head, which
+    /// stand at its blade's height, so it still passes over the back it clears.
     /// </summary>
     public const float NearMiss = .12f;
 
@@ -78,7 +85,8 @@ public sealed class Swings(World world) {
     /// How far an axe's blade stays from the wolf as drawn (<see cref="WolfBodies.GapTo"/>) between two moments of a swing
     /// from <paramref name="player"/> along <paramref name="aim"/>, a unit vector, in metres: zero or less when it touches,
     /// and endless outside its stroke. The axe is followed where the swing's pose has it, so it lands where it is drawn:
-    /// a chop comes down on what is under it, and a sweep clips a head carried at its height and passes over a back.
+    /// a chop comes down on what is under it, and a sweep clips the shoulders, neck and head, carried at its height, and
+    /// passes over the back behind them.
     /// </summary>
     public static float BladeGap(ActorAction action, Vector2 player, Vector2 aim, Wolf wolf, float from, float until) {
         var (start, end) = BladeStroke(action);
@@ -86,21 +94,25 @@ public sealed class Swings(World world) {
         until = Math.Min(until, end);
         if (from > until) return float.PositiveInfinity;
         var side = BodySide.Out(aim, BodySide.Left);
+        bool sweep = IsAxeSweep(action);
+        // How far a part of the axe, this thick, stays from the wolf.
+        float From(Vector3 part, float thick) {
+            var at = player + side * part.X + aim * part.Z;
+            float whole = WolfBodies.GapTo(wolf, at, part.Y) - thick;
+            return sweep ? Math.Min(whole, WolfBodies.GapTo(wolf, at, part.Y, WolfBodies.Shoulders) - thick - NearMiss) : whole - NearMiss;
+        }
         float gap = float.PositiveInfinity;
         int steps = Math.Max(1, (int)MathF.Ceiling((until - from) * 120));
         for (int step = 0; step <= steps; step++) {
             var pose = ActorAnimation.PoseAt(action, Mathf.Lerp(from, until, step / (float)steps), false);
             Vector3 fist = ArmReach.InRightHand(pose, Vector3.Zero), blade = ArmReach.InRightHand(pose, ActorRig.AxeHeadPoint);
-            gap = Math.Min(gap, WolfBodies.GapTo(wolf, player + side * blade.X + aim * blade.Z, blade.Y) - BladeRadius);
-            for (int i = 0; i < HandlePoints; i++) {
-                var point = fist.Lerp(blade, i / (float)HandlePoints);
-                gap = Math.Min(gap, WolfBodies.GapTo(wolf, player + side * point.X + aim * point.Z, point.Y) - HandleRadius);
-            }
+            gap = Math.Min(gap, From(blade, BladeRadius));
+            for (int i = 0; i < HandlePoints; i++) gap = Math.Min(gap, From(fist.Lerp(blade, i / (float)HandlePoints), HandleRadius));
         }
-        return IsAxeSweep(action) ? gap : gap - NearMiss;
+        return gap;
     }
 
-    private static bool IsAxe(ActorAction action) =>
+    internal static bool IsAxe(ActorAction action) =>
         action is ActorAction.AxeSwing or ActorAction.SteelAxeSwing or ActorAction.AxeSweep or ActorAction.SteelAxeSweep;
 
     /// <summary>Whether a swing from <paramref name="from"/> along <paramref name="aim"/>, a unit vector, touches a wolf's body.</summary>

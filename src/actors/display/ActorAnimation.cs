@@ -145,7 +145,7 @@ public static class ActorAnimation {
         ActorAction.Knock => Doorways.KnockSeconds / Doorways.Knocks,
         ActorAction.Brake => Momentum.BackSeconds + Momentum.TurnSeconds,
         // The step's pose loops over twice the step, so the step itself plays the half that goes into it.
-        ActorAction.Halt => 2 * Momentum.StopSeconds,
+        ActorAction.Halt => HaltSeconds,
         ActorAction.Tugged => 2 * DoorTug.TugSeconds / DoorTug.Tugs,
         ActorAction.FallBack => FallBackSeconds,
         ActorAction.Kindle or ActorAction.KindleFuse => World.KindleSeconds,
@@ -761,13 +761,11 @@ public static class ActorAnimation {
                 // leg and leans back against the run, arms thrown forward for balance, the weight rocking a little as it holds.
                 return new Pose(Lean: -14 + wave * 2, Head: 10 + MathF.Cos(p * Mathf.Tau) * 2, RaiseL: 55, OutL: 18, ElbowL: 45, RaiseR: 40, OutR: 22, ElbowR: 55,
                     Hips: BrakeHips, SplayL: 4, SplayR: 4).WithLegs(BrakeFront, BrakeBack);
-            case ActorAction.Halt:
-                // A lighter braking step than a turn round takes: the front heel set down ahead, the back knee giving, the
-                // trunk back against the run and the arms a little out for balance.
-                // The trunk goes on tipping back and the arms out as the step takes the weight.
-                float taken = .5f - .5f * MathF.Cos(p * Mathf.Tau);
-                return new Pose(Lean: -3 - 6 * taken, Head: 3 + 4 * taken, RaiseL: 20 + 12 * taken, OutL: 14, ElbowL: 40, RaiseR: 16 + 10 * taken, OutR: 16, ElbowR: 45,
-                    Hips: HaltHips, SplayL: 3, SplayR: 3).WithLegs(HaltFront, HaltBack);
+            case ActorAction.Halt: {
+                    // As out of a sprint, the left boot braking.
+                    float into = p * HaltSeconds, braked = Math.Min(1, into / Momentum.StopSeconds);
+                    return Halting(into, HaltReach * (2 * braked - braked * braked), new HaltStep(HaltReach, true));
+                }
             case ActorAction.Tugged: {
                     // Tugged back by the waist: bent over at the hips with the arms reaching for the doorway and the head up to keep it in sight.
                     // Each tug, half the loop, jerks the hips back and the trunk lower; the front boot steps back in the air while the other stays
@@ -1002,9 +1000,75 @@ public static class ActorAnimation {
     /// <summary>Places the boots at fixed points in a film pose while its hips shift over them.</summary>
     internal static Pose OnFeet(Pose pose, float left, float right) => OnFeet(pose, new Footing(left, right));
 
-    // A runner halting: the hips this high, the left heel set down this far ahead with the toes up, the right boot on its toe behind.
-    private const float HaltHips = .7f;
-    private static readonly LegAngles HaltFront = OnHeel(.4f, HaltHips, -Mathf.DegToRad(15)), HaltBack = OnToe(-.2f, HaltHips, Mathf.DegToRad(35));
+    /// <summary>
+    /// Seconds a halt takes from its braking boot coming down to standing: longer than the body takes to stop
+    /// (<see cref="Momentum.StopSeconds"/>), as the trailing boot steps up beside the other and the weight settles.
+    /// </summary>
+    public const float HaltSeconds = .42f;
+    /// <summary>The furthest ahead of the hips a braking boot comes down, in metres: as far as the leg reaches from the height a runner brakes at.</summary>
+    public const float HaltReach = .38f;
+    // Seconds until the braking boot's toes are down, and until the trailing boot lands; how far behind the hips and how
+    // high that boot is as the halt begins, off the ground as a runner's is; and how far the braking boot's toes are tipped
+    // up as its heel lands.
+    private const float HaltFlat = .06f, HaltStepLands = .26f, HaltTrailing = -.3f, HaltLift = .16f, HaltToesUp = 15;
+
+    /// <summary>How a runner's halt began: how far ahead of the hips the braking boot came down, in metres, and whether it is the left.</summary>
+    public readonly record struct HaltStep(float Reach, bool Left);
+
+    // A halt with the left boot braking and the right arm forward against it, the hips at each key's height: the braking
+    // step, the sink onto its knee as the body stops, the rock forward as the trailing boot comes up beside it, the arms
+    // dropping a little past where they hang, and the stand.
+    private static readonly (float At, Pose Pose)[] HaltKeys = [
+        (0, new Pose(Lean: 3, Head: -1, Twist: 5, RaiseL: -22, OutL: 11, ElbowL: 50, RaiseR: 24, OutR: 8, ElbowR: 72, Hips: .72f)),
+        (.3f, new Pose(Lean: -4, Head: 4, Twist: 3, RaiseL: -12, OutL: 14, ElbowL: 38, RaiseR: 16, OutR: 12, ElbowR: 52, Hips: .715f)),
+        (.62f, new Pose(Lean: 4, Head: -2, RaiseL: 2, OutL: 10, ElbowL: 22, RaiseR: 10, OutR: 9, ElbowR: 26, Hips: .78f)),
+        (.85f, new Pose(Lean: 2, RaiseL: 5, OutL: 7, ElbowL: 10, RaiseR: 4, OutR: 7, ElbowR: 9, Hips: .81f)),
+        (1, new Pose(Lean: 1, Hips: .818f))
+    ];
+
+    /// <summary>
+    /// A runner coming to a stand, <paramref name="elapsed"/> seconds after the braking boot came down and
+    /// <paramref name="travelled"/> metres on from there. The braking boot lands on its heel and stays where it landed as
+    /// the hips come over it, and the trailing boot, off the ground behind, comes through the air and lands beside it, so
+    /// neither slides on the ground.
+    /// </summary>
+    public static Pose Halting(float elapsed, float travelled, HaltStep step) {
+        float time = Math.Clamp(elapsed, 0, HaltSeconds);
+        var pose = Flow(time / HaltSeconds, HaltKeys);
+        float hips = pose.Hips, ankle = step.Reach - travelled;
+        float toesUp = Mathf.DegToRad(HaltToesUp) * (1 - Mathf.SmoothStep(0, HaltFlat, time));
+        var braking = toesUp > 0 ? OnHeel(ankle - Heel, hips, -toesUp) : Stood(ankle, hips);
+        float stepped = Math.Min(1, time / HaltStepLands);
+        float along = Mathf.Lerp(HaltTrailing, ankle, Mathf.SmoothStep(0, 1, stepped));
+        pose = pose.WithLegs(braking, Stood(along, hips - HaltLift * (1 - Mathf.SmoothStep(.35f, 1, stepped))));
+        return step.Left ? pose : Flipped(pose);
+    }
+
+    /// <summary>A pose with its left and right sides changed over.</summary>
+    private static Pose Flipped(Pose pose) => pose with {
+        Twist = -pose.Twist,
+        Sway = -pose.Sway,
+        RaiseL = pose.RaiseR,
+        RaiseR = pose.RaiseL,
+        OutL = pose.OutR,
+        OutR = pose.OutL,
+        ElbowL = pose.ElbowR,
+        ElbowR = pose.ElbowL,
+        SwingL = pose.SwingR,
+        SwingR = pose.SwingL,
+        KneeL = pose.KneeR,
+        KneeR = pose.KneeL,
+        FootL = pose.FootR,
+        FootR = pose.FootL,
+        TurnL = pose.TurnR,
+        TurnR = pose.TurnL,
+        RollL = pose.RollR,
+        RollR = pose.RollL,
+        SplayL = pose.SplayR,
+        SplayR = pose.SplayL,
+        ArmRollL = pose.ArmRollR,
+        ArmRollR = pose.ArmRollL
+    };
     /// <summary>The pose that shows a step of a player's run, or null while the gait itself shows it.</summary>
     public static ActorAction? StepAction(MoveStep step) => step switch {
         MoveStep.Back => ActorAction.Brake,

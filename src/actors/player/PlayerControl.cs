@@ -393,15 +393,34 @@ public sealed class PlayerControl {
 
     /// <summary>Seconds a blow taken leaves the player unable to move or swing, the first of them knocked a step along it.</summary>
     public const float StaggerSeconds = .3f, KnockSeconds = .12f, KnockLength = .35f;
-    private float rooted, staggered;
+    /// <summary>Seconds left of the swing the player is in, and of the wait for the server's answer to one they asked for.</summary>
+    private float rooted, asked;
+    private float staggered;
     private int warp;
     private Vector2 knock;
 
     /// <summary>A blow that did not bring the player down knocks them a step the way it went and takes their feet for a moment.</summary>
     internal void Struck(CombatImpact hit) {
         if (hit.Kind != CombatantKind.Player || hit.Id != world.Me.Id || hit.Fatal || world.Downed || world.Occupied) return;
-        staggered = StaggerSeconds; knock = hit.Direction.Normalized(); rooted = 0;
+        staggered = StaggerSeconds; knock = hit.Direction.Normalized(); rooted = asked = 0;
     }
+
+    /// <summary>
+    /// A swing that strikes, begun by the player's own body, roots them until its blow has landed and they have
+    /// recovered, whichever key or button asked for it.
+    /// </summary>
+    internal void Swung(int id, ActorAction action, Vector2 aim) {
+        if (id != world.Me.Id || !Swings.Roots(action)) return;
+        rooted = WeaponSwing.Of(action)?.Duration ?? Swings.Cooldown; asked = 0;
+    }
+
+    /// <summary>An attack asked of the server roots the player at once, without waiting for its answer.</summary>
+    internal void SwingAsked(int order, Command command) {
+        if (command.Verb == Verb.Attack) asked = LocalCombatWindup.WaitSeconds;
+    }
+
+    /// <summary>The server refused the swing asked for, so the player is free to walk on.</summary>
+    internal void SwingRefused(int order) => asked = 0;
 
     private void Walk(Vector2 direction, bool right, float dt, bool led) {
         bool wasSprinting = world.Me.Sprinting;
@@ -410,9 +429,10 @@ public sealed class PlayerControl {
         if (!wasSprinting && world.Me.Sprinting && world.Backpack[World.TorchItem] > 0) world.CancelTorchKindling();
         // A move the game made, such as a respawn or a way out of a cave, leaves no run to carry on.
         if (world.Me.Warp != warp) { warp = world.Me.Warp; momentum = default; }
-        rooted = Math.Max(0, rooted - dt);
+        rooted = Math.Max(0, rooted - dt); asked = Math.Max(0, asked - dt);
+        bool swinging = rooted > 0 || asked > 0;
         // A swing roots the player until its blow has landed and they have recovered, and a blow taken until they have their feet again.
-        var wanted = !world.Occupied && rooted <= 0 && staggered <= 0 ? direction : Vector2.Zero;
+        var wanted = !world.Occupied && !swinging && staggered <= 0 ? direction : Vector2.Zero;
         Vector2 step;
         if (staggered > 0) {
             // Knocked a short step the way the blow went, at an even pace.
@@ -421,7 +441,7 @@ public sealed class PlayerControl {
             if (knocked > 0) world.MovePlayer(knock * (KnockLength / KnockSeconds * knocked), dt);
         } else if (led || cabinApproach.Active || interactionApproach.Active || followingTunnelFace) {
             // A walk the game makes stops in reach instead of coasting past its working distance.
-            momentum = default; step = rooted > 0 ? Vector2.Zero : direction;
+            momentum = default; step = swinging ? Vector2.Zero : direction;
         } else step = momentum.Step(wanted, dt);
         sinceWalked = step != Vector2.Zero ? 0 : sinceWalked + dt;
         if (step != Vector2.Zero) walked = step.Normalized();
@@ -450,18 +470,31 @@ public sealed class PlayerControl {
         if (station is { Kind: ThingKind.Pump or ThingKind.Reinforced }) UsePump(station);
         else if (GlassBlowing.PumpAtPlayer(world) is Thing glass) world.Pump(glass);
         else {
-            if (staggered > 0) return;
             var aim = view.FirstPerson ? view.FirstPersonForward : HeldDirection();
-            string? weapon = hotbar.ActiveWeapon();
             // With no key held the swing goes the way the body is seen to face, so a blow lands where it is drawn: the way
             // just walked while the body is still turning to it, and after that wherever it was last turned, as by a swing
             // aimed with the pointer.
             if (aim == Vector2.Zero) aim = sinceWalked < TurnsWithin && walked != Vector2.Zero ? walked : ActorAnimation.Forward(view.PlayerRig.Root.Rotation.Y);
-            world.Attack(aim, weapon);
-            // Each swing is as long as the wait before the next, so one that the wait refuses roots nobody.
-            if (rooted <= 0 && !world.Occupied)
-                rooted = weapon != null && WeaponSwing.ForItem(weapon) is WeaponSwing swing ? swing.Duration : Swings.Cooldown;
+            Strike(aim, hotbar.ActiveWeapon());
         }
+    }
+
+    /// <summary>
+    /// Swings a carried weapon along an aim, or the best axe or a bare fist with none, as Space and a right click both do.
+    /// A bug net <paramref name="catching"/> sweeps for firebugs instead of striking.
+    /// </summary>
+    private void Strike(Vector2 aim, string? weapon, bool catching = false) {
+        if (staggered > 0) return;
+        if (catching && weapon != null && world.ToolKind(weapon) == "net") world.SwingNet(aim);
+        else world.Attack(aim, weapon);
+    }
+
+    /// <summary>
+    /// Uses the item selected on the hotbar toward a point on the ground, as a right click does: food and drink are
+    /// taken, a weapon is swung at the point, and items without a use do nothing.
+    /// </summary>
+    private void UseSelected(Vector2 at) {
+        if (!hotbar.TakeSelected() && hotbar.ActiveWeapon() is string weapon) Strike(at - world.Player, weapon, catching: true);
     }
 
     internal static float ZoomAfterWheel(float zoom, MouseButton wheel) => wheel switch {
@@ -505,7 +538,7 @@ public sealed class PlayerControl {
         // With a bug net selected a right click on a firebug swings at it, as one on open ground swings toward the pointer.
         if (t is { Kind: ThingKind.Firebug } && Mode is ClickMode.Normal && hotbar.ActiveItem() is string net && world.ToolKind(net) == "net") {
             gathering = null; lifting = null;
-            hotbar.UseSelected(world.Firebugs.At(t));
+            UseSelected(world.Firebugs.At(t));
             return;
         }
         // The shovel targets sand even when a Pier or boat is drawn over it, and any ground under a firebug.
@@ -527,7 +560,7 @@ public sealed class PlayerControl {
         } else if (Mode is ClickMode.Normal && view.PickWorker(at) == null) {
             // A click on a wolf aims at the wolf: the ground seen through its body lies well behind it, on the far side of
             // the player when the wolf stands between them and the camera.
-            hotbar.UseSelected(view.PickWolf(at)?.Pos ?? view.ToWorld(at));
+            UseSelected(view.PickWolf(at)?.Pos ?? view.ToWorld(at));
         }
     }
 

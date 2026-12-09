@@ -163,6 +163,8 @@ public partial class Game : Node, IGameFlow {
         hotbar = new Hotbar(kit, panel, cursor); panel.Hotbar = hotbar;
         player = new PlayerControl(kit, view, panel, hotbar, cursor, moves); panel.Player = player;
         net.CombatImpacted += player.Struck; world.CombatImpacted += player.Struck;
+        net.Acted += player.Swung; world.PlayerActed += (action, aim) => player.Swung(world.S.Actor.Id, action, aim);
+        net.WindupRequested += player.SwingAsked; net.WindupRejected += player.SwingRefused;
         // Under everything else of the interface, so panels and plates stay on top of it.
         ui.AddChild(view.InsideDoorPOV);
         ui.AddChild(view.CaveDenWindow);

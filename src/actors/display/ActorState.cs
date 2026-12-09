@@ -55,6 +55,9 @@ public sealed class ActorState {
     private const float SwingBlendSeconds = .1f, StepBlendSeconds = .07f;
     /// <summary>Degrees the trunk tips forward as the actor speeds up, or back as they slow down.</summary>
     public float SurgeLean;
+    /// <summary>How the halt being played began, and how far the actor has come since its braking boot came down.</summary>
+    private ActorAnimation.HaltStep halt;
+    private float haltTravel;
     /// <summary>The way the body last turned to, in radians, and where that left it facing after the last frame.</summary>
     private float heading, settled;
     private float pace;
@@ -95,8 +98,16 @@ public sealed class ActorState {
         // Only a pose fitted on the frame before is where the actor stands now.
         var fitted = workPose;
         workPose = null;
+        // A halt plays on to a stand after the body has stopped, unless something else begins.
+        if (Action == ActorAction.Halt && action == ActorAction.Idle && Time < ActorAnimation.HaltSeconds) action = ActorAction.Halt;
         if (Action != action || restartSwing) {
             restartSwing = false;
+            if (action == ActorAction.Halt) {
+                // The boot further forward in the run brakes, as far ahead as the body still has to go.
+                var leaving = ActorAnimation.PoseAt(Action, Time, Moving, aim, eatingWeight);
+                halt = new(Math.Clamp(paceNow * Momentum.StopSeconds / 2, .1f, ActorAnimation.HaltReach), leaving.SwingL >= leaving.SwingR);
+                haltTravel = 0;
+            }
             fromWorkPose = fitted;
             From = Action; FromTime = Time; FromMoving = Moving; Blend = 0;
             blendSeconds = Swings.IsSwing(action) ? SwingBlendSeconds
@@ -107,6 +118,7 @@ public sealed class ActorState {
             Action = action; Time = playedTime ?? 0; PreviousTime = -1;
         } else {
             PreviousTime = Time;
+            if (action == ActorAction.Halt) haltTravel += moved;
             if (playedTime is not float now) Time += ActorAnimation.Advance(action, dt, moved);
             else if (now < lastPlayedTime) { Time = now; PreviousTime = -1; } else {
                 // Play ahead by at most one frame, without rewinding when the frame rate changes.
@@ -126,7 +138,8 @@ public sealed class ActorState {
     /// <summary>Eases <see cref="Wading"/> toward the water at the actor's feet, <paramref name="share"/> of the way to knee-deep.</summary>
     public void Wade(float share, float dt) => Wading = Mathf.MoveToward(Wading, share, dt * 2.5f);
 
-    public Pose Pose => ActorAnimation.Waded(fromWorkPose is Pose from && Blend < 1
+    public Pose Pose => ActorAnimation.Waded(Action == ActorAction.Halt ? AtWork(ActorAnimation.Halting(Time, haltTravel, halt))
+        : fromWorkPose is Pose from && Blend < 1
         ? Pose.Lerp(from, ActorAnimation.PoseAt(Action, Time, Moving, aim, eatingWeight), Mathf.SmoothStep(0, 1, Blend))
         : ActorAnimation.Blended(From, FromTime, FromMoving, Action, Time, Moving, Blend, aim, fromAim, eatingWeight, fromEatingWeight), Action, Wading);
 

@@ -51,15 +51,23 @@ public sealed class WolfBodies(World world) {
     public const float Slice = .1f;
 
     /// <summary>
+    /// Where a wolf's shoulders begin, in metres ahead of its middle: from here forward, through its neck and head, it
+    /// stands about as high as a sideways sweep's blade passes.
+    /// </summary>
+    public const float Shoulders = .3f;
+
+    /// <summary>
     /// How far a point <paramref name="height"/> metres above the wolf's ground at <paramref name="at"/> is from the wolf as
     /// drawn, in metres; zero inside it. A leap or a rearing lifts the whole body by as much as it lifts its back.
+    /// Only the part of the wolf from <paramref name="front"/> metres ahead of its middle forward counts.
     /// </summary>
-    public static float GapTo(Wolf wolf, Vector2 at, float height) {
+    public static float GapTo(Wolf wolf, Vector2 at, float height, float front = float.NegativeInfinity) {
         var ahead = Vector2.FromAngle(wolf.Heading);
         var from = at - wolf.Pos;
         float along = from.Dot(ahead), across = Math.Abs(from.Cross(ahead)), lifted = height - (Top(wolf) - StandingTop);
         float nearest = float.PositiveInfinity;
         foreach (var (start, half, low, high) in Drawn) {
+            if (start < front) continue;
             float x = Math.Max(0, across - half), y = Math.Max(0, Math.Max(low - lifted, lifted - high));
             float z = Math.Max(0, Math.Max(start - along, along - start - Slice));
             nearest = Math.Min(nearest, x * x + y * y + z * z);

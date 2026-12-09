@@ -28,6 +28,7 @@ public static class AnimationChecks {
         Test(CheckEveryGaitPlantsItsFeetAndLeavesTheGroundOnlyWhenRunning);
         Test(CheckEveryMomentOfAStrideHasAPose);
         Test(CheckDiggingKeepsBothFeetWhereTheyStand);
+        Test(CheckAHaltingRunnersBootsStayWhereTheyLand);
         Test(CheckAHandReachesItsPointWithTheElbowTheWayAsked);
         Test(CheckABlowLandsItsToolOnItsMarkSmoothlyWithinReach);
         Test(CheckAHandReachesItsPointOnTheSlimBuild);
@@ -48,6 +49,46 @@ public static class AnimationChecks {
             time += 1 / 60f;
             foreach (var action in actions) ActorAnimation.PoseAt(action, time, false, aim);
         });
+    }
+
+    /// <summary>
+    /// A runner who lets go of the keys comes to a stand on boots that stay where they come down: the braking boot
+    /// under the hips as they pass over it, and the trailing boot lifted through the air to land beside it.
+    /// </summary>
+    private static void CheckAHaltingRunnersBootsStayWhereTheyLand() {
+        const float dt = 1 / 60f;
+        foreach (var (gait, speed) in new[] { (ActorAction.Run, 6.72f), (ActorAction.Jog, 4.2f) }) {
+            var actor = new ActorState();
+            var momentum = new Momentum();
+            float slide = 0, deepest = 0, lifted = 0;
+            var planted = new float?[4];
+            bool halted = false;
+            for (int frame = 0; frame < 120; frame++) {
+                var step = momentum.Step(frame < 48 ? Vector2.Right : Vector2.Zero, dt) * speed * dt;
+                var shown = ActorAnimation.InStep(step == Vector2.Zero ? ActorAction.Idle : gait, momentum.Phase, gait == ActorAction.Run);
+                actor.Update(actor.Position + step, shown, actor.Position + Vector2.Right, dt);
+                var pose = actor.Pose;
+                // The first frames carry the stride over into the braking step.
+                if (actor.Action != ActorAction.Halt || actor.Blend < 1) { if (halted) break; continue; }
+                halted = true;
+                for (int side = 0; side < 2; side++) {
+                    var (toe, heel) = side == 0 ? ActorAnimation.SoleOf(pose.SwingL, pose.KneeL, pose.FootL) : ActorAnimation.SoleOf(pose.SwingR, pose.KneeR, pose.FootR);
+                    for (int end = 0; end < 2; end++) {
+                        var point = end == 0 ? toe : heel;
+                        float clear = pose.HipHeight - point.Y;
+                        deepest = Math.Min(deepest, clear); lifted = Math.Max(lifted, clear);
+                        if (clear > .004f) { planted[side * 2 + end] = null; continue; }
+                        float at = actor.Position.X + point.X;
+                        planted[side * 2 + end] ??= at;
+                        slide = Math.Max(slide, Math.Abs(at - planted[side * 2 + end]!.Value));
+                    }
+                }
+            }
+            Require(halted && actor.Action == ActorAction.Idle, $"a {gait} let go of should play its halt and then stand, not end in {actor.Action}");
+            Require(slide < .012f, $"a boot on the ground should stay where it is as a {gait} halts, not slide {slide:0.000} m");
+            Require(deepest > -.006f, $"no boot should sink into the ground as a {gait} halts: {-deepest:0.000} m");
+            Require(lifted > .05f, $"the trailing boot should come through the air as a {gait} halts, not along the ground: it lifted {lifted:0.000} m");
+        }
     }
 
     /// <summary>Through a dig the front boot stays flat on the ground and the back one on its toe, neither sliding nor sinking, while the hips go down and up.</summary>
@@ -408,6 +449,12 @@ public static class AnimationChecks {
             if (action == ActorAction.Hop) {
                 Require(start.RaiseR < -10 && end.RaiseR > 20 && start.KneeL > 50 && end.KneeL > 50,
                     "a hop should start sunk with the arms back and land on bent knees with the arms forward");
+                continue;
+            }
+            // A halt happens once: it starts on the braking step, the boot ahead and the arm against it forward, and ends standing.
+            if (action == ActorAction.Halt) {
+                Require(start.RaiseR > 15 && start.SwingL > 15 && Math.Abs(end.RaiseR - 6) < 3 && Math.Abs(end.SwingL) < 5 && Math.Abs(end.SwingR) < 5,
+                    "a halt should start on its braking step with the arm against it forward and end standing with the arms down");
                 continue;
             }
             Require(Math.Abs(start.RaiseR - end.RaiseR) < 2,

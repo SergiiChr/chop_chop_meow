@@ -616,9 +616,10 @@ Setting off builds up pace over `Momentum.StartSeconds`, and letting go of the k
 A key for another way swings the run round to it at `Momentum.SwingRate`, a quarter turn in 0.15 seconds, without slowing, so the player can weave and run in circles.
 A key for about the opposite way brakes the run over `Momentum.BackSeconds`, stands `Momentum.TurnSeconds` to turn round and runs back.
 The step the run is in (`Momentum.Phase`, a `MoveStep`) is set on `PlayerState.Step` and carried to other machines, and the view shows it (`ActorAnimation.InStep`):
-the `Halt` braking step, and the `Brake` lunge of a turn round: front heel planted ahead, the weight sunk onto the bent back leg, leaning back with the arms forward.
+the `Halt` of a stop, and the `Brake` lunge of a turn round: front heel planted ahead, the weight sunk onto the bent back leg, leaning back with the arms forward.
+A halt is played once and outlasts the stop itself (`ActorAnimation.HaltSeconds` against `Momentum.StopSeconds`): the boot further forward in the run comes down on its heel as far ahead as the body still has to go and stays where it landed while the hips come over it, the trailing boot comes through the air and lands beside it, and the body sinks, rocks forward and stands, the arm against the braking leg dropping last (`ActorAnimation.Halting`, which `ActorState` feeds the distance travelled, so no boot slides).
 A running player's trunk also tips forward as they speed up and back as they slow (`ActorState.SurgeLean`).
-A swing roots the player from its start until its blow has landed and they have recovered (`Swings.Cooldown`, or a weapon's `WeaponSwing.Duration`), and a blow that does not bring them down knocks them `PlayerControl.KnockLength` the way it went and leaves them unable to move or swing for `PlayerControl.StaggerSeconds` (`PlayerControl.Struck`).
+A swing roots the player from its start until its blow has landed and they have recovered (`Swings.Cooldown`, or a weapon's `WeaponSwing.Duration`). The root comes from the swing itself, not from the key: the window roots its player when the swing it asked the server for goes out (`PlayerControl.SwingAsked`), lets go if the server refuses it (`PlayerControl.SwingRefused`) and holds for the swing's length once any swing of its player begins (`PlayerControl.Swung`), so Space and a right click root alike. A torch's wave and a net's sweep for firebugs are made on the move (`Swings.Roots`). A blow that does not bring them down knocks them `PlayerControl.KnockLength` the way it went and leaves them unable to move or swing for `PlayerControl.StaggerSeconds` (`PlayerControl.Struck`).
 As a blow lands, the bodies within `WorldView.HitStopReach` of it hold their pose and place for `WorldView.HitStopSeconds` (`WorldView.HitStopped`).
 
 #### Surface crossings
@@ -1138,7 +1139,7 @@ Its picture is a cabin of its own in a viewport with its own world, lit only by 
 The window draws that picture through the VHS shader.
 `DoorKeyView` draws the round lock and the flat key in it that the cabin's page shows, seen from above and from the left, the key turning a quarter turn to the right from the first click of the lock's sound to its clack (`DoorKeyView.TurnFrom`, `DoorKeyView.TurnTo`) and lying across the lock while the door is locked.
 
-The animation review's `player cabin` clip plays every stage at a cabin, `player jog back` and `player run back` a run braking and turning round, `player run side` a run swinging round each corner of a square, `player run stop` a run setting off and halting, and `player jog turns` and `player run turns` the keys A, W, D and S pressed in quick turn.
+The animation review's `player cabin` clip plays every stage at a cabin, `player jog back` and `player run back` a run braking and turning round, `player run side` a run swinging round each corner of a square, `player run stop` and `player jog stop` a run and a jog setting off and halting, and `player jog turns` and `player run turns` the keys A, W, D and S pressed in quick turn.
 The door opens while someone steps in or out: it swings with `hut_door_normal` after a walk, and slams shut with `hut_door_escaping` after a run.
 A swing eases in and out over `Doorways.ShutSeconds`; a slam from wide open speeds up all the way into the frame over `DoorwayView.SlamSeconds`.
 The slam's sound and a chest's or crate's `close_chest` start as far ahead of the shut as each variant's loudest moment lies into it (`Sounds.Lead`), so it lands as the door hits its frame or the lid shuts; a slam's sound that builds up longer than the slam starts while the runner is still in the doorway.
@@ -1180,7 +1181,7 @@ Against a wolf, a blow counts where it is drawn to land.
 A wolf's hit body is the wolf as modelled: slices a tenth of a metre long from the tip of its tail to its nose, each as wide and as tall as the model is there (`WolfBodies.Drawn`, `WolfBodies.GapTo`), lifted with its back through a leap or a rearing (`WolfBodies.Top`).
 A weapon's working end is traced against it (`WeaponSwing.GapDuring`), and so is the axe, head and handle, where the swing's pose carries it through its stroke (`Swings.BladeGap`, `Swings.BladeStroke`, `Swings.BladeRadius`, `Swings.HandleRadius`).
 An overhead chop or a weapon's working end lands when it comes within `Swings.NearMiss` of the wolf, since from above a blow that near cannot be told from one that touches.
-The sideways sweep gets no such allowance: its blade passes at the height a wolf carries its head, so it clips a head or the top of the shoulders in its way and passes over the back of a wolf on the ground, and it catches one in the air or reared up.
+The sideways sweep gets that allowance only from the wolf's shoulders forward (`WolfBodies.Shoulders`): its blade passes at the height a wolf carries its shoulders, neck and head, so it clips those where it comes that near them and passes over the back of a wolf on the ground, and it catches one in the air or reared up.
 The torch and the fist still go by their `SwingShape` and the wolf's line from tail to nose (`Swings.Touches`, `WolfBodies.Body`).
 `WolfHitChecks` holds the slices to the model's mesh, and the verdict on a chop and a sweep to the mesh and the axe as the player's model carries it, for wolves all round the swing.
 A right click on the drawn wolf aims the swing at the wolf (`WorldView.PickWolf`): the ground seen through its body lies well behind it.
@@ -1856,7 +1857,7 @@ Input rule for every item slot, in the backpack, storage and stations alike (`Sl
   The server runs a marked command only when the held stack lies where the command takes from, and on no more than it holds.
   A slot that refuses shakes (`ItemSlot.Shake`), and the stack stays held.
 - Shift-click moves the stack clicked to the other inventory open, and Ctrl-click all of that item.
-- Right-clicking open ground uses the selected hotbar item (`Hotbar.UseSelected`).
+- Right-clicking open ground uses the selected hotbar item (`PlayerControl.UseSelected`): food and drink are taken (`Hotbar.TakeSelected`), and a weapon is swung at the pointer through the same `PlayerControl.Strike` that Space uses.
   Right-clicking a resource starts gathering, and holding the button on a placed crate or barrel starts picking it up.
   Right-clicking a hotbar slot uses the slot's item.
 - A double click uses an item in the backpack or on the hotbar (`PagePanel.UseFromBag`, `Hotbar`): eats, drinks, lights or stows a torch, opens a crate as storage or selects a tool (`Hotbar.SelectTool`): on its hotbar slot, or in hand (`World.SelectInHand`, `PlayerState.InHand`) with no slot selected.

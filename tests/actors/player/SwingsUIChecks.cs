@@ -108,6 +108,13 @@ public partial class Game {
         await Until(() => view.PlayerAnimation == ActorAction.BucketStrike && view.PlayerRig.ToolShown == Bucket.Item,
             "the player swinging the selected bucket, not their axe", 2);
         await Until(() => view.PlayerAnimation != ActorAction.BucketStrike, "the bucket swing finishing", 3);
+        // A right click swings it too, and roots the player as Space does.
+        await ClickGround(MouseButton.Right);
+        await Until(() => view.PlayerAnimation == ActorAction.BucketStrike, "a right click swinging the selected bucket", 2);
+        var rooted = world.Player;
+        await Holding(Key.A, () => Seconds(.07));
+        Require(world.Player.DistanceTo(rooted) < .02f, "a swing begun by a right click should root the player where they stand");
+        await Until(() => view.PlayerAnimation != ActorAction.BucketStrike, "the right-click bucket swing finishing", 3);
         SetHotbarSlot(Hosted, 8, previous);
         Drop(Hosted, Bucket.Item, 1); Drop(Hosted, "steel_axe", 1);
         // Restore the hotbar highlight without arming the previous slot's building plan.
