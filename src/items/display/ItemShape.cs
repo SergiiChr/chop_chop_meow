@@ -101,7 +101,7 @@ internal static class ItemShape {
         ["stone_chisel"] = Held("stone_chisel"),
         ["steel_chisel"] = Held("steel_chisel"),
         ["torch"] = new(f => Lighter(f, ActorRig.Torch().Torch, Basis.Identity), Plain, Lay: Lay.Rows),
-        [Shotguns.Item] = new(f => Lighter(f, new ShotgunShape().Root, new Basis(Vector3.Back, MathF.PI / 2)), Plain, Lay: Lay.Rows),
+        [Shotguns.Item] = new(f => Lighter(f, new ShotgunShape(detailed: false).Root, new Basis(Vector3.Back, MathF.PI / 2)), Plain, Lay: Lay.Rows),
         ["rake"] = new(f => Copy(f, RackShape.Rake, new Transform3D(new Basis(Vector3.Right, MathF.PI / 2), Vector3.Zero), Colors.White), Plain, Lay: Lay.Rows),
         [Barrel.Item] = new(f => Copy(f, VesselShape.BarrelHeap, Transform3D.Identity, Colors.White), VesselShape.Finish),
         [Bucket.Item] = new(BucketPiece, VesselShape.Finish),

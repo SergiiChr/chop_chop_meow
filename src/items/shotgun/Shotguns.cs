@@ -6,7 +6,8 @@ namespace ChopChopMeow;
 
 /// <summary>
 /// Makeshift shotguns in <paramref name="world"/>: two barrels, each holding a shell or the spent casing of one.
-/// A shot throws pellets in a narrow cone, each stopping in the first solid thing or body in its way.
+/// A shot throws pellets in a narrow cone from the muzzles through the spot the player aims at, each stopping in the
+/// first solid thing, body or ground in its way.
 /// A reload drops the spent casings on the ground and loads shells from the backpack.
 /// </summary>
 public sealed class Shotguns(World world) {
@@ -16,10 +17,16 @@ public sealed class Shotguns(World world) {
     public const int Pellets = 9;
     public const float PelletDamage = 27;
     /// <summary>
-    /// Degrees to either side of the aim the pellets stay within: a metre across 13 m out, where the screen ends at the
-    /// default zoom. Most fly near the middle.
+    /// Degrees to either side of the aim, and above and below it, the pellets stay within: a metre across 13 m out,
+    /// where the screen ends at the default zoom. Most fly near the middle.
     /// </summary>
     public const float SpreadDegrees = 2.2f;
+    /// <summary>The steepest a shotgun points up or down, in radians: as far as a player looks in first person.</summary>
+    public const float MostPitch = 1.45f;
+    /// <summary>How high the middle of a standing wolf's body is: where a shot at a wolf is aimed.</summary>
+    public const float WolfMiddle = .45f;
+    /// <summary>How high a pellet still meets a wolf on its feet, one in the air in a leap, a person standing, and one a wolf has down.</summary>
+    private const float WolfTop = .85f, LeapTop = 1.6f, PersonTop = 1.75f, DownedTop = .5f;
     /// <summary>Metres within which a kill takes a limb off or tears a hole in the body.</summary>
     public const float CloseRange = 5;
     /// <summary>Kills in ten from close by that tear a hole in the torso or the head; the rest take a limb off.</summary>
@@ -89,13 +96,29 @@ public sealed class Shotguns(World world) {
     /// <summary>Seconds a reload of so many shells takes.</summary>
     public static float ReloadSeconds(int shells) => OpenSeconds + shells * ShellSeconds + CloseSeconds;
 
+    /// <summary>How high the acting player holds a shotgun's muzzles.</summary>
+    public float Muzzles => Floor(world.Player) + MuzzleHeight;
+
     /// <summary>
-    /// Fires the carried shotgun <paramref name="gun"/> along <paramref name="aim"/>, south when none is given.
-    /// An empty one clicks and starts its reload.
+    /// The way on the ground and the tilt, in radians up, from the acting player's muzzles to a spot
+    /// <paramref name="height"/> high over <paramref name="at"/>.
     /// </summary>
-    public void Shoot(Vector2 aim, string gun) {
+    public (Vector2 Way, float Pitch) AimAt(Vector2 at, float height) {
+        var way = at - world.Player;
+        return (way, Math.Clamp(MathF.Atan2(height - Muzzles, way.Length()), -MostPitch, MostPitch));
+    }
+
+    /// <summary>The same for a spot at the middle of a wolf's body standing at <paramref name="at"/>.</summary>
+    public (Vector2 Way, float Pitch) AimAtBody(Vector2 at) => AimAt(at, Floor(at) + WolfMiddle);
+
+    /// <summary>
+    /// Fires the carried shotgun <paramref name="gun"/> along <paramref name="aim"/> on the ground, south when none is
+    /// given, tilted <paramref name="pitch"/> radians up. An empty one clicks and starts its reload.
+    /// </summary>
+    public void Shoot(Vector2 aim, float pitch, string gun) {
         var player = world.S.Actor;
-        if (!Is(gun) || !Ready(player) || world.Busy() || world.Forwarded(Verb.Shoot, item: gun, at: aim)) return;
+        if (!float.IsFinite(pitch)) pitch = 0;
+        if (!Is(gun) || !Ready(player) || world.Busy() || world.Forwarded(Verb.Shoot, item: gun, at: aim, rotation: pitch)) return;
         if (player.ShotClock > 0 || Reloading(player) || player.Swing != null || Carried(gun) is not { } carried) return;
         player.ShotClock = ShotSeconds;
         if (Loaded(carried) == 0) {
@@ -108,7 +131,7 @@ public sealed class Shotguns(World world) {
         if (Loaded(carried) == 0) { player.ReloadIn = ReloadDelay; player.ReloadGun = gun; }
         var direction = aim == Vector2.Zero ? Vector2.Down : aim.Normalized();
         world.Play("shotgun_shot", world.Player);
-        Fire(direction);
+        Fire(direction, Math.Clamp(pitch, -MostPitch, MostPitch));
     }
 
     /// <summary>Starts reloading the carried shotgun <paramref name="gun"/> from the backpack's shells.</summary>
@@ -187,27 +210,34 @@ public sealed class Shotguns(World world) {
         world.Play("shotgun_shell_in", world.Player);
     }
 
-    /// <summary>Throws the pellets of one shell from the acting player and hurts what they hit.</summary>
-    private void Fire(Vector2 direction) {
+    /// <summary>A pellet's flight: from a spot at a height, a way on the ground, and the metres it climbs for each one it flies.</summary>
+    private readonly record struct Flight(Vector2 From, float Height, Vector2 Way, float Slope) {
+        /// <summary>How high the pellet is so many metres out.</summary>
+        public float At(float along) => Height + Slope * along;
+    }
+
+    /// <summary>Throws the pellets of one shell from the acting player's muzzles and hurts what they hit.</summary>
+    private void Fire(Vector2 direction, float pitch) {
         var shooter = world.S.Actor;
         var from = world.Player;
-        float range = world.Data.SightRadius, facing = direction.Angle();
+        float facing = direction.Angle(), height = Muzzles, spread = Mathf.DegToRad(SpreadDegrees);
         var pellets = new Pellet[Pellets];
         struck.Clear();
         for (int i = 0; i < Pellets; i++) {
             // The sum of two even rolls bunches the pellets round the aim.
-            float off = Mathf.DegToRad(SpreadDegrees) * (float)(rolls.NextDouble() + rolls.NextDouble() - 1);
-            var way = Vector2.FromAngle(facing + off);
-            float reach = Cover(from, way, range);
-            var end = reach < range ? PelletEnd.Cover : PelletEnd.Spent;
-            if (Nearest(shooter, from, way, reach, out float met) is { } body) {
+            float off = spread * (float)(rolls.NextDouble() + rolls.NextDouble() - 1);
+            float tilt = Math.Clamp(pitch + spread * (float)(rolls.NextDouble() + rolls.NextDouble() - 1), -MostPitch - spread, MostPitch + spread);
+            var flight = new Flight(from, height, Vector2.FromAngle(facing + off), MathF.Tan(tilt));
+            // A pellet flies as far as the shooter sees, measured along its own way.
+            float reach = Cover(flight, world.Data.SightRadius * MathF.Cos(tilt), out var end);
+            if (Nearest(shooter, flight, reach, out float met) is { } body) {
                 reach = met; end = PelletEnd.Body;
                 int at = struck.FindIndex(hit => hit.Body == body);
                 if (at < 0) struck.Add((body, 1)); else struck[at] = (body, struck[at].Pellets + 1);
             }
-            pellets[i] = new(facing + off, reach, end);
+            pellets[i] = new(facing + off, tilt, reach, end);
         }
-        world.ShotFired?.Invoke(new(shooter.Id, from, direction, shooter.CaveFloor, pellets));
+        world.ShotFired?.Invoke(new(shooter.Id, from, height, direction, pitch, shooter.CaveFloor, pellets));
         foreach (var (body, count) in struck) Hurt(body, count * PelletDamage, from);
     }
 
@@ -226,30 +256,31 @@ public sealed class Shotguns(World world) {
         : (Wound)(1 + rolls.Next(4));
 
     /// <summary>
-    /// The first body along a pellet's way within <paramref name="reach"/> metres, and how far off it is: a wolf,
-    /// another player or a worker on the shooter's own level.
+    /// The first body a pellet meets within <paramref name="reach"/> metres over the ground, and how far off it is: a
+    /// wolf, another player or a worker on the shooter's own level.
     /// </summary>
-    private object? Nearest(PlayerState shooter, Vector2 from, Vector2 way, float reach, out float met) {
+    private object? Nearest(PlayerState shooter, in Flight flight, float reach, out float met) {
         object? nearest = null;
         met = reach;
         float? floor = shooter.CaveFloor;
         if (floor != null) {
-            if (world.CaveDens.Hunt is { Stage: CaveDenStage.Standing } hunt && Meets(from, way, hunt.Wolf, WolfBodies.WolfNose, ref met)) nearest = hunt;
+            if (world.CaveDens.Hunt is { Stage: CaveDenStage.Standing } hunt && Meets(flight, hunt.Wolf, WolfBodies.WolfNose, WolfTop, ref met)) nearest = hunt;
         } else {
             foreach (var wolf in world.S.Wolves) {
                 var (tail, nose) = WolfBodies.Body(wolf);
+                float top = WolfSnap.InAir(wolf) ? LeapTop : WolfTop;
                 for (int i = 0; i < WolfSections; i++)
-                    if (Meets(from, way, tail.Lerp(nose, i / (WolfSections - 1f)), WolfBodies.WolfHalfWidth, ref met)) nearest = wolf;
+                    if (Meets(flight, tail.Lerp(nose, i / (WolfSections - 1f)), WolfBodies.WolfHalfWidth, top, ref met)) nearest = wolf;
             }
             foreach (var worker in world.Workers)
                 if (worker.Passage is Passage.None or Passage.ToLanding && worker.WorkState != WorkerWorkState.Underground
-                    && Meets(from, way, worker.Pos, CaveMap.BodyRadius, ref met)) nearest = worker;
+                    && Meets(flight, worker.Pos, CaveMap.BodyRadius, PersonTop, ref met)) nearest = worker;
         }
         foreach (var player in world.Players) {
             if (player == shooter || player.RespawnIn > 0 || Doorways.Indoors(player)) continue;
             if (floor.HasValue != player.CaveFloor.HasValue ||
                 (floor, player.CaveFloor) is (float here, float there) && Math.Abs(here - there) >= CaveMap.StepHeight) continue;
-            if (Meets(from, way, player.Pos, CaveMap.BodyRadius, ref met)) nearest = player;
+            if (Meets(flight, player.Pos, CaveMap.BodyRadius, player.Mauled ? DownedTop : PersonTop, ref met)) nearest = player;
         }
         return nearest;
     }
@@ -257,48 +288,66 @@ public sealed class Shotguns(World world) {
     /// <summary>How many round sections along a wolf's body, from the root of its tail to its nose, a pellet is tried against.</summary>
     private const int WolfSections = 7;
 
-    /// <summary>Whether a pellet meets a round body nearer than <paramref name="met"/>, which then becomes that distance.</summary>
-    private static bool Meets(Vector2 from, Vector2 way, Vector2 body, float radius, ref float met, bool solid = false) {
-        var to = body - from;
-        float along = to.Dot(way), across = to.Cross(way);
+    /// <summary>
+    /// Whether a pellet meets something round standing <paramref name="height"/> high on the ground at
+    /// <paramref name="body"/>, nearer than <paramref name="met"/>, which then becomes that distance.
+    /// A pellet high enough flies over it, and one coming down can land on its top.
+    /// </summary>
+    private bool Meets(in Flight flight, Vector2 body, float radius, float height, ref float met, bool solid = false) {
+        var to = body - flight.From;
+        float along = to.Dot(flight.Way), across = to.Cross(flight.Way);
         if (Math.Abs(across) > radius) return false;
-        float near = along - MathF.Sqrt(radius * radius - across * across);
+        float half = MathF.Sqrt(radius * radius - across * across), near = along - half, far = along + half;
         // A body the muzzle is already inside is met at once, one behind the shooter is not, and a shooter standing in
         // something solid, such as a tree's trunk, shoots out of it.
         if (near < 0) { if (solid || to.LengthSquared() > radius * radius) return false; near = 0; }
+        if (near >= met) return false;
+        float bottom = Floor(body), top = bottom + height, enters = flight.At(near), leaves = flight.At(far);
+        if (Math.Min(enters, leaves) > top || Math.Max(enters, leaves) < bottom) return false;
+        // Through its side, or through its top or from under it part of the way across.
+        if (enters > top) near = (top - flight.Height) / flight.Slope; else if (enters < bottom) near = (bottom - flight.Height) / flight.Slope;
         if (near >= met) return false;
         met = near;
         return true;
     }
 
-    /// <summary>Metres a pellet flies before something solid stops it, up to <paramref name="range"/>.</summary>
-    private float Cover(Vector2 from, Vector2 way, float range) {
+    /// <summary>The ground or the water's surface at a spot on the shooter's level: what a pellet coming down ends in.</summary>
+    private float Floor(Vector2 at) => world.S.Actor.CaveFloor ?? world.WalkingHeight(at) + world.WaterDepth(at);
+
+    /// <summary>
+    /// Metres over the ground a pellet flies before something stops it, up to <paramref name="range"/>, and what did:
+    /// something solid, the ground, or nothing.
+    /// </summary>
+    private float Cover(in Flight flight, float range, out PelletEnd end) {
         float reach = range;
-        if (world.S.Actor.CaveFloor is float floor) {
-            for (float at = Step; at < range; at += Step)
-                if (!ValleyCaves.Map.Spot(from + way * at, floor, out _)) return at;
-            return reach;
-        }
-        foreach (var kind in CoverKinds)
-            foreach (var thing in world.ThingsOf(kind))
-                if (thing.CaveFloor == null && Radius(thing) is float radius and > 0) Meets(from, way, thing.Pos, radius, ref reach, solid: true);
-        bool badlands = BadlandsTerrain.Contains(from);
-        float ground = badlands ? BadlandsTerrain.Height(from) : 0;
-        for (float at = Step; at < reach; at += Step) {
-            var p = from + way * at;
-            bool rock = BadlandsTerrain.Contains(p) ? badlands && BadlandsTerrain.Height(p) - ground > MuzzleHeight
-                : Terrain.FromMountains(p) <= 0 || World.InOutcrop(p);
-            if (rock) return at;
+        end = PelletEnd.Spent;
+        bool below = world.S.Actor.CaveFloor != null;
+        if (!below)
+            foreach (var kind in CoverKinds)
+                foreach (var thing in world.ThingsOf(kind))
+                    if (thing.CaveFloor == null && Radius(thing) is float radius and > 0 && Meets(flight, thing.Pos, radius, Height(thing), ref reach, solid: true))
+                        end = PelletEnd.Cover;
+        float before = 0, over = MuzzleHeight;
+        for (float step = Step; step < reach + Step; step += Step) {
+            float at = Math.Min(step, reach);
+            var p = flight.From + flight.Way * at;
+            bool rock = below ? !ValleyCaves.Map.Spot(p, world.S.Actor.CaveFloor!.Value, out _)
+                : !BadlandsTerrain.Contains(p) && (Terrain.FromMountains(p) <= 0 || World.InOutcrop(p));
+            if (rock) { end = PelletEnd.Cover; return at; }
+            float clear = flight.At(at) - Floor(p);
+            // It came down between the last spot and this one.
+            if (clear <= 0) { end = PelletEnd.Ground; return Mathf.Lerp(before, at, over / (over - clear)); }
+            (before, over) = (at, clear);
         }
         return reach;
     }
 
     /// <summary>Metres between the spots along a pellet's way where the ground is tried for rock.</summary>
     private const float Step = .5f;
-    /// <summary>How high above the shooter's feet the barrels are held: ground that rises more than this stops a pellet.</summary>
+    /// <summary>How high above the shooter's feet the barrels are held.</summary>
     public const float MuzzleHeight = 1.3f;
 
-    /// <summary>The kinds tall and solid enough to stop a pellet: they stand at least as high as a wolf's back.</summary>
+    /// <summary>The kinds solid enough to stop a pellet that does not fly over them.</summary>
     private static readonly ThingKind[] CoverKinds = [
         ThingKind.Tree, ThingKind.Stone, ThingKind.Iron, ThingKind.Coal, ThingKind.Tin, ThingKind.Hut, ThingKind.Furnace,
         ThingKind.Reinforced, ThingKind.Anvil, ThingKind.Bench, ThingKind.Toolstation, ThingKind.Cooktable, ThingKind.Cannery,
@@ -311,5 +360,14 @@ public sealed class Shotguns(World world) {
         ThingKind.Stone => thing.Remaining > 0 ? .6f : 0,
         ThingKind.Iron or ThingKind.Coal or ThingKind.Tin => .7f,
         _ => World.Footprint(thing.Kind)
+    };
+
+    /// <summary>How high a thing stands in a pellet's way: a tree far over any shot, a rock, a furnace or a bench about a metre.</summary>
+    private static float Height(Thing thing) => thing.Kind switch {
+        ThingKind.Tree => 30,
+        ThingKind.Hut => 3.4f,
+        ThingKind.Reinforced => 1.45f,
+        ThingKind.Furnace => 1.15f,
+        _ => 1
     };
 }

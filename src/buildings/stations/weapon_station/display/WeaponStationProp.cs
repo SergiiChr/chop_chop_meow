@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 
 /// <summary>
 /// The weapon station: a crafting bench's timber table with a steel plate on its top, a shell press bolted to a
-/// turning base in its middle, a tray of shells, a powder tin and a shotgun lying on a cradle at one end.
+/// turning base in its middle, and a tray of shells and a powder tin at one end.
 /// The press turns to whoever works it, and its long lever comes down toward them, driving the ram up into the die.
 /// </summary>
 public sealed class WeaponStationProp : Prop {
@@ -39,13 +39,6 @@ public sealed class WeaponStationProp : Prop {
         }
         Cylinder(body, .05f, .05f, .09f, new Vector3(.45f, Top + .045f, .02f), Dark, sides: 10);
         Cylinder(body, .044f, .044f, .004f, new Vector3(.45f, Top + .092f, .02f), Mat("2b2a2c", .95f), sides: 10);
-        // A shotgun on two low cradles along one side of the top.
-        foreach (float x in (ReadOnlySpan<float>)[-.33f, .22f]) Box(body, new Vector3(.03f, .04f, .09f), new Vector3(x, Top + .02f, -.23f), Knob);
-        var rested = new ShotgunShape();
-        rested.Root.Position = new Vector3(-.12f, Top + .075f, -.23f);
-        rested.Root.RotationDegrees = new Vector3(0, 90, 0);
-        body.AddChild(rested.Root);
-
         press = Pivot(body, new Vector3(0, Top + .012f, 0));
         Cylinder(press, .11f, .12f, .018f, new Vector3(0, .009f, 0), Dark, sides: 12);
         Box(press, new Vector3(.11f, .05f, .16f), new Vector3(0, .043f, 0), Cast);

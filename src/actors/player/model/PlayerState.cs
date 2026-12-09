@@ -141,6 +141,8 @@ public sealed class PlayerState {
     public float TorchFlare { get; set; }
     /// <summary>The way the player points a selected shotgun, in radians on the ground; carried so other machines show it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float Aim { get; set; }
+    /// <summary>How steeply up they point it, in radians, to have it on the spot under their aim dot; carried the same way.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float AimPitch { get; set; }
     /// <summary>The shells the reload in progress loads, or zero while none is; and the seconds into it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int ReloadShells { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float ReloadTime { get; set; }

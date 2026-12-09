@@ -33,10 +33,24 @@ internal static class ShotgunSteps {
         return shots;
     }
 
-    /// <summary>Fires the shotgun and lets it come ready for the next shot.</summary>
-    public static void Fire(World world, string gun, Vector2 aim) {
+    /// <summary>Fires the shotgun with its barrels level, and lets it come ready for the next shot.</summary>
+    public static void Fire(World world, string gun, Vector2 aim) => Fire(world, gun, aim, 0);
+
+    /// <summary>Fires the shotgun at the middle of a wolf's body standing at a spot, as with the aim dot on that wolf.</summary>
+    public static void FireAt(World world, string gun, Vector2 spot) {
+        var (way, pitch) = world.Shotguns.AimAtBody(spot);
+        Fire(world, gun, way, pitch);
+    }
+
+    /// <summary>Fires the shotgun at the ground at a spot, as with the aim dot on bare ground.</summary>
+    public static void FireAtTheGround(World world, string gun, Vector2 spot) {
+        var (way, pitch) = world.Shotguns.AimAt(spot, world.WalkingHeight(spot));
+        Fire(world, gun, way, pitch);
+    }
+
+    private static void Fire(World world, string gun, Vector2 aim, float pitch) {
         int loaded = Shotguns.Loaded(world.Backpack, gun);
-        world.Shotguns.Shoot(aim, gun);
+        world.Shotguns.Shoot(aim, pitch, gun);
         Require(Shotguns.Loaded(world.Backpack, gun) == loaded - 1, $"a shot should spend one of the {loaded} shells in the barrels");
         SnapTick(world, Shotguns.ShotSeconds);
     }

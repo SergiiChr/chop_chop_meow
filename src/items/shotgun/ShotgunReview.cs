@@ -103,11 +103,16 @@ public sealed partial class ShotgunReview : Node {
         return wolf;
     }
 
-    private void Aim(float degrees) { target = null; View.ReviewAim = Vector2.FromAngle(Mathf.DegToRad(degrees)); }
+    /// <summary>Metres off the spot an aim with no wolf to follow is on, at the height of a wolf's body.</summary>
+    private const float AimsOut = 10;
 
-    private void Shoot() => World.Shotguns.Shoot(View.ReviewAim ?? Vector2.Right, gun);
+    private void Aim(float degrees) { target = null; View.ReviewAim = World.Shotguns.AimAtBody(World.Player + Vector2.FromAngle(Mathf.DegToRad(degrees)) * AimsOut); }
 
-    private void Butt() => World.Attack(View.ReviewAim ?? Vector2.Right, gun);
+    private void Shoot() {
+        if (View.ReviewAim is var (way, pitch)) World.Shotguns.Shoot(way, pitch, gun);
+    }
+
+    private void Butt() => World.Attack(View.ReviewAim?.Way ?? Vector2.Right, gun);
 
     /// <summary>Runs the script up to this frame and keeps the aim turning, or on the wolf it was given.</summary>
     public override void _Process(double delta) {
@@ -116,8 +121,9 @@ public sealed partial class ShotgunReview : Node {
         while (next < script.Length && script[next].At <= time) script[next++].Do();
         // A scene keeps its player fed and whole, so it can be looked at for as long as it runs.
         World.S.Hunger = World.S.Thirst = 100;
-        if (target != null && World.S.Wolves.Contains(target)) View.ReviewAim = World.Player.DirectionTo(target.Pos);
-        else if (sweep != 0 && View.ReviewAim is Vector2 aim) View.ReviewAim = aim.Rotated(Mathf.DegToRad(sweep) * dt);
+        if (target != null && World.S.Wolves.Contains(target)) View.ReviewAim = World.Shotguns.AimAtBody(target.Pos);
+        else if (sweep != 0 && View.ReviewAim is var (way, _))
+            View.ReviewAim = World.Shotguns.AimAtBody(World.Player + way.Normalized().Rotated(Mathf.DegToRad(sweep) * dt) * AimsOut);
     }
 
     public override void _ExitTree() => keys.Hold();

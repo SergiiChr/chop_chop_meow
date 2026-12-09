@@ -67,7 +67,7 @@ public partial class WorldView : Node3D {
     public Vector2? CameraOn;
     internal Vector2? ReviewMovement { get; set; }
     /// <summary>The way a review scene aims the player's shotgun, in place of the pointer.</summary>
-    internal Vector2? ReviewAim { get; set; }
+    internal (Vector2 Way, float Pitch)? ReviewAim { get; set; }
     internal float ReviewCameraLift;
     internal bool ReviewPlayerHidden;
     public float? CameraPitch;
@@ -428,7 +428,7 @@ public partial class WorldView : Node3D {
         if (shot.CaveFloor.HasValue != World.Caves.Underground ||
             shot.CaveFloor is float floor && Math.Abs(floor - World.Caves.Floor) >= CaveMap.StepHeight ||
             World.Player.DistanceSquaredTo(shot.From) > 4 * World.Data.SightRadius * World.Data.SightRadius) return;
-        shotguns.Show(shot, shot.CaveFloor ?? World.WalkingHeight(shot.From));
+        shotguns.Show(shot);
         ShotsShown++;
     }
 
@@ -643,11 +643,52 @@ public partial class WorldView : Node3D {
     public Vector2 Screen(Vector2 p) => Screen(p, 0);
     public Vector2 Screen(Vector2 p, float height) { SyncCamera(); return camera.UnprojectPosition(To3(p, height)); }
 
+    private static readonly Hit[] WolfHit = [new(.3f, 0, .85f)];
+
     /// <summary>
-    /// The spot a shotgun's pointer is on: where its line of sight passes the height of a wolf's body over the player's
-    /// ground, so a dot put on a wolf aims at the wolf from any side, not at the ground seen behind it.
+    /// The spot in the world a gun's aim dot is on, at a point of the screen or, in first person, at its middle: in the
+    /// nearest wolf, worker or other player the line of sight passes through, else on the ground or the water it meets,
+    /// else, looking over the horizon, as far off as the player sees.
     /// </summary>
-    public Vector2 AimPoint(Vector2 screen) => ToWorld(screen, (World.Me.CaveFloor ?? World.WalkingHeight(World.Player)) + ShotgunView.AimHeight);
+    public Vector3 AimPoint(Vector2 screen) {
+        SyncCamera();
+        if (FirstPerson) screen = GetViewport().GetVisibleRect().Size / 2;
+        var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
+        float? cave = World.Me.CaveFloor;
+        float nearest = float.MaxValue;
+        void Try(Vector2 at, Hit[] body) {
+            float floor = cave ?? World.WalkingHeight(at);
+            if (RayHits(origin - Vector3.Up * floor, direction, at, body, out float distance) && distance < nearest) nearest = distance;
+        }
+        if (cave != null) {
+            if (World.CaveDens.Hunt is { Stage: CaveDenStage.Standing } hunt) Try(hunt.Wolf, WolfHit);
+        } else {
+            foreach (var wolf in World.S.Wolves) {
+                if (!World.Sees(wolf.Pos)) continue;
+                var (tail, nose) = WolfBodies.Body(wolf);
+                for (int i = 0; i < 4; i++) Try(tail.Lerp(nose, i / 3f), WolfHit);
+            }
+            foreach (var worker in World.Workers) if (World.Sees(worker)) Try(worker.Pos, PersonHit);
+        }
+        foreach (var other in World.Players)
+            if (other != World.Me && other.RespawnIn <= 0 && other.CaveFloor.HasValue == cave.HasValue && other.Pos.DistanceTo(World.Player) <= World.Data.SightRadius)
+                Try(other.Pos, PersonHit);
+        // A little way into the body, so the shot goes through it and not past its edge.
+        if (nearest < float.MaxValue) return origin + direction * (nearest + .15f);
+        if (direction.Y > -1e-4f) return origin + direction * World.Data.SightRadius;
+        float ground = cave ?? World.WalkingHeight(World.Player);
+        var spot = origin;
+        // The ground is not level everywhere: look for it again at the height found where the sight line came down.
+        for (int tries = 0; tries < 3; tries++) {
+            spot = origin + direction * ((ground - origin.Y) / direction.Y);
+            if (cave != null) break;
+            var on = new Vector2(spot.X, spot.Z);
+            float there = World.WalkingHeight(on) + World.WaterDepth(on);
+            if (Math.Abs(there - ground) < .02f) break;
+            ground = there;
+        }
+        return spot;
+    }
 
     public Vector2 ToWorld(Vector2 screen, float? height = null) {
         TryGroundPoint(screen, out var at, height);
@@ -1474,13 +1515,14 @@ public partial class WorldView : Node3D {
                     pose = combatReactions.At(CombatantKind.Player, who.Id, Elapsed).Apply(pose, state.Yaw, freeHands);
                 var windup = state == player && door == null && !barrel && vessel == null && gait.Crawl < .5f && !state.Surface.Crossing
                     ? localWindup.Shown(gait.Low) : default;
-                // A shotgun takes both hands: at the shoulder while aiming, and across the body in a sprint.
+                // A shotgun takes both hands, at the shoulder while aiming and across the body in a sprint, or the right
+                // hand alone while the left holds a torch.
                 float aimYaw = ActorAnimation.Yaw(Vector2.FromAngle(who.Aim), state.Yaw);
                 if (state.Action is ActorAction.Aim or ActorAction.Run && ShotgunView.InHands(who, state.Action) && !gait.Low && door == null
-                    && !barrel && vessel == null && !torch && !state.Surface.Crossing && pull.PullL <= 0 && pull.PullR <= 0) {
+                    && !barrel && vessel == null && !state.Surface.Crossing && pull.PullL <= 0 && pull.PullR <= 0) {
                     gun = shotguns.HoldOf(who.Id, rig);
                     float reloading = !Shotguns.Reloading(who) ? gun.Reload.Set(0, World.Time) : Clocked(gun.Reload, who.ReloadTime, World.Remote, dt);
-                    pose = shotguns.Pose(gun, rig, pose, who, state, rig.Root.Rotation.Y, aimYaw, dt, reloading);
+                    pose = shotguns.Pose(gun, rig, pose, who, state, rig.Root.Rotation.Y, aimYaw, dt, reloading, torch);
                     holdLantern = false;
                 }
                 ShowStanding(rig, state, pose, gait.Crawl > .5f ? null : tool, torch, door, dt, barrel, vessel,

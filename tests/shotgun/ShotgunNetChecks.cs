@@ -48,9 +48,9 @@ public partial class Game {
         var at = GD.StrToVar(await Signaled("shotgun-wolf")).AsVector2();
         await Until(() => world.Wolves.Any(wolf => wolf.Pos.DistanceTo(at) < .5f), "the host's wolf showing up 3 m from the guest", 30);
         int seen = view.ShotsShown;
-        await Hover(view.Screen(at, ShotgunView.AimHeight));
+        await Hover(view.Screen(at, Shotguns.WolfMiddle));
         await Until(() => aimDot.Shown && view.PlayerAnimation == ActorAction.Aim, "the guest aiming at the wolf", 5);
-        await RightClick(at, ShotgunView.AimHeight);
+        await RightClick(at, Shotguns.WolfMiddle);
         await Until(() => Shotguns.Loaded(world.Backpack, gun) == 1 && view.ShotsShown > seen, "the guest's window showing its own shot, one shell spent", 10);
         await Until(() => world.Wolves.Count == 0 && world.ThingsOf(ThingKind.WolfCorpse).Any(thing => thing.Wound != Wound.None), "the guest's window showing the wolf dead and wounded", 10);
         Signal("shotgun-fired");

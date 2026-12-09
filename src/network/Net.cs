@@ -437,10 +437,10 @@ public partial class Net : Node {
             var me = World.Me;
             if (me.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
                 RpcId(ServerId, MethodName.CrossingWalked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
-                    me.Sprinting, me.Braking, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, appliedSequence,
+                    me.Sprinting, me.Braking, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence,
                     crossing.Start, crossing.End, me.SurfaceCrossing.MovingOn);
             else RpcId(ServerId, MethodName.Walked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
-                me.Sprinting, me.Braking, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, appliedSequence);
+                me.Sprinting, me.Braking, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence);
         }
     }
 
@@ -469,17 +469,17 @@ public partial class Net : Node {
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
     private void Walked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, bool braking,
-            float caveFloor, float yaw, float aim, int seen) =>
-        ReceiveWalk(order, at, warp, gathering, selected, sprinting, braking, caveFloor, yaw, aim, seen, default);
+            float caveFloor, float yaw, float aim, float pitch, int seen) =>
+        ReceiveWalk(order, at, warp, gathering, selected, sprinting, braking, caveFloor, yaw, aim, pitch, seen, default);
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
     private void CrossingWalked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, bool braking,
-            float caveFloor, float yaw, float aim, int seen, Vector2 crossingStart, Vector2 crossingEnd, bool movingOn) =>
-        ReceiveWalk(order, at, warp, gathering, selected, sprinting, braking, caveFloor, yaw, aim, seen,
+            float caveFloor, float yaw, float aim, float pitch, int seen, Vector2 crossingStart, Vector2 crossingEnd, bool movingOn) =>
+        ReceiveWalk(order, at, warp, gathering, selected, sprinting, braking, caveFloor, yaw, aim, pitch, seen,
             new CrossingRange(crossingStart, crossingEnd, movingOn));
 
     private void ReceiveWalk(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, bool braking,
-            float caveFloor, float yaw, float aim, int seen, CrossingRange range) {
+            float caveFloor, float yaw, float aim, float pitch, int seen, CrossingRange range) {
         if (!Hosting || Guest() is not PlayerState p) return;
         if (sent.ContainsKey(seen) && seen > acked.GetValueOrDefault(p.Id)) acked[p.Id] = seen;
         // An action on the other channel may have overtaken this report and already put the guest further along.
@@ -490,6 +490,7 @@ public partial class Net : Node {
             World.Caves.MoveGuest(at, float.IsNaN(caveFloor) ? null : caveFloor, yaw);
         p.GatherTarget = gathering; p.Selected = selected; p.Sprinting = sprinting && Barrel.In(p.Backpack) == null; p.Braking = braking;
         if (float.IsFinite(aim)) p.Aim = aim;
+        if (float.IsFinite(pitch)) p.AimPitch = Math.Clamp(pitch, -Shotguns.MostPitch, Shotguns.MostPitch);
         p.ReportedCrossing = p.CaveFloor == null && range.Valid && range.Near(at, .12f) ? range : default;
         p.ReportedCrossingWarp = warp;
     }
@@ -626,22 +627,22 @@ public partial class Net : Node {
     public void Echo(Shot shot) {
         if (!Hosting) return;
         var pellets = shot.Pellets;
-        var angles = new float[pellets.Length]; var reaches = new float[pellets.Length]; var ends = new byte[pellets.Length];
-        for (int i = 0; i < pellets.Length; i++) (angles[i], reaches[i], ends[i]) = (pellets[i].Angle, pellets[i].Reach, (byte)pellets[i].End);
-        Rpc(MethodName.SeeShot, shot.Shooter, shot.From, shot.Aim, shot.CaveFloor ?? float.NaN, angles, reaches, ends);
+        var angles = new float[pellets.Length]; var pitches = new float[pellets.Length]; var reaches = new float[pellets.Length]; var ends = new byte[pellets.Length];
+        for (int i = 0; i < pellets.Length; i++) (angles[i], pitches[i], reaches[i], ends[i]) = (pellets[i].Angle, pellets[i].Pitch, pellets[i].Reach, (byte)pellets[i].End);
+        Rpc(MethodName.SeeShot, shot.Shooter, shot.From, shot.Height, shot.Aim, shot.Pitch, shot.CaveFloor ?? float.NaN, angles, pitches, reaches, ends);
     }
 
     // Reliable, as the hits it explains are.
     [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void SeeShot(int shooter, Vector2 from, Vector2 aim, float caveFloor, float[] angles, float[] reaches, byte[] ends) {
-        if (!welcomed || !from.IsFinite() || !aim.IsFinite() || float.IsInfinity(caveFloor) || angles.Length > 64
-            || reaches.Length != angles.Length || ends.Length != angles.Length) return;
+    private void SeeShot(int shooter, Vector2 from, float height, Vector2 aim, float pitch, float caveFloor, float[] angles, float[] pitches, float[] reaches, byte[] ends) {
+        if (!welcomed || !from.IsFinite() || !aim.IsFinite() || !float.IsFinite(height) || !float.IsFinite(pitch) || float.IsInfinity(caveFloor) || angles.Length > 64
+            || pitches.Length != angles.Length || reaches.Length != angles.Length || ends.Length != angles.Length) return;
         var pellets = new Pellet[angles.Length];
         for (int i = 0; i < pellets.Length; i++) {
-            if (!float.IsFinite(angles[i]) || !float.IsFinite(reaches[i]) || reaches[i] < 0 || !Enum.IsDefined((PelletEnd)ends[i])) return;
-            pellets[i] = new(angles[i], reaches[i], (PelletEnd)ends[i]);
+            if (!float.IsFinite(angles[i]) || !float.IsFinite(pitches[i]) || Math.Abs(pitches[i]) > 1.55f || !float.IsFinite(reaches[i]) || reaches[i] < 0 || !Enum.IsDefined((PelletEnd)ends[i])) return;
+            pellets[i] = new(angles[i], pitches[i], reaches[i], (PelletEnd)ends[i]);
         }
-        ShotSeen?.Invoke(new Shot(shooter, from, aim, float.IsNaN(caveFloor) ? null : caveFloor, pellets));
+        ShotSeen?.Invoke(new Shot(shooter, from, height, aim, pitch, float.IsNaN(caveFloor) ? null : caveFloor, pellets));
     }
 
     // ---------- Updates ----------
@@ -746,7 +747,7 @@ public partial class Net : Node {
         // Hotbar slots come from the server, which binds them to backpack stacks.
         // The welcome's first update brings all of it, over the stand-in this copy started with.
         bool joining = applied.Count == 0;
-        var own = (me.Pos, me.Warp, me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Braking, me.Aim);
+        var own = (me.Pos, me.Warp, me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Braking, me.Aim, me.AimPitch);
         var below = (me.CaveFloor, me.CaveYaw);
         Sync(s.Players, EntryKey.Player, static p => p.Id, entries, true, me, BackpackApart);
         foreach (var key in differing) {
@@ -766,7 +767,7 @@ public partial class Net : Node {
             me.Pos = own.Pos;
             (me.CaveFloor, me.CaveYaw) = below;
         }
-        if (!joining) (me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Braking, me.Aim) = (own.ActiveHotbar, own.InHand, own.GatherTarget, own.Selected, own.Sprinting, own.Braking, own.Aim);
+        if (!joining) (me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Braking, me.Aim, me.AimPitch) = (own.ActiveHotbar, own.InHand, own.GatherTarget, own.Selected, own.Sprinting, own.Braking, own.Aim, own.AimPitch);
         gone.Clear();
         foreach (var o in goals.Keys) if (o is Worker w ? !s.Workers.Contains(w) : o is Wolf wolf ? !s.Wolves.Contains(wolf) : o is TradeOrder cart ? !s.Orders.Contains(cart) : o is PlayerState p && !s.Players.Contains(p)) gone.Add(o);
         foreach (var o in gone) goals.Remove(o);

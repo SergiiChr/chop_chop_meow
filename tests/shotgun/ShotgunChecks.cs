@@ -19,6 +19,8 @@ internal static class ShotgunChecks {
         Test(CheckPelletsFlyNoFurtherThanThePlayerSees, data);
         Test(CheckATreeStopsThePelletsMeantForTheWolfBehindIt, data);
         Test(CheckAWolfInFrontShieldsTheOneBehindIt, data);
+        Test(CheckAShotAtTheGroundStopsThereAndSparesTheWolfBeyond, data);
+        Test(CheckALevelShotFliesOverAWolfAndABenchButNotAPerson, data);
         Test(CheckAShotKillsAnotherPlayerAndAWorkerInItsWay, data);
         Test(CheckOnlyAKillFromCloseLeavesAWound, data);
         Test(CheckCloseKillsTakeLimbsOffAndTearHoles, data);
@@ -37,7 +39,7 @@ internal static class ShotgunChecks {
         var wolf = StillWolf(world, Vector2.Right * 4);
         var heard = Listen(world);
 
-        Fire(world, gun, Vector2.Right);
+        FireAt(world, gun, wolf.Pos);
 
         Require(wolf.Health <= 0 && !world.Wolves.Contains(wolf), $"one shot from 4 m should kill the wolf, which has {wolf.Health} health left");
         CarcassNear(world, wolf.Pos);
@@ -50,12 +52,11 @@ internal static class ShotgunChecks {
             var (world, gun) = Armed(data);
             // Each round aims a little differently, as a hand does.
             var wolf = StillWolf(world, Vector2.Right.Rotated(round * .3f) * 13);
-            var aim = world.Player.DirectionTo(wolf.Pos);
 
-            Fire(world, gun, aim);
+            FireAt(world, gun, wolf.Pos);
             if (wolf.Health > 0) {
                 Require(wolf.Health < data.WolfHealth, "a shot aimed at a wolf 13 m off should land some of its pellets");
-                Fire(world, gun, aim);
+                FireAt(world, gun, wolf.Pos);
             }
 
             Require(wolf.Health <= 0, $"two shots should kill a wolf 13 m off, which has {wolf.Health} health left in round {round}");
@@ -63,7 +64,8 @@ internal static class ShotgunChecks {
     }
 
     /// <summary>
-    /// Over many shots the pellets cover close to a metre across at 13 m and none strays outside it.
+    /// Over many shots the pellets cover close to a metre across and a metre up and down at 13 m, and none strays
+    /// outside it.
     /// </summary>
     private static void CheckPelletsSpreadAboutAMetreAtTheScreensEdge(GameData data) {
         var (world, _) = Armed(data, loaded: 0);
@@ -75,6 +77,9 @@ internal static class ShotgunChecks {
         float width = across.Max() - across.Min();
         Require(width is > .7f and <= 1.01f, $"the pellets should spread about a metre across at 13 m, not {width:0.00} m");
         Require(across.Count(x => Math.Abs(x) < .25f) > across.Count / 2, "most pellets should fly in the middle half of the pattern");
+        var up = shots.SelectMany(shot => shot.Pellets).Select(pellet => 13 * MathF.Tan(pellet.Pitch)).ToList();
+        float height = up.Max() - up.Min();
+        Require(height is > .7f and <= 1.01f, $"the pellets of level shots should spread about a metre up and down at 13 m, not {height:0.00} m");
     }
 
     /// <summary>A pellet that meets nothing stops at the edge of sight, 20 m off.</summary>
@@ -88,8 +93,8 @@ internal static class ShotgunChecks {
 
         Fire(world, gun, -Terrain.Seaward);
         Require(far.Health == data.WolfHealth, "a wolf 21 m off is past the edge of sight and out of a shot's reach");
-        Require(shots[0].Pellets.All(pellet => pellet is { End: PelletEnd.Spent, Reach: 20 }), "pellets that meet nothing should fly 20 m");
-        Fire(world, gun, Terrain.Seaward);
+        Require(shots[0].Pellets.All(pellet => pellet is { End: PelletEnd.Spent, Reach: > 19.9f and <= 20 }), "pellets that meet nothing should fly 20 m");
+        FireAt(world, gun, near.Pos);
         Require(near.Health < data.WolfHealth, "a wolf 19 m off is within a shot's reach");
     }
 
@@ -101,10 +106,10 @@ internal static class ShotgunChecks {
         var hidden = StillWolf(world, Vector2.Right * 5);
         var open = StillWolf(world, Vector2.Down * 5);
 
-        Fire(world, gun, Vector2.Right);
+        FireAt(world, gun, hidden.Pos);
         Require(hidden.Health == data.WolfHealth, "a wolf straight behind a tree should take no pellets");
         Require(shots[0].Pellets.All(pellet => pellet is { End: PelletEnd.Cover, Reach: > 2.4f and < 3 }), "every pellet should stop in the trunk 3 m off");
-        Fire(world, gun, Vector2.Down);
+        FireAt(world, gun, open.Pos);
         Require(open.Health <= 0, "a wolf in the open at the same distance should be killed");
     }
 
@@ -114,10 +119,39 @@ internal static class ShotgunChecks {
         var front = StillWolf(world, Vector2.Right * 3);
         var behind = StillWolf(world, Vector2.Right * 6);
 
-        Fire(world, gun, Vector2.Right);
+        FireAt(world, gun, front.Pos);
 
         Require(front.Health <= 0, "the wolf in front should take the shot");
         Require(behind.Health == data.WolfHealth, "the wolf straight behind it should take none of the pellets");
+    }
+
+    /// <summary>Pellets fly through the spot aimed at: aimed at bare ground, they end there, short of a wolf further on.</summary>
+    private static void CheckAShotAtTheGroundStopsThereAndSparesTheWolfBeyond(GameData data) {
+        var (world, gun) = Armed(data);
+        var shots = WatchShots(world);
+        var beyond = StillWolf(world, Vector2.Right * 9);
+
+        FireAtTheGround(world, gun, world.Player + Vector2.Right * 4);
+
+        Require(shots[0].Pellets.All(pellet => pellet is { End: PelletEnd.Ground, Reach: > 3 and < 6 }),
+            $"every pellet aimed at the ground 4 m off should come down about there, not at {string.Join(", ", shots[0].Pellets.Select(pellet => $"{pellet.End} {pellet.Reach:0.0} m"))}");
+        Require(beyond.Health == data.WolfHealth, "a wolf 9 m off should take nothing from a shot into the ground 4 m off");
+    }
+
+    /// <summary>
+    /// Barrels held level send the pellets over a wolf's back and over a workbench, and into a person standing behind
+    /// either.
+    /// </summary>
+    private static void CheckALevelShotFliesOverAWolfAndABenchButNotAPerson(GameData data) {
+        var (world, gun) = Armed(data);
+        var wolf = StillWolf(world, Vector2.Right * 2);
+        world.Add(ThingKind.Bench, world.Player + Vector2.Right * 3.5f);
+        var worker = AddWorker(world, world.Player + Vector2.Right * 5);
+
+        Fire(world, gun, Vector2.Right);
+
+        Require(wolf.Health == data.WolfHealth, "a level shot should pass over a wolf standing 2 m off");
+        Require(!world.Workers.Contains(worker), "a level shot should fly over the wolf and the workbench into the worker standing 5 m off");
     }
 
     /// <summary>Friendly fire: a shot hurts people as a swing does, and from close by it kills them.</summary>
@@ -127,9 +161,9 @@ internal static class ShotgunChecks {
         guest.Pos = world.Player + Vector2.Right * 3;
         string gun = Arm(world);
 
-        Fire(world, gun, Vector2.Right);
+        FireAt(world, gun, guest.Pos);
         Require(guest.RespawnIn > 0, $"a shot from 3 m should kill the other player, who has {guest.Health} health left");
-        Fire(world, gun, Vector2.Left);
+        FireAt(world, gun, worker.Pos);
         Require(!world.Workers.Contains(worker), "a shot from 3 m should kill the worker");
         Require(world.Health == 100, "the shooter should not be hurt by their own shots");
     }
@@ -142,8 +176,8 @@ internal static class ShotgunChecks {
         var close = StillWolf(world, Vector2.Right * 4.5f);
         var far = StillWolf(world, Vector2.Left * 5.5f);
 
-        Fire(world, gun, Vector2.Right);
-        Fire(world, gun, Vector2.Left);
+        FireAt(world, gun, close.Pos);
+        FireAt(world, gun, far.Pos);
 
         Require(close.Health <= 0 && far.Health <= 0, "both wolves should be killed for this check");
         var wound = CarcassNear(world, close.Pos).Wound;
@@ -159,7 +193,7 @@ internal static class ShotgunChecks {
         for (int i = 0; i < 60; i++) {
             if (Loaded(world, gun) == 0) SnapTick(world, Shotguns.ReloadDelay + Shotguns.ReloadSeconds(2) + .1f);
             var wolf = StillWolf(world, Vector2.Right * 3);
-            Fire(world, gun, Vector2.Right);
+            FireAt(world, gun, wolf.Pos);
             var carcass = CarcassNear(world, wolf.Pos);
             wounds.Add(carcass.Wound);
             RemoveThings(world, thing => thing == carcass);
@@ -233,7 +267,7 @@ internal static class ShotgunChecks {
         var heard = Listen(world);
         var shots = WatchShots(world);
 
-        world.Shotguns.Shoot(Vector2.Right, gun);
+        world.Shotguns.Shoot(Vector2.Right, 0, gun);
 
         Require(shots.Count == 0 && heard.Contains("shotgun_empty"), "an empty shotgun should click and fire nothing");
         Require(told.Contains(Shotguns.NoShells) && !Shotguns.Reloading(world.Me), "with no shells to load the player should be told so");
@@ -244,11 +278,13 @@ internal static class ShotgunChecks {
         var (world, gun) = Armed(data);
         var wolf = StillWolf(world, Vector2.Right * 3);
 
+        var (way, pitch) = world.Shotguns.AimAtBody(wolf.Pos);
+
         world.Me.Sprinting = true;
-        world.Shotguns.Shoot(Vector2.Right, gun);
+        world.Shotguns.Shoot(way, pitch, gun);
         Require(wolf.Health == data.WolfHealth && Loaded(world, gun) == 2, "a sprinting player should not fire");
         world.Me.Sprinting = false;
-        world.Shotguns.Shoot(Vector2.Right, gun);
+        world.Shotguns.Shoot(way, pitch, gun);
         Require(wolf.Health <= 0, "the shotgun should fire once the sprint ends");
     }
 

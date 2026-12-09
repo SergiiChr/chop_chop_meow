@@ -54,7 +54,7 @@ internal static class WeaponStationChecks {
     private static void CheckASteelHammerBuildsAShotgunWithEmptyBarrels(GameData data) {
         var world = EmptyWorld(data);
         var station = WeaponStation(world);
-        Give(world, "steel_pipe", 2); Give(world, "wood_parts", 2); Give(world, "steel_parts", 2); Give(world, "steel_hammer");
+        Give(world, "steel_pipe", 2); Give(world, "wood_parts", 2); Give(world, "steel_parts", 2); Give(world, "nettle_rope"); Give(world, "steel_hammer");
         Require(world.SlotTool(station, "steel_hammer"), "the hammer slot should take a steel hammer");
         world.QueueBatch(station, Shotguns.Item);
         Work(world, 12, () => station.Rounds == 1);
@@ -62,7 +62,8 @@ internal static class WeaponStationChecks {
 
         string? gun = world.Backpack.Items.Keys.FirstOrDefault(Shotguns.Is);
         Require(gun != null && Loaded(world, gun) == 0, "the weapon station should make one shotgun with nothing in its barrels");
-        Require(world.Backpack["steel_pipe"] == 0 && world.Backpack["wood_parts"] == 0 && world.Backpack["steel_parts"] == 0, "a shotgun should take two pipes, two wood parts and two steel parts");
+        Require(world.Backpack["steel_pipe"] == 0 && world.Backpack["wood_parts"] == 0 && world.Backpack["steel_parts"] == 0 && world.Backpack["nettle_rope"] == 0,
+            "a shotgun should take two pipes, two wood parts, two steel parts and a nettle rope");
     }
 
     private static void CheckAWorkerPressesShellsAtTheWeaponStation(GameData data) {

@@ -37,11 +37,11 @@ public partial class Game {
         try {
             var aim = PlayerControl.KeyDirection(0, 1);
             var wolf = WolfSteps.StillWolf(Hosted, aim * 3);
-            await Hover(view.Screen(wolf.Pos, ShotgunView.AimHeight));
+            await Hover(view.Screen(wolf.Pos, Shotguns.WolfMiddle));
             await Until(() => view.PlayerAnimation == ActorAction.Aim && Facing(aim) > .97f, "the player facing the pointer with the shotgun up", 4);
             Require(view.ShotgunShown(world.Me.Id), "the shotgun should show in the player's hands");
             int before = sounds.Played;
-            await RightClick(wolf.Pos, ShotgunView.AimHeight);
+            await RightClick(wolf.Pos, Shotguns.WolfMiddle);
             await Until(() => !Hosted.Wolves.Contains(wolf), "the shot killing the wolf under the pointer", 4);
             await Until(() => LoadedShells(armed) == 1 && sounds.Heard("shotgun_shot", before), "one shell spent with a bang", 3);
             Require(world.Health == armed.Health, "the shot should not hurt its shooter");
@@ -77,7 +77,7 @@ public partial class Game {
         try {
             var aim = PlayerControl.KeyDirection(1, 0);
             var wolf = WolfSteps.StillWolf(Hosted, aim * 1.05f);
-            await Hover(view.Screen(wolf.Pos, ShotgunView.AimHeight));
+            await Hover(view.Screen(wolf.Pos, Shotguns.WolfMiddle));
             await Until(() => Facing(aim) > .97f, "the player facing the wolf", 4);
             await KeyStroke(Key.Space);
             await Until(() => view.PlayerAnimation == ActorAction.ShotgunStrike, "the butt stroke starting", 3);

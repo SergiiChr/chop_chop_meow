@@ -228,6 +228,7 @@ public partial class WorldView {
         ("player cabin", ActorSkin.Player, ActorAction.Walk), ("player jog back", ActorSkin.Player, ActorAction.Jog), ("player run back", ActorSkin.Player, ActorAction.Run),
         ("player barrel", ActorSkin.Player, ActorAction.Walk), ("worker barrel", ActorSkin.Worker, ActorAction.Carry),
         ("player shotgun aim", ActorSkin.Player, ActorAction.Aim), ("player shotgun step", ActorSkin.Player, ActorAction.Aim),
+        ("player shotgun tilt", ActorSkin.Player, ActorAction.Aim), ("player shotgun torch", ActorSkin.Player, ActorAction.Aim),
         ("player shotgun shoot", ActorSkin.Player, ActorAction.Aim), ("player shotgun sprint", ActorSkin.Player, ActorAction.Run),
         ("player shotgun strike", ActorSkin.Player, ActorAction.ShotgunStrike),
     };
@@ -385,7 +386,8 @@ public partial class WorldView {
 
     /// <summary>
     /// The shotgun clips, each a loop of six seconds: the aim swept from side to side, steps taken each way under a
-    /// steady aim, both barrels fired and reloaded, and a sprint with the gun lowered between two stretches of aiming.
+    /// steady aim, the barrels tilted down to the feet and up, both barrels fired and reloaded, the same with a torch
+    /// in the left hand, and a sprint with the gun lowered between two stretches of aiming.
     /// </summary>
     private void ReviewShotgun(string clip, float dt) {
         var rig = reviewRigs[0];
@@ -402,8 +404,16 @@ public partial class WorldView {
         var track = new Vector2(ScreenRight.X, ScreenRight.Z);
         var aim = track.Rotated(-Mathf.DegToRad(ReviewTurn));
         var step = Vector2.Zero;
+        bool torch = clip == "player shotgun torch";
         who.Sprinting = false;
+        who.AimPitch = 0;
         switch (clip) {
+            case "player shotgun tilt":
+                // Down at the ground two steps ahead, level, up at a treetop, and one shot each way.
+                who.AimPitch = Mathf.DegToRad(time < 3 ? -50 * MathF.Sin(time / 3 * MathF.PI) : 40 * MathF.Sin((time - 3) / 3 * MathF.PI));
+                foreach (float fires in (ReadOnlySpan<float>)[1.5f, 4.5f])
+                    if (time >= fires && reviewShotAt < fires) ReviewShot(who, aim, PelletEnd.Ground);
+                break;
             case "player shotgun aim":
                 aim = aim.Rotated(Mathf.DegToRad(100) * MathF.Sin(time / ShotgunLoop * Mathf.Tau));
                 break;
@@ -420,9 +430,7 @@ public partial class WorldView {
                 foreach (float fires in (ReadOnlySpan<float>)[.6f, 1.3f])
                     if (time >= fires && reviewShotAt < fires) {
                         barrels.Remove(Shotguns.Shell, 1); barrels.Add(Shotguns.Casing, 1);
-                        var pellets = new Pellet[Shotguns.Pellets];
-                        for (int i = 0; i < pellets.Length; i++) pellets[i] = new(aim.Angle() + Mathf.DegToRad(Shotguns.SpreadDegrees) * (i / 4f - 1), 20, PelletEnd.Spent);
-                        shotguns.Show(new Shot(who.Id, reviewActor.Position, aim, null, pellets), 0);
+                        ReviewShot(who, aim, PelletEnd.Spent);
                     }
                 float reloading = time - 2;
                 who.ReloadShells = reloading is >= 0 and < 2.15f ? Shotguns.Barrels : 0;
@@ -444,11 +452,24 @@ public partial class WorldView {
         var pose = StandingPose(rig, reviewActor, null, dt);
         var hold = shotguns.HoldOf(who.Id, rig);
         float aimYaw = ActorAnimation.Yaw(aim, reviewActor.Yaw);
-        pose = shotguns.Pose(hold, rig, pose, who, reviewActor, rig.Root.Rotation.Y, aimYaw, dt, who.ReloadTime);
-        ShowStanding(rig, reviewActor, pose, null, false, null, dt, false, null);
+        pose = shotguns.Pose(hold, rig, pose, who, reviewActor, rig.Root.Rotation.Y, aimYaw, dt, who.ReloadTime, torch);
+        ShowStanding(rig, reviewActor, pose, null, torch, null, dt, false, null);
+        rig.Flame.Visible = torch;
         shotguns.Place(hold, rig, who, reviewActor, World, aimYaw, rig.Root.Rotation.Y);
         shotguns.Update(dt);
         UpdateEffects(dt);
+    }
+
+    /// <summary>Draws a shot from the review shooter along their aim and tilt, its pellets fanned evenly and flying 12 m.</summary>
+    private void ReviewShot(PlayerState who, Vector2 aim, PelletEnd end) {
+        var pellets = new Pellet[Shotguns.Pellets];
+        for (int i = 0; i < pellets.Length; i++) {
+            float off = Mathf.DegToRad(Shotguns.SpreadDegrees) * (i / 4f - 1), pitch = who.AimPitch + off * (i % 3 - 1);
+            // One aimed down comes to earth; the rest fly on.
+            float lands = pitch < -.02f ? Shotguns.MuzzleHeight / MathF.Tan(-pitch) : float.MaxValue;
+            pellets[i] = new(aim.Angle() + off, pitch, Math.Min(12, lands), lands < 12 ? PelletEnd.Ground : end);
+        }
+        shotguns.Show(new Shot(who.Id, reviewActor.Position, Shotguns.MuzzleHeight, aim, who.AimPitch, null, pellets));
     }
 
     /// <summary>Shows a weapon landing only when it touches the review wolf through the combat hitbox.</summary>

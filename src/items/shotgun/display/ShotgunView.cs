@@ -8,8 +8,11 @@ namespace ChopChopMeow;
 /// <summary>
 /// Draws shotguns in players' hands and what a shot throws out: the flash and smoke at the muzzles, each pellet's
 /// streak, and the dust or splinters where it stops.
-/// A player holding one faces the pointer with it at the shoulder and steps any way under it (<see cref="AimGait"/>),
-/// lowers it across the body in a sprint, and breaks it open over the hip to reload.
+/// A player holding one faces the spot under their aim dot with it at the shoulder, its barrels tilted onto that
+/// spot, and steps any way under it (<see cref="AimGait"/>), lowers it across the body in a sprint, and breaks it open
+/// over the hip to reload.
+/// With a torch in the left hand the right holds the gun alone, its stock under the arm, and the opened gun is
+/// clamped under the torch arm to reload.
 /// </summary>
 internal sealed class ShotgunView {
     /// <summary>One player's shotgun as drawn: the model, how far it is raised, and the clocks of its kick and reload.</summary>
@@ -33,10 +36,20 @@ internal sealed class ShotgunView {
         public bool Aiming;
         /// <summary>How much the stepping feet stand the boots: all while aiming, fading out as a sprint's own legs take over.</summary>
         public float Stepping;
+        /// <summary>How steeply up the barrels are drawn, in radians, following the player's aim.</summary>
+        public float Pitch;
+        /// <summary>Whether the right hand holds the gun alone, the left being taken by a torch.</summary>
+        public bool OneHanded;
+        /// <summary>From 0 to 1, how far the gun is held by the torch arm's clamp and not by a fist.</summary>
+        public float Clamped;
     }
 
-    /// <summary>How high over the shooter's ground the pointer is taken to be: the middle of a standing wolf's body.</summary>
-    public const float AimHeight = .45f;
+    /// <summary>How fast the drawn barrels follow the aim's tilt, as a share closed each second.</summary>
+    private const float PitchRate = 30;
+    /// <summary>Degrees of each degree of tilt the trunk leans and the head nods with the barrels, and the most either gives.</summary>
+    private const float LeanShare = .3f, NodShare = .6f, MostLean = 22, MostNod = 40;
+    /// <summary>How much further one hand lets the gun kick than two.</summary>
+    private const float OneHandKick = 1.7f;
     /// <summary>Seconds the gun takes to come up to the shoulder or down across the body.</summary>
     private const float RaiseSeconds = .2f;
     /// <summary>How far the gun drives back and its muzzles rise as it fires, and the seconds the kick takes to die away.</summary>
@@ -132,16 +145,20 @@ internal sealed class ShotgunView {
     /// <summary>
     /// Poses a player's trunk and arms for the shotgun in their hands, and moves their stepping feet on.
     /// <paramref name="yaw"/> is the way the body is drawn facing and <paramref name="aimYaw"/> the way the gun points.
+    /// With <paramref name="torch"/> the left hand keeps a torch and the right holds the gun alone.
     /// </summary>
-    public Pose Pose(Hold hold, ActorRig rig, Pose pose, PlayerState who, ActorState state, float yaw, float aimYaw, float dt, float reloadTime) {
+    public Pose Pose(Hold hold, ActorRig rig, Pose pose, PlayerState who, ActorState state, float yaw, float aimYaw, float dt, float reloadTime, bool torch = false) {
         bool aiming = state.Action == ActorAction.Aim;
         hold.Aiming = aiming;
+        hold.OneHanded = torch;
+        hold.Pitch = Mathf.Lerp(hold.Pitch, aiming ? who.AimPitch : 0, 1 - MathF.Exp(-PitchRate * dt));
+        float tilt = Mathf.RadToDeg(hold.Pitch);
         hold.Raised = Mathf.MoveToward(hold.Raised, aiming ? 1 : 0, dt / RaiseSeconds);
         hold.Kick += dt;
         hold.ReloadShells = who.ReloadShells; hold.ReloadTime = reloadTime;
         var reload = ReloadPose(hold);
         float raised = Mathf.SmoothStep(0, 1, hold.Raised) * (1 - reload.Lowered);
-        float kick = Kicked(hold.Kick);
+        float kick = Kicked(hold.Kick) * (torch ? OneHandKick : 1);
         // The chest turns to keep the gun on the pointer while the feet catch up with it.
         float ahead = Math.Clamp(Mathf.RadToDeg(Mathf.AngleDifference(yaw, aimYaw)), -MostTwist, MostTwist);
         if (aiming) {
@@ -154,11 +171,15 @@ internal sealed class ShotgunView {
             pose = pose with {
                 // The hips sink into the stance as the aim blends in, not at once.
                 Hips = Mathf.Lerp(pose.HipHeight, ActorAnimation.AimHips - hold.Gait.Dip, Mathf.SmoothStep(0, 1, state.Blend)),
-                Lean = 7 + 5 * along - 4 * kick,
+                // The trunk goes with the barrels a little: over them aiming down, back aiming up.
+                Lean = 7 + 5 * along - 4 * kick - Math.Clamp(tilt * LeanShare, -MostLean, MostLean),
                 Sway = -5 * across,
-                Twist = Mathf.Lerp(0, -Bladed, raised) + ahead + 5 * kick,
+                // Both hands on the gun turn the left shoulder to the target. One hand keeps the chest square to it.
+                Twist = (torch ? 0 : Mathf.Lerp(0, -Bladed, raised)) + ahead + 5 * kick,
                 Head = 4,
             };
+            // The torch stays up in front, or its arm comes down onto the stock of the gun it clamps.
+            if (torch) pose = pose with { RaiseL = Mathf.Lerp(30, 2, reload.Lowered), OutL = Mathf.Lerp(4, -2, reload.Lowered), ElbowL = Mathf.Lerp(60, 88, reload.Lowered) };
             hold.Stepping = 1;
         } else {
             // Breaking into a sprint, the feet step on under the body until the run's own legs have blended in.
@@ -168,15 +189,18 @@ internal sealed class ShotgunView {
             pose = pose with { Twist = pose.Twist * .4f, Hips = Mathf.Lerp(pose.HipHeight, ActorAnimation.AimHips - hold.Gait.Dip, hold.Stepping) };
         }
         var turn = new Basis(Vector3.Up, Mathf.DegToRad(aiming ? ahead : 0));
-        var lowered = Lowered(pose);
-        var shouldered = new Transform3D(turn, Vector3.Zero) * Shouldered(pose, kick);
+        var lowered = torch ? Trailed(pose) : Lowered(pose);
+        var shouldered = new Transform3D(turn, Vector3.Zero) * (torch ? UnderTheArm(pose, kick, hold.Pitch) : Shouldered(pose, kick, hold.Pitch));
         var held = lowered.InterpolateWith(shouldered, raised);
-        if (reload.Lowered > 0) held = held.InterpolateWith(new Transform3D(turn, Vector3.Zero) * OverTheHip(pose), reload.Lowered * Mathf.SmoothStep(0, 1, hold.Raised));
+        float down = reload.Lowered * Mathf.SmoothStep(0, 1, hold.Raised);
+        if (reload.Lowered > 0) held = held.InterpolateWith(new Transform3D(turn, Vector3.Zero) * (torch ? UnderTheTorchArm(pose) : OverTheHip(pose)), down);
         hold.Planned = held;
         hold.HandOff = reload.HandOff;
+        hold.Clamped = torch ? down : 0;
         hold.Gun.Open = reload.Open;
-        // The left hand holds the fore-end. The right holds the grip, or goes to the pocket and the breech for a shell.
-        (pose, float rollL) = ArmReach.Reaching(pose, held * hold.Gun.ForeGrip, Transform3D.Identity, left: true, elbowToward: new(1, -1, .1f));
+        // The left hand holds the fore-end, unless it has a torch. The right holds the grip, or goes to the pocket and the breech for a shell.
+        float rollL = pose.ArmRollL;
+        if (!torch) (pose, rollL) = ArmReach.Reaching(pose, held * hold.Gun.ForeGrip, Transform3D.Identity, left: true, elbowToward: new(1, -1, .1f));
         var grip = held.Origin;
         if (reload.HandOff > 0) grip = grip.Lerp(reload.Hand(held, hold.Gun, pose), reload.HandOff);
         (pose, float rollR) = ArmReach.Reaching(pose, grip, Transform3D.Identity, elbowToward: new(-1, -.6f, -.3f));
@@ -195,12 +219,38 @@ internal sealed class ShotgunView {
 
     /// <summary>
     /// The gun at the shoulder, from the rig's root, facing forward: the heel of its butt level with the top of the right
-    /// shoulder, so the barrels run a hand's width under the eye, level, driven back and tipped up by a kick.
+    /// shoulder, so the barrels run a hand's width under the eye, tilted <paramref name="pitch"/> radians up about the
+    /// butt, driven back and tipped up by a kick.
     /// </summary>
-    private static Transform3D Shouldered(Pose pose, float kick) {
-        var butt = new Vector3(-.125f, pose.HipHeight + .545f, pose.Lean * .004f);
-        var tip = new Basis(Vector3.Right, Mathf.DegToRad(-KickRise * kick));
+    private static Transform3D Shouldered(Pose pose, float kick, float pitch) =>
+        Butted(new Vector3(-.125f, pose.HipHeight + .545f, pose.Lean * .004f), kick, pitch);
+
+    /// <summary>The gun in the right hand alone: its stock clamped between the upper arm and the ribs, the forearm along it.</summary>
+    private static Transform3D UnderTheArm(Pose pose, float kick, float pitch) =>
+        Butted(new Vector3(-.2f, pose.HipHeight + .44f, pose.Lean * .003f - .02f), kick, pitch);
+
+    /// <summary>The gun facing forward with its butt at a spot, tilted up about it and kicking.</summary>
+    private static Transform3D Butted(Vector3 butt, float kick, float pitch) {
+        var tip = new Basis(Vector3.Right, -pitch - Mathf.DegToRad(KickRise * kick));
         return new Transform3D(tip, butt - tip * ShotgunShape.Butt - Vector3.Back * (KickBack * kick));
+    }
+
+    /// <summary>The gun carried in the right hand alone in a sprint: by the hip, its muzzles ahead and down.</summary>
+    private static Transform3D Trailed(Pose pose) {
+        var way = new Vector3(-.08f, -.42f, .9f).Normalized();
+        var top = Vector3.Up.Slide(way).Normalized();
+        return new Transform3D(new Basis(top.Cross(way), top, way), new Vector3(-.24f, pose.HipHeight + .02f, .12f));
+    }
+
+    /// <summary>
+    /// The gun clamped under the left arm to reload while that hand holds a torch: the stock between the upper arm
+    /// and the ribs, the barrels out ahead, across to the right and down, where they drop open for the right hand.
+    /// </summary>
+    private static Transform3D UnderTheTorchArm(Pose pose) {
+        var way = new Vector3(-.42f, -.2f, .88f).Normalized();
+        var top = (Vector3.Up + Vector3.Right * .25f).Slide(way).Normalized();
+        var basis = new Basis(top.Cross(way), top, way);
+        return new Transform3D(basis, new Vector3(.19f, pose.HipHeight + .4f, -.04f) - basis * ShotgunShape.Butt);
     }
 
     /// <summary>The gun lowered across the body for a sprint: the grip by the right hip, the muzzles up past the left shoulder.</summary>
@@ -257,8 +307,9 @@ internal sealed class ShotgunView {
         gun.Visible = hold.Shown = true;
         // The gun hangs from the fist that holds it, so no gap opens where an arm falls short of its grip.
         var held = hold.Planned;
-        var fist = hold.HandOff < .5f ? rig.Fist(false) : rig.Fist(true) - held.Basis * hold.Gun.ForeGrip;
-        gun.Transform = new Transform3D(held.Basis, held.Origin.Lerp(fist, .85f));
+        // With a torch in the left hand the gun hangs from the right fist, or stays where the torch arm clamps it.
+        var fist = hold.OneHanded ? rig.Fist(false) : hold.HandOff < .5f ? rig.Fist(false) : rig.Fist(true) - held.Basis * hold.Gun.ForeGrip;
+        gun.Transform = new Transform3D(held.Basis, held.Origin.Lerp(fist, .85f * (1 - hold.Clamped)));
         var carried = who.Backpack.Object(who.Selected);
         hold.Gun.Load(Shotguns.Loaded(carried), Shotguns.Spent(carried));
         var reload = ReloadPose(hold);
@@ -266,9 +317,11 @@ internal sealed class ShotgunView {
         if (reload.Carries) hold.Shell.Transform = new Transform3D(held.Basis * new Basis(Vector3.Right, -MathF.PI / 2), rig.Fist(false) + held.Basis * new Vector3(0, .02f, .03f));
         if (hold.Aiming) {
             var pose = rig.ShownPose;
-            // The eyes follow the barrels, the cheek down on the stock.
+            // The eyes follow the barrels, the cheek down on the stock when both hands hold it.
             float ahead = Mathf.RadToDeg(Mathf.AngleDifference(yaw, aimYaw));
-            rig.Head.RotationDegrees = new Vector3(6 - pose.Lean * .5f, Math.Clamp(ahead, -MostTwist, MostTwist) - pose.Twist, -6 * Mathf.SmoothStep(0, 1, hold.Raised) - pose.Sway * .6f);
+            float nod = Math.Clamp(-Mathf.RadToDeg(hold.Pitch) * NodShare, -MostNod, MostNod);
+            rig.Head.RotationDegrees = new Vector3(6 - pose.Lean * .5f + nod, Math.Clamp(ahead, -MostTwist, MostTwist) - pose.Twist,
+                (hold.OneHanded ? 0 : -6 * Mathf.SmoothStep(0, 1, hold.Raised)) - pose.Sway * .6f);
         }
         if (hold.Stepping <= 0) return;
         var toRoot = rig.Root.Transform.AffineInverse();
@@ -290,7 +343,7 @@ internal sealed class ShotgunView {
     public void Hide(int player) {
         if (!holds.TryGetValue(player, out var hold) || !hold.Shown || !GodotObject.IsInstanceValid(hold.Gun.Root)) return;
         hold.Gun.Root.Visible = hold.Shell.Visible = hold.Shown = false;
-        hold.Raised = 0; hold.Gait.Reset();
+        hold.Raised = 0; hold.Pitch = 0; hold.Gait.Reset();
     }
 
     /// <summary>Where the muzzles of a player's shotgun are in the world, or null when it is not in their hands.</summary>
@@ -301,26 +354,30 @@ internal sealed class ShotgunView {
     public Vector3? Breech(int player) =>
         holds.TryGetValue(player, out var hold) && hold.Shown && GodotObject.IsInstanceValid(hold.Gun.Root) ? hold.Gun.Root.GlobalTransform * hold.Gun.Breech(0) : null;
 
+    /// <summary>The way a pellet flies: so many radians round on the ground and so many up.</summary>
+    private static Vector3 Way(float angle, float pitch) => WorldView.To3(Vector2.FromAngle(angle) * MathF.Cos(pitch), MathF.Sin(pitch));
+
     /// <summary>A shot goes off: the shooter's gun kicks, the muzzles flash and smoke, and each pellet streaks to where it stopped.</summary>
-    public void Show(Shot shot, float ground) {
+    public void Show(Shot shot) {
         if (holds.TryGetValue(shot.Shooter, out var hold)) hold.Kick = 0;
-        var from = Muzzle(shot.Shooter) ?? WorldView.To3(shot.From + shot.Aim * .8f, ground + Shotguns.MuzzleHeight);
-        var way = WorldView.To3(shot.Aim).Normalized();
+        var origin = WorldView.To3(shot.From, shot.Height);
+        var way = Way(shot.Aim.Angle(), shot.Pitch);
+        var from = Muzzle(shot.Shooter) ?? origin + way * .8f;
+        float ground = shot.Height - Shotguns.MuzzleHeight;
         flash.Position = from + way * (FlashMesh.Height / 2);
-        flash.Basis = Basis.LookingAt(way, Vector3.Up, useModelFront: true) * new Basis(Vector3.Right, MathF.PI / 2);
+        flash.Basis = Along(way);
         flash.Visible = light.Visible = true; flashAge = 0;
         light.Position = from + way * .3f;
         view.Burst(from + way * .15f, Fire, 7, 7, .06f, 0, .05f, push: way * 3);
         view.Burst(from + way * .25f, Smoke, 10, 1.6f, .9f, -.5f, .09f, 2.2f, push: way * 1.6f);
         foreach (var pellet in shot.Pellets) {
-            var flight = WorldView.To3(Vector2.FromAngle(pellet.Angle));
-            // Pellets leave level with the barrels and drop a hand's width over their flight; one that flies itself out comes down in the dirt.
-            float drop = pellet.End == PelletEnd.Spent ? from.Y - ground - .03f : .12f * pellet.Reach / 20;
-            var to = from + flight * pellet.Reach + Vector3.Down * drop;
+            // The rules fly each pellet from the middle of the shooter; drawn, it leaves the muzzles for the same end.
+            var flight = Way(pellet.Angle, pellet.Pitch);
+            var to = origin + flight * (pellet.Reach / MathF.Cos(pellet.Pitch));
             var tracer = tracers[nextTracer]; nextTracer = (nextTracer + 1) % MostTracers;
             (tracer.From, tracer.To, tracer.Age) = (from, to, 0);
             switch (pellet.End) {
-                case PelletEnd.Spent: view.Burst(to, Dust, 3, 1.2f, .5f, 2, .07f, 1.5f, ground); break;
+                case PelletEnd.Ground: view.Burst(to + Vector3.Up * .03f, Dust, 3, 1.2f, .5f, 2, .07f, 1.5f, to.Y); break;
                 case PelletEnd.Cover:
                     view.Burst(to - flight * .05f, Splinter, 3, 2.4f, .45f, 9, .03f, floor: ground, push: -flight * .8f);
                     view.Burst(to - flight * .05f, Dust, 2, .8f, .5f, -.2f, .08f, 1.6f, push: -flight * .5f);
@@ -328,6 +385,10 @@ internal sealed class ShotgunView {
             }
         }
     }
+
+    /// <summary>The turn that lays a mesh built along its own height along a way, which may be straight up or down.</summary>
+    private static Basis Along(Vector3 way) =>
+        Basis.LookingAt(way, Math.Abs(way.Y) > .99f ? Vector3.Forward : Vector3.Up, useModelFront: true) * new Basis(Vector3.Right, MathF.PI / 2);
 
     /// <summary>Moves the streaks on and lets the flash die.</summary>
     public void Update(float dt) {
@@ -349,7 +410,7 @@ internal sealed class ShotgunView {
             if (length < .05f) { tracer.Node.Visible = false; continue; }
             var along = line / length;
             var middle = tracer.From + line * ((head + tail) / 2);
-            tracer.Node.Transform = new Transform3D(Basis.LookingAt(along, Vector3.Up, useModelFront: true) * new Basis(Vector3.Right, MathF.PI / 2), middle)
+            tracer.Node.Transform = new Transform3D(Along(along), middle)
                 .ScaledLocal(new Vector3(1, Math.Max(.05f, (head - tail) * length), 1));
             tracer.Node.Visible = true;
         }
