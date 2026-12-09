@@ -94,7 +94,7 @@ public partial class Game {
             await RightClick(wolf.Pos, Shotguns.WolfMiddle);
             await Until(() => !Hosted.Wolves.Contains(wolf), "the one-handed shot killing the wolf under the pointer", 4);
         } finally {
-            Hosted.PutOutTorch(); Hosted.S.Torch = 0; Drop(Hosted, World.TorchItem);
+            TakeTorchAway(Hosted);
             await PutShotgunAway(armed, home);
         }
     }

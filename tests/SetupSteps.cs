@@ -292,4 +292,11 @@ internal static class SetupSteps {
         world.S.Torch = 30;
         world.S.TorchLit = true;
     }
+
+    /// <summary>Takes the acting player's torch away again, lit or not, with what was left of its burn time.</summary>
+    public static void TakeTorchAway(World world) {
+        world.PutOutTorch();
+        world.S.Torch = 0;
+        Drop(world, World.TorchItem);
+    }
 }
