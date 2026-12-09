@@ -168,7 +168,7 @@ public static class ActorAnimation {
         ActorAction.Glassblow => 1.45f,
         ActorAction.Hop => Ferries.HopSeconds,
         ActorAction.Aim => 3,
-        ActorAction.PressLever => Shotguns.PressSeconds + Shotguns.LeverUpSeconds,
+        ActorAction.PressLever => Shotguns.PressSeconds,
         _ => WeaponSwing.Of(action)?.Duration ?? 1
     };
 

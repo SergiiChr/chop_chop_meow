@@ -10,12 +10,19 @@ using static WorldSteps;
 /// <summary>Steps that arm a player with a makeshift shotgun and follow its shots and reloads.</summary>
 internal static class ShotgunSteps {
     /// <summary>
-    /// A night with the player holding a shotgun at the ready, this many shells in its barrels and this many more in
-    /// the backpack; returns the shotgun's key.
+    /// A night with the player holding a shotgun at the ready, this many shells in its barrels and this many more in the backpack; returns the shotgun's key.
     /// </summary>
     public static (World World, string Gun) Armed(GameData data, int loaded = Shotguns.Barrels, int spare = 0) {
         var world = NightWorld(data);
         return (world, Arm(world, loaded, spare));
+    }
+
+    /// <summary>The same in the caves' campfire room, where a player stands upright with a few steps of open floor round them.</summary>
+    public static (World World, string Gun) ArmedInACave(GameData data) {
+        var world = EmptyWorld(data);
+        PutInCave(world, ValleyCaves.Campfire + new Vector3(0, 0, 1.2f));
+        world.Tick(.05f);
+        return (world, Arm(world));
     }
 
     /// <summary>Gives the player a shotgun and shells and selects it, as its hotbar slot does.</summary>
@@ -74,6 +81,13 @@ internal static class ShotgunSteps {
         Kind = ThingKind.HumanCorpse,
         HumanCorpse = new HumanCorpse(HumanCorpseKind.Worker, 0, 0, 0, Wound: wound),
     });
+
+    /// <summary>The wound on the body a killed person left nearest a spot.</summary>
+    public static Wound WoundOfTheBodyNear(World world, Vector2 at) {
+        var body = world.ThingsOf(ThingKind.HumanCorpse).ToList().OrderBy(t => t.Pos.DistanceTo(at)).FirstOrDefault();
+        Require(body is { HumanCorpse: not null } && body.Pos.DistanceTo(at) < 2, "the killed person should leave a body where they fell");
+        return body!.HumanCorpse!.Value.Wound;
+    }
 
     /// <summary>The wolf carcass lying nearest a spot.</summary>
     public static Thing CarcassNear(World world, Vector2 at) {

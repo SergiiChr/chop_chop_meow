@@ -14,6 +14,8 @@ public partial class Game {
         await TestClean(CheckTheBarrelsPointAtTheGroundUnderTheDotAndTheShotEndsThere);
         await TestClean(CheckALitTorchLeavesTheShotgunInTheRightHand);
         await TestClean(CheckInFirstPersonTheBarrelsFollowTheLookDownAndUp);
+        await TestClean(CheckAFinishedShotgunIsTakenFromTheWeaponStationsPage);
+        await TestClean(CheckADoubleClickInTheBackpackReadiesTheShotgun);
         await TestClean(CheckRReloadsTheShotgunAndItsCasingsArePickedUpWithAnotherSlot);
         await TestClean(CheckSpaceHitsWithTheShotgunsButt);
         await TestClean(CheckASprintLowersTheShotgun);
@@ -52,8 +54,7 @@ public partial class Game {
     }
 
     /// <summary>
-    /// The dot on bare ground 3 m off: the barrels tilt down onto that spot, and a shot at it comes down there, short of
-    /// a wolf standing further along the same line.
+    /// The dot on bare ground 3 m off: the barrels tilt down onto that spot, and a shot at it comes down there, short of a wolf standing further along the same line.
     /// </summary>
     private async Task CheckTheBarrelsPointAtTheGroundUnderTheDotAndTheShotEndsThere() {
         var home = Hosted.Player;
@@ -73,8 +74,7 @@ public partial class Game {
     }
 
     /// <summary>
-    /// With a lit torch in the left hand the shotgun stays in the right: both show, the left hand is off the gun, the
-    /// player steps with them, and a right click on a wolf still kills it.
+    /// With a lit torch in the left hand the shotgun stays in the right: both show, the left hand is off the gun, the player steps with them, and a right click on a wolf still kills it.
     /// </summary>
     private async Task CheckALitTorchLeavesTheShotgunInTheRightHand() {
         var home = Hosted.Player;
@@ -101,8 +101,7 @@ public partial class Game {
     }
 
     /// <summary>
-    /// In first person the barrels follow the look: down onto the ground the middle of the view is on, and up along
-    /// the look once it is over the horizon.
+    /// In first person the barrels follow the look: down onto the ground the middle of the view is on, and up along the look once it is over the horizon.
     /// </summary>
     private async Task CheckInFirstPersonTheBarrelsFollowTheLookDownAndUp() {
         var home = Hosted.Player;
@@ -119,6 +118,45 @@ public partial class Game {
             await LookBy(new Vector2(0, 240));
             await ToggleFirstPersonPreviewInPauseMenu();
             await PutShotgunAway(armed, home);
+        }
+    }
+
+    /// <summary>The weapon station's page shows the shotgun it made in its output slot, and the slot gives it to the backpack.</summary>
+    private async Task CheckAFinishedShotgunIsTakenFromTheWeaponStationsPage() {
+        var station = Hosted.Add(ThingKind.WeaponStation, Hosted.Player + PlayerControl.KeyDirection(1, 0) * 1.5f);
+        Hosted.QueueBatch(station, Shotguns.Item);
+        Require(station.Recipe == Shotguns.Item, "the weapon station should be set to build a shotgun for this check");
+        var made = Hosted.Shotguns.NewEmpty();
+        station.Inventory.Add(made);
+        try {
+            await Frames();
+            await ClickOn(station); await ShowBackpack();
+            await Until(() => Named("output_shotgun") != null, "the weapon station's page showing its shotgun slot", 3);
+            await PickUp(Named("output_shotgun")!);
+            await Click(BagCell(c => string.IsNullOrEmpty(c.TooltipText)));
+            await Until(() => world.Backpack[made.Key] == 1 && cursor.Empty && station.Inventory[made.Key] == 0, "the shotgun moved from the station to the backpack", 3);
+        } finally {
+            await CloseWithEsc();
+            Drop(Hosted, made.Key); RemoveThings(Hosted, t => t == station);
+            await Frames(4);
+        }
+    }
+
+    /// <summary>A double click on the shotgun in the backpack holds it ready, as it does any tool.</summary>
+    private async Task CheckADoubleClickInTheBackpackReadiesTheShotgun() {
+        int active = world.ActiveHotbar;
+        string gun = GiveShotgun(Hosted, Shotguns.Barrels);
+        try {
+            await Frames();
+            await ShowBackpack();
+            await DoubleClick(BagCell(c => c.TooltipText.StartsWith("Makeshift shotgun", System.StringComparison.Ordinal)));
+            await Until(() => player.ArmedWith == gun, "the shotgun held ready after a double click in the backpack", 3);
+        } finally {
+            await CloseWithEsc();
+            Drop(Hosted, gun);
+            world.SelectHotbar(active);
+            await Until(() => player.ArmedWith == null && view.PlayerAnimation != ActorAction.Aim, "the shotgun put away", 3);
+            await Frames(4);
         }
     }
 

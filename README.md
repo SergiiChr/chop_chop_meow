@@ -870,8 +870,8 @@ A small steel tool such as a hammer takes 1 steel part and a big one such as an 
 
 ### Weapon station
 
-The weapon station costs 10 planks, 2 steel sheets and 4 steel parts. Like the anvil it only works while someone stands
-at it, you or a worker with the Produce job, and it has a chisel slot and a hammer slot that take only steel ones.
+The weapon station costs 10 planks, 2 steel sheets and 4 steel parts.
+Like the anvil it only works while someone stands at it, you or a worker with the Produce job, and it has a chisel slot and a hammer slot that take only steel ones.
 You can also work it with a steel chisel or hammer from your backpack, while a worker needs the tool slotted.
 
 | Recipe | Takes | Tool |
@@ -880,8 +880,7 @@ You can also work it with a steel chisel or hammer from your backpack, while a w
 | 1 shotgun shell | 1 casing + 1 black powder + 1 steel part | none: the press |
 | Makeshift shotgun | 2 steel pipes + 2 wood parts + 2 steel parts + 1 nettle rope | steel hammer |
 
-A shell is pressed by holding the lever of the press down for 2 seconds: whoever works the station leans on the lever
-until the shell is done, lets it up and brings it down again for the next.
+A shell is pressed by holding the lever of the press down for 2 seconds: whoever works the station leans on the lever until the shell is done, lets it up and brings it down again for the next.
 The press turns on its base to face whoever works it.
 None of the three is bought or sold.
 
@@ -1765,63 +1764,45 @@ An explosion is heard as far as a wolf's howl.
 
 ### Shotgun
 
-The makeshift shotgun has two barrels. Put it on the hotbar and select it, or double-click it in the backpack, to hold
-it ready:
+The makeshift shotgun has two barrels.
+Put it on the hotbar and select it, or double-click it in the backpack, to hold it ready:
 
-- The pointer becomes a red dot over the world, and you face it with the gun at your shoulder, whichever way you walk.
-  You step sideways and backwards at your usual pace.
-- The barrels point at the spot under the dot: a wolf, a worker or another player it is on, or else the ground there.
-  They tilt down onto a spot near your feet. In first person the dot is the middle of the screen, and the barrels
-  follow your look up and down.
-- A right click anywhere in the world shoots at that spot, whatever is under it, so nothing is gathered or picked
-  up while the shotgun is selected. Select another slot to do that.
-- R reloads. After the second shot the reload starts by itself when the backpack holds shells.
-  You break the barrels open over your hip, the spent casings fly out one after the other and land by your feet, a
-  shell goes into each empty barrel and the barrels snap shut: half a second to open, 0.6 seconds a shell and 0.45 to
-  close.
-  You can walk while you reload. A sprint, a blow with the butt or another slot stops it, and shells not yet in the
-  barrels stay in the backpack.
-- Space drives the butt forward and down toward the pointer: a weak blow, 26 to 34 against a steel axe's 44 to 64,
-  that spends no shell.
+- The pointer becomes a red dot over the world, and you face it with the gun at your shoulder, whichever way you walk. You step sideways and backwards at your usual pace.
+- The barrels point at the spot under the dot: a wolf, a worker or another player it is on, or else the ground there. They tilt down onto a spot near your feet. In first person the dot is the middle of the screen, and the barrels follow your look up and down.
+- A right click anywhere in the world shoots at that spot, whatever is under it, so nothing is gathered or picked up while the shotgun is selected. Select another slot to do that.
+- R reloads. After the second shot the reload starts by itself when the backpack holds shells. You break the barrels open over your hip, the spent casings fly out one after the other and land by your feet, a shell goes into each empty barrel and the barrels snap shut: half a second to open, 0.6 seconds a shell and 0.45 to close. You can walk while you reload. A sprint, a blow with the butt or another slot stops it, and shells not yet in the barrels stay in the backpack.
+- Space drives the butt forward and down toward the pointer: a weak blow, 26 to 34 against a steel axe's 44 to 64, that spends no shell.
 - Sprinting lowers the gun across your body: you face the way you run and cannot shoot or reload until you let go of Shift.
-- With a lit torch in your left hand you hold the gun in the right alone, its stock under your arm, and shoot the same.
-  To reload, the opened gun is clamped under the torch arm while the right hand changes the shells.
+- With a lit torch in your left hand you hold the gun in the right alone, its stock under your arm, and shoot the same. To reload, the opened gun is clamped under the torch arm while the right hand changes the shells.
 - An empty shotgun with no shells in the backpack only clicks.
 
 The slot of a shotgun counts the shells in its barrels, and its name says the same.
 A shotgun keeps its shells and its spent casings wherever it goes: in a chest, a recovery box or another player's backpack.
-Spent casings lie on the ground where they landed, in one heap when you reload on one spot, until someone picks them up
-with a right click, as loose stones are. They are shotgun shell casings again, ready for the press.
+Spent casings lie on the ground where they landed, in one heap when you reload on one spot, until someone picks them up with a right click, as loose stones are.
+They are shotgun shell casings again, ready for the press.
 Workers leave them alone.
 
-A shell throws nine pellets from the muzzles, 1.3 metres up, in a narrow cone round the line to the spot under the dot:
-about a metre across and a metre high 13 metres out, where the screen ends at the default zoom, with most pellets near
-its middle. Each pellet takes 27 health, a wolf has 160, and a pellet stops in the first thing it meets:
+A shell throws nine pellets from the height of the muzzles, 1.3 metres over where you stand, in a narrow cone round the line to the spot under the dot: about a metre across and a metre high 13 metres out, where the screen ends at the default zoom, with most pellets near its middle.
+Each pellet takes 27 health, a wolf has 160, and a pellet stops in the first thing it meets:
 
-- A wolf, a worker or another player on your level. Friendly fire is on, as for every swing.
-  A wolf on its feet is 0.85 metres high and a person 1.75, so a pellet that passes higher flies over them.
-- A grown tree's trunk, a cliff, a den's or a mine's rock, a cabin, and anything about a metre high that the pellet
-  does not clear: a boulder, an ore deposit, a furnace, an anvil, a bench, a cooking table, a canning, packing, tool
-  or weapon station, a placed barrel or a water pump.
-  Chests, crates, campfires, piles, plots and everything else lower than a wolf's back stop nothing.
-- The ground or the water where it comes down. A shot at a wolf's body comes down a few steps behind it, and a shot at
-  the ground by your feet ends there, so it reaches nothing further along.
+- A wolf, a worker or another player on your level. Friendly fire is on, as for every swing. A wolf on its feet is 0.85 metres high and a person 1.75, so a pellet that passes higher flies over them.
+- A grown tree's trunk, a cliff, a den's or a mine's rock, a cabin, and anything about a metre high that the pellet does not clear: a boulder, an ore deposit, a furnace, an anvil, a bench, a cooking table, a canning, packing, tool or weapon station, a placed barrel or a water pump. Chests, crates, campfires, piles, plots and everything else lower than a wolf's back stop nothing.
+- The ground or the water where it comes down. A shot at a wolf's body comes down a few steps behind it, and a shot at the ground by your feet ends there, so it reaches nothing further along.
 - Nothing at all after 20 metres, the edge of your sight.
 
-So put the dot on what you want to hit. One shot kills a wolf from under 5 metres, where every pellet lands, and from
-the edge of the screen it takes one or two, depending on how much of the wolf faces you. There is no other fall-off
-with distance.
+So put the dot on what you want to hit.
+One shot kills a wolf from under 5 metres, where every pellet lands, and from the edge of the screen it takes one or two, depending on how much of the wolf faces you.
+There is no other fall-off with distance.
 A wolf that survives is knocked back and reels as from any blow.
-Underground the pellets stop at the cave's walls, and reach a den's wolf once it fights you on your feet.
+Underground the pellets stop at the cave's walls and at what is built on your own floor, and reach a den's wolf once it fights you on your feet.
 You cannot shoot from a crawl, a boat, a cabin or a doorway.
 
-A kill from under 5 metres tears the body: seven times in ten an arm or a leg comes off, any of the four as likely,
-flies a step or two and lies by the body in its own blood; otherwise the shot leaves a hole through the chest or in the
-head. This goes for wolves, workers and players alike, and the body shows it for as long as it lies there.
+A kill from under 5 metres tears the body: seven times in ten an arm or a leg comes off, any of the four as likely, flies a step or two and lies by the body in its own blood; otherwise the shot leaves a hole through the chest or in the head.
+This goes for wolves, workers and players alike, and the body shows it for as long as it lies there.
 A torn wolf still gives all its meat.
 
-A shot is heard as far as a wolf's howl. Each window shows a shot's flash, smoke, pellet streaks and the dust or
-splinters where they stop.
+A shot is heard as far as a wolf's howl.
+Each window shows a shot's flash, smoke, pellet streaks and the dust or splinters where they stop.
 
 ### Lantern
 

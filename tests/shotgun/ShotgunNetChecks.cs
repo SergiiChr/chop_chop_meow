@@ -9,15 +9,13 @@ namespace ChopChopMeow;
 
 public partial class Game {
     /// <summary>
-    /// The network scene of the shotgun: the guest aims and shoots at a wolf the host puts 3 m from it, the host
-    /// decides what the pellets hit, and both windows see the shot and the wounded carcass.
+    /// The network scene of the shotgun: the guest aims and shoots at a wolf the host puts 3 m from it, the host decides what the pellets hit, and both windows see the shot and the wounded carcass.
     /// </summary>
     private NetScene ShotgunNetScene => new("shotgun", null, HostSeesTheGuestShootAWolf, GuestShootsAWolfThroughTheHost);
 
     private async Task HostSeesTheGuestShootAWolf(PlayerState guest) {
         string gun = GiveShotgun(Hosted, guest, Shotguns.Barrels);
-        foreach (var cell in guest.Backpack.Layout) if (cell.Hotbar == 9) cell.Hotbar = 0;
-        guest.HotbarSlots[8] = gun;
+        SetHotbarSlot(guest, 8, gun);
         // By day wolves are calmed and sent home at once.
         RunUntilNight(Hosted); ShutDens(Hosted); SetNeeds(guest, 100, 100, 100);
         var stood = GD.StrToVar(await Signaled("shotgun-ready")).AsVector2();

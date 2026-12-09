@@ -21,13 +21,18 @@ internal static class ShotgunChecks {
         Test(CheckAWolfInFrontShieldsTheOneBehindIt, data);
         Test(CheckAShotAtTheGroundStopsThereAndSparesTheWolfBeyond, data);
         Test(CheckALevelShotFliesOverAWolfAndABenchButNotAPerson, data);
+        Test(CheckAFurnaceInACaveStopsThePellets, data);
+        Test(CheckAnAimThatIsNoNumberIsShotSouth, data);
         Test(CheckAShotKillsAnotherPlayerAndAWorkerInItsWay, data);
         Test(CheckOnlyAKillFromCloseLeavesAWound, data);
+        Test(CheckAWorkerKilledFromCloseIsWoundedToo, data);
+        Test(CheckAWoundedCarcassSurvivesASave, data);
         Test(CheckCloseKillsTakeLimbsOffAndTearHoles, data);
         Test(CheckAnEmptyShotgunReloadsItselfAndDropsItsCasings, data);
         Test(CheckAReloadTopsUpOneBarrel, data);
         Test(CheckASprintStopsAReloadAndKeepsTheShellAlreadyIn, data);
         Test(CheckAnotherSlotStopsAReload, data);
+        Test(CheckABlowWithTheButtStopsAReload, data);
         Test(CheckAnEmptyShotgunWithNoShellsOnlyClicks, data);
         Test(CheckASprintingPlayerCannotShoot, data);
         Test(CheckALoadedShotgunSurvivesASave, data);
@@ -64,8 +69,7 @@ internal static class ShotgunChecks {
     }
 
     /// <summary>
-    /// Over many shots the pellets cover close to a metre across and a metre up and down at 13 m, and none strays
-    /// outside it.
+    /// Over many shots the pellets cover close to a metre across and a metre up and down at 13 m, and none strays outside it.
     /// </summary>
     private static void CheckPelletsSpreadAboutAMetreAtTheScreensEdge(GameData data) {
         var (world, _) = Armed(data, loaded: 0);
@@ -139,8 +143,7 @@ internal static class ShotgunChecks {
     }
 
     /// <summary>
-    /// Barrels held level send the pellets over a wolf's back and over a workbench, and into a person standing behind
-    /// either.
+    /// Barrels held level send the pellets over a wolf's back and over a workbench, and into a person standing behind either.
     /// </summary>
     private static void CheckALevelShotFliesOverAWolfAndABenchButNotAPerson(GameData data) {
         var (world, gun) = Armed(data);
@@ -152,6 +155,32 @@ internal static class ShotgunChecks {
 
         Require(wolf.Health == data.WolfHealth, "a level shot should pass over a wolf standing 2 m off");
         Require(!world.Workers.Contains(worker), "a level shot should fly over the wolf and the workbench into the worker standing 5 m off");
+    }
+
+    /// <summary>Underground a furnace on the shooter's own floor stops the pellets, as cover does in the valley.</summary>
+    private static void CheckAFurnaceInACaveStopsThePellets(GameData data) {
+        var (world, gun) = ArmedInACave(data);
+        var shots = WatchShots(world);
+        var spot = world.Player + Vector2.Right * 1.3f;
+
+        FireAt(world, gun, spot);
+        Require(shots[0].Pellets.All(pellet => pellet.Reach > 1.5f), "with nothing in the way the pellets should pass the spot 1.3 m off");
+        world.Caves.Rest(world.Add(ThingKind.Furnace, spot));
+        FireAt(world, gun, spot);
+
+        Require(shots[1].Pellets.All(pellet => pellet is { End: PelletEnd.Cover, Reach: < 1 }),
+            $"a furnace 1.3 m off should stop every pellet short of its middle, not {string.Join(", ", shots[1].Pellets.Select(pellet => $"{pellet.End} {pellet.Reach:0.0} m"))}");
+    }
+
+    /// <summary>A guest's command with an aim that is no number fires as one with no aim does: south, with every pellet somewhere.</summary>
+    private static void CheckAnAimThatIsNoNumberIsShotSouth(GameData data) {
+        var (world, gun) = Armed(data);
+        var shots = WatchShots(world);
+
+        world.Shotguns.Shoot(new Vector2(float.NaN, float.PositiveInfinity), float.NaN, gun);
+
+        Require(shots.Count == 1 && shots[0].Aim == Vector2.Down && shots[0].Pitch == 0, "a shot with no usable aim should go south with the barrels level");
+        Require(shots[0].Pellets.All(pellet => float.IsFinite(pellet.Angle) && float.IsFinite(pellet.Pitch) && float.IsFinite(pellet.Reach)), "every pellet of it should fly somewhere");
     }
 
     /// <summary>Friendly fire: a shot hurts people as a swing does, and from close by it kills them.</summary>
@@ -186,6 +215,31 @@ internal static class ShotgunChecks {
         Require(CarcassNear(world, far.Pos).Wound == Wound.None && impacts[1].Wound == Wound.None, "a wolf killed from 5.5 m should stay whole");
     }
 
+    /// <summary>A worker killed from 3 m leaves a body with a limb off or a hole in it.</summary>
+    private static void CheckAWorkerKilledFromCloseIsWoundedToo(GameData data) {
+        var (world, gun) = Armed(data);
+        var worker = AddWorker(world, world.Player + Vector2.Right * 3);
+
+        FireAt(world, gun, worker.Pos);
+
+        Require(!world.Workers.Contains(worker), "a shot from 3 m should kill the worker");
+        Require(WoundOfTheBodyNear(world, worker.Pos) != Wound.None, "a worker killed from 3 m should lose a limb or be torn open");
+    }
+
+    /// <summary>The wound on a wolf's carcass is still on it in a world loaded from a save.</summary>
+    private static void CheckAWoundedCarcassSurvivesASave(GameData data) {
+        var (world, gun) = Armed(data);
+        var wolf = StillWolf(world, Vector2.Right * 3);
+        FireAt(world, gun, wolf.Pos);
+        var wound = CarcassNear(world, wolf.Pos).Wound;
+        Require(wound != Wound.None, "a wolf killed from 3 m should be wounded for this check");
+
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+
+        Require(CarcassNear(loaded, wolf.Pos).Wound == wound, $"a loaded save should keep the carcass's {wound}");
+    }
+
     /// <summary>Most close kills take one of the four limbs off, and some tear a hole in the torso or the head.</summary>
     private static void CheckCloseKillsTakeLimbsOffAndTearHoles(GameData data) {
         var (world, gun) = Armed(data, spare: 60);
@@ -206,8 +260,8 @@ internal static class ShotgunChecks {
     }
 
     /// <summary>
-    /// After the second shot the shotgun opens by itself, drops both casings by the player's feet and takes two shells
-    /// from the backpack. The casings can be picked up.
+    /// After the second shot the shotgun opens by itself, drops both casings by the player's feet and takes two shells from the backpack.
+    /// The casings can be picked up.
     /// </summary>
     private static void CheckAnEmptyShotgunReloadsItselfAndDropsItsCasings(GameData data) {
         var (world, gun) = Armed(data, spare: 3);
@@ -220,6 +274,7 @@ internal static class ShotgunChecks {
         Require(Loaded(world, gun) == 2 && world.Backpack[Shotguns.Shell] == 1, "the reload should move two shells from the backpack into the barrels");
         var heap = world.ThingsOf(ThingKind.SpentCasing).ToList().Single();
         Require(heap.Remaining == 2 && heap.Pos.DistanceTo(world.Player) < 1, "both casings should lie in one heap by the player's feet");
+        Require(world.Jobs(heap).Length == 0, "spent casings should offer workers no job");
         PickUp(world, heap);
         Require(world.Backpack[Shotguns.Casing] == 2, "picking the heap up should give both casings back");
     }
@@ -248,6 +303,19 @@ internal static class ShotgunChecks {
         SnapTick(world, 1.5f);
 
         Require(!Shotguns.Reloading(world.Me) && Loaded(world, gun) == 1 && world.Backpack[Shotguns.Shell] == 1, "a sprint should stop the reload with one shell in and one still in the backpack");
+    }
+
+    /// <summary>A Space hit during a reload stops it: the shell already in stays, and the other stays in the backpack.</summary>
+    private static void CheckABlowWithTheButtStopsAReload(GameData data) {
+        var (world, gun) = Armed(data, loaded: 0, spare: 2);
+        world.Shotguns.Reload(gun);
+        SnapTick(world, Shotguns.OpenSeconds + Shotguns.ShellSeconds);
+        Require(Loaded(world, gun) == 1, "the first shell should be in its barrel");
+
+        world.Attack(Vector2.Right, gun);
+        SnapTick(world, 1.5f);
+
+        Require(!Shotguns.Reloading(world.Me) && Loaded(world, gun) == 1 && world.Backpack[Shotguns.Shell] == 1, "a blow with the butt should stop the reload with one shell in and one still in the backpack");
     }
 
     private static void CheckAnotherSlotStopsAReload(GameData data) {

@@ -5,8 +5,7 @@ using static ChopChopMeow.ModelKit;
 namespace ChopChopMeow;
 
 /// <summary>
-/// What a shot from close by left on a body: the raw end where a limb came off, the limb itself, thrown clear and
-/// lying in its blood, or a hole torn in the torso or the head.
+/// What a shot from close by left on a body: the raw end where a limb came off, the limb itself, thrown clear and lying in its blood, or a hole torn in the torso or the head.
 /// </summary>
 internal static class WoundView {
     public static readonly StandardMaterial3D Flesh = Mat("8e2a26", .8f), Gore = Mat("4f1211", .9f),
@@ -21,8 +20,8 @@ internal static class WoundView {
     }
 
     /// <summary>
-    /// Shows a wound on a person's body: the limb gone from the rig with its raw end left, or a hole through the chest
-    /// or in the head. Returns the limb to lay by the body, taken from <paramref name="spare"/>, or null.
+    /// Shows a wound on a person's body: the limb gone from the rig with its raw end left, or a hole through the chest or in the head.
+    /// Returns the limb to lay by the body, taken from <paramref name="spare"/>, or null.
     /// </summary>
     public static Node3D? Mark(ActorRig rig, ActorRig spare, Wound wound) {
         switch (wound) {
@@ -61,8 +60,7 @@ internal static class WoundView {
 }
 
 /// <summary>
-/// A limb a shot took off a body, drawn from the seconds since the kill: it leaves the joint it hung from, turns over
-/// in the air, lands a step or two away and lies there in its blood.
+/// A limb a shot took off a body, drawn from the seconds since the kill: it leaves the joint it hung from, turns over in the air, lands a step or two away and lies there in its blood.
 /// </summary>
 internal sealed class SeveredLimb {
     private readonly Node3D limb;

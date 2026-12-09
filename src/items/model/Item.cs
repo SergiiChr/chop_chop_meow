@@ -22,7 +22,11 @@ public sealed class Item {
     private const char KeyMark = '#';
 
     /// <summary>A new object of one of the <see cref="Keyed"/> kinds, holding nothing, with this number in its key.</summary>
-    internal static Item Empty(string kind, int id) => kind == Shotguns.Item ? Shotguns.Empty(id) : Lanterns.Empty(id);
+    internal static Item Empty(string kind, int id) => kind switch {
+        Shotguns.Item => Shotguns.Empty(id),
+        Lanterns.Item => Lanterns.Empty(id),
+        _ => throw new ArgumentException($"{kind} is not a kind whose units are objects.", nameof(kind))
+    };
 
     public string Kind { get; set; } = "";
     /// <summary>The number in the key an object is found by, such as 17 in lantern#17, or 0 for a unit found by its kind.</summary>

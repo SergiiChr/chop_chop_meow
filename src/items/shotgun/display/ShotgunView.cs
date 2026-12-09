@@ -6,13 +6,9 @@ using static ChopChopMeow.ModelKit;
 namespace ChopChopMeow;
 
 /// <summary>
-/// Draws shotguns in players' hands and what a shot throws out: the flash and smoke at the muzzles, each pellet's
-/// streak, and the dust or splinters where it stops.
-/// A player holding one faces the spot under their aim dot with it at the shoulder, its barrels tilted onto that
-/// spot, and steps any way under it (<see cref="AimGait"/>), lowers it across the body in a sprint, and breaks it open
-/// over the hip to reload.
-/// With a torch in the left hand the right holds the gun alone, its stock under the arm, and the opened gun is
-/// clamped under the torch arm to reload.
+/// Draws shotguns in players' hands and what a shot throws out: the flash and smoke at the muzzles, each pellet's streak, and the dust or splinters where it stops.
+/// A player holding one faces the spot under their aim dot with it at the shoulder, its barrels tilted onto that spot, and steps any way under it (<see cref="AimGait"/>), lowers it across the body in a sprint, and breaks it open over the hip to reload.
+/// With a torch in the left hand the right holds the gun alone, its stock under the arm, and the opened gun is clamped under the torch arm to reload.
 /// </summary>
 internal sealed class ShotgunView {
     /// <summary>One player's shotgun as drawn: the model, how far it is raised, and the clocks of its kick and reload.</summary>
@@ -174,7 +170,8 @@ internal sealed class ShotgunView {
                 // The trunk goes with the barrels a little: over them aiming down, back aiming up.
                 Lean = 7 + 5 * along - 4 * kick - Math.Clamp(tilt * LeanShare, -MostLean, MostLean),
                 Sway = -5 * across,
-                // Both hands on the gun turn the left shoulder to the target. One hand keeps the chest square to it.
+                // Both hands on the gun turn the left shoulder to the target.
+                // One hand keeps the chest square to it.
                 Twist = (torch ? 0 : Mathf.Lerp(0, -Bladed, raised)) + ahead + 5 * kick,
                 Head = 4,
             };
@@ -198,7 +195,8 @@ internal sealed class ShotgunView {
         hold.HandOff = reload.HandOff;
         hold.Clamped = torch ? down : 0;
         hold.Gun.Open = reload.Open;
-        // The left hand holds the fore-end, unless it has a torch. The right holds the grip, or goes to the pocket and the breech for a shell.
+        // The left hand holds the fore-end, unless it has a torch.
+        // The right holds the grip, or goes to the pocket and the breech for a shell.
         float rollL = pose.ArmRollL;
         if (!torch) (pose, rollL) = ArmReach.Reaching(pose, held * hold.Gun.ForeGrip, Transform3D.Identity, left: true, elbowToward: new(1, -1, .1f));
         var grip = held.Origin;
@@ -219,9 +217,7 @@ internal sealed class ShotgunView {
         : since < .03f ? since / .03f : MathF.Pow(1 - (since - .03f) / (KickSeconds - .03f), 2.2f);
 
     /// <summary>
-    /// The gun at the shoulder, from the rig's root, facing forward: the heel of its butt level with the top of the right
-    /// shoulder, so the barrels run a hand's width under the eye, tilted <paramref name="pitch"/> radians up about the
-    /// butt, driven back and tipped up by a kick.
+    /// The gun at the shoulder, from the rig's root, facing forward: the heel of its butt level with the top of the right shoulder, so the barrels run a hand's width under the eye, tilted <paramref name="pitch"/> radians up about the butt, driven back and tipped up by a kick.
     /// </summary>
     private static Transform3D Shouldered(Pose pose, float kick, float pitch) =>
         Butted(new Vector3(-.125f, pose.HipHeight + .545f, pose.Lean * .004f), kick, pitch);
@@ -244,8 +240,7 @@ internal sealed class ShotgunView {
     }
 
     /// <summary>
-    /// The gun clamped under the left arm to reload while that hand holds a torch: the stock between the upper arm
-    /// and the ribs, the barrels out ahead, across to the right and down, where they drop open for the right hand.
+    /// The gun clamped under the left arm to reload while that hand holds a torch: the stock between the upper arm and the ribs, the barrels out ahead, across to the right and down, where they drop open for the right hand.
     /// </summary>
     private static Transform3D UnderTheTorchArm(Pose pose) {
         var way = new Vector3(-.42f, -.2f, .88f).Normalized();
@@ -269,8 +264,7 @@ internal sealed class ShotgunView {
     }
 
     /// <summary>
-    /// Where a reload stands: how far the gun has come down over the hip and dropped open, and where the right hand is
-    /// when it is off the grip, fetching a shell from the pocket or pushing it into a barrel.
+    /// Where a reload stands: how far the gun has come down over the hip and dropped open, and where the right hand is when it is off the grip, fetching a shell from the pocket or pushing it into a barrel.
     /// </summary>
     private readonly record struct Reloading(float Lowered, float Open, float HandOff, float Fetch, int Barrel, bool Carries) {
         /// <summary>Where the hand is, from the rig's root: at the right pocket, at the breech, or between them.</summary>
@@ -300,8 +294,7 @@ internal sealed class ShotgunView {
     }
 
     /// <summary>
-    /// Places the gun in the hands of a rig just shown, stands its boots where they step, turns the head to the sights,
-    /// and shows what its barrels hold.
+    /// Places the gun in the hands of a rig just shown, stands its boots where they step, turns the head to the sights, and shows what its barrels hold.
     /// </summary>
     public void Place(Hold hold, ActorRig rig, PlayerState who, ActorState state, World world, float aimYaw, float yaw) {
         var gun = hold.Gun.Root;

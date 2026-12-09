@@ -3,8 +3,7 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>
-/// The red dot a player aims a shotgun with: it replaces the pointer over the world, and in first person, where the
-/// pointer is hidden, it sits in the middle of the screen.
+/// The red dot a player aims a shotgun with: it replaces the pointer over the world, and in first person, where the pointer is hidden, it sits in the middle of the screen.
 /// </summary>
 public partial class AimDot : Control {
     private const int Across = 24, Radius = 5;

@@ -245,6 +245,12 @@ internal static class SetupSteps {
         world.S.HotbarSlots[slot] = item;
     }
 
+    /// <summary>The same for one player by their state, such as a guest on the host.</summary>
+    public static void SetHotbarSlot(PlayerState player, int slot, string item) {
+        foreach (var s in player.Backpack.Layout) if (s.Hotbar == slot + 1) s.Hotbar = 0;
+        player.HotbarSlots[slot] = item;
+    }
+
     /// <summary>Places a finished Pier when the check needs its deck or dry dock, rather than its construction.</summary>
     public static Thing PlaceFinishedPier(World world, float across = 0) {
         var anchor = PierSite.Snap(Terrain.Point(Terrain.CoastLine, across));

@@ -5,8 +5,7 @@ using static ChopChopMeow.ModelKit;
 namespace ChopChopMeow;
 
 /// <summary>
-/// The weapon station: a crafting bench's timber table with a steel plate on its top, a shell press bolted to a
-/// turning base in its middle, and a tray of shells and a powder tin at one end.
+/// The weapon station: a crafting bench's timber table with a steel plate on its top, a shell press bolted to a turning base in its middle, and a tray of shells and a powder tin at one end.
 /// The press turns to whoever works it, and its long lever comes down toward them, driving the ram up into the die.
 /// </summary>
 public sealed class WeaponStationProp : Prop {

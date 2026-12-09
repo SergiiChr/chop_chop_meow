@@ -12,8 +12,7 @@ public partial class Game {
     private readonly record struct ArmedWith(string Gun, string Slot, int Active, float Health);
 
     /// <summary>
-    /// Gives the player a shotgun with shells in its barrels and more in the backpack, puts it on hotbar slot 9 and
-    /// selects it with its key, at night, when wolves stay where a check puts them.
+    /// Gives the player a shotgun with shells in its barrels and more in the backpack, puts it on hotbar slot 9 and selects it with its key, at night, when wolves stay where a check puts them.
     /// </summary>
     private async Task<ArmedWith> SelectShotgun(int loaded = Shotguns.Barrels, int spare = 0) {
         await CloseWithEsc();

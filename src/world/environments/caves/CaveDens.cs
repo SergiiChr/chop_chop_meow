@@ -181,14 +181,18 @@ public sealed class CaveDens(World world) {
     }
 
     /// <summary>Pellets of the acting player's shot hit the wolf that fights them on their feet.</summary>
-    internal void Shot(CaveHunt hunt, float damage, Wound wound) {
+    internal void Shot(CaveHunt hunt, float damage, Wound wound) => Hurt(hunt, damage, "wolf_hit", wound);
+
+    /// <summary>The standing wolf takes a blow, reels, and falls if that was its last; tells whether it still stands.</summary>
+    private bool Hurt(CaveHunt hunt, float damage, string sound, Wound wound = Wound.None) {
         float health = hunt.Health;
         hunt.Health -= damage;
         world.ReportCombatImpact(CombatantKind.DenWolf, hunt.Den, hunt.Wolf, .48f, world.S.Actor.CaveFloor,
             world.Player, health, hunt.Health, wound: wound);
         hunt.Stagger = StaggerSeconds;
-        world.Play("wolf_hit", hunt.Wolf);
+        world.Play(sound, hunt.Wolf);
         if (hunt.Health <= 0) Falls(hunt, wound);
+        return hunt.Health > 0;
     }
 
     /// <summary>A swing of the acting player's weapon against the wolf that fights them on their feet.</summary>
@@ -201,13 +205,6 @@ public sealed class CaveDens(World world) {
         if (!lands) return;
         // One swing hits once.
         world.S.Actor.SwingHits.Add(struck);
-        float health = hunt.Health;
-        hunt.Health -= swing.Damage;
-        world.ReportCombatImpact(CombatantKind.DenWolf, hunt.Den, hunt.Wolf, .48f, world.S.Actor.CaveFloor,
-            world.Player, health, hunt.Health);
-        hunt.Stagger = StaggerSeconds;
-        world.Play(weapon?.IsBucket == true ? "bucket_hit" : "wolf_hit", hunt.Wolf);
-        if (hunt.Health <= 0) Falls(hunt);
-        else if (swing.Action == ActorAction.TorchSwing) hunt.Change(CaveDenStage.Retreat);
+        if (Hurt(hunt, swing.Damage, weapon?.IsBucket == true ? "bucket_hit" : "wolf_hit") && swing.Action == ActorAction.TorchSwing) hunt.Change(CaveDenStage.Retreat);
     }
 }

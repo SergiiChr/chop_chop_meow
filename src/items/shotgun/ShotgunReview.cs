@@ -5,10 +5,7 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>
-/// Developer review fixture for <c>--shotgun-scene</c>: a player with a makeshift shotgun on open ground at dusk, moved
-/// by a script through the game's own keys and rules, for a look at the aim, the stepping, the shot, the reload, the
-/// kills from close by, the butt stroke, the hold with a torch in the other hand, the view from the eyes and the
-/// weapon station's press.
+/// Developer review fixture for <c>--shotgun-scene</c>: a player with a makeshift shotgun on open ground at dusk, moved by a script through the game's own keys and rules, for a look at the aim, the stepping, the shot, the reload, the kills from close by, the butt stroke, the hold with a torch in the other hand, the view from the eyes and the weapon station's press.
 /// </summary>
 public sealed partial class ShotgunReview : Node {
     /// <summary>The scenes <c>--shotgun-scene</c> takes.</summary>
@@ -71,8 +68,7 @@ public sealed partial class ShotgunReview : Node {
                 (6, () => target = Still(new Vector2(-3, 0))), (6.9f, Shoot),
                 (7.9f, () => target = Still(new Vector2(0, -3))), (8.8f, Shoot),
             },
-            // A worker and another player 3 m off each take a shot, beside two workers' bodies a close shot left
-            // earlier: one with an arm off and one with a hole in the head.
+            // A worker and another player 3 m off each take a shot, beside two workers' bodies a close shot left earlier: one with an arm off and one with a hole in the head.
             "people" => new (float, Action)[] {
                 (0, () => {
                     World.S.Workers.Add(new Worker { Id = World.S.NextId++, Name = "Review worker", Pos = World.Player + new Vector2(3, 0) });
@@ -97,8 +93,7 @@ public sealed partial class ShotgunReview : Node {
                 (.8f, () => keys.Hold(0, 1)), (2, () => keys.Hold()), (2.2f, Shoot), (2.9f, Shoot),
                 (5.2f, () => keys.Hold(1, 0, true)), (6.2f, () => keys.Hold()),
             },
-            // Seen from the eyes, with the game's own aim: down at the ground two steps ahead, level at a wolf 6 m
-            // off, then up over the trees, and a shot each way.
+            // Seen from the eyes, with the game's own aim: down at the ground two steps ahead, level at a wolf 6 m off, then up over the trees, and a shot each way.
             "look" => new (float, Action)[] {
                 (0, () => { Still(new Vector2(6, 0)); View.ReviewAim = null; }),
                 (.5f, () => tilting = -.5f), (1.7f, () => tilting = 0), (2, Shoot),

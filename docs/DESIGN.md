@@ -1258,17 +1258,19 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   `Shotguns.MostPitch`, as far as first person looks up and down.
 - **Shot.** `Shotguns.Shoot` takes the gun's key, the way and the tilt from the command (`Verb.Shoot`), turns a shell
   into a casing, waits `Shotguns.ShotSeconds` before the next and throws `Shotguns.Pellets` pellets (`Shotguns.Fire`).
-  Each flies straight from the muzzles within `Shotguns.SpreadDegrees` of the aim to either side and up and down,
+  Each flies straight from the height of the muzzles over the middle of the shooter, within
+  `Shotguns.SpreadDegrees` of the aim to either side and up and down,
   each the sum of two even rolls, so most fly near the middle, no further than the edge of sight
   (`GameData.SightRadius`).
   It stops in the first cover it does not clear (`Shotguns.Cover`): a grown tree's trunk
-  (`TreePlanting.TrunkRadius`), a rock, a deposit or a building of `Shotguns.CoverKinds` by its footprint and its
-  height (`Shotguns.Height`), the mountains, an outcrop, or underground the passage's wall (`CaveMap.Spot`); or in
+  (`TreePlanting.TrunkRadius`), a rock, a deposit or a building of `Shotguns.CoverKinds` on the shooter's own level
+  by its footprint and its height (`Shotguns.Height`), the mountains, an outcrop, or underground the passage's wall
+  (`CaveMap.Spot`); or in
   the ground or the water where it comes down (`PelletEnd.Ground`).
   A shooter standing inside a trunk shoots out of it.
   Nearer than that it stops in the first body it passes through (`Shotguns.Nearest`, `Shotguns.Meets`): a wolf's line
   of round sections, a worker or another player on the shooter's level, or underground the den's wolf once it stands,
-  each as high as it stands.
+  each as high as it stands for a swing (`Swings.TopOf`).
   Every body takes its pellets' damage (`Shotguns.PelletDamage` each) as one blow through `World.Strike`,
   `World.HurtByPlayer`, `World.HurtWorker` or `CaveDens.Shot`.
 - **Wounds.** A kill from within `Shotguns.CloseRange` rolls a `Wound`: a limb, or `Shotguns.HolesInTen` times in ten

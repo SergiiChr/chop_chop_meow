@@ -397,7 +397,7 @@ public sealed class PlayerControl {
         if (cabinApproach.Active || interactionApproach.Active || followingTunnelFace) {
             // An automatic approach stops in reach instead of coasting past its working distance.
             momentum = default; step = direction;
-        } else if (world.WolfNearby(world.Player) || ArmedWith != null) {
+        } else if (world.WolfNearby(world.Player) || ArmedWith != null && !world.Me.Sprinting) {
             // Aiming at the pointer, the player steps any way at once, as they do with wolves on them.
             momentum = new Momentum { Heading = wanted, Pace = 1 }; step = wanted;
         } else step = momentum.Step(wanted, dt);

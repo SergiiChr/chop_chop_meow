@@ -4,15 +4,13 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>
-/// The feet of someone who faces one way and steps another, as a player aiming a shotgun does: each boot stays on the
-/// ground where it landed while the body passes over it, then swings to where the body is going.
+/// The feet of someone who faces one way and steps another, as a player aiming a shotgun does: each boot stays on the ground where it landed while the body passes over it, then swings to where the body is going.
 /// Standing, a boot left behind by a turn or a stop steps back under the hips.
 /// </summary>
 internal sealed class AimGait {
     /// <summary>
     /// Seconds two steps take on the move, quicker and shorter than a jog's, and the share of them a boot is down.
-    /// A boot lands <see cref="LandsAhead"/> of what the hips cover while it is down ahead of them, and leaves the
-    /// ground the rest of that behind them.
+    /// A boot lands <see cref="LandsAhead"/> of what the hips cover while it is down ahead of them, and leaves the ground the rest of that behind them.
     /// </summary>
     private const float Cycle = .46f, Down = .26f, LandsAhead = .34f;
     /// <summary>Metres a boot lifts in a step on the move and in a step taken standing, and seconds a standing step takes.</summary>
@@ -58,8 +56,7 @@ internal sealed class AimGait {
     private const float Airborne = .04f;
 
     /// <summary>
-    /// Takes the boots over where a rig has them now, each given as its place on the ground and its height over it,
-    /// so the first step starts from the pose just shown: a boot in the air carries on down from there.
+    /// Takes the boots over where a rig has them now, each given as its place on the ground and its height over it, so the first step starts from the pose just shown: a boot in the air carries on down from there.
     /// </summary>
     public void Start(Vector2 position, Vector3 leftBoot, Vector3 rightBoot) {
         left = Taken(leftBoot); right = Taken(rightBoot);

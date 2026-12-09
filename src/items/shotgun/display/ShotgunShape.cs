@@ -5,8 +5,7 @@ using static ChopChopMeow.ModelKit;
 namespace ChopChopMeow;
 
 /// <summary>
-/// A makeshift break-action shotgun: two steel pipes lashed side by side over a wooden fore-end with nettle rope,
-/// hinged to a steel block on a hand-cut stock whose wrist is bound with the same rope.
+/// A makeshift break-action shotgun: two steel pipes lashed side by side over a wooden fore-end with nettle rope, hinged to a steel block on a hand-cut stock whose wrist is bound with the same rope.
 /// It is gripped at the origin by the right fist, its barrels toward +Z and its top toward +Y.
 /// The same model shows in the hands, on a pile and in its icon.
 /// </summary>
@@ -40,16 +39,16 @@ internal sealed class ShotgunShape {
     // The head of whatever sits in each barrel, seen in the opened breech: left, then right.
     private readonly MeshInstance3D[] heads = new MeshInstance3D[Shotguns.Barrels], primers = new MeshInstance3D[Shotguns.Barrels];
     private readonly bool detailed;
+    private (int Shells, int Spent) loaded = (-1, -1);
     private float open;
 
     /// <summary>
-    /// Builds the shotgun. One that is not <paramref name="detailed"/> is for a heap seen from afar: each lashing is
-    /// a single band, and it has no bores, hammer pads or knots, and nothing in its barrels.
+    /// Builds the shotgun.
+    /// One that is not <paramref name="detailed"/> is for a heap seen from afar: each lashing is a single band, and it has no bores, hammer pads or knots, and nothing in its barrels.
     /// </summary>
     public ShotgunShape(bool detailed = true) {
         this.detailed = detailed;
-        // The steel block the barrels hinge on, as wide as both pipes where they shut against it and narrower at the
-        // wrist, with two hammer spurs, the trigger and its guard.
+        // The steel block the barrels hinge on, as wide as both pipes where they shut against it and narrower at the wrist, with two hammer spurs, the trigger and its guard.
         Box(Root, new Vector3(.086f, .074f, .05f), new Vector3(0, .032f, .085f), Block);
         Box(Root, new Vector3(.062f, .068f, .07f), new Vector3(0, .029f, .03f), Block);
         Box(Root, new Vector3(.034f, .014f, .08f), new Vector3(0, .062f, -.012f), Block, new Vector3(14, 0, 0));
@@ -89,8 +88,7 @@ internal sealed class ShotgunShape {
     }
 
     /// <summary>
-    /// Three turns of rope round the barrels at a spot along them, an oval so wide and so high to either side of its
-    /// middle, with the knot on top.
+    /// Three turns of rope round the barrels at a spot along them, an oval so wide and so high to either side of its middle, with the knot on top.
     /// </summary>
     private void Lash(float along, float middle, float halfWidth, float halfHeight) {
         if (!detailed) {
@@ -115,7 +113,8 @@ internal sealed class ShotgunShape {
 
     /// <summary>Shows what sits in the barrels: live shells have a bright primer, spent casings a struck one, and an empty barrel shows its bore.</summary>
     public void Load(int shells, int spent) {
-        if (!detailed) return;
+        if (!detailed || (shells, spent) == loaded) return;
+        loaded = (shells, spent);
         for (int i = 0; i < Shotguns.Barrels; i++) {
             // Casings sit in the barrels fired first: the right one, then the left.
             bool live = i < shells, fired = !live && Shotguns.Barrels - 1 - i < spent;
@@ -136,8 +135,7 @@ internal sealed class ShotgunShape {
     public Vector3 BreechWay => Barrels.Transform.Basis * Vector3.Forward;
 
     /// <summary>
-    /// The shotgun as a tool swung butt first: gripped at the origin with its butt down along -Y, as the hand tools
-    /// have their heads, and its top toward the target.
+    /// The shotgun as a tool swung butt first: gripped at the origin with its butt down along -Y, as the hand tools have their heads, and its top toward the target.
     /// </summary>
     public static Node3D AsTool() {
         var tool = new Node3D();
@@ -152,8 +150,7 @@ internal sealed class ShotgunShape {
     public static readonly float ForeGripAsTool = (ToTool * ShutForeGrip).Y;
 
     /// <summary>
-    /// One shell or casing standing on the origin: a steel tube with a rim, and for a shell a wax-red crimped top and
-    /// a brass primer in its foot.
+    /// One shell or casing standing on the origin: a steel tube with a rim, and for a shell a wax-red crimped top and a brass primer in its foot.
     /// </summary>
     public static Node3D Shell(bool live) {
         var shell = new Node3D();
