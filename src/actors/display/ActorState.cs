@@ -58,6 +58,16 @@ public sealed class ActorState {
     /// <summary>How the halt being played began, and how far the actor has come since its braking boot came down.</summary>
     private ActorAnimation.HaltStep halt;
     private float haltTravel;
+    /// <summary>
+    /// A swing made on the move leaves the legs going the way the body travels and turns the trunk to its aim over them:
+    /// how far the trunk is turned from the legs, in degrees, whether the legs go backwards, with the aim behind, and how
+    /// far into a jog's cycle they are, which follows the ground covered so no boot slides.
+    /// </summary>
+    private float trunkTurn, stride;
+    private bool backsAway, strides;
+    // How fast the legs turn to the way travelled and the trunk to the aim, as shares of the way a second, and how far
+    // behind the travel the aim lies, as a cosine, before the legs go backwards and before they go forwards again.
+    private const float LegsTurnRate = 26, TrunkTurnRate = 25, BacksBeyond = -.2f, FrontWithin = .2f;
     /// <summary>The way the body last turned to, in radians, and where that left it facing after the last frame.</summary>
     private float heading, settled;
     private float pace;
@@ -80,15 +90,31 @@ public sealed class ActorState {
         var toward = moving && !backing ? position - Position : facingTarget - position;
         float yaw = toward.LengthSquared() < 0.0001f ? heading : ActorAnimation.Yaw(toward, Yaw);
         // A jump such as a respawn is no speed to lean into.
+        float turned = 0;
+        strides = false;
         if (swingAim is Vector2 aimDirection) {
-            Yaw = ActorAnimation.Yaw(aimDirection, Yaw);
+            float aimYaw = ActorAnimation.Yaw(aimDirection, Yaw);
+            if (moving && !backing && !Swings.Roots(action)) {
+                // The legs keep going the way the body travels, backwards when the aim is behind, and the trunk turns to the aim.
+                var way = (position - Position).Normalized();
+                backsAway = way.Dot(aimDirection.Normalized()) < (backsAway ? FrontWithin : BacksBeyond);
+                float legs = ActorAnimation.Yaw(backsAway ? -way : way, Yaw);
+                Yaw += Mathf.AngleDifference(Yaw, legs) * (1 - MathF.Exp(-dt * LegsTurnRate));
+                stride = Mathf.PosMod(stride + ActorAnimation.Advance(ActorAction.Jog, 0, moved * ActorAnimation.Forward(Yaw).Dot(way)), ActorAnimation.Duration(ActorAction.Jog));
+                turned = Mathf.RadToDeg(Mathf.AngleDifference(Yaw, aimYaw));
+                strides = true;
+            } else {
+                Yaw = aimYaw; backsAway = false;
+            }
             Turning.Hold(Yaw);
             heading = Yaw;
         } else {
+            backsAway = false;
             heading = yaw;
             Turning.Step(ref Yaw, yaw, dt > 0 ? Math.Min(moved / dt, 8) : 0, dt, action == ActorAction.Run);
         }
         settled = Yaw;
+        trunkTurn = Mathf.Lerp(trunkTurn, turned, 1 - MathF.Exp(-dt * TrunkTurnRate));
         // The trunk tips by about half the angle the change of pace makes with gravity, as far as a runner's does.
         float paceNow = dt > 0 ? Math.Min(moved / dt, 8) : pace, surge = dt > 0 ? (paceNow - pace) / dt : 0;
         pace = paceNow;
@@ -102,6 +128,10 @@ public sealed class ActorState {
         if (Action == ActorAction.Halt && action == ActorAction.Idle && Time < ActorAnimation.HaltSeconds) action = ActorAction.Halt;
         if (Action != action || restartSwing) {
             restartSwing = false;
+            // A swing begun on the move takes up the stride where the gait had it, and the gait after it where the swing left it.
+            bool wasGait = Action is ActorAction.Walk or ActorAction.Jog or ActorAction.Run, gait = action is ActorAction.Walk or ActorAction.Jog or ActorAction.Run;
+            if (wasGait && ActorAnimation.SwingsOnTheMove(action)) stride = ActorAnimation.Phase(Action, Time) * ActorAnimation.Duration(ActorAction.Jog);
+            float? carried = gait && strides && ActorAnimation.SwingsOnTheMove(Action) ? ActorAnimation.Phase(ActorAction.Jog, stride) * ActorAnimation.Duration(action) : null;
             if (action == ActorAction.Halt) {
                 // The boot further forward in the run brakes, as far ahead as the body still has to go.
                 var leaving = ActorAnimation.PoseAt(Action, Time, Moving, aim, eatingWeight);
@@ -115,7 +145,7 @@ public sealed class ActorState {
             fromEatingWeight = eatingWeight; eatingWeight = wantsEating;
             (aim, fromAim) = (fromAim, aim);
             aim.Mark = fromAim.Mark;
-            Action = action; Time = playedTime ?? 0; PreviousTime = -1;
+            Action = action; Time = playedTime ?? carried ?? 0; PreviousTime = -1;
         } else {
             PreviousTime = Time;
             if (action == ActorAction.Halt) haltTravel += moved;
@@ -138,10 +168,18 @@ public sealed class ActorState {
     /// <summary>Eases <see cref="Wading"/> toward the water at the actor's feet, <paramref name="share"/> of the way to knee-deep.</summary>
     public void Wade(float share, float dt) => Wading = Mathf.MoveToward(Wading, share, dt * 2.5f);
 
-    public Pose Pose => ActorAnimation.Waded(Action == ActorAction.Halt ? AtWork(ActorAnimation.Halting(Time, haltTravel, halt))
+    public Pose Pose => ActorAnimation.Waded(Turned(Posed), Action, Wading);
+
+    /// <summary>The pose with the trunk turned over the legs to a swing's aim, on the legs' own stride when the swing is made on the move.</summary>
+    private Pose Turned(Pose pose) {
+        if (strides) pose = ActorAnimation.Striding(Action, pose, stride);
+        return MathF.Abs(trunkTurn) < .01f ? pose : pose with { Twist = pose.Twist + trunkTurn };
+    }
+
+    private Pose Posed => Action == ActorAction.Halt ? AtWork(ActorAnimation.Halting(Time, haltTravel, halt))
         : fromWorkPose is Pose from && Blend < 1
         ? Pose.Lerp(from, ActorAnimation.PoseAt(Action, Time, Moving, aim, eatingWeight), Mathf.SmoothStep(0, 1, Blend))
-        : ActorAnimation.Blended(From, FromTime, FromMoving, Action, Time, Moving, Blend, aim, fromAim, eatingWeight, fromEatingWeight), Action, Wading);
+        : ActorAnimation.Blended(From, FromTime, FromMoving, Action, Time, Moving, Blend, aim, fromAim, eatingWeight, fromEatingWeight);
 
     /// <summary>Blends a pose fitted to the scene and remembers how the actor stood when leaving it.</summary>
     internal Pose AtWork(Pose target) {

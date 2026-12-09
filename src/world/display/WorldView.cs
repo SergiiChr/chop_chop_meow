@@ -2501,6 +2501,12 @@ public partial class WorldView : Node3D {
     /// <summary>The walkable height under a wolf's paw, made once and shared by every wolf's model.</summary>
     private Func<Vector2, float>? walkingGround;
 
+    /// <summary>
+    /// Where a wolf is drawn on the ground, which can be away from its place in the world while it turns round where it
+    /// stands or hops back from a blow; null before it is drawn.
+    /// </summary>
+    internal Vector2? DrawnAt(Wolf wolf) => wolves.TryGetValue(wolf, out var model) ? new Vector2(model.Root.Position.X, model.Root.Position.Z) : null;
+
     private void SyncWolves(float dt) {
         feeding.Remember(World.Wolves);
         foreach (var wolf in World.Wolves) {

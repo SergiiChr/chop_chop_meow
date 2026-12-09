@@ -226,7 +226,7 @@ public partial class WorldView {
         ("player shovel", ActorSkin.Player, ActorAction.Dig), ("worker shovel", ActorSkin.Worker, ActorAction.Dig),
         ("player jog turns", ActorSkin.Player, ActorAction.Jog), ("player run turns", ActorSkin.Player, ActorAction.Run),
         ("player cabin", ActorSkin.Player, ActorAction.Walk), ("player jog back", ActorSkin.Player, ActorAction.Jog), ("player run back", ActorSkin.Player, ActorAction.Run),
-        ("player run side", ActorSkin.Player, ActorAction.Run), ("player run stop", ActorSkin.Player, ActorAction.Run), ("player jog stop", ActorSkin.Player, ActorAction.Jog),
+        ("player run side", ActorSkin.Player, ActorAction.Run), ("player run stop", ActorSkin.Player, ActorAction.Run), ("player jog stop", ActorSkin.Player, ActorAction.Jog), ("player torch move", ActorSkin.Player, ActorAction.TorchSwing),
         ("player barrel", ActorSkin.Player, ActorAction.Walk), ("worker barrel", ActorSkin.Worker, ActorAction.Carry),
     };
     /// <summary>Seconds each key is held in a back clip, which presses D and A in turn.</summary>
@@ -346,6 +346,17 @@ public partial class WorldView {
             var shown = ActorAnimation.InStep(step == Vector2.Zero ? ActorAction.Idle : action, reviewMomentum.Phase, action == ActorAction.Run);
             reviewActor.Update(reviewActor.Position + step, shown, reviewActor.Position + reviewMomentum.Heading, dt);
             Pose(reviewRigs[0], reviewActor, null);
+            return;
+        }
+        if (clip == "player torch move") {
+            // Jogging along the track, the player swings a torch every beat: ahead, to one side, behind and to the other.
+            var way = new Vector2(ScreenRight.X, ScreenRight.Z);
+            int beat = (int)(Elapsed / ReviewBackSeconds);
+            bool swinging = Elapsed - beat * ReviewBackSeconds < ActorAnimation.Duration(action);
+            var at = reviewActor.Position + way * ReviewSpeed(ActorAction.Jog) * dt;
+            reviewActor.Update(at, swinging ? action : ActorAction.Jog, at + way, dt, swingAim: swinging ? way.Rotated(beat % 4 * MathF.PI / 2) : null);
+            Pose(reviewRigs[0], reviewActor, null, torch: true);
+            reviewRigs[0].Flame.Visible = true;
             return;
         }
         if (ReviewClips[ReviewClip].Name.EndsWith(" turns")) {

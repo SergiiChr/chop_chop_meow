@@ -649,14 +649,19 @@ public static class ActorAnimation {
     public static Pose PoseAt(ActorAction action, float elapsed, bool moving, BlowAim? aim = null, float eating = 1) {
         if (moving && SwingsOnTheMove(action)) {
             // The swing keeps its own clock, which keeps the jog's pace at the player's speed.
-            var legs = PoseAt(ActorAction.Jog, elapsed, true);
-            var upper = Posed(action, elapsed, false, null, eating).WithLegs(legs.Leg(true), legs.Leg(false));
-            // The new weapon paths are anchored to the same grip height even while the legs jog.
-            return WeaponSwing.Of(action) != null ? upper with { SplayL = legs.SplayL, SplayR = legs.SplayR }
-                : upper with { Sway = legs.Sway, Hips = legs.Hips, SplayL = legs.SplayL, SplayR = legs.SplayR };
+            return Striding(action, Posed(action, elapsed, false, null, eating), elapsed);
         }
         var pose = Posed(action, elapsed, moving, aim, eating);
         return FeetOf(action) is Footing feet ? OnFeet(pose, feet) : pose;
+    }
+
+    /// <summary>A swing's pose on the legs of a jog <paramref name="stride"/> seconds into its cycle.</summary>
+    public static Pose Striding(ActorAction action, Pose swing, float stride) {
+        var legs = PoseAt(ActorAction.Jog, stride, true);
+        var upper = swing.WithLegs(legs.Leg(true), legs.Leg(false));
+        // The new weapon paths are anchored to the same grip height even while the legs jog.
+        return WeaponSwing.Of(action) != null ? upper with { SplayL = legs.SplayL, SplayR = legs.SplayR }
+            : upper with { Sway = legs.Sway, Hips = legs.Hips, SplayL = legs.SplayL, SplayR = legs.SplayR };
     }
 
     /// <summary>An action's pose before its boots are stood on the ground; an action with a <see cref="Footing"/> gives only its hip height for the legs.</summary>

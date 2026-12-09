@@ -29,6 +29,7 @@ public static class AnimationChecks {
         Test(CheckEveryMomentOfAStrideHasAPose);
         Test(CheckDiggingKeepsBothFeetWhereTheyStand);
         Test(CheckAHaltingRunnersBootsStayWhereTheyLand);
+        Test(CheckATorchSwungOnTheMoveLeavesTheLegsGoingTheWayTravelled);
         Test(CheckAHandReachesItsPointWithTheElbowTheWayAsked);
         Test(CheckABlowLandsItsToolOnItsMarkSmoothlyWithinReach);
         Test(CheckAHandReachesItsPointOnTheSlimBuild);
@@ -49,6 +50,46 @@ public static class AnimationChecks {
             time += 1 / 60f;
             foreach (var action in actions) ActorAnimation.PoseAt(action, time, false, aim);
         });
+    }
+
+    /// <summary>
+    /// A torch swung while jogging turns the trunk to its aim and leaves the legs going the way the body travels,
+    /// backwards when the aim is behind, so the boots on the ground stay where they are whichever way it is swung.
+    /// </summary>
+    private static void CheckATorchSwungOnTheMoveLeavesTheLegsGoingTheWayTravelled() {
+        const float dt = 1 / 60f, speed = 4.2f;
+        var way = Vector2.Right;
+        foreach (var (degrees, name, backs) in new[] { (0f, "ahead", false), (90f, "to the side", false), (-90f, "to the other side", false), (180f, "behind", true), (140f, "behind and to the side", true) }) {
+            var actor = new ActorState();
+            var aim = way.Rotated(Mathf.DegToRad(degrees));
+            float slide = 0;
+            var planted = new float?[4];
+            for (int frame = 0; frame < 96; frame++) {
+                bool swinging = frame >= 60;
+                actor.Update(actor.Position + way * (speed * dt), swinging ? ActorAction.TorchSwing : ActorAction.Jog, actor.Position + way, dt, swingAim: swinging ? aim : null);
+                var pose = actor.Pose;
+                // The legs take a moment to turn round when the aim is behind.
+                if (frame < 60 + (backs ? 12 : 0)) continue;
+                float along = ActorAnimation.Forward(actor.Yaw).Dot(way);
+                Require(backs ? along < -.97f : along > .97f,
+                    $"the legs of a torch swung {name} on the move should go {(backs ? "backwards" : "forwards")} along the way travelled, frame {frame}: {along:0.00}");
+                if (frame >= 72) {
+                    var trunk = ActorAnimation.Forward(actor.Yaw).Rotated(-Mathf.DegToRad(pose.Twist - ActorAnimation.PoseAt(ActorAction.TorchSwing, actor.Time, false).Twist));
+                    Require(trunk.Dot(aim) > .97f, $"the trunk of a torch swung {name} on the move should be turned to its aim, frame {frame}: {trunk.Dot(aim):0.00}");
+                }
+                for (int side = 0; side < 2; side++) {
+                    var (toe, heel) = side == 0 ? ActorAnimation.SoleOf(pose.SwingL, pose.KneeL, pose.FootL) : ActorAnimation.SoleOf(pose.SwingR, pose.KneeR, pose.FootR);
+                    for (int end = 0; end < 2; end++) {
+                        var point = end == 0 ? toe : heel;
+                        if (pose.HipHeight - point.Y > .002f) { planted[side * 2 + end] = null; continue; }
+                        float at = actor.Position.Dot(way) + point.X * along;
+                        planted[side * 2 + end] ??= at;
+                        slide = Math.Max(slide, Math.Abs(at - planted[side * 2 + end]!.Value));
+                    }
+                }
+            }
+            Require(slide < .02f, $"a boot on the ground should stay where it is under a torch swung {name} on the move, not slide {slide:0.000} m");
+        }
     }
 
     /// <summary>

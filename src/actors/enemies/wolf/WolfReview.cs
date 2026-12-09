@@ -127,8 +127,11 @@ public sealed partial class WolfReview : Node {
         Hunters(new(-5.8f, 1), new(-2.7f, -5.6f), new(5.7f, -2), new(2.6f, 5.7f), new(-4, 15));
     }
 
-    /// <summary>Stands the player at a spot with a lit torch in hand.</summary>
-    private void Torch(Vector2 at) { World.Player = at; World.S.Backpack.Add("torch", 1); World.UseTorch(Vector2.Zero); World.Tick(World.KindleSeconds); }
+    /// <summary>Stands the player at a spot with a lit torch in hand, selected on the hotbar so whoever holds the keys can swing it.</summary>
+    private void Torch(Vector2 at) {
+        World.Player = at; World.S.Backpack.Add("torch", 1); World.SetHotbar(8, "torch");
+        World.UseTorch(Vector2.Zero); World.Tick(World.KindleSeconds);
+    }
 
     /// <summary>Sends the player walking at the first wolf until they are a distance from it.</summary>
     private void WalkAt(float until) { if (World.S.Wolves.Count > 0) { walkAt = World.S.Wolves[0]; walkUntil = until; } }
@@ -236,14 +239,14 @@ public sealed partial class WolfReview : Node {
 
     /// <summary>
     /// Writes a line for this frame of <c>circle</c> to the file <c>--wolf-track</c> names: where the player and the wolf
-    /// are and face, the keys held, the mouse buttons and Space pressed since the frame before, the pointer, the swing in hand and how near its tool is to the wolf.
+    /// are and face and where the wolf is drawn, the keys held, the mouse buttons and Space pressed since the frame before, the pointer, the swing in hand and how near its tool is to the wolf.
     /// Angles are in degrees on the ground, east at 0 and south at 90.
     /// </summary>
     private void Track() {
         if (Launch.Value("--wolf-track") is not string file || World.S.Wolves.Count == 0) return;
         if (track == null) {
             track = new System.IO.StreamWriter(file) { AutoFlush = true };
-            track.WriteLine("seconds,frame,player_x,player_y,facing,step,keys,pressed,pointer_x,pointer_y,pointer_on_wolf,swing,swing_seconds,aim,tool_gap,wolf_x,wolf_y,wolf_heading,wolf_stagger,hit");
+            track.WriteLine("seconds,frame,player_x,player_y,facing,step,keys,pressed,pointer_x,pointer_y,pointer_on_wolf,swing,swing_seconds,aim,tool_gap,wolf_x,wolf_y,wolf_heading,wolf_stagger,hit,wolf_drawn_x,wolf_drawn_y");
         }
         var wolf = World.S.Wolves[0];
         string keys = string.Concat(new[] { Key.W, Key.A, Key.S, Key.D }.Where(Input.IsPhysicalKeyPressed).Select(key => key.ToString()))
@@ -253,6 +256,7 @@ public sealed partial class WolfReview : Node {
         var screen = GetViewport().GetMousePosition();
         var pointer = View.ToWorld(screen);
         float facing = Mathf.RadToDeg(ActorAnimation.Forward(View.PlayerRig.Root.Rotation.Y).Angle());
+        var drawn = View.DrawnAt(wolf) ?? wolf.Pos;
         string swing = ",,,";
         if (World.Me.Swing is Swing now) {
             // Since the frame before, or over this swing's first moment.
@@ -260,7 +264,7 @@ public sealed partial class WolfReview : Node {
             float? gap = ToolGap(now, wolf, from);
             swing = FormattableString.Invariant($"{now.Action},{now.Elapsed:0.000},{Mathf.RadToDeg(now.Aim.Angle()):0.0},{gap:0.000}");
         }
-        track.WriteLine(FormattableString.Invariant($"{time:0.000},{Engine.GetProcessFrames()},{World.Player.X:0.000},{World.Player.Y:0.000},{facing:0.0},{World.Me.Step},{keys},{pressed},{pointer.X:0.00},{pointer.Y:0.00},{(View.PickWolf(screen) != null ? 1 : 0)},{swing},{wolf.Pos.X:0.000},{wolf.Pos.Y:0.000},{Mathf.RadToDeg(wolf.Heading):0.0},{wolf.Stagger:0.00},{(trackedHit ? 1 : 0)}"));
+        track.WriteLine(FormattableString.Invariant($"{time:0.000},{Engine.GetProcessFrames()},{World.Player.X:0.000},{World.Player.Y:0.000},{facing:0.0},{World.Me.Step},{keys},{pressed},{pointer.X:0.00},{pointer.Y:0.00},{(View.PickWolf(screen) != null ? 1 : 0)},{swing},{wolf.Pos.X:0.000},{wolf.Pos.Y:0.000},{Mathf.RadToDeg(wolf.Heading):0.0},{wolf.Stagger:0.00},{(trackedHit ? 1 : 0)},{drawn.X:0.000},{drawn.Y:0.000}"));
         trackedHit = false;
     }
 
