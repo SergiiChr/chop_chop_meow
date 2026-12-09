@@ -13,6 +13,7 @@ public partial class Game {
         await TestClean(CheckARightClickShootsWhereThePointerIsAndThePlayerFacesIt);
         await TestClean(CheckTheBarrelsPointAtTheGroundUnderTheDotAndTheShotEndsThere);
         await TestClean(CheckALitTorchLeavesTheShotgunInTheRightHand);
+        await TestClean(CheckInFirstPersonTheBarrelsFollowTheLookDownAndUp);
         await TestClean(CheckRReloadsTheShotgunAndItsCasingsArePickedUpWithAnotherSlot);
         await TestClean(CheckSpaceHitsWithTheShotgunsButt);
         await TestClean(CheckASprintLowersTheShotgun);
@@ -95,6 +96,28 @@ public partial class Game {
             await Until(() => !Hosted.Wolves.Contains(wolf), "the one-handed shot killing the wolf under the pointer", 4);
         } finally {
             TakeTorchAway(Hosted);
+            await PutShotgunAway(armed, home);
+        }
+    }
+
+    /// <summary>
+    /// In first person the barrels follow the look: down onto the ground the middle of the view is on, and up along
+    /// the look once it is over the horizon.
+    /// </summary>
+    private async Task CheckInFirstPersonTheBarrelsFollowTheLookDownAndUp() {
+        var home = Hosted.Player;
+        var armed = await SelectShotgun();
+        await ToggleFirstPersonPreviewInPauseMenu();
+        try {
+            var camera = GetViewport().GetCamera3D();
+            await LookBy(new Vector2(0, 160));
+            await Until(() => view.PlayerAnimation == ActorAction.Aim && BarrelsMiss(GroundInView(camera)) < .3f, "the barrels on the ground in the middle of the view", 4);
+            Require(view.ShotgunBarrels(world.Me.Id) is var (_, down) && down.Y < -.3f, "looking down at the ground should tilt the barrels well down");
+            await LookBy(new Vector2(0, -400));
+            await Until(() => view.ShotgunBarrels(world.Me.Id) is var (_, up) && up.Y > .2f && up.Dot(-camera.GlobalBasis.Z) > .97f, "the barrels raised along a look over the horizon", 4);
+        } finally {
+            await LookBy(new Vector2(0, 240));
+            await ToggleFirstPersonPreviewInPauseMenu();
             await PutShotgunAway(armed, home);
         }
     }

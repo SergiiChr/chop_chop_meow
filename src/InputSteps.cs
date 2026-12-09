@@ -83,6 +83,14 @@ public partial class Game {
         });
     }
 
+    /// <summary>Moves the mouse by so many pixels with its pointer held at the middle of the window, as mouse look does: right and down are positive.</summary>
+    private async Task LookBy(Vector2 pixels) {
+        var window = GetViewport().GetFinalTransform();
+        var center = window * GetViewport().GetVisibleRect().GetCenter();
+        Input.ParseInputEvent(new InputEventMouseMotion { Position = center, GlobalPosition = center, Relative = window.BasisXform(pixels) });
+        await Frames();
+    }
+
     /// <summary>Opens an option button with a click and picks an item with the arrow keys and Enter.</summary>
     private async Task Choose(OptionButton picker, int index) {
         await Click(picker);

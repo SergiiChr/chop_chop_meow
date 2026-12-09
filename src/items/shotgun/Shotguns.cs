@@ -23,6 +23,8 @@ public sealed class Shotguns(World world) {
     public const float SpreadDegrees = 2.2f;
     /// <summary>The steepest a shotgun points up or down, in radians: as far as a player looks in first person.</summary>
     public const float MostPitch = 1.45f;
+    /// <summary>The steepest one pellet flies: a spread further than the gun points.</summary>
+    public const float MostPelletPitch = MostPitch + SpreadDegrees * MathF.PI / 180;
     /// <summary>How high the middle of a standing wolf's body is: where a shot at a wolf is aimed.</summary>
     public const float WolfMiddle = .45f;
     /// <summary>How high a pellet still meets a wolf on its feet, one in the air in a leap, a person standing, and one a wolf has down.</summary>
@@ -99,7 +101,7 @@ public sealed class Shotguns(World world) {
     public static float ReloadSeconds(int shells) => OpenSeconds + shells * ShellSeconds + CloseSeconds;
 
     /// <summary>How high the acting player holds a shotgun's muzzles.</summary>
-    public float Muzzles => Floor(world.Player) + MuzzleHeight;
+    public float Muzzles => Ground(world.Player) + MuzzleHeight;
 
     /// <summary>
     /// The way on the ground and the tilt, in radians up, from the acting player's muzzles to a spot
@@ -111,7 +113,7 @@ public sealed class Shotguns(World world) {
     }
 
     /// <summary>The same for a spot at the middle of a wolf's body standing at <paramref name="at"/>.</summary>
-    public (Vector2 Way, float Pitch) AimAtBody(Vector2 at) => AimAt(at, Floor(at) + WolfMiddle);
+    public (Vector2 Way, float Pitch) AimAtBody(Vector2 at) => AimAt(at, Ground(at) + WolfMiddle);
 
     /// <summary>
     /// Fires the carried shotgun <paramref name="gun"/> along <paramref name="aim"/> on the ground, south when none is
@@ -119,6 +121,8 @@ public sealed class Shotguns(World world) {
     /// </summary>
     public void Shoot(Vector2 aim, float pitch, string gun) {
         var player = world.S.Actor;
+        // A guest's command is taken as it comes: an aim that is no number is no aim.
+        if (!aim.IsFinite()) aim = Vector2.Zero;
         if (!float.IsFinite(pitch)) pitch = 0;
         if (!Is(gun) || !Ready(player) || world.Busy() || world.Forwarded(Verb.Shoot, item: gun, at: aim, rotation: pitch)) return;
         if (player.ShotClock > 0 || Reloading(player) || player.Swing != null || Carried(gun) is not { } carried) return;
@@ -228,7 +232,7 @@ public sealed class Shotguns(World world) {
         for (int i = 0; i < Pellets; i++) {
             // The sum of two even rolls bunches the pellets round the aim.
             float off = spread * (float)(rolls.NextDouble() + rolls.NextDouble() - 1);
-            float tilt = Math.Clamp(pitch + spread * (float)(rolls.NextDouble() + rolls.NextDouble() - 1), -MostPitch - spread, MostPitch + spread);
+            float tilt = Math.Clamp(pitch + spread * (float)(rolls.NextDouble() + rolls.NextDouble() - 1), -MostPelletPitch, MostPelletPitch);
             var flight = new Flight(from, height, Vector2.FromAngle(facing + off), MathF.Tan(tilt));
             // A pellet flies as far as the shooter sees, measured along its own way.
             float reach = Cover(flight, world.Data.SightRadius * MathF.Cos(tilt), out var end);
@@ -304,7 +308,7 @@ public sealed class Shotguns(World world) {
         // something solid, such as a tree's trunk, shoots out of it.
         if (near < 0) { if (solid || to.LengthSquared() > radius * radius) return false; near = 0; }
         if (near >= met) return false;
-        float bottom = Floor(body), top = bottom + height, enters = flight.At(near), leaves = flight.At(far);
+        float bottom = Ground(body), top = bottom + height, enters = flight.At(near), leaves = flight.At(far);
         if (Math.Min(enters, leaves) > top || Math.Max(enters, leaves) < bottom) return false;
         // Through its side, or through its top or from under it part of the way across.
         if (enters > top) near = (top - flight.Height) / flight.Slope; else if (enters < bottom) near = (bottom - flight.Height) / flight.Slope;
@@ -313,8 +317,11 @@ public sealed class Shotguns(World world) {
         return true;
     }
 
+    /// <summary>The ground at a spot on the shooter's level, where whatever is there stands: under any water.</summary>
+    private float Ground(Vector2 at) => world.S.Actor.CaveFloor ?? world.WalkingHeight(at);
+
     /// <summary>The ground or the water's surface at a spot on the shooter's level: what a pellet coming down ends in.</summary>
-    private float Floor(Vector2 at) => world.S.Actor.CaveFloor ?? world.WalkingHeight(at) + world.WaterDepth(at);
+    private float Surface(Vector2 at) => world.S.Actor.CaveFloor ?? world.WalkingHeight(at) + world.WaterDepth(at);
 
     /// <summary>
     /// Metres over the ground a pellet flies before something stops it, up to <paramref name="range"/>, and what did:
@@ -336,7 +343,7 @@ public sealed class Shotguns(World world) {
             bool rock = below ? !ValleyCaves.Map.Spot(p, world.S.Actor.CaveFloor!.Value, out _)
                 : !BadlandsTerrain.Contains(p) && (Terrain.FromMountains(p) <= 0 || World.InOutcrop(p));
             if (rock) { end = PelletEnd.Cover; return at; }
-            float clear = flight.At(at) - Floor(p);
+            float clear = flight.At(at) - Surface(p);
             // It came down between the last spot and this one.
             if (clear <= 0) { end = PelletEnd.Ground; return Mathf.Lerp(before, at, over / (over - clear)); }
             (before, over) = (at, clear);

@@ -52,6 +52,13 @@ public partial class Game {
         return (to - way * to.Dot(way)).Length();
     }
 
+    /// <summary>The spot the middle of a first-person view is on, on ground level with the player's.</summary>
+    private Vector3 GroundInView(Camera3D camera) {
+        Vector3 from = camera.GlobalPosition, way = -camera.GlobalBasis.Z;
+        Require(way.Y < -.05f, "the view should look down at the ground for this step");
+        return from + way * ((world.WalkingHeight(world.Player) - from.Y) / way.Y);
+    }
+
     /// <summary>How nearly the player's figure faces a way on the ground: 1 for exactly.</summary>
     private float Facing(Vector2 way) {
         var forward = view.PlayerRig.Root.Basis.Z;

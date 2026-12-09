@@ -639,7 +639,7 @@ public partial class Net : Node {
             || pitches.Length != angles.Length || reaches.Length != angles.Length || ends.Length != angles.Length) return;
         var pellets = new Pellet[angles.Length];
         for (int i = 0; i < pellets.Length; i++) {
-            if (!float.IsFinite(angles[i]) || !float.IsFinite(pitches[i]) || Math.Abs(pitches[i]) > 1.55f || !float.IsFinite(reaches[i]) || reaches[i] < 0 || !Enum.IsDefined((PelletEnd)ends[i])) return;
+            if (!float.IsFinite(angles[i]) || !float.IsFinite(pitches[i]) || Math.Abs(pitches[i]) > Shotguns.MostPelletPitch + .001f || !float.IsFinite(reaches[i]) || reaches[i] < 0 || !Enum.IsDefined((PelletEnd)ends[i])) return;
             pellets[i] = new(angles[i], pitches[i], reaches[i], (PelletEnd)ends[i]);
         }
         ShotSeen?.Invoke(new Shot(shooter, from, height, aim, pitch, float.IsNaN(caveFloor) ? null : caveFloor, pellets));
