@@ -13,7 +13,7 @@ namespace ChopChopMeow;
 internal sealed class ShotgunShape {
     /// <summary>Where the barrels hinge on the block, and how far they drop open.</summary>
     public static readonly Vector3 Hinge = new(0, .002f, .13f);
-    public const float OpenDegrees = 40;
+    public const float OpenDegrees = 50;
     /// <summary>Where the left hand holds the fore-end and where the muzzles are, measured from the hinge along the closed barrels.</summary>
     private static readonly Vector3 ForeGripOnBarrels = new(0, .006f, .17f), MuzzleOnBarrels = new(0, BarrelLift, BarrelLength - BreechBehind);
     /// <summary>Where the butt's plate meets the shoulder and where the stock's comb passes the cheek.</summary>

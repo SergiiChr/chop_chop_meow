@@ -45,6 +45,13 @@ public partial class Game {
     /// <summary>The shells in the barrels of the shotgun, as the window's copy of the backpack has them.</summary>
     private int LoadedShells(ArmedWith armed) => Shotguns.Loaded(world.Backpack, armed.Gun);
 
+    /// <summary>How far the line of the player's drawn barrels passes from a spot in the world, in metres.</summary>
+    private float BarrelsMiss(Vector3 spot) {
+        if (view.ShotgunBarrels(world.Me.Id) is not var (muzzle, way)) return float.MaxValue;
+        var to = spot - muzzle;
+        return (to - way * to.Dot(way)).Length();
+    }
+
     /// <summary>How nearly the player's figure faces a way on the ground: 1 for exactly.</summary>
     private float Facing(Vector2 way) {
         var forward = view.PlayerRig.Root.Basis.Z;

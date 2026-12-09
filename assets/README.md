@@ -150,16 +150,18 @@ Models are assembled from code-built or baked Godot meshes.
   - Cans heap as six-packs and bars as six-packs stacked three across three; a compost pile is a mound of soil with leaves on it and scraps poking out, whatever it holds.
   - Cans in a heap are plainer than in their icons: no rim, rib, lid, bare tin or mark, which do not show at the game's distance.
   - A heap shows as many pieces as its triangles allow, so a full pile and a fully stocked packing station stay under their ceilings whatever the good.
-- `src/items/shotgun/display/ShotgunShape.cs` — the makeshift shotgun: two steel pipes clamped side by side over a
-  wooden fore-end, hinged to a steel block on a hand-cut stock bound with cord, with a brass bead at the muzzles.
+- `src/items/shotgun/display/ShotgunShape.cs` — the makeshift shotgun: two steel pipes lashed side by side over a
+  wooden fore-end with three turns of nettle rope in three places, hinged to a steel block on a hand-cut stock whose
+  wrist is bound with the same rope, with a brass bead at the muzzles.
   The barrels are a node of their own that drops open, and the heads of the shells or spent casings in them show in
-  the opened breech. The hands, a pile, the icon and the weapon station's cradle use the same model.
+  the opened breech. The hands and the icon use this model; a heap uses a lighter one, each lashing a single band
+  and no bores, hammer pads or knots (`detailed: false`).
   A shell is a steel tube with a brass foot and a wax-red crimp, and a casing the same tube open at the top; their
   icons show three, two standing and one lying (`ItemShape`).
-  `CasingsProp` lays up to six spent casings on the ground.
+  `CasingsProp` lays up to six spent casings on the ground, each new one flying there from the opened breech.
 - `src/buildings/stations/weapon_station/display/WeaponStationProp.cs` — the weapon station: the crafting bench's
   timber table with a steel plate on its top, a red cast shell press on a turning base with a long lever and a wooden
-  knob, a tray of shells, a tin of powder and a shotgun on two cradles. The press, its lever and its ram are nodes of
+  knob, a tray of shells and a tin of powder. The press, its lever and its ram are nodes of
   their own.
 - `src/actors/combat/display/WoundView.cs` — what a close shot leaves on a body: raw flesh where a limb came off, a
   wolf's leg as a tan and pale lump to lie apart, and patches of flesh for a hole through the chest or in the head.

@@ -18,8 +18,8 @@ Up to ten caught firebugs fit inside.
 
 A weapon station costs ten planks, two steel sheets and four steel parts.
 There, one steel pipe makes ten shotgun shell casings with a steel chisel in 10 base seconds, one casing, one black
-powder and one steel part make one shotgun shell in 2 seconds at the lever, and two steel pipes, two wood parts and
-two steel parts make a makeshift shotgun with a steel hammer in 10 base seconds.
+powder and one steel part make one shotgun shell in 2 seconds at the lever, and two steel pipes, two wood parts,
+two steel parts and one nettle rope make a makeshift shotgun with a steel hammer in 10 base seconds.
 None of them is traded. A spent casing picked up again is a casing for the next shell.
 
 Tunnel lining consumes 400 stone bricks, 100 sand and 300 liters of water.

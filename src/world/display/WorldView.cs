@@ -538,6 +538,8 @@ public partial class WorldView : Node3D {
     public ActorAction PlayerAnimation => player.Action;
     /// <summary>Whether a player's figure shows a shotgun in its hands.</summary>
     public bool ShotgunShown(int id) => shotguns.Muzzle(id) != null;
+    /// <summary>Where the muzzles of a player's shotgun are drawn and the way its barrels point, or null when it is not in their hands.</summary>
+    public (Vector3 Muzzle, Vector3 Way)? ShotgunBarrels(int id) => shotguns.Barrels(id);
     /// <summary>How many shots this window has drawn.</summary>
     public int ShotsShown { get; private set; }
     public float PlayerAnimationTime => player.Time;
@@ -1970,7 +1972,7 @@ public partial class WorldView : Node3D {
         }
         // A chip that appears in front of the player was knocked off the rock beside it, and flies from there.
         // Casings that appear in front of the player have just dropped out of a shotgun's opened barrels.
-        if (prop is CasingsProp dropped && appeared && BreechOver(t) is Vector3 breech) { dropped.From = breech - prop.Root.Position; dropped.Flight = 0; }
+        if (prop is CasingsProp dropped && appeared && BreechOver(t) is Vector3 breech) dropped.Eject(dropped.Count, breech);
         if (prop is LooseProp chip && appeared && ChippedFrom(t) is Thing rock) { chip.From = To3(rock.Pos) - prop.Root.Position + Vector3.Up * .7f; chip.Flight = 0; }
         // A page that appears in front of its player has just come off the tree beside it, and flutters down from its crown.
         if (prop is PageProp page && t.Kind == ThingKind.FallenPage && appeared) { page.Fall = 0; Sounds?.Play("paper_fall", t.Pos); }
@@ -2105,8 +2107,7 @@ public partial class WorldView : Node3D {
         }
     }
 
-    /// <summary>What a newly appeared loose piece came off, or null when no source is close enough.</summary>
-    /// <summary>The opened breech of the shotgun whose reload dropped these casings: that of the reloading player nearest them.</summary>
+    /// <summary>The opened breech of the shotgun whose reload threw these casings out: that of the reloading player nearest them.</summary>
     private Vector3? BreechOver(Thing casings) {
         Vector3? breech = null; float nearest = 4;
         foreach (var p in World.Players) {
@@ -2116,6 +2117,7 @@ public partial class WorldView : Node3D {
         return breech;
     }
 
+    /// <summary>What a newly appeared loose piece came off, or null when no source is close enough.</summary>
     private Thing? ChippedFrom(Thing chip) {
         Thing? rock = null; float nearest = (GatherRules.ChipReach + .5f) * (GatherRules.ChipReach + .5f);
         foreach (var t in World.Things) {
@@ -2188,7 +2190,13 @@ public partial class WorldView : Node3D {
                 PageShape.Fly(page, t.Id, dt);
                 break;
             case CasingsProp casings when casings.Count != t.Remaining:
+                // More casings on a heap have just been thrown out of a shotgun opened beside it.
+                int more = t.Remaining - casings.Count;
                 casings.Show(t.Remaining);
+                if (more > 0 && BreechOver(t) is Vector3 opened) casings.Eject(more, opened);
+                break;
+            case CasingsProp casings when casings.Flying:
+                casings.Fly(dt);
                 break;
             case LooseProp chip when chip.Flight < WorldModels.ChipFlight + WorldModels.ChipSettle:
                 // An arc under gravity from the rock, spinning steadily round its middle, then a short skid to a stop where it lies.

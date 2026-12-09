@@ -40,16 +40,21 @@ These came from the user; change them only after asking.
   `PlayerState.Stung`).
 - **Shotgun:** a weapon station (the player's name for it) makes 10 shotgun shell casings from 1 steel pipe with a
   steel chisel, 1 shotgun shell from 1 casing, 1 black powder and 1 steel part by a lever held down for about 2 seconds,
-  and a makeshift shotgun from 2 steel pipes, 2 wood parts and 2 steel parts with a steel hammer.
+  and a makeshift shotgun from 2 steel pipes, 2 wood parts, 2 steel parts and 1 nettle rope with a steel hammer.
   Selected, the shotgun turns the pointer into a red dot and the player faces it always, walking any way.
+  Every gun shoots where its aim dot is, and its barrel is drawn along that line, in the overhead view and in first
+  person.
   A right click always shoots, whatever is under the pointer; Space is a melee hit with the shotgun itself.
+  With a lit torch in the left hand the right holds and fires the gun alone, and the opened gun is clamped under the
+  torch arm to reload.
   Two shots, then a reload: by itself when empty, and with R. The player may walk while reloading; a sprint, a Space
   hit or another slot stops it. A sprint lowers the gun: no aiming and no shot.
   The spread is modest, about 1 m wide at the end of the screen, with no other loss over distance: one shot kills a
   wolf under 5 m and one or two at full distance.
-  Pellets fly to the edge of sight, stop at the first tree, boulder, building or cliff, and hurt workers and other
-  players as swings do.
-  Spent casings drop on the ground and can be picked up, with another slot selected.
+  Pellets fly no further than the edge of sight, stop at the first tree, boulder, building or cliff, and hurt workers
+  and other players as swings do.
+  The gun breaks open, its spent casings fly out onto the ground and can be picked up, with another slot selected, to
+  be made into shells again.
   Every kill from under 5 m takes a random limb off or, sometimes, leaves a gaping hole in the torso or the head, on
   people and wolves alike.
 - **Item text:** what the player says of an item shows on a line under its name in its tooltip and in its details on
@@ -290,10 +295,10 @@ UI and input:
 | `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs`, `src/explosives/model/BlastRock.cs` | Explosive charges: putting down, picking up, lighting the fuse with a torch or flint and steel, and what a blast kills, destroys and breaks |
 | `src/explosives/display/ChargeProp.cs`, `src/explosives/display/ChargeShape.cs`, `src/explosives/display/ChargePanel.cs`, `src/explosives/display/FuseGauge.cs` | A charge on the ground with the spark on its fuse, its panel and the burning fuse drawn in it |
 | `src/items/shotgun/Shotguns.cs`, `src/items/shotgun/model/Shot.cs` | Makeshift shotguns: the shells and spent casings in their barrels, a shot's pellets and what they hit, the reload and the casings it drops; and a shot as the windows are told of it |
-| `src/items/shotgun/display/ShotgunShape.cs`, `src/items/shotgun/display/CasingsProp.cs` | The shotgun with its hinged barrels, a shell and a casing, and the spent casings lying on the ground |
-| `src/items/shotgun/display/ShotgunView.cs`, `src/items/shotgun/display/AimGait.cs` | The shotgun in a player's hands, at the shoulder, lowered or opened to reload, the feet that step any way under the aim, and a shot's flash, smoke and pellet streaks |
+| `src/items/shotgun/display/ShotgunShape.cs`, `src/items/shotgun/display/CasingsProp.cs` | The shotgun with its hinged barrels and rope lashings, a shell and a casing, and the spent casings that fly out and lie on the ground |
+| `src/items/shotgun/display/ShotgunView.cs`, `src/items/shotgun/display/AimGait.cs` | The shotgun in a player's hands, at the shoulder and tilted onto the aimed spot, lowered or opened to reload, in one hand beside a torch, the feet that step any way under the aim, and a shot's flash, smoke and pellet streaks |
 | `src/items/shotgun/display/AimDot.cs` | The red dot the pointer becomes while a shotgun is held ready |
-| `src/items/shotgun/ShotgunReview.cs` | The `--shotgun-scene` scenes: aiming, stepping, shooting, reloading, the sprint, close kills, the butt and the press |
+| `src/items/shotgun/ShotgunReview.cs` | The `--shotgun-scene` scenes: aiming, stepping, shooting, reloading, the sprint, close kills, the butt, the torch hold, the first-person look and the press |
 | `src/buildings/stations/weapon_station/display/WeaponStationProp.cs` | The weapon station: its bench, the shell press that turns to its worker and its lever |
 | `src/actors/combat/model/Wound.cs`, `src/actors/combat/display/WoundView.cs` | What a close shot did to a body, and its drawing: the raw end, the limb lying apart and the holes |
 | `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, the stones that roll from broken rocks, and the torn body parts and blood |
@@ -1243,18 +1248,27 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
 `Shotguns.Name`).
 
 - **Ready.** A player holds the selected shotgun ready unless they sprint, are downed, asleep, in a doorway, a cabin
-  or a boat, or crawl (`Shotguns.Ready`, `Shotguns.Aims`). The window sends the way it points with each movement report
-  (`PlayerState.Aim`), keeps its own, and moves its player without `Momentum` (`PlayerControl.ArmedWith`).
-- **Shot.** `Shotguns.Shoot` takes the gun's key and the aim from the command (`Verb.Shoot`), turns a shell into a
-  casing, waits `Shotguns.ShotSeconds` before the next and throws `Shotguns.Pellets` pellets (`Shotguns.Fire`).
-  Each flies at an angle within `Shotguns.SpreadDegrees` of the aim, the sum of two even rolls, so most fly near the
-  middle, to the edge of sight (`GameData.SightRadius`).
-  It stops in the first cover (`Shotguns.Cover`): a grown tree's trunk (`TreePlanting.TrunkRadius`), a rock, a deposit,
-  a building of `Shotguns.CoverKinds` by its footprint, the mountains, an outcrop, Badlands ground that rises above
-  `Shotguns.MuzzleHeight`, or underground the passage's wall (`CaveMap.Spot`).
+  or a boat, or crawl (`Shotguns.Ready`, `Shotguns.Aims`). The window sends the way it points on the ground and how
+  steeply up with each movement report (`PlayerState.Aim`, `PlayerState.AimPitch`), keeps its own, and moves its
+  player without `Momentum` (`PlayerControl.ArmedWith`).
+- **Aim.** The window finds the spot under the dot (`WorldView.AimPoint`): in the nearest wolf, worker or other
+  player its line of sight passes through, else on the ground or water it meets, else, looking over the horizon in
+  first person, as far off as the player sees. `Shotguns.AimAt` turns that spot into the way and the tilt from the
+  muzzles, which are `Shotguns.MuzzleHeight` over the shooter's ground (`Shotguns.Muzzles`); the tilt stays within
+  `Shotguns.MostPitch`, as far as first person looks up and down.
+- **Shot.** `Shotguns.Shoot` takes the gun's key, the way and the tilt from the command (`Verb.Shoot`), turns a shell
+  into a casing, waits `Shotguns.ShotSeconds` before the next and throws `Shotguns.Pellets` pellets (`Shotguns.Fire`).
+  Each flies straight from the muzzles within `Shotguns.SpreadDegrees` of the aim to either side and up and down,
+  each the sum of two even rolls, so most fly near the middle, no further than the edge of sight
+  (`GameData.SightRadius`).
+  It stops in the first cover it does not clear (`Shotguns.Cover`): a grown tree's trunk
+  (`TreePlanting.TrunkRadius`), a rock, a deposit or a building of `Shotguns.CoverKinds` by its footprint and its
+  height (`Shotguns.Height`), the mountains, an outcrop, or underground the passage's wall (`CaveMap.Spot`); or in
+  the ground or the water where it comes down (`PelletEnd.Ground`).
   A shooter standing inside a trunk shoots out of it.
-  Nearer than that it stops in the first body (`Shotguns.Nearest`): a wolf's line of round sections, a worker or
-  another player on the shooter's level, or underground the den's wolf once it stands.
+  Nearer than that it stops in the first body it passes through (`Shotguns.Nearest`, `Shotguns.Meets`): a wolf's line
+  of round sections, a worker or another player on the shooter's level, or underground the den's wolf once it stands,
+  each as high as it stands.
   Every body takes its pellets' damage (`Shotguns.PelletDamage` each) as one blow through `World.Strike`,
   `World.HurtByPlayer`, `World.HurtWorker` or `CaveDens.Shot`.
 - **Wounds.** A kill from within `Shotguns.CloseRange` rolls a `Wound`: a limb, or `Shotguns.HolesInTen` times in ten
@@ -1262,15 +1276,15 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   person's `HumanCorpse.Wound`, so it is saved and sent with the body.
 - **Reload.** `Shotguns.Reload` (`Verb.Reload`), or the gun by itself `Shotguns.ReloadDelay` after its last shell,
   starts a reload of as many shells as the barrels lack and the backpack holds (`PlayerState.ReloadShells`,
-  `PlayerState.ReloadTime`). `Shotguns.Tick` drops the casings at `Shotguns.EjectAt` (`Shotguns.Eject`), onto a heap
+  `PlayerState.ReloadTime`). `Shotguns.Tick` throws the casings out at `Shotguns.EjectAt` (`Shotguns.Eject`), onto a heap
   already lying within a metre or as a new `ThingKind.SpentCasing`, and seats each shell at its moment
   (`Shotguns.Seat`). A sprint, a swing or another selection stops it where it is.
 - **Casings.** A heap of spent casings is a loose piece only players pick up (`GatherRule.PlayersOnly`).
 - **Butt.** With the shotgun selected `World.Attack` swings it as a `WeaponSwing` (`ActorAction.ShotgunStrike`), the
   model turned butt down like a hand tool (`ShotgunShape.AsTool`).
 
-A shot reaches every window as a `Shot` (`World.ShotFired`, `Net.Echo`): who fired, from where, and each pellet's
-angle, reach and end (`PelletEnd`). The message is reliable, as the hits it explains are.
+A shot reaches every window as a `Shot` (`World.ShotFired`, `Net.Echo`): who fired, from where and how high, and each
+pellet's angle, tilt, reach over the ground and end (`PelletEnd`). The message is reliable, as the hits it explains are.
 `ShotgunView.Show` kicks the shooter's gun, flashes a light and a cone at the muzzles, puffs smoke, runs a streak
 along each pellet's way and throws dust where a pellet came down or splinters where it met cover.
 
@@ -1279,18 +1293,21 @@ move: the body turns to the pointer as it turns to anything (`Turning`), and `Sh
 rest of the way, so the gun points exactly where the shot goes while the feet catch up.
 The gun's place is worked out from the rig's root (`ShotgunView.Shouldered`, `Lowered`, `OverTheHip`), each arm
 reaches its grip (`ArmReach.Reaching`), and the model then hangs from the fist that holds it (`ShotgunView.Place`).
+The barrels tilt about the butt onto the aimed spot (`PlayerState.AimPitch`, eased in `Hold.Pitch`), and the trunk
+and the head go with them a little.
 A kick drives it back and tips it up (`ShotgunView.Kicked`).
+With a torch in the left hand (`Hold.OneHanded`) the right holds the gun alone: its stock under the arm
+(`ShotgunView.UnderTheArm`), by the hip in a sprint (`ShotgunView.Trailed`), and clamped under the torch arm for the
+reload (`ShotgunView.UnderTheTorchArm`), where it stays put while the right hand is off it.
 The reload is drawn from its seconds alone (`ShotgunView.ReloadPose`): the gun comes down over the hip, the barrels
 drop (`ShotgunShape.Open`), the right hand goes to the pocket and to the breech for each shell, and the gun comes back
-up. The dropped casings fly from the breech to where they lie, as a chip flies from its rock (`CasingsProp`).
+up. Each casing thrown out flies from the breech to where it lies, tumbling, the second a moment after the first,
+also onto a heap already there (`CasingsProp.Eject`, `CasingsProp.Fly`).
 `AimGait` stands the boots: each stays where it landed while the body passes over it and swings to where the body
 will be, any way the keys go, and a standing boot left behind by a turn steps back under the hips.
 `ShotgunView.Place` puts each boot there with `ActorRig.PlaceBoot`.
 In a sprint the usual run plays with the gun across the body.
 The pointer is `AimDot`: a custom pointer over the world, or a dot in the middle of the screen in first person.
-Overhead the aim goes to where the pointer's line of sight passes `ShotgunView.AimHeight`, the middle of a wolf's
-body, over the player's ground (`WorldView.AimPoint`): a dot on a wolf's body aims at the wolf from any side, where
-the ground seen behind it would lie up to a step to one side.
 
 A wound shows on the body left behind (`WoundView`): a person's limb is hidden on the rig with its raw end left, and
 the same limb of a spare rig lies apart (`SeveredLimb`); a wolf's leg shrinks into its joint on the skinned mesh
@@ -1303,8 +1320,9 @@ comes down as the shell starts, is held, and comes up as it is done (`ActorAnima
 on it and the weight over it (`ActorAnimation.LeverPress`, `ActorRig.HoldPumpHandle`).
 Casings and the shotgun are made with blows on the top, as at a bench.
 
-The animation review's `player shotgun aim`, `player shotgun step`, `player shotgun shoot`, `player shotgun sprint`
-and `player shotgun strike` clips show the stance, the steps, the shots with the reload, the sprint and the butt.
+The animation review's `player shotgun aim`, `player shotgun step`, `player shotgun tilt`, `player shotgun shoot`,
+`player shotgun torch`, `player shotgun sprint` and `player shotgun strike` clips show the stance, the steps, the
+barrels tilted down and up, the shots with the reload, the same with a torch in the left hand, the sprint and the butt.
 
 #### Mauling and wolf meat
 

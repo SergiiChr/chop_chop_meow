@@ -7,10 +7,12 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
-    /// <summary>The UI checks of the shotgun: the red dot, facing the pointer, shooting, reloading, the butt and the sprint.</summary>
+    /// <summary>The UI checks of the shotgun: the red dot, facing the pointer, the barrels on the spot under it, shooting, reloading, the butt, the sprint and a torch in the other hand.</summary>
     private async Task RunShotgunUIChecks() {
         await TestClean(CheckThePointerIsARedDotOverTheWorldWithTheShotgunSelected);
         await TestClean(CheckARightClickShootsWhereThePointerIsAndThePlayerFacesIt);
+        await TestClean(CheckTheBarrelsPointAtTheGroundUnderTheDotAndTheShotEndsThere);
+        await TestClean(CheckALitTorchLeavesTheShotgunInTheRightHand);
         await TestClean(CheckRReloadsTheShotgunAndItsCasingsArePickedUpWithAnotherSlot);
         await TestClean(CheckSpaceHitsWithTheShotgunsButt);
         await TestClean(CheckASprintLowersTheShotgun);
@@ -46,6 +48,55 @@ public partial class Game {
             await Until(() => LoadedShells(armed) == 1 && sounds.Heard("shotgun_shot", before), "one shell spent with a bang", 3);
             Require(world.Health == armed.Health, "the shot should not hurt its shooter");
         } finally { await PutShotgunAway(armed, home); }
+    }
+
+    /// <summary>
+    /// The dot on bare ground 3 m off: the barrels tilt down onto that spot, and a shot at it comes down there, short of
+    /// a wolf standing further along the same line.
+    /// </summary>
+    private async Task CheckTheBarrelsPointAtTheGroundUnderTheDotAndTheShotEndsThere() {
+        var home = Hosted.Player;
+        var armed = await SelectShotgun();
+        try {
+            var aim = PlayerControl.KeyDirection(0, 1);
+            var spot = home + aim * 3;
+            var wolf = WolfSteps.StillWolf(Hosted, aim * 9);
+            await Hover(view.Screen(spot));
+            await Until(() => BarrelsMiss(WorldView.To3(spot, world.WalkingHeight(spot))) < .3f, "the barrels pointing at the ground under the dot", 4);
+            Require(world.Me.AimPitch < -.2f, $"a dot on the ground 3 m off should tilt the gun well down, not {Mathf.RadToDeg(world.Me.AimPitch):0} degrees");
+            await RightClick(spot);
+            await Until(() => LoadedShells(armed) == 1, "the shot at the ground", 3);
+            await Frames(8);
+            Require(wolf.Health == Hosted.Data.WolfHealth, "a shot at the ground 3 m off should not reach a wolf 9 m off along the same line");
+        } finally { await PutShotgunAway(armed, home); }
+    }
+
+    /// <summary>
+    /// With a lit torch in the left hand the shotgun stays in the right: both show, the left hand is off the gun, the
+    /// player steps with them, and a right click on a wolf still kills it.
+    /// </summary>
+    private async Task CheckALitTorchLeavesTheShotgunInTheRightHand() {
+        var home = Hosted.Player;
+        var armed = await SelectShotgun();
+        try {
+            LightCaveTorch(Hosted);
+            var aim = PlayerControl.KeyDirection(0, 1);
+            var wolf = WolfSteps.StillWolf(Hosted, aim * 4);
+            await Hover(view.Screen(wolf.Pos, Shotguns.WolfMiddle));
+            await Until(() => world.TorchLit && view.PlayerAnimation == ActorAction.Aim && view.ShotgunShown(world.Me.Id) && view.PlayerRig.TorchShown && Facing(aim) > .97f,
+                "the shotgun up in the right hand with the torch lit in the left", 5);
+            await Frames(20);
+            Require(BarrelsMiss(view.PlayerRig.Root.GlobalTransform * view.PlayerRig.Fist(true)) > .12f, "the hand that holds the torch should be off the gun");
+            await Holding(Key.D, async () => {
+                await Until(() => world.Player.DistanceTo(home) > .6f, "the player stepping sideways", 4);
+                Require(view.PlayerAnimation == ActorAction.Aim && view.ShotgunShown(world.Me.Id) && view.PlayerRig.TorchShown, "the shotgun and the torch should both stay in the hands on the move");
+            });
+            await RightClick(wolf.Pos, Shotguns.WolfMiddle);
+            await Until(() => !Hosted.Wolves.Contains(wolf), "the one-handed shot killing the wolf under the pointer", 4);
+        } finally {
+            Hosted.PutOutTorch(); Hosted.S.Torch = 0; Drop(Hosted, World.TorchItem);
+            await PutShotgunAway(armed, home);
+        }
     }
 
     /// <summary>R after one shot loads the empty barrel and drops its casing, which another hotbar slot's right click picks up.</summary>

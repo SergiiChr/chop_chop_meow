@@ -41,8 +41,10 @@ public sealed class Shotguns(World world) {
     /// <see cref="SeatAt"/> into its turn.
     /// </summary>
     public const float OpenSeconds = .5f, ShellSeconds = .6f, CloseSeconds = .45f, EjectAt = .38f, SeatAt = .45f;
-    /// <summary>Seconds into the opening the barrels drop with a clack, into the closing they snap shut, and after they drop that the casings reach the ground.</summary>
-    private const float BreakAt = .26f, ShutAt = .14f, CasingsFall = .3f;
+    /// <summary>Seconds into the opening the barrels drop with a clack, and into the closing they snap shut.</summary>
+    private const float BreakAt = .26f, ShutAt = .14f;
+    /// <summary>Seconds the casings thrown out of the opened barrels take to reach the ground.</summary>
+    public const float CasingsFall = .34f;
     /// <summary>Seconds after the last shell's shot before the reload starts by itself.</summary>
     public const float ReloadDelay = .35f;
     /// <summary>Metres within which spent casings fall onto a heap already lying there.</summary>

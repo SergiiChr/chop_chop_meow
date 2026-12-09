@@ -203,7 +203,8 @@ internal sealed class ShotgunView {
         if (!torch) (pose, rollL) = ArmReach.Reaching(pose, held * hold.Gun.ForeGrip, Transform3D.Identity, left: true, elbowToward: new(1, -1, .1f));
         var grip = held.Origin;
         if (reload.HandOff > 0) grip = grip.Lerp(reload.Hand(held, hold.Gun, pose), reload.HandOff);
-        (pose, float rollR) = ArmReach.Reaching(pose, grip, Transform3D.Identity, elbowToward: new(-1, -.6f, -.3f));
+        // One hand alone keeps its elbow in against the ribs, over the stock.
+        (pose, float rollR) = ArmReach.Reaching(pose, grip, Transform3D.Identity, elbowToward: torch ? new(-.25f, -1, -.3f) : new(-1, -.6f, -.3f));
         return pose with { ArmRollL = rollL, ArmRollR = rollR };
     }
 
@@ -350,7 +351,11 @@ internal sealed class ShotgunView {
     public Vector3? Muzzle(int player) =>
         holds.TryGetValue(player, out var hold) && hold.Shown && GodotObject.IsInstanceValid(hold.Gun.Root) ? hold.Gun.Root.GlobalTransform * ShotgunShape.Muzzle : null;
 
-    /// <summary>Where the opened breech of a player's shotgun is in the world, for the casings that drop from it.</summary>
+    /// <summary>Where the muzzles of a player's shotgun are in the world and the way its barrels point, or null when it is not in their hands.</summary>
+    public (Vector3 Muzzle, Vector3 Way)? Barrels(int player) =>
+        Muzzle(player) is Vector3 muzzle ? (muzzle, holds[player].Gun.Root.GlobalBasis.Z.Normalized()) : null;
+
+    /// <summary>Where the opened breech of a player's shotgun is in the world, for the casings thrown out of it.</summary>
     public Vector3? Breech(int player) =>
         holds.TryGetValue(player, out var hold) && hold.Shown && GodotObject.IsInstanceValid(hold.Gun.Root) ? hold.Gun.Root.GlobalTransform * hold.Gun.Breech(0) : null;
 

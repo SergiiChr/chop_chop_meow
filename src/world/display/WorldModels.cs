@@ -50,7 +50,7 @@ public sealed class TreeProp : Prop {
 }
 
 /// <summary>A loose stone, stick or chip; a chip knocked off rock flies there from where it was hit.</summary>
-public class LooseProp : Prop {
+public sealed class LooseProp : Prop {
     /// <summary>Where a chip flew from, relative to where it lands.</summary>
     public Vector3 From;
     /// <summary>Seconds into the chip's flight, or past <see cref="WorldModels.ChipFlight"/> and <see cref="WorldModels.ChipSettle"/> once it lies still.</summary>
