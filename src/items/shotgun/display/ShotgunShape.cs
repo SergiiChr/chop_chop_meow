@@ -63,8 +63,8 @@ internal sealed class ShotgunShape {
         // The stock: a round wrist for the fist, bound with a few turns of rope, widening back to the butt.
         Cylinder(Root, .03f, .027f, .15f, new Vector3(0, -.004f, -.07f), Stock, new Vector3(104, 0, 0), 8);
         if (!detailed) Cylinder(Root, .033f, .033f, .036f, new Vector3(0, .0016f, -.047f), Rope, new Vector3(104, 0, 0), 8);
-        else for (int turn = -1; turn <= 1; turn++)
-                Cylinder(Root, .033f, .033f, .012f, new Vector3(0, .0016f - turn * .003f, -.047f + turn * .0125f), Rope, new Vector3(104, 0, 0), 8);
+        for (int turn = detailed ? -1 : 2; turn <= 1; turn++)
+            Cylinder(Root, .033f, .033f, .012f, new Vector3(0, .0016f - turn * .003f, -.047f + turn * .0125f), Rope, new Vector3(104, 0, 0), 8);
         Cylinder(Root, .064f, .036f, .24f, new Vector3(0, -.036f, -.238f), Stock, new Vector3(99, 0, 0), 8).Scale = new Vector3(.45f, 1, 1);
 
         Barrels = Pivot(Root, Hinge);
