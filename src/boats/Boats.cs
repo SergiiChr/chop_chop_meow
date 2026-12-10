@@ -189,7 +189,7 @@ public sealed class Boats(World world) {
         var p = world.S.Actor;
         p.BoatId = boat.Id; p.BoatSeat = seat;
         p.LastLandingX = p.Pos.X; p.LastLandingY = p.Pos.Y;
-        p.Sprinting = p.Braking = false; p.GatherTarget = 0;
+        p.Sprinting = false; p.Step = MoveStep.None; p.GatherTarget = 0;
         BeginStep(p, boat, BoatStep.Boarding, p.Pos);
         return true;
     }

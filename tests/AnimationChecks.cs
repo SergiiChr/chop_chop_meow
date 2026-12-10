@@ -410,6 +410,12 @@ public static class AnimationChecks {
                     "a hop should start sunk with the arms back and land on bent knees with the arms forward");
                 continue;
             }
+            // A halt happens once: it starts on the braking step, the boot ahead and the arm against it forward, and ends standing.
+            if (action == ActorAction.Halt) {
+                Require(start.RaiseR > 15 && start.SwingL > 15 && Math.Abs(end.RaiseR - 6) < 3 && Math.Abs(end.SwingL) < 5 && Math.Abs(end.SwingR) < 5,
+                    "a halt should start on its braking step with the arm against it forward and end standing with the arms down");
+                continue;
+            }
             Require(Math.Abs(start.RaiseR - end.RaiseR) < 2,
                 $"{action} should end with its right arm where it started");
             Require(Math.Abs(start.Lean - end.Lean) < 2, $"{action} should end with its lean where it started");

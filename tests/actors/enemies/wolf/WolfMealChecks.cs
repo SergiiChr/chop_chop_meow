@@ -63,7 +63,7 @@ public static class WolfMealChecks {
         Give(world, "berries", 3);
         var leaper = PlaceWolf(world, new Wolf { Pos = Field + new Vector2(0, 3) });
         world.Tick(.1f);
-        WolfSteps.SnapTick(world, .64f);
+        WolfSteps.SnapTick(world, .84f);
         Require(world.Mauled && leaper.Pinning, "the leap should pin the player");
         guest.Pos = Field + new Vector2(1.15f, 0);
         Give(guest, "steel_pick");

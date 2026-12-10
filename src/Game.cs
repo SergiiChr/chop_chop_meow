@@ -121,7 +121,7 @@ public partial class Game : Node, IGameFlow {
                 new Showcase(world, view, panel, ui, blackHole, menu, kit, goalPopup).Run();
                 if (Launch.Has("--cave-map")) player.ToggleLayer();
             } else if (!Launch.Has("--animation-review") && introFolder == null) startMenu.ShowStart();
-            if (Launch.Value("--drive") is string drive) AddChild(new ReviewDrive { Folder = drive });
+            if (Launch.Value("--drive") is string drive) AddChild(new ReviewDrive { Folder = drive, World = world });
             // The game opens on the intro film, over the start menu; review runs, checks and a screenshot of the menu open without it.
             if (!review && screenshotPath == null) PlayIntro();
             if (Launch.Has("--performance-run")) StartGame(-1);
@@ -164,6 +164,9 @@ public partial class Game : Node, IGameFlow {
         panel = new SidePanel(kit, view, moves, ui, cursor); bag = panel.Bag;
         hotbar = new Hotbar(kit, panel, cursor); panel.Hotbar = hotbar;
         player = new PlayerControl(kit, view, panel, hotbar, cursor, moves); panel.Player = player;
+        net.CombatImpacted += player.Struck; world.CombatImpacted += player.Struck;
+        net.Acted += player.Swung; world.PlayerActed += (action, aim) => player.Swung(world.S.Actor.Id, action, aim);
+        net.WindupRequested += player.SwingAsked; net.WindupRejected += player.SwingRefused;
         // Under everything else of the interface, so panels and plates stay on top of it.
         ui.AddChild(view.InsideDoorPOV);
         ui.AddChild(view.CaveDenWindow);

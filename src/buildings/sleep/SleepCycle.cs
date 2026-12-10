@@ -69,7 +69,7 @@ public sealed class SleepCycle(World world) {
         world.Release(); world.ResetGather(); GroundHoles.Clear(p);
         p.Swing = null;
         p.SleepingAt = place.Id;
-        p.Sprinting = p.Braking = false;
+        p.Sprinting = false; p.Step = MoveStep.None;
         p.SleepReadyAt = place.Kind == ThingKind.StrawBed ? world.Time + StrawBed.LieDownSeconds + SnapshotRoom : world.Time;
         if (place.Kind == ThingKind.StrawBed) { p.Pos = place.Pos; p.Warp++; } else world.BedtimeWater.DrinkInTurn(p, place);
         p.HearsWolves = false;

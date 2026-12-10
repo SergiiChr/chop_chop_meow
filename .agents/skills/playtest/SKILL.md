@@ -50,6 +50,7 @@ Wait for `ready` before writing the next `cmd.txt`.
 | `wait 2` | Waits real seconds, whatever the time scale |
 | `scale 10` | Sets `Engine.TimeScale` to skip game time |
 | `shot name` | Saves `<dir>/name.png` from the viewport |
+| `track name` / `track off` | Writes every frame to `<dir>/name.csv` until turned off: real seconds, where the player stands, their health, the step of their run, the keys held, and each wolf's distance and what it is doing. Use it to time how the game answers the keys |
 | `quit` | Closes the game |
 
 Coordinates are window pixels at the game's resolution, 1440x900 for a showcase and a driven game alike; screenshots use the same pixels, so read positions off the last shot.

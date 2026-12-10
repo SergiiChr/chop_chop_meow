@@ -473,6 +473,9 @@ by locontrario23 (Freesound, CC0 1.0), also published on
 [Pixabay](https://pixabay.com/sound-effects/nature-very-angry-dog-101287/).
 Each growl is faded at both ends and matched to the mean loudness of the first two variants.
 
+`wolf_snarl` is [six_as_growl_female.wav](https://freesound.org/people/xpoki/sounds/432751/) by xpoki
+(Freesound, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): the Freesound preview, faded at both ends.
+
 `rake_leaves` uses three pulls cut from [Pushing Leaves](https://freesound.org/people/jimmybombimmy/sounds/368022/)
 by jimmybombimmy (Freesound, CC0 1.0), also published on [Pixabay](https://pixabay.com/sound-effects/film-special-effects-pushing-leaves-31404/).
 Each cut is faded at both ends and peak-normalised.

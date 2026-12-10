@@ -44,10 +44,10 @@ public partial class Net : Node {
     public const string LostLine = "Lost the connection to the host.";
     public const string ServerStopped = "The game's server stopped.";
     private const string NotOpened = "The host has not opened the game to other players.";
-    private const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
+    internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 62;
+    private const int Protocol = 63;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     private const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -437,15 +437,15 @@ public partial class Net : Node {
             var me = World.Me;
             if (me.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
                 RpcId(ServerId, MethodName.CrossingWalked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
-                    me.Sprinting, me.Braking, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence,
+                    me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence,
                     crossing.Start, crossing.End, me.SurfaceCrossing.MovingOn);
             else RpcId(ServerId, MethodName.Walked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
-                me.Sprinting, me.Braking, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence);
+                me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence);
         }
     }
 
     /// <summary>Most of the way there each frame, so thirty updates a second read as steady movement; a long way off is a jump.</summary>
-    private static Vector2 Glide(Vector2 from, Vector2 to, float dt) => from.DistanceTo(to) > MaxStep ? to : from.Lerp(to, 1 - MathF.Exp(-dt * 12));
+    internal static Vector2 Glide(Vector2 from, Vector2 to, float dt) => from.DistanceTo(to) > MaxStep ? to : from.Lerp(to, 1 - MathF.Exp(-dt * 12));
 
     /// <summary>Sends an action with the player's position and sprint state rather than waiting for the next walk report.</summary>
     private void Send(Command c) {
@@ -468,17 +468,17 @@ public partial class Net : Node {
     private PlayerState? Guest() => World.PlayerById(Multiplayer.GetRemoteSenderId());
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
-    private void Walked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, bool braking,
+    private void Walked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, int step,
             float caveFloor, float yaw, float aim, float pitch, int seen) =>
-        ReceiveWalk(order, at, warp, gathering, selected, sprinting, braking, caveFloor, yaw, aim, pitch, seen, default);
+        ReceiveWalk(order, at, warp, gathering, selected, sprinting, step, caveFloor, yaw, aim, pitch, seen, default);
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
-    private void CrossingWalked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, bool braking,
+    private void CrossingWalked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, int step,
             float caveFloor, float yaw, float aim, float pitch, int seen, Vector2 crossingStart, Vector2 crossingEnd, bool movingOn) =>
-        ReceiveWalk(order, at, warp, gathering, selected, sprinting, braking, caveFloor, yaw, aim, pitch, seen,
+        ReceiveWalk(order, at, warp, gathering, selected, sprinting, step, caveFloor, yaw, aim, pitch, seen,
             new CrossingRange(crossingStart, crossingEnd, movingOn));
 
-    private void ReceiveWalk(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, bool braking,
+    private void ReceiveWalk(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, int step,
             float caveFloor, float yaw, float aim, float pitch, int seen, CrossingRange range) {
         if (!Hosting || Guest() is not PlayerState p) return;
         if (sent.ContainsKey(seen) && seen > acked.GetValueOrDefault(p.Id)) acked[p.Id] = seen;
@@ -488,7 +488,7 @@ public partial class Net : Node {
         if (!Stand(p, at, warp) || p.SleepingAt != 0) return;
         using (World.ActAs(p))
             World.Caves.MoveGuest(at, float.IsNaN(caveFloor) ? null : caveFloor, yaw);
-        p.GatherTarget = gathering; p.Selected = selected; p.Sprinting = sprinting && Barrel.In(p.Backpack) == null; p.Braking = braking;
+        p.GatherTarget = gathering; p.Selected = selected; p.Sprinting = sprinting && Barrel.In(p.Backpack) == null; p.Step = (MoveStep)step;
         if (float.IsFinite(aim)) p.Aim = aim;
         if (float.IsFinite(pitch)) p.AimPitch = Math.Clamp(pitch, -Shotguns.MostPitch, Shotguns.MostPitch);
         p.ReportedCrossing = p.CaveFloor == null && range.Valid && range.Near(at, .12f) ? range : default;
@@ -566,8 +566,8 @@ public partial class Net : Node {
     public void Echo(string sound, Vector2 at) {
         if (!Hosting) return;
         echoes++;
-        // A first hit can finish its brief wince between snapshots.
-        if (sound is "tool_air_swing" or "wolf_hit" or "bucket_hit" or "explosion" or "rock_blast" or "shotgun_shot") Rpc(MethodName.HearReliably, sound, at);
+        // A first hit can finish its brief wince between snapshots, and a snarl is the only warning of a bite that is heard.
+        if (sound is "tool_air_swing" or "wolf_hit" or "wolf_snarl" or "bucket_hit" or "explosion" or "rock_blast" or "shotgun_shot") Rpc(MethodName.HearReliably, sound, at);
         else Rpc(MethodName.Hear, sound, at);
     }
 
@@ -747,7 +747,7 @@ public partial class Net : Node {
         // Hotbar slots come from the server, which binds them to backpack stacks.
         // The welcome's first update brings all of it, over the stand-in this copy started with.
         bool joining = applied.Count == 0;
-        var own = (me.Pos, me.Warp, me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Braking, me.Aim, me.AimPitch);
+        var own = (me.Pos, me.Warp, me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Step, me.Aim, me.AimPitch);
         var below = (me.CaveFloor, me.CaveYaw);
         Sync(s.Players, EntryKey.Player, static p => p.Id, entries, true, me, BackpackApart);
         foreach (var key in differing) {
@@ -767,7 +767,7 @@ public partial class Net : Node {
             me.Pos = own.Pos;
             (me.CaveFloor, me.CaveYaw) = below;
         }
-        if (!joining) (me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Braking, me.Aim, me.AimPitch) = (own.ActiveHotbar, own.InHand, own.GatherTarget, own.Selected, own.Sprinting, own.Braking, own.Aim, own.AimPitch);
+        if (!joining) (me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Step, me.Aim, me.AimPitch) = (own.ActiveHotbar, own.InHand, own.GatherTarget, own.Selected, own.Sprinting, own.Step, own.Aim, own.AimPitch);
         gone.Clear();
         foreach (var o in goals.Keys) if (o is Worker w ? !s.Workers.Contains(w) : o is Wolf wolf ? !s.Wolves.Contains(wolf) : o is TradeOrder cart ? !s.Orders.Contains(cart) : o is PlayerState p && !s.Players.Contains(p)) gone.Add(o);
         foreach (var o in gone) goals.Remove(o);

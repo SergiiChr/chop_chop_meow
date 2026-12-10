@@ -135,8 +135,8 @@ public sealed class PlayerState {
     public HeldStack? HeldStack { get; set; }
     /// <summary>Moving with Shift held, which drains food and drink faster; carried so other machines show the run.</summary>
     public bool Sprinting { get; set; }
-    /// <summary>Braking against a key for the other way (<see cref="Momentum"/>); carried so other machines show the lunge.</summary>
-    public bool Braking { get; set; }
+    /// <summary>The step their run is in as the keys change it (<see cref="Momentum"/>); carried so other machines show it.</summary>
+    public MoveStep Step { get; set; }
     /// <summary>Seconds left of the brighter flare that follows a torch swing.</summary>
     public float TorchFlare { get; set; }
     /// <summary>The way the player points a selected shotgun, in radians on the ground; carried so other machines show it.</summary>
@@ -170,6 +170,9 @@ public sealed class PlayerState {
     internal float Still;
     /// <summary>Where the pack last saw the player, so a wolf starting a bite can lead their run.</summary>
     internal (Vector2 Pos, int Warp)? LastHuntPosition;
+    /// <summary>The way the pack last saw the player run, a unit vector or zero, and the seconds they have stood since.</summary>
+    internal Vector2 HuntCourse;
+    internal float HuntStood;
     internal bool Busy, PackAttack;
     /// <summary>The direction and posture of a fatal wolf blow, until the simulation brings the player down.</summary>
     internal (Vector2 Direction, bool Prone)? FatalWolfBlow;

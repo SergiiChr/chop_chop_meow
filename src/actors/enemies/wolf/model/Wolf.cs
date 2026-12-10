@@ -19,10 +19,21 @@ public sealed class Wolf : IWalker {
     /// lands; zero while it is not snapping.
     /// </summary>
     public float Snap { get; set; }
-    /// <summary>Seconds a wolf keeps its paws planted and faces along its leap after it misses.</summary>
+    /// <summary>Seconds left of what a miss costs the wolf: a bound on past where it bit, then a stagger where it stands, facing along its leap.</summary>
     public float Recover { get; set; }
-    /// <summary>Where the wolf aims to land as it tracks its player.</summary>
+    /// <summary>Seconds left of the skid along its leap that follows a bite that landed.</summary>
+    public float Skid { get; set; }
+    /// <summary>Where the wolf aims to land: the spot it picked as it snarled, moved only along its leap.</summary>
     public Vector2 SnapTo { get; set; }
+    /// <summary>Where the wolf reckoned its player would be as its jaws close.</summary>
+    [JsonIgnore] public Vector2 SnapAim { get; set; }
+    /// <summary>
+    /// The way its player ran as the wolf picked its landing, as long as the metres it can land further or shorter along
+    /// that way; zero for a player who stood.
+    /// </summary>
+    [JsonIgnore] public Vector2 SnapGive { get; set; }
+    /// <summary>The metres further along its leap than it first picked that the wolf now aims to land; negative for shorter.</summary>
+    [JsonIgnore] public float SnapStretch { get; set; }
     /// <summary>Seconds left in the approach and flight of a throat leap, or zero.</summary>
     public float Leap { get; set; }
     /// <summary>True once the wolf has reached the downed player or the body it eats and is feeding.</summary>

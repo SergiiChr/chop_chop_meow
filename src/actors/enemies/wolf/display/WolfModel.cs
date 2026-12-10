@@ -5,7 +5,7 @@ namespace ChopChopMeow;
 
 /// <summary>What a wolf model shows; a change blends from the pose it had into the new one.</summary>
 public enum WolfMotion {
-    Stand, Walk, Trot, Gallop, Brake, Leap, Feed, Pin, Recoil, Fall, Howl, Tug, Rear, Door, Brace, Snap, Threaten,
+    Stand, Walk, Trot, Gallop, Brake, Leap, Feed, Pin, Recoil, Fall, Howl, Tug, Rear, Door, Brace, Snap, Miss, Threaten,
     CounterAir, CounterSlide, CounterPivot, Jump
 }
 
@@ -120,6 +120,9 @@ public sealed class WolfModel {
     private float blend = 1, blendSeconds = .25f;
     /// <summary>Position in the stride, and ground speed smoothed over a few frames.</summary>
     private float cycle, speed;
+    /// <summary>How far into the low, open-jawed run of its last stride before a bite the wolf is, from 0 to 1.</summary>
+    private float strike;
+    private const float StrikeSeconds = .08f;
 
     /// <summary>A wolf in its standing pose, its eyes shining with <paramref name="eyeShine"/> when given and <paramref name="eyeSize"/> times as large as the game's.</summary>
     public WolfModel(StandardMaterial3D? eyeShine = null, float eyeSize = 1) {
@@ -213,12 +216,13 @@ public sealed class WolfModel {
     /// Moves over <paramref name="distance"/> tiles this frame: a walk while slow, a trot when quicker and a gallop for a chase.
     /// A negative distance steps backward. Wary carries the body low with the head down, as when stalking.
     /// </summary>
-    public void Move(float distance, float dt, bool chasing, bool wary) {
+    public void Move(float distance, float dt, bool chasing, bool wary, bool striking = false) {
         if (dt > 0) speed = Mathf.Lerp(speed, Math.Abs(distance) / dt, 1 - MathF.Exp(-dt * 8));
+        strike = Mathf.MoveToward(strike, striking ? 1 : 0, dt / StrikeSeconds);
         var gait = chasing ? WolfMotion.Gallop : speed > (motion == WolfMotion.Trot ? 1.6f : 2.1f) ? WolfMotion.Trot : WolfMotion.Walk;
         float length = gait switch { WolfMotion.Gallop => GallopStride(speed), WolfMotion.Trot => TrotStride, _ => WalkStride };
         cycle = Mathf.PosMod(cycle + distance / length, 1);
-        Show(gait, gait switch { WolfMotion.Gallop => Gallop(cycle, speed), WolfMotion.Trot => Trot(cycle, wary), _ => Walk(cycle, wary) }, dt, wary);
+        Show(gait, gait switch { WolfMotion.Gallop => Gallop(cycle, speed, strike), WolfMotion.Trot => Trot(cycle, wary), _ => Walk(cycle, wary) }, dt, wary);
     }
 
     private WolfPose Walk(float p, bool wary) {
@@ -238,12 +242,17 @@ public sealed class WolfModel {
         return Stride(body, TrotGait, p, TrotStride);
     }
 
-    private static WolfPose Gallop(float p, float speed) {
+    /// <summary>
+    /// A gallop, and through <paramref name="strike"/> the last stride before a bite: the wolf runs lower with its head
+    /// down, its ears flat and its jaws wide open, which warns its player that it is about to leap.
+    /// </summary>
+    private static WolfPose Gallop(float p, float speed, float strike = 0) {
         // The spine folds under at the gathered float and stretches out in the extended one; the head stays level over the rocking body.
         // The body runs low enough for the forelegs to reach the ground ahead, and flies only as gravity lets it in its floats.
         float flex = MathF.Cos((p - .45f) * Mathf.Tau), pitch = 6 * MathF.Cos((p - .25f) * Mathf.Tau);
-        var body = new WolfPose(Lift: GallopLow + Bounce(GallopFlights, p, 1 / GallopRate(speed)), Pitch: pitch, Flex: 15 * flex, Roll: 1.5f * MathF.Sin(p * Mathf.Tau),
-            Neck: 12 - pitch - 4 * flex, Head: -10, Jaw: 10, Ears: 28, Tail: -18 + 9 * flex, Curl: 6 - 6 * flex);
+        float low = Mathf.SmoothStep(0, 1, strike);
+        var body = new WolfPose(Lift: GallopLow + Bounce(GallopFlights, p, 1 / GallopRate(speed)) - .07f * low, Pitch: pitch, Flex: 15 * flex, Roll: 1.5f * MathF.Sin(p * Mathf.Tau),
+            Neck: 12 - pitch - 4 * flex + 14 * low, Head: -10 - 12 * low, Jaw: 10 + 26 * low, Ears: 28 + 6 * low, Snarl: low, Tail: -18 + 9 * flex, Curl: 6 - 6 * flex);
         return Stride(body, GallopGait, p, GallopStride(speed));
     }
     /// <summary>How far below standing, in metres, a galloping wolf's body is as it leaves the ground and lands.</summary>
@@ -419,6 +428,30 @@ public sealed class WolfModel {
     }
 
     private static readonly float SnapBite = BiteOf(Snapping(1, 1, 0, 0)).Z;
+
+    /// <summary>
+    /// After a miss: through <paramref name="bound"/> the wolf's run carries it on in one low bound, nose down, and
+    /// through <paramref name="stagger"/> it stands on splayed legs, swaying and shaking its head, and comes back up.
+    /// </summary>
+    public void Miss(float bound, float stagger, float time, float dt) => Show(WolfMotion.Miss, Missing(bound, stagger, time), dt);
+
+    private static WolfPose Missing(float bound, float stagger, float time) {
+        float b = Math.Clamp(bound, 0, 1), s = Math.Clamp(stagger, 0, 1), air = b < 1 ? MathF.Sin(MathF.PI * b) : 0;
+        float hop = b < 1 ? Movement.Rise(b * WolfSnap.MissBound, WolfSnap.MissBound) : 0;
+        // The sway and the head shake die away as it finds its feet.
+        float down = b < 1 ? b : 1 - Mathf.SmoothStep(.55f, 1, s), reel = b < 1 ? 0 : 1 - Mathf.SmoothStep(.3f, 1, s);
+        var body = new WolfPose(Lift: hop - .13f * down, Pitch: 9 * down - 5 * air, Roll: 7 * reel * MathF.Sin(time * 13), Shift: .03f * reel * MathF.Sin(time * 13),
+            Flex: 8 * air, Neck: 14 + 22 * down, Head: -12 - 14 * down, HeadTurn: 24 * reel * MathF.Sin(time * 21), HeadTilt: 8 * reel * MathF.Sin(time * 21),
+            Jaw: 26 - 14 * down, Ears: 22 + 18 * down, Snarl: 1 - .6f * s, Tail: -40 - 38 * down, Wag: 10 * reel * MathF.Sin(time * 13), Curl: -4);
+        var halves = new Halves(body);
+        for (int leg = 0; leg < 4; leg++) {
+            bool hind = leg >= 2;
+            var at = new Vector3(WolfShape.Pivot(leg).X * (1 + .45f * down), WolfShape.Sole + hop + (hind ? .04f : .08f) * air,
+                Home(leg) + (hind ? -.08f : .1f) * air + (hind ? 0 : .08f * down));
+            body = body.WithLeg(leg, Reach(halves, leg, at, hind ? 2 - 18 * air : 10 - 30 * air, hind ? -20 * air : -16 * air));
+        }
+        return body;
+    }
 
     /// <summary>
     /// Howling: the wolf braces on all four paws, lifts its chest and throws its head back with the muzzle to the sky, the jaw opening as the note swells and closing as it fades.
@@ -955,7 +988,7 @@ public sealed class WolfModel {
         WolfMotion.Threaten => new(Planting.Stepped, .1f),
         WolfMotion.CounterAir or WolfMotion.CounterSlide => new(Planting.Held, .055f),
         WolfMotion.CounterPivot => new(Planting.Held, .06f),
-        WolfMotion.Leap or WolfMotion.Snap => new(Planting.Held, .08f),
+        WolfMotion.Leap or WolfMotion.Snap or WolfMotion.Miss => new(Planting.Held, .08f),
         WolfMotion.Door => new(Planting.Set, .12f),
         WolfMotion.Jump => new(Planting.Set, .08f),
         WolfMotion.Fall or WolfMotion.Tug or WolfMotion.Brake => new(Planting.Set),

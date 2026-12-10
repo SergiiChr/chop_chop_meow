@@ -75,6 +75,7 @@ public partial class Sounds : Node {
         ["wolf_howl_group"] = -11,
         ["wolf_growl_approaching"] = -3,
         ["wolf_bite"] = -3,
+        ["wolf_snarl"] = -10,
         ["tug_scream"] = -5,
         ["takedown_scream"] = -5,
         ["sting_groan"] = -9,

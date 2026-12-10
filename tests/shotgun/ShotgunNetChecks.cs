@@ -20,6 +20,8 @@ public partial class Game {
         RunUntilNight(Hosted); ShutDens(Hosted); SetNeeds(guest, 100, 100, 100);
         var stood = GD.StrToVar(await Signaled("shotgun-ready")).AsVector2();
         await Until(() => guest.Pos.DistanceTo(stood) < .05f && guest.Selected == gun, "the host hearing that the guest holds the shotgun ready");
+        // The host's own player stands three steps behind the guest, out of the shot, whatever the scene before left them.
+        Hosted.Me.Pos = guest.Pos - NetSwingAim * 3; Hosted.Me.Warp++;
         var wolf = PlaceWolf(Hosted, new Wolf { Pos = guest.Pos + NetSwingAim * 3, Target = guest.Id, Heading = (-NetSwingAim).Angle(), Howl = 30, HowlLength = 30 });
         int seen = view.ShotsShown;
         Signal("shotgun-wolf", GD.VarToStr(wolf.Pos));
