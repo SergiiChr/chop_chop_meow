@@ -516,7 +516,7 @@ The tree sounds are cut and mixed with ffmpeg from three recordings supplied for
 
 Each variant's loudest tenth of a second is brought toward one level, with a limiter taking at most 4 dB off the peaks, or 6 dB off a crack's.
 
-The shotgun's sounds are cut with ffmpeg from three recordings supplied for this project, used under the
+The shotgun's sounds are cut with ffmpeg from four recordings supplied for this project, used under the
 [Pixabay Content License](https://pixabay.com/service/license-summary/), each mixed to mono:
 
 - `shotgun_shot` is the first second of freesound_community's
@@ -527,7 +527,10 @@ The shotgun's sounds are cut with ffmpeg from three recordings supplied for this
   both ends, peak-normalised.
 - `shotgun_break`, the barrels dropping open and snapping shut, is the second of the four sounds in melbeebelbee's
   [Gun Full Reload Spaced](https://pixabay.com/sound-effects/film-special-effects-gun-full-reload-spaced-385104/),
-  peak-normalised. `shotgun_empty`, the click of an empty shotgun, is the third.
+  peak-normalised.
+- `shotgun_empty`, the click of an empty shotgun, is the two clicks of SoundReality's
+  [Button 3](https://pixabay.com/sound-effects/film-special-effects-button-3-214381/) with the silence cut from both
+  ends, peak-normalised.
 
 Spent casings reaching the ground play `rail_clink`.
 
