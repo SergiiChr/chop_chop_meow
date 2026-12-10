@@ -128,10 +128,10 @@ public sealed partial class World {
     }
 
     /// <summary>The jobs a place offers workers, in the order the panel shows them.</summary>
-    public JobKind[] Jobs(Thing t) => t.IsResource ? (TreePlanting.IsYoung(t) ? NoJobs : GatherJobs) : t.Kind switch {
+    public JobKind[] Jobs(Thing t) => t.IsResource ? (TreePlanting.IsYoung(t) || GatherRules.Of(t.Kind)?.PlayersOnly == true ? NoJobs : GatherJobs) : t.Kind switch {
         ThingKind.Reinforced => BellowsJobs,
         ThingKind.Pump => PumpJobs,
-        ThingKind.Bench or ThingKind.Anvil or ThingKind.Cooktable or ThingKind.Packer => ProduceJobs,
+        ThingKind.Bench or ThingKind.Anvil or ThingKind.Cooktable or ThingKind.Packer or ThingKind.WeaponStation => ProduceJobs,
         ThingKind.Furnace or ThingKind.Cannery or ThingKind.Barrel or ThingKind.Chest or ThingKind.Crate => HaulJobs,
         ThingKind.Hut when Barrel.In(t.Inventory) != null => HaulJobs,
         ThingKind.Signpost => DeliveryJobs,

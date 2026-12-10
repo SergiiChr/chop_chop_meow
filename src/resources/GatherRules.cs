@@ -25,8 +25,9 @@ public enum GatherAction { DigUpThings, ChopTrees, MineOres, RakeLeaves, CatchFi
 /// <param name="Spares">The tool kind that keeps a gatherer from being stung, or null: a player may do without it, and a worker always takes one.</param>
 /// <param name="ToolAction">The direct action that a required, helpful or protective tool enables.</param>
 /// <param name="UndergroundOnly">Whether every spot of this kind is in the caves, where workers cannot go.</param>
+/// <param name="PlayersOnly">Whether only players pick it up, so workers get no job for it.</param>
 public readonly record struct GatherRule(string Item, string? Needs = null, string? Helps = null, float ByHand = 1, ThingKind? Chip = null, GatherShape Shape = GatherShape.Patch, string? Job = null,
-    float Sting = 0, string? Spares = null, GatherAction? ToolAction = null, bool UndergroundOnly = false) {
+    float Sting = 0, string? Spares = null, GatherAction? ToolAction = null, bool UndergroundOnly = false, bool PlayersOnly = false) {
     /// <summary>The job a gatherer of this resource does: they move on only to spots of the same job.</summary>
     public string JobName => Job ?? Item;
     /// <summary>The tool kind a worker has to hold to gather it, or null when bare hands do.</summary>
@@ -69,6 +70,8 @@ public static class GatherRules {
         // What the dead left in the caves.
         [ThingKind.LostPickaxe] = new("steel_pick", Shape: GatherShape.Loose, UndergroundOnly: true),
         [ThingKind.LostTorch] = new(World.TorchItem, Shape: GatherShape.Loose, UndergroundOnly: true),
+        // The spent casings a reloaded shotgun drops.
+        [ThingKind.SpentCasing] = new(Shotguns.Casing, Shape: GatherShape.Loose, PlayersOnly: true),
         // A woodcutter with a shovel to hand digs up stumps too, while bushes are a job apart from raking leaves.
         [ThingKind.Stump] = new("wood", Needs: GroundHoles.Tool, Shape: GatherShape.Dug, ToolAction: GatherAction.DigUpThings),
         [ThingKind.Bush] = new("leaves", Needs: GroundHoles.Tool, Shape: GatherShape.Dug, Job: "bushes", ToolAction: GatherAction.DigUpThings),
@@ -90,7 +93,7 @@ public static class GatherRules {
         var jobs = new HashSet<string>();
         var kinds = new List<ThingKind>();
         foreach (var (kind, rule) in All)
-            if (!rule.UndergroundOnly && jobs.Add(rule.JobName)) kinds.Add(kind);
+            if (!rule.UndergroundOnly && !rule.PlayersOnly && jobs.Add(rule.JobName)) kinds.Add(kind);
         return kinds.ToArray();
     }
 

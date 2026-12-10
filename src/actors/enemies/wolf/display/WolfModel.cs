@@ -1366,6 +1366,29 @@ public sealed class WolfModel {
         for (int leg = 0; leg < 4; leg++) ApplyLeg(leg, p.Leg(leg));
     }
 
+    /// <summary>
+    /// Shows what a shot from close by left on the wolf: a leg gone at the shoulder or hip with its raw end left, or a
+    /// hole torn in the chest or the head, on both flanks so it shows whichever way the carcass lies.
+    /// </summary>
+    public void ShowWound(Wound wound) {
+        if (wound == Wound.None) return;
+        int bone = wound switch { Wound.Torso => WolfShape.Chest, Wound.Head => WolfShape.Head, _ => WolfShape.Leg((int)wound - 1) };
+        var mark = new BoneAttachment3D { BoneIdx = bone };
+        skeleton.AddChild(mark);
+        if (wound.TakesLimb()) {
+            // The leg's bones shrink into its joint, and with them the skin they carry; the raw end is sized back up.
+            const float gone = .02f;
+            skeleton.SetBonePoseScale(bone, Vector3.One * gone);
+            ModelKit.Sphere(mark, .06f / gone, Vector3.Zero, WoundView.Flesh, null, 6);
+            return;
+        }
+        var (at, radius) = wound == Wound.Torso ? (new Vector3(.1f, -.02f, .1f), .1f) : (new Vector3(.045f, .03f, .1f), .065f);
+        foreach (float side in (ReadOnlySpan<float>)[-1, 1]) {
+            ModelKit.Sphere(mark, radius, at with { X = at.X * side }, WoundView.Flesh, new Vector3(.5f, 1, 1), 8);
+            ModelKit.Sphere(mark, radius * .65f, at with { X = at.X * side * 1.25f }, WoundView.Gore, new Vector3(.45f, 1, 1), 8);
+        }
+    }
+
     private void ApplyLeg(int leg, WolfLeg l) {
         int bone = WolfShape.Leg(leg);
         // The pose's angles swing forward; a positive turn about +X swings a hanging bone back.

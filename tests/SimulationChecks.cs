@@ -35,6 +35,7 @@ public static class SimulationChecks {
         AnimationChecks.Run(data);
         PropMotionChecks.Run();
         HumanModelChecks.Run();
+        WoundModelChecks.Run();
         HardHatModelChecks.Run(data);
         NatureModelChecks.Run();
         Test(PileModelChecks.CheckPileRestsOnFourSeparatePallets);
@@ -81,6 +82,8 @@ public static class SimulationChecks {
         WolfBodiesChecks.Run(data);
         WolfHitChecks.Run();
         SwingsChecks.Run(data);
+        ShotgunChecks.Run(data);
+        WeaponStationChecks.Run(data);
         WolfSnapChecks.Run(data);
         WolfDodgeChecks.Run(data);
         WolfFollowChecks.Run(data);

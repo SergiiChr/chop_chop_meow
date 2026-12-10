@@ -77,6 +77,8 @@ public partial class WorldView : Node3D {
     /// <summary>A spot the camera keeps on in place of the player, for a review scene whose subject is away from them.</summary>
     public Vector2? CameraOn;
     internal Vector2? ReviewMovement { get; set; }
+    /// <summary>The way a review scene aims the player's shotgun, in place of the pointer.</summary>
+    internal (Vector2 Way, float Pitch)? ReviewAim { get; set; }
     internal float ReviewCameraLift;
     internal bool ReviewPlayerHidden;
     public float? CameraPitch;
@@ -114,6 +116,7 @@ public partial class WorldView : Node3D {
     private bool tunnelShown;
     private BadlandsWildlifeView badlandsWildlife = null!;
     private BlastView blasts = null!;
+    private ShotgunView shotguns = null!;
     private DenView dens = null!;
     private bool badlandsShown, caveDaylightShown, caveFogShown;
     public bool EntranceDaylight => caves.EntranceDaylight;
@@ -179,7 +182,7 @@ public partial class WorldView : Node3D {
     private readonly Dictionary<int, float> pumping = new();
     private readonly Dictionary<int, Thing> blowing = new();
     private readonly List<(ActorRig Rig, ActorState Actor, Thing Pump, CombatReactions.Reaction Reaction)> pumpOperators = new();
-    private readonly Dictionary<int, (ActorRig Rig, ActorState Actor, CombatReactions.Reaction Reaction)> glassBellows = new();
+    private readonly Dictionary<int, (ActorRig Rig, ActorState Actor, CombatReactions.Reaction Reaction)> glassBellows = new(), leverPressers = new();
     private readonly Dictionary<int, float> openBungs = new();
     /// <summary>The cooking tables whose mortar is in someone's hands this frame, so it is off the counter.</summary>
     private readonly HashSet<int> grinding = new();
@@ -381,6 +384,9 @@ public partial class WorldView : Node3D {
         WarmImpactBlood(warmStage);
         blasts = new BlastView(this, this);
         BlastView.Warm(warmStage);
+        shotguns = new ShotgunView(this, scene);
+        ShotgunView.Warm(warmStage);
+        WoundView.Warm(warmStage);
         PileShape.Warm(World.Data);
         DoorCheckView.Warm();
         WorldModels.Warm(warmStage); PileShape.Stage(warmStage, World.Data); LakeDressing.Warm(warmStage);
@@ -411,6 +417,7 @@ public partial class WorldView : Node3D {
         overlay = new Overlay { Paint = PaintOverlay }; AddChild(overlay);
         World.PlayerActed += PlayerActed;
         World.CombatImpacted += ShowCombatImpact;
+        World.ShotFired += ShowShot;
     }
 
     private ActorRig MakePlayerRig(string shirt, bool local) {
@@ -424,7 +431,26 @@ public partial class WorldView : Node3D {
     public override void _ExitTree() {
         World.PlayerActed -= PlayerActed;
         World.CombatImpacted -= ShowCombatImpact;
+        World.ShotFired -= ShowShot;
     }
+
+    /// <summary>Shows a shot fired within sight on the window's own level: its flash, smoke and pellets.</summary>
+    public void ShowShot(Shot shot) {
+        if (shot.CaveFloor.HasValue != World.Caves.Underground ||
+            shot.CaveFloor is float floor && Math.Abs(floor - World.Caves.Floor) >= CaveMap.StepHeight ||
+            World.Player.DistanceSquaredTo(shot.From) > 4 * World.Data.SightRadius * World.Data.SightRadius) return;
+        shotguns.Show(shot);
+        ShotsShown++;
+    }
+
+    /// <summary>
+    /// Whether a player's figure aims their shotgun at the pointer: they hold it ready, stand upright on open ground
+    /// and do nothing else but stand or move.
+    /// </summary>
+    private static bool AimsShotgun(PlayerState who, ActorAction action, ActorState state, bool atDoor) =>
+        Shotguns.Aims(who) && who.Backpack[who.Selected] > 0 && !atDoor && !state.Surface.Crossing && who.PierShed == 0
+        && Caves.StanceOf(who) == CaveStance.Standing
+        && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Brake;
 
     /// <summary>Shows a blow where it landed in this scene, as the struck actor starts to move with it.</summary>
     internal void ShowCombatImpact(CombatImpact hit) {
@@ -440,6 +466,10 @@ public partial class WorldView : Node3D {
         int droplets = hit.Fatal ? 19 : 10 + (int)Math.Min(hit.Damage, 6);
         Burst(contact, ImpactBlood, droplets, hit.Fatal ? 3.3f : 2.6f, .65f, 10, .055f,
             floor: ground, push: away * .85f);
+        // A shot from close by that tears the body throws blood and scraps on past it.
+        if (hit.Wound == Wound.None) return;
+        Burst(contact, ImpactBlood, 26, 5.2f, .8f, 10, .07f, floor: ground, push: away * 1.6f);
+        Burst(contact, WoundView.Flesh, 7, 4.2f, .9f, 12, .05f, floor: ground, push: away * 1.3f);
     }
 
     // Made once: passing a plain string converts it to a new StringName on every call.
@@ -518,6 +548,12 @@ public partial class WorldView : Node3D {
     internal string ShirtOfPlayer(int id) => World.PlayerById(id) is PlayerState player ? ShirtOf(player) : Shirts[0];
 
     public ActorAction PlayerAnimation => player.Action;
+    /// <summary>Whether a player's figure shows a shotgun in its hands.</summary>
+    public bool ShotgunShown(int id) => shotguns.Muzzle(id) != null;
+    /// <summary>Where the muzzles of a player's shotgun are drawn and the way its barrels point, or null when it is not in their hands.</summary>
+    public (Vector3 Muzzle, Vector3 Way)? ShotgunBarrels(int id) => shotguns.Barrels(id);
+    /// <summary>How many shots this window has drawn.</summary>
+    public int ShotsShown { get; private set; }
     public float PlayerAnimationTime => player.Time;
     /// <summary>The window's own player's rig, as last posed.</summary>
     public ActorRig PlayerRig => playerRig;
@@ -620,6 +656,53 @@ public partial class WorldView : Node3D {
     private float PixelsPerUnit => GetViewport().GetVisibleRect().Size.Y / camera.Size;
     public Vector2 Screen(Vector2 p) => Screen(p, 0);
     public Vector2 Screen(Vector2 p, float height) { SyncCamera(); return camera.UnprojectPosition(To3(p, height)); }
+
+    private static readonly Hit[] WolfHit = [new(.3f, 0, .85f)];
+
+    /// <summary>
+    /// The spot in the world a gun's aim dot is on, at a point of the screen or, in first person, at its middle: in the
+    /// nearest wolf, worker or other player the line of sight passes through, else on the ground or the water it meets,
+    /// else, looking over the horizon, as far off as the player sees.
+    /// </summary>
+    public Vector3 AimPoint(Vector2 screen) {
+        SyncCamera();
+        if (FirstPerson) screen = GetViewport().GetVisibleRect().Size / 2;
+        var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
+        float? cave = World.Me.CaveFloor;
+        float nearest = float.MaxValue;
+        void Try(Vector2 at, Hit[] body) {
+            float floor = cave ?? World.WalkingHeight(at);
+            if (RayHits(origin - Vector3.Up * floor, direction, at, body, out float distance) && distance < nearest) nearest = distance;
+        }
+        if (cave != null) {
+            if (World.CaveDens.Hunt is { Stage: CaveDenStage.Standing } hunt) Try(hunt.Wolf, WolfHit);
+        } else {
+            foreach (var wolf in World.S.Wolves) {
+                if (!World.Sees(wolf.Pos)) continue;
+                var (tail, nose) = WolfBodies.Body(wolf);
+                for (int i = 0; i < 4; i++) Try(tail.Lerp(nose, i / 3f), WolfHit);
+            }
+            foreach (var worker in World.Workers) if (World.Sees(worker)) Try(worker.Pos, PersonHit);
+        }
+        foreach (var other in World.Players)
+            if (other != World.Me && other.RespawnIn <= 0 && other.CaveFloor.HasValue == cave.HasValue && other.Pos.DistanceTo(World.Player) <= World.Data.SightRadius)
+                Try(other.Pos, PersonHit);
+        // A little way into the body, so the shot goes through it and not past its edge.
+        if (nearest < float.MaxValue) return origin + direction * (nearest + .15f);
+        if (direction.Y > -1e-4f) return origin + direction * World.Data.SightRadius;
+        float ground = cave ?? World.WalkingHeight(World.Player);
+        var spot = origin;
+        // The ground is not level everywhere: look for it again at the height found where the sight line came down.
+        for (int tries = 0; tries < 3; tries++) {
+            spot = origin + direction * ((ground - origin.Y) / direction.Y);
+            if (cave != null) break;
+            var on = new Vector2(spot.X, spot.Z);
+            float there = World.WalkingHeight(on) + World.WaterDepth(on);
+            if (Math.Abs(there - ground) < .02f) break;
+            ground = there;
+        }
+        return spot;
+    }
 
     public Vector2 ToWorld(Vector2 screen, float? height = null) {
         TryGroundPoint(screen, out var at, height);
@@ -977,6 +1060,7 @@ public partial class WorldView : Node3D {
         foreach (var other in others.Values) other.Rig.Lanterns?.FollowHand(other.Rig, other.State);
         if (worldReplaced) blasts.Reset(World);
         blasts.Update(World, dt);
+        shotguns.Update(dt);
         dens.Update(World);
         worldReplaced = false;
         UpdateCounterHits(dt);
@@ -1053,12 +1137,12 @@ public partial class WorldView : Node3D {
 
     private void UpdateActors(float dt) {
         localWindup.Step(World, dt);
-        pumping.Clear(); pumpOperators.Clear(); glassBellows.Clear(); grinding.Clear(); swung.Clear(); cuttingStoneBricks.Clear(); openBungs.Clear();
+        pumping.Clear(); pumpOperators.Clear(); glassBellows.Clear(); leverPressers.Clear(); grinding.Clear(); swung.Clear(); cuttingStoneBricks.Clear(); openBungs.Clear();
         blowing.Clear();
         foreach (var forge in World.ThingsOf(ThingKind.Reinforced))
             if (forge.GlassBlower != 0) blowing[forge.GlassBlower] = forge;
         if (ShirtOf(World.Me) != playerShirt) {
-            playerShirt = ShirtOf(World.Me); playerRig.Root.QueueFree();
+            playerShirt = ShirtOf(World.Me); playerRig.Root.QueueFree(); shotguns.Forget(World.Me.Id);
             playerRig = MakePlayerRig(playerShirt, true);
         }
         bool moving = World.Me.SurfaceCrossing.LandingMovement ?? (World.Player.DistanceSquaredTo(player.Position) > .000001f);
@@ -1101,11 +1185,13 @@ public partial class WorldView : Node3D {
             if (ActorAnimation.SwingsOnTheMove(pulseAction)) pulseRemaining = 0;
         }
         action = WorkPose(action, subject);
+        bool aims = AimsShotgun(World.Me, action, player, door != null);
+        if (aims) { action = ActorAction.Aim; target = at + Vector2.FromAngle(World.Me.Aim); subject = null; }
         bool stopped = HitStopped(World.Player);
-        player.Update(stopped ? player.Position : at, action, target, stopped ? 0 : dt, door?.Backing ?? false,
+        player.Update(stopped ? player.Position : at, action, target, stopped ? 0 : dt, aims || (door?.Backing ?? false),
             ActorAnimation.SwingsOnTheMove(action) ? target : null, playedTime: KindlingTime(action, World.Me));
         if (FirstPerson && door == null &&
-            action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt or ActorAction.Kindle) {
+            action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt or ActorAction.Kindle or ActorAction.Aim) {
             // In first person the body faces the view, including while walking sideways or backward.
             player.Yaw = ActorAnimation.Yaw(FirstPersonForward, player.Yaw);
             player.Turning.Hold(player.Yaw);
@@ -1386,8 +1472,10 @@ public partial class WorldView : Node3D {
                 if (action is ActorAction.Jog or ActorAction.Run && Caves.StanceOf(p) != CaveStance.Standing) action = ActorAction.Walk;
                 facing = p.Pos + Vector2.FromAngle(p.CaveYaw);
             }
+            bool aims = AimsShotgun(p, action, state, door != null);
+            if (aims) { action = ActorAction.Aim; facing = at + Vector2.FromAngle(p.Aim); subject = null; }
             bool stopped = HitStopped(p.Pos);
-            state.Update(stopped ? state.Position : at, action, facing, stopped ? 0 : dt, door?.Backing ?? steered,
+            state.Update(stopped ? state.Position : at, action, facing, stopped ? 0 : dt, aims || (door?.Backing ?? steered),
                 ActorAnimation.SwingsOnTheMove(action) ? facing : null, playedTime: KindlingTime(action, p));
             state.Mark = Mark(subject, state, action);
             other.PulseRemaining = Math.Max(0, other.PulseRemaining - dt);
@@ -1405,7 +1493,7 @@ public partial class WorldView : Node3D {
             Groan(p, p.Pos);
         }
         foreach (var (id, other) in others)
-            if (!HasPlayer(id)) { other.Rig.Root.QueueFree(); others.Remove(id); }
+            if (!HasPlayer(id)) { other.Rig.Root.QueueFree(); others.Remove(id); shotguns.Forget(id); }
     }
 
     private bool HasWorker(int id) {
@@ -1451,6 +1539,7 @@ public partial class WorldView : Node3D {
         float downed, string? tool, DoorShown? door, StrawBedView sleep, CaveGait gait, float dt) {
         string? equipped = Lanterns.InHand(who);
         bool holdLantern = false;
+        ShotgunView.Hold? gun = null;
         float ground = who.CaveFloor ?? 0;
         // The figure takes the floor's small steps smoothly, and a change of level, as through the cave's mouth, at once.
         state.Ground = Math.Abs(ground - state.Ground) > CaveMap.StepHeight / 2 ? ground : Mathf.Lerp(state.Ground, ground, 1 - MathF.Exp(-16 * dt));
@@ -1491,8 +1580,22 @@ public partial class WorldView : Node3D {
                     pose = combatReactions.At(CombatantKind.Player, who.Id, Elapsed).Apply(pose, state.Yaw, freeHands);
                 var windup = state == player && door == null && !barrel && vessel == null && gait.Crawl < .5f && !state.Surface.Crossing
                     ? localWindup.Shown(gait.Low) : default;
+                // A shotgun takes both hands, at the shoulder while aiming and across the body in a sprint, or the right
+                // hand alone while the left holds a torch.
+                float aimYaw = ActorAnimation.Yaw(Vector2.FromAngle(who.Aim), state.Yaw);
+                if (state.Action is ActorAction.Aim or ActorAction.Run && ShotgunView.InHands(who, state.Action) && !gait.Low && door == null
+                    && !barrel && vessel == null && !state.Surface.Crossing && pull.PullL <= 0 && pull.PullR <= 0) {
+                    gun = shotguns.HoldOf(who.Id, rig);
+                    float reloading = !Shotguns.Reloading(who) ? gun.Reload.Set(0, World.Time) : Clocked(gun.Reload, who.ReloadTime, World.Remote, dt);
+                    pose = shotguns.Pose(gun, rig, pose, who, state, rig.Root.Rotation.Y, aimYaw, dt, reloading, torch);
+                    holdLantern = false;
+                }
                 ShowStanding(rig, state, pose, gait.Crawl > .5f ? null : tool, torch, door, dt, barrel, vessel,
                     leftHeld: holdLantern || pull.PullL > 0, rightHeld: pull.PullR > 0, gait: gait.Low ? gait : null, windup: windup);
+                if (gun != null) {
+                    shotguns.Place(gun, rig, who, state, World, aimYaw, rig.Root.Rotation.Y);
+                    if (gun.Gait.Landed) Sounds?.Play(Footsteps.Sound(World, state.Position), who == World.Me ? null : state.Position);
+                }
                 if (windup.Active && !ReviewPlayerHidden) localWindup.RememberYaw(rig.Root.Rotation.Y);
                 gait.Finish(rig, torch, flinch, CaveDenView.Kick(who.CaveHunt), CaveDenView.Punch(who.CaveHunt));
             }
@@ -1501,6 +1604,7 @@ public partial class WorldView : Node3D {
         if (CaveDenView.Dragged(who.CaveHunt)) CaveDenView.Drag(rig, who.CaveHunt!, To3(state.Position, state.Ground), who.TorchLit);
         rig.Lanterns?.Sync(World, who, equipped, holdLantern, ActorRig.TorchLightEnergy(night), state);
         if (downed == 0) PlaceSpecialPose(rig, state);
+        if (gun == null) shotguns.Hide(who.Id);
     }
 
     private bool UsesTool(ActorAction action, PlayerState who, string? tool) {
@@ -1670,6 +1774,7 @@ public partial class WorldView : Node3D {
             pumping[subject.Id] = Math.Max(pumping.GetValueOrDefault(subject.Id), Math.Clamp((ActorAnimation.PoseAt(action, actor.Time, false).Lean - 16) / 16, 0, 1));
             if (GlassBlowing.IsRecipe(subject)) glassBellows[subject.Id] = (rig, actor, combatReactions.At(kind, id, Elapsed));
         }
+        if (action == ActorAction.PressLever) leverPressers[subject.Id] = (rig, actor, combatReactions.At(kind, id, Elapsed));
         if (action == ActorAction.Grind) grinding.Add(subject.Id);
         // Hands close on what they gather twice a loop, and a rake rustles the leaves as it starts its pull.
         // Packing digs into the heap, grinding plays once a loop and a dig throws its soil aside once.
@@ -1704,7 +1809,7 @@ public partial class WorldView : Node3D {
             : action == ActorAction.Dig ? "dig_earth"
             : action is ActorAction.Pump or ActorAction.PumpWater ? "bellows_pump"
             : World.Data.Recipes.GetValueOrDefault(subject.Making)?.Sound is { Length: > 0 } made ? made
-            : subject.Kind == ThingKind.Anvil ? "anvil_work"
+            : subject.Kind is ThingKind.Anvil or ThingKind.WeaponStation ? "anvil_work"
             : subject.Kind is ThingKind.Bench or ThingKind.Mine or ThingKind.Pier ? "bench_work"
             : subject.Kind == ThingKind.Tree && action != ActorAction.Gather ? "chop_tree"
             : null;
@@ -1918,7 +2023,19 @@ public partial class WorldView : Node3D {
             carcass.From = dying.Root.Position - prop.Root.Position; carcass.HitIn = SwingLands(dying.Last + dying.KnockBack).In;
             carcass.Wolf.FallFrom(dying);
         }
+        if (prop is CarcassProp shot && t.Wound != Wound.None) {
+            shot.Wolf.ShowWound(t.Wound);
+            if (t.Wound.TakesLimb()) {
+                // The leg flies on the way the shot threw the wolf, or lies to a side its id picks when nobody saw it fall.
+                var back = new Vector2(shot.From.X, shot.From.Z);
+                var away = back.LengthSquared() > .0001f ? -back.Normalized() : Vector2.FromAngle(Thing.Variation(t.Id, 36) * Mathf.Tau);
+                shot.Severed = new SeveredLimb(prop.Root, WoundView.WolfLeg(), shot.From + Vector3.Up * .45f, away, t.Id);
+                shot.Severed.Show(appeared ? 0 : WoundView.FlightSeconds);
+            }
+        }
         // A chip that appears in front of the player was knocked off the rock beside it, and flies from there.
+        // Casings that appear in front of the player have just dropped out of a shotgun's opened barrels.
+        if (prop is CasingsProp dropped && appeared && BreechOver(t) is Vector3 breech) dropped.Eject(dropped.Count, breech);
         if (prop is LooseProp chip && appeared && ChippedFrom(t) is Thing rock) { chip.From = To3(rock.Pos) - prop.Root.Position + Vector3.Up * .7f; chip.Flight = 0; }
         // A page that appears in front of its player has just come off the tree beside it, and flutters down from its crown.
         if (prop is PageProp page && t.Kind == ThingKind.FallenPage && appeared) { page.Fall = 0; Sounds?.Play("paper_fall", t.Pos); }
@@ -2053,6 +2170,16 @@ public partial class WorldView : Node3D {
         }
     }
 
+    /// <summary>The opened breech of the shotgun whose reload threw these casings out: that of the reloading player nearest them.</summary>
+    private Vector3? BreechOver(Thing casings) {
+        Vector3? breech = null; float nearest = 4;
+        foreach (var p in World.Players) {
+            float off = p.Pos.DistanceSquaredTo(casings.Pos);
+            if (off < nearest && shotguns.Breech(p.Id) is Vector3 at) { breech = at; nearest = off; }
+        }
+        return breech;
+    }
+
     /// <summary>What a newly appeared loose piece came off, or null when no source is close enough.</summary>
     private Thing? ChippedFrom(Thing chip) {
         Thing? rock = null; float nearest = (GatherRules.ChipReach + .5f) * (GatherRules.ChipReach + .5f);
@@ -2125,6 +2252,15 @@ public partial class WorldView : Node3D {
             case PageProp page when page.Fall < PageShape.FallSeconds:
                 PageShape.Fly(page, t.Id, dt);
                 break;
+            case CasingsProp casings when casings.Count != t.Remaining:
+                // More casings on a heap have just been thrown out of a shotgun opened beside it.
+                int more = t.Remaining - casings.Count;
+                casings.Show(t.Remaining);
+                if (more > 0 && BreechOver(t) is Vector3 opened) casings.Eject(more, opened);
+                break;
+            case CasingsProp casings when casings.Flying:
+                casings.Fly(dt);
+                break;
             case LooseProp chip when chip.Flight < WorldModels.ChipFlight + WorldModels.ChipSettle:
                 // An arc under gravity from the rock, spinning steadily round its middle, then a short skid to a stop where it lies.
                 chip.Flight += dt;
@@ -2180,6 +2316,7 @@ public partial class WorldView : Node3D {
                 if (!carcass.Landed && since >= 0) { carcass.Landed = true; if (watched) Sounds?.Play("wolf_hit", t.Pos); }
                 carcass.Body.Position = carcass.From * (1 - thrown);
                 carcass.Wolf.Fall(dying);
+                if (watched || carcass.Landed) carcass.Severed?.Show(Math.Max(0, since));
                 // Butchering flattens the carcass while the blood pool spreads out from under it.
                 carcass.Wolf.Root.Scale = new Vector3(1, .6f + .4f * WorldModels.Fullness(t), 1);
                 carcass.Wolf.Root.Position = new Vector3(wobble * .03f, 0, 0);
@@ -2250,6 +2387,21 @@ public partial class WorldView : Node3D {
                 break;
             case AnvilProp anvil:
                 if (live) anvil.Hammer.Show(swung.Contains(t.Id) ? null : World.BenchTool(t, "hammer"));
+                break;
+            case WeaponStationProp station:
+                if (!live) break;
+                station.Chisel.Show(World.BenchTool(t, "chisel"));
+                station.Hammer.Show(swung.Contains(t.Id) ? null : World.BenchTool(t, "hammer"));
+                if (leverPressers.TryGetValue(t.Id, out var presser)) {
+                    // The press turns to whoever works it. Its lever comes down as a shell starts, is held, and comes up as the shell is done.
+                    var (rig, actor, reaction) = presser;
+                    float share = Clocked(station.Pressing, t.Progress, live, dt) / Shotguns.PressSeconds;
+                    float weight = Mathf.SmoothStep(0, .15f, actor.Time);
+                    station.Face(actor.Position);
+                    station.Press(ActorAnimation.LeverPressed(share) * weight, t.Processing);
+                    rig.Show(ActorAnimation.LeverPress(actor.Pose, station.Pressed, weight), null, false);
+                    rig.HoldPumpHandle(station.BelowKnob, station.KnobAt, weight, reaction);
+                } else if (station.Pressed > 0) station.Press(Mathf.MoveToward(station.Pressed, 0, dt * 3));
                 break;
             case BenchProp bench:
                 // Slotted tools lie on the bench top, but for a hammer in someone's hands.

@@ -103,6 +103,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             if (Launch.Has("--panel")) panel.Select(cabin);
         }
         if (Launch.Value("--wolf-scene") is string wolves) view.AddChild(new WolfReview { World = world, View = view, Cabin = world.Things.First(t => t.Kind == ThingKind.Hut), Scene = wolves });
+        if (Launch.Value("--shotgun-scene") is string shotgun) view.AddChild(new ShotgunReview { World = world, View = view, Scene = shotgun });
     }
 
     /// <summary>Playable mining at the blocked exit, with optional automatic mining for a recording.</summary>
@@ -1021,7 +1022,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 var pile = world.Add(ThingKind.Pile, Spot(i));
                 int amount = Math.Max(1, (int)(pile.Inventory.Slots * pile.Inventory.StackOf(goods[i]) * share));
                 if (goods[i] == Firebugs.Item) world.Firebugs.Catch(pile.Inventory, amount);
-                else if (goods[i] == Lanterns.Item) for (int n = 0; n < amount; n++) pile.Inventory.Add(world.Lanterns.NewEmpty());
+                else if (Item.IsObject(goods[i])) for (int n = 0; n < amount; n++) pile.Inventory.Add(Item.Empty(goods[i], world.S.NextId++));
                 else pile.Inventory.Add(goods[i], amount);
             }
             var compost = world.Add(ThingKind.Pile, Spot(goods.Length)); compost.Compost = true;

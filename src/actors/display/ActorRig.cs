@@ -70,6 +70,14 @@ public sealed class ActorRig {
     /// A lower part comes before the part it hangs from, so taking them out in order leaves each whole.
     /// </summary>
     internal Node3D[] Sever() => [head, elbowL, elbowR, shoulderL, shoulderR, kneeL, kneeR, legL, legR, hips];
+    /// <summary>The whole arm or leg a wound took off, its lower part hanging from it, to hide it on the body or lay it apart.</summary>
+    internal Node3D Limb(Wound wound) => wound switch {
+        Wound.LeftArm => shoulderL,
+        Wound.RightArm => shoulderR,
+        Wound.LeftLeg => legL,
+        Wound.RightLeg => legR,
+        _ => throw new ArgumentOutOfRangeException(nameof(wound), wound, "Only a limb comes off.")
+    };
     /// <summary>The ordinary eyes and brows, which close-ups can replace without changing the rig.</summary>
     internal Node3D FaceMarks { get; }
     /// <summary>The player's backpack and its straps, which a film hides before the journey starts; null on other skins.</summary>
@@ -594,6 +602,7 @@ public sealed class ActorRig {
         if (name is "steel_hammer" or "wood_hammer") return Hammer(name == "steel_hammer");
         if (name is "stone_chisel" or "steel_chisel") return Chisel(name == "steel_chisel");
         if (name == "bug_net") return BugNet();
+        if (name == Shotguns.Item) return ShotgunShape.AsTool();
         bool steelTool = name.StartsWith("steel");
         string handle = steelTool ? "e87d1e" : "8a5a32", head = steelTool ? "c9d3d8" : "5b5f62";
         float metal = steelTool ? .85f : .45f;

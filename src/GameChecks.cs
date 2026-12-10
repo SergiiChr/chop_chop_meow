@@ -892,6 +892,7 @@ public partial class Game {
             Test(CheckForegroundCanopyFadesOnlyOverBuildings);
             await RunWolfUIChecks();
             await RunSwingsUIChecks();
+            await RunShotgunUIChecks();
             await TestClean(CheckCarriedStackShowsItsCount);
             await TestClean(CheckWindowsMoveByDragAndOpenInTheirUsualSpots);
             await TestClean(CheckFilterWindowOpensOnScreenBesideAMovedPanel);

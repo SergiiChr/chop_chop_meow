@@ -9,15 +9,15 @@ namespace ChopChopMeow;
 /// </summary>
 internal sealed class CombatCorpses(World world) {
     internal Thing Leave(PlayerState victim, Vector2 at, Vector2 fallToward, float visibleAfter = 0,
-        HumanCorpseStart start = HumanCorpseStart.Standing) =>
+        HumanCorpseStart start = HumanCorpseStart.Standing, Wound wound = Wound.None) =>
         Leave(at, victim.CaveFloor,
-            new HumanCorpse(HumanCorpseKind.Player, victim.Shirt, fallToward.Angle(), world.Time, visibleAfter, start, victim.Id));
+            new HumanCorpse(HumanCorpseKind.Player, victim.Shirt, fallToward.Angle(), world.Time, visibleAfter, start, victim.Id, wound));
 
-    internal Thing Leave(Worker victim, Vector2 fallToward) {
+    internal Thing Leave(Worker victim, Vector2 fallToward, Wound wound = Wound.None) {
         var start = victim.WorkState is WorkerWorkState.Resting or WorkerWorkState.Perching
             ? HumanCorpseStart.Seated : HumanCorpseStart.Standing;
         return Leave(victim.Pos, null,
-            new HumanCorpse(HumanCorpseKind.Worker, 0, fallToward.Angle(), world.Time, Start: start, ActorId: victim.Id));
+            new HumanCorpse(HumanCorpseKind.Worker, 0, fallToward.Angle(), world.Time, Start: start, ActorId: victim.Id, Wound: wound));
     }
 
     private Thing Leave(Vector2 at, float? floor, HumanCorpse body) {
@@ -50,5 +50,5 @@ internal sealed class CombatCorpses(World world) {
 
     private static bool ValidPose(HumanCorpse body, float now, float day) =>
         float.IsFinite(body.FallYaw) && body.DiedAt >= 0 && body.DiedAt <= now && now - body.DiedAt < day
-        && body.VisibleAfter >= 0 && body.VisibleAfter < day && body.ActorId >= 0 && Enum.IsDefined(body.Start);
+        && body.VisibleAfter >= 0 && body.VisibleAfter < day && body.ActorId >= 0 && Enum.IsDefined(body.Start) && Enum.IsDefined(body.Wound);
 }

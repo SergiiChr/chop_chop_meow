@@ -134,7 +134,7 @@ public sealed class Caves(World world) {
     /// </summary>
     public static bool BuildsBelow(ThingKind kind) => kind is ThingKind.Chest or ThingKind.Campfire or ThingKind.StrawBed
         or ThingKind.Furnace or ThingKind.Reinforced or ThingKind.Anvil or ThingKind.Bench or ThingKind.Toolstation
-        or ThingKind.Cooktable or ThingKind.Cannery or ThingKind.Packer
+        or ThingKind.Cooktable or ThingKind.Cannery or ThingKind.Packer or ThingKind.WeaponStation
         or ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern or ThingKind.ExplosiveCharge;
 
     internal const string NotBelow = "That cannot go up underground.";

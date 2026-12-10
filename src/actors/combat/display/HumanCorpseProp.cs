@@ -49,6 +49,9 @@ internal sealed class HumanCorpseProp : Prop {
     private readonly bool startsProne;
     private readonly float yaw;
     private Vector3 landingOffset;
+    private readonly SeveredLimb? severed;
+    /// <summary>The limb a close shot took off, lying apart, or null.</summary>
+    internal SeveredLimb? Severed => severed;
     private Handoff? handoff;
     internal readonly record struct Handoff(Pose Pose, Transform3D Frame);
     private float posed = -1;
@@ -79,6 +82,16 @@ internal sealed class HumanCorpseProp : Prop {
         else if (thing.CaveFloor is float floor && ValleyCaves.Map.Spot(thing.Pos, floor, out var spot) &&
             spot.Stance != CaveStance.Standing)
             lowStart = CavePoses.PoseAt(0, 0, 1, spot.Stance == CaveStance.Crawling ? 1 : 0, false, false, 0, 0);
+        if (corpse is { Wound: not Wound.None } wounded) {
+            var skin = shirt != null ? ActorSkin.Player : ActorSkin.Worker;
+            var spare = new ActorRig(skin, shirt);
+            // The limb leaves the joint it hung from as the body stood, and flies the way the shot threw the body.
+            bool arm = wounded.Wound is Wound.LeftArm or Wound.RightArm, left = wounded.Wound is Wound.LeftArm or Wound.LeftLeg;
+            var joint = new Basis(Vector3.Up, yaw) * new Vector3((left ? 1 : -1) * (arm ? ActorRig.ShoulderOut : ActorAnimation.LegSide), arm ? 1.25f : .8f, 0);
+            if (WoundView.Mark(rig, spare, wounded.Wound) is Node3D limb)
+                severed = new SeveredLimb(Root, limb, joint, Vector2.FromAngle(wounded.FallYaw), thing.Id);
+            spare.Root.Free();
+        }
         ShowAge(FallSeconds, 0);
         posed = -1;
     }
@@ -93,6 +106,7 @@ internal sealed class HumanCorpseProp : Prop {
     internal void ShowAge(float age, float visibleAfter) {
         bool visible = age >= visibleAfter;
         if (Body.Visible != visible) Body.Visible = visible;
+        severed?.Show(visibleAfter > 0 ? WoundView.FlightSeconds : age);
         if (!visible) return;
         float progress = visibleAfter > 0 ? 1 : Math.Clamp(age / FallSeconds, 0, 1);
         if (progress == posed) return;
