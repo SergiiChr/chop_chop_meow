@@ -123,7 +123,7 @@ public sealed class StrikePoints {
                     if (prop is TreeProp tree) height *= Math.Min(tree.GrowthScale, 1);
                     return WorldView.To3(trunk + (from - trunk).Normalized() * radius, height);
                 }
-            case ThingKind.Anvil or ThingKind.Bench: {
+            case ThingKind.Anvil or ThingKind.Bench or ThingKind.WeaponStation: {
                     var box = prop.Body.GlobalTransform * WorldModels.Bounds(prop.Body);
                     var near = new Vector2(Math.Clamp(from.X, box.Position.X + TopInset, box.End.X - TopInset), Math.Clamp(from.Y, box.Position.Z + TopInset, box.End.Z - TopInset));
                     // What stands on the work top widens the box round it: walk in toward the middle until the top is under the hammer.

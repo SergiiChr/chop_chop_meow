@@ -36,6 +36,16 @@ public sealed class Swings(World world) {
     private const int BodySections = 7;
     /// <summary>Heights of people above their feet as they stand, bend, sit or lie down.</summary>
     private const float StandingTop = 1.75f, BentTop = 1.3f, SeatedTop = 1.15f, LowTop = .65f;
+
+    /// <summary>How high a player's body stands in the way of a swing or a shot: lying, crawling, bent under a low ceiling or upright.</summary>
+    internal static float TopOf(PlayerState player) => player.Mauled || player.SleepingAt != 0 ? LowTop : Caves.StanceOf(player) switch {
+        CaveStance.Bent => BentTop,
+        CaveStance.Crawling => LowTop,
+        _ => StandingTop
+    };
+
+    /// <summary>The same for a worker, seated or upright.</summary>
+    internal static float TopOf(Worker worker) => worker.WorkState is WorkerWorkState.Resting or WorkerWorkState.Perching ? SeatedTop : StandingTop;
     // Seeded, so a recording of a fight plays the same every time.
     private readonly Random rolls = new(7919);
     private readonly Random friendlyRolls = new(7927);
@@ -272,12 +282,7 @@ public sealed class Swings(World world) {
             if (player == attacker || player.RespawnIn > 0 || Doorways.Indoors(player) || hits.Contains(player)) continue;
             if (floor.HasValue != player.CaveFloor.HasValue ||
                 (floor, player.CaveFloor) is (float here, float there) && Math.Abs(here - there) >= CaveMap.StepHeight) continue;
-            float top = player.Mauled || player.SleepingAt != 0 ? LowTop : Caves.StanceOf(player) switch {
-                CaveStance.Bent => BentTop,
-                CaveStance.Crawling => LowTop,
-                _ => StandingTop
-            };
-            if (!Touches(player.Pos, player.CaveFloor, top)) continue;
+            if (!Touches(player.Pos, player.CaveFloor, TopOf(player))) continue;
             hits.Add(player);
             if (weapon?.IsBucket == true) world.Play("bucket_hit", player.Pos);
             world.HurtByPlayer(player, Damage(swing, friendlyRolls));
@@ -289,8 +294,7 @@ public sealed class Swings(World world) {
             var worker = workers[i];
             // A worker boarding a ferry, aboard it or coming off it is out of a swing's way, as one in Town is.
             if (worker.Passage is not (Passage.None or Passage.ToLanding) || worker.WorkState == WorkerWorkState.Underground || hits.Contains(worker)) continue;
-            float top = worker.WorkState is WorkerWorkState.Resting or WorkerWorkState.Perching ? SeatedTop : StandingTop;
-            if (!Touches(worker.Pos, null, top)) continue;
+            if (!Touches(worker.Pos, null, TopOf(worker))) continue;
             hits.Add(worker);
             if (weapon?.IsBucket == true) world.Play("bucket_hit", worker.Pos);
             world.HurtWorker(worker, Damage(swing, friendlyRolls));
