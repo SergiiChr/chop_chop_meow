@@ -31,6 +31,11 @@ public sealed class WolfHunt(World world) {
 
     /// <summary>The share of their own pace below which a player's move counts as standing still.</summary>
     private const float StandingPace = .25f;
+    /// <summary>
+    /// Seconds a player has to stand before their run counts as over: longer than the gap between two of their window's
+    /// reports, since the server's copy moves only as those come in while a bite goes by the newest of them.
+    /// </summary>
+    private const float CourseHeld = .12f;
 
     /// <summary>
     /// A wolf in pursuit can match a faster player's pace and still close the gap.
@@ -112,11 +117,12 @@ public sealed class WolfHunt(World world) {
         if (packHold is LightHold.CirclesFire or LightHold.HeldByTorch)
             world.WolfFollow.Arrange(hunters, packHold == LightHold.CirclesFire ? fire : null);
         var player = world.S.Actor;
-        var moved = player.Door == Doorway.None && player.LastHuntPosition is { } last && last.Warp == player.Warp
-            ? player.Pos - last.Pos : Vector2.Zero;
+        bool followed = player.Door == Doorway.None && player.LastHuntPosition is { } last && last.Warp == player.Warp;
+        var moved = followed ? player.Pos - player.LastHuntPosition!.Value.Pos : Vector2.Zero;
         // The server's copy of a player who has stopped still creeps toward their last report: that is no run.
         float slowest = dt * world.PlayerSpeed * StandingPace;
-        var course = moved.LengthSquared() >= slowest * slowest ? moved.Normalized() : Vector2.Zero;
+        if (moved.LengthSquared() >= slowest * slowest) { player.HuntCourse = moved.Normalized(); player.HuntStood = 0; } else if (!followed || (player.HuntStood += dt) > CourseHeld) player.HuntCourse = Vector2.Zero;
+        var course = player.HuntCourse;
         player.LastHuntPosition = (player.Pos, player.Warp);
         // A wounded player invites a leap for the throat. While light holds the pack back, only a wolf that turned on them leaps.
         if (!world.Downed && world.S.Health <= World.TakedownHealth && !world.DoorTug.Tugged && !AnyLeaping(hunters)) {

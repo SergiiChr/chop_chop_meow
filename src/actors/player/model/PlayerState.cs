@@ -155,6 +155,9 @@ public sealed class PlayerState {
     internal float Still;
     /// <summary>Where the pack last saw the player, so a wolf starting a bite can lead their run.</summary>
     internal (Vector2 Pos, int Warp)? LastHuntPosition;
+    /// <summary>The way the pack last saw the player run, a unit vector or zero, and the seconds they have stood since.</summary>
+    internal Vector2 HuntCourse;
+    internal float HuntStood;
     internal bool Busy, PackAttack;
     /// <summary>The direction and posture of a fatal wolf blow, until the simulation brings the player down.</summary>
     internal (Vector2 Direction, bool Prone)? FatalWolfBlow;

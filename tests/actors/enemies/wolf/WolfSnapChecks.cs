@@ -19,6 +19,9 @@ public static class WolfSnapChecks {
         Test(CheckStartingASprintAfterTheSnarlGetsClear, data);
         Test(CheckTurningAfterTheSnarlGetsClearAndStoppingInItsWayDoesNot, data);
         Test(CheckStoppingAsTheWolfLandsIsBitten, data);
+        Test(CheckASecondWolfLeadsARunnerBetweenTheirReports, data);
+        Test(CheckSlowingToAJogInTheWolfsWayIsBitten, data);
+        Test(CheckAPlayerMovingOffAtBitingDistanceGetsTheWholeWarning, data);
         Test(CheckAChangeOfSprintDirectionDodges, data);
         Test(CheckAWolfMakesRoomForACloseBite, data);
         Test(CheckAWolfLeapsForwardAtAnOncomingRunner, data);
@@ -187,6 +190,68 @@ public static class WolfSnapChecks {
         Require(WolfSnap.InAir(wolf), "the wolf should be about to land");
         WalkThroughSnap(world, Vector2.Zero, .2f);
         Require(world.Health == 100 - data.WolfBite, "a sprinter who stops in the last tenth of a second should still be bitten");
+    }
+
+    /// <summary>
+    /// While a wolf is in its bite, the host's copy of its player moves only as their window's reports come in, 20 a
+    /// second. A second wolf that picks its landing between two of them still leads a straight runner and bites.
+    /// </summary>
+    private static void CheckASecondWolfLeadsARunnerBetweenTheirReports(GameData data) {
+        // From further and further behind, so the second wolf comes within reach on one tick after another of the first's bite.
+        for (float behind = 1.5f; behind < 2.05f; behind += .1f) {
+            for (int phase = 0; phase < 3; phase++) {
+                var world = NightWorld(data);
+                world.Me.Sprinting = true;
+                Vector2 window = world.Player, reported = window;
+                world.PlaceBiteTarget = _ => world.MoveTo(reported);
+                Wolf? second = null;
+                bool began = false;
+                // The copy glides after the reports for half a second before the wolves come.
+                for (int tick = -30; tick < 150 && !(began && !WolfSnap.Active(second!)); tick++) {
+                    if (tick == 0) {
+                        PlaceWolf(world, new Wolf { Pos = world.Player - Vector2.Right * 1.4f });
+                        second = PlaceWolf(world, new Wolf { Pos = world.Player + new Vector2(-behind, 1), Galloping = true });
+                    }
+                    Nourished(world);
+                    window += Vector2.Right * world.PlayerSpeed / 60;
+                    if ((tick + 30 + phase) % 3 == 0) reported = window;
+                    world.MoveTo(world.Player.Lerp(reported, 1 - MathF.Exp(-12f / 60)));
+                    world.Tick(1f / 60);
+                    began |= second != null && WolfSnap.Active(second);
+                }
+                Require(began && second!.Skid > 0,
+                    $"a second wolf should bite a straight sprinter whose reports come in between its ticks (from {behind:0.0} m behind, report {phase} ticks off): began {began}, missed {second!.Recover > 0}");
+            }
+        }
+    }
+
+    /// <summary>A sprinter who drops to a jog on the same line is overtaken by the leap aimed ahead of them: its jaws close on them as it passes.</summary>
+    private static void CheckSlowingToAJogInTheWolfsWayIsBitten(GameData data) {
+        var world = NightWorld(data);
+        world.Me.Sprinting = true;
+        WalkThroughSnap(world, Vector2.Right, .16f);
+        var wolf = PlaceWolf(world, new Wolf { Pos = world.Player - Vector2.Right * 1.4f });
+        WalkThroughSnap(world, Vector2.Right, .24f);
+        Require(WolfSnap.Winding(wolf), "the wolf should have picked its landing behind the sprinter");
+        world.Me.Sprinting = false;
+        WalkThroughSnap(world, Vector2.Right, .7f);
+        Require(world.Health == 100 - data.WolfBite, "a leap that passes through a sprinter who slowed to a jog should bite them");
+    }
+
+    /// <summary>
+    /// A wolf standing at biting distance bites at once only a player who runs into it: one who moves away or across
+    /// gets the whole last stride and leap after its snarl.
+    /// </summary>
+    private static void CheckAPlayerMovingOffAtBitingDistanceGetsTheWholeWarning(GameData data) {
+        foreach (var (way, name) in new[] { (Vector2.Left, "away"), (Vector2.Up, "across"), (Vector2.Up.Rotated(Mathf.DegToRad(10)), "across and a little nearer") }) {
+            var world = NightWorld(data);
+            WalkThroughSnap(world, way, .16f);
+            var wolf = PlaceWolf(world, new Wolf { Pos = world.Player + Vector2.Right });
+            WalkThroughSnap(world, way, .04f);
+            Require(WolfSnap.Winding(wolf), $"a wolf a metre off should snarl at a player moving {name}");
+            Require(WolfSnap.Remaining(wolf) > WolfSnap.Windup + WolfSnap.Flight - .1f,
+                $"a player moving {name} should get the whole warning, not a bite in {WolfSnap.Remaining(wolf):0.00} s");
+        }
     }
 
     private static void CheckAChangeOfSprintDirectionDodges(GameData data) {
