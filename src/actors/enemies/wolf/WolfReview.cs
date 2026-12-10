@@ -8,11 +8,11 @@ namespace ChopChopMeow;
 /// Developer review fixture for <c>--wolf-scene</c>: wolves by a cabin at dusk, moved by a script and run by the game's own
 /// rules, for a look at how they turn on a patrol, turn to a player they smell and howl, feed on one they brought down,
 /// eat a worker's body left by a fight, follow one who waved a torch at them, charge through a campfire as a pack, fight one with an axe,
-/// and bite at one who weaves, steps aside or runs straight.
+/// bite at one who weaves, steps aside or runs straight, and come at one who cannot be hurt, by daylight.
 /// </summary>
 public sealed partial class WolfReview : Node {
     /// <summary>The scenes <c>--wolf-scene</c> takes.</summary>
-    public static readonly string[] Scenes = { "patrol", "howl", "feast", "body", "follow", "campfire", "rout", "stand", "fight", "weave", "dodge", "flee", "meet", "circle", "hits" };
+    public static readonly string[] Scenes = { "patrol", "howl", "feast", "body", "follow", "campfire", "rout", "stand", "fight", "weave", "dodge", "flee", "meet", "practice", "circle", "hits" };
     public World World = null!;
     public WorldView View = null!;
     public Thing Cabin = null!;
@@ -80,9 +80,7 @@ public sealed partial class WolfReview : Node {
             // on them: a target to try swings on, left to whoever holds the keys. --wolf-track writes down every frame of it.
             "circle" => new (float, Action)[] {
                 (0, () => {
-                    // The world's clock stays at dusk, when wolves are out, and only the light is the day's.
-                    View.LitAt = World.Data.DaySeconds * .45f;
-                    World.Player = open; World.S.Backpack.Add("steel_axe", 1); World.S.Backpack.Add("steel_pick", 1);
+                    Daylit(open);
                     circleCentre = open + new Vector2(CircleRadius + 1.2f, 0);
                     Patrol(circleCentre + new Vector2(-CircleRadius, 0), 90);
                 }),
@@ -94,6 +92,9 @@ public sealed partial class WolfReview : Node {
             "meet" => new (float, Action)[] {
                 (0, () => { World.Player = open; World.S.Backpack.Add("steel_axe", 1); Hunters(new Vector2(7, .5f), new Vector2(9, -2.5f)); }),
             },
+            // Lit as by day, two wolves come at a player with a steel axe and a steel pickaxe on the hotbar, whose health
+            // never drops: a fight to practise on, left to whoever holds the keys.
+            "practice" => new (float, Action)[] { (0, () => { Daylit(open); Hunters(new Vector2(7, .5f), new Vector2(9, -2.5f)); }) },
             // A player with a steel axe stands up to two wolves: a step aside from each bite once the wolf snarls, and a chop at a wolf that staggers after missing.
             "dodge" => new (float, Action)[] {
                 (0, () => { World.Player = open; World.S.Backpack.Add("steel_axe", 1); Hunters(new Vector2(6, .5f), new Vector2(9, -2.5f)); }),
@@ -109,6 +110,16 @@ public sealed partial class WolfReview : Node {
 
     /// <summary>Puts the player inside the cabin behind a locked door, where no wolf smells them.</summary>
     private void StayIn() { World.Player = Doorways.DoorPoint(Cabin); World.S.Sheltered = Cabin.Id; Cabin.Locked = true; }
+
+    /// <summary>
+    /// Lights the scene as by day and stands the player at a spot with a steel axe and a steel pickaxe on the hotbar, the axe in hand.
+    /// The world's clock stays at dusk, when wolves are out, and only the light is the day's.
+    /// </summary>
+    private void Daylit(Vector2 at) {
+        View.LitAt = World.Data.DaySeconds * .45f;
+        World.Player = at; World.S.Backpack.Add("steel_axe", 1); World.S.Backpack.Add("steel_pick", 1);
+        World.SetHotbar(1, "steel_pick"); World.SetHotbar(0, "steel_axe");
+    }
 
     /// <summary>Sets a wolf patrolling from a spot on a heading in degrees, east at 0 and south at 90, leaving the cabin alone.</summary>
     private void Patrol(Vector2 from, float degrees) => World.S.Wolves.Add(new Wolf { Pos = from, Heading = Mathf.DegToRad(degrees), Tried = { Cabin.Id } });
@@ -180,7 +191,7 @@ public sealed partial class WolfReview : Node {
         (1.7f, 0, 0), (1.7f, 0, 90), (1.7f, 0, 180), (1.7f, 20, 0), (1.7f, -20, 90), (.6f, 0, 180), (.6f, 0, 90), (2.1f, 0, 0), (1.1f, 60, 0)
     ];
     private int hitSwing = -1;
-    /// <summary>The time of day the scene starts at, which <c>hits</c> and <c>circle</c> hold so their wolf stays out and night does not fall.</summary>
+    /// <summary>The time of day the scene starts at, which <c>hits</c>, <c>circle</c> and <c>practice</c> hold so their wolves stay out and night does not fall.</summary>
     private float heldTime;
 
     /// <summary>
@@ -407,6 +418,8 @@ public sealed partial class WolfReview : Node {
         // A scene keeps its player alive, so the wolves on them can be looked at for longer than the game gives them;
         // all but the feast keep them above half health too, where no wolf leaps for the throat.
         World.S.Health = Math.Max(World.S.Health, Scene == "feast" ? DoorwayReview.KeptAlive : World.TakedownHealth + 10);
+        // The practice fight's player is as good as new after every bite.
+        if (Scene == "practice") { World.S.Time = heldTime; World.S.Health = FoodEffects.NormalLimit; }
         if (Scene == "circle") { Circle(); return; }
         if (Scene == "hits") { Hits(); return; }
         if (Scene is "weave" or "flee") Run();
