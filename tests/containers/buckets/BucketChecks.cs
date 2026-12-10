@@ -14,7 +14,8 @@ internal static class BucketChecks {
         Test(CheckABucketOfJamIsEatenALiterAtATime, data);
         Test(CheckAHeldPourEmptiesTheBucketALiterEveryHalfSecond, data);
         Test(CheckLettingGoStopsThePour, data);
-        Test(CheckAnEmptyBucketOrAFarSpotPoursNothing, data);
+        Test(CheckAnEmptyBucketPoursNothing, data);
+        Test(CheckASpotBeyondReachPoursNothing, data);
     }
 
     private static void CheckABucketOfWaterIsDrunkALiterAtATime(GameData data) {
@@ -39,7 +40,7 @@ internal static class BucketChecks {
     private static void CheckAHeldPourEmptiesTheBucketALiterEveryHalfSecond(GameData data) {
         var world = EmptyWorld(data);
         string bucket = HoldBucket(world, BerryJam.Liquid, 3);
-        Require(world.Pouring.Begin(0, world.Player + Vector2.Right, 1), "a bucket of jam should pour onto open ground in reach");
+        Require(world.BucketPours.Begin(0, world.Player + Vector2.Right, 1), "a bucket of jam should pour onto open ground in reach");
         world.Tick(.4f);
         Require(Vessels.LitersIn(world.Backpack, bucket) == 3, "nothing should pour before half a second");
         world.Tick(.2f);
@@ -53,20 +54,24 @@ internal static class BucketChecks {
     private static void CheckLettingGoStopsThePour(GameData data) {
         var world = EmptyWorld(data);
         string bucket = HoldBucket(world, Water.Liquid, 10);
-        Require(world.Pouring.Begin(0, world.Player, 1), "a bucket of water should pour at the player's feet");
+        Require(world.BucketPours.Begin(0, world.Player, 1), "a bucket of water should pour at the player's feet");
         world.Tick(.6f);
-        world.Pouring.Cancel(1);
+        world.BucketPours.Cancel(1);
         world.Tick(2);
         Require(Vessels.LitersIn(world.Backpack, bucket) == 9 && world.Me.PourAttempt == 0, "letting go after one liter should keep the other nine");
     }
 
-    private static void CheckAnEmptyBucketOrAFarSpotPoursNothing(GameData data) {
+    private static void CheckAnEmptyBucketPoursNothing(GameData data) {
         var world = EmptyWorld(data);
         Give(world, Bucket.Item);
         world.SelectInHand(Bucket.Item);
-        Require(!world.Pouring.Begin(0, world.Player, 1), "an empty bucket has nothing to pour");
+        Require(!world.BucketPours.Begin(0, world.Player, 1), "an empty bucket has nothing to pour");
+    }
+
+    private static void CheckASpotBeyondReachPoursNothing(GameData data) {
+        var world = EmptyWorld(data);
         string bucket = HoldBucket(world, Water.Liquid, 4);
-        Require(!world.Pouring.Begin(0, world.Player + Vector2.Right * 3, 2), "a spot beyond reach should wait for the player to walk there");
+        Require(!world.BucketPours.Begin(0, world.Player + Vector2.Right * 3, 2), "a spot beyond reach should wait for the player to walk there");
         world.Tick(2);
         Require(Vessels.LitersIn(world.Backpack, bucket) == 4, "no pour should have started");
     }

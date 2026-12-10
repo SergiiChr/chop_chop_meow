@@ -70,6 +70,7 @@ public partial class Game {
         await Frames();
     }
 
+    /// <summary>A double click on a cooking table's jam eats a liter of it where it lies, and picks nothing up.</summary>
     private async Task CheckDoubleClickingJamInACookingTableEatsALiter() {
         var table = Hosted.Add(ThingKind.Cooktable, Hosted.Player + new Vector2(2, 0));
         Hosted.SetRecipe(table, BerryJam.Liquid);

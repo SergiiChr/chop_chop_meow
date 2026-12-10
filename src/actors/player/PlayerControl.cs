@@ -376,22 +376,22 @@ public sealed class PlayerControl {
     private Vector2 PourBucket(Vector2 direction, bool right) {
         if (pouringAt is not Vector2 at) return direction;
         if (!right || Mode is not ClickMode.Normal || direction != Vector2.Zero || cabinApproach.Active || interactionApproach.Active
-            || world.Occupied || !cursor.Empty || world.Pouring.SelectedBucket == null
-            || pourInto != null && (world.Find(pourInto.Id) == null || !world.Pouring.Waters(pourInto))) { StopPour(); return direction; }
-        if (!world.Pouring.InReach(pourInto, at)) {
+            || world.Occupied || !cursor.Empty || world.BucketPours.SelectedBucket == null
+            || pourInto != null && (world.Find(pourInto.Id) == null || !world.BucketPours.Waters(pourInto))) { StopPour(); return direction; }
+        if (!world.BucketPours.InReach(pourInto, at)) {
             if (pourAttempt != 0) { StopPour(); return direction; }
             return world.Player.DirectionTo(at);
         }
         if (pourAttempt == 0) {
             int attempt = ++pourPress;
-            if (!world.Pouring.Begin(pourInto?.Id ?? 0, at, attempt)) { pouringAt = null; pourInto = null; return direction; }
+            if (!world.BucketPours.Begin(pourInto?.Id ?? 0, at, attempt)) { pouringAt = null; pourInto = null; return direction; }
             pourAttempt = attempt;
         }
         return direction;
     }
 
     private void StopPour() {
-        if (pourAttempt != 0) world.Pouring.Cancel(pourAttempt);
+        if (pourAttempt != 0) world.BucketPours.Cancel(pourAttempt);
         pouringAt = null; pourInto = null; pourAttempt = 0;
     }
 
@@ -507,8 +507,8 @@ public sealed class PlayerControl {
         if (Mode is ClickMode.Dig && (t is { Roams: true } ||
             t?.Kind is ThingKind.Pier or ThingKind.Boat && view.TryGroundPoint(at, out var beach, raisedSand: true) && Beach.IsSand(beach.Round()))) t = null;
         // A bucket holding water or jam pours out on open ground, and waters a farm plot or planted sapling that takes it; an empty one swings.
-        if (Mode is ClickMode.Normal && world.Pouring.SelectedBucket != null
-            && (t != null ? world.Pouring.Waters(t) : view.PickWorker(at) == null)) {
+        if (Mode is ClickMode.Normal && world.BucketPours.SelectedBucket != null
+            && (t != null ? world.BucketPours.Waters(t) : view.PickWorker(at) == null)) {
             gathering = null; lifting = null;
             pourInto = t;
             pouringAt = t?.Pos ?? view.ToWorld(at).Round();

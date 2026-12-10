@@ -491,7 +491,7 @@ public sealed partial class World {
         Boats = new Boats(this); Ferries = new Ferries(this); Carts = new Carts(this);
         Farms = new Farms(this); SteelPipes = new SteelPipes(this);
         Holes = new GroundHoles(this); Replaced += Holes.Reset;
-        Pouring = new BucketPouring(this); Replaced += Pouring.Reset;
+        BucketPours = new BucketPouring(this); Replaced += BucketPours.Reset;
         Beach = new Beach(this);
         Trees = new TreePlanting(this); Replaced += Trees.Reset;
         Nettles = new Nettles(this);
@@ -524,7 +524,7 @@ public sealed partial class World {
     internal WolfMeals WolfMeals { get; }
     public Farms Farms { get; }
     public GroundHoles Holes { get; }
-    public BucketPouring Pouring { get; }
+    public BucketPouring BucketPours { get; }
     public TreePlanting Trees { get; }
     public LeafSpots LeafSpots { get; }
     public Nettles Nettles { get; }
@@ -3202,7 +3202,7 @@ public sealed partial class World {
             else S.Actor.Stung = false;
         }
         Holes.Work(dt);
-        Pouring.Work(dt);
+        BucketPours.Work(dt);
         Piers.PlayerTick(dt);
         if (Dead) { S.RespawnIn = Math.Max(0, S.RespawnIn - dt); if (!Dead) Respawn(); } else {
             float drain = NeedsDrain, fed = S.Hunger;

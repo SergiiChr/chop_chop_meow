@@ -12,20 +12,14 @@ public sealed class BucketPouring(World world) {
     internal const float Reach = GroundHoles.Reach;
 
     /// <summary>The selected bucket while it holds water or jam, or null.</summary>
-    internal string? SelectedBucket {
-        get {
-            string item = world.InHand != "" ? world.InHand : world.HotbarItem(world.ActiveHotbar);
-            if (!Bucket.Is(item)) return null;
-            int count = world.InHand != "" ? world.Backpack[item] : world.HotbarCount(world.ActiveHotbar);
-            return count > 0 && Vessels.LitersIn(world.S.Backpack.Object(item)) > 0 ? item : null;
-        }
-    }
+    internal string? SelectedBucket =>
+        world.SelectedItem is var item && Bucket.Is(item) && Vessels.LitersIn(world.S.Backpack.Object(item)) > 0 ? item : null;
 
     /// <summary>Whether the selected bucket waters a thing: it holds water, and the thing is a farm plot or planted sapling with room for it.</summary>
     internal bool Waters(Thing t) => SelectedBucket is string bucket && Vessels.LiquidIn(world.S.Backpack.Object(bucket)) == Water.Liquid && WaterRoom(t) > 0;
 
-    /// <summary>The liters of water a farm plot or a planted sapling still takes, 0 for anything else.</summary>
-    internal int WaterRoom(Thing t) => t.Kind == ThingKind.Farm ? world.Farms.WaterRoom(t)
+    /// <summary>The liters of water a farm plot or a planted sapling still takes, 0 for anything else; a ripe plot, which shows no water slot, is harvested instead.</summary>
+    internal int WaterRoom(Thing t) => t.Kind == ThingKind.Farm ? t.FarmStage == FarmStage.Ripe ? 0 : world.Farms.WaterRoom(t)
         : TreePlanting.NeedsWater(t) ? t.Inventory.Room(Water.Liquid) : 0;
 
     /// <summary>Whether the acting player stands close enough to pour into <paramref name="into"/>, or onto the ground at <paramref name="at"/> without one.</summary>
@@ -83,7 +77,7 @@ public sealed class BucketPouring(World world) {
         player.PourClock = 0;
     }
 
-    /// <summary>The ground spot a player pours onto, or the tile they began on while pouring into a thing.</summary>
+    /// <summary>The ground spot a player pours onto, or the tile of the plot or sapling they water.</summary>
     internal static Vector2 Position(PlayerState player) {
         int index = player.PouringTile - 1;
         return new Vector2(index % Terrain.Size, index / Terrain.Size);

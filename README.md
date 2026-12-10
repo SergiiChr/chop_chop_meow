@@ -353,6 +353,7 @@ Their page then says "Carrying a barrel" or "Carrying a packed crate" above thei
   A backpack slot waits 200 ms for a second click before picking up a stack. Food, bottles, buckets and torches allow 400 ms in both the backpack and the hotbar.
 - Double-click food or drink in open storage or a station to eat or drink it where it lies: one item, or one liter of a liquid lying loose, such as a cooking table's jam, or held in a bottle, bucket or barrel there.
   Such a slot waits 400 ms for a second click before picking up its stack; other storage slots pick up at once.
+  A farm plot's, sapling's or tunnel's water is not for drinking.
 - Raw food such as raw meat or wheat says it needs cooking first. What each food restores is set per item in `src/world/model/GameTables.cs`.
 - A held stack put on storage clicked in the world, such as a chest, goes into it. An item only selected on the hotbar never does.
 - Chests, placed crates, the tool station and compost have a funnel button beside close that opens their input and output filters in one window.
@@ -526,7 +527,7 @@ A full stomach lasts one in-game day and a full water gauge lasts one day; a day
 Raw meat cannot be eaten.
 Your refillable bottle holds three liters, each restoring one third of the water gauge.
 Put a steel barrel into the Roof barrel slot in the Tools window to the left of the cabin page to mount it on the roof.
-Drop a bottle or bucket of water on the mounted barrel, or Shift-click or Ctrl-click one with the cabin page open, to pour it in; what does not fit stays in the vessel.
+Drop a bottle or bucket of water on the mounted barrel, or Shift-click or Ctrl-click one with the cabin page open, to pour it in; what does not fit stays in the vessel, and a full barrel says so.
 Pick up the mounted barrel and put it down on a bottle or bucket to fill that vessel from it; the barrel stays mounted.
 At bedtime, the barrel serves everyone's thirst first and fills bottles second, both in the order they entered.
 When players wake, any water left in the barrel goes to their thirst in the same order.
@@ -984,13 +985,14 @@ Filling from an empty stack fills one barrel in the opened cell and stores the r
 The pour needs room for the split before it uses any water.
 Sorting the backpack or swapping the opened barrel's cell returns you to the backpack.
 Shift-click or Ctrl-click a vessel to pour into an open barrel, including vessels bound to the hotbar.
-Pick up a barrel holding water or jam and put it down on a bottle or bucket that takes its liquid, in the backpack or in open storage, to fill that vessel as far as it goes; the barrel stays in its slot and on the cursor.
+Pick up a barrel holding water or jam and put it down on a bottle or bucket that takes its liquid, in the backpack or in open storage, to fill that vessel as far as it goes; the barrel stays in its slot, and on the cursor while it still holds some.
+The tool station keeps its vessels empty, so a barrel fills none there.
 A placed barrel's single filter names its liquid, like a pile's filter names its resource.
 A barrel put down empty takes no water from workers until its filter names water; one put down with water in it names water at once.
 A barrel holds 50 liters.
 A steel bucket holds 10 liters and hangs by its handle on the tool rack.
 Selected on the hotbar or in hand, a bucket of water or jam pours out while right-click is held on open ground: the player walks to the spot and tips it, a liter every half second, and the liquid is gone.
-Held on a farm plot or a planted sapling, a bucket of water waters it the same way, from the plot's edge, until it takes no more.
+Held on a farm plot that is not ripe or a planted sapling, a bucket of water waters it the same way, from the plot's edge, until it takes no more; a ripe plot is harvested instead.
 An empty bucket swings at the pointer on right-click.
 
 A placed barrel offers Haul.

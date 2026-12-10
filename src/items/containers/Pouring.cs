@@ -135,21 +135,23 @@ public sealed partial class World {
 
     /// <summary>
     /// The liters a barrel from a box pours into the bottle or bucket in a cell it is dropped on: what the barrel holds, as far as
-    /// the vessel there takes that liquid and has room for it; 0 when it fills nothing there.
+    /// the vessel there takes that liquid and has room for it, and the thing <paramref name="into"/> that owns the cell holds
+    /// it filled, unlike a tool station; 0 when it fills nothing there.
     /// Whether another player holds either is for the move to say.
     /// </summary>
-    public int BarrelFill(Inventory from, string barrel, Inventory to, int cell) {
+    public int BarrelFill(Inventory from, string barrel, Inventory to, int cell, Thing? into) {
         if (!Barrel.Is(barrel) || Vessels.LiquidIn(from.Object(barrel)) is not string liquid) return 0;
         if ((uint)cell >= (uint)to.Layout.Count) return 0;
         var slot = to.Layout[cell];
         if (Data.VesselOf(slot.Item, liquid) is not VesselDef v) return 0;
+        if (into != null && to == into.Inventory && FullVessel(v) is var full && !Holds(into, full.Key, full)) return 0;
         int held = Item.IsKey(slot.Item) ? Vessels.LitersOf(slot, v.Empty, liquid) : 0;
         return held < 0 ? 0 : Math.Min(Vessels.LitersIn(from.Object(barrel)), v.Capacity - held);
     }
 
     /// <summary>Fills the bottle or bucket in a cell from a barrel, as <see cref="BarrelFill"/> says; the barrel stays in its cell, emptier. Returns the liters poured.</summary>
-    private int FillFromBarrel(Inventory from, string barrel, Inventory to, int cell) {
-        int pour = BarrelFill(from, barrel, to, cell);
+    private int FillFromBarrel(Inventory from, string barrel, Inventory to, int cell, Thing? into) {
+        int pour = BarrelFill(from, barrel, to, cell, into);
         if (pour == 0) return 0;
         string vessel = to.Layout[cell].Item, liquid = Vessels.LiquidIn(from.Object(barrel))!;
         if (SetFill(to, vessel, liquid, Vessels.LitersIn(to.Object(vessel)) + pour, cell) == null) return 0;
@@ -263,7 +265,15 @@ public sealed partial class World {
             return moved;
         }
         // Several vessels alike, as a Ctrl move takes them, pour or move together, as one stack of them did.
-        if (PoursInto(into, to, item, from.Object(item)) is VesselDef poured) return PourAlike(from, item, to, into, poured, quantity, room);
+        if (PoursInto(into, to, item, from.Object(item)) is VesselDef poured) {
+            int vessels = PourAlike(from, item, to, into, poured, quantity, room);
+            // A roof barrel that takes nothing is full, or it or the vessel is held by another player.
+            if (vessels == 0 && into?.Kind == ThingKind.Hut) {
+                bool full = Barrel.In(into.Inventory) is string mounted && into.Inventory.Free(mounted) > 0 && Barrels.Room(into) == 0;
+                Say(full ? "The roof barrel is full." : HeldByAnother);
+            }
+            return vessels;
+        }
         return TransferLike(from, to, item, Math.Min(quantity, room), automated: false);
     }
 

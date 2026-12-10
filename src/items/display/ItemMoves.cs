@@ -100,9 +100,10 @@ public sealed class ItemMoves(UiKit kit, BlackHole blackHole, HeldCursor cursor)
                 if (world.FillBlock(box, world.S.Backpack, id) is string dry) { kit.Notify(dry); cell.Shake(); return; }
                 kit.Run(() => Stack(box, world.S.Backpack, id, near));
             },
-            // A double click on food or drink, such as a cooking table's jam, eats or drinks it where it lies.
+            // A double click on food or drink in storage or a station, such as a cooking table's jam, eats or drinks it where it lies;
+            // a farm plot's, sapling's or tunnel's water is not for drinking.
             Use = () => { if (item() is string id) kit.Run(() => world.Consume(box, id)); },
-            CanUse = () => item() is string id && world.Edible(box, id),
+            CanUse = () => (near.IsStorage || world.IsStation(near.Kind)) && item() is string id && world.Edible(box, id),
         };
     }
 }

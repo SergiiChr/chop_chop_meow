@@ -307,7 +307,7 @@ public static class ReplantingChecks {
         var world = EmptyWorld(data);
         var sapling = PlantAnAcorn(world);
         string bucket = HoldBucket(world, Water.Liquid, 10);
-        Require(world.Pouring.Begin(sapling.Id, sapling.Pos, 1), "a bucket of water should start watering a planted acorn in reach");
+        Require(world.BucketPours.Begin(sapling.Id, sapling.Pos, 1), "a bucket of water should start watering a planted acorn in reach");
         world.Tick(.5f * TreePlanting.WaterNeeded + .1f);
         Require(!TreePlanting.NeedsWater(sapling) && Vessels.LitersIn(world.Backpack, bucket) == 10 - TreePlanting.WaterNeeded,
             "five liters poured a half second apart should start the sapling growing and leave five in the bucket");

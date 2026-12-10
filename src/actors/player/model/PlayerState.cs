@@ -133,7 +133,7 @@ public sealed class PlayerState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PourAttempt { get; set; }
     /// <summary>The farm plot or sapling a pour waters, or zero for one onto open ground.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PourTarget { get; set; }
-    /// <summary>The tile a pour onto open ground lands on, one plus its index in the map's rows.</summary>
+    /// <summary>The tile a pour lands on, on open ground or under the plot or sapling it waters: one plus its index in the map's rows.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PouringTile { get; set; }
     /// <summary>The item selected on the hotbar, which shows in the player's hand, so other machines can show it.</summary>
     public string Selected { get; set; } = "";

@@ -1,3 +1,4 @@
+using System.Linq;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -48,6 +49,8 @@ internal static class BarrelChecks {
         Test(CheckABucketDroppedOnTheRoofBarrelSlotPoursIntoIt, data);
         Test(CheckTheRoofBarrelDroppedOnABucketFillsIt, data);
         Test(CheckABarrelDroppedOnABottleFillsItWithWhatItHolds, data);
+        Test(CheckABarrelFillsNoBucketOnTheToolStation, data);
+        Test(CheckAFullRoofBarrelSaysSo, data);
     }
 
     private static void CheckTheRoofBarrelDroppedOnABucketFillsIt(GameData data) {
@@ -62,6 +65,28 @@ internal static class BarrelChecks {
         Require(Vessels.Count(cabin.Inventory, Barrel.Item, Water.Liquid, 40 - capacity) == 1 && world.Held != null,
             "the roof barrel should keep the rest of its water and stay held from its slot");
         world.Release();
+    }
+
+    private static void CheckABarrelFillsNoBucketOnTheToolStation(GameData data) {
+        var world = EmptyWorld(data);
+        var rack = world.Add(ThingKind.Toolstation, world.Player + Vector2.Right * 2);
+        StockVessel(world, rack.Inventory, Bucket.Item, Water.Liquid, 0);
+        string barrel = GiveVessel(world, Barrel.Item, Water.Liquid, 20);
+        world.Hold(world.Backpack.Inventory, SlotOf(world.Backpack, barrel), 1);
+        PutDown(world, rack.Inventory, SlotOf(rack.Inventory, Bucket.Item), 1);
+        world.Release();
+        Require(rack.Inventory[Bucket.Item] == 1 && Vessels.LitersIn(world.Backpack, barrel) == 20, "the tool station holds only empty buckets, so a barrel should fill none there");
+    }
+
+    private static void CheckAFullRoofBarrelSaysSo(GameData data) {
+        var world = EmptyWorld(data);
+        var cabin = world.Add(ThingKind.Hut, world.Player + Vector2.Down * 2);
+        StockVessel(world, cabin.Inventory, Barrel.Item, Water.Liquid, Barrel.Capacity);
+        string bottle = GiveVessel(world, Water.Empty, Water.Liquid, 3);
+        var messages = new System.Collections.Generic.List<string>();
+        world.Notify = messages.Add;
+        Require(world.Transfer(world.Backpack, cabin.Inventory, bottle, 1) == 0 && messages.SequenceEqual(["The roof barrel is full."]),
+            $"a bottle on a full roof barrel should pour nothing and say the barrel is full, which said: {string.Join(" / ", messages)}");
     }
 
     private static void CheckABarrelDroppedOnABottleFillsItWithWhatItHolds(GameData data) {

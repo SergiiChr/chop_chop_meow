@@ -60,7 +60,7 @@ public partial class PagePanel {
                 // A building's own rules answer at once, so a slot that will not take the stack shakes; a liquid with no vessel to go into also says why.
                 // A barrel dropped on a bottle or bucket it can fill pours into it, wherever the barrel may go.
                 Takes = takes ?? (held => held.Stack is HeldStack stack
-                    && (world.HeldBox is Inventory from && world.BarrelFill(from, stack.Item, inventory(), slot) > 0 || Accepts(stack.Item) && Fills(stack.Item))),
+                    && (world.HeldBox is Inventory from && world.BarrelFill(from, stack.Item, inventory(), slot, container) > 0 || Accepts(stack.Item) && Fills(stack.Item))),
                 Put = (_, units) => kit.Run(() => moves.PutDown(inventory(), slot, units, container, put == null ? null : (item, count) => put(slot, item, count))),
                 Batch = On(batch),
                 Use = On(use),

@@ -140,8 +140,8 @@ public sealed partial class World {
             case Verb.BeginDig: Holes.Begin(c.At, c.Count); break;
             case Verb.CancelDig: Holes.Cancel(c.Count); break;
             case Verb.FinishDig: Holes.Finish(c.Count); break;
-            case Verb.BeginPour: Pouring.Begin(c.Target, c.At, c.Count); break;
-            case Verb.CancelPour: Pouring.Cancel(c.Count); break;
+            case Verb.BeginPour: BucketPours.Begin(c.Target, c.At, c.Count); break;
+            case Verb.CancelPour: BucketPours.Cancel(c.Count); break;
             case Verb.TakeUpPath: GravelPaths.TakeUp(Terrain.TileAt(c.At)); break;
             case Verb.TakeUpPipe: Construction.TakeUpPipe(Terrain.TileAt(c.At)); break;
             case Verb.PlaceCrate: Preferring(S.Backpack, c.Count, () => PlaceCrate(c.Item, c.At, c.Rotation)); break;
@@ -336,10 +336,10 @@ public sealed partial class World {
         // Reject a stale move rather than moving a different item.
         if ((uint)sourceSlot >= (uint)from.Layout.Count || from.Layout[sourceSlot].Item != item) return 0;
         if (from.Layout[sourceSlot].HeldByOther(S.Actor.Id) || to.Layout[targetSlot].HeldByOther(S.Actor.Id)) { Say(HeldByAnother); return 0; }
-        // A barrel dropped on a bottle or bucket fills it and stays where it lies.
-        if (FillFromBarrel(from, item, to, targetSlot) > 0) return 1;
-        if (from != to && BoxBlock(b, to, item) is string refused) { Say(refused); return 0; }
         var into = b > 0 ? Find(b / BoxCodes) : null;
+        // A barrel dropped on a bottle or bucket fills it and stays where it lies.
+        if (FillFromBarrel(from, item, to, targetSlot, into) > 0) return 1;
+        if (from != to && BoxBlock(b, to, item) is string refused) { Say(refused); return 0; }
         if (from != to && FillBlock(from, to, item, into) is string dry) { Say(dry); return 0; }
         if (quantity > 0 && from != to && into?.Kind == ThingKind.Packer && to == into.Inventory) {
             int room = PackingRoom(into, item);
