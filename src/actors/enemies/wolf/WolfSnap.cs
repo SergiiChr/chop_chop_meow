@@ -61,8 +61,8 @@ public sealed class WolfSnap(World world) {
     }
 
     /// <summary>
-    /// The wolf snarls and picks its landing: where a player who keeps the <paramref name="course"/> and pace they have
-    /// now will be when its jaws close.
+    /// The wolf snarls and picks its landing: where a player who keeps their <paramref name="course"/>, at the jog or
+    /// sprint they are in, will be when its jaws close.
     /// </summary>
     internal bool Commit(Wolf wolf, Vector2 course, bool throat) {
         bool outside = world.S.Actor.Door == Doorway.None;

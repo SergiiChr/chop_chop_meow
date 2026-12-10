@@ -30,14 +30,17 @@ internal static class WolfDodgeSteps {
     /// <summary>How many chases each plan is played over, half of them with lag.</summary>
     public const int Chases = 12;
     /// <summary>The seconds a frame, a window's position report and a server's update take, as in <see cref="Net"/>.</summary>
-    private const float Frame = 1 / 60f, Report = .05f, Update = 1 / 30f;
+    private const float Frame = 1 / 60f, Report = Net.InputInterval, Update = Net.SnapshotInterval;
     /// <summary>Seconds a message takes each way in the chases with lag, as through the network check's relay.</summary>
     private const float Lag = .08f;
 
-    /// <summary>How many of the chases end in a bite, for a player who reacts <paramref name="reaction"/> seconds after seeing the snarl.</summary>
-    public static int Bites(GameData data, Plan plan, float reaction) {
+    /// <summary>
+    /// How many of the chases end in a bite, for a player who reacts <paramref name="reaction"/> seconds after seeing the
+    /// snarl. Half of them are played with lag, or none when <paramref name="lagged"/> is false.
+    /// </summary>
+    public static int Bites(GameData data, Plan plan, float reaction, bool lagged = true) {
         int bites = 0;
-        for (int chase = 0; chase < Chases; chase++) if (Bitten(data, plan, reaction, chase % 2 * Lag, chase)) bites++;
+        for (int chase = 0; chase < Chases; chase++) if (Bitten(data, plan, reaction, lagged ? chase % 2 * Lag : 0, chase)) bites++;
         return bites;
     }
 
@@ -70,7 +73,7 @@ internal static class WolfDodgeSteps {
                 if (updates.Dequeue().Snarled && !seen) { seen = true; turnIn = reaction; }
             if ((turnIn -= Frame) <= 0 && reacts) { heading = away.Rotated(Mathf.Pi / 2); turnIn = float.PositiveInfinity; }
             bool sprinting = heading != Vector2.Zero && plan is not (Plan.JogOn or Plan.JogAndTurn);
-            window += momentum.Step(heading, Frame) * (data.MoveSpeed(sprinting) * Frame);
+            window += momentum.Advance(heading, Frame) * (data.MoveSpeed(sprinting) * Frame);
             Require(world.CanStand(window), "the chase should stay on open ground");
             if ((reportIn -= Frame) <= 0) { reportIn += Report; reports.Enqueue((time + Delay(random, lag), window, sprinting)); }
 
@@ -80,7 +83,7 @@ internal static class WolfDodgeSteps {
                 newest = report.At; world.Me.Sprinting = report.Sprinting;
             }
             Nourished(world);
-            world.MoveTo(world.Player.Lerp(newest, 1 - MathF.Exp(-Frame * 12)));
+            world.MoveTo(Net.Glide(world.Player, newest, Frame));
             world.Tick(Frame);
             if (world.Health < 100) return true;
             bool active = WolfSnap.Active(wolf);

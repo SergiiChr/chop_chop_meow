@@ -342,8 +342,8 @@ public partial class WorldView {
             var wanted = clip.EndsWith(" back") ? PlayerControl.KeyDirection(beat % 2 == 0 ? 1 : -1, 0)
                 : clip.EndsWith(" stop") ? beat % 2 == 0 ? PlayerControl.KeyDirection(1, 0) : Vector2.Zero
                 : (beat % 4) switch { 0 => PlayerControl.KeyDirection(1, 0), 1 => PlayerControl.KeyDirection(0, -1), 2 => PlayerControl.KeyDirection(-1, 0), _ => PlayerControl.KeyDirection(0, 1) };
-            var step = reviewMomentum.Step(wanted, dt) * ReviewSpeed(action) * dt;
-            var shown = ActorAnimation.InStep(step == Vector2.Zero ? ActorAction.Idle : action, reviewMomentum.Phase, action == ActorAction.Run);
+            var step = reviewMomentum.Advance(wanted, dt) * ReviewSpeed(action) * dt;
+            var shown = ActorAnimation.InStep(step == Vector2.Zero ? ActorAction.Idle : action, reviewMomentum.Step, action == ActorAction.Run);
             reviewActor.Update(reviewActor.Position + step, shown, reviewActor.Position + reviewMomentum.Heading, dt);
             Pose(reviewRigs[0], reviewActor, null);
             return;
@@ -570,7 +570,7 @@ public partial class WorldView {
                     } else {
                         float bound = Math.Min(1, missed / WolfSnap.MissBound);
                         gap = close - WolfSnap.MissBoundLength * bound;
-                        wolf.Stumble(bound, (missed - WolfSnap.MissBound) / WolfSnap.MissStagger, Elapsed, dt);
+                        wolf.Miss(bound, (missed - WolfSnap.MissBound) / WolfSnap.MissStagger, Elapsed, dt);
                         place.Y = bound < 1 ? Movement.Rise(missed, WolfSnap.MissBound) : 0;
                     }
                     place = To3(track * gap, place.Y);

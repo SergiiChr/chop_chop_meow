@@ -2628,7 +2628,7 @@ public partial class WorldView : Node3D {
             } else if (wolf.Recover > 0 && !landed) {
                 // A miss: one bound on past where it bit, then it staggers where it stands.
                 float bound = 1 - (wolf.Recover - WolfSnap.MissStagger) / WolfSnap.MissBound;
-                model.Stumble(bound, 1 - wolf.Recover / WolfSnap.MissStagger, Elapsed + wolf.Id % 7, dt);
+                model.Miss(bound, 1 - wolf.Recover / WolfSnap.MissStagger, Elapsed + wolf.Id % 7, dt);
                 if (WolfSnap.Bounding(wolf)) rise = Movement.Rise(bound * WolfSnap.MissBound, WolfSnap.MissBound);
             } else if (skidding && !landed) {
                 model.Brake(moved.Length(), dt);

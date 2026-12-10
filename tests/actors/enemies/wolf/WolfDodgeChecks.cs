@@ -11,6 +11,7 @@ public static class WolfDodgeChecks {
     public static void Run(GameData data) {
         Test(CheckKeepingOnIsBitten, data);
         Test(CheckATurnAfterTheSnarlGetsClear, data);
+        Test(CheckATurnWithinTheReactionTimeGetsClear, data);
         Test(CheckATurnAsTheWolfLandsIsBitten, data);
     }
 
@@ -22,6 +23,12 @@ public static class WolfDodgeChecks {
     private static void CheckATurnAfterTheSnarlGetsClear(GameData data) {
         foreach (var plan in new[] { Plan.SprintAndTurn, Plan.JogAndTurn, Plan.StandAndStep })
             Require(Bites(data, plan, .3f) == 0, $"a turn 0.3 seconds after the wolf is seen to snarl should get clear ({plan})");
+    }
+
+    /// <summary>On a line without lag, the player has 0.45 seconds from seeing the snarl to turn.</summary>
+    private static void CheckATurnWithinTheReactionTimeGetsClear(GameData data) {
+        foreach (var plan in new[] { Plan.SprintAndTurn, Plan.JogAndTurn, Plan.StandAndStep })
+            Require(Bites(data, plan, .45f, lagged: false) == 0, $"a turn 0.45 seconds after the wolf is seen to snarl should get clear without lag ({plan}), not be bitten in {Bites(data, plan, .45f, lagged: false)} of {Chases} chases");
     }
 
     private static void CheckATurnAsTheWolfLandsIsBitten(GameData data) {

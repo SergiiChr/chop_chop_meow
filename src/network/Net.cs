@@ -44,7 +44,7 @@ public partial class Net : Node {
     public const string LostLine = "Lost the connection to the host.";
     public const string ServerStopped = "The game's server stopped.";
     private const string NotOpened = "The host has not opened the game to other players.";
-    private const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
+    internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
     private const int Protocol = 62;
@@ -443,7 +443,7 @@ public partial class Net : Node {
     }
 
     /// <summary>Most of the way there each frame, so thirty updates a second read as steady movement; a long way off is a jump.</summary>
-    private static Vector2 Glide(Vector2 from, Vector2 to, float dt) => from.DistanceTo(to) > MaxStep ? to : from.Lerp(to, 1 - MathF.Exp(-dt * 12));
+    internal static Vector2 Glide(Vector2 from, Vector2 to, float dt) => from.DistanceTo(to) > MaxStep ? to : from.Lerp(to, 1 - MathF.Exp(-dt * 12));
 
     /// <summary>Sends an action with the player's position and sprint state rather than waiting for the next walk report.</summary>
     private void Send(Command c) {
@@ -562,8 +562,8 @@ public partial class Net : Node {
     public void Echo(string sound, Vector2 at) {
         if (!Hosting) return;
         echoes++;
-        // A first hit can finish its brief wince between snapshots.
-        if (sound is "tool_air_swing" or "wolf_hit" or "bucket_hit" or "explosion" or "rock_blast") Rpc(MethodName.HearReliably, sound, at);
+        // A first hit can finish its brief wince between snapshots, and a snarl is the only warning of a bite that is heard.
+        if (sound is "tool_air_swing" or "wolf_hit" or "wolf_snarl" or "bucket_hit" or "explosion" or "rock_blast") Rpc(MethodName.HearReliably, sound, at);
         else Rpc(MethodName.Hear, sound, at);
     }
 

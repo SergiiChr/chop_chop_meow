@@ -68,6 +68,8 @@ public sealed class ActorState {
     // How fast the legs turn to the way travelled and the trunk to the aim, as shares of the way a second, and how far
     // behind the travel the aim lies, as a cosine, before the legs go backwards and before they go forwards again.
     private const float LegsTurnRate = 26, TrunkTurnRate = 25, BacksBeyond = -.2f, FrontWithin = .2f;
+    /// <summary>The pace from which a body turns to face the way it goes, in metres a second; slower, it keeps the way it last turned to.</summary>
+    private const float FacesItsWayFrom = .6f;
     /// <summary>The way the body last turned to, in radians, and where that left it facing after the last frame.</summary>
     private float heading, settled;
     private float pace;
@@ -87,8 +89,11 @@ public sealed class ActorState {
         // Something else turned the body since the last frame, as the first-person view does: that is where it faces now.
         if (Yaw != settled) heading = Yaw;
         // Standing with nothing to face, it finishes turning the way it last went or faced, so a short step turns it all the way.
-        var toward = moving && !backing ? position - Position : facingTarget - position;
-        float yaw = toward.LengthSquared() < 0.0001f ? heading : ActorAnimation.Yaw(toward, Yaw);
+        bool travels = moving && !backing;
+        var toward = travels ? position - Position : facingTarget - position;
+        // A move is judged by its pace, not by how far one frame took it, so the body turns alike at any frame rate.
+        bool nowhere = travels ? moved < FacesItsWayFrom * dt : toward.LengthSquared() < 0.0001f;
+        float yaw = nowhere ? heading : MathF.Atan2(toward.X, toward.Y);
         // A jump such as a respawn is no speed to lean into.
         float turned = 0;
         strides = false;

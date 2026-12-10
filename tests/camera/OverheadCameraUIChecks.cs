@@ -123,7 +123,7 @@ public partial class Game {
                 await Frames(1);
                 Require(!camera.GlobalBasis.Z.IsEqualApprox(start), "The camera must move in the slow frame.");
                 float up = camera.GlobalBasis.Y.Dot(WorldView.To3(world.Player - beforeTurn));
-                Require(up > 0 && world.Me.Step != MoveStep.Back, "Turning the camera during a slow frame must not reverse a held W.");
+                Require(up > 0 && world.Me.Step != MoveStep.Brake, "Turning the camera during a slow frame must not reverse a held W.");
             });
         } finally {
             Input.FlushBufferedEvents();

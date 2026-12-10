@@ -1076,8 +1076,8 @@ public static class ActorAnimation {
 
     /// <summary>The pose that shows a step of a player's run, or null while the gait itself shows it.</summary>
     public static ActorAction? StepAction(MoveStep step) => step switch {
-        MoveStep.Back => ActorAction.Brake,
-        MoveStep.Stop => ActorAction.Halt,
+        MoveStep.Brake => ActorAction.Brake,
+        MoveStep.Halt => ActorAction.Halt,
         _ => null
     };
 

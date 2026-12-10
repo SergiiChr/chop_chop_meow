@@ -215,7 +215,7 @@ public static class WolfSnapChecks {
                     Nourished(world);
                     window += Vector2.Right * world.PlayerSpeed / 60;
                     if ((tick + 30 + phase) % 3 == 0) reported = window;
-                    world.MoveTo(world.Player.Lerp(reported, 1 - MathF.Exp(-12f / 60)));
+                    world.MoveTo(Net.Glide(world.Player, reported, 1f / 60));
                     world.Tick(1f / 60);
                     began |= second != null && WolfSnap.Active(second);
                 }

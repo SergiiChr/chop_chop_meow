@@ -120,7 +120,7 @@ public sealed class WolfBodies(World world) {
     /// Whether a wolf holds the player, reels from a hit or is committed to a move and cannot be pushed aside.
     /// </summary>
     private static bool Holds(Wolf wolf) => wolf.Tugging || wolf.Side != 0 || wolf.Pinning || wolf.Stagger > 0
-        || wolf.Threaten > 0 || WolfCounter.Active(wolf) || WolfSnap.Active(wolf) || wolf.Recover > 0;
+        || wolf.Threaten > 0 || WolfCounter.Active(wolf) || WolfSnap.Active(wolf) || wolf.Recover > 0 || wolf.Skid > 0;
 
     /// <summary>Whether a leap can finish without landing in another committed wolf's body.</summary>
     internal bool HasLandingRoom(Wolf wolf, Vector2 at, float heading) {

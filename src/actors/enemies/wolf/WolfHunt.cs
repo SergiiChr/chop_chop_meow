@@ -22,10 +22,10 @@ public sealed class WolfHunt(World world) {
     /// <summary>How far from a downed player's tile each feeding wolf stands.</summary>
     private const float FeastSeat = 1.1f;
 
-    /// <summary>Whether a saved wolf's snarl and circling clocks are within the times used in a fight.</summary>
+    /// <summary>Whether a saved wolf's snarl, circling, miss and skid clocks are within the times used in a fight.</summary>
     internal static bool ValidSavedReaction(Wolf wolf) =>
         wolf.Threaten is >= 0 and <= ThreatenSeconds && wolf.Circle is >= -CircleSeconds and <= CircleSeconds &&
-        wolf.Recover is >= 0 and <= WolfSnap.MissRecovery;
+        wolf.Recover is >= 0 and <= WolfSnap.MissRecovery && wolf.Skid is >= 0 and <= WolfSnap.SkidSeconds;
 
     internal float RunSpeed => world.Data.WalkSpeed * world.Data.WolfChase;
 

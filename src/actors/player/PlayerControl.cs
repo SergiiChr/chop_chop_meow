@@ -433,22 +433,24 @@ public sealed class PlayerControl {
         bool swinging = rooted > 0 || asked > 0;
         // A swing roots the player until its blow has landed and they have recovered, and a blow taken until they have their feet again.
         var wanted = !world.Occupied && !swinging && staggered <= 0 ? direction : Vector2.Zero;
-        Vector2 step;
+        Vector2 step, knocked = Vector2.Zero;
         if (staggered > 0) {
             // Knocked a short step the way the blow went, at an even pace.
-            float knocked = Math.Min(dt, staggered - (StaggerSeconds - KnockSeconds));
+            float seconds = Math.Min(dt, staggered - (StaggerSeconds - KnockSeconds));
             staggered -= dt; momentum = default; step = Vector2.Zero;
-            if (knocked > 0) world.MovePlayer(knock * (KnockLength / KnockSeconds * knocked), dt);
+            if (seconds > 0) knocked = knock * (KnockLength / KnockSeconds * seconds);
         } else if (led || cabinApproach.Active || interactionApproach.Active || followingTunnelFace) {
             // A walk the game makes stops in reach instead of coasting past its working distance.
             momentum = default; step = swinging ? Vector2.Zero : direction;
-        } else step = momentum.Step(wanted, dt);
+        } else step = momentum.Advance(wanted, dt);
         sinceWalked = step != Vector2.Zero ? 0 : sinceWalked + dt;
         if (step != Vector2.Zero) walked = step.Normalized();
-        world.Me.Step = momentum.Phase;
+        world.Me.Step = momentum.Step;
         var move = step * dt * world.PlayerSpeed;
         if (followingTunnelFace) move = move.LimitLength(world.Player.DistanceTo(world.Tunnel.DigStand));
+        // A player on a ledge carries on over it, whatever knocks them.
         if (world.Me.SurfaceCrossing.Crossing != null) world.MovePlayer(direction * (dt * world.PlayerSpeed), dt);
+        else if (knocked != Vector2.Zero) world.MovePlayer(knocked, dt);
         else if (cabinApproach.Active) cabinApproach.Move(move.Length(), dt);
         else if (interactionApproach.Active) interactionApproach.Move(interactionApproach.Slow ? step.Length() * dt * World.WorkerSpeed : move.Length(), dt);
         else world.MovePlayer(move, dt);

@@ -17,6 +17,7 @@ public static class WolfHitChecks {
 
     private static void CheckAWolfsDrawnSlicesFollowItsModel() {
         var points = WolfPoints();
+        int measured = 0;
         foreach (var (from, half, low, high) in WolfBodies.Drawn) {
             float wide = 0, bottom = float.MaxValue, top = float.MinValue;
             int count = 0;
@@ -24,9 +25,11 @@ public static class WolfHitChecks {
                 if (p.Z >= from && p.Z < from + WolfBodies.Slice) { wide = Math.Max(wide, Math.Abs(p.X)); bottom = Math.Min(bottom, p.Y); top = Math.Max(top, p.Y); count++; }
             // A slice between the legs has too few points of its own to measure its belly by.
             if (count < 20) continue;
+            measured++;
             Require(Math.Abs(wide - half) < .05f && Math.Abs(top - high) < .05f && Math.Abs(Math.Max(0, bottom) - low) < .06f,
                 $"the wolf's slice from {from:0.0} m should be as its model is, {wide:0.00} m to a side and {Math.Max(0, bottom):0.00} to {top:0.00} m up, not {half}, {low} to {high}");
         }
+        Require(measured >= 12, $"most of the wolf's {WolfBodies.Drawn.Length} slices should be measured on its model, not {measured}");
     }
 
     /// <summary>

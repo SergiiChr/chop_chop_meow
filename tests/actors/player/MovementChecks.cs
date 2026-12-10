@@ -12,19 +12,20 @@ public static class MovementChecks {
         Test(CheckAKeyForAnotherWaySwingsTheRunRoundWithoutSlowing, data);
         Test(CheckARunnerCanRunInCircles, data);
         Test(CheckPressingTheOppositeWayBrakesBeforeRunningBack, data);
+        Test(CheckAShortStepTurnsTheBodyAllTheWayAtAnyFrameRate);
         Test(CheckAHaltingRunnersBootsStayWhereTheyLand);
         Test(CheckATorchSwungOnTheMoveLeavesTheLegsGoingTheWayTravelled);
     }
 
     private static void CheckSettingOffBuildsUpPaceAndLettingGoBrakes(GameData data) {
         var momentum = new Momentum();
-        var step = momentum.Step(Vector2.Right, Frame);
-        Require(momentum.Phase == MoveStep.Start && step.X is > 0 and < .2f, $"a player setting off from a stand should build up pace, not start at {step}");
+        var step = momentum.Advance(Vector2.Right, Frame);
+        Require(momentum.Step == MoveStep.Start && step.X is > 0 and < .2f, $"a player setting off from a stand should build up pace, not start at {step}");
         momentum = Running(Vector2.Right);
-        for (int i = 0; i < 3; i++) step = momentum.Step(Vector2.Zero, Frame);
-        Require(momentum.Phase == MoveStep.Stop && step.X is > 0 and < 1, $"0.05 s after letting go the player should still slide on, slower, not {step}");
-        for (int i = 0; i < 6; i++) step = momentum.Step(Vector2.Zero, Frame);
-        Require(momentum.Phase == MoveStep.None && step == Vector2.Zero, "the player should stand 0.15 s after letting go");
+        for (int i = 0; i < 3; i++) step = momentum.Advance(Vector2.Zero, Frame);
+        Require(momentum.Step == MoveStep.Halt && step.X is > 0 and < 1, $"0.05 s after letting go the player should still slide on, slower, not {step}");
+        for (int i = 0; i < 6; i++) step = momentum.Advance(Vector2.Zero, Frame);
+        Require(momentum.Step == MoveStep.None && step == Vector2.Zero, "the player should stand 0.15 s after letting go");
     }
 
     private static void CheckAKeyForAnotherWaySwingsTheRunRoundWithoutSlowing(GameData data) {
@@ -33,11 +34,11 @@ public static class MovementChecks {
             var aside = BodySide.Out(Vector2.Right, side);
             var step = Vector2.Zero;
             for (int i = 0; i < 4; i++) {
-                step = momentum.Step(aside, Frame);
-                Require(Math.Abs(step.Length() - 1) < 1e-4f && momentum.Phase == MoveStep.None, $"a run swinging round to another way should keep its full pace, not {step.Length()}");
+                step = momentum.Advance(aside, Frame);
+                Require(Math.Abs(step.Length() - 1) < 1e-4f && momentum.Step == MoveStep.None, $"a run swinging round to another way should keep its full pace, not {step.Length()}");
             }
             Require(step.X > .5f && step.Dot(aside) > .5f, $"0.07 s after a key a quarter turn off, the run should be part way round to it, not along {step}");
-            for (int i = 0; i < 6; i++) step = momentum.Step(aside, Frame);
+            for (int i = 0; i < 6; i++) step = momentum.Advance(aside, Frame);
             Require(step.IsEqualApprox(aside), $"the run should have swung a quarter turn round within 0.17 s, not be along {step}");
         }
     }
@@ -48,8 +49,8 @@ public static class MovementChecks {
         for (int key = 1; key <= 16; key++) {
             var wanted = Vector2.Right.Rotated(key * Mathf.Pi / 4);
             for (int i = 0; i < 12; i++) {
-                var step = momentum.Step(wanted, Frame);
-                Require(Math.Abs(step.Length() - 1) < 1e-4f && momentum.Phase == MoveStep.None, "a runner going round in a circle should keep their full pace");
+                var step = momentum.Advance(wanted, Frame);
+                Require(Math.Abs(step.Length() - 1) < 1e-4f && momentum.Step == MoveStep.None, "a runner going round in a circle should keep their full pace");
             }
         }
     }
@@ -57,14 +58,34 @@ public static class MovementChecks {
     private static void CheckPressingTheOppositeWayBrakesBeforeRunningBack(GameData data) {
         var momentum = Running(Vector2.Down);
         var step = Vector2.Zero;
-        for (int i = 0; i < 6; i++) step = momentum.Step(Vector2.Up, Frame);
-        Require(momentum.Phase == MoveStep.Back && step.Dot(Vector2.Down) is > 0 and < 1, $"0.1 s after pressing the opposite way the player should still slide on, slower, not {step}");
-        for (int i = 0; i < 6; i++) step = momentum.Step(Vector2.Up, Frame);
-        Require(momentum.Phase == MoveStep.Back && step == Vector2.Zero, $"0.2 s after pressing the opposite way the player should stand turning round, not {step}");
-        for (int i = 0; i < 6; i++) step = momentum.Step(Vector2.Up, Frame);
-        Require(momentum.Phase == MoveStep.Start && step.Dot(Vector2.Up) > 0, $"0.3 s after pressing the opposite way the player should be running back, not {step}");
-        for (int i = 0; i < 12; i++) step = momentum.Step(Vector2.Up, Frame);
+        for (int i = 0; i < 6; i++) step = momentum.Advance(Vector2.Up, Frame);
+        Require(momentum.Step == MoveStep.Brake && step.Dot(Vector2.Down) is > 0 and < 1, $"0.1 s after pressing the opposite way the player should still slide on, slower, not {step}");
+        for (int i = 0; i < 6; i++) step = momentum.Advance(Vector2.Up, Frame);
+        Require(momentum.Step == MoveStep.Brake && step == Vector2.Zero, $"0.2 s after pressing the opposite way the player should stand turning round, not {step}");
+        for (int i = 0; i < 6; i++) step = momentum.Advance(Vector2.Up, Frame);
+        Require(momentum.Step == MoveStep.Start && step.Dot(Vector2.Up) > 0, $"0.3 s after pressing the opposite way the player should be running back, not {step}");
+        for (int i = 0; i < 12; i++) step = momentum.Advance(Vector2.Up, Frame);
         Require(step == Vector2.Up, "the player should be back to full pace soon after turning round");
+    }
+
+    /// <summary>
+    /// A short step one way and a short step back turn the body all the way round to the way last stepped, however
+    /// short the frames are and so however little each of them moves the body.
+    /// </summary>
+    private static void CheckAShortStepTurnsTheBodyAllTheWayAtAnyFrameRate() {
+        foreach (float rate in new[] { 60f, 144f, 500f }) {
+            var actor = new ActorState();
+            var momentum = new Momentum();
+            foreach (var (wanted, seconds) in new[] { (Vector2.Right, .15f), (Vector2.Zero, .25f), (Vector2.Left, .15f), (Vector2.Zero, 1.25f) }) {
+                for (float time = 0; time < seconds; time += 1 / rate) {
+                    var step = momentum.Advance(wanted, 1 / rate) * (4.2f / rate);
+                    var shown = ActorAnimation.InStep(step == Vector2.Zero ? ActorAction.Idle : ActorAction.Jog, momentum.Step, false);
+                    actor.Update(actor.Position + step, shown, actor.Position + step, 1 / rate);
+                }
+            }
+            float turned = ActorAnimation.Forward(actor.Yaw).Dot(Vector2.Left);
+            Require(turned > .99f, $"at {rate} frames a second a step back to the left should leave the body facing left, not {turned:0.00} of the way");
+        }
     }
 
     /// <summary>
@@ -78,8 +99,8 @@ public static class MovementChecks {
             var boots = new Boots(.004f);
             bool halted = false;
             for (int frame = 0; frame < 120; frame++) {
-                var step = momentum.Step(frame < 48 ? Vector2.Right : Vector2.Zero, Frame) * speed * Frame;
-                var shown = ActorAnimation.InStep(step == Vector2.Zero ? ActorAction.Idle : gait, momentum.Phase, gait == ActorAction.Run);
+                var step = momentum.Advance(frame < 48 ? Vector2.Right : Vector2.Zero, Frame) * speed * Frame;
+                var shown = ActorAnimation.InStep(step == Vector2.Zero ? ActorAction.Idle : gait, momentum.Step, gait == ActorAction.Run);
                 actor.Update(actor.Position + step, shown, actor.Position + Vector2.Right, Frame);
                 var pose = actor.Pose;
                 // The first frames carry the stride over into the braking step.

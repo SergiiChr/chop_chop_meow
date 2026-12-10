@@ -218,7 +218,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Pick up a plan or backpack item and click a hotbar slot | Assign it to that slot |
 | Layer button below the status bar | Switch between the surface and underground. Underground, click a pipe to see its contents and flow rate |
 | Space with a reinforced furnace or water pump selected | Walk into position if needed and pump once |
-| Space otherwise | Swing an axe or fist along the held movement keys, the last direction you walked, or where you look in first person |
+| Space otherwise | Swing an axe or fist along the held movement keys, the way your character faces with none held, or where you look in first person |
 | F5 / F9 | Quick save / load to the current slot; until a slot is chosen they open the save or load screen |
 | Escape | Cancel placement, assignment or the walk to a cabin, close a day open in the Diary, close a panel, or open the pause menu with the Goal Log, save, load, options, Controls, new game and quit |
 | `[` / `]` | Glide the overhead camera through a 90° turn in either direction |
@@ -1615,9 +1615,10 @@ A wolf that reaches you stops at biting distance, about a metre off, and waits t
 ### Fighting
 
 A swing keeps the direction you gave it at the start.
-Right-click open ground with a weapon selected to aim at the pointer, or right-click a wolf to aim at the wolf. A shovel still digs and a bug net still catches
-firebugs with right-click. Press Space to attack with either tool, or with any other selected weapon.
-Overhead, Space aims along the held movement keys or, from a stand, the last direction you walked.
+Right-click open ground with a weapon selected to aim at the pointer, or right-click a wolf to aim at the wolf.
+A shovel still digs and a bug net still catches firebugs with right-click.
+Press Space to attack with either tool, or with any other selected weapon.
+Overhead, Space aims along the held movement keys or, with none held, the way your character faces.
 In first person it aims where you look. Both views show the same animation from different angles.
 With no weapon selected, Space swings the best axe in the backpack, or a bare fist if you have no axe.
 Under a low cave ceiling you stay bent over as you swing.
@@ -1625,7 +1626,7 @@ A tool can hit a den wolf when its working end crosses the wolf on this lower ar
 A swing roots you where you stand until its blow has landed and you have recovered, 0.6 seconds for an axe, whether Space or a right click began it (a torch's wave and a bug net's sweep for firebugs do not: swung on the move, your legs keep running the way you go, backwards if you swing behind you, and your trunk turns to the swing), so a badly timed swing gets you bitten.
 Starting a doorway action interrupts a swing before it lands.
 The axe rises once and comes down into the overhead chop.
-A steel axe lands its overhead chop 0.4 seconds into the swing.
+A steel axe's overhead chop lands on a wolf wherever its blade meets one as it comes down, from 0.24 to 0.45 seconds into the swing, and on a person 0.4 seconds in.
 The sideways sweep hits each body in its path as the blade passes it, from left to right.
 Axe swings take turns:
 
@@ -1635,7 +1636,6 @@ Axe swings take turns:
 
 A blow counts on a wolf where you see it land: the axe, head and handle, and a weapon's working end are followed through the swing against the wolf's body as it is drawn, from its tail to its nose.
 A chop or a weapon's stroke that comes within a hand's width of the wolf lands too.
-With no movement key held, Space swings the way your character faces.
 
 A steel axe takes 44 to 64 of a wolf's 160 health a blow, a torch 16 to 24 and a punch 8 to 12.
 A person has 100 health, so a steel axe kills them on its second blow.
@@ -1656,14 +1656,17 @@ A wolf winces, hops sideways and skids if it survives a weapon blow on its first
 second hop behind you, lands on its forepaws and slides its hindquarters round to face you. Only then can it bite again.
 In tight ground it recoils and growls. A struck wolf runs whenever it moves in the open, and later hits still make it reel.
 
-A wolf at biting distance snarls and picks where it will bite: where you will be if you keep going the way and at the pace you are.
+A wolf at biting distance snarls and picks where it will bite: where you will be if you keep going the way you are, at the jog or sprint you are in.
 For its last stride of 0.5 seconds it runs low with its head down, ears flat and jaws wide open, then it leaps there.
 Once it has snarled it does not follow you any more: it leaps along one straight line and faces along it.
 Wolves leave room for packmates to land and run aside if they are too close to leap and blocked from backing up.
-Its jaws close as it lands. A bite that connects knocks you a short step and takes your feet for 0.3 seconds, and the wolf skids to a stop before it turns to come again.
+Its jaws close as it lands.
+A bite that connects knocks you a short step and takes your feet for 0.3 seconds, and the wolf skids to a stop before it turns to come again.
 Both bodies hold still for a moment as a bite or a blow lands.
-Standing still, a straight jog and a straight sprint are all bitten. Running toward the wolf brings you into its jaws sooner.
-To get clear, get off its line after the snarl: turn, or set off from standing. Its jaws are open from the snarl on and close on anyone standing in their way, so stopping in front of a wolf that chases you does not save you.
+Standing still, a straight jog and a straight sprint are all bitten.
+Running at the wolf brings you into its jaws sooner, with next to no warning.
+To get clear, get off its line after the snarl: turn, or set off from standing.
+Its jaws are open from the snarl on and close on anyone in their way, so stopping or slowing in front of a wolf that chases you does not save you.
 A turn takes a moment to swing round, so it gets clear when made up to about half a second after the snarl.
 A blow that lands before the jaws close interrupts the bite.
 A wolf that misses is carried on past you in one more bound, then stands staggering and shaking its head for a little over half a second, giving you time to counter.

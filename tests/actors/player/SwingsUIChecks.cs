@@ -19,6 +19,8 @@ public partial class Game {
         await TestClean(CheckSpaceWithoutAnAxeThrowsAPunchTheWayThePlayerLastWalked);
         await TestClean(CheckFirstPersonUsesTheWorldSwingPoses);
         await TestClean(CheckSpaceSwingsTheSelectedBucket);
+        await TestClean(CheckSpaceWithNoKeyHeldSwingsTheWayTheBodyFaces);
+        await TestClean(CheckARightClickOnAWolfSwingsAtTheWolf);
         await TestClean(CheckSelectedChiselsAndHammersAreCarriedUpright);
         await TestClean(CheckRightClickLightsAndSwingsATorch);
     }
@@ -119,6 +121,52 @@ public partial class Game {
         Drop(Hosted, Bucket.Item, 1); Drop(Hosted, "steel_axe", 1);
         // Restore the hotbar highlight without arming the previous slot's building plan.
         world.SelectHotbar(active); await Frames();
+    }
+
+    /// <summary>
+    /// With no movement key held, Space swings the way the body is drawn facing: where a right click last turned it, not
+    /// the way last walked.
+    /// </summary>
+    private async Task CheckSpaceWithNoKeyHeldSwingsTheWayTheBodyFaces() {
+        var home = Hosted.Player;
+        await CloseWithEsc();
+        await WithBucketSelected(async () => {
+            // A step to the right on screen, then a right click that turns the body to swing to the left.
+            await Holding(Key.D, () => Seconds(.1));
+            var left = PlayerControl.KeyDirection(-1, 0);
+            Require((await SwingAimAfter(() => RightClick(world.Player + left * 2, 0))).Dot(left) > .98f, "a right click on open ground should swing toward it");
+            // Long enough for the body to have finished turning from the step.
+            await Seconds(.6);
+            await Until(() => view.PlayerAnimation != ActorAction.BucketStrike, "the right-click swing finishing", 3);
+            var aim = await SwingAimAfter(() => KeyStroke(Key.Space));
+            Require(aim.Dot(left) > .98f, $"with no key held, Space should swing the way the body faces, {left}, not along {aim}");
+            await Until(() => view.PlayerAnimation != ActorAction.BucketStrike, "the Space swing finishing", 3);
+        });
+        Warp(Hosted, home); await Frames(4);
+    }
+
+    /// <summary>
+    /// A right click on a wolf swings at the wolf, also where the ground seen through its body lies on the far side of
+    /// the player, as it does for a wolf between them and the camera.
+    /// </summary>
+    private async Task CheckARightClickOnAWolfSwingsAtTheWolf() {
+        var home = Hosted.Player;
+        await CloseWithEsc();
+        // By day wolves are calmed and sent home at once.
+        float health = world.Health; RunUntilNight(Hosted);
+        var toCamera = PlayerControl.KeyDirection(0, 1);
+        // Side on to the player and held where it stands, as a howling wolf is.
+        var wolf = PlaceWolf(Hosted, new Wolf { Pos = Hosted.Player + toCamera * .8f, Heading = toCamera.Angle() + Mathf.Pi / 2, Howl = 5, HowlLength = 5 });
+        await WithBucketSelected(async () => {
+            await Until(() => view.PickWolf(view.Screen(wolf.Pos, WolfBack)) != null, "the wolf drawn under the pointer", 2);
+            Require((view.ToWorld(view.Screen(wolf.Pos, WolfBack)) - world.Player).Dot(toCamera) < 0,
+                "the ground seen through the wolf's back should lie on the far side of the player");
+            var aim = await SwingAimAfter(() => RightClick(wolf.Pos, WolfBack));
+            Require(aim.Dot(toCamera) > .98f, $"a right click on a wolf should swing at the wolf, {toCamera}, not along {aim}");
+            await Until(() => view.PlayerAnimation != ActorAction.BucketStrike, "the swing at the wolf finishing", 3);
+        });
+        RemoveWolves(Hosted, w => w == wolf); RunUntilMorning(Hosted); SetNeeds(Hosted, health: health);
+        Warp(Hosted, home); await Frames(4);
     }
 
     /// <summary>The selected chisel or hammer stays visible and points up even before any attack.</summary>

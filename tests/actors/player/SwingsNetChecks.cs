@@ -64,16 +64,14 @@ public partial class Game {
     }
 
     /// <summary>
-    /// The guest's half of the fight: Space swings the way the guest last walked, the host decides what the chop touches,
+    /// The guest's half of the fight: Space swings along the held movement key, the host decides what the chop touches,
     /// and the guest's window shows the wolf it hurt and the bite it took.
     /// </summary>
     private async Task CheckAGuestFightsWolvesThroughTheHost() {
-        // Space swings the way the guest last walked: a step to the left on screen aims the chop at a wolf there.
-        await Holding(Key.A, () => Frames(8));
-        await Frames();
         Signal("fight", GD.VarToStr(world.Player));
         await Until(() => world.Wolves.Count == 2, "the host's two wolves showing up beside the guest", 30);
-        await KeyStroke(Key.Space);
+        // The key for the left on screen aims the chop at the wolf there.
+        await AimingAtTheSwingAim(() => KeyStroke(Key.Space));
         await Until(() => world.Wolves.Any(wolf => wolf.Health is >= 96 and <= 116), "the guest's window showing the wolf its chop hurt", 10);
         await Until(() => sounds.LastVariant("wolf_hit") >= 0, "the guest hearing its chop land", 5);
         await Until(() => world.Health <= 85, "the guest's window showing the bite it took", 10);

@@ -200,8 +200,9 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
     /// <summary>
     /// How far the working end stays from the wolf as drawn (<see cref="WolfBodies.GapTo"/>) between two moments of the
     /// swing, in metres: zero or less when it touches, and endless outside the part of the swing that strikes.
+    /// The wolf's ground lies <paramref name="rise"/> metres above the player's.
     /// </summary>
-    public float GapDuring(Vector2 player, Vector2 aim, Wolf wolf, float from, float until, bool bent = false) {
+    public float GapDuring(Vector2 player, Vector2 aim, Wolf wolf, float from, float until, bool bent = false, float rise = 0) {
         from = Math.Max(from, ActiveFrom);
         until = Math.Min(until, ActiveUntil);
         if (from > until) return float.PositiveInfinity;
@@ -211,16 +212,21 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
         int steps = Math.Max(1, (int)MathF.Ceiling((until - from) * 120));
         for (int step = 0; step <= steps; step++) {
             float elapsed = Mathf.Lerp(from, until, step / (float)steps);
-            var frame = At(elapsed);
-            if (bent) frame = BentFrame(frame);
-            var fist = bent ? frame.Grip : ArmReach.InRightHand(ActorAnimation.PoseAt(Action, elapsed, false), Vector3.Zero);
-            var held = Held(frame, fist, out _);
+            var held = HeldAt(elapsed, bent);
             for (int i = 0; i < EdgePoints; i++) {
                 var point = held * edgeStart.Lerp(edgeEnd, i / (EdgePoints - 1f));
-                gap = Math.Min(gap, WolfBodies.GapTo(wolf, player + side * point.X + aim * point.Z, point.Y));
+                gap = Math.Min(gap, WolfBodies.GapTo(wolf, player + side * point.X + aim * point.Z, point.Y - rise));
             }
         }
         return gap - radius - ChopChopMeow.Swings.NearMiss;
+    }
+
+    /// <summary>Where the tool is held a moment into the swing, <paramref name="bent"/> under a low ceiling: what carries its points to where they are from the player's feet.</summary>
+    private Transform3D HeldAt(float elapsed, bool bent) {
+        var frame = At(elapsed);
+        if (bent) frame = BentFrame(frame);
+        var fist = bent ? frame.Grip : ArmReach.InRightHand(ActorAnimation.PoseAt(Action, elapsed, false), Vector3.Zero);
+        return Held(frame, fist, out _);
     }
 
     /// <summary>Whether the working end reaches a body running upright from its feet to its head.</summary>
@@ -244,10 +250,7 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
         const int sections = 9;
         for (int step = 0; step <= steps; step++) {
             float elapsed = Mathf.Lerp(from, until, step / (float)steps);
-            var frame = At(elapsed);
-            if (bent) frame = BentFrame(frame);
-            var fist = bent ? frame.Grip : ArmReach.InRightHand(ActorAnimation.PoseAt(Action, elapsed, false), Vector3.Zero);
-            var held = Held(frame, fist, out _);
+            var held = HeldAt(elapsed, bent);
             var a = held * edgeStart;
             var b = held * edgeEnd;
             for (int i = 0; i < sections; i++) {

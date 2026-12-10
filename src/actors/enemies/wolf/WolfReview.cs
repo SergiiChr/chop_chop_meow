@@ -99,7 +99,7 @@ public sealed partial class WolfReview : Node {
                 (0, () => { World.Player = open; World.S.Backpack.Add("steel_axe", 1); Hunters(new Vector2(6, .5f), new Vector2(9, -2.5f)); }),
             },
             // A player with a steel axe and no torch meets two wolves: each runs in and snaps, and the player swings at
-            // them, the overhead chop and the sideways sweep in turn; the sweep passes over them.
+            // them, the overhead chop and the sideways sweep in turn; the sweep clips a head in its way and passes over a back.
             _ => new (float, Action)[] {
                 (0, () => { World.Player = open; World.S.Backpack.Add("steel_axe", 1); Hunters(new Vector2(5, .5f), new Vector2(5.5f, -1.5f)); }),
                 (.75f, Swing), (1.45f, Swing), (2.15f, Swing), (2.85f, Swing), (3.55f, Swing), (4.25f, Swing), (4.95f, Swing), (5.65f, Swing), (6.35f, Swing), (7.05f, Swing),

@@ -11,8 +11,8 @@ internal static class MovementSteps {
     /// <summary>A momentum running at full pace along <paramref name="way"/>.</summary>
     public static Momentum Running(Vector2 way) {
         var momentum = new Momentum();
-        for (int i = 0; i < 12; i++) momentum.Step(way, Frame);
-        Require(momentum.Step(way, Frame) == way && momentum.Phase == MoveStep.None, "a player should be at full pace 0.2 s after setting off");
+        for (int i = 0; i < 12; i++) momentum.Advance(way, Frame);
+        Require(momentum.Advance(way, Frame) == way && momentum.Step == MoveStep.None, "a player should be at full pace 0.2 s after setting off");
         return momentum;
     }
 

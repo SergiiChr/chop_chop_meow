@@ -3,18 +3,6 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>The step a player's run is in when the keys change what it does.</summary>
-public enum MoveStep : byte {
-    /// <summary>Standing, or running at full pace.</summary>
-    None,
-    /// <summary>Building up pace from a stand or after turning round.</summary>
-    Start,
-    /// <summary>Braking to a stand with the keys let go.</summary>
-    Stop,
-    /// <summary>Braking to turn round where they stand, for a key about the opposite way.</summary>
-    Back
-}
-
 /// <summary>
 /// How the player's movement answers the movement keys, with the weight of a running body.
 /// Setting off builds up pace, and letting go of the keys brakes to a stand.
@@ -36,10 +24,10 @@ public struct Momentum {
     public float Pace;
     private float turning;
     /// <summary>The step the run is in.</summary>
-    public MoveStep Phase { readonly get; private set; }
+    public MoveStep Step { readonly get; private set; }
 
     /// <summary>The share of full speed, and its way, to move this frame with <paramref name="wanted"/> held, a unit vector or zero.</summary>
-    public Vector2 Step(Vector2 wanted, float dt) {
+    public Vector2 Advance(Vector2 wanted, float dt) {
         if (turning > 0) {
             // Turning round where they stand; whatever is held as the turn ends is the way they set off.
             if ((turning -= dt) > 0) return Vector2.Zero;
@@ -47,21 +35,21 @@ public struct Momentum {
         }
         if (Heading == Vector2.Zero) {
             if (wanted == Vector2.Zero) { this = default; return Vector2.Zero; }
-            Heading = wanted; Pace = 0; Phase = MoveStep.Start;
+            Heading = wanted; Pace = 0; Step = MoveStep.Start;
         }
         if (wanted != Vector2.Zero && wanted.Dot(Heading) > Reversed) {
             float off = Heading.AngleTo(wanted);
             Heading = Math.Abs(off) <= SwingRate * dt ? wanted : Heading.Rotated(MathF.CopySign(SwingRate * dt, off));
             Pace = Math.Min(1, Pace + dt / StartSeconds);
-            Phase = Pace < 1 ? MoveStep.Start : MoveStep.None;
+            Step = Pace < 1 ? MoveStep.Start : MoveStep.None;
             return Heading * Pace;
         }
-        Phase = wanted == Vector2.Zero ? MoveStep.Stop : MoveStep.Back;
-        Pace -= dt / (Phase == MoveStep.Stop ? StopSeconds : BackSeconds);
+        Step = wanted == Vector2.Zero ? MoveStep.Halt : MoveStep.Brake;
+        Pace -= dt / (Step == MoveStep.Halt ? StopSeconds : BackSeconds);
         if (Pace > 0) return Heading * Pace;
-        bool back = Phase == MoveStep.Back;
+        bool back = Step == MoveStep.Brake;
         this = default;
-        if (back) { turning = TurnSeconds; Phase = MoveStep.Back; }
+        if (back) { turning = TurnSeconds; Step = MoveStep.Brake; }
         return Vector2.Zero;
     }
 }
