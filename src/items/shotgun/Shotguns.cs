@@ -16,10 +16,10 @@ public sealed class Shotguns(World world) {
     public const int Pellets = 9;
     public const float PelletDamage = 27;
     /// <summary>
-    /// Degrees to either side of the aim, and above and below it, the pellets stay within: a metre across 13 m out, where the screen ends at the default zoom.
+    /// Degrees to either side of the aim, and above and below it, the pellets stay within: a metre across 20 m out, at the edge of sight.
     /// Most fly near the middle.
     /// </summary>
-    public const float SpreadDegrees = 2.2f;
+    public const float SpreadDegrees = 1.43f;
     /// <summary>The steepest a shotgun points up or down, in radians: as far as a player looks in first person.</summary>
     public const float MostPitch = 1.45f;
     /// <summary>The steepest one pellet flies: a spread further than the gun points.</summary>
@@ -92,8 +92,8 @@ public sealed class Shotguns(World world) {
     /// <summary>Whether a player holds their selected shotgun up at the pointer.</summary>
     public static bool Aims(PlayerState player) => Is(player.Selected) && Ready(player);
 
-    /// <summary>Whether a player is reloading.</summary>
-    public static bool Reloading(PlayerState player) => player.ReloadShells > 0;
+    /// <summary>Whether a player has their shotgun open: to reload it, or only to throw its spent casings out.</summary>
+    public static bool Reloading(PlayerState player) => player.ReloadShells > 0 || player.Emptying;
 
     /// <summary>Seconds a reload of so many shells takes.</summary>
     public static float ReloadSeconds(int shells) => OpenSeconds + shells * ShellSeconds + CloseSeconds;
@@ -138,29 +138,35 @@ public sealed class Shotguns(World world) {
         Fire(direction, Math.Clamp(pitch, -MostPitch, MostPitch));
     }
 
-    /// <summary>Starts reloading the carried shotgun <paramref name="gun"/> from the backpack's shells.</summary>
+    /// <summary>
+    /// Starts reloading the carried shotgun <paramref name="gun"/> from the backpack's shells.
+    /// With no shell to load it still opens to throw its spent casings out.
+    /// </summary>
     public void Reload(string gun) {
         var player = world.S.Actor;
         if (!Is(gun) || !Ready(player) || world.Busy() || world.Forwarded(Verb.Reload, item: gun)) return;
         if (Reloading(player) || player.Swing != null || Carried(gun) is not { } carried) return;
-        StartReload(gun, carried, tell: true);
+        StartReload(gun, carried, tell: true, empties: true);
     }
 
-    private void StartReload(string gun, ChopChopMeow.Item carried, bool tell) {
+    /// <summary>
+    /// Opens the shotgun to load as many shells as its barrels and the backpack allow.
+    /// With none to load it stays shut, unless it <paramref name="empties"/> and has a spent casing to throw out.
+    /// </summary>
+    private void StartReload(string gun, ChopChopMeow.Item carried, bool tell, bool empties = false) {
         var player = world.S.Actor;
         player.ReloadIn = 0;
         int shells = Math.Min(Barrels - Loaded(carried), world.S.Backpack[Shell]);
-        if (shells <= 0) {
-            if (tell && Loaded(carried) < Barrels) world.Say(NoShells);
-            return;
-        }
+        if (shells <= 0 && tell && Loaded(carried) < Barrels) world.Say(NoShells);
+        player.Emptying = shells <= 0 && empties && Spent(carried) > 0;
+        if (shells <= 0 && !player.Emptying) return;
         player.ReloadGun = gun; player.ReloadShells = shells; player.ReloadTime = 0;
     }
 
     /// <summary>Stops the acting player's reload where it is: shells already in the barrels stay there.</summary>
     internal void StopReload() {
         var player = world.S.Actor;
-        player.ReloadTime = 0; player.ReloadShells = 0; player.ReloadIn = 0; player.ReloadGun = "";
+        player.ReloadTime = 0; player.ReloadShells = 0; player.Emptying = false; player.ReloadIn = 0; player.ReloadGun = "";
     }
 
     /// <summary>

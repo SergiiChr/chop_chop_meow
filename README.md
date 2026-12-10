@@ -85,7 +85,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --hide-ui` | Hide the interface, leaving only the world in a screenshot |
 | `--showcase --steel-vessels` | Show a cabin's ladder and roof barrel, standing and stacked barrels, and vessels on the tool rack, with `--zoom`, `--camera-turn` and `--camera-pitch` for a closer look |
 | `--showcase --doorway queue` | Play two players at a cabin's door under the game's rules: `queue` (both walk up, one steps in, the other follows and knocks), `occupied` (one knocks while the other is inside, then stands aside as the other steps out and goes in), `wolf` (wolves tug each out of the doorway at dusk), `wounded` (a badly hurt player tugged out and pinned), `locked` (a wolf scratches at the locked door of a cabin with a player inside and goes away), `forced` (a wolf forces the unlocked door and takes the player out), `pair` (the same with two players inside, seen by the one left inside) `pack` (three wolves, two waiting behind the one at the door), `sides` (three wolves at a player stepping in: one tugs them out and one takes each arm) or `takedown` (the same with a player hurt enough to go down, pinned and fed on; the scene keeps them alive); `--panel` opens the cabin's page beside the scene; `--zoom` brings the camera closer and `--camera-turn 90` turns it that many degrees round the player, and `--camera-pitch 89` looks down from that angle |
-| `--showcase --shotgun-scene shoot` | Play a player with a loaded makeshift shotgun on open ground at dusk through the game's own keys and rules: `aim` (the aim swept round), `step` (steps each way under a steady aim), `shoot` (both barrels, the reload and a shot on the move), `sprint` (the gun lowered in a sprint), `kill` (four wolves shot from 3 m), `people` (a worker and another player shot from 3 m), `butt` (the butt driven at a wolf), `torch` (steps, both barrels, the reload and a sprint with a lit torch in the left hand), `look` (from the player's eyes: a shot at the ground, at a wolf and over the trees) or `press` (three shells pressed at a weapon station); takes `--zoom`, and `--shotgun-first-person` to see it from the player's eyes |
+| `--showcase --shotgun-scene shoot` | Play a player with a loaded makeshift shotgun on open ground at dusk through the game's own keys and rules: `aim` (the aim swept round), `step` (steps each way under a steady aim), `shoot` (both barrels, the reload and a shot on the move), `empty` (both barrels with no shells left, then R throwing the casings out), `sprint` (the gun lowered in a sprint), `kill` (four wolves shot from 3 m), `people` (a worker and another player shot from 3 m), `butt` (the butt driven at a wolf), `torch` (steps, both barrels, the reload and a sprint with a lit torch in the left hand), `look` (from the player's eyes: a shot at the ground, at a wolf and over the trees) or `press` (three shells pressed at a weapon station); takes `--zoom`, and `--shotgun-first-person` to see it from the player's eyes |
 | `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it) or `fight` (two snap at a player who swings an axe at them); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
@@ -1774,7 +1774,7 @@ Put it on the hotbar and select it, or double-click it in the backpack, to hold 
 - Space drives the butt forward and down toward the pointer: a weak blow, 26 to 34 against a steel axe's 44 to 64, that spends no shell.
 - Sprinting lowers the gun across your body: you face the way you run and cannot shoot or reload until you let go of Shift.
 - With a lit torch in your left hand you hold the gun in the right alone, its stock under your arm, and shoot the same. To reload, the opened gun is clamped under the torch arm while the right hand changes the shells.
-- An empty shotgun with no shells in the backpack only clicks.
+- With no shells in the backpack an empty shotgun only clicks at a right click and stays shut after its last shot. R still breaks it open, the spent casings fly out, and it shuts empty.
 
 The slot of a shotgun counts the shells in its barrels, and its name says the same.
 A shotgun keeps its shells and its spent casings wherever it goes: in a chest, a recovery box or another player's backpack.
@@ -1782,7 +1782,7 @@ Spent casings lie on the ground where they landed, in one heap when you reload o
 They are shotgun shell casings again, ready for the press.
 Workers leave them alone.
 
-A shell throws nine pellets from the height of the muzzles, 1.3 metres over where you stand, in a narrow cone round the line to the spot under the dot: about a metre across and a metre high 13 metres out, where the screen ends at the default zoom, with most pellets near its middle.
+A shell throws nine pellets from the height of the muzzles, 1.3 metres over where you stand, in a narrow cone round the line to the spot under the dot: about a metre across and a metre high 20 metres out, at the edge of your sight, with most pellets near its middle.
 Each pellet takes 27 health, a wolf has 160, and a pellet stops in the first thing it meets:
 
 - A wolf, a worker or another player on your level. Friendly fire is on, as for every swing. A wolf on its feet is 0.85 metres high and a person 1.75, so a pellet that passes higher flies over them.
@@ -1791,7 +1791,7 @@ Each pellet takes 27 health, a wolf has 160, and a pellet stops in the first thi
 - Nothing at all after 20 metres, the edge of your sight.
 
 So put the dot on what you want to hit.
-One shot kills a wolf from under 5 metres, where every pellet lands, and from the edge of the screen it takes one or two, depending on how much of the wolf faces you.
+One shot kills a wolf from under 5 metres, where every pellet lands, and from the edge of your sight it takes one or two, depending on how much of the wolf faces you.
 There is no other fall-off with distance.
 A wolf that survives is knocked back and reels as from any blow.
 Underground the pellets stop at the cave's walls and at what is built on your own floor, and reach a den's wolf once it fights you on your feet.

@@ -27,6 +27,7 @@ internal sealed class ShotgunView {
         public Transform3D Planned;
         public float ReloadTime;
         public int ReloadShells;
+        public bool Emptying;
         /// <summary>How far the right hand is off the grip, at the breech or the pocket, from 0 to 1.</summary>
         public float HandOff;
         public bool Aiming;
@@ -151,7 +152,7 @@ internal sealed class ShotgunView {
         float tilt = Mathf.RadToDeg(hold.Pitch);
         hold.Raised = Mathf.MoveToward(hold.Raised, aiming ? 1 : 0, dt / RaiseSeconds);
         hold.Kick += dt;
-        hold.ReloadShells = who.ReloadShells; hold.ReloadTime = reloadTime;
+        hold.ReloadShells = who.ReloadShells; hold.Emptying = who.Emptying; hold.ReloadTime = reloadTime;
         var reload = ReloadPose(hold);
         float raised = Mathf.SmoothStep(0, 1, hold.Raised) * (1 - reload.Lowered);
         float kick = Kicked(hold.Kick) * (torch ? OneHandKick : 1);
@@ -276,13 +277,14 @@ internal sealed class ShotgunView {
     }
 
     private static Reloading ReloadPose(Hold hold) {
-        if (hold.ReloadShells <= 0) return default;
+        if (hold.ReloadShells <= 0 && !hold.Emptying) return default;
         float time = hold.ReloadTime, total = Shotguns.ReloadSeconds(hold.ReloadShells), closing = total - Shotguns.CloseSeconds;
         float lowered = Mathf.SmoothStep(0, .22f, time) * (1 - Mathf.SmoothStep(closing + .22f, total, time));
         float open = Mathf.SmoothStep(.2f, Shotguns.EjectAt, time) * (1 - Mathf.SmoothStep(closing + .08f, closing + .2f, time));
         if (time < Shotguns.OpenSeconds || time >= closing) {
             // The hand leaves the grip as the barrels drop, and is back on it before they shut.
-            float off = time < Shotguns.OpenSeconds ? Mathf.SmoothStep(Shotguns.EjectAt, Shotguns.OpenSeconds, time)
+            // With no shell to fetch it stays on the grip.
+            float off = hold.Emptying ? 0 : time < Shotguns.OpenSeconds ? Mathf.SmoothStep(Shotguns.EjectAt, Shotguns.OpenSeconds, time)
                 : 1 - Mathf.SmoothStep(closing, closing + .1f, time);
             return new(lowered, open, off, time < Shotguns.OpenSeconds ? 0 : 1, 0, false);
         }

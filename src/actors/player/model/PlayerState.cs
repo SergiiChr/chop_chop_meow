@@ -146,6 +146,8 @@ public sealed class PlayerState {
     /// <summary>The shells the reload in progress loads, or zero while none is; and the seconds into it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int ReloadShells { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float ReloadTime { get; set; }
+    /// <summary>The shotgun is open with no shell to load, only to throw its spent casings out.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Emptying { get; set; }
     /// <summary>Counts moves the simulation made, such as a respawn; a guest only takes its own position from the host when it changes.</summary>
     public int Warp { get; set; }
     /// <summary>Which shirt colour tells this player apart: the first one no other player wears when they join.</summary>

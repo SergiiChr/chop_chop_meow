@@ -14,8 +14,8 @@ using static WorldSteps;
 internal static class ShotgunChecks {
     public static void Run(GameData data) {
         Test(CheckOneShotFromUnderFiveMetresKillsAWolf, data);
-        Test(CheckAWolfAtTheScreensEdgeFallsToOneOrTwoShots, data);
-        Test(CheckPelletsSpreadAboutAMetreAtTheScreensEdge, data);
+        Test(CheckAWolfAtTheEdgeOfSightFallsToOneOrTwoShots, data);
+        Test(CheckPelletsSpreadAboutAMetreAtTheEdgeOfSight, data);
         Test(CheckPelletsFlyNoFurtherThanThePlayerSees, data);
         Test(CheckATreeStopsThePelletsMeantForTheWolfBehindIt, data);
         Test(CheckAWolfInFrontShieldsTheOneBehindIt, data);
@@ -34,6 +34,7 @@ internal static class ShotgunChecks {
         Test(CheckAnotherSlotStopsAReload, data);
         Test(CheckABlowWithTheButtStopsAReload, data);
         Test(CheckAnEmptyShotgunWithNoShellsOnlyClicks, data);
+        Test(CheckRWithNoShellsThrowsTheSpentCasingsOut, data);
         Test(CheckASprintingPlayerCannotShoot, data);
         Test(CheckALoadedShotgunSurvivesASave, data);
     }
@@ -51,39 +52,39 @@ internal static class ShotgunChecks {
         Require(heard.Contains("shotgun_shot"), "the shot should be heard");
     }
 
-    /// <summary>Thirteen metres off, where the screen ends at the default zoom, a wolf takes one shot or two.</summary>
-    private static void CheckAWolfAtTheScreensEdgeFallsToOneOrTwoShots(GameData data) {
+    /// <summary>Twenty metres off, at the edge of sight, a wolf facing the player takes one shot or two.</summary>
+    private static void CheckAWolfAtTheEdgeOfSightFallsToOneOrTwoShots(GameData data) {
         for (int round = 0; round < 6; round++) {
             var (world, gun) = Armed(data);
             // Each round aims a little differently, as a hand does.
-            var wolf = StillWolf(world, Vector2.Right.Rotated(round * .3f) * 13);
+            var wolf = StillWolf(world, Vector2.Right.Rotated(round * .3f) * 20);
 
             FireAt(world, gun, wolf.Pos);
             if (wolf.Health > 0) {
-                Require(wolf.Health < data.WolfHealth, "a shot aimed at a wolf 13 m off should land some of its pellets");
+                Require(wolf.Health < data.WolfHealth, "a shot aimed at a wolf 20 m off should land some of its pellets");
                 FireAt(world, gun, wolf.Pos);
             }
 
-            Require(wolf.Health <= 0, $"two shots should kill a wolf 13 m off, which has {wolf.Health} health left in round {round}");
+            Require(wolf.Health <= 0, $"two shots should kill a wolf 20 m off, which has {wolf.Health} health left in round {round}");
         }
     }
 
     /// <summary>
-    /// Over many shots the pellets cover close to a metre across and a metre up and down at 13 m, and none strays outside it.
+    /// Over many shots the pellets cover close to a metre across and a metre up and down at 20 m, and none strays outside it.
     /// </summary>
-    private static void CheckPelletsSpreadAboutAMetreAtTheScreensEdge(GameData data) {
+    private static void CheckPelletsSpreadAboutAMetreAtTheEdgeOfSight(GameData data) {
         var (world, _) = Armed(data, loaded: 0);
         var shots = WatchShots(world);
         for (int i = 0; i < 12; i++) Fire(world, Arm(world), Vector2.Right);
 
-        var across = shots.SelectMany(shot => shot.Pellets).Select(pellet => 13 * MathF.Tan(pellet.Angle)).ToList();
+        var across = shots.SelectMany(shot => shot.Pellets).Select(pellet => 20 * MathF.Tan(pellet.Angle)).ToList();
         Require(across.Count == 12 * 9, $"each shell should throw 9 pellets, and 12 shots threw {across.Count}");
         float width = across.Max() - across.Min();
-        Require(width is > .7f and <= 1.01f, $"the pellets should spread about a metre across at 13 m, not {width:0.00} m");
+        Require(width is > .7f and <= 1.01f, $"the pellets should spread about a metre across at 20 m, not {width:0.00} m");
         Require(across.Count(x => Math.Abs(x) < .25f) > across.Count / 2, "most pellets should fly in the middle half of the pattern");
-        var up = shots.SelectMany(shot => shot.Pellets).Select(pellet => 13 * MathF.Tan(pellet.Pitch)).ToList();
+        var up = shots.SelectMany(shot => shot.Pellets).Select(pellet => 20 * MathF.Tan(pellet.Pitch)).ToList();
         float height = up.Max() - up.Min();
-        Require(height is > .7f and <= 1.01f, $"the pellets of level shots should spread about a metre up and down at 13 m, not {height:0.00} m");
+        Require(height is > .7f and <= 1.01f, $"the pellets of level shots should spread about a metre up and down at 20 m, not {height:0.00} m");
     }
 
     /// <summary>A pellet that meets nothing stops at the edge of sight, 20 m off.</summary>
@@ -339,6 +340,27 @@ internal static class ShotgunChecks {
 
         Require(shots.Count == 0 && heard.Contains("shotgun_empty"), "an empty shotgun should click and fire nothing");
         Require(told.Contains(Shotguns.NoShells) && !Shotguns.Reloading(world.Me), "with no shells to load the player should be told so");
+    }
+
+    /// <summary>
+    /// With no shells in the backpack R still opens a fired shotgun, throws both casings out and shuts it empty.
+    /// A second R has nothing left to throw out.
+    /// </summary>
+    private static void CheckRWithNoShellsThrowsTheSpentCasingsOut(GameData data) {
+        var (world, gun) = Armed(data);
+        Fire(world, gun, Vector2.Right);
+        Fire(world, gun, Vector2.Right);
+        SnapTick(world, Shotguns.ReloadDelay + .1f);
+        Require(!Shotguns.Reloading(world.Me) && CasingsOnTheGround(world) == 0, "with no shells the shotgun should stay shut after its last shot, its casings in the barrels");
+        var told = Told(world);
+
+        world.Shotguns.Reload(gun);
+
+        Require(Shotguns.Reloading(world.Me) && told.Contains(Shotguns.NoShells), "R should open the shotgun and tell the player they have no shells");
+        SnapTick(world, Shotguns.ReloadSeconds(0) + .1f);
+        Require(!Shotguns.Reloading(world.Me) && Loaded(world, gun) == 0 && CasingsOnTheGround(world) == 2, "the opened shotgun should throw both casings out and shut empty");
+        world.Shotguns.Reload(gun);
+        Require(!Shotguns.Reloading(world.Me), "a shotgun with nothing in its barrels and no shells should stay shut");
     }
 
     /// <summary>A sprint lowers the shotgun: it does not fire until the sprint ends.</summary>

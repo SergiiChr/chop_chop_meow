@@ -5,11 +5,11 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>
-/// Developer review fixture for <c>--shotgun-scene</c>: a player with a makeshift shotgun on open ground at dusk, moved by a script through the game's own keys and rules, for a look at the aim, the stepping, the shot, the reload, the kills from close by, the butt stroke, the hold with a torch in the other hand, the view from the eyes and the weapon station's press.
+/// Developer review fixture for <c>--shotgun-scene</c>: a player with a makeshift shotgun on open ground at dusk, moved by a script through the game's own keys and rules, for a look at the aim, the stepping, the shot, the reload, the opening that only throws the casings out, the kills from close by, the butt stroke, the hold with a torch in the other hand, the view from the eyes and the weapon station's press.
 /// </summary>
 public sealed partial class ShotgunReview : Node {
     /// <summary>The scenes <c>--shotgun-scene</c> takes.</summary>
-    public static readonly string[] Scenes = { "aim", "step", "shoot", "sprint", "kill", "people", "butt", "torch", "look", "press" };
+    public static readonly string[] Scenes = { "aim", "step", "shoot", "empty", "sprint", "kill", "people", "butt", "torch", "look", "press" };
     public World World = null!;
     public WorldView View = null!;
     public string Scene = "";
@@ -55,6 +55,11 @@ public sealed partial class ShotgunReview : Node {
             "shoot" => new (float, Action)[] {
                 (0, () => target = Still(new Vector2(11, 0))),
                 (1, Shoot), (1.8f, Shoot), (5.2f, () => keys.Hold(0, 1)), (5.8f, Shoot), (6.6f, () => keys.Hold()),
+            },
+            // Both barrels with no shell left in the backpack, then R: the gun opens, throws the casings out and shuts.
+            "empty" => new (float, Action)[] {
+                (0, () => { World.S.Backpack.Remove(Shotguns.Shell, 8); target = Still(new Vector2(11, 0)); }),
+                (1, Shoot), (1.8f, Shoot), (3, () => World.Shotguns.Reload(gun)),
             },
             // A sprint lowers the gun across the body; it comes back up when the sprint ends.
             "sprint" => new (float, Action)[] {

@@ -49,8 +49,10 @@ These came from the user; change them only after asking.
   torch arm to reload.
   Two shots, then a reload: by itself when empty, and with R. The player may walk while reloading; a sprint, a Space
   hit or another slot stops it. A sprint lowers the gun: no aiming and no shot.
-  The spread is modest, about 1 m wide at the end of the screen, with no other loss over distance: one shot kills a
-  wolf under 5 m and one or two at full distance.
+  With no shells in the backpack R still opens the gun and throws the spent casings out.
+  The spread is modest, about 1 m wide at full distance, with no other loss over distance: one shot kills a
+  wolf under 5 m and one or two at full distance. Full distance is the edge of sight, 20 m, which the screen shows
+  whole at its widest zoom.
   Pellets fly no further than the edge of sight, stop at the first tree, boulder, building or cliff, and hurt workers
   and other players as swings do.
   The gun breaks open, its spent casings fly out onto the ground and can be picked up, with another slot selected, to
@@ -298,7 +300,7 @@ UI and input:
 | `src/items/shotgun/display/ShotgunShape.cs`, `src/items/shotgun/display/CasingsProp.cs` | The shotgun with its hinged barrels and rope lashings, a shell and a casing, and the spent casings that fly out and lie on the ground |
 | `src/items/shotgun/display/ShotgunView.cs`, `src/items/shotgun/display/AimGait.cs` | The shotgun in a player's hands, at the shoulder and tilted onto the aimed spot, lowered or opened to reload, in one hand beside a torch, the feet that step any way under the aim, and a shot's flash, smoke and pellet streaks |
 | `src/items/shotgun/display/AimDot.cs` | The red dot the pointer becomes while a shotgun is held ready |
-| `src/items/shotgun/ShotgunReview.cs` | The `--shotgun-scene` scenes: aiming, stepping, shooting, reloading, the sprint, close kills, the butt, the torch hold, the first-person look and the press |
+| `src/items/shotgun/ShotgunReview.cs` | The `--shotgun-scene` scenes: aiming, stepping, shooting, reloading, the opening that only throws the casings out, the sprint, close kills, the butt, the torch hold, the first-person look and the press |
 | `src/buildings/stations/weapon_station/display/WeaponStationProp.cs` | The weapon station: its bench, the shell press that turns to its worker and its lever |
 | `src/actors/combat/model/Wound.cs`, `src/actors/combat/display/WoundView.cs` | What a close shot did to a body, and its drawing: the raw end, the limb lying apart and the holes |
 | `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, the stones that roll from broken rocks, and the torn body parts and blood |
@@ -1281,6 +1283,8 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   `PlayerState.ReloadTime`). `Shotguns.Tick` throws the casings out at `Shotguns.EjectAt` (`Shotguns.Eject`), onto a heap
   already lying within a metre or as a new `ThingKind.SpentCasing`, and seats each shell at its moment
   (`Shotguns.Seat`). A sprint, a swing or another selection stops it where it is.
+  With no shell to load, `Shotguns.Reload` alone still opens a gun that holds a spent casing
+  (`PlayerState.Emptying`): the same opening and closing with no shell between them.
 - **Casings.** A heap of spent casings is a loose piece only players pick up (`GatherRule.PlayersOnly`).
 - **Butt.** With the shotgun selected `World.Attack` swings it as a `WeaponSwing` (`ActorAction.ShotgunStrike`), the
   model turned butt down like a hand tool (`ShotgunShape.AsTool`).
@@ -1303,7 +1307,7 @@ With a torch in the left hand (`Hold.OneHanded`) the right holds the gun alone: 
 reload (`ShotgunView.UnderTheTorchArm`), where it stays put while the right hand is off it.
 The reload is drawn from its seconds alone (`ShotgunView.ReloadPose`): the gun comes down over the hip, the barrels
 drop (`ShotgunShape.Open`), the right hand goes to the pocket and to the breech for each shell, and the gun comes back
-up. Each casing thrown out flies from the breech to where it lies, tumbling, the second a moment after the first,
+up. With no shell to load the hand stays on the grip. Each casing thrown out flies from the breech to where it lies, tumbling, the second a moment after the first,
 also onto a heap already there (`CasingsProp.Eject`, `CasingsProp.Fly`).
 `AimGait` stands the boots: each stays where it landed while the body passes over it and swings to where the body
 will be, any way the keys go, and a standing boot left behind by a turn steps back under the hips.
