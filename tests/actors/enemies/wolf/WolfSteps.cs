@@ -14,6 +14,9 @@ internal static class WolfSteps {
         return world;
     }
 
+    /// <summary>Where a wolf's hips are, which it turns about where it stands.</summary>
+    public static Vector2 Hips(Wolf wolf) => wolf.Pos - Vector2.FromAngle(wolf.Facing) * WolfTurns.HipsBehind;
+
     /// <summary>
     /// A wolf standing <paramref name="from"/> the player and facing them, held where it stands for five seconds as a
     /// howling wolf is, so a check can swing at a body that does not move.

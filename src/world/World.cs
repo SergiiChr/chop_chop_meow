@@ -481,7 +481,7 @@ public sealed partial class World {
     private readonly GlassBlowing glassBlowing;
     public World(GameData data, bool generate = true) {
         Data = data;
-        Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this);
+        Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this); WolfTurns = new WolfTurns(this);
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
         WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); Swings = new Swings(this);
         CombatCorpses = new CombatCorpses(this);
@@ -587,6 +587,7 @@ public sealed partial class World {
     /// <summary>How wolves at a player keep their distance from them and from each other.</summary>
     public WolfBodies WolfBodies { get; }
     public WolfJumps WolfJumps { get; }
+    public WolfTurns WolfTurns { get; }
     /// <summary>Wolves coming out of their dens at dusk, patrolling, smelling players and going home before dawn.</summary>
     public WolfPatrols WolfPatrols { get; }
     /// <summary>Wolves hunting a player: howling, closing in, leaping, biting and pinning.</summary>
@@ -1627,8 +1628,31 @@ public sealed partial class World {
         return direction;
     }
     public const float StaggerSeconds = .45f;
-    /// <summary>How far a blow throws a wolf back: a short hop, which the view plays as the wolf jumping clear.</summary>
-    public const float KnockBackDistance = .5f;
+    /// <summary>
+    /// How far a blow throws a wolf back, and the seconds that takes: a short hop clear, made at an even pace while it is in
+    /// the air, as the wolf starts to reel (<see cref="WolfHunt.RecoverFromHit"/>).
+    /// </summary>
+    public const float KnockBackDistance = .5f, KnockBackSeconds = .24f;
+    /// <summary>Seconds the bodies by a blow hold still as it lands, so it reads as heavy, and how near it they stand.</summary>
+    public const float HitStopSeconds = .07f, HitStopReach = 1.7f;
+    /// <summary>Where blows have just landed, and the seconds the wolves by each still hold still for.</summary>
+    private readonly List<(Vector2 At, float Left)> hitStops = new(4);
+
+    /// <summary>
+    /// The seconds a wolf at <paramref name="at"/> still holds still for a blow that has just landed by it, or zero: its
+    /// clock stops for them, as its pose does.
+    /// </summary>
+    internal float HitStopLeft(Vector2 at) {
+        float left = 0;
+        foreach (var stop in hitStops)
+            if (stop.At.DistanceSquaredTo(at) < HitStopReach * HitStopReach) left = Math.Max(left, stop.Left);
+        return left;
+    }
+
+    private void TickHitStops(float dt) {
+        for (int i = hitStops.Count - 1; i >= 0; i--)
+            if ((hitStops[i] = (hitStops[i].At, hitStops[i].Left - dt)).Left <= 0) hitStops.RemoveAt(i);
+    }
     /// <summary>
     /// Applies a blow, interrupts the wolf's attack and starts its reaction, or drops it if the blow kills it.
     /// </summary>
@@ -1650,7 +1674,8 @@ public sealed partial class World {
     /// <summary>Throws a wolf back from the acting player and leaves it reeling, which stops a snap it had begun.</summary>
     private void KnockBack(Wolf wolf) {
         var away = WolfHunt.AwayFromPlayer(wolf);
-        wolf.Pos = Slide(wolf.Pos, away * KnockBackDistance);
+        // A killed wolf falls where the blow throws it; a living one hops there as it reels.
+        if (wolf.Health <= 0) wolf.Pos = Slide(wolf.Pos, away * KnockBackDistance);
         wolf.Heading = (-away).Angle();
         wolf.Stagger = StaggerSeconds;
     }
@@ -1712,7 +1737,9 @@ public sealed partial class World {
     internal void ReportCombatImpact(CombatantKind kind, int id, Vector2 at, float aboveFeet, float? floor,
         Vector2 from, float before, float after, bool canKill = true) {
         float loss = Math.Max(0, before) - Math.Max(0, after);
-        if (CombatImpacted == null || loss <= 0) return;
+        if (loss <= 0) return;
+        hitStops.Add((at, HitStopSeconds));
+        if (CombatImpacted == null) return;
         float height = (floor ?? WalkingHeight(at)) + aboveFeet;
         CombatImpacted(new(kind, id, at, height, floor, FallAway(from, at), loss, canKill && after <= 0));
     }
@@ -3105,7 +3132,9 @@ public sealed partial class World {
                 p.Still = playerBusy ? 0 : p.Still + dt;
                 playerBusy = false;
             }
-        if (wolvesMove) WolfJumps.Finish();
+        if (wolvesMove) { WolfJumps.Finish(); WolfTurns.Tick(dt); }
+        // A blow that landed this tick holds the wolves by it from this tick on.
+        TickHitStops(dt);
         everyone = false;
         if (!Sleep.Recovering) Look();
     }

@@ -542,19 +542,28 @@ public static class SwingsChecks {
         Require(close.Stagger > 0 && close.Flee > 0, "a burnt wolf should be knocked back and run for a moment");
     }
 
-    /// <summary>A further blow throws a wolf half a metre back and leaves it reeling for 0.45 seconds.</summary>
+    /// <summary>
+    /// A further blow holds the wolf still for a moment as it lands, then throws it half a metre back over a quarter of a
+    /// second at an even pace, as it is drawn hopping clear, and leaves it reeling for 0.45 seconds in all.
+    /// </summary>
     private static void CheckABlowThrowsAWolfBackAndLeavesItReeling(GameData data) {
         var world = AxeNight(data);
         var wolf = PlaceWolf(world, new Wolf { Pos = world.Player + new Vector2(1.05f, 0), Attack = .2f, Aggressive = true });
         world.Attack(Vector2.Right);
         // The axe comes down while the wolf is planted in its windup.
-        SnapTick(world, .38f);
-        float before = wolf.Pos.DistanceTo(world.Player);
+        float before = 0;
+        for (int i = 0; i < 40 && wolf.Health == data.WolfHealth; i++) { before = wolf.Pos.DistanceTo(world.Player); SnapTick(world, .02f); }
+        Require(wolf.Health < data.WolfHealth, "the axe should land on the wolf");
+        float Thrown() => wolf.Pos.DistanceTo(world.Player) - before;
+        // The tick the blow landed in and two more fall within the hold.
         SnapTick(world, .04f);
-        float thrown = wolf.Pos.DistanceTo(world.Player) - before;
-        Require(wolf.Health < data.WolfHealth && thrown is > .45f and < .55f, $"a blow should throw a wolf half a metre back, not {thrown:0.00} m");
+        Require(Thrown() < .01f, $"a wolf should hold still for a moment as a blow lands, not be thrown {Thrown():0.00} m at once");
+        SnapTick(world, .12f);
+        Require(Thrown() is > .2f and < .3f, $"half way through its hop a struck wolf should be thrown a quarter of a metre, not {Thrown():0.00} m");
+        SnapTick(world, .14f);
+        Require(Thrown() is > .45f and < .55f, $"a blow should throw a wolf half a metre back, not {Thrown():0.00} m");
         var landed = wolf.Pos;
-        SnapTick(world, .3f);
+        SnapTick(world, .15f);
         Require(wolf.Pos == landed, "a wolf reeling from a blow should stand where it was thrown");
         SnapTick(world, .5f);
         Require(wolf.Pos != landed, "a wolf should move again once it has reeled for 0.45 seconds");

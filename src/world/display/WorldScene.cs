@@ -463,6 +463,8 @@ public partial class WorldView {
     /// <summary>The player a wolf close-up leaps at, punches it or lies under it.</summary>
     private readonly ActorState reviewPerson = new();
     private float reviewGround, reviewLunge;
+    /// <summary>The way the game has turned the galloping wolf of <c>wolf turn</c>, and how fast it turns.</summary>
+    private float reviewFacing = Mathf.Pi / 2, reviewTurning;
 
     /// <summary>The speeds clip's pace: stand, walk, trot, gallop, then slow back down to a stand over 11 seconds.</summary>
     private static float ReviewSpeeds(float time) {
@@ -588,7 +590,10 @@ public partial class WorldView {
                     float way = Elapsed % ReviewTurnLoop < ReviewTurnLoop / 2 ? 1 : -1;
                     var moved = track * (way * ReviewGallop * dt);
                     reviewGround += way * ReviewGallop * dt;
-                    if (wolf.TurnToward(moved, moved, dt, true, true, false)) wolf.Brake(moved.Length(), dt); else wolf.Move(moved.Length(), dt, true, false);
+                    // The game turns the body, the model draws it.
+                    reviewFacing = WolfTurns.Toward(reviewFacing, ref reviewTurning, moved.Angle(), WolfTurns.FastTurn, dt);
+                    if (wolf.Face(ActorAnimation.Yaw(Vector2.FromAngle(reviewFacing), wolf.Yaw), ActorAnimation.Yaw(moved, wolf.Yaw), moved, dt, true, false)) wolf.Brake(moved.Length(), dt);
+                    else wolf.Move(moved.Length(), dt, true, false);
                     wolf.Root.Rotation += new Vector3(0, Mathf.DegToRad(ReviewTurn), 0);
                     place = To3(track * reviewGround);
                     break;

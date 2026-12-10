@@ -110,10 +110,21 @@ public sealed class Wolf : IWalker {
     /// <summary>Id of the body a wolf in <see cref="WolfMode.Eat"/> eats, or zero.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Meal { get; set; }
     /// <summary>
-    /// The way the wolf's body faces, in radians: the way a patrolling wolf walks, which it keeps until the ground ahead is
+    /// The way the wolf means to face, in radians: the way a patrolling wolf walks, which it keeps until the ground ahead is
     /// impassable, and for one hunting a player the way it runs, or the way to them while it stands, creeps or backs off.
+    /// Its body turns toward it (<see cref="Facing"/>).
     /// </summary>
     public float Heading { get; set; }
+    /// <summary>
+    /// The way the wolf's body faces now, in radians, which the view draws and a blow is judged against: turned toward the
+    /// way it goes as it goes (<see cref="WolfTurns"/>). A wolf that has not turned yet faces its <see cref="Heading"/>.
+    /// </summary>
+    public float Facing { get => facing ?? Heading; set => facing = value; }
+    private float? facing;
+    /// <summary>How fast the body turns, in radians a second.</summary>
+    [JsonIgnore] public float FacingSpeed { get; set; }
+    /// <summary>How far the wolf stepped aside this tick from a packmate in its way, which it does without turning.</summary>
+    [JsonIgnore] internal Vector2 SteppedAside { get; set; }
     /// <summary>Where the howl that called this wolf came from.</summary>
     public float CallX { get; set; }
     public float CallY { get; set; }

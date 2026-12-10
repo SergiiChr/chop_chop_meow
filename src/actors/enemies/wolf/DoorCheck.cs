@@ -151,6 +151,11 @@ public sealed class DoorCheck(World world) {
                 if (wolf.DoorCheck == DoorCheckStage.Launching) TakeOut(wolf, cabin); else Stage(wolf, wolf.DoorCheck + 1);
                 break;
         }
+        // At the door it stands where its door check has it, and the view draws it there.
+        if (wolf.DoorCheck is >= DoorCheckStage.Scratching and <= DoorCheckStage.Launching) {
+            (wolf.Pos, wolf.Facing) = DoorCheckPath.Placement(door, DoorCheckPath.Clock(wolf.DoorCheck, wolf.DoorCheckTime), cabin.Rotation);
+            wolf.FacingSpeed = 0;
+        }
     }
 
     /// <summary>Which pry a wolf is in this many seconds into its prying, from 0, and how far through it, 0 to 1.</summary>

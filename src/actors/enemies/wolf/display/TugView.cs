@@ -78,7 +78,6 @@ public sealed class TugView(Func<World> world, Func<int, ActorState?> stateOf, F
         model.Tug(through, elapsed, dt, waist.Y);
         var grip = waist - model.Root.Basis * model.Bite;
         model.Root.Position = model.StepFrom.Lerp(grip with { Y = 0 }, lunge);
-        model.Drift = new Vector2(model.Root.Position.X, model.Root.Position.Z) - wolf.Pos;
         return true;
     }
 
@@ -119,7 +118,6 @@ public sealed class TugView(Func<World> world, Func<int, ActorState?> stateOf, F
         grip = arm - model.Root.Basis * model.Bite;
         model.PlaceRearGrip(model.StepFrom.Lerp(grip with { Y = 0 }, lunge));
         model.Plant();
-        model.Drift = new Vector2(model.Root.Position.X, model.Root.Position.Z) - wolf.Pos;
         return true;
     }
 

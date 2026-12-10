@@ -21,6 +21,7 @@ public partial class Game {
         await TestClean(CheckAWolfAtATuggedPlayersArmIsDrawnOnTheSideItHolds);
         await TestClean(CheckTheInsideWindowOpensWhenAWolfPriesAtTheDoor);
         await TestClean(CheckABittenPlayerIsKnockedAStepAndCannotWalkForAMoment);
+        await TestClean(CheckACalmWolfTurnsToTheWayItWalksAtAnyFrameRate);
     }
 
     /// <summary>
@@ -110,6 +111,39 @@ public partial class Game {
         RemoveWolves(Hosted, w => w == wolf); RunUntilMorning(Hosted); SetNeeds(Hosted, health: health);
         Require(away > PlayerControl.KnockLength * .6f,
             $"a bitten player should be knocked a step away from the wolf with the key toward it held, not be {away:0.00} m further from it");
+        Warp(Hosted, home); await Frames(4);
+    }
+
+    /// <summary>
+    /// A calm wolf that sets off the opposite way from where its body faces turns round where it stands and walks off, drawn
+    /// all the while where the game has it, at any frame rate: with time slowed to half, each frame moves it half as far,
+    /// as at twice the frame rate.
+    /// </summary>
+    private async Task CheckACalmWolfTurnsToTheWayItWalksAtAnyFrameRate() {
+        var home = Hosted.Player;
+        await CloseWithEsc();
+        float health = world.Health; RunUntilNight(Hosted);
+        RemoveWolves(Hosted, _ => true); ShutDens(Hosted);
+        var at = Terrain.Spawn - new Vector2(30, 30);
+        RemoveThings(Hosted, t => t.Pos.DistanceTo(at) < 12);
+        Warp(Hosted, at); await Frames(4);
+        Engine.TimeScale = .5;
+        // Drawn at first facing the player to its west, it patrols east and leaves the player alone.
+        var start = at + new Vector2(2, 0);
+        var wolf = PatrolWolf(Hosted, new Wolf { Pos = start, Heading = 0, Facing = Mathf.Pi, Shunned = { world.Me.Id } });
+        // The window's own copy of the wolf, the only one out, against where its view draws it.
+        float apart = 0;
+        await Until(() => {
+            if (world.Wolves.SingleOrDefault() is Wolf copy && view.DrawnAt(copy) is Vector2 drawn) apart = Math.Max(apart, drawn.DistanceTo(copy.Pos));
+            return wolf.Pos.DistanceTo(start) > 1.5f;
+        }, "a patrolling wolf walking 1.5 m east", 12);
+        float faced = ActorAnimation.Forward(view.ModelOf(world.Wolves.Single())!.Yaw).Dot(Vector2.Right);
+        RemoveWolves(Hosted, w => w == wolf);
+        Engine.TimeScale = 1;
+        Require(faced > .9f, $"a calm wolf that walked 1.5 m east should be drawn facing east at half the game's speed, not {faced:0.00} of the way");
+        Require(apart < .01f, $"a calm wolf turning round should be drawn where the game has it, not {apart:0.00} m from it");
+        await Frames(2);
+        RunUntilMorning(Hosted); SetNeeds(Hosted, health: health);
         Warp(Hosted, home); await Frames(4);
     }
 }

@@ -18,8 +18,8 @@ public static class DoorCheckViewChecks {
 
     /// <summary>Stands a wolf model where a door check has it this many seconds after its first scratch.</summary>
     private static void Show(WolfModel wolf, float clock) {
-        var (at, yaw) = DoorCheckView.Placement(Door, clock);
-        wolf.Root.Position = at; wolf.Root.Rotation = new Vector3(0, yaw, 0);
+        var (at, facing) = DoorCheckPath.Placement(Door, clock);
+        wolf.Root.Position = WorldView.To3(at); wolf.Root.Rotation = new Vector3(0, ActorAnimation.Yaw(Vector2.FromAngle(facing), 0), 0);
         DoorCheckView.Pose(wolf, clock, clock, Frame);
     }
 

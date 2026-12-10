@@ -396,11 +396,16 @@ public sealed class PlayerControl {
     /// <summary>Seconds left of the swing the player is in, and of the wait for the server's answer to one they asked for.</summary>
     private float rooted, asked;
     private float staggered;
+    /// <summary>Seconds left holding still by a blow that has just landed near the player, as the view draws them.</summary>
+    private float hitStopped;
     private int warp;
     private Vector2 knock;
 
     /// <summary>A blow that did not bring the player down knocks them a step the way it went and takes their feet for a moment.</summary>
     internal void Struck(CombatImpact hit) {
+        // Any blow that lands by the player holds them still for a moment.
+        if (hit.CaveFloor.HasValue == world.Caves.Underground && hit.At.DistanceSquaredTo(world.Player) < World.HitStopReach * World.HitStopReach)
+            hitStopped = World.HitStopSeconds;
         if (hit.Kind != CombatantKind.Player || hit.Id != world.Me.Id || hit.Fatal || world.Downed || world.Occupied) return;
         staggered = StaggerSeconds; knock = hit.Direction.Normalized(); rooted = asked = 0;
     }
@@ -429,6 +434,8 @@ public sealed class PlayerControl {
         if (!wasSprinting && world.Me.Sprinting && world.Backpack[World.TorchItem] > 0) world.CancelTorchKindling();
         // A move the game made, such as a respawn or a way out of a cave, leaves no run to carry on.
         if (world.Me.Warp != warp) { warp = world.Me.Warp; momentum = default; }
+        // By a blow as it lands, the player holds still for a moment, swing and stagger alike.
+        if (hitStopped > 0) { hitStopped = Math.Max(0, hitStopped - dt); return; }
         rooted = Math.Max(0, rooted - dt); asked = Math.Max(0, asked - dt);
         bool swinging = rooted > 0 || asked > 0;
         // A swing roots the player until its blow has landed and they have recovered, and a blow taken until they have their feet again.

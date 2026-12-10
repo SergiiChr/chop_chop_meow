@@ -112,10 +112,12 @@ public sealed class WolfPatrols(World world) {
         for (int i = s.Wolves.Count - 1; i >= 0; i--) {
             var wolf = s.Wolves[i];
             if (WolvesRetreat && wolf.Mode != WolfMode.Home) GoHome(wolf);
-            if (wolf.Target != 0 || wolf.Jump != null) continue;
-            if (wolf.DoorCheck != DoorCheckStage.None) { world.DoorCheck.Tick(wolf, dt); continue; }
-            if (world.WolfHunt.RecoverFromHit(wolf, dt)) continue;
-            float step = dt * (wolf.Aggressive ? world.WolfHunt.RunSpeed : data.WolfTrot) * world.WadingPace(wolf.Pos);
+            // A wolf by a blow that has just landed holds still for a moment, as it is drawn: its tick is that much shorter.
+            float own = dt - world.HitStopLeft(wolf.Pos);
+            if (wolf.Target != 0 || wolf.Jump != null || own <= 0) continue;
+            if (wolf.DoorCheck != DoorCheckStage.None) { world.DoorCheck.Tick(wolf, own); continue; }
+            if (world.WolfHunt.RecoverFromHit(wolf, own)) continue;
+            float step = own * (wolf.Aggressive ? world.WolfHunt.RunSpeed : data.WolfTrot) * world.WadingPace(wolf.Pos);
             var from = wolf.Pos;
             switch (wolf.Mode) {
                 case WolfMode.Patrol:

@@ -47,7 +47,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 62;
+    private const int Protocol = 63;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     private const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -443,7 +443,9 @@ public partial class Net : Node {
     }
 
     /// <summary>Most of the way there each frame, so thirty updates a second read as steady movement; a long way off is a jump.</summary>
-    internal static Vector2 Glide(Vector2 from, Vector2 to, float dt) => from.DistanceTo(to) > MaxStep ? to : from.Lerp(to, 1 - MathF.Exp(-dt * 12));
+    internal static Vector2 Glide(Vector2 from, Vector2 to, float dt) => from.DistanceTo(to) > MaxStep ? to : from.Lerp(to, 1 - MathF.Exp(-dt * GlideRate));
+    /// <summary>How fast a copy glides to each update, as a rate a second.</summary>
+    internal const float GlideRate = 12;
 
     /// <summary>Sends an action with the player's position and sprint state rather than waiting for the next walk report.</summary>
     private void Send(Command c) {

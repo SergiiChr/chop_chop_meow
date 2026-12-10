@@ -67,6 +67,10 @@ public sealed class WolfHunt(World world) {
     /// <summary>Holds a wolf in place through the stagger and the stance that follows the first hit.</summary>
     internal bool RecoverFromHit(Wolf wolf, float dt) {
         if (wolf.Stagger > 0) {
+            // It hops back off the blow over the first moment of its stagger, at an even pace, the way it faces away from.
+            float into = World.StaggerSeconds - wolf.Stagger;
+            float hop = Math.Clamp(into + dt, 0, World.KnockBackSeconds) - Math.Clamp(into, 0, World.KnockBackSeconds);
+            if (hop > 0) wolf.Pos = world.Slide(wolf.Pos, -Vector2.FromAngle(wolf.Heading) * (World.KnockBackDistance * hop / World.KnockBackSeconds));
             wolf.Stagger = Math.Max(0, wolf.Stagger - dt); wolf.Galloping = false;
             if (wolf.Stagger == 0 && wolf.Threaten > 0) {
                 wolf.Growled = wolf.Sprinted = true;
@@ -144,15 +148,17 @@ public sealed class WolfHunt(World world) {
         }
         float speed = world.Data.WolfTrot, chase = ChaseSpeed;
         foreach (var wolf in hunters) {
-            if (wolf.Jump != null) continue;
+            // A wolf by a blow that has just landed holds still for a moment, as it is drawn: its tick is that much shorter.
+            float own = dt - world.HitStopLeft(wolf.Pos);
+            if (wolf.Jump != null || own <= 0) continue;
             var from = wolf.Pos;
-            wolf.Attack = Math.Max(0, wolf.Attack - dt);
+            wolf.Attack = Math.Max(0, wolf.Attack - own);
             var hold = HoldOf(wolf, packHold);
             bool attacking = WolfSnap.Active(wolf);
             // Water slows a wolf as it slows its player, so in the same water it closes on them as fast as on dry ground.
             float pace = world.WadingPace(wolf.Pos);
-            Hunt(wolf, dt, hold, speed * pace, chase * pace, course);
-            if (!WolfSnap.Landed(wolf, attacking)) Face(wolf, from, dt, KeepsRound(wolf, hold));
+            Hunt(wolf, own, hold, speed * pace, chase * pace, course);
+            if (!WolfSnap.Landed(wolf, attacking)) Face(wolf, from, own, KeepsRound(wolf, hold));
         }
         world.WolfBodies.KeepApart(hunters, dt, packHold == LightHold.CirclesFire);
         if (world.S.Mauled && !world.Dead) {
