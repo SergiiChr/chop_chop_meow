@@ -115,7 +115,7 @@ public sealed class Shotguns(World world) {
 
     /// <summary>
     /// Fires the carried shotgun <paramref name="gun"/> along <paramref name="aim"/> on the ground, south when none is given, tilted <paramref name="pitch"/> radians up.
-    /// An empty one clicks and starts its reload.
+    /// An empty one clicks and starts its reload when the backpack holds a shell.
     /// </summary>
     public void Shoot(Vector2 aim, float pitch, string gun) {
         var player = world.S.Actor;
@@ -127,7 +127,7 @@ public sealed class Shotguns(World world) {
         player.ShotClock = ShotSeconds;
         if (Loaded(carried) == 0) {
             world.Play("shotgun_empty", world.Player);
-            StartReload(gun, carried, tell: true);
+            StartReload(gun, carried);
             return;
         }
         var barrels = carried.Contents!;
@@ -146,19 +146,19 @@ public sealed class Shotguns(World world) {
         var player = world.S.Actor;
         if (!Is(gun) || !Ready(player) || world.Busy() || world.Forwarded(Verb.Reload, item: gun)) return;
         if (Reloading(player) || player.Swing != null || Carried(gun) is not { } carried) return;
-        StartReload(gun, carried, tell: true, empties: true);
+        StartReload(gun, carried, asked: true);
     }
 
     /// <summary>
     /// Opens the shotgun to load as many shells as its barrels and the backpack allow.
-    /// With none to load it stays shut, unless it <paramref name="empties"/> and has a spent casing to throw out.
+    /// With none to load it stays shut, unless the player <paramref name="asked"/> for the reload: then they are told so, and a gun with a spent casing still opens to throw it out.
     /// </summary>
-    private void StartReload(string gun, ChopChopMeow.Item carried, bool tell, bool empties = false) {
+    private void StartReload(string gun, ChopChopMeow.Item carried, bool asked = false) {
         var player = world.S.Actor;
         player.ReloadIn = 0;
         int shells = Math.Min(Barrels - Loaded(carried), world.S.Backpack[Shell]);
-        if (shells <= 0 && tell && Loaded(carried) < Barrels) world.Say(NoShells);
-        player.Emptying = shells <= 0 && empties && Spent(carried) > 0;
+        if (shells <= 0 && asked && Loaded(carried) < Barrels) world.Say(NoShells);
+        player.Emptying = shells <= 0 && asked && Spent(carried) > 0;
         if (shells <= 0 && !player.Emptying) return;
         player.ReloadGun = gun; player.ReloadShells = shells; player.ReloadTime = 0;
     }
@@ -180,7 +180,7 @@ public sealed class Shotguns(World world) {
         if (player.Selected != player.ReloadGun || !Ready(player) || world.Occupied || player.Swing != null || Carried(player.ReloadGun) is not { } gun) { StopReload(); return; }
         if (player.ReloadIn > 0) {
             player.ReloadIn = Math.Max(0, player.ReloadIn - dt);
-            if (player.ReloadIn == 0) StartReload(player.ReloadGun, gun, tell: false);
+            if (player.ReloadIn == 0) StartReload(player.ReloadGun, gun);
             return;
         }
         float before = player.ReloadTime, now = before + dt, total = ReloadSeconds(player.ReloadShells);

@@ -330,6 +330,7 @@ internal static class ShotgunChecks {
         Require(!Shotguns.Reloading(world.Me) && Loaded(world, gun) == 0 && world.Backpack[Shotguns.Shell] == 2, "putting the shotgun away should stop the reload before a shell goes in");
     }
 
+    /// <summary>A right click with empty barrels and no shells in the backpack only clicks: nothing is told and the shotgun stays shut.</summary>
     private static void CheckAnEmptyShotgunWithNoShellsOnlyClicks(GameData data) {
         var (world, gun) = Armed(data, loaded: 0);
         var told = Told(world);
@@ -339,7 +340,7 @@ internal static class ShotgunChecks {
         world.Shotguns.Shoot(Vector2.Right, 0, gun);
 
         Require(shots.Count == 0 && heard.Contains("shotgun_empty"), "an empty shotgun should click and fire nothing");
-        Require(told.Contains(Shotguns.NoShells) && !Shotguns.Reloading(world.Me), "with no shells to load the player should be told so");
+        Require(told.Count == 0 && !Shotguns.Reloading(world.Me), "with no shells to load the click should be all: nothing told and the shotgun shut");
     }
 
     /// <summary>

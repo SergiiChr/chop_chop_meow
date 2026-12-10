@@ -151,11 +151,12 @@ Models are assembled from code-built or baked Godot meshes.
   - Cans in a heap are plainer than in their icons: no rim, rib, lid, bare tin or mark, which do not show at the game's distance.
   - A heap shows as many pieces as its triangles allow, so a full pile and a fully stocked packing station stay under their ceilings whatever the good.
 - `src/items/shotgun/display/ShotgunShape.cs` — the makeshift shotgun: two steel pipes lashed side by side over a
-  wooden fore-end with three turns of nettle rope in three places, hinged to a steel block on a hand-cut stock whose
-  wrist is bound with the same rope, with a brass bead at the muzzles.
+  wooden fore-end with three turns of nettle rope in three places, hinged to a steel block, with a brass bead at the
+  muzzles. The hand-cut stock is one piece from the block to the butt, held to the block by two steel straps along the
+  top and the bottom of its wrist, with two bolted clamps round them.
   The barrels are a node of their own that drops open, and the heads of the shells or spent casings in them show in
-  the opened breech. The hands and the icon use this model; a heap uses a lighter one, each lashing a single band
-  and no bores, hammer pads or knots (`detailed: false`).
+  the opened breech. The hands and the icon use this model; a heap uses a lighter one, each lashing a single band,
+  one clamp and no straps, bolts, bores, hammer pads or knots (`detailed: false`).
   A shell is a steel tube with a brass foot and a wax-red crimp, and a casing the same tube open at the top; their
   icons show three, two standing and one lying (`ItemShape`).
   `CasingsProp` lays up to six spent casings on the ground, each new one flying there from the opened breech.

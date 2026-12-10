@@ -5,7 +5,8 @@ using static ChopChopMeow.ModelKit;
 namespace ChopChopMeow;
 
 /// <summary>
-/// A makeshift break-action shotgun: two steel pipes lashed side by side over a wooden fore-end with nettle rope, hinged to a steel block on a hand-cut stock whose wrist is bound with the same rope.
+/// A makeshift break-action shotgun: two steel pipes lashed side by side over a wooden fore-end with nettle rope, hinged to a steel block.
+/// A hand-cut stock in one piece is held to the block by two steel straps along its wrist, with two clamps round them.
 /// It is gripped at the origin by the right fist, its barrels toward +Z and its top toward +Y.
 /// The same model shows in the hands, on a pile and in its icon.
 /// </summary>
@@ -30,6 +31,8 @@ internal sealed class ShotgunShape {
     // One turn of a lashing, a unit across, which each lashing scales to its own oval.
     private static readonly CylinderMesh TurnMesh = new() { TopRadius = 1, BottomRadius = 1, Height = .011f, RadialSegments = 12, Rings = 1 };
     private static readonly CylinderMesh BoreMesh = new() { TopRadius = PipeRadius * .76f, BottomRadius = PipeRadius * .76f, Height = .004f, RadialSegments = 10, Rings = 1 };
+    // One clamp's band, a unit across, which each clamp scales to the stock's oval where it sits.
+    private static readonly CylinderMesh BandMesh = new() { TopRadius = 1, BottomRadius = 1, Height = .014f, RadialSegments = StockSides, Rings = 1 };
     private static readonly CylinderMesh HeadMesh = new() { TopRadius = ShellRadius * 1.1f, BottomRadius = ShellRadius * 1.1f, Height = .008f, RadialSegments = 10, Rings = 1 };
     private static readonly CylinderMesh PrimerMesh = new() { TopRadius = ShellRadius * .36f, BottomRadius = ShellRadius * .36f, Height = .003f, RadialSegments = 6, Rings = 1 };
 
@@ -44,7 +47,7 @@ internal sealed class ShotgunShape {
 
     /// <summary>
     /// Builds the shotgun.
-    /// One that is not <paramref name="detailed"/> is for a heap seen from afar: each lashing is a single band, and it has no bores, hammer pads or knots, and nothing in its barrels.
+    /// One that is not <paramref name="detailed"/> is for a heap seen from afar: each lashing is a single band, the stock has one clamp and no straps, and it has no bores, hammer pads or knots, and nothing in its barrels.
     /// </summary>
     public ShotgunShape(bool detailed = true) {
         this.detailed = detailed;
@@ -59,12 +62,25 @@ internal sealed class ShotgunShape {
         Box(Root, new Vector3(.008f, .028f, .008f), new Vector3(0, -.02f, .05f), Dark, new Vector3(20, 0, 0));
         Box(Root, new Vector3(.01f, .005f, .085f), new Vector3(0, -.04f, .045f), Dark);
         Box(Root, new Vector3(.01f, .034f, .005f), new Vector3(0, -.024f, .087f), Dark);
-        // The stock: a round wrist for the fist, bound with a few turns of rope, widening back to the butt.
-        Cylinder(Root, .03f, .027f, .15f, new Vector3(0, -.004f, -.07f), Stock, new Vector3(104, 0, 0), 8);
-        if (!detailed) Cylinder(Root, .033f, .033f, .036f, new Vector3(0, .0016f, -.047f), Rope, new Vector3(104, 0, 0), 8);
-        for (int turn = detailed ? -1 : 2; turn <= 1; turn++)
-            Cylinder(Root, .033f, .033f, .012f, new Vector3(0, .0016f - turn * .003f, -.047f + turn * .0125f), Rope, new Vector3(104, 0, 0), 8);
-        Cylinder(Root, .064f, .036f, .24f, new Vector3(0, -.036f, -.238f), Stock, new Vector3(99, 0, 0), 8).Scale = new Vector3(.45f, 1, 1);
+        // The stock, in one piece from the block to the butt: a straight wrist for the fist, deepening back to the butt's plate.
+        // A heel under the back of the block covers its end.
+        Box(Root, new Vector3(.062f, .018f, .028f), new Vector3(0, -.013f, .009f), Block);
+        Add(Root, detailed ? StockMesh : LightStockMesh, Stock, Vector3.Zero);
+        // Two steel straps run back from the block along the top and the bottom of the wrist, and two clamps behind the fist hold the wood between them.
+        if (detailed)
+            foreach (float side in Sides) {
+                var (front, back) = (StockAt(StrapFrom), StockAt(StrapTo));
+                Vector3 from = new(0, front.Middle + side * (front.HalfHeight + .002f), -StrapFrom), to = new(0, back.Middle + side * (back.HalfHeight + .002f), -StrapTo);
+                Box(Root, new Vector3(.02f, .005f, from.DistanceTo(to)), (from + to) / 2, Block, new Vector3(Mathf.RadToDeg(MathF.Atan2(to.Y - from.Y, StrapTo - StrapFrom)), 0, 0));
+            }
+        foreach (float behind in Clamps) {
+            var ring = StockAt(behind);
+            Add(Root, BandMesh, Dark, new Vector3(0, ring.Middle, -behind), new Vector3(90, 0, 0), new Vector3(ring.HalfWidth + .005f, 1, ring.HalfHeight + .0085f));
+            if (!detailed) break;
+            // The clamp's lug on the right side, with the bolt that draws it tight.
+            Box(Root, new Vector3(.012f, .016f, .016f), new Vector3(ring.HalfWidth + .009f, ring.Middle, -behind), Dark);
+            Cylinder(Root, .0035f, .0035f, .028f, new Vector3(ring.HalfWidth + .009f, ring.Middle, -behind), Pipe, sides: 6);
+        }
 
         Barrels = Pivot(Root, Hinge);
         float middle = BarrelLength / 2 - BreechBehind;
@@ -85,6 +101,57 @@ internal sealed class ShotgunShape {
         Lash(.37f, BarrelLift, .046f, .027f);
         if (detailed) Box(Barrels, new Vector3(.008f, .01f, .008f), new Vector3(0, BarrelLift + PipeRadius + .003f, BarrelLength - BreechBehind - .02f), Brass);
         Load(0, 0);
+    }
+
+    /// <summary>One oval cross-section of the stock: how far behind the grip it is, how high its middle, and half its height and width.</summary>
+    private readonly record struct StockRing(float Behind, float Middle, float HalfHeight, float HalfWidth);
+
+    /// <summary>The stock's cross-sections from the block back to the butt.</summary>
+    private static readonly StockRing[] StockRings = [
+        new(-.01f, .014f, .032f, .028f), new(.06f, -.002f, .034f, .027f), new(.12f, -.016f, .036f, .026f),
+        new(.2f, -.033f, .047f, .026f), new(.29f, -.048f, .058f, .027f), new(.36f, -.054f, .062f, .027f),
+    ];
+    private const int StockSides = 8;
+    /// <summary>How far behind the grip the straps start and end, and where the two clamps sit.</summary>
+    private const float StrapFrom = -.005f, StrapTo = .12f;
+    private static readonly float[] Clamps = [.068f, .104f];
+    private static readonly ArrayMesh StockMesh = BuildStock(StockRings), LightStockMesh = BuildStock([StockRings[0], StockRings[2], StockRings[^1]]);
+
+    /// <summary>The stock's cross-section so far behind the grip, between the two it is built from.</summary>
+    private static StockRing StockAt(float behind) {
+        int next = Math.Clamp(Array.FindIndex(StockRings, ring => ring.Behind >= behind), 1, StockRings.Length - 1);
+        var (a, b) = (StockRings[next - 1], StockRings[next]);
+        float t = (behind - a.Behind) / (b.Behind - a.Behind);
+        return new(behind, Mathf.Lerp(a.Middle, b.Middle, t), Mathf.Lerp(a.HalfHeight, b.HalfHeight, t), Mathf.Lerp(a.HalfWidth, b.HalfWidth, t));
+    }
+
+    /// <summary>One skin over oval cross-sections, closed by the butt's plate; its front end is inside the block.</summary>
+    private static ArrayMesh BuildStock(StockRing[] rings) {
+        var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        for (int ring = 0; ring < rings.Length - 1; ring++)
+            for (int side = 0; side < StockSides; side++) {
+                Corner(ring, side); Corner(ring + 1, side); Corner(ring + 1, side + 1);
+                Corner(ring, side); Corner(ring + 1, side + 1); Corner(ring, side + 1);
+            }
+        for (int side = 1; side < StockSides - 1; side++) {
+            Plate(0); Plate(side + 1); Plate(side);
+        }
+        return surface.Commit();
+
+        Vector3 Point(int ring, int side) {
+            float angle = side * Mathf.Tau / StockSides;
+            return new(rings[ring].HalfWidth * MathF.Sin(angle), rings[ring].Middle + rings[ring].HalfHeight * MathF.Cos(angle), -rings[ring].Behind);
+        }
+        void Corner(int ring, int side) {
+            float angle = side * Mathf.Tau / StockSides;
+            surface.SetNormal(new Vector3(MathF.Sin(angle) / rings[ring].HalfWidth, MathF.Cos(angle) / rings[ring].HalfHeight, 0).Normalized());
+            surface.AddVertex(Point(ring, side));
+        }
+        void Plate(int side) {
+            surface.SetNormal(Vector3.Forward);
+            surface.AddVertex(Point(rings.Length - 1, side));
+        }
     }
 
     /// <summary>
