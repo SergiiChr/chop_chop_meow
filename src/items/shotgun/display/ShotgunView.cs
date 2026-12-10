@@ -218,10 +218,12 @@ internal sealed class ShotgunView {
         : since < .03f ? since / .03f : MathF.Pow(1 - (since - .03f) / (KickSeconds - .03f), 2.2f);
 
     /// <summary>
-    /// The gun at the shoulder, from the rig's root, facing forward: the heel of its butt level with the top of the right shoulder, so the barrels run a hand's width under the eye, tilted <paramref name="pitch"/> radians up about the butt, driven back and tipped up by a kick.
+    /// The gun at the shoulder, from the rig's root, facing forward: the butt's plate pressed into the hollow at the front of the right shoulder, inside the arm's joint, tilted <paramref name="pitch"/> radians up about the butt, driven back and tipped up by a kick.
     /// </summary>
     private static Transform3D Shouldered(Pose pose, float kick, float pitch) =>
-        Butted(new Vector3(-.125f, pose.HipHeight + .545f, pose.Lean * .004f), kick, pitch);
+        Butted(new Vector3(-.13f, pose.HipHeight + ShoulderPocket, .035f + pose.Lean * .004f), kick, pitch);
+    /// <summary>How high over the hips the middle of the butt's plate sits in the shoulder: a little over the arm's joint.</summary>
+    private const float ShoulderPocket = .475f;
 
     /// <summary>The gun in the right hand alone: its stock clamped between the upper arm and the ribs, the forearm along it.</summary>
     private static Transform3D UnderTheArm(Pose pose, float kick, float pitch) =>
