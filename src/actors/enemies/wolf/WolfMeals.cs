@@ -9,8 +9,8 @@ namespace ChopChopMeow;
 /// A wolf that was eating a body when it was finished is fed and goes back to its den for the night.
 /// </summary>
 public sealed class WolfMeals(World world) {
-    /// <summary>How far from the middle of a body a wolf eating it stands, and how near that it has to come to start.</summary>
-    private const float Seat = 1.1f, Arrived = .3f;
+    /// <summary>How far from a body a wolf walking up to it heads for, and how near it from where it goes round to its feeding spot.</summary>
+    private const float Seat = 1.1f, NearBody = 2.5f;
 
     /// <summary>Seconds of eating a body has left in it.</summary>
     internal float Left(Thing body) => world.Data.HourSeconds - body.Progress;
@@ -60,14 +60,13 @@ public sealed class WolfMeals(World world) {
             return;
         }
         if (wolf.Feeding) return;
+        // It walks up to the body, then round it to a spot of its own (WolfFeeding).
         var away = wolf.Pos - body.Pos;
-        var seat = body.Pos + (away == Vector2.Zero ? Vector2.Right : away.Normalized()) * Seat;
-        if (wolf.Pos.DistanceTo(seat) > Arrived) {
-            world.Travel(wolf, seat, step, step);
+        if (away.Length() > NearBody) {
+            world.Travel(wolf, body.Pos + (away == Vector2.Zero ? Vector2.Right : away.Normalized()) * Seat, step, step);
             return;
         }
-        wolf.Feeding = true;
-        wolf.Heading = (-away).Angle();
+        if (world.WolfFeeding.BodyOf(wolf) is { } lying) wolf.Feeding = world.WolfFeeding.Seat(wolf, lying, step);
     }
 
     /// <summary>Counts this tick's eating against each body a wolf eats, once however many share it.</summary>

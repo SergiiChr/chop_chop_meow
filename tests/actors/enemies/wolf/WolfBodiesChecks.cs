@@ -21,33 +21,29 @@ public static class WolfBodiesChecks {
         Test(CheckTwoWolvesAtOnePlayerKeepTheirBodiesApart, data);
         Test(CheckAWolfsHeightInTheWorldFollowsItsModel, data);
         Test(CheckAFeedingSpotLeavesRoomForTheWholePull);
-        Test(CheckAFeedingWolfKeepsClearOfAnotherLoweringItsHead);
+        Test(CheckWolvesSeatedSideBySideFeedClearOfEachOther);
     }
 
-    private static void CheckAFeedingWolfKeepsClearOfAnotherLoweringItsHead() {
-        var feeder = new Wolf();
-        var neighbor = new Wolf();
-        var model = new WolfModel();
-        var lowering = new WolfModel();
-        var spots = new FeedingSpots(new Dictionary<Wolf, WolfModel> { [feeder] = model, [neighbor] = lowering });
-        var fallen = new ActorState();
-        var rig = new ActorRig(ActorSkin.Player);
-        FallBackView.FallBack(rig, fallen, fallen.Pose, 1, false, null, Vector3.Zero);
-        var line = FeedingSpots.BodyLine(fallen);
-        model.Root.Position = FeedingSpots.OnTheBody(model, line, .3f, BodySide.Left).At;
-        var free = spots.Place(feeder, model, line, rig, 1);
-        // The neighbor stands nose to tail behind this spot. Its resting feeding pose clears the feeder,
-        // but its muzzle still reaches into the spot as it lowers its head from standing.
-        lowering.Root.Transform = new Transform3D(model.Root.Basis, free - model.Root.Basis.Z * 1.4f);
-        spots.Remember(new ListView<Wolf>([feeder, neighbor]));
-        lowering.Feed(0, 1, false);
-        var besideSettled = spots.Place(feeder, model, line, rig, 1);
-        lowering.Stand(0, 1, false);
-        lowering.Feed(0, 1f / 60, false);
-        var besideLowering = spots.Place(feeder, model, line, rig, 1);
-        model.Root.Free(); lowering.Root.Free(); rig.Root.Free();
-        Require(besideSettled.DistanceTo(free) < .001f, "A feeding wolf should keep a spot that clears its neighbor.");
-        Require(besideLowering.DistanceTo(free) > .01f, "A feeding wolf should leave a spot its neighbor still occupies while lowering its head.");
+    /// <summary>
+    /// Two wolves the game seats side by side at a body lying on its back, as close as it lets them, keep the room each
+    /// needs to feed clear of the other's, and each stands where its jaws reach the side of the body.
+    /// </summary>
+    private static void CheckWolvesSeatedSideBySideFeedClearOfEachOther() {
+        var body = WolfFeeding.Lying(Vector2.Zero, Vector2.Down);
+        int apart = (int)MathF.Ceiling(WolfFeeding.Apart / body.Length.Length() * WolfFeeding.Spots);
+        var (first, firstFacing, _) = WolfFeeding.Beside(body, 6f / WolfFeeding.Spots, BodySide.Left);
+        var (second, secondFacing, _) = WolfFeeding.Beside(body, (6f + apart) / WolfFeeding.Spots, BodySide.Left);
+        Transform3D Place(Vector2 at, float facing) => new(new Basis(Vector3.Up, ActorAnimation.Yaw(Vector2.FromAngle(facing), 0)), WorldView.To3(at));
+        Transform3D a = Place(first, firstFacing), b = Place(second, secondFacing);
+        float overlap = 0;
+        foreach (var (at, radius) in WolfModel.FeedingVolumes)
+            foreach (var (other, otherRadius) in WolfModel.FeedingVolumes)
+                overlap = Math.Max(overlap, radius + otherRadius - (a * at).DistanceTo(b * other));
+        Require(overlap <= 0, $"two wolves seated side by side should feed clear of each other, not {overlap:0.00} m into each other");
+        var jaws = a * WolfModel.FeedingBite;
+        var side = body.Feet + body.Length * (6f / WolfFeeding.Spots) + BodySide.Out(-body.Length, BodySide.Left) * WolfFeeding.LegSide;
+        float off = new Vector2(jaws.X, jaws.Z).DistanceTo(side);
+        Require(off < .01f, $"a seated feeding wolf's jaws should reach the side of the body, not close {off:0.00} m from it: its model has them {WolfModel.FeedingBite.Z:0.000} m ahead and {WolfModel.FeedingBite.X:0.000} m to its left");
     }
 
     private static void CheckAFeedingSpotLeavesRoomForTheWholePull() {
@@ -78,7 +74,7 @@ public static class WolfBodiesChecks {
         float reared = ModelSteps.WolfTop(WolfModel.Rearing(1.1f, 0));
         Require(Math.Abs(reared - WolfBodies.RearedTop) < .05f, $"a reared wolf's model is {reared:0.00} m tall, not {WolfBodies.RearedTop} m");
         // The flight comes down on the hind paws, reared up with the jaws at the throat.
-        float throat = FallBackView.Throat(Vector3.Zero, Vector2.Down, 0).Y;
+        float throat = Knockdown.Throat(Vector3.Zero, Vector2.Down, 0).Y;
         for (float progress = 0; progress <= 1; progress += .125f) {
             model.Stand(0, 1, true); model.Leap(progress, 1, jawsUp: throat);
             float flown = Movement.Rise(progress * World.LeapSeconds, World.LeapSeconds);

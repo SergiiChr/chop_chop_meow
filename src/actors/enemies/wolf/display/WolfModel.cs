@@ -79,11 +79,9 @@ public sealed class WolfModel {
     public float CounterHitIn;
     /// <summary>A leap's bearing from the player to the wolf.</summary>
     public Vector2 Toward;
-    /// <summary>Where the wolf was drawn as its latest move began, to ease from: lunging in to take hold, stepping round to pin, or onto a feeding spot.</summary>
-    public Vector3 StepFrom;
-    /// <summary>Which way the wolf faced as its latest move began, to turn from.</summary>
+    /// <summary>Which way the wolf faced as its latest move began, to turn from: lunging in to take hold.</summary>
     public float FromYaw;
-    /// <summary>How far a wolf at a cabin's door has settled into its stand there from where it arrived, 0 to 1.</summary>
+    /// <summary>How far a wolf taking hold of an arm has turned to face it, 0 to 1.</summary>
     public float Settled;
     /// <summary>Seconds into its door check at a cabin the wolf is drawn at, which runs on between the world's updates.</summary>
     public float DoorCheckClock;
@@ -95,10 +93,6 @@ public sealed class WolfModel {
     public float JumpClock;
     /// <summary>The position and turn of the door whose steps or floor the wolf stands on.</summary>
     public (Vector2 Door, float Rotation)? Steps;
-    /// <summary>Seconds a wolf has fed at its spot at a fallen player, easing it there from where it stood.</summary>
-    public float Fed;
-    /// <summary>The spot a feeding wolf holds at a fallen player: how far along the body, in WorldView's steps, and from which side; zero side for none yet.</summary>
-    public int FeedAlong, FeedSide;
 
     /// <summary>Seconds the legs take to absorb the landing and settle.</summary>
     public const float SettleSeconds = .24f;
@@ -587,7 +581,7 @@ public sealed class WolfModel {
     private const float HopFrom = .18f, HopTo = .34f;
 
     /// <summary>Where a tugging wolf's jaws close between heaves, in the model; which way the next heave wrenches makes no difference at rest.</summary>
-    private static readonly Vector3 TuggingBite = BiteOf(Tugging(0, 1, 0));
+    internal static readonly Vector3 TuggingBite = BiteOf(Tugging(0, 1, 0));
 
     /// <summary>A tugging wolf's body: <paramref name="heave"/> 0 to 1 through a tug, wrenching toward <paramref name="side"/>, and its head shaking.</summary>
     private static WolfPose Tugging(float heave, float side, float shake) =>
@@ -636,22 +630,6 @@ public sealed class WolfModel {
         Show(WolfMotion.Rear, body, dt, jawsUp: jawsUp);
     }
 
-    /// <summary>Moves the jaws onto the arm while keeping the blended forepaw contacts in place.</summary>
-    internal void PlaceRearGrip(Vector3 position) {
-        var shift = Root.Basis.Inverse() * (Root.Position - position) * Mathf.SmoothStep(0, 1, blend);
-        Root.Position = position;
-        if (shift.LengthSquared() < Hair * Hair) return;
-        var halves = new Halves(shown);
-        var chest = halves.Of(0);
-        for (int leg = 0; leg < 2; leg++) {
-            var paw = shown.Leg(leg);
-            var at = PawFrame(chest.At, paw, leg).Origin + shift;
-            var (lower, slant) = Slant(chest, paw);
-            var solved = ReachTo(halves, leg, at, lower, slant);
-            shown = shown.WithLeg(leg, solved);
-            if (Root.Visible) ApplyLeg(leg, solved);
-        }
-    }
 
     /// <summary>
     /// Struck: the head snaps away from the blow and the wolf hops back off its forelegs, lands hind paws first and ducks low with its ears flat and tail tucked, then rises wary.
@@ -862,7 +840,7 @@ public sealed class WolfModel {
             var paw = PawFrame(leg >= 2 ? pelvis : chest, pose.Leg(leg), leg).Origin;
             var at = root * paw;
             var fromDoor = (new Vector2(at.X, at.Z) - door).Rotated(-rotation);
-            ground[leg] = StairSteps.HeightAt(fromDoor, paw.Y - WolfShape.Sole > .01f);
+            ground[leg] = CabinTreads.HeightAt(fromDoor, paw.Y - WolfShape.Sole > .01f);
         }
         return Stood(pose, ground);
     }

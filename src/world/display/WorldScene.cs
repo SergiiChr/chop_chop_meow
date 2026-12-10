@@ -506,7 +506,8 @@ public partial class WorldView {
             case "wolf feed": {
                     // Tearing at the side of the fallen player's belly.
                     wolf.Feed(Elapsed, dt, false);
-                    (place, wolf.Yaw) = FeedingSpots.OnTheBody(wolf, FeedingSpots.BodyLine(reviewPerson), .4f, 1);
+                    var (feeds, facing, _) = WolfFeeding.Beside(WolfFeeding.Lying(reviewPerson.Position, ActorAnimation.Forward(reviewPerson.Yaw)), .4f, 1);
+                    (place, wolf.Yaw) = (wolf.StandsAt(feeds), ActorAnimation.Yaw(Vector2.FromAngle(facing), 0));
                     wolf.Root.Rotation = new Vector3(0, wolf.Yaw, 0);
                     person = ActorAction.Devoured; downed = 1;
                     break;
@@ -522,11 +523,11 @@ public partial class WorldView {
                         wolf.Pinned = 0; wolf.Stand(Elapsed, dt, true);
                     } else if (air <= 0) wolf.Move(dt * (3 - WolfSnap.ThroatJawsAhead - .12f) / length, dt, true, false);
                     else if (progress < 1)
-                        wolf.Leap(progress, dt, jawsUp: FallBackView.Throat(Vector3.Zero, Vector2.Up, 0).Y);
+                        wolf.Leap(progress, dt, jawsUp: Knockdown.Throat(Vector3.Zero, Vector2.Up, 0).Y);
                     else {
                         wolf.Pinned += dt;
                         PinAt(wolf, Vector2.Zero, FeedingSpots.PawsOnChest(wolf, reviewRigs[0]), Elapsed, dt);
-                        place = AtTheThroat(wolf, Vector2.Zero);
+                        place = To3(WolfHunt.OverThroat(Vector2.Zero, track, wolf.Pinned));
                         person = wolf.Pinned < ActorAnimation.FallBackSeconds ? ActorAction.FallBack
                             : ActorAction.Mauled;
                         downed = wolf.Pinned;

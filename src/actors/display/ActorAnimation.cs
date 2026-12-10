@@ -317,7 +317,7 @@ public static class ActorAnimation {
     private const int AxeSwingStop = 2;
 
     /// <summary>Seconds a player knocked or yanked off their feet backward takes to land on their back and lie there under the wolf.</summary>
-    public const float FallBackSeconds = .8f;
+    public const float FallBackSeconds = Knockdown.Seconds;
 
     // Knocked or yanked back off the feet: the trunk is jerked upright and back, the head snaps forward, the arms fling up
     // for the door and the front foot slips out ahead; the knees fold as the body drops onto its seat and back, the arms thrown

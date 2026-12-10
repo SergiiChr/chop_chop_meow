@@ -120,7 +120,9 @@ public static class DoorTugChecks {
 
     private static void CheckOnlyOneWolfTakesEachSideOfATuggedPlayer(GameData data) {
         var (world, _, _) = TuggedAtNight(data);
-        var others = new[] { new Vector2(-2.5f, 1), new Vector2(2.5f, 1), new Vector2(0, 3) }.Select(from => PlaceWolf(world, new Wolf { Pos = world.Player + from })).ToArray();
+        // The one behind comes from far enough back that the two at the sides reach the player first, though the bite on
+        // one arm holds the other still for a moment.
+        var others = new[] { new Vector2(-2.5f, 1), new Vector2(2.5f, 1), new Vector2(0, 4.5f) }.Select(from => PlaceWolf(world, new Wolf { Pos = world.Player + from })).ToArray();
         world.Tick(.05f);
         for (float time = 0; time < 1; time += .05f) world.Tick(.05f);
         Require(world.Door == Doorway.Tugged, $"the player should still be tugged a second in, not {world.Door}");
@@ -185,6 +187,8 @@ public static class DoorTugChecks {
         }
         world.Tick(.1f);
         Require(world.Mauled && tugger.Pinning && !tugger.Tugging, "the wolf tugging a wounded player out should take them down once they are out");
+        // It springs aside as they fall and lunges onto their throat as they land.
+        world.Tick(Knockdown.Seconds);
         float across = Math.Abs((tugger.Pos - world.Player).Dot(Doorways.OutOfDoor.Orthogonal()));
         Require(across > .5f && tugger.LungeFrom != Vector2.Zero, $"the wolf should step aside to pin a player it tugged out from beside them, not stand {across:0.00} m to the side");
     }

@@ -140,7 +140,13 @@ internal static class SetupSteps {
     public static void Warp(PlayerState player, Vector2 at) { player.Pos = at; player.Warp++; }
 
     /// <summary>Puts a wolf where the check needs it: real ones come out of the dens. One placed without a target hunts the local player, as if it had smelled them.</summary>
-    public static Wolf PlaceWolf(World world, Wolf wolf) { if (wolf.Target == 0) wolf.Target = world.Me.Id; world.S.Wolves.Add(wolf); return wolf; }
+    /// <remarks>One the check gives no heading faces the player it hunts, as a wolf that came for them would.</remarks>
+    public static Wolf PlaceWolf(World world, Wolf wolf) {
+        if (wolf.Target == 0) wolf.Target = world.Me.Id;
+        if (wolf.Heading == 0 && world.PlayerById(wolf.Target) is PlayerState prey && prey.Pos != wolf.Pos) wolf.Facing = (prey.Pos - wolf.Pos).Angle();
+        world.S.Wolves.Add(wolf);
+        return wolf;
+    }
 
     /// <summary>Puts a wolf out patrolling where the check needs it, hunting nobody until it smells someone.</summary>
     public static Wolf PatrolWolf(World world, Wolf wolf) { world.S.Wolves.Add(wolf); return wolf; }

@@ -49,7 +49,7 @@ public partial class Net : Node {
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
     private const int Protocol = 63;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
-    private const float MaxStep = 3;
+    internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
     private const int History = 192;
     /// <summary>Largest update sent unreliably; ENet splits anything bigger, and losing any piece loses all of it.</summary>
@@ -134,7 +134,11 @@ public partial class Net : Node {
     private readonly List<object> gone = new();
     private readonly HashSet<int> biteTargets = new();
 
-    public Net() { applied = updates.Empty(); }
+    /// <remarks>
+    /// It runs ahead of every other node each frame, so the copy has glided on before the view draws it, and every body is
+    /// drawn where the copy has it that frame.
+    /// </remarks>
+    public Net() { applied = updates.Empty(); ProcessPriority = -1; }
 
     public bool Online => Multiplayer.MultiplayerPeer is not OfflineMultiplayerPeer;
     /// <summary>Kept apart from IsServer, which errors once a lost connection has closed the peer.</summary>
@@ -421,6 +425,7 @@ public partial class Net : Node {
         if (!Online) return;
         float dt = Math.Min((float)delta, .1f);
         foreach (var (owner, goal) in goals) Place(owner, Glide(Position(owner), goal, dt));
+        if (!Hosting) World.DoorTug.KeepHeld();
         foreach (var p in World.Players)
             if (walks.TryGetValue(p.Id, out var walk) && walk.Warp == p.Warp) using (World.ActAs(p))
                 if (p.CaveFloor == null) World.MoveTo(Glide(p.Pos, walk.At, dt));

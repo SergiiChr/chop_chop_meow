@@ -22,7 +22,7 @@ public static class DoorCheckView {
     /// <summary>How far the paws stand apart, as a share of the legs' own width.</summary>
     private const float Spread = 1.1f;
     /// <summary>Where the door's hinge is, and how long the door is from it to its free edge.</summary>
-    private static readonly Vector2 Hinge = new(-.41f, -StairSteps.DoorDepth);
+    private static readonly Vector2 Hinge = new(-.41f, -CabinTreads.DoorDepth);
     private const float Leaf = .82f;
     /// <summary>How many degrees clear of the wolf's body the door stands, for its thickness and the fur.</summary>
     private const float Clear = 1.5f;
@@ -89,7 +89,7 @@ public static class DoorCheckView {
     private static WolfPose Launching(float launched) {
         float drive = Mathf.SmoothStep(0, .35f, launched), air = Mathf.SmoothStep(.2f, 1, launched), reach = Mathf.SmoothStep(.35f, 1, launched);
         // The cabin's floor is three treads up from the ground the wolf stood on.
-        float floor = 3 * StairSteps.StepRise;
+        float floor = 3 * CabinTreads.StepRise;
         // It springs from its crouch on the step, tipped up toward the floor its forepaws stand on.
         var body = new WolfPose(Lift: Mathf.Lerp(DoorwayLift - .14f, floor - .08f, air) + .07f * MathF.Sin(MathF.PI * air), Pitch: DoorwayPitch * (1 - air) - 10 * drive + 6 * reach, Flex: Mathf.Lerp(10, -12, air),
             Neck: Mathf.Lerp(26, 6, air), Head: Mathf.Lerp(-24, -2, reach), Jaw: 12 + 26 * reach, Ears: -22, Snarl: 1, Tail: Mathf.Lerp(-82, -16, air), Curl: -6);
@@ -140,7 +140,7 @@ public static class DoorCheckView {
         var spot = Planted(stand, leg);
         float height = 0;
         foreach (float ahead in SoleAlong)
-            foreach (float side in SoleAcross) height = Math.Max(height, StairSteps.HeightAt(spot + stand.Ahead * ahead + stand.Left * side));
+            foreach (float side in SoleAcross) height = Math.Max(height, CabinTreads.HeightAt(spot + stand.Ahead * ahead + stand.Left * side));
         return height;
     }
     /// <summary>How far behind and ahead of the paw bone a paw's sole runs, and how far to either side.</summary>
@@ -349,7 +349,7 @@ public static class DoorCheckView {
     public static void Warm() => _ = pushed.Length;
     private const int PushedRate = 60;
     /// <summary>How high the door's lower edge is: the paws and shins of a wolf below it are under the door, not in its way.</summary>
-    private const float DoorBottom = 3 * StairSteps.StepRise;
+    private const float DoorBottom = 3 * CabinTreads.StepRise;
     /// <summary>The most degrees a second the door swings while the wolf levers it and squeezes in, and while it launches itself in.</summary>
     private const float SwingRate = 55, FlungRate = 400;
     /// <summary>Which of a wolf's <see cref="WolfModel.VolumesOf"/> spheres is its snout.</summary>

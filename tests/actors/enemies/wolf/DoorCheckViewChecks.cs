@@ -8,6 +8,7 @@ public static class DoorCheckViewChecks {
     public static void Run(GameData data) {
         Test(CheckAWolfAtADoorKeepsItsPawsOnTheGroundAndTheStep);
         Test(CheckAWolfTuggingFromATurnedCabinStandsOnTheSameTreads, data);
+        Test(CheckTheGameStandsATuggingWolfWhereItsJawsReachTheWaist);
         Test(CheckTheDoorOpensGraduallyRattlesAtEachPryAndNeverStandsInTheWolf);
     }
 
@@ -29,7 +30,7 @@ public static class DoorCheckViewChecks {
     /// </summary>
     private static void CheckAWolfAtADoorKeepsItsPawsOnTheGroundAndTheStep() {
         var wolf = new WolfModel();
-        var paws = new PawWatch(spot => StairSteps.HeightAt(spot - Door));
+        var paws = new PawWatch(spot => CabinTreads.HeightAt(spot - Door));
         // The first frames at the door blend into the stand from where the wolf arrived, so the measured ones have it at the door.
         for (float clock = 0; clock < SettleSeconds; clock += Frame) Show(wolf, clock);
         for (float clock = SettleSeconds; clock < LaunchAt; clock += Frame) {
@@ -88,5 +89,23 @@ public static class DoorCheckViewChecks {
         for (int pry = 0; pry < 3; pry++) Require(rattled[pry], $"the door should rattle at each pry of the wolf's prying: it does not swing back in pry {pry + 1}");
         Require(deepest > -.03f, $"the door should never stand in the wolf's body: {-deepest:0.000} m into it, {deepestAt:0.00} s in");
         Require(widest is > 35 and < 70, $"a wolf standing in the doorway should hold the door part of the way open against its flank: {widest:0.0} degrees");
+    }
+
+    /// <summary>
+    /// The game stands a tugging wolf where its model's jaws reach the player's waist: at each height of the waist, and
+    /// between heaves as well as at the height of one, when the wolf rears back.
+    /// </summary>
+    private static void CheckTheGameStandsATuggingWolfWhereItsJawsReachTheWaist() {
+        var model = new WolfModel();
+        float worst = 0;
+        string at = "";
+        foreach (float up in new[] { .7f, .8f, .9f, 1f, 1.1f })
+            foreach (float done in new[] { 0, .067f, .2f, .4f }) {
+                for (int frame = 0; frame < 20; frame++) model.Tug(done, .3f, Frame, up);
+                float off = Math.Abs(DoorTug.TugBite(up, done) - model.Bite.Z);
+                if (off > worst) { worst = off; at = $"a waist {up:0.0} m up, {done:0.00} of the way through the tug"; }
+            }
+        model.Root.Free();
+        Require(worst < .025f, $"a tugging wolf's jaws should reach as far as the game stands it from the waist, not {worst:0.000} m off at {at}");
     }
 }

@@ -42,6 +42,7 @@ public static class SwingsChecks {
         Test(CheckAHurtWorkerIsHealedFullyAtDawn, data);
         Test(CheckAWorkerKilledBySwingsLeavesTheirBelongings, data);
         Test(CheckAPlayerKilledByASwingLeavesTheirBelongingsAndRespawns, data);
+        Test(CheckASwingLandsOnAPinnedPlayerWhereTheirBodyLies, data);
         Test(CheckATorchBurnsOnlyAWolfItsFlameReaches, data);
         Test(CheckAPunchReachesAWolfAtBitingDistance, data);
         Test(CheckABlowThrowsAWolfBackAndLeavesItReeling, data);
@@ -238,6 +239,35 @@ public static class SwingsChecks {
         world.Tick(data.RespawnSeconds + .1f);
         Require(guest.RespawnIn == 0 && guest.Health == 100 && guest.Pos == Terrain.Spawn,
             "The guest must wake in the clearing after their normal respawn time.");
+    }
+
+    /// <summary>
+    /// A swing lands on a player a wolf has pinned where their body lies on its back, drawn with the head over half a metre
+    /// from where they stood: a punch at the head, which reaches low, with the spot they stood on beyond its reach.
+    /// The wolf on them bites them all the while, so the punch is told by the same scene played out without it.
+    /// </summary>
+    private static void CheckASwingLandsOnAPinnedPlayerWhereTheirBodyLies(GameData data) {
+        float Health(bool punch) {
+            var (world, guest, _) = Hosted(data);
+            // Only at night are wolves out to pin anyone.
+            RunUntilNight(world); ShutDens(world);
+            world.Player = new Vector2(20, 20);
+            guest.Pos = world.Player + Vector2.Right * 3;
+            SetNeeds(guest, health: 90);
+            // The wolf leapt from the guest's right, so they lie with their head to the left of where they stood.
+            var wolf = PlaceWolf(world, new Wolf { Pos = guest.Pos + Vector2.Right * .6f, Target = guest.Id });
+            world.As(guest, () => world.WolfHunt.Pin(wolf));
+            world.Tick(Knockdown.Seconds);
+            var (feet, length) = WolfFeeding.Lying(guest.Pos, guest.DownedToward);
+            var head = feet + length;
+            Require(head.DistanceTo(guest.Pos) > .6f, $"a pinned player should lie with their head over half a metre from where they stood, not {head.DistanceTo(guest.Pos):0.00} m");
+            world.Player = head - Vector2.Right * .5f;
+            if (punch) world.Attack(Vector2.Right);
+            world.Tick(.55f);
+            return guest.Health;
+        }
+        float punched = Health(true), left = Health(false);
+        Require(punched < left, $"a punch at a pinned player's head where it lies should land, leaving them at {punched} health, not {left} as with no punch");
     }
 
     /// <summary>A command swings the carried tool it names, even with a steel axe in the same backpack.</summary>

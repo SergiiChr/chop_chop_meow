@@ -277,7 +277,9 @@ public sealed class Swings(World world) {
                 CaveStance.Crawling => LowTop,
                 _ => StandingTop
             };
-            if (!Touches(player.Pos, player.CaveFloor, top)) continue;
+            bool touched = false;
+            for (int part = 0; part < (player.Mauled ? World.BodyParts : 1) && !touched; part++) touched = Touches(world.BodyPart(player, part), player.CaveFloor, top);
+            if (!touched) continue;
             hits.Add(player);
             if (weapon?.IsBucket == true) world.Play("bucket_hit", player.Pos);
             world.HurtByPlayer(player, Damage(swing, friendlyRolls));

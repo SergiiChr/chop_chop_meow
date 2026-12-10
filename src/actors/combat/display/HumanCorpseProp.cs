@@ -99,7 +99,7 @@ internal sealed class HumanCorpseProp : Prop {
         posed = progress;
         float u = startsProne ? 1 : progress;
         var limbs = ActorAnimation.Flow(u, FallKeys);
-        var (pose, tip, hips) = FallBackView.FallingBack(limbs, u, FallBackView.KnockDownSlide - FallBackView.FallHips);
+        var (pose, tip, hips) = FallBackView.FallingBack(limbs, u, Knockdown.KnockDownSlide - Knockdown.FallHips);
         if (lowStart is Pose low) {
             float blend = Mathf.SmoothStep(AtFrame(4), AtFrame(28), u);
             pose = Pose.Lerp(low, pose, blend);

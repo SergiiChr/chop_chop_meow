@@ -13,24 +13,14 @@ public sealed class DoorwayView(Func<World> world, Func<int, ActorState?> stateO
     /// A player at a cabin's door as their doorway stage shows them, null when they are at no door.
     /// </summary>
     public DoorShown? AtDoor(PlayerState p, ActorState state, float dt, bool swinging) {
-        if (state.Stage != p.Door) {
-            if (state.Stage == Doorway.Knocking && p.Door == Doorway.None) state.SteppingDown =
-                DoorwayPath.StepUpSeconds;
-            state.StageBefore = state.Stage; state.Stage = p.Door; state.StageFrom = state.Position;
-        }
-        if (p.Door == Doorway.None && (state.SteppingDown <= 0 || swinging)) {
-            state.SteppingDown = 0;
-            return null;
-        }
+        if (state.Stage != p.Door) { state.StageBefore = state.Stage; state.Stage = p.Door; }
+        if (p.Door == Doorway.None && p.SteppingDown <= 0) return null;
         if (world().Find(p.DoorCabin) is not Thing cabin) return null;
         var door = Doorways.DoorPoint(cabin);
         var inside = door + DoorwayPath.IntoCabin.Rotated(cabin.Rotation);
-        if (p.Door == Doorway.None && state.SteppingDown > 0) {
-            // Done knocking, the player steps back down off the step to where they stand, still facing the door.
-            state.SteppingDown = Math.Max(0, state.SteppingDown - dt);
-            var down = state.StageFrom.Lerp(p.Pos, Mathf.SmoothStep(0, 1, 1 -
-                state.SteppingDown / DoorwayPath.StepUpSeconds));
-            return new DoorShown(down, inside, ActorAction.Walk, door, true, 0, 0, 0, cabin.Rotation);
+        if (p.Door == Doorway.None) {
+            // Done knocking, the player steps back down off the step to where they stand, still facing the door, as the game has them.
+            return new DoorShown(Doorways.SteppingDown(p), inside, ActorAction.Walk, door, true, 0, 0, 0, cabin.Rotation);
         }
         if (p.Door is Doorway.Tugged or Doorway.TuggedOff) {
             // The wolf and the player face the door as it holds the player's waist and the pack takes their sides.
@@ -197,7 +187,7 @@ public sealed class DoorwayView(Func<World> world, Func<int, ActorState?> stateO
         var inward = DoorwayPath.IntoCabin.Normalized().Rotated(at.Rotation);
         var up = inward.Rotated(state.Yaw);
         float depth = (state.Position - at.Door).Dot(inward);
-        pose = StairSteps.OnSteps(pose, depth, up, at.Backing, StairSteps.StepEdges, StairSteps.StepRise, ref state.Lift, ref state.LiftSpeed, dt);
+        pose = StairSteps.OnSteps(pose, depth, up, at.Backing, CabinTreads.StepEdges, CabinTreads.StepRise, ref state.Lift, ref state.LiftSpeed, dt);
         Vector3? jamb = at.Grip > 0 ? WorldView.To3(at.Door + Doorways.AsideWay.Rotated(at.Rotation) * JambOut + inward * JambIn, JambUp) : null;
         return (pose, jamb);
     }

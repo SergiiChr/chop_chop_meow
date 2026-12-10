@@ -481,7 +481,7 @@ public sealed partial class World {
     private readonly GlassBlowing glassBlowing;
     public World(GameData data, bool generate = true) {
         Data = data;
-        Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this); WolfTurns = new WolfTurns(this);
+        Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this); WolfTurns = new WolfTurns(this); WolfFeeding = new WolfFeeding(this);
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
         WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); Swings = new Swings(this);
         CombatCorpses = new CombatCorpses(this);
@@ -588,6 +588,7 @@ public sealed partial class World {
     public WolfBodies WolfBodies { get; }
     public WolfJumps WolfJumps { get; }
     public WolfTurns WolfTurns { get; }
+    public WolfFeeding WolfFeeding { get; }
     /// <summary>Wolves coming out of their dens at dusk, patrolling, smelling players and going home before dawn.</summary>
     public WolfPatrols WolfPatrols { get; }
     /// <summary>Wolves hunting a player: howling, closing in, leaping, biting and pinning.</summary>
@@ -1733,6 +1734,25 @@ public sealed partial class World {
         p.Health = Math.Min(FoodEffects.NormalLimit + p.BonusHealth, p.Health - damage);
     }
 
+    /// <summary>
+    /// Where a player's body is, as it is drawn: at a cabin's door on its way in, out, knocking or waiting, along a tug
+    /// out of the doorway, or stepping back down off the step after knocking; otherwise where they stand. Blows, bites and shots go by it.
+    /// </summary>
+    internal Vector2 BodyOf(PlayerState p) => DoorwayPath.UsesBody(p.Door) ? p.DoorBody
+        : p.Door is Doorway.Tugged or Doorway.TuggedOff ? DoorTug.BodyAt(p)
+        : p.SteppingDown > 0 ? Doorways.SteppingDown(p) : p.Pos;
+
+    /// <summary>
+    /// The spots along the body of a player lying on their back that a blow can land on: their feet, middle and head, where
+    /// they lie (<see cref="WolfFeeding.Lying"/>); for anyone else the one spot where their body is.
+    /// </summary>
+    internal Vector2 BodyPart(PlayerState p, int part) {
+        if (!p.Mauled || p.DownedToward == Vector2.Zero) return BodyOf(p);
+        var (feet, length) = WolfFeeding.Lying(p.Pos, p.DownedToward);
+        return feet + length * (part / (float)(BodyParts - 1));
+    }
+    internal const int BodyParts = 3;
+
     /// <summary>Reports only damage actually taken, before a reaction moves or removes the target.</summary>
     internal void ReportCombatImpact(CombatantKind kind, int id, Vector2 at, float aboveFeet, float? floor,
         Vector2 from, float before, float after, bool canKill = true) {
@@ -1831,7 +1851,7 @@ public sealed partial class World {
         var cabin = Doorways.NearestFreeCabin(Player);
         if (cabin != null) S.Actor.CabinEntry = S.Actor.DoorQueued = ++S.DoorArrivals;
         Caves.Leave(S.Actor);
-        S.Health = 100; S.Hunger = 65; S.Thirst = 65; Player = cabin == null ? Terrain.Spawn : Doorways.Doorstep(cabin); S.Actor.Warp++; S.Mauled = false; S.Sheltered = cabin?.Id ?? 0; S.Wolves.RemoveAll(w => w.Target == S.Actor.Id);
+        S.Health = 100; S.Hunger = 65; S.Thirst = 65; Player = cabin == null ? Terrain.Spawn : Doorways.Doorstep(cabin); S.Actor.Warp++; S.Mauled = false; S.Actor.DownedToward = Vector2.Zero; S.Sheltered = cabin?.Id ?? 0; S.Wolves.RemoveAll(w => w.Target == S.Actor.Id);
         string where = cabin == null ? "You wake in the clearing." : "You wake in the cabin.";
         Say(S.Actor.Blown ? where : $"{where} Recover your belongings from the box.");
         S.Actor.Blown = false;

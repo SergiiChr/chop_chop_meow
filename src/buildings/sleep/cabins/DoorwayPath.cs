@@ -64,7 +64,7 @@ internal static class DoorwayPath {
     /// <summary>The open step outside the door, including the part within the hut's walking blocker.</summary>
     public static bool OnSteps(Thing cabin, Vector2 at) {
         var local = (at - Doorways.DoorPoint(cabin)).Rotated(-cabin.Rotation);
-        return local.Y >= -StairSteps.DoorDepth && Math.Abs(local.X) <= StairSteps.StepHalfWidth;
+        return local.Y >= -CabinTreads.DoorDepth && Math.Abs(local.X) <= CabinTreads.StepHalfWidth;
     }
 
     public static bool FromTheSide(Vector2 from, Vector2 door, float rotation) =>
@@ -84,7 +84,7 @@ internal static class DoorwayPath {
         if (Math.Abs(across) <= SideLane) return start.Lerp(inside, done);
         var side = aside * (Math.Sign(across) * SideLane);
         var front = door + side + inward.Normalized() * .25f;
-        var tread = door + side + inward.Normalized() * StairSteps.StepEdges[1];
+        var tread = door + side + inward.Normalized() * CabinTreads.StepEdges[1];
         float first = start.DistanceTo(front), second = front.DistanceTo(tread), last = tread.DistanceTo(inside),
             along = done * (first + second + last);
         return along < first ? start.Lerp(front, along / first)
@@ -107,7 +107,7 @@ internal static class DoorwayPath {
         if (Math.Abs(offside) <= .05f) return inside.Lerp(end, done);
         // Down the step inside its width, then across to where they stop.
         var side = door + aside * Math.Clamp(offside, -SideLane, SideLane)
-            + inward.Normalized() * StairSteps.StepEdges[1];
+            + inward.Normalized() * CabinTreads.StepEdges[1];
         float first = inside.DistanceTo(side), along = done * (first + side.DistanceTo(end));
         return along < first ? inside.Lerp(side, along / first)
             : side.Lerp(end, (along - first) / side.DistanceTo(end));

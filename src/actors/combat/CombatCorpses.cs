@@ -27,6 +27,42 @@ internal sealed class CombatCorpses(World world) {
         return corpse;
     }
 
+    /// <summary>
+    /// Where a human body lands from where they died, clear of the recovery box at its feet: the first of a few places
+    /// that hold it up, as the offset from where they died and the change of height, or nothing where none does.
+    /// The wolves that eat it stand round it there (<see cref="WolfFeeding"/>), and the view draws it there.
+    /// </summary>
+    internal Vector3 Landing(Thing corpse, float fallYaw) {
+        float floor = corpse.CaveFloor ?? world.WalkingHeight(corpse.Pos);
+        var away = Vector2.FromAngle(fallYaw);
+        var across = away.Orthogonal();
+        if ((corpse.Id & 1) != 0) across = -across;
+        ReadOnlySpan<Vector2> options = [
+            away * .63f + across * .68f,
+            away * .63f - across * .68f,
+            away * 1.08f
+        ];
+        foreach (var offset in options) {
+            var hips = corpse.Pos + offset + away * (Knockdown.FallHips - Knockdown.KnockDownSlide);
+            if (!OnFloor(hips, out float height) || !OnFloor(hips + away * .74f, out _) ||
+                !OnFloor(hips - away * .65f, out _) || !OnFloor(hips + across * .27f, out _) ||
+                !OnFloor(hips - across * .27f, out _)) continue;
+            return new Vector3(offset.X, height - floor, offset.Y);
+        }
+        return Vector3.Zero;
+
+        bool OnFloor(Vector2 at, out float height) {
+            const float acceptableStep = .12f;
+            if (corpse.CaveFloor != null) {
+                bool room = ValleyCaves.Map.Stand(at, floor, out var spot);
+                height = spot.Floor;
+                return room && Math.Abs(height - floor) <= acceptableStep;
+            }
+            height = world.WalkingHeight(at);
+            return Math.Abs(height - floor) <= acceptableStep && world.CanStand(at);
+        }
+    }
+
     internal void Tick() {
         var corpses = world.ThingsOf(ThingKind.HumanCorpse);
         float now = world.Time, day = world.Data.DaySeconds;

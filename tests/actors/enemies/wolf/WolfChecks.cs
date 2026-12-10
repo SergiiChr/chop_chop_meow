@@ -179,7 +179,10 @@ public static class WolfChecks {
         Require(said.Contains("Wolves ate food in your backpack."), $"a player wolves killed should be told only that they ate the food: told {string.Join(" | ", said)}");
         for (int i = 0; i < 20; i++) maul.Tick(.1f);
         Require(packmate.Feeding && packmate.Meal == corpse.Id, "the rest of the pack should stay to eat the body");
-        Require(packmate.Pos.DistanceTo(pinned) < 1.6f, "the rest of the pack should run in to the pinned player");
+        // It stands side-on to the lying body, its jaws at its side.
+        var (feet, length) = maul.WolfFeeding.BodyOf(packmate)!.Value;
+        var onBody = feet + length * Math.Clamp((packmate.Pos - feet).Dot(length) / length.LengthSquared(), 0, 1);
+        Require(packmate.Pos.DistanceTo(onBody) < 1, $"the rest of the pack should run in to the pinned player and feed beside the body, not {packmate.Pos.DistanceTo(onBody):0.00} m from it");
         Require(maul.Wolves.Contains(leaper), "the leaping wolf should stay on the kill");
         var box = maul.Things.Single(t => t.Kind == ThingKind.Grave);
         Require(box.Inventory["berries"] == 0, "a wolf kill should leave no berries in the recovery box");
