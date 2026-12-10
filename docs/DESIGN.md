@@ -624,7 +624,7 @@ A running player's trunk also tips forward as they speed up and back as they slo
 A swing roots the player from its start until its blow has landed and they have recovered (`Swings.Cooldown`, or a weapon's `WeaponSwing.Duration`).
 The root comes from the swing itself, not from the key: the window roots its player when the swing it asked the server for goes out (`PlayerControl.SwingAsked`), lets go if the server refuses it (`PlayerControl.SwingRefused`) and holds for the swing's length once any swing of its player begins (`PlayerControl.Swung`), so Space and a right click root alike.
 A torch's wave and a net's sweep for firebugs are made on the move (`Swings.Roots`): the legs keep going the way the body travels, backwards when the aim is behind it, on a stride that follows the ground covered, and the trunk turns over them to the swing's aim, so no boot slides whichever way it is swung (`ActorState.Update`, `ActorAnimation.Striding`).
-A blow that does not bring them down knocks them `PlayerControl.KnockLength` the way it went and leaves them unable to move or swing for `PlayerControl.StaggerSeconds` (`PlayerControl.Struck`).
+A blow that does not bring them down, whoever dealt it, a wolf in the open or in a den or another player, knocks them `PlayerControl.KnockLength` the way it went and leaves them unable to move or swing for `PlayerControl.StaggerSeconds` (`PlayerControl.Struck`).
 As a blow lands, the bodies within `WorldView.HitStopReach` of it hold their pose and place for `WorldView.HitStopSeconds` (`WorldView.HitStopped`).
 
 #### Surface crossings
@@ -1027,8 +1027,8 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
   glide behind it, and faces the landing (`Wolf.Heading`).
   While a bite goes by those reports the server's copy of the player moves only as they come in, so the pack keeps a
   runner's course until they have stood for `WolfHunt.CourseHeld` (`PlayerState.HuntCourse`).
-  From then on it does not follow them: standing still and a straight run are bitten, and a turn or setting off
-  gets clear. Its jaws close early on a player in their way as they pass (`WolfSnap.Passes`, `WolfSnap.InJaws`), such
+  From then on it does not follow them: standing still and a straight run are bitten, and a turn, setting off or
+  speeding up from a jog into a sprint gets clear, since it aimed for the pace they were in. Its jaws close early on a player in their way as they pass (`WolfSnap.Passes`, `WolfSnap.InJaws`), such
   as one who stopped, slowed or was staggered short of where it aimed.
   A runner coming at it who would be inside the leap by then is bitten sooner, as they come as near as it can bite
   from (`WolfSnap.SecondsToComeWithin`); one moving across or away gets the whole stride and leap.

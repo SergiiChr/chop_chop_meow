@@ -1662,10 +1662,11 @@ Once it has snarled it does not follow you any more: it leaps along one straight
 Wolves leave room for packmates to land and run aside if they are too close to leap and blocked from backing up.
 Its jaws close as it lands.
 A bite that connects knocks you a short step and takes your feet for 0.3 seconds, and the wolf skids to a stop before it turns to come again.
+Any blow that does not bring you down does the same, a den wolf's bite or a friend's swing alike.
 Both bodies hold still for a moment as a bite or a blow lands.
 Standing still, a straight jog and a straight sprint are all bitten.
 Running at the wolf brings you into its jaws sooner, with next to no warning.
-To get clear, get off its line after the snarl: turn, or set off from standing.
+To get clear, get off its line after the snarl: turn, set off from standing, or break from a jog into a sprint, since it aimed for the pace you were in.
 Its jaws are open from the snarl on and close on anyone in their way, so stopping or slowing in front of a wolf that chases you does not save you.
 A turn takes a moment to swing round, so it gets clear when made up to about half a second after the snarl.
 A blow that lands before the jaws close interrupts the bite.
