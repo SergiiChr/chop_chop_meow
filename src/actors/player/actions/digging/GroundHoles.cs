@@ -7,14 +7,7 @@ public sealed class GroundHoles(World world) {
     internal const string Tool = "shovel";
     internal const float Reach = 1.35f;
 
-    private string? SelectedShovel {
-        get {
-            string item = world.InHand != "" ? world.InHand : world.HotbarItem(world.ActiveHotbar);
-            if (world.ToolKind(item) != Tool) return null;
-            int count = world.InHand != "" ? world.Backpack[item] : world.HotbarCount(world.ActiveHotbar);
-            return count > 0 ? item : null;
-        }
-    }
+    private string? SelectedShovel => world.SelectedItem is var item && item != "" && world.ToolKind(item) == Tool ? item : null;
 
     internal bool ShovelSelected => SelectedShovel != null;
 

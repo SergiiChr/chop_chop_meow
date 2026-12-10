@@ -12,11 +12,13 @@ public sealed class SlotInput(HeldCursor cursor) {
     /// <summary>How soon a second press must follow the first to make a double click.</summary>
     public const ulong DoubleClickMs = 200;
     public const ulong UseDoubleClickMs = 400;
-    public ulong IntervalMs { get; private set; } = DoubleClickMs;
+    /// <summary>How long a single click waits for a second one; eating and drinking from storage get the longer wait.</summary>
+    public ulong IntervalMs => CanUse?.Invoke() == true ? UseDoubleClickMs : interval;
+    private ulong interval = DoubleClickMs;
 
     /// <summary>Give eating, drinking and using a torch time for the second click before picking up or selecting the stack.</summary>
     public void SetItem(GameData data, string id) =>
-        IntervalMs = id == World.TorchItem || data.IsConsumable(id) || Water.IsBottle(id) ? UseDoubleClickMs : DoubleClickMs;
+        interval = id == World.TorchItem || data.IsConsumable(id) || BarrelHaul.Vessel(id) ? UseDoubleClickMs : DoubleClickMs;
 
     /// <summary>The slot whose stack a click picks up, or null when there is nothing to pick up.</summary>
     public Func<(Inventory Box, int Slot)?>? Pick { get; init; }
@@ -28,6 +30,8 @@ public sealed class SlotInput(HeldCursor cursor) {
     public Action? Batch { get; init; }
     /// <summary>A double click with nothing held; with one set, a single click waits <see cref="IntervalMs"/> to tell the two apart.</summary>
     public Action? Use { get; init; }
+    /// <summary>Whether <see cref="Use"/> applies to what the slot holds now; without it, it always does.</summary>
+    public Func<bool>? CanUse { get; init; }
     /// <summary>A left click with nothing held on a slot that has nothing to pick up.</summary>
     public Action? Click { get; init; }
     /// <summary>A right click with nothing held on a slot that has nothing to pick up.</summary>
@@ -50,7 +54,7 @@ public sealed class SlotInput(HeldCursor cursor) {
             if (doubled) { doubled = false; if (cursor.Empty) Use?.Invoke(); return; }
             if (!cursor.Empty) { PutDown(cell, int.MaxValue); return; }
             if (Input.IsKeyPressed(Key.Ctrl) || Input.IsKeyPressed(Key.Shift)) { Batch?.Invoke(); return; }
-            if (Use == null) { Single(false); return; }
+            if (Use == null || CanUse?.Invoke() == false) { Single(false); return; }
             // A click still waiting for a second press has had its time, as this one came too late to make a double click.
             if (waiting != null) { waiting = null; Single(false); }
             var timer = waiting = cell.GetTree().CreateTimer(IntervalMs / 1000.0, ignoreTimeScale: true);

@@ -129,6 +129,12 @@ public sealed class PlayerState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int DiggingTile { get; set; }
     /// <summary>Whether the server has recorded enough shovel work for the window to finish the dig.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool DigReady { get; set; }
+    /// <summary>The held pour of a bucket, numbered by the window that started it, or zero when idle.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PourAttempt { get; set; }
+    /// <summary>The farm plot or sapling a pour waters, or zero for one onto open ground.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PourTarget { get; set; }
+    /// <summary>The tile a pour lands on, on open ground or under the plot or sapling it waters: one plus its index in the map's rows.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PouringTile { get; set; }
     /// <summary>The item selected on the hotbar, which shows in the player's hand, so other machines can show it.</summary>
     public string Selected { get; set; } = "";
     /// <summary>The stack this player holds on the cursor, or null, for their own window to show; the server builds it from <see cref="HeldSlot"/> each time it sends the player.</summary>
@@ -154,7 +160,7 @@ public sealed class PlayerState {
     public int Shirt { get; set; }
     [JsonIgnore] public Vector2 Pos { get => new(PlayerX, PlayerY); set { PlayerX = value.X; PlayerY = value.Y; } }
     // Only the host's simulation uses these.
-    internal float GatherClock, AttackClock, DigWork;
+    internal float GatherClock, AttackClock, DigWork, PourClock;
     /// <summary>Seconds until the shotgun can fire again, and until a reload starts by itself after its last shell.</summary>
     internal float ShotClock, ReloadIn;
     /// <summary>The shotgun being reloaded, or about to be, by its key.</summary>

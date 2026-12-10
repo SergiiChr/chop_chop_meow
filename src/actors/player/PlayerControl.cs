@@ -46,7 +46,11 @@ public sealed class PlayerControl {
     /// <summary>Whether the gather the button holds has gone on past the click that started it.</summary>
     private bool gatherHeld, followingTunnelFace, aligningTunnelFace;
     private const float TunnelFollowReach = 1.08f, TunnelStandTolerance = .04f;
-    private int digPress, digAttempt;
+    private int digPress, digAttempt, pourPress, pourAttempt;
+    /// <summary>The farm plot or sapling this hold pours into, or null for open ground.</summary>
+    private Thing? pourInto;
+    /// <summary>The ground spot this hold pours onto, or the place of what it pours into, locked until it ends.</summary>
+    private Vector2? pouringAt;
     private bool digDismissed;
     /// <summary>The spot under the mouse when this hold started, locked until it ends.</summary>
     public Vector2? DiggingAt { get; private set; }
@@ -90,6 +94,7 @@ public sealed class PlayerControl {
     /// <summary>Drops actions whose targets belong to the previous world.</summary>
     private void Stop() {
         DiggingAt = null; digAttempt = 0;
+        pouringAt = null; pourInto = null; pourAttempt = 0;
         gathering = null; lifting = null; clickedCabin = null; cabinApproach.Cancel(); interactionApproach.Cancel();
     }
 
@@ -186,7 +191,7 @@ public sealed class PlayerControl {
         PlaceHeld(overPanel);
         UpdateDigMode();
         // The recipe map covers the world, so nothing held over it walks or gathers.
-        if (kit.Paused || panel.Map.Visible) { StopGroundDig(); momentum = default; world.Me.Sprinting = false; world.Me.Step = MoveStep.None; return; }
+        if (kit.Paused || panel.Map.Visible) { StopGroundDig(); StopPour(); momentum = default; world.Me.Sprinting = false; world.Me.Step = MoveStep.None; return; }
         if (view.RisingFromStrawBed) {
             momentum = default; world.Me.Sprinting = false; world.Me.Step = MoveStep.None;
             view.Gathering = false; view.GatheringTarget = null;
@@ -207,6 +212,7 @@ public sealed class PlayerControl {
         var direction = cabinApproach.Active ? cabinApproach.Direction() : interactionApproach.Direction(own, panel.Selection.Thing);
         direction = Gather(direction, right, dt);
         direction = DigGround(direction, right);
+        direction = PourBucket(direction, right);
         direction = Lift(direction, right, dt);
         // Only the player's own keys have a run's weight: a walk the game makes for them goes and stops exactly.
         Walk(direction, right, dt, led: direction != own);
@@ -368,6 +374,29 @@ public sealed class PlayerControl {
     private void StopGroundDig() {
         if (digAttempt != 0) world.Holes.Cancel(digAttempt);
         DiggingAt = null; digAttempt = 0;
+    }
+
+    /// <summary>A held right click with a bucket walks to the spot, plot or sapling, then pours there until the bucket is empty, the plot or sapling is full, or the button is let go.</summary>
+    private Vector2 PourBucket(Vector2 direction, bool right) {
+        if (pouringAt is not Vector2 at) return direction;
+        if (!right || Mode is not ClickMode.Normal || direction != Vector2.Zero || cabinApproach.Active || interactionApproach.Active
+            || world.Occupied || !cursor.Empty || world.BucketPours.SelectedBucket == null
+            || pourInto != null && (world.Find(pourInto.Id) == null || !world.BucketPours.Waters(pourInto))) { StopPour(); return direction; }
+        if (!world.BucketPours.InReach(pourInto, at)) {
+            if (pourAttempt != 0) { StopPour(); return direction; }
+            return world.Player.DirectionTo(at);
+        }
+        if (pourAttempt == 0) {
+            int attempt = ++pourPress;
+            if (!world.BucketPours.Begin(pourInto?.Id ?? 0, at, attempt)) { pouringAt = null; pourInto = null; return direction; }
+            pourAttempt = attempt;
+        }
+        return direction;
+    }
+
+    private void StopPour() {
+        if (pourAttempt != 0) world.BucketPours.Cancel(pourAttempt);
+        pouringAt = null; pourInto = null; pourAttempt = 0;
     }
 
     /// <summary>A held right click walks to a container and lifts it once the button has been held long enough.</summary>
@@ -541,15 +570,14 @@ public sealed class PlayerControl {
     public void Click(InputEventMouseButton mouse, Vector2 at, bool overPanel) {
         if (mouse.Pressed && !overPanel && !view.FirstPerson) view.Zoom = ZoomAfterWheel(view.Zoom, mouse.ButtonIndex);
         if (mouse.ButtonIndex == MouseButton.Right) {
-            if (!mouse.Pressed) StopGroundDig();
-            else if (!overPanel) RightPress(at);
+            if (!mouse.Pressed) { StopGroundDig(); StopPour(); } else if (!overPanel) RightPress(at);
         }
         if (mouse.ButtonIndex == MouseButton.Left && mouse.Pressed) LeftPress(at);
     }
 
     /// <summary>Switches the visible layer. The remove selector keeps its own layer while it is active.</summary>
     public void ToggleLayer() {
-        StopGroundDig();
+        StopGroundDig(); StopPour();
         var next = Layer == Layer.Surface ? Layer.Underground : Layer.Surface;
         if (Mode is ClickMode.Remove) Mode = new ClickMode.Remove(next);
         else { Mode = new ClickMode.Normal(); selectedLayer = next; }
@@ -557,7 +585,7 @@ public sealed class PlayerControl {
     }
 
     private void RightPress(Vector2 at) {
-        StopGroundDig();
+        StopGroundDig(); StopPour();
         if (PlacingPipe) {
             world.Construction.Remove(world.Construction.RemovalAt(null, view.ToWorld(at, PipeGround.FloorY), Layer.Underground));
             return;
@@ -585,6 +613,14 @@ public sealed class PlayerControl {
         // The shovel targets sand even when a Pier or boat is drawn over it, and any ground under a firebug.
         if (Mode is ClickMode.Dig && (t is { Roams: true } ||
             t?.Kind is ThingKind.Pier or ThingKind.Boat && view.TryGroundPoint(at, out var beach, raisedSand: true) && Beach.IsSand(beach.Round()))) t = null;
+        // A bucket holding water or jam pours out on open ground, and waters a farm plot or planted sapling that takes it; an empty one swings.
+        if (Mode is ClickMode.Normal && world.BucketPours.SelectedBucket != null
+            && (t != null ? world.BucketPours.Waters(t) : view.PickWorker(at) == null)) {
+            gathering = null; lifting = null;
+            pourInto = t;
+            pouringAt = t?.Pos ?? view.ToWorld(at).Round();
+            return;
+        }
         if (t?.IsResource == true || t?.IsPage == true || t?.Kind == ThingKind.Farm || t is { Kind: ThingKind.Mine, MineStage: not MineStage.Open } or { Kind: ThingKind.Pier, PierStage: not PierStage.Open }
             or { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel }) {
             gathering = t; gatherHeld = false;

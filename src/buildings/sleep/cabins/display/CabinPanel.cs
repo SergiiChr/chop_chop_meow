@@ -39,7 +39,7 @@ public partial class CabinPanel(PageTools tools, Thing subject) : SleepPage(tool
             key.Visible = inside && !sleeping;
         });
         RoofBarrelSlot();
-        StoreBagGrid(Barrel.Is);
+        StoreBagGrid(id => world.Holds(thing, id));
         JobButtons();
         RedrawOnChange(() => Barrel.In(thing.Inventory) != null);
 

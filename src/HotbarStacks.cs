@@ -21,6 +21,15 @@ public sealed partial class World {
     /// <summary>Units in the stack bound to a hotbar slot, or 0 for a slot bound to none.</summary>
     public int HotbarCount(int slot) => HotbarStack(slot) is int at and >= 0 ? S.Backpack.Layout[at].Count : 0;
 
+    /// <summary>The item in hand, or else bound to the selected hotbar slot, while the backpack still holds one; "" for none.</summary>
+    internal string SelectedItem {
+        get {
+            string item = InHand != "" ? InHand : HotbarItem(ActiveHotbar);
+            int count = InHand != "" ? Backpack[item] : HotbarCount(ActiveHotbar);
+            return count > 0 ? item : "";
+        }
+    }
+
     /// <summary>Ends the binding of whatever backpack stack a hotbar slot is bound to.</summary>
     private void Unbind(int slot) {
         foreach (var s in S.Backpack.Layout) if (s.Hotbar == slot + 1) s.Hotbar = 0;

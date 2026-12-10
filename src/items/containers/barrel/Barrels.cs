@@ -35,6 +35,10 @@ public sealed class Barrels(World world) {
         return barrel;
     }
 
+    /// <summary>Whether a vessel pours into a cabin's roof barrel: a bottle or bucket of water, while a barrel is mounted.</summary>
+    internal static bool FillsRoof(Thing cabin, string item, string liquid) =>
+        liquid == Water.Liquid && !Barrel.Is(item) && Barrel.In(cabin.Inventory) != null;
+
     internal static int WaterIn(Thing t) => t.Kind switch {
         ThingKind.Barrel => t.Inventory[Water.Liquid],
         ThingKind.Hut when Barrel.In(t.Inventory) is string barrel => Vessels.LitersIn(t.Inventory.Object(barrel)),

@@ -28,6 +28,7 @@ public static class SimulationChecks {
         HotbarChecks.Run(data);
         ChopChopMeow.Tests.WaterChecks.Run(data);
         ChopChopMeow.Tests.BarrelChecks.Run(data);
+        ChopChopMeow.Tests.BucketChecks.Run(data);
         LakeChecks.Run(data);
         WadingChecks.Run(data);
         EconomyChecks.Run(data);

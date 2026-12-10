@@ -6,6 +6,7 @@ using Godot;
 using static Checks;
 using static SetupSteps;
 using static WorldSteps;
+using static PlayerSteps;
 using static ReplantingSteps;
 using static WorkerSteps;
 
@@ -21,6 +22,7 @@ public static class ReplantingChecks {
         Test(CheckGrowingTrunkClearsAnOccupiedCabin, data);
         Test(CheckACartReturnsAfterItsPostIsCrushed, data);
         Test(CheckValleyTreesKeepGrowing, data);
+        Test(CheckAHeldPourWatersASaplingIntoGrowth, data);
         Test(CheckDueTreesSpreadTheirGrowthAcrossUpdates, data);
         Test(CheckWoodcutterSkipsYoungTrees, data);
         Test(CheckGatheringLeavesGivesAcornsThatRefillOneAtATime, data);
@@ -300,4 +302,16 @@ public static class ReplantingChecks {
         Require(refused, "the save should refuse an invalid remembered growth stage");
     }
 
+
+    private static void CheckAHeldPourWatersASaplingIntoGrowth(GameData data) {
+        var world = EmptyWorld(data);
+        var sapling = PlantAnAcorn(world);
+        string bucket = HoldBucket(world, Water.Liquid, 10);
+        Require(world.BucketPours.Begin(sapling.Id, sapling.Pos, 1), "a bucket of water should start watering a planted acorn in reach");
+        world.Tick(.5f * TreePlanting.WaterNeeded + .1f);
+        Require(!TreePlanting.NeedsWater(sapling) && Vessels.LitersIn(world.Backpack, bucket) == 10 - TreePlanting.WaterNeeded,
+            "five liters poured a half second apart should start the sapling growing and leave five in the bucket");
+        world.Tick(1);
+        Require(world.Me.PourAttempt == 0, "a sapling that needs no more water should end the pour");
+    }
 }

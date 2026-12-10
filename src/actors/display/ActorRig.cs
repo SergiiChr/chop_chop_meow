@@ -25,7 +25,7 @@ public sealed class ActorRig {
     private readonly Node3D hips, torso, chest, head, shoulderL, shoulderR, elbowL, elbowR, legL, legR, kneeL, kneeR, crate, rock;
     /// <summary>The right fist's grip, which turns a held tool about its own length (<see cref="Pose.Grip"/>).</summary>
     private readonly Node3D wrist;
-    private readonly Node3D? barrel, bucket, bucketBail, bucketWater, bottle, stream;
+    private readonly Node3D? barrel, bucket, bucketBail, bucketWater, bucketJam, bottle, stream, jamStream;
     private string? bottleItem;
     private const float BottleScale = .43f;
     internal static readonly Vector3 BottleGrip = new Vector3(-.18f, .30f, 0) * BottleScale;
@@ -115,11 +115,16 @@ public sealed class ActorRig {
             Root.AddChild(bottle);
             bottle.Hide();
         }
-        if (skin == ActorSkin.Worker) {
+        // A player pours out a bucket with the worker's motion.
+        if (skin is ActorSkin.Player or ActorSkin.Worker) {
             bucket = VesselShape.AddBucket(Root, Vector3.Zero);
             bucketBail = bucket.GetChild<Node3D>(1);
             bucketWater = Cylinder(bucket, .135f, .135f, .012f, new Vector3(0, .21f, 0), Mat("5a9eb8", .34f), sides: 14);
+            bucketJam = Cylinder(bucket, .135f, .135f, .012f, new Vector3(0, .21f, 0), Mat(BerryJam.Color, .34f), sides: 14);
             stream = Cylinder(Root, .016f, .021f, 1, Vector3.Zero, Mat("67b8d1", .24f), sides: 6);
+            jamStream = Cylinder(Root, .016f, .021f, 1, Vector3.Zero, Mat(BerryJam.Color, .24f), sides: 6);
+            jamStream.Name = "JamStream";
+            jamStream.Hide();
             bucket.Hide();
             stream.Name = "WaterStream";
             stream.Hide();
@@ -834,6 +839,7 @@ public sealed class ActorRig {
         bucket?.Hide();
         bottle?.Hide();
         stream?.Hide();
+        jamStream?.Hide();
         torch.Visible = lit;
     }
 
@@ -987,8 +993,9 @@ public sealed class ActorRig {
     /// <summary>Places the vessel in the right fist and reaches for a rung or its opposite side with the left.</summary>
     /// <param name="item">How the vessel looks, as <see cref="Vessels.LookOf"/> gives it.</param>
     /// <param name="filled">Whether it holds some liquid, which shows in a bucket held upright.</param>
+    /// <param name="jam">Whether that liquid is jam, which shows pink rather than blue.</param>
     internal Vector3 HoldWater(Pose pose, string item, Transform3D held, Vector3 right, Vector3? left = null,
-        Basis? bail = null, bool lit = false, bool filled = false) {
+        Basis? bail = null, bool lit = false, bool filled = false, bool jam = false) {
         bool isBucket = Bucket.Is(item);
         var vessel = isBucket ? bucket : bottle;
         var identity = Transform3D.Identity;
@@ -1005,7 +1012,8 @@ public sealed class ActorRig {
         if (isBucket && bucketWater != null && bucketBail != null) {
             var turn = bail ?? Basis.Identity;
             bucketBail.Transform = new Transform3D(turn, VesselShape.BucketHinge - turn * VesselShape.BucketHinge);
-            bucketWater.Visible = filled && held.Basis.Y.Y > .85f;
+            bucketWater.Visible = filled && !jam && held.Basis.Y.Y > .85f;
+            bucketJam!.Visible = filled && jam && held.Basis.Y.Y > .85f;
         } else if (item != bottleItem) {
             BottleShape.SetGauge(vessel, item);
             bottleItem = item;
@@ -1013,14 +1021,14 @@ public sealed class ActorRig {
         return correction;
     }
 
-    /// <summary>Draws the short falling stream between the vessel's lip and the receiving opening.</summary>
-    internal void WaterStream(Vector3 from, Vector3 into, float width = 1) {
-        if (stream == null) return;
+    /// <summary>Draws the short falling stream between the vessel's lip and the receiving opening, pink for jam and blue for water.</summary>
+    internal void WaterStream(Vector3 from, Vector3 into, float width = 1, bool jam = false) {
+        if ((jam ? jamStream : stream) is not Node3D shown) return;
         var direction = from - into;
-        stream.Transform = new Transform3D(
+        shown.Transform = new Transform3D(
             new Basis(new Quaternion(Vector3.Up, direction.Normalized())) * Basis.FromScale(new Vector3(width, direction.Length(), width)),
             (from + into) / 2);
-        stream.Show();
+        shown.Show();
     }
 
     /// <summary>Tips the leg sideways, turns the thigh outward, swings it forward, then rolls it about its own length; the left side turns toward +X.</summary>

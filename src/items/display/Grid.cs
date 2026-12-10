@@ -26,13 +26,16 @@ public partial class PagePanel {
     /// An inventory with a capacity shows only <see cref="Inventory.ShownSlots"/>; slots grow in and shrink away as that changes.
     /// <paramref name="container"/> is the building the inventory belongs to, or null for the backpack or an opened crate.
     /// A left click picks up a slot's stack and a right click half of it; a held stack put on a slot lands there, unless <paramref name="takes"/> narrows what the grid takes.
+    /// A held barrel put on a bottle or bucket fills it instead.
     /// <paramref name="batch"/> is what a Ctrl- or Shift-click on a stack does, and <paramref name="use"/> what a double click does.
+    /// With <paramref name="eats"/>, a double click on food or drink eats or drinks it where it lies instead.
     /// <paramref name="put"/>, given a slot and a number of units, puts them down instead of the move to that slot.
     /// The inventory is re-read on each refresh because death replaces the backpack object.
     /// With <paramref name="wanted"/>, stacks it names are rimmed in orange and the rest fade, so what the open page takes stands out.
     /// </summary>
-    protected GridContainer NewInventoryGrid(Func<Inventory> inventory, Thing? container, Action<string>? batch, string hint, Func<HeldCursor, bool>? takes = null, Func<string, bool>? wanted = null, int columns = GridColumns, float size = 52, Action<string>? use = null, Action<int, string, int>? put = null, Func<string, bool>? open = null) {
+    protected GridContainer NewInventoryGrid(Func<Inventory> inventory, Thing? container, Action<string>? batch, string hint, Func<HeldCursor, bool>? takes = null, Func<string, bool>? wanted = null, int columns = GridColumns, float size = 52, Action<string>? use = null, Action<int, string, int>? put = null, Func<string, bool>? open = null, bool eats = false) {
         var grid = NewGrid(columns);
+        if (eats) use = id => world.Consume(inventory(), id);
         if (size < 52) { grid.AddThemeConstantOverride("h_separation", 8); grid.AddThemeConstantOverride("v_separation", 8); }
         var stacks = new List<(string Item, int Count)?>();
         var cells = new List<(ItemSlot Cell, Badge Count)>();
@@ -55,10 +58,13 @@ public partial class PagePanel {
             cell.Controls = new SlotInput(cursor) {
                 Pick = () => stacks[slot] != null ? (inventory(), slot) : null,
                 // A building's own rules answer at once, so a slot that will not take the stack shakes; a liquid with no vessel to go into also says why.
-                Takes = takes ?? (held => held.Stack is HeldStack stack && Accepts(stack.Item) && Fills(stack.Item)),
+                // A barrel dropped on a bottle or bucket it can fill pours into it, wherever the barrel may go.
+                Takes = takes ?? (held => held.Stack is HeldStack stack
+                    && (world.HeldBox is Inventory from && world.BarrelFill(from, stack.Item, inventory(), slot, container) > 0 || Accepts(stack.Item) && Fills(stack.Item))),
                 Put = (_, units) => kit.Run(() => moves.PutDown(inventory(), slot, units, container, put == null ? null : (item, count) => put(slot, item, count))),
                 Batch = On(batch),
                 Use = On(use),
+                CanUse = eats ? () => stacks[slot] is (string id, _) && world.Edible(inventory(), id) : null,
                 Open = open == null ? null : () => stacks[slot] is (string id, _) && open(id),
             };
             kit.LinkRecipeMap(cell, () => stacks[slot]?.Item);
