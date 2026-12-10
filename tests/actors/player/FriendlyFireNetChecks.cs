@@ -77,8 +77,6 @@ public partial class Game {
 
     private async Task GuestSeesFriendlyFireLand() {
         await Signaled("friendly-fire-start");
-        await Holding(Key.A, () => Frames(8));
-        await Frames();
         Signal("friendly-fire-aim", GD.VarToStr(world.Player));
         int worker = GD.StrToVar(await Signaled("friendly-fire-ready")).AsInt32();
         await Until(() => world.Workers.Any(w => w.Id == worker), "the guest seeing the worker ahead");
@@ -101,16 +99,16 @@ public partial class Game {
             Pose ready = view.PlayerRig.ShownPose;
             pressed = Time.GetTicksUsec();
             ulong sawWindup = 0;
-            await Holding(Key.Space, async () => {
+            await AimingAtTheSwingAim(() => Holding(Key.Space, async () => {
                 await Until(() => Anticipating(ready) || sawStart != 0, "the attack input moving the guest's arms", 2);
                 Require(sawStart == 0 && impacts.Count == 0 && world.PlayerById(host)!.Health == health,
                     "Space must visibly start the guest's wind-up without waiting for the server or predicting a hit.");
                 sawWindup = Time.GetTicksUsec();
-            });
+            }));
             // Give the first wind-up time to rise before pressing again on the lagged line.
             await Seconds(.045);
             float raised = StrikeArmTravel(ready, view.PlayerRig.ShownPose);
-            await Holding(Key.Space, () => Until(() => requested == 2, "sending the second attack input", 2));
+            await AimingAtTheSwingAim(() => Holding(Key.Space, () => Until(() => requested == 2, "sending the second attack input", 2)));
             await Frames(1);
             float afterRepeat = StrikeArmTravel(ready, view.PlayerRig.ShownPose);
             Require(sawStart != 0 || afterRepeat >= raised - 1,

@@ -20,6 +20,7 @@ public partial class Game {
     private async Task RunWolfUIChecks() {
         await TestClean(CheckAWolfAtATuggedPlayersArmIsDrawnOnTheSideItHolds);
         await TestClean(CheckTheInsideWindowOpensWhenAWolfPriesAtTheDoor);
+        await TestClean(CheckABittenPlayerIsKnockedAStepAndCannotWalkForAMoment);
     }
 
     /// <summary>
@@ -88,6 +89,27 @@ public partial class Game {
         await Until(() => world.Sheltered == 0 && world.Door == Doorway.None, "the player stepping out of the cabin again", 4);
         RemoveThings(Hosted, t => t == hut); RunUntilMorning(Hosted); SetNeeds(Hosted, health: health);
         await CloseWithEsc();
+        Warp(Hosted, home); await Frames(4);
+    }
+
+    /// <summary>
+    /// A wolf's bite knocks the player a step away from it and takes their feet: a key held toward the wolf does not
+    /// walk them back until the stagger is over.
+    /// </summary>
+    private async Task CheckABittenPlayerIsKnockedAStepAndCannotWalkForAMoment() {
+        var home = Hosted.Player;
+        await CloseWithEsc();
+        float health = world.Health; RunUntilNight(Hosted);
+        // The wolf stands to the right on screen, the way the D key walks.
+        var toWolf = PlayerControl.KeyDirection(1, 0);
+        var wolf = PlaceWolf(Hosted, new Wolf { Pos = Hosted.Player + toWolf * WolfBodies.StandOff });
+        var stood = world.Player;
+        await Until(() => world.Health < health, "the wolf's bite landing on a player who stands still", 3);
+        await Holding(Key.D, () => Seconds(PlayerControl.KnockSeconds + .03));
+        float away = (stood - world.Player).Dot(toWolf);
+        RemoveWolves(Hosted, w => w == wolf); RunUntilMorning(Hosted); SetNeeds(Hosted, health: health);
+        Require(away > PlayerControl.KnockLength * .6f,
+            $"a bitten player should be knocked a step away from the wolf with the key toward it held, not be {away:0.00} m further from it");
         Warp(Hosted, home); await Frames(4);
     }
 }

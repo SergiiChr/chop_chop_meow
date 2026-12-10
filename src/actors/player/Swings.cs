@@ -17,7 +17,7 @@ public sealed class Swings(World world) {
     /// The highest point includes the working edge, flame or knuckles beyond the measured centre.
     /// </summary>
     public static readonly SwingShape Chop = new(.5f, 1.35f, 10, 8, .7f, 2.1f),
-        Sweep = new(.5f, 1.3f, 138, 62, 1.1f, 1.52f), Torch = new(0, 1, 52, 33, .65f, 1.25f),
+        Sweep = new(.5f, 1.3f, 138, 62, 1.05f, 1.52f), Torch = new(0, 1, 52, 33, .65f, 1.25f),
         Punch = new(0, .7f, -10, 35, High: 1.4f);
     /// <summary>
     /// What a bug net's hoop passes over at the height a firebug flies, measured on the player's model.
@@ -52,6 +52,68 @@ public sealed class Swings(World world) {
     /// <summary>Whether an action is a free swing, including one that misses or uses a bug net.</summary>
     internal static bool IsSwing(ActorAction action) =>
         Shape(action).Far > 0 || action == ActorAction.NetSwing || WeaponSwing.Of(action) != null;
+
+    /// <summary>
+    /// Whether a swing roots its player until its blow has landed and they have recovered: every swing that strikes.
+    /// A torch is waved, and a net swept for firebugs, on the move.
+    /// </summary>
+    internal static bool Roots(ActorAction action) => IsSwing(action) && action is not (ActorAction.TorchSwing or ActorAction.NetSwing);
+
+    /// <summary>The share of an overhead chop from the top of its swing to just past its blow, through which its blade can land.</summary>
+    private const float ChopFrom = .3f, ChopUntil = .56f;
+    /// <summary>
+    /// How far round its middle an axe's head reaches, which both its metal boxes fit within, and how thick its handle
+    /// is, in metres. The handle counts from the fist to the head: a wolf nearer than the blade comes down is struck by it.
+    /// </summary>
+    public const float BladeRadius = .14f, HandleRadius = .04f;
+    private const int HandlePoints = 4;
+    /// <summary>
+    /// How near a wolf an overhead chop or a weapon's working end has to come to land, in metres: seen from above, a blow
+    /// that close cannot be told from one that touches. A sweep gets it only at the wolf's shoulders, neck and head, which
+    /// stand at its blade's height, so it still passes over the back it clears.
+    /// </summary>
+    public const float NearMiss = .12f;
+
+    /// <summary>The part of an axe swing, in seconds, through which its blade can land: the downstroke of a chop, or the forward stroke of a sweep.</summary>
+    public static (float From, float Until) BladeStroke(ActorAction action) {
+        float duration = ActorAnimation.Duration(action);
+        return IsAxeSweep(action) ? (duration * ActorAnimation.AxeSweepWindup, duration * ActorAnimation.AxeSweepThrough)
+            : (duration * ChopFrom, duration * ChopUntil);
+    }
+
+    /// <summary>
+    /// How far an axe's blade stays from the wolf as drawn (<see cref="WolfBodies.GapTo"/>) between two moments of a swing
+    /// from <paramref name="player"/> along <paramref name="aim"/>, a unit vector, in metres: zero or less when it touches,
+    /// and endless outside its stroke. The axe is followed where the swing's pose has it, so it lands where it is drawn:
+    /// a chop comes down on what is under it, and a sweep clips the shoulders, neck and head, carried at its height, and
+    /// passes over the back behind them. The wolf's ground lies <paramref name="rise"/> metres above the player's.
+    /// </summary>
+    public static float BladeGap(ActorAction action, Vector2 player, Vector2 aim, Wolf wolf, float from, float until, float rise = 0) {
+        var (start, end) = BladeStroke(action);
+        from = Math.Max(from, start);
+        until = Math.Min(until, end);
+        if (from > until) return float.PositiveInfinity;
+        var side = BodySide.Out(aim, BodySide.Left);
+        bool sweep = IsAxeSweep(action);
+        // How far a part of the axe, this thick, stays from the wolf.
+        float From(Vector3 part, float thick) {
+            var at = player + side * part.X + aim * part.Z;
+            float whole = WolfBodies.GapTo(wolf, at, part.Y - rise) - thick;
+            return sweep ? Math.Min(whole, WolfBodies.GapTo(wolf, at, part.Y - rise, WolfBodies.Shoulders) - thick - NearMiss) : whole - NearMiss;
+        }
+        float gap = float.PositiveInfinity;
+        int steps = Math.Max(1, (int)MathF.Ceiling((until - from) * 120));
+        for (int step = 0; step <= steps; step++) {
+            var pose = ActorAnimation.PoseAt(action, Mathf.Lerp(from, until, step / (float)steps), false);
+            Vector3 fist = ArmReach.InRightHand(pose, Vector3.Zero), blade = ArmReach.InRightHand(pose, ActorRig.AxeHeadPoint);
+            gap = Math.Min(gap, From(blade, BladeRadius));
+            for (int i = 0; i < HandlePoints; i++) gap = Math.Min(gap, From(fist.Lerp(blade, i / (float)HandlePoints), HandleRadius));
+        }
+        return gap;
+    }
+
+    internal static bool IsAxe(ActorAction action) =>
+        action is ActorAction.AxeSwing or ActorAction.SteelAxeSwing or ActorAction.AxeSweep or ActorAction.SteelAxeSweep;
 
     /// <summary>Whether a swing from <paramref name="from"/> along <paramref name="aim"/>, a unit vector, touches a wolf's body.</summary>
     public static bool Touches(SwingShape shape, Vector2 from, Vector2 aim, Wolf wolf) {
@@ -91,6 +153,12 @@ public sealed class Swings(World world) {
         if (weapon != null) {
             if (elapsed >= weapon.ActiveFrom) Land(swing, shape, weapon, elapsed);
             world.S.Actor.Swing = elapsed < weapon.ActiveUntil ? swing with { Elapsed = elapsed } : null;
+        } else if (IsAxe(swing.Action) && !world.Caves.Underground) {
+            // The blade lands on a wolf wherever its downstroke meets one, and on people as it comes down in front.
+            LandOnWolves(swing, shape, null, elapsed);
+            float contact = ActorAnimation.Contact(swing.Action);
+            if (swing.Elapsed < contact && elapsed >= contact && swing.Damage > 0) LandOnPeople(swing, shape, null, elapsed);
+            world.S.Actor.Swing = elapsed < BladeStroke(swing.Action).Until ? swing with { Elapsed = elapsed } : null;
         } else if (elapsed < ActorAnimation.Contact(swing.Action)) {
             world.S.Actor.Swing = swing with { Elapsed = elapsed };
         } else {
@@ -115,12 +183,11 @@ public sealed class Swings(World world) {
 
     /// <summary>The radial band the metal head can reach in this part of the sweep, approximated by a padded chord.</summary>
     private static SwingShape AtSweepHead(SwingShape slice, Vector2 from, Vector2 to) {
-        // Both metal boxes fit within this radius of AxeHeadPoint; the handle does not count as the blade.
-        const float HeadRadius = .14f;
+        // The handle does not count as the blade.
         var closest = Geometry2D.GetClosestPointToSegment(Vector2.Zero, from, to);
         return slice with {
-            Near = Math.Max(slice.Near, closest.Length() - HeadRadius),
-            Far = Math.Min(slice.Far, Math.Max(from.Length(), to.Length()) + HeadRadius)
+            Near = Math.Max(slice.Near, closest.Length() - BladeRadius),
+            Far = Math.Min(slice.Far, Math.Max(from.Length(), to.Length()) + BladeRadius)
         };
     }
 
@@ -164,7 +231,7 @@ public sealed class Swings(World world) {
     /// </summary>
     private void LandOnWolves(Swing swing, SwingShape shape, WeaponSwing? weapon, float elapsed) {
         bool torch = swing.Action == ActorAction.TorchSwing;
-        bool traced = weapon != null || IsAxeSweep(swing.Action);
+        bool traced = weapon != null || IsAxe(swing.Action);
         var hits = world.S.Actor.SwingHits;
         var wolves = world.S.Wolves;
         // A wolf that falls leaves the list, so it is walked from its end.
@@ -172,7 +239,10 @@ public sealed class Swings(World world) {
             var wolf = wolves[i];
             if (torch && (wolf.Leap > 0 && WolfSnap.InAir(wolf) || wolf.Feeding)) continue;
             if (traced && hits.Contains(wolf)) continue;
-            bool touches = weapon != null ? weapon.TouchesDuring(world.Player, swing.Aim, wolf, swing.Elapsed, elapsed)
+            // A traced tool is followed from the player's feet, and the wolf may stand on higher or lower ground.
+            float rise = traced ? world.WalkingHeight(wolf.Pos) - world.WalkingHeight(world.Player) : 0;
+            bool touches = weapon != null ? weapon.GapDuring(world.Player, swing.Aim, wolf, swing.Elapsed, elapsed, rise: rise) <= 0
+                : IsAxe(swing.Action) ? BladeGap(swing.Action, world.Player, swing.Aim, wolf, swing.Elapsed, elapsed, rise) <= 0
                 : Touches(shape, world.Player, swing.Aim, wolf);
             if (!touches) continue;
             if (traced) hits.Add(wolf);

@@ -85,7 +85,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --hide-ui` | Hide the interface, leaving only the world in a screenshot |
 | `--showcase --steel-vessels` | Show a cabin's ladder and roof barrel, standing and stacked barrels, and vessels on the tool rack, with `--zoom`, `--camera-turn` and `--camera-pitch` for a closer look |
 | `--showcase --doorway queue` | Play two players at a cabin's door under the game's rules: `queue` (both walk up, one steps in, the other follows and knocks), `occupied` (one knocks while the other is inside, then stands aside as the other steps out and goes in), `wolf` (wolves tug each out of the doorway at dusk), `wounded` (a badly hurt player tugged out and pinned), `locked` (a wolf scratches at the locked door of a cabin with a player inside and goes away), `forced` (a wolf forces the unlocked door and takes the player out), `pair` (the same with two players inside, seen by the one left inside) `pack` (three wolves, two waiting behind the one at the door), `sides` (three wolves at a player stepping in: one tugs them out and one takes each arm) or `takedown` (the same with a player hurt enough to go down, pinned and fed on; the scene keeps them alive); `--panel` opens the cabin's page beside the scene; `--zoom` brings the camera closer and `--camera-turn 90` turns it that many degrees round the player, and `--camera-pitch 89` looks down from that angle |
-| `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it) or `fight` (two snap at a player who swings an axe at them); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
+| `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it), `fight` (two snap at a player who swings an axe at them), `weave` (two chase a player who sprints swapping diagonals), `dodge` (a player steps aside from each bite and chops the wolf that missed), `flee` (two bite a player who sprints straight), `meet` (two come at a player with an axe, left to the keys), `practice` (in daylight two come at a player with an axe and a pickaxe on the hotbar, whose health stays full, left to the keys), `circle` (in daylight one walks round in a circle and never attacks, for trying swings on, and `--wolf-track /absolute/file.csv` writes down every frame of it: where the player and the wolf are and face, where the wolf is drawn, the keys held and the buttons pressed, the pointer, the swing and how near its tool is to the wolf) or `hits` (one stands in one place after another while the player chops, sweeps and swings a pickaxe at it, each verdict said and logged); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
@@ -196,7 +196,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 
 | Input | Action |
 | --- | --- |
-| WASD or arrow keys | Move in screen directions. Away from hunting wolves, reversing a run brakes, turns and runs back |
+| WASD or arrow keys | Move in screen directions. A run has weight: it takes a moment to get up to pace and to stop, a key for another way swings the run round to it without slowing, and reversing brakes, turns and runs back |
 | W / S in a boat | Row forward / backward |
 | A / D in a boat | Turn with the oars, including while stationary |
 | Shift while moving | Sprint 1.6× as fast; food and drink drain 1.7× as fast; not under 15% food or drink |
@@ -220,7 +220,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Pick up a plan or backpack item and click a hotbar slot | Assign it to that slot |
 | Layer button below the status bar | Switch between the surface and underground. Underground, click a pipe to see its contents and flow rate |
 | Space with a reinforced furnace or water pump selected | Walk into position if needed and pump once |
-| Space otherwise | Swing an axe or fist along the held movement keys, the last direction you walked, or where you look in first person |
+| Space otherwise | Swing an axe or fist along the held movement keys, the way your character faces with none held, or where you look in first person |
 | F5 / F9 | Quick save / load to the current slot; until a slot is chosen they open the save or load screen |
 | Escape | Cancel placement, assignment or the walk to a cabin, close a day open in the Diary, close a panel, or open the pause menu with the Goal Log, save, load, options, Controls, new game and quit |
 | `[` / `]` | Glide the overhead camera through a 90° turn in either direction |
@@ -1629,23 +1629,27 @@ A wolf that reaches you stops at biting distance, about a metre off, and waits t
 ### Fighting
 
 A swing keeps the direction you gave it at the start.
-Right-click open ground with a weapon selected to aim at the pointer. A shovel still digs and a bug net still catches
-firebugs with right-click. Press Space to attack with either tool, or with any other selected weapon.
-Overhead, Space aims along the held movement keys or, from a stand, the last direction you walked.
+Right-click open ground with a weapon selected to aim at the pointer, or right-click a wolf to aim at the wolf.
+A shovel still digs and a bug net still catches firebugs with right-click.
+Press Space to attack with either tool, or with any other selected weapon.
+Overhead, Space aims along the held movement keys or, with none held, the way your character faces.
 In first person it aims where you look. Both views show the same animation from different angles.
 With no weapon selected, Space swings the best axe in the backpack, or a bare fist if you have no axe.
 Under a low cave ceiling you stay bent over as you swing.
 A tool can hit a den wolf when its working end crosses the wolf on this lower arc.
-You can move during the swing, and near a hunting wolf the movement keys reverse you immediately.
+A swing roots you where you stand until its blow has landed and you have recovered, 0.6 seconds for an axe, whether Space or a right click began it (a torch's wave and a bug net's sweep for firebugs do not: swung on the move, your legs keep running the way you go, backwards if you swing behind you, and your trunk turns to the swing), so a badly timed swing gets you bitten.
 Starting a doorway action interrupts a swing before it lands.
 The axe rises once and comes down into the overhead chop.
-A steel axe lands its overhead chop 0.4 seconds into the swing.
+A steel axe's overhead chop lands on a wolf wherever its blade meets one as it comes down, from 0.24 to 0.45 seconds into the swing, and on a person 0.4 seconds in.
 The sideways sweep hits each body in its path as the blade passes it, from left to right.
 Axe swings take turns:
 
-- the overhead chop comes down on a strip straight ahead, out to 1.35 metres;
+- the overhead chop comes down straight ahead, its blade landing about 1.2 metres out;
 - the sideways sweep goes from behind your left shoulder all the way round the front to your right at chest height, out to 1.3 metres.
-  It passes over a wolf on the ground, and lands on every wolf in its way that is in the air, leaping for your throat, or reared up on someone's arm.
+  It passes over the back of a wolf on the ground, clips its shoulders, neck or head where the blade crosses them or comes within 12 cm of them, and lands on every wolf in its way that is in the air, leaping for your throat, or reared up on someone's arm.
+
+A blow counts on a wolf where you see it land: the axe, head and handle, and a weapon's working end are followed through the swing against the wolf's body as it is drawn, from its tail to its nose.
+A chop or a weapon's stroke that comes within a hand's width of the wolf lands too.
 
 A steel axe takes 44 to 64 of a wolf's 160 health a blow, a torch 16 to 24 and a punch 8 to 12.
 A person has 100 health, so a steel axe kills them on its second blow.
@@ -1666,13 +1670,20 @@ A wolf winces, hops sideways and skids if it survives a weapon blow on its first
 second hop behind you, lands on its forepaws and slides its hindquarters round to face you. Only then can it bite again.
 In tight ground it recoils and growls. A struck wolf runs whenever it moves in the open, and later hits still make it reel.
 
-A wolf at biting distance aims ahead of you and leaps out of its stride.
+A wolf at biting distance snarls and picks where it will bite: where you will be if you keep going the way you are, at the jog or sprint you are in.
+For its last stride of 0.5 seconds it runs low with its head down, ears flat and jaws wide open, then it leaps there.
+Once it has snarled it does not follow you any more: it leaps along one straight line and faces along it.
 Wolves leave room for packmates to land and run aside if they are too close to leap and blocked from backing up.
-Its jaws close as it lands. If the bite connects, the wolf keeps running.
-It can follow a jog through a turn or catch a straight sprint. Running toward the wolf brings you into its jaws sooner.
-Hold Shift and cut sharply across its path as it runs in or leaps to get clear.
+Its jaws close as it lands.
+A bite that connects knocks you a short step and takes your feet for 0.3 seconds, and the wolf skids to a stop before it turns to come again.
+Both bodies hold still for a moment as a bite or a blow lands.
+Standing still, a straight jog and a straight sprint are all bitten.
+Running at the wolf brings you into its jaws sooner, with next to no warning.
+To get clear, get off its line after the snarl: turn, or set off from standing.
+Its jaws are open from the snarl on and close on anyone in their way, so stopping or slowing in front of a wolf that chases you does not save you.
+A turn takes a moment to swing round, so it gets clear when made up to about half a second after the snarl.
 A blow that lands before the jaws close interrupts the bite.
-A wolf that misses lands hard and stands for about half a second, giving you time to counter.
+A wolf that misses is carried on past you in one more bound, then stands staggering and shaking its head for a little over half a second, giving you time to counter.
 A wolf you have hit then runs in an arc away from you and back in for another bite.
 In a cabin's doorway the same snap is how a wolf takes hold of you: only a bite that lands starts a tug.
 
@@ -2025,6 +2036,8 @@ Sound credits:
 - Little Robot Sound Factory ([www.littlerobotsoundfactory.com](https://www.littlerobotsoundfactory.com))
 - jimmybombimmy for [Pushing Leaves](https://freesound.org/people/jimmybombimmy/sounds/368022/)
 - locontrario23 for [Very angry dog](https://freesound.org/people/locontrario23/sounds/395921/)
+- xpoki for [six_as_growl_female.wav](https://freesound.org/people/xpoki/sounds/432751/)
+  ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), the wolf's snarl before a bite
 - kokoreli777, thellywellyn and freesound_community on [Pixabay](https://pixabay.com/sound-effects/), for the grass
   and gravel footsteps, the digging, the stomach growl and the intro film's train and office recordings
   ([assets/README.md](assets/README.md#intro-film))

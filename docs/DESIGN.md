@@ -268,7 +268,7 @@ UI and input:
 | `src/buildings/sleep/cabins/model/Doorway.cs` | `Doorway`, what a player is doing at a cabin's door |
 | `src/surface_crossing/SurfaceLip.cs`, `src/surface_crossing/SurfaceCrossing.cs`, `src/surface_crossing/CrossingMotion.cs` | Find ledges, choose a crossing by the signed height change and carry walkers across |
 | `src/surface_crossing/model/SurfaceCrossingTier.cs`, `src/surface_crossing/model/LedgeRule.cs`, `src/surface_crossing/model/CrossingRange.cs` | The nine crossings, which ledges a walker's route may cross, and the crossing a walker reports to other machines |
-| `src/actors/Momentum.cs` | How the player's movement answers the keys: braking, turning round and running back on a key for the other way |
+| `src/actors/Momentum.cs` | How the player's movement answers the keys with a runner's weight: setting off, halting, swinging round to a new way and turning round |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
 | `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river and streams, walkable ground and matching ground heights |
 | `src/world/environments/badlands/model/BadlandsGrowth.cs` | What grows on each square of the Badlands: grass and reeds to draw, and the birches, rocks and bushes a new world gets as real resources, some with dry leaves |
@@ -304,7 +304,7 @@ UI and input:
 | `src/actors/enemies/wolf/WolfPatrols.cs` | Wolf dens, the wolves they let out, patrols, smell, howls and the way home, and the dens a blast has brought down |
 | `src/actors/enemies/wolf/display/DenView.cs` | Each wolf den's rock and dark mouth, and for a fallen den the hollow in the slope and the rock fall in its crawl |
 | `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player: howling, closing in, leaping, pinning and backing off from firelight |
-| `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: aiming ahead of its prey, adjusting its leap and closing its jaws |
+| `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: picking its landing ahead of its prey, leaping there and closing its jaws |
 | `src/actors/enemies/wolf/WolfCounter.cs` | A struck wolf's sideways hop, skid, run, bound behind the attacker and pivot |
 | `src/actors/enemies/wolf/WolfMeals.cs` | Wolves eating the bodies left by combat: finding the nearest, eating it for an hour, turning on a player they see, and going home fed |
 | `src/actors/enemies/wolf/WolfFollow.cs`, `src/actors/enemies/wolf/model/FollowStage.cs` | Follow mode: campfire and torch circles, and a torch follower bracing, running or standing its ground |
@@ -611,9 +611,22 @@ A sprint and a jog share their mechanics and differ in timing and form:
 Players and workers turn as people do (`Turning`): the head turns toward a new heading first, about 0.2 seconds ahead of the body, which follows on a critically damped spring and covers 90% of a quarter turn in 0.3 seconds.
 The body leans about the feet toward the inside of the turn, by the angle that balances turning at its speed against gravity, up to `Turning.MaxBank` (8°) in a sprint and `Turning.MaxJogBank` (1°) at a walk or jog.
 A half turn swings round the way the body already turns, or the way the head looks.
+A body turns to the way it goes from `ActorState.FacesItsWayFrom` metres a second up, judged by its pace so it turns alike at any frame rate; slower or standing with nothing to face, it finishes turning the way it last went, so a short step turns it all the way.
+A player standing by a station they work faces the station, and Space with no key held swings that way.
 
-Away from hunting wolves, the window moves its own player through `Momentum`: a key for about the opposite way brakes the run to a stop over `Momentum.BrakeSeconds`, stands `Momentum.TurnSeconds` to turn round and builds back up to full pace over `Momentum.StartSeconds`; any other change of keys turns at once, and letting go stops at once.
-While it brakes, `PlayerState.Braking` is set and carried to other machines, and the view shows the `Brake` lunge: front heel planted ahead, the weight sunk onto the bent back leg, leaning back with the arms forward.
+The window moves its own player through `Momentum`, near wolves as anywhere, so a run has weight.
+Setting off builds up pace over `Momentum.StartSeconds`, and letting go of the keys brakes to a stand over `Momentum.StopSeconds`.
+A key for another way swings the run round to it at `Momentum.SwingRate`, a quarter turn in 0.15 seconds, without slowing, so the player can weave and run in circles.
+A key for about the opposite way brakes the run over `Momentum.BackSeconds`, stands `Momentum.TurnSeconds` to turn round and runs back.
+The step the run is in (`Momentum.Step`, a `MoveStep`) is set on `PlayerState.Step` and carried to other machines, and the view shows it (`ActorAnimation.InStep`):
+the `Halt` of a stop, and the `Brake` lunge of a turn round: front heel planted ahead, the weight sunk onto the bent back leg, leaning back with the arms forward.
+A halt is played once and outlasts the stop itself (`ActorAnimation.HaltSeconds` against `Momentum.StopSeconds`): the boot further forward in the run comes down on its heel as far ahead as the body still has to go and stays where it landed while the hips come over it, the trailing boot comes through the air and lands beside it, and the body sinks, rocks forward and stands, the arm against the braking leg dropping last (`ActorAnimation.Halting`, which `ActorState` feeds the distance travelled, so no boot slides).
+A running player's trunk also tips forward as they speed up and back as they slow (`ActorState.SurgeLean`).
+A swing roots the player from its start until its blow has landed and they have recovered (`Swings.Cooldown`, or a weapon's `WeaponSwing.Duration`).
+The root comes from the swing itself, not from the key: the window roots its player when the swing it asked the server for goes out (`PlayerControl.SwingAsked`), lets go if the server refuses it (`PlayerControl.SwingRefused`) and holds for the swing's length once any swing of its player begins (`PlayerControl.Swung`), so Space and a right click root alike.
+A torch's wave and a net's sweep for firebugs are made on the move (`Swings.Roots`): the legs keep going the way the body travels, backwards when the aim is behind it, on a stride that follows the ground covered, and the trunk turns over them to the swing's aim, so no boot slides whichever way it is swung (`ActorState.Update`, `ActorAnimation.Striding`).
+A blow that does not bring them down knocks them `PlayerControl.KnockLength` the way it went and leaves them unable to move or swing for `PlayerControl.StaggerSeconds` (`PlayerControl.Struck`).
+As a blow lands, the bodies within `WorldView.HitStopReach` of it hold their pose and place for `WorldView.HitStopSeconds` (`WorldView.HitStopped`).
 
 #### Surface crossings
 
@@ -718,8 +731,7 @@ An axe swung in the air with Space or a click takes turns between two strokes.
 The first (`AxeSwing`, `SteelAxeSwing`) goes up overhead and comes straight down in front; the second (`AxeSweep`, `SteelAxeSweep`, `ActorAnimation.SweepKeys`) is wound far round behind the left shoulder and swept wide across the front at chest height and on round to the right, in one stroke.
 A torch is swung bent over at the waist with the knees giving (`ActorAnimation.TorchSwingKeys`), so its flame passes low enough to reach a wolf.
 The swing keeps the heading set by the pointer or the movement keys as it begins (`PlayerControl.Swing`).
-Space uses the last walking direction while standing still.
-Near a hunting wolf a player can reverse immediately, including through the swing.
+With no movement key held, Space swings the way the body is drawn facing.
 
 Manual bellows pumping, the unarmed punch and the axe swing trigger one loop of their action.
 Each striking work action has an impact moment that shakes its target and spawns chips, leaves, soil, splashes or sparks; packing and grinding strike nothing.
@@ -771,7 +783,9 @@ The path is the simulation's, unchanged: the brake is only drawn.
   The wolf rises under gravity and its jaws can catch the player at landing.
   On a hit the wolf keeps its jaws on the player's throat as they fall and while they lie on the ground (`FallBackView.Throat`);
 - a wolf that recoils from a swing (`Wolf.Stagger` rising) hops back `World.KnockBackDistance`, moving only while in the air, at an even pace and rising and falling under gravity (`WolfModel.HopSeconds`), and ducks low once it has landed before rising wary; where the blow reaches a machine a moment before the swing it shows comes down (`ActorAnimation.Contact`), the wolf stands until it does (`WolfModel.Struck`);
-- a snapping wolf (`Wolf.Snap`) sinks onto its haunches, springs out with its jaws open and shuts them as it lands.
+- a snapping wolf (`Wolf.Snap`) takes its last stride as a gallop run low, head down, ears flat and jaws wide open
+  (`WolfModel.Gallop`), or sinks onto its haunches when it bites from where it stands; it springs out with its jaws
+  open and shuts them as it lands.
   The forelegs absorb the landing as the wolf holds its place (`WolfModel.Snap`);
 - a following wolf its player has walked up to (`FollowStage.Braced`) stands braced, low over forepaws set wide, ears flat and lips drawn back (`WolfModel.Brace`);
 - a following wolf walking round its player turns its head to them for `GlanceSeconds` in every `GlanceEvery`, each wolf at its own moments by its id (`WolfModel.Glance`, up to `WolfModel.MaxGlance` from its body);
@@ -1008,16 +1022,28 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
   Within sight it closes in only to `WolfBodies.StandOff`, within biting reach, and backs off to it at a walk (`WolfBodies.BackOffSpeed`) from a player another wolf tugs toward it (`DoorTug.TuggedTo`).
   Wolves at a player keep their bodies apart (`WolfBodies.Body`, `WolfBodies.WolfHalfWidth`): one in another's way steps aside at `WolfBodies.SideStepSpeed`, unless it holds the player.
   A hunting wolf's body faces the way it runs, or its player while it stands, creeps or backs off (`Wolf.Heading`, `WolfHunt.Face`).
-- **Bite.** Within `WolfSnap.Trigger` the wolf keeps running and aims ahead along the player's current course (`Wolf.Heading`).
-  The last stride and bite normally take `WolfSnap.Windup` and `WolfSnap.Flight` seconds.
-  An oncoming runner closes part of the distance, so the wolf can meet them sooner.
-  It can shift its landing spot (`Wolf.SnapTo`) forward at a gallop, back toward an oncoming runner just as fast, and
-  across, or back from a player running off to the side, at the player's jogging pace.
-  It follows a jogging turn or a straight sprint. A sharp turn across the leap at a sprint can clear its jaws.
+- **Bite.** Within `WolfSnap.Trigger` the wolf snarls and picks its landing (`WolfSnap.Commit`, `Wolf.SnapTo`): where its
+  player will be after the last stride and the leap (`WolfSnap.Windup`, `WolfSnap.Flight`) if they keep their course
+  at the jog or sprint they are in. It reckons from the newest position their window reported (`World.PlaceBiteTarget`), not from the server's
+  glide behind it, and faces the landing (`Wolf.Heading`).
+  While a bite goes by those reports the server's copy of the player moves only as they come in, so the pack keeps a
+  runner's course until they have stood for `WolfHunt.CourseHeld` (`PlayerState.HuntCourse`).
+  From then on it does not follow them: standing still and a straight run are bitten, and a turn or setting off
+  gets clear. Its jaws close early on a player in their way as they pass (`WolfSnap.Passes`, `WolfSnap.InJaws`), such
+  as one who stopped, slowed or was staggered short of where it aimed.
+  A runner coming at it who would be inside the leap by then is bitten sooner, as they come as near as it can bite
+  from (`WolfSnap.SecondsToComeWithin`); one moving across or away gets the whole stride and leap.
+  The wolf keeps to one line from where it springs to where it lands, facing along it.
+  A window's reports can be a little ahead of or behind the server's clock, so in the air the wolf lengthens or
+  shortens its leap by up to `WolfSnap.ReportGive` seconds of the player's run, as far as its line follows the way
+  they ran (`Wolf.SnapGive`, `Wolf.SnapStretch`); across its line, its jaws still catch a runner that far along
+  their way (`WolfSnap.Land`).
   Solid ground and buildings can stop the leap. At landing it hits only if its jaws reach the player's body and the way
   between them is clear (`WolfSnap.JawsAhead`, `WolfSnap.Reach`). Wolves approach the body
   on the doorway path (`DoorwayPath`), and their jaws can reach onto the exposed step.
-  An ordinary hit sends it straight back into pursuit. Only a miss leaves it planted along its bearing for `WolfSnap.MissRecovery`.
+  A hit leaves it skidding on along its leap for `WolfSnap.SkidSeconds` (`Wolf.Skid`, `WolfSnap.SkidLength`) before it turns and comes again. A miss costs it `WolfSnap.MissRecovery`: its run carries it on
+  along its bearing in one bound (`WolfSnap.MissBound`, `WolfSnap.MissBoundLength`, `WolfSnap.Recover`), as far as the
+  ground lets it, and it then stands staggering for `WolfSnap.MissStagger` (`WolfModel.Miss`).
   Either way it waits `WolfSnap.Rest` before starting another attack.
   A blow that lands first interrupts either leap. A torch wave can interrupt a normal snap's windup while the wolf is still wary.
   A bite that lands on a player in the open part of a doorway starts a tug (`DoorTug.TugOut`).
@@ -1121,7 +1147,7 @@ Its picture is a cabin of its own in a viewport with its own world, lit only by 
 The window draws that picture through the VHS shader.
 `DoorKeyView` draws the round lock and the flat key in it that the cabin's page shows, seen from above and from the left, the key turning a quarter turn to the right from the first click of the lock's sound to its clack (`DoorKeyView.TurnFrom`, `DoorKeyView.TurnTo`) and lying across the lock while the door is locked.
 
-The animation review's `player cabin` clip plays every stage at a cabin, `player jog back` and `player run back` a run braking and turning round, and `player jog turns` and `player run turns` the keys A, W, D and S pressed in quick turn.
+The animation review's `player cabin` clip plays every stage at a cabin, `player jog back` and `player run back` a run braking and turning round, `player run side` a run swinging round each corner of a square, `player run stop` and `player jog stop` a run and a jog setting off and halting, `player torch move` a torch swung ahead, to each side and behind while jogging, and `player jog turns` and `player run turns` the keys A, W, D and S pressed in quick turn.
 The door opens while someone steps in or out: it swings with `hut_door_normal` after a walk, and slams shut with `hut_door_escaping` after a run.
 A swing eases in and out over `Doorways.ShutSeconds`; a slam from wide open speeds up all the way into the frame over `DoorwayView.SlamSeconds`.
 The slam's sound and a chest's or crate's `close_chest` start as far ahead of the shut as each variant's loudest moment lies into it (`Sounds.Lead`), so it lands as the door hits its frame or the lid shuts; a slam's sound that builds up longer than the slam starts while the runner is still in the doorway.
@@ -1132,7 +1158,7 @@ The slam's sound and a chest's or crate's `close_chest` start as far ahead of th
 `World.Attack` swings the selected carried weapon, or the best axe or a fist with no weapon selected.
 The attack command names the weapon, which the host checks against the backpack.
 `World.UseTorch` lights the torch or swings it once lit.
-Space attacks where the player looks in first person. Overhead it uses the held movement keys or the last walked direction.
+Space attacks where the player looks in first person. Overhead it uses the held movement keys, or with none held the way the player's body is drawn facing, so a blow lands where it is seen to: the way just walked while the body is still turning to it, and after that wherever it was last turned, as by a swing aimed with the pointer.
 Right-click attacks toward the pointer with a weapon selected. The shovel and bug net keep their normal jobs on right-click.
 A swing hits during its stroke (`PlayerState.Swing`), not when it starts.
 A player who goes down or indoors before contact lands nothing.
@@ -1144,8 +1170,8 @@ A swing's ground reach and height are given by its `SwingShape`:
 
 | Swing | Shape | Passes over | Comes down to | Damage |
 | --- | --- | --- | --- | --- |
-| Overhead chop | `Swings.Chop` | 0.5 to 1.35 m ahead, 10° left to 8° right of the aim | 0.7 m | 44 to 64 with a steel axe |
-| Sideways sweep | `Swings.Sweep` | 0.5 to 1.3 m out, from 138° left of the aim round the front to 62° right | 1.1 m | 44 to 64 with a steel axe |
+| Overhead chop | `Swings.Chop`, against people | 0.5 to 1.35 m ahead, 10° left to 8° right of the aim | 0.7 m | 44 to 64 with a steel axe |
+| Sideways sweep | `Swings.Sweep`, against people | 0.5 to 1.3 m out, from 138° left of the aim round the front to 62° right | 1.05 m | 44 to 64 with a steel axe |
 | Torch | `Swings.Torch` | within 1 m, 52° left to 33° right | 0.65 m | 16 to 24 |
 | Bug net | `Swings.Net` | 0.98 to 1.42 m out, from 55° left of the aim to 55° right, where the hoop's slant from behind the right shoulder to the ground at the left crosses the height a firebug flies at | any height | none: it catches firebugs |
 | Punch | `Swings.Punch` | within 0.7 m, 10° to 35° right | any height | 8 to 12 |
@@ -1159,8 +1185,14 @@ The tool's working end traces a short sweep across the wolf's body between ticks
 A wolf reacts at first touch and can be hit only once per swing. The rake and bucket come down from
 overhead. The bucket's body trails the held bail, swings past it, then settles. A confirmed bucket hit plays
 `bucket_hit`, once per wolf struck. Chisels and hammers start and finish on the same upright grip used while carried.
-A wolf's body is `Swings.Touches`' line of round sections from the root of its tail to its nose, the way it faces (`WolfBodies.Body`), as tall as `WolfBodies.Top`: `WolfBodies.StandingTop` on the ground, up to `WolfBodies.LeapRise` more through a leap for the throat, and `WolfBodies.RearedTop` reared up with an arm in its jaws, as its model stands.
-So the sweep passes over a wolf on the ground and catches one in the air or reared up.
+Against a wolf, a blow counts where it is drawn to land.
+A wolf's hit body is the wolf as modelled: slices a tenth of a metre long from the tip of its tail to its nose, each as wide and as tall as the model is there (`WolfBodies.Drawn`, `WolfBodies.GapTo`), lifted with its back through a leap or a rearing (`WolfBodies.Top`).
+A weapon's working end is traced against it (`WeaponSwing.GapDuring`), and so is the axe, head and handle, where the swing's pose carries it through its stroke (`Swings.BladeGap`, `Swings.BladeStroke`, `Swings.BladeRadius`, `Swings.HandleRadius`).
+An overhead chop or a weapon's working end lands when it comes within `Swings.NearMiss` of the wolf, since from above a blow that near cannot be told from one that touches.
+The sideways sweep gets that allowance only from the wolf's shoulders forward (`WolfBodies.Shoulders`): its blade passes at the height a wolf carries its shoulders, neck and head, so it clips those where it comes that near them and passes over the back of a wolf on the ground, and it catches one in the air or reared up.
+The torch and the fist still go by their `SwingShape` and the wolf's line from tail to nose (`Swings.Touches`, `WolfBodies.Body`).
+`WolfHitChecks` holds the slices to the model's mesh, and the verdict on a chop and a sweep to the mesh and the axe as the player's model carries it, for wolves all round the swing.
+A right click on the drawn wolf aims the swing at the wolf (`WorldView.PickWolf`): the ground seen through its body lies well behind it.
 Each wolf touched takes its own roll of the damage, the swing's own give or take its spread (`Swings.AxeDamage` times the axe's speed, `AxeSpread`), and is knocked back and left reeling (`World.Strike`).
 
 A damaging swing can hit a worker or another player in its path.
@@ -1833,7 +1865,7 @@ Input rule for every item slot, in the backpack, storage and stations alike (`Sl
   The server runs a marked command only when the held stack lies where the command takes from, and on no more than it holds.
   A slot that refuses shakes (`ItemSlot.Shake`), and the stack stays held.
 - Shift-click moves the stack clicked to the other inventory open, and Ctrl-click all of that item.
-- Right-clicking open ground uses the selected hotbar item (`Hotbar.UseSelected`).
+- Right-clicking open ground uses the selected hotbar item (`PlayerControl.UseSelected`): food and drink are taken (`Hotbar.TakeSelected`), and a weapon is swung at the pointer through the same `PlayerControl.Strike` that Space uses.
   Right-clicking a resource starts gathering, and holding the button on a placed crate or barrel starts picking it up.
   Right-clicking a hotbar slot uses the slot's item.
 - A double click uses an item in the backpack or on the hotbar (`PagePanel.UseFromBag`, `Hotbar`): eats, drinks, lights or stows a torch, opens a crate as storage or selects a tool (`Hotbar.SelectTool`): on its hotbar slot, or in hand (`World.SelectInHand`, `PlayerState.InHand`) with no slot selected.

@@ -226,9 +226,11 @@ public static class DoorTugChecks {
         world.As(guest, () => { world.Player = Doorways.DoorPoint(hut); Require(world.Doorways.Enter(hut, false) && guest.Door == Doorway.Knocking, "the guest should knock on the locked cabin's door"); });
         world.Doorways.Leave();
         Require(guest.Door == Doorway.Aside, "the guest should stand aside for the host stepping out");
+        // The wolf comes once the guest has stepped aside, and the second stepping out after keeps them there until its bite lands.
         SnapTick(world, .46f);
-        world.As(other, () => world.Doorways.Leave());
         var wolf = PlaceWolf(world, new Wolf { Pos = guest.Pos + new Vector2(.8f, 0), Target = guest.Id });
+        SnapTick(world, .14f);
+        world.As(other, () => world.Doorways.Leave());
         UntilTugged(world, guest);
         Require(guest.Door == Doorway.TuggedOff && wolf.Tugging, $"a wolf should tug a player standing aside at the door off it, not leave them {guest.Door}");
     }

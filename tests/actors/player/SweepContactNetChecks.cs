@@ -57,8 +57,6 @@ public partial class Game {
 
     private async Task GuestChecksSweepContact() {
         await Signaled("sweep-contact-start");
-        await Holding(Key.A, () => Frames(8));
-        await Frames();
         var actions = new List<(ActorAction Action, Vector2 Aim)>();
         void Swing(int id, ActorAction action, Vector2 aim) {
             if (id == world.Me.Id && Swings.IsSwing(action)) actions.Add((action, aim));
@@ -67,12 +65,12 @@ public partial class Game {
         net.Acted += Swing;
         try {
             // Swing at open ground until an overhead chop leaves a sideways sweep as the next attack.
-            await KeyStroke(Key.Space);
+            await AimingAtTheSwingAim(() => KeyStroke(Key.Space));
             await Until(() => actions.Count == 1, "the first clearing swing", 3);
             if (actions[0].Action == ActorAction.SteelAxeSweep) {
                 await Until(() => view.PlayerAnimation == ActorAction.SteelAxeSweep, "the first clearing swing appearing", 3);
                 await Until(() => !Swings.IsSwing(view.PlayerAnimation), "the clearing sweep finishing", 3);
-                await KeyStroke(Key.Space);
+                await AimingAtTheSwingAim(() => KeyStroke(Key.Space));
                 await Until(() => actions.Count == 2, "the clearing chop", 3);
             }
             Require(actions[^1].Action == ActorAction.SteelAxeSwing, "The last clearing swing must be an overhead chop.");
@@ -86,7 +84,7 @@ public partial class Game {
 
             actions.Clear();
             net.CombatImpacted += seen.Add;
-            await KeyStroke(Key.Space);
+            await AimingAtTheSwingAim(() => KeyStroke(Key.Space));
             await Until(() => actions.Count > 0, "the guest seeing their sideways sweep start", 3);
             Require(actions is [{ Action: ActorAction.SteelAxeSweep }] && actions[0].Aim.Dot(aim) > .99f,
                 "The guest must see a sideways sweep along the clearing chop’s aim.");
