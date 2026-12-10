@@ -1638,7 +1638,7 @@ public sealed partial class World {
         ReportCombatImpact(CombatantKind.Wolf, wolf.Id, wolf.Pos, Math.Max(.22f, WolfBodies.Top(wolf) - .18f),
             null, Player, health, wolf.Health);
         wolf.Jump = null;
-        wolf.Snap = wolf.Leap = wolf.Recover = wolf.Threaten = wolf.Circle = 0;
+        wolf.Snap = wolf.Leap = wolf.Recover = wolf.Skid = wolf.Threaten = wolf.Circle = 0;
         wolf.Route.Clear(); WolfCounter.Clear(wolf);
         if (wolf.Health > 0 && WolfHunt.ReactToHit(wolf, burnt)) {
             Play("wolf_hit", wolf.Pos);

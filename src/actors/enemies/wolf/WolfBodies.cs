@@ -36,6 +36,45 @@ public sealed class WolfBodies(World world) {
             Movement.Rise(flown, World.LeapSeconds);
     }
 
+    /// <summary>
+    /// A standing wolf as it is drawn, measured on its model in slices a tenth of a metre long from the tip of its tail to
+    /// its nose: where each starts from its middle along the way it faces, half its width, and how far off the ground it
+    /// begins and ends. Slices with the legs in them start at the ground.
+    /// </summary>
+    public static readonly (float From, float HalfWidth, float Low, float High)[] Drawn = [
+        (-1, .03f, .62f, .69f), (-.9f, .06f, .6f, .71f), (-.8f, .07f, .58f, .73f), (-.7f, .07f, .58f, .74f), (-.6f, .1f, .54f, .73f),
+        (-.5f, .15f, .09f, .76f), (-.4f, .16f, 0, .78f), (-.3f, .15f, 0, .82f), (-.2f, .15f, .45f, .82f), (-.1f, .15f, .47f, .84f),
+        (0, .17f, .41f, .86f), (.1f, .18f, .37f, .88f), (.2f, .23f, 0, .87f), (.3f, .22f, 0, .97f), (.4f, .21f, .45f, 1.01f),
+        (.5f, .17f, .58f, 1.06f), (.6f, .11f, .68f, .94f), (.7f, .06f, .78f, .9f), (.8f, .03f, .8f, .88f)
+    ];
+    /// <summary>How long each slice of <see cref="Drawn"/> is, in metres.</summary>
+    public const float Slice = .1f;
+
+    /// <summary>
+    /// Where a wolf's shoulders begin, in metres ahead of its middle: from here forward, through its neck and head, it
+    /// stands about as high as a sideways sweep's blade passes.
+    /// </summary>
+    public const float Shoulders = .3f;
+
+    /// <summary>
+    /// How far a point <paramref name="height"/> metres above the wolf's ground at <paramref name="at"/> is from the wolf as
+    /// drawn, in metres; zero inside it. A leap or a rearing lifts the whole body by as much as it lifts its back.
+    /// Only the part of the wolf from <paramref name="front"/> metres ahead of its middle forward counts.
+    /// </summary>
+    public static float GapTo(Wolf wolf, Vector2 at, float height, float front = float.NegativeInfinity) {
+        var ahead = Vector2.FromAngle(wolf.Heading);
+        var from = at - wolf.Pos;
+        float along = from.Dot(ahead), across = Math.Abs(from.Cross(ahead)), lifted = height - (Top(wolf) - StandingTop);
+        float nearest = float.PositiveInfinity;
+        foreach (var (start, half, low, high) in Drawn) {
+            if (start < front) continue;
+            float x = Math.Max(0, across - half), y = Math.Max(0, Math.Max(low - lifted, lifted - high));
+            float z = Math.Max(0, Math.Max(start - along, along - start - Slice));
+            nearest = Math.Min(nearest, x * x + y * y + z * z);
+        }
+        return MathF.Sqrt(nearest);
+    }
+
     /// <summary>Where a wolf's body runs from the root of its tail to its nose, the way it faces (<see cref="Wolf.Heading"/>).</summary>
     public static (Vector2 Tail, Vector2 Nose) Body(Wolf wolf) => Along(wolf, Vector2.Right.Rotated(wolf.Heading));
 
@@ -81,7 +120,7 @@ public sealed class WolfBodies(World world) {
     /// Whether a wolf holds the player, reels from a hit or is committed to a move and cannot be pushed aside.
     /// </summary>
     private static bool Holds(Wolf wolf) => wolf.Tugging || wolf.Side != 0 || wolf.Pinning || wolf.Stagger > 0
-        || wolf.Threaten > 0 || WolfCounter.Active(wolf) || WolfSnap.Active(wolf) || wolf.Recover > 0;
+        || wolf.Threaten > 0 || WolfCounter.Active(wolf) || WolfSnap.Active(wolf) || wolf.Recover > 0 || wolf.Skid > 0;
 
     /// <summary>Whether a leap can finish without landing in another committed wolf's body.</summary>
     internal bool HasLandingRoom(Wolf wolf, Vector2 at, float heading) {

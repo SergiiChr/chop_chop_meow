@@ -5,7 +5,9 @@ namespace ChopChopMeow;
 
 /// <summary>A guest begins raising their weapon while the host checks the order. Only the host's swing can strike.</summary>
 internal sealed class LocalCombatWindup {
-    private const float DrawSeconds = .09f, WaitSeconds = .36f, ReleaseSeconds = .10f;
+    /// <summary>Seconds a swing asked of the server may wait for its answer.</summary>
+    internal const float WaitSeconds = .36f;
+    private const float DrawSeconds = .09f, ReleaseSeconds = .10f;
     private enum Grip { Fist, Axe, Torch, Weapon }
     private int order, actor, warp;
     private Grip grip;

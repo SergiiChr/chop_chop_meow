@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Godot;
 using static Checks;
 using static ModelSteps;
+using static SetupSteps;
 
 namespace ChopChopMeow;
 
@@ -81,5 +82,42 @@ public partial class Game {
         if (action == ActorAction.Attack) return;
         float axeGap = overhead.AxeHead.DistanceTo(firstPerson.AxeHead);
         Require(axeGap < .08f, $"{action} must swing the same world blade in both views, but the axe head differed by {axeGap:0.00} m.");
+    }
+
+    /// <summary>
+    /// Runs a step with the key for the left on screen held (<see cref="NetSwingAim"/>), so a press of Space in it swings
+    /// that way: with no key held Space swings the way the body faces, and a body standing by a station it works
+    /// faces the station. A swing roots the player, so the key does not walk them while it is asked for or under way.
+    /// </summary>
+    private static Task AimingAtTheSwingAim(Func<Task> step) => Holding(Key.A, step);
+
+    /// <summary>How high on a wolf's back a check clicks it, in metres.</summary>
+    private const float WolfBack = .75f;
+
+    /// <summary>Runs a step with a bucket given and selected on the hotbar's last slot, and puts the hotbar back after.</summary>
+    private async Task WithBucketSelected(Func<Task> step) {
+        int active = world.ActiveHotbar;
+        string previous = world.HotbarItem(8);
+        Give(Hosted, Bucket.Item); SetHotbarSlot(Hosted, 8, Bucket.Item);
+        try {
+            await KeyStroke(Key.Key9);
+            await Until(() => world.HotbarItem(8) == Bucket.Item && world.ActiveHotbar == 8 && world.Carried(Bucket.Item) > 0,
+                "the bucket selected on the hotbar", 2);
+            await step();
+        } finally {
+            SetHotbarSlot(Hosted, 8, previous);
+            Drop(Hosted, Bucket.Item, 1);
+            // Restore the hotbar highlight without arming the previous slot's building plan.
+            world.SelectHotbar(active); await Frames();
+        }
+    }
+
+    /// <summary>Does what asks for a swing and returns the way the server swings it, failing when no swing begins.</summary>
+    private async Task<Vector2> SwingAimAfter(Func<Task> ask) {
+        Require(HostedMe.Swing == null, "no swing should be under way before the next is asked for");
+        await ask();
+        Vector2? aim = null;
+        await Until(() => (aim ??= HostedMe.Swing?.Aim) != null, "the swing beginning", 2);
+        return aim!.Value;
     }
 }
