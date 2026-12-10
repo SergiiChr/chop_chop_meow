@@ -909,6 +909,7 @@ public partial class Game {
             await TestClean(CheckAWorkersLoadAndToolAreTakenAndGivenOnTheirPage);
             await TestClean(CheckAWorkerHoldingAPackedCrateSaysSoAboveTheirHands);
             await RunBarrelUIChecks();
+            await RunBucketUIChecks();
             await RunCrateUIChecks();
             RemoveCheckFiles();
             await TestClean(CheckRestartBuildsFreshModelsForReusedIds);

@@ -100,18 +100,62 @@ public sealed partial class World {
     /// <summary>Whether an object is a vessel holding a liquid eaten from it, such as a bottle of jam.</summary>
     private bool FoodVessel(string item, Item? unit) => Vessels.LiquidIn(unit) is string liquid && Data.VesselOf(item, liquid)?.Hunger > 0;
 
+    /// <summary>
+    /// Whether a double click eats or drinks an item from a box, as <see cref="Consume(Inventory, string)"/> does: food or
+    /// drink, or a liquid that is, lying loose or held in a bottle, bucket or barrel.
+    /// Raw food counts too, and says it needs cooking first, as it does in the backpack.
+    /// </summary>
+    public bool Edible(Inventory box, string item) {
+        if (box.Free(item) <= 0) return false;
+        if (Data.IsConsumable(item)) return true;
+        var v = Data.VesselFor(item) ?? (Vessels.LiquidIn(box.Object(item)) is string liquid ? LiterFrom(item, liquid) : null);
+        return v != null && (v.Hunger > 0 || v.Thirst > 0);
+    }
+    /// <summary>The vessel whose <see cref="VesselDef.Hunger"/> and <see cref="VesselDef.Thirst"/> a liter from a container gives: a barrel's liter gives what the liquid's own vessel does.</summary>
+    private VesselDef? LiterFrom(string container, string liquid) => Barrel.Is(container) ? Data.VesselFor(liquid) : Data.VesselOf(container, liquid);
+
     /// <summary>Spends items, leaving each refillable vessel empty in its cell.</summary>
     private int SpendContents(Inventory box, string item, int count) {
         if (box.Object(item) is not { Contents: not null } vessel || Data.VesselOf(item) == null) return box.Remove(item, count);
         return SetFill(box, item, Vessels.LiquidIn(vessel)!, 0) != null ? 1 : 0;
     }
 
-    /// <summary>Pours what one vessel from a box holds into another box, while room and <paramref name="liters"/> last; it stays in its cell, emptier. Returns whether it poured.</summary>
-    private int PourVessel(Inventory from, string item, Inventory to, VesselDef v, int liters) {
-        int held = Vessels.LitersIn(from.Object(item)), pour = Math.Min(held, Math.Min(liters, to.Room(v.Liquid)));
+    /// <summary>
+    /// Pours what one vessel from a box holds into another box, or into the roof barrel of the cabin <paramref name="into"/>, while room and <paramref name="liters"/> last.
+    /// The vessel stays in its cell, emptier. Returns the liters poured.
+    /// </summary>
+    private int PourVessel(Inventory from, string item, Inventory to, VesselDef v, int liters, Thing? into = null) {
+        bool roof = into?.Kind == ThingKind.Hut;
+        int held = Vessels.LitersIn(from.Object(item)), pour = Math.Min(held, Math.Min(liters, roof ? Barrels.Room(into!) : to.Room(v.Liquid)));
         if (pour <= 0 || from.Free(item) == 0 || SetFill(from, item, v.Liquid, held - pour) == null) return 0;
-        to.Add(v.Liquid, pour);
-        return 1;
+        if (roof) Barrels.AddWater(into!, pour);
+        else to.Add(v.Liquid, pour);
+        return pour;
+    }
+
+    /// <summary>
+    /// The liters a barrel from a box pours into the bottle or bucket in a cell it is dropped on: what the barrel holds, as far as
+    /// the vessel there takes that liquid and has room for it; 0 when it fills nothing there.
+    /// Whether another player holds either is for the move to say.
+    /// </summary>
+    public int BarrelFill(Inventory from, string barrel, Inventory to, int cell) {
+        if (!Barrel.Is(barrel) || Vessels.LiquidIn(from.Object(barrel)) is not string liquid) return 0;
+        if ((uint)cell >= (uint)to.Layout.Count) return 0;
+        var slot = to.Layout[cell];
+        if (Data.VesselOf(slot.Item, liquid) is not VesselDef v) return 0;
+        int held = Item.IsKey(slot.Item) ? Vessels.LitersOf(slot, v.Empty, liquid) : 0;
+        return held < 0 ? 0 : Math.Min(Vessels.LitersIn(from.Object(barrel)), v.Capacity - held);
+    }
+
+    /// <summary>Fills the bottle or bucket in a cell from a barrel, as <see cref="BarrelFill"/> says; the barrel stays in its cell, emptier. Returns the liters poured.</summary>
+    private int FillFromBarrel(Inventory from, string barrel, Inventory to, int cell) {
+        int pour = BarrelFill(from, barrel, to, cell);
+        if (pour == 0) return 0;
+        string vessel = to.Layout[cell].Item, liquid = Vessels.LiquidIn(from.Object(barrel))!;
+        if (SetFill(to, vessel, liquid, Vessels.LitersIn(to.Object(vessel)) + pour, cell) == null) return 0;
+        SetFill(from, barrel, liquid, Vessels.LitersIn(from.Object(barrel)) - pour);
+        Got(liquid);
+        return pour;
     }
 
     /// <summary>A box's vessels holding a liquid, least full first, into <paramref name="found"/>.</summary>
@@ -165,11 +209,12 @@ public sealed partial class World {
 
     /// <summary>
     /// The vessel whose liquid an item pours into a box, or null: the item holds some, and the box is a station's input slots
-    /// and its recipe takes that liquid.
+    /// and its recipe takes that liquid, a barrel that holds it, or a cabin whose roof barrel takes it.
     /// </summary>
     /// <param name="unit">The object the item's key finds in the box it comes from.</param>
     internal VesselDef? PoursInto(Thing? t, Inventory to, string item, Item? unit) =>
-        t != null && to == t.Inventory && Vessels.LiquidIn(unit) is string liquid && Data.VesselOf(item, liquid) is VesselDef v && TakesLiquid(t, v.Liquid) ? v : null;
+        t != null && to == t.Inventory && Vessels.LiquidIn(unit) is string liquid && Data.VesselOf(item, liquid) is VesselDef v
+        && (t.Kind == ThingKind.Hut ? Barrels.FillsRoof(t, item, liquid) : TakesLiquid(t, v.Liquid)) ? v : null;
 
     private bool TakesLiquid(Thing t, string liquid) =>
         t.Kind == ThingKind.Barrel ? Barrels.CanHold(t, liquid)
@@ -218,12 +263,18 @@ public sealed partial class World {
             return moved;
         }
         // Several vessels alike, as a Ctrl move takes them, pour or move together, as one stack of them did.
-        if (PoursInto(into, to, item, from.Object(item)) is VesselDef poured) return PourAlike(from, item, to, poured, quantity, room);
+        if (PoursInto(into, to, item, from.Object(item)) is VesselDef poured) return PourAlike(from, item, to, into, poured, quantity, room);
         return TransferLike(from, to, item, Math.Min(quantity, room), automated: false);
     }
 
+    /// <summary>Pours one liter of water from a vessel in the backpack into a farm plot or planted sapling, as a drop on its water slot does.</summary>
+    internal void WaterLiter(string vessel, Thing into) {
+        if (Carry(S.Backpack, into.Inventory, into, vessel, 1, room: 1) > 0) AfterTransfer(into, into.Inventory);
+    }
+
     /// <summary>Pours a vessel and up to <paramref name="vessels"/> less one like it from a box into another while <paramref name="liters"/> last; returns how many poured.</summary>
-    private int PourAlike(Inventory from, string item, Inventory to, VesselDef v, int vessels, int liters) {
+    /// <param name="into">The thing that owns <paramref name="to"/>: a cabin takes the water into its roof barrel.</param>
+    private int PourAlike(Inventory from, string item, Inventory to, Thing? into, VesselDef v, int vessels, int liters) {
         var unit = from.Object(item);
         if (Holding(unit) is not var (container, liquid)) return 0;
         int held = Vessels.LitersIn(unit), poured = 0;
@@ -232,9 +283,9 @@ public sealed partial class World {
         foreach (var slot in from.Layout) if (slot.Item != item && Alike(slot, container, liquid, held)) alike.Add(slot.Item);
         foreach (string vessel in alike) {
             if (poured >= vessels || liters <= 0) break;
-            int before = to[v.Liquid];
-            if (PourVessel(from, vessel, to, v, liters) == 0) break;
-            liters -= to[v.Liquid] - before;
+            int put = PourVessel(from, vessel, to, v, liters, into);
+            if (put == 0) break;
+            liters -= put;
             poured++;
         }
         return poured;

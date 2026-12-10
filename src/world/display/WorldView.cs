@@ -1045,6 +1045,7 @@ public partial class WorldView : Node3D {
         if (blowing.TryGetValue(World.Me.Id, out var glass)) {
             action = ActorAction.Glassblow; target = glass.Pos; subject = glass;
         }
+        if (!moving && PourPoint(World.Me) is Vector2 pour) { action = ActorAction.PourWater; target = pour; subject = null; }
         if (World.Mauled) {
             bool fallsBack = FallsBack(World.Me.Id);
             mauledFrom = PinningWolf(World.Me.Id)?.Pos ?? (downedFor == 0 ? World.Player + Vector2.Down : mauledFrom);
@@ -1076,6 +1077,7 @@ public partial class WorldView : Node3D {
         pulseRemaining = Math.Max(0, pulseRemaining - dt);
         string? tool = ActorAnimation.Tool(action) ?? (Carries(player) ? HeldTool(SelectedTool, World.S.Backpack) : null);
         PosePlayer(playerRig, player, World.Me, ref playerArmPull, downedFor, Grade(tool, StationHammer(tool, worked, World.Me) ?? SelectedTool, World.S.Backpack), door, playerSleep, playerGait, dt);
+        if (player.Action == ActorAction.PourWater) ShowPour(playerRig, player, World.Me);
         if (SwingsSlottedHammer(tool, worked, World.Me)) swung.Add(worked!.Id);
         playerRig.Root.Visible = !ReviewPlayerHidden && (!World.Dead || World.Mauled) && World.Sheltered == 0;
         if (FootLanded(player, playerGait)) Sounds?.Play(Footsteps.Sound(World, World.Player));
@@ -1320,6 +1322,7 @@ public partial class WorldView : Node3D {
             if (worked != null) { action = ActorAnimation.StationAction(worked, World.Data); facing = worked.Pos; subject = worked; }
             if (p.Braking && moving && action != ActorAction.Kindle && !ActorAnimation.SwingsOnTheMove(action)) action = ActorAction.Brake;
             if (blowing.TryGetValue(p.Id, out var glass)) { action = ActorAction.Glassblow; facing = glass.Pos; subject = glass; }
+            if (!moving && PourPoint(p) is Vector2 pour) { action = ActorAction.PourWater; facing = pour; subject = null; }
             if (p.Mauled) {
                 subject = null;
                 bool fallsBack = FallsBack(p.Id);
@@ -1352,6 +1355,7 @@ public partial class WorldView : Node3D {
             other.PulseRemaining = Math.Max(0, other.PulseRemaining - dt);
             string? tool = ActorAnimation.Tool(action) ?? (Carries(state) ? HeldTool(p.Selected, p.Backpack) : null);
             PosePlayer(other.Rig, state, p, ref other.ArmPull, other.DownedFor, Grade(tool, StationHammer(tool, worked, p) ?? p.Selected, p.Backpack), door, other.Sleep, other.Gait, dt);
+            if (state.Action == ActorAction.PourWater) ShowPour(other.Rig, state, p);
             if (SwingsSlottedHammer(tool, worked, p)) swung.Add(worked!.Id);
             // A player in the caves is seen only from the caves, and one outside only from outside.
             bool sameSide = p.CaveFloor != null ? World.Caves.Underground && p.Pos.DistanceTo(World.Player) <= World.Data.SightRadius : DrawsAt(p.Pos);
@@ -1374,6 +1378,25 @@ public partial class WorldView : Node3D {
     private bool HasPlayer(int id) {
         foreach (var p in World.Players) if (p.Id == id) return true;
         return false;
+    }
+
+    /// <summary>Where a pouring player's bucket pours: the plot or sapling they water, or their spot on open ground; null while they do not pour.</summary>
+    private Vector2? PourPoint(PlayerState p) => p.PourAttempt == 0 ? null : World.Find(p.PourTarget)?.Pos ?? BucketPouring.Position(p);
+
+    /// <summary>Share of the worker's pouring motion at which the bucket is fully tipped, where a player's held pour stays until it ends.</summary>
+    private const float PourHold = .52f;
+
+    /// <summary>A player pouring out their bucket in the worker's pouring motion, tipping it onto the ground just ahead toward where it pours.</summary>
+    private void ShowPour(ActorRig rig, ActorState state, PlayerState who) {
+        if (PourPoint(who) is not Vector2 to || !Bucket.Is(who.Selected)) return;
+        var toward = to - state.Position;
+        var ahead = toward.LengthSquared() > .01f ? toward.Normalized() : ActorAnimation.Forward(state.Yaw);
+        var point = To3(state.Position + ahead * Math.Min(toward.Length(), .55f)) + Vector3.Up * .03f;
+        float progress = Math.Min(state.Time / BarrelHaul.PourSeconds, PourHold);
+        var unit = who.Backpack.Object(who.Selected);
+        WorkerWaterView.Show(rig, state.Position, point, WorkerWaterAction.Pour, roof: false, progress,
+            Vessels.LookOf(World.Data, who.Selected, unit), Vessels.LitersIn(unit) > 0, ground: true, jam: Vessels.LiquidIn(unit) == BerryJam.Liquid);
+        PlaceSpecialPose(rig, state);
     }
 
     /// <summary>The shared pump event keeps its network action, while the water pump has its own pose.</summary>

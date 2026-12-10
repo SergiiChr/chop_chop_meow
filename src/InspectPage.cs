@@ -130,7 +130,7 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
 
     /// <summary>The thing's slots in a grid; Shift takes the stack clicked to the backpack and Ctrl all of that item.</summary>
     protected GridContainer StorageGrid(int columns = GridColumns, float size = 52) =>
-        NewInventoryGrid(() => thing.Inventory, thing, id => moves.Stack(thing.Inventory, world.S.Backpack, id, thing), StationSlots.SlotHint, columns: columns, size: size);
+        NewInventoryGrid(() => thing.Inventory, thing, id => moves.Stack(thing.Inventory, world.S.Backpack, id, thing), StationSlots.SlotHint, columns: columns, size: size, eats: true);
 
     /// <summary>The backpack drawer, where Shift and Ctrl store into this thing.</summary>
     protected void StoreBagGrid(Func<string, bool>? wanted = null) =>

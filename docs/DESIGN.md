@@ -176,9 +176,10 @@ Simulation and data:
 | `src/items/containers/bottles/Water.cs` | The refillable three-liter bottle and drinking at a water source |
 | `src/items/containers/barrel/Barrels.cs`, `src/items/containers/barrel/model/Barrel.cs` | Portable and placed steel barrels; a portable barrel holding liquid is an item object with its liters |
 | `src/items/containers/buckets/model/Bucket.cs`, `src/items/containers/barrel/BarrelHaul.cs` | Steel buckets, and the Haul job's water work: barrels filled and dry farm plots watered from the worker's tool slot |
+| `src/items/containers/buckets/BucketPouring.cs` | Pouring out the selected bucket while right-click is held: onto open ground, or watering a farm plot or planted sapling |
 | `src/items/containers/barrel/model/WorkerWaterAction.cs` | The haul actions sent to the window for rendering |
 | `src/items/containers/barrel/BedtimeWater.cs` | Cabin water at bedtime and its effect on dawn's needs |
-| `src/items/containers/Pouring.cs` | Pouring a vessel's liquid into a station, at any fill, filling vessels with room from it, and setting a container's fill in its cell |
+| `src/items/containers/Pouring.cs` | Pouring a vessel's liquid into a station or a cabin's roof barrel, at any fill, filling vessels with room from it or from a barrel put down on one, setting a container's fill in its cell, and what can be eaten or drunk where it lies |
 | `src/items/containers/model/Vessels.cs` | What a bottle, bucket or barrel holds, read from its object: liters, liquid, look, and counts of alike ones |
 | `src/actors/player/Players.cs` | Per-player state, the command dispatcher, and players arriving and leaving |
 | `src/network/Net.cs` | The ENet connection, joining by machine key, and sending and merging world updates |

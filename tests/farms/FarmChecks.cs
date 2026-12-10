@@ -6,6 +6,7 @@ using Godot;
 using static CabinSteps;
 using static Checks;
 using static FarmSteps;
+using static PlayerSteps;
 using static SetupSteps;
 using static WorkerSteps;
 using static WorldSteps;
@@ -23,6 +24,23 @@ public static class FarmChecks {
         Test(CheckPlotHoldsTenLitersAndKeepsWaterOnLoad, data);
         Test(CheckHaulerPoursABucketAtFourCorners, data);
         Test(CheckWateredGrowthAllocatesNothing, data);
+        Test(CheckAHeldPourWatersAPlotUntilItIsFull, data);
+    }
+
+    private static void CheckAHeldPourWatersAPlotUntilItIsFull(GameData data) {
+        var world = EmptyWorld(data);
+        var farm = world.Add(ThingKind.Farm, new Vector2(20, 20));
+        farm.FarmStage = FarmStage.Growing;
+        world.Player = farm.Pos + Vector2.Down * 2.2f;
+        string bottle = GiveVessel(world, Water.Empty, Water.Liquid, 3);
+        Require(world.Transfer(world.Backpack, farm.Inventory, bottle, 1) == 1, "a bottle should pour into the plot's water slot");
+        int room = world.Farms.WaterRoom(farm);
+        string bucket = HoldBucket(world, Water.Liquid, 10);
+        Require(room is > 0 and < 10 && world.Pouring.Begin(farm.Id, farm.Pos, 1), "a bucket of water should start watering a plot in reach with room for less than a bucket");
+        world.Tick(.5f * room + .1f);
+        Require(world.Farms.WaterRoom(farm) == 0 && Vessels.LitersIn(world.Backpack, bucket) == 10 - room, "the plot should take a liter each half second until it is full");
+        world.Tick(1);
+        Require(world.Me.PourAttempt == 0 && Vessels.LitersIn(world.Backpack, bucket) == 10 - room, "a full plot should end the pour and the bucket keep the rest");
     }
 
     private static void CheckFarmPlotBuildsBesidePileAndTakesOnlyFarmGoods(GameData data) {

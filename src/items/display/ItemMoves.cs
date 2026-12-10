@@ -100,6 +100,9 @@ public sealed class ItemMoves(UiKit kit, BlackHole blackHole, HeldCursor cursor)
                 if (world.FillBlock(box, world.S.Backpack, id) is string dry) { kit.Notify(dry); cell.Shake(); return; }
                 kit.Run(() => Stack(box, world.S.Backpack, id, near));
             },
+            // A double click on food or drink, such as a cooking table's jam, eats or drinks it where it lies.
+            Use = () => { if (item() is string id) kit.Run(() => world.Consume(box, id)); },
+            CanUse = () => item() is string id && world.Edible(box, id),
         };
     }
 }

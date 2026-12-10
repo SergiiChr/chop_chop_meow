@@ -12,7 +12,7 @@ internal static class WorkerWaterView {
 
     public static void Show(ActorRig rig, Vector2 at, Vector3 target, WorkerWaterAction action, bool roof, float progress,
         string vessel, bool filled, bool ground = false, float? facing = null, float rotation = 0,
-        CombatReactions.Reaction reaction = default) {
+        CombatReactions.Reaction reaction = default, bool jam = false) {
         var origin = new Vector3(at.X, 0, at.Y);
         if (roof) {
             ShowOnCabin(rig, action, progress, vessel, filled, reaction, -Mathf.Pi / 2 - rotation);
@@ -24,7 +24,7 @@ internal static class WorkerWaterView {
         rig.Root.Transform = new Transform3D(new Basis(Vector3.Up, yaw), origin);
         var opening = rig.Root.Transform.AffineInverse() * target;
         WorkAtOpening(rig, vessel, filled, opening, progress, action == WorkerWaterAction.Fill,
-            roof: false, reaction, yaw, ground);
+            roof: false, reaction, yaw, ground, jam);
     }
 
     public static void Carry(ActorRig rig, Pose pose, string vessel, bool filled, bool lit = false) =>
@@ -127,7 +127,7 @@ internal static class WorkerWaterView {
         new(Basis.Identity, grip - (Bucket.Is(vessel) ? VesselShape.BucketGrip : ActorRig.BottleGrip));
 
     private static void WorkAtOpening(ActorRig rig, string vessel, bool filled, Vector3 opening, float progress, bool fill,
-        bool roof, CombatReactions.Reaction reaction, float yaw, bool ground = false) {
+        bool roof, CombatReactions.Reaction reaction, float yaw, bool ground = false, bool jam = false) {
         float extend = Mathf.SmoothStep(0, .30f, progress) * (1 - Mathf.SmoothStep(.72f, 1, progress));
         float tip = Mathf.SmoothStep(.23f, .43f, progress) * (1 - Mathf.SmoothStep(.61f, .79f, progress));
         bool bucket = Bucket.Is(vessel);
@@ -153,8 +153,8 @@ internal static class WorkerWaterView {
             ? new Vector3(.22f, .73f, .07f).Lerp(held * left, Mathf.SmoothStep(.1f, .4f, extend)) : null;
         var pose = rig.RecoilAtGrips(Pose.Lerp(new Pose(), squat, Mathf.SmoothStep(0, .25f, extend)), reaction, yaw,
             held * grip, support);
-        var correction = rig.HoldWater(pose, vessel, held, held * grip, support, bail, filled: filled);
-        if (!fill && tip > .91f) rig.WaterStream(held * mouth + correction, opening, width: ground ? 1.65f : 1);
+        var correction = rig.HoldWater(pose, vessel, held, held * grip, support, bail, filled: filled, jam: jam);
+        if (!fill && tip > .91f) rig.WaterStream(held * mouth + correction, opening, width: ground ? 1.65f : 1, jam: jam);
         if (tap && tip > .91f) rig.WaterStream(opening, held * mouth + correction);
     }
 }

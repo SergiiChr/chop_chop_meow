@@ -147,9 +147,9 @@ public sealed partial class GameData {
     };
     public List<VesselDef> Vessels { get; } = new() {
         new() { Empty = Water.Empty, Liquid = Water.Liquid, Capacity = Water.Capacity, Looks = new(Water.Looks), Names = ["", "Water bottle (1 liter)", "Water bottle (2 liters)", "Water bottle"], Thirst = Water.LiterThirst },
-        new() { Empty = Bucket.Item, Liquid = Water.Liquid, Capacity = Bucket.Capacity, Named = "Steel bucket ({0} L)" },
+        new() { Empty = Bucket.Item, Liquid = Water.Liquid, Capacity = Bucket.Capacity, Named = "Steel bucket ({0} L)", Thirst = Water.LiterThirst },
         new() { Empty = Water.Empty, Liquid = BerryJam.Liquid, Capacity = Water.Capacity, Looks = new(BerryJam.Looks), Named = "Berry jam bottle ({0} L)", Hunger = BerryJam.HungerPerLiter },
-        new() { Empty = Bucket.Item, Liquid = BerryJam.Liquid, Capacity = Bucket.Capacity, Named = "Steel bucket ({0} L berry jam)" },
+        new() { Empty = Bucket.Item, Liquid = BerryJam.Liquid, Capacity = Bucket.Capacity, Named = "Steel bucket ({0} L berry jam)", Hunger = BerryJam.HungerPerLiter },
     };
     public List<MapRowDef> MapRows { get; } = new() {
         new() { Title = "Wood", Roots = new() { "wood", "acorn" } },
