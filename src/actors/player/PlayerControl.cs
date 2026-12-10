@@ -179,14 +179,14 @@ public sealed class PlayerControl {
             (int Boat, int Thrust, int Helm) input = (world.Me.BoatId, -(int)keys.Y, (int)keys.X);
             if (input != rowing) world.Boats.Row(input.Thrust, input.Helm);
             rowing = input;
-            Stop(); momentum = default; view.Gathering = false; view.GatheringTarget = null;
+            Stop(); momentum = default; world.Me.Step = MoveStep.None; view.Gathering = false; view.GatheringTarget = null;
             return;
         }
         rowing = default;
         PlaceHeld(overPanel);
         UpdateDigMode();
         // The recipe map covers the world, so nothing held over it walks or gathers.
-        if (kit.Paused || panel.Map.Visible) { StopGroundDig(); world.Me.Sprinting = false; return; }
+        if (kit.Paused || panel.Map.Visible) { StopGroundDig(); momentum = default; world.Me.Sprinting = false; world.Me.Step = MoveStep.None; return; }
         if (view.RisingFromStrawBed) {
             momentum = default; world.Me.Sprinting = false; world.Me.Step = MoveStep.None;
             view.Gathering = false; view.GatheringTarget = null;

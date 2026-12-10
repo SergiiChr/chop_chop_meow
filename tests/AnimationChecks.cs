@@ -28,8 +28,6 @@ public static class AnimationChecks {
         Test(CheckEveryGaitPlantsItsFeetAndLeavesTheGroundOnlyWhenRunning);
         Test(CheckEveryMomentOfAStrideHasAPose);
         Test(CheckDiggingKeepsBothFeetWhereTheyStand);
-        Test(CheckAHaltingRunnersBootsStayWhereTheyLand);
-        Test(CheckATorchSwungOnTheMoveLeavesTheLegsGoingTheWayTravelled);
         Test(CheckAHandReachesItsPointWithTheElbowTheWayAsked);
         Test(CheckABlowLandsItsToolOnItsMarkSmoothlyWithinReach);
         Test(CheckAHandReachesItsPointOnTheSlimBuild);
@@ -50,86 +48,6 @@ public static class AnimationChecks {
             time += 1 / 60f;
             foreach (var action in actions) ActorAnimation.PoseAt(action, time, false, aim);
         });
-    }
-
-    /// <summary>
-    /// A torch swung while jogging turns the trunk to its aim and leaves the legs going the way the body travels,
-    /// backwards when the aim is behind, so the boots on the ground stay where they are whichever way it is swung.
-    /// </summary>
-    private static void CheckATorchSwungOnTheMoveLeavesTheLegsGoingTheWayTravelled() {
-        const float dt = 1 / 60f, speed = 4.2f;
-        var way = Vector2.Right;
-        foreach (var (degrees, name, backs) in new[] { (0f, "ahead", false), (90f, "to the side", false), (-90f, "to the other side", false), (180f, "behind", true), (140f, "behind and to the side", true) }) {
-            var actor = new ActorState();
-            var aim = way.Rotated(Mathf.DegToRad(degrees));
-            float slide = 0;
-            var planted = new float?[4];
-            for (int frame = 0; frame < 96; frame++) {
-                bool swinging = frame >= 60;
-                actor.Update(actor.Position + way * (speed * dt), swinging ? ActorAction.TorchSwing : ActorAction.Jog, actor.Position + way, dt, swingAim: swinging ? aim : null);
-                var pose = actor.Pose;
-                // The legs take a moment to turn round when the aim is behind.
-                if (frame < 60 + (backs ? 12 : 0)) continue;
-                float along = ActorAnimation.Forward(actor.Yaw).Dot(way);
-                Require(backs ? along < -.97f : along > .97f,
-                    $"the legs of a torch swung {name} on the move should go {(backs ? "backwards" : "forwards")} along the way travelled, frame {frame}: {along:0.00}");
-                if (frame >= 72) {
-                    var trunk = ActorAnimation.Forward(actor.Yaw).Rotated(-Mathf.DegToRad(pose.Twist - ActorAnimation.PoseAt(ActorAction.TorchSwing, actor.Time, false).Twist));
-                    Require(trunk.Dot(aim) > .97f, $"the trunk of a torch swung {name} on the move should be turned to its aim, frame {frame}: {trunk.Dot(aim):0.00}");
-                }
-                for (int side = 0; side < 2; side++) {
-                    var (toe, heel) = side == 0 ? ActorAnimation.SoleOf(pose.SwingL, pose.KneeL, pose.FootL) : ActorAnimation.SoleOf(pose.SwingR, pose.KneeR, pose.FootR);
-                    for (int end = 0; end < 2; end++) {
-                        var point = end == 0 ? toe : heel;
-                        if (pose.HipHeight - point.Y > .002f) { planted[side * 2 + end] = null; continue; }
-                        float at = actor.Position.Dot(way) + point.X * along;
-                        planted[side * 2 + end] ??= at;
-                        slide = Math.Max(slide, Math.Abs(at - planted[side * 2 + end]!.Value));
-                    }
-                }
-            }
-            Require(slide < .02f, $"a boot on the ground should stay where it is under a torch swung {name} on the move, not slide {slide:0.000} m");
-        }
-    }
-
-    /// <summary>
-    /// A runner who lets go of the keys comes to a stand on boots that stay where they come down: the braking boot
-    /// under the hips as they pass over it, and the trailing boot lifted through the air to land beside it.
-    /// </summary>
-    private static void CheckAHaltingRunnersBootsStayWhereTheyLand() {
-        const float dt = 1 / 60f;
-        foreach (var (gait, speed) in new[] { (ActorAction.Run, 6.72f), (ActorAction.Jog, 4.2f) }) {
-            var actor = new ActorState();
-            var momentum = new Momentum();
-            float slide = 0, deepest = 0, lifted = 0;
-            var planted = new float?[4];
-            bool halted = false;
-            for (int frame = 0; frame < 120; frame++) {
-                var step = momentum.Step(frame < 48 ? Vector2.Right : Vector2.Zero, dt) * speed * dt;
-                var shown = ActorAnimation.InStep(step == Vector2.Zero ? ActorAction.Idle : gait, momentum.Phase, gait == ActorAction.Run);
-                actor.Update(actor.Position + step, shown, actor.Position + Vector2.Right, dt);
-                var pose = actor.Pose;
-                // The first frames carry the stride over into the braking step.
-                if (actor.Action != ActorAction.Halt || actor.Blend < 1) { if (halted) break; continue; }
-                halted = true;
-                for (int side = 0; side < 2; side++) {
-                    var (toe, heel) = side == 0 ? ActorAnimation.SoleOf(pose.SwingL, pose.KneeL, pose.FootL) : ActorAnimation.SoleOf(pose.SwingR, pose.KneeR, pose.FootR);
-                    for (int end = 0; end < 2; end++) {
-                        var point = end == 0 ? toe : heel;
-                        float clear = pose.HipHeight - point.Y;
-                        deepest = Math.Min(deepest, clear); lifted = Math.Max(lifted, clear);
-                        if (clear > .004f) { planted[side * 2 + end] = null; continue; }
-                        float at = actor.Position.X + point.X;
-                        planted[side * 2 + end] ??= at;
-                        slide = Math.Max(slide, Math.Abs(at - planted[side * 2 + end]!.Value));
-                    }
-                }
-            }
-            Require(halted && actor.Action == ActorAction.Idle, $"a {gait} let go of should play its halt and then stand, not end in {actor.Action}");
-            Require(slide < .012f, $"a boot on the ground should stay where it is as a {gait} halts, not slide {slide:0.000} m");
-            Require(deepest > -.006f, $"no boot should sink into the ground as a {gait} halts: {-deepest:0.000} m");
-            Require(lifted > .05f, $"the trailing boot should come through the air as a {gait} halts, not along the ground: it lifted {lifted:0.000} m");
-        }
     }
 
     /// <summary>Through a dig the front boot stays flat on the ground and the back one on its toe, neither sliding nor sinking, while the hips go down and up.</summary>

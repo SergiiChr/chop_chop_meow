@@ -234,7 +234,8 @@ public sealed partial class WolfReview : Node {
             _ => null
         };
         if (press == null) return;
-        presses.Add(press); lastPress = press;
+        lastPress = press;
+        if (track != null) presses.Add(press);
     }
 
     /// <summary>
@@ -249,7 +250,7 @@ public sealed partial class WolfReview : Node {
             track.WriteLine("seconds,frame,player_x,player_y,facing,step,keys,pressed,pointer_x,pointer_y,pointer_on_wolf,swing,swing_seconds,aim,tool_gap,wolf_x,wolf_y,wolf_heading,wolf_stagger,hit,wolf_drawn_x,wolf_drawn_y");
         }
         var wolf = World.S.Wolves[0];
-        string keys = string.Concat(new[] { Key.W, Key.A, Key.S, Key.D }.Where(Input.IsPhysicalKeyPressed).Select(key => key.ToString()))
+        string keys = HeldWays()
             + (Input.IsPhysicalKeyPressed(Key.Shift) ? "+Shift" : "") + (Input.IsPhysicalKeyPressed(Key.Space) ? "+Space" : "");
         string pressed = string.Join("+", presses);
         presses.Clear();
@@ -276,9 +277,14 @@ public sealed partial class WolfReview : Node {
         WeaponSwing.Of(swing.Action) is WeaponSwing weapon ? weapon.GapDuring(World.Player, swing.Aim, wolf, from, swing.Elapsed)
         : Swings.IsAxe(swing.Action) ? Swings.BladeGap(swing.Action, World.Player, swing.Aim, wolf, from, swing.Elapsed) : null;
 
+    /// <summary>The swing seen on the frame before, and what is known of it so far: where the wolf was as it started, how it was asked for, and how near the wolf its tool has come, with where the wolf was then.</summary>
     private Swing? watched;
-    private string swingStart = "";
+    private string swingStart = "", swingAsked = "", nearestAt = "";
+    private float nearest;
     private bool swingHit, trackedHit, listening;
+
+    /// <summary>The movement keys held now, as their letters.</summary>
+    private static string HeldWays() => string.Concat(new[] { Key.W, Key.A, Key.S, Key.D }.Where(Input.IsPhysicalKeyPressed).Select(key => key.ToString()));
 
     /// <summary>Where the wolf is from the player against a swing's aim: metres to its middle and degrees off the aim, positive to the left.</summary>
     private string Against(Vector2 aim) {
@@ -298,11 +304,9 @@ public sealed partial class WolfReview : Node {
         if (swing is Swing started && watched == null) {
             swingStart = Against(started.Aim); swingHit = false; nearest = float.PositiveInfinity; nearestAt = "";
             // How the swing was asked for, and whether the body is drawn facing the way the game aims it.
-            string keys = string.Concat(new[] { Key.W, Key.A, Key.S, Key.D }.Where(Input.IsPhysicalKeyPressed).Select(key => key.ToString()));
-            string by = lastPress;
             float drawn = Mathf.RadToDeg(ActorAnimation.Forward(View.PlayerRig.Root.Rotation.Y).AngleTo(started.Aim));
             var pointer = View.ToWorld(GetViewport().GetMousePosition()) - World.Player;
-            swingAsked = FormattableString.Invariant($"by {by}, keys held [{keys}], body drawn {drawn:0} degrees off the aim, pointer {Mathf.RadToDeg(pointer.AngleTo(started.Aim)):0} degrees off the aim at {pointer.Length():0.0} m, pointer on wolf {View.PickWolf(GetViewport().GetMousePosition()) != null}");
+            swingAsked = FormattableString.Invariant($"by {lastPress}, keys held [{HeldWays()}], body drawn {drawn:0} degrees off the aim, pointer {Mathf.RadToDeg(pointer.AngleTo(started.Aim)):0} degrees off the aim at {pointer.Length():0.0} m, pointer on wolf {View.PickWolf(GetViewport().GetMousePosition()) != null}");
         }
         // A weapon's working end is traced through the part of its swing that strikes: note how near the wolf it came, and where the wolf was then.
         if (swing is Swing now && watched is Swing before && WeaponSwing.Of(now.Action) is WeaponSwing weapon && World.S.Wolves.Count > 0) {
@@ -322,10 +326,6 @@ public sealed partial class WolfReview : Node {
         }
         watched = swing;
     }
-
-    private float nearest;
-    private string swingAsked = "";
-    private string nearestAt = "";
 
     /// <summary>The four movement keys, each with the keys to its left and right, as (x, y) on screen.</summary>
     private static readonly (Key Key, int X, int Y)[] Ways = { (Key.W, 0, -1), (Key.D, 1, 0), (Key.S, 0, 1), (Key.A, -1, 0) };

@@ -23,7 +23,7 @@ public sealed class Wolf : IWalker {
     public float Recover { get; set; }
     /// <summary>Seconds left of the skid along its leap that follows a bite that landed.</summary>
     public float Skid { get; set; }
-    /// <summary>Where the wolf aims to land as it tracks its player.</summary>
+    /// <summary>Where the wolf aims to land: the spot it picked as it snarled, moved only along its leap.</summary>
     public Vector2 SnapTo { get; set; }
     /// <summary>Where the wolf reckoned its player would be as its jaws close.</summary>
     [JsonIgnore] public Vector2 SnapAim { get; set; }

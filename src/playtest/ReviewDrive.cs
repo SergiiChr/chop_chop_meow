@@ -32,6 +32,8 @@ public partial class ReviewDrive : Node {
         Status("ready");
     }
 
+    public override void _ExitTree() => track?.Dispose();
+
     public override void _Process(double delta) {
         double real = delta / Math.Max(Engine.TimeScale, 0.0001);
         if (track != null && World != null) {

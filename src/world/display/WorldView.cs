@@ -955,7 +955,7 @@ public partial class WorldView : Node3D {
         float dt = Paused ? 0 : Math.Min((float)delta, .1f);
         Elapsed += dt;
         combatReactions.Expire(Elapsed);
-        hitStops.RemoveAll(stop => Elapsed >= stop.Until);
+        for (int i = hitStops.Count - 1; i >= 0; i--) if (Elapsed >= hitStops[i].Until) hitStops.RemoveAt(i);
         SyncCamera();
         ShowWarmStage();
         // The review camera follows its actor to where it moved this frame.

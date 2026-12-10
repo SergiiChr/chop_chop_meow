@@ -144,7 +144,6 @@ public static class ActorAnimation {
         ActorAction.Attack => .875f,
         ActorAction.Knock => Doorways.KnockSeconds / Doorways.Knocks,
         ActorAction.Brake => Momentum.BackSeconds + Momentum.TurnSeconds,
-        // The step's pose loops over twice the step, so the step itself plays the half that goes into it.
         ActorAction.Halt => HaltSeconds,
         ActorAction.Tugged => 2 * DoorTug.TugSeconds / DoorTug.Tugs,
         ActorAction.FallBack => FallBackSeconds,
@@ -1074,6 +1073,7 @@ public static class ActorAnimation {
         ArmRollL = pose.ArmRollR,
         ArmRollR = pose.ArmRollL
     };
+
     /// <summary>The pose that shows a step of a player's run, or null while the gait itself shows it.</summary>
     public static ActorAction? StepAction(MoveStep step) => step switch {
         MoveStep.Back => ActorAction.Brake,
