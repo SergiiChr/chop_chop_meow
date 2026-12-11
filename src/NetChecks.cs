@@ -25,7 +25,13 @@ public partial class Game {
 
     private async void RunNetCheck(bool hosting) {
         try {
-            if (hosting) await Test(HostNetCheck, slow: true); else await Test(GuestNetCheck, slow: true);
+            if (hosting) {
+                await Test(CheckHostSharesGameplayWithGuest, slow: true);
+                await Test(CheckHostRestoresTheReconnectingGuest, slow: true);
+            } else {
+                await Test(CheckFirstTimeGuestActsThroughTheHost, slow: true);
+                await Test(CheckGuestComesBackFromLeavingAndDropping, slow: true);
+            }
             GD.Print(hosting ? "NET-HOST PASS" : "NET-GUEST PASS"); Quit();
         } catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); }
     }
@@ -55,7 +61,9 @@ public partial class Game {
         },
         GuestStoresAndGathersCoal);
 
-    private async Task HostNetCheck() {
+    private PlayerState ConnectedGuest => Hosted.Players.Single(p => p.Key != net.Key);
+
+    private async Task CheckHostSharesGameplayWithGuest() {
         await Frames(4);
         await Click(FindButton(startMenu.Screen, "New game")!);
         await Until(() => world.Remote && !startMenu.Visible, "the new game's server taking this window's player");
@@ -86,26 +94,29 @@ public partial class Game {
         // The guest joins only now, so the count above cannot already include it.
         Signal("hosting");
 
-        PlayerState Guest() => Hosted.Players.Single(p => p.Key != net.Key);
         await Until(() => Hosted.Players.Count == 2, "a guest joining", 45);
         await Until(() => netStatus.Text.EndsWith("· 1 guest"), "the open pause menu counting the guest who joined");
         float playing = Hosted.Time;
         await Until(() => Hosted.Time > playing, "the world going on behind the host's pause menu while a guest plays", 5);
         await KeyStroke(Key.Escape);
-        Require(HoldsNewcomerKit(Guest().Backpack) && Guest().Pos == Terrain.Spawn, "A first-time guest must start with an axe and a bottle at the clearing.");
-        await Until(() => view.ShowsPlayer(Guest().Id), "the guest's figure appearing");
-        await Until(() => view.OtherAnimation(Guest().Id) == ActorAction.Hammer, "the host seeing the guest hammer at the anvil beside it");
+        Require(HoldsNewcomerKit(ConnectedGuest.Backpack) && ConnectedGuest.Pos == Terrain.Spawn, "A first-time guest must start with an axe and a bottle at the clearing.");
+        await Until(() => view.ShowsPlayer(ConnectedGuest.Id), "the guest's figure appearing");
+        await Until(() => view.OtherAnimation(ConnectedGuest.Id) == ActorAction.Hammer, "the host seeing the guest hammer at the anvil beside it");
         Signal("saw-hammering");
-        await PlayNetScenes(Guest());
+        await PlayNetScenes(ConnectedGuest);
+    }
+
+    // The same guest and settlement continue from the gameplay check and are then loaded from the save.
+    private async Task CheckHostRestoresTheReconnectingGuest() {
         await Until(() => Hosted.Players.Count == 1, "the guest leaving");
-        await Until(() => Hosted.Players.Count == 2 && Guest().Backpack["coal"] == 2, "the guest coming back with its coal");
+        await Until(() => Hosted.Players.Count == 2 && ConnectedGuest.Backpack["coal"] == 2, "the guest coming back with its coal");
         // The save keeps the guest's player, so a guest whose line drops with the host comes back with its coal once the host loads it.
         await Signaled("joined");
         await KeyStroke(Key.Escape); await Click(menu.SaveButton); await Click(FindButton(startMenu.Screen, Saves.SlotLabel(1))!);
         await Until(() => Saves.SlotUsed(1), "the server writing the save");
         ShowStart();
         await LoadAndHost(1);
-        await Until(() => Hosted.Players.Count == 2 && Guest().Backpack["coal"] == 2, "the guest reconnecting by itself with its coal", 90);
+        await Until(() => Hosted.Players.Count == 2 && ConnectedGuest.Backpack["coal"] == 2, "the guest reconnecting by itself with its coal", 90);
         await Until(() => Hosted.Players.Count == 1, "the guest leaving again");
         await Until(() => Hosted.Players.Count == 2, "the guest joining again");
         // The host drops out again while the guest stops trying, joins by hand, and drops for good when this check ends.
@@ -152,11 +163,6 @@ public partial class Game {
         await Until(() => world.Remote && !startMenu.Visible, "the loaded game's server taking this window's player");
         await CloseWithEsc(); await KeyStroke(Key.Escape); await Click(menu.HostButton);
         Require(net.Opened, "Host must open the loaded game to other computers.");
-    }
-
-    private async Task GuestNetCheck() {
-        await CheckFirstTimeGuestActsThroughTheHost();
-        await CheckGuestComesBackFromLeavingAndDropping();
     }
 
     private async Task CheckFirstTimeGuestActsThroughTheHost() {
