@@ -140,6 +140,8 @@ public sealed partial class World {
             case Verb.BeginDig: Holes.Begin(c.At, c.Count); break;
             case Verb.CancelDig: Holes.Cancel(c.Count); break;
             case Verb.FinishDig: Holes.Finish(c.Count); break;
+            case Verb.BeginPour: BucketPours.Begin(c.Target, c.At, c.Count); break;
+            case Verb.CancelPour: BucketPours.Cancel(c.Count); break;
             case Verb.TakeUpPath: GravelPaths.TakeUp(Terrain.TileAt(c.At)); break;
             case Verb.TakeUpPipe: Construction.TakeUpPipe(Terrain.TileAt(c.At)); break;
             case Verb.PlaceCrate: Preferring(S.Backpack, c.Count, () => PlaceCrate(c.Item, c.At, c.Rotation)); break;
@@ -155,7 +157,7 @@ public sealed partial class World {
                 }
                 break;
             case Verb.MoveInCrate: MoveInCrate(c.Target, c.Item, c.Count, c.Other != 0); break;
-            case Verb.Consume: S.Backpack.PreferredSlot = c.Count; try { Consume(c.Item); } finally { S.Backpack.PreferredSlot = -1; } break;
+            case Verb.Consume: if (Resolve(c.Target) is Inventory eaten) Preferring(eaten, c.Count, () => Consume(eaten, c.Item)); break;
             case Verb.Torch: UseTorch(c.At); break;
             case Verb.StowTorch: StowTorch(); break;
             case Verb.Attack: Attack(c.At, c.Item == "" ? null : c.Item); break;
@@ -346,8 +348,10 @@ public sealed partial class World {
         // Reject a stale move rather than moving a different item.
         if ((uint)sourceSlot >= (uint)from.Layout.Count || from.Layout[sourceSlot].Item != item) return 0;
         if (from.Layout[sourceSlot].HeldByOther(S.Actor.Id) || to.Layout[targetSlot].HeldByOther(S.Actor.Id)) { Say(HeldByAnother); return 0; }
-        if (from != to && BoxBlock(b, to, item) is string refused) { Say(refused); return 0; }
         var into = b > 0 ? Find(b / BoxCodes) : null;
+        // A barrel dropped on a bottle or bucket fills it and stays where it lies.
+        if (FillFromBarrel(from, item, to, targetSlot, into) > 0) return 1;
+        if (from != to && BoxBlock(b, to, item) is string refused) { Say(refused); return 0; }
         if (from != to && FillBlock(from, to, item, into) is string dry) { Say(dry); return 0; }
         if (quantity > 0 && from != to && into?.Kind == ThingKind.Packer && to == into.Inventory) {
             int room = PackingRoom(into, item);
@@ -435,7 +439,7 @@ public sealed partial class World {
         Forget(p);
         p.SleepingAt = 0;
         p.Mauled = false; p.GatherTarget = 0; p.Selected = ""; p.Sprinting = false; p.Step = MoveStep.None; p.TorchKindling = 0; p.FuseKindling = 0;
-        GroundHoles.Clear(p);
+        GroundHoles.Clear(p); BucketPouring.Clear(p);
         S.Players.Add(p);
         // A packed crate's own name is no item, so it leaves no mark.
         foreach (var pair in p.Backpack.Items) if (Data.Items.ContainsKey(pair.Key)) Got(pair.Key);
@@ -456,7 +460,7 @@ public sealed partial class World {
         ReleaseFor(p);
         Piers.Release(p);
         p.SleepingAt = 0;
-        GroundHoles.Clear(p);
+        GroundHoles.Clear(p); BucketPouring.Clear(p);
         Boats.Disconnect(p);
         S.Players.Remove(p); S.Absent[p.Key] = p;
         Doorways.UnlockEmpty(p.Sheltered);

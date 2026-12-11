@@ -66,7 +66,7 @@ public sealed class SleepCycle(World world) {
         if (Block(place) is string reason) { world.Say(reason); return; }
         if (world.Forwarded(Verb.Sleep, place.Id)) return;
         var p = world.S.Actor;
-        world.Release(); world.ResetGather(); GroundHoles.Clear(p);
+        world.Release(); world.ResetGather(); GroundHoles.Clear(p); BucketPouring.Clear(p);
         p.Swing = null;
         p.SleepingAt = place.Id;
         p.Sprinting = false; p.Step = MoveStep.None;

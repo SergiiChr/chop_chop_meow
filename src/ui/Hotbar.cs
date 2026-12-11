@@ -228,7 +228,8 @@ public partial class Hotbar : PanelContainer {
     /// The item comes from backpack cell <paramref name="stack"/>, or with -1 from the cell already first in line.
     /// </summary>
     public bool UseItem(string id, int stack = -1) {
-        if (Water.IsBottle(id) || world.Data.IsConsumable(id)) kit.Run(() => { if (stack >= 0) FromStack(stack, () => world.Consume(id)); else world.Consume(id); });
+        // An empty bucket has nothing to drink, so it is taken in hand.
+        if (Water.IsBottle(id) || Bucket.Is(id) && Vessels.LitersIn(world.Backpack, id) > 0 || world.Data.IsConsumable(id)) kit.Run(() => { if (stack >= 0) FromStack(stack, () => world.Consume(id)); else world.Consume(id); });
         else if (id == World.TorchItem) {
             if (world.TorchLit) kit.Run(world.StowTorch);
             else kit.Run(() => world.UseTorch(Vector2.Zero));

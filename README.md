@@ -206,6 +206,8 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Hold right mouse button on a resource | Approach and gather while held |
 | Hold right mouse button on a placed crate or barrel | Walk over and pick it up with its contents |
 | Right mouse button on open ground | Eat, drink, light a torch, or swing toward the pointer using the hotbar selection |
+| Hold right mouse button on open ground with a bucket of water or jam selected | Walk over and pour it out, a liter every half second, until you let go or it is empty |
+| Hold right mouse button on a farm plot or planted sapling with a bucket of water selected | Walk over and pour the water into it, a liter every half second, until you let go, it is full or the bucket is empty |
 | Hold right mouse button on open ground with a shovel selected | Walk over and dig a planting hole or gather sand |
 | Left mouse button | Select a resource, building, crate or worker, or place a selected building. Put a held stack into the storage clicked, or let go of it anywhere else. On a piece of paper, walk over and pick it up |
 | B | Open building plans, and the remove selector that takes buildings down |
@@ -228,7 +230,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | LMB on an item slot | Pick up the entire stack or put down the held stack |
 | Alt-click an item slot or recipe card | Open the Recipe map at that item without moving, using or crafting it |
 | RMB on an item slot | Pick up half its stack; with a stack held, put down one |
-| Double LMB on an item | Use it: eat, drink, light or stow a torch, open a crate as storage, or select a tool (in hand with no slot selected when it is not on the hotbar) |
+| Double LMB on an item | Use it: eat, drink, light or stow a torch, open a crate as storage, or select a tool (in hand with no slot selected when it is not on the hotbar). In open storage or a station, eat or drink it where it lies |
 | Double LMB on a cabin | Open its page and walk around obstacles to its door and inside |
 | Shift-click | Move the entire stack to the other open storage, or queue 5 crafting batches |
 | Ctrl-click | Move all items of that type to the other open storage, or queue 10 crafting batches. Ctrl from the backpack, and Store all, leave stacks bound to the hotbar |
@@ -349,7 +351,11 @@ Their page then says "Carrying a barrel" or "Carrying a packed crate" above thei
   another click rolls it back up.
   Each building opens it rolled up.
 - Double-click to eat, drink one liter, light or stow a torch, open a crate or barrel, or select a tool in its hotbar slot or directly in hand.
-  A backpack slot waits 200 ms for a second click before picking up a stack. Food, bottles and torches allow 400 ms in both the backpack and the hotbar.
+  A bottle or a bucket holding something gives one liter; an empty bucket is selected as a tool.
+  A backpack slot waits 200 ms for a second click before picking up a stack. Food, bottles, buckets and torches allow 400 ms in both the backpack and the hotbar.
+- Double-click food or drink in open storage or a station to eat or drink it where it lies: one item, or one liter of a liquid lying loose, such as a cooking table's jam, or held in a bottle, bucket or barrel there.
+  Such a slot waits 400 ms for a second click before picking up its stack; other storage slots pick up at once.
+  A farm plot's, sapling's or tunnel's water is not for drinking.
 - Raw food such as raw meat or wheat says it needs cooking first. What each food restores is set per item in `src/world/model/GameTables.cs`.
 - A held stack put on storage clicked in the world, such as a chest, goes into it. An item only selected on the hotbar never does.
 - Chests, placed crates, the tool station and compost have a funnel button beside close that opens their input and output filters in one window.
@@ -523,9 +529,12 @@ A full stomach lasts one in-game day and a full water gauge lasts one day; a day
 Raw meat cannot be eaten.
 Your refillable bottle holds three liters, each restoring one third of the water gauge.
 Put a steel barrel into the Roof barrel slot in the Tools window to the left of the cabin page to mount it on the roof.
+Drop a bottle or bucket of water on the mounted barrel, or Shift-click or Ctrl-click one with the cabin page open, to pour it in; what does not fit stays in the vessel, and a full barrel says so.
+Pick up the mounted barrel and put it down on a bottle or bucket to fill that vessel from it; the barrel stays mounted.
 At bedtime, the barrel serves everyone's thirst first and fills bottles second, both in the order they entered.
 When players wake, any water left in the barrel goes to their thirst in the same order.
 Taking down a cabin returns its barrel with its water.
+A steel bucket of water or jam is drunk or eaten from the same way, a liter at a time.
 Keep the empty bottle after drinking and refill it at the lake; without a bottle, drink directly from a fresh water source for one liter, taking the same gathering time.
 Filling a bottle takes the same time as one gather action.
 Empty or filled replacements can be bought individually.
@@ -652,7 +661,7 @@ Releasing right mouse before the dig finishes cancels it.
 Open the hole and place one acorn in its empty slot to plant it. A small nub marks the planted acorn.
 An unused hole disappears at dawn.
 Click the nub to see its status and a read-only item slot with the wood count.
-A tree shows **Planted** until you pour a total of 5 L from bottles or buckets into its water slot, then **Growing**.
+A tree shows **Planted** until you pour a total of 5 L from bottles or buckets into its water slot, or hold right-click on it with a bucket of water selected, then **Growing**.
 After watering, the oak grows daily. It holds 4 wood after one day, 21 after five, and 42 when it becomes an **Adult tree**
 after ten. You can chop it from the first day it produces wood.
 All standing trees keep growing. After adulthood, size and wood grow logarithmically, adding less as each tree ages.
@@ -999,10 +1008,15 @@ Filling from an empty stack fills one barrel in the opened cell and stores the r
 The pour needs room for the split before it uses any water.
 Sorting the backpack or swapping the opened barrel's cell returns you to the backpack.
 Shift-click or Ctrl-click a vessel to pour into an open barrel, including vessels bound to the hotbar.
+Pick up a barrel holding water or jam and put it down on a bottle or bucket that takes its liquid, in the backpack or in open storage, to fill that vessel as far as it goes; the barrel stays in its slot, and on the cursor while it still holds some.
+The tool station keeps its vessels empty, so a barrel fills none there.
 A placed barrel's single filter names its liquid, like a pile's filter names its resource.
 A barrel put down empty takes no water from workers until its filter names water; one put down with water in it names water at once.
 A barrel holds 50 liters.
 A steel bucket holds 10 liters and hangs by its handle on the tool rack.
+Selected on the hotbar or in hand, a bucket of water or jam pours out while right-click is held on open ground: the player walks to the spot and tips it, a liter every half second, and the liquid is gone.
+Held on a farm plot that is not ripe or a planted sapling, a bucket of water waters it the same way, from the plot's edge, until it takes no more; a ripe plot is harvested instead.
+An empty bucket swings at the pointer on right-click.
 
 A placed barrel offers Haul.
 A cabin offers Haul while its roof barrel is mounted.
@@ -1369,7 +1383,7 @@ Put 1 wheat seeds and 1 fertilizer in it and it sows.
 The soil darkens, and over 3 days of watered growth small green straws come up, grow into tall green plants and turn into yellow wheat.
 Wheat uses 10 liters of water per day of growth and pauses when the plot runs dry.
 The plot holds up to 10 liters.
-Pour from a filled bucket or bottle into the water droplet slot, just like at the cooking table.
+Pour from a filled bucket or bottle into the water droplet slot, just like at the cooking table, or hold right-click on the plot with a bucket of water selected.
 The blue bar under fertilizer shows how much water is left.
 Dark patches spread across the soil as the bar fills and shrink as the crop uses water.
 When the wheat ripens, the water slot and fill bar hide until the harvest is done.
@@ -1792,6 +1806,7 @@ Put it on the hotbar and select it, or double-click it in the backpack, to hold 
 - With no shells in the backpack an empty shotgun only clicks at a right click and stays shut after its last shot. R still breaks it open, the spent casings fly out, and it shuts empty.
 
 The slot of a shotgun counts the shells in its barrels, and its name says the same.
+Hover over the shotgun in the backpack or on the hotbar to see if it is **Damaged**.
 A shotgun keeps its condition, shells and spent casings wherever it goes: in a chest, a recovery box or another player's backpack.
 A shotgun becomes **Damaged** after ten shots. Each later attempt with a loaded shell has a 5% chance to misfire instead of shooting.
 The blast takes half the maximum health of every player, worker and wolf within 1 metre, including the shooter. If it kills the shooter, the body loses both hands, but the rest of the backpack goes into the recovery box as usual.

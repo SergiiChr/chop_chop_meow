@@ -1,3 +1,4 @@
+using System.Linq;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -43,6 +44,101 @@ internal static class BarrelChecks {
         Test(CheckAWholeLiterAtDawnServesEachOccupant, data);
         Test(CheckPlayerOutsideCannotDrinkFromTheCabin, data);
         Test(CheckRemovingCabinReturnsItsBarrelWithWater, data);
+        Test(CheckABucketPoursIntoTheRoofBarrelAsFarAsItFits, data);
+        Test(CheckOnlyWaterPoursIntoAMountedRoofBarrel, data);
+        Test(CheckABucketDroppedOnTheRoofBarrelSlotPoursIntoIt, data);
+        Test(CheckTheRoofBarrelDroppedOnABucketFillsIt, data);
+        Test(CheckABarrelDroppedOnABottleFillsItWithWhatItHolds, data);
+        Test(CheckABarrelFillsNoBucketOnTheToolStation, data);
+        Test(CheckAFullRoofBarrelSaysSo, data);
+    }
+
+    private static void CheckTheRoofBarrelDroppedOnABucketFillsIt(GameData data) {
+        var world = EmptyWorld(data);
+        var cabin = world.Add(ThingKind.Hut, world.Player + Vector2.Down * 2);
+        StockVessel(world, cabin.Inventory, Barrel.Item, Water.Liquid, 40);
+        StockVessel(world, world.Backpack.Inventory, Bucket.Item, Water.Liquid, 0);
+        world.Hold(cabin.Inventory, 0, 1);
+        PutDown(world, world.Backpack.Inventory, SlotOf(world.Backpack, Bucket.Item), 1);
+        int capacity = data.CapacityOf(Bucket.Item, Water.Liquid)!.Value;
+        Require(Vessels.Count(world.Backpack.Inventory, Bucket.Item, Water.Liquid, capacity) == 1, "the roof barrel put down on an empty bucket should fill it");
+        Require(Vessels.Count(cabin.Inventory, Barrel.Item, Water.Liquid, 40 - capacity) == 1 && world.Held != null,
+            "the roof barrel should keep the rest of its water and stay held from its slot");
+        world.Release();
+    }
+
+    private static void CheckABarrelFillsNoBucketOnTheToolStation(GameData data) {
+        var world = EmptyWorld(data);
+        var rack = world.Add(ThingKind.Toolstation, world.Player + Vector2.Right * 2);
+        StockVessel(world, rack.Inventory, Bucket.Item, Water.Liquid, 0);
+        string barrel = GiveVessel(world, Barrel.Item, Water.Liquid, 20);
+        world.Hold(world.Backpack.Inventory, SlotOf(world.Backpack, barrel), 1);
+        PutDown(world, rack.Inventory, SlotOf(rack.Inventory, Bucket.Item), 1);
+        world.Release();
+        Require(rack.Inventory[Bucket.Item] == 1 && Vessels.LitersIn(world.Backpack, barrel) == 20, "the tool station holds only empty buckets, so a barrel should fill none there");
+    }
+
+    private static void CheckAFullRoofBarrelSaysSo(GameData data) {
+        var world = EmptyWorld(data);
+        var cabin = world.Add(ThingKind.Hut, world.Player + Vector2.Down * 2);
+        StockVessel(world, cabin.Inventory, Barrel.Item, Water.Liquid, Barrel.Capacity);
+        string bottle = GiveVessel(world, Water.Empty, Water.Liquid, 3);
+        var messages = new System.Collections.Generic.List<string>();
+        world.Notify = messages.Add;
+        Require(world.Transfer(world.Backpack, cabin.Inventory, bottle, 1) == 0 && messages.SequenceEqual(["The roof barrel is full."]),
+            $"a bottle on a full roof barrel should pour nothing and say the barrel is full, which said: {string.Join(" / ", messages)}");
+    }
+
+    private static void CheckABarrelDroppedOnABottleFillsItWithWhatItHolds(GameData data) {
+        var world = EmptyWorld(data);
+        string barrel = GiveVessel(world, Barrel.Item, BerryJam.Liquid, 2);
+        string water = GiveVessel(world, Bucket.Item, Water.Liquid, 5);
+        string jam = GiveVessel(world, Water.Empty, BerryJam.Liquid, 1);
+        var bag = world.Backpack.Inventory;
+        world.Hold(bag, SlotOf(bag, barrel), 1);
+        PutDown(world, bag, SlotOf(bag, water), 1);
+        Require(Vessels.LitersIn(bag, water) == 5 && Vessels.LitersIn(bag, barrel) == 2, "a barrel of jam should pour nothing into a bucket of water");
+        world.Release();
+        world.Hold(bag, SlotOf(bag, barrel), 1);
+        PutDown(world, bag, SlotOf(bag, jam), 1);
+        world.Release();
+        Require(Vessels.LitersIn(bag, jam) == 3 && bag[Barrel.Item] == 1, "a barrel in the backpack should pour its two liters of jam into a part-full jam bottle and be left empty");
+    }
+
+    private static void CheckABucketPoursIntoTheRoofBarrelAsFarAsItFits(GameData data) {
+        var world = EmptyWorld(data);
+        var cabin = world.Add(ThingKind.Hut, world.Player + Vector2.Down * 2);
+        StockVessel(world, cabin.Inventory, Barrel.Item, Water.Liquid, 45);
+        string bucket = GiveVessel(world, Bucket.Item, Water.Liquid, 10);
+        Require(world.Transfer(world.Backpack, cabin.Inventory, bucket, 1) == 1, "a bucket of water should pour into the mounted roof barrel");
+        Require(Vessels.Count(cabin.Inventory, Barrel.Item, Water.Liquid, 50) == 1 && Vessels.LitersIn(world.Backpack, bucket) == 5,
+            "the barrel should fill to fifty liters and the bucket keep the five that did not fit");
+        string bottle = GiveVessel(world, Water.Empty, Water.Liquid, 3);
+        Require(world.Transfer(world.Backpack, cabin.Inventory, bottle, 1) == 0 && Vessels.LitersIn(world.Backpack, bottle) == 3, "a full roof barrel should take nothing more");
+    }
+
+    private static void CheckABucketDroppedOnTheRoofBarrelSlotPoursIntoIt(GameData data) {
+        var world = EmptyWorld(data);
+        var cabin = world.Add(ThingKind.Hut, world.Player + Vector2.Down * 2);
+        StockVessel(world, cabin.Inventory, Barrel.Item, Water.Liquid, 40);
+        string bucket = GiveVessel(world, Bucket.Item, Water.Liquid, 4);
+        world.Hold(world.Backpack.Inventory, SlotOf(world.Backpack, bucket), int.MaxValue);
+        PutDown(world, cabin.Inventory, 0, 1);
+        world.Release();
+        Require(Vessels.Count(cabin.Inventory, Barrel.Item, Water.Liquid, 44) == 1 && world.Backpack[Bucket.Item] == 1,
+            $"a held bucket put down on the roof barrel slot should pour all four liters in, which left {Vessels.LitersIn(world.Backpack, bucket)} L");
+    }
+
+    private static void CheckOnlyWaterPoursIntoAMountedRoofBarrel(GameData data) {
+        var world = EmptyWorld(data);
+        var cabin = world.Add(ThingKind.Hut, world.Player + Vector2.Down * 2);
+        string water = GiveVessel(world, Bucket.Item, Water.Liquid, 10);
+        Require(world.HoldBlock(cabin, water) != null, "a cabin with no roof barrel should not take a bucket of water");
+        StockVessel(world, cabin.Inventory, Barrel.Item, Water.Liquid, 0);
+        string jam = GiveVessel(world, Water.Empty, BerryJam.Liquid, 3);
+        Require(world.Transfer(world.Backpack, cabin.Inventory, jam, 1) == 0 && Vessels.LitersIn(world.Backpack, jam) == 3, "jam should not pour into the roof barrel");
+        Require(world.Transfer(world.Backpack, cabin.Inventory, water, 1) == 1 && Vessels.Count(cabin.Inventory, Barrel.Item, Water.Liquid, 10) == 1,
+            "an empty mounted barrel should take the bucket's ten liters");
     }
 
     private static void CheckBenchStacksBarrelsMadeWithSteelHammer(GameData data) {

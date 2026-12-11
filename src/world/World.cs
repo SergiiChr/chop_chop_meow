@@ -501,6 +501,7 @@ public sealed partial class World {
         Boats = new Boats(this); Ferries = new Ferries(this); Carts = new Carts(this);
         Farms = new Farms(this); SteelPipes = new SteelPipes(this);
         Holes = new GroundHoles(this); Replaced += Holes.Reset;
+        BucketPours = new BucketPouring(this); Replaced += BucketPours.Reset;
         Beach = new Beach(this);
         Trees = new TreePlanting(this); Replaced += Trees.Reset;
         Nettles = new Nettles(this);
@@ -533,6 +534,7 @@ public sealed partial class World {
     internal WolfMeals WolfMeals { get; }
     public Farms Farms { get; }
     public GroundHoles Holes { get; }
+    public BucketPouring BucketPours { get; }
     public TreePlanting Trees { get; }
     public LeafSpots LeafSpots { get; }
     public Nettles Nettles { get; }
@@ -1187,25 +1189,41 @@ public sealed partial class World {
         foreach (var w in S.Workers) if (w.Assignment == anvil.Id && w.WageDebt <= 0 && w.WorkState == WorkerWorkState.Hammering && HasDuty(w, anvil.Id, JobKind.Produce)) return true;
         return false;
     }
-    public void Consume(string item) {
-        if (!Data.HasItem(item) || Data.Items.GetValueOrDefault(item)?.FullOf != null || Busy() || Forwarded(Verb.Consume, item: item, count: S.Backpack.PreferredSlot)) return;
-        if (Water.IsBottle(item)) { EatFromBottle(item); return; }
+    public void Consume(string item) => Consume(S.Backpack, item);
+    /// <summary>
+    /// Eats or drinks one of an item from the backpack or a box in reach, such as a station's output: one food, or one liter
+    /// of a liquid lying loose or held in a bottle, bucket or barrel, which stays in its cell, emptier.
+    /// </summary>
+    public void Consume(Inventory box, string item) {
+        int at = Locate(box);
+        if (at < 0 || !Data.HasItem(item) || Data.Items.GetValueOrDefault(item)?.FullOf != null || Busy() || Forwarded(Verb.Consume, at, item: item, count: box.PreferredSlot)) return;
+        if (!InReach(at)) { Say("Walk closer first."); return; }
+        if (BarrelHaul.Vessel(item) || Barrel.Is(item)) { EatFromVessel(box, item); return; }
+        if (Data.VesselFor(item) is VesselDef loose) {
+            if (box.Remove(item, 1) == 1) EatLiter(item, loose);
+            return;
+        }
         // A key of another object, such as a lantern sent by a guest, names nothing eaten.
         if (!Data.Items.TryGetValue(item, out var def)) return;
         if (def.Hunger <= 0 && def.Thirst <= 0) { Say($"{def.Name} needs cooking first."); return; }
-        if (S.Backpack.Remove(item, 1) == 0) { Say($"No {def.Name} in your backpack."); return; }
+        if (box.Remove(item, 1) == 0) { Say(box == S.Backpack ? $"No {def.Name} in your backpack." : HeldByAnother); return; }
         FoodEffects.Eat(def);
         S.Thirst = Math.Min(100, S.Thirst + def.Thirst);
         if (def.Food) Play("eat_berry", Player);
     }
-    /// <summary>Drinks or eats one liter of what a bottle holds, which stays in its cell, emptier.</summary>
-    private void EatFromBottle(string bottle) {
-        var unit = S.Backpack.Object(bottle);
-        if (Vessels.LiquidIn(unit) is not string liquid || Data.VesselOf(bottle, liquid) is not VesselDef v || v.Hunger <= 0 && v.Thirst <= 0) {
-            Say("Your bottle is empty. Collect water at the lake to refill it.");
+    /// <summary>Drinks or eats one liter of what a bottle, bucket or barrel holds, which stays in its cell, emptier.</summary>
+    private void EatFromVessel(Inventory box, string vessel) {
+        var unit = box.Object(vessel);
+        if (Vessels.LiquidIn(unit) is not string liquid || LiterFrom(vessel, liquid) is not VesselDef v || v.Hunger <= 0 && v.Thirst <= 0) {
+            Say($"Your {(Water.IsBottle(vessel) ? "bottle" : Lower(Data.Name(Item.KindOf(vessel))))} is empty. Collect water at the lake to refill it.");
             return;
         }
-        if (SetFill(S.Backpack, bottle, liquid, Vessels.LitersIn(unit) - 1) == null) return;
+        if (box.Free(vessel) == 0) { Say(HeldByAnother); return; }
+        if (SetFill(box, vessel, liquid, Vessels.LitersIn(unit) - 1) == null) return;
+        EatLiter(liquid, v);
+    }
+    /// <summary>What one liter of a liquid restores, as the vessel <paramref name="v"/> gives it.</summary>
+    private void EatLiter(string liquid, VesselDef v) {
         if (v.Hunger > 0) FoodEffects.Eat(v.Hunger, Data.Items[liquid].FoodEffects);
         S.Thirst = Math.Min(100, S.Thirst + v.Thirst);
         if (v.Hunger > 0) Play("eat_berry", Player);
@@ -2417,7 +2435,7 @@ public sealed partial class World {
         ThingKind.Hole when item != TreePlanting.Acorn => HoldRefusal.AcornsOnly,
         ThingKind.Tunnel => Tunnel.Need(t, PoursInto(t, t.Inventory, item, unit)?.Liquid ?? item) > 0
             ? HoldRefusal.None : HoldRefusal.TunnelSupplyOnly,
-        ThingKind.Hut when Barrel.Is(item) && Barrel.LiquidOf(unit) == Water.Liquid => HoldRefusal.None,
+        ThingKind.Hut when Barrel.Is(item) && Barrel.LiquidOf(unit) == Water.Liquid || PoursInto(t, t.Inventory, item, unit) != null => HoldRefusal.None,
         // A station's output slot takes back the barrels it makes; nothing else but a pile holds one.
         _ when Barrel.Is(item) && !(IsStation(t.Kind) && SlotsTake(t, item)) && (t.Kind != ThingKind.Pile || t.Compost) => HoldRefusal.Barrel,
         ThingKind.Barrel when Barrels.Accepts(Data, t, item, unit) => HoldRefusal.None,
@@ -3204,6 +3222,7 @@ public sealed partial class World {
             else S.Actor.Stung = false;
         }
         Holes.Work(dt);
+        BucketPours.Work(dt);
         Piers.PlayerTick(dt);
         if (Dead) { S.RespawnIn = Math.Max(0, S.RespawnIn - dt); if (!Dead) Respawn(); } else {
             float drain = NeedsDrain, fed = S.Hunger;
