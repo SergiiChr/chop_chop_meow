@@ -47,12 +47,13 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         }
         // A tool of a slot's kind goes to that slot while crafting. While servicing, the same click loads the Service input.
         bool SlotKind(string id) => world.Data.Items.GetValueOrDefault(id) is ItemDef def && Array.Exists(slotted, slot => slot.Matches(id, def));
-        string shift = servicing ? "load a weapon for service" : slotted.Length > 0 ? "slot a tool, or load a stack" : "load a stack";
+        string moveHint = servicing ? "Shift: load one weapon · Ctrl: load one not on the hotbar"
+            : slotted.Length > 0 ? "Shift: slot a tool, or load a stack · Ctrl: all of it" : "Shift: load a stack · Ctrl: all of it";
         BagGridWithPlumbingSlot(id => {
             if (servicing && service != null) moves.Stack(world.S.Backpack, service.Input, id, thing);
             else if (SlotKind(id)) world.SlotTool(thing, id);
             else world.LoadInput(thing, id, ItemMoves.Amount(world.S.Backpack, id));
-        }, $"Shift: {shift} · Ctrl: all of it",
+        }, moveHint,
             wanted: id => servicing ? service is { Input.Count: 0 } && world.IsWeapon(id) : world.Takes(thing, id) || world.SlotBlock(thing, id) == null);
         JobButtons();
     }

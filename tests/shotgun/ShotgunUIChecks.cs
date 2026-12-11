@@ -172,6 +172,9 @@ public partial class Game {
                 "the service area replacing crafting without hiding the recipe list", 3);
             await Until(() => BagCellOf("steel_axe").GetThemeColor(ItemSlot.IconNormal) != Style.Faded && BagCellOf("wood_parts").GetThemeColor(ItemSlot.IconNormal) == Style.Faded,
                 "the same backpack switching its highlight from ingredients to weapons", 2);
+            Require(BagCellOf("steel_axe").TooltipText.Contains("Shift: load one weapon\nCtrl: load one not on the hotbar"),
+                "the Service tooltip should show that the input takes one weapon");
+
             await Frames();
             Require(Mathf.IsEqualApprox(Named("service_weapon")!.GetGlobalRect().Position.X, left), "switching to service should not shift the panel or its recipe cards sideways");
             var recipe = Named("craft_shotgun") ?? Named("craft_shell_casing") ?? Named("craft_shotgun_shell");
