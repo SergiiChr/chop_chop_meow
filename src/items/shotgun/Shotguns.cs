@@ -289,7 +289,9 @@ public sealed class Shotguns(World world) {
             if (player == shooter || player.RespawnIn > 0 || Doorways.Indoors(player)) continue;
             if (floor.HasValue != player.CaveFloor.HasValue ||
                 (floor, player.CaveFloor) is (float here, float there) && Math.Abs(here - there) >= CaveMap.StepHeight) continue;
-            if (Meets(flight, player.Pos, CaveMap.BodyRadius, Swings.TopOf(player), ref met)) nearest = player;
+            // A pellet meets a player's body where it is drawn: at a door, along a tug, or lying pinned from the feet to the head.
+            for (int part = 0; part < (player.Mauled ? World.BodyParts : 1); part++)
+                if (Meets(flight, world.BodyPart(player, part), CaveMap.BodyRadius, Swings.TopOf(player), ref met)) nearest = player;
         }
         return nearest;
     }

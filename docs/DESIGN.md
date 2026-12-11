@@ -1322,6 +1322,8 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   Nearer than that it stops in the first body it passes through (`Shotguns.Nearest`, `Shotguns.Meets`): a wolf's line
   of round sections, a worker or another player on the shooter's level, or underground the den's wolf once it stands,
   each as high as it stands for a swing (`Swings.TopOf`).
+  A player is met where their body is drawn, as a swing meets them: at a cabin's door, along a tug, and, lying pinned,
+  at their feet, middle and head (`World.BodyPart`).
   Every body takes its pellets' damage (`Shotguns.PelletDamage` each) as one blow through `World.Strike`,
   `World.HurtByPlayer`, `World.HurtWorker` or `CaveDens.Shot`.
 - **Wounds.** A kill from within `Shotguns.CloseRange` rolls a `Wound`: a limb, or `Shotguns.HolesInTen` times in ten
