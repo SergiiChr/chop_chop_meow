@@ -141,6 +141,12 @@ public sealed class PlayerState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int DiggingTile { get; set; }
     /// <summary>Whether the server has recorded enough shovel work for the window to finish the dig.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool DigReady { get; set; }
+    /// <summary>The held pour of a bucket, numbered by the window that started it, or zero when idle.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PourAttempt { get; set; }
+    /// <summary>The farm plot or sapling a pour waters, or zero for one onto open ground.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PourTarget { get; set; }
+    /// <summary>The tile a pour lands on, on open ground or under the plot or sapling it waters: one plus its index in the map's rows.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PouringTile { get; set; }
     /// <summary>The item selected on the hotbar, which shows in the player's hand, so other machines can show it.</summary>
     public string Selected { get; set; } = "";
     /// <summary>The stack this player holds on the cursor, or null, for their own window to show; the server builds it from <see cref="HeldSlot"/> each time it sends the player.</summary>
@@ -151,13 +157,28 @@ public sealed class PlayerState {
     public MoveStep Step { get; set; }
     /// <summary>Seconds left of the brighter flare that follows a torch swing.</summary>
     public float TorchFlare { get; set; }
+    /// <summary>The way the player points a selected shotgun, in radians on the ground; carried so other machines show it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float Aim { get; set; }
+    /// <summary>How steeply up they point it, in radians, to have it on the spot under their aim dot; carried the same way.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float AimPitch { get; set; }
+    /// <summary>The shells the reload in progress loads, or zero while none is; and the seconds into it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int ReloadShells { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float ReloadTime { get; set; }
+    /// <summary>The shotgun is open with no shell to load, only to throw its spent casings out.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Emptying { get; set; }
     /// <summary>Counts moves the simulation made, such as a respawn; a guest only takes its own position from the host when it changes.</summary>
     public int Warp { get; set; }
     /// <summary>Which shirt colour tells this player apart: the first one no other player wears when they join.</summary>
     public int Shirt { get; set; }
     [JsonIgnore] public Vector2 Pos { get => new(PlayerX, PlayerY); set { PlayerX = value.X; PlayerY = value.Y; } }
     // Only the host's simulation uses these.
-    internal float GatherClock, AttackClock, DigWork;
+    internal float GatherClock, AttackClock, DigWork, PourClock;
+    /// <summary>Seconds until the shotgun can fire again, and until a reload starts by itself after its last shell.</summary>
+    internal float ShotClock, ReloadIn;
+    /// <summary>The shotgun being reloaded, or about to be, by its key.</summary>
+    internal string ReloadGun = "";
+    /// <summary>Whether the reload in progress dropped casings, which clink as they reach the ground.</summary>
+    internal bool CasingsDropped;
     /// <summary>World time when this sleeper has finished lying down and time can speed up.</summary>
     internal float SleepReadyAt;
     /// <summary>A wolf is within hearing range and this sleeper is not in a locked cabin.</summary>

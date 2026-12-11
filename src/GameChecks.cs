@@ -892,6 +892,7 @@ public partial class Game {
             Test(CheckForegroundCanopyFadesOnlyOverBuildings);
             await RunWolfUIChecks();
             await RunSwingsUIChecks();
+            await RunShotgunUIChecks();
             await TestClean(CheckCarriedStackShowsItsCount);
             await TestClean(CheckWindowsMoveByDragAndOpenInTheirUsualSpots);
             await TestClean(CheckFilterWindowOpensOnScreenBesideAMovedPanel);
@@ -909,6 +910,7 @@ public partial class Game {
             await TestClean(CheckAWorkersLoadAndToolAreTakenAndGivenOnTheirPage);
             await TestClean(CheckAWorkerHoldingAPackedCrateSaysSoAboveTheirHands);
             await RunBarrelUIChecks();
+            await RunBucketUIChecks();
             await RunCrateUIChecks();
             RemoveCheckFiles();
             await TestClean(CheckRestartBuildsFreshModelsForReusedIds);

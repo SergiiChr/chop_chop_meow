@@ -85,6 +85,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --hide-ui` | Hide the interface, leaving only the world in a screenshot |
 | `--showcase --steel-vessels` | Show a cabin's ladder and roof barrel, standing and stacked barrels, and vessels on the tool rack, with `--zoom`, `--camera-turn` and `--camera-pitch` for a closer look |
 | `--showcase --doorway queue` | Play two players at a cabin's door under the game's rules: `queue` (both walk up, one steps in, the other follows and knocks), `occupied` (one knocks while the other is inside, then stands aside as the other steps out and goes in), `wolf` (wolves tug each out of the doorway at dusk), `wounded` (a badly hurt player tugged out and pinned), `locked` (a wolf scratches at the locked door of a cabin with a player inside and goes away), `forced` (a wolf forces the unlocked door and takes the player out), `pair` (the same with two players inside, seen by the one left inside) `pack` (three wolves, two waiting behind the one at the door), `sides` (three wolves at a player stepping in: one tugs them out and one takes each arm) or `takedown` (the same with a player hurt enough to go down, pinned and fed on; the scene keeps them alive); `--panel` opens the cabin's page beside the scene; `--zoom` brings the camera closer and `--camera-turn 90` turns it that many degrees round the player, and `--camera-pitch 89` looks down from that angle |
+| `--showcase --shotgun-scene shoot` | Play a player with a loaded makeshift shotgun on open ground at dusk through the game's own keys and rules: `aim` (the aim swept round), `step` (steps each way under a steady aim), `shoot` (both barrels, the reload and a shot on the move), `empty` (both barrels with no shells left, then R throwing the casings out), `sprint` (the gun lowered in a sprint), `kill` (four wolves shot from 3 m), `people` (a worker and another player shot from 3 m), `butt` (the butt driven at a wolf), `torch` (steps, both barrels, the reload and a sprint with a lit torch in the left hand), `look` (from the player's eyes: a shot at the ground, at a wolf and over the trees) or `press` (three shells pressed at a weapon station); takes `--zoom`, and `--shotgun-first-person` to see it from the player's eyes |
 | `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it), `fight` (two snap at a player who swings an axe at them), `weave` (two chase a player who sprints swapping diagonals), `dodge` (a player steps aside from each bite and chops the wolf that missed), `flee` (two bite a player who sprints straight), `meet` (two come at a player with an axe, left to the keys), `practice` (in daylight two come at a player with an axe and a pickaxe on the hotbar, whose health stays full, left to the keys), `circle` (in daylight one walks round in a circle and never attacks, for trying swings on, and `--wolf-track /absolute/file.csv` writes down every frame of it: where the player and the wolf are and face, where the wolf is drawn, the keys held and the buttons pressed, the pointer, the swing and how near its tool is to the wolf) or `hits` (one stands in one place after another while the player chops, sweeps and swings a pickaxe at it, each verdict said and logged); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
@@ -205,6 +206,8 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Hold right mouse button on a resource | Approach and gather while held |
 | Hold right mouse button on a placed crate or barrel | Walk over and pick it up with its contents |
 | Right mouse button on open ground | Eat, drink, light a torch, or swing toward the pointer using the hotbar selection |
+| Hold right mouse button on open ground with a bucket of water or jam selected | Walk over and pour it out, a liter every half second, until you let go or it is empty |
+| Hold right mouse button on a farm plot or planted sapling with a bucket of water selected | Walk over and pour the water into it, a liter every half second, until you let go, it is full or the bucket is empty |
 | Hold right mouse button on open ground with a shovel selected | Walk over and dig a planting hole or gather sand |
 | Left mouse button | Select a resource, building, crate or worker, or place a selected building. Put a held stack into the storage clicked, or let go of it anywhere else. On a piece of paper, walk over and pick it up |
 | B | Open building plans, and the remove selector that takes buildings down |
@@ -219,6 +222,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Layer button below the status bar | Switch between the surface and underground. Underground, click a pipe to see its contents and flow rate |
 | Space with a reinforced furnace or water pump selected | Walk into position if needed and pump once |
 | Space otherwise | Swing an axe or fist along the held movement keys, the way your character faces with none held, or where you look in first person |
+| Shotgun selected | You face the pointer, which becomes a red dot, with the barrels on the spot under it, and walk any way with the movement keys. Right mouse button anywhere in the world shoots at that spot, R reloads, Space hits with the butt toward the pointer, and sprinting lowers the gun |
 | F5 / F9 | Quick save / load to the current slot; until a slot is chosen they open the save or load screen |
 | Escape | Cancel placement, assignment or the walk to a cabin, close a day open in the Diary, close a panel, or open the pause menu with the Goal Log, save, load, options, Controls, new game and quit |
 | `[` / `]` | Glide the overhead camera through a 90° turn in either direction |
@@ -226,7 +230,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | LMB on an item slot | Pick up the entire stack or put down the held stack |
 | Alt-click an item slot or recipe card | Open the Recipe map at that item without moving, using or crafting it |
 | RMB on an item slot | Pick up half its stack; with a stack held, put down one |
-| Double LMB on an item | Use it: eat, drink, light or stow a torch, open a crate as storage, or select a tool (in hand with no slot selected when it is not on the hotbar) |
+| Double LMB on an item | Use it: eat, drink, light or stow a torch, open a crate as storage, or select a tool (in hand with no slot selected when it is not on the hotbar). In open storage or a station, eat or drink it where it lies |
 | Double LMB on a cabin | Open its page and walk around obstacles to its door and inside |
 | Shift-click | Move the entire stack to the other open storage, or queue 5 crafting batches |
 | Ctrl-click | Move all items of that type to the other open storage, or queue 10 crafting batches. Ctrl from the backpack, and Store all, leave stacks bound to the hotbar |
@@ -347,7 +351,11 @@ Their page then says "Carrying a barrel" or "Carrying a packed crate" above thei
   another click rolls it back up.
   Each building opens it rolled up.
 - Double-click to eat, drink one liter, light or stow a torch, open a crate or barrel, or select a tool in its hotbar slot or directly in hand.
-  A backpack slot waits 200 ms for a second click before picking up a stack. Food, bottles and torches allow 400 ms in both the backpack and the hotbar.
+  A bottle or a bucket holding something gives one liter; an empty bucket is selected as a tool.
+  A backpack slot waits 200 ms for a second click before picking up a stack. Food, bottles, buckets and torches allow 400 ms in both the backpack and the hotbar.
+- Double-click food or drink in open storage or a station to eat or drink it where it lies: one item, or one liter of a liquid lying loose, such as a cooking table's jam, or held in a bottle, bucket or barrel there.
+  Such a slot waits 400 ms for a second click before picking up its stack; other storage slots pick up at once.
+  A farm plot's, sapling's or tunnel's water is not for drinking.
 - Raw food such as raw meat or wheat says it needs cooking first. What each food restores is set per item in `src/world/model/GameTables.cs`.
 - A held stack put on storage clicked in the world, such as a chest, goes into it. An item only selected on the hotbar never does.
 - Chests, placed crates, the tool station and compost have a funnel button beside close that opens their input and output filters in one window.
@@ -521,9 +529,12 @@ A full stomach lasts one in-game day and a full water gauge lasts one day; a day
 Raw meat cannot be eaten.
 Your refillable bottle holds three liters, each restoring one third of the water gauge.
 Put a steel barrel into the Roof barrel slot in the Tools window to the left of the cabin page to mount it on the roof.
+Drop a bottle or bucket of water on the mounted barrel, or Shift-click or Ctrl-click one with the cabin page open, to pour it in; what does not fit stays in the vessel, and a full barrel says so.
+Pick up the mounted barrel and put it down on a bottle or bucket to fill that vessel from it; the barrel stays mounted.
 At bedtime, the barrel serves everyone's thirst first and fills bottles second, both in the order they entered.
 When players wake, any water left in the barrel goes to their thirst in the same order.
 Taking down a cabin returns its barrel with its water.
+A steel bucket of water or jam is drunk or eaten from the same way, a liter at a time.
 Keep the empty bottle after drinking and refill it at the lake; without a bottle, drink directly from a fresh water source for one liter, taking the same gathering time.
 Filling a bottle takes the same time as one gather action.
 Empty or filled replacements can be bought individually.
@@ -650,7 +661,7 @@ Releasing right mouse before the dig finishes cancels it.
 Open the hole and place one acorn in its empty slot to plant it. A small nub marks the planted acorn.
 An unused hole disappears at dawn.
 Click the nub to see its status and a read-only item slot with the wood count.
-A tree shows **Planted** until you pour a total of 5 L from bottles or buckets into its water slot, then **Growing**.
+A tree shows **Planted** until you pour a total of 5 L from bottles or buckets into its water slot, or hold right-click on it with a bucket of water selected, then **Growing**.
 After watering, the oak grows daily. It holds 4 wood after one day, 21 after five, and 42 when it becomes an **Adult tree**
 after ten. You can chop it from the first day it produces wood.
 All standing trees keep growing. After adulthood, size and wood grow logarithmically, adding less as each tree ages.
@@ -692,6 +703,7 @@ Those spots stay clear of other buildings.
 | Reinforced furnace | 20 stone, 5 iron bars, 8 wood |
 | Cooking table | 2 steel bars, 6 stone, 8 planks |
 | Canning station | 2 steel bars, 8 planks |
+| Weapon station | 10 planks, 2 steel sheets, 4 steel parts |
 | Mine | free to mark; its second stage takes 50 wood, 10 iron bars and 50 stone |
 
 ### Goal Log
@@ -865,6 +877,22 @@ The steel hammer's speed multiplies the anvil's rate, as a tool's does at the be
 Making a steel hammer takes steel parts, so the first one is bought at a trading post.
 A small steel tool such as a hammer takes 1 steel part and a big one such as an axe, pickaxe or shovel 2, plus 1 wood part for the handle.
 
+### Weapon station
+
+The weapon station costs 10 planks, 2 steel sheets and 4 steel parts.
+Like the anvil it only works while someone stands at it, you or a worker with the Produce job, and it has a chisel slot and a hammer slot that take only steel ones.
+You can also work it with a steel chisel or hammer from your backpack, while a worker needs the tool slotted.
+
+| Recipe | Takes | Tool |
+| --- | --- | --- |
+| 10 shotgun shell casings | 1 steel pipe | steel chisel |
+| 1 shotgun shell | 1 casing + 1 black powder + 1 steel part | none: the press |
+| Makeshift shotgun | 2 steel pipes + 2 wood parts + 2 steel parts + 1 nettle rope | steel hammer |
+
+A shell is pressed by holding the lever of the press down for 2 seconds: whoever works the station leans on the lever until the shell is done, lets it up and brings it down again for the next.
+The press turns on its base to face whoever works it.
+None of the three is bought or sold.
+
 ## Furnaces, steel and glass
 
 - The stone furnace smelts 2 iron ore into an iron bar and 2 tin ore into a tin bar over coal or charcoal.
@@ -976,10 +1004,15 @@ Filling from an empty stack fills one barrel in the opened cell and stores the r
 The pour needs room for the split before it uses any water.
 Sorting the backpack or swapping the opened barrel's cell returns you to the backpack.
 Shift-click or Ctrl-click a vessel to pour into an open barrel, including vessels bound to the hotbar.
+Pick up a barrel holding water or jam and put it down on a bottle or bucket that takes its liquid, in the backpack or in open storage, to fill that vessel as far as it goes; the barrel stays in its slot, and on the cursor while it still holds some.
+The tool station keeps its vessels empty, so a barrel fills none there.
 A placed barrel's single filter names its liquid, like a pile's filter names its resource.
 A barrel put down empty takes no water from workers until its filter names water; one put down with water in it names water at once.
 A barrel holds 50 liters.
 A steel bucket holds 10 liters and hangs by its handle on the tool rack.
+Selected on the hotbar or in hand, a bucket of water or jam pours out while right-click is held on open ground: the player walks to the spot and tips it, a liter every half second, and the liquid is gone.
+Held on a farm plot that is not ripe or a planted sapling, a bucket of water waters it the same way, from the plot's edge, until it takes no more; a ripe plot is harvested instead.
+An empty bucket swings at the pointer on right-click.
 
 A placed barrel offers Haul.
 A cabin offers Haul while its roof barrel is mounted.
@@ -1346,7 +1379,7 @@ Put 1 wheat seeds and 1 fertilizer in it and it sows.
 The soil darkens, and over 3 days of watered growth small green straws come up, grow into tall green plants and turn into yellow wheat.
 Wheat uses 10 liters of water per day of growth and pauses when the plot runs dry.
 The plot holds up to 10 liters.
-Pour from a filled bucket or bottle into the water droplet slot, just like at the cooking table.
+Pour from a filled bucket or bottle into the water droplet slot, just like at the cooking table, or hold right-click on the plot with a bucket of water selected.
 The blue bar under fertilizer shows how much water is left.
 Dark patches spread across the soil as the bar fills and shrink as the crop uses water.
 When the wheat ripens, the water slot and fill bar hide until the harvest is done.
@@ -1755,6 +1788,48 @@ underground reaches nothing on the surface:
 
 An explosion is heard as far as a wolf's howl.
 
+### Shotgun
+
+The makeshift shotgun has two barrels.
+Put it on the hotbar and select it, or double-click it in the backpack, to hold it ready:
+
+- The pointer becomes a red dot over the world, and you face it with the gun at your shoulder, whichever way you walk. You step sideways and backwards at your usual pace.
+- The barrels point at the spot under the dot: a wolf, a worker or another player it is on, or else the ground there. They tilt down onto a spot near your feet. In first person the dot is the middle of the screen, and the barrels follow your look up and down.
+- A right click anywhere in the world shoots at that spot, whatever is under it, so nothing is gathered or picked up while the shotgun is selected. Select another slot to do that.
+- R reloads. After the second shot the reload starts by itself when the backpack holds shells. You break the barrels open over your hip, the spent casings fly out one after the other and land by your feet, a shell goes into each empty barrel and the barrels snap shut: half a second to open, 0.6 seconds a shell and 0.45 to close. You can walk while you reload. A sprint, a blow with the butt or another slot stops it, and shells not yet in the barrels stay in the backpack.
+- Space drives the butt forward and down toward the pointer: a weak blow, 26 to 34 against a steel axe's 44 to 64, that spends no shell.
+- Sprinting lowers the gun across your body: you face the way you run and cannot shoot or reload until you let go of Shift.
+- With a lit torch in your left hand you hold the gun in the right alone, its stock under your arm, and shoot the same. To reload, the opened gun is clamped under the torch arm while the right hand changes the shells.
+- With no shells in the backpack an empty shotgun only clicks at a right click and stays shut after its last shot. R still breaks it open, the spent casings fly out, and it shuts empty.
+
+The slot of a shotgun counts the shells in its barrels, and its name says the same.
+A shotgun keeps its shells and its spent casings wherever it goes: in a chest, a recovery box or another player's backpack.
+Spent casings lie on the ground where they landed, in one heap when you reload on one spot, until someone picks them up with a right click, as loose stones are.
+They are shotgun shell casings again, ready for the press.
+Workers leave them alone.
+
+A shell throws nine pellets from the height of the muzzles, 1.3 metres over where you stand, in a narrow cone round the line to the spot under the dot: about a metre across and a metre high 20 metres out, at the edge of your sight, with most pellets near its middle.
+Each pellet takes 27 health, a wolf has 160, and a pellet stops in the first thing it meets:
+
+- A wolf, a worker or another player on your level. Friendly fire is on, as for every swing. A wolf on its feet is 0.85 metres high and a person 1.75, so a pellet that passes higher flies over them.
+- A grown tree's trunk, a cliff, a den's or a mine's rock, a cabin, and anything about a metre high that the pellet does not clear: a boulder, an ore deposit, a furnace, an anvil, a bench, a cooking table, a canning, packing, tool or weapon station, a placed barrel or a water pump. Chests, crates, campfires, piles, plots and everything else lower than a wolf's back stop nothing.
+- The ground or the water where it comes down. A shot at a wolf's body comes down a few steps behind it, and a shot at the ground by your feet ends there, so it reaches nothing further along.
+- Nothing at all after 20 metres, the edge of your sight.
+
+So put the dot on what you want to hit.
+One shot kills a wolf from under 5 metres, where every pellet lands, and from the edge of your sight it takes one or two, depending on how much of the wolf faces you.
+There is no other fall-off with distance.
+A wolf that survives is knocked back and reels as from any blow.
+Underground the pellets stop at the cave's walls and at what is built on your own floor, and reach a den's wolf once it fights you on your feet.
+You cannot shoot from a crawl, a boat, a cabin or a doorway.
+
+A kill from under 5 metres tears the body: seven times in ten an arm or a leg comes off, any of the four as likely, flies a step or two and lies by the body in its own blood; otherwise the shot leaves a hole through the chest or in the head.
+This goes for wolves, workers and players alike, and the body shows it for as long as it lies there.
+A torn wolf still gives all its meat.
+
+A shot is heard as far as a wolf's howl.
+Each window shows a shot's flash, smoke, pellet streaks and the dust or splinters where they stop.
+
 ### Lantern
 
 Finally a sustainable source of light.
@@ -2025,8 +2100,9 @@ Sound credits:
 - locontrario23 for [Very angry dog](https://freesound.org/people/locontrario23/sounds/395921/)
 - xpoki for [six_as_growl_female.wav](https://freesound.org/people/xpoki/sounds/432751/)
   ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), the wolf's snarl before a bite
-- kokoreli777, thellywellyn and freesound_community on [Pixabay](https://pixabay.com/sound-effects/), for the grass
-  and gravel footsteps, the digging, the stomach growl and the intro film's train and office recordings
+- kokoreli777, thellywellyn, melbeebelbee, soundreality and freesound_community on
+  [Pixabay](https://pixabay.com/sound-effects/), for the grass and gravel footsteps, the digging, the stomach growl,
+  the shotgun and the intro film's train and office recordings
   ([assets/README.md](assets/README.md#intro-film))
 
 Music credits:

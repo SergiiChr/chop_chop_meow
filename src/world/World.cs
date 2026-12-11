@@ -31,6 +31,8 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float Rotation { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public BoatState? Boat { get; set; }
     public int Remaining { get; set; }
+    /// <summary>What a shot from close by took off a wolf's carcass or tore open in it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Wound Wound { get; set; }
     /// <summary>Seconds an explosive charge's lit fuse still burns, or zero while it is not lit.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float Fuse { get; set; }
     /// <summary>A placed lantern's own item, with the firebugs in its jar, which goes back into a backpack when lifted.</summary>
@@ -456,6 +458,8 @@ public sealed partial class World {
     public Action<string>? Notify;
     public Action<ActorAction, Vector2>? PlayerActed;
     internal Action<CombatImpact>? CombatImpacted;
+    /// <summary>A shotgun went off: every window draws its flash, smoke and pellets.</summary>
+    public Action<Shot>? ShotFired;
     /// <summary>The server takes its newest movement report for the acting player as a wolf's bite lands.</summary>
     internal Action<PlayerState>? PlaceBiteTarget;
     /// <summary>Raised once the whole state has been replaced by a new game, a load or a guest's copy of the host's world; what belonged to the old world resets itself on it.</summary>
@@ -483,7 +487,7 @@ public sealed partial class World {
         Data = data;
         Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this); WolfTurns = new WolfTurns(this); WolfFeeding = new WolfFeeding(this);
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
-        WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); Swings = new Swings(this);
+        WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); Swings = new Swings(this); Shotguns = new Shotguns(this);
         CombatCorpses = new CombatCorpses(this);
         Caves = new Caves(this); CaveDens = new CaveDens(this); Explosives = new Explosives(this);
         Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this); Tunnel = new TunnelProject(this);
@@ -491,6 +495,7 @@ public sealed partial class World {
         Boats = new Boats(this); Ferries = new Ferries(this); Carts = new Carts(this);
         Farms = new Farms(this); SteelPipes = new SteelPipes(this);
         Holes = new GroundHoles(this); Replaced += Holes.Reset;
+        BucketPours = new BucketPouring(this); Replaced += BucketPours.Reset;
         Beach = new Beach(this);
         Trees = new TreePlanting(this); Replaced += Trees.Reset;
         Nettles = new Nettles(this);
@@ -523,6 +528,7 @@ public sealed partial class World {
     internal WolfMeals WolfMeals { get; }
     public Farms Farms { get; }
     public GroundHoles Holes { get; }
+    public BucketPouring BucketPours { get; }
     public TreePlanting Trees { get; }
     public LeafSpots LeafSpots { get; }
     public Nettles Nettles { get; }
@@ -600,6 +606,7 @@ public sealed partial class World {
     public WolfFollow WolfFollow { get; }
     /// <summary>Players' swings at wolves: when each lands and which wolves it touches.</summary>
     public Swings Swings { get; }
+    public Shotguns Shotguns { get; }
     public Caves Caves { get; }
     public CaveDens CaveDens { get; }
     /// <summary>At this much health or less, a wolf's attack takes a player down rather than biting.</summary>
@@ -925,7 +932,7 @@ public sealed partial class World {
         return !InOutcrop(p);
     }
     /// <summary>Whether a point lies within a cliff's or a den's outcrop of solid rock.</summary>
-    private static bool InOutcrop(Vector2 p, float margin = 0) => Mines.InOutcrop(p, margin) || WolfPatrols.InOutcrop(p, margin);
+    internal static bool InOutcrop(Vector2 p, float margin = 0) => Mines.InOutcrop(p, margin) || WolfPatrols.InOutcrop(p, margin);
     /// <summary>The kinds that are not resources: buildings, yards and what is left on the ground, such as graves.</summary>
     public static readonly ThingKind[] Structures = Array.FindAll(Kinds.All,
         kind => kind != ThingKind.HumanCorpse && GatherRules.Of(kind) == null && !Diary.IsPage(kind));
@@ -943,7 +950,7 @@ public sealed partial class World {
     public static readonly Vector2 BellowsStand = new(0, -2.1f);
     /// <summary>Where a packer stands: behind the packing table, facing the camera, between the open crate and the heap of goods.</summary>
     public static readonly Vector2 PackStand = new(-.3f, -.8f);
-    public static float Footprint(ThingKind kind) => kind switch { ThingKind.Pile => 1.5f, ThingKind.Farm => Farms.HalfSize, ThingKind.Cooktable => .6f, ThingKind.Packer => .7f, ThingKind.Cannery => .5f, ThingKind.Hut => 1.55f, ThingKind.StrawBed => StrawBed.HalfLength, ThingKind.Reinforced => .8f, ThingKind.Furnace => .65f, ThingKind.Bench => .6f, ThingKind.Chest or ThingKind.Anvil or ThingKind.Toolstation => .45f, ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.Saltpeter => .15f, _ => .35f };
+    public static float Footprint(ThingKind kind) => kind switch { ThingKind.Pile => 1.5f, ThingKind.Farm => Farms.HalfSize, ThingKind.Cooktable => .6f, ThingKind.Packer => .7f, ThingKind.Cannery => .5f, ThingKind.Hut => 1.55f, ThingKind.StrawBed => StrawBed.HalfLength, ThingKind.Reinforced => .8f, ThingKind.Furnace => .65f, ThingKind.Bench or ThingKind.WeaponStation => .6f, ThingKind.Chest or ThingKind.Anvil or ThingKind.Toolstation => .45f, ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.Saltpeter => .15f, _ => .35f };
     /// <summary>A word with "a" or "an" before it, built once.</summary>
     public string A(string word) => Phrase("aeiou".Contains(word[0]) ? "an " : "a ", word);
     private string Task(Thing t) => t.Kind switch {
@@ -1142,7 +1149,7 @@ public sealed partial class World {
     /// </summary>
     public Vector2? WorkSpot(Thing t, string recipe) {
         if (t.Kind == ThingKind.Reinforced) return recipe == GlassBlowing.Item ? t.ToWorld(GlassBlowing.BlowStand) : null;
-        if (t.Kind is not (ThingKind.Anvil or ThingKind.Bench or ThingKind.Cooktable) || t.Kind == ThingKind.Cooktable && !Data.Recipes[recipe].Worked) return null;
+        if (t.Kind is not (ThingKind.Anvil or ThingKind.Bench or ThingKind.Cooktable or ThingKind.WeaponStation) || t.Kind == ThingKind.Cooktable && !Data.Recipes[recipe].Worked) return null;
         float away = Footprint(t.Kind) + WorkSpotDepth;
         var toward = Player.DistanceSquaredTo(t.Pos) > .0001f ? t.Pos.DirectionTo(Player) : Vector2.Down;
         for (int turn = 0; turn <= WorkSpotTurns; turn++)
@@ -1154,7 +1161,7 @@ public sealed partial class World {
         return t.Pos + toward * away;
     }
     /// <summary>Stations that can need someone working at them.</summary>
-    public static bool Worked(ThingKind kind) => kind is ThingKind.Anvil or ThingKind.Bench or ThingKind.Cooktable or ThingKind.Packer;
+    public static bool Worked(ThingKind kind) => kind is ThingKind.Anvil or ThingKind.Bench or ThingKind.Cooktable or ThingKind.Packer or ThingKind.WeaponStation;
     public static readonly ThingKind[] WorkedKinds = Array.FindAll(Kinds.All, Worked);
     /// <summary>Whether the station's current recipe only advances while someone works at it; at the cooking table, a recipe marked <see cref="RecipeDef.Worked"/>.</summary>
     public bool Worked(Thing t) => Worked(t.Kind) && (t.Kind != ThingKind.Cooktable || Data.Recipes.TryGetValue(t.Recipe, out var r) && r.Worked);
@@ -1177,25 +1184,41 @@ public sealed partial class World {
         foreach (var w in S.Workers) if (w.Assignment == anvil.Id && w.WageDebt <= 0 && w.WorkState == WorkerWorkState.Hammering && HasDuty(w, anvil.Id, JobKind.Produce)) return true;
         return false;
     }
-    public void Consume(string item) {
-        if (!Data.HasItem(item) || Data.Items.GetValueOrDefault(item)?.FullOf != null || Busy() || Forwarded(Verb.Consume, item: item, count: S.Backpack.PreferredSlot)) return;
-        if (Water.IsBottle(item)) { EatFromBottle(item); return; }
+    public void Consume(string item) => Consume(S.Backpack, item);
+    /// <summary>
+    /// Eats or drinks one of an item from the backpack or a box in reach, such as a station's output: one food, or one liter
+    /// of a liquid lying loose or held in a bottle, bucket or barrel, which stays in its cell, emptier.
+    /// </summary>
+    public void Consume(Inventory box, string item) {
+        int at = Locate(box);
+        if (at < 0 || !Data.HasItem(item) || Data.Items.GetValueOrDefault(item)?.FullOf != null || Busy() || Forwarded(Verb.Consume, at, item: item, count: box.PreferredSlot)) return;
+        if (!InReach(at)) { Say("Walk closer first."); return; }
+        if (BarrelHaul.Vessel(item) || Barrel.Is(item)) { EatFromVessel(box, item); return; }
+        if (Data.VesselFor(item) is VesselDef loose) {
+            if (box.Remove(item, 1) == 1) EatLiter(item, loose);
+            return;
+        }
         // A key of another object, such as a lantern sent by a guest, names nothing eaten.
         if (!Data.Items.TryGetValue(item, out var def)) return;
         if (def.Hunger <= 0 && def.Thirst <= 0) { Say($"{def.Name} needs cooking first."); return; }
-        if (S.Backpack.Remove(item, 1) == 0) { Say($"No {def.Name} in your backpack."); return; }
+        if (box.Remove(item, 1) == 0) { Say(box == S.Backpack ? $"No {def.Name} in your backpack." : HeldByAnother); return; }
         FoodEffects.Eat(def);
         S.Thirst = Math.Min(100, S.Thirst + def.Thirst);
         if (def.Food) Play("eat_berry", Player);
     }
-    /// <summary>Drinks or eats one liter of what a bottle holds, which stays in its cell, emptier.</summary>
-    private void EatFromBottle(string bottle) {
-        var unit = S.Backpack.Object(bottle);
-        if (Vessels.LiquidIn(unit) is not string liquid || Data.VesselOf(bottle, liquid) is not VesselDef v || v.Hunger <= 0 && v.Thirst <= 0) {
-            Say("Your bottle is empty. Collect water at the lake to refill it.");
+    /// <summary>Drinks or eats one liter of what a bottle, bucket or barrel holds, which stays in its cell, emptier.</summary>
+    private void EatFromVessel(Inventory box, string vessel) {
+        var unit = box.Object(vessel);
+        if (Vessels.LiquidIn(unit) is not string liquid || LiterFrom(vessel, liquid) is not VesselDef v || v.Hunger <= 0 && v.Thirst <= 0) {
+            Say($"Your {(Water.IsBottle(vessel) ? "bottle" : Lower(Data.Name(Item.KindOf(vessel))))} is empty. Collect water at the lake to refill it.");
             return;
         }
-        if (SetFill(S.Backpack, bottle, liquid, Vessels.LitersIn(unit) - 1) == null) return;
+        if (box.Free(vessel) == 0) { Say(HeldByAnother); return; }
+        if (SetFill(box, vessel, liquid, Vessels.LitersIn(unit) - 1) == null) return;
+        EatLiter(liquid, v);
+    }
+    /// <summary>What one liter of a liquid restores, as the vessel <paramref name="v"/> gives it.</summary>
+    private void EatLiter(string liquid, VesselDef v) {
         if (v.Hunger > 0) FoodEffects.Eat(v.Hunger, Data.Items[liquid].FoodEffects);
         S.Thirst = Math.Min(100, S.Thirst + v.Thirst);
         if (v.Hunger > 0) Play("eat_berry", Player);
@@ -1657,11 +1680,11 @@ public sealed partial class World {
     /// <summary>
     /// Applies a blow, interrupts the wolf's attack and starts its reaction, or drops it if the blow kills it.
     /// </summary>
-    internal void Strike(Wolf wolf, float damage, bool burnt = false) {
+    internal void Strike(Wolf wolf, float damage, bool burnt = false, Wound wound = Wound.None) {
         float health = wolf.Health;
         wolf.Health -= damage;
         ReportCombatImpact(CombatantKind.Wolf, wolf.Id, wolf.Pos, Math.Max(.22f, WolfBodies.Top(wolf) - .18f),
-            null, Player, health, wolf.Health);
+            null, Player, health, wolf.Health, wound: wound);
         wolf.Jump = null;
         wolf.Snap = wolf.Leap = wolf.Recover = wolf.Skid = wolf.Threaten = wolf.Circle = 0;
         wolf.Route.Clear(); WolfCounter.Clear(wolf);
@@ -1670,7 +1693,7 @@ public sealed partial class World {
             return;
         }
         KnockBack(wolf);
-        if (wolf.Health <= 0) KillWolf(wolf);
+        if (wolf.Health <= 0) KillWolf(wolf, wound);
     }
     /// <summary>Throws a wolf back from the acting player and leaves it reeling, which stops a snap it had begun.</summary>
     private void KnockBack(Wolf wolf) {
@@ -1680,9 +1703,10 @@ public sealed partial class World {
         wolf.Heading = (-away).Angle();
         wolf.Stagger = StaggerSeconds;
     }
-    /// <summary>Leaves a carcass where a struck wolf fell.</summary>
-    private void KillWolf(Wolf wolf) {
-        S.Wolves.Remove(wolf); Add(ThingKind.WolfCorpse, wolf.Pos, WolfMeat);
+    /// <summary>Leaves a carcass where a struck wolf fell, with the wound a shot from close by left.</summary>
+    private void KillWolf(Wolf wolf, Wound wound) {
+        S.Wolves.Remove(wolf);
+        Add(ThingKind.WolfCorpse, wolf.Pos, WolfMeat).Wound = wound;
         Say(WolfFalls);
     }
     internal const string WolfFalls = "The wolf falls. Butcher the carcass for meat and cook it in a furnace.";
@@ -1755,13 +1779,14 @@ public sealed partial class World {
 
     /// <summary>Reports only damage actually taken, before a reaction moves or removes the target.</summary>
     internal void ReportCombatImpact(CombatantKind kind, int id, Vector2 at, float aboveFeet, float? floor,
-        Vector2 from, float before, float after, bool canKill = true) {
+        Vector2 from, float before, float after, bool canKill = true, Wound wound = Wound.None) {
         float loss = Math.Max(0, before) - Math.Max(0, after);
         if (loss <= 0) return;
         hitStops.Add((at, HitStopSeconds));
         if (CombatImpacted == null) return;
         float height = (floor ?? WalkingHeight(at)) + aboveFeet;
-        CombatImpacted(new(kind, id, at, height, floor, FallAway(from, at), loss, canKill && after <= 0));
+        bool fatal = canKill && after <= 0;
+        CombatImpacted(new(kind, id, at, height, floor, FallAway(from, at), loss, fatal, fatal ? wound : Wound.None));
     }
 
     private static Vector2 FallAway(Vector2 from, Vector2 at) => from == at ? Vector2.Down : from.DirectionTo(at);
@@ -1773,13 +1798,13 @@ public sealed partial class World {
     };
 
     /// <summary>Damages another player, bringing them down with their belongings intact on a killing blow.</summary>
-    internal void HurtByPlayer(PlayerState victim, float damage) {
+    internal void HurtByPlayer(PlayerState victim, float damage, Wound wound = Wound.None) {
         var from = Player;
         using var acting = ActAs(victim);
         float health = S.Health;
         HurtPlayer(damage);
-        ReportCombatImpact(CombatantKind.Player, victim.Id, Player, HitHeight(victim), victim.CaveFloor, from, health, S.Health);
-        if (S.Health <= 0) Die(DeathCause.FriendlyFire, FallAway(from, Player));
+        ReportCombatImpact(CombatantKind.Player, victim.Id, Player, HitHeight(victim), victim.CaveFloor, from, health, S.Health, wound: wound);
+        if (S.Health <= 0) Die(DeathCause.FriendlyFire, FallAway(from, Player), wound);
         else if (Sleep.SleepingAt != 0) Sleep.WakeActor("A hit wakes you.");
     }
 
@@ -1802,7 +1827,7 @@ public sealed partial class World {
     /// </summary>
     public void Die(bool blown = false) => Die(blown ? DeathCause.Blast : DeathCause.Collapse);
 
-    private void Die(DeathCause cause, Vector2 fallAway = default) {
+    private void Die(DeathCause cause, Vector2 fallAway = default, Wound wound = Wound.None) {
         bool blown = cause == DeathCause.Blast;
         bool prone = S.Mauled || S.Actor.SleepingAt != 0 || S.Actor.FatalWolfBlow?.Prone == true;
         if (cause == DeathCause.FriendlyFire) S.Mauled = false;
@@ -1820,7 +1845,7 @@ public sealed partial class World {
             var toward = fallAway != Vector2.Zero ? fallAway
                 : killer == null ? S.Actor.FatalWolfBlow?.Direction ?? Vector2.Down : FallAway(killer.Pos, Player);
             corpseId = CombatCorpses.Leave(S.Actor, Player, toward, S.Mauled ? Data.RespawnSeconds : 0,
-                prone ? HumanCorpseStart.Prone : HumanCorpseStart.Standing).Id;
+                prone ? HumanCorpseStart.Prone : HumanCorpseStart.Standing, wound).Id;
         }
         S.Actor.FatalWolfBlow = null;
         var box = blown ? null : RecoveryBox(killer == null ? Player : Player + (killer.Pos - Player).Normalized() * 1.5f);
@@ -1973,14 +1998,15 @@ public sealed partial class World {
         Say($"Goods sent: {string.Join(", ", GoodsByKind(goods).Select(p => $"{Data.Name(p.Key)} x {p.Value}"))}."); return true;
     }
     internal string Goods(IEnumerable<KeyValuePair<string, int>> goods) => string.Join(", ", GoodsByKind(goods).Select(p => $"{p.Value} {Data.Name(p.Key)}"));
-    /// <summary>Counts individual lanterns together when describing a load, without changing the items it contains.</summary>
+    /// <summary>Counts individual lanterns together, and shotguns, when describing a load, without changing the items it contains.</summary>
     private static IEnumerable<KeyValuePair<string, int>> GoodsByKind(IEnumerable<KeyValuePair<string, int>> goods) {
-        int lanterns = 0;
+        var objects = new int[Item.Keyed.Length];
         foreach (var pair in goods) {
-            if (Lanterns.IsItem(pair.Key)) lanterns += pair.Value;
+            int kind = Item.IsKey(pair.Key) ? Array.IndexOf(Item.Keyed, Item.KindOf(pair.Key)) : -1;
+            if (kind >= 0) objects[kind] += pair.Value;
             else yield return pair;
         }
-        if (lanterns > 0) yield return new(Lanterns.Item, lanterns);
+        for (int kind = 0; kind < objects.Length; kind++) if (objects[kind] > 0) yield return new(Item.Keyed[kind], objects[kind]);
     }
     /// <summary>Orders <paramref name="lots"/> purchases of a good Town sells: tools one by one, the rest in crates.</summary>
     public bool Buy(Thing sign, string item, int lots) {
@@ -2099,6 +2125,7 @@ public sealed partial class World {
     public string Describe(string item, Item? unit) {
         if (IsPacked(item) && (unit?.Contents ?? Packed(item)) is Inventory contents) return $"{Data.Name(Crate)} of {Goods(contents.Items)}";
         if (Lanterns.IsItem(item)) return Lanterns.Name(Lanterns.BugCount(unit));
+        if (Shotguns.Is(item) && unit != null) return Shotguns.Name(Data, unit);
         if (Vessels.LiquidIn(unit) is string liquid)
             return Barrel.Is(item) ? Barrel.Name(Vessels.LitersIn(unit), liquid, Data) : Data.VesselOf(item, liquid)?.Name(Vessels.LitersIn(unit), Data) ?? Data.Name(item);
         return Data.Name(item);
@@ -2398,13 +2425,13 @@ public sealed partial class World {
     }
 
     /// <summary>Damages a worker and leaves what they carried in a recovery box if they die.</summary>
-    internal void HurtWorker(Worker w, float damage) {
+    internal void HurtWorker(Worker w, float damage, Wound wound = Wound.None) {
         float health = w.Health;
         w.HealthLost = Math.Min(Worker.FullHealth, w.HealthLost + damage);
         float height = w.WorkState is WorkerWorkState.Resting or WorkerWorkState.Perching ? .76f : 1.07f;
-        ReportCombatImpact(CombatantKind.Worker, w.Id, w.Pos, height, null, Player, health, w.Health);
+        ReportCombatImpact(CombatantKind.Worker, w.Id, w.Pos, height, null, Player, health, w.Health, wound: wound);
         if (w.Health > 0) return;
-        var corpse = CombatCorpses.Leave(w, FallAway(Player, w.Pos));
+        var corpse = CombatCorpses.Leave(w, FallAway(Player, w.Pos), wound);
         RemoveWorker(w, leavesItems: true, corpseId: corpse.Id);
         ToolsChanged();
         SayToAll($"{w.Name} was killed by friendly fire.");
@@ -2446,7 +2473,7 @@ public sealed partial class World {
         ThingKind.Hole when item != TreePlanting.Acorn => HoldRefusal.AcornsOnly,
         ThingKind.Tunnel => Tunnel.Need(t, PoursInto(t, t.Inventory, item, unit)?.Liquid ?? item) > 0
             ? HoldRefusal.None : HoldRefusal.TunnelSupplyOnly,
-        ThingKind.Hut when Barrel.Is(item) && Barrel.LiquidOf(unit) == Water.Liquid => HoldRefusal.None,
+        ThingKind.Hut when Barrel.Is(item) && Barrel.LiquidOf(unit) == Water.Liquid || PoursInto(t, t.Inventory, item, unit) != null => HoldRefusal.None,
         // A station's output slot takes back the barrels it makes; nothing else but a pile holds one.
         _ when Barrel.Is(item) && !(IsStation(t.Kind) && SlotsTake(t, item)) && (t.Kind != ThingKind.Pile || t.Compost) => HoldRefusal.Barrel,
         ThingKind.Barrel when Barrels.Accepts(Data, t, item, unit) => HoldRefusal.None,
@@ -3193,7 +3220,7 @@ public sealed partial class World {
     /// <summary>Moves a finished batch into its output slots once there is room for every product.</summary>
     internal void FinishStationBatch(Thing t, RecipeDef recipe) {
         if (!recipe.OutputFits(t.Inventory)) return;
-        if (recipe.Output == Lanterns.Item) for (int i = 0; i < recipe.Amount; i++) t.Inventory.Add(Lanterns.NewEmpty());
+        if (Array.IndexOf(Item.Keyed, recipe.Output) >= 0) for (int i = 0; i < recipe.Amount; i++) t.Inventory.Add(Item.Empty(recipe.Output, S.NextId++));
         else t.Inventory.Add(recipe.Output, recipe.Amount);
         EndStationBatch(t); stillBurning.Add(t.Id);
         S.Milestones.Add(recipe.Output);
@@ -3227,12 +3254,14 @@ public sealed partial class World {
         attackClock = Math.Max(0, attackClock - dt);
         Lanterns.KeepInHand(S.Actor);
         Swings.Tick(dt);
+        Shotguns.Tick(dt);
         if (S.Actor.Id != LocalId) {
             // A guest's window sends the gather they hold until word that they are busy, such as with a find's pop-up, reaches it: until then it stops without a word.
             if (!Occupied && Find(S.Actor.GatherTarget) is { IsLoose: false } held) Gather(held, dt);
             else S.Actor.Stung = false;
         }
         Holes.Work(dt);
+        BucketPours.Work(dt);
         Piers.PlayerTick(dt);
         if (Dead) { S.RespawnIn = Math.Max(0, S.RespawnIn - dt); if (!Dead) Respawn(); } else {
             float drain = NeedsDrain, fed = S.Hunger;
@@ -3331,6 +3360,7 @@ public sealed partial class World {
     /// <summary>Whether an object in a box is whole: a lantern whose jar holds only firebugs, or a crate holding goods, no crate or barrel, and no more than it fits.</summary>
     private bool ValidObject(Item unit) => unit.Kind switch {
         Lanterns.Item => Lanterns.Valid(unit),
+        Shotguns.Item => Shotguns.Valid(unit),
         Crate => unit.Id > 0 && unit.Contents is { Count: > 0 } goods && ValidInventory(goods, false) && goods.Count <= Data.CrateCapacity && Barrel.In(goods) == null,
         _ => unit.Id > 0 && unit.Contents is { Count: > 0, Items.Count: 1, Slots: 1 } held && held.Layout.Count == 1 && Vessels.LiquidIn(unit) is string liquid
             && Data.CapacityOf(unit.Kind, liquid) is int capacity && held.StackSize == capacity && held.Capacity == capacity && held.Count <= capacity
@@ -3374,6 +3404,8 @@ public sealed partial class World {
                 || t.Kind != ThingKind.Pump && (t.Pressure != 0 || t.PumpStrokeLeft != 0)) return false;
             if (t.Kind == ThingKind.Hole && !GroundHoles.Valid(t)) return false;
             if (!Plumbing.ValidReceiver(t) || !GlassBlowing.Valid(t) || !Lanterns.Valid(t)) return false;
+            // Only a wolf's carcass carries a wound of its own: a person's is in their corpse.
+            if (!Enum.IsDefined(t.Wound) || t.Wound != Wound.None && t.Kind != ThingKind.WolfCorpse) return false;
             if (t.Kind == ThingKind.Hut && (t.Inventory.Slots != 1 || t.Inventory.StackSize != 1 || t.Inventory.Count > 1
                 || t.Inventory.Count == 1 && (Barrel.In(t.Inventory) is not string barrel || Barrel.LiquidOf(t.Inventory.Object(barrel)) != Water.Liquid))) return false;
             // A building has the boxes its kind is made with.

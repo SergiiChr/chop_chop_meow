@@ -13,6 +13,42 @@ public static class NeedsChecks {
         Test(CheckSprintBurnsFood, data);
         Test(CheckStewQuenchesThirstAndRawWheatCannotBeEaten, data);
         Test(CheckBerriesFeedMoreWhenPrepared, data);
+        Test(CheckFoodInStorageIsEatenWhereItLies, data);
+        Test(CheckJamInACookingTableIsEatenALiterAtATime, data);
+        Test(CheckStorageOutOfReachIsNotEatenFrom, data);
+    }
+
+    private static void CheckFoodInStorageIsEatenWhereItLies(GameData data) {
+        var world = EmptyWorld(data);
+        var chest = world.Add(ThingKind.Chest, world.Player + Vector2.Right);
+        chest.Inventory.Add("bread", 2);
+        StockVessel(world, chest.Inventory, Water.Empty, Water.Liquid, 3);
+        SetNeeds(world, hunger: 20, thirst: 20);
+        Require(world.Edible(chest.Inventory, "bread") && !world.Edible(chest.Inventory, "wood"), "bread in a chest should be edible and wood should not");
+        world.Consume(chest.Inventory, "bread");
+        Require(world.Hunger == 20 + data.Items["bread"].Hunger && chest.Inventory["bread"] == 1 && world.Backpack["bread"] == 0,
+            "eating bread from a chest should take one from the chest, not the backpack");
+        world.Consume(chest.Inventory, Vessels.First(chest.Inventory, Water.Empty, Water.Liquid, 3)!);
+        Require(Vessels.Count(chest.Inventory, Water.Empty, Water.Liquid, 2) == 1 && world.Thirst > 53, "drinking from a bottle in a chest should leave it there, a liter emptier");
+    }
+
+    private static void CheckJamInACookingTableIsEatenALiterAtATime(GameData data) {
+        var world = EmptyWorld(data);
+        var table = world.Add(ThingKind.Cooktable, world.Player + Vector2.Right * 1.5f);
+        table.Inventory.Add(BerryJam.Liquid, 3);
+        SetNeeds(world, hunger: 1);
+        Require(world.Edible(table.Inventory, BerryJam.Liquid), "jam the table made should be edible where it lies");
+        world.Consume(table.Inventory, BerryJam.Liquid);
+        Require(world.Hunger == 100 && table.Inventory[BerryJam.Liquid] == 2, "eating from the table should take one liter of its jam");
+    }
+
+    private static void CheckStorageOutOfReachIsNotEatenFrom(GameData data) {
+        var world = EmptyWorld(data);
+        var chest = world.Add(ThingKind.Chest, world.Player + Vector2.Right * (World.ItemReach + 5));
+        chest.Inventory.Add("bread", 1);
+        SetNeeds(world, hunger: 20);
+        world.Consume(chest.Inventory, "bread");
+        Require(world.Hunger == 20 && chest.Inventory["bread"] == 1, "food in storage out of reach should stay there");
     }
 
     private static void CheckStomachGrowlsAsFoodRunsLow(GameData data) {

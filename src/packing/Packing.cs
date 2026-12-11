@@ -28,8 +28,8 @@ public sealed partial class World {
     public bool CanPack(Thing t) =>
         PackingItem(t) != null && (t.Output!.First() is string crate ? OpenCrate(t, crate) : t.Inventory.Free("crate") > 0);
 
-    /// <summary>The good ready to pack, which may be a particular lantern from the input.</summary>
-    private static string? PackingItem(Thing t) => t.Packs == Lanterns.Item ? t.Inventory.FirstOfKind(Lanterns.Item, free: true)
+    /// <summary>The good ready to pack, which may be a particular lantern or shotgun from the input.</summary>
+    private static string? PackingItem(Thing t) => Array.IndexOf(Item.Keyed, t.Packs) >= 0 ? t.Inventory.FirstOfKind(t.Packs, free: true)
         : t.Packs != "" && t.Inventory.Free(t.Packs) > 0 ? t.Packs : null;
 
     /// <summary>

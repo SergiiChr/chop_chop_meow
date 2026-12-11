@@ -65,7 +65,13 @@ public enum ActorAction {
     /// <summary>A hop off the tip of a ferry's ramp into the water, or back up onto it.</summary>
     Hop,
     /// <summary>A runner braking to a stand: a short braking step with the weight thrown back.</summary>
-    Halt
+    Halt,
+    /// <summary>A shotgun's butt driven forward and down from both hands.</summary>
+    ShotgunStrike,
+    /// <summary>Standing or stepping any way with a shotgun held at the shoulder, or lowered across the body in a sprint.</summary>
+    Aim,
+    /// <summary>Leaning on a weapon station's press lever to hold it down, and letting it up between shells.</summary>
+    PressLever
 }
 
 /// <summary>
@@ -164,6 +170,8 @@ public static class ActorAnimation {
         ActorAction.Rake => RakeStroke.Seconds,
         ActorAction.Glassblow => 1.45f,
         ActorAction.Hop => Ferries.HopSeconds,
+        ActorAction.Aim => 3,
+        ActorAction.PressLever => Shotguns.PressSeconds,
         _ => WeaponSwing.Of(action)?.Duration ?? 1
     };
 
@@ -367,6 +375,25 @@ public static class ActorAnimation {
             HipShift = Mathf.Lerp(.065f, .035f, pressed),
             Head = Mathf.Lerp(10, 18, pressed)
         }, StanceFeet), weight);
+
+    /// <summary>
+    /// How far down a weapon station's press lever is held for a share of a shell's pressing: brought down as it
+    /// starts, held, and let up as the shell is done.
+    /// </summary>
+    internal static float LeverPressed(float share) => Mathf.SmoothStep(0, .16f, share) * (1 - Mathf.SmoothStep(.84f, 1, share));
+
+    /// <summary>Whoever holds the press lever leans their weight onto it over planted feet, further the lower it is.</summary>
+    internal static Pose LeverPress(Pose pose, float pressed, float weight) =>
+        Pose.Lerp(pose, OnFeet(pose with {
+            Lean = Mathf.Lerp(13, 31, pressed),
+            Hips = Mathf.Lerp(.8f, .745f, pressed),
+            HipShift = Mathf.Lerp(.07f, .15f, pressed),
+            Head = Mathf.Lerp(8, 22, pressed)
+        }, StanceFeet), weight);
+
+    /// <summary>How high the hips stand in the aiming stance, knees bent.</summary>
+    internal const float AimHips = .785f;
+    private static readonly Pose AimStance = new(Lean: 7, Twist: -28, Head: 4, RaiseL: 72, OutL: -34, ElbowL: 38, RaiseR: 48, OutR: 8, ElbowR: 104, Hips: AimHips);
 
     // The operator braces before the lever moves, drives it down with their weight, then straightens as it comes back.
     internal const float WaterPumpBottom = .38f;
@@ -760,6 +787,9 @@ public static class ActorAnimation {
                 }
             case ActorAction.TorchSwing:
                 return Keys(p, TorchSwingKeys);
+            case ActorAction.Aim:
+                // Knees bent under a shotgun at the shoulder, breathing. The view puts the hands on the gun and the boots where they step.
+                return AimStance with { Lean = AimStance.Lean + wave * .6f, Head = AimStance.Head + wave };
             case ActorAction.Brake:
                 // A runner stopping hard plants the front heel well ahead with the leg nearly straight, sinks onto the bent back
                 // leg and leans back against the run, arms thrown forward for balance, the weight rocking a little as it holds.
@@ -948,7 +978,7 @@ public static class ActorAnimation {
         ActorAction.Chop or ActorAction.SteelChop or ActorAction.AxeSwing or ActorAction.SteelAxeSwing or ActorAction.AxeSweep or ActorAction.SteelAxeSweep
             or ActorAction.Mine or ActorAction.SteelMine or ActorAction.Pump or ActorAction.PumpWater or ActorAction.Hammer or ActorAction.CutStoneBricks or ActorAction.Pack or ActorAction.Grind
             or ActorAction.Attack or ActorAction.Kindle or ActorAction.TorchSwing or ActorAction.Knock or ActorAction.Rake or ActorAction.NetSwing or ActorAction.TwistRope
-            or ActorAction.Glassblow => StanceFeet,
+            or ActorAction.Glassblow or ActorAction.PressLever => StanceFeet,
         ActorAction.Gather => SquatFeet,
         ActorAction.Craft or ActorAction.KindleFuse => CraftFeet,
         ActorAction.Perch => PerchFeet,
@@ -1388,7 +1418,7 @@ public static class ActorAnimation {
         new ToolSwing(ChopKeys, 2, ActorRig.AxeHeadPoint, TwoHanded: true, ChopElbowMost));
     private static readonly Blow Picking = new(new[] { ThingKind.Stone, ThingKind.Iron, ThingKind.Coal, ThingKind.Tin, ThingKind.Saltpeter, ThingKind.Mine, ThingKind.Tunnel },
         new ToolSwing(MineKeys, 2, ActorRig.PickPoint, TwoHanded: true, ElbowMost));
-    private static readonly Blow Hammering = new(new[] { ThingKind.Anvil, ThingKind.Bench, ThingKind.Pier },
+    private static readonly Blow Hammering = new(new[] { ThingKind.Anvil, ThingKind.Bench, ThingKind.Pier, ThingKind.WeaponStation },
         new ToolSwing(HammerKeys, 2, ActorRig.HammerFace, TwoHanded: false, ElbowMost));
     private static readonly Blow CuttingStoneBricks = new(new[] { ThingKind.Bench },
         new ToolSwing(BrickKeys, 2, ActorRig.SteelChiselTip, TwoHanded: false, ElbowMost));
@@ -1593,6 +1623,8 @@ public static class ActorAnimation {
 
     /// <summary>What someone working at a station does there.</summary>
     public static ActorAction StationAction(Thing station, GameData data) => station.Kind switch {
+        // A shell is pressed by holding the lever down; casings are cut and a shotgun built with blows on the top.
+        ThingKind.WeaponStation when station.Recipe == Shotguns.Shell => ActorAction.PressLever,
         ThingKind.Bench when station.Recipe == "stone_brick" => ActorAction.CutStoneBricks,
         // Rope is beaten with the mallet and twisted by hand in turn, as far as the batch has come.
         ThingKind.Bench when data.Recipes.TryGetValue(station.Recipe, out var twisted) && twisted.Twists => station.Progress / twisted.Seconds * TwistRounds % 1 < TwistBlowShare ? ActorAction.Hammer : ActorAction.TwistRope,

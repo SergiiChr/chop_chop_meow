@@ -559,6 +559,7 @@ public sealed partial class GameData {
             ThingKind.CaveAshes => "Old campfire",
             ThingKind.LostPickaxe => "Steel pickaxe",
             ThingKind.LostTorch => "Torch",
+            ThingKind.SpentCasing => "Spent casings",
             _ => kind.Id().Replace('_', ' ')
         };
     }

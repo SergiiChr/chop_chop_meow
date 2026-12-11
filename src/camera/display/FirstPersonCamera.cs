@@ -8,7 +8,9 @@ internal sealed class FirstPersonCamera {
     private const float EyeHeight = 1.63f, EyeForward = .13f, FieldOfView = 65, Near = .05f;
     // Includes the padded terrain beyond the playable valley, even looking across it diagonally.
     private const float Far = 1024;
-    private const float Sensitivity = .0025f, PitchLimit = 1.45f;
+    /// <summary>Radians the view turns for each pixel the mouse moves.</summary>
+    internal const float Sensitivity = .0025f;
+    private const float PitchLimit = 1.45f;
     private float yaw = Mathf.Pi / 4, pitch = -.25f;
 
     public Vector2 Forward => GroundDirection(Vector2.Up);

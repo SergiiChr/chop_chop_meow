@@ -137,7 +137,7 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
     /// Each output slot of the station’s current recipe takes back its product. Leftover slots take nothing.
     /// </summary>
     public VBoxContainer StationSlot(string item, bool input, string perBatch, float size = 52) {
-        if (item == Lanterns.Item) return LanternSlot(input, perBatch, size);
+        if (Array.IndexOf(Item.Keyed, item) >= 0) return ObjectSlot(item, input, perBatch, size);
         var box = t.Inventory;
         var vessel = world.Data.VesselFor(item);
         bool product = !input && world.SelectedRecipe(t)?.Makes(item) == true;
@@ -153,24 +153,28 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
         return Labelled(cell, perBatch);
     }
 
-    /// <summary>Shows lanterns together but takes one at a time, each lantern keeping its own firebugs.</summary>
-    private VBoxContainer LanternSlot(bool input, string perBatch, float size) {
+    /// <summary>
+    /// A slot for objects each found by its own key: it shows the lanterns or the shotguns in the box together but takes
+    /// one at a time, each keeping what it holds, with the first one's firebugs counted on a lantern slot.
+    /// </summary>
+    private VBoxContainer ObjectSlot(string kind, bool input, string perBatch, float size) {
         var box = t.Inventory;
-        var (cell, count) = ItemSlot.Create($"{(input ? "input" : "output")}_{Lanterns.Item}", size);
-        var firebugs = ItemSlot.CountBadge(1, 0);
-        firebugs.Name = "firebug_count";
-        cell.AddChild(firebugs);
-        cell.Icon = Icons.Of(Lanterns.Item);
+        bool lantern = kind == Lanterns.Item;
+        var (cell, count) = ItemSlot.Create($"{(input ? "input" : "output")}_{kind}", size);
+        // Only a lantern's slot counts what its first object holds.
+        var firebugs = lantern ? ItemSlot.CountBadge(1, 0) : null;
+        if (firebugs != null) { firebugs.Name = "firebug_count"; cell.AddChild(firebugs); }
+        cell.Icon = Icons.Of(kind);
         if (!input) cell.AddThemeStyleboxOverride("normal", Style.SlotWanted);
-        moves.TakeCell(cell, box, () => box.FirstOfKind(Lanterns.Item), t,
-            held => held.Stack is { Box: 0 } stack && Lanterns.IsItem(stack.Item),
+        moves.TakeCell(cell, box, () => box.FirstOfKind(kind), t,
+            held => held.Stack is { Box: 0 } stack && Item.IsKind(stack.Item, kind),
             input ? (item, units) => world.LoadInput(t, item, units) : null);
-        live.Watch(() => (Count: box.CountOfKind(Lanterns.Item), Bugs: box.FirstOfKind(Lanterns.Item) is string item ? Lanterns.BugCount(box, item) : -1), now => {
+        live.Watch(() => (Count: box.CountOfKind(kind), Bugs: lantern && box.FirstOfKind(kind) is string item ? Lanterns.BugCount(box, item) : -1), now => {
             cell.AddThemeColorOverride(ItemSlot.IconNormal, now.Count > 0 ? Colors.White : Style.Ghost);
             count.SetStack(now.Count, -1);
-            firebugs.SetStack(0, now.Bugs);
-            string name = world.Lanterns.Name(now.Bugs);
-            cell.TooltipText = $"{name} · {now.Count}{world.Data.DescriptionLine(Lanterns.Item)}\n{SlotHint}";
+            firebugs?.SetStack(0, now.Bugs);
+            string name = lantern ? world.Lanterns.Name(now.Bugs) : world.Data.Name(kind);
+            cell.TooltipText = $"{name} · {now.Count}{world.Data.DescriptionLine(kind)}\n{SlotHint}";
         });
         return Labelled(cell, perBatch);
     }

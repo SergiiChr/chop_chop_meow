@@ -26,6 +26,8 @@ public partial class CarriedBarrelPanel(PageTools tools, int barrelSlot) : PageP
         cell.Controls = new SlotInput(cursor) {
             Click = () => kit.Run(() => Take(1)),
             Batch = () => kit.Run(() => Take(Barrel.Capacity)),
+            Use = () => { if (Item is string barrel) kit.Run(() => world.Consume(world.S.Backpack, barrel)); },
+            CanUse = () => Item is string barrel && world.Edible(world.S.Backpack, barrel),
             Takes = held => held.Stack is { Box: 0 } stack && CanPour(stack.Item),
             Put = (_, units) => kit.Run(() => {
                 if (Item is string barrel && cursor.Stack is HeldStack stack)

@@ -47,6 +47,7 @@ public partial class Game : Node, IGameFlow {
     private IntroMovie? intro;
     private PlayerControl player = null!;
     private HeldCursor cursor = null!;
+    private AimDot aimDot = null!;
     private float uiClock;
     private Net net = null!;
     private GameData data = null!;
@@ -158,6 +159,7 @@ public partial class Game : Node, IGameFlow {
     }
     private void BuildHud() {
         cursor = new HeldCursor(world);
+        aimDot = new AimDot();
         moves = new ItemMoves(kit, blackHole, cursor);
         panel = new SidePanel(kit, view, moves, ui, cursor); bag = panel.Bag;
         hotbar = new Hotbar(kit, panel, cursor); panel.Hotbar = hotbar;
@@ -218,6 +220,7 @@ public partial class Game : Node, IGameFlow {
         ui.AddChild(startMenu);
         recovery = new RecoveryPrompt(kit); ui.AddChild(recovery);
         ui.AddChild(cursor);
+        ui.AddChild(aimDot);
         RefreshLive();
     }
     /// <summary>A click on a goal popup puts back a held stack and ends any click mode or walk to a cabin, then opens the goal over whatever is open.</summary>
@@ -248,6 +251,7 @@ public partial class Game : Node, IGameFlow {
         net.Heard += PlayWorldSound;
         net.Acted += view.Acted;
         net.CombatImpacted += view.ShowCombatImpact;
+        net.ShotSeen += view.ShowShot;
         net.WindupRequested += view.RequestWindup;
         net.WindupConfirmed += view.ConfirmWindup;
         net.WindupRejected += view.RejectWindup;
@@ -459,6 +463,7 @@ public partial class Game : Node, IGameFlow {
                     break;
                 case Key.R when player.PlacingPipe:
                 case Key.V: player.RotatePlacement(1, OverInterface); break;
+                case Key.R: player.Reload(); break;
                 case Key.T: player.CyclePipeShape(OverInterface); break;
                 case Key.Tab: panel.ToggleBackpack(); break;
                 case Key.F5: saves.QuickSave(startMenu); break;
@@ -484,6 +489,7 @@ public partial class Game : Node, IGameFlow {
         }
         bool overInterface = OverInterface;
         player.Update(dt, overInterface); panel.ShowAwaited();
+        aimDot.Point(player.ArmedWith != null && !overInterface && !kit.Paused && !world.Occupied, looking);
         sounds.CaveMusic = world.Caves.Music;
         if (session is Session.Launching launching) AwaitServer(launching);
         // The server holds the world still while every player has a menu open, which in a game alone is whenever this one does.

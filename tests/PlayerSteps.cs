@@ -23,6 +23,14 @@ internal static class PlayerSteps {
 
     public static string VesselIn(InventoryView box, string container, string liquid, int liters) => VesselIn(box.Inventory, container, liquid, liters);
 
+    /// <summary>Puts a steel bucket holding liters of a liquid in the backpack and takes it in hand, as selecting it does; returns its key.</summary>
+    public static string HoldBucket(World world, string liquid, int liters) {
+        string bucket = GiveVessel(world, Bucket.Item, liquid, liters);
+        world.SelectInHand(bucket);
+        Require(world.InHand == bucket, "a bucket in the backpack should go in hand");
+        return bucket;
+    }
+
     /// <summary>Puts units of the held stack into storage, as a storage slot does: into slot <paramref name="slot"/>, or with -1 wherever the inventory takes them.</summary>
     public static void PutDown(World world, Inventory to, int slot, int count) => world.FromHeldStack(() => {
         if (world.Held is not HeldStack held || world.HeldBox is not Inventory from) return;

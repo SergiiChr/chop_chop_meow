@@ -12,14 +12,21 @@ namespace ChopChopMeow;
 public sealed class Item {
     /// <summary>Puts units in the order takes use them: the soonest to expire first.</summary>
     internal static readonly IComparer<Item> Soonest = Comparer<Item>.Create((a, b) => a.Expires.CompareTo(b.Expires));
-    /// <summary>The kinds whose every unit is an object found by its key, such as a lantern.</summary>
-    internal static readonly string[] Keyed = [Lanterns.Item];
+    /// <summary>The kinds whose every unit is an object found by its key: a lantern with its firebugs and a shotgun with its shells.</summary>
+    internal static readonly string[] Keyed = [Lanterns.Item, Shotguns.Item];
     /// <summary>
     /// The kinds that are objects only while they hold something, such as a packed crate, and plain units of their kind
     /// once empty: the crate, the barrel and every vessel's container, filled from the data when it loads.
     /// </summary>
     internal static readonly HashSet<string> Holders = new();
     private const char KeyMark = '#';
+
+    /// <summary>A new object of one of the <see cref="Keyed"/> kinds, holding nothing, with this number in its key.</summary>
+    internal static Item Empty(string kind, int id) => kind switch {
+        Shotguns.Item => Shotguns.Empty(id),
+        Lanterns.Item => Lanterns.Empty(id),
+        _ => throw new ArgumentException($"{kind} is not a kind whose units are objects.", nameof(kind))
+    };
 
     public string Kind { get; set; } = "";
     /// <summary>The number in the key an object is found by, such as 17 in lantern#17, or 0 for a unit found by its kind.</summary>

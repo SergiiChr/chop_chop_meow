@@ -161,7 +161,7 @@ public partial class Hotbar : PanelContainer {
             bool lantern = Lanterns.IsItem(id);
             var unit = world.S.Backpack.Object(id);
             int bugs = count > 0 && lantern ? Lanterns.BugCount(unit) : -1;
-            var shown = (id, count, active, life, bugs, unit?.Contents?.Count ?? 0);
+            var shown = (id, count, active, life, bugs, Shotguns.Is(id) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0);
             if (shownSlots[slot] == shown) continue;
             shownSlots[slot] = shown;
             button.Controls!.SetItem(world.Data, id);
@@ -171,6 +171,7 @@ public partial class Hotbar : PanelContainer {
             else if (count == 1 && Barrel.Is(id)) badge.SetCount($"{Vessels.LitersIn(unit)}/{Barrel.Capacity} L");
             else if (count == 1 && world.Data.VesselOf(id) is VesselDef vessel)
                 badge.SetCount($"{Vessels.LitersIn(unit)}/{vessel.Capacity}");
+            else if (count == 1 && Shotguns.Is(id)) badge.SetCount(Shotguns.Badge(unit));
             else badge.SetStack(count, bugs);
             button.Icon = string.IsNullOrEmpty(id) ? null : Icons.Of(Vessels.LookOf(world.Data, id, unit));
             button.Disabled = !building && (string.IsNullOrEmpty(id) || count == 0);
@@ -227,7 +228,8 @@ public partial class Hotbar : PanelContainer {
     /// The item comes from backpack cell <paramref name="stack"/>, or with -1 from the cell already first in line.
     /// </summary>
     public bool UseItem(string id, int stack = -1) {
-        if (Water.IsBottle(id) || world.Data.IsConsumable(id)) kit.Run(() => { if (stack >= 0) FromStack(stack, () => world.Consume(id)); else world.Consume(id); });
+        // An empty bucket has nothing to drink, so it is taken in hand.
+        if (Water.IsBottle(id) || Bucket.Is(id) && Vessels.LitersIn(world.Backpack, id) > 0 || world.Data.IsConsumable(id)) kit.Run(() => { if (stack >= 0) FromStack(stack, () => world.Consume(id)); else world.Consume(id); });
         else if (id == World.TorchItem) {
             if (world.TorchLit) kit.Run(world.StowTorch);
             else kit.Run(() => world.UseTorch(Vector2.Zero));
