@@ -17,8 +17,8 @@ public sealed class WolfFeeding(World world) {
     /// where a feeding wolf's jaws close; and the share of the way from the feet to the throat where the legs end.
     /// </summary>
     public const float TrunkSide = .17f, TrunkTop = .2f, LegSide = .15f, LegTop = .1f, LegsEnd = .45f;
-    /// <summary>Where a feeding wolf's jaws are from its middle as it tears, ahead of it and to its left, in metres (<see cref="WolfModel.FeedingBite"/>).</summary>
-    public const float BiteAhead = .588f, BiteLeft = 0;
+    /// <summary>How far ahead of its middle a feeding wolf's jaws are as it tears, in metres (<see cref="WolfModel.FeedingBite"/>).</summary>
+    public const float BiteAhead = .588f;
     /// <summary>
     /// How far apart along a body two wolves feeding on the same side of it stand at least, the share of the way from the
     /// feet to the throat from which the arms and the pinning wolf leave no room, and how many metres further off a spot
@@ -48,8 +48,7 @@ public sealed class WolfFeeding(World world) {
         // The legs are lower and narrower than the trunk.
         bool legs = along < LegsEnd;
         var ahead = -outward;
-        var left = new Vector2(-ahead.Y, ahead.X);
-        return (near + outward * (legs ? LegSide : TrunkSide) - ahead * BiteAhead - left * BiteLeft, ahead.Angle(), legs ? LegTop : TrunkTop);
+        return (near + outward * (legs ? LegSide : TrunkSide) - ahead * BiteAhead, ahead.Angle(), legs ? LegTop : TrunkTop);
     }
 
     /// <summary>The lying body a wolf feeds on, or null: the player it pinned or the pack downed, or the body it came to eat.</summary>
