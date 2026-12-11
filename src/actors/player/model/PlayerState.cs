@@ -69,7 +69,9 @@ public sealed class PlayerState {
     /// The way a pinned player faced as they went over backward (<see cref="Knockdown"/>): toward the wolf that leapt at
     /// them, or into the cabin they were tugged out of.
     /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Vector2 DownedToward { get; set; }
+    [JsonIgnore] public Vector2 DownedToward { get => new(DownedTowardX, DownedTowardY); set { DownedTowardX = value.X; DownedTowardY = value.Y; } }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float DownedTowardX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float DownedTowardY { get; set; }
     /// <summary>Seconds since a wolf pinned the player, which their fall goes by.</summary>
     [JsonIgnore] public float DownedFor { get; set; }
     /// <summary>Id of the cabin the player is inside, or zero; inside, wolves back off and the player is hidden.</summary>

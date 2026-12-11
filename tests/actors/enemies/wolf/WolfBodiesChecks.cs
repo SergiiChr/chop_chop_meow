@@ -23,6 +23,7 @@ public static class WolfBodiesChecks {
         Test(CheckAFeedingSpotLeavesRoomForTheWholePull);
         Test(CheckWolvesSeatedSideBySideFeedClearOfEachOther);
         Test(CheckEveryWolfOfAPackRoundAPinnedPlayerFeeds, data);
+        Test(CheckABlowLeavesThePinningAndAFeedingWolfOnTheBody, data);
     }
 
     /// <summary>
@@ -51,18 +52,26 @@ public static class WolfBodiesChecks {
     /// Four wolves come at a badly hurt player out in the open: one pins them, and each of the other three goes to a
     /// spot of its own beside the body and feeds there.
     /// </summary>
-    private static void CheckEveryWolfOfAPackRoundAPinnedPlayerFeeds(GameData data) {
-        var world = NightWorld(data);
-        SetNeeds(world, health: 40);
-        var pack = new[] { new Vector2(2.5f, .5f), new Vector2(-3, 1.5f), new Vector2(1, 4), new Vector2(-1.5f, -3.5f) }
-            .Select(from => PlaceWolf(world, new Wolf { Pos = world.Player + from, Target = world.Me.Id })).ToList();
-        for (int i = 0; i < 200 && !world.Mauled; i++) world.Tick(.05f);
-        Require(world.Mauled, "a wolf should pin a badly hurt player");
-        // The player is kept alive to see the whole pack at the body.
-        for (int i = 0; i < 80; i++) { SetNeeds(world, health: 40); world.Tick(.05f); }
-        var standing = pack.Where(wolf => !wolf.Pinning && !wolf.Feeding).ToList();
-        Require(pack.Count(wolf => wolf.Pinning) == 1 && standing.Count == 0,
-            $"every wolf but the one pinning should feed at the body within four seconds, not stand at {string.Join(", ", standing.Select(wolf => $"{wolf.Pos - world.Player}"))}");
+    private static void CheckEveryWolfOfAPackRoundAPinnedPlayerFeeds(GameData data) => PackOnAPinnedPlayer(data);
+
+    /// <summary>
+    /// A blow on the wolf pinning a player and on one feeding beside them leaves both on the body, as they are drawn
+    /// reeling where they stand: neither is thrown off it, and once it has reeled the feeding one faces in and feeds again.
+    /// </summary>
+    private static void CheckABlowLeavesThePinningAndAFeedingWolfOnTheBody(GameData data) {
+        var (world, pinner, feeders) = PackOnAPinnedPlayer(data);
+        var feeder = feeders[0];
+        var (pinnedAt, fedAt, fedFacing) = (pinner.Pos, feeder.Pos, feeder.Facing);
+        world.Strike(pinner, 1); world.Strike(feeder, 1);
+        float pinnerMoved = 0, feederMoved = 0;
+        for (int i = 0; i < 30; i++) {
+            SetNeeds(world, health: 40); world.Tick(.05f);
+            pinnerMoved = Math.Max(pinnerMoved, pinner.Pos.DistanceTo(pinnedAt));
+            feederMoved = Math.Max(feederMoved, feeder.Pos.DistanceTo(fedAt));
+        }
+        Require(pinnerMoved < .01f && feederMoved < .01f, $"a struck wolf on a pinned player should stay on the body, not move {pinnerMoved:0.00} m pinning and {feederMoved:0.00} m feeding");
+        float turned = Mathf.RadToDeg(Math.Abs(Mathf.AngleDifference(feeder.Facing, fedFacing)));
+        Require(feeder.Feeding && turned < 1, $"a struck feeding wolf should face back in and feed once it has reeled, not stay {turned:0} degrees turned{(feeder.Feeding ? "" : " and stop feeding")}");
     }
 
     private static void CheckAFeedingSpotLeavesRoomForTheWholePull() {

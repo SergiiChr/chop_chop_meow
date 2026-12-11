@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using ChopChopMeow;
 using Godot;
@@ -12,6 +13,24 @@ internal static class WolfSteps {
         var world = NightWorld(data);
         Give(world, "steel_axe", 1);
         return world;
+    }
+
+    /// <summary>
+    /// Four wolves that came at a badly hurt player out in the open, one pinning them and the other three feeding beside
+    /// the body, with the player kept alive so the pack stays at it. Fails saying which wolves stood off the body.
+    /// </summary>
+    public static (World World, Wolf Pinner, List<Wolf> Feeders) PackOnAPinnedPlayer(GameData data) {
+        var world = NightWorld(data);
+        SetNeeds(world, health: 40);
+        var pack = new[] { new Vector2(2.5f, .5f), new Vector2(-3, 1.5f), new Vector2(1, 4), new Vector2(-1.5f, -3.5f) }
+            .Select(from => PlaceWolf(world, new Wolf { Pos = world.Player + from, Target = world.Me.Id })).ToList();
+        for (int i = 0; i < 200 && !world.Mauled; i++) world.Tick(.05f);
+        Require(world.Mauled, "a wolf should pin a badly hurt player");
+        for (int i = 0; i < 80; i++) { SetNeeds(world, health: 40); world.Tick(.05f); }
+        var standing = pack.Where(wolf => !wolf.Pinning && !wolf.Feeding).ToList();
+        Require(pack.Count(wolf => wolf.Pinning) == 1 && standing.Count == 0,
+            $"every wolf but the one pinning should feed at the body within four seconds, not stand at {string.Join(", ", standing.Select(wolf => $"{wolf.Pos - world.Player}"))}");
+        return (world, pack.Single(wolf => wolf.Pinning), pack.Where(wolf => wolf.Feeding && !wolf.Pinning).ToList());
     }
 
     /// <summary>Where a wolf's hips are, which it turns about where it stands.</summary>

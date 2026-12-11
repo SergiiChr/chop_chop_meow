@@ -59,8 +59,7 @@ public sealed class WolfMeals(World world) {
             Find(wolf);
             return;
         }
-        if (wolf.Feeding) return;
-        // It walks up to the body, then round it to a spot of its own (WolfFeeding).
+        // It walks up to the body, then round it to a spot of its own, and faces back in there after a blow (WolfFeeding).
         var away = wolf.Pos - body.Pos;
         if (away.Length() > NearBody) {
             world.Travel(wolf, body.Pos + (away == Vector2.Zero ? Vector2.Right : away.Normalized()) * Seat, step, step);

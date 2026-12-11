@@ -32,6 +32,7 @@ public static class DoorCheckChecks {
         Test(CheckWolvesDoNotSlowSleepBehindALockedDoor, data);
         Test(CheckNobodySleepsWhileAWolfForcesTheDoor, data);
         Test(CheckAHitKnocksAWolfOffTheDoorItForces, data);
+        Test(CheckAWolfKnockedOffTheDoorwayWalksAwayFromTheCabin, data);
         Test(CheckAWolfLeavesAloneEveryLockedCabinItTriedWhileItSmellsThem, data);
         Test(CheckAWolfGivesUpOnACabinWhoseDoorItCannotReach, data);
     }
@@ -351,6 +352,28 @@ public static class DoorCheckChecks {
         Require(wolf.DoorCheck == DoorCheckStage.None, $"a wolf hit while it forces a door should be knocked off it, not go on {wolf.DoorCheck}");
         DoorCheckTick(world, 8);
         Require(world.Sheltered == hut.Id && world.Health == 100, "the player inside should be left alone by a wolf knocked off the door");
+    }
+
+    /// <summary>
+    /// A wolf hit as it launches itself in through a door it has forced is knocked off the door and walks away from the
+    /// cabin rather than staying stuck in its doorway.
+    /// </summary>
+    private static void CheckAWolfKnockedOffTheDoorwayWalksAwayFromTheCabin(GameData data) {
+        var (world, hut, _) = ShelteredNight(data, locked: false);
+        var door = Doorways.DoorPoint(hut);
+        // The guest waits out of the wolf's smell until it launches itself in.
+        var guest = world.Arrive("guest", 2);
+        world.As(guest, () => world.Player = door + new Vector2(60, 0));
+        var wolf = ScratchingWolf(world, hut);
+        DoorCheckTick(world, 10.1f);
+        Require(wolf.DoorCheck == DoorCheckStage.Launching, $"10.1 s in, a wolf should launch itself in through the door it forced, not {wolf.DoorCheck}");
+        Give(guest, "steel_axe", 1);
+        world.As(guest, () => { world.Player = wolf.Pos + new Vector2(1, 0); world.Attack(Vector2.Left); });
+        world.Tick(.45f);
+        Require(wolf.DoorCheck == DoorCheckStage.None, $"a wolf hit as it launches itself in should be knocked off the door, not go on {wolf.DoorCheck}");
+        world.As(guest, () => world.Player = door + new Vector2(60, 0));
+        DoorCheckTick(world, 4);
+        Require(world.CanStand(wolf.Pos) && wolf.Pos.DistanceTo(door) > 2, $"a wolf knocked off a doorway should walk away from the cabin, not stay {wolf.Pos.DistanceTo(door):0.00} m from its door{(world.CanStand(wolf.Pos) ? "" : " in ground it cannot stand on")}");
     }
 
     private static void CheckNobodySleepsWhileAWolfForcesTheDoor(GameData data) {

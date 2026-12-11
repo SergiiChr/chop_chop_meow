@@ -170,6 +170,25 @@ public sealed class DoorCheck(World world) {
         return pry + (through * PrySeconds / Pries >= RattleFrom ? 1 : 0);
     }
 
+    /// <summary>
+    /// Walks a wolf left standing inside a cabin's walls, as one whose door check ended as it launched itself in, straight
+    /// out through the door at a trot, <paramref name="dt"/> seconds of it; returns whether it is still on its way out.
+    /// Once it stands clear it goes on as it was.
+    /// </summary>
+    public bool WalkOut(Wolf wolf, float dt) {
+        if (wolf.DoorCheck != DoorCheckStage.None || wolf.Tugging || world.CanStand(wolf.Pos)) return false;
+        Thing? cabin = null;
+        foreach (var t in world.S.Things.Of(ThingKind.Hut))
+            if (t.Pos.DistanceTo(wolf.Pos) < OutOfWalls && (cabin == null || t.Pos.DistanceSquaredTo(wolf.Pos) < cabin.Pos.DistanceSquaredTo(wolf.Pos))) cabin = t;
+        if (cabin == null) return false;
+        var outside = Doorways.DoorPoint(cabin) + Doorways.OutOfDoor.Rotated(cabin.Rotation) * ApproachFrom;
+        wolf.Pos = wolf.Pos.MoveToward(outside, dt * world.Data.WolfTrot);
+        return true;
+    }
+
+    /// <summary>How far from a cabin's middle a wolf inside its walls can stand, to tell which cabin it is in.</summary>
+    private const float OutOfWalls = 2.5f;
+
     /// <summary>Ends a wolf's door check: it goes back to patrolling, the way it was heading.</summary>
     private static void End(Wolf wolf) => WolfPatrols.Patrol(wolf, wolf.Heading);
 

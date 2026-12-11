@@ -169,7 +169,7 @@ public partial class Game {
         pack.Add(tugger);
         // The window's own copies of the wolves against where its view draws them, until the pack has fed for two seconds.
         var apart = new Dictionary<string, float>();
-        float fed = 0;
+        float fed = 0, fellApart = 0;
         await Until(() => {
             foreach (var copy in world.Wolves)
                 if (view.ModelOf(copy) is { Root.Visible: true } && view.DrawnAt(copy) is Vector2 drawn) {
@@ -183,6 +183,8 @@ public partial class Game {
                     }
                 }
             if (world.Mauled) fed += (float)GetProcessDeltaTime();
+            // The window's copy of the player goes over the way the game has them, which the wolves on them are placed by.
+            if (world.Mauled && Hosted.Mauled) fellApart = Math.Max(fellApart, world.Me.DownedToward.DistanceTo(Hosted.Me.DownedToward));
             // The player lives through the meal, so the check leaves no body behind.
             if (Hosted.Health < 20) SetNeeds(Hosted, health: 40);
             return fed > 2;
@@ -194,5 +196,6 @@ public partial class Game {
         float jaws = apart.Remove("tugging, its jaws off the waist", out float off) ? off : float.NaN;
         Require(apart.Values.All(gap => gap < .01f), $"every wolf at a player should be drawn where the game has it, not as far from it as {string.Join(", ", apart.Select(pair => $"{pair.Value:0.00} m {pair.Key}"))}");
         Require(jaws < .15f, $"a wolf tugging a player should be drawn with its jaws at their waist, not {jaws:0.00} m from it");
+        Require(fellApart < .01f, $"the window should draw a pinned player going over the way the game has them, not {fellApart:0.00} off it");
     }
 }

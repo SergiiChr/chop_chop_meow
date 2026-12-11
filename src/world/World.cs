@@ -373,7 +373,7 @@ public sealed class SaveState {
     /// Raised whenever a change would make saves written before it load wrong.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 36;
+    public int Version { get; set; } = 37;
     public ThingList Things { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
@@ -1837,18 +1837,19 @@ public sealed partial class World {
         S.Actor.SleepingAt = 0;
         FoodEffects.Clear();
         Release();
-        // After a mauling the box lands past the feet, behind the wolf standing over the player, so the feeding stays visible.
-        // The player falls backwards facing the wolf that leapt, so the feet point back the way it came.
+        // A pinned player lies on their back the way they went over, facing the wolf that leapt, so the feet point back
+        // the way it came. After a mauling the box lands past the feet, so the feeding stays visible.
         var killer = S.Mauled && !Caves.Underground && !blown ? Hunters.FirstOrDefault(w => w.Pinning) : null;
+        var downed = killer == null ? Vector2.Zero : S.Actor.DownedToward != Vector2.Zero ? S.Actor.DownedToward : (killer.Pos - Player).Normalized();
         int corpseId = 0;
         if (!blown && (cause == DeathCause.FriendlyFire || S.Actor.FatalWolfBlow != null || S.Mauled)) {
             var toward = fallAway != Vector2.Zero ? fallAway
-                : killer == null ? S.Actor.FatalWolfBlow?.Direction ?? Vector2.Down : FallAway(killer.Pos, Player);
+                : killer == null ? S.Actor.FatalWolfBlow?.Direction ?? Vector2.Down : -downed;
             corpseId = CombatCorpses.Leave(S.Actor, Player, toward, S.Mauled ? Data.RespawnSeconds : 0,
                 prone ? HumanCorpseStart.Prone : HumanCorpseStart.Standing, wound).Id;
         }
         S.Actor.FatalWolfBlow = null;
-        var box = blown ? null : RecoveryBox(killer == null ? Player : Player + (killer.Pos - Player).Normalized() * 1.5f);
+        var box = blown ? null : RecoveryBox(Player + downed * 1.5f);
         if (box != null) { box.Inventory = S.Backpack; box.Inventory.CarriedBy = Inventory.Carrier.None; box.HumanCorpseId = corpseId; }
         int cabin = S.Sheltered;
         S.Backpack = new Inventory { Slots = 24, CarriedBy = Inventory.Carrier.Player }; S.RespawnIn = Data.RespawnSeconds; S.Sheltered = 0; S.Torch = 0; PutOutTorch();

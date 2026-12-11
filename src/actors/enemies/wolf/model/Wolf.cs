@@ -57,7 +57,9 @@ public sealed class Wolf : IWalker {
     /// <summary>How many cabins a wolf has room to remember from the start, so giving up on one mid-game makes no new list.</summary>
     private const int TriedRoom = 4;
     /// <summary>The way from a player's throat to where a wolf that tugged them out lunges onto it from, or zero for one that pins them standing over them.</summary>
-    public Vector2 LungeFrom { get; set; }
+    [JsonIgnore] public Vector2 LungeFrom { get => new(LungeFromX, LungeFromY); set { LungeFromX = value.X; LungeFromY = value.Y; } }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float LungeFromX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float LungeFromY { get; set; }
     /// <summary>The wolf has growled at the player while closing in; it growls only once.</summary>
     [JsonIgnore] public bool Growled { get; set; }
     /// <summary>The wolf has broken from a walk into a sprint at the player; it growls once as it does.</summary>
@@ -127,7 +129,9 @@ public sealed class Wolf : IWalker {
     [JsonIgnore] internal int FeedAlong { get; set; }
     [JsonIgnore] internal int FeedSide { get; set; }
     /// <summary>Where a wolf that pinned a player stood as it took them down, which one that tugged them out lunges from.</summary>
-    [JsonIgnore] internal Vector2 PinFrom { get; set; }
+    [JsonIgnore] public Vector2 PinFrom { get => new(PinFromX, PinFromY); set { PinFromX = value.X; PinFromY = value.Y; } }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float PinFromX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float PinFromY { get; set; }
     /// <summary>How far the wolf stepped aside this tick from a packmate in its way, which it does without turning.</summary>
     [JsonIgnore] internal Vector2 SteppedAside { get; set; }
     /// <summary>Where the howl that called this wolf came from.</summary>

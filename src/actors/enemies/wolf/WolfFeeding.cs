@@ -56,7 +56,8 @@ public sealed class WolfFeeding(World world) {
         if (world.PlayerById(wolf.Target) is { Mauled: true, RespawnIn: <= 0 } prey)
             return Lying(prey.Pos, prey.DownedToward != Vector2.Zero ? prey.DownedToward : Vector2.Down);
         if (world.Find(wolf.Meal) is { HumanCorpse: HumanCorpse corpse } body) {
-            var landing = world.CombatCorpses.Landing(body, corpse.FallYaw);
+            // A body drawn only once its player respawns lies where they lay; one drawn at once falls clear of the box.
+            var landing = corpse.VisibleAfter > 0 ? Vector3.Zero : world.CombatCorpses.Landing(body, corpse.FallYaw);
             return Lying(body.Pos + new Vector2(landing.X, landing.Z), -Vector2.FromAngle(corpse.FallYaw));
         }
         return null;

@@ -19,6 +19,7 @@ public static class DoorTugChecks {
         Test(CheckATugStartsWhereTheWolfTakesHold, data);
         Test(CheckAWolfTugsAPlayerOutOfTheDoorwayAndLeavesThemOutside, data);
         Test(CheckAWoundedPlayerTuggedOutOfTheDoorwayIsPinned, data);
+        Test(CheckATakedownAtACabinsDoorSurvivesASave, data);
         Test(CheckOnlyTheTuggingWolfTakesDownAWoundedPlayerItTugs, data);
         Test(CheckAWolfLetsGoOfAPlayerWhoLeavesTheGameWhileItTugsThem, data);
         Test(CheckHittingAWolfThatTugsAPlayerOutKnocksItBack, data);
@@ -172,6 +173,29 @@ public static class DoorTugChecks {
         Require(world.Door == Doorway.None, $"a player pinned outside a cabin should be out of its doorway, not {world.Door}");
         Require(heard.Contains("takedown_scream"), $"a player taken down should scream: heard {string.Join(", ", heard)}");
     }
+    /// <summary>
+    /// A game saved as the wolf that tugged a player out springs back off them keeps the way the player went over, the
+    /// side the wolf lunges from and where it took them down, so their fall plays again the same way once loaded.
+    /// </summary>
+    private static void CheckATakedownAtACabinsDoorSurvivesASave(GameData data) {
+        var world = NightWorld(data);
+        var hut = world.Add(ThingKind.Hut, world.Player + new Vector2(0, -4));
+        world.Player = Doorways.DoorPoint(hut);
+        SetNeeds(world, health: 45);
+        StepIntoBite(world, hut, Vector2.Right * 2);
+        UntilTugged(world);
+        for (int i = 0; i < 40 && !world.Mauled; i++) world.Tick(.05f);
+        Require(world.Mauled, "a wounded player tugged out should be pinned");
+        world.Tick(.2f);
+        var wolf = world.Wolves.Single(w => w.Pinning);
+        Require(wolf.LungeFrom != Vector2.Zero && world.Me.DownedToward != Vector2.Zero, "a wolf that tugged a player out should spring off them to a side as they fall");
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+        var copy = loaded.Wolves.Single(w => w.Pinning);
+        Require(loaded.Me.DownedToward == world.Me.DownedToward && copy.LungeFrom == wolf.LungeFrom && copy.PinFrom == wolf.PinFrom,
+            $"a loaded save should keep the way the player went over, {world.Me.DownedToward}, and the wolf's lunge, from {wolf.LungeFrom} after taking them down at {wolf.PinFrom}, not {loaded.Me.DownedToward}, {copy.LungeFrom} and {copy.PinFrom}");
+    }
+
     private static void CheckOnlyTheTuggingWolfTakesDownAWoundedPlayerItTugs(GameData data) {
         var world = NightWorld(data);
         var hut = world.Add(ThingKind.Hut, world.Player + new Vector2(0, -4));

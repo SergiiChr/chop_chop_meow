@@ -66,9 +66,10 @@ public sealed class WolfHunt(World world) {
     internal bool RecoverFromHit(Wolf wolf, float dt) {
         if (wolf.Stagger > 0) {
             // It hops back off the blow over the first moment of its stagger, at an even pace, the way it faces away from.
+            // One on a player it pinned or on a body it eats keeps its hold and reels where it stands.
             float into = World.StaggerSeconds - wolf.Stagger;
             float hop = Math.Clamp(into + dt, 0, World.KnockBackSeconds) - Math.Clamp(into, 0, World.KnockBackSeconds);
-            if (hop > 0) wolf.Pos = world.Slide(wolf.Pos, -Vector2.FromAngle(wolf.Heading) * (World.KnockBackDistance * hop / World.KnockBackSeconds));
+            if (hop > 0 && !wolf.Pinning && !wolf.Feeding) wolf.Pos = world.Slide(wolf.Pos, -Vector2.FromAngle(wolf.Heading) * (World.KnockBackDistance * hop / World.KnockBackSeconds));
             wolf.Stagger = Math.Max(0, wolf.Stagger - dt); wolf.Galloping = false;
             if (wolf.Stagger == 0 && wolf.Threaten > 0) {
                 wolf.Growled = wolf.Sprinted = true;
@@ -207,21 +208,21 @@ public sealed class WolfHunt(World world) {
             return;
         }
         if (RecoverFromHit(wolf, dt)) return;
-        // While another wolf tugs the player out through a cabin's door, the rest wait where they stand until the player's
-        // whole body is out past the door frame, clear of the cabin.
-        if (!WolfSnap.Active(wolf) && world.DoorTug.Tugged && world.DoorTug.InDoorFrame()) return;
+        if (world.DoorCheck.WalkOut(wolf, dt)) return;
         if (wolf.HowlIn > 0) {
             wolf.HowlIn = Math.Max(0, wolf.HowlIn - dt);
             if (wolf.HowlIn == 0) world.WolfPatrols.Howl(wolf);
             return;
         }
         if (wolf.Howl > 0) { wolf.Howl = Math.Max(0, wolf.Howl - dt); return; }
+        // While another wolf tugs the player out through a cabin's door, the rest wait where they stand until the player's
+        // whole body is out past the door frame, clear of the cabin.
+        if (!WolfSnap.Active(wolf) && world.DoorTug.Tugged && world.DoorTug.InDoorFrame()) return;
         if (hold == LightHold.CirclesFire && WolfSnap.Winding(wolf)) wolf.Snap = wolf.Leap = 0;
         if (world.S.Mauled) {
             wolf.Snap = wolf.Leap = wolf.Recover = wolf.Skid = wolf.Circle = 0;
             if (wolf.Pinning) { Pinned(wolf); return; }
-            if (wolf.Feeding) return;
-            // The rest of the pack goes round the lying body to a spot of its own (WolfFeeding).
+            // The rest of the pack goes round the lying body to a spot of its own, and faces back in there after a blow (WolfFeeding).
             if (world.WolfFeeding.BodyOf(wolf) is { } body) wolf.Feeding = world.WolfFeeding.Seat(wolf, body, dt * FeastSpeed);
         } else if (WolfSnap.Active(wolf)) {
             world.WolfSnap.Tick(wolf, dt);
