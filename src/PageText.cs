@@ -37,16 +37,21 @@ public static class PageText {
     public static string Needs(World world, Dictionary<string, int> cost) => LiveText.Of(text => AppendNeeds(world, text, cost));
 
     /// <summary>What a mine takes from marking to mining, stage by stage, and what it makes once complete.</summary>
-    public static string MinePlan(World world) {
+    public static string MinePlan(World world, bool explainMarking = true) {
+        var (opening, finishing, complete) = MinePlanStages(world);
+        string materials = Cost(world, world.Data.Mine.Materials);
+        return (explainMarking ? "Marking the mine spot is free. It is built in stages, with tools and materials brought along the way.\n\n" : "")
+            + $"{opening}\nStage 2 · delivered: {materials}.\n{finishing}\n{complete}";
+    }
+
+    /// <summary>The mine's work and output around the stage when materials are delivered.</summary>
+    internal static (string Opening, string Finishing, string Complete) MinePlanStages(World world) {
         var mine = world.Data.Mine;
-        string materials = Cost(world, mine.Materials);
         int perHour = (int)MathF.Round(world.Data.HourSeconds / mine.Seconds * mine.Workers);
         string days = Workdays(mine.StageWorkdays);
-        return $"Marking the mine spot is free. It is built in stages, with tools and materials brought along the way.\n\n"
-            + $"Stage 1 · a worker with a pickaxe digs out an opening, in {days}.\n"
-            + $"Stage 2 · delivered: {materials}.\n"
-            + $"Stage 3 · a worker with a hammer finishes the build, in {days}.\n"
-            + $"Complete · {mine.Workers} miners work it at the same time, each with a pickaxe, and bring out about {perHour} ore and {perHour} stone an hour.";
+        return ($"Stage 1 · a worker with a pickaxe digs out an opening, in {days}.",
+            $"Stage 3 · a worker with a hammer finishes the build, in {days}.",
+            $"Complete · {mine.Workers} miners work it at the same time, each with a pickaxe, and bring out about {perHour} ore and {perHour} stone an hour.");
     }
 
     /// <summary>A number of working days in words, such as "1 working day".</summary>

@@ -101,7 +101,7 @@ public sealed partial class GameData {
         ["coins"] = new() { Name = "Coins", Color = "e3b94a" },
     };
     public Dictionary<ThingKind, BuildingDef> Buildings { get; } = new() {
-        [ThingKind.Chest] = new() { Name = "Storage chest", Cost = new() { ["wood"] = 8 }, Description = "5 slots of 64. Separate input/output filters for workers." },
+        [ThingKind.Chest] = new() { Name = "Storage chest", Cost = new() { ["wood"] = 8 }, Description = "Holds 5 stacks of items." },
         [ThingKind.Campfire] = new() { Name = "Campfire", Cost = new() { ["wood"] = 6, ["stone"] = 4 }, Description = "Burns wood. Keeps wolves back until five or more are near." },
         [ThingKind.StrawBed] = new() { Name = "Straw bed", Cost = new() { ["leaves"] = 20 }, Description = "Not the best sleep score." },
         [ThingKind.Hut] = new() { Name = "Cabin", Cost = new() { ["wood"] = 20, ["stone"] = 8 }, Description = "Shelter from wolves. Sleep inside at any hour." },

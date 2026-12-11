@@ -7,13 +7,16 @@ namespace ChopChopMeow;
 /// After them a red trash can, which hands the player the remove selector.
 /// </summary>
 public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
+    private static readonly TooltipTemplate.Shortcut[] GridPlanShortcuts = [new("", "Pick up plan"), new("Double", "Build")];
+
     protected override void Build() {
         RedrawOnChange(() => world.Reached(TunnelProject.Discovery));
         var grid = NewGrid(); AddChild(grid);
         var details = Style.Wrapped("Hover a plan to see what it needs. Pick it up and click open ground nearby, or put it on a hotbar slot.", 14, Style.Beige);
         foreach (var (id, def) in world.Data.Buildings) {
             if (id == ThingKind.Tunnel && world.Goals.Status(GoalId.BuildTunnel) == GoalStatus.Hidden) continue;
-            var (cell, _) = ItemSlot.Create($"build_{id.Id()}"); cell.Icon = Icons.Of(id.Id()); cell.TooltipText = $"{def.Name}\nLMB: pick up · Double LMB: place";
+            var (cell, _) = ItemSlot.Create($"build_{id.Id()}"); cell.Icon = Icons.Of(id.Id());
+            SetPlanTooltip(cell, world, id, GridPlanShortcuts);
             cell.Controls = new SlotInput(cursor) {
                 Click = () => cursor.PickUp(id.Id()),
                 Use = () => { panel.Player.Mode = new ClickMode.Build(id); panel.Close(); kit.Refresh(); },
@@ -23,14 +26,14 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
             // A mine costs nothing to mark, so it lists what each of its stages takes instead.
             cell.MouseEntered += () => details.Text = id switch {
                 ThingKind.Tunnel => $"{def.Name}\n{def.Description}",
-                ThingKind.Mine => $"{def.Name}\n{PageText.MinePlan(world)}",
-                ThingKind.Pier => $"{def.Name}\n{def.Description}\n\nBuild with: {PageText.Needs(world, world.Data.PierMaterials)}",
-                _ => $"{def.Name}\n{def.Description}\n\nNeeds: {PageText.Needs(world, def.Cost)}"
+                ThingKind.Mine => $"{def.Name}\n{PlanNeeds(world, id, explainMineMarking: true)}",
+                _ => $"{def.Name}\n{def.Description}\n\n{PlanNeeds(world, id)}"
             };
             live.Watch(() => world.Backpack.Has(def.Cost), ready => cell.Modulate = ready ? Colors.White : Style.Unready);
             grid.AddChild(cell);
         }
-        var (remove, _) = ItemSlot.Create("remove"); remove.Icon = Icons.Of("line_trash"); remove.TooltipText = "Remove\nLMB: pick buildings to take down";
+        var (remove, _) = ItemSlot.Create("remove"); remove.Icon = Icons.Of("line_trash");
+        TooltipTemplate.Set(remove, "Remove", shortcuts: [new("", "Pick buildings to take down")]);
         remove.AddThemeColorOverride(ItemSlot.IconNormal, Style.Brick); remove.AddThemeColorOverride("icon_hover_color", Style.Brick); remove.AddThemeColorOverride("icon_pressed_color", Style.Brick);
         void StartRemoving() { panel.Player.Mode = new ClickMode.Remove(); panel.Close(); kit.Refresh(); }
         // A click with a plan held on the cursor lets go of the plan first.
@@ -39,4 +42,39 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
         grid.AddChild(remove);
         AddChild(details);
     }
+
+    /// <summary>A plan's requirements, read again when the popup opens so the materials shown match the backpack.</summary>
+    internal static void SetPlanTooltip(ItemSlot slot, World world, ThingKind kind, TooltipTemplate.Shortcut[] shortcuts) {
+        const float width = 390;
+        var plan = world.Data.Buildings[kind];
+        TooltipTemplate.Set(slot, plan.Name, "Building plan", plan.Description, details: PlanNeeds(world, kind),
+            detailBody: kind == ThingKind.Tunnel ? null : () => PlanMaterials(world, kind, width),
+            descriptionWidth: width, shortcuts: shortcuts);
+    }
+
+    private static Control PlanMaterials(World world, ThingKind kind, float width) {
+        if (kind == ThingKind.Pier) return TooltipTemplate.Requirements(world, world.Data.PierMaterials, "Build with");
+        if (kind != ThingKind.Mine) return TooltipTemplate.Requirements(world, world.Data.Buildings[kind].Cost);
+        var body = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        body.AddThemeConstantOverride("separation", 5);
+        var (opening, finishing, complete) = PageText.MinePlanStages(world);
+        body.AddChild(Note(opening));
+        body.AddChild(TooltipTemplate.Requirements(world, world.Data.Mine.Materials, "Stage 2", showShortages: false));
+        body.AddChild(Note(finishing));
+        body.AddChild(Note(complete));
+        return body;
+
+        Label Note(string text) {
+            var note = Style.Text(text, 14, Style.Rim, wrap: true);
+            note.CustomMinimumSize = new Vector2(width, 0);
+            return note;
+        }
+    }
+
+    private static string PlanNeeds(World world, ThingKind kind, bool explainMineMarking = false) => kind switch {
+        ThingKind.Tunnel => "",
+        ThingKind.Mine => PageText.MinePlan(world, explainMineMarking),
+        ThingKind.Pier => $"Build with: {PageText.Needs(world, world.Data.PierMaterials)}",
+        _ => $"Needs: {PageText.Needs(world, world.Data.Buildings[kind].Cost)}"
+    };
 }

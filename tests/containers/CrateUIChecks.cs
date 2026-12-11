@@ -1,7 +1,9 @@
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using static Checks;
+using static PlayerSteps;
 using static SetupSteps;
 using static WorldSteps;
 
@@ -16,6 +18,22 @@ public partial class Game {
         await TestClean(CheckCratePutIntoCrateStopsAtWarning);
     }
 
+    /// <summary>A packed crate's page gives way to the backpack's once the last item is taken out of the crate.</summary>
+    private async Task CheckEmptiedCrateGivesWayToTheBackpack() {
+        string packed = PackCrate(Hosted, ("berries", 1));
+        await KeyStroke(Key.Tab);
+        var crate = await ShownBagCellOf(packed);
+        Require(crate.TooltipText.StartsWith("Wood crate\n1 Berries\n", StringComparison.Ordinal)
+            && crate.TooltipText.EndsWith("\nDouble click: Open\nAlt-click: Recipe map", StringComparison.Ordinal),
+            "the packed crate should list its goods without a prefix and say how to open it");
+        await DoubleClick(crate);
+        await Until(() => panel.HeadingTitle.Text == "Wood crate", "the packed crate opening", 2);
+        await Holding(Key.Shift, async () => await Click(await Showing(0, c => c.TooltipText.StartsWith("Berries"))));
+        await Until(() => panel.Page == Page.Backpack && bag.Visible, "the emptied crate's page giving way to the backpack's", 3);
+        await CloseWithEsc();
+        Drop(Hosted, "crate", 1); Drop(Hosted, "berries", 1); await Frames();
+    }
+
     /// <summary>Wood left on the cursor after filling one crate can be put into another after walking to it.</summary>
     private async Task CheckStackLargerThanCrateFillsItAndRestStaysHeld() {
         var home = Hosted.Player;
@@ -24,7 +42,7 @@ public partial class Game {
         var crates = new[] { Hosted.Add(ThingKind.Crate, world.Player + new Vector2(-1, 0)), Hosted.Add(ThingKind.Crate, world.Player + new Vector2(5, -5)) };
         int cap = world.Data.CrateCapacity;
         await ClickOn(crates[0]);
-        await Carry(Cell(1, c => c.TooltipText.Contains("Wood · 64 total")), Cell(0, c => c.TooltipText == ""));
+        await Carry(BagCellOf("wood"), Cell(0, c => c.TooltipText == ""));
         await Until(() => crates[0].Inventory["wood"] == cap, "the held stack filling the crate", 2);
         Require(world.Held is { Item: "wood", Count: var rest } && rest == 64 - cap, "What did not fit into the crate must stay held.");
         Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.D, Keycode = Key.D, Pressed = true });
@@ -48,32 +66,34 @@ public partial class Game {
         var placed = Hosted.PlaceCrate("crate", Hosted.Player + new Vector2(0, 2))!;
         // The stone keeps the crate from emptying, which would close its page, when the berries come out.
         Hosted.Transfer(Hosted.Backpack, placed.Inventory, "berries", 5); Hosted.Transfer(Hosted.Backpack, placed.Inventory, "stone", 1); Hosted.PickUpCrate(placed);
+        string packed = Hosted.Backpack.Items.Keys.First(World.IsPacked);
         int berries = Hosted.Backpack["berries"];
         await KeyStroke(Key.Tab);
-        await DoubleClick(await Showing(0, c => c.TooltipText.StartsWith("Wood crate of")));
+        await DoubleClick(await ShownBagCellOf(packed));
         await Until(() => panel.Visible && panel.HeadingTitle.Text == "Wood crate", "a double click on a packed crate in the backpack opening it", 2);
         await Holding(Key.Shift, async () => await Click(await Showing(0, c => c.TooltipText.StartsWith("Berries"))));
         await Until(() => world.Backpack["berries"] == berries + 5, "Shift on berries in the open crate taking the stack out into the backpack", 2);
         await Holding(Key.Shift, async () => await Click(await Showing(1, c => c.TooltipText.StartsWith("Berries"))));
         await Until(() => world.Backpack["berries"] == berries, "Shift on the berries in the backpack packing that stack back into the open crate", 2);
         await CloseWithEsc();
-        Drop(Hosted, world.Backpack.Items.Keys.First(World.IsPacked)); Give(Hosted, "berries", carried); await Frames();
+        Drop(Hosted, packed); Give(Hosted, "berries", carried); await Frames();
     }
     /// <summary>An empty crate opens as storage by double click, goods put in pack it, and picking up the open crate closes its page.</summary>
     private async Task CheckEmptyCrateOpensAsStorageAndClosesWhenPickedUp() {
         await CloseWithEsc();
         Give(Hosted, "crate", 1); Give(Hosted, "stone", 3);
         await KeyStroke(Key.Tab);
-        await DoubleClick(await Showing(0, c => c.TooltipText.StartsWith("Wood crate ·")));
+        await DoubleClick(await ShownBagCellOf("crate"));
         await Until(() => panel.Page == Page.Crate && Cells(0).Any(), "a double click on an empty crate opening it as storage", 2);
         await Carry(BagCell(c => c.TooltipText.StartsWith("Stone")), Cell(0, c => c.TooltipText == ""));
         await Until(() => world.Backpack.Items.Keys.Any(World.IsPacked) && Cells(0).Any(c => c.TooltipText.StartsWith("Stone")),
             "the stone packing the empty crate, whose page shows it", 2);
         Require(world.Backpack["crate"] == 0 && world.Backpack["stone"] == 0, "Packing the empty crate must use it and all three stone.");
-        await PickUp(BagCell(c => c.TooltipText.StartsWith("Wood crate of")));
+        string packed = world.Backpack.Items.Keys.First(World.IsPacked);
+        await PickUp(BagCellOf(packed));
         await Until(() => panel.Page == Page.Backpack, "picking up the open crate closing its page for the backpack's", 2);
         await KeyStroke(Key.Escape); await CloseWithEsc();
-        Drop(Hosted, world.Backpack.Items.Keys.First(World.IsPacked)); await Frames();
+        Drop(Hosted, packed); await Frames();
     }
     private async Task CheckCratePutIntoCrateStopsAtWarning() {
         var crate = Hosted.Add(ThingKind.Crate, world.Player + new Vector2(1, 0));
@@ -91,7 +111,7 @@ public partial class Game {
         // Two empty crates go down one after the other without opening, and placement ends with the last.
         Give(Hosted, "crate", 1);
         await CloseWithEsc(); await KeyStroke(Key.Tab);
-        await PickUp(Cell(0, c => c.TooltipText.StartsWith("Wood crate ·")));
+        await PickUp(BagCellOf("crate"));
         for (int placed = 1; placed <= 2; placed++) {
             var spot = SpotsNearby()
                 .First(p => world.Construction.PlacementBlock(ThingKind.Crate, p, "crate") == null && Uncovered(view.Screen(p)));
@@ -103,7 +123,7 @@ public partial class Game {
         }
         RemoveThings(Hosted, t => t.Kind == ThingKind.Crate && t != crate && t.Inventory.Count == 0);
         await ClickOn(crate);
-        await Carry(Cell(1, c => c.TooltipText.StartsWith("Wood crate")), Cell(0, c => c.TooltipText == ""));
+        await Carry(BagCellOf(packed), Cell(0, c => c.TooltipText == ""));
         Require(blackHole.Showing, "A crate put into a crate must show the nesting alert.");
         Require(blackHole.Asking, "A crate put into a crate must show the nesting warning.");
         await Until(() => world.Backpack[packed] == 1, "the crate going back to the backpack", 2);
@@ -112,7 +132,7 @@ public partial class Game {
         Require(!blackHole.Showing, "No must close the black hole question.");
         Require(world.Backpack[packed] == 1, "No must keep the packed crate in the backpack.");
         Require(world.Find(crate.Id) != null, "No must keep the placed crate on the ground.");
-        await Carry(await Showing(1, c => c.TooltipText.StartsWith("Wood crate")), Cell(0, c => c.TooltipText == ""));
+        await Carry(await ShownBagCellOf(packed), Cell(0, c => c.TooltipText == ""));
         await Click((Control)blackHole.FindChild("anomaly_yes", true, false));
         Require(ShowsChild(blackHole, "collapse") && !blackHole.Asking, "Yes must open the black hole.");
         await Until(() => blackHole.FindChild("game_over", true, false) is Control { Visible: true, Modulate.A: > .99f }, "the collapse ending on the game over screen", 10);

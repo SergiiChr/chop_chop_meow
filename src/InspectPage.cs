@@ -75,8 +75,8 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
             row.AddThemeConstantOverride("separation", 8);
             window.AddChild(Style.InWell(row));
             var slot = stationSlots.Slot(plumbingSlot, Plumbing.InstallMaterial, true,
-                count => $"Plumbing · {count}/{Plumbing.InstallCost} steel pipes\n{StationSlots.SlotHint}",
-                takes: held => held.Stack?.Item == Plumbing.InstallMaterial);
+                takes: held => held.Stack?.Item == Plumbing.InstallMaterial, status: count => $"Plumbing: {count}/{Plumbing.InstallCost} pipes",
+                controls: StationSlots.SlotHint);
             slot.Name = "plumbing_slot";
             row.AddChild(slot);
             var label = Style.Text("", 13, Style.Ink, wrap: true);
@@ -135,7 +135,7 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
 
     /// <summary>The backpack drawer, where Shift and Ctrl store into this thing.</summary>
     protected void StoreBagGrid(Func<string, bool>? wanted = null) =>
-        BagGridWithPlumbingSlot(id => moves.Stack(world.S.Backpack, thing.Inventory, id, thing), $"{BagHint}\nShift: store a stack · Ctrl: all of it", wanted);
+        BagGridWithPlumbingSlot(id => moves.Stack(world.S.Backpack, thing.Inventory, id, thing), "Shift: store a stack · Ctrl: all of it", wanted);
 
     /// <summary>Moves steel pipes to the building's Plumbing slot when a player Shift-clicks or Ctrl-clicks a stack.</summary>
     protected void BagGridWithPlumbingSlot(Action<string> move, string hint, Func<string, bool>? wanted) {
@@ -148,7 +148,7 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
 
     /// <summary>The backpack drawer, where Shift and Ctrl load this station.</summary>
     protected void LoadBagGrid(Func<string, bool> wanted) =>
-        BagGrid(id => world.LoadInput(thing, id, ItemMoves.Amount(world.S.Backpack, id)), $"{BagHint}\nShift: load a stack · Ctrl: all of it", wanted: wanted);
+        BagGrid(id => world.LoadInput(thing, id, ItemMoves.Amount(world.S.Backpack, id)), "Shift: load a stack · Ctrl: all of it", wanted: wanted);
 
     /// <summary>Whether the filter window is open.</summary>
     protected bool FiltersOpen => filters.Open;

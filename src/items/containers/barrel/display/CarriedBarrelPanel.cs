@@ -40,7 +40,7 @@ public partial class CarriedBarrelPanel(PageTools tools, int barrelSlot) : PageP
         AddButton("Put it down", () => { if (Item is string barrel) panel.Player.PlaceContainer(barrel, barrelSlot); });
         BagGrid(id => {
             if (Item is string barrel && CanPour(id)) world.MoveInBarrel(barrel, id, ItemMoves.Amount(world.S.Backpack, id), true, barrelSlot);
-        }, $"{BagHint}\nShift: pour a stack · Ctrl: all of it", wanted: CanPour, put: PutInBackpack);
+        }, "Shift: pour a stack · Ctrl: all of it", wanted: CanPour, put: PutInBackpack);
     }
 
     private void PutInBackpack(int slot, string item, int count) {

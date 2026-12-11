@@ -52,8 +52,7 @@ public partial class Game {
         await KeyStroke(Key.Tab);
         await Until(() => bag.Visible && world.Backpack[packed] == 1, "the packed crate entering the backpack");
         string bug = world.Data.Name(Firebugs.Item);
-        var cell = BagCell(c => c.TooltipText.StartsWith(world.Data.Name("crate") + " of ", System.StringComparison.Ordinal)
-            && c.TooltipText.Contains($"2 {bug}"));
+        var cell = BagCellOf(packed);
         Require(cell.TooltipText.Contains($"2 {bug}"), "the unopened crate should report both firebugs");
         RunUntil(Hosted, caught + 3 * Hosted.Data.DaySeconds);
         await Until(() => cell.TooltipText.Contains($"1 {bug}"), "the unopened crate reporting only the living firebug", 3);

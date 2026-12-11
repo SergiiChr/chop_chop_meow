@@ -59,8 +59,10 @@ These came from the user; change them only after asking.
   be made into shells again.
   Every kill from under 5 m takes a random limb off or, sometimes, leaves a gaping hole in the torso or the head, on
   people and wolves alike.
-- **Item text:** what the player says of an item shows on a line under its name in its tooltip and in its details on
-  the recipe map.
+- **Tooltips:** item slots, item previews, recipe cards, Buy buttons, and building plans share `TooltipTemplate`. A larger title names the item, with any status below it in gold. Its quoted description appears
+  in italics above the optional detail body and the shortcuts, one per line. Recipe ingredients and building materials share icon and quantity rows. Recipe tools and Buy delivery details have their own sections. A shotgun shows its loaded shells on a line of their own, under Damaged if
+  present. Mouse shortcuts show the relevant button on the shared mouse icon, with modifiers and the action as text.
+  Backpack tooltips omit the standard pickup hints. A stack's count stays on the slot badge. Item descriptions also show in the Recipe map details.
 - **Mining:** coal, iron and tin deposits need a carried pickaxe; loose pieces need no tool. A pickaxe hit on rock or ore chips a loose piece off one time in twenty, so loose iron exists only from mining.
 - **Fuel:** iron and tin smelt over coal or charcoal; wood only cooks food and makes charcoal. Charcoal cannot substitute for coal in steel.
 - **Steel:** needs iron, coal, a reinforced furnace and active bellows heat. Two assigned workers divide bellows and hauling.
@@ -1549,7 +1551,7 @@ It glows steadily and, every 10 seconds at a moment of its own, half as bright a
 It bobs about `FirebugShape.Height` and follows the world's position no faster than a dart, so the steps of its
 updates never show.
 
-`ItemDef.Description` is what the player says of an item; `GameData.DescriptionLine` gives it as a tooltip line.
+`ItemDef.Description` is what the player says of an item. `ItemTooltip` gives it a quoted line under the name and status in a tooltip.
 
 ### Diary
 
@@ -1995,7 +1997,8 @@ Input rule for every item slot, in the backpack, storage and stations alike (`Sl
 - Shift-click moves the stack clicked to the other inventory open, and Ctrl-click all of that item.
 - Right-clicking open ground uses the selected hotbar item (`PlayerControl.UseSelected`): food and drink are taken (`Hotbar.TakeSelected`), and a weapon is swung at the pointer through the same `PlayerControl.Strike` that Space uses.
   Right-clicking a resource starts gathering, and holding the button on a placed crate or barrel starts picking it up.
-  Right-clicking a hotbar slot uses the slot's item.
+  A hotbar slot's tooltip names what each mouse button does for that item, such as Equip for a tool or Eat for food.
+  The Recipe map shortcut is named Recipe map, and a packed crate lists its goods without a prefix.
 - A double click uses an item in the backpack or on the hotbar (`PagePanel.UseFromBag`, `Hotbar`): eats, drinks, lights or stows a torch, opens a crate as storage or selects a tool (`Hotbar.SelectTool`): on its hotbar slot, or in hand (`World.SelectInHand`, `PlayerState.InHand`) with no slot selected.
   On a slot with a use, a single click waits `SlotInput.DoubleClickMs` (200 ms) before it picks up. Food, bottles and torches allow `SlotInput.UseDoubleClickMs` (400 ms) in either inventory. Recipe cards use the shorter interval.
 - A slot acts when the button comes up over it, as a plain button does, so a page that draws itself again never takes the slot away under a press; let go of anywhere else, it does nothing.

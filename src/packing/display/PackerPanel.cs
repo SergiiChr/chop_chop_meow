@@ -11,14 +11,15 @@ public partial class PackerPanel(PageTools tools, Thing subject) : ThingPage(too
         var (chosen, _) = ItemSlot.Create("pack_good", 48); chosen.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         chosen.Icon = thing.Packs == "" ? null : Icons.Of(thing.Packs);
         chosen.Text = thing.Packs == "" ? "?" : "";
-        chosen.TooltipText = "Choose what to pack";
-        if (thing.Packs != "") {
+        const string choose = "Choose what to pack";
+        if (thing.Packs == "") chosen.TooltipText = choose;
+        else {
             kit.LinkRecipeMap(chosen, () => thing.Packs);
-            chosen.TooltipText += $"\n{RecipeMap.AltClickHint}";
+            ItemTooltip.SetPreview(chosen, world.Data, thing.Packs, controls: $"{choose}\n{RecipeMap.AltClickHint}");
         }
         chosen.Pressed += () => { memory.PackPicking = !memory.PackPicking; Redraw(); };
         pick.AddChild(chosen);
-        var packs = Style.Wrapped(thing.Packs == "" ? "Choose what to pack" : $"Packs {world.Data.Name(thing.Packs).ToLowerInvariant()}", 16);
+        var packs = Style.Wrapped(thing.Packs == "" ? choose : $"Packs {world.Data.Name(thing.Packs).ToLowerInvariant()}", 16);
         packs.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; packs.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         pick.AddChild(packs);
         if (memory.PackPicking || thing.Packs == "") GoodPicker();
@@ -34,10 +35,10 @@ public partial class PackerPanel(PageTools tools, Thing subject) : ThingPage(too
     private void GoodPicker() {
         var picker = new GridContainer { Columns = 7 }; picker.AddThemeConstantOverride("h_separation", 6); picker.AddThemeConstantOverride("v_separation", 6);
         Well(new VBoxContainer()).AddChild(picker);
-        foreach (var (id, def) in world.Data.Items.Where(p => world.Packable(p.Key)).OrderBy(p => p.Value.Name)) {
+        foreach (var (id, _) in world.Data.Items.Where(p => world.Packable(p.Key)).OrderBy(p => p.Value.Name)) {
             var (cell, _) = ItemSlot.Create($"pack_{id}", 44); cell.Icon = Icons.Of(id);
             kit.LinkRecipeMap(cell, () => id);
-            cell.TooltipText = $"{def.Name}\n{RecipeMap.AltClickHint}";
+            ItemTooltip.SetPreview(cell, world.Data, id, controls: RecipeMap.AltClickHint);
             if (id == thing.Packs) cell.AddThemeStyleboxOverride("normal", Style.SlotWanted);
             cell.Pressed += () => { world.SetPacking(thing, id); memory.PackPicking = false; Redraw(); };
             picker.AddChild(cell);
@@ -55,12 +56,18 @@ public partial class PackerPanel(PageTools tools, Thing subject) : ThingPage(too
         kit.LinkRecipeMap(cell, () => "crate");
         column.AddChild(cell);
         var fill = Style.PerBatch(""); column.AddChild(fill);
-        live.Watch(() => output.First() is string crate ? output.Object(crate)?.Contents?.Count ?? 0 : -1, packed => {
-            cell.AddThemeColorOverride(ItemSlot.IconNormal, packed >= 0 ? Colors.White : Style.Ghost);
-            string label = packed == 0 ? "Empty crate · take it out to keep packing" : packed == world.Data.CrateCapacity ? "Full crate" : "Crate being packed";
-            cell.TooltipText = packed < 0 ? "The crate being packed shows here" : $"{label}\n{StationSlots.SlotHint}";
-            cell.TooltipText += $"\n{RecipeMap.AltClickHint}";
-            fill.Text = $"{Math.Max(0, packed)} / {world.Data.CrateCapacity}";
+        live.Watch(() => {
+            string? crate = output.First();
+            return (Crate: crate, Packed: crate == null ? 0 : output.Object(crate)?.Contents?.Count ?? 0);
+        }, now => {
+            var (crate, packed) = now;
+            cell.AddThemeColorOverride(ItemSlot.IconNormal, crate != null ? Colors.White : Style.Ghost);
+            if (crate != null) {
+                string label = packed == 0 ? "Empty crate · take it out to keep packing" : packed == world.Data.CrateCapacity ? "Full crate" : "Crate being packed";
+                ItemTooltip.Set(cell, world, crate, output.Object(crate), status: $"{label}\n{packed}/{world.Data.CrateCapacity} spaces",
+                    controls: $"{StationSlots.SlotHint} · {RecipeMap.AltClickHint}");
+            } else ItemTooltip.SetPreview(cell, world.Data, "crate", status: "The crate being packed shows here", controls: RecipeMap.AltClickHint);
+            fill.Text = $"{packed} / {world.Data.CrateCapacity}";
         });
         return column;
     }

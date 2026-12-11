@@ -34,16 +34,10 @@ public partial class BarrelPanel(PageTools tools, Thing subject) : ThingPage(too
     internal static void ShowContents(GameData data, LiveUpdates live, ItemSlot cell, Badge count, Func<string> liquid, Func<int> liters, string takeHint) {
         live.Watch(() => (item: liquid(), held: liters()), value => {
             var (item, held) = value;
-            string what = item == BerryJam.Liquid ? "Berry jam" : "Water";
             cell.Icon = Icons.Of(item);
             cell.AddThemeColorOverride(ItemSlot.IconNormal, held > 0 ? Colors.White : Style.Ghost);
             count.Text = $"{held}/{Barrel.Capacity} L";
-            string title = $"{what} · {held}/{Barrel.Capacity} L";
-            if (held > 0 && FoodDescription.Of(data, item) is ItemDef food) FoodDescription.SetTooltip(cell, title, item, food);
-            else {
-                cell.Popup = null;
-                cell.TooltipText = $"{title}\n{takeHint}\nPut a filled vessel here to pour";
-            }
+            ItemTooltip.Set(cell, data, item, $"{held}/{Barrel.Capacity} L", $"{takeHint}\nPut a filled vessel here to pour");
         });
     }
 }

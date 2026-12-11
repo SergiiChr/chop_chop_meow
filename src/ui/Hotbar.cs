@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Godot;
+using Shortcut = ChopChopMeow.TooltipTemplate.Shortcut;
 
 namespace ChopChopMeow;
 
@@ -13,6 +14,8 @@ public partial class Hotbar : PanelContainer {
     private readonly World world;
     private readonly SidePanel panel;
     private readonly HeldCursor cursor;
+
+    private static readonly Shortcut[] PlanShortcuts = [new("", "Build"), ItemTooltip.RecipeMapShortcut];
 
     public System.Collections.Generic.List<ItemSlot> Buttons { get; } = new();
     /// <summary>The diary's badge, shown once the player has found part of the diary, with a dot while a day waits to be read.</summary>
@@ -141,7 +144,7 @@ public partial class Hotbar : PanelContainer {
     }
 
     // What each slot shows, so a slot is redrawn only when its item, count or selection changes: redrawing builds text and styles.
-    private readonly (string Id, int Count, bool Active, int Life, int Bugs, int PackedCount, bool Damaged)?[] shownSlots = new (string, int, bool, int, int, int, bool)?[9];
+    private readonly (string Id, int Count, bool Active, int Life, int Bugs, int PackedCount, bool Damaged, bool TorchLit, string? Liquid)?[] shownSlots = new (string, int, bool, int, int, int, bool, bool, string?)?[9];
     public void Refresh() {
         var me = world.Me;
         bool badgeShown = Diary.Started(me) && !(stampDiary && panel.ReadingSheet.Visible);
@@ -161,11 +164,11 @@ public partial class Hotbar : PanelContainer {
             bool lantern = Lanterns.IsItem(id);
             var unit = world.S.Backpack.Object(id);
             int bugs = count > 0 && lantern ? Lanterns.BugCount(unit) : -1;
-            var shown = (id, count, active, life, bugs, Shotguns.Is(id) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0, Shotguns.Damaged(unit));
+            var shown = (id, count, active, life, bugs, Shotguns.Is(id) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0, Shotguns.Damaged(unit), id == World.TorchItem && world.TorchLit, Vessels.LiquidIn(unit));
             if (shownSlots[slot] == shown) continue;
             shownSlots[slot] = shown;
             button.Controls!.SetItem(world.Data, id);
-            bool building = world.Data.IsBuilding(id);
+            bool building = world.Data.TryBuilding(id, out var kind);
             var badge = Counts[slot];
             if (building || count == 0) badge.SetCount("");
             else if (count == 1 && Barrel.Is(id)) badge.SetCount($"{Vessels.LitersIn(unit)}/{Barrel.Capacity} L");
@@ -175,21 +178,49 @@ public partial class Hotbar : PanelContainer {
             else badge.SetStack(count, bugs);
             button.Icon = string.IsNullOrEmpty(id) ? null : Icons.Of(Vessels.LookOf(world.Data, id, unit));
             button.Disabled = !building && (string.IsNullOrEmpty(id) || count == 0);
-            string title = $"Hotbar slot {slot + 1}";
             button.Popup = null;
-            if (id.Length == 0) button.TooltipText = $"{title} · empty · put an item or plan here";
-            else if (FoodDescription.Of(world.Data, id, unit) is ItemDef food)
-                FoodDescription.SetTooltip(button, $"{title} · {world.Describe(id, unit)} · {count} carried", FoodDescription.Eaten(id, unit), food);
+            if (id.Length == 0) button.TooltipText = $"Hotbar slot {slot + 1} · empty · put an item or plan here";
+            else if (building) PlansPanel.SetPlanTooltip(button, world, kind, PlanShortcuts);
             else {
-                string clicks = lantern ? "LMB: select · RMB: open for refill · Double LMB: take in hand or stow" : "LMB: select · RMB or Double LMB: use";
-                button.TooltipText = $"{title} · {world.Describe(id, unit)} · {(building ? "building plan" : $"{count} carried")}{world.Data.DescriptionLine(id)}{PageText.FirebugLifeLine(life)}\n{clicks}";
-                if (!building) button.TooltipText += $"\n{RecipeMap.AltClickHint}";
+                string status = life < 0 ? "" : PageText.FirebugLife(life);
+                ItemTooltip.Set(button, world, id, unit, status,
+                    shortcuts: count == 0 ? ItemTooltip.RecipeMapOnly : ItemShortcuts(id, unit));
             }
             // The selected slot gets an orange rim.
             button.AddThemeStyleboxOverride("normal", active ? Style.SlotWanted : Style.SlotNormal);
             button.AddThemeStyleboxOverride("disabled", active ? Style.SlotWanted : Style.SlotNormal);
         }
     }
+
+    /// <summary>Names the selection and direct actions that the slot's three mouse bindings perform.</summary>
+    private Shortcut[] ItemShortcuts(string id, Item? unit) {
+        string select = id is "crate" or Explosives.Item || Barrel.Is(id) ? "Place"
+            : world.Data.ItemDefinition(id) is { Tool: not "" } ? "Equip" : "Select";
+        string? doublePress = id == World.TorchItem ? world.TorchLit ? "Stow" : "Light"
+            : CarriedUseLabel(id, unit) ?? (UsesConsume(id, unit) ? null : select);
+        string? right = Lanterns.IsItem(id) ? "Open for refill" : id == World.TorchItem && world.TorchLit ? select : doublePress;
+        if (right == null || doublePress == null) return [new("", select), ItemTooltip.RecipeMapShortcut];
+        return [new("", select), new("", right, MouseButton.Right), new("Double", doublePress), ItemTooltip.RecipeMapShortcut];
+    }
+
+    /// <summary>The direct use shared by the backpack and hotbar, or no action if the item cannot be used this way.</summary>
+    internal string? CarriedUseLabel(string id, Item? unit) {
+        if (UsesConsume(id, unit)) {
+            if (Water.IsBottle(id) || Bucket.Is(id))
+                return Vessels.LiquidIn(unit) is string liquid ? world.Data.VesselOf(id, liquid) switch {
+                    { Hunger: > 0 } => "Eat",
+                    { Thirst: > 0 } => "Drink",
+                    _ => null
+                } : null;
+            return world.Data.ItemDefinition(id) switch { { Hunger: > 0 } => "Eat", { Thirst: > 0 } => "Drink", _ => null };
+        }
+        if (id == World.TorchItem) return "Light or stow";
+        if (Lanterns.IsItem(id)) return "Take in hand or stow";
+        return World.IsCrate(id) || Barrel.Is(id) ? "Open" : null;
+    }
+
+    // Raw food and empty bottles go through Consume to explain why nothing was eaten or drunk.
+    private bool UsesConsume(string id, Item? unit) => Water.IsBottle(id) || Bucket.Is(id) && Vessels.LitersIn(unit) > 0 || world.Data.IsConsumable(id);
 
     /// <summary>The item selected: the tool in hand, or else the item on the selected hotbar slot; null for none.</summary>
     public string? ActiveItem() {
@@ -229,7 +260,7 @@ public partial class Hotbar : PanelContainer {
     /// </summary>
     public bool UseItem(string id, int stack = -1) {
         // An empty bucket has nothing to drink, so it is taken in hand.
-        if (Water.IsBottle(id) || Bucket.Is(id) && Vessels.LitersIn(world.Backpack, id) > 0 || world.Data.IsConsumable(id)) kit.Run(() => { if (stack >= 0) FromStack(stack, () => world.Consume(id)); else world.Consume(id); });
+        if (UsesConsume(id, world.S.Backpack.Object(id))) kit.Run(() => { if (stack >= 0) FromStack(stack, () => world.Consume(id)); else world.Consume(id); });
         else if (id == World.TorchItem) {
             if (world.TorchLit) kit.Run(world.StowTorch);
             else kit.Run(() => world.UseTorch(Vector2.Zero));

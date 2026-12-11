@@ -27,7 +27,7 @@ public partial class Game {
         await KeyStroke(Key.Tab);
         await Until(() => bag.Visible && hotbar.Counts[8].Text == "3", "the hotbar showing three live firebugs", 3);
         var full = BagCellOf(charged).GetNode<Badge>("count");
-        var dark = BagCell(c => c.TooltipText.StartsWith(Lanterns.EmptyName, System.StringComparison.Ordinal)).GetNode<Badge>("count");
+        var dark = BagCellOf(empty).GetNode<Badge>("count");
         Require(full.Text == "3" && dark.Text == "0" && full.GetThemeColor("font_color") == Style.FirebugGreen
             && hotbar.Counts[8].GetThemeColor("font_color") == Style.FirebugGreen, "firebug badges should be green even though each lantern is a single item");
         foreach (var badge in new[] { full, dark, hotbar.Counts[8] }) {
@@ -147,7 +147,7 @@ public partial class Game {
         int bugsBefore = Hosted.Backpack[Firebugs.Item];
         Require(GiveFirebugs(Hosted, 12) == 12, "an empty lantern and twelve fresh firebugs should fit");
         await KeyStroke(Key.Tab);
-        await RightClick(BagCell(c => c.TooltipText.StartsWith(Lanterns.EmptyName, System.StringComparison.Ordinal)));
+        await RightClick(BagCellOf(item));
         Require(panel.HeadingTitle.Text == "Empty lantern", "opening the carried empty lantern should show its name");
         await Click(FindButton(panel, "Put it down")!);
         var home = world.Player;
@@ -165,7 +165,7 @@ public partial class Game {
         Require(heldBefore >= 12, "the cursor should hold enough firebugs for a fill and an overflow");
         await RightClick(slot);
         await Until(() => Lanterns.BugCount(lantern.Lantern) == 1 && panel.HeadingTitle.Text == "Lantern", "the first firebug filling and renaming the lantern", 4);
-        Require(slot.TooltipText.StartsWith("Average life left", System.StringComparison.Ordinal),
+        Require(slot.TooltipText.StartsWith("Firebug\nAverage life left:", System.StringComparison.Ordinal),
             "checking the lantern's firebug stack should show its average remaining life");
         await RightClick(slot);
         await Until(() => Lanterns.BugCount(lantern.Lantern) == 2 && OnPage("lantern_firebug_count") is Label { Text: "2/10" }, "the second firebug updating the count", 4);

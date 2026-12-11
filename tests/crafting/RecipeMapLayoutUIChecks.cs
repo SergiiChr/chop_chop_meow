@@ -13,7 +13,13 @@ public partial class Game {
         var chest = await OpenFilters(ThingKind.Chest);
         await Click(Named("filter_add_in")!);
         var original = chest.Inventory.InputFilter.ToArray();
-        await Click(Named("pick_stone")!, alt: true);
+        var stone = (ItemSlot)Named("pick_stone")!;
+        var tooltip = stone.Popup?.Invoke();
+        try {
+            Require(tooltip?.FindChild("tooltip_title", true, false) is Label { Text: "Stone" },
+                "the filter picker should give Stone the same item tooltip title as a backpack slot");
+        } finally { tooltip?.Free(); }
+        await Click(stone, alt: true);
         Require(recipeMap.Visible && recipeMap.Chosen == "stone" && original.SequenceEqual(chest.Inventory.InputFilter),
             "Alt-clicking Stone in the picker must open the Recipe map without changing the input filter.");
         await KeyStroke(Key.Escape);
@@ -274,7 +280,7 @@ public partial class Game {
         await OpenRecipeMap();
         var jam = (ItemSlot)RecipeMapCard("canned_jam");
         Require(HasLabel(jam, "?") && !HasLabel(jam, "Canned jam") && !ShowsIcon(jam) &&
-            !jam.TooltipText.Contains("Canned jam"),
+            !jam.TooltipText.Contains("Canned jam") && jam.Popup == null,
             "An undiscovered entry must show a question mark without a name or icon.");
         Require(recipeMap.NodeOf("canned_jam")!.FindChild("also_tin_can", true, false) == null,
             "An undiscovered recipe must not expose ingredients as map chips.");
@@ -319,6 +325,12 @@ public partial class Game {
         Achieve(Hosted, "canned_jam");
         await Until(() => HasLabel(product, "Canned jam") && ShowsIcon(product),
             "the newly discovered jam showing its name and icon in the open Item tree", 2);
+        var tooltip = product.Popup?.Invoke();
+        try {
+            Require(tooltip?.FindChild("tooltip_title", true, false) is Label { Text: "Canned jam" }
+                && product.TooltipText.Contains(RecipeMap.ItemTreeHint),
+                "the revealed product should use the item template while retaining its Item tree shortcut");
+        } finally { tooltip?.Free(); }
         await Click(product, alt: true);
         await ItemTreeShows("canned_jam");
         await Click((Control)recipeMap.FindChild("item_tree_root_canned_jam", true, false));

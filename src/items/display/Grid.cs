@@ -30,10 +30,11 @@ public partial class PagePanel {
     /// <paramref name="batch"/> is what a Ctrl- or Shift-click on a stack does, and <paramref name="use"/> what a double click does.
     /// With <paramref name="eats"/>, a double click on food or drink eats or drinks it where it lies instead.
     /// <paramref name="put"/>, given a slot and a number of units, puts them down instead of the move to that slot.
+    /// With <paramref name="doubleClickLabel"/>, the tooltip shows the item's backpack shortcuts, with the label giving what double click does.
     /// The inventory is re-read on each refresh because death replaces the backpack object.
     /// With <paramref name="wanted"/>, stacks it names are rimmed in orange and the rest fade, so what the open page takes stands out.
     /// </summary>
-    protected GridContainer NewInventoryGrid(Func<Inventory> inventory, Thing? container, Action<string>? batch, string hint, Func<HeldCursor, bool>? takes = null, Func<string, bool>? wanted = null, int columns = GridColumns, float size = 52, Action<string>? use = null, Action<int, string, int>? put = null, Func<string, bool>? open = null, bool eats = false) {
+    protected GridContainer NewInventoryGrid(Func<Inventory> inventory, Thing? container, Action<string>? batch, string hint, Func<HeldCursor, bool>? takes = null, Func<string, bool>? wanted = null, int columns = GridColumns, float size = 52, Action<string>? use = null, Action<int, string, int>? put = null, Func<string, bool>? open = null, bool eats = false, Func<string, Item?, string?>? doubleClickLabel = null) {
         var grid = NewGrid(columns);
         if (eats) use = id => world.Consume(inventory(), id);
         if (size < 52) { grid.AddThemeConstantOverride("h_separation", 8); grid.AddThemeConstantOverride("v_separation", 8); }
@@ -80,9 +81,9 @@ public partial class PagePanel {
             if (world.HeldBox is not Inventory from || from == inventory() || world.FillBlock(from, inventory(), item, container) is not string dry) return true;
             kit.Notify(dry); return false;
         }
-        // What each slot last drew: its stack, the inventory's total of that item and whether the stack is bound to the hotbar. A slot is redrawn only when they change.
+        // What each slot last drew: its stack, the item's state and whether the stack is bound to the hotbar.
         var current = new List<(string Item, int Count)>();
-        var drawn = new List<(string? Item, int Count, int Total, bool Bound, int Life, int Bugs, int PackedCount, bool Damaged)>();
+        var drawn = new List<(string? Item, int Count, bool Bound, int Life, int Bugs, int PackedCount, bool Damaged, string? Liquid)>();
         live.Add(() => {
             var held = inventory();
             held.FillStacks(current);
@@ -96,11 +97,11 @@ public partial class PagePanel {
                 // An object lies alone in the cell its key names.
                 var unit = stacks[i] is (string key, _) && ChopChopMeow.Item.IsKey(key) ? held.Layout[i].Units![0] : null;
                 var looks = stacks[i] is (string item, int n)
-                    ? (item, n, held[item], bound, item == Firebugs.Item ? world.Firebugs.AverageMinutes(held, i) : -1, Lanterns.IsItem(item) ? Lanterns.BugCount(unit) : -1, Shotguns.Is(item) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0, Shotguns.Damaged(unit))
-                    : ((string?)null, 0, 0, false, -1, -1, 0, false);
+                    ? (item, n, bound, item == Firebugs.Item ? world.Firebugs.AverageMinutes(held, i) : -1, Lanterns.IsItem(item) ? Lanterns.BugCount(unit) : -1, Shotguns.Is(item) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0, Shotguns.Damaged(unit), Vessels.LiquidIn(unit))
+                    : ((string?)null, 0, false, -1, -1, 0, false, null);
                 if (first || looks != drawn[i]) {
                     drawn[i] = looks;
-                    Redraw(cell, count, stacks[i], unit, held, bound, drawn[i].Life, drawn[i].Bugs);
+                    Redraw(cell, count, stacks[i], unit, bound, drawn[i].Life, drawn[i].Bugs);
                 }
                 if (shown[i] == i < visible && !first) continue;
                 shown[i] = i < visible;
@@ -110,7 +111,7 @@ public partial class PagePanel {
             first = false;
         });
         return grid;
-        void Redraw(ItemSlot cell, Badge count, (string Item, int Count)? stack, ChopChopMeow.Item? unit, Inventory held, bool bound, int life, int bugs) {
+        void Redraw(ItemSlot cell, Badge count, (string Item, int Count)? stack, ChopChopMeow.Item? unit, bool bound, int life, int bugs) {
             cell.Controls!.SetItem(world.Data, stack?.Item ?? "");
             cell.Icon = stack is (string shows, _) ? Icons.Of(Vessels.LookOf(world.Data, shows, unit)) : null;
             var contents = stack is (string crate, _) && World.IsPacked(crate) ? unit?.Contents : null;
@@ -127,13 +128,19 @@ public partial class PagePanel {
             if (wanted != null) cell.AddThemeColorOverride(ItemSlot.IconNormal, stack == null || takes ? Colors.White : Style.Faded);
             // A backpack stack bound to the hotbar has the selected hotbar slot's rim.
             cell.AddThemeStyleboxOverride("normal", takes || bound ? Style.SlotWanted : Style.SlotNormal);
-            string clicks = open != null && stack is (string itemToOpen, _) && Lanterns.IsItem(itemToOpen)
-                ? "LMB: pick up · RMB: open for refill · Double LMB: take in hand or stow" : hint;
             cell.Popup = null;
             if (stack is not (string named, _)) { cell.TooltipText = ""; return; }
-            string title = contents != null ? world.Describe(named, unit) : $"{world.Describe(named, unit)} · {held[named]} total";
-            if (FoodDescription.Of(world.Data, named, unit) is ItemDef food) FoodDescription.SetTooltip(cell, title, FoodDescription.Eaten(named, unit), food);
-            else cell.TooltipText = $"{title}{world.Data.DescriptionLine(named)}{PageText.FirebugLifeLine(life)}\n{clicks} · {RecipeMap.AltClickHint}";
+            string status = life < 0 ? "" : PageText.FirebugLife(life);
+            var shortcuts = doubleClickLabel == null ? null : BackpackShortcuts(named, doubleClickLabel(named, unit));
+            ItemTooltip.Set(cell, world, named, unit, status, shortcuts == null ? $"{hint}\n{RecipeMap.AltClickHint}" : hint, shortcuts);
+        }
+
+        TooltipTemplate.Shortcut[] BackpackShortcuts(string item, string? action) {
+            if (action == null) return ItemTooltip.RecipeMapOnly;
+            var useItem = new TooltipTemplate.Shortcut("Double", action);
+            return open != null && Lanterns.IsItem(item)
+                ? [new("", "Open for refill", MouseButton.Right), useItem, ItemTooltip.RecipeMapShortcut]
+                : [useItem, ItemTooltip.RecipeMapShortcut];
         }
     }
 

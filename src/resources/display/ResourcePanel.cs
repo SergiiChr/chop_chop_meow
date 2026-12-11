@@ -29,7 +29,7 @@ public partial class ResourcePanel(PageTools tools, Thing subject) : ThingPage(t
         var (slot, count) = ItemSlot.Create($"resource_{item}");
         slot.Icon = Icons.Of(item);
         kit.LinkRecipeMap(slot, () => item);
-        slot.TooltipText = $"{world.Data.Name(item)}\n{RecipeMap.AltClickHint}";
+        ItemTooltip.SetPreview(slot, world.Data, item, controls: RecipeMap.AltClickHint);
         stock.AddChild(slot);
         if (amount != null) live.Watch(amount, units => count.Text = units.ToString());
     }
@@ -55,8 +55,8 @@ public partial class ResourcePanel(PageTools tools, Thing subject) : ThingPage(t
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 12);
         row.AddChild(stationSlots.Slot(thing.Inventory, Water.Liquid, true,
-            count => $"Water · {count}/{TreePlanting.WaterNeeded} L",
-            takes: held => held.Stack is { Box: 0 } stack && TreePlanting.NeedsWater(thing) && Barrels.CanPourWater(world.Data, stack.Item, world.S.Backpack.Object(stack.Item))));
+            takes: held => held.Stack is { Box: 0 } stack && TreePlanting.NeedsWater(thing) && Barrels.CanPourWater(world.Data, stack.Item, world.S.Backpack.Object(stack.Item)),
+            status: count => $"{count}/{TreePlanting.WaterNeeded} L", controls: "Put a filled vessel here to pour"));
         var need = Style.Text("", 13, Style.Ink, wrap: true);
         need.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         need.SizeFlagsVertical = SizeFlags.ShrinkCenter;

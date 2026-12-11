@@ -30,10 +30,10 @@ public partial class Game {
             "The price sheet must open with the trading post and have no separate toggle or close button.");
         await ShowBackpack();
         int woodBefore = world.Backpack["wood"];
-        await Holding(Key.Shift, () => Click(BagCell(c => c.TooltipText.StartsWith("Wood ·"))));
+        await Holding(Key.Shift, () => Click(BagCellOf("wood")));
         Require(sign.Inventory.Count == 0 && world.Backpack["wood"] == woodBefore,
             $"Loose goods must stay in the backpack: the market only takes crates. Wood: {woodBefore} → {world.Backpack["wood"]}; post: {sign.Inventory.Count}.");
-        await Holding(Key.Shift, () => Click(BagCell(c => c.TooltipText.StartsWith("Wood crate of 12 Berries"))));
+        await Holding(Key.Shift, () => Click(BagCellOf(packed)));
         Require(sign.Inventory[packed] == 1 && world.Backpack[packed] == 0, "Shift-clicking a packed crate must load it into the market input.");
         int played = sounds.Played;
         await Click(Named("sell")!);
@@ -74,6 +74,17 @@ public partial class Game {
         Require(Named("buy_berries") == null,
             "The price sheet must not offer berries, which Town does not sell.");
         Require(Named("buy_water") != null, "The price sheet must offer water, which Town sells.");
+        var crate = (Named("buy_canned_meat_stew") as ItemSlot)?.Popup?.Invoke();
+        var single = (Named("buy_water") as ItemSlot)?.Popup?.Invoke();
+        try {
+            Require(crate?.FindChild("tooltip_title", true, false) is Label { Text: "Canned meat stew" }
+                && HasLabel(crate, "12 per crate") && HasLabel(crate, "Crates arrive in the mailbox.")
+                && HasMouseShortcut(crate, "Buy 1 crate") && HasMouseShortcut(crate, "Buy 5 crates", "Shift +")
+                && HasMouseShortcut(crate, "Buy 5 crates", "Ctrl +"), "a crate Buy tooltip must keep the lot, delivery, and bulk order shortcuts");
+            Require(single?.FindChild("tooltip_status", true, false) is Label price && price.Text.EndsWith(" coins")
+                && HasLabel(single, "Goods arrive in the mailbox.") && HasMouseShortcut(single, "Buy 1"),
+                "a single Buy tooltip must show the price and single order with delivery");
+        } finally { crate?.Free(); single?.Free(); }
         await Click(Named("buy_water")!);
         Require(world.Orders.Count == 1 && world.Orders[0].Buying, "Buy on the price sheet must order goods.");
         await Click(Named("hardhat")!);

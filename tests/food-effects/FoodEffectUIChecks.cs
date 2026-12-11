@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using Godot;
 using static Checks;
@@ -47,7 +48,7 @@ public partial class Game {
         var output = OnPage("output_meat_stew")!;
         Require(output.TooltipText.Contains("LMB:") && !output.TooltipText.Contains("Effects:"), "an empty output should still explain how to use the slot");
         table.Inventory.Add("meat_stew", 1);
-        await Until(() => output.TooltipText.StartsWith("Meat stew · 1/"), "the cooked stew in the output");
+        await Until(() => output.TooltipText.StartsWith("Meat stew\n1/", StringComparison.Ordinal), "the cooked stew in the output");
         Require(output.TooltipText.Contains("Hunger: fills to 150%\nEffects:") && !output.TooltipText.Contains("LMB:"),
             "a finished stew should show hunger and effects without the controls line");
         RemoveThings(Hosted, t => t == table);
@@ -59,7 +60,7 @@ public partial class Game {
         barrel.Inventory.Add(BerryJam.Liquid, 2);
         await ClickOn(barrel);
         var contents = OnPage("barrel_water")!;
-        Require(contents.TooltipText.StartsWith("Berry jam · 2/") && contents.TooltipText.Contains("Hunger: +100% per liter\nEffects:")
+        Require(contents.TooltipText.StartsWith("Berry jam\n2/50 L\n", StringComparison.Ordinal) && contents.TooltipText.Contains("Hunger: +100% per liter\nEffects:")
             && !contents.TooltipText.Contains("LMB:"), "jam in a barrel should show what one liter does without the controls line");
         RemoveThings(Hosted, t => t == barrel);
         await CloseWithEsc();
@@ -74,8 +75,10 @@ public partial class Game {
         await Until(() => world.Backpack["meat_stew"] == 1, "the stew in the backpack");
         var stew = BagCellOf("meat_stew");
         Require(stew.TooltipText.Contains("Hunger: fills to 150%\nEffects:\n• Well fed:")
-            && stew.TooltipText.Contains("• Protein recovery:") && !stew.TooltipText.Contains("LMB:"),
-            "the stew's description should show hunger and both effects with no controls line");
+            && stew.TooltipText.Contains("• Protein recovery:")
+            && stew.TooltipText.EndsWith("\nDouble click: Eat\nAlt-click: Recipe map", StringComparison.Ordinal)
+            && !stew.TooltipText.Contains("LMB:") && !stew.TooltipText.Contains("RMB:"),
+            "the stew tooltip should show hunger, both effects and Eat and Recipe map shortcuts without pickup hints");
         var restoreDiscoveries = TemporarilyDiscover(Hosted, "meat_stew");
         await Until(() => world.Had("meat_stew"), "the map knowing the meat stew recipe");
         await Click(stew, alt: true);

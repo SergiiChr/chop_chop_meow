@@ -33,6 +33,8 @@ Lines have no length limit, in place of the global guide's 120 characters: C#, G
 ## Architecture
 
 - Simulation lives in `World.cs` and never touches menus or rendering, so headless checks can run gameplay.
+- Use `TooltipTemplate` for shared tooltips. Supply mouse bindings as shortcut rows so every view uses the same button icon.
+  Keep an equivalent plain-text fallback. Contextual instructions stay as prose.
 - Inventory rules belong in `Inventory.cs`, not in individual worker jobs.
 - A job that more than one kind of place offers, such as Haul, is a class in `src/jobs/<job>/`; a place with its own way of doing it extends or overrides that class in the place's feature folder.
 - Keep parameters, tuning values and configuration in C# as constants, enums and static tables, so code references them directly and the compiler checks them.

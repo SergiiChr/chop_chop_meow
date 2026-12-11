@@ -9,18 +9,18 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
     private readonly World world = kit.World;
 
     /// <summary>
-    /// A slot bound to one item of an inventory: a click picks it up, and <paramref name="tooltip"/> words the amount held.
+    /// A slot bound to one item of an inventory: a click picks it up, and <paramref name="status"/> names what its amount means here.
     /// A held stack put on it goes in when <paramref name="takes"/> allows, with <paramref name="put"/> or as storage without one; with no <paramref name="takes"/> the slot takes nothing and shakes.
     /// </summary>
     /// <param name="look">The slot's rim, for one other than a plain input's or an output's.</param>
-    public ItemSlot Slot(Inventory box, string item, bool input, Func<int, string> tooltip, float size = 52, StyleBoxFlat? look = null, Func<HeldCursor, bool>? takes = null, Action<string, int>? put = null) {
+    public ItemSlot Slot(Inventory box, string item, bool input, float size = 52, StyleBoxFlat? look = null, Func<HeldCursor, bool>? takes = null, Action<string, int>? put = null, Func<int, string>? status = null, string controls = "") {
         var (cell, count) = ItemSlot.Create($"{(input ? "input" : "output")}_{item}", size);
         cell.Icon = Icons.Of(item);
         if ((look ?? (input ? null : Style.SlotWanted)) is StyleBoxFlat rim) cell.AddThemeStyleboxOverride("normal", rim);
         moves.TakeCell(cell, box, item, t, takes, put);
         // Redrawn only when the amount held or the firebugs' count or time left changes.
         bool lantern = Lanterns.IsItem(item);
-        var food = FoodDescription.Of(world.Data, item);
+        string actions = controls.Length == 0 ? RecipeMap.AltClickHint : $"{controls} · {RecipeMap.AltClickHint}";
         live.Watch(() => {
             int held = box[item];
             int life = item == Firebugs.Item && held > 0 ? world.Firebugs.AverageMinutes(box) : -1;
@@ -29,14 +29,13 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
         }, shown => {
             cell.AddThemeColorOverride(ItemSlot.IconNormal, shown.Held > 0 ? Colors.White : Style.Ghost);
             count.SetStack(shown.Held, shown.Bugs);
-            string hint = tooltip(shown.Held);
-            if (shown.Held > 0 && food != null) {
-                int lineEnd = hint.IndexOf('\n');
-                FoodDescription.SetTooltip(cell, lineEnd < 0 ? hint : hint[..lineEnd], item, food);
-            } else {
-                cell.Popup = null;
-                cell.TooltipText = $"{hint}{PageText.FirebugLifeLine(shown.Life)}\n{RecipeMap.AltClickHint}";
+            string detail = status?.Invoke(shown.Held) ?? "";
+            if (shown.Held == 0) {
+                ItemTooltip.SetPreview(cell, world.Data, item, detail.Length == 0 ? "Empty" : detail, actions);
+                return;
             }
+            if (shown.Life >= 0) detail = detail.Length == 0 ? PageText.FirebugLife(shown.Life) : detail + PageText.FirebugLifeLine(shown.Life);
+            ItemTooltip.Set(cell, world, item, status: detail, controls: actions);
         });
         return cell;
     }
@@ -113,17 +112,23 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
         string burns = world.FuelWords(recipe.Fuels);
         var accepted = new HBoxContainer { Name = "burns", TooltipText = $"{recipe.Name} burns {burns}", MouseFilter = Control.MouseFilterEnum.Stop };
         accepted.AddThemeConstantOverride("separation", 2);
-        foreach (string fuel in recipe.Fuels) { var icon = Style.Icon(Icons.Of(fuel), 22); icon.MouseFilter = Control.MouseFilterEnum.Pass; accepted.AddChild(icon); }
+        foreach (string fuel in recipe.Fuels) {
+            var icon = new ItemTooltipIcon(Icons.Of(fuel), 22);
+            ItemTooltip.SetPreview(icon, world.Data, fuel, status: $"Fuel for {recipe.Name}");
+            accepted.AddChild(icon);
+        }
         live.Watch(() => { string fuel = ShownFuel(); return (fuel, burner[fuel]); }, now => {
             var (fuel, held) = now;
             bool burnable = recipe.Fuels.Contains(fuel);
             cell.Icon = Icons.Of(fuel);
             cell.AddThemeColorOverride(ItemSlot.IconNormal, held > 0 && burnable ? Colors.White : held > 0 ? Style.Brick : Style.Ghost);
             count.SetStack(held, -1);
-            string hint = held > 0 && !burnable
-                ? $"Fuel · {world.Data.Name(fuel)} · {held}\n{recipe.Name} cannot burn it · take it out and load {burns}"
-                : $"Fuel · {(held > 0 ? world.Data.Name(fuel) : "empty")} · {held}/{burner.StackOf(fuel)}\nOne burns per batch · put {burns} here";
-            cell.TooltipText = $"{hint}\n{RecipeMap.AltClickHint}";
+            if (held > 0) {
+                string status = burnable ? $"{held}/{burner.StackOf(fuel)} fuel capacity\nOne burns per batch" : $"{recipe.Name} cannot burn it";
+                string load = burnable ? $"Put {burns} here" : $"Take it out and load {burns}";
+                ItemTooltip.Set(cell, world, fuel, status: status, controls: $"{SlotHint} · {load} · {RecipeMap.AltClickHint}");
+            } else ItemTooltip.SetPreview(cell, world.Data, fuel, $"0/{burner.StackOf(fuel)} fuel capacity\nOne burns per batch",
+                $"Put {burns} here · {RecipeMap.AltClickHint}");
             lasts.Text = burnable ? LiveText.Of(text => PageText.AppendDuration(text, held * batchSeconds)) : "";
         });
         return new FuelRow("line_flame", Style.Ember, cell, lasts, accepted);
@@ -148,14 +153,15 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
         Func<HeldCursor, bool>? takes = input ? held => held.Stack is { Box: 0 } stack && (stack.Item == item || world.Data.VesselOf(stack.Item) != null && Vessels.LiquidIn(world.S.Backpack.Object(stack.Item)) == item)
             : product && vessel == null ? held => held.Stack is { Box: 0 } stack && stack.Item == item : null;
         // The product goes back as into storage; an input loads through the station's own rules.
-        var cell = Slot(box, item, input, held => $"{world.Data.Name(item)} · {held}/{box.StackSize}{(vessel == null ? "" : " L")}\n{hint}", size, takes: takes,
-            put: product ? null : (held, units) => world.LoadInput(t, held, units));
+        string capacity = $"/{box.StackSize}{(vessel == null ? "" : " L")}";
+        var cell = Slot(box, item, input, size, takes: takes,
+            put: product ? null : (held, units) => world.LoadInput(t, held, units), status: held => $"{held}{capacity}", controls: hint);
         return Labelled(cell, perBatch);
     }
 
     /// <summary>
     /// A slot for objects each found by its own key: it shows the lanterns or the shotguns in the box together but takes
-    /// one at a time, each keeping what it holds, with the first one's firebugs counted on a lantern slot.
+    /// one at a time, each keeping what it holds. The tooltip describes the first object the slot gives, and a lantern slot counts its firebugs.
     /// </summary>
     private VBoxContainer ObjectSlot(string kind, bool input, string perBatch, float size) {
         var box = t.Inventory;
@@ -169,12 +175,17 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
         moves.TakeCell(cell, box, () => box.FirstOfKind(kind), t,
             held => held.Stack is { Box: 0 } stack && Item.IsKind(stack.Item, kind),
             input ? (item, units) => world.LoadInput(t, item, units) : null);
-        live.Watch(() => (Count: box.CountOfKind(kind), Bugs: lantern && box.FirstOfKind(kind) is string item ? Lanterns.BugCount(box, item) : -1), now => {
+        live.Watch(() => {
+            string? item = box.FirstOfKind(kind);
+            var unit = item == null ? null : box.Object(item);
+            return (Item: item, Count: box.CountOfKind(kind), Bugs: lantern && unit != null ? Lanterns.BugCount(unit) : -1,
+                Loaded: Shotguns.Loaded(unit), Damaged: Shotguns.Damaged(unit));
+        }, now => {
             cell.AddThemeColorOverride(ItemSlot.IconNormal, now.Count > 0 ? Colors.White : Style.Ghost);
             count.SetStack(now.Count, -1);
             firebugs?.SetStack(0, now.Bugs);
-            string name = lantern ? world.Lanterns.Name(now.Bugs) : world.Data.Name(kind);
-            cell.TooltipText = $"{name} · {now.Count}{world.Data.DescriptionLine(kind)}\n{SlotHint}";
+            if (now.Item is string item) ItemTooltip.Set(cell, world, item, box.Object(item), controls: $"{SlotHint} · {RecipeMap.AltClickHint}");
+            else ItemTooltip.SetPreview(cell, world.Data, kind, status: "Empty", controls: SlotHint);
         });
         return Labelled(cell, perBatch);
     }

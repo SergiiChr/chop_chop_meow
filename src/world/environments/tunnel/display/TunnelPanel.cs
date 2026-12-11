@@ -54,14 +54,15 @@ public partial class TunnelPanel(PageTools tools, Thing site) : ThingPage(tools,
     private void Materials() {
         var row = Well(new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center });
         foreach (var (item, amount) in TunnelProject.Materials) {
-            var cell = stationSlots.Slot(thing.Inventory, item, true, count => $"{world.Data.Name(item)} · {count} / {amount}",
+            var cell = stationSlots.Slot(thing.Inventory, item, true,
                 takes: held => held.Stack is { Box: 0 } stack && (stack.Item == item
                     || item == Water.Liquid && world.PoursInto(thing, thing.Inventory, stack.Item, world.S.Backpack.Object(stack.Item)) != null),
-                put: (good, units) => world.Tunnel.Supply(thing, good, units));
+                put: (good, units) => world.Tunnel.Supply(thing, good, units),
+                status: count => $"{count}/{amount}{(item == Water.Liquid ? " L" : "")} supplied");
             row.AddChild(StationSlots.Labelled(cell, item == Water.Liquid ? "/ 300 L" : $"/ {amount}"));
         }
         AddLabel("Fresh water can be poured from a vessel or supplied by plumbing.");
-        BagGridWithPlumbingSlot(id => world.Tunnel.Supply(thing, id, ItemMoves.Amount(world.S.Backpack, id)), BagHint, Wanted);
+        BagGridWithPlumbingSlot(id => world.Tunnel.Supply(thing, id, ItemMoves.Amount(world.S.Backpack, id)), "", Wanted);
     }
 
     private bool Wanted(string item) => world.Tunnel.Need(thing, item) > 0

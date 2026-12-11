@@ -11,7 +11,7 @@ public partial class CraftPanel(PageTools tools) : PagePanel(tools) {
         headingIcon.TooltipText = "Crafting by hand. A crafting bench works twice as fast.";
         AddChild(new RecipeBoard(kit, live, memory, panel, Redraw, null, null));
         CraftQueue();
-        BagGrid(null, BagHint, wanted: id => world.HandRecipes.Any(r => world.Data.Recipes[r].Inputs.ContainsKey(id)));
+        BagGrid(null, wanted: id => world.HandRecipes.Any(r => world.Data.Recipes[r].Inputs.ContainsKey(id)));
     }
 
     /// <summary>
@@ -42,7 +42,7 @@ public partial class CraftPanel(PageTools tools) : PagePanel(tools) {
     private VBoxContainer RecipeSlot(string name, string item, string perBatch, float size) {
         var (cell, _) = ItemSlot.Create(name, size); cell.Icon = Icons.Of(item);
         kit.LinkRecipeMap(cell, () => item);
-        cell.TooltipText = $"{world.Data.Name(item)}\n{RecipeMap.AltClickHint}";
+        ItemTooltip.SetPreview(cell, world.Data, item, controls: RecipeMap.AltClickHint);
         return StationSlots.Labelled(cell, perBatch);
     }
 }

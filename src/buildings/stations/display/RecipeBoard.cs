@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Godot;
+using Shortcut = ChopChopMeow.TooltipTemplate.Shortcut;
 
 namespace ChopChopMeow;
 
@@ -23,12 +24,21 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
     /// <summary>How far the hard hat on the recipe workers keep producing stands out over the top of a card.</summary>
     private const int HatRise = 18;
 
-    /// <summary>How many batches a click queues or takes off: 10 with Ctrl, 5 with Shift, else 1.</summary>
-    public static int Step => Input.IsKeyPressed(Key.Ctrl) ? 10 : Input.IsKeyPressed(Key.Shift) ? 5 : 1;
+    private const int ShiftBatches = 5, CtrlBatches = 10;
 
-    private string Hint => station != null
-        ? $"LMB: Show details.\nDouble click: Make 1.\nShift/Ctrl-click: Make 5/10.\nRight-click: undo 1/5/10 respectively.\n{RecipeMap.AltClickHint}"
-        : $"Click: queue 1.\nShift/Ctrl-click: queue 5/10.\nRight-click: undo 1/5/10 respectively.\n{RecipeMap.AltClickHint}";
+    /// <summary>How many batches a click queues or takes off: 10 with Ctrl, 5 with Shift, else 1.</summary>
+    public static int Step => Input.IsKeyPressed(Key.Ctrl) ? CtrlBatches : Input.IsKeyPressed(Key.Shift) ? ShiftBatches : 1;
+
+    internal static readonly Shortcut[] QueueShortcuts = [
+        new("", "Undo 1", MouseButton.Right), Shortcut.Note($"Shift = X{ShiftBatches}"), Shortcut.Note($"Ctrl = X{CtrlBatches}"),
+        ItemTooltip.RecipeMapShortcut
+    ];
+
+    private static readonly Shortcut[] handShortcuts = [new("", "Queue 1"), .. QueueShortcuts];
+    private static readonly Shortcut[] stationShortcuts = [new("", "Show details"), new("Double", "Make 1"), .. QueueShortcuts];
+
+    /// <summary>A station's first click opens details; the hand board queues a batch at once.</summary>
+    internal static Shortcut[] Shortcuts(bool atStation) => atStation ? stationShortcuts : handShortcuts;
 
     /// <summary>What a recipe is called on its card: its product's name, or the recipe's own with a byproduct.</summary>
     public static string Title(World world, RecipeDef r) => r.Byproduct == null ? world.Data.Name(r.Output) : r.Name;
@@ -152,7 +162,7 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
             int step = Step;
             if (station == null) kit.Run(() => world.Craft(id, step));
             else if (step > 1) Queue(step);
-            else panel.Details.Open(new RecipePopup(world, station, r, Seconds(r), Hint, RecipeDetails.Zoom));
+            else panel.Details.Open(new RecipePopup(world, station, r, Seconds(r), RecipeDetails.Zoom));
         };
         cell.DoubleClicked = () => {
             doubled = true;
@@ -168,14 +178,15 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
             if (refused) occupied?.Invoke();
         }
         cell.RightClicked = () => kit.Run(() => { if (station != null) world.Unqueue(station, id, Step); else world.CancelCraft(id, Step); });
+        string hint = TooltipTemplate.ShortcutText(Shortcuts(station != null));
         void Describe(StringBuilder text) {
             text.Append(r.Name);
             if (r.Amount > 1) text.Append($" ×{r.Amount}");
             if (r.Byproduct is { } extra) text.Append($" + {extra.Count} {world.Data.Name(extra.Item)}");
             text.Append("\nRequires: "); PageText.AppendNeeds(world, text, r.Inputs);
-            text.Append($"\n{Seconds(r):0.#} s\n").Append(Hint);
+            text.Append($"\n{Seconds(r):0.#} s\n").Append(hint);
         }
-        cell.Popup = () => new RecipePopup(world, station, r, Seconds(r), Hint);
+        cell.Popup = () => new RecipePopup(world, station, r, Seconds(r));
         live.Bind(shown => cell.TooltipText = shown, Describe);
         return cell;
     }
@@ -186,30 +197,19 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
 /// what its product is used for and what clicks do.
 /// A click on a station's card shows the same popup bigger, by <paramref name="zoom"/>.
 /// </summary>
-public partial class RecipePopup(World world, Thing? station, RecipeDef r, float seconds, string hint, float zoom = 1) : VBoxContainer {
+public partial class RecipePopup(World world, Thing? station, RecipeDef r, float seconds, float zoom = 1) : VBoxContainer {
     /// <summary>Most uses the popup pictures before it counts the rest.</summary>
     private const int MaxUses = 5;
+    private const int ValueWidth = 250;
+    private VBoxContainer details = null!;
 
     /// <summary>A size in pixels at the popup's zoom.</summary>
     private int Px(float size) => (int)Math.Round(size * zoom);
 
     public override void _Ready() {
-        AddThemeConstantOverride("separation", Px(6));
-        AddChild(Style.Text($"{r.Name}{(r.Amount > 1 ? $" ×{r.Amount}" : "")}", Px(17), Style.Rim, Style.Head));
-        if (world.Data.DescriptionOf(r.Output) is { Length: > 0 } description) {
-            // As wide as a row, its name and what it holds, so a long one wraps rather than widening the popup.
-            var about = Style.Text(description, Px(13), Style.Beige, wrap: true); about.Name = "description"; about.CustomMinimumSize = new Vector2(Px(62 + 8 + 250), 0);
-            AddChild(about);
-        }
-        // Each requirement takes a line of its own, so the pictures stand in a column.
-        var requires = new VBoxContainer { Name = "requires", SizeFlagsVertical = SizeFlags.ShrinkCenter }; requires.AddThemeConstantOverride("separation", Px(2));
-        Row("Requires", requires);
-        foreach (var (item, amount) in r.Inputs) {
-            var need = new HBoxContainer(); need.AddThemeConstantOverride("separation", Px(6)); requires.AddChild(need);
-            need.AddChild(Style.Icon(Icons.Of(item), Px(26)));
-            need.AddChild(Style.Text($"{amount} {world.Data.Name(item)}", Px(14), Style.Rim));
-            if (world.Carried(item) < amount) need.AddChild(Style.Text($"you have {world.Carried(item)}", Px(14), Style.Warn));
-        }
+        details = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        details.AddThemeConstantOverride("separation", Px(6));
+        details.AddChild(TooltipTemplate.Requirements(world, r.Inputs, zoom: zoom));
         if (r.Byproduct is { } extra) {
             var makes = Line("Makes");
             makes.AddChild(Style.Icon(Icons.Of(r.Output), Px(26)));
@@ -225,23 +225,18 @@ public partial class RecipePopup(World world, Thing? station, RecipeDef r, float
             foreach (string use in uses.Take(MaxUses)) { var icon = Style.Icon(Icons.Of(use), Px(26)); icon.Name = $"use_{use}"; used.AddChild(icon); }
             used.AddChild(Style.Text(uses.Count == 1 ? world.Data.Name(uses[0]) : uses.Count > MaxUses ? $"and {uses.Count - MaxUses} more" : "", Px(14), Style.Rim));
         }
-        AddChild(new HSeparator());
-        AddChild(Style.Text(hint, Px(12), Style.Beige));
+        details.AddChild(new HSeparator());
+        string quantity = r.Amount > 1 ? $"Makes {r.Amount} per batch" : "";
+        TooltipTemplate.Fill(this, r.Name, quantity, world.Data.DescriptionOf(r.Output), details, zoom: zoom,
+            descriptionWidth: TooltipTemplate.DetailLabelWidth + TooltipTemplate.DetailGap + ValueWidth, shortcuts: RecipeBoard.Shortcuts(station != null));
     }
 
     /// <summary>A row with its name on the left and what it holds flowing beside it.</summary>
     private HFlowContainer Line(string name) {
-        var value = new HFlowContainer { CustomMinimumSize = new Vector2(Px(250), 0), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        var value = new HFlowContainer { CustomMinimumSize = new Vector2(Px(ValueWidth), 0), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         value.AddThemeConstantOverride("h_separation", Px(6)); value.AddThemeConstantOverride("v_separation", Px(2));
-        Row(name, value);
+        details.AddChild(TooltipTemplate.DetailRow(name, value, zoom));
         return value;
-    }
-
-    /// <summary>A row with its name on the left, level with the top of what it holds beside it.</summary>
-    private void Row(string name, Control value) {
-        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", Px(8)); AddChild(row);
-        var key = Style.Text(name, Px(12), Style.Beige); key.CustomMinimumSize = new Vector2(Px(62), Px(30)); key.SizeFlagsVertical = SizeFlags.ShrinkBegin; row.AddChild(key);
-        value.SizeFlagsHorizontal = SizeFlags.ExpandFill; row.AddChild(value);
     }
 
     /// <summary>
@@ -264,7 +259,7 @@ public partial class RecipePopup(World world, Thing? station, RecipeDef r, float
             : carried != null ? "Workers can't use it until it is slotted."
             : world.TooHardBlock(station, r) is string tooHard ? tooHard
             : world.Data.RecipeOf(shown) is { Hand: true, Tool: "" } making ? $"Make one by hand: {PageText.Cost(world, making.Inputs)}" : "";
-        if (hint != "") { var note = Style.Text(hint, Px(12), Style.Beige); note.Name = "tool_hint"; note.CustomMinimumSize = new Vector2(Px(250), 0); line.AddChild(note); }
+        if (hint != "") { var note = Style.Text(hint, Px(12), Style.Beige); note.Name = "tool_hint"; note.CustomMinimumSize = new Vector2(Px(ValueWidth), 0); line.AddChild(note); }
     }
 }
 
@@ -287,7 +282,10 @@ public partial class QueueStrip(UiKit kit, LiveUpdates live) : HBoxContainer {
             cell.AddThemeStyleboxOverride("normal", Style.SlotWanted);
             string id = q.Recipe;
             // The server's answer brings a new list, so the count is read from the world each time.
-            live.Watch(() => world.Waiting(null, id), n => { count.Text = n.ToString(); cell.TooltipText = $"{r.Name} · {n} waiting\nRight-click: take 1, 5 or 10 off\n{RecipeMap.AltClickHint}"; });
+            live.Watch(() => world.Waiting(null, id), n => {
+                count.Text = n.ToString();
+                (cell.TooltipText, cell.Popup) = TooltipTemplate.Create(r.Name, status: $"{n} waiting", shortcuts: RecipeBoard.QueueShortcuts);
+            });
             cell.RightClicked = () => kit.Run(() => world.CancelCraft(id, RecipeBoard.Step));
             AddChild(cell);
         }

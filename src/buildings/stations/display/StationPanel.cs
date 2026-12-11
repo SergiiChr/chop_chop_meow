@@ -51,7 +51,7 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
             if (servicing && service != null) moves.Stack(world.S.Backpack, service.Input, id, thing);
             else if (SlotKind(id)) world.SlotTool(thing, id);
             else world.LoadInput(thing, id, ItemMoves.Amount(world.S.Backpack, id));
-        }, $"{BagHint}\nShift: {shift} · Ctrl: all of it",
+        }, $"Shift: {shift} · Ctrl: all of it",
             wanted: id => world.Takes(thing, id) || world.SlotBlock(thing, id) == null || service is { Input.Count: 0 } && world.IsWeapon(id));
         JobButtons();
     }
@@ -94,8 +94,11 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
             cell.AddThemeColorOverride(ItemSlot.IconNormal, now.Item != null ? Colors.White : Style.Ghost);
             if (now.Item is string gun && Shotguns.Is(gun)) count.SetCount(Shotguns.Badge(box.Object(gun)));
             else count.SetStack(0, -1);
-            cell.TooltipText = now.Item is string item ? $"{world.Describe(item, box)}{world.Data.DescriptionLine(item)}\n{StationSlots.SlotHint}\n{RecipeMap.AltClickHint}"
-                : input ? "Put a weapon here to service it." : "Take the weapon here once it is serviced.";
+            if (now.Item is string item) ItemTooltip.Set(cell, world, item, box.Object(item), controls: $"{StationSlots.SlotHint} · {RecipeMap.AltClickHint}");
+            else {
+                cell.Popup = null;
+                cell.TooltipText = input ? "Put a weapon here to service it." : "Take the weapon here once it is serviced.";
+            }
         });
         return cell;
     }
@@ -125,7 +128,8 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         cell.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         string plainest = world.Data.PlainestTool(tool, slot.Tier, thing.Kind);
         // A slot that asks for a better tool than the plainest of its kind names it.
-        string empty = slot.Item != null ? $"Empty {tool} slot\nPut one {world.Data.Name(slot.Item).ToLowerInvariant()} here" : slot.Tier > 0 ? $"{world.Data.Name(plainest)} slot." : $"Empty {tool} slot\nPut a {tool} here from your backpack";
+        string emptyControls = slot.Item != null ? $"Put one {world.Data.Name(slot.Item).ToLowerInvariant()} here · {RecipeMap.AltClickHint}"
+            : slot.Tier > 0 ? RecipeMap.AltClickHint : $"Put a {tool} here from your backpack · {RecipeMap.AltClickHint}";
         string? HeldTool() => world.BenchTool(thing, tool);
         moves.TakeCell(cell, thing.Tools!, HeldTool, thing,
             held => held.Stack is { Box: 0 } stack && world.Data.Items.GetValueOrDefault(stack.Item) is ItemDef def && slot.Takes(stack.Item, def),
@@ -133,8 +137,8 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         live.Watch(HeldTool, held => {
             cell.Icon = Icons.Of(held ?? plainest);
             cell.AddThemeColorOverride(ItemSlot.IconNormal, held != null ? Colors.White : Style.Ghost);
-            string hint = held != null ? $"{world.Data.Name(held)} · {world.Data.Items[held].Speed:0.#}× speed\n{StationSlots.SlotHint}" : empty;
-            cell.TooltipText = $"{hint}\n{RecipeMap.AltClickHint}";
+            if (held != null) ItemTooltip.Set(cell, world, held, status: $"{world.Data.Items[held].Speed:0.#}× speed", controls: $"{StationSlots.SlotHint} · {RecipeMap.AltClickHint}");
+            else ItemTooltip.SetPreview(cell, world.Data, plainest, status: $"Empty {tool} slot", controls: emptyControls);
         });
         return cell;
     }

@@ -43,7 +43,7 @@ public partial class FilterWindow(UiKit kit, HeldCursor cursor, Thing t, FilterS
             row.AddChild(glyph);
             IReadOnlyList<string> entries = pile ? (world.PileFilter(t) is string entry ? [entry] : []) : filter;
             foreach (string item in entries) {
-                var cell = FilterCell($"filter_{(output ? "out" : "in")}_{item}", item, "\nClick to take it off");
+                var cell = FilterCell($"filter_{(output ? "out" : "in")}_{item}", item, "Click to take it off");
                 string id = item;
                 cell.Pressed += () => world.SetFilter(t, id, output, false);
                 row.AddChild(cell);
@@ -107,10 +107,17 @@ public partial class FilterWindow(UiKit kit, HeldCursor cursor, Thing t, FilterS
     /// <summary>A filter entry's cell: the item, for a crate of a good the good with a small crate in the corner, or the letter A for Everything.</summary>
     private ItemSlot FilterCell(string name, string id, string hint = "") {
         var (cell, _) = ItemSlot.Create(name, 44);
-        cell.TooltipText = world.FilterName(id) + hint;
-        if (id == Inventory.Everything) { Letter(cell, "A", Style.Ink); return cell; }
+        string title = world.FilterName(id);
+        if (id == Inventory.Everything) {
+            cell.TooltipText = hint == "" ? title : $"{title}\n{hint}";
+            Letter(cell, "A", Style.Ink);
+            return cell;
+        }
         kit.LinkRecipeMap(cell, () => id);
-        cell.TooltipText += $"\n{RecipeMap.AltClickHint}";
+        string recipeEntry = world.Data.MapEntryOf(id);
+        if (world.Data.Items.ContainsKey(recipeEntry) || world.Data.IsBuilding(recipeEntry))
+            hint = hint == "" ? RecipeMap.AltClickHint : $"{hint}\n{RecipeMap.AltClickHint}";
+        ItemTooltip.SetPreview(cell, world.Data, id, controls: hint, title: title);
         string? good = world.CrateGood(id);
         cell.Icon = Icons.Of(good ?? id);
         if (good != null) {

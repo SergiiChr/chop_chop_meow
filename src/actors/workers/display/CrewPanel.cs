@@ -160,6 +160,6 @@ public partial class WorkerPanel(PageTools tools, Worker? w) : WorkerPage(tools)
         buttons.AddChild(kit.BigButton("Clear jobs", Style.Enamel, () => world.Assign(w, null)));
         buttons.AddChild(kit.BigButton("Dismiss", Style.Brick, () => { world.Fire(w); panel.Open(Page.Crew); }));
         if (w.WageDebt > 0) AddChild(kit.BigButton("Pay outstanding wages", Style.Mustard, () => world.SettleDebt(w)));
-        BagGrid(id => moves.Stack(world.S.Backpack, w.Bag, id), $"{BagHint}\nShift: give a stack · Ctrl: all of it");
+        BagGrid(id => moves.Stack(world.S.Backpack, w.Bag, id), "Shift: give a stack · Ctrl: all of it");
     }
 }

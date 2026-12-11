@@ -285,24 +285,6 @@ public partial class Game {
     }
 
 
-    /// <summary>A held stack shows its count by the cursor: the whole stack by left click, half of one by right click.</summary>
-    private async Task CheckCarriedStackShowsItsCount() {
-        Drop(Hosted, "wood", world.Backpack["wood"]);
-        Require(Give(Hosted, "wood", 10) == 10, "The backpack must have room for ten wood.");
-        var crate = Hosted.Add(ThingKind.Crate, world.Player + new Vector2(-1, 0));
-        await ClickOn(crate);
-        await PickUp(await Showing(1, c => c.TooltipText.Contains("Wood · 10 total")));
-        await Until(() => CarriedCount() == "10", "the held stack of ten showing 10 by the cursor", 2);
-        await Click(Cell(0, c => c.TooltipText == ""));
-        await Until(() => crate.Inventory["wood"] == 10 && cursor.Empty, "a click on the crate putting the ten wood down there", 2);
-        await PickUpHalf(await Showing(0, c => c.TooltipText.StartsWith("Wood")));
-        await Until(() => CarriedCount() == "5", "a right click on ten wood picking up half and showing 5 by the cursor", 2);
-        await Click(Cell(1, c => c.TooltipText == ""));
-        await Until(() => world.Backpack["wood"] == 5 && crate.Inventory["wood"] == 5, "the picked up half going into the backpack", 2);
-        RemoveThings(Hosted, t => t == crate);
-        await CloseWithEsc();
-    }
-
     /// <summary>The side panel and the backpack drawer move where they are dragged and stay on screen, and open in their usual spots next time.</summary>
     private async Task CheckWindowsMoveByDragAndOpenInTheirUsualSpots() {
         var crates = new[] { Hosted.Add(ThingKind.Crate, world.Player + new Vector2(-1, 0)), Hosted.Add(ThingKind.Crate, world.Player + new Vector2(1, 1)) };
@@ -589,17 +571,6 @@ public partial class Game {
         Require(taken.Elapsed.TotalSeconds > .3, $"The driver must report itself ready only once the wait at the end of its batch ran out, not after {taken.Elapsed.TotalSeconds:0.00} s of its 0.5.");
         driver.QueueFree(); System.IO.Directory.Delete(folder, true);
         await CloseWithEsc();
-    }
-    /// <summary>A packed crate's page gives way to the backpack's once the last item is taken out of the crate.</summary>
-    private async Task CheckEmptiedCrateGivesWayToTheBackpack() {
-        PackCrate(Hosted, ("berries", 1));
-        await KeyStroke(Key.Tab);
-        await DoubleClick(await Showing(0, c => c.TooltipText.StartsWith("Wood crate of")));
-        await Until(() => panel.HeadingTitle.Text == "Wood crate", "the packed crate opening", 2);
-        await Holding(Key.Shift, async () => await Click(await Showing(0, c => c.TooltipText.StartsWith("Berries"))));
-        await Until(() => panel.Page == Page.Backpack && bag.Visible, "the emptied crate's page giving way to the backpack's", 3);
-        await CloseWithEsc();
-        Drop(Hosted, "crate", 1); Drop(Hosted, "berries", 1); await Frames();
     }
     /// <summary>With a building's page open, Shift on an item on the hotbar moves it in as Shift on it in the backpack does.</summary>
     private async Task CheckHotbarClickMovesItemsIntoAnOpenBuilding() {
@@ -893,7 +864,7 @@ public partial class Game {
             await RunWolfUIChecks();
             await RunSwingsUIChecks();
             await RunShotgunUIChecks();
-            await TestClean(CheckCarriedStackShowsItsCount);
+            await RunInventoryUIChecks();
             await TestClean(CheckWindowsMoveByDragAndOpenInTheirUsualSpots);
             await TestClean(CheckFilterWindowOpensOnScreenBesideAMovedPanel);
             await RunSurvivalUIChecks();

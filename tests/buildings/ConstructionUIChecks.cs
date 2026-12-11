@@ -74,7 +74,23 @@ public partial class Game {
         await KeyStroke(Key.B); Require(ShownPage() == "Building plans", "B must open the building plans.");
         var plan = Named("build_chest"); Require(plan != null, "Building plans must expose storage construction.");
         await Hover(plan!);
-        Require(HasLabel(panel, "Needs: Wood") && HasLabel(panel, "5 slots"), "Hovering a plan must show its description and required resources.");
+        Require(HasLabel(panel, "Needs: Wood") && HasLabel(panel, "Holds 5 stacks of items."), "Hovering a plan must show its description and required resources.");
+        var hotbarPlan = hotbar.Buttons.First(slot => slot.TooltipText.StartsWith("Storage chest\n"));
+        foreach (var slot in new[] { (ItemSlot)plan!, hotbarPlan }) {
+            var tooltip = slot.Popup!();
+            try {
+                var materials = tooltip.FindChild("requires", true, false);
+                Require(tooltip.FindChild("tooltip_title", true, false) is Label { Text: "Storage chest" }
+                    && tooltip.FindChild("tooltip_description", true, false) is Label { Text: "\"Holds 5 stacks of items.\"" }
+                    && materials != null && HasLabel(materials, "8 Wood")
+                    && materials.FindChildren("*", "TextureRect", true, false).OfType<TextureRect>().Any(icon => icon.Texture == Icons.Of("wood")!)
+                    && HasMouseShortcut(tooltip, "Build", slot == hotbarPlan ? "" : "Double"),
+                    "both plan tooltips must show the Wood icon and quantity alongside the plan's description and Build shortcut");
+                Require(slot == hotbarPlan || HasMouseShortcut(tooltip, "Pick up plan"), "the grid plan should show how to pick up the plan");
+            } finally { tooltip.Free(); }
+        }
+        Require(hotbarPlan.TooltipText.EndsWith("\nLeft click: Build\nAlt-click: Recipe map"),
+            "the hotbar plan should show Build once and keep the Recipe map shortcut");
         await DoubleClick(plan!);
         Require(player.Mode.Placing == ThingKind.Chest && !panel.Visible, "A double click on a plan must enter placement mode.");
         await KeyStroke(Key.C);

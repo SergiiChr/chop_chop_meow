@@ -217,7 +217,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | LMB / RMB while placing steel pipes | Lay a pipe / take up the pipe under the pointer |
 | R / T while placing steel pipes | Turn 90° / cycle the pipe type |
 | H | Open the crew overview |
-| 1–9 or click a hotbar slot | Select and outline that slot. Start placement if it holds a plan or placeable container |
+| 1–9 or click a hotbar slot | Select and outline the slot, build from a plan, or place a container |
 | Pick up a plan or backpack item and click a hotbar slot | Assign it to that slot |
 | Layer button below the status bar | Switch between the surface and underground. Underground, click a pipe to see its contents and flow rate |
 | Space with a reinforced furnace or water pump selected | Walk into position if needed and pump once |
@@ -234,7 +234,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Double LMB on a cabin | Open its page and walk around obstacles to its door and inside |
 | Shift-click | Move the entire stack to the other open storage, or queue 5 crafting batches |
 | Ctrl-click | Move all items of that type to the other open storage, or queue 10 crafting batches. Ctrl from the backpack, and Store all, leave stacks bound to the hotbar |
-| RMB or double LMB on a hotbar slot | Use its item |
+| RMB or double LMB on a hotbar slot | Do the action shown for that item, such as equip a tool, eat food or open a crate |
 | Drag an empty spot on a panel | Move the side panel or the backpack drawer |
 
 Mines face their cliff and open their panel as soon as you place them.
@@ -313,6 +313,10 @@ Building plans are an icon grid; hovering a plan shows its description and what 
 ### Inventories
 
 Inventories are grids of slots.
+Item slots, item previews, recipe cards, Buy buttons, and building plans share one tooltip layout. The name gets a larger title, with any status below it in gold. Quoted descriptions are italic, and shortcuts each get their own line.
+Recipes and building plans show each material with its icon and quantity, and flag shortages for materials you need to carry. Tools and Buy delivery details have their own rows.
+Mouse shortcuts use a mouse icon with the correct button highlighted, beside any modifier and the action. Backpack tooltips omit the standard pickup hints.
+A shotgun shows its loaded shells on a separate line, such as 0/2 shells.
 Most items stack to 64.
 Coins stack to 1000.
 Packed crates, tools and refillable bottles take a slot each.
@@ -401,6 +405,7 @@ A movement key, the right mouse button, an item on the cursor or a build or remo
 half a second after you let go.
 At the glass furnace you stay at the bellows once Space or Pump has walked you there.
 
+Recipe tooltips show the mouse actions once, with Shift = X5 and Ctrl = X10 below Undo.
 A right-click on a queue slot in the crafting menu takes batches off the same way.
 A batch leaves the waiting count when it starts.
 At a station, click the X above the progress bar to cancel just the current batch.
@@ -638,7 +643,7 @@ Hover over a stack to see its average time left.
 
 Nettles, nettle rope, bug nets and firebugs are not bought or sold.
 Caught firebugs give a [lantern](#lantern) its light.
-A nettle, a bug net and a firebug each say a line under their name in tooltips and in their details on the recipe map.
+Nettles, bug nets and firebugs also have descriptions in their Recipe map details.
 
 ### Sand and tides
 
