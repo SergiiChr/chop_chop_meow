@@ -12,7 +12,7 @@ public sealed class DoorwayView(Func<World> world, Func<int, ActorState?> stateO
     /// <summary>
     /// A player at a cabin's door as their doorway stage shows them, null when they are at no door.
     /// </summary>
-    public DoorShown? AtDoor(PlayerState p, ActorState state, float dt, bool swinging) {
+    public DoorShown? AtDoor(PlayerState p, ActorState state) {
         if (state.Stage != p.Door) { state.StageBefore = state.Stage; state.Stage = p.Door; }
         if (p.Door == Doorway.None && p.SteppingDown <= 0) return null;
         if (world().Find(p.DoorCabin) is not Thing cabin) return null;

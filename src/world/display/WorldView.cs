@@ -1176,7 +1176,7 @@ public partial class WorldView : Node3D {
             subject = null;
         }
         var at = World.Player;
-        var door = doorways.AtDoor(World.Me, player, dt, ActorAnimation.SwingsOnTheMove(action));
+        var door = doorways.AtDoor(World.Me, player);
         if (door is DoorShown shown) {
             at = shown.At; target = shown.Facing; action = shown.Action; subject = null;
             if (ActorAnimation.SwingsOnTheMove(pulseAction)) pulseRemaining = 0;
@@ -1457,7 +1457,7 @@ public partial class WorldView : Node3D {
                 subject = null;
             }
             var at = p.Pos;
-            var door = doorways.AtDoor(p, state, dt, ActorAnimation.SwingsOnTheMove(action));
+            var door = doorways.AtDoor(p, state);
             if (door is DoorShown shown) {
                 at = shown.At; facing = shown.Facing; action = shown.Action; subject = null;
                 if (ActorAnimation.SwingsOnTheMove(other.Pulse)) other.PulseRemaining = 0;
