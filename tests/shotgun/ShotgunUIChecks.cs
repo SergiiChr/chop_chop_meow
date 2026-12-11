@@ -205,11 +205,13 @@ public partial class Game {
             await Click(Named("service_weapon")!);
             await Until(() => Named("service_input")?.IsVisibleInTree() == true, "the service input opening", 3);
             await ShowBackpack();
-            var damaged = BagCell(cell => cell.TooltipText.Contains("Damaged", System.StringComparison.Ordinal));
+            await Until(() => FindBagCellOf(gun)?.TooltipText.Contains("Shift: load one weapon", System.StringComparison.Ordinal) == true,
+                "the Damaged shotgun tooltip showing the Service controls", 2);
+            var damaged = BagCellOf(gun);
             string[] tooltip = damaged.TooltipText.Split('\n');
             Require(tooltip is ["Makeshift shotgun", "Damaged", "1/2 shells",
-                "\"Crudely made weapon. Might explode unless serviced often.\"", "Shift: load into the selected work area, or slot a tool while crafting",
-                "Ctrl: all of it", "Double click: Equip", "Alt-click: Recipe map"],
+                "\"Crudely made weapon. Might explode unless serviced often.\"", "Shift: load one weapon",
+                "Ctrl: load one not on the hotbar", "Double click: Equip", "Alt-click: Recipe map"],
                 $"the Damaged shotgun should show its shell count and the Equip and Recipe map shortcuts on separate rows, got {damaged.TooltipText}");
             await Carry(damaged, Named("service_input")!);
             await Until(() => cursor.Empty && world.Backpack[gun] == 0 && OnPage("service_progress") is ProgressBar { Value: > 0 and < 1 },
