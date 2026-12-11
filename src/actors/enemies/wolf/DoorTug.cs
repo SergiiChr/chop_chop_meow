@@ -24,12 +24,10 @@ public sealed class DoorTug(World world) {
     /// <summary>How high a tugged player's waist is drawn over the ground or the step they are on, as they are yanked back.</summary>
     public const float TuggedWaist = .7f;
     /// <summary>
-    /// How far ahead of its middle a tugging wolf's jaws reach, for a waist each tenth of a metre higher from 0.7 m, with the
-    /// wolf at rest between heaves; and how much nearer they come at the height of a heave, the body rearing back
-    /// (<see cref="WolfModel.Tug"/>).
+    /// How far ahead of its middle a tugging wolf's jaws reach, for a waist each tenth of a metre higher from 0.7 m: with the
+    /// wolf at rest between heaves, and at the height of a heave, the body rearing back (<see cref="WolfModel.Tug"/>).
     /// </summary>
-    private static readonly float[] TugBites = [.746f, .729f, .683f, .583f, .403f];
-    private const float HeaveBite = .2f;
+    private static readonly (float Still, float Heave)[] TugBites = [(.749f, .554f), (.715f, .538f), (.655f, .476f), (.604f, .35f), (.528f, .216f)];
 
     /// <summary>
     /// How far ahead of its middle the jaws of a wolf <paramref name="done"/> of the way through its tug reach a waist
@@ -38,7 +36,9 @@ public sealed class DoorTug(World world) {
     public static float TugBite(float waistUp, float done) {
         float at = Math.Clamp((waistUp - TuggedWaist) * 10, 0, TugBites.Length - 1);
         int below = Math.Min((int)at, TugBites.Length - 2);
-        return Mathf.Lerp(TugBites[below], TugBites[below + 1], at - below) - HeaveBite * HeavePulse(TugPhase(done).U);
+        var (low, high) = (TugBites[below], TugBites[below + 1]);
+        float heave = HeavePulse(TugPhase(done).U);
+        return Mathf.Lerp(Mathf.Lerp(low.Still, low.Heave, heave), Mathf.Lerp(high.Still, high.Heave, heave), at - below);
     }
     /// <summary>
     /// How fast a wolf lunges in to take a player by the waist or the arm, in metres a second, and how many degrees a
@@ -53,8 +53,6 @@ public sealed class DoorTug(World world) {
     public const float FallenThroat = .66f, AsideReach = .7f;
     /// <summary>How far to a side of a tugged player a wolf that holds their arm stands, and how near them it has to come to take it.</summary>
     public const float SideReach = .8f, SideWithin = 1.3f;
-    /// <summary>Seconds into a tug out of a cabin by which the player is far enough out of its door for wolves to take their sides.</summary>
-    public const float OutOfDoorBy = .6f;
 
     /// <summary>Seconds a tug out of a doorway lasts: a wounded player is taken down as the last tug lands, with no hold after it.</summary>
     public static float Seconds(PlayerState p) => p.Health <= World.TakedownHealth ? TugSeconds * (Tugs - 1 + Heave) / Tugs : TugSeconds;
@@ -230,17 +228,24 @@ public sealed class DoorTug(World world) {
     /// A wolf that reaches the acting player while another wolf tugs them takes them by the arm on the side it is on, or on
     /// the other when that one is taken or has no open ground; returns whether it did.
     /// It bites as it takes hold, or as soon after as its last bite is a second behind it.
-    /// A player a wolf takes out of a cabin has to be out of its door first.
+    /// A player tugged out through a cabin's door has to have their whole body out past its frame first.
     /// </summary>
     public bool TakeSide(Wolf wolf) {
         var p = world.S.Actor;
         if (Tugger() is not Wolf tugger || tugger == wolf || p.Door is not (Doorway.Tugged or Doorway.TuggedOff) || wolf.Pos.DistanceTo(TuggedTo) >= SideWithin) return false;
-        if (tugger.DoorCheck == DoorCheckStage.TakingOut && p.DoorTime < OutOfDoorBy) return false;
+        if (InDoorFrame()) return false;
         int side = BodySide.Free(TuggedTo, Facing, wolf.Pos, Taken(BodySide.Left), Taken(BodySide.Right));
         if (side == 0) return false;
         wolf.Side = side; wolf.SideBitten = false; wolf.Leap = 0;
         BiteArm(wolf);
         return true;
+    }
+
+    /// <summary>Whether any of the tugged acting player's body is still in their cabin's door frame, or inside it.</summary>
+    internal bool InDoorFrame() {
+        if (world.Find(world.S.Actor.DoorCabin) is not Thing cabin) return false;
+        float inFromDoorPoint = -(TuggedTo - Doorways.DoorPoint(cabin)).Rotated(-cabin.Rotation).Dot(Doorways.OutOfDoor);
+        return inFromDoorPoint > CabinTreads.DoorDepth - CaveMap.BodyRadius;
     }
 
     /// <summary>A wolf holding the acting player's arm bites it once, when its last bite is a second behind it.</summary>

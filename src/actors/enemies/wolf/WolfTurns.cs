@@ -59,16 +59,21 @@ public sealed class WolfTurns(World world) {
         float faced = wolf.Facing;
         Spring(wolf, way.Angle(), fast ? FastTurn : SlowTurn, dt);
         float turned = Mathf.AngleDifference(faced, wolf.Facing);
-        // Turning where it stands, it comes round about its hips: its middle swings round them.
-        if (!fast && (turnsRound || !moving) && turned != 0) {
+        // Turning where it stands, it comes round about its hips: its middle swings round them. One coming up to a cabin's
+        // door turns about its middle instead, as its door check brings it to an exact spot there that a swing would carry
+        // it past.
+        if (!fast && (turnsRound || !moving) && turned != 0 && wolf.DoorCheck != DoorCheckStage.Coming) {
             var swung = wolf.Pos + (Vector2.FromAngle(wolf.Facing) - Vector2.FromAngle(faced)) * HipsBehind;
             if (world.CanStand(swung)) wolf.Pos = swung;
         }
     }
 
-    /// <summary>Whether something else sets the way the wolf's body faces: a bite, a jump, a door, a counter, a player it holds, or a meal.</summary>
+    /// <summary>
+    /// Whether something else sets the way the wolf's body faces: a bite, a jump, a door it is at, a counter, a player it
+    /// holds, or a meal. One still on its way to a door turns to the way it walks.
+    /// </summary>
     internal static bool Held(Wolf wolf) => WolfSnap.Active(wolf) || wolf.Recover > 0 || wolf.Skid > 0 || wolf.Pinning || wolf.Threaten > 0
-        || wolf.Feeding || wolf.Jump is { RunUp: WolfRunUp.None } || wolf.Tugging || wolf.Side != 0 || wolf.DoorCheck != DoorCheckStage.None || WolfCounter.Active(wolf);
+        || wolf.Feeding || wolf.Jump is { RunUp: WolfRunUp.None } || wolf.Tugging || wolf.Side != 0 || wolf.DoorCheck > DoorCheckStage.Coming || WolfCounter.Active(wolf);
 
     /// <summary>Whether the wolf turns fast and as it runs: running at a ledge, turned on its player, galloping or running away.</summary>
     public static bool Fast(Wolf wolf) => wolf.Jump?.RunUp == WolfRunUp.Running || wolf.Aggressive || wolf.Galloping || wolf.Flee > 0;

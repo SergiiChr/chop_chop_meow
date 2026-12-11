@@ -99,6 +99,8 @@ public sealed class WolfBodies(World world) {
     /// steps aside, unless it holds the player, by the jaws or in the air.
     /// </summary>
     public void KeepApart(List<Wolf> hunters, float dt, bool aroundFire) {
+        // Over a player the pack has down, each wolf goes to a spot of its own by the body, clear of the others (WolfFeeding).
+        if (world.S.Mauled) return;
         var at = world.DoorTug.Tugged ? world.DoorTug.TuggedTo : world.WolfSnap.BitePosition();
         for (int i = 0; i < hunters.Count; i++) for (int j = i + 1; j < hunters.Count; j++) {
             var a = hunters[i]; var b = hunters[j];

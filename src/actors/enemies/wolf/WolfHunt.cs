@@ -207,6 +207,9 @@ public sealed class WolfHunt(World world) {
             return;
         }
         if (RecoverFromHit(wolf, dt)) return;
+        // While another wolf tugs the player out through a cabin's door, the rest wait where they stand until the player's
+        // whole body is out past the door frame, clear of the cabin.
+        if (!WolfSnap.Active(wolf) && world.DoorTug.Tugged && world.DoorTug.InDoorFrame()) return;
         if (wolf.HowlIn > 0) {
             wolf.HowlIn = Math.Max(0, wolf.HowlIn - dt);
             if (wolf.HowlIn == 0) world.WolfPatrols.Howl(wolf);

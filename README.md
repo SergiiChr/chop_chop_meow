@@ -1805,7 +1805,7 @@ At half health or less, its third tug takes you straight over onto your back abo
 Hit the wolf while it tugs someone and it lets go of them.
 No other wolf takes you down while one tugs you.
 While it tugs, one more wolf can take each of your sides, the side it comes from: it rears up, sets its forepaws on you and takes your forearm in its jaws and holds on until the tug ends, biting once: as it takes hold, or a second after its last bite if that was more recent.
-A player a wolf takes out of a cabin has to be out of its door first, about 0.6 seconds into the tug.
+While a wolf tugs a player out through a cabin's door, the other wolves wait where they stand until the player's whole body is out past the door frame, and only then come in and take their sides.
 
 You stay in until you press Step outside in its panel.
 Stepping out takes about 1.5 seconds, and wolves can reach you for its second half, once you are out of the doorway.

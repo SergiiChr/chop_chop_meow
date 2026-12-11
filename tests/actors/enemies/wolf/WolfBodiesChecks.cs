@@ -22,6 +22,7 @@ public static class WolfBodiesChecks {
         Test(CheckAWolfsHeightInTheWorldFollowsItsModel, data);
         Test(CheckAFeedingSpotLeavesRoomForTheWholePull);
         Test(CheckWolvesSeatedSideBySideFeedClearOfEachOther);
+        Test(CheckEveryWolfOfAPackRoundAPinnedPlayerFeeds, data);
     }
 
     /// <summary>
@@ -44,6 +45,24 @@ public static class WolfBodiesChecks {
         var side = body.Feet + body.Length * (6f / WolfFeeding.Spots) + BodySide.Out(-body.Length, BodySide.Left) * WolfFeeding.LegSide;
         float off = new Vector2(jaws.X, jaws.Z).DistanceTo(side);
         Require(off < .01f, $"a seated feeding wolf's jaws should reach the side of the body, not close {off:0.00} m from it: its model has them {WolfModel.FeedingBite.Z:0.000} m ahead and {WolfModel.FeedingBite.X:0.000} m to its left");
+    }
+
+    /// <summary>
+    /// Four wolves come at a badly hurt player out in the open: one pins them, and each of the other three goes to a
+    /// spot of its own beside the body and feeds there.
+    /// </summary>
+    private static void CheckEveryWolfOfAPackRoundAPinnedPlayerFeeds(GameData data) {
+        var world = NightWorld(data);
+        SetNeeds(world, health: 40);
+        var pack = new[] { new Vector2(2.5f, .5f), new Vector2(-3, 1.5f), new Vector2(1, 4), new Vector2(-1.5f, -3.5f) }
+            .Select(from => PlaceWolf(world, new Wolf { Pos = world.Player + from, Target = world.Me.Id })).ToList();
+        for (int i = 0; i < 200 && !world.Mauled; i++) world.Tick(.05f);
+        Require(world.Mauled, "a wolf should pin a badly hurt player");
+        // The player is kept alive to see the whole pack at the body.
+        for (int i = 0; i < 80; i++) { SetNeeds(world, health: 40); world.Tick(.05f); }
+        var standing = pack.Where(wolf => !wolf.Pinning && !wolf.Feeding).ToList();
+        Require(pack.Count(wolf => wolf.Pinning) == 1 && standing.Count == 0,
+            $"every wolf but the one pinning should feed at the body within four seconds, not stand at {string.Join(", ", standing.Select(wolf => $"{wolf.Pos - world.Player}"))}");
     }
 
     private static void CheckAFeedingSpotLeavesRoomForTheWholePull() {

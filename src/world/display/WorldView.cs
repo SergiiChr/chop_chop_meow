@@ -2528,16 +2528,21 @@ public partial class WorldView : Node3D {
             // it toward the way the wolf means to go, and it leans into the turn.
             float faced = model.Yaw, facingYaw = ActorAnimation.Yaw(Vector2.FromAngle(wolf.Facing), model.Yaw);
             bool braking = false;
+            // On its way to a cabin's door it looks the way it walks: its heading stays the one it patrols on after, and
+            // where it stands still a moment its head stays as it is.
+            float headYaw = wolf.DoorCheck != DoorCheckStage.Coming ? ActorAnimation.Yaw(Vector2.FromAngle(wolf.Heading), model.Yaw)
+                : moved.Length() > dt * WolfTurns.MovesFrom ? ActorAnimation.Yaw(moved.Normalized(), model.Yaw) : model.Yaw + model.Turning.Look;
             if (committed || threatening || struck) {
                 model.Yaw = committed || threatening ? facingYaw : Mathf.LerpAngle(model.Yaw, facingYaw, 1 - MathF.Exp(-dt * Net.GlideRate));
                 model.Turning.Hold(model.Yaw); model.Root.Rotation = new Vector3(0, model.Yaw, 0);
                 if (!struck) model.Glance = 0;
             } else braking = model.Face(Mathf.LerpAngle(model.Yaw, facingYaw, 1 - MathF.Exp(-dt * Net.GlideRate)),
-                ActorAnimation.Yaw(Vector2.FromAngle(wolf.Heading), model.Yaw), moved, dt, fast, wolf.Jump?.RunUp == WolfRunUp.BackingUp);
+                headYaw, moved, dt, fast, wolf.Jump?.RunUp == WolfRunUp.BackingUp);
             float turned = Mathf.AngleDifference(faced, model.Yaw);
-            // Turning where it stands, it comes round about its hips: the game swings its middle round them, which is no stride.
+            // Turning where it stands, it comes round about its hips, or its middle on its way to a door: the game swings its
+            // middle round them or leaves it be, which is no stride.
             var swung = (ActorAnimation.Forward(model.Yaw) - ActorAnimation.Forward(faced)) * WolfTurns.HipsBehind;
-            bool pivots = !fast && !committed && !struck && (moved - swung).Length() <= dt * WolfTurns.MovesFrom;
+            bool pivots = !fast && !committed && !struck && Math.Min((moved - swung).Length(), moved.Length()) <= dt * WolfTurns.MovesFrom;
             // Moves are judged by their pace, not by how far one frame took the wolf, so it moves alike at any frame rate.
             bool running = !pivots && moved.Length() > dt * WolfTurns.MovesFrom && !wolf.Feeding && !struck;
             bool backing = running && wolf.Target != 0 && World.WolfTurns.Backs(wolf, moved, hunted, dt);

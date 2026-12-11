@@ -554,8 +554,7 @@ public sealed class WolfModel {
         float heave = DoorTug.HeavePulse(u), shake = u < DoorTug.Heave ? 0 : MathF.Sin(time * 15) * Mathf.SmoothStep(DoorTug.Heave, DoorTug.Heave + .15f, u);
         // Each tug wrenches the other way.
         float side = tug % 2 == 0 ? 1 : -1;
-        var body = Tugging(heave, side, shake);
-        for (int pass = 0; pass < 3; pass++) body = body with { Neck = body.Neck - (jawsUp - BiteOf(body).Y) / NeckRise };
+        var body = ReachedUp(Tugging(heave, side, shake), jawsUp);
         // How far the player, and so the jaws, have come back in this tug: planted paws come that far forward against the body.
         float moved = DoorTug.TugDistance * (DoorTug.TugProgress(progress) - (float)tug / DoorTug.Tugs);
         // The jaws hold still at the waist, so a body that rears back carries its paws with it unless they make up the difference.
@@ -574,8 +573,26 @@ public sealed class WolfModel {
         Show(WolfMotion.Tug, body, dt);
     }
 
-    /// <summary>About how far a degree less of neck bend lifts a wolf's jaws, in metres.</summary>
-    private const float NeckRise = .006f;
+    /// <summary>
+    /// A tugging <paramref name="body"/> brought to hold a waist <paramref name="jawsUp"/> metres off the ground: the neck
+    /// lifts or lowers the jaws, rising no more than <see cref="TugNeckRaise"/>, and the chest rears for the rest, the head
+    /// tipping down as the neck rises so the muzzle stays near level on the waist.
+    /// </summary>
+    private static WolfPose ReachedUp(WolfPose body, float jawsUp) {
+        float restNeck = body.Neck, restHead = body.Head, restPitch = body.Pitch;
+        for (int pass = 0; pass < 4; pass++) {
+            float neck = Math.Max(body.Neck - (jawsUp - BiteOf(body).Y) / NeckRise, restNeck - TugNeckRaise);
+            body = body with { Neck = neck, Head = restHead + LevelHead * Math.Max(0, restNeck - neck) };
+            body = body with { Pitch = Math.Clamp(body.Pitch - (jawsUp - BiteOf(body).Y) / RiseADegree, SteepestTug, restPitch) };
+        }
+        return body;
+    }
+
+    /// <summary>
+    /// About how far a degree less of neck bend lifts a wolf's jaws, in metres; the most a tugging wolf lifts its neck from
+    /// its rest, in degrees; the share of that lift its head tips down to stay level; and the steepest it rears its chest.
+    /// </summary>
+    private const float NeckRise = .006f, TugNeckRaise = 30, LevelHead = .8f, SteepestTug = -45;
 
     /// <summary>Shares of a tug between which a tugging wolf's forepaws hop back, once the heave has moved the player about half way.</summary>
     private const float HopFrom = .18f, HopTo = .34f;

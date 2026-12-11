@@ -23,6 +23,8 @@ public static class DoorCheckChecks {
         Test(CheckNobodyStepsOutWhileAWolfIsAtTheDoor, data);
         Test(CheckAWolfTakesOutTheLastPlayerWhoCameIn, data);
         Test(CheckAPassingWolfComesToAnOccupiedCabinWithoutAHowl, data);
+        Test(CheckAWolfWalksToADoorFacingTheWayItGoes, data);
+        Test(CheckAWolfCloseBehindAPlayerWhoStepsInComesRoundToScratch, data);
         Test(CheckAWolfThatHuntedAPlayerFollowsThemToTheDoor, data);
         Test(CheckOtherWolvesWaitBehindTheOneAtTheDoorAndJoinIn, data);
         Test(CheckAWolfAtADoorTurnsToAPlayerOutInTheOpen, data);
@@ -171,6 +173,48 @@ public static class DoorCheckChecks {
         Require(!heard.Contains("wolf_howl") && !heard.Contains("wolf_howl_group"), $"a wolf should not howl at a cabin: heard {string.Join(", ", heard)}");
     }
 
+    /// <summary>
+    /// A wolf patrolling past a cabin on a heading across its door walks up to the door facing the way it goes, turning
+    /// where it stands first if it has to, never sideways along the way.
+    /// </summary>
+    private static void CheckAWolfWalksToADoorFacingTheWayItGoes(GameData data) {
+        var (world, hut, _) = ShelteredNight(data, locked: false);
+        var door = Doorways.DoorPoint(hut);
+        var wolf = PatrolWolf(world, new Wolf { Pos = door + new Vector2(-1.5f, 4), Heading = 0 });
+        float widest = 0, walked = 0, last = 0;
+        for (int i = 0; i < 200 && wolf.DoorCheck is DoorCheckStage.None or DoorCheckStage.Coming; i++) {
+            var from = wolf.Pos;
+            DoorCheckTick(world, .05f);
+            var moved = wolf.Pos - from;
+            if (wolf.DoorCheck != DoorCheckStage.Coming || moved.Length() < .05f * WolfTurns.MovesFrom * 4) continue;
+            walked += moved.Length();
+            widest = Math.Max(widest, Math.Abs(Mathf.RadToDeg(Mathf.AngleDifference(wolf.Facing, moved.Angle()))));
+            last = Math.Abs(Mathf.RadToDeg(Mathf.AngleDifference(wolf.Facing, moved.Angle())));
+        }
+        Require(wolf.DoorCheck == DoorCheckStage.Scratching && walked > 2, $"the wolf should walk up to the door and scratch, not {wolf.DoorCheck} after {walked:0.0} m");
+        // A calm wolf sets off facing no further than 75 degrees from its way, then brings its body round to it.
+        float setsOff = Mathf.RadToDeg(MathF.Acos(WolfTurns.SetsOffWithin));
+        Require(widest <= setsOff + 1 && last < 10, $"a wolf walking to a door should face the way it goes, not walk up to {widest:0} degrees off it and reach the door {last:0} degrees off");
+    }
+
+    /// <summary>
+    /// Three wolves come at a player who steps into a cabin at a walk, one close behind them: it comes round at the door,
+    /// turning where it stands, and scratches at it rather than turning back and forth beside it.
+    /// </summary>
+    private static void CheckAWolfCloseBehindAPlayerWhoStepsInComesRoundToScratch(GameData data) {
+        var world = NightWorld(data);
+        var hut = world.Add(ThingKind.Hut, world.Player + new Vector2(0, -4));
+        var door = Doorways.DoorPoint(hut);
+        world.Player = door;
+        var close = PlaceWolf(world, new Wolf { Pos = door + new Vector2(-1, .4f), Target = world.Me.Id });
+        PlaceWolf(world, new Wolf { Pos = door + new Vector2(-6.3f, 2), Target = world.Me.Id });
+        PlaceWolf(world, new Wolf { Pos = door + new Vector2(8.2f, 2.4f), Target = world.Me.Id });
+        DoorCheckTick(world, .5f);
+        world.Doorways.Enter(hut, false);
+        for (int i = 0; i < 200 && close.DoorCheck < DoorCheckStage.Scratching; i++) DoorCheckTick(world, .05f);
+        Require(close.DoorCheck >= DoorCheckStage.Scratching, $"the wolf close behind should come to the door and scratch within ten seconds, not stay {close.DoorCheck} at {close.Pos - door} facing {Mathf.RadToDeg(close.Facing):0} degrees");
+    }
+
     private static void CheckAWolfThatHuntedAPlayerFollowsThemToTheDoor(GameData data) {
         var world = NightWorld(data);
         var hut = world.Add(ThingKind.Hut, world.Player + new Vector2(0, -4));
@@ -197,9 +241,15 @@ public static class DoorCheckChecks {
         DoorCheckTick(world, 7.5f);
         Require(world.Door == Doorway.Tugged && first.Tugging, $"the wolf at the door should take the player out, not leave them {world.Door}");
         Require(second.Target == world.Me.Id && third.Target == world.Me.Id && second.DoorCheck == DoorCheckStage.None, "the wolves that waited should go for the player once they are out");
-        // The player is out of the door 0.6 s into the tug; until then nobody can get to their sides.
-        Require(second.Side == 0 && third.Side == 0, $"no wolf should take the side of a player still in the cabin's door: sides {second.Side} and {third.Side}");
-        DoorCheckTick(world, .7f);
+        // Until the player's whole body is out past the door frame, the others wait back where they stood, clear of the cabin.
+        Require(world.DoorTug.InDoorFrame(), "the player should still be in the door frame as the tug begins");
+        for (int i = 0; i < 40 && world.DoorTug.InDoorFrame(); i++) {
+            foreach (var waiting in new[] { second, third })
+                Require(waiting.Side == 0 && (waiting.Pos - door).Dot(Doorways.OutOfDoor) > DoorCheck.WaitBehind - .3f,
+                    $"a wolf should wait back from the door while the player is still in its frame, {world.Me.DoorTime:0.00} s into the tug, not come {(waiting.Pos - door).Dot(Doorways.OutOfDoor):0.00} m from it{(waiting.Side != 0 ? " and take their side" : "")}");
+            DoorCheckTick(world, .05f);
+        }
+        DoorCheckTick(world, .3f);
         Require(second.Side != 0 && third.Side == -second.Side, $"the two wolves that waited should each take a side of the player once they are out of the door: sides {second.Side} and {third.Side}");
     }
 
