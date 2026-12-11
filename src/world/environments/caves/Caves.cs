@@ -168,9 +168,9 @@ public sealed class Caves(World world) {
     /// <summary>Whether a thing lies on the acting player's level of the caves.</summary>
     internal bool OnMyLevel(Thing thing) => world.S.Actor.CaveFloor is float floor && thing.CaveFloor is float lies && Math.Abs(lies - floor) < CaveMap.StepHeight;
 
-    /// <summary>Rests what the acting player, underground, has just put down on the cave floor under it.</summary>
-    internal void Rest(Thing placed) =>
-        placed.CaveFloor = ValleyCaves.OnFloor(new Vector3(placed.Pos.X, Floor, placed.Pos.Y), Vector2.Zero, 0, 0, World.Footprint(placed.Kind)).Y;
+    /// <summary>Rests a thing on the cave floor under it, starting from the acting player's level unless one is given.</summary>
+    internal void Rest(Thing placed, float? floor = null) =>
+        placed.CaveFloor = ValleyCaves.OnFloor(new Vector3(placed.Pos.X, floor ?? Floor, placed.Pos.Y), Vector2.Zero, 0, 0, World.Footprint(placed.Kind)).Y;
 
     /// <summary>Takes a player walking on the surface underground when a step carries them into X1.</summary>
     internal bool Enter(Vector2 to) {
@@ -247,7 +247,7 @@ public sealed class Caves(World world) {
     internal static bool Lies(ThingKind kind, Vector2 at, float floor) =>
         (BuildsBelow(kind) || kind is ThingKind.Stone or ThingKind.Saltpeter or ThingKind.LooseStone or ThingKind.LooseSaltpeter
             or ThingKind.Grave or ThingKind.WolfCorpse or ThingKind.HumanCorpse or ThingKind.CaveDiary or ThingKind.CaveAshes
-            or ThingKind.LostPickaxe or ThingKind.LostTorch || ShotgunParts.Is(kind))
+            or ThingKind.LostPickaxe or ThingKind.LostTorch or ThingKind.SpentCasing || ShotgunParts.Is(kind))
         && at.IsFinite() && float.IsFinite(floor) && Map.Rock(new Vector3(at.X, floor + .3f, at.Y), out _) < (kind == ThingKind.Saltpeter ? InWall : 0);
 
     /// <summary>

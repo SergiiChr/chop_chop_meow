@@ -12,11 +12,11 @@ public sealed class WeaponService(World world) {
         if (station.Processing || station.WeaponService is not { } service) return false;
         if (!service.Queued && (service.Output.Count != 0 || service.Input.First() is not string input || service.Input.TransferTo(service.Working, input, 1) == 0)) return false;
         if (!world.Hammered(station)) return true;
-        if (service.Progress + dt < Seconds) { service.Progress += dt; return true; }
+        if (station.Progress + dt < Seconds) { station.Progress += dt; return true; }
         string weapon = service.Working.First()!;
         if (service.Working.Object(weapon) is { Kind: Shotguns.Item } gun) gun.ShotsSinceService = 0;
         service.Working.TransferTo(service.Output, weapon, 1);
-        service.Progress = 0;
+        station.Progress = 0;
         station.Rounds++;
         return true;
     }
@@ -24,8 +24,9 @@ public sealed class WeaponService(World world) {
     internal bool Valid(Thing station) {
         if (station.Kind != ThingKind.WeaponStation) return station.WeaponService == null;
         return station.WeaponService is { } service && ValidSlot(service.Input) && ValidSlot(service.Working) && ValidSlot(service.Output)
-            && service.Progress is >= 0 and < Seconds && (service.Queued || service.Progress == 0)
-            && (!service.Queued || service.Output.Count == 0)
+            && (service.Queued
+                ? !station.Processing && station.Progress is >= 0 and < Seconds && service.Output.Count == 0
+                : station.Processing || station.Progress == 0)
             && (service.Output.First() is not string output || !Shotguns.Damaged(service.Output.Object(output)));
     }
 

@@ -165,9 +165,10 @@ public sealed class Shotguns(World world) {
         world.Say("The Damaged shotgun misfired and broke apart.");
         // Hurt the wolves before a player's death sends the wolves hunting them back to their patrol.
         if (shooter.CaveFloor is float floor) {
-            if (world.CaveDens.Hunt is { WolfOut: true } hunt && InMisfireReach(from, hunt.Wolf)
-                && ValleyCaves.Map.Spot(hunt.Wolf, floor, out var spot) && Math.Abs(spot.Floor - floor) < CaveMap.StepHeight)
-                world.CaveDens.Shot(hunt, world.Data.WolfHealth * MisfireDamageShare, Wound.None);
+            foreach (var hunted in world.Players)
+                if (hunted.CaveFloor is float level && hunted.CaveHunt is { WolfOut: true } hunt && InMisfireReach(from, hunt.Wolf)
+                    && ValleyCaves.Map.Spot(hunt.Wolf, level, out var spot) && Math.Abs(spot.Floor - floor) < CaveMap.StepHeight)
+                    world.CaveDens.HitByBlast(hunted, hunt, from, spot.Floor, world.Data.WolfHealth * MisfireDamageShare);
         } else {
             var wolves = world.Wolves;
             for (int i = wolves.Count - 1; i >= 0; i--)

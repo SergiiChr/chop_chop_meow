@@ -1300,10 +1300,6 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   The blast takes half the maximum health of players, workers and wolves within one metre on the same level. If it kills the shooter, only their hands are missing on the corpse.
   `ShotgunParts` scatters every ingredient of the shotgun's recipe as a loose piece, without any shells or casings from its barrels.
   Players can pick up the parts, and other belongings still go into a recovery box on death.
-- **Service.** The Weapon station's **Service a weapon** card sits above the recipe groups and swaps the crafting area for the Service input, progress and output.
-  Putting a weapon in the Service input starts service without another click. Any crafting batch already in progress finishes first, and the output must be empty.
-  The service runs for `WeaponService.Seconds` while the station is worked, then puts the same weapon in the Service output.
-  For a shotgun it resets `Item.ShotsSinceService` without changing anything in the barrels.
   Each flies straight from the height of the muzzles over the middle of the shooter, within
   `Shotguns.SpreadDegrees` of the aim to either side and up and down,
   each the sum of two even rolls, so most fly near the middle, no further than the edge of sight
@@ -1332,6 +1328,10 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
 - **Casings.** A heap of spent casings is a loose piece only players pick up (`GatherRule.PlayersOnly`).
 - **Butt.** With the shotgun selected `World.Attack` swings it as a `WeaponSwing` (`ActorAction.ShotgunStrike`), the
   model turned butt down like a hand tool (`ShotgunShape.AsTool`).
+- **Service.** The Weapon station's **Service a weapon** card sits above the recipe groups and swaps the crafting area for the Service input, progress and output.
+  Putting a weapon in the Service input starts service without another click. Any crafting batch already in progress finishes first, and the output must be empty.
+  The service runs for `WeaponService.Seconds` while the station is worked, then puts the same weapon in the Service output.
+  For a shotgun it resets `Item.ShotsSinceService` without changing anything in the barrels.
 
 A shot reaches every window as a `Shot` (`World.ShotFired`, `Net.Echo`): who fired, from where and how high, and each
 pellet's angle, tilt, reach over the ground and end (`PelletEnd`). The message is reliable, as the hits it explains are.

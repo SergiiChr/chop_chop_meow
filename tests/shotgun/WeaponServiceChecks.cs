@@ -16,6 +16,7 @@ internal static class WeaponServiceChecks {
         Test(CheckServiceWaitsForTheCurrentCraftingBatch, data);
         Test(CheckAWeaponWaitsInTheInputUntilTheOutputIsEmpty, data);
         Test(CheckServicePicksUpWhereItLeftOffAfterLoading, data);
+        Test(CheckServiceProgressUpdatesTheStationInPlace, data);
     }
 
     private static void CheckServiceTakesFourSecondsAndReturnsTheSameShotgun(GameData data) {
@@ -30,11 +31,11 @@ internal static class WeaponServiceChecks {
         var at = world.Player;
         world.Player = station.Pos + Vector2.Right * 4;
         SnapTick(world, 1);
-        Require(service.Progress == 0, "a Weapon station should wait for someone to work it");
+        Require(station.Progress == 0, "a Weapon station should wait for someone to work it");
         world.Player = at;
 
         SnapTick(world, 3.9f);
-        Require(service.Output[gun] == 0 && service.Progress is > 3.8f and < 4, "the gun should not be ready after 3.9 seconds of work");
+        Require(service.Output[gun] == 0 && station.Progress is > 3.8f and < 4, "the gun should not be ready after 3.9 seconds of work");
         SnapTick(world, .12f);
 
         Require(world.Transfer(service.Output, world.Backpack, gun, 1) == 1, "the output should return the same shotgun");
@@ -78,10 +79,12 @@ internal static class WeaponServiceChecks {
         world.QueueBatch(station, Shotguns.Shell);
         SnapTick(world, .4f);
         Require(station.Processing, "the Weapon station should already be working its shell press");
+        float pressing = station.Progress;
         Require(world.Transfer(world.Backpack, service.Input, "steel_axe", 1) == 1, "the axe should go into the Service input while the press runs");
 
         SnapTick(world, .4f);
-        Require(station.Processing && service.Input["steel_axe"] == 1 && service.Progress == 0, "service should not interrupt the batch already in progress");
+        Require(station.Processing && station.Progress > pressing && !service.Queued && service.Input["steel_axe"] == 1,
+            "service should not interrupt the batch already in progress");
         SnapTick(world, 5.3f);
 
         Require(station.Inventory[Shotguns.Shell] == 1 && service.Output["steel_axe"] == 1,
@@ -100,7 +103,7 @@ internal static class WeaponServiceChecks {
         Require(world.Transfer(world.Backpack, service.Input, second, 1) == 1, "the next shotgun should fit while the first waits to be taken");
 
         SnapTick(world, 4.1f);
-        Require(service.Input[second] == 1 && service.Progress == 0 && service.Output[first] == 1,
+        Require(service.Input[second] == 1 && station.Progress == 0 && service.Output[first] == 1,
             "the second shotgun should wait in the input rather than displacing the first");
         Require(world.Transfer(service.Output, world.Backpack, first, 1) == 1, "the first shotgun should come out of the Service output");
         SnapTick(world, 4.1f);
@@ -119,11 +122,30 @@ internal static class WeaponServiceChecks {
         Require(station.WeaponService.Output[gun] == 1, "the shotgun should finish before the load");
 
         world.Deserialize(save);
-        var loaded = world.Find(station.Id)!.WeaponService!;
-        Require(loaded.Queued && loaded.Progress is > 1.7f and < 1.8f && loaded.Output[gun] == 0, "loading should put the service back where it was");
+        var savedStation = world.Find(station.Id)!;
+        var loaded = savedStation.WeaponService!;
+        Require(loaded.Queued && savedStation.Progress is > 1.7f and < 1.8f && loaded.Output[gun] == 0, "loading should put the service back where it was");
         SnapTick(world, 2.3f);
 
         Require(loaded.Output[gun] == 1 && Shotguns.Loaded(new InventoryView(loaded.Output), gun) == 1 && Shotguns.Spent(new InventoryView(loaded.Output), gun) == 1,
             "the saved workpiece should come out with the same shell and casing");
+    }
+
+    private static void CheckServiceProgressUpdatesTheStationInPlace(GameData data) {
+        var world = EmptyWorld(data);
+        var station = WeaponStation(world);
+        string gun = GiveDamagedShotgun(world, loaded: 1);
+        Require(world.Transfer(world.Backpack, station.WeaponService!.Input, gun, 1) == 1, "the shotgun should go into the Service input");
+        var updates = new WorldUpdates();
+        var key = new EntryKey(EntryKey.Thing, station.Id);
+
+        SnapTick(world, .5f);
+        byte[] before = updates.Capture(world)[key];
+        var copy = WorldUpdates.Read<Thing>(before);
+        SnapTick(world, .5f);
+        byte[] after = updates.Capture(world)[key];
+
+        Require(updates.SetNumbers(copy, before, after) && copy.Progress is > .95f and < 1.05f,
+            "advancing service should only update the station's timer, without decoding its inventory slots again");
     }
 }

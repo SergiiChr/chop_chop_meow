@@ -24,7 +24,7 @@ public partial class Game {
         Signal("weapon-service-station", station.Id.ToString());
         Signal("weapon-service-gun", gun);
 
-        await Until(() => guest.Backpack[gun] == 0 && service.Queued && service.Progress is > 0 and < 4,
+        await Until(() => guest.Backpack[gun] == 0 && service.Queued && station.Progress is > 0 and < 4,
             "the host starting service as soon as the guest loads the shotgun and works at the station", 10);
         Require(service.Output[gun] == 0, "the shotgun must not be ready while service is in progress");
         await Until(() => service.Output[gun] == 1 && !service.Queued, "the host putting the serviced shotgun into its output", 10);
@@ -55,7 +55,7 @@ public partial class Game {
         Require(world.Describe(gun, world.Backpack.Inventory).Contains("Damaged", StringComparison.Ordinal), "the guest must see that the shotgun is Damaged before service");
 
         world.Transfer(world.Backpack, input, gun, 1);
-        await Until(() => world.Backpack[gun] == 0 && service.Queued && service.Progress is > 0 and < 4 && output[gun] == 0,
+        await Until(() => world.Backpack[gun] == 0 && service.Queued && station.Progress is > 0 and < 4 && output[gun] == 0,
             "the guest seeing service start upon loading the shotgun, before it is ready", 10);
         await Signaled("weapon-service-output-ready");
         await Until(() => output[gun] == 1 && !service.Queued, "the guest's service output showing the finished shotgun", 10);

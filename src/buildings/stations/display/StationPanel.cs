@@ -72,7 +72,7 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         row.AddThemeConstantOverride("separation", 14);
         row.AddChild(StationSlots.Labelled(ServiceSlot(service.Input, input: true), "To service"));
         string time = LiveText.Of(text => PageText.AppendDuration(text, WeaponService.Seconds));
-        var progress = ProcessRow.ProgressColumn(live, time, () => service.Progress / WeaponService.Seconds, barName: "service_progress");
+        var progress = ProcessRow.ProgressColumn(live, time, () => WeaponService.Active(thing) ? thing.Progress / WeaponService.Seconds : 0, barName: "service_progress");
         progress.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(progress);
         row.AddChild(StationSlots.Labelled(ServiceSlot(service.Output, input: false), "Serviced"));
