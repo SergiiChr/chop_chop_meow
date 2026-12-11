@@ -11,6 +11,7 @@ internal class Crafting {
 
     /// <summary>Works the station for a tick, or says what it lacks and tells there is nothing to do.</summary>
     public virtual bool Work(Worker w, Thing station, float dt) {
+        if (WeaponService.Active(station)) return WorkAt(w, station, dt);
         if (!world.Data.Recipes.TryGetValue(station.Recipe, out var recipe)) { w.Status = "Nothing queued or set to produce"; return false; }
         if (!world.Worked(station)) { w.Status = "Waiting for the next load"; return false; }
         if (station.Tools != null && recipe.Tool != "" && world.BenchTool(station, recipe) == null) {
@@ -22,6 +23,10 @@ internal class Crafting {
             w.Status = Lacks(station, recipe) is string lack ? world.Phrase("Needs ", world.Lower(world.Data.Name(lack)), " at the ", world.Lower(world.Data.Name(station.Kind))) : "Waiting for the next load";
             return false;
         }
+        return WorkAt(w, station, dt);
+    }
+
+    private bool WorkAt(Worker w, Thing station, float dt) {
         if (!world.HandsFree(w, dt)) return true;
         w.Status = "Working at station";
         if (world.Walk(w, station.Pos, dt)) w.WorkState = WorkerWorkState.Hammering;

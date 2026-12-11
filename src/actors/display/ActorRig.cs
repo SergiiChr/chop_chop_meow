@@ -97,7 +97,10 @@ public sealed class ActorRig {
     private static Outfit Dressed(ActorSkin skin, string? shirtColor) => shirtColor is null ? OutfitOf(skin) : OutfitOf(skin) with { Top = shirtColor };
 
     /// <param name="shirtColor">Tells players apart; each skin has its own otherwise.</param>
-    public ActorRig(ActorSkin skin, string? shirtColor = null) : this(Dressed(skin, shirtColor), HumanShape.Standard) {
+    public ActorRig(ActorSkin skin, string? shirtColor = null) : this(skin, shirtColor, false) { }
+
+    internal ActorRig(ActorSkin skin, string? shirtColor, bool lostHands)
+        : this(Dressed(skin, shirtColor), lostHands ? HumanShape.WithoutHands : HumanShape.Standard) {
         if (skin is ActorSkin.Player or ActorSkin.Worker) {
             barrel = VesselShape.AddBarrel(torso, new Vector3(0, -.02f, .36f)).Vessel;
             barrel.Name = "CarriedBarrel";
@@ -363,6 +366,16 @@ public sealed class ActorRig {
 
     /// <summary>Where a fist is from the rig's root, under the pose just shown.</summary>
     public Vector3 Fist(bool left) => FromForearm(left, new Vector3(0, -build.Forearm, Palm));
+
+    private Vector3 WristCutPoint => Vector3.Down * (HumanShape.WristCut - build.UpperArm);
+    /// <summary>Where an arm ends once the hand is gone, measured from the rig's root.</summary>
+    internal Vector3 WristCut(bool left) => FromForearm(left, WristCutPoint);
+
+    /// <summary>Shows the exposed ends of the wrists on a body built without hands.</summary>
+    internal void ShowWristCuts(Material flesh) {
+        foreach (var elbow in (ReadOnlySpan<Node3D>)[elbowL, elbowR])
+            Cylinder(elbow, .034f, .034f, .005f, WristCutPoint + Vector3.Down * .001f, flesh, sides: 8);
+    }
 
     /// <summary>Where the padded end of a support hand touches, measured from the rig's root.</summary>
     internal const float HandPadReach = .04f;

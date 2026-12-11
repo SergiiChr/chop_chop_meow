@@ -297,10 +297,12 @@ UI and input:
 | `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs`, `src/explosives/model/BlastRock.cs` | Explosive charges: putting down, picking up, lighting the fuse with a torch or flint and steel, and what a blast kills, destroys and breaks |
 | `src/explosives/display/ChargeProp.cs`, `src/explosives/display/ChargeShape.cs`, `src/explosives/display/ChargePanel.cs`, `src/explosives/display/FuseGauge.cs` | A charge on the ground with the spark on its fuse, its panel and the burning fuse drawn in it |
 | `src/items/shotgun/Shotguns.cs`, `src/items/shotgun/model/Shot.cs` | Makeshift shotguns: the shells and spent casings in their barrels, a shot's pellets and what they hit, the reload and the casings it drops; and a shot as the windows are told of it |
+| `src/items/shotgun/ShotgunParts.cs` | The loose crafting ingredients a misfire leaves beside the shooter |
 | `src/items/shotgun/display/ShotgunShape.cs`, `src/items/shotgun/display/CasingsProp.cs` | The shotgun with its hinged barrels and rope lashings, a shell and a casing, and the spent casings that fly out and lie on the ground |
 | `src/items/shotgun/display/ShotgunView.cs`, `src/items/shotgun/display/AimGait.cs` | The shotgun in a player's hands, at the shoulder and tilted onto the aimed spot, lowered or opened to reload, in one hand beside a torch, the feet that step any way under the aim, and a shot's flash, smoke and pellet streaks |
 | `src/items/shotgun/display/AimDot.cs` | The red dot the pointer becomes while a shotgun is held ready |
-| `src/items/shotgun/ShotgunReview.cs` | The `--shotgun-scene` scenes: aiming, stepping, shooting, reloading, the opening that only throws the casings out, the sprint, close kills, the butt, the torch hold, the first-person look and the press |
+| `src/items/shotgun/ShotgunReview.cs` | The `--shotgun-scene` scenes: aiming, stepping, shooting, reloading, the opening that only throws the casings out, the sprint, close kills, the butt, the torch hold, the first-person look, the fatal misfire, servicing and the press |
+| `src/buildings/stations/weapon_station/WeaponService.cs`, `src/buildings/stations/weapon_station/model/WeaponServiceState.cs` | The Weapon station's service work and the slots for the weapon before, during and after it |
 | `src/buildings/stations/weapon_station/display/WeaponStationProp.cs` | The weapon station: its bench, the shell press that turns to its worker and its lever |
 | `src/actors/combat/model/Wound.cs`, `src/actors/combat/display/WoundView.cs` | What a close shot did to a body, and its drawing: the raw end, the limb lying apart and the holes |
 | `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, the stones that roll from broken rocks, and the torn body parts and blood |
@@ -1292,6 +1294,15 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   `Shotguns.MostPitch`, as far as first person looks up and down.
 - **Shot.** `Shotguns.Shoot` takes the gun's key, the way and the tilt from the command (`Verb.Shoot`), turns a shell
   into a casing, waits `Shotguns.ShotSeconds` before the next and throws `Shotguns.Pellets` pellets (`Shotguns.Fire`).
+  Each shot counts toward `Item.ShotsSinceService` on that shotgun. The tenth leaves it Damaged. An empty click does not count.
+  A Damaged shotgun misfires one time in twenty (`Shotguns.Misfire`) instead of throwing pellets.
+  The blast takes half the maximum health of players, workers and wolves within one metre on the same level. If it kills the shooter, only their hands are missing on the corpse.
+  `ShotgunParts` scatters every ingredient of the shotgun's recipe as a loose piece, without any shells or casings from its barrels.
+  Players can pick up the parts, and other belongings still go into a recovery box on death.
+- **Service.** The Weapon station's **Service a weapon** card sits above the recipe groups and swaps the crafting area for the Service input, progress and output.
+  Putting a weapon in the Service input starts service without another click. Any crafting batch already in progress finishes first, and the output must be empty.
+  The service runs for `WeaponService.Seconds` while the station is worked, then puts the same weapon in the Service output.
+  For a shotgun it resets `Item.ShotsSinceService` without changing anything in the barrels.
   Each flies straight from the height of the muzzles over the middle of the shooter, within
   `Shotguns.SpreadDegrees` of the aim to either side and up and down,
   each the sum of two even rolls, so most fly near the middle, no further than the edge of sight

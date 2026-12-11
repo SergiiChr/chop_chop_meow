@@ -321,6 +321,7 @@ public sealed partial class GameData {
             if (recipe.Value.Fuels.Any(fuel => !Items.ContainsKey(fuel)) || recipe.Value.Burns && recipe.Value.Station == null)
                 throw new InvalidOperationException($"Invalid fuel for {recipe.Key}.");
         }
+        if (!ShotgunParts.ValidRecipe(Recipes[Shotguns.Item])) throw new InvalidOperationException("Every ingredient of the makeshift shotgun needs loose parts.");
         foreach (var (id, trade) in Market.Goods) {
             if (trade.Sells is DemandDef demand) Market.Sells.Add(id, demand);
             if (trade.Buys is int lot) Market.Buys.Add(id, lot);
@@ -560,6 +561,7 @@ public sealed partial class GameData {
             ThingKind.LostPickaxe => "Steel pickaxe",
             ThingKind.LostTorch => "Torch",
             ThingKind.SpentCasing => "Spent casings",
+            _ when ShotgunParts.Is(kind) => Name(World.ResourceItem(kind)),
             _ => kind.Id().Replace('_', ' ')
         };
     }

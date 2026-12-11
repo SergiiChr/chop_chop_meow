@@ -15,6 +15,8 @@ public partial class Game {
         await TestClean(CheckALitTorchLeavesTheShotgunInTheRightHand);
         await TestClean(CheckInFirstPersonTheBarrelsFollowTheLookDownAndUp);
         await TestClean(CheckAFinishedShotgunIsTakenFromTheWeaponStationsPage);
+        await TestClean(CheckChoosingServiceReplacesCraftingUntilARecipeIsChosen);
+        await TestClean(CheckTheWeaponStationsServiceReturnsTheSameShotgunWithItsBarrelsUnchanged);
         await TestClean(CheckADoubleClickInTheBackpackReadiesTheShotgun);
         await TestClean(CheckRReloadsTheShotgunAndItsCasingsArePickedUpWithAnotherSlot);
         await TestClean(CheckSpaceHitsWithTheShotgunsButt);
@@ -138,6 +140,77 @@ public partial class Game {
         } finally {
             await CloseWithEsc();
             Drop(Hosted, made.Key); RemoveThings(Hosted, t => t == station);
+            await Frames(4);
+        }
+    }
+
+    /// <summary>The Service a weapon card opens a work area in place of the recipe's, and does not hide the recipe cards.</summary>
+    private async Task CheckChoosingServiceReplacesCraftingUntilARecipeIsChosen() {
+        var station = Hosted.Add(ThingKind.WeaponStation, Hosted.Player + PlayerControl.KeyDirection(1, 0) * 1.5f);
+        try {
+            await Frames();
+            await ClickOn(station);
+            await Until(() => Named("group_Tools") != null && Named("service_weapon") != null && OnPage("progress") != null,
+                "the Weapon station opening with its recipes, crafting area and Service a weapon card", 3);
+            Require(OnPage("service_input")?.IsVisibleInTree() != true && OnPage("service_output")?.IsVisibleInTree() != true,
+                "the service slots should be hidden while crafting is selected");
+            Require(Named("service_weapon")!.GetGlobalRect().End.Y <= Named("group_Tools")!.GetGlobalRect().Position.Y,
+                "the Service a weapon card should be above Tools");
+
+            float left = Named("service_weapon")!.GetGlobalRect().Position.X;
+            await Click(Named("service_weapon")!);
+
+            await Until(() => OnPage("service_input")?.IsVisibleInTree() == true && OnPage("service_output")?.IsVisibleInTree() == true
+                && OnPage("progress")?.IsVisibleInTree() != true && Named("group_Tools")?.IsVisibleInTree() == true,
+                "the service area replacing crafting without hiding the recipe list", 3);
+            await Frames();
+            Require(Mathf.IsEqualApprox(Named("service_weapon")!.GetGlobalRect().Position.X, left), "switching to service should not shift the panel or its recipe cards sideways");
+            var recipe = Named("craft_shotgun") ?? Named("craft_shell_casing") ?? Named("craft_shotgun_shell");
+            Require(recipe != null, "a crafting recipe card should remain available");
+            await Click(recipe);
+
+            await Until(() => OnPage("progress")?.IsVisibleInTree() == true && OnPage("service_input")?.IsVisibleInTree() != true,
+                "the crafting area returning when a recipe is chosen", 3);
+        } finally {
+            if (panel.Details.Visible) await KeyStroke(Key.Escape);
+            await CloseWithEsc();
+            RemoveThings(Hosted, thing => thing == station);
+            await Frames(4);
+        }
+    }
+
+    /// <summary>A Damaged shotgun goes from the backpack to the service input and back again, without changing what its barrels hold.</summary>
+    private async Task CheckTheWeaponStationsServiceReturnsTheSameShotgunWithItsBarrelsUnchanged() {
+        var home = Hosted.Player;
+        var station = Hosted.Add(ThingKind.WeaponStation, home + PlayerControl.KeyDirection(1, 0) * 1.5f);
+        string gun = GiveDamagedShotgun(Hosted, loaded: 1, spent: 1);
+        try {
+            await Frames();
+            await ClickOn(station);
+            await Until(() => Named("service_weapon")?.FindChild("recipe_name", true, false) is Label { Text: "Service a weapon" }, "the Service a weapon card", 3);
+            await Click(Named("service_weapon")!);
+            await Until(() => Named("service_input")?.IsVisibleInTree() == true, "the service input opening", 3);
+            await ShowBackpack();
+            var damaged = BagCell(cell => cell.TooltipText.Contains("Damaged", System.StringComparison.Ordinal));
+            Require(damaged.TooltipText.Contains("Crudely made weapon. Might explode unless serviced often.", System.StringComparison.Ordinal),
+                "the shotgun's description should warn that it might explode unless serviced often");
+            await Carry(damaged, Named("service_input")!);
+            await Until(() => cursor.Empty && world.Backpack[gun] == 0 && OnPage("service_progress") is ProgressBar { Value: > 0 and < 1 },
+                "the separate service progress bar filling as soon as the Damaged shotgun is loaded", 3);
+            await Until(() => Named("service_output") is ItemSlot output && output.TooltipText.StartsWith("Makeshift shotgun (1 shell)", System.StringComparison.Ordinal),
+                "the same shotgun coming out of the service slot", 6);
+            await Holding(Key.Shift, () => Click(Named("service_output")!));
+            await Until(() => world.Backpack[gun] == 1, "the serviced shotgun moving back to the backpack", 3);
+            await Until(() => bag.FindChildren("*", "", true, false).OfType<ItemSlot>().Any(cell =>
+                cell.TooltipText.StartsWith("Makeshift shotgun (1 shell)", System.StringComparison.Ordinal)
+                && !cell.TooltipText.Contains("Damaged", System.StringComparison.Ordinal)), "the backpack showing the shotgun no longer Damaged", 3);
+            Require(Shotguns.Loaded(world.Backpack, gun) == 1 && Shotguns.Spent(world.Backpack, gun) == 1,
+                "servicing should leave the same shell and spent casing in the exact shotgun");
+        } finally {
+            await CloseWithEsc();
+            Drop(Hosted, gun);
+            RemoveThings(Hosted, thing => thing == station);
+            Warp(Hosted, home);
             await Frames(4);
         }
     }

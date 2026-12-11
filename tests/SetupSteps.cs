@@ -52,6 +52,17 @@ internal static class SetupSteps {
         return gun.Key;
     }
 
+    /// <summary>Starts a window check with a Damaged shotgun, without waiting for ten shots and their reloads on the line.</summary>
+    public static string GiveDamagedShotgun(World world, int loaded = 0, int spent = 0) => GiveDamagedShotgun(world, world.S.Actor, loaded, spent);
+
+    public static string GiveDamagedShotgun(World world, PlayerState player, int loaded = 0, int spent = 0) {
+        string gun = GiveShotgun(world, player, loaded);
+        var carried = player.Backpack.Object(gun)!;
+        carried.ShotsSinceService = Shotguns.ShotsToDamage;
+        Require(carried.Contents!.Add(Shotguns.Casing, spent) == spent && loaded + spent <= Shotguns.Barrels, "the shotgun's barrels should take the spent casings");
+        return gun;
+    }
+
     /// <summary>
     /// Puts containers holding liters of a liquid in a player's backpack, such as full water bottles, without filling them at
     /// the lake or a station; returns the key of the last one, or the plain container for 0 liters.

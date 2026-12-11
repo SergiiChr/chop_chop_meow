@@ -52,7 +52,7 @@ internal sealed class BlastView {
     private readonly Random rolls = new(733);
     private int shown;
     private bool below;
-    private float flashAge = FlashSeconds;
+    private float flashAge = FlashSeconds, flashEnergy;
 
     public BlastView(WorldView view, Node3D scene) {
         this.view = view;
@@ -107,7 +107,7 @@ internal sealed class BlastView {
         }
         if (flashAge < FlashSeconds) {
             flashAge += dt;
-            flash.LightEnergy = 9 * (1 - flashAge / FlashSeconds);
+            flash.LightEnergy = flashEnergy * (1 - flashAge / FlashSeconds);
             flash.Visible = flashAge < FlashSeconds;
         }
         for (int i = stones.Count - 1; i >= 0; i--) if (!Move(stones[i], dt)) { stones[i].Node.QueueFree(); stones.RemoveAt(i); }
@@ -116,15 +116,29 @@ internal sealed class BlastView {
 
     private void Show(Blast blast) {
         float floor = blast.InTunnelWall ? TunnelTerrain.Floor : blast.CaveFloor ?? WorldView.StandsAt(blast.Pos).Y;
+        if (blast.FromShotgun) {
+            var gun = WorldView.To3(blast.Pos, floor + Shotguns.MuzzleHeight);
+            StartFlash(gun, 4, 4);
+            view.Burst(gun, Fire, 12, 4, .28f, 4, .4f, .75f);
+            view.Burst(gun, Ember, 12, 4, .55f, 9, .09f, floor: floor);
+            view.Burst(gun, Smoke, 10, 1.6f, 1.4f, -.8f, .55f, .8f);
+            return;
+        }
         var at = WorldView.To3(blast.Pos, floor + (blast.InTunnelWall ? TunnelTerrain.ChargeHeight : .4f));
-        flash.Position = at + Vector3.Up * 1.2f;
-        flashAge = 0;
+        StartFlash(at + Vector3.Up * 1.2f, 16, 9);
         view.Burst(at, Fire, 34, 11, .55f, 3, 1.1f, 2.2f);
         view.Burst(at, Ember, 24, 14, .9f, 9, .16f, floor: floor);
         view.Burst(at, Earth, 30, 10, 1.3f, Gravity, .16f, floor: floor);
         view.Burst(at + Vector3.Up * .8f, Smoke, 26, 3.5f, 3, -1.1f, 1.2f, 1.6f);
         foreach (var rock in blast.Rocks) Scatter(rock, blast);
         foreach (var victim in blast.Victims) TearApart(victim, blast, floor);
+    }
+
+    private void StartFlash(Vector3 at, float range, float energy) {
+        flash.Position = at;
+        flash.OmniRange = range;
+        flashEnergy = energy;
+        flashAge = 0;
     }
 
     /// <summary>Rubble of a rock or a deposit the blast broke rolls a little way off, away from the blast.</summary>

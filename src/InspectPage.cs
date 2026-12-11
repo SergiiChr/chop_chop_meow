@@ -108,6 +108,7 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
             ThingKind.Water => Water.Liquid,
             ThingKind.TunnelSpot => Explosives.Item,
             ThingKind.LeafSpot => World.ResourceItem(thing),
+            _ when ShotgunParts.Is(thing.Kind) => World.ResourceItem(thing),
             _ => thing.Kind.Id()
         });
         headingIcon.Visible = headingIcon.Texture != null;

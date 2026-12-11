@@ -12,6 +12,12 @@ namespace ChopChopMeow;
 public sealed class Shotguns(World world) {
     public const string Item = "shotgun", Shell = "shotgun_shell", Casing = "shell_casing";
     public const int Barrels = 2;
+    /// <summary>The number of shots that leaves a shotgun Damaged.</summary>
+    public const int ShotsToDamage = 10;
+    /// <summary>A Damaged shotgun misfires on one of twenty attempts with a shell in its barrels.</summary>
+    private const int MisfireOdds = 20;
+    /// <summary>Metres the blast reaches from the shooter and the share of full health it takes.</summary>
+    private const float MisfireRadius = 1, MisfireDamageShare = .5f;
     /// <summary>Pellets in one shell, and the health each takes off what it hits.</summary>
     public const int Pellets = 9;
     public const float PelletDamage = 27;
@@ -64,7 +70,7 @@ public sealed class Shotguns(World world) {
 
     /// <summary>A shotgun whose barrels hold nothing but shells and spent casings, two at most in all.</summary>
     internal static bool Valid(ChopChopMeow.Item gun) =>
-        gun.Kind == Item && gun.Id > 0 && gun.Contents is { Slots: Barrels, StackSize: Barrels, CarriedBy: Inventory.Carrier.None } barrels
+        gun.Kind == Item && gun.Id > 0 && gun.ShotsSinceService <= ShotsToDamage && gun.Contents is { Slots: Barrels, StackSize: Barrels, CarriedBy: Inventory.Carrier.None } barrels
         && barrels.Count == barrels[Shell] + barrels[Casing] && barrels.Count <= Barrels && barrels.ValidUnits(_ => false);
 
     /// <summary>The shells in a shotgun's barrels, and the spent casings left in them.</summary>
@@ -73,9 +79,16 @@ public sealed class Shotguns(World world) {
     /// <summary>What a shotgun's slot counts: the shells in its barrels out of two.</summary>
     internal static string Badge(ChopChopMeow.Item? gun) => Badges[Math.Clamp(Loaded(gun), 0, Barrels)];
     private static readonly string[] Badges = ["0/2", "1/2", "2/2"];
-    /// <summary>A shotgun's name with what its barrels hold.</summary>
-    internal static string Name(GameData data, ChopChopMeow.Item? gun) => (names ??= [$"{data.Name(Item)} (empty)", $"{data.Name(Item)} (1 shell)", $"{data.Name(Item)} (2 shells)"])[Math.Clamp(Loaded(gun), 0, Barrels)];
-    private static string[]? names;
+    /// <summary>Whether firing has left this shotgun Damaged.</summary>
+    internal static bool Damaged(ChopChopMeow.Item? gun) => gun?.ShotsSinceService == ShotsToDamage;
+    /// <summary>A shotgun's name with what its barrels hold and whether it is Damaged.</summary>
+    internal static string Name(GameData data, ChopChopMeow.Item? gun) {
+        string[] shown = Damaged(gun)
+            ? damagedNames ??= [$"{data.Name(Item)} (empty) · Damaged", $"{data.Name(Item)} (1 shell) · Damaged", $"{data.Name(Item)} (2 shells) · Damaged"]
+            : names ??= [$"{data.Name(Item)} (empty)", $"{data.Name(Item)} (1 shell)", $"{data.Name(Item)} (2 shells)"];
+        return shown[Math.Clamp(Loaded(gun), 0, Barrels)];
+    }
+    private static string[]? names, damagedNames;
     public static int Loaded(InventoryView box, string? item) => item == null ? 0 : Loaded(box.Inventory.Object(item));
     public static int Spent(InventoryView box, string? item) => item == null ? 0 : Spent(box.Inventory.Object(item));
 
@@ -123,13 +136,16 @@ public sealed class Shotguns(World world) {
         if (!aim.IsFinite()) aim = Vector2.Zero;
         if (!float.IsFinite(pitch)) pitch = 0;
         if (!Is(gun) || !Ready(player) || world.Busy() || world.Forwarded(Verb.Shoot, item: gun, at: aim, rotation: pitch)) return;
-        if (player.ShotClock > 0 || Reloading(player) || player.Swing != null || Carried(gun) is not { } carried) return;
+        if (player.ShotClock > 0 || Reloading(player) || player.Swing != null || world.S.Backpack.Free(gun) == 0 || Carried(gun) is not { } carried) return;
         player.ShotClock = ShotSeconds;
         if (Loaded(carried) == 0) {
             world.Play("shotgun_empty", world.Player);
             StartReload(gun, carried);
             return;
         }
+        if (Damaged(carried)) {
+            if (Random.Shared.Next(MisfireOdds) == 0) { Misfire(carried); return; }
+        } else carried.ShotsSinceService++;
         var barrels = carried.Contents!;
         barrels.Remove(Shell, 1); barrels.Add(Casing, 1);
         if (Loaded(carried) == 0) { player.ReloadIn = ReloadDelay; player.ReloadGun = gun; }
@@ -137,6 +153,41 @@ public sealed class Shotguns(World world) {
         world.Play("shotgun_shot", world.Player);
         Fire(direction, Math.Clamp(pitch, -MostPitch, MostPitch));
     }
+
+    /// <summary>Breaks this shotgun into its parts and hurts people and wolves near the shooter instead of firing.</summary>
+    internal void Misfire(ChopChopMeow.Item gun) {
+        if (world.S.Backpack.TakeObject(gun.Key) == null) return;
+        var shooter = world.S.Actor;
+        var from = world.Player;
+        StopReload();
+        world.Explosives.ShotgunBlast();
+        ShotgunParts.Drop(world);
+        world.Say("The Damaged shotgun misfired and broke apart.");
+        // Hurt the wolves before a player's death sends the wolves hunting them back to their patrol.
+        if (shooter.CaveFloor is float floor) {
+            if (world.CaveDens.Hunt is { WolfOut: true } hunt && InMisfireReach(from, hunt.Wolf)
+                && ValleyCaves.Map.Spot(hunt.Wolf, floor, out var spot) && Math.Abs(spot.Floor - floor) < CaveMap.StepHeight)
+                world.CaveDens.Shot(hunt, world.Data.WolfHealth * MisfireDamageShare, Wound.None);
+        } else {
+            var wolves = world.Wolves;
+            for (int i = wolves.Count - 1; i >= 0; i--)
+                if (InMisfireReach(from, wolves[i].Pos)) world.Strike(wolves[i], world.Data.WolfHealth * MisfireDamageShare);
+            var workers = world.Workers;
+            for (int i = workers.Count - 1; i >= 0; i--) {
+                var worker = workers[i];
+                if (worker.WorkState != WorkerWorkState.Underground && !world.Ferries.Hides(worker) && InMisfireReach(from, worker.Pos))
+                    world.HurtWorker(worker, Worker.FullHealth * MisfireDamageShare);
+            }
+        }
+        foreach (var player in world.Players) {
+            if (player.RespawnIn > 0 || player.CaveFloor.HasValue != shooter.CaveFloor.HasValue
+                || (player.CaveFloor, shooter.CaveFloor) is (float there, float here) && Math.Abs(there - here) >= CaveMap.StepHeight
+                || !InMisfireReach(from, player.Pos)) continue;
+            world.HurtByPlayer(player, FoodEffects.HealthLimitAt(player, 0) * MisfireDamageShare, player == shooter ? Wound.BothHands : Wound.None);
+        }
+    }
+
+    private static bool InMisfireReach(Vector2 from, Vector2 at) => from.DistanceSquaredTo(at) <= MisfireRadius * MisfireRadius;
 
     /// <summary>
     /// Starts reloading the carried shotgun <paramref name="gun"/> from the backpack's shells.

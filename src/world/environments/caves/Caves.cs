@@ -247,7 +247,7 @@ public sealed class Caves(World world) {
     internal static bool Lies(ThingKind kind, Vector2 at, float floor) =>
         (BuildsBelow(kind) || kind is ThingKind.Stone or ThingKind.Saltpeter or ThingKind.LooseStone or ThingKind.LooseSaltpeter
             or ThingKind.Grave or ThingKind.WolfCorpse or ThingKind.HumanCorpse or ThingKind.CaveDiary or ThingKind.CaveAshes
-            or ThingKind.LostPickaxe or ThingKind.LostTorch)
+            or ThingKind.LostPickaxe or ThingKind.LostTorch || ShotgunParts.Is(kind))
         && at.IsFinite() && float.IsFinite(floor) && Map.Rock(new Vector3(at.X, floor + .3f, at.Y), out _) < (kind == ThingKind.Saltpeter ? InWall : 0);
 
     /// <summary>

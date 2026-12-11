@@ -33,6 +33,8 @@ public sealed class Item {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Id { get; set; }
     /// <summary>The world time it expires, as a firebug dies, or 0 for never.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float Expires { get; set; }
+    /// <summary>How many rounds this shotgun fired since service, stopping at the shot that left it Damaged.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public byte ShotsSinceService { get; set; }
     /// <summary>What it holds, such as a lantern's firebugs, or null for nothing.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Inventory? Contents { get; set; }
 

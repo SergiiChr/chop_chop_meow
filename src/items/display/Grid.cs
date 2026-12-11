@@ -76,7 +76,7 @@ public partial class PagePanel {
         }
         // What each slot last drew: its stack, the inventory's total of that item and whether the stack is bound to the hotbar. A slot is redrawn only when they change.
         var current = new List<(string Item, int Count)>();
-        var drawn = new List<(string? Item, int Count, int Total, bool Bound, int Life, int Bugs, int PackedCount)>();
+        var drawn = new List<(string? Item, int Count, int Total, bool Bound, int Life, int Bugs, int PackedCount, bool Damaged)>();
         live.Add(() => {
             var held = inventory();
             held.FillStacks(current);
@@ -90,8 +90,8 @@ public partial class PagePanel {
                 // An object lies alone in the cell its key names.
                 var unit = stacks[i] is (string key, _) && ChopChopMeow.Item.IsKey(key) ? held.Layout[i].Units![0] : null;
                 var looks = stacks[i] is (string item, int n)
-                    ? (item, n, held[item], bound, item == Firebugs.Item ? world.Firebugs.AverageMinutes(held, i) : -1, Lanterns.IsItem(item) ? Lanterns.BugCount(unit) : -1, Shotguns.Is(item) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0)
-                    : ((string?)null, 0, 0, false, -1, -1, 0);
+                    ? (item, n, held[item], bound, item == Firebugs.Item ? world.Firebugs.AverageMinutes(held, i) : -1, Lanterns.IsItem(item) ? Lanterns.BugCount(unit) : -1, Shotguns.Is(item) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0, Shotguns.Damaged(unit))
+                    : ((string?)null, 0, 0, false, -1, -1, 0, false);
                 if (first || looks != drawn[i]) {
                     drawn[i] = looks;
                     Redraw(cell, count, stacks[i], unit, held, bound, drawn[i].Life, drawn[i].Bugs);

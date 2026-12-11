@@ -16,7 +16,8 @@ namespace ChopChopMeow;
 /// <param name="station">Null when crafting by hand.</param>
 /// <param name="openOn">A recipe whose group the board opens, for a page opening rather than drawing again.</param>
 /// <param name="occupied">Shows that a station's slots are taken, when it cannot turn to the recipe queued; null by hand.</param>
-public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory, SidePanel panel, Action redraw, Thing? station, string? openOn, Action? occupied = null) : VBoxContainer {
+/// <param name="service">The Weapon station’s service selection, read and changed by its card and the recipe cards.</param>
+public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory, SidePanel panel, Action redraw, Thing? station, string? openOn, Action? occupied = null, (Func<bool> Selected, Action<bool> Select)? service = null) : VBoxContainer {
     private readonly World world = kit.World;
 
     /// <summary>How far the hard hat on the recipe workers keep producing stands out over the top of a card.</summary>
@@ -45,6 +46,7 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         var groups = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; groups.AddThemeConstantOverride("separation", 6);
         AddChild(list); list.AddChild(room); room.AddChild(groups);
         panel.ShowPageRows(list, room);
+        if (service is { } choice) groups.AddChild(CardRow(ServiceCard(choice.Selected, choice.Select)));
         foreach (var group in Enum.GetValues<RecipeGroup>()) {
             var ids = recipes.Where(id => world.Data.Recipes[id].Group == group).ToList();
             if (ids.Count == 0) continue;
@@ -54,11 +56,7 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
             // Two cards a row; an odd last card keeps its half beside an empty one.
             var cards = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; cards.AddThemeConstantOverride("separation", station != null ? 12 : 8);
             groups.AddChild(cards);
-            for (int i = 0; i < ids.Count; i += 2) {
-                var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; row.AddThemeConstantOverride("separation", 8); cards.AddChild(row);
-                row.AddChild(Card(ids[i]));
-                row.AddChild(i + 1 < ids.Count ? Card(ids[i + 1]) : new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
-            }
+            for (int i = 0; i < ids.Count; i += 2) cards.AddChild(CardRow(Card(ids[i]), i + 1 < ids.Count ? Card(ids[i + 1]) : null));
         }
     }
 
@@ -80,12 +78,28 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         return heading;
     }
 
-    /// <summary>A recipe card: the product with what a batch makes on a pill and its name; the queued count sits at the top right.</summary>
-    private ItemSlot Card(string id) {
+    /// <summary>Lines up one or two cards, keeping an unpaired card the same width.</summary>
+    private static HBoxContainer CardRow(ItemSlot left, ItemSlot? right = null) {
+        var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        row.AddThemeConstantOverride("separation", 8);
+        row.AddChild(left);
+        row.AddChild((Control?)right ?? new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        return row;
+    }
+
+    /// <summary>The station's service card uses the same face and selection rim as a recipe card.</summary>
+    private ItemSlot ServiceCard(Func<bool> selected, Action<bool> select) {
+        var (cell, _, _) = CardFace("service_weapon", "Service a weapon", Icons.Of(Shotguns.Item), 1);
+        cell.TooltipText = "Show the Service input and output.";
+        live.Watch(selected, on => Style.Skin(cell, on ? Style.PlateSelected : Style.PlateNormal, on ? Style.PlateSelected : Style.PlateHover));
+        cell.Pressed += () => select(true);
+        return cell;
+    }
+
+    /// <summary>The face shared by recipe and service cards, with an icon, an optional count and the name.</summary>
+    private static (ItemSlot Cell, TextureRect Icon, HBoxContainer Face) CardFace(string id, string title, Texture2D? icon, int amount) {
         const int MinHeight = 64, Inset = 8;
-        var r = world.Data.Recipes[id];
-        var (cell, _) = ItemSlot.Create($"craft_{id}");
-        kit.LinkRecipeMap(cell, () => r.Output);
+        var (cell, _) = ItemSlot.Create(id);
         cell.CustomMinimumSize = new Vector2(0, MinHeight); cell.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var padding = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
         padding.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -96,10 +110,18 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         padding.MinimumSizeChanged += () => cell.CustomMinimumSize = new Vector2(0, Math.Max(MinHeight, padding.GetCombinedMinimumSize().Y));
         var face = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         face.AddThemeConstantOverride("separation", 8); padding.AddChild(face);
-        var product = Style.Icon(Icons.Of(r.Output), 42); product.Name = "product"; product.SizeFlagsVertical = SizeFlags.ShrinkCenter; face.AddChild(product);
-        if (r.Amount > 1) product.AddChild(Style.Corner(Style.Pill($"×{r.Amount}", Style.BeigePill, Style.Ink, 11), 1, 1, 5));
-        var name = Style.Text(Title(world, r), 13, Style.Ink, wrap: true);
+        var product = Style.Icon(icon, 42); product.Name = "product"; product.SizeFlagsVertical = SizeFlags.ShrinkCenter; face.AddChild(product);
+        if (amount > 1) product.AddChild(Style.Corner(Style.Pill($"×{amount}", Style.BeigePill, Style.Ink, 11), 1, 1, 5));
+        var name = Style.Text(title, 13, Style.Ink, wrap: true);
         name.Name = "recipe_name"; name.SizeFlagsHorizontal = SizeFlags.ExpandFill; name.SizeFlagsVertical = SizeFlags.ShrinkCenter; face.AddChild(name);
+        return (cell, product, face);
+    }
+
+    /// <summary>A recipe card with what it makes and the queued count in the upper corner.</summary>
+    private ItemSlot Card(string id) {
+        var r = world.Data.Recipes[id];
+        var (cell, product, face) = CardFace($"craft_{id}", Title(world, r), Icons.Of(r.Output), r.Amount);
+        kit.LinkRecipeMap(cell, () => r.Output);
         if (r.Byproduct is { } extra) {
             var byproduct = Style.Icon(Icons.Of(extra.Item), 28);
             byproduct.Name = "byproduct";
@@ -115,7 +137,7 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         if (station != null) {
             // The recipe workers keep producing has a thick outline with a hard hat on top; the recipe the station is on has a thinner outline of its own.
             var hat = Style.Corner(Style.Icon(Icons.Of("hardhat"), 34), .5f, 0, HatRise); hat.Name = "kept"; cell.AddChild(hat);
-            live.Watch(() => (Kept: station.Keep == id, On: world.Selected(station) == id), state => {
+            live.Watch(() => (Kept: station.Keep == id, On: service?.Selected() != true && world.Selected(station) == id), state => {
                 var plate = state.Kept ? Style.PlateKept : state.On ? Style.PlateSelected : Style.PlateNormal;
                 Style.Skin(cell, plate, state.Kept || state.On ? plate : Style.PlateHover);
                 hat.Visible = state.Kept;
@@ -126,6 +148,7 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         bool doubled = false;
         cell.Pressed += () => {
             if (doubled) { doubled = false; return; }
+            service?.Select(false);
             int step = Step;
             if (station == null) kit.Run(() => world.Craft(id, step));
             else if (step > 1) Queue(step);
@@ -139,6 +162,7 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         };
         // The server answers a refusal, or a batch short of items or fuel, with its reason; the slots shake at once.
         void Queue(int batches) {
+            service?.Select(false);
             bool refused = world.SwitchBlock(station!, id) != null || world.BatchShort(station!, id) != null;
             kit.Run(() => world.QueueBatch(station!, id, batches));
             if (refused) occupied?.Invoke();

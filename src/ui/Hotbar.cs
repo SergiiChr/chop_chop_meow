@@ -141,7 +141,7 @@ public partial class Hotbar : PanelContainer {
     }
 
     // What each slot shows, so a slot is redrawn only when its item, count or selection changes: redrawing builds text and styles.
-    private readonly (string Id, int Count, bool Active, int Life, int Bugs, int PackedCount)?[] shownSlots = new (string, int, bool, int, int, int)?[9];
+    private readonly (string Id, int Count, bool Active, int Life, int Bugs, int PackedCount, bool Damaged)?[] shownSlots = new (string, int, bool, int, int, int, bool)?[9];
     public void Refresh() {
         var me = world.Me;
         bool badgeShown = Diary.Started(me) && !(stampDiary && panel.ReadingSheet.Visible);
@@ -161,7 +161,7 @@ public partial class Hotbar : PanelContainer {
             bool lantern = Lanterns.IsItem(id);
             var unit = world.S.Backpack.Object(id);
             int bugs = count > 0 && lantern ? Lanterns.BugCount(unit) : -1;
-            var shown = (id, count, active, life, bugs, Shotguns.Is(id) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0);
+            var shown = (id, count, active, life, bugs, Shotguns.Is(id) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0, Shotguns.Damaged(unit));
             if (shownSlots[slot] == shown) continue;
             shownSlots[slot] = shown;
             button.Controls!.SetItem(world.Data, id);
