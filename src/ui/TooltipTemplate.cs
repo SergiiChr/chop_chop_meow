@@ -18,8 +18,7 @@ internal static class TooltipTemplate {
     /// <summary>The plain text and lazily built visual content of a tooltip.</summary>
     internal static (string Text, Func<Control> Popup) Create(string title, string status = "", string description = "", string details = "",
         string controls = "", Func<Control>? detailBody = null, float descriptionWidth = 0f, Shortcut[]? shortcuts = null) {
-        controls = ControlRows(controls);
-        string text = WithShortcutText(Rows(Rows(Rows(Rows(title, status), Quote(description)), details), controls), shortcuts);
+        string text = PlainText(title, status, description, details, controls, shortcuts);
         return (text, Build);
 
         Control Build() {
@@ -29,6 +28,10 @@ internal static class TooltipTemplate {
             return column;
         }
     }
+
+    /// <summary>Words the same title, description, details and shortcuts for callers that read the tooltip as text.</summary>
+    internal static string PlainText(string title, string status = "", string description = "", string details = "", string controls = "", Shortcut[]? shortcuts = null) =>
+        WithShortcutText(Rows(Rows(Rows(Rows(title, status), Quote(description)), details), ControlRows(controls)), shortcuts);
 
     /// <summary>Builds a tooltip around an optional detail body, such as the rows of a recipe.</summary>
     internal static void Fill(VBoxContainer column, string title, string status = "", string description = "", Control? details = null,
@@ -93,7 +96,7 @@ internal static class TooltipTemplate {
 
     /// <summary>Shows each material with its icon, required quantity and, when short, the quantity carried.</summary>
     internal static HBoxContainer Requirements(World world, IReadOnlyDictionary<string, int> cost, string label = "Requires",
-        float zoom = 1, bool showShortages = true) {
+        float zoom = 1) {
         int Px(float size) => (int)Math.Round(size * zoom);
         var items = new VBoxContainer { Name = "requires", SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
         items.AddThemeConstantOverride("separation", Px(2));
@@ -102,7 +105,7 @@ internal static class TooltipTemplate {
             need.AddThemeConstantOverride("separation", Px(6));
             need.AddChild(Style.Icon(Icons.Of(item), Px(26)));
             need.AddChild(Style.Text($"{amount} {world.Data.Name(item)}", Px(14), Style.Rim));
-            if (showShortages && world.Carried(item) is var carried && carried < amount) need.AddChild(Style.Text($"you have {carried}", Px(14), Style.Warn));
+            if (world.Carried(item) is var carried && carried < amount) need.AddChild(Style.Text($"you have {carried}", Px(14), Style.Warn));
             items.AddChild(need);
         }
         return DetailRow(label, items, zoom);
@@ -140,8 +143,6 @@ internal static class TooltipTemplate {
         string caption = char.IsLower(action[0]) ? string.Concat(char.ToUpperInvariant(action[0]).ToString().AsSpan(), action[1..]) : action.ToString();
         return new Shortcut(modifier, caption, right ? MouseButton.Right : MouseButton.Left);
     }
-
-    internal static string ShortcutText(Shortcut[] shortcuts) => WithShortcutText("", shortcuts);
 
     /// <summary>Words the same shortcuts for callers that read the tooltip's plain text.</summary>
     private static string WithShortcutText(string text, Shortcut[]? shortcuts) {

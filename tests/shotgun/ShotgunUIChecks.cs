@@ -148,6 +148,8 @@ public partial class Game {
     /// <summary>The Service a weapon card opens a work area in place of the recipe's, and does not hide the recipe cards.</summary>
     private async Task CheckChoosingServiceReplacesCraftingUntilARecipeIsChosen() {
         var station = Hosted.Add(ThingKind.WeaponStation, Hosted.Player + PlayerControl.KeyDirection(1, 0) * 1.5f);
+        bool gaveAxe = Hosted.Backpack["steel_axe"] == 0 && Give(Hosted, "steel_axe") == 1;
+        Give(Hosted, "wood_parts");
         try {
             await Frames();
             await ClickOn(station);
@@ -157,6 +159,10 @@ public partial class Game {
                 "the service slots should be hidden while crafting is selected");
             Require(Named("service_weapon")!.GetGlobalRect().End.Y <= Named("group_Tools")!.GetGlobalRect().Position.Y,
                 "the Service a weapon card should be above Tools");
+            await ShowBackpack();
+            Require((await ShownBagCellOf("steel_axe")).Modulate == Style.Faded && (await ShownBagCellOf("wood_parts")).Modulate != Style.Faded,
+                "the crafting view should highlight its ingredients but not a weapon it cannot take");
+
 
             float left = Named("service_weapon")!.GetGlobalRect().Position.X;
             await Click(Named("service_weapon")!);
@@ -164,6 +170,8 @@ public partial class Game {
             await Until(() => OnPage("service_input")?.IsVisibleInTree() == true && OnPage("service_output")?.IsVisibleInTree() == true
                 && OnPage("progress")?.IsVisibleInTree() != true && Named("group_Tools")?.IsVisibleInTree() == true,
                 "the service area replacing crafting without hiding the recipe list", 3);
+            await Until(() => BagCellOf("steel_axe").Modulate != Style.Faded && BagCellOf("wood_parts").Modulate == Style.Faded,
+                "the same backpack switching its highlight from ingredients to weapons", 2);
             await Frames();
             Require(Mathf.IsEqualApprox(Named("service_weapon")!.GetGlobalRect().Position.X, left), "switching to service should not shift the panel or its recipe cards sideways");
             var recipe = Named("craft_shotgun") ?? Named("craft_shell_casing") ?? Named("craft_shotgun_shell");
@@ -175,6 +183,8 @@ public partial class Game {
         } finally {
             if (panel.Details.Visible) await KeyStroke(Key.Escape);
             await CloseWithEsc();
+            Drop(Hosted, "wood_parts", 1);
+            if (gaveAxe) Drop(Hosted, "steel_axe", 1);
             RemoveThings(Hosted, thing => thing == station);
             await Frames(4);
         }

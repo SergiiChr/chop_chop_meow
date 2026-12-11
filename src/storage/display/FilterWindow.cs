@@ -109,7 +109,7 @@ public partial class FilterWindow(UiKit kit, HeldCursor cursor, Thing t, FilterS
         var (cell, _) = ItemSlot.Create(name, 44);
         string title = world.FilterName(id);
         if (id == Inventory.Everything) {
-            cell.TooltipText = hint == "" ? title : $"{title}\n{hint}";
+            TooltipTemplate.Set(cell, title, controls: hint);
             Letter(cell, "A", Style.Ink);
             return cell;
         }

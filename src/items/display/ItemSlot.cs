@@ -46,6 +46,11 @@ public partial class ItemSlot : Button {
     public Action? RightClicked { get; set; }
     /// <summary>Builds a richer tooltip than plain text; the tooltip text must still be non-empty for Godot to show it.</summary>
     public Func<Control>? Popup { get; set; }
+
+    /// <summary>Reads plain tooltip text on demand when it includes changing details such as how many ingredients are carried.</summary>
+    internal Func<string>? CurrentTooltip { get; set; }
+
+    public override string _GetTooltip(Vector2 atPosition) => CurrentTooltip?.Invoke() ?? TooltipText;
     // When, where and on which slot by name the left button last went down, to recognize two presses on the same slot:
     // a page that draws itself again after the first press puts a new slot of the same name under the second.
     private static ulong lastPress;

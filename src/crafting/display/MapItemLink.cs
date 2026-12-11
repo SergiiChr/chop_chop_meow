@@ -43,11 +43,7 @@ internal partial class MapItemLink(World world, string item, string hint = "", s
         if (Shown) {
             string controls = hint.Length == 0 ? RecipeMap.ItemTreeHint : $"{hint}\n{RecipeMap.ItemTreeHint}";
             ItemTooltip.SetPreview(this, world.Data, item, status: role ?? "", controls: controls, title: name);
-        } else {
-            Popup = null;
-            TooltipText = role == null ? name : $"{name}\n{role}";
-            if (hint.Length != 0) TooltipText += $"\n{hint}";
-        }
+        } else TooltipTemplate.Set(this, QuestionMark, status: role ?? "", controls: hint);
         if (PresentIdentity is { } present) {
             present(name, icon);
         } else {

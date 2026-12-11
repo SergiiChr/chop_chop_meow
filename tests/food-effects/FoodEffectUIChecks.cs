@@ -11,6 +11,7 @@ public partial class Game {
         await TestClean(JamShowsAtMostOneFullHungerBar);
         await TestClean(CookingOutputShowsWhatTheFoodRestores);
         await TestClean(AJamBarrelShowsWhatItsJamRestores);
+        await TestClean(FoodTooltipShowsHowToStoreItFromTheBackpack);
         await TestClean(EatingStewShowsItsEffectsBesideTheLayerSwitch);
     }
 
@@ -63,6 +64,22 @@ public partial class Game {
         Require(contents.TooltipText.StartsWith("Berry jam\n2/50 L\n", StringComparison.Ordinal) && contents.TooltipText.Contains("Hunger: +100% per liter\nEffects:")
             && !contents.TooltipText.Contains("LMB:"), "jam in a barrel should show what one liter does without the controls line");
         RemoveThings(Hosted, t => t == barrel);
+        await CloseWithEsc();
+    }
+
+    private async Task FoodTooltipShowsHowToStoreItFromTheBackpack() {
+        Give(Hosted, "meat_stew");
+        var chest = Hosted.Add(ThingKind.Chest, Hosted.Player + new Vector2(2, 0));
+        await ClickOn(chest);
+        var stew = await ShownBagCellOf("meat_stew");
+        var tooltip = stew.Popup!();
+        try {
+            Require(HasMouseShortcut(tooltip, "Store a stack", "Shift +") && HasMouseShortcut(tooltip, "Eat", "Double"),
+                "the stew tooltip in the backpack should show how to store or eat it");
+        } finally { tooltip.Free(); }
+        await Holding(Key.Shift, () => Click(stew));
+        await Until(() => chest.Inventory["meat_stew"] == 1, "the stew moving from the backpack to the chest", 2);
+        RemoveThings(Hosted, t => t == chest);
         await CloseWithEsc();
     }
 

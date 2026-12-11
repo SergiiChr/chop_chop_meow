@@ -280,7 +280,7 @@ public partial class Game {
         await OpenRecipeMap();
         var jam = (ItemSlot)RecipeMapCard("canned_jam");
         Require(HasLabel(jam, "?") && !HasLabel(jam, "Canned jam") && !ShowsIcon(jam) &&
-            !jam.TooltipText.Contains("Canned jam") && jam.Popup == null,
+            jam.TooltipText == "?",
             "An undiscovered entry must show a question mark without a name or icon.");
         Require(recipeMap.NodeOf("canned_jam")!.FindChild("also_tin_can", true, false) == null,
             "An undiscovered recipe must not expose ingredients as map chips.");
@@ -299,6 +299,12 @@ public partial class Game {
         Require(thumbnail.Icon == null && thumbnail.FindChild("undiscovered_badge", true, false) is MapSlot { Visible: true } &&
             !thumbnail.TooltipText.Contains("Canned jam"),
             "A detail thumbnail must show the question-mark badge without revealing an undiscovered product.");
+        var tooltip = thumbnail.Popup!();
+        try {
+            Require(tooltip.FindChild("tooltip_title", true, false) is Label { Text: "?" }
+                && HasMouseShortcut(tooltip, "Find it on the map"),
+                "an anonymous thumbnail should still show its mouse shortcut without naming the item");
+        } finally { tooltip.Free(); }
         await Click(thumbnail);
         Require(recipeMap.NodeOf("canned_jam")!.Lit,
             "A regular click on an undiscovered detail thumbnail must still find it on the main map.");

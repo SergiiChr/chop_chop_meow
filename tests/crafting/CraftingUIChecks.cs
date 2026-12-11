@@ -245,8 +245,9 @@ public partial class Game {
             Require(HasMouseShortcut(tooltip, "Queue 1") && HasMouseShortcut(tooltip, "Undo 1", right: true)
                 && HasLabel(tooltip, "Shift = X5") && HasLabel(tooltip, "Ctrl = X10") && HasMouseShortcut(tooltip, "Recipe map", "Alt +"),
                 "the crafting tooltip should show the actual mouse buttons, with two shared multiplier rows");
-            Require(card.TooltipText.EndsWith("\nLeft click: Queue 1\nRight click: Undo 1\nShift = X5\nCtrl = X10\nAlt-click: Recipe map", StringComparison.Ordinal),
-                "only one legend should explain the multipliers after Undo");
+            Require(card.GetTooltip().Contains("Tool: Stone chisel, not available")
+                && card.GetTooltip().EndsWith("\nLeft click: Queue 1\nRight click: Undo 1\nShift = X5\nCtrl = X10\nAlt-click: Recipe map", StringComparison.Ordinal),
+                "the fallback should name the missing tool and show only one multiplier legend after Undo");
         } finally { tooltip.QueueFree(); }
         Require(PopupLabel("torch", "tool_state") == "not available", "A torch's popup must say its chisel is not available.");
         Require(PopupLabel("torch", "tool_hint") == "Make one by hand: 2 Stone", "The torch's popup must say how to come by the chisel it lacks.");

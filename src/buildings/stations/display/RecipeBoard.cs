@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using Godot;
 using Shortcut = ChopChopMeow.TooltipTemplate.Shortcut;
 
@@ -100,7 +99,7 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
     /// <summary>The station's service card uses the same face and selection rim as a recipe card.</summary>
     private ItemSlot ServiceCard(Func<bool> selected, Action<bool> select) {
         var (cell, _, _) = CardFace("service_weapon", "Service a weapon", Icons.Of(Shotguns.Item), 1);
-        cell.TooltipText = "Show the Service input and output.";
+        TooltipTemplate.Set(cell, "Service a weapon", shortcuts: [new("", "Show Service input and output")]);
         live.Watch(selected, on => Style.Skin(cell, on ? Style.PlateSelected : Style.PlateNormal, on ? Style.PlateSelected : Style.PlateHover));
         cell.Pressed += () => select(true);
         return cell;
@@ -178,16 +177,24 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
             if (refused) occupied?.Invoke();
         }
         cell.RightClicked = () => kit.Run(() => { if (station != null) world.Unqueue(station, id, Step); else world.CancelCraft(id, Step); });
-        string hint = TooltipTemplate.ShortcutText(Shortcuts(station != null));
-        void Describe(StringBuilder text) {
-            text.Append(r.Name);
-            if (r.Amount > 1) text.Append($" ×{r.Amount}");
-            if (r.Byproduct is { } extra) text.Append($" + {extra.Count} {world.Data.Name(extra.Item)}");
-            text.Append("\nRequires: "); PageText.AppendNeeds(world, text, r.Inputs);
-            text.Append($"\n{Seconds(r):0.#} s\n").Append(hint);
-        }
+        var shortcuts = Shortcuts(station != null);
+        string description = world.Data.DescriptionOf(r.Output);
         cell.Popup = () => new RecipePopup(world, station, r, Seconds(r));
-        live.Bind(shown => cell.TooltipText = shown, Describe);
+        cell.CurrentTooltip = () => TooltipTemplate.PlainText(r.Name, RecipePopup.Quantity(r), description,
+            DetailText(), shortcuts: shortcuts);
+        cell.TooltipText = r.Name;
+        string DetailText() => LiveText.Of(text => {
+            text.Append("Requires: "); PageText.AppendNeeds(world, text, r.Inputs);
+            if (r.Byproduct is { } extra) text.Append($"\nMakes: {r.Amount} {world.Data.Name(r.Output)}, {extra.Count} {world.Data.Name(extra.Item)}");
+            if (r.Tool != "") {
+                var tool = RecipePopup.Tool(world, station, r);
+                text.Append($"\nTool: {world.Data.Name(tool.Item)}, {tool.State}");
+                if (tool.Hint.Length != 0) text.Append('\n').Append(tool.Hint);
+            }
+            text.Append($"\nTime: {Seconds(r):0.#} s");
+            var uses = world.Data.UsedFor(r.Output).ToList();
+            if (uses.Count > 0) text.Append("\nUsed for: ").AppendJoin(", ", uses.Select(world.Data.Name));
+        });
         return cell;
     }
 }
@@ -226,10 +233,11 @@ public partial class RecipePopup(World world, Thing? station, RecipeDef r, float
             used.AddChild(Style.Text(uses.Count == 1 ? world.Data.Name(uses[0]) : uses.Count > MaxUses ? $"and {uses.Count - MaxUses} more" : "", Px(14), Style.Rim));
         }
         details.AddChild(new HSeparator());
-        string quantity = r.Amount > 1 ? $"Makes {r.Amount} per batch" : "";
-        TooltipTemplate.Fill(this, r.Name, quantity, world.Data.DescriptionOf(r.Output), details, zoom: zoom,
+        TooltipTemplate.Fill(this, r.Name, Quantity(r), world.Data.DescriptionOf(r.Output), details, zoom: zoom,
             descriptionWidth: TooltipTemplate.DetailLabelWidth + TooltipTemplate.DetailGap + ValueWidth, shortcuts: RecipeBoard.Shortcuts(station != null));
     }
+
+    internal static string Quantity(RecipeDef recipe) => recipe.Amount > 1 ? $"Makes {recipe.Amount} per batch" : "";
 
     /// <summary>A row with its name on the left and what it holds flowing beside it.</summary>
     private HFlowContainer Line(string name) {
@@ -239,27 +247,33 @@ public partial class RecipePopup(World world, Thing? station, RecipeDef r, float
         return value;
     }
 
-    /// <summary>
-    /// Where the recipe's tool is: green when it is ready to work with, slotted at a station or carried by hand;
-    /// yellow when a station's slot is empty and the player carries it, which works for them but not for a worker; red when there is none.
-    /// </summary>
     private void ToolLine() {
+        var tool = Tool(world, station, r);
+        var line = Line("Tool"); line.Name = "tool_line";
+        line.AddChild(Style.Icon(Icons.Of(tool.Item), Px(26)));
+        line.AddChild(Style.Text(world.Data.Name(tool.Item), Px(14), Style.Rim));
+        var state = Style.Text(tool.State, Px(14), tool.Color);
+        state.Name = "tool_state"; line.AddChild(state);
+        if (tool.Hint.Length != 0) {
+            var note = Style.Text(tool.Hint, Px(12), Style.Beige); note.Name = "tool_hint";
+            note.CustomMinimumSize = new Vector2(Px(ValueWidth), 0); line.AddChild(note);
+        }
+    }
+
+    /// <summary>Which tool fits the recipe, where it is, and any note about getting or slotting it.</summary>
+    internal static (string Item, string State, Color Color, string Hint) Tool(World world, Thing? station, RecipeDef r) {
         string? fixedTool = station == null ? null : world.Data.FixedTool(station.Kind, r.Tool);
         string? slotted = station != null ? world.BenchTool(station, r) : null;
         string? carried = fixedTool == null ? world.BestTool(r) : world.Carried(fixedTool) > 0 ? fixedTool : null;
         string? ready = station != null ? slotted : carried;
         string shown = ready ?? carried ?? world.Data.PlainestTool(r.Tool, r.Tier, station?.Kind);
-        var line = Line("Tool"); line.Name = "tool_line";
-        line.AddChild(Style.Icon(Icons.Of(shown), Px(26)));
-        line.AddChild(Style.Text(world.Data.Name(shown), Px(14), Style.Rim));
-        var state = ready != null ? Style.Text("available", Px(14), Style.Ready) : carried != null ? Style.Text("in your backpack", Px(14), Style.Held) : Style.Text("not available", Px(14), Style.Warn);
-        state.Name = "tool_state"; line.AddChild(state);
-        // A note under the line takes its whole width: who cannot use a carried tool, or how to come by a missing one that needs no tool itself.
         string hint = ready != null ? "" : fixedTool != null ? $"Fit one {world.Lower(world.Data.Name(fixedTool))} in the {r.Tool} slot."
             : carried != null ? "Workers can't use it until it is slotted."
             : world.TooHardBlock(station, r) is string tooHard ? tooHard
             : world.Data.RecipeOf(shown) is { Hand: true, Tool: "" } making ? $"Make one by hand: {PageText.Cost(world, making.Inputs)}" : "";
-        if (hint != "") { var note = Style.Text(hint, Px(12), Style.Beige); note.Name = "tool_hint"; note.CustomMinimumSize = new Vector2(Px(ValueWidth), 0); line.AddChild(note); }
+        return ready != null ? (shown, "available", Style.Ready, hint)
+            : carried != null ? (shown, "in your backpack", Style.Held, hint)
+            : (shown, "not available", Style.Warn, hint);
     }
 }
 

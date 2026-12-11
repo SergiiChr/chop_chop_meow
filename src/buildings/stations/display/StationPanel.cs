@@ -34,6 +34,7 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
             serviceWork.CustomMinimumSize = new Vector2(work.GetCombinedMinimumSize().X, 0);
             serviceWork.Visible = servicing;
             AddChild(serviceWork);
+            RedrawOnChange(() => servicing ? 1 + service.Input.Count : 0);
         }
         work.Visible = !servicing;
         // The side slots are the leftovers the station held when the page was drawn.
@@ -46,13 +47,13 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         }
         // A tool of a slot's kind goes to that slot while crafting. While servicing, the same click loads the Service input.
         bool SlotKind(string id) => world.Data.Items.GetValueOrDefault(id) is ItemDef def && Array.Exists(slotted, slot => slot.Matches(id, def));
-        string shift = service != null ? "load into the selected work area, or slot a tool while crafting" : slotted.Length > 0 ? "slot a tool, or load a stack" : "load a stack";
+        string shift = servicing ? "load a weapon for service" : slotted.Length > 0 ? "slot a tool, or load a stack" : "load a stack";
         BagGridWithPlumbingSlot(id => {
             if (servicing && service != null) moves.Stack(world.S.Backpack, service.Input, id, thing);
             else if (SlotKind(id)) world.SlotTool(thing, id);
             else world.LoadInput(thing, id, ItemMoves.Amount(world.S.Backpack, id));
         }, $"Shift: {shift} · Ctrl: all of it",
-            wanted: id => world.Takes(thing, id) || world.SlotBlock(thing, id) == null || service is { Input.Count: 0 } && world.IsWeapon(id));
+            wanted: id => servicing ? service is { Input.Count: 0 } && world.IsWeapon(id) : world.Takes(thing, id) || world.SlotBlock(thing, id) == null);
         JobButtons();
     }
 
@@ -95,10 +96,8 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
             if (now.Item is string gun && Shotguns.Is(gun)) count.SetCount(Shotguns.Badge(box.Object(gun)));
             else count.SetStack(0, -1);
             if (now.Item is string item) ItemTooltip.Set(cell, world, item, box.Object(item), controls: $"{StationSlots.SlotHint} · {RecipeMap.AltClickHint}");
-            else {
-                cell.Popup = null;
-                cell.TooltipText = input ? "Put a weapon here to service it." : "Take the weapon here once it is serviced.";
-            }
+            else TooltipTemplate.Set(cell, input ? "Service input" : "Service output", status: "Empty",
+                details: input ? "Put a weapon here to service it." : "Take the weapon here once it is serviced.");
         });
         return cell;
     }

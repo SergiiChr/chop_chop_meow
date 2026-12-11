@@ -1810,7 +1810,7 @@ Put it on the hotbar and select it, or double-click it in the backpack, to hold 
 - With a lit torch in your left hand you hold the gun in the right alone, its stock under your arm, and shoot the same. To reload, the opened gun is clamped under the torch arm while the right hand changes the shells.
 - With no shells in the backpack an empty shotgun only clicks at a right click and stays shut after its last shot. R still breaks it open, the spent casings fly out, and it shuts empty.
 
-The slot of a shotgun counts the shells in its barrels, and its name says the same.
+The slot badge counts the loaded shells, and the tooltip shows them on a line of their own.
 Hover over the shotgun in the backpack or on the hotbar to see if it is **Damaged**.
 A shotgun keeps its condition, shells and spent casings wherever it goes: in a chest, a recovery box or another player's backpack.
 A shotgun becomes **Damaged** after ten shots. Each later attempt with a loaded shell has a 5% chance to misfire instead of shooting.

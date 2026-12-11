@@ -52,9 +52,10 @@ internal static class ItemTooltip {
         }
         if (description.Length == 0) description = food.Description;
         string eaten = FoodDescription.Eaten(item, unit);
+        // In storage the food panel keeps its compact effects view; the backpack still names its context shortcuts.
         (slot.TooltipText, slot.Popup) = TooltipTemplate.Create(name, status, description,
             details: FoodDescription.Text(eaten, food, bold: false, includeDescription: false),
-            detailBody: () => FoodEffectsBody(eaten, food), shortcuts: shortcuts);
+            controls: shortcuts == null ? "" : controls, detailBody: () => FoodEffectsBody(eaten, food), shortcuts: shortcuts);
     }
 
     private static Control FoodEffectsBody(string eaten, ItemDef food) {

@@ -50,6 +50,8 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
         TooltipTemplate.Set(slot, plan.Name, "Building plan", plan.Description, details: PlanNeeds(world, kind),
             detailBody: kind == ThingKind.Tunnel ? null : () => PlanMaterials(world, kind, width),
             descriptionWidth: width, shortcuts: shortcuts);
+        slot.CurrentTooltip = () => TooltipTemplate.PlainText(plan.Name, "Building plan", plan.Description, PlanNeeds(world, kind), shortcuts: shortcuts);
+
     }
 
     private static Control PlanMaterials(World world, ThingKind kind, float width) {
@@ -59,7 +61,7 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
         body.AddThemeConstantOverride("separation", 5);
         var (opening, finishing, complete) = PageText.MinePlanStages(world);
         body.AddChild(Note(opening));
-        body.AddChild(TooltipTemplate.Requirements(world, world.Data.Mine.Materials, "Stage 2", showShortages: false));
+        body.AddChild(TooltipTemplate.Requirements(world, world.Data.Mine.Materials, "Stage 2\nDeliver"));
         body.AddChild(Note(finishing));
         body.AddChild(Note(complete));
         return body;

@@ -18,6 +18,12 @@ public partial class Game {
         var chest = await OpenFilters(ThingKind.Chest);
         Require(FilterEntries("filter_out", "filter_out_").SequenceEqual([Inventory.Everything]) && !FilterEntries("filter_in", "filter_in_").Any(),
             "A new chest's filters must show A in the output row and nothing in the input row.");
+        var everything = (ItemSlot)Named("filter_out_everything")!;
+        var tooltip = everything.Popup!();
+        try {
+            Require(tooltip.FindChild("tooltip_title", true, false) is Label { Text: "Everything" }
+                && HasMouseShortcut(tooltip, "Take it off"), "Everything should show the same mouse shortcut as other filter entries");
+        } finally { tooltip.Free(); }
         await Click(Named("filter_add_in")!);
         Require(FilterEntries("item_list", "pick_").First() == Inventory.Everything, "Everything must come first in the item list.");
         await Click(Named($"pick_{Inventory.Everything}")!);

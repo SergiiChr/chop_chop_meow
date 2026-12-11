@@ -89,8 +89,15 @@ public partial class Game {
                 Require(slot == hotbarPlan || HasMouseShortcut(tooltip, "Pick up plan"), "the grid plan should show how to pick up the plan");
             } finally { tooltip.Free(); }
         }
-        Require(hotbarPlan.TooltipText.EndsWith("\nLeft click: Build\nAlt-click: Recipe map"),
+        Require(hotbarPlan.GetTooltip().EndsWith("\nLeft click: Build\nAlt-click: Recipe map"),
             "the hotbar plan should show Build once and keep the Recipe map shortcut");
+        int wood = world.Backpack["wood"];
+        Give(Hosted, "wood");
+        await Until(() => world.Backpack["wood"] > wood, "the extra wood in the backpack", 2);
+        Require(hotbarPlan.GetTooltip().Contains($"Wood {wood + 1}/8") && ((ItemSlot)plan!).GetTooltip().Contains($"Wood {wood + 1}/8"),
+            "both plan tooltips should report the current wood count in their plain text");
+        Drop(Hosted, "wood", 1);
+
         await DoubleClick(plan!);
         Require(player.Mode.Placing == ThingKind.Chest && !panel.Visible, "A double click on a plan must enter placement mode.");
         await KeyStroke(Key.C);

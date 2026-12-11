@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Godot;
 using Shortcut = ChopChopMeow.TooltipTemplate.Shortcut;
 
@@ -179,6 +178,7 @@ public partial class Hotbar : PanelContainer {
             button.Icon = string.IsNullOrEmpty(id) ? null : Icons.Of(Vessels.LookOf(world.Data, id, unit));
             button.Disabled = !building && (string.IsNullOrEmpty(id) || count == 0);
             button.Popup = null;
+            button.CurrentTooltip = null;
             if (id.Length == 0) button.TooltipText = $"Hotbar slot {slot + 1} · empty · put an item or plan here";
             else if (building) PlansPanel.SetPlanTooltip(button, world, kind, PlanShortcuts);
             else {
