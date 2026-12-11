@@ -160,7 +160,7 @@ public partial class Game {
             Require(Named("service_weapon")!.GetGlobalRect().End.Y <= Named("group_Tools")!.GetGlobalRect().Position.Y,
                 "the Service a weapon card should be above Tools");
             await ShowBackpack();
-            Require((await ShownBagCellOf("steel_axe")).Modulate == Style.Faded && (await ShownBagCellOf("wood_parts")).Modulate != Style.Faded,
+            Require((await ShownBagCellOf("steel_axe")).GetThemeColor(ItemSlot.IconNormal) == Style.Faded && (await ShownBagCellOf("wood_parts")).GetThemeColor(ItemSlot.IconNormal) != Style.Faded,
                 "the crafting view should highlight its ingredients but not a weapon it cannot take");
 
 
@@ -170,7 +170,7 @@ public partial class Game {
             await Until(() => OnPage("service_input")?.IsVisibleInTree() == true && OnPage("service_output")?.IsVisibleInTree() == true
                 && OnPage("progress")?.IsVisibleInTree() != true && Named("group_Tools")?.IsVisibleInTree() == true,
                 "the service area replacing crafting without hiding the recipe list", 3);
-            await Until(() => BagCellOf("steel_axe").Modulate != Style.Faded && BagCellOf("wood_parts").Modulate == Style.Faded,
+            await Until(() => BagCellOf("steel_axe").GetThemeColor(ItemSlot.IconNormal) != Style.Faded && BagCellOf("wood_parts").GetThemeColor(ItemSlot.IconNormal) == Style.Faded,
                 "the same backpack switching its highlight from ingredients to weapons", 2);
             await Frames();
             Require(Mathf.IsEqualApprox(Named("service_weapon")!.GetGlobalRect().Position.X, left), "switching to service should not shift the panel or its recipe cards sideways");
