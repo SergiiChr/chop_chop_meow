@@ -20,7 +20,6 @@ public partial class Game {
         // Hold back the window's periodic movement reports while real key and mouse input can still reach the server.
         net.SetProcess(false);
         try {
-            await Frames(4);
             await ClickGround(MouseButton.Right);
             await Until(() => HostedMe.TorchKindling > 0 && view.PlayerAnimation == ActorAction.Kindle,
                 "the player starting to light the torch", 1);

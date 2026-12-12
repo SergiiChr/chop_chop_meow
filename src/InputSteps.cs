@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
@@ -11,20 +12,46 @@ namespace ChopChopMeow;
 
 /// <summary>Real input for the UI and network checks: keys, mouse and waiting for the game to react.</summary>
 public partial class Game {
-    /// <summary>Waits for frames; in the UI checks each one starts with what the server has made of everything so far.</summary>
+    /// <summary>Advances frame-bound input, layout or rendering; in UI checks each frame starts with the server's latest reply.</summary>
     private async Task Frames(int count = 2) {
         for (int i = 0; i < count; i++) { Settle(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
     }
 
     private async Task Seconds(double seconds) => await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
 
-    /// <summary>Waits frame by frame until <paramref name="done"/> holds, and fails naming <paramref name="what"/> if it still does not after <paramref name="seconds"/> real seconds.</summary>
-    private async Task Until(Func<bool> done, string what, double seconds = 60, [CallerFilePath] string file = "") {
-        ulong end = Time.GetTicksMsec() + (ulong)(seconds * 1000);
+    /// <summary>Waits for a condition and fails with its description if it misses its deadline.</summary>
+    private Task Until(Func<bool> done, string what, double seconds = 60, double pollingSeconds = 0, [CallerFilePath] string file = "") =>
+        Until(done, static ready => ready, what, seconds, pollingSeconds, file);
+
+    /// <summary>Reads once per poll and returns the first value that meets the expectation. By default it polls every frame.</summary>
+    private async Task<T> Until<T>(Func<T> read, Func<T, bool> done, string what, double seconds = 60, double pollingSeconds = 0, [CallerFilePath] string file = "") {
         WaitingFor(what);
-        while (!done() && Time.GetTicksMsec() < end) await Frames(1);
-        WaitingFor("");
-        Require(done(), $"{what} never happened.", file);
+        try {
+            var (met, value) = await TryUntil(read, done, seconds, pollingSeconds);
+            Require(met, $"{what} never happened within {seconds:g} s.", file);
+            return value;
+        } finally { WaitingFor(""); }
+    }
+
+    /// <summary>Reports whether the expectation was met when reaching the deadline is a valid outcome.</summary>
+    private async Task<(bool Met, T Value)> TryUntil<T>(Func<T> read, Func<T, bool> done, double seconds, double pollingSeconds = 0) {
+        ulong deadline = Time.GetTicksMsec() + (ulong)(seconds * 1000);
+        ulong interval = (ulong)Math.Ceiling(pollingSeconds * 1000);
+        T value = read();
+        while (!done(value)) {
+            ulong now = Time.GetTicksMsec();
+            if (now >= deadline) return (false, value);
+            ulong next = Math.Min(now + interval, deadline);
+            Settle(deadline);
+            if (Time.GetTicksMsec() >= deadline) return (false, value);
+            do {
+                await NextFrame();
+                now = Time.GetTicksMsec();
+            } while (now < next);
+            if (now > deadline) return (false, value);
+            value = read();
+        }
+        return (true, value);
     }
 
     private async Task KeyStroke(Key key) {
@@ -34,11 +61,41 @@ public partial class Game {
         await Frames();
     }
 
+    /// <summary>
+    /// Whether a control can still take the pointer.
+    /// A page that rebuilds on a refresh frees its old controls, so one found a frame ago may be gone or about to go.
+    /// </summary>
+    private static bool Live([NotNullWhen(true)] Control? control) => control != null && IsInstanceValid(control) && !control.IsQueuedForDeletion() && control.IsVisibleInTree();
+
     /// <summary>Window position of a control's centre, scrolled into view first.</summary>
     private async Task<Vector2> At(Control control) {
         Require(control.IsVisibleInTree(), $"{control.Name} must be on screen for the pointer to reach it.");
+        string name = control.Name;
+        await ScrollIntoView(control);
+        Require(Live(control), $"{name} was freed while scrolling to it: click a page's control by its name so it is looked up again.");
+        return Reachable(control);
+    }
+
+    private async Task ScrollIntoView(Control control) {
         for (Node? n = control.GetParent(); n != null; n = n.GetParent()) if (n is ScrollContainer scroll) scroll.EnsureControlVisible(control);
         await Frames();
+    }
+
+    /// <summary>
+    /// Finds a control of the open page by name, scrolled into view, looking it up again when a page refresh freed it on the way.
+    /// Controls are found here rather than held across frames because a page rebuilds itself when what it shows changes.
+    /// </summary>
+    private async Task<(Control Control, Vector2 At)> At(string name) {
+        for (int tries = 1; ; tries++) {
+            var control = (await Until(() => OnPage(name), Live, $"{name} showing on the open page", 3))!;
+            await ScrollIntoView(control);
+            if (Live(control)) return (control, Reachable(control));
+            Require(tries < 5, $"{name} kept being rebuilt before the pointer reached it.");
+        }
+    }
+
+    /// <summary>Window position of a control's centre once it is scrolled into view.</summary>
+    private Vector2 Reachable(Control control) {
         // A control cut off by a parent that clips, such as a folded Tools window, takes no pointer there.
         var centre = control.GetGlobalRect().GetCenter();
         for (Node? n = control.GetParent(); n != null; n = n.GetParent())
@@ -103,8 +160,15 @@ public partial class Game {
     private Vector2? lastClicked;
     private ulong lastClickAt;
 
-    private async Task Click(Control control, bool alt = false) {
-        var at = await At(control);
+    /// <summary>Clicks a control of the open page by name: the standard way to click one, since a held control may have been rebuilt.</summary>
+    private async Task Click(string name, bool alt = false) {
+        var (control, at) = await At(name);
+        await Press(control, at, alt);
+    }
+
+    private async Task Click(Control control, bool alt = false) => await Press(control, await At(control), alt);
+
+    private async Task Press(Control control, Vector2 at, bool alt) {
         await Apart(at, control);
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, AltPressed = alt, ButtonMask = MouseButtonMask.Left, Position = at, GlobalPosition = at, Pressed = true });
         await Frames();
@@ -116,7 +180,7 @@ public partial class Game {
     /// <summary>Waits until a press at a window point is a click of its own, not the second half of a double click with the press before it there.</summary>
     private async Task Apart(Vector2 at, Control control) {
         ulong interval = (control as ItemSlot)?.Controls?.IntervalMs ?? SlotInput.DoubleClickMs;
-        if (lastClicked == at) while (Time.GetTicksMsec() - lastClickAt <= interval) await Frames(1);
+        if (lastClicked == at) while (Time.GetTicksMsec() - lastClickAt <= interval) await NextFrame();
     }
 
     /// <summary>Notes a press at a window point once the frames after it have passed, by which time the game has handled it: parsed input waits for the next frame.</summary>
@@ -134,8 +198,15 @@ public partial class Game {
     /// Two clicks within a double click's time, the second press also flagged as a double click the way Godot reports one.
     /// Each press and release waits out the frames after it, as real ones do, so a page the first click redraws is drawn before the second press.
     /// </summary>
-    private async Task DoubleClick(Control control, double gap = 0) {
-        var at = await At(control);
+    private async Task DoubleClick(Control control, double gap = 0) => await DoublePress(control, await At(control), gap);
+
+    /// <summary>Double clicks a control of the open page by name, looking it up again if a page refresh freed it.</summary>
+    private async Task DoubleClick(string name, double gap = 0) {
+        var (control, at) = await At(name);
+        await DoublePress(control, at, gap);
+    }
+
+    private async Task DoublePress(Control control, Vector2 at, double gap) {
         await Apart(at, control);
         await DoublePress(at, gap);
         Handled(at);
@@ -157,7 +228,8 @@ public partial class Game {
             Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = at, GlobalPosition = at, Pressed = false });
             await NextFrame();
         }
-        await Frames(3);
+        // The last release is delivered on a frame; settle its commands before the caller reads the result.
+        await Frames();
     }
 
     /// <summary>Waits for the next frame, which takes the input sent before it, without waiting for the server.</summary>
@@ -243,10 +315,16 @@ public partial class Game {
 
     /// <summary>A point on a thing's model in the world that a click reaches, clear of workers and of the panels over it.</summary>
     private async Task<Vector2> SpotOn(Thing thing) {
+        // Sample after the view has processed any camera, panel or fixture changes before the click.
         await Frames();
-        var spots = Enumerable.Range(0, 24).Select(i => view.Screen(thing.Pos, i * .15f)).Where(p => view.Pick(p)?.Id == thing.Id && view.PickWorker(p) == null && Uncovered(p)).ToArray();
-        Require(spots.Length > 0, $"No spot on the {thing.Kind} can be clicked: it is off screen, hidden or under a panel.");
-        return spots[0];
+        Vector2? Spot() {
+            for (int i = 0; i < 24; i++) {
+                var point = view.Screen(thing.Pos, i * .15f);
+                if (view.Pick(point)?.Id == thing.Id && view.PickWorker(point) == null && Uncovered(point)) return point;
+            }
+            return null;
+        }
+        return (await Until(Spot, spot => spot.HasValue, $"a visible spot on the {thing.Kind} clear of panels and workers", 3))!.Value;
     }
 
     /// <summary>Whether a click at this point reaches the world rather than a panel over it.</summary>
@@ -279,7 +357,7 @@ public partial class Game {
     private async Task<bool> PlayerWalks() {
         var from = world.Player;
         Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.D, Keycode = Key.D, Pressed = true });
-        for (ulong end = Time.GetTicksMsec() + 1000; world.Player == from && Time.GetTicksMsec() < end;) await Frames(1);
+        await TryUntil(() => world.Player, at => at != from, 1);
         Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.D, Keycode = Key.D, Pressed = false });
         await Frames();
         return world.Player != from;
@@ -302,8 +380,12 @@ public partial class Game {
         }
     }
 
-    private async Task RightClick(Control control) {
-        var at = await At(control);
+    /// <summary>Right clicks a control of the open page by name, looking it up again if a page refresh freed it.</summary>
+    private async Task RightClick(string name) => await RightClickAt((await At(name)).At);
+
+    private async Task RightClick(Control control) => await RightClickAt(await At(control));
+
+    private async Task RightClickAt(Vector2 at) {
         // A right press comes between two left ones, so a left click after it makes no double click either.
         lastClicked = null;
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, ButtonMask = MouseButtonMask.Right, Position = at, GlobalPosition = at, Pressed = true });
@@ -334,4 +416,11 @@ public partial class Game {
 
     private static void RightRelease(Vector2 point) =>
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Position = point, GlobalPosition = point, Pressed = false });
+
+    /// <summary>Lets go of right mouse and waits for the player to stop gathering.</summary>
+    private async Task ReleaseGather(Vector2 press) {
+        RightRelease(press);
+        await Until(() => !Input.IsMouseButtonPressed(MouseButton.Right) && !view.Gathering && HostedMe.GatherTarget == 0,
+            "the right mouse release stopping gathering in the window and on the server", 2);
+    }
 }

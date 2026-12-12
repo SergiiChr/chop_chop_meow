@@ -82,7 +82,7 @@ public static class FarmChecks {
         farm.Output!.Add("wheat_seeds", 2);
         var worker = AddWorker(world, farm.Pos + new Vector2(0, 5));
         world.SetDuty(worker, farm, JobKind.Haul, true);
-        Work(world, .25f);
+        Work(world, .25f, () => worker.Status.StartsWith("Sowing back "));
         Require(worker.Status.StartsWith("Sowing back "), "the hauler should be on the way to move the spare seed");
         world.Transfer(world.Backpack, farm.Inventory, "wheat_seeds", 1);
         Work(world, 8);

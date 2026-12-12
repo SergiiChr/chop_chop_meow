@@ -32,13 +32,13 @@ public partial class Game {
         Give(Hosted, "gravel", 4);
         var tile = SpotsNearby().Select(Terrain.TileAt)
             .First(t => Hosted.GravelPaths.Block(t) == null && view.Pick(view.Screen(t)) == null && view.PickWorker(view.Screen(t)) == null && Uncovered(view.Screen(t)));
-        Hosted.Construction.Build(ThingKind.GravelPath, tile); await Frames();
-        Require(world.GravelPaths.Laid(tile), "The window must see a path tile laid on the server.");
+        Hosted.Construction.Build(ThingKind.GravelPath, tile);
+        await Until(() => world.GravelPaths.Laid(tile), "the window seeing the path tile laid on the server", 2);
         int gravel = world.Backpack["gravel"];
         await Click(view.Screen(tile));
         Require(!panel.Visible, $"A click on a gravel path tile must open no page, not {panel.Page} for thing {panel.Selection.Thing}.");
         await KeyStroke(Key.B);
-        await Click(Named("remove")!);
+        await Click("remove");
         await Hover(view.Screen(tile));
         Require(view.RemovalShown.Tile == tile, "A path tile in reach under the remove selector must turn red.");
         await Click(view.Screen(tile));
@@ -46,7 +46,7 @@ public partial class Game {
         Require(world.Backpack["gravel"] == gravel + 4, "Taking a path tile up must give its 4 gravel back.");
         await KeyStroke(Key.Escape);
         Require(player.Mode is ClickMode.Normal, "Esc must put the remove selector away.");
-        Drop(Hosted, "gravel", 4); await Frames();
+        Drop(Hosted, "gravel", 4); Settle();
     }
 
     /// <summary>The gravel plan and remove selector both point to the raised sand under the mouse.</summary>
@@ -54,9 +54,8 @@ public partial class Game {
         await CloseWithEsc();
         var home = world.Player;
         var tile = Terrain.TileAt(SandIsland.Centre);
-        Warp(Hosted, tile + Vector2.Left * 2);
         Give(Hosted, "gravel", 4);
-        await Frames(4);
+        await WarpAndWait(tile + Vector2.Left * 2);
         await KeyStroke(Key.B); await PickUp(Named("build_gravel_path")!);
         var point = view.Screen(tile, SandIsland.Height(tile));
         await Hover(point);
@@ -65,13 +64,13 @@ public partial class Game {
         await Click(point);
         await Until(() => world.GravelPaths.Laid(tile), "the gravel plan laying its tile where the player pointed");
         await CloseWithEsc();
-        await KeyStroke(Key.B); await Click(Named("remove")!);
+        await KeyStroke(Key.B); await Click("remove");
         await Hover(point);
         Require(view.RemovalShown.Tile == tile, "The remove selector must mark gravel on the raised island square.");
         await Click(point);
         await Until(() => !world.GravelPaths.Laid(tile) && world.Backpack["gravel"] == 4, "taking up the island path and receiving its gravel");
         await KeyStroke(Key.Escape);
-        Drop(Hosted, "gravel", 4); Warp(Hosted, home); await Frames(4);
+        Drop(Hosted, "gravel", 4); await WarpAndWait(home);
     }
 
     /// <summary>Gravel taken out of a chest by hand rattles like stone.</summary>
@@ -93,16 +92,16 @@ public partial class Game {
         var start = Terrain.TileAt(home); var way = new Vector2I(1, -1);
         float grass = await WalkingSpeed(start);
         // From the middle of the path to be, every tile is within reach.
-        Warp(Hosted, start + way * 2); await Frames(4);
+        await WarpAndWait(start + way * 2);
         for (int i = 0; i <= 4; i++) GravelPathSteps.LayPath(Hosted, start + way * i);
-        await Frames();
-        Require(world.GravelPaths.Covers(start + new Vector2(2.5f, -2.5f)), "The window must see the path laid on the server, joined corner to corner.");
+        await Until(() => world.GravelPaths.Covers(start + new Vector2(2.5f, -2.5f)),
+            "the window seeing the path laid on the server, joined corner to corner", 2);
         int soundsBefore = sounds.Played;
         float gravel = await WalkingSpeed(start);
         Require(sounds.Heard("footsteps_gravel", soundsBefore), "Steps on a gravel path must crunch.");
         Require(Math.Abs(grass - 4.2f) < .3f && Math.Abs(gravel - 5.04f) < .3f, $"The player must walk 4.2 tiles a second on grass and 5.04 on gravel, not {grass} and {gravel}.");
         for (int i = 0; i <= 4; i++) Hosted.GravelPaths.TakeUp(start + way * i);
-        Drop(Hosted, "gravel", 20); Warp(Hosted, home); await Frames(4);
+        Drop(Hosted, "gravel", 20); await WarpAndWait(home);
     }
 
     /// <summary>A bench crushing rocks rings like a pickaxe on stone under each hammer blow, in place of its wooden knock.</summary>
@@ -118,12 +117,12 @@ public partial class Game {
     private async Task CheckStumpAPathTileIsLaidOnGoesWithoutBeingThrownUp() {
         var tile = Terrain.TileAt(Hosted.Player + new Vector2(2, 2));
         var stump = Hosted.Add(ThingKind.Stump, tile, World.StumpWood); stump.Progress = GatherRules.DigSeconds * .8f;
-        await Frames(2);
-        Require(view.PropOf(stump.Id) is DugProp { Shown: true }, "A stump in sight must be drawn.");
+        await Until(() => view.PropOf(stump.Id) is DugProp { Shown: true }, "the stump appearing", 2);
         GravelPathSteps.LayPath(Hosted, tile);
-        await Frames(2);
-        Require(world.GravelPaths.Laid(tile) && world.Find(stump.Id) == null, "A path tile must go down on a stump and clear it away.");
+        await Until(() => world.GravelPaths.Laid(tile) && world.Find(stump.Id) == null, "the path tile going down and clearing the stump", 2);
+        // The world update can arrive before the view processes the removal. Observe the view after it draws.
+        await NextFrame();
         Require(view.Departing == 0 && view.PropOf(stump.Id) is not { Shown: true }, "A stump a path tile is laid on must just go, not be thrown up through the gravel.");
-        Hosted.GravelPaths.TakeUp(tile); Drop(Hosted, "gravel", 4); await Frames(2);
+        Hosted.GravelPaths.TakeUp(tile); Drop(Hosted, "gravel", 4); Settle();
     }
 }

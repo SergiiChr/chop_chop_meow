@@ -13,7 +13,7 @@ public partial class Game {
     private async Task<(bool Groaned, bool BrokeOff)> PickNettleBesideThePlayer() {
         float health = Hosted.Health;
         var nettle = Hosted.Add(ThingKind.Nettle, world.Player + new Vector2(1, -1), 1);
-        await Frames(2);
+        await Until(() => view.PropOf(nettle.Id) is { Shown: true }, "the nettle appearing beside the player", 2);
         var press = RightPress(nettle.Pos, .2f);
         bool groaned = false, brokeOff = false;
         await Until(() => {

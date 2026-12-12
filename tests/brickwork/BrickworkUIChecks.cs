@@ -2,12 +2,15 @@ using System.Threading.Tasks;
 using Godot;
 using static Checks;
 using static SetupSteps;
+using static WorldSteps;
 
 namespace ChopChopMeow;
 
 public partial class Game {
     /// <summary>The UI checks of cutting stone bricks at the bench.</summary>
     private async Task RunBrickworkUIChecks() {
+        // Wolves come out at dusk, which the checks before reach, and a bite stops the player's cutting.
+        RunUntilMorning(Hosted);
         await TestClean(CheckBrickworkShowsTwoUsableOutputsAndCutsTheStone);
     }
 
@@ -42,7 +45,7 @@ public partial class Game {
         await Click(BagCell(c => string.IsNullOrEmpty(c.TooltipText)));
         await Until(() => world.Backpack["gravel"] == 1 && cursor.Empty, "gravel moved to the backpack", 2);
         await PickUp(BagCell(c => c.TooltipText.StartsWith("Gravel", System.StringComparison.Ordinal)));
-        await Click(Named("output_gravel")!);
+        await Click("output_gravel");
         await Until(() => bench.Inventory["gravel"] == 1 && cursor.Empty, "gravel put back in its output slot", 2);
         RemoveThings(Hosted, t => t == bench);
         await CloseWithEsc();

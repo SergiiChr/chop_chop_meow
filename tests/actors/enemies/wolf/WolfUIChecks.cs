@@ -35,8 +35,7 @@ public partial class Game {
         var at = Terrain.Spawn - new Vector2(30, 30);
         RemoveThings(Hosted, t => t.Pos.DistanceTo(at) < 12);
         var hut = Hosted.Add(ThingKind.Hut, at + new Vector2(0, -4));
-        Warp(Hosted, Doorways.DoorPoint(hut));
-        await Frames();
+        await WarpAndWait(Doorways.DoorPoint(hut));
         var tugger = WolfSteps.StepIntoBite(Hosted, hut, Vector2.Right * .8f);
         await Until(() => world.Door == Doorway.Tugged, "the first wolf tugging the player out of the doorway", 3);
         var pack = new[] { new Vector2(-1, .2f), new Vector2(1, .2f) }
@@ -61,7 +60,7 @@ public partial class Game {
         await Until(() => world.Sheltered == 0 && world.Door == Doorway.None, "a player nobody tugs any more standing free outside the cabin", 4);
         RemoveThings(Hosted, t => t == hut); RunUntilMorning(Hosted); SetNeeds(Hosted, health: health);
         await CloseWithEsc();
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     /// <summary>The window onto the door from inside stays shut while a wolf scratches, opens as it pries, and shuts once the wolf is gone.</summary>
@@ -73,13 +72,14 @@ public partial class Game {
         RemoveWolves(Hosted, _ => true); ShutDens(Hosted);
         var at = Terrain.Spawn - new Vector2(30, 30);
         RemoveThings(Hosted, t => t.Pos.DistanceTo(at) < 12);
-        Warp(Hosted, at); await Frames(4);
+        await WarpAndWait(at);
         var hut = Hosted.Add(ThingKind.Hut, at + new Vector2(0, -4));
         StepInside(Hosted, hut);
         await Until(() => world.Sheltered == hut.Id, "the player being inside the cabin", 3);
         var wolf = PatrolWolf(Hosted, new Wolf { Pos = Doorways.DoorPoint(hut) + Doorways.OutOfDoor * 3 });
         await Until(() => world.Wolves.Any(w => w.DoorCheck == DoorCheckStage.Scratching), "a wolf passing the cabin coming to scratch at its door", 6);
-        await Frames();
+        // Let the view process the scratching update before checking that it kept the window shut.
+        await NextFrame();
         Require(!view.InsideDoorPOV.Showing && !view.InsideDoorPOV.Visible, "The window onto the door from inside must stay shut while a wolf only scratches.");
         await Until(() => world.Wolves.Any(w => w.DoorCheck == DoorCheckStage.Prying), "the wolf prying at the unlocked door", 6);
         await Until(() => view.InsideDoorPOV.Showing && view.InsideDoorPOV.Visible, "the window onto the door from inside opening as the wolf pries", 2);
@@ -89,7 +89,7 @@ public partial class Game {
         await Until(() => world.Sheltered == 0 && world.Door == Doorway.None, "the player stepping out of the cabin again", 4);
         RemoveThings(Hosted, t => t == hut); RunUntilMorning(Hosted); SetNeeds(Hosted, health: health);
         await CloseWithEsc();
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     /// <summary>
@@ -110,6 +110,6 @@ public partial class Game {
         RemoveWolves(Hosted, w => w == wolf); RunUntilMorning(Hosted); SetNeeds(Hosted, health: health);
         Require(away > PlayerControl.KnockLength * .6f,
             $"a bitten player should be knocked a step away from the wolf with the key toward it held, not be {away:0.00} m further from it");
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 }

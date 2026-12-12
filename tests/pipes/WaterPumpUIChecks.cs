@@ -26,7 +26,7 @@ public partial class Game {
         RemoveThings(Hosted, t => t == pump);
         Hosted.Construction.TakeUpPipe(tile);
         Drop(Hosted, "steel_pipe");
-        await Frames();
+        Settle();
     }
 
     private async Task CheckRepeatedWaterPumpInputKeepsTheHandleMoving() {
@@ -36,7 +36,7 @@ public partial class Game {
         Warp(Hosted, pump.ToWorld(World.BellowsStand));
         await ClickOn(pump);
         var prop = (WaterPumpProp)view.PropOf(pump.Id)!;
-        await Click(Named("pump")!);
+        await Click("pump");
         await Until(() => LeverAngle() < -16, "the first pump stroke moving down", 2);
 
         await KeyStroke(Key.Space);
@@ -50,8 +50,7 @@ public partial class Game {
 
         await CloseWithEsc();
         RemoveThings(Hosted, t => t == pump);
-        Warp(Hosted, home);
-        await Frames(4);
+        await WarpAndWait(home);
 
         float LeverAngle() => prop.Pump.Lever.RotationDegrees.Z;
     }
@@ -79,10 +78,9 @@ public partial class Game {
                 }
             }
             RemoveThings(Hosted, t => t == pump);
-            await Frames();
+            await Until(() => view.PropOf(pump.Id) is not { Shown: true }, "the previous pump model going away", 2);
         }
-        Warp(Hosted, home);
-        await Frames(4);
+        await WarpAndWait(home);
     }
 
     private async Task CheckPumpAtTheWaterlineCanBeInspected() {
@@ -92,8 +90,9 @@ public partial class Game {
         var pump = Hosted.Add(ThingKind.Pump, intake);
         // Place the lake's source point directly in front of the chamber, where its old pick shape hid the steel.
         var water = Hosted.Add(ThingKind.Water, (Vector2)intake + new Vector2(.25f, .6f), 9999);
-        Warp(Hosted, intake + Vector2.Up * 2);
-        await Frames(4);
+        await WarpAndWait(intake + Vector2.Up * 2);
+        await Until(() => world.Find(water.Id) != null && view.PropOf(pump.Id) is { Shown: true },
+            "the pump and the water in front of it appearing", 2);
         var shore = Terrain.WaterPoint(bank + Vector2.Right * 3);
         await Click(view.Screen(shore));
         Require(world.Find(panel.Selection.Thing)?.Kind == ThingKind.Water, "Open water beside the pump should still select the lake.");
@@ -112,7 +111,7 @@ public partial class Game {
 
         await CloseWithEsc();
         RemoveThings(Hosted, t => t == pump || t == water);
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     private async Task CheckWaterPumpControlsWalkAroundABlockedRoute() {
@@ -137,7 +136,7 @@ public partial class Game {
 
         Warp(Hosted, start);
         await Until(() => world.Player.DistanceTo(start) < .02f, "the player back on the far side of the chest", 2);
-        await Click(Named("pump")!);
+        await Click("pump");
         Require(pump.Pressure == 0, "The Pump button must also wait for the player to reach the handle.");
         await Until(() => Hosted.Player.DistanceTo(stand) < .02f && pump.Pressure == 10,
             "the Pump button walking around the chest to stroke the pump once", 7);
@@ -145,8 +144,7 @@ public partial class Game {
 
         await CloseWithEsc();
         RemoveThings(Hosted, t => t == pump || t == chest);
-        Warp(Hosted, home);
-        await Frames(4);
+        await WarpAndWait(home);
     }
 
     private async Task CheckWaterPumpControlsMoveThePressureGauge() {
@@ -164,7 +162,7 @@ public partial class Game {
             "The idle pressure gauge should start at zero on a five-liter scale.");
         foreach (string marking in new[] { "0", "1", "2", "3", "4", "5", "L/s" })
             Require(HasLabel(gauge, marking), $"The pump dial should show its {marking} marking.");
-        await Click(Named("pump")!);
+        await Click("pump");
         await Until(() => pump.Pressure == 10 && gauge.Value == .5 && view.PlayerAnimation == ActorAction.PumpWater,
             "clicking the handle raising pressure and moving the player's arms", 2);
         Require(world.Player.DistanceTo(stand) < .02f && Hosted.Player.DistanceTo(stand) < .02f,
@@ -177,6 +175,6 @@ public partial class Game {
         await Until(() => gauge.Value == 0, "the needle returning to zero as pressure falls", 2);
         await CloseWithEsc();
         RemoveThings(Hosted, t => t == pump);
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 }

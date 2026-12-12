@@ -459,7 +459,7 @@ public static class HaulingChecks {
         Require(!bench.Processing, "a bench hauler should not start the bench");
         var crafter = AddWorker(world, new Vector2(28, 25));
         world.SetDuty(crafter, bench, JobKind.Produce, true);
-        SafeTick(world, 20);
+        SafeTick(world, 20, until: () => bench.Inventory["planks"] + chest.Inventory["planks"] > 0);
         Require(bench.Inventory["planks"] + chest.Inventory["planks"] > 0, "a crafter should work the stocked bench");
     }
 
@@ -479,7 +479,7 @@ public static class HaulingChecks {
         var worker = AddWorker(world, new Vector2(11, 11));
         world.Player = new Vector2(30, 30);
         world.Assign(worker, furnace);
-        SafeTick(world, 10);
+        SafeTick(world, 10, until: () => chest.Inventory["iron_bar"] > 0);
         Require(chest.Inventory["iron_bar"] == 1, "station workers should haul leftovers from a previous recipe to storage");
     }
 
@@ -492,7 +492,7 @@ public static class HaulingChecks {
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(24, 20)));
         chest.Inventory.Add("iron_ore", 4); chest.Inventory.Add("coal", 4);
         world.Assign(AddWorker(world, furnace.Pos), furnace);
-        SafeTick(world, 60);
+        SafeTick(world, 60, until: () => chest.Inventory["wood"] >= 3 && furnace.Inventory["iron_bar"] + chest.Inventory["iron_bar"] >= 1 && chest.Inventory["coal"] < 4);
         Require(chest.Inventory["wood"] == 3, "the hauler should carry the wood iron cannot burn back to storage");
         Require(furnace.Inventory["iron_bar"] + chest.Inventory["iron_bar"] >= 1 && chest.Inventory["coal"] < 4,
             "the hauler should fuel the furnace with coal from storage and the iron should smelt");
@@ -502,7 +502,7 @@ public static class HaulingChecks {
         world.SetRecipe(grill, "burnt_steak");
         chest.Inventory.Add("raw_meat", 2);
         world.Assign(AddWorker(world, grill.Pos), grill);
-        SafeTick(world, 60);
+        SafeTick(world, 60, until: () => grill.Inventory["burnt_steak"] + chest.Inventory["burnt_steak"] >= 2);
         Require(grill.Inventory["burnt_steak"] + chest.Inventory["burnt_steak"] == 2, "a hauler should fuel an empty fuel slot with coal when storage has no wood");
     }
 
@@ -539,7 +539,7 @@ public static class HaulingChecks {
         world.Player = packer.Pos + new Vector2(1, 0);
         world.SetPacking(packer, "bread");
         packer.Inventory.Add("bread", 13); packer.Inventory.Add("crate", 2);
-        SafeTick(world, data.PackSeconds * data.CrateCapacity + 1);
+        SafeTick(world, data.PackSeconds * data.CrateCapacity + 1, until: () => packer.Output!.First() is string packed && world.Packed(packed)?["bread"] >= data.CrateCapacity);
         string crate = packer.Output!.First()!;
         world.Player = new Vector2(40, 40);
         var general = TakeEverything(world, world.Add(ThingKind.Chest, packer.Pos + new Vector2(2, 0)));
@@ -560,7 +560,7 @@ public static class HaulingChecks {
 
         // Changing the good leaves the old goods for the hauler to carry out.
         world.SetPacking(packer, "berries");
-        SafeTick(world, 20);
+        SafeTick(world, 20, until: () => packer.Inventory["bread"] == 0);
         Require(packer.Inventory["bread"] == 0, "after switching to berries, the hauler should carry the leftover bread out");
     }
 
@@ -599,7 +599,7 @@ public static class HaulingChecks {
         world.SetRecipe(table, "dough");
         var hauler = AddWorker(world, new Vector2(24, 21));
         world.SetDuty(hauler, table, JobKind.Haul, true); world.SetDuty(hauler, table, JobKind.Produce, true);
-        SafeTick(world, 40);
+        SafeTick(world, 40, until: () => chest.Inventory["dough"] >= 3 && chest.Inventory[Water.Empty] > 0 && hauler.Bag.Count == 0);
         Require(chest.Inventory["dough"] == 3 && Vessels.Count(table.Inventory, Water.Empty, Water.Liquid, 3) + table.Inventory[Water.Empty] == 0,
             "a hauler must pour a full bottle into the table for its dough, leaving no bottle there");
         Require(chest.Inventory[Water.Empty] == 1 && hauler.Bag.Count == 0, "a hauler must store the emptied bottle again");
@@ -613,7 +613,7 @@ public static class HaulingChecks {
         world.SetRecipe(table, "berry_jam"); table.Inventory.Add(Water.Liquid, 1);
         var hauler = AddWorker(world, new Vector2(24, 21));
         world.SetDuty(hauler, table, JobKind.Haul, true);
-        SafeTick(world, 40);
+        SafeTick(world, 40, until: () => Vessels.Count(chest.Inventory, Water.Empty, Water.Liquid, 1) > 0);
         Require(table.Inventory[Water.Liquid] == 0, "a hauler must clear water the table's recipe no longer takes");
         Require(Vessels.Count(chest.Inventory, Water.Empty, Water.Liquid, 1) == 1 && chest.Inventory[Water.Empty] == 0 && hauler.Bag.Count == 0,
             "the leftover liter must go back to storage in the empty bottle the hauler fetched");

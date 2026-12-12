@@ -30,6 +30,6 @@ public partial class Game {
         await CloseWithEsc();
         if (planksBefore > 0) Hosted.Transfer(chest.Inventory, Hosted.Backpack, "planks", planksBefore);
         RemoveThings(Hosted, t => t == chest);
-        await Frames();
+        await Until(() => world.Find(chest.Id) == null, "the window clearing the debug chest fixture", 2);
     }
 }

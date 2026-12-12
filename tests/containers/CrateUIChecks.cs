@@ -31,7 +31,7 @@ public partial class Game {
         await Holding(Key.Shift, async () => await Click(await Showing(0, c => c.TooltipText.StartsWith("Berries"))));
         await Until(() => panel.Page == Page.Backpack && bag.Visible, "the emptied crate's page giving way to the backpack's", 3);
         await CloseWithEsc();
-        Drop(Hosted, "crate", 1); Drop(Hosted, "berries", 1); await Frames();
+        Drop(Hosted, "crate", 1); Drop(Hosted, "berries", 1); Settle();
     }
 
     /// <summary>Wood left on the cursor after filling one crate can be put into another after walking to it.</summary>
@@ -57,7 +57,7 @@ public partial class Game {
         Require(world.Backpack["wood"] == 64 - 2 * cap, "Letting go must leave the rest in the backpack.");
         foreach (var crate in crates) RemoveThings(Hosted, t => t == crate);
         await CloseWithEsc();
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
     /// <summary>A double click on a packed crate in the backpack opens it, and its contents move to the backpack and back by Shift-click.</summary>
     private async Task CheckPackedCrateOpensFromTheBackpack() {
@@ -76,7 +76,7 @@ public partial class Game {
         await Holding(Key.Shift, async () => await Click(await Showing(1, c => c.TooltipText.StartsWith("Berries"))));
         await Until(() => world.Backpack["berries"] == berries, "Shift on the berries in the backpack packing that stack back into the open crate", 2);
         await CloseWithEsc();
-        Drop(Hosted, packed); Give(Hosted, "berries", carried); await Frames();
+        Drop(Hosted, packed); Give(Hosted, "berries", carried); Settle();
     }
     /// <summary>An empty crate opens as storage by double click, goods put in pack it, and picking up the open crate closes its page.</summary>
     private async Task CheckEmptyCrateOpensAsStorageAndClosesWhenPickedUp() {
@@ -93,7 +93,7 @@ public partial class Game {
         await PickUp(BagCellOf(packed));
         await Until(() => panel.Page == Page.Backpack, "picking up the open crate closing its page for the backpack's", 2);
         await KeyStroke(Key.Escape); await CloseWithEsc();
-        Drop(Hosted, packed); await Frames();
+        Drop(Hosted, packed); Settle();
     }
     private async Task CheckCratePutIntoCrateStopsAtWarning() {
         var crate = Hosted.Add(ThingKind.Crate, world.Player + new Vector2(1, 0));

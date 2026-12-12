@@ -83,7 +83,7 @@ public static class CraftingChecks {
         Require(furnace.Processing && world.Waiting(furnace, "burnt_steak") == 0, "a batch should leave the count as it starts");
         world.Unqueue(furnace, "burnt_steak", 1);
         Require(furnace.Processing && furnace.Recipe == "burnt_steak", "taking batches off should leave the one in progress");
-        SafeTick(world, data.Recipes["burnt_steak"].Seconds + 1);
+        SafeTick(world, data.Recipes["burnt_steak"].Seconds + 1, until: () => furnace.Recipe == "iron_bar" && furnace.Inventory["burnt_steak"] > 0);
         Require(furnace.Recipe == "iron_bar" && furnace.Inventory["burnt_steak"] > 0, "with the batch asked for done, the furnace should go back to iron");
         world.SetRecipe(furnace, "");
         Require(furnace.Recipe == "" && world.Selected(furnace) == "iron_bar", "producing Nothing the furnace should stop");
@@ -101,7 +101,7 @@ public static class CraftingChecks {
         SafeTick(world, data.Recipes["iron_bar"].Seconds + 1);
         Require(!furnace.Processing && furnace.Inventory["iron_bar"] == 0 && furnace.Inventory["iron_ore"] == 2, "a furnace on iron should start nothing while a steak sits in its slots");
         world.Collect(furnace);
-        SafeTick(world, data.Recipes["iron_bar"].Seconds + 1);
+        SafeTick(world, data.Recipes["iron_bar"].Seconds + 1, until: () => furnace.Inventory["iron_bar"] > 0);
         Require(world.Backpack["burnt_steak"] == 1 && furnace.Inventory["iron_bar"] == 1, "with the steak taken out the furnace should smelt its iron");
     }
 
@@ -189,7 +189,7 @@ public static class CraftingChecks {
             "the furnace should finish its iron and start no tin while iron and its ore are in its slots");
         world.Collect(furnace);
         world.Transfer(furnace.Inventory, world.Backpack, "iron_ore", 2);
-        SafeTick(world, data.Recipes["tin_bar"].Seconds + 1);
+        SafeTick(world, data.Recipes["tin_bar"].Seconds + 1, until: () => furnace.Inventory["tin_bar"] > 0);
         Require(furnace.Inventory["tin_bar"] == 1, "with the iron taken out the furnace should smelt tin");
     }
 
@@ -212,7 +212,7 @@ public static class CraftingChecks {
         // Of 5 logs, 2 go in as the batch, 1 as its fuel and 2 more as fuel by hand.
         Give(world, "wood", 5);
         world.QueueBatch(furnace, "charcoal"); world.LoadFuel(furnace, "wood", 2);
-        SafeTick(world, data.Recipes["charcoal"].Seconds + 1);
+        SafeTick(world, data.Recipes["charcoal"].Seconds + 1, until: () => furnace.Inventory["charcoal"] > 0);
         Require(furnace.Inventory["charcoal"] == 1 && furnace.Burner!["wood"] == 2, "the batch should burn one log and leave two in the fuel slot");
         world.QueueBatch(furnace, "iron_bar");
         Require(furnace.Recipe == "iron_bar" && furnace.Burner!["wood"] == 0 && world.Backpack["wood"] == 2, "turning to iron should take the two logs out of the fuel slot into the backpack");
@@ -345,7 +345,7 @@ public static class CraftingChecks {
         world.Player = furnace.Pos + Vector2.One;
         Give(world, "tin_ore", 2); Give(world, "coal", 1);
         world.QueueBatch(furnace, "tin_bar");
-        SafeTick(world, data.Recipes["tin_bar"].Seconds + 1);
+        SafeTick(world, data.Recipes["tin_bar"].Seconds + 1, until: () => furnace.Recipe == "" && furnace.Inventory["tin_bar"] > 0);
         Require(furnace.Recipe == "" && furnace.Inventory["tin_bar"] == 1, "the furnace should stand idle with its bar once the batch asked for is done");
         Give(world, "stone", world.Backpack.Slots * world.Backpack.StackOf("stone"));
         world.QueueBatch(furnace, "tin_bar");
@@ -449,7 +449,7 @@ public static class CraftingChecks {
         for (int i = 0; i < 4; i++) world.Tick(.25f);
         Require(!anvil.Processing, "a player standing 1.15 m from the anvil's edge must not hammer it");
         world.Player = anvil.Pos + new Vector2(1.35f, 0);
-        for (int i = 0; i < 4; i++) world.Tick(.25f);
+        for (int i = 0; i < 4 && (!anvil.Processing || anvil.Progress <= 0); i++) world.Tick(.25f);
         Require(anvil.Processing && anvil.Progress > 0, "a player standing 0.9 m from the anvil's edge should hammer it");
 
         var forge = world.Add(ThingKind.Reinforced, new Vector2(20, 10));
@@ -486,7 +486,7 @@ public static class CraftingChecks {
         SafeTick(world, 1);
         Require(anvil.Progress == progress, "a striking worker next to the anvil must not advance it");
         worker.WageDebt = 0;
-        SafeTick(world, 1);
+        SafeTick(world, 1, until: () => worker.WorkState == WorkerWorkState.Hammering && anvil.Progress > progress);
         Require(worker.WorkState == WorkerWorkState.Hammering && anvil.Progress > progress, "a lone smith should hammer the running batch before fetching the next load");
         // The smith hammers what the anvil holds, brings the bars left in the chest, hammers those, and only then has parts to carry out.
         Work(world, 120, () => chest.Inventory["steel_parts"] >= 1);
@@ -722,7 +722,7 @@ public static class CraftingChecks {
         loaded.Deserialize(old.Serialize());
         var station = loaded.Find(furnace.Id)!;
         Require(station.Processing && station.Recipe == "charcoal" && loaded.Waiting(station, "charcoal") == 1, "a station saved mid-batch should load making that batch with the other one waiting");
-        SafeTick(loaded, data.Recipes["charcoal"].Seconds * 2 + 1);
+        SafeTick(loaded, data.Recipes["charcoal"].Seconds * 2 + 1, until: () => station.Inventory["charcoal"] >= 2);
         Require(station.Inventory["charcoal"] == 2 && !station.Processing, "the loaded batch should finish and the waiting one follow, with no wood left for a third");
     }
 
@@ -735,7 +735,7 @@ public static class CraftingChecks {
         Require(world.Craft("stone_chisel") && world.Backpack["stone"] == 0, "a stone chisel should need only 2 stone and take them at once");
         SafeTick(world, data.Recipes["stone_chisel"].Seconds - .5f);
         Require(world.Backpack["stone_chisel"] == 0, "hand crafting should take its time");
-        SafeTick(world, 1);
+        SafeTick(world, 1, until: () => world.Backpack["stone_chisel"] > 0);
         Require(world.Backpack["stone_chisel"] == 1 && world.BestTool("chisel") == "stone_chisel", "the chisel should arrive once its time is up");
         Require(world.Backpack["wood"] == 3, "the check starts with three wood");
         Require(world.Craft("planks"), "planks should queue with a chisel");
@@ -743,20 +743,20 @@ public static class CraftingChecks {
         Require(world.Crafting.Count == 2 && World.Waiting(world.Crafting, "wood_parts") == 2, "the queue should hold one entry per recipe with its count");
         for (int i = 0; i < 60 * data.Recipes["planks"].Seconds; i++) { world.MovePlayer(new Vector2(i % 2 == 0 ? .05f : -.05f, 0)); SafeTick(world, Step); }
         Require(world.Backpack["planks"] == 0 && world.CraftTime == 0, "crafting by hand should pause while the player walks");
-        SafeTick(world, data.Recipes["planks"].Seconds + World.CraftSettle + .1f);
+        SafeTick(world, data.Recipes["planks"].Seconds + World.CraftSettle + .1f, until: () => world.Backpack["planks"] >= 4 && world.Making == "wood_parts");
         Require(world.Backpack["planks"] == 4 && world.Making == "wood_parts" && World.Waiting(world.Crafting, "wood_parts") == 1,
             "standing still should finish the planks and start the next recipe, one at a time");
         world.CancelCraft("wood_parts", 5);
         Require(world.Crafting.Count == 0 && world.Backpack["wood"] == 1, "taking batches off should return the waiting one's wood");
         Require(world.Making == "wood_parts", "the batch being made cannot be taken off");
-        SafeTick(world, data.Recipes["wood_parts"].Seconds);
+        SafeTick(world, data.Recipes["wood_parts"].Seconds, until: () => world.Backpack["wood_parts"] >= 2);
         Require(world.Backpack["wood_parts"] == 2 && world.Making == "", "the started batch should finish");
         world.Craft("wood_parts");
         Drop(world, "stone_chisel", 1);
         SafeTick(world, 20);
         Require(world.Backpack["wood_parts"] == 2 && world.CraftRate == 0, "a queued recipe should wait while its tool is not carried");
         Give(world, "stone_chisel", 1);
-        SafeTick(world, data.Recipes["wood_parts"].Seconds);
+        SafeTick(world, data.Recipes["wood_parts"].Seconds, until: () => world.Backpack["wood_parts"] >= 4);
         Require(world.Backpack["wood_parts"] == 4, "it should continue once the tool is back");
     }
 
@@ -788,7 +788,7 @@ public static class CraftingChecks {
         SafeTick(world, 12);
         Require(worker.Status.Contains("chisel") && world.Backpack["stone_chisel"] == 1 && bench.Inventory["planks"] + chest.Inventory["planks"] == 8, "a bench worker should wait for a slotted tool and say which one the bench is missing");
         bench.Tools!.Add("stone_chisel", 1);
-        SafeTick(world, 40);
+        SafeTick(world, 40, until: () => chest.Inventory["planks"] >= 16 && chest.Inventory["wood"] == 0);
         Require(chest.Inventory["planks"] >= 16 && chest.Inventory["wood"] == 0, "a bench worker should fetch wood, work the bench and store the planks");
 
         world = EmptyWorld(data);
@@ -821,7 +821,7 @@ public static class CraftingChecks {
         Give(world, "coal", 2);
         world.SetRecipe(furnace, "tin_bar");
         world.LoadBatch(furnace, 2);
-        SafeTick(world, data.Recipes["tin_bar"].Seconds * 2 + 1);
+        SafeTick(world, data.Recipes["tin_bar"].Seconds * 2 + 1, until: () => furnace.Inventory["tin_bar"] >= 2);
         world.Collect(furnace);
         Require(world.Backpack["tin_bar"] == 2 && world.Backpack["tin_ore"] == 0, "the stone furnace should smelt 2 tin ore into a tin bar");
     }
@@ -835,7 +835,7 @@ public static class CraftingChecks {
         Require(world.BenchTool(bench, "hammer", 2) == null,
             "a wooden mallet should not count as a hammer for tin cans");
         SwapMalletForSteelHammer(world, bench);
-        SafeTick(world, data.Recipes["tin_can"].Seconds / data.BenchSpeed / data.Items["steel_hammer"].Speed + 1);
+        SafeTick(world, data.Recipes["tin_can"].Seconds / data.BenchSpeed / data.Items["steel_hammer"].Speed + 1, until: () => bench.Inventory["tin_can"] >= 2);
         Require(bench.Inventory["tin_can"] == 2, "a steel hammer should turn one tin sheet into two cans");
     }
 
@@ -874,7 +874,7 @@ public static class CraftingChecks {
         Require(table.Inventory["crushed_berries"] == 0, "the mortar should not work without someone at it");
         var cook = AddWorker(world, table.Pos + new Vector2(0, 1));
         world.Assign(cook, table);
-        SafeTick(world, 25);
+        SafeTick(world, 25, until: () => table.Inventory["crushed_berries"] >= 2);
         Require(table.Inventory["crushed_berries"] == 2 && table.Inventory["berries"] == 0,
             "a worker should crush ten berries into one serving per batch");
         world.Assign(cook, null);
@@ -886,7 +886,7 @@ public static class CraftingChecks {
         world.LoadBatch(table);
         Require(world.BatchCost(table).SequenceEqual(new Dictionary<string, int> { ["crushed_berries"] = 2 }) && world.FuelOf(table) == "coal", "jam should take crushed berries and burn the coal it is loaded with");
         world.Player = new Vector2(40, 40);
-        SafeTick(world, data.Recipes["berry_jam"].Seconds + 1);
+        SafeTick(world, data.Recipes["berry_jam"].Seconds + 1, until: () => table.Inventory["berry_jam"] > 0);
         Require(table.Inventory["berry_jam"] == 1 && table.Burner!["coal"] == 0, "jam should cook on its own over the fire");
         world.Player = table.Pos + new Vector2(1, 0);
         world.Collect(table);
@@ -901,7 +901,7 @@ public static class CraftingChecks {
         Give(world, "tin_can"); Give(world, "wood");
         world.LoadBatch(cannery);
         Require(cannery.Inventory[BerryJam.Liquid] == 1 && world.Backpack[Water.Empty] == 1, "loading a batch should pour one liter of jam and keep the bottle");
-        SafeTick(world, data.Recipes["canned_jam"].Seconds + 1);
+        SafeTick(world, data.Recipes["canned_jam"].Seconds + 1, until: () => cannery.Inventory["canned_jam"] > 0);
         Require(cannery.Inventory["canned_jam"] == 1 && cannery.Inventory.Count == 1, "the cannery should turn jam and one tin can into canned jam");
 
         world.Player = table.Pos + Vector2.One;
@@ -915,7 +915,7 @@ public static class CraftingChecks {
         var cannery = world.Add(ThingKind.Cannery, new Vector2(24, 20));
         world.SetRecipe(cannery, "canned_meat_stew");
         cannery.Inventory.Add("meat_stew", 1); cannery.Inventory.Add("tin_can", 1); cannery.Burner!.Add("wood", 1);
-        SafeTick(world, data.Recipes["canned_meat_stew"].Seconds + 1);
+        SafeTick(world, data.Recipes["canned_meat_stew"].Seconds + 1, until: () => cannery.Inventory["canned_meat_stew"] > 0);
         Require(cannery.Inventory["canned_meat_stew"] == 1, "the canning station should seal stew into a can");
         Require(cannery.Inventory.Count == 1, "the canning station should use up its ingredients");
         Require(cannery.Burner.Count == 0, "the canning station should burn its wood");
@@ -932,7 +932,7 @@ public static class CraftingChecks {
         world.Player = table.Pos + new Vector2(1, 0);
         Give(world, "mortar", 1); Give(world, "berries", 10);
         world.QueueBatch(table, "crushed_berries");
-        SafeTick(world, data.Recipes["crushed_berries"].Seconds + 1);
+        SafeTick(world, data.Recipes["crushed_berries"].Seconds + 1, until: () => table.Inventory["crushed_berries"] > 0);
         Require(table.Inventory["crushed_berries"] == 1 && world.Backpack["mortar"] == 1, "the player should crush berries at the table with the mortar they carry");
     }
 
@@ -1011,7 +1011,7 @@ public static class CraftingChecks {
         SafeTick(world, 10);
         Require(packer.Output!.Count == 0 && packer.Inventory["bread"] == 13, "a packing station should not pack while nobody works it");
         world.Player = packer.Pos + new Vector2(1, 0);
-        SafeTick(world, data.PackSeconds * data.CrateCapacity + 1);
+        SafeTick(world, data.PackSeconds * data.CrateCapacity + 1, until: () => packer.Output.First() is string packed && world.Packed(packed)?["bread"] >= data.CrateCapacity);
         string crate = packer.Output.First()!;
         Require(world.FilterEntryOf(crate) == World.CrateOf("bread"), $"the player working it should pack a crate of its good: {crate}");
         Require(world.Packed(crate)!["bread"] == data.CrateCapacity, $"the player working it should pack a crate of twelve bread: {crate}");
