@@ -58,10 +58,10 @@ public partial class Game {
         await Click(view.Screen(tiles[1], PipeGround.FloorY));
         await Until(() => world.SteelPipes.ShapeAt(tiles[1]) == PipeShape.Cross, "the next pipe going underground as a cross junction", 2);
         Require(world.SteelPipes.RotationAt(tiles[1]) == Mathf.Pi / 2, "The next pipe should keep the quarter turn.");
-        await KeyStroke(Key.T);
+        await KeyStroke(Key.T); await KeyStroke(Key.R);
         await Click(view.Screen(tiles[2], PipeGround.FloorY));
-        await Until(() => world.SteelPipes.ShapeAt(tiles[2]) == PipeShape.Elbow && world.SteelPipes.RotationAt(tiles[2]) == Mathf.Pi / 2,
-            "the selected elbow going underground with the same quarter turn", 2);
+        await Until(() => world.SteelPipes.ShapeAt(tiles[2]) == PipeShape.Elbow && world.SteelPipes.RotationAt(tiles[2]) == Mathf.Pi,
+            "the selected elbow turning another quarter turn before going underground", 2);
         await RightClick(tiles[1], PipeGround.FloorY);
         await Until(() => !world.SteelPipes.Laid(tiles[1]) && world.Backpack["steel_pipe"] == 1,
             "right-click returning the cross to the backpack", 2);
