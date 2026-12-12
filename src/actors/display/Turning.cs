@@ -12,6 +12,8 @@ public struct Turning {
     public float Look, Bank;
     // How fast the body and the head turn, in radians a second.
     private float speed, head, headSpeed;
+    /// <summary>Where <see cref="Follow"/> last found the body, to tell how fast it turns.</summary>
+    private float body;
     /// <summary>
     /// How quickly a body and head turn to a new heading, as the rate of a critically damped spring a second:
     /// the body covers 90% of a turn in 0.3 s, and the head about 0.2 s before it, as people turning while walking or running do.
@@ -49,8 +51,21 @@ public struct Turning {
         Bank = Mathf.Lerp(Bank, lean, Math.Min(1, dt * 12));
     }
 
+    /// <summary>
+    /// Turns the head toward <paramref name="heading"/> ahead of a body something else turns to <paramref name="yaw"/>, and
+    /// leans the body into its turn at <paramref name="pace"/> metres a second as <see cref="Step"/> does.
+    /// </summary>
+    public void Follow(float yaw, float heading, float pace, float dt, bool running) {
+        if (dt <= 0) return;
+        speed = Mathf.AngleDifference(body, yaw) / dt; body = yaw;
+        head = Spring(head, heading, HeadRate, dt, ref headSpeed, speed);
+        Look = Math.Clamp(Mathf.AngleDifference(yaw, head), -MaxLook, MaxLook);
+        float most = running ? MaxBank : MaxJogBank, lean = Math.Clamp(-MathF.Atan(pace * speed / Movement.Gravity), -most, most);
+        Bank = Mathf.Lerp(Bank, lean, Math.Min(1, dt * 12));
+    }
+
     /// <summary>Keeps the head with the body at <paramref name="yaw"/>, still and upright, while something else turns the body.</summary>
     public void Hold(float yaw) {
-        head = yaw; speed = headSpeed = 0; Look = Bank = 0;
+        head = body = yaw; speed = headSpeed = 0; Look = Bank = 0;
     }
 }

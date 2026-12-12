@@ -22,7 +22,7 @@ Buildings are DIY:
 - a fieldstone campfire
 - a shallow, rounded bed of pressed autumn leaves with a rough straw rim
 
-Trees come in three variants chosen by object id: broadleaf oak, spruce and silver birch.
+Trees whose bases flood at high tide are mangroves. Elsewhere the object id picks broadleaf oak, spruce or silver birch. Each species has three variants.
 
 ## 3D models
 
@@ -92,7 +92,7 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/world/environments/caves/display/CaveFindModels.cs` — the pile and its crumpled page, the diary, the half burned page, and the lost
   pickaxe and torch.
 - `src/world/environments/terrain/plants/trees/display/TreePlantingShape.cs` — the dig outline, the Pirate Kit hole scaled to fit the outline, and the planted nub.
-  The oak appears after the first full day of growth and scales a little larger at each stage.
+  The tree appears after the first full day of growth and scales a little larger at each stage.
 - `src/actors/display/ActorRig.cs` — player, worker, courier and the intro film's boss and catgirls, and the tools
   they hold: the steel shovel is a spade with a bar across the top of its handle and a pointed blade, laid through both
   fists while digging. The rake reuses its tool-rack mesh and is laid through both fists while raking.
@@ -244,7 +244,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `CrateShape` — shared hollow shipping-crate body and lid meshes: chamfered slats with real gaps, end handholds, fitted corner battens, nail heads, floor planks and two low runners. Each crate has its own rear lid hinge and lifting body transform.
 - `SignpostShape` — the market post's shared fitted signboard, mounted blackboard, pallet, rounded sheet-metal mailbox and separate order flag. Two decorative storage crates reuse `CrateShape`. The chalkboard uses a static generic price label, without live market values. The mailbox flag animates with the order state. The picking volume covers the board and storage.
 - `SteelPipeShape` — a slim hollow steel tube, shared by the item and plan icons and the placement ghost.
-  Straight, tee and cross pieces meet side to side at the tile edge, with matching walls and bore.
+  Straight, tee, cross and elbow pieces meet side to side at the tile edge, with matching walls and bore.
   Storage piles show lighter tubes in stacked rows. [Plumbing design reference](../docs/art/plumbing-reference.webp).
 - `WaterPumpShape` — a bolted steel pressure chamber with a sliding piston, a straight hand lever, and a pivoting link.
   Its enclosed elbow meets the underground pipe beneath the center of the tile, and its needle reads pressure.
@@ -301,13 +301,17 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 - Tree3D 1.1.0 supplies the baked tree and berry-bush geometry. Preview it with `./build.py play -- --showcase --trees`.
 - `src/world/environments/terrain/plants/trees/display/Tree3DShape.cs` loads shared tree and berry-bush meshes, and cutout foliage shader materials that sway in the wind (`src/world/environments/scenery/display/Wind.cs`) and have a blended twin for fading. It also adds the stem under a tree's baked trunk that starts above the ground; a berry bush gets none.
+- `src/world/environments/terrain/plants/trees/display/MangroveShape.cs` builds a low crown above curved prop roots that reach down into the shore. The roots stay with the stump when the tree falls. Its bark and leaves use the existing tree textures, and its crown uses the same wind, shadows and fading.
 - Preview the berry bushes in their five stages, from full to picked clean, with `./build.py play -- --showcase --bushes`. Berries attach to foliage-card twigs and thin out in stages as they are picked. The same view shows plain bushes and stumps, one of each half dug out.
 - `assets/models/tree3d/` contains the baked meshes, SVG leaf/bark textures, triangle manifest and upstream license notices.
 - Regenerate Tree3D output with `./tools/tree3d.py`. Native authoring binaries stay in ignored `.tools/tree3d` and are not needed to play. See [tree3d/README.md](models/tree3d/README.md).
 - `src/world/environments/scenery/display/NatureShape.cs` supplies shared meshes for stumps, plain bushes, fruit, rocks, ore deposits and loose ore: vertex-coloured, or for stone and coal smooth with a scan draped over them.
 - `NatureShape.Ore` and `NatureShape.OreChips` — color-neutral host/seam and fractured chip geometry shared by iron and tin deposits for each of three seeded variants. Cached material palettes distinguish rusty iron and pale tin. A coal deposit is the stone deposits' rock group (`NatureShape.Rocks`) drawn as the coal scan. Seams are clipped flush into the four-boulder profiles along continuous bedding planes. The tin-ore icon is rendered from the deposit; coal and iron inventory icons use their separate loose-ore models.
 - `NatureShape.Scrub` — a plain bush's lobe, a lightweight shape that reuses the resource bush's folded-leaf builder. A bush is a world thing of three lobes (`WorldModels.Shrub`), each a little different in size and green by the bush's id. `NatureShape.ScrubMaterials` holds one material for each of a lobe's five greens, all of one shader, which sways a lobe in the wind, parts it around a walker and lays the foliage grain over it in its own space. Bushes cast shadows and stand on the baked scenery spots `Scenery.Bush` picks.
-- `LeafShape` — one shared mesh of twenty-four pointed, folded autumn leaves with tapered stems for the leaf patch. Three fixed seeded layouts add variation alongside the ID-based yaw. Fully raked patches stay hidden until the daily refill. All vertices fit inside the picking radius and height.
+- `LeafShape` — one shared mesh of twenty-four pointed, folded autumn leaves with tapered stems for the leaf spot.
+  Three fixed seeded layouts add variation alongside the ID-based yaw.
+  A fully raked leaf spot is hidden. Leaf spots under live oaks reappear at dawn.
+  All vertices fit inside the picking radius and height.
 
 ## Icons
 

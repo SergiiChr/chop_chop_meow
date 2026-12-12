@@ -10,10 +10,22 @@ Lines have no length limit, in place of the global guide's 120 characters: C#, G
 - `dotnet format` keeps the style in `.editorconfig`: file-scoped namespaces, opening braces on the same line, four-space indents.
 - Short bodies stay on one line: a guard, a one-statement `if` or a field update chain reads better than a block.
 - A static field in one file of a `partial` class never depends on a static field in another file, since C# sets them up in no fixed order across files.
-- A Godot node with constructor arguments builds its children in `_Ready`, or in the constructor when it lives as long as the game. A primary constructor parameter never shares a name with a base class field.
+- A primary constructor parameter never shares a name with a base class field.
+
+## Godot
+
+- A Godot node with constructor arguments builds its children in `_Ready`, or in the constructor when it lives as long as the game.
 - `SetProcess(false)` goes in `_Ready`: Godot turns processing on just before calling it, so a call in the constructor does nothing.
 - Godot API calls run on the main thread. Pure data work may run in parallel (`Parallel.For` in `TerrainView`) when the result is the same as running it in order.
   A Godot object only one thread uses, such as an intro frame's `Image` saved to PNG in the background, may be used off the main thread.
+- A Godot struct such as `Vector2` saves and travels as an empty `{}`: Godot's structs keep their numbers in fields, and the game's JSON writers (`GameData.Json`, `UpdateJson`) write only properties.
+  It comes back as zero after a load and never reaches a guest. Store it as two `float` properties behind a `[JsonIgnore]` property of the struct's type, as `PlayerState.DoorFrom` does.
+- Passing a plain string where a `StringName` is expected, `GetChildren()`, a C# handler on a Godot signal and creating a resource such as a `StyleBoxFlat` allocate (see [Fast code](#fast-code)). Keep `StringName`s and resources in static or instance fields, walk children by index, and override virtual methods such as `_Draw` instead of connecting handlers.
+- Godot's own memory (meshes, images, packed arrays) isn't the .NET heap: the allocation rules in [Fast code](#fast-code) don't cover it.
+- A material builds its shader on its first draw, which stalls that frame, unless loading asks for its RID first (`ModelKit.BuildShaders`, faded copies in `ModelKit`).
+  Drawing builds a pipeline the first time too, up to a second on a machine with empty caches, and asking for a RID does not: `WorldView` draws one of every model behind the ground for its first frames (`WorldModels.Warm`).
+  A `ShaderMaterial` made outside the models goes on that warm stage too, on a small mesh of the kind it draws (`LakeDressing.Warm` for the water and lily pads): asking for its RID alone still stalls the first frame that shows it.
+- Starting an MP3 partway through decodes it from the beginning, so music pauses rather than stopping.
 
 ## Python
 
@@ -78,6 +90,7 @@ Lines have no length limit, in place of the global guide's 120 characters: C#, G
 - The UI runner calls each check through `TestClean`, which fails a check that leaves the game other than it found it: the player somewhere else, a building, crate or box more or fewer on the ground, something held, a page or menu open, or a click mode on. So every check starts where the one before it did, and a check that leaves a mess fails under its own name. A check that moves the player returns them with `WarpAndWait(home)`. Checks that hand what they build to the next ones (the chest, the furnace) run through `Test`, and the last of them removes it.
 - A check waits for a sound with `sounds.Heard(name, since)`, reading `sounds.Played` before the action that makes it: another sound may follow at once, such as a chest's lid after the item put into it. `sounds.Last` is for saying that nothing else played.
 - Wait for an explicit result whenever possible. Use a signal, process exit or completed task when one marks the result. Otherwise use the shared `Until` step to name the expected result and give it a timeout. When the expected state could already be present, wait for an acknowledgment or compare with the state before the action. Keep the timeout within the check's own budget.
+- When a check needs one thing to happen before another, it holds back the later one until the earlier one has happened, rather than counting on the order a fast machine gives: a wolf held by a long howl until the chop it waits for has landed, then let go. CI's runner is slower than this machine, so a race won here can be lost there.
 - For a value that the next step also needs, give `Until` a read and an expectation. It reads once per poll and returns the value that met the expectation. It polls each frame by default. Set `pollingSeconds` for slower sources such as files. For example, `await Until(() => world.Backpack["wood"], count => count >= 2, "two wood reaching the backpack", seconds: 5)`.
 - Use a fixed duration only when the interval is part of what the check measures or exercises, such as holding input, checking that a rejected action stays rejected, or measuring clock speed. Use frame waits when input, layout, or rendering needs a frame boundary. Name the boundary or the reason when it is unclear from the step.
 - Drive simulation checks with ticks up to the condition they need. Pass it to `SafeTick` for normal ticks with the player fed and watered or to `Work` to keep wolves out of the way. A fixed amount of simulated time is appropriate when the check exercises that time or compares states at specific times.
@@ -91,7 +104,7 @@ Lines have no length limit, in place of the global guide's 120 characters: C#, G
   Size a check for CI's slower runner, not for this machine: see [AGENTS.md](AGENTS.md#checks).
   A check that needs longer is tagged `slow: true` for 180 seconds. The network runner times the connected gameplay scenes and the leave-and-reconnect check separately in the same session, since the lossy relay makes reconnects vary from 20 to over 130 seconds.
   A runner that calls a feature's runner calls it plainly, and steps inside a scenario are not wrapped: timers do not nest, and a new one resets the outer check's.
-  `./build.py` also gives each test stage its own 600-second deadline, so a run that hangs outside any check still stops.
+  `./build.py` also stops a test stage that prints nothing for 240 seconds, so a run that hangs outside any check still stops, however long the stage takes on a slow runner.
 - A check over 50 lines is long: split it into one check per behaviour, or move its setup into steps. A longer one stays only when it is a single scenario that loses its point when split, and says so in its summary.
 - Do not weaken assertions to make broken behavior pass.
 
@@ -103,10 +116,8 @@ Do all instantiation and compilation during loading to avoid in-game stutter.
 `WorldView` builds every world object's model when a world loads and shows it once the player sees it; particles, sound players and faded material copies are made in setup.
 Building mid-game is for rare events: a new building, a hire, a wolf.
 Build-mode placement previews and their faded materials are setup work, made while loading.
-A material builds its shader on its first draw, which stalls that frame, unless loading asks for its RID first (`ModelKit.BuildShaders`, faded copies in `ModelKit`).
-Drawing builds a pipeline the first time too, up to a second on a machine with empty caches, and asking for a RID does not: `WorldView` draws one of every model behind the ground for its first frames (`WorldModels.Warm`).
-A `ShaderMaterial` made outside the models goes on that warm stage too, on a small mesh of the kind it draws (`LakeDressing.Warm` for the water and lily pads): asking for its RID alone still stalls the first frame that shows it.
-Sounds load when the game starts, and music pauses rather than stopping: starting an MP3 partway through decodes it from the beginning.
+Shaders and drawing pipelines are built while loading too ([Godot](#godot)).
+Sounds load when the game starts, and music pauses rather than stopping.
 
 Code that runs every frame or tick allocates nothing once warmed up: every byte is garbage the runtime collects later in a pause that stalls a frame.
 It takes no `params ReadOnlySpan<T>` either: a call to one allocated on every tick, where a plain `ReadOnlySpan<T>` parameter did not.
@@ -117,8 +128,7 @@ Allocation is fine while loading, setting up and on rare events.
 - LINQ, lambdas that capture, `ToArray()`, `ToList()`, `Clone()`, string interpolation and `foreach` over an interface allocate: keep them out of those paths. Status text built from parts goes through a cache.
 - In the source-generated writers of `UpdateJson`, which write update entries thirty times a second, a `[JsonConverter]` on one property turns off the fast generated writer for the whole type, and a property typed as an interface such as `IReadOnlyDictionary` allocates on every write: type it as the concrete collection, as `Inventory.SavedItems` is.
 - A read-only view of a collection that per-tick code loops over is a class or a concrete type whose public `GetEnumerator()` returns the struct enumerator, as `ItemTotals` and `ListView` do, not an interface such as `IReadOnlyDictionary`: a `foreach` over an interface boxes its enumerator.
-- On the Godot side, passing a plain string where a `StringName` is expected, `GetChildren()`, a C# handler on a Godot signal and creating a resource such as a `StyleBoxFlat` allocate too. Keep `StringName`s and resources in static or instance fields, walk children by index, and override virtual methods such as `_Draw` instead of connecting handlers.
-- Godot's own memory (meshes, images, packed arrays) isn't the .NET heap: these rules don't cover it.
+- Godot calls allocate too: see [Godot](#godot).
 
 Allocation budgets:
 

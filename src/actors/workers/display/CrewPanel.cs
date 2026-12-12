@@ -131,10 +131,11 @@ public partial class WorkerPanel(PageTools tools, Worker? w) : WorkerPage(tools)
         panel.AddToHeader(wage);
         var well = Well(new VBoxContainer()); well.AddThemeConstantOverride("separation", 10);
         var slots = new HBoxContainer(); slots.AddThemeConstantOverride("separation", 14); well.AddChild(slots);
+        const float slotSize = 46;
         var toolColumn = new VBoxContainer { Name = "tool" }; toolColumn.AddThemeConstantOverride("separation", 6); slots.AddChild(toolColumn);
         toolColumn.AddChild(Style.WellLabel("Tool"));
         toolColumn.AddChild(NewInventoryGrid(() => w.ToolSlot, null, id => moves.Stack(w.ToolSlot, world.S.Backpack, id), $"{StationSlots.SlotHint}\nPut a tool, bucket or bottle here",
-            held => held.Stack is HeldStack stack && world.FitsWorkerToolSlot(stack.Item), columns: 1, size: 46));
+            held => held.Stack is HeldStack stack && world.FitsWorkerToolSlot(stack.Item), columns: 1, size: slotSize));
         slots.AddChild(new VSeparator());
         var hands = new VBoxContainer { Name = "hands", SizeFlagsHorizontal = SizeFlags.ExpandFill }; hands.AddThemeConstantOverride("separation", 6); slots.AddChild(hands);
         var carrying = Style.WellLabel(""); hands.AddChild(carrying);
@@ -143,7 +144,12 @@ public partial class WorkerPanel(PageTools tools, Worker? w) : WorkerPage(tools)
             else if (w.Bag.ArmsFull) text.Append("Carrying a packed crate");
             else text.Append("Carrying ").Append(w.Bag.Count).Append(" of ").Append(Worker.BagStack);
         });
-        hands.AddChild(NewInventoryGrid(() => w.Bag, null, id => moves.Stack(w.Bag, world.S.Backpack, id), $"{StationSlots.SlotHint}\nPut a stack here and they carry it to where it goes", columns: 6, size: 46));
+        var carryingGrid = NewInventoryGrid(() => w.Bag, null, id => moves.Stack(w.Bag, world.S.Backpack, id), $"{StationSlots.SlotHint}\nPut a stack here and they carry it to where it goes", size: slotSize);
+        int columns = carryingGrid.Columns, rows = (Worker.BagStack + columns - 1) / columns;
+        carryingGrid.CustomMinimumSize = new Vector2(
+            columns * slotSize + (columns - 1) * carryingGrid.GetThemeConstant("h_separation"),
+            rows * slotSize + (rows - 1) * carryingGrid.GetThemeConstant("v_separation"));
+        hands.AddChild(carryingGrid);
         var status = Style.Text("", 15, Style.Ink, wrap: true); well.AddChild(status);
         var owed = Style.Text("", 13, Style.Brick, Style.Bold); well.AddChild(owed);
         live.Watch(() => w.Status, shown => status.Text = shown);

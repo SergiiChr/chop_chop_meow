@@ -69,7 +69,7 @@ public sealed class StrikePoints {
         var spot = action == ActorAction.Dig ? AtTheFoot(subject, from, prop, meshes)
             : subject.Kind == ThingKind.Mine ? BesideTheMouth(subject, from)
             : subject.Kind == ThingKind.Pier ? PierStrike(subject, from)
-            : OnTheSwing(subject, rig, action, meshes) ?? Facing(subject, from, action, prop, meshes);
+            : (prop.MangroveRoots == null ? OnTheSwing(subject, rig, action, meshes) : null) ?? Facing(subject, from, action, prop, meshes);
         known[key] = (prop, size, spot);
         return spot;
     }
@@ -117,10 +117,12 @@ public sealed class StrikePoints {
         var spot = WorldView.To3(subject.Pos);
         switch (subject.Kind) {
             case ThingKind.Tree: {
-                    var (seat, radius) = WorldModels.Trunk(subject.Id, subject.TreeStage);
+                    var tree = (TreeProp)prop;
+                    bool mangrove = tree.MangroveRoots != null;
+                    var (seat, radius) = mangrove ? WorldModels.MangroveCut(subject) : WorldModels.Trunk(subject.Id, subject.TreeStage);
                     var trunk = new Vector2(spot.X + seat.X, spot.Z + seat.Z);
-                    float height = ActorAnimation.Swing(action, 1)?.Y ?? 1;
-                    if (prop is TreeProp tree) height *= Math.Min(tree.GrowthScale, 1);
+                    float height = mangrove ? tree.Root.GlobalPosition.Y + tree.CutHeight
+                        : (ActorAnimation.Swing(action, 1)?.Y ?? 1) * Math.Min(tree.GrowthScale, 1);
                     return WorldView.To3(trunk + (from - trunk).Normalized() * radius, height);
                 }
             case ThingKind.Anvil or ThingKind.Bench or ThingKind.WeaponStation: {

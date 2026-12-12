@@ -13,6 +13,8 @@ public readonly record struct Hit(float Radius, float Bottom, float Top);
 public class Prop {
     public readonly Node3D Root = new();
     public readonly Node3D Body;
+    /// <summary>The roots and lower trunk of a standing or felled mangrove.</summary>
+    internal MeshInstance3D? MangroveRoots;
     internal InstalledPlumbingShape? Plumbing;
     public Hit[] Hits = Array.Empty<Hit>();
     public ThingKind Kind;
@@ -30,11 +32,20 @@ public class Prop {
 }
 
 public sealed class TreeProp : Prop {
-    /// <summary>The trunk and crown, which shake and fall about the base.</summary>
+    /// <summary>The wood and crown that shake and fall about the cut.</summary>
     public Node3D Sway = null!;
     public Node3D? Nub;
     public int Stage = -1;
     public float GrowthScale = 1;
+    internal float Scale => TreePlanting.BaseScale(Id) * GrowthScale;
+    internal float CutHeight => MangroveRoots != null ? MangroveShape.CutHeight * MangroveRoots.Scale.Y : 0;
+
+    /// <summary>Turns the upper trunk and crown about the centre of the cut as it shakes.</summary>
+    internal Transform3D Swayed(Basis shake) {
+        var scaled = shake.Scaled(Vector3.One * Scale);
+        var cut = MangroveRoots == null ? Vector3.Zero : Vector3.Up * MangroveShape.CutHeight;
+        return new Transform3D(scaled, Vector3.Up * CutHeight - scaled * cut);
+    }
     /// <summary>The crown's meshes and their own materials, for fading it without walking its nodes.</summary>
     public (MeshInstance3D Mesh, Material Material)[] SwayParts = Array.Empty<(MeshInstance3D, Material)>();
     /// <summary>The tree's id, which its look and size and the stump it leaves go by.</summary>
@@ -271,6 +282,11 @@ public static class WorldModels {
         }
         var compost = Pile(); compost.ShowCompostBorder(true); Stage(compost.Root);
         Stage(Build(new Thing { Kind = ThingKind.Tree, TreeStage = 1 }).Root);
+        for (int variant = 0; variant < NatureShape.Variants; variant++) {
+            int id = variant * World.TreeSpecies;
+            Stage(Tree(new Thing { Kind = ThingKind.Tree, Id = id }, mangrove: true).Root);
+            Stage(Stump(id, 0, mangrove: true).Root);
+        }
         foreach (var ore in Cliff.Ores) Stage(Build(new Thing { Kind = ThingKind.Mine, Pos = Cliff.Of(ore).MineSpot }).Root);
         Stage(new WolfModel().Root);
         Stage(Build(new Thing { Kind = ThingKind.HumanCorpse, HumanCorpse = new(HumanCorpseKind.Player, 0, 0, 0, Wound: Wound.BothHands) }).Root);
@@ -307,27 +323,52 @@ public static class WorldModels {
     /// <summary>Which stage a berry bush shows, from 0 when picked clean to <see cref="BerryStages"/> when full, each stage a quarter of a full bush's berries rounded up.</summary>
     public static int BerryStage(Thing t) => Math.Clamp((int)MathF.Ceiling(Fullness(t) * BerryStages), 0, BerryStages);
 
-    /// <summary>How many looks a tree has: every species in every variant.</summary>
+    /// <summary>How many looks the trees beyond the tide have: each species in each variant.</summary>
     public const int TreeLooks = World.TreeSpecies * NatureShape.Variants;
-    /// <summary>A tree's species and its variant of that species, by its id.</summary>
+    /// <summary>A dry-ground tree's species and its variant of that species, by its id.</summary>
     public static (int Species, int Variant) TreeLook(int id) => (id % World.TreeSpecies, id / World.TreeSpecies % NatureShape.Variants);
+
+    /// <summary>Whether high tide can reach the tree's original foot, which can sit away from the middle of its model.</summary>
+    private static bool IsMangrove(Thing thing) {
+        if (thing.CaveFloor != null) return false;
+        int id = thing.OfTree != 0 ? thing.OfTree : thing.Id;
+        var (foot, radius) = Trunk(id);
+        return Beach.CoversTreeBaseAtHighTide(thing.Pos + new Vector2(foot.X, foot.Z), radius);
+    }
+
+    /// <summary>The name shown over a world model and on its inspect page.</summary>
+    public static string Label(GameData data, Thing thing) => thing.Kind switch {
+        ThingKind.Water => "Collect water",
+        ThingKind.Tree when IsMangrove(thing) => "Mangrove",
+        _ => data.Name(thing.Kind)
+    };
+
     /// <summary>The turn about the vertical, in degrees, a tree or another resource is drawn with, by its id.</summary>
     private static float Turn(int id) => Thing.Variation(id, 1) * 360;
 
-    private static Hit[] TreeHits(int id, int stage) {
-        float trunk = TreePlanting.TrunkRadius(id, stage);
-        if (stage == 1) return [new Hit(trunk, 0, .19f)];
-        var (crown, fork, top) = TreeLook(id).Species switch {
+    private static Hit[] TreeHits(int id, int stage, bool mangrove) {
+        if (stage == 1) return [new Hit(TreePlanting.TrunkRadius(id, stage), 0, .19f)];
+        var (crown, fork, top) = mangrove ? (2.5f, 1.7f, 4.6f) : TreeLook(id).Species switch {
             1 => (1.25f, 1.2f, 5.6f),
             2 => (1.05f, 2.6f, 5.4f),
             _ => (1.8f, 2.5f, 5.3f),
         };
         float scale = TreePlanting.BaseScale(id) * TreePlanting.GrowthScale(stage);
-        return new[] { new Hit(trunk, 0, fork * scale), new Hit(crown * scale, fork * scale, top * scale) };
+        float trunk = mangrove ? Math.Max(.2f, MangroveShape.TrunkRadius * scale) : TreePlanting.TrunkRadius(id, stage);
+        float lowered = mangrove ? MangroveShape.CutHeight * (MangroveShape.RootsScale(scale).Y - scale) : 0;
+        float crownBottom = fork * scale + lowered;
+        return [new Hit(trunk, 0, crownBottom), new Hit(crown * scale, crownBottom, top * scale + lowered)];
+    }
+
+    private static Hit[] StumpHits(Thing stump, bool mangrove) {
+        if (!mangrove) return [new Hit(.4f, 0, .4f)];
+        float scale = TreePlanting.BaseScale(stump.OfTree != 0 ? stump.OfTree : stump.Id) * TreePlanting.GrowthScale(stump.TreeStage);
+        float cut = MangroveShape.CutHeight * MangroveShape.RootsScale(scale).Y;
+        return [new Hit(MangroveShape.Foot.Radius * scale, cut, cut)];
     }
 
     public static Hit[] Hits(Thing t) => t.Kind switch {
-        ThingKind.Tree => TreeHits(t.Id, t.TreeStage),
+        ThingKind.Tree => TreeHits(t.Id, t.TreeStage, IsMangrove(t)),
         ThingKind.Hole => [new Hit(.46f, 0, .12f)],
         ThingKind.Stone => new[] { new Hit(.75f, 0, .9f) },
         ThingKind.Iron or ThingKind.Coal or ThingKind.Tin => new[] { new Hit(.8f, 0, 1) },
@@ -342,7 +383,7 @@ public static class WorldModels {
         ThingKind.WolfCorpse => new[] { new Hit(.65f, 0, .5f) },
         ThingKind.HumanCorpse => [],
         ThingKind.Berries => new[] { new Hit(.65f, 0, 1) },
-        ThingKind.Stump => new[] { new Hit(.4f, 0, .4f) },
+        ThingKind.Stump => StumpHits(t, IsMangrove(t)),
         ThingKind.Bush => new[] { new Hit(.6f, 0, .6f) },
         ThingKind.Nettle => [new Hit(.5f, 0, 1.1f)],
         ThingKind.Firebug => [new Hit(.5f, FirebugShape.Height - .5f, FirebugShape.Height + .5f)],
@@ -387,10 +428,11 @@ public static class WorldModels {
 
     public static Prop Build(Thing t) {
         Prop prop;
+        bool mangrove = t.Kind is ThingKind.Tree or ThingKind.Stump && IsMangrove(t);
         switch (t.Kind) {
-            case ThingKind.Tree: prop = Tree(t); break;
+            case ThingKind.Tree: prop = Tree(t, mangrove); break;
             case ThingKind.Hole: prop = new Prop(); TreePlantingShape.Hole(prop.Body); break;
-            case ThingKind.Stump: prop = Stump(t.OfTree != 0 ? t.OfTree : t.Id, t.TreeStage); break;
+            case ThingKind.Stump: prop = Stump(t.OfTree != 0 ? t.OfTree : t.Id, t.TreeStage, mangrove); break;
             case ThingKind.Bush when BadlandsTerrain.Contains(t.Pos): prop = new DugProp(); SteppeBush(prop.Body, t); break;
             case ThingKind.Bush: prop = new DugProp(); Shrub(prop.Body, t.Id); break;
             case ThingKind.Nettle: prop = new Prop(); Add(prop.Body, NettleShape.Plant(t.Id), NettleShape.Leaves, Vector3.Zero); break;
@@ -456,12 +498,13 @@ public static class WorldModels {
             default: throw new ArgumentOutOfRangeException(nameof(t), t.Kind, "No model for this kind.");
         }
         prop.Kind = t.Kind;
-        if (prop is not (TreeProp or CaveBlockageProp)) prop.Hits = Hits(t);
+        if (prop is not (TreeProp or CaveBlockageProp)) prop.Hits = t.Kind == ThingKind.Stump ? StumpHits(t, mangrove) : Hits(t);
         if (t.Rotation != 0) prop.Root.Rotation = new Vector3(0, -t.Rotation, 0);
         var body = prop.Body;
         prop.Plumbing = InstalledPlumbingShape.Build(t.Kind, body);
         prop.Plumbing?.Show(t.ShowsPlumbing);
-        if (t.Kind != ThingKind.Water && prop is not TunnelMarkerProp) body.RotationDegrees = new Vector3(0, CaveBlockage.Is(t) ? Mathf.RadToDeg(Mathf.Atan2(ValleyCaves.FarSideBack.X, ValleyCaves.FarSideBack.Y)) : t.Kind == ThingKind.Tree || t.IsResource ? Turn(t.Id) : 0, 0);
+        int turnId = mangrove && t.Kind == ThingKind.Stump && t.OfTree != 0 ? t.OfTree : t.Id;
+        if (t.Kind != ThingKind.Water && prop is not TunnelMarkerProp) body.RotationDegrees = new Vector3(0, CaveBlockage.Is(t) ? Mathf.RadToDeg(Mathf.Atan2(ValleyCaves.FarSideBack.X, ValleyCaves.FarSideBack.Y)) : t.Kind == ThingKind.Tree || t.IsResource ? Turn(turnId) : 0, 0);
         if (t.Kind == ThingKind.Mine) body.Rotation = MineModel.Yaw(Cliff.Nearest(t.Pos).Face);
         if (prop is DugProp dug) { dug.Yaw = body.RotationDegrees.Y; dug.Middle = Bounds(body).GetCenter(); }
         if (prop is LooseProp loose) (loose.Rest, loose.Middle) = (body.Basis, body.Basis * Bounds(body).GetCenter() with { Y = 0 });
@@ -547,19 +590,23 @@ public static class WorldModels {
         prop.Stock.Show(fuel, t.Burner?[fuel] ?? 0, data);
     }
 
-    private static TreeProp Tree(Thing thing) {
+    private static TreeProp Tree(Thing thing, bool mangrove) {
         int id = thing.Id;
         var prop = new TreeProp();
         var sway = Pivot(prop.Body, Vector3.Zero);
-        prop.Sway = sway; // the whole tree shakes and falls about its base
+        prop.Sway = sway;
         prop.Id = id; prop.Tall = TreePlanting.Tallness(id);
-        ShowTreeStage(prop, thing.TreeStage);
-        sway.Scale = Vector3.One * TreePlanting.BaseScale(id) * prop.GrowthScale;
         var (species, variant) = TreeLook(id);
-        var leaves = Tree3DShape.Add(sway, species, variant);
+        if (mangrove) {
+            prop.Body.Position = Trunk(id).Seat;
+            prop.MangroveRoots = MangroveShape.AddRoots(prop.Body, variant);
+        }
+        ShowTreeStage(prop, thing.TreeStage);
+        sway.Transform = prop.Swayed(Basis.Identity);
+        var leaves = mangrove ? MangroveShape.Add(sway, variant) : Tree3DShape.Add(sway, species, variant);
         if (BadlandsGrowth.Dry(thing)) BadlandsPlants.Dry(sway);
         PreserveShadows(sway);
-        Tree3DShape.AddShadowCore(sway, species, leaves);
+        Tree3DShape.AddShadowCore(sway, leaves);
         prop.SwayParts = FadeParts(sway);
         return prop;
     }
@@ -570,30 +617,50 @@ public static class WorldModels {
         if (stage == 1) tree.Nub ??= TreePlantingShape.Nub(tree.Body);
         if (tree.Nub != null) tree.Nub.Visible = stage == 1;
         tree.Sway.Visible = stage != 1;
-        tree.Hits = TreeHits(tree.Id, stage);
+        if (tree.MangroveRoots is { } roots) {
+            roots.Visible = stage != 1;
+            roots.Scale = MangroveShape.RootsScale(tree.Scale);
+        }
+        tree.Hits = TreeHits(tree.Id, stage, tree.MangroveRoots != null);
     }
 
     /// <summary>The fall of a felled tree toward <paramref name="heading"/>, a way across the world's ground in radians from the x axis toward y, in the frame of its model's turn.</summary>
     public static TreeFall Topple(TreeProp tree, float heading) {
         var (species, variant) = TreeLook(tree.Id);
         var toward = new Vector3(MathF.Cos(heading), 0, MathF.Sin(heading)).Rotated(Vector3.Up, -Mathf.DegToRad(Turn(tree.Id)));
+        float scale = tree.Scale;
+        if (tree.MangroveRoots != null) {
+            var (upperWood, crown) = MangroveShape.Outline(variant);
+            return new TreeFall(upperWood, crown, MangroveShape.Foot, scale, toward, MangroveShape.CutHeight, tree.CutHeight);
+        }
         var (wood, top) = Tree3DShape.Outline(species, variant);
-        return new TreeFall(wood, top, Tree3DShape.Foot(species, variant), TreePlanting.BaseScale(tree.Id) * tree.GrowthScale, toward);
+        return new TreeFall(wood, top, Tree3DShape.Foot(species, variant), scale, toward);
     }
 
     /// <summary>
     /// The stump a felled tree leaves: as thick as that tree's trunk was at the ground, and standing where the trunk stood.
+    /// A mangrove keeps the roots and lower trunk that stood below the cut.
     /// A stump with no tree on record is shaped as if a tree with the stump's own id had left it.
     /// </summary>
-    private static DugProp Stump(int tree, int stage) {
+    private static DugProp Stump(int tree, int stage, bool mangrove) {
         var prop = new DugProp();
+        float scale = TreePlanting.BaseScale(tree) * TreePlanting.GrowthScale(stage);
+        if (mangrove) {
+            prop.Seat = Trunk(tree).Seat;
+            prop.Body.Position = prop.Seat;
+            prop.MangroveRoots = MangroveShape.AddStump(prop.Body, TreeLook(tree).Variant, scale);
+            return prop;
+        }
         var stump = Add(prop.Body, NatureShape.Stump, NatureShape.Timber, Vector3.Zero);
         var (seat, radius) = Trunk(tree, stage);
         float width = radius / NatureShape.StumpRadius;
-        stump.Scale = new Vector3(width, TreePlanting.BaseScale(tree) * TreePlanting.GrowthScale(stage), width);
+        stump.Scale = new Vector3(width, scale, width);
         prop.Seat = seat;
         return prop;
     }
+
+    internal static (Vector3 Seat, float Radius) MangroveCut(Thing tree) =>
+        (Trunk(tree.Id).Seat, MangroveShape.Foot.Radius * TreePlanting.BaseScale(tree.Id) * TreePlanting.GrowthScale(tree.TreeStage));
 
     /// <summary>Where a tree's trunk stands from the tree's spot, and how thick it is at the ground, in metres.</summary>
     public static (Vector3 Seat, float Radius) Trunk(int tree, int stage = 0) {
