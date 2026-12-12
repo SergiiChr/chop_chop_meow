@@ -34,7 +34,8 @@ public partial class Game {
         await UnrollTools(); await ShowBackpack();
         var slot = (ItemSlot)panel.ToolsWindow.FindChild("cabin_barrel", true, false)!;
         await Carry(slot, BagCellOf(Bucket.Item));
-        await Until(() => HasLabel(panel.ToolsWindow, "0/50 L"), "the mounted roof barrel emptying into the bucket", 3);
+        await Until(() => slot.GetChildren().OfType<Badge>().Any(badge => badge.IsVisibleInTree() && badge.Text == "0/50 L"),
+            "the mounted roof barrel emptying into the bucket", 3);
         Require(HasLabel(panel, "Roof barrel is empty") && !HasLabel(panel, "Water is refilled"),
             "Drawing the last water should change the cabin forecast to say the roof barrel is empty.");
 
