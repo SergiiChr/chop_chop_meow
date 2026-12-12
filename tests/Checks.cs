@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -14,10 +15,10 @@ internal static class Checks {
     public const double TestLimit = 20, SlowTestLimit = 180;
 
     private static readonly Lock running = new();
-    private static string current = "";
-    private static double limit;
+    // The running checks, innermost last: a check run inside another gets its own limit, and its time does not count
+    // against the outer one, so a runner of many parts never outgrows its limit as parts are added.
+    private static readonly Stack<(string Name, double Limit, Stopwatch Clock)> checks = new();
     private static string waiting = "";
-    private static readonly Stopwatch clock = new();
     // Checks the running test from another thread, so it catches a check stuck in a loop on the main thread too.
     private static readonly System.Threading.Timer watchdog = new(_ => StopIfOverdue(), null, 500, 500);
 
@@ -46,18 +47,26 @@ internal static class Checks {
     public static void WaitingFor(string what) { lock (running) waiting = what; }
 
     private static void Start(string name, bool slow) {
-        lock (running) { current = name; waiting = ""; limit = slow ? SlowTestLimit : TestLimit; clock.Restart(); }
+        lock (running) {
+            if (checks.TryPeek(out var outer)) outer.Clock.Stop();
+            checks.Push((name, slow ? SlowTestLimit : TestLimit, Stopwatch.StartNew()));
+            waiting = "";
+        }
     }
     private static void Finish() {
-        string name; double seconds;
-        lock (running) { name = current; seconds = clock.Elapsed.TotalSeconds; current = ""; }
-        GD.Print($"test {seconds:0.00}s: {name}");
+        (string Name, double Limit, Stopwatch Clock) check;
+        lock (running) {
+            check = checks.Pop();
+            if (checks.TryPeek(out var outer)) outer.Clock.Start();
+            waiting = "";
+        }
+        GD.Print($"test {check.Clock.Elapsed.TotalSeconds:0.00}s: {check.Name}");
     }
     private static void StopIfOverdue() {
         lock (running) {
-            if (current == "" || clock.Elapsed.TotalSeconds <= limit) return;
+            if (!checks.TryPeek(out var check) || check.Clock.Elapsed.TotalSeconds <= check.Limit) return;
             // Godot buffers its own output, so the message goes straight to the process's output before it stops.
-            Console.WriteLine($"ERROR: {current} ran past its {limit}s limit{(waiting == "" ? "" : $" waiting for {waiting}")}");
+            Console.WriteLine($"ERROR: {check.Name} ran past its {check.Limit}s limit{(waiting == "" ? "" : $" waiting for {waiting}")}");
             Console.Out.Flush();
             Process.GetCurrentProcess().Kill();
         }

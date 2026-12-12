@@ -8,7 +8,7 @@ namespace ChopChopMeow;
 
 public partial class Game {
     private NetScene TunnelNetScene => new("tunnel", PrepareTunnelForGuest,
-        HostChecksTheGuestsTunnelBlast, GuestFitsAndLightsTheTunnel);
+        HostChecksTheGuestsTunnelBlast, GuestFitsAndLightsTheTunnel, Slow: true);
 
     private void PrepareTunnelForGuest() {
         var home = Hosted.Player;
