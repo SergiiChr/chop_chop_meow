@@ -707,7 +707,7 @@ public sealed class PlayerControl {
 
     private void FinishWorkOrder(Worker worker) {
         Mode = new ClickMode.Normal();
-        if (panel.Page != Page.Crew || panel.Selection.Worker != worker.Id) panel.Select(worker);
+        if (!panel.ShowsCrewWorker(worker)) panel.Select(worker);
     }
 
     /// <summary>Opens a thing's page; a cabin's is the one the second press of a double click then walks into. A page lying in the world has none: the player walks over and picks it up.</summary>

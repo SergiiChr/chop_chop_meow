@@ -300,9 +300,12 @@ public partial class SidePanel : MovableWindow {
     /// <summary>Selects a worker and shows them.</summary>
     public void Select(Worker w) { selection = Selection.Of(w); Open(Page.Inspect); }
 
+    /// <summary>Whether this worker's page is open beside the crew overview.</summary>
+    internal bool ShowsCrewWorker(Worker worker) => crewWorker.Page?.Subject == worker;
+
     /// <summary>Opens the worker page beside the crew overview, keeping the crew cards in place.</summary>
     public void SelectFromCrew(Worker worker) {
-        if (crewWorker.Page?.Subject == worker) return;
+        if (ShowsCrewWorker(worker)) return;
         selection = default;
         Bag.Clear();
         crewWorker.Open(new WorkerPanel(tools, worker, crewWorker.Header));
