@@ -1415,7 +1415,7 @@ Killed wolves leave a `wolf_corpse` resource that yields raw meat, which the sto
 `ResourcePanel` shows gatherable items in read-only slots with live stock counts.
 Leaf spots show a second slot for acorns, and the lake shows a water droplet in an unnumbered slot.
 
-- The valley starts with leaf spots beside oaks and some mangroves where ground allows it (`World.LeavesPerSpot`), refilled every dawn.
+- The valley starts with leaf spots beside oaks and some mangroves where ground allows it (`World.LeavesPerSpot`).
 - Loose stones and sticks (`loose_stone`, `stick`) sit on the baked scenery spots `Scenery.Loose` picks; `World.ScatterLoose` lays them when a world is made, and the view dresses the remaining spots with plants. Each gives 1 stone or 1 wood and does not come back.
 - `World.Chip` drops a loose piece within `GatherRules.ChipReach` of the target on `GatherRules.ChipChance` of
   successful player or worker hits. A pickaxe chips rock and ore. An axe drops an acorn from a tree.
@@ -1477,7 +1477,8 @@ Cabin occupants are moved outside, stored items go to a recovery box, and any ca
 `LeafSpots` gives each leaf spot a capacity of one or two acorns.
 Each spot keeps its tree's id and growth stage. Its ground area widens with the tree and stays at its last size after felling.
 When a player gathers leaves, they also take the acorns that fit in their backpack.
-Leaves refill at dawn. Missing acorns refill one at a time, every ten days from the first gather that took one.
+Leaves refill at dawn under live oaks. Leaves already on the ground can still be gathered after felling.
+Missing acorns refill one at a time, every ten days from the first gather that took one.
 Chopping out all its current wood fells the tree and leaves its stump.
 
 ### Lanterns

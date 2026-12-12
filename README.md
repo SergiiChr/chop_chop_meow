@@ -1165,7 +1165,7 @@ A worker on the station's Stock job brings the tools its input filter takes from
 
 Leaf spots lie beside the trunks of oaks and some mangroves.
 Gather them by hand, or pull a rake through them with both hands to gather them three times as fast.
-They fall again every day.
+Fresh leaves fall at dawn under live oaks. Leaves already on the ground can still be gathered after felling.
 
 ## Steel piping and water pumps
 
