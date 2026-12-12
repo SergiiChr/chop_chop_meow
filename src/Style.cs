@@ -37,9 +37,11 @@ public static class Style {
     private static readonly System.Collections.Generic.Dictionary<Color, (StyleBoxFlat, StyleBoxFlat)> pills = new();
     private static readonly System.Collections.Generic.Dictionary<(Color, int), (StyleBoxFlat, StyleBoxFlat)> rounds = new();
 
+    private const string BodyFontPath = "res://assets/fonts/Nunito.ttf";
     public static readonly Font Head = Weighted("res://assets/fonts/Fredoka.ttf", 600);
-    public static readonly Font Body = Weighted("res://assets/fonts/Nunito.ttf", 700);
-    public static readonly Font Bold = Weighted("res://assets/fonts/Nunito.ttf", 800);
+    public static readonly Font Body = Weighted(BodyFontPath, 700);
+    public static readonly Font Bold = Weighted(BodyFontPath, 800);
+    public static readonly Font Italic = Weighted(BodyFontPath, 700, new Transform2D(new Vector2(1f, .22f), Vector2.Down, Vector2.Zero));
     /// <summary>Handwriting, for the diary.</summary>
     public static readonly Font Hand = Weighted("res://assets/fonts/Caveat.ttf", 500), HandBold = Weighted("res://assets/fonts/Caveat.ttf", 700);
     /// <summary>The diary's ink.</summary>
@@ -47,8 +49,8 @@ public static class Style {
     /// <summary>The colour of the diary's paper in its cells.</summary>
     public static readonly Color DiaryPaper = new("f3ead2");
 
-    private static Font Weighted(string path, int weight) {
-        var font = new FontVariation { BaseFont = GD.Load<FontFile>(path) };
+    private static Font Weighted(string path, int weight, Transform2D? transform = null) {
+        var font = new FontVariation { BaseFont = GD.Load<FontFile>(path), VariationTransform = transform ?? Transform2D.Identity };
         font.VariationOpentype = new Godot.Collections.Dictionary { { TextServerManager.GetPrimaryInterface().NameToTag("wght"), weight } };
         return font;
     }

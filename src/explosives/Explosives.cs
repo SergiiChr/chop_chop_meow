@@ -32,6 +32,7 @@ public sealed class Explosives(World world) {
             if (thing != null && (!float.IsFinite(thing.Fuse) || thing.Fuse < 0 || thing.Fuse > FuseSeconds || thing.Fuse > 0 && thing.Kind is not (ThingKind.ExplosiveCharge or ThingKind.TunnelFuse))) return false;
         foreach (var blast in save.Blasts) {
             if (blast?.Victims == null || blast.Rocks == null || !blast.Pos.IsFinite() || !float.IsFinite(blast.Time) || blast.CaveFloor is float floor && !float.IsFinite(floor)) return false;
+            if (blast.FromShotgun && (blast.InTunnelWall || blast.Victims.Count != 0 || blast.Rocks.Count != 0)) return false;
             foreach (var victim in blast.Victims) if (victim == null || !victim.Pos.IsFinite() || !Enum.IsDefined(victim.Kind)) return false;
             foreach (var rock in blast.Rocks) if (rock == null || !rock.Pos.IsFinite() || rock.CaveFloor is float level && !float.IsFinite(level)) return false;
         }
@@ -132,6 +133,20 @@ public sealed class Explosives(World world) {
 
     /// <summary>The explosions of the last few seconds, oldest first, which every window shows once.</summary>
     public IReadOnlyList<Blast> Recent => world.S.Blasts;
+
+    /// <summary>Records the flash and sound of a shotgun going off in the acting player's hands.</summary>
+    internal void ShotgunBlast() {
+        var player = world.S.Actor;
+        world.S.Blasts.Add(new Blast {
+            Id = world.S.NextId++,
+            X = player.Pos.X,
+            Y = player.Pos.Y,
+            CaveFloor = player.CaveFloor,
+            Time = world.Time,
+            FromShotgun = true
+        });
+        world.Play("explosion", player.Pos);
+    }
 
     internal void Explode(Thing charge) {
         world.S.Things.Remove(charge);

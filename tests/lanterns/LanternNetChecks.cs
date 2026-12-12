@@ -33,7 +33,7 @@ public partial class Game {
             Require(rig.Lanterns!.Hand.Light.IsVisibleInTree(), "the guest's hand lantern must stay lit through the pick swing in the host's window");
             var grip = rig.Lanterns.Hand.Node.Transform * (Vector3.Up * LanternShape.GripHeight);
             Require(grip.DistanceTo(rig.Fist(left: true)) < .001f, "the remote lantern must remain attached to the guest's final fist");
-            await Frames();
+            await NextFrame();
         } while (view.OtherAnimation(guest.Id) == ActorAction.PickStrike);
         Signal("lantern-swing-seen");
         await Until(() => guest.LanternInHand == 0, "the guest stowing their lantern");
@@ -45,7 +45,7 @@ public partial class Game {
             "the guest receiving an empty lantern and three firebugs");
         string item = world.Backpack.Items.Keys.First(Lanterns.IsItem);
         await KeyStroke(Key.Tab);
-        await RightClick(BagCell(c => c.TooltipText.StartsWith(Lanterns.EmptyName, System.StringComparison.Ordinal)));
+        await RightClick(BagCellOf(item));
         await Click(FindButton(panel, "Put it down")!);
         var at = SpotsNearby().First(p => world.Player.DistanceTo(p) <= 3.2f && Uncovered(view.Screen(p)) &&
             world.Construction.PlacementBlock(ThingKind.Lantern, p, item) == null);

@@ -2,12 +2,15 @@ using System.Threading.Tasks;
 using Godot;
 using static Checks;
 using static SetupSteps;
+using static WorldSteps;
 
 namespace ChopChopMeow;
 
 public partial class Game {
     /// <summary>The UI checks of cutting stone bricks at the bench.</summary>
     private async Task RunBrickworkUIChecks() {
+        // Wolves come out at dusk, which the checks before reach, and a bite stops the player's cutting.
+        RunUntilMorning(Hosted);
         await TestClean(CheckBrickworkShowsTwoUsableOutputsAndCutsTheStone);
     }
 

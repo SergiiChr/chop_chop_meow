@@ -66,14 +66,15 @@ public partial class Game {
         foreach (var tile in tiles) await RightClick(tile, PipeGround.FloorY);
         await Until(() => world.Backpack["steel_pipe"] == 2, "both pipes returning while still in placement", 2);
         Drop(Hosted, "steel_pipe", 2);
-        await CloseWithEsc(); await Frames();
+        await CloseWithEsc();
     }
 
     private async Task CheckHotbarPipePlanRemovesAndReusesALaidPipe() {
         int active = world.ActiveHotbar;
         string saved = world.HotbarItem(8);
         var tile = SpotsNearby().Select(Terrain.TileAt).First(t => world.Reaches(t) && Uncovered(view.Screen(t, PipeGround.FloorY)));
-        LayPipe(Hosted, tile); world.SetHotbar(8, "steel_piping"); await Frames();
+        LayPipe(Hosted, tile); world.SetHotbar(8, "steel_piping");
+        await Until(() => world.SteelPipes.Laid(tile), "the pipe reaching the window before removal", 2);
         await KeyStroke(Key.Key9);
         await RightClick(tile, PipeGround.FloorY);
         await Until(() => !world.SteelPipes.Laid(tile) && world.Backpack["steel_pipe"] == 1,
@@ -83,13 +84,13 @@ public partial class Game {
         await Until(() => world.SteelPipes.ShapeAt(tile) == PipeShape.Tee && world.SteelPipes.RotationAt(tile) == Mathf.Pi / 2,
             "building the turned tee with the refunded pipe from the hotbar", 2);
         await RightClick(tile, PipeGround.FloorY); await CloseWithEsc();
-        Drop(Hosted, "steel_pipe"); world.SetHotbar(8, saved); world.SelectHotbar(active); await Frames();
+        Drop(Hosted, "steel_pipe"); world.SetHotbar(8, saved); world.SelectHotbar(active); Settle();
     }
 
     private async Task CheckRemoveSelectorKeepsTheOtherLayer() {
         Give(Hosted, "gravel", 4);
         Give(Hosted, world.Data.Buildings[ThingKind.Chest].Cost);
-        await Frames();
+        Settle();
         var tile = SpotsNearby().Select(Terrain.TileAt)
             .First(t => world.GravelPaths.Block(t) == null && world.Construction.PlacementBlock(ThingKind.Chest, t) == null
                 && Uncovered(view.Screen(t)) && Uncovered(view.Screen(t, .4f)) && Uncovered(view.Screen(t, PipeGround.FloorY)));
@@ -97,7 +98,8 @@ public partial class Game {
         var chest = Hosted.Construction.Build(ThingKind.Chest, tile);
         Require(chest != null, "The chest should be built over the gravel path.");
         LayPipe(Hosted, tile);
-        await Frames();
+        await Until(() => world.SteelPipes.Laid(tile) && world.GravelPaths.Laid(tile) && world.Find(chest.Id) != null,
+            "the pipe, gravel and chest reaching the window together", 2);
 
         await KeyStroke(Key.B);
         await Click(Named("remove")!);
@@ -122,7 +124,7 @@ public partial class Game {
 
         Hosted.Construction.TakeUpPipe(tile);
         Drop(Hosted, "steel_pipe"); Drop(Hosted, "gravel", 4); Drop(Hosted, "wood", 8);
-        await KeyStroke(Key.Escape); await CloseWithEsc(); await Frames();
+        await KeyStroke(Key.Escape); await CloseWithEsc();
     }
 
     private async Task CheckPipeJunctionCanBeSelectedByItsArms() {
@@ -130,7 +132,7 @@ public partial class Game {
         var tile = SpotsNearby().Select(Terrain.TileAt)
             .First(t => world.Reaches(t) && !world.SteelPipes.Laid(t) && Uncovered(view.Screen(t, PipeGround.FloorY)));
         LayPipe(Hosted, tile, shape: PipeShape.Cross);
-        await Frames();
+        await Until(() => world.SteelPipes.ShapeAt(tile) == PipeShape.Cross, "the pipe junction reaching the window", 2);
         var layer = (Button)ui.FindChild("layer", true, false);
         await Click(layer);
         Require(view.Layer == Layer.Underground, "Layer must make the junction visible.");
@@ -142,11 +144,12 @@ public partial class Game {
         await Click(layer);
         Hosted.Construction.TakeUpPipe(tile);
         Drop(Hosted, "steel_pipe");
-        await Frames();
+        Settle();
     }
 
     private async Task CheckLayerButtonSitsBelowTheHealthVial() {
-        await Frames();
+        await Until(() => ui.FindChild("layer", true, false) is Button { Size.Y: > 0 } && needsPlate.Size.Y > 0,
+            "the Layer button and status bar taking their size", 2);
         var layerControl = ui.FindChild("layer", true, false) as Button;
         Require(layerControl is { Visible: true }, "The HUD should offer a visible Layer button.");
         var switchBounds = layerControl!.GetGlobalRect();
@@ -177,7 +180,8 @@ public partial class Game {
         SetHotbarSlot(Hosted, 8, previous);
         world.SelectHotbar(active);
         Drop(Hosted, "steel_shovel", 1);
-        await Frames();
+        await Until(() => world.HotbarItem(8) == previous && player.Mode is ClickMode.Normal,
+            "the original hotbar slot returning and the shovel's dig mode ending", 2);
     }
 
     private async Task CheckClickingALaidPipeReturnsTheHeldStack() {
@@ -200,7 +204,7 @@ public partial class Game {
         Require(view.Layer == Layer.Surface && !layerControl.ButtonPressed && !panel.Visible, "Returning to the surface should close the pipe readout.");
         Hosted.Construction.TakeUpPipe(tile);
         Drop(Hosted, "steel_pipe", 1);
-        await Frames();
+        Settle();
     }
 
     /// <summary>An open pipe readout and its mesh follow the same pipe from empty through wet, full, settled water and drained.</summary>
@@ -209,7 +213,7 @@ public partial class Game {
         var bank = Terrain.WaterPoint(Terrain.Lake + Vector2.Up * 25);
         var tile = Terrain.TileAt(bank + Vector2.Down * 1.1f);
         var pump = Hosted.Add(ThingKind.Pump, tile);
-        Warp(Hosted, pump.ToWorld(World.BellowsStand)); await Frames(4);
+        await WarpAndWait(pump.ToWorld(World.BellowsStand));
         var tankTile = tile + Vector2I.Up * 2;
         var tank = Hosted.Add(ThingKind.Barrel, tankTile);
         LayPipe(Hosted, tile, Mathf.Pi / 2);
@@ -248,7 +252,7 @@ public partial class Game {
         foreach (var cell in new[] { tile, tile + Vector2I.Up, tankTile }) Hosted.Construction.TakeUpPipe(cell);
         Drop(Hosted, "steel_pipe", 3);
         RemoveThings(Hosted, t => t == pump || t == tank);
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     private async Task CheckSprinklersFollowWaterDelivery() {
@@ -258,7 +262,8 @@ public partial class Game {
         farm.FarmStage = FarmStage.Growing;
         farm.Inventory.Add(Water.Liquid, Farms.LitersPerDay);
         PlumbingSteps.InstallPlumbing(Hosted, farm);
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
+        await Until(() => view.PropOf(farm.Id) is { Shown: true }, "the plumbed farm appearing", 2);
         var spray = (MeshInstance3D)view.PropOf(farm.Id)!.Body.FindChild("FarmSpray", true, false)!;
         Require(!spray.IsVisibleInTree(), "Wet soil alone should leave the sprinklers off.");
 
@@ -277,7 +282,7 @@ public partial class Game {
         for (int x = pumpTile.X; x < tile.X; x++) Hosted.Construction.TakeUpPipe(new Vector2I(x, tile.Y));
         Drop(Hosted, "steel_pipe", tile.X - pumpTile.X + 1);
         RemoveThings(Hosted, t => t == farm || t == pump);
-        Warp(Hosted, home); await Frames();
+        await WarpAndWait(home);
     }
 
     private async Task CheckPuttingPipesInThePlumbingSlotInstallsAndRefundsThem() {

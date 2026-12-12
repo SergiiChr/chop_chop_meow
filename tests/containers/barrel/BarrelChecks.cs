@@ -511,7 +511,7 @@ internal static class BarrelChecks {
         var worker = AddWorker(world, world.Player);
         worker.Tool = Water.Empty;
         world.SetDuty(worker, target, JobKind.Haul, true);
-        Work(world, .5f);
+        Work(world, .5f, () => worker.Status == "Fetching water" && worker.Pos.X > world.Player.X);
         Require(worker.Status == "Fetching water" && worker.Pos.X > world.Player.X, "the worker has started walking to the first source");
         var closer = world.Add(ThingKind.Barrel, world.Player + new Vector2(3, 2));
         closer.Inventory.Add(Water.Liquid, 50);

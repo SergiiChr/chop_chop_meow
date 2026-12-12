@@ -46,7 +46,7 @@ internal sealed class HumanCorpseProp : Prop {
     ];
     private readonly ActorRig rig;
     private readonly Pose? lowStart;
-    private readonly bool startsProne;
+    private readonly bool startsProne, lostHands;
     private readonly float yaw;
     private Vector3 landingOffset;
     private readonly SeveredLimb? severed;
@@ -70,7 +70,9 @@ internal sealed class HumanCorpseProp : Prop {
     internal HumanCorpseProp(Thing thing) {
         var corpse = thing.HumanCorpse;
         string? shirt = corpse is { Kind: HumanCorpseKind.Player } player ? WorldView.Shirts[player.Shirt] : null;
-        rig = new ActorRig(shirt != null ? ActorSkin.Player : ActorSkin.Worker, shirt);
+        var skin = shirt != null ? ActorSkin.Player : ActorSkin.Worker;
+        lostHands = corpse?.Wound == Wound.BothHands;
+        rig = new ActorRig(skin, shirt, lostHands);
         // The victim's belongings are in their recovery box, not on the body.
         rig.Pack?.Hide();
         Body.AddChild(rig.Root);
@@ -82,8 +84,8 @@ internal sealed class HumanCorpseProp : Prop {
         else if (thing.CaveFloor is float floor && ValleyCaves.Map.Spot(thing.Pos, floor, out var spot) &&
             spot.Stance != CaveStance.Standing)
             lowStart = CavePoses.PoseAt(0, 0, 1, spot.Stance == CaveStance.Crawling ? 1 : 0, false, false, 0, 0);
-        if (corpse is { Wound: not Wound.None } wounded) {
-            var skin = shirt != null ? ActorSkin.Player : ActorSkin.Worker;
+        if (lostHands) rig.ShowWristCuts(WoundView.Flesh);
+        else if (corpse is { Wound: not Wound.None } wounded) {
             var spare = new ActorRig(skin, shirt);
             // The limb leaves the joint it hung from as the body stood, and flies the way the shot threw the body.
             bool arm = wounded.Wound is Wound.LeftArm or Wound.RightArm, left = wounded.Wound is Wound.LeftArm or Wound.LeftLeg;
@@ -166,7 +168,7 @@ internal sealed class HumanCorpseProp : Prop {
             lowest = Math.Min(lowest, Math.Min(toe.Dot(up), heel.Dot(up)));
             lowest = Math.Min(lowest, knee.Dot(up) - .073f);
             lowest = Math.Min(lowest, rig.Elbow(left).Dot(up) - .057f);
-            lowest = Math.Min(lowest, rig.Fist(left).Dot(up) - .041f);
+            lowest = Math.Min(lowest, lostHands ? rig.WristCut(left).Dot(up) - .037f : rig.Fist(left).Dot(up) - .041f);
         }
         return lowest;
     }

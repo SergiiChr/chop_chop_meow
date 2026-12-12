@@ -20,9 +20,10 @@ public partial class PilePanel(PageTools tools, Thing subject) : ThingPage(tools
         if (!thing.Compost) {
             Dynamic(text => text.Append(thing.Inventory.UsedSlots).Append(" of ").Append(thing.Inventory.Slots).Append(" stacks"), 14, Style.Beige);
         } else {
-            var item = Style.Icon(Icons.Of("leaves"), 40); item.MouseFilter = Control.MouseFilterEnum.Pass;
+            var item = new ItemTooltipIcon(Icons.Of("leaves"), 40);
             var lasts = Style.Text("", 13, Style.Tan);
-            var making = Style.Icon(Icons.Of("fertilizer"), 52); making.TooltipText = "Makes fertilizer"; making.MouseFilter = Control.MouseFilterEnum.Pass;
+            var making = new ItemTooltipIcon(Icons.Of("fertilizer"), 52);
+            ItemTooltip.SetPreview(making, world.Data, "fertilizer", status: "Product of composting");
             var main = new VBoxContainer(); main.AddThemeConstantOverride("separation", 10); main.AddChild(making); main.AddChild(Style.PerBatch("×1"));
             AddChild(new ProcessRow(live, Array.Empty<Control>(), "1 h", () => thing.Progress / world.Data.HourSeconds, new FuelRow("line_leaf", new Color("8fae7e"), item, lasts), main, Array.Empty<Control>()));
             live.Watch(() => {
@@ -32,7 +33,8 @@ public partial class PilePanel(PageTools tools, Thing subject) : ThingPage(tools
             }, now => {
                 var (rotting, hours) = now;
                 item.Texture = Icons.Of(rotting ?? "leaves"); item.Modulate = rotting == null ? Style.Unready : Colors.White;
-                item.TooltipText = rotting == null ? "Nothing to compost" : $"Composting {world.Data.Name(rotting).ToLowerInvariant()}";
+                if (rotting != null) ItemTooltip.SetPreview(item, world.Data, rotting, status: "Composting");
+                else { item.Popup = null; item.TooltipText = "Nothing to compost"; }
                 lasts.Text = $"×{World.CompostBatch} · {hours} h";
             });
             var skip = new CheckBox { Text = "Skip food delivery", ButtonPressed = thing.SkipFood, FocusMode = Control.FocusModeEnum.None, Name = "skip_food", TooltipText = "Workers bring no food here; food you put in yourself still composts" };

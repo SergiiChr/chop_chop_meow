@@ -1346,7 +1346,7 @@ public partial class WorldView : Node3D {
         if (p.GatherTarget != 0) return null;
         using var acting = World.ActAs(p);
         foreach (var kind in World.WorkedKinds)
-            foreach (var t in World.ThingsOf(kind)) if (World.Worked(t) && t.Processing && World.AtStation(t) && !World.CrewHammers(t) && Tooled(t)) return t;
+            foreach (var t in World.ThingsOf(kind)) if (World.Worked(t) && (WeaponService.Active(t) || t.Processing && Tooled(t)) && World.AtStation(t) && !World.CrewHammers(t)) return t;
         return null;
     }
 
@@ -2034,7 +2034,15 @@ public partial class WorldView : Node3D {
         // A chip that appears in front of the player was knocked off the rock beside it, and flies from there.
         // Casings that appear in front of the player have just dropped out of a shotgun's opened barrels.
         if (prop is CasingsProp dropped && appeared && BreechOver(t) is Vector3 breech) dropped.Eject(dropped.Count, breech);
-        if (prop is LooseProp chip && appeared && ChippedFrom(t) is Thing rock) { chip.From = To3(rock.Pos) - prop.Root.Position + Vector3.Up * .7f; chip.Flight = 0; }
+        if (prop is LooseProp chip && appeared) {
+            if (ShotgunParts.Is(t.Kind)) {
+                chip.From = To3(-ShotgunParts.Scatter(t.Id), Shotguns.MuzzleHeight);
+                chip.Flight = 0;
+            } else if (ChippedFrom(t) is Thing rock) {
+                chip.From = To3(rock.Pos) - prop.Root.Position + Vector3.Up * .7f;
+                chip.Flight = 0;
+            }
+        }
         // A page that appears in front of its player has just come off the tree beside it, and flutters down from its crown.
         if (prop is PageProp page && t.Kind == ThingKind.FallenPage && appeared) { page.Fall = 0; Sounds?.Play("paper_fall", t.Pos); }
         return prop;

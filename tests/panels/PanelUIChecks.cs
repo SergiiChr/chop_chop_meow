@@ -27,7 +27,8 @@ public partial class Game {
         await KeyStroke(Key.C);
         Require(panel.Page == Page.Craft && !bag.Visible, "The crafting menu must open without the backpack.");
         var worker = AddWorker(Hosted, world.Player + new Vector2(-2, 2));
-        await Frames(); await Click(view.Screen(worker.Pos, 1));
+        await Until(() => view.PickWorker(view.Screen(worker.Pos, 1))?.Id == worker.Id, "the worker at the point to click", 2);
+        await Click(view.Screen(worker.Pos, 1));
         Require(view.Selection.Worker == worker.Id && !bag.Visible, "A worker's page must open without the backpack.");
         Hosted.Fire(worker);
         await ClickOn(bench);
@@ -112,7 +113,7 @@ public partial class Game {
         Hosted.Fire(worker);
         var placed = new[] { chest, pile, forge, furnace, fire, hut, sign, farm, packer };
         RemoveThings(Hosted, t => placed.Contains(t) || t.Kind == ThingKind.Grave);
-        await Frames();
+        await Until(() => placed.All(t => world.Find(t.Id) == null) && !world.Workers.Any(w => w.Id == worker.Id), "the window clearing the allocation fixtures", 2);
     }
 
     private async Task CheckMouseWheelOverPanelDoesNotZoom() {

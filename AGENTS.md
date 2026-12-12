@@ -46,6 +46,9 @@ Icons and models are committed; playing does not call an image-generation servic
   Worktrees go in the `worktrees` folder next to the main checkout.
 - Always run Godot through `./build.py`. The binary in `.tools/` picks up the system .NET and crashes when called directly; add a `build.py` action or pass flags after `./build.py play --` instead.
 - Docs describe the game as it is now. Update them in the same change as the code; git keeps the history.
+- All menus and popups must use common templates where possible.
+  Show mouse controls with the shared mouse icon and the relevant button highlighted, not words such as "click", "LMB" or "RMB".
+  Keep the modifier and action as text.
 - `./build.py play` runs the optimized release export, which leaves out Godot's debug-only warnings.
   A clean `play` log does not replace the checks, which run the debug build.
   Until Godot 4.8, its log also shows `Attempt to disconnect a nonexistent connection` for `tree_exited` or

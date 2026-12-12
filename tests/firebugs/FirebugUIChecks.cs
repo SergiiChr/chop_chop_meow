@@ -38,7 +38,8 @@ public partial class Game {
         Require(hint.Contains("Average life left: 60 h 0 min") || hint.Contains("Average life left: 59 h 59 min"),
             $"two firebugs with 48 hours left and two with 72 should average 60 hours, got {hint}");
         await CloseWithEsc();
-        Drop(Hosted, Firebugs.Item); await Frames();
+        Drop(Hosted, Firebugs.Item);
+        await Until(() => world.Backpack[Firebugs.Item] == 0, "the firebugs out of the backpack", 2);
     }
 
     private async Task CheckPackedCrateShowsTheCountAfterOnlySomeFirebugsDie() {
@@ -52,8 +53,7 @@ public partial class Game {
         await KeyStroke(Key.Tab);
         await Until(() => bag.Visible && world.Backpack[packed] == 1, "the packed crate entering the backpack");
         string bug = world.Data.Name(Firebugs.Item);
-        var cell = BagCell(c => c.TooltipText.StartsWith(world.Data.Name("crate") + " of ", System.StringComparison.Ordinal)
-            && c.TooltipText.Contains($"2 {bug}"));
+        var cell = BagCellOf(packed);
         Require(cell.TooltipText.Contains($"2 {bug}"), "the unopened crate should report both firebugs");
         RunUntil(Hosted, caught + 3 * Hosted.Data.DaySeconds);
         await Until(() => cell.TooltipText.Contains($"1 {bug}"), "the unopened crate reporting only the living firebug", 3);
@@ -73,7 +73,7 @@ public partial class Game {
         await Until(() => view.PlayerAnimation != ActorAction.NetSwing, "the end of the net's swing", 2);
         Drop(Hosted, "bug_net"); SetHotbarSlot(Hosted, 8, before);
         await KeyStroke(Key.Key1);
-        await Frames(4);
+        await Until(() => world.Backpack["bug_net"] == Hosted.Backpack["bug_net"] && world.HotbarItem(8) == before, "the bug net removed and the original hotbar slot restored", 2);
     }
 
     /// <summary>A firebug 4.5 m off is past where it darts from the player by itself and within where a missed swing scares it.</summary>
@@ -97,7 +97,8 @@ public partial class Game {
         RemoveThings(Hosted, t => t == bug); Drop(Hosted, "bug_net"); SetHotbarSlot(Hosted, 8, before);
         RunUntilMorning(Hosted); NourishEveryone(Hosted);
         await KeyStroke(Key.Key1);
-        await CloseWithEsc(); await Frames(4);
+        await CloseWithEsc();
+        await Until(() => !world.Night && world.Find(bug.Id) == null, "the morning returned and the firebug removed", 2);
     }
 
     /// <summary>A firebug 6 m off is past where it darts from the player, and hovers between the pointer and the spot to dig.</summary>
@@ -121,6 +122,7 @@ public partial class Game {
         RemoveThings(Hosted, t => t == bug); Drop(Hosted, "steel_shovel"); SetHotbarSlot(Hosted, 8, before);
         RunUntilMorning(Hosted); NourishEveryone(Hosted);
         await KeyStroke(Key.Key1);
-        await CloseWithEsc(); await Frames(4);
+        await CloseWithEsc();
+        await Until(() => !world.Night && world.Find(bug.Id) == null && world.Player.DistanceTo(home) < .01f, "the player back in the morning with the firebug removed", 2);
     }
 }

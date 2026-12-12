@@ -85,7 +85,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --hide-ui` | Hide the interface, leaving only the world in a screenshot |
 | `--showcase --steel-vessels` | Show a cabin's ladder and roof barrel, standing and stacked barrels, and vessels on the tool rack, with `--zoom`, `--camera-turn` and `--camera-pitch` for a closer look |
 | `--showcase --doorway queue` | Play two players at a cabin's door under the game's rules: `queue` (both walk up, one steps in, the other follows and knocks), `occupied` (one knocks while the other is inside, then stands aside as the other steps out and goes in), `wolf` (wolves tug each out of the doorway at dusk), `wounded` (a badly hurt player tugged out and pinned), `locked` (a wolf scratches at the locked door of a cabin with a player inside and goes away), `forced` (a wolf forces the unlocked door and takes the player out), `pair` (the same with two players inside, seen by the one left inside) `pack` (three wolves, two waiting behind the one at the door), `sides` (three wolves at a player stepping in: one tugs them out and one takes each arm) or `takedown` (the same with a player hurt enough to go down, pinned and fed on; the scene keeps them alive); `--panel` opens the cabin's page beside the scene; `--zoom` brings the camera closer and `--camera-turn 90` turns it that many degrees round the player, and `--camera-pitch 89` looks down from that angle |
-| `--showcase --shotgun-scene shoot` | Play a player with a loaded makeshift shotgun on open ground at dusk through the game's own keys and rules: `aim` (the aim swept round), `step` (steps each way under a steady aim), `shoot` (both barrels, the reload and a shot on the move), `empty` (both barrels with no shells left, then R throwing the casings out), `sprint` (the gun lowered in a sprint), `kill` (four wolves shot from 3 m), `people` (a worker and another player shot from 3 m), `butt` (the butt driven at a wolf), `torch` (steps, both barrels, the reload and a sprint with a lit torch in the left hand), `look` (from the player's eyes: a shot at the ground, at a wolf and over the trees) or `press` (three shells pressed at a weapon station); takes `--zoom`, and `--shotgun-first-person` to see it from the player's eyes |
+| `--showcase --shotgun-scene shoot` | Play a player with a loaded makeshift shotgun on open ground at dusk through the game's own keys and rules: `aim` (the aim swept round), `step` (steps each way under a steady aim), `shoot` (both barrels, the reload and a shot on the move), `empty` (both barrels with no shells left, then R throwing the casings out), `sprint` (the gun lowered in a sprint), `kill` (four wolves shot from 3 m), `people` (a worker and another player shot from 3 m), `butt` (the butt driven at a wolf), `torch` (steps, both barrels, the reload and a sprint with a lit torch in the left hand), `look` (from the player's eyes: a shot at the ground, at a wolf and over the trees), `misfire` (a fatal misfire and the parts it scatters), `service` (a Damaged shotgun serviced, with `--panel` to open the station page) or `press` (three shells pressed at a weapon station); takes `--zoom`, and `--shotgun-first-person` to see it from the player's eyes |
 | `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed, or patrol on once no room is left), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it), `fight` (two snap at a player who swings an axe at them), `weave` (two chase a player who sprints swapping diagonals), `dodge` (a player steps aside from each bite and chops the wolf that missed), `flee` (two bite a player who sprints straight), `meet` (two come at a player with an axe, left to the keys), `practice` (in daylight two come at a player with an axe and a pickaxe on the hotbar, whose health stays full, left to the keys), `circle` (in daylight one walks round in a circle and never attacks, for trying swings on, and `--wolf-track /absolute/file.csv` writes down every frame of it: where the player and the wolf are and face, where the wolf is drawn, the keys held and the buttons pressed, the pointer, the swing and how near its tool is to the wolf) or `hits` (one stands in one place after another while the player chops, sweeps and swings a pickaxe at it, each verdict said and logged); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
@@ -217,7 +217,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | LMB / RMB while placing steel pipes | Lay a pipe / take up the pipe under the pointer |
 | R / T while placing steel pipes | Turn 90° / cycle the pipe type |
 | H | Open the crew overview |
-| 1–9 or click a hotbar slot | Select and outline that slot. Start placement if it holds a plan or placeable container |
+| 1–9 or click a hotbar slot | Select and outline the slot, build from a plan, or place a container |
 | Pick up a plan or backpack item and click a hotbar slot | Assign it to that slot |
 | Layer button below the status bar | Switch between the surface and underground. Underground, click a pipe to see its contents and flow rate |
 | Space with a reinforced furnace or water pump selected | Walk into position if needed and pump once |
@@ -234,7 +234,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Double LMB on a cabin | Open its page and walk around obstacles to its door and inside |
 | Shift-click | Move the entire stack to the other open storage, or queue 5 crafting batches |
 | Ctrl-click | Move all items of that type to the other open storage, or queue 10 crafting batches. Ctrl from the backpack, and Store all, leave stacks bound to the hotbar |
-| RMB or double LMB on a hotbar slot | Use its item |
+| RMB or double LMB on a hotbar slot | Do the action shown for that item, such as equip a tool, eat food or open a crate |
 | Drag an empty spot on a panel | Move the side panel or the backpack drawer |
 
 Mines face their cliff and open their panel as soon as you place them.
@@ -313,6 +313,10 @@ Building plans are an icon grid; hovering a plan shows its description and what 
 ### Inventories
 
 Inventories are grids of slots.
+Item slots, item previews, recipe cards, Buy buttons, and building plans share one tooltip layout. The name gets a larger title, with any status below it in gold. Quoted descriptions are italic, and shortcuts each get their own line.
+Recipes and building plans show each material with its icon and quantity, and flag shortages for materials you need to carry. Tools and Buy delivery details have their own rows.
+Mouse shortcuts use a mouse icon with the correct button highlighted, beside any modifier and the action. Backpack tooltips omit the standard pickup hints.
+A shotgun shows its loaded shells on a separate line, such as 0/2 shells.
 Most items stack to 64.
 Coins stack to 1000.
 Packed crates, tools and refillable bottles take a slot each.
@@ -401,6 +405,7 @@ A movement key, the right mouse button, an item on the cursor or a build or remo
 half a second after you let go.
 At the glass furnace you stay at the bellows once Space or Pump has walked you there.
 
+Recipe tooltips show the mouse actions once, with Shift = X5 and Ctrl = X10 below Undo.
 A right-click on a queue slot in the crafting menu takes batches off the same way.
 A batch leaves the waiting count when it starts.
 At a station, click the X above the progress bar to cancel just the current batch.
@@ -638,7 +643,7 @@ Hover over a stack to see its average time left.
 
 Nettles, nettle rope, bug nets and firebugs are not bought or sold.
 Caught firebugs give a [lantern](#lantern) its light.
-A nettle, a bug net and a firebug each say a line under their name in tooltips and in their details on the recipe map.
+Nettles, bug nets and firebugs also have descriptions in their Recipe map details.
 
 ### Sand and tides
 
@@ -892,6 +897,10 @@ You can also work it with a steel chisel or hammer from your backpack, while a w
 A shell is pressed by holding the lever of the press down for 2 seconds: whoever works the station leans on the lever until the shell is done, lets it up and brings it down again for the next.
 The press turns on its base to face whoever works it.
 None of the three is bought or sold.
+
+Choose **Service a weapon** above the Tools category to show the Service input and output in place of crafting. Put any weapon into the Service input to start.
+After four seconds of work at the station, by you or a worker with the Produce job, collect the same weapon from the Service output.
+Servicing resets a shotgun's condition without changing the shells or casings inside. It uses no new ingredients. Choose a recipe card to return to crafting.
 
 ## Furnaces, steel and glass
 
@@ -1802,8 +1811,12 @@ Put it on the hotbar and select it, or double-click it in the backpack, to hold 
 - With a lit torch in your left hand you hold the gun in the right alone, its stock under your arm, and shoot the same. To reload, the opened gun is clamped under the torch arm while the right hand changes the shells.
 - With no shells in the backpack an empty shotgun only clicks at a right click and stays shut after its last shot. R still breaks it open, the spent casings fly out, and it shuts empty.
 
-The slot of a shotgun counts the shells in its barrels, and its name says the same.
-A shotgun keeps its shells and its spent casings wherever it goes: in a chest, a recovery box or another player's backpack.
+The slot badge counts the loaded shells, and the tooltip shows them on a line of their own.
+Hover over the shotgun in the backpack or on the hotbar to see if it is **Damaged**.
+A shotgun keeps its condition, shells and spent casings wherever it goes: in a chest, a recovery box or another player's backpack.
+A shotgun becomes **Damaged** after ten shots. Each later attempt with a loaded shell has a 5% chance to misfire instead of shooting.
+The blast takes half the maximum health of every player, worker and wolf within 1 metre, including the shooter. If it kills the shooter, the body loses both hands, but the rest of the backpack goes into the recovery box as usual.
+The shotgun breaks into the parts it was made from, which fall beside the shooter and can be picked up. Shells and casings inside the broken gun do not drop.
 Spent casings lie on the ground where they landed, in one heap when you reload on one spot, until someone picks them up with a right click, as loose stones are.
 They are shotgun shell casings again, ready for the press.
 Workers leave them alone.

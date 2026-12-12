@@ -83,7 +83,9 @@ public static class SimulationChecks {
         WolfHitChecks.Run();
         SwingsChecks.Run(data);
         ShotgunChecks.Run(data);
+        ShotgunMisfireChecks.Run(data);
         WeaponStationChecks.Run(data);
+        WeaponServiceChecks.Run(data);
         WolfSnapChecks.Run(data);
         WolfDodgeChecks.Run(data);
         WolfFollowChecks.Run(data);

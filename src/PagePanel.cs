@@ -15,7 +15,7 @@ public abstract partial class PagePanel : VBoxContainer {
     protected readonly PageMemory memory;
     protected readonly HeldCursor cursor;
     protected readonly LiveUpdates live = new();
-    protected TextureRect headingIcon => panel.HeadingIcon;
+    protected ItemTooltipIcon headingIcon => panel.HeadingIcon;
     protected Label headingTitle => panel.HeadingTitle;
 
     protected PagePanel(PageTools tools) {
@@ -28,7 +28,7 @@ public abstract partial class PagePanel : VBoxContainer {
     /// <summary>Builds the page, and under a page that has no backpack grid of its own a plain one, so the backpack works the same under every page.</summary>
     private void BuildWithBackpack() {
         Build();
-        if (!panel.Bag.Filled) BagGrid(null, BagHint);
+        if (!panel.Bag.Filled) BagGrid(null);
     }
 
     /// <summary>Fills the page from the world and what it keeps; runs when it opens and whenever it is drawn again.</summary>
@@ -82,13 +82,14 @@ public abstract partial class PagePanel : VBoxContainer {
     /// Shows the backpack drawer with a grid that works with the open page: <paramref name="batch"/> is what a Ctrl- or Shift-click on a stack does there, and <paramref name="wanted"/> lights up what the page takes.
     /// A double click uses an item, as on the backpack's own page.
     /// </summary>
-    protected void BagGrid(Action<string>? batch, string hint, Func<HeldCursor, bool>? takes = null, Func<string, bool>? wanted = null, Action<int, string, int>? put = null) {
+    protected void BagGrid(Action<string>? batch, string hint = "", Func<HeldCursor, bool>? takes = null, Func<string, bool>? wanted = null, Action<int, string, int>? put = null) {
         // A pour changes the contents of a bound vessel while leaving the vessel in its slot.
         Action<string>? spared = batch == null ? null : id => {
             if (Input.IsKeyPressed(Key.Ctrl) && !PoursFromBag(id)) world.FromSpares(() => batch(id));
             else batch(id);
         };
-        panel.Bag.Content.AddChild(NewInventoryGrid(() => world.S.Backpack, null, spared, hint, takes, wanted, BagColumns, use: UseFromBag, put: put, open: panel.OpenLantern));
+        panel.Bag.Content.AddChild(NewInventoryGrid(() => world.S.Backpack, null, spared, hint, takes, wanted, BagColumns,
+            use: UseFromBag, put: put, open: panel.OpenLantern, doubleClickLabel: BackpackDoubleClick));
         panel.Bag.ShowIfOpened();
         if (StoresFromHotbar) panel.Bag.Store = batch;
     }
@@ -106,8 +107,10 @@ public abstract partial class PagePanel : VBoxContainer {
         var l = Style.Wrapped("", size, color); AddChild(l);
         live.Bind(l, write);
     }
-    /// <summary>The hint on backpack cells: what each click does, with the page's own Ctrl- and Shift-click when it has one.</summary>
-    protected const string BagHint = "LMB: pick up · RMB: pick up half · Double LMB: use";
+    /// <summary>What a double click does from the backpack, or null when the item has no direct use.</summary>
+    private string? BackpackDoubleClick(string item, Item? unit) =>
+        panel.Hotbar.CarriedUseLabel(item, unit) ?? (world.Data.ItemDefinition(item) is { Tool: not "" } ? "Equip" : null);
+
     /// <summary>
     /// A double click on a backpack item eats or drinks it, lights a torch, opens a container, or selects a tool on the hotbar.
     /// </summary>

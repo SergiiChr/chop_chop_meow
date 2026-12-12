@@ -33,10 +33,9 @@ public partial class Game {
         await TakeFind(40);
         await Until(() => !findPrompt.Visible && Diary.Started(world.Me), "taking the page closing its pop-up and starting the diary", 3);
         Require(sounds.Heard("page_turn", since), "Taking a page must turn a page.");
-        await Frames(4);
-        Require(!panel.Visible && !hotbar.DiaryBadge.Visible, "Taking the first page must open only its day, with the diary and its badge waiting behind it.");
         // Longer than the goal popup's own refresh, so a popup for the diary goal would have started.
         await Seconds(.5);
+        Require(!panel.Visible && !hotbar.DiaryBadge.Visible, "Taking the first page must open only its day, with the diary and its badge waiting behind it.");
         Require(goalPopup.Title != "A success story", "The diary goal must not pop up while its first page is open.");
         await KeyStroke(Key.Escape);
         await Until(() => !sheet.Visible && hotbar.DiaryBadge.Visible && hotbar.DiaryBadge.Scale.X > 1.5f, "closing the first page stamping the diary's badge into the bottom bar from large", 2);
@@ -81,7 +80,7 @@ public partial class Game {
         await KeyStroke(Key.Escape);
         await Until(() => !unread.Visible && !day37.TooltipText.StartsWith("Not read yet"), "reading day 37 clearing the badge's dot and its cell's mark", 3);
         await CloseWithEsc();
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     /// <summary>The lake's page drifts up to 3 m in from the shore, past where the dry shore reaches, so the player wades in to it.</summary>
@@ -97,7 +96,7 @@ public partial class Game {
         await TakeFind(2);
         Require(view.PropOf(page.Id) is not { Shown: true } && Hosted.Find(page.Id) == page, "The lake's page must be gone for the player who took it and stay in the world.");
         await KeyStroke(Key.Escape); await CloseWithEsc();
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     private async Task CheckAPageInTheShallowsFloatsOnTheWater() {
@@ -111,7 +110,7 @@ public partial class Game {
         float pageAt = view.PropOf(page.Id)!.Root.Position.Y;
         Require(pageAt == 0, $"A page in the shallows must float on the water, not lie at {pageAt:0.000}.");
         RemoveThings(Hosted, t => t == page);
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     private async Task CheckTheDiaryGoalCountsPagesAndOpensTheDiary() {
@@ -140,17 +139,19 @@ public partial class Game {
         await CloseWithEsc();
         var home = Hosted.Player;
         var leaves = Hosted.Add(ThingKind.LeafSpot, home + Vector2.Down * 1.25f, World.LeavesPerSpot);
-        await Frames(2);
+        await Until(() => view.Pick(view.Screen(leaves.Pos, .2f))?.Id == leaves.Id, "the leaves showing under the pointer", 2);
         var press = RightPress(leaves.Pos);
         await Until(() => view.PlayerAnimation == ActorAction.Gather, "holding RMB on the leaves gathering them by hand", 3);
         TurnUpFind(HostedMe, DiaryFind.Leaves);
         await Until(() => findPrompt.Visible, "a page turning up in the leaves being gathered", 3);
-        await Frames(6);
+        // Let the held gather stop under the open prompt before releasing the button.
+        await Until(() => HostedMe.GatherTarget == 0, "the gathering stopped while the prompt holds the player", 2);
+        await NextFrame();
         Require(!messages.Shown.Contains("You are busy."), $"A page turning up while the player holds on to a gather must not tell them they are busy: {string.Join(" | ", messages.Shown)}.");
         RightRelease(press);
         await TakeFind(10);
         await KeyStroke(Key.Escape); await CloseWithEsc();
         RemoveThings(Hosted, t => t == leaves);
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 }

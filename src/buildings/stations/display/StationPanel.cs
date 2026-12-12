@@ -6,7 +6,7 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>
-/// A station's page: the recipe board, the work of its current recipe, the bellows of a reinforced furnace
+/// A station's page: the recipe board, the work of its current recipe or service, the bellows of a reinforced furnace
 /// and the hard hat that opens its jobs, with its tool slots in a window of their own to the left.
 /// </summary>
 public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(tools, subject) {
@@ -14,6 +14,8 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
     private bool opened;
     // The work of the recipe the station is on, as drawn now.
     private ProcessRow work = null!;
+    private Control? serviceWork;
+    private bool servicing;
 
     protected override void Body() {
         // A station's own tool slots sit in the Tools window beside the page: what is slotted sets which recipes workers can run and how fast.
@@ -22,8 +24,19 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         if (thing.Kind == ThingKind.Bench) headingIcon.TooltipText = $"Works {world.Data.BenchSpeed:0.#}× as fast as by hand, at the speed of the slotted tool, or of the one you carry while you work it. Someone has to work it.";
         string? openOn = opened ? null : world.Selected(thing);
         opened = true;
-        AddChild(new RecipeBoard(kit, live, memory, panel, Redraw, thing, openOn, () => work.Shake()));
-        AddChild(work = stationSlots.Machine());
+        var service = thing.WeaponService;
+        AddChild(new RecipeBoard(kit, live, memory, panel, Redraw, thing, openOn, () => work.Shake(),
+            service != null ? (() => servicing, SelectService) : null));
+        work = stationSlots.Machine();
+        AddChild(work);
+        if (service != null) {
+            serviceWork = ServiceRow(service);
+            serviceWork.CustomMinimumSize = new Vector2(work.GetCombinedMinimumSize().X, 0);
+            serviceWork.Visible = servicing;
+            AddChild(serviceWork);
+            RedrawOnChange(() => servicing ? 1 + service.Input.Count : 0);
+        }
+        work.Visible = !servicing;
         // The side slots are the leftovers the station held when the page was drawn.
         RedrawOnChange(stationSlots.SideCode);
         // The batch time and how long the fuel lasts follow the tool the station is worked with.
@@ -32,14 +45,62 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
             Bellows();
             RedrawOnChange(() => world.Selected(thing) == GlassBlowing.Item ? 1 : 0);
         }
-        // A tool of a slot's kind goes to that slot, which says why when it does not take it; only a tool it takes lights up.
+        // A tool of a slot's kind goes to that slot while crafting. While servicing, the same click loads the Service input.
         bool SlotKind(string id) => world.Data.Items.GetValueOrDefault(id) is ItemDef def && Array.Exists(slotted, slot => slot.Matches(id, def));
+        string moveHint = servicing ? "Shift: load one weapon · Ctrl: load one not on the hotbar"
+            : slotted.Length > 0 ? "Shift: slot a tool, or load a stack · Ctrl: all of it" : "Shift: load a stack · Ctrl: all of it";
         BagGridWithPlumbingSlot(id => {
-            if (SlotKind(id)) world.SlotTool(thing, id);
+            if (servicing && service != null) moves.Stack(world.S.Backpack, service.Input, id, thing);
+            else if (SlotKind(id)) world.SlotTool(thing, id);
             else world.LoadInput(thing, id, ItemMoves.Amount(world.S.Backpack, id));
-        }, slotted.Length > 0 ? $"{BagHint}\nShift: slot a tool, or load a stack · Ctrl: all of it" : $"{BagHint}\nShift: load a stack · Ctrl: all of it",
-            wanted: id => world.Takes(thing, id) || world.SlotBlock(thing, id) == null);
+        }, moveHint,
+            wanted: id => servicing ? service is { Input.Count: 0 } && world.IsWeapon(id) : world.Takes(thing, id) || world.SlotBlock(thing, id) == null);
         JobButtons();
+    }
+
+    /// <summary>Shows one work area below the cards, without interrupting work in either.</summary>
+    private void SelectService(bool selected) {
+        if (servicing == selected || serviceWork == null) return;
+        servicing = selected;
+        work.Visible = !selected;
+        serviceWork.Visible = selected;
+        if (selected) panel.Details.Close();
+        Refresh();
+    }
+
+    /// <summary>The weapon to service, the work it takes, and the same weapon once the work is done.</summary>
+    private Control ServiceRow(WeaponServiceState service) {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 14);
+        row.AddChild(StationSlots.Labelled(ServiceSlot(service.Input, input: true), "To service"));
+        string time = LiveText.Of(text => PageText.AppendDuration(text, WeaponService.Seconds));
+        var progress = ProcessRow.ProgressColumn(live, time, () => WeaponService.Active(thing) ? thing.Progress / WeaponService.Seconds : 0, barName: "service_progress");
+        progress.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(progress);
+        row.AddChild(StationSlots.Labelled(ServiceSlot(service.Output, input: false), "Serviced"));
+        return Style.InWell(row);
+    }
+
+    /// <summary>Takes any weapon in the input slot, and gives back the exact weapon each slot holds.</summary>
+    private ItemSlot ServiceSlot(Inventory box, bool input) {
+        var (cell, count) = ItemSlot.Create(input ? "service_input" : "service_output");
+        if (!input) cell.AddThemeStyleboxOverride("normal", Style.SlotWanted);
+        moves.TakeCell(cell, box, box.First, thing,
+            input ? held => box.Count == 0 && held.Stack is { Box: 0 } stack && world.IsWeapon(stack.Item) : null);
+        live.Watch(() => {
+            string? item = box.First();
+            var gun = item != null && Shotguns.Is(item) ? box.Object(item) : null;
+            return (Item: item, Loaded: Shotguns.Loaded(gun), Damaged: Shotguns.Damaged(gun));
+        }, now => {
+            cell.Icon = Icons.Of(now.Item ?? Shotguns.Item);
+            cell.AddThemeColorOverride(ItemSlot.IconNormal, now.Item != null ? Colors.White : Style.Ghost);
+            if (now.Item is string gun && Shotguns.Is(gun)) count.SetCount(Shotguns.Badge(box.Object(gun)));
+            else count.SetStack(0, -1);
+            if (now.Item is string item) ItemTooltip.Set(cell, world, item, box.Object(item), controls: $"{StationSlots.SlotHint} · {RecipeMap.AltClickHint}");
+            else TooltipTemplate.Set(cell, input ? "Service input" : "Service output", status: "Empty",
+                details: input ? "Put a weapon here to service it." : "Take the weapon here once it is serviced.");
+        });
+        return cell;
     }
 
     /// <summary>The station's tool slots in the Tools window left of the page, each named with the tool it holds.</summary>
@@ -67,7 +128,8 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         cell.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         string plainest = world.Data.PlainestTool(tool, slot.Tier, thing.Kind);
         // A slot that asks for a better tool than the plainest of its kind names it.
-        string empty = slot.Item != null ? $"Empty {tool} slot\nPut one {world.Data.Name(slot.Item).ToLowerInvariant()} here" : slot.Tier > 0 ? $"{world.Data.Name(plainest)} slot." : $"Empty {tool} slot\nPut a {tool} here from your backpack";
+        string emptyControls = slot.Item != null ? $"Put one {world.Data.Name(slot.Item).ToLowerInvariant()} here · {RecipeMap.AltClickHint}"
+            : slot.Tier > 0 ? RecipeMap.AltClickHint : $"Put a {tool} here from your backpack · {RecipeMap.AltClickHint}";
         string? HeldTool() => world.BenchTool(thing, tool);
         moves.TakeCell(cell, thing.Tools!, HeldTool, thing,
             held => held.Stack is { Box: 0 } stack && world.Data.Items.GetValueOrDefault(stack.Item) is ItemDef def && slot.Takes(stack.Item, def),
@@ -75,8 +137,8 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         live.Watch(HeldTool, held => {
             cell.Icon = Icons.Of(held ?? plainest);
             cell.AddThemeColorOverride(ItemSlot.IconNormal, held != null ? Colors.White : Style.Ghost);
-            string hint = held != null ? $"{world.Data.Name(held)} · {world.Data.Items[held].Speed:0.#}× speed\n{StationSlots.SlotHint}" : empty;
-            cell.TooltipText = $"{hint}\n{RecipeMap.AltClickHint}";
+            if (held != null) ItemTooltip.Set(cell, world, held, status: $"{world.Data.Items[held].Speed:0.#}× speed", controls: $"{StationSlots.SlotHint} · {RecipeMap.AltClickHint}");
+            else ItemTooltip.SetPreview(cell, world.Data, plainest, status: $"Empty {tool} slot", controls: emptyControls);
         });
         return cell;
     }

@@ -78,7 +78,7 @@ public partial class Game {
     private async Task CheckWalkingAndPickingFollowTheCameraDuringATurn() {
         var home = world.Player;
         var chest = Hosted.Add(ThingKind.Chest, home + new Vector2(-2, -1));
-        await Frames();
+        await Until(() => view.PropOf(chest.Id) is { Shown: true }, "the chest drawn before the camera turns", 2);
         var camera = GetViewport().GetCamera3D();
         var start = camera.GlobalBasis.Z;
 
@@ -95,14 +95,13 @@ public partial class Game {
             $"W must walk up the screen during the turn, but moved right {right:0.0000} m and up {up:0.0000} m.");
 
         TapCameraTarget(camera.UnprojectPosition(WorldView.To3(chest.Pos, .25f)));
-        await Frames(1);
+        await Until(() => Shows(chest), "the chest page opening from the click in the moving view", 2);
         Require(Shows(chest), "A click on a chest in the moving view must open its page.");
         await CloseWithEsc();
         TapCameraTurn(Key.Bracketleft);
         await WaitForCameraTurn(start, "restoring the camera after walking and picking");
         RemoveThings(Hosted, t => t == chest);
-        Warp(Hosted, home);
-        await Frames();
+        await WarpAndWait(home);
     }
 
     private async Task CheckWalkingFollowsBufferedTurnsThroughASlowFrame() {
@@ -112,7 +111,6 @@ public partial class Game {
         int frameLimit = Engine.MaxFps;
         try {
             Engine.MaxFps = 10;
-            await Frames(2);
             await Holding(Key.W, async () => {
                 Input.FlushBufferedEvents();
                 await Until(() => world.Player.DistanceTo(home) > .08f && GetProcessDeltaTime() >= .085,
@@ -120,6 +118,7 @@ public partial class Game {
                 var beforeTurn = world.Player;
                 for (int i = 0; i < 3; i++) TapCameraTurn(Key.Bracketright);
                 Input.FlushBufferedEvents();
+                // The first frame after these presses is the slow frame the check measures.
                 await Frames(1);
                 Require(!camera.GlobalBasis.Z.IsEqualApprox(start), "The camera must move in the slow frame.");
                 float up = camera.GlobalBasis.Y.Dot(WorldView.To3(world.Player - beforeTurn));
@@ -132,8 +131,7 @@ public partial class Game {
         await WaitForCameraTurn(new Vector3(-start.X, start.Y, start.Z), "finishing the three buffered right turns");
         TapCameraTurn(Key.Bracketright);
         await WaitForCameraTurn(start, "restoring the angle after the slow frame");
-        Warp(Hosted, home);
-        await Frames();
+        await WarpAndWait(home);
     }
 
     private async Task CheckOverheadCameraTurnsUndergroundAndKeepsItsAngleOutside() {

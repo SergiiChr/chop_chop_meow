@@ -59,8 +59,9 @@ public partial class Game {
         await Until(() => !world.Beach.Stripped(tile), "the guest seeing high tide refill the stripped square");
         Signal("guest-saw-refilled-sand");
         await Until(() => world.Player.DistanceTo(stand) > 10, "the guest returning from the beach");
+        int previousUpdate = net.ShownUpdate;
         world.SelectHotbar(previousSlot);
         if (previousTool != "") world.SelectInHand(previousTool);
-        await Frames();
+        await Until(() => net.ShownUpdate != previousUpdate && world.ActiveHotbar == previousSlot && world.InHand == previousTool, "the previous hotbar slot and held tool restored", 3);
     }
 }

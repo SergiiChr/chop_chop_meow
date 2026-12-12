@@ -8,7 +8,7 @@ public partial class ChargePanel(PageTools tools, Thing charge) : PagePanel(tool
 
     protected override void Build() {
         headingIcon.Texture = Icons.Of(Explosives.Item); headingIcon.Visible = true;
-        headingIcon.TooltipText = world.Data.Items[Explosives.Item].Description;
+        ItemTooltip.SetPreview(headingIcon, world.Data, Explosives.Item);
         headingTitle.Text = world.Data.Name(charge.Kind);
         AddChild(new FuseGauge(() => Explosives.IsLit(charge) ? charge.Fuse / Explosives.FuseSeconds : 1));
         var light = kit.Button("Light the fuse", () => panel.Player.LightFuse(charge));

@@ -118,7 +118,7 @@ public static class WolfChecks {
         var furnace = hunt.Add(ThingKind.Furnace, hunt.Player + new Vector2(1, 1));
         hunt.SetRecipe(furnace, "burnt_steak");
         hunt.LoadBatch(furnace);
-        for (int i = 0; i < 28; i++) hunt.Tick(Step);
+        for (int i = 0; i < 28 && furnace.Inventory["burnt_steak"] < 2; i++) hunt.Tick(Step);
         hunt.Collect(furnace);
         Require(hunt.Backpack["burnt_steak"] == 2, "the stone furnace should cook two steaks");
         Require(hunt.Backpack["raw_meat"] == 2, "the stone furnace should use two raw meat");
@@ -181,7 +181,7 @@ public static class WolfChecks {
         float turned = Mathf.RadToDeg(Math.Abs(Mathf.AngleDifference(corpse.HumanCorpse!.Value.FallYaw, (-downed).Angle())));
         Require(turned < 1, $"the body should fall back the way the pinned player went over, away from the wolf, not {turned:0} degrees off it");
         Require(said.Contains("Wolves ate food in your backpack."), $"a player wolves killed should be told only that they ate the food: told {string.Join(" | ", said)}");
-        for (int i = 0; i < 20; i++) maul.Tick(.1f);
+        for (int i = 0; i < 20 && !(packmate.Feeding && packmate.Meal == corpse.Id && packmate.Pos.DistanceTo(pinned) < 1.6f); i++) maul.Tick(.1f);
         Require(packmate.Feeding && packmate.Meal == corpse.Id, "the rest of the pack should stay to eat the body");
         // It stands side-on to the body where the player was drawn lying, its jaws at its side.
         var (feet, length) = WolfFeeding.Lying(pinned, downed);

@@ -5,13 +5,14 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>
-/// Developer review fixture for <c>--shotgun-scene</c>: a player with a makeshift shotgun on open ground at dusk, moved by a script through the game's own keys and rules, for a look at the aim, the stepping, the shot, the reload, the opening that only throws the casings out, the kills from close by, the butt stroke, the hold with a torch in the other hand, the view from the eyes and the weapon station's press.
+/// Developer review fixture for <c>--shotgun-scene</c>: a player with a makeshift shotgun on open ground at dusk, moved by a script through the game's own keys and rules, for a look at the aim, the stepping, the shot, the reload, the opening that only throws the casings out, the kills from close by, the butt stroke, the hold with a torch in the other hand, the view from the eyes, a fatal misfire and the weapon station's press.
 /// </summary>
 public sealed partial class ShotgunReview : Node {
     /// <summary>The scenes <c>--shotgun-scene</c> takes.</summary>
-    public static readonly string[] Scenes = { "aim", "step", "shoot", "empty", "sprint", "kill", "people", "butt", "torch", "look", "press" };
+    public static readonly string[] Scenes = { "aim", "step", "shoot", "empty", "sprint", "kill", "people", "butt", "torch", "look", "misfire", "service", "press" };
     public World World = null!;
     public WorldView View = null!;
+    public SidePanel? Panel;
     public string Scene = "";
     private readonly WalkKeys keys = new();
     private (float At, Action Do)[] script = Array.Empty<(float, Action)>();
@@ -104,6 +105,23 @@ public sealed partial class ShotgunReview : Node {
                 (.5f, () => tilting = -.5f), (1.7f, () => tilting = 0), (2, Shoot),
                 (2.6f, () => tilting = .6f), (3.7f, () => tilting = 0), (4, Shoot),
                 (4.6f, () => tilting = .7f), (5.6f, () => tilting = 0), (6.6f, Shoot),
+            },
+            // Let the showcase's setup pickup finish and the gun come up before forcing the misfire.
+            "misfire" => new (float, Action)[] {
+                (1.8f, () => {
+                    World.S.Health = 40;
+                    carried.ShotsSinceService = Shotguns.ShotsToDamage;
+                    World.Shotguns.Misfire(carried);
+                }),
+            },
+            "service" => new (float, Action)[] {
+                (.1f, () => {
+                    var serviceStation = World.Add(ThingKind.WeaponStation, World.Player + new Vector2(1.1f, 0));
+                    carried.ShotsSinceService = Shotguns.ShotsToDamage;
+                    World.SelectInHand("");
+                    World.Transfer(World.Backpack, serviceStation.WeaponService!.Input, gun, 1);
+                    if (Launch.Has("--panel")) Panel?.Select(serviceStation);
+                }),
             },
             // The player works a weapon station's press through three shells.
             _ => new (float, Action)[] {

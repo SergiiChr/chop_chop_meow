@@ -20,7 +20,7 @@ public partial class Game {
     private async Task CheckReorderingBackpackClosesTheBarrel() {
         string filled = GiveVessel(Hosted, Barrel.Item, Water.Liquid, 12);
         Give(Hosted, Barrel.Item, 4);
-        await Frames();
+        Settle();
         await OpenBackpackBarrel(filled);
         await Click((Control)bag.FindChild("sort_bag", true, false));
         await Until(() => panel.Page == Page.Backpack && SlotOf(world.Backpack, Barrel.Item) < SlotOf(world.Backpack, filled),
@@ -35,7 +35,7 @@ public partial class Game {
         await CloseWithEsc();
         Drop(Hosted, Barrel.Item, 4);
         Drop(Hosted, filled);
-        await Frames();
+        Settle();
     }
 
     /// <summary>Four empty barrels share a cell and open independently of the filled barrel beside them.</summary>
@@ -45,7 +45,7 @@ public partial class Game {
         int previousStack = world.HotbarStack(slot);
         Give(Hosted, Barrel.Item, 4);
         string filled = GiveVessel(Hosted, Barrel.Item, Water.Liquid, 12);
-        await Frames();
+        Settle();
 
         await OpenBackpackBarrel(filled);
         await Carry(BagCellOf(Barrel.Item), hotbar.Buttons[slot]);
@@ -69,7 +69,7 @@ public partial class Game {
         Drop(Hosted, Barrel.Item, 4);
         if (previousStack >= 0) PutOnHotbar(Hosted, previousStack, slot);
         else SetHotbarSlot(Hosted, slot, previous);
-        await Frames();
+        Settle();
     }
 
     /// <summary>
@@ -116,14 +116,13 @@ public partial class Game {
         Give(Hosted, Water.Empty, empty);
         GiveVessel(Hosted, Water.Empty, Water.Liquid, 1, oneLiter);
         GiveVessel(Hosted, Water.Empty, Water.Liquid, 2, twoLiters);
-        await Frames();
+        Settle();
     }
 
     private async Task CheckEmptyBarrelCanBeFilteredForJam() {
         var barrel = Hosted.Add(ThingKind.Barrel, SpotsNearby().First(p =>
             world.CanStand(p) && view.Pick(view.Screen(p, .4f)) == null && Uncovered(view.Screen(p, .4f))));
         string jam = GiveVessel(Hosted, Water.Empty, BerryJam.Liquid, 3);
-        await Frames();
         await ClickOn(barrel);
         await Until(() => Named("barrel_water") != null, "the empty barrel opening");
         await Click(Named("filters")!);
@@ -141,7 +140,7 @@ public partial class Game {
         await CloseWithEsc();
         RemoveThings(Hosted, t => t == barrel);
         Drop(Hosted, jam);
-        await Frames();
+        Settle();
     }
 
     private async Task CheckCtrlPoursFromAHotbarBoundBucketIntoAPlacedBarrel() {
@@ -153,7 +152,6 @@ public partial class Game {
         PutOnHotbar(Hosted, SlotOf(Hosted.Backpack, filled), slot);
         var barrel = Hosted.Add(ThingKind.Barrel, SpotsNearby().First(p =>
             world.CanStand(p) && view.Pick(view.Screen(p, .4f)) == null && Uncovered(view.Screen(p, .4f))));
-        await Frames();
         await ClickOn(barrel);
         await Until(() => Named("barrel_water") != null && world.HotbarItem(slot) == filled, "the barrel page and bound water bucket");
 
@@ -167,7 +165,7 @@ public partial class Game {
         Give(Hosted, Bucket.Item, emptyBuckets);
         if (previousStack >= 0) PutOnHotbar(Hosted, previousStack, slot);
         else SetHotbarSlot(Hosted, slot, previous);
-        await Frames();
+        Settle();
     }
 
     private async Task CheckHotbarShowsTheCountOfAnEmptyBucketStack() {
@@ -179,7 +177,7 @@ public partial class Game {
         await KeyStroke(Key.Tab);
         await Carry(BagCell(c => c.TooltipText.StartsWith(world.Data.Name(Bucket.Item))), hotbar.Buttons[slot]);
         await Until(() => world.HotbarItem(slot) == Bucket.Item && world.HotbarCount(slot) == 5 && cursor.Empty, "five empty buckets bound to the hotbar", 2);
-        await Frames();
+        await Until(() => hotbar.Counts[slot].Visible && hotbar.Counts[slot].Text == "5", "the hotbar badge showing five empty buckets", 2);
         Require(hotbar.Counts[slot].Visible && hotbar.Counts[slot].Text == "5",
             $"Five empty buckets must show a count of 5 in their hotbar slot, which showed {hotbar.Counts[slot].Text}.");
         await CloseWithEsc();
@@ -187,6 +185,6 @@ public partial class Game {
         Give(Hosted, Bucket.Item, previousBuckets);
         if (previousStack >= 0) PutOnHotbar(Hosted, previousStack, slot);
         else SetHotbarSlot(Hosted, slot, previousItem);
-        await Frames();
+        Settle();
     }
 }

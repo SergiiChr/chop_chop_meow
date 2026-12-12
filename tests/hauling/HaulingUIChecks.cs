@@ -24,11 +24,14 @@ public partial class Game {
     private async Task CheckChestAndPlacedCrateOfferHaulAndCrateFiltersNameNoCrate() {
         await CloseWithEsc();
         var chest = Hosted.Add(ThingKind.Chest, world.Player + new Vector2(-2, 0));
-        var crate = Hosted.Add(ThingKind.Crate, world.Player + new Vector2(2, 0)); await Frames();
-        panel.Select(Shown(chest)); await Frames();
+        var crate = Hosted.Add(ThingKind.Crate, world.Player + new Vector2(2, 0));
+        await Until(() => world.Find(chest.Id) != null && world.Find(crate.Id) != null, "the chest and crate reaching the window", 2);
+        panel.Select(Shown(chest));
+        await Until(() => Shows(chest), "the chest's page opening", 2);
         await OpenWorkers();
         Require(OnPage("job_haul") != null, "A chest's page must offer Haul.");
-        panel.Select(Shown(crate)); await Frames();
+        panel.Select(Shown(crate));
+        await Until(() => Shows(crate), "the crate's page opening", 2);
         await OpenWorkers();
         Require(OnPage("job_haul") != null, "A placed crate's page must offer Haul.");
         await Click(Named("filters")!);

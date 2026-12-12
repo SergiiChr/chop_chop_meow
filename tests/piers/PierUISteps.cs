@@ -5,10 +5,17 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
+    /// <summary>Waits for the player to stop in the window and for the server to receive that position.</summary>
+    private async Task UntilStandingStill(string what) {
+        // The next movement update handles the released key and begins braking.
+        await NextFrame();
+        await Until(() => view.PlayerAnimation == ActorAction.Idle && world.Player.DistanceTo(Hosted.Player) < .01f, what, 3);
+    }
+
     /// <summary>Walks to a finished Pier's shore approach and opens its page with a click on the shed.</summary>
     private async Task OpenFinishedPierPage(Thing pier) {
-        Warp(Hosted, PierSite.Approach(pier));
-        await Frames();
+        await WarpAndWait(PierSite.Approach(pier));
+        await Until(() => view.PropOf(pier.Id) is { Shown: true }, "the finished Pier appearing", 2);
         await Click(view.Screen(PierSite.ToWorld(pier, PierSite.Shed), PierSite.DeckHeight + 1));
         await Until(() => Named("craft_boat") is Button, "the finished Pier's page showing the Boat recipe", 3);
     }

@@ -14,7 +14,7 @@ public partial class ControlsList : PanelContainer {
         ("Hold RMB", "Gather from a resource or pick up a placed crate or barrel. With a shovel selected, dig a planting hole or gather sand."),
         ("Space", "Pump a selected water pump or reinforced furnace once, walking to it if needed. Otherwise, swing or punch."),
         ("Shotgun selected", "You face the pointer, which becomes a red dot. RMB shoots at the spot under it, R reloads, Space hits with the butt. Sprinting lowers the gun."),
-        ("1–9 / Click slot", "Select a hotbar slot. A plan or placeable container starts placement."),
+        ("1–9 / Click slot", "Select a hotbar slot, build from a plan, or place a container."),
         ("Assign to hotbar", "Pick up a building plan or backpack item, then click a hotbar slot."),
         ("B", "Building plans."), ("Tab", "Backpack."), ("C", "Crafting outside placement."), ("H", "Crew."),
         ("C / V", "Turn a plan or container while placing it."),

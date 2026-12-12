@@ -258,12 +258,22 @@ public sealed partial class World {
         return -1;
     }
 
-    public const int BoxCodes = 7;
+    public const int BoxCodes = 9;
     /// <summary>What <see cref="Locate"/> takes the number of a packed crate in the backpack from, to name its contents.</summary>
     private const int CrateCode = -2;
-    internal static Inventory?[] Boxes(Thing t) => [t.Inventory, t.Output, t.Tools, t.Wages, t.Burner, t.PlumbingSlot];
-    /// <summary>One of a thing's boxes in the order of <see cref="Boxes"/>, looked up without building the array, as ticks do.</summary>
-    private static Inventory? Box(Thing t, int index) => index switch { 0 => t.Inventory, 1 => t.Output, 2 => t.Tools, 3 => t.Wages, 4 => t.Burner, 5 => t.PlumbingSlot, _ => null };
+    internal static Inventory?[] Boxes(Thing t) => [t.Inventory, t.Output, t.Tools, t.Wages, t.Burner, t.PlumbingSlot, t.WeaponService?.Input, t.WeaponService?.Output, t.WeaponService?.Working];
+    /// <summary>One of a thing's boxes that can be used directly, looked up without building the array, as ticks do.</summary>
+    private static Inventory? Box(Thing t, int index) => index switch {
+        0 => t.Inventory,
+        1 => t.Output,
+        2 => t.Tools,
+        3 => t.Wages,
+        4 => t.Burner,
+        5 => t.PlumbingSlot,
+        6 => t.WeaponService?.Input,
+        7 => t.WeaponService?.Output,
+        _ => null
+    };
     /// <summary>Which of a thing's boxes an inventory is, or -1.</summary>
     private static int BoxIndex(Thing t, Inventory inventory) {
         for (int i = 0; i < BoxCodes - 1; i++) if (Box(t, i) == inventory) return i;

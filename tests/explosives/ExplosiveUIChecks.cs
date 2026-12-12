@@ -43,9 +43,9 @@ public partial class Game {
         await Until(() => world.Find(charge.Id) == null && world.Backpack[Explosives.Item] == 1, "the charge back in the backpack", 4);
         await CloseWithEsc();
         Drop(Hosted, Explosives.Item);
-        Warp(Hosted, home);
         SetHotbarSlot(Hosted, 8, previous);
-        await Frames();
+        await WarpAndWait(home);
+        await Until(() => world.HotbarItem(8) == previous && world.Backpack[Explosives.Item] == 0, "the old hotbar slot restored and the charge removed", 2);
     }
 
     private async Task CheckABlastedDenLeavesAHollow() {

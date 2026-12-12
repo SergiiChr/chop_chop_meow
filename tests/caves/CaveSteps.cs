@@ -124,7 +124,7 @@ internal static class CaveSteps {
             // A wolf in front keeps a head's length further from the place the game has the player at.
             Until(world, 8, () => hunt.KickTime == 0 && hunt.Wolf.DistanceTo(world.Player) - CaveDens.Ahead(hunt) <= 1.3f, $"the wolf should close on the player again before {blow} {struck}");
             world.CaveDens.Kick();
-            for (float t = 0; t < .6f; t += .05f) world.Tick(.05f);
+            for (float t = 0; t < .6f && hunt.Kicks < struck; t += .05f) world.Tick(.05f);
             Require(hunt.Kicks == struck, $"{blow} {struck} should land on a wolf within reach, but {hunt.Kicks} have, with the wolf {hunt.Wolf.DistanceTo(world.Player):0.00} m away in stage {hunt.Stage} and the player's health at {world.Health}");
         }
     }

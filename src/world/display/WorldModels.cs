@@ -249,7 +249,7 @@ public static class WorldModels {
         foreach (var kind in Kinds.All) {
             if (kind == ThingKind.Mine) continue;
             // Natural things and farm plots look different by id; buildings, crates and backpacks look the same.
-            int looks = kind is ThingKind.Acorn or ThingKind.Firebug or ThingKind.FloatingPage or ThingKind.FallenPage ? 1 : kind == ThingKind.Tree ? TreeLooks : new Thing { Kind = kind }.IsResource || kind == ThingKind.Farm ? NatureShape.Variants : 1;
+            int looks = ShotgunParts.Is(kind) || kind is ThingKind.Acorn or ThingKind.Firebug or ThingKind.FloatingPage or ThingKind.FallenPage ? 1 : kind == ThingKind.Tree ? TreeLooks : new Thing { Kind = kind }.IsResource || kind == ThingKind.Farm ? NatureShape.Variants : 1;
             for (int id = 0; id < looks; id++) {
                 var prop = Build(new Thing { Id = id, Kind = kind });
                 if (prop is PierProp pier) pier.WarmConstruction();
@@ -273,6 +273,7 @@ public static class WorldModels {
         Stage(Build(new Thing { Kind = ThingKind.Tree, TreeStage = 1 }).Root);
         foreach (var ore in Cliff.Ores) Stage(Build(new Thing { Kind = ThingKind.Mine, Pos = Cliff.Of(ore).MineSpot }).Root);
         Stage(new WolfModel().Root);
+        Stage(Build(new Thing { Kind = ThingKind.HumanCorpse, HumanCorpse = new(HumanCorpseKind.Player, 0, 0, 0, Wound: Wound.BothHands) }).Root);
         foreach (var remains in Enum.GetValues<CaveRemains>()) Stage(CaveRemainsModel.Build(remains));
         var hardHat = new Node3D(); ActorRig.HardHat(hardHat); Stage(hardHat);
         foreach (var instrument in CampfireInstrumentShape.All)
@@ -360,6 +361,8 @@ public static class WorldModels {
         ThingKind.Bench => new[] { new Hit(.6f, 0, .95f) },
         ThingKind.WeaponStation => [new Hit(.6f, 0, 1.25f)],
         ThingKind.SpentCasing => [new Hit(.3f, 0, .2f)],
+        ThingKind.LooseSteelPipe => [new Hit(.45f, 0, .2f)],
+        _ when ShotgunParts.Is(t.Kind) => [new Hit(.28f, 0, .23f)],
         ThingKind.Cooktable => new[] { new Hit(.7f, 0, .9f) },
         ThingKind.Cannery => new[] { new Hit(.6f, 0, 1f) },
         ThingKind.Packer => new[] { new Hit(1, 0, 1.1f) },
@@ -432,6 +435,11 @@ public static class WorldModels {
             case ThingKind.Bench: prop = Workbench(); break;
             case ThingKind.WeaponStation: prop = new WeaponStationProp(); break;
             case ThingKind.SpentCasing: { var casings = new CasingsProp(t.Id); casings.Show(Math.Max(1, t.Remaining)); prop = casings; break; }
+            case var kind when ShotgunParts.Is(kind):
+                prop = new LooseProp();
+                var part = PileShape.HeapOf(World.ResourceItem(kind), "");
+                prop.Body.AddChild(new MeshInstance3D { Mesh = part.Mesh, MaterialOverride = part.Material });
+                break;
             case ThingKind.Cooktable: prop = CookingTable(); break;
             case ThingKind.Cannery: prop = Cannery(); break;
             case ThingKind.Packer: prop = PackingStation(); break;

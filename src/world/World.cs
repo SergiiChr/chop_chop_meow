@@ -117,6 +117,12 @@ public sealed class Thing {
         get => Plumbing.HasPlumbing(Kind) ? field ??= new Inventory { Slots = 1, StackSize = Plumbing.InstallCost, Capacity = Plumbing.InstallCost } : field;
         set;
     }
+    /// <summary>The input, work and output slots for servicing weapons at this station.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WeaponServiceState? WeaponService {
+        get => Kind == ThingKind.WeaponStation ? field ??= new WeaponServiceState() : field;
+        set;
+    }
     [JsonIgnore] public bool PlumbingInstalled => PlumbingSlot?[Plumbing.InstallMaterial] == Plumbing.InstallCost;
     /// <summary>Installed plumbing last seen on an explored building, without remembering its inventory or live flow.</summary>
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] internal bool RememberedPlumbing { get; set; }
@@ -487,7 +493,7 @@ public sealed partial class World {
         Data = data;
         Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this); WolfTurns = new WolfTurns(this); WolfFeeding = new WolfFeeding(this);
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
-        WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); Swings = new Swings(this); Shotguns = new Shotguns(this);
+        WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); Swings = new Swings(this); Shotguns = new Shotguns(this); WeaponService = new WeaponService(this);
         CombatCorpses = new CombatCorpses(this);
         Caves = new Caves(this); CaveDens = new CaveDens(this); Explosives = new Explosives(this);
         Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this); Tunnel = new TunnelProject(this);
@@ -607,6 +613,7 @@ public sealed partial class World {
     /// <summary>Players' swings at wolves: when each lands and which wolves it touches.</summary>
     public Swings Swings { get; }
     public Shotguns Shotguns { get; }
+    public WeaponService WeaponService { get; }
     public Caves Caves { get; }
     public CaveDens CaveDens { get; }
     /// <summary>At this much health or less, a wolf's attack takes a player down rather than biting.</summary>
@@ -1178,7 +1185,7 @@ public sealed partial class World {
     /// Whether players can work here: packing, a batch already in progress, or the next one waiting in the queue.
     /// An unqueued hard-hat batch needs a worker to start it.
     /// </summary>
-    public static bool PlayersWork(Thing t) => t.Kind == ThingKind.Packer || t.Processing || t.Batches > 0;
+    public static bool PlayersWork(Thing t) => t.Kind == ThingKind.Packer || t.Processing || t.Batches > 0 || ChopChopMeow.WeaponService.Active(t);
     /// <summary>Whether a paid worker is hammering at a station right now.</summary>
     public bool CrewHammers(Thing anvil) {
         foreach (var w in S.Workers) if (w.Assignment == anvil.Id && w.WageDebt <= 0 && w.WorkState == WorkerWorkState.Hammering && HasDuty(w, anvil.Id, JobKind.Produce)) return true;
@@ -1917,7 +1924,9 @@ public sealed partial class World {
         box == t.Burner ? FuelBlock(t, item) :
         box == t.Output ? "Things only come out of here." :
         box == t.Inventory ? HoldBlock(t, item) :
-        box == t.Tools ? SlotBlock(t, item) : null;
+        box == t.Tools ? SlotBlock(t, item) :
+        box == t.WeaponService?.Output ? "Things only come out of here." :
+        box == t.WeaponService?.Input && !IsWeapon(item) ? "The Service input only takes weapons." : null;
     /// <summary>Whether a fuel slot takes an item now: a fuel that fits, and the same kind as what it holds.</summary>
     internal bool FuelTakes(Thing t, string item) => FuelFits(t, item) && (t.Burner?.First() is not string held || held == item);
     /// <summary>Why a fuel slot will not take an item: it burns only fuel, one kind at a time.</summary>
@@ -3188,6 +3197,7 @@ public sealed partial class World {
     }
     /// <summary>Starts, fuels and finishes the batches of a station's recipe.</summary>
     private void StationTick(Thing t, float dt) {
+        if (WeaponService.Tick(t, dt)) return;
         bool wasBurning = stillBurning.Remove(t.Id);
         if (t.GlassResult != GlassResult.None && glassBlowing.Resolve(t, dt)) return;
         if (!Data.Recipes.TryGetValue(t.Recipe, out var recipe)) return;
@@ -3404,9 +3414,9 @@ public sealed partial class World {
             if (!(t.Pressure >= 0 && t.Pressure <= 100 && t.PumpStrokeLeft >= 0 && t.PumpStrokeLeft <= WaterPumps.StrokeSeconds)
                 || t.Kind != ThingKind.Pump && (t.Pressure != 0 || t.PumpStrokeLeft != 0)) return false;
             if (t.Kind == ThingKind.Hole && !GroundHoles.Valid(t)) return false;
-            if (!Plumbing.ValidReceiver(t) || !GlassBlowing.Valid(t) || !Lanterns.Valid(t)) return false;
+            if (!Plumbing.ValidReceiver(t) || !GlassBlowing.Valid(t) || !Lanterns.Valid(t) || !WeaponService.Valid(t)) return false;
             // Only a wolf's carcass carries a wound of its own: a person's is in their corpse.
-            if (!Enum.IsDefined(t.Wound) || t.Wound != Wound.None && t.Kind != ThingKind.WolfCorpse) return false;
+            if (!Enum.IsDefined(t.Wound) || t.Wound == Wound.BothHands || t.Wound != Wound.None && t.Kind != ThingKind.WolfCorpse) return false;
             if (t.Kind == ThingKind.Hut && (t.Inventory.Slots != 1 || t.Inventory.StackSize != 1 || t.Inventory.Count > 1
                 || t.Inventory.Count == 1 && (Barrel.In(t.Inventory) is not string barrel || Barrel.LiquidOf(t.Inventory.Object(barrel)) != Water.Liquid))) return false;
             // A building has the boxes its kind is made with.

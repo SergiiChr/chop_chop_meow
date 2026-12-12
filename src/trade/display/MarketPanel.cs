@@ -56,7 +56,7 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
         var mail = new HBoxContainer(); mail.AddThemeConstantOverride("separation", 14); inbound.AddChild(mail);
         var mailbox = Style.Icon(Icons.Of("mailbox"), 30); mailbox.MouseFilter = Control.MouseFilterEnum.Pass; mailbox.TooltipText = "Mailbox: what the cart brought back · click to take"; mail.AddChild(mailbox);
         mail.AddChild(NewInventoryGrid(() => output, thing, id => moves.Stack(output, world.S.Backpack, id, thing), StationSlots.SlotHint, _ => false, columns: 5));
-        BagGrid(id => { if (World.CanSell(id)) moves.Stack(world.S.Backpack, thing.Inventory, id, thing); else kit.Notify("Pack goods in a crate to send them to Town."); }, $"{BagHint}\nShift or Ctrl: put a packed crate on the cart", wanted: World.CanSell);
+        BagGrid(id => { if (World.CanSell(id)) moves.Stack(world.S.Backpack, thing.Inventory, id, thing); else kit.Notify("Pack goods in a crate to send them to Town."); }, "Shift or Ctrl: put a packed crate on the cart", wanted: World.CanSell);
     }
 
     /// <summary>What the crates waiting at the post would fetch at the last known prices.</summary>
@@ -130,7 +130,10 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
         var coins = Icons.Of(Inventory.Coins);
         foreach (string id in world.Data.Market.Sells.Keys.Union(world.Data.Market.Buys.Keys)) {
             bool sells = world.Data.Market.Sells.ContainsKey(id), buys = world.Data.Market.Buys.ContainsKey(id);
-            var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, 40), TooltipText = world.Lot(id) > 1 ? $"{world.Lot(id)} {world.Data.Name(id)}" : world.Data.Name(id), MouseFilter = Control.MouseFilterEnum.Pass };
+            int lotSize = world.Lot(id);
+            string lotStatus = lotSize > 1 ? $"{lotSize} per crate" : "";
+            var row = new ItemTooltipRow { CustomMinimumSize = new Vector2(0, 40), MouseFilter = Control.MouseFilterEnum.Pass };
+            ItemTooltip.SetPreview(row, world.Data, id, status: lotStatus);
             row.AddThemeConstantOverride("separation", 6); rows.AddChild(row);
             // Goods sold by the crate show its size beside the icon, so every row keeps the same height and columns.
             var goods = new HBoxContainer { CustomMinimumSize = new Vector2(GoodsColumn, 0) }; goods.AddThemeConstantOverride("separation", 2); row.AddChild(goods);
@@ -142,13 +145,13 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
                 SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
                 IconAlignment = HorizontalAlignment.Center,
                 FocusMode = Control.FocusModeEnum.None,
-                MouseDefaultCursorShape = Control.CursorShape.PointingHand,
-                TooltipText = $"{row.TooltipText}\n{RecipeMap.AltClickHint}"
+                MouseDefaultCursorShape = Control.CursorShape.PointingHand
             };
             Style.Skin(item, Style.None, Style.None);
             kit.LinkRecipeMap(item, () => id);
+            ItemTooltip.SetPreview(item, world.Data, id, status: lotStatus, controls: RecipeMap.AltClickHint);
             goods.AddChild(item);
-            if (world.Lot(id) > 1) { var lot = Style.Text($"×{world.Lot(id)}", 13, Style.Tan, Style.Head); lot.VerticalAlignment = VerticalAlignment.Center; goods.AddChild(lot); }
+            if (lotSize > 1) { var lot = Style.Text($"×{lotSize}", 13, Style.Tan, Style.Head); lot.VerticalAlignment = VerticalAlignment.Center; goods.AddChild(lot); }
             var sellColumn = new HBoxContainer { CustomMinimumSize = new Vector2(PriceColumn, 0), Alignment = BoxContainer.AlignmentMode.Center }; sellColumn.AddThemeConstantOverride("separation", 4); row.AddChild(sellColumn);
             var sellPrice = Style.Text("", 17, Style.Ink, Style.Head); sellPrice.CustomMinimumSize = new Vector2(40, 0); sellPrice.HorizontalAlignment = HorizontalAlignment.Right; sellColumn.AddChild(sellPrice);
             var trend = Style.Text("", 18, Style.Brick, Style.Head); trend.CustomMinimumSize = new Vector2(20, 0); trend.HorizontalAlignment = HorizontalAlignment.Center; sellColumn.AddChild(trend);
@@ -164,10 +167,25 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
             var buySlot = new CenterContainer { CustomMinimumSize = new Vector2(PriceColumn, 36) }; row.AddChild(buySlot);
             // Goods Town does not take show no sell price, and goods it does not sell no buy button.
             if (!buys) continue;
-            var buy = kit.Button($"{world.LotPrice(id)}", () => world.Buy(thing, id, ItemMoves.All ? 5 : 1)); buy.Name = $"buy_{id}"; buy.Icon = coins; buy.ExpandIcon = true; buy.IconAlignment = HorizontalAlignment.Right; buy.CustomMinimumSize = new Vector2(80, 30);
+            int price = world.LotPrice(id);
+            var buy = new ItemSlot {
+                Name = $"buy_{id}",
+                Text = price.ToString(),
+                Icon = coins,
+                ExpandIcon = true,
+                IconAlignment = HorizontalAlignment.Right,
+                CustomMinimumSize = new Vector2(80, 30),
+                FocusMode = Control.FocusModeEnum.None,
+                MouseDefaultCursorShape = Control.CursorShape.PointingHand
+            };
+            buy.Pressed += () => kit.Run(() => world.Buy(thing, id, ItemMoves.All ? 5 : 1));
             buy.AddThemeConstantOverride("icon_max_width", 16); Style.SkinPill(buy, Style.Brick);
             buy.AddThemeFontOverride("font", Style.Bold); buy.AddThemeFontSizeOverride("font_size", 14);
-            buy.TooltipText = world.Lot(id) > 1 ? $"Buy a crate of {world.Lot(id)} {world.Data.Name(id)} · Ctrl: 5 crates\nCrates arrive in the mailbox." : $"Buy a {world.Data.Name(id).ToLowerInvariant()} · Ctrl: 5\nGoods arrive in the mailbox.";
+            bool crate = lotSize > 1;
+            string priceStatus = crate ? $"{price} coins · {lotStatus}" : $"{price} coins";
+            string bulkPurchase = crate ? "Buy 5 crates" : "Buy 5";
+            TooltipTemplate.Set(buy, world.Data.Name(id), priceStatus, details: crate ? "Crates arrive in the mailbox." : "Goods arrive in the mailbox.",
+                shortcuts: [new("", crate ? "Buy 1 crate" : "Buy 1"), new("Shift", bulkPurchase), new("Ctrl", bulkPurchase)]);
             buySlot.AddChild(buy);
         }
     }

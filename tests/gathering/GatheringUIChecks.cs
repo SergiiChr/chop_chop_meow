@@ -41,10 +41,10 @@ public partial class Game {
         var picked = Hosted.Add(ThingKind.Berries, clearing + new Vector2(1, -1), 0);
         var ripe = Hosted.Add(ThingKind.Berries, picked.Pos + new Vector2(2, -.5f), World.BushBerries);
         Hosted.Look();
-        await Frames(2);
+        await Until(() => view.PickWorker(view.Screen(worker.Pos, 1))?.Id == worker.Id, "the worker appearing where their model can be clicked", 2);
         await Click(view.Screen(worker.Pos, 1));
         await Click(FindButton(panel, "Gather…")!);
-        await Click(ResourceChoice("gather_manual"));
+        await Click(await ShownResourceChoice("gather_manual"));
         var point = view.Screen(picked.Pos, .35f);
         Require(view.Pick(point)?.Id == picked.Id, "The picked berry bush must be selectable.");
         await Click(point);
@@ -55,37 +55,37 @@ public partial class Game {
         Hosted.Fire(worker);
         RemoveThings(Hosted, t => t == picked || t == ripe);
         await CloseWithEsc();
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     /// <summary>Gather… opens the resource list beside the worker's page, which stays open, and a choice gives the order.</summary>
     private async Task CheckResourceListOpensBesideTheWorkerPage() {
         var home = Hosted.Player;
         var worker = AddWorker(Hosted, home + new Vector2(-2, 2));
-        await Frames(2);
+        await Until(() => view.PickWorker(view.Screen(worker.Pos, 1))?.Id == worker.Id, "the worker appearing where their model can be clicked", 2);
         await Click(view.Screen(worker.Pos, 1));
         var gather = FindButton(panel, "Gather…")!;
         await Click(gather);
-        await Frames(2);
+        await Until(() => resourceList.Visible && ResourceChoice("gather_manual")?.GetGlobalRect().HasArea() == true,
+            "the resource list laying out its choices beside the worker page", 2);
         Require(modeLabel.GetChildren().OfType<Label>().Any(label => label.IsVisibleInTree() &&
             label.Text == "Click on a resource for a worker to gather. Or choose one from the list."),
             "The gathering prompt must use the approved wording in full.");
         var list = resourceList.GetGlobalRect();
-        Require(panel.Visible && resourceList.Visible && ResourceChoice("gather_manual").IsVisibleInTree() &&
-            ResourceChoice("gather_berries").IsVisibleInTree(),
+        Require(panel.Visible && resourceList.Visible && ResourceChoice("gather_manual")?.IsVisibleInTree() == true &&
+            ResourceChoice("gather_berries")?.IsVisibleInTree() == true,
             "Gather… must open the list, starting with Pick manually, and keep the worker's page open.");
         Require(list.End.X <= panel.GetGlobalRect().Position.X && Mathf.Abs(list.End.Y - gather.GetGlobalRect().End.Y) < 1,
             $"The list must sit left of the page, level with the bottom of Gather…: list {list}, button {gather.GetGlobalRect()}.");
         await KeyStroke(Key.Escape);
-        await Frames(2);
+        await Until(() => !resourceList.Visible, "Escape closing the resource list", 2);
         Require(!resourceList.Visible && panel.Visible && worker.Jobs.Count == 0,
             "Escape must close the list without giving a work order, leaving the worker's page open.");
         await Click(FindButton(panel, "Gather…")!);
-        await Frames(2);
-        await Click(ResourceChoice("gather_berries"));
+        await Click(await ShownResourceChoice("gather_berries"));
         await Until(() => world.Workers.Single(w => w.Id == worker.Id).Jobs.OfType<Duty>().Any(d => d.Job == JobKind.Gather && d.Kind == ThingKind.Berries),
             "the worker receiving the berry-gathering job from the list", 3);
-        await Frames(2);
+        await Until(() => !resourceList.Visible, "choosing berries closing the resource list", 2);
         Require(panel.Visible && panel.HeadingTitle.Text == worker.Name && !resourceList.Visible,
             "Choosing berries must keep the worker's page and close the list.");
         Hosted.Fire(worker);
@@ -103,13 +103,13 @@ public partial class Game {
         var originalHeading = view.FirstPersonForward;
         var heading = originalHeading.Rotated(Mathf.Pi / 2);
         var tree = Hosted.Add(ThingKind.Tree, clearing + heading * 4, 12);
-        await Frames();
+        await Until(() => view.PropOf(tree.Id) is { Shown: true }, "the tree appearing in the clearing", 2);
         await KeyStroke(Key.H);
         await Click(Named($"crew_{worker.Id}")!);
         await Click(FindButton(panel, "Gather…")!);
-        await Frames(2);
+        await Until(() => resourceList.Visible && !view.MouseLook, "the resource list appearing with the pointer free", 2);
         Require(resourceList.Visible && !view.MouseLook, "Gather… in first person must show the list with the pointer free.");
-        await Click(ResourceChoice("gather_manual"));
+        await Click(await ShownResourceChoice("gather_manual"));
         await Until(() => view.MouseLook && !panel.Visible && !resourceList.Visible, "Pick manually closing the page and the list for aiming", 2);
         LookAlong(heading);
         await Until(() => view.FirstPersonForward.Dot(heading) > .99f, "turning toward a tree to pick it", 2);
@@ -118,8 +118,7 @@ public partial class Game {
 
         Require(panel.Visible && panel.HeadingTitle.Text == worker.Name, "Picking the tree must return to the worker's page.");
         await Click(FindButton(panel, "Gather…")!);
-        await Frames(2);
-        await Click(ResourceChoice("gather_berries"));
+        await Click(await ShownResourceChoice("gather_berries"));
         await Until(() => worker.Jobs.OfType<Duty>().Any(d => d.Job == JobKind.Gather && d.Kind == ThingKind.Berries),
             "the worker receiving a berry order chosen with the pointer in first person", 3);
 
@@ -130,10 +129,9 @@ public partial class Game {
         LookAlong(originalHeading);
         await Until(() => view.FirstPersonForward.Dot(originalHeading) > .999f, "the heading before the gathering check", 2);
         await ToggleFirstPersonPreviewInPauseMenu();
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
-    private Button ResourceChoice(string name) => (Button)resourceList.FindChild(name, true, false);
     /// <summary>Holding the right mouse button on a tree or a ripe farm plot walks over and works it.</summary>
     private async Task CheckRightClickGathersTreeAndHarvestsFarm() {
         var home = Hosted.Player;
@@ -146,37 +144,36 @@ public partial class Game {
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, ButtonMask = MouseButtonMask.Right, Position = windowPoint, GlobalPosition = windowPoint, Pressed = true });
         await Until(() => view.PlayerAnimation == ActorAction.SteelChop && sounds.Heard("chop_tree", soundsBefore) && world.Backpack["wood"] > wood,
             "holding RMB approaching and gathering a tree with the starting axe's steel stroke and chop sound", 8);
-        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, ButtonMask = 0, Position = windowPoint, Pressed = false });
-        await Frames();
+        await ReleaseGather(windowPoint);
         var farm = Hosted.Add(ThingKind.Farm, world.Player + new Vector2(-3, 3)); farm.FarmStage = FarmStage.Ripe;
-        await Frames(2);
+        await Until(() => view.PropOf(farm.Id) is { Shown: true }, "the ripe farm plot appearing", 2);
         var farmPoint = GetViewport().GetFinalTransform() * view.Screen(farm.Pos);
         Require(view.Pick(view.Screen(farm.Pos))?.Id == farm.Id, "A farm plot must be picked where it is drawn.");
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, ButtonMask = MouseButtonMask.Right, Position = farmPoint, GlobalPosition = farmPoint, Pressed = true });
         await Until(() => farm.Progress > 0, "holding RMB on a ripe farm plot walking over and harvesting by hand", 6);
-        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, ButtonMask = 0, Position = farmPoint, Pressed = false });
-        await Frames(); Require(farm.Progress > 0 && farm.FarmStage == FarmStage.Ripe, "holding RMB on a ripe farm plot must walk over and harvest by hand.");
+        await ReleaseGather(farmPoint);
+        Require(farm.Progress > 0 && farm.FarmStage == FarmStage.Ripe, "holding RMB on a ripe farm plot must walk over and harvest by hand.");
         RemoveThings(Hosted, t => t == farm);
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     private async Task CheckRightClickGathersAndLeavesASelectedWorkerMarked() {
         var home = Hosted.Player;
         var tree = world.Things.First(t => t.Kind == ThingKind.Tree && t.Pos == Terrain.Spawn + new Vector2(5, 0));
         var worker = AddWorker(Hosted, world.Player + new Vector2(-2, 2));
-        await Frames(); await Click(view.Screen(worker.Pos, 1));
+        await Until(() => view.PickWorker(view.Screen(worker.Pos, 1))?.Id == worker.Id, "the worker appearing where their model can be clicked", 2);
+        await Click(view.Screen(worker.Pos, 1));
         Require(view.Selection.Worker == worker.Id, "A left click on a worker must select them.");
         var point = view.Screen(tree.Pos) - new Vector2(0, 70);
         Require(Uncovered(point), "The tree must be clear of the worker's page.");
         var windowPoint = GetViewport().GetFinalTransform() * point;
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, ButtonMask = MouseButtonMask.Right, Position = windowPoint, GlobalPosition = windowPoint, Pressed = true });
         await Until(() => view.Gathering, "a right click on a tree starting to gather", 4);
-        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, ButtonMask = 0, Position = windowPoint, Pressed = false });
-        await Frames();
+        await ReleaseGather(windowPoint);
         Require(view.Selection.Worker == worker.Id, "A right click on a tree must leave a selected worker marked.");
         Require(panel.HeadingTitle.Text == worker.Name, "A right click on a tree must leave the worker's page open.");
         Hosted.Fire(worker); await CloseWithEsc();
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     /// <summary>One right click walks over to a loose piece and picks it up whole, without the gather animation.</summary>
@@ -189,18 +186,22 @@ public partial class Game {
         // Far enough that the player has to keep walking after the button is released.
         var looseOre = Hosted.Add(ThingKind.LooseCoal, gatheringPosition + new Vector2(2, 0), 2);
         int oreBefore = world.Backpack["coal"];
-        await Frames();
+        await Until(() => view.PropOf(looseOre.Id) is { Shown: true }, "the loose ore appearing", 2);
         var point = view.Screen(looseOre.Pos) - new Vector2(0, 12) * view.Zoom;
         Require(view.Pick(point)?.Id == looseOre.Id, "The loose ore fixture must be selectable.");
         var windowPoint = GetViewport().GetFinalTransform() * point;
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, ButtonMask = MouseButtonMask.Right, Position = windowPoint, GlobalPosition = windowPoint, Pressed = true });
-        await Frames();
-        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Position = windowPoint, GlobalPosition = windowPoint, Pressed = false });
+        await Until(() => Input.IsMouseButtonPressed(MouseButton.Right) && world.Player.DistanceTo(gatheringPosition) > .01f,
+            "the right click starting the walk to the loose ore", 2);
+        RightRelease(windowPoint);
         bool harvestAnimation = false;
-        for (int i = 0; i < 120 && world.Find(looseOre.Id) != null; i++) { await Frames(); harvestAnimation |= view.PlayerAnimation == ActorAction.Gather; }
+        await Until(() => {
+            harvestAnimation |= view.PlayerAnimation == ActorAction.Gather;
+            return world.Find(looseOre.Id) == null;
+        }, "the loose ore being picked up after the click is released", 5);
         Require(world.Find(looseOre.Id) == null && world.Backpack["coal"] == oreBefore + 2, "One right-click must walk over and pick up the whole loose piece.");
         Require(!harvestAnimation, "Picking up loose ore must not play the gathering animation.");
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     /// <summary>A bush shows fewer berries as it loses them, in five stages, and picking it clean hides only its fruit, which shows again once it is replenished.</summary>
@@ -209,20 +210,20 @@ public partial class Game {
         var home = Hosted.Player;
         var berryBush = Hosted.Add(ThingKind.Berries, world.Player + new Vector2(1, -1), 4);
         Drop(Hosted, "berries");
-        await Frames(2);
+        await Until(() => view.PropOf(berryBush.Id) is BushProp { Shown: true }, "the berry bush appearing", 2);
         var bushProp = (BushProp)view.PropOf(berryBush.Id)!;
         Require(bushProp.Fruit is { Visible: true }, "A ripe berry bush must display its fruit.");
         // A full bush holds 24 berries in 16 clusters, and every 6 berries picked take 4 clusters away.
         // Every cluster is drawn with the same triangles, so the shown fruit's share of a full bush's triangles counts its clusters.
-        berryBush.Remaining = 24; await Frames(2);
+        await ShowBushBerries(berryBush, bushProp, 24);
         int fullBush = Triangles(bushProp.Fruit);
         var fullSpread = bushProp.Fruit.Mesh.GetAabb().Size;
         foreach (var (berries, clusters) in new[] { (19, 16), (18, 12), (13, 12), (12, 8), (7, 8), (6, 4), (1, 4) }) {
-            berryBush.Remaining = berries; await Frames(2);
+            await ShowBushBerries(berryBush, bushProp, berries);
             int shown = Triangles(bushProp.Fruit) * 16 / fullBush;
             Require(bushProp.Fruit.Visible && shown == clusters, $"A bush with {berries} berries should show {clusters} berry clusters, not {shown}.");
         }
-        berryBush.Remaining = 4; await Frames(2);
+        await ShowBushBerries(berryBush, bushProp, 4);
         // The berries left are spread all around the bush, not kept to one side.
         var quarterSpread = bushProp.Fruit.Mesh.GetAabb().Size;
         Require(quarterSpread.X > fullSpread.X * .6f && quarterSpread.Z > fullSpread.Z * .6f,
@@ -235,21 +236,20 @@ public partial class Game {
         var press = RightPress(berryBush.Pos, .35f);
         await Until(() => sounds.Heard("rustle", soundsBefore), "picking a berry bush by hand rustling its leaves", 3);
         await Until(() => berryBush.Remaining == 0, "holding RMB on a berry bush picking it clean", world.Data.GatherSeconds + 3);
-        RightRelease(press);
-        await Frames(2);
+        await ReleaseGather(press);
         Require(berryBush.Remaining == 0, "Harvesting must empty the berry bush.");
         await Until(() => ShowsResourceStock("berries", "0") && HasLabel(panel, "Picked clean"),
             "the picked bush showing a zero count and the regrowth note", 2);
         Require(world.Backpack["berries"] == 4, "Harvesting must put the berries in the backpack.");
         Require(!bushProp.Fruit.Visible, "Harvesting must hide the fruit.");
         Require(bushProp.Body.Visible, "Harvesting must leave the bush body visible.");
-        berryBush.Remaining = 4; await Frames(2);
+        await ShowBushBerries(berryBush, bushProp, 4);
         Require(bushProp.Fruit.Visible, "A replenished bush must show its fruit again.");
         await Until(() => ShowsResourceStock("berries", "4") && !HasLabel(panel, "Picked clean"),
             "the refilled bush showing its berries with no regrowth note", 2);
         await CloseWithEsc();
         RemoveThings(Hosted, t => t == berryBush);
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     private async Task CheckLeavesAreRakedWithACarriedRake() {
@@ -263,17 +263,16 @@ public partial class Game {
         var leaves = Hosted.Add(ThingKind.LeafSpot, start + Vector2.Down * 1.25f, World.LeavesPerSpot);
         int before = Hosted.Backpack["leaves"];
         int acorns = Hosted.Backpack["acorn"];
-        await Frames(2);
+        await Until(() => view.PropOf(leaves.Id) is { Shown: true }, "the leaf spot appearing in the clearing", 2);
         var point = RightPress(leaves.Pos);
         await Until(() => view.PlayerAnimation == ActorAction.Gather, "gathering leaves by hand", 2);
         Require(view.PlayerRig.ToolShown == null, "Without a rake, the player must gather leaves with empty hands.");
         Require(!wear.Hand.Node.Visible && wear.Worn.Any(lamp => lamp?.Light.IsVisibleInTree() == true),
             "Picking leaves by hand must move the lit lantern to the belt.");
-        RightRelease(point);
-        await Frames(2);
+        await ReleaseGather(point);
 
         Give(Hosted, "rake", 1);
-        await Frames(2);
+        await Until(() => world.Backpack["rake"] > 0, "the rake reaching the backpack", 2);
         int soundsBefore = sounds.Played;
         point = RightPress(leaves.Pos);
         await Until(() => view.PlayerAnimation == ActorAction.Rake && sounds.Heard("rake_leaves", soundsBefore),
@@ -285,10 +284,9 @@ public partial class Game {
             && new Vector2(teeth.X, teeth.Z).DistanceTo(leaves.Pos) < .35f,
             $"The rake must brush the leaf spot when it rustles. Teeth at {teeth}, leaf spot at {leaves.Pos}.");
         await Until(() => world.Backpack["leaves"] > before, "raking leaves into the backpack", 3);
-        RightRelease(point);
-        await Frames(2);
+        await ReleaseGather(point);
 
-        Warp(Hosted, leaves.Pos); await Frames(2);
+        await WarpAndWait(leaves.Pos);
         soundsBefore = sounds.Played;
         point = RightPress(leaves.Pos);
         await Until(() => sounds.Heard("rake_leaves", soundsBefore), "raking leaves underfoot", 2);
@@ -296,8 +294,7 @@ public partial class Game {
         Require(Mathf.Abs(teeth.Y - WorldView.To3(leaves.Pos).Y) < .06f
             && new Vector2(teeth.X, teeth.Z).DistanceTo(leaves.Pos) < .48f,
             $"Raking a leaf spot underfoot must brush the near leaves. Teeth at {teeth}, leaf spot at {leaves.Pos}.");
-        RightRelease(point);
-        await Frames(2);
+        await ReleaseGather(point);
 
         RemoveThings(Hosted, t => t == leaves);
         Drop(Hosted, "leaves", Hosted.Backpack["leaves"] - before);
@@ -305,17 +302,18 @@ public partial class Game {
         Drop(Hosted, "rake", 1);
         Hosted.Lanterns.ToggleInHand(Lanterns.Id(lantern));
         Drop(Hosted, lantern, 1);
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     /// <summary>A loose piece far enough behind a tree sits under its crown on screen and is still the one picked; a crown alone picks nothing, and the foot of the trunk picks the tree.</summary>
     private async Task CheckATreeCrownKeepsALoosePieceBehindItClickable() {
         var tree = world.Things.First(t => t.Kind == ThingKind.Tree && t.Pos == Terrain.Spawn + new Vector2(5, 0));
         var hidden = Hosted.Add(ThingKind.LooseCoal, tree.Pos - new Vector2(3.3f, 3.3f), 2);
-        await Frames();
+        await Until(() => view.PropOf(hidden.Id) is { Shown: true }, "the loose piece being drawn under the canopy", 2);
         var point = view.Screen(hidden.Pos, .15f);
         Require(view.Pick(point)?.Id == hidden.Id, "A tree crown must not steal the click from a loose piece behind it.");
-        RemoveThings(Hosted, t => t == hidden); await Frames();
+        RemoveThings(Hosted, t => t == hidden);
+        await Until(() => view.PropOf(hidden.Id) is not { Shown: true }, "the loose piece disappearing", 2);
         Require(view.Pick(point) == null, "A crown alone must not select its tree, so a right-click in a forest can swing.");
         Require(view.Pick(view.Screen(tree.Pos, .5f))?.Id == tree.Id, "Clicking the foot of a trunk must select its tree.");
     }
@@ -326,7 +324,8 @@ public partial class Game {
         var start = Hosted.Player;
         var tree = Hosted.Add(ThingKind.Tree, start + new Vector2(2, 2), 4);
         Give(Hosted, "steel_shovel", 1);
-        await Frames(2);
+        await Until(() => view.PropOf(tree.Id) is { Shown: true } && world.Backpack["steel_shovel"] > 0,
+            "the tree appearing and the shovel reaching the backpack", 2);
         int wood = world.Backpack["wood"];
         var point = RightPress(tree.Pos);
         await Until(() => world.Find(tree.Id) == null && view.Departing == 1, "holding RMB on a tree felling it, its model toppling once the tree is gone", 8);
@@ -340,23 +339,23 @@ public partial class Game {
         await Until(() => world.Find(stump.Id) == null && view.Departing == 1, "the stump coming out of the ground, thrown up as it goes", 8);
         // The tree held 4 wood and its stump 3.
         await Until(() => world.Backpack["wood"] == wood + 7 && view.Departing == 0 && view.PlayerAnimation != ActorAction.Dig, "the stump's wood in the backpack, its model gone and the digging done", 3);
-        RightRelease(point); await Frames();
+        await ReleaseGather(point);
         Drop(Hosted, "steel_shovel", 1); Drop(Hosted, "wood", 7);
-        Warp(Hosted, start); await CloseWithEsc(); await Frames(4);
+        await CloseWithEsc(); await WarpAndWait(start);
     }
 
     /// <summary>A stump a building goes up over just goes, however far it was dug: only one dug out is thrown up out of the ground.</summary>
     private async Task CheckStumpBuiltOverGoesWithoutBeingThrownUp() {
         var at = Hosted.Player + new Vector2(2, 2);
         var stump = Hosted.Add(ThingKind.Stump, at, World.StumpWood); stump.Progress = GatherRules.DigSeconds * .8f;
-        await Frames(2);
+        await Until(() => view.PropOf(stump.Id) is { Shown: true }, "the stump appearing", 2);
         Require(view.PropOf(stump.Id) is DugProp { Shown: true }, "A stump in sight must be drawn.");
         Give(Hosted, world.Data.Buildings[ThingKind.Chest].Cost);
         var chest = Hosted.Construction.Build(ThingKind.Chest, at);
-        await Frames(2);
+        await Until(() => world.Find(stump.Id) == null && view.PropOf(stump.Id) is not { Shown: true }, "the built-over stump disappearing", 2);
         Require(chest != null && world.Find(stump.Id) == null, "A chest must go up over a stump and clear it away.");
         Require(view.Departing == 0 && view.PropOf(stump.Id) is not { Shown: true }, "A stump built over must just go, not be thrown up through the building.");
-        RemoveThings(Hosted, t => t == chest); await Frames(2);
+        RemoveThings(Hosted, t => t == chest); Settle();
     }
 
     /// <summary>An axe's head bites the side of the trunk as the chop is heard, wherever the player stands to fell it.</summary>
@@ -370,7 +369,7 @@ public partial class Game {
             Require(gap is > -.08f and < .04f, $"An axe's head must bite the side of the trunk {offset} away as the chop is heard, not {gap:0.00} m off it.");
             await ClearWorked(tree, press, wood, stone);
         }
-        Warp(Hosted, start); await CloseWithEsc(); await Frames(4);
+        await CloseWithEsc(); await WarpAndWait(start);
     }
 
     /// <summary>
@@ -400,7 +399,7 @@ public partial class Game {
             await ClearWorked(rock, null, wood, stone);
         }
         Drop(Hosted, "steel_pick", 1);
-        Warp(Hosted, start); await CloseWithEsc(); await Frames(4);
+        await CloseWithEsc(); await WarpAndWait(start);
     }
 
     /// <summary>A shovel's blade goes into the ground at the foot of the stump as the dig is heard, wherever the player stands.</summary>
@@ -419,7 +418,7 @@ public partial class Game {
             await ClearWorked(stump, press, wood, stone);
         }
         Drop(Hosted, "steel_shovel", 1);
-        Warp(Hosted, start); await CloseWithEsc(); await Frames(4);
+        await CloseWithEsc(); await WarpAndWait(start);
     }
 
     /// <summary>Holding the right mouse button at the shoreline refills the starter bottle.</summary>
@@ -429,8 +428,7 @@ public partial class Game {
         for (int liters = 1; liters <= Water.Capacity; liters++) DropVessels(Hosted, Water.Empty, Water.Liquid, liters);
         Give(Hosted, "empty_bottle", 1);
         var shore = Terrain.WaterPoint(world.Player);
-        Warp(Hosted, shore + (shore - Terrain.Lake).Normalized() * 1.8f);
-        await Frames(4);
+        await WarpAndWait(shore + (shore - Terrain.Lake).Normalized() * 1.8f);
         var shorePoint = view.Screen(shore, .8f);
         await Hover(shorePoint);
         Require(world.Find(view.Hover)?.Kind == ThingKind.Water, "Pointing at the shoreline should show the water target.");
@@ -442,9 +440,10 @@ public partial class Game {
         await CloseWithEsc();
         var press = RightPress(shore, .8f);
         await Until(() => Vessels.Count(world.Backpack, Water.Empty, Water.Liquid, 3) == 1 && world.Backpack["empty_bottle"] == 0, "holding right mouse on the shoreline filling the retained bottle", world.Data.GatherSeconds + 3);
-        RightRelease(press);
-        await Frames(3);
+        await ReleaseGather(press);
 
-        await KeyStroke(Key.Tab); await Frames(3); await SurvivalReviewShot("filled-bottle"); await CloseWithEsc();
+        await KeyStroke(Key.Tab);
+        await ShownBagCellOf(Vessels.First(world.Backpack, Water.Empty, Water.Liquid, 3)!);
+        await SurvivalReviewShot("filled-bottle"); await CloseWithEsc();
     }
 }

@@ -13,7 +13,13 @@ public partial class Game {
         var chest = await OpenFilters(ThingKind.Chest);
         await Click(Named("filter_add_in")!);
         var original = chest.Inventory.InputFilter.ToArray();
-        await Click(Named("pick_stone")!, alt: true);
+        var stone = (ItemSlot)Named("pick_stone")!;
+        var tooltip = stone.Popup?.Invoke();
+        try {
+            Require(tooltip?.FindChild("tooltip_title", true, false) is Label { Text: "Stone" },
+                "the filter picker should give Stone the same item tooltip title as a backpack slot");
+        } finally { tooltip?.Free(); }
+        await Click(stone, alt: true);
         Require(recipeMap.Visible && recipeMap.Chosen == "stone" && original.SequenceEqual(chest.Inventory.InputFilter),
             "Alt-clicking Stone in the picker must open the Recipe map without changing the input filter.");
         await KeyStroke(Key.Escape);
@@ -33,7 +39,7 @@ public partial class Game {
         var start = Hosted.Player;
         var cliff = await StandAtIronCliff();
         var mine = Hosted.Construction.Build(ThingKind.Mine, cliff.MineSpot)!;
-        await Frames();
+        Settle();
         await OpenRecipeMap();
         await Click(RecipeMapCard(mine.Kind.Id()));
         var details = recipeMap.FindChild("map_details", true, false);
@@ -43,12 +49,12 @@ public partial class Game {
         RemoveThings(Hosted, t => t == mine);
         Warp(Hosted, start);
         await CloseWithEsc();
-        await Frames();
+        Settle();
     }
 
     /// <summary>Selecting charcoal shows its details in a vertical panel alongside the map.</summary>
     private async Task CheckRecipeMapDetailsAreStackedOnTheRight() {
-        Achieve(Hosted, "charcoal"); await Frames();
+        Achieve(Hosted, "charcoal"); Settle();
         await OpenRecipeMap();
         await Click(RecipeMapCard("charcoal"));
         var map = (Control)recipeMap.FindChild("map_rows", true, false);
@@ -99,7 +105,7 @@ public partial class Game {
 
     /// <summary>Buildings join their main construction material, and stations link to what they make.</summary>
     private async Task CheckBuildingsBranchFromTheirMainMaterialAndShowRecipes() {
-        Achieve(Hosted, "stone", "furnace"); await Frames();
+        Achieve(Hosted, "stone", "furnace"); Settle();
         await OpenRecipeMap();
         Require(world.Data.Buildings.Keys.All(kind => recipeMap.FindChildren($"map_{kind.Id()}", "", true, false).Count == 1),
             "Each building must have exactly one card on the main map.");
@@ -133,7 +139,7 @@ public partial class Game {
 
     /// <summary>The Item tree lists all direct actions the player can take with a tool, even when it is not used in recipes.</summary>
     private async Task CheckItemTreeShowsDirectActions() {
-        Achieve(Hosted, "steel_shovel", World.TorchItem); await Frames();
+        Achieve(Hosted, "steel_shovel", World.TorchItem); Settle();
         await OpenRecipeMap();
         await Click(RecipeMapCard("steel_shovel"), alt: true);
         await ItemTreeShows("steel_shovel");
@@ -162,7 +168,7 @@ public partial class Game {
 
     /// <summary>Mining for resources and building a mine are separate uses shared by the relevant tools.</summary>
     private async Task CheckItemTreeGroupsMiningAndMineConstruction() {
-        Achieve(Hosted, "steel_pick", "steel_hammer", "wood_hammer"); await Frames();
+        Achieve(Hosted, "steel_pick", "steel_hammer", "wood_hammer"); Settle();
         await OpenRecipeMap();
         await Click(RecipeMapCard("steel_pick"), alt: true);
         await ItemTreeShows("steel_pick");
@@ -183,7 +189,7 @@ public partial class Game {
 
     /// <summary>Water and Berry jam keep their recipes and direct uses, without filling a vessel.</summary>
     private async Task CheckLiquidItemTreesShowDirectUses() {
-        Achieve(Hosted, Water.Liquid, BerryJam.Liquid, "meat_stew", "canned_jam"); await Frames();
+        Achieve(Hosted, Water.Liquid, BerryJam.Liquid, "meat_stew", "canned_jam"); Settle();
         await OpenRecipeMap();
         await Click(RecipeMapCard(Water.Liquid), alt: true);
         await ItemTreeShows(Water.Liquid);
@@ -201,7 +207,7 @@ public partial class Game {
 
     /// <summary>A tree with one result connects the root, branch caption and card on one horizontal line.</summary>
     private async Task CheckSingleResultItemTreeUsesAStraightLine() {
-        Achieve(Hosted, "fertilizer"); await Frames();
+        Achieve(Hosted, "fertilizer"); Settle();
         await OpenRecipeMap();
         await Click(RecipeMapCard("fertilizer"), alt: true);
         await ItemTreeShows("fertilizer");
@@ -218,7 +224,7 @@ public partial class Game {
 
     /// <summary>Containers show their uses without listing routine handling.</summary>
     private async Task CheckItemTreeShowsContainerUsesWithoutHandling() {
-        Achieve(Hosted, Bucket.Item, Barrel.Item, Water.Empty, "crate", "stone"); await Frames();
+        Achieve(Hosted, Bucket.Item, Barrel.Item, Water.Empty, "crate", "stone"); Settle();
         await OpenRecipeMap();
         await Click(RecipeMapCard(Bucket.Item), alt: true);
         await ItemTreeShows(Bucket.Item);
@@ -252,11 +258,11 @@ public partial class Game {
     /// <summary>Looking up any bottle fill in the backpack opens the same Bottle entry without moving it.</summary>
     private async Task CheckBottleFillsShareOneRecipeMapEntry() {
         string[] fills = [GiveWater(Hosted), GiveWater(Hosted, 2), GiveWater(Hosted, 1), GiveVessel(Hosted, Water.Empty, BerryJam.Liquid, BerryJam.Looks.Length - 1)];
-        await Frames();
+        Settle();
         await KeyStroke(Key.Tab);
         foreach (string fill in fills) {
             int count = world.Carried(fill);
-            await Click(BagCellOf(fill), alt: true);
+            await Click(await ShownBagCellOf(fill), alt: true);
             await Until(() => recipeMap.Visible && recipeMap.Chosen == Water.Empty, "the Bottle card highlighted", 2);
             var details = recipeMap.FindChild("map_details", true, false);
             Require(HasLabel(details, "Bottle") && world.Carried(fill) == count && cursor.Empty,
@@ -274,7 +280,7 @@ public partial class Game {
         await OpenRecipeMap();
         var jam = (ItemSlot)RecipeMapCard("canned_jam");
         Require(HasLabel(jam, "?") && !HasLabel(jam, "Canned jam") && !ShowsIcon(jam) &&
-            !jam.TooltipText.Contains("Canned jam"),
+            jam.TooltipText == "?",
             "An undiscovered entry must show a question mark without a name or icon.");
         Require(recipeMap.NodeOf("canned_jam")!.FindChild("also_tin_can", true, false) == null,
             "An undiscovered recipe must not expose ingredients as map chips.");
@@ -293,6 +299,12 @@ public partial class Game {
         Require(thumbnail.Icon == null && thumbnail.FindChild("undiscovered_badge", true, false) is MapSlot { Visible: true } &&
             !thumbnail.TooltipText.Contains("Canned jam"),
             "A detail thumbnail must show the question-mark badge without revealing an undiscovered product.");
+        var tooltip = thumbnail.Popup!();
+        try {
+            Require(tooltip.FindChild("tooltip_title", true, false) is Label { Text: "?" }
+                && HasMouseShortcut(tooltip, "Find it on the map"),
+                "an anonymous thumbnail should still show its mouse shortcut without naming the item");
+        } finally { tooltip.Free(); }
         await Click(thumbnail);
         Require(recipeMap.NodeOf("canned_jam")!.Lit,
             "A regular click on an undiscovered detail thumbnail must still find it on the main map.");
@@ -319,6 +331,12 @@ public partial class Game {
         Achieve(Hosted, "canned_jam");
         await Until(() => HasLabel(product, "Canned jam") && ShowsIcon(product),
             "the newly discovered jam showing its name and icon in the open Item tree", 2);
+        var tooltip = product.Popup?.Invoke();
+        try {
+            Require(tooltip?.FindChild("tooltip_title", true, false) is Label { Text: "Canned jam" }
+                && product.TooltipText.Contains(RecipeMap.ItemTreeHint),
+                "the revealed product should use the item template while retaining its Item tree shortcut");
+        } finally { tooltip?.Free(); }
         await Click(product, alt: true);
         await ItemTreeShows("canned_jam");
         await Click((Control)recipeMap.FindChild("item_tree_root_canned_jam", true, false));

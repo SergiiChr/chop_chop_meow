@@ -85,9 +85,10 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
     private HBoxContainer WaterRow() {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 8);
+        string controls = $"{StationSlots.SlotHint} · put a filled vessel here to pour";
         var slot = stationSlots.Slot(thing.Inventory, Water.Liquid, true,
-            held => $"Water · {held}/{Farms.LitersPerDay} L\n{StationSlots.SlotHint} · put a filled vessel here to pour",
-            takes: held => held.Stack is { Box: 0 } stack && Barrels.CanPourWater(world.Data, stack.Item, world.S.Backpack.Object(stack.Item)));
+            takes: held => held.Stack is { Box: 0 } stack && Barrels.CanPourWater(world.Data, stack.Item, world.S.Backpack.Object(stack.Item)),
+            status: count => $"{count}/{Farms.LitersPerDay} L", controls: controls);
         row.AddChild(slot);
         var level = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         level.AddChild(Style.Text($"{Farms.LitersPerDay} L per day", 13, Style.Ink));
@@ -105,10 +106,15 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
     private static string Count(int n, string unit) => n == 1 ? $"1 {unit}" : $"{n} {unit}s";
 
     /// <summary>A slot for what the plot sows from; seed comes back in from the plot's own harvest as well as from the backpack.</summary>
-    private ItemSlot InputSlot(string item, StyleBoxFlat? look = null) =>
-        stationSlots.Slot(thing.Inventory, item, true, held => $"{world.Data.Name(item)} · {held}\n{StationSlots.SlotHint} · put seeds here from the harvest or backpack to sow", look: look,
-            takes: held => held.Stack is HeldStack stack && stack.Item == item && (stack.Box == 0 || thing.Output != null && stack.Box == world.Locate(thing.Output)));
+    private ItemSlot InputSlot(string item, StyleBoxFlat? look = null) {
+        string controls = $"{StationSlots.SlotHint} · put seeds here from the harvest or backpack to sow";
+        return stationSlots.Slot(thing.Inventory, item, true, look: look,
+            takes: held => held.Stack is HeldStack stack && stack.Item == item && (stack.Box == 0 || thing.Output != null && stack.Box == world.Locate(thing.Output)),
+            controls: controls);
+    }
 
-    private ItemSlot OutputSlot(string item) =>
-        stationSlots.Slot(thing.Output ?? thing.Inventory, item, false, held => $"{world.Data.Name(item)} · {held}\n{StationSlots.SlotHint} · put seeds back in the input slot");
+    private ItemSlot OutputSlot(string item) {
+        string controls = $"{StationSlots.SlotHint} · put seeds back in the input slot";
+        return stationSlots.Slot(thing.Output ?? thing.Inventory, item, false, controls: controls);
+    }
 }

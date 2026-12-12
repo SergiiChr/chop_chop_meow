@@ -25,7 +25,7 @@ public partial class Game {
         float stickAt = view.PropOf(stick.Id)!.Root.Position.Y;
         Require(stickAt < -.05f, $"A stick in the shallows must rest on the lake bed under the water, not at {stickAt:0.000}.");
         RemoveThings(Hosted, t => t == stick);
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     private async Task CheckAPlayerPinnedInTheShallowsLiesOnTheLakeBedWithTheWolfOverThem() {
@@ -44,6 +44,6 @@ public partial class Game {
         Require(Math.Abs(dry.Wolf - wet.Wolf - wolfBed) < .01f,
             $"A wolf pinning a player in the shallows must stand on the lake bed, {wolfBed:0.000} m under the water, not {dry.Wolf - wet.Wolf:0.000} m lower than on dry ground.");
         RunUntilMorning(Hosted);
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 }

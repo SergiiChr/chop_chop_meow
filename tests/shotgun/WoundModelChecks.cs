@@ -4,11 +4,12 @@ using Godot;
 using static Checks;
 using static ShotgunSteps;
 
-/// <summary>What a close shot's wound shows on the body it leaves.</summary>
+/// <summary>What a shotgun's wounds show on the body it leaves.</summary>
 internal static class WoundModelChecks {
     public static void Run() {
         Test(CheckALimbShotOffIsGoneFromTheBodyAndLiesBesideIt);
         Test(CheckAHoleLeavesEveryLimbOnTheBody);
+        Test(CheckTheShooterKilledByAMisfireKeepsBothArmsButNeitherHand);
     }
 
     /// <summary>For each of the four limbs: the body's own is hidden, and one limb lies a step or two away on the ground once the fall is over.</summary>
@@ -34,5 +35,25 @@ internal static class WoundModelChecks {
                     Require(body.Rig.Limb(limb).Visible && body.Severed == null, $"a body with a hole in the {wound} should keep its {limb}");
             } finally { body.Root.Free(); }
         }
+    }
+
+    /// <summary>The corpse's arms stop at the wrists, while a living player still has both hands.</summary>
+    private static void CheckTheShooterKilledByAMisfireKeepsBothArmsButNeitherHand() {
+        var corpse = (HumanCorpseProp)WorldModels.Build(new Thing {
+            Kind = ThingKind.HumanCorpse,
+            HumanCorpse = new(HumanCorpseKind.Player, 0, 0, 0, Wound: Wound.BothHands)
+        });
+        var living = new ActorRig(ActorSkin.Player);
+        try {
+            corpse.ShowAge(HumanCorpseProp.FallSeconds, 0);
+            foreach (var (arm, name) in (ReadOnlySpan<(Wound, string)>)[(Wound.LeftArm, "HumanArmLeft"), (Wound.RightArm, "HumanArmRight")]) {
+                var shoulder = corpse.Rig.Limb(arm);
+                Require(shoulder.Visible && shoulder.FindChild(name, true, false) is MeshInstance3D cut && cut.Mesh.GetAabb().Position.Y is > -.53f and < -.45f,
+                    $"the corpse should keep its {arm} down to the wrist");
+                Require(living.Root.FindChild(name, true, false) is MeshInstance3D whole && whole.Mesh.GetAabb().Position.Y < -.56f,
+                    $"the living player's {arm} should still have its hand");
+            }
+            Require(ModelSteps.Triangles(corpse.Root, visibleOnly: true) <= 5000, "the corpse should stay within the person triangle ceiling");
+        } finally { corpse.Root.Free(); living.Root.Free(); }
     }
 }

@@ -69,6 +69,10 @@ public enum ThingKind {
     TunnelFuse,
     WeaponStation,
     SpentCasing,
+    LooseSteelPipe,
+    LooseWoodParts,
+    LooseSteelParts,
+    LooseNettleRope,
 }
 
 /// <summary>Converts kinds to and from the ids that hotbar slots, icons and sounds use.</summary>

@@ -32,6 +32,7 @@ public partial class Game {
         await Until(() => world.Player.DistanceTo(home) > .05f, "the open page pulling the player toward the front", 2);
         await KeyStroke(Key.Space);
         await Until(() => world.Player.DistanceTo(rear) < .06f, "Space walking the player round to the bellows", 7);
+        // Observe the player past the half-second delay for the page to pull them back toward the front.
         await Seconds(.6f);
         Require(world.Player.DistanceTo(rear) < .1f, "A player at the bellows should stay there while the page is open.");
 
@@ -39,7 +40,7 @@ public partial class Game {
         await Until(() => world.Player.DistanceTo(home) < .1f, "returning to the clearing", 2);
         RemoveThings(Hosted, t => t == forge);
         await CloseWithEsc();
-        await Frames();
+        Settle();
     }
 
     /// <summary>A player counts as the blower within a metre of the spot, and steps onto it half a second later so the pipe reaches the fire.</summary>
@@ -67,7 +68,7 @@ public partial class Game {
         await Until(() => world.Player.DistanceTo(home) < .1f, "returning to the clearing", 2);
         Hosted.Fire(pumper);
         RemoveThings(Hosted, t => t == forge);
-        await Frames();
+        Settle();
     }
 
     /// <summary>The glass blower counts only close to one spot, so the Glass jar card walks the player onto it.</summary>
@@ -86,7 +87,7 @@ public partial class Game {
         await Until(() => world.Player.DistanceTo(home) < .1f, "returning to the clearing", 2);
         RemoveThings(Hosted, t => t == forge);
         await CloseWithEsc();
-        await Frames();
+        Settle();
     }
 
     private async Task CheckBellowsControlsWalkAroundTheSelectedFurnace() {
@@ -117,7 +118,7 @@ public partial class Game {
         await Until(() => world.Player.DistanceTo(home) < .1f, "returning to the clearing", 2);
         RemoveThings(Hosted, t => t == forge);
         await CloseWithEsc();
-        await Frames();
+        Settle();
     }
 
     private async Task CheckBothGlassBlowersAimAtTheFire() {
@@ -138,7 +139,7 @@ public partial class Game {
         await Until(() => world.Player.DistanceTo(home) < .1f, "returning to the clearing", 2);
         Hosted.Fire(pumper); Hosted.Fire(blower);
         RemoveThings(Hosted, t => t == forge);
-        await Frames();
+        Settle();
 
         bool AimsAtFire() {
             if (view.PropOf(forge.Id) is not ForgeProp drawn) return false;

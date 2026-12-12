@@ -72,6 +72,10 @@ public static class GatherRules {
         [ThingKind.LostTorch] = new(World.TorchItem, Shape: GatherShape.Loose, UndergroundOnly: true),
         // The spent casings a reloaded shotgun drops.
         [ThingKind.SpentCasing] = new(Shotguns.Casing, Shape: GatherShape.Loose, PlayersOnly: true),
+        [ThingKind.LooseSteelPipe] = new("steel_pipe", Shape: GatherShape.Loose, PlayersOnly: true),
+        [ThingKind.LooseWoodParts] = new("wood_parts", Shape: GatherShape.Loose, PlayersOnly: true),
+        [ThingKind.LooseSteelParts] = new("steel_parts", Shape: GatherShape.Loose, PlayersOnly: true),
+        [ThingKind.LooseNettleRope] = new("nettle_rope", Shape: GatherShape.Loose, PlayersOnly: true),
         // A woodcutter with a shovel to hand digs up stumps too, while bushes are a job apart from raking leaves.
         [ThingKind.Stump] = new("wood", Needs: GroundHoles.Tool, Shape: GatherShape.Dug, ToolAction: GatherAction.DigUpThings),
         [ThingKind.Bush] = new("leaves", Needs: GroundHoles.Tool, Shape: GatherShape.Dug, Job: "bushes", ToolAction: GatherAction.DigUpThings),

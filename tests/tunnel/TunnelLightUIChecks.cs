@@ -35,7 +35,7 @@ public partial class Game {
             Warp(Hosted, home);
         }
         await CloseWithEsc();
-        await Frames();
+        await Until(() => world.Player.DistanceTo(home) < .01f && world.Find(site.Id) == null, "back outside with the tunnel removed", 2);
     }
 
     private async Task CheckTheWorkerLightsTheTunnelUntilLeaving() {
@@ -74,7 +74,8 @@ public partial class Game {
             return lifted.Y > tip.Y + .15f && (tip - lifted).Dot(WorldView.To3(TunnelTerrain.Inward)) > .25f;
         }, "the pick lifting clear of the rock after the blow", 3);
         Hosted.SetDuty(worker, site, JobKind.TunnelWork, false);
-        await Frames();
+        await Until(() => world.Workers.Single(w => w.Id == worker.Id).Assignment != site.Id, "the worker leaving the tunnel crew", 2);
+        await NextFrame();
         Checks.Require(HeadlampBeams(), "the worker keeps the headlamp on when the job ends but they are still inside");
         worker.Pos = TunnelTerrain.At(-.8f);
         Warp(Hosted, TunnelTerrain.At(-1.5f));
@@ -83,8 +84,7 @@ public partial class Game {
         worker.Tool = "";
         Hosted.Fire(worker);
         RemoveThings(Hosted, thing => thing == site);
-        Warp(Hosted, home);
-        await Frames();
+        await WarpAndWait(home);
     }
 
     private bool HeadlampBeams() =>

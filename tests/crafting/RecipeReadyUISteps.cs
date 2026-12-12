@@ -23,9 +23,17 @@ public partial class Game {
         EmptyBackpack(Hosted);
         if (r.Tool != "") Give(Hosted, world.Data.PlainestTool(r.Tool, r.Tier, r.Station));
         var station = Hosted.Add(r.Station!.Value, world.Player + new Vector2(1, 0));
-        await ClickOn(station); await Frames(3);
+        await ClickOn(station);
+        await Until(() => Shows(station), "the station opening its recipe page", 2);
         if (station.Kind == ThingKind.Reinforced) {
-            while (station.Heat < World.SteelHeat + 12) await Click(Named("pump")!);
+            await Until(() => Named("pump") != null, "the furnace showing the Pump button", 2);
+            ulong deadline = Time.GetTicksMsec() + 6000;
+            while (station.Heat < World.SteelHeat + 12) {
+                Require(Time.GetTicksMsec() < deadline, $"Pumping must heat the furnace for a steel batch. Heat reached {station.Heat:0.0}.");
+                float heat = station.Heat;
+                await Click(Named("pump")!);
+                await Until(() => station.Heat > heat, "a bellows stroke heating the furnace", 2);
+            }
         }
         return station;
     }
@@ -51,22 +59,24 @@ public partial class Game {
     /// <summary>Puts one unit of fuel for a recipe in the backpack.</summary>
     private void GiveFuel(RecipeDef r) => Give(Hosted, FuelFor(r));
 
-    /// <summary>The backpack cell that holds an item, found by the name its tooltip starts with.</summary>
+    /// <summary>The visible backpack cell that holds this item or object key.</summary>
     private ItemSlot BagCellOf(string item) => FindBagCellOf(item) ?? throw new InvalidOperationException($"The backpack shows no {item}.");
 
     /// <summary>
     /// Waits for the backpack to show an item and gives its cell: the page draws what the server gave on its next refresh,
     /// which a slow frame can put off past the frames after the gift.
     /// </summary>
-    private async Task<ItemSlot> ShownBagCellOf(string item) {
-        ItemSlot? cell = null;
-        await Until(() => (cell = FindBagCellOf(item)) != null, $"the backpack showing {item}", 2);
-        return cell!;
-    }
+    private async Task<ItemSlot> ShownBagCellOf(string item) =>
+        (await Until(() => FindBagCellOf(item), cell => cell != null, $"the backpack showing {item}", 2))!;
 
     private ItemSlot? FindBagCellOf(string item) =>
-        bag.FindChildren("*", "GridContainer", true, false)[0].GetChildren().OfType<ItemSlot>()
-            .FirstOrDefault(c => c.TooltipText.StartsWith(world.Describe(item, world.Backpack.Inventory) + " ·", StringComparison.Ordinal));
+        bag.FindChildren("*", "GridContainer", true, false).FirstOrDefault()?.GetChildren().OfType<ItemSlot>()
+            .FirstOrDefault(c => CellShowsItem(c, item));
+
+    /// <summary>Whether the visible cell picks up the given item, including a specific object's key.</summary>
+    private static bool CellShowsItem(ItemSlot cell, string item) =>
+        cell.IsVisibleInTree() && cell.Controls?.Pick?.Invoke() is { } stack
+        && (uint)stack.Slot < (uint)stack.Box.Layout.Count && stack.Box.Layout[stack.Slot].Item == item;
 
     /// <summary>Waits for a station to begin a batch of the recipe: everything it takes was in it, so the next tick started it.</summary>
     private async Task ExpectStarts(Thing station, string recipe, string how) =>
@@ -88,7 +98,6 @@ public partial class Game {
         // The worker's walk to the station is run on the world's own clock, so a slow machine has no part in how long it takes.
         Work(Hosted, WorkerReachSeconds, () => station.Processing && station.Making == recipe);
         Require(station.Processing && station.Making == recipe, $"{recipe} must start {how}, with a worker at it, within {WorkerReachSeconds} seconds of game time.");
-        await Frames();
         Hosted.Fire(crafter);
     }
 
@@ -102,7 +111,8 @@ public partial class Game {
         Require(ProcessRow.ShakesBegun > shakes, $"A double-click on {id} {how} must shake the slots.");
         await Until(() => messages.Posted > posted && messages.Last.StartsWith("Missing ", StringComparison.Ordinal) && missing.All(messages.Last.Contains),
             $"a message that {id} is missing {string.Join(", ", missing)} {how}", 2);
-        await Frames(12);
+        // Give the station its next simulation tick after the refusal to catch any batch it still queued.
+        Hosted.Tick(.1f);
         Require(!station.Processing && station.Making == "", $"{id} must not start {how}.");
     }
 
@@ -125,7 +135,7 @@ public partial class Game {
             await Until(() => station.Burner![FuelFor(r)] == 1 && cursor.Empty, $"{FuelFor(r)} put on the fuel slot of {id}", 2);
         }
         foreach (var (item, amount) in r.Inputs) {
-            GiveInput(item, amount); await Frames(1);
+            GiveInput(item, amount); Settle();
             string carried = world.Data.VesselFor(item) is VesselDef v ? Vessels.First(world.Backpack, v.Empty, v.Liquid, Math.Min(amount, v.Capacity))! : item;
             await Carry(await ShownBagCellOf(carried), Named($"input_{item}")!);
             await Until(() => cursor.Empty, $"{carried} put on the input slot of {id}", 2);

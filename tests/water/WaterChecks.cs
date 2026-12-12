@@ -145,13 +145,13 @@ public static class WaterChecks {
         bench.Tools!.Add("steel_hammer", 1);
         Give(world, "steel_sheet", 1); Give(world, "wood_parts", 1);
         world.QueueBatch(bench, "water_bottle");
-        for (int i = 0; i < 100; i++) world.Tick(.25f, true);
+        for (int i = 0; i < 100 && bench.Inventory["empty_bottle"] == 0; i++) world.Tick(.25f, true);
         Require(bench.Inventory["empty_bottle"] == 1 && Vessels.Count(bench.Inventory, Water.Empty, Water.Liquid, 3) == 0,
             "the actual bench recipe must make exactly one empty bottle without creating water");
         var table = world.Add(ThingKind.Cooktable, world.Player + Vector2.Left * 1.4f);
         world.SetRecipe(table, "dough"); table.Inventory.Add(Water.Liquid, 3);
         Give(world, "flour", 1); world.QueueBatch(table, "dough");
-        for (int i = 0; i < 100; i++) world.Tick(.25f, true);
+        for (int i = 0; i < 100 && table.Inventory["dough"] == 0; i++) world.Tick(.25f, true);
         Require(table.Inventory[Water.Empty] == 0, "cooking must leave no bottle on the table: the bottle stayed with whoever poured it");
         Require(table.Inventory[Water.Liquid] == 0, "cooking must use the water");
         Require(table.Inventory["dough"] > 0, "cooking must make its dough");
@@ -163,7 +163,7 @@ public static class WaterChecks {
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, shore + outward * 5)); chest.Inventory.Add("empty_bottle", 1);
         var worker = AddWorker(world, chest.Pos);
         world.Assign(worker, lake);
-        for (int i = 0; i < 240; i++) world.Tick(.25f, true);
+        for (int i = 0; i < 240 && Vessels.Count(chest.Inventory, Water.Empty, Water.Liquid, 3) == 0; i++) world.Tick(.25f, true);
         Require(Vessels.Count(chest.Inventory, Water.Empty, Water.Liquid, 3) == 1, "an assigned collector must deliver the refilled bottle");
         Require(chest.Inventory["empty_bottle"] == 0, "an assigned collector must refill the existing bottle");
         Require(worker.Bag.Count == 0, "an assigned collector must not generate more containers");

@@ -34,7 +34,7 @@ public sealed class FoodEffects(World world) {
     }
 
     internal float HealthLimit => HealthLimitAt(world.S.Actor, 0);
-    private static float HealthLimitAt(PlayerState p, float seconds) => p.VitaminsLeft > seconds ? OverloadLimit : NormalLimit;
+    internal static float HealthLimitAt(PlayerState p, float seconds) => p.VitaminsLeft > seconds ? OverloadLimit : NormalLimit;
 
     internal float SprintMultiplier => world.S.Actor.CarbLoadLeft > 0 ? 1 + SprintBoost : 1;
 

@@ -28,8 +28,7 @@ public partial class Game {
         await KeyStroke(Key.H);
         await Click(Named($"crew_{worker}")!);
         await Click(FindButton(panel, "Gather…")!);
-        await Frames(2);
-        await Click((Button)resourceList.FindChild("gather_berries", true, false));
+        await Click(await ShownResourceChoice("gather_berries"));
         await Until(() => world.Workers.Single(w => w.Id == worker).Jobs is [Duty { Job: JobKind.Gather, Kind: ThingKind.Berries }],
             "the guest seeing the host's berry-gathering order", 8);
         Button? remove = null;

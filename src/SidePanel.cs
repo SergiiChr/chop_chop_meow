@@ -121,7 +121,7 @@ public partial class SidePanel : MovableWindow {
     public Selection Selection { get; private set; }
     /// <summary>The picture of a cabin door's keyhole and key, which the cabin's page shows.</summary>
     public DoorKeyView DoorKey { get; } = new();
-    public TextureRect HeadingIcon { get; }
+    public ItemTooltipIcon HeadingIcon { get; }
     public Label HeadingTitle { get; }
     public float ScreenWidth => ui.Size.X;
     /// <summary>Left edge of the panel beside any board, measured from the right of the screen, where the player moved it.</summary>
@@ -145,7 +145,7 @@ public partial class SidePanel : MovableWindow {
         sheet = new VBoxContainer { Name = "side_board", Visible = false }; sheet.AddThemeConstantOverride("separation", 12); board.AddChild(sheet);
         var outer = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; outer.AddThemeConstantOverride("separation", 16); frame.AddChild(outer);
         heading = new HBoxContainer(); heading.AddThemeConstantOverride("separation", 12); outer.AddChild(heading);
-        HeadingIcon = Style.Icon(null, 44); HeadingIcon.Visible = false; HeadingIcon.MouseFilter = MouseFilterEnum.Pass; heading.AddChild(HeadingIcon);
+        HeadingIcon = new ItemTooltipIcon(null, 44) { Visible = false }; heading.AddChild(HeadingIcon);
         HeadingTitle = Style.Heading("");
         HeadingTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill; heading.AddChild(HeadingTitle);
         heading.AddChild(kit.HeaderButton("close", "Close · Esc", Close, Style.CloseRound, "close"));
@@ -178,7 +178,7 @@ public partial class SidePanel : MovableWindow {
     public void ClearFrame(bool redrawing = false) {
         sheetPlace = redrawing && sheetScroll != null ? (sheetScroll.ScrollVertical, sheetScroll.CustomMinimumSize.Y) : default;
         while (heading.GetChildCount() > 3) { var extra = heading.GetChild(2); heading.RemoveChild(extra); extra.QueueFree(); }
-        HeadingIcon.Texture = null; HeadingIcon.Visible = false; HeadingIcon.TooltipText = ""; HeadingIcon.SelfModulate = Colors.White;
+        HeadingIcon.Texture = null; HeadingIcon.Visible = false; HeadingIcon.TooltipText = ""; HeadingIcon.Popup = null; HeadingIcon.SelfModulate = Colors.White;
         HeadingTitle.Text = Pages[(int)Page].Title;
         foreach (var child in sheet.GetChildren()) { sheet.RemoveChild(child); child.QueueFree(); }
         board.Visible = false; sheet.Visible = false; sheetScroll = null; pageScroll = null;

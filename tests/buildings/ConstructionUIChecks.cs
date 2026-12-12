@@ -42,7 +42,7 @@ public partial class Game {
         await Click(Named("remove")!);
         Require(player.Mode is ClickMode.Remove && cursor.Empty && !panel.Visible, "A click on the red cross with a plan held must let go of the plan and hand over the remove selector.");
         await KeyStroke(Key.Escape);
-        Drop(Hosted, "wood", 16); Drop(Hosted, "coal", 5); await Frames();
+        Drop(Hosted, "wood", 16); Drop(Hosted, "coal", 5); Settle();
     }
 
     /// <summary>A held plan keeps its turn over the panel and uses it when placed on open ground.</summary>
@@ -74,7 +74,30 @@ public partial class Game {
         await KeyStroke(Key.B); Require(ShownPage() == "Building plans", "B must open the building plans.");
         var plan = Named("build_chest"); Require(plan != null, "Building plans must expose storage construction.");
         await Hover(plan!);
-        Require(HasLabel(panel, "Needs: Wood") && HasLabel(panel, "5 slots"), "Hovering a plan must show its description and required resources.");
+        Require(HasLabel(panel, "Needs: Wood") && HasLabel(panel, "Holds 5 stacks of items."), "Hovering a plan must show its description and required resources.");
+        var hotbarPlan = hotbar.Buttons.First(slot => slot.TooltipText.StartsWith("Storage chest\n"));
+        foreach (var slot in new[] { (ItemSlot)plan!, hotbarPlan }) {
+            var tooltip = slot.Popup!();
+            try {
+                var materials = tooltip.FindChild("requires", true, false);
+                Require(tooltip.FindChild("tooltip_title", true, false) is Label { Text: "Storage chest" }
+                    && tooltip.FindChild("tooltip_description", true, false) is Label { Text: "\"Holds 5 stacks of items.\"" }
+                    && materials != null && HasLabel(materials, "8 Wood")
+                    && materials.FindChildren("*", "TextureRect", true, false).OfType<TextureRect>().Any(icon => icon.Texture == Icons.Of("wood")!)
+                    && HasMouseShortcut(tooltip, "Build", slot == hotbarPlan ? "" : "Double"),
+                    "both plan tooltips must show the Wood icon and quantity alongside the plan's description and Build shortcut");
+                Require(slot == hotbarPlan || HasMouseShortcut(tooltip, "Pick up plan"), "the grid plan should show how to pick up the plan");
+            } finally { tooltip.Free(); }
+        }
+        Require(hotbarPlan.GetTooltip().EndsWith("\nLeft click: Build\nAlt-click: Recipe map"),
+            "the hotbar plan should show Build once and keep the Recipe map shortcut");
+        int wood = world.Backpack["wood"];
+        Give(Hosted, "wood");
+        await Until(() => world.Backpack["wood"] > wood, "the extra wood in the backpack", 2);
+        Require(hotbarPlan.GetTooltip().Contains($"Wood {wood + 1}/8") && ((ItemSlot)plan!).GetTooltip().Contains($"Wood {wood + 1}/8"),
+            "both plan tooltips should report the current wood count in their plain text");
+        Drop(Hosted, "wood", 1);
+
         await DoubleClick(plan!);
         Require(player.Mode.Placing == ThingKind.Chest && !panel.Visible, "A double click on a plan must enter placement mode.");
         await KeyStroke(Key.C);
@@ -84,12 +107,8 @@ public partial class Game {
             if (world.Player.DistanceTo(candidate) <= 3 && world.Construction.PlacementBlock(ThingKind.Chest, candidate) == null) place = candidate;
         }
         Require(place != Vector2.Zero, "A fresh clearing must offer space for construction.");
-        var point = view.Screen(place);
-        var windowPoint = GetViewport().GetFinalTransform() * point;
-        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Position = windowPoint, GlobalPosition = windowPoint, Pressed = true });
-        await Frames();
-        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = windowPoint, Pressed = false });
-        await Frames();
+        await Click(view.Screen(place));
+        await Until(() => world.Things.Any(t => t.Kind == ThingKind.Chest && t.Pos == place), "a ground click placing a chest", 2);
         var chest = world.Things.LastOrDefault(t => t.Kind == ThingKind.Chest);
         Require(chest != null && chest.Rotation == 3 * Mathf.Pi / 2, "A ground click must construct the chest turned the other way by C.");
         Require(player.Mode.Placing == (world.Backpack.Has(world.Data.Buildings[ThingKind.Chest].Cost) ? ThingKind.Chest : null), "A ground click must stay in placement while another chest can be afforded and leave it otherwise.");

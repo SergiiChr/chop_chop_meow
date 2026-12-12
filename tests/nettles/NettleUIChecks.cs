@@ -21,18 +21,27 @@ public partial class Game {
         string before = world.HotbarItem(7);
         Give(Hosted, "nettle", 2); Give(Hosted, "bug_net"); SetHotbarSlot(Hosted, 7, "bug_net");
         await KeyStroke(Key.Tab);
-        await Until(() => FindBagCellOf("nettle")?.TooltipText.Contains("2 total") == true && hotbar.Buttons[7].TooltipText.StartsWith("Hotbar slot 8 · Bug net", StringComparison.Ordinal),
+        await Until(() => FindBagCellOf("nettle") != null && hotbar.Buttons[7].TooltipText.StartsWith("Bug net\n", StringComparison.Ordinal),
             "the nettles showing in the backpack and the bug net on the hotbar", 2);
-        Require(BagCellOf("nettle").TooltipText.Contains("\nIt stings but my grandma used to make ropes out of it.\n"), $"a nettle's tooltip should say what the player says of it on a line of its own: {BagCellOf("nettle").TooltipText}");
-        Require(hotbar.Buttons[7].TooltipText.Contains("\nI can catch all kinds of bugs with this.\n"), $"the bug net's hotbar tooltip should say what the player says of it: {hotbar.Buttons[7].TooltipText}");
-        Require(!BagCellOf("steel_axe").TooltipText.Contains("\n\n") && BagCellOf("steel_axe").TooltipText.Split('\n').Length == 2, "an item with nothing said of it should keep its two tooltip lines");
+        Require(BagCellOf("nettle").TooltipText == "Nettle\n\"It stings but my grandma used to make ropes out of it.\"\nAlt-click: Recipe map",
+            $"a stack must show its item name without the count, then the quoted description and one control on each row: {BagCellOf("nettle").TooltipText}");
+        Require(hotbar.Buttons[7].TooltipText == "Bug net\n\"I can catch all kinds of bugs with this.\"\nLeft click: Equip\nRight click: Equip\nDouble click: Equip\nAlt-click: Recipe map",
+            $"the hotbar must show the same layout: {hotbar.Buttons[7].TooltipText}");
+        var hotbarTooltip = hotbar.Buttons[7].Popup!();
+        try {
+            Require(HasMouseShortcut(hotbarTooltip, "Equip") && HasMouseShortcut(hotbarTooltip, "Equip", right: true)
+                && HasMouseShortcut(hotbarTooltip, "Equip", "Double") && HasMouseShortcut(hotbarTooltip, "Recipe map", "Alt +"),
+                "the hotbar should render each mouse shortcut as an icon while keeping readable fallback text");
+        } finally { hotbarTooltip.Free(); }
+        Require(BagCellOf("steel_axe").TooltipText == "Steel axe\nDouble click: Equip\nAlt-click: Recipe map",
+            "a backpack tool with no status or description should list Equip and Recipe map without blank rows or pickup hints");
         Drop(Hosted, "nettle"); Drop(Hosted, "bug_net"); SetHotbarSlot(Hosted, 7, before);
         await CloseWithEsc();
     }
 
     private async Task CheckRecipeMapShowsTheMalletRopeNeeds() {
         await CloseWithEsc();
-        Achieve(Hosted, "firebug", "nettle_rope", "wood_hammer"); await Frames();
+        Achieve(Hosted, "firebug", "nettle_rope", "wood_hammer"); Settle();
         await Click((Button)hotbar.FindChild("map", true, false));
         var details = (Node)recipeMap.FindChild("map_details", true, false);
         await Click((Control)recipeMap.NodeOf("nettle_rope")!.FindChild("slot", true, false));
@@ -46,7 +55,6 @@ public partial class Game {
         await CloseWithEsc();
         var bench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-1.5f, 0));
         bench.Tools!.Add("steel_hammer", 1);
-        await Frames(4);
         await ClickOn(bench);
         await Until(() => Named("craft_nettle_rope") != null, "the bench's page with the rope card", 2);
         string Popup(string label) => PopupLabel("nettle_rope", label);
@@ -68,11 +76,12 @@ public partial class Game {
         Drop(Hosted, "wood", wood); Drop(Hosted, "wood_parts", parts);
         Hosted.QueueBatch(bench, "bug_net", 2);
         Require(Hosted.Waiting(bench, "bug_net") == 2 && bench.Inventory.Count == 0, $"two bug nets should wait at an empty bench: {Hosted.Waiting(bench, "bug_net")}");
-        await Frames(4);
         await ClickOn(bench);
         await Until(() => Named("craft_nettle_rope") != null, "the bench's page with the rope card", 2);
+        int posted = messages.Posted;
         await DoubleClick(Named("craft_nettle_rope")!);
-        await Frames(40);
+        await Until(() => messages.Posted > posted && messages.Last == "Steel hammer will damage the fibers.",
+            "the bench refusing to use a steel hammer for nettle rope", 2);
         Require(bench.Recipe == "bug_net" && Hosted.Waiting(bench, "bug_net") == 2,
             $"A refused double-click on rope must leave the bench on bug nets with both batches waiting: {bench.Recipe}, {Hosted.Waiting(bench, "bug_net")}.");
         RemoveThings(Hosted, t => t == bench);
