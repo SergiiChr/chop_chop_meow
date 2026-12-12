@@ -25,20 +25,19 @@ public partial class Game {
         await Until(() => guest.Pos.DistanceTo(stood) < .05f, "the host hearing where the guest stopped");
         // By day wolves are calmed and sent home at once.
         RunUntilNight(Hosted); ShutDens(Hosted); SetNeeds(guest, 100, 100, 100);
-        // The wolf the chop aims at is held where it stands, as a howling wolf is: a wolf that bites walks round a still player.
-        var ahead = PlaceWolf(Hosted, new Wolf {
-            Pos = guest.Pos + NetSwingAim * 1.2f,
-            Target = guest.Id,
-            Heading = (-NetSwingAim).Angle(),
-            Howl = 5,
-            HowlLength = 5,
-        });
-        var beside = PlaceWolf(Hosted, new Wolf { Pos = guest.Pos + PlayerControl.KeyDirection(0, 1) * 1.2f, Target = guest.Id });
+        // Both wolves are held where they stand, as howling wolves are, until the chop has landed: a wolf that bites walks
+        // round a still player, and its bite knocks the guest a step and takes their feet, which would move the chop off
+        // the wolf it was aimed at or swallow the swing. How soon the guest's window swings depends on the machine, so the
+        // bite waits for the chop rather than racing it.
+        var ahead = PlaceWolf(Hosted, HowlingAt(guest, guest.Pos + NetSwingAim * 1.2f));
+        var beside = PlaceWolf(Hosted, HowlingAt(guest, guest.Pos + PlayerControl.KeyDirection(0, 1) * 1.2f));
         await Until(() => view.OtherAnimation(guest.Id) == ActorAction.SteelAxeSwing, "the host seeing the guest chop", 10);
         await Until(() => ahead.Health < Hosted.Data.WolfHealth, "the guest's chop landing on the wolf it was aimed at", 5);
         // A steel axe takes 44 to 64 off a wolf's 160.
         Require(ahead.Health is >= 96 and <= 116, $"One chop of a steel axe must take 44 to 64 off the wolf ahead, which has {ahead.Health} left.");
         Require(beside.Health == Hosted.Data.WolfHealth, "A chop must miss a wolf standing to the side of it.");
+        // The wolf to the side ends its howl and goes for the guest.
+        beside.Howl = 0;
         await Until(() => guest.Health <= 85, "a wolf's snap taking 15 health off a guest who stands still", 10);
         await Signaled("fought");
         RemoveWolves(Hosted, wolf => true);
