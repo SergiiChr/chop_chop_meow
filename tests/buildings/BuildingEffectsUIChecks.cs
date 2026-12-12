@@ -14,7 +14,6 @@ public partial class Game {
         var at = ClearSpotNearby();
         var forge = Hosted.Add(ThingKind.Reinforced, at, rotation: Mathf.Pi / 2);
         forge.Heat = 65;
-        await Frames();
         var pool = view.FindChild("Effects", true, false)!.GetChildren().OfType<MeshInstance3D>().ToArray();
         var flue = WorldView.To3(at + new Vector2(.2f, 0), 1.95f);
         await Until(() => pool.Any(p => p.Visible && p.Position.DistanceTo(flue) < .09f),
@@ -29,6 +28,6 @@ public partial class Game {
             "embers spilling from the quarter-turned forge's mouth", 2);
         RemoveThings(Hosted, t => t == forge);
         await CloseWithEsc();
-        Warp(Hosted, home); await Frames();
+        await WarpAndWait(home);
     }
 }

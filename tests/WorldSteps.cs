@@ -223,6 +223,17 @@ internal static class WorldSteps {
     /// <summary>Ticks to the next daytime, with no wolves about.</summary>
     public static void RunUntilMorning(World world) => RunUntilPhase(world, .3f);
 
+    /// <summary>
+    /// Ticks on to the next morning when workers would head home within <paramref name="seconds"/>, or past lunch when it
+    /// falls within them, so a worker set to work now stays on duty that long (<see cref="World.OnDuty"/>).
+    /// </summary>
+    public static void RunUntilOnDutyFor(World world, float seconds) {
+        var data = world.Data;
+        float now = world.DayPhase * data.DaySeconds, lunch = data.LunchHour * data.HourSeconds;
+        if (now + seconds >= data.DuskStarts * data.DaySeconds) RunUntilMorning(world);
+        else if (now + seconds >= lunch && now < lunch + data.HourSeconds) RunUntilPhase(world, (lunch + data.HourSeconds) / data.DaySeconds);
+    }
+
     /// <summary>Ticks to just after nightfall, late enough for wolves to hunt.</summary>
     public static void RunUntilNight(World world) => RunUntilPhase(world, world.Data.NightStarts + .02f);
 
@@ -235,10 +246,10 @@ internal static class WorldSteps {
         Require(world.Players.All(p => p.SleepingAt == 0), "sleep should finish within two minutes of simulated frames");
     }
 
-    /// <summary>Runs the world for a time with the player kept fed and watered, in ticks of <paramref name="step"/> seconds.</summary>
-    public static void SafeTick(World world, float seconds, float step = Step) {
+    /// <summary>Advances normal ticks with the player fed and watered, up to the time limit or until the condition holds.</summary>
+    public static void SafeTick(World world, float seconds, float step = Step, Func<bool>? until = null) {
         Nourished(world);
-        while (seconds > 0) {
+        while (seconds > 0 && until?.Invoke() != true) {
             float dt = Math.Min(step, seconds);
             world.Tick(dt);
             seconds -= dt;

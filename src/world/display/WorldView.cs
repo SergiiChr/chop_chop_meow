@@ -37,15 +37,13 @@ public partial class WorldView : Node3D {
     public bool Paused;
     private bool worldReplaced;
     private readonly CombatReactions combatReactions = new();
-    /// <summary>Where blows have just landed, and until when the bodies there hold still.</summary>
+    /// <summary>Where blows have just landed, and until when the bodies there hold their pose, as the game holds their place.</summary>
     private readonly List<(Vector2 At, float Until)> hitStops = new(4);
-    /// <summary>Seconds the bodies at a blow hold still as it lands, so it reads as heavy, and how near it they stand.</summary>
-    private const float HitStopSeconds = .07f, HitStopReach = 1.7f;
 
-    /// <summary>Whether a body at <paramref name="at"/> holds still for a blow that has just landed by it.</summary>
+    /// <summary>Whether a body at <paramref name="at"/> holds still for a blow that has just landed by it (<see cref="World.HitStopSeconds"/>).</summary>
     private bool HitStopped(Vector2 at) {
         foreach (var stop in hitStops)
-            if (Elapsed < stop.Until && stop.At.DistanceSquaredTo(at) < HitStopReach * HitStopReach) return true;
+            if (Elapsed < stop.Until && stop.At.DistanceSquaredTo(at) < World.HitStopReach * World.HitStopReach) return true;
         return false;
     }
     private readonly LocalCombatWindup localWindup = new();
@@ -159,13 +157,10 @@ public partial class WorldView : Node3D {
     public InsideDoorPOV InsideDoorPOV { get; } = new();
     /// <summary>Draws wolves tugging players out of cabin doorways.</summary>
     private readonly TugView tugs;
-    /// <summary>Where wolves stand round a fallen player.</summary>
-    private readonly FeedingSpots feeding;
 
     public WorldView() {
         doorways = new DoorwayView(() => World, StateOf);
         tugs = new TugView(() => World, StateOf, DrawsAt);
-        feeding = new FeedingSpots(wolves);
     }
     // The host keeps the original teal; each guest keeps the first one free when it joined.
     internal static readonly string[] Shirts = { "2f7f86", "a8473a", "7a5c9e", "c9a23b" };
@@ -459,7 +454,7 @@ public partial class WorldView : Node3D {
             World.Player.DistanceSquaredTo(hit.At) > World.Data.SightRadius * World.Data.SightRadius) return;
         if (hit.Fatal) RememberCorpseStart(hit.Kind, hit.Id, hit.At);
         combatReactions.Hit(hit, Elapsed);
-        hitStops.Add((hit.At, Elapsed + HitStopSeconds));
+        hitStops.Add((hit.At, Elapsed + World.HitStopSeconds));
         var away = To3(hit.Direction);
         var contact = To3(hit.At, hit.Height) - away * .16f;
         float ground = hit.CaveFloor ?? World.WalkingHeight(hit.At);
@@ -1171,7 +1166,9 @@ public partial class WorldView : Node3D {
             mauledFrom = PinningWolf(World.Me.Id)?.Pos ?? (downedFor == 0 ? World.Player + Vector2.Down : mauledFrom);
             // Facing the wolf, the player goes over backwards with it on top; one yanked out of a doorway falls back still facing the door.
             action = World.Dead ? ActorAction.Devoured : downedFor < ActorAnimation.FallBackSeconds ? ActorAction.FallBack : ActorAction.Mauled;
-            target = fallsBack ? World.Player - World.Doorways.OutOfDoorAt(World.Me.DoorCabin) : mauledFrom; subject = null;
+            // It falls the way the game has it go over, which the wolves on it are placed by.
+            target = World.Me.DownedToward != Vector2.Zero ? World.Player + World.Me.DownedToward
+                : fallsBack ? World.Player - World.Doorways.OutOfDoorAt(World.Me.DoorCabin) : mauledFrom; subject = null;
             downedFor += dt;
         } else downedFor = 0;
         if (World.Me.PierShed != 0 || World.Me.BoatId != 0) {
@@ -1179,7 +1176,7 @@ public partial class WorldView : Node3D {
             subject = null;
         }
         var at = World.Player;
-        var door = doorways.AtDoor(World.Me, player, dt, ActorAnimation.SwingsOnTheMove(action));
+        var door = doorways.AtDoor(World.Me, player);
         if (door is DoorShown shown) {
             at = shown.At; target = shown.Facing; action = shown.Action; subject = null;
             if (ActorAnimation.SwingsOnTheMove(pulseAction)) pulseRemaining = 0;
@@ -1188,7 +1185,8 @@ public partial class WorldView : Node3D {
         bool aims = AimsShotgun(World.Me, action, player, door != null);
         if (aims) { action = ActorAction.Aim; target = at + Vector2.FromAngle(World.Me.Aim); subject = null; }
         bool stopped = HitStopped(World.Player);
-        player.Update(stopped ? player.Position : at, action, target, stopped ? 0 : dt, aims || (door?.Backing ?? false),
+        // By a blow that has just landed the body holds its pose, drawn where the game has it.
+        player.Update(at, action, target, stopped ? 0 : dt, aims || (door?.Backing ?? false),
             ActorAnimation.SwingsOnTheMove(action) ? target : null, playedTime: KindlingTime(action, World.Me));
         if (FirstPerson && door == null &&
             action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt or ActorAction.Kindle or ActorAction.Aim) {
@@ -1450,8 +1448,8 @@ public partial class WorldView : Node3D {
                 subject = null;
                 bool fallsBack = FallsBack(p.Id);
                 action = p.RespawnIn > 0 ? ActorAction.Devoured : other.DownedFor < ActorAnimation.FallBackSeconds ? ActorAction.FallBack : ActorAction.Mauled;
-                facing = fallsBack ? p.Pos - World.Doorways.OutOfDoorAt(p.DoorCabin)
-                    : PinningWolf(p.Id)?.Pos ?? p.Pos + Vector2.Down;
+                facing = p.DownedToward != Vector2.Zero ? p.Pos + p.DownedToward
+                    : fallsBack ? p.Pos - World.Doorways.OutOfDoorAt(p.DoorCabin) : PinningWolf(p.Id)?.Pos ?? p.Pos + Vector2.Down;
                 other.DownedFor += dt;
             } else other.DownedFor = 0;
             if (p.PierShed != 0 || p.BoatId != 0) {
@@ -1459,7 +1457,7 @@ public partial class WorldView : Node3D {
                 subject = null;
             }
             var at = p.Pos;
-            var door = doorways.AtDoor(p, state, dt, ActorAnimation.SwingsOnTheMove(action));
+            var door = doorways.AtDoor(p, state);
             if (door is DoorShown shown) {
                 at = shown.At; facing = shown.Facing; action = shown.Action; subject = null;
                 if (ActorAnimation.SwingsOnTheMove(other.Pulse)) other.PulseRemaining = 0;
@@ -1475,7 +1473,7 @@ public partial class WorldView : Node3D {
             bool aims = AimsShotgun(p, action, state, door != null);
             if (aims) { action = ActorAction.Aim; facing = at + Vector2.FromAngle(p.Aim); subject = null; }
             bool stopped = HitStopped(p.Pos);
-            state.Update(stopped ? state.Position : at, action, facing, stopped ? 0 : dt, aims || (door?.Backing ?? steered),
+            state.Update(at, action, facing, stopped ? 0 : dt, aims || (door?.Backing ?? steered),
                 ActorAnimation.SwingsOnTheMove(action) ? facing : null, playedTime: KindlingTime(action, p));
             state.Mark = Mark(subject, state, action);
             other.PulseRemaining = Math.Max(0, other.PulseRemaining - dt);
@@ -2013,14 +2011,14 @@ public partial class WorldView : Node3D {
         props[t.Id] = prop;
         prop.Root.Position = RestsAt(t);
         if (prop is HumanCorpseProp body && t.HumanCorpse is { VisibleAfter: 0 } corpse) {
-            body.LandAt(HumanCorpseLanding(t, corpse.FallYaw, prop.Root.Position.Y));
+            body.LandAt(World.CombatCorpses.Landing(t, corpse.FallYaw));
             if (corpseStarts.Remove(CorpseActor(corpse), out var start)) body.StartFrom(start.Pose, prop.Root.Position);
         }
         // A fresh carcass keeps the heading of the wolf model it replaces.
         // It also waits for the killing blow to land, and is thrown back from where the wolf stood.
         if (prop is CarcassProp carcass && Dying(t.Pos) is { } dying) {
             prop.Body.Rotation = new Vector3(0, dying.Yaw, 0);
-            carcass.From = dying.Root.Position - prop.Root.Position; carcass.HitIn = SwingLands(dying.Last + dying.KnockBack).In;
+            carcass.From = dying.Root.Position - prop.Root.Position; carcass.HitIn = SwingLands(dying.Last).In;
             carcass.Wolf.FallFrom(dying);
         }
         if (prop is CarcassProp shot && t.Wound != Wound.None) {
@@ -2088,37 +2086,6 @@ public partial class WorldView : Node3D {
         thing.HumanCorpseId != 0 && thing.CaveFloor == null && Watched(thing.Pos) &&
         World.Find(thing.HumanCorpseId)?.HumanCorpse is { VisibleAfter: 0 } corpse &&
         World.Time - corpse.DiedAt < HumanCorpseProp.RecoveryBoxSeconds;
-
-    /// <summary>The first supported place for a human body to land clear of the recovery box at its feet.</summary>
-    private Vector3 HumanCorpseLanding(Thing corpse, float fallYaw, float floor) {
-        var away = Vector2.FromAngle(fallYaw);
-        var across = away.Orthogonal();
-        if ((corpse.Id & 1) != 0) across = -across;
-        ReadOnlySpan<Vector2> options = [
-            away * .63f + across * .68f,
-            away * .63f - across * .68f,
-            away * 1.08f
-        ];
-        foreach (var offset in options) {
-            var hips = corpse.Pos + offset + away * (FallBackView.FallHips - FallBackView.KnockDownSlide);
-            if (!OnFloor(hips, out float height) || !OnFloor(hips + away * .74f, out _) ||
-                !OnFloor(hips - away * .65f, out _) || !OnFloor(hips + across * .27f, out _) ||
-                !OnFloor(hips - across * .27f, out _)) continue;
-            return To3(offset, height - floor);
-        }
-        return Vector3.Zero;
-
-        bool OnFloor(Vector2 at, out float height) {
-            const float acceptableStep = .12f;
-            if (corpse.CaveFloor != null) {
-                bool room = ValleyCaves.Map.Stand(at, floor, out var spot);
-                height = spot.Floor;
-                return room && Math.Abs(height - floor) <= acceptableStep;
-            }
-            height = World.WalkingHeight(at);
-            return Math.Abs(height - floor) <= acceptableStep && World.CanStand(at);
-        }
-    }
 
     /// <summary>Whether a model whose thing has left the world plays its way out: a felled tree, and a stump or bush that was dug out rather than built over.</summary>
     private bool Departs(Prop prop) => prop is TreeProp || prop is DugProp && !BuiltOver(prop.Look.Pos);
@@ -2238,7 +2205,7 @@ public partial class WorldView : Node3D {
                     tree.Sway.Basis = TreeShake(prop.Shake).Scaled(Vector3.One * TreePlanting.BaseScale(tree.Id) * tree.GrowthScale);
                 break;
             case FirebugProp bug:
-                FirebugShape.Fly(bug, t.Id, World.Firebugs.At(t), World.Firebugs.DartSpeed, Elapsed, dt);
+                FirebugShape.Fly(bug, t.Id, World.Firebugs.At(t), Elapsed, dt);
                 break;
             case DugProp dug:
                 float worked = Clocked(dug.Worked, t.Progress, live, dt);
@@ -2691,19 +2658,22 @@ public partial class WorldView : Node3D {
     internal Vector2? DrawnAt(Wolf wolf) => wolves.TryGetValue(wolf, out var model) ? new Vector2(model.Root.Position.X, model.Root.Position.Z) : null;
 
     private void SyncWolves(float dt) {
-        feeding.Remember(World.Wolves);
         foreach (var wolf in World.Wolves) {
             if (!wolves.TryGetValue(wolf, out var model)) {
                 model = new WolfModel { Last = wolf.Pos, Yaw = ActorAnimation.Yaw(Hunted(wolf) - wolf.Pos, 0), Ground = walkingGround ??= p => World.WalkingHeight(p) };
                 scene.AddChild(model.Root); wolves[wolf] = model;
             }
-            // A wolf at a blow that has just landed holds its pose and its place, then catches up.
-            if (HitStopped(wolf.Pos)) continue;
+            // A wolf at a blow that has just landed holds its pose, and stays drawn where the game has it, which holds it too.
+            if (HitStopped(wolf.Pos)) {
+                model.Root.Position = new Vector3(wolf.Pos.X, model.Root.Position.Y, wolf.Pos.Y);
+                model.Last = wolf.Pos;
+                continue;
+            }
             var hunted = Hunted(wolf);
             var moved = wolf.Pos - model.Last;
             model.Last = wolf.Pos;
-            if (wolf.DoorCheck is >= DoorCheckStage.Scratching and <= DoorCheckStage.Launching && World.Find(wolf.DoorCheckCabin) is Thing checkedCabin) {
-                DoorCheckView.Show(wolf, model, checkedCabin, Elapsed + wolf.Id % 7, dt, DrawsAt(wolf.Pos));
+            if (wolf.DoorCheck is >= DoorCheckStage.Scratching and <= DoorCheckStage.Launching && World.Find(wolf.DoorCheckCabin) is Thing) {
+                DoorCheckView.Show(wolf, model, Elapsed + wolf.Id % 7, dt, DrawsAt(wolf.Pos));
                 continue;
             }
             if (wolf.Tugging && tugs.ShowTugging(wolf, model, Elapsed, dt)) continue;
@@ -2714,26 +2684,12 @@ public partial class WorldView : Node3D {
             if (WolfCounter.Active(wolf)) { ShowWolfCounter(wolf, model, hunted, moved, dt); continue; }
             model.CounterStage = WolfCounterStage.None; model.CounterHitIn = 0;
             if (wolf.Pinning && wolf.LungeFrom != Vector2.Zero && tugs.ShowLunging(wolf, model, Elapsed, dt)) continue;
-            // A blow lands in the world as the swing comes down and throws the wolf back there at once; the model hops back from where it stood.
-            // The blow can reach this machine a moment before the swing it shows comes down: the model stands until it does.
+            // A blow lands and the wolf recoils: the game hops it back while it is in the air, at an even pace, so its paws never slide.
             if (wolf.Stagger > model.Stagger) {
-                model.KnockBack -= moved; moved = Vector2.Zero;
-                (model.HitIn, model.Striker) = SwingLands(wolf.Pos + model.KnockBack);
-                model.Struck = true; model.Recoiling = 0;
-            }
+                model.Recoiling = WolfModel.RecoilSeconds; moved = Vector2.Zero;
+                FurAndEmbers(To3(wolf.Pos, .6f)); Sounds?.Play("wolf_hit", wolf.Pos);
+            } else model.Recoiling = Math.Max(0, model.Recoiling - dt);
             model.Stagger = wolf.Stagger;
-            if (model.Struck) {
-                model.HitIn = Math.Max(0, model.HitIn - dt);
-                if (model.HitIn == 0) {
-                    var at = wolf.Pos + model.KnockBack;
-                    model.Struck = false; model.Recoiling = WolfModel.RecoilSeconds; model.KnockBackFrom = model.KnockBack; FurAndEmbers(To3(at, .6f)); Sounds?.Play("wolf_hit", at);
-                }
-            } else if (model.Recoiling > 0) {
-                // The wolf goes back only while it is in the air, at an even pace, so its paws never slide.
-                model.Recoiling = Math.Max(0, model.Recoiling - dt);
-                float hop = Math.Min(1, (1 - model.Recoiling / WolfModel.RecoilSeconds) / WolfModel.HopShare);
-                model.KnockBack = model.KnockBackFrom * (1 - hop);
-            } else model.KnockBack = Vector2.Zero;
             bool fire = wolf.Target != 0 && World.FireDeters(wolf, hunted);
             bool follows = wolf.Following || fire;
             // A circling wolf turns its head to its player now and then.
@@ -2750,45 +2706,34 @@ public partial class WorldView : Node3D {
             model.Recover = wolf.Recover;
             bool skidding = wolf.Skid > 0;
             bool committed = landed || WolfSnap.Active(wolf) || wolf.Recover > 0 || wolf.Pinning || skidding;
-            bool struck = model.Struck || model.Recoiling > 0, running = moved.LengthSquared() > 1e-6f && !wolf.Feeding && !struck;
-            // No faster than a wolf backs off.
-            bool slow = moved.Length() <= dt * WolfBodies.BackOffSpeed + 1e-4f;
-            // Easing back from its player to biting distance, a wolf steps backward still facing them.
-            bool backing = running && (wolf.Jump?.RunUp == WolfRunUp.BackingUp || !wolf.Aggressive && wolf.Flee <= 0 && !follows
-                && moved.Dot(hunted - wolf.Pos) < 0 && slow);
-            // A scared or galloping wolf turns fast. At a walk or a trot, one that sets off far from the way it faces turns
-            // round where it stands first, and only then goes after its place in the world.
-            bool fast = wolf.Jump?.RunUp == WolfRunUp.Running || wolf.Aggressive || wolf.Galloping || wolf.Flee > 0;
-            bool threatening = wolf.Threaten > 0;
-            bool turnsRound = running && !backing && !fast && moved.Normalized().Dot(ActorAnimation.Forward(model.Yaw)) < WolfModel.SetsOffWithin;
-            // Where it is drawn away from its place in the world, after turning round or letting go of a player it tugged,
-            // closes up only as it walks, so it never slides.
-            var drifted = model.Drift;
-            model.Drift = committed || threatening ? Vector2.Zero
-                : turnsRound ? model.Drift - moved
-                : model.Drift.MoveToward(Vector2.Zero, WolfModel.CatchingUp(moved.Length(), dt));
-            float walked = (moved + model.Drift - drifted).Length(), faced = model.Yaw;
-            // A struck wolf keeps facing whoever hit it; a running one turns into its path.
-            var facing = threatening ? Vector2.FromAngle(wolf.Heading) :
-                struck ? model.Striker - wolf.Pos - model.KnockBack : wolf.Jump is WolfJump approach ? approach.Forward :
-                running && !backing ? moved : hunted - wolf.Pos;
-            // A struck wolf snaps round to whoever hit it; otherwise the head turns first and the body follows, leaning in.
-            // Reversing, its body still faces the old way for a moment: it brakes rather than running backward.
+            bool struck = model.Recoiling > 0, fast = WolfTurns.Fast(wolf), threatening = wolf.Threaten > 0;
+            // The body faces the way the game has turned it, eased between updates as its place is; the head turns ahead of
+            // it toward the way the wolf means to go, and it leans into the turn.
+            float faced = model.Yaw, facingYaw = ActorAnimation.Yaw(Vector2.FromAngle(wolf.Facing), model.Yaw);
             bool braking = false;
-            if (struck) {
-                model.Yaw = Mathf.LerpAngle(model.Yaw, ActorAnimation.Yaw(facing, model.Yaw), Math.Min(1, dt * 16)); model.Turning.Hold(model.Yaw);
-                model.Root.Rotation = new Vector3(0, model.Yaw, 0);
-            } else if (committed || threatening) {
-                model.Yaw = ActorAnimation.Yaw(Vector2.FromAngle(wolf.Heading), model.Yaw);
-                model.Turning.Hold(model.Yaw); model.Glance = 0;
-                model.Root.Rotation = new Vector3(0, model.Yaw, 0);
-            } else braking = model.TurnToward(facing, moved, dt, running, fast, backing);
-            // Turning where it stands, it comes round about its hips, its forepaws stepping round them.
+            // On its way to a cabin's door it looks the way it walks: its heading stays the one it patrols on after, and
+            // where it stands still a moment its head stays as it is.
+            float headYaw = wolf.DoorCheck != DoorCheckStage.Coming ? ActorAnimation.Yaw(Vector2.FromAngle(wolf.Heading), model.Yaw)
+                : moved.Length() > dt * WolfTurns.MovesFrom ? ActorAnimation.Yaw(moved.Normalized(), model.Yaw) : model.Yaw + model.Turning.Look;
+            if (committed || threatening || struck) {
+                model.Yaw = committed || threatening ? facingYaw : Mathf.LerpAngle(model.Yaw, facingYaw, 1 - MathF.Exp(-dt * Net.GlideRate));
+                model.Turning.Hold(model.Yaw); model.Root.Rotation = new Vector3(0, model.Yaw, 0);
+                if (!struck) model.Glance = 0;
+            } else braking = model.Face(Mathf.LerpAngle(model.Yaw, facingYaw, 1 - MathF.Exp(-dt * Net.GlideRate)),
+                headYaw, moved, dt, fast, wolf.Jump?.RunUp == WolfRunUp.BackingUp);
             float turned = Mathf.AngleDifference(faced, model.Yaw);
+            // Turning where it stands, it comes round about its hips, or its middle on its way to a door: the game swings its
+            // middle round them or leaves it be, which is no stride.
+            var swung = (ActorAnimation.Forward(model.Yaw) - ActorAnimation.Forward(faced)) * WolfTurns.HipsBehind;
+            bool pivots = !fast && !committed && !struck && Math.Min((moved - swung).Length(), moved.Length()) <= dt * WolfTurns.MovesFrom;
+            // Moves are judged by their pace, not by how far one frame took the wolf, so it moves alike at any frame rate.
+            bool running = !pivots && moved.Length() > dt * WolfTurns.MovesFrom && !wolf.Feeding && !struck;
+            bool backing = running && wolf.Target != 0 && World.WolfTurns.Backs(wolf, moved, hunted, dt);
+            float walked = moved.Length();
+            // Reversing at a gallop, its body still faces the old way for a moment: it brakes rather than running backward.
+            braking &= running && !backing;
             // A howling wolf has turned already and keeps its paws planted.
-            bool stepsRound = !committed && !struck && !fast && wolf.Howl <= 0 && (turnsRound || !running) && dt > 0
-                && Math.Abs(turned) > WolfModel.StepsRoundFrom * dt;
-            if (stepsRound) model.Drift += (ActorAnimation.Forward(model.Yaw) - ActorAnimation.Forward(faced)) * WolfModel.HipsBehind;
+            bool stepsRound = pivots && wolf.Howl <= 0 && Math.Abs(turned) > WolfModel.StepsRoundFrom * dt;
             model.Root.Visible = DrawsAt(wolf.Pos);
             bool wary = follows || HuntedTorchLit(wolf);
             bool striding = WolfSnap.Winding(wolf);
@@ -2796,11 +2741,10 @@ public partial class WorldView : Node3D {
             float drive = striding ? 0 : 1 - left / flight;
             float rise = 0;
             if (!wolf.Pinning) model.Pinned = 0;
-            if (model.Struck) model.Stand(Elapsed + wolf.Id % 7, dt, true);
-            else if (model.Recoiling > 0) model.Recoil(1 - model.Recoiling / WolfModel.RecoilSeconds, dt, threatening);
+            if (model.Recoiling > 0) model.Recoil(1 - model.Recoiling / WolfModel.RecoilSeconds, dt, threatening);
             else if (threatening && !wolf.Feeding) model.Threaten(Elapsed + wolf.Id % 7, dt);
             else if (wolf.Leap > 0 && !striding) {
-                model.Leap(drive, dt, jawsUp: FallBackView.Throat(Vector3.Zero, Vector2.Up, 0).Y);
+                model.Leap(drive, dt, jawsUp: Knockdown.Throat(Vector3.Zero, Vector2.Up, 0).Y);
                 rise = Movement.Rise(drive * flight, flight);
             } else if (wolf.Feeding) {
                 if (wolf.Pinning) {
@@ -2827,12 +2771,9 @@ public partial class WorldView : Node3D {
                 || wolf.Follow == FollowStage.Routed) && !backing, wary, striding);
             else if (wolf.Follow == FollowStage.Braced) model.Brace(Elapsed + wolf.Id % 7, dt);
             else model.Stand(Elapsed + wolf.Id % 7, dt, wary);
-            var stands = wolf.Pos + model.KnockBack + model.Drift;
+            var stands = wolf.Pos;
             var place = To3(stands, World.WalkingHeight(stands) + rise);
-            if (wolf.Pinning) place = AtTheThroat(model, hunted);
-            else model.Toward = Vector2.Zero;
-            if (wolf.Feeding && !wolf.Pinning && Eaten(wolf) is var (body, bodyRig)) place = feeding.Place(wolf, model, body, bodyRig, dt);
-            else { model.Fed = 0; model.FeedSide = 0; }
+            if (!wolf.Pinning) model.Toward = Vector2.Zero;
             model.Root.Position = place;
             // Only a wolf in sight has its paws set on the ground; one coming into sight stands where its pose has it.
             if (model.Root.Visible) model.Plant();
@@ -2850,8 +2791,7 @@ public partial class WorldView : Node3D {
         model.JumpClock = Math.Abs(model.JumpClock - jump.Time) > .1f ? jump.Time : Math.Min(seconds, model.JumpClock + dt);
         float t = model.JumpClock / seconds;
         var at = jump.At(t);
-        model.KnockBack = model.Drift = Vector2.Zero;
-        model.Struck = false; model.Recoiling = 0;
+        model.Recoiling = 0;
         model.Root.Visible = DrawsAt(at);
         model.Root.Position = To3(at, jump.HeightAt(t));
         model.Yaw = ActorAnimation.Yaw(jump.Forward, model.Yaw);
@@ -2868,8 +2808,7 @@ public partial class WorldView : Node3D {
         bool changed = model.CounterStage != stage;
         int previousDust = (int)(model.CounterProgress * 4);
         model.CounterStage = stage; model.CounterProgress = progress;
-        model.KnockBack = model.Drift = Vector2.Zero;
-        model.Struck = false; model.Recoiling = model.Recover = 0; model.WasAttacking = false; model.Stagger = wolf.Stagger;
+        model.Recoiling = model.Recover = 0; model.WasAttacking = false; model.Stagger = wolf.Stagger;
         model.Root.Visible = DrawsAt(wolf.Pos);
         model.Root.Position = To3(wolf.Pos, World.WalkingHeight(wolf.Pos) + WolfCounter.Height(wolf));
         model.Yaw = ActorAnimation.Yaw(Vector2.FromAngle(wolf.Heading), model.Yaw);
@@ -2906,7 +2845,7 @@ public partial class WorldView : Node3D {
     }
 
     /// <summary>Seconds into its door check at a cabin a wolf is drawn at, or as the world has it for one not drawn at the door yet.</summary>
-    private float DoorCheckClock(Wolf wolf) => wolves.TryGetValue(wolf, out var model) && model.Motion == WolfMotion.Door ? model.DoorCheckClock : DoorCheckView.Clock(wolf.DoorCheck, wolf.DoorCheckTime);
+    private float DoorCheckClock(Wolf wolf) => wolves.TryGetValue(wolf, out var model) && model.Motion == WolfMotion.Door ? model.DoorCheckClock : DoorCheckPath.Clock(wolf.DoorCheck, wolf.DoorCheckTime);
 
     /// <summary>Seconds a player left inside a cabin goes on seeing the one a wolf takes out of it.</summary>
     private const float TakenOutSeconds = .9f;
@@ -2930,19 +2869,12 @@ public partial class WorldView : Node3D {
         InsideDoorPOV.Finish();
     }
 
-    /// <summary>Places the wolf at the player's throat as they fall, then holds its paws where they landed.</summary>
-    private static Vector3 AtTheThroat(WolfModel model, Vector2 hunted) {
-        if (model.Pinned > ActorAnimation.FallBackSeconds) return model.Root.Position;
-        var held = FallBackView.Throat(To3(hunted), model.Toward, model.Pinned) - model.Root.Basis * model.Bite;
-        return model.StandsAt(new Vector2(held.X, held.Z));
-    }
-
     /// <summary>
     /// Poses a wolf pinning the player it hunts, <see cref="WolfModel.Pinned"/> seconds after its jaws reached their throat: reared
     /// up to hold it as they go down, then leaning to keep its jaws on it where they lie, with its forepaws at <paramref name="chest"/>.
     /// </summary>
     private static void PinAt(WolfModel model, Vector2 hunted, (Vector3 Left, Vector3 Right)? chest, float time, float dt) {
-        var throat = FallBackView.Throat(model.StandsAt(hunted), model.Toward, model.Pinned);
+        var throat = Knockdown.Throat(model.StandsAt(hunted), model.Toward, model.Pinned);
         bool lying = model.Pinned > ActorAnimation.FallBackSeconds;
         model.Feed(time, dt, true, model.Pinned / ActorAnimation.FallBackSeconds, chest: chest, jawsUp: lying ? null : throat.Y - model.StandsAt(new Vector2(model.Root.Position.X, model.Root.Position.Z)).Y, jaws: lying ? model.Root.Transform.AffineInverse() * throat : null);
     }
@@ -2960,22 +2892,6 @@ public partial class WorldView : Node3D {
     internal ActorRig? RigOf(int id) => id == World.Me.Id ? playerRig : others.TryGetValue(id, out var other) ? other.Rig : null;
     /// <summary>How a player is drawn, or null for one not drawn yet.</summary>
     private ActorState? StateOf(int id) => id == World.Me.Id ? player : others.TryGetValue(id, out var other) ? other.State : null;
-
-    /// <summary>A drawn player lying fallen to wolves, or null.</summary>
-    private (ActorState State, ActorRig Rig)? Fallen(int player) =>
-        StateOf(player) is { Action: ActorAction.Mauled or ActorAction.Devoured } state && RigOf(player) is ActorRig rig ? (state, rig) : null;
-
-    /// <summary>
-    /// The drawn body a feeding wolf eats, and the rig that draws it: the player it hunts lying fallen, or the body it
-    /// eats, drawn as the player lying pinned until they respawn and as a body after that. Null while neither is drawn.
-    /// </summary>
-    private ((Vector2 Feet, Vector2 Length) Body, ActorRig Rig)? Eaten(Wolf wolf) {
-        if (Fallen(wolf.Target) is var (hunted, huntedRig)) return (FeedingSpots.BodyLine(hunted), huntedRig);
-        if (World.Find(wolf.Meal)?.HumanCorpse is not HumanCorpse corpse) return null;
-        if (corpse.Kind == HumanCorpseKind.Player && Fallen(corpse.ActorId) is var (lying, lyingRig))
-            return (FeedingSpots.BodyLine(lying), lyingRig);
-        return props.GetValueOrDefault(wolf.Meal) is HumanCorpseProp body && body.Body.Visible ? (body.BodyLine(), body.Rig) : null;
-    }
 
     /// <summary>Tufts of fur knocked loose by a hit, and embers off a burning torch.</summary>
     private void FurAndEmbers(Vector3 at) {
@@ -3369,7 +3285,12 @@ public partial class WorldView : Node3D {
                 : hovered is { Kind: ThingKind.Pier, PierStage: PierStage.Open } ? PierSite.ToWorld(hovered, PierSite.Shed)
                 : World.Diary.At(hovered);
             if (hovered is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) top = .3f;
-            Tag(Screen(at, (hovered.CaveFloor ?? 0) + top + .2f) - new Vector2(0, 8), hovered.Kind == ThingKind.Water ? "Collect water" : World.Data.Name(hovered.Kind));
+            string title = hovered.Kind switch {
+                ThingKind.Water => "Collect water",
+                ThingKind.Pile when InSight(hovered) => World.PileTitle(hovered),
+                _ => World.Data.Name(hovered.Kind)
+            };
+            Tag(Screen(at, (hovered.CaveFloor ?? 0) + top + .2f) - new Vector2(0, 8), title);
         }
         foreach (var w in World.Workers) {
             if (!World.Sees(w) || w.Id != HoverWorker && w.Id != Selection.Worker) continue;

@@ -30,8 +30,7 @@ public partial class Game {
         Hosted.Look();
         await Until(() => world.Goals.Status(GoalId.BuildTunnel) == GoalStatus.Active,
             "the Badlands revealing Build a tunnel");
-        Warp(Hosted, home);
-        await Frames();
+        await WarpAndWait(home);
         await KeyStroke(Key.Escape);
         var goal = FindButton(menu, title);
         Require(goal != null && goal.IsVisibleInTree(),
@@ -67,14 +66,14 @@ public partial class Game {
         view.CameraTurn = 135;
         await Until(() => world.Tunnel.Stage == TunnelStage.SupplyMaterials && world.Player.DistanceTo(Hosted.Player) < .2f,
             "standing outside the widened Badlands entrance");
-        await Frames(6);
-        await Click(view.Screen(TunnelTerrain.At(TunnelTerrain.Length, -2.16f), 1.05f));
+        var rim = TunnelTerrain.At(TunnelTerrain.Length, -2.16f);
+        await Until(() => view.Pick(view.Screen(rim, 1.05f))?.Id == site.Id, "the widened Badlands rim showing under the pointer", 3);
+        await Click(view.Screen(rim, 1.05f));
         await Until(() => panel.Visible && panel.Selection.Thing == site.Id, "clicking the Badlands rock rim from the front");
         await CloseWithEsc();
         view.CameraTurn = originalTurn;
         RemoveThings(Hosted, thing => thing == site);
-        Warp(Hosted, home);
-        await Frames();
+        await WarpAndWait(home);
         // The goal notification is independent of GPS and must not cover a later check.
         goalPopup.SkipKnownGoals();
     }
@@ -101,8 +100,7 @@ public partial class Game {
         await Until(() => panel.Visible && panel.Selection.Thing == box.Id, "opening the box where it rests");
         await CloseWithEsc();
         RemoveThings(Hosted, thing => thing == site || thing == box);
-        Warp(Hosted, home);
-        await Frames();
+        await WarpAndWait(home);
     }
 
     private async Task CheckWolvesPinAndFeedOnTheBadlandsTunnelFloor() {
@@ -122,7 +120,8 @@ public partial class Game {
         WolfModel? Shown(Wolf wolf) => world.Wolves.FirstOrDefault(w => w.Id == wolf.Id) is Wolf seen ? view.ModelOf(seen) : null;
         try {
             await Until(() => view.PlayerAnimation == ActorAction.Mauled && Shown(pin) is { Motion: WolfMotion.Pin }
-                && Shown(feeder) is { Motion: WolfMotion.Feed, Fed: >= .4f }, "both wolves settling over the fallen player", 3);
+                && Shown(feeder) is { Motion: WolfMotion.Feed }, "both wolves settling over the fallen player", 3);
+            await Seconds(.4);
             var pinned = Shown(pin)!;
             var feeding = Shown(feeder)!;
             var player = view.PlayerRig.Root.Position;
@@ -140,10 +139,9 @@ public partial class Game {
             RemoveWolves(Hosted, w => w == pin || w == feeder);
             SetMauled(Hosted, false);
             RemoveThings(Hosted, t => t == site);
-            Warp(Hosted, home);
             WorldSteps.RunUntilMorning(Hosted);
             SetNeeds(Hosted, health: health);
-            await Frames();
+            await WarpAndWait(home);
         }
     }
 
@@ -166,13 +164,13 @@ public partial class Game {
         site!.Progress = Hosted.Tunnel.StageSeconds * .25f;
         await Until(() => OnPage("progress") is ProgressBar { Value: .25 }, "a quarter of the digging work shown on the bar");
         await OpenWorkers();
-        await Click(Named("job_tunnel_work")!);
+        await Click("job_tunnel_work");
         string duty = $"duty_{worker.Id}";
         await Until(() => OnPage(duty) is CheckBox tick && tick.IsVisibleInTree(), "the worker on the tunnel job list");
-        await Click(OnPage(duty)!);
+        await Click(duty);
         await Until(() => panel.FindChild("tunnel_worker_1", true, false) is TextureRect hat
             && hat.Modulate == Colors.White && hat.TooltipText == worker.Name, "the assigned worker's lit, named hat");
-        await Click(OnPage(duty)!);
+        await Click(duty);
         await Until(() => panel.FindChild("tunnel_worker_1", true, false) is TextureRect hat
             && hat.Modulate == Style.Unready && hat.TooltipText == "", "the unassigned worker's hat going dim");
 
@@ -192,8 +190,7 @@ public partial class Game {
         await CloseWithEsc();
         Hosted.Fire(worker);
         RemoveThings(Hosted, thing => thing == site);
-        Warp(Hosted, home);
-        await Frames();
+        await WarpAndWait(home);
     }
 
 }

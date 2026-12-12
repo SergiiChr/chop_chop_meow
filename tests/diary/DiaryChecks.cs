@@ -93,6 +93,7 @@ public static class DiaryChecks {
         var worker = AddWorker(world, bush.Pos);
         world.Assign(worker, bush);
         world.Player = Terrain.Spawn + new Vector2(0, -40);
+        // Observe repeated harvests so a worker has several chances to turn up a page.
         SafeTick(world, 150);
         Require(bush.Remaining <= 10000 - 60, $"the worker should pick berries many times over: {10000 - bush.Remaining} picked");
         Require(world.Me.DiaryFinding == DiaryFind.None && world.Me.DiaryFinds.Count == 0, "a worker's picking should turn up no page for anybody");

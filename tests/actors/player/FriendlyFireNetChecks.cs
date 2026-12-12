@@ -105,11 +105,12 @@ public partial class Game {
                     "Space must visibly start the guest's wind-up without waiting for the server or predicting a hit.");
                 sawWindup = Time.GetTicksUsec();
             }));
-            // Give the first wind-up time to rise before pressing again on the lagged line.
+            // Leave the wind-up time to rise while the first press is still in flight.
             await Seconds(.045);
             float raised = StrikeArmTravel(ready, view.PlayerRig.ShownPose);
             await AimingAtTheSwingAim(() => Holding(Key.Space, () => Until(() => requested == 2, "sending the second attack input", 2)));
-            await Frames(1);
+            // Sample the first drawn pose after the second input.
+            await NextFrame();
             float afterRepeat = StrikeArmTravel(ready, view.PlayerRig.ShownPose);
             Require(sawStart != 0 || afterRepeat >= raised - 1,
                 $"A second press must not rewind an unanswered wind-up. Arm motion went from {raised:0.0}° to {afterRepeat:0.0}°.");

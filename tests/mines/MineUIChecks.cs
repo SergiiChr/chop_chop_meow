@@ -21,9 +21,9 @@ public partial class Game {
         foreach (var ore in Cliff.Ores) {
             var cliff = Cliff.Of(ore);
             var spot = cliff.MineSpot;
-            Warp(Hosted, spot + cliff.Face * 3); await Frames(4);
+            await WarpAndWait(spot + cliff.Face * 3);
             await KeyStroke(Key.B);
-            await DoubleClick(Named("build_mine")!);
+            await DoubleClick("build_mine");
             Require(player.Mode.Placing == ThingKind.Mine, "A double click on the mine plan must enter placement mode.");
             await KeyStroke(Key.C); await KeyStroke(Key.V); await KeyStroke(Key.V);
             Require(player.Mode.Placing == ThingKind.Mine && player.Mode.Rotation == 0, "C and V must leave a mine lined up with its cliff.");
@@ -37,7 +37,7 @@ public partial class Game {
             Require(new[] { "Stage 1 · Dig the entrance", "Stage 2 · Shore it up", "Stage 3 · Fit the frame and rails" }.Select((title, i) => panel.FindChild($"stage_{i + 1}", true, false) is Control node && node.TooltipText.StartsWith(title)).All(found => found),
                 "The mine panel must show its three stages.");
         }
-        RemoveThings(Hosted, t => t.Kind == ThingKind.Mine); Warp(Hosted, home); await CloseWithEsc(); await Frames(4);
+        RemoveThings(Hosted, t => t.Kind == ThingKind.Mine); await CloseWithEsc(); await WarpAndWait(home);
     }
 
     /// <summary>
@@ -50,7 +50,8 @@ public partial class Game {
         var cliff = await StandAtIronCliff();
         var mine = Hosted.Construction.Build(ThingKind.Mine, cliff.MineSpot)!;
         Give(Hosted, "steel_pick", 1);
-        await Frames(2);
+        await Until(() => view.PropOf(mine.Id) is { Shown: true } && world.Backpack["steel_pick"] > 0,
+            "the marked mine appearing and the player carrying the steel pick", 2);
         var point = RightPress(mine.Pos);
         await Until(() => mine.Progress > 0 && view.PlayerAnimation == ActorAction.SteelMine, "holding RMB on a marked mine walking to its entrance and digging with the pickaxe", 6);
         // The pick lands on the cliff's rock face beside the cave mouth, which is 1.44 m wide in a face 2.28 m behind the mine's spot.
@@ -61,10 +62,9 @@ public partial class Game {
         float behind = -flat.Dot(cliff.Face), aside = Math.Abs(flat.Dot(cliff.Along));
         Require(Math.Abs(behind) < .06f && aside > .72f && aside < 1.2f && end.Y is > .5f and < 1.4f,
             $"A pick digging a mine's entrance must land on the rock face beside its mouth, not {behind:0.00} m into the face, {aside:0.00} m aside and {end.Y:0.00} m up.");
-        RightRelease(point);
-        await Frames();
+        await ReleaseGather(point);
         Drop(Hosted, "steel_pick", 1);
-        RemoveThings(Hosted, t => t == mine); Warp(Hosted, start); await CloseWithEsc(); await Frames(4);
+        RemoveThings(Hosted, t => t == mine); await CloseWithEsc(); await WarpAndWait(start);
     }
 
     /// <summary>A mine's page left open follows the mine from stage to stage and on to the open mine.</summary>
@@ -101,6 +101,6 @@ public partial class Game {
             "the hard hat dimming and clearing the name when the miner comes out", 3);
         miner.Tool = "";
         Hosted.Fire(miner);
-        RemoveThings(Hosted, t => t == mine); Warp(Hosted, start); await CloseWithEsc(); await Frames(4);
+        RemoveThings(Hosted, t => t == mine); await CloseWithEsc(); await WarpAndWait(start);
     }
 }

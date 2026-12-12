@@ -36,9 +36,9 @@ public partial class Game {
         // Another slot a check selected may have started placing its plan.
         if (player.Mode is not ClickMode.Normal) await KeyStroke(Key.Escape);
         world.SelectHotbar(armed.Active);
-        Warp(Hosted, home);
-        await Until(() => player.ArmedWith == null && view.PlayerAnimation != ActorAction.Aim, "the shotgun put away", 3);
-        await Frames(4);
+        await WarpAndWait(home);
+        await Until(() => player.ArmedWith == null && view.PlayerAnimation != ActorAction.Aim && world.HotbarItem(8) == armed.Slot,
+            "the shotgun put away and its previous hotbar slot restored", 3);
     }
 
     /// <summary>The shells in the barrels of the shotgun, as the window's copy of the backpack has them.</summary>

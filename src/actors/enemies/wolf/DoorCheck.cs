@@ -151,6 +151,11 @@ public sealed class DoorCheck(World world) {
                 if (wolf.DoorCheck == DoorCheckStage.Launching) TakeOut(wolf, cabin); else Stage(wolf, wolf.DoorCheck + 1);
                 break;
         }
+        // At the door it stands where its door check has it, and the view draws it there.
+        if (wolf.DoorCheck is >= DoorCheckStage.Scratching and <= DoorCheckStage.Launching) {
+            (wolf.Pos, wolf.Facing) = DoorCheckPath.Placement(door, DoorCheckPath.Clock(wolf.DoorCheck, wolf.DoorCheckTime), cabin.Rotation);
+            wolf.FacingSpeed = 0;
+        }
     }
 
     /// <summary>Which pry a wolf is in this many seconds into its prying, from 0, and how far through it, 0 to 1.</summary>
@@ -164,6 +169,25 @@ public sealed class DoorCheck(World world) {
         var (pry, through) = PryPhase(prying);
         return pry + (through * PrySeconds / Pries >= RattleFrom ? 1 : 0);
     }
+
+    /// <summary>
+    /// Walks a wolf left standing inside a cabin's walls, as one whose door check ended as it launched itself in, straight
+    /// out through the door at a trot, <paramref name="dt"/> seconds of it; returns whether it is still on its way out.
+    /// Once it stands clear it goes on as it was.
+    /// </summary>
+    public bool WalkOut(Wolf wolf, float dt) {
+        if (wolf.DoorCheck != DoorCheckStage.None || wolf.Tugging || world.CanStand(wolf.Pos)) return false;
+        Thing? cabin = null;
+        foreach (var t in world.S.Things.Of(ThingKind.Hut))
+            if (t.Pos.DistanceTo(wolf.Pos) < OutOfWalls && (cabin == null || t.Pos.DistanceSquaredTo(wolf.Pos) < cabin.Pos.DistanceSquaredTo(wolf.Pos))) cabin = t;
+        if (cabin == null) return false;
+        var outside = Doorways.DoorPoint(cabin) + Doorways.OutOfDoor.Rotated(cabin.Rotation) * ApproachFrom;
+        wolf.Pos = wolf.Pos.MoveToward(outside, dt * world.Data.WolfTrot);
+        return true;
+    }
+
+    /// <summary>How far from a cabin's middle a wolf inside its walls can stand, to tell which cabin it is in.</summary>
+    private const float OutOfWalls = 2.5f;
 
     /// <summary>Ends a wolf's door check: it goes back to patrolling, the way it was heading.</summary>
     private static void End(Wolf wolf) => WolfPatrols.Patrol(wolf, wolf.Heading);

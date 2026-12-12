@@ -20,7 +20,7 @@ public partial class Game {
         Require(panel.Selection.Thing == chest.Id && Named("dismantle") == null, "A building's page must have no take-down button.");
         await CloseWithEsc();
         await KeyStroke(Key.B);
-        await Click(Named("remove")!);
+        await Click("remove");
         Require(player.Mode is ClickMode.Remove && !panel.Visible, "A click on the red cross must close the building plans and hand over the remove selector.");
         await Hover(view.Screen(chest.Pos, .3f));
         Require(view.RemovalShown.Building == chest.Id, "A building in reach under the remove selector must turn red.");
@@ -39,10 +39,10 @@ public partial class Game {
         Require(player.Mode is ClickMode.Normal, "Esc must put the remove selector away.");
         await KeyStroke(Key.B);
         await PickUp(Named("build_chest")!);
-        await Click(Named("remove")!);
+        await Click("remove");
         Require(player.Mode is ClickMode.Remove && cursor.Empty && !panel.Visible, "A click on the red cross with a plan held must let go of the plan and hand over the remove selector.");
         await KeyStroke(Key.Escape);
-        Drop(Hosted, "wood", 16); Drop(Hosted, "coal", 5); await Frames();
+        Drop(Hosted, "wood", 16); Drop(Hosted, "coal", 5); Settle();
     }
 
     /// <summary>A held plan keeps its turn over the panel and uses it when placed on open ground.</summary>
@@ -107,12 +107,8 @@ public partial class Game {
             if (world.Player.DistanceTo(candidate) <= 3 && world.Construction.PlacementBlock(ThingKind.Chest, candidate) == null) place = candidate;
         }
         Require(place != Vector2.Zero, "A fresh clearing must offer space for construction.");
-        var point = view.Screen(place);
-        var windowPoint = GetViewport().GetFinalTransform() * point;
-        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Position = windowPoint, GlobalPosition = windowPoint, Pressed = true });
-        await Frames();
-        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = windowPoint, Pressed = false });
-        await Frames();
+        await Click(view.Screen(place));
+        await Until(() => world.Things.Any(t => t.Kind == ThingKind.Chest && t.Pos == place), "a ground click placing a chest", 2);
         var chest = world.Things.LastOrDefault(t => t.Kind == ThingKind.Chest);
         Require(chest != null && chest.Rotation == 3 * Mathf.Pi / 2, "A ground click must construct the chest turned the other way by C.");
         Require(player.Mode.Placing == (world.Backpack.Has(world.Data.Buildings[ThingKind.Chest].Cost) ? ThingKind.Chest : null), "A ground click must stay in placement while another chest can be afforded and leave it otherwise.");

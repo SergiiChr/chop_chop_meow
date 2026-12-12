@@ -55,19 +55,15 @@ public readonly record struct WolfPose(
 public sealed class WolfModel {
     public readonly Node3D Root = new();
     private readonly Skeleton3D skeleton;
-    /// <summary>The view's bookkeeping: heading, last world position, last stagger seen and the gap the knockback slide closes.</summary>
+    /// <summary>The view's bookkeeping: heading, last world position and last stagger seen.</summary>
     public float Yaw, Stagger;
     /// <summary>How the wolf turns: the head toward a new heading first and the body after it, leaning into the turn.</summary>
     public Turning Turning;
-    public Vector2 Last, KnockBack;
+    public Vector2 Last;
     /// <summary>
-    /// A blow: whether one has reached the wolf that the swing shown has yet to land, the seconds until it does and who swung,
-    /// then seconds left in the recoil and the knockback it started from.
-    /// Pinned counts seconds since a leap's jaws reached the throat.
+    /// Seconds left in the recoil from a blow, and seconds since a leap's jaws reached the throat.
     /// </summary>
-    public bool Struck;
-    public float HitIn, Recoiling, Pinned;
-    public Vector2 Striker, KnockBackFrom;
+    public float Recoiling, Pinned;
     /// <summary>How far the wolf's head is turned from its body toward a player it glances at as it walks round them, in radians to its left.</summary>
     public float Glance;
     /// <summary>The most a wolf's head turns from its body to glance at a player, and how fast it turns there and back, in radians and radians a second.</summary>
@@ -83,13 +79,9 @@ public sealed class WolfModel {
     public float CounterHitIn;
     /// <summary>A leap's bearing from the player to the wolf.</summary>
     public Vector2 Toward;
-    /// <summary>Where the wolf was drawn as its latest move began, to ease from: lunging in to take hold, stepping round to pin, or onto a feeding spot.</summary>
-    public Vector3 StepFrom;
-    /// <summary>How far the wolf is drawn from its place in the world after letting go of a player it tugged; it closes as the wolf walks.</summary>
-    public Vector2 Drift;
-    /// <summary>Which way the wolf faced as its latest move began, to turn from.</summary>
+    /// <summary>Which way the wolf faced as its latest move began, to turn from: lunging in to take hold.</summary>
     public float FromYaw;
-    /// <summary>How far a wolf at a cabin's door has settled into its stand there from where it arrived, 0 to 1.</summary>
+    /// <summary>How far a wolf taking hold of an arm has turned to face it, 0 to 1.</summary>
     public float Settled;
     /// <summary>Seconds into its door check at a cabin the wolf is drawn at, which runs on between the world's updates.</summary>
     public float DoorCheckClock;
@@ -101,15 +93,14 @@ public sealed class WolfModel {
     public float JumpClock;
     /// <summary>The position and turn of the door whose steps or floor the wolf stands on.</summary>
     public (Vector2 Door, float Rotation)? Steps;
-    /// <summary>Seconds a wolf has fed at its spot at a fallen player, easing it there from where it stood.</summary>
-    public float Fed;
-    /// <summary>The spot a feeding wolf holds at a fallen player: how far along the body, in WorldView's steps, and from which side; zero side for none yet.</summary>
-    public int FeedAlong, FeedSide;
 
     /// <summary>Seconds the legs take to absorb the landing and settle.</summary>
     public const float SettleSeconds = .24f;
-    /// <summary>How long the recoil from a blow plays, from the moment it lands, and the share of it spent hopping back.</summary>
-    public const float RecoilSeconds = .6f, HopShare = .4f, HopSeconds = RecoilSeconds * HopShare;
+    /// <summary>
+    /// How long the recoil from a blow plays, from the moment it lands, and the share of it spent hopping back, as long as
+    /// the game takes to throw the wolf back (<see cref="World.KnockBackSeconds"/>).
+    /// </summary>
+    public const float RecoilSeconds = .6f, HopShare = World.KnockBackSeconds / RecoilSeconds, HopSeconds = World.KnockBackSeconds;
     /// <summary>How long a killed wolf takes to go down, and the share of that it is thrown through the air before it hits the ground.</summary>
     public const float FallSeconds = .7f, ThrowShare = .35f;
     /// <summary>How high off the ground the chest of a player lying on their back is, where a pinning wolf's forepaws stand.</summary>
@@ -310,40 +301,23 @@ public sealed class WolfModel {
         Show(WolfMotion.Brake, Planted(body, 1.6f, .06f, BrakeReach), dt);
     }
     /// <summary>
-    /// Turns the wolf toward <paramref name="facing"/>, the head first and the body after it, leaning into the turn when it
-    /// <paramref name="moved"/> that far this frame. <paramref name="galloping"/>, it turns fast; returns whether it then brakes,
-    /// running but with its body still facing away from where it goes, as just after it reverses. Slower, the body takes about
-    /// a second to come round after the head, curled into the turn. A wolf <paramref name="backing"/> off steps backward on purpose.
+    /// Faces the body to <paramref name="yaw"/>, as the game turned it, with the head turned ahead of it toward
+    /// <paramref name="headYaw"/>, and leans it into the turn at the pace it <paramref name="moved"/> this frame.
+    /// Returns whether it brakes: <paramref name="galloping"/> with its body still facing away from where it goes, as just
+    /// after it reverses. A wolf <paramref name="backing"/> off steps backward on purpose.
     /// </summary>
-    public bool TurnToward(Vector2 facing, Vector2 moved, float dt, bool running, bool galloping, bool backing) {
-        Turning.Step(ref Yaw, ActorAnimation.Yaw(facing, Yaw), running && dt > 0 ? moved.Length() / dt : 0, dt, galloping, galloping ? Turning.BodyRate : SlowTurn);
+    public bool Face(float yaw, float headYaw, Vector2 moved, float dt, bool galloping, bool backing) {
+        Yaw = yaw;
+        Turning.Follow(Yaw, headYaw, dt > 0 ? moved.Length() / dt : 0, dt, galloping);
         Root.Rotation = new Vector3(0, Yaw, Turning.Bank);
-        return galloping && running && !backing && moved.Dot(ActorAnimation.Forward(Yaw)) < 0;
+        return galloping && !backing && moved.Length() > dt * WolfTurns.MovesFrom && moved.Dot(ActorAnimation.Forward(Yaw)) < 0;
     }
 
-    /// <summary>How quickly a wolf's body turns at a walk or a trot, as a spring's rate a second: nine tenths of a turn in about a second.</summary>
-    private const float SlowTurn = 4;
     /// <summary>
-    /// How far short of the way it has to go a wolf at a walk or a trot may face and still set off: facing further away, it
-    /// turns round where it stands first. The cosine of 75 degrees.
+    /// The metres a wolf's forepaws step for each radian it turns where it stands, and how fast, in radians a second, it has
+    /// to turn to step round rather than stand.
     /// </summary>
-    public const float SetsOffWithin = .26f;
-    /// <summary>
-    /// How far behind its middle a wolf's hips are, which it turns about on the spot; the metres its forepaws step for each
-    /// radian of such a turn; and how fast, in radians a second, it has to turn to step round rather than stand.
-    /// </summary>
-    public const float HipsBehind = .3f, TurnStep = .45f, StepsRoundFrom = .5f;
-    /// <summary>The share of its pace a wolf adds to catch up with its place in the world after turning round or letting go.</summary>
-    public const float CatchUp = .6f;
-    /// <summary>
-    /// How far a wolf that <paramref name="moved"/> that far in the world this frame closes the gap to its place there: by
-    /// <see cref="CatchUp"/> of its pace, but a wolf walking in the world catches up no faster than it can still walk, so it
-    /// never breaks into a trot to do it.
-    /// </summary>
-    public static float CatchingUp(float moved, float dt) =>
-        moved >= dt * WalkTop ? moved * CatchUp : Math.Min(moved * CatchUp, dt * WalkTop - moved);
-    /// <summary>The fastest a wolf walks, in tiles a second, a little under where it breaks into a trot.</summary>
-    private const float WalkTop = 2;
+    public const float TurnStep = .45f, StepsRoundFrom = .5f;
     /// <summary>
     /// The share of the head's turn ahead of the body that the spine curls into the turn by, and that the tail swings into
     /// it by: a turning wolf bends along its length, nose toward tail, as a dog walking a circle does.
@@ -580,8 +554,7 @@ public sealed class WolfModel {
         float heave = DoorTug.HeavePulse(u), shake = u < DoorTug.Heave ? 0 : MathF.Sin(time * 15) * Mathf.SmoothStep(DoorTug.Heave, DoorTug.Heave + .15f, u);
         // Each tug wrenches the other way.
         float side = tug % 2 == 0 ? 1 : -1;
-        var body = Tugging(heave, side, shake);
-        for (int pass = 0; pass < 3; pass++) body = body with { Neck = body.Neck - (jawsUp - BiteOf(body).Y) / NeckRise };
+        var body = ReachedUp(Tugging(heave, side, shake), jawsUp);
         // How far the player, and so the jaws, have come back in this tug: planted paws come that far forward against the body.
         float moved = DoorTug.TugDistance * (DoorTug.TugProgress(progress) - (float)tug / DoorTug.Tugs);
         // The jaws hold still at the waist, so a body that rears back carries its paws with it unless they make up the difference.
@@ -600,14 +573,32 @@ public sealed class WolfModel {
         Show(WolfMotion.Tug, body, dt);
     }
 
-    /// <summary>About how far a degree less of neck bend lifts a wolf's jaws, in metres.</summary>
-    private const float NeckRise = .006f;
+    /// <summary>
+    /// A tugging <paramref name="body"/> brought to hold a waist <paramref name="jawsUp"/> metres off the ground: the neck
+    /// lifts or lowers the jaws, rising no more than <see cref="TugNeckRaise"/>, and the chest rears for the rest, the head
+    /// tipping down as the neck rises so the muzzle stays near level on the waist.
+    /// </summary>
+    private static WolfPose ReachedUp(WolfPose body, float jawsUp) {
+        float restNeck = body.Neck, restHead = body.Head, restPitch = body.Pitch;
+        for (int pass = 0; pass < 4; pass++) {
+            float neck = Math.Max(body.Neck - (jawsUp - BiteOf(body).Y) / NeckRise, restNeck - TugNeckRaise);
+            body = body with { Neck = neck, Head = restHead + LevelHead * Math.Max(0, restNeck - neck) };
+            body = body with { Pitch = Math.Clamp(body.Pitch - (jawsUp - BiteOf(body).Y) / RiseADegree, SteepestTug, restPitch) };
+        }
+        return body;
+    }
+
+    /// <summary>
+    /// About how far a degree less of neck bend lifts a wolf's jaws, in metres; the most a tugging wolf lifts its neck from
+    /// its rest, in degrees; the share of that lift its head tips down to stay level; and the steepest it rears its chest.
+    /// </summary>
+    private const float NeckRise = .006f, TugNeckRaise = 30, LevelHead = .8f, SteepestTug = -45;
 
     /// <summary>Shares of a tug between which a tugging wolf's forepaws hop back, once the heave has moved the player about half way.</summary>
     private const float HopFrom = .18f, HopTo = .34f;
 
     /// <summary>Where a tugging wolf's jaws close between heaves, in the model; which way the next heave wrenches makes no difference at rest.</summary>
-    private static readonly Vector3 TuggingBite = BiteOf(Tugging(0, 1, 0));
+    internal static readonly Vector3 TuggingBite = BiteOf(Tugging(0, 1, 0));
 
     /// <summary>A tugging wolf's body: <paramref name="heave"/> 0 to 1 through a tug, wrenching toward <paramref name="side"/>, and its head shaking.</summary>
     private static WolfPose Tugging(float heave, float side, float shake) =>
@@ -656,22 +647,6 @@ public sealed class WolfModel {
         Show(WolfMotion.Rear, body, dt, jawsUp: jawsUp);
     }
 
-    /// <summary>Moves the jaws onto the arm while keeping the blended forepaw contacts in place.</summary>
-    internal void PlaceRearGrip(Vector3 position) {
-        var shift = Root.Basis.Inverse() * (Root.Position - position) * Mathf.SmoothStep(0, 1, blend);
-        Root.Position = position;
-        if (shift.LengthSquared() < Hair * Hair) return;
-        var halves = new Halves(shown);
-        var chest = halves.Of(0);
-        for (int leg = 0; leg < 2; leg++) {
-            var paw = shown.Leg(leg);
-            var at = PawFrame(chest.At, paw, leg).Origin + shift;
-            var (lower, slant) = Slant(chest, paw);
-            var solved = ReachTo(halves, leg, at, lower, slant);
-            shown = shown.WithLeg(leg, solved);
-            if (Root.Visible) ApplyLeg(leg, solved);
-        }
-    }
 
     /// <summary>
     /// Struck: the head snaps away from the blow and the wolf hops back off its forelegs, lands hind paws first and ducks low with its ears flat and tail tucked, then rises wary.
@@ -847,11 +822,11 @@ public sealed class WolfModel {
     }
 
     /// <summary>
-    /// Stands the model upright the way it faces, with no knock-back or lean of its own, for something else to place:
+    /// Stands the model upright the way it faces, with no lean of its own, for something else to place:
     /// a tug, a hold on an arm, a lunge or a door check. <paramref name="stagger"/> is its wolf's, so a later hit shows.
     /// </summary>
     public void StandPlaced(float stagger) {
-        KnockBack = Vector2.Zero; Stagger = stagger; Toward = Vector2.Zero;
+        Stagger = stagger; Toward = Vector2.Zero;
         Turning.Hold(Yaw); Root.Rotation = new Vector3(0, Yaw, 0);
     }
 
@@ -882,7 +857,7 @@ public sealed class WolfModel {
             var paw = PawFrame(leg >= 2 ? pelvis : chest, pose.Leg(leg), leg).Origin;
             var at = root * paw;
             var fromDoor = (new Vector2(at.X, at.Z) - door).Rotated(-rotation);
-            ground[leg] = StairSteps.HeightAt(fromDoor, paw.Y - WolfShape.Sole > .01f);
+            ground[leg] = CabinTreads.HeightAt(fromDoor, paw.Y - WolfShape.Sole > .01f);
         }
         return Stood(pose, ground);
     }

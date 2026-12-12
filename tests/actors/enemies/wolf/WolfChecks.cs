@@ -118,7 +118,7 @@ public static class WolfChecks {
         var furnace = hunt.Add(ThingKind.Furnace, hunt.Player + new Vector2(1, 1));
         hunt.SetRecipe(furnace, "burnt_steak");
         hunt.LoadBatch(furnace);
-        for (int i = 0; i < 28; i++) hunt.Tick(Step);
+        for (int i = 0; i < 28 && furnace.Inventory["burnt_steak"] < 2; i++) hunt.Tick(Step);
         hunt.Collect(furnace);
         Require(hunt.Backpack["burnt_steak"] == 2, "the stone furnace should cook two steaks");
         Require(hunt.Backpack["raw_meat"] == 2, "the stone furnace should use two raw meat");
@@ -171,17 +171,25 @@ public static class WolfChecks {
         maul.Attack(Vector2.Right);
         maul.Tick(.5f);
         Require(maul.Player == pinned && leaper.Health == data.WolfHealth, "a pinned player can neither move nor fight back");
+        // The player goes over backward facing the wolf that leapt, and lies on their back there till they respawn.
+        var downed = maul.Me.DownedToward;
         for (int i = 0; i < 40 && !maul.Dead; i++) maul.Tick(.1f);
         Require(maul.Dead, "a pinned player should be killed within seconds");
         var corpse = maul.ThingsOf(ThingKind.HumanCorpse).Single();
         Require(corpse.Pos == pinned && corpse.HumanCorpse?.VisibleAfter == data.RespawnSeconds,
             "the pinned body should leave a corpse when the respawn ends its live mauling pose");
+        float turned = Mathf.RadToDeg(Math.Abs(Mathf.AngleDifference(corpse.HumanCorpse!.Value.FallYaw, (-downed).Angle())));
+        Require(turned < 1, $"the body should fall back the way the pinned player went over, away from the wolf, not {turned:0} degrees off it");
         Require(said.Contains("Wolves ate food in your backpack."), $"a player wolves killed should be told only that they ate the food: told {string.Join(" | ", said)}");
-        for (int i = 0; i < 20; i++) maul.Tick(.1f);
+        for (int i = 0; i < 20 && !(packmate.Feeding && packmate.Meal == corpse.Id && packmate.Pos.DistanceTo(pinned) < 1.6f); i++) maul.Tick(.1f);
         Require(packmate.Feeding && packmate.Meal == corpse.Id, "the rest of the pack should stay to eat the body");
-        Require(packmate.Pos.DistanceTo(pinned) < 1.6f, "the rest of the pack should run in to the pinned player");
+        // It stands side-on to the body where the player was drawn lying, its jaws at its side.
+        var (feet, length) = WolfFeeding.Lying(pinned, downed);
+        var onBody = feet + length * Math.Clamp((packmate.Pos - feet).Dot(length) / length.LengthSquared(), 0, 1);
+        Require(packmate.Pos.DistanceTo(onBody) < 1, $"the rest of the pack should run in to the pinned player and feed beside the body, not {packmate.Pos.DistanceTo(onBody):0.00} m from it");
         Require(maul.Wolves.Contains(leaper), "the leaping wolf should stay on the kill");
         var box = maul.Things.Single(t => t.Kind == ThingKind.Grave);
+        Require((box.Pos - pinned).Dot(downed) > 1, $"the recovery box should land past the body's feet, toward where the wolf leapt from, not {(box.Pos - pinned).Dot(downed):0.00} m along that way");
         Require(box.Inventory["berries"] == 0, "a wolf kill should leave no berries in the recovery box");
         Require(box.Inventory["burnt_steak"] == 0, "a wolf kill should leave no steak in the recovery box");
         Require(box.Inventory["raw_meat"] == 0, "a wolf kill should leave no raw meat in the recovery box");

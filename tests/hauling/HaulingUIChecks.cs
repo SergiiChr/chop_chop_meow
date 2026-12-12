@@ -24,35 +24,38 @@ public partial class Game {
     private async Task CheckChestAndPlacedCrateOfferHaulAndCrateFiltersNameNoCrate() {
         await CloseWithEsc();
         var chest = Hosted.Add(ThingKind.Chest, world.Player + new Vector2(-2, 0));
-        var crate = Hosted.Add(ThingKind.Crate, world.Player + new Vector2(2, 0)); await Frames();
-        panel.Select(Shown(chest)); await Frames();
+        var crate = Hosted.Add(ThingKind.Crate, world.Player + new Vector2(2, 0));
+        await Until(() => world.Find(chest.Id) != null && world.Find(crate.Id) != null, "the chest and crate reaching the window", 2);
+        panel.Select(Shown(chest));
+        await Until(() => Shows(chest), "the chest's page opening", 2);
         await OpenWorkers();
         Require(OnPage("job_haul") != null, "A chest's page must offer Haul.");
-        panel.Select(Shown(crate)); await Frames();
+        panel.Select(Shown(crate));
+        await Until(() => Shows(crate), "the crate's page opening", 2);
         await OpenWorkers();
         Require(OnPage("job_haul") != null, "A placed crate's page must offer Haul.");
-        await Click(Named("filters")!);
+        await Click("filters");
         Require(OnPage("filter_in") != null && OnPage("filter_out") != null, "A placed crate's filter must show a row of what workers bring and one of what they take.");
-        await Click(Named("filter_add_in")!);
+        await Click("filter_add_in");
         Require(Named("pick_wood") != null && Named("pick_crate") == null && Named($"pick_{World.CrateOf("berries")}") == null,
             "A placed crate's filter must offer goods but no crate.");
-        await Click(Named("pick_wood")!);
+        await Click("pick_wood");
         await Until(() => Shown(crate).Inventory.InputFilter.SequenceEqual(new[] { "wood" }), "picking wood adding it to the placed crate's filter", 2);
-        await Click(Named("filters_close")!);
+        await Click("filters_close");
         RemoveThings(Hosted, t => t == chest || t == crate);
         await CloseWithEsc();
     }
 
     private async Task CheckAHaulDragsIntoAHaulGroupAndStaysWhenItIsTakenApart() {
         var (bench, worker) = await OpenBenchWorkerPage();
-        await Click(Named("new_group")!);
+        await Click("new_group");
         await Until(() => OnPage("group_1") != null, "the new haul group's box", 2);
         Require(HasLabel(OnPage("group_1")!, "Drag haul jobs here"), "A new haul group must say what to do with it.");
         var held = await HoldOver(await At(OnPage("grip_1")!), await At(OnPage("group_1")!));
         await LetGo(held);
         await Until(() => OnPage("group_1")?.FindChild($"drop_haul_{bench.Id}", true, false) != null, "the haul showing inside the group", 2);
         Require(HasLabel(OnPage("group_1")!, "1 place"), "A haul group must count its places.");
-        await Click(Named("ungroup_1")!);
+        await Click("ungroup_1");
         await Until(() => OnPage("group_1") == null && Named($"drop_haul_{bench.Id}") != null, "the group gone and its haul back as a job of its own", 2);
         await CloseWorkerPage(bench, worker);
     }
@@ -62,7 +65,7 @@ public partial class Game {
         var anvil = Hosted.Add(ThingKind.Anvil, world.Player + new Vector2(-4, 0));
         Hosted.SetDuty(worker, anvil, JobKind.Produce, true); Hosted.SetDuty(worker, anvil, JobKind.Haul, true);
         await Until(() => OnPage("job_3") != null, "the worker's page listing the anvil's jobs", 2);
-        await Click(Named("new_group")!);
+        await Click("new_group");
         await Until(() => OnPage("group_1") != null, "the new haul group's box", 2);
         await LetGo(await HoldOver(await At(OnPage("grip_1")!), await At(OnPage("group_1")!)));
         await Until(() => OnPage("group_1")?.FindChild($"drop_haul_{bench.Id}", true, false) != null, "the bench's haul showing inside the group", 2);

@@ -41,7 +41,8 @@ public partial class Game {
         Require(!BagCellOf("steel_axe").GetNode<Badge>("count").Visible, "a single tool should not show a quantity badge");
         await CloseWithEsc();
         Drop(Hosted, empty); Drop(Hosted, charged); SetHotbarSlot(Hosted, 8, previous);
-        await Frames();
+        await Until(() => world.Backpack[empty] == 0 && world.Backpack[charged] == 0 && world.HotbarItem(8) == previous,
+            "the lanterns removed and the original hotbar slot restored", 2);
     }
 
     private async Task CheckThePackingStationSeparatesFirebugsFromLanternQuantity() {
@@ -71,7 +72,7 @@ public partial class Game {
         await Until(() => firebugs.Text == "0", "the free second lantern showing once the first is on the cursor", 3);
         await CloseWithEsc();
         RemoveThings(Hosted, t => t == packer);
-        await Frames();
+        await Until(() => world.Find(packer.Id) == null, "the lantern packing station removed", 2);
     }
 
     private async Task CheckCtrlRefillUsesOlderFirebugsAcrossStacks() {
@@ -93,7 +94,8 @@ public partial class Game {
             "Ctrl-refill should take the oldest eligible firebug and leave the younger one, even when the younger one was clicked");
         await CloseWithEsc();
         Drop(Hosted, Hosted.Lanterns.Carried(Lanterns.Id(lantern))!); Drop(Hosted, Firebugs.Item);
-        await Frames();
+        await Until(() => world.Lanterns.Carried(Lanterns.Id(lantern)) == null && world.Backpack[Firebugs.Item] == 0,
+            "the refilled lantern and firebug removed", 2);
     }
 
     private async Task CheckADoubleClickTakesTheLanternInHandAndPutsOutTheTorch() {
@@ -128,7 +130,7 @@ public partial class Game {
                 var grip = wear.Hand.Node.Transform * (Vector3.Up * LanternShape.GripHeight);
                 Require(grip.DistanceTo(view.PlayerRig.Fist(left: true)) < .001f,
                     $"the lantern grip must follow the final left fist throughout the {tool} swing");
-                await Frames();
+                await NextFrame();
             } while (view.PlayerAnimation == action);
             Drop(Hosted, tool, 1);
         }
@@ -139,7 +141,7 @@ public partial class Game {
         SetHotbarSlot(Hosted, 8, previous);
         await KeyStroke(Key.Key1);
         Drop(Hosted, lantern); Drop(Hosted, "torch", torch);
-        await Frames();
+        await Until(() => world.Backpack[lantern] == 0 && world.HotbarItem(8) == previous, "the lantern removed and the original hotbar slot restored", 2);
     }
 
     private async Task CheckAPlacedLanternOpensWithRightClickAndTakesFirebugsGradually() {
@@ -178,6 +180,7 @@ public partial class Game {
         await Until(() => world.Find(lantern.Id) == null && world.Lanterns.Carried(Lanterns.Id(item)) != null && !panel.Visible,
             "picking up the filled lantern from its ground panel", 4);
         Drop(Hosted, Hosted.Lanterns.Carried(Lanterns.Id(item))!); Drop(Hosted, Firebugs.Item, 2);
-        await Frames();
+        await Until(() => world.Lanterns.Carried(Lanterns.Id(item)) == null && world.Backpack[Firebugs.Item] == bugsBefore,
+            "the placed lantern and extra firebugs removed", 2);
     }
 }

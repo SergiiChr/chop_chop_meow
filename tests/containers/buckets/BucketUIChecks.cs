@@ -19,7 +19,7 @@ public partial class Game {
         int active = world.ActiveHotbar;
         string previous = world.HotbarItem(8);
         string bucket = GiveVessel(Hosted, Bucket.Item, Water.Liquid, 3);
-        await Frames();
+        await Until(() => world.Backpack[bucket] == 1, "the player carrying the three-liter bucket", 2);
         await KeyStroke(Key.Tab);
         await Carry(BagCell(c => c.TooltipText.StartsWith("Steel bucket")), hotbar.Buttons[8]);
         await Until(() => world.ActiveHotbar == 8 && world.HotbarStack(8) >= 0, "the bucket binding to the selected slot", 2);
@@ -30,6 +30,7 @@ public partial class Game {
         try {
             await Until(() => Vessels.LitersIn(world.Backpack, bucket) == 2, "the first liter pouring out while right-click is held", 3);
         } finally { RightRelease(point); }
+        // Watch through two pouring intervals to check that releasing right mouse keeps the two remaining liters.
         await Seconds(1);
         Require(Vessels.LitersIn(Hosted.Backpack, bucket) == 2, "letting go of right-click should stop the pour");
         point = RightPress(at, 0);
@@ -39,8 +40,7 @@ public partial class Game {
         SetHotbarSlot(Hosted, 8, previous);
         world.SelectHotbar(active);
         Drop(Hosted, Bucket.Item);
-        Warp(Hosted, home);
-        await Frames();
+        await WarpAndWait(home);
     }
 
     /// <summary>A bucket put down on the roof barrel slot pours into the barrel, and the barrel taken from its slot and put down on the bucket fills it back.</summary>
@@ -66,8 +66,7 @@ public partial class Game {
         await CloseWithEsc();
         RemoveThings(Hosted, thing => thing == cabin);
         Drop(Hosted, bucket);
-        Warp(Hosted, home);
-        await Frames();
+        await WarpAndWait(home);
     }
 
     /// <summary>A double click on a cooking table's jam eats a liter of it where it lies, and picks nothing up.</summary>
@@ -77,11 +76,11 @@ public partial class Game {
         table.Inventory.Add(BerryJam.Liquid, 3);
         await ClickOn(table);
         await Until(() => Named($"output_{BerryJam.Liquid}") is ItemSlot cell && cell.TooltipText.Contains('3'), "the table's jam showing", 2);
-        await DoubleClick(Named($"output_{BerryJam.Liquid}")!);
+        await DoubleClick($"output_{BerryJam.Liquid}");
         await Until(() => Hosted.Find(table.Id)!.Inventory[BerryJam.Liquid] == 2, "a double click eating a liter of the table's jam", 2);
         Require(cursor.Empty, "a double click on jam must not pick it up");
         await CloseWithEsc();
         RemoveThings(Hosted, thing => thing == table);
-        await Frames();
+        Settle();
     }
 }

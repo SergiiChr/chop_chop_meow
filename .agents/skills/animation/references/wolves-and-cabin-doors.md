@@ -16,7 +16,7 @@ Use these notes for wolf motion and scenes at a cabin's door.
 
 ## Contacts
 
-- Move a leaping wolf so `WolfModel.Bite` lands on `FallBackView.Throat`, which follows the knocked-down player's tip.
+- Move a leaping wolf so `WolfModel.Bite` lands on `Knockdown.Throat`, which follows the knocked-down player's tip.
   The jaws stay on the throat as both go down.
 - A struck wolf recoils at `ActorAnimation.Contact`, when the swing lands.
 - For a side attack, use an overhead view to check which limb it takes and measure how far to that side it is drawn.

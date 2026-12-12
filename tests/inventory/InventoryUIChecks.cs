@@ -26,4 +26,17 @@ public partial class Game {
         RemoveThings(Hosted, t => t == crate);
         await CloseWithEsc();
     }
+
+    /// <summary>A press on one backpack slot let go of over another does nothing.</summary>
+    private async Task CheckAPressLetGoOverAnotherSlotDoesNothing() {
+        await CloseWithEsc();
+        Give(Hosted, "stone", 2);
+        await KeyStroke(Key.Tab);
+        await PressAndLetGoOver(BagCell(c => c.TooltipText.StartsWith("Stone")), BagCell(c => c.TooltipText == ""));
+        // Give any wrongly queued single click its full double-click window to act.
+        await Seconds(SlotInput.UseDoubleClickMs / 1000.0);
+        Require(cursor.Empty && world.Backpack["stone"] == 2, "A press on the stone let go of over an empty slot must pick nothing up.");
+        await CloseWithEsc();
+        Drop(Hosted, "stone"); Settle();
+    }
 }

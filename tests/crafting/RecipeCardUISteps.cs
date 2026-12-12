@@ -1,11 +1,20 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using static Checks;
 
 namespace ChopChopMeow;
 
 public partial class Game {
+    /// <summary>Waits for Godot to size the names within the cards it has added to the recipe board.</summary>
+    private async Task WaitForRecipeCardLayout(IEnumerable<string> recipes) =>
+        await Until(() => recipes.All(id => Named($"craft_{id}") is { } card
+            && card.FindChild("recipe_name", true, false) is Label name
+            && name.GetGlobalRect().HasArea()
+            && Mathf.Abs(name.GetGlobalRect().GetCenter().Y - card.GetGlobalRect().GetCenter().Y) <= 1),
+            "the recipe cards laying out their names", 2);
+
     /// <summary>Reads the drawn controls of each recipe card, including cards further down the scroll area.</summary>
     private void RequireRecipeCardsFit(IEnumerable<string> recipes) {
         foreach (string id in recipes) {

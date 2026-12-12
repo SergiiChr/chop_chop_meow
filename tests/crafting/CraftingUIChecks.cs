@@ -75,17 +75,15 @@ public partial class Game {
     private async Task CheckHarvestingBesideAStationStopsHammering() {
         var start = world.Player;
         var farm = Hosted.Add(ThingKind.Farm, start + new Vector2(-3, 3)); farm.FarmStage = FarmStage.Ripe;
-        Warp(Hosted, farm.Pos + new Vector2(.9f, -.9f)); await Frames();
+        await WarpAndWait(farm.Pos + new Vector2(.9f, -.9f));
         var anvil = Hosted.Add(ThingKind.Anvil, world.Player + new Vector2(-.5f, -1.2f)); SlotPlainestTools(Hosted, anvil);
         Give(Hosted, "steel_bar", 1); Hosted.QueueBatch(anvil, "steel_parts");
         await Until(() => view.PlayerAnimation == ActorAction.Hammer, "the idle player hammering at the anvil beside it", 3);
         var point = RightPress(farm.Pos);
-        await Until(() => farm.Progress > 0, "holding RMB on a ripe farm plot beside the anvil harvesting by hand", 3);
-        await Frames();
+        await Until(() => farm.Progress > 0 && view.Gathering, "holding RMB on a ripe farm plot beside the anvil harvesting by hand", 3);
         Require(anvil.Processing && world.Near(anvil) && view.PlayerAnimation != ActorAction.Hammer, "A player harvesting beside a running anvil must not be shown hammering.");
-        RightRelease(point);
-        await Frames();
-        RemoveThings(Hosted, t => t == farm || t == anvil); Warp(Hosted, start);
+        await ReleaseGather(point);
+        RemoveThings(Hosted, t => t == farm || t == anvil); await WarpAndWait(start);
     }
 
     /// <summary>A player standing idle beside a cooking table that is crushing berries grinds with its mortar, which leaves the counter for their hands.</summary>
@@ -216,7 +214,7 @@ public partial class Game {
         Give(Hosted, "berries", 5);
         await Click(view.Screen(packer.Pos, .8f));
         Require(Shows(packer) && Named("pack_berries") != null, "A packing station with nothing chosen must open its list of goods.");
-        await Click(Named("pack_berries")!);
+        await Click("pack_berries");
         Require(packer.Packs == "berries", "Picking berries must set what the station packs.");
         Require(Named("pack_berries") == null, "Picked berries must leave the list of goods to pack.");
         Require(Named("packed_crate") != null, "The station must show the crate being packed.");
@@ -251,14 +249,15 @@ public partial class Game {
         } finally { tooltip.QueueFree(); }
         Require(PopupLabel("torch", "tool_state") == "not available", "A torch's popup must say its chisel is not available.");
         Require(PopupLabel("torch", "tool_hint") == "Make one by hand: 2 Stone", "The torch's popup must say how to come by the chisel it lacks.");
-        await Click(Named("craft_stone_chisel")!);
+        await Click("craft_stone_chisel");
         Require(World.Waiting(world.Crafting, "stone_chisel") + (world.Making == "stone_chisel" ? 1 : 0) == 1 && world.Backpack["stone"] == 0, "Clicking a recipe must queue it and take its materials.");
         // Hand crafting only goes on once the player has stood still a moment.
         Hosted.Tick(World.CraftSettle); Hosted.Tick(world.Data.Recipes["stone_chisel"].Seconds);
         await Until(() => world.Backpack["stone_chisel"] == 1 && PopupLabel("torch", "tool_state") == "available", "the chisel arriving and the torch's popup showing it available", 2);
         int wood = world.Backpack["wood"];
-        await Click(Named("craft_torch")!);
-        Hosted.Tick(World.CraftSettle); Hosted.Tick(world.Data.Recipes["torch"].Seconds); await Frames(10);
+        await Click("craft_torch");
+        Hosted.Tick(World.CraftSettle); Hosted.Tick(world.Data.Recipes["torch"].Seconds);
+        await Until(() => world.Backpack["torch"] == 1, "the finished torch reaching the backpack", 2);
         Require(world.Backpack["torch"] == 1 && world.Backpack["wood"] == wood - 3, "A torch must be made by hand from 3 wood.");
         await CloseWithEsc(); Drop(Hosted, "torch");
     }
@@ -269,11 +268,11 @@ public partial class Game {
         var workbench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-1, 0)); Hosted.SetRecipe(workbench, "crate"); Give(Hosted, "planks", 6);
         await ClickOn(workbench); await ShowBackpack();
         await PickUp(BagCell(c => c.TooltipText.StartsWith("Wood planks")));
-        await RightClick(Named("input_planks")!);
+        await RightClick("input_planks");
         await Until(() => workbench.Inventory["planks"] == 1, "a right click with planks held putting one in the input slot", 2);
         await KeyStroke(Key.Escape);
         await Until(() => cursor.Empty && world.Backpack["planks"] == 5, "Esc letting go of the rest", 2);
-        await DoubleClick(Named("craft_crate")!);
+        await DoubleClick("craft_crate");
         Require(workbench.Inventory["planks"] == 6 && world.Backpack["planks"] == 0, "Double-clicking a bench recipe must load one batch of its inputs.");
         Require(workbench.Keep == "crate", "Double-clicking the recipe an idle bench produces must leave it producing it.");
         await SplitTo(Named("input_planks")!, BagCell(c => c.TooltipText == ""));
@@ -287,11 +286,10 @@ public partial class Game {
         var bench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-1, 0)); Hosted.SetRecipe(bench, "planks"); Give(Hosted, "planks", 4); Give(Hosted, "stone", 1);
         await ClickOn(bench); await ShowBackpack();
         await PickUp(BagCell(c => c.TooltipText.StartsWith("Wood planks")));
-        await Click(Named("output_planks")!);
+        await Click("output_planks");
         await Until(() => bench.Inventory["planks"] == 4 && cursor.Empty, "planks put on the bench's output slot going back into it", 2);
         await PickUp(BagCell(c => c.TooltipText.StartsWith("Stone")));
-        await Click(Named("output_planks")!);
-        await Frames(3);
+        await Click("output_planks");
         Require(bench.Inventory["stone"] == 0 && !cursor.Empty, "The output slot of a bench on planks must refuse a stone.");
         await KeyStroke(Key.Escape);
         await Until(() => cursor.Empty && world.Backpack["stone"] == 1, "Esc letting go of the stone", 2);
@@ -311,7 +309,7 @@ public partial class Game {
         string Queued(string plate) => ((Label)Named(plate)!.FindChild("queued", true, false)).Text;
         bool Kept(string plate) => ((Control)Named(plate)!.FindChild("kept", true, false)).Visible;
         Require(!Kept("craft_iron_bar") && !Kept("craft_charcoal"), "A new stone furnace must show no recipe produced by workers.");
-        await Click(Named("craft_charcoal")!);
+        await Click("craft_charcoal");
         await Until(() => panel.Details.Shown != null, "a click showing charcoal's details", 2);
         Require(furnace.Keep == "" && !Kept("craft_charcoal") && Queued("craft_charcoal") == "" && furnace.Recipe != "charcoal",
             "A click on a recipe must neither queue it, nor give it to workers, nor turn the station.");
@@ -322,50 +320,50 @@ public partial class Game {
             && HasMouseShortcut(panel.Details.Shown, "Undo 1", right: true)
             && HasLabel(panel.Details.Shown, "Shift = X5") && HasLabel(panel.Details.Shown, "Ctrl = X10"),
             "the larger station popup should use the same mouse shortcuts and multiplier legend");
-        await Click(Named("craft_iron_bar")!);
+        await Click("craft_iron_bar");
         await Until(() => panel.Details.Shown?.FindChildren("*", "Label", true, false).Cast<Label>().Any(l => l.Text == "Smelt iron") == true, "a click on another card showing its details instead", 2);
-        await Click(Named("recipe_details_close")!);
+        await Click("recipe_details_close");
         await Until(() => !panel.Details.Visible, "the details' close button closing them", 2);
-        await Click(Named("craft_charcoal")!);
+        await Click("craft_charcoal");
         await Until(() => panel.Details.Visible, "a click showing charcoal's details again", 2);
         await KeyStroke(Key.Escape);
         await Until(() => !panel.Details.Visible, "Esc closing the details", 2);
         Require(panel.Visible, "Esc must close only the details, not the page under them.");
-        await Holding(Key.Shift, () => Click(Named("craft_charcoal")!));
+        await Holding(Key.Shift, () => Click("craft_charcoal"));
         await Until(() => Named("craft_charcoal") != null && Queued("craft_charcoal") == "5", "a Shift-click queueing 5 charcoal", 2);
-        await Holding(Key.Ctrl, () => Click(Named("craft_charcoal")!));
+        await Holding(Key.Ctrl, () => Click("craft_charcoal"));
         await Until(() => Queued("craft_charcoal") == "15", "a Ctrl-click queueing 10 more charcoal, shown on the plate", 2);
         Require(furnace.Keep == "" && !Kept("craft_charcoal"), "Queueing at a station must leave what workers produce as it is.");
-        await Holding(Key.Shift, () => RightClick(Named("craft_charcoal")!));
+        await Holding(Key.Shift, () => RightClick("craft_charcoal"));
         await Until(() => Queued("craft_charcoal") == "10", "a Shift right-click taking 5 batches off", 2);
         Require(panel.FindChildren("queued_*", "", true, false).Count == 0, "A station must show what waits only as the count on its card.");
         RemoveThings(Hosted, t => t == furnace); await CloseWithEsc();
 
         Give(Hosted, "stone", 4);
         await KeyStroke(Key.C);
-        await DoubleClick(Named("craft_stone_chisel")!);
-        await Frames(3);
+        await DoubleClick("craft_stone_chisel");
+        await Until(() => world.Backpack["stone"] != 4, "the queue receiving the hand recipe", 2);
         Require(world.Backpack["stone"] == 2, "A double-click on a hand recipe must queue just one.");
-        await RightClick(Named("craft_stone_chisel")!);
+        await RightClick("craft_stone_chisel");
         await Until(() => world.Backpack["stone"] == 4 || world.Making == "stone_chisel", "a right-click taking the queued chisel off unless it is already being made", 2);
         if (world.Making != "") Hosted.Tick(world.Data.Recipes["stone_chisel"].Seconds);
         await Until(() => world.Making == "" && world.Crafting.Count == 0, "the hand queue emptying", 2);
         // Of three chisels one is being made, so the other two wait in one slot under the work.
         Give(Hosted, "stone", 6);
-        await Frames();
+        Settle();
         int stone = world.Backpack["stone"];
-        await Click(Named("craft_stone_chisel")!);
+        await Click("craft_stone_chisel");
         await Until(() => world.Making == "stone_chisel" && Named("making") != null && Named("queued_stone_chisel") == null, "the page showing the first chisel being made with nothing waiting", 2);
-        await Click(Named("craft_stone_chisel")!);
+        await Click("craft_stone_chisel");
         await Until(() => Named("queued_stone_chisel") != null, "the second chisel waiting in the queue's slot", 2);
-        await Click(Named("craft_stone_chisel")!);
+        await Click("craft_stone_chisel");
         await Until(() => Named("queued_stone_chisel")!.GetChildren().OfType<Badge>().First().Text == "2", "a third chisel counted on the queue's slot", 2);
         var queued = (ItemSlot)Named("queued_stone_chisel")!;
         Require(queued.TooltipText.EndsWith("\nRight click: Undo 1\nShift = X5\nCtrl = X10\nAlt-click: Recipe map", StringComparison.Ordinal),
             "the queue slot should use the same multiplier legend under Undo");
-        await RightClick(Named("queued_stone_chisel")!);
+        await RightClick("queued_stone_chisel");
         await Until(() => World.Waiting(world.Crafting, "stone_chisel") == 1 && world.Backpack["stone"] == stone - 4, "a right-click on the queue's slot taking one waiting chisel off and giving its stone back", 2);
-        await RightClick(Named("queued_stone_chisel")!);
+        await RightClick("queued_stone_chisel");
         await Until(() => world.Crafting.Count == 0 && world.Backpack["stone"] == stone - 2, "a second right-click emptying the queue", 2);
         Hosted.Tick(world.Data.Recipes["stone_chisel"].Seconds);
         await Until(() => world.Making == "", "the chisel in progress being finished", 2);
@@ -381,10 +379,10 @@ public partial class Game {
         var furnace = Hosted.Add(ThingKind.Furnace, world.Player + new Vector2(1, 0)); Hosted.SetRecipe(furnace, "");
         Give(Hosted, "tin_ore", 2); Give(Hosted, "coal", 1); Give(Hosted, "wood", 2);
         await ClickOn(furnace);
-        await DoubleClick(Named("craft_tin_bar")!);
+        await DoubleClick("craft_tin_bar");
         await Until(() => furnace.Processing && Named("input_tin_ore") != null, "the furnace starting the tin a double-click asked for", 2);
         int shakes = ProcessRow.ShakesBegun;
-        await Holding(Key.Shift, () => Click(Named("craft_charcoal")!));
+        await Holding(Key.Shift, () => Click("craft_charcoal"));
         Require(ProcessRow.ShakesBegun > shakes, "Queueing another recipe while a batch is worked must shake the boxes.");
         await Until(() => !WorkRow().Shaking, "the boxes coming to rest", 2);
         Require(furnace.Recipe == "tin_bar" && world.Waiting(furnace, "charcoal") == 0 && world.Backpack["wood"] == 2, "A furnace in the middle of a batch must stay on its recipe.");
@@ -393,7 +391,7 @@ public partial class Game {
         // An idle page refreshes a few times a second; one that drew itself again without its slots would never light the bar.
         await Until(() => Named("output_tin_bar") is ItemSlot bar && bar.GetThemeColor(ItemSlot.IconNormal) == Colors.White, "the furnace that has run out of batches still showing the bar in its slot", 2);
         Require(!((ItemSlot)Named("output_tin_bar")!).GetChildren().OfType<Badge>().First().Visible, "A station slot holding one bar must not count it.");
-        await DoubleClick(Named("craft_charcoal")!);
+        await DoubleClick("craft_charcoal");
         await Until(() => furnace.Recipe == "charcoal" && world.Backpack["tin_bar"] == 1 && furnace.Inventory["wood"] == 2 && Named("input_wood") != null,
             "a double-click on charcoal taking the bar into the backpack and turning the furnace to charcoal, loaded with its wood", 2);
         RemoveThings(Hosted, t => t == furnace); Drop(Hosted, "tin_bar", 1); await CloseWithEsc();
@@ -456,7 +454,7 @@ public partial class Game {
         int stone = Give(Hosted, "stone", world.Backpack.Slots * world.Backpack.StackOf("stone"));
         await ClickOn(furnace);
         int shakes = ProcessRow.ShakesBegun;
-        await DoubleClick(Named("craft_iron_bar")!);
+        await DoubleClick("craft_iron_bar");
         Require(ProcessRow.ShakesBegun > shakes, "A double-click refused for a full backpack must shake the slots.");
         Require(furnace.Recipe == "charcoal" && furnace.Keep == "charcoal" && furnace.Inventory["wood"] == 2 && world.Waiting(furnace, "iron_bar") == 0,
             "A furnace whose slots the backpack has no room for must stay on its recipe with its wood, producing it.");
@@ -483,7 +481,7 @@ public partial class Game {
         await Until(() => anvil.Keep == "" && !Kept(), "picking Nothing taking the hard hat off", 2);
         Require(Named("input_steel_bar") != null && Named("craft_steel_parts")!.GetThemeStylebox("normal") == Style.PlateSelected,
             "An anvil producing Nothing must stay on steel parts, its card outlined and its slots on the page.");
-        await Click(Named("worker_window_close")!);
+        await Click("worker_window_close");
         await Until(() => !panel.Workers.Visible, "the window's close button closing it", 2);
         RemoveThings(Hosted, t => t == anvil); await CloseWithEsc();
     }
@@ -498,13 +496,13 @@ public partial class Game {
         // The anvil reaches 1.45 m from its middle, so 3 m east is out of reach and its spot is .95 m from its middle.
         var anvil = Hosted.Add(ThingKind.Anvil, home + new Vector2(3, 0));
         await ClickOn(anvil);
-        if (Named("craft_steel_parts") == null) await Click(Named($"group_{world.Data.Recipes["steel_parts"].Group}")!);
-        await DoubleClick(Named("craft_steel_parts")!);
+        if (Named("craft_steel_parts") == null) await Click($"group_{world.Data.Recipes["steel_parts"].Group}");
+        await DoubleClick("craft_steel_parts");
         await Until(() => world.Player.DistanceTo(home + new Vector2(2.05f, 0)) < .05f, "the player walking up to the west side of the anvil", 7);
 
         Warp(Hosted, home + new Vector2(3, 1.2f));
         await Until(() => world.Player.DistanceTo(home + new Vector2(3, 1.2f)) < .05f, "the player standing beside the anvil, within reach", 2);
-        await DoubleClick(Named("craft_steel_parts")!);
+        await DoubleClick("craft_steel_parts");
         await Until(() => world.Player.DistanceTo(home + new Vector2(3, .95f)) < .05f, "the player stepping onto the anvil's spot on that side from within reach", 4);
         RemoveThings(Hosted, t => t == anvil);
         await CloseWithEsc();
@@ -512,12 +510,13 @@ public partial class Game {
         Warp(Hosted, home);
         var furnace = Hosted.Add(ThingKind.Furnace, home + new Vector2(3, 0));
         await ClickOn(furnace);
-        await DoubleClick(Named("craft_iron_bar")!);
+        await DoubleClick("craft_iron_bar");
+        // Watch through the delay after which a station that needs a player would pull them in.
         await Seconds(.5f);
         Require(world.Player.DistanceTo(home) < .05f, "A stone furnace's recipe must leave the player where they stand.");
         RemoveThings(Hosted, t => t == furnace);
         await CloseWithEsc();
-        await Frames();
+        Settle();
     }
 
     /// <summary>A recipe group closes on a click on its heading and opens on the next, on the crafting menu and on a station alike.</summary>
@@ -525,15 +524,15 @@ public partial class Game {
         await CloseWithEsc();
         await KeyStroke(Key.C);
         Require(Named("craft_planks") != null && Named("craft_stone_chisel") != null, "The crafting menu must open with its groups showing their recipes.");
-        await Click(Named("group_Materials")!);
+        await Click("group_Materials");
         await Until(() => Named("craft_planks") == null && Named("craft_stone_chisel") != null, "a click on the Materials heading hiding its recipes only", 2);
         var furnace = Hosted.Add(ThingKind.Furnace, world.Player + new Vector2(1, 0)); Hosted.SetRecipe(furnace, "iron_bar");
         await ClickOn(furnace);
         // A stone furnace producing iron is on it, and its group opens with the page.
         Require(Named("craft_iron_bar") != null, "A station's page must open the group of what it is making, closed or not.");
-        await Click(Named("group_Materials")!);
+        await Click("group_Materials");
         await Until(() => Named("craft_iron_bar") == null && ShowsChild(Named("group_Materials")!, "kept"), "the closed group wearing the hard hat of the recipe it hides", 2);
-        await Click(Named("group_Materials")!);
+        await Click("group_Materials");
         await Until(() => Named("craft_iron_bar") != null, "a second click opening the group again", 2);
         RemoveThings(Hosted, t => t == furnace); await CloseWithEsc();
     }
@@ -579,10 +578,11 @@ public partial class Game {
         var before = List();
         await Holding(Key.Shift, () => Click(card));
         // Every frame until it is back in place, the new list is out of sight or already where the old one was scrolled to.
-        for (int frame = 0; frame < 120 && !(List() != before && List().ScrollVertical == scrolled && List().Modulate.A > 0); frame++) {
-            Require(List() == before || List().Modulate.A == 0 || List().ScrollVertical == scrolled, "A list drawn again must not show from the top before it goes back to where the old one was scrolled to.");
-            await Frames(1);
-        }
+        await Until(() => {
+            var list = List();
+            Require(list == before || list.Modulate.A == 0 || list.ScrollVertical == scrolled, "A list drawn again must not show from the top before it goes back to where the old one was scrolled to.");
+            return list != before && list.ScrollVertical == scrolled && list.Modulate.A > 0;
+        }, "the redrawn recipe list showing at its previous scroll position", 3);
         Require(workbench.Recipe == recipe && Named($"output_{world.Data.Recipes[recipe].Output}") != null && List() != before && List().ScrollVertical == scrolled,
             "The Shift-click must turn the bench to the recipe on the page, and the list drawn again must go back to where the old one was scrolled to.");
         RemoveThings(Hosted, t => t == workbench); await CloseWithEsc();
@@ -614,7 +614,7 @@ public partial class Game {
 
     /// <summary>Alt-clicking the backpack's wood opens its details without picking it up and returns to the backpack on Escape.</summary>
     private async Task CheckAltClickBackpackItemOpensItsRecipeMapEntry() {
-        Give(Hosted, "wood", 1); await Frames();
+        Give(Hosted, "wood", 1); Settle();
         await KeyStroke(Key.Tab);
         int count = world.Carried("wood");
         await Click(BagCellOf("wood"), alt: true);
@@ -630,7 +630,7 @@ public partial class Game {
     private async Task CheckAltClickHotbarItemOpensItsRecipeMapEntry() {
         int active = world.ActiveHotbar, slot = active == 0 ? 1 : 0;
         string previous = world.HotbarItem(slot);
-        Give(Hosted, "glass_jar"); await Frames();
+        Give(Hosted, "glass_jar"); Settle();
         await KeyStroke(Key.Tab);
         await Carry(BagCellOf("glass_jar"), hotbar.Buttons[slot]);
         await Until(() => world.HotbarItem(slot) == "glass_jar" && !hotbar.Buttons[slot].Disabled,
@@ -648,12 +648,12 @@ public partial class Game {
         await KeyStroke(Key.Escape);
         SetHotbarSlot(Hosted, slot, previous);
         Drop(Hosted, "glass_jar", 1);
-        await Frames();
+        Settle();
     }
 
     /// <summary>Alt-clicking a crafting card shows its product without queueing the recipe.</summary>
     private async Task CheckAltClickRecipeShowsTheProductWithoutQueueing() {
-        Give(Hosted, "stone", 2); await Frames();
+        Give(Hosted, "stone", 2); Settle();
         await KeyStroke(Key.C);
         int stone = world.Carried("stone");
         int chisels = world.Carried("stone_chisel");
@@ -668,12 +668,12 @@ public partial class Game {
 
     /// <summary>Alt-clicking the stone in the active crafting row shows the stone rather than the chisel being made.</summary>
     private async Task CheckAltClickIngredientInTheActiveCraftingRow() {
-        Give(Hosted, "stone", 2); await Frames();
+        Give(Hosted, "stone", 2); Settle();
         await KeyStroke(Key.C);
         int chisels = world.Carried("stone_chisel");
-        await Click(Named("craft_stone_chisel")!);
+        await Click("craft_stone_chisel");
         await Until(() => Named("queue_input_stone") != null && world.Making == "stone_chisel", "the chisel's ingredient slot appearing", 2);
-        await Click(Named("queue_input_stone")!, alt: true);
+        await Click("queue_input_stone", alt: true);
         await Until(() => recipeMap.Visible && recipeMap.Chosen == "stone", "the active recipe's stone highlighted on the recipe map", 2);
         await KeyStroke(Key.Escape);
         Hosted.Tick(8);
@@ -687,7 +687,7 @@ public partial class Game {
         var furnace = Hosted.Add(ThingKind.Furnace, world.Player + new Vector2(-1, 0)); Hosted.SetRecipe(furnace, "iron_bar");
         await ClickOn(furnace);
         await Until(() => Named("fuel") is ItemSlot { Icon: not null }, "the empty burner showing Coal", 2);
-        await Click(Named("fuel")!, alt: true);
+        await Click("fuel", alt: true);
         Require(recipeMap.Visible && recipeMap.Chosen == "coal" && furnace.Burner!.Count == 0,
             "Alt-clicking Coal in the empty burner must open the Recipe map without loading the burner.");
         await KeyStroke(Key.Escape);
@@ -710,7 +710,7 @@ public partial class Game {
     private async Task CheckRecipeMapChipsLightTheirItemAndShowLeadsToTheStation() {
         await CloseWithEsc();
         var workbench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-1, 0));
-        Achieve(Hosted, "crate", "tin_can", "steel_hammer"); await Frames();
+        Achieve(Hosted, "crate", "tin_can", "steel_hammer"); Settle();
         await Click((Button)hotbar.FindChild("map", true, false));
         var coal = recipeMap.NodeOf("coal")!;
         await Click((Control)recipeMap.NodeOf("steel_bar")!.FindChild("also_coal", true, false));
@@ -780,7 +780,6 @@ public partial class Game {
             $"A new anvil's empty steel hammer slot must name the tool and offer the map lookup, not \"{slot?.TooltipText}\".");
         Require(view.PropOf(anvil.Id) is AnvilProp { Hammer.Shown: null }, "A new anvil must have no hammer lying on its stand.");
         await Holding(Key.Shift, () => Click(BagCell(c => c.TooltipText.StartsWith("Wooden mallet"))));
-        await Frames(3);
         Require(world.BenchTool(anvil, "hammer") == null && world.Backpack["wood_hammer"] == mallets, "The anvil's hammer slot must refuse a wooden mallet.");
         Require(!messages.Shown.ToArray().Any(text => text.Contains("mallet", StringComparison.OrdinalIgnoreCase) || text.Contains("hammer", StringComparison.OrdinalIgnoreCase)),
             $"Shift on a wooden mallet at the anvil must say nothing, not \"{string.Join(" / ", messages.Shown.ToArray())}\".");
@@ -806,20 +805,18 @@ public partial class Game {
         var start = Hosted.Player;
         var rig = view.PlayerRig;
         foreach (var (kind, offset) in new[] { (ThingKind.Anvil, new Vector2(-.5f, -1.2f)), (ThingKind.Bench, new Vector2(1.2f, 0)) }) {
-            Warp(Hosted, start); await Frames(3);
+            await WarpAndWait(start);
             var thing = Hosted.Add(kind, start + offset);
             if (kind == ThingKind.Anvil) { SlotPlainestTools(Hosted, thing); Give(Hosted, "steel_bar", 1); Hosted.QueueBatch(thing, "steel_parts"); }
             if (kind == ThingKind.Bench) { thing.Tools!.Add("wood_hammer", 1); Give(Hosted, "planks", 6); Hosted.QueueBatch(thing, "crate"); }
             string sound = kind == ThingKind.Anvil ? "anvil_work" : "bench_work";
-            await Frames(2);
             int soundsBefore = sounds.Played;
             await Until(() => sounds.Heard(sound, soundsBefore) && view.PlayerMark != null, $"the player working a {kind} {offset} away and its blow heard", 8);
             var end = rig.Root.Transform * rig.Holds(ActorRig.HammerFace);
             float gap = SurfaceGap(view.PropOf(thing.Id)!.Body, end);
             Require(gap < .04f && end.Y is > .73f and < .99f, $"A hammer's face must land on the {kind}'s work top, not {gap:0.00} m off the model at {end.Y:0.00} m up.");
-            await Frames(2);
             RemoveThings(Hosted, t => t == thing);
         }
-        Warp(Hosted, start); await CloseWithEsc(); await Frames(4);
+        await CloseWithEsc(); await WarpAndWait(start);
     }
 }

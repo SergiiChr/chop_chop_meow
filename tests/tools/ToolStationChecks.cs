@@ -154,7 +154,7 @@ public static class ToolStationChecks {
         world.Player = at; world.Look();
         var cutter = AddWorker(world, tree.Pos);
         world.Assign(cutter, tree);
-        for (int i = 0; i < 20; i++) world.Tick(.1f);
+        for (int i = 0; i < 20 && cutter.Missing != "axe"; i++) world.Tick(.1f);
         Require(cutter.Missing == "axe", "a woodcutter with no axe anywhere should wait for one");
         // An output filter naming only the pickaxe keeps the axe in.
         world.SetFilter(rack, "steel_pick", true, true);

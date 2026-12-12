@@ -32,6 +32,7 @@ public partial class Game {
         await Until(() => world.Player.DistanceTo(home) > .05f, "the open page pulling the player toward the front", 2);
         await KeyStroke(Key.Space);
         await Until(() => world.Player.DistanceTo(rear) < .06f, "Space walking the player round to the bellows", 7);
+        // Observe the player past the half-second delay for the page to pull them back toward the front.
         await Seconds(.6f);
         Require(world.Player.DistanceTo(rear) < .1f, "A player at the bellows should stay there while the page is open.");
 
@@ -39,7 +40,7 @@ public partial class Game {
         await Until(() => world.Player.DistanceTo(home) < .1f, "returning to the clearing", 2);
         RemoveThings(Hosted, t => t == forge);
         await CloseWithEsc();
-        await Frames();
+        Settle();
     }
 
     /// <summary>A player counts as the blower within a metre of the spot, and steps onto it half a second later so the pipe reaches the fire.</summary>
@@ -67,7 +68,7 @@ public partial class Game {
         await Until(() => world.Player.DistanceTo(home) < .1f, "returning to the clearing", 2);
         Hosted.Fire(pumper);
         RemoveThings(Hosted, t => t == forge);
-        await Frames();
+        Settle();
     }
 
     /// <summary>The glass blower counts only close to one spot, so the Glass jar card walks the player onto it.</summary>
@@ -78,15 +79,15 @@ public partial class Game {
         var front = forge.ToWorld(GlassBlowing.BlowStand);
         await ClickOn(forge);
         string cardName = $"craft_{GlassBlowing.Item}";
-        if (Named(cardName) == null) await Click(Named($"group_{world.Data.Recipes[GlassBlowing.Item].Group}")!);
-        await DoubleClick(Named(cardName)!);
+        if (Named(cardName) == null) await Click($"group_{world.Data.Recipes[GlassBlowing.Item].Group}");
+        await DoubleClick(cardName);
         await Until(() => world.Player.DistanceTo(front) < .05f, "double-clicking Glass jar walking the player to the front of the furnace", 7);
 
         Warp(Hosted, home);
         await Until(() => world.Player.DistanceTo(home) < .1f, "returning to the clearing", 2);
         RemoveThings(Hosted, t => t == forge);
         await CloseWithEsc();
-        await Frames();
+        Settle();
     }
 
     private async Task CheckBellowsControlsWalkAroundTheSelectedFurnace() {
@@ -109,7 +110,7 @@ public partial class Game {
         Warp(Hosted, front);
         await Until(() => world.Player.DistanceTo(front) < .05f && Shown(forge).Heat == 0,
             "the player back on the far side with the furnace cooled", 2);
-        await Click(Named("pump")!);
+        await Click("pump");
         await Until(() => world.Player.DistanceTo(rear) < .06f && Shown(forge).Heat > 0,
             "the Pump button walking round the furnace before applying heat", 7);
 
@@ -117,7 +118,7 @@ public partial class Game {
         await Until(() => world.Player.DistanceTo(home) < .1f, "returning to the clearing", 2);
         RemoveThings(Hosted, t => t == forge);
         await CloseWithEsc();
-        await Frames();
+        Settle();
     }
 
     private async Task CheckBothGlassBlowersAimAtTheFire() {
@@ -138,7 +139,7 @@ public partial class Game {
         await Until(() => world.Player.DistanceTo(home) < .1f, "returning to the clearing", 2);
         Hosted.Fire(pumper); Hosted.Fire(blower);
         RemoveThings(Hosted, t => t == forge);
-        await Frames();
+        Settle();
 
         bool AimsAtFire() {
             if (view.PropOf(forge.Id) is not ForgeProp drawn) return false;
@@ -155,8 +156,8 @@ public partial class Game {
         Give(Hosted, "steel_pipe", 2); Give(Hosted, Beach.Sand, 5); Give(Hosted, "coal");
         await ClickOn(furnace);
         string cardName = $"craft_{GlassBlowing.Item}";
-        if (Named(cardName) == null) await Click(Named($"group_{world.Data.Recipes[GlassBlowing.Item].Group}")!);
-        await DoubleClick(Named(cardName)!);
+        if (Named(cardName) == null) await Click($"group_{world.Data.Recipes[GlassBlowing.Item].Group}");
+        await DoubleClick(cardName);
         await Until(() => Named("input_sand") != null && Named("output_glass_jar") != null && Named("fuel") != null
             && Shown(furnace).Inventory[Beach.Sand] == 5 && Shown(furnace).Burner?["coal"] == 1,
             "double-clicking Glass jar loading sand and coal in separate slots", 2);

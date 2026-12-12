@@ -282,7 +282,10 @@ public sealed class Swings(World world) {
             if (player == attacker || player.RespawnIn > 0 || Doorways.Indoors(player) || hits.Contains(player)) continue;
             if (floor.HasValue != player.CaveFloor.HasValue ||
                 (floor, player.CaveFloor) is (float here, float there) && Math.Abs(here - there) >= CaveMap.StepHeight) continue;
-            if (!Touches(player.Pos, player.CaveFloor, TopOf(player))) continue;
+            float top = TopOf(player);
+            bool touched = false;
+            for (int part = 0; part < (player.Mauled ? World.BodyParts : 1) && !touched; part++) touched = Touches(world.BodyPart(player, part), player.CaveFloor, top);
+            if (!touched) continue;
             hits.Add(player);
             if (weapon?.IsBucket == true) world.Play("bucket_hit", player.Pos);
             world.HurtByPlayer(player, Damage(swing, friendlyRolls));

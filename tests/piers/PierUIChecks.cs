@@ -55,22 +55,10 @@ public partial class Game {
             await UntilStandingStill($"the walker stopping after the {key} crossing");
         }
         LookAlong(original);
-        await Frames();
+        await Until(() => view.FirstPersonForward.Dot(original) > .999f, "restoring the original first-person heading", 2);
         await ToggleFirstPersonPreviewInPauseMenu();
         RemoveThings(Hosted, t => t == pier);
-        Warp(Hosted, home);
-        await Frames();
-    }
-
-    /// <summary>Waits until the player stands in the same spot for five frames, on the server and in the window alike.</summary>
-    private async Task UntilStandingStill(string what) {
-        var (last, server) = (world.Player, Hosted.Player);
-        int still = 0;
-        await Until(() => {
-            still = world.Player == last && Hosted.Player == server && world.Player.DistanceTo(server) < .01f ? still + 1 : 0;
-            (last, server) = (world.Player, Hosted.Player);
-            return still >= 5;
-        }, what, 3);
+        await WarpAndWait(home);
     }
 
     private async Task CheckMarkedPierShowsDeliveriesAndWorkerConstruction() {
@@ -132,7 +120,7 @@ public partial class Game {
         await Until(() => pier.BoatMarked && ShowsChild(panel, "kept"), "producing boats showing the worker hat on the Boat card", 3);
         await ChooseProducing("Nothing");
         await Until(() => !pier.BoatMarked && !ShowsChild(panel, "kept"), "producing Nothing taking the worker hat off", 3);
-        await DoubleClick(Named("craft_boat")!);
+        await DoubleClick("craft_boat");
         await Until(() => messages.Shown.Contains("Bring materials to the dry dock first."), "double-click without supplies reporting the Build refusal", 3);
         Require(!pier.BoatMarked && pier.BoatBerth == 0, "A refused double-click must not change the worker mark or claim a dock.");
         RemoveThings(Hosted, t => t == pier);
@@ -157,7 +145,7 @@ public partial class Game {
         await Until(() => pier.BoatProgress > 0 && panel.FindChild("progress", true, false) is ProgressBar { Value: > 0 and < .3334 },
             "the shared dry-dock progress bar filling as the builder fits the keel", 2);
         float done = pier.BoatProgress;
-        await Click(Named("exit_building")!);
+        await Click("exit_building");
         await Until(() => world.Me.PierShed == 0 && world.Player.DistanceTo(PierSite.Door(pier)) < .07f, "Exit building walking the player out of the shed", 3);
         Require(pier.BoatBuilder == 0 && pier.BoatProgress >= done, "leaving the shed must preserve the unfinished hull");
         pier.BoatStage = BoatStage.Planking;
@@ -185,7 +173,7 @@ public partial class Game {
         Hosted.Boats.Tick(45);
         await Until(() => Named("berth_3") is ItemSlot { Disabled: false } dock && dock.Icon == Icons.Of("boat")
             && dock.TooltipText.Contains("Click to board"), "the far dock showing a filled boat ready to board", 3);
-        await Click(Named("berth_3")!);
+        await Click("berth_3");
         await Until(() => world.Me.BoatId == boat.Id && FindButton(panel, "Get off") != null,
             "walking along the dock to board from the Pier page", 12);
         await Click(FindButton(panel, "Get off")!);
@@ -201,8 +189,7 @@ public partial class Game {
         var pier = PlaceFinishedPier(Hosted);
         await OpenFinishedPierPage(pier);
         SupplyDryDock(pier);
-        Warp(Hosted, PierSite.Door(pier));
-        await Frames();
+        await WarpAndWait(PierSite.Door(pier));
         var shorePoint = pier.ToWorld(PierSite.Shed);
         var beforeWork = view.Screen(shorePoint, PierSite.DeckHeight);
         await StartHullByHand(pier);
