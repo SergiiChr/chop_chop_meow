@@ -17,9 +17,9 @@ public partial class WorkerWindow : MovableWindow {
     private readonly SidePanel panel;
     // Whether the window has its place for the page that fills it.
     private bool placed;
-    private (JobKind Job, ScrollContainer Scroll, VBoxContainer Rows)? workerList;
-    // A redraw keeps the scroll position when the same job's list is still open.
-    private (JobKind Job, int Offset)? listPlace;
+    private (JobKind Job, ScrollContainer Scroll, VBoxContainer Rows, LineEdit Search)? workerList;
+    // A redraw keeps the scroll position and text editing while the same job's list is open.
+    private (JobKind Job, int Offset, int? Caret, (int From, int To) Selection)? listPlace;
 
     /// <summary>The column the page fills.</summary>
     public VBoxContainer Content { get; }
@@ -41,14 +41,25 @@ public partial class WorkerWindow : MovableWindow {
     }
 
     /// <summary>Gives the worker list the height that the rest of the window leaves on screen.</summary>
-    internal void ShowWorkerList(JobKind job, ScrollContainer scroll, VBoxContainer rows) {
-        workerList = (job, scroll, rows);
-        if (listPlace is { } place && place.Job == job) panel.RestoreScroll(scroll, place.Offset);
+    internal void ShowWorkerList(JobKind job, ScrollContainer scroll, VBoxContainer rows, LineEdit search) {
+        workerList = (job, scroll, rows, search);
+        if (listPlace is not { } place || place.Job != job) return;
+        panel.RestoreScroll(scroll, place.Offset);
+        if (place.Caret is not int caret) return;
+        search.Edit();
+        if (place.Selection.From < place.Selection.To) search.Select(place.Selection.From, place.Selection.To);
+        search.CaretColumn = caret;
     }
 
     /// <summary>Empties the window for the next page; one that opens elsewhere goes back to where it opens.</summary>
     public void Clear(bool redrawing) {
-        listPlace = redrawing && workerList is { } list ? (list.Job, list.Scroll.ScrollVertical) : null;
+        listPlace = null;
+        if (redrawing && workerList is { } list) {
+            var search = list.Search;
+            bool editing = search.IsEditing();
+            var selection = editing && search.HasSelection() ? (search.GetSelectionFromColumn(), search.GetSelectionToColumn()) : default;
+            listPlace = (list.Job, list.Scroll.ScrollVertical, editing ? search.CaretColumn : null, selection);
+        }
         workerList = null;
         foreach (var child in Content.GetChildren()) { Content.RemoveChild(child); child.QueueFree(); }
         Close = null;

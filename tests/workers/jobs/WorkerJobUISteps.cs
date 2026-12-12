@@ -8,12 +8,12 @@ namespace ChopChopMeow;
 
 public partial class Game {
 
-    /// <summary>Opens Haul and waits for the worker's checkbox to be laid out.</summary>
-    private async Task OpenHaulAssignment(Thing bench, Worker worker) {
+    /// <summary>Opens the job's worker list and waits for the worker's checkbox to be laid out.</summary>
+    private async Task OpenWorkerAssignment(Thing bench, JobKind job, Worker worker) {
         await CloseWithEsc();
         await ClickOn(bench);
         await OpenWorkers();
-        await Click(Named("job_haul")!);
+        await Click($"job_{job.Id()}");
         await Until(() => Named($"duty_{worker.Id}") is CheckBox { Size.Y: > 0 }, "the Worker assignment window laying out the crew", 2);
         await Frames();
     }
@@ -33,11 +33,13 @@ public partial class Game {
         .OfType<CheckBox>().Where(tick => tick.IsVisibleInTree()).OrderBy(tick => tick.GlobalPosition.Y).Select(tick => tick.Text);
 
     /// <summary>Clicks the clear icon at the right end of the worker name search.</summary>
-    private async Task ClearWorkerSearch(LineEdit search) {
+    private async Task ClearWorkerSearch() {
+        var (control, _) = await At("worker_search");
+        var search = (LineEdit)control;
         float inset = search.GetThemeStylebox("normal").GetMargin(Side.Right);
         float halfIcon = search.GetThemeIcon("clear").GetWidth() / 2f;
         await Click(search.GetGlobalTransformWithCanvas() * new Vector2(search.Size.X - inset - halfIcon, search.Size.Y / 2));
-        await Until(() => search.Text == "", "the clear icon emptying the worker name search", 2);
+        await Until(() => OnPage("worker_search") is LineEdit { Text: "" }, "the clear icon emptying the worker name search", 2);
     }
 
     /// <summary>Closes the window and removes the bench and workers placed for it.</summary>

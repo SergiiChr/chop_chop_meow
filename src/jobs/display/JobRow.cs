@@ -106,7 +106,7 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
         var scroll = new ScrollContainer { Name = "worker_list", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         scroll.AddChild(list);
         var box = new PanelContainer(); box.AddThemeStyleboxOverride("panel", Style.Dropdown); box.AddChild(scroll); AddChild(box);
-        window.ShowWorkerList(job, scroll, list);
+        window.ShowWorkerList(job, scroll, list, search);
 
         var empty = Style.Text("", 14, Style.Ink);
         list.AddChild(empty);
@@ -139,7 +139,8 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
         search.TextChanged += text => { choice.Search = text; Filter(); scroll.ScrollVertical = 0; };
         Draw();
         live.Add(() => {
-            if (CrewChanged()) Draw();
+            // Rebuilding the checkboxes before mouse-up would drop the click in progress.
+            if (!Input.IsMouseButtonPressed(MouseButton.Left) && CrewChanged()) Draw();
             ticks.Run();
         });
     }
