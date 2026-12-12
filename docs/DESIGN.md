@@ -116,7 +116,10 @@ A page that names another (`PagePanel.GivesWayTo`) opens that one instead: an em
 A tab or other choice on a page calls `Redraw`, which builds its body again and keeps that state; `PageMemory` keeps only what outlasts the page.
 A `ThingPage` is a page about one thing in the world, with its filters and a hard hat header button that fills `SidePanel.Workers`, the Worker assignment window, with its job buttons; a page calls `RedrawOnChange` beside what its layout reads, such as a mine's stage, so it draws itself again when that changes.
 The side panel and the backpack drawer are `MovableWindow`s: a drag on an empty spot moves one within the screen, `Redraw` keeps it there, and opening a different page or building puts both back.
-The Worker assignment window is one too: it opens over the panel's left edge, stays where it was dragged while its page draws again, and closes with the page.
+The Worker assignment window is one too. It opens over the panel's left edge, keeps its place while its page draws again, and closes with the page.
+`WorkerWindow.Fit` keeps the window on screen by limiting the active worker list to the space its header and job buttons leave.
+`JobRow` sorts workers by the number of entries in `Worker.Jobs`, keeping crew order for ties, and refreshes that order as the crew or their job counts change.
+Search workers filters the open list by a part of the worker's name, ignoring case, with the same order and assignment boxes.
 The board beside the panel moves with it, and the panel shifts right when the board would open past the screen's left edge.
 Wells and boxes on the panel pass a press on their own surface on, so they move it too.
 UI checks stay in `partial class Game` and reach the parts through their public members.
@@ -358,7 +361,7 @@ UI and input:
 | `src/resources/display/ResourcePanel.cs` | Shared resource inspection with stock slots and any extra controls |
 | `src/resources/display/ResourceList.cs` | The work order's list beside the worker's page: Pick manually and one choice per gather job |
 | `src/storage/display/PilePanel.cs` | A pile or compost heap |
-| `src/ToolRackPanel.cs` | A tool station |
+| `src/storage/display/ToolRackPanel.cs` | A tool station |
 | `src/items/containers/barrel/display/BarrelPanel.cs`, `src/items/containers/barrel/display/CarriedBarrelPanel.cs` | Water and hauling on a placed barrel and the water slot in a backpack barrel |
 | `src/items/containers/crates/display/CratePanel.cs` | A placed crate with its filters and Haul job, and a packed crate opened from the backpack |
 | `src/RecoveryBoxPanel.cs` | A recovery box |
@@ -1869,8 +1872,11 @@ Space or Pump on a selected furnace routes the player to its bellows when out of
 `InteractionApproach` walks to the working spot and calls the requested action once, here and at a water pump.
 Movement input or a change of selection cancels the walk.
 A double-clicked recipe card at a station someone has to work walks the player the same way to `World.WorkSpot`.
-`WorkSpotPull` starts the same walk at a worker's pace (`World.WorkerSpeed`) for a player idle for half a second who `World.Reaches` a station whose page is open, while `World.PlayersWork` holds there.
-Input stops it at once and it goes on after another half second idle, except at a glass furnace's bellows. A spot no path leads to is tried again only once the page closes or the player leaves its range.
+`WorkSpotPull` starts the same walk at a worker's pace (`World.WorkerSpeed`) for a player idle for half a second who `World.Reaches` a station whose page is open, while `World.PlayersWork` holds there and the work spot is free.
+`World.WorkSpotOccupied` checks for a worker working at the station or another player in working reach.
+At a glass furnace, the player counts at the glass blower's spot only when it is their closest work spot.
+Input or a newly occupied work spot stops the walk at once. It resumes after the spot is free and the player is idle for another half second, except at a glass furnace's bellows.
+The walk tries an unreachable spot again after the page closes, the player leaves its range, or the spot becomes occupied.
 
 `GlassBlowing` runs a glass batch in the same station slots.
 The Glass blowing pipe slot accepts exactly one steel pipe, which stays stackable outside the slot.
@@ -2307,6 +2313,7 @@ Dawn wages, settled strikes and hiring payments draw on every wage slot before t
 #### Price sheet
 
 The price sheet stays open beside the trading post while the player ships, hires or edits filters.
+The side panel sets its position after building the selected tab and price sheet, so its frame fits both when switching tabs.
 The price sheet shows `SaveState.Prices`, a snapshot of sale prices.
 It is taken when a cart returns, or when a worker on the trading post's deliveries job comes back from a price errand (`Worker.Errand`).
 Trades always use the live price, so the sheet can be out of date.

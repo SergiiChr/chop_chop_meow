@@ -194,7 +194,6 @@ public partial class SidePanel : MovableWindow {
         toolsShown = false;
         Workers.Clear(redrawing);
         if (!redrawing) Details.Close();
-        OffsetLeft = LeftEdge;
         if (!redrawing || Page != Page.Crew) scroll.ScrollVertical = 0;
         if (crewWorker.Page == null) Bag.Clear();
     }
@@ -341,10 +340,15 @@ public partial class SidePanel : MovableWindow {
     public VBoxContainer SideBoard(StyleBox look, float width) {
         board.AddThemeStyleboxOverride("panel", look);
         board.Visible = true; sheet.Visible = true; sheet.CustomMinimumSize = new Vector2(width, 0);
-        // The board opens to the left of a panel moved near the left edge of the screen, so the panel makes room for it.
-        if (ui.Size.X + LeftEdge - width - 56 is < 0 and float past) Shift(new Vector2(-past, 0));
-        OffsetLeft = LeftEdge - width - 56;
         return sheet;
+    }
+
+    /// <summary>Places the panel once the page and side board are built, so its frame fits their full size.</summary>
+    public void PlaceForPage() {
+        float boardSpace = board.Visible ? sheet.CustomMinimumSize.X + 56 : 0;
+        // The board opens to the left of a panel moved near the left edge of the screen, so the panel makes room for it.
+        if (board.Visible && ui.Size.X + LeftEdge - boardSpace is < 0 and float past) Shift(new Vector2(-past, 0));
+        OffsetLeft = LeftEdge - boardSpace;
     }
 
     /// <summary>Hands over the board's long list, so <see cref="Fit"/> sizes its scroll area to the room left; without <paramref name="rest"/> the rest of the board is measured.</summary>
@@ -361,10 +365,10 @@ public partial class SidePanel : MovableWindow {
         return ToolsWindow.Content;
     }
 
-    /// <summary>Shows the Worker assignment window and gives the column a page fills it with; <paramref name="close"/> is what its close button does.</summary>
-    public VBoxContainer ShowWorkers(Action close) {
+    /// <summary>Gives the page the Worker assignment window to fill and sets what its close button does.</summary>
+    public WorkerWindow ShowWorkers(Action close) {
         Workers.Close = close;
-        return Workers.Content;
+        return Workers;
     }
 
     /// <summary>
@@ -378,7 +382,7 @@ public partial class SidePanel : MovableWindow {
         scrollArea.GetVScrollBar().ValueChanged += at => pageOffset = (int)at;
     }
 
-    private async void RestoreScroll(ScrollContainer scrollArea, int offset) {
+    internal async void RestoreScroll(ScrollContainer scrollArea, int offset) {
         if (offset == 0) return;
         // Until its rows and the room around them have their size the list cannot scroll that far, so it stays out of sight
         // for those few frames rather than show from the top.

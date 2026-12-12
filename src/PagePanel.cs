@@ -29,6 +29,7 @@ public abstract partial class PagePanel : VBoxContainer {
     private void BuildWithBackpack() {
         Build();
         if (!panel.Bag.Filled) FillBackpack();
+        panel.PlaceForPage();
     }
 
     /// <summary>Fills the page from the world and what it keeps; runs when it opens and whenever it is drawn again.</summary>
@@ -56,10 +57,12 @@ public abstract partial class PagePanel : VBoxContainer {
     /// <summary>
     /// Draws the page again when <paramref name="read"/> gives something other than it gives now.
     /// What sets a page's pieces changes on the server, so a page drawn right after an action would show the world before the answer.
+    /// It waits while the left button is down: a button acts on its release, and one freed between the press and the
+    /// release would drop the click, or the drag, the player is making.
     /// </summary>
     protected void RedrawOnChange<T>(Func<T> read) {
         var drawn = read();
-        live.Add(() => { if (!EqualityComparer<T>.Default.Equals(read(), drawn)) RedrawLater(); });
+        live.Add(() => { if (!Input.IsMouseButtonPressed(MouseButton.Left) && !EqualityComparer<T>.Default.Equals(read(), drawn)) RedrawLater(); });
     }
 
     /// <summary>Draws the page again once the running update is over, unless it has closed by then.</summary>

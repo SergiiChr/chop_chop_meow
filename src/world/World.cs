@@ -1173,6 +1173,19 @@ public sealed partial class World {
             }
         return t.Pos + toward * away;
     }
+    /// <summary>Whether a worker or another player is already at the work spot the local player would walk to.</summary>
+    internal bool WorkSpotOccupied(Thing station) {
+        bool glass = GlassBlowing.IsRecipe(station);
+        var me = Me;
+        if (glass && station.GlassBlower != 0 && station.GlassBlower != me.Id) return true;
+        if (glass ? glassBlowing.CrewBlower(station) != 0 : CrewHammers(station)) return true;
+        foreach (var player in S.Players) {
+            if (player == me) continue;
+            using var acting = ActAs(player);
+            if (!Occupied && (glass ? glassBlowing.AtBlowStand(station) : AtStation(station))) return true;
+        }
+        return false;
+    }
     /// <summary>Stations that can need someone working at them.</summary>
     public static bool Worked(ThingKind kind) => kind is ThingKind.Anvil or ThingKind.Bench or ThingKind.Cooktable or ThingKind.Packer or ThingKind.WeaponStation;
     public static readonly ThingKind[] WorkedKinds = Array.FindAll(Kinds.All, Worked);

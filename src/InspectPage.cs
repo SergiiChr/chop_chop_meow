@@ -171,14 +171,15 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
     /// </summary>
     protected void JobButtons() {
         if (world.Jobs(thing).Length == 0) return;
-        var button = kit.HeaderButton(Icons.Of("hardhat"), "Worker assignment", () => { job.Open = !job.Open; Redraw(); }, Style.FilterRound, "workers", null);
+        void Toggle() { job.Open = !job.Open; job.Search = ""; Redraw(); }
+        var button = kit.HeaderButton(Icons.Of("hardhat"), "Worker assignment", Toggle, Style.FilterRound, "workers", null);
         button.AddThemeConstantOverride("icon_max_width", 26);
         panel.AddToHeader(button);
         if (!job.Open) return;
         Style.Skin(button, Style.Round(Style.Mustard, 18).Item1, Style.FilterRound.Hover);
-        var window = panel.ShowWorkers(() => { job.Open = false; Redraw(); });
-        if (Producing() is Control producing) window.AddChild(producing);
-        window.AddChild(new JobRow(kit, live, thing, job, Redraw));
+        var window = panel.ShowWorkers(Toggle);
+        if (Producing() is Control producing) window.Content.AddChild(producing);
+        window.Content.AddChild(new JobRow(world, live, window, thing, job, Redraw));
     }
 
     /// <summary>The Currently producing line of the Worker assignment window, or null for a place that makes nothing.</summary>
