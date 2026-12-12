@@ -7,7 +7,7 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
-    private NetScene BoatNetScene => new("shared-boat", null, HostRidesWithGuest, GuestRowsWithHost);
+    private NetScene BoatNetScene => new("shared-boat", null, HostRidesWithGuest, GuestRowsWithHost, Slow: true);
 
     private async Task HostRidesWithGuest(PlayerState guest) {
         // The guest checks its arrival at the clearing before this scene moves it to the dock.

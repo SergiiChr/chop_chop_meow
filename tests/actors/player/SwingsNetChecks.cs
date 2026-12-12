@@ -15,7 +15,7 @@ public partial class Game {
     /// The network scene of a player's swings: the guest chops at wolves the host sets on it, and the host decides what
     /// the chop and the bites do.
     /// </summary>
-    private NetScene SwingsNetScene => new("swings", null, CheckAGuestsFightIsDecidedOnTheHost, CheckAGuestFightsWolvesThroughTheHost);
+    private NetScene SwingsNetScene => new("swings", null, CheckAGuestsFightIsDecidedOnTheHost, CheckAGuestFightsWolvesThroughTheHost, Slow: true);
 
     /// <summary>
     /// The host's half of the fight: two wolves on the guest, one where the guest's chop is aimed and one to its side.

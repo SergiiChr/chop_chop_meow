@@ -41,11 +41,12 @@ public partial class Game {
     /// Each side says when it has finished a scene and waits for the other, so both start the next one together.
     /// </summary>
     private async Task PlayNetScenes(PlayerState? guest) {
-        foreach (var scene in NetScenes) {
+        // Each scene runs under its own limit, so the gameplay check does not run out of time as scenes are added.
+        foreach (var scene in NetScenes) await Test(async () => {
             if (guest != null) await scene.Host(guest); else await scene.Guest();
             Signal($"{scene.Name}-{(guest != null ? "host" : "guest")}-done");
             await Signaled($"{scene.Name}-{(guest != null ? "guest" : "host")}-done");
-        }
+        }, scene.Slow, $"{scene.Name} scene");
     }
 
     /// <summary>
@@ -59,7 +60,7 @@ public partial class Game {
             await Until(() => chest.Inventory["coal"] == 2 && guest.Backpack["coal"] == 2, "the guest storing the first loose coal and gathering the second", 90);
             Require(world.Backpack["coal"] == 0, "What the guest gathers must not reach the host's backpack.");
         },
-        GuestStoresAndGathersCoal);
+        GuestStoresAndGathersCoal, Slow: true);
 
     private PlayerState ConnectedGuest => Hosted.Players.Single(p => p.Key != net.Key);
 

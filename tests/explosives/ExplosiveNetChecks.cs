@@ -7,7 +7,7 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
-    private NetScene ChargeNetScene => new("charge", null, HostSeesTheGuestsChargeGoOff, GuestPutsDownAndLightsACharge);
+    private NetScene ChargeNetScene => new("charge", null, HostSeesTheGuestsChargeGoOff, GuestPutsDownAndLightsACharge, Slow: true);
 
     private async Task HostSeesTheGuestsChargeGoOff(PlayerState guest) {
         // Open ground with room for the charge and nothing built within reach of the blast, so nothing the session's other scenes use is lost.

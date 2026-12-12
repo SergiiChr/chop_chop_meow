@@ -12,7 +12,7 @@ public partial class Game {
     /// The network scene of the ferry: a worker the host has waiting in Town brings the ferry in, and the guest's window
     /// shows it sailing toward its landing with the worker aboard.
     /// </summary>
-    private NetScene FerryNetScene => new("ferry", null, HostBringsAWorkerInOnTheFerry, GuestSeesTheFerrySailIn);
+    private NetScene FerryNetScene => new("ferry", null, HostBringsAWorkerInOnTheFerry, GuestSeesTheFerrySailIn, Slow: true);
 
     private async Task HostBringsAWorkerInOnTheFerry(PlayerState guest) {
         var rider = AddWorker(Hosted, Terrain.Spawn);

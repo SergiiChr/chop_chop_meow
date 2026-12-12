@@ -16,7 +16,7 @@ public partial class Game {
     /// <summary>The guest sees the host's quarter-turned cabin and walks into its door with a double click.</summary>
     private NetScene CabinNetScene => new("cabins",
         () => Hosted.Add(ThingKind.Hut, NetHut, rotation: NetHutRotation),
-        HostSleepsOnStrawWhileGuestEntersCabin, GuestEntersCabinAndSleepsToDawn);
+        HostSleepsOnStrawWhileGuestEntersCabin, GuestEntersCabinAndSleepsToDawn, Slow: true);
 
     private async Task HostSleepsOnStrawWhileGuestEntersCabin(PlayerState guest) {
         var hut = Hosted.Things.Single(t => t.Kind == ThingKind.Hut);
