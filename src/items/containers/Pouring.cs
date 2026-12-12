@@ -350,12 +350,14 @@ public sealed partial class World {
     internal (string Item, Thing Source)? LiquidSource(VesselDef v, Vector2 from) => NearestFill(v, v.Capacity, 1, from);
     /// <summary>
     /// The first of a vessel's fills, from <paramref name="first"/> liters toward <paramref name="last"/>, that any storage or station gives out, and the nearest place that does.
+    /// Tool stations can be included when a hauler needs an empty vessel.
     /// One pass over them, where <see cref="SourceFor"/> would take one for each fill.
     /// </summary>
-    internal (string Item, Thing Source)? NearestFill(VesselDef v, int first, int last, Vector2 origin) {
+    internal (string Item, Thing Source)? NearestFill(VesselDef v, int first, int last, Vector2 origin, bool includeToolStations = false) {
         int step = last >= first ? 1 : -1, ranks = Math.Abs(last - first), rank = ranks + 1;
         Thing? best = null; string? bestItem = null; float nearest = 0;
         foreach (var kind in Stores) Nearer(kind, false);
+        if (includeToolStations) Nearer(ThingKind.Toolstation, false);
         foreach (var kind in stationKinds) Nearer(kind, true);
         return best == null || bestItem == null ? null : (bestItem, best);
 
@@ -372,23 +374,34 @@ public sealed partial class World {
         }
     }
 
-    /// <summary>Whether a vessel from <paramref name="box"/> can take more of a station's leftover liquid there.</summary>
+    /// <summary>Whether a vessel from <paramref name="box"/> can take more of a station's output or leftover liquid there.</summary>
     internal bool CanDrain(Thing place, Inventory box, string item, string liquid) {
-        if (!IsStation(place.Kind) || place.Inventory.Free(liquid) == 0 || Pending(place, liquid)) return false;
+        if (!IsStation(place.Kind) || place.Inventory.Free(liquid) == 0 || !place.Inventory.AllowsWithdrawal(liquid) || Pending(place, liquid)) return false;
         foreach (var vessel in Data.Vessels)
             if (vessel.Liquid == liquid && Vessels.LitersOf(box, item, vessel.Empty, vessel.Liquid) is >= 0 and int held && held < vessel.Capacity) return true;
         return false;
     }
 
-    /// <summary>A hauler's vessels with room at a station that holds leftover liquid for them: filled there, then stored like any load.</summary>
-    private bool FillsLeftover(Worker w, Thing? dest, string item, float dt) {
+    /// <summary>How many liters the station needs for its current recipe.</summary>
+    internal int LiquidInputRoom(Thing place, string liquid) =>
+        IsStation(place.Kind) && BatchCost(place).ContainsKey(liquid) && Pending(place, liquid) ? place.Inventory.SlotRoom(liquid) : 0;
+
+    /// <summary>Fills the vessels a hauler brought to a station, then sends them to the assigned station or to storage for an output carry.</summary>
+    private bool FillHaulVessels(Worker w, Thing? source, string item, float dt) {
         if (w.DrainingLiquid is not string liquid) return false;
-        if (dest == null || !CanDrain(dest, w.Bag, item, liquid)) { w.DrainingLiquid = null; return false; }
-        w.Status = Phrase("Taking ", Lower(Data.Name(liquid)), " out");
-        if (Walk(w, dest.Pos, dt)) {
-            Carry(dest.Inventory, w.Bag, null, liquid, dest.Inventory[liquid]);
+        var place = Find(w.Assignment);
+        if (source == null || place == null || !CanDrain(source, w.Bag, item, liquid) || source != place && !HasDuty(w, place.Id, JobKind.Haul)) {
             w.DrainingLiquid = null;
-            w.Destination = 0;
+            return false;
+        }
+        // For an input carry, the bucket only takes what the assigned station has room for.
+        int liters = source == place ? source.Inventory.Free(liquid) : LiquidInputRoom(place, liquid);
+        if (liters <= 0) { w.DrainingLiquid = null; return false; }
+        w.Status = Phrase("Taking ", Lower(Data.Name(liquid)), " out");
+        if (Walk(w, source.Pos, dt)) {
+            int filled = Carry(source.Inventory, w.Bag, null, liquid, liters);
+            w.DrainingLiquid = null;
+            w.Destination = filled > 0 && source != place ? place.Id : 0;
         }
         return true;
     }

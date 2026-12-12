@@ -36,9 +36,9 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
         if (c.From == c.To) box.TransferTo(c.To!.Inventory, c.Item, Math.Min(c.Count, c.To.Inventory.SlotRoom(c.Item)), true);
         else {
             // A load carried out is sized again at pickup, since where it goes may have filled while the hauler walked here.
-            int count = c.From == place && c.DrainLiquid == null ? Takes(world, c.To!, c.Item, c.Count, box.Object(c.Item)) : c.Count;
-            w.DrainingLiquid = world.TransferLike(box, w.Bag, c.Item, count, true) > 0 ? c.DrainLiquid : null;
-            w.Destination = c.To!.Id; w.Fueling = c.Fuel;
+            int count = c.From == place && c.Fill == null ? Takes(world, c.To!, c.Item, c.Count, box.Object(c.Item)) : c.Count;
+            w.DrainingLiquid = world.TransferLike(box, w.Bag, c.Item, count, true) > 0 ? c.Fill?.Liquid : null;
+            w.Destination = (c.Fill?.Source ?? c.To!).Id; w.Fueling = c.Fuel;
         }
         w.Plan = default;
         return true;
@@ -68,8 +68,10 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
     private string CarryStatus(in Carry c, Thing place) {
         var data = world.Data;
         if (c.From == c.To) return world.Phrase("Sowing back ", data.Name(c.Item));
-        if (c.DrainLiquid is string liquid)
-            return world.Phrase("Fetching ", world.Lower(data.Name(c.Item)), "s for leftover ", world.Lower(data.Name(liquid)));
+        if (c.Fill is var (source, liquid))
+            return source == c.To
+                ? world.Phrase("Fetching ", world.Lower(data.Name(c.Item)), "s for leftover ", world.Lower(data.Name(liquid)))
+                : world.Phrase("Fetching ", world.A(world.Lower(data.Name(c.Item))), " for ", world.Lower(data.Name(liquid)));
         if (c.Box == CarryBox.Burner) return world.Phrase("Clearing ", world.Lower(data.Name(c.Item)), " from the fire");
         // Every packed crate has a name of its own, so the status names none.
         if (c.From == place) return World.IsPacked(c.Item) ? "Carrying out a packed crate" : world.Phrase("Carrying out ", data.Name(c.Item));
@@ -87,9 +89,16 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
     private static Inventory BoxOf(in Carry c) => c.Box switch { CarryBox.Output => c.From!.Output!, CarryBox.Burner => c.From!.Burner!, _ => c.From!.Inventory };
 
     /// <summary>Whether a carry a hauler set out on can still be made: its places stand, the load is still there to take and where it goes still takes it.</summary>
-    private bool Stands(in Carry c) =>
-        world.Find(c.Place!.Id) == c.Place && world.Find(c.From!.Id) == c.From && world.Find(c.To!.Id) == c.To && BoxOf(c).Free(c.Item) > 0
-        && (c.From == c.To ? c.To.Inventory.SlotRoom(c.Item) > 0 : c.DrainLiquid is string liquid ? world.CanDrain(c.To, BoxOf(c), c.Item, liquid) : world.Intake(c.To, c.Item, c.Fuel, BoxOf(c).Object(c.Item)) != null);
+    private bool Stands(in Carry c) {
+        var from = c.From!;
+        var to = c.To!;
+        var box = BoxOf(c);
+        if (world.Find(c.Place!.Id) != c.Place || world.Find(from.Id) != from || world.Find(to.Id) != to || box.Free(c.Item) == 0) return false;
+        if (c.Fill is var (source, liquid))
+            return world.Find(source.Id) == source && box.AllowsWithdrawal(c.Item) && world.CanDrain(source, box, c.Item, liquid)
+                && (source == to || world.LiquidInputRoom(to, liquid) > 0);
+        return from == to ? to.Inventory.SlotRoom(c.Item) > 0 : world.Intake(to, c.Item, c.Fuel, box.Object(c.Item)) != null;
+    }
 
     /// <summary>What a hauler with nothing to carry says: what the place lacks, or for a haul group its first place.</summary>
     private string Wait(JobEntry job) {

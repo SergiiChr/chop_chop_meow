@@ -103,7 +103,7 @@ public sealed partial class World {
         var dest = Find(w.Destination);
         if (dest is { Kind: ThingKind.TunnelSpot, Remaining: 1 } && item == Explosives.Item
             && Tunnel.Stage == TunnelStage.RigExplosives) dest = TunnelHaul.NextSpot(this, w, w.Pos);
-        if (FillsLeftover(w, dest, item, dt)) return true;
+        if (FillHaulVessels(w, dest, item, dt)) return true;
         // Rules are read again every tick, so a filter changed or a slot filled while a load is on its way sends it elsewhere.
         var unit = w.Bag.Object(item);
         var intake = dest == null ? null : Intake(dest, item, w.Fueling, unit);

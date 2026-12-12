@@ -283,7 +283,7 @@ public sealed class Worker : ITraveller {
     public int Destination { get; set; }
     /// <summary>Stone from the tunnel must reach settlement storage even if the worker's assignments change.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool TunnelStone { get; set; }
-    /// <summary>The liquid a hauler fetched a vessel to take from this destination, or null for a delivery.</summary>
+    /// <summary>The liquid a hauler fetched vessels to fill at the current destination, or null for a delivery.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? DrainingLiquid { get; set; }
     /// <summary>When on the world's clock a load with nowhere to go looks for a place to take it again.</summary>
     [JsonIgnore] public float LookAgain { get; set; }

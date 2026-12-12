@@ -50,6 +50,7 @@ public static class HaulingChecks {
         Test(CheckHaulerCarriesABarrelOfWaterOutOfABenchToAPileOfThem, data);
         Test(CheckHaulerPoursWaterAndStoresTheEmptyBottle, data);
         Test(CheckHaulerTakesLeftoverWaterOutInBottles, data);
+        Test(CheckCanningHaulerCarriesLooseJamWithABucketFromTheToolStation, data);
     }
 
     private static void CheckHaulerFillsInputsToAFullStack(GameData data) {
@@ -617,5 +618,25 @@ public static class HaulingChecks {
         Require(table.Inventory[Water.Liquid] == 0, "a hauler must clear water the table's recipe no longer takes");
         Require(Vessels.Count(chest.Inventory, Water.Empty, Water.Liquid, 1) == 1 && chest.Inventory[Water.Empty] == 0 && hauler.Bag.Count == 0,
             "the leftover liter must go back to storage in the empty bottle the hauler fetched");
+    }
+
+    private static void CheckCanningHaulerCarriesLooseJamWithABucketFromTheToolStation(GameData data) {
+        var world = EmptyWorld(data);
+        var table = world.Add(ThingKind.Cooktable, new Vector2(20, 20));
+        world.SetRecipe(table, BerryJam.Liquid);
+        table.Inventory.Add(BerryJam.Liquid, 58);
+        var nearby = world.Add(ThingKind.Cannery, new Vector2(23, 20));
+        world.SetRecipe(nearby, "canned_jam");
+        var cannery = world.Add(ThingKind.Cannery, new Vector2(28, 20));
+        world.SetRecipe(cannery, "canned_jam");
+        var rack = world.Add(ThingKind.Toolstation, new Vector2(24, 23));
+        rack.Inventory.Add(Bucket.Item, 1);
+        var hauler = Staff(world, cannery, JobKind.Haul);
+
+        Work(world, 100, () => cannery.Inventory[BerryJam.Liquid] == 58 && rack.Inventory[Bucket.Item] == 1);
+
+        Require(cannery.Inventory[BerryJam.Liquid] == 58 && table.Inventory[BerryJam.Liquid] == 0 && nearby.Inventory[BerryJam.Liquid] == 0,
+            $"the hauler should carry all 58 liters of loose jam to their assigned canning station, which received {cannery.Inventory[BerryJam.Liquid]}");
+        Require(hauler.Bag.Count == 0 && rack.Inventory[Bucket.Item] == 1, "the hauler should return the empty bucket to the tool station after the last trip");
     }
 }

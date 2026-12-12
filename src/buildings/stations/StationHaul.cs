@@ -21,16 +21,20 @@ internal sealed class StationHaul : PlaceHaul {
                 // A liquid leaves in vessels with room for it, which the hauler brings, fills here and stores.
                 var filled = world.FullVessel(v);
                 if (world.DepositFor(filled.Key, t.Pos, t.Id, filled) == null || RoomySource(v, w.Pos) is not (string roomy, Thing holder)) continue;
-                Offer(ref best, new Carry { Place = t, From = holder, To = t, Item = roomy, Count = (free + v.Capacity - 1) / v.Capacity, DrainLiquid = item, Rule = full ? 2 : 4, Order = -free });
+                Offer(ref best, new Carry { Place = t, From = holder, To = t, Item = roomy, Count = (free + v.Capacity - 1) / v.Capacity, Fill = (t, item), Rule = full ? 2 : 4, Order = -free });
             } else if (Taker(t, item, free, t.Inventory.Object(item)) is (Thing store, int count)) Offer(ref best, TakeOut(t, store, CarryBox.Inventory, item, count, full));
         }
         if (recipe == null) return;
         foreach (var (input, batch) in recipe.Inputs) {
             int have = t.Inventory[input], room = t.Inventory.SlotRoom(input);
             if (room <= 0) continue;
-            // A liquid comes in the vessels that pour it, enough of them for the liters of room.
+            // A liquid comes in filled vessels, or a bucket the hauler fills at the station that made the jam.
             if (data.VesselFor(input) is VesselDef carrier) {
                 if (world.LiquidSource(carrier, w.Pos) is (string filled, Thing holder)) Offer(ref best, Bring(t, holder, filled, (room + Vessels.LitersIn(holder.Inventory, filled) - 1) / Vessels.LitersIn(holder.Inventory, filled), have, batch));
+                else if (input == BerryJam.Liquid && data.VesselOf(Bucket.Item, input) is VesselDef bucket
+                    && world.SourceFor(input, w.Pos, t.Id) is Thing liquidSource
+                    && world.NearestFill(bucket, 0, 0, w.Pos, includeToolStations: true) is (string empty, Thing holderOfBucket))
+                    Offer(ref best, Bring(t, holderOfBucket, empty, 1, have, batch) with { Fill = (liquidSource, input) });
             } else if (world.SourceFor(input, w.Pos, t.Id) is Thing source) Offer(ref best, Bring(t, source, input, room + FuelRoom(t, recipe, input), have, batch));
         }
         if (recipe.Fuels.Count == 0 || t.Burner is not Inventory burner) return;
