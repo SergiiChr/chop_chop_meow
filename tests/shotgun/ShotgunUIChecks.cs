@@ -163,7 +163,7 @@ public partial class Game {
 
 
             float left = Named("service_weapon")!.GetGlobalRect().Position.X;
-            await Click(Named("service_weapon")!);
+            await Click("service_weapon");
 
             await Until(() => OnPage("service_input")?.IsVisibleInTree() == true && OnPage("service_output")?.IsVisibleInTree() == true
                 && OnPage("progress")?.IsVisibleInTree() != true && Named("group_Tools")?.IsVisibleInTree() == true,
@@ -201,7 +201,7 @@ public partial class Game {
             await Until(() => view.PropOf(station.Id) is { Shown: true }, "the weapon station showing in the world", 2);
             await ClickOn(station);
             await Until(() => Named("service_weapon")?.FindChild("recipe_name", true, false) is Label { Text: "Service a weapon" }, "the Service a weapon card", 3);
-            await Click(Named("service_weapon")!);
+            await Click("service_weapon");
             await Until(() => Named("service_input")?.IsVisibleInTree() == true, "the service input opening", 3);
             await ShowBackpack();
             await Until(() => FindBagCellOf(gun)?.TooltipText.Contains("Shift: load one weapon", System.StringComparison.Ordinal) == true,
@@ -217,7 +217,7 @@ public partial class Game {
                 "the separate service progress bar filling as soon as the Damaged shotgun is loaded", 3);
             await Until(() => Named("service_output") is ItemSlot output && output.TooltipText.StartsWith("Makeshift shotgun\n1/2 shells\n", System.StringComparison.Ordinal),
                 "the same shotgun coming out of the service slot", 6);
-            await Holding(Key.Shift, () => Click(Named("service_output")!));
+            await Holding(Key.Shift, () => Click("service_output"));
             await Until(() => world.Backpack[gun] == 1, "the serviced shotgun moving back to the backpack", 3);
             await Until(() => bag.FindChildren("*", "", true, false).OfType<ItemSlot>().Any(cell =>
                 cell.TooltipText.StartsWith("Makeshift shotgun\n", System.StringComparison.Ordinal)

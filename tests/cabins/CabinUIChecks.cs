@@ -158,7 +158,7 @@ public partial class Game {
         await Until(() => Named("sleep") is { Visible: true }, "the Sleep button appearing after entering", 2);
         // The door's key shows under the door's button for a player inside; a click turns it, which locks the door.
         await Until(() => Named("key") is { Visible: true }, "the cabin page showing the door's key to a player inside", 2);
-        await Click(Named("key")!);
+        await Click("key");
         await Until(() => world.Find(hut.Id) is { Locked: true }, "a click on the key locking the cabin's door", 2);
         RunUntilNight(Hosted); SetNeeds(Hosted, hunger: 5);
         await Until(() => HasLabel(panel, "up to ") && Named("sleep")?.TooltipText.Contains("Sleep now") == true,

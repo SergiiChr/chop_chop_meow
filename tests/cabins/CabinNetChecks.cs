@@ -38,7 +38,7 @@ public partial class Game {
         await CloseWithEsc();
         await Until(() => view.Pick(view.Screen(NetStrawBed, .06f))?.Id == bed.Id, "the straw bed within reach of the pointer");
         await Click(view.Screen(NetStrawBed, .06f));
-        await Click(Named("sleep")!);
+        await Click("sleep");
         await Until(() => world.Me.SleepingAt == bed.Id && Named("sleep") is Button { Text: "Wake" } && Hosted.Health > 50.05f,
             "the host sleeping and healing before the guest turns in");
         Require(Hosted.Day == day && guest.Health == 50, "the awake guest should neither heal nor skip time");
@@ -57,10 +57,10 @@ public partial class Game {
         await Until(() => world.Sheltered == hut.Id, "the host letting the guest into the cabin it walked to");
         await Signaled("cabin-wake-ready");
         await Until(() => Named("sleep") is Button { Visible: true, Text: "Sleep" }, "the cabin's Sleep button appearing inside");
-        await Click(Named("sleep")!);
+        await Click("sleep");
         await Until(() => world.Me.SleepingAt == hut.Id && Named("sleep") is Button { Text: "Wake up" },
             "the guest falling asleep before the host");
-        await Click(Named("sleep")!);
+        await Click("sleep");
         await Until(() => world.Me.SleepingAt == 0, "the guest waking before the host turns in");
         Signal("cabin-guest-woke");
         await Signaled("host-on-straw-bed");
@@ -71,7 +71,7 @@ public partial class Game {
         int day = world.Day;
         float time = world.Time;
         await Until(() => Named("sleep") is Button { Visible: true, Text: "Sleep" }, "the cabin's Sleep button appearing inside");
-        await Click(Named("sleep")!);
+        await Click("sleep");
         await Until(() => world.Day == day && world.Me.SleepingAt == hut.Id && world.Time > time + 2,
             "the guest seeing the clock advance through the same night while still asleep");
         await Until(() => world.Day == day + 1 && world.Me.SleepingAt == 0 && world.Sheltered == hut.Id,
