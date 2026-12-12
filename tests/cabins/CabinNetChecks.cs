@@ -58,7 +58,7 @@ public partial class Game {
         await Signaled("cabin-wake-ready");
         await Until(() => Named("sleep") is Button { Visible: true, Text: "Sleep" }, "the cabin's Sleep button appearing inside");
         await Click(Named("sleep")!);
-        await Until(() => world.Me.SleepingAt == hut.Id && Named("sleep") is Button { Text: "Wake" },
+        await Until(() => world.Me.SleepingAt == hut.Id && Named("sleep") is Button { Text: "Wake up" },
             "the guest falling asleep before the host");
         await Click(Named("sleep")!);
         await Until(() => world.Me.SleepingAt == 0, "the guest waking before the host turns in");

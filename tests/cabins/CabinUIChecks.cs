@@ -45,8 +45,8 @@ public partial class Game {
         Require(world.Player == stopped && !player.Entering(Shown(cabin)) && world.Sheltered == 0, "clicking Enter again should stop the automatic walk");
         await Click(enter);
         await Until(() => world.Sheltered == cabin.Id && world.Door == Doorway.None, "walking around the bench and stepping inside", 7);
-        await Until(() => FindButton(panel, "Step outside") != null, "the cabin panel showing Step outside", 2);
-        await Click(FindButton(panel, "Step outside")!);
+        await Until(() => FindButton(panel, "Exit the cabin.") != null, "the cabin panel showing the exit button", 2);
+        await Click(FindButton(panel, "Exit the cabin.")!);
         await Until(() => world.Sheltered == 0 && world.Door == Doorway.None, "stepping out of the cabin", 4);
         RemoveThings(Hosted, thing => thing == cabin || thing == bench);
         await CloseWithEsc();
@@ -73,8 +73,9 @@ public partial class Game {
     private async Task CheckCabinHasARoofBarrelSlotAndOffersHaulWhileABarrelIsMounted() {
         var home = Hosted.Player;
         var cabin = Hosted.Add(ThingKind.Hut, home + new Vector2(0, 4));
-        string item = GiveVessel(Hosted, Barrel.Item, Water.Liquid, 20);
-        await Until(() => world.Backpack[item] == 1, "the player carrying a barrel with twenty liters", 2);
+        Give(Hosted, Barrel.Item);
+        string bucket = GiveVessel(Hosted, Bucket.Item, Water.Liquid, Bucket.Capacity);
+        await Until(() => world.Backpack[Barrel.Item] == 1 && world.Backpack[bucket] == 1, "the player carrying an empty barrel and a full bucket", 2);
         await DoubleClickOn(cabin);
         await Until(() => Shows(cabin) && world.Sheltered == cabin.Id && world.Door == Doorway.None, "the cabin page after entering", 5);
         var slot = panel.ToolsWindow.FindChild("cabin_barrel", true, false) as ItemSlot;
@@ -84,11 +85,16 @@ public partial class Game {
         Require(Named("workers") == null, "A cabin without a barrel must not offer Haul.");
 
         await UnrollTools(); await ShowBackpack();
-        await Carry(BagCellOf(item), slot!);
-        await Until(() => cursor.Empty && world.Find(cabin.Id)?.Inventory[item] == 1 && Named("workers") is { Visible: true },
+        await Carry(BagCellOf(Barrel.Item), slot!);
+        await Until(() => cursor.Empty && world.Find(cabin.Id)?.Inventory[Barrel.Item] == 1 && Named("workers") is { Visible: true },
             "the cabin offering Haul as soon as the barrel goes in", 3);
-        Require(HasLabel(panel.ToolsWindow, "Steel barrel") && HasLabel(panel.ToolsWindow, "20/50 L"),
-            "The Tools window must name the mounted barrel and show its fill.");
+        Require(HasLabel(panel.ToolsWindow, "Steel barrel") && HasLabel(panel.ToolsWindow, "0/50 L"),
+            "The Tools window must name the mounted barrel and show it is empty.");
+        Require(HasLabel(panel, "Roof barrel is empty"), "The sleep forecast should say that the mounted roof barrel is empty.");
+
+        await Holding(Key.Shift, () => Click(BagCellOf(bucket)));
+        await Until(() => HasLabel(panel.ToolsWindow, "10/50 L"), "the roof barrel filling from the bucket", 3);
+        string item = Barrel.FilledIn(world.Find(cabin.Id)!.Inventory)!;
         Require(HasLabel(panel, "Water is refilled from the roof barrel."), "The sleep forecast should name its mounted roof barrel.");
         Require(OnPage("thirst")?.TooltipText == "Thirst at dawn 100%",
             "A cabin barrel with plenty of water must show a full thirst gauge at dawn.");
@@ -96,9 +102,11 @@ public partial class Game {
         await Holding(Key.Shift, () => Click((ItemSlot)panel.ToolsWindow.FindChild("cabin_barrel", true, false)!));
         await Until(() => world.Backpack[item] == 1 && Named("workers") == null && HasLabel(panel.ToolsWindow, "Empty"),
             "taking back the barrel, hiding Haul and leaving the slot empty", 3);
-        Require(!HasLabel(panel, "Water is refilled"), "Removing the roof barrel should also remove the sleep refill note.");
+        Require(!HasLabel(panel, "Water is refilled") && !HasLabel(panel, "Roof barrel is empty"),
+            "Removing the roof barrel should also remove the sleep refill note.");
         Drop(Hosted, item);
-        await Click(FindButton(panel, "Step outside")!);
+        Drop(Hosted, Bucket.Item);
+        await Click(FindButton(panel, "Exit the cabin.")!);
         await Until(() => world.Sheltered == 0 && world.Door == Doorway.None, "stepping out of the cabin", 4);
         RemoveThings(Hosted, thing => thing == cabin);
         await CloseWithEsc();
@@ -108,7 +116,7 @@ public partial class Game {
 
     /// <summary>
     /// A double click takes a player into a cabin, walking or standing; inside they lock the door, see what a night's sleep would
-    /// leave them and cannot walk out, and Step outside lets them out and unlocks the door.
+    /// leave them and cannot walk out, and using the exit button lets them out and unlocks the door.
     /// It is one visit to a cabin from the first double click to the last step out, which loses its point when split.
     /// </summary>
     private async Task CheckADoubleClickTakesAPlayerIntoACabinWhereTheyLockUpAndStepOutAgain() {
@@ -144,8 +152,8 @@ public partial class Game {
         // Hold a movement key across game updates to check that sustained movement input keeps the player inside.
         await Holding(Key.S, () => Seconds(.2));
         Require(world.Sheltered == hut.Id, "Moving must not step the player out of the cabin.");
-        await Click(FindButton(panel, "Step outside")!);
-        Require(world.Sheltered == 0, "Step outside must leave the cabin.");
+        await Click(FindButton(panel, "Exit the cabin.")!);
+        Require(world.Sheltered == 0, "The exit button must leave the cabin.");
         await Until(() => world.Door == Doorway.Leaving && world.Me.DoorTime > .12f, "stepping out of the cabin door", 2);
         var start = CheckBodyAtDoor(hut, "starting to leave");
         await Until(() => world.Door == Doorway.Leaving && world.Me.DoorTime > .45f, "moving out through the cabin door", 2);
@@ -161,7 +169,7 @@ public partial class Game {
         // A click on the cabin from inside opens its page again, and stepping out then keeps the player out.
         await CloseWithEsc();
         await Click(view.Screen(hut.Pos, 1.5f));
-        await Click(FindButton(panel, "Step outside")!);
+        await Click(FindButton(panel, "Exit the cabin.")!);
         await Until(() => world.Sheltered == 0 && world.Door == Doorway.None && view.PropOf(hut.Id) is HutProp { Open: 0 },
             "the player outside with the door closed after stepping out", Doorways.LeaveSeconds + 2);
         Require(!player.Entering(Shown(hut)), "A player who clicked the cabin they were in and stepped out must stay outside.");

@@ -560,11 +560,11 @@ These rules cover any refillable vessel the game adds (`GameData.Vessels`).
 Food and drink restore hunger and thirst. Sleep normally restores health, and some cooked foods also help you recover.
 Sleep at any hour in a cabin or on a straw bed. Enter the cabin first to see its Sleep button.
 You start healing while you sleep, even if other players stay awake, as long as hunger and thirst both stay above 45%.
-A full night can restore about a third of your health. You wake at dawn, if hunger or thirst runs out, or when you choose Wake.
+A full night can restore about a third of your health. You wake at dawn, if hunger or thirst runs out, or when you choose **Wake up** in a cabin or **Wake** on a straw bed.
 Both pages forecast health, hunger and thirst under “Stats after sleep”.
 Each appears as a capsule over its icon, as in the corner.
-When a roof barrel is mounted, a note beneath the forecast says water is refilled from the roof barrel.
-The note still appears when the mounted barrel is empty.
+A note beneath the cabin forecast says “Roof barrel is empty” when a mounted roof barrel has no water.
+When it has water, the note says “Water is refilled from the roof barrel.”
 The forecast uses the water available in the barrel.
 
 ### Death and recovery
@@ -1895,7 +1895,7 @@ No other wolf takes you down while one tugs you.
 While it tugs, one more wolf can take each of your sides, the side it comes from: it rears up, sets its forepaws on you and takes your forearm in its jaws and holds on until the tug ends, biting once: as it takes hold, or a second after its last bite if that was more recent.
 A player a wolf takes out of a cabin has to be out of its door first, about 0.6 seconds into the tug.
 
-You stay in until you press Step outside in its panel.
+To leave, press **Exit the cabin.** in the cabin panel.
 Stepping out takes about 1.5 seconds, and wolves can reach you for its second half, once you are out of the doorway.
 At a cabin from an older save whose door spot is under water or a building, you step out onto open ground beside it.
 Anyone knocking on the door steps aside to their right to let you out, and you keep to the left of the step; you step out beside anyone just standing at the door.
@@ -1908,11 +1908,11 @@ At the door of a cabin that is full, or locked with someone inside, you wait for
 
 #### The door's key
 
-Once you are inside, the cabin's page shows the door's round lock with its key in it under the Step outside button.
+Once you are inside, the cabin's page shows the door's round lock with its key in it under the **Exit the cabin.** button.
 Click the key to lock the door: it turns a quarter turn to the right with the sound of the lock and lies across the lock while the door is locked, and a click turns it back upright.
 Either player inside can turn it.
 A locked door keeps out other players, who knock, and wolves.
-Step outside unlocks the door first and leaves it unlocked.
+**Exit the cabin.** unlocks the door first and leaves it unlocked.
 
 #### Wolves at the door
 
@@ -1927,7 +1927,7 @@ The wolf scratches at the door for 3.6 seconds, which you hear from inside.
 - It bites and takes you out by the waist, as a wolf tugging you out of the doorway does: at more than half health it lets go and leaves you standing outside.
 - With two players inside it takes the one who came in last.
 - Other wolves that come to the same door wait a few metres behind it and go for you once you are out, one catching each forearm and drawing it out to the side while the first wolf tugs.
-- While a wolf is at the door, Step outside does nothing.
+- While a wolf is at the door, **Exit the cabin.** does nothing.
 - A wolf at the door turns to a player out in the open within its sight until its snout is in the door, and a hit knocks it off the door.
 
 From the moment the wolf pries until it has you, a window in the left third of the screen, three tenths of its width and 72% of its height, shows the door from inside the cabin, in the dark and as an old tape would: the door creeping open, the wolf's eyes, and its launch at you.
