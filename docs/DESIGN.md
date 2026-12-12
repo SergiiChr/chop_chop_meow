@@ -349,7 +349,7 @@ UI and input:
 | `src/CampfirePanel.cs` | A campfire |
 | `src/resources/display/ResourcePanel.cs` | Shared resource inspection with stock slots and any extra controls |
 | `src/resources/display/ResourceList.cs` | The work order's list beside the worker's page: Pick manually and one choice per gather job |
-| `src/PilePanel.cs` | A pile or compost heap |
+| `src/storage/display/PilePanel.cs` | A pile or compost heap |
 | `src/ToolRackPanel.cs` | A tool station |
 | `src/items/containers/barrel/display/BarrelPanel.cs`, `src/items/containers/barrel/display/CarriedBarrelPanel.cs` | Water and hauling on a placed barrel and the water slot in a backpack barrel |
 | `src/items/containers/crates/display/CratePanel.cs` | A placed crate with its filters and Haul job, and a packed crate opened from the backpack |
@@ -2061,6 +2061,7 @@ The player sets it on an empty pile through `SetFilter`, or `World.PileFilters` 
 A pile's filter never holds `Inventory.Everything`.
 It stays when the pile empties, and `SetFilter` and `ClearFilters` refuse to change it while the pile holds anything.
 `HoldBlock` refuses any other resource, including for manual transfers.
+`World.PileTitle` gives the panel and the hover label for a pile in sight the same title, using its resource name or **Compost**.
 
 #### Compost
 
