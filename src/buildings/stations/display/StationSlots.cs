@@ -66,7 +66,7 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
             int batches = RecipeBoard.Step;
             if (world.BatchShort(t, selected) != null) work.Shake();
             kit.Run(() => world.QueueBatch(t, selected, batches, selectedOnly: true));
-            if (batches == 1) walkToWork(selected);
+            if (batches == 1 && world.TooHardBlock(t, recipe) == null) walkToWork(selected);
         };
         craft.RightClicked = () => {
             if (world.Selected(t) == selected) kit.Run(() => world.Unqueue(t, selected, RecipeBoard.Step));

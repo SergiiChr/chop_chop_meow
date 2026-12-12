@@ -87,9 +87,10 @@ public partial class Game {
             "Craft refusing to use the steel hammer for nettle rope", 2);
         Require(Hosted.Waiting(bench, "nettle_rope") == 0 && bench.Inventory["nettle"] == 0 && world.Backpack["nettle"] == nettles,
             "Craft with only a steel hammer must leave the nettle in the backpack and queue no batches.");
+        Require(world.Player.IsEqualApprox(home), "Craft must leave the player where they are after refusing the steel hammer.");
         RemoveThings(Hosted, t => t == bench);
         Drop(Hosted, "nettle", 1); Give(Hosted, "wood_hammer", mallets);
-        await CloseWithEsc(); await WarpAndWait(home);
+        await CloseWithEsc();
     }
 
     private async Task CheckPickingANettleByHandGroansUntilItIsPicked() {
