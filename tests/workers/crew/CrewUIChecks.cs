@@ -20,7 +20,7 @@ public partial class Game {
         var first = Named($"crew_{workers[0].Id}")!;
         var overview = panel.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().First(rows => rows.IsAncestorOf(first));
         await Until(() => overview.GetVScrollBar().IsVisibleInTree(), "the crew overview becoming scrollable", 2);
-        await Wheel(WindowPoint(overview));
+        await Wheel(layer.Transform * overview.GetGlobalRect().GetCenter());
         int offset = overview.ScrollVertical;
         Require(offset > 0, "The mouse wheel must scroll the crew overview down.");
 
