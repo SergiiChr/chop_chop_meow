@@ -283,8 +283,10 @@ public sealed class Worker : ITraveller {
     public int Destination { get; set; }
     /// <summary>Stone from the tunnel must reach settlement storage even if the worker's assignments change.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool TunnelStone { get; set; }
-    /// <summary>The liquid a hauler fetched a vessel to take from this destination, or null for a delivery.</summary>
+    /// <summary>The liquid a hauler fetched vessels to fill at the current destination, or null for a delivery.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? DrainingLiquid { get; set; }
+    /// <summary>The Canning station the worker borrowed a bucket for, kept until the bucket is put away.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int CanningHaulTarget { get; set; }
     /// <summary>When on the world's clock a load with nowhere to go looks for a place to take it again.</summary>
     [JsonIgnore] public float LookAgain { get; set; }
     /// <summary>Seconds into a tunnel worker's pickaxe or hammer swing, shovel stroke or stone pickup.</summary>
@@ -2642,12 +2644,15 @@ public sealed partial class World {
     public Thing? SourceFor(string item, Vector2 origin, int exclude = 0) => SourceForItem(item, origin, exclude)?.Source;
     /// <summary>
     /// The nearest source of an item and the item carried from it: for a kind whose every unit is an object, such as a
-    /// lantern, the key of one free to take.
+    /// lantern, the key of one free to take. A station kind limits the search to that kind.
     /// </summary>
-    internal (Thing Source, string Item)? SourceForItem(string item, Vector2 origin, int exclude) {
+    internal (Thing Source, string Item)? SourceForItem(string item, Vector2 origin, int exclude, ThingKind? stationKind = null) {
         Thing? best = null; string? bestItem = null; float bestDistance = 0;
-        foreach (var kind in Stores) Nearer(kind, false);
-        foreach (var kind in stationKinds) Nearer(kind, true);
+        if (stationKind is ThingKind station) Nearer(station, true);
+        else {
+            foreach (var kind in Stores) Nearer(kind, false);
+            foreach (var kind in stationKinds) Nearer(kind, true);
+        }
         return best != null && bestItem != null ? (best, bestItem) : null;
 
         void Nearer(ThingKind kind, bool station) {
@@ -3440,7 +3445,7 @@ public sealed partial class World {
         }
         foreach (var w in save.Workers)
             if (w == null || w.HealthLost is not (>= 0 and < Worker.FullHealth)
-                || w.DrainingLiquid is string liquid && Data.VesselFor(liquid) == null
+                || w.DrainingLiquid is string liquid && Data.VesselFor(liquid) == null || w.CanningHaulTarget < 0
                 || w.FarmWaterStop < 0 || w.FarmWaterStop >= BarrelHaul.FarmStops || !TunnelJobs.ValidWorker(w, Tunnel.PileLimit)
                 || !ValidJobs(w.Jobs) || !ValidToolSlot(w.ToolSlot) || !ValidInventory(w.Bag, true)
                 || !w.Bag.ValidFor(Inventory.Carrier.Worker)) return false;
