@@ -108,7 +108,9 @@ public partial class Game {
             SetHotbarSlot(Hosted, 8, previous);
             Drop(Hosted, Bucket.Item, 1);
             // Restore the hotbar highlight without arming the previous slot's building plan.
-            world.SelectHotbar(active); await Frames();
+            world.SelectHotbar(active);
+            await Until(() => world.HotbarItem(8) == previous && world.Carried(Bucket.Item) == Hosted.Carried(Bucket.Item),
+                "the original hotbar slot and bucket count restored", 2);
         }
     }
 

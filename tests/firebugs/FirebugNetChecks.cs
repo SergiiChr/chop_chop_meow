@@ -25,7 +25,7 @@ public partial class Game {
             .First(way => World.Open(guest.Pos + way) && Hosted.Players.All(p => p.Id == guest.Id || p.Pos.DistanceTo(guest.Pos + way) > 4.5f));
         var bug = Hosted.Add(ThingKind.Firebug, guest.Pos + off, 1);
         var placed = bug.Pos;
-        await Frames(4);
+        await Until(() => world.Find(bug.Id) != null, "the host window receiving the placed firebug", 5);
         Require(bug.Pos == placed, "A firebug 4.5 m from the guest must stay where the host put it.");
         Signal("firebug-out", GD.VarToStr(placed));
         await Until(() => view.OtherAnimation(guest.Id) == ActorAction.NetSwing, "the host seeing the guest swing the net", 15);

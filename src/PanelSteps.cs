@@ -13,7 +13,7 @@ public partial class Game {
     private async Task MeasurePanelRefreshAllocations((string Name, Action Open)[] pages) {
         // Opening the pause menu would intercept these pages, so hold the world and open each page directly.
         bool held = true; kit.HoldWhile(() => held);
-        await Frames();
+        await Until(() => hosted!.Net.Held, "the server holding the world for the allocation check", 3);
         foreach (var (name, open) in pages) {
             open(); await Frames();
             // .NET first runs new code unoptimized, which boxes numbers written into text, and recompiles it optimized once it has been
@@ -89,8 +89,10 @@ public partial class Game {
     /// <summary>Places a building of a kind beside the player, shows its page and opens its filter window.</summary>
     private async Task<Thing> OpenFilters(ThingKind kind) {
         await CloseWithEsc();
-        var thing = Hosted.Add(kind, world.Player + new Vector2(4, 0)); await Frames();
-        panel.Select(Shown(thing)); await Frames();
+        var thing = Hosted.Add(kind, world.Player + new Vector2(4, 0));
+        await Until(() => world.Find(thing.Id) != null, $"the window receiving the {kind}", 3);
+        panel.Select(Shown(thing));
+        await Until(() => Named("filters") != null, $"the {kind}'s filter button", 3);
         await Click(Named("filters")!);
         return thing;
     }
@@ -191,6 +193,6 @@ public partial class Game {
     private async Task CloseWorkerPage(Thing bench, Worker worker) {
         await CloseWithEsc();
         Hosted.Fire(worker); SetupSteps.RemoveThings(Hosted, t => t == bench || t.Kind == ThingKind.Grave);
-        await Frames();
+        Settle();
     }
 }

@@ -26,21 +26,21 @@ public partial class Game {
         var home = Hosted.Player;
         var cabin = Hosted.Add(ThingKind.Hut, home + new Vector2(0, -4));
         var bench = Hosted.Add(ThingKind.Bench, Doorways.DoorPoint(cabin) + Vector2.Down * 2);
-        Warp(Hosted, Doorways.DoorPoint(cabin) + Vector2.Down * 6);
-        await Frames(4);
+        await WarpAndWait(Doorways.DoorPoint(cabin) + Vector2.Down * 6);
+        var standing = world.Player;
         await ClickOn(cabin);
         await Until(() => Shows(cabin), "a click on the cabin opening its page", 2);
         var enter = FindButton(panel, "Enter")!;
-        var standing = world.Player;
-        await Seconds(.3);
-        Require(world.Player == standing && enter.GetThemeStylebox("normal") == Style.Pill(Style.Sage).Item1, "A single click on a cabin must only open its page, not walk to its door.");
+        Require(world.Player == standing && !player.Entering(Shown(cabin)) && enter.GetThemeStylebox("normal") == Style.Pill(Style.Sage).Item1,
+            "A single click on a cabin must only open its page, not walk to its door.");
         await Click(enter);
         await Until(() => enter.GetThemeStylebox("normal") == Style.Pill(Style.Mustard).Item1, "highlighted Enter while walking to the cabin", 2);
         await Click(enter);
         Require(enter.GetThemeStylebox("normal") == Style.Pill(Style.Sage).Item1, "cancelling should clear the highlight");
         var stopped = world.Player;
-        await Seconds(.3);
-        Require(world.Player == stopped && world.Sheltered == 0, "clicking Enter again should stop the automatic walk");
+        // Let the movement update after the cancellation run before looking for another step.
+        await NextFrame();
+        Require(world.Player == stopped && !player.Entering(Shown(cabin)) && world.Sheltered == 0, "clicking Enter again should stop the automatic walk");
         await Click(enter);
         await Until(() => world.Sheltered == cabin.Id && world.Door == Doorway.None, "walking around the bench and stepping inside", 7);
         await Until(() => FindButton(panel, "Step outside") != null, "the cabin panel showing Step outside", 2);
@@ -48,7 +48,7 @@ public partial class Game {
         await Until(() => world.Sheltered == 0 && world.Door == Doorway.None, "stepping out of the cabin", 4);
         RemoveThings(Hosted, thing => thing == cabin || thing == bench);
         await CloseWithEsc();
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     private async Task CheckUnreachableCabinDoorLeavesThePlayerFreeToWalk() {
@@ -61,11 +61,11 @@ public partial class Game {
         await Until(() => FindButton(panel, "Enter")?.GetThemeStylebox("normal") == Style.Pill(Style.Sage).Item1,
             "the cabin panel clearing Enter's highlight after an unreachable door", 2);
         var stopped = world.Player;
-        await Holding(Key.D, () => Seconds(.2));
+        await Holding(Key.D, () => Until(() => world.Player.DistanceTo(stopped) > .2f, "the player walking away from the unreachable door", 2));
         Require(world.Player.DistanceTo(stopped) > .2f && world.Sheltered == 0, "the player can walk away from an unreachable door");
         RemoveThings(Hosted, thing => thing == cabin || thing == bench);
         await CloseWithEsc();
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     private async Task CheckCabinHasARoofBarrelSlotAndOffersHaulWhileABarrelIsMounted() {
@@ -101,7 +101,7 @@ public partial class Game {
         RemoveThings(Hosted, thing => thing == cabin);
         await CloseWithEsc();
         Require(!panel.ToolsWindow.Visible, "The Tools window must close with the cabin page.");
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     /// <summary>
@@ -114,14 +114,13 @@ public partial class Game {
         await CloseWithEsc();
         var hut = Hosted.Add(ThingKind.Hut, world.Player + new Vector2(0, 4));
         // The double click lands while the player is still walking, as when running from a wolf.
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.D, Keycode = Key.D, Pressed = true });
-        await Seconds(.1);
-        await DoubleClick(view.Screen(hut.Pos, 1.5f));
-        await Until(() => world.Door == Doorway.Entering && world.Me.DoorTime > .12f, "stepping up to the cabin door", 4);
-        CheckBodyAtDoor(hut, "entering");
-        await Until(() => world.Sheltered == hut.Id && Shows(hut), "a cabin double clicked while walking taking the player inside and opening", 4);
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.D, Keycode = Key.D, Pressed = false });
-        await Frames();
+        await Holding(Key.D, async () => {
+            await Until(() => world.Player.DistanceTo(home) > .05f && view.PropOf(hut.Id) is HutProp, "the player already walking with the cabin in sight", 2);
+            await DoubleClick(view.Screen(hut.Pos, 1.5f));
+            await Until(() => world.Door == Doorway.Entering && world.Me.DoorTime > .12f, "stepping up to the cabin door", 4);
+            CheckBodyAtDoor(hut, "entering");
+            await Until(() => world.Sheltered == hut.Id && Shows(hut), "a cabin double clicked while walking taking the player inside and opening", 4);
+        });
         await Until(() => view.PropOf(hut.Id) is HutProp { Open: 0 }, "the cabin's door closing behind the player once they are inside", 3);
         await Until(() => Named("sleep") is { Visible: true }, "the Sleep button appearing after entering", 2);
         // The door's key shows under the door's button for a player inside; a click turns it, which locks the door.
@@ -140,10 +139,8 @@ public partial class Game {
         Require(!HasLabel(panel, "Water is refilled"), "A cabin without a roof barrel should omit the sleep refill note.");
         SetNeeds(Hosted, hunger: 5);
         RunUntilMorning(Hosted);
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.S, Keycode = Key.S, Pressed = true });
-        await Seconds(.2);
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.S, Keycode = Key.S, Pressed = false });
-        await Frames();
+        // Hold a movement key across game updates to check that sustained movement input keeps the player inside.
+        await Holding(Key.S, () => Seconds(.2));
         Require(world.Sheltered == hut.Id, "Moving must not step the player out of the cabin.");
         await Click(FindButton(panel, "Step outside")!);
         Require(world.Sheltered == 0, "Step outside must leave the cabin.");
@@ -163,10 +160,11 @@ public partial class Game {
         await CloseWithEsc();
         await Click(view.Screen(hut.Pos, 1.5f));
         await Click(FindButton(panel, "Step outside")!);
-        await Seconds(Doorways.LeaveSeconds + 1);
-        Require(world.Sheltered == 0 && world.Door == Doorway.None, "A player who clicked the cabin they were in and stepped out must stay outside.");
+        await Until(() => world.Sheltered == 0 && world.Door == Doorway.None && view.PropOf(hut.Id) is HutProp { Open: 0 },
+            "the player outside with the door closed after stepping out", Doorways.LeaveSeconds + 2);
+        Require(!player.Entering(Shown(hut)), "A player who clicked the cabin they were in and stepped out must stay outside.");
         RemoveThings(Hosted, t => t == hut); await CloseWithEsc();
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     private Vector2 CheckBodyAtDoor(Thing cabin, string action) {

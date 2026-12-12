@@ -21,13 +21,21 @@ public partial class Game {
     /// <summary>The world of the server this window runs for the check, which the check sets up directly.</summary>
     private World Hosted => hosted?.World ?? throw new InvalidOperationException("No server is running in this window.");
 
+    /// <summary>Moves the hosted player and waits for the window to receive the new position.</summary>
+    private async Task WarpAndWait(Vector2 position) {
+        SetupSteps.Warp(Hosted, position);
+        int warp = Hosted.Me.Warp;
+        Settle();
+        await Until(() => world.Me.Warp == warp && world.Player.IsEqualApprox(position), $"the window showing the player at {position}", 3);
+    }
+
     /// <summary>
     /// Passes everything on the line to the server inside this window and brings its answer back, at once.
     /// The UI checks do this rather than wait, so they keep to their time limit: they check what happens, and network and server checks check how long it takes.
     /// </summary>
-    private void Settle() {
+    private void Settle(ulong deadline = ulong.MaxValue) {
         if (!Launch.Has("--ui-test") || hosted is not Server server) return;
-        ulong until = Time.GetTicksMsec() + 5000;
+        ulong until = Math.Min(deadline, Time.GetTicksMsec() + 5000);
         do {
             Multiplayer.Poll(); server.Multiplayer.Poll();
             server.Net.SendUpdates();
@@ -38,7 +46,7 @@ public partial class Game {
     /// <summary>Puts the player in front of the first iron cliff, where a mine is marked, and gives the cliff.</summary>
     private async Task<Cliff> StandAtIronCliff() {
         var cliff = Cliff.Of(ThingKind.Iron);
-        SetupSteps.Warp(Hosted, cliff.MineSpot + cliff.Face * 3); await Frames(4);
+        await WarpAndWait(cliff.MineSpot + cliff.Face * 3);
         return cliff;
     }
 
@@ -58,9 +66,11 @@ public partial class Game {
 
     /// <summary>Waits for the other network check process to reach a point, clears the signal so it can be sent again, and returns what it said.</summary>
     private async Task<string> Signaled(string name) {
-        await Until(() => Godot.FileAccess.FileExists(SignalPath(name)) && Godot.FileAccess.GetFileAsString(SignalPath(name)) != "", $"the other process signalling {name}", 90);
-        string said = Godot.FileAccess.GetFileAsString(SignalPath(name));
-        DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SignalPath(name)));
+        string path = SignalPath(name);
+        string said = await Until(
+            () => Godot.FileAccess.FileExists(path) ? Godot.FileAccess.GetFileAsString(path) : "",
+            text => text.Length > 0, $"the other process signalling {name}", 90, pollingSeconds: .02);
+        DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(path));
         return said;
     }
 
@@ -86,7 +96,7 @@ public partial class Game {
             // The popup offers the address of the last game joined.
             Require(address.Text is "" or "127.0.0.1", "The join popup must offer the last address joined.");
             await JoinFromPopup(CheckPort.ToString());
-            for (ulong wait = Time.GetTicksMsec() + 4000; Time.GetTicksMsec() < wait && !world.Remote && JoinStatus() == "Connecting…";) await Frames(1);
+            await TryUntil(JoinStatus, status => world.Remote || status != "Connecting…", 4);
             if (!world.Remote) {
                 await Click(FindButton(startMenu.Screen, "Back · Esc")!);
                 await Until(() => FindButton(startMenu.Screen, "Join game") != null, "the start menu after backing out of a failed join", 5);
@@ -99,19 +109,21 @@ public partial class Game {
     private async Task JoinUntilRefused(string reason) {
         string heard = ""; void Refused(string why) => heard = why;
         net.Failed += Refused;
-        for (ulong until = Time.GetTicksMsec() + 45000; heard != reason;) {
-            Require(Time.GetTicksMsec() < until, $"the server never refused this window: {heard}");
-            heard = ""; net.Join("127.0.0.1", CheckPort);
-            await Until(() => heard != "", "the server answering this window");
-        }
-        net.Failed -= Refused;
+        try {
+            for (ulong until = Time.GetTicksMsec() + 45000; heard != reason;) {
+                ulong now = Time.GetTicksMsec();
+                Require(now < until, $"the server never refused this window: {heard}");
+                heard = ""; net.Join("127.0.0.1", CheckPort);
+                await Until(() => heard != "", "the server answering this window", (until - now) / 1000.0);
+            }
+        } finally { net.Failed -= Refused; }
     }
 
     /// <summary>Types a port into the open join popup and presses Join; the address stays as it is, or becomes this computer.</summary>
     private async Task JoinFromPopup(string to) {
         var port = (LineEdit)startMenu.Screen.FindChild("port", true, false);
         await Click(port); await KeyStroke(Key.End);
-        for (ulong wait = Time.GetTicksMsec() + 5000; port.Text != "" && Time.GetTicksMsec() < wait;) await KeyStroke(Key.Backspace);
+        for (int digits = port.Text.Length; digits > 0 && port.Text != ""; digits--) await KeyStroke(Key.Backspace);
         Require(port.Text == "", "Backspace must clear the port field.");
         await Type(to);
         var address = (LineEdit)startMenu.Screen.FindChild("address", true, false);
@@ -141,9 +153,8 @@ public partial class Game {
     /// </summary>
     private async Task<(float Seconds, float LeanAtBreak, float LeanAtCrash, float Lands)> FellInSight(Vector2 at, bool tall) {
         var tree = SetupSteps.PlantTree(Hosted, at, tall);
-        await Frames(4);
         // The model outlives its tree while it falls, so it is taken before the tree leaves the world.
-        var falling = (TreeProp)view.PropOf(tree.Id)!;
+        var falling = (await Until(() => view.PropOf(tree.Id) as TreeProp, prop => prop != null, "the planted tree's model", 3))!;
         int soundsBefore = sounds.Played;
         var stump = SetupSteps.Fell(Hosted, tree);
         await Until(() => sounds.Heard(tall ? "tree_bend" : "tree_crack", soundsBefore), tall ? "a tall tree tearing at length as it breaks" : "a short tree cracking as it breaks", 2);
@@ -151,7 +162,7 @@ public partial class Game {
         float brokeAt = view.Elapsed, leanAtBreak = Mathf.RadToDeg(falling.Falling!.Angle);
         await Until(() => sounds.Heard("tree_crash", soundsBefore), "a felled tree crashing", 4);
         var fall = (view.Elapsed - brokeAt, leanAtBreak, Mathf.RadToDeg(falling.Falling.Angle), Mathf.RadToDeg(falling.Falling.Lands));
-        SetupSteps.RemoveThings(Hosted, t => t == stump); await Frames(2);
+        SetupSteps.RemoveThings(Hosted, t => t == stump); Settle();
         return fall;
     }
 
@@ -201,7 +212,7 @@ public partial class Game {
         await Click(menu.JoinButton);
         Require(!world.Remote, "Leaving must end the guest's connection.");
         Require(startMenu.Visible, "Leaving must return to the start menu.");
-        await Frames();
+        await Until(() => !view.ShowsPlayer(host), "the players of the game left behind disappearing", 3);
         Require(!view.ShowsPlayer(host), "The start menu must not show the players of the game left behind.");
     }
 

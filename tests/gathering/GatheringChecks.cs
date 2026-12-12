@@ -390,8 +390,8 @@ public static class GatheringChecks {
         Require(unseen.Remaining == 5, "the worker should not go to a closer tree under black fog");
         Require(world.Remembered(seen.Id) != null && !world.Sees(seen.Pos), "the next tree should be one known from memory, now out of sight");
 
-        for (int i = 0; i < 600 && worker.Status.IndexOf("waiting at the trading post", StringComparison.Ordinal) < 0; i++) world.Tick(.1f);
-        for (int i = 0; i < 100; i++) world.Tick(.1f);
+        for (int i = 0; i < 700 && (!worker.Status.Contains("waiting at the trading post", StringComparison.Ordinal)
+            || worker.Pos.DistanceTo(post.Pos + Vector2.One) >= 1.5f); i++) world.Tick(.1f);
         Require(seen.Remaining == 0, "the tree the worker knows should be gone");
         Require(worker.Assignment == seen.Id, "the worker should keep the assignment");
         Require(worker.Pos.DistanceTo(post.Pos + Vector2.One) < 1.5f,
@@ -412,8 +412,8 @@ public static class GatheringChecks {
         world.Assign(picker, coal);
         for (int i = 0; i < 20 && world.Find(coal.Id) != null; i++) world.Tick(.1f);
         Require(world.Find(coal.Id) == null && picker.Assignment == moreCoal.Id, "a worker who picks up the last of a loose coal should go to the next known one, not a closer one under black fog");
-        for (int i = 0; i < 300 && world.Find(moreCoal.Id) != null; i++) world.Tick(.1f);
-        for (int i = 0; i < 100; i++) world.Tick(.1f);
+        for (int i = 0; i < 400 && (world.Find(moreCoal.Id) != null
+            || picker.Pos.DistanceTo(post.Pos + Vector2.One) >= 1.5f); i++) world.Tick(.1f);
         Require(world.Find(moreCoal.Id) == null, "a worker who picked up the last known loose coal should have it gone");
         Require(picker.Jobs.Count == 1, "the worker should keep one duty");
         Require(((Duty)picker.Jobs[0]).Kind == ThingKind.LooseCoal, "the worker should keep the loose coal duty");

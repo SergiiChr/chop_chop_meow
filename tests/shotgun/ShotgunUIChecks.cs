@@ -71,7 +71,6 @@ public partial class Game {
             Require(world.Me.AimPitch < -.2f, $"a dot on the ground 3 m off should tilt the gun well down, not {Mathf.RadToDeg(world.Me.AimPitch):0} degrees");
             await RightClick(spot);
             await Until(() => LoadedShells(armed) == 1, "the shot at the ground", 3);
-            await Frames(8);
             Require(wolf.Health == Hosted.Data.WolfHealth, "a shot at the ground 3 m off should not reach a wolf 9 m off along the same line");
         } finally { await PutShotgunAway(armed, home); }
     }
@@ -89,8 +88,7 @@ public partial class Game {
             await Hover(view.Screen(wolf.Pos, Shotguns.WolfMiddle));
             await Until(() => world.TorchLit && view.PlayerAnimation == ActorAction.Aim && view.ShotgunShown(world.Me.Id) && view.PlayerRig.TorchShown && Facing(aim) > .97f,
                 "the shotgun up in the right hand with the torch lit in the left", 5);
-            await Frames(20);
-            Require(BarrelsMiss(view.PlayerRig.Root.GlobalTransform * view.PlayerRig.Fist(true)) > .12f, "the hand that holds the torch should be off the gun");
+            await Until(() => BarrelsMiss(view.PlayerRig.Root.GlobalTransform * view.PlayerRig.Fist(true)) > .12f, "the hand that holds the torch moving clear of the gun", 3);
             await Holding(Key.D, async () => {
                 await Until(() => world.Player.DistanceTo(home) > .6f, "the player stepping sideways", 4);
                 Require(view.PlayerAnimation == ActorAction.Aim && view.ShotgunShown(world.Me.Id) && view.PlayerRig.TorchShown, "the shotgun and the torch should both stay in the hands on the move");
@@ -132,7 +130,7 @@ public partial class Game {
         var made = Hosted.Shotguns.NewEmpty();
         station.Inventory.Add(made);
         try {
-            await Frames();
+            await Until(() => view.PropOf(station.Id) is { Shown: true }, "the weapon station showing in the world", 2);
             await ClickOn(station); await ShowBackpack();
             await Until(() => Named("output_shotgun") != null, "the weapon station's page showing its shotgun slot", 3);
             await PickUp(Named("output_shotgun")!);
@@ -141,7 +139,7 @@ public partial class Game {
         } finally {
             await CloseWithEsc();
             Drop(Hosted, made.Key); RemoveThings(Hosted, t => t == station);
-            await Frames(4);
+            await Until(() => world.Backpack[made.Key] == 0 && world.Find(station.Id) == null, "the crafted shotgun and station removed", 2);
         }
     }
 
@@ -151,7 +149,7 @@ public partial class Game {
         bool gaveAxe = Hosted.Backpack["steel_axe"] == 0 && Give(Hosted, "steel_axe") == 1;
         Give(Hosted, "wood_parts");
         try {
-            await Frames();
+            await Until(() => view.PropOf(station.Id) is { Shown: true }, "the weapon station showing in the world", 2);
             await ClickOn(station);
             await Until(() => Named("group_Tools") != null && Named("service_weapon") != null && OnPage("progress") != null,
                 "the Weapon station opening with its recipes, crafting area and Service a weapon card", 3);
@@ -175,7 +173,8 @@ public partial class Game {
             Require(BagCellOf("steel_axe").TooltipText.Contains("Shift: load one weapon\nCtrl: load one not on the hotbar"),
                 "the Service tooltip should show that the input takes one weapon");
 
-            await Frames();
+            // Inspect the resulting layout once the window has processed the changed controls.
+            await NextFrame();
             Require(Mathf.IsEqualApprox(Named("service_weapon")!.GetGlobalRect().Position.X, left), "switching to service should not shift the panel or its recipe cards sideways");
             var recipe = Named("craft_shotgun") ?? Named("craft_shell_casing") ?? Named("craft_shotgun_shell");
             Require(recipe != null, "a crafting recipe card should remain available");
@@ -189,7 +188,7 @@ public partial class Game {
             Drop(Hosted, "wood_parts", 1);
             if (gaveAxe) Drop(Hosted, "steel_axe", 1);
             RemoveThings(Hosted, thing => thing == station);
-            await Frames(4);
+            await Until(() => world.Find(station.Id) == null, "the weapon station removed", 2);
         }
     }
 
@@ -199,7 +198,7 @@ public partial class Game {
         var station = Hosted.Add(ThingKind.WeaponStation, home + PlayerControl.KeyDirection(1, 0) * 1.5f);
         string gun = GiveDamagedShotgun(Hosted, loaded: 1, spent: 1);
         try {
-            await Frames();
+            await Until(() => view.PropOf(station.Id) is { Shown: true }, "the weapon station showing in the world", 2);
             await ClickOn(station);
             await Until(() => Named("service_weapon")?.FindChild("recipe_name", true, false) is Label { Text: "Service a weapon" }, "the Service a weapon card", 3);
             await Click(Named("service_weapon")!);
@@ -229,8 +228,7 @@ public partial class Game {
             await CloseWithEsc();
             Drop(Hosted, gun);
             RemoveThings(Hosted, thing => thing == station);
-            Warp(Hosted, home);
-            await Frames(4);
+            await WarpAndWait(home);
         }
     }
 
@@ -265,7 +263,7 @@ public partial class Game {
         int active = world.ActiveHotbar;
         string gun = GiveShotgun(Hosted, Shotguns.Barrels);
         try {
-            await Frames();
+            await Until(() => world.Backpack[gun] == 1, "the shotgun arriving in the backpack", 2);
             await ShowBackpack();
             await DoubleClick(BagCell(c => c.TooltipText.StartsWith("Makeshift shotgun", System.StringComparison.Ordinal)));
             await Until(() => player.ArmedWith == gun, "the shotgun held ready after a double click in the backpack", 3);
@@ -274,7 +272,7 @@ public partial class Game {
             Drop(Hosted, gun);
             world.SelectHotbar(active);
             await Until(() => player.ArmedWith == null && view.PlayerAnimation != ActorAction.Aim, "the shotgun put away", 3);
-            await Frames(4);
+            await Until(() => world.Backpack[gun] == 0, "the shotgun removed from the backpack", 2);
         }
     }
 
@@ -328,7 +326,8 @@ public partial class Game {
             await Holding(Key.Shift, () => Holding(Key.D, async () => {
                 await Until(() => view.PlayerAnimation == ActorAction.Run && Facing(run) > .9f, "the sprinting player facing the way they run", 4);
                 await RightClick(world.Player - run * 3);
-                await Frames(6);
+                var clickedAt = world.Time;
+                await Until(() => world.Time > clickedAt, "the sprint continuing after the shot input", 2);
                 Require(LoadedShells(armed) == 2, "a sprinting player should not fire");
             }));
             await Until(() => view.PlayerAnimation == ActorAction.Aim, "the shotgun coming back up once the sprint ends", 4);

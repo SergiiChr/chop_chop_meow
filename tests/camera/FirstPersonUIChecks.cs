@@ -31,7 +31,7 @@ public partial class Game {
     /// <summary>The preview draws objects outside the explored area and shows the player's body from eye level.</summary>
     private async Task CheckFirstPersonDrawsDistantThingsAndTheLocalBody() {
         var distant = Hosted.Add(ThingKind.Chest, world.Player - new Vector2(25, 25));
-        await Frames();
+        await Until(() => world.Find(distant.Id) != null, "the distant chest reaching the window", 2);
         Require(!world.Explored(distant.Pos), "The distant chest must be outside explored ground.");
         Require(view.PropOf(distant.Id)?.Root.IsVisibleInTree() != true, "Unexplored chests should be hidden in the overhead view.");
         var environment = view.GetWorld3D().Environment;
@@ -48,7 +48,7 @@ public partial class Game {
             "Overhead view should restore its original lighting and switch off the visible sky.");
         Require(view.PropOf(distant.Id)?.Root.IsVisibleInTree() != true, "Returning overhead should hide unexplored objects again.");
         RemoveThings(Hosted, t => t == distant);
-        await Frames();
+        await Until(() => world.Find(distant.Id) == null, "the distant chest removed", 2);
     }
 
     /// <summary>The preview follows the eyes down to a crawl and keeps the surface sky outside.</summary>
@@ -83,7 +83,7 @@ public partial class Game {
         } finally {
             if (FirstPersonPreview) await ToggleFirstPersonPreviewInPauseMenu();
             WarpOutOfCave(HostedMe, home);
-            await Frames();
+            await Until(() => !world.Caves.Underground && world.Player.DistanceTo(home) < .01f, "the player back outside where they started", 2);
         }
     }
 
@@ -91,7 +91,7 @@ public partial class Game {
     private async Task CheckFirstPersonKeepsTheOverheadCabinMemory() {
         var home = world.Player;
         var cabin = Hosted.Add(ThingKind.Hut, home + Vector2.Down * 3);
-        await Frames();
+        await Until(() => view.PropOf(cabin.Id) is HutProp { Shown: true }, "the cabin showing before going out of sight", 2);
         Require(view.PropOf(cabin.Id) is HutProp { RoofBarrel.Visible: false }, "The cabin should start without a roof barrel.");
         var distant = home + new Vector2(-25, 25);
         Warp(Hosted, distant);
@@ -102,8 +102,7 @@ public partial class Game {
         Require(view.PropOf(cabin.Id) is HutProp { RoofBarrel.Visible: false },
             "The overhead cabin memory should not show the barrel that was added out of sight.");
         RemoveThings(Hosted, t => t == cabin);
-        Warp(Hosted, home);
-        await Frames(4);
+        await WarpAndWait(home);
     }
 
     /// <summary>Mouse look steers the player and their swings and points clicks at a station.</summary>
@@ -121,9 +120,9 @@ public partial class Game {
             GlobalPosition = window * center,
             Relative = window.BasisXform(new Vector2(628, 0))
         });
-        await Frames();
+        await Until(() => view.FirstPersonForward.Dot(world.Player.DirectionTo(bench.Pos)) > .98f, "mouse look turning toward the bench", 2);
         var worker = AddWorker(Hosted, home + new Vector2(3.5f, -3.5f));
-        await Frames();
+        await Until(() => view.PickWorker(center)?.Id == worker.Id, "the worker lining up behind the bench", 2);
         Require(view.PickWorker(center)?.Id == worker.Id, "The worker must be lined up behind the bench for this check.");
         await Click(center);
         Require(Shows(bench), "A first-person click must select the bench in front of the worker.");
@@ -133,7 +132,6 @@ public partial class Game {
         await ToggleFirstPersonPreviewInPauseMenu();
         Require(camera.Projection == Camera3D.ProjectionType.Orthogonal, "Switching off the preview must restore the overhead camera.");
         RemoveThings(Hosted, t => t == bench);
-        Warp(Hosted, home);
-        await Frames(4);
+        await WarpAndWait(home);
     }
 }

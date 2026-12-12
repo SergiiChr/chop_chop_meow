@@ -16,12 +16,13 @@ public partial class Game {
         farm.FarmStage = FarmStage.Growing; farm.Progress = Hosted.Farms.GrowSeconds - 2.5f * world.Data.DaySeconds;
         string bucket = GiveVessel(Hosted, Bucket.Item, Water.Liquid, 5);
         var nearCorner = farm.Pos + new Vector2(2.5f, 2.5f);
-        await Frames();
+        await Until(() => view.PropOf(farm.Id) is { Shown: true }, "the growing plot appearing", 2);
         await Click(view.Screen(nearCorner, .03f));
         await Until(() => HasLabel(panel, "Needs water"), "a dry plot asking for water", 2);
         var water = (ItemSlot)OnPage($"input_{Water.Liquid}")!;
         var level = (ProgressBar)OnPage("farm_water")!;
-        await Frames();
+        await Until(() => level.Size.X > 0 && water.GetGlobalRect().Position.Y > OnPage("input_fertilizer")!.GetGlobalRect().Position.Y,
+            "the farm page laying out its water controls below its other supplies", 2);
         var seed = OnPage("input_wheat_seeds")!.GetGlobalRect();
         var fertilizer = OnPage("input_fertilizer")!.GetGlobalRect();
         var waterSlot = water.GetGlobalRect();

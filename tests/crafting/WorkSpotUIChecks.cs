@@ -50,15 +50,18 @@ public partial class Game {
         float near = world.Player.DistanceTo(anvil.Pos);
         var keys = new WalkKeys();
         keys.Hold(right: -1);
-        await Seconds(.2f);
+        await Until(() => world.Player.DistanceTo(anvil.Pos) > near + .3f, "A walking the player away from the anvil", 2);
         float away = world.Player.DistanceTo(anvil.Pos);
         keys.Hold();
         ulong released = Time.GetTicksMsec();
         Require(away > near + .3f, $"Holding A should walk the player away from the anvil, from {near:0.00} m to only {away:0.00} m.");
-        // The player brakes for a quarter of a second after letting go, then stands until the pull resumes.
-        await Seconds(.3f);
-        var stopped = world.Player;
-        await Until(() => world.Player.DistanceTo(stopped) > .02f, "the pull resuming", 2);
+        // While braking the player can keep moving away. Only movement back toward the anvil counts as the pull resuming.
+        float farthest = away;
+        await Until(() => {
+            float distance = world.Player.DistanceTo(anvil.Pos);
+            farthest = Mathf.Max(farthest, distance);
+            return distance < farthest - .02f;
+        }, "the pull resuming", 2);
         ulong waited = Time.GetTicksMsec() - released;
         Require(waited >= 450, $"The pull should resume half a second after letting go of A, not {waited} ms.");
         await Until(() => world.Player.DistanceTo(anvil.Pos) < 1, $"letting go of A starting the pull to the anvil again (from {away:0.00} m)", 4);
@@ -80,6 +83,7 @@ public partial class Game {
         var far = Hosted.Add(ThingKind.Anvil, home + new Vector2(3, 0));
         Hosted.QueueBatch(far, "steel_parts");
         await ClickOn(far);
+        // Observe each case through the idle delay so an unwanted pull has time to start.
         // 16 m from the anvil the player is out of reach of its slots.
         var away = home + new Vector2(-13, 0);
         Warp(Hosted, away);

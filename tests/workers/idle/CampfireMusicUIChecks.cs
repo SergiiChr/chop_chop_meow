@@ -34,14 +34,14 @@ public partial class Game {
             float heard = sounds.CampfireSongTime(fire.Id, song);
             Hosted.Tick(.05f);
             await Until(() => world.Time > stoppedAt, "receiving a late world update");
-            await Frames(4);
+            // Process the first audio update after the late tick before checking for a rewind.
+            await NextFrame();
             Require(sounds.CampfireSongTime(fire.Id, song) >= heard, "the audible song and its pose should not rewind on a late update");
         } finally { hosted.SetProcess(true); }
 
         Hosted.Fire(guitar); Hosted.Fire(drum); Hosted.Fire(harmonica); Hosted.Fire(listener);
         RemoveThings(Hosted, t => t == fire);
-        Warp(Hosted, home);
-        await Frames(4);
+        await WarpAndWait(home);
     }
 
     private async Task CheckTheSoundtrackReturnsWhenASongEndsDuringAnUpdateStall() {
@@ -69,8 +69,7 @@ public partial class Game {
 
         Hosted.Fire(guitar); Hosted.Fire(drum); Hosted.Fire(harmonica); Hosted.Fire(listener);
         RemoveThings(Hosted, t => t == fire);
-        Warp(Hosted, home);
-        await Frames(4);
+        await WarpAndWait(home);
     }
 
     private async Task CheckOnlyAPauseBringsBackTheSoundtrackDuringACampfireSong() {
@@ -95,8 +94,7 @@ public partial class Game {
         await KeyStroke(Key.Escape);
         Hosted.Fire(guitar); Hosted.Fire(drum); Hosted.Fire(harmonica); Hosted.Fire(listener);
         RemoveThings(Hosted, t => t == fire);
-        Warp(Hosted, home);
-        await Frames(4);
+        await WarpAndWait(home);
     }
 
     private async Task CheckSleepFastForwardLetsTheSoundtrackPlay() {
@@ -121,7 +119,6 @@ public partial class Game {
         await CloseWithEsc();
         Hosted.Fire(guitar); Hosted.Fire(drum); Hosted.Fire(harmonica); Hosted.Fire(listener);
         RemoveThings(Hosted, t => t == fire || t == bed);
-        Warp(Hosted, home);
-        await Frames(4);
+        await WarpAndWait(home);
     }
 }

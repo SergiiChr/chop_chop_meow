@@ -17,7 +17,7 @@ public partial class Game {
         var home = Hosted.Player;
         Give(Hosted, "steel_shovel");
         string bucket = GiveVessel(Hosted, Bucket.Item, Water.Liquid, 5);
-        await Frames();
+        Settle();
         await KeyStroke(Key.Tab);
         var at = Enumerable.Range(0, 16)
             .Select(i => (home + Vector2.Right.Rotated(i * Mathf.Tau / 16) * 8).Round())
@@ -31,15 +31,14 @@ public partial class Game {
         var hole = await DigHole(at);
         Require(world.Backpack["acorn"] == 0 && hole.Inventory.Count == 0, "digging should leave an empty hole without any acorn");
         Give(Hosted, "acorn");
-        await Frames();
+        await Until(() => world.Backpack["acorn"] == 1, "the acorn reaching the backpack", 2);
         var tree = await PlantAndWater(hole, bucket);
         Require(world.Backpack["acorn"] == 0, "planting the tree should spend the acorn");
         await CloseWithEsc();
         RemoveThings(Hosted, t => t.Id == tree.Id);
         Drop(Hosted, "steel_shovel", 1);
         Drop(Hosted, Bucket.Item, 1);
-        Warp(Hosted, home);
-        await Frames();
+        await WarpAndWait(home);
     }
 
     private async Task CheckHotbarShovelShowsADigOutline() {
@@ -47,7 +46,7 @@ public partial class Game {
         Give(Hosted, "crate");
         int active = world.ActiveHotbar;
         string previous = world.HotbarItem(8);
-        await Frames();
+        Settle();
         await KeyStroke(Key.Tab);
         await Carry(BagCell(c => c.TooltipText.StartsWith("Steel shovel")), hotbar.Buttons[8]);
         await Until(() => world.ActiveHotbar == 8 && world.HotbarStack(8) >= 0, "the shovel binding to the selected slot", 2);
@@ -77,7 +76,8 @@ public partial class Game {
         world.SelectHotbar(active);
         Drop(Hosted, "steel_shovel");
         Drop(Hosted, "crate", 1);
-        await Frames();
+        await Until(() => world.HotbarItem(8) == previous && player.Mode is ClickMode.Normal,
+            "the original hotbar slot returning and the shovel's dig mode ending", 2);
     }
 
     private async Task CheckLeavesBesideAnOldTreeCanStillBeGathered() {
@@ -89,7 +89,6 @@ public partial class Game {
         var patch = Hosted.Add(ThingKind.LeafSpot, at + World.LeafOffset, 12);
         int acorns = world.Backpack["acorn"], leaves = world.Backpack["leaves"];
         Give(Hosted, "rake");
-        await Frames();
         await ClickOn(tree);
         Require(ShowsTreeStatus("Adult tree") && ShowsResourceStock("wood", "336"), "an older tree should show its adult status and wood");
         var woodSlot = OnPage("resource_wood")!;
@@ -114,10 +113,9 @@ public partial class Game {
         Drop(Hosted, "acorn", Hosted.Backpack["acorn"] - acorns);
         Drop(Hosted, "leaves", Hosted.Backpack["leaves"] - leaves);
         // Remove the old tree out of sight so the next check does not inherit its long falling animation.
-        Warp(Hosted, home + Vector2.One * 24);
-        await Frames(2);
+        await WarpAndWait(home + Vector2.One * 24);
+        await Until(() => view.PropOf(tree.Id) is not { Look.Live: true }, "the old tree going out of sight", 2);
         RemoveThings(Hosted, t => t.Id == tree.Id || t.Id == patch.Id);
-        Warp(Hosted, home);
-        await Frames();
+        await WarpAndWait(home);
     }
 }

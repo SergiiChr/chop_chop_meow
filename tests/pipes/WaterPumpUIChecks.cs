@@ -26,7 +26,7 @@ public partial class Game {
         RemoveThings(Hosted, t => t == pump);
         Hosted.Construction.TakeUpPipe(tile);
         Drop(Hosted, "steel_pipe");
-        await Frames();
+        Settle();
     }
 
     private async Task CheckRepeatedWaterPumpInputKeepsTheHandleMoving() {
@@ -50,8 +50,7 @@ public partial class Game {
 
         await CloseWithEsc();
         RemoveThings(Hosted, t => t == pump);
-        Warp(Hosted, home);
-        await Frames(4);
+        await WarpAndWait(home);
 
         float LeverAngle() => prop.Pump.Lever.RotationDegrees.Z;
     }
@@ -79,10 +78,9 @@ public partial class Game {
                 }
             }
             RemoveThings(Hosted, t => t == pump);
-            await Frames();
+            await Until(() => view.PropOf(pump.Id) is not { Shown: true }, "the previous pump model going away", 2);
         }
-        Warp(Hosted, home);
-        await Frames(4);
+        await WarpAndWait(home);
     }
 
     private async Task CheckPumpAtTheWaterlineCanBeInspected() {
@@ -92,8 +90,9 @@ public partial class Game {
         var pump = Hosted.Add(ThingKind.Pump, intake);
         // Place the lake's source point directly in front of the chamber, where its old pick shape hid the steel.
         var water = Hosted.Add(ThingKind.Water, (Vector2)intake + new Vector2(.25f, .6f), 9999);
-        Warp(Hosted, intake + Vector2.Up * 2);
-        await Frames(4);
+        await WarpAndWait(intake + Vector2.Up * 2);
+        await Until(() => world.Find(water.Id) != null && view.PropOf(pump.Id) is { Shown: true },
+            "the pump and the water in front of it appearing", 2);
         var shore = Terrain.WaterPoint(bank + Vector2.Right * 3);
         await Click(view.Screen(shore));
         Require(world.Find(panel.Selection.Thing)?.Kind == ThingKind.Water, "Open water beside the pump should still select the lake.");
@@ -112,7 +111,7 @@ public partial class Game {
 
         await CloseWithEsc();
         RemoveThings(Hosted, t => t == pump || t == water);
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     private async Task CheckWaterPumpControlsWalkAroundABlockedRoute() {
@@ -145,8 +144,7 @@ public partial class Game {
 
         await CloseWithEsc();
         RemoveThings(Hosted, t => t == pump || t == chest);
-        Warp(Hosted, home);
-        await Frames(4);
+        await WarpAndWait(home);
     }
 
     private async Task CheckWaterPumpControlsMoveThePressureGauge() {
@@ -177,6 +175,6 @@ public partial class Game {
         await Until(() => gauge.Value == 0, "the needle returning to zero as pressure falls", 2);
         await CloseWithEsc();
         RemoveThings(Hosted, t => t == pump);
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 }

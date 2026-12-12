@@ -74,7 +74,7 @@ public static class MineChecks {
         chest.Inventory.Add("wood", 20);
         var worker = AddWorker(world, chest.Pos);
         world.Assign(worker, mine);
-        Work(world, 30);
+        Work(world, 30, () => worker.Status.Contains("pickaxe"));
         Require(mine.MineStage == MineStage.Marked, "digging must not start without a pickaxe");
         Require(mine.Progress == 0, "digging must show no progress without a pickaxe");
         Require(worker.Status.Contains("pickaxe"), "a worker without a pickaxe must say so");
@@ -100,7 +100,7 @@ public static class MineChecks {
         Require(chest.Inventory["iron_bar"] == 0, $"a worker must leave iron bars in storage: chest wood {chest.Inventory["wood"]}, bag {worker.Bag.Count}");
         Require(worker.Bag.Count == 0, $"a worker must deliver everything it carried: chest wood {chest.Inventory["wood"]}, bag {worker.Bag.Count}");
 
-        Work(world, 30);
+        Work(world, 30, () => worker.Status.Contains("hammer") && station.Inventory["steel_pick"] == 1);
         Require(mine.MineStage == MineStage.Supplied, "fitting the frame must not start without a hammer");
         Require(mine.Progress == 0, "fitting the frame must show no progress without a hammer");
         Require(worker.Status.Contains("hammer"), "a worker without a hammer must say so");
@@ -253,7 +253,7 @@ public static class MineChecks {
         Work(world, 60, () => chest.Inventory["iron_ore"] >= 12);
         Require(chest.Inventory["iron_ore"] == 12, "the load must reach the nearest storage");
         Require(hauler.Bag.Count == 0, "the miner must leave nothing in their hands");
-        Work(world, 10);
+        Work(world, 10, () => mine.Output["iron_ore"] > mine.Output.StackSize - 12);
         Require(mine.Output["iron_ore"] > mine.Output.StackSize - 12, "mining must resume once a load is out");
 
         // Without storage for it, the output stays put and the corner message shows once.

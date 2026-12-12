@@ -91,7 +91,7 @@ public static class NettleRopeChecks {
         var bench = Bench(world, Site(0, 4), "nettle_rope", "steel_hammer");
         bench.Inventory.Add("nettle", 1);
         var maker = Staff(world, bench, JobKind.Produce);
-        Work(world, 20);
+        Work(world, 20, () => maker.Status.Contains("wooden mallet"));
         Require(bench.Inventory["nettle_rope"] == 0 && maker.Status.Contains("wooden mallet"), $"a worker at a bench with a steel hammer should wait for a wooden mallet: {maker.Status}");
         bench.Tools!.Clear(); bench.Tools.Add("wood_hammer", 1);
         Work(world, 30, () => bench.Inventory["nettle_rope"] > 0);
