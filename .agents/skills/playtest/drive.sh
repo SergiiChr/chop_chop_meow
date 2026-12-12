@@ -10,12 +10,6 @@ dir=$1
 shift
 last_command=${!#}
 
-exec {driver_lock}>"$dir/drive.lock"
-if ! flock -n "$driver_lock"; then
-    printf 'Another command batch is active in %s.\n' "$dir" >&2
-    exit 1
-fi
-
 ready() {
     [[ ! -e "$dir/cmd.txt" && $(cat "$dir/status.txt" 2>/dev/null) == ready ]]
 }
@@ -33,6 +27,16 @@ wait_for() {
 
 if ! wait_for 120 ready; then
     printf 'Timed out waiting for the driver to be ready in %s.\n' "$dir" >&2
+    exit 1
+fi
+
+exec {driver_lock}>"$dir/drive.lock"
+if ! flock -n "$driver_lock"; then
+    printf 'Another command batch is active in %s.\n' "$dir" >&2
+    exit 1
+fi
+if ! ready; then
+    printf 'The driver is no longer ready in %s.\n' "$dir" >&2
     exit 1
 fi
 
