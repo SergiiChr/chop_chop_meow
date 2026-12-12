@@ -10,6 +10,7 @@ namespace ChopChopMeow;
 /// </summary>
 public sealed partial class World {
     private void WorkJobs(Worker w, float dt) {
+        if (w.CanningHaulTarget != 0 && w.Bag.Count == 0) Emptied(w);
         if (tunnelJobs.DeliverStone(w, dt)) return;
         // A load nothing takes stays in hand, its status kept as what holds the worker up, while they do the jobs that need no hands.
         if (w.Bag.Count > 0 && !w.Loading && Deliver(w, dt)) return;
@@ -105,10 +106,7 @@ public sealed partial class World {
             && Tunnel.Stage == TunnelStage.RigExplosives) dest = TunnelHaul.NextSpot(this, w, w.Pos);
         if (FillHaulVessels(w, dest, item, dt)) return true;
         // Keep the Canning station's empty bucket available for the next haul when storage can give it out again.
-        if (item == Bucket.Item && Find(w.Assignment) is { Kind: ThingKind.Cannery } cannery && HasDuty(w, cannery.Id, JobKind.Haul)) {
-            var store = dest != null && takeBack.Box(dest, item) != null ? dest : takeBack.Nearest(item, w.Pos);
-            if (store != null) return takeBack.Bring(w, store, item, dt);
-        }
+        if (item == Bucket.Item && w.CanningHaulTarget != 0 && PutBackCanningBucket(w, dest, dt)) return true;
         // Rules are read again every tick, so a filter changed or a slot filled while a load is on its way sends it elsewhere.
         var unit = w.Bag.Object(item);
         var intake = dest == null ? null : Intake(dest, item, w.Fueling, unit);
@@ -140,8 +138,14 @@ public sealed partial class World {
         return true;
     }
 
+    /// <summary>Returns the empty bucket to storage that can give it out for another trip.</summary>
+    private bool PutBackCanningBucket(Worker w, Thing? dest, float dt) {
+        var store = dest != null && takeBack.Box(dest, Bucket.Item) != null ? dest : takeBack.Nearest(Bucket.Item, w.Pos);
+        return store != null && takeBack.Bring(w, store, Bucket.Item, dt);
+    }
+
     /// <summary>Empty hands end the round.</summary>
-    internal static void Emptied(Worker w) { w.Fueling = false; w.InHand = null; w.DrainingLiquid = null; }
+    internal static void Emptied(Worker w) { w.Fueling = false; w.InHand = null; w.DrainingLiquid = null; w.CanningHaulTarget = 0; }
 
     /// <summary>
     /// Which box of a place takes a carried item now, and how many of it, or null when none does:

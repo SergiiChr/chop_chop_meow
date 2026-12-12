@@ -31,16 +31,23 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
         var c = w.Plan;
         w.Status = CarryStatus(c, place);
         if (!world.Walk(w, c.From!.Pos, dt)) return true;
+        w.Plan = default;
+        int canningHaulTarget = 0;
+        if (c.Fill is var (source, liquid) && source != place) {
+            if (world.RoomAfterIncomingLiquid(place, liquid, world.LiquidInputRoom(place, liquid)) <= 0) return true;
+            canningHaulTarget = place.Id;
+        }
         var box = BoxOf(c);
         // Seed from a plot's own harvest goes straight back into its input slots.
         if (c.From == c.To) box.TransferTo(c.To!.Inventory, c.Item, Math.Min(c.Count, c.To.Inventory.SlotRoom(c.Item)), true);
         else {
             // A load carried out is sized again at pickup, since where it goes may have filled while the hauler walked here.
             int count = c.From == place && c.Fill == null ? Takes(world, c.To!, c.Item, c.Count, box.Object(c.Item)) : c.Count;
-            w.DrainingLiquid = world.TransferLike(box, w.Bag, c.Item, count, true) > 0 ? c.Fill?.Liquid : null;
+            bool tookLoad = world.TransferLike(box, w.Bag, c.Item, count, true) > 0;
+            w.DrainingLiquid = tookLoad ? c.Fill?.Liquid : null;
+            w.CanningHaulTarget = tookLoad ? canningHaulTarget : 0;
             w.Destination = (c.Fill?.Source ?? c.To!).Id; w.Fueling = c.Fuel;
         }
-        w.Plan = default;
         return true;
     }
 

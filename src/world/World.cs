@@ -285,6 +285,8 @@ public sealed class Worker : ITraveller {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool TunnelStone { get; set; }
     /// <summary>The liquid a hauler fetched vessels to fill at the current destination, or null for a delivery.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? DrainingLiquid { get; set; }
+    /// <summary>The Canning station the worker borrowed a bucket for, kept until the bucket is put away.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int CanningHaulTarget { get; set; }
     /// <summary>When on the world's clock a load with nowhere to go looks for a place to take it again.</summary>
     [JsonIgnore] public float LookAgain { get; set; }
     /// <summary>Seconds into a tunnel worker's pickaxe or hammer swing, shovel stroke or stone pickup.</summary>
@@ -3389,7 +3391,7 @@ public sealed partial class World {
         }
         foreach (var w in save.Workers)
             if (w == null || w.HealthLost is not (>= 0 and < Worker.FullHealth)
-                || w.DrainingLiquid is string liquid && Data.VesselFor(liquid) == null
+                || w.DrainingLiquid is string liquid && Data.VesselFor(liquid) == null || w.CanningHaulTarget < 0
                 || w.FarmWaterStop < 0 || w.FarmWaterStop >= BarrelHaul.FarmStops || !TunnelJobs.ValidWorker(w, Tunnel.PileLimit)
                 || !ValidJobs(w.Jobs) || !ValidToolSlot(w.ToolSlot) || !ValidInventory(w.Bag, true)
                 || !w.Bag.ValidFor(Inventory.Carrier.Worker)) return false;

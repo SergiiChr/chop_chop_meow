@@ -350,14 +350,17 @@ public sealed partial class World {
     internal (string Item, Thing Source)? LiquidSource(VesselDef v, Vector2 from) => NearestFill(v, v.Capacity, 1, from);
     /// <summary>
     /// The first of a vessel's fills, from <paramref name="first"/> liters toward <paramref name="last"/>, that any storage or station gives out, and the nearest place that does.
-    /// Tool stations can be included when a hauler needs an empty vessel.
+    /// Tool stations can be preferred when a hauler needs an empty vessel.
     /// One pass over them, where <see cref="SourceFor"/> would take one for each fill.
     /// </summary>
-    internal (string Item, Thing Source)? NearestFill(VesselDef v, int first, int last, Vector2 origin, bool includeToolStations = false) {
+    internal (string Item, Thing Source)? NearestFill(VesselDef v, int first, int last, Vector2 origin, bool preferToolStations = false) {
         int step = last >= first ? 1 : -1, ranks = Math.Abs(last - first), rank = ranks + 1;
         Thing? best = null; string? bestItem = null; float nearest = 0;
+        if (preferToolStations) {
+            Nearer(ThingKind.Toolstation, false);
+            if (best != null && bestItem != null) return (bestItem, best);
+        }
         foreach (var kind in Stores) Nearer(kind, false);
-        if (includeToolStations) Nearer(ThingKind.Toolstation, false);
         foreach (var kind in stationKinds) Nearer(kind, true);
         return best == null || bestItem == null ? null : (bestItem, best);
 
@@ -389,9 +392,8 @@ public sealed partial class World {
     /// <summary>Fills the vessels a hauler brought to a station, then sends them to the assigned station or to storage for an output carry.</summary>
     private bool FillHaulVessels(Worker w, Thing? source, string item, float dt) {
         if (w.DrainingLiquid is not string liquid) return false;
-        // The Canning station's input carry uses a steel bucket. Output carries fill bottles and can resume after a price errand changes the assignment.
-        bool suppliesCanning = liquid == BerryJam.Liquid && item == Bucket.Item;
-        var place = suppliesCanning ? Find(w.Assignment) : source;
+        bool suppliesCanning = w.CanningHaulTarget != 0;
+        var place = suppliesCanning ? Find(w.CanningHaulTarget) : source;
         if (source == null || place == null || !CanDrain(source, w.Bag, item, liquid) || suppliesCanning && !HasDuty(w, place.Id, JobKind.Haul)) {
             w.DrainingLiquid = null;
             return false;
@@ -410,7 +412,7 @@ public sealed partial class World {
     }
 
     /// <summary>The room left for liquid after vessels that other haulers are already bringing to this station.</summary>
-    private int RoomAfterIncomingLiquid(Thing place, string liquid, int room) {
+    internal int RoomAfterIncomingLiquid(Thing place, string liquid, int room) {
         foreach (var w in S.Workers) {
             if (w.Destination != place.Id || w.DrainingLiquid != null) continue;
             foreach (var slot in w.Bag.Layout)
