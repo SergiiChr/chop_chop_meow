@@ -1,3 +1,4 @@
+using System.Linq;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -10,6 +11,7 @@ public static class WolfMealChecks {
     public static void Run(GameData data) {
         Test(CheckAWolfEatsABodyItSmellsForAnHourThenGoesHomeFed, data);
         Test(CheckEachWolfEatsTheBodyNearestIt, data);
+        Test(CheckWolvesWithNoSpotLeftAtABodyPatrolOn, data);
         Test(CheckAnEatingWolfTurnsOnlyOnAPlayerItSees, data);
         Test(CheckAFriendKillingAPinnedPlayerDrawsThePackAndKeepsTheFood, data);
         Test(CheckWolvesStayOutWhenTheirPlayerDiesWithoutABody, data);
@@ -39,6 +41,23 @@ public static class WolfMealChecks {
         UntilEating(world, west);
         UntilEating(world, east);
         Require(west.Meal == bodies[0].Id && east.Meal == bodies[1].Id, "each wolf should eat the body nearest to it");
+    }
+
+    /// <summary>
+    /// Wolves that smell a body feed at it each at a spot of its own, clear of the rest; once no spot is left, the next
+    /// one goes back to patrolling, and leaves the body alone while it stays full.
+    /// </summary>
+    private static void CheckWolvesWithNoSpotLeftAtABodyPatrolOn(GameData data) {
+        var (world, bodies) = NightWithBodies(data, Field);
+        var pack = Enumerable.Range(0, 10).Select(i => PatrolWolf(world, new Wolf { Pos = Field + Vector2.FromAngle(i * Mathf.Tau / 10) * 6 })).ToList();
+        SafeTick(world, 10);
+        var feeding = pack.Where(wolf => wolf.Mode == WolfMode.Eat && wolf.Feeding).ToList();
+        var patrolling = pack.Where(wolf => wolf.Mode == WolfMode.Patrol).ToList();
+        Require(feeding.Count > 0 && patrolling.Count > 0 && feeding.Count + patrolling.Count == pack.Count && feeding.All(wolf => wolf.Meal == bodies[0].Id),
+            $"of ten wolves at one body, some should feed and the rest find no spot left and patrol on, not {string.Join(", ", pack.Select(wolf => $"{wolf.Mode}{(wolf.Feeding ? " feeding" : "")}"))}");
+        Require(patrolling.All(wolf => !world.WolfFeeding.RoomAt(wolf, bodies[0])), "a wolf should go back to patrolling only when no spot is left at the body");
+        SafeTick(world, 5);
+        Require(patrolling.All(wolf => wolf.Mode == WolfMode.Patrol), "a wolf that found no spot left at a body should leave it alone while it stays full");
     }
 
     private static void CheckAnEatingWolfTurnsOnlyOnAPlayerItSees(GameData data) {

@@ -177,10 +177,10 @@ public sealed class PlayerControl {
     }
 
     /// <summary>Moves the player for this frame from held keys and buttons, and carries on what a click started; <paramref name="overPanel"/> tells that the mouse is on the interface.</summary>
-    public void Update(float dt, bool overPanel) {
+    public void Update(float dt, bool overPanel, bool editingText) {
         followingTunnelFace = false;
         if (world.Me.BoatId != 0) {
-            var keys = !kit.Paused && !panel.Map.Visible && world.Me.BoatSeat == 0 && world.Me.BoatStep == BoatStep.None ? MovementKeys() : Vector2.Zero;
+            var keys = !editingText && !kit.Paused && !panel.Map.Visible && world.Me.BoatSeat == 0 && world.Me.BoatStep == BoatStep.None ? MovementKeys() : Vector2.Zero;
             (int Boat, int Thrust, int Helm) input = (world.Me.BoatId, -(int)keys.Y, (int)keys.X);
             if (input != rowing) world.Boats.Row(input.Thrust, input.Helm);
             rowing = input;
@@ -198,17 +198,18 @@ public sealed class PlayerControl {
             return;
         }
         if (world.Me.SurfaceCrossing.Crossing is SurfaceCrossing crossing) {
-            var held = crossing.Tier == SurfaceCrossingTier.HandLanding ? HeldDirection() : Vector2.Zero;
+            var held = !editingText && crossing.Tier == SurfaceCrossingTier.HandLanding ? HeldDirection() : Vector2.Zero;
             if (crossing.Tier == SurfaceCrossingTier.HandLanding && held == Vector2.Zero &&
                 (cabinApproach.Active || interactionApproach.Active)) held = crossing.Start.DirectionTo(crossing.End);
             Walk(held, false, dt, led: false);
             return;
         }
         bool right = Input.IsMouseButtonPressed(MouseButton.Right);
-        bool busy = right || cabinApproach.Active || Mode is not (ClickMode.Normal or ClickMode.Dig) || !cursor.Empty || world.Door != Doorway.None || HeldDirection() != Vector2.Zero;
+        var heldDirection = editingText ? Vector2.Zero : HeldDirection();
+        bool busy = right || cabinApproach.Active || Mode is not (ClickMode.Normal or ClickMode.Dig) || !cursor.Empty || world.Door != Doorway.None || heldDirection != Vector2.Zero;
         StepOntoBlowStand(busy, dt);
         workSpotPull.Tick(busy, dt);
-        var own = world.Door == Doorway.None ? HeldDirection() : Vector2.Zero;
+        var own = world.Door == Doorway.None ? heldDirection : Vector2.Zero;
         var direction = cabinApproach.Active ? cabinApproach.Direction() : interactionApproach.Direction(own, panel.Selection.Thing);
         direction = Gather(direction, right, dt);
         direction = DigGround(direction, right);
@@ -279,6 +280,7 @@ public sealed class PlayerControl {
             Shape = build.Shape switch {
                 PipeShape.Straight => PipeShape.Tee,
                 PipeShape.Tee => PipeShape.Cross,
+                PipeShape.Cross => PipeShape.Elbow,
                 _ => PipeShape.Straight
             }
         };
@@ -425,11 +427,16 @@ public sealed class PlayerControl {
     /// <summary>Seconds left of the swing the player is in, and of the wait for the server's answer to one they asked for.</summary>
     private float rooted, asked;
     private float staggered;
+    /// <summary>Seconds left holding still by a blow that has just landed near the player, as the view draws them.</summary>
+    private float hitStopped;
     private int warp;
     private Vector2 knock;
 
     /// <summary>A blow that did not bring the player down knocks them a step the way it went and takes their feet for a moment.</summary>
     internal void Struck(CombatImpact hit) {
+        // Any blow that lands by the player holds them still for a moment.
+        if (hit.CaveFloor.HasValue == world.Caves.Underground && hit.At.DistanceSquaredTo(world.Player) < World.HitStopReach * World.HitStopReach)
+            hitStopped = World.HitStopSeconds;
         if (hit.Kind != CombatantKind.Player || hit.Id != world.Me.Id || hit.Fatal || world.Downed || world.Occupied) return;
         staggered = StaggerSeconds; knock = hit.Direction.Normalized(); rooted = asked = 0;
     }
@@ -458,6 +465,8 @@ public sealed class PlayerControl {
         if (!wasSprinting && world.Me.Sprinting && world.Backpack[World.TorchItem] > 0) world.CancelTorchKindling();
         // A move the game made, such as a respawn or a way out of a cave, leaves no run to carry on.
         if (world.Me.Warp != warp) { warp = world.Me.Warp; momentum = default; }
+        // By a blow as it lands, the player holds still for a moment, swing and stagger alike.
+        if (hitStopped > 0) { hitStopped = Math.Max(0, hitStopped - dt); return; }
         rooted = Math.Max(0, rooted - dt); asked = Math.Max(0, asked - dt);
         bool swinging = rooted > 0 || asked > 0;
         // A swing roots the player until its blow has landed and they have recovered, and a blow taken until they have their feet again.

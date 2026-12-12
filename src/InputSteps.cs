@@ -394,10 +394,14 @@ public partial class Game {
         await Frames();
     }
 
-    /// <summary>Runs a step with a key held down, and lets go of it even when the step fails.</summary>
-    private static async Task Holding(Key key, Func<Task> step) {
+    /// <summary>
+    /// Runs a step with a key held down, and lets go of it even when the step fails. The game has read the release by the
+    /// time it returns, so whatever the check does next is not met by one more step from a key it let go of.
+    /// </summary>
+    private async Task Holding(Key key, Func<Task> step) {
         Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true });
         try { await step(); } finally { Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = false }); }
+        await Frames(1);
     }
 
     private async Task RightClick(Vector2 at, float height = .2f) {

@@ -336,6 +336,7 @@ public partial class Game {
             await TestClean(CheckSoundsFadeWithDistanceFromThePlayerAtAnyZoom);
             await RunGatheringUIChecks();
             await RunReplantingUIChecks();
+            await RunMangroveUIChecks();
             await RunFarmUIChecks();
             await RunNettleUIChecks();
             await RunFirebugUIChecks();
@@ -394,13 +395,10 @@ public partial class Game {
             await TestClean(CheckOthersGlideAndStopWhereTheServerPutThem);
             await TestClean(CheckTickBoxesFollowTheServer);
             await TestClean(CheckLoadRemembersWhatIsOutOfSight);
-            await TestClean(CheckWorkerPageFollowsItsJobs);
-            await TestClean(CheckWorkerPageShowsWhatEachPlaceIsSetToMake);
-            await TestClean(CheckDraggingAJobBelowAnotherMakesItComeAfter);
+            await RunWorkerJobUIChecks();
             await RunStorageUIChecks();
             await RunHaulingUIChecks();
-            await TestClean(CheckAWorkersLoadAndToolAreTakenAndGivenOnTheirPage);
-            await TestClean(CheckAWorkerHoldingAPackedCrateSaysSoAboveTheirHands);
+            await RunWorkerHandsUIChecks();
             await RunBarrelUIChecks();
             await RunBucketUIChecks();
             await RunCrateUIChecks();

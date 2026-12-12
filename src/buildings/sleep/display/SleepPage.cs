@@ -3,7 +3,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>The sleep forecast and Sleep and Wake buttons shared by cabins and straw beds.</summary>
+/// <summary>The sleep forecast and sleep controls shared by cabins and straw beds.</summary>
 public abstract partial class SleepPage(PageTools tools, Thing subject) : ThingPage(tools, subject) {
     protected VBoxContainer SleepStats() {
         var well = Well(new VBoxContainer()); well.AddThemeConstantOverride("separation", 12);
@@ -47,7 +47,7 @@ public abstract partial class SleepPage(PageTools tools, Thing subject) : ThingP
         live.Watch(() => (world.Sleep.SleepingAt == thing.Id, world.Sleep.Block(thing), world.Sheltered), status => {
             var (asleep, blocked, sheltered) = status;
             button.Visible = straw || sheltered == thing.Id;
-            button.Text = asleep ? "Wake" : "Sleep";
+            button.Text = !asleep ? "Sleep" : straw ? "Wake" : "Wake up";
             button.TooltipText = asleep ? straw ? "Get up, or press W, A, S or D." : "Get up."
                 : blocked ?? "Sleep now. Time runs faster when everyone sleeps, unless a wolf is near someone outside a locked cabin.";
             button.Modulate = asleep || blocked == null ? Colors.White : Style.Unready;

@@ -283,8 +283,10 @@ public sealed class Worker : ITraveller {
     public int Destination { get; set; }
     /// <summary>Stone from the tunnel must reach settlement storage even if the worker's assignments change.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool TunnelStone { get; set; }
-    /// <summary>The liquid a hauler fetched a vessel to take from this destination, or null for a delivery.</summary>
+    /// <summary>The liquid a hauler fetched vessels to fill at the current destination, or null for a delivery.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? DrainingLiquid { get; set; }
+    /// <summary>The Canning station the worker borrowed a bucket for, kept until the bucket is put away.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int CanningHaulTarget { get; set; }
     /// <summary>When on the world's clock a load with nowhere to go looks for a place to take it again.</summary>
     [JsonIgnore] public float LookAgain { get; set; }
     /// <summary>Seconds into a tunnel worker's pickaxe or hammer swing, shovel stroke or stone pickup.</summary>
@@ -379,7 +381,7 @@ public sealed class SaveState {
     /// Raised whenever a change would make saves written before it load wrong.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 36;
+    public int Version { get; set; } = 37;
     public ThingList Things { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
@@ -491,7 +493,7 @@ public sealed partial class World {
     private readonly GlassBlowing glassBlowing;
     public World(GameData data, bool generate = true) {
         Data = data;
-        Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this);
+        Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this); WolfTurns = new WolfTurns(this); WolfFeeding = new WolfFeeding(this);
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
         WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); Swings = new Swings(this); Shotguns = new Shotguns(this); WeaponService = new WeaponService(this);
         CombatCorpses = new CombatCorpses(this);
@@ -599,6 +601,8 @@ public sealed partial class World {
     /// <summary>How wolves at a player keep their distance from them and from each other.</summary>
     public WolfBodies WolfBodies { get; }
     public WolfJumps WolfJumps { get; }
+    public WolfTurns WolfTurns { get; }
+    public WolfFeeding WolfFeeding { get; }
     /// <summary>Wolves coming out of their dens at dusk, patrolling, smelling players and going home before dawn.</summary>
     public WolfPatrols WolfPatrols { get; }
     /// <summary>Wolves hunting a player: howling, closing in, leaping, biting and pinning.</summary>
@@ -835,7 +839,7 @@ public sealed partial class World {
         Look();
         Replaced?.Invoke();
     }
-    /// <summary>Leaves a rake gathers in one go from a patch, which fills again every day.</summary>
+    /// <summary>Leaves in a full leaf spot under an oak.</summary>
     public const int LeavesPerSpot = 12;
     /// <summary>Ore in a full coal, iron or tin deposit at a cliff.</summary>
     public const int DepositOre = 600;
@@ -1053,7 +1057,11 @@ public sealed partial class World {
         if (t.Kind == ThingKind.Tree && t.TreeStage == 1)
             return TreePlanting.NeedsWater(t) ? "Water the planted acorn first." : "Wait for the first day of growth.";
         if (!t.IsResource) return "Select a natural resource.";
-        if (t.Remaining <= 0) return t.Kind switch { ThingKind.Berries => Phrase("Picked clean. The bush fruits again within ", Number(Data.BerryRegrowHours), " hours."), ThingKind.LeafSpot => "Raked clean. More leaves fall by tomorrow.", _ => "Depleted. Look for another deposit." };
+        if (t.Remaining <= 0) return t.Kind switch {
+            ThingKind.Berries => Phrase("Picked clean. The bush fruits again within ", Number(Data.BerryRegrowHours), " hours."),
+            ThingKind.LeafSpot => LeafSpots.HasLiveTree(t) ? "Raked clean. More leaves fall by tomorrow." : "Raked clean.",
+            _ => "Depleted. Look for another deposit."
+        };
         // Workers fetch their tools from a tool station instead of needing them carried, and carry off whatever they dig up.
         if (worker) return null;
         if (GatherRules.Of(t.Kind)?.Needs is string kind && BestTool(kind) == null) return kind switch {
@@ -1670,8 +1678,31 @@ public sealed partial class World {
         return direction;
     }
     public const float StaggerSeconds = .45f;
-    /// <summary>How far a blow throws a wolf back: a short hop, which the view plays as the wolf jumping clear.</summary>
-    public const float KnockBackDistance = .5f;
+    /// <summary>
+    /// How far a blow throws a wolf back, and the seconds that takes: a short hop clear, made at an even pace while it is in
+    /// the air, as the wolf starts to reel (<see cref="WolfHunt.RecoverFromHit"/>).
+    /// </summary>
+    public const float KnockBackDistance = .5f, KnockBackSeconds = .24f;
+    /// <summary>Seconds the bodies by a blow hold still as it lands, so it reads as heavy, and how near it they stand.</summary>
+    public const float HitStopSeconds = .07f, HitStopReach = 1.7f;
+    /// <summary>Where blows have just landed, and the seconds the wolves by each still hold still for.</summary>
+    private readonly List<(Vector2 At, float Left)> hitStops = new(4);
+
+    /// <summary>
+    /// The seconds a wolf at <paramref name="at"/> still holds still for a blow that has just landed by it, or zero: its
+    /// clock stops for them, as its pose does.
+    /// </summary>
+    internal float HitStopLeft(Vector2 at) {
+        float left = 0;
+        foreach (var stop in hitStops)
+            if (stop.At.DistanceSquaredTo(at) < HitStopReach * HitStopReach) left = Math.Max(left, stop.Left);
+        return left;
+    }
+
+    private void TickHitStops(float dt) {
+        for (int i = hitStops.Count - 1; i >= 0; i--)
+            if ((hitStops[i] = (hitStops[i].At, hitStops[i].Left - dt)).Left <= 0) hitStops.RemoveAt(i);
+    }
     /// <summary>
     /// Applies a blow, interrupts the wolf's attack and starts its reaction, or drops it if the blow kills it.
     /// </summary>
@@ -1693,7 +1724,8 @@ public sealed partial class World {
     /// <summary>Throws a wolf back from the acting player and leaves it reeling, which stops a snap it had begun.</summary>
     private void KnockBack(Wolf wolf) {
         var away = WolfHunt.AwayFromPlayer(wolf);
-        wolf.Pos = Slide(wolf.Pos, away * KnockBackDistance);
+        // A killed wolf falls where the blow throws it; a living one hops there as it reels.
+        if (wolf.Health <= 0) wolf.Pos = Slide(wolf.Pos, away * KnockBackDistance);
         wolf.Heading = (-away).Angle();
         wolf.Stagger = StaggerSeconds;
     }
@@ -1752,11 +1784,32 @@ public sealed partial class World {
         p.Health = Math.Min(FoodEffects.NormalLimit + p.BonusHealth, p.Health - damage);
     }
 
+    /// <summary>
+    /// Where a player's body is, as it is drawn: at a cabin's door on its way in, out, knocking or waiting, along a tug
+    /// out of the doorway, or stepping back down off the step after knocking; otherwise where they stand. Blows, bites and shots go by it.
+    /// </summary>
+    internal Vector2 BodyOf(PlayerState p) => DoorwayPath.UsesBody(p.Door) ? p.DoorBody
+        : p.Door is Doorway.Tugged or Doorway.TuggedOff ? DoorTug.BodyAt(p)
+        : p.SteppingDown > 0 ? Doorways.SteppingDown(p) : p.Pos;
+
+    /// <summary>
+    /// The spots along the body of a player lying on their back that a blow can land on: their feet, middle and head, where
+    /// they lie (<see cref="WolfFeeding.Lying"/>); for anyone else the one spot where their body is.
+    /// </summary>
+    internal Vector2 BodyPart(PlayerState p, int part) {
+        if (!p.Mauled || p.DownedToward == Vector2.Zero) return BodyOf(p);
+        var (feet, length) = WolfFeeding.Lying(p.Pos, p.DownedToward);
+        return feet + length * (part / (float)(BodyParts - 1));
+    }
+    internal const int BodyParts = 3;
+
     /// <summary>Reports only damage actually taken, before a reaction moves or removes the target.</summary>
     internal void ReportCombatImpact(CombatantKind kind, int id, Vector2 at, float aboveFeet, float? floor,
         Vector2 from, float before, float after, bool canKill = true, Wound wound = Wound.None) {
         float loss = Math.Max(0, before) - Math.Max(0, after);
-        if (CombatImpacted == null || loss <= 0) return;
+        if (loss <= 0) return;
+        hitStops.Add((at, HitStopSeconds));
+        if (CombatImpacted == null) return;
         float height = (floor ?? WalkingHeight(at)) + aboveFeet;
         bool fatal = canKill && after <= 0;
         CombatImpacted(new(kind, id, at, height, floor, FallAway(from, at), loss, fatal, fatal ? wound : Wound.None));
@@ -1810,18 +1863,19 @@ public sealed partial class World {
         S.Actor.SleepingAt = 0;
         FoodEffects.Clear();
         Release();
-        // After a mauling the box lands past the feet, behind the wolf standing over the player, so the feeding stays visible.
-        // The player falls backwards facing the wolf that leapt, so the feet point back the way it came.
+        // A pinned player lies on their back the way they went over, facing the wolf that leapt, so the feet point back
+        // the way it came. After a mauling the box lands past the feet, so the feeding stays visible.
         var killer = S.Mauled && !Caves.Underground && !blown ? Hunters.FirstOrDefault(w => w.Pinning) : null;
+        var downed = killer == null ? Vector2.Zero : S.Actor.DownedToward != Vector2.Zero ? S.Actor.DownedToward : (killer.Pos - Player).Normalized();
         int corpseId = 0;
         if (!blown && (cause == DeathCause.FriendlyFire || S.Actor.FatalWolfBlow != null || S.Mauled)) {
             var toward = fallAway != Vector2.Zero ? fallAway
-                : killer == null ? S.Actor.FatalWolfBlow?.Direction ?? Vector2.Down : FallAway(killer.Pos, Player);
+                : killer == null ? S.Actor.FatalWolfBlow?.Direction ?? Vector2.Down : -downed;
             corpseId = CombatCorpses.Leave(S.Actor, Player, toward, S.Mauled ? Data.RespawnSeconds : 0,
                 prone ? HumanCorpseStart.Prone : HumanCorpseStart.Standing, wound).Id;
         }
         S.Actor.FatalWolfBlow = null;
-        var box = blown ? null : RecoveryBox(killer == null ? Player : Player + (killer.Pos - Player).Normalized() * 1.5f);
+        var box = blown ? null : RecoveryBox(Player + downed * 1.5f);
         if (box != null) { box.Inventory = S.Backpack; box.Inventory.CarriedBy = Inventory.Carrier.None; box.HumanCorpseId = corpseId; }
         int cabin = S.Sheltered;
         S.Backpack = new Inventory { Slots = 24, CarriedBy = Inventory.Carrier.Player }; S.RespawnIn = Data.RespawnSeconds; S.Sheltered = 0; S.Torch = 0; PutOutTorch();
@@ -1849,7 +1903,7 @@ public sealed partial class World {
         var cabin = Doorways.NearestFreeCabin(Player);
         if (cabin != null) S.Actor.CabinEntry = S.Actor.DoorQueued = ++S.DoorArrivals;
         Caves.Leave(S.Actor);
-        S.Health = 100; S.Hunger = 65; S.Thirst = 65; Player = cabin == null ? Terrain.Spawn : Doorways.Doorstep(cabin); S.Actor.Warp++; S.Mauled = false; S.Sheltered = cabin?.Id ?? 0; S.Wolves.RemoveAll(w => w.Target == S.Actor.Id);
+        S.Health = 100; S.Hunger = 65; S.Thirst = 65; Player = cabin == null ? Terrain.Spawn : Doorways.Doorstep(cabin); S.Actor.Warp++; S.Mauled = false; S.Actor.DownedToward = Vector2.Zero; S.Sheltered = cabin?.Id ?? 0; S.Wolves.RemoveAll(w => w.Target == S.Actor.Id);
         string where = cabin == null ? "You wake in the clearing." : "You wake in the cabin.";
         Say(S.Actor.Blown ? where : $"{where} Recover your belongings from the box.");
         S.Actor.Blown = false;
@@ -2603,12 +2657,15 @@ public sealed partial class World {
     public Thing? SourceFor(string item, Vector2 origin, int exclude = 0) => SourceForItem(item, origin, exclude)?.Source;
     /// <summary>
     /// The nearest source of an item and the item carried from it: for a kind whose every unit is an object, such as a
-    /// lantern, the key of one free to take.
+    /// lantern, the key of one free to take. A station kind limits the search to that kind.
     /// </summary>
-    internal (Thing Source, string Item)? SourceForItem(string item, Vector2 origin, int exclude) {
+    internal (Thing Source, string Item)? SourceForItem(string item, Vector2 origin, int exclude, ThingKind? stationKind = null) {
         Thing? best = null; string? bestItem = null; float bestDistance = 0;
-        foreach (var kind in Stores) Nearer(kind, false);
-        foreach (var kind in stationKinds) Nearer(kind, true);
+        if (stationKind is ThingKind station) Nearer(station, true);
+        else {
+            foreach (var kind in Stores) Nearer(kind, false);
+            foreach (var kind in stationKinds) Nearer(kind, true);
+        }
         return best != null && bestItem != null ? (best, bestItem) : null;
 
         void Nearer(ThingKind kind, bool station) {
@@ -3071,7 +3128,7 @@ public sealed partial class World {
             // Workers on strike are not charged, so their wage does not count against the day.
             int wages = S.Workers.Where(w => w.WageDebt <= 0).Sum(w => w.Wage);
             PayWages(); CloseDay(wages); S.WageDay = Day; Say(Phrase("Day ", Number(Day), "."));
-            foreach (var leaves in S.Things.Of(ThingKind.LeafSpot)) leaves.Remaining = LeavesPerSpot;
+            LeafSpots.AtDawn();
             Holes.AtDawn();
             Saltpeter.AtDawn(this);
             // A night's rest heals every worker the day before left hurt.
@@ -3162,7 +3219,9 @@ public sealed partial class World {
                 p.Still = playerBusy ? 0 : p.Still + dt;
                 playerBusy = false;
             }
-        if (wolvesMove) WolfJumps.Finish();
+        if (wolvesMove) { WolfJumps.Finish(); WolfTurns.Tick(dt); }
+        // A blow that landed this tick holds the wolves by it from this tick on.
+        TickHitStops(dt);
         everyone = false;
         if (!Sleep.Recovering) Look();
     }
@@ -3399,7 +3458,7 @@ public sealed partial class World {
         }
         foreach (var w in save.Workers)
             if (w == null || w.HealthLost is not (>= 0 and < Worker.FullHealth)
-                || w.DrainingLiquid is string liquid && Data.VesselFor(liquid) == null
+                || w.DrainingLiquid is string liquid && Data.VesselFor(liquid) == null || w.CanningHaulTarget < 0
                 || w.FarmWaterStop < 0 || w.FarmWaterStop >= BarrelHaul.FarmStops || !TunnelJobs.ValidWorker(w, Tunnel.PileLimit)
                 || !ValidJobs(w.Jobs) || !ValidToolSlot(w.ToolSlot) || !ValidInventory(w.Bag, true)
                 || !w.Bag.ValidFor(Inventory.Carrier.Worker)) return false;
