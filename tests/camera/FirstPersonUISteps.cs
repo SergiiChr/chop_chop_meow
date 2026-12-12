@@ -34,7 +34,9 @@ public partial class Game {
                 await Until(() => aim != Vector2.Zero, "a first-person swing", 2);
                 Require(aim.X > .5f && aim.Y < -.5f, $"Space should swing toward the bench, but swung along {aim}.");
                 await Until(() => ActorAnimation.SwingsOnTheMove(view.PlayerAnimation), "the swing showing", 2);
-                await Frames(15);
+                var swing = view.PlayerAnimation;
+                await Until(() => view.PlayerAnimation == swing && view.PlayerAnimationTime >= ActorAnimation.Contact(swing) * .8f,
+                    "the swing approaching contact with W still held", 2);
                 // The swing roots the walker: W still held, they only brake to a stand.
                 Require((world.Player - started).Length() < .6f && ActorAnimation.SwingsOnTheMove(view.PlayerAnimation),
                     $"A swing should root the walker until its blow has landed, but they went on {(world.Player - started).Length():0.00} m.");

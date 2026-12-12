@@ -18,7 +18,7 @@ public partial class Game {
                 "the shovel digging at the outlined spot", 6);
             await Until(() => world.ThingsOf(ThingKind.Hole).Any(t => t.Pos == at), "the dig finishing and leaving an empty hole", 10);
         } finally { RightRelease(point); }
-        await Frames();
+        await Until(() => !Input.IsMouseButtonPressed(MouseButton.Right) && player.DiggingAt == null, "the dig input releasing", 2);
         return world.ThingsOf(ThingKind.Hole).First(t => t.Pos == at);
     }
 

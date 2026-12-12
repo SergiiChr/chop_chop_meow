@@ -42,7 +42,6 @@ public partial class Game {
     private async Task GuestPutsDownAndLightsACharge() {
         await CloseWithEsc();
         await Until(() => world.HotbarItem(8) == Explosives.Item && world.Backpack[Explosives.Item] == 1 && world.TorchLit, "the guest receiving a charge and a burning torch");
-        await Frames(4);
         await KeyStroke(Key.Key9);
         var home = world.Player;
         var spots = SpotsNearby().Where(p => p.DistanceTo(home) < 3.2f && Uncovered(view.Screen(p))
@@ -56,7 +55,7 @@ public partial class Game {
         await Until(() => view.Pick(view.Screen(spot, .15f))?.Id == charge.Id, "the charge becoming clickable");
         await RightClick(spot, .15f);
         await Until(() => Named("light_fuse") is { Disabled: false }, "the Light the fuse button for a guest with a burning torch");
-        await Click(Named("light_fuse")!);
+        await Click("light_fuse");
         await Until(() => Explosives.IsLit(charge), "the guest's fuse burning");
         var blown = GD.StrToVar(await Signaled("charge-blown")).AsVector2();
         await Until(() => world.Find(charge.Id) == null && world.Explosives.Recent.Any(blast => blast.Pos == blown), "the guest's window showing the blast");

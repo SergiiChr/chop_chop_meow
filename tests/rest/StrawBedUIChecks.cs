@@ -21,16 +21,15 @@ public partial class Game {
         await Click(view.Screen(bed.Pos, .06f));
         foreach (Key key in new[] { Key.W, Key.A, Key.S, Key.D }) {
             await Until(() => Named("sleep") is Button { Text: "Sleep" }, "the straw bed's Sleep button", 2);
-            await Click(Named("sleep")!);
+            await Click("sleep");
             await Until(() => world.Sleep.SleepingAt == bed.Id && Named("sleep") is Button { Text: "Wake" }, "sleeping on the straw bed", 2);
-            await Seconds(.3);
+            await Until(() => view.PlayerRig.ShownPose.Lean > 10, "the sleeper starting to lie down", 2);
             await KeyStroke(key);
             await Until(() => Hosted.Sleep.SleepingAt == 0 && world.Sleep.SleepingAt == 0, $"{key} waking the straw-bed sleeper", 2);
             Require(world.Player.DistanceTo(bed.Pos) < .1f, "A tap to wake should leave the player at the bed to finish rising.");
         }
         await CloseWithEsc();
         RemoveThings(Hosted, t => t == bed);
-        Warp(Hosted, home);
-        await Frames(4);
+        await WarpAndWait(home);
     }
 }

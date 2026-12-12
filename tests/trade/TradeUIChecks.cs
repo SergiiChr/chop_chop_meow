@@ -36,20 +36,20 @@ public partial class Game {
         await Holding(Key.Shift, () => Click(BagCellOf(packed)));
         Require(sign.Inventory[packed] == 1 && world.Backpack[packed] == 0, "Shift-clicking a packed crate must load it into the market input.");
         int played = sounds.Played;
-        await Click(Named("sell")!);
+        await Click("sell");
         Require(sounds.Played > played, "Sell must play the sound of the goods going.");
         Require(world.Orders.Count == 1 && sign.Inventory.Count == 0, "Sell must send the market input off on a cart.");
-        await Click(Named("auto_sell")!);
+        await Click("auto_sell");
         Require(sign.AutoSell, "Ticking Send when full must set the post to send the cart on its own.");
-        await Click(Named("filters")!); await Click(Named("filter_add_in")!);
+        await Click("filters"); await Click("filter_add_in");
         Require(ShowsChild(panel, "item_list") && ShowsChild(panel, "buy_water"), "Picking a filter must leave the price sheet visible.");
-        await Click(Named($"pick_{World.CrateOf("berries")}")!);
+        await Click($"pick_{World.CrateOf("berries")}");
         Require(sign.Inventory.InputFilter.SequenceEqual(new[] { World.CrateOf("berries") }),
             "The post's filter must offer the crate of berries.");
         Require(Named("filter_add_out") == null,
             "The post's filter must not offer a row of goods that workers do not bring.");
         Require(Named("pick_berries") == null, "The post's filter must not offer loose berries.");
-        await Click(Named("filters_close")!);
+        await Click("filters_close");
         int before = world.DayRevenue;
         Require(world.DailyWages == 0 && BankRevenue() == ($"+{before}", Style.Warn), "With no sale today the bank must show today's coins in red, under the wages.");
         CartsReturn();
@@ -85,20 +85,20 @@ public partial class Game {
                 && HasLabel(single, "Goods arrive in the mailbox.") && HasMouseShortcut(single, "Buy 1"),
                 "a single Buy tooltip must show the price and single order with delivery");
         } finally { crate?.Free(); single?.Free(); }
-        await Click(Named("buy_water")!);
+        await Click("buy_water");
         Require(world.Orders.Count == 1 && world.Orders[0].Buying, "Buy on the price sheet must order goods.");
-        await Click(Named("hardhat")!);
+        await Click("hardhat");
         Require(ShowsChild(panel, "buy_water"), "The price sheet must stay visible while hiring.");
         Require(OnPage("hire_heading") is Label { Text: "Hire a worker" }, "The Workers tab must head its offers with Hire a worker.");
         Require(Named("hire_60")?.Text == "18 coins/day.\n60 coins downpayment.",
             "A hiring offer must state its daily wage on one line, then its downpayment on the next.");
         var dear = world.Data.HireOffers.OrderBy(o => o.Upfront).Last();
-        await Click(Named($"hire_{dear.Upfront:0}")!);
+        await Click($"hire_{dear.Upfront:0}");
         var hired = Hosted.Workers.LastOrDefault();
         Require(hired != null && hired.Wage == dear.Wage, "A hiring offer must set the new worker's wage.");
         Hosted.Assign(hired!, sign); await ClickOn(sign);
         Require(!Named("fetch")!.Disabled, "With a worker assigned, fresh prices can be fetched.");
-        await Click(Named("fetch")!);
+        await Click("fetch");
         Require(hired!.Errand != PriceErrand.None, "Fetching must send the assigned worker for Town's prices.");
         Hosted.Fire(hired); RemoveThings(Hosted, t => t == sign || t.Kind == ThingKind.Grave); Drop(Hosted, Inventory.Coins, 999);
         await CloseWithEsc();
@@ -110,17 +110,17 @@ public partial class Game {
         ApplyResolution(StartMenu.Resolutions[0]);
         var sign = Hosted.Add(ThingKind.Signpost, world.Player + new Vector2(2, 0));
         await ClickOn(sign);
-        await Click(Named("coins")!);
+        await Click("coins");
         await ShowBackpack();
         var rows = (ScrollContainer)OnPage("price_rows")!;
         await Until(() => rows.GetVScrollBar().Visible, "the price sheet becoming scrollable", 2);
         await Wheel(rows.GetGlobalTransformWithCanvas() * (rows.Size / 2));
         int offset = rows.ScrollVertical;
         Require(offset > 0, "Scrolling the price sheet must move the prices before opening Filters.");
-        await Click(Named("filters")!);
+        await Click("filters");
         await Until(() => OnPage("price_rows") is ScrollContainer open && open.ScrollVertical == offset,
             "the price sheet retaining its scroll position with Filters open", 2);
-        await Click(Named("filters_close")!);
+        await Click("filters_close");
         await Until(() => OnPage("price_rows") is ScrollContainer closed && closed.ScrollVertical == offset,
             "the price sheet retaining its scroll position after closing Filters", 2);
         RemoveThings(Hosted, t => t == sign);

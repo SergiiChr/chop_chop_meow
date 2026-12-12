@@ -118,7 +118,7 @@ public static class WolfChecks {
         var furnace = hunt.Add(ThingKind.Furnace, hunt.Player + new Vector2(1, 1));
         hunt.SetRecipe(furnace, "burnt_steak");
         hunt.LoadBatch(furnace);
-        for (int i = 0; i < 28; i++) hunt.Tick(Step);
+        for (int i = 0; i < 28 && furnace.Inventory["burnt_steak"] < 2; i++) hunt.Tick(Step);
         hunt.Collect(furnace);
         Require(hunt.Backpack["burnt_steak"] == 2, "the stone furnace should cook two steaks");
         Require(hunt.Backpack["raw_meat"] == 2, "the stone furnace should use two raw meat");
@@ -177,7 +177,7 @@ public static class WolfChecks {
         Require(corpse.Pos == pinned && corpse.HumanCorpse?.VisibleAfter == data.RespawnSeconds,
             "the pinned body should leave a corpse when the respawn ends its live mauling pose");
         Require(said.Contains("Wolves ate food in your backpack."), $"a player wolves killed should be told only that they ate the food: told {string.Join(" | ", said)}");
-        for (int i = 0; i < 20; i++) maul.Tick(.1f);
+        for (int i = 0; i < 20 && !(packmate.Feeding && packmate.Meal == corpse.Id && packmate.Pos.DistanceTo(pinned) < 1.6f); i++) maul.Tick(.1f);
         Require(packmate.Feeding && packmate.Meal == corpse.Id, "the rest of the pack should stay to eat the body");
         Require(packmate.Pos.DistanceTo(pinned) < 1.6f, "the rest of the pack should run in to the pinned player");
         Require(maul.Wolves.Contains(leaper), "the leaping wolf should stay on the kill");

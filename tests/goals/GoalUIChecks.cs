@@ -78,7 +78,7 @@ public partial class Game {
         Require(sounds.Heard("goal_new", before), "A new goal's popup must play its sound.");
         Require(Mathf.Abs(goalPopup.GetGlobalRect().GetCenter().X - ui.Size.X / 2) < 1, "The popup must sit in the middle of the screen.");
         await KeyStroke(Key.B);
-        await Click(Named("remove")!);
+        await Click("remove");
         await KeyStroke(Key.H);
         Require(player.Mode is ClickMode.Remove && panel.Visible, "The remove selector must be on with the crew page open.");
         await Click(goalPopup);
@@ -123,7 +123,8 @@ public partial class Game {
     /// <summary>Building the mines and meeting the profit target shows the ending once, with a choice to keep playing.</summary>
     private async Task CheckEndGoalsShowInThePauseMenuAndTheEndingOnce() {
         Achieve(Hosted, new[] { "campfire", "hut", "bench", "sold", "furnace", "steel_bar", "steel_hammer", "steel_pick", "steel_parts", "assigned" });
-        await Frames(3);
+        await Until(() => world.Goals.Status(GoalId.SteelParts) == GoalStatus.Completed, "the starter goals reaching the window", 2);
+        await NextFrame();
         Require(!ending.Visible && !view.Paused, "Completing the starter goals must leave the game running.");
         await KeyStroke(Key.Escape);
         var completed = (Button)menu.FindChild("goal_completed", true, false);
@@ -150,13 +151,16 @@ public partial class Game {
         await KeyStroke(Key.Escape);
         foreach (var ore in new[] { ThingKind.Coal, ThingKind.Tin }) OpenMine(Hosted.Add(ThingKind.Mine, Cliff.Of(ore).MineSpot));
         Achieve(Hosted, "profit_week");
-        await Frames(3);
+        await Until(() => ending.Visible && view.Paused, "the ending opening and pausing play after the end goals", 2);
         Require(ending.Visible && view.Paused, "Reaching the end goals must show the ending and pause the world.");
-        await Click((Button)ending.FindChild("keep_playing", true, false)); await Frames(3);
+        await Click((Button)ending.FindChild("keep_playing", true, false));
+        await Until(() => !ending.Visible && !view.Paused && world.EndingShown, "the choice to keep playing taking effect", 2);
         Require(!ending.Visible, "Keep playing must close the ending.");
         Require(!view.Paused, "Keep playing must resume the game.");
         Require(world.EndingShown, "Keep playing must remember that the ending was shown.");
-        await Frames(3);
+        var resumedAt = world.Time;
+        await Until(() => world.Time > resumedAt, "the world ticking again after the ending closes", 2);
+        await NextFrame();
         Require(!ending.Visible, "The ending must not reappear after the player chose to keep playing.");
         RemoveThings(Hosted, t => t.Kind == ThingKind.Mine);
         // No input skips a popup: this drops the ones the check set off, so their chimes and bars stay out of later checks.

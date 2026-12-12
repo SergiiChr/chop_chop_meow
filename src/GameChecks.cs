@@ -15,109 +15,7 @@ using static WorkerSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
-    /// <summary>The intro film covers the start menu and takes every click and key until Esc skips it and nothing else.</summary>
-    private async Task CheckIntroFilmCoversTheStartMenuUntilEsc() {
-        ShowStart(); await Frames();
-        // The film plays when the game opens, which a check run does without: no input starts it.
-        PlayIntro(); await Frames();
-        await Click(FindButton(startMenu.Screen, "Options")!);
-        Require(intro!.Visible && FindButton(startMenu.Screen, "New game") != null, "A click must not reach the start menu under the intro film.");
-        await KeyStroke(Key.Escape);
-        Require(!IsInstanceValid(intro), "Esc must skip the intro film and take it off the screen.");
-        Require(startMenu.Visible && FindButton(startMenu.Screen, "New game") != null, "Skipping the intro film must leave the start menu as it was.");
-        await Click(FindButton(startMenu.Screen, "Options")!);
-        Require(FindButton(startMenu.Screen, "New game") == null, "The start menu must take clicks again once the intro film is gone.");
-        await KeyStroke(Key.Escape);
-    }
-    /// <summary>
-    /// A new game reuses the ids of the last one, so the models the view keeps for them must be built anew:
-    /// an old one would carry the last game's state, such as a felled tree faded out.
-    /// </summary>
-    private async Task CheckRestartBuildsFreshModelsForReusedIds() {
-        var tree = world.Things.Where(t => t.Kind == ThingKind.Tree).MinBy(t => t.Pos.DistanceTo(world.Player))!;
-        await Frames();
-        var old = view.PropOf(tree.Id) as TreeProp;
-        Require(old != null, "Every tree must have its model once the world has loaded.");
-        CheckTreeCanopyCastsShadowsOnlyThroughItsProxies(old!);
-        CheckFadingCanopyKeepsItsCutoutShadows(old!);
-        CheckEveryTreeTrunkReachesTheGround();
-        CheckStumpIsAsThickAsItsTreesTrunk();
-        old!.Fade = .68f; old.Lying = 9;
-        await Click(FindButton(startMenu.Screen, "New game")!);
-        var fresh = view.PropOf(tree.Id) as TreeProp;
-        Require(world.Find(tree.Id)?.Kind == ThingKind.Tree, "A new game must keep a tree where the last game's tree stood.");
-        Require(fresh != null, "A new game must build a model for that tree.");
-        Require(fresh != old, "A new game must build a fresh tree model rather than keep the last game's.");
-        Require(fresh.Fade == 0, "A new game's tree model must not stay faded.");
-        Require(fresh.Falling == null && fresh.Lying < 0, "A new game's tree model must not stay fallen.");
-        await CloseWithEsc();
-    }
-    /// <summary>Every tree species and variant has a trunk that stands on the ground, also where its lowest branches hang below the start of its baked trunk.</summary>
-    private void CheckEveryTreeTrunkReachesTheGround() {
-        for (int id = 0; id < WorldModels.TreeLooks; id++) {
-            var prop = (TreeProp)WorldModels.Build(new Thing { Id = id, Kind = ThingKind.Tree });
-            float bottom = TrunkBottom(prop);
-            prop.Root.Free();
-            Require(bottom < .03f, $"Tree look {id} must have a trunk down to the ground, not one that starts {bottom:0.00} m above it.");
-        }
-    }
-    /// <summary>A stump is shaped by the tree that left it: a birch's is thinner than an oak's, and one with no tree on record is no thicker than a trunk either.</summary>
-    private void CheckStumpIsAsThickAsItsTreesTrunk() {
-        // A tree's species goes by its id: 3 is an oak and 2 a birch.
-        var (oak, birch, bare) = (StumpWidth(3), StumpWidth(2), StumpWidth(0));
-        Require(oak > birch, $"An oak's stump must be thicker than a birch's: {oak:0.00} against {birch:0.00}.");
-        Require(bare < 1, $"A stump with no tree on record must be as thin as a trunk, not the stump model's own size: {bare:0.00}.");
-    }
-    /// <summary>Canopy fades use separate shadow-only meshes so the original cutout shadows survive alpha blending.</summary>
-    private void CheckTreeCanopyCastsShadowsOnlyThroughItsProxies(TreeProp prop) {
-        Require(prop.SwayParts.Length > 0, "A tree canopy must expose its visible meshes for fading.");
-        Require(AllMeshes(prop.Sway).Count(mesh => CanopyCore(mesh) && mesh.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly) == 1,
-            "A tree canopy must have one shadow-only solid core.");
-        var shadows = CanopyShadows(prop);
-        Require(shadows.Length == prop.SwayParts.Length, "Each visible tree canopy mesh must have exactly one shadow-only proxy.");
-        foreach (var (mesh, material) in prop.SwayParts) {
-            Require(mesh.CastShadow == GeometryInstance3D.ShadowCastingSetting.Off,
-                "Visible tree canopy meshes must leave shadow casting to their proxies.");
-            Require(ReferenceEquals(mesh.MaterialOverride, material),
-                "A visible tree canopy mesh must start with its original material.");
-            var proxy = ShadowProxy(shadows, mesh, material);
-            Require(proxy != null, "Each tree canopy shadow proxy must share its mesh, material and transform with the visible mesh.");
-            Require(Mathf.IsEqualApprox(FoliageOpacity(proxy!.MaterialOverride!), 1), "A tree shadow proxy must keep fully opaque foliage alpha.");
-        }
-        Require(prop.SwayParts.All(part => part.Mesh.CastShadow != GeometryInstance3D.ShadowCastingSetting.ShadowsOnly),
-            "Shadow-only proxies must be excluded from the tree canopy fade parts.");
-    }
 
-    private void CheckFadingCanopyKeepsItsCutoutShadows(TreeProp prop) {
-        var shadows = CanopyShadows(prop);
-        var originals = prop.SwayParts.Select(part => part.Material).ToArray();
-        var proxies = prop.SwayParts.Select(part => ShadowProxy(shadows, part.Mesh, part.Material)!).ToArray();
-        var proxyMaterials = proxies.Select(proxy => proxy.MaterialOverride!).ToArray();
-        var proxyAlphas = proxyMaterials.Select(FoliageOpacity).ToArray();
-        var proxyBlended = proxyMaterials.Select(FoliageBlended).ToArray();
-        ModelKit.SetFade(prop.SwayParts, .68f);
-        for (int i = 0; i < prop.SwayParts.Length; i++) {
-            var mesh = prop.SwayParts[i].Mesh;
-            var faded = mesh.MaterialOverride as Material;
-            Require(faded != null, "A faded tree canopy mesh must still have a material.");
-            Require(FoliageBlended(faded), "Fading a tree canopy must blend the visible mesh material.");
-            Require(FoliageOpacity(faded) < FoliageOpacity(originals[i]), "Fading a tree canopy must make the visible mesh material more transparent.");
-            Require(mesh.CastShadow == GeometryInstance3D.ShadowCastingSetting.Off, "Fading a tree canopy must leave the visible mesh without shadow casting, to its proxy.");
-            var proxy = proxies[i];
-            Require(ReferenceEquals(proxy.MaterialOverride, originals[i]),
-                "A tree shadow proxy must keep its original material while the visible mesh fades.");
-            Require(Mathf.IsEqualApprox(FoliageOpacity(proxyMaterials[i]), proxyAlphas[i]),
-                "A tree shadow proxy must keep its original opacity while the visible mesh fades.");
-            Require(FoliageBlended(proxyMaterials[i]) == proxyBlended[i],
-                "A tree shadow proxy must keep its original blending while the visible mesh fades.");
-        }
-        ModelKit.SetFade(prop.SwayParts, 0);
-        for (int i = 0; i < prop.SwayParts.Length; i++) {
-            var mesh = prop.SwayParts[i].Mesh;
-            Require(ReferenceEquals(mesh.MaterialOverride, originals[i]) && mesh.CastShadow == GeometryInstance3D.ShadowCastingSetting.Off,
-                "Restoring a tree canopy must restore the original visible material while proxies keep casting shadows.");
-        }
-    }
     /// <summary>Messages keep clear of the HUD, stack, restart on a repeat, make room by dropping the stalest and fade out.</summary>
     private async Task CheckMessagesStackFadeAndKeepClearOfHud() {
         await CloseWithEsc();
@@ -148,17 +46,17 @@ public partial class Game {
     private async Task CheckFilterRowKeepsTheOrderAdded() {
         var chest = await OpenFilters(ThingKind.Chest);
         foreach (string item in new[] { "stone", "planks" }) {
-            await Click(Named("filter_add_in")!); await Click(Named($"pick_{item}")!);
+            await Click("filter_add_in"); await Click($"pick_{item}");
             await Until(() => Named($"filter_in_{item}") != null, $"picking {item} adding it to the row", 2);
         }
-        await Click(Named("filter_in_stone")!);
+        await Click("filter_in_stone");
         await Until(() => Named("filter_in_stone") == null, "clicking stone taking it off the row", 2);
-        await Click(Named("filter_add_in")!); await Click(Named("pick_coal")!);
+        await Click("filter_add_in"); await Click("pick_coal");
         await Until(() => FilterEntries("filter_in", "filter_in_").SequenceEqual(["planks", "coal"]), "coal added after stone came off showing after planks", 2);
         // As another player would, between two looks of the page: the row's items stay the same, only their order changes.
         Hosted.SetFilter(chest, "planks", false, false); Hosted.SetFilter(chest, "planks", false, true);
         await Until(() => FilterEntries("filter_in", "filter_in_").SequenceEqual(["coal", "planks"]), "planks taken off and put back at once moving after coal", 2);
-        await Click(Named("filters_close")!);
+        await Click("filters_close");
         RemoveThings(Hosted, t => t == chest);
         await CloseWithEsc();
     }
@@ -183,107 +81,6 @@ public partial class Game {
         Require(said.StartsWith("Save failed"), $"A save that cannot be written must say so, not: {said}");
         Require(Saves.Read(world.Data, 0).Error == null, "A failed save must leave the slot's earlier save loadable.");
     }
-
-    /// <summary>A window glides what the server moves, and an update that changes one number must not leave the other where the glide had got to.</summary>
-    private async Task CheckOthersGlideAndStopWhereTheServerPutThem() {
-        var worker = AddWorker(Hosted, world.Player + new Vector2(3, 0));
-        // With every menu open the world stands still, so nothing but this check moves the worker.
-        await KeyStroke(Key.Escape);
-        var copy = world.Workers.Single(w => w.Id == worker.Id);
-        worker.Pos += new Vector2(2, 0); await Frames(2);
-        Require(copy.Pos.DistanceTo(worker.Pos) > .1f, "What the server moves must glide there, not jump.");
-        worker.Pos += new Vector2(0, 1);
-        await Until(() => copy.Pos.DistanceTo(worker.Pos) < .01f, "the worker stopping where the server put it", 5);
-        await KeyStroke(Key.Escape);
-        Hosted.Fire(worker); RemoveThings(Hosted, t => t.Kind == ThingKind.Grave);
-        await Frames();
-    }
-
-    private async Task CheckWorkerPageShowsWhatEachPlaceIsSetToMake() {
-        var (bench, worker) = await OpenBenchWorkerPage();
-        Texture2D? Made() => OnPage($"made_{bench.Id}") is { Visible: true } cup ? cup.GetChild<TextureRect>(0).Texture : null;
-        await Until(() => Made() == Icons.Of("planks"), "the bench's jobs showing planks", 2);
-        Hosted.SetRecipe(bench, "crate");
-        await Until(() => Made() == Icons.Of("crate"), "the bench's jobs following it to crates", 2);
-        await CloseWorkerPage(bench, worker);
-    }
-
-    private async Task CheckDraggingAJobBelowAnotherMakesItComeAfter() {
-        var (bench, worker) = await OpenBenchWorkerPage();
-        float Row(string job) => Named($"drop_{job}_{bench.Id}")!.GlobalPosition.Y;
-        Require(Row("produce") < Row("haul"), "A worker put on a bench must list Produce before Haul.");
-        var held = await HoldOver(await At(OnPage("grip_0")!), await AtFoot(Named($"drop_haul_{bench.Id}")!));
-        Require(OnPage("drop_mark") is { Visible: true } mark && mark.GlobalPosition.Y > Row("haul") && OnPage("lifted") != null,
-            "A job dragged by its grip must follow the mouse and mark where it would land.");
-        await LetGo(held);
-        await Until(() => OnPage("lifted") == null && Named($"drop_haul_{bench.Id}") != null && Row("haul") < Row("produce"), "the produce job landing below the haul job", 2);
-        await CloseWorkerPage(bench, worker);
-    }
-
-    private async Task CheckWorkerPageFollowsItsJobs() {
-        await CloseWithEsc();
-        var forge = Hosted.Add(ThingKind.Reinforced, world.Player + new Vector2(-2, 0));
-        var worker = AddWorker(Hosted, world.Player + Vector2.One); Hosted.Assign(worker, forge);
-        await KeyStroke(Key.H); await Click(Named($"crew_{worker.Id}")!);
-        string drop = $"drop_{((Duty)worker.Jobs[0]).Job.Id()}_{forge.Id}";
-        await Click(Named(drop)!);
-        await Until(() => Named(drop) == null, "the worker's page dropping the job taken away", 2);
-        Hosted.Assign(worker, forge);
-        await Until(() => Named(drop) != null, "the worker's page showing a job given elsewhere", 2);
-        await Click(FindButton(panel, "Clear jobs")!);
-        await Until(() => Named(drop) == null, "the worker's page clearing its jobs", 2);
-        await Click(FindButton(panel, "Dismiss")!);
-        await Until(() => Named($"crew_{worker.Id}") == null, "the crew page dropping the dismissed worker", 2);
-        await CloseWithEsc();
-        RemoveThings(Hosted, t => t == forge || t.Kind == ThingKind.Grave);
-        await Frames();
-    }
-
-    /// <summary>A tick box asks the server, so it must not read the old answer back at once, and must follow what the server decides.</summary>
-    private async Task CheckTickBoxesFollowTheServer() {
-        await CloseWithEsc();
-        var sign = Hosted.Add(ThingKind.Signpost, world.Player + new Vector2(2, 0));
-        await Click(view.Screen(sign.Pos, .8f)); await Click(Named("coins")!);
-        var auto = (CheckBox)Named("auto_sell")!;
-        await Click(auto);
-        await Until(() => sign.AutoSell, "the tick turning the post's sending on", 2);
-        await Click(auto);
-        await Until(() => !sign.AutoSell, "a second click turning the post's sending off", 2);
-        await Click(auto);
-        await Until(() => sign.AutoSell, "the tick turning the post's sending on again", 2);
-        // What a refusal leaves: the box said yes and the server says no.
-        sign.AutoSell = false;
-        await Until(() => !auto.ButtonPressed, "the box going back to what the server says", 2);
-        var forge = Hosted.Add(ThingKind.Reinforced, world.Player + new Vector2(-2, 0));
-        var worker = AddWorker(Hosted, world.Player + Vector2.One); await Frames();
-        await ClickOn(forge);
-        var job = world.Jobs(Shown(forge))[0];
-        await OpenWorkers();
-        await Click(Named($"job_{job.Id()}")!); await Click(Named($"duty_{worker.Id}")!);
-        await Until(() => World.HasDuty(worker, forge.Id, job), "the tick giving the worker the job", 2);
-        await Click(Named($"duty_{worker.Id}")!);
-        await Until(() => !World.HasDuty(worker, forge.Id, job), "a second click taking the job away", 2);
-        await CloseWithEsc();
-        Hosted.Fire(worker); RemoveThings(Hosted, t => t == sign || t == forge || t.Kind == ThingKind.Grave);
-        await Frames();
-    }
-
-    /// <summary>A window joins before it has the world, which must not read as everything it remembers being gone.</summary>
-    private async Task CheckLoadRemembersWhatIsOutOfSight() {
-        await CloseWithEsc();
-        var home = world.Player;
-        var tree = world.Things.Where(t => t.Kind == ThingKind.Tree).MinBy(t => t.Pos.DistanceTo(Terrain.Spawn))!;
-        var cliff = Cliff.Of(ThingKind.Iron);
-        Warp(Hosted, Terrain.Spawn); await Frames(4);
-        Warp(Hosted, cliff.MineSpot + cliff.Face * 3); await Frames(4);
-        Require(world.Remembered(tree.Id) != null && !world.Sees(tree.Pos), "The player must remember a tree they have walked away from.");
-        await KeyStroke(Key.Escape); await Click(menu.SaveButton); await Click(FindButton(startMenu.Screen, Saves.SlotLabel(2))!);
-        await Until(() => Saves.SlotUsed(2), "the server writing the save");
-        await KeyStroke(Key.Escape); await KeyStroke(Key.F9); await StartedGame(); await Frames(4);
-        Require(world.Remembered(tree.Id) != null, "A load must keep what the player remembers around the clearing, where a window stands until the world arrives.");
-        Warp(Hosted, home); await CloseWithEsc(); await Frames(4);
-    }
-
 
     /// <summary>The side panel and the backpack drawer move where they are dragged and stay on screen, and open in their usual spots next time.</summary>
     private async Task CheckWindowsMoveByDragAndOpenInTheirUsualSpots() {
@@ -315,7 +112,7 @@ public partial class Game {
         await ClickOn(chest);
         await MoveWindow(panel, new Vector2(-4000, 0));
         Require(panel.GlobalPosition.X == 0, $"The side panel must stop at the left edge of the screen, not at {panel.GlobalPosition.X}.");
-        await Click(Named("filters")!);
+        await Click("filters");
         await Until(() => ShowsChild(panel, "filter_in"), "the filter window opening", 2);
         Require(panel.GlobalPosition.X >= 0, $"The filter window must open on screen beside a panel at the left edge, not at {panel.GlobalPosition.X}.");
         var at = panel.GlobalPosition;
@@ -323,38 +120,6 @@ public partial class Game {
         Require(panel.GlobalPosition.IsEqualApprox(at + new Vector2(0, 60)), $"Dragging a well in the filter window must move the panel: from {at} to {panel.GlobalPosition}.");
         RemoveThings(Hosted, t => t == chest);
         await CloseWithEsc();
-    }
-
-    /// <summary>What changed while the player was away shows as it now is when they come back, without playing the change in front of them.</summary>
-    private async Task CheckChangesOutOfSightDoNotReplayWhenSeenAgain() {
-        await CloseWithEsc();
-        var (start, home) = (Hosted.Player, Terrain.Spawn);
-        Warp(Hosted, home); await Frames(4);
-        var tree = Hosted.Add(ThingKind.Tree, home + new Vector2(3, 3), 42);
-        var chest = Hosted.Add(ThingKind.Chest, home + new Vector2(-3, 3)); chest.Inventory.Add("wood", 3);
-        var rock = Hosted.Add(ThingKind.Stone, home + new Vector2(0, 6), World.StonePile);
-        await Frames(4);
-        await StandAtIronCliff();
-        Require(!world.Sees(tree.Pos) && world.Remembered(tree.Id)?.Remaining == 42, "The player must remember the tree standing once they have walked away.");
-        var stump = Fell(Hosted, tree); chest.Inventory.Add("wood", 5);
-        var chip = Hosted.Add(ThingKind.LooseStone, rock.Pos + new Vector2(1.2f, 0), 1);
-        await Frames(4);
-        Warp(Hosted, home); await Frames(3);
-        Require(view.PropOf(stump.Id) is DugProp { Shown: true } && view.PropOf(tree.Id) is not { Shown: true } && view.Departing == 0, "A tree felled out of sight must be a stump when seen again, not topple then.");
-        Require(view.PropOf(chest.Id) is BoxProp { Puff: 0, Open: 0 }, "A chest filled out of sight must keep its lid shut when seen again.");
-        Require(view.PropOf(chip.Id) is LooseProp { Flight: >= WorldModels.ChipFlight }, "A chip knocked off a rock out of sight must lie where it fell when seen, not fly from the rock then.");
-        RemoveThings(Hosted, t => t == stump || t == chest || t == rock || t == chip); Warp(Hosted, start); await Frames(4);
-    }
-    /// <summary>Launch opens the start menu with no save to continue, and Esc does not leave it.</summary>
-    private async Task CheckLaunchOpensTheStartMenuWithNoSaveToContinue() {
-        await Frames(4);
-        Require(!view.Warming, "The models drawn while loading must be gone by the time the start menu is up.");
-        Require(startMenu.Visible, "Launch must show the start menu.");
-        Require(view.Paused, "Launch must hold the world.");
-        Require(FindButton(startMenu.Screen, "New game") != null, "Launch must offer a new game.");
-        Require(FindButton(startMenu.Screen, "Continue")!.Disabled, "Launch must offer no save to continue.");
-        float launchTime = world.Time; await KeyStroke(Key.Escape);
-        Require(startMenu.Visible && world.Time == launchTime, "Esc must not leave the start menu, and the world must not advance behind it.");
     }
 
     /// <summary>Each option takes effect at once and shows its choice when the options open again.</summary>
@@ -478,168 +243,6 @@ public partial class Game {
         Require(!view.Paused, "New game must not leave the game paused.");
         Require(ShownPage() == "A new beginning", "New game must show the welcome page.");
     }
-    /// <summary>WASD jogs and Shift while moving sprints, unless the player is too thirsty.</summary>
-    private async Task CheckWasdJogsAndShiftSprintsUnlessTooThirsty() {
-        var home = Hosted.Player;
-        var start = world.Player;
-        int soundsBefore = sounds.Played;
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.D, Keycode = Key.D, Pressed = true });
-        await Until(() => view.PlayerAnimation == ActorAction.Jog && world.Player.DistanceTo(start) > .25f && sounds.Heard("footsteps_default", soundsBefore),
-            "WASD moving the player through Godot input with the full jogging cycle and grass footsteps", 2);
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.D, Keycode = Key.D, Pressed = false });
-        await Frames();
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Shift, Keycode = Key.Shift, Pressed = true });
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.A, Keycode = Key.A, Pressed = true });
-        await Until(() => world.Me.Sprinting && view.PlayerAnimation == ActorAction.Run, "Shift while moving sprinting with the running cycle", 2);
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.A, Keycode = Key.A, Pressed = false });
-        await Frames();
-        Require(!world.Me.Sprinting, "Shift alone must not sprint once the player stops.");
-        float drink = world.Thirst; SetNeeds(Hosted, thirst: 10);
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.A, Keycode = Key.A, Pressed = true });
-        await Frames();
-        Require(!world.Me.Sprinting && view.PlayerAnimation == ActorAction.Jog, "Under 15% drink the player must be too weak to sprint.");
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.A, Keycode = Key.A, Pressed = false });
-        SetNeeds(Hosted, thirst: drink);
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Shift, Keycode = Key.Shift, Pressed = false });
-        Warp(Hosted, home); await Frames(4);
-    }
-    /// <summary>Food under 15% keeps the screen edges glowing.</summary>
-    private async Task CheckLowFoodGlowsScreenEdges() {
-        float fed = world.Hunger; SetNeeds(Hosted, hunger: 10); await Frames();
-        Require(damageEdges.Strength >= .15f, "Food under 15% must keep the screen edges glowing.");
-        SetNeeds(Hosted, hunger: fed);
-    }
-    /// <summary>A sound is loudest at the player and fades to silence over its reach, whatever the zoom.</summary>
-    private async Task CheckSoundsFadeWithDistanceFromThePlayerAtAnyZoom() {
-        float zoom = view.Zoom;
-        // Zoomed out, every spot played here is on screen; zoomed in, only the nearest is.
-        foreach (float level in new[] { .55f, 1.6f }) {
-            view.Zoom = level; await Frames(1);
-            sounds.Play("anvil_work", world.Player);
-            Require(sounds.LastFade == 1, $"A sound at the player must play at full volume at zoom {level}.");
-            Require(!sounds.LastPlaced, "A sound at the player's own spot must stay centred as they walk on, not play from where it started.");
-            sounds.Play("anvil_work", world.Player + new Vector2(4, 0)); float near = sounds.LastFade;
-            Require(sounds.LastPlaced, "A sound away from the player must play from its place.");
-            sounds.Play("anvil_work", world.Player + new Vector2(12, 0)); float far = sounds.LastFade;
-            Require(Math.Abs(near - .5625f) < .001f && Math.Abs(far - .0625f) < .001f,
-                $"A sound 4 metres from the player must play at 9/16 of its volume and one 12 metres away at 1/16, at zoom {level}: {near}, {far}.");
-            int heard = sounds.Played; sounds.Play("anvil_work", world.Player + new Vector2(17, 0));
-            Require(sounds.Played == heard, $"A sound 17 metres from the player must stay silent at zoom {level}.");
-        }
-        view.Zoom = zoom;
-        int played = sounds.Played; sounds.Play("wolf_growl_distance", world.Player + new Vector2(world.Data.WolfSightRange, 0));
-        Require(sounds.Played == played + 1, "A wolf's growl as it breaks into its sprint must carry to the player from where it starts.");
-        sounds.Play("wolf_howl", world.Player + new Vector2(5, 0)); float close = sounds.LastFade;
-        sounds.Play("wolf_howl", world.Player + new Vector2(40, 0)); float distant = sounds.LastFade;
-        Require(close < 1 && distant > 0 && distant < close, "A howl must carry further than other sounds and fade with distance from the player.");
-        played = sounds.Played; sounds.Play("wolf_howl", world.Player + new Vector2(world.Data.HowlRadius + 1, 0));
-        Require(sounds.Played == played, "A howl beyond the howl radius must stay silent.");
-    }
-    /// <summary>A tree felled in sight is heard breaking as it starts to go and crashing as its wood reaches the ground, and a tall one comes down slower.</summary>
-    private async Task CheckFelledTreeBreaksThenCrashesAsItLands() {
-        await CloseWithEsc();
-        var (start, home) = (Hosted.Player, Terrain.Spawn);
-        Warp(Hosted, home); await Frames(4);
-        var quick = await FellInSight(home + new Vector2(3, 3), tall: false);
-        var slow = await FellInSight(home + new Vector2(3, 3), tall: true);
-        foreach (var fall in new[] { quick, slow }) {
-            Require(fall.LeanAtBreak < 10, "A tree must be heard breaking as it starts to go over.");
-            Require(fall.LeanAtCrash == fall.Lands, $"A felled tree must crash as its wood reaches the ground at {fall.Lands:0}°, not at {fall.LeanAtCrash:0}°.");
-        }
-        Require(slow.Seconds > quick.Seconds, $"A tall tree must take longer to come down than a short one: {slow.Seconds:0.00} s against {quick.Seconds:0.00}.");
-        Warp(Hosted, start); await Frames(4);
-    }
-    /// <summary>
-    /// The driver behind `--drive` plays its command file as real input and reports each line once: a key it sends opens the backpack, and a command it does not know fails by name.
-    /// It reports itself ready again once a batch is done, also when the batch ends on a wait.
-    /// </summary>
-    private async Task CheckDriverPlaysItsCommandFileAsRealInputAndReportsWhenDone() {
-        await CloseWithEsc();
-        string folder = System.IO.Directory.CreateTempSubdirectory("chop-chop-meow-drive-").FullName, log = System.IO.Path.Combine(folder, "log.txt"),
-            commands = System.IO.Path.Combine(folder, "cmd.txt"), status = System.IO.Path.Combine(folder, "status.txt");
-        // The driver starts from the `--drive` launch flag, which a check run does without: no input starts it.
-        var driver = new ReviewDrive { Folder = folder }; AddChild(driver);
-        System.IO.File.WriteAllText(commands, "key Tab\nwiggle\n");
-        await Until(() => System.IO.File.Exists(log) && System.IO.File.ReadAllText(log).Contains("wiggle"), "the driver running its command file", 5);
-        await Frames();
-        Require(bag.Visible, "A key the driver sends must open the backpack as a pressed key does.");
-        Require(System.IO.File.ReadAllLines(log) is ["ok key Tab", var failed] && failed.StartsWith("failed wiggle"), "The driver must report each command once, as ok or as failed.");
-        System.IO.File.WriteAllText(commands, "wait 0.5\n");
-        await Until(() => !System.IO.File.Exists(commands), "the driver taking a batch that ends on a wait", 5);
-        var taken = System.Diagnostics.Stopwatch.StartNew();
-        await Until(() => System.IO.File.ReadAllText(status) == "ready", "the driver reporting itself ready once the wait at the end of its batch ran out", 3);
-        Require(taken.Elapsed.TotalSeconds > .3, $"The driver must report itself ready only once the wait at the end of its batch ran out, not after {taken.Elapsed.TotalSeconds:0.00} s of its 0.5.");
-        driver.QueueFree(); System.IO.Directory.Delete(folder, true);
-        await CloseWithEsc();
-    }
-    /// <summary>With a building's page open, Shift on an item on the hotbar moves it in as Shift on it in the backpack does.</summary>
-    private async Task CheckHotbarClickMovesItemsIntoAnOpenBuilding() {
-        var chest = Hosted.Add(ThingKind.Chest, world.Player + new Vector2(2, -2));
-        string before = world.HotbarItem(4);
-        Give(Hosted, "stone", 3); SetHotbarSlot(Hosted, 4, "stone");
-        int stone = Hosted.Backpack["stone"];
-        await ClickOn(chest);
-        await Holding(Key.Shift, () => Click(hotbar.Buttons[4]));
-        await Until(() => chest.Inventory["stone"] == stone && world.Backpack["stone"] == 0, "Shift on stone on the hotbar storing the stack in the open chest", 2);
-        await CloseWithEsc();
-        RemoveThings(Hosted, t => t == chest); Drop(Hosted, "stone", 2); SetHotbarSlot(Hosted, 4, before); await Frames();
-    }
-    /// <summary>A stack put on the hotbar gets the selected slot's rim in the backpack, and stays behind when Ctrl moves the rest of its item into a chest.</summary>
-    private async Task CheckABoundStackIsRimmedAndStaysBehindOnCtrl() {
-        var chest = Hosted.Add(ThingKind.Chest, world.Player + new Vector2(2, -2));
-        string before = world.HotbarItem(4);
-        Give(Hosted, "steel_shovel", 3);
-        await ClickOn(chest);
-        await Carry(BagCell(c => c.TooltipText.StartsWith("Steel shovel")), hotbar.Buttons[4]);
-        await Until(() => world.HotbarItem(4) == "steel_shovel" && world.HotbarStack(4) >= 0 && cursor.Empty, "the shovel put on the hotbar binding there", 2);
-        var bound = BagCell(c => c.Name == $"slot_{world.HotbarStack(4)}");
-        await Until(() => bound.GetThemeStylebox("normal") == Style.SlotWanted, "the bound shovel's backpack slot getting the selected hotbar slot's rim", 2);
-        await Holding(Key.Ctrl, () => Click(BagCell(c => c.TooltipText.StartsWith("Steel shovel") && c != bound)));
-        await Until(() => chest.Inventory["steel_shovel"] == 2 && world.Backpack["steel_shovel"] == 1 && world.HotbarItem(4) == "steel_shovel",
-            "Ctrl storing every shovel but the one bound to the hotbar", 2);
-        await CloseWithEsc();
-        RemoveThings(Hosted, t => t == chest); Drop(Hosted, "steel_shovel"); SetHotbarSlot(Hosted, 4, before); await Frames();
-    }
-    /// <summary>A press on one backpack slot let go of over another does nothing.</summary>
-    private async Task CheckAPressLetGoOverAnotherSlotDoesNothing() {
-        await CloseWithEsc();
-        Give(Hosted, "stone", 2);
-        await KeyStroke(Key.Tab);
-        await PressAndLetGoOver(BagCell(c => c.TooltipText.StartsWith("Stone")), BagCell(c => c.TooltipText == ""));
-        await Seconds(.4f);
-        Require(cursor.Empty && world.Backpack["stone"] == 2, "A press on the stone let go of over an empty slot must pick nothing up.");
-        await CloseWithEsc();
-        Drop(Hosted, "stone"); await Frames();
-    }
-    /// <summary>
-    /// A held stack goes into a chest clicked in the world, and back to its cell on Esc or a click on open ground;
-    /// with nothing held, an item only selected on the hotbar stays out of a clicked chest.
-    /// </summary>
-    private async Task CheckHeldStackGoesIntoAClickedChestAndBackOnEscOrOpenGround() {
-        await CloseWithEsc();
-        var chest = Hosted.Add(ThingKind.Chest, world.Player + new Vector2(2, -2));
-        string before = world.HotbarItem(4);
-        Give(Hosted, "stone", 3); SetHotbarSlot(Hosted, 4, "stone"); await KeyStroke(Key.Key5);
-        await ClickOn(chest);
-        await Frames(4);
-        Require(chest.Inventory["stone"] == 0, "Stone only selected on the hotbar must not go into a clicked chest.");
-        await CloseWithEsc(); await KeyStroke(Key.Tab);
-        await PickUp(BagCell(c => c.TooltipText.StartsWith("Stone")));
-        await KeyStroke(Key.Escape);
-        await Until(() => cursor.Empty, "Esc letting go of the held stone", 2);
-        Require(bag.Visible && world.Backpack["stone"] == 3, "Esc must only let go of the held stack, which stays in the backpack.");
-        await PickUp(BagCell(c => c.TooltipText.StartsWith("Stone")));
-        await ClickGround();
-        await Until(() => cursor.Empty, "a click on open ground letting go of the held stone", 2);
-        await PickUp(BagCell(c => c.TooltipText.StartsWith("Stone")));
-        await RightClick(world.Player + new Vector2(0, 2));
-        await Until(() => cursor.Empty, "a right click in the world letting go of the held stone", 2);
-        Require(world.Backpack["stone"] == 3 && world.Find(chest.Id)!.Inventory["stone"] == 0, "Letting go must leave the stone in the backpack.");
-        await PickUp(BagCell(c => c.TooltipText.StartsWith("Stone")));
-        await ClickOn(chest);
-        await Until(() => chest.Inventory["stone"] == 3 && cursor.Empty, "a click on a chest in the world storing the held stone", 2);
-        RemoveThings(Hosted, t => t == chest); SetHotbarSlot(Hosted, 4, before); await KeyStroke(Key.Key1); await CloseWithEsc();
-    }
     /// <summary>At a trading post a click on the bank picks up all its coins, and coins put on it pay in.</summary>
     private async Task CheckBankCoinsArePickedUpWholeAndPaidInByPuttingDown() {
         await CloseWithEsc();
@@ -665,37 +268,6 @@ public partial class Game {
         await Click(FindButton(panel, "Take all")!);
         await Until(() => !panel.Visible && view.Selection.Thing == 0, "the page closing once its box is emptied and gone", 3);
         Drop(Hosted, "wood", 3);
-    }
-    private async Task CheckLoadEndsClickModeAndSelection() {
-        var chest = world.Things.First(t => t.Kind == ThingKind.Chest);
-        await CloseWithEsc(); await ClickOn(chest);
-        Require(Shows(chest), "A click must select the chest.");
-        await KeyStroke(Key.Key3);
-        Require(player.Mode.Placing == ThingKind.Chest && view.Selection.Thing == chest.Id, "A plan's hotkey must enter placement and keep the selection.");
-        await KeyStroke(Key.F9); await Frames();
-        Require(player.Mode is ClickMode.Normal, "A load must end placement.");
-        Require(view.Selection == default, "A load must clear the selection.");
-        await CloseWithEsc();
-    }
-    /// <summary>A load ends a crate lift under way, since finishing it on the crate from before the load would copy the crate into the backpack.</summary>
-    private async Task CheckLoadEndsCrateLiftUnderWay() {
-        await CloseWithEsc();
-        var crate = Hosted.Add(ThingKind.Crate, world.Player + new Vector2(1, 0));
-        int carried = world.Backpack["crate"];
-        await KeyStroke(Key.F5);
-        await Frames();
-        var point = view.Screen(crate.Pos, .3f);
-        Require(view.Pick(point)?.Id == crate.Id, "The crate fixture must be selectable.");
-        var windowPoint = GetViewport().GetFinalTransform() * point;
-        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, ButtonMask = MouseButtonMask.Right, Position = windowPoint, GlobalPosition = windowPoint, Pressed = true });
-        await Frames();
-        await KeyStroke(Key.F9);
-        await Seconds(1);
-        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Position = windowPoint, GlobalPosition = windowPoint, Pressed = false });
-        await Frames();
-        Require(world.Backpack["crate"] == carried && world.Find(crate.Id) != null, "Loading while a crate is held under the right button must leave it on the ground, and not in the backpack too.");
-        RemoveThings(Hosted, t => t.Id == crate.Id);
-        await CloseWithEsc();
     }
     /// <summary>Carried items show as backpack cells, and the HUD heart, stomach and droplet track health, hunger and thirst.</summary>
     private async Task CheckBackpackCellsAndHudIconsTrackStats() {
@@ -726,57 +298,6 @@ public partial class Game {
         await Until(() => world.Backpack["berries"] == berriesBeforeClick - 1, "a double click on a berry cell eating one berry", 2);
         Require(cursor.Empty, "A double click on a berry cell must not pick the berries up.");
         await CloseWithEsc();
-    }
-    /// <summary>A mauled player cannot move; death shows the respawn countdown and respawning clears it.</summary>
-    private async Task CheckPinnedPlayerStaysDownAndDeathCountsDown() {
-        var home = Hosted.Player;
-        RunUntilNight(Hosted); SetMauled(Hosted, true);
-        // The pin lasts only while a wolf holds it.
-        PlaceWolf(Hosted, new Wolf { Pos = world.Player + Vector2.Right * .8f, Feeding = true, Pinning = true }); await Frames();
-        var pinnedAt = world.Player;
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.D, Keycode = Key.D, Pressed = true });
-        await Seconds(.25);
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.D, Keycode = Key.D, Pressed = false });
-        await Frames();
-        Require(world.Player == pinnedAt, "A pinned player must not move.");
-        await Seconds(ActorAnimation.FallBackSeconds);
-        Require(view.PlayerAnimation == ActorAction.Mauled, "A pinned player must show the mauled struggle once down.");
-        Require(deathLabel.Text == "", "A pinned player must leave the message to the pinned notice.");
-        Hosted.Die(); await Until(() => world.Dead && deathLabel.Text.StartsWith("Respawning in"), "a wolf kill showing only the respawn countdown", 2);
-        Hosted.Tick(world.RespawnIn); await Until(() => !world.Dead && deathLabel.Text == "", "the countdown clearing once the player respawns", 2);
-        RunUntilMorning(Hosted); SetNeeds(Hosted, health: 100);
-        Hosted.Die(); await Until(() => world.Dead && deathLabel.Text.StartsWith("You collapsed\nRespawning in"), "a collapse showing its cause over the respawn countdown", 2);
-        Hosted.Tick(world.RespawnIn); await Until(() => !world.Dead && deathLabel.Text == "", "the countdown clearing once the player respawns again", 2);
-        // Dying left what the player carried in a box where they fell.
-        RemoveThings(Hosted, t => t.Kind == ThingKind.Grave); await CloseWithEsc();
-        Warp(Hosted, home); await Frames(4);
-    }
-    /// <summary>While paused, Space and the pump button do nothing and animation clocks hold still; nothing plays late after resuming.</summary>
-    private async Task CheckPauseFreezesPumpingAttackAndAnimations(Thing furnace) {
-        await CloseWithEsc();
-        await KeyStroke(Key.Escape);
-        Require(view.Paused, "Escape must pause when no panel is open.");
-        float heatBeforePausedActions = furnace.Heat;
-        var actionBeforePausedActions = view.PlayerAnimation;
-        float pausedActionTime = view.PlayerAnimationTime;
-        await KeyStroke(Key.Space);
-        Require(Math.Abs(furnace.Heat - heatBeforePausedActions) < .001f, "Space must not pump or attack while paused.");
-        // The pause menu holds world clicks, so a player cannot get here; this proves the button stays dead if a panel ever is open.
-        panel.Select(Shown(furnace));
-        var pumpButton = Named("pump");
-        Require(pumpButton != null, "The selected furnace should still expose its pump control while paused.");
-        await Click(pumpButton!);
-        Require(Math.Abs(furnace.Heat - heatBeforePausedActions) < .001f, "The pump button must not change heat while paused.");
-        Require(view.PlayerAnimation == actionBeforePausedActions && Math.Abs(view.PlayerAnimationTime - pausedActionTime) < .001f, "Paused Space and pump-button input must not start an animation pulse.");
-        await Click(Named("close")!);
-        float animationTime = view.PlayerAnimationTime;
-        await Seconds(.2);
-        Require(Math.Abs(view.PlayerAnimationTime - animationTime) < .001f, "Pausing must freeze actor animation clocks.");
-        await KeyStroke(Key.Escape);
-        Require(!view.Paused, "Escape must resume after animation pause check.");
-        await Frames();
-        Require(view.PlayerAnimation != ActorAction.Pump, "Actions rejected during pause must not play delayed pulses after resume.");
-        RemoveThings(Hosted, t => t == furnace);
     }
     /// <summary>A canopy in front of a building fades; one behind it or far away does not.</summary>
     private void CheckForegroundCanopyFadesOnlyOverBuildings() {

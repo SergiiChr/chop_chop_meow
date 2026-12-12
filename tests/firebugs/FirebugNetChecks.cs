@@ -25,6 +25,8 @@ public partial class Game {
             .First(way => World.Open(guest.Pos + way) && Hosted.Players.All(p => p.Id == guest.Id || p.Pos.DistanceTo(guest.Pos + way) > 4.5f));
         var bug = Hosted.Add(ThingKind.Firebug, guest.Pos + off, 1);
         var placed = bug.Pos;
+        await Until(() => world.Find(bug.Id) != null, "the host window receiving the placed firebug", 5);
+        // Observe enough server frames for the firebug to startle and move by itself before the guest swings.
         await Frames(4);
         Require(bug.Pos == placed, "A firebug 4.5 m from the guest must stay where the host put it.");
         Signal("firebug-out", GD.VarToStr(placed));

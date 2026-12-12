@@ -59,7 +59,7 @@ public partial class Game {
             if (axes > 0) Give(Hosted, "steel_axe", axes);
             SetHotbarSlot(Hosted, 8, previous);
             world.SelectHotbar(active);
-            await Frames();
+            await Until(() => world.HotbarItem(8) == previous, "the original hotbar slot restored", 2);
         }
     }
 
@@ -74,8 +74,8 @@ public partial class Game {
         // By day wolves are calmed and sent home at once, which would clear the blow before the window shows it.
         float health = world.Health; RunUntilNight(Hosted);
         // Space swings the way the player last walked: a step to the right on screen aims the punch at a wolf there.
-        await Holding(Key.D, () => Seconds(.1));
-        await Frames();
+        var stood = world.Player;
+        await HoldKeyUntil(Key.D, () => world.Player.DistanceTo(stood) > .15f, "a step right before punching");
         var aim = PlayerControl.KeyDirection(1, 0);
         var wolf = WolfSteps.StillWolf(Hosted, aim * WolfBodies.StandOff);
         int soundsBefore = sounds.Played;
@@ -94,7 +94,7 @@ public partial class Game {
 
         RemoveWolves(Hosted, w => w == wolf); RunUntilMorning(Hosted); SetNeeds(Hosted, health: health);
         await Until(() => view.PlayerAnimation != ActorAction.Attack, "the unarmed attack finishing", 3);
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     /// <summary>Space uses a bucket selected on the hotbar instead of an axe also carried in the backpack.</summary>
@@ -120,7 +120,8 @@ public partial class Game {
         SetHotbarSlot(Hosted, 8, previous);
         Drop(Hosted, Bucket.Item, 1); Drop(Hosted, "steel_axe", 1);
         // Restore the hotbar highlight without arming the previous slot's building plan.
-        world.SelectHotbar(active); await Frames();
+        world.SelectHotbar(active);
+        await Until(() => world.HotbarItem(8) == previous && world.Backpack[Bucket.Item] == Hosted.Backpack[Bucket.Item], "the bucket removed and the original hotbar slot restored", 2);
     }
 
     /// <summary>
@@ -132,17 +133,17 @@ public partial class Game {
         await CloseWithEsc();
         await WithBucketSelected(async () => {
             // A step to the right on screen, then a right click that turns the body to swing to the left.
-            await Holding(Key.D, () => Seconds(.1));
+            var stood = world.Player;
+            await HoldKeyUntil(Key.D, () => world.Player.DistanceTo(stood) > .15f, "a step right before the right-click swing");
             var left = PlayerControl.KeyDirection(-1, 0);
             Require((await SwingAimAfter(() => RightClick(world.Player + left * 2, 0))).Dot(left) > .98f, "a right click on open ground should swing toward it");
-            // Long enough for the body to have finished turning from the step.
-            await Seconds(.6);
-            await Until(() => view.PlayerAnimation != ActorAction.BucketStrike, "the right-click swing finishing", 3);
+            await Until(() => view.PlayerAnimation != ActorAction.BucketStrike && Facing(left) > .98f,
+                "the right-click swing finishing with the body still facing left", 3);
             var aim = await SwingAimAfter(() => KeyStroke(Key.Space));
             Require(aim.Dot(left) > .98f, $"with no key held, Space should swing the way the body faces, {left}, not along {aim}");
             await Until(() => view.PlayerAnimation != ActorAction.BucketStrike, "the Space swing finishing", 3);
         });
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     /// <summary>
@@ -166,7 +167,7 @@ public partial class Game {
             await Until(() => view.PlayerAnimation != ActorAction.BucketStrike, "the swing at the wolf finishing", 3);
         });
         RemoveWolves(Hosted, w => w == wolf); RunUntilMorning(Hosted); SetNeeds(Hosted, health: health);
-        Warp(Hosted, home); await Frames(4);
+        await WarpAndWait(home);
     }
 
     /// <summary>The selected chisel or hammer stays visible and points up even before any attack.</summary>
@@ -188,7 +189,8 @@ public partial class Game {
         }
         SetHotbarSlot(Hosted, 8, previous);
         // Restore the selection without arming the previous slot's building plan.
-        world.SelectHotbar(active); await Frames();
+        world.SelectHotbar(active);
+        await Until(() => world.HotbarItem(8) == previous, "the original hotbar slot restored", 2);
     }
 
     /// <summary>A torch in the backpack is lit by a right-click after the kindling animation, and swung by the next right-click, standing still or walking.</summary>
@@ -206,13 +208,15 @@ public partial class Game {
         Require(world.TorchFlare > 0 && view.PlayerAnimation == ActorAction.TorchSwing, "Right-clicking with a lit torch must swing it.");
         // A swing made on the move plays out in full instead of giving way to the walk.
         await Until(() => view.PlayerAnimation != ActorAction.TorchSwing, "the end of a torch swing made standing still", 2);
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.D, Keycode = Key.D, Pressed = true });
-        await Seconds(.15);
-        var from = world.Player;
-        await ClickGround(MouseButton.Right); await Seconds(.25);
-        bool swungWalking = view.PlayerAnimation == ActorAction.TorchSwing && world.Player.DistanceTo(from) > .3f;
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.D, Keycode = Key.D, Pressed = false });
-        Require(swungWalking, "A torch swing made while walking must keep playing as the player walks on.");
-        Warp(Hosted, home); await Frames(4);
+        var stood = world.Player;
+        await Holding(Key.D, async () => {
+            await Until(() => world.Player.DistanceTo(stood) > .15f, "the player walking before the torch swing", 2);
+            await ClickGround(MouseButton.Right);
+            await Until(() => view.PlayerAnimation == ActorAction.TorchSwing, "the torch swing beginning on the move", 2);
+            var from = world.Player;
+            await Until(() => world.Player.DistanceTo(from) > .3f, "the player walking on during the torch swing", 2);
+            Require(view.PlayerAnimation == ActorAction.TorchSwing, "A torch swing made while walking must keep playing as the player walks on.");
+        });
+        await WarpAndWait(home);
     }
 }

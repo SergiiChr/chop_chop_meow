@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using Godot;
 using static Checks;
@@ -45,5 +46,33 @@ public partial class Game {
         await KeyStroke(Key.Escape);
         await KeyStroke(Key.Escape);
         Require(!menu.Visible && !view.Paused, "Esc must close the pause menu and resume.");
+    }
+
+    /// <summary>While paused, Space and the pump button do nothing and animation clocks hold still; nothing plays late after resuming.</summary>
+    private async Task CheckPauseFreezesPumpingAttackAndAnimations(Thing furnace) {
+        await CloseWithEsc();
+        await KeyStroke(Key.Escape);
+        Require(view.Paused, "Escape must pause when no panel is open.");
+        float heatBeforePausedActions = furnace.Heat;
+        var actionBeforePausedActions = view.PlayerAnimation;
+        float pausedActionTime = view.PlayerAnimationTime;
+        await KeyStroke(Key.Space);
+        Require(Math.Abs(furnace.Heat - heatBeforePausedActions) < .001f, "Space must not pump or attack while paused.");
+        // The pause menu holds world clicks, so a player cannot get here; this proves the button stays dead if a panel ever is open.
+        panel.Select(Shown(furnace));
+        var pumpButton = Named("pump");
+        Require(pumpButton != null, "The selected furnace should still expose its pump control while paused.");
+        await Click(pumpButton!);
+        Require(Math.Abs(furnace.Heat - heatBeforePausedActions) < .001f, "The pump button must not change heat while paused.");
+        Require(view.PlayerAnimation == actionBeforePausedActions && Math.Abs(view.PlayerAnimationTime - pausedActionTime) < .001f, "Paused Space and pump-button input must not start an animation pulse.");
+        await Click("close");
+        float animationTime = view.PlayerAnimationTime;
+        await Seconds(.2);
+        Require(Math.Abs(view.PlayerAnimationTime - animationTime) < .001f, "Pausing must freeze actor animation clocks.");
+        await KeyStroke(Key.Escape);
+        Require(!view.Paused, "Escape must resume after animation pause check.");
+        await Frames();
+        Require(view.PlayerAnimation != ActorAction.Pump, "Actions rejected during pause must not play delayed pulses after resume.");
+        RemoveThings(Hosted, t => t == furnace);
     }
 }

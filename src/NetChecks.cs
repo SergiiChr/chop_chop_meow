@@ -64,7 +64,7 @@ public partial class Game {
     private PlayerState ConnectedGuest => Hosted.Players.Single(p => p.Key != net.Key);
 
     private async Task CheckHostSharesGameplayWithGuest() {
-        await Frames(4);
+        await Until(() => !view.Warming && FindButton(startMenu.Screen, "New game") != null, "the host's start menu being ready");
         await Click(FindButton(startMenu.Screen, "New game")!);
         await Until(() => world.Remote && !startMenu.Visible, "the new game's server taking this window's player");
         await CloseWithEsc();
@@ -76,7 +76,7 @@ public partial class Game {
         // Each scene puts down what joining has to bring over to the guest.
         foreach (var scene in NetScenes) scene.Prepare?.Invoke();
         await KeyStroke(Key.Escape);
-        await Seconds(.3f);
+        await Until(() => hosted!.Net.Held, "the server receiving the host's pause", 5);
         float before = Hosted.Time;
         await Seconds(.5f);
         Require(Hosted.Time == before, "The world must stand still while its only player has the pause menu open.");
@@ -133,7 +133,7 @@ public partial class Game {
         var me = Hosted.Players.Single();
         Give(me, "wood", world.Data.Buildings[ThingKind.Chest].Cost["wood"]); Give(me, Inventory.Coins, 100); Give(me, "stone");
         await Until(() => world.Backpack.Has(world.Data.Buildings[ThingKind.Chest].Cost) && world.Backpack["stone"] == 1, "this window's backpack showing what the server gave it");
-        await KeyStroke(Key.B); await DoubleClick(Named("build_chest")!);
+        await KeyStroke(Key.B); await DoubleClick("build_chest");
         var spot = FreeSpotNearby(ThingKind.Chest);
         int chests = world.Things.Count(t => t.Kind == ThingKind.Chest);
         await Click(view.Screen(spot));
@@ -148,8 +148,8 @@ public partial class Game {
         await Until(() => sounds.LastVariant(itemSound) >= 0, "the item's sound once the move comes back from the server", 1);
         var sign = Hosted.Add(ThingKind.Signpost, world.Player + new Vector2(2, 0));
         await Until(() => world.Find(sign.Id) != null, "this window showing the signpost");
-        await Click(view.Screen(sign.Pos, .8f)); await Click(Named("hardhat")!);
-        await Click(Named($"hire_{world.Data.HireOffers[0].Upfront:0}")!);
+        await Click(view.Screen(sign.Pos, .8f)); await Click("hardhat");
+        await Click($"hire_{world.Data.HireOffers[0].Upfront:0}");
         await Until(() => panel.Selection.Worker != 0, "the panel opening on the worker the server hired");
         Hosted.Fire(Hosted.Workers[^1]);
         // The page closes by itself once this window hears of it; an Esc pressed just before that would land after it and open the pause menu.
@@ -166,7 +166,7 @@ public partial class Game {
     }
 
     private async Task CheckFirstTimeGuestActsThroughTheHost() {
-        await Frames(4);
+        await Until(() => !view.Warming && FindButton(startMenu.Screen, "Join game") != null, "the guest's start menu being ready");
         await JoinUntilRefused("The host has not opened the game to other players.");
         Signal("refused");
         await Signaled("hosting");
@@ -214,9 +214,12 @@ public partial class Game {
         await JoinUntilRefused("This computer is already in this game.");
         net.Key = own;
         // The start menu covers the world and Esc ends a click mode before Join can be reached, so no input leaves either in place for a join.
-        panel.Mark(world.Things.First()); player.Mode = new ClickMode.Build(ThingKind.Chest); await Frames();
+        panel.Mark(world.Things.First()); player.Mode = new ClickMode.Build(ThingKind.Chest);
+        await Until(() => view.Selection != default, "the guest's selection reaching the window");
         Require(view.Selection != default, "The guest must have something selected before it joins.");
-        await JoinFromStart(); await Frames();
+        await JoinFromStart();
+        // The view copies the selection from the game on its next process frame.
+        await Frames();
         Require(player.Mode is ClickMode.Normal, "Joining must end placement.");
         Require(view.Selection == default, "Joining must clear the selection.");
         Require(world.Backpack["coal"] == 2, "A guest must come back with what it carried when it left.");
@@ -227,6 +230,7 @@ public partial class Game {
         Require(player.Mode.Placing == ThingKind.Chest, "A plan's hotkey must enter placement before the line drops.");
         Signal("joined");
         await Until(() => startMenu.Visible && HasLabel(startMenu.Screen, "RECONNECTING"), "a dropped guest being told it is reconnecting", 60);
+        // Sample the view after it processes the reconnect screen's selection reset.
         await Frames();
         Require(player.Mode is ClickMode.Normal, "A lost connection must end placement.");
         Require(view.Selection == default, "A lost connection must clear the selection.");
