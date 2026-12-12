@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 internal readonly record struct RecipeItemUse(RecipeDef Recipe, RecipeItemRole Role) {
     /// <summary>Every recipe that calls for the item itself, once for each role the item plays.</summary>
     public static IEnumerable<RecipeItemUse> Of(GameData data, string item) {
-        var def = data.Items[item];
+        if (!data.Items.TryGetValue(item, out var def)) yield break;
         foreach (var recipe in data.Recipes.Values) {
             if (recipe.Fuels.Contains(item)) yield return new(recipe, RecipeItemRole.Fuel);
             if (recipe.Inputs.ContainsKey(item)) yield return new(recipe, RecipeItemRole.Ingredient);

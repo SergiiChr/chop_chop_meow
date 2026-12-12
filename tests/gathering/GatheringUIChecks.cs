@@ -105,7 +105,7 @@ public partial class Game {
         var tree = Hosted.Add(ThingKind.Tree, clearing + heading * 4, 12);
         await Until(() => view.PropOf(tree.Id) is { Shown: true }, "the tree appearing in the clearing", 2);
         await KeyStroke(Key.H);
-        await Click(Named($"crew_{worker.Id}")!);
+        await Click($"crew_{worker.Id}");
         await Click(FindButton(panel, "Gather…")!);
         await Until(() => resourceList.Visible && !view.MouseLook, "the resource list appearing with the pointer free", 2);
         Require(resourceList.Visible && !view.MouseLook, "Gather… in first person must show the list with the pointer free.");

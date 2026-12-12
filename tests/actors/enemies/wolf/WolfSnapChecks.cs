@@ -76,8 +76,9 @@ public static class WolfSnapChecks {
         Require(skidded > .05f && skidded < WolfSnap.SkidLength + .01f,
             $"a wolf whose bite landed should skid on {WolfSnap.SkidLength} m along its leap before it turns, not {skidded:0.00} m");
         Require(world.Health == 100 - data.WolfBite, "a wolf should wait 0.6 seconds after a snap before it starts the next");
-        SnapTick(world, 1.2f);
-        Require(world.Health == 100 - 2 * data.WolfBite, "a wolf should bite again about 1.35 seconds after its last bite");
+        // The wolf holds still for a moment as its bite lands, as it is drawn.
+        SnapTick(world, 1.2f + World.HitStopSeconds + .03f);
+        Require(world.Health == 100 - 2 * data.WolfBite, "a wolf should bite again about 1.45 seconds after its last bite");
     }
 
     private static void CheckAWolfLeadsASprintAcrossItsPath(GameData data) {

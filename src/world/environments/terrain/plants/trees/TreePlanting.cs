@@ -30,7 +30,7 @@ public sealed class TreePlanting(World world) {
     /// <summary>Size variation between trees of the same age.</summary>
     internal static float BaseScale(int id) => .9f + Tallness(id) * .6f;
 
-    /// <summary>The same trunk radius used to draw and pick the tree.</summary>
+    /// <summary>The tree's clearance around its trunk, also used to pick a tree beyond the tide.</summary>
     internal static float TrunkRadius(int id, int stage) {
         if (stage == 1) return .32f;
         float trunk = (id % World.TreeSpecies) switch { 1 => .3f, 2 => .25f, _ => .35f };
@@ -99,11 +99,11 @@ public sealed class TreePlanting(World world) {
             && thing.Inventory.Count < WaterNeeded && (thing.NextTreeStageAt == 0 || thing.Inventory.Count == 0);
     }
 
-    /// <summary>Consumes an acorn just placed in a hole and replaces it with an oak nub.</summary>
+    /// <summary>Consumes an acorn just placed in a hole and replaces it with a planted nub.</summary>
     internal void PlantIn(Thing hole) {
         if (hole.Inventory.Remove(Acorn, 1) != 1) return;
         world.S.Things.Remove(hole);
-        // Oaks are the trees whose id has no remainder across the three species.
+        // Choose an id that grows into an oak beyond the reach of the tide.
         world.S.NextId += (World.TreeSpecies - world.S.NextId % World.TreeSpecies) % World.TreeSpecies;
         var tree = world.Add(ThingKind.Tree, hole.Pos);
         tree.TreeStage = 1;

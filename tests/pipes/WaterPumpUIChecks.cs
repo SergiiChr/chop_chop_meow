@@ -36,7 +36,7 @@ public partial class Game {
         Warp(Hosted, pump.ToWorld(World.BellowsStand));
         await ClickOn(pump);
         var prop = (WaterPumpProp)view.PropOf(pump.Id)!;
-        await Click(Named("pump")!);
+        await Click("pump");
         await Until(() => LeverAngle() < -16, "the first pump stroke moving down", 2);
 
         await KeyStroke(Key.Space);
@@ -136,7 +136,7 @@ public partial class Game {
 
         Warp(Hosted, start);
         await Until(() => world.Player.DistanceTo(start) < .02f, "the player back on the far side of the chest", 2);
-        await Click(Named("pump")!);
+        await Click("pump");
         Require(pump.Pressure == 0, "The Pump button must also wait for the player to reach the handle.");
         await Until(() => Hosted.Player.DistanceTo(stand) < .02f && pump.Pressure == 10,
             "the Pump button walking around the chest to stroke the pump once", 7);
@@ -162,7 +162,7 @@ public partial class Game {
             "The idle pressure gauge should start at zero on a five-liter scale.");
         foreach (string marking in new[] { "0", "1", "2", "3", "4", "5", "L/s" })
             Require(HasLabel(gauge, marking), $"The pump dial should show its {marking} marking.");
-        await Click(Named("pump")!);
+        await Click("pump");
         await Until(() => pump.Pressure == 10 && gauge.Value == .5 && view.PlayerAnimation == ActorAction.PumpWater,
             "clicking the handle raising pressure and moving the player's arms", 2);
         Require(world.Player.DistanceTo(stand) < .02f && Hosted.Player.DistanceTo(stand) < .02f,

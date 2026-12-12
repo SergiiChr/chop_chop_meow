@@ -102,8 +102,7 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
 
     /// <summary>Names the page after the building it shows, with the building's own icon; its description becomes the icon's tooltip.</summary>
     private void Headline() {
-        bool water = thing.Kind == ThingKind.Water;
-        headingTitle.Text = water ? "Collect water" : world.Data.Name(thing.Kind);
+        headingTitle.Text = WorldModels.Label(world.Data, thing);
         headingIcon.Texture = Icons.Of(thing.Kind switch {
             ThingKind.Water => Water.Liquid,
             ThingKind.TunnelSpot => Explosives.Item,

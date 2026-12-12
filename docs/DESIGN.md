@@ -181,6 +181,7 @@ Simulation and data:
 | `src/actors/player/actions/digging/GroundHoles.cs`, `src/actors/player/actions/digging/display/HolePanel.cs` | Held shovel work, empty holes and the hole's input slot |
 | `src/actors/player/actions/digging/Beach.cs`, `src/actors/player/actions/digging/display/CoastView.cs` | Beach sand, tide, and the exposed soil after a dig |
 | `src/world/environments/terrain/plants/trees/TreePlanting.cs`, `src/world/environments/terrain/plants/trees/LeafSpots.cs`, `src/world/environments/terrain/plants/trees/display/TreePlantingShape.cs` | Tree planting and growth, leaf spots and their acorns, and the dig outline, hole and nub |
+| `src/world/environments/terrain/plants/trees/display/MangroveShape.cs` | The mangrove's low crown, prop roots and rooted stump |
 | `src/world/environments/scenery/model/Scenery.cs` | The baked scenery spots, the ground they may stand on, and which are loose pieces or bushes |
 | `src/packing/Packing.cs` | Packing stations |
 | `src/jobs/Jobs.cs` | The jobs and their table, a worker's job list with its haul groups, and adding, moving and grouping its entries |
@@ -288,6 +289,11 @@ UI and input:
 | `src/actors/enemies/wolf/DoorCheck.cs`, `src/actors/enemies/wolf/model/DoorCheckStage.cs` | A wolf at the door of a cabin with someone inside: scratching, going away from a locked door, forcing an unlocked one and taking a player out |
 | `src/actors/enemies/wolf/DoorTug.cs` | A wolf tugging a player back out of a cabin's doorway, letting go and handing a badly hurt one to the takedown |
 | `src/actors/enemies/wolf/WolfBodies.cs` | How wolves at a player keep their distance: closing in only to biting reach, and stepping aside from another wolf's body |
+| `src/actors/enemies/wolf/WolfTurns.cs` | How a wolf's body turns, as it is drawn: a calm one turning round where it stands, about its hips, before it walks off |
+| `src/actors/player/model/Knockdown.cs` | Where a player knocked or tugged off their feet is as they go over onto their back: tip, hips and throat |
+| `src/buildings/sleep/cabins/model/CabinTreads.cs` | How high a cabin's step and floor stand at a spot |
+| `src/actors/enemies/wolf/model/DoorCheckPath.cs` | Where a wolf checking a cabin's door stands at each moment of it |
+| `src/actors/enemies/wolf/WolfFeeding.cs` | Where wolves stand to feed round a body lying on its back, facing in to it and clear of each other and of the wolf pinning it |
 | `src/buildings/sleep/cabins/model/Doorway.cs` | `Doorway`, what a player is doing at a cabin's door |
 | `src/surface_crossing/SurfaceLip.cs`, `src/surface_crossing/SurfaceCrossing.cs`, `src/surface_crossing/CrossingMotion.cs` | Find ledges, choose a crossing by the signed height change and carry walkers across |
 | `src/surface_crossing/model/SurfaceCrossingTier.cs`, `src/surface_crossing/model/LedgeRule.cs`, `src/surface_crossing/model/CrossingRange.cs` | The nine crossings, which ledges a walker's route may cross, and the crossing a walker reports to other machines |
@@ -412,21 +418,21 @@ Rendering and sound:
 | `src/actors/display/ActorState.cs` | How a player or worker is drawn: where, facing which way, doing what, and at which doorway stage |
 | `src/actors/display/ArmReach.cs` | Putting a hand on a point: the arm's joint angles for it, and a pose with the arm moved there |
 | `src/actors/display/StrikePoints.cs` | Where a blow lands its tool on what is worked: a trunk's side, a rock, a mine's rock face, a work top or a stump's foot |
-| `src/actors/player/display/FallBackView.cs` | A player knocked or tugged off their feet falling onto their back, their throat as they go over and their hands at the wolf |
+| `src/actors/player/display/FallBackView.cs` | A player knocked or tugged off their feet falling onto their back, and their hands at the wolf |
 | `src/buildings/sleep/cabins/display/DoorwayView.cs`, `src/buildings/sleep/cabins/model/DoorShown.cs` | Players at cabin doors: stepping in and out, following, knocking, standing aside and squeezing past with a palm on the frame |
 | `src/buildings/sleep/cabins/display/CabinModel.cs`, `src/buildings/sleep/cabins/display/CabinShape.cs`, `src/buildings/sleep/cabins/display/HutProp.cs` | Builds the cabin's model, its wall shell, roof and interior, and the cabin as drawn: its door, window and lamp |
 | `src/buildings/sleep/cabins/display/CabinWaterModel.cs` | Exterior ladder, roof walk points and the mounted barrel's feet and fill opening |
 | `src/items/containers/barrel/display/VesselShape.cs`, `src/items/containers/barrel/display/BarrelProp.cs` | Steel barrel, its tap and sliding bung, and the bucket and its bail, shared by placed, carried, heaped and icon views |
 | `src/items/containers/barrel/display/WorkerWaterView.cs` | A worker's carry, fill, ladder climb and pour poses |
-| `src/buildings/sleep/cabins/display/StairSteps.cs` | The cabin's steps, how high they stand at a spot, and a pose's boots fitted onto them |
+| `src/buildings/sleep/cabins/display/StairSteps.cs` | A pose's boots fitted onto the cabin's steps |
 | `src/buildings/sleep/cabins/display/DoorKeyView.cs` | The round lock of a cabin's door with its key in it, drawn into a picture for the cabin's page |
 | `src/buildings/sleep/cabins/display/InsideDoorPOV.cs` | What a player inside sees of a wolf forcing the door: a dark cabin with copies of the wolves and the player taken out, in a window that shows it as an old tape ([assets/environment/vhs](../assets/environment/vhs/README.md)) |
 | `src/farms/display/FarmShape.cs` | Tilled soil and wheat at each growth stage |
 | `src/farms/display/FarmSoil.cs` | Wet patches |
 | `src/mines/display/MineModel.cs`, `src/mines/display/MineShape.cs`, `src/mines/display/MineRockShape.cs`, `src/mines/display/MineProp.cs` | Builds a mine's model and the outcrop at every cliff, and the mine as drawn stage by stage |
-| `src/actors/enemies/wolf/display/DoorCheckView.cs` | A wolf at a cabin's door: its stands, scratching paw, prying snout, steps, launch, and how far it has levered and pushed the door open |
+| `src/actors/enemies/wolf/display/DoorCheckView.cs` | A wolf at a cabin's door: its scratching paw, prying snout, steps, launch, and how far it has levered and pushed the door open |
 | `src/actors/enemies/wolf/display/TugView.cs` | A wolf tugging a player out of a doorway, wolves reared up onto the player's arms, and the lunge onto them as they fall |
-| `src/actors/enemies/wolf/display/FeedingSpots.cs` | Where wolves stand round a fallen player: feeders side-on to the body, a pinner's paws on the chest |
+| `src/actors/enemies/wolf/display/FeedingSpots.cs` | Where a pinning wolf's forepaws stand on the chest |
 | `src/IconRender.cs` | Renders item and building icons from the models (`./build.py icons`) |
 | `src/audio/Sounds.cs` | Plays sound effects |
 
@@ -601,10 +607,12 @@ Picking and canopy fading use the same per-kind vertical hit cylinders (`WorldMo
 Hover labels name buildings, resources and workers in the world.
 The shore label reads “Collect water”.
 Other objects under the cursor take priority over the extra width of an old tree’s trunk.
-Trees use three variants chosen by object id, so saves need no new fields.
+If the full moon's waterline can reach the tree's original trunk base, a mangrove grows from that same spot (`WorldModels.IsMangrove`). The waterline follows the bends at the edge of the drawn sea (`Beach.CoversTreeBaseAtHighTide`). The same tree is a mangrove at any tide and after loading a save.
+The object id chooses one of three variants per species and decides which species grows beyond the reach of the tide.
 A tree's height comes from its id too (`TreePlanting.Tallness`). `TreePlanting.BaseScale` sizes its model and hit boxes from 0.9 to 1.5.
 The bake stands each tree's lowest point on the ground, which on a spruce and one oak is a hanging branch, so their baked trunks start up to 1.8 m higher; `Tree3DShape.Add` carries such a trunk down to the ground with a stem that widens toward its foot.
 A stump keeps the id of the tree that left it (`Thing.OfTree`), so its model stands where that tree's trunk did (`DugProp.Seat`) and is as thick as the trunk was at the ground (`Tree3DShape.Foot`): a birch leaves a thin stump and an oak a stout one.
+A felled mangrove falls from the cut above its prop roots. As the tree grows, the cut stays within reach of the axe. The rooted stump keeps the tree's turn so its roots stay where they grew. The visible roots of the tree or stump take the pointer when there is no other object under it.
 A stump with no tree on record, such as a showcase's or one in an older save, is shaped as if a tree with the stump's own id had left it.
 Fading swaps in cached alpha-blended copies of a model's materials, so faded trees still share a handful of materials.
 
@@ -657,8 +665,8 @@ A running player's trunk also tips forward as they speed up and back as they slo
 A swing roots the player from its start until its blow has landed and they have recovered (`Swings.Cooldown`, or a weapon's `WeaponSwing.Duration`).
 The root comes from the swing itself, not from the key: the window roots its player when the swing it asked the server for goes out (`PlayerControl.SwingAsked`), lets go if the server refuses it (`PlayerControl.SwingRefused`) and holds for the swing's length once any swing of its player begins (`PlayerControl.Swung`), so Space and a right click root alike.
 A torch's wave and a net's sweep for firebugs are made on the move (`Swings.Roots`): the legs keep going the way the body travels, backwards when the aim is behind it, on a stride that follows the ground covered, and the trunk turns over them to the swing's aim, so no boot slides whichever way it is swung (`ActorState.Update`, `ActorAnimation.Striding`).
-A blow that does not bring them down knocks them `PlayerControl.KnockLength` the way it went and leaves them unable to move or swing for `PlayerControl.StaggerSeconds` (`PlayerControl.Struck`).
-As a blow lands, the bodies within `WorldView.HitStopReach` of it hold their pose and place for `WorldView.HitStopSeconds` (`WorldView.HitStopped`).
+A blow that does not bring them down, whoever dealt it, a wolf in the open or in a den or another player, knocks them `PlayerControl.KnockLength` the way it went and leaves them unable to move or swing for `PlayerControl.StaggerSeconds` (`PlayerControl.Struck`).
+As a blow lands, the bodies within `World.HitStopReach` of it hold still for `World.HitStopSeconds`: the game stops the clocks of the wolves there for that long (`World.HitStopLeft`), a player's own window stops their walk, swing and stagger (`PlayerControl.Struck`), and the view holds their poses (`WorldView.HitStopped`).
 
 #### Surface crossings
 
@@ -784,12 +792,17 @@ Pausing freezes animation and effects.
 ### Wolf animation
 
 `BodySide` (`src/actors/model/BodySide.cs`) is the one place that says which side of a body is which: 1 its left, -1 its right, from the way it faces, standing or fallen onto its back.
-A wolf that comes at a body from a side takes the side it is on (`BodySide.Of`, `BodySide.Free`) and stands out from it that way (`BodySide.Out`): taking an arm in a tug (`DoorTug.TakeSide`, `TugView.ShowHolding`), angling away from another tugging wolf (`TugView.ApartFrom`), pinning a tugged player from the side of them it stands on (`DoorTug.LetGo`), waiting behind a door (`DoorCheck.WaitSpot`) and choosing a spot to feed at (`FeedingSpots.FreeSpot`, which counts a spot across the body a metre further off).
+A wolf that comes at a body from a side takes the side it is on (`BodySide.Of`, `BodySide.Free`) and stands out from it that way (`BodySide.Out`): taking an arm in a tug (`DoorTug.TakeSide`, `TugView.ShowHolding`), angling away from another tugging wolf (`DoorTug.HoldSpot`), pinning a tugged player from the side of them it stands on (`DoorTug.LetGo`), waiting behind a door (`DoorCheck.WaitSpot`) and choosing a spot to feed at (`WolfFeeding.Seat`, which counts a spot across the body a metre further off).
 A wolf's own forepaws take the spots on their own sides (`WolfModel.Uncrossed`).
 
-At a gallop, or scared off, a wolf turns fast; reversing at a gallop it brakes.
-At a walk or a trot its head turns first and its body comes round over about a second (`WolfModel.SlowTurn`), the spine curling into the turn by `WolfModel.CurlShare` of the head's lead and the tail swinging in after it, as a dog walking a circle bends.
-Setting off more than 75 degrees from the way it faces (`WolfModel.SetsOffWithin`), it turns round where it stands first, about its hips with its forepaws stepping round (`WolfModel.HipsBehind`, `WolfModel.TurnStep`), then catches up with its place in the world at `WolfModel.CatchUp` more than its pace (`WolfModel.Drift`), though a wolf walking in the world catches up no faster than it still walks, so it never trots to do it (`WolfModel.CatchingUp`).
+A wolf is drawn where the game has it, facing the way the game has turned it (`Wolf.Facing`, `WolfTurns`), eased between updates as its place is (`Net.GlideRate`).
+The game turns its body as it is drawn turning: at a gallop, or scared off, fast (`WolfTurns.FastTurn`); reversing at a gallop it is drawn braking.
+At a walk or a trot its body comes round over about a second (`WolfTurns.SlowTurn`) while its head turns ahead of it toward the way it means to go (`Wolf.Heading`, `Turning.Follow`), the spine curling into the turn by `WolfModel.CurlShare` of the head's lead and the tail swinging in after it, as a dog walking a circle bends.
+Setting off more than 75 degrees from the way it faces (`WolfTurns.SetsOffWithin`), it turns round where it stands first and only then walks off.
+A wolf on its way to a cabin's door turns to the way it walks the same way, but about its middle rather than its hips, since its door check brings it to an exact spot that a swing of its middle would carry it past; only at the door does its door check set the way it faces (`WolfTurns.Held`). Its head leads the turn toward the way it walks rather than toward its heading, which stays the one it patrols on after the door check (`WorldView`).
+A wolf turning where it stands comes round about its hips (`WolfTurns.HipsBehind`), so the game moves its middle with the turn, and it is drawn with its forepaws stepping round when it turns faster than `WolfModel.StepsRoundFrom` (`WolfModel.TurnStep`).
+Moving and turning are judged by pace, not by how far one frame took the wolf, so it moves and turns alike at any frame rate (`WolfTurns.MovesFrom`).
+A wolf stepping aside from a packmate in its way does it without turning (`Wolf.SteppedAside`).
 
 `WolfShape` builds one skinned wolf mesh on a skeleton of spine, neck, head, jaw, ears, upper lips, brows, a three-bone tail and four legs of three segments and a paw; `WolfModel` poses it.
 The head has a broad skull with a ruff of fur spikes down each cheek, a mane of them round the neck and hackles along the back (`WolfShape.FurSpikes`), and fangs, front teeth and cheek teeth in both jaws.
@@ -805,7 +818,7 @@ A stance moves the paw back at exactly the body's speed, so paws stay where they
 The gallop takes about two and a half strides a second, a few more the faster (`WolfModel.GallopStride`, after Heglund, Taylor and McMahon 1974), so a faster gallop mostly reaches further; it runs a little low (`WolfModel.GallopLow`) so the forelegs reach the ground ahead, and in its floats the body rises and falls under gravity, the legs taking its weight like springs on the ground between them (`WolfModel.Bounce`).
 Galloping, the hind paws pass outside the fore, which land close to one line.
 A change of motion, or of a motion's wary or calm form, blends from the last shown pose over a short smoothstep: the body's angles go in between and each paw goes from where it is in one pose to where it is in the other (`WolfModel.Blended`), so standing, walking, trotting, galloping, leaping and recoiling run into each other without a paw on the ground in both leaving it.
-A wolf turns as people do (`WolfModel.Turning`, `WolfModel.TurnToward`): its neck and head turn toward a new heading first and the body follows, leaning into the turn at a gallop; one struck turns straight to its hitter, and one tugging, lunging or feeding is turned by that motion.
+A wolf turns as people do (`WolfModel.Turning`, `WolfModel.Face`): its neck and head turn toward a new heading first and the body follows, leaning into the turn at a gallop; one struck turns straight to its hitter (`WolfTurns.StruckTurn`), and one tugging, lunging or feeding is turned by that motion.
 Reversing at speed, a wolf's body faces the way it came for a moment while it moves the other way; it brakes then (`WolfModel.Brake`), the forelegs braced out ahead and the paws sliding, instead of running backward.
 The path is the simulation's, unchanged: the brake is only drawn.
 
@@ -813,8 +826,8 @@ The path is the simulation's, unchanged: the brake is only drawn.
 
 - a throat leap fixes its direction before it springs.
   The wolf rises under gravity and its jaws can catch the player at landing.
-  On a hit the wolf keeps its jaws on the player's throat as they fall and while they lie on the ground (`FallBackView.Throat`);
-- a wolf that recoils from a swing (`Wolf.Stagger` rising) hops back `World.KnockBackDistance`, moving only while in the air, at an even pace and rising and falling under gravity (`WolfModel.HopSeconds`), and ducks low once it has landed before rising wary; where the blow reaches a machine a moment before the swing it shows comes down (`ActorAnimation.Contact`), the wolf stands until it does (`WolfModel.Struck`);
+  On a hit the wolf keeps its jaws on the player's throat as they fall and while they lie on the ground (`Knockdown.Throat`);
+- a wolf that recoils from a swing (`Wolf.Stagger` rising) hops back `World.KnockBackDistance` as the game throws it, moving only while in the air, at an even pace over `World.KnockBackSeconds` and rising and falling under gravity (`WolfModel.HopSeconds`, `WolfHunt.RecoverFromHit`), and ducks low once it has landed before rising wary; one pinning a player or feeding keeps its hold and recoils where it stands, and a feeding one then faces back in to its spot;
 - a snapping wolf (`Wolf.Snap`) takes its last stride as a gallop run low, head down, ears flat and jaws wide open
   (`WolfModel.Gallop`), or sinks onto its haunches when it bites from where it stands; it springs out with its jaws
   open and shuts them as it lands.
@@ -961,7 +974,8 @@ The extra steps use at most 4 milliseconds of work per frame before starting no 
 Outside a locked cabin, a wolf within a sleeper's sight radius triggers “You hear something” and restores normal speed, regardless of lighting.
 A locked cabin prevents both the warning and the slowdown. Sleep keeps healing the player either way.
 Hunger or thirst running out, an attack outdoors, or scratching at an unlocked cabin door wakes those affected and restores normal speed.
-Sleepers can choose Wake, and a press of W, A, S or D also wakes a straw-bed sleeper. At dawn everyone still asleep wakes.
+Sleepers can choose **Wake up** in a cabin or **Wake** on a straw bed.
+A press of W, A, S or D also wakes a straw-bed sleeper. At dawn everyone still asleep wakes.
 After an outdoor wake-up the window holds walking input through `StrawBedView.Rising`, then hands off facing the same way as the straw bed.
 A straw bed takes twenty leaves, lasts three full days from `Thing.BedBuiltAt` and refunds only within one hour.
 
@@ -986,7 +1000,8 @@ A player or worker killed in combat leaves a `HumanCorpse` for one in-game day m
 a save and load. It does not block movement or hold the victim’s inventory. When the living pose is visible, the
 body starts its fall from that pose. On the surface, a linked recovery box is still at the original spot but waits
 for the body to clear it before drawing. Until a pinned player respawns, their living pinned pose is drawn instead
-of a second body.
+of a second body, and their body lies on where they lay, the way they went over (`PlayerState.DownedToward`), with
+the recovery box past its feet; the wolves eating it stand round it there.
 
 Wolves eat bodies (`WolfMeals`). When a player dies and leaves a body, the wolves that hunted them stop hunting and
 eat (`WolfMode.Eat`, `Wolf.Meal`) the nearest body within `GameData.SmellRadius`. A patrolling or called wolf that
@@ -1053,15 +1068,15 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
   It runs at `WolfChase` times jogging speed and lengthens its stride to keep the same advantage over a faster runner.
   Within sight it closes in only to `WolfBodies.StandOff`, within biting reach, and backs off to it at a walk (`WolfBodies.BackOffSpeed`) from a player another wolf tugs toward it (`DoorTug.TuggedTo`).
   Wolves at a player keep their bodies apart (`WolfBodies.Body`, `WolfBodies.WolfHalfWidth`): one in another's way steps aside at `WolfBodies.SideStepSpeed`, unless it holds the player.
-  A hunting wolf's body faces the way it runs, or its player while it stands, creeps or backs off (`Wolf.Heading`, `WolfHunt.Face`).
+  A hunting wolf means to face the way it runs, or its player while it stands, creeps or backs off (`Wolf.Heading`, `WolfHunt.Face`), and its body turns that way (`Wolf.Facing`).
 - **Bite.** Within `WolfSnap.Trigger` the wolf snarls and picks its landing (`WolfSnap.Commit`, `Wolf.SnapTo`): where its
   player will be after the last stride and the leap (`WolfSnap.Windup`, `WolfSnap.Flight`) if they keep their course
   at the jog or sprint they are in. It reckons from the newest position their window reported (`World.PlaceBiteTarget`), not from the server's
   glide behind it, and faces the landing (`Wolf.Heading`).
   While a bite goes by those reports the server's copy of the player moves only as they come in, so the pack keeps a
   runner's course until they have stood for `WolfHunt.CourseHeld` (`PlayerState.HuntCourse`).
-  From then on it does not follow them: standing still and a straight run are bitten, and a turn or setting off
-  gets clear. Its jaws close early on a player in their way as they pass (`WolfSnap.Passes`, `WolfSnap.InJaws`), such
+  From then on it does not follow them: standing still and a straight run are bitten, and a turn, setting off or
+  speeding up from a jog into a sprint gets clear, since it aimed for the pace they were in. Its jaws close early on a player in their way as they pass (`WolfSnap.Passes`, `WolfSnap.InJaws`), such
   as one who stopped, slowed or was staggered short of where it aimed.
   A runner coming at it who would be inside the leap by then is bitten sooner, as they come as near as it can bite
   from (`WolfSnap.SecondsToComeWithin`); one moving across or away gets the whole stride and leap.
@@ -1120,14 +1135,15 @@ Building keeps `Construction.DoorRoom` clear round every cabin's door spot, and 
   Each arrival at a door is numbered (`SaveState.DoorArrivals`, `PlayerState.DoorQueued`), so whoever came to it first goes in first, and a wolf takes out whoever came in last.
 - `Doorways.Indoors` is what wolves go by: inside, through the second half of `Entering` and the first half of `Leaving`.
 - A bite or a leap landing on a player out in the open at a door (`DoorTug.TugOut`) has that wolf take them by the waist (`Wolf.Tugging`) and tug them back out along `Doorways.OutOfDoor`, `DoorTug.TugDistance` or as far as open ground runs with room for the wolf behind them (`DoorTug.TugDistanceFrom`), in `DoorTug.Tugs` tugs over `DoorTug.TugSeconds` (`Tugged`, or `TuggedOff` while knocking), the way `DoorTug.TugProgress` paces it, with one `tug_scream` through the tug.
-  The world moves the player there when the tug ends; meanwhile the wolf stands `DoorTug.TugReach` behind them, or where it stood with no open ground there, and no other wolf leaps.
+  The world moves the player there when the tug ends; meanwhile the wolf lunges in at `DoorTug.LungeSpeed` and stands behind them with its jaws at their waist (`DoorTug.HoldSpot`), as far behind as its model reaches at the height the waist is drawn at, up on the cabin's step or off it, nearer as it rears back in a heave (`DoorTug.TugBite`, `CabinTreads.HeightAt`), or where it stood with no open ground there, and no other wolf leaps.
+  A copy of the world on another machine keeps the wolves holding a tugged player on the body as it draws them (`DoorTug.KeepHeld`), so a copy behind the game's updates still has the jaws on the waist.
   A hit knocks the wolf back (`Wolf.Stagger`): the player stands free as far out as it got them.
   The wolf then lets go and bites no sooner than a second later; at half health or less it ends as the last tug lands (`DoorTug.Heave`) and it pins them, otherwise the player stands free where the tug left them, and goes in again only when they go for the cabin.
 - While one wolf tugs, another that comes within `DoorTug.SideWithin` of the player takes the side it is on, or the other when that one is taken or has no open ground (`DoorTug.TakeSide`, `Wolf.Side`, a `BodySide`), one wolf a side.
-  It bites once as it takes hold, or as soon after as its last bite is a second behind it (`DoorTug.BiteArm`, `Wolf.SideBitten`), stands `DoorTug.SideReach` to that side and bites no more (`DoorTug.Hold`) until the tug ends or it is hit.
+  It bites once as it takes hold, or as soon after as its last bite is a second behind it (`DoorTug.BiteArm`, `Wolf.SideBitten`), lunges in to stand out at that side turned in to the forearm, with its jaws on it where the arm is drawn (`DoorTug.SideHold`), and bites no more (`DoorTug.Hold`) until the tug ends or it is hit.
   A wolf with no side to take, with both held, without open ground or not out of the door yet, waits at biting distance and snaps again once the tug has ended (`WolfSnap.Start`).
-  A player a wolf takes out of a cabin has no sides to take until `DoorTug.OutOfDoorBy` into the tug, when they are out of its door.
-  `TugView.ShowHolding` draws it reared up (`WolfModel.Rearing`, `WolfModel.Rear`) as steeply as puts its jaws on the player's forearm as their rig draws it, its forepaws on their flank and its hind paws on the ground.
+  While any of a tugged player's body is still in a cabin's door frame (`DoorTug.InDoorFrame`: further in from the door point than the door, less a body's half width), they have no sides to take, and every other wolf hunting them waits where it stands (`WolfHunt.Hunt`), so none comes onto the steps or into the cabin's wall.
+  `TugView.ShowHolding` draws it there reared up (`WolfModel.Rearing`, `WolfModel.Rear`) as steeply as puts its jaws at the height of the player's forearm as their rig draws it, its forepaws on their flank and its hind paws on the ground.
   Each captured arm opens out at the elbow as the wolf takes its weight. With both arms held, the chest comes up.
 - `Leaving` puts the player on the doorstep and takes `Doorways.LeaveSeconds`.
   Anyone knocking on that door goes `Aside` to `Doorways.AsideSpot`, a step along `Doorways.AsideWay`, and steps in once the leaver is through the doorway, in the order they came, while the leaver keeps `Doorways.MakeWay` to the other side; a player just standing at the door stays put, and the leaver ends `Doorways.ClearOf` beside them.
@@ -1141,14 +1157,16 @@ The simulation moves the player through each doorway stage (`DoorwayPath.At`), h
 The host sends the path's starting point and the current body position, and `DoorwayView.AtDoor` draws that position.
 A tugged player faces the door, bends over and steps back with each tug (`ActorAction.Tugged`).
 The wolf braces its forelegs and throws its weight back with its jaws on the player's waist (`WolfModel.Tug`).
-On the two treads of the step and the floor (`StairSteps.StepEdges`) the body heads for the tread of the boot that bears its weight, rising onto the other boot's tread as one lifts off behind, and lowering ahead of a boot about to step down (`StairSteps.OnSteps`).
+To reach a waist up on the step it lifts its neck no more than `WolfModel.TugNeckRaise`, tipping its head down as the neck rises so the muzzle stays near level, and rears its chest for the rest (`WolfModel.ReachedUp`).
+On the two treads of the step and the floor (`CabinTreads.StepEdges`) the body heads for the tread of the boot that bears its weight, rising onto the other boot's tread as one lifts off behind, and lowering ahead of a boot about to step down (`StairSteps.OnSteps`).
 It gets there over several frames, carried from frame to frame in `ActorState.Lift`, never higher than a boot on the ground reaches down to its tread toe first, never lower than a leg bearing the weight alone bends, and never dropping faster than falling.
 A knee bends to put a boot on a higher tread, so no boot sinks into the step; a boot a tug drags off a tread's edge hangs over the lower one while the body falls onto it.
-Every takedown falls the player backward onto their seat and back (`ActorAction.FallBack`, `FallBackView.FallBack`, `FallBackView.FallPath`), facing the wolf after a leap; a leaping or pinning wolf puts its forepaws on the player's chest (`FeedingSpots.PawsOnChest`), astride with its hind paws wide of the legs, while the player's hands push its head off by the jaw within reach, or by the neck when the jaw is too close, elbows out at the sides (`WolfModel.NeckLine`, `ArmReach.ArmTo` with an elbow direction and `ActorRig.RollArm`), and every other wolf feeding there stands perpendicular to the body at the part of it nearest to it where it touches neither another wolf nor the player's arms (`FeedingSpots.FreeSpot`, `WolfModel.Volumes`), keeping that spot while it stays free.
+Every takedown falls the player backward onto their seat and back (`ActorAction.FallBack`, `FallBackView.FallBack`, `Knockdown.FallPath`), facing the way the game records (`PlayerState.DownedToward`): the wolf after a leap; a leaping or pinning wolf puts its forepaws on the player's chest (`FeedingSpots.PawsOnChest`), astride with its hind paws wide of the legs, while the player's hands push its head off by the jaw within reach, or by the neck when the jaw is too close, elbows out at the sides (`WolfModel.NeckLine`, `ArmReach.ArmTo` with an elbow direction and `ActorRig.RollArm`), and every other wolf feeding there faces in to the body at the free spot nearest it, along a side or round the head or the feet (`WolfFeeding.Spot`, `WolfFeeding.Seat`), keeping that spot while it stays free. A spot is free while the space the wolf takes up through its pulls (`WolfFeeding.FeederSpace`, measured on `WolfModel.FeedingVolumes`) stays clear of every other wolf feeding at the body and of the pinning wolf where it stands once the player lies (`WolfFeeding.PinnerSpace`). A wolf that finds no spot free goes back to patrolling (`WolfFeeding.TakeSpot`), and a patrolling wolf passes over a pinned player or a body with no spot free (`WolfFeeding.RoomAt`). While a player is down, nothing nudges the pack apart (`WolfBodies.KeepApart`), so each wolf comes onto its spot and feeds.
+The game walks it there and the view draws it there, its jaws at the body's side (`WolfFeeding.BiteAhead`, `WolfModel.FeedingBite`); a body left by a death lies where it lands (`CombatCorpses.Landing`), or for a pinned player where they lay.
 Feeding wolves close their jaws low, rock back over their hind paws, then release and reach down for the next bite.
-A wolf choosing a spot leaves room for its neighbor's present pose and the whole feeding pull.
-A wounded player tugged out falls backward still facing the door, and the wolf lets go, steps round to the side of them it stands on, their left for one straight behind them (`Wolf.LungeFrom`), and lunges onto the throat from there as they land.
-A player knocking on the door stands on the lower tread, with the front boot on the upper one, and steps back down off it when done.
+A wounded player tugged out falls backward still facing the door, and the wolf lets go, steps round to the side of them it stands on, their left for one straight behind them (`Wolf.LungeFrom`), and lunges onto the throat from there as they land (`WolfHunt.LungeStart`, `WolfHunt.LungeEnd`).
+A wolf that leapt stands over the falling player with its jaws on the throat (`WolfHunt.OverThroat`, `WolfHunt.PinReach`), which the game follows down by the player's fall clock (`PlayerState.DownedFor`, `Knockdown.Throat`).
+A player knocking on the door stands on the lower tread, with the front boot on the upper one, and steps back down off it when done, over `DoorwayPath.StepUpSeconds`, which the game times so blows and bites find the body there (`PlayerState.SteppingDown`, `Doorways.SteppingDown`).
 #### Wolves at a cabin's door
 
 `DoorCheck` (`src/actors/enemies/wolf/DoorCheck.cs`, `World.DoorCheck`) runs a wolf's door check at a cabin with someone inside, a `DoorCheckStage` stage on `Wolf.DoorCheck` at `Wolf.DoorCheckCabin`, timed by `Wolf.DoorCheckTime`.
@@ -1161,13 +1179,14 @@ A wolf whose player got inside goes there (`DoorCheck.Follow`), and so does a pa
 - `Prying`, `Opening`, `Staring` (with a growl) and `Launching` last `PrySeconds`, `OpenSeconds`, `StareSeconds` and `LaunchSeconds`.
   From `Prying` on the key does not turn, nobody steps in past the wolf, and nobody steps out from the first scratch on (`DoorCheck.Forcing`, `DoorCheck.AtDoor`).
 - `TakingOut`: the wolf bites the last player who came in (`PlayerState.DoorQueued`), puts them at the door point as `Doorway.Tugged` and tugs them out as `DoorTug` does; the wolves that waited hunt that player.
-- A struck wolf, an emptied cabin or a fire lit at the door ends the door check.
+- A struck wolf, an emptied cabin or a fire lit at the door ends the door check. One that ends as it launches itself into the cabin walks straight out through the door at a trot before it goes on (`DoorCheck.WalkOut`).
 
-`DoorCheckView` (`src/actors/enemies/wolf/display/DoorCheckView.cs`) draws the door check from the stage and its seconds alone (`DoorCheckView.Clock`), so the world and `InsideDoorPOV` agree.
+`DoorCheckView` (`src/actors/enemies/wolf/display/DoorCheckView.cs`) draws the door check from the stage and its seconds alone (`DoorCheckPath.Clock`), so the world and `InsideDoorPOV` agree.
+The game stands the wolf where its door check has it at each moment (`DoorCheckPath.Placement`, `DoorCheck.Tick`), and the view draws it there.
 The cabin's door opens outward, so the wolf cannot push it in.
 It stands in front of the door's free half to scratch, its right forepaw raking the boards once for each scratch of the recording, then shuffles round to face the gap the free edge opens and puts its nose to the seam.
-Prying, it hooks its snout behind the edge and levers the door out toward itself in three pries, its nose following the edge (`DoorCheckView.Nose`, `DoorCheckView.NoseTo`); then it walks straight on along that line, in between the door and its frame, stands with its shoulders in the doorway looking at where whoever is inside watches from, the inside view's camera (`DoorCheckView.Watcher`, `WolfModel.LookingAt`), and springs in (`DoorCheckView.PoseAt`, `DoorCheckView.Placement`).
-Its paws stay where they stand while the body moves over them and step one at a time, timed by how far the body has come, each paw's height running from what it left to what it lands on (`StairSteps.HeightAt`, `WolfModel.Stood`, `WolfModel.ReachTo`).
+Prying, it hooks its snout behind the edge and levers the door out toward itself in three pries, its nose following the edge (`DoorCheckView.Nose`, `DoorCheckView.NoseTo`); then it walks straight on along that line, in between the door and its frame, stands with its shoulders in the doorway looking at where whoever is inside watches from, the inside view's camera (`DoorCheckView.Watcher`, `WolfModel.LookingAt`), and springs in (`DoorCheckView.PoseAt`, `DoorCheckPath.StandAt`).
+Its paws stay where they stand while the body moves over them and step one at a time, timed by how far the body has come, each paw's height running from what it left to what it lands on (`CabinTreads.HeightAt`, `WolfModel.Stood`, `WolfModel.ReachTo`).
 A paw stands on the highest tread under any part of its sole, from the heel to the tips of the toes (`DoorCheckView.Under`), so its toes are never in a tread's front.
 Springing in, it starts from the height and tip it stands at in the doorway (`DoorCheckView.DoorwayLift`, `DoorCheckView.DoorwayPitch`); each paw stays where it stands as the body springs on until it lifts, the forepaws lifting flat before they fold and tucking under the shoulders clear of the floor (`DoorCheckView.TuckBelow`).
 The door stands as far open as the wolf has levered and pushed it (`DoorCheckView.DoorDegrees`, `DoorwayView.PushDoor`): a table made once of the least opening that clears the hooked snout and every part of the wolf behind the door that is as high as the door's lower edge, which only grows and swings no faster than `DoorCheckView.SwingRate` until the launch.
@@ -1228,6 +1247,7 @@ A right click on the drawn wolf aims the swing at the wolf (`WorldView.PickWolf`
 Each wolf touched takes its own roll of the damage, the swing's own give or take its spread (`Swings.AxeDamage` times the axe's speed, `AxeSpread`), and is knocked back and left reeling (`World.Strike`).
 
 A damaging swing can hit a worker or another player in its path.
+It is tried against the player's body where it is drawn (`World.BodyOf`): at a cabin's door, along a tug out of its doorway, and, for one lying pinned, at their feet, middle and head where they lie (`World.BodyPart`); a wolf's bite goes by the same body (`WolfSnap.BitePosition`).
 The server checks the body against the same swing and applies its damage once. It does not hit the attacker.
 The axe, torch and fist pass below someone whose feet stand higher than the swing reaches (`SwingShape.High`).
 A damaging contact sends one `CombatImpact` with the actor, position, direction and actual health taken.
@@ -1315,6 +1335,8 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   Nearer than that it stops in the first body it passes through (`Shotguns.Nearest`, `Shotguns.Meets`): a wolf's line
   of round sections, a worker or another player on the shooter's level, or underground the den's wolf once it stands,
   each as high as it stands for a swing (`Swings.TopOf`).
+  A player is met where their body is drawn, as a swing meets them: at a cabin's door, along a tug, and, lying pinned,
+  at their feet, middle and head (`World.BodyPart`).
   Every body takes its pellets' damage (`Shotguns.PelletDamage` each) as one blow through `World.Strike`,
   `World.HurtByPlayer`, `World.HurtWorker` or `CaveDens.Shot`.
 - **Wounds.** A kill from within `Shotguns.CloseRange` rolls a `Wound`: a limb, or `Shotguns.HolesInTen` times in ten
@@ -1393,7 +1415,7 @@ Killed wolves leave a `wolf_corpse` resource that yields raw meat, which the sto
 `ResourcePanel` shows gatherable items in read-only slots with live stock counts.
 Leaf spots show a second slot for acorns, and the lake shows a water droplet in an unnumbered slot.
 
-- The valley starts with a leaf spot beside each oak where ground allows it (`World.LeavesPerSpot`).
+- The valley starts with leaf spots beside oaks and some mangroves where ground allows it (`World.LeavesPerSpot`).
 - Loose stones and sticks (`loose_stone`, `stick`) sit on the baked scenery spots `Scenery.Loose` picks; `World.ScatterLoose` lays them when a world is made, and the view dresses the remaining spots with plants. Each gives 1 stone or 1 wood and does not come back.
 - `World.Chip` drops a loose piece within `GatherRules.ChipReach` of the target on `GatherRules.ChipChance` of
   successful player or worker hits. A pickaxe chips rock and ore. An axe drops an acorn from a tree.
@@ -1435,7 +1457,7 @@ The server counts shovel work for each hold.
 When enough work has accumulated, `GroundHoles.Finish` places a `Hole` on open ground away from sand if the player is still holding right mouse.
 Releasing early discards the work.
 The hole has one empty input slot.
-Inserting an acorn spends one from the stack and replaces the hole with a selectable oak nub.
+Inserting an acorn spends one from the stack and replaces the hole with a selectable nub.
 Empty holes disappear at dawn.
 The remove selector, buildings and gravel paths can clear an empty hole.
 `ResourcePanel` shows the wood count in a read-only item slot throughout the tree’s life.
@@ -1444,7 +1466,7 @@ Its status is **Planted** with a water slot until it takes five liters, then **G
 The full five liters start growth and are used up.
 `Thing.NextTreeStageAt` holds the next date on the world clock and `TreePlanting` checks only trees ready to grow.
 `Thing.TreeStage` records the completed days through saves, network updates and fog memories.
-A replanted oak grows linearly for ten full days, then becomes an adult and puts down one leaf spot next to its trunk.
+A replanted tree grows linearly for ten full days, then becomes an adult and puts down one leaf spot next to its trunk.
 Size and total wood for an adult use a common logarithmic curve, so daily gains taper with age.
 Each day adds the increase in whole wood units since the last, so it preserves wood already chopped.
 The valley's starting trees first grow at evenly spaced times over one day.
@@ -1474,7 +1496,11 @@ A double click takes it in hand. An equipped lantern follows the left hand throu
 Hotbar slots 1–6 hang their lanterns from the belt, slot 7 from the backpack, and slots 8 and 9 from the shoulders.
 All light regardless of the selected slot when they contain firebugs. Held and worn lanterns swing about their grips.
 The same lantern shows only once if it is both bound and held in hand.
-Right-click a lantern in the backpack, hotbar or world to see the firebug slot and access placement or pickup.
+Right-click a lantern in the backpack, hotbar or world to see the Firebugs slot and access placement or pickup.
+The Recipe map branches from Lantern to Firebug lantern.
+The card shows its name and Firebug shortcut, and its details explain how to give the lantern light.
+The first refill records that the settlement has made a Firebug lantern.
+A carried or visible lantern with a live firebug also shows that entry as made.
 
 ### Nettles and firebugs
 
@@ -2115,6 +2141,7 @@ Its rack hangs whatever each slot holds.
 
 Workers are tracked individually.
 `HireOffers` in `GameTables` lists hiring deals, and each worker keeps the daily wage of the deal they were hired on (`Worker.Wage`).
+The worker page reserves two rows for the carrying slots, and the grid shows the current `Inventory.ShownSlots`.
 
 #### Jobs
 

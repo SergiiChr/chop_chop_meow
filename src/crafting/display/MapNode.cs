@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 /// <summary>An item card and its links to required tools and additional resources.</summary>
 public partial class MapNode(World world, string item, Action<string> choose, Action<string> jump, Action<string> openItemTree) : Control {
     public const float Width = 205, Height = 59, RowPitch = 81;
-    private const float SlotSide = 40, Chip = 23;
+    private const float SlotSide = 40, Chip = 23, NameHeight = 22;
     public static readonly StyleBoxFlat ToolChip = Style.Flat(Style.SlotFill, 11, 0, Style.Mustard, 2);
     public static readonly StyleBoxFlat ResourceChip = Style.Flat(Style.SlotFill, 11, 0, Style.Sky, 2);
     private static readonly StyleBoxFlat KnownCard = Style.Flat(new Color("344f55"), 10, 0, new Color("658982"), 1);
@@ -58,6 +58,9 @@ public partial class MapNode(World world, string item, Action<string> choose, Ac
 
         var recipe = data.RecipeOf(item);
         MapBuilding? building = data.TryBuilding(item, out var kind) ? MapBuilding.Of(data, kind) : null;
+        string how = building != null ? "Build" : recipe != null ? Where(data, recipe)
+            : data.Sources[item] is { ShowHowOnCard: true } entry ? entry.How : "";
+        bool showsHow = how.Length > 0;
         var name = Style.Text("", 16, Style.Rim, Style.Head);
         name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         card.AddChild(name);
@@ -73,10 +76,10 @@ public partial class MapNode(World world, string item, Action<string> choose, Ac
             icon.SelfModulate = card.Tint;
             name.Text = caption;
             name.HorizontalAlignment = shown ? HorizontalAlignment.Left : HorizontalAlignment.Center;
-            name.Position = shown ? new Vector2(56, 4) : ItemIcon.Position;
-            name.Size = shown ? new Vector2(Width - 64, 22) : ItemIcon.Size;
-            if (shown) source.Text = building != null ? "Build" : recipe != null ? Where(data, recipe) : data.Sources[item].How;
-            source.Visible = shown;
+            name.Position = shown ? new Vector2(56, showsHow ? 4 : (Height - NameHeight) / 2) : ItemIcon.Position;
+            name.Size = shown ? new Vector2(Width - 64, NameHeight) : ItemIcon.Size;
+            source.Text = shown ? how : "";
+            source.Visible = shown && showsHow;
             QueueRedraw();
         };
         card.Changed += RefreshDetails;

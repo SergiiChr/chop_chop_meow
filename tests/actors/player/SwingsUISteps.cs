@@ -89,7 +89,7 @@ public partial class Game {
     /// that way: with no key held Space swings the way the body faces, and a body standing by a station it works
     /// faces the station. A swing roots the player, so the key does not walk them while it is asked for or under way.
     /// </summary>
-    private static Task AimingAtTheSwingAim(Func<Task> step) => Holding(Key.A, step);
+    private Task AimingAtTheSwingAim(Func<Task> step) => Holding(Key.A, step);
 
     /// <summary>How high on a wolf's back a check clicks it, in metres.</summary>
     private const float WolfBack = .75f;
