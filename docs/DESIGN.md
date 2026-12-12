@@ -2132,6 +2132,7 @@ Its rack hangs whatever each slot holds.
 
 Workers are tracked individually.
 `HireOffers` in `GameTables` lists hiring deals, and each worker keeps the daily wage of the deal they were hired on (`Worker.Wage`).
+The worker page reserves two rows for the carrying slots, and the grid shows the current `Inventory.ShownSlots`.
 
 #### Jobs
 

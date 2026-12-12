@@ -1496,6 +1496,7 @@ Choosing from the list sends the worker to a known spot, even if it is out of vi
 If there is no suitable spot yet, they keep the job and try again when one becomes known or available.
 
 - **Hands and tool.** The page shows what they carry, 12 items in all, and the tool they hold in a slot of its own.
+  The window keeps the same size as carrying slots appear and disappear.
   While you stand within reach, these slots work like a building's: left click picks a stack up, right click half, Shift or Ctrl sends it to the backpack.
   A stack put on their hands is theirs to carry to where it goes.
   The tool slot takes a tool, bucket or bottle.
