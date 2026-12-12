@@ -2308,6 +2308,7 @@ Dawn wages, settled strikes and hiring payments draw on every wage slot before t
 #### Price sheet
 
 The price sheet stays open beside the trading post while the player ships, hires or edits filters.
+The side panel sets its position after building the selected tab and price sheet, so its frame fits both when switching tabs.
 The price sheet shows `SaveState.Prices`, a snapshot of sale prices.
 It is taken when a cart returns, or when a worker on the trading post's deliveries job comes back from a price errand (`Worker.Errand`).
 Trades always use the live price, so the sheet can be out of date.
