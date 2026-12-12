@@ -55,15 +55,15 @@ public static class FirebugShape {
     }
 
     /// <summary>
-    /// Moves a firebug's model to where the world has it, as fast as a dart and no faster, bobbing as it flies, and
-    /// sets its glow.
+    /// Moves a firebug's model to where the world has it, gliding there between the world's updates as every body does
+    /// (<see cref="Net.Glide"/>), bobbing as it flies, and sets its glow.
     /// </summary>
     /// <param name="at">Where the world has it on the ground now, hovering included.</param>
     /// <param name="elapsed">Seconds the view has run, which its bobbing and glow go by.</param>
-    public static void Fly(FirebugProp prop, int id, Vector2 at, float dartSpeed, float elapsed, float dt) {
+    public static void Fly(FirebugProp prop, int id, Vector2 at, float elapsed, float dt) {
         var target = WorldView.To3(at, Height + Bob * MathF.Sin(elapsed * (1.1f + Thing.Variation(id, 24)) + id));
-        // A dart is drawn at its own speed, with a little more to catch up, so the steps of the world's updates never show.
-        var drawn = prop.Drawn is Vector3 before && before.DistanceTo(target) < 4 ? before.MoveToward(target, dartSpeed * 1.4f * dt) : target;
+        // It glides between the world's updates as the bodies there do, so the steps never show and it is never far behind.
+        var drawn = prop.Drawn is Vector3 before && before.DistanceTo(target) < Net.MaxStep ? before.Lerp(target, 1 - MathF.Exp(-dt * Net.GlideRate)) : target;
         prop.Drawn = drawn;
         prop.Fly.Position = drawn - prop.Root.Position;
         float glow = Ember * (1 + FlashGain * Flash(id, elapsed));

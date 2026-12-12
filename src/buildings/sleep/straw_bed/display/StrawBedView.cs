@@ -8,7 +8,7 @@ internal sealed class StrawBedView {
     private float down;
     private Thing? bed;
 
-    private const float RigHips = FallBackView.FallHips;
+    private const float RigHips = Knockdown.FallHips;
     internal const float HandOn = .43f, ForearmOn = .72f, SecondHandOn = .79f, SecondHandOff = .89f, BothBootsOnUntil = .57f;
     private const float BootHalfWidth = .059f, ElbowRadius = .043f;
     private static readonly Vector3 Handhold = new(.275f, StrawBed.Top + .009f, -.255f);

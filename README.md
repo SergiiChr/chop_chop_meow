@@ -86,7 +86,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --steel-vessels` | Show a cabin's ladder and roof barrel, standing and stacked barrels, and vessels on the tool rack, with `--zoom`, `--camera-turn` and `--camera-pitch` for a closer look |
 | `--showcase --doorway queue` | Play two players at a cabin's door under the game's rules: `queue` (both walk up, one steps in, the other follows and knocks), `occupied` (one knocks while the other is inside, then stands aside as the other steps out and goes in), `wolf` (wolves tug each out of the doorway at dusk), `wounded` (a badly hurt player tugged out and pinned), `locked` (a wolf scratches at the locked door of a cabin with a player inside and goes away), `forced` (a wolf forces the unlocked door and takes the player out), `pair` (the same with two players inside, seen by the one left inside) `pack` (three wolves, two waiting behind the one at the door), `sides` (three wolves at a player stepping in: one tugs them out and one takes each arm) or `takedown` (the same with a player hurt enough to go down, pinned and fed on; the scene keeps them alive); `--panel` opens the cabin's page beside the scene; `--zoom` brings the camera closer and `--camera-turn 90` turns it that many degrees round the player, and `--camera-pitch 89` looks down from that angle |
 | `--showcase --shotgun-scene shoot` | Play a player with a loaded makeshift shotgun on open ground at dusk through the game's own keys and rules: `aim` (the aim swept round), `step` (steps each way under a steady aim), `shoot` (both barrels, the reload and a shot on the move), `empty` (both barrels with no shells left, then R throwing the casings out), `sprint` (the gun lowered in a sprint), `kill` (four wolves shot from 3 m), `people` (a worker and another player shot from 3 m), `butt` (the butt driven at a wolf), `torch` (steps, both barrels, the reload and a sprint with a lit torch in the left hand), `look` (from the player's eyes: a shot at the ground, at a wolf and over the trees), `misfire` (a fatal misfire and the parts it scatters), `service` (a Damaged shotgun serviced, with `--panel` to open the station page) or `press` (three shells pressed at a weapon station); takes `--zoom`, and `--shotgun-first-person` to see it from the player's eyes |
-| `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it), `fight` (two snap at a player who swings an axe at them), `weave` (two chase a player who sprints swapping diagonals), `dodge` (a player steps aside from each bite and chops the wolf that missed), `flee` (two bite a player who sprints straight), `meet` (two come at a player with an axe, left to the keys), `practice` (in daylight two come at a player with an axe and a pickaxe on the hotbar, whose health stays full, left to the keys), `circle` (in daylight one walks round in a circle and never attacks, for trying swings on, and `--wolf-track /absolute/file.csv` writes down every frame of it: where the player and the wolf are and face, where the wolf is drawn, the keys held and the buttons pressed, the pointer, the swing and how near its tool is to the wolf) or `hits` (one stands in one place after another while the player chops, sweeps and swings a pickaxe at it, each verdict said and logged); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
+| `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed, or patrol on once no room is left), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it), `fight` (two snap at a player who swings an axe at them), `weave` (two chase a player who sprints swapping diagonals), `dodge` (a player steps aside from each bite and chops the wolf that missed), `flee` (two bite a player who sprints straight), `meet` (two come at a player with an axe, left to the keys), `practice` (in daylight two come at a player with an axe and a pickaxe on the hotbar, whose health stays full, left to the keys), `circle` (in daylight one walks round in a circle and never attacks, for trying swings on, and `--wolf-track /absolute/file.csv` writes down every frame of it: where the player and the wolf are and face, where the wolf is drawn, the keys held and the buttons pressed, the pointer, the swing and how near its tool is to the wolf) or `hits` (one stands in one place after another while the player chops, sweeps and swings a pickaxe at it, each verdict said and logged); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
@@ -1086,6 +1086,8 @@ Piles and barrels name one resource and have no A.
 A row shows its items in the order they were added.
 The item list that **+** opens shows items in groups, each simplest first: what is gathered, grown or bought, then materials, tools, containers and food, and last crates of goods.
 Bottles, buckets and barrels come among containers twice: empty, which takes only empty ones, and holding each liquid, such as "Steel bucket of water", which takes them at any fill.
+Filled bottles show the liquid in the bottle icon, while filled buckets and barrels show a small drop for the liquid beside the container.
+Mixed crates show the crate icon.
 No storage names a bare liquid such as water: placed barrels and stations take liquids.
 A tool station holds buckets and bottles only empty: a worker done with one that still holds something stores it like a load.
 **Clear** takes everything off both rows, so nothing goes in or out.
@@ -1497,6 +1499,7 @@ Choosing from the list sends the worker to a known spot, even if it is out of vi
 If there is no suitable spot yet, they keep the job and try again when one becomes known or available.
 
 - **Hands and tool.** The page shows what they carry, 12 items in all, and the tool they hold in a slot of its own.
+  The window keeps the same size as carrying slots appear and disappear.
   While you stand within reach, these slots work like a building's: left click picks a stack up, right click half, Shift or Ctrl sends it to the backpack.
   A stack put on their hands is theirs to carry to where it goes.
   The tool slot takes a tool, bucket or bottle.
@@ -1706,10 +1709,11 @@ Once it has snarled it does not follow you any more: it leaps along one straight
 Wolves leave room for packmates to land and run aside if they are too close to leap and blocked from backing up.
 Its jaws close as it lands.
 A bite that connects knocks you a short step and takes your feet for 0.3 seconds, and the wolf skids to a stop before it turns to come again.
+Any blow that does not bring you down does the same, a den wolf's bite or a friend's swing alike.
 Both bodies hold still for a moment as a bite or a blow lands.
 Standing still, a straight jog and a straight sprint are all bitten.
 Running at the wolf brings you into its jaws sooner, with next to no warning.
-To get clear, get off its line after the snarl: turn, or set off from standing.
+To get clear, get off its line after the snarl: turn, set off from standing, or break from a jog into a sprint, since it aimed for the pace you were in.
 Its jaws are open from the snarl on and close on anyone in their way, so stopping or slowing in front of a wolf that chases you does not save you.
 A turn takes a moment to swing round, so it gets clear when made up to about half a second after the snarl.
 A blow that lands before the jaws close interrupts the bite.
@@ -1894,7 +1898,7 @@ At half health or less, its third tug takes you straight over onto your back abo
 Hit the wolf while it tugs someone and it lets go of them.
 No other wolf takes you down while one tugs you.
 While it tugs, one more wolf can take each of your sides, the side it comes from: it rears up, sets its forepaws on you and takes your forearm in its jaws and holds on until the tug ends, biting once: as it takes hold, or a second after its last bite if that was more recent.
-A player a wolf takes out of a cabin has to be out of its door first, about 0.6 seconds into the tug.
+While a wolf tugs a player out through a cabin's door, the other wolves wait where they stand until the player's whole body is out past the door frame, and only then come in and take their sides.
 
 You stay in until you press Step outside in its panel.
 Stepping out takes about 1.5 seconds, and wolves can reach you for its second half, once you are out of the doorway.
@@ -1939,8 +1943,9 @@ A player left inside goes on seeing the other one dragged out for a moment befor
 At half health or less, away from fire and shelter, a nearby wolf takes a running leap at your throat.
 A sharp turn across the leap during a Shift sprint can dodge it too.
 If it catches you, the wolf pins you, the pack rushes in to feed and you die within seconds.
+Each wolf feeds at a spot of its own, at your side, head or feet, clear of the others; one that finds no room left goes back to patrolling.
 Wolves that kill you by a pin or a bite eat your food, but leave canned food and empty jam bottles in the recovery box.
-Wolves eat any body they smell, a player's or a worker's, each going to the one nearest it.
+Wolves eat any body they smell, a player's or a worker's, each going to the one nearest it with room left round it.
 A body feeds them for one in-game hour of eating in all and stays where it lies after that.
 The wolves that ate it are then fed and go back to their den for the night.
 While they eat, wolves notice only a player they can see, and leave the body to hunt them.

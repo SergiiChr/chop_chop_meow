@@ -112,10 +112,13 @@ public sealed class WolfPatrols(World world) {
         for (int i = s.Wolves.Count - 1; i >= 0; i--) {
             var wolf = s.Wolves[i];
             if (WolvesRetreat && wolf.Mode != WolfMode.Home) GoHome(wolf);
-            if (wolf.Target != 0 || wolf.Jump != null) continue;
-            if (wolf.DoorCheck != DoorCheckStage.None) { world.DoorCheck.Tick(wolf, dt); continue; }
-            if (world.WolfHunt.RecoverFromHit(wolf, dt)) continue;
-            float step = dt * (wolf.Aggressive ? world.WolfHunt.RunSpeed : data.WolfTrot) * world.WadingPace(wolf.Pos);
+            // A wolf by a blow that has just landed holds still for a moment, as it is drawn: its tick is that much shorter.
+            float own = dt - world.HitStopLeft(wolf.Pos);
+            if (wolf.Target != 0 || wolf.Jump != null || own <= 0) continue;
+            if (wolf.DoorCheck != DoorCheckStage.None) { world.DoorCheck.Tick(wolf, own); continue; }
+            if (world.WolfHunt.RecoverFromHit(wolf, own)) continue;
+            if (world.DoorCheck.WalkOut(wolf, own)) continue;
+            float step = own * (wolf.Aggressive ? world.WolfHunt.RunSpeed : data.WolfTrot) * world.WadingPace(wolf.Pos);
             var from = wolf.Pos;
             switch (wolf.Mode) {
                 case WolfMode.Patrol:
@@ -180,7 +183,7 @@ public sealed class WolfPatrols(World world) {
         wolf.Leap = wolf.Snap = wolf.Recover = wolf.Skid = wolf.Attack = 0;
         wolf.Threaten = wolf.Circle = 0; WolfCounter.Clear(wolf);
         wolf.Feeding = wolf.Pinning = wolf.Tugging = wolf.Growled = wolf.Sprinted = false; wolf.LungeFrom = Vector2.Zero; wolf.Route.Clear();
-        wolf.Meal = 0;
+        wolf.Meal = wolf.FeedSpot = 0;
         wolf.LetGoOfArm(); wolf.EndDoorCheck();
     }
     /// <summary>
@@ -188,6 +191,7 @@ public sealed class WolfPatrols(World world) {
     /// cabin's door; returns whether it did.
     /// One that finds them out of its sight first turns to them from the way it <paramref name="went"/>, then howls before it goes after them.
     /// It leaves alone each player it ran from, until it has been out of smell range of that one.
+    /// It leaves alone a pinned player with no spot left round them to feed at.
     /// </summary>
     internal bool Smell(Wolf wolf, float within, Vector2 went = default) {
         var (s, data) = (world.S, world.Data);
@@ -195,7 +199,8 @@ public sealed class WolfPatrols(World world) {
             if (!InSmell(wolf, wolf.Shunned[i])) wolf.Shunned.RemoveAt(i);
         PlayerState? prey = null;
         foreach (var p in s.Players)
-            if (p.RespawnIn <= 0 && p.CaveFloor == null && !Doorways.Indoors(p) && !wolf.Shunned.Contains(p.Id) && p.Pos.DistanceTo(wolf.Pos) <= within && (prey == null || p.Pos.DistanceTo(wolf.Pos) < prey.Pos.DistanceTo(wolf.Pos))) prey = p;
+            if (p.RespawnIn <= 0 && p.CaveFloor == null && !Doorways.Indoors(p) && !wolf.Shunned.Contains(p.Id) && p.Pos.DistanceTo(wolf.Pos) <= within && (prey == null || p.Pos.DistanceTo(wolf.Pos) < prey.Pos.DistanceTo(wolf.Pos))
+                && (!p.Mauled || world.WolfFeeding.RoomAt(wolf, p))) prey = p;
         if (prey == null) return false;
         Patrol(wolf, wolf.Heading);
         wolf.Target = prey.Id;
