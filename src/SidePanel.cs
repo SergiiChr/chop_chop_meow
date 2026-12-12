@@ -187,7 +187,7 @@ public partial class SidePanel : MovableWindow {
         toolsShown = false;
         Workers.Clear(redrawing);
         if (!redrawing) Details.Close();
-        OffsetLeft = LeftEdge; scroll.ScrollVertical = 0;
+        scroll.ScrollVertical = 0;
         Bag.Clear();
     }
 
@@ -308,10 +308,15 @@ public partial class SidePanel : MovableWindow {
     public VBoxContainer SideBoard(StyleBox look, float width) {
         board.AddThemeStyleboxOverride("panel", look);
         board.Visible = true; sheet.Visible = true; sheet.CustomMinimumSize = new Vector2(width, 0);
-        // The board opens to the left of a panel moved near the left edge of the screen, so the panel makes room for it.
-        if (ui.Size.X + LeftEdge - width - 56 is < 0 and float past) Shift(new Vector2(-past, 0));
-        OffsetLeft = LeftEdge - width - 56;
         return sheet;
+    }
+
+    /// <summary>Places the panel once the page and side board are built, so its frame fits their full size.</summary>
+    public void PlaceForPage() {
+        float boardSpace = board.Visible ? sheet.CustomMinimumSize.X + 56 : 0;
+        // The board opens to the left of a panel moved near the left edge of the screen, so the panel makes room for it.
+        if (board.Visible && ui.Size.X + LeftEdge - boardSpace is < 0 and float past) Shift(new Vector2(-past, 0));
+        OffsetLeft = LeftEdge - boardSpace;
     }
 
     /// <summary>Hands over the board's long list, so <see cref="Fit"/> sizes its scroll area to the room left; without <paramref name="rest"/> the rest of the board is measured.</summary>

@@ -29,6 +29,7 @@ public abstract partial class PagePanel : VBoxContainer {
     private void BuildWithBackpack() {
         Build();
         if (!panel.Bag.Filled) BagGrid(null);
+        panel.PlaceForPage();
     }
 
     /// <summary>Fills the page from the world and what it keeps; runs when it opens and whenever it is drawn again.</summary>

@@ -13,6 +13,7 @@ public partial class Game {
         await TestClean(CheckTradingPostSendsOnlyCratesOffOnACart);
         await TestClean(CheckPriceSheetBuysGoodsAndFetchNeedsAHiredWorker);
         await TestClean(CheckPriceSheetKeepsItsPlaceWhenFiltersOpen);
+        await TestClean(CheckTradingPostFitsItsContentsWhenSwitchingTabs);
     }
 
     private async Task CheckTradingPostSendsOnlyCratesOffOnACart() {
@@ -126,5 +127,25 @@ public partial class Game {
         RemoveThings(Hosted, t => t == sign);
         await CloseWithEsc();
         ApplyResolution(resolution);
+    }
+
+    private async Task CheckTradingPostFitsItsContentsWhenSwitchingTabs() {
+        var sign = Hosted.Add(ThingKind.Signpost, world.Player + new Vector2(2, 0));
+        await ClickOn(sign);
+        await Click(Named("coins")!);
+        var tabs = new[] { (Tab: "hardhat", Body: "hire_0", Name: "Workers"), (Tab: "coins", Body: "cart", Name: "Market") };
+        for (int round = 0; round < 2; round++) {
+            foreach (var (tab, body, name) in tabs) {
+                await Click(Named(tab)!);
+                var bounds = panel.GetGlobalRect();
+                var prices = OnPage("side_board")!;
+                var control = OnPage(body);
+                Require(prices.IsVisibleInTree() && bounds.Encloses(prices.GetGlobalRect())
+                    && control?.IsVisibleInTree() == true && bounds.Encloses(control.GetGlobalRect()),
+                    $"Town prices and the {name} controls must fit inside the Trading post after switching tabs. Panel {bounds}, prices {prices.GetGlobalRect()}, {name} control {control?.GetGlobalRect()}.");
+            }
+        }
+        RemoveThings(Hosted, t => t == sign);
+        await CloseWithEsc();
     }
 }
