@@ -7,10 +7,11 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
-    /// <summary>The UI checks of storage filters: the Everything entry, the cell marked A.</summary>
+    /// <summary>The item list and selected entries in the storage filter window.</summary>
     private async Task RunStorageUIChecks() {
         await TestClean(CheckEverythingComesFirstInTheItemListAndStandsAloneInItsRow);
         await TestClean(CheckPileFilterNamesOneResource);
+        await TestClean(CheckFilledVesselsAndMixedCratesShowFilterIcons);
         await TestClean(CheckItemListRunsByGroupSimplestFirst);
     }
 
@@ -52,6 +53,34 @@ public partial class Game {
         await Click(Named($"filter_in_{Water.Empty}")!);
         await Until(() => pile.Inventory.InputFilter.Count == 0 && ShownPage() == "Pile" && Named("filter_add_in") != null, "clicking bottles taking them off the empty pile", 2);
         Require(FindButton(panel, "Clear") != null, "The filter window's clear button must read Clear.");
+        await Click(Named("filters_close")!);
+        RemoveThings(Hosted, t => t == pile);
+        await CloseWithEsc();
+    }
+
+    /// <summary>A pile's item list shows filled vessels and mixed crates, and keeps the icon when picking a filter.</summary>
+    private async Task CheckFilledVesselsAndMixedCratesShowFilterIcons() {
+        var pile = await OpenFilters(ThingKind.Pile);
+        await Click(Named("filter_add_in")!);
+        string bottleOfWater = World.HoldingOf(Water.Empty, Water.Liquid);
+        (string Entry, string Icon, string? Badge)[] choices = [
+            (bottleOfWater, "water.png", null),
+            (World.HoldingOf(Water.Empty, BerryJam.Liquid), "jam_bottle.png", null),
+            (World.HoldingOf(Bucket.Item, Water.Liquid), "steel_bucket.png", "fresh_water.svg"),
+            (World.HoldingOf(Bucket.Item, BerryJam.Liquid), "steel_bucket.png", "berry_jam.svg"),
+            (World.HoldingOf(Barrel.Item, Water.Liquid), "steel_barrel.png", "fresh_water.svg"),
+            (World.HoldingOf(Barrel.Item, BerryJam.Liquid), "steel_barrel.png", "berry_jam.svg"),
+            (World.MixedCrate, "crate.png", null),
+        ];
+        foreach (var (entry, icon, badge) in choices) {
+            var cell = Named($"pick_{entry}") as ItemSlot;
+            var corner = cell?.FindChild("filter_badge", false, false) as TextureRect;
+            Require(cell?.Icon?.ResourcePath.GetFile() == icon && corner?.Texture?.ResourcePath.GetFile() == badge,
+                $"{world.FilterName(entry)} should show {icon}{(badge == null ? "" : $" with {badge}")} in the item list.");
+        }
+        await Click(Named($"pick_{bottleOfWater}")!);
+        await Until(() => Named($"filter_in_{bottleOfWater}") is ItemSlot { Icon: { } icon } && icon.ResourcePath.GetFile() == "water.png",
+            "the bottle of water with its icon in the input row", 2);
         await Click(Named("filters_close")!);
         RemoveThings(Hosted, t => t == pile);
         await CloseWithEsc();
