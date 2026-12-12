@@ -24,6 +24,7 @@ internal static class ShotgunChecks {
         Test(CheckAFurnaceInACaveStopsThePellets, data);
         Test(CheckAnAimThatIsNoNumberIsShotSouth, data);
         Test(CheckAShotKillsAnotherPlayerAndAWorkerInItsWay, data);
+        Test(CheckAShotHitsAPinnedPlayerWhereTheirBodyLies, data);
         Test(CheckOnlyAKillFromCloseLeavesAWound, data);
         Test(CheckAWorkerKilledFromCloseIsWoundedToo, data);
         Test(CheckAWoundedCarcassSurvivesASave, data);
@@ -201,6 +202,35 @@ internal static class ShotgunChecks {
         FireAt(world, gun, worker.Pos);
         Require(!world.Workers.Contains(worker), "a shot from 3 m should kill the worker");
         Require(world.Health == 100, "the shooter should not be hurt by their own shots");
+    }
+
+    /// <summary>
+    /// A shot hits a player a wolf has pinned where their body lies on its back: a shot at their feet, which slid out
+    /// toward the wolf, with the spot they stood on off the line of fire. The wolf on them bites them all the while, so the
+    /// shot is told by the same scene played out without it.
+    /// </summary>
+    private static void CheckAShotHitsAPinnedPlayerWhereTheirBodyLies(GameData data) {
+        float Health(bool shoot) {
+            var (world, guest, _) = Hosted(data);
+            // Only at night are wolves out to pin anyone.
+            RunUntilNight(world); ShutDens(world);
+            string gun = Arm(world);
+            guest.Pos = world.Player + Vector2.Right * 3;
+            SetNeeds(guest, health: 90);
+            // The wolf leapt from the guest's right, so their feet slide out to the right of where they stood.
+            var wolf = PlaceWolf(world, new Wolf { Pos = guest.Pos + Vector2.Right * .6f, Target = guest.Id });
+            world.As(guest, () => world.WolfHunt.Pin(wolf));
+            world.Tick(Knockdown.Seconds);
+            var (feet, _) = WolfFeeding.Lying(guest.Pos, guest.DownedToward);
+            Require(feet.DistanceTo(guest.Pos) > .6f, $"a pinned player's feet should lie over half a metre from where they stood, not {feet.DistanceTo(guest.Pos):0.00} m");
+            // The shooter stands 3 m south of the feet and shoots north at them.
+            world.Player = feet + Vector2.Down * 3;
+            // Firing plays the shot out for its length: without it the scene plays as long.
+            if (shoot) FireAtTheGround(world, gun, feet); else SnapTick(world, Shotguns.ShotSeconds);
+            return guest.Health;
+        }
+        float shot = Health(true), left = Health(false);
+        Require(shot < left, $"a shot at a pinned player's feet where they lie should hit them, leaving them at {shot} health, not {left} as with no shot");
     }
 
     /// <summary>A wolf killed from under 5 m is wounded, and the impact says so; one killed from further off is whole.</summary>

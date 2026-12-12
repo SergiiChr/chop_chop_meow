@@ -21,33 +21,86 @@ public static class WolfBodiesChecks {
         Test(CheckTwoWolvesAtOnePlayerKeepTheirBodiesApart, data);
         Test(CheckAWolfsHeightInTheWorldFollowsItsModel, data);
         Test(CheckAFeedingSpotLeavesRoomForTheWholePull);
-        Test(CheckAFeedingWolfKeepsClearOfAnotherLoweringItsHead);
+        Test(CheckTheSpaceFeedingAndPinningWolvesTakeCoversTheirModels);
+        Test(CheckEachWolfOfAPackRoundAPinnedPlayerFeedsOrPatrolsOn, data);
+        Test(CheckWolvesFeedingRoundAPinnedPlayerKeepClearOfEachOtherAndThePinningWolf, data);
+        Test(CheckABlowLeavesThePinningAndAFeedingWolfOnTheBody, data);
     }
 
-    private static void CheckAFeedingWolfKeepsClearOfAnotherLoweringItsHead() {
-        var feeder = new Wolf();
-        var neighbor = new Wolf();
-        var model = new WolfModel();
-        var lowering = new WolfModel();
-        var spots = new FeedingSpots(new Dictionary<Wolf, WolfModel> { [feeder] = model, [neighbor] = lowering });
-        var fallen = new ActorState();
-        var rig = new ActorRig(ActorSkin.Player);
-        FallBackView.FallBack(rig, fallen, fallen.Pose, 1, false, null, Vector3.Zero);
-        var line = FeedingSpots.BodyLine(fallen);
-        model.Root.Position = FeedingSpots.OnTheBody(model, line, .3f, BodySide.Left).At;
-        var free = spots.Place(feeder, model, line, rig, 1);
-        // The neighbor stands nose to tail behind this spot. Its resting feeding pose clears the feeder,
-        // but its muzzle still reaches into the spot as it lowers its head from standing.
-        lowering.Root.Transform = new Transform3D(model.Root.Basis, free - model.Root.Basis.Z * 1.4f);
-        spots.Remember(new ListView<Wolf>([feeder, neighbor]));
-        lowering.Feed(0, 1, false);
-        var besideSettled = spots.Place(feeder, model, line, rig, 1);
-        lowering.Stand(0, 1, false);
-        lowering.Feed(0, 1f / 60, false);
-        var besideLowering = spots.Place(feeder, model, line, rig, 1);
-        model.Root.Free(); lowering.Root.Free(); rig.Root.Free();
-        Require(besideSettled.DistanceTo(free) < .001f, "A feeding wolf should keep a spot that clears its neighbor.");
-        Require(besideLowering.DistanceTo(free) > .01f, "A feeding wolf should leave a spot its neighbor still occupies while lowering its head.");
+    /// <summary>
+    /// The space the game gives a feeding wolf and a wolf pinning a player covers each of them as drawn, through every
+    /// pull and shake, but for the pinning wolf's forelegs on the player's chest.
+    /// </summary>
+    private static void CheckTheSpaceFeedingAndPinningWolvesTakeCoversTheirModels() {
+        static float Outside((float Ahead, float Aside, float Up, float Radius)[] space, IEnumerable<(Vector3 At, float Radius)> volumes) =>
+            volumes.Max(v => space.Min(g => new Vector3(Math.Abs(v.At.X) - Math.Abs(g.Aside), v.At.Y - g.Up, v.At.Z - g.Ahead).Length() + v.Radius - g.Radius));
+        float feeding = Outside(WolfFeeding.FeederSpace, WolfModel.FeedingVolumes);
+        var toward = Vector2.Down;
+        var pinner = WolfHunt.OverThroat(Vector2.Zero, toward, float.PositiveInfinity);
+        float pinning = Outside(WolfFeeding.PinnerSpace, PinningVolumes(Placed(pinner, (-toward).Angle()), Knockdown.Throat(Vector3.Zero, toward, float.PositiveInfinity)));
+        Require(feeding < .005f && pinning < .005f, $"the space the game gives a wolf should cover its model, not leave it {feeding:0.000} m out feeding and {pinning:0.000} m out pinning");
+    }
+
+    /// <summary>
+    /// The wolves feeding round a pinned player keep their bodies clear of each other and of the wolf pinning them through
+    /// every pull, with their jaws on the body.
+    /// </summary>
+    private static void CheckWolvesFeedingRoundAPinnedPlayerKeepClearOfEachOtherAndThePinningWolf(GameData data) {
+        var (world, pinner, feeders, _) = PackOnAPinnedPlayer(data);
+        var body = WolfFeeding.Lying(world.Player, world.Me.DownedToward);
+        var throat = Knockdown.Throat(new Vector3(world.Player.X, 0, world.Player.Y), world.Me.DownedToward, float.PositiveInfinity);
+        var pinnerAt = Placed(pinner.Pos, pinner.Facing);
+        var pinning = PinningVolumes(pinnerAt, throat).Select(v => (pinnerAt * v.At, v.Radius)).ToList();
+        var crown = body.Feet + body.Length + body.Length.Normalized() * WolfFeeding.HeadPast;
+        static float Into(IEnumerable<(Vector3 At, float Radius)> a, IEnumerable<(Vector3 At, float Radius)> b) =>
+            a.Max(x => b.Max(y => x.Radius + y.Radius - x.At.DistanceTo(y.At)));
+        for (int i = 0; i < feeders.Count; i++) {
+            var at = Placed(feeders[i].Pos, feeders[i].Facing);
+            var feeding = WolfModel.FeedingVolumes.Select(v => (at * v.At, v.Radius)).ToList();
+            float intoPinner = Into(feeding, pinning);
+            Require(intoPinner <= 0, $"a wolf feeding at {feeders[i].Pos - world.Player} should keep clear of the wolf pinning the player, not come {intoPinner:0.00} m into it");
+            for (int j = i + 1; j < feeders.Count; j++) {
+                var other = Placed(feeders[j].Pos, feeders[j].Facing);
+                float intoOther = Into(feeding, WolfModel.FeedingVolumes.Select(v => (other * v.At, v.Radius)));
+                Require(intoOther <= 0, $"two wolves feeding at {feeders[i].Pos - world.Player} and {feeders[j].Pos - world.Player} should keep clear of each other, not come {intoOther:0.00} m into each other");
+            }
+            var jaws = at * WolfModel.FeedingBite;
+            var bite = new Vector2(jaws.X, jaws.Z);
+            float off = Geometry2D.GetClosestPointToSegment(bite, body.Feet, crown).DistanceTo(bite);
+            Require(off <= WolfFeeding.TrunkSide + .01f, $"a feeding wolf's jaws should close on the body, not {off:0.00} m from the middle of it");
+        }
+    }
+
+    /// <summary>
+    /// Four wolves come at a badly hurt player out in the open: one pins them, and each of the other three goes to a
+    /// spot of its own at the body and feeds there, or, with no spot left clear of the rest, goes back to patrolling and
+    /// leaves the player alone while the body stays full.
+    /// </summary>
+    private static void CheckEachWolfOfAPackRoundAPinnedPlayerFeedsOrPatrolsOn(GameData data) {
+        var (world, _, feeders, left) = PackOnAPinnedPlayer(data);
+        Require(feeders.Count > 0 && left.Count > 0, $"of three wolves at a pinned player, some should feed and the rest find no room and patrol on, not {feeders.Count} feed and {left.Count} leave");
+        for (int i = 0; i < 40; i++) { SetNeeds(world, health: 40); world.Tick(.05f); }
+        Require(left.All(wolf => wolf.Target == 0 && wolf.Mode == WolfMode.Patrol), "a wolf that found no room at a pinned player should not come back while the body is full");
+    }
+
+    /// <summary>
+    /// A blow on the wolf pinning a player and on one feeding beside them leaves both on the body, as they are drawn
+    /// reeling where they stand: neither is thrown off it, and once it has reeled the feeding one faces in and feeds again.
+    /// </summary>
+    private static void CheckABlowLeavesThePinningAndAFeedingWolfOnTheBody(GameData data) {
+        var (world, pinner, feeders, _) = PackOnAPinnedPlayer(data);
+        var feeder = feeders[0];
+        var (pinnedAt, fedAt, fedFacing) = (pinner.Pos, feeder.Pos, feeder.Facing);
+        world.Strike(pinner, 1); world.Strike(feeder, 1);
+        float pinnerMoved = 0, feederMoved = 0;
+        for (int i = 0; i < 30; i++) {
+            SetNeeds(world, health: 40); world.Tick(.05f);
+            pinnerMoved = Math.Max(pinnerMoved, pinner.Pos.DistanceTo(pinnedAt));
+            feederMoved = Math.Max(feederMoved, feeder.Pos.DistanceTo(fedAt));
+        }
+        Require(pinnerMoved < .01f && feederMoved < .01f, $"a struck wolf on a pinned player should stay on the body, not move {pinnerMoved:0.00} m pinning and {feederMoved:0.00} m feeding");
+        float turned = Mathf.RadToDeg(Math.Abs(Mathf.AngleDifference(feeder.Facing, fedFacing)));
+        Require(feeder.Feeding && turned < 1, $"a struck feeding wolf should face back in and feed once it has reeled, not stay {turned:0} degrees turned{(feeder.Feeding ? "" : " and stop feeding")}");
     }
 
     private static void CheckAFeedingSpotLeavesRoomForTheWholePull() {
@@ -78,7 +131,7 @@ public static class WolfBodiesChecks {
         float reared = ModelSteps.WolfTop(WolfModel.Rearing(1.1f, 0));
         Require(Math.Abs(reared - WolfBodies.RearedTop) < .05f, $"a reared wolf's model is {reared:0.00} m tall, not {WolfBodies.RearedTop} m");
         // The flight comes down on the hind paws, reared up with the jaws at the throat.
-        float throat = FallBackView.Throat(Vector3.Zero, Vector2.Down, 0).Y;
+        float throat = Knockdown.Throat(Vector3.Zero, Vector2.Down, 0).Y;
         for (float progress = 0; progress <= 1; progress += .125f) {
             model.Stand(0, 1, true); model.Leap(progress, 1, jawsUp: throat);
             float flown = Movement.Rise(progress * World.LeapSeconds, World.LeapSeconds);

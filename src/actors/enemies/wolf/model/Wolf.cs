@@ -57,7 +57,9 @@ public sealed class Wolf : IWalker {
     /// <summary>How many cabins a wolf has room to remember from the start, so giving up on one mid-game makes no new list.</summary>
     private const int TriedRoom = 4;
     /// <summary>The way from a player's throat to where a wolf that tugged them out lunges onto it from, or zero for one that pins them standing over them.</summary>
-    public Vector2 LungeFrom { get; set; }
+    [JsonIgnore] public Vector2 LungeFrom { get => new(LungeFromX, LungeFromY); set { LungeFromX = value.X; LungeFromY = value.Y; } }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float LungeFromX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float LungeFromY { get; set; }
     /// <summary>The wolf has growled at the player while closing in; it growls only once.</summary>
     [JsonIgnore] public bool Growled { get; set; }
     /// <summary>The wolf has broken from a walk into a sprint at the player; it growls once as it does.</summary>
@@ -110,10 +112,27 @@ public sealed class Wolf : IWalker {
     /// <summary>Id of the body a wolf in <see cref="WolfMode.Eat"/> eats, or zero.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Meal { get; set; }
     /// <summary>
-    /// The way the wolf's body faces, in radians: the way a patrolling wolf walks, which it keeps until the ground ahead is
+    /// The way the wolf means to face, in radians: the way a patrolling wolf walks, which it keeps until the ground ahead is
     /// impassable, and for one hunting a player the way it runs, or the way to them while it stands, creeps or backs off.
+    /// Its body turns toward it (<see cref="Facing"/>).
     /// </summary>
     public float Heading { get; set; }
+    /// <summary>
+    /// The way the wolf's body faces now, in radians, which the view draws and a blow is judged against: turned toward the
+    /// way it goes as it goes (<see cref="WolfTurns"/>). A wolf that has not turned yet faces its <see cref="Heading"/>.
+    /// </summary>
+    public float Facing { get => facing ?? Heading; set => facing = value; }
+    private float? facing;
+    /// <summary>How fast the body turns, in radians a second.</summary>
+    [JsonIgnore] public float FacingSpeed { get; set; }
+    /// <summary>The spot a feeding wolf takes at a lying body, counted from 1, or 0 for none yet (<see cref="WolfFeeding.Spot"/>).</summary>
+    [JsonIgnore] internal int FeedSpot { get; set; }
+    /// <summary>Where a wolf that pinned a player stood as it took them down, which one that tugged them out lunges from.</summary>
+    [JsonIgnore] public Vector2 PinFrom { get => new(PinFromX, PinFromY); set { PinFromX = value.X; PinFromY = value.Y; } }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float PinFromX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float PinFromY { get; set; }
+    /// <summary>How far the wolf stepped aside this tick from a packmate in its way, which it does without turning.</summary>
+    [JsonIgnore] internal Vector2 SteppedAside { get; set; }
     /// <summary>Where the howl that called this wolf came from.</summary>
     public float CallX { get; set; }
     public float CallY { get; set; }

@@ -5,12 +5,13 @@ namespace ChopChopMeow;
 /// <summary>
 /// Wolves in <paramref name="world"/> eating the bodies of players and workers killed in combat.
 /// A wolf that hunts nobody goes to the nearest body it smells, eats it and keeps an eye out: a living player it sees
-/// is prey first. A body feeds wolves for one in-game hour of eating in all and stays where it lies after that.
+/// is prey first. One that finds no spot left at the body goes back to patrolling.
+/// A body feeds wolves for one in-game hour of eating in all and stays where it lies after that.
 /// A wolf that was eating a body when it was finished is fed and goes back to its den for the night.
 /// </summary>
 public sealed class WolfMeals(World world) {
-    /// <summary>How far from the middle of a body a wolf eating it stands, and how near that it has to come to start.</summary>
-    private const float Seat = 1.1f, Arrived = .3f;
+    /// <summary>How far from a body a wolf walking up to it heads for, and how near it from where it goes round to its feeding spot.</summary>
+    private const float Seat = 1.1f, NearBody = 2.5f;
 
     /// <summary>Seconds of eating a body has left in it.</summary>
     internal float Left(Thing body) => world.Data.HourSeconds - body.Progress;
@@ -30,13 +31,13 @@ public sealed class WolfMeals(World world) {
         }
     }
 
-    /// <summary>Sends a wolf that hunts nobody to the nearest body it smells that still feeds it; returns whether one did.</summary>
+    /// <summary>Sends a wolf that hunts nobody to the nearest body it smells that still feeds it, with a spot left round it to feed at; returns whether one did.</summary>
     internal bool Find(Wolf wolf) {
         Thing? nearest = null;
         float best = world.Data.SmellRadius * world.Data.SmellRadius;
         foreach (var body in world.ThingsOf(ThingKind.HumanCorpse)) {
             float distance = body.Pos.DistanceSquaredTo(wolf.Pos);
-            if (distance > best || !Edible(body)) continue;
+            if (distance > best || !Edible(body) || !world.WolfFeeding.RoomAt(wolf, body)) continue;
             nearest = body; best = distance;
         }
         if (nearest == null) return false;
@@ -59,15 +60,16 @@ public sealed class WolfMeals(World world) {
             Find(wolf);
             return;
         }
-        if (wolf.Feeding) return;
+        // It walks up to the body, then round it to a spot of its own, and faces back in there after a blow (WolfFeeding).
         var away = wolf.Pos - body.Pos;
-        var seat = body.Pos + (away == Vector2.Zero ? Vector2.Right : away.Normalized()) * Seat;
-        if (wolf.Pos.DistanceTo(seat) > Arrived) {
-            world.Travel(wolf, seat, step, step);
+        if (away.Length() > NearBody) {
+            world.Travel(wolf, body.Pos + (away == Vector2.Zero ? Vector2.Right : away.Normalized()) * Seat, step, step);
             return;
         }
-        wolf.Feeding = true;
-        wolf.Heading = (-away).Angle();
+        // One that finds no spot left clear of the others goes back to patrolling.
+        if (world.WolfFeeding.BodyOf(wolf) is not { } lying) return;
+        if (world.WolfFeeding.TakeSpot(wolf, lying)) wolf.Feeding = WolfFeeding.Seat(wolf, lying, step);
+        else WolfPatrols.Patrol(wolf, WolfFeeding.AwayFrom(lying, wolf.Pos));
     }
 
     /// <summary>Counts this tick's eating against each body a wolf eats, once however many share it.</summary>

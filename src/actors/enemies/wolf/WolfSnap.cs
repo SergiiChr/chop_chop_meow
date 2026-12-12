@@ -214,10 +214,7 @@ public sealed class WolfSnap(World world) {
     }
 
     /// <summary>Where the acting player stands on screen, including while stepping onto a cabin's threshold.</summary>
-    internal Vector2 BitePosition() {
-        var p = world.S.Actor;
-        return DoorwayPath.UsesBody(p.Door) ? p.DoorBody : p.Pos;
-    }
+    internal Vector2 BitePosition() => world.BodyOf(world.S.Actor);
 
     private void Land(Wolf wolf, bool throat) {
         wolf.Attack = Rest;

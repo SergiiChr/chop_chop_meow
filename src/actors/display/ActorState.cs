@@ -19,8 +19,6 @@ public sealed class ActorState {
     public Doorway Stage;
     public Vector2 StageFrom;
     public Doorway StageBefore;
-    /// <summary>Seconds left stepping back down off a cabin's step after knocking on its door.</summary>
-    public float SteppingDown;
     /// <summary>How high the steps of a cabin's door lift the actor as last drawn, and how fast, in metres a second, that height is changing.</summary>
     public float Lift, LiftSpeed;
     /// <summary>Whether the actor was drawn on a cabin's steps last frame; one that was not starts where it stands on them.</summary>

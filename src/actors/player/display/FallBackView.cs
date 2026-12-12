@@ -8,12 +8,6 @@ namespace ChopChopMeow;
 /// the ground, where their throat is as they go over, and their hands pushing at the wolf's head.
 /// </summary>
 public static class FallBackView {
-    // Shares of the fall: the yank before the hips drop, the seat landing, and the back landing.
-    private const float FallDrops = .2f, FallSits = .55f, FallLies = .72f;
-    /// <summary>How high the hips stand above the boots in the rig through a fall backward.</summary>
-    public const float FallHips = .77f;
-    // How high the hips lie once down, and how far the rig tips back by the time the seat lands.
-    private const float LyingHips = .17f, SittingTip = 30;
     /// <summary>
     /// A player yanked backward off their feet a share <paramref name="u"/> through <see cref="ActorAnimation.FallBackSeconds"/>, posed as
     /// <paramref name="pose"/>: the hips drop onto the seat faster and faster with the boots sliding out ahead along the ground,
@@ -22,12 +16,12 @@ public static class FallBackView {
     /// </summary>
     public static (Pose Pose, float Tip, Vector2 Hips) FallingBack(Pose pose, float u, float lying) {
         u = Math.Clamp(u, 0, 1);
-        var (tip, hips) = FallPath(u, lying);
-        var fitted = pose with { Hips = FallHips };
+        var (tip, hips) = Knockdown.FallPath(u, lying);
+        var fitted = pose with { Hips = Knockdown.FallHips };
         // The boots are held to the ground from the yank until the body rolls back, sliding out ahead as the seat drops.
-        float planted = Mathf.SmoothStep(.1f, FallDrops + .04f, u) * (1 - Mathf.SmoothStep(FallSits - .05f, FallLies - .05f, u));
+        float planted = Mathf.SmoothStep(.1f, Knockdown.FallDrops + .04f, u) * (1 - Mathf.SmoothStep(Knockdown.FallSits - .05f, Knockdown.FallLies - .05f, u));
         if (planted <= 0) return (fitted, tip, hips);
-        float t = Mathf.DegToRad(tip), slide = Mathf.SmoothStep(FallDrops, FallSits, u);
+        float t = Mathf.DegToRad(tip), slide = Mathf.SmoothStep(Knockdown.FallDrops, Knockdown.FallSits, u);
         var left = OnGround(Mathf.Lerp(.42f, .62f, slide) - hips.X, hips.Y, t);
         var right = OnGround(Mathf.Lerp(-.12f, .42f, slide) - hips.X, hips.Y, t);
         return (fitted with {
@@ -40,19 +34,6 @@ public static class FallBackView {
         }, tip, hips);
     }
 
-    /// <summary>
-    /// How far a body falling backward has tipped back, in degrees, and where its hips are, ahead of where it stood and up,
-    /// a share <paramref name="u"/> through the fall; see <see cref="FallingBack"/>.
-    /// </summary>
-    public static (float Tip, Vector2 Hips) FallPath(float u, float lying) {
-        u = Math.Clamp(u, 0, 1);
-        float drop = Math.Clamp((u - FallDrops) / (FallSits - FallDrops), 0, 1), roll = Math.Clamp((u - FallSits) / (FallLies - FallSits), 0, 1);
-        float top = FallHips - .05f * Mathf.SmoothStep(0, FallDrops, u);
-        float bounce = u > FallSits && u < FallSits + .1f ? .025f * MathF.Sin(MathF.PI * (u - FallSits) / .1f) : 0;
-        float up = top - (top - LyingHips) * drop * drop + bounce, back = lying * Mathf.SmoothStep(FallDrops - .05f, FallSits, u);
-        return (SittingTip * drop * drop + (90 - SittingTip) * roll * roll, new Vector2(back, up));
-    }
-
     /// <summary>The leg angles that stand a boot flat on the ground <paramref name="ahead"/> of hips <paramref name="up"/> above it, in a rig tipped back <paramref name="tip"/> radians.</summary>
     private static ActorAnimation.LegAngles OnGround(float ahead, float up, float tip) {
         // The ankle stands a sole's height above the ground; in the tipped rig, ahead tilts up and down tilts back.
@@ -61,17 +42,15 @@ public static class FallBackView {
         return new ActorAnimation.LegAngles(swing, knee, -Mathf.RadToDeg(tip) + swing - knee);
     }
 
-    /// <summary>How far a knocked-down player's feet slide out ahead of where they stood, toward the wolf, as they go over onto their back.</summary>
-    public const float KnockDownSlide = .65f;
     /// <summary>
     /// Poses a player knocked or yanked off their feet backward as <see cref="FallingBack"/> has them, onto
-    /// their back, <see cref="KnockDownSlide"/> on from where they stood, where <see cref="Throat"/> finds their throat.
+    /// their back, <see cref="Knockdown.KnockDownSlide"/> on from where they stood, where <see cref="Knockdown.Throat"/> finds their throat.
     /// </summary>
     public static void FallBack(ActorRig rig, ActorState state, Pose standing, float downedFor, bool torch, WolfModel? wolf, Vector3 feet) {
-        var (pose, tip, hips) = FallingBack(standing, downedFor / ActorAnimation.FallBackSeconds, KnockDownSlide - FallHips);
+        var (pose, tip, hips) = FallingBack(standing, downedFor / ActorAnimation.FallBackSeconds, Knockdown.KnockDownSlide - Knockdown.FallHips);
         state.HipHeight = pose.HipHeight; state.Lift = 0; state.LiftSpeed = 0; state.OnSteps = false;
         float t = Mathf.DegToRad(tip);
-        rig.Root.Position = FallRoot(feet, ActorAnimation.Forward(state.Yaw), t, hips);
+        rig.Root.Position = Knockdown.FallRoot(feet, ActorAnimation.Forward(state.Yaw), t, hips);
         rig.Root.Rotation = new Vector3(-t, state.Yaw, 0);
         // The hands push the wolf's head off by the back of the jaw, while it is in their reach; with the head too close for the
         // arm to stay out at the side, a hand takes the neck further back instead.
@@ -106,21 +85,4 @@ public static class FallBackView {
     private const float JawHold = .07f, ArmLength = ActorRig.UpperArm + ActorRig.Forearm;
     /// <summary>How far from its shoulder a hand pushing a wolf off holds it at least, with the elbow out at the side rather than folded across the chest.</summary>
     private const float HoldFrom = .3f;
-    /// <summary>The rig's throat: above the feet and a little in front, before a knockdown tips it back.</summary>
-    private const float ThroatHeight = 1.31f, ThroatAhead = .06f;
-    /// <summary>
-    /// Where the root of a player's rig is <paramref name="tip"/> radians into a fall backward with the hips at
-    /// <paramref name="hips"/>, ahead of where they stood at <paramref name="at"/> facing <paramref name="forward"/> and up: the rig
-    /// turns about its feet, so they go where the tipped hips need them.
-    /// </summary>
-    private static Vector3 FallRoot(Vector3 at, Vector2 forward, float tip, Vector2 hips) =>
-        at + WorldView.To3(forward) * (hips.X + FallHips * MathF.Sin(tip)) + Vector3.Up * (hips.Y - FallHips * MathF.Cos(tip));
-
-    /// <summary>Where the throat of a player at <paramref name="at"/> facing <paramref name="toward"/> is, <paramref name="downedFor"/> seconds into being knocked down; it follows FallBack.</summary>
-    public static Vector3 Throat(Vector3 at, Vector2 toward, float downedFor) {
-        var (tip, hips) = FallPath(downedFor / ActorAnimation.FallBackSeconds, KnockDownSlide - FallHips);
-        float back = Mathf.DegToRad(tip);
-        var forward = toward.Normalized();
-        return FallRoot(at, forward, back, hips) + WorldView.To3(forward) * (ThroatAhead * MathF.Cos(back) - ThroatHeight * MathF.Sin(back)) + Vector3.Up * (ThroatHeight * MathF.Cos(back) + ThroatAhead * MathF.Sin(back));
-    }
 }
