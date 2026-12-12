@@ -9,6 +9,20 @@ namespace ChopChopMeow;
 public partial class Game {
     private static readonly Vector2 NetPausedAnvil = Terrain.Spawn + new Vector2(-2.5f, .6f);
 
+    private NetScene OccupiedWorkSpotNetScene => new("occupied-work-spot", null, _ => Task.CompletedTask, GuestStaysPutAtTheHostsAnvil);
+
+    /// <summary>Opening the anvil's page leaves the guest in place while the host hammers there.</summary>
+    private async Task GuestStaysPutAtTheHostsAnvil() {
+        var anvil = world.Things.Single(t => t.Kind == ThingKind.Anvil && t.Pos == NetAnvil);
+        var home = world.Player;
+        Require(anvil.Processing, "The host must still be hammering a batch when the guest opens the anvil.");
+        await ClickOn(anvil);
+        // Give an unwanted walk time to start.
+        await Seconds(.8f);
+        Require(world.Player.DistanceTo(home) < .05f, "The anvil must leave the guest where they are while the host is hammering.");
+        await CloseWithEsc();
+    }
+
     private NetScene CancelBatchNetScene => new("cancel-batch",
         () => CraftingSteps.PausedMarkedAnvilBatch(Hosted, NetPausedAnvil),
         HostSeesTheGuestDiscardABatch, GuestDiscardsTheHostsBatch);
