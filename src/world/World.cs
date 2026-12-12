@@ -2530,8 +2530,16 @@ public sealed partial class World {
         if (pile.InputFilter.Count > 0) return pile.Wants(item, unit);
         return pile.First() is not string held || PileEntry(held, pile.Object(held)) == PileEntry(item, unit);
     }
+    private readonly Dictionary<string, string> pileNames = new();
     /// <summary>The resource a plain pile is for, in lower case, as its filter names it or, until the next tick sets the filter, as it holds it.</summary>
-    public string? PileName(Thing pile) => (PileFilter(pile) ?? (pile.Inventory.First() is string held ? PileEntry(held, pile.Inventory.Object(held)) : null)) is string entry ? Lower(FilterName(entry)) : null;
+    public string? PileName(Thing pile) {
+        var entry = PileFilter(pile) ?? (pile.Inventory.First() is string held ? PileEntry(held, pile.Inventory.Object(held)) : null);
+        if (entry == null) return null;
+        if (!pileNames.TryGetValue(entry, out var name)) pileNames[entry] = name = Lower(FilterName(entry));
+        return name;
+    }
+    /// <summary>The title shared by the pile's panel and the label above it.</summary>
+    internal string PileTitle(Thing pile) => pile.Compost ? "Compost" : PileName(pile) is string name ? Phrase("Pile · ", name) : "Pile";
     /// <summary>The first item in a box that rots in compost; ticks look, so it allocates nothing.</summary>
     private string FirstCompostable(Inventory box) {
         foreach (var (item, _) in box.Items) if (Compostable(item, box.Object(item))) return item;

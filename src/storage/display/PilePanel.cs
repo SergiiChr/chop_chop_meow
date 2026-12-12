@@ -9,7 +9,7 @@ namespace ChopChopMeow;
 /// </summary>
 public partial class PilePanel(PageTools tools, Thing subject) : ThingPage(tools, subject) {
     protected override void Body() {
-        headingTitle.Text = thing.Compost ? "Compost" : world.PileName(thing) is string name ? $"Pile · {name}" : "Pile";
+        headingTitle.Text = world.PileTitle(thing);
         if (thing.Compost) { headingIcon.Texture = Icons.Of("leaves"); headingIcon.Visible = true; }
         var compost = new CheckButton { ButtonPressed = thing.Compost, FocusMode = Control.FocusModeEnum.None, TooltipText = "Compost: turns leaves, grass and food into fertilizer", Name = "compost" };
         live.Tick(compost, () => thing.Compost, on => world.SetCompost(thing, on));

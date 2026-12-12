@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
@@ -60,11 +61,41 @@ public partial class Game {
         await Frames();
     }
 
+    /// <summary>
+    /// Whether a control can still take the pointer.
+    /// A page that rebuilds on a refresh frees its old controls, so one found a frame ago may be gone or about to go.
+    /// </summary>
+    private static bool Live([NotNullWhen(true)] Control? control) => control != null && IsInstanceValid(control) && !control.IsQueuedForDeletion() && control.IsVisibleInTree();
+
     /// <summary>Window position of a control's centre, scrolled into view first.</summary>
     private async Task<Vector2> At(Control control) {
         Require(control.IsVisibleInTree(), $"{control.Name} must be on screen for the pointer to reach it.");
+        string name = control.Name;
+        await ScrollIntoView(control);
+        Require(Live(control), $"{name} was freed while scrolling to it: click a page's control by its name so it is looked up again.");
+        return Reachable(control);
+    }
+
+    private async Task ScrollIntoView(Control control) {
         for (Node? n = control.GetParent(); n != null; n = n.GetParent()) if (n is ScrollContainer scroll) scroll.EnsureControlVisible(control);
         await Frames();
+    }
+
+    /// <summary>
+    /// Finds a control of the open page by name, scrolled into view, looking it up again when a page refresh freed it on the way.
+    /// Controls are found here rather than held across frames because a page rebuilds itself when what it shows changes.
+    /// </summary>
+    private async Task<(Control Control, Vector2 At)> At(string name) {
+        for (int tries = 1; ; tries++) {
+            var control = (await Until(() => OnPage(name), Live, $"{name} showing on the open page", 3))!;
+            await ScrollIntoView(control);
+            if (Live(control)) return (control, Reachable(control));
+            Require(tries < 5, $"{name} kept being rebuilt before the pointer reached it.");
+        }
+    }
+
+    /// <summary>Window position of a control's centre once it is scrolled into view.</summary>
+    private Vector2 Reachable(Control control) {
         // A control cut off by a parent that clips, such as a folded Tools window, takes no pointer there.
         var centre = control.GetGlobalRect().GetCenter();
         for (Node? n = control.GetParent(); n != null; n = n.GetParent())
@@ -129,8 +160,15 @@ public partial class Game {
     private Vector2? lastClicked;
     private ulong lastClickAt;
 
-    private async Task Click(Control control, bool alt = false) {
-        var at = await At(control);
+    /// <summary>Clicks a control of the open page by name: the standard way to click one, since a held control may have been rebuilt.</summary>
+    private async Task Click(string name, bool alt = false) {
+        var (control, at) = await At(name);
+        await Press(control, at, alt);
+    }
+
+    private async Task Click(Control control, bool alt = false) => await Press(control, await At(control), alt);
+
+    private async Task Press(Control control, Vector2 at, bool alt) {
         await Apart(at, control);
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, AltPressed = alt, ButtonMask = MouseButtonMask.Left, Position = at, GlobalPosition = at, Pressed = true });
         await Frames();
@@ -160,8 +198,15 @@ public partial class Game {
     /// Two clicks within a double click's time, the second press also flagged as a double click the way Godot reports one.
     /// Each press and release waits out the frames after it, as real ones do, so a page the first click redraws is drawn before the second press.
     /// </summary>
-    private async Task DoubleClick(Control control, double gap = 0) {
-        var at = await At(control);
+    private async Task DoubleClick(Control control, double gap = 0) => await DoublePress(control, await At(control), gap);
+
+    /// <summary>Double clicks a control of the open page by name, looking it up again if a page refresh freed it.</summary>
+    private async Task DoubleClick(string name, double gap = 0) {
+        var (control, at) = await At(name);
+        await DoublePress(control, at, gap);
+    }
+
+    private async Task DoublePress(Control control, Vector2 at, double gap) {
         await Apart(at, control);
         await DoublePress(at, gap);
         Handled(at);
@@ -335,8 +380,12 @@ public partial class Game {
         }
     }
 
-    private async Task RightClick(Control control) {
-        var at = await At(control);
+    /// <summary>Right clicks a control of the open page by name, looking it up again if a page refresh freed it.</summary>
+    private async Task RightClick(string name) => await RightClickAt((await At(name)).At);
+
+    private async Task RightClick(Control control) => await RightClickAt(await At(control));
+
+    private async Task RightClickAt(Vector2 at) {
         // A right press comes between two left ones, so a left click after it makes no double click either.
         lastClicked = null;
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, ButtonMask = MouseButtonMask.Right, Position = at, GlobalPosition = at, Pressed = true });

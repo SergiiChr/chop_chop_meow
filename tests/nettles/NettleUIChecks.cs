@@ -79,7 +79,7 @@ public partial class Game {
         await ClickOn(bench);
         await Until(() => Named("craft_nettle_rope") != null, "the bench's page with the rope card", 2);
         int posted = messages.Posted;
-        await DoubleClick(Named("craft_nettle_rope")!);
+        await DoubleClick("craft_nettle_rope");
         await Until(() => messages.Posted > posted && messages.Last == "Steel hammer will damage the fibers.",
             "the bench refusing to use a steel hammer for nettle rope", 2);
         Require(bench.Recipe == "bug_net" && Hosted.Waiting(bench, "bug_net") == 2,

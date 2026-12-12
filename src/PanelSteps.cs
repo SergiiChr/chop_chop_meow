@@ -62,7 +62,7 @@ public partial class Game {
     /// <summary>Opens the open page's Worker assignment window with its hard hat, unless it is open.</summary>
     private async Task OpenWorkers() {
         if (panel.Workers.Visible) return;
-        await Click(Named("workers")!);
+        await Click("workers");
         await Until(() => panel.Workers.Visible, "the Worker assignment window", 2);
     }
 
@@ -93,7 +93,7 @@ public partial class Game {
         await Until(() => world.Find(thing.Id) != null, $"the window receiving the {kind}", 3);
         panel.Select(Shown(thing));
         await Until(() => Named("filters") != null, $"the {kind}'s filter button", 3);
-        await Click(Named("filters")!);
+        await Click("filters");
         return thing;
     }
 
@@ -184,7 +184,7 @@ public partial class Game {
         Hosted.SetRecipe(bench, "planks");
         var worker = SetupSteps.AddWorker(Hosted, world.Player + Vector2.One); Hosted.Assign(worker, bench);
         worker.WageDebt = 5;
-        await KeyStroke(Key.H); await Click(Named($"crew_{worker.Id}")!);
+        await KeyStroke(Key.H); await Click($"crew_{worker.Id}");
         await Until(() => OnPage("job_1") != null, "the worker's page listing both jobs", 2);
         return (bench, worker);
     }

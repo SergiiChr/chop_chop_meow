@@ -20,7 +20,7 @@ public partial class Game {
         Require(panel.Selection.Thing == chest.Id && Named("dismantle") == null, "A building's page must have no take-down button.");
         await CloseWithEsc();
         await KeyStroke(Key.B);
-        await Click(Named("remove")!);
+        await Click("remove");
         Require(player.Mode is ClickMode.Remove && !panel.Visible, "A click on the red cross must close the building plans and hand over the remove selector.");
         await Hover(view.Screen(chest.Pos, .3f));
         Require(view.RemovalShown.Building == chest.Id, "A building in reach under the remove selector must turn red.");
@@ -39,7 +39,7 @@ public partial class Game {
         Require(player.Mode is ClickMode.Normal, "Esc must put the remove selector away.");
         await KeyStroke(Key.B);
         await PickUp(Named("build_chest")!);
-        await Click(Named("remove")!);
+        await Click("remove");
         Require(player.Mode is ClickMode.Remove && cursor.Empty && !panel.Visible, "A click on the red cross with a plan held must let go of the plan and hand over the remove selector.");
         await KeyStroke(Key.Escape);
         Drop(Hosted, "wood", 16); Drop(Hosted, "coal", 5); Settle();

@@ -31,7 +31,7 @@ public partial class Game {
             while (station.Heat < World.SteelHeat + 12) {
                 Require(Time.GetTicksMsec() < deadline, $"Pumping must heat the furnace for a steel batch. Heat reached {station.Heat:0.0}.");
                 float heat = station.Heat;
-                await Click(Named("pump")!);
+                await Click("pump");
                 await Until(() => station.Heat > heat, "a bellows stroke heating the furnace", 2);
             }
         }
@@ -107,7 +107,7 @@ public partial class Game {
     /// </summary>
     private async Task ExpectRefusedDoubleClick(Thing station, string id, string how, params string[] missing) {
         int posted = messages.Posted, shakes = ProcessRow.ShakesBegun;
-        await DoubleClick(Named($"craft_{id}")!);
+        await DoubleClick($"craft_{id}");
         Require(ProcessRow.ShakesBegun > shakes, $"A double-click on {id} {how} must shake the slots.");
         await Until(() => messages.Posted > posted && messages.Last.StartsWith("Missing ", StringComparison.Ordinal) && missing.All(messages.Last.Contains),
             $"a message that {id} is missing {string.Join(", ", missing)} {how}", 2);
@@ -126,7 +126,7 @@ public partial class Game {
             await OpenWorkers();
             await ChooseProducing(RecipeBoard.Title(world, r));
             await Until(() => station.Recipe == id && Named($"input_{r.Inputs.Keys.First()}") != null, $"picking {id} to produce turning the station to it", 2);
-            await Click(Named("worker_window_close")!);
+            await Click("worker_window_close");
             await Until(() => !panel.Workers.Visible, "the Worker assignment window closing", 2);
         }
         if (r.Burns) {
