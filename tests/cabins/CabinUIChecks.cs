@@ -31,6 +31,8 @@ public partial class Game {
         await ClickOn(cabin);
         await Until(() => Shows(cabin), "a click on the cabin opening its page", 2);
         var enter = FindButton(panel, "Enter")!;
+        // Watch the player for a while: a walk to the door that started late must not pass unseen.
+        await Seconds(.3);
         Require(world.Player == standing && !player.Entering(Shown(cabin)) && enter.GetThemeStylebox("normal") == Style.Pill(Style.Sage).Item1,
             "A single click on a cabin must only open its page, not walk to its door.");
         await Click(enter);
@@ -38,8 +40,8 @@ public partial class Game {
         await Click(enter);
         Require(enter.GetThemeStylebox("normal") == Style.Pill(Style.Sage).Item1, "cancelling should clear the highlight");
         var stopped = world.Player;
-        // Let the movement update after the cancellation run before looking for another step.
-        await NextFrame();
+        // Watch the player for a while: a cancelled walk that started again must not pass unseen.
+        await Seconds(.3);
         Require(world.Player == stopped && !player.Entering(Shown(cabin)) && world.Sheltered == 0, "clicking Enter again should stop the automatic walk");
         await Click(enter);
         await Until(() => world.Sheltered == cabin.Id && world.Door == Doorway.None, "walking around the bench and stepping inside", 7);
