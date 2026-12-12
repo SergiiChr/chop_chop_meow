@@ -1428,7 +1428,7 @@ public partial class WorldView : Node3D {
             || state.Struck(.6875f) || state.Struck(.9375f))) return;
         if (rig.Root.Visible && rig.TorchShown && who.CaveFloor.HasValue == belowShown)
             Burst(rig.Flame.GlobalPosition, Sparks, 7, 2.2f, .3f, 6, .022f, floor: who.CaveFloor.HasValue ? state.Ground : 0);
-        Sounds?.Play("anvil_work", at);
+        Sounds?.Play("flint_strike", at);
     }
 
     /// <summary>The sparks each strike of steel on flint throws onto the fuse of the charge a player squats by.</summary>
@@ -1436,7 +1436,7 @@ public partial class WorldView : Node3D {
         if (state.Action != ActorAction.KindleFuse || !(state.Struck(.1875f) || state.Struck(.4375f) || state.Struck(.6875f) || state.Struck(.9375f))) return;
         var foot = ThingAt(charge) is Thing thing ? RestsAt(thing) : StandsAt(charge);
         Burst(foot + Vector3.Up * (ChargeShape.Height + ChargeShape.FuseLength), Sparks, 7, 2.2f, .3f, 6, .022f);
-        Sounds?.Play("anvil_work", heardAt);
+        Sounds?.Play("flint_strike", heardAt);
     }
 
     /// <summary>

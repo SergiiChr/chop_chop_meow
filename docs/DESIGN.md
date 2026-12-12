@@ -2626,8 +2626,8 @@ tool outside this project turns them into `assets/intro.ogv` (see the `intro-fil
 
 Sound effects are one-shot MP3s in `assets/sounds`, apart from a held sound's looping WAV (below); `x_1.mp3`, `x_2.mp3`
 and so on are variants of one sound `x`.
-Each play picks a variant other than the previous one with a small random pitch and volume change.
-The wolves' howls, the mortar and the two goal popup chimes keep their pitch (`Sounds.KeepsPitch`).
+Each play picks a variant other than the previous one, with small random changes in volume and usually pitch.
+Anvil strikes, the wolves' howls, the mortar and the two goal popup chimes keep their pitch (`Sounds.KeepsPitch`).
 
 A held sound loops for as long as its source holds it again each frame (`Sounds.Hold`), one sound a source.
 It starts at a random moment of its recording and fades in and out over 0.15 seconds, so it neither clicks on nor cuts

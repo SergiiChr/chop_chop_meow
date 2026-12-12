@@ -2081,7 +2081,8 @@ Animations pause with gameplay.
 Sound effects follow the same actions:
 
 - footsteps change on grass, rock, the lake shore and gravel paths;
-- axes, pickaxes, anvils, benches and swings have impacts, and fitting a mine's frame clinks on its rails;
+- axes, pickaxes, benches and swings have impacts, and fitting a mine's frame clinks on its rails.
+- hammer blows at the anvil and weapon station land with a short steel clack.
 - a bench crushing rocks rings like a pickaxe on stone in place of its knock;
 - a felled tree cracks as it breaks, a tall one tearing at length, and crashes as it reaches the ground;
 - a rake rustles the leaves as its teeth pull them along the ground.
