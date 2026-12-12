@@ -129,4 +129,8 @@ Each frame moves the game on by exactly 1/60 of a second, however long it takes 
 Showcase and animation review run the world in the window, so their frames advance on a fixed clock.
 A normal game uses a separate server that keeps running in real time with `--slow`.
 Its recordings vary from frame to frame between takes.
+Its window, like every guest's, draws only what the server sends it, so a value that is never sent shows as zero there.
+A showcase or animation review clip never shows this, since its window reads the world itself.
+When a motion reads something new from the game, such as the way a player fell, add a UI check that the window's `world` holds the same value as `Hosted`'s.
+CODING.md's [Godot](../../../CODING.md#godot) section names one value that is never sent: a Godot struct such as `Vector2` stored as a property.
 The recording excludes the mouse pointer and includes the game's sound.
