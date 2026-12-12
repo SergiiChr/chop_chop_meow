@@ -11,7 +11,7 @@ public partial class Game {
     private async Task CheckTickBoxesFollowTheServer() {
         await CloseWithEsc();
         var sign = Hosted.Add(ThingKind.Signpost, world.Player + new Vector2(2, 0));
-        await Click(view.Screen(sign.Pos, .8f)); await Click(Named("coins")!);
+        await Click(view.Screen(sign.Pos, .8f)); await Click("coins");
         var auto = (CheckBox)Named("auto_sell")!;
         await Click(auto);
         await Until(() => sign.AutoSell, "the tick turning the post's sending on", 2);
@@ -27,9 +27,9 @@ public partial class Game {
         await ClickOn(forge);
         var job = world.Jobs(Shown(forge))[0];
         await OpenWorkers();
-        await Click(Named($"job_{job.Id()}")!); await Click(Named($"duty_{worker.Id}")!);
+        await Click($"job_{job.Id()}"); await Click($"duty_{worker.Id}");
         await Until(() => World.HasDuty(worker, forge.Id, job), "the tick giving the worker the job", 2);
-        await Click(Named($"duty_{worker.Id}")!);
+        await Click($"duty_{worker.Id}");
         await Until(() => !World.HasDuty(worker, forge.Id, job), "a second click taking the job away", 2);
         await CloseWithEsc();
         Hosted.Fire(worker); RemoveThings(Hosted, t => t == sign || t == forge || t.Kind == ThingKind.Grave);

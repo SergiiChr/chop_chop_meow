@@ -45,7 +45,7 @@ public partial class Game {
         await Click(BagCell(c => string.IsNullOrEmpty(c.TooltipText)));
         await Until(() => world.Backpack["gravel"] == 1 && cursor.Empty, "gravel moved to the backpack", 2);
         await PickUp(BagCell(c => c.TooltipText.StartsWith("Gravel", System.StringComparison.Ordinal)));
-        await Click(Named("output_gravel")!);
+        await Click("output_gravel");
         await Until(() => bench.Inventory["gravel"] == 1 && cursor.Empty, "gravel put back in its output slot", 2);
         RemoveThings(Hosted, t => t == bench);
         await CloseWithEsc();

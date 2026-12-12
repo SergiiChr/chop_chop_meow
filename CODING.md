@@ -57,6 +57,10 @@ Lines have no length limit, in place of the global guide's 120 characters: C#, G
   Each feature's UI file has a runner, such as `RunGravelPathUIChecks`, that `Game.RunUIChecks` calls; its rule checks' `Run` is called from `SimulationChecks.Run`.
 - The network session plays `Game.NetScenes` in order between the guest joining and leaving. A feature adds a `NetScene` in its folder: what the host puts down before the guest joins, the host's half and the guest's half. Both sides finish a scene before either starts the next, so a scene never waits on another's signals.
 - Input tests go through `Input.ParseInputEvent`, not direct calls to input handlers.
+- A UI check clicks a control of the open page by its name: `Click("workers")`, `RightClick(name)` or `DoubleClick(name)`, never `Click(Named("workers")!)` or a control kept from an earlier step.
+  A page rebuilds itself when what it shows changes, freeing its old controls, so a control found a moment ago may be gone by the time the pointer reaches it.
+  The name steps wait for a live control and look it up again if a refresh frees it on the way.
+  Pass a control itself only when it has no name or is not on a page, such as a backpack cell from `BagCell`.
 - UI checks play on a server inside the window: they set up through `Hosted`, its world, then use real input and read what the screen shows or the window's `world`. A direct call into private `Game` code says in a comment why no input reaches it.
 - `Settle` passes everything on the line to the local UI check server and back at once. Use it when setup only needs to reach the window's copy of `world`. `WarpAndWait` moves the player on that server and waits for the position to reach the window. Set the window's own hotbar with `SetHotbarSlot(world, …)`.
 - How long an answer takes shows only on a real line: measure that in `src/NetChecks.cs` or `src/ServerChecks.cs`.

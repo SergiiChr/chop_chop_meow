@@ -76,7 +76,7 @@ public partial class Game {
         table.Inventory.Add(BerryJam.Liquid, 3);
         await ClickOn(table);
         await Until(() => Named($"output_{BerryJam.Liquid}") is ItemSlot cell && cell.TooltipText.Contains('3'), "the table's jam showing", 2);
-        await DoubleClick(Named($"output_{BerryJam.Liquid}")!);
+        await DoubleClick($"output_{BerryJam.Liquid}");
         await Until(() => Hosted.Find(table.Id)!.Inventory[BerryJam.Liquid] == 2, "a double click eating a liter of the table's jam", 2);
         Require(cursor.Empty, "a double click on jam must not pick it up");
         await CloseWithEsc();

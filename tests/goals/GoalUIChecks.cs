@@ -78,7 +78,7 @@ public partial class Game {
         Require(sounds.Heard("goal_new", before), "A new goal's popup must play its sound.");
         Require(Mathf.Abs(goalPopup.GetGlobalRect().GetCenter().X - ui.Size.X / 2) < 1, "The popup must sit in the middle of the screen.");
         await KeyStroke(Key.B);
-        await Click(Named("remove")!);
+        await Click("remove");
         await KeyStroke(Key.H);
         Require(player.Mode is ClickMode.Remove && panel.Visible, "The remove selector must be on with the crew page open.");
         await Click(goalPopup);
