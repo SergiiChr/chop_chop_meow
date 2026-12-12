@@ -66,9 +66,11 @@ RECORD_MIN_SECONDS = 600
 RECORD_SECONDS_PER_FRAME = 2
 PYTHON_TOOLS = TOOLS / "python"
 REQUIREMENTS = ROOT / "requirements-dev.txt"
-# Seconds a test stage may take, so a run that hangs outside any check still stops.
-# Each check has its own limit in tests/Checks.cs.
-TEST_STAGE_LIMIT = 600
+# Seconds a test stage may go without printing before it counts as hung and is stopped.
+# Each check has its own time limit in tests/Checks.cs, at most 180 seconds, and logs a line when it ends,
+# so a stage that prints nothing for longer than that is stuck outside any check.
+# It goes by output rather than the stage's total time, which grows with every check and doubles on a slow CI runner.
+TEST_STAGE_IDLE = 240
 ERRORS = re.compile(r"SCRIPT ERROR|Parse Error|ERROR:|Unhandled exception")
 
 
@@ -341,38 +343,52 @@ def run_godot(
     env: dict[str, str],
     *,
     timeout: float | None = None,
+    idle: float | None = None,
     success_marker: str | None = None,
 ) -> None:
+    """Runs Godot into build/<name>.log; stops it after timeout seconds, or once its log has not grown for idle seconds."""
     log = BUILD / f"{name}.log"
     started = time.monotonic()
     with log.open("w") as output:
+        process = subprocess.Popen(
+            [str(arg) for arg in args],
+            cwd=ROOT,
+            env=env,
+            stdout=output,
+            stderr=subprocess.STDOUT,
+        )
+        size, grew = 0, started
         try:
-            result = subprocess.run(
-                [str(arg) for arg in args],
-                cwd=ROOT,
-                env=env,
-                stdout=output,
-                stderr=subprocess.STDOUT,
-                timeout=timeout,
-                check=False,
-            )
-        except subprocess.TimeoutExpired as error:
-            raise SystemExit(
-                f"{name} ran out of time; see {log.relative_to(ROOT)}"
-            ) from error
+            while (returncode := process.poll()) is None:
+                time.sleep(1)
+                now = time.monotonic()
+                if (logged := log.stat().st_size) != size:
+                    size, grew = logged, now
+                if timeout is not None and now - started > timeout:
+                    stopped = f"ran out of time after {timeout:.0f}s"
+                elif idle is not None and now - grew > idle:
+                    stopped = f"printed nothing for {idle:.0f}s, so it hung"
+                else:
+                    continue
+                raise SystemExit(f"{name} {stopped}; see {log.relative_to(ROOT)}")
+        finally:
+            # Also on Ctrl+C, so no Godot is left running.
+            if process.poll() is None:
+                process.kill()
+                process.wait()
     text = log.read_text(errors="replace")
     failures = list(
         dict.fromkeys(line.strip() for line in text.splitlines() if ERRORS.search(line))
     )
     missing_marker = success_marker is not None and success_marker not in text
-    if result.returncode or failures or missing_marker:
+    if returncode or failures or missing_marker:
         if failures:
             print("\n".join(failures[:20]), file=sys.stderr)
         detail = (
             f"; missing success marker {success_marker!r}" if missing_marker else ""
         )
         raise SystemExit(
-            f"{name} failed (exit {result.returncode}{detail}); see {log.relative_to(ROOT)}"
+            f"{name} failed (exit {returncode}{detail}); see {log.relative_to(ROOT)}"
         )
     if success_marker is not None:
         seconds = time.monotonic() - started
@@ -569,27 +585,27 @@ def default_port(port: int) -> list[str]:
     return ["--default-port", str(port)]
 
 
-def test_simulation(env: dict[str, str], deadline: float, _port: int) -> None:
+def test_simulation(env: dict[str, str], _port: int) -> None:
     run_godot(
         "test",
         [GODOT, "--headless", "--path", ROOT, "--", "--self-test"],
         env,
-        timeout=deadline - time.monotonic(),
+        idle=TEST_STAGE_IDLE,
         success_marker="SELF-TEST PASS",
     )
 
 
-def test_ui(env: dict[str, str], deadline: float, port: int) -> None:
+def test_ui(env: dict[str, str], port: int) -> None:
     run_godot(
         "ui-test",
         [GODOT, "--headless", "--path", ROOT, "--", "--ui-test", *default_port(port)],
         env,
-        timeout=deadline - time.monotonic(),
+        idle=TEST_STAGE_IDLE,
         success_marker="UI-TEST PASS",
     )
 
 
-def test_network(env: dict[str, str], deadline: float, port: int) -> None:
+def test_network(env: dict[str, str], port: int) -> None:
     # The host and guest of the network check talk to each other, so both run at once.
     # The guest joins through a relay that adds lag and packet loss.
     stop = threading.Event()
@@ -611,7 +627,7 @@ def test_network(env: dict[str, str], deadline: float, port: int) -> None:
                     *default_port(port),
                 ],
                 env,
-                timeout=deadline - time.monotonic(),
+                idle=TEST_STAGE_IDLE,
                 success_marker=f"NET-{role.upper()} PASS",
             )
             for role, args in roles.items()
@@ -624,7 +640,7 @@ def test_network(env: dict[str, str], deadline: float, port: int) -> None:
             relay.result()
 
 
-def test_server(env: dict[str, str], deadline: float, port: int) -> None:
+def test_server(env: dict[str, str], port: int) -> None:
     run_godot(
         "server-test",
         [
@@ -637,7 +653,7 @@ def test_server(env: dict[str, str], deadline: float, port: int) -> None:
             *default_port(port),
         ],
         env,
-        timeout=deadline - time.monotonic(),
+        idle=TEST_STAGE_IDLE,
         success_marker="SERVER-TEST PASS",
     )
 
@@ -651,14 +667,14 @@ TEST_STAGES = {
 
 
 def test(env: dict[str, str], stage: str | None = None) -> None:
-    """Run one test stage, or every stage in order, with an independent deadline for each."""
+    """Run one test stage, or every stage in order, each stopped once it hangs."""
     started = time.monotonic()
     with check_ports() as port:
         for name, run in TEST_STAGES.items():
             if stage in {None, name}:
-                run(env, time.monotonic() + TEST_STAGE_LIMIT, port)
+                run(env, port)
     print(
-        f"Tests took {time.monotonic() - started:.0f}s ({TEST_STAGE_LIMIT}s limit per stage)"
+        f"Tests took {time.monotonic() - started:.0f}s (a stage stops after {TEST_STAGE_IDLE}s without output)"
     )
 
 

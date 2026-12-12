@@ -314,14 +314,14 @@ public partial class Game {
         await Click("craft_iron_bar");
         await Until(() => Named("output_iron_bar") != null && panel.Details.Shown != null, "one click selecting iron and showing its details", 2);
         Require(furnace.Keep == "" && furnace.Batches == 0 && furnace.Inventory.Count == 0,
-            "Selecting a station recipe must leave its queue, supplies and worker assignment alone.");
+            "Picking a recipe must queue no batches, load no supplies and leave the worker assignment alone.");
         var details = panel.Details.Shown!;
-        Require(details.FindChild("tooltip_title", true, false) is Label { Text: "Smelt iron" } && details.FindChild("requires", true, false) != null,
+        Require(details.FindChild("tooltip_title", true, false) is Label { Text: "Iron bar" } && details.FindChild("requires", true, false) != null,
             "The details must use the shared title and retain the recipe requirements.");
         Require(!HasLabel(details, "Make 1") && !HasLabel(details, "Undo 1") && !HasLabel(details, "Shift = X5") && !HasLabel(details, "Ctrl = X10"),
             "The details must leave the crafting shortcuts on the Craft button.");
         await Click("craft_charcoal");
-        await Until(() => Named("output_charcoal") != null && panel.Details.Shown?.FindChild("tooltip_title", true, false) is Label { Text: "Make charcoal" },
+        await Until(() => Named("output_charcoal") != null && panel.Details.Shown?.FindChild("tooltip_title", true, false) is Label { Text: "Charcoal" },
             "a click on another card showing that recipe's slots and details", 2);
         await Click("recipe_details_close");
         await Until(() => !panel.Details.Visible, "the details' close button closing them", 2);
@@ -423,14 +423,14 @@ public partial class Game {
         await SelectStationRecipe(furnace, "tin_bar");
         await Click("craft_button");
         await Until(() => furnace.Processing && Named("input_tin_ore") != null, "the furnace starting tin when Craft is pressed", 2);
-        await ExpectStationSelectionBlocked(furnace, "charcoal", "tin_bar", "Make charcoal");
+        await ExpectStationSelectionBlocked(furnace, "charcoal", "tin_bar", "Charcoal");
         await Until(() => !WorkRow().Shaking, "the slots coming to rest", 2);
         Hosted.Tick(world.Data.Recipes["tin_bar"].Seconds);
         await Until(() => !furnace.Processing && furnace.Inventory["tin_bar"] == 1, "the tin bar coming out", 2);
         // An idle page refreshes a few times a second; one that drew itself again without its slots would never light the bar.
         await Until(() => Named("output_tin_bar") is ItemSlot bar && bar.GetThemeColor(ItemSlot.IconNormal) == Colors.White, "the furnace that has run out of batches still showing the bar in its slot", 2);
         Require(!((ItemSlot)Named("output_tin_bar")!).GetChildren().OfType<Badge>().First().Visible, "A station slot holding one bar must not count it.");
-        await ExpectStationSelectionBlocked(furnace, "charcoal", "tin_bar", "Make charcoal");
+        await ExpectStationSelectionBlocked(furnace, "charcoal", "tin_bar", "Charcoal");
         Require(furnace.Inventory["tin_bar"] == 1 && furnace.Inventory["wood"] == 0, "A rejected selection must leave the tin in the furnace and load no wood.");
         int tin = world.Backpack["tin_bar"];
         await ShowBackpack();
@@ -495,7 +495,7 @@ public partial class Game {
         Give(Hosted, "wood", 2); Hosted.LoadInput(furnace, "wood", 2);
         int wood = world.Backpack["wood"];
         await ClickOn(furnace);
-        await ExpectStationSelectionBlocked(furnace, "iron_bar", "charcoal", "Smelt iron");
+        await ExpectStationSelectionBlocked(furnace, "iron_bar", "charcoal", "Iron bar");
         Require(furnace.Inventory["wood"] == 2 && world.Backpack["wood"] == wood,
             "The wood must remain in the furnace when its slots are occupied.");
         RemoveThings(Hosted, t => t == furnace); await CloseWithEsc();

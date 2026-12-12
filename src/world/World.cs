@@ -1175,6 +1175,19 @@ public sealed partial class World {
             }
         return t.Pos + toward * away;
     }
+    /// <summary>Whether a worker or another player is already at the work spot the local player would walk to.</summary>
+    internal bool WorkSpotOccupied(Thing station) {
+        bool glass = GlassBlowing.IsRecipe(station);
+        var me = Me;
+        if (glass && station.GlassBlower != 0 && station.GlassBlower != me.Id) return true;
+        if (glass ? glassBlowing.CrewBlower(station) != 0 : CrewHammers(station)) return true;
+        foreach (var player in S.Players) {
+            if (player == me) continue;
+            using var acting = ActAs(player);
+            if (!Occupied && (glass ? glassBlowing.AtBlowStand(station) : AtStation(station))) return true;
+        }
+        return false;
+    }
     /// <summary>Stations that can need someone working at them.</summary>
     public static bool Worked(ThingKind kind) => kind is ThingKind.Anvil or ThingKind.Bench or ThingKind.Cooktable or ThingKind.Packer or ThingKind.WeaponStation;
     public static readonly ThingKind[] WorkedKinds = Array.FindAll(Kinds.All, Worked);
@@ -1482,7 +1495,7 @@ public sealed partial class World {
     private string? FuelFromBackpack(Thing t, RecipeDef r, Dictionary<string, int> inputs, bool say = true) {
         if (t.Burner?.First() is string held) {
             if (r.Fuels.Contains(held)) return held;
-            if (say) Say($"The fuel slot holds {Lower(Data.Name(held))}, which {Lower(r.Name)} cannot burn. Take it out first.");
+            if (say) Say($"The fuel slot holds {Lower(Data.Name(held))}, which the {r.Name} recipe cannot use as fuel. Take it out first.");
             return null;
         }
         foreach (string fuel in r.Fuels) if (S.Backpack[fuel] > inputs.GetValueOrDefault(fuel)) return fuel;
@@ -1957,7 +1970,7 @@ public sealed partial class World {
     internal bool FuelTakes(Thing t, string item) => FuelFits(t, item) && (t.Burner?.First() is not string held || held == item);
     /// <summary>Why a fuel slot will not take an item: it burns only fuel, one kind at a time.</summary>
     public string? FuelBlock(Thing t, string item) =>
-        !FuelFits(t, item) ? (Data.Recipes.TryGetValue(t.PickedRecipe ?? t.Recipe, out var r) ? $"{r.Name} burns {FuelWords(r.Fuels)}." : "The fuel slot only takes fuel.") :
+        !FuelFits(t, item) ? (Data.Recipes.TryGetValue(t.PickedRecipe ?? t.Recipe, out var r) ? $"The {r.Name} recipe burns {FuelWords(r.Fuels)}." : "The fuel slot only takes fuel.") :
         t.Burner?.First() is string held && held != item ? $"The fuel slot holds {Data.Name(held).ToLowerInvariant()}. Take it out first." : null;
     /// <summary>Coins kept for wages in every signpost's wage slot.</summary>
     public int WageCoins {

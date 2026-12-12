@@ -391,8 +391,9 @@ public static class CraftingChecks {
         var basic = world.Add(ThingKind.Furnace, new Vector2(10, 10));
         Require(basic.Burner != null, "basic furnace should have its own fuel slot");
         world.SetRecipe(basic, "iron_bar");
-        Require(world.FuelBlock(basic, "wood") != null && world.FuelBlock(basic, "coal") == null && world.FuelBlock(basic, "charcoal") == null,
-            "smelting iron should burn coal or charcoal and refuse wood");
+        Require(world.FuelBlock(basic, "wood") == "The Iron bar recipe burns coal or charcoal."
+            && world.FuelBlock(basic, "coal") == null && world.FuelBlock(basic, "charcoal") == null,
+            "the Iron bar recipe should burn coal or charcoal and say so when it refuses wood");
         world.SetRecipe(basic, "burnt_steak");
         Require(world.FuelBlock(basic, "wood") == null && !world.BatchCost(basic).ContainsKey("wood"),
             "searing meat should burn wood, which does not count as an ingredient");

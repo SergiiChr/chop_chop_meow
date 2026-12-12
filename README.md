@@ -372,8 +372,9 @@ A click on a heading closes its group and another opens it. The list scrolls onc
 A card shows the product and its name. The picture fades while your backpack is short of what a batch takes or the tool is nowhere to hand.
 A row of cards grows when a name wraps, keeping the text and icons inside the card.
 
-Hovering a card shows the item's description, what the recipe requires, how long it takes, what its product is used for and where its tool is.
-A click selects the recipe, outlines its card, updates the slots below the list and opens the recipe's details to the left.
+Hovering over a card shows the recipe name, the item's description, how long a batch takes and what its product is used for.
+It shows the requirements on separate lines and says where the tool is.
+A click selects the recipe, outlines its card, updates the slots below the list and opens larger recipe details to the left.
 They close with their X, with Esc or with a click anywhere else. A click on another card opens that one's details instead.
 If a station is working a batch or still has something in an input or output slot, choosing a different recipe opens its details and shakes those slots. The current recipe stays in place.
 A station can keep fuel the selected recipe burns. Clear the fuel slot to choose a recipe that cannot burn what it holds.
@@ -399,8 +400,9 @@ The work spot of glass jars is the glass blower's place in front of the reinforc
 At an anvil, a bench, or a cooking table making a recipe that needs work, it is half a metre inside the working reach, on the side you come from, or the nearest open ground round the station.
 The player walks there even when already within reach. Stations that work by themselves leave the player where they are.
 
-While such a station's page is open, a batch is made or waiting there, and you are close enough to use its slots, you walk
-to its work spot at a worker's pace after half a second without input.
+While such a station's page is open and a batch is in progress or waiting, you walk to its work spot at a worker's pace
+after half a second without input, if you are close enough to use its slots and the work spot is free.
+If a worker or another player takes the work spot while you are walking to it, you stop.
 A movement key, the right mouse button, an item on the cursor or a build or remove mode stops the walk, and it goes on
 half a second after you let go.
 At the glass furnace you stay at the bellows once Space or Pump has walked you there.
@@ -476,8 +478,11 @@ Under it is a job button for each kind of work there, with how many workers do i
 A worker on Tend fire keeps a campfire fed with wood from storage.
 A campfire with no wood left burns anyway while a worker sits at it, at lunch or with nothing to do, and goes out once nobody sits there; a campfire with wood burns it as usual.
 
-Clicking a job lists the crew with a tick box each.
-A circled number beside a worker counts their other jobs, and hovering it lists them.
+Clicking a job lists the crew with a tick box each, from workers with no jobs to workers with the most jobs.
+Workers with the same number of jobs stay in crew order, and a haul group counts as one job.
+Type part of a name in **Search workers** to narrow the list. Clear the field to see everyone again.
+Scroll a long list to reach more workers. The window fits on screen and its job buttons stay in view.
+A circled number beside a worker counts their jobs at other places, and hovering it lists them.
 A worker can hold several jobs, at one place or several, and a new job goes to the end of their list.
 The list is in order: they do the first job that can be done, and after each round of it they read the list from the top again.
 A round is a delivery, a crafted batch, a crate packed full, a furnace batch at the bellows, a piece mined or a harvest.
@@ -842,7 +847,7 @@ It makes what the menu's chisel makes (planks, wood parts, the mallet, torches a
 Some recipes need a better tool:
 
 - Tin cans (1 tin sheet → 2) need a steel hammer.
-- Crush rocks (1 stone → 10 gravel) needs a steel hammer and is made only at the bench.
+- The Gravel recipe (1 stone → 10 gravel) needs a steel hammer and is made only at the bench.
 - The Stone bricks recipe (1 stone → 2 stone bricks and 1 gravel) needs a steel chisel and is made only at the bench.
   The stone starts rough on the bench, loses its corners and takes the shape of a brick.
   The two goods have their own slots. A finished batch waits until both fit.
@@ -920,7 +925,7 @@ That attempt's sand and fuel are lost, and the furnace starts a fresh batch once
 
 ## Cooking and canning
 
-Sear 2 raw meat into 2 burnt steaks at the stone furnace (Sear meat recipe, one fuel per batch).
+The Burnt steak recipe takes 2 raw meat and one fuel at the stone furnace to make 2 burnt steaks.
 Each dough bakes into 4 bread at the stone furnace.
 
 The cooking table (2 steel bars, 6 stone, 8 planks) is a steel grill over a stone firebox with a plank counter and a mortar slot.
@@ -1121,7 +1126,6 @@ In a haul group, every carry for a chest or crate ranks with an input short of a
 ### Tool station
 
 The tool station (8 planks, 4 stone) is a rack with four slots for tools, buckets or bottles, including bottles holding jam. Workers use only water vessels for water jobs.
-Its page lists which worker has which tool out and who waits for one.
 Workers need tools for some jobs:
 
 - an axe to chop wood;
@@ -1478,7 +1482,10 @@ With no other spot known they say so and go on to their other jobs, or wait by a
 
 ### Worker page
 
-Clicking a worker, or their card in the crew overview, opens their page.
+Clicking a worker in the world opens their page.
+Clicking a card in **Your crew** opens that worker's page to the left of the crew overview.
+Choose another card to switch workers while staying at the same place in the list.
+Use the worker page's close button or Esc to return to the crew overview.
 
 **Gather…** starts a work order and opens the list of resources beside the page, which stays open.
 Choose a resource there, or **Pick manually** to close the page and click a resource in the world. Esc closes the list.

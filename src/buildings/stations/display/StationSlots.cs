@@ -122,7 +122,7 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
             (item, units) => world.LoadFuel(t, item, units), shown: ShownFuel);
         var lasts = Style.Text("", 14, Style.Ink);
         string burns = world.FuelWords(recipe.Fuels);
-        var accepted = new HBoxContainer { Name = "burns", TooltipText = $"{recipe.Name} burns {burns}", MouseFilter = Control.MouseFilterEnum.Stop };
+        var accepted = new HBoxContainer { Name = "burns", TooltipText = $"The {recipe.Name} recipe burns {burns}", MouseFilter = Control.MouseFilterEnum.Stop };
         accepted.AddThemeConstantOverride("separation", 2);
         foreach (string fuel in recipe.Fuels) {
             var icon = new ItemTooltipIcon(Icons.Of(fuel), 22);
@@ -136,7 +136,7 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
             cell.AddThemeColorOverride(ItemSlot.IconNormal, held > 0 && burnable ? Colors.White : held > 0 ? Style.Brick : Style.Ghost);
             count.SetStack(held, -1);
             if (held > 0) {
-                string status = burnable ? $"{held}/{burner.StackOf(fuel)} fuel capacity\nOne burns per batch" : $"{recipe.Name} cannot burn it";
+                string status = burnable ? $"{held}/{burner.StackOf(fuel)} fuel capacity\nOne burns per batch" : $"The {recipe.Name} recipe cannot use it as fuel";
                 string load = burnable ? $"Put {burns} here" : $"Take it out and load {burns}";
                 ItemTooltip.Set(cell, world, fuel, status: status, controls: $"{SlotHint} · {load} · {RecipeMap.AltClickHint}");
             } else ItemTooltip.SetPreview(cell, world.Data, fuel, $"0/{burner.StackOf(fuel)} fuel capacity\nOne burns per batch",

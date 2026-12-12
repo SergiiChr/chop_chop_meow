@@ -177,10 +177,10 @@ public sealed class PlayerControl {
     }
 
     /// <summary>Moves the player for this frame from held keys and buttons, and carries on what a click started; <paramref name="overPanel"/> tells that the mouse is on the interface.</summary>
-    public void Update(float dt, bool overPanel) {
+    public void Update(float dt, bool overPanel, bool editingText) {
         followingTunnelFace = false;
         if (world.Me.BoatId != 0) {
-            var keys = !kit.Paused && !panel.Map.Visible && world.Me.BoatSeat == 0 && world.Me.BoatStep == BoatStep.None ? MovementKeys() : Vector2.Zero;
+            var keys = !editingText && !kit.Paused && !panel.Map.Visible && world.Me.BoatSeat == 0 && world.Me.BoatStep == BoatStep.None ? MovementKeys() : Vector2.Zero;
             (int Boat, int Thrust, int Helm) input = (world.Me.BoatId, -(int)keys.Y, (int)keys.X);
             if (input != rowing) world.Boats.Row(input.Thrust, input.Helm);
             rowing = input;
@@ -198,17 +198,18 @@ public sealed class PlayerControl {
             return;
         }
         if (world.Me.SurfaceCrossing.Crossing is SurfaceCrossing crossing) {
-            var held = crossing.Tier == SurfaceCrossingTier.HandLanding ? HeldDirection() : Vector2.Zero;
+            var held = !editingText && crossing.Tier == SurfaceCrossingTier.HandLanding ? HeldDirection() : Vector2.Zero;
             if (crossing.Tier == SurfaceCrossingTier.HandLanding && held == Vector2.Zero &&
                 (cabinApproach.Active || interactionApproach.Active)) held = crossing.Start.DirectionTo(crossing.End);
             Walk(held, false, dt, led: false);
             return;
         }
         bool right = Input.IsMouseButtonPressed(MouseButton.Right);
-        bool busy = right || cabinApproach.Active || Mode is not (ClickMode.Normal or ClickMode.Dig) || !cursor.Empty || world.Door != Doorway.None || HeldDirection() != Vector2.Zero;
+        var heldDirection = editingText ? Vector2.Zero : HeldDirection();
+        bool busy = right || cabinApproach.Active || Mode is not (ClickMode.Normal or ClickMode.Dig) || !cursor.Empty || world.Door != Doorway.None || heldDirection != Vector2.Zero;
         StepOntoBlowStand(busy, dt);
         workSpotPull.Tick(busy, dt);
-        var own = world.Door == Doorway.None ? HeldDirection() : Vector2.Zero;
+        var own = world.Door == Doorway.None ? heldDirection : Vector2.Zero;
         var direction = cabinApproach.Active ? cabinApproach.Direction() : interactionApproach.Direction(own, panel.Selection.Thing);
         direction = Gather(direction, right, dt);
         direction = DigGround(direction, right);
@@ -715,7 +716,7 @@ public sealed class PlayerControl {
 
     private void FinishWorkOrder(Worker worker) {
         Mode = new ClickMode.Normal();
-        panel.Select(worker);
+        if (!panel.ShowsCrewWorker(worker)) panel.Select(worker);
     }
 
     /// <summary>Opens a thing's page; a cabin's is the one the second press of a double click then walks into. A page lying in the world has none: the player walks over and picks it up.</summary>

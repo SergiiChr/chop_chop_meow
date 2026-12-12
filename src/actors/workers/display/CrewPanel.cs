@@ -4,7 +4,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>What the crew overview and a worker's own panel share.</summary>
+/// <summary>What the crew overview and the worker page share.</summary>
 public abstract partial class WorkerPage(PageTools tools) : PagePanel(tools) {
     protected static readonly Texture2D? Hardhat = Icons.Of("hardhat");
 
@@ -47,6 +47,9 @@ public abstract partial class WorkerPage(PageTools tools) : PagePanel(tools) {
 /// A card shows the worker's hat, name, wage, what they carry and the tool they hold, what they are doing, and their jobs as chips with each place's icon.
 /// </summary>
 public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
+    /// <summary>The side of a card's carry and tool slots.</summary>
+    private const int KitSlot = 44;
+
     protected override void Build() {
         RedrawOnChange(() => world.Workers.Count);
         var count = Style.Pill("", Style.BlueTag, Style.Rim, 13); count.MouseFilter = Control.MouseFilterEnum.Pass; count.TooltipText = "Townsfolk hired, of the most who will come";
@@ -66,17 +69,18 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
         foreach (var w in world.Workers) WorkerCard(w);
     }
 
-    /// <summary>A worker's card in the crew overview; clicking it opens the worker.</summary>
+    /// <summary>A worker's card in the crew overview. Clicking it opens the worker page.</summary>
     private void WorkerCard(Worker w) {
         var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Style.Well); AddChild(card);
         var column = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; column.AddThemeConstantOverride("separation", 10); card.AddChild(column);
-        var top = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; top.AddThemeConstantOverride("separation", 12); column.AddChild(top);
+        // As tall as the carry and tool slots, so the card keeps its height as they show and hide.
+        var top = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, KitSlot) }; top.AddThemeConstantOverride("separation", 12); column.AddChild(top);
         top.AddChild(Style.Icon(Hardhat, 40));
         var text = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore }; text.AddThemeConstantOverride("separation", 0); top.AddChild(text);
         text.AddChild(Style.Text(w.Name, 18, Style.Ink, Style.Head));
         var status = Style.Text("", 13, Style.Tan); status.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; status.ClipText = true; text.AddChild(status);
-        var (carry, carried) = ItemSlot.Create($"carry_{w.Id}", 44); carry.MouseFilter = Control.MouseFilterEnum.Ignore; top.AddChild(carry);
-        var (tool, _) = ItemSlot.Create($"tool_{w.Id}", 44); tool.MouseFilter = Control.MouseFilterEnum.Ignore; top.AddChild(tool);
+        var (carry, carried) = ItemSlot.Create($"carry_{w.Id}", KitSlot); carry.MouseFilter = Control.MouseFilterEnum.Ignore; top.AddChild(carry);
+        var (tool, _) = ItemSlot.Create($"tool_{w.Id}", KitSlot); tool.MouseFilter = Control.MouseFilterEnum.Ignore; top.AddChild(tool);
         var wage = Style.Pill($"{w.Wage} /day", Style.BeigePill, Style.Ink, 13); wage.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; top.AddChild(wage);
         var chips = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; chips.AddThemeConstantOverride("h_separation", 6); chips.AddThemeConstantOverride("v_separation", 6); column.AddChild(chips);
         int number = 0;
@@ -87,7 +91,7 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
         if (number == 0) chips.AddChild(Style.Pill("No jobs", Style.Tag(Style.Tan), Style.Rim, 12));
         // A flat button over the whole card takes the click and rings it on hover.
         var open = new Button { Flat = false, FocusMode = Control.FocusModeEnum.None, MouseDefaultCursorShape = Control.CursorShape.PointingHand, Name = $"crew_{w.Id}" };
-        Style.Skin(open, Style.None, Style.CardHover); open.Pressed += () => panel.Select(w); card.AddChild(open);
+        Style.Skin(open, Style.None, Style.CardHover); open.Pressed += () => panel.SelectFromCrew(w); card.AddChild(open);
         RedrawOnChange(() => DutyCode(w));
         live.Watch(() => w.Status, shown => status.Text = shown);
         WatchKit(w, carry, carried, tool);
@@ -121,14 +125,16 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
 }
 
 /// <summary>One worker: what they carry and hold, what they are doing, their jobs with a button to drop each, and what can be done with them.</summary>
-public partial class WorkerPanel(PageTools tools, Worker? w) : WorkerPage(tools) {
+public partial class WorkerPanel(PageTools tools, Worker? w, PageHeader? header = null) : WorkerPage(tools) {
+    internal Worker? Subject => w;
     public override bool Current => w == null || world.Workers.Contains(w);
 
     protected override void Build() {
         if (w == null) { AddLabel("This worker has left."); return; }
-        headingTitle.Text = w.Name; headingIcon.Texture = Hardhat; headingIcon.Visible = true;
+        var pageHeader = header ?? panel.Header;
+        pageHeader.Title.Text = w.Name; pageHeader.Icon.Texture = Hardhat; pageHeader.Icon.Visible = true;
         var wage = Style.Pill($"{w.Wage} /day", Style.Tag(Style.Brick), Style.Rim, 13); wage.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; wage.MouseFilter = Control.MouseFilterEnum.Pass; wage.TooltipText = "Daily wage";
-        panel.AddToHeader(wage);
+        pageHeader.AddAction(wage);
         var well = Well(new VBoxContainer()); well.AddThemeConstantOverride("separation", 10);
         var slots = new HBoxContainer(); slots.AddThemeConstantOverride("separation", 14); well.AddChild(slots);
         const float slotSize = 46;
@@ -164,7 +170,7 @@ public partial class WorkerPanel(PageTools tools, Worker? w) : WorkerPage(tools)
         gather.Name = ResourceList.GatherButton;
         buttons.AddChild(gather);
         buttons.AddChild(kit.BigButton("Clear jobs", Style.Enamel, () => world.Assign(w, null)));
-        buttons.AddChild(kit.BigButton("Dismiss", Style.Brick, () => { world.Fire(w); panel.Open(Page.Crew); }));
+        buttons.AddChild(kit.BigButton("Dismiss", Style.Brick, () => { world.Fire(w); if (!panel.CloseCrewWorker()) panel.Open(Page.Crew); }));
         if (w.WageDebt > 0) AddChild(kit.BigButton("Pay outstanding wages", Style.Mustard, () => world.SettleDebt(w)));
         BagGrid(id => moves.Stack(world.S.Backpack, w.Bag, id), "Shift: give a stack · Ctrl: all of it");
     }
