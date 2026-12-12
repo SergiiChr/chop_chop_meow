@@ -118,9 +118,9 @@ public partial class Game {
         await CloseWithEsc();
         var forge = Hosted.Add(ThingKind.Reinforced, world.Player + new Vector2(-2, 0));
         var worker = AddWorker(Hosted, world.Player + Vector2.One); Hosted.Assign(worker, forge);
-        await KeyStroke(Key.H); await Click(Named($"crew_{worker.Id}")!);
+        await KeyStroke(Key.H); await Click($"crew_{worker.Id}");
         string drop = $"drop_{((Duty)worker.Jobs[0]).Job.Id()}_{forge.Id}";
-        await Click(Named(drop)!);
+        await Click(drop);
         await Until(() => Named(drop) == null, "the worker's page dropping the job taken away", 2);
         Hosted.Assign(worker, forge);
         await Until(() => Named(drop) != null, "the worker's page showing a job given elsewhere", 2);

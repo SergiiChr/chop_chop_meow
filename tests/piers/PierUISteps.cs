@@ -29,7 +29,7 @@ public partial class Game {
 
     /// <summary>Double-clicks the Boat recipe, which walks the player into the shed and starts a hull in the first dock.</summary>
     private async Task StartHullByHand(Thing pier) {
-        await DoubleClick(Named("craft_boat")!);
+        await DoubleClick("craft_boat");
         await Until(() => world.Me.PierShed == pier.Id && world.Find(pier.Id)?.BoatBerth == 1 && Named("exit_building") is Button,
             "double-click walking to the shed and starting the hand-built boat in an empty berth", 8);
     }
