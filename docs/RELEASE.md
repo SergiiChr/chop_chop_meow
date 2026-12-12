@@ -8,18 +8,18 @@
    Codex Desktop uses `~/.codex/worktrees/<name>/chop_chop_meow`.
    Use `git worktree list` to find an existing checkout.
 
+   First fast-forward local `main` without switching branches.
+   Use `git fetch origin main:main` if no checkout is on `main`.
+   If a checkout is on `main`, run `git fetch origin` followed by `git merge --ff-only origin/main` there.
+
    From the main checkout, set `branch` to the new branch name and `worktree` to the absolute path for its checkout.
 
    ```sh
-   git fetch origin main:main
    git worktree add -b "$branch" "$worktree" main
-   ln -s "$PWD/.tools" "$worktree/.tools"
    ```
 
+   After Git creates the worktree, run `ln -s "$PWD/.tools" "$worktree/.tools"` from the main checkout.
    The symlink reuses the downloaded Godot, .NET and Python tools and is ignored by git.
-   Leave the main checkout on whatever branch it is on:
-   `git fetch origin main:main` fast-forwards `main` without switching to it. Git refuses that while a checkout is on
-   `main`: run `git fetch origin` and `git merge --ff-only origin/main` in that checkout instead.
 
    A worktree shares only the tools:
    - Its saves, settings and logs are its own, in `build/xdg-data`, so checks and games in two checkouts never write
