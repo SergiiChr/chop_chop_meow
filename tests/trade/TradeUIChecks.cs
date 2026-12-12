@@ -132,17 +132,17 @@ public partial class Game {
     private async Task CheckTradingPostFitsItsContentsWhenSwitchingTabs() {
         var sign = Hosted.Add(ThingKind.Signpost, world.Player + new Vector2(2, 0));
         await ClickOn(sign);
-        await Click(Named("coins")!);
+        await Click("coins");
         var tabs = new[] { (Tab: "hardhat", Body: "hire_0", Name: "Workers"), (Tab: "coins", Body: "cart", Name: "Market") };
         for (int round = 0; round < 2; round++) {
             foreach (var (tab, body, name) in tabs) {
-                await Click(Named(tab)!);
+                await Click(tab);
                 var bounds = panel.GetGlobalRect();
-                var prices = OnPage("side_board")!;
+                var prices = OnPage("side_board");
                 var control = OnPage(body);
-                Require(prices.IsVisibleInTree() && bounds.Encloses(prices.GetGlobalRect())
+                Require(prices?.IsVisibleInTree() == true && bounds.Encloses(prices.GetGlobalRect())
                     && control?.IsVisibleInTree() == true && bounds.Encloses(control.GetGlobalRect()),
-                    $"Town prices and the {name} controls must fit inside the Trading post after switching tabs. Panel {bounds}, prices {prices.GetGlobalRect()}, {name} control {control?.GetGlobalRect()}.");
+                    $"Town prices and the {name} controls must fit inside the Trading post after switching tabs. Panel {bounds}, prices {prices?.GetGlobalRect()}, {name} control {control?.GetGlobalRect()}.");
             }
         }
         RemoveThings(Hosted, t => t == sign);
