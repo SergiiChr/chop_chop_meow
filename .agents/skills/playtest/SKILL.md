@@ -19,11 +19,12 @@ and sends them through `Input.ParseInputEvent`, like real input.
    in a 1440x900 window. Don't copy the player's settings in.
    To test with one of the player's saves, copy it to a `playtest-` name first; loading it, you play the player who
    saved it.
-2. Start the game in the background with a folder `<dir>` in the scratch folder (the scratchpad the harness defines
-   for the session, otherwise `/tmp/scratch`):
+2. Start the game in the background with a new driver folder in the checkout's `tmp/`.
 
    ```sh
-   env -u WAYLAND_DISPLAY ./build.py play -- --drive <dir>
+   mkdir -p tmp
+   drive_dir=$(mktemp -d "$PWD/tmp/playtest.XXXXXXXX")
+   env -u WAYLAND_DISPLAY TMPDIR="$PWD/tmp" ./build.py play -- --drive "$drive_dir" &
    ```
 
    On native Wayland the window runs at about one frame a second. Add `--showcase` and its flags for a late-game fixture
@@ -37,7 +38,9 @@ The game opens with the intro film over the start menu: send `key Escape` and ta
 Write commands, one per line, to `<dir>/cmd.txt`.
 The driver runs them, renames the file to `cmd-N.done`, appends `ok …` or `failed …` per line to `log.txt`, and sets `status.txt` to `ready` when idle.
 Wait for `ready` before writing the next `cmd.txt`.
-`.agents/skills/playtest/drive.sh <dir> "cmd" …` does both: it waits for `ready`, sends the commands, waits until they ran and prints their log lines.
+`.agents/skills/playtest/drive.sh <dir> "cmd" …` waits for `ready`, sends the commands and prints their replies.
+It exits unsuccessfully if either wait times out or the driver reports a failed command.
+An acknowledged `quit` can finish the batch as the window closes.
 
 | Command | Does |
 | --- | --- |

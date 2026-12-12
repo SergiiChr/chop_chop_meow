@@ -1,12 +1,12 @@
 ---
 name: post-merge
-description: After a branch is merged into main, bring the player's own save slots up to main's save version when the merge raised it, testing each on a headless server, then remove the merged branch's worktree, local branch and leftover files. Use after any merge into main, or when the player's save will not load on main.
+description: After a branch is merged into main, bring the player's own save slots up to main's save version when the merge raised it, testing each conversion on a headless server before replacing the slot, then remove the merged branch's worktree, local branch and leftover files. Use after any merge into main, or when the player's save will not load on main.
 ---
 
 # Post-merge
 
 Run this after any branch is merged into main, for that one merge.
-Do it without asking first.
+Start without asking. Check for a running game before replacing a real slot.
 
 1. Fast-forward main as [docs/RELEASE.md](../../../docs/RELEASE.md) says.
 2. Find the merged branch: a pull request's merge commit names it, as in `Merge pull request #133 from
@@ -42,29 +42,31 @@ Never commit the conversion.
 
 The player's slots are in the main checkout's user data, `.tools/xdg-data/godot/app_userdata/Chop Chop Meow/`:
 `autosave.json` is slot 0, `settlement.json` slot 1, and `settlement-<n>.json` slot n.
-Files named `backup-*`, `net-check-*`, `server-check-*`, `performance-*` and `playtest-*` are not the player's slots.
+Only the exact slot names above are the player's saves.
 
-Run every command from the main checkout until the test worktree is made, and the clean up from it again.
+Start in the main checkout and return there for cleanup.
+Use `git worktree list --porcelain` to confirm the checkout paths.
 
-1. Read main's version: `git grep -h -o "int Version { get; set; } = [0-9]*" main -- src`.
-2. Make a test worktree of main and work from it, so that the scratch files and the test servers stay out of the main
-   checkout.
-   Its `tmp/` must be ignored: the list `git rev-parse --git-path info/exclude` names holds `tmp/` for every worktree.
+1. Read main's version with `git grep -h -o "int Version { get; set; } = [0-9]*" main -- src`.
+2. Choose a unique absolute path for the test worktree using [the release guide](../../../docs/RELEASE.md).
+   Set the shell variable `save_test_worktree` to that path and record it for cleanup.
+   Use this worktree for scratch files and test servers.
+   The test worktree must ignore `tmp/` as the shared agent guide describes.
 
    ```sh
-   git worktree add --detach ../worktrees/chop_chop_meow-saves main
-   ln -s "$PWD/.tools" ../worktrees/chop_chop_meow-saves/.tools
+   git worktree add --detach "$save_test_worktree" main
+   ln -s "$PWD/.tools" "$save_test_worktree/.tools"
    ```
 
-3. Test every slot on a server as below, at whatever version it holds.
-   Leave alone each slot that loads.
-   A slot refused although it holds main's version was converted wrongly before: convert it again from the backup that
-   conversion left.
-4. Read each slot's `Version` and the time it was written.
-   Copy each slot to convert to `backup-<file name without .json>-v<old>-before-v<new>-<yyyymmdd>.json` beside it,
-   such as `backup-settlement-v17-before-v23-20261126.json`.
-   Never write over an existing backup.
-   Always convert from the backup, so a second try never starts from a half-converted file.
+3. In the test worktree, [test every existing slot](#test-each-slot-on-a-server) as it stands and leave alone each slot that loads.
+   If a slot already holds main's version, use the load error to find what is wrong.
+   Use a backup from an earlier conversion as input only after confirming it came from that slot and predates the error.
+4. For each slot to convert, record its `Version` and modification time with nanosecond precision.
+   Keep an initial backup of the real slot beside it as `backup-<slot name without .json>-v<old>-before-v<new>-<yyyymmdd>.json`, for example `backup-settlement-v17-before-v23-20261126.json`.
+   Give the backup a unique suffix if the name already exists.
+   If the slot changed since the initial test, test it again before preparing a conversion.
+   Verify the real slot still has the recorded modification time and exactly matches the initial backup after copying.
+   Keep the initial backup for checking the real slot later, even if the conversion needs an earlier backup as its input.
 
 ### Find what changed
 
@@ -96,56 +98,62 @@ For each raise after the slot's version, compare the merge with its first parent
   Add them to the slot, taking them from a new world's save of main's build with new ids from `NextId`.
   For example, saltpeter deposits were added to the caves, so older saves had none to mine.
 
-Write the conversion as a throwaway Python script in the test worktree's `tmp/saves/`, run it with `python3 -I`, and
-give it one step per change.
-It reads the backup and writes the result over the real slot in the main checkout's user data.
-First check that the slot's time is still the one you read, so a game the player saved since is never written over.
-Name copies of C# code saved in `tmp/` `*.cs.txt`: the build compiles every C# file in the worktree, `tmp/` included.
+Write the conversion as a throwaway Python script in the test worktree's `tmp/saves/`.
+Run it with `python3 -I` and give it one step per change.
+Read from the backup chosen as input on every attempt and write each candidate only in the test worktree.
+Use `tmp/` for copies of C# code, which the project excludes from compilation.
 
 ### Test each slot on a server
 
-Load each slot in the test worktree, never in the main checkout or in the merged branch's worktree, which may lack
-main's other changes.
-A worktree's `./build.py play` copies the player's saves in first, so the test loads the real slot as it is now, and a
-server's autosave never reaches the real slots.
+Run the headless server from the test worktree at main's revision.
+Its `./build.py play` copies the ordinary slot files into `build/xdg-data/godot/app_userdata/Chop Chop Meow/` on each launch.
+An initial test with no prefix loads that worktree's copy of the real slot.
 
-Test one slot at a time, each in its own commands.
-`<try>` counts the runs of that slot, starting at 1, so every run writes new files and none has to be deleted first.
-Start the server in the background:
+Test one slot at a time.
+Set `slot` to its number and choose a `test_name` starting with `post-merge-` and unique to this run, slot and attempt, such as `post-merge-<run>-<slot>-<try>`.
+Create the worktree's `tmp/` if needed.
+For an initial test set `prefix_args=()` in Bash.
+For a candidate test set `prefix_args=(--file-prefix "${test_name}-")` and put the candidate in the worktree's user data with that prefix before its ordinary slot filename.
+For example, the candidate for slot 2 is `${test_name}-settlement-2.json`.
+Because the prefixed filename starts with `post-merge-`, the copy on launch leaves it in place.
+Start the server in the background.
 
-```sh
-TMPDIR=$PWD/tmp ./build.py play -- --server --slot <n> --port-file $PWD/tmp/port-<n>-<try>.txt > tmp/server-<n>-<try>.log 2>&1 &
-echo $! > tmp/server-<n>-<try>.pid
+```bash
+TMPDIR="$PWD/tmp" ./build.py play -- --server --slot "$slot" "${prefix_args[@]}" \
+  --port-file "$PWD/tmp/$test_name.port" > "tmp/$test_name.log" 2>&1 &
+echo "$!" > "tmp/$test_name.pid"
 ```
 
-Then wait for it in the next command:
+Wait for the server's port file, a startup error in its log, or the process to exit.
+Use the same `test_name` when running the next command.
 
-```sh
-timeout 900 bash -c 'until [ -s tmp/port-<n>-<try>.txt ] || grep -q "ERROR\|Exception" tmp/server-<n>-<try>.log; do sleep 1; done'
+```bash
+read -r test_pid < "tmp/$test_name.pid"
+timeout 900 bash -c '
+  while kill -0 "$1" 2>/dev/null && [ ! -s "$2" ] && ! rg -q "ERROR|Exception" "$3"; do
+    sleep 1
+  done
+' bash "$test_pid" "tmp/$test_name.port" "tmp/$test_name.log"
 ```
 
-`build.py` turns into the game it starts, so `tmp/server-<n>-<try>.pid` holds the server's process id.
-With `--server`, `./build.py play` starts the game without a window, as the game starts its own server.
-The first run in a fresh worktree builds and exports the game first; a `timeout` exit of 124 means it took longer than
-15 minutes, so look at `tmp/server-<n>-<try>.log` before trying again.
+`build.py` turns into the game it starts, so `tmp/$test_name.pid` holds the server's process id.
+The first run in a fresh worktree builds and exports the game first.
+If the wait times out or ends without a port, read `tmp/$test_name.log` for the reason.
 
-The slot loaded once the server writes its port to `tmp/port-<n>-<try>.txt`.
-This shows only that the slot loads: with nobody joined, the server does not run the world, and it ends by itself
-after 30 seconds.
-Wait for that process to end and check its log for errors.
+A port in `tmp/$test_name.port` shows the server loaded the slot.
+With nobody joined, the server does not run the world and ends by itself after 30 seconds.
+Wait for it to exit and check its log for errors before accepting the load.
 
 `Cannot load slot <n>.` in the log means the slot was refused, and the rest of that line says why.
-A refused server keeps running.
-Read its process id with `cat tmp/server-<n>-<try>.pid`, then stop it in a command of its own with the number written
-out, such as `kill 12345`.
-Never stop a server found by its name alone, since the player's own game and its server run under the same name.
+If the refused server is still running, read its process id with `cat "tmp/$test_name.pid"`, then stop it in a command of its own with the number written out, such as `kill 12345`.
+Use that id because the player's game and server run under the same name.
 
-When the reason is `This save holds unknown items or values out of range`, find the check that refused it.
-Temporarily make every `return false` in the load checks print its line, run the server again, then put
-`src/world/World.cs` back and confirm `git status` is clean:
+When the reason is `This save holds unknown items or values out of range`, trace the early rejection checks.
+Temporarily make those checks in `src/world/World.cs` print their line numbers, run the server again, then restore the file
+and confirm the test worktree is clean.
 
 ```sh
-cp src/world/World.cs tmp/World.cs.clean.txt
+cp src/world/World.cs "tmp/${test_name}.World.cs"
 python3 - <<'EOF'
 p = 'src/world/World.cs'
 lines = open(p).read().split('\n')
@@ -158,34 +166,48 @@ lines.insert(start, '    private static bool Fail([System.Runtime.CompilerServic
 open(p, 'w').write('\n'.join(lines))
 EOF
 # run the server as above, read the SAVECHECK line, then:
-cp tmp/World.cs.clean.txt src/world/World.cs
+cp "tmp/${test_name}.World.cs" src/world/World.cs
 ```
 
 - A line can join several conditions or call a check in another file, such as `GlassBlowing.Valid`: read each one
   against the save.
-- No `SAVECHECK` line means the last `return` of `ValidPlayer` refused it: a player's health, hunger, thirst, torch or
-  respawn time is out of its range.
+- If no `SAVECHECK` line appears, inspect the conditions in `World.Deserialize` and the checks the temporary edit did not cover.
+  These include the final condition in `ValidPlayer` and the diary, boat and ferry checks.
 - A refusal while the JSON is read names the field instead, such as `could not be converted to
   ChopChopMeow.ThingKind. Path: $.Things[410].Kind`.
 - `Unsupported or incomplete save` and `invalid wolf movement` come from the conditions in `World.Deserialize` itself:
   compare the fields they require with the save.
 
-Fix the cause in the conversion script, convert again from the backup and test again, until every slot loads.
+Fix the cause in the conversion script, convert again from the backup and test again on clean main until every candidate loads.
+Restore any temporary diagnostic edits before a candidate's final test.
+
+### Replace the real slots
+
+Check that no game or server is using the real user data during replacement.
+If one is running, keep the tested candidates in the worktree and coordinate with the player before replacing the slots.
+
+For each candidate that passed the server test, write its exact bytes to a new temporary file beside the real slot.
+Flush the file to disk and close it.
+Immediately before replacing the slot, compare the real slot's bytes with the initial backup and check its recorded modification time again.
+If the slot is missing or has changed, stop and preserve both the backup and the candidate.
+Retest the new slot contents before deciding whether to convert them.
+If the checks pass, use the Python `os` module's `replace` function to rename the sibling file over the real slot in one operation.
+Keep the backups beside the slots.
 
 ## Clean up
 
 Run every command from the main checkout.
+Use `git worktree list --porcelain` to find the recorded test worktree and the worktree Git lists for the merged branch.
 Remove one thing a command, as [small steps](#small-steps-for-deleting-and-stopping) says.
 
-1. If you made the test worktree, once every slot loads:
-   - Stop any server of this run still running: read its process id from its `tmp/server-<n>-<try>.pid`, then `kill`
-     that number.
-   - Remove the test worktree with its scratch files: `git worktree remove ../worktrees/chop_chop_meow-saves`.
+1. If you made the test worktree, remove it once the slot work is complete:
+   - Stop any server of this run still running. Read its process id from its `tmp/$test_name.pid`, then `kill` that number.
+   - Inspect the recorded test worktree's status, then run `git worktree remove <test-worktree>` with its verified absolute path written out.
    - Keep the backups beside the slots.
-2. Check that the merged branch is merged: `git merge-base --is-ancestor <branch> main`.
+2. Check that the merged branch is merged with `git merge-base --is-ancestor <branch> main`.
    Only then, each in a command of its own:
-   - Look at the branch's worktree: `git -C <worktree> status --short`.
-   - Remove it, with the scratch files in its `tmp/`: `git worktree remove <worktree>`.
+   - If it has a worktree, inspect it with `git -C <worktree> status --short`.
+   - Remove that worktree, if present, with `git worktree remove <worktree>`.
    - Remove the local branch: `git branch -d <branch>`.
 
    `git worktree remove` refuses a worktree with changes: stop and ask when it refuses, never force it.
@@ -206,7 +228,6 @@ Remove one thing a command, as [small steps](#small-steps-for-deleting-and-stopp
    uncommitted work.
    Look at and remove each one in its own commands, as in step 2.
    Remove only what belongs to the merge this run is for, never another session's.
-4. Clear git's record of removed worktrees: `git worktree prune`.
 
 ## Report
 

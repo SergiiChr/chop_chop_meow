@@ -342,6 +342,7 @@ def run_godot(
     *,
     timeout: float | None = None,
     success_marker: str | None = None,
+    cwd: Path = ROOT,
 ) -> None:
     log = BUILD / f"{name}.log"
     started = time.monotonic()
@@ -349,7 +350,7 @@ def run_godot(
         try:
             result = subprocess.run(
                 [str(arg) for arg in args],
-                cwd=ROOT,
+                cwd=cwd,
                 env=env,
                 stdout=output,
                 stderr=subprocess.STDOUT,
@@ -677,7 +678,7 @@ def fetch_templates(env: dict[str, str]) -> None:
     archive.unlink(missing_ok=True)
 
 
-def package_linux() -> Path:
+def package_linux(archive: Path) -> None:
     """Keep exported native extensions beside the executable in the portable bundle."""
     paths = [
         OUTPUT,
@@ -687,11 +688,9 @@ def package_linux() -> Path:
         ROOT / "LICENSE",
         BUILD / "libterrain.linux.release.x86_64.so",
     ]
-    archive = BUILD / "ChopChopMeow-linux-x86_64.tar.gz"
     with tarfile.open(archive, "w:gz") as bundle:
         for path in paths:
             bundle.add(path, arcname=f"ChopChopMeow/{path.name}")
-    return archive
 
 
 def check_raw_save() -> None:
@@ -868,17 +867,39 @@ def run_record(movie: Path, fps: int, game_args: list[str]) -> None:
 
 
 def run_build(env: dict[str, str]) -> None:
-    """Run every check, export the Linux build, smoke-test it and bundle it."""
+    """Run every check, export the Linux build and smoke-test the extracted bundle."""
     run_check(env)
     export_release("export", OUTPUT, env)
-    run_godot(
-        "export-smoke",
-        [OUTPUT, "--headless", "--", "--smoke-test"],
-        env,
-        timeout=120,
-        success_marker="SMOKE-TEST PASS",
-    )
-    archive = package_linux()
+    archive = BUILD / "ChopChopMeow-linux-x86_64.tar.gz"
+    scratch = ROOT / "tmp"
+    scratch.mkdir(exist_ok=True)
+    with (
+        build_lock(),
+        tempfile.TemporaryDirectory(prefix="bundle-", dir=scratch) as folder,
+    ):
+        staging = Path(folder)
+        candidate = staging / archive.name
+        package_linux(candidate)
+        # The launcher only extracts the bundle it just wrote in this private directory.
+        with tarfile.open(candidate, "r:gz") as bundle:
+            bundle.extractall(staging)
+        game = staging / "ChopChopMeow"
+        smoke_env = {
+            "PATH": str(staging / "bin"),
+            "TMPDIR": folder,
+            "XDG_DATA_HOME": str(staging / "xdg-data"),
+            "XDG_CONFIG_HOME": str(staging / "xdg-config"),
+            "XDG_CACHE_HOME": str(staging / "xdg-cache"),
+        }
+        run_godot(
+            "export-smoke",
+            [game / OUTPUT.name, "--headless", "--", "--smoke-test"],
+            smoke_env,
+            timeout=120,
+            success_marker="SMOKE-TEST PASS",
+            cwd=game,
+        )
+        candidate.replace(archive)
     print(
         f"Built {OUTPUT.relative_to(ROOT)}\nPortable bundle: {archive.relative_to(ROOT)}"
     )
@@ -910,11 +931,10 @@ def build_parser() -> argparse.ArgumentParser:
         "it. Forward flags after --.",
         "editor": "Set up the project and open the Godot editor.",
         "setup": "Download tools if needed, compile C#, and import the project.",
-        "check": "Run every offline check: Python types and style, C# compile and "
-        "format, then the simulation, UI and two-process network tests.",
-        "test": "Run only the simulation, UI and two-process network tests, or one "
-        "stage of them.",
-        "build": "Check, export, and smoke-test build/ChopChopMeow.x86_64.",
+        "check": "Check Python and C#, documentation code names and test save access, "
+        "then run the simulation, UI, network and server tests.",
+        "test": "Run the simulation, UI, network and server tests, or one stage.",
+        "build": "Check, export, package and smoke-test the extracted Linux bundle.",
         "icons": "Render item and building icons from their models into assets/icons.",
         "record": "Record the optimized release export to an .avi movie at a fixed frame "
         "rate, reusing the last export while the sources are unchanged. Forward flags after "
