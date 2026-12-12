@@ -18,7 +18,7 @@ public partial class Game {
     private async void RunServerCheck() {
         try {
             Engine.MaxFps = CheckFrameRate;
-            await Frames(4);
+            await Until(() => !view.Warming && FindButton(startMenu.Screen, "New game") != null, "the start menu being ready");
             await Test(CheckServerRefusingASlotSaysWhy);
             await Test(CheckNewGameRunsOnAServerOfItsOwn);
             await Test(CheckPlayerComesBackThroughEveryLoad);

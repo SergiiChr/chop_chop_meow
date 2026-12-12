@@ -55,22 +55,10 @@ public partial class Game {
             await UntilStandingStill($"the walker stopping after the {key} crossing");
         }
         LookAlong(original);
-        await Frames();
+        await Until(() => view.FirstPersonForward.Dot(original) > .999f, "restoring the original first-person heading", 2);
         await ToggleFirstPersonPreviewInPauseMenu();
         RemoveThings(Hosted, t => t == pier);
-        Warp(Hosted, home);
-        await Frames();
-    }
-
-    /// <summary>Waits until the player stands in the same spot for five frames, on the server and in the window alike.</summary>
-    private async Task UntilStandingStill(string what) {
-        var (last, server) = (world.Player, Hosted.Player);
-        int still = 0;
-        await Until(() => {
-            still = world.Player == last && Hosted.Player == server && world.Player.DistanceTo(server) < .01f ? still + 1 : 0;
-            (last, server) = (world.Player, Hosted.Player);
-            return still >= 5;
-        }, what, 3);
+        await WarpAndWait(home);
     }
 
     private async Task CheckMarkedPierShowsDeliveriesAndWorkerConstruction() {
@@ -201,8 +189,7 @@ public partial class Game {
         var pier = PlaceFinishedPier(Hosted);
         await OpenFinishedPierPage(pier);
         SupplyDryDock(pier);
-        Warp(Hosted, PierSite.Door(pier));
-        await Frames();
+        await WarpAndWait(PierSite.Door(pier));
         var shorePoint = pier.ToWorld(PierSite.Shed);
         var beforeWork = view.Screen(shorePoint, PierSite.DeckHeight);
         await StartHullByHand(pier);

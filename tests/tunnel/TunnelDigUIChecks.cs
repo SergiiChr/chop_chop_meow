@@ -27,11 +27,10 @@ public partial class Game {
         await Until(() => TunnelTerrain.Along(Hosted.Player) > reached + .08f && site.Progress > before + 1,
             "holding RMB following the moving rock face without another click", 6);
         RightRelease(point);
-        await Frames();
+        await Until(() => HostedMe.GatherTarget == 0, "the dig input released on the server", 2);
         Drop(Hosted, "steel_pick", 1);
         RemoveThings(Hosted, thing => thing == site);
-        Warp(Hosted, home);
+        await WarpAndWait(home);
         await CloseWithEsc();
-        await Frames();
     }
 }

@@ -33,7 +33,7 @@ public partial class Game {
     private async Task CheckRecipeIsReadyToStartAfterADoubleClickWithAllItsItemsCarried(string id, RecipeDef r) {
         var station = await OpenStationFor(r);
         GiveInputs(r); if (r.Burns) GiveFuel(r);
-        await Frames(2);
+        Settle();
         await DoubleClick(Named($"craft_{id}")!);
         await ExpectStarts(station, id, "after a double-click with its items and fuel in the backpack");
         // Water poured from bottles leaves them in the backpack, empty.
@@ -50,7 +50,7 @@ public partial class Game {
     private async Task CheckRecipeIsNotReadyToStartAfterADoubleClickWithOneOfItsItems(string id, RecipeDef r) {
         var station = await OpenStationFor(r);
         GiveInput(r.Inputs.Keys.First(), 1); if (r.Burns) GiveFuel(r);
-        await Frames(2);
+        Settle();
         // Every item but the one carried is missing, and that one too when a batch takes more of it.
         var missing = r.Inputs.Where((p, i) => i > 0 || p.Value > 1).Select(p => world.Lower(world.Data.Name(p.Key))).ToArray();
         await ExpectRefusedDoubleClick(station, id, "with one of its items in the backpack", missing);
@@ -61,7 +61,7 @@ public partial class Game {
     private async Task CheckRecipeIsNotReadyToStartAfterADoubleClickWithoutFuel(string id, RecipeDef r) {
         var station = await OpenStationFor(r);
         GiveInputs(r);
-        await Frames(2);
+        Settle();
         await ExpectRefusedDoubleClick(station, id, "with its items but no fuel in the backpack", "fuel");
         await CloseStation(station);
     }
@@ -70,7 +70,7 @@ public partial class Game {
     private async Task CheckRecipeIsNotReadyToStartAfterADoubleClickWithFuelAlone(string id, RecipeDef r) {
         var station = await OpenStationFor(r);
         GiveFuel(r);
-        await Frames(2);
+        Settle();
         await ExpectRefusedDoubleClick(station, id, "with only fuel in the backpack", r.Inputs.Keys.Select(item => world.Lower(world.Data.Name(item))).ToArray());
         await CloseStation(station);
     }

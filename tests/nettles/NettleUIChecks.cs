@@ -41,7 +41,7 @@ public partial class Game {
 
     private async Task CheckRecipeMapShowsTheMalletRopeNeeds() {
         await CloseWithEsc();
-        Achieve(Hosted, "firebug", "nettle_rope", "wood_hammer"); await Frames();
+        Achieve(Hosted, "firebug", "nettle_rope", "wood_hammer"); Settle();
         await Click((Button)hotbar.FindChild("map", true, false));
         var details = (Node)recipeMap.FindChild("map_details", true, false);
         await Click((Control)recipeMap.NodeOf("nettle_rope")!.FindChild("slot", true, false));
@@ -55,7 +55,6 @@ public partial class Game {
         await CloseWithEsc();
         var bench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-1.5f, 0));
         bench.Tools!.Add("steel_hammer", 1);
-        await Frames(4);
         await ClickOn(bench);
         await Until(() => Named("craft_nettle_rope") != null, "the bench's page with the rope card", 2);
         string Popup(string label) => PopupLabel("nettle_rope", label);
@@ -77,11 +76,12 @@ public partial class Game {
         Drop(Hosted, "wood", wood); Drop(Hosted, "wood_parts", parts);
         Hosted.QueueBatch(bench, "bug_net", 2);
         Require(Hosted.Waiting(bench, "bug_net") == 2 && bench.Inventory.Count == 0, $"two bug nets should wait at an empty bench: {Hosted.Waiting(bench, "bug_net")}");
-        await Frames(4);
         await ClickOn(bench);
         await Until(() => Named("craft_nettle_rope") != null, "the bench's page with the rope card", 2);
+        int posted = messages.Posted;
         await DoubleClick(Named("craft_nettle_rope")!);
-        await Frames(40);
+        await Until(() => messages.Posted > posted && messages.Last == "Steel hammer will damage the fibers.",
+            "the bench refusing to use a steel hammer for nettle rope", 2);
         Require(bench.Recipe == "bug_net" && Hosted.Waiting(bench, "bug_net") == 2,
             $"A refused double-click on rope must leave the bench on bug nets with both batches waiting: {bench.Recipe}, {Hosted.Waiting(bench, "bug_net")}.");
         RemoveThings(Hosted, t => t == bench);

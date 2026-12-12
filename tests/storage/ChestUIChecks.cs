@@ -69,4 +69,34 @@ public partial class Game {
         await Until(() => world.HotbarItem(0) == "hut" && cursor.Empty, "a plan put on the hotbar assigning it", 2);
         Require(world.Backpack.Count == carriedBeforeAssignment, "A plan put on the hotbar must store a plan reference without creating items.");
     }
+
+    /// <summary>
+    /// A held stack goes into a chest clicked in the world, and back to its cell on Esc or a click on open ground;
+    /// with nothing held, an item only selected on the hotbar stays out of a clicked chest.
+    /// </summary>
+    private async Task CheckHeldStackGoesIntoAClickedChestAndBackOnEscOrOpenGround() {
+        await CloseWithEsc();
+        var chest = Hosted.Add(ThingKind.Chest, world.Player + new Vector2(2, -2));
+        string before = world.HotbarItem(4);
+        Give(Hosted, "stone", 3); SetHotbarSlot(Hosted, 4, "stone"); await KeyStroke(Key.Key5);
+        await ClickOn(chest);
+        await Until(() => Shows(chest), "the clicked chest opening with stone selected on the hotbar", 3);
+        Require(chest.Inventory["stone"] == 0, "Stone only selected on the hotbar must not go into a clicked chest.");
+        await CloseWithEsc(); await KeyStroke(Key.Tab);
+        await PickUp(BagCell(c => c.TooltipText.StartsWith("Stone")));
+        await KeyStroke(Key.Escape);
+        await Until(() => cursor.Empty, "Esc letting go of the held stone", 2);
+        Require(bag.Visible && world.Backpack["stone"] == 3, "Esc must only let go of the held stack, which stays in the backpack.");
+        await PickUp(BagCell(c => c.TooltipText.StartsWith("Stone")));
+        await ClickGround();
+        await Until(() => cursor.Empty, "a click on open ground letting go of the held stone", 2);
+        await PickUp(BagCell(c => c.TooltipText.StartsWith("Stone")));
+        await RightClick(world.Player + new Vector2(0, 2));
+        await Until(() => cursor.Empty, "a right click in the world letting go of the held stone", 2);
+        Require(world.Backpack["stone"] == 3 && world.Find(chest.Id)!.Inventory["stone"] == 0, "Letting go must leave the stone in the backpack.");
+        await PickUp(BagCell(c => c.TooltipText.StartsWith("Stone")));
+        await ClickOn(chest);
+        await Until(() => chest.Inventory["stone"] == 3 && cursor.Empty, "a click on a chest in the world storing the held stone", 2);
+        RemoveThings(Hosted, t => t == chest); SetHotbarSlot(Hosted, 4, before); await KeyStroke(Key.Key1); await CloseWithEsc();
+    }
 }

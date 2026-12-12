@@ -9,6 +9,6 @@ public partial class Game {
     private async Task HoldKeyUntil(Key key, Func<bool> done, string what) {
         Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = true });
         try { await Until(done, what, 3); } finally { Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = false }); }
-        await Frames();
+        await Until(() => !Input.IsPhysicalKeyPressed(key), "the movement key released", 2);
     }
 }

@@ -27,6 +27,7 @@ internal static class LunchChecks {
         var fire = world.Add(ThingKind.Campfire, Terrain.Spawn + Vector2.Right * 4);
         for (int i = 0; i < 3; i++) AddWorker(world, Terrain.Spawn);
         Require(fire.Burn == 0, "the campfire should start out unlit");
+        // Let the crew sit for a while before checking the fire still burns without wood.
         Work(world, 15);
         Require(fire.Burn > 0 && world.Protected(fire.Pos + Vector2.Up * 3) && fire.Inventory["wood"] == 0,
             "a campfire with no wood should burn while the crew sits at it for lunch");
@@ -58,7 +59,7 @@ internal static class LunchChecks {
         world.Add(ThingKind.Campfire, at + Vector2.Up * 6.6f);
         var reachable = world.Add(ThingKind.Campfire, at + Vector2.Down * 1.5f);
         var worker = AddWorker(world, at + Vector2.Up * 3);
-        Work(world, 15);
+        Work(world, 15, () => worker.Pos.DistanceTo(reachable.Pos) < 1.6f && Seated(worker));
         Require(worker.Pos.DistanceTo(reachable.Pos) < 1.6f && Seated(worker),
             "a worker whose nearer fire is across a wall should sit at the reachable one");
     }
@@ -70,7 +71,7 @@ internal static class LunchChecks {
         var fire = world.Add(ThingKind.Campfire, at + Vector2.Up * 8);
         for (int i = 0; i < 6; i++) AddWorker(world, at + Vector2.Up * 3);
         var outside = AddWorker(world, fire.Pos + Vector2.Up * 7);
-        Work(world, 15);
+        Work(world, 15, () => outside.Pos.DistanceTo(fire.Pos) < 1.6f && Seated(outside));
         Require(outside.Pos.DistanceTo(fire.Pos) < 1.6f && Seated(outside),
             "a worker on the ground should take a fire seat released by a worker who cannot reach it");
     }
@@ -78,7 +79,7 @@ internal static class LunchChecks {
     private static void CheckGroundWorkersKeepTheirSeatsWhenSomeoneJoinsLunch(GameData data) {
         var world = WorldAtLunch(data);
         for (int i = 0; i < 3; i++) AddWorker(world, Terrain.Spawn);
-        Work(world, 4);
+        Work(world, 4, () => world.Workers.All(w => w.WorkState == WorkerWorkState.Resting));
         var positions = world.Workers.Select(w => w.Pos).ToArray();
         AddWorker(world, Terrain.Spawn + Vector2.Left * 5);
         for (int i = 0; i < 8; i++) {
@@ -95,7 +96,7 @@ internal static class LunchChecks {
         world.Add(ThingKind.Campfire, at + Vector2.Up * 8);
         var cutOff = AddWorker(world, at + Vector2.Up * 3);
         var other = AddWorker(world, at + Vector2.Down * 2);
-        Work(world, 10);
+        Work(world, 10, () => cutOff.WorkState == WorkerWorkState.Resting && other.WorkState == WorkerWorkState.Resting);
         Require(cutOff.WorkState == WorkerWorkState.Resting && other.WorkState == WorkerWorkState.Resting,
             "both cut-off workers should be sitting on the ground after trying the fire");
         world.Fire(other);
@@ -139,9 +140,9 @@ internal static class LunchChecks {
         var nearest = AddWorker(world, Terrain.Spawn);
         for (int i = 0; i < 2; i++) AddWorker(world, Terrain.Spawn);
         for (int i = 0; i < 5; i++) AddWorker(world, Terrain.Spawn + Vector2.Left * 8);
-        Work(world, 5);
+        Work(world, 5, () => world.Workers.All(w => w.WorkState == WorkerWorkState.Resting));
         var fire = world.Add(ThingKind.Campfire, nearest.Pos + Vector2.Right * 1.4f);
-        Work(world, 12);
+        Work(world, 12, () => world.Workers.Count(w => w.Pos.DistanceTo(fire.Pos) < 1.6f && Seated(w)) == 6);
         Require(world.Workers.Count(w => w.Pos.DistanceTo(fire.Pos) < 1.6f
             && Seated(w)) == 6,
             "a new campfire should fill all six seats, including the spot freed by a ground worker moving to the fire");
@@ -155,7 +156,7 @@ internal static class LunchChecks {
         var secondCrew = new Worker[6];
         for (int i = 0; i < 9; i++) AddWorker(world, near.Pos + Vector2.Up * 2);
         for (int i = 0; i < secondCrew.Length; i++) secondCrew[i] = AddWorker(world, far.Pos + Vector2.Up * 2);
-        Work(world, 15);
+        Work(world, 15, () => world.Workers.All(Seated));
         Require(secondCrew.All(w => w.Pos.DistanceTo(far.Pos) < 1.6f),
             "workers starting by the second fire should stay by that fire");
         Require(world.Workers.Count(w => w.Pos.DistanceTo(near.Pos) < 1.6f) == 6,

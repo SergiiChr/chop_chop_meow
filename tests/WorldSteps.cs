@@ -235,10 +235,10 @@ internal static class WorldSteps {
         Require(world.Players.All(p => p.SleepingAt == 0), "sleep should finish within two minutes of simulated frames");
     }
 
-    /// <summary>Runs the world for a time with the player kept fed and watered, in ticks of <paramref name="step"/> seconds.</summary>
-    public static void SafeTick(World world, float seconds, float step = Step) {
+    /// <summary>Advances normal ticks with the player fed and watered, up to the time limit or until the condition holds.</summary>
+    public static void SafeTick(World world, float seconds, float step = Step, Func<bool>? until = null) {
         Nourished(world);
-        while (seconds > 0) {
+        while (seconds > 0 && until?.Invoke() != true) {
             float dt = Math.Min(step, seconds);
             world.Tick(dt);
             seconds -= dt;

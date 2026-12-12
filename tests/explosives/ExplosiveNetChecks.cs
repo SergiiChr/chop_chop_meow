@@ -42,7 +42,6 @@ public partial class Game {
     private async Task GuestPutsDownAndLightsACharge() {
         await CloseWithEsc();
         await Until(() => world.HotbarItem(8) == Explosives.Item && world.Backpack[Explosives.Item] == 1 && world.TorchLit, "the guest receiving a charge and a burning torch");
-        await Frames(4);
         await KeyStroke(Key.Key9);
         var home = world.Player;
         var spots = SpotsNearby().Where(p => p.DistanceTo(home) < 3.2f && Uncovered(view.Screen(p))
