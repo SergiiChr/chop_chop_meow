@@ -38,7 +38,7 @@ public partial class Game {
         await Click(view.Screen(tile));
         Require(!panel.Visible, $"A click on a gravel path tile must open no page, not {panel.Page} for thing {panel.Selection.Thing}.");
         await KeyStroke(Key.B);
-        await Click(Named("remove")!);
+        await Click("remove");
         await Hover(view.Screen(tile));
         Require(view.RemovalShown.Tile == tile, "A path tile in reach under the remove selector must turn red.");
         await Click(view.Screen(tile));
@@ -64,7 +64,7 @@ public partial class Game {
         await Click(point);
         await Until(() => world.GravelPaths.Laid(tile), "the gravel plan laying its tile where the player pointed");
         await CloseWithEsc();
-        await KeyStroke(Key.B); await Click(Named("remove")!);
+        await KeyStroke(Key.B); await Click("remove");
         await Hover(point);
         Require(view.RemovalShown.Tile == tile, "The remove selector must mark gravel on the raised island square.");
         await Click(point);

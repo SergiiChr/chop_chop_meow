@@ -241,12 +241,14 @@ public static class WolfFollowChecks {
             $"following wolves should come after a player who got away at a walk, not {string.Join(", ", wolves.Zip(left).Select(pair => $"{pair.First.Pos.DistanceTo(pair.Second) / 2:0.0}"))} m a second");
     }
 
+    /// <summary>A following wolf the player walks up to stands braced where it is: it turns to face them about its hips, which stay put.</summary>
     private static void CheckAWolfWalkedAtStandsBracedWhereItIs(GameData data) {
         var (world, wolf) = Followed(data, 1);
         WalkTo(world, wolf, 3);
-        var stood = wolf.Pos;
+        var stood = WolfSteps.Hips(wolf);
         WolfTick(world, 2, wolf);
-        Require(wolf.Follow == FollowStage.Braced && wolf.Pos == stood, "a following wolf the player has walked up to should stand braced where it is");
+        float moved = WolfSteps.Hips(wolf).DistanceTo(stood);
+        Require(wolf.Follow == FollowStage.Braced && moved < .01f, $"a following wolf the player has walked up to should stand braced where it is, not move its hips {moved:0.00} m");
         world.Player += (world.Player - wolf.Pos).Normalized() * 2;
         WolfTick(world, 2, wolf);
         Require(wolf.Follow == FollowStage.Circling && wolf.Pos != stood, "a braced wolf should circle again once the player has backed off");
@@ -280,8 +282,10 @@ public static class WolfFollowChecks {
         var far = PlaceWolf(world, new Wolf { Pos = world.Player + new Vector2(0, data.SightRadius + 25), Follow = FollowStage.Circling });
         var all = new[] { wolf, other, far };
         var heard = Listen(world);
-        WalkTo(world, wolf, 3.3f);
+        // Turning to face the player about its hips brings the wolf's middle up to 0.3 m nearer them.
+        WalkTo(world, wolf, 3.45f);
         WolfTick(world, 1, all);
+        Require(wolf.Pos.DistanceTo(world.Player) > WolfFollow.GrowlFrom, "a wolf the player stops 3.45 m from should still be over 3 m off once it has turned to them");
         Require(wolf.Follow == FollowStage.Braced && !heard.Contains("wolf_growl_approaching"), "a wolf standing its ground should not growl until the player is 3 m off");
         WalkTo(world, wolf, 2.6f);
         WolfTick(world, WolfFollow.GrowlEvery + .5f, all);

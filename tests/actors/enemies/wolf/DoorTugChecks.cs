@@ -19,6 +19,7 @@ public static class DoorTugChecks {
         Test(CheckATugStartsWhereTheWolfTakesHold, data);
         Test(CheckAWolfTugsAPlayerOutOfTheDoorwayAndLeavesThemOutside, data);
         Test(CheckAWoundedPlayerTuggedOutOfTheDoorwayIsPinned, data);
+        Test(CheckATakedownAtACabinsDoorSurvivesASave, data);
         Test(CheckOnlyTheTuggingWolfTakesDownAWoundedPlayerItTugs, data);
         Test(CheckAWolfLetsGoOfAPlayerWhoLeavesTheGameWhileItTugsThem, data);
         Test(CheckHittingAWolfThatTugsAPlayerOutKnocksItBack, data);
@@ -120,7 +121,9 @@ public static class DoorTugChecks {
 
     private static void CheckOnlyOneWolfTakesEachSideOfATuggedPlayer(GameData data) {
         var (world, _, _) = TuggedAtNight(data);
-        var others = new[] { new Vector2(-2.5f, 1), new Vector2(2.5f, 1), new Vector2(0, 3) }.Select(from => PlaceWolf(world, new Wolf { Pos = world.Player + from })).ToArray();
+        // The one behind comes from far enough back that the two at the sides reach the player first, though the bite on
+        // one arm holds the other still for a moment.
+        var others = new[] { new Vector2(-2.5f, 1), new Vector2(2.5f, 1), new Vector2(0, 4.5f) }.Select(from => PlaceWolf(world, new Wolf { Pos = world.Player + from })).ToArray();
         world.Tick(.05f);
         for (float time = 0; time < 1; time += .05f) world.Tick(.05f);
         Require(world.Door == Doorway.Tugged, $"the player should still be tugged a second in, not {world.Door}");
@@ -170,6 +173,29 @@ public static class DoorTugChecks {
         Require(world.Door == Doorway.None, $"a player pinned outside a cabin should be out of its doorway, not {world.Door}");
         Require(heard.Contains("takedown_scream"), $"a player taken down should scream: heard {string.Join(", ", heard)}");
     }
+    /// <summary>
+    /// A game saved as the wolf that tugged a player out springs back off them keeps the way the player went over, the
+    /// side the wolf lunges from and where it took them down, so their fall plays again the same way once loaded.
+    /// </summary>
+    private static void CheckATakedownAtACabinsDoorSurvivesASave(GameData data) {
+        var world = NightWorld(data);
+        var hut = world.Add(ThingKind.Hut, world.Player + new Vector2(0, -4));
+        world.Player = Doorways.DoorPoint(hut);
+        SetNeeds(world, health: 45);
+        StepIntoBite(world, hut, Vector2.Right * 2);
+        UntilTugged(world);
+        for (int i = 0; i < 40 && !world.Mauled; i++) world.Tick(.05f);
+        Require(world.Mauled, "a wounded player tugged out should be pinned");
+        world.Tick(.2f);
+        var wolf = world.Wolves.Single(w => w.Pinning);
+        Require(wolf.LungeFrom != Vector2.Zero && world.Me.DownedToward != Vector2.Zero, "a wolf that tugged a player out should spring off them to a side as they fall");
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+        var copy = loaded.Wolves.Single(w => w.Pinning);
+        Require(loaded.Me.DownedToward == world.Me.DownedToward && copy.LungeFrom == wolf.LungeFrom && copy.PinFrom == wolf.PinFrom,
+            $"a loaded save should keep the way the player went over, {world.Me.DownedToward}, and the wolf's lunge, from {wolf.LungeFrom} after taking them down at {wolf.PinFrom}, not {loaded.Me.DownedToward}, {copy.LungeFrom} and {copy.PinFrom}");
+    }
+
     private static void CheckOnlyTheTuggingWolfTakesDownAWoundedPlayerItTugs(GameData data) {
         var world = NightWorld(data);
         var hut = world.Add(ThingKind.Hut, world.Player + new Vector2(0, -4));
@@ -185,6 +211,8 @@ public static class DoorTugChecks {
         }
         world.Tick(.1f);
         Require(world.Mauled && tugger.Pinning && !tugger.Tugging, "the wolf tugging a wounded player out should take them down once they are out");
+        // It springs aside as they fall and lunges onto their throat as they land.
+        world.Tick(Knockdown.Seconds);
         float across = Math.Abs((tugger.Pos - world.Player).Dot(Doorways.OutOfDoor.Orthogonal()));
         Require(across > .5f && tugger.LungeFrom != Vector2.Zero, $"the wolf should step aside to pin a player it tugged out from beside them, not stand {across:0.00} m to the side");
     }

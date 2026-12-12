@@ -11,7 +11,7 @@ public partial class Game {
     /// <summary>Alt-click can look up a filter entry in either list without adding or removing it.</summary>
     private async Task CheckAltClickFilterItemsLooksThemUpWithoutEditingFilters() {
         var chest = await OpenFilters(ThingKind.Chest);
-        await Click(Named("filter_add_in")!);
+        await Click("filter_add_in");
         var original = chest.Inventory.InputFilter.ToArray();
         var stone = (ItemSlot)Named("pick_stone")!;
         var tooltip = stone.Popup?.Invoke();
@@ -23,13 +23,13 @@ public partial class Game {
         Require(recipeMap.Visible && recipeMap.Chosen == "stone" && original.SequenceEqual(chest.Inventory.InputFilter),
             "Alt-clicking Stone in the picker must open the Recipe map without changing the input filter.");
         await KeyStroke(Key.Escape);
-        await Click(Named("pick_stone")!);
+        await Click("pick_stone");
         await Until(() => Named("filter_in_stone") != null, "Stone added to the filter", 2);
-        await Click(Named("filter_in_stone")!, alt: true);
+        await Click("filter_in_stone", alt: true);
         Require(recipeMap.Visible && recipeMap.Chosen == "stone" && chest.Inventory.InputFilter.Contains("stone"),
             "Alt-clicking the listed Stone must open the Recipe map without taking it off the filter.");
         await KeyStroke(Key.Escape);
-        await Click(Named("filters_close")!);
+        await Click("filters_close");
         RemoveThings(Hosted, t => t == chest);
         await CloseWithEsc();
     }

@@ -31,7 +31,7 @@ public partial class Game {
         await Until(() => ironSlot.Shakes > shakes, "the iron slot shaking to refuse coal", 2);
         Require(furnace.Inventory["coal"] == 0 && !cursor.Empty, "An input slot must refuse a different item and leave it held.");
         Require(ironSlot.Shakes > shakes, "An input slot that refuses a held stack must shake.");
-        await RightClick(Named("input_coal")!);
+        await RightClick("input_coal");
         await Until(() => furnace.Inventory["coal"] == 1, "a right click with coal held putting one in its input slot", 2);
         await KeyStroke(Key.Escape);
         await PickUpHalf(Named("input_iron_bar")!);

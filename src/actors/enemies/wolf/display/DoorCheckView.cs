@@ -1,6 +1,8 @@
 using System;
 using Godot;
 
+using static ChopChopMeow.DoorCheckPath;
+
 namespace ChopChopMeow;
 
 /// <summary>
@@ -12,62 +14,21 @@ namespace ChopChopMeow;
 /// Spots are measured from the cabin's door point: X across the door toward its free edge, Y out from it.
 /// </summary>
 public static class DoorCheckView {
-    /// <summary>Where a wolf stands and how far it has turned to its left of facing straight into the door, in degrees.</summary>
-    private readonly record struct Stand(Vector2 At, float Turn) {
-        /// <summary>The way the wolf faces, and the way to its left.</summary>
-        public Vector2 Ahead => new(-MathF.Sin(Mathf.DegToRad(Turn)), -MathF.Cos(Mathf.DegToRad(Turn)));
-        public Vector2 Left => new(-MathF.Cos(Mathf.DegToRad(Turn)), MathF.Sin(Mathf.DegToRad(Turn)));
-        /// <summary>A spot in the wolf's model, X to its left and Y ahead, measured from the door point.</summary>
-        public Vector2 Out(Vector2 model) => At + Left * model.X + Ahead * model.Y;
-        /// <summary>A spot measured from the door point, in the wolf's model.</summary>
-        public Vector2 In(Vector2 spot) => new((spot - At).Dot(Left), (spot - At).Dot(Ahead));
-        public static Stand Lerp(Stand a, Stand b, float t) => new(a.At.Lerp(b.At, t), Mathf.Lerp(a.Turn, b.Turn, t));
-    }
-
-    /// <summary>
-    /// The wolf's stands: in front of the door's free half to scratch at it, turned to face the gap the door's free edge
-    /// opens, further in along that line with its forepaws on the step and its shoulders between the door and the frame,
-    /// and inside, where its launch ends.
-    /// </summary>
-    private static readonly Stand Front = new(new(DoorCheck.ScratchAside, -.01f), 0), Edge = new(new(.434f, .025f), 15), Doorway = new(new(.32f, -.4f), 15), Inside = new(new(.2f, -.95f), 0);
-
-    /// <summary>Seconds into a door check, counted from the first scratch, at which each stage starts.</summary>
-    private const float PryAt = DoorCheck.ScratchSeconds, OpenAt = PryAt + DoorCheck.PrySeconds, StareAt = OpenAt + DoorCheck.OpenSeconds,
-        LaunchAt = StareAt + DoorCheck.StareSeconds, End = LaunchAt + DoorCheck.LaunchSeconds;
     /// <summary>Seconds into a door check at which the scratches of the recording start, and how long a scratch lasts.</summary>
     private static ReadOnlySpan<float> Strokes => new[] { .28f, .8f, 1.34f, 1.85f };
     private const float StrokeSeconds = .22f;
-    /// <summary>Seconds into a door check between which the wolf sets its scratching paw down, steps over to the door's edge, and steps round the door into the doorway.</summary>
-    private const float PawDownBy = 2.45f, ToEdgeFrom = 2.5f, ToEdgeBy = 3.35f, ToDoorwayFrom = OpenAt + .15f, ToDoorwayBy = StareAt - .2f;
+    /// <summary>Seconds into a door check by which the wolf sets its scratching paw down.</summary>
+    private const float PawDownBy = 2.45f;
     /// <summary>How far the paws stand apart, as a share of the legs' own width.</summary>
     private const float Spread = 1.1f;
     /// <summary>Where the door's hinge is, and how long the door is from it to its free edge.</summary>
-    private static readonly Vector2 Hinge = new(-.41f, -StairSteps.DoorDepth);
+    private static readonly Vector2 Hinge = new(-.41f, -CabinTreads.DoorDepth);
     private const float Leaf = .82f;
     /// <summary>How many degrees clear of the wolf's body the door stands, for its thickness and the fur.</summary>
     private const float Clear = 1.5f;
     /// <summary>How many seconds the clock a wolf is drawn by may run from the world's.</summary>
     private const float ClockSlack = .05f;
-    /// <summary>Seconds a wolf takes to settle into its stand at the door from where it arrived.</summary>
-    private const float SettleSeconds = .3f;
 
-    /// <summary>Seconds into a door check, counted from the first scratch.</summary>
-    public static float Clock(DoorCheckStage stage, float time) => stage switch {
-        DoorCheckStage.Scratching => Math.Min(time, PryAt),
-        DoorCheckStage.Prying => PryAt + Math.Min(time, DoorCheck.PrySeconds),
-        DoorCheckStage.Opening => OpenAt + Math.Min(time, DoorCheck.OpenSeconds),
-        DoorCheckStage.Staring => StareAt + Math.Min(time, DoorCheck.StareSeconds),
-        DoorCheckStage.Launching => LaunchAt + Math.Min(time, DoorCheck.LaunchSeconds),
-        DoorCheckStage.TakingOut => End,
-        _ => 0
-    };
-
-    /// <summary>The stands a wolf is between this far into a door check, and how far from the first to the second, 0 to 1.</summary>
-    private static (Stand From, Stand To, float Along) Between(float clock) =>
-        clock < ToEdgeFrom ? (Front, Front, 0)
-        : clock < ToDoorwayFrom ? (Front, Edge, Math.Clamp((clock - ToEdgeFrom) / (ToEdgeBy - ToEdgeFrom), 0, 1))
-        : clock < LaunchAt ? (Edge, Doorway, Math.Clamp((clock - ToDoorwayFrom) / (ToDoorwayBy - ToDoorwayFrom), 0, 1))
-        : (Doorway, Inside, Math.Clamp((clock - LaunchAt) / DoorCheck.LaunchSeconds, 0, 1));
 
     /// <summary>
     /// The stands a wolf's paws step between this far into a door check, and how far through that step, 0 to 1: the way from one
@@ -82,12 +43,6 @@ public static class DoorCheckView {
     }
     private const int Strides = 2;
 
-    /// <summary>Where a wolf stands this far into a door check.</summary>
-    private static Stand StandAt(float clock) {
-        var (from, to, along) = Between(clock);
-        // Stepping between stands, the body eases off one and onto the other; launching, it flies at an even pace.
-        return Stand.Lerp(from, to, clock < LaunchAt ? WorldView.Ease(along) : along);
-    }
 
     /// <summary>Where a paw stands at a stand, measured from the door point.</summary>
     private static Vector2 Planted(Stand stand, int leg) => stand.Out(new Vector2(WolfShape.Pivot(leg).X * Spread, WolfModel.Home(leg)));
@@ -134,7 +89,7 @@ public static class DoorCheckView {
     private static WolfPose Launching(float launched) {
         float drive = Mathf.SmoothStep(0, .35f, launched), air = Mathf.SmoothStep(.2f, 1, launched), reach = Mathf.SmoothStep(.35f, 1, launched);
         // The cabin's floor is three treads up from the ground the wolf stood on.
-        float floor = 3 * StairSteps.StepRise;
+        float floor = 3 * CabinTreads.StepRise;
         // It springs from its crouch on the step, tipped up toward the floor its forepaws stand on.
         var body = new WolfPose(Lift: Mathf.Lerp(DoorwayLift - .14f, floor - .08f, air) + .07f * MathF.Sin(MathF.PI * air), Pitch: DoorwayPitch * (1 - air) - 10 * drive + 6 * reach, Flex: Mathf.Lerp(10, -12, air),
             Neck: Mathf.Lerp(26, 6, air), Head: Mathf.Lerp(-24, -2, reach), Jaw: 12 + 26 * reach, Ears: -22, Snarl: 1, Tail: Mathf.Lerp(-82, -16, air), Curl: -6);
@@ -157,7 +112,7 @@ public static class DoorCheckView {
     /// <summary>How far below the shoulders, in metres, a launching wolf tucks its forepaws, and how far above the cabin's floor at least.</summary>
     private const float TuckBelow = .32f, TuckClear = .06f;
     /// <summary>How far a launching wolf's body goes from the doorway to inside, in metres, over the launch.</summary>
-    private static readonly float Sprung = Doorway.At.DistanceTo(Inside.At);
+    private static readonly float Sprung = InDoorway.At.DistanceTo(Inside.At);
 
     /// <summary>
     /// How high each paw stands over the ground this far into a door check, on the cabin's step: a paw swinging from one stand to
@@ -185,13 +140,13 @@ public static class DoorCheckView {
         var spot = Planted(stand, leg);
         float height = 0;
         foreach (float ahead in SoleAlong)
-            foreach (float side in SoleAcross) height = Math.Max(height, StairSteps.HeightAt(spot + stand.Ahead * ahead + stand.Left * side));
+            foreach (float side in SoleAcross) height = Math.Max(height, CabinTreads.HeightAt(spot + stand.Ahead * ahead + stand.Left * side));
         return height;
     }
     /// <summary>How far behind and ahead of the paw bone a paw's sole runs, and how far to either side.</summary>
     private static readonly float[] SoleAlong = { -.04f, 0, .04f, .08f }, SoleAcross = { -.04f, 0, .04f };
     /// <summary>How high what each paw stands on is in the doorway, and what the scratching right forepaw stands on in front of the door.</summary>
-    private static readonly float[] UnderDoorway = { Under(Doorway, 0), Under(Doorway, 1), Under(Doorway, 2), Under(Doorway, 3) };
+    private static readonly float[] UnderDoorway = { Under(InDoorway, 0), Under(InDoorway, 1), Under(InDoorway, 2), Under(InDoorway, 3) };
     private static readonly float UnderScratchingPaw = Under(Front, 1);
     /// <summary>
     /// How high, in metres, a wolf standing in the doorway has its body lifted onto the step and floor its paws stand on, and how
@@ -325,11 +280,6 @@ public static class DoorCheckView {
     /// <summary>Seconds into a door check at which a scratching wolf starts lifting its paw.</summary>
     private const float PawUpFrom = .12f;
 
-    /// <summary>Where a wolf's model stands this far into a door check at the cabin whose door point is <paramref name="door"/>, and the way it faces.</summary>
-    public static (Vector3 At, float Yaw) Placement(Vector2 door, float clock, float rotation = 0) {
-        var stand = StandAt(clock);
-        return (WorldView.To3(door + stand.At.Rotated(rotation)), MathF.Atan2(stand.Ahead.X, stand.Ahead.Y) - rotation);
-    }
 
     /// <summary>
     /// A wolf's pose this far into a door check, stood on the ground, the cabin's step and its floor, whatever each paw is on.
@@ -352,23 +302,18 @@ public static class DoorCheckView {
     /// <summary>Poses a wolf model this far into a door check, standing on the cabin's step.</summary>
     public static void Pose(WolfModel model, float clock, float time, float dt) => model.Pose(WolfMotion.Door, StoodAt(clock, time), dt);
 
-    /// <summary>Shows a wolf at a cabin's door as its door check has it, settling into its stand from where it arrived.</summary>
-    public static void Show(Wolf wolf, WolfModel model, Thing cabin, float time, float dt, bool visible) {
-        var door = Doorways.DoorPoint(cabin);
+    /// <summary>Shows a wolf at a cabin's door where the game has it stand as its door check goes on (<see cref="DoorCheckPath"/>).</summary>
+    public static void Show(Wolf wolf, WolfModel model, float time, float dt, bool visible) {
         float world = Clock(wolf.DoorCheck, wolf.DoorCheckTime);
-        if (model.Motion != WolfMotion.Door) { model.StepFrom = model.Root.Position; model.FromYaw = model.Yaw; model.Settled = 0; model.DoorCheckClock = world; }
-        // A world on a server moves the door check on only with each update, so the model runs on between them, kept close to the world's clock.
+        if (model.Motion != WolfMotion.Door) model.DoorCheckClock = world;
+        // A world on a server moves the door check on only with each update, so the pose runs on between them, kept close to the world's clock.
         float clock = model.DoorCheckClock = Math.Clamp(model.DoorCheckClock + dt, world - ClockSlack, world + ClockSlack);
-        model.Settled = Math.Min(1, model.Settled + dt / SettleSeconds);
-        var (at, yaw) = Placement(door, clock, cabin.Rotation);
-        float settle = WorldView.Ease(model.Settled);
-        model.Yaw = Mathf.LerpAngle(model.FromYaw, yaw, settle);
+        model.Yaw = ActorAnimation.Yaw(Vector2.FromAngle(wolf.Facing), model.Yaw);
         model.Pinned = 0;
         model.StandPlaced(wolf.Stagger);
-        model.Root.Position = model.StepFrom.Lerp(at, settle);
+        model.Root.Position = WorldView.To3(wolf.Pos);
         model.Root.Visible = visible;
         Pose(model, clock, time, dt);
-        model.Drift = new Vector2(model.Root.Position.X, model.Root.Position.Z) - wolf.Pos;
     }
 
     /// <summary>How far through its launch into the cabin a wolf is this far into a door check, 0 to 1.</summary>
@@ -404,7 +349,7 @@ public static class DoorCheckView {
     public static void Warm() => _ = pushed.Length;
     private const int PushedRate = 60;
     /// <summary>How high the door's lower edge is: the paws and shins of a wolf below it are under the door, not in its way.</summary>
-    private const float DoorBottom = 3 * StairSteps.StepRise;
+    private const float DoorBottom = 3 * CabinTreads.StepRise;
     /// <summary>The most degrees a second the door swings while the wolf levers it and squeezes in, and while it launches itself in.</summary>
     private const float SwingRate = 55, FlungRate = 400;
     /// <summary>Which of a wolf's <see cref="WolfModel.VolumesOf"/> spheres is its snout.</summary>

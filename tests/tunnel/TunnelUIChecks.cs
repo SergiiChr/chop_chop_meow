@@ -120,7 +120,8 @@ public partial class Game {
         WolfModel? Shown(Wolf wolf) => world.Wolves.FirstOrDefault(w => w.Id == wolf.Id) is Wolf seen ? view.ModelOf(seen) : null;
         try {
             await Until(() => view.PlayerAnimation == ActorAction.Mauled && Shown(pin) is { Motion: WolfMotion.Pin }
-                && Shown(feeder) is { Motion: WolfMotion.Feed, Fed: >= .4f }, "both wolves settling over the fallen player", 3);
+                && Shown(feeder) is { Motion: WolfMotion.Feed }, "both wolves settling over the fallen player", 3);
+            await Seconds(.4);
             var pinned = Shown(pin)!;
             var feeding = Shown(feeder)!;
             var player = view.PlayerRig.Root.Position;
@@ -163,13 +164,13 @@ public partial class Game {
         site!.Progress = Hosted.Tunnel.StageSeconds * .25f;
         await Until(() => OnPage("progress") is ProgressBar { Value: .25 }, "a quarter of the digging work shown on the bar");
         await OpenWorkers();
-        await Click(Named("job_tunnel_work")!);
+        await Click("job_tunnel_work");
         string duty = $"duty_{worker.Id}";
         await Until(() => OnPage(duty) is CheckBox tick && tick.IsVisibleInTree(), "the worker on the tunnel job list");
-        await Click(OnPage(duty)!);
+        await Click(duty);
         await Until(() => panel.FindChild("tunnel_worker_1", true, false) is TextureRect hat
             && hat.Modulate == Colors.White && hat.TooltipText == worker.Name, "the assigned worker's lit, named hat");
-        await Click(OnPage(duty)!);
+        await Click(duty);
         await Until(() => panel.FindChild("tunnel_worker_1", true, false) is TextureRect hat
             && hat.Modulate == Style.Unready && hat.TooltipText == "", "the unassigned worker's hat going dim");
 
