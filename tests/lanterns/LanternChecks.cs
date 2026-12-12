@@ -9,6 +9,7 @@ internal static class LanternChecks {
     public static void Run(GameData data) {
         Test(CheckPlacedLanternKeepsEachFirebugsLifetimeAcrossSave, data);
         Test(CheckLanternTakesTheOldestFirebugsAndLeavesRoomForMoreAsTheyDie, data);
+        Test(CheckTheRecipeMapRecognizesAVisibleFilledLanternFromAnOlderSave, data);
     }
 
     private static void CheckPlacedLanternKeepsEachFirebugsLifetimeAcrossSave(GameData data) {
@@ -44,6 +45,28 @@ internal static class LanternChecks {
             "the last bugs die on their own third day and leave a reusable dark lantern");
         Require(world.MapDiscovery.Of(Lanterns.FirebugLantern) == MapState.Made,
             "a loaded settlement should still have made a Firebug lantern after its firebugs die");
+    }
+
+    private static void CheckTheRecipeMapRecognizesAVisibleFilledLanternFromAnOlderSave(GameData data) {
+        var world = EmptyWorld(data);
+        string item = GiveLantern(world, 1);
+        world.MapDiscovery.ReadSeen();
+        Require(world.MapDiscovery.Of(Lanterns.FirebugLantern) == MapState.Made,
+            "a filled lantern in the backpack should count as made even without a recorded refill");
+
+        var room = ValleyCaves.Campfire + new Vector3(0, 0, 1.2f);
+        PutInCave(world, room);
+        var at = ValleyCaves.Ground(ValleyCaves.Campfire) + new Vector2(2, 0);
+        Require(world.Lanterns.Place(item, at) is { CaveFloor: not null }, "the filled lantern should fit on the cave floor");
+        WarpOutOfCave(world.Me, at);
+        world.MapDiscovery.ReadSeen();
+        Require(world.MapDiscovery.Of(Lanterns.FirebugLantern) != MapState.Made,
+            "a lantern hidden in the cave should stay out of sight from the surface");
+
+        PutInCave(world, room);
+        world.MapDiscovery.ReadSeen();
+        Require(world.MapDiscovery.Of(Lanterns.FirebugLantern) == MapState.Made,
+            "a filled lantern in sight on the cave floor should count as made even without a recorded refill");
     }
 
     private static void CheckLanternTakesTheOldestFirebugsAndLeavesRoomForMoreAsTheyDie(GameData data) {

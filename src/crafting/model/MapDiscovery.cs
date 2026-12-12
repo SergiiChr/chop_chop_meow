@@ -101,7 +101,8 @@ public sealed class MapDiscovery {
         firebugLanternSeen = backpack.Items.Keys.Any(item => Lanterns.IsItem(item) && Lanterns.BugCount(backpack, item) > 0);
         foreach (var thing in world.S.Things) {
             if (!thing.TakesGround && world.Sees(thing.Pos)) AddSeen(thing.Kind);
-            if (thing.Kind == ThingKind.Lantern && Lanterns.BugCount(thing.Lantern) > 0 && world.Sees(thing.Pos)) firebugLanternSeen = true;
+            if (thing.Kind == ThingKind.Lantern && Lanterns.BugCount(thing.Lantern) > 0
+                && (thing.CaveFloor != null ? world.Caves.Sees(thing) : world.Sees(thing.Pos))) firebugLanternSeen = true;
         }
         for (int tile = 0; !sandSeen && tile < world.S.Explored.Length; tile++)
             sandSeen = world.S.Explored[tile] != 0 && Beach.IsSand(Beach.Position(tile));
