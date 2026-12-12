@@ -92,6 +92,8 @@ public partial class Game {
     private async Task ExpectStartsForTheHardHat(Thing station, string recipe, RecipeDef r, string how) {
         if (!Hosted.Worked(station)) { await ExpectStarts(station, recipe, how); return; }
         if (r.Tool != "") Require(Hosted.SlotTool(station, world.Data.PlainestTool(r.Tool, r.Tier, station.Kind)), $"The {r.Tool} {recipe} takes should fit the station's slot.");
+        // The window's clock runs on in real time, so on a slow machine it may near dusk, when workers head home.
+        RunUntilOnDutyFor(Hosted, WorkerReachSeconds);
         var crafter = AddWorker(Hosted, station.Pos + new Vector2(0, 1.2f)); Hosted.Assign(crafter, station);
         // The worker's walk to the station is run on the world's own clock, so a slow machine has no part in how long it takes.
         Work(Hosted, WorkerReachSeconds, () => station.Processing && station.Making == recipe);

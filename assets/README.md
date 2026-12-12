@@ -22,7 +22,7 @@ Buildings are DIY:
 - a fieldstone campfire
 - a shallow, rounded bed of pressed autumn leaves with a rough straw rim
 
-Trees come in three variants chosen by object id: broadleaf oak, spruce and silver birch.
+Trees whose bases flood at high tide are mangroves. Elsewhere the object id picks broadleaf oak, spruce or silver birch. Each species has three variants.
 
 ## 3D models
 
@@ -92,7 +92,7 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/world/environments/caves/display/CaveFindModels.cs` — the pile and its crumpled page, the diary, the half burned page, and the lost
   pickaxe and torch.
 - `src/world/environments/terrain/plants/trees/display/TreePlantingShape.cs` — the dig outline, the Pirate Kit hole scaled to fit the outline, and the planted nub.
-  The oak appears after the first full day of growth and scales a little larger at each stage.
+  The tree appears after the first full day of growth and scales a little larger at each stage.
 - `src/actors/display/ActorRig.cs` — player, worker, courier and the intro film's boss and catgirls, and the tools
   they hold: the steel shovel is a spade with a bar across the top of its handle and a pointed blade, laid through both
   fists while digging. The rake reuses its tool-rack mesh and is laid through both fists while raking.
@@ -301,6 +301,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 - Tree3D 1.1.0 supplies the baked tree and berry-bush geometry. Preview it with `./build.py play -- --showcase --trees`.
 - `src/world/environments/terrain/plants/trees/display/Tree3DShape.cs` loads shared tree and berry-bush meshes, and cutout foliage shader materials that sway in the wind (`src/world/environments/scenery/display/Wind.cs`) and have a blended twin for fading. It also adds the stem under a tree's baked trunk that starts above the ground; a berry bush gets none.
+- `src/world/environments/terrain/plants/trees/display/MangroveShape.cs` builds a low crown above curved prop roots that reach down into the shore. The roots stay with the stump when the tree falls. Its bark and leaves use the existing tree textures, and its crown uses the same wind, shadows and fading.
 - Preview the berry bushes in their five stages, from full to picked clean, with `./build.py play -- --showcase --bushes`. Berries attach to foliage-card twigs and thin out in stages as they are picked. The same view shows plain bushes and stumps, one of each half dug out.
 - `assets/models/tree3d/` contains the baked meshes, SVG leaf/bark textures, triangle manifest and upstream license notices.
 - Regenerate Tree3D output with `./tools/tree3d.py`. Native authoring binaries stay in ignored `.tools/tree3d` and are not needed to play. See [tree3d/README.md](models/tree3d/README.md).

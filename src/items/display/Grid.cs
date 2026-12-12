@@ -12,6 +12,8 @@ public partial class PagePanel {
     protected int BagColumns => panel.ScreenWidth >= 1400 ? 12 : 8;
     /// <summary>Room between slots for the count pills that sit on their corners.</summary>
     protected const int SlotGap = 10;
+    /// <summary>Whether the open page's inventory shortcuts apply to this item.</summary>
+    protected virtual bool ShowsInventoryHint(string item) => true;
 
     /// <summary>An empty grid with room between its slots, for the caller to place.</summary>
     protected static GridContainer NewGrid(int columns = GridColumns) {
@@ -132,14 +134,15 @@ public partial class PagePanel {
             if (stack is not (string named, _)) { cell.TooltipText = ""; return; }
             string status = life < 0 ? "" : PageText.FirebugLife(life);
             var shortcuts = doubleClickLabel == null ? null : BackpackShortcuts(named, doubleClickLabel(named, unit));
-            ItemTooltip.Set(cell, world, named, unit, status, shortcuts == null ? $"{hint}\n{RecipeMap.AltClickHint}" : hint, shortcuts);
+            string itemHint = ShowsInventoryHint(named) ? hint : "";
+            ItemTooltip.Set(cell, world, named, unit, status, shortcuts == null ? $"{itemHint}\n{RecipeMap.AltClickHint}" : itemHint, shortcuts);
         }
 
         TooltipTemplate.Shortcut[] BackpackShortcuts(string item, string? action) {
             if (action == null) return ItemTooltip.RecipeMapOnly;
             var useItem = new TooltipTemplate.Shortcut("Double", action);
             return open != null && Lanterns.IsItem(item)
-                ? [new("", "Open for refill", MouseButton.Right), useItem, ItemTooltip.RecipeMapShortcut]
+                ? [new("", LanternPanel.OpenForRefill, MouseButton.Right), useItem, ItemTooltip.RecipeMapShortcut]
                 : [useItem, ItemTooltip.RecipeMapShortcut];
         }
     }
