@@ -28,7 +28,8 @@ public partial class RecipeMap : Control {
     private const int DetailsWidth = 340;
     /// <summary>How long a jumped-to item stays lit, in seconds.</summary>
     public const float LitSeconds = 1.5f;
-    public const string AltClickHint = "Alt-click: open the Recipe map";
+    internal const string ShortcutAction = "Recipe map";
+    public const string AltClickHint = "Alt-click: " + ShortcutAction;
     public const string ItemTreeHint = "Alt-click: open the Item tree";
 
     public RecipeMap(UiKit kit, SidePanel panel) {

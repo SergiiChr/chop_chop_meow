@@ -43,7 +43,7 @@ internal sealed class CombatCorpses(World world) {
             || thing.HumanCorpseId != 0 || !ValidPose(body, now, day) || thing.Progress < 0 || thing.Progress > hour) return false;
         return body.Kind switch {
             HumanCorpseKind.Player => body.Shirt is >= 0 and < 4,
-            HumanCorpseKind.Worker => body.Shirt == 0 && body.VisibleAfter == 0 && thing.CaveFloor == null,
+            HumanCorpseKind.Worker => body.Shirt == 0 && body.VisibleAfter == 0 && thing.CaveFloor == null && body.Wound != Wound.BothHands,
             _ => false
         };
     }

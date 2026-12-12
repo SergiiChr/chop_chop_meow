@@ -112,6 +112,15 @@ public partial class Game {
         return text;
     }
 
+    /// <summary>Whether a popup renders the action with the matching mouse button and modifier.</summary>
+    private static bool HasMouseShortcut(Control popup, string action, string modifier = "", bool right = false) {
+        var rows = popup.FindChild("tooltip_shortcuts", true, false);
+        if (rows == null) return false;
+        string[] labels = modifier == "" ? [action] : [modifier, action];
+        return rows.GetChildren().Any(row => row.GetNodeOrNull<TextureRect>("mouse_button") is { Texture: not null } icon
+            && icon.FlipH == !right && row.GetChildren().OfType<Label>().Select(label => label.Text).SequenceEqual(labels));
+    }
+
     /// <summary>The open station page's work: its input slots, progress bar and output slots.</summary>
     private ProcessRow WorkRow() => panel.FindChildren("*", "", true, false).OfType<ProcessRow>().Single();
 

@@ -1623,6 +1623,7 @@ public static class ActorAnimation {
 
     /// <summary>What someone working at a station does there.</summary>
     public static ActorAction StationAction(Thing station, GameData data) => station.Kind switch {
+        ThingKind.WeaponStation when WeaponService.Active(station) => ActorAction.Pack,
         // A shell is pressed by holding the lever down; casings are cut and a shotgun built with blows on the top.
         ThingKind.WeaponStation when station.Recipe == Shotguns.Shell => ActorAction.PressLever,
         ThingKind.Bench when station.Recipe == "stone_brick" => ActorAction.CutStoneBricks,

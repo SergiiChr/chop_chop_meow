@@ -15,6 +15,9 @@ public partial class Game {
         await TestClean(CheckALitTorchLeavesTheShotgunInTheRightHand);
         await TestClean(CheckInFirstPersonTheBarrelsFollowTheLookDownAndUp);
         await TestClean(CheckAFinishedShotgunIsTakenFromTheWeaponStationsPage);
+        await TestClean(CheckChoosingServiceReplacesCraftingUntilARecipeIsChosen);
+        await TestClean(CheckTheWeaponStationsServiceReturnsTheSameShotgunWithItsBarrelsUnchanged);
+        await TestClean(CheckTheShotgunTooltipDistinguishesTheTitleStatusAndDescription);
         await TestClean(CheckADoubleClickInTheBackpackReadiesTheShotgun);
         await TestClean(CheckRReloadsTheShotgunAndItsCasingsArePickedUpWithAnotherSlot);
         await TestClean(CheckSpaceHitsWithTheShotgunsButt);
@@ -139,6 +142,121 @@ public partial class Game {
             await CloseWithEsc();
             Drop(Hosted, made.Key); RemoveThings(Hosted, t => t == station);
             await Frames(4);
+        }
+    }
+
+    /// <summary>The Service a weapon card opens a work area in place of the recipe's, and does not hide the recipe cards.</summary>
+    private async Task CheckChoosingServiceReplacesCraftingUntilARecipeIsChosen() {
+        var station = Hosted.Add(ThingKind.WeaponStation, Hosted.Player + PlayerControl.KeyDirection(1, 0) * 1.5f);
+        bool gaveAxe = Hosted.Backpack["steel_axe"] == 0 && Give(Hosted, "steel_axe") == 1;
+        Give(Hosted, "wood_parts");
+        try {
+            await Frames();
+            await ClickOn(station);
+            await Until(() => Named("group_Tools") != null && Named("service_weapon") != null && OnPage("progress") != null,
+                "the Weapon station opening with its recipes, crafting area and Service a weapon card", 3);
+            Require(OnPage("service_input")?.IsVisibleInTree() != true && OnPage("service_output")?.IsVisibleInTree() != true,
+                "the service slots should be hidden while crafting is selected");
+            Require(Named("service_weapon")!.GetGlobalRect().End.Y <= Named("group_Tools")!.GetGlobalRect().Position.Y,
+                "the Service a weapon card should be above Tools");
+            await ShowBackpack();
+            Require((await ShownBagCellOf("steel_axe")).GetThemeColor(ItemSlot.IconNormal) == Style.Faded && (await ShownBagCellOf("wood_parts")).GetThemeColor(ItemSlot.IconNormal) != Style.Faded,
+                "the crafting view should highlight its ingredients but not a weapon it cannot take");
+
+
+            float left = Named("service_weapon")!.GetGlobalRect().Position.X;
+            await Click(Named("service_weapon")!);
+
+            await Until(() => OnPage("service_input")?.IsVisibleInTree() == true && OnPage("service_output")?.IsVisibleInTree() == true
+                && OnPage("progress")?.IsVisibleInTree() != true && Named("group_Tools")?.IsVisibleInTree() == true,
+                "the service area replacing crafting without hiding the recipe list", 3);
+            await Until(() => BagCellOf("steel_axe").GetThemeColor(ItemSlot.IconNormal) != Style.Faded && BagCellOf("wood_parts").GetThemeColor(ItemSlot.IconNormal) == Style.Faded,
+                "the same backpack switching its highlight from ingredients to weapons", 2);
+            Require(BagCellOf("steel_axe").TooltipText.Contains("Shift: load one weapon\nCtrl: load one not on the hotbar"),
+                "the Service tooltip should show that the input takes one weapon");
+
+            await Frames();
+            Require(Mathf.IsEqualApprox(Named("service_weapon")!.GetGlobalRect().Position.X, left), "switching to service should not shift the panel or its recipe cards sideways");
+            var recipe = Named("craft_shotgun") ?? Named("craft_shell_casing") ?? Named("craft_shotgun_shell");
+            Require(recipe != null, "a crafting recipe card should remain available");
+            await Click(recipe);
+
+            await Until(() => OnPage("progress")?.IsVisibleInTree() == true && OnPage("service_input")?.IsVisibleInTree() != true,
+                "the crafting area returning when a recipe is chosen", 3);
+        } finally {
+            if (panel.Details.Visible) await KeyStroke(Key.Escape);
+            await CloseWithEsc();
+            Drop(Hosted, "wood_parts", 1);
+            if (gaveAxe) Drop(Hosted, "steel_axe", 1);
+            RemoveThings(Hosted, thing => thing == station);
+            await Frames(4);
+        }
+    }
+
+    /// <summary>A Damaged shotgun goes from the backpack to the service input and back again, without changing what its barrels hold.</summary>
+    private async Task CheckTheWeaponStationsServiceReturnsTheSameShotgunWithItsBarrelsUnchanged() {
+        var home = Hosted.Player;
+        var station = Hosted.Add(ThingKind.WeaponStation, home + PlayerControl.KeyDirection(1, 0) * 1.5f);
+        string gun = GiveDamagedShotgun(Hosted, loaded: 1, spent: 1);
+        try {
+            await Frames();
+            await ClickOn(station);
+            await Until(() => Named("service_weapon")?.FindChild("recipe_name", true, false) is Label { Text: "Service a weapon" }, "the Service a weapon card", 3);
+            await Click(Named("service_weapon")!);
+            await Until(() => Named("service_input")?.IsVisibleInTree() == true, "the service input opening", 3);
+            await ShowBackpack();
+            await Until(() => FindBagCellOf(gun)?.TooltipText.Contains("Shift: load one weapon", System.StringComparison.Ordinal) == true,
+                "the Damaged shotgun tooltip showing the Service controls", 2);
+            var damaged = BagCellOf(gun);
+            string[] tooltip = damaged.TooltipText.Split('\n');
+            Require(tooltip is ["Makeshift shotgun", "Damaged", "1/2 shells",
+                "\"Crudely made weapon. Might explode unless serviced often.\"", "Shift: load one weapon",
+                "Ctrl: load one not on the hotbar", "Double click: Equip", "Alt-click: Recipe map"],
+                $"the Damaged shotgun should show its shell count and the Equip and Recipe map shortcuts on separate rows, got {damaged.TooltipText}");
+            await Carry(damaged, Named("service_input")!);
+            await Until(() => cursor.Empty && world.Backpack[gun] == 0 && OnPage("service_progress") is ProgressBar { Value: > 0 and < 1 },
+                "the separate service progress bar filling as soon as the Damaged shotgun is loaded", 3);
+            await Until(() => Named("service_output") is ItemSlot output && output.TooltipText.StartsWith("Makeshift shotgun\n1/2 shells\n", System.StringComparison.Ordinal),
+                "the same shotgun coming out of the service slot", 6);
+            await Holding(Key.Shift, () => Click(Named("service_output")!));
+            await Until(() => world.Backpack[gun] == 1, "the serviced shotgun moving back to the backpack", 3);
+            await Until(() => bag.FindChildren("*", "", true, false).OfType<ItemSlot>().Any(cell =>
+                cell.TooltipText.StartsWith("Makeshift shotgun\n", System.StringComparison.Ordinal)
+                && !cell.TooltipText.Contains("Damaged", System.StringComparison.Ordinal)), "the backpack showing the shotgun no longer Damaged", 3);
+            Require(Shotguns.Loaded(world.Backpack, gun) == 1 && Shotguns.Spent(world.Backpack, gun) == 1,
+                "servicing should leave the same shell and spent casing in the exact shotgun");
+        } finally {
+            await CloseWithEsc();
+            Drop(Hosted, gun);
+            RemoveThings(Hosted, thing => thing == station);
+            Warp(Hosted, home);
+            await Frames(4);
+        }
+    }
+
+    private async Task CheckTheShotgunTooltipDistinguishesTheTitleStatusAndDescription() {
+        string gun = GiveDamagedShotgun(Hosted, loaded: 0);
+        try {
+            await ShowBackpack();
+            var cell = await ShownBagCellOf(gun);
+            await Hover(cell);
+            // Build the hovered slot's tooltip to inspect its typography without depending on Godot's hover timer.
+            var popup = cell.Popup!();
+            try {
+                var title = popup.FindChild("tooltip_title", true, false) as Label;
+                var status = popup.FindChild("tooltip_status", true, false) as Label;
+                Require(title?.Text == "Makeshift shotgun" && status?.Text == "Damaged\n0/2 shells"
+                    && title.GetThemeFontSize("font_size") > status.GetThemeFontSize("font_size")
+                    && title.GetThemeColor("font_color") != status.GetThemeColor("font_color"),
+                    "the title should be bigger than the status and use a different color");
+                Require(popup.FindChild("tooltip_description", true, false) is Label description
+                    && description.Text == "\"Crudely made weapon. Might explode unless serviced often.\""
+                    && description.GetThemeFont("font") is FontVariation italic && italic.VariationTransform.X.Y > 0,
+                    "the quoted description should use an italic font variation");
+            } finally { popup.Free(); }
+        } finally {
+            await CloseWithEsc();
+            Drop(Hosted, gun);
         }
     }
 

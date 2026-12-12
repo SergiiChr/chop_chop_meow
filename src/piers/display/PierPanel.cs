@@ -142,14 +142,15 @@ public partial class PierPanel(PageTools tools, Thing subject) : ThingPage(tools
     }
 
     private VBoxContainer SupplySlot(string item, int amount, float size, string perBatch) {
-        var cell = stationSlots.Slot(thing.Inventory, item, input: true,
-            held => $"{world.Data.Name(item)} · {held} of {amount}\nPut it here from your backpack · {StationSlots.SlotHint}", size,
+        string controls = $"Put it here from your backpack · {StationSlots.SlotHint}";
+        var cell = stationSlots.Slot(thing.Inventory, item, input: true, size,
             takes: held => held.Stack is { Box: 0 } stack && stack.Item == item,
-            put: (good, units) => world.Piers.Supply(thing, good, units));
+            put: (good, units) => world.Piers.Supply(thing, good, units),
+            status: held => $"{held} of {amount} supplied", controls: controls);
         cell.Name = $"supply_{item}";
         return StationSlots.Labelled(cell, perBatch);
     }
 
     private void SupplyBag() => BagGrid(id => world.Piers.Supply(thing, id, ItemMoves.Amount(world.S.Backpack, id)),
-        $"{BagHint}\nShift: deliver a stack · Ctrl: all the Pier needs", wanted: id => world.Piers.Need(thing, id) > 0);
+        "Shift: deliver a stack · Ctrl: all the Pier needs", wanted: id => world.Piers.Need(thing, id) > 0);
 }

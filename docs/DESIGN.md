@@ -59,8 +59,10 @@ These came from the user; change them only after asking.
   be made into shells again.
   Every kill from under 5 m takes a random limb off or, sometimes, leaves a gaping hole in the torso or the head, on
   people and wolves alike.
-- **Item text:** what the player says of an item shows on a line under its name in its tooltip and in its details on
-  the recipe map.
+- **Tooltips:** item slots, item previews, recipe cards, Buy buttons, and building plans share `TooltipTemplate`. A larger title names the item, with any status below it in gold. Its quoted description appears
+  in italics above the optional detail body and the shortcuts, one per line. Recipe ingredients and building materials share icon and quantity rows. Recipe tools and Buy delivery details have their own sections. A shotgun shows its loaded shells on a line of their own, under Damaged if
+  present. Mouse shortcuts show the relevant button on the shared mouse icon, with modifiers and the action as text.
+  Backpack tooltips omit the standard pickup hints. A stack's count stays on the slot badge. Item descriptions also show in the Recipe map details.
 - **Mining:** coal, iron and tin deposits need a carried pickaxe; loose pieces need no tool. A pickaxe hit on rock or ore chips a loose piece off one time in twenty, so loose iron exists only from mining.
 - **Fuel:** iron and tin smelt over coal or charcoal; wood only cooks food and makes charcoal. Charcoal cannot substitute for coal in steel.
 - **Steel:** needs iron, coal, a reinforced furnace and active bellows heat. Two assigned workers divide bellows and hauling.
@@ -298,10 +300,12 @@ UI and input:
 | `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs`, `src/explosives/model/BlastRock.cs` | Explosive charges: putting down, picking up, lighting the fuse with a torch or flint and steel, and what a blast kills, destroys and breaks |
 | `src/explosives/display/ChargeProp.cs`, `src/explosives/display/ChargeShape.cs`, `src/explosives/display/ChargePanel.cs`, `src/explosives/display/FuseGauge.cs` | A charge on the ground with the spark on its fuse, its panel and the burning fuse drawn in it |
 | `src/items/shotgun/Shotguns.cs`, `src/items/shotgun/model/Shot.cs` | Makeshift shotguns: the shells and spent casings in their barrels, a shot's pellets and what they hit, the reload and the casings it drops; and a shot as the windows are told of it |
+| `src/items/shotgun/ShotgunParts.cs` | The loose crafting ingredients a misfire leaves beside the shooter |
 | `src/items/shotgun/display/ShotgunShape.cs`, `src/items/shotgun/display/CasingsProp.cs` | The shotgun with its hinged barrels and rope lashings, a shell and a casing, and the spent casings that fly out and lie on the ground |
 | `src/items/shotgun/display/ShotgunView.cs`, `src/items/shotgun/display/AimGait.cs` | The shotgun in a player's hands, at the shoulder and tilted onto the aimed spot, lowered or opened to reload, in one hand beside a torch, the feet that step any way under the aim, and a shot's flash, smoke and pellet streaks |
 | `src/items/shotgun/display/AimDot.cs` | The red dot the pointer becomes while a shotgun is held ready |
-| `src/items/shotgun/ShotgunReview.cs` | The `--shotgun-scene` scenes: aiming, stepping, shooting, reloading, the opening that only throws the casings out, the sprint, close kills, the butt, the torch hold, the first-person look and the press |
+| `src/items/shotgun/ShotgunReview.cs` | The `--shotgun-scene` scenes: aiming, stepping, shooting, reloading, the opening that only throws the casings out, the sprint, close kills, the butt, the torch hold, the first-person look, the fatal misfire, servicing and the press |
+| `src/buildings/stations/weapon_station/WeaponService.cs`, `src/buildings/stations/weapon_station/model/WeaponServiceState.cs` | The Weapon station's service work and the slots for the weapon before, during and after it |
 | `src/buildings/stations/weapon_station/display/WeaponStationProp.cs` | The weapon station: its bench, the shell press that turns to its worker and its lever |
 | `src/actors/combat/model/Wound.cs`, `src/actors/combat/display/WoundView.cs` | What a close shot did to a body, and its drawing: the raw end, the limb lying apart and the holes |
 | `src/explosives/display/BlastView.cs` | A blast's flash, fire, smoke and flying earth, the stones that roll from broken rocks, and the torn body parts and blood |
@@ -438,7 +442,7 @@ Checks and review tools:
 | `src/GameChecks.cs` | Input/UI checks through real input events for the features that have no folder yet, and the runner of them all, `Game.RunUIChecks` (`UI-TEST PASS`) |
 | `tests/crafting/RecipeReadyUIChecks.cs` | Every station recipe brought to the point where its next tick starts the batch, by double-click and by hand, and refused short of it with a shake and a message |
 | `tests/crafting/RecipeCardUIChecks.cs`, `tests/crafting/RecipeCardUISteps.cs` | The text and icons on each hand and station recipe card fitting inside its rim, with and without its tool |
-| `src/NetChecks.cs` | The host and guest network session (`NET-HOST PASS`, `NET-GUEST PASS`): joining, leaving and reconnecting, with each feature's `NetScene` played in between (`Game.NetScenes`) |
+| `src/NetChecks.cs` | The host and guest network session (`NET-HOST PASS`, `NET-GUEST PASS`): joining and playing each feature's `NetScene` (`Game.NetScenes`), then leaving and reconnecting in a separately timed check against the same settlement |
 | `src/ServerChecks.cs` | One window playing on the real server process (`SERVER-TEST PASS`) |
 | `src/InputSteps.cs`, `src/PanelSteps.cs`, `src/SessionSteps.cs` | Steps several features' UI and network checks share, and `Game.TestClean`, which fails a UI check that leaves a mess |
 | `tests/crafting/RecipeReadyUISteps.cs` | Steps that open a fresh station for a recipe, give and load its items and fuel, and expect a batch to start or be refused |
@@ -1293,6 +1297,11 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   `Shotguns.MostPitch`, as far as first person looks up and down.
 - **Shot.** `Shotguns.Shoot` takes the gun's key, the way and the tilt from the command (`Verb.Shoot`), turns a shell
   into a casing, waits `Shotguns.ShotSeconds` before the next and throws `Shotguns.Pellets` pellets (`Shotguns.Fire`).
+  Each shot counts toward `Item.ShotsSinceService` on that shotgun. The tenth leaves it Damaged. An empty click does not count.
+  A Damaged shotgun misfires one time in twenty (`Shotguns.Misfire`) instead of throwing pellets.
+  The blast takes half the maximum health of players, workers and wolves within one metre on the same level. If it kills the shooter, only their hands are missing on the corpse.
+  `ShotgunParts` scatters every ingredient of the shotgun's recipe as a loose piece, without any shells or casings from its barrels.
+  Players can pick up the parts, and other belongings still go into a recovery box on death.
   Each flies straight from the height of the muzzles over the middle of the shooter, within
   `Shotguns.SpreadDegrees` of the aim to either side and up and down,
   each the sum of two even rolls, so most fly near the middle, no further than the edge of sight
@@ -1321,6 +1330,10 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
 - **Casings.** A heap of spent casings is a loose piece only players pick up (`GatherRule.PlayersOnly`).
 - **Butt.** With the shotgun selected `World.Attack` swings it as a `WeaponSwing` (`ActorAction.ShotgunStrike`), the
   model turned butt down like a hand tool (`ShotgunShape.AsTool`).
+- **Service.** The Weapon station's **Service a weapon** card sits above the recipe groups and swaps the crafting area for the Service input, progress and output.
+  Putting a weapon in the Service input starts service without another click. Any crafting batch already in progress finishes first, and the output must be empty.
+  The service runs for `WeaponService.Seconds` while the station is worked, then puts the same weapon in the Service output.
+  For a shotgun it resets `Item.ShotsSinceService` without changing anything in the barrels.
 
 A shot reaches every window as a `Shot` (`World.ShotFired`, `Net.Echo`): who fired, from where and how high, and each
 pellet's angle, tilt, reach over the ground and end (`PelletEnd`). The message is reliable, as the hits it explains are.
@@ -1538,7 +1551,7 @@ It glows steadily and, every 10 seconds at a moment of its own, half as bright a
 It bobs about `FirebugShape.Height` and follows the world's position no faster than a dart, so the steps of its
 updates never show.
 
-`ItemDef.Description` is what the player says of an item; `GameData.DescriptionLine` gives it as a tooltip line.
+`ItemDef.Description` is what the player says of an item. `ItemTooltip` gives it a quoted line under the name and status in a tooltip.
 
 ### Diary
 
@@ -1984,7 +1997,8 @@ Input rule for every item slot, in the backpack, storage and stations alike (`Sl
 - Shift-click moves the stack clicked to the other inventory open, and Ctrl-click all of that item.
 - Right-clicking open ground uses the selected hotbar item (`PlayerControl.UseSelected`): food and drink are taken (`Hotbar.TakeSelected`), and a weapon is swung at the pointer through the same `PlayerControl.Strike` that Space uses.
   Right-clicking a resource starts gathering, and holding the button on a placed crate or barrel starts picking it up.
-  Right-clicking a hotbar slot uses the slot's item.
+  A hotbar slot's tooltip names what each mouse button does for that item, such as Equip for a tool or Eat for food.
+  The Recipe map shortcut is named Recipe map, and a packed crate lists its goods without a prefix.
 - A double click uses an item in the backpack or on the hotbar (`PagePanel.UseFromBag`, `Hotbar`): eats, drinks, lights or stows a torch, opens a crate as storage or selects a tool (`Hotbar.SelectTool`): on its hotbar slot, or in hand (`World.SelectInHand`, `PlayerState.InHand`) with no slot selected.
   On a slot with a use, a single click waits `SlotInput.DoubleClickMs` (200 ms) before it picks up. Food, bottles and torches allow `SlotInput.UseDoubleClickMs` (400 ms) in either inventory. Recipe cards use the shorter interval.
 - A slot acts when the button comes up over it, as a plain button does, so a page that draws itself again never takes the slot away under a press; let go of anywhere else, it does nothing.

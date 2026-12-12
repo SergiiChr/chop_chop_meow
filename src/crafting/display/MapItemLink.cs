@@ -40,9 +40,10 @@ internal partial class MapItemLink(World world, string item, string hint = "", s
         SetProcess(State != MapState.Made);
         string name = Shown ? world.Data.NameOnMap(item) : QuestionMark;
         var icon = Shown ? Icons.Of(item) : null;
-        TooltipText = role == null ? name : $"{name}\n{role}";
-        if (hint != "") TooltipText += $"\n{hint}";
-        if (Shown) TooltipText += (hint == "" ? "\n" : " · ") + RecipeMap.ItemTreeHint;
+        if (Shown) {
+            string controls = hint.Length == 0 ? RecipeMap.ItemTreeHint : $"{hint}\n{RecipeMap.ItemTreeHint}";
+            ItemTooltip.SetPreview(this, world.Data, item, status: role ?? "", controls: controls, title: name);
+        } else TooltipTemplate.Set(this, QuestionMark, status: role ?? "", controls: hint);
         if (PresentIdentity is { } present) {
             present(name, icon);
         } else {

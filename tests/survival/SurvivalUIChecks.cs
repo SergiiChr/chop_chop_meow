@@ -42,11 +42,15 @@ public partial class Game {
     private async Task CheckHotbarDrinkTakesOneLiterAndKeepsEmptyBottle() {
         for (int expected = 3; expected >= 1; expected--) {
             await Until(() => hotbar.Counts[8].Text == $"{expected}/3", $"the bottle badge showing {expected}/3 before a liter", 2);
+            Require(hotbar.Buttons[8].TooltipText.EndsWith("\nLeft click: Select\nRight click: Drink\nDouble click: Drink\nAlt-click: Recipe map", StringComparison.Ordinal),
+                "the filled bottle's shortcuts should say Drink");
             await KeyStroke(Key.Key9);
             await ClickGround(MouseButton.Right);
             await Until(() => hotbar.Counts[8].Text == $"{expected - 1}/3", "a hotbar drink removing exactly one liter", 2);
         }
         Require(world.Backpack["empty_bottle"] == 1, "Three hotbar drinks must leave the empty bottle in inventory.");
+        Require(hotbar.Buttons[8].TooltipText.EndsWith("\nLeft click: Select\nAlt-click: Recipe map", StringComparison.Ordinal),
+            "the empty bottle's shortcuts should not offer Drink");
     }
 
     /// <summary>Distinct stacks show a held stack lands on the exact cell it is put on and leaves other cells alone.</summary>
@@ -55,7 +59,7 @@ public partial class Game {
         EmptyBackpack(Hosted);
         Give(Hosted, "wood", 7); Give(Hosted, "stone", 3); Give(Hosted, "berries", 5);
         await KeyStroke(Key.Tab); await Frames(3);
-        ItemSlot wood = Cell(0, c => c.TooltipText.StartsWith("Wood ·", StringComparison.Ordinal));
+        ItemSlot wood = BagCellOf("wood");
         var woodIndex = Array.IndexOf(bag.FindChildren("*", "Button", true, false).OfType<ItemSlot>().ToArray(), wood);
         ItemSlot target = bag.FindChildren("*", "Button", true, false).OfType<ItemSlot>().First(c => c.TooltipText == "");
         var targetIndex = Array.IndexOf(bag.FindChildren("*", "Button", true, false).OfType<ItemSlot>().ToArray(), target);
@@ -80,26 +84,26 @@ public partial class Game {
         var chest = Hosted.Add(ThingKind.Chest, world.Player + Vector2.Right);
         chest.Inventory.Add("coal", 5);
         await ClickOn(chest); await Frames(3);
-        await PickUp(Cell(0, c => c.TooltipText.StartsWith("Coal ·", StringComparison.Ordinal)));
-        await RightClick(Cell(1, c => c.TooltipText.StartsWith("Coal ·", StringComparison.Ordinal)));
+        await PickUp(Cell(0, c => CellShowsItem(c, "coal")));
+        await RightClick(Cell(1, c => CellShowsItem(c, "coal")));
         await KeyStroke(Key.Escape);
         await Until(() => cursor.Empty && chest.Inventory["coal"] == 4 && world.Backpack["coal"] == 6,
             "a right click with a storage stack held putting exactly one item into the backpack", 2);
-        await Holding(Key.Ctrl, () => Click(Cell(0, c => c.TooltipText.StartsWith("Coal ·", StringComparison.Ordinal))));
+        await Holding(Key.Ctrl, () => Click(Cell(0, c => CellShowsItem(c, "coal"))));
         Require(chest.Inventory["coal"] == 0 && world.Backpack["coal"] == 10,
             "Ctrl-clicking a storage stack must take all remaining units.");
-        await PickUp(Cell(1, c => c.TooltipText.StartsWith("Coal ·", StringComparison.Ordinal)));
+        await PickUp(Cell(1, c => CellShowsItem(c, "coal")));
         await RightClick(Cell(0, c => c.TooltipText == ""));
         await KeyStroke(Key.Escape);
         await Until(() => cursor.Empty && chest.Inventory["coal"] == 1 && world.Backpack["coal"] == 9,
             "a right click with a backpack stack held storing exactly one unit", 2);
-        await Holding(Key.Ctrl, () => Click(Cell(1, c => c.TooltipText.StartsWith("Coal ·", StringComparison.Ordinal))));
+        await Holding(Key.Ctrl, () => Click(Cell(1, c => CellShowsItem(c, "coal"))));
         Require(chest.Inventory["coal"] == 10 && world.Backpack["coal"] == 0,
             "Ctrl-clicking a backpack stack must store all remaining units.");
         Give(Hosted, "coal", 70); await Frames(3);
-        await Holding(Key.Shift, () => Click(Cell(1, c => c.TooltipText.StartsWith("Coal ·", StringComparison.Ordinal) && ((Label)c.GetChild(0)).Text == "6")));
+        await Holding(Key.Shift, () => Click(Cell(1, c => CellShowsItem(c, "coal") && ((Label)c.GetChild(0)).Text == "6")));
         Require(chest.Inventory["coal"] == 16 && world.Backpack["coal"] == 64, "Shift-clicking a backpack stack must store just that stack.");
-        await Holding(Key.Shift, () => Click(Cell(0, c => c.TooltipText.StartsWith("Coal ·", StringComparison.Ordinal))));
+        await Holding(Key.Shift, () => Click(Cell(0, c => CellShowsItem(c, "coal"))));
         Require(chest.Inventory["coal"] == 0 && world.Backpack["coal"] == 80, "Shift-clicking a storage stack must take that stack.");
     }
     /// <summary>A part-drunk bottle put on a station by Shift or held onto its water input slot pours the liters it holds and stays in the backpack, emptied.</summary>

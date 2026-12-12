@@ -221,7 +221,7 @@ public partial class Game {
         Require(Named("pack_berries") == null, "Picked berries must leave the list of goods to pack.");
         Require(Named("packed_crate") != null, "The station must show the crate being packed.");
         await ShowBackpack();
-        await Holding(Key.Shift, () => Click(Slots().First(c => c.TooltipText.StartsWith("Berries ·"))));
+        await Holding(Key.Shift, () => Click(BagCellOf("berries")));
         await Until(() => packer.Inventory["berries"] > 0, "Shift on berries in the backpack loading them into the packing station", 2);
         int soundsBefore = sounds.Played;
         packer.Inventory.Add("crate", 1);
@@ -235,6 +235,20 @@ public partial class Game {
         await KeyStroke(Key.C);
         Require(ShownPage() == "Crafting", "C must open the crafting menu.");
         // The page rebuilds when the queue moves on, so the card's popup is built afresh.
+        var card = (ItemSlot)Named("craft_torch")!;
+        var tooltip = card.Popup!();
+        AddChild(tooltip);
+        try {
+            Require(tooltip.FindChild("tooltip_title", true, false) is Label { Text: "Torch" }
+                && HasLabel(tooltip, "3 Wood") && HasLabel(tooltip, "10 s"),
+                "the shared recipe tooltip must retain the ingredients and time");
+            Require(HasMouseShortcut(tooltip, "Queue 1") && HasMouseShortcut(tooltip, "Undo 1", right: true)
+                && HasLabel(tooltip, "Shift = X5") && HasLabel(tooltip, "Ctrl = X10") && HasMouseShortcut(tooltip, "Recipe map", "Alt +"),
+                "the crafting tooltip should show the actual mouse buttons, with two shared multiplier rows");
+            Require(card.GetTooltip().Contains("Tool: Stone chisel, not available")
+                && card.GetTooltip().EndsWith("\nLeft click: Queue 1\nRight click: Undo 1\nShift = X5\nCtrl = X10\nAlt-click: Recipe map", StringComparison.Ordinal),
+                "the fallback should name the missing tool and show only one multiplier legend after Undo");
+        } finally { tooltip.QueueFree(); }
         Require(PopupLabel("torch", "tool_state") == "not available", "A torch's popup must say its chisel is not available.");
         Require(PopupLabel("torch", "tool_hint") == "Make one by hand: 2 Stone", "The torch's popup must say how to come by the chisel it lacks.");
         await Click(Named("craft_stone_chisel")!);
@@ -301,7 +315,13 @@ public partial class Game {
         await Until(() => panel.Details.Shown != null, "a click showing charcoal's details", 2);
         Require(furnace.Keep == "" && !Kept("craft_charcoal") && Queued("craft_charcoal") == "" && furnace.Recipe != "charcoal",
             "A click on a recipe must neither queue it, nor give it to workers, nor turn the station.");
-        Require(panel.Details.Shown!.FindChildren("*", "Label", true, false).Cast<Label>().Any(l => l.Text == "Make charcoal"), "The details must be charcoal's.");
+        Require(panel.Details.Shown!.FindChild("tooltip_title", true, false) is Label { Text: "Make charcoal" }
+            && panel.Details.Shown.FindChild("requires", true, false) != null,
+            "the enlarged details must use the shared title and retain the recipe requirements");
+        Require(HasMouseShortcut(panel.Details.Shown, "Show details") && HasMouseShortcut(panel.Details.Shown, "Make 1", "Double")
+            && HasMouseShortcut(panel.Details.Shown, "Undo 1", right: true)
+            && HasLabel(panel.Details.Shown, "Shift = X5") && HasLabel(panel.Details.Shown, "Ctrl = X10"),
+            "the larger station popup should use the same mouse shortcuts and multiplier legend");
         await Click(Named("craft_iron_bar")!);
         await Until(() => panel.Details.Shown?.FindChildren("*", "Label", true, false).Cast<Label>().Any(l => l.Text == "Smelt iron") == true, "a click on another card showing its details instead", 2);
         await Click(Named("recipe_details_close")!);
@@ -340,6 +360,9 @@ public partial class Game {
         await Until(() => Named("queued_stone_chisel") != null, "the second chisel waiting in the queue's slot", 2);
         await Click(Named("craft_stone_chisel")!);
         await Until(() => Named("queued_stone_chisel")!.GetChildren().OfType<Badge>().First().Text == "2", "a third chisel counted on the queue's slot", 2);
+        var queued = (ItemSlot)Named("queued_stone_chisel")!;
+        Require(queued.TooltipText.EndsWith("\nRight click: Undo 1\nShift = X5\nCtrl = X10\nAlt-click: Recipe map", StringComparison.Ordinal),
+            "the queue slot should use the same multiplier legend under Undo");
         await RightClick(Named("queued_stone_chisel")!);
         await Until(() => World.Waiting(world.Crafting, "stone_chisel") == 1 && world.Backpack["stone"] == stone - 4, "a right-click on the queue's slot taking one waiting chisel off and giving its stone back", 2);
         await RightClick(Named("queued_stone_chisel")!);
@@ -753,7 +776,7 @@ public partial class Game {
         Require(Named("input_steel_bar") != null, "A new anvil must show a slot for steel bars.");
         Require(Named("output_steel_parts") != null, "A new anvil must show a slot for steel parts.");
         var slot = panel.ToolsWindow.FindChild("tool_hammer", true, false) as ItemSlot;
-        Require(panel.ToolsWindow.Visible && slot != null && slot.TooltipText == "Steel hammer slot.\nAlt-click: open the Recipe map",
+        Require(panel.ToolsWindow.Visible && slot != null && slot.TooltipText == $"Steel hammer\nEmpty hammer slot\n{RecipeMap.AltClickHint}",
             $"A new anvil's empty steel hammer slot must name the tool and offer the map lookup, not \"{slot?.TooltipText}\".");
         Require(view.PropOf(anvil.Id) is AnvilProp { Hammer.Shown: null }, "A new anvil must have no hammer lying on its stand.");
         await Holding(Key.Shift, () => Click(BagCell(c => c.TooltipText.StartsWith("Wooden mallet"))));

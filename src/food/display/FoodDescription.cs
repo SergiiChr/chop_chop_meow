@@ -17,11 +17,11 @@ public static class FoodDescription {
     /// </summary>
     public static string Eaten(string item, Item? unit) => Vessels.LiquidIn(unit) ?? item;
 
-    private static string Text(string item, ItemDef food, bool bold) {
+    internal static string Text(string item, ItemDef food, bool bold, bool includeDescription) {
         bool perLiter = item == BerryJam.Liquid;
         float hunger = Math.Min(FoodEffects.NormalLimit, item == BerryJam.Liquid ? BerryJam.HungerPerLiter : food.Hunger);
         var text = new StringBuilder();
-        if (food.Description.Length > 0) text.AppendLine(food.Description);
+        if (includeDescription && food.Description.Length > 0) text.AppendLine(food.Description);
         text.Append("Hunger: ");
         if (Array.IndexOf(food.FoodEffects, FoodEffect.WellFed) >= 0) text.Append($"fills to {FoodEffects.OverloadLimit:0}%");
         else text.Append($"+{hunger:0.#}%").Append(perLiter ? " per liter" : "");
@@ -37,7 +37,7 @@ public static class FoodDescription {
         return text.ToString();
     }
 
-    internal static RichTextLabel Body(string item, ItemDef food, int size, Color color) {
+    internal static RichTextLabel Body(string item, ItemDef food, int size, Color color, bool includeDescription = true) {
         var text = new RichTextLabel {
             Name = "food_description",
             BbcodeEnabled = true,
@@ -51,20 +51,7 @@ public static class FoodDescription {
         text.AddThemeFontSizeOverride("normal_font_size", size);
         text.AddThemeFontSizeOverride("bold_font_size", size);
         text.AddThemeColorOverride("default_color", color);
-        text.Text = Text(item, food, bold: true);
+        text.Text = Text(item, food, bold: true, includeDescription);
         return text;
-    }
-
-    internal static void SetTooltip(ItemSlot slot, string title, string item, ItemDef food) {
-        slot.TooltipText = $"{title}\n{Text(item, food, bold: false)}";
-        slot.Popup = () => {
-            var column = new VBoxContainer { CustomMinimumSize = new Vector2(390, 0) };
-            column.AddThemeConstantOverride("separation", 5);
-            column.AddChild(Style.Text(title, 16, Style.Rim));
-            var body = Body(item, food, 15, Style.Rim);
-            body.AutowrapMode = TextServer.AutowrapMode.Off;
-            column.AddChild(body);
-            return column;
-        };
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using ChopChopMeow;
@@ -60,6 +61,36 @@ internal static class ShotgunSteps {
         world.Shotguns.Shoot(aim, pitch, gun);
         Require(Shotguns.Loaded(world.Backpack, gun) == loaded - 1, $"a shot should spend one of the {loaded} shells in the barrels");
         SnapTick(world, Shotguns.ShotSeconds);
+    }
+
+    /// <summary>Fires this many rounds upwards, waiting for the automatic reload whenever the barrels are empty.</summary>
+    public static void FireRounds(World world, string gun, int count) {
+        world.Me.Selected = gun;
+        for (int round = 0; round < count; round++) {
+            if (Loaded(world, gun) == 0) SnapTick(world, Shotguns.ReloadDelay + Shotguns.ReloadSeconds(2) + .1f);
+            Require(Loaded(world, gun) > 0, "the shotgun should have a shell to fire");
+            Fire(world, gun, Vector2.Right, 1);
+        }
+    }
+
+    /// <summary>Fires upwards until the Damaged shotgun misfires, with enough rounds that even 500 safe attempts in a row would be unusual.</summary>
+    public static void FireUntilMisfire(World world, string gun, Action? beforeShot = null) {
+        world.Me.Selected = gun;
+        var shots = WatchShots(world);
+        var heard = Listen(world);
+        for (int round = 0; round < 510 && world.Backpack[gun] != 0; round++) {
+            if (Loaded(world, gun) == 0) SnapTick(world, Shotguns.ReloadDelay + Shotguns.ReloadSeconds(2) + .1f);
+            beforeShot?.Invoke();
+            int before = shots.Count;
+            world.Shotguns.Shoot(Vector2.Right, 1, gun);
+            if (world.Backpack[gun] == 0) {
+                Require(round >= 10 && shots.Count == before && heard.Contains("explosion"), "a Damaged shotgun should explode instead of firing its pellets");
+                return;
+            }
+            Require(shots.Count == before + 1, "an attempt without a misfire should fire a shell");
+            SnapTick(world, Shotguns.ShotSeconds);
+        }
+        Require(false, "the Damaged shotgun should have misfired by now");
     }
 
     /// <summary>The shells in the barrels of the player's shotgun.</summary>

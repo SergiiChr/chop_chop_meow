@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 public partial class BackpackPage(PageTools tools) : PagePanel(tools) {
     public override bool OpensBackpack => true;
     protected override void Build() {
-        BagGrid(null, BagHint);
+        BagGrid(null);
         panel.DrawerOnly();
     }
 }

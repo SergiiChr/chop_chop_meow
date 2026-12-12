@@ -21,11 +21,20 @@ public partial class Game {
         string before = world.HotbarItem(7);
         Give(Hosted, "nettle", 2); Give(Hosted, "bug_net"); SetHotbarSlot(Hosted, 7, "bug_net");
         await KeyStroke(Key.Tab);
-        await Until(() => FindBagCellOf("nettle")?.TooltipText.Contains("2 total") == true && hotbar.Buttons[7].TooltipText.StartsWith("Hotbar slot 8 · Bug net", StringComparison.Ordinal),
+        await Until(() => FindBagCellOf("nettle") != null && hotbar.Buttons[7].TooltipText.StartsWith("Bug net\n", StringComparison.Ordinal),
             "the nettles showing in the backpack and the bug net on the hotbar", 2);
-        Require(BagCellOf("nettle").TooltipText.Contains("\nIt stings but my grandma used to make ropes out of it.\n"), $"a nettle's tooltip should say what the player says of it on a line of its own: {BagCellOf("nettle").TooltipText}");
-        Require(hotbar.Buttons[7].TooltipText.Contains("\nI can catch all kinds of bugs with this.\n"), $"the bug net's hotbar tooltip should say what the player says of it: {hotbar.Buttons[7].TooltipText}");
-        Require(!BagCellOf("steel_axe").TooltipText.Contains("\n\n") && BagCellOf("steel_axe").TooltipText.Split('\n').Length == 2, "an item with nothing said of it should keep its two tooltip lines");
+        Require(BagCellOf("nettle").TooltipText == "Nettle\n\"It stings but my grandma used to make ropes out of it.\"\nAlt-click: Recipe map",
+            $"a stack must show its item name without the count, then the quoted description and one control on each row: {BagCellOf("nettle").TooltipText}");
+        Require(hotbar.Buttons[7].TooltipText == "Bug net\n\"I can catch all kinds of bugs with this.\"\nLeft click: Equip\nRight click: Equip\nDouble click: Equip\nAlt-click: Recipe map",
+            $"the hotbar must show the same layout: {hotbar.Buttons[7].TooltipText}");
+        var hotbarTooltip = hotbar.Buttons[7].Popup!();
+        try {
+            Require(HasMouseShortcut(hotbarTooltip, "Equip") && HasMouseShortcut(hotbarTooltip, "Equip", right: true)
+                && HasMouseShortcut(hotbarTooltip, "Equip", "Double") && HasMouseShortcut(hotbarTooltip, "Recipe map", "Alt +"),
+                "the hotbar should render each mouse shortcut as an icon while keeping readable fallback text");
+        } finally { hotbarTooltip.Free(); }
+        Require(BagCellOf("steel_axe").TooltipText == "Steel axe\nDouble click: Equip\nAlt-click: Recipe map",
+            "a backpack tool with no status or description should list Equip and Recipe map without blank rows or pickup hints");
         Drop(Hosted, "nettle"); Drop(Hosted, "bug_net"); SetHotbarSlot(Hosted, 7, before);
         await CloseWithEsc();
     }

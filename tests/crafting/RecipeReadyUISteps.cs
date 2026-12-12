@@ -51,7 +51,7 @@ public partial class Game {
     /// <summary>Puts one unit of fuel for a recipe in the backpack.</summary>
     private void GiveFuel(RecipeDef r) => Give(Hosted, FuelFor(r));
 
-    /// <summary>The backpack cell that holds an item, found by the name its tooltip starts with.</summary>
+    /// <summary>The visible backpack cell that holds this item or object key.</summary>
     private ItemSlot BagCellOf(string item) => FindBagCellOf(item) ?? throw new InvalidOperationException($"The backpack shows no {item}.");
 
     /// <summary>
@@ -66,7 +66,12 @@ public partial class Game {
 
     private ItemSlot? FindBagCellOf(string item) =>
         bag.FindChildren("*", "GridContainer", true, false)[0].GetChildren().OfType<ItemSlot>()
-            .FirstOrDefault(c => c.TooltipText.StartsWith(world.Describe(item, world.Backpack.Inventory) + " ·", StringComparison.Ordinal));
+            .FirstOrDefault(c => CellShowsItem(c, item));
+
+    /// <summary>Whether the visible cell picks up the given item, including a specific object's key.</summary>
+    private static bool CellShowsItem(ItemSlot cell, string item) =>
+        cell.IsVisibleInTree() && cell.Controls?.Pick?.Invoke() is { } stack
+        && (uint)stack.Slot < (uint)stack.Box.Layout.Count && stack.Box.Layout[stack.Slot].Item == item;
 
     /// <summary>Waits for a station to begin a batch of the recipe: everything it takes was in it, so the next tick started it.</summary>
     private async Task ExpectStarts(Thing station, string recipe, string how) =>

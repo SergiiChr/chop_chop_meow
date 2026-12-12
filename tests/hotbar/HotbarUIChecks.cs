@@ -45,9 +45,13 @@ public partial class Game {
         await Until(() => world.HotbarItem(8) == World.TorchItem && !hotbar.Buttons[8].Disabled, "the torch on the hotbar");
         await KeyStroke(Key.Key9);
         await KeyStroke(Key.Tab);
+        Require(hotbar.Buttons[8].TooltipText.EndsWith("\nLeft click: Select\nRight click: Light\nDouble click: Light\nAlt-click: Recipe map"),
+            "the unlit torch should say both actions light it");
         var torch = view.PlayerRig.Flame.GetParent<Node3D>();
         await DoubleClick(await ShownBagCellOf(World.TorchItem));
         await Until(() => world.TorchLit && torch.IsVisibleInTree(), "the torch lighting in hand", 5);
+        await Until(() => hotbar.Buttons[8].TooltipText.EndsWith("\nLeft click: Select\nRight click: Select\nDouble click: Stow\nAlt-click: Recipe map"),
+            "the lit torch saying only a double click stows it");
         await DoubleClick(hotbar.Buttons[8]);
         await Until(() => !world.TorchLit && !torch.Visible && hotbar.ActiveItem() == null, "the hotbar stowing the lit torch");
         float left = world.Torch;
@@ -126,6 +130,8 @@ public partial class Game {
         int carried = Drop(Hosted, "berries");
         Give(Hosted, "berries", 2); SetHotbarSlot(Hosted, 7, "berries"); SetNeeds(Hosted, hunger: 50);
         await Until(() => world.Backpack["berries"] == 2 && !hotbar.Buttons[7].Disabled, "the hotbar showing the two berries", 2);
+        Require(hotbar.Buttons[7].TooltipText.EndsWith("\nLeft click: Select\nRight click: Eat\nDouble click: Eat\nAlt-click: Recipe map"),
+            "a hotbar food tooltip should say which clicks eat or select it");
         await RightClick(hotbar.Buttons[7]);
         await Until(() => world.Backpack["berries"] == 1, "a right-click on the berries' slot eating one", 2);
         Require(world.HotbarItem(7) == "berries", "Using the slot must leave the remaining berries bound.");

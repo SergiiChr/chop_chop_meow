@@ -46,7 +46,7 @@ public partial class ProcessRow(LiveUpdates live, IEnumerable<Control> inputs, s
     }
 
     /// <summary>The total time above the live progress bar for one batch or construction stage.</summary>
-    internal static VBoxContainer ProgressColumn(LiveUpdates live, string time, Func<float> progress, Button? cancel = null) {
+    internal static VBoxContainer ProgressColumn(LiveUpdates live, string time, Func<float> progress, Button? cancel = null, string barName = "progress") {
         var middle = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; middle.AddThemeConstantOverride("separation", 8);
         var clock = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; clock.AddThemeConstantOverride("separation", 4);
         var timeLabel = Style.Text(time, 14, Style.Ink); timeLabel.Name = "batch_time";
@@ -60,7 +60,7 @@ public partial class ProcessRow(LiveUpdates live, IEnumerable<Control> inputs, s
             var action = new Control { CustomMinimumSize = size, MouseFilter = MouseFilterEnum.Ignore }; header.AddChild(action);
             action.AddChild(cancel); cancel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         } else middle.AddChild(clock);
-        var bar = new ProgressBar { MaxValue = 1, ShowPercentage = false, CustomMinimumSize = new Vector2(60, 14), Name = "progress" };
+        var bar = new ProgressBar { MaxValue = 1, ShowPercentage = false, CustomMinimumSize = new Vector2(60, 14), Name = barName };
         middle.AddChild(bar);
         // Redrawn only when the bar moves a pixel's worth.
         live.Watch(() => (int)(progress() * 200), at => bar.Value = at / 200f);

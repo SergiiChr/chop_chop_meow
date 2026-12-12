@@ -818,8 +818,8 @@ public sealed class Inventory {
             if (slot.Item == "" || !HasUnits(slot.Item)) { if (slot.Units != null) return false; continue; }
             if (slot.Units is not { } units || units.Count != slot.Count) return false;
             if (ChopChopMeow.Item.IsKey(slot.Item)) {
-                if (slot.Count != 1 || units[0] is not { } unit || unit.Key != slot.Item || unit.Expires != 0 || !validObject(unit)) return false;
-            } else foreach (var unit in units) if (unit == null || unit.Kind != slot.Item || unit.Id != 0 || unit.Contents != null || !float.IsFinite(unit.Expires) || unit.Expires <= 0) return false;
+                if (slot.Count != 1 || units[0] is not { } unit || unit.Key != slot.Item || unit.Expires != 0 || unit.ShotsSinceService != 0 && unit.Kind != Shotguns.Item || !validObject(unit)) return false;
+            } else foreach (var unit in units) if (unit == null || unit.Kind != slot.Item || unit.Id != 0 || unit.ShotsSinceService != 0 || unit.Contents != null || !float.IsFinite(unit.Expires) || unit.Expires <= 0) return false;
             found += slot.Count;
         }
         return found == kept;

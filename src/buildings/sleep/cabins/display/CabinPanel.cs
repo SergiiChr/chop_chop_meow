@@ -66,7 +66,7 @@ public partial class CabinPanel(PageTools tools, Thing subject) : SleepPage(tool
             slot.AddThemeColorOverride(ItemSlot.IconNormal, item == null ? Style.Ghost : Colors.White);
             if (item != null) return;
             slot.Icon = Icons.Of(Barrel.Item);
-            slot.TooltipText = "Empty barrel slot\nPut a steel barrel here to mount it on the roof";
+            ItemTooltip.SetPreview(slot, world.Data, Barrel.Item, status: "Empty roof barrel slot", controls: "Put a steel barrel here to mount it on the roof");
         });
     }
 

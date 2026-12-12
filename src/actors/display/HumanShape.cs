@@ -37,6 +37,8 @@ internal static class HumanShape {
         new(-.77f,.07f,.123f,Neutral,.045f,Tone:Middle),new(-.78f,.071f,.123f,Neutral,.045f,Tone:End),
         new(-.8f,.058f,.108f,Neutral,.045f,Tone:End),new(-.8f,.001f,.001f,Neutral,.045f,Tone:End)
     };
+    /// <summary>Metres from the shoulder to the ring where the forearm meets the hand.</summary>
+    internal const float WristCut = .49f;
     private static readonly Ring[] leftArm = ArmProfile(-1), rightArm = ArmProfile(1);
     private static Ring[] ArmProfile(float inward) => new[] {
         new Ring(.065f,.012f,.012f,Neutral,Sideways:inward*.065f,Tone:Cloth),new(.035f,.06f,.062f,Neutral,Sideways:inward*.025f,Tone:Cloth),
@@ -44,13 +46,19 @@ internal static class HumanShape {
         new(-.16f,.065f,.06f,Neutral,Tone:Cloth),new(-.165f,.061f,.057f,Neutral,Tone:Middle),
         new(-.22f,.057f,.054f,Neutral,Tone:Middle),new(-.28f,.051f,.051f,Neutral,Tone:Middle),
         new(-.34f,.057f,.054f,Neutral,Tone:Middle),new(-.41f,.051f,.049f,Neutral,Tone:Middle),
-        new(-.49f,.037f,.038f,Neutral,Tone:Middle),new(-.525f,.046f,.04f,Neutral,.008f,Tone:End),
+        new(-WristCut,.037f,.038f,Neutral,Tone:Middle),new(-.525f,.046f,.04f,Neutral,.008f,Tone:End),
         new(-.565f,.044f,.041f,Neutral,.015f,Tone:End),new(-.59f,.026f,.025f,Neutral,.015f,Tone:End),
         new(-.6f,.001f,.001f,Neutral,.015f,Tone:End)
     };
 
     /// <summary>The build of every person in the game.</summary>
     public static readonly BodyBuild Standard = new(hips, torso, leg, leftArm, rightArm, ActorRig.ShoulderOut, 1, .023f);
+
+    /// <summary>The same arms, capped at their wrists instead of continuing to the hands.</summary>
+    internal static readonly BodyBuild WithoutHands = Standard with {
+        LeftArm = Array.FindAll(leftArm, ring => ring.Y >= -WristCut),
+        RightArm = Array.FindAll(rightArm, ring => ring.Y >= -WristCut)
+    };
 
     /// <summary>The intro film's catgirls' build, made the first time it is asked for.</summary>
     public static BodyBuild Slim => SlimBuild.Build;

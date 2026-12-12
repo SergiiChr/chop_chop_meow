@@ -140,10 +140,10 @@ public partial class JobList(UiKit kit, LiveUpdates live, Worker w) : VBoxContai
     /// <summary>A small cup with the item a place is set to make, kept up to date and hidden while it is set to nothing.</summary>
     public static Control MadeCup(World world, LiveUpdates live, Thing at, float size) {
         var cup = new PanelContainer { Name = $"made_{at.Id}", SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Pass }; cup.AddThemeStyleboxOverride("panel", Style.MadeCup);
-        var icon = Style.Icon(null, size); cup.AddChild(icon);
+        var icon = new ItemTooltipIcon(null, size); cup.AddChild(icon);
         live.Watch(() => Made(world, at), item => {
             cup.Visible = item != null; icon.Texture = item == null ? null : Icons.Of(item);
-            cup.TooltipText = item == null ? "" : $"Set to {world.Lower(world.Data.Name(item))}";
+            if (item != null) ItemTooltip.SetPreview(icon, world.Data, item, status: "Selected output");
         });
         return cup;
     }

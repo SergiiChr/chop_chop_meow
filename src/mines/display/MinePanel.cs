@@ -41,14 +41,16 @@ public partial class MinePanel(PageTools tools, Thing subject) : ThingPage(tools
                     live.Watch(() => thing.Inventory[item], drawn => {
                         count.Text = drawn.ToString();
                         cell.AddThemeStyleboxOverride("normal", drawn >= amount ? Style.Round(Style.SlotFill, 14).Item1 : Style.SlotNormal);
-                        cell.TooltipText = $"{world.Data.Name(item)} · {drawn} of {amount}\nPut it here from your backpack · {StationSlots.SlotHint}";
+                        const string controls = $"Put it here from your backpack · {StationSlots.SlotHint}";
+                        if (drawn > 0) ItemTooltip.Set(cell, world, item, status: $"{drawn} of {amount} supplied", controls: $"{controls} · {RecipeMap.AltClickHint}");
+                        else ItemTooltip.SetPreview(cell, world.Data, item, status: $"0 of {amount} supplied", controls: controls);
                     });
                 }
             } else {
                 AddLabel(stages[stage].Needs, 14, Style.Beige);
                 ConstructionProgress(world.Mines.StageSeconds);
             }
-            BagGrid(id => world.Mines.Supply(thing, id, ItemMoves.Amount(world.S.Backpack, id)), $"{BagHint}\nShift: deliver a stack · Ctrl: all the mine needs", wanted: id => world.Mines.Need(thing, id) > 0);
+            BagGrid(id => world.Mines.Supply(thing, id, ItemMoves.Amount(world.S.Backpack, id)), "Shift: deliver a stack · Ctrl: all the mine needs", wanted: id => world.Mines.Need(thing, id) > 0);
         } else {
             var hats = new WorkerHats(data.Workers, "miner"); AddChild(hats);
             var row = Well(new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }); row.AddThemeConstantOverride("separation", 36);
@@ -66,7 +68,10 @@ public partial class MinePanel(PageTools tools, Thing subject) : ThingPage(tools
                     count.SetStack(drawn, -1);
                     float full = (float)drawn / thing.Output!.StackSize;
                     fill.Size = new Vector2(64 * full, 8); fill.Color = full > .85f ? Style.Brick : Style.Mustard;
-                    cell.TooltipText = $"{world.Data.Name(item)} · {drawn}/{thing.Output!.StackSize}\nClick to take · mining stops when either is full";
+                    if (drawn > 0) ItemTooltip.Set(cell, world, item, status: $"{drawn}/{thing.Output!.StackSize} capacity\nMining stops when either output is full.",
+                        controls: $"{StationSlots.SlotHint} · {RecipeMap.AltClickHint}");
+                    else ItemTooltip.SetPreview(cell, world.Data, item, status: $"0/{thing.Output!.StackSize} capacity\nMining stops when either output is full.",
+                        controls: "Click to take");
                 });
             }
             int shownCount = -1;

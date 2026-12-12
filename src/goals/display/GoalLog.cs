@@ -89,6 +89,7 @@ public partial class GoalLog : VBoxContainer {
         foreach (string item in goal.Items) {
             var icon = Badge(Icons.Of(item), world.Data.Name(item), () => map.OpenAt(item, leaveMenu));
             icon.Name = $"goal_item_{item}";
+            if (world.Data.HasItem(item)) ItemTooltip.SetPreview(icon, world.Data, item);
             detailItems.AddChild(icon);
         }
         // The diary's goal shows the diary, which opens as its badge in the bottom bar does.
@@ -106,8 +107,9 @@ public partial class GoalLog : VBoxContainer {
     }
 
     /// <summary>A slot-like button with a picture, which names it when hovered.</summary>
-    private Button Badge(Texture2D? picture, string name, Action action) {
-        var icon = kit.Button("", action);
+    private ItemSlot Badge(Texture2D? picture, string name, Action action) {
+        var icon = new ItemSlot { FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand };
+        icon.Pressed += () => kit.Run(action);
         icon.TooltipText = name;
         icon.CustomMinimumSize = new Vector2(46, 46);
         icon.Icon = picture;

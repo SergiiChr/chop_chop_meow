@@ -171,11 +171,11 @@ public sealed class CaveDens(World world) {
         person.Warp++;
     }
 
-    /// <summary>The den's wolf, beaten on the player's feet, falls as a valley wolf does and leaves its carcass on the cave floor.</summary>
-    private void Falls(CaveHunt hunt, Wound wound = Wound.None) {
+    /// <summary>The den's wolf falls as a valley wolf does and leaves its carcass on the cave floor.</summary>
+    private void Falls(CaveHunt hunt, Wound wound, float? floor) {
         var carcass = world.Add(ThingKind.WolfCorpse, hunt.Wolf, World.WolfMeat);
         carcass.Wound = wound;
-        world.Caves.Rest(carcass);
+        world.Caves.Rest(carcass, floor);
         world.S.Actor.CaveHunt = null;
         world.Say(World.WolfFalls);
     }
@@ -183,15 +183,21 @@ public sealed class CaveDens(World world) {
     /// <summary>Pellets of the acting player's shot hit the wolf that fights them on their feet.</summary>
     internal void Shot(CaveHunt hunt, float damage, Wound wound) => Hurt(hunt, damage, "wolf_hit", wound);
 
-    /// <summary>The standing wolf takes a blow, reels, and falls if that was its last; tells whether it still stands.</summary>
-    private bool Hurt(CaveHunt hunt, float damage, string sound, Wound wound = Wound.None) {
+    /// <summary>Hurts a den wolf that was close to the blast, even if it was hunting a different player.</summary>
+    internal void HitByBlast(PlayerState hunted, CaveHunt hunt, Vector2 from, float floor, float damage) {
+        using var acting = world.ActAs(hunted);
+        Hurt(hunt, damage, "wolf_hit", from: from, floor: floor);
+    }
+
+    /// <summary>The wolf takes a blow, reels, and falls if that was its last; tells whether it still stands.</summary>
+    private bool Hurt(CaveHunt hunt, float damage, string sound, Wound wound = Wound.None, Vector2? from = null, float? floor = null) {
         float health = hunt.Health;
         hunt.Health -= damage;
-        world.ReportCombatImpact(CombatantKind.DenWolf, hunt.Den, hunt.Wolf, .48f, world.S.Actor.CaveFloor,
-            world.Player, health, hunt.Health, wound: wound);
+        world.ReportCombatImpact(CombatantKind.DenWolf, hunt.Den, hunt.Wolf, .48f, floor ?? world.S.Actor.CaveFloor,
+            from ?? world.Player, health, hunt.Health, wound: wound);
         hunt.Stagger = StaggerSeconds;
         world.Play(sound, hunt.Wolf);
-        if (hunt.Health <= 0) Falls(hunt, wound);
+        if (hunt.Health <= 0) Falls(hunt, wound, floor);
         return hunt.Health > 0;
     }
 

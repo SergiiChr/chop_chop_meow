@@ -37,6 +37,11 @@ internal static class ShotgunChecks {
         Test(CheckRWithNoShellsThrowsTheSpentCasingsOut, data);
         Test(CheckASprintingPlayerCannotShoot, data);
         Test(CheckALoadedShotgunSurvivesASave, data);
+        Test(CheckTheTenthShotLeavesOnlyThatShotgunDamaged, data);
+        Test(CheckShotgunConditionSurvivesASave, data);
+        Test(CheckAMisfireDestroysOnlyTheShotgunAndDropsItsParts, data);
+        Test(CheckAMisfireThatKillsTheShooterTakesBothHands, data);
+        Test(CheckAMisfireHurtsPlayersWithinOneMetre, data);
     }
 
     /// <summary>A wolf facing the player four metres off, its narrowest side to them, falls to a single shot.</summary>
@@ -246,6 +251,8 @@ internal static class ShotgunChecks {
         var (world, gun) = Armed(data, spare: 60);
         var wounds = new List<Wound>();
         for (int i = 0; i < 60; i++) {
+            // Each shotgun fires only ten times, so a misfire cannot interrupt these close shots.
+            if (i > 0 && i % 10 == 0) { Drop(world, gun); gun = Arm(world); SnapTick(world, .02f); }
             if (Loaded(world, gun) == 0) SnapTick(world, Shotguns.ReloadDelay + Shotguns.ReloadSeconds(2) + .1f);
             var wolf = StillWolf(world, Vector2.Right * 3);
             FireAt(world, gun, wolf.Pos);
@@ -255,7 +262,7 @@ internal static class ShotgunChecks {
         }
 
         foreach (var wound in Enum.GetValues<Wound>())
-            Require(wounds.Contains(wound) == (wound != Wound.None), $"60 close kills should leave every wound and never none; {wound} came up {wounds.Count(w => w == wound)} times");
+            Require(wounds.Contains(wound) == (wound is not (Wound.None or Wound.BothHands)), $"60 close kills should leave every wound and never none; {wound} came up {wounds.Count(w => w == wound)} times");
         int limbs = wounds.Count(wound => wound.TakesLimb());
         Require(limbs is > 30 and < 54, $"most close kills should take a limb off, and {limbs} of 60 did");
     }
@@ -377,6 +384,77 @@ internal static class ShotgunChecks {
         world.Me.Sprinting = false;
         world.Shotguns.Shoot(way, pitch, gun);
         Require(wolf.Health <= 0, "the shotgun should fire once the sprint ends");
+    }
+
+    private static void CheckTheTenthShotLeavesOnlyThatShotgunDamaged(GameData data) {
+        var (world, gun) = Armed(data, spare: 10);
+        var spare = GiveShotgun(world, 2);
+        FireRounds(world, gun, 9);
+        Require(!world.Describe(gun, world.Backpack.Inventory).Contains("Damaged"), "the shotgun should not be Damaged after nine shots");
+
+        FireRounds(world, gun, 1);
+
+        Require(world.Describe(gun, world.Backpack.Inventory).Contains("Damaged"), "the tenth shot should leave the shotgun Damaged");
+        Require(!world.Describe(spare, world.Backpack.Inventory).Contains("Damaged"), "firing one shotgun should not damage another one");
+    }
+
+    private static void CheckShotgunConditionSurvivesASave(GameData data) {
+        var (world, gun) = Armed(data, spare: 10);
+        FireRounds(world, gun, 9);
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+
+        FireRounds(loaded, gun, 1);
+
+        Require(loaded.Describe(gun, loaded.Backpack.Inventory).Contains("Damaged"), "the tenth shot should leave the shotgun Damaged even across a save and load");
+    }
+
+    private static void CheckAMisfireDestroysOnlyTheShotgunAndDropsItsParts(GameData data) {
+        var (world, gun) = Armed(data, spare: 512);
+        var spare = GiveShotgun(world, 2);
+        var at = world.Player;
+        int casingsBeforeMisfire = 0;
+
+        FireUntilMisfire(world, gun, () => casingsBeforeMisfire = CasingsOnTheGround(world));
+
+        Require(CasingsOnTheGround(world) == casingsBeforeMisfire && !world.ThingsOf(ThingKind.SpentCasing).ToList().Any(heap => heap.Remaining == 0),
+            "a misfire should not drop any casings from the gun");
+        Require(world.Health == 50, "the blast should take half of a full-health shooter's health");
+        Require(world.Backpack[gun] == 0 && world.Backpack[spare] == 1, "the shotgun that misfired should break, not the other one");
+        var parts = world.Things.Where(t => ShotgunParts.Is(t.Kind)).ToArray();
+        Require(parts.Length == 7 && parts.All(part => part.Pos.DistanceTo(at) <= 1), "all seven recipe ingredients should fall beside the shooter");
+        foreach (var (item, count) in (ReadOnlySpan<(string, int)>)[("steel_pipe", 2), ("wood_parts", 2), ("steel_parts", 2), ("nettle_rope", 1)])
+            Require(parts.Count(part => World.ResourceItem(part) == item) == count, $"the shotgun should drop {count} {item}");
+        foreach (var part in parts) PickUp(world, part);
+        Require(world.Backpack["steel_pipe"] == 2 && world.Backpack["nettle_rope"] == 1, "the dropped parts should be usable items the player can pick up");
+    }
+
+    private static void CheckAMisfireThatKillsTheShooterTakesBothHands(GameData data) {
+        var (world, gun) = Armed(data, spare: 512);
+        SetNeeds(world, health: 40);
+        Give(world, "wood", 1);
+
+        FireUntilMisfire(world, gun);
+
+        Require(world.Dead, "the blast should kill a shooter with 40 health");
+        Require(WoundOfTheBodyNear(world, world.Player) == Wound.BothHands, "the shooter should leave a corpse without its hands");
+        var belongings = world.ThingsOf(ThingKind.Grave).ToList().Single().Inventory;
+        Require(belongings["wood"] == 1 && belongings[gun] == 0, "other belongings should stay in the recovery box, without the broken shotgun");
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+        Require(WoundOfTheBodyNear(loaded, world.Player) == Wound.BothHands, "the wound should stay on the corpse after loading");
+    }
+
+    private static void CheckAMisfireHurtsPlayersWithinOneMetre(GameData data) {
+        var (world, near, _) = Hosted(data);
+        var far = world.Arrive("far-from-misfire", 8);
+        near.Pos = world.Player + Vector2.Up * .99f;
+        far.Pos = world.Player + Vector2.Down * 1.01f;
+        string gun = Arm(world, spare: 512);
+
+        FireUntilMisfire(world, gun);
+
+        Require(near.Health == 50 && far.Health == 100, "a player just inside 1 m should lose half their health, and one just outside should take no damage");
     }
 
     private static void CheckALoadedShotgunSurvivesASave(GameData data) {

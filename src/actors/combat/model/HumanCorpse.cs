@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 /// <paramref name="VisibleAfter"/> delays drawing a corpse while the original actor is still shown lying there.
 /// <paramref name="Start"/> records the victim's posture before they fell.
 /// <paramref name="ActorId"/> lets the new body start from the live rig's last shown pose.
-/// <paramref name="Wound"/> is what a shot from close by took off or tore open.
+/// <paramref name="Wound"/> is what the fatal shot or misfire took off or tore open.
 /// </summary>
 public readonly record struct HumanCorpse(HumanCorpseKind Kind, int Shirt, float FallYaw, float DiedAt,
     float VisibleAfter = 0, HumanCorpseStart Start = HumanCorpseStart.Standing, int ActorId = 0, Wound Wound = Wound.None);
