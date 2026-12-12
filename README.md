@@ -399,8 +399,9 @@ The work spot of glass jars is the glass blower's place in front of the reinforc
 At an anvil, a bench, or a cooking table making a recipe that needs work, it is half a metre inside the working reach, on the side you come from, or the nearest open ground round the station.
 The player walks there even when already within reach. Stations that work by themselves leave the player where they are.
 
-While such a station's page is open, a batch is made or waiting there, and you are close enough to use its slots, you walk
-to its work spot at a worker's pace after half a second without input.
+While such a station's page is open and a batch is in progress or waiting, you walk to its work spot at a worker's pace
+after half a second without input, if you are close enough to use its slots and the work spot is free.
+If a worker or another player takes the work spot while you are walking to it, you stop.
 A movement key, the right mouse button, an item on the cursor or a build or remove mode stops the walk, and it goes on
 half a second after you let go.
 At the glass furnace you stay at the bellows once Space or Pump has walked you there.

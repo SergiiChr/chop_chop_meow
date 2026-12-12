@@ -1870,8 +1870,11 @@ Space or Pump on a selected furnace routes the player to its bellows when out of
 `InteractionApproach` walks to the working spot and calls the requested action once, here and at a water pump.
 Movement input or a change of selection cancels the walk.
 A double-clicked recipe card at a station someone has to work walks the player the same way to `World.WorkSpot`.
-`WorkSpotPull` starts the same walk at a worker's pace (`World.WorkerSpeed`) for a player idle for half a second who `World.Reaches` a station whose page is open, while `World.PlayersWork` holds there.
-Input stops it at once and it goes on after another half second idle, except at a glass furnace's bellows. A spot no path leads to is tried again only once the page closes or the player leaves its range.
+`WorkSpotPull` starts the same walk at a worker's pace (`World.WorkerSpeed`) for a player idle for half a second who `World.Reaches` a station whose page is open, while `World.PlayersWork` holds there and the work spot is free.
+`World.WorkSpotOccupied` checks for a worker working at the station or another player in working reach.
+At a glass furnace, the player counts at the glass blower's spot only when it is their closest work spot.
+Input or a newly occupied work spot stops the walk at once. It resumes after the spot is free and the player is idle for another half second, except at a glass furnace's bellows.
+The walk tries an unreachable spot again after the page closes, the player leaves its range, or the spot becomes occupied.
 
 `GlassBlowing` runs a glass batch in the same station slots.
 The Glass blowing pipe slot accepts exactly one steel pipe, which stays stackable outside the slot.

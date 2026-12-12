@@ -3,9 +3,8 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>
-/// Walks an idle player at a worker's pace to the work spot of the station whose page is open, while it has a batch made or waiting
-/// and the player is close enough to use its slots. Any movement key, mouse work or click mode stops the walk, and it starts again once the player has been idle
-/// for <see cref="Delay"/>.
+/// Walks an idle player at a worker's pace to a station's free work spot while its page is open, it has a batch in progress or waiting, and its slots are in reach.
+/// Input or someone taking the work spot stops the walk. It starts again once the spot is free and the player has been idle for <see cref="Delay"/>.
 /// </summary>
 internal sealed class WorkSpotPull(World world, SidePanel panel, InteractionApproach approach) {
     /// <summary>Seconds the player stays idle, with the station's page open and work there, before the walk starts or goes on.</summary>
@@ -26,7 +25,8 @@ internal sealed class WorkSpotPull(World world, SidePanel panel, InteractionAppr
     /// <summary>The station whose page is open and the spot it pulls the player to, or null when it pulls nobody.</summary>
     private (Thing, Vector2)? Spot() {
         if (panel.Page != Page.Inspect || world.Find(panel.Selection.Thing) is not Thing station || !World.PlayersWork(station)
-            || !world.Reaches(station) || world.WorkSpot(station, world.Selected(station)) is not Vector2 at) return null;
+            || !world.Reaches(station) || world.WorkSpot(station, world.Selected(station)) is not Vector2 at
+            || world.WorkSpotOccupied(station)) return null;
         // A player working the bellows of a glass furnace stays there.
         if (GlassBlowing.IsRecipe(station) && GlassBlowing.AtPump(world, station)) return null;
         return (station, at);
