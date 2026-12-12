@@ -23,7 +23,7 @@ public partial class Game {
             var spot = cliff.MineSpot;
             await WarpAndWait(spot + cliff.Face * 3);
             await KeyStroke(Key.B);
-            await DoubleClick(Named("build_mine")!);
+            await DoubleClick("build_mine");
             Require(player.Mode.Placing == ThingKind.Mine, "A double click on the mine plan must enter placement mode.");
             await KeyStroke(Key.C); await KeyStroke(Key.V); await KeyStroke(Key.V);
             Require(player.Mode.Placing == ThingKind.Mine && player.Mode.Rotation == 0, "C and V must leave a mine lined up with its cliff.");

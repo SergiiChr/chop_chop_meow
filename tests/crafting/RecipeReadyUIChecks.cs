@@ -34,7 +34,7 @@ public partial class Game {
         var station = await OpenStationFor(r);
         GiveInputs(r); if (r.Burns) GiveFuel(r);
         Settle();
-        await DoubleClick(Named($"craft_{id}")!);
+        await DoubleClick($"craft_{id}");
         await ExpectStarts(station, id, "after a double-click with its items and fuel in the backpack");
         // Water poured from bottles leaves them in the backpack, empty.
         foreach (var (item, amount) in r.Inputs)

@@ -129,7 +129,7 @@ public partial class Game {
         TakeEveryFind(HostedMe);
         await Click(hotbar.DiaryBadge);
         await Until(() => panel.Page == Page.Diary, "the badge opening the diary", 3);
-        await Click(Named("diary_day_45")!);
+        await Click("diary_day_45");
         Require(sheet.Visible && sheet.Day == 45 && sheet.Reading.Contains("in the dark. I miss my") && !sheet.Reading.Contains('['),
             $"Day 45 must read on to where its writing falls apart, with no markup showing: \"{sheet.Reading}\".");
         await KeyStroke(Key.Escape); await CloseWithEsc();

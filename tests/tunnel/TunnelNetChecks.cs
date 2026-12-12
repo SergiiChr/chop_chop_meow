@@ -114,7 +114,7 @@ public partial class Game {
             "the common fuse's panel offering to light it", 8);
         Require(panel.Selection.Thing == commonFuse.Id && Named("pick_up_charge")?.Visible == false,
             "a click on the fuse should select it without offering to pick it up");
-        await Click(Named("light_fuse")!);
+        await Click("light_fuse");
         await Until(() => world.Tunnel.Stage == TunnelStage.Blasting && Explosives.IsLit(commonFuse),
             "the common fuse burning on the guest's screen", 10);
         await Until(() => view.FindChild("TunnelFuseEmber", true, false) is Node3D { Visible: true } spark
