@@ -809,7 +809,7 @@ An item discovered while the map is open reveals its name and icon without reope
 
 - The map groups items by category. Coal and the iron, steel and tin chains are in **Metals**. The wheat chain is in
   **Food**. Follow the arrows from a material to what it makes. A building branches from the material it costs most.
-  Discovered cards name where the item is made or found. Marking a mine site reveals its plan.
+  Discovered cards can show where an item is made or found. Marking a mine site reveals its plan.
 - Items the settlement has made, gathered, bought or started with have a filled icon slot, as do their materials.
   Anything you can see elsewhere in the game shows too: every building in the build menu, everything made by hand,
   what a built station makes, what you hold, what a goal in the Goal Log names, and the resources you have seen.
@@ -1852,8 +1852,9 @@ Each window shows a shot's flash, smoke, pellet streaks and the dust or splinter
 
 Finally a sustainable source of light.
 The crafting bench makes an empty lantern.
-Right-click a lantern in the backpack, on the hotbar or on the ground to open it.
-Put firebugs onto its slot to add as many as fit, or right-click the slot while holding a stack to add one.
+On the Recipe map, Lantern leads to Firebug lantern, with a Firebug icon you can follow to see how to catch one.
+Right-click a lantern in the backpack, on the hotbar or on the ground to open it for a refill.
+Put firebugs onto the **Firebugs** slot to add as many as fit, or right-click the slot while holding a stack to add one.
 It takes up to ten, shortest lives first.
 Putting a firebug in a lantern does not reset its life.
 The jar glows from inside.
@@ -1863,7 +1864,7 @@ Lanterns do not scare wolves.
 A green badge at the upper right of a lantern's icon shows how many live firebugs are inside.
 Where a station shows several lanterns in one slot, the green number is for the lantern you can take next.
 
-Double-click a lantern to take it in hand and put out any lit torch.
+Double-click a lantern to hold it and put out any lit torch.
 Double-click it again to stow it.
 You can still select tools. The lantern stays lit in your left hand as you swing a pickaxe or use another tool. It hangs from your belt when you gather by hand, twist rope or carry a barrel or bottle.
 Hotbar lanterns light the way even when they are not selected.

@@ -1494,7 +1494,11 @@ A double click takes it in hand. An equipped lantern follows the left hand throu
 Hotbar slots 1–6 hang their lanterns from the belt, slot 7 from the backpack, and slots 8 and 9 from the shoulders.
 All light regardless of the selected slot when they contain firebugs. Held and worn lanterns swing about their grips.
 The same lantern shows only once if it is both bound and held in hand.
-Right-click a lantern in the backpack, hotbar or world to see the firebug slot and access placement or pickup.
+Right-click a lantern in the backpack, hotbar or world to see the Firebugs slot and access placement or pickup.
+The Recipe map branches from Lantern to Firebug lantern.
+The card shows its name and Firebug shortcut, and its details explain how to give the lantern light.
+The first refill records that the settlement has made a Firebug lantern.
+A carried or visible lantern with a live firebug also shows that entry as made.
 
 ### Nettles and firebugs
 
