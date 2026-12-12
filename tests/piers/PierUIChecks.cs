@@ -120,7 +120,7 @@ public partial class Game {
         await Until(() => pier.BoatMarked && ShowsChild(panel, "kept"), "producing boats showing the worker hat on the Boat card", 3);
         await ChooseProducing("Nothing");
         await Until(() => !pier.BoatMarked && !ShowsChild(panel, "kept"), "producing Nothing taking the worker hat off", 3);
-        await DoubleClick(Named("craft_boat")!);
+        await DoubleClick("craft_boat");
         await Until(() => messages.Shown.Contains("Bring materials to the dry dock first."), "double-click without supplies reporting the Build refusal", 3);
         Require(!pier.BoatMarked && pier.BoatBerth == 0, "A refused double-click must not change the worker mark or claim a dock.");
         RemoveThings(Hosted, t => t == pier);
@@ -145,7 +145,7 @@ public partial class Game {
         await Until(() => pier.BoatProgress > 0 && panel.FindChild("progress", true, false) is ProgressBar { Value: > 0 and < .3334 },
             "the shared dry-dock progress bar filling as the builder fits the keel", 2);
         float done = pier.BoatProgress;
-        await Click(Named("exit_building")!);
+        await Click("exit_building");
         await Until(() => world.Me.PierShed == 0 && world.Player.DistanceTo(PierSite.Door(pier)) < .07f, "Exit building walking the player out of the shed", 3);
         Require(pier.BoatBuilder == 0 && pier.BoatProgress >= done, "leaving the shed must preserve the unfinished hull");
         pier.BoatStage = BoatStage.Planking;
@@ -173,7 +173,7 @@ public partial class Game {
         Hosted.Boats.Tick(45);
         await Until(() => Named("berth_3") is ItemSlot { Disabled: false } dock && dock.Icon == Icons.Of("boat")
             && dock.TooltipText.Contains("Click to board"), "the far dock showing a filled boat ready to board", 3);
-        await Click(Named("berth_3")!);
+        await Click("berth_3");
         await Until(() => world.Me.BoatId == boat.Id && FindButton(panel, "Get off") != null,
             "walking along the dock to board from the Pier page", 12);
         await Click(FindButton(panel, "Get off")!);

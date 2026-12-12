@@ -9,7 +9,9 @@ public partial class LanternPanel(PageTools tools, int lantern, Thing? placed = 
     private ChopChopMeow.Item? Jar => placed?.Lantern ?? (Item is string item ? world.S.Backpack.Object(item) : null);
     public override bool Current => placed != null ? world.Find(placed.Id) == placed : Item is string item && world.Held?.Item != item;
     public override Page GivesWayTo => placed == null ? Page.Backpack : Page.None;
+    internal const string OpenForRefill = "Open lantern for a refill.";
     protected override bool StoresFromHotbar => true;
+    protected override bool ShowsInventoryHint(string item) => item == Firebugs.Item;
 
     protected override void Build() {
         headingIcon.Texture = Icons.Of(Lanterns.Item); headingIcon.Visible = true;
@@ -22,9 +24,7 @@ public partial class LanternPanel(PageTools tools, int lantern, Thing? placed = 
             Put = (_, units) => kit.Run(() => world.FromHeldStack(() => world.Lanterns.Refill(lantern, placed, units))),
         };
         fill.AddChild(cell);
-        var hint = Style.Wrapped("Put a held firebug stack here. Right-click to add one.", 15);
-        hint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        fill.AddChild(hint);
+        fill.AddChild(Style.Text("Firebugs", 15, Style.Rim));
         live.Watch(() => world.Lanterns.FirebugStack(Jar), bugs => {
             headingTitle.Text = world.Lanterns.Name(bugs.Count);
             ItemTooltip.SetPreview(headingIcon, world.Data, Lanterns.Item, status: bugs.Count == 0 ? "Empty" : "");

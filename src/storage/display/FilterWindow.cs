@@ -104,7 +104,7 @@ public partial class FilterWindow(UiKit kit, HeldCursor cursor, Thing t, FilterS
         cell.Text = letter; cell.AddThemeFontSizeOverride("font_size", 22); cell.AddThemeColorOverride("font_color", color);
     }
 
-    /// <summary>A filter entry's cell: the item, for a crate of a good the good with a small crate in the corner, or the letter A for Everything.</summary>
+    /// <summary>A filter entry's cell shows the item or the letter A for Everything. A corner icon marks a crate of a good or a liquid without a separate filled icon.</summary>
     private ItemSlot FilterCell(string name, string id, string hint = "") {
         var (cell, _) = ItemSlot.Create(name, 44);
         string title = world.FilterName(id);
@@ -119,12 +119,20 @@ public partial class FilterWindow(UiKit kit, HeldCursor cursor, Thing t, FilterS
             hint = hint == "" ? RecipeMap.AltClickHint : $"{hint}\n{RecipeMap.AltClickHint}";
         ItemTooltip.SetPreview(cell, world.Data, id, controls: hint, title: title);
         string? good = world.CrateGood(id);
-        cell.Icon = Icons.Of(good ?? id);
-        if (good != null) {
-            var badge = Style.Icon(Icons.Of("crate"), 22); badge.MouseFilter = Control.MouseFilterEnum.Ignore;
-            badge.AnchorLeft = badge.AnchorTop = badge.AnchorRight = badge.AnchorBottom = 1;
-            badge.OffsetLeft = badge.OffsetTop = -20; badge.OffsetRight = badge.OffsetBottom = 2;
-            cell.AddChild(badge);
+        string icon = good ?? (id == World.MixedCrate ? World.Crate : id);
+        string? badge = good != null ? World.Crate : null;
+        if (world.HoldingIn(id) is var (container, liquid)) {
+            var vessel = world.Data.VesselOf(container, liquid);
+            icon = vessel?.Look(vessel.Capacity) ?? container;
+            if (icon == container) badge = liquid;
+        }
+        cell.Icon = Icons.Of(icon);
+        if (badge != null) {
+            var corner = Style.Icon(Icons.Of(badge), 22);
+            corner.Name = "filter_badge";
+            corner.AnchorLeft = corner.AnchorTop = corner.AnchorRight = corner.AnchorBottom = 1;
+            corner.OffsetLeft = corner.OffsetTop = -20; corner.OffsetRight = corner.OffsetBottom = 2;
+            cell.AddChild(corner);
         }
         return cell;
     }

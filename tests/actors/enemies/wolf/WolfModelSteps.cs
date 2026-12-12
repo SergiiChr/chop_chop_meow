@@ -58,10 +58,19 @@ internal static class WolfModelSteps {
         var cabin = world.Add(ThingKind.Hut, new Vector2(24, 24), rotation: rotation);
         var door = Doorways.DoorPoint(cabin);
         world.Player = door;
-        var held = new ActorState { Position = door + new Vector2(0, -1.35f).Rotated(rotation), Yaw = Mathf.Pi - rotation, HipHeight = .9f, Lift = .42f };
+        var held = new ActorState { Position = door + new Vector2(0, -1.35f).Rotated(rotation), Yaw = Mathf.Pi - rotation, HipHeight = DoorTug.TuggedWaist, Lift = .42f };
         Doorways.Stage(world.Me, Doorway.Tugged, cabin.Id);
         world.Me.DoorTime = .3f;
-        var wolf = new Wolf { Target = world.Me.Id, DoorCheckCabin = cabin.Id, DoorCheck = DoorCheckStage.TakingOut, Pos = door };
+        // The game stands the wolf behind the player it tugs, facing the way they face, with its jaws at their waist.
+        var facing = ActorAnimation.Forward(held.Yaw);
+        var wolf = new Wolf {
+            Target = world.Me.Id,
+            DoorCheckCabin = cabin.Id,
+            DoorCheck = DoorCheckStage.TakingOut,
+            Pos = held.Position - facing * (DoorTug.WaistBehind + DoorTug.TugBite(held.HipHeight + held.Lift, .2f)),
+            Heading = facing.Angle(),
+            Facing = facing.Angle()
+        };
         var view = new TugView(() => world, _ => held, world.Sees);
         var model = new WolfModel { Yaw = held.Yaw };
         model.Root.Position = WorldView.To3(door + new Vector2(0, -.45f).Rotated(rotation));

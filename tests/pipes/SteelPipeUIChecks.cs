@@ -107,7 +107,7 @@ public partial class Game {
             "the pipe, gravel and chest reaching the window together", 2);
 
         await KeyStroke(Key.B);
-        await Click(Named("remove")!);
+        await Click("remove");
         await RightClick(tile);
         await Hover(view.Screen(tile, PipeGround.FloorY));
         Require(view.Layer == Layer.Underground && view.RemovalShown.Pipe == tile, "Underground removal should mark the pipe beneath the chest.");

@@ -604,7 +604,7 @@ public static class CabinChecks {
                     float boot = float.MaxValue;
                     foreach (var point in new[] { toe, heel }) {
                         // Facing out, a point ahead of the hips is further out from the door.
-                        float clear = lift + pose.HipHeight - point.Y - StairSteps.StepGround(depth + up.Y * point.X, edges, rise);
+                        float clear = lift + pose.HipHeight - point.Y - CabinTreads.StepGround(depth + up.Y * point.X, edges, rise);
                         deepest = Math.Min(deepest, clear); boot = Math.Min(boot, clear);
                     }
                     lowest = Math.Min(lowest, boot);

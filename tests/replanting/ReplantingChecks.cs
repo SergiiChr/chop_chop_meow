@@ -17,7 +17,7 @@ public static class ReplantingChecks {
         Test(CheckReleasingTheShovelRestartsTheDig, data);
         Test(CheckEmptyHoleLastsUntilDawnAcrossASave, data);
         Test(CheckWateredTreeKeepsGrowingAfterBecomingAnAdult, data);
-        Test(CheckLeafSpotGrowsWithTheTreeAndStaysAfterFelling, data);
+        Test(CheckLeafSpotGrowsWithTheTreeAndStopsRefillingAfterFelling, data);
         Test(CheckGrowingTrunkCrushesABuildingAndSavesItsContents, data);
         Test(CheckGrowingTrunkClearsAnOccupiedCabin, data);
         Test(CheckACartReturnsAfterItsPostIsCrushed, data);
@@ -154,7 +154,7 @@ public static class ReplantingChecks {
             && spot.TreeStage == tree.TreeStage), "starting leaf spots should keep growing with their trees");
     }
 
-    private static void CheckLeafSpotGrowsWithTheTreeAndStaysAfterFelling(GameData data) {
+    private static void CheckLeafSpotGrowsWithTheTreeAndStopsRefillingAfterFelling(GameData data) {
         var world = EmptyWorld(data);
         var tree = PlantAnAcorn(world);
         PourIntoTree(world, tree, Bucket.Item, 5, 0);
@@ -174,6 +174,20 @@ public static class ReplantingChecks {
         for (int strike = 0; strike < 32 && world.Find(tree.Id) != null; strike++) world.Gather(tree, data.GatherSeconds);
         Require(world.Find(tree.Id) == null && world.Find(spot.Id) == spot && WorldModels.Hits(spot)[0].Radius == grownRadius,
             "felling the tree should leave its grown leaf spot in place");
+
+        Give(world, "rake", 1);
+        world.Player = spot.Pos;
+        world.Gather(spot, data.GatherSeconds);
+        Require(spot.Remaining == 8, "the leaves already on the ground should still be gatherable after felling");
+        RunUntilDawn(world);
+        Require(spot.Remaining == 8, "a felled tree should add no new leaves at dawn");
+
+        GatherUntil(world, spot, "leaves", 12);
+        world.Deserialize(world.Serialize());
+        spot = world.Find(spot.Id)!;
+        Require(spot.Remaining == 0 && world.GatherBlock(spot) == "Raked clean.", "a cleared leaf spot from a felled tree should show it is empty without promising more leaves");
+        RunUntilDawn(world);
+        Require(spot.Remaining == 0, "a cleared leaf spot from a felled tree should stay empty after loading");
     }
 
     private static void CheckGrowingTrunkCrushesABuildingAndSavesItsContents(GameData data) {
@@ -243,6 +257,7 @@ public static class ReplantingChecks {
     private static void CheckGatheringLeavesGivesAcornsThatRefillOneAtATime(GameData data) {
         var world = EmptyWorld(data);
         var patch = world.Add(ThingKind.LeafSpot, PlantingGround, 12);
+        patch.OfTree = world.Add(ThingKind.Tree, patch.Pos - World.LeafOffset, World.TreeWood).Id;
         world.Player = patch.Pos;
         Give(world, "rake", 1);
         world.Gather(patch, data.GatherSeconds);
