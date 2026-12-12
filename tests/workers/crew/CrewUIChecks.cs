@@ -7,7 +7,10 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
-    private Task RunCrewUIChecks() => TestClean(CheckCrewCardsSwitchTheWorkerPageBesideTheOverview);
+    private async Task RunCrewUIChecks() {
+        await TestClean(CheckCrewCardsSwitchTheWorkerPageBesideTheOverview);
+        await TestClean(CheckChoosingAGatherResourceKeepsTheCrewAndWorkerPagesOpen);
+    }
 
     /// <summary>Two crew cards open their worker pages on the left while the crew overview stays at its scroll position.</summary>
     private async Task CheckCrewCardsSwitchTheWorkerPageBesideTheOverview() {
@@ -17,7 +20,7 @@ public partial class Game {
         var first = Named($"crew_{workers[0].Id}")!;
         var overview = panel.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().First(rows => rows.IsAncestorOf(first));
         await Until(() => overview.GetVScrollBar().IsVisibleInTree(), "the crew overview becoming scrollable", 2);
-        await Wheel(overview.GetGlobalTransformWithCanvas() * (overview.Size / 2));
+        await Wheel(WindowPoint(overview));
         int offset = overview.ScrollVertical;
         Require(offset > 0, "The mouse wheel must scroll the crew overview down.");
 
@@ -40,6 +43,26 @@ public partial class Game {
             "Escape must close the worker page and leave the crew overview at the same cards.");
         await CloseWithEsc();
         foreach (var worker in workers) Hosted.Fire(worker);
+        Settle();
+    }
+
+    private async Task CheckChoosingAGatherResourceKeepsTheCrewAndWorkerPagesOpen() {
+        var worker = AddWorker(Hosted, Hosted.Player + Vector2.One * 6);
+        Settle();
+        await KeyStroke(Key.H);
+        await Click($"crew_{worker.Id}");
+        await Click(ResourceList.GatherButton);
+        await Click(await ShownResourceChoice("gather_berries"));
+        await Until(() => !resourceList.Visible && world.Workers.Single(w => w.Id == worker.Id).Jobs is [Duty { Job: JobKind.Gather, Kind: ThingKind.Berries }],
+            "the resource list closing and the worker receiving the berry-gathering order", 3);
+        Require(ShownPage() == "Your crew" && OnPage(ResourceList.GatherButton)?.IsVisibleInTree() == true,
+            "Choosing a resource must keep the crew overview and the worker page open.");
+
+        await Click("crew_worker_close");
+        Require(ShownPage() == "Your crew" && OnPage(ResourceList.GatherButton) == null,
+            "The worker page's close button must leave the crew overview open.");
+        await CloseWithEsc();
+        Hosted.Fire(worker);
         Settle();
     }
 }
