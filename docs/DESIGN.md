@@ -181,6 +181,7 @@ Simulation and data:
 | `src/actors/player/actions/digging/GroundHoles.cs`, `src/actors/player/actions/digging/display/HolePanel.cs` | Held shovel work, empty holes and the hole's input slot |
 | `src/actors/player/actions/digging/Beach.cs`, `src/actors/player/actions/digging/display/CoastView.cs` | Beach sand, tide, and the exposed soil after a dig |
 | `src/world/environments/terrain/plants/trees/TreePlanting.cs`, `src/world/environments/terrain/plants/trees/LeafSpots.cs`, `src/world/environments/terrain/plants/trees/display/TreePlantingShape.cs` | Tree planting and growth, leaf spots and their acorns, and the dig outline, hole and nub |
+| `src/world/environments/terrain/plants/trees/display/MangroveShape.cs` | The mangrove's low crown, prop roots and rooted stump |
 | `src/world/environments/scenery/model/Scenery.cs` | The baked scenery spots, the ground they may stand on, and which are loose pieces or bushes |
 | `src/packing/Packing.cs` | Packing stations |
 | `src/jobs/Jobs.cs` | The jobs and their table, a worker's job list with its haul groups, and adding, moving and grouping its entries |
@@ -606,10 +607,12 @@ Picking and canopy fading use the same per-kind vertical hit cylinders (`WorldMo
 Hover labels name buildings, resources and workers in the world.
 The shore label reads “Collect water”.
 Other objects under the cursor take priority over the extra width of an old tree’s trunk.
-Trees use three variants chosen by object id, so saves need no new fields.
+If the full moon's waterline can reach the tree's original trunk base, a mangrove grows from that same spot (`WorldModels.IsMangrove`). The waterline follows the bends at the edge of the drawn sea (`Beach.CoversTreeBaseAtHighTide`). The same tree is a mangrove at any tide and after loading a save.
+The object id chooses one of three variants per species and decides which species grows beyond the reach of the tide.
 A tree's height comes from its id too (`TreePlanting.Tallness`). `TreePlanting.BaseScale` sizes its model and hit boxes from 0.9 to 1.5.
 The bake stands each tree's lowest point on the ground, which on a spruce and one oak is a hanging branch, so their baked trunks start up to 1.8 m higher; `Tree3DShape.Add` carries such a trunk down to the ground with a stem that widens toward its foot.
 A stump keeps the id of the tree that left it (`Thing.OfTree`), so its model stands where that tree's trunk did (`DugProp.Seat`) and is as thick as the trunk was at the ground (`Tree3DShape.Foot`): a birch leaves a thin stump and an oak a stout one.
+A felled mangrove falls from the cut above its prop roots. As the tree grows, the cut stays within reach of the axe. The rooted stump keeps the tree's turn so its roots stay where they grew. The visible roots of the tree or stump take the pointer when there is no other object under it.
 A stump with no tree on record, such as a showcase's or one in an older save, is shaped as if a tree with the stump's own id had left it.
 Fading swaps in cached alpha-blended copies of a model's materials, so faded trees still share a handful of materials.
 
@@ -1411,7 +1414,7 @@ Killed wolves leave a `wolf_corpse` resource that yields raw meat, which the sto
 `ResourcePanel` shows gatherable items in read-only slots with live stock counts.
 Leaf spots show a second slot for acorns, and the lake shows a water droplet in an unnumbered slot.
 
-- The valley starts with a leaf spot beside each oak where ground allows it (`World.LeavesPerSpot`), refilled every dawn.
+- The valley starts with leaf spots beside oaks and some mangroves where ground allows it (`World.LeavesPerSpot`), refilled every dawn.
 - Loose stones and sticks (`loose_stone`, `stick`) sit on the baked scenery spots `Scenery.Loose` picks; `World.ScatterLoose` lays them when a world is made, and the view dresses the remaining spots with plants. Each gives 1 stone or 1 wood and does not come back.
 - `World.Chip` drops a loose piece within `GatherRules.ChipReach` of the target on `GatherRules.ChipChance` of
   successful player or worker hits. A pickaxe chips rock and ore. An axe drops an acorn from a tree.
@@ -1453,7 +1456,7 @@ The server counts shovel work for each hold.
 When enough work has accumulated, `GroundHoles.Finish` places a `Hole` on open ground away from sand if the player is still holding right mouse.
 Releasing early discards the work.
 The hole has one empty input slot.
-Inserting an acorn spends one from the stack and replaces the hole with a selectable oak nub.
+Inserting an acorn spends one from the stack and replaces the hole with a selectable nub.
 Empty holes disappear at dawn.
 The remove selector, buildings and gravel paths can clear an empty hole.
 `ResourcePanel` shows the wood count in a read-only item slot throughout the tree’s life.
@@ -1462,7 +1465,7 @@ Its status is **Planted** with a water slot until it takes five liters, then **G
 The full five liters start growth and are used up.
 `Thing.NextTreeStageAt` holds the next date on the world clock and `TreePlanting` checks only trees ready to grow.
 `Thing.TreeStage` records the completed days through saves, network updates and fog memories.
-A replanted oak grows linearly for ten full days, then becomes an adult and puts down one leaf spot next to its trunk.
+A replanted tree grows linearly for ten full days, then becomes an adult and puts down one leaf spot next to its trunk.
 Size and total wood for an adult use a common logarithmic curve, so daily gains taper with age.
 Each day adds the increase in whole wood units since the last, so it preserves wood already chopped.
 The valley's starting trees first grow at evenly spaced times over one day.

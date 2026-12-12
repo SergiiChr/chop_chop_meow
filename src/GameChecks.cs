@@ -336,6 +336,7 @@ public partial class Game {
             await TestClean(CheckSoundsFadeWithDistanceFromThePlayerAtAnyZoom);
             await RunGatheringUIChecks();
             await RunReplantingUIChecks();
+            await RunMangroveUIChecks();
             await RunFarmUIChecks();
             await RunNettleUIChecks();
             await RunFirebugUIChecks();
