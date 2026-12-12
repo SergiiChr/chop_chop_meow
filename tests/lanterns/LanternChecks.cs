@@ -1,3 +1,4 @@
+using System.Linq;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -15,6 +16,10 @@ internal static class LanternChecks {
         world.Player = Terrain.Spawn + new Vector2(4, 3);
         float caught = world.Time;
         string item = GiveLantern(world);
+        Require(world.MapDiscovery.Of(Lanterns.FirebugLantern) == MapState.NotMade,
+            "having an empty lantern should reveal Firebug lantern as not made yet");
+        Require(!data.UsedFor(Lanterns.Item).Contains(Lanterns.FirebugLantern),
+            "the station's Lantern recipe should keep its existing product details");
         GiveFirebugs(world, 2);
         world.Lanterns.ToggleInHand(Lanterns.Id(item));
         var placed = world.Lanterns.Place(item, world.Player + Vector2.Right * 2)!;
@@ -37,6 +42,8 @@ internal static class LanternChecks {
         RunUntil(world, caught + 3360);
         Require(Lanterns.BugCount(restored.Lantern) == 0 && world.Find(restored.Id) != null,
             "the last bugs die on their own third day and leave a reusable dark lantern");
+        Require(world.MapDiscovery.Of(Lanterns.FirebugLantern) == MapState.Made,
+            "a loaded settlement should still have made a Firebug lantern after its firebugs die");
     }
 
     private static void CheckLanternTakesTheOldestFirebugsAndLeavesRoomForMoreAsTheyDie(GameData data) {

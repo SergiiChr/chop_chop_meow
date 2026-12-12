@@ -113,6 +113,9 @@ public partial class Game {
         Require(firebugLantern != null && firebugLantern.GetParent() == lantern.GetParent()
             && firebugLantern.Position == lantern.Position + new Vector2(MapTree.Pitch, 0),
             "Firebug lantern must sit immediately after Lantern in the same chain.");
+        await Click(RecipeMapCard(Lanterns.Item));
+        Require(recipeMap.FindChild("use_firebug_lantern", true, false) is Control { Visible: true },
+            "The Lantern details must link to Firebug lantern.");
         var card = RecipeMapCard(filled);
         Require(HasLabel(card, "Firebug lantern") && card.FindChild("source", true, false) is Label { Text: "", Visible: false },
             "The Firebug lantern card must show its name as the only text.");
@@ -124,7 +127,9 @@ public partial class Game {
         var details = recipeMap.FindChild("map_details", true, false);
         Require(HasLabel(details, "Put firebugs inside the lantern for a lasting source of light."),
             "The Firebug lantern details must explain how to give the lantern light.");
-        Require(recipeMap.Chosen == filled && HasLabel(details, "Lantern") && HasLabel(details, "Firebug")
+        Require(recipeMap.Chosen == filled
+            && details.FindChild("requires_lantern", true, false) is Control { Visible: true }
+            && details.FindChild("requires_firebug", true, false) is Control { Visible: true }
             && HasLabel(details, "Used for") && details.FindChild("map_show", true, false) == null,
             "The Firebug lantern details must show a Lantern and a Firebug, with no station button.");
         await Click(card, alt: true);

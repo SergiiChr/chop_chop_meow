@@ -315,7 +315,7 @@ public partial class RecipeMap : Control {
             requires.AddChild(Style.Text(building == null ? "No ingredients" : "No materials", 15, Style.Tan));
         var uses = (building is MapBuilding at
             ? data.Recipes.Values.Where(r => r.Station == at.Kind).SelectMany(r => r.Products)
-            : data.UsedFor(item).Concat(buildings[item].Select(product => product.Id)))
+            : data.UsedFor(item, includeMapForms: true).Concat(buildings[item].Select(product => product.Id)))
             .Select(data.MapEntryOf).Where(use => use != item).Distinct().ToList();
         var used = Flow(Fact(details, building == null ? "Used for" : "Recipes")); used.Name = "detail_uses";
         foreach (string use in uses) {

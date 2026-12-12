@@ -415,12 +415,14 @@ public sealed partial class GameData {
     /// <summary>How many steps the longest chain out of an item runs.</summary>
     public int ChainLength(string item) => MadeOutOf(item).Count == 0 ? 0 : 1 + MadeOutOf(item).Max(ChainLength);
     /// <summary>What an item goes into: the products that take it as an input, then for a tool those made with it.</summary>
-    public IEnumerable<string> UsedFor(string item) {
+    public IEnumerable<string> UsedFor(string item, bool includeMapForms = false) {
         var tools = RecipeItemUse.Of(this, item).Where(use => use.Role == RecipeItemRole.Tool).SelectMany(use => use.Recipe.Products);
-        return ProductsOf(item).Concat(tools).Distinct();
+        return ProductsOf(item, includeMapForms).Concat(tools).Distinct();
     }
     /// <summary>The products that take an item as an input or come out of it.</summary>
-    private IEnumerable<string> ProductsOf(string item) => Recipes.Values.Where(r => r.Inputs.ContainsKey(item)).SelectMany(r => r.Products).Concat(Sources.Where(p => p.Value.From.Contains(item) || p.Value.Also.Contains(item)).Select(p => p.Key));
+    private IEnumerable<string> ProductsOf(string item, bool includeMapForms) =>
+        Recipes.Values.Where(r => r.Inputs.ContainsKey(item)).SelectMany(r => r.Products)
+            .Concat(Sources.Where(p => (includeMapForms || p.Value.MapName == null) && (p.Value.From.Contains(item) || p.Value.Also.Contains(item))).Select(p => p.Key));
     /// <summary>Everything an item ends up in: its products, their products and so on down every chain.</summary>
     public string[] EndsUpIn(string item) => endsUpIn[item];
     /// <summary>
@@ -472,7 +474,7 @@ public sealed partial class GameData {
         foreach (string item in Items.Keys) {
             var reached = new HashSet<string>(); var open = new Stack<string>(); open.Push(item);
             while (open.TryPop(out var at))
-                foreach (string product in ProductsOf(at).Concat(fills[at])) if (reached.Add(product)) open.Push(product);
+                foreach (string product in ProductsOf(at, includeMapForms: true).Concat(fills[at])) if (reached.Add(product)) open.Push(product);
             endsUpIn[item] = reached.ToArray();
         }
         SetListOrder(mapOrder);
