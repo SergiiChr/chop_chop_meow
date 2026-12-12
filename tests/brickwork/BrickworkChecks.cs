@@ -101,6 +101,6 @@ internal static class BrickworkChecks {
         SafeTick(world, 8);
         world.QueueBatch(bench, "gravel");
         Require(world.Backpack["gravel"] == 1 && world.Backpack["stone_brick"] == 2 && bench.Inventory.Count == 0,
-            "Turning the bench to Crush rocks should return both old products, even though the next recipe also makes gravel.");
+            "Turning the bench to Gravel should return both old products, even though the next recipe also makes gravel.");
     }
 }

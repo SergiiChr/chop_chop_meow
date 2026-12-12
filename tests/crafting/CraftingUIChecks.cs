@@ -314,15 +314,15 @@ public partial class Game {
         await Until(() => panel.Details.Shown != null, "a click showing charcoal's details", 2);
         Require(furnace.Keep == "" && !Kept("craft_charcoal") && Queued("craft_charcoal") == "" && furnace.Recipe != "charcoal",
             "A click on a recipe must neither queue it, nor give it to workers, nor turn the station.");
-        Require(panel.Details.Shown!.FindChild("tooltip_title", true, false) is Label { Text: "Make charcoal" }
+        Require(panel.Details.Shown!.FindChild("tooltip_title", true, false) is Label { Text: "Charcoal" }
             && panel.Details.Shown.FindChild("requires", true, false) != null,
-            "the enlarged details must use the shared title and retain the recipe requirements");
+            "the enlarged details must show Charcoal as the title and retain the recipe requirements");
         Require(HasMouseShortcut(panel.Details.Shown, "Show details") && HasMouseShortcut(panel.Details.Shown, "Make 1", "Double")
             && HasMouseShortcut(panel.Details.Shown, "Undo 1", right: true)
             && HasLabel(panel.Details.Shown, "Shift = X5") && HasLabel(panel.Details.Shown, "Ctrl = X10"),
             "the larger station popup should use the same mouse shortcuts and multiplier legend");
         await Click("craft_iron_bar");
-        await Until(() => panel.Details.Shown?.FindChildren("*", "Label", true, false).Cast<Label>().Any(l => l.Text == "Smelt iron") == true, "a click on another card showing its details instead", 2);
+        await Until(() => panel.Details.Shown?.FindChildren("*", "Label", true, false).Cast<Label>().Any(l => l.Text == "Iron bar") == true, "a click on another card showing its details instead", 2);
         await Click("recipe_details_close");
         await Until(() => !panel.Details.Visible, "the details' close button closing them", 2);
         await Click("craft_charcoal");

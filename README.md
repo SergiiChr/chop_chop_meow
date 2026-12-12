@@ -375,7 +375,7 @@ A row of cards grows when a name wraps, keeping the text and icons inside the ca
 A card shows how many batches of it wait at its top right corner.
 The crafting menu also shows its queue under the work in progress, one queue slot per recipe in the order first queued, however many batches of it wait.
 
-Hovering a card shows the item's description, what the recipe requires, one line each, how long it takes, what its product is used for and where its tool is.
+Hovering a card shows the recipe name, the item's description, what the recipe requires, one line each, how long it takes, what its product is used for and where its tool is.
 At a station a click on a card shows the same details bigger, left of the page.
 They close with their X, with Esc or with a click anywhere else; a click on another card shows that card's details instead.
 The station stays on its recipe.
@@ -856,7 +856,7 @@ It makes what the menu's chisel makes (planks, wood parts, the mallet, torches a
 Some recipes need a better tool:
 
 - Tin cans (1 tin sheet → 2) need a steel hammer.
-- Crush rocks (1 stone → 10 gravel) needs a steel hammer and is made only at the bench.
+- The Gravel recipe (1 stone → 10 gravel) needs a steel hammer and is made only at the bench.
 - The Stone bricks recipe (1 stone → 2 stone bricks and 1 gravel) needs a steel chisel and is made only at the bench.
   The stone starts rough on the bench, loses its corners and takes the shape of a brick.
   The two goods have their own slots. A finished batch waits until both fit.
@@ -934,7 +934,7 @@ That attempt's sand and fuel are lost, and the furnace starts a fresh batch once
 
 ## Cooking and canning
 
-Sear 2 raw meat into 2 burnt steaks at the stone furnace (Sear meat recipe, one fuel per batch).
+The Burnt steak recipe takes 2 raw meat and one fuel at the stone furnace to make 2 burnt steaks.
 Each dough bakes into 4 bread at the stone furnace.
 
 The cooking table (2 steel bars, 6 stone, 8 planks) is a steel grill over a stone firebox with a plank counter and a mortar slot.
