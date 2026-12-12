@@ -9,10 +9,12 @@ public partial class CabinPanel(PageTools tools, Thing subject) : SleepPage(tool
         panel.AddToHeader(tag);
         var well = SleepStats();
         if (Barrel.In(thing.Inventory) != null) {
-            var waterNote = Style.Text("Water is refilled from the roof barrel.", 14, Style.Ink);
+            var waterNote = Style.Text("", 14, Style.Ink);
             waterNote.HorizontalAlignment = HorizontalAlignment.Center;
             waterNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             well.AddChild(waterNote);
+            live.Watch(() => Barrel.FilledIn(thing.Inventory) != null, filled =>
+                waterNote.Text = filled ? "Water is refilled from the roof barrel." : "Roof barrel is empty");
         }
         var buttons = Row(); buttons.AddThemeConstantOverride("separation", 12);
         var door = kit.BigButton("", Style.Sage, () => { if (world.Sheltered == thing.Id) world.Doorways.Leave(); else panel.Player.ToggleEntry(thing); });
@@ -34,7 +36,7 @@ public partial class CabinPanel(PageTools tools, Thing subject) : SleepPage(tool
             var (inside, sleeping) = now;
             tag.Text = sleeping ? "asleep" : inside ? "inside" : "outside";
             tag.AddThemeStyleboxOverride("normal", inside ? Style.TagPill : Style.BlueTag);
-            door.Text = inside ? "Step outside" : "Enter";
+            door.Text = inside ? "Exit the cabin." : "Enter";
             door.Disabled = sleeping;
             key.Visible = inside && !sleeping;
         });

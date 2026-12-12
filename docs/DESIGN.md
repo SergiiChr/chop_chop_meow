@@ -974,7 +974,8 @@ The extra steps use at most 4 milliseconds of work per frame before starting no 
 Outside a locked cabin, a wolf within a sleeper's sight radius triggers “You hear something” and restores normal speed, regardless of lighting.
 A locked cabin prevents both the warning and the slowdown. Sleep keeps healing the player either way.
 Hunger or thirst running out, an attack outdoors, or scratching at an unlocked cabin door wakes those affected and restores normal speed.
-Sleepers can choose Wake, and a press of W, A, S or D also wakes a straw-bed sleeper. At dawn everyone still asleep wakes.
+Sleepers can choose **Wake up** in a cabin or **Wake** on a straw bed.
+A press of W, A, S or D also wakes a straw-bed sleeper. At dawn everyone still asleep wakes.
 After an outdoor wake-up the window holds walking input through `StrawBedView.Rising`, then hands off facing the same way as the straw bed.
 A straw bed takes twenty leaves, lasts three full days from `Thing.BedBuiltAt` and refunds only within one hour.
 
