@@ -66,7 +66,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --goal-popup` | Reach the bench in the default fixture, with no goods sold yet, so **A start** pops up as completed and then **Road to riches** as new |
 | `--showcase --diary` | Show the player on the lake's shore beside its floating page, with a page lying on the ground and three finds in the diary, two of their days unread; `--diary-fall` drops that page off the oak beside them a second in instead, `--panel` opens the Diary, `--diary-day 45` opens that day large, `--diary-find` shows the pop-up of a page found in leaves and `--diary-first` leaves the diary empty and no page on the ground, so the next find is the first |
 | `--showcase --firebugs` | Show a night meadow with three nettles, a tool station holding a bug net, firebugs hovering round a player who carries a bug net, and one firebug darting off; `--day-phase 0.3` shows the nettles by day, and `--chase` has the player run the firebugs down and net them |
-| `--showcase --trees`, `--bushes` | Show the three tree species, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
+| `--showcase --trees`, `--bushes` | Show an oak, spruce and birch, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den`, `mine` (with `--mine-ore iron`) or `cave`, the cave's mouth with nothing standing in front of it; add `--review-fog` for fog, `--day-phase 0.5` for another time of day, and `--zoom`, `--camera-turn` and `--camera-pitch` for another view |
 | `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
 | `--showcase --cave-play entrance` | Start in front of X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, `crawl1` to `crawl5` for a spot in the crawl two and a half metres from the den, `salt` for the largest saltpeter deposit or `salt5` for the sixth largest, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--day-phase 0.3` sets the time of day as a share of the day after 6:00, `--cave-build` adds wood, stone and planks to build with, `--cave-walk` walks the player on along their passage, `--zoom`, `--camera-turn` and `--camera-pitch` set the valley camera's view of them, `--cave-survey <folder>` stands the player every two metres along every passage and lists how brightly their light shows the floor, with a picture of each stand, `--cave-tour <folder>` walks every passage end to end both ways, down its middle and near each wall, by holding the movement keys and lists every place the player stops, with a picture of each (`--cave-tour-only 11:1:0.5` walks only passage 11 backward near one wall, `--cave-tour-hitch 120` holds up every frame by 120 ms), `--cave-lit` lights the whole cave evenly, `--cave-facing 90` turns the player |
@@ -654,6 +654,7 @@ The sea reaches high tide at each full moon, once every eight in-game days, and 
 Hover over the moon on the clock to see how many in-game days remain until the next high or low tide.
 You can dig the square again once it is clear of water.
 You can walk out to the low-tide edge of the beach even when the tide is in.
+Trees whose bases the sea can reach at high tide are mangroves, with exposed roots that arch into the shore.
 
 ### Replanting trees
 
@@ -667,7 +668,7 @@ Open the hole and place one acorn in its empty slot to plant it. A small nub mar
 An unused hole disappears at dawn.
 Click the nub to see its status and a read-only item slot with the wood count.
 A tree shows **Planted** until you pour a total of 5 L from bottles or buckets into its water slot, or hold right-click on it with a bucket of water selected, then **Growing**.
-After watering, the oak grows daily. It holds 4 wood after one day, 21 after five, and 42 when it becomes an **Adult tree**
+After watering, the tree grows daily. It holds 4 wood after one day, 21 after five, and 42 when it becomes an **Adult tree**
 after ten. You can chop it from the first day it produces wood.
 All standing trees keep growing. After adulthood, size and wood grow logarithmically, adding less as each tree ages.
 A tree that has never been chopped holds 71 wood at age 20 days and 100 at age 40 days.
@@ -675,7 +676,7 @@ Starting trees are already 10 days old.
 A growing trunk destroys any building it reaches.
 Players in a crushed cabin move outside, and stored items go into a recovery box where the building stood.
 
-When a replanted oak becomes an adult it makes a spot of leaves near its trunk.
+When a replanted tree becomes an adult it makes a spot of leaves near its trunk.
 The leaf spot grows wider as the tree grows and keeps that size after the tree is felled.
 Gathering leaves from any such spot also picks up the acorns there.
 A leaf spot holds one or two acorns and replaces one every ten in-game days until full.
@@ -1159,7 +1160,7 @@ A firebug catcher takes a bug net and catches the firebug they reach, but worker
 
 A worker on the station's Stock job brings the tools its input filter takes from other storage to the rack.
 
-Oaks drop a patch of leaves beside the trunk.
+Leaf spots lie beside the trunks of oaks and some mangroves.
 Gather them by hand, or pull a rake through them with both hands to gather them three times as fast.
 They fall again every day.
 
@@ -2027,7 +2028,7 @@ A save that is incomplete, names items the game does not know or holds needs out
 The environment uses a shared human scale, Terrain3D mountain ranges, a rippled sand beach along the sea, and an irregular lake with a mossy, stony shore, reeds, lily pads and clustered shore stones.
 Meadow grass and wildflowers grow in patches, ferns add woodland ground cover, and plain bushes stand among them.
 Building footprints and mine approaches keep the ground cover clear, with worn soil around active work areas.
-There are three tree types (oak, spruce, birch), from short trees to ones two thirds taller.
+Oaks, spruces and birches grow inland, and mangroves grow where the sea reaches at high tide.
 
 Workers wear blue bib overalls, cream shirts and yellow hard hats; the player wears a teal T-shirt, jeans and a daypack.
 The sun crosses the sky from dawn to nightfall, so shadows swing round through the day and stretch out at either end, and its light warms near sunrise and sunset.

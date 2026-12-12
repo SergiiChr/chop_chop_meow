@@ -4,7 +4,7 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>
-/// A felled tree going over as a stiff pole hinged at the foot of its trunk, on the side it falls to, so no part of the
+/// A felled tree going over as a stiff pole hinged where its trunk was cut, on the side it falls to, so no part of the
 /// trunk goes into the ground: slow at first, then faster, a taller tree taking longer and landing faster
 /// (θ'' = 3g/2L · sin θ, the falling chimney: https://demoweb.physics.ucla.edu/content/40-falling-chimney ,
 /// https://arxiv.org/abs/physics/0210033).
@@ -21,7 +21,7 @@ public sealed class TreeFall {
     /// <summary>The longest step the fall is worked out in, so it lands the same at every frame rate.</summary>
     private const float Step = 1 / 240f;
 
-    /// <summary>Where the tree turns about: the foot of its trunk on the side it falls to.</summary>
+    /// <summary>Where the tree turns about: the edge of its cut on the side it falls to.</summary>
     public readonly Vector3 Hinge;
     /// <summary>The way it falls across the ground, and the level axis it turns about.</summary>
     public readonly Vector3 Toward, Axis;
@@ -36,20 +36,26 @@ public sealed class TreeFall {
 
     /// <param name="wood">The corners of the tree's trunk and branches in its model, unsized (<see cref="Tree3DShape.Outline"/>).</param>
     /// <param name="top">The height of the top of its model.</param>
-    /// <param name="foot">The middle of the trunk's foot in the model and its radius at the ground (<see cref="Tree3DShape.Foot"/>).</param>
+    /// <param name="foot">The middle and radius of the trunk where it was cut (<see cref="Tree3DShape.Foot"/>).</param>
     /// <param name="scale">How much bigger than its model the tree is drawn.</param>
     /// <param name="toward">The way it falls across the model's ground, a level unit vector.</param>
-    public TreeFall(Vector3[] wood, float top, (Vector2 Center, float Radius) foot, float scale, Vector3 toward) {
+    /// <param name="cutHeight">The height above ground where the moving trunk starts, if its roots stay with the stump.</param>
+    public TreeFall(Vector3[] wood, float top, (Vector2 Center, float Radius) foot, float scale, Vector3 toward, float cutHeight = 0) {
         Toward = toward;
         Axis = Vector3.Up.Cross(Toward);
-        Hinge = new Vector3(foot.Center.X, 0, foot.Center.Y) * scale + Toward * foot.Radius * scale;
-        float lands = MathF.PI / 2;
+        Hinge = new Vector3(foot.Center.X, cutHeight, foot.Center.Y) * scale + Toward * foot.Radius * scale;
+        float lands = cutHeight > 0 ? MathF.PI : MathF.PI / 2;
         foreach (var corner in wood) {
             var at = corner * scale - Hinge;
             float ahead = at.Dot(Toward);
-            if (ahead > 0 && at.Y > 0) lands = Math.Min(lands, MathF.Atan2(at.Y, ahead));
+            if (at.Y <= 0 || cutHeight == 0 && ahead <= 0) continue;
+            float radius = new Vector2(ahead, at.Y).Length();
+            if (radius <= Hinge.Y) continue;
+            // A hinge above the ground lets the branch turn farther before its arc reaches the ground.
+            float extra = cutHeight > 0 ? MathF.Asin(Hinge.Y / radius) : 0;
+            lands = Math.Min(lands, MathF.Atan2(at.Y, ahead) + extra);
         }
-        (Length, Lands) = (top * scale, lands);
+        (Length, Lands) = (top * scale - Hinge.Y, lands);
         Speed = MathF.Sqrt(3 * Movement.Gravity / Length * (1 - MathF.Cos(StartLean)));
     }
 

@@ -39,6 +39,14 @@ public sealed class Beach(World world) {
     /// <summary>How far inland high tide moves the coast from its original waterline at this point across the valley.</summary>
     internal static float HighTideShift(float across) => Terrain.SandWidth(across) + CrestMargin;
 
+    /// <summary>Whether the full moon's tide can reach the middle or rim of a tree's base.</summary>
+    internal static bool CoversTreeBaseAtHighTide(Vector2 center, float radius) {
+        if (Covered(center, 1)) return true;
+        for (int side = 0; side < 8; side++)
+            if (Covered(center + Vector2.FromAngle(side * (Mathf.Tau / 8)) * radius, 1)) return true;
+        return false;
+    }
+
     /// <summary>The tide share at which water reaches the sand below this point, or above 1 past the sand's edge.</summary>
     internal static float TideOverSand(Vector2 at, float across, float fromWaterline) =>
         fromWaterline < -Terrain.SandWidth(across) ? 1.25f
