@@ -55,7 +55,7 @@ public partial class RecipeMap : Control {
     /// <summary>Opens at the item's map entry, leaving any open panel or Goal Log underneath.</summary>
     public void OpenAt(string item, Action? leaveGoalLog = null) {
         item = world.Data.MapEntryOf(item);
-        if (item != "" && !world.Data.Items.ContainsKey(item) && !world.Data.IsBuilding(item)) return;
+        if (item != "" && !world.Data.Items.ContainsKey(item) && !world.Data.Sources.ContainsKey(item) && !world.Data.IsBuilding(item)) return;
         Clear();
         world.MapDiscovery.ReadSeen();
         this.leaveGoalLog = leaveGoalLog;

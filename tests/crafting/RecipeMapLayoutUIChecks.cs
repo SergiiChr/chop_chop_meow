@@ -103,6 +103,35 @@ public partial class Game {
         await KeyStroke(Key.Escape);
     }
 
+    /// <summary>The Recipe map shows what goes into a lantern and where to find it.</summary>
+    private async Task CheckRecipeMapShowsHowToFillALantern() {
+        Achieve(Hosted, Lanterns.Item); Settle();
+        await OpenRecipeMap();
+        const string filled = Lanterns.FirebugLantern;
+        var lantern = recipeMap.NodeOf(Lanterns.Item)!;
+        var firebugLantern = recipeMap.NodeOf(filled);
+        Require(firebugLantern != null && firebugLantern.GetParent() == lantern.GetParent()
+            && firebugLantern.Position == lantern.Position + new Vector2(MapTree.Pitch, 0),
+            "Firebug lantern must sit immediately after Lantern in the same chain.");
+        var card = RecipeMapCard(filled);
+        Require(HasLabel(card, "Firebug lantern") && card.FindChild("source", true, false) is Label { Text: "", Visible: false },
+            "The Firebug lantern card must show its name as the only text.");
+        var firebug = firebugLantern!.FindChild("also_firebug", true, false) as Control;
+        Require(firebug != null, "The Firebug lantern card must offer a Firebug shortcut.");
+        await Click(firebug!);
+        Require(recipeMap.NodeOf(Firebugs.Item)!.Lit, "The Firebug shortcut must highlight where to find Firebug.");
+        await Click(card);
+        var details = recipeMap.FindChild("map_details", true, false);
+        Require(HasLabel(details, "Put firebugs inside the lantern for a lasting source of light."),
+            "The Firebug lantern details must explain how to give the lantern light.");
+        Require(recipeMap.Chosen == filled && HasLabel(details, "Lantern") && HasLabel(details, "Firebug")
+            && HasLabel(details, "Used for") && details.FindChild("map_show", true, false) == null,
+            "The Firebug lantern details must show a Lantern and a Firebug, with no station button.");
+        await Click(card, alt: true);
+        await ItemTreeShows(filled);
+        await KeyStroke(Key.Escape);
+    }
+
     /// <summary>Buildings join their main construction material, and stations link to what they make.</summary>
     private async Task CheckBuildingsBranchFromTheirMainMaterialAndShowRecipes() {
         Achieve(Hosted, "stone", "furnace"); Settle();

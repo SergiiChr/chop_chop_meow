@@ -151,6 +151,15 @@ public partial class Game {
         await KeyStroke(Key.Tab);
         await RightClick(BagCellOf(item));
         Require(panel.HeadingTitle.Text == "Empty lantern", "opening the carried empty lantern should show its name");
+        Require(HasLabel(panel, "Firebugs"), "The refill slot must be labeled Firebugs.");
+        string lanternTooltip = BagCellOf(item).GetTooltip();
+        Require(lanternTooltip.Contains("Open lantern for a refill.", System.StringComparison.Ordinal)
+            && lanternTooltip.Contains("Hold the lantern", System.StringComparison.Ordinal)
+            && !lanternTooltip.Contains("Shift", System.StringComparison.Ordinal)
+            && !lanternTooltip.Contains("Ctrl", System.StringComparison.Ordinal),
+            "The lantern tooltip must name the actions for that lantern.");
+        Require(BagCellOf(Firebugs.Item).GetTooltip().Contains("add a stack of firebugs", System.StringComparison.OrdinalIgnoreCase),
+            "The firebug stack must explain how to add it to the lantern.");
         await Click(FindButton(panel, "Put it down")!);
         var home = world.Player;
         var spot = SpotsNearby().First(p => p.DistanceTo(home) < 3.2f && Uncovered(view.Screen(p))

@@ -22,14 +22,14 @@ public sealed class MapDiscovery {
     private readonly Dictionary<string, List<GoalId>> namedBy = new();
     /// <summary>The items gathered from what the settlement has seen, as <see cref="ReadSeen"/> last found them.</summary>
     private readonly HashSet<string> seen = new();
-    private bool sandSeen;
+    private bool sandSeen, firebugLanternSeen;
 
     public MapDiscovery(World world) {
         this.world = world;
         var data = world.Data;
         foreach (var kind in data.Buildings.Keys) AddChain(kind.Id(), kind == ThingKind.Tunnel ? tunnelMaterials : alwaysShown);
         foreach (var recipe in data.Recipes.Values) if ((recipe.Station == null || recipe.Hand) && !recipe.Hidden) AddChain(recipe.Output, alwaysShown);
-        foreach (string item in data.Items.Keys.Where(item => data.MapEntryOf(item) == item)) {
+        foreach (string item in data.MapItems) {
             var chain = new HashSet<string>();
             AddChain(item, chain);
             foreach (string entry in chain) {
@@ -62,16 +62,21 @@ public sealed class MapDiscovery {
     }
 
     /// <summary>Building plans count as made once built, and items once had.</summary>
-    private bool Made(string item) =>
-        world.Data.IsBuilding(item) ? world.Reached(item) : world.Data.Items.ContainsKey(item) && world.Had(item);
+    private bool Made(string item) => item == Lanterns.FirebugLantern ? firebugLanternSeen || world.Reached(item)
+        : world.Data.IsBuilding(item) ? world.Reached(item) : world.Data.Items.ContainsKey(item) && world.Had(item);
 
     /// <summary>
     /// Whether the player sees an item: a built station makes it, they hold it, the settlement has seen where it is
-    /// gathered, or a goal in the Goal Log names it.
+    /// gathered, or a goal in the Goal Log names it. A form that appears only on the map shows with its base item.
     /// A hidden recipe's product shows only once held, or once what it is made from has been made or shows.
     /// </summary>
     private bool Shown(string item) {
-        var recipe = world.Data.RecipeOf(item);
+        var data = world.Data;
+        if (data.Sources.TryGetValue(item, out var source) && source.MapName != null) {
+            string baseItem = source.From[0];
+            return Made(baseItem) || Shown(baseItem);
+        }
+        var recipe = data.RecipeOf(item);
         foreach (string held in world.Me.Backpack.Items.Keys) if (world.Data.MapEntryOf(held) == item) return true;
         if (recipe is { Hidden: true }) {
             foreach (string input in recipe.Inputs.Keys) return Made(input) || Shown(world.Data.MapEntryOf(input));
@@ -92,7 +97,12 @@ public sealed class MapDiscovery {
     public void ReadSeen() {
         seen.Clear();
         foreach (var memory in world.S.Remembered.Values) AddSeen(memory.Kind);
-        foreach (var thing in world.S.Things) if (!thing.TakesGround && world.Sees(thing.Pos)) AddSeen(thing.Kind);
+        var backpack = world.Me.Backpack;
+        firebugLanternSeen = backpack.Items.Keys.Any(item => Lanterns.IsItem(item) && Lanterns.BugCount(backpack, item) > 0);
+        foreach (var thing in world.S.Things) {
+            if (!thing.TakesGround && world.Sees(thing.Pos)) AddSeen(thing.Kind);
+            if (thing.Kind == ThingKind.Lantern && Lanterns.BugCount(thing.Lantern) > 0 && world.Sees(thing.Pos)) firebugLanternSeen = true;
+        }
         for (int tile = 0; !sandSeen && tile < world.S.Explored.Length; tile++)
             sandSeen = world.S.Explored[tile] != 0 && Beach.IsSand(Beach.Position(tile));
         if (sandSeen) seen.Add(Beach.Sand);

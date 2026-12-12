@@ -131,8 +131,12 @@ public sealed class VesselDef {
 }
 /// <summary>How an item that no recipe makes is come by, for the recipe map.</summary>
 public sealed class SourceDef {
+    /// <summary>The name of an entry that appears only on the map, using the first input's icon.</summary>
+    public string? MapName { get; init; }
     /// <summary>Where it comes from, in a few words.</summary>
     public string How { get; set; } = "";
+    /// <summary>Whether the map card shows the source text under its name.</summary>
+    public bool ShowHowOnCard { get; init; } = true;
     /// <summary>The items it comes out of, if any; the map hangs it under the first.</summary>
     public List<string> From { get; set; } = new();
     /// <summary>Other items that getting it takes.</summary>
@@ -392,8 +396,12 @@ public sealed partial class GameData {
     private static readonly List<string> Nothing = new();
     /// <summary>The Recipe map groups packed crates and container fills with their base item.</summary>
     public string MapEntryOf(string item) => World.IsPacked(item) ? World.Crate : Items.GetValueOrDefault(item)?.FullOf is string liquid ? VesselFor(liquid)!.Empty : Item.KindOf(item);
+    /// <summary>The item entries on the Recipe map, including alternate forms of inventory items.</summary>
+    internal IEnumerable<string> MapItems => Items.Keys.Where(item => MapEntryOf(item) == item)
+        .Concat(Sources.Where(pair => pair.Value.MapName != null).Select(pair => pair.Key));
     /// <summary>The name of the item's Recipe map entry.</summary>
-    public string NameOnMap(string item) => Items.TryGetValue(item, out var def) && def.MapName is string name ? name : Name(item);
+    public string NameOnMap(string item) => Items.TryGetValue(item, out var def) ? def.MapName ?? def.Name
+        : Sources.TryGetValue(item, out var source) && source.MapName is string name ? name : Name(item);
     /// <summary>The id of the recipe that makes an item, or null for one that is gathered, grown or bought.</summary>
     public string? RecipeIdOf(string item) => recipeIdOf.GetValueOrDefault(item);
     /// <summary>Recipes that make an item as a byproduct as well as its own recipe or source.</summary>
@@ -425,17 +433,20 @@ public sealed partial class GameData {
     private void ValidateMap() {
         foreach (var (id, recipe) in Recipes)
             if (!recipeIdOf.TryAdd(recipe.Output, id) || recipe.Inputs.Count == 0) throw new InvalidOperationException($"{recipe.Output} needs one recipe with an input for the recipe map.");
-        foreach (var (item, source) in Sources)
-            if (!Items.ContainsKey(item) || recipeIdOf.ContainsKey(item) || source.How == "" || source.From.Concat(source.Also).Any(other => !Items.ContainsKey(other)))
+        foreach (var (item, source) in Sources) {
+            bool validEntry = source.MapName == null ? Items.ContainsKey(item)
+                : !Items.ContainsKey(item) && source.MapName.Length > 0 && source.From.Count == 1;
+            if (!validEntry || recipeIdOf.ContainsKey(item) || source.How == "" || source.From.Concat(source.Also).Any(other => !Items.ContainsKey(other)))
                 throw new InvalidOperationException($"Invalid source for {item}.");
-        foreach (string item in Items.Keys) {
-            if (MapEntryOf(item) != item) continue;
+        }
+        var mapItems = MapItems.ToArray();
+        foreach (string item in mapItems) {
             if (!recipeIdOf.ContainsKey(item) && !Sources.ContainsKey(item)) throw new InvalidOperationException($"{item} has neither a recipe nor a source for the recipe map.");
             if (MadeFrom(item) is string parent) { if (!madeOutOf.TryGetValue(parent, out var children)) madeOutOf[parent] = children = new(); children.Add(item); }
         }
-        foreach (string item in Items.Keys) {
+        foreach (string item in mapItems) {
             int steps = 0;
-            for (string? at = item; at != null; at = MadeFrom(at)) if (++steps > Items.Count) throw new InvalidOperationException($"{item} is made out of itself on the recipe map.");
+            for (string? at = item; at != null; at = MadeFrom(at)) if (++steps > mapItems.Length) throw new InvalidOperationException($"{item} is made out of itself on the recipe map.");
         }
         // A stable sort, so chains of one length keep the tables' order.
         foreach (var (parent, children) in madeOutOf.ToList()) madeOutOf[parent] = children.OrderByDescending(ChainLength).ToList();
@@ -456,7 +467,7 @@ public sealed partial class GameData {
         foreach (var (item, source) in Sources)
             foreach (string other in source.From.Skip(1))
                 if (!placed.TryGetValue(other, out var row) || row != placed.GetValueOrDefault(item)) throw new InvalidOperationException($"{other} and {item} must share a recipe map row.");
-        if (Items.Keys.FirstOrDefault(item => MapEntryOf(item) == item && !placed.ContainsKey(item)) is string missing) throw new InvalidOperationException($"{missing} is not on the recipe map.");
+        if (mapItems.FirstOrDefault(item => !placed.ContainsKey(item)) is string missing) throw new InvalidOperationException($"{missing} is not on the recipe map.");
         var fills = Items.Keys.Where(item => MapEntryOf(item) != item).ToLookup(MapEntryOf);
         foreach (string item in Items.Keys) {
             var reached = new HashSet<string>(); var open = new Stack<string>(); open.Push(item);

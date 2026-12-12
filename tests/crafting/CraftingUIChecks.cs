@@ -46,6 +46,7 @@ public partial class Game {
         await TestClean(CheckMarkedMineIsDiscoveredWithoutBeingBuilt);
         await TestClean(CheckRecipeMapDetailsAreStackedOnTheRight);
         await TestClean(CheckRecipeMapGroupsCoalAndWheatWithTheirChains);
+        await TestClean(CheckRecipeMapShowsHowToFillALantern);
         await TestClean(CheckUndiscoveredMapItemsStayAnonymous);
         await TestClean(CheckDiscoveryRevealsAProductInTheOpenItemTree);
         await TestClean(CheckBuildingsBranchFromTheirMainMaterialAndShowRecipes);
