@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using ChopChopMeow;
 using Godot;
@@ -13,6 +15,73 @@ internal static class WolfSteps {
         Give(world, "steel_axe", 1);
         return world;
     }
+
+    /// <summary>
+    /// Four wolves that came at a badly hurt player out in the open, one pinning them and the rest feeding at the body,
+    /// each at a spot of its own, but for any that found no spot left there and went back to patrolling, with the player
+    /// kept alive so the pack stays at it. Fails saying which wolves stood off the body, left it with a spot free or walked back toward it.
+    /// </summary>
+    public static (World World, Wolf Pinner, List<Wolf> Feeders, List<Wolf> Left) PackOnAPinnedPlayer(GameData data) {
+        var world = NightWorld(data);
+        SetNeeds(world, health: 40);
+        var pack = new[] { new Vector2(2.5f, .5f), new Vector2(-3, 1.5f), new Vector2(1, 4), new Vector2(-1.5f, -3.5f) }
+            .Select(from => PlaceWolf(world, new Wolf { Pos = world.Player + from, Target = world.Me.Id })).ToList();
+        for (int i = 0; i < 200 && !world.Mauled; i++) world.Tick(.05f);
+        Require(world.Mauled, "a wolf should pin a badly hurt player");
+        // A wolf that leaves walks out from the body, never back across it.
+        var body = WolfFeeding.Lying(world.Player, world.Me.DownedToward);
+        float FromBody(Wolf wolf) => Geometry2D.GetClosestPointToSegment(wolf.Pos, body.Feet, body.Feet + body.Length).DistanceTo(wolf.Pos);
+        var leftFrom = new Dictionary<Wolf, float>();
+        for (int i = 0; i < 80; i++) {
+            SetNeeds(world, health: 40); world.Tick(.05f);
+            foreach (var wolf in pack.Where(wolf => wolf.Target == 0)) {
+                float off = FromBody(wolf);
+                if (!leftFrom.TryAdd(wolf, off)) Require(off >= leftFrom[wolf] - .001f, $"a wolf going back to patrolling should walk away from the body, not back to {off:0.00} m from it after leaving at {leftFrom[wolf]:0.00} m");
+                leftFrom[wolf] = off;
+            }
+        }
+        var left = pack.Where(wolf => wolf.Target == 0).ToList();
+        var standing = pack.Where(wolf => wolf.Target != 0 && !wolf.Pinning && !wolf.Feeding).ToList();
+        Require(pack.Count(wolf => wolf.Pinning) == 1 && standing.Count == 0,
+            $"every wolf but the one pinning should feed at the body within four seconds or go back to patrolling, not stand at {string.Join(", ", standing.Select(wolf => $"{wolf.Pos - world.Player}"))}");
+        Require(left.All(wolf => wolf.Mode == WolfMode.Patrol && !world.WolfFeeding.RoomAt(wolf, world.Me)),
+            $"a wolf should go back to patrolling only when no spot is left at the body: {left.Count} left with one free");
+        return (world, pack.Single(wolf => wolf.Pinning), pack.Where(wolf => wolf.Feeding && !wolf.Pinning).ToList(), left);
+    }
+
+    /// <summary>
+    /// The space each part of a wolf pinning a player on their back takes up, in its model, as it is drawn standing at
+    /// <paramref name="place"/> with its jaws on the throat at <paramref name="throat"/>, through its shakes once it has
+    /// settled there: centre and radius. Its forelegs, which stand on the player's chest, are left out.
+    /// </summary>
+    public static (Vector3 At, float Radius)[] PinningVolumes(Transform3D place, Vector3 throat) {
+        var model = new WolfModel();
+        Span<(Vector3 At, float Radius)> shown = stackalloc (Vector3, float)[WolfModel.VolumeCount];
+        var travel = new Aabb[WolfModel.VolumeCount];
+        var radius = new float[WolfModel.VolumeCount];
+        // It comes down onto the throat from a standing pose over its first seconds.
+        const int settled = 300;
+        for (int frame = 0; frame < settled * 3; frame++) {
+            model.Feed(frame / 60f, 1f / 60, true, 1, jaws: place.AffineInverse() * throat);
+            if (frame < settled) continue;
+            model.Volumes(shown);
+            for (int i = 0; i < shown.Length; i++) {
+                travel[i] = frame == settled ? new Aabb(shown[i].At, Vector3.Zero) : travel[i].Expand(shown[i].At);
+                radius[i] = shown[i].Radius;
+            }
+        }
+        model.Root.Free();
+        return [.. Enumerable.Range(0, WolfModel.VolumeCount).Where(i => i < Forelegs || i >= Forelegs + 4).Select(i => (travel[i].GetCenter(), radius[i] + travel[i].Size.Length() / 2))];
+    }
+    /// <summary>The first of the spheres <see cref="WolfModel.Volumes"/> gives for the forelegs.</summary>
+    private const int Forelegs = 8;
+
+    /// <summary>Where a wolf's model stands in the world: at its place, turned the way it faces.</summary>
+    public static Transform3D Placed(Vector2 at, float facing) =>
+        new(new Basis(Vector3.Up, ActorAnimation.Yaw(Vector2.FromAngle(facing), 0)), new Vector3(at.X, 0, at.Y));
+
+    /// <summary>Where a wolf's hips are, which it turns about where it stands.</summary>
+    public static Vector2 Hips(Wolf wolf) => wolf.Pos - Vector2.FromAngle(wolf.Facing) * WolfTurns.HipsBehind;
 
     /// <summary>
     /// A wolf standing <paramref name="from"/> the player and facing them, held where it stands for five seconds as a

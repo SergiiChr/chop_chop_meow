@@ -63,9 +63,15 @@ public static class WolfGaitChecks {
         var wolf = new WolfModel();
         const float dt = 1f / 60, speed = 6.3f;
         var ahead = new Vector2(0, 1);
+        // The game turns the body; the model draws it, the head ahead of it.
+        float facing = ahead.Angle(), turning = 0;
+        bool Face(Vector2 moved) {
+            facing = WolfTurns.Toward(facing, ref turning, moved.Angle(), WolfTurns.FastTurn, dt);
+            return wolf.Face(ActorAnimation.Yaw(Vector2.FromAngle(facing), wolf.Yaw), ActorAnimation.Yaw(moved, wolf.Yaw), moved, dt, true, false);
+        }
         for (int i = 0; i < 60; i++) {
             var moved = ahead * speed * dt;
-            Require(!wolf.TurnToward(moved, moved, dt, true, true, false), "a wolf galloping on in a straight line should not brake");
+            Require(!Face(moved), "a wolf galloping on in a straight line should not brake");
             wolf.Move(moved.Length(), dt, true, false);
         }
         bool braked = false, stillBraking = true;
@@ -73,7 +79,7 @@ public static class WolfGaitChecks {
         // The body takes 0.3 s to come most of the way round; half a second later it gallops on.
         for (int i = 0; i < 48; i++) {
             var moved = -ahead * speed * dt;
-            bool braking = wolf.TurnToward(moved, moved, dt, true, true, false);
+            bool braking = Face(moved);
             if (braking) wolf.Brake(moved.Length(), dt); else wolf.Move(moved.Length(), dt, true, false);
             if (i < 6) lookAhead = Math.Max(lookAhead, Math.Abs(wolf.Turning.Look));
             braked |= braking; stillBraking = braking;
