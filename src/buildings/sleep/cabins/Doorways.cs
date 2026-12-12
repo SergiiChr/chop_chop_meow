@@ -217,6 +217,10 @@ public sealed class Doorways(World world) {
     /// <summary>Starts the acting player stepping into a cabin, or following or knocking as whoever is there before them leaves them.</summary>
     public void StepIn(int cabin, bool rush) => Stage(world.S.Actor, Ahead(cabin, world.S.Actor), cabin, rush);
 
+    /// <summary>Where the body of a player stepping back down off a cabin's step after knocking is now (<see cref="PlayerState.SteppingDown"/>).</summary>
+    public static Vector2 SteppingDown(PlayerState p) =>
+        p.DoorFrom.Lerp(p.Pos, Mathf.SmoothStep(0, 1, 1 - p.SteppingDown / DoorwayPath.StepUpSeconds));
+
     /// <summary>Starts a player on a doorway stage at a cabin.</summary>
     public static void Stage(PlayerState p, Doorway door, int cabin, bool rush = false) {
         p.DoorFrom = p.DoorBody = DoorwayPath.UsesBody(p.Door) ? p.DoorBody : p.Pos;
@@ -236,6 +240,8 @@ public sealed class Doorways(World world) {
     /// <summary>Moves the acting player's doorway stage on: inside once stepped in, knocking once the door shuts in front, and free once done.</summary>
     public void Tick(float dt) {
         var p = world.S.Actor;
+        // Done knocking, the player steps back down off the step; a swing begun meanwhile sets them where they stand.
+        p.SteppingDown = p.Swing != null ? 0 : Math.Max(0, p.SteppingDown - dt);
         if (p.Door == Doorway.None) return;
         if (world.Downed || world.Find(p.DoorCabin) is not { Kind: ThingKind.Hut } cabin) {
             p.Door = Doorway.None;
@@ -261,7 +267,7 @@ public sealed class Doorways(World world) {
                 break;
             case Doorway.Knocking:
                 Beats("door_knock", before, p.DoorTime, KnockLead, KnockSeconds / Knocks, Knocks);
-                if (done) p.Door = Doorway.None;
+                if (done) { p.Door = Doorway.None; p.DoorFrom = p.DoorBody; p.SteppingDown = DoorwayPath.StepUpSeconds; }
                 break;
             case Doorway.Tugged or Doorway.TuggedOff when done:
                 world.DoorTug.End();

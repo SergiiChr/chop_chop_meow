@@ -8,7 +8,7 @@ namespace ChopChopMeow;
 internal static class ItemTreeActions {
     public static IEnumerable<string> Of(World world, string item) {
         var data = world.Data;
-        var def = data.Items[item];
+        if (!data.Items.TryGetValue(item, out var def)) yield break;
         foreach (string action in ToolActions(def.Tool)) yield return action;
         if (item == Plumbing.InstallMaterial) yield return "Install plumbing";
         if (item == World.TorchItem) yield return "Source of light";

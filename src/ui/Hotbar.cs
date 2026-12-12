@@ -198,7 +198,7 @@ public partial class Hotbar : PanelContainer {
             : world.Data.ItemDefinition(id) is { Tool: not "" } ? "Equip" : "Select";
         string? doublePress = id == World.TorchItem ? world.TorchLit ? "Stow" : "Light"
             : CarriedUseLabel(id, unit) ?? (UsesConsume(id, unit) ? null : select);
-        string? right = Lanterns.IsItem(id) ? "Open for refill" : id == World.TorchItem && world.TorchLit ? select : doublePress;
+        string? right = Lanterns.IsItem(id) ? LanternPanel.OpenForRefill : id == World.TorchItem && world.TorchLit ? select : doublePress;
         if (right == null || doublePress == null) return [new("", select), ItemTooltip.RecipeMapShortcut];
         return [new("", select), new("", right, MouseButton.Right), new("Double", doublePress), ItemTooltip.RecipeMapShortcut];
     }
@@ -215,7 +215,7 @@ public partial class Hotbar : PanelContainer {
             return world.Data.ItemDefinition(id) switch { { Hunger: > 0 } => "Eat", { Thirst: > 0 } => "Drink", _ => null };
         }
         if (id == World.TorchItem) return "Light or stow";
-        if (Lanterns.IsItem(id)) return "Take in hand or stow";
+        if (Lanterns.IsItem(id)) return "Hold the lantern";
         return World.IsCrate(id) || Barrel.Is(id) ? "Open" : null;
     }
 

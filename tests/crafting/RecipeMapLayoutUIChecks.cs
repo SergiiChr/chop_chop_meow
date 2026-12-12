@@ -11,7 +11,7 @@ public partial class Game {
     /// <summary>Alt-click can look up a filter entry in either list without adding or removing it.</summary>
     private async Task CheckAltClickFilterItemsLooksThemUpWithoutEditingFilters() {
         var chest = await OpenFilters(ThingKind.Chest);
-        await Click(Named("filter_add_in")!);
+        await Click("filter_add_in");
         var original = chest.Inventory.InputFilter.ToArray();
         var stone = (ItemSlot)Named("pick_stone")!;
         var tooltip = stone.Popup?.Invoke();
@@ -23,13 +23,13 @@ public partial class Game {
         Require(recipeMap.Visible && recipeMap.Chosen == "stone" && original.SequenceEqual(chest.Inventory.InputFilter),
             "Alt-clicking Stone in the picker must open the Recipe map without changing the input filter.");
         await KeyStroke(Key.Escape);
-        await Click(Named("pick_stone")!);
+        await Click("pick_stone");
         await Until(() => Named("filter_in_stone") != null, "Stone added to the filter", 2);
-        await Click(Named("filter_in_stone")!, alt: true);
+        await Click("filter_in_stone", alt: true);
         Require(recipeMap.Visible && recipeMap.Chosen == "stone" && chest.Inventory.InputFilter.Contains("stone"),
             "Alt-clicking the listed Stone must open the Recipe map without taking it off the filter.");
         await KeyStroke(Key.Escape);
-        await Click(Named("filters_close")!);
+        await Click("filters_close");
         RemoveThings(Hosted, t => t == chest);
         await CloseWithEsc();
     }
@@ -100,6 +100,40 @@ public partial class Game {
         var food = recipeMap.FindChild("lane_Food", true, false);
         Require(new[] { "wheat_seeds", "wheat", "flour", "dough", "bread" }.All(item => food.IsAncestorOf(recipeMap.NodeOf(item))),
             "The entire wheat chain must be in Food.");
+        await KeyStroke(Key.Escape);
+    }
+
+    /// <summary>The Recipe map shows what goes into a lantern and where to find it.</summary>
+    private async Task CheckRecipeMapShowsHowToFillALantern() {
+        Achieve(Hosted, Lanterns.Item); Settle();
+        await OpenRecipeMap();
+        const string filled = Lanterns.FirebugLantern;
+        var lantern = recipeMap.NodeOf(Lanterns.Item)!;
+        var firebugLantern = recipeMap.NodeOf(filled);
+        Require(firebugLantern != null && firebugLantern.GetParent() == lantern.GetParent()
+            && firebugLantern.Position == lantern.Position + new Vector2(MapTree.Pitch, 0),
+            "Firebug lantern must sit immediately after Lantern in the same chain.");
+        await Click(RecipeMapCard(Lanterns.Item));
+        Require(recipeMap.FindChild("use_firebug_lantern", true, false) is Control { Visible: true },
+            "The Lantern details must link to Firebug lantern.");
+        var card = RecipeMapCard(filled);
+        Require(HasLabel(card, "Firebug lantern") && card.FindChild("source", true, false) is Label { Text: "", Visible: false },
+            "The Firebug lantern card must show its name as the only text.");
+        var firebug = firebugLantern!.FindChild("also_firebug", true, false) as Control;
+        Require(firebug != null, "The Firebug lantern card must offer a Firebug shortcut.");
+        await Click(firebug!);
+        Require(recipeMap.NodeOf(Firebugs.Item)!.Lit, "The Firebug shortcut must highlight where to find Firebug.");
+        await Click(card);
+        var details = recipeMap.FindChild("map_details", true, false);
+        Require(HasLabel(details, "Put firebugs inside the lantern for a lasting source of light."),
+            "The Firebug lantern details must explain how to give the lantern light.");
+        Require(recipeMap.Chosen == filled
+            && details.FindChild("requires_lantern", true, false) is Control { Visible: true }
+            && details.FindChild("requires_firebug", true, false) is Control { Visible: true }
+            && HasLabel(details, "Used for") && details.FindChild("map_show", true, false) == null,
+            "The Firebug lantern details must show a Lantern and a Firebug, with no station button.");
+        await Click(card, alt: true);
+        await ItemTreeShows(filled);
         await KeyStroke(Key.Escape);
     }
 

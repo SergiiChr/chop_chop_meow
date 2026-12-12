@@ -6,6 +6,7 @@ namespace ChopChopMeow;
 /// <summary>A portable jar holding up to ten firebugs, each keeping the time it dies.</summary>
 public sealed class Lanterns(World world) {
     public const string Item = "lantern";
+    internal const string FirebugLantern = "firebug_lantern";
     public const string EmptyName = "Empty lantern";
     public const int Capacity = 10;
 
@@ -108,6 +109,7 @@ public sealed class Lanterns(World world) {
             at: new Vector2(bag.PreferredSlot, 0))) return true;
         if (placed == null && !bag.Layout.Exists(slot => slot.Item == item && slot.Held == 0)) return false;
         if (bag.TransferTo(lantern!.Contents!, Firebugs.Item, room) == 0) { world.Say("No firebugs in your backpack."); return false; }
+        world.S.Milestones.Add(FirebugLantern);
         return true;
     }
 }

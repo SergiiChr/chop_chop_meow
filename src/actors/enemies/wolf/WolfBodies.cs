@@ -62,7 +62,7 @@ public sealed class WolfBodies(World world) {
     /// Only the part of the wolf from <paramref name="front"/> metres ahead of its middle forward counts.
     /// </summary>
     public static float GapTo(Wolf wolf, Vector2 at, float height, float front = float.NegativeInfinity) {
-        var ahead = Vector2.FromAngle(wolf.Heading);
+        var ahead = Vector2.FromAngle(wolf.Facing);
         var from = at - wolf.Pos;
         float along = from.Dot(ahead), across = Math.Abs(from.Cross(ahead)), lifted = height - (Top(wolf) - StandingTop);
         float nearest = float.PositiveInfinity;
@@ -75,8 +75,8 @@ public sealed class WolfBodies(World world) {
         return MathF.Sqrt(nearest);
     }
 
-    /// <summary>Where a wolf's body runs from the root of its tail to its nose, the way it faces (<see cref="Wolf.Heading"/>).</summary>
-    public static (Vector2 Tail, Vector2 Nose) Body(Wolf wolf) => Along(wolf, Vector2.Right.Rotated(wolf.Heading));
+    /// <summary>Where a wolf's body runs from the root of its tail to its nose, the way it faces (<see cref="Wolf.Facing"/>).</summary>
+    public static (Vector2 Tail, Vector2 Nose) Body(Wolf wolf) => Along(wolf, Vector2.FromAngle(wolf.Facing));
 
     private static (Vector2 Tail, Vector2 Nose) Along(Wolf wolf, Vector2 ahead) => (wolf.Pos - ahead * WolfTail, wolf.Pos + ahead * WolfNose);
 
@@ -87,15 +87,24 @@ public sealed class WolfBodies(World world) {
     public static float Closing(Wolf wolf, Vector2 at, float step, float dt) =>
         Math.Clamp(wolf.Pos.DistanceTo(at) - StandOff, -Math.Min(step, dt * BackOffSpeed), step);
 
+    /// <summary>Steps a wolf aside by <paramref name="by"/>, which it does facing whichever way it faces (<see cref="Wolf.SteppedAside"/>).</summary>
+    private void Shove(Wolf wolf, Vector2 by) {
+        var from = wolf.Pos;
+        wolf.Pos = world.Slide(from, by);
+        wolf.SteppedAside += wolf.Pos - from;
+    }
+
     /// <summary>
     /// Wolves at the acting player crowd round them without their bodies running into each other: one that overlaps another
     /// steps aside, unless it holds the player, by the jaws or in the air.
     /// </summary>
     public void KeepApart(List<Wolf> hunters, float dt, bool aroundFire) {
+        // Over a player the pack has down, each wolf goes to a spot of its own by the body, clear of the others (WolfFeeding).
+        if (world.S.Mauled) return;
         var at = world.DoorTug.Tugged ? world.DoorTug.TuggedTo : world.WolfSnap.BitePosition();
         for (int i = 0; i < hunters.Count; i++) for (int j = i + 1; j < hunters.Count; j++) {
             var a = hunters[i]; var b = hunters[j];
-            bool holdsA = Holds(a), holdsB = Holds(b);
+            bool holdsA = Holds(a) || world.HitStopLeft(a.Pos) >= dt, holdsB = Holds(b) || world.HitStopLeft(b.Pos) >= dt;
             // Bodies this far apart cannot touch.
             if (holdsA && holdsB || a.Pos.DistanceSquaredTo(b.Pos) > (2 * (WolfNose + WolfHalfWidth)) * (2 * (WolfNose + WolfHalfWidth))) continue;
             var (aTail, aNose) = Near(a, at, aroundFire); var (bTail, bNose) = Near(b, at, aroundFire);
@@ -104,8 +113,8 @@ public sealed class WolfBodies(World world) {
             if (overlap <= 0) continue;
             var apart = onA.DistanceSquaredTo(onB) > 1e-6f ? (onA - onB).Normalized() : (a.Pos - b.Pos).LengthSquared() > 1e-6f ? (a.Pos - b.Pos).Normalized() : Vector2.Right;
             var push = apart * Math.Min(overlap / 2, dt * SideStepSpeed);
-            if (!holdsA) a.Pos = world.Slide(a.Pos, holdsB ? push * 2 : push);
-            if (!holdsB) b.Pos = world.Slide(b.Pos, holdsA ? -push * 2 : -push);
+            if (!holdsA) Shove(a, holdsB ? push * 2 : push);
+            if (!holdsB) Shove(b, holdsA ? -push * 2 : -push);
         }
     }
 
@@ -130,7 +139,7 @@ public sealed class WolfBodies(World world) {
             if (other == wolf || !Holds(other)) continue;
             var there = WolfSnap.Active(other) ? other.SnapTo : other.Pos;
             if (there.DistanceSquaredTo(at) < far * far
-                && DistanceBetween(at, heading, there, other.Heading) < width * width)
+                && DistanceBetween(at, heading, there, other.Facing) < width * width)
                 return false;
         }
         return true;
@@ -138,7 +147,7 @@ public sealed class WolfBodies(World world) {
 
     /// <summary>Squared distance between a proposed wolf body and the body of a packmate.</summary>
     internal static float DistanceBetween(Vector2 at, float heading, Wolf other) =>
-        DistanceBetween(at, heading, other.Pos, other.Heading);
+        DistanceBetween(at, heading, other.Pos, other.Facing);
 
     private static float DistanceBetween(Vector2 at, float heading, Vector2 there, float otherHeading) {
         var ahead = Vector2.FromAngle(heading);

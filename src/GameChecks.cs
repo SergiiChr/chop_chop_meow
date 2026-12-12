@@ -46,17 +46,17 @@ public partial class Game {
     private async Task CheckFilterRowKeepsTheOrderAdded() {
         var chest = await OpenFilters(ThingKind.Chest);
         foreach (string item in new[] { "stone", "planks" }) {
-            await Click(Named("filter_add_in")!); await Click(Named($"pick_{item}")!);
+            await Click("filter_add_in"); await Click($"pick_{item}");
             await Until(() => Named($"filter_in_{item}") != null, $"picking {item} adding it to the row", 2);
         }
-        await Click(Named("filter_in_stone")!);
+        await Click("filter_in_stone");
         await Until(() => Named("filter_in_stone") == null, "clicking stone taking it off the row", 2);
-        await Click(Named("filter_add_in")!); await Click(Named("pick_coal")!);
+        await Click("filter_add_in"); await Click("pick_coal");
         await Until(() => FilterEntries("filter_in", "filter_in_").SequenceEqual(["planks", "coal"]), "coal added after stone came off showing after planks", 2);
         // As another player would, between two looks of the page: the row's items stay the same, only their order changes.
         Hosted.SetFilter(chest, "planks", false, false); Hosted.SetFilter(chest, "planks", false, true);
         await Until(() => FilterEntries("filter_in", "filter_in_").SequenceEqual(["coal", "planks"]), "planks taken off and put back at once moving after coal", 2);
-        await Click(Named("filters_close")!);
+        await Click("filters_close");
         RemoveThings(Hosted, t => t == chest);
         await CloseWithEsc();
     }
@@ -112,7 +112,7 @@ public partial class Game {
         await ClickOn(chest);
         await MoveWindow(panel, new Vector2(-4000, 0));
         Require(panel.GlobalPosition.X == 0, $"The side panel must stop at the left edge of the screen, not at {panel.GlobalPosition.X}.");
-        await Click(Named("filters")!);
+        await Click("filters");
         await Until(() => ShowsChild(panel, "filter_in"), "the filter window opening", 2);
         Require(panel.GlobalPosition.X >= 0, $"The filter window must open on screen beside a panel at the left edge, not at {panel.GlobalPosition.X}.");
         var at = panel.GlobalPosition;
@@ -336,6 +336,7 @@ public partial class Game {
             await TestClean(CheckSoundsFadeWithDistanceFromThePlayerAtAnyZoom);
             await RunGatheringUIChecks();
             await RunReplantingUIChecks();
+            await RunMangroveUIChecks();
             await RunFarmUIChecks();
             await RunNettleUIChecks();
             await RunFirebugUIChecks();
@@ -399,8 +400,7 @@ public partial class Game {
             await TestClean(CheckDraggingAJobBelowAnotherMakesItComeAfter);
             await RunStorageUIChecks();
             await RunHaulingUIChecks();
-            await TestClean(CheckAWorkersLoadAndToolAreTakenAndGivenOnTheirPage);
-            await TestClean(CheckAWorkerHoldingAPackedCrateSaysSoAboveTheirHands);
+            await RunWorkerHandsUIChecks();
             await RunBarrelUIChecks();
             await RunBucketUIChecks();
             await RunCrateUIChecks();

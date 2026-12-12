@@ -5,14 +5,6 @@ namespace ChopChopMeow;
 
 /// <summary>Standing a body on a cabin's steps: how high the treads are, and a pose's boots fitted onto them so none sinks in.</summary>
 public static class StairSteps {
-    /// <summary>
-    /// Where the treads of a cabin's step and then its floor begin, in from the door point, each this much higher than the
-    /// last, as <see cref="WorldModels"/> builds the cabin.
-    /// </summary>
-    public static ReadOnlySpan<float> StepEdges => new[] { .4f, .62f, .8f };
-    public const float StepRise = .14f;
-    // A swinging boot rises onto a tread over this far ahead of its edge, so it clears the edge rather than snapping up at it.
-    private const float StepClearance = .12f;
     // A boot this high over the pose's ground has left it, and rises onto a tread ahead of its edge.
     private const float OffTheGround = .03f;
     // The body heads onto the other boot's tread this many metres per metre a boot lifting off behind rises, easing out
@@ -36,35 +28,13 @@ public static class StairSteps {
     /// <summary>Seconds a body new to the steps is given to settle onto them in one frame, so it starts where it stands.</summary>
     public const float Settle = 1;
 
-    /// <summary>Half the width of a cabin's step, which lies centred on its door point, and how far in from the door point the door itself is.</summary>
-    public const float StepHalfWidth = .5f, DoorDepth = .925f;
-
-    /// <summary>
-    /// How high a cabin's step, or its floor past the door, stands over the ground at <paramref name="from"/>, a spot measured from
-    /// the cabin's door point. A paw or boot in the air, <paramref name="lifted"/>, rises onto a tread ahead of its edge.
-    /// </summary>
-    public static float HeightAt(Vector2 from, bool lifted = false) {
-        float depth = -from.Dot(Doorways.OutOfDoor);
-        return Math.Abs(from.Dot(Doorways.AsideWay)) > StepHalfWidth && depth < DoorDepth ? 0 : StepGround(depth, StepEdges, StepRise, lifted ? StepClearance : 0);
-    }
-
-    /// <summary>How high steps rising <paramref name="rise"/> at each of <paramref name="edges"/>, depths along the way up, are at <paramref name="depth"/>.</summary>
-    public static float StepGround(float depth, ReadOnlySpan<float> edges, float rise) => StepGround(depth, edges, rise, 0);
-
-    /// <summary>The steps' height at <paramref name="depth"/>, rising onto each tread over <paramref name="ahead"/> before its edge.</summary>
-    private static float StepGround(float depth, ReadOnlySpan<float> edges, float rise, float ahead) {
-        float ground = 0;
-        foreach (float edge in edges)
-            ground += depth >= edge ? rise : ahead > 0 && depth > edge - ahead ? rise * Mathf.SmoothStep(0, 1, (depth - edge + ahead) / ahead) : 0;
-        return ground;
-    }
 
     /// <summary>
     /// A leg of a pose over the steps: its angles, where its toe is ahead of the hips and below them, how high its boot
     /// sole's lower end is above the ground the pose stands on, and how high that ground would have to be for the boot to
     /// rest on the steps with neither end in them, and how high the steps are <see cref="LookAhead"/> on from its toe the
     /// way it travels.
-    /// Once the boot is off the ground, each tread's rise is counted over <see cref="StepClearance"/> ahead of its edge.
+    /// Once the boot is off the ground, each tread's rise is counted over <see cref="CabinTreads.StepClearance"/> ahead of its edge.
     /// </summary>
     private readonly record struct Boot(ActorAnimation.LegAngles Leg, Vector2 Toe, float Clear, float Rests, float Ahead) {
         /// <summary>How high the ground under the pose would have to be for the boot to stand as high over its tread as the pose holds it over the pose's ground.</summary>
@@ -86,13 +56,13 @@ public static class StairSteps {
         float hips = pose.HipHeight;
         var leg = pose.Leg(left);
         var (toe, heel) = ActorAnimation.SoleOf(leg.Swing, leg.Knee, leg.Foot);
-        float clear = hips - Math.Max(toe.Y, heel.Y), ahead = StepClearance * Math.Clamp(clear / OffTheGround, 0, 1);
+        float clear = hips - Math.Max(toe.Y, heel.Y), ahead = CabinTreads.StepClearance * Math.Clamp(clear / OffTheGround, 0, 1);
         // Where the toe and heel are along the way up, the leg hanging to its own side of the hips.
         float aside = (left ? up.X : -up.X) * ActorAnimation.LegSide, toeAt = depth + up.Y * toe.X + aside, heelAt = depth + up.Y * heel.X + aside;
-        float rests = Math.Max(StepGround(toeAt, edges, rise, ahead) - hips + toe.Y, StepGround(heelAt, edges, rise, ahead) - hips + heel.Y);
+        float rests = Math.Max(CabinTreads.StepGround(toeAt, edges, rise, ahead) - hips + toe.Y, CabinTreads.StepGround(heelAt, edges, rise, ahead) - hips + heel.Y);
         // A boot swings the way the body moves: ahead, or behind it backing away.
         float travel = (backing ? -up.Y : up.Y) * LookAhead;
-        return new(leg, toe, clear, rests, StepGround(toeAt + travel, edges, rise));
+        return new(leg, toe, clear, rests, CabinTreads.StepGround(toeAt + travel, edges, rise));
     }
 
     /// <summary>

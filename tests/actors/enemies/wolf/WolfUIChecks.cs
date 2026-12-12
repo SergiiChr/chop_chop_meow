@@ -21,6 +21,8 @@ public partial class Game {
         await TestClean(CheckAWolfAtATuggedPlayersArmIsDrawnOnTheSideItHolds);
         await TestClean(CheckTheInsideWindowOpensWhenAWolfPriesAtTheDoor);
         await TestClean(CheckABittenPlayerIsKnockedAStepAndCannotWalkForAMoment);
+        await TestClean(CheckACalmWolfTurnsToTheWayItWalksAtAnyFrameRate);
+        await TestClean(CheckWolvesHoldingAPlayerAreDrawnWhereTheGameHasThem);
     }
 
     /// <summary>
@@ -111,5 +113,89 @@ public partial class Game {
         Require(away > PlayerControl.KnockLength * .6f,
             $"a bitten player should be knocked a step away from the wolf with the key toward it held, not be {away:0.00} m further from it");
         await WarpAndWait(home);
+    }
+
+    /// <summary>
+    /// A calm wolf that sets off the opposite way from where its body faces turns round where it stands and walks off, drawn
+    /// all the while where the game has it, at any frame rate: with time slowed to half, each frame moves it half as far,
+    /// as at twice the frame rate.
+    /// </summary>
+    private async Task CheckACalmWolfTurnsToTheWayItWalksAtAnyFrameRate() {
+        var home = Hosted.Player;
+        await CloseWithEsc();
+        float health = world.Health; RunUntilNight(Hosted);
+        RemoveWolves(Hosted, _ => true); ShutDens(Hosted);
+        var at = Terrain.Spawn - new Vector2(30, 30);
+        RemoveThings(Hosted, t => t.Pos.DistanceTo(at) < 12);
+        Warp(Hosted, at); await Frames(4);
+        Engine.TimeScale = .5;
+        // Drawn at first facing the player to its west, it patrols east and leaves the player alone.
+        var start = at + new Vector2(2, 0);
+        var wolf = PatrolWolf(Hosted, new Wolf { Pos = start, Heading = 0, Facing = Mathf.Pi, Shunned = { world.Me.Id } });
+        // The window's own copy of the wolf, the only one out, against where its view draws it.
+        float apart = 0;
+        await Until(() => {
+            if (world.Wolves.SingleOrDefault() is Wolf copy && view.DrawnAt(copy) is Vector2 drawn) apart = Math.Max(apart, drawn.DistanceTo(copy.Pos));
+            return wolf.Pos.DistanceTo(start) > 1.5f;
+        }, "a patrolling wolf walking 1.5 m east", 12);
+        float faced = ActorAnimation.Forward(view.ModelOf(world.Wolves.Single())!.Yaw).Dot(Vector2.Right);
+        RemoveWolves(Hosted, w => w == wolf);
+        Engine.TimeScale = 1;
+        Require(faced > .9f, $"a calm wolf that walked 1.5 m east should be drawn facing east at half the game's speed, not {faced:0.00} of the way");
+        Require(apart < .01f, $"a calm wolf turning round should be drawn where the game has it, not {apart:0.00} m from it");
+        await Frames(2);
+        RunUntilMorning(Hosted); SetNeeds(Hosted, health: health);
+        Warp(Hosted, home); await Frames(4);
+    }
+
+    /// <summary>
+    /// Every wolf at a badly hurt player stepping into a cabin is drawn where the game has it: the one tugging them back
+    /// out, the two holding their arms, the one that takes them down as the tug ends, and the pack feeding on them.
+    /// </summary>
+    private async Task CheckWolvesHoldingAPlayerAreDrawnWhereTheGameHasThem() {
+        var home = Hosted.Player;
+        await CloseWithEsc();
+        float health = world.Health; RunUntilNight(Hosted);
+        // Only the check's wolves come.
+        RemoveWolves(Hosted, _ => true); ShutDens(Hosted);
+        var at = Terrain.Spawn - new Vector2(30, 30);
+        RemoveThings(Hosted, t => t.Pos.DistanceTo(at) < 12);
+        var hut = Hosted.Add(ThingKind.Hut, at + new Vector2(0, -4));
+        Warp(Hosted, Doorways.DoorPoint(hut));
+        SetNeeds(Hosted, health: 45);
+        await Frames();
+        var tugger = WolfSteps.StepIntoBite(Hosted, hut, Vector2.Right * .8f);
+        var pack = new[] { new Vector2(-1, .2f), new Vector2(1, .2f) }.Select(from => PlaceWolf(Hosted, new Wolf { Pos = Hosted.Player + from })).ToList();
+        pack.Add(tugger);
+        // The window's own copies of the wolves against where its view draws them, until the pack has fed for two seconds.
+        var apart = new Dictionary<string, float>();
+        float fed = 0, fellApart = 0;
+        await Until(() => {
+            foreach (var copy in world.Wolves)
+                if (view.ModelOf(copy) is { Root.Visible: true } && view.DrawnAt(copy) is Vector2 drawn) {
+                    string doing = copy.Tugging ? "tugging" : copy.Side != 0 ? "holding an arm" : copy.Pinning ? copy.LungeFrom != Vector2.Zero ? "lunging to pin" : "pinning" : copy.Feeding ? "feeding" : "closing in";
+                    apart[doing] = Math.Max(apart.GetValueOrDefault(doing), drawn.DistanceTo(copy.Pos));
+                    // Once it has lunged in, the tugging wolf's jaws hold the waist as the player is drawn.
+                    if (copy.Tugging && world.Door == Doorway.Tugged && world.Me.DoorTime is > .4f and < 1.4f && view.ModelOf(copy) is WolfModel tugger && view.RigOf(world.Me.Id) is ActorRig held) {
+                        var jaws = tugger.Root.GlobalTransform * tugger.Bite;
+                        var waist = new Vector2(held.Root.GlobalPosition.X, held.Root.GlobalPosition.Z) - ActorAnimation.Forward(held.Root.Rotation.Y) * DoorTug.WaistBehind;
+                        apart["tugging, its jaws off the waist"] = Math.Max(apart.GetValueOrDefault("tugging, its jaws off the waist"), new Vector2(jaws.X, jaws.Z).DistanceTo(waist));
+                    }
+                }
+            if (world.Mauled) fed += (float)GetProcessDeltaTime();
+            // The window's copy of the player goes over the way the game has them, which the wolves on them are placed by.
+            if (world.Mauled && Hosted.Mauled) fellApart = Math.Max(fellApart, world.Me.DownedToward.DistanceTo(Hosted.Me.DownedToward));
+            // The player lives through the meal, so the check leaves no body behind.
+            if (Hosted.Health < 20) SetNeeds(Hosted, health: 40);
+            return fed > 2;
+        }, "a wolf tugging a badly hurt player out of a doorway, taking them down and the pack feeding", 12);
+        RemoveWolves(Hosted, pack.Contains);
+        RemoveThings(Hosted, t => t == hut); RunUntilMorning(Hosted); SetNeeds(Hosted, health: health);
+        await Until(() => !world.Mauled && world.Door == Doorway.None, "the player getting up once the wolves are gone", 4);
+        Warp(Hosted, home); await Frames(4);
+        float jaws = apart.Remove("tugging, its jaws off the waist", out float off) ? off : float.NaN;
+        Require(apart.Values.All(gap => gap < .01f), $"every wolf at a player should be drawn where the game has it, not as far from it as {string.Join(", ", apart.Select(pair => $"{pair.Value:0.00} m {pair.Key}"))}");
+        Require(jaws < .15f, $"a wolf tugging a player should be drawn with its jaws at their waist, not {jaws:0.00} m from it");
+        Require(fellApart < .01f, $"the window should draw a pinned player going over the way the game has them, not {fellApart:0.00} off it");
     }
 }
