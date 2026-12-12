@@ -61,7 +61,7 @@ public partial class Game {
     /// <summary>A pile's item list shows filled vessels and mixed crates, and keeps the icon when picking a filter.</summary>
     private async Task CheckFilledVesselsAndMixedCratesShowFilterIcons() {
         var pile = await OpenFilters(ThingKind.Pile);
-        await Click(Named("filter_add_in")!);
+        await Click("filter_add_in");
         string bottleOfWater = World.HoldingOf(Water.Empty, Water.Liquid);
         (string Entry, string Icon, string? Badge)[] choices = [
             (bottleOfWater, "water.png", null),
@@ -78,10 +78,10 @@ public partial class Game {
             Require(cell?.Icon?.ResourcePath.GetFile() == icon && corner?.Texture?.ResourcePath.GetFile() == badge,
                 $"{world.FilterName(entry)} should show {icon}{(badge == null ? "" : $" with {badge}")} in the item list.");
         }
-        await Click(Named($"pick_{bottleOfWater}")!);
+        await Click($"pick_{bottleOfWater}");
         await Until(() => Named($"filter_in_{bottleOfWater}") is ItemSlot { Icon: { } icon } && icon.ResourcePath.GetFile() == "water.png",
             "the bottle of water with its icon in the input row", 2);
-        await Click(Named("filters_close")!);
+        await Click("filters_close");
         RemoveThings(Hosted, t => t == pile);
         await CloseWithEsc();
     }
