@@ -18,7 +18,7 @@ public partial class Game {
     /// remove
     /// selector and lays it again beside where it was, and the gravel is the guest's.
     /// </summary>
-    private NetScene GravelPathNetScene => new("gravel-paths", () => GravelPathSteps.LayPath(Hosted, NetPath), HostSeesTheGuestMoveAPathTile, GuestMovesTheHostsPathTile);
+    private NetScene GravelPathNetScene => new("gravel-paths", () => GravelPathSteps.LayPath(Hosted, NetPath), HostSeesTheGuestMoveAPathTile, GuestMovesTheHostsPathTile, Slow: true);
 
     private async Task HostSeesTheGuestMoveAPathTile(PlayerState guest) {
         await Until(() => !Hosted.GravelPaths.Laid(NetPath) && Hosted.GravelPaths.Laid(NetLaid), "the guest taking up the host's path tile and laying it beside where it was", 90);

@@ -11,7 +11,7 @@ public partial class Game {
     /// <summary>
     /// The network scene of the shotgun: the guest aims and shoots at a wolf the host puts 3 m from it, the host decides what the pellets hit, and both windows see the shot and the wounded carcass.
     /// </summary>
-    private NetScene ShotgunNetScene => new("shotgun", null, HostSeesTheGuestShootAWolf, GuestShootsAWolfThroughTheHost);
+    private NetScene ShotgunNetScene => new("shotgun", null, HostSeesTheGuestShootAWolf, GuestShootsAWolfThroughTheHost, Slow: true);
 
     private async Task HostSeesTheGuestShootAWolf(PlayerState guest) {
         string gun = GiveShotgun(Hosted, guest, Shotguns.Barrels);

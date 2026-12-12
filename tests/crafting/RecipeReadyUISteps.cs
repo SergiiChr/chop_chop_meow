@@ -138,7 +138,10 @@ public partial class Game {
             GiveInput(item, amount); Settle();
             string carried = world.Data.VesselFor(item) is VesselDef v ? Vessels.First(world.Backpack, v.Empty, v.Liquid, Math.Min(amount, v.Capacity))! : item;
             await Carry(await ShownBagCellOf(carried), Named($"input_{item}")!);
-            await Until(() => cursor.Empty, $"{carried} put on the input slot of {id}", 2);
+            // The window empties its cursor before the server has the put: the checks after run on the server's station,
+            // so they wait for the item to reach it there, or for a batch that already took it.
+            await Until(() => cursor.Empty && (station.Inventory[item] >= amount || station.Processing),
+                $"{carried} put on the input slot of {id} reaching the server", 2);
         }
     }
 }

@@ -102,7 +102,7 @@ Lines have no length limit, in place of the global guide's 120 characters: C#, G
 - Every check runs on its own timer: a runner calls each check through `Checks.Test`, never directly, and UI checks through `TestClean` or `Test`, which call it.
   `Checks.Test` logs the check's time and stops the process when it runs past 20 seconds.
   Size a check for CI's slower runner, not for this machine: see [AGENTS.md](AGENTS.md#checks).
-  A check that needs longer is tagged `slow: true` for 180 seconds. The network runner times the connected gameplay scenes and the leave-and-reconnect check separately in the same session, since the lossy relay makes reconnects vary from 20 to over 130 seconds.
+  A check that needs longer is tagged `slow: true` for 180 seconds. A check run inside another has its own limit and pauses the outer one's clock, so a runner's limit does not shrink as parts are added. The network runner times each gameplay scene on its own, and a scene that needs longer sets `Slow` on its `NetScene`. The leave-and-reconnect check is timed separately, since the lossy relay makes reconnects vary from 20 to over 130 seconds.
   A runner that calls a feature's runner calls it plainly, and steps inside a scenario are not wrapped: timers do not nest, and a new one resets the outer check's.
   `./build.py` also stops a test stage that prints nothing for 240 seconds, so a run that hangs outside any check still stops, however long the stage takes on a slow runner.
 - A check over 50 lines is long: split it into one check per behaviour, or move its setup into steps. A longer one stays only when it is a single scenario that loses its point when split, and says so in its summary.
