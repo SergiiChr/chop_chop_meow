@@ -47,6 +47,9 @@ public abstract partial class WorkerPage(PageTools tools) : PagePanel(tools) {
 /// A card shows the worker's hat, name, wage, what they carry and the tool they hold, what they are doing, and their jobs as chips with each place's icon.
 /// </summary>
 public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
+    /// <summary>The side of a card's carry and tool slots.</summary>
+    private const int KitSlot = 44;
+
     protected override void Build() {
         RedrawOnChange(() => world.Workers.Count);
         var count = Style.Pill("", Style.BlueTag, Style.Rim, 13); count.MouseFilter = Control.MouseFilterEnum.Pass; count.TooltipText = "Townsfolk hired, of the most who will come";
@@ -70,13 +73,14 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
     private void WorkerCard(Worker w) {
         var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Style.Well); AddChild(card);
         var column = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; column.AddThemeConstantOverride("separation", 10); card.AddChild(column);
-        var top = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; top.AddThemeConstantOverride("separation", 12); column.AddChild(top);
+        // As tall as the carry and tool slots, so the card keeps its height as they show and hide.
+        var top = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, KitSlot) }; top.AddThemeConstantOverride("separation", 12); column.AddChild(top);
         top.AddChild(Style.Icon(Hardhat, 40));
         var text = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore }; text.AddThemeConstantOverride("separation", 0); top.AddChild(text);
         text.AddChild(Style.Text(w.Name, 18, Style.Ink, Style.Head));
         var status = Style.Text("", 13, Style.Tan); status.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; status.ClipText = true; text.AddChild(status);
-        var (carry, carried) = ItemSlot.Create($"carry_{w.Id}", 44); carry.MouseFilter = Control.MouseFilterEnum.Ignore; top.AddChild(carry);
-        var (tool, _) = ItemSlot.Create($"tool_{w.Id}", 44); tool.MouseFilter = Control.MouseFilterEnum.Ignore; top.AddChild(tool);
+        var (carry, carried) = ItemSlot.Create($"carry_{w.Id}", KitSlot); carry.MouseFilter = Control.MouseFilterEnum.Ignore; top.AddChild(carry);
+        var (tool, _) = ItemSlot.Create($"tool_{w.Id}", KitSlot); tool.MouseFilter = Control.MouseFilterEnum.Ignore; top.AddChild(tool);
         var wage = Style.Pill($"{w.Wage} /day", Style.BeigePill, Style.Ink, 13); wage.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; top.AddChild(wage);
         var chips = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; chips.AddThemeConstantOverride("h_separation", 6); chips.AddThemeConstantOverride("v_separation", 6); column.AddChild(chips);
         int number = 0;
