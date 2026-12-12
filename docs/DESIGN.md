@@ -1758,7 +1758,7 @@ The dropdown shows a pick at once and goes back to `Keep` if the server has not 
 The board lists recipe cards under a heading per `RecipeGroup`; `PageMemory.ClosedGroups` keeps the groups the player closed, for every board.
 Its list scrolls by itself: the board hands it to `SidePanel.ShowPageRows`, and `SidePanel.Fit` gives it the room the rest of the page leaves.
 The panel keeps the list's place while the page draws again, so a queue that turns the station leaves the list where it was scrolled to.
-A card shows only its product and name, its picture faded while `World.HasToolFor` or the backpack falls short; `RecipePopup` lists what a batch takes, one line each, and says where the tool is.
+A card shows only its product and name, its picture faded while `World.HasToolFor` or the backpack falls short; `RecipePopup` shows the recipe name, lists what a batch takes, one line each, and says where the tool is.
 Each row grows to fit its tallest card, including a wrapped name, with the text and icons centered vertically.
 A station's tool slots are drawn in the Tools window, which follows the panel (`StationPanel.ToolSlots`).
 `ToolsWindow` stands level with the page under the panel's title and opens rolled up: a roll of the blue board with an
@@ -1907,7 +1907,7 @@ Esc exits.
 
 ### Gravel paths
 
-Crush rocks (`gravel`, a steel hammer at the bench) makes 10 gravel from 1 stone.
+The Gravel recipe (`gravel`, a steel hammer at the bench) makes 10 gravel from 1 stone.
 The Stone bricks recipe (`stone_brick`, a steel chisel at the bench) makes 2 stone bricks and 1 gravel from 1 stone.
 The recipe map hangs each item under the first ingredient of its main recipe, and its details show any extra product or
 other recipe that makes it. The chisel cuts successively dressed faces on a bench blank as the batch advances.
