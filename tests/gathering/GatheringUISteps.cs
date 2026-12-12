@@ -6,6 +6,13 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
+    /// <summary>Looks up the named choice on the resource list.</summary>
+    private Button? ResourceChoice(string name) => resourceList.FindChild(name, true, false) as Button;
+
+    /// <summary>Waits for the named choice to be ready to click.</summary>
+    private async Task<Button> ShownResourceChoice(string name) =>
+        (await Until(() => ResourceChoice(name), button => button?.IsVisibleInTree() == true, $"the resource list showing {name}", 3))!;
+
     /// <summary>
     /// Puts a resource of a kind at an offset from where the player starts, holds right mouse on it until its blow is
     /// heard, and returns it with the point held and where the end of the player's tool, as <paramref name="toolEnd"/>

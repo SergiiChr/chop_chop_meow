@@ -188,7 +188,7 @@ public static class GatheringChecks {
         world.Assign(worker, tree);
 
         // Two gather cycles at the player's pace: 4 wood, then the last one.
-        SafeTick(world, data.GatherSeconds * 2 / data.Items[worker.Tool].Speed + .3f);
+        SafeTick(world, data.GatherSeconds * 2 / data.Items[worker.Tool].Speed + .3f, until: () => tree.Remaining == 0);
         Require(worker.Bag["wood"] == 5 && tree.Remaining == 0,
                 "gathering worker should collect actual wood from its assigned resource");
         SafeTick(world, .1f);
@@ -321,7 +321,7 @@ public static class GatheringChecks {
         var worker = AddWorker(world, station.Pos);
         world.Assign(worker, leaves);
         world.Player = new Vector2(30, 30);
-        SafeTick(world, 20);
+        SafeTick(world, 20, until: () => worker.Tool == "rake" && leaves.Remaining < World.LeavesPerSpot);
         Require(worker.Tool == "rake" && leaves.Remaining < World.LeavesPerSpot, "a worker should fetch the rake and rake leaves");
     }
 

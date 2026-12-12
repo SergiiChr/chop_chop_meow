@@ -104,7 +104,8 @@ public static class NettleChecks {
 
     private static void CheckWorkerPicksNettlesOnlyWithAShovelFromTheRack(GameData data) {
         var (world, nettle, chest, rack, picker) = NettleYard(data);
-        Work(world, 20, () => picker.Status.Contains("shovel"));
+        // Let as much time pass as a worker would have to pick the nettle.
+        Work(world, 20);
         Require(world.Find(nettle.Id) != null && picker.Status.Contains("shovel"), $"a picker with no shovel to take should wait for one: {picker.Status}");
         rack.Inventory.Add("steel_shovel", 1);
         Work(world, 60, () => chest.Inventory["nettle"] > 0);

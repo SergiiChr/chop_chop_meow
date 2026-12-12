@@ -44,7 +44,7 @@ public partial class Game {
         await Until(() => view.PickWorker(view.Screen(worker.Pos, 1))?.Id == worker.Id, "the worker appearing where their model can be clicked", 2);
         await Click(view.Screen(worker.Pos, 1));
         await Click(FindButton(panel, "Gather…")!);
-        await Click(ResourceChoice("gather_manual"));
+        await Click(await ShownResourceChoice("gather_manual"));
         var point = view.Screen(picked.Pos, .35f);
         Require(view.Pick(point)?.Id == picked.Id, "The picked berry bush must be selectable.");
         await Click(point);
@@ -66,14 +66,14 @@ public partial class Game {
         await Click(view.Screen(worker.Pos, 1));
         var gather = FindButton(panel, "Gather…")!;
         await Click(gather);
-        await Until(() => resourceList.Visible && ResourceChoice("gather_manual").GetGlobalRect().HasArea(),
+        await Until(() => resourceList.Visible && ResourceChoice("gather_manual")?.GetGlobalRect().HasArea() == true,
             "the resource list laying out its choices beside the worker page", 2);
         Require(modeLabel.GetChildren().OfType<Label>().Any(label => label.IsVisibleInTree() &&
             label.Text == "Click on a resource for a worker to gather. Or choose one from the list."),
             "The gathering prompt must use the approved wording in full.");
         var list = resourceList.GetGlobalRect();
-        Require(panel.Visible && resourceList.Visible && ResourceChoice("gather_manual").IsVisibleInTree() &&
-            ResourceChoice("gather_berries").IsVisibleInTree(),
+        Require(panel.Visible && resourceList.Visible && ResourceChoice("gather_manual")?.IsVisibleInTree() == true &&
+            ResourceChoice("gather_berries")?.IsVisibleInTree() == true,
             "Gather… must open the list, starting with Pick manually, and keep the worker's page open.");
         Require(list.End.X <= panel.GetGlobalRect().Position.X && Mathf.Abs(list.End.Y - gather.GetGlobalRect().End.Y) < 1,
             $"The list must sit left of the page, level with the bottom of Gather…: list {list}, button {gather.GetGlobalRect()}.");
@@ -82,8 +82,7 @@ public partial class Game {
         Require(!resourceList.Visible && panel.Visible && worker.Jobs.Count == 0,
             "Escape must close the list without giving a work order, leaving the worker's page open.");
         await Click(FindButton(panel, "Gather…")!);
-        await Until(() => resourceList.Visible && ResourceChoice("gather_berries").IsVisibleInTree(), "the resource list showing berries", 2);
-        await Click(ResourceChoice("gather_berries"));
+        await Click(await ShownResourceChoice("gather_berries"));
         await Until(() => world.Workers.Single(w => w.Id == worker.Id).Jobs.OfType<Duty>().Any(d => d.Job == JobKind.Gather && d.Kind == ThingKind.Berries),
             "the worker receiving the berry-gathering job from the list", 3);
         await Until(() => !resourceList.Visible, "choosing berries closing the resource list", 2);
@@ -110,7 +109,7 @@ public partial class Game {
         await Click(FindButton(panel, "Gather…")!);
         await Until(() => resourceList.Visible && !view.MouseLook, "the resource list appearing with the pointer free", 2);
         Require(resourceList.Visible && !view.MouseLook, "Gather… in first person must show the list with the pointer free.");
-        await Click(ResourceChoice("gather_manual"));
+        await Click(await ShownResourceChoice("gather_manual"));
         await Until(() => view.MouseLook && !panel.Visible && !resourceList.Visible, "Pick manually closing the page and the list for aiming", 2);
         LookAlong(heading);
         await Until(() => view.FirstPersonForward.Dot(heading) > .99f, "turning toward a tree to pick it", 2);
@@ -119,8 +118,7 @@ public partial class Game {
 
         Require(panel.Visible && panel.HeadingTitle.Text == worker.Name, "Picking the tree must return to the worker's page.");
         await Click(FindButton(panel, "Gather…")!);
-        await Until(() => resourceList.Visible && ResourceChoice("gather_berries").IsVisibleInTree(), "the resource list showing berries", 2);
-        await Click(ResourceChoice("gather_berries"));
+        await Click(await ShownResourceChoice("gather_berries"));
         await Until(() => worker.Jobs.OfType<Duty>().Any(d => d.Job == JobKind.Gather && d.Kind == ThingKind.Berries),
             "the worker receiving a berry order chosen with the pointer in first person", 3);
 
@@ -134,7 +132,6 @@ public partial class Game {
         await WarpAndWait(home);
     }
 
-    private Button ResourceChoice(string name) => (Button)resourceList.FindChild(name, true, false);
     /// <summary>Holding the right mouse button on a tree or a ripe farm plot walks over and works it.</summary>
     private async Task CheckRightClickGathersTreeAndHarvestsFarm() {
         var home = Hosted.Player;

@@ -21,11 +21,13 @@ public partial class Game {
     /// <summary>The world of the server this window runs for the check, which the check sets up directly.</summary>
     private World Hosted => hosted?.World ?? throw new InvalidOperationException("No server is running in this window.");
 
+    /// <summary>The window's player in the server's world.</summary>
+    private PlayerState HostedMe => Hosted.PlayerById(world.Me.Id)!;
+
     /// <summary>Moves the hosted player and waits for the window to receive the new position.</summary>
     private async Task WarpAndWait(Vector2 position) {
         SetupSteps.Warp(Hosted, position);
         int warp = Hosted.Me.Warp;
-        Settle();
         await Until(() => world.Me.Warp == warp && world.Player.IsEqualApprox(position), $"the window showing the player at {position}", 3);
     }
 
@@ -57,6 +59,7 @@ public partial class Game {
     private static int CheckPort => Launch.Value("--port") is string port ? int.Parse(port) : Net.DefaultPort;
 
     private static string SignalPath(string name) => $"user://{Launch.FilePrefix}signal-{name}";
+    private const double FilePollSeconds = .02;
 
     /// <summary>Tells the other network check process that this one reached a point, for the times the game itself cannot carry the news.</summary>
     private static void Signal(string name, string? said = null) {
@@ -69,7 +72,7 @@ public partial class Game {
         string path = SignalPath(name);
         string said = await Until(
             () => Godot.FileAccess.FileExists(path) ? Godot.FileAccess.GetFileAsString(path) : "",
-            text => text.Length > 0, $"the other process signalling {name}", 90, pollingSeconds: .02);
+            text => text.Length > 0, $"the other process signalling {name}", 90, pollingSeconds: FilePollSeconds);
         DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(path));
         return said;
     }

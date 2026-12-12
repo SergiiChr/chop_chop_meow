@@ -36,15 +36,21 @@ public partial class Game {
     private async Task<(bool Met, T Value)> TryUntil<T>(Func<T> read, Func<T, bool> done, double seconds, double pollingSeconds = 0) {
         ulong deadline = Time.GetTicksMsec() + (ulong)(seconds * 1000);
         ulong interval = (ulong)Math.Ceiling(pollingSeconds * 1000);
-        while (true) {
-            T value = read();
-            if (done(value)) return (true, value);
+        T value = read();
+        while (!done(value)) {
             ulong now = Time.GetTicksMsec();
             if (now >= deadline) return (false, value);
             ulong next = Math.Min(now + interval, deadline);
             Settle(deadline);
-            do { await NextFrame(); } while (Time.GetTicksMsec() < next);
+            if (Time.GetTicksMsec() >= deadline) return (false, value);
+            do {
+                await NextFrame();
+                now = Time.GetTicksMsec();
+            } while (now < next);
+            if (now > deadline) return (false, value);
+            value = read();
         }
+        return (true, value);
     }
 
     private async Task KeyStroke(Key key) {

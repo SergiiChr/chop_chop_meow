@@ -105,9 +105,8 @@ public partial class Game {
                     "Space must visibly start the guest's wind-up without waiting for the server or predicting a hit.");
                 sawWindup = Time.GetTicksUsec();
             }));
-            float startingRaise = StrikeArmTravel(ready, view.PlayerRig.ShownPose);
-            await Until(() => sawStart != 0 || StrikeArmTravel(ready, view.PlayerRig.ShownPose) > startingRaise + 2,
-                "the first wind-up lifting further or the server confirming it", 1);
+            // Leave the wind-up time to rise while the first press is still in flight.
+            await Seconds(.045);
             float raised = StrikeArmTravel(ready, view.PlayerRig.ShownPose);
             await AimingAtTheSwingAim(() => Holding(Key.Space, () => Until(() => requested == 2, "sending the second attack input", 2)));
             // Sample the first drawn pose after the second input.

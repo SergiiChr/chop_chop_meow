@@ -202,7 +202,7 @@ internal static class TunnelCrewChecks {
 
     private static void CheckBackedUpPilesDoNotLoseStoneAndResumeWhenStorageOpens(GameData data) {
         var (world, site, crew) = TunnelCrewSteps.NearHourlyBatch(data, 2);
-        Work(world, 60);
+        Work(world, 60, () => site.Progress >= 2 * data.HourSeconds && site.TunnelRubble > 64 && crew.Any(w => w.Bag["stone"] == 12));
         Require(site.Progress >= 2 * data.HourSeconds && site.TunnelRubble > 64 && crew.Any(w => w.Bag["stone"] == 12),
             "a worker must be able to shovel the next hourly batch while a carrier waits for accepting storage");
         var loaded = EmptyWorld(data);

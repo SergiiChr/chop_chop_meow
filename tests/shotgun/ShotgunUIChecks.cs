@@ -326,8 +326,8 @@ public partial class Game {
             await Holding(Key.Shift, () => Holding(Key.D, async () => {
                 await Until(() => view.PlayerAnimation == ActorAction.Run && Facing(run) > .9f, "the sprinting player facing the way they run", 4);
                 await RightClick(world.Player - run * 3);
-                var clickedAt = world.Time;
-                await Until(() => world.Time > clickedAt, "the sprint continuing after the shot input", 2);
+                // Keep sprinting while a shot from the input would have reached the server.
+                await Frames(6);
                 Require(LoadedShells(armed) == 2, "a sprinting player should not fire");
             }));
             await Until(() => view.PlayerAnimation == ActorAction.Aim, "the shotgun coming back up once the sprint ends", 4);

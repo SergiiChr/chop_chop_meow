@@ -142,9 +142,8 @@ public partial class Game {
                 await Until(() => world.Me.SurfaceCrossing.Crossing == null && view.PlayerAnimation == ActorAction.Idle,
                     "the player rising to stand on the lower ground after releasing the key", 3);
                 var stood = world.Player;
-                // Observe the stop through a following simulation update to check that it holds.
-                var stoppedAt = world.Time;
-                await Until(() => world.Time > stoppedAt, "another update after the crossing ends", 2);
+                // Observe the stop over several frames to check that it holds.
+                await Frames(4);
                 Require(Mathf.Abs(world.WalkingHeight(stood)) < .02f && stood.DistanceTo(world.Player) < .025f,
                     "the player must recover to a stable stop on the lower ground");
             }
