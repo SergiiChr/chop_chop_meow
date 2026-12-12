@@ -1462,7 +1462,7 @@ public sealed partial class World {
     private string? FuelFromBackpack(Thing t, RecipeDef r, Dictionary<string, int> inputs, bool say = true) {
         if (t.Burner?.First() is string held) {
             if (r.Fuels.Contains(held)) return held;
-            if (say) Say($"The fuel slot holds {Lower(Data.Name(held))}, which {Lower(r.Name)} cannot burn. Take it out first.");
+            if (say) Say($"The fuel slot holds {Lower(Data.Name(held))}, which the {r.Name} recipe cannot use as fuel. Take it out first.");
             return null;
         }
         foreach (string fuel in r.Fuels) if (S.Backpack[fuel] > inputs.GetValueOrDefault(fuel)) return fuel;
@@ -1937,7 +1937,7 @@ public sealed partial class World {
     internal bool FuelTakes(Thing t, string item) => FuelFits(t, item) && (t.Burner?.First() is not string held || held == item);
     /// <summary>Why a fuel slot will not take an item: it burns only fuel, one kind at a time.</summary>
     public string? FuelBlock(Thing t, string item) =>
-        !FuelFits(t, item) ? (Data.Recipes.TryGetValue(t.Recipe, out var r) ? $"{r.Name} burns {FuelWords(r.Fuels)}." : "The fuel slot only takes fuel.") :
+        !FuelFits(t, item) ? (Data.Recipes.TryGetValue(t.Recipe, out var r) ? $"The {r.Name} recipe burns {FuelWords(r.Fuels)}." : "The fuel slot only takes fuel.") :
         t.Burner?.First() is string held && held != item ? $"The fuel slot holds {Data.Name(held).ToLowerInvariant()}. Take it out first." : null;
     /// <summary>Coins kept for wages in every signpost's wage slot.</summary>
     public int WageCoins {
