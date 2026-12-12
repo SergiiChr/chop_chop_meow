@@ -47,9 +47,9 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 65;
+    private const int Protocol = 68;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
-    private const float MaxStep = 3;
+    internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
     private const int History = 192;
     /// <summary>Largest update sent unreliably; ENet splits anything bigger, and losing any piece loses all of it.</summary>
@@ -136,7 +136,11 @@ public partial class Net : Node {
     private readonly List<object> gone = new();
     private readonly HashSet<int> biteTargets = new();
 
-    public Net() { applied = updates.Empty(); }
+    /// <remarks>
+    /// It runs ahead of every other node each frame, so the copy has glided on before the view draws it, and every body is
+    /// drawn where the copy has it that frame.
+    /// </remarks>
+    public Net() { applied = updates.Empty(); ProcessPriority = -1; }
 
     public bool Online => Multiplayer.MultiplayerPeer is not OfflineMultiplayerPeer;
     /// <summary>Kept apart from IsServer, which errors once a lost connection has closed the peer.</summary>
@@ -423,6 +427,7 @@ public partial class Net : Node {
         if (!Online) return;
         float dt = Math.Min((float)delta, .1f);
         foreach (var (owner, goal) in goals) Place(owner, Glide(Position(owner), goal, dt));
+        if (!Hosting) World.DoorTug.KeepHeld();
         foreach (var p in World.Players)
             if (walks.TryGetValue(p.Id, out var walk) && walk.Warp == p.Warp) using (World.ActAs(p))
                 if (p.CaveFloor == null) World.MoveTo(Glide(p.Pos, walk.At, dt));
@@ -445,7 +450,9 @@ public partial class Net : Node {
     }
 
     /// <summary>Most of the way there each frame, so thirty updates a second read as steady movement; a long way off is a jump.</summary>
-    internal static Vector2 Glide(Vector2 from, Vector2 to, float dt) => from.DistanceTo(to) > MaxStep ? to : from.Lerp(to, 1 - MathF.Exp(-dt * 12));
+    internal static Vector2 Glide(Vector2 from, Vector2 to, float dt) => from.DistanceTo(to) > MaxStep ? to : from.Lerp(to, 1 - MathF.Exp(-dt * GlideRate));
+    /// <summary>How fast a copy glides to each update, as a rate a second.</summary>
+    internal const float GlideRate = 12;
 
     /// <summary>Sends an action with the player's position and sprint state rather than waiting for the next walk report.</summary>
     private void Send(Command c) {

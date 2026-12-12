@@ -333,10 +333,10 @@ public partial class SidePanel : MovableWindow {
         return ToolsWindow.Content;
     }
 
-    /// <summary>Shows the Worker assignment window and gives the column a page fills it with; <paramref name="close"/> is what its close button does.</summary>
-    public VBoxContainer ShowWorkers(Action close) {
+    /// <summary>Gives the page the Worker assignment window to fill and sets what its close button does.</summary>
+    public WorkerWindow ShowWorkers(Action close) {
         Workers.Close = close;
-        return Workers.Content;
+        return Workers;
     }
 
     /// <summary>
@@ -350,7 +350,7 @@ public partial class SidePanel : MovableWindow {
         scrollArea.GetVScrollBar().ValueChanged += at => pageOffset = (int)at;
     }
 
-    private async void RestoreScroll(ScrollContainer scrollArea, int offset) {
+    internal async void RestoreScroll(ScrollContainer scrollArea, int offset) {
         if (offset == 0) return;
         // Until its rows and the room around them have their size the list cannot scroll that far, so it stays out of sight
         // for those few frames rather than show from the top.

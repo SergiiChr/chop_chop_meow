@@ -12,6 +12,8 @@ public sealed class Beach(World world) {
     public const int SandPerSquare = 10;
     /// <summary>How far high tide reaches past the inland edge of the sand so it covers whole squares.</summary>
     internal const float CrestMargin = 1.3f;
+    /// <summary>How far inland of the coastline, in metres, no tide brings the sea up the valley.</summary>
+    private const float BeyondTide = 22;
     private readonly List<int> flooded = [];
     private const float LowLevel = .018f, HighLevel = .5f;
 
@@ -39,6 +41,15 @@ public sealed class Beach(World world) {
     /// <summary>How far inland high tide moves the coast from its original waterline at this point across the valley.</summary>
     internal static float HighTideShift(float across) => Terrain.SandWidth(across) + CrestMargin;
 
+    /// <summary>Whether the full moon's tide can reach the middle or rim of a tree's base.</summary>
+    internal static bool CoversTreeBaseAtHighTide(Vector2 center, float radius) {
+        if (Terrain.Along(center) + radius < Terrain.CoastLine - BeyondTide) return false;
+        if (Covered(center, 1)) return true;
+        for (int side = 0; side < 8; side++)
+            if (Covered(center + Vector2.FromAngle(side * (Mathf.Tau / 8)) * radius, 1)) return true;
+        return false;
+    }
+
     /// <summary>The tide share at which water reaches the sand below this point, or above 1 past the sand's edge.</summary>
     internal static float TideOverSand(Vector2 at, float across, float fromWaterline) =>
         fromWaterline < -Terrain.SandWidth(across) ? 1.25f
@@ -49,8 +60,7 @@ public sealed class Beach(World world) {
     /// The water deepens a metre every eight from its edge, over the flat sand the tide covers as over the sea floor.
     /// </summary>
     internal float Depth(Vector2 at) {
-        // No tide brings the sea this far up the valley.
-        if (Terrain.Along(at) < Terrain.CoastLine - 22) return 0;
+        if (Terrain.Along(at) < Terrain.CoastLine - BeyondTide) return 0;
         float tide = Tide, level = LevelAtTide(tide);
         if (SandIsland.NearShore(at)) return Math.Max(0, level - SandIsland.Height(at));
         float across = Terrain.Across(at);

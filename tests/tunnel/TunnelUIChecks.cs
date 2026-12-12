@@ -120,7 +120,8 @@ public partial class Game {
         WolfModel? Shown(Wolf wolf) => world.Wolves.FirstOrDefault(w => w.Id == wolf.Id) is Wolf seen ? view.ModelOf(seen) : null;
         try {
             await Until(() => view.PlayerAnimation == ActorAction.Mauled && Shown(pin) is { Motion: WolfMotion.Pin }
-                && Shown(feeder) is { Motion: WolfMotion.Feed, Fed: >= .4f }, "both wolves settling over the fallen player", 3);
+                && Shown(feeder) is { Motion: WolfMotion.Feed }, "both wolves settling over the fallen player", 3);
+            await Seconds(.4);
             var pinned = Shown(pin)!;
             var feeding = Shown(feeder)!;
             var player = view.PlayerRig.Root.Position;

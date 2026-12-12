@@ -293,36 +293,38 @@ public static class GatheringChecks {
         Require(world.Find(stones[0].Id) == null && world.Find(sticks[0].Id) == null, "a picked-up stone or stick should be gone");
     }
 
-    /// <summary>Leaves lie under oaks, come three times as fast with a rake as by hand, and fall again every day.</summary>
+    /// <summary>Leaves lie under oaks, come three times as fast with a rake as by hand, and fall again at dawn under live oaks.</summary>
     private static void CheckRakeClearsLeavesWhichFallAgain(GameData data) {
-        var fresh = new World(data);
-        var oaks = fresh.Things.Where(t => t.Kind == ThingKind.Tree && t.Id % 3 == 0).Select(t => t.Pos + World.LeafOffset).ToHashSet();
-        var patches = fresh.Things.Where(t => t.Kind == ThingKind.LeafSpot).ToList();
-        Require(patches.Count > oaks.Count * .8f && patches.All(p => oaks.Contains(p.Pos)), "oaks should drop patches of leaves beside their trunks");
-        var world = EmptyWorld(data);
-        var leaves = world.Add(ThingKind.LeafSpot, new Vector2(10, 10), World.LeavesPerSpot);
-        world.Player = leaves.Pos;
-        Require(world.GatherBlock(leaves) == null, "leaves should be gathered by hand without a rake");
-        world.Gather(leaves, data.GatherSeconds); world.Gather(leaves, data.GatherSeconds);
-        Require(world.Backpack["leaves"] == 0, "leaves by hand should take longer than two rake strokes");
-        world.Gather(leaves, data.GatherSeconds);
-        Require(world.Backpack["leaves"] == 4, "leaves by hand should come in three times a rake stroke's time");
-        Give(world, "rake", 1);
-        world.Gather(leaves, data.GatherSeconds);
-        Require(world.Backpack["leaves"] == 8, "a rake should gather leaves in one stroke's time");
-        GatherUntil(world, leaves, "leaves", World.LeavesPerSpot);
-        Require(leaves.Remaining == 0 && world.GatherBlock(leaves) != null, "a raked patch should be empty until it refills");
-        SafeTick(world, data.DaySeconds - world.Time % data.DaySeconds + 1);
-        Require(leaves.Remaining == World.LeavesPerSpot, "leaves should fall again by the next day");
+        var valley = new World(data) { Diary = { Quiet = true } };
+        var oaks = valley.Things.Where(t => t.Kind == ThingKind.Tree && t.Id % World.TreeSpecies == 0).Select(t => t.Pos + World.LeafOffset).ToHashSet();
+        var spots = valley.ThingsOf(ThingKind.LeafSpot);
+        Require(spots.Count > oaks.Count * .8f && spots.All(spot => oaks.Contains(spot.Pos)), "oaks should drop leaf spots beside their trunks");
+        var spot = spots[0];
+        valley.Player = spot.Pos;
+        Require(valley.GatherBlock(spot) == null, "leaves should be gathered by hand without a rake");
+        valley.Gather(spot, data.GatherSeconds); valley.Gather(spot, data.GatherSeconds);
+        Require(valley.Backpack["leaves"] == 0, "leaves by hand should take longer than two rake strokes");
+        valley.Gather(spot, data.GatherSeconds);
+        Require(valley.Backpack["leaves"] == 4, "leaves by hand should come in three times a rake stroke's time");
+        Give(valley, "rake", 1);
+        valley.Gather(spot, data.GatherSeconds);
+        Require(valley.Backpack["leaves"] == 8, "a rake should gather leaves in one stroke's time");
+        GatherUntil(valley, spot, "leaves", World.LeavesPerSpot);
+        Require(spot.Remaining == 0 && valley.GatherBlock(spot) == "Raked clean. More leaves fall by tomorrow.",
+            "an empty leaf spot under a live oak should promise fresh leaves");
+        RunUntilDawn(valley);
+        Require(spot.Remaining == World.LeavesPerSpot, "leaves should fall again at dawn under a live oak");
 
+        var world = EmptyWorld(data);
+        var workerSpot = world.Add(ThingKind.LeafSpot, new Vector2(10, 10), World.LeavesPerSpot);
         var station = TakeEverything(world, world.Add(ThingKind.Toolstation, new Vector2(14, 10)));
         station.Inventory.Add("rake", 1);
         TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(12, 12)));
         var worker = AddWorker(world, station.Pos);
-        world.Assign(worker, leaves);
+        world.Assign(worker, workerSpot);
         world.Player = new Vector2(30, 30);
-        SafeTick(world, 20, until: () => worker.Tool == "rake" && leaves.Remaining < World.LeavesPerSpot);
-        Require(worker.Tool == "rake" && leaves.Remaining < World.LeavesPerSpot, "a worker should fetch the rake and rake leaves");
+        SafeTick(world, 20, until: () => worker.Tool == "rake" && workerSpot.Remaining < World.LeavesPerSpot);
+        Require(worker.Tool == "rake" && workerSpot.Remaining < World.LeavesPerSpot, "a worker should fetch the rake and rake leaves");
     }
 
     private static void CheckBerryBushesStartAlikeAndRegrowWhateverIsPicked(GameData data) {

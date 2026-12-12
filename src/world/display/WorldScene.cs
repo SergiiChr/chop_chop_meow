@@ -561,6 +561,8 @@ public partial class WorldView {
     /// <summary>The player a wolf close-up leaps at, punches it or lies under it.</summary>
     private readonly ActorState reviewPerson = new();
     private float reviewGround, reviewLunge;
+    /// <summary>The way the game has turned the galloping wolf of <c>wolf turn</c>, and how fast it turns.</summary>
+    private float reviewFacing = Mathf.Pi / 2, reviewTurning;
 
     /// <summary>The speeds clip's pace: stand, walk, trot, gallop, then slow back down to a stand over 11 seconds.</summary>
     private static float ReviewSpeeds(float time) {
@@ -602,7 +604,8 @@ public partial class WorldView {
             case "wolf feed": {
                     // Tearing at the side of the fallen player's belly.
                     wolf.Feed(Elapsed, dt, false);
-                    (place, wolf.Yaw) = FeedingSpots.OnTheBody(wolf, FeedingSpots.BodyLine(reviewPerson), .4f, 1);
+                    var (feeds, facing) = WolfFeeding.Seat(WolfFeeding.Lying(reviewPerson.Position, ActorAnimation.Forward(reviewPerson.Yaw)), WolfFeeding.SideSpot(8, BodySide.Left));
+                    (place, wolf.Yaw) = (wolf.StandsAt(feeds), ActorAnimation.Yaw(Vector2.FromAngle(facing), 0));
                     wolf.Root.Rotation = new Vector3(0, wolf.Yaw, 0);
                     person = ActorAction.Devoured; downed = 1;
                     break;
@@ -618,11 +621,11 @@ public partial class WorldView {
                         wolf.Pinned = 0; wolf.Stand(Elapsed, dt, true);
                     } else if (air <= 0) wolf.Move(dt * (3 - WolfSnap.ThroatJawsAhead - .12f) / length, dt, true, false);
                     else if (progress < 1)
-                        wolf.Leap(progress, dt, jawsUp: FallBackView.Throat(Vector3.Zero, Vector2.Up, 0).Y);
+                        wolf.Leap(progress, dt, jawsUp: Knockdown.Throat(Vector3.Zero, Vector2.Up, 0).Y);
                     else {
                         wolf.Pinned += dt;
                         PinAt(wolf, Vector2.Zero, FeedingSpots.PawsOnChest(wolf, reviewRigs[0]), Elapsed, dt);
-                        place = AtTheThroat(wolf, Vector2.Zero);
+                        place = To3(WolfHunt.OverThroat(Vector2.Zero, track, wolf.Pinned));
                         person = wolf.Pinned < ActorAnimation.FallBackSeconds ? ActorAction.FallBack
                             : ActorAction.Mauled;
                         downed = wolf.Pinned;
@@ -686,7 +689,10 @@ public partial class WorldView {
                     float way = Elapsed % ReviewTurnLoop < ReviewTurnLoop / 2 ? 1 : -1;
                     var moved = track * (way * ReviewGallop * dt);
                     reviewGround += way * ReviewGallop * dt;
-                    if (wolf.TurnToward(moved, moved, dt, true, true, false)) wolf.Brake(moved.Length(), dt); else wolf.Move(moved.Length(), dt, true, false);
+                    // The game turns the body, the model draws it.
+                    reviewFacing = WolfTurns.Toward(reviewFacing, ref reviewTurning, moved.Angle(), WolfTurns.FastTurn, dt);
+                    if (wolf.Face(ActorAnimation.Yaw(Vector2.FromAngle(reviewFacing), wolf.Yaw), ActorAnimation.Yaw(moved, wolf.Yaw), moved, dt, true, false)) wolf.Brake(moved.Length(), dt);
+                    else wolf.Move(moved.Length(), dt, true, false);
                     wolf.Root.Rotation += new Vector3(0, Mathf.DegToRad(ReviewTurn), 0);
                     place = To3(track * reviewGround);
                     break;

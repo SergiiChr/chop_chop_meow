@@ -25,7 +25,7 @@ public partial class Game {
         PumpFully(Hosted, netPipePump!);
         Hosted.Player = stood;
         await Until(() => !Hosted.SteelPipes.Laid(NetPipeSouth) && Hosted.SteelPipes.RotationAt(NetPipeEast) == Mathf.Pi
-            && Hosted.SteelPipes.ShapeAt(NetPipeEast) == PipeShape.Cross,
+            && Hosted.SteelPipes.ShapeAt(NetPipeEast) == PipeShape.Elbow,
             "the guest taking up the south pipe and laying it east of the host's pipe", 90);
         Require(world.Backpack["steel_pipe"] == 0 && guest.Backpack["steel_pipe"] == 0,
             "The lifted pipe must go back into the ground without reaching the host's backpack.");
@@ -64,10 +64,10 @@ public partial class Game {
         Require(world.Construction.Remove(removal), "The guest should be able to take up the host's pipe in reach.");
         await Until(() => !world.SteelPipes.Laid(NetPipeSouth) && world.Backpack["steel_pipe"] == 1,
             "the server taking up the south pipe and giving it to the guest");
-        world.Construction.Build(ThingKind.SteelPiping, NetPipeEast, Mathf.Pi, PipeShape.Cross);
+        world.Construction.Build(ThingKind.SteelPiping, NetPipeEast, Mathf.Pi, PipeShape.Elbow);
         await Until(() => world.SteelPipes.RotationAt(NetPipeEast) == Mathf.Pi
-            && world.SteelPipes.ShapeAt(NetPipeEast) == PipeShape.Cross && world.Backpack["steel_pipe"] == 0,
-            "the server laying the guest's pipe facing west");
+            && world.SteelPipes.ShapeAt(NetPipeEast) == PipeShape.Elbow && world.Backpack["steel_pipe"] == 0,
+            "the server laying the guest's elbow with a west opening");
         Require(world.SteelPipes.ConnectionMask(NetPipe) == 0b0000_0001,
             "Moving the pipe must move its connection from the south side to the east side.");
         await Until(() => world.PipeReading(NetJam).Liters == 1 && world.PipeLiquid(NetJam) == BerryJam.Liquid,
