@@ -1169,12 +1169,12 @@ public sealed partial class World {
     internal bool WorkSpotOccupied(Thing station) {
         bool glass = GlassBlowing.IsRecipe(station);
         var me = Me;
-        if (glass && station.GlassBlower != 0) return station.GlassBlower != me.Id;
+        if (glass && station.GlassBlower != 0 && station.GlassBlower != me.Id) return true;
         if (glass ? glassBlowing.CrewBlower(station) != 0 : CrewHammers(station)) return true;
         foreach (var player in S.Players) {
             if (player == me) continue;
             using var acting = ActAs(player);
-            if (!Occupied && (glass ? GlassBlowing.AtBlowStand(this, station) : AtStation(station))) return true;
+            if (!Occupied && (glass ? glassBlowing.AtBlowStand(station) : AtStation(station))) return true;
         }
         return false;
     }

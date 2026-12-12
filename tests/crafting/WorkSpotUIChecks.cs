@@ -11,6 +11,7 @@ public partial class Game {
         // Wolves come out at dusk, which the checks before reach, and a bite knocks the player off the walks these checks measure.
         RunUntilMorning(Hosted);
         await TestClean(CheckAWorkingSmithLeavesThePlayerInPlace);
+        await TestClean(CheckAWorkerTakingTheWorkSpotStopsTheAutomaticWalk);
         await TestClean(CheckAnIdlePlayerNearAWorkedStationWalksToItsSpotAtAWorkersPace);
         await TestClean(CheckMovementKeysWalkOutOfThePullUntilTheyAreLetGo);
         await TestClean(CheckStationsPullOnlyWithTheirPageOpenWorkWaitingAndWithinReachOfTheirSlots);
@@ -36,6 +37,34 @@ public partial class Game {
 
         Hosted.Fire(smith);
         await Until(() => world.Player.DistanceTo(home) > .2f, "the anvil pulling the player after the smith leaves", 2);
+        RemoveThings(Hosted, t => t == anvil);
+        await CloseWithEsc();
+        await WarpAndWait(home);
+    }
+
+    /// <summary>A smith who arrives during the walk makes the player stop short of the anvil's work spot.</summary>
+    private async Task CheckAWorkerTakingTheWorkSpotStopsTheAutomaticWalk() {
+        await CloseWithEsc();
+        var home = world.Player;
+        var anvil = Hosted.Add(ThingKind.Anvil, home + new Vector2(3, 0));
+        SlotPlainestTools(Hosted, anvil);
+        Hosted.SetRecipe(anvil, "steel_parts");
+        anvil.Inventory.Add("steel_bar", 2);
+        Hosted.QueueBatch(anvil, "steel_parts", 2);
+        await ClickOn(anvil);
+        await Until(() => world.Player.DistanceTo(home) > .2f, "the player starting to walk to the anvil", 2);
+
+        var smith = AddWorker(Hosted, anvil.Pos + Vector2.Down);
+        Hosted.Assign(smith, anvil);
+        await Until(() => world.Workers.Find(w => w.Id == smith.Id)?.WorkState == WorkerWorkState.Hammering,
+            "the smith taking the work spot during the walk", 2);
+        var stoppedAt = world.Player;
+        // An uninterrupted walk would reach the anvil during this interval.
+        await Seconds(1);
+        Require(world.Player.DistanceTo(stoppedAt) < .05f && world.Player.DistanceTo(anvil.Pos) > 1.2f,
+            "The player must stop short of the anvil once the smith takes its work spot.");
+
+        Hosted.Fire(smith);
         RemoveThings(Hosted, t => t == anvil);
         await CloseWithEsc();
         await WarpAndWait(home);

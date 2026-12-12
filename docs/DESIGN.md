@@ -1837,7 +1837,8 @@ Space or Pump on a selected furnace routes the player to its bellows when out of
 Movement input or a change of selection cancels the walk.
 A double-clicked recipe card at a station someone has to work walks the player the same way to `World.WorkSpot`.
 `WorkSpotPull` starts the same walk at a worker's pace (`World.WorkerSpeed`) for a player idle for half a second who `World.Reaches` a station whose page is open, while `World.PlayersWork` holds there and the work spot is free.
-`World.WorkSpotOccupied` checks for a worker working at the station or another player in working reach, using the blower's spot at a glass furnace.
+`World.WorkSpotOccupied` checks for a worker working at the station or another player in working reach.
+At a glass furnace, the player counts at the glass blower's spot only when it is their closest work spot.
 Input or a newly occupied work spot stops the walk at once. It resumes after the spot is free and the player is idle for another half second, except at a glass furnace's bellows.
 The walk tries an unreachable spot again after the page closes, the player leaves its range, or the spot becomes occupied.
 

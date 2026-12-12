@@ -17,8 +17,13 @@ internal sealed class GlassBlowing(World world) {
 
     internal static bool IsRecipe(Thing t) => t.Kind == ThingKind.Reinforced && t.Recipe == Item;
     internal static bool AtPump(World world, Thing t) => world.Near(t, Reach, t.ToWorld(World.BellowsStand));
-    internal static bool AtBlowStand(World world, Thing t) => world.Near(t, BlowReach, t.ToWorld(BlowStand));
     internal static bool InRange(float heat) => heat >= MinHeat && heat <= MaxHeat;
+
+    /// <summary>Whether the player's closest reachable work spot is at the front of this furnace.</summary>
+    internal bool AtBlowStand(Thing forge) {
+        var spot = forge.ToWorld(BlowStand);
+        return world.Near(forge, BlowReach, spot) && ClosestWorkSpot(forge, world.Player, world.Player.DistanceSquaredTo(spot), canBlow: true);
+    }
 
     /// <summary>The furnace whose bellows the player stands at, even when its page is closed.</summary>
     internal static Thing? PumpAtPlayer(World world) {
