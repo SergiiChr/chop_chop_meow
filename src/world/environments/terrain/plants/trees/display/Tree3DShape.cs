@@ -8,7 +8,7 @@ namespace ChopChopMeow;
 internal static class Tree3DShape {
     private static readonly Mesh?[,] trunks = new Mesh?[4, 3], leaves = new Mesh?[4, 3];
     private static readonly StandardMaterial3D?[] bark = new StandardMaterial3D?[4];
-    private static readonly ShaderMaterial?[] foliage = new ShaderMaterial?[4], cores = new ShaderMaterial?[4];
+    private static readonly ShaderMaterial?[] foliage = new ShaderMaterial?[4];
     private static readonly string[] species = { "oak", "spruce", "birch", "bush" };
     /// <summary>The berry bush among the species: its twigs start above the ground behind its leaves and get no stem.</summary>
     public const int Bush = 3;
@@ -45,6 +45,7 @@ internal static class Tree3DShape {
     public static readonly Shader Foliage = new() { Code = FoliageCode("ALPHA = color.a; ALPHA_SCISSOR_THRESHOLD = 0.45;") },
         FadingFoliage = new() { Code = FoliageCode("ALPHA = color.a * opacity;", ", depth_draw_never") },
         SolidFoliage = new() { Code = FoliageCode("") };
+    private static ShaderMaterial? core;
     /// <summary>How far toward the canopy's middle the solid shadow core is drawn, so leafy edges stay cut out.</summary>
     private const float CoreScale = .75f;
 
@@ -127,9 +128,9 @@ internal static class Tree3DShape {
     /// A shadow-only copy of the leaf cards drawn whole and shrunk toward the canopy's middle.
     /// It fills the gaps between cut-out leaves, so a tree's shadow is solid inside and leafy only at its edge.
     /// </summary>
-    public static void AddShadowCore(Node3D parent, int kind, Mesh leafMesh) {
-        cores[kind] ??= new ShaderMaterial { Shader = SolidFoliage };
+    public static void AddShadowCore(Node3D parent, Mesh leafMesh) {
+        core ??= new ShaderMaterial { Shader = SolidFoliage };
         var middle = leafMesh.GetAabb().GetCenter();
-        ModelKit.Add(parent, leafMesh, cores[kind]!, middle * (1 - CoreScale), null, Vector3.One * CoreScale).CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
+        ModelKit.Add(parent, leafMesh, core, middle * (1 - CoreScale), null, Vector3.One * CoreScale).CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
     }
 }

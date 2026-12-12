@@ -208,7 +208,7 @@ public sealed partial class WolfReview : Node {
             wolf.Health = World.Data.WolfHealth;
             wolf.Target = 0; wolf.Aggressive = false; wolf.Follow = FollowStage.None; wolf.Threaten = wolf.Howl = wolf.HowlIn = wolf.Circle = wolf.Stagger = 0;
             if (!wolf.Shunned.Contains(World.Me.Id)) wolf.Shunned.Add(World.Me.Id);
-            wolf.Pos = at; wolf.Heading = (World.Player - at).Angle() + Mathf.DegToRad(turn);
+            wolf.Pos = at; wolf.Heading = wolf.Facing = (World.Player - at).Angle() + Mathf.DegToRad(turn);
         }
         if (swing != hitSwing && time - swing * HitSeconds >= HitSwingAt && World.S.Wolves.Count > 0) {
             hitSwing = swing;
