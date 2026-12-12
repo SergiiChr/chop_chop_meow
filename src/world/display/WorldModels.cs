@@ -363,7 +363,8 @@ public static class WorldModels {
     private static Hit[] StumpHits(Thing stump, bool mangrove) {
         if (!mangrove) return [new Hit(.4f, 0, .4f)];
         float scale = TreePlanting.BaseScale(stump.OfTree != 0 ? stump.OfTree : stump.Id) * TreePlanting.GrowthScale(stump.TreeStage);
-        return [new Hit(.65f * scale, 0, MangroveShape.CutHeight * MangroveShape.RootsScale(scale).Y)];
+        float cut = MangroveShape.CutHeight * MangroveShape.RootsScale(scale).Y;
+        return [new Hit(MangroveShape.Foot.Radius * scale, cut, cut)];
     }
 
     public static Hit[] Hits(Thing t) => t.Kind switch {

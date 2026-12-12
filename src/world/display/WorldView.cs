@@ -795,6 +795,12 @@ public partial class WorldView : Node3D {
         return RayBox(into * origin, into.Basis * direction, BoatProp.PickBox, out distance);
     }
 
+    private static bool RayMangroveCut(Vector3 origin, Vector3 direction, MeshInstance3D roots, out float distance) {
+        var into = roots.GlobalTransform.AffineInverse();
+        var cut = new Hit(MangroveShape.Foot.Radius, MangroveShape.CutHeight, MangroveShape.CutHeight);
+        return RayCylinder(into * origin, into.Basis * direction, Vector2.Zero, cut, out distance);
+    }
+
     private static bool RayBlockage(Vector3 origin, Vector3 direction, CaveBlockageProp blockage, out float distance) {
         var into = blockage.Body.GlobalTransform.AffineInverse();
         return RayBox(into * origin, into.Basis * direction, CaveBlockageProp.PickBox, out distance);
@@ -926,13 +932,17 @@ public partial class WorldView : Node3D {
                 : t.Kind == ThingKind.Pump && PropOf(drawn.Id) is WaterPumpProp pump
                     ? RayPump(origin, direction, drawn, pump.Pump, out d)
                     : t.Kind == ThingKind.Pier ? RayPier(origin, direction, drawn, out d)
+                    : t.Kind == ThingKind.Stump && PropOf(drawn.Id)?.MangroveRoots is { } stumpRoots
+                        ? RayMangroveCut(origin, direction, stumpRoots, out d)
                     : PropOf(drawn.Id) is BoatProp boat ? RayBoat(origin, direction, boat, out d)
                     : PropOf(drawn.Id) is CaveBlockageProp blockage ? RayBlockage(origin, direction, blockage, out d)
                     : (t.Kind is ThingKind.Tunnel or ThingKind.TunnelSpot) && PropOf(drawn.Id) is TunnelMarkerProp marker
                         ? marker.Pick(origin, direction, out d)
                         : RayHits(origin - Vector3.Up * RestsAt(t).Y, direction, World.Diary.At(t), hits, out d);
-            if (hit && d < nearest) { nearest = d; best = t; }
-            else if (t.Kind == ThingKind.Stump) PickMangroveRoots(drawn, t);
+            if (hit && d < nearest) {
+                nearest = d;
+                best = t;
+            } else if (t.Kind == ThingKind.Stump) PickMangroveRoots(drawn, t);
         }
         if (best != null) return World.Caves.PageOn(best) ?? best;
         if (wideTreeBase != null) { nearest = wideTreeBaseDistance; return wideTreeBase; }
