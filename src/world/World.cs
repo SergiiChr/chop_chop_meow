@@ -2590,12 +2590,15 @@ public sealed partial class World {
     public Thing? SourceFor(string item, Vector2 origin, int exclude = 0) => SourceForItem(item, origin, exclude)?.Source;
     /// <summary>
     /// The nearest source of an item and the item carried from it: for a kind whose every unit is an object, such as a
-    /// lantern, the key of one free to take.
+    /// lantern, the key of one free to take. A station kind limits the search to that kind.
     /// </summary>
-    internal (Thing Source, string Item)? SourceForItem(string item, Vector2 origin, int exclude) {
+    internal (Thing Source, string Item)? SourceForItem(string item, Vector2 origin, int exclude, ThingKind? stationKind = null) {
         Thing? best = null; string? bestItem = null; float bestDistance = 0;
-        foreach (var kind in Stores) Nearer(kind, false);
-        foreach (var kind in stationKinds) Nearer(kind, true);
+        if (stationKind is ThingKind station) Nearer(station, true);
+        else {
+            foreach (var kind in Stores) Nearer(kind, false);
+            foreach (var kind in stationKinds) Nearer(kind, true);
+        }
         return best != null && bestItem != null ? (best, bestItem) : null;
 
         void Nearer(ThingKind kind, bool station) {

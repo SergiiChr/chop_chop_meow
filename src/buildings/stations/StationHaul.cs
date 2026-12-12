@@ -32,7 +32,7 @@ internal sealed class StationHaul : PlaceHaul {
             if (data.VesselFor(input) is VesselDef carrier) {
                 if (world.LiquidSource(carrier, w.Pos) is (string filled, Thing holder)) Offer(ref best, Bring(t, holder, filled, (room + Vessels.LitersIn(holder.Inventory, filled) - 1) / Vessels.LitersIn(holder.Inventory, filled), have, batch));
                 else if (input == BerryJam.Liquid && data.VesselOf(Bucket.Item, input) is VesselDef bucket
-                    && world.SourceFor(input, w.Pos, t.Id) is Thing liquidSource
+                    && world.SourceForItem(input, w.Pos, t.Id, ThingKind.Cooktable) is (Thing liquidSource, _)
                     && world.NearestFill(bucket, 0, 0, w.Pos, includeToolStations: true) is (string empty, Thing holderOfBucket))
                     Offer(ref best, Bring(t, holderOfBucket, empty, 1, have, batch) with { Fill = (liquidSource, input) });
             } else if (world.SourceFor(input, w.Pos, t.Id) is Thing source) Offer(ref best, Bring(t, source, input, room + FuelRoom(t, recipe, input), have, batch));

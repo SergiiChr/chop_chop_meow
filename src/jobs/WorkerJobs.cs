@@ -104,6 +104,11 @@ public sealed partial class World {
         if (dest is { Kind: ThingKind.TunnelSpot, Remaining: 1 } && item == Explosives.Item
             && Tunnel.Stage == TunnelStage.RigExplosives) dest = TunnelHaul.NextSpot(this, w, w.Pos);
         if (FillHaulVessels(w, dest, item, dt)) return true;
+        // Keep the Canning station's empty bucket available for the next haul when storage can give it out again.
+        if (item == Bucket.Item && Find(w.Assignment) is { Kind: ThingKind.Cannery } cannery && HasDuty(w, cannery.Id, JobKind.Haul)) {
+            var store = dest != null && takeBack.Box(dest, item) != null ? dest : takeBack.Nearest(item, w.Pos);
+            if (store != null) return takeBack.Bring(w, store, item, dt);
+        }
         // Rules are read again every tick, so a filter changed or a slot filled while a load is on its way sends it elsewhere.
         var unit = w.Bag.Object(item);
         var intake = dest == null ? null : Intake(dest, item, w.Fueling, unit);

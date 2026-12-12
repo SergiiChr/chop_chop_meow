@@ -53,6 +53,8 @@ public static class HaulingChecks {
         Test(CheckCanningHaulerCarriesLooseJamWithABucketFromTheToolStation, data);
         Test(CheckCanningHaulersLeaveRoomForJamAlreadyOnTheWay, data);
         Test(CheckHaulingJamAllocatesNothingAfterWarmup, data);
+        Test(CheckCanningHaulerGetsJamFromTheCookingTable, data);
+        Test(CheckHaulerTakesOutLeftoverWaterAfterFetchingPrices, data);
     }
 
     private static void CheckHaulerFillsInputsToAFullStack(GameData data) {
@@ -633,6 +635,9 @@ public static class HaulingChecks {
         world.SetRecipe(cannery, "canned_jam");
         var toolStation = world.Add(ThingKind.Toolstation, new Vector2(24, 23));
         toolStation.Inventory.Add(Bucket.Item, 1);
+        var chest = world.Add(ThingKind.Chest, new Vector2(29, 23));
+        world.SetFilter(chest, Bucket.Item, false, true);
+        world.SetFilter(chest, "wood", true, true);
         var hauler = Staff(world, cannery, JobKind.Haul);
 
         Work(world, 100, () => cannery.Inventory[BerryJam.Liquid] == 58 && toolStation.Inventory[Bucket.Item] == 1);
@@ -685,5 +690,46 @@ public static class HaulingChecks {
             if (++ticks > warmup) hauled += delivered;
         }, warmup: warmup);
         Require(hauled >= 20, "the hauler should make repeated bucket trips during the allocation check");
+    }
+
+    private static void CheckCanningHaulerGetsJamFromTheCookingTable(GameData data) {
+        var world = EmptyWorld(data);
+        var otherCannery = world.Add(ThingKind.Cannery, new Vector2(25, 20));
+        world.SetRecipe(otherCannery, "canned_jam");
+        otherCannery.Inventory.Add(BerryJam.Liquid, 4);
+        world.SetRecipe(otherCannery, "canned_meat_stew");
+        var table = world.Add(ThingKind.Cooktable, new Vector2(20, 20));
+        world.SetRecipe(table, BerryJam.Liquid);
+        table.Inventory.Add(BerryJam.Liquid, 12);
+        var cannery = world.Add(ThingKind.Cannery, new Vector2(29, 20));
+        world.SetRecipe(cannery, "canned_jam");
+        var toolStation = world.Add(ThingKind.Toolstation, new Vector2(25, 23));
+        toolStation.Inventory.Add(Bucket.Item, 1);
+        Staff(world, cannery, JobKind.Haul);
+
+        Work(world, 40, () => cannery.Inventory[BerryJam.Liquid] >= 12 && toolStation.Inventory[Bucket.Item] == 1);
+
+        Require(cannery.Inventory[BerryJam.Liquid] == 12 && table.Inventory[BerryJam.Liquid] == 0 && otherCannery.Inventory[BerryJam.Liquid] == 4,
+            $"the hauler should take the Cooking table's 12 liters, leaving the other Canning station's 4 liters where they were, but it has {otherCannery.Inventory[BerryJam.Liquid]}");
+    }
+
+    private static void CheckHaulerTakesOutLeftoverWaterAfterFetchingPrices(GameData data) {
+        var world = EmptyWorld(data);
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
+        var table = world.Add(ThingKind.Cooktable, ByTheSea - Terrain.Seaward * 5);
+        world.SetRecipe(table, BerryJam.Liquid);
+        table.Inventory.Add(Water.Liquid, 1);
+        var chest = TakeEverything(world, world.Add(ThingKind.Chest, ByTheSea + Terrain.Sideways * 3));
+        chest.Inventory.Add(Water.Empty, 1);
+        var hauler = Staff(world, table, JobKind.Haul);
+        world.SetDuty(hauler, sign, JobKind.Deliveries, true);
+
+        Work(world, 20, () => hauler.Bag[Water.Empty] == 1);
+        Require(hauler.Bag[Water.Empty] == 1 && world.FetchPrices(sign), "the hauler should leave to fetch prices with the empty bottle in hand");
+        Work(world, 300, () => hauler.Errand == PriceErrand.None);
+        Require(hauler.Errand == PriceErrand.None, "the hauler should return from fetching prices");
+        Work(world, 25, () => hauler.Bag[Water.Empty] == 0);
+
+        Require(table.Inventory[Water.Liquid] == 0, "the first trip with the bottle should finish clearing the water after the price errand");
     }
 }

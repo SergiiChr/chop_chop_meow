@@ -389,20 +389,22 @@ public sealed partial class World {
     /// <summary>Fills the vessels a hauler brought to a station, then sends them to the assigned station or to storage for an output carry.</summary>
     private bool FillHaulVessels(Worker w, Thing? source, string item, float dt) {
         if (w.DrainingLiquid is not string liquid) return false;
-        var place = Find(w.Assignment);
-        if (source == null || place == null || !CanDrain(source, w.Bag, item, liquid) || source != place && !HasDuty(w, place.Id, JobKind.Haul)) {
+        // The Canning station's input carry uses a steel bucket. Output carries fill bottles and can resume after a price errand changes the assignment.
+        bool suppliesCanning = liquid == BerryJam.Liquid && item == Bucket.Item;
+        var place = suppliesCanning ? Find(w.Assignment) : source;
+        if (source == null || place == null || !CanDrain(source, w.Bag, item, liquid) || suppliesCanning && !HasDuty(w, place.Id, JobKind.Haul)) {
             w.DrainingLiquid = null;
             return false;
         }
         // For an input carry, the bucket only takes what the assigned station has room for.
-        int liters = source == place ? source.Inventory.Free(liquid) : LiquidInputRoom(place, liquid);
+        int liters = suppliesCanning ? LiquidInputRoom(place, liquid) : source.Inventory.Free(liquid);
         if (liters <= 0) { w.DrainingLiquid = null; return false; }
         w.Status = Phrase("Taking ", Lower(Data.Name(liquid)), " out");
         if (Walk(w, source.Pos, dt)) {
-            if (source != place) liters = RoomAfterIncomingLiquid(place, liquid, liters);
+            if (suppliesCanning) liters = RoomAfterIncomingLiquid(place, liquid, liters);
             int filled = liters > 0 ? Carry(source.Inventory, w.Bag, null, liquid, liters) : 0;
             w.DrainingLiquid = null;
-            w.Destination = filled > 0 && source != place ? place.Id : 0;
+            w.Destination = filled > 0 && suppliesCanning ? place.Id : 0;
         }
         return true;
     }
