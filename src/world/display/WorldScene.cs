@@ -604,7 +604,7 @@ public partial class WorldView {
             case "wolf feed": {
                     // Tearing at the side of the fallen player's belly.
                     wolf.Feed(Elapsed, dt, false);
-                    var (feeds, facing, _) = WolfFeeding.Beside(WolfFeeding.Lying(reviewPerson.Position, ActorAnimation.Forward(reviewPerson.Yaw)), .4f, 1);
+                    var (feeds, facing) = WolfFeeding.Seat(WolfFeeding.Lying(reviewPerson.Position, ActorAnimation.Forward(reviewPerson.Yaw)), WolfFeeding.SideSpot(8, BodySide.Left));
                     (place, wolf.Yaw) = (wolf.StandsAt(feeds), ActorAnimation.Yaw(Vector2.FromAngle(facing), 0));
                     wolf.Root.Rotation = new Vector3(0, wolf.Yaw, 0);
                     person = ActorAction.Devoured; downed = 1;

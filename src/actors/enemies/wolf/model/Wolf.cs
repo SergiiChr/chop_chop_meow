@@ -125,9 +125,8 @@ public sealed class Wolf : IWalker {
     private float? facing;
     /// <summary>How fast the body turns, in radians a second.</summary>
     [JsonIgnore] public float FacingSpeed { get; set; }
-    /// <summary>The spot a feeding wolf takes at a lying body: how many twentieths of the way from the feet to the throat, and on which <see cref="BodySide"/>, or 0 for none yet (<see cref="WolfFeeding"/>).</summary>
-    [JsonIgnore] internal int FeedAlong { get; set; }
-    [JsonIgnore] internal int FeedSide { get; set; }
+    /// <summary>The spot a feeding wolf takes at a lying body, counted from 1, or 0 for none yet (<see cref="WolfFeeding.Spot"/>).</summary>
+    [JsonIgnore] internal int FeedSpot { get; set; }
     /// <summary>Where a wolf that pinned a player stood as it took them down, which one that tugged them out lunges from.</summary>
     [JsonIgnore] public Vector2 PinFrom { get => new(PinFromX, PinFromY); set { PinFromX = value.X; PinFromY = value.Y; } }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float PinFromX { get; set; }

@@ -223,7 +223,10 @@ public sealed class WolfHunt(World world) {
             wolf.Snap = wolf.Leap = wolf.Recover = wolf.Skid = wolf.Circle = 0;
             if (wolf.Pinning) { Pinned(wolf); return; }
             // The rest of the pack goes round the lying body to a spot of its own, and faces back in there after a blow (WolfFeeding).
-            if (world.WolfFeeding.BodyOf(wolf) is { } body) wolf.Feeding = world.WolfFeeding.Seat(wolf, body, dt * FeastSpeed);
+            // One that finds no spot left clear of the others goes back to patrolling.
+            if (world.WolfFeeding.BodyOf(wolf) is not { } body) return;
+            if (world.WolfFeeding.TakeSpot(wolf, body)) wolf.Feeding = WolfFeeding.Seat(wolf, body, dt * FeastSpeed);
+            else WolfPatrols.Patrol(wolf, WolfFeeding.AwayFrom(body, wolf.Pos));
         } else if (WolfSnap.Active(wolf)) {
             world.WolfSnap.Tick(wolf, dt);
         } else if (wolf.Recover > 0) {
@@ -305,12 +308,12 @@ public sealed class WolfHunt(World world) {
     /// <summary>
     /// Turns a wolf's body the way it went this tick when it ran, and to its player while it stands, creeps or backs off.
     /// One reeling from a blow keeps facing the way it did, one snapping the way it leapt, and one holding or eating a
-    /// player the way that hold turns it.
+    /// player the way that hold turns it, and one that went back to patrolling the way it set off.
     /// <paramref name="following"/> tells that it is in follow mode: scared, with a torch holding it back.
     /// </summary>
     private void Face(Wolf wolf, Vector2 from, float dt, bool following) {
         if (WolfCounter.Active(wolf) || wolf.Stagger > 0 || wolf.Threaten > 0 || WolfSnap.Active(wolf)
-            || wolf.Recover > 0 || wolf.Pinning || wolf.Skid > 0 || wolf.Tugging || wolf.Side != 0 || wolf.Feeding) return;
+            || wolf.Recover > 0 || wolf.Pinning || wolf.Skid > 0 || wolf.Tugging || wolf.Side != 0 || wolf.Feeding || wolf.Target == 0) return;
         var went = wolf.Pos - from;
         // A following wolf walks round its player, slower than that, and still faces its way.
         float pace = following ? FollowsItsWayFrom : FacesItsWayFrom;
