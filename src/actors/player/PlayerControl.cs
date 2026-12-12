@@ -279,6 +279,7 @@ public sealed class PlayerControl {
             Shape = build.Shape switch {
                 PipeShape.Straight => PipeShape.Tee,
                 PipeShape.Tee => PipeShape.Cross,
+                PipeShape.Cross => PipeShape.Elbow,
                 _ => PipeShape.Straight
             }
         };

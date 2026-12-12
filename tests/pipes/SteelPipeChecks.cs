@@ -11,6 +11,7 @@ public static class SteelPipeChecks {
         Test(CheckRemovingAPipeReturnsItsMaterialsAndNeedsReach, data);
         Test(CheckStraightPipesJoinOnlyAtMatchingEnds, data);
         Test(CheckTurningATeeRotatesItsOpenings, data);
+        Test(CheckAnElbowConnectsAdjacentSidesInAllFourRotations, data);
         Test(CheckPipeTilesAndTheirRotationComeBackFromASave, data);
         Test(FarmSprayModelChecks.Run);
     }
@@ -103,17 +104,38 @@ public static class SteelPipeChecks {
             "The cross should keep all four connected directions open.");
     }
 
+    private static void CheckAnElbowConnectsAdjacentSidesInAllFourRotations(GameData data) {
+        var world = EmptyWorld(data);
+        var tile = new Vector2I(80, 80);
+        LayPipe(world, tile + Vector2I.Up, Mathf.Pi / 2);
+        LayPipe(world, tile + Vector2I.Down, Mathf.Pi / 2);
+        LayPipe(world, tile + Vector2I.Right);
+        LayPipe(world, tile + Vector2I.Left);
+
+        int[] expected = [0b0000_0101, 0b0001_0100, 0b0101_0000, 0b0100_0001];
+        for (int turn = 0; turn < expected.Length; turn++) {
+            LayPipe(world, tile, turn * (Mathf.Pi / 2), PipeShape.Elbow);
+            Require(world.SteelPipes.ConnectionMask(tile) == expected[turn],
+                $"An elbow rotated {turn} quarter turns must only join its two open sides.");
+            Require(world.Construction.Remove(Removal.OfPipe(tile)), "The elbow should come out before turning it again.");
+        }
+    }
+
     private static void CheckPipeTilesAndTheirRotationComeBackFromASave(GameData data) {
         var world = EmptyWorld(data);
         var tile = new Vector2I(80, 80);
+        var elbow = tile + Vector2I.Right;
         LayPipe(world, tile, Mathf.Pi / 2, PipeShape.Tee);
+        LayPipe(world, elbow, Mathf.Pi, PipeShape.Elbow);
         string saved = world.Serialize();
-        Require(world.Construction.Remove(Removal.OfPipe(tile)), "The laid pipe should come out.");
-        Require(!world.SteelPipes.Laid(tile), "The test must take out the pipe after saving.");
+        Require(world.Construction.Remove(Removal.OfPipe(tile)) && world.Construction.Remove(Removal.OfPipe(elbow)), "Both laid pipes should come out.");
+        Require(!world.SteelPipes.Laid(tile) && !world.SteelPipes.Laid(elbow), "The test must take out both pipes after saving.");
 
         world.Deserialize(saved);
 
         Require(world.SteelPipes.RotationAt(tile) == Mathf.Pi / 2 && world.SteelPipes.ShapeAt(tile) == PipeShape.Tee,
-            "Loading must bring back the pipe with its shape and rotation.");
+            "Loading must bring back the tee with its shape and rotation.");
+        Require(world.SteelPipes.RotationAt(elbow) == Mathf.Pi && world.SteelPipes.ShapeAt(elbow) == PipeShape.Elbow,
+            "Loading must bring back the elbow with its shape and rotation.");
     }
 }

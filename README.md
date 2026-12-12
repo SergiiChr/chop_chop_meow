@@ -1187,14 +1187,14 @@ Empty pipes show bare steel.
 Water turns a pipe and inlet blue, and jam turns them red, even at zero pressure.
 Left-click to lay a steel pipe.
 Right-click to take one back up.
-Press R for a quarter turn and T to cycle through straight, T-junction and cross.
+Press R for a quarter turn and T to cycle through straight, T-junction, cross and L-shaped elbow.
 The pipe plan stays active after the last pipe so you can still take pipes up.
 Press Esc to finish.
 Pipes join across a shared tile side when both openings face each other.
 
 Run the line through the tile outlined in blue under the pump and each building it serves.
 A vertical pipe joins each building with plumbing to the line.
-A dotted guide marks an open connection.
+A pipe beneath a building with empty or incomplete plumbing rises partway, with a dotted guide across the remaining gap.
 Put 10 steel pipes in a building's **Plumbing** slot, in the Tools window beside its page, to install its plumbing.
 You can add them in batches.
 Removing steel pipes from the slot disables the building's plumbing.

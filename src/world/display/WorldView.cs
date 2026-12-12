@@ -3320,8 +3320,10 @@ public partial class WorldView : Node3D {
                 var tileCenter = Terrain.TileAt(building.Pos);
                 var top = OnScreen(tileCenter);
                 var center = OnScreen(tileCenter, PipeGround.FloorY);
-                if ((building.Kind != ThingKind.Pump && !building.ShowsPlumbing) || !World.SteelPipes.Laid(tileCenter))
-                    overlay.DrawDashedLine(top, center, new Color("75b5ffb0"), 1.5f, 4, true);
+                bool laid = World.SteelPipes.Laid(tileCenter);
+                if (!laid || (building.Kind != ThingKind.Pump && !building.ShowsPlumbing))
+                    overlay.DrawDashedLine(top, laid ? OnScreen(tileCenter, PipeLayerView.UnfittedRiserTop) : center,
+                        new Color("75b5ffb0"), 1.5f, 4, true);
                 var a = (screenX + screenZ) * .42f;
                 var b = (screenX - screenZ) * .42f;
                 var inlet = new Color("78b6ff");

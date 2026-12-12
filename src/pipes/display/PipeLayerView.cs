@@ -5,6 +5,7 @@ namespace ChopChopMeow;
 
 /// <summary>The buried pipes seen through the surface. Its camera shares the world's framing and zoom.</summary>
 internal partial class PipeLayerView : Node3D {
+    internal const float UnfittedRiserTop = -.27f;
     private const float PumpOutletHeight = .17f, PickClearance = .03f;
     private readonly MeshInstance3D composite;
     private readonly ShaderMaterial blend;
@@ -18,8 +19,8 @@ internal partial class PipeLayerView : Node3D {
     private readonly Dictionary<int, MeshInstance3D> meshes = new();
     private readonly List<int> gone = new();
     private readonly Dictionary<Vector2I, MeshInstance3D> risers = new();
-    private readonly HashSet<Vector2I> connected = new();
-    private readonly List<Vector2I> disconnected = new();
+    private readonly HashSet<Vector2I> shownRisers = new();
+    private readonly List<Vector2I> goneRisers = new();
     private readonly MeshInstance3D ghost;
     private static readonly Material PreviewTint = ModelKit.PlacementTint(new Color("81beff"));
     private static readonly Material Blocked = ModelKit.PlacementTint(new Color("ff7467"));
@@ -171,13 +172,13 @@ internal partial class PipeLayerView : Node3D {
         if (pipe.MaterialOverride != finish) pipe.MaterialOverride = finish;
     }
 
-    /// <summary>Join each building with plumbing to the pipe immediately under its base.</summary>
+    /// <summary>Raise a laid pipe toward the building above, reaching its base when the plumbing is fitted.</summary>
     private void UpdateRisers(World world, List<Thing> known, bool recolor) {
-        connected.Clear();
+        shownRisers.Clear();
         foreach (var thing in known) {
-            if (thing.Kind != ThingKind.Pump && !thing.ShowsPlumbing) continue;
+            if (thing.Kind != ThingKind.Pump && !Plumbing.HasPlumbing(thing.Kind)) continue;
             var at = Terrain.TileAt(thing.Pos);
-            if (!world.SteelPipes.Laid(at) || !connected.Add(at)) continue;
+            if (!world.SteelPipes.Laid(at) || !shownRisers.Add(at)) continue;
             bool updateFinish = recolor;
             if (!risers.TryGetValue(at, out var riser)) {
                 riser = ModelKit.Cylinder(pipes, SteelPipeShape.OuterRadius, SteelPipeShape.OuterRadius, 1,
@@ -187,15 +188,15 @@ internal partial class PipeLayerView : Node3D {
             }
             if (updateFinish) ShowContents(riser, world.SteelPipes.LiquidAt(Terrain.TileIndex(at)), RiserSteel);
             // Expose the foot of the pump's discharge through stones at the waterline.
-            float top = thing.Kind == ThingKind.Pump ? PumpOutletHeight : 0;
+            float top = thing.Kind == ThingKind.Pump ? PumpOutletHeight : thing.ShowsPlumbing ? 0 : UnfittedRiserTop;
             float height = top - PipeGround.FloorY - SteelPipeShape.CenterHeight;
             if (Mathf.IsEqualApprox(riser.Scale.Y, height)) continue;
             riser.Scale = new Vector3(1, height, 1);
             riser.Position = WorldView.To3(at, SteelPipeShape.CenterHeight + height * .5f);
         }
-        disconnected.Clear();
-        foreach (var at in risers.Keys) if (!connected.Contains(at)) disconnected.Add(at);
-        foreach (var at in disconnected) { risers[at].QueueFree(); risers.Remove(at); }
+        goneRisers.Clear();
+        foreach (var at in risers.Keys) if (!shownRisers.Contains(at)) goneRisers.Add(at);
+        foreach (var at in goneRisers) { risers[at].QueueFree(); risers.Remove(at); }
     }
 
     private static readonly string CutawayShader = $$"""
