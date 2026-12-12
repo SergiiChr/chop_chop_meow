@@ -43,7 +43,7 @@ Icons and models are committed; playing does not call an image-generation servic
 - Never put a worktree or any other copy of the game's sources inside a checkout, except in its `tmp/`.
   The game compiles every C# file in its checkout outside `tmp/`, so a copy in `build/` fails every build there with
   duplicate definitions.
-  Worktrees go in the `worktrees` folder next to the main checkout.
+  Prefer `~/projects/worktrees` and follow the host's required path when it manages worktrees ([docs/RELEASE.md](docs/RELEASE.md#development)).
 - Always run Godot through `./build.py`. The binary in `.tools/` picks up the system .NET and crashes when called directly; add a `build.py` action or pass flags after `./build.py play --` instead.
 - Docs describe the game as it is now. Update them in the same change as the code; git keeps the history.
 - All menus and popups must use common templates where possible.
@@ -94,9 +94,17 @@ for 240 seconds, longer than any check may run, so it is stuck outside any check
 Time it like CI: four cores, each shared with a busy loop, and stop the loops after.
 
 ```sh
-for core in 0 1 2 3; do taskset -c $core timeout 1800 yes > /dev/null & done
-TMPDIR=$PWD/tmp taskset -c 0-3 ./build.py test sim   # then read each check's time in build/test.log
-pkill -x yes
+(
+  mkdir -p tmp
+  load_pids=()
+  trap 'kill "${load_pids[@]}" 2>/dev/null || true' EXIT
+  for core in 0 1 2 3; do
+    taskset -c "$core" yes > /dev/null &
+    load_pids+=("$!")
+  done
+  TMPDIR="$PWD/tmp" taskset -c 0-3 ./build.py test sim
+)
+# Read each check's time in build/test.log after the run exits.
 ```
 
 To wait for a `./build.py` run, run it in the background and wait for it to exit.

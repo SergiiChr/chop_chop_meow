@@ -29,7 +29,14 @@ LOAD_TIMEOUT = 900
 
 def main_checkout(worktree: Path) -> Path:
     common = subprocess.run(
-        ["git", "-C", str(worktree), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        [
+            "git",
+            "-C",
+            str(worktree),
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-common-dir",
+        ],
         check=True,
         capture_output=True,
         text=True,
@@ -38,7 +45,10 @@ def main_checkout(worktree: Path) -> Path:
 
 
 def save_version(worktree: Path) -> int:
-    found = re.search(r"int Version \{ get; set; \} = (\d+)", (worktree / "src/world/World.cs").read_text())
+    found = re.search(
+        r"int Version \{ get; set; \} = (\d+)",
+        (worktree / "src/world/World.cs").read_text(),
+    )
     if not found:
         sys.exit("Cannot find SaveState.Version in src/world/World.cs.")
     return int(found.group(1))
@@ -47,7 +57,9 @@ def save_version(worktree: Path) -> int:
 def footprints(worktree: Path) -> tuple[dict[str, float], float]:
     """Each kind's half size from World.Footprint, by its saved snake_case name, and the size of every other kind."""
     source = (worktree / "src/world/World.cs").read_text()
-    line = re.search(r"static float Footprint\(ThingKind kind\) => kind switch \{(.*?)\};", source)
+    line = re.search(
+        r"static float Footprint\(ThingKind kind\) => kind switch \{(.*?)\};", source
+    )
     if not line:
         sys.exit("Cannot find World.Footprint in src/world/World.cs.")
     sizes: dict[str, float] = {}
@@ -64,7 +76,9 @@ def footprints(worktree: Path) -> tuple[dict[str, float], float]:
     return sizes, other
 
 
-def free_spot(save: dict[str, Any], player: dict[str, Any], worktree: Path) -> tuple[float, float]:
+def free_spot(
+    save: dict[str, Any], player: dict[str, Any], worktree: Path
+) -> tuple[float, float]:
     """The nearest open point 1.2 to 2.4 m from the player, clear of every thing and gravel path tile."""
     sizes, other = footprints(worktree)
     paths = set(save.get("GravelPaths") or [])
@@ -75,27 +89,40 @@ def free_spot(save: dict[str, Any], player: dict[str, Any], worktree: Path) -> t
             angle = turn * math.tau / 24
             x, y = px + radius * math.cos(angle), py + radius * math.sin(angle)
             if any(
-                math.dist((x, y), (t["X"], t["Y"])) < CHEST_FOOTPRINT + ROOM + sizes.get(t["Kind"], other)
+                math.dist((x, y), (t["X"], t["Y"]))
+                < CHEST_FOOTPRINT + ROOM + sizes.get(t["Kind"], other)
                 for t in save["Things"]
             ):
                 continue
-            tiles = {(round(x + dx), round(y + dy)) for dx in (-0.5, 0, 0.5) for dy in (-0.5, 0, 0.5)}
+            tiles = {
+                (round(x + dx), round(y + dy))
+                for dx in (-0.5, 0, 0.5)
+                for dy in (-0.5, 0, 0.5)
+            }
             if any(ty * TERRAIN_SIZE + tx in paths for tx, ty in tiles):
                 continue
             return round(x, 2), round(y, 2)
-    sys.exit("No open ground within 2.4 m of the player: move them in the game, save, and run this again.")
+    sys.exit(
+        "No open ground within 2.4 m of the player: move them in the game, save, and run this again."
+    )
 
 
-def settings_key(settings: Path) -> str:
-    found = re.search(r'^key="(\w+)"', settings.read_text(), re.MULTILINE)
+def settings_key(contents: str, settings: Path) -> str:
+    found = re.search(r'^key="(\w+)"', contents, re.MULTILINE)
     if not found:
         sys.exit(f"{settings} names no player key.")
     return found.group(1)
 
 
-def stock(save: dict[str, Any], player: dict[str, Any], items: dict[str, int], worktree: Path) -> dict[str, Any]:
+def stock(
+    save: dict[str, Any], player: dict[str, Any], items: dict[str, int], worktree: Path
+) -> dict[str, Any]:
     chest = next(
-        (t for t in save["Things"] if t["Kind"] == "chest" and (t.get("Inventory") or {}).get("UnlimitedSlots")),
+        (
+            t
+            for t in save["Things"]
+            if t["Kind"] == "chest" and (t.get("Inventory") or {}).get("UnlimitedSlots")
+        ),
         None,
     )
     if chest is None:
@@ -112,8 +139,21 @@ def stock(save: dict[str, Any], player: dict[str, Any], items: dict[str, int], w
         save["NextId"] += 1
         key = f"lantern#{lantern}"
         totals[key] = 1
-        jar = {"Items": {}, "Layout": [], "InputFilter": [], "OutputFilter": [], "Slots": 1, "StackSize": 10}
-        layout.append({"Item": key, "Count": 1, "Units": [{"Kind": "lantern", "Id": lantern, "Contents": jar}]})
+        jar = {
+            "Items": {},
+            "Layout": [],
+            "InputFilter": [],
+            "OutputFilter": [],
+            "Slots": 1,
+            "StackSize": 10,
+        }
+        layout.append(
+            {
+                "Item": key,
+                "Count": 1,
+                "Units": [{"Kind": "lantern", "Id": lantern, "Contents": jar}],
+            }
+        )
     previous = chest.get("Inventory") or {}
     chest["Inventory"] = {
         "Items": totals,
@@ -141,7 +181,18 @@ def load_test(worktree: Path, prefix: str) -> None:
     print(f"Loading the copy on a headless server, log in {log}")
     with log.open("w") as out:
         server = subprocess.Popen(
-            ["./build.py", "play", "--", "--server", "--slot", "1", "--file-prefix", prefix, "--port-file", str(port)],
+            [
+                "./build.py",
+                "play",
+                "--",
+                "--server",
+                "--slot",
+                "1",
+                "--file-prefix",
+                prefix,
+                "--port-file",
+                str(port),
+            ],
             cwd=worktree,
             stdout=out,
             stderr=subprocess.STDOUT,
@@ -155,18 +206,29 @@ def load_test(worktree: Path, prefix: str) -> None:
         if "Cannot load slot" in text:
             server.kill()
             server.wait()
-            reason = next(line for line in text.splitlines() if "Cannot load slot" in line)
+            reason = next(
+                line for line in text.splitlines() if "Cannot load slot" in line
+            )
             sys.exit(f"The target build refused the copy: {reason}")
         time.sleep(1)
     else:
         if server.poll() is None:
             server.kill()
-            sys.exit(f"The server did not load the copy within {LOAD_TIMEOUT} s: see {log}")
+            sys.exit(
+                f"The server did not load the copy within {LOAD_TIMEOUT} s: see {log}"
+            )
     # With nobody joined the server ends by itself.
     server.wait()
-    errors = [line for line in log.read_text(errors="replace").splitlines() if "ERROR" in line or "Exception" in line]
+    errors = [
+        line
+        for line in log.read_text(errors="replace").splitlines()
+        if "ERROR" in line or "Exception" in line
+    ]
     if not port.exists() or errors:
-        sys.exit("The server reported errors:\n" + "\n".join(errors[:20] or [f"no port written; see {log}"]))
+        sys.exit(
+            "The server reported errors:\n"
+            + "\n".join(errors[:20] or [f"no port written; see {log}"])
+        )
     print("The target build loads the copy.")
 
 
@@ -175,40 +237,64 @@ def main() -> None:
     if len(args) < 3 or any("=" not in a for a in args[2:]):
         sys.exit(__doc__)
     worktree, feature = Path(args[0]).resolve(), args[1]
-    items = {name: int(count) for name, _, count in (a.partition("=") for a in args[2:])}
+    items = {
+        name: int(count) for name, _, count in (a.partition("=") for a in args[2:])
+    }
     prefix = f"my-playtest-{feature}-"
     source = main_checkout(worktree) / ".tools/xdg-data" / GAME_DATA
     target = worktree / "build/xdg-data" / GAME_DATA
-    target.mkdir(parents=True, exist_ok=True)
-    copy, settings = target / f"{prefix}settlement.json", target / f"{prefix}settings.cfg"
+    copy, settings = (
+        target / f"{prefix}settlement.json",
+        target / f"{prefix}settings.cfg",
+    )
 
-    if "--fresh" in sys.argv or not copy.exists():
-        latest = max((source / name for name in SLOTS if (source / name).exists()), key=lambda p: p.stat().st_mtime)
-        written = time.strftime("%Y-%m-%d %H:%M", time.localtime(latest.stat().st_mtime))
+    fresh = "--fresh" in sys.argv or not copy.exists()
+    if fresh:
+        latest = max(
+            (source / name for name in SLOTS if (source / name).exists()),
+            key=lambda p: p.stat().st_mtime,
+        )
+        written = time.strftime(
+            "%Y-%m-%d %H:%M", time.localtime(latest.stat().st_mtime)
+        )
         print(f"Copying {latest} (written {written})")
         save = json.loads(latest.read_bytes())
-        settings.write_text((source / "settings.cfg").read_text())
     else:
         print(f"Restocking the existing copy {copy}")
         save = json.loads(copy.read_bytes())
 
-    key = settings_key(settings)
+    settings_source = source / "settings.cfg" if fresh else settings
+    settings_text = settings_source.read_text()
+    key = settings_key(settings_text, settings_source)
     player = save["Party"].get(key) or (save.get("Absent") or {}).get(key)
     if player is None:
         sys.exit(f"The save has no player with the settings key {key}.")
+    if player.get("CaveFloor") is not None:
+        sys.exit(
+            "The saved player is underground. Return to the surface in your own game, save, and run again with --fresh."
+        )
     chest = stock(save, player, items, worktree)
     target_version = save_version(worktree)
     if save["Version"] != target_version:
         # The game refuses any other version outright, so the copy is first tried as it is under the target's number.
-        print(f"Save version {save['Version']} marked as the target build's {target_version}")
+        print(
+            f"Save version {save['Version']} marked as the target build's {target_version}"
+        )
         save["Version"] = target_version
+    target.mkdir(parents=True, exist_ok=True)
+    if fresh:
+        settings.write_text(settings_text)
     copy.write_text(json.dumps(save))
     away = math.dist((chest["X"], chest["Y"]), (player["PlayerX"], player["PlayerY"]))
-    print(f"Debug chest {chest['Id']} at ({chest['X']}, {chest['Y']}), {away:.1f} m from the player")
+    print(
+        f"Debug chest {chest['Id']} at ({chest['X']}, {chest['Y']}), {away:.1f} m from the player"
+    )
     print("Chest: " + ", ".join(f"{name} {count}" for name, count in items.items()))
 
     load_test(worktree, prefix)
-    print(f"Play it from {worktree} and choose Continue:\n  ./build.py play -- --file-prefix {prefix}")
+    print(
+        f"Play it from {worktree} and choose Continue:\n  ./build.py play -- --file-prefix {prefix}"
+    )
 
 
 if __name__ == "__main__":
