@@ -34,7 +34,7 @@ public partial class Game {
         await Carry(await Showing(1, c => c.TooltipText.StartsWith("Wood")), Cell(0, c => c.TooltipText == ""));
         await Until(() => chest.Inventory["wood"] == storedWood, "the half going back into the chest", 2);
         float plainHeight = panel.Size.Y;
-        await Click(Named("filters")!);
+        await Click("filters");
         Require(Named("filters_close") != null, "Chest filters must open the filter window.");
         Require(ShowsChild(panel, "side_board"), "Chest filters must show the sheet beside the panel.");
         Require(panel.FindChild("filter_in", true, false) != null, "The filter window must show an input filter.");
@@ -42,13 +42,13 @@ public partial class Game {
         await Carry(Cell(0, c => c.TooltipText.StartsWith("Wood")), (Control)panel.FindChild("filter_add_in", true, false));
         await Until(() => chest.Inventory.InputFilter.Contains("wood") && cursor.Empty, "a held stack put on a filter row adding it to that filter", 2);
         Require(chest.Inventory["wood"] == storedWood, "A held stack put on a filter row must not move.");
-        await Click(Named("filter_in_wood")!);
+        await Click("filter_in_wood");
         Require(!chest.Inventory.InputFilter.Contains("wood"), "Clicking an item in a filter row must take it off.");
         await Click((Control)bag.FindChild("bag_close", true, false));
-        await Click(Named("filters")!);
+        await Click("filters");
         Require(!bag.Visible && panel.Visible, "The backpack drawer's close button must hide it while the building's page stays open and refreshes.");
-        await Click(Named("filters")!);
-        await Click(Named("filters_close")!);
+        await Click("filters");
+        await Click("filters_close");
         Require(Named("filters_close") == null && panel.Visible, "The filter window's close button must close it and leave the panel open.");
         await Until(() => panel.Size.Y == plainHeight, "the panel shrinking back once the taller filter window closed", 2);
         await KeyStroke(Key.Tab);

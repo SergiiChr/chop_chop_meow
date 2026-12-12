@@ -65,7 +65,7 @@ public partial class Game {
         await Click(pumpButton!);
         Require(Math.Abs(furnace.Heat - heatBeforePausedActions) < .001f, "The pump button must not change heat while paused.");
         Require(view.PlayerAnimation == actionBeforePausedActions && Math.Abs(view.PlayerAnimationTime - pausedActionTime) < .001f, "Paused Space and pump-button input must not start an animation pulse.");
-        await Click(Named("close")!);
+        await Click("close");
         float animationTime = view.PlayerAnimationTime;
         await Seconds(.2);
         Require(Math.Abs(view.PlayerAnimationTime - animationTime) < .001f, "Pausing must freeze actor animation clocks.");

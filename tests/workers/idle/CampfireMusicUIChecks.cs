@@ -110,7 +110,7 @@ public partial class Game {
         await Until(() => view.Pick(view.Screen(bed.Pos, .06f))?.Id == bed.Id, "the straw bed within reach of the pointer", 2);
         await Click(view.Screen(bed.Pos, .06f));
         await Until(() => Named("sleep") is Button { Text: "Sleep" }, "the straw bed's Sleep button", 2);
-        await Click(Named("sleep")!);
+        await Click("sleep");
         await Until(() => world.Sleep.SleepingAt == bed.Id, "sleeping beside the campfire", 2);
         await Until(() => sounds.DayMusicPlaying, "the soundtrack returning during accelerated sleep", 4);
 

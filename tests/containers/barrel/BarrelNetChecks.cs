@@ -65,7 +65,7 @@ public partial class Game {
             world.Backpack[Water.Empty] == 1 && cursor.Empty && Named("barrel_water")?.TooltipText.Contains("3/50 L") == true,
             "the guest filling the open barrel from their bottle and keeping four empty barrels in one stack");
         await Signaled("barrel-filled");
-        await Click(Named("barrel_water")!);
+        await Click("barrel_water");
         await Until(() => Vessels.Count(world.Backpack, Barrel.Item, Water.Liquid, 2) == 1 && Vessels.Count(world.Backpack, Water.Empty, Water.Liquid, 1) == 1,
             "the guest drawing one liter back into the bottle");
 

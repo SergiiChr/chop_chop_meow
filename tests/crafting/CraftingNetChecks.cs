@@ -50,7 +50,7 @@ public partial class Game {
         Require(anvil.Processing && anvil.Progress > 0, "joining should bring over the host's paused batch");
         await ClickOn(anvil);
         await Until(() => Named("cancel_batch") is Control button && button.IsVisibleInTree(), "the guest seeing the cancel batch button");
-        await Click(Named("cancel_batch")!);
+        await Click("cancel_batch");
         await Until(() => !anvil.Processing && (Named("cancel_batch") is not Control button || !button.IsVisibleInTree()),
             "the host's answer clearing the batch and hiding its cancel button");
         await CloseWithEsc();

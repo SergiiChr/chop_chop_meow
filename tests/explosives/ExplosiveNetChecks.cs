@@ -55,7 +55,7 @@ public partial class Game {
         await Until(() => view.Pick(view.Screen(spot, .15f))?.Id == charge.Id, "the charge becoming clickable");
         await RightClick(spot, .15f);
         await Until(() => Named("light_fuse") is { Disabled: false }, "the Light the fuse button for a guest with a burning torch");
-        await Click(Named("light_fuse")!);
+        await Click("light_fuse");
         await Until(() => Explosives.IsLit(charge), "the guest's fuse burning");
         var blown = GD.StrToVar(await Signaled("charge-blown")).AsVector2();
         await Until(() => world.Find(charge.Id) == null && world.Explosives.Recent.Any(blast => blast.Pos == blown), "the guest's window showing the blast");

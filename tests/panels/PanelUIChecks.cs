@@ -71,7 +71,7 @@ public partial class Game {
     /// <summary>A chest's item list hides the backpack, and Tab shows it again with the list made shorter to end above it, keeping the filter window open.</summary>
     private async Task CheckTabShowsTheBackpackOverAFilterList() {
         var chest = await OpenFilters(ThingKind.Chest);
-        await Click(Named("filter_add_in")!);
+        await Click("filter_add_in");
         await Until(() => OnPage("item_list") != null && !bag.Visible, "the chest's item list opening and hiding the backpack", 2);
         await KeyStroke(Key.Tab);
         await Until(() => bag.Visible && OnPage("item_list") is Control list && list.GetGlobalRect().End.Y <= bag.GetGlobalRect().Position.Y,
