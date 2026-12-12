@@ -7,6 +7,8 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
+    private Task RunCrewUIChecks() => TestClean(CheckCrewCardsSwitchTheWorkerPageBesideTheOverview);
+
     /// <summary>Two crew cards open their worker pages on the left while the crew overview stays at its scroll position.</summary>
     private async Task CheckCrewCardsSwitchTheWorkerPageBesideTheOverview() {
         var workers = Enumerable.Range(0, 12).Select(_ => AddWorker(Hosted, Hosted.Player + Vector2.One * 6)).ToArray();
@@ -19,11 +21,11 @@ public partial class Game {
         int offset = overview.ScrollVertical;
         Require(offset > 0, "The mouse wheel must scroll the crew overview down.");
 
-        var cards = workers.Select(w => (Worker: w, Card: Named($"crew_{w.Id}")!))
-            .Where(entry => overview.GetGlobalRect().HasPoint(entry.Card.GetGlobalRect().GetCenter())).Take(2).ToArray();
+        var cards = workers.Where(w => Named($"crew_{w.Id}") is Button card && overview.GetGlobalRect().Encloses(card.GetGlobalRect()))
+            .Take(2).ToArray();
         Require(cards.Length == 2, "Two worker cards must be in view after scrolling the crew overview.");
-        foreach (var (worker, card) in cards) {
-            await Click(card.GetGlobalTransformWithCanvas() * (card.Size / 2));
+        foreach (var worker in cards) {
+            await Click($"crew_{worker.Id}");
             Require(IsInstanceValid(overview) && overview.IsVisibleInTree() && ShownPage() == "Your crew",
                 $"Opening {worker.Name}'s page must keep Your crew open.");
             await Until(() => ui.FindChildren("*", "Label", true, false).OfType<Label>().Any(label =>
@@ -34,8 +36,8 @@ public partial class Game {
         }
 
         await KeyStroke(Key.Escape);
-        Require(overview.IsVisibleInTree() && overview.ScrollVertical == offset,
-            "Closing the worker's page must keep the crew overview at the same cards.");
+        Require(OnPage(ResourceList.GatherButton) == null && overview.IsVisibleInTree() && overview.ScrollVertical == offset,
+            "Escape must close the worker page and leave the crew overview at the same cards.");
         await CloseWithEsc();
         foreach (var worker in workers) Hosted.Fire(worker);
         Settle();

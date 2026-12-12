@@ -62,7 +62,7 @@ public partial class BackpackDrawer : MovableWindow {
         Refresh();
     }
 
-    /// <summary>Shows how full the backpack is.</summary>
+    /// <summary>Updates the visible slots and shows how full the backpack is.</summary>
     public void Refresh() {
         if (!Visible) return;
         Updates.Run();

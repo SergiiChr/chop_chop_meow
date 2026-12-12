@@ -4,7 +4,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>What the crew overview and a worker's own panel share.</summary>
+/// <summary>What the crew overview and the worker page share.</summary>
 public abstract partial class WorkerPage(PageTools tools) : PagePanel(tools) {
     protected static readonly Texture2D? Hardhat = Icons.Of("hardhat");
 
@@ -66,7 +66,7 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
         foreach (var w in world.Workers) WorkerCard(w);
     }
 
-    /// <summary>A worker's card in the crew overview; clicking it opens the worker.</summary>
+    /// <summary>A worker's card in the crew overview. Clicking it opens the worker page.</summary>
     private void WorkerCard(Worker w) {
         var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Style.Well); AddChild(card);
         var column = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; column.AddThemeConstantOverride("separation", 10); card.AddChild(column);

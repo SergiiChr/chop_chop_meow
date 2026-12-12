@@ -38,7 +38,7 @@ public readonly record struct Selection {
 }
 
 /// <summary>
-/// The panel on the right: one page at a time under a shared header, with the board beside it for the price sheet or the filter window.
+/// The panel on the right, with room beside it for the worker page, price sheet or filter window.
 /// A page is built afresh when it opens and keeps its own state and updates; opening the page already showing draws it again.
 /// </summary>
 public partial class SidePanel : MovableWindow {
