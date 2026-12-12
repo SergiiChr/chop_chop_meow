@@ -2,11 +2,14 @@ using System.Threading.Tasks;
 using Godot;
 using static Checks;
 using static SetupSteps;
+using static WorldSteps;
 
 namespace ChopChopMeow;
 
 public partial class Game {
     private async Task RunWorkSpotUIChecks() {
+        // Wolves come out at dusk, which the checks before reach, and a bite knocks the player off the walks these checks measure.
+        RunUntilMorning(Hosted);
         await TestClean(CheckAnIdlePlayerNearAWorkedStationWalksToItsSpotAtAWorkersPace);
         await TestClean(CheckMovementKeysWalkOutOfThePullUntilTheyAreLetGo);
         await TestClean(CheckStationsPullOnlyWithTheirPageOpenWorkWaitingAndWithinReachOfTheirSlots);
@@ -22,10 +25,12 @@ public partial class Game {
         var home = world.Player;
         var anvil = Hosted.Add(ThingKind.Anvil, home + new Vector2(3, 0));
         Hosted.QueueBatch(anvil, "steel_parts");
-        await ClickOn(anvil);
-        ulong opened = Time.GetTicksMsec();
+        // The page opens on the press, so the wait is timed from the press: slow frames after it must not count against the pull.
+        var spot = await SpotOn(anvil);
+        ulong pressed = Time.GetTicksMsec();
+        await Click(spot);
         await Until(() => world.Player.DistanceTo(home) > .05f, "the pull starting", 2);
-        ulong waited = Time.GetTicksMsec() - opened;
+        ulong waited = Time.GetTicksMsec() - pressed;
         Require(waited >= 400, $"The pull should wait half a second after the page opens, not {waited} ms.");
         var from = world.Player;
         await Holding(Key.Shift, () => Seconds(.4f));
