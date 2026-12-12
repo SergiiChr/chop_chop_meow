@@ -399,10 +399,21 @@ public sealed partial class World {
         if (liters <= 0) { w.DrainingLiquid = null; return false; }
         w.Status = Phrase("Taking ", Lower(Data.Name(liquid)), " out");
         if (Walk(w, source.Pos, dt)) {
-            int filled = Carry(source.Inventory, w.Bag, null, liquid, liters);
+            if (source != place) liters = RoomAfterIncomingLiquid(place, liquid, liters);
+            int filled = liters > 0 ? Carry(source.Inventory, w.Bag, null, liquid, liters) : 0;
             w.DrainingLiquid = null;
             w.Destination = filled > 0 && source != place ? place.Id : 0;
         }
         return true;
+    }
+
+    /// <summary>The room left for liquid after vessels that other haulers are already bringing to this station.</summary>
+    private int RoomAfterIncomingLiquid(Thing place, string liquid, int room) {
+        foreach (var w in S.Workers) {
+            if (w.Destination != place.Id || w.DrainingLiquid != null) continue;
+            foreach (var slot in w.Bag.Layout)
+                if (slot.Units is [{ } unit] && PoursInto(place, place.Inventory, slot.Item, unit)?.Liquid == liquid) room -= Vessels.LitersIn(unit);
+        }
+        return Math.Max(0, room);
     }
 }

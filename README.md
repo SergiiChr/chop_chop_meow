@@ -952,7 +952,8 @@ Its other recipes cook on their own:
 
 Pour jam into a bottle, steel bucket or barrel. The same bottle shows pink gauge bars for jam and blue bars for water. Each can of jam takes 1 L and 1 tin can.
 The canning station (2 steel bars, 8 planks) seals jam or meat stew over one wood, coal or charcoal.
-A worker assigned to haul for the Canning station can take an empty steel bucket from a tool station or storage that gives it out, fill it with loose Berry jam from a Cooking table, and bring the jam straight to the Canning station. The empty bucket goes back to storage for the next trip.
+A worker assigned to haul for the Canning station can take an empty steel bucket from a tool station or storage that gives it out, fill it with loose Berry jam from a Cooking table, and bring the jam straight to the Canning station.
+The empty bucket goes back to storage for the next trip.
 Town buys canned jam at a base price of 80 coins per can, but does not buy loose or bottled jam.
 Raw meat sells as it is, in crates.
 

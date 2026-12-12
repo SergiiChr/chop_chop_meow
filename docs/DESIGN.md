@@ -860,7 +860,8 @@ the liquid leaves only into vessels with room, fullest first (`World.Fill`), so 
 Every move of a liquid or a vessel between boxes, by hand or by a worker, goes through `World.Carry`, which picks one of those or a plain transfer.
 Loading a station by hand and a worker's delivery pass it what the input slot has left (`Inventory.SlotRoom`).
 Station haulers fetch a liquid input in the fullest bottles storage has (`World.LiquidSource`), pour them all and store them again; leftover liquid leaves in vessels with room a hauler fetches (`StationHaul.RoomySource`), and a dismantled station fills the backpack's vessels and spills the rest.
-When no bottle of Berry jam is available, a Canning station's hauler can take an empty steel bucket from a tool station or storage that gives it out and fill it from a Cooking table's output, up to the assigned station's remaining input room (`World.FillHaulVessels`).
+When no bottle of Berry jam is available, a Canning station's hauler can take an empty steel bucket from a tool station or storage that gives it out and fill it from a Cooking table's output (`World.FillHaulVessels`).
+The bucket takes only the liters the assigned station has room for after the jam other workers already have on the way there.
 While the hauler carries the empty bucket, `Worker.Destination` is the Cooking table and `Worker.Assignment` remains the Canning station, which becomes the destination after filling.
 No hand recipe takes a liquid, which `GameData` checks.
 
