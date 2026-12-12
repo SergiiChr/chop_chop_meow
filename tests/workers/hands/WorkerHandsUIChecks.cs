@@ -14,6 +14,12 @@ using static WorkerSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
+    private async Task RunWorkerHandsUIChecks() {
+        await TestClean(CheckAWorkersLoadAndToolAreTakenAndGivenOnTheirPage);
+        await TestClean(CheckWorkerWindowKeepsItsSizeAsHandsFillAndEmpty);
+        await TestClean(CheckAWorkerHoldingAPackedCrateSaysSoAboveTheirHands);
+    }
+
     private async Task CheckAWorkersLoadAndToolAreTakenAndGivenOnTheirPage() {
         var (bench, worker) = await OpenBenchWorkerPage(); await ShowBackpack();
         worker.Bag.Add("planks", 5); worker.Tool = "steel_axe";
@@ -30,6 +36,26 @@ public partial class Game {
         Require(!cursor.Empty && Cells(0).All(c => c.Icon == null), "A worker's tool slot must not take planks.");
         await Click(Cells(1).First(c => c.Visible));
         await Until(() => cursor.Empty && Cells(1).Any(c => CellShowsItem(c, "planks")), "the planks going into the worker's hands", 2);
+        await CloseWorkerPage(bench, worker);
+    }
+
+    private async Task CheckWorkerWindowKeepsItsSizeAsHandsFillAndEmpty() {
+        var (bench, worker) = await OpenBenchWorkerPage();
+        await Until(() => Cells(1).Count(c => c.Visible) == 12, "two rows of empty carrying slots", 2);
+        await Frames();
+        var empty = panel.GetGlobalRect();
+
+        worker.Bag.Add("planks", 12);
+        await Until(() => Cells(1).Count(c => c.Visible) == 1 && Cells(1).Any(c => CellShowsItem(c, "planks")), "one carrying slot for a full stack", 2);
+        await Frames();
+        var full = panel.GetGlobalRect();
+        Require(full == empty, $"Filling the worker's hands moved or resized the window from {empty} to {full}.");
+
+        worker.Bag.Remove("planks", 12);
+        await Until(() => Cells(1).Count(c => c.Visible) == 12, "two rows of carrying slots after unloading", 2);
+        await Frames();
+        var unloaded = panel.GetGlobalRect();
+        Require(unloaded == empty, $"Emptying the worker's hands moved or resized the window from {empty} to {unloaded}.");
         await CloseWorkerPage(bench, worker);
     }
 

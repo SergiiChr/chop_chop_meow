@@ -878,8 +878,7 @@ public partial class Game {
             await TestClean(CheckDraggingAJobBelowAnotherMakesItComeAfter);
             await RunStorageUIChecks();
             await RunHaulingUIChecks();
-            await TestClean(CheckAWorkersLoadAndToolAreTakenAndGivenOnTheirPage);
-            await TestClean(CheckAWorkerHoldingAPackedCrateSaysSoAboveTheirHands);
+            await RunWorkerHandsUIChecks();
             await RunBarrelUIChecks();
             await RunBucketUIChecks();
             await RunCrateUIChecks();
