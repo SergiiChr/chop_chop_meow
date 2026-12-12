@@ -87,7 +87,7 @@ public partial class Game {
         await Carry(BagCellOf(bottle), Named("barrel_water")!);
         await Until(() => Named("barrel_water")?.TooltipText.Contains("3/50 L") == true, "the barrel holding three liters after the bottle is poured", 2);
 
-        await Click(Named("barrel_water")!);
+        await Click("barrel_water");
         await Until(() => Named("barrel_water")?.TooltipText.Contains("2/50 L") == true && Vessels.Count(world.Backpack, Water.Empty, Water.Liquid, 1) == 1, "taking one liter of water from the barrel into the bottle", 2);
         var spot = await PutDownBackpackBarrel(Vessels.First(world.Backpack, Barrel.Item, Water.Liquid, 2)!, turn: Key.C);
         await Until(() => Hosted.Things.Any(t => t.Kind == ThingKind.Barrel && t.Pos == spot), "putting the barrel down", 2);
@@ -97,16 +97,16 @@ public partial class Game {
         await Until(() => Named("barrel_water")?.TooltipText.Contains("2/50 L") == true, "the placed barrel showing its two liters", 2);
         await OpenWorkers();
         Require(Named("job_haul") != null, "A placed barrel must offer a hauling job.");
-        await Click(Named("filters")!);
+        await Click("filters");
         string waterFilter = $"filter_in_{Water.Liquid}";
         Require(OnPage("filter_out") == null && Named(waterFilter) != null && Named("filter_add_in") == null,
             "A barrel containing water must show one filter row naming water, with no add button.");
 
-        await Holding(Key.Shift, () => Click(Named("barrel_water")!));
+        await Holding(Key.Shift, () => Click("barrel_water"));
         await Until(() => Named("barrel_water")?.TooltipText.Contains("0/50 L") == true && Vessels.Count(world.Backpack, Water.Empty, Water.Liquid, 3) == 1, "drawing the remaining water into the bottle", 2);
-        await Click(Named(waterFilter)!);
+        await Click(waterFilter);
         await Until(() => Named("filter_add_in") != null, "removing the water filter from the empty barrel", 2);
-        await Click(Named("filter_add_in")!);
+        await Click("filter_add_in");
         Require(OnPage("filter_out") == null && Named($"pick_{Water.Liquid}") != null && Named($"pick_{BerryJam.Liquid}") != null
             && Named("pick_stone") == null, "An empty barrel must offer water and jam, but no solids.");
         await CloseWithEsc();
@@ -125,13 +125,13 @@ public partial class Game {
         string jam = GiveVessel(Hosted, Water.Empty, BerryJam.Liquid, 3);
         await ClickOn(barrel);
         await Until(() => Named("barrel_water") != null, "the empty barrel opening");
-        await Click(Named("filters")!);
-        await Click(Named("filter_add_in")!);
+        await Click("filters");
+        await Click("filter_add_in");
         Require(Named($"pick_{BerryJam.Liquid}") != null, "An empty barrel's picker should offer jam.");
-        await Click(Named($"pick_{BerryJam.Liquid}")!);
+        await Click($"pick_{BerryJam.Liquid}");
         var jamFilter = $"filter_in_{BerryJam.Liquid}";
         await Until(() => Named(jamFilter) != null, "the selected jam filter appearing", 2);
-        await Click(Named(jamFilter)!);
+        await Click(jamFilter);
         await Until(() => Named("filter_add_in") != null, "the cleared filter accepting a held item", 2);
         await Carry(BagCellOf(jam), Named("filter_add_in")!);
         await Until(() => Named(jamFilter) != null, "the jam bottle setting the jam filter", 2);
