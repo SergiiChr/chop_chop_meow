@@ -330,7 +330,7 @@ public static class WorldModels {
 
     /// <summary>Whether high tide can reach the tree's original foot, which can sit away from the middle of its model.</summary>
     private static bool IsMangrove(Thing thing) {
-        if (thing.CaveFloor != null || Terrain.Along(thing.Pos) < Terrain.CoastLine - 22) return false;
+        if (thing.CaveFloor != null) return false;
         int id = thing.OfTree != 0 ? thing.OfTree : thing.Id;
         var (foot, radius) = Trunk(id);
         return Beach.CoversTreeBaseAtHighTide(thing.Pos + new Vector2(foot.X, foot.Z), radius);

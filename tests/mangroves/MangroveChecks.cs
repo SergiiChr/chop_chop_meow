@@ -14,12 +14,12 @@ public static class MangroveChecks {
 
     private static void CheckOnlyTreesWithinReachOfTheHighTideShowMangroveRoots() {
         // These two grassy spots are a step apart across the full moon's waterline.
-        var flooded = WorldModels.Build(new Thing { Kind = ThingKind.Tree, Id = 3, Pos = Shore });
-        var dry = WorldModels.Build(new Thing { Kind = ThingKind.Tree, Id = 3, Pos = new Vector2(196, 125) });
+        var flooded = (TreeProp)WorldModels.Build(new Thing { Kind = ThingKind.Tree, Id = 3, Pos = Shore });
+        var dry = (TreeProp)WorldModels.Build(new Thing { Kind = ThingKind.Tree, Id = 3, Pos = new Vector2(196, 125) });
         // This birch from the starting forest has its trunk on the wet side of its recorded spot.
         var edge = (TreeProp)WorldModels.Build(new Thing { Kind = ThingKind.Tree, Id = 500, Pos = new Vector2(153, 169) });
         try {
-            Require(flooded.Body.GetChildCount() > dry.Body.GetChildCount(),
+            Require(flooded.MangroveRoots != null && dry.MangroveRoots == null,
                 "the tree reached by high tide should have prop roots at its base while the same tree id just inland should have none");
             Require(edge.MangroveRoots != null, "the sea can reach the birch's foot even when the middle of its model is just inland");
             Require(edge.Body.Position == WorldModels.Trunk(500).Seat,
