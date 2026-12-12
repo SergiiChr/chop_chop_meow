@@ -1,0 +1,43 @@
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using static Checks;
+using static SetupSteps;
+
+namespace ChopChopMeow;
+
+public partial class Game {
+    /// <summary>Two crew cards open their worker pages on the left while the crew overview stays at its scroll position.</summary>
+    private async Task CheckCrewCardsSwitchTheWorkerPageBesideTheOverview() {
+        var workers = Enumerable.Range(0, 12).Select(_ => AddWorker(Hosted, Hosted.Player + Vector2.One * 6)).ToArray();
+        Settle();
+        await KeyStroke(Key.H);
+        var first = Named($"crew_{workers[0].Id}")!;
+        var overview = panel.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().First(rows => rows.IsAncestorOf(first));
+        await Until(() => overview.GetVScrollBar().IsVisibleInTree(), "the crew overview becoming scrollable", 2);
+        await Wheel(overview.GetGlobalTransformWithCanvas() * (overview.Size / 2));
+        int offset = overview.ScrollVertical;
+        Require(offset > 0, "The mouse wheel must scroll the crew overview down.");
+
+        var cards = workers.Select(w => (Worker: w, Card: Named($"crew_{w.Id}")!))
+            .Where(entry => overview.GetGlobalRect().HasPoint(entry.Card.GetGlobalRect().GetCenter())).Take(2).ToArray();
+        Require(cards.Length == 2, "Two worker cards must be in view after scrolling the crew overview.");
+        foreach (var (worker, card) in cards) {
+            await Click(card.GetGlobalTransformWithCanvas() * (card.Size / 2));
+            Require(IsInstanceValid(overview) && overview.IsVisibleInTree() && ShownPage() == "Your crew",
+                $"Opening {worker.Name}'s page must keep Your crew open.");
+            await Until(() => ui.FindChildren("*", "Label", true, false).OfType<Label>().Any(label =>
+                label.IsVisibleInTree() && label.Text == worker.Name && label.GetGlobalRect().HasArea()
+                && label.GetGlobalRect().End.X <= overview.GetGlobalRect().Position.X),
+                $"{worker.Name}'s page heading appearing to the left of Your crew", 2);
+            Require(overview.ScrollVertical == offset, "Picking another worker must leave the crew overview scrolled to the same cards.");
+        }
+
+        await KeyStroke(Key.Escape);
+        Require(overview.IsVisibleInTree() && overview.ScrollVertical == offset,
+            "Closing the worker's page must keep the crew overview at the same cards.");
+        await CloseWithEsc();
+        foreach (var worker in workers) Hosted.Fire(worker);
+        Settle();
+    }
+}

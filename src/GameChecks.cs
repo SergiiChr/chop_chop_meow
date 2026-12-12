@@ -329,6 +329,7 @@ public partial class Game {
             await TestClean(CheckWasdJogsAndShiftSprintsUnlessTooThirsty);
             await TestClean(CheckMessagesStackFadeAndKeepClearOfHud);
             await RunPanelUIChecks();
+            await TestClean(CheckCrewCardsSwitchTheWorkerPageBesideTheOverview);
             await TestClean(CheckLowFoodGlowsScreenEdges);
             await RunAudioUIChecks();
             await RunTorchUIChecks();

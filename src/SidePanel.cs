@@ -66,7 +66,8 @@ public partial class SidePanel : MovableWindow {
     private readonly Control ui;
     private readonly PageTools tools;
     private readonly HeldCursor cursor;
-    private readonly HBoxContainer heading;
+    private readonly PageHeader heading;
+    private readonly CrewWorkerWindow crewWorker;
     private readonly ScrollContainer scroll;
     /// <summary>The board left of the panel that holds the price sign or the filter window.</summary>
     private readonly PanelContainer board;
@@ -118,11 +119,14 @@ public partial class SidePanel : MovableWindow {
     public ReadingSheet ReadingSheet { get; set; } = null!;
     /// <summary>The open page, or nothing while the panel is closed.</summary>
     public Page Page { get; private set; }
-    public Selection Selection { get; private set; }
+    private Selection selection;
+    public Selection Selection => crewWorker.Page?.Subject is Worker worker ? Selection.Of(worker) : selection;
     /// <summary>The picture of a cabin door's keyhole and key, which the cabin's page shows.</summary>
     public DoorKeyView DoorKey { get; } = new();
-    public ItemTooltipIcon HeadingIcon { get; }
-    public Label HeadingTitle { get; }
+    public ItemTooltipIcon HeadingIcon => heading.Icon;
+    public Label HeadingTitle => heading.Title;
+    internal PageHeader Header => heading;
+    internal float WorkerPageLeft => crewWorker.Visible ? crewWorker.GlobalPosition.X : GlobalPosition.X;
     public float ScreenWidth => ui.Size.X;
     /// <summary>Left edge of the panel beside any board, measured from the right of the screen, where the player moved it.</summary>
     private float LeftEdge => Left + Moved.X;
@@ -144,29 +148,28 @@ public partial class SidePanel : MovableWindow {
         board = new PanelContainer { Visible = false, SizeFlagsVertical = SizeFlags.ShrinkBegin, MouseFilter = MouseFilterEnum.Pass }; frame.AddChild(board);
         sheet = new VBoxContainer { Name = "side_board", Visible = false }; sheet.AddThemeConstantOverride("separation", 12); board.AddChild(sheet);
         var outer = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; outer.AddThemeConstantOverride("separation", 16); frame.AddChild(outer);
-        heading = new HBoxContainer(); heading.AddThemeConstantOverride("separation", 12); outer.AddChild(heading);
-        HeadingIcon = new ItemTooltipIcon(null, 44) { Visible = false }; heading.AddChild(HeadingIcon);
-        HeadingTitle = Style.Heading("");
-        HeadingTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill; heading.AddChild(HeadingTitle);
-        heading.AddChild(kit.HeaderButton("close", "Close · Esc", Close, Style.CloseRound, "close"));
+        heading = new PageHeader(kit, Close, "close"); outer.AddChild(heading);
         scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; outer.AddChild(scroll);
         inset = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; inset.AddThemeConstantOverride("margin_right", PillRoom); inset.AddThemeConstantOverride("margin_bottom", PillRoom); scroll.AddChild(inset);
         content = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; inset.AddChild(content);
-        world.Replaced += () => { Selection = default; awaited = 0; Close(); };
+        // The worker window follows the panel without adding its own size to the crew overview.
+        var beside = new Control { MouseFilter = MouseFilterEnum.Ignore }; AddChild(beside);
+        crewWorker = new CrewWorkerWindow(kit, () => CloseCrewWorker()); beside.AddChild(crewWorker);
+        world.Replaced += () => { selection = default; awaited = 0; Close(); };
     }
 
     /// <summary>Shows a page: the one already showing draws again and keeps its state, any other starts afresh.</summary>
     public void Open(Page name) {
-        bool same = name == Page && (name != Page.Inspect || Selection == shownInspect);
-        shownInspect = Selection;
+        bool same = name == Page && (name != Page.Inspect || selection == shownInspect);
+        shownInspect = selection;
         Visible = true; view.PanelOpen = true;
         if (same && page is { Current: true }) { page.Redraw(); return; }
         // A different page or building opens both windows where they open first, and its Tools window rolled up.
-        if (!same) { ResetPlace(); Bag.ResetPlace(); ToolsWindow.RollUp(); listGaveWay = false; }
+        if (!same) { crewWorker.Clear(); ResetPlace(); Bag.ResetPlace(); ToolsWindow.RollUp(); listGaveWay = false; }
         Page = name; pageOffset = 0; pageHeight = 0;
         foreach (var child in content.GetChildren()) { content.RemoveChild(child); child.QueueFree(); }
         ClearFrame();
-        page = Pages[(int)name].Make(tools, Selection);
+        page = Pages[(int)name].Make(tools, selection);
         // A new page that opens the backpack does so before it builds, so it builds the drawer showing.
         if (!same && page.OpensBackpack) Bag.Opened = true;
         content.AddChild(page);
@@ -174,12 +177,16 @@ public partial class SidePanel : MovableWindow {
         page.Refresh(); Bag.Refresh();
     }
 
-    /// <summary>Empties what a page fills around its body. A redraw keeps the side board's place in its list.</summary>
-    public void ClearFrame(bool redrawing = false) {
+    /// <summary>Clears the header and other controls a page fills outside its body when it redraws.</summary>
+    internal void ClearFrame(PagePanel shown) {
+        if (shown != crewWorker.Page) { ClearFrame(redrawing: true); return; }
+        crewWorker.Header.Clear("");
+        Bag.Clear();
+    }
+
+    private void ClearFrame(bool redrawing = false) {
         sheetPlace = redrawing && sheetScroll != null ? (sheetScroll.ScrollVertical, sheetScroll.CustomMinimumSize.Y) : default;
-        while (heading.GetChildCount() > 3) { var extra = heading.GetChild(2); heading.RemoveChild(extra); extra.QueueFree(); }
-        HeadingIcon.Texture = null; HeadingIcon.Visible = false; HeadingIcon.TooltipText = ""; HeadingIcon.Popup = null; HeadingIcon.SelfModulate = Colors.White;
-        HeadingTitle.Text = Pages[(int)Page].Title;
+        heading.Clear(Pages[(int)Page].Title);
         foreach (var child in sheet.GetChildren()) { sheet.RemoveChild(child); child.QueueFree(); }
         board.Visible = false; sheet.Visible = false; sheetScroll = null; pageScroll = null;
         // The Tools window stays up while a page that fills it draws again; Fit hides it once no page does.
@@ -187,15 +194,16 @@ public partial class SidePanel : MovableWindow {
         toolsShown = false;
         Workers.Clear(redrawing);
         if (!redrawing) Details.Close();
-        OffsetLeft = LeftEdge; scroll.ScrollVertical = 0;
-        Bag.Clear();
+        OffsetLeft = LeftEdge;
+        if (!redrawing || Page != Page.Crew) scroll.ScrollVertical = 0;
+        if (crewWorker.Page == null) Bag.Clear();
     }
 
     /// <summary>Puts a control in the header, before the close button.</summary>
-    public void AddToHeader(Control control) { heading.AddChild(control); heading.MoveChild(control, heading.GetChildCount() - 2); }
+    public void AddToHeader(Control control) => heading.AddAction(control);
 
     /// <summary>Whether this page is the one showing.</summary>
-    public bool Shows(PagePanel shown) => page == shown;
+    public bool Shows(PagePanel shown) => page == shown || crewWorker.Page == shown;
 
     /// <summary>Leaves only the backpack drawer on screen, so the camera keeps the player centred.</summary>
     public void DrawerOnly() { Visible = false; ToolsWindow.Visible = false; Workers.Visible = false; Details.Close(); view.PanelOpen = false; }
@@ -213,7 +221,11 @@ public partial class SidePanel : MovableWindow {
     /// <summary>Opens a page, or closes it if it is the one showing.</summary>
     public void Toggle(Page name) { if (Page == name) Close(); else Open(name); }
 
-    public void Close() { cursor.Release(); Visible = false; Bag.Opened = false; ToolsWindow.Visible = false; Workers.Visible = false; Details.Close(); view.PanelOpen = false; Page = Page.None; page = null; }
+    public void Close() {
+        cursor.Release(); Visible = false; Bag.Opened = false; ToolsWindow.Visible = false; Workers.Visible = false; Details.Close();
+        if (crewWorker.Page != null) { crewWorker.Clear(); Bag.Clear(); }
+        view.PanelOpen = false; Page = Page.None; page = null;
+    }
 
     /// <summary>Whether the open page shows something that has gone, and so closes or gives way on the next refresh.</summary>
     public bool SubjectGone => page is { Current: false };
@@ -224,16 +236,19 @@ public partial class SidePanel : MovableWindow {
     /// </summary>
     public void Refresh() {
         if (SubjectGone) {
-            if (page!.GivesWayTo == Page.None) { Selection = default; Close(); } else Open(page.GivesWayTo);
+            if (page!.GivesWayTo == Page.None) { selection = default; Close(); } else Open(page.GivesWayTo);
             return;
         }
         page?.Refresh();
+        if (crewWorker.Page is { } workerPage) {
+            if (workerPage.Current) workerPage.Refresh(); else CloseCrewWorker();
+        }
     }
 
     /// <summary>Selects a building or resource and shows it.</summary>
     public void Select(Thing t) {
         if (t.Kind == ThingKind.Reinforced && !(Page == Page.Inspect && Selection.Thing == t.Id)) kit.Sounds.Play("open_steel_smelter", t.Pos);
-        Selection = Selection.Of(t);
+        selection = Selection.Of(t);
         // A work order carries on: it waits for a click on a resource, whatever the panel shows meanwhile.
         if (Player.Mode.Placing != null && Player.Mode is not ClickMode.Dig) Player.Mode = new ClickMode.Normal();
         Open(Page.Inspect);
@@ -273,17 +288,32 @@ public partial class SidePanel : MovableWindow {
     }
 
     /// <summary>Opens the inspection page for the underground pipe at this tile.</summary>
-    public void SelectPipe(Vector2I tile) { Selection = Selection.OfPipe(tile); Open(Page.Inspect); }
+    public void SelectPipe(Vector2I tile) { selection = Selection.OfPipe(tile); Open(Page.Inspect); }
 
     /// <summary>Leaves a pipe's page when its layer is hidden.</summary>
     public void ClosePipe() {
-        if (Selection.Pipe == null) return;
-        Selection = default;
+        if (selection.Pipe == null) return;
+        selection = default;
         if (Page == Page.Inspect) Close();
     }
 
     /// <summary>Selects a worker and shows them.</summary>
-    public void Select(Worker w) { Selection = Selection.Of(w); Open(Page.Inspect); }
+    public void Select(Worker w) { selection = Selection.Of(w); Open(Page.Inspect); }
+
+    /// <summary>Opens the worker page beside the crew overview, keeping the crew cards in place.</summary>
+    public void SelectFromCrew(Worker worker) {
+        if (crewWorker.Page?.Subject == worker) return;
+        selection = default;
+        Bag.Clear();
+        crewWorker.Open(new WorkerPanel(tools, worker, crewWorker.Header));
+    }
+
+    /// <summary>Closes the worker page and gives the backpack drawer back to the crew overview.</summary>
+    public bool CloseCrewWorker() {
+        if (crewWorker.Page == null) return false;
+        cursor.Release(); crewWorker.Clear(); Bag.Clear(); page?.FillBackpack();
+        return true;
+    }
 
     /// <summary>Opens a thing or worker the server made for this player, as soon as an update brings it.</summary>
     public void SelectWhenHere(int id) => awaited = id;
@@ -296,12 +326,12 @@ public partial class SidePanel : MovableWindow {
     }
 
     /// <summary>Marks a thing as selected without opening its page, as a right click on it does; a selected worker stays selected.</summary>
-    public void Mark(Thing t) { if (Selection.Worker == 0) Selection = Selection.Of(t); }
+    public void Mark(Thing t) { if (Selection.Worker == 0) selection = Selection.Of(t); }
 
     /// <summary>Clears the selection if it is this thing, which has gone; true when it was.</summary>
     public bool Deselect(int id) {
-        if (Selection.Thing != id) return false;
-        Selection = default; return true;
+        if (selection.Thing != id) return false;
+        selection = default; return true;
     }
 
     /// <summary>The board beside the panel, for the price sign or the filter window; it hangs left of the panel.</summary>
@@ -377,7 +407,12 @@ public partial class SidePanel : MovableWindow {
             var at = new Vector2(fitsLeft ? Position.X - ToolsWindow.Size.X - ToolsGap : Position.X + Size.X + ToolsGap, top);
             if (ToolsWindow.Position != at) ToolsWindow.Position = at;
         }
+        if (crewWorker.Visible) {
+            float pastLeft = crewWorker.GetCombinedMinimumSize().X + CrewWorkerWindow.Gap - Position.X;
+            if (pastLeft > 0) Shift(new Vector2(pastLeft, 0));
+        }
         float room = Math.Max(160, ui.Size.Y - Position.Y - 120);
+        if (crewWorker.Visible) crewWorker.Fit(GlobalPosition, room);
         if (pageScroll != null) {
             float rest = inset.GetCombinedMinimumSize().Y - pageScroll.CustomMinimumSize.Y, all = pageRows!.GetCombinedMinimumSize().Y;
             pageHeight = Math.Max(Math.Min(MinPageRows, all), Math.Min(all, room - rest));

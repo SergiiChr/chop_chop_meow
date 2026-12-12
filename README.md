@@ -1487,7 +1487,10 @@ With no other spot known they say so and go on to their other jobs, or wait by a
 
 ### Worker page
 
-Clicking a worker, or their card in the crew overview, opens their page.
+Clicking a worker in the world opens their page.
+Clicking a card in **Your crew** opens that worker's page to the left of the crew overview.
+Choose another card to switch workers while staying at the same place in the list.
+Use the worker page's close button or Esc to return to the crew overview.
 
 **Gather…** starts a work order and opens the list of resources beside the page, which stays open.
 Choose a resource there, or **Pick manually** to close the page and click a resource in the world. Esc closes the list.
