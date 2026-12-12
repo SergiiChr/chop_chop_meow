@@ -47,6 +47,13 @@ public sealed class LeafSpots(World world) {
 
     internal void TreeFelled(Thing tree) => attached.Remove(tree.Id);
 
+    internal bool HasLiveTree(Thing spot) => world.Find(spot.OfTree) is { Kind: ThingKind.Tree };
+
+    internal void AtDawn() {
+        foreach (var spot in world.ThingsOf(ThingKind.LeafSpot))
+            if (HasLiveTree(spot)) spot.Remaining = World.LeavesPerSpot;
+    }
+
     private bool Room(Vector2 at) {
         if (!world.CanStand(at) || world.GravelPaths.Covers(at)) return false;
         foreach (var t in world.Things) {
@@ -88,7 +95,7 @@ public sealed class LeafSpots(World world) {
         attached.Clear();
         foreach (var spot in world.ThingsOf(ThingKind.LeafSpot)) {
             if (spot.Regrow > 0) refilling.Enqueue(spot, spot.Regrow);
-            if (world.Find(spot.OfTree) is { Kind: ThingKind.Tree }) attached.Add(spot.OfTree, spot);
+            if (HasLiveTree(spot)) attached.Add(spot.OfTree, spot);
         }
     }
 

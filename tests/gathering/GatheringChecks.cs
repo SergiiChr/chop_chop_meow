@@ -301,6 +301,7 @@ public static class GatheringChecks {
         Require(patches.Count > oaks.Count * .8f && patches.All(p => oaks.Contains(p.Pos)), "oaks should drop patches of leaves beside their trunks");
         var world = EmptyWorld(data);
         var leaves = world.Add(ThingKind.LeafSpot, new Vector2(10, 10), World.LeavesPerSpot);
+        leaves.OfTree = world.Add(ThingKind.Tree, leaves.Pos - World.LeafOffset, World.TreeWood).Id;
         world.Player = leaves.Pos;
         Require(world.GatherBlock(leaves) == null, "leaves should be gathered by hand without a rake");
         world.Gather(leaves, data.GatherSeconds); world.Gather(leaves, data.GatherSeconds);
