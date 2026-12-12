@@ -3314,16 +3314,12 @@ public partial class WorldView : Node3D {
         }
         if (Layer == Layer.Underground) {
             caveMap.Draw(overlay, GetViewport().GetVisibleRect(), screenOrigin, screenX, screenZ);
-            // Outline the center tile where a pipe can meet each building, even before it is fitted out.
-            foreach (var building in known) {
-                if (building.Kind != ThingKind.Pump && !Plumbing.HasPlumbing(building.Kind)) continue;
-                var tileCenter = Terrain.TileAt(building.Pos);
-                var top = OnScreen(tileCenter);
+            // Outline each inlet tile even before the buildings are fitted out.
+            foreach (var tileCenter in pipeLayer.InletTiles) {
                 var center = OnScreen(tileCenter, PipeGround.FloorY);
-                bool laid = World.SteelPipes.Laid(tileCenter);
-                if (!laid || (building.Kind != ThingKind.Pump && !building.ShowsPlumbing))
-                    overlay.DrawDashedLine(top, laid ? OnScreen(tileCenter, PipeLayerView.UnfittedRiserTop) : center,
-                        new Color("75b5ffb0"), 1.5f, 4, true);
+                float top = pipeLayer.RiserTop(tileCenter) ?? PipeGround.FloorY;
+                if (top < 0)
+                    overlay.DrawDashedLine(OnScreen(tileCenter), OnScreen(tileCenter, top), new Color("75b5ffb0"), 1.5f, 4, true);
                 var a = (screenX + screenZ) * .42f;
                 var b = (screenX - screenZ) * .42f;
                 var inlet = new Color("78b6ff");

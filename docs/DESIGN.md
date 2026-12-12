@@ -1933,6 +1933,7 @@ Placement and removal project the pointer onto the bed.
 Inspection tests each tube and riser so bare ground between junction arms stays unselectable.
 A vertical pipe joins each building with plumbing to its inlet tile.
 A pipe under an unfitted building has a short riser, with a dotted guide from its top to grade.
+When buildings share an inlet tile, the riser reaches the highest connection on that tile.
 An inlet tile without a pipe has only the dotted guide.
 A pump or a building in `Plumbing.HasPlumbing` attaches to the pipe under its center.
 The building's Plumbing slot accepts ten steel pipes to install its plumbing.

@@ -18,7 +18,7 @@ public partial class Game {
         await TestClean(CheckClickingALaidPipeReturnsTheHeldStack);
         await TestClean(CheckOpenPipeReadoutTracksWaterAndFlow);
         await TestClean(CheckPipeJunctionCanBeSelectedByItsArms);
-        await TestClean(CheckPipeRisesToABuildingWhenPlumbingIsInstalled);
+        await TestClean(CheckRiserReachesTheFittedBuildingOnASharedTile);
         await TestClean(CheckPuttingPipesInThePlumbingSlotInstallsAndRefundsThem);
         await TestClean(CheckSprinklersFollowWaterDelivery);
     }
@@ -290,28 +290,34 @@ public partial class Game {
         await WarpAndWait(home);
     }
 
-    private async Task CheckPipeRisesToABuildingWhenPlumbingIsInstalled() {
-        var tile = SpotsNearby().Select(Terrain.TileAt).First(t =>
-            world.CanStand(t) && !world.SteelPipes.Laid(t)
+    private async Task CheckRiserReachesTheFittedBuildingOnASharedTile() {
+        Give(Hosted, Barrel.Item, 2);
+        var offset = Vector2.One * .45f;
+        var tile = SpotsNearby().Select(Terrain.TileAt).First(t => !world.SteelPipes.Laid(t)
+            && Hosted.Construction.PlacementBlock(ThingKind.Barrel, t - offset, Barrel.Item) == null
+            && Hosted.Construction.PlacementBlock(ThingKind.Barrel, t + offset, Barrel.Item) == null
             && Uncovered(view.Screen(t, -.5f)) && Uncovered(view.Screen(t, -.1f)));
-        var table = Hosted.Add(ThingKind.Cooktable, tile);
+        var first = Hosted.PlaceBarrel(Barrel.Item, tile - offset);
+        var second = Hosted.PlaceBarrel(Barrel.Item, tile + offset);
+        Require(first != null && second != null, "Both barrels should fit on opposite corners of the same pipe tile.");
         LayPipe(Hosted, tile);
-        await Until(() => world.SteelPipes.Laid(tile) && world.Find(table.Id) != null, "the pipe and its cooking table reaching the window", 2);
+        await Until(() => world.SteelPipes.Laid(tile) && world.Find(first.Id) != null && world.Find(second.Id) != null,
+            "the pipe and both barrels reaching the window", 2);
         var layerControl = (Button)ui.FindChild("layer", true, false);
         await Click(layerControl);
 
         await Hover(view.Screen(tile, -.5f));
-        Require(view.PointedPipe == tile, "The laid pipe should rise partway toward the unfitted table.");
+        Require(view.PointedPipe == tile, "The shared riser should rise partway toward the two unfitted barrels.");
         await Hover(view.Screen(tile, -.1f));
-        Require(view.PointedPipe == null, "The unfitted table should still have a gap above the riser.");
+        Require(view.PointedPipe == null, "Two unfitted barrels should still have a gap above the riser.");
         Give(Hosted, "steel_pipe", 10);
-        Require(Hosted.Transfer(Hosted.Backpack, table.PlumbingSlot!, "steel_pipe", 10) == 10, "Ten pipes should fit the table's plumbing.");
-        await Until(() => view.PointedPipe == tile, "the fitted riser meeting the table's base", 2);
+        Require(Hosted.Transfer(Hosted.Backpack, second.PlumbingSlot!, "steel_pipe", 10) == 10, "Ten pipes should fit the second barrel's plumbing.");
+        await Until(() => view.PointedPipe == tile, "the riser meeting the fitted barrel despite the unfitted one sharing the tile", 2);
 
         Hosted.Construction.TakeUpPipe(tile);
         await Until(() => view.PointedPipe == null, "the riser disappearing with the buried pipe", 2);
         await Click(layerControl);
-        RemoveThings(Hosted, t => t == table);
+        RemoveThings(Hosted, t => t == first || t == second);
         Drop(Hosted, "steel_pipe", 1);
         Settle();
     }
