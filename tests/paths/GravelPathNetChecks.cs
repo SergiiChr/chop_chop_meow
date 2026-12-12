@@ -29,7 +29,7 @@ public partial class Game {
     private async Task GuestMovesTheHostsPathTile() {
         // The host's gravel path comes up for the guest's remove selector, and goes down again where the guest lays it.
         Require(world.GravelPaths.Laid(NetPath), "Joining must bring the host's gravel path into the guest's world.");
-        await KeyStroke(Key.B); await Click(Named("remove")!);
+        await KeyStroke(Key.B); await Click("remove");
         await Click(view.Screen(NetPath));
         await Until(() => !world.GravelPaths.Laid(NetPath) && world.Backpack["gravel"] == 4, "the host taking up the path tile the guest clicked with the remove selector");
         await KeyStroke(Key.Escape);
