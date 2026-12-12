@@ -3369,7 +3369,12 @@ public partial class WorldView : Node3D {
                 : hovered is { Kind: ThingKind.Pier, PierStage: PierStage.Open } ? PierSite.ToWorld(hovered, PierSite.Shed)
                 : World.Diary.At(hovered);
             if (hovered is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) top = .3f;
-            Tag(Screen(at, (hovered.CaveFloor ?? 0) + top + .2f) - new Vector2(0, 8), hovered.Kind == ThingKind.Water ? "Collect water" : World.Data.Name(hovered.Kind));
+            string title = hovered.Kind switch {
+                ThingKind.Water => "Collect water",
+                ThingKind.Pile when InSight(hovered) => World.PileTitle(hovered),
+                _ => World.Data.Name(hovered.Kind)
+            };
+            Tag(Screen(at, (hovered.CaveFloor ?? 0) + top + .2f) - new Vector2(0, 8), title);
         }
         foreach (var w in World.Workers) {
             if (!World.Sees(w) || w.Id != HoverWorker && w.Id != Selection.Worker) continue;

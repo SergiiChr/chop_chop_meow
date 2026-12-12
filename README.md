@@ -1061,6 +1061,7 @@ It can be taken off or changed only while the pile is empty, and a new resource 
 A bottle, bucket or barrel of one liquid is one resource at any fill, so a "Bottle of water" pile holds full and part-full bottles; empty bottles go on a pile of their own.
 Crates of one good are one resource per good, and crates of mixed goods are one resource, "Mixed crate".
 
+The label above a pile in sight shows the same title as its panel, such as **Pile · stone**.
 Piles are walkable and snap edge to edge to a pile beside them, so they line up in neat grids.
 
 ### Compost
