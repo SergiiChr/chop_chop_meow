@@ -857,7 +857,8 @@ Some recipes need a better tool:
 
 Nettle rope (1 nettle → 1 rope) is the one recipe a better tool spoils: it is made only at the bench and only with a wooden mallet.
 The mallet may be the one in the bench's hammer slot or one in your backpack, whichever hammer the other is.
-Asked for with a steel hammer and no mallet, the bench queues and loads nothing for it, refuses it under **Currently producing**, keeps the batches it had waiting, and says "Steel hammer will damage the fibers.", which the recipe's popup says too.
+You can select Nettle rope with a steel hammer fitted. Pressing **Craft** queues and loads nothing if you have no mallet, and says "Steel hammer will damage the fibers."
+The recipe popup gives the same reason. The warning also appears if you choose Nettle rope under **Currently producing** with only a steel hammer.
 Nettles can still be put into the bench's slots by hand, where they wait for a mallet.
 A worker needs the mallet in the slot, so a bench with one hammer slot makes either rope or what a steel hammer makes.
 

@@ -120,7 +120,7 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
         var burner = t.Burner!;
         var (cell, count) = ItemSlot.Create("fuel");
         cell.AddThemeStyleboxOverride("normal", Style.SlotFuel);
-        string ShownFuel() => World.ShownFuel(t, world.Data);
+        string ShownFuel() => burner.First() ?? (recipe.Burns ? recipe.Fuels[0] : World.ShownFuel(t, world.Data));
         moves.TakeCell(cell, burner, burner.First, t, held => held.Stack is { Box: 0 } stack && world.FuelFits(t, stack.Item),
             (item, units) => world.LoadFuel(t, item, units), shown: ShownFuel);
         var lasts = Style.Text("", 14, Style.Ink);

@@ -17,9 +17,8 @@ These came from the user; change them only after asking.
   is gone when picked. A plant is 1 nettle, picked in 3 seconds. Picking stings 1% of health a second and can kill.
   A carried shovel picks one in the same 3 seconds with no sting; the game and the README never say so.
   A nettle blocks building and gravel paths until it is picked.
-- **Nettle rope:** 1 nettle makes 1 rope at the bench, with a wooden mallet only. Asked for with a steel hammer and no
-  mallet, slotted or carried, the bench takes nothing, stays on the recipe it was on and says "Steel hammer will damage
-  the fibers."
+- **Nettle rope:** 1 nettle makes 1 rope at the bench, with a wooden mallet only. The player can select Nettle rope with a steel hammer fitted.
+  Crafting it with a steel hammer and no mallet, slotted or carried, queues and loads nothing and says "Steel hammer will damage the fibers."
   Nettles put into its slots by hand still load and wait for a mallet.
   The bench keeps its one hammer slot. Making it takes turns between mallet blows and twisting by hand.
 - **Bug net:** 5 nettle rope, 1 wood and 1 wood part at the bench with any hammer. It is swung toward the pointer
@@ -1754,6 +1753,7 @@ Every move by hand into a station's slots goes through `World.HoldCheck`, which 
 `World.SourceFor` gives out those leftovers too, so a hauler fetches an input from storage or straight from the station that made it.
 Every station page shows the same `RecipeBoard` and `CraftButton` as the crafting menu. The C menu also shows a `QueueStrip` under the work.
 Clicking a card selects the recipe and opens its `RecipePopup` at `RecipeDetails.Zoom` in `SidePanel.Details`, left of the panel.
+A guest sees a recipe pick as they make it. The server handles the pick and any following Craft press in order, and the guest drops the temporary selection once it has an update newer than the server's reply.
 A station shakes the input and output slots (`ProcessRow.Shake`) when `World.PickRecipeBlocked` keeps the current recipe selected, or when `World.BatchShort` reports a shortage for the Craft button's first batch.
 The Craft button has a solid yellow face with a black hammer and label. It is twice as wide as it is tall and centered above the batch time.
 It shows the waiting count and has the shortcuts to make or undo one, five or ten batches. The enlarged details show recipe information.

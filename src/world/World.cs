@@ -1292,11 +1292,14 @@ public sealed partial class World {
     private string Busy(Thing t) => $"The {Lower(Data.Name(t.Kind))} has to finish its batch first.";
     // The default recipe for each kind of station, found once.
     private readonly Dictionary<ThingKind, string> firstRecipes = new();
+    /// <summary>A guest's recipe pick while the server's answer is on its way.</summary>
+    internal (int Station, string Recipe)? PendingRecipePick;
+    private string? PlayerRecipe(Thing t) => !t.Processing && PendingRecipePick is { } pick && pick.Station == t.Id ? pick.Recipe : t.PickedRecipe;
     /// <summary>
     /// The recipe a station's slots show: a player's pick, the recipe it makes now, the last one asked of it, or its default recipe.
     /// A station is always on one and a thing that makes nothing is on none.
     /// </summary>
-    public string Selected(Thing t) => t.PickedRecipe ?? (t.Recipe != "" ? t.Recipe : t.Asked != "" ? t.Asked : firstRecipes.TryGetValue(t.Kind, out string? first) ? first : FirstRecipe(t.Kind));
+    public string Selected(Thing t) => PlayerRecipe(t) ?? (t.Recipe != "" ? t.Recipe : t.Asked != "" ? t.Asked : firstRecipes.TryGetValue(t.Kind, out string? first) ? first : FirstRecipe(t.Kind));
 
     /// <summary>Whether changing recipes has to wait for the current batch or the station's slots to clear.</summary>
     internal bool PickRecipeBlocked(Thing t, string recipe) => recipe != Selected(t)
@@ -1308,7 +1311,6 @@ public sealed partial class World {
         if (!Makes(t, recipe)) return;
         if (Busy() || Forwarded(Verb.PickRecipe, t.Id, item: recipe)) return;
         if (recipe == Selected(t) || PickRecipeBlocked(t, recipe)) return;
-        if (TooHardBlock(t, Data.Recipes[recipe]) is string tooHard) { Say(tooHard); return; }
         t.Batches = 0;
         t.PickedRecipe = recipe;
     }
@@ -1320,8 +1322,8 @@ public sealed partial class World {
     private bool Makes(Thing t, string recipe) => Data.Recipes.TryGetValue(recipe, out var r) && r.Station == t.Kind;
     /// <summary>Takes waiting batches of a recipe off a station's count; a batch in progress stays.</summary>
     public void Unqueue(Thing t, string recipe, int count) {
-        if (count <= 0 || t.Asked != recipe || Busy() || Forwarded(Verb.Unqueue, t.Id, item: recipe, count: count)) return;
-        Ask(t, recipe, t.Batches - count);
+        if (count <= 0 || !Makes(t, recipe) || Busy() || Forwarded(Verb.Unqueue, t.Id, item: recipe, count: count)) return;
+        if (t.Asked == recipe) Ask(t, recipe, t.Batches - count);
     }
     /// <summary>Whether a station's batch is still being made, so the X can discard it; a made batch waiting for output room is not.</summary>
     public bool Cancellable(Thing t) => t.Processing && Data.Recipes.TryGetValue(t.Making, out var r) && r.Station == t.Kind && t.Progress < r.Seconds;
@@ -1948,7 +1950,7 @@ public sealed partial class World {
     /// <summary>Whether a kind of building has a fuel slot.</summary>
     public bool Burns(ThingKind kind) => (burning ??= Data.Recipes.Values.Where(r => r.Burns).Select(r => r.Station).ToHashSet()).Contains(kind);
     /// <summary>Whether a station's fuel slot takes an item: what its recipe burns, or without one what any of its recipes burns.</summary>
-    public bool FuelFits(Thing t, string item) => Data.Recipes.TryGetValue(t.PickedRecipe ?? t.Recipe, out var r) ? r.Fuels.Contains(item) : AnyRecipeBurns(t.Kind, item);
+    public bool FuelFits(Thing t, string item) => Data.Recipes.TryGetValue(PlayerRecipe(t) ?? t.Recipe, out var r) ? r.Fuels.Contains(item) : AnyRecipeBurns(t.Kind, item);
     // A plain loop, so a check of a station without a recipe allocates no closure.
     private bool AnyRecipeBurns(ThingKind station, string item) {
         foreach (var r in Data.Recipes.Values) if (r.Station == station && r.Fuels.Contains(item)) return true;
@@ -1972,7 +1974,7 @@ public sealed partial class World {
     public string? FuelBlock(Thing t, string item) {
         if (FuelFits(t, item))
             return t.Burner?.First() is string held && held != item ? $"The fuel slot holds {Data.Name(held).ToLowerInvariant()}. Take it out first." : null;
-        if (!Data.Recipes.TryGetValue(t.PickedRecipe ?? t.Recipe, out var r)) return "The fuel slot only takes fuel.";
+        if (!Data.Recipes.TryGetValue(PlayerRecipe(t) ?? t.Recipe, out var r)) return "The fuel slot only takes fuel.";
         return r.Burns ? $"The {r.Name} recipe burns {FuelWords(r.Fuels)}." : $"The {r.Name} recipe uses no fuel.";
     }
     /// <summary>Coins kept for wages in every signpost's wage slot.</summary>

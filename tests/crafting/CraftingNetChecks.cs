@@ -23,6 +23,41 @@ public partial class Game {
         await CloseWithEsc();
     }
 
+    private NetScene PickRecipeNetScene => new("pick-recipe", null, HostSeesTheGuestQueueTheirPickedRecipe, GuestPicksARecipeAndCrafts);
+
+    /// <summary>Craft loads the guest's iron ore and queues their picked recipe on the host.</summary>
+    private async Task HostSeesTheGuestQueueTheirPickedRecipe(PlayerState guest) {
+        var furnace = Hosted.Add(ThingKind.Furnace, FreeSpotNearby(ThingKind.Furnace));
+        Give(guest, "iron_ore", 2);
+        Signal("crafting-furnace", furnace.Id.ToString());
+
+        await Until(() => Hosted.Waiting(furnace, "iron_bar") == 1, "the guest queueing one Iron bar on the host", 15);
+        Require(furnace.Inventory["iron_ore"] == 2 && furnace.Inventory.Count == 2 && guest.Backpack["iron_ore"] == 0
+            && Hosted.Waiting(furnace, "charcoal") == 0,
+            "Craft must load two ore from the guest and queue only the selected Iron bar.");
+        await Signaled("crafting-page-closed");
+        RemoveThings(Hosted, t => t == furnace);
+    }
+
+    /// <summary>The guest selects Iron bar and presses Craft as soon as the new recipe is shown.</summary>
+    private async Task GuestPicksARecipeAndCrafts() {
+        int id = int.Parse(await Signaled("crafting-furnace"));
+        await Until(() => world.Find(id) is Thing ready && world.Reaches(ready) && world.Backpack["iron_ore"] == 2,
+            "the guest in reach of the furnace with its iron ore", 15);
+        var furnace = world.Find(id)!;
+        await ClickOn(furnace);
+        Require(Named("output_charcoal") != null, "The guest must first see the default Charcoal recipe.");
+        await Click("craft_iron_bar");
+        Require(world.Selected(furnace) == "iron_bar" && Named("output_iron_bar") != null && panel.Details.Visible,
+            "The recipe click must show the Iron bar slots and details before the next click.");
+        await Click("craft_button");
+        await Until(() => world.Waiting(furnace, "iron_bar") == 1 && CraftButtonQueueCount() == "1",
+            "the guest seeing one Iron bar waiting on the Craft button", 15);
+        await CloseWithEsc();
+        Signal("crafting-page-closed");
+        await Until(() => world.Find(id) == null, "the host taking the furnace away", 15);
+    }
+
     private NetScene CancelBatchNetScene => new("cancel-batch",
         () => CraftingSteps.PausedMarkedAnvilBatch(Hosted, NetPausedAnvil),
         HostSeesTheGuestDiscardABatch, GuestDiscardsTheHostsBatch);

@@ -366,6 +366,14 @@ public partial class Game {
             "A station must show its waiting count on the Craft button.");
         await Holding(Key.Shift, () => RightClick("craft_button"));
         await Until(() => CraftButtonQueueCount() == "10", "Shift and right mouse on Craft taking off five batches", 2);
+
+        Give(Hosted, "coal", 1);
+        Require(Hosted.LoadFuel(furnace, "coal", 1) == 1 && !furnace.Processing && furnace.Inventory.Count == 0,
+            "Ten charcoal batches must wait at the idle furnace with only coal loaded.");
+        int coal = furnace.Burner!["coal"];
+        await SelectStationRecipe(furnace, "iron_bar");
+        Require(furnace.Burner!["coal"] == coal && Hosted.Waiting(furnace, "charcoal") == 0 && CraftButtonQueueCount() == "",
+            "Selecting Iron bar must keep the compatible fuel and clear the waiting charcoal batches.");
         RemoveThings(Hosted, t => t == furnace); Give(Hosted, "wood", wood); await CloseWithEsc();
     }
 

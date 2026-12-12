@@ -11,7 +11,7 @@ public partial class Game {
     private async Task SelectStationRecipe(Thing station, string id) {
         string output = world.Data.Recipes[id].Output;
         await Click($"craft_{id}");
-        await Until(() => world.Selected(Shown(station)) == id && Named($"output_{output}") != null && panel.Details.Visible,
+        await Until(() => Hosted.Selected(station) == id && world.Selected(Shown(station)) == id && Named($"output_{output}") != null && panel.Details.Visible,
             $"the station showing the slots and details of {id}", 2);
     }
 
@@ -22,6 +22,7 @@ public partial class Game {
         await Until(() => panel.Details.Shown?.FindChild("tooltip_title", true, false) is Label title && title.Text == detailsTitle,
             $"{attempted} opening its details", 2);
         Require(ProcessRow.ShakesBegun > shakes, $"Trying to select {attempted} must shake the occupied slots.");
+        Settle();
         Require(Hosted.Selected(station) == current && Hosted.Waiting(station, attempted) == 0,
             $"The station must keep {current} selected without queueing {attempted}.");
     }

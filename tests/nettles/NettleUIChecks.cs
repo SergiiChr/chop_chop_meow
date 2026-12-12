@@ -11,7 +11,7 @@ public partial class Game {
         await TestClean(CheckItemTextShowsUnderItsNameInTheBackpackAndOnTheHotbar);
         await TestClean(CheckRecipeMapShowsTheMalletRopeNeeds);
         await TestClean(CheckRopePopupSaysASteelHammerWillDamageTheFibers);
-        await TestClean(CheckPickingRopeWithOnlyASteelHammerKeepsTheBenchsBatches);
+        await TestClean(CheckRopeCanBeSelectedWithASteelHammerButCraftNeedsAMallet);
         await TestClean(CheckPickingANettleByHandGroansUntilItIsPicked);
         await TestClean(CheckPickingANettleWithAShovelMakesNoGroan);
     }
@@ -67,27 +67,29 @@ public partial class Game {
         await CloseWithEsc();
     }
 
-    private async Task CheckPickingRopeWithOnlyASteelHammerKeepsTheBenchsBatches() {
+    /// <summary>Picking Nettle rope shows its details while Craft refuses to use the steel hammer.</summary>
+    private async Task CheckRopeCanBeSelectedWithASteelHammerButCraftNeedsAMallet() {
         await CloseWithEsc();
-        var bench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-1.5f, 0));
+        var home = world.Player;
+        var bench = Hosted.Add(ThingKind.Bench, home + new Vector2(-1.5f, 0));
         bench.Tools!.Add("steel_hammer", 1);
-        // With nothing of a bug net carried, its batches wait at a bench with empty slots.
-        int wood = world.Backpack["wood"], parts = world.Backpack["wood_parts"];
-        Drop(Hosted, "wood", wood); Drop(Hosted, "wood_parts", parts);
-        Hosted.QueueBatch(bench, "bug_net", 2);
-        Require(Hosted.Waiting(bench, "bug_net") == 2 && bench.Inventory.Count == 0, $"two bug nets should wait at an empty bench: {Hosted.Waiting(bench, "bug_net")}");
+        int mallets = Drop(Hosted, "wood_hammer");
+        Give(Hosted, "nettle", 1);
+        int nettles = Hosted.Backpack["nettle"];
         await ClickOn(bench);
-        await Until(() => Named("craft_nettle_rope") != null, "the bench's page with the rope card", 2);
+        await SelectStationRecipe(bench, "nettle_rope");
+        Require(panel.Details.Shown?.FindChild("tooltip_title", true, false) is Label { Text: "Nettle rope" },
+            "Selecting Nettle rope must show its details.");
+
         int posted = messages.Posted;
-        await Click("craft_nettle_rope");
+        await Click("craft_button");
         await Until(() => messages.Posted > posted && messages.Last == "Steel hammer will damage the fibers.",
-            "the bench refusing to use a steel hammer for nettle rope", 2);
-        Require(panel.Details.Visible, "The refused recipe must still show its details.");
-        Require(bench.Recipe == "bug_net" && Hosted.Waiting(bench, "bug_net") == 2,
-            $"A refused selection of rope must leave the bench on bug nets with both batches waiting: {bench.Recipe}, {Hosted.Waiting(bench, "bug_net")}.");
+            "Craft refusing to use the steel hammer for nettle rope", 2);
+        Require(Hosted.Waiting(bench, "nettle_rope") == 0 && bench.Inventory["nettle"] == 0 && world.Backpack["nettle"] == nettles,
+            "Craft with only a steel hammer must leave the nettle in the backpack and queue no batches.");
         RemoveThings(Hosted, t => t == bench);
-        Give(Hosted, "wood", wood); Give(Hosted, "wood_parts", parts);
-        await CloseWithEsc();
+        Drop(Hosted, "nettle", 1); Give(Hosted, "wood_hammer", mallets);
+        await CloseWithEsc(); await WarpAndWait(home);
     }
 
     private async Task CheckPickingANettleByHandGroansUntilItIsPicked() {

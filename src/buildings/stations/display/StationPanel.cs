@@ -62,7 +62,7 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
     /// <summary>Opens the clicked recipe, or shakes the slots if the station is still using them.</summary>
     private void SelectRecipe(string recipe) {
         SelectService(false);
-        if (world.PickRecipeBlocked(thing, recipe)) { work.Shake(); return; }
+        if (world.PickRecipeBlocked(thing, recipe)) work.Shake();
         kit.Run(() => world.PickRecipe(thing, recipe));
     }
 
