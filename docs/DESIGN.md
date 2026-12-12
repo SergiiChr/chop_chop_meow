@@ -253,9 +253,9 @@ UI and input:
 | `src/HeldStacks.cs` | `World`'s held stacks: picking up, running commands marked "from held stack", letting go, and the lock on held units |
 | `src/buildings/stations/display/StationPanel.cs` | A station's page: recipe board, process row and bellows, with its tool slots in the Tools window beside it |
 | `src/buildings/stations/display/StationSlots.cs` | `StationSlots`: a building's item slots and a station's process row |
-| `src/crafting/display/CraftPanel.cs` | The crafting menu |
+| `src/crafting/display/CraftPanel.cs`, `src/crafting/display/CraftButton.cs` | The crafting menu and the Craft button shared with stations |
 | `src/buildings/stations/display/RecipeBoard.cs` | The recipe board the crafting menu and every station show, a recipe's hover popup, and the crafting menu's queue strip under the work |
-| `src/buildings/stations/display/RecipeDetails.cs` | A recipe's hover popup made bigger beside the panel, which a click on a station's card opens |
+| `src/buildings/stations/display/RecipeDetails.cs` | A recipe's details shown larger beside the panel when the player selects a recipe card |
 | `src/crafting/display/RecipeMap.cs` | The Recipe map overlay, category layout and item details |
 | `src/crafting/display/MapItemLink.cs` | A link to an item or building that hides its identity until discovery and greys it until made |
 | `src/crafting/model/MapDiscovery.cs` | Which map entries are made, seen by the player but not made yet, or undiscovered |
@@ -446,7 +446,7 @@ Checks and review tools:
 | `tests/*Steps.cs` | Steps several features' simulation checks share |
 | `tests/NetScene.cs` | `NetScene`, one feature's scene in the network session: what the host puts down, the host's half and the guest's |
 | `src/GameChecks.cs` | Input/UI checks through real input events for the features that have no folder yet, and the runner of them all, `Game.RunUIChecks` (`UI-TEST PASS`) |
-| `tests/crafting/RecipeReadyUIChecks.cs` | Every station recipe brought to the point where its next tick starts the batch, by double-click and by hand, and refused short of it with a shake and a message |
+| `tests/crafting/RecipeReadyUIChecks.cs` | Every station recipe brought to the point where its next tick starts the batch, by Craft and by hand, and refused short of it with a shake and a message |
 | `tests/crafting/RecipeCardUIChecks.cs`, `tests/crafting/RecipeCardUISteps.cs` | The text and icons on each hand and station recipe card fitting inside its rim, with and without its tool |
 | `src/NetChecks.cs` | The host and guest network session (`NET-HOST PASS`, `NET-GUEST PASS`): joining and playing each feature's `NetScene` (`Game.NetScenes`), then leaving and reconnecting in a separately timed check against the same settlement |
 | `src/ServerChecks.cs` | One window playing on the real server process (`SERVER-TEST PASS`) |
@@ -1721,11 +1721,13 @@ A station counts batches of one recipe at a time: `Thing.Asked` is the recipe a 
 `Thing.Keep` is the recipe workers keep it making once those batches are done, which the player picks in the Worker assignment window; "" is Nothing, where every station starts.
 `Thing.Making` is the batch in progress, as `PlayerState.Making` is by hand.
 `Thing.Recipe` is worked out, not stored: the batch in progress, else `Asked` while batches of it wait, else `Keep`; with none the station stands idle.
-`World.Selected` is the recipe the station is on, whose slots its page draws and whose card is outlined: `Recipe`, else `Asked`, else the first recipe on its board.
-A station is always on one: picking Nothing with no batches waiting leaves the recipe it produced in `Asked`.
-So a station with nothing to make keeps showing its slots, and more batches of that recipe are not a turn to another.
+`World.Selected` is the recipe the station shows in its slots and outlines on the board: `PickedRecipe`, then `Recipe`, then `Asked`, then the station's default recipe.
+`World.PickRecipe` sets `PickedRecipe` and clears the waiting batches if the station is idle, its input and output slots are empty, and any fuel in the fuel slot fits the selected recipe.
+It leaves `Keep` in place. The selected recipe stays visible until a batch starts, the player queues it or the worker assignment recipe changes.
+Picking Nothing in the Worker assignment window with no batches waiting leaves the recipe it produced in `Asked`.
 Saves and world updates leave out an empty `Keep`, count and batch, so a tree or a rock carries none of them.
-`World.QueueBatch` adds to the count, and for a recipe other than the selected one it first turns the station to it:
+`World.QueueBatch` adds to the count. The Craft button queues against the selected recipe, so a late command cannot turn the station back after its recipe has changed.
+When a caller explicitly queues a turn to another recipe, the station first turns to it:
 it drops the batches that waited and moves to the acting player's backpack what the new recipe has no use for: in `Thing.Inventory` all but its inputs, and the old products even where the new recipe uses them, and in the fuel slot (`Thing.Burner`) a fuel it does not burn (`World.Stays`).
 It then loads from the backpack only what the slots still lack for the batches queued, where more of the same recipe loads a whole batch on top.
 It leaves `Keep` as it is.
@@ -1744,13 +1746,16 @@ What no storage takes stays in the station. A finished batch waits for room in e
 Each output slot takes back by hand what that recipe makes, one stack at most (`StationSlots.StationSlot`).
 Every move by hand into a station's slots goes through `World.HoldCheck`, which lets in only an input of the recipe it is on or keeps to, a vessel holding a liquid input, or what the recipe makes (`World.SlotsTake`); its fuel slot takes what `World.FuelBlock` allows.
 `World.SourceFor` gives out those leftovers too, so a hauler fetches an input from storage or straight from the station that made it.
-Every station page shows the same `RecipeBoard` as the crafting menu; only the crafting menu has a `QueueStrip` under the work.
-The board asks `World.SwitchBlock` and `World.BatchShort` before it queues at a station, and when the answer is a refusal it shakes the slots of the station's `ProcessRow` (`ProcessRow.Shake`).
-A click on a station's card opens its `RecipePopup` at `RecipeDetails.Zoom` in `SidePanel.Details`, left of the panel; the station and its page stay as they are.
+Every station page shows the same `RecipeBoard` and `CraftButton` as the crafting menu. The C menu also shows a `QueueStrip` under the work.
+Clicking a card selects the recipe and opens its `RecipePopup` at `RecipeDetails.Zoom` in `SidePanel.Details`, left of the panel.
+A station shakes the input and output slots (`ProcessRow.Shake`) when `World.PickRecipeBlocked` keeps the current recipe selected, or when `World.BatchShort` reports a shortage for the Craft button's first batch.
+The Craft button has a solid yellow face with a black hammer and label. It is twice as wide as it is tall and centered above the batch time.
+It shows the waiting count and has the shortcuts to make or undo one, five or ten batches. The enlarged details show recipe information.
+The C menu shows progress for the selected recipe when it is the one being made.
 `RecipeDetails` closes on its button, on Esc and on a left or right press anywhere else, which still goes on to what is there, so a press on another card shows that card's details.
 `ThingPage.Producing` fills the top of the Worker assignment window with a `ProduceLine`: Nothing, then the board's recipes under their group names; the Pier's open stage offers Nothing and Boat (`PierPanel.Producing`).
 The dropdown shows a pick at once and goes back to `Keep` if the server has not taken it after `Net.AnswerSeconds`.
-The board lists recipe cards under a heading per `RecipeGroup`; `PageMemory.ClosedGroups` keeps the groups the player closed, for every board.
+The board lists recipe cards under Materials, Tools, Containers and Food using `GameData.RecipeGroups`. `PageMemory.ClosedGroups` keeps the groups the player closed, for every board.
 Its list scrolls by itself: the board hands it to `SidePanel.ShowPageRows`, and `SidePanel.Fit` gives it the room the rest of the page leaves.
 The panel keeps the list's place while the page draws again, so a queue that turns the station leaves the list where it was scrolled to.
 A card shows only its product and name, its picture faded while `World.HasToolFor` or the backpack falls short; `RecipePopup` lists what a batch takes, one line each, and says where the tool is.
@@ -1866,7 +1871,7 @@ A manual bellows stroke adds 145 °C for either recipe.
 Space or Pump on a selected furnace routes the player to its bellows when out of reach, then presses once.
 `InteractionApproach` walks to the working spot and calls the requested action once, here and at a water pump.
 Movement input or a change of selection cancels the walk.
-A double-clicked recipe card at a station someone has to work walks the player the same way to `World.WorkSpot`.
+Pressing Craft for one batch at a station someone has to work walks the player the same way to `World.WorkSpot`.
 `WorkSpotPull` starts the same walk at a worker's pace (`World.WorkerSpeed`) for a player idle for half a second who `World.Reaches` a station whose page is open, while `World.PlayersWork` holds there.
 Input stops it at once and it goes on after another half second idle, except at a glass furnace's bellows. A spot no path leads to is tried again only once the page closes or the player leaves its range.
 
@@ -2034,7 +2039,7 @@ Input rule for every item slot, in the backpack, storage and stations alike (`Sl
   A hotbar slot's tooltip names what each mouse button does for that item, such as Equip for a tool or Eat for food.
   The Recipe map shortcut is named Recipe map, and a packed crate lists its goods without a prefix.
 - A double click uses an item in the backpack or on the hotbar (`PagePanel.UseFromBag`, `Hotbar`): eats, drinks, lights or stows a torch, opens a crate as storage or selects a tool (`Hotbar.SelectTool`): on its hotbar slot, or in hand (`World.SelectInHand`, `PlayerState.InHand`) with no slot selected.
-  On a slot with a use, a single click waits `SlotInput.DoubleClickMs` (200 ms) before it picks up. Food, bottles and torches allow `SlotInput.UseDoubleClickMs` (400 ms) in either inventory. Recipe cards use the shorter interval.
+  On a slot with a use, a single click waits `SlotInput.DoubleClickMs` (200 ms) before it picks up. Food, bottles and torches allow `SlotInput.UseDoubleClickMs` (400 ms) in either inventory.
 - A slot acts when the button comes up over it, as a plain button does, so a page that draws itself again never takes the slot away under a press; let go of anywhere else, it does nothing.
 - A held stack put on a hotbar slot binds that exact backpack stack (`Inventory.Slot.Hotbar`, `World.BindHeld`), which the backpack rims; the binding goes with the stack and follows it into a stack it merges with (`Inventory.Slot.Empty`, `MoveSlotTo`, `Sort`).
   `PlayerState.HotbarSlots` holds plans, and items a slot waits for until `World.BindWaitingHotbars` binds the first stack of one to come in; `World.HotbarItem` and `HotbarStack` read a slot.

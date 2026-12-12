@@ -49,7 +49,7 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
     }
 
     /// <summary>A station's work: what one batch takes, how long it runs, what it burns and what it makes.</summary>
-    public ProcessRow Machine() {
+    public ProcessRow Machine(Action<string> walkToWork) {
         string selected = world.Selected(t);
         var recipe = world.Data.Recipes[selected];
         float seconds = recipe.Seconds / Math.Max(.01f, Rate(recipe));
@@ -57,9 +57,21 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
         // Leftovers and inputs loaded for the kept recipe stay reachable as side outputs.
         var side = t.Inventory.Items.Keys.Where(item => Leftover(recipe, item)).Select(item => (Control)StationSlot(item, false, "", 44));
         if (recipe.Byproduct is { } extra) side = side.Prepend(StationSlot(extra.Item, false, PerBatch(extra.Item, extra.Count), 44));
-        return new ProcessRow(live, inputs, LiveText.Of(text => PageText.AppendDuration(text, seconds)), () => t.Processing ? t.Progress / recipe.Seconds : 0,
+        var craft = CraftButton.Create(live, () => world.Waiting(t, selected));
+        var work = new ProcessRow(live, inputs, LiveText.Of(text => PageText.AppendDuration(text, seconds)), () => t.Processing ? t.Progress / recipe.Seconds : 0,
             recipe.Burns && t.Burner != null ? FuelSlot(recipe, seconds) : null,
-            StationSlot(recipe.Output, false, PerBatch(recipe.Output, recipe.Amount), 64), side.ToArray(), CancelButton(selected));
+            StationSlot(recipe.Output, false, PerBatch(recipe.Output, recipe.Amount), 64), side.ToArray(), CancelButton(selected), craft);
+        craft.Pressed += () => {
+            if (world.Selected(t) != selected) return;
+            int batches = RecipeBoard.Step;
+            if (world.BatchShort(t, selected) != null) work.Shake();
+            kit.Run(() => world.QueueBatch(t, selected, batches, selectedOnly: true));
+            if (batches == 1) walkToWork(selected);
+        };
+        craft.RightClicked = () => {
+            if (world.Selected(t) == selected) kit.Run(() => world.Unqueue(t, selected, RecipeBoard.Step));
+        };
+        return work;
     }
 
     /// <summary>

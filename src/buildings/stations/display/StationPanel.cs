@@ -25,9 +25,9 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         string? openOn = opened ? null : world.Selected(thing);
         opened = true;
         var service = thing.WeaponService;
-        AddChild(new RecipeBoard(kit, live, memory, panel, Redraw, thing, openOn, () => work.Shake(),
-            service != null ? (() => servicing, SelectService) : null));
-        work = stationSlots.Machine();
+        AddChild(new RecipeBoard(kit, live, memory, panel, Redraw, thing, openOn,
+            () => servicing ? "" : world.Selected(thing), SelectRecipe, service != null ? (() => servicing, SelectService) : null));
+        work = stationSlots.Machine(id => panel.Player.WalkToWork(thing, id));
         AddChild(work);
         if (service != null) {
             serviceWork = ServiceRow(service);
@@ -56,6 +56,13 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         }, moveHint,
             wanted: id => servicing ? service is { Input.Count: 0 } && world.IsWeapon(id) : world.Takes(thing, id) || world.SlotBlock(thing, id) == null);
         JobButtons();
+    }
+
+    /// <summary>Opens the clicked recipe, or shakes the slots if the station is still using them.</summary>
+    private void SelectRecipe(string recipe) {
+        SelectService(false);
+        if (world.PickRecipeBlocked(thing, recipe)) { work.Shake(); return; }
+        kit.Run(() => world.PickRecipe(thing, recipe));
     }
 
     /// <summary>Shows one work area below the cards, without interrupting work in either.</summary>

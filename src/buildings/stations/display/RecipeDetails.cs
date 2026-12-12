@@ -3,7 +3,7 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>
-/// A recipe's details, bigger, beside the side panel: the hover popup of the station card the player clicked, with a close button.
+/// The clicked recipe's details, bigger, beside the side panel, with a close button.
 /// It closes with that button, with Esc after a held stack is let go (<c>Game</c> routes it), or with a click anywhere else, which still does what it does there, so a click on another card shows that one's.
 /// It closes with the page too.
 /// </summary>

@@ -357,6 +357,8 @@ How they are framed:
 - `fresh_water.svg` and `berry_jam.svg`, the loose liquids stations hold.
   Fresh water is a blue droplet like the thirst icon, and Berry jam is a rounder drop with a berry mark.
 
+The Craft button tints `craft_button.png` black. Its hammer shape comes from the Crafting menu icon (`menu_crafting.svg`).
+
 `ui/` also holds two pictures drawn by an image generator from the explosive charge's icon, for the fuse in a charge's panel:
 
 - `fuse_cord.png`, a straight length of twisted nettle rope, which `src/explosives/display/FuseGauge.cs` draws pale where

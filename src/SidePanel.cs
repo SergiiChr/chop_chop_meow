@@ -103,7 +103,7 @@ public partial class SidePanel : MovableWindow {
     public ToolsWindow ToolsWindow { get; }
     /// <summary>The Worker assignment window over the panel, which a page fills through <see cref="ShowWorkers"/>.</summary>
     public WorkerWindow Workers { get; }
-    /// <summary>The bigger details of a recipe a click on a station's card shows beside the panel.</summary>
+    /// <summary>The details that open beside the panel when the player clicks a recipe card.</summary>
     public RecipeDetails Details { get; }
     private bool toolsShown;
     /// <summary>Room right of and below a page for the pills that sit on its slots' corners.</summary>

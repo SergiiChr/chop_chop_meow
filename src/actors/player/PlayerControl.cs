@@ -113,7 +113,7 @@ public sealed class PlayerControl {
         if (world.Occupied || world.Sheltered != 0) return;
         cabinApproach.Cancel();
         bool water = station.Kind == ThingKind.Pump;
-        bool ready = !water && (GlassBlowing.IsRecipe(station) ? GlassBlowing.AtPump(world, station) : world.AtStation(station));
+        bool ready = !water && (world.Selected(station) == GlassBlowing.Item ? GlassBlowing.AtPump(world, station) : world.AtStation(station));
         interactionApproach.Start(station, station.ToWorld(World.BellowsStand), ready, world.Pump,
             water ? "No clear path to the pump handle on the bank." : "No clear path to the furnace bellows.");
     }

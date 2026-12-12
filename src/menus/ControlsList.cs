@@ -25,8 +25,8 @@ public partial class ControlsList : PanelContainer {
         ("Alt-click an item", "Open the Recipe map and highlight the item."),
         ("Double LMB", "Use an item in the backpack or on the hotbar."),
         ("Double LMB on cabin", "Walk to the cabin door and enter."),
-        ("Shift-click", "Move the entire stack to the other open storage, or queue 5 crafting batches."),
-        ("Ctrl-click", "Move all items of this type to the other open storage, or queue 10 crafting batches."),
+        ("Shift-click", "Move the entire stack to the other open storage, or queue 5 batches on the Craft button."),
+        ("Ctrl-click", "Move all items of this type to the other open storage, or queue 10 batches on the Craft button."),
         ("Drag a panel", "Drag an empty spot to move the side panel or backpack."),
         ("F5 · F9", "Quick save and load."),
         ("Esc", "Cancel, close a panel, or pause.")

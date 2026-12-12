@@ -58,6 +58,8 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public BatchFor Batch { get; set; }
     /// <summary>The number of the last batch begun here, so a late cancellation cannot discard the next batch.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int BatchNumber { get; set; }
+    /// <summary>The recipe a player selected between batches, cleared when the station starts or is given work.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PickedRecipe { get; set; }
     private string? making, keep, asked;
     // Saves and updates carry these only when set, so a tree or a rock carries none of them.
     [JsonInclude, JsonPropertyName("Recipe"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] internal string? SavedMaking { get => making; set => Making = value ?? ""; }
@@ -1238,7 +1240,7 @@ public sealed partial class World {
     }
     public void Pump(Thing t) {
         if (t.Kind is not (ThingKind.Reinforced or ThingKind.Pump) || !AtStation(t) || Busy() || Forwarded(Verb.Pump, t.Id)) return;
-        if (GlassBlowing.IsRecipe(t) && !GlassBlowing.AtPump(this, t)) { Say("Stand behind the furnace to pump the bellows."); return; }
+        if (t.Kind == ThingKind.Reinforced && Selected(t) == GlassBlowing.Item && !GlassBlowing.AtPump(this, t)) { Say("Stand behind the furnace to pump the bellows."); return; }
         playerBusy = true;
         if (t.Kind == ThingKind.Pump) WaterPumps.Stroke(t);
         else t.Heat = Math.Min(100, t.Heat + FurnaceHeat(145));
@@ -1271,16 +1273,32 @@ public sealed partial class World {
         if (recipe != "" && TooHardBlock(t, Data.Recipes[recipe]) is string tooHard) { Say(tooHard); return; }
         // A station set to produce Nothing with no batches waiting stays on the recipe it was producing.
         if (recipe == "" && t.Batches == 0) t.Asked = t.Keep;
+        t.PickedRecipe = null;
         t.Keep = recipe;
     }
     private string Busy(Thing t) => $"The {Lower(Data.Name(t.Kind))} has to finish its batch first.";
-    // The first recipe on each kind's board, found once.
+    // The default recipe for each kind of station, found once.
     private readonly Dictionary<ThingKind, string> firstRecipes = new();
     /// <summary>
-    /// The recipe a station is on, whose slots its page shows: the one it makes now, else the one it was on last, else the first on its board.
-    /// A station is always on one; a thing that makes nothing is on none.
+    /// The recipe a station's slots show: a player's pick, the recipe it makes now, the last one asked of it, or its default recipe.
+    /// A station is always on one and a thing that makes nothing is on none.
     /// </summary>
-    public string Selected(Thing t) => t.Recipe != "" ? t.Recipe : t.Asked != "" ? t.Asked : firstRecipes.TryGetValue(t.Kind, out string? first) ? first : FirstRecipe(t.Kind);
+    public string Selected(Thing t) => t.PickedRecipe ?? (t.Recipe != "" ? t.Recipe : t.Asked != "" ? t.Asked : firstRecipes.TryGetValue(t.Kind, out string? first) ? first : FirstRecipe(t.Kind));
+
+    /// <summary>Whether changing recipes has to wait for the current batch or the station's slots to clear.</summary>
+    internal bool PickRecipeBlocked(Thing t, string recipe) => recipe != Selected(t)
+        && (t.Processing || t.Inventory.Count > 0
+            || t.Burner?.First() is string fuel && !Data.Recipes[recipe].Fuels.Contains(fuel));
+
+    /// <summary>Selects a recipe's slots between batches and leaves the recipe set for workers to produce.</summary>
+    internal void PickRecipe(Thing t, string recipe) {
+        if (!Makes(t, recipe)) return;
+        if (Busy() || Forwarded(Verb.PickRecipe, t.Id, item: recipe)) return;
+        if (recipe == Selected(t) || PickRecipeBlocked(t, recipe)) return;
+        if (TooHardBlock(t, Data.Recipes[recipe]) is string tooHard) { Say(tooHard); return; }
+        t.Batches = 0;
+        t.PickedRecipe = recipe;
+    }
     // Apart from Selected, which the tick calls: a lambda that reads its kind would allocate there on every call.
     private string FirstRecipe(ThingKind kind) =>
         firstRecipes[kind] = Data.Recipes.Where(p => p.Value.Station == kind).OrderBy(p => p.Value.Group).Select(p => p.Key).FirstOrDefault("");
@@ -1377,11 +1395,12 @@ public sealed partial class World {
     /// the rest goes into the backpack, and only what the first batches still lack loads from it.
     /// A recipe whose only tool there is too hard for it is refused in the recipe's own words (<see cref="TooHardBlock"/>).
     /// <see cref="SwitchBlock"/> says when it cannot.
+    /// Orders from the Craft button apply only while the station still shows their recipe.
     /// </summary>
-    public void QueueBatch(Thing t, string recipe, int batches = 1) {
-        if (batches <= 0 || !Makes(t, recipe)) return;
+    public void QueueBatch(Thing t, string recipe, int batches = 1, bool selectedOnly = false) {
+        if (batches <= 0 || !Makes(t, recipe) || selectedOnly && recipe != Selected(t)) return;
         if (!Reaches(t)) { Say("Walk closer to load this building."); return; }
-        if (Busy() || Forwarded(Verb.QueueBatch, t.Id, item: recipe, count: batches)) return;
+        if (Busy() || Forwarded(Verb.QueueBatch, t.Id, other: selectedOnly ? 1 : 0, item: recipe, count: batches)) return;
         if (SwitchBlock(t, recipe) is string blocked) { Say(blocked); return; }
         var r = Data.Recipes[recipe];
         if (TooHardBlock(t, r) is string tooHard) { Say(tooHard); return; }
@@ -1390,6 +1409,7 @@ public sealed partial class World {
         string? missing = BatchShort(t, recipe);
         bool switching = recipe != Selected(t);
         if (switching) Unload(t, SelectedRecipe(t), r);
+        t.PickedRecipe = null;
         Ask(t, recipe, waiting + batches);
         batches = t.Batches - waiting;
         // What loads, loads; one message names all that is still missing for the first batch, or else why the fuel slot takes no fuel.
@@ -1476,7 +1496,7 @@ public sealed partial class World {
     public string? FuelOf(Thing t) => t.Burner?.First() is string held && Fuels(t).Contains(held) ? held : null;
     /// <summary>The fuel a station shows: what its fuel slot holds, else the first its recipe burns, else the first any of its recipes burns.</summary>
     public static string ShownFuel(Thing t, GameData data) =>
-        t.Burner?.First() ?? (data.Recipes.TryGetValue(t.Recipe, out var r) && r.Burns ? r.Fuels[0] : FirstFuel(t.Kind, data));
+        t.Burner?.First() ?? (data.Recipes.TryGetValue(t.PickedRecipe ?? t.Recipe, out var r) && r.Burns ? r.Fuels[0] : FirstFuel(t.Kind, data));
     // A plain loop, since the view asks every frame and a lambda would allocate its closure.
     private static string FirstFuel(ThingKind station, GameData data) {
         foreach (var r in data.Recipes.Values) if (r.Station == station && r.Burns) return r.Fuels[0];
@@ -1915,7 +1935,7 @@ public sealed partial class World {
     /// <summary>Whether a kind of building has a fuel slot.</summary>
     public bool Burns(ThingKind kind) => (burning ??= Data.Recipes.Values.Where(r => r.Burns).Select(r => r.Station).ToHashSet()).Contains(kind);
     /// <summary>Whether a station's fuel slot takes an item: what its recipe burns, or without one what any of its recipes burns.</summary>
-    public bool FuelFits(Thing t, string item) => Data.Recipes.TryGetValue(t.Recipe, out var r) ? r.Fuels.Contains(item) : AnyRecipeBurns(t.Kind, item);
+    public bool FuelFits(Thing t, string item) => Data.Recipes.TryGetValue(t.PickedRecipe ?? t.Recipe, out var r) ? r.Fuels.Contains(item) : AnyRecipeBurns(t.Kind, item);
     // A plain loop, so a check of a station without a recipe allocates no closure.
     private bool AnyRecipeBurns(ThingKind station, string item) {
         foreach (var r in Data.Recipes.Values) if (r.Station == station && r.Fuels.Contains(item)) return true;
@@ -1937,7 +1957,7 @@ public sealed partial class World {
     internal bool FuelTakes(Thing t, string item) => FuelFits(t, item) && (t.Burner?.First() is not string held || held == item);
     /// <summary>Why a fuel slot will not take an item: it burns only fuel, one kind at a time.</summary>
     public string? FuelBlock(Thing t, string item) =>
-        !FuelFits(t, item) ? (Data.Recipes.TryGetValue(t.Recipe, out var r) ? $"{r.Name} burns {FuelWords(r.Fuels)}." : "The fuel slot only takes fuel.") :
+        !FuelFits(t, item) ? (Data.Recipes.TryGetValue(t.PickedRecipe ?? t.Recipe, out var r) ? $"{r.Name} burns {FuelWords(r.Fuels)}." : "The fuel slot only takes fuel.") :
         t.Burner?.First() is string held && held != item ? $"The fuel slot holds {Data.Name(held).ToLowerInvariant()}. Take it out first." : null;
     /// <summary>Coins kept for wages in every signpost's wage slot.</summary>
     public int WageCoins {
@@ -3239,6 +3259,7 @@ public sealed partial class World {
     }
     /// <summary>Spends one station batch's ingredients and fuel and starts it for the queue while batches wait.</summary>
     internal void StartStationBatch(Thing t, RecipeDef recipe, bool wasBurning) {
+        t.PickedRecipe = null;
         t.Inventory.Spend(BatchCost(t)); t.Making = t.Recipe; t.Batch = t.Batches > 0 ? BatchFor.Queue : BatchFor.Mark; t.Progress = 0;
         t.BatchNumber++;
         if (t.Batches > 0) t.Batches--;
@@ -3440,6 +3461,7 @@ public sealed partial class World {
             if (SlotRules(t.Kind).Length > 0 && t.Tools == null || Burns(t.Kind) && t.Burner == null || t.Kind == ThingKind.Signpost && t.Wages == null
                 || t.Kind is ThingKind.Signpost or ThingKind.Farm or ThingKind.Packer or ThingKind.Mine && t.Output == null) return false;
             if (t.Keep != "" && !Makes(t, t.Keep) || t.Making != "" && !Makes(t, t.Making)) return false;
+            if (t.PickedRecipe is string picked && (!Makes(t, picked) || t.Processing || t.Batches > 0)) return false;
             // Batches wait only for the recipe asked for, which is the one in progress when there is one.
             if (t.Batches is < 0 or > MaxQueued || t.Asked != "" && !Makes(t, t.Asked) || t.Batches > 0 && (t.Asked == "" || t.Making != "" && t.Making != t.Asked)) return false;
         }

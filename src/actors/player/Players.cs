@@ -212,7 +212,8 @@ public sealed partial class World {
             case Verb.FuelFire: FuelFire(t); break;
             case Verb.SetRecipe: SetRecipe(t, c.Item); break;
             case Verb.Unqueue: Unqueue(t, c.Item, c.Count); break;
-            case Verb.QueueBatch: QueueBatch(t, c.Item, c.Count); break;
+            case Verb.PickRecipe: PickRecipe(t, c.Item); break;
+            case Verb.QueueBatch: QueueBatch(t, c.Item, c.Count, selectedOnly: c.Other == 1); break;
             case Verb.CancelBatch: CancelBatch(t, c.Count); break;
             case Verb.SetFilter: SetFilter(t, c.Item, (c.Count & 1) != 0, (c.Count & 2) != 0); break;
             case Verb.ClearFilters: ClearFilters(t); break;

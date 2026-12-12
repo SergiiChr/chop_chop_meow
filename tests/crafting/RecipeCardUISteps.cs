@@ -7,6 +7,28 @@ using static Checks;
 namespace ChopChopMeow;
 
 public partial class Game {
+    /// <summary>Clicks a station's recipe card and waits for the station and its slots to show that recipe.</summary>
+    private async Task SelectStationRecipe(Thing station, string id) {
+        string output = world.Data.Recipes[id].Output;
+        await Click($"craft_{id}");
+        await Until(() => world.Selected(Shown(station)) == id && Named($"output_{output}") != null && panel.Details.Visible,
+            $"the station showing the slots and details of {id}", 2);
+    }
+
+    /// <summary>Checks that the attempted selection opened the recipe's details and shook the previous recipe's slots.</summary>
+    private async Task ExpectStationSelectionBlocked(Thing station, string attempted, string current, string detailsTitle) {
+        int shakes = ProcessRow.ShakesBegun;
+        await Click($"craft_{attempted}");
+        await Until(() => panel.Details.Shown?.FindChild("tooltip_title", true, false) is Label title && title.Text == detailsTitle,
+            $"{attempted} opening its details", 2);
+        Require(ProcessRow.ShakesBegun > shakes, $"Trying to select {attempted} must shake the occupied slots.");
+        Require(Hosted.Selected(station) == current && Hosted.Waiting(station, attempted) == 0,
+            $"The station must keep {current} selected without queueing {attempted}.");
+    }
+
+    /// <summary>The number shown on the Craft button, or nothing while no batches are waiting.</summary>
+    private string CraftButtonQueueCount() => (Named("craft_button")?.FindChild("queued", true, false) as Label)?.Text ?? "";
+
     /// <summary>Waits for Godot to size the names within the cards it has added to the recipe board.</summary>
     private async Task WaitForRecipeCardLayout(IEnumerable<string> recipes) =>
         await Until(() => recipes.All(id => Named($"craft_{id}") is { } card

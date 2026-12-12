@@ -186,7 +186,7 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
         var recipes = world.RecipesAt(thing).ToList();
         if (recipes.Count == 0) return null;
         var choices = new List<ProduceChoice> { new("", "Nothing", null) };
-        foreach (var group in Enum.GetValues<RecipeGroup>())
+        foreach (var group in GameData.RecipeGroups)
             foreach (string id in recipes)
                 if (world.Data.Recipes[id] is { } r && r.Group == group) choices.Add(new(id, RecipeBoard.Title(world, r), r.Output, group.ToString()));
         return new ProduceLine(live, choices, () => thing.Keep, id => kit.Run(() => world.SetRecipe(thing, id)));

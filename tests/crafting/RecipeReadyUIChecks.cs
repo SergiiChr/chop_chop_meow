@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 
 /// <summary>
 /// Every station recipe at the moment it is ready to start: all its items and fuel are in the station, so the next tick starts the batch.
-/// Each check takes one recipe and loads a fresh station with the player's own controls, double-clicking the recipe's card or carrying from the backpack.
+/// Each check takes one recipe and loads a fresh station with the player's own controls, using the Craft button or carrying from the backpack.
 /// </summary>
 public partial class Game {
     /// <summary>
@@ -18,24 +18,25 @@ public partial class Game {
         foreach (var (id, r) in StationRecipes) {
             // Glass has a two-person start and a bounded heat window, covered by its own furnace checks.
             if (id == GlassBlowing.Item) continue;
-            await Test(() => CheckRecipeIsReadyToStartAfterADoubleClickWithAllItsItemsCarried(id, r), name: $"{nameof(CheckRecipeIsReadyToStartAfterADoubleClickWithAllItsItemsCarried)}({id})");
+            await Test(() => CheckRecipeIsReadyToStartAfterPressingCraftWithAllItsItemsCarried(id, r), name: $"{nameof(CheckRecipeIsReadyToStartAfterPressingCraftWithAllItsItemsCarried)}({id})");
             if (r.Inputs.Values.Sum() > 1)
-                await Test(() => CheckRecipeIsNotReadyToStartAfterADoubleClickWithOneOfItsItems(id, r), name: $"{nameof(CheckRecipeIsNotReadyToStartAfterADoubleClickWithOneOfItsItems)}({id})");
+                await Test(() => CheckRecipeIsNotReadyToStartAfterPressingCraftWithOneOfItsItems(id, r), name: $"{nameof(CheckRecipeIsNotReadyToStartAfterPressingCraftWithOneOfItsItems)}({id})");
             if (r.Burns) {
-                await Test(() => CheckRecipeIsNotReadyToStartAfterADoubleClickWithoutFuel(id, r), name: $"{nameof(CheckRecipeIsNotReadyToStartAfterADoubleClickWithoutFuel)}({id})");
-                await Test(() => CheckRecipeIsNotReadyToStartAfterADoubleClickWithFuelAlone(id, r), name: $"{nameof(CheckRecipeIsNotReadyToStartAfterADoubleClickWithFuelAlone)}({id})");
+                await Test(() => CheckRecipeIsNotReadyToStartAfterPressingCraftWithoutFuel(id, r), name: $"{nameof(CheckRecipeIsNotReadyToStartAfterPressingCraftWithoutFuel)}({id})");
+                await Test(() => CheckRecipeIsNotReadyToStartAfterPressingCraftWithFuelAlone(id, r), name: $"{nameof(CheckRecipeIsNotReadyToStartAfterPressingCraftWithFuelAlone)}({id})");
             }
             await Test(() => CheckRecipeIsReadyToStartWhenLoadedByHand(id, r), name: $"{nameof(CheckRecipeIsReadyToStartWhenLoadedByHand)}({id})");
         }
     }
 
-    /// <summary>With every item and the fuel of a batch in the backpack, a double-click on the card leaves the recipe ready to start.</summary>
-    private async Task CheckRecipeIsReadyToStartAfterADoubleClickWithAllItsItemsCarried(string id, RecipeDef r) {
+    /// <summary>With every item and the fuel of a batch in the backpack, pressing Craft leaves the recipe ready to start.</summary>
+    private async Task CheckRecipeIsReadyToStartAfterPressingCraftWithAllItsItemsCarried(string id, RecipeDef r) {
         var station = await OpenStationFor(r);
         GiveInputs(r); if (r.Burns) GiveFuel(r);
         Settle();
-        await DoubleClick($"craft_{id}");
-        await ExpectStarts(station, id, "after a double-click with its items and fuel in the backpack");
+        await SelectStationRecipe(station, id);
+        await Click("craft_button");
+        await ExpectStarts(station, id, "after pressing Craft with its items and fuel in the backpack");
         // Water poured from bottles leaves them in the backpack, empty.
         foreach (var (item, amount) in r.Inputs)
             if (world.Data.VesselFor(item) is VesselDef v)
@@ -44,34 +45,34 @@ public partial class Game {
     }
 
     /// <summary>
-    /// With one unit of its first item, and its fuel, a double-click leaves the recipe not ready to start, shakes the slots and names what is missing.
+    /// With one unit of its first item, and its fuel, pressing Craft leaves the recipe not ready to start, shakes the slots and names what is missing.
     /// Runs only for a recipe whose whole batch is more than a single unit.
     /// </summary>
-    private async Task CheckRecipeIsNotReadyToStartAfterADoubleClickWithOneOfItsItems(string id, RecipeDef r) {
+    private async Task CheckRecipeIsNotReadyToStartAfterPressingCraftWithOneOfItsItems(string id, RecipeDef r) {
         var station = await OpenStationFor(r);
         GiveInput(r.Inputs.Keys.First(), 1); if (r.Burns) GiveFuel(r);
         Settle();
         // Every item but the one carried is missing, and that one too when a batch takes more of it.
         var missing = r.Inputs.Where((p, i) => i > 0 || p.Value > 1).Select(p => world.Lower(world.Data.Name(p.Key))).ToArray();
-        await ExpectRefusedDoubleClick(station, id, "with one of its items in the backpack", missing);
+        await ExpectRefusedCraft(station, id, "with one of its items in the backpack", missing);
         await CloseStation(station);
     }
 
-    /// <summary>With its items but no fuel in the backpack, a double-click leaves a burning recipe not ready to start, shakes the slots and says fuel is missing.</summary>
-    private async Task CheckRecipeIsNotReadyToStartAfterADoubleClickWithoutFuel(string id, RecipeDef r) {
+    /// <summary>With its items but no fuel in the backpack, pressing Craft leaves a burning recipe not ready to start, shakes the slots and says fuel is missing.</summary>
+    private async Task CheckRecipeIsNotReadyToStartAfterPressingCraftWithoutFuel(string id, RecipeDef r) {
         var station = await OpenStationFor(r);
         GiveInputs(r);
         Settle();
-        await ExpectRefusedDoubleClick(station, id, "with its items but no fuel in the backpack", "fuel");
+        await ExpectRefusedCraft(station, id, "with its items but no fuel in the backpack", "fuel");
         await CloseStation(station);
     }
 
-    /// <summary>With fuel but none of its items in the backpack, a double-click leaves a burning recipe not ready to start, shakes the slots and names every item missing.</summary>
-    private async Task CheckRecipeIsNotReadyToStartAfterADoubleClickWithFuelAlone(string id, RecipeDef r) {
+    /// <summary>With fuel but none of its items in the backpack, pressing Craft leaves a burning recipe not ready to start, shakes the slots and names every item missing.</summary>
+    private async Task CheckRecipeIsNotReadyToStartAfterPressingCraftWithFuelAlone(string id, RecipeDef r) {
         var station = await OpenStationFor(r);
         GiveFuel(r);
         Settle();
-        await ExpectRefusedDoubleClick(station, id, "with only fuel in the backpack", r.Inputs.Keys.Select(item => world.Lower(world.Data.Name(item))).ToArray());
+        await ExpectRefusedCraft(station, id, "with only fuel in the backpack", r.Inputs.Keys.Select(item => world.Lower(world.Data.Name(item))).ToArray());
         await CloseStation(station);
     }
 

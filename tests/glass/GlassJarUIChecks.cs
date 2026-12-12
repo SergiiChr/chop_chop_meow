@@ -15,7 +15,7 @@ public partial class Game {
         await TestClean(CheckGlassFurnaceShowsSlotsAndStartsWithASpaceStroke);
         await TestClean(CheckBellowsControlsWalkAroundTheSelectedFurnace);
         await TestClean(CheckBothGlassBlowersAimAtTheFire);
-        await TestClean(CheckDoubleClickingGlassJarWalksToTheBlowersSpot);
+        await TestClean(CheckCraftButtonWalksToTheGlassBlowersSpot);
         await TestClean(CheckABlowerStartingOffTheSpotStepsOntoIt);
         await TestClean(CheckSpaceTakesAPulledPlayerToTheBellowsWhereTheyStay);
     }
@@ -71,8 +71,8 @@ public partial class Game {
         Settle();
     }
 
-    /// <summary>The glass blower counts only close to one spot, so the Glass jar card walks the player onto it.</summary>
-    private async Task CheckDoubleClickingGlassJarWalksToTheBlowersSpot() {
+    /// <summary>The glass blower counts only close to one spot, so the Craft button for glass jars walks the player onto it.</summary>
+    private async Task CheckCraftButtonWalksToTheGlassBlowersSpot() {
         var home = world.Player;
         var forge = Hosted.Add(ThingKind.Reinforced, home + new Vector2(3, 0));
         Hosted.SetRecipe(forge, GlassBlowing.Item);
@@ -80,8 +80,8 @@ public partial class Game {
         await ClickOn(forge);
         string cardName = $"craft_{GlassBlowing.Item}";
         if (Named(cardName) == null) await Click($"group_{world.Data.Recipes[GlassBlowing.Item].Group}");
-        await DoubleClick(cardName);
-        await Until(() => world.Player.DistanceTo(front) < .05f, "double-clicking Glass jar walking the player to the front of the furnace", 7);
+        await Click("craft_button");
+        await Until(() => world.Player.DistanceTo(front) < .05f, "Craft walking the player to the front of the furnace for glass jars", 7);
 
         Warp(Hosted, home);
         await Until(() => world.Player.DistanceTo(home) < .1f, "returning to the clearing", 2);
@@ -93,13 +93,14 @@ public partial class Game {
     private async Task CheckBellowsControlsWalkAroundTheSelectedFurnace() {
         var home = world.Player;
         var forge = Hosted.Add(ThingKind.Reinforced, home + Vector2.Right);
-        Hosted.SetRecipe(forge, GlassBlowing.Item);
         var front = forge.ToWorld(GlassBlowing.BlowStand);
         var rear = forge.ToWorld(World.BellowsStand);
         Warp(Hosted, front);
         await ClickOn(forge);
-        Require(panel.FindChild("bellows_hint", true, false) is Label { Text: "Stand behind the furnace to pump." },
-            "The bellows hint should no longer explain where to stand to blow.");
+        await Click("craft_glass_jar");
+        await Until(() => panel.FindChild("bellows_hint", true, false) is Label { Text: "Stand behind the furnace to pump." },
+            "the rear bellows hint appearing when Glass jar is selected", 2);
+        await KeyStroke(Key.Escape);
 
         await KeyStroke(Key.Space);
         Require(forge.Heat == 0, "Space should not pump until the player has walked to the bellows.");
@@ -157,10 +158,11 @@ public partial class Game {
         await ClickOn(furnace);
         string cardName = $"craft_{GlassBlowing.Item}";
         if (Named(cardName) == null) await Click($"group_{world.Data.Recipes[GlassBlowing.Item].Group}");
-        await DoubleClick(cardName);
+        await SelectStationRecipe(furnace, GlassBlowing.Item);
+        await Click("craft_button");
         await Until(() => Named("input_sand") != null && Named("output_glass_jar") != null && Named("fuel") != null
             && Shown(furnace).Inventory[Beach.Sand] == 5 && Shown(furnace).Burner?["coal"] == 1,
-            "double-clicking Glass jar loading sand and coal in separate slots", 2);
+            "Craft for glass jars loading sand and coal in separate slots", 2);
         Require(panel.FindChild("heat", true, false) is Control { TooltipText: "Glass requires 1,300–1,600 °C" },
             "The glass heat dial should show its lower and upper heat limits.");
         await OpenWorkers();

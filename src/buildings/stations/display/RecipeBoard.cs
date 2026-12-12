@@ -9,15 +9,15 @@ namespace ChopChopMeow;
 /// <summary>
 /// A list of recipe cards under a heading for each group of what they make, which closes and opens on a click.
 /// Each card shows the product and its name, the picture faded while the backpack or the tool falls short; what it takes is in its popup.
-/// By hand a click queues a batch. At a station a click shows the recipe's details bigger, and a double-click queues a batch and loads it from the backpack.
-/// Shift queues 5 and Ctrl 10, at a station loading them too; a right-click takes as many waiting batches off.
-/// At a station the card of the recipe it is on has a thin outline, and the one workers keep producing a thick one with their hard hat on top.
+/// A click selects a recipe and opens its details. Its card gets an outline, and the one workers keep producing wears their hard hat.
 /// </summary>
 /// <param name="station">Null when crafting by hand.</param>
 /// <param name="openOn">A recipe whose group the board opens, for a page opening rather than drawing again.</param>
-/// <param name="occupied">Shows that a station's slots are taken, when it cannot turn to the recipe queued; null by hand.</param>
-/// <param name="service">The Weapon station’s service selection, read and changed by its card and the recipe cards.</param>
-public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory, SidePanel panel, Action redraw, Thing? station, string? openOn, Action? occupied = null, (Func<bool> Selected, Action<bool> Select)? service = null) : VBoxContainer {
+/// <param name="selected">The recipe shown in the process row.</param>
+/// <param name="select">Opens the clicked recipe in the process row when possible.</param>
+/// <param name="service">The Weapon station’s service selection.</param>
+public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory, SidePanel panel, Action redraw, Thing? station,
+        string? openOn, Func<string> selected, Action<string> select, (Func<bool> Selected, Action<bool> Select)? service = null) : VBoxContainer {
     private readonly World world = kit.World;
 
     /// <summary>How far the hard hat on the recipe workers keep producing stands out over the top of a card.</summary>
@@ -28,16 +28,12 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
     /// <summary>How many batches a click queues or takes off: 10 with Ctrl, 5 with Shift, else 1.</summary>
     public static int Step => Input.IsKeyPressed(Key.Ctrl) ? CtrlBatches : Input.IsKeyPressed(Key.Shift) ? ShiftBatches : 1;
 
-    internal static readonly Shortcut[] QueueShortcuts = [
-        new("", "Undo 1", MouseButton.Right), Shortcut.Note($"Shift = X{ShiftBatches}"), Shortcut.Note($"Ctrl = X{CtrlBatches}"),
-        ItemTooltip.RecipeMapShortcut
+    internal static readonly Shortcut[] BatchShortcuts = [
+        new("", "Undo 1", MouseButton.Right), Shortcut.Note($"Shift = X{ShiftBatches}"), Shortcut.Note($"Ctrl = X{CtrlBatches}")
     ];
 
-    private static readonly Shortcut[] handShortcuts = [new("", "Queue 1"), .. QueueShortcuts];
-    private static readonly Shortcut[] stationShortcuts = [new("", "Show details"), new("Double", "Make 1"), .. QueueShortcuts];
-
-    /// <summary>A station's first click opens details; the hand board queues a batch at once.</summary>
-    internal static Shortcut[] Shortcuts(bool atStation) => atStation ? stationShortcuts : handShortcuts;
+    internal static readonly Shortcut[] CardShortcuts = [new("", "Select recipe and show details"), ItemTooltip.RecipeMapShortcut];
+    internal static readonly Shortcut[] QueueShortcuts = [.. BatchShortcuts, ItemTooltip.RecipeMapShortcut];
 
     /// <summary>What a recipe is called on its card: its product's name, or the recipe's own with a byproduct.</summary>
     public static string Title(World world, RecipeDef r) => r.Byproduct == null ? world.Data.Name(r.Output) : r.Name;
@@ -56,7 +52,7 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         AddChild(list); list.AddChild(room); room.AddChild(groups);
         panel.ShowPageRows(list, room);
         if (service is { } choice) groups.AddChild(CardRow(ServiceCard(choice.Selected, choice.Select)));
-        foreach (var group in Enum.GetValues<RecipeGroup>()) {
+        foreach (var group in GameData.RecipeGroups) {
             var ids = recipes.Where(id => world.Data.Recipes[id].Group == group).ToList();
             if (ids.Count == 0) continue;
             bool open = !memory.ClosedGroups.Contains(group);
@@ -126,7 +122,7 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         return (cell, product, face);
     }
 
-    /// <summary>A recipe card with what it makes and the queued count in the upper corner.</summary>
+    /// <summary>A recipe card with what it makes and a rim when selected.</summary>
     private ItemSlot Card(string id) {
         var r = world.Data.Recipes[id];
         var (cell, product, face) = CardFace($"craft_{id}", Title(world, r), Icons.Of(r.Output), r.Amount);
@@ -141,47 +137,24 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         // What a batch takes and the tool it lacks are in the popup; the picture fades while the recipe cannot be made from the backpack now.
         live.Watch(() => world.HasToolFor(station, r) && (station != null ? world.CarriesBatch(r.Inputs) : world.CanCraft(id)),
             ready => product.Modulate = ready ? Colors.White : Style.Faded);
-        var queued = ItemSlot.CountBadge(1, 0); queued.Name = "queued"; cell.AddChild(queued);
-        live.Watch(() => world.Waiting(station, id), waiting => queued.Text = waiting > 0 ? waiting.ToString() : "");
+        TextureRect? hat = null;
         if (station != null) {
-            // The recipe workers keep producing has a thick outline with a hard hat on top; the recipe the station is on has a thinner outline of its own.
-            var hat = Style.Corner(Style.Icon(Icons.Of("hardhat"), 34), .5f, 0, HatRise); hat.Name = "kept"; cell.AddChild(hat);
-            live.Watch(() => (Kept: station.Keep == id, On: service?.Selected() != true && world.Selected(station) == id), state => {
-                var plate = state.Kept ? Style.PlateKept : state.On ? Style.PlateSelected : Style.PlateNormal;
-                Style.Skin(cell, plate, state.Kept || state.On ? plate : Style.PlateHover);
-                hat.Visible = state.Kept;
-            });
-        } else Style.Skin(cell, Style.PlateNormal, Style.PlateHover);
-        // A double-click is a press, a release and a second press: its second release presses the card again, which does nothing more.
-        // At a station its first press opens its details like any click.
-        bool doubled = false;
-        cell.Pressed += () => {
-            if (doubled) { doubled = false; return; }
-            service?.Select(false);
-            int step = Step;
-            if (station == null) kit.Run(() => world.Craft(id, step));
-            else if (step > 1) Queue(step);
-            else panel.Details.Open(new RecipePopup(world, station, r, Seconds(r), RecipeDetails.Zoom));
-        };
-        cell.DoubleClicked = () => {
-            doubled = true;
-            if (station == null) return;
-            Queue(1);
-            panel.Player.WalkToWork(station, id);
-        };
-        // The server answers a refusal, or a batch short of items or fuel, with its reason; the slots shake at once.
-        void Queue(int batches) {
-            service?.Select(false);
-            bool refused = world.SwitchBlock(station!, id) != null || world.BatchShort(station!, id) != null;
-            kit.Run(() => world.QueueBatch(station!, id, batches));
-            if (refused) occupied?.Invoke();
+            hat = Style.Corner(Style.Icon(Icons.Of("hardhat"), 34), .5f, 0, HatRise);
+            hat.Name = "kept"; cell.AddChild(hat);
         }
-        cell.RightClicked = () => kit.Run(() => { if (station != null) world.Unqueue(station, id, Step); else world.CancelCraft(id, Step); });
-        var shortcuts = Shortcuts(station != null);
+        live.Watch(() => (Kept: station?.Keep == id, On: selected() == id), state => {
+            var plate = state.Kept ? Style.PlateKept : state.On ? Style.PlateSelected : Style.PlateNormal;
+            Style.Skin(cell, plate, state.Kept || state.On ? plate : Style.PlateHover);
+            if (hat != null) hat.Visible = state.Kept;
+        });
+        cell.Pressed += () => {
+            select(id);
+            panel.Details.Open(new RecipePopup(world, station, r, Seconds(r), RecipeDetails.Zoom, showShortcuts: false));
+        };
         string description = world.Data.DescriptionOf(r.Output);
         cell.Popup = () => new RecipePopup(world, station, r, Seconds(r));
         cell.CurrentTooltip = () => TooltipTemplate.PlainText(r.Name, RecipePopup.Quantity(r), description,
-            DetailText(), shortcuts: shortcuts);
+            DetailText(), shortcuts: CardShortcuts);
         cell.TooltipText = r.Name;
         string DetailText() => LiveText.Of(text => {
             text.Append("Requires: "); PageText.AppendNeeds(world, text, r.Inputs);
@@ -200,11 +173,11 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
 }
 
 /// <summary>
-/// A recipe's hover popup: its name, its product's description, what it requires with the amount the backpack is short of, where its tool is, how long it takes,
-/// what its product is used for and what clicks do.
-/// A click on a station's card shows the same popup bigger, by <paramref name="zoom"/>.
+/// A recipe's hover popup: its name, its product's description, what it requires with the amount the backpack is short of, where its tool is, how long it takes
+/// and what its product is used for.
+/// A click on a recipe card shows the same details bigger, by <paramref name="zoom"/>.
 /// </summary>
-public partial class RecipePopup(World world, Thing? station, RecipeDef r, float seconds, float zoom = 1) : VBoxContainer {
+public partial class RecipePopup(World world, Thing? station, RecipeDef r, float seconds, float zoom = 1, bool showShortcuts = true) : VBoxContainer {
     /// <summary>Most uses the popup pictures before it counts the rest.</summary>
     private const int MaxUses = 5;
     private const int ValueWidth = 250;
@@ -232,9 +205,9 @@ public partial class RecipePopup(World world, Thing? station, RecipeDef r, float
             foreach (string use in uses.Take(MaxUses)) { var icon = Style.Icon(Icons.Of(use), Px(26)); icon.Name = $"use_{use}"; used.AddChild(icon); }
             used.AddChild(Style.Text(uses.Count == 1 ? world.Data.Name(uses[0]) : uses.Count > MaxUses ? $"and {uses.Count - MaxUses} more" : "", Px(14), Style.Rim));
         }
-        details.AddChild(new HSeparator());
+        if (showShortcuts) details.AddChild(new HSeparator());
         TooltipTemplate.Fill(this, r.Name, Quantity(r), world.Data.DescriptionOf(r.Output), details, zoom: zoom,
-            descriptionWidth: TooltipTemplate.DetailLabelWidth + TooltipTemplate.DetailGap + ValueWidth, shortcuts: RecipeBoard.Shortcuts(station != null));
+            descriptionWidth: TooltipTemplate.DetailLabelWidth + TooltipTemplate.DetailGap + ValueWidth, shortcuts: showShortcuts ? RecipeBoard.CardShortcuts : null);
     }
 
     internal static string Quantity(RecipeDef recipe) => recipe.Amount > 1 ? $"Makes {recipe.Amount} per batch" : "";

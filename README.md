@@ -232,8 +232,8 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | RMB on an item slot | Pick up half its stack; with a stack held, put down one |
 | Double LMB on an item | Use it: eat, drink, light or stow a torch, open a crate as storage, or select a tool (in hand with no slot selected when it is not on the hotbar). In open storage or a station, eat or drink it where it lies |
 | Double LMB on a cabin | Open its page and walk around obstacles to its door and inside |
-| Shift-click | Move the entire stack to the other open storage, or queue 5 crafting batches |
-| Ctrl-click | Move all items of that type to the other open storage, or queue 10 crafting batches. Ctrl from the backpack, and Store all, leave stacks bound to the hotbar |
+| Shift-click | Move the entire stack to the other open storage, or queue 5 batches on the Craft button |
+| Ctrl-click | Move all items of that type to the other open storage, or queue 10 batches on the Craft button. Ctrl from the backpack, and Store all, leave stacks bound to the hotbar |
 | RMB or double LMB on a hotbar slot | Do the action shown for that item, such as equip a tool, eat food or open a crate |
 | Drag an empty spot on a panel | Move the side panel or the backpack drawer |
 
@@ -367,18 +367,16 @@ Their page then says "Carrying a barrel" or "Carrying a packed crate" above thei
 
 ### Station panels
 
-Every station and the crafting menu share one layout: recipe cards under a heading for each group of what they make (tools, materials, containers, food).
-A click on a heading closes its group and another opens it; the list scrolls once it outgrows the page.
-A card shows the product and its name; the picture fades while your backpack is short of what a batch takes or the tool is nowhere to hand.
-What a batch takes and where its tool is are in the card's popup, each requirement on a line of its own.
+Every station and the crafting menu share one layout, with recipe cards grouped under Materials, Tools, Containers and Food.
+A click on a heading closes its group and another opens it. The list scrolls once it outgrows the page.
+A card shows the product and its name. The picture fades while your backpack is short of what a batch takes or the tool is nowhere to hand.
 A row of cards grows when a name wraps, keeping the text and icons inside the card.
-A card shows how many batches of it wait at its top right corner.
-The crafting menu also shows its queue under the work in progress, one queue slot per recipe in the order first queued, however many batches of it wait.
 
-Hovering a card shows the item's description, what the recipe requires, one line each, how long it takes, what its product is used for and where its tool is.
-At a station a click on a card shows the same details bigger, left of the page.
-They close with their X, with Esc or with a click anywhere else; a click on another card shows that card's details instead.
-The station stays on its recipe.
+Hovering a card shows the item's description, what the recipe requires, how long it takes, what its product is used for and where its tool is.
+A click selects the recipe, outlines its card, updates the slots below the list and opens the recipe's details to the left.
+They close with their X, with Esc or with a click anywhere else. A click on another card opens that one's details instead.
+If a station is working a batch or still has something in an input or output slot, choosing a different recipe opens its details and shakes those slots. The current recipe stays in place.
+A station can keep fuel the selected recipe burns. Clear the fuel slot to choose a recipe that cannot burn what it holds.
 
 | Tool line | Means |
 | --- | --- |
@@ -388,12 +386,14 @@ The station stays on its recipe.
 
 A station's tool slots sit in the Tools window left of its page, "Available tools", each with the tool it holds.
 
-| Input on a card | At a station | In the crafting menu |
+The yellow button with a black hammer and the **Craft** label sits above the batch time and shows how many batches of the selected recipe are waiting.
+Hover it for the controls.
+
+| Input on Craft | At a station | In the crafting menu |
 | --- | --- | --- |
-| Click | Show its details bigger | Queue one |
-| Double-click | Queue one and load one batch of its inputs and a fuel from the backpack. At a station someone has to work, also walk to its work spot | Queue one |
-| Shift-click, Ctrl-click | Queue 5 or 10 and load their inputs and a fuel each from the backpack | Queue 5 or 10 |
-| Right-click, with Shift or Ctrl | Take 1, 5 or 10 waiting batches off | Take 1, 5 or 10 off and get their materials back |
+| Click | Queue one batch and load its inputs and fuel from the backpack. At a station someone has to work, also walk to its work spot | Queue one batch and take its materials from the backpack |
+| Shift-click or Ctrl-click | Queue and load 5 or 10 batches | Queue 5 or 10 batches |
+| Right-click, with Shift or Ctrl | Take 1, 5 or 10 waiting batches off | Take 1, 5 or 10 waiting batches off and get their materials back |
 
 The work spot of glass jars is the glass blower's place in front of the reinforced furnace.
 At an anvil, a bench, or a cooking table making a recipe that needs work, it is half a metre inside the working reach, on the side you come from, or the nearest open ground round the station.
@@ -405,8 +405,8 @@ A movement key, the right mouse button, an item on the cursor or a build or remo
 half a second after you let go.
 At the glass furnace you stay at the bellows once Space or Pump has walked you there.
 
-Recipe tooltips show the mouse actions once, with Shift = X5 and Ctrl = X10 below Undo.
-A right-click on a queue slot in the crafting menu takes batches off the same way.
+The crafting menu also shows one queue slot per waiting recipe beneath the progress bar, in the order first queued.
+A right-click on a queue slot takes batches off the same way as on the Craft button.
 A batch leaves the waiting count when it starts.
 At a station, click the X above the progress bar to cancel just the current batch.
 Ingredients and fuel it already spent are lost.
@@ -414,30 +414,16 @@ The station keeps what its workers produce, any waiting batches and everything s
 Once a batch is made and only waits for room in the output slot, the X goes away and the batch is kept.
 A batch already being made by hand cannot be cancelled.
 
-A station is on one recipe at a time, and its page shows that recipe's slots; the crafting menu queues as many recipes as you like.
-The card of the recipe a station is on has an outline, thicker and with a hard hat when it is also the one its workers produce.
-A station that produces Nothing and has nothing queued is on the first recipe of its list.
-Queueing more of the recipe a station is on adds to its count.
-Queueing another recipe depends on what the station is doing:
-
-| The station | Queueing another recipe |
-| --- | --- |
-| Is working a batch | Nothing changes, and its input and output slots shake |
-| Is between batches, with something in its slots | Inputs the new recipe uses stay in its slots, and fuel it burns stays in the fuel slot; the rest goes into your backpack, its product too even where the new recipe uses it, the batches that still waited are dropped, and it turns to the new recipe |
-| Is between batches, with no room in your backpack for what leaves its slots and fuel slot | Nothing changes, and its slots shake |
-| Has empty slots | It turns to the new recipe |
-
-So a station turned from the steel pickaxe to the steel shovel keeps its steel parts and wood parts, and one turned to the bucket keeps the wood parts left over.
-A turn loads from your backpack only what the slots still lack for the batches queued; more of the recipe a station is on loads a whole batch on top of what it holds.
-Fuel a batch has already burned is gone; queueing a recipe loads its fuel again from your backpack.
+A station is on one recipe at a time. Turning to another drops any waiting batches of the old recipe.
+The crafting menu can queue several recipes at once. Its progress bar shows the selected recipe's progress while that recipe is being made.
+Fuel a batch has already burned is gone. Queueing a recipe loads its fuel again from your backpack.
 When your backpack holds less than one batch, queueing loads what it has, its slots shake, and a message names everything still missing, such as "Missing fuel (wood, coal or charcoal)." or "Missing 2L of water."
 
 What workers produce is set in the station's Worker assignment window, under **Currently producing**: Nothing, or any recipe of the station, grouped as on its page.
 A new station produces Nothing.
-The card of the recipe it produces wears a hard hat; queueing never moves it.
-A pick always works, also while a batch is being worked or the slots hold another recipe's items, and the batches you queued still wait.
-The station finishes its batch and your batches first, then turns to the recipe it produces once haulers have carried the leftovers to storage or you have taken them out.
-Once the batches you queued are done, workers go on making the recipe it produces.
+The card of the recipe it produces wears a hard hat. Selecting another recipe or queueing batches leaves the assignment in place.
+Changing **Currently producing** keeps the batch in progress and the batches you queued.
+The station returns to the workers' recipe when their next batch begins. Haulers can carry away leftovers before that, or you can take them out by hand.
 At a bench, anvil or cooking table that needs someone to work it, only a worker can start an unqueued batch of it.
 Pick Nothing for a station to stop after your batches.
 It starts no batch while its slots hold something another recipe left there, such as a hauler's late delivery: haulers carry that to storage, or you take it out.
@@ -552,8 +538,8 @@ The input slot shows a water droplet and counts liters.
 Shift or Ctrl on it takes the water back into bottles in your backpack with room, the fullest first, and so does picking it up and putting it in the backpack; with no room, the slot shakes and says so.
 Workers do the same: they bring bottles, pour them and carry them back to storage.
 Water left in a station whose recipe no longer uses it is taken out by a hauler, who fetches bottles with room from storage, fills them there and stores them.
-Double-clicking a recipe card that uses water pours it from your bottles the same way.
-Turning a station that holds water to another recipe takes the water into your bottles, and needs room in them for all of it.
+Queueing a recipe that uses water with the Craft button pours it from your bottles the same way.
+Take any water in the input slot back into your bottles before selecting a different recipe.
 Taking down a station fills the bottles you carry with its water, and the rest is spilled.
 These rules cover any refillable vessel the game adds (`GameData.Vessels`).
 
@@ -899,7 +885,7 @@ A shell is pressed by holding the lever of the press down for 2 seconds: whoever
 The press turns on its base to face whoever works it.
 None of the three is bought or sold.
 
-Choose **Service a weapon** above the Tools category to show the Service input and output in place of crafting. Put any weapon into the Service input to start.
+Choose **Service a weapon** above the recipe groups to show the Service input and output in place of crafting. Put any weapon into the Service input to start.
 After four seconds of work at the station, by you or a worker with the Produce job, collect the same weapon from the Service output.
 Servicing resets a shotgun's condition without changing the shells or casings inside. It uses no new ingredients. Choose a recipe card to return to crafting.
 
@@ -919,7 +905,7 @@ Work in pairs.
 The glass blower stands in front, faces the furnace and aims the pipe at the glowing center of the chamber.
 A player counts as the glass blower while standing still within 1 m of that spot, and steps onto it after half a second
 without input.
-Double-click the Glass jar card to walk there.
+Select the Glass jar card and use Craft to walk there.
 The other person presses Space or clicks Pump to walk to the bellows and work them.
 Either job can be done by a player or a hired worker.
 Leave clear ground at both ends.

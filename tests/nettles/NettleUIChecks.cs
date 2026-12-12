@@ -11,7 +11,7 @@ public partial class Game {
         await TestClean(CheckItemTextShowsUnderItsNameInTheBackpackAndOnTheHotbar);
         await TestClean(CheckRecipeMapShowsTheMalletRopeNeeds);
         await TestClean(CheckRopePopupSaysASteelHammerWillDamageTheFibers);
-        await TestClean(CheckADoubleClickOnRopeWithOnlyASteelHammerKeepsTheBenchsBatches);
+        await TestClean(CheckPickingRopeWithOnlyASteelHammerKeepsTheBenchsBatches);
         await TestClean(CheckPickingANettleByHandGroansUntilItIsPicked);
         await TestClean(CheckPickingANettleWithAShovelMakesNoGroan);
     }
@@ -67,7 +67,7 @@ public partial class Game {
         await CloseWithEsc();
     }
 
-    private async Task CheckADoubleClickOnRopeWithOnlyASteelHammerKeepsTheBenchsBatches() {
+    private async Task CheckPickingRopeWithOnlyASteelHammerKeepsTheBenchsBatches() {
         await CloseWithEsc();
         var bench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-1.5f, 0));
         bench.Tools!.Add("steel_hammer", 1);
@@ -79,11 +79,12 @@ public partial class Game {
         await ClickOn(bench);
         await Until(() => Named("craft_nettle_rope") != null, "the bench's page with the rope card", 2);
         int posted = messages.Posted;
-        await DoubleClick("craft_nettle_rope");
+        await Click("craft_nettle_rope");
         await Until(() => messages.Posted > posted && messages.Last == "Steel hammer will damage the fibers.",
             "the bench refusing to use a steel hammer for nettle rope", 2);
+        Require(panel.Details.Visible, "The refused recipe must still show its details.");
         Require(bench.Recipe == "bug_net" && Hosted.Waiting(bench, "bug_net") == 2,
-            $"A refused double-click on rope must leave the bench on bug nets with both batches waiting: {bench.Recipe}, {Hosted.Waiting(bench, "bug_net")}.");
+            $"A refused selection of rope must leave the bench on bug nets with both batches waiting: {bench.Recipe}, {Hosted.Waiting(bench, "bug_net")}.");
         RemoveThings(Hosted, t => t == bench);
         Give(Hosted, "wood", wood); Give(Hosted, "wood_parts", parts);
         await CloseWithEsc();
