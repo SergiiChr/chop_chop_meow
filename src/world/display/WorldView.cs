@@ -882,9 +882,9 @@ public partial class WorldView : Node3D {
         SyncCamera();
         // One ray for the whole pick: asking the camera again for every thing is most of what a pick costs.
         var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
-        Thing? best = null, wideTrunk = null;
+        Thing? best = null, wideTreeBase = null;
         nearest = float.MaxValue;
-        float wideTrunkDistance = float.MaxValue;
+        float wideTreeBaseDistance = float.MaxValue;
         if (!belowShown && !tunnelShown && World.Tunnel.Site is Thing site
             && World.Sees(badlandsShown ? TunnelTerrain.BadlandsEnd : TunnelTerrain.ValleyEnd)
             && tunnelView.PickEntrance(origin, direction, badlandsShown, out nearest)) best = site;
@@ -904,12 +904,21 @@ public partial class WorldView : Node3D {
                 if (hits.Length == 0) continue;
                 var trunk = hits[0];
                 float growth = TreePlanting.GrowthScale(drawn.TreeStage);
+                var trunkAt = t.Pos;
+                var trunkOrigin = origin;
+                if (PropOf(drawn.Id)?.MangroveRoots is { } roots) {
+                    var center = roots.GlobalPosition;
+                    trunkAt = new Vector2(center.X, center.Z);
+                    trunkOrigin -= Vector3.Up * center.Y;
+                }
                 // The added reach of a wide trunk is selectable when no ground object is under the pointer.
                 var foot = growth > 1 ? trunk with { Radius = trunk.Radius / growth, Top = trunk.Top / growth } : trunk;
-                if (RayCylinder(origin, direction, t.Pos, TrunkPickHeight(foot, firstPerson), out float s)) {
+                if (RayCylinder(trunkOrigin, direction, trunkAt, TrunkPickHeight(foot, firstPerson), out float s)) {
                     if (s < nearest) { nearest = s; best = t; }
-                } else if (growth > 1 && RayCylinder(origin, direction, t.Pos, TrunkPickHeight(trunk, firstPerson), out s) && s < wideTrunkDistance) {
-                    wideTrunk = t; wideTrunkDistance = s;
+                } else {
+                    if (growth > 1 && RayCylinder(trunkOrigin, direction, trunkAt, TrunkPickHeight(trunk, firstPerson), out s) && s < wideTreeBaseDistance)
+                        (wideTreeBase, wideTreeBaseDistance) = (t, s);
+                    PickMangroveRoots(drawn, t);
                 }
                 continue;
             }
@@ -923,9 +932,10 @@ public partial class WorldView : Node3D {
                         ? marker.Pick(origin, direction, out d)
                         : RayHits(origin - Vector3.Up * RestsAt(t).Y, direction, World.Diary.At(t), hits, out d);
             if (hit && d < nearest) { nearest = d; best = t; }
+            else if (t.Kind == ThingKind.Stump) PickMangroveRoots(drawn, t);
         }
         if (best != null) return World.Caves.PageOn(best) ?? best;
-        if (wideTrunk != null) { nearest = wideTrunkDistance; return wideTrunk; }
+        if (wideTreeBase != null) { nearest = wideTreeBaseDistance; return wideTreeBase; }
         if (GroundPoint(origin, direction, 0, out var point) && Terrain.WaterRing(point) && World.Sees(point)) {
             foreach (var thing in World.ThingsOf(ThingKind.Water)) {
                 nearest = origin.DistanceTo(To3(point));
@@ -933,6 +943,15 @@ public partial class WorldView : Node3D {
             }
         }
         return null;
+
+        // Roots are selectable when the pointer misses the usual targets. The ground between them stays open.
+        void PickMangroveRoots(Thing drawn, Thing live) {
+            if (PropOf(drawn.Id)?.MangroveRoots is not { Visible: true } roots) return;
+            int variant = WorldModels.TreeLook(drawn.OfTree != 0 ? drawn.OfTree : drawn.Id).Variant;
+            if (MangroveShape.PickRoots(variant, roots.GlobalTransform, origin, direction) is not float hit || hit >= wideTreeBaseDistance) return;
+            var at = origin + direction * hit;
+            if (at.Y >= StandsAt(new Vector2(at.X, at.Z)).Y) (wideTreeBase, wideTreeBaseDistance) = (live, hit);
+        }
     }
 
     private static Hit TrunkPickHeight(Hit trunk, bool firstPerson) =>
@@ -2148,7 +2167,7 @@ public partial class WorldView : Node3D {
             case TreeProp tree:
                 // The wood gives as the tree starts to go: the tearing of a tall tree lasts about as long as its fall.
                 if (tree.Falling == null) {
-                    tree.Roots?.Hide(); // The rooted stump takes over at the cut.
+                    tree.MangroveRoots?.Hide(); // The rooted stump takes over at the cut.
                     tree.Falling = WorldModels.Topple(tree, FellToward(tree));
                     Sounds?.Play(tree.Tall >= TearsFrom ? "tree_bend" : "tree_crack", prop.Look.Pos, pitch: TreePitch(tree.Tall));
                 }
@@ -2160,7 +2179,7 @@ public partial class WorldView : Node3D {
                 } else if (tree.Lying >= 0) tree.Lying += dt;
                 // The last blow's shake carries on as it goes over.
                 prop.Shake = Math.Max(0, prop.Shake - dt * ShakeFades);
-                tree.Sway.Transform = fall.Turn * new Transform3D(TreeShake(prop.Shake).Scaled(Vector3.One * TreePlanting.BaseScale(tree.Id) * tree.GrowthScale), Vector3.Zero);
+                tree.Sway.Transform = fall.Turn * tree.Swayed(TreeShake(prop.Shake));
                 SetFade(tree.SwayParts, Math.Clamp((tree.Lying - TreeLiesSeconds) / TreeFadeSeconds, 0, 1));
                 return tree.Lying < TreeLiesSeconds + TreeFadeSeconds;
             case DugProp dug:
@@ -2236,7 +2255,7 @@ public partial class WorldView : Node3D {
                 bool grew = tree.Stage != t.TreeStage;
                 if (grew) WorldModels.ShowTreeStage(tree, t.TreeStage);
                 if (first || shaking || grew)
-                    tree.Sway.Basis = TreeShake(prop.Shake).Scaled(Vector3.One * TreePlanting.BaseScale(tree.Id) * tree.GrowthScale);
+                    tree.Sway.Transform = tree.Swayed(TreeShake(prop.Shake));
                 break;
             case FirebugProp bug:
                 FirebugShape.Fly(bug, t.Id, World.Firebugs.At(t), World.Firebugs.DartSpeed, Elapsed, dt);

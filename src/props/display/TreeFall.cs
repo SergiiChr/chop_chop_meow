@@ -39,23 +39,27 @@ public sealed class TreeFall {
     /// <param name="foot">The middle and radius of the trunk where it was cut (<see cref="Tree3DShape.Foot"/>).</param>
     /// <param name="scale">How much bigger than its model the tree is drawn.</param>
     /// <param name="toward">The way it falls across the model's ground, a level unit vector.</param>
-    /// <param name="cutHeight">The height above ground where the moving trunk starts, if its roots stay with the stump.</param>
-    public TreeFall(Vector3[] wood, float top, (Vector2 Center, float Radius) foot, float scale, Vector3 toward, float cutHeight = 0) {
+    /// <param name="cutInModel">The height where the moving trunk begins in the mesh.</param>
+    /// <param name="cutAboveGround">The cut's height above the ground after sizing the tree.</param>
+    public TreeFall(Vector3[] wood, float top, (Vector2 Center, float Radius) foot, float scale, Vector3 toward, float cutInModel = 0, float cutAboveGround = 0) {
         Toward = toward;
         Axis = Vector3.Up.Cross(Toward);
-        Hinge = new Vector3(foot.Center.X, cutHeight, foot.Center.Y) * scale + Toward * foot.Radius * scale;
-        float lands = cutHeight > 0 ? MathF.PI : MathF.PI / 2;
+        Hinge = new Vector3(foot.Center.X * scale, cutAboveGround, foot.Center.Y * scale) + Toward * foot.Radius * scale;
+        float lands = cutAboveGround > 0 ? MathF.PI : MathF.PI / 2;
         foreach (var corner in wood) {
-            var at = corner * scale - Hinge;
-            float ahead = at.Dot(Toward);
-            if (at.Y <= 0 || cutHeight == 0 && ahead <= 0) continue;
-            float radius = new Vector2(ahead, at.Y).Length();
-            if (radius <= Hinge.Y) continue;
-            // A hinge above the ground lets the branch turn farther before its arc reaches the ground.
-            float extra = cutHeight > 0 ? MathF.Asin(Hinge.Y / radius) : 0;
-            lands = Math.Min(lands, MathF.Atan2(at.Y, ahead) + extra);
+            float aboveCut = (corner.Y - cutInModel) * scale;
+            float ahead = (corner * scale - Hinge).Dot(Toward);
+            if (aboveCut <= 0 || cutAboveGround == 0 && ahead <= 0) continue;
+            float angle = MathF.Atan2(aboveCut, ahead);
+            if (cutAboveGround > 0) {
+                // The wood can turn farther before touching the ground below a raised cut.
+                float radius = new Vector2(ahead, aboveCut).Length();
+                if (radius <= cutAboveGround) continue;
+                angle += MathF.Asin(cutAboveGround / radius);
+            }
+            lands = Math.Min(lands, angle);
         }
-        (Length, Lands) = (top * scale - Hinge.Y, lands);
+        (Length, Lands) = ((top - cutInModel) * scale, lands);
         Speed = MathF.Sqrt(3 * Movement.Gravity / Length * (1 - MathF.Cos(StartLean)));
     }
 

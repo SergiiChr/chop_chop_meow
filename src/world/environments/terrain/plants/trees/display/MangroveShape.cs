@@ -18,7 +18,7 @@ internal static class MangroveShape {
         (.19f, .83f, 1.42f, .71f), (1.25f, .58f, 1.26f, .53f), (2.24f, .77f, 1.21f, .67f),
         (3.39f, .55f, 1.46f, .65f), (4.48f, .86f, 1.24f, .53f), (5.55f, .65f, 1.35f, .66f),
     ];
-    private sealed record Shape(Mesh Trunk, Mesh Leaves, Mesh Base, Mesh Cut, Vector3[] Wood, float Top);
+    private sealed record Shape(Mesh Trunk, Mesh Leaves, Mesh Roots, Mesh Cut, Vector3[] Wood, Vector3[] RootFaces, float Top);
     private static readonly Shape?[] shapes = new Shape?[NatureShape.Variants];
     private static StandardMaterial3D? bark;
     private static ShaderMaterial? foliage;
@@ -41,19 +41,37 @@ internal static class MangroveShape {
         return shape.Leaves;
     }
 
-    public static MeshInstance3D AddBase(Node3D parent, int variant, float scale = 1) =>
-        ModelKit.Add(parent, For(variant).Base, Bark, Vector3.Zero, scale: Vector3.One * scale);
+    /// <summary>Roots spread as the tree grows, while their height keeps the cut within reach of an axe.</summary>
+    public static Vector3 RootsScale(float scale) => new(scale, Math.Min(scale, 1), scale);
 
-    public static void AddStump(Node3D parent, int variant, float scale) {
-        AddBase(parent, variant, scale);
-        ModelKit.Add(parent, For(variant).Cut, ModelKit.Wood("b59264", .95f), Vector3.Zero, scale: Vector3.One * scale);
+    public static MeshInstance3D AddRoots(Node3D parent, int variant, float scale = 1) =>
+        ModelKit.Add(parent, For(variant).Roots, Bark, Vector3.Zero, scale: RootsScale(scale));
+
+    public static MeshInstance3D AddStump(Node3D parent, int variant, float scale) {
+        var roots = AddRoots(parent, variant, scale);
+        ModelKit.Add(parent, For(variant).Cut, ModelKit.Wood("b59264", .95f), Vector3.Zero, scale: roots.Scale);
+        return roots;
     }
 
-    /// <summary>The foot of the upper trunk where it meets the rooted base, centred on the tree's spot.</summary>
+    /// <summary>The foot of the upper trunk where it meets the roots, in the tree model's frame.</summary>
     public static (Vector2 Center, float Radius) Foot => (Vector2.Zero, CutRadius);
 
     /// <summary>The wood that comes down with the crown, and the height of the top of its leaves.</summary>
     public static (Vector3[] Wood, float Top) Outline(int variant) => (For(variant).Wood, For(variant).Top);
+
+    /// <summary>Distance along the pointer's ray to the first root it touches.</summary>
+    public static float? PickRoots(int variant, Transform3D place, Vector3 origin, Vector3 ray) {
+        var into = place.AffineInverse();
+        origin = into * origin;
+        ray = into.Basis * ray;
+        var shape = For(variant);
+        if (!WorldView.RayBox(origin, ray, shape.Roots.GetAabb(), out _)) return null;
+        float first = float.MaxValue;
+        var faces = shape.RootFaces;
+        for (int vertex = 0; vertex < faces.Length; vertex += 3)
+            if (NatureShape.Hit(origin, ray, faces[vertex], faces[vertex + 1], faces[vertex + 2]) is float hit && hit < first) first = hit;
+        return first < float.MaxValue ? first : null;
+    }
 
     private static Shape For(int variant) => shapes[variant] ??= Build(variant);
 
@@ -90,7 +108,9 @@ internal static class MangroveShape {
         var trunkMesh = trunk.Commit();
         var leafMesh = leaves.Commit();
         var wood = trunkMesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-        return new Shape(trunkMesh, leafMesh, rootedBase.Commit(), cut.Commit(), wood, leafMesh.GetAabb().End.Y);
+        var rootsMesh = rootedBase.Commit();
+        var rootFaces = rootsMesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        return new Shape(trunkMesh, leafMesh, rootsMesh, cut.Commit(), wood, rootFaces, leafMesh.GetAabb().End.Y);
     }
 
     /// <summary>One crooked arch with a tapered foot buried to meet the ground on either side of a sloping shore.</summary>

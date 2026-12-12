@@ -21,7 +21,9 @@ public static class MangroveChecks {
         try {
             Require(flooded.Body.GetChildCount() > dry.Body.GetChildCount(),
                 "the tree reached by high tide should have prop roots at its base while the same tree id just inland should have none");
-            Require(edge.Roots != null, "the sea can reach the birch's foot even when the middle of its model is just inland");
+            Require(edge.MangroveRoots != null, "the sea can reach the birch's foot even when the middle of its model is just inland");
+            Require(edge.Body.Position == WorldModels.Trunk(500).Seat,
+                "the mangrove's trunk should stand where the flooded birch's foot stood");
         } finally {
             flooded.Root.Free();
             dry.Root.Free();
@@ -30,30 +32,31 @@ public static class MangroveChecks {
     }
 
     private static void CheckMangrovesFallWhereTheyWereCutAndLeaveTheirRootsInPlace() {
-        for (int variant = 0; variant < NatureShape.Variants; variant++) {
-            int id = variant * World.TreeSpecies + 1;
-            var tree = (TreeProp)WorldModels.Build(new Thing { Kind = ThingKind.Tree, Id = id, Pos = Shore });
-            var stump = WorldModels.Build(new Thing { Kind = ThingKind.Stump, Id = id + 1, OfTree = id, Pos = Shore });
-            try {
-                Require(tree.Roots is { } roots && stump.Body.GetChild(0) is MeshInstance3D stumpRoots
-                    && roots.Mesh == stumpRoots.Mesh && roots.Transform == stumpRoots.Transform && tree.Body.Basis == stump.Body.Basis,
-                    "the stump should keep the shape, scale and direction of the original roots");
-                int triangles = ModelSteps.Triangles(tree.Body);
-                Require(triangles <= 12_000, $"a mangrove should be under 12,000 triangles including its shadows, found {triangles}");
-                var (wood, _) = MangroveShape.Outline(variant);
-                float scale = TreePlanting.BaseScale(id);
-                for (int way = 0; way < 8; way++) {
-                    var fall = WorldModels.Topple(tree, way * MathF.Tau / 8);
-                    Require(fall.Hinge.Y > .8f, "the upper trunk should turn about the cut above its roots");
-                    while (!fall.Landed) fall.Advance(1 / 60f);
-                    var turn = fall.Turn;
-                    float lowest = float.PositiveInfinity;
-                    foreach (var corner in wood) lowest = Math.Min(lowest, (turn * (corner * scale)).Y);
-                    Require(Math.Abs(lowest) < .002f, $"the wood should land on the ground when felled in direction {way}, got {lowest:0.000} m");
+        foreach (int stage in new[] { 0, 41 }) {
+            for (int variant = 0; variant < NatureShape.Variants; variant++) {
+                int id = variant * World.TreeSpecies + 1;
+                var tree = (TreeProp)WorldModels.Build(new Thing { Kind = ThingKind.Tree, Id = id, Pos = Shore, TreeStage = stage });
+                var stump = WorldModels.Build(new Thing { Kind = ThingKind.Stump, Id = id + 1, OfTree = id, Pos = Shore, TreeStage = stage });
+                try {
+                    Require(tree.MangroveRoots is { } roots && stump.MangroveRoots is { } stumpRoots
+                        && roots.Mesh == stumpRoots.Mesh && roots.Transform == stumpRoots.Transform && tree.Body.Transform == stump.Body.Transform,
+                        "the stump should keep the shape, scale, place and direction of the original roots");
+                    int triangles = ModelSteps.Triangles(tree.Body);
+                    Require(triangles <= 12_000, $"a mangrove should be under 12,000 triangles including its shadows, found {triangles}");
+                    var (wood, _) = MangroveShape.Outline(variant);
+                    for (int way = 0; way < 8; way++) {
+                        var fall = WorldModels.Topple(tree, way * MathF.Tau / 8);
+                        Require(fall.Hinge.Y is > .8f and < 1.1f, "the upper trunk should turn about a cut an axe can reach");
+                        while (!fall.Landed) fall.Advance(1 / 60f);
+                        var turn = fall.Turn * tree.Swayed(Basis.Identity);
+                        float lowest = float.PositiveInfinity;
+                        foreach (var corner in wood) lowest = Math.Min(lowest, (turn * corner).Y);
+                        Require(Math.Abs(lowest) < .002f, $"the wood should land on the ground when felled in direction {way}, got {lowest:0.000} m");
+                    }
+                } finally {
+                    tree.Root.Free();
+                    stump.Root.Free();
                 }
-            } finally {
-                tree.Root.Free();
-                stump.Root.Free();
             }
         }
     }

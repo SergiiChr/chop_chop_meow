@@ -602,12 +602,12 @@ Picking and canopy fading use the same per-kind vertical hit cylinders (`WorldMo
 Hover labels name buildings, resources and workers in the world.
 The shore label reads “Collect water”.
 Other objects under the cursor take priority over the extra width of an old tree’s trunk.
-If the full moon's waterline can reach the tree's original trunk base, the tree is drawn as a mangrove (`WorldModels.IsMangrove`). The waterline follows the bends at the edge of the drawn sea (`Beach.CoversTreeBaseAtHighTide`). The same tree is a mangrove at any tide and after loading a save.
+If the full moon's waterline can reach the tree's original trunk base, a mangrove grows from that same spot (`WorldModels.IsMangrove`). The waterline follows the bends at the edge of the drawn sea (`Beach.CoversTreeBaseAtHighTide`). The same tree is a mangrove at any tide and after loading a save.
 The object id chooses one of three variants per species and decides which species grows beyond the reach of the tide.
 A tree's height comes from its id too (`TreePlanting.Tallness`). `TreePlanting.BaseScale` sizes its model and hit boxes from 0.9 to 1.5.
 The bake stands each tree's lowest point on the ground, which on a spruce and one oak is a hanging branch, so their baked trunks start up to 1.8 m higher; `Tree3DShape.Add` carries such a trunk down to the ground with a stem that widens toward its foot.
 A stump keeps the id of the tree that left it (`Thing.OfTree`), so its model stands where that tree's trunk did (`DugProp.Seat`) and is as thick as the trunk was at the ground (`Tree3DShape.Foot`): a birch leaves a thin stump and an oak a stout one.
-A felled mangrove falls from the cut above its prop roots. The rooted stump keeps the tree's turn so its roots stay where they grew.
+A felled mangrove falls from the cut above its prop roots. As the tree grows, the cut stays within reach of the axe. The rooted stump keeps the tree's turn so its roots stay where they grew. The visible roots of the tree or stump take the pointer when there is no other object under it.
 A stump with no tree on record, such as a showcase's or one in an older save, is shaped as if a tree with the stump's own id had left it.
 Fading swaps in cached alpha-blended copies of a model's materials, so faded trees still share a handful of materials.
 
