@@ -45,6 +45,9 @@ public partial class Game {
         await Click(view.Screen(worker.Pos, 1));
         await Click(FindButton(panel, "Gather…")!);
         await Click(await ShownResourceChoice("gather_manual"));
+        await KeyStroke(Key.H);
+        Require(ShownPage() == "Your crew" && OnPage(ResourceList.GatherButton) == null,
+            "The crew overview must open on its own while the player picks a resource.");
         var point = view.Screen(picked.Pos, .35f);
         Require(view.Pick(point)?.Id == picked.Id, "The picked berry bush must be selectable.");
         await Click(point);

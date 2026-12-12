@@ -15,6 +15,7 @@ public partial class BackpackDrawer : MovableWindow {
 
     /// <summary>Where a page puts its grid of the backpack.</summary>
     public VBoxContainer Content { get; }
+    internal LiveUpdates Updates { get; } = new();
     /// <summary>
     /// Whether the player has the backpack open: a page that works with it shows it only then.
     /// Opening a building's page leaves it as it is, unless the building is storage, which opens it.
@@ -48,6 +49,7 @@ public partial class BackpackDrawer : MovableWindow {
 
     /// <summary>Empties the drawer for the next page.</summary>
     public void Clear() {
+        Updates.Clear();
         foreach (var child in Content.GetChildren()) { Content.RemoveChild(child); child.QueueFree(); }
         Crowded = false; shownFill = (-1, -1); Store = null;
         ShowIfOpened();
@@ -60,9 +62,10 @@ public partial class BackpackDrawer : MovableWindow {
         Refresh();
     }
 
-    /// <summary>Shows how full the backpack is.</summary>
+    /// <summary>Updates the visible slots and shows how full the backpack is.</summary>
     public void Refresh() {
         if (!Visible) return;
+        Updates.Run();
         var now = (world.Backpack.UsedSlots, world.Backpack.Slots);
         if (now == shownFill) return;
         shownFill = now;

@@ -28,7 +28,7 @@ public abstract partial class PagePanel : VBoxContainer {
     /// <summary>Builds the page, and under a page that has no backpack grid of its own a plain one, so the backpack works the same under every page.</summary>
     private void BuildWithBackpack() {
         Build();
-        if (!panel.Bag.Filled) BagGrid(null);
+        if (!panel.Bag.Filled) FillBackpack();
         panel.PlaceForPage();
     }
 
@@ -49,7 +49,7 @@ public abstract partial class PagePanel : VBoxContainer {
         if (!Current) { panel.Refresh(); return; }
         live.Clear();
         foreach (var child in GetChildren()) { RemoveChild(child); child.QueueFree(); }
-        panel.ClearFrame(redrawing: true);
+        panel.ClearFrame(this);
         BuildWithBackpack();
         Refresh(); panel.Bag.Refresh();
     }
@@ -81,6 +81,8 @@ public abstract partial class PagePanel : VBoxContainer {
         return inner;
     }
 
+    internal void FillBackpack() => BagGrid(null);
+
     /// <summary>
     /// Shows the backpack drawer with a grid that works with the open page: <paramref name="batch"/> is what a Ctrl- or Shift-click on a stack does there, and <paramref name="wanted"/> lights up what the page takes.
     /// A double click uses an item, as on the backpack's own page.
@@ -92,7 +94,7 @@ public abstract partial class PagePanel : VBoxContainer {
             else batch(id);
         };
         panel.Bag.Content.AddChild(NewInventoryGrid(() => world.S.Backpack, null, spared, hint, takes, wanted, BagColumns,
-            use: UseFromBag, put: put, open: panel.OpenLantern, doubleClickLabel: BackpackDoubleClick));
+            use: UseFromBag, put: put, open: panel.OpenLantern, doubleClickLabel: BackpackDoubleClick, updates: panel.Bag.Updates));
         panel.Bag.ShowIfOpened();
         if (StoresFromHotbar) panel.Bag.Store = batch;
     }

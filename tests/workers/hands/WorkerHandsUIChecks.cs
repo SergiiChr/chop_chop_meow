@@ -39,23 +39,26 @@ public partial class Game {
         await CloseWorkerPage(bench, worker);
     }
 
+    /// <summary>The worker page and the crew overview beside it keep their size and place as the worker's hands fill and empty.</summary>
     private async Task CheckWorkerWindowKeepsItsSizeAsHandsFillAndEmpty() {
         var (bench, worker) = await OpenBenchWorkerPage();
+        var page = (Control)panel.FindChild("crew_worker_page", true, false)!;
+        (Rect2 Page, Rect2 Crew) Shown() => (page.GetGlobalRect(), panel.GetGlobalRect());
         await Until(() => Cells(1).Count(c => c.Visible) == 12, "two rows of empty carrying slots", 2);
         await Frames();
-        var empty = panel.GetGlobalRect();
+        var empty = Shown();
 
         worker.Bag.Add("planks", 12);
         await Until(() => Cells(1).Count(c => c.Visible) == 1 && Cells(1).Any(c => CellShowsItem(c, "planks")), "one carrying slot for a full stack", 2);
         await Frames();
-        var full = panel.GetGlobalRect();
-        Require(full == empty, $"Filling the worker's hands moved or resized the window from {empty} to {full}.");
+        var full = Shown();
+        Require(full == empty, $"Filling the worker's hands moved or resized the worker page or crew overview from {empty} to {full}.");
 
         worker.Bag.Remove("planks", 12);
         await Until(() => Cells(1).Count(c => c.Visible) == 12, "two rows of carrying slots after unloading", 2);
         await Frames();
-        var unloaded = panel.GetGlobalRect();
-        Require(unloaded == empty, $"Emptying the worker's hands moved or resized the window from {empty} to {unloaded}.");
+        var unloaded = Shown();
+        Require(unloaded == empty, $"Emptying the worker's hands moved or resized the worker page or crew overview from {empty} to {unloaded}.");
         await CloseWorkerPage(bench, worker);
     }
 
