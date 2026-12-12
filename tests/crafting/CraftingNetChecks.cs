@@ -25,11 +25,22 @@ public partial class Game {
 
     private NetScene PickRecipeNetScene => new("pick-recipe", null, HostSeesTheGuestQueueTheirPickedRecipe, GuestPicksARecipeAndCrafts);
 
-    /// <summary>Craft loads the guest's iron ore and queues their picked recipe on the host.</summary>
+    /// <summary>The host refuses the guest's pick while the furnace holds wood and accepts it after clearing the input.</summary>
     private async Task HostSeesTheGuestQueueTheirPickedRecipe(PlayerState guest) {
-        var furnace = Hosted.Add(ThingKind.Furnace, FreeSpotNearby(ThingKind.Furnace));
+        // The preceding scene clears its anvil and smith from this spot.
+        var furnace = Hosted.Add(ThingKind.Furnace, NetPausedAnvil);
         Give(guest, "iron_ore", 2);
         Signal("crafting-furnace", furnace.Id.ToString());
+        await Signaled("crafting-empty-seen");
+        Give(Hosted, "wood", 1);
+        Require(Hosted.LoadInput(furnace, "wood", 1) == 1, "The host must put one wood in the Charcoal input.");
+        Signal("crafting-input-loaded");
+        await Signaled("crafting-blocked-seen");
+        Require(Hosted.Selected(furnace) == "charcoal" && furnace.Inventory["wood"] == 1 && furnace.Batches == 0,
+            "The host must keep Charcoal selected and leave its wood in the input.");
+        Require(Hosted.Transfer(furnace.Inventory, Hosted.Backpack, "wood", 1) == 1, "The host must clear the Charcoal input.");
+        Drop(Hosted, "wood", 1);
+        Signal("crafting-input-cleared");
 
         await Until(() => Hosted.Waiting(furnace, "iron_bar") == 1, "the guest queueing one Iron bar on the host", 15);
         Require(furnace.Inventory["iron_ore"] == 2 && furnace.Inventory.Count == 2 && guest.Backpack["iron_ore"] == 0
@@ -39,14 +50,26 @@ public partial class Game {
         RemoveThings(Hosted, t => t == furnace);
     }
 
-    /// <summary>The guest selects Iron bar and presses Craft as soon as the new recipe is shown.</summary>
+    /// <summary>The guest sees a blocked Iron bar pick, then picks it and presses Craft once the furnace is empty.</summary>
     private async Task GuestPicksARecipeAndCrafts() {
         int id = int.Parse(await Signaled("crafting-furnace"));
         await Until(() => world.Find(id) is Thing ready && world.Reaches(ready) && world.Backpack["iron_ore"] == 2,
             "the guest in reach of the furnace with its iron ore", 15);
         var furnace = world.Find(id)!;
         await ClickOn(furnace);
-        Require(Named("output_charcoal") != null, "The guest must first see the default Charcoal recipe.");
+        Require(Named("output_charcoal") != null && furnace.Inventory.Count == 0, "The guest must first see the empty Charcoal recipe.");
+        Signal("crafting-empty-seen");
+        await Signaled("crafting-input-loaded");
+        int shakes = ProcessRow.ShakesBegun;
+        await Click("craft_iron_bar");
+        await Until(() => panel.Details.Shown?.FindChild("tooltip_title", true, false) is Label { Text: "Iron bar" }
+            && world.Selected(furnace) == "charcoal" && Named("output_charcoal") != null && furnace.Inventory["wood"] == 1
+            && Named("input_wood") is ItemSlot input && input.GetThemeColor(ItemSlot.IconNormal) == Colors.White && ProcessRow.ShakesBegun > shakes,
+            "the guest seeing the Iron bar details and shake while the Charcoal slots show their wood", 15);
+        Signal("crafting-blocked-seen");
+        await Signaled("crafting-input-cleared");
+        await Until(() => furnace.Inventory.Count == 0, "the guest seeing the host's furnace empty again", 15);
+
         await Click("craft_iron_bar");
         Require(world.Selected(furnace) == "iron_bar" && Named("output_iron_bar") != null && panel.Details.Visible,
             "The recipe click must show the Iron bar slots and details before the next click.");

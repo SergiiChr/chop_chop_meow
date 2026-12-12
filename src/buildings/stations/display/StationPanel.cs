@@ -15,7 +15,14 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
     // The work of the recipe the station is on, as drawn now.
     private ProcessRow work = null!;
     private Control? serviceWork;
-    private bool servicing;
+    private bool servicing, shakeRecipeSlots;
+
+    public override void _Ready() {
+        base._Ready();
+        world.RecipePickRefused += RecipePickRefused;
+    }
+
+    public override void _ExitTree() => world.RecipePickRefused -= RecipePickRefused;
 
     protected override void Body() {
         // A station's own tool slots sit in the Tools window beside the page: what is slotted sets which recipes workers can run and how fast.
@@ -37,6 +44,12 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
             RedrawOnChange(() => servicing ? 1 + service.Input.Count : 0);
         }
         work.Visible = !servicing;
+        if (shakeRecipeSlots) {
+            shakeRecipeSlots = false;
+            // Shake the new row after the redraws that bring back the server's recipe.
+            Callable.From(() => { if (panel.Shows(this)) work.Shake(); }).CallDeferred();
+        }
+        RedrawOnChange(() => shakeRecipeSlots);
         // The side slots are the leftovers the station held when the page was drawn.
         RedrawOnChange(stationSlots.SideCode);
         RedrawOnChange(stationSlots.ShowsFuel);
@@ -59,10 +72,14 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         JobButtons();
     }
 
+    private void RecipePickRefused(int station) {
+        if (station == thing.Id && panel.Shows(this)) shakeRecipeSlots = true;
+    }
+
     /// <summary>Opens the clicked recipe, or shakes the slots if the station is still using them.</summary>
     private void SelectRecipe(string recipe) {
         SelectService(false);
-        if (world.PickRecipeBlocked(thing, recipe)) work.Shake();
+        if (!world.Remote && world.PickRecipeBlocked(thing, recipe)) { work.Shake(); return; }
         kit.Run(() => world.PickRecipe(thing, recipe));
     }
 

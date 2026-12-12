@@ -1294,6 +1294,8 @@ public sealed partial class World {
     private readonly Dictionary<ThingKind, string> firstRecipes = new();
     /// <summary>A guest's recipe pick while the server's answer is on its way.</summary>
     internal (int Station, string Recipe)? PendingRecipePick;
+    /// <summary>Asks the open station page to shake its slots after a recipe pick was blocked on the server.</summary>
+    internal Action<int>? RecipePickRefused;
     private string? PlayerRecipe(Thing t) => !t.Processing && PendingRecipePick is { } pick && pick.Station == t.Id ? pick.Recipe : t.PickedRecipe;
     /// <summary>
     /// The recipe a station's slots show: a player's pick, the recipe it makes now, the last one asked of it, or its default recipe.
@@ -1302,9 +1304,9 @@ public sealed partial class World {
     public string Selected(Thing t) => PlayerRecipe(t) ?? (t.Recipe != "" ? t.Recipe : t.Asked != "" ? t.Asked : firstRecipes.TryGetValue(t.Kind, out string? first) ? first : FirstRecipe(t.Kind));
 
     /// <summary>Whether changing recipes has to wait for the current batch or the station's slots to clear.</summary>
-    internal bool PickRecipeBlocked(Thing t, string recipe) => recipe != Selected(t)
-        && (t.Processing || t.Inventory.Count > 0
-            || t.Burner?.First() is string fuel && !Data.Recipes[recipe].Fuels.Contains(fuel));
+    internal bool PickRecipeBlocked(Thing t, string recipe) => Data.Recipes.TryGetValue(recipe, out var next)
+        && next.Station == t.Kind && recipe != Selected(t)
+        && (t.Processing || t.Inventory.Count > 0 || t.Burner?.First() is string fuel && !next.Fuels.Contains(fuel));
 
     /// <summary>Selects a recipe's slots between batches and leaves the recipe set for workers to produce.</summary>
     internal void PickRecipe(Thing t, string recipe) {

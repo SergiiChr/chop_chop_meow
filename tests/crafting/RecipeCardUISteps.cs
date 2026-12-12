@@ -19,10 +19,8 @@ public partial class Game {
     private async Task ExpectStationSelectionBlocked(Thing station, string attempted, string current, string detailsTitle) {
         int shakes = ProcessRow.ShakesBegun;
         await Click($"craft_{attempted}");
-        await Until(() => panel.Details.Shown?.FindChild("tooltip_title", true, false) is Label title && title.Text == detailsTitle,
-            $"{attempted} opening its details", 2);
-        Require(ProcessRow.ShakesBegun > shakes, $"Trying to select {attempted} must shake the occupied slots.");
-        Settle();
+        await Until(() => panel.Details.Shown?.FindChild("tooltip_title", true, false) is Label title && title.Text == detailsTitle
+            && ProcessRow.ShakesBegun > shakes, $"{attempted} showing its details and shaking the occupied slots", 2);
         Require(Hosted.Selected(station) == current && Hosted.Waiting(station, attempted) == 0,
             $"The station must keep {current} selected without queueing {attempted}.");
     }
