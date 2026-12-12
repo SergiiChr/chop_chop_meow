@@ -18,8 +18,30 @@ public partial class Game {
     private async Task RunCabinUIChecks() {
         await TestClean(CheckADoubleClickTakesAPlayerIntoACabinWhereTheyLockUpAndStepOutAgain);
         await TestClean(CheckCabinHasARoofBarrelSlotAndOffersHaulWhileABarrelIsMounted);
+        await TestClean(CheckTheCabinForecastUpdatesWhenTheRoofBarrelRunsDry);
         await TestClean(CheckAClickOpensACabinPageWhoseEnterWalksAroundAStationAndCanBeCancelled);
         await TestClean(CheckUnreachableCabinDoorLeavesThePlayerFreeToWalk);
+    }
+
+    private async Task CheckTheCabinForecastUpdatesWhenTheRoofBarrelRunsDry() {
+        var home = Hosted.Player;
+        var cabin = Hosted.Add(ThingKind.Hut, home + new Vector2(0, 4));
+        StockVessel(Hosted, cabin.Inventory, Barrel.Item, Water.Liquid, Bucket.Capacity);
+        Give(Hosted, Bucket.Item);
+        await ClickOn(cabin);
+        await Until(() => Shows(cabin) && HasLabel(panel, "Water is refilled from the roof barrel."),
+            "the cabin forecast showing that the roof barrel has water", 2);
+        await UnrollTools(); await ShowBackpack();
+        var slot = (ItemSlot)panel.ToolsWindow.FindChild("cabin_barrel", true, false)!;
+        await Carry(slot, BagCellOf(Bucket.Item));
+        await Until(() => HasLabel(panel.ToolsWindow, "0/50 L"), "the mounted roof barrel emptying into the bucket", 3);
+        Require(HasLabel(panel, "Roof barrel is empty") && !HasLabel(panel, "Water is refilled"),
+            "Drawing the last water should change the cabin forecast to say the roof barrel is empty.");
+
+        await CloseWithEsc();
+        RemoveThings(Hosted, thing => thing == cabin);
+        DropVessels(Hosted, Bucket.Item, Water.Liquid, Bucket.Capacity);
+        await WarpAndWait(home);
     }
 
     private async Task CheckAClickOpensACabinPageWhoseEnterWalksAroundAStationAndCanBeCancelled() {
