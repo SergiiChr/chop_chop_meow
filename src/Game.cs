@@ -427,6 +427,7 @@ public partial class Game : Node, IGameFlow {
         branch.QueueFree();
     }
     private bool OverInterface => !view.MouseLook && GetViewport().GuiGetHoveredControl() != null;
+    private bool EditingText => GetViewport().GuiGetFocusOwner() is LineEdit editor && editor.IsEditing();
     private bool Looking => view.FirstPerson && !kit.Paused && !panel.Visible && !bag.Visible && !recipeMap.Visible;
 
     public override void _Input(InputEvent ev) {
@@ -450,9 +451,10 @@ public partial class Game : Node, IGameFlow {
         if (menu.Visible) { if (ev is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape }) menu.Back(); return; }
         if (sheet.Visible && ev is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape }) { sheet.Close(); return; }
         if (ev is InputEventKey key && key.Pressed && !key.Echo) {
+            if (EditingText && key.PhysicalKeycode != Key.Escape) return;
             switch (key.PhysicalKeycode) {
                 case Key.Escape:
-                    if (!cursor.Empty) cursor.Release(); else if (panel.Details.Visible) panel.Details.Close(); else if (!player.TryCancelMode() && !player.CancelEntry()) { if (panel.Visible || bag.Visible) panel.Close(); else menu.Open(); }
+                    if (!cursor.Empty) cursor.Release(); else if (panel.Details.Visible) panel.Details.Close(); else if (!player.TryCancelMode() && !player.CancelEntry() && !panel.CloseCrewWorker()) { if (panel.Visible || bag.Visible) panel.Close(); else menu.Open(); }
                     RefreshLive(); break;
                 case Key.Bracketleft: view.TurnOverheadCamera(-1); break;
                 case Key.Bracketright: view.TurnOverheadCamera(1); break;
@@ -488,7 +490,7 @@ public partial class Game : Node, IGameFlow {
             Input.MouseMode = looking ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
         }
         bool overInterface = OverInterface;
-        player.Update(dt, overInterface); panel.ShowAwaited();
+        player.Update(dt, overInterface, EditingText); panel.ShowAwaited();
         aimDot.Point(player.ArmedWith != null && !overInterface && !kit.Paused && !world.Occupied, looking);
         sounds.CaveMusic = world.Caves.Music;
         if (session is Session.Launching launching) AwaitServer(launching);

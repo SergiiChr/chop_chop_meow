@@ -28,7 +28,9 @@ and sends them through `Input.ParseInputEvent`, like real input.
 
    On native Wayland the window runs at about one frame a second. Add `--showcase` and its flags for a late-game fixture
    instead of a fresh start.
-3. When done, send `quit` and delete the `playtest-*` files.
+3. When testing another save fixture, send `quit`, wait for the game and its local server to exit, then start a fresh process and load that fixture.
+   Loading a second save in the same process can log a `tree_exited` signal connection error during the local server join.
+4. When done, send `quit` and delete the `playtest-*` files.
 
 ## Drive
 

@@ -15,6 +15,33 @@ public partial class Game {
         await TestClean(CheckBuildingClicksLeaveTheBackpackAsItWas);
         await TestClean(CheckToolsWindowUnrollsFromItsRoll);
         await TestClean(CheckTabShowsTheBackpackOverAFilterList);
+        await TestClean(CheckAClickHeldWhileThePageMustRedrawStillLands);
+    }
+
+    /// <summary>
+    /// A page that has to draw itself again for a change from the server waits for a held left button: the button pressed
+    /// still acts on its release, as the bench's hard hat opens the Worker assignment window.
+    /// </summary>
+    private async Task CheckAClickHeldWhileThePageMustRedrawStillLands() {
+        var bench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-2, 0));
+        await ClickOn(bench);
+        var (hat, at) = await At("workers");
+        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Position = at, GlobalPosition = at, Pressed = true });
+        await Frames();
+        // Another recipe chosen on the server changes what the bench page shows, which draws it again.
+        string before = Hosted.Selected(bench);
+        foreach (var (id, recipe) in Hosted.Data.Recipes)
+            if (recipe.Station == ThingKind.Bench && id != before && Hosted.Selected(bench) == before) Hosted.SetRecipe(bench, id);
+        string other = Hosted.Selected(bench);
+        Require(other != before, "The server must put the bench on another recipe.");
+        await Until(() => world.Find(bench.Id) is Thing shown && world.Selected(shown) == other, "the window learning the bench's new recipe", 2);
+        // Past the refresh that sees the change and the frame a redraw waits for.
+        await Seconds(.3);
+        Require(GodotObject.IsInstanceValid(hat) && hat.IsInsideTree(), "The bench page must not draw itself again under a held button.");
+        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = at, GlobalPosition = at, Pressed = false });
+        await Until(() => panel.Workers.Visible, "the Worker assignment window opening from the click held while the page had to redraw", 2);
+        await CloseWithEsc();
+        RemoveThings(Hosted, thing => thing == bench);
     }
 
     /// <summary>A click on a building or a worker, or the crafting menu, leaves the backpack open or closed as it was, storage opens it, and Tab shows or hides it under the open page.</summary>

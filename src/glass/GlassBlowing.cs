@@ -19,6 +19,12 @@ internal sealed class GlassBlowing(World world) {
     internal static bool AtPump(World world, Thing t) => world.Near(t, Reach, t.ToWorld(World.BellowsStand));
     internal static bool InRange(float heat) => heat >= MinHeat && heat <= MaxHeat;
 
+    /// <summary>Whether the player's closest reachable work spot is at the front of this furnace.</summary>
+    internal bool AtBlowStand(Thing forge) {
+        var spot = forge.ToWorld(BlowStand);
+        return world.Near(forge, BlowReach, spot) && ClosestWorkSpot(forge, world.Player, world.Player.DistanceSquaredTo(spot), canBlow: true);
+    }
+
     /// <summary>The furnace whose bellows the player stands at, even when its page is closed.</summary>
     internal static Thing? PumpAtPlayer(World world) {
         Thing? closest = null;
@@ -155,8 +161,11 @@ internal sealed class GlassBlowing(World world) {
 
     private int Blower(Thing forge) {
         int player = PlayerAt(forge, BlowStand, still: true, BlowReach);
-        return player != 0 ? player : WorkerAt(forge, JobKind.BlowGlass, WorkerWorkState.Blowing);
+        return player != 0 ? player : CrewBlower(forge);
     }
+
+    /// <summary>The negative id of the worker blowing glass here, or zero when no worker is at the blower's spot.</summary>
+    internal int CrewBlower(Thing forge) => WorkerAt(forge, JobKind.BlowGlass, WorkerWorkState.Blowing);
 
     private int PlayerAt(Thing forge, Vector2 offset, bool still, float reach) {
         Vector2 spot = forge.ToWorld(offset);

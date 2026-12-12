@@ -17,6 +17,9 @@ public partial class WorkerWindow : MovableWindow {
     private readonly SidePanel panel;
     // Whether the window has its place for the page that fills it.
     private bool placed;
+    private (JobKind Job, ScrollContainer Scroll, VBoxContainer Rows, LineEdit Search)? workerList;
+    // A redraw keeps the scroll position and text editing while the same job's list is open.
+    private (JobKind Job, int Offset, int? Caret, (int From, int To) Selection)? listPlace;
 
     /// <summary>The column the page fills.</summary>
     public VBoxContainer Content { get; }
@@ -37,8 +40,27 @@ public partial class WorkerWindow : MovableWindow {
         Content = new VBoxContainer(); Content.AddThemeConstantOverride("separation", 10); column.AddChild(Content);
     }
 
+    /// <summary>Gives the worker list the height that the rest of the window leaves on screen.</summary>
+    internal void ShowWorkerList(JobKind job, ScrollContainer scroll, VBoxContainer rows, LineEdit search) {
+        workerList = (job, scroll, rows, search);
+        if (listPlace is not { } place || place.Job != job) return;
+        panel.RestoreScroll(scroll, place.Offset);
+        if (place.Caret is not int caret) return;
+        search.Edit();
+        if (place.Selection.From < place.Selection.To) search.Select(place.Selection.From, place.Selection.To);
+        search.CaretColumn = caret;
+    }
+
     /// <summary>Empties the window for the next page; one that opens elsewhere goes back to where it opens.</summary>
     public void Clear(bool redrawing) {
+        listPlace = null;
+        if (redrawing && workerList is { } list) {
+            var search = list.Search;
+            bool editing = search.IsEditing();
+            var selection = editing && search.HasSelection() ? (search.GetSelectionFromColumn(), search.GetSelectionToColumn()) : default;
+            listPlace = (list.Job, list.Scroll.ScrollVertical, editing ? search.CaretColumn : null, selection);
+        }
+        workerList = null;
         foreach (var child in Content.GetChildren()) { Content.RemoveChild(child); child.QueueFree(); }
         Close = null;
         if (!redrawing) placed = false;
@@ -51,11 +73,18 @@ public partial class WorkerWindow : MovableWindow {
     public void Fit() {
         if (Visible != Filled) Visible = Filled;
         if (!Visible) { placed = false; return; }
-        if (placed) return;
+        var screen = GetParentAreaSize();
+        if (workerList is { } list) {
+            float current = list.Scroll.CustomMinimumSize.Y;
+            float rest = GetCombinedMinimumSize().Y - current;
+            float height = Mathf.Clamp(screen.Y - rest, 0, list.Rows.GetCombinedMinimumSize().Y);
+            if (current != height) list.Scroll.CustomMinimumSize = new Vector2(0, height);
+        }
+        var size = GetCombinedMinimumSize();
+        if (Size != size) Size = size;
+        var at = placed ? Position : new Vector2(panel.Position.X + Overlap - size.X, panel.Position.Y + Drop);
         placed = true;
-        var room = GetParentAreaSize() - GetCombinedMinimumSize();
-        var at = new Vector2(panel.Position.X + Overlap - GetCombinedMinimumSize().X, panel.Position.Y + Drop).Clamp(Vector2.Zero, room.Max(Vector2.Zero));
-        // Its right and bottom offsets stay at its left and top, so it hugs what it shows.
-        Shift(at - Position);
+        at = at.Clamp(Vector2.Zero, (screen - size).Max(Vector2.Zero));
+        if (at != Position) Shift(at - Position);
     }
 }

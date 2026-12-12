@@ -20,6 +20,7 @@ internal static class GlassJarChecks {
         Test(CheckGlassWorkSurvivesSaveAndLoad, data);
         Test(CheckFullJarOutputDoesNotHoldTheBlower, data);
         Test(CheckAPlayerWithTwoPipesInReachBlowsAtTheCloserFurnace, data);
+        Test(CheckAPlayerOccupiesOnlyTheCloserGlassWorkSpot, data);
         Test(CheckSteelStillTakesEightHeatFromASideStroke, data);
         Test(CheckGlassWorkersSayWhyWorkStopped, data);
         Test(GlassJarUpdateChecks.CheckGlassBlowerAndMeltReachAGuest, data);
@@ -162,6 +163,19 @@ internal static class GlassJarChecks {
         SafeTick(world, 2);
         Require(near.Progress == progress && other.Progress > 0,
             "Moving closer to the other glass blowing pipe should pause the first batch and start the second.");
+    }
+
+    private static void CheckAPlayerOccupiesOnlyTheCloserGlassWorkSpot(GameData data) {
+        var (world, guest, _) = Hosted(data);
+        var furnace = GlassFurnace(world, Terrain.Spawn + new Vector2(6, 6));
+        var other = GlassFurnace(world, furnace.Pos + new Vector2(.25f, 3.4f), rotation: Mathf.Pi);
+        world.As(guest, () => world.MoveTo(furnace.ToWorld(GlassBlowing.BlowStand)));
+        Require(world.WorkSpotOccupied(furnace) && !world.WorkSpotOccupied(other),
+            "A player in reach of both glass blowing pipes must occupy only the closer work spot.");
+
+        world.As(guest, () => world.MoveTo(other.ToWorld(GlassBlowing.BlowStand)));
+        Require(!world.WorkSpotOccupied(furnace) && world.WorkSpotOccupied(other),
+            "Moving closer to the other glass blowing pipe must free the first work spot.");
     }
 
     private static void CheckGlassPausesOutsideTheHeatWindowAndNeedsTenSecondsInIt(GameData data) {
