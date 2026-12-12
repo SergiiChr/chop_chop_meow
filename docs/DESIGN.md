@@ -359,7 +359,7 @@ UI and input:
 | `src/resources/display/ResourcePanel.cs` | Shared resource inspection with stock slots and any extra controls |
 | `src/resources/display/ResourceList.cs` | The work order's list beside the worker's page: Pick manually and one choice per gather job |
 | `src/storage/display/PilePanel.cs` | A pile or compost heap |
-| `src/ToolRackPanel.cs` | A tool station |
+| `src/storage/display/ToolRackPanel.cs` | A tool station |
 | `src/items/containers/barrel/display/BarrelPanel.cs`, `src/items/containers/barrel/display/CarriedBarrelPanel.cs` | Water and hauling on a placed barrel and the water slot in a backpack barrel |
 | `src/items/containers/crates/display/CratePanel.cs` | A placed crate with its filters and Haul job, and a packed crate opened from the backpack |
 | `src/RecoveryBoxPanel.cs` | A recovery box |

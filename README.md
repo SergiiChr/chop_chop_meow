@@ -1138,7 +1138,6 @@ In a haul group, every carry for a chest or crate ranks with an input short of a
 ### Tool station
 
 The tool station (8 planks, 4 stone) is a rack with four slots for tools, buckets or bottles, including bottles holding jam. Workers use only water vessels for water jobs.
-Its page lists which worker has which tool out and who waits for one.
 Workers need tools for some jobs:
 
 - an axe to chop wood;
