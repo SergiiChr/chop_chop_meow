@@ -44,6 +44,7 @@ public static class HaulingChecks {
         Test(CheckHaulerStocksBenchForCrafter, data);
         Test(CheckWorkersHaulLeftoversAfterRecipeSwitch, data);
         Test(CheckHaulerFuelsSmeltingWithCoalAndReturnsWood, data);
+        Test(CheckHaulerFuelsTheWorkerRecipeWhileAnotherIsSelected, data);
         Test(CheckTheSecondFurnaceWorkerHaulsRecipeInputsAndStoresSteel, data);
         Test(CheckHaulerStocksPackerAndCarriesCratesToStorageAskingForThem, data);
         Test(CheckHaulerFetchesInputsFromTheStationThatMadeThem, data);
@@ -513,6 +514,21 @@ public static class HaulingChecks {
         world.Assign(AddWorker(world, grill.Pos), grill);
         SafeTick(world, 60, until: () => grill.Inventory["burnt_steak"] + chest.Inventory["burnt_steak"] >= 2);
         Require(grill.Inventory["burnt_steak"] + chest.Inventory["burnt_steak"] == 2, "a hauler should fuel an empty fuel slot with coal when storage has no wood");
+    }
+
+    /// <summary>A hauler fuels the recipe the workers produce while the player has another one selected.</summary>
+    private static void CheckHaulerFuelsTheWorkerRecipeWhileAnotherIsSelected(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = world.Add(ThingKind.Furnace, new Vector2(20, 20));
+        world.SetRecipe(furnace, "charcoal");
+        world.Player = furnace.Pos + Vector2.Left;
+        world.PickRecipe(furnace, "iron_bar");
+        Require(world.Selected(furnace) == "iron_bar", "the empty furnace should show iron before the worker starts charcoal");
+        TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(24, 20))).Inventory.Add("wood", 12);
+        Staff(world, furnace, JobKind.Haul);
+        Work(world, 30, () => furnace.Making == "charcoal");
+        Require(furnace.Making == "charcoal" && world.Selected(furnace) == "charcoal" && furnace.Burner!["wood"] > 0,
+            "the hauler should bring wood for charcoal and the station should show charcoal when its batch starts");
     }
 
     private static void CheckTheSecondFurnaceWorkerHaulsRecipeInputsAndStoresSteel(GameData data) {

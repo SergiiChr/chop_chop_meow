@@ -1728,7 +1728,8 @@ A station counts batches of one recipe at a time: `Thing.Asked` is the recipe a 
 `Thing.Recipe` is worked out, not stored: the batch in progress, else `Asked` while batches of it wait, else `Keep`; with none the station stands idle.
 `World.Selected` is the recipe the station shows in its slots and outlines on the board: `PickedRecipe`, then `Recipe`, then `Asked`, then the station's default recipe.
 `World.PickRecipe` sets `PickedRecipe` and clears the waiting batches if the station is idle, its input and output slots are empty, and any fuel in the fuel slot fits the selected recipe.
-It leaves `Keep` in place. The selected recipe stays visible until a batch starts, the player queues it or the worker assignment recipe changes.
+It leaves `Keep` in place. Haulers fuel the recipe in production, and the player can empty the fuel slot whenever it holds something.
+The selected recipe stays visible until a batch starts, the player queues it or the worker assignment recipe changes.
 Picking Nothing in the Worker assignment window with no batches waiting leaves the recipe it produced in `Asked`.
 Saves and world updates leave out an empty `Keep`, count and batch, so a tree or a rock carries none of them.
 `World.QueueBatch` adds to the count. The Craft button queues against the selected recipe, so a late command cannot turn the station back after its recipe has changed.

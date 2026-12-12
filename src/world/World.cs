@@ -1966,12 +1966,15 @@ public sealed partial class World {
         box == t.Tools ? SlotBlock(t, item) :
         box == t.WeaponService?.Output ? "Things only come out of here." :
         box == t.WeaponService?.Input && !IsWeapon(item) ? "The Service input only takes weapons." : null;
-    /// <summary>Whether a fuel slot takes an item now: a fuel that fits, and the same kind as what it holds.</summary>
-    internal bool FuelTakes(Thing t, string item) => FuelFits(t, item) && (t.Burner?.First() is not string held || held == item);
-    /// <summary>Why a fuel slot will not take an item: it burns only fuel, one kind at a time.</summary>
-    public string? FuelBlock(Thing t, string item) =>
-        !FuelFits(t, item) ? (Data.Recipes.TryGetValue(t.PickedRecipe ?? t.Recipe, out var r) ? $"The {r.Name} recipe burns {FuelWords(r.Fuels)}." : "The fuel slot only takes fuel.") :
-        t.Burner?.First() is string held && held != item ? $"The fuel slot holds {Data.Name(held).ToLowerInvariant()}. Take it out first." : null;
+    /// <summary>Whether the recipe in production burns this fuel and the fuel slot can hold it alongside what is there.</summary>
+    internal bool FuelTakes(Thing t, string item) => Fuels(t).Contains(item) && (t.Burner?.First() is not string held || held == item);
+    /// <summary>Why the fuel slot will not take an item from the player.</summary>
+    public string? FuelBlock(Thing t, string item) {
+        if (FuelFits(t, item))
+            return t.Burner?.First() is string held && held != item ? $"The fuel slot holds {Data.Name(held).ToLowerInvariant()}. Take it out first." : null;
+        if (!Data.Recipes.TryGetValue(t.PickedRecipe ?? t.Recipe, out var r)) return "The fuel slot only takes fuel.";
+        return r.Burns ? $"The {r.Name} recipe burns {FuelWords(r.Fuels)}." : $"The {r.Name} recipe uses no fuel.";
+    }
     /// <summary>Coins kept for wages in every signpost's wage slot.</summary>
     public int WageCoins {
         get {

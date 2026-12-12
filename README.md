@@ -377,7 +377,7 @@ It shows the requirements on separate lines and says where the tool is.
 A click selects the recipe, outlines its card, updates the slots below the list and opens larger recipe details to the left.
 They close with their X, with Esc or with a click anywhere else. A click on another card opens that one's details instead.
 If a station is working a batch or still has something in an input or output slot, choosing a different recipe opens its details and shakes those slots. The current recipe stays in place.
-A station can keep fuel the selected recipe burns. Clear the fuel slot to choose a recipe that cannot burn what it holds.
+A station can keep fuel the selected recipe burns. Clear the fuel slot to choose a recipe that cannot burn what it holds. The fuel slot stays visible until you empty it.
 
 | Tool line | Means |
 | --- | --- |

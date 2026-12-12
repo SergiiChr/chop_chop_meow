@@ -160,7 +160,7 @@ public sealed partial class World {
         int room;
         if (IsStation(dest.Kind)) {
             if (!fueling && (room = InputRoom(dest, item, unit)) > 0) return (dest.Inventory, room);
-            return dest.Burner is Inventory burner && Fuels(dest).Contains(item) && FuelTakes(dest, item) && (room = burner.Room(item)) > 0 ? (burner, room) : null;
+            return dest.Burner is Inventory burner && FuelTakes(dest, item) && (room = burner.Room(item)) > 0 ? (burner, room) : null;
         }
         room = dest.Kind switch {
             ThingKind.Mine => Mines.Need(dest, item),
@@ -188,7 +188,7 @@ public sealed partial class World {
     /// </summary>
     /// <param name="unit">The object the item's key finds in the box it comes from.</param>
     private (int Fuel, int Input)? FuelSplit(Thing t, string item, int load, Item? unit) {
-        if (!IsStation(t.Kind) || t.Burner is not Inventory burner || !BatchCost(t).TryGetValue(item, out int batch) || !Fuels(t).Contains(item) || !FuelTakes(t, item)) return null;
+        if (!IsStation(t.Kind) || t.Burner is not Inventory burner || !BatchCost(t).TryGetValue(item, out int batch) || !FuelTakes(t, item)) return null;
         int fuelRoom = burner.Room(item);
         // A batch burns one fuel, so of every batch's worth one unit is fuel.
         int input = Math.Min(load - Math.Min((load + batch) / (batch + 1), fuelRoom), InputRoom(t, item, unit));

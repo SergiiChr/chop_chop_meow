@@ -39,6 +39,7 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         work.Visible = !servicing;
         // The side slots are the leftovers the station held when the page was drawn.
         RedrawOnChange(stationSlots.SideCode);
+        RedrawOnChange(stationSlots.ShowsFuel);
         // The batch time and how long the fuel lasts follow the tool the station is worked with.
         RedrawOnChange(stationSlots.RateCode);
         if (thing.Kind == ThingKind.Reinforced) {
