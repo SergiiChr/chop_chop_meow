@@ -26,9 +26,15 @@ public partial class Game {
 
     /// <summary>Moves the hosted player and waits for the window to receive the new position.</summary>
     private async Task WarpAndWait(Vector2 position) {
+        const ulong TimeoutMsec = 3000;
         SetupSteps.Warp(Hosted, position);
         int warp = Hosted.Me.Warp;
-        await Until(() => world.Me.Warp == warp && world.Player.IsEqualApprox(position), $"the window showing the player at {position}", 3);
+        // In a UI check, read the server's position before the next frame can apply local movement.
+        ulong deadline = Time.GetTicksMsec() + TimeoutMsec;
+        Settle(deadline);
+        ulong now = Time.GetTicksMsec();
+        Require(now <= deadline, $"The window must receive the player warp to {position} within {TimeoutMsec / 1000} s.");
+        await Until(() => world.Me.Warp == warp && world.Player.IsEqualApprox(position), $"the window showing the player at {position}", (deadline - now) / 1000.0);
     }
 
     /// <summary>
