@@ -394,9 +394,7 @@ public partial class Game {
             await TestClean(CheckOthersGlideAndStopWhereTheServerPutThem);
             await TestClean(CheckTickBoxesFollowTheServer);
             await TestClean(CheckLoadRemembersWhatIsOutOfSight);
-            await TestClean(CheckWorkerPageFollowsItsJobs);
-            await TestClean(CheckWorkerPageShowsWhatEachPlaceIsSetToMake);
-            await TestClean(CheckDraggingAJobBelowAnotherMakesItComeAfter);
+            await RunWorkerJobUIChecks();
             await RunStorageUIChecks();
             await RunHaulingUIChecks();
             await TestClean(CheckAWorkersLoadAndToolAreTakenAndGivenOnTheirPage);

@@ -490,8 +490,11 @@ Under it is a job button for each kind of work there, with how many workers do i
 A worker on Tend fire keeps a campfire fed with wood from storage.
 A campfire with no wood left burns anyway while a worker sits at it, at lunch or with nothing to do, and goes out once nobody sits there; a campfire with wood burns it as usual.
 
-Clicking a job lists the crew with a tick box each.
-A circled number beside a worker counts their other jobs, and hovering it lists them.
+Clicking a job lists the crew with a tick box each, from workers with no jobs to workers with the most jobs.
+Workers with the same number of jobs stay in crew order, and a haul group counts as one job.
+Type part of a name in **Search workers** to narrow the list. Clear the field to see everyone again.
+Scroll a long list to reach more workers. The window fits on screen and its job buttons stay in view.
+A circled number beside a worker counts their jobs at other places, and hovering it lists them.
 A worker can hold several jobs, at one place or several, and a new job goes to the end of their list.
 The list is in order: they do the first job that can be done, and after each round of it they read the list from the top again.
 A round is a delivery, a crafted batch, a crate packed full, a furnace batch at the bellows, a piece mined or a harvest.

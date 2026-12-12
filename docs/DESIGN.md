@@ -116,7 +116,10 @@ A page that names another (`PagePanel.GivesWayTo`) opens that one instead: an em
 A tab or other choice on a page calls `Redraw`, which builds its body again and keeps that state; `PageMemory` keeps only what outlasts the page.
 A `ThingPage` is a page about one thing in the world, with its filters and a hard hat header button that fills `SidePanel.Workers`, the Worker assignment window, with its job buttons; a page calls `RedrawOnChange` beside what its layout reads, such as a mine's stage, so it draws itself again when that changes.
 The side panel and the backpack drawer are `MovableWindow`s: a drag on an empty spot moves one within the screen, `Redraw` keeps it there, and opening a different page or building puts both back.
-The Worker assignment window is one too: it opens over the panel's left edge, stays where it was dragged while its page draws again, and closes with the page.
+The Worker assignment window is one too. It opens over the panel's left edge, keeps its place while its page draws again, and closes with the page.
+`WorkerWindow.Fit` keeps the window on screen by limiting the active worker list to the space its header and job buttons leave.
+`JobRow` sorts workers by the number of entries in `Worker.Jobs`, keeping crew order for ties, and refreshes that order as the crew or their job counts change.
+Search workers filters the open list by a part of the worker's name, ignoring case, with the same order and assignment boxes.
 The board beside the panel moves with it, and the panel shifts right when the board would open past the screen's left edge.
 Wells and boxes on the panel pass a press on their own surface on, so they move it too.
 UI checks stay in `partial class Game` and reach the parts through their public members.

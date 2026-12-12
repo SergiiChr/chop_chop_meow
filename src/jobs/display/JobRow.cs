@@ -5,10 +5,11 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Whether a page's Worker assignment window is open, and which job's worker list is open under its button.</summary>
+/// <summary>Whether a page's Worker assignment window is open, which job's list is open, and the name typed into its search field.</summary>
 public sealed class JobChoice {
     public bool Open;
     public JobKind? Job;
+    public string Search = "";
 }
 
 /// <summary>
@@ -16,9 +17,9 @@ public sealed class JobChoice {
 /// Each worker shows how many jobs they have elsewhere, listed on hover.
 /// </summary>
 /// <param name="redraw">Draws the page again after a job's list opens or closes.</param>
-public partial class JobRow(UiKit kit, LiveUpdates live, Thing t, JobChoice choice, Action redraw) : VBoxContainer {
+public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, Thing t, JobChoice choice, Action redraw) : VBoxContainer {
 
-    private readonly World world = kit.World;
+    private static readonly StyleBoxFlat SearchField = Style.Flat(Style.SlotFill, 14, 6, Style.Line, 2, horizontal: 12);
 
     public override void _Ready() {
         var jobs = world.Jobs(t);
@@ -36,7 +37,7 @@ public partial class JobRow(UiKit kit, LiveUpdates live, Thing t, JobChoice choi
             // The label sits on the button rather than in it, so the button is widened to fit it.
             button.CustomMinimumSize = new Vector2(inner.GetCombinedMinimumSize().X + 32, 48);
             counts[i] = count;
-            button.Pressed += () => { choice.Job = choice.Job == job ? null : job; redraw(); };
+            button.Pressed += () => { choice.Job = choice.Job == job ? null : job; choice.Search = ""; redraw(); };
             AddChild(button);
             if (choice.Job == job) WorkerList(job);
         }
@@ -88,30 +89,80 @@ public partial class JobRow(UiKit kit, LiveUpdates live, Thing t, JobChoice choi
         _ => World.Def(job).Hint
     };
 
-    /// <summary>Every worker, ticked when they do this job here; the circle counts their jobs elsewhere.</summary>
+    /// <summary>The crew sorted by job count, with a name search above the scrollable rows.</summary>
     private void WorkerList(JobKind job) {
-        var list = new VBoxContainer(); list.AddThemeConstantOverride("separation", 2);
-        var box = new PanelContainer(); box.AddThemeStyleboxOverride("panel", Style.Dropdown); box.AddChild(list); AddChild(box);
-        if (world.Workers.Count == 0) { list.AddChild(Style.Text("Hire townsfolk at a trading post.", 14, Style.Ink)); return; }
-        foreach (var w in world.Workers) {
-            var worker = w;
-            var line = new HBoxContainer(); line.AddThemeConstantOverride("separation", 8); list.AddChild(line);
-            var tick = new CheckBox { Text = w.Name, ButtonPressed = World.HasDuty(w, t.Id, job), FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill, Name = $"duty_{w.Id}" };
-            Style.InkCheck(tick);
-            tick.AddThemeFontOverride("font", Style.Bold);
-            // A full mine refuses the worker, so the box shows what actually happened.
-            live.Tick(tick, () => World.HasDuty(worker, t.Id, job), on => world.SetDuty(worker, t, job, on));
-            line.AddChild(tick);
-            var elsewhere = new List<Duty>();
-            foreach (var d in w.Duties) if (d.Thing != t.Id) elsewhere.Add(d);
-            if (elsewhere.Count == 0) continue;
-            var circle = Style.Pill(elsewhere.Count.ToString(), Style.Round(Style.Enamel, 11).Item1, Style.Rim, 12);
-            circle.CustomMinimumSize = new Vector2(22, 22); circle.MouseFilter = MouseFilterEnum.Pass;
-            circle.TooltipText = string.Join("\n", elsewhere.Select(d => {
-                var at = world.DutyPlace(w, d.Thing);
-                return $"{(at == null ? "?" : world.Data.Name(at.Kind))} · {JobTitle(d.Job, at).ToLowerInvariant()}";
-            }));
-            line.AddChild(circle);
+        var search = new LineEdit { Name = "worker_search", Text = choice.Search, PlaceholderText = "Search workers", ClearButtonEnabled = true, FocusMode = FocusModeEnum.Click, CustomMinimumSize = new Vector2(0, 38) };
+        search.AddThemeStyleboxOverride("normal", SearchField);
+        search.AddThemeStyleboxOverride("focus", Style.CardHover);
+        search.AddThemeColorOverride("font_color", Style.Ink);
+        search.AddThemeColorOverride("font_placeholder_color", Style.Tan);
+        search.AddThemeColorOverride("caret_color", Style.Ink);
+        search.AddThemeColorOverride("clear_button_color", Style.Tan);
+        search.AddThemeColorOverride("clear_button_color_pressed", Style.Ink);
+        AddChild(search);
+
+        var list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        list.AddThemeConstantOverride("separation", 2);
+        var scroll = new ScrollContainer { Name = "worker_list", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        scroll.AddChild(list);
+        var box = new PanelContainer(); box.AddThemeStyleboxOverride("panel", Style.Dropdown); box.AddChild(scroll); AddChild(box);
+        window.ShowWorkerList(job, scroll, list);
+
+        var empty = Style.Text("", 14, Style.Ink);
+        list.AddChild(empty);
+        var crew = new List<(Worker Worker, int Jobs, HBoxContainer Line)>();
+        var ticks = new LiveUpdates();
+        void Filter() {
+            string query = choice.Search.Trim();
+            bool matches = false;
+            foreach (var (worker, _, line) in crew) {
+                line.Visible = worker.Name.Contains(query, StringComparison.OrdinalIgnoreCase);
+                matches |= line.Visible;
+            }
+            empty.Text = crew.Count == 0 ? "Hire townsfolk at a trading post." : "No workers match.";
+            empty.Visible = !matches;
         }
+        void Draw() {
+            foreach (var (_, _, line) in crew) { list.RemoveChild(line); line.QueueFree(); }
+            ticks.Clear(); crew.Clear();
+            foreach (var worker in world.Workers) crew.Add((worker, worker.Jobs.Count, WorkerLine(worker, job, ticks)));
+            foreach (var row in crew.OrderBy(row => row.Jobs)) list.AddChild(row.Line);
+            Filter();
+        }
+        bool CrewChanged() {
+            var workers = world.Workers;
+            if (workers.Count != crew.Count) return true;
+            for (int i = 0; i < crew.Count; i++)
+                if (crew[i].Worker != workers[i] || crew[i].Jobs != workers[i].Jobs.Count) return true;
+            return false;
+        }
+        search.TextChanged += text => { choice.Search = text; Filter(); scroll.ScrollVertical = 0; };
+        Draw();
+        live.Add(() => {
+            if (CrewChanged()) Draw();
+            ticks.Run();
+        });
+    }
+
+    /// <summary>A worker ticked when assigned to this job, with their jobs elsewhere beside their name.</summary>
+    private HBoxContainer WorkerLine(Worker worker, JobKind job, LiveUpdates ticks) {
+        var line = new HBoxContainer(); line.AddThemeConstantOverride("separation", 8);
+        var tick = new CheckBox { Text = worker.Name, ButtonPressed = World.HasDuty(worker, t.Id, job), FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill, Name = $"duty_{worker.Id}" };
+        Style.InkCheck(tick);
+        tick.AddThemeFontOverride("font", Style.Bold);
+        // A full mine refuses the worker, so the box shows what actually happened.
+        ticks.Tick(tick, () => World.HasDuty(worker, t.Id, job), on => world.SetDuty(worker, t, job, on));
+        line.AddChild(tick);
+        var elsewhere = new List<Duty>();
+        foreach (var duty in worker.Duties) if (duty.Thing != t.Id) elsewhere.Add(duty);
+        if (elsewhere.Count == 0) return line;
+        var circle = Style.Pill(elsewhere.Count.ToString(), Style.Round(Style.Enamel, 11).Item1, Style.Rim, 12);
+        circle.CustomMinimumSize = new Vector2(22, 22); circle.MouseFilter = MouseFilterEnum.Pass;
+        circle.TooltipText = string.Join("\n", elsewhere.Select(duty => {
+            var at = world.DutyPlace(worker, duty.Thing);
+            return $"{(at == null ? "?" : world.Data.Name(at.Kind))} · {JobTitle(duty.Job, at).ToLowerInvariant()}";
+        }));
+        line.AddChild(circle);
+        return line;
     }
 }
