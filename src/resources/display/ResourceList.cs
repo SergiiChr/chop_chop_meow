@@ -61,6 +61,6 @@ public partial class ResourceList : PanelContainer {
         if (player.Mode is ClickMode.Assign { ResourceListOpen: true } && !Visible) player.Mode = new ClickMode.Normal();
         if (!Visible) return;
         var size = GetCombinedMinimumSize();
-        GlobalPosition = new Vector2(panel.GlobalPosition.X - Gap - size.X, Math.Max(Gap, gather!.GetGlobalRect().End.Y - size.Y));
+        GlobalPosition = new Vector2(Math.Max(0, panel.WorkerPageLeft - Gap - size.X), Math.Max(Gap, gather!.GetGlobalRect().End.Y - size.Y));
     }
 }

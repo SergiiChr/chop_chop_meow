@@ -36,7 +36,7 @@ public partial class PagePanel {
     /// The inventory is re-read on each refresh because death replaces the backpack object.
     /// With <paramref name="wanted"/>, stacks it names are rimmed in orange and the rest fade, so what the open page takes stands out.
     /// </summary>
-    protected GridContainer NewInventoryGrid(Func<Inventory> inventory, Thing? container, Action<string>? batch, string hint, Func<HeldCursor, bool>? takes = null, Func<string, bool>? wanted = null, int columns = GridColumns, float size = 52, Action<string>? use = null, Action<int, string, int>? put = null, Func<string, bool>? open = null, bool eats = false, Func<string, Item?, string?>? doubleClickLabel = null) {
+    protected GridContainer NewInventoryGrid(Func<Inventory> inventory, Thing? container, Action<string>? batch, string hint, Func<HeldCursor, bool>? takes = null, Func<string, bool>? wanted = null, int columns = GridColumns, float size = 52, Action<string>? use = null, Action<int, string, int>? put = null, Func<string, bool>? open = null, bool eats = false, Func<string, Item?, string?>? doubleClickLabel = null, LiveUpdates? updates = null) {
         var grid = NewGrid(columns);
         if (eats) use = id => world.Consume(inventory(), id);
         if (size < 52) { grid.AddThemeConstantOverride("h_separation", 8); grid.AddThemeConstantOverride("v_separation", 8); }
@@ -86,7 +86,7 @@ public partial class PagePanel {
         // What each slot last drew: its stack, the item's state and whether the stack is bound to the hotbar.
         var current = new List<(string Item, int Count)>();
         var drawn = new List<(string? Item, int Count, bool Bound, int Life, int Bugs, int PackedCount, bool Damaged, string? Liquid)>();
-        live.Add(() => {
+        (updates ?? live).Add(() => {
             var held = inventory();
             held.FillStacks(current);
             int visible = held.ShownSlots, changed = 0;

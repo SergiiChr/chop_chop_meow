@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using static Checks;
@@ -6,6 +7,105 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
+
+    private async Task RunWorkerJobUIChecks() {
+        await TestClean(CheckWorkerPageFollowsItsJobs);
+        await TestClean(CheckWorkerPageShowsWhatEachPlaceIsSetToMake);
+        await TestClean(CheckDraggingAJobBelowAnotherMakesItComeAfter);
+        await TestClean(CheckWorkerAssignmentFitsAndScrollsToTheLastWorker);
+        await TestClean(CheckWorkerAssignmentSortsByTotalJobs);
+        await TestClean(CheckWorkerAssignmentSearchFiltersByName);
+    }
+
+    private async Task CheckWorkerAssignmentFitsAndScrollsToTheLastWorker() {
+        var bench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-2, 0));
+        var crew = Enumerable.Range(0, 32).Select(i => AddWorker(Hosted, world.Player + new Vector2(4 + i % 8, 4 + i / 8))).ToArray();
+        var last = crew[^1];
+        await OpenWorkerAssignment(bench, JobKind.Produce, last);
+        var haulAt = Named("job_haul")!.GetGlobalRect();
+        Require(ui.GetGlobalRect().Encloses(panel.Workers.GetGlobalRect()),
+            $"The open Worker assignment window must fit entirely on screen, but it is {panel.Workers.GetGlobalRect()} inside {ui.GetGlobalRect()}.");
+        var scroll = panel.Workers.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>()
+            .FirstOrDefault(c => c.GetVScrollBar().IsVisibleInTree());
+        Require(scroll != null, "The long worker list must show a vertical scrollbar.");
+        CheckBox tick = (CheckBox)Named($"duty_{last.Id}")!;
+        Require(!scroll!.GetGlobalRect().HasPoint(tick.GetGlobalRect().GetCenter()), "The last worker must start below the visible part of the list.");
+        for (int i = 0; i < crew.Length && !scroll.GetGlobalRect().Encloses(tick.GetGlobalRect()); i++)
+            await Wheel(scroll.GetGlobalTransformWithCanvas() * (scroll.Size / 2));
+        Require(scroll.GetGlobalRect().Encloses(tick.GetGlobalRect()), "Scrolling must bring the last worker's checkbox fully into view.");
+        Require(Named("job_haul")!.GetGlobalRect() == haulAt && panel.Workers.GetGlobalRect().Encloses(haulAt),
+            "Haul must stay in view below the scrollable Produce worker list.");
+        // Click the visible row directly so the check cannot silently scroll it into view itself.
+        await Click(tick.GetGlobalTransformWithCanvas() * (tick.Size / 2));
+        await Until(() => World.HasDuty(last, bench.Id, JobKind.Produce), "the last worker being assigned to Produce", 2);
+        await Click("worker_window_close");
+        Require(!panel.Workers.Visible, "The close button must remain reachable after scrolling.");
+        await CloseWorkerAssignment(bench, crew);
+    }
+
+    private async Task CheckWorkerAssignmentSortsByTotalJobs() {
+        var bench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-2, 0));
+        var chest = Hosted.Add(ThingKind.Chest, world.Player + new Vector2(4, 3));
+        var workerSpot = world.Player + new Vector2(4, 4);
+        var busy = AddWorker(Hosted, workerSpot);
+        var first = AddWorker(Hosted, workerSpot);
+        var free = AddWorker(Hosted, workerSpot);
+        var second = AddWorker(Hosted, workerSpot);
+        Hosted.SetDuty(busy, chest, JobKind.Haul, true);
+        Hosted.SetDuty(busy, bench, JobKind.Haul, true);
+        Hosted.SetDuty(first, bench, JobKind.Produce, true);
+        Hosted.SetDuty(second, chest, JobKind.Haul, true);
+        Hosted.SetDuty(second, bench, JobKind.Haul, true);
+        WorkerSteps.GroupHauls(Hosted, second, chest, bench);
+        await OpenWorkerAssignment(bench, JobKind.Haul, second);
+        Require(WorkerRowsInOrder(free, first, second, busy),
+            "The free worker must be first, followed by the worker with one job and the one with a haul group in crew order. The worker with two jobs must be last.");
+        var (_, at) = await At($"duty_{free.Id}");
+        await HoldOver(at, at);
+        try {
+            Hosted.SetDuty(busy, bench, JobKind.Haul, false);
+            await Until(() => Named("job_haul") is Button haul && HasLabel(haul, "1"), "the open window showing that the busy worker lost Haul", 2);
+        } finally { await LetGo(at); }
+        await Until(() => World.HasDuty(free, bench.Id, JobKind.Haul), "the checkbox still assigning Haul after another worker's job changed mid-click", 2);
+        await Until(() => WorkerRowsInOrder(busy, first, free, second), "the open list showing the four workers in crew order once all have one job", 2);
+        await CloseWorkerAssignment(bench, [busy, first, free, second]);
+        RemoveThings(Hosted, t => t == chest); Settle();
+    }
+
+    private async Task CheckWorkerAssignmentSearchFiltersByName() {
+        var bench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-2, 0));
+        var workerSpot = world.Player + new Vector2(4, 4);
+        var bramble = AddWorker(Hosted, workerSpot); bramble.Name = "Bramble";
+        var amber = AddWorker(Hosted, workerSpot); amber.Name = "Amber";
+        var rowan = AddWorker(Hosted, workerSpot); rowan.Name = "Rowan";
+        Hosted.SetDuty(bramble, bench, JobKind.Produce, true);
+        Hosted.SetRecipe(bench, "planks");
+        await OpenWorkerAssignment(bench, JobKind.Haul, rowan);
+        var fullCrew = VisibleWorkerRows().ToArray();
+        await Click("worker_search");
+        var stood = world.Player;
+        await Holding(Key.D, async () => await Frames(6));
+        await KeyStroke(Key.B);
+        Require(world.Player.IsEqualApprox(stood) && panel.Page == Page.Inspect, "Typing in the worker search must leave the player still and the inspect page open.");
+        await Type("MB");
+        await Until(() => VisibleWorkerRows().SequenceEqual([amber.Name, bramble.Name]),
+            "a case-insensitive match inside each name, keeping the workers sorted by job count", 2);
+        await KeyStroke(Key.Left);
+        Hosted.SetRecipe(bench, "crate");
+        await Until(() => Named("input_planks") is { Visible: true }, "the bench displaying the crate recipe's plank slot", 2);
+        await Type("X");
+        await Until(() => OnPage("worker_search") is LineEdit { Text: "MXB" } && !VisibleWorkerRows().Any() && panel.Workers.FindChildren("*", "Label", true, false).OfType<Label>()
+            .Any(label => label.IsVisibleInTree() && label.Text == "No workers match."), "the empty search result", 2);
+        await ClearWorkerSearch();
+        await Until(() => VisibleWorkerRows().SequenceEqual(fullCrew), "the full sorted crew returning after clearing the search", 2);
+        await Click("worker_search");
+        await Type("MB");
+        await Until(() => VisibleWorkerRows().SequenceEqual([amber.Name, bramble.Name]), "the two matching workers", 2);
+        await Click($"duty_{bramble.Id}");
+        await Until(() => World.HasDuty(bramble, bench.Id, JobKind.Haul), "assigning Haul to a worker found by name", 2);
+        await Click("worker_window_close");
+        await CloseWorkerAssignment(bench, [bramble, amber, rowan]);
+    }
 
     private async Task CheckWorkerPageShowsWhatEachPlaceIsSetToMake() {
         var (bench, worker) = await OpenBenchWorkerPage();

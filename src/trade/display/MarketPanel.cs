@@ -51,7 +51,7 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
             revenue.Visible = value > 0;
         });
         Road();
-        var inbound = Well(new VBoxContainer()); inbound.AddThemeConstantOverride("separation", 8);
+        var inbound = Well(new VBoxContainer { Name = "inbound" }); inbound.AddThemeConstantOverride("separation", 8);
         inbound.AddChild(Style.WellLabel("Inbound"));
         var mail = new HBoxContainer(); mail.AddThemeConstantOverride("separation", 14); inbound.AddChild(mail);
         var mailbox = Style.Icon(Icons.Of("mailbox"), 30); mailbox.MouseFilter = Control.MouseFilterEnum.Pass; mailbox.TooltipText = "Mailbox: what the cart brought back · click to take"; mail.AddChild(mailbox);

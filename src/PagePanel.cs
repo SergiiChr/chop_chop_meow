@@ -28,7 +28,8 @@ public abstract partial class PagePanel : VBoxContainer {
     /// <summary>Builds the page, and under a page that has no backpack grid of its own a plain one, so the backpack works the same under every page.</summary>
     private void BuildWithBackpack() {
         Build();
-        if (!panel.Bag.Filled) BagGrid(null);
+        if (!panel.Bag.Filled) FillBackpack();
+        panel.PlaceForPage();
     }
 
     /// <summary>Fills the page from the world and what it keeps; runs when it opens and whenever it is drawn again.</summary>
@@ -48,7 +49,7 @@ public abstract partial class PagePanel : VBoxContainer {
         if (!Current) { panel.Refresh(); return; }
         live.Clear();
         foreach (var child in GetChildren()) { RemoveChild(child); child.QueueFree(); }
-        panel.ClearFrame(redrawing: true);
+        panel.ClearFrame(this);
         BuildWithBackpack();
         Refresh(); panel.Bag.Refresh();
     }
@@ -56,10 +57,12 @@ public abstract partial class PagePanel : VBoxContainer {
     /// <summary>
     /// Draws the page again when <paramref name="read"/> gives something other than it gives now.
     /// What sets a page's pieces changes on the server, so a page drawn right after an action would show the world before the answer.
+    /// It waits while the left button is down: a button acts on its release, and one freed between the press and the
+    /// release would drop the click, or the drag, the player is making.
     /// </summary>
     protected void RedrawOnChange<T>(Func<T> read) {
         var drawn = read();
-        live.Add(() => { if (!EqualityComparer<T>.Default.Equals(read(), drawn)) RedrawLater(); });
+        live.Add(() => { if (!Input.IsMouseButtonPressed(MouseButton.Left) && !EqualityComparer<T>.Default.Equals(read(), drawn)) RedrawLater(); });
     }
 
     /// <summary>Draws the page again once the running update is over, unless it has closed by then.</summary>
@@ -78,6 +81,8 @@ public abstract partial class PagePanel : VBoxContainer {
         return inner;
     }
 
+    internal void FillBackpack() => BagGrid(null);
+
     /// <summary>
     /// Shows the backpack drawer with a grid that works with the open page: <paramref name="batch"/> is what a Ctrl- or Shift-click on a stack does there, and <paramref name="wanted"/> lights up what the page takes.
     /// A double click uses an item, as on the backpack's own page.
@@ -89,7 +94,7 @@ public abstract partial class PagePanel : VBoxContainer {
             else batch(id);
         };
         panel.Bag.Content.AddChild(NewInventoryGrid(() => world.S.Backpack, null, spared, hint, takes, wanted, BagColumns,
-            use: UseFromBag, put: put, open: panel.OpenLantern, doubleClickLabel: BackpackDoubleClick));
+            use: UseFromBag, put: put, open: panel.OpenLantern, doubleClickLabel: BackpackDoubleClick, updates: panel.Bag.Updates));
         panel.Bag.ShowIfOpened();
         if (StoresFromHotbar) panel.Bag.Store = batch;
     }

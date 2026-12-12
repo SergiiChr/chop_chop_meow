@@ -77,7 +77,7 @@ Icons and models are committed; playing does not call an image-generation servic
 
 ## Checks
 
-`./build.py check` runs every offline check: C# compile with warnings as errors, C# format, Python `mypy --strict` and `ruff`, the code names in the docs, then the simulation, UI, network and server tests. It prints the times and enforces a limit for each test stage.
+`./build.py check` runs every offline check: C# compile with warnings as errors, C# format, Python `mypy --strict` and `ruff`, the code names in the docs, then the simulation, UI, network and server tests, printing each stage's time and the total.
 `./build.py test sim`, `ui`, `net` or `server` runs one stage.
 CI runs the same command.
 Treat Godot error output as a failure even when the process exits zero; `build.py` does.
@@ -86,8 +86,11 @@ CI runs on GitHub's `ubuntu-24.04` runner: 4 cores, each about half as fast as o
 A check that spreads its work over every core, as with `Parallel.ForEach`, takes up to about 16 times longer there than here,
 and others about twice as long.
 On 2026-11-30 a cave check took 34 s here, 179 s on 4 of these cores, and ran past its 180-second limit on CI.
-Plan a new or heavier check for that runner: under half its limit (10 of 20 seconds, 90 of 180), with each stage
-under 420 of its 600 seconds.
+About one CI run in four lands on a runner twice as slow again: on 2026-12-12 the simulation stage took 480 to 495 s
+there against 240 to 280 s on the others, and the UI stage 580 s or more against 420 to 450 s.
+Plan a new or heavier check for that runner: under half its limit (10 of 20 seconds, 90 of 180).
+A stage has no limit on its total time, which grows with every check: `build.py` stops it only once it prints nothing
+for 240 seconds, longer than any check may run, so it is stuck outside any check.
 Time it like CI: four cores, each shared with a busy loop, and stop the loops after.
 
 ```sh

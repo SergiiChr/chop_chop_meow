@@ -329,6 +329,7 @@ public partial class Game {
             await TestClean(CheckWasdJogsAndShiftSprintsUnlessTooThirsty);
             await TestClean(CheckMessagesStackFadeAndKeepClearOfHud);
             await RunPanelUIChecks();
+            await RunCrewUIChecks();
             await TestClean(CheckLowFoodGlowsScreenEdges);
             await RunAudioUIChecks();
             await RunTorchUIChecks();
@@ -395,9 +396,7 @@ public partial class Game {
             await TestClean(CheckOthersGlideAndStopWhereTheServerPutThem);
             await TestClean(CheckTickBoxesFollowTheServer);
             await TestClean(CheckLoadRemembersWhatIsOutOfSight);
-            await TestClean(CheckWorkerPageFollowsItsJobs);
-            await TestClean(CheckWorkerPageShowsWhatEachPlaceIsSetToMake);
-            await TestClean(CheckDraggingAJobBelowAnotherMakesItComeAfter);
+            await RunWorkerJobUIChecks();
             await RunStorageUIChecks();
             await RunHaulingUIChecks();
             await RunWorkerHandsUIChecks();

@@ -91,6 +91,13 @@ public partial class Game {
     /// </summary>
     private Task AimingAtTheSwingAim(Func<Task> step) => Holding(Key.A, step);
 
+    /// <summary>
+    /// A wolf hunting <paramref name="guest"/> from <paramref name="at"/>, facing them and howling far longer than the scene
+    /// takes, so it stays where it stands until the check ends its howl or a blow does.
+    /// </summary>
+    private static Wolf HowlingAt(PlayerState guest, Vector2 at) =>
+        new() { Pos = at, Target = guest.Id, Heading = (guest.Pos - at).Angle(), Howl = 60, HowlLength = 60 };
+
     /// <summary>How high on a wolf's back a check clicks it, in metres.</summary>
     private const float WolfBack = .75f;
 

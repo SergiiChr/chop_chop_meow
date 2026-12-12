@@ -401,8 +401,9 @@ The work spot of glass jars is the glass blower's place in front of the reinforc
 At an anvil, a bench, or a cooking table making a recipe that needs work, it is half a metre inside the working reach, on the side you come from, or the nearest open ground round the station.
 The player walks there even when already within reach. Stations that work by themselves leave the player where they are.
 
-While such a station's page is open, a batch is made or waiting there, and you are close enough to use its slots, you walk
-to its work spot at a worker's pace after half a second without input.
+While such a station's page is open and a batch is in progress or waiting, you walk to its work spot at a worker's pace
+after half a second without input, if you are close enough to use its slots and the work spot is free.
+If a worker or another player takes the work spot while you are walking to it, you stop.
 A movement key, the right mouse button, an item on the cursor or a build or remove mode stops the walk, and it goes on
 half a second after you let go.
 At the glass furnace you stay at the bellows once Space or Pump has walked you there.
@@ -492,8 +493,11 @@ Under it is a job button for each kind of work there, with how many workers do i
 A worker on Tend fire keeps a campfire fed with wood from storage.
 A campfire with no wood left burns anyway while a worker sits at it, at lunch or with nothing to do, and goes out once nobody sits there; a campfire with wood burns it as usual.
 
-Clicking a job lists the crew with a tick box each.
-A circled number beside a worker counts their other jobs, and hovering it lists them.
+Clicking a job lists the crew with a tick box each, from workers with no jobs to workers with the most jobs.
+Workers with the same number of jobs stay in crew order, and a haul group counts as one job.
+Type part of a name in **Search workers** to narrow the list. Clear the field to see everyone again.
+Scroll a long list to reach more workers. The window fits on screen and its job buttons stay in view.
+A circled number beside a worker counts their jobs at other places, and hovering it lists them.
 A worker can hold several jobs, at one place or several, and a new job goes to the end of their list.
 The list is in order: they do the first job that can be done, and after each round of it they read the list from the top again.
 A round is a delivery, a crafted batch, a crate packed full, a furnace batch at the bellows, a piece mined or a harvest.
@@ -1137,7 +1141,6 @@ In a haul group, every carry for a chest or crate ranks with an input short of a
 ### Tool station
 
 The tool station (8 planks, 4 stone) is a rack with four slots for tools, buckets or bottles, including bottles holding jam. Workers use only water vessels for water jobs.
-Its page lists which worker has which tool out and who waits for one.
 Workers need tools for some jobs:
 
 - an axe to chop wood;
@@ -1494,7 +1497,10 @@ With no other spot known they say so and go on to their other jobs, or wait by a
 
 ### Worker page
 
-Clicking a worker, or their card in the crew overview, opens their page.
+Clicking a worker in the world opens their page.
+Clicking a card in **Your crew** opens that worker's page to the left of the crew overview.
+Choose another card to switch workers while staying at the same place in the list.
+Use the worker page's close button or Esc to return to the crew overview.
 
 **Gather…** starts a work order and opens the list of resources beside the page, which stays open.
 Choose a resource there, or **Pick manually** to close the page and click a resource in the world. Esc closes the list.
