@@ -454,10 +454,9 @@ def bring_player_files() -> None:
 
 
 def setup() -> dict[str, str]:
-    TOOLS.mkdir(exist_ok=True)
-    (TOOLS / ".gdignore").touch()
-    BUILD.mkdir(exist_ok=True)
-    (BUILD / ".gdignore").touch()
+    for directory in (TOOLS, BUILD, ROOT / "tmp"):
+        directory.mkdir(exist_ok=True)
+        (directory / ".gdignore").touch()
     if XDG_DATA != SHARED_DATA:
         share_templates()
     fetch_godot()

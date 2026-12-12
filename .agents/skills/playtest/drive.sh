@@ -8,6 +8,13 @@ if (( $# < 2 )); then
 fi
 dir=$1
 shift
+last_command=${!#}
+
+exec {driver_lock}>"$dir/drive.lock"
+if ! flock -n "$driver_lock"; then
+    printf 'Another command batch is active in %s.\n' "$dir" >&2
+    exit 1
+fi
 
 ready() {
     [[ ! -e "$dir/cmd.txt" && $(cat "$dir/status.txt" 2>/dev/null) == ready ]]
@@ -39,12 +46,22 @@ printf '%s\n' "$@" > "$pending"
 ln -T -- "$pending" "$dir/cmd.txt"
 
 acknowledgements=
-complete() {
+read_replies() {
     if [[ -f "$dir/log.txt" ]]; then
         acknowledgements=$(tail -n "+$first" "$dir/log.txt")
     fi
-    # Quit may close the window before the driver can report that it is ready again.
-    [[ -n "$acknowledgements" ]] && { ready || [[ "${acknowledgements##*$'\n'}" == "ok quit" ]]; }
+}
+
+complete() {
+    read_replies
+    [[ -n "$acknowledgements" ]] || return 1
+    if ready; then
+        # Commands may have finished between the first read and the ready status.
+        read_replies
+        return 0
+    fi
+    # Quit can close the window before the driver reports that it is ready again.
+    [[ "$last_command" == quit && "${acknowledgements##*$'\n'}" == "ok quit" ]]
 }
 
 if ! wait_for 240 complete; then

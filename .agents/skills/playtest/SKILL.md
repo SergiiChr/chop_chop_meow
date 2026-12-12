@@ -42,7 +42,8 @@ The driver runs them, renames the file to `cmd-N.done`, appends `ok …` or `fai
 Wait for `ready` before writing the next `cmd.txt`.
 `.agents/skills/playtest/drive.sh <dir> "cmd" …` waits for `ready`, sends the commands and prints their replies.
 It exits unsuccessfully if either wait times out or the driver reports a failed command.
-An acknowledged `quit` can finish the batch as the window closes.
+Send one batch at a time per game.
+When `quit` is the last command, its reply can finish the batch as the window closes.
 
 | Command | Does |
 | --- | --- |

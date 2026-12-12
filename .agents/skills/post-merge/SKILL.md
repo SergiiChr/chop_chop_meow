@@ -58,14 +58,16 @@ Use `git worktree list --porcelain` to confirm the checkout paths.
    ln -s "$PWD/.tools" "$save_test_worktree/.tools"
    ```
 
-3. In the test worktree, [test every existing slot](#test-each-slot-on-a-server) as it stands and leave alone each slot that loads.
+3. Record each real slot's SHA-256 and its modification time with nanosecond precision before [testing its copy](#test-each-slot-on-a-server).
+   If either changes during the test, test the new copy again.
+   Leave alone each slot that loads.
    If a slot already holds main's version, use the load error to find what is wrong.
    Use a backup from an earlier conversion as input only after confirming it came from that slot and predates the error.
-4. For each slot to convert, record its `Version` and modification time with nanosecond precision.
+4. For each slot to convert, read its `Version` and keep the modification time from its initial test.
    Keep an initial backup of the real slot beside it as `backup-<slot name without .json>-v<old>-before-v<new>-<yyyymmdd>.json`, for example `backup-settlement-v17-before-v23-20261126.json`.
    Give the backup a unique suffix if the name already exists.
    If the slot changed since the initial test, test it again before preparing a conversion.
-   Verify the real slot still has the recorded modification time and exactly matches the initial backup after copying.
+   After copying, verify the real slot still matches the recorded SHA-256, modification time and initial backup.
    Keep the initial backup for checking the real slot later, even if the conversion needs an earlier backup as its input.
 
 ### Find what changed

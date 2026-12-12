@@ -8,12 +8,12 @@
    Codex Desktop uses `~/.codex/worktrees/<name>/chop_chop_meow`.
    Use `git worktree list` to find an existing checkout.
 
-   Run these commands from the main checkout.
+   From the main checkout, set `branch` to the new branch name and `worktree` to the absolute path for its checkout.
 
    ```sh
    git fetch origin main:main
-   git worktree add -b <branch> <worktree> main
-   ln -s "$PWD/.tools" <worktree>/.tools
+   git worktree add -b "$branch" "$worktree" main
+   ln -s "$PWD/.tools" "$worktree/.tools"
    ```
 
    The symlink reuses the downloaded Godot, .NET and Python tools and is ignored by git.
