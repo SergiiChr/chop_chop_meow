@@ -139,7 +139,7 @@ Simulation and data:
 | `src/paths/WalkSearch.cs` | Finds routes around water and building footprints, over the valley and the Badlands |
 | `src/glass/GlassBlowing.cs` | Glass batches, worker readiness, temperature, and melting |
 | `src/pipes/SteelPipes.cs` | Steel pipe tiles beneath the surface, their shapes, rotations and shared connections |
-| `src/pipes/model/PipeShape.cs`, `src/pipes/model/PipeTile.cs` | Straight, tee and cross shapes, and tile rotation |
+| `src/pipes/model/PipeShape.cs`, `src/pipes/model/PipeTile.cs` | Straight, tee, cross and elbow shapes, and tile rotation |
 | `src/pipes/Plumbing.cs` | Connected pipes, standing water and how buildings share and store the supply |
 | `src/pipes/WaterPumps.cs` | Player and worker pump strokes, pressure loss and flow per simulation tick |
 | `src/pipes/display/PipeLayerView.cs`, `src/pipes/display/PipeGround.cs` | Underground view and placement preview |
@@ -1951,6 +1951,7 @@ The tiles have a network update entry of their own (`EntryKey.Pipes`), so the gu
 they change.
 `SteelPipes.ConnectionMask` marks tiles that share a side and have pipe ends pointing toward each other.
 A straight has two opposite openings, a tee has three, and a cross has one on all four sides.
+An L-shaped elbow has two openings on adjacent sides.
 Pipes that only touch at a corner are separate.
 Each quarter-turn rotates the available openings.
 The underground view darkens the surface and exposes an earth bed 0.9 m below grade.
@@ -1962,7 +1963,9 @@ In the underground view, a click opens the laid pipe's page (`PipePanel`).
 Placement and removal project the pointer onto the bed.
 Inspection tests each tube and riser so bare ground between junction arms stays unselectable.
 A vertical pipe joins each building with plumbing to its inlet tile.
-A dotted guide marks a connection still to be made.
+A pipe under an unfitted building has a short riser, with a dotted guide from its top to grade.
+When buildings share an inlet tile, the riser reaches the highest connection on that tile.
+An inlet tile without a pipe has only the dotted guide.
 A pump or a building in `Plumbing.HasPlumbing` attaches to the pipe under its center.
 The building's Plumbing slot accepts ten steel pipes to install its plumbing.
 Explored ground remembers the building's visible plumbing when it leaves sight.

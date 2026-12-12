@@ -8,6 +8,7 @@ public static class SteelPipeModelChecks {
     public static void Run() {
         Test(CheckStraightAndTeeMeetWithAnOpenBore);
         Test(CheckClosedTeeSideHasNoPort);
+        Test(CheckElbowHasOnlyTwoOpenArms);
     }
 
     private static void CheckStraightAndTeeMeetWithAnOpenBore() {
@@ -28,6 +29,24 @@ public static class SteelPipeModelChecks {
             Require(!teeFaces.Chunk(3).Any(face => face.All(p => Mathf.IsEqualApprox(p.X, .5f)))
                 && !straightFaces.Chunk(3).Any(face => face.All(p => Mathf.IsEqualApprox(p.X, -.5f))),
                 "No face may close a joined end.");
+        } finally { parent.Free(); }
+    }
+
+    private static void CheckElbowHasOnlyTwoOpenArms() {
+        const int east = 1, south = 4;
+        var parent = new Node3D();
+        try {
+            var elbow = SteelPipeShape.Build(parent, east | south, east | south);
+            var bounds = elbow.Mesh.GetAabb();
+            Require(bounds.Position.X > -.05f && bounds.Position.Z > -.05f,
+                "An east-to-south elbow must leave its west and north sides bare.");
+            var faces = elbow.Mesh.GetFaces();
+            foreach (var direction in new[] { Vector3.Right, Vector3.Back }) {
+                Require(faces.Where(p => Mathf.IsEqualApprox(p.Dot(direction), .5f)).Distinct().Count() == 16,
+                    "Each joined elbow arm must reach the tile edge with an outer wall and bore.");
+                Require(!faces.Chunk(3).Any(face => face.All(p => Mathf.IsEqualApprox(p.Dot(direction), .5f))),
+                    "No face may close a joined elbow arm.");
+            }
         } finally { parent.Free(); }
     }
 

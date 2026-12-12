@@ -18,19 +18,20 @@ public partial class Game {
         await TestClean(CheckClickingALaidPipeReturnsTheHeldStack);
         await TestClean(CheckOpenPipeReadoutTracksWaterAndFlow);
         await TestClean(CheckPipeJunctionCanBeSelectedByItsArms);
+        await TestClean(CheckRiserReachesTheFittedBuildingOnASharedTile);
         await TestClean(CheckPuttingPipesInThePlumbingSlotInstallsAndRefundsThem);
         await TestClean(CheckSprinklersFollowWaterDelivery);
     }
 
     private async Task CheckHeldPipePlanTurnsAndCyclesShapes() {
-        Give(Hosted, "steel_pipe", 2);
+        Give(Hosted, "steel_pipe", 3);
         await KeyStroke(Key.B);
         await PickUp(Named("build_steel_piping")!);
         Require(cursor.Plan == "steel_piping", "Clicking a pipe plan should put it on the cursor.");
         var tiles = SpotsNearby().Select(Terrain.TileAt).Distinct()
             .Where(t => world.Construction.PlacementBlock(ThingKind.SteelPiping, t) == null && Uncovered(view.Screen(t, PipeGround.FloorY)))
-            .Take(2).ToArray();
-        Require(tiles.Length == 2, "The clearing should have two visible tiles for pipes.");
+            .Take(3).ToArray();
+        Require(tiles.Length == 3, "The clearing should have three visible tiles for pipes.");
         await Hover(view.Screen(tiles[0], PipeGround.FloorY));
         var ghost = view.FindChild("PipePreview", true, false) as MeshInstance3D;
         Require(view.Layer == Layer.Underground && ghost is { Visible: true } && ghost.Basis.X.X > .999f, "The straight pipe should start with an east-west preview.");
@@ -57,15 +58,19 @@ public partial class Game {
         await Click(view.Screen(tiles[1], PipeGround.FloorY));
         await Until(() => world.SteelPipes.ShapeAt(tiles[1]) == PipeShape.Cross, "the next pipe going underground as a cross junction", 2);
         Require(world.SteelPipes.RotationAt(tiles[1]) == Mathf.Pi / 2, "The next pipe should keep the quarter turn.");
+        await KeyStroke(Key.T); await KeyStroke(Key.R);
+        await Click(view.Screen(tiles[2], PipeGround.FloorY));
+        await Until(() => world.SteelPipes.ShapeAt(tiles[2]) == PipeShape.Elbow && world.SteelPipes.RotationAt(tiles[2]) == Mathf.Pi,
+            "the selected elbow turning another quarter turn before going underground", 2);
         await RightClick(tiles[1], PipeGround.FloorY);
         await Until(() => !world.SteelPipes.Laid(tiles[1]) && world.Backpack["steel_pipe"] == 1,
-            "right-click returning the last pipe built to the backpack", 2);
+            "right-click returning the cross to the backpack", 2);
         await KeyStroke(Key.T);
         await Click(view.Screen(tiles[1], PipeGround.FloorY));
         await Until(() => world.SteelPipes.ShapeAt(tiles[1]) == PipeShape.Straight, "cycling back to straight and laying the refunded pipe", 2);
         foreach (var tile in tiles) await RightClick(tile, PipeGround.FloorY);
-        await Until(() => world.Backpack["steel_pipe"] == 2, "both pipes returning while still in placement", 2);
-        Drop(Hosted, "steel_pipe", 2);
+        await Until(() => world.Backpack["steel_pipe"] == 3, "all three pipes returning while still in placement", 2);
+        Drop(Hosted, "steel_pipe", 3);
         await CloseWithEsc();
     }
 
@@ -283,6 +288,38 @@ public partial class Game {
         Drop(Hosted, "steel_pipe", tile.X - pumpTile.X + 1);
         RemoveThings(Hosted, t => t == farm || t == pump);
         await WarpAndWait(home);
+    }
+
+    private async Task CheckRiserReachesTheFittedBuildingOnASharedTile() {
+        Give(Hosted, Barrel.Item, 2);
+        var offset = Vector2.One * .45f;
+        var tile = SpotsNearby().Select(Terrain.TileAt).First(t => !world.SteelPipes.Laid(t)
+            && Hosted.Construction.PlacementBlock(ThingKind.Barrel, t - offset, Barrel.Item) == null
+            && Hosted.Construction.PlacementBlock(ThingKind.Barrel, t + offset, Barrel.Item) == null
+            && Uncovered(view.Screen(t, -.5f)) && Uncovered(view.Screen(t, -.1f)));
+        var first = Hosted.PlaceBarrel(Barrel.Item, tile - offset);
+        var second = Hosted.PlaceBarrel(Barrel.Item, tile + offset);
+        Require(first != null && second != null, "Both barrels should fit on opposite corners of the same pipe tile.");
+        LayPipe(Hosted, tile);
+        await Until(() => world.SteelPipes.Laid(tile) && world.Find(first.Id) != null && world.Find(second.Id) != null,
+            "the pipe and both barrels reaching the window", 2);
+        var layerControl = (Button)ui.FindChild("layer", true, false);
+        await Click(layerControl);
+
+        await Hover(view.Screen(tile, -.5f));
+        Require(view.PointedPipe == tile, "The shared riser should rise partway toward the two unfitted barrels.");
+        await Hover(view.Screen(tile, -.1f));
+        Require(view.PointedPipe == null, "Two unfitted barrels should still have a gap above the riser.");
+        Give(Hosted, "steel_pipe", 10);
+        Require(Hosted.Transfer(Hosted.Backpack, second.PlumbingSlot!, "steel_pipe", 10) == 10, "Ten pipes should fit the second barrel's plumbing.");
+        await Until(() => view.PointedPipe == tile, "the riser meeting the fitted barrel despite the unfitted one sharing the tile", 2);
+
+        Hosted.Construction.TakeUpPipe(tile);
+        await Until(() => view.PointedPipe == null, "the riser disappearing with the buried pipe", 2);
+        await Click(layerControl);
+        RemoveThings(Hosted, t => t == first || t == second);
+        Drop(Hosted, "steel_pipe", 1);
+        Settle();
     }
 
     private async Task CheckPuttingPipesInThePlumbingSlotInstallsAndRefundsThem() {

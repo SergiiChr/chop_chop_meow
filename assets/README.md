@@ -244,7 +244,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `CrateShape` — shared hollow shipping-crate body and lid meshes: chamfered slats with real gaps, end handholds, fitted corner battens, nail heads, floor planks and two low runners. Each crate has its own rear lid hinge and lifting body transform.
 - `SignpostShape` — the market post's shared fitted signboard, mounted blackboard, pallet, rounded sheet-metal mailbox and separate order flag. Two decorative storage crates reuse `CrateShape`. The chalkboard uses a static generic price label, without live market values. The mailbox flag animates with the order state. The picking volume covers the board and storage.
 - `SteelPipeShape` — a slim hollow steel tube, shared by the item and plan icons and the placement ghost.
-  Straight, tee and cross pieces meet side to side at the tile edge, with matching walls and bore.
+  Straight, tee, cross and elbow pieces meet side to side at the tile edge, with matching walls and bore.
   Storage piles show lighter tubes in stacked rows. [Plumbing design reference](../docs/art/plumbing-reference.webp).
 - `WaterPumpShape` — a bolted steel pressure chamber with a sliding piston, a straight hand lever, and a pivoting link.
   Its enclosed elbow meets the underground pipe beneath the center of the tile, and its needle reads pressure.

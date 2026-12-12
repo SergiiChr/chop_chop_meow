@@ -60,6 +60,7 @@ public sealed class SteelPipes(World world) {
         int ports = shape switch {
             PipeShape.Tee => East | South | West,
             PipeShape.Cross => East | South | West | North,
+            PipeShape.Elbow => East | South,
             _ => East | West
         };
         int shift = 2 * Mathf.RoundToInt(rotation / (Mathf.Pi / 2));
