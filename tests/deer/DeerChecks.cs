@@ -9,6 +9,7 @@ public static class DeerChecks {
     public static void Run(GameData data) {
         Test(CheckOnlyTwoDeerVisitWithTheWolvesOutAndMoreStayWhenTheirNumbersFall, data);
         Test(CheckDeerWalkFromTheMountainsToBushesNearCamp, data);
+        Test(CheckDeerCanStillReachTheValleyWhenACabinBlocksTheirLanding, data);
         Test(CheckBrowsingTakesOnlyLocalBerriesAndHoofprintsLastThroughMorning, data);
         Test(CheckABrowsingDeerKeepsItsIdentityAfterLoading, data);
     }
@@ -51,6 +52,17 @@ public static class DeerChecks {
         Require(visitor.Activity == DeerActivity.Browsing && visitor.Bush == bush.Id && world.CanStand(visitor.Pos),
             $"the same deer {id} should reach the bush on the valley floor, found {visitor.Pos} ({visitor.Activity})");
         Require(visitor.Distance > refuge.DistanceTo(visitor.Pos) - .01, "The deer should cover the route on foot.");
+    }
+
+    private static void CheckDeerCanStillReachTheValleyWhenACabinBlocksTheirLanding(GameData data) {
+        var world = EmptyWorld(data);
+        var bush = PutBushInDeerHabitat(world);
+        world.Tick(.25f);
+        var visitor = world.Deer.Herd.Single();
+        world.Add(ThingKind.Hut, Terrain.Point(192, -28.5f));
+        SafeTick(world, 75, until: () => visitor.Activity == DeerActivity.Browsing);
+        Require(visitor.Activity == DeerActivity.Browsing && visitor.Bush == bush.Id,
+            $"the deer should come around a cabin built where its route reaches the valley, found {visitor.Pos} ({visitor.Activity})");
     }
 
     private static void CheckBrowsingTakesOnlyLocalBerriesAndHoofprintsLastThroughMorning(GameData data) {

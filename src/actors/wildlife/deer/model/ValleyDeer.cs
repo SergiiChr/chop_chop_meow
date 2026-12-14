@@ -24,7 +24,7 @@ public sealed class ValleyDeer {
     public float Arrived { get; set; }
     public float Until { get; set; }
 
-    internal bool Valid => Id > 0 && DeerHabitat.ValidRoute(Route) && Enum.IsDefined(Activity) && Bush >= 0 &&
+    internal bool Valid => DeerHabitat.ValidRoute(Route) && Id == Route + 1 && Enum.IsDefined(Activity) && Bush >= 0 &&
         float.IsFinite(X) && float.IsFinite(Y) && float.IsFinite(Heading) && double.IsFinite(Distance) && Distance >= 0 &&
         float.IsFinite(GoalX) && float.IsFinite(GoalY) && float.IsFinite(Arrived) && Arrived >= 0 &&
         float.IsFinite(Until) && Until >= 0 && (Activity != DeerActivity.Browsing || Bush != 0);

@@ -12,6 +12,7 @@ public sealed class DeerHabitat(World world) {
     internal const float WalkPace = 1.35f;
     private const float ShortVisit = 62, LongVisit = 155, ArrivalGap = 7;
     private static readonly Route[] Routes = [new(188, -1, 20), new(116, -1), new(147, 1), new(212, 1), new(46, -1)];
+    private static readonly float[] LandingOffsets = [0, 3, -3, 7, -7];
     private static readonly float[] Turns = [0, .58f, -.58f, 1.16f, -1.16f];
     private static readonly Vector2[] Wander = [new(4, 8), new(9, -2), new(6, -12), new(-1, 6)];
 
@@ -43,7 +44,6 @@ public sealed class DeerHabitat(World world) {
         state.ValleyDeer != null && state.DeerHoofprints != null && state.ValleyDeer.Count <= Routes.Length &&
         float.IsFinite(state.NextDeerVisit) && state.NextDeerVisit >= 0 && ValidRoute(state.NextDeerRoute) &&
         state.ValleyDeer.All(d => d != null && d.Valid && d.Arrived <= state.Time) &&
-        state.ValleyDeer.Select(d => d.Id).Distinct().Count() == state.ValleyDeer.Count &&
         state.ValleyDeer.Select(d => d.Route).Distinct().Count() == state.ValleyDeer.Count &&
         state.DeerHoofprints.All(h => h.Valid && h.BrowsedAt <= state.Time) &&
         state.DeerHoofprints.Select(h => h.Bush).Distinct().Count() == state.DeerHoofprints.Count;
@@ -72,11 +72,12 @@ public sealed class DeerHabitat(World world) {
             if (deer.Activity is DeerActivity.Foraging or DeerActivity.Browsing &&
                 (i >= capacity || now >= deer.Arrived + (capacity == VisitorsWithWolves ? ShortVisit : LongVisit))) {
                 deer.Activity = DeerActivity.Returning;
+                deer.Goal = Landing(route);
                 deer.Bush = 0;
             }
             switch (deer.Activity) {
                 case DeerActivity.Entering:
-                    if (Walk(deer, route.Valley, dt, mountain: true)) BeginForaging(deer);
+                    if (WalkToLanding(deer, route, dt, mountain: true)) BeginForaging(deer);
                     break;
                 case DeerActivity.Foraging:
                     Forage(deer, route, dt);
@@ -87,7 +88,7 @@ public sealed class DeerHabitat(World world) {
                     BeginForaging(deer, pause: 1.2f);
                     break;
                 case DeerActivity.Returning:
-                    if (Walk(deer, route.Valley, dt, mountain: false)) deer.Activity = DeerActivity.Leaving;
+                    if (WalkToLanding(deer, route, dt, mountain: false)) deer.Activity = DeerActivity.Leaving;
                     break;
                 case DeerActivity.Leaving:
                     if (Walk(deer, route.Refuge, dt, mountain: true)) state.ValleyDeer.RemoveAt(i);
@@ -110,7 +111,7 @@ public sealed class DeerHabitat(World world) {
             deer.Distance = 0;
             deer.Activity = DeerActivity.Entering;
             deer.Bush = 0;
-            deer.Goal = Vector2.Zero;
+            deer.Goal = Landing(Routes[route]);
             deer.Arrived = world.Time;
             deer.Until = 0;
             state.ValleyDeer.Add(deer);
@@ -129,14 +130,14 @@ public sealed class DeerHabitat(World world) {
     private void Forage(ValleyDeer deer, Route route, float dt) {
         if (world.Time < deer.Until) return;
         if (deer.Goal == Vector2.Zero) {
-            FindBush(deer, route.Valley);
+            var landing = Landing(route);
+            FindBush(deer, landing);
             if (deer.Bush == 0) {
                 int first = (deer.Id + (int)(world.Time / 9)) % Wander.Length;
                 for (int i = 0; i < Wander.Length; i++) {
                     var offset = Wander[(i + first) % Wander.Length];
-                    var spot = route.Valley - MathF.Sign(Terrain.Across(route.Valley)) * offset.X * Terrain.Sideways +
-                        offset.Y * Terrain.Seaward;
-                    if (deer.Pos.DistanceSquaredTo(spot) < 4 || !Clear(deer.Pos, spot) || !Clear(spot, route.Valley)) continue;
+                    var spot = landing - MathF.Sign(Terrain.Across(landing)) * offset.X * Terrain.Sideways + offset.Y * Terrain.Seaward;
+                    if (deer.Pos.DistanceSquaredTo(spot) < 4 || !Clear(deer.Pos, spot) || !Clear(spot, landing)) continue;
                     deer.Goal = spot;
                     break;
                 }
@@ -196,6 +197,21 @@ public sealed class DeerHabitat(World world) {
         }
         marks.Add(mark);
         return true;
+    }
+
+    private Vector2 Landing(Route route) {
+        foreach (float offset in LandingOffsets) {
+            var spot = route.Valley + Terrain.Seaward * offset;
+            if (Open(spot, mountain: false)) return spot;
+        }
+        return route.Valley;
+    }
+
+    private bool WalkToLanding(ValleyDeer deer, Route route, float dt, bool mountain) {
+        var before = deer.Pos;
+        if (Walk(deer, deer.Goal, dt, mountain)) return true;
+        if (deer.Pos == before && dt > 0) deer.Goal = Landing(route);
+        return false;
     }
 
     private bool Clear(Vector2 from, Vector2 to) {
