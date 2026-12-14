@@ -14,7 +14,7 @@ internal sealed class AutomatonService(World world) {
     }
 
     internal void Order(Thing actor, Thing workshop) {
-        if (actor.Automaton is not { Service: null, CarryLoad: 0, ActiveSeconds: > 0 } state || workshop.Kind != ThingKind.Workshop
+        if (actor.Automaton is not { Service: null, CarryLoad: 0, Excavation: null, ActiveSeconds: > 0 } state || workshop.Kind != ThingKind.Workshop
             || world.Find(actor.Id) != actor || world.Find(workshop.Id) != workshop || !world.Reaches(actor) || world.Busy()
             || world.Forwarded(Verb.ParkAutomatonForService, actor.Id, other: workshop.Id)) return;
         if (workshop.WorkshopWork != null || At(workshop) != null) {

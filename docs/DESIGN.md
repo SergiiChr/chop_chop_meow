@@ -178,6 +178,7 @@ Simulation and data:
 | `src/actors/automaton/Automatons.cs`, `src/actors/automaton/model/AutomatonState.cs` | Automaton checkout, engine, resting point and movement |
 | `src/actors/automaton/AutomatonService.cs`, `src/actors/automaton/AutomatonHaul.cs` | Workshop service and maintainer deliveries |
 | `src/actors/automaton/AutomatonHeavyCarry.cs`, `src/actors/automaton/AutomatonCarryRoute.cs` | Solo heavy carrying and room for the tracks, hands and load |
+| `src/actors/automaton/AutomatonExcavation.cs`, `src/actors/automaton/model/AutomatonExcavationOrder.cs` | A saved route to the mine face, the Automaton's digging rate, and powered work on shared mine output |
 | `src/actors/automaton/display/` | Automaton model, movement control and export review |
 | `src/items/steam_engine/` | Steam engine assembly, fitted engine and power supply, and cast-part models |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
@@ -2611,6 +2612,13 @@ Every 30 powered seconds consumes one Coal and one liter of water. Directed repo
 Condition counts powered work toward three workdays. The same Automaton parks at the center of a reserved Workshop bay before its four-second service starts.
 A player or a Skilled worker alone advances the timer alongside the parked Automaton. The saved order records its parking leg and completed work.
 The Workshop releases the reservation and restores condition on completion. The player moves the Automaton out to free the bay for assembly.
+
+The **Excavate a mine** order approaches the fitted entrance, aligns the tracks outside the mouth and advances along the passage center to the face.
+Travel through the mine uses the aligned machine's width and length. A Move order can drive it back along the center and out through the mouth.
+`AutomatonExcavation.DiggingRate` is twice the ordinary worker rate. The player and workers contribute to the same face at their own pace.
+The order uses `Automatons.RunActivity` only for clear travel to the face and for digging. Running out of Coal or water ends the order.
+Each layer uses the mine's shared progress and stone output. The Automaton waits when the output is full and finishes at the mine's excavation limit.
+The host saves and sends the assigned mine and work stage with the Automaton. Its hands strike the face while the order is digging.
 
 ### Pier and dry dock
 

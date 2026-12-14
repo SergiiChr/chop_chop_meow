@@ -16,6 +16,7 @@ public abstract record ClickMode {
     public sealed record Dig : ClickMode;
     public sealed record AutomatonDestination(int Actor, bool RestingPoint) : ClickMode;
     public sealed record AutomatonWorkshop(int Actor) : ClickMode;
+    public sealed record AutomatonMine(int Actor) : ClickMode;
     public sealed record AutomatonCarry(int Actor) : ClickMode;
     public sealed record AutomatonCarryDestination(int Actor, int Load) : ClickMode;
     public sealed record CarryDestination(int Load, bool WithPlayer) : ClickMode;
@@ -129,6 +130,13 @@ public sealed class PlayerControl {
         Stop();
         panel.Close();
         Mode = new ClickMode.AutomatonWorkshop(actor.Id);
+    }
+
+    internal void ChooseAutomatonMine(Thing actor) {
+        Stop();
+        panel.Close();
+        Mode = new ClickMode.AutomatonMine(actor.Id);
+        kit.Notify("Choose a fitted mine for the Automaton.");
     }
 
     /// <summary>Starts or cancels the walk to this cabin's door from its Enter button.</summary>
@@ -681,7 +689,7 @@ public sealed class PlayerControl {
             return;
         }
         if (Mode is ClickMode.Remove) { ToggleLayer(); return; }
-        if (Mode is ClickMode.CarryDestination or ClickMode.AutomatonDestination or ClickMode.AutomatonWorkshop
+        if (Mode is ClickMode.CarryDestination or ClickMode.AutomatonDestination or ClickMode.AutomatonWorkshop or ClickMode.AutomatonMine
             or ClickMode.AutomatonCarry or ClickMode.AutomatonCarryDestination || world.Me.HeavyCarryId != 0) return;
         // A right click in the world lets go of a held stack, as a left one does, and does nothing else.
         if (!cursor.Empty) { cursor.Release(); gathering = null; lifting = null; return; }
@@ -764,6 +772,15 @@ public sealed class PlayerControl {
             Mode = new ClickMode.Normal();
             if (world.Find(service.Actor) is Thing actor) world.AutomatonService.Order(actor, workshop);
             panel.Select(workshop);
+            return;
+        }
+        if (Mode is ClickMode.AutomatonMine excavation) {
+            if ((view.PickMineFace(at) ?? view.Pick(at)) is not { Kind: ThingKind.Mine } mine) return;
+            Mode = new ClickMode.Normal();
+            if (world.Find(excavation.Actor) is Thing actor) {
+                world.AutomatonExcavation.Start(actor, mine);
+                panel.Select(actor);
+            }
             return;
         }
         if (Mode is ClickMode.AutomatonCarry automatonCarry) {

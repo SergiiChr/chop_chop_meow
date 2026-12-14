@@ -132,6 +132,8 @@ export TMPDIR="$PWD/tmp"
 Use `--showcase --automaton player` for a supplied production site that casts the frame parts and presses the fittings before handing the stocked Workshop to the player.
 Use `--automaton skilled` to watch a Skilled worker assemble the same parts, or `--automaton run` to run player assembly and checkout for a recording.
 Use `--showcase --automaton-service` for a playable fixture with a service-due Automaton, a Workshop, a worker, and Coal and filled water bottles in a chest.
+Use `--showcase --automaton-excavation automaton` or `--automaton-excavation worker` to compare four layers at the same fitted iron mine.
+Use `--automaton-excavation manual` to give the order yourself. These fixtures start with a fitted mine and supply the actor.
 
 ### Intro film
 
@@ -1708,6 +1710,11 @@ The book is a separate Town order under **Schematics** at the Trading post once 
 5. Choose **Move Automaton out** when the exit is clear. Select the finished Automaton, choose **Move**, then select a nearby point with a clear path over dry ground.
 
 Use **Carry a Log or Steel beam** to send it alone to a [heavy load](#heavy-carrying).
+
+Choose **Excavate a mine** and select a fitted mine near the Automaton. Leave the approach clear so it can line up and drive through the entrance.
+At the face it digs at twice the rate of an ordinary worker, using Coal, water and condition on the approach and while digging.
+The stone goes into the mine's output. Take stone from the mine panel or let miners carry it out to make room for more excavation.
+Choose **Stop excavating**, then **Move** toward the entrance to back it out.
 
 Choose **Set resting point**, then select clear, dry ground. In **Worker assignment**, choose **Assign maintainer** and select a worker. Choosing another worker transfers the job.
 Leave Coal and filled water vessels in storage that workers can take from. When the Automaton stands at its resting point, the maintainer brings Coal and water to it.

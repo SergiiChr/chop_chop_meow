@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 internal sealed class AutomatonProp : Prop {
     private readonly AutomatonShape shape;
     private readonly GripArm left, right;
-    private float flywheel, reach;
+    private float flywheel, reach, strokeTime;
     private HeavyCarryProp? lastLoad;
     internal Vector3 LeftPalm => left.Palm;
     internal Vector3 RightPalm => right.Palm;
@@ -20,8 +20,33 @@ internal sealed class AutomatonProp : Prop {
     internal void Sync(Thing actor, float dt, bool live) {
         if (!live) return;
         Root.Rotation = new Vector3(0, -actor.Rotation, 0);
-        if (actor.Automaton is { Move: not null } or { CarryLoad: > 0 } or { Service.Parking: AutomatonParking.Apron or AutomatonParking.Bay })
+        if (actor.Automaton is { Move: not null } or { CarryLoad: > 0 } or { Service.Parking: AutomatonParking.Apron or AutomatonParking.Bay }
+            or { Excavation.Stage: ExcavationStage.Approach or ExcavationStage.Advance or ExcavationStage.Working })
             shape.TurnFlywheel(flywheel = (flywheel + dt * 9) % Mathf.Tau);
+    }
+
+    /// <summary>Alternates the hydraulic arms against the face and reports each contact for sound and rock chips.</summary>
+    internal Vector3? Excavate(Vector3? face, float dt) {
+        if (face is not Vector3 point) {
+            if (strokeTime == 0) return null;
+            strokeTime = 0;
+            left.Stow();
+            right.Stow();
+            return null;
+        }
+        const float interval = .38f, contact = .17f;
+        float previous = strokeTime;
+        float next = previous + dt;
+        strokeTime = next % (interval * 2);
+        bool leftStroke = strokeTime < interval;
+        float phase = strokeTime % interval;
+        float extension = phase < contact ? Mathf.Pow(phase / contact, 2) : 1 - Mathf.SmoothStep(contact, interval, phase);
+        var local = Body.ToLocal(point);
+        var target = new Vector3((leftStroke ? -1 : 1) * AutomatonCarryRoute.GripSpacing, .66f, local.Z);
+        (leftStroke ? left : right).Reach(target - Vector3.Back * (AutomatonCarryRoute.GripDepth / 2), extension);
+        (leftStroke ? right : left).Stow();
+        return Mathf.Floor((next - contact) / interval) > Mathf.Floor((previous - contact) / interval)
+            ? Body.ToGlobal(target) : null;
     }
 
     internal void Hold(HeavyCarryProp? load, float dt) {

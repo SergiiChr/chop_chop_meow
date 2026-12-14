@@ -1124,7 +1124,7 @@ public partial class WorldView : Node3D {
         ShowCaves(dt);
         SyncThings(dt);
         cokeOvens.Tick(dt, worldReplaced);
-        if (moved) ShowHeavyCarryHands(dt);
+        if (moved) ShowWorkingHands(dt);
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
         SyncInsideDoorPOV();
@@ -2097,10 +2097,19 @@ public partial class WorldView : Node3D {
         FadeCanopies(dt);
     }
 
-    private void ShowHeavyCarryHands(float dt) {
-        foreach (var actor in World.ThingsOf(ThingKind.Automaton))
-            if (PropOf(actor.Id) is AutomatonProp { Shown: true } machine)
-                machine.Hold(PropOf(actor.Automaton!.CarryLoad) as HeavyCarryProp, dt);
+    private void ShowWorkingHands(float dt) {
+        foreach (var actor in World.ThingsOf(ThingKind.Automaton)) {
+            if (PropOf(actor.Id) is not AutomatonProp { Shown: true } machine) continue;
+            var state = actor.Automaton!;
+            machine.Hold(PropOf(state.CarryLoad) as HeavyCarryProp, dt);
+            Vector3? face = state.Excavation is { Stage: ExcavationStage.Working } order && World.Find(order.Mine) is { } mine
+                ? To3(new MinePassage(mine).Face) : null;
+            if (machine.Excavate(face, dt) is not Vector3 strike) continue;
+            var at = new Vector2(strike.X, strike.Z);
+            Sounds?.Play("mine_ore", at);
+            Burst(strike, Mat(RockColor(ThingKind.Mine)), 6, 2.4f, .5f, 9, .07f);
+            Burst(strike, GatherDust, 3, .5f, .9f, -.3f, .16f, 1.5f);
+        }
         Hold(playerRig, player, World.Me.HeavyCarryId);
         foreach (var worker in World.Workers)
             if (crew.TryGetValue(worker.Id, out var drawn)) Hold(drawn.Rig, drawn.State, worker.HeavyCarryId);

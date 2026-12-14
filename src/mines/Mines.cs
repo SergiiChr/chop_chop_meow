@@ -139,8 +139,10 @@ public sealed class Mines(World world) {
     };
 
     /// <summary>Why the shared rock face cannot advance.</summary>
-    private string? ExcavationBlock(Thing mine) => mine.MineExcavated >= MinePassage.ExcavationLimit ? "The passage is fully excavated."
+    internal string? ExcavationBlock(Thing mine) => mine.MineExcavated >= MinePassage.ExcavationLimit ? "The passage is fully excavated."
         : Full(mine) ? "Empty the stone output to keep excavating." : null;
+
+    internal float ExcavationRemaining(Thing mine) => world.Data.Mine.Seconds - mine.Progress;
 
     /// <summary>Player and worker strikes spend the same progress at the face.</summary>
     internal void Work(Thing mine, float dt) {
@@ -150,7 +152,7 @@ public sealed class Mines(World world) {
         } else FitFrame(mine, dt);
     }
 
-    private void Excavate(Thing mine, float dt) {
+    internal void Excavate(Thing mine, float dt) {
         if (ExcavationBlock(mine) != null) return;
         mine.Progress += dt;
         if (mine.Progress < world.Data.Mine.Seconds) return;
@@ -236,6 +238,10 @@ public sealed class Mines(World world) {
         foreach (var player in world.S.Players) if (player.CaveFloor == null && passage.Contains(player.Pos)) return "Wait for everyone to leave the mine.";
         foreach (var player in world.S.Absent.Values) if (player.CaveFloor == null && passage.Contains(player.Pos)) return "Someone signed out inside this mine.";
         foreach (var worker in world.Workers) if (passage.Contains(worker.Pos)) return "Wait for everyone to leave the mine.";
+        foreach (var actor in world.ThingsOf(ThingKind.Automaton)) {
+            if (actor.Automaton?.Excavation?.Mine == mine.Id || passage.Contains(actor.Pos))
+                return "Wait for the Automaton to leave the mine.";
+        }
         return null;
     }
 }

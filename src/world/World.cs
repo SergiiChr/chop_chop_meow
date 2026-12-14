@@ -525,7 +525,8 @@ public sealed partial class World {
         CombatCorpses = new CombatCorpses(this);
         Caves = new Caves(this); CaveDens = new CaveDens(this); Explosives = new Explosives(this);
         Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this); Workshops = new Workshops(this); Tunnel = new TunnelProject(this);
-        Automatons = new Automatons(this); AutomatonService = new AutomatonService(this); Replaced += Workshops.ResetOperators;
+        Automatons = new Automatons(this); AutomatonService = new AutomatonService(this); AutomatonExcavation = new AutomatonExcavation(this);
+        Replaced += Workshops.ResetOperators;
         SteamPresses = new SteamPresses(this);
         WalkingSurfaces.Add(Piers);
         Boats = new Boats(this); Ferries = new Ferries(this); Carts = new Carts(this);
@@ -636,6 +637,7 @@ public sealed partial class World {
     internal Automatons Automatons { get; }
     internal AutomatonHeavyCarry AutomatonHeavyCarry { get; }
     internal AutomatonService AutomatonService { get; }
+    internal AutomatonExcavation AutomatonExcavation { get; }
     internal SteamPresses SteamPresses { get; }
     public TunnelProject Tunnel { get; }
     internal WalkingSurfaces WalkingSurfaces { get; } = new();
@@ -1005,9 +1007,14 @@ public sealed partial class World {
     private static readonly ThingKind[] Blockers = Array.FindAll(Structures, kind => !Construction.IsZone(kind) && kind != ThingKind.Boat && kind is not (ThingKind.Campfire or ThingKind.StrawBed or ThingKind.Grave or ThingKind.Signpost or ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse or ThingKind.Hole or ThingKind.Lantern));
     internal static ReadOnlySpan<ThingKind> WalkBlockers => Blockers;
     /// <summary>Whether a thing of one of the <see cref="Blockers"/> kinds stands on a spot.</summary>
-    private static bool Blocks(Thing t, Vector2 p, Vector2? leavingBellows) {
+    private bool Blocks(Thing t, Vector2 p, Vector2? leavingBellows) {
         if (t.Kind == ThingKind.Workshop) return WorkshopSite.Blocks(t, p);
         if (t.Kind == ThingKind.IndustrialCokeFurnace) return IndustrialCokeFurnace.Blocks(t, p);
+        if (t.Kind == ThingKind.Automaton && t.Pos.DistanceSquaredTo(p) < ChopChopMeow.Automatons.Clearance * ChopChopMeow.Automatons.Clearance
+            && AutomatonExcavation.ExitLane(t) != null) {
+            var local = (p - t.Pos).Rotated(-t.Rotation);
+            return Math.Abs(local.X) < ChopChopMeow.Automatons.Width / 2 && Math.Abs(local.Y) < ChopChopMeow.Automatons.Length / 2;
+        }
         if (t.Pos.DistanceTo(p) < Footprint(t.Kind)) return true;
         if (t.Kind != ThingKind.Reinforced) return false;
         var center = t.ToWorld(BellowsFootprintOffset);
@@ -3594,7 +3601,8 @@ public sealed partial class World {
     /// every building has its boxes, and every station is marked with, makes and counts batches of only recipes it makes.
     /// </summary>
     private bool ValidSettlement(SaveState save) {
-        if (!WolfPatrols.Valid(save.DensDestroyed) || !Explosives.Valid(save) || !Tunnel.Valid(save) || !Saltpeter.Valid(save) || !ChopChopMeow.AutomatonService.Valid(save)) return false;
+        if (!WolfPatrols.Valid(save.DensDestroyed) || !Explosives.Valid(save) || !Tunnel.Valid(save) || !Saltpeter.Valid(save)
+            || !ChopChopMeow.AutomatonService.Valid(save) || !ChopChopMeow.AutomatonExcavation.Valid(save)) return false;
         foreach (var t in save.Things) {
             if (t?.Inventory == null || !Automatons.Valid(t) || !StrawBed.Valid(t, save.Time) || !CombatCorpses.Valid(t, save.Time, Data.DaySeconds, Data.HourSeconds)
                 || t.CaveFloor is float floor && !Caves.Lies(t.Kind, t.Pos, floor)) return false;

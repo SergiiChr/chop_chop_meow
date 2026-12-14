@@ -6,6 +6,7 @@ using static Checks;
 public static class SimulationChecks {
     public static void Run(GameData data) {
         AutomatonHeavyCarryChecks.Run(data);
+        AutomatonExcavationChecks.Run(data);
         AutomatonChecks.Run(data);
         SteamPressChecks.Run(data);
         SteamEngineChecks.Run(data);

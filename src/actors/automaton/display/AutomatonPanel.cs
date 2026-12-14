@@ -33,6 +33,8 @@ internal sealed partial class AutomatonPanel(PageTools tools, Thing actor) : Thi
         var move = Action("Move", "move_automaton", () => panel.Player.ChooseAutomatonDestination(thing));
         var carry = Action("Carry a Log or Steel beam", "automaton_heavy_carry", () => panel.Player.ChooseAutomatonCarry(thing));
         var cancel = Action("Cancel carry", "automaton_stop_heavy_carry", () => world.HeavyCarry.Stop(thing.Automaton!.CarryLoad));
+        var excavate = Action("Excavate a mine", "automaton_excavate", () => panel.Player.ChooseAutomatonMine(thing));
+        var stopExcavation = Action("Stop excavating", "automaton_stop_excavation", () => world.AutomatonExcavation.Stop(thing));
         var rest = Action("Set resting point", "set_automaton_resting_point", () => panel.Player.ChooseAutomatonDestination(thing, restingPoint: true));
         var go = Action("Go to resting point", "go_to_automaton_resting_point", () => {
             if (thing.Automaton?.RestingPoint is { } point) world.Automatons.OrderMove(thing, point.Position);
@@ -42,15 +44,22 @@ internal sealed partial class AutomatonPanel(PageTools tools, Thing actor) : Thi
             var state = thing.Automaton!;
             var load = world.Find(state.CarryLoad);
             return (state.CarryLoad, Holding: load?.HeavyCarried == true, Ordered: load?.HeavyOrderBy == world.Me.Id,
-                Moving: state.Move != null, state.Service?.Parking, HasRest: state.RestingPoint != null,
+                Moving: state.Move != null, state.Service?.Parking, Excavation: state.Excavation?.Stage, HasRest: state.RestingPoint != null,
                 AtRest: Automatons.AtRest(thing), Reached: world.Reaches(thing), Worn: state.ActiveSeconds > 0);
         }, state => {
             status.Text = state.Parking == AutomatonParking.Parked ? "Parked for service"
                 : state.Parking != null ? "Moving to the Workshop"
                 : state.CarryLoad != 0 ? state.Holding ? "Carrying the load" : "Going to the load"
+                : state.Excavation == ExcavationStage.Working ? "Excavating the mine face"
+                : state.Excavation == ExcavationStage.WaitingForOutput ? "Waiting for space in the stone output"
+                : state.Excavation != null ? "Going to the mine face"
                 : state.Moving ? "Moving" : state.AtRest ? "At resting point" : state.HasRest ? "Away from resting point" : "No resting point assigned";
-            move.Disabled = !state.Reached || state.Parking != null || state.CarryLoad != 0;
+            move.Disabled = !state.Reached || state.Parking != null || state.CarryLoad != 0 || state.Excavation != null;
             carry.Disabled = move.Disabled || state.Moving;
+            excavate.Visible = state.Excavation == null;
+            excavate.Disabled = move.Disabled || state.Moving;
+            stopExcavation.Visible = state.Excavation != null;
+            stopExcavation.Disabled = !state.Reached;
             cancel.Visible = state.CarryLoad != 0 && state.Ordered;
             cancel.Text = state.Holding ? "Set down" : "Cancel carry";
             rest.Disabled = !state.Reached;

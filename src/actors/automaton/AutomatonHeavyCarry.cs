@@ -20,7 +20,7 @@ internal sealed class AutomatonHeavyCarry(World world) {
     }
 
     internal bool Start(Thing actor, Thing thing, Vector2 destination) {
-        if (actor.Automaton is not { Engine.Installed: true, CarryLoad: 0, Move: null, Service: null } state
+        if (actor.Automaton is not { Engine.Installed: true, CarryLoad: 0, Move: null, Service: null, Excavation: null } state
             || world.Find(actor.Id) != actor || HeavyLoad.Of(thing.Kind) is not { } load || !Strength.Meets(load.Weight, [Automatons.Strength])
             || !HeavyLoad.Valid(thing) || world.Find(thing.Id) != thing || world.Busy()) return false;
         if (!world.Reaches(actor)) { world.Say("Move closer to the Automaton."); return false; }
