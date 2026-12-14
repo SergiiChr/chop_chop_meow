@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using ChopChopMeow;
+using Godot;
 using static Checks;
 using static BatColonySteps;
 using static WorldSteps;
@@ -93,8 +94,11 @@ public static class BatColonyChecks {
             float ceiling = roost == 0 ? 4.6f : 4.1f;
             for (int bat = 0; bat < count; bat++) {
                 var pose = path.Pose(bat, BatActivity.Roosting, 0);
-                Require(pose.Below && System.Math.Abs(pose.At.Y - ceiling) < .1f,
-                    $"a hanging bat should touch its chamber ceiling at {ceiling} m, got {pose.At.Y:0.00} m");
+                // The rendered ceiling follows the uneven floor, so its reflection should straddle the floor's rock.
+                var reflected = pose.At with { Y = ceiling - pose.At.Y };
+                var rock = ValleyCaves.Map.Ground;
+                Require(pose.Below && rock.Depth(reflected + Vector3.Up * .05f) <= 0 && rock.Depth(reflected - Vector3.Up * .05f) > 0,
+                    $"a hanging bat should touch the rendered ceiling of roost {roost + 1}, got {pose.At.Y:0.00} m");
             }
         }
     }
