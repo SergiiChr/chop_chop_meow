@@ -2506,8 +2506,8 @@ public sealed partial class World {
     }
 
     /// <summary>Damages a worker struck by a player and reports a fatal hit as friendly fire.</summary>
-    internal void HurtByPlayer(Worker w, float damage) {
-        DamageWorker(w, damage, Player, true, Wound.None);
+    internal void HurtByPlayer(Worker w, float damage, Wound wound = Wound.None) {
+        DamageWorker(w, damage, Player, true, wound);
         if (w.Health <= 0) SayToAll($"{w.Name} was killed by friendly fire.");
     }
 

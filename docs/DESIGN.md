@@ -1273,7 +1273,7 @@ A miss shows the swing as before, with no impact. Wolf blows and reactions use t
 damage through the same impact path.
 Players use their usual health and recovery rules (`World.HurtByPlayer`). Workers start at 100 health. Damage is saved
 and sent to other windows as `Worker.HealthLost`. At zero health the worker leaves the settlement permanently and
-leaves their bag contents and tool in a recovery box (`World.HurtWorker`).
+leaves their bag contents and tool in a recovery box (`World.HurtByPlayer`).
 Workers with minor injuries heal at dawn. Workers missing at least 10 percentage points of health recover on [medical leave](#medical-leave).
 
 #### Torch
@@ -1350,7 +1350,7 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   A player is met where their body is drawn, as a swing meets them: at a cabin's door, along a tug, and, lying pinned,
   at their feet, middle and head (`World.BodyPart`).
   Every body takes its pellets' damage (`Shotguns.PelletDamage` each) as one blow through `World.Strike`,
-  `World.HurtByPlayer`, `World.HurtWorker` or `CaveDens.Shot`.
+  `World.HurtByPlayer` or `CaveDens.Shot`.
 - **Wounds.** A kill from within `Shotguns.CloseRange` rolls a `Wound`: a limb, or `Shotguns.HolesInTen` times in ten
   a hole in the torso or the head. It goes into the `CombatImpact`, onto the wolf's carcass (`Thing.Wound`) and into a
   person's `HumanCorpse.Wound`, so it is saved and sent with the body.
