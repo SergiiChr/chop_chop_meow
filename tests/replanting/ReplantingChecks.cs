@@ -301,7 +301,7 @@ public static class ReplantingChecks {
         GatheringSteps.HoldGather(world, trunk, 5);
         var log = world.ThingsOf(ThingKind.Log).Single(t => t.OfTree == loaded.Id);
         GatheringSteps.HoldGather(world, log, 5);
-        Require(world.Backpack["wood"] == wood + 12 && world.Find(log.Id) == null, "cutting the grounded Log should give the young tree's Wood");
+        Require(world.Backpack["wood"] == wood + 12 && world.Find(log.Id) == null, "splitting the grounded Log should give the young tree's Wood");
         RunUntil(world, watered + data.DaySeconds * 10);
         Require(world.ThingsOf(ThingKind.Tree).Count == 0 && world.ThingsOf(ThingKind.Stump).Count == 1,
             "a young tree felled for its wood should stay felled");

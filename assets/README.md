@@ -298,7 +298,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   Each supply comes up through the middle of the building's base.
   `FarmSpray` draws a low crown at each head and loose drops that fall onto the tilled rows.
   The spray follows the Water / Splash effect in [Patch Pixel Effects](https://patch.gg/patch/pixel-effects).
-- `FirePitShape` — the campfire's shared ring of eleven irregular faceted fieldstones, ash bed and fitted split logs with charred ends. A separate shared flame mesh has the flicker pivot, smoke vent and day/night light handles.
+- `FirePitShape` — the campfire's shared ring of eleven irregular faceted fieldstones, ash bed and fitted split Wood with charred ends. A separate shared flame mesh has the flicker pivot, smoke vent and day/night light handles.
 
 ### Carried and dropped goods
 
@@ -366,7 +366,7 @@ They cover every item, every building, the Boat, the fallen trunk, the Log, the 
 
 How they are framed:
 
-- Items show the part of a model that shows them in the world, such as a storage pile's logs.
+- Items show the part of a model that shows them in the world, such as a storage pile's split Wood.
 - Wood shows as a short split wedge with bark and pale grain, Wood planks as three boards, and Wood parts as a handle, a grip and two pegs.
 - Goods that no world model shows have a model of their own in `ItemShape`, and show one of it.
 - The hard hat is the one workers wear, seen from nearly level so its rounded crown, low ridge and short peak show apart.
