@@ -87,6 +87,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             if (Launch.Has("--hide-ui")) ui.Visible = false;
             return;
         }
+        if (Launch.Value("--coke-oven") is string oven) { CokeOvenReview.Stage(world, view, panel, ui, oven); return; }
         if (Launch.Has("--worker-safety")) { new WorkerSafetyReview().Stage(world, view, panel); return; }
         if (Launch.Value("--den-down") is string down) world.S.DensDestroyed |= 1 << int.Parse(down) - 1;
         if (Launch.Value("--berry-planting") is string berries) {

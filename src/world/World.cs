@@ -67,6 +67,7 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public BatchFor Batch { get; set; }
     /// <summary>The number of the last batch begun here, so a late cancellation cannot discard the next batch.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int BatchNumber { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CokeOvenLoading? CokeOvenLoading { get; set; }
     /// <summary>The recipe a player selected between batches, cleared when the station starts or is given work.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PickedRecipe { get; set; }
     private string? making, keep, asked;
@@ -268,7 +269,7 @@ public sealed class QueueJson : JsonConverter<List<Queued>> {
         writer.WriteEndArray();
     }
 }
-public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Perching, Blowing, Boatbuilding, TunnelShoveling, TunnelPicking, TunnelStepping, Repairing, QuarryCollecting, Sawing }
+public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Perching, Blowing, Boatbuilding, TunnelShoveling, TunnelPicking, TunnelStepping, Repairing, QuarryCollecting, Sawing, LoadingCokeOven }
 
 public sealed class Worker : ITraveller {
     internal CrossingMotion SurfaceCrossing;
@@ -639,6 +640,9 @@ public sealed partial class World {
         breakSeats = new BreakSeats(this); Replaced += breakSeats.Reset; Replaced += CampfireMusic.Reset;
         medicalLeave = new MedicalLeave(this);
         WorkerSafety = new WorkerSafety(this);
+        Schematics = new Schematics(this);
+        CokeOven = new BeehiveCokeOven(this);
+        CokeOven.RegisterWarning();
         walkSearch = new WalkSearch(this);
         barrels = new Barrels(this); plumbing = new Plumbing(this, barrels); tunnelJobs = new TunnelJobs(this);
         barrelHaul = new BarrelHaul(this, barrels); BedtimeWater = new BedtimeWater(this); Sleep = new SleepCycle(this); FoodEffects = new FoodEffects(this);
@@ -715,6 +719,8 @@ public sealed partial class World {
     private readonly BreakSeats breakSeats;
     private readonly MedicalLeave medicalLeave;
     internal WorkerSafety WorkerSafety { get; }
+    internal Schematics Schematics { get; }
+    internal BeehiveCokeOven CokeOven { get; }
     /// <summary>Gravel path tiles: laying them, taking them up and how much faster walkers are on them.</summary>
     public GravelPaths GravelPaths { get; }
     /// <summary>Beach sand, shovel work on sand, and the tide that refills stripped squares.</summary>
@@ -955,6 +961,7 @@ public sealed partial class World {
             BedBuiltAt = kind == ThingKind.StrawBed ? Time : 0
         };
         if (kind == ThingKind.Boat) t.Boat = new BoatState();
+        if (kind == ThingKind.BeehiveCokeOven) t.Keep = BeehiveCokeOven.Coke;
         if (kind == ThingKind.Signpost) { t.Inventory.Slots = MarketSlots; t.Output = new() { Slots = MarketSlots }; t.Wages = NewWageSlot(); }
         if (SlotRules(kind).Length > 0) t.Tools = new() { Slots = SlotRules(kind).Length, StackSize = 1 };
         if (Burns(kind)) t.Burner = NewBurner();
@@ -1155,7 +1162,7 @@ public sealed partial class World {
     internal const float BellowsFootprintRadius = .52f;
     /// <summary>Where a packer stands: behind the packing table, facing the camera, between the open crate and the heap of goods.</summary>
     public static readonly Vector2 PackStand = new(-.3f, -.8f);
-    public static float Footprint(ThingKind kind) => kind switch { ThingKind.Tent => Tent.HalfSize, ThingKind.Pile => 1.5f, ThingKind.SulfurQuarry => ChopChopMeow.SulfurQuarry.Footprint, ThingKind.Farm => Farms.HalfSize, ThingKind.Cooktable => .6f, ThingKind.Packer => .7f, ThingKind.SawingStation => SawingStation.FrameHalfLength, ThingKind.Cannery => .5f, ThingKind.Hut => 1.55f, ThingKind.StrawBed => StrawBed.HalfLength, ThingKind.Workshop => WorkshopSite.HalfWidth, ThingKind.Reinforced => .8f, ThingKind.Furnace => .65f, ThingKind.Bench or ThingKind.WeaponStation => .6f, ThingKind.Chest or ThingKind.Anvil or ThingKind.Toolstation => .45f, ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.Saltpeter => .15f, _ => .35f };
+    public static float Footprint(ThingKind kind) => kind switch { ThingKind.Tent => Tent.HalfSize, ThingKind.Pile => 1.5f, ThingKind.SulfurQuarry => ChopChopMeow.SulfurQuarry.Footprint, ThingKind.Farm => Farms.HalfSize, ThingKind.Cooktable => .6f, ThingKind.Packer => .7f, ThingKind.SawingStation => SawingStation.FrameHalfLength, ThingKind.Cannery => .5f, ThingKind.Hut => 1.55f, ThingKind.StrawBed => StrawBed.HalfLength, ThingKind.Workshop => WorkshopSite.HalfWidth, ThingKind.Reinforced => .8f, ThingKind.BeehiveCokeOven => BeehiveCokeOven.Footprint, ThingKind.Furnace => .65f, ThingKind.Bench or ThingKind.WeaponStation => .6f, ThingKind.Chest or ThingKind.Anvil or ThingKind.Toolstation => .45f, ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.Saltpeter => .15f, _ => .35f };
     /// <summary>A word with "a" or "an" before it, built once.</summary>
     public string A(string word) => Phrase("aeiou".Contains(word[0]) ? "an " : "a ", word);
     private string Task(Thing t) => t.Kind switch {
@@ -1531,7 +1538,7 @@ public sealed partial class World {
     /// A recipe whose only tool there is too hard for it is refused in the recipe's own words (<see cref="TooHardBlock"/>).
     /// </summary>
     public void SetRecipe(Thing t, string recipe) {
-        if (recipe != "" && !Makes(t, recipe)) return;
+        if (t.Kind == ThingKind.BeehiveCokeOven || recipe != "" && !Makes(t, recipe)) return;
         if (Busy() || Forwarded(Verb.SetRecipe, t.Id, item: recipe)) return;
         // Only the server knows the recipe as it is now: a window's copy can still show the one from before its last pick.
         if (recipe == t.Keep) return;
@@ -1580,7 +1587,7 @@ public sealed partial class World {
         if (t.Asked == recipe) Ask(t, recipe, t.Batches - count);
     }
     /// <summary>Whether a station's batch is still being made, so the X can discard it; a made batch waiting for output room is not.</summary>
-    public bool Cancellable(Thing t) => t.Processing && Data.Recipes.TryGetValue(t.Making, out var r) && r.Station == t.Kind && t.Progress < r.Seconds;
+    public bool Cancellable(Thing t) => t.Kind != ThingKind.BeehiveCokeOven && t.Processing && Data.Recipes.TryGetValue(t.Making, out var r) && r.Station == t.Kind && t.Progress < r.Seconds;
     /// <summary>
     /// Discards the batch with the given number while it is still being made, without returning its ingredients or fuel.
     /// Inputs waiting in the slots and products already made stay.
@@ -1669,7 +1676,7 @@ public sealed partial class World {
     /// Orders from the Craft button apply only while the station still shows their recipe.
     /// </summary>
     public void QueueBatch(Thing t, string recipe, int batches = 1, bool selectedOnly = false) {
-        if (batches <= 0 || !Makes(t, recipe) || selectedOnly && recipe != Selected(t)) return;
+        if (t.Kind == ThingKind.BeehiveCokeOven || batches <= 0 || !Makes(t, recipe) || selectedOnly && recipe != Selected(t)) return;
         if (!Reaches(t)) { Say("Walk closer to load this building."); return; }
         if (Busy() || Forwarded(Verb.QueueBatch, t.Id, other: selectedOnly ? 1 : 0, item: recipe, count: batches)) return;
         if (SwitchBlock(t, recipe) is string blocked) { Say(blocked); return; }
@@ -3558,6 +3565,7 @@ public sealed partial class World {
         // An incident in one job can kill a worker whose turn in this copy of the crew is still ahead.
         foreach (var w in crew) if (w.Health > 0) WorkerTick(w, dt);
         SawingStation.Tick(dt);
+        CokeOven.TickLoading(dt);
         CampfireMusic.Finish(S.Time);
         Piers.ReleaseIdleWorkers();
         for (int i = 0; i < S.Workers.Count; i++) for (int j = i + 1; j < S.Workers.Count; j++) {
@@ -3624,7 +3632,7 @@ public sealed partial class World {
         string? tool = atAnvil ? StationTool(t, recipe) : null;
         if (t.Tools != null && recipe.Tool != "" && tool == null) atAnvil = false;
         float rate = WorkRate(t.Kind, tool) * operatorRate;
-        if (!t.Processing && hot && atAnvil && Stocked(t)) StartStationBatch(t, recipe, wasBurning);
+        if (t.Kind != ThingKind.BeehiveCokeOven && !t.Processing && hot && atAnvil && Stocked(t)) StartStationBatch(t, recipe, wasBurning);
         if (t.Processing && !hot) {
             // A cold forge mid-batch keeps burning coal from its slot at the batch fuel rate, but the steel waits for heat.
             // Burn is the campfire's fuel clock, reused here to time the next coal.
@@ -3901,7 +3909,7 @@ public sealed partial class World {
                 || t.Kind != ThingKind.Pump && (t.Pressure != 0 || t.PumpStrokeLeft != 0)) return false;
             if (t.Kind == ThingKind.Hole && !GroundHoles.Valid(t)) return false;
             if (t.Repair is { } repair && (!repair.Valid || !Data.Buildings.ContainsKey(t.Kind))) return false;
-            if (!Plumbing.ValidReceiver(t) || !GlassBlowing.Valid(t) || !Lanterns.Valid(t) || !WeaponService.Valid(t)) return false;
+            if (!Plumbing.ValidReceiver(t) || !GlassBlowing.Valid(t) || !BeehiveCokeOven.Valid(t) || !Lanterns.Valid(t) || !WeaponService.Valid(t)) return false;
             // Only a wolf's carcass carries a wound of its own: a person's is in their corpse.
             if (!Enum.IsDefined(t.Wound) || t.Wound == Wound.BothHands || t.Wound != Wound.None && t.Kind != ThingKind.WolfCorpse) return false;
             if (t.Kind == ThingKind.Hut && (t.Inventory.Slots != 1 || t.Inventory.StackSize != 1 || t.Inventory.Count > 1

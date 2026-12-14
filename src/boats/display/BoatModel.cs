@@ -158,7 +158,7 @@ internal sealed partial class BoatModel : Node3D {
         }
         var leading = Boot(.04f, .58f);
         var trailing = Boot(.35f, .83f);
-        var standing = ActorAnimation.AcrossBoatSide(new Pose(Hips: hips, Lean: 5 + 17 * arc, Head: 5 * arc,
+        var standing = ActorAnimation.OnUnevenGround(new Pose(Hips: hips, Lean: 5 + 17 * arc, Head: 5 * arc,
             SplayL: 4, SplayR: 4), leading, trailing);
         var pose = Pose.Lerp(standing, seated, settle);
         // As the rider passes the other bench the supporting hand slides along the near gunwale.

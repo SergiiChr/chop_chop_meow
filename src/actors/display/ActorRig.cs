@@ -1025,7 +1025,8 @@ public sealed class ActorRig {
         handheldSaw.Quaternion = SawAtSide.Slerp(cutting, blend);
     }
 
-    private void ReachGrips(Vector3 leftGrip, Vector3 rightGrip, float weight) {
+    /// <summary>Fits both fists to grips measured from the root of the posed rig.</summary>
+    internal void ReachGrips(Vector3 leftGrip, Vector3 rightGrip, float weight = 1) {
         var fromBody = (hips.Transform * torso.Transform * chest.Transform).AffineInverse();
         Reach(true, leftGrip, shoulderL, elbowL);
         Reach(false, rightGrip, shoulderR, elbowR);

@@ -26,6 +26,7 @@ public sealed class Construction(World world) {
         [ThingKind.Hut] = [(BarrelHaul.LadderApproach, "Leave dry, open ground at the cabin's ladder.")],
         [ThingKind.Reinforced] = [(World.BellowsStand, "Leave dry, open ground at the furnace's bellows."), (GlassBlowing.BlowStand, "Leave dry, open ground in front of the furnace for the glass blower.")],
         [ThingKind.Packer] = [(World.PackStand, "Leave dry, open ground where the packer stands.")],
+        [ThingKind.BeehiveCokeOven] = [(BeehiveCokeOven.LoadingStand, "Leave dry, open ground at the oven’s loading steps.")],
     };
 
     /// <summary>Square yards laid out on the ground, walkable and snapping edge to edge.</summary>
@@ -65,7 +66,10 @@ public sealed class Construction(World world) {
 
     /// <summary>Why the plan is unavailable before checking its site and materials.</summary>
     internal string? PlanUnavailable(ThingKind kind) => kind == ThingKind.SawingStation && !world.SawingStation.Preview
-        ? "The Sawing station plan is unavailable." : null;
+        ? "The Sawing station plan is unavailable." : !PlanKnown(kind) ? "This building needs its schematic." : null;
+    /// <summary>Whether the player can select the plan or place it through a hotbar or build command.</summary>
+    internal bool PlanKnown(ThingKind kind) => world.Data.Buildings.GetValueOrDefault(kind)?.Schematic is not string book || world.Schematics.HasRead(book);
+
     /// <summary>
     /// Why a building, a container, or a hole cannot go here.
     /// </summary>
@@ -150,7 +154,8 @@ public sealed class Construction(World world) {
         }
         if (WorkSpots.TryGetValue(kind, out var spots))
             foreach (var (spot, block) in spots) if (below ? !world.Caves.Open(p + spot.Rotated(rotation)) : !world.CanStandDry(p + spot.Rotated(rotation))) return block;
-        if (!below && kind == ThingKind.Reinforced && !FurnaceBellowsFit(p + World.BellowsFootprintOffset.Rotated(rotation)))
+        if (kind == ThingKind.BeehiveCokeOven && !DryFootprint(p, BeehiveCokeOven.Footprint)) return "Leave dry, open ground for the whole oven.";
+        if (!below && kind == ThingKind.Reinforced && !DryFootprint(p + World.BellowsFootprintOffset.Rotated(rotation), World.BellowsFootprintRadius))
             return "Leave dry, open ground under the furnace's bellows.";
         foreach (var hut in world.S.Things.Of(ThingKind.Hut)) {
             if (NearApproach(kind, p, rotation, Doorways.DoorPoint(hut))) return "Leave the cabin's door clear.";
@@ -275,6 +280,8 @@ public sealed class Construction(World world) {
         var delta = t.Pos - at;
         if (t.Kind == ThingKind.Farm ? Math.Abs(delta.X) < margin && Math.Abs(delta.Y) < margin : delta.LengthSquared() < margin * margin)
             return true;
+        if (kind == ThingKind.BeehiveCokeOven && !IsZone(t.Kind) && NearApproach(t.Kind, t.Pos, t.Rotation, at + BeehiveCokeOven.LoadingStand.Rotated(rotation))) return true;
+        if (t.Kind == ThingKind.BeehiveCokeOven && !IsZone(kind) && NearApproach(kind, at, rotation, BeehiveCokeOven.Stand(t))) return true;
         if (kind == ThingKind.Reinforced && t.Kind == ThingKind.StrawBed) return BellowsOverlapBed(at, rotation, t.Pos, t.Rotation);
         if (kind == ThingKind.StrawBed && t.Kind == ThingKind.Reinforced) return BellowsOverlapBed(t.Pos, t.Rotation, at, rotation);
         if (kind == ThingKind.Reinforced && FurnaceNeedsRoom(at, rotation, t.Pos,
@@ -334,10 +341,10 @@ public sealed class Construction(World world) {
         return (bellows.Abs() - half).Max(Vector2.Zero).LengthSquared() < World.BellowsFootprintRadius * World.BellowsFootprintRadius;
     }
 
-    private bool FurnaceBellowsFit(Vector2 bellows) {
-        if (!DryOpen(bellows)) return false;
+    private bool DryFootprint(Vector2 center, float radius) {
+        if (!DryOpen(center)) return false;
         for (int i = 0; i < 8; i++)
-            if (!DryOpen(bellows + Vector2.FromAngle(i * Mathf.Tau / 8) * World.BellowsFootprintRadius)) return false;
+            if (!DryOpen(center + Vector2.FromAngle(i * Mathf.Tau / 8) * radius)) return false;
         return true;
     }
 
@@ -437,6 +444,7 @@ public sealed class Construction(World world) {
         if (t.Kind == ThingKind.Tunnel) return "The tunnel is part of the cliff.";
         if (t.Kind == ThingKind.MountainStairs && t.MountainStairStage != MountainStairStage.Marked) return "The mountain stairs are part of the rock face.";
         if (t.Kind == ThingKind.Mine && world.Mines.DismantleBlock(t) is string mineBlock) return mineBlock;
+        if (t.CokeOvenLoading != null) return "Wait until the hatch is clear.";
         if (t.Kind == ThingKind.Pier && world.Piers.DismantleBlock(t) is string pierBlock) return pierBlock;
         if (t.WorkshopWork != null) return "Finish the assembly in the Workshop first.";
         if (world.GeologicalSurveys.Visit.Cabin == t.Id) return "The geologist is staying here until morning.";

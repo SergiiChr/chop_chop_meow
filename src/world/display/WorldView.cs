@@ -113,6 +113,7 @@ public partial class WorldView : Node3D {
     private Sky overheadSky = null!;
     private FirstPersonSky? previewSky;
     private Node3D scene = null!, valleyGround = null!;
+    private BeehiveCokeOvenView cokeOvens = null!;
     private BadlandsView badlands = null!;
     private TunnelView tunnelView = null!;
     private TunnelLightView tunnelLight = null!;
@@ -382,6 +383,8 @@ public partial class WorldView : Node3D {
         };
         AddChild(sun);
         scene = new Node3D(); AddChild(scene);
+        cokeOvens = new BeehiveCokeOvenView(this, scene);
+        WorkerSafetyIncidentShown += cokeOvens.ShowFall;
         people = new Node3D(); AddChild(people);
         marks = new Node3D(); AddChild(marks);
         caves = new CaveView(); AddChild(caves);
@@ -1334,6 +1337,7 @@ public partial class WorldView : Node3D {
             owlView.Sync(World, scene, dt, worldReplaced, drawsAt);
         }
         if (moved) { ShowRescueCarry(dt); ShowHeavyCarryHands(dt); ShowJointSawHands(dt); }
+        cokeOvens.Tick(dt, worldReplaced);
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         rain.Update(belowShown || tunnelShown || Layer != Layer.Surface ? Precipitation.None : World.Weather.Rain,
             To3(player.Position, player.Ground), Elapsed, this);
@@ -1736,7 +1740,7 @@ public partial class WorldView : Node3D {
             }
             if (!atRubble) entry.Tunnel.Carry(worker.TunnelStone && work == ActorAction.Carry && !state.Surface.StowsProps);
             entry.Rig.AnimateCampfireMusic(campfire.Instrument, campfire.Playing, campfire.Nodding, campfire.Beat);
-            entry.Rig.Root.Visible = DrawsWorker(worker);
+            entry.Rig.Root.Visible = DrawsWorker(worker) && !cokeOvens.Falling(worker.Id);
             entry.Rig.Headlamp?.Light(!World.Ferries.Hides(worker) && (World.Tunnel.HasRoofAt(worker.Pos) || World.Mines.PassageAt(worker.Pos) != null));
             if (!atRubble) Work(state, work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry or ActorAction.Sit or ActorAction.Perch or ActorAction.Protest
                 or ActorAction.ClimbLadder or ActorAction.PourWater or ActorAction.FillVessel ? null : assignment,
@@ -3097,6 +3101,18 @@ public partial class WorldView : Node3D {
                 bush.Fruit.Visible = berryStage > 0;
                 if (berryStage > 0) bush.Fruit.Mesh = bush.Stages[berryStage - 1];
                 prop.Body.Scale = new Vector3(1 + wobble * .04f, 1 - wobble * .03f, 1 + wobble * .04f);
+                break;
+            case BeehiveCokeOvenProp oven:
+                float coking = oven.Burning(live && t.Processing, dt);
+                ShowGlow(oven.Glow, coking);
+                oven.Light.LightEnergy = coking * (1.5f + flicker * .2f) * (.45f + night);
+                Smoke(oven, coking > 0, dt, FurnaceSmoke);
+                ActorRig? loader = live && t.CokeOvenLoading is { } load
+                    ? load.Worker ? crew.GetValueOrDefault(load.OperatorId).Rig
+                        : load.OperatorId == World.Me.Id ? playerRig : others.GetValueOrDefault(load.OperatorId)?.Rig
+                    : null;
+                if (loader?.Root.Visible == true && t.CokeOvenLoading is { } loading) cokeOvens.Load(t, oven, loader, loading.Progress);
+                else if (oven.Pan.Visible) oven.Pan.Hide();
                 break;
             case FurnaceProp furnace:
                 if (live) WorldModels.SyncFuel(furnace, t, World.Data);
