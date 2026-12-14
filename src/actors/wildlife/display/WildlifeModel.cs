@@ -65,15 +65,22 @@ internal sealed class WildlifeModel {
         float steps = (float)(distance % (stride * 4)) / stride;
         float bounce = MathF.Sin(steps * MathF.Tau * 2);
         torso.Position = Vector3.Up * ((n + s) * .5f - ground + .013f * bounce * walking - .10f * browsing);
-        torso.Rotation = new Vector3(-MathF.Atan2(n - s, front - back) + .22f * browsing, 0, MathF.Atan2(e - w, across * 2));
+        Basis slope = Basis.Identity;
+        if (footAt == null) {
+            slope = GroundBasis((n - s) / (front - back), (e - w) / (across * 2));
+            torso.Basis = slope * new Basis(Vector3.Right, .22f * browsing);
+            torso.Position -= slope.Y * (.07f * (1 - slope.Y.Y));
+        } else {
+            torso.Rotation = new Vector3(-MathF.Atan2(n - s, front - back), 0, MathF.Atan2(e - w, across * 2));
+        }
         head.Rotation = new Vector3((deer ? .042f : .065f) * bounce * walking + .66f * browsing,
             (deer ? .1f : .064f) * walking * MathF.Sin(steps * MathF.Tau * .25f), 0);
         var toAnimal = Root.Transform.AffineInverse();
-        for (int i = 0; i < legs.Length; i++) PlaceLeg(i, distance, position, heading, right, walking, toAnimal);
+        for (int i = 0; i < legs.Length; i++) PlaceLeg(i, distance, position, heading, right, walking, slope, toAnimal);
     }
 
     private void PlaceLeg(int i, double distance, Vector2 position, Vector2 heading, Vector2 right,
-        float walking, Transform3D toAnimal) {
+        float walking, Basis slope, Transform3D toAnimal) {
         var leg = legs[i];
         bool hind = i >= 2;
         // Left hind, left front, right hind, right front. The middle of stance is under the hip or shoulder.
@@ -91,20 +98,25 @@ internal sealed class WildlifeModel {
             at = at.Lerp(next, ease); forward = forward.Lerp(nextForward, ease).Normalized();
             raised = lift * MathF.Pow(MathF.Sin(swing * MathF.PI), 1.4f);
         }
-        at = (position + heading * leg.Hip.Z + right * leg.Hip.X).Lerp(at, walking);
+        if (walking < 1) at = FootAt(distance + leg.Hip.Z).Position.Lerp(at, walking);
         raised *= walking;
         leg.Hoof.Position = toAnimal * WorldView.To3(at, height(at) + raised);
-        var facing = toAnimal.Basis * WorldView.To3(forward);
-        float pitch = MathF.Atan2(height(at - forward * .035f) -
-            height(at + forward * .035f), .07f);
-        leg.Hoof.Rotation = new Vector3(pitch - .20f * raised / lift, MathF.Atan2(facing.X, facing.Z), 0);
+        float rise = height(at + forward * .035f) - height(at - forward * .035f);
+        float tilt = -.20f * raised / lift;
+        if (footAt == null) {
+            float crossRise = height(at + right * .025f) - height(at - right * .025f);
+            leg.Hoof.Basis = GroundBasis(rise / .07f, crossRise / .05f) * new Basis(Vector3.Right, tilt);
+        } else {
+            var facing = toAnimal.Basis * WorldView.To3(forward);
+            leg.Hoof.Rotation = new Vector3(MathF.Atan2(-rise, .07f) + tilt, MathF.Atan2(facing.X, facing.Z), 0);
+        }
         var ankle = leg.Hoof.Transform * (Vector3.Up * sole);
-        var hock = ankle + new Vector3(0, hockHeight, hind ? -.048f : -.012f);
+        var hock = ankle + slope * new Vector3(0, hockHeight, hind ? -.048f : -.012f);
         var hip = torso.Transform * leg.Hip;
         var down = hock - hip;
         float length = down.Length();
         var direction = down / length;
-        var bend = hind ? Vector3.Back : Vector3.Forward;
+        var bend = slope * (hind ? Vector3.Back : Vector3.Forward);
         bend = (bend - direction * direction.Dot(bend)).Normalized();
         float along = (leg.Upper * leg.Upper - leg.Shin * leg.Shin + length * length) / (length * 2);
         float flex = MathF.Sqrt(MathF.Max(0, leg.Upper * leg.Upper - along * along));
@@ -113,8 +125,18 @@ internal sealed class WildlifeModel {
         SetSegment(leg.Shank, knee, hock);
         SetSegment(leg.Pastern, hock, ankle);
 
-        (Vector2 Position, Vector2 Heading) FootAt(double along) => footAt != null ? footAt(along, leg.Hip.X)
-            : (position + heading * (float)(along - distance) + right * leg.Hip.X, heading);
+        (Vector2 Position, Vector2 Heading) FootAt(double along) {
+            if (footAt != null) return footAt(along, leg.Hip.X);
+            // A stride on a slope covers less ground on the map. The hooves still span the same distance on the rock.
+            var contact = slope * new Vector3(leg.Hip.X, 0, (float)(along - distance));
+            return (position + heading * contact.Z + right * contact.X, heading);
+        }
+    }
+
+    private static Basis GroundBasis(float forwardGrade, float acrossGrade) {
+        var forward = new Vector3(0, forwardGrade, 1).Normalized();
+        var normal = forward.Cross(new Vector3(1, acrossGrade, 0)).Normalized();
+        return new Basis(normal.Cross(forward), normal, forward);
     }
 
     private static void SetSegment(Node3D limb, Vector3 high, Vector3 low) {
