@@ -323,6 +323,7 @@ public partial class Game {
             await RunControlsMenuUIChecks(inGame: true);
             await RunPauseMenuUIChecks();
             await RunGoalUIChecks(freshGame: true);
+            await RunBadlandsWildlifeUIChecks();
             await RunTunnelUIChecks();
             await RunFirstPersonUIChecks(inGame: true);
             await RunOverheadCameraUIChecks();

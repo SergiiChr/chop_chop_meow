@@ -37,8 +37,13 @@ internal sealed class BadlandsBoars(World world) {
     internal BadlandsBoar Remember(int index) {
         if (Find(index) is { } known) return known;
         var animal = BadlandsWildlife.At(index, world.Time);
-        var boar = new BadlandsBoar { Id = index, Pos = animal.Position, Facing = animal.Heading.Angle(),
-            RouteDistance = animal.Distance, RoamSince = world.Time };
+        var boar = new BadlandsBoar {
+            Id = index,
+            Pos = animal.Position,
+            Facing = animal.Heading.Angle(),
+            RouteDistance = animal.Distance,
+            RoamSince = world.Time
+        };
         world.S.Boars.Add(boar);
         return boar;
     }

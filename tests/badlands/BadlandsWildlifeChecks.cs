@@ -48,7 +48,7 @@ internal static class BadlandsWildlifeChecks {
     private static void CheckAnApproachedBoarChargesAndHurtsThePlayer(GameData data) {
         const int index = 2;
         var world = WorldSteps.EmptyWorld(data);
-        BadlandsSteps.ApproachBoar(world, index, 4);
+        world.Player = BadlandsSteps.DryApproach(world, index, 4);
         float health = world.Health;
         world.Tick(.05f);
         var waiting = world.BadlandsAnimalAt(index);
@@ -64,7 +64,7 @@ internal static class BadlandsWildlifeChecks {
     private static void CheckABoarTakesTwoOrThreeSolidShotgunHitsAndStaysDownAfterLoading(GameData data) {
         const int index = 2;
         var world = WorldSteps.EmptyWorld(data);
-        BadlandsSteps.ApproachBoar(world, index, 4);
+        world.Player = BadlandsSteps.DryApproach(world, index, 4);
         string gun = ShotgunSteps.Arm(world, spare: 2);
         var impacts = new List<CombatImpact>();
         world.CombatImpacted = impacts.Add;
