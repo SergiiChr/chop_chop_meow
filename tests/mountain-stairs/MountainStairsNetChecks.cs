@@ -18,6 +18,8 @@ public partial class Game {
         RemoveThings(Hosted, t => t.IsResource && t.Kind != ThingKind.Water && t.Pos.DistanceSquaredTo(foot) < 16);
         Give(guest, "steel_pick");
         Warp(guest, foot + Vector2.Right * .6f);
+        string? blocked = Hosted.As(guest, () => Hosted.Construction.PlacementBlock(ThingKind.MountainStairs, foot, rotation: Mathf.Pi));
+        Require(blocked == null, $"the guest should be able to mark the stairs from the fixture position: {blocked}");
         Signal("mountain-stairs-ready");
         await Until(() => Hosted.ThingsOf(ThingKind.MountainStairs).Count == 1, "the guest marking the mountain stairs", 20);
         var site = Hosted.ThingsOf(ThingKind.MountainStairs).Single();
