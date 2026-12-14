@@ -105,7 +105,7 @@ internal static class TunnelGeometryChecks {
             foreach (int side in new[] { -1, 1 }) {
                 var at = TunnelTerrain.At(mouth - outside * 1.5f);
                 var bank = at + side * TunnelTerrain.Side * (TunnelTerrain.WideHalfWidth + 1.65f);
-                float height = valley ? TerrainView.CliffHeight(bank) : BadlandsTerrain.Height(bank);
+                float height = valley ? Terrain.CliffHeight(bank) : BadlandsTerrain.Height(bank);
                 if (height < .3f) continue;
                 var eye = WorldView.To3(at, height * .5f);
                 var direction = WorldView.To3(side * TunnelTerrain.Side);
