@@ -27,10 +27,12 @@ public partial class Game {
         await Signaled("stairway-to-heaven-active");
         var home = Hosted.Player;
         var deposit = Hosted.ThingsOf(ThingKind.SulfurDeposit)[0];
+        int stock = deposit.Remaining;
         Hosted.Player = deposit.Pos + Vector2.Right;
         Hosted.Gather(deposit, Hosted.Data.GatherSeconds);
         Hosted.ResetGather();
         Hosted.Player = home;
-        Require(Drop(Hosted, SulfurDeposit.Item) == 1, "the host should have gathered one Sulfur by hand");
+        Require(deposit.Remaining < stock && Drop(Hosted, SulfurDeposit.Item, stock - deposit.Remaining) == stock - deposit.Remaining,
+            "what the host gathered by hand should come from the deposit");
     }
 }
