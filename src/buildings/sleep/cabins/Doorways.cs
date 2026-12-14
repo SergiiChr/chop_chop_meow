@@ -50,7 +50,6 @@ public sealed class Doorways(World world) {
 
     /// <summary>Moves players inside a destroyed cabin or using its doorway to its doorstep.</summary>
     internal void Evacuate(Thing cabin) {
-        world.GeologicalSurveys.Evacuate(cabin);
         var at = Doorstep(cabin);
         foreach (var p in world.Players) MoveOutside(p);
         foreach (var p in world.S.Absent.Values) MoveOutside(p);
