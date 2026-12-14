@@ -132,6 +132,7 @@ internal static class SteamEngineChecks {
         world.Deserialize(world.Serialize());
         Require(world.Reached(SteamEngines.Item), "The completed first engine should reach the schematic’s first-build step across a save.");
         PickUp(world, world.ThingsOf(ThingKind.SteamEngine)[0]);
+        world.ResetGather();
         var stock = world.Add(ThingKind.Chest, world.Player + Vector2.Right);
         Require(world.Transfer(world.Backpack, stock.Inventory, SteamEngines.Item, 1) == 1,
             "The finished engine should move from the backpack like other components.");
