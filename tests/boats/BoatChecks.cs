@@ -12,7 +12,7 @@ internal static class BoatChecks {
         Test(CheckTwoPlayersRowOutAndLandOnTheIsland, data);
         Test(CheckTheRowboatCanSailBeyondTheSandIslandRoute, data);
         Test(CheckBothRidersAreWarnedAndCanTurnBack, data);
-        Test(CheckAnOverturnedBoatDriftsAndTwoPeopleCanBringBothBoatsHome, data, slow: true);
+        Test(CheckAnOverturnedBoatDriftsAndTwoPeopleCanBringBothBoatsHome, data);
         Test(CheckSavingDangerousWaterKeepsTheExposureAndTheAbsentPassengerDrowns, data);
         Test(CheckPassengerStepsOffWhileRowerCastsOff, data);
         Test(CheckPassengerPassesBesideTheRower, data);
@@ -57,6 +57,7 @@ internal static class BoatChecks {
         Require(!world.Dead && passenger.RespawnIn == 0 && boat.Boat.RoughSeconds == 0, "turning back in time should save both riders");
     }
 
+    /// <summary>Completes the whole rescue so it checks that both hulls can leave one another and moor separately.</summary>
     private static void CheckAnOverturnedBoatDriftsAndTwoPeopleCanBringBothBoatsHome(GameData data) {
         var world = EmptyWorld(data);
         var (pier, lost, rower, passenger) = OffshoreCrewAt(world, 353);

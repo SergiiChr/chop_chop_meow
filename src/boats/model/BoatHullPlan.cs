@@ -7,6 +7,7 @@ namespace ChopChopMeow;
 
 /// <summary>The plan of the finished hull, shared by the boat model and its deck clearance.</summary>
 internal static class BoatHullPlan {
+    /// <summary>Metres down the valley's line out to sea where this hull begins taking on dangerous water.</summary>
     internal const float RoughWaterLimit = 351;
     internal const float Stern = -1.56f, Bow = 1.65f, Gunwale = .635f;
     internal const float SideRail = .058f, TransomRail = .065f, SternpostWidth = .10f, StemWidth = .075f;

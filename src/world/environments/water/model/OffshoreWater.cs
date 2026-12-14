@@ -8,6 +8,7 @@ internal static class OffshoreWater {
     internal const float HighestWaveScale = 5;
 
     internal static bool WarnsAt(Vector2 at) => Terrain.Along(at) >= WarningLine;
+    /// <summary>Whether the centre of a hull has reached its limit. Route planners check every leg against the same line.</summary>
     internal static bool IsDangerous(Vector2 at, float hullLimit) => Terrain.Along(at) >= hullLimit;
 
     internal static float WaveScale(Vector2 at) =>
