@@ -1182,7 +1182,7 @@ public sealed partial class World {
     internal const string WinterBerries = "Berries are unavailable in winter.";
     /// <summary>Whether the season allows berries to be gathered from bushes.</summary>
     public bool BerriesAvailable => Season != Season.Winter;
-    /// <summary>The stock a player can gather now, including the seasonal availability of berries.</summary>
+    /// <summary>The stock a resource shows, with berries hidden during winter.</summary>
     public int ResourceStock(Thing thing) => thing.Kind == ThingKind.Berries && !BerriesAvailable ? 0 : thing.Remaining;
     public static string ResourceItem(Thing t) => ResourceItem(t.Kind);
     public static string ResourceItem(ThingKind kind) => GatherRules.Of(kind)?.Item ?? kind.Id();
