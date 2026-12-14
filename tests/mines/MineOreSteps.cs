@@ -13,13 +13,17 @@ internal static class MineOreSteps {
     }
 
     public static void ExcavateLayer(World world, Thing mine) {
+        int depth = mine.MineExcavated;
+        WorkMineFace(world, mine);
+        Require(mine.MineExcavated == depth + 1, "one pickaxe stroke at the mine face must excavate another layer");
+    }
+
+    public static void WorkMineFace(World world, Thing mine) {
         var passage = new MinePassage(mine);
         world.Player = passage.At(passage.OpenLength - MinePassage.StandBack);
         Require(world.CanStand(world.Player), $"the passage must be walkable up to its face at {passage.OpenLength} m");
         world.ResetGather();
-        int depth = mine.MineExcavated;
         world.Gather(mine, 2);
-        Require(mine.MineExcavated == depth + 1, $"one pickaxe stroke at {passage.OpenLength} m must excavate another layer");
     }
 
     public static int WorkOreToExhaustion(World world, Thing mine, Thing deposit) {

@@ -174,6 +174,7 @@ Simulation and data:
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
 | `src/mines/model/MineSupports.cs`, `src/mines/model/MineSafety.cs`, `src/mines/model/MineSection.cs` | Timber support points, safety settings and the collapse chance for a new section |
+| `src/mines/MineCaveIns.cs` | Cave-in rolls, closed passage, worker injuries and the incident date |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
 | `src/resources/Loose.cs` | Loose stones, sticks and the chips a pickaxe knocks off rock |
 | `src/actors/player/actions/digging/Digging.cs` | Stumps and bushes: what a felled tree leaves, the valley's bushes, digging either up and building over them |
@@ -2466,11 +2467,17 @@ At the actual 20 m face, `Mines.Excavate` calls `Schematics.ReachTimberLimit` to
 
 Dig past the timber limit still requires timber, including at 20 and 25 m. Dig without supports skips fitting timber.
 `Mines.SectionOpened` fires on the host when the first piece of rock is taken from a new 5 m section.
-It supplies the mine, the section's starting depth and one chance, from `MineSupports.CollapseChance`.
+It supplies the mine, the section's starting depth, the chance from `MineSupports.CollapseChance` and the miner if a worker opened it.
 An unsupported section has a 30% chance, while a timber-supported section at or beyond 20 m has a 5% chance.
-The section signal supplies the chance to a collapse handler. Progress saved within a section does not emit it again.
+`MineCaveIns` rolls this chance on the host. A cave-in closes the new section and destroys the nearest installed support.
+The new rubble face lies halfway from that support toward the next intact support or the portal. With no nearby installed support it lies halfway from the start of the new section to the portal.
+`MinePassage.Length` subtracts `Thing.MineRubble` from the deepest excavated ground. Ore records keep their IDs and amounts while covered, including spent deposits.
+The fall shifts players and workers off the closed floor, including players signed out in the passage. `WorkerSafety.Report` reports injuries to miners caught working at the face and sends the positional impact cue.
+The mine returns to Work safely at once. `Thing.MineLastIncidentDay` drives the entrance board and its text in the mine panel.
+The shovel clears one quarter-metre layer at a time without mining the same stone twice. Clearing uses the same support gates and `Mines.SectionOpened` risk as excavation.
+Progress saved within either kind of section does not emit the signal again. Reopening a section that has since collapsed can emit it again.
 
-An open mine saves and sends its safety setting and installed supports. A worker carries the risky-wage flag through the day,
+An open mine saves and sends its safety setting, installed supports, rubble and last incident day. A worker carries the risky-wage flag through the day,
 even after leaving the mine or returning it to Work safely. Any worker inside while either unsafe setting is active earns double
 their full wage, accounted for in dawn payment or strike debt and the previous day's profit.
 

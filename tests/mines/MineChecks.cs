@@ -32,6 +32,7 @@ public static class MineChecks {
         Test(CheckExcavatingExposesAnIndividualOreDeposit, data);
         MineOreChecks.Run(data);
         MineSupportChecks.Run(data);
+        MineCaveInChecks.Run(data);
         Test(CheckEndGoalsWantAWorkingMineOnEveryOre, data);
     }
 
@@ -354,6 +355,7 @@ public static class MineChecks {
         var mine = MarkMine(world);
         OpenMine(mine);
         Give(world, "steel_pick", 1);
+        MineCaveInSteps.SetCaveInRolls(world);
         world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
         var inward = -Cliff.Of(ThingKind.Iron).Face;
         world.Player = mine.Pos + inward * 4.5f;

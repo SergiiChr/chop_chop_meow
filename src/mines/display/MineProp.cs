@@ -8,4 +8,6 @@ public sealed class MineProp : Prop {
     internal MinePassageView Passage = null!;
     public readonly LocalClock Built = new(2);
     public OmniLight3D Light = null!;
+    internal Label3D IncidentBoard = null!;
+    internal int ShownIncidentDays = int.MinValue;
 }

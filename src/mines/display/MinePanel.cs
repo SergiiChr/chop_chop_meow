@@ -53,16 +53,18 @@ public partial class MinePanel(PageTools tools, Thing subject) : ThingPage(tools
             var hats = new WorkerHats(data.Workers, "miner"); AddChild(hats);
             var depth = Style.Wrapped("", 14, Style.Beige);
             AddChild(depth);
-            live.Watch(() => thing.MineExcavated, _ => {
-                var passage = new MinePassage(thing);
-                depth.Text = $"Passage · {passage.OpenLength:0.##} m";
-            });
+            live.Watch(() => MinePassage.Length(thing), length => depth.Text = $"Passage · {length:0.##} m");
             var ore = Style.Wrapped("", 14, Style.Beige);
             AddChild(ore);
-            live.Watch(() => (FullyExcavated: thing.MineExcavated >= MinePassage.ExcavationLimit, HasOre: world.Mines.HasExposedOre(thing)), state => {
-                ore.Text = state.HasOre ? "Mine exposed ore deposits with a pickaxe."
+            live.Watch(() => (Clearing: thing.MineRubble > 0, FullyExcavated: Mines.Finished(thing), HasOre: world.Mines.HasExposedOre(thing)), state => {
+                ore.Text = state.Clearing ? "Clear mine rubble with a shovel. Fit replacement supports as the passage reopens."
+                    : state.HasOre ? "Mine exposed ore deposits with a pickaxe."
                     : state.FullyExcavated ? "The mine is exhausted." : "Excavate farther to expose ore deposits.";
             });
+            var board = Style.Wrapped("", 14, Style.Beige);
+            board.Name = "mine_incident_board";
+            AddChild(board);
+            live.Watch(() => MineCaveIns.DaysSinceIncident(thing, world.Day), days => board.Text = MineCaveIns.BoardText(days));
             Safety();
             var row = Well(new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center });
             row.AddThemeConstantOverride("separation", 28);

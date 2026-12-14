@@ -15,6 +15,7 @@ internal sealed partial class MinePassageView : Node3D {
     private static readonly Mesh PassageRoof = MineShape.Passage(MinePassage.HalfWidth, MinePassage.HalfWidth, MinePassage.Ceiling, MinePassage.Ceiling, true, false);
 
     private readonly Node3D throat, interior, face;
+    private readonly Node3D rubble;
     private readonly MeshInstance3D throatWall, wall, throatRoof, roof, cutBed;
     private readonly OmniLight3D light;
     private readonly (Node3D Frame, MeshInstance3D Header)[] timber = new (Node3D, MeshInstance3D)[MineSupports.LastSupport / MineSupports.Interval];
@@ -35,6 +36,8 @@ internal sealed partial class MinePassageView : Node3D {
         roof = Add(interior, PassageRoof, MineShape.Rock, Vector3.Zero);
         face = Pivot(this, Vector3.Zero);
         Add(face, MineShape.Face, MineShape.Rock, Vector3.Zero);
+        rubble = Pivot(face, Vector3.Zero);
+        BuildRubble(rubble);
         light = WorldModels.Light(face, new Vector3(0, 1.7f, 1.45f), 4.6f);
         light.LightColor = new Color("d2bda0");
         for (int i = 0; i < timber.Length; i++) {
@@ -47,14 +50,33 @@ internal sealed partial class MinePassageView : Node3D {
             var header = Box(frame, new Vector3(2 * MinePassage.HalfWidth, post, post), new Vector3(0, top, 0), Timber);
             timber[i] = (frame, header);
         }
-        Update(MinePassage.StarterLength, false, false, 0);
+        Update(MinePassage.StarterLength, false, false, 0, false);
+    }
+
+    private static void BuildRubble(Node3D parent) {
+        var gray = Stone("7d766a", .94f);
+        var tan = Stone("998977", .94f);
+        var random = new System.Random(1472);
+        for (int row = 0; row < 4; row++) {
+            int count = row % 2 == 0 ? 5 : 4;
+            for (int col = 0; col < count; col++) {
+                float x = ((col + .5f) / count - .5f) * 2.64f + (random.NextSingle() - .5f) * .26f;
+                float y = .16f + row * .48f + (random.NextSingle() - .5f) * .30f;
+                float z = .25f - row * .16f + (random.NextSingle() - .5f) * .28f;
+                var rock = Add(parent, NatureShape.RollingStone(random.Next(8)), (col + row) % 3 == 0 ? tan : gray, new Vector3(x, y, z));
+                rock.Scale = new Vector3(.28f + random.NextSingle() * .22f, .23f + random.NextSingle() * .23f, .29f + random.NextSingle() * .13f);
+                rock.RotationDegrees = new Vector3(random.Next(115), random.Next(360), random.Next(95));
+            }
+        }
     }
 
     public void Warm() {
         timber[0].Frame.Visible = true;
+        rubble.Visible = true;
     }
 
-    public void Update(float openLength, bool cutaway, bool occupied, int installed) {
+    public void Update(float openLength, bool cutaway, bool occupied, int installed, bool collapsed) {
+        rubble.Visible = collapsed;
         if (shownTimber != installed || cut != cutaway) {
             shownTimber = installed;
             for (int i = 0; i < timber.Length; i++) {

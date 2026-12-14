@@ -45,9 +45,24 @@ internal static class MineModel {
         for (int i = 0; i < 4; i++) Sphere(supplies, .17f, new Vector3(-1.35f + (i % 2) * .26f, .1f + (i / 2) * .18f, -.2f + (i % 2) * .1f), Stone("a3a7a3", .9f), new Vector3(1.2f, .7f, 1), 6);
         for (int i = 0; i < 3; i++) Box(supplies, new Vector3(.12f, .06f, .5f), new Vector3(-1.3f, .03f + i * .06f, -1f), Metal("c2c9c9", .4f, .6f), new Vector3(0, i * 12, 0));
         prop.Supplies = supplies;
-        // A timber frame with a plank hood and a warning board.
+        // A timber frame with a plank hood and a board beside the portal.
         var frame = Pivot(body, new Vector3(0, 0, PortalDepth));
         Add(frame, MineShape.Portal, MineShape.Timber, Vector3.Zero);
+        var board = Pivot(frame, new Vector3(-1.35f, 0, .68f));
+        var wood = Wood("805c42");
+        Box(board, new Vector3(.08f, 1.22f, .08f), new Vector3(0, .61f, 0), wood);
+        Box(board, new Vector3(1.13f, .52f, .06f), new Vector3(0, 1.15f, .05f), wood);
+        Box(board, new Vector3(1.03f, .42f, .02f), new Vector3(0, 1.15f, .082f), Mat("313831"));
+        prop.IncidentBoard = new Label3D {
+            Text = MineCaveIns.BoardText(0, onSign: true),
+            Position = new Vector3(0, 1.15f, .097f),
+            FontSize = 42,
+            PixelSize = .00245f,
+            OutlineSize = 0,
+            Modulate = new Color("fff0cf"),
+            Shaded = true
+        };
+        board.AddChild(prop.IncidentBoard);
         // A lantern hangs from the header on a hook; its flame and light burn only while someone works.
         var lantern = Pivot(frame, new Vector3(.55f, 1.46f, .32f));
         var iron = Metal("2f3134", .5f, .6f);

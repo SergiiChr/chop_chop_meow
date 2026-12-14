@@ -81,6 +81,7 @@ internal static class MineOreChecks {
             var mine = world.Add(ThingKind.Mine, cliff.MineSpot);
             OpenMine(mine);
             world.Player = Mines.Door(mine);
+            MineCaveInSteps.SetCaveInRolls(world);
             world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
             Give(world, "steel_pick");
             var item = World.ResourceItem(cliff.Ore);
@@ -110,6 +111,7 @@ internal static class MineOreChecks {
         OpenMine(mine);
         Give(world, "steel_pick");
         world.Player = Mines.Door(mine);
+        MineCaveInSteps.SetCaveInRolls(world);
         world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
         while (mine.MineExcavated < 13) ExcavateLayer(world, mine);
         var first = world.ThingsOf(ThingKind.Iron)[0];

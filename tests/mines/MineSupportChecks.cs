@@ -48,7 +48,8 @@ internal static class MineSupportChecks {
         Give(world, "wood", 1);
         Require(world.Mines.Supply(mine, "wood", 1) == 1, "Supply can take timber for digging past the timber limit");
         var sections = new List<MineSection>();
-        world.Mines.SectionOpened += (_, section) => sections.Add(section);
+        world.Mines.SectionOpened += (_, section, _) => sections.Add(section);
+        MineCaveInSteps.SetCaveInRolls(world);
         world.Mines.SetSafety(mine, MineSafety.DigPastTimberLimit);
         Work(world, 40, () => new MinePassage(mine).OpenLength > 20);
         Require(sections.SequenceEqual([new MineSection(20, .05f)]) && mine.MineTimberSupports == 0b1111,
@@ -88,7 +89,8 @@ internal static class MineSupportChecks {
         Require(world.Mines.SupportBlock(mine) == MineSupports.NeedsTimber, "digging past the timber limit still requires timber");
         world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
         var risks = new List<MineSection>();
-        world.Mines.SectionOpened += (_, section) => risks.Add(section);
+        MineCaveInSteps.SetCaveInRolls(world);
+        world.Mines.SectionOpened += (_, section, _) => risks.Add(section);
         for (int i = 0; i < 22; i++) ExcavateLayer(world, mine);
         Require(risks.SequenceEqual([new MineSection(5, .30f), new MineSection(10, .30f)]) && mine.MineTimberSupports == 0,
             "the unsupported setting must report 30% once per section and install no timber");

@@ -1596,7 +1596,8 @@ public static class ActorAnimation {
         Inventory backpack,
         bool sprinting = false,
         RecipeDef? crafting = null,
-        bool fitting = false) {
+        bool fitting = false,
+        bool clearingMine = false) {
         if (moving && Barrel.FilledIn(backpack) != null) return ActorAction.Walk;
         if (moving) return sprinting ? ActorAction.Run : ActorAction.Jog;
         if (!gathering || resourceKind == null) return crafting == null ? ActorAction.Idle : crafting.Tool == "mortar" ? ActorAction.Grind : ActorAction.Craft;
@@ -1607,8 +1608,7 @@ public static class ActorAnimation {
             ThingKind.LeafSpot when backpack["rake"] > 0 => ActorAction.Rake,
             ThingKind.Berries or ThingKind.Water or ThingKind.WolfCorpse or ThingKind.LeafSpot or ThingKind.Nettle => ActorAction.Gather,
             ThingKind.Stump or ThingKind.Bush or ThingKind.Hole => backpack["steel_shovel"] > 0 ? ActorAction.Dig : ActorAction.Idle,
-            // A hammer fits the portal frame and a pickaxe excavates the mine face.
-            ThingKind.Mine => fitting ? ActorAction.Hammer : ActorAction.SteelMine,
+            ThingKind.Mine => fitting ? ActorAction.Hammer : clearingMine ? ActorAction.Dig : ActorAction.SteelMine,
             ThingKind.Tunnel when backpack["steel_pick"] > 0 => ActorAction.SteelMine,
             ThingKind.Pier => fitting ? ActorAction.Hammer : ActorAction.Idle,
             _ => ActorAction.Idle
@@ -1674,7 +1674,7 @@ public static class ActorAnimation {
             WorkerWorkState.Pumping => assignment?.Kind == ThingKind.Pump ? ActorAction.PumpWater : ActorAction.Pump,
             WorkerWorkState.Hammering when assignment != null && (World.Worked(assignment.Kind) || assignment.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) => StationAction(assignment, data),
             WorkerWorkState.Digging when assignment?.Kind == ThingKind.Tunnel && worker.Tool == "steel_shovel" => ActorAction.Dig,
-            WorkerWorkState.Digging when assignment?.Kind == ThingKind.Mine => ActorAction.SteelMine,
+            WorkerWorkState.Digging when assignment?.Kind == ThingKind.Mine => worker.Tool == "steel_shovel" ? ActorAction.Dig : ActorAction.SteelMine,
             WorkerWorkState.Digging => ActorAction.Mine,
             _ => ActorAction.Idle
         };

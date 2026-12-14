@@ -38,18 +38,28 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
 
     /// <summary>Review a mine with a real crew excavating and carrying stone to accepting storage.</summary>
     private void MineReview() {
+        bool caveIn = Launch.Has("--mine-cave-in");
         var stage = int.TryParse(Launch.Value("--mine-stage"), out int n) && Enum.IsDefined((MineStage)n) ? (MineStage)n : MineStage.Open;
         var cliff = Cliff.Of(Kinds.Parse(Launch.Value("--mine-ore")) ?? ThingKind.Iron);
         world.Player = cliff.MineSpot + cliff.Face * 3;
         var mine = world.Construction.Build(ThingKind.Mine, cliff.MineSpot)!;
         mine.MineStage = stage;
         if (stage == MineStage.Supplied) mine.Progress = world.Mines.StageSeconds / 2;
-        int supply = (int)Math.Clamp(Launch.Number("--mine-supply", 0), 0, MineSupports.LastSupport / MineSupports.Interval);
+        int supply = caveIn ? 2 : (int)Math.Clamp(Launch.Number("--mine-supply", 0), 0, MineSupports.LastSupport / MineSupports.Interval);
         if (stage == MineStage.Open && supply > 0) {
             world.S.Backpack.Add(MineSupports.Timber, supply);
             world.Mines.Supply(mine, MineSupports.Timber, supply);
         }
         world.SetFilter(world.Add(ThingKind.Chest, mine.Pos + cliff.Face * 3 + cliff.Along * 2), Inventory.Everything, false, true);
+        if (caveIn) {
+            // Seed only this review. Its first two unsupported sections both collapse if the player opens them.
+            world.Mines.CaveIns.Rolls = new Random(1);
+            var rack = world.Add(ThingKind.Toolstation, mine.Pos + cliff.Face * 4 - cliff.Along * 2);
+            world.SetFilter(rack, Inventory.Everything, false, true);
+            rack.Inventory.Add("steel_shovel", 3);
+            world.S.Backpack.Add(MineSupports.Timber, 2);
+            world.S.Backpack.Add("steel_shovel", 1);
+        }
         var entrance = new MinePassage(mine);
         foreach (var w in world.Workers) world.Assign(w, null);
         if (!Launch.Has("--idle")) foreach (var w in world.Workers.Take(3)) {
@@ -61,9 +71,13 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 world.SetDuty(w, mine, JobKind.Mine, true);
             } else world.Assign(w, mine);
         }
-        world.S.Time = world.Data.DaySeconds * (Launch.Has("--night") ? .55f : .2f);
-        int steps = (int)(4 * Math.Clamp(Launch.Number("--mine-seconds", 20), 0, 180));
-        for (int i = 0; i < steps; i++) world.Tick(.25f);
+        world.S.Time = world.Data.DaySeconds * (caveIn ? .12f : Launch.Has("--night") ? .55f : .2f);
+        int steps = (int)(4 * Math.Clamp(Launch.Number("--mine-seconds", caveIn ? 180 : 20), 0, 180));
+        for (int i = 0; i < steps && (!caveIn || MinePassage.Length(mine) < 15); i++) world.Tick(.25f);
+        if (Launch.Value("--mine-cave-in") == "waiting") {
+            world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+            for (int i = 0; i < 320 && (mine.MineLastIncidentDay == 0 || MinePassage.Length(mine) < 10); i++) world.Tick(.25f);
+        }
         if (Launch.Has("--panel")) panel.Select(mine); else panel.Close();
         var passage = new MinePassage(mine);
         world.Player = Launch.Has("--mine-exterior") ? passage.At(-5.3f) : passage.At(passage.OpenLength - 2.2f);

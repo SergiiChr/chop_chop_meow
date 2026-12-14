@@ -342,6 +342,7 @@ public partial class WorldView : Node3D {
         scene = new Node3D(); AddChild(scene);
         cokeOvens = new BeehiveCokeOvenView(this, scene);
         WorkerSafetyIncidentShown += cokeOvens.ShowFall;
+        WorkerSafetyIncidentShown += ShowMineCaveIn;
         people = new Node3D(); AddChild(people);
         marks = new Node3D(); AddChild(marks);
         caves = new CaveView(); AddChild(caves);
@@ -478,6 +479,17 @@ public partial class WorldView : Node3D {
     internal void ShowWorkerSafetyIncident(WorkerSafetyIncident incident) {
         if (World.Caves.Underground || World.Player.DistanceSquaredTo(incident.At) > World.Data.SightRadius * World.Data.SightRadius) return;
         WorkerSafetyIncidentShown?.Invoke(incident);
+    }
+
+    private void ShowMineCaveIn(WorkerSafetyIncident incident) {
+        if (incident.Kind != ThingKind.Mine || incident.Cue != MineCaveIns.Cue || World.Find(incident.StationId) is not Thing mine) return;
+        var passage = new MinePassage(mine);
+        var outward = -To3(passage.Inward);
+        for (int side = -1; side <= 1; side++) {
+            var at = To3(incident.At + passage.Right * (side * .78f));
+            Burst(at + Vector3.Up * 2.05f, Mat("8e8476"), 9, 4.1f, .85f, 13, .14f, push: outward - Vector3.Up * 1.25f);
+            Burst(at + Vector3.Up * .43f, FallDust, 9, 2.5f, 1.45f, -.2f, .29f, 1.8f, push: outward);
+        }
     }
 
     // Made once: passing a plain string converts it to a new StringName on every call.
@@ -891,6 +903,7 @@ public partial class WorldView : Node3D {
 
     private static readonly Aabb MineFacePick = new(new Vector3(-MinePassage.HalfWidth, 0, -.05f),
         new Vector3(2 * MinePassage.HalfWidth, MinePassage.Ceiling, MineShape.FaceThickness + .05f));
+    private static readonly Aabb MineRubblePick = MineFacePick.Expand(new Vector3(0, 0, -.55f));
 
     /// <summary>The rock face under the cursor in an open mine.</summary>
     internal Thing? PickMineFace(Vector2 screen, out float distance) {
@@ -908,15 +921,17 @@ public partial class WorldView : Node3D {
             var offset = origin - To3(passage.Face);
             var start = new Vector3(offset.Dot(right), offset.Y, offset.Dot(inward));
             var ray = new Vector3(direction.Dot(right), direction.Y, direction.Dot(inward));
-            if (RayBox(start, ray, MineFacePick, out distance)) return mine;
+            if (RayBox(start, ray, mine.MineRubble > 0 ? MineRubblePick : MineFacePick, out distance)) return mine;
         }
         distance = float.MaxValue;
         return null;
     }
 
     private bool ShowsMineDeposit(Thing deposit) {
-        if (deposit.MineDepositOf == 0 || deposit.MineDepositOf == mineCutaway) return true;
-        if (!FirstPerson || World.Mines.DepositPassage(deposit) is not MinePassage passage) return false;
+        if (deposit.MineDepositOf == 0) return true;
+        if (World.Mines.DepositPassage(deposit) is not MinePassage passage) return false;
+        if (deposit.MineDepositOf == mineCutaway) return true;
+        if (!FirstPerson) return false;
         float depth = passage.Depth(World.Player);
         return depth >= -2.5f && depth < passage.OpenLength && Math.Abs(passage.Across(World.Player)) <= MinePassage.HalfWidth;
     }
@@ -1217,7 +1232,7 @@ public partial class WorldView : Node3D {
             playerRig = MakePlayerRig(playerShirt, true);
         }
         bool moving = World.Me.SurfaceCrossing.LandingMovement ?? (World.Player.DistanceSquaredTo(player.Position) > .000001f);
-        ActorAction action = ActorAnimation.PlayerAction(GatheringTarget?.Kind, Gathering, moving, World.S.Backpack, World.Me.Sprinting, World.CraftRate > 0 ? HandRecipe(World.Me) : null, Fitting(GatheringTarget));
+        ActorAction action = ActorAnimation.PlayerAction(GatheringTarget?.Kind, Gathering, moving, World.S.Backpack, World.Me.Sprinting, World.CraftRate > 0 ? HandRecipe(World.Me) : null, Fitting(GatheringTarget), GatheringTarget is { MineRubble: > 0 });
         Thing? subject = Gathering ? GatheringTarget : null;
         Vector2 target = GatherFacing(subject, World.Player);
         // Under a low ceiling nobody jogs.
@@ -1505,7 +1520,7 @@ public partial class WorldView : Node3D {
                 : p.Pos.DistanceSquaredTo(state.Position) > .000001f;
             var target = World.Find(p.GatherTarget) ?? GroundHoles.AnimationTarget(p);
             bool gathering = target != null && p.Pos.DistanceTo(World.GatherAt(target, p.Pos)) < 2.5f;
-            var action = ActorAnimation.PlayerAction(target?.Kind, gathering, moving, p.Backpack, p.Sprinting, HandRecipe(p), Fitting(target));
+            var action = ActorAnimation.PlayerAction(target?.Kind, gathering, moving, p.Backpack, p.Sprinting, HandRecipe(p), Fitting(target), target is { MineRubble: > 0 });
             var subject = gathering ? target : null;
             var facing = GatherFacing(subject, p.Pos);
             if (other.PulseRemaining > 0 && (!moving || ActorAnimation.SwingsOnTheMove(other.Pulse))) {
@@ -1809,6 +1824,7 @@ public partial class WorldView : Node3D {
         if (subject.Kind == ThingKind.Mine) {
             var passage = new MinePassage(subject);
             if (action is ActorAction.Mine or ActorAction.SteelMine) return To3(passage.StrikeFrom(state.Position), .95f);
+            if (action == ActorAction.Dig) return To3(passage.StrikeFrom(state.Position));
             if (action == ActorAction.Hammer) return To3(passage.At(-.05f, passage.Across(state.Position) < 0 ? -.83f : .83f), 1.2f);
         }
         if (action == ActorAction.Hammer && subject.Kind == ThingKind.Tunnel) return TunnelProject.LiningStrike(state.Position);
@@ -2025,7 +2041,8 @@ public partial class WorldView : Node3D {
             // The look records details remembered in fog and whether a cabin's windows light up at night.
             float progress = t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage
                 : t.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.WolfCorpse || t.IsDug ? t.Progress : 0;
-            var look = (t.Pos, t.Remaining, progress, t.MineStage, t.MineExcavated, t.MineTimberSupports, t.PierStage, t.FarmStage,
+            var look = (t.Pos, t.Remaining, progress, t.MineStage, MinePassage.Length(t), t.MineTimberSupports,
+                MineCaveIns.DaysSinceIncident(t, World.Day), t.PierStage, t.FarmStage,
                 t.Compost, t.Kind == ThingKind.Hut && dark, live);
             if (!live && prop.Seen && prop.Look == look) continue;
             Show(prop, true);
@@ -2588,7 +2605,12 @@ public partial class WorldView : Node3D {
                 bool cut = t.Id == mineCutaway;
                 var passage = new MinePassage(t);
                 bool inside = live && passage.Contains(World.Player);
-                mine.Passage.Update(passage.OpenLength, cut, inside, t.MineTimberSupports);
+                mine.Passage.Update(passage.OpenLength, cut, inside, t.MineTimberSupports, t.MineRubble > 0);
+                int days = MineCaveIns.DaysSinceIncident(t, World.Day);
+                if (mine.ShownIncidentDays != days) {
+                    mine.ShownIncidentDays = days;
+                    mine.IncidentBoard.Text = MineCaveIns.BoardText(days, onSign: true);
+                }
                 mine.Outline.Visible = !finished && !cut;
                 mine.Supplies.Visible = t.MineStage == MineStage.Supplied;
                 mine.SupplyTimber.Visible = mine.Supplies.Visible || finished && live && t.Inventory[MineSupports.Timber] > 0;
