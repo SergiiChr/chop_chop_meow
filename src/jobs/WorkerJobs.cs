@@ -12,6 +12,7 @@ public sealed partial class World {
     private void WorkJobs(Worker w, float dt) {
         if (w.CanningHaulTarget != 0 && w.Bag.Count == 0) Emptied(w);
         if (tunnelJobs.DeliverStone(w, dt)) return;
+        if (w.MineSupportFor != 0 && Mines.CarrySupport(w, dt)) return;
         // A load nothing takes stays in hand, its status kept as what holds the worker up, while they do the jobs that need no hands.
         if (w.Bag.Count > 0 && !w.Loading && Deliver(w, dt)) return;
         string? held = w.Bag.Count > 0 && !w.Loading ? w.Status : null;
@@ -122,6 +123,7 @@ public sealed partial class World {
         w.Destination = dest.Id; w.Status = Phrase("Carrying ", NameIn(w.Bag, item), " → ", Data.Name(dest.Kind));
         var stand = dest.Kind switch {
             ThingKind.Pier => PierSite.Approach(dest),
+            ThingKind.Mine => Mines.Door(dest),
             ThingKind.TunnelSpot => dest.Pos - TunnelTerrain.Side * .65f,
             _ => dest.Pos
         };

@@ -80,6 +80,10 @@ public partial class Game {
         Require(ShowsChild(panel.Workers, "job_build"), "the mine should offer Build while the frame needs fitting");
         mine.MineStage = MineStage.Open;
         await Until(() => ShowsChild(panel, "output_stone") && !HasLabel(panel, "Stage 2 · Fit the frame"), "the open mine page showing the mine's outputs once it opens", 3);
+        Require(ShowsChild(panel, "support_supply") &&
+            OnPage("mine_safety") is OptionButton { Selected: 0 } safety &&
+            safety.GetItemText(0) == "Work safely" && safety.GetItemText(1) == "Dig past the timber limit" &&
+            safety.GetItemText(2) == "Dig without supports", "the open mine must offer Supply and the three safety settings");
         Require(!ShowsChild(panel.Workers, "job_build") && ShowsChild(panel.Workers, "job_haul") && ShowsChild(panel.Workers, "job_mine"),
             "an open mine should offer Haul and Mine without Build");
         var miner = AddWorker(Hosted, Mines.Door(mine));

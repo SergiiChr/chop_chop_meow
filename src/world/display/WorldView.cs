@@ -2025,7 +2025,7 @@ public partial class WorldView : Node3D {
             // The look records details remembered in fog and whether a cabin's windows light up at night.
             float progress = t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage
                 : t.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.WolfCorpse || t.IsDug ? t.Progress : 0;
-            var look = (t.Pos, t.Remaining, progress, t.MineStage, t.MineExcavated, t.PierStage, t.FarmStage,
+            var look = (t.Pos, t.Remaining, progress, t.MineStage, t.MineExcavated, t.MineTimberSupports, t.PierStage, t.FarmStage,
                 t.Compost, t.Kind == ThingKind.Hut && dark, live);
             if (!live && prop.Seen && prop.Look == look) continue;
             Show(prop, true);
@@ -2588,9 +2588,10 @@ public partial class WorldView : Node3D {
                 bool cut = t.Id == mineCutaway;
                 var passage = new MinePassage(t);
                 bool inside = live && passage.Contains(World.Player);
-                mine.Passage.Update(passage.OpenLength, cut, inside);
+                mine.Passage.Update(passage.OpenLength, cut, inside, t.MineTimberSupports);
                 mine.Outline.Visible = !finished && !cut;
                 mine.Supplies.Visible = t.MineStage == MineStage.Supplied;
+                mine.SupplyTimber.Visible = mine.Supplies.Visible || finished && live && t.Inventory[MineSupports.Timber] > 0;
                 mine.Frame.Visible = finished || stageShare > 0;
                 mine.Frame.Scale = new Vector3(1, finished ? 1 : Math.Max(.05f, stageShare), 1);
                 mine.Fire.Visible = finished && live;

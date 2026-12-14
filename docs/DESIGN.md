@@ -173,6 +173,7 @@ Simulation and data:
 | `src/piers/display/PierPanel.cs` | Pier supply slots, dry-dock progress, jobs, shed controls, and dock icons |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
+| `src/mines/model/MineSupports.cs`, `src/mines/model/MineSafety.cs`, `src/mines/model/MineSection.cs` | Timber support points, safety settings and the collapse chance for a new section |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
 | `src/resources/Loose.cs` | Loose stones, sticks and the chips a pickaxe knocks off rock |
 | `src/actors/player/actions/digging/Digging.cs` | Stumps and bushes: what a felled tree leaves, the valley's bushes, digging either up and building over them |
@@ -2456,6 +2457,22 @@ Spent deposits keep their records. A fully excavated passage with no ore left is
 Workers use different places across the face, visibly step forward as it recedes, then walk out through the mouth when carrying stone.
 The mine stops advancing when stone output is full and reports once if there is nowhere to take it.
 The fitted frame drops Build duties and keeps Haul and Mine. `MinePanel` lights the hard hats for workers at the face.
+
+The open mine uses its former frame-material inventory for Supply. A miner takes Wood at the doorway,
+carries it in their normal load slot, and uses it to fit a timber support. The mine stores one bit per installed timber support.
+The passage is safe for the first 5 m. Work safely stops before opening a section at 5, 10 or 15 m until its support is fitted,
+and stops at 20 m for steel. Missing earlier timber must be fitted when returning from Dig without supports.
+At the actual 20 m face, `Mines.Excavate` calls `Schematics.ReachTimberLimit` to reveal Steel supports and unlock the Metalworking book.
+
+Dig past the timber limit still requires timber, including at 20 and 25 m. Dig without supports skips fitting timber.
+`Mines.SectionOpened` fires on the host when the first piece of rock is taken from a new 5 m section.
+It supplies the mine, the section's starting depth and one chance, from `MineSupports.CollapseChance`.
+An unsupported section has a 30% chance, while a timber-supported section at or beyond 20 m has a 5% chance.
+The section signal supplies the chance to a collapse handler. Progress saved within a section does not emit it again.
+
+An open mine saves and sends its safety setting and installed supports. A worker carries the risky-wage flag through the day,
+even after leaving the mine or returning it to Work safely. Any worker inside while either unsafe setting is active earns double
+their full wage, accounted for in dawn payment or strike debt and the previous day's profit.
 
 ### The ferry to Town
 

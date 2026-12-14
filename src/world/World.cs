@@ -147,6 +147,9 @@ public sealed class Thing {
     public MineStage MineStage { get; set; }
     /// <summary>How many quarter-metre steps of rock have been excavated beyond the entrance.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MineExcavated { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public MineSafety MineSafety { get; set; }
+    /// <summary>One bit per timber support point from the mouth inward.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MineTimberSupports { get; set; }
     /// <summary>The mine in whose passage this deposit was exposed, or zero for surface resources.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MineDepositOf { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public PierStage PierStage { get; set; }
@@ -310,6 +313,10 @@ public sealed class Worker : ITraveller {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool TunnelPickup { get; set; }
     public float Timer { get; set; }
     public float WageDebt { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool UnsafeMineWage { get; set; }
+    [JsonIgnore] public int WageDue => UnsafeMineWage ? 2 * Wage : Wage;
+    /// <summary>The mine whose timber support this worker is carrying from Supply.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MineSupportFor { get; set; }
     /// <summary>Coins due at each dawn, fixed by the hiring offer.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Wage { get; set; } = 8;
     /// <summary>
@@ -393,7 +400,7 @@ public sealed class SaveState {
     /// Raised whenever a change would make saves written before it load wrong.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 40;
+    public int Version { get; set; } = 41;
     public ThingList Things { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
@@ -728,7 +735,7 @@ public sealed partial class World {
     public int DailyWages {
         get {
             int wages = 0;
-            foreach (var w in S.Workers) wages += w.Wage;
+            foreach (var w in S.Workers) wages += w.WageDue;
             return wages;
         }
     }
@@ -3088,8 +3095,11 @@ public sealed partial class World {
     public void PayWages() {
         foreach (var w in S.Workers) {
             // A striking worker does not work, so no further wages are added until the strike is settled.
-            if (w.WageDebt > 0) continue;
-            if (!PayWage(w.Wage)) { float due = w.WageDebt = w.Wage; Say($"{w.Name} is on strike: {due:0} coins owed. Pay or dismiss them at the trading post."); }
+            int due = w.WageDue;
+            w.UnsafeMineWage = false;
+            if (w.WageDebt > 0 || PayWage(due)) continue;
+            w.WageDebt = due;
+            Say($"{w.Name} is on strike: {due} coins owed. Pay or dismiss them at the trading post.");
         }
     }
     public void SettleDebt(Worker w) {
@@ -3218,7 +3228,8 @@ public sealed partial class World {
         BindWaitingHotbars();
         if (dawn) {
             // Workers on strike are not charged, so their wage does not count against the day.
-            int wages = S.Workers.Where(w => w.WageDebt <= 0).Sum(w => w.Wage);
+            int wages = 0;
+            foreach (var worker in S.Workers) if (worker.WageDebt <= 0) wages += worker.WageDue;
             PayWages(); CloseDay(wages); S.WageDay = day; Say(Phrase("Day ", Number(day), "."));
             LeafSpots.AtDawn();
             Holes.AtDawn();
@@ -3275,6 +3286,7 @@ public sealed partial class World {
         CampfireMusic.Begin();
         crew.Clear(); crew.AddRange(S.Workers);
         foreach (var w in crew) WorkerTick(w, dt);
+        Mines.RecordUnsafePresence();
         CokeOven.TickLoading(dt);
         CampfireMusic.Finish(S.Time);
         Piers.ReleaseIdleWorkers();
@@ -3446,7 +3458,7 @@ public sealed partial class World {
             if (!S.Remembered.TryGetValue(t.Id, out var memory)) S.Remembered[t.Id] = memory = new Thing { Id = t.Id, Kind = t.Kind, Rotation = t.Rotation, BedBuiltAt = t.BedBuiltAt };
             memory.RememberedPlumbing = t.PlumbingInstalled;
             memory.Compost = t.Compost;
-            memory.Pos = t.Pos; memory.Remaining = t.Remaining; memory.Keep = t.Keep; memory.Progress = t.Progress; memory.MineStage = t.MineStage; memory.MineExcavated = t.MineExcavated; memory.PierStage = t.PierStage; memory.FarmStage = t.FarmStage; memory.OfTree = t.OfTree; memory.TreeStage = t.TreeStage;
+            memory.Pos = t.Pos; memory.Remaining = t.Remaining; memory.Keep = t.Keep; memory.Progress = t.Progress; memory.MineStage = t.MineStage; memory.MineExcavated = t.MineExcavated; memory.MineTimberSupports = t.MineTimberSupports; memory.PierStage = t.PierStage; memory.FarmStage = t.FarmStage; memory.OfTree = t.OfTree; memory.TreeStage = t.TreeStage;
             memory.MineDepositOf = t.MineDepositOf;
         }
     }

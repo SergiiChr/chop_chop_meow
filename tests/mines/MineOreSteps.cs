@@ -4,6 +4,14 @@ using static SetupSteps;
 
 /// <summary>Hands-on work at a face and the ore it uncovers.</summary>
 internal static class MineOreSteps {
+    public static Thing OpenIronMine(World world) {
+        var cliff = Cliff.Of(ThingKind.Iron);
+        var mine = world.Add(ThingKind.Mine, cliff.MineSpot);
+        OpenMine(mine);
+        world.Player = Mines.Door(mine);
+        return mine;
+    }
+
     public static void ExcavateLayer(World world, Thing mine) {
         var passage = new MinePassage(mine);
         world.Player = passage.At(passage.OpenLength - MinePassage.StandBack);

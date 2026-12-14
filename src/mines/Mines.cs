@@ -8,6 +8,8 @@ namespace ChopChopMeow;
 /// Mines in <paramref name="world"/>: mark a passage at a cliff, fit its portal, and excavate farther with pickaxes.
 /// </summary>
 public sealed class Mines(World world) {
+    /// <summary>Runs on the host after the first stone is removed from each new section.</summary>
+    internal event Action<Thing, MineSection>? SectionOpened;
     internal const string DiggingTool = "pickaxe", FittingTool = "hammer";
     /// <summary>How far from a cliff a mine plan still snaps to it.</summary>
     private const float Reach = 10;
@@ -85,7 +87,11 @@ public sealed class Mines(World world) {
         return needs;
     }
     /// <summary>How much more of one material the site needs, counted without building <see cref="Needs"/>.</summary>
-    public int Need(Thing mine, string item) => mine.MineStage == MineStage.Marked && world.Data.Mine.Materials.TryGetValue(item, out int wanted) ? Math.Max(0, wanted - mine.Inventory[item]) : 0;
+    public int Need(Thing mine, string item) => mine.Kind != ThingKind.Mine ? 0 : mine.MineStage switch {
+        MineStage.Marked when world.Data.Mine.Materials.TryGetValue(item, out int wanted) => Math.Max(0, wanted - mine.Inventory[item]),
+        MineStage.Open when item == MineSupports.Timber && mine.MineExcavated < MinePassage.ExcavationLimit => MineSupports.StockRoom(mine),
+        _ => 0
+    };
     /// <summary>What a marked site waiting for its materials says it lacks.</summary>
     internal string Wants(Thing mine) {
         int key = 17;
@@ -130,14 +136,85 @@ public sealed class Mines(World world) {
 
     internal static bool Valid(Thing thing) => Enum.IsDefined(thing.MineStage)
         && thing.MineExcavated is >= 0 and <= MinePassage.ExcavationLimit
-        && (thing.MineExcavated == 0 || thing is { Kind: ThingKind.Mine, MineStage: MineStage.Open });
+        && (thing.MineExcavated == 0 || thing is { Kind: ThingKind.Mine, MineStage: MineStage.Open })
+        && MineSupports.Valid(thing);
 
     /// <summary>Hands the site up to <paramref name="quantity"/> of one material from the backpack, no more than it still needs.</summary>
     public int Supply(Thing mine, string item, int quantity) {
         if (!world.Reaches(mine)) { world.Say("Walk closer to the mine."); return 0; }
-        if (Need(mine, item) == 0) { world.Say(Needs(mine) is { Count: > 0 } needs ? $"The mine still needs {world.Goods(needs)}." : "The mine needs nothing now."); return 0; }
+        int needed = Need(mine, item);
+        if (needed == 0) {
+            world.Say(mine.MineStage == MineStage.Open ? "Supply has no room for that."
+                : Needs(mine) is { Count: > 0 } needs ? $"The mine still needs {world.Goods(needs)}." : "The mine needs nothing now.");
+            return 0;
+        }
         if (world.Busy() || world.Forwarded(Verb.SupplyMine, mine.Id, item: item, count: quantity)) return 0;
-        return world.S.Backpack.TransferTo(mine.Inventory, item, Math.Min(quantity, Need(mine, item)));
+        return world.S.Backpack.TransferTo(mine.Inventory, item, Math.Min(quantity, needed));
+    }
+
+    public void SetSafety(Thing mine, MineSafety safety) {
+        if (mine is not { Kind: ThingKind.Mine, MineStage: MineStage.Open } || !Enum.IsDefined(safety)) return;
+        if (!world.Reaches(mine) && !(world.Reaches(world.Player) && new MinePassage(mine).Contains(world.Player))) {
+            world.Say("Walk closer to the mine.");
+            return;
+        }
+        if (world.Busy() || world.Forwarded(Verb.SetMineSafety, mine.Id, count: (int)safety)) return;
+        mine.MineSafety = safety;
+        if (safety != MineSafety.WorkSafely) RecordUnsafePresence(mine);
+    }
+
+    internal void RecordUnsafePresence() {
+        foreach (var mine in world.ThingsOf(ThingKind.Mine))
+            if (mine.MineSafety != MineSafety.WorkSafely) RecordUnsafePresence(mine);
+    }
+
+    private void RecordUnsafePresence(Thing mine) {
+        var passage = new MinePassage(mine);
+        foreach (var worker in world.Workers)
+            if (!worker.UnsafeMineWage && passage.Contains(worker.Pos) && !world.Ferries.Hides(worker)) worker.UnsafeMineWage = true;
+    }
+
+    internal string? SupportBlock(Thing mine) {
+        if (mine.MineExcavated >= MinePassage.ExcavationLimit) return null;
+        if (MineSupports.NeededAt(mine) > 0)
+            return mine.Inventory.Free(MineSupports.Timber) > 0 || Carrier(mine) != null ? MineSupports.Fitting : MineSupports.NeedsTimber;
+        return mine.MineSafety == MineSafety.WorkSafely && MineSupports.Length(mine) >= MineSupports.TimberLimit
+            ? MineSupports.NeedsSteel : null;
+    }
+
+    private Worker? Carrier(Thing mine) {
+        foreach (var worker in world.Workers)
+            if (worker.MineSupportFor == mine.Id && worker.Bag[MineSupports.Timber] > 0 && World.HasDuty(worker, mine.Id, JobKind.Mine))
+                return worker;
+        return null;
+    }
+
+    private bool FetchSupport(Worker worker, Thing mine, float dt) {
+        if (mine.Inventory.Free(MineSupports.Timber) == 0 || Carrier(mine) != null) return false;
+        var passage = new MinePassage(mine);
+        worker.Status = "Fetching a timber support from Supply";
+        if (!world.Walk(worker, passage.Door, dt, .15f, exact: true)) return true;
+        if (mine.Inventory.TransferTo(worker.Bag, MineSupports.Timber, 1, true) > 0) worker.MineSupportFor = mine.Id;
+        return true;
+    }
+
+    internal bool CarrySupport(Worker worker, float dt) {
+        if (world.Find(worker.MineSupportFor) is not Thing mine || !World.HasDuty(worker, mine.Id, JobKind.Mine) ||
+            MineSupports.NeededAt(mine) is not (> 0 and int depth) || worker.Bag[MineSupports.Timber] == 0) {
+            worker.MineSupportFor = 0;
+            return false;
+        }
+        worker.Status = "Carrying a timber support to the mine face";
+        var passage = new MinePassage(mine);
+        if (passage.Depth(worker.Pos) < 0 && Math.Abs(passage.Across(worker.Pos)) > .35f &&
+            !world.Walk(worker, passage.Door, dt, .15f, exact: true)) return true;
+        if (!world.Walk(worker, passage.At(depth - MinePassage.StandBack), dt, .18f, exact: true)) return true;
+        if (worker.Bag.Remove(MineSupports.Timber, 1) == 0) return true;
+        worker.MineSupportFor = 0;
+        mine.MineTimberSupports |= MineSupports.Bit(depth);
+        mine.Rounds++;
+        world.Play("place_building", passage.At(depth));
+        return true;
     }
 
     /// <summary>Why the player cannot work on a mine now.</summary>
@@ -149,7 +226,7 @@ public sealed class Mines(World world) {
 
     /// <summary>Why the shared rock face cannot advance.</summary>
     private string? ExcavationBlock(Thing mine) => mine.MineExcavated >= MinePassage.ExcavationLimit ? "The passage is fully excavated."
-        : Full(mine) ? "Empty the stone output to keep excavating." : null;
+        : Full(mine) ? "Empty the stone output to keep excavating." : SupportBlock(mine);
 
     /// <summary>Player and worker strikes spend the same progress at the face.</summary>
     internal void Work(Thing mine, float dt) {
@@ -164,11 +241,17 @@ public sealed class Mines(World world) {
         mine.Progress += dt;
         if (mine.Progress < world.Data.Mine.Seconds) return;
         mine.Progress = 0;
+        float previousLength = MineSupports.Length(mine);
         mine.MineExcavated++;
         mine.Output!.Add("stone", 1);
         MineOre.Expose(world, mine);
         mine.Rounds++;
         world.Got("stone");
+        if (MineSupports.Length(mine) == MineSupports.TimberLimit && !world.Schematics.MetalworkingRevealed)
+            world.Schematics.ReachTimberLimit();
+        int section = (int)previousLength;
+        if (section >= MineSupports.Interval && previousLength == section && section % MineSupports.Interval == 0)
+            SectionOpened?.Invoke(mine, new(section, MineSupports.CollapseChance(mine, section)));
     }
 
     private void FitFrame(Thing mine, float dt) {
@@ -212,7 +295,10 @@ public sealed class Mines(World world) {
             if (fullReported.Add(mine.Id)) world.Say($"The {Name(mine)} has stone and nowhere to carry it.");
             return false;
         }
-        if (!hauling && ExcavationBlock(mine) is string blocked) { w.Status = blocked; return false; }
+        if (!hauling && ExcavationBlock(mine) is string blocked) {
+            w.Status = blocked;
+            return blocked == MineSupports.Fitting && FetchSupport(w, mine, dt);
+        }
         fullReported.Remove(mine.Id);
         switch (world.Equip(w, DiggingTool, mine, dt)) {
             case World.Kit.Busy: return true;

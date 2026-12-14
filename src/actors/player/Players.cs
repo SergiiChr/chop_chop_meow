@@ -227,6 +227,7 @@ public sealed partial class World {
             case Verb.SetBoatMark: Piers.SetBoatMark(t, c.Count != 0); break;
             case Verb.BuildBoat: Piers.StartBoat(t); break;
             case Verb.SupplyMine: Mines.Supply(t, c.Item, c.Count); break;
+            case Verb.SetMineSafety: Mines.SetSafety(t, (MineSafety)c.Count); break;
             case Verb.LoadBatch: LoadBatch(t, Math.Clamp(c.Count, 1, 5)); break;
             case Verb.LoadInput: LoadInput(t, c.Item, c.Count); break;
             case Verb.LoadFuel: LoadFuel(t, c.Item, c.Count); break;

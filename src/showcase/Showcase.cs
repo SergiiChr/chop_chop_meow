@@ -37,24 +37,32 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     }
 
     /// <summary>Review a mine with a real crew excavating and carrying stone to accepting storage.</summary>
-    private void MineReview(Thing sign) {
+    private void MineReview() {
         var stage = int.TryParse(Launch.Value("--mine-stage"), out int n) && Enum.IsDefined((MineStage)n) ? (MineStage)n : MineStage.Open;
         var cliff = Cliff.Of(Kinds.Parse(Launch.Value("--mine-ore")) ?? ThingKind.Iron);
         world.Player = cliff.MineSpot + cliff.Face * 3;
         var mine = world.Construction.Build(ThingKind.Mine, cliff.MineSpot)!;
         mine.MineStage = stage;
         if (stage == MineStage.Supplied) mine.Progress = world.Mines.StageSeconds / 2;
+        int supply = (int)Math.Clamp(Launch.Number("--mine-supply", 0), 0, MineSupports.LastSupport / MineSupports.Interval);
+        if (stage == MineStage.Open && supply > 0) {
+            world.S.Backpack.Add(MineSupports.Timber, supply);
+            world.Mines.Supply(mine, MineSupports.Timber, supply);
+        }
         world.SetFilter(world.Add(ThingKind.Chest, mine.Pos + cliff.Face * 3 + cliff.Along * 2), Inventory.Everything, false, true);
+        var entrance = new MinePassage(mine);
         foreach (var w in world.Workers) world.Assign(w, null);
         if (!Launch.Has("--idle")) foreach (var w in world.Workers.Take(3)) {
             w.Passage = Passage.None;
             w.Ferry = 0;
-            w.Pos = world.Player + cliff.Along * (w.Id % 3 - 1);
-            if (stage == MineStage.Open) w.Tool = "steel_pick";
-            world.Assign(w, mine);
+            w.Pos = stage == MineStage.Open ? entrance.At(.6f, (w.Id % 3 - 1) * .38f) : entrance.Door;
+            if (stage == MineStage.Open) {
+                w.Tool = "steel_pick";
+                world.SetDuty(w, mine, JobKind.Mine, true);
+            } else world.Assign(w, mine);
         }
         world.S.Time = world.Data.DaySeconds * (Launch.Has("--night") ? .55f : .2f);
-        int steps = (int)(4 * Math.Clamp(Launch.Number("--mine-seconds", 20), 0, 75));
+        int steps = (int)(4 * Math.Clamp(Launch.Number("--mine-seconds", 20), 0, 180));
         for (int i = 0; i < steps; i++) world.Tick(.25f);
         if (Launch.Has("--panel")) panel.Select(mine); else panel.Close();
         var passage = new MinePassage(mine);
@@ -1147,7 +1155,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             foreach (var w in world.Workers) w.WageDebt = w.Wage;
             world.Player = sign.Pos + new Vector2(2.5f, 1.5f); world.Tick(.25f); panel.Close(); view.Zoom = 2.2f;
         }
-        if (Launch.Has("--mine")) MineReview(sign);
+        if (Launch.Has("--mine")) MineReview();
         if (!Launch.Has("--wolves")) return;
         // Night ambush review: a wounded player, one wolf in leaping range, the pack further out and a fresh carcass.
         var spot = Terrain.Spawn + new Vector2(11, 8);
