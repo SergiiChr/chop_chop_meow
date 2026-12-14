@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 
 /// <summary>An owl facing local +Z, with two joints in each wing and feet that reach forward as it comes down.</summary>
 internal sealed class OwlModel {
-    private static readonly Material Back = Mat("856245"), Coverts = Mat("aa8056"), Flights = Mat("6f503b");
+    private static readonly Material Back = Mat("856245"), Coverts = Mat("aa8056"), FlightFeathers = Mat("6f503b");
     private static readonly Material Breast = Mat("cbb392"), Face = Mat("e2cdb0"), Brow = Mat("9c7757");
     private static readonly Material Iris = Mat("ad7935"), Dark = Mat("27201b"), Foot = Mat("997451");
     private readonly Node3D[] wings = new Node3D[2], tips = new Node3D[2], feet = new Node3D[2];
@@ -30,13 +30,13 @@ internal sealed class OwlModel {
             Sphere(wing, 1, new Vector3(side * .153f, 0, -.061f), Coverts, new(.203f, .034f, .132f));
             for (int j = 0; j < 4; j++)
                 Feather(wing, new Vector3(side * (.048f + j * .069f), -.003f, -.048f),
-                    new Vector3(side * (.067f + j * .064f), -.012f, -.237f + j * .009f), .047f, j % 2 == 0 ? Back : Flights);
+                    new Vector3(side * (.067f + j * .064f), -.012f, -.237f + j * .009f), .047f, j % 2 == 0 ? Back : FlightFeathers);
 
             var tip = tips[i] = Pivot(wing, new Vector3(side * .285f, 0, .006f));
             Sphere(tip, 1, new Vector3(side * .126f, 0, -.023f), Back, new(.161f, .024f, .094f));
             for (int j = 0; j < 5; j++) {
                 Feather(tip, new Vector3(side * (.012f + j * .03f), -.007f, -.082f + j * .049f),
-                    new Vector3(side * (.104f + j * .060f), -.017f, -.245f + j * .053f), .043f, j % 2 == 0 ? Flights : Back);
+                    new Vector3(side * (.104f + j * .060f), -.017f, -.245f + j * .053f), .043f, j % 2 == 0 ? FlightFeathers : Back);
             }
 
             var foot = feet[i] = Pivot(Root, new Vector3(side * .069f, -.101f, -.038f));
@@ -48,7 +48,7 @@ internal sealed class OwlModel {
             }
         }
         for (int i = -1; i <= 1; i++)
-            Feather(Root, new Vector3(i * .021f, .016f, -.16f), new Vector3(i * .079f, -.012f, -.392f + Math.Abs(i) * .014f), .054f, Flights);
+            Feather(Root, new Vector3(i * .021f, .016f, -.16f), new Vector3(i * .079f, -.012f, -.392f + Math.Abs(i) * .014f), .054f, FlightFeathers);
     }
 
     private static void Feather(Node3D parent, Vector3 from, Vector3 to, float width, Material color) {
