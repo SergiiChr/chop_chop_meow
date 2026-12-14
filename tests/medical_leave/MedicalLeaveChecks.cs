@@ -20,7 +20,8 @@ internal static class MedicalLeaveChecks {
         var world = FundedWorld(data);
         var post = world.Add(ThingKind.Signpost, ByTheSea);
         world.Player = post.Pos;
-        var worker = world.Hire(post, data.HireOffers[0])!;
+        var worker = world.Hire(post, data.HireOffers[0]);
+        Require(worker != null, "The post must hire a worker for the paid medical leave check.");
         UntilAshore(world, worker);
         var bench = Bench(world, post.Pos + Vector2.Right * 5, "planks", "stone_chisel");
         world.SetDuty(worker, bench, JobKind.Produce, true);
