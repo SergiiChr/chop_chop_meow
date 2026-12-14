@@ -45,8 +45,9 @@ internal static class CokeOvenChecks {
         Require(world.Transfer(post.Output!, world.Backpack, book, 1) == 1 && world.Schematics.CanRead(book),
             "The delivered book should become readable when carried.");
         world.Schematics.Read(book);
-        Require(world.Schematics.HasRead(book) && !world.Schematics.CanRead(book) && world.Construction.PlanKnown(ThingKind.BeehiveCokeOven),
-            "A single read must unlock the plan permanently.");
+        Require(world.Schematics.HasRead(book) && !world.Schematics.CanRead(book) && world.Construction.PlanKnown(ThingKind.BeehiveCokeOven)
+            && world.Construction.PlanKnown(ThingKind.IndustrialCokeFurnace),
+            "A single read must teach the settlement both plans permanently.");
         world.Deserialize(world.Serialize());
         Require(world.Construction.PlanKnown(ThingKind.BeehiveCokeOven), "The learned plan must survive a reload.");
         Oven(world);

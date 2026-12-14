@@ -89,6 +89,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --shotgun-scene shoot` | Play a player with a loaded makeshift shotgun on open ground at dusk through the game's own keys and rules: `aim` (the aim swept round), `step` (steps each way under a steady aim), `shoot` (both barrels, the reload and a shot on the move), `empty` (both barrels with no shells left, then R throwing the casings out), `sprint` (the gun lowered in a sprint), `kill` (four wolves shot from 3 m), `people` (a worker and another player shot from 3 m), `butt` (the butt driven at a wolf), `torch` (steps, both barrels, the reload and a sprint with a lit torch in the left hand), `look` (from the player's eyes: a shot at the ground, at a wolf and over the trees), `misfire` (a fatal misfire and the parts it scatters), `service` (a Damaged shotgun serviced, with `--panel` to open the station page) or `press` (three shells pressed at a weapon station); takes `--zoom`, and `--shotgun-first-person` to see it from the player's eyes |
 | `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed, or patrol on once no room is left), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it), `fight` (two snap at a player who swings an axe at them), `weave` (two chase a player who sprints swapping diagonals), `dodge` (a player steps aside from each bite and chops the wolf that missed), `flee` (two bite a player who sprints straight), `meet` (two come at a player with an axe, left to the keys), `practice` (in daylight two come at a player with an axe and a pickaxe on the hotbar, whose health stays full, left to the keys), `circle` (in daylight one walks round in a circle and never attacks, for trying swings on, and `--wolf-track /absolute/file.csv` writes down every frame of it: where the player and the wolf are and face, where the wolf is drawn, the keys held and the buttons pressed, the pointer, the swing and how near its tool is to the wolf) or `hits` (one stands in one place after another while the player chops, sweeps and swings a pickaxe at it, each verdict said and logged); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
+| `--showcase --industrial-coke-furnace success` | Watch a stocked furnace refill, melt and pour. Choose `player` to work it yourself, `defect`, `remelt`, `spill`, `refill-burn`, `skilled` or `carry` to see the other outcomes. Add `--panel` for the furnace page or set `--camera-turn` and `--camera-pitch` for another view. |
 | `--showcase --worker-safety` | Open a staged Anvil for reviewing worker safety. Open its Worker assignment window for the warning, and press F8 for the staged incident. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
@@ -98,6 +99,7 @@ Play accepts Godot arguments after `--`:
 | `--slow 4` | Slow game time this many times, for a recording in slow motion |
 | `--animation-review --animation-clip "player run"` | Show one clip close up, moving over marked ground at its speed in the world, with the camera following; a felling clip such as `"player steel axe"` plays against a trunk |
 | `--animation-review --animation-clip "wolf leap"` | Show one wolf clip close up; the leap, hit, feed, snap and brace play against a player |
+| `--showcase --heavy-carry` | Show two workers carrying a Log. Add `--steel-beam`, `--carry-as-player`, or `--carry-grounded` to change the load, take one end, or start with the load on the ground |
 | `--animation-review --animation-clip "worker bucket roof"` | Follow a worker carrying a bucket up the ladder to pour and back down, with `"worker bottle roof"` for a bottle and `"player barrel"` or `"worker barrel"` for carrying a barrel |
 | `--animation-pitch 4` | Tilt the review camera down by this many degrees, low for a side view; the game's 30 otherwise |
 | `--animation-turn -90` | Turn the close-up rig from where it moves, here to face the camera |
@@ -470,7 +472,7 @@ Under these controls is a job button for each kind of work there, with how many 
 | --- | --- |
 | Crafting bench, anvil, cooking table, packing station | Produce, Haul |
 | Stone furnace, canning station | Haul |
-| Beehive coke oven | Work, Haul |
+| Beehive coke oven, Industrial coke furnace | Work, Haul |
 | Reinforced furnace | Bellows, Glass blower, Haul |
 | Water pump | Pump |
 | Mine | Build (before opening), Haul, Mine |
@@ -706,6 +708,7 @@ Those spots stay clear of other buildings.
 | Packing station | 8 planks, 4 wood |
 | Stone furnace | 16 stone, 6 wood |
 | Beehive coke oven | 24 stone bricks, 4 iron bars |
+| Industrial coke furnace | 36 stone bricks, 8 steel bars, 4 steel sheets |
 | Anvil | 4 iron bars, 6 stone |
 | Reinforced furnace | 20 stone, 5 iron bars, 8 wood |
 | Cooking table | 2 steel bars, 6 stone, 8 planks |
@@ -918,7 +921,21 @@ Skilled workers eliminate that risk. Their tier shows on the hiring offer and on
 
 When the steel-support goal opens at a mine's timber limit, **Metalworking** points to the book under **Schematics** at the Trading post.
 Order it from Town and take it from the mailbox when the cart returns.
-Choose **Read Metalworking book** in the Goal Log. One read teaches the settlement the Beehive coke oven and Industrial coke furnace plans as those buildings become available.
+Choose **Read Metalworking book** in the Goal Log. One read teaches the settlement both the Beehive coke oven and Industrial coke furnace plans.
+
+### Industrial coke furnace
+
+The Industrial coke furnace melts Steel bars with Coke and pours the molten steel into molds for large parts.
+For a Steel beam, stock six Steel bars and one Coke. Use **Refill furnace** to walk to the chute and tip in the charge.
+After it melts, use **Pour mold** to walk to the ladle and pour. Two ordinary carriers can then lift the finished Steel beam from the mold. Leave dry, open ground at both ends so they can carry it out.
+
+Give a worker **Work** to refill and pour, or **Haul** to stock the slots and take away Steel waste.
+The player and ordinary workers can be burned during refilling, leave a visibly defective casting, or spill molten steel.
+A spill leaves Steel waste in the furnace and can burn the operator and anyone passing close by.
+A Skilled worker prevents these incidents.
+
+Use **Remelt casting** to return a defective casting to the furnace with fresh Coke. A worker assigned **Work** can do this too.
+The next pour reuses the same steel.
 
 ### Other furnaces
 
@@ -1149,6 +1166,16 @@ Then they bring what its input filter names, from storage or from a station's fi
 Two storages that both ask for an item never pass it to each other.
 So a chest asking for crates of bread sends them on to a trading post asking for them, but not to another chest asking for them.
 In a haul group, every carry for a chest or crate ranks with an input short of a batch, before full outputs and topping up.
+
+### Heavy carrying
+
+Felling a tree with an axe leaves one Log and a stump. Hold the right mouse button on the grounded Log with an axe to cut it into Wood. A woodcutter does both steps before hauling the Wood.
+
+A whole Log or Steel beam takes the combined Strength of two ordinary people. Select the load and choose **Carry with a worker** or **Send two workers**, then select a spot on dry ground. The nearest available crew walk to its ends. Feel out tight turns or choose a wider route when the people or the load would hit something.
+
+With a worker at the other end, movement keys take over. After half a second with the keys released, the worker leads toward the chosen spot again. Press Esc to set the load down early. The load's page also offers **Set down** to the player who ordered the carry.
+
+Saving during a carry keeps the load where it is. On loading the save, it lies on the ground and the carriers are free.
 
 ### Tool station
 
@@ -1508,7 +1535,7 @@ There are at most forty workers.
 
 A Base or Skilled worker gathers as fast as the player does with the same tool. A Faster worker gathers 25% faster.
 Each gathers 4 pieces a time until their hands hold 12, then carries the load off.
-A worker gathering a resource moves on to the next nearest spot of the same kind once theirs is spent, such as the next tree after felling one, and goes on filling their hands there.
+A worker gathering a resource moves on to the nearest known spot of the same job once theirs is spent. Woodcutters cut the Log from each tree before moving on to another spot.
 They only go to spots a player has seen, even if fog hides them now.
 With no other spot known they say so and go on to their other jobs, or wait by a campfire.
 

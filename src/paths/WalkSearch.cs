@@ -173,7 +173,7 @@ internal sealed class WalkSearch(World world) {
         if (known == Closed) return false;
         if (obstacles.TryGetValue(Cell(tile), out var list))
             foreach (var obstacle in list)
-                if (((Vector2)tile).DistanceTo(obstacle.Center) < obstacle.Radius && !world.WalkingSurfaces.BelongsTo(obstacle.Thing, tile)) return false;
+                if (BlockedAt(obstacle, tile)) return false;
         return true;
     }
 
@@ -181,9 +181,13 @@ internal sealed class WalkSearch(World world) {
         if (!world.GroundOpen(at)) return false;
         if (obstacles.TryGetValue(Cell(at), out var list))
             foreach (var obstacle in list)
-                if (at.DistanceTo(obstacle.Center) < obstacle.Radius && !world.WalkingSurfaces.BelongsTo(obstacle.Thing, at)) return false;
+                if (BlockedAt(obstacle, at)) return false;
         return true;
     }
+
+    private bool BlockedAt(Obstacle obstacle, Vector2 at) => obstacle.Thing.Kind == ThingKind.IndustrialCokeFurnace
+        ? IndustrialCokeFurnace.Blocks(obstacle.Thing, at)
+        : at.DistanceTo(obstacle.Center) < obstacle.Radius && !world.WalkingSurfaces.BelongsTo(obstacle.Thing, at);
 
     private bool OpenSegment(Vector2 from, Vector2 to) {
         if (!world.GroundOpen(from) || !world.GroundOpen(to)) return false;
@@ -215,6 +219,8 @@ internal sealed class WalkSearch(World world) {
         float along = (obstacle.Center - from).Dot(heading);
         var nearest = from + heading * Math.Clamp(along, 0, length);
         if (nearest.DistanceSquaredTo(obstacle.Center) >= obstacle.Radius * obstacle.Radius) return true;
+        if (obstacle.Thing.Kind == ThingKind.IndustrialCokeFurnace)
+            return !IndustrialCokeFurnace.Blocks(obstacle.Thing, from, from + heading * length);
         if (!world.WalkingSurfaces.BelongsTo(obstacle.Thing, nearest)) return false;
         // If the nearest point is on the object's surface, check the rest of the overlap for its solid parts.
         float across = (obstacle.Center - from).Dot(heading.Orthogonal());

@@ -10,6 +10,7 @@ namespace ChopChopMeow;
 /// </summary>
 internal sealed class Hauling(World world, BarrelHaul barrels) {
     private readonly StationHaul stations = new(world);
+    private readonly CokeFurnaceHaul casting = new(world);
     private readonly FarmHaul farms = new(world);
     private readonly MineHaul mines = new(world);
     private readonly PierHaul piers = new(world);
@@ -66,6 +67,7 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
         ThingKind.Pier => piers,
         ThingKind.Tunnel => tunnel,
         ThingKind.Farm => farms,
+        ThingKind.IndustrialCokeFurnace => casting,
         ThingKind.Packer => packers,
         ThingKind.Chest or ThingKind.Crate => stores,
         _ => stations

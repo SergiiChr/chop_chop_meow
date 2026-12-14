@@ -88,6 +88,7 @@ internal static class ItemShape {
             Colors.White), SaltpeterShape.Material, .26f, Lay.Loose, .72f),
         [Schematics.MetalworkingBook] = new(f => Copy(f, MetalworkingBookShape.ClosedBook, Transform3D.Identity, Colors.White), MetalworkingBookShape.Leather, .24f),
         ["coal"] = new(f => First(f, NatureShape.Lumps(0, 0), 20), NatureShape.CoalRock, .24f, Lay.Loose, .7f),
+        [IndustrialCokeFurnace.Waste] = new(f => Copy(f, IndustrialCokeFurnaceProp.WasteMesh, Transform3D.Identity, Colors.White), IndustrialCokeFurnaceProp.Ash, .23f, Lay.Loose, .83f),
         [BeehiveCokeOven.Coke] = new(f => Copy(f, BeehiveCokeOvenShape.CokePieces, Transform3D.Identity, Colors.White), BeehiveCokeOvenShape.Coke, .26f, Lay.Loose, .78f),
         ["charcoal"] = new(f => Copy(f, CharcoalShape.Briquette, Transform3D.Identity, Colors.White), CharcoalShape.Material, .32f, Lay.Loose, .8f),
         // Bars heap as six-packs: three lying side by side and three across them.

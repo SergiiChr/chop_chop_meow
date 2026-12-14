@@ -962,6 +962,11 @@ public sealed class ActorRig {
         }
     }
 
+    internal void HoldHeavyLoad(Pose pose, Vector3 left, Vector3 right, float lift) {
+        Show(pose, null, false);
+        ReachGripPair(Root.ToLocal(left), Root.ToLocal(right), Mathf.SmoothStep(0, .35f, lift));
+    }
+
     /// <summary>Fits both fists to grips measured from the root of the posed rig.</summary>
     internal void ReachGripPair(Vector3 leftGrip, Vector3 rightGrip, float weight = 1) {
         var fromBody = (hips.Transform * torso.Transform * chest.Transform).AffineInverse();
