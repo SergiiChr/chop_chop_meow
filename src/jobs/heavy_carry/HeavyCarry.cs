@@ -114,6 +114,7 @@ public sealed class HeavyCarry(World world) {
             player.Warp++;
         }
         Reserve(carry);
+        if (supplyMine != null) world.Say("The crew will deliver the Steel beam to the mine’s Supply.");
         return true;
     }
 
@@ -126,7 +127,10 @@ public sealed class HeavyCarry(World world) {
         var helper = Nearest(minerAtFar ? near : far, miner, mine);
         if (helper == null || !Strength.Meets(load.Weight, [miner.Strength, helper.Strength])) return false;
         var clearance = new CarryClearance(world, load);
-        if (!clearance.Fits(new(beam.Pos, beam.Rotation)) || !clearance.Fits(destination)) return false;
+        if (!clearance.Fits(new(beam.Pos, beam.Rotation)) || !clearance.Fits(destination)) {
+            miner.Status = World.BlockedPath;
+            return false;
+        }
         var carry = new Carry(beam, clearance, world.S.Actor, null, miner, helper, minerAtFar, destination.At, null, mine, depth, destination.Angle);
         mine.MineFittingBeam = beam.Id;
         Reserve(carry);
