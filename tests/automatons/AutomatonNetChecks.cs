@@ -11,7 +11,10 @@ public partial class Game {
 
     private async Task HostSeesTheGuestMoveAnAutomaton(PlayerState guest) {
         var home = guest.Pos;
-        var workshop = Hosted.Add(ThingKind.Workshop, new Vector2(26, 26));
+        var site = new Vector2(26, 26);
+        RemoveThings(Hosted, t => t.IsResource && WorkshopSite.Overlaps(site, 0, t.Kind, t.Pos, t.Rotation, resource: true));
+        var workshop = Hosted.Add(ThingKind.Workshop, site);
+        Require(Hosted.Workshops.ExitClear(workshop), "The network Workshop fixture should have a clear apron.");
         var local = Hosted.Player;
         var stand = Workshops.Stand(workshop, Automatons.Project);
         Hosted.Player = stand;
