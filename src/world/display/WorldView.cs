@@ -1167,11 +1167,19 @@ public partial class WorldView : Node3D {
         bool rowerFishing = rower is { BoatStep: BoatStep.None } && boat.Boat is { Thrust: 0, Helm: 0 }
             && FishingRodView.HoldsRod(rower, rower == World.Me ? SelectedTool : rower.Selected);
         if (rowerFishing) oarsOut = 0;
-        bool occupied = rower != null || passenger != null;
+        var fishingWorker = World.Boats.FishingWorker(boat);
+        var trip = fishingWorker?.FishingTrip;
+        float workerShare = trip == null ? 0 : Boats.SeatShare(trip.Step, trip.CrossingStarted, time);
+        if (trip != null) oarsOut = trip.Step == BoatStep.None ? 1 : Mathf.SmoothStep(.72f, .99f, workerShare);
+        bool occupied = rower != null || passenger != null || trip != null;
         float? recovery = rower is { BoatStep: BoatStep.Recovering } ? Boats.SeatShare(rower, time) : null;
         float seaLevel = CoastView.LevelAtTide(World.Beach.Tide);
         model.Sync(World.Boats, boat, dt, World.Time, World.Remote, occupied, oarsOut, seaLevel, EnvironmentReview, recovery);
         if (!occupied) return;
+        if (trip != null && crew.TryGetValue(fishingWorker!.Id, out var worker) && worker.Rig.Root.Visible) {
+            float floor = trip.Step == BoatStep.None ? 0 : World.Piers.Height(trip.Shore) ?? -Terrain.BedDepth(trip.Shore);
+            model.Hull.ShowRider(worker.Rig, 1, 0, trip.Step, workerShare, trip.Shore, trip.CrossesLeft, floor);
+        }
         foreach (var player in World.Players) {
             if (player.BoatId != boat.Id || RigOf(player.Id) is not ActorRig rig || !rig.Root.Visible) continue;
             float floor = player.BoatStep switch {
@@ -1180,7 +1188,8 @@ public partial class WorldView : Node3D {
                 _ => World.Piers.Height(player.BoatShore) ?? -Terrain.BedDepth(player.BoatShore)
             };
             float atOars = player.BoatSeat == 0 ? 1 : player.BoatStep == BoatStep.None ? Boats.HandoffShare(rower, time) : player.BoatHandoff;
-            model.Hull.ShowRider(rig, atOars, player, time, floor, freeHands: player == rower && rowerFishing);
+            model.Hull.ShowRider(rig, atOars, player.BoatSeat, player.BoatStep, Boats.SeatShare(player, time), player.BoatShore,
+                player.BoatStepLeft, floor, freeHands: player == rower && rowerFishing);
             rig.Fishing?.Sync(World, player, player == World.Me ? SelectedTool : player.Selected, rig, usingOars: player == rower && !rowerFishing);
         }
     }
@@ -1273,6 +1282,13 @@ public partial class WorldView : Node3D {
             }
             var state = entry.State;
             if (worldReplaced) { state.Surface = default; entry.Tunnel.Reset(); }
+            if (worker.FishingTrip != null) {
+                state.Surface = default;
+                state.Position = worker.Pos;
+                entry.Rig.Root.Visible = DrawsWorker(worker);
+                entry.Rig.Headlamp?.Light(false);
+                continue;
+            }
             // Someone standing on a ferry's deck is carried along without taking a step.
             var deck = ferries.Stand(World, worker, out float hop);
             bool aboard = worker.Passage == Passage.Aboard;

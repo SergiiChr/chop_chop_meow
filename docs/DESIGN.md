@@ -156,6 +156,7 @@ Simulation and data:
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing or ripe |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, its three building stages, supplying it, working it underground and the end goal's working mines |
 | `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, berth clearance, landing, overturning, drift and recovery |
+| `src/boats/BoatRoute.cs` | Searches for safe courses a worker can row, turn and back along |
 | `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline and the clearance checks for rowing, turning and visual prediction against Pier decks |
 | `src/boats/display/BoatPanel.cs`, `src/boats/display/BoatProp.cs`, `src/boats/display/BoatModel.cs`, `src/boats/display/BoatShape.cs` | Boarding and landing controls, hull construction, oar strokes and both seated riders |
 | `src/boats/SandIsland.cs`, `src/boats/display/SandIslandView.cs` | Where the sand island rises through the water, where players can walk and how its sand is shaded |
@@ -404,6 +405,7 @@ Rendering and sound:
 | `src/fishing/FishingRod.cs`, `src/fishing/model/FishingCast.cs` | Bait, casts, bite timing and the starter rod's line |
 | `src/fishing/display/FishingRodView.cs`, `src/fishing/display/FishingHud.cs` | The rod, line and bobber on the water, and the player's bite cue |
 | `src/fishing/FishNets.cs`, `src/fishing/model/FishNet.cs` | Setting, filling and retrieving a Nettle fish net from a rowboat |
+| `src/fishing/BoatFishing.cs`, `src/fishing/model/BoatFishingTrip.cs` | A worker's round trip from a Pier to set or lift a net and bring the catch ashore |
 | `src/fishing/display/FishNetShape.cs`, `src/fishing/display/FishNetView.cs` | The folded net and the float that marks a deployed net |
 | `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
 | `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
@@ -2183,6 +2185,7 @@ A place with its own way of doing it extends it in its feature's folder: every p
 - Stock brings tools from storage to a tool station.
 - Tend fetches what a compost pile's filters take from storage and carries its fertilizer out.
 - Deliveries runs price errands and carries the trading post's mail, other than coins, to storage.
+- Net fishing rows a docked boat to set or lift a Nettle fish net, then carries the catch to storage.
 
 A worker's list (`Worker.Jobs`) holds entries in order: a job at one place (`Duty`), or a haul group (`HaulGroup`) holding hauls.
 `Worker.Duties` goes through every job in it, the hauls of each group included, without allocating.
@@ -2192,7 +2195,7 @@ A worker's list (`Worker.Jobs`) holds entries in order: a job at one place (`Dut
 The job in hand is `Worker.Assignment` and `Worker.Doing`.
 
 - a delivery ends the round of a job that carries (`World.Deliver`);
-- a crafted batch, a furnace batch at the bellows, a crate packed full, a piece mined, a harvest and a mine building stage end it for the jobs the table marks, counted by the place (`Thing.Rounds`, `Worker.Mark`).
+- a crafted batch, a furnace batch at the bellows, a crate packed full, a piece mined, a harvest, a mine building stage and a fishing trip end it for the jobs the table marks, counted by the place (`Thing.Rounds`, `Worker.Mark`).
 
 A job with nothing to do sets the status to what it lacks.
 With none to do the worker sits at the nearest campfire as at lunch (`World.Idle`, `BreakSeats.Rest`), or with no campfire waits at the nearest trading post, shows the first job's status and reads the list again every `JobListSeconds`, or at once when the list changes.
@@ -2485,6 +2488,16 @@ The ordinary round trip from a finished Pier to the outer sea school and back st
 A shared orange float marks the set net and turns green when ready.
 Either seat can lift a ready net within reach. The server gives four Raw fish and returns the net only when both fit in the backpack.
 The net and its fill time save and travel with the world, and a retrieved net is removed before another player can collect it.
+
+The boat offers Net fishing. The worker fetches a net from the tool rack, takes the oars of an unoccupied boat at a finished Pier and rows to a school.
+After setting the net, the worker rows back to the Pier while it fills. The boat remembers that float for the return trip.
+With no float of its own, the worker can lift a ready net that no other boat has taken up. A player can lift any ready net.
+The same sea, reach and fill checks apply to the worker. Lifting puts the net in their tool slot and four Raw fish in their hands, which they carry to storage once ashore.
+
+`BoatRoute` plans both legs in safe water using the hull's clearance against the shore, decks, ferries and other hulls.
+The worker steps over the gunwale before casting off and again after mooring. They keep the boat occupied until they are ashore.
+Taking the duty away or ending the worker's shift sends them back with any catch aboard. A blocked return waits for a clear route and a free landing.
+The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
 
 School depletion and replenishment are open. The net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 

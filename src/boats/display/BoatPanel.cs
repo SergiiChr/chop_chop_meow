@@ -3,8 +3,10 @@ namespace ChopChopMeow;
 /// <summary>Boarding, rowing controls and landing at a pier or a beach.</summary>
 public partial class BoatPanel(PageTools tools, Thing subject) : ThingPage(tools, subject) {
     protected override void Body() {
+        JobButtons();
         RedrawOnChange(() => (world.Me.BoatId, world.Me.BoatSeat, world.Me.BoatStep, thing.Boat?.LaunchLeft > 0,
-            thing.Boat!.Overturned, Boats.Drifting(thing), thing.Boat.RoughSeconds > 0, OffshoreWater.WarnsAt(thing.Pos)));
+            thing.Boat!.Overturned, Boats.Drifting(thing), thing.Boat.RoughSeconds > 0, OffshoreWater.WarnsAt(thing.Pos),
+            world.Boats.FishingWorker(thing)?.Status));
         if (thing.Boat?.LaunchLeft > 0) {
             AddLabel("Coming into dock");
             return;
@@ -17,6 +19,10 @@ public partial class BoatPanel(PageTools tools, Thing subject) : ThingPage(tools
                 recover.Name = "recover_boat";
                 AddChild(recover);
             }
+            return;
+        }
+        if (world.Boats.FishingWorker(thing) is Worker worker) {
+            AddLabel(world.Phrase(worker.Name, " · ", worker.Status));
             return;
         }
         if (world.Me.BoatId != thing.Id) {

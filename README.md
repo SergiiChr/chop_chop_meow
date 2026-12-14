@@ -471,6 +471,7 @@ Under it is a job button for each kind of work there, with how many workers do i
 | Water pump | Pump |
 | Mine | Build (before opening), Haul, Mine |
 | Pier | Build (before opening), Build boats (once open), Haul |
+| Boat | Net fishing |
 | Farm plot | Farm, Haul |
 | Trading post | Manage deliveries |
 | Chest, placed crate | Haul |
@@ -489,7 +490,7 @@ Scroll a long list to reach more workers. The window fits on screen and its job 
 A circled number beside a worker counts their jobs at other places, and hovering it lists them.
 A worker can hold several jobs, at one place or several, and a new job goes to the end of their list.
 The list is in order: they do the first job that can be done, and after each round of it they read the list from the top again.
-A round is a delivery, a crafted batch, a crate packed full, a furnace batch at the bellows, a piece mined or a harvest.
+A round is a delivery, a crafted batch, a crate packed full, a furnace batch at the bellows, a piece mined, a harvest or a round trip in a fishing boat.
 With no job that can be done, a worker sits at the nearest campfire they can reach, as at lunch: six to a fire, the rest on the ground nearby in groups of up to three.
 Each time an idle worker takes a seat at the fire, they have a 25% chance of bringing a guitar, harmonica or drum.
 The choice is even among instruments not already there. If the fire already has all three, the worker sits without one.
@@ -634,6 +635,13 @@ Make a Nettle fish net from 20 Nettle fish line at the crafting bench. You can h
 Board a rowboat, equip the net, and use right mouse on a nearby sea fish school. The orange float marks where you set it.
 Give it one game hour to fill. When the float turns green, row back and use right mouse on it to lift the net and four Raw fish into your backpack.
 Leave room for both. Use the schools between the mainland and the sand island, inside the rowboat's safe range.
+
+Select a rowboat at a Pier, open its Worker assignment window and assign **Net fishing**.
+Leave a Nettle fish net in a tool rack and have storage that accepts Raw fish.
+The worker walks to the rack, boards the boat and rows to a sea fish school. They set the net and return to the Pier while the float is orange.
+Once it turns green, they row back for the net and bring four Raw fish ashore to unload in storage.
+A worker can lift an available net someone set by hand, and a player can lift a worker's ready net.
+The boat is occupied while the worker is aboard. If the job is taken away mid-trip, the worker rows ashore with anything they already caught.
 
 ### Nettles and firebugs
 

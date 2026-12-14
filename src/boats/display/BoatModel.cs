@@ -110,23 +110,22 @@ internal sealed partial class BoatModel : Node3D {
     }
 
     /// <summary>Keeps both seated models on the moving hull, with the rower's fists wrapped around its oar grips.</summary>
-    internal void ShowRider(ActorRig rig, float atOars, PlayerState rider, float time, float shoreHeight, bool freeHands = false) {
+    internal void ShowRider(ActorRig rig, float atOars, int seat, BoatStep step, float share, Vector2 landing, bool crossesLeft, float shoreHeight, bool freeHands = false) {
         float seatZ = Mathf.Lerp(BoatShape.PassengerZ, BoatShape.RowerZ, atOars);
         var root = GlobalTransform * new Transform3D(new Basis(Vector3.Up, Mathf.Pi * atOars), new(0, BoatShape.FloorTop, seatZ));
         var pose = ActorAnimation.OnBoatSeat(new Pose(Hips: BoatShape.SeatTop - BoatShape.FloorTop + .052f,
             Lean: Mathf.Lerp(5, 3 - (leftSweep + rightSweep) * 10, atOars), Twist: (leftSweep - rightSweep) * 7, Sway: 0));
         float stand = Mathf.Sin(Mathf.Pi * atOars);
         if (atOars is > 0 and < 1) {
-            var step = ActorAnimation.AcrossBoatSide(new Pose(Hips: .70f, Lean: 8), new(.14f, .15f * stand), new(-.14f, 0));
-            pose = Pose.Lerp(pose, step, stand);
+            var shifting = ActorAnimation.AcrossBoatSide(new Pose(Hips: .70f, Lean: 8), new(.14f, .15f * stand), new(-.14f, 0));
+            pose = Pose.Lerp(pose, shifting, stand);
         }
         float grip = freeHands ? 0 : Mathf.SmoothStep(.68f, 1, atOars);
         var handL = (root * new Vector3(.19f, .49f + .22f * stand, .32f)).Lerp(leftOar.GlobalTransform * new Vector3(-.57f, 0, 0), grip);
         var handR = (root * new Vector3(-.19f, .49f + .22f * stand, .32f)).Lerp(rightOar.GlobalTransform * new Vector3(-.57f, 0, 0), grip);
-        if (rider.BoatStep != BoatStep.None) {
-            float share = Boats.SeatShare(rider, time);
-            var shore = WorldView.To3(rider.BoatShore, shoreHeight);
-            CrossSide(rig, root, shore, rider, share, pose, handL, handR);
+        if (step != BoatStep.None) {
+            var shore = WorldView.To3(landing, shoreHeight);
+            CrossSide(rig, root, shore, seat, step, crossesLeft, share, pose, handL, handR);
             return;
         }
         rig.Root.GlobalTransform = root;
@@ -135,14 +134,14 @@ internal sealed partial class BoatModel : Node3D {
 
     // At .10 the knees flex. The first boot clears the side at .40 and lands by .62.
     // The trailing boot follows by .78. Both hands leave the gunwale as the hips settle onto the thwart.
-    private void CrossSide(ActorRig rig, Transform3D seat, Vector3 shore, PlayerState rider, float share,
+    private void CrossSide(ActorRig rig, Transform3D seat, Vector3 shore, int seatNumber, BoatStep step, bool leftSide, float share,
         Pose seated, Vector3 seatLeft, Vector3 seatRight) {
         float across = Boats.AcrossGunwale(share), settle = Mathf.SmoothStep(.69f, 1, share);
         var bench = new Vector2(seat.Origin.X, seat.Origin.Z);
-        var other = ToGlobal(new Vector3(0, BoatShape.FloorTop, rider.BoatSeat == 0 ? BoatShape.PassengerZ : BoatShape.RowerZ));
-        Vector2 At(float t) => Boats.CrossingPoint(rider, bench, new Vector2(other.X, other.Z), t);
+        var other = ToGlobal(new Vector3(0, BoatShape.FloorTop, seatNumber == 0 ? BoatShape.PassengerZ : BoatShape.RowerZ));
+        Vector2 At(float t) => Boats.CrossingPoint(new Vector2(shore.X, shore.Z), bench, new Vector2(other.X, other.Z), seatNumber, leftSide, t);
         var at = At(across);
-        float sign = rider.BoatStep == BoatStep.Leaving ? -1 : 1;
+        float sign = step == BoatStep.Leaving ? -1 : 1;
         var walk = (At(Math.Min(1, across + .025f)) - At(Math.Max(0, across - .025f))) * sign;
         var facing = new Basis(Vector3.Up, ActorAnimation.Yaw(walk, seat.Basis.GetEuler().Y));
         var root = new Transform3D(facing.Slerp(seat.Basis, settle), WorldView.To3(at, Mathf.Lerp(shore.Y, seat.Origin.Y, across)));
@@ -165,7 +164,7 @@ internal sealed partial class BoatModel : Node3D {
         var pose = Pose.Lerp(standing, seated, settle);
         // As the rider passes the other bench the supporting hand slides along the near gunwale.
         float z = Mathf.Clamp(ToLocal(root.Origin).Z, BoatShape.Stern + .26f, BoatShape.Bow - .31f);
-        var brace = ToGlobal(Gunwale(z, rider.BoatStepLeft ? -1 : 1));
+        var brace = ToGlobal(Gunwale(z, leftSide ? -1 : 1));
         var left = root * new Vector3(.25f, .62f, .11f);
         var right = root * new Vector3(-.25f, .62f, .11f);
         float catchRail = Mathf.SmoothStep(.13f, .42f, share) * (1 - Mathf.SmoothStep(.66f, .91f, share));

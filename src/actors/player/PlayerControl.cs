@@ -157,6 +157,7 @@ public sealed class PlayerControl {
         if (world.Occupied || world.Sheltered != 0) return;
         cabinApproach.Cancel();
         if (panel.Selection.Thing != boat.Id) panel.Select(boat);
+        if (world.Boats.FishingWorker(boat) != null) { interactionApproach.Cancel(); kit.Notify(Boats.WorkerAboard); return; }
         if (world.Boats.InReach(boat)) { interactionApproach.Cancel(); world.Boats.Board(boat); return; }
         if (world.Boats.LandingPoint(boat) is not Vector2 stand) { kit.Notify("The boat must be alongside a dock or sandy shore to board."); return; }
         interactionApproach.Start(boat, stand, false, target => world.Boats.Board(target), "No clear path to the boat.");

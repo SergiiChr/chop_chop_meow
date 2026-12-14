@@ -283,6 +283,8 @@ public sealed class Worker : ITraveller {
     /// <summary>The kind of resource the worker last said they know no more of.</summary>
     [JsonIgnore] public ThingKind? Exhausted { get; set; }
     public int Destination { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public BoatFishingTrip? FishingTrip { get; set; }
+    [JsonIgnore] internal float FishingRetry;
     /// <summary>Stone from the tunnel must reach settlement storage even if the worker's assignments change.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool TunnelStone { get; set; }
     /// <summary>The liquid a hauler fetched vessels to fill at the current destination, or null for a delivery.</summary>
@@ -511,6 +513,7 @@ public sealed partial class World {
         FishSchools = new FishSchools(this);
         FishingRod = new FishingRod(this);
         FishNets = new FishNets(this);
+        BoatFishing = new BoatFishing(this);
         Trees = new TreePlanting(this); Replaced += Trees.Reset;
         Nettles = new Nettles(this);
         Firebugs = new Firebugs(this); Replaced += Firebugs.Reset;
@@ -583,6 +586,7 @@ public sealed partial class World {
     public FishSchools FishSchools { get; }
     public FishingRod FishingRod { get; }
     public FishNets FishNets { get; }
+    internal BoatFishing BoatFishing { get; }
     public SteelPipes SteelPipes { get; }
     private readonly Plumbing plumbing;
     private readonly TunnelJobs tunnelJobs;
@@ -982,6 +986,7 @@ public sealed partial class World {
         ThingKind.Mine => Mines.Task(t),
         ThingKind.Tunnel => TunnelJobs.Task(Tunnel.Stage),
         ThingKind.Pier => "build the Pier",
+        ThingKind.Boat => "fish from the boat",
         _ => Phrase("mine ", t.Kind.Id())
     };
     // Status lines are made of a few phrases, names and small numbers, so each line is built once and reused rather than on every tick.
@@ -2514,6 +2519,7 @@ public sealed partial class World {
     }
 
     private void RemoveWorker(Worker w, bool leavesItems, int corpseId = 0) {
+        if (w.FishingTrip is BoatFishingTrip trip && Find(trip.BoatId)?.Boat is BoatState boat) Boats.Stop(boat);
         ReleaseIn(w.Bag); ReleaseIn(w.ToolSlot);
         if (leavesItems && (w.Bag.Count > 0 || w.Tool != "")) {
             // What a dismissed worker in Town, aboard a ferry or wading to one carried is left by the nearest trading post
@@ -2821,6 +2827,7 @@ public sealed partial class World {
     private void WorkerTick(Worker w, float dt) {
         w.WorkState = WorkerWorkState.Idle;
         w.LunchHeading = 0;
+        if (w.FishingTrip is BoatFishingTrip trip) { BoatFishing.Tick(w, trip, dt); return; }
         if (w.SurfaceCrossing.Crossing != null) {
             w.Pos = w.SurfaceCrossing.Advance(this, w.Pos, w.Pos, dt, SurfaceCrossing.LedgesFor(w.Bag),
                 movingOn: w.SurfaceCrossing.MovingOn);
@@ -3034,13 +3041,14 @@ public sealed partial class World {
     /// <summary>Takes the best tool of a kind from the nearest tool station holding one; without one, the worker says once what they need and waits.</summary>
     private void FetchTool(Worker w, string kind, Thing target, float dt, int tier = 0) {
         if (ToolStationWith(kind, w.Pos, tier) is not (Thing station, string item)) {
-            string missing = tier > 0 && kind == "hammer" ? "steel hammer" : kind;
+            string missing = tier > 0 && kind == "hammer" ? "steel hammer" : kind == FishNets.Item ? Data.Name(FishNets.Item) : kind;
             w.Status = Phrase("Needs ", A(missing), " to ", Task(target));
             if (w.Missing != missing) { w.Missing = missing; Say($"{w.Name} needs {A(missing)} to {Task(target)}. Put one in a tool station."); }
             return;
         }
         w.Missing = "";
-        string tool = kind == BarrelHaul.WaterTool ? Lower(Data.Name(item)) : kind == Bucket.Item ? Lower(Data.Name(Bucket.Item)) : kind;
+        string tool = kind == BarrelHaul.WaterTool ? Lower(Data.Name(item)) : kind == Bucket.Item ? Lower(Data.Name(Bucket.Item))
+            : kind == FishNets.Item ? Data.Name(FishNets.Item) : kind;
         w.Status = Phrase("Fetching ", A(tool), " from the tool station");
         if (!Walk(w, station.Pos, dt)) return;
         station.Inventory.TransferTo(w.ToolSlot, item, 1, true);
@@ -3564,7 +3572,7 @@ public sealed partial class World {
         if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !Enum.IsDefined(t.MineStage) || !Piers.Valid(t) || !Enum.IsDefined(t.FarmStage) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
         if (loaded.Wolves.Any(w => w == null || (w.Mode == WolfMode.Eat) != (w.Meal > 0) || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");
-        if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded) || !FishNets.Valid(loaded.FishNets, loaded.NextId)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
+        if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded) || !FishNets.Valid(loaded.FishNets, loaded.NextId) || !BoatFishing.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
         Tunnel.ClearEmbeddedActors();

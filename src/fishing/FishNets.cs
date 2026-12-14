@@ -3,7 +3,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Sets and lifts Nettle fish nets from a seated player in safe sea water.</summary>
+/// <summary>Sets and lifts shared Nettle fish nets from a seated crew member in safe sea water.</summary>
 public sealed class FishNets(World world) {
     public const string Item = "nettle_fish_net";
     private const float Reach = 4;
@@ -12,12 +12,16 @@ public sealed class FishNets(World world) {
 
     public ListView<FishNet> Deployed => new(world.S.FishNets);
     public bool Ready(FishNet net) => world.Time >= net.ReadyAt;
+    internal FishNet? Find(int id) {
+        foreach (var net in world.S.FishNets) if (net.Id == id) return net;
+        return null;
+    }
 
     public bool Set(Vector2 position) {
         if (!position.IsFinite()) return false;
         if (world.Forwarded(Verb.SetFishNet, at: position)) return true;
         if (!CanHandle(position)) return false;
-        if (world.S.FishNets.Exists(net => net.Position == position)) return false;
+        if (At(position)) return false;
         if (world.SelectedItem != Item) { world.Say("Equip a Nettle fish net first."); return false; }
         var bag = world.S.Backpack;
         int slot = world.InHand == "" ? world.HotbarStack(world.ActiveHotbar) : -1;
@@ -25,7 +29,7 @@ public sealed class FishNets(World world) {
         int previousSlot = bag.PreferredSlot;
         bag.PreferredSlot = slot;
         try { if (bag.Remove(Item, 1) == 0) return false; } finally { bag.PreferredSlot = previousSlot; }
-        world.S.FishNets.Add(new(world.S.NextId++, position.X, position.Y, world.Time + world.Data.HourSeconds));
+        SetInSea(position);
         world.Say("Nettle fish net set. Return when the float turns green.");
         return true;
     }
@@ -38,8 +42,7 @@ public sealed class FishNets(World world) {
         if (!CanHandle(net.Position)) return false;
         if (!Ready(net)) { world.Say("The Nettle fish net is still filling."); return false; }
         if (!world.S.Backpack.Fits(Batch)) { world.Say("Make room for the Nettle fish net and its catch."); return false; }
-        foreach (var (item, count) in Batch) world.S.Backpack.Add(item, count);
-        world.S.FishNets.RemoveAt(index);
+        LiftFromSea(index, world.S.Backpack, world.S.Backpack);
         world.Got(FishingRod.RawFish);
         world.Say($"Brought in {CatchSize} Raw fish and the Nettle fish net.");
         return true;
@@ -48,25 +51,57 @@ public sealed class FishNets(World world) {
     private bool CanHandle(Vector2 position) {
         var player = world.S.Actor;
         var boat = world.Find(player.BoatId);
-        if (boat?.Boat is not { Overturned: false, LaunchLeft: <= 0 } || player.BoatStep != BoatStep.None
-            || world.Downed || world.Caves.Underground || player.SurfaceCrossing.Crossing != null
-            || world.FishSchools.WaterAt(boat.Pos) != FishingWater.Sea) {
-            world.Say("Use a Nettle fish net from a boat on the sea.");
-            return false;
-        }
+        string? refusal = player.BoatStep != BoatStep.None || world.Downed || world.Caves.Underground || player.SurfaceCrossing.Crossing != null
+            ? OnSea : Refusal(boat, world.Player, position);
+        if (refusal != null) world.Say(refusal);
+        return refusal == null;
+    }
+
+    private const string OnSea = "Use a Nettle fish net from a boat on the sea.";
+
+    private string? Refusal(Thing? boat, Vector2 seat, Vector2 position) {
+        if (boat?.Boat is not { Overturned: false, LaunchLeft: <= 0 } || world.FishSchools.WaterAt(boat.Pos) != FishingWater.Sea) return OnSea;
         if (OffshoreWater.IsDangerous(boat.Pos, BoatHullPlan.RoughWaterLimit) ||
-            OffshoreWater.IsDangerous(position, BoatHullPlan.RoughWaterLimit)) {
-            world.Say("The water is too rough to handle a Nettle fish net.");
-            return false;
-        }
-        if (world.FishSchools.WaterAt(position) != FishingWater.Sea || FishSchools.SchoolAt(FishingWater.Sea, position) == null) {
-            world.Say("Use the Nettle fish net inside a sea fish school.");
-            return false;
-        }
-        if (world.Player.DistanceSquaredTo(position) > Reach * Reach) {
-            world.Say("Row closer to the fish school.");
-            return false;
-        }
+            OffshoreWater.IsDangerous(position, BoatHullPlan.RoughWaterLimit)) return "The water is too rough to handle a Nettle fish net.";
+        if (!SchoolWater(position)) return "Use the Nettle fish net inside a sea fish school.";
+        return seat.DistanceSquaredTo(position) > Reach * Reach ? "Row closer to the fish school." : null;
+    }
+
+    internal bool SchoolWater(Vector2 position) =>
+        world.FishSchools.WaterAt(position) == FishingWater.Sea && FishSchools.SchoolAt(FishingWater.Sea, position) != null;
+
+    internal bool At(Vector2 position) {
+        foreach (var net in world.S.FishNets) if (net.Position == position) return true;
+        return false;
+    }
+
+    private int SetInSea(Vector2 position) {
+        int id = world.S.NextId++;
+        world.S.FishNets.Add(new(id, position.X, position.Y, world.Time + world.Data.HourSeconds));
+        return id;
+    }
+
+    private void LiftFromSea(int index, Inventory nets, Inventory fish) {
+        int id = world.S.FishNets[index].Id;
+        nets.Add(Item, 1);
+        fish.Add(FishingRod.RawFish, CatchSize);
+        world.S.FishNets.RemoveAt(index);
+        foreach (var boat in world.ThingsOf(ThingKind.Boat))
+            if (boat.Boat!.FishingNet == id) boat.Boat.FishingNet = 0;
+    }
+
+    internal int Set(Worker worker, Thing boat, Vector2 position) {
+        if (Refusal(boat, worker.Pos, position) != null || At(position) || worker.ToolSlot.Remove(Item, 1) != 1) return 0;
+        return SetInSea(position);
+    }
+
+    internal bool Retrieve(Worker worker, Thing boat, int id) {
+        int index = world.S.FishNets.FindIndex(net => net.Id == id);
+        if (index < 0) return false;
+        var net = world.S.FishNets[index];
+        if (Refusal(boat, worker.Pos, net.Position) != null || !Ready(net) ||
+            worker.ToolSlot.Room(Item) < 1 || worker.Bag.Room(FishingRod.RawFish) < CatchSize) return false;
+        LiftFromSea(index, worker.ToolSlot, worker.Bag);
         return true;
     }
 
