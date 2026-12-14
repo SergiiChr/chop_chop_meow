@@ -87,6 +87,7 @@ public sealed class Construction(World world) {
         if (kind == ThingKind.Tunnel) return world.Tunnel.PlacementBlock(p);
         if (kind == ThingKind.Mine) return world.Mines.Block(p);
         if (kind == ThingKind.Pier) return world.Piers.PlacementBlock(p);
+        if (!below && !world.Mines.ClearsEntrance(kind, p)) return "Leave the mine entrance clear.";
         if (kind == ThingKind.GravelPath) return world.GravelPaths.Block(Terrain.TileAt(p));
         if (!digging)
             foreach (var pier in world.ThingsOf(ThingKind.Pier))

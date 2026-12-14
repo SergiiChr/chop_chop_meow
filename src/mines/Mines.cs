@@ -107,6 +107,22 @@ public sealed class Mines(World world) {
         return world.CanStand(passage.Door) && world.CanStand(passage.At(-.04f)) ? null : "Clear the mine entrance.";
     }
 
+    /// <summary>Whether a building's footprint leaves room to walk from the doorway through the mouth.</summary>
+    internal bool ClearsEntrance(ThingKind kind, Vector2 point) {
+        if (!World.WalkBlockers.Contains(kind)) return true;
+        float clearance = World.Footprint(kind) + .25f;
+        foreach (var mine in world.ThingsOf(ThingKind.Mine)) {
+            var passage = new MinePassage(mine);
+            var closest = passage.At(Math.Clamp(passage.Depth(point), MinePassage.DoorDepth, 0));
+            if (point.DistanceSquaredTo(closest) < clearance * clearance) return false;
+        }
+        return true;
+    }
+
+    internal static bool Valid(Thing thing) => Enum.IsDefined(thing.MineStage)
+        && thing.MineExcavated is >= 0 and <= MinePassage.ExcavationLimit
+        && (thing.MineExcavated == 0 || thing is { Kind: ThingKind.Mine, MineStage: MineStage.Open });
+
     /// <summary>Hands the site up to <paramref name="quantity"/> of one material from the backpack, no more than it still needs.</summary>
     public int Supply(Thing mine, string item, int quantity) {
         if (!world.Reaches(mine)) { world.Say("Walk closer to the mine."); return 0; }
@@ -177,7 +193,7 @@ public sealed class Mines(World world) {
         if (mine.MineStage != MineStage.Open) { w.Status = "Waiting for the frame to be fitted"; return false; }
         var passage = new MinePassage(mine);
         var output = mine.Output!;
-        bool full = output["stone"] >= output.StackSize;
+        bool full = Full(mine);
         bool finished = mine.MineExcavated >= MinePassage.ExcavationLimit;
         bool hauling = full || finished && output["stone"] > 0;
         var dest = hauling ? world.DepositFor("stone", passage.Door, mine.Id) : null;

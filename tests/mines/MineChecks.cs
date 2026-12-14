@@ -61,6 +61,8 @@ public static class MineChecks {
         Require(world.Construction.Build(ThingKind.Mine, cliff.MineSpot - cliff.Along * 2) == null && world.Things.Count(t => t.Kind == ThingKind.Mine) == 1, "a cliff must take only one mine");
         Require(Cliff.All.All(c => world.CanStand(c.MineSpot) && world.CanStand(Mines.Door(new Thing { Kind = ThingKind.Mine, Pos = c.MineSpot }))), "every cliff's mine spot and entrance must be open ground");
         Require(world.CanStand(mine.Pos - cliff.Face * 3.4f), "marking a mine must open a walkable entrance");
+        Require(world.Construction.PlacementBlock(ThingKind.Chest, mine.Pos - cliff.Face * 1.4f) == "Leave the mine entrance clear.",
+            "a chest must not block the route through a marked mine's doorway");
         Require(!world.CanStand(mine.Pos - cliff.Face * 6), "unexcavated rock must block walking");
         var coal = MarkMine(world, ThingKind.Coal);
         Require(Mines.Ore(coal) == "coal" && Mines.Ore(mine) == "iron_ore", "each mine must be identified by the ore of its own cliff");

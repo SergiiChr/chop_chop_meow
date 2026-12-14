@@ -14,6 +14,7 @@ public readonly record struct MinePassage(Cliff Cliff, float OpenLength) {
     public const float AdvancePerStone = .25f;
     public const int ExcavationLimit = 108;
     internal const float SearchRadius = MouthOffset + StarterLength + AdvancePerStone * ExcavationLimit + HalfWidth;
+    internal const float DoorDepth = -.88f;
     internal const float StandBack = .82f;
 
     public MinePassage(Thing mine) : this(Cliff.Nearest(mine.Pos), StarterLength + mine.MineExcavated * AdvancePerStone) { }
@@ -22,7 +23,7 @@ public readonly record struct MinePassage(Cliff Cliff, float OpenLength) {
     public Vector2 Inward => -Cliff.Face;
     public Vector2 Right => -Cliff.Along;
     public Vector2 Face => At(OpenLength);
-    public Vector2 Door => At(-.88f);
+    public Vector2 Door => At(DoorDepth);
     public Vector2 At(float depth, float across = 0) => Mouth + Inward * depth + Right * across;
     public float Depth(Vector2 point) => (point - Mouth).Dot(Inward);
     public float Across(Vector2 point) => (point - Mouth).Dot(Right);
