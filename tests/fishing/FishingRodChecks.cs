@@ -154,15 +154,8 @@ internal static class FishingRodChecks {
 
     private static void CheckDiggingSoilAndGatheringLeavesCanEachYieldWorms(GameData data) {
         var world = EmptyWorld(data);
-        Give(world, "steel_shovel");
-        world.SelectInHand("steel_shovel");
-        for (int i = 1; i <= 24 && world.Backpack[FishingRod.Worm] == 0; i++) {
-            var spot = ReplantingSteps.PlantingGround + new Vector2(i % 6, i / 6);
-            world.Player = spot + new Vector2(.8f, 0);
-            Require(world.Holes.Begin(spot, i), $"clear soil at {spot} should accept a shovel dig");
-            SafeTick(world, 6, until: () => world.Holes.Ready(i));
-            Require(world.Holes.Finish(i), "the finished shovel dig should open a hole");
-        }
+        for (int i = 0; i < 24 && world.Backpack[FishingRod.Worm] == 0; i++)
+            Require(world.Construction.Dismantle(ReplantingSteps.DigHole(world)), "the player should fill the hole before digging there again");
         int fromSoil = world.Backpack[FishingRod.Worm];
         Require(fromSoil > 0, "digging soil should occasionally turn up worms");
         for (int i = 0; i < 24 && world.Backpack[FishingRod.Worm] == fromSoil; i++) {
