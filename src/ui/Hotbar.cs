@@ -157,7 +157,7 @@ public partial class Hotbar : PanelContainer {
             bool lantern = Lanterns.IsItem(id);
             var unit = world.S.Backpack.Object(id);
             int bugs = count > 0 && lantern ? Lanterns.BugCount(unit) : -1;
-            var shown = (id, count, active, life, bugs, Shotguns.Is(id) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0, Shotguns.Damaged(unit), id == World.TorchItem && world.TorchLit, Vessels.LiquidIn(unit));
+            var shown = (id, count, active, life, bugs, Shotguns.Is(id) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0, Shotguns.Damaged(unit) || unit?.LineSnapped == true, id == World.TorchItem && world.TorchLit, Vessels.LiquidIn(unit));
             if (shownSlots[slot] == shown) continue;
             shownSlots[slot] = shown;
             button.Controls!.SetItem(world.Data, id);

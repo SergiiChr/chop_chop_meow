@@ -99,7 +99,7 @@ public partial class PagePanel {
                 // An object lies alone in the cell its key names.
                 var unit = stacks[i] is (string key, _) && ChopChopMeow.Item.IsKey(key) ? held.Layout[i].Units![0] : null;
                 var looks = stacks[i] is (string item, int n)
-                    ? (item, n, bound, item == Firebugs.Item ? world.Firebugs.AverageMinutes(held, i) : -1, Lanterns.IsItem(item) ? Lanterns.BugCount(unit) : -1, Shotguns.Is(item) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0, Shotguns.Damaged(unit), Vessels.LiquidIn(unit))
+                    ? (item, n, bound, item == Firebugs.Item ? world.Firebugs.AverageMinutes(held, i) : -1, Lanterns.IsItem(item) ? Lanterns.BugCount(unit) : -1, Shotguns.Is(item) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0, Shotguns.Damaged(unit) || unit?.LineSnapped == true, Vessels.LiquidIn(unit))
                     : ((string?)null, 0, false, -1, -1, 0, false, null);
                 if (first || looks != drawn[i]) {
                     drawn[i] = looks;

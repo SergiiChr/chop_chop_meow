@@ -30,6 +30,7 @@ public partial class Game : Node, IGameFlow {
     private Button layerButton = null!;
     private DamageEdges damageEdges = null!;
     private ModeLabel modeLabel = null!;
+    private FishingHud fishingHud = null!;
     private ResourceList resourceList = null!;
     private DeathLabel deathLabel = null!;
     private UiKit kit = null!;
@@ -174,6 +175,7 @@ public partial class Game : Node, IGameFlow {
         caveMiniMap = new CaveMiniMap(world, view); ui.AddChild(caveMiniMap);
         corner = new Corner(world); ui.AddChild(corner);
         modeLabel = new ModeLabel(kit, player); ui.AddChild(modeLabel);
+        fishingHud = new FishingHud(world, player, bag); ui.AddChild(fishingHud);
         ui.AddChild(hotbar);
         // _Process keeps it centred on the screen and clear of the needs and bank plate on the left, whose width it mirrors on the right.
         messages = new MessageStack(() => Style.Outlined(Style.Wrapped("", 17))) { Name = "messages", AnchorRight = 1, OffsetTop = 56 }; ui.AddChild(messages);
@@ -240,6 +242,7 @@ public partial class Game : Node, IGameFlow {
     private void RefreshLive() {
         if (recovery == null) return;
         corner.Refresh(); deathLabel.Refresh(); modeLabel.Refresh(); recovery.Refresh(); findPrompt.Refresh();
+        fishingHud.Refresh();
         float messagesTop = Math.Max(56, modeLabel.OffsetTop + modeLabel.GetCombinedMinimumSize().Y + 10);
         if (messages.OffsetTop != messagesTop) messages.OffsetTop = messagesTop;
         menu.RefreshGoalLog(); goalPopup.Refresh(); landOwnership.Refresh();

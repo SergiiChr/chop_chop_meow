@@ -195,6 +195,8 @@ public sealed class PlayerControl {
             return;
         }
         if (world.Me.BoatId != 0) {
+            var selected = hotbar.ActiveItem() ?? "";
+            if (FishingRod.Is(selected) || FishingRod.Is(world.Me.Selected)) world.Me.Selected = selected;
             var keys = !editingText && !kit.Paused && !panel.Map.Visible && world.Me.BoatSeat == 0 && world.Me.BoatStep == BoatStep.None ? MovementKeys() : Vector2.Zero;
             (int Boat, int Thrust, int Helm) input = (world.Me.BoatId, -(int)keys.Y, (int)keys.X);
             if (input != rowing) world.Boats.Row(input.Thrust, input.Helm);
@@ -546,9 +548,14 @@ public sealed class PlayerControl {
         return (way, pitch);
     }
 
-    /// <summary>R reloads the shotgun the player holds ready.</summary>
+    /// <summary>The Fishing rod the player is holding ready, including from either rowboat seat.</summary>
+    internal string? RodInHand => Mode is ClickMode.Normal && Layer == Layer.Surface && cursor.Empty
+        && hotbar.ActiveItem() is string rod && FishingRod.Is(rod) && world.Backpack[rod] > 0 ? rod : null;
+
+    /// <summary>R reloads a shotgun or replaces a Fishing rod's snapped line.</summary>
     public void Reload() {
         if (ArmedWith is string gun) world.Shotguns.Reload(gun);
+        else if (RodInHand != null) world.FishingRod.Restring();
     }
 
     /// <summary>Space works a pump or bellows, or swings with the current aim.</summary>
@@ -597,7 +604,7 @@ public sealed class PlayerControl {
     public void Click(InputEventMouseButton mouse, Vector2 at, bool overPanel) {
         if (mouse.Pressed && !overPanel && !view.FirstPerson) view.Zoom = ZoomAfterWheel(view.Zoom, mouse.ButtonIndex);
         if (mouse.ButtonIndex == MouseButton.Right) {
-            if (!mouse.Pressed) { StopGroundDig(); StopPour(); } else if (!overPanel) RightPress(at);
+            if (!mouse.Pressed) { StopGroundDig(); StopPour(); } else if (!overPanel) RightPress(at, mouse.ShiftPressed);
         }
         if (mouse.ButtonIndex == MouseButton.Left && mouse.Pressed) LeftPress(at);
     }
@@ -611,7 +618,7 @@ public sealed class PlayerControl {
         if (next == Layer.Surface) panel.ClosePipe();
     }
 
-    private void RightPress(Vector2 at) {
+    private void RightPress(Vector2 at, bool shift) {
         StopGroundDig(); StopPour();
         if (PlacingPipe) {
             world.Construction.Remove(world.Construction.RemovalAt(null, view.ToWorld(at, PipeGround.FloorY), Layer.Underground));
@@ -622,6 +629,12 @@ public sealed class PlayerControl {
         // A right click in the world lets go of a held stack, as a left one does, and does nothing else.
         if (!cursor.Empty) { cursor.Release(); gathering = null; lifting = null; return; }
         if (Layer == Layer.Underground) return;
+        if (RodInHand != null) {
+            Stop(); lifting = null;
+            if (world.Me.FishingCast != null) world.FishingRod.Reel();
+            else if (view.TryFishingPoint(at, out var water)) world.FishingRod.CastAt(water, shift ? Firebugs.Item : FishingRod.Worm);
+            return;
+        }
         // With a shotgun held ready, every right click in the world shoots at the spot under the pointer, whatever it is.
         if (ArmedWith is string gun) {
             gathering = null; lifting = null;

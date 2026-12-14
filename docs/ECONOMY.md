@@ -15,6 +15,8 @@ The pump costs four steel bars, ten stone and four wood parts.
 A reusable bottle takes one steel sheet and one wood part at a bench with a steel hammer.
 An empty lantern takes one glass jar, one steel sheet and one wood part at a bench with a steel hammer.
 Up to ten caught firebugs fit inside.
+Town sells a Fishing rod for 25 coins. At the crafting bench, one Nettle rope makes five Nettle fish line.
+Restringing uses one Nettle fish line.
 
 A weapon station costs ten planks, two steel sheets and four steel parts.
 There, one steel pipe makes ten shotgun shell casings with a steel chisel in 10 base seconds, one casing, one black

@@ -103,6 +103,13 @@ internal static class SetupSteps {
     /// <summary>Puts freshly caught firebugs in the backpack, without finding and catching each at night.</summary>
     public static int GiveFirebugs(World world, int count) => world.Firebugs.Catch(world.S.Backpack, count);
 
+    /// <summary>Stocks a Fishing rod for a check that skips the Trading post's ferry trip.</summary>
+    public static string GiveFishingRod(World world) {
+        var rod = Item.Empty(FishingRod.Item, world.S.NextId++);
+        Require(world.S.Backpack.Add(rod), "the backpack should take a Fishing rod");
+        return rod.Key;
+    }
+
     /// <summary>Puts goods in one player's backpack, for the same reason.</summary>
     public static int Give(PlayerState player, string item, int count = 1) => player.Backpack.Add(item, count);
 
