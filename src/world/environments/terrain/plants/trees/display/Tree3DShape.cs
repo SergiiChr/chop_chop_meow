@@ -9,12 +9,14 @@ internal static class Tree3DShape {
     private static readonly Mesh?[,] trunks = new Mesh?[4, 3], leaves = new Mesh?[4, 3];
     private static readonly StandardMaterial3D?[] bark = new StandardMaterial3D?[4];
     private static readonly ShaderMaterial?[] foliage = new ShaderMaterial?[4];
+    private static readonly Dictionary<(ShaderMaterial Source, Color Tint), ShaderMaterial> seasonalFoliage = new();
     private static readonly string[] species = { "oak", "spruce", "birch", "bush" };
     public const int Spruce = 1, Birch = 2;
     /// <summary>The berry bush among the species: its twigs start above the ground behind its leaves and get no stem.</summary>
     public const int Bush = 3;
     private const string Folder = "res://assets/models/tree3d/";
-    public static readonly StringName Opacity = "opacity", SeasonTint = "season_tint";
+    public static readonly StringName Opacity = "opacity";
+    private static readonly StringName SeasonTint = "season_tint";
 
     /// <summary>
     /// Leaf cards that sway in the wind, more toward the crown, and lie flat on the ground where a felled tree's crown meets it.
@@ -27,7 +29,7 @@ internal static class Tree3DShape {
         uniform sampler2D albedo_texture : source_color, filter_linear_mipmap;
         uniform vec4 albedo : source_color = vec4(1.0);
         uniform float opacity = 1.0;
-        instance uniform vec4 season_tint : source_color = vec4(0.0);
+        uniform vec4 season_tint : source_color = vec4(0.0);
         {{Wind.ShaderCode}}
         void vertex() {
             vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -51,6 +53,17 @@ internal static class Tree3DShape {
     private static ShaderMaterial? core;
     /// <summary>How far toward the canopy's middle the solid shadow core is drawn, so leafy edges stay cut out.</summary>
     private const float CoreScale = .75f;
+
+    /// <summary>Shares one tinted material and its faded copies across every canopy of the same look.</summary>
+    public static ShaderMaterial ForSeason(ShaderMaterial source, Color tint) {
+        if (tint.A == 0) return source;
+        var key = (source, tint);
+        if (seasonalFoliage.TryGetValue(key, out var cached)) return cached;
+        var material = (ShaderMaterial)source.Duplicate();
+        material.SetShaderParameter(SeasonTint, tint);
+        ModelKit.WarmFades(material);
+        return seasonalFoliage[key] = material;
+    }
 
     private static Mesh Trunk(int kind, int variant) => trunks[kind, variant] ??= GD.Load<Mesh>($"{Folder}{species[kind]}{variant}_trunk.res");
     private static Mesh Leaves(int kind, int variant) => leaves[kind, variant] ??= GD.Load<Mesh>($"{Folder}{species[kind]}{variant}_leaves.res");

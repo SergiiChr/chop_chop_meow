@@ -41,13 +41,18 @@ public partial class WorldView {
     };
 
     private static void ShowSeason(TreeProp tree, Season season) {
-        if (tree.Canopy == null || tree.Leaves == null) return;
+        if (tree.Canopy == null || tree.Leaves is not { } leaves || tree.LeafMaterial is not { } source) return;
         int species = WorldModels.TreeLook(tree.Id).Species;
         bool spruce = species == Tree3DShape.Spruce;
         tree.Canopy.Visible = season != Season.Winter || spruce;
         if (!tree.Canopy.Visible) return;
         var look = LookFor(season);
-        tree.Leaves.SetInstanceShaderParameter(Tree3DShape.SeasonTint,
-            spruce ? look.Spruce : species == Tree3DShape.Birch ? look.Birch : look.Oak);
+        var material = Tree3DShape.ForSeason(source, spruce ? look.Spruce : species == Tree3DShape.Birch ? look.Birch : look.Oak);
+        for (int part = 0; part < tree.SwayParts.Length; part++) {
+            if (tree.SwayParts[part].Mesh != leaves) continue;
+            tree.SwayParts[part] = (leaves, material);
+            break;
+        }
+        ModelKit.SetFade(leaves, material, tree.Falling != null ? TreeFallFade(tree) : tree.Fade);
     }
 }

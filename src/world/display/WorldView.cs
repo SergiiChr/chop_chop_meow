@@ -1891,6 +1891,7 @@ public partial class WorldView : Node3D {
     private Basis TreeShake(float shake) => Basis.FromEuler(new Vector3(Mathf.DegToRad(shake * MathF.Sin(Elapsed * 34) * 3), 0, Mathf.DegToRad(shake * 2 * MathF.Cos(Elapsed * 29))));
     /// <summary>Seconds a felled tree lies where it landed before it starts to fade, and seconds its trunk and crown then take to fade away over the stump.</summary>
     private const float TreeLiesSeconds = .1f, TreeFadeSeconds = .5f;
+    private static float TreeFallFade(TreeProp tree) => Math.Clamp((tree.Lying - TreeLiesSeconds) / TreeFadeSeconds, 0, 1);
     /// <summary>How small a rock or deposit has grown as it is mined down to its last piece, and the seconds it then takes to crumble away.</summary>
     private const float MinedSize = .55f, CrumbleSeconds = .2f;
     /// <summary>How tall a tree stands (<see cref="TreePlanting.Tallness"/>) before it tears at length as it goes over rather than cracks.</summary>
@@ -2159,7 +2160,7 @@ public partial class WorldView : Node3D {
                 // The last blow's shake carries on as it goes over.
                 prop.Shake = Math.Max(0, prop.Shake - dt * ShakeFades);
                 tree.Sway.Transform = fall.Turn * tree.Swayed(TreeShake(prop.Shake));
-                SetFade(tree.SwayParts, Math.Clamp((tree.Lying - TreeLiesSeconds) / TreeFadeSeconds, 0, 1));
+                SetFade(tree.SwayParts, TreeFallFade(tree));
                 return tree.Lying < TreeLiesSeconds + TreeFadeSeconds;
             case DugProp dug:
                 if (dug.Out < 0) {
