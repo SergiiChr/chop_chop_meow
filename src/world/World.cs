@@ -2010,6 +2010,7 @@ public sealed partial class World {
         box == t.Wages && item != Inventory.Coins ? "The wage slot only holds coins." :
         box == t.Burner ? FuelBlock(t, item) :
         box == t.Output ? "Things only come out of here." :
+        box == t.Inventory && t is { Kind: ThingKind.Mine, MineStage: MineStage.Open } ? "Use the mine's Supply slot." :
         box == t.Inventory ? HoldBlock(t, item) :
         box == t.Tools ? SlotBlock(t, item) :
         box == t.WeaponService?.Output ? "Things only come out of here." :

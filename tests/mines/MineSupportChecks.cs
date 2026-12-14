@@ -27,6 +27,9 @@ internal static class MineSupportChecks {
         Require(new MinePassage(mine).OpenLength == 5 && worker.Status == MineSupports.NeedsTimber,
             "the crew must start safely and stop at 5 m with Supply empty");
         Require(world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Hidden, "the first timber stop must not reveal the steel goal");
+        Give(world, "stone", 1);
+        Require(world.Transfer(world.Backpack, mine.Inventory, "stone", 1) == 0 && mine.Inventory["stone"] == 0,
+            "generic inventory moves must respect the open mine's dedicated Supply slot");
         Give(world, "wood", 1);
         Require(world.Mines.Supply(mine, "wood", 1) == 1, "the player must be able to stock Supply by hand");
         Work(world, 12, () => worker.Bag["wood"] == 1);
