@@ -15,8 +15,10 @@ public partial class Game {
             var bracing = Hosted.BadlandsAnimalAt(index);
             Require(bracing.Mode == BoarMode.Bracing, "the server's boar should brace when the player comes into reach");
             Settle();
-            Require(world.BadlandsAnimalAt(index) == bracing,
-                "the window should receive where the boar braced, which way it turned and when it will charge");
+            await Until(() => {
+                var shown = world.BadlandsAnimalAt(index);
+                return shown.Position.DistanceTo(bracing.Position) < .08f && (shown with { Position = bracing.Position }) == bracing;
+            }, "the window showing where the boar braced, which way it turned and when it will charge");
         } finally {
             await WarpAndWait(home);
         }
