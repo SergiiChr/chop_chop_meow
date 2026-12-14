@@ -327,6 +327,8 @@ public sealed class Worker : ITraveller {
     /// <summary>The kind of resource the worker last said they know no more of.</summary>
     [JsonIgnore] public ThingKind? Exhausted { get; set; }
     public int Destination { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public BoatFishingTrip? FishingTrip { get; set; }
+    [JsonIgnore] internal float FishingRetry;
     /// <summary>Stone from the tunnel must reach settlement storage even if the worker's assignments change.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool TunnelStone { get; set; }
     /// <summary>The liquid a hauler fetched vessels to fill at the current destination, or null for a delivery.</summary>
@@ -600,6 +602,7 @@ public sealed partial class World {
         Repairs = new Repairs(this);
         FishingRod = new FishingRod(this);
         FishNets = new FishNets(this);
+        BoatFishing = new BoatFishing(this);
         Trees = new TreePlanting(this); Replaced += Trees.Reset;
         Nettles = new Nettles(this);
         RatBurrows = new RatBurrows(this);
@@ -692,6 +695,7 @@ public sealed partial class World {
     public FishSchools FishSchools { get; }
     public FishingRod FishingRod { get; }
     public FishNets FishNets { get; }
+    internal BoatFishing BoatFishing { get; }
     public SteelPipes SteelPipes { get; }
     private readonly Plumbing plumbing;
     private readonly TunnelJobs tunnelJobs;
@@ -1134,6 +1138,7 @@ public sealed partial class World {
         ThingKind.Tunnel => TunnelJobs.Task(Tunnel.Stage),
         ThingKind.Pier => "build the Pier",
         ThingKind.MountainStairs => t.MountainStairStage == MountainStairStage.Marked ? "trim the rock for the stairs" : "fit the steps",
+        ThingKind.Boat => "fish from the boat",
         _ => Phrase("mine ", t.Kind.Id())
     };
     // Status lines are made of a few phrases, names and small numbers, so each line is built once and reused rather than on every tick.
@@ -2728,6 +2733,7 @@ public sealed partial class World {
     }
 
     private void RemoveWorker(Worker w, bool leavesItems, int corpseId = 0) {
+        if (w.FishingTrip is BoatFishingTrip trip && Find(trip.BoatId)?.Boat is BoatState boat) Boats.Stop(boat);
         ReleaseIn(w.Bag); ReleaseIn(w.ToolSlot);
         if (leavesItems && (w.Bag.Count > 0 || w.Tool != "")) {
             // What a dismissed worker in Town, aboard a ferry or wading to one carried is left by the nearest trading post
@@ -3040,6 +3046,7 @@ public sealed partial class World {
         if (w.HeavyCarryId != 0) return;
         w.WorkState = WorkerWorkState.Idle;
         w.LunchHeading = 0;
+        if (w.FishingTrip is BoatFishingTrip trip) { BoatFishing.Tick(w, trip, dt); return; }
         if (w.SurfaceCrossing.Crossing != null) {
             w.Pos = w.SurfaceCrossing.Advance(this, w.Pos, w.Pos, dt, SurfaceCrossing.LedgesFor(w.Bag),
                 movingOn: w.SurfaceCrossing.MovingOn);
@@ -3190,7 +3197,7 @@ public sealed partial class World {
         foreach (var duty in w.Duties) if (duty.Thing == spent) duty.Thing = next.Id;
         w.Assignment = next.Id; w.Timer = 0; w.Exhausted = null;
     }
-    private static bool Crowds(Worker w) => w.HeavyCarryId == 0 && w.Passage is (Passage.None or Passage.ToLanding) && w.WorkState is not (WorkerWorkState.Resting or WorkerWorkState.Perching or WorkerWorkState.Boatbuilding);
+    private static bool Crowds(Worker w) => w.FishingTrip == null && w.HeavyCarryId == 0 && w.Passage is (Passage.None or Passage.ToLanding) && w.WorkState is not (WorkerWorkState.Resting or WorkerWorkState.Perching or WorkerWorkState.Boatbuilding);
     private void WaitAtPost(Worker w, float dt) => Walk(w, Nearest(ThingKind.Signpost, w.Pos)?.Pos + Vector2.One ?? Terrain.Spawn, dt);
     /// <summary>Walks a tool the job no longer needs to the nearest tool station with room, and reports when it is put back; with no such station the worker keeps it.</summary>
     private bool ReturnTool(Worker w, float dt) {
@@ -3254,14 +3261,15 @@ public sealed partial class World {
     /// <summary>Takes the best tool of a kind from the nearest tool station holding one; without one, the worker says once what they need and waits.</summary>
     private void FetchTool(Worker w, string kind, Thing? target, string? task, float dt, int tier) {
         if (ToolStationWith(kind, w.Pos, tier) is not (Thing station, string item)) {
-            string missing = tier > 0 && kind == "hammer" ? "steel hammer" : kind;
+            string missing = tier > 0 && kind == "hammer" ? "steel hammer" : kind == FishNets.Item ? Data.Name(FishNets.Item) : kind;
             task ??= Task(target!);
             w.Status = Phrase("Needs ", A(missing), " to ", task);
             if (w.Missing != missing) { w.Missing = missing; Say($"{w.Name} needs {A(missing)} to {task}. Put one in a tool station."); }
             return;
         }
         w.Missing = "";
-        string tool = kind == BarrelHaul.WaterTool ? Lower(Data.Name(item)) : kind == Bucket.Item ? Lower(Data.Name(Bucket.Item)) : kind;
+        string tool = kind == BarrelHaul.WaterTool ? Lower(Data.Name(item)) : kind == Bucket.Item ? Lower(Data.Name(Bucket.Item))
+            : kind == FishNets.Item ? Data.Name(FishNets.Item) : kind;
         w.Status = Phrase("Fetching ", A(tool), " from the tool station");
         if (!Walk(w, station.Pos, dt)) return;
         station.Inventory.TransferTo(w.ToolSlot, item, 1, true);
@@ -3888,7 +3896,7 @@ public sealed partial class World {
             throw new InvalidOperationException("This save holds an invalid wolf in a den.");
         if (loaded.Boars == null || loaded.Boars.Any(b => b == null || !b.Valid()) || loaded.Boars.Select(b => b.Id).Distinct().Count() != loaded.Boars.Count)
             throw new InvalidOperationException("This save holds an invalid Badlands boar.");
-        if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded) || !FishNets.Valid(loaded.FishNets, loaded.NextId)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
+        if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded) || !FishNets.Valid(loaded.FishNets, loaded.NextId) || !BoatFishing.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
         Farms.ApplySeason(Season);
