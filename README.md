@@ -36,7 +36,7 @@ The project uses Godot's Forward+ renderer, which picks a discrete GPU over an i
 ./build.py editor   # open the Godot editor
 ./build.py check    # run every check: C# and Python types and format, the docs' code names, then all tests
 ./build.py test     # run only the tests
-./build.py build    # check, export, and smoke-test build/ChopChopMeow.x86_64
+./build.py build    # check, export, package, and smoke-test the extracted Linux bundle
 ./build.py icons    # re-render item and building icons from their models (opens a window)
 ./build.py record build/recordings/out.avi -- --showcase --frames 120  # record the game to a movie at 60 frames a second
 ```
@@ -110,7 +110,9 @@ Other showcase flags are parsed in `src/showcase/Showcase.cs`.
 These options are developer review tools; they do not represent a normal fresh-start playthrough.
 
 ```sh
-./build.py play -- --showcase --screenshot /tmp/chop-chop-meow.png
+mkdir -p tmp
+export TMPDIR="$PWD/tmp"
+./build.py play -- --showcase --screenshot "$TMPDIR/chop-chop-meow.png"
 ./build.py record build/recordings/review.avi -- --animation-review --frames 120  # a movie at 60 frames a second
 ./tools/environment_review.py             # landscape views, saved in build/environment-review/
 ./tools/environment_review.py --shoreline # coast, lake edge and mine views

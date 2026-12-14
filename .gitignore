@@ -25,6 +25,7 @@ mono_crash.*.json
 # *.pck
 .godot/
 /.tools
+/tmp/
 build/
 bin/
 obj/

@@ -51,9 +51,10 @@ public partial class ReviewDrive : Node {
             poll = 0.1;
             string file = System.IO.Path.Combine(Folder, "cmd.txt");
             if (!System.IO.File.Exists(file)) return;
+            // A caller sends another batch only when the command file is gone and the status is ready.
+            Status("busy");
             foreach (string line in System.IO.File.ReadAllLines(file)) if (line.Trim() is { Length: > 0 } text && !text.StartsWith('#')) queue.Enqueue(text);
             System.IO.File.Move(file, System.IO.Path.Combine(Folder, $"cmd-{++batch}.done"), true);
-            Status("busy");
         }
         while (queue.Count > 0 && waitLeft <= 0) Run(queue.Dequeue());
     }
