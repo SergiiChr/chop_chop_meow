@@ -13,7 +13,7 @@ public sealed class BoatState {
     public int Helm { get; set; }
     public int PierId { get; set; }
     public int Berth { get; set; }
-    /// <summary>The net last set from this boat by an assigned worker.</summary>
+    /// <summary>The deployed net this boat's assigned worker will return for, if any.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int FishingNet { get; set; }
     /// <summary>Seconds left to glide from the slip into this dock after the builder lets go.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

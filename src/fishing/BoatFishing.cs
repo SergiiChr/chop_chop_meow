@@ -6,14 +6,14 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>Sends an assigned worker out from a Pier to work a real net, then returns them to the dock with their catch.</summary>
-public sealed class BoatFishing(World world) {
+internal sealed class BoatFishing(World world) {
     private const float WorkReach = 3, DockReach = .7f, RetrySeconds = 1;
     private Boats Boats => world.Boats;
     private FishNets Nets => world.FishNets;
 
     internal bool Work(Worker worker, Thing boat, float dt) {
-        var state = boat.Boat!;
-        if (state.PierId == 0 || state.LaunchLeft > 0 || world.Find(state.PierId) is not { PierStage: PierStage.Open } pier) {
+        if (boat.Boat is not { PierId: > 0, LaunchLeft: 0, Overturned: false } state ||
+            world.Find(state.PierId) is not { Kind: ThingKind.Pier, PierStage: PierStage.Open } pier) {
             worker.Status = "Needs a boat docked at a Pier";
             return false;
         }
@@ -54,6 +54,7 @@ public sealed class BoatFishing(World world) {
             // Try the nearest open school first. Another crew may have set a net there while this worker fetched theirs.
             var schools = FishSchools.All;
             Span<bool> tried = stackalloc bool[schools.Length];
+            tried.Clear();
             for (int attempt = 0; attempt < schools.Length && route == null; attempt++) {
                 int closest = -1;
                 float nearest = float.PositiveInfinity;
@@ -135,13 +136,15 @@ public sealed class BoatFishing(World world) {
         if (trip.Phase == BoatFishingPhase.Outbound) {
             worker.Status = trip.LiftNetId != 0 ? "Rowing to lift the Nettle fish net" : "Rowing to a sea fish school";
             trip.Route ??= BoatRoute.Find(Boats, boat, trip.Target, WorkReach);
-            if (trip.Route != null && Row(boat, trip, dt)) {
-                worker.Pos = Boats.SeatPoint(boat, 0);
-                if (!trip.Route.Arrived) return;
+            bool onCourse = trip.Route != null && Row(boat, trip, dt);
+            worker.Pos = Boats.SeatPoint(boat, 0);
+            if (onCourse) {
+                if (!trip.Route!.Arrived) return;
                 if (trip.LiftNetId != 0) Nets.Retrieve(worker, boat, trip.LiftNetId);
                 else state.FishingNet = Nets.Set(worker, boat, trip.Target);
             }
             BeginReturn(trip, state);
+            return;
         }
 
         worker.Status = worker.Bag[FishingRod.RawFish] > 0 ? "Rowing back with Raw fish" : "Rowing back to the Pier";
@@ -223,9 +226,11 @@ public sealed class BoatFishing(World world) {
         var occupied = new HashSet<int>();
         foreach (var worker in save.Workers) {
             if (worker.FishingTrip is not BoatFishingTrip trip) continue;
-            if (!occupied.Add(trip.BoatId) || save.Things.Find(trip.BoatId)?.Boat is not { Overturned: false, LaunchLeft: 0 } ||
+            if (!occupied.Add(trip.BoatId) || save.Things.Find(trip.BoatId) is not { Boat: { Overturned: false, LaunchLeft: 0 } } boat ||
                 !Enum.IsDefined(trip.Phase) || !trip.Shore.IsFinite() || !trip.Target.IsFinite() || trip.Berth is < 0 or >= Boats.Berths ||
                 trip.PierId <= 0 || trip.PierId >= save.NextId || trip.LiftNetId < 0 || trip.LiftNetId >= save.NextId ||
+                OffshoreWater.IsDangerous(boat.Pos, BoatHullPlan.RoughWaterLimit) ||
+                OffshoreWater.IsDangerous(trip.Target, BoatHullPlan.RoughWaterLimit) ||
                 FishSchools.SchoolAt(FishingWater.Sea, trip.Target) == null ||
                 !float.IsFinite(trip.CrossingStarted) || trip.CrossingStarted < 0 || trip.CrossingStarted > save.Time ||
                 worker.Passage != Passage.None ||
