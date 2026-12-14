@@ -16,7 +16,7 @@ public sealed class PageMemory {
     public WorkerTier HiringTier;
     /// <summary>The Town prices sections the player has closed.</summary>
     public readonly HashSet<string> ClosedPriceSections = new();
-    public bool JumpToSchematics;
+    public string? SchematicToShow;
     /// <summary>The number of the packed crate opened from the backpack, or 0 for an empty crate.</summary>
     public int CarriedCrate;
     /// <summary>The backpack cell of the open steel barrel.</summary>
@@ -248,13 +248,13 @@ public partial class SidePanel : MovableWindow {
         }
     }
 
-    /// <summary>Opens the closest Trading post on its Schematics listing.</summary>
-    internal void ShowSchematics() {
+    /// <summary>Opens the closest Trading post on the given book's listing.</summary>
+    internal void ShowSchematics(string book) {
         if (kit.World.Nearest(ThingKind.Signpost, kit.World.Player) is not Thing post) {
-            kit.Notify("Build a Trading post to order the Metalworking book.");
+            kit.Notify($"Build a Trading post to order the {world.Data.Name(book)}.");
             return;
         }
-        tools.Memory.JumpToSchematics = true;
+        tools.Memory.SchematicToShow = book;
         tools.Memory.Hiring = false;
         tools.Memory.ClosedPriceSections.Remove("Schematics");
         Select(post);
@@ -369,10 +369,10 @@ public partial class SidePanel : MovableWindow {
 
     /// <summary>Hands over the board's long list, so <see cref="Fit"/> sizes its scroll area to the room left; without <paramref name="rest"/> the rest of the board is measured.</summary>
     /// <param name="hidesDrawer">Hides the backpack drawer while the list shows, so the board reaches down to the hotbar, for a list picked from by click.</param>
-    public void ShowSheetRows(ScrollContainer scrollArea, Control rows, float? rest = null, bool hidesDrawer = false) {
+    public void ShowSheetRows(ScrollContainer scrollArea, Control rows, float? rest = null, bool hidesDrawer = false, bool keepScroll = true) {
         sheetScroll = scrollArea; sheetRows = rows; sheetRest = rest; sheetHidesDrawer = hidesDrawer;
         scrollArea.CustomMinimumSize = new Vector2(0, sheetPlace.Height);
-        RestoreScroll(scrollArea, sheetPlace.Offset);
+        if (keepScroll) RestoreScroll(scrollArea, sheetPlace.Offset);
     }
 
     /// <summary>Shows the Tools window and gives the column a page fills it with.</summary>

@@ -7,7 +7,8 @@ namespace ChopChopMeow;
 public partial class GoalLog : VBoxContainer {
     private readonly UiKit kit;
     private readonly RecipeMap map;
-    private readonly Action leaveMenu, openDiary, showTunnelGps, showSchematics;
+    private readonly Action leaveMenu, openDiary, showTunnelGps;
+    private readonly Action<string> showSchematics;
     private readonly World world;
     private readonly VBoxContainer active = new(), completed = new();
     private readonly Label explore;
@@ -20,7 +21,7 @@ public partial class GoalLog : VBoxContainer {
 
     public Control Details { get; }
 
-    public GoalLog(UiKit kit, RecipeMap map, Action leaveMenu, Action openDiary, Action showTunnelGps, Action showSchematics) {
+    public GoalLog(UiKit kit, RecipeMap map, Action leaveMenu, Action openDiary, Action showTunnelGps, Action<string> showSchematics) {
         this.kit = kit; this.map = map; this.leaveMenu = leaveMenu; this.openDiary = openDiary; this.showTunnelGps = showTunnelGps; this.showSchematics = showSchematics; world = kit.World;
         AddThemeConstantOverride("separation", 10);
         AddChild(Style.WellLabel("Goal Log"));
@@ -123,7 +124,7 @@ public partial class GoalLog : VBoxContainer {
     private void SetDescription(Goal goal) {
         Clear(detailBody);
         progress.Clear();
-        if (goal.Id == GoalId.Metalworking) { Metalworking(); return; }
+        if (goal.Schematic is { } schematic) { ShowSchematic(schematic); return; }
         if (goal.Id == GoalId.Mines) {
             foreach (var ore in Cliff.Ores) {
                 string oreName = ore.Id();
@@ -166,29 +167,30 @@ public partial class GoalLog : VBoxContainer {
         });
     }
 
-    private void Metalworking() {
-        const string book = Schematics.MetalworkingBook;
-        var buy = Step("Buy the book", "metalworking_buy");
-        var read = Step("Read the book", "metalworking_read");
-        var build = Step("Build a Beehive coke oven", "metalworking_build");
-        var listing = kit.Button("Show in Schematics", () => { CloseDetails(); leaveMenu(); showSchematics(); });
-        listing.Name = "metalworking_schematics";
+    private void ShowSchematic(SchematicGoal schematic) {
+        const string buyStep = "Buy the book", readStep = "Read the book";
+        string book = schematic.Book;
+        var buy = Step(buyStep, "schematic_buy");
+        var read = Step(readStep, "schematic_read");
+        var first = Step(schematic.FirstStep, "schematic_first_step");
+        var listing = kit.Button("Show in Schematics", () => { leaveMenu(); showSchematics(book); });
+        listing.Name = "schematic_listing";
         detailBody.AddChild(listing);
-        var readBook = kit.Button("Read Metalworking book", () => {
-            CloseDetails(); leaveMenu();
+        var readBook = kit.Button($"Read {world.Data.Name(book)}", () => {
+            leaveMenu();
             kit.Run(() => world.Schematics.Read(book));
         });
-        readBook.Name = "read_metalworking_book";
+        readBook.Name = "read_schematic";
         detailBody.AddChild(readBook);
         var waiting = Style.Text("", 14, Style.Tan, wrap: true);
         detailBody.AddChild(waiting);
-        progress.Watch(() => (Ordered: world.Schematics.MetalworkingOrdered, Delivered: world.Schematics.MetalworkingDelivered,
-                Read: world.Schematics.HasRead(book), Built: world.Reached(ThingKind.BeehiveCokeOven.Id()), CanRead: world.Schematics.CanRead(book)), state => {
-                    buy.Text = Mark(state.Ordered, "Buy the book");
+        progress.Watch(() => (Ordered: world.Schematics.HasOrdered(book), Delivered: world.Schematics.HasDelivered(book),
+                Read: world.Schematics.HasRead(book), FirstStepDone: world.Reached(schematic.FirstStepMilestone), CanRead: world.Schematics.CanRead(book)), state => {
+                    buy.Text = Mark(state.Ordered, buyStep);
                     read.Visible = state.Delivered;
-                    read.Text = Mark(state.Read, "Read the book");
-                    build.Visible = state.Read;
-                    build.Text = Mark(state.Built, "Build a Beehive coke oven");
+                    read.Text = Mark(state.Read, readStep);
+                    first.Visible = state.Read;
+                    first.Text = Mark(state.FirstStepDone, schematic.FirstStep);
                     listing.Visible = !state.Read;
                     readBook.Visible = state.CanRead;
                     waiting.Text = state.Ordered && !state.Delivered ? "The cart is bringing the book from Town."

@@ -920,9 +920,10 @@ Give a worker **Work** to load the hatch or **Haul** to bring Coal to the steps 
 The Worker assignment window warns that an ordinary worker can slip into the hatch and die.
 Skilled workers eliminate that risk. Their tier shows on the hiring offer and on their worker page.
 
-When the steel-support goal opens at a mine's timber limit, **Metalworking** points to the book under **Schematics** at the Trading post.
-Order it from Town and take it from the mailbox when the cart returns.
-Choose **Read Metalworking book** in the Goal Log. One read teaches the settlement both the Beehive coke oven and Industrial coke furnace plans.
+When the **Steel supports** goal opens at a mine's timber limit, **Metalworking** starts with **Buy the book**.
+**Show in Schematics** opens the closest Trading post and scrolls its price sheet to the Metalworking book.
+Order it from Town. **Read the book** appears when the cart returns with it in the mailbox.
+Take the book, then choose **Read Metalworking book** in the Goal Log. One read teaches the settlement both the Beehive coke oven and Industrial coke furnace plans and reveals **Build a Beehive coke oven**.
 
 ### Industrial coke furnace
 

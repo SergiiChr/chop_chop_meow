@@ -43,34 +43,52 @@ public partial class Game {
     private async Task CheckMetalworkingShowsTheListingThenLetsThePlayerReadTheDeliveredBook() {
         const string book = Schematics.MetalworkingBook;
         var post = Hosted.Add(ThingKind.Signpost, world.Player + Vector2.Right * 1.4f);
+        Give(Hosted, Inventory.Coins, 100);
         Hosted.Schematics.ReachTimberLimit();
         Settle();
         await KeyStroke(Key.Escape);
         await Click(FindButton(menu, "Metalworking")!);
         var details = menu.GoalDetails;
-        Require(HasLabel(details, "○  Buy the book") && details.FindChild("metalworking_read", true, false) is Label { Visible: false },
+        Require(HasLabel(details, "○  Buy the book") && details.FindChild("schematic_read", true, false) is Label { Visible: false }
+            && details.FindChild("schematic_first_step", true, false) is Label { Visible: false },
             "The new Metalworking goal should start with Buy the book.");
-        await Click((Button)details.FindChild("metalworking_schematics", true, false));
-        await Until(() => panel.Selection.Thing == post.Id && Named("buy_metalworking_book") is { } buy && buy.IsVisibleInTree(),
+        await Click(FindButton(details, "Show in Schematics")!);
+        await Until(() => panel.Selection.Thing == post.Id && OnPage("price_rows") is ScrollContainer sheet
+            && Named("buy_metalworking_book") is { } buy && buy.IsVisibleInTree() && sheet.GetGlobalRect().Encloses(buy.GetGlobalRect()),
             "the goal opening the Trading post on its Metalworking book listing", 3);
+        await Click("buy_metalworking_book");
+        await Until(() => world.Orders.Count == 1 && world.Orders[0].Goods.ContainsKey(book), "the book order on the road", 3);
         await CloseWithEsc();
 
-        TemporarilyDiscover(Hosted, book);
-        Give(Hosted, book);
+        await KeyStroke(Key.Escape);
+        await Click(FindButton(menu, "Metalworking")!);
+        Require(HasLabel(details, "✓  Buy the book") && HasLabel(details, "The cart is bringing the book from Town.")
+            && details.FindChild("schematic_read", true, false) is Label { Visible: false },
+            "Placing an order must mark Buy the book while Read the book waits for delivery.");
+        for (int i = 0; i < 2; i++) await KeyStroke(Key.Escape);
+
+        CartsReturn();
         Settle();
         await KeyStroke(Key.Escape);
         await Click(FindButton(menu, "Metalworking")!);
-        Require(HasLabel(details, "✓  Buy the book") && HasLabel(details, "○  Read the book"),
-            "Delivery should keep the purchase visible and reveal Read the book.");
-        await Click((Button)details.FindChild("read_metalworking_book", true, false));
-        await Until(() => world.Construction.PlanKnown(ThingKind.BeehiveCokeOven),
-            "one read unlocking the oven plan", 4);
+        Require(details.FindChild("schematic_read", true, false) is Label { Visible: true, Text: "○  Read the book" }
+            && HasLabel(details, "Carry the delivered book to read it.")
+            && details.FindChild("read_schematic", true, false) is Button { Visible: false },
+            "Delivery must reveal Read the book and direct the player to collect it.");
+        Require(Hosted.Transfer(post.Output!, Hosted.Backpack, book, 1) == 1, "The ordered book must be in the mailbox.");
+        Settle();
+        await Until(() => FindButton(details, "Read Metalworking book") is { Visible: true }, "the carried book becoming readable", 2);
+        await Click(FindButton(details, "Read Metalworking book")!);
+        await Until(() => world.Construction.PlanKnown(ThingKind.BeehiveCokeOven)
+            && world.Construction.PlanKnown(ThingKind.IndustrialCokeFurnace), "one read unlocking both building plans", 4);
         await KeyStroke(Key.Escape);
         await Click(FindButton(menu, "Metalworking")!);
-        Require(HasLabel(details, "✓  Read the book") && HasLabel(details, "○  Build a Beehive coke oven"),
+        Require(HasLabel(details, "✓  Read the book")
+            && details.FindChild("schematic_first_step", true, false) is Label { Visible: true, Text: "○  Build a Beehive coke oven" },
             "The Goal Log should keep the checked reading step and show the first build.");
         await KeyStroke(Key.Escape);
         await KeyStroke(Key.Escape);
+        Drop(Hosted, book);
         RemoveThings(Hosted, t => t == post);
     }
 

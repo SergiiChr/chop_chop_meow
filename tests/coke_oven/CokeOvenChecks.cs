@@ -33,14 +33,14 @@ internal static class CokeOvenChecks {
             "Town must refuse orders before the steel-support goal opens at the timber limit.");
 
         world.Schematics.ReachTimberLimit();
-        Require(world.Goals.Status(GoalId.Metalworking) == GoalStatus.Active && !world.Schematics.MetalworkingOrdered,
+        Require(world.Goals.Status(GoalId.Metalworking) == GoalStatus.Active && !world.Schematics.HasOrdered(book),
             "Reaching the timber limit should reveal Buy the book.");
-        Require(world.Buy(post, book, 1) && world.Schematics.MetalworkingOrdered && !world.Schematics.MetalworkingDelivered,
+        Require(world.Buy(post, book, 1) && world.Schematics.HasOrdered(book) && !world.Schematics.HasDelivered(book),
             "Buying the book should place a Town order without delivering it or granting the plan.");
         world.Deserialize(world.Serialize());
         post = world.Find(post.Id)!;
         UntilCartsReturn(world);
-        Require(world.Schematics.MetalworkingDelivered && post.Output![book] == 1 && !world.Schematics.CanRead(book)
+        Require(world.Schematics.HasDelivered(book) && post.Output![book] == 1 && !world.Schematics.CanRead(book)
             && !world.Construction.PlanKnown(ThingKind.BeehiveCokeOven), "The delivered book must wait in the mailbox until carried and read.");
         Require(world.Transfer(post.Output!, world.Backpack, book, 1) == 1 && world.Schematics.CanRead(book),
             "The delivered book should become readable when carried.");
