@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace ChopChopMeow;
@@ -10,7 +11,9 @@ public enum GoalStatus { Hidden, Active, Completed }
 /// <summary>
 /// A goal and the buildings and items its text names, buildings first, shown as icons that open the recipe map.
 /// </summary>
-public sealed record Goal(GoalId Id, string Title, string Description, params string[] Items);
+public sealed record Goal(GoalId Id, string Title, string Description, params string[] Items) {
+    internal SchematicGoal? Schematic { get; init; }
+}
 
 /// <summary>The log of settlement goals and the goals each player pursues on their own.</summary>
 public sealed class Goals(World world) {
@@ -37,13 +40,22 @@ public sealed class Goals(World world) {
         new(GoalId.PrivateProperty, "Private property", "Can't just build stuff wherever you please. Buy new land to expand your build area."),
         new(GoalId.WinterFood, "Winter is coming", $"Stock up on food to last you the whole winter ({WinterFoodTargetDays} days)."),
         new(GoalId.AccommodateGeologist, "Accommodate the geologist", "The geologist arrives the day after you order a survey. Open a cabin with a free place to offer it. Otherwise the geologist pitches a tent near the starting camp. Protect the geologist from wolves through the night.", ThingKind.Hut.Id()),
-        new(GoalId.Metalworking, "Metalworking", "Learn how to make Coke."),
+        new(GoalId.Metalworking, "Metalworking", "Learn how to make Coke.") {
+            Schematic = new(Schematics.MetalworkingBook, Schematics.TimberLimitMilestone, "Build a Beehive coke oven", ThingKind.BeehiveCokeOven.Id()),
+        },
         new(GoalId.SteelSupports, "Steel supports", "The mine has reached the timber limit. Cast a Steel beam at the Industrial coke furnace. Carry it to Supply. Choose the Steel support plan to fit it with a helper, or assign a miner. Use Ignore safety in the mine panel to keep digging at a risk of collapse and double wages.", ThingKind.Mine.Id(), ThingKind.SteelSupport.Id(), ThingKind.IndustrialCokeFurnace.Id(), IndustrialCokeFurnace.Beam),
     ];
+    private static readonly Dictionary<GoalId, SchematicGoal> schematicGoals = entries
+        .Where(goal => goal.Schematic != null).ToDictionary(goal => goal.Id, goal => goal.Schematic!);
     public static ReadOnlySpan<Goal> Entries => entries;
 
     /// <summary>A hidden goal stays out of the log until its trigger has been reached.</summary>
     public GoalStatus Status(GoalId id) {
+        if (schematicGoals.TryGetValue(id, out var schematic)) {
+            if (!world.Reached(schematic.RevealMilestone)) return GoalStatus.Hidden;
+            return world.Reached(schematic.FirstStepMilestone) && world.Schematics.HasRead(schematic.Book)
+                ? GoalStatus.Completed : GoalStatus.Active;
+        }
         bool unlocked = id switch {
             GoalId.Trade => world.Reached("bench"),
             GoalId.SteelBar => world.Reached("furnace"),
@@ -57,7 +69,7 @@ public sealed class Goals(World world) {
             GoalId.PrivateProperty => world.Reached(LandClaims.PrivateProperty),
             GoalId.WinterFood => world.Day >= SeasonCalendar.FirstDayOf(Season.Autumn),
             GoalId.AccommodateGeologist => world.GeologicalSurveys.Pending != null || world.GeologicalSurveys.HasReport,
-            GoalId.Metalworking or GoalId.SteelSupports => world.Schematics.MetalworkingRevealed,
+            GoalId.SteelSupports => world.Schematics.MetalworkingRevealed,
             _ => true,
         };
         if (!unlocked) return GoalStatus.Hidden;
@@ -81,7 +93,6 @@ public sealed class Goals(World world) {
             GoalId.WinterFood => CannedFoodDays >= WinterFoodTargetDays,
             GoalId.AccommodateGeologist => world.GeologicalSurveys.Pending == null && world.GeologicalSurveys.HasReport,
             GoalId.SteelSupports => world.Reached(MineSteelSupports.FirstFitted),
-            GoalId.Metalworking => world.Schematics.HasRead(Schematics.MetalworkingBook) && world.Reached(ThingKind.BeehiveCokeOven.Id()),
             _ => throw new ArgumentOutOfRangeException(nameof(id)),
         };
         return completed ? GoalStatus.Completed : GoalStatus.Active;
