@@ -6,12 +6,12 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
-    private NetScene SteamEngineNetScene => new("steam_engine", null, HostSeesTheGuestAssembleAnEngine, GuestAssemblesAnEngine, Slow: true);
+    private NetScene SteamEngineNetScene => new("steam_engine", () => SteamEngineSteps.LearnSteamTechnology(Hosted),
+        HostSeesTheGuestAssembleAnEngine, GuestAssemblesAnEngine, Slow: true);
 
     private async Task HostSeesTheGuestAssembleAnEngine(PlayerState guest) {
         var home = guest.Pos;
         var workshop = Hosted.Add(ThingKind.Workshop, new Vector2(26, 26));
-        Hosted.As(guest, () => SteamEngineSteps.LearnSteamTechnology(Hosted));
         Warp(guest, SteamEngines.Stand(workshop));
         int original = guest.Backpack["steel_sheet"];
         Give(guest, "steel_sheet", 2);
