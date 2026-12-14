@@ -206,7 +206,12 @@ public sealed partial class World {
     /// </summary>
     private int InputRoom(Thing t, string item, Item? unit) {
         string lands = PoursInto(t, t.Inventory, item, unit)?.Liquid ?? item;
-        if (Data.VesselFor(lands) != null && lands == item || !(t.Kind == ThingKind.IndustrialCokeFurnace ? IndustrialCokeFurnace.Takes(lands) : BatchCost(t).ContainsKey(lands))) return 0;
+        if (Data.VesselFor(lands) != null && lands == item) return 0;
+        if (!(t.Kind switch {
+            ThingKind.IndustrialCokeFurnace => IndustrialCokeFurnace.Takes(lands),
+            ThingKind.Sawmill => Sawmill.Takes(lands),
+            _ => BatchCost(t).ContainsKey(lands)
+        })) return 0;
         return Math.Max(0, t.Inventory.SlotRoom(lands));
     }
 

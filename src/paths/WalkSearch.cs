@@ -43,7 +43,7 @@ internal sealed class WalkSearch(World world) {
     private int search;
     private Vector2 from, destination;
     private Vector2I start;
-    private bool exact, wholeWalk, near, hasWorkshops;
+    private bool exact, wholeWalk, near, hasStationFrames;
     private LedgeRule ledges;
 
     /// <summary>Starts a route search, or takes a clear straight leg when the whole walk is needed.</summary>
@@ -96,7 +96,7 @@ internal sealed class WalkSearch(World world) {
                 if (seen[index] == search || !Open(next)) continue;
                 if (exact) {
                     if (canLeave && !OpenSegment(current, next)) continue;
-                } else if (!LedgeOpen(current, next) || hasWorkshops && CrossesWorkshop(current == start ? from : current, next)
+                } else if (!LedgeOpen(current, next) || hasStationFrames && CrossesStation(current == start ? from : current, next)
                     || step.X != 0 && step.Y != 0
                     && (!Open(current + new Vector2I(step.X, 0)) || !Open(current + new Vector2I(0, step.Y)))) continue;
                 seen[index] = search;
@@ -138,7 +138,7 @@ internal sealed class WalkSearch(World world) {
 
     private void ReadObstacles(bool rememberLayout) {
         layout.Clear();
-        hasWorkshops = world.ThingsOf(ThingKind.Workshop).Count > 0;
+        hasStationFrames = world.ThingsOf(ThingKind.Workshop).Count > 0 || world.ThingsOf(ThingKind.Sawmill).Count > 0;
         foreach (var list in obstacles.Values) { list.Clear(); spare.Push(list); }
         obstacles.Clear();
         foreach (var kind in World.WalkBlockers) {
@@ -177,15 +177,16 @@ internal sealed class WalkSearch(World world) {
 
     private bool Open(Vector2 at) => world.GroundOpen(at) && ClearOfObstacles(at);
 
-    // A thin Workshop wall can stand between two open tile centers.
-    private bool CrossesWorkshop(Vector2 from, Vector2 to) {
+    // A station frame or thin wall can stand between two open tile centers.
+    private bool CrossesStation(Vector2 from, Vector2 to) {
         var min = Cell(from.Min(to));
         var max = Cell(from.Max(to));
         for (int y = min.Y; y <= max.Y; y++)
             for (int x = min.X; x <= max.X; x++) {
                 if (!obstacles.TryGetValue(new Vector2I(x, y), out var list)) continue;
                 foreach (var entry in list)
-                    if (entry.Thing.Kind == ThingKind.Workshop && WorkshopSite.BlocksSegment(entry.Thing, from, to)) return true;
+                    if (entry.Thing.Kind == ThingKind.Workshop && WorkshopSite.BlocksSegment(entry.Thing, from, to)
+                        || entry.Thing.Kind == ThingKind.Sawmill && SawmillSite.Blocks(entry.Thing, from, to)) return true;
             }
         return false;
     }
@@ -199,6 +200,7 @@ internal sealed class WalkSearch(World world) {
 
     private bool BlockedAt(Obstacle obstacle, Vector2 at) => obstacle.Thing.Kind switch {
         ThingKind.Workshop => WorkshopSite.Blocks(obstacle.Thing, at),
+        ThingKind.Sawmill => SawmillSite.Blocks(obstacle.Thing, at),
         ThingKind.IndustrialCokeFurnace => IndustrialCokeFurnace.Blocks(obstacle.Thing, at),
         _ => at.DistanceTo(obstacle.Center) < obstacle.Radius && !world.WalkingSurfaces.BelongsTo(obstacle.Thing, at)
     };
@@ -230,6 +232,7 @@ internal sealed class WalkSearch(World world) {
     private bool LedgeOpen(Vector2 from, Vector2 to) => SurfaceCrossing.RouteOpen(world, from, to, ledges);
 
     private bool OpenFootprint(Obstacle obstacle, Vector2 from, Vector2 heading, float length) {
+        if (obstacle.Thing.Kind == ThingKind.Sawmill) return !SawmillSite.Blocks(obstacle.Thing, from, from + heading * length);
         if (obstacle.Thing.Kind == ThingKind.Workshop) return !WorkshopSite.BlocksSegment(obstacle.Thing, from, from + heading * length);
         float along = (obstacle.Center - from).Dot(heading);
         var nearest = from + heading * Math.Clamp(along, 0, length);

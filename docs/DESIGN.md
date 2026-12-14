@@ -176,6 +176,7 @@ Simulation and data:
 | `src/buildings/workshop/model/WorkshopSite.cs` | Workshop footprint, standing positions and checkout route |
 | `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
 | `src/items/steam_engine/` | Steam engine assembly, fitted engine and power supply, and cast-part models |
+| `src/buildings/sawmill/` | Sawmill Log delivery, operator work, Steam engine supplies, carriage, and outfeed |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far a mine is built |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
 | `src/resources/wood/model/FallenTrunk.cs` | Where a felled tree's trunk lies and how the axe cuts it into separate Logs |
@@ -3064,3 +3065,24 @@ Through it the guest chops the wolf its swing is aimed at, misses one to the sid
 The project targets Linux x86_64 and Godot's Forward+ (Vulkan) renderer, whose device selection prefers a discrete GPU.
 First-time setup requires internet access; interactive play requires a supported graphics driver.
 The export is a runnable prototype.
+
+### Sawmill
+
+The Sawmill plan requires the Steam technology book.
+The placement outline reserves the loading skids and both carrier ends, the working stand, the drive and the outfeed.
+The frame, drive and outfeed block walking. The crew lowers the Log onto the loading skids from the clear side.
+`HeavyCarryRoute` can finish at a specified angle. It checks the whole load and the carrier positions while turning.
+A carry reserves one Sawmill and hands the Log over only at its delivery position and angle.
+The same carry orders still deliver to ground. The handheld saw still works a separate grounded Log.
+
+One worker at the feed lever lifts and draws the Log onto the carriage and advances the powered cut.
+The Sawmill owns its `SteamEngineSlot`, Log state, progress and output. The host advances the cut through the slot.
+Taking the engine out gives back the engine item. Taking the Sawmill down requires the engine and Log to be cleared.
+The saved and replicated state exposes whether the engine is fitted, its remaining supplies, the Log position along the feed and cut, and the current machine motion.
+Load restores the Log, cut and supplies, and the assigned operator returns to the feed lever when available.
+A carry still in progress leaves a normal grounded Log where it was saved.
+
+A kickback can happen when an ordinary operator brings the Log into contact with the blade.
+The draw is fixed per delivered Log and a Skilled operator bypasses it.
+The handle and Log kick backwards, the shared incident reports the recoil and injury, and the worker's health loss feeds the usual paid medical leave.
+The saw stops briefly and then can finish the same cut without rolling another incident.

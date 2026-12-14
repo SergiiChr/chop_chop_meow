@@ -49,6 +49,7 @@ public sealed class Thing {
     /// <summary>World time of the next growth stage, or zero for an acorn waiting for water.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float NextTreeStageAt { get; set; }
     public Inventory Inventory { get; set; }
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] internal SawmillState? Sawmill { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public WorkshopWork? WorkshopWork { get; set; }
     /// <summary>A station's recipe now: the batch in progress, else <see cref="Asked"/> while batches of it wait, else <see cref="Keep"/>; empty when it has nothing to make.</summary>
     [JsonIgnore] public string Recipe => Making != "" ? Making : NextRecipe;
@@ -240,7 +241,7 @@ public sealed class QueueJson : JsonConverter<List<Queued>> {
         writer.WriteEndArray();
     }
 }
-public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Underground, Perching, Blowing, Boatbuilding, TunnelShoveling, TunnelPicking, TunnelStepping, LoadingCokeOven, OperatingCokeFurnace }
+public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Underground, Perching, Blowing, Boatbuilding, TunnelShoveling, TunnelPicking, TunnelStepping, LoadingCokeOven, OperatingCokeFurnace, OperatingSawmill }
 
 public sealed class Worker : ITraveller {
     internal CrossingMotion SurfaceCrossing;
@@ -540,13 +541,14 @@ public sealed partial class World {
         CokeOven = new BeehiveCokeOven(this);
         CokeOven.RegisterWarning();
         CokeFurnace = new IndustrialCokeFurnace(this);
+        Sawmill = new Sawmill(this); Sawmill.RegisterWarning();
         CokeFurnace.RegisterWarning();
         walkSearch = new WalkSearch(this);
         barrels = new Barrels(this); plumbing = new Plumbing(this, barrels); tunnelJobs = new TunnelJobs(this);
         barrelHaul = new BarrelHaul(this, barrels); BedtimeWater = new BedtimeWater(this); Sleep = new SleepCycle(this); FoodEffects = new FoodEffects(this);
         HeavyCarry = new HeavyCarry(this); Replaced += HeavyCarry.Reset;
         hauling = new Hauling(this, barrelHaul); takeBack = new TakeBack(this); gathering = new Gathering(this); waterGathering = new WaterGathering(this); crafting = new Crafting(this); packCraft = new PackCraft(this);
-        stationKinds = Data.Recipes.Values.Select(r => r.Station).OfType<ThingKind>().Distinct().Append(ThingKind.IndustrialCokeFurnace).ToArray();
+        stationKinds = Data.Recipes.Values.Select(r => r.Station).OfType<ThingKind>().Distinct().Concat([ThingKind.IndustrialCokeFurnace, ThingKind.Sawmill]).ToArray();
         isStation = Array.ConvertAll(Kinds.All, kind => Array.IndexOf(stationKinds, kind) >= 0);
         MapDiscovery = new MapDiscovery(this);
         if (generate) NewGame();
@@ -605,6 +607,7 @@ public sealed partial class World {
     internal Schematics Schematics { get; }
     internal BeehiveCokeOven CokeOven { get; }
     internal IndustrialCokeFurnace CokeFurnace { get; }
+    internal Sawmill Sawmill { get; }
     /// <summary>Gravel path tiles: laying them, taking them up and how much faster walkers are on them.</summary>
     public GravelPaths GravelPaths { get; }
     /// <summary>Beach sand, shovel work on sand, and the tide that refills stripped squares.</summary>
@@ -833,6 +836,7 @@ public sealed partial class World {
         if (kind == ThingKind.Tunnel) t.TunnelStage = TunnelStage.UtilityTunnel;
         if (kind == ThingKind.Pier) t.Inventory.Slots = 4;
         if (kind == ThingKind.Workshop) t.Inventory.Slots = Workshops.ShelfSlots;
+        if (kind == ThingKind.Sawmill) t.Sawmill = new();
         if (kind == ThingKind.Mine) { t.Inventory.Slots = Data.Mine.Materials.Values.Sum(n => (n + t.Inventory.StackSize - 1) / t.Inventory.StackSize); t.Output = new() { Slots = 2 }; }
         if (kind == ThingKind.Toolstation) { t.Inventory.Slots = ToolSlots; WatchTools(t); }
         if (kind == ThingKind.Pile) t.Inventory.Slots = PileStacks;
@@ -993,6 +997,7 @@ public sealed partial class World {
     /// <summary>Whether a thing of one of the <see cref="Blockers"/> kinds stands on a spot.</summary>
     private static bool Blocks(Thing t, Vector2 p, Vector2? leavingBellows) {
         if (t.Kind == ThingKind.Workshop) return WorkshopSite.Blocks(t, p);
+        if (t.Kind == ThingKind.Sawmill) return SawmillSite.Blocks(t, p);
         if (t.Kind == ThingKind.IndustrialCokeFurnace) return IndustrialCokeFurnace.Blocks(t, p);
         if (t.Pos.DistanceTo(p) < Footprint(t.Kind)) return true;
         if (t.Kind != ThingKind.Reinforced) return false;
@@ -1014,7 +1019,7 @@ public sealed partial class World {
     internal const float BellowsFootprintRadius = .52f;
     /// <summary>Where a packer stands: behind the packing table, facing the camera, between the open crate and the heap of goods.</summary>
     public static readonly Vector2 PackStand = new(-.3f, -.8f);
-    public static float Footprint(ThingKind kind) => kind switch { ThingKind.Pile => 1.5f, ThingKind.Farm => Farms.HalfSize, ThingKind.Cooktable => .6f, ThingKind.Packer => .7f, ThingKind.Cannery => .5f, ThingKind.Hut => 1.55f, ThingKind.StrawBed => StrawBed.HalfLength, ThingKind.Workshop => WorkshopSite.HalfWidth, ThingKind.Reinforced => .8f, ThingKind.BeehiveCokeOven => BeehiveCokeOven.Footprint, ThingKind.IndustrialCokeFurnace => IndustrialCokeFurnace.Footprint, ThingKind.Furnace => .65f, ThingKind.Bench or ThingKind.WeaponStation => .6f, ThingKind.Chest or ThingKind.Anvil or ThingKind.Toolstation => .45f, ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.Saltpeter => .15f, _ => .35f };
+    public static float Footprint(ThingKind kind) => kind switch { ThingKind.Pile => 1.5f, ThingKind.Farm => Farms.HalfSize, ThingKind.Cooktable => .6f, ThingKind.Packer => .7f, ThingKind.Cannery => .5f, ThingKind.Hut => 1.55f, ThingKind.StrawBed => StrawBed.HalfLength, ThingKind.Workshop => WorkshopSite.HalfWidth, ThingKind.Sawmill => SawmillSite.Footprint, ThingKind.Reinforced => .8f, ThingKind.BeehiveCokeOven => BeehiveCokeOven.Footprint, ThingKind.IndustrialCokeFurnace => IndustrialCokeFurnace.Footprint, ThingKind.Furnace => .65f, ThingKind.Bench or ThingKind.WeaponStation => .6f, ThingKind.Chest or ThingKind.Anvil or ThingKind.Toolstation => .45f, ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.Saltpeter => .15f, _ => .35f };
     /// <summary>A word with "a" or "an" before it, built once.</summary>
     public string A(string word) => Phrase("aeiou".Contains(word[0]) ? "an " : "a ", word);
     private string Task(Thing t) => t.Kind switch {
@@ -1615,6 +1620,7 @@ public sealed partial class World {
     }
     /// <summary>Whether the recipe a station is on or the one it keeps to takes an item as an input.</summary>
     internal bool Pending(Thing t, string item) => t.Kind == ThingKind.IndustrialCokeFurnace ? IndustrialCokeFurnace.Takes(item)
+        : t.Kind == ThingKind.Sawmill ? Sawmill.Takes(item)
         : BatchCost(Selected(t)).ContainsKey(item) || BatchCost(t.Keep).ContainsKey(item);
     /// <summary>
     /// Whether a station's slots hold something left by another recipe: neither an input of the recipe it is on or keeps to, nor what its recipe makes.
@@ -3063,7 +3069,7 @@ public sealed partial class World {
         foreach (var duty in w.Duties) if (duty.Thing == spent) duty.Thing = next.Id;
         w.Assignment = next.Id; w.Timer = 0; w.Exhausted = null;
     }
-    private static bool Crowds(Worker w) => w.HeavyCarryId == 0 && w.Passage is (Passage.None or Passage.ToLanding) && w.WorkState is not (WorkerWorkState.Underground or WorkerWorkState.Resting or WorkerWorkState.Perching or WorkerWorkState.Boatbuilding);
+    private static bool Crowds(Worker w) => w.HeavyCarryId == 0 && w.Passage is (Passage.None or Passage.ToLanding) && w.WorkState is not (WorkerWorkState.Underground or WorkerWorkState.Resting or WorkerWorkState.Perching or WorkerWorkState.Boatbuilding or WorkerWorkState.OperatingSawmill);
     private void WaitAtPost(Worker w, float dt) => Walk(w, Nearest(ThingKind.Signpost, w.Pos)?.Pos + Vector2.One ?? Terrain.Spawn, dt);
     /// <summary>Walks a tool the job no longer needs to the nearest tool station with room, and reports when it is put back; with no such station the worker keeps it.</summary>
     private bool ReturnTool(Worker w, float dt) {
@@ -3332,6 +3338,7 @@ public sealed partial class World {
         foreach (var w in crew) WorkerTick(w, dt);
         CokeOven.TickLoading(dt);
         CokeFurnace.Tick(dt);
+        Sawmill.Tick(dt);
         CampfireMusic.Finish(S.Time);
         Piers.ReleaseIdleWorkers();
         for (int i = 0; i < S.Workers.Count; i++) for (int j = i + 1; j < S.Workers.Count; j++) {
@@ -3374,7 +3381,7 @@ public sealed partial class World {
     }
     /// <summary>Starts, fuels and finishes the batches of a station's recipe.</summary>
     private void StationTick(Thing t, float dt) {
-        if (t.Kind == ThingKind.IndustrialCokeFurnace || WeaponService.Tick(t, dt)) return;
+        if (t.Kind is ThingKind.IndustrialCokeFurnace or ThingKind.Sawmill || WeaponService.Tick(t, dt)) return;
         bool wasBurning = stillBurning.Remove(t.Id);
         if (t.GlassResult != GlassResult.None && glassBlowing.Resolve(t, dt)) return;
         if (!Data.Recipes.TryGetValue(t.Recipe, out var recipe)) return;
@@ -3594,7 +3601,7 @@ public sealed partial class World {
             if (!(t.Pressure >= 0 && t.Pressure <= 100 && t.PumpStrokeLeft >= 0 && t.PumpStrokeLeft <= WaterPumps.StrokeSeconds)
                 || t.Kind != ThingKind.Pump && (t.Pressure != 0 || t.PumpStrokeLeft != 0)) return false;
             if (t.Kind == ThingKind.Hole && !GroundHoles.Valid(t)) return false;
-            if (!Plumbing.ValidReceiver(t) || !GlassBlowing.Valid(t) || !BeehiveCokeOven.Valid(t) || !CokeFurnace.Valid(t) || !Lanterns.Valid(t) || !WeaponService.Valid(t)) return false;
+            if (!Sawmill.Valid(t) || !Plumbing.ValidReceiver(t) || !GlassBlowing.Valid(t) || !BeehiveCokeOven.Valid(t) || !CokeFurnace.Valid(t) || !Lanterns.Valid(t) || !WeaponService.Valid(t)) return false;
             // Only a wolf's carcass carries a wound of its own: a person's is in their corpse.
             if (!Enum.IsDefined(t.Wound) || t.Wound == Wound.BothHands || t.Wound != Wound.None && t.Kind != ThingKind.WolfCorpse) return false;
             if (t.Kind == ThingKind.Hut && (t.Inventory.Slots != 1 || t.Inventory.StackSize != 1 || t.Inventory.Count > 1
@@ -3666,6 +3673,7 @@ public sealed partial class World {
         S = loaded;
         foreach (var worker in loaded.Workers) worker.HeavyCarryId = 0;
         foreach (var player in loaded.Absent.Values) player.HeavyCarryId = 0;
+        foreach (var mill in loaded.Things.Of(ThingKind.Sawmill)) Sawmill.ResetCrew(mill);
         foreach (var load in loaded.Things.Of(ThingKind.Log)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         foreach (var load in loaded.Things.Of(ThingKind.SteelBeam)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         Tunnel.ClearEmbeddedActors();

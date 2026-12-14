@@ -106,7 +106,7 @@ public sealed class PlayerControl {
         Stop();
         panel.Close();
         Mode = new ClickMode.CarryDestination(load.Id, withPlayer);
-        kit.Notify("Choose where to set the load down.");
+        kit.Notify(load.Kind == ThingKind.Log ? "Choose open ground or a Sawmill." : "Choose where to set the load down.");
     }
 
     /// <summary>Starts or cancels the walk to this cabin's door from its Enter button.</summary>
@@ -728,9 +728,15 @@ public sealed class PlayerControl {
 
     private void LeftPress(Vector2 at) {
         if (Mode is ClickMode.CarryDestination carry) {
+            var load = world.Find(carry.Load);
+            if (load?.Kind == ThingKind.Log && view.Pick(at, out _) is { Kind: ThingKind.Sawmill } mill) {
+                Mode = new ClickMode.Normal();
+                world.HeavyCarry.Start(load, mill.Pos, carry.WithPlayer, mill);
+                return;
+            }
             if (!view.TryGroundPoint(at, out var ground, raisedSand: true)) return;
             Mode = new ClickMode.Normal();
-            if (world.Find(carry.Load) is Thing load) world.HeavyCarry.Start(load, ground, carry.WithPlayer);
+            if (load != null) world.HeavyCarry.Start(load, ground, carry.WithPlayer);
             return;
         }
         PlaceHeld(false);

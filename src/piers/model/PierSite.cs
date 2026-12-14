@@ -36,6 +36,8 @@ public static class PierSite {
 
     /// <summary>The room the Pier leaves around another structure, whichever site is marked first.</summary>
     internal static bool OverlapsSite(Vector2 anchor, float rotation, Vector2 at, ThingKind kind, float structureRotation) {
+        if (kind == ThingKind.Sawmill)
+            return RectOverlaps(anchor, rotation, Site, WorkshopSite.OnMap(at, structureRotation, SawmillSite.Reserved));
         if (kind == ThingKind.Workshop)
             return RectOverlaps(anchor, rotation, Site, WorkshopSite.OnMap(at, structureRotation, WorkshopSite.Floor))
                 || RectOverlaps(anchor, rotation, Site, WorkshopSite.OnMap(at, structureRotation, WorkshopSite.Apron));

@@ -85,6 +85,7 @@ public partial class Sounds : Node {
         ["explosion"] = 0,
         ["rock_blast"] = 0,
         [BeehiveCokeOven.FallSound] = -2,
+        [Sawmill.CutSound] = -10,
         [GoalPopup.NewSound] = -3,
         [GoalPopup.CompletedSound] = -10.5f,
     };

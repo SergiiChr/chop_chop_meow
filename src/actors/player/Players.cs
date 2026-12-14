@@ -136,7 +136,9 @@ public sealed partial class World {
         var t = Find(c.Target);
         var w = S.Workers.Find(w => w.Id == c.Other);
         switch (c.Verb) {
-            case Verb.StartHeavyCarry: if (t != null) HeavyCarry.Start(t, c.At, c.Count == 1); break;
+            case Verb.StartHeavyCarry:
+                if (t != null && (c.Other == 0 || Find(c.Other) != null)) HeavyCarry.Start(t, c.At, c.Count == 1, Find(c.Other));
+                break;
             case Verb.StopHeavyCarry: HeavyCarry.Stop(c.Target); break;
             case Verb.Build: if (Kinds.Parse(c.Item) is ThingKind kind) Construction.Build(kind, c.At, c.Rotation, c.PipeShape); break;
             case Verb.BeginDig: Holes.Begin(c.At, c.Count); break;
@@ -214,6 +216,7 @@ public sealed partial class World {
             case Verb.Pump: Pump(t); break;
             case Verb.LoadCokeOven: CokeOven.Load(t); break;
             case Verb.OperateCokeFurnace: CokeFurnace.Operate(t, (CastingAction)c.Count); break;
+            case Verb.FitSawmillEngine: if (c.Count is 0 or 1) Sawmill.FitEngine(t, c.Count == 1); break;
             case Verb.StartSteamEngine: SteamEngines.Start(t); break;
             case Verb.AssembleSteamEngine: SteamEngines.Operate(t, c.Count); break;
             case Verb.SelectCastingMold: CokeFurnace.SelectMold(t, c.Item); break;

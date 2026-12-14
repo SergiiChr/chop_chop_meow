@@ -240,6 +240,9 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 
 - `src/buildings/sleep/cabins/display/CabinShape.cs` and `src/buildings/sleep/cabins/display/CabinModel.cs` — the cabin's shared sloped wall shell with door and window openings, its continuous corrugated roof, and a simple interior. The interior has contrasting wall lining, a wooden floor and a sleeping platform, visible through the open doorway.
+- `src/buildings/sawmill/display/SawmillProp.cs` — timber trestles support steel rails, two loading skids and a plank outfeed.
+  The carriage uses the full heavy-carry Log, with the same dimensions as the grounded and carried model.
+  The fitted Steam engine, saw, Sawmill feed lever and outfeed stack have separate moving or visible parts.
 - `src/buildings/industrial_coke_furnace/display/` — brick furnace, load pan, pivoting ladle, open mold, broken casting and Steel waste. The operating poses follow the pan and handles. A spill shows hot droplets followed by cooled Steel waste.
 - `src/buildings/coke_oven/display/` — a low brick dome with staggered joints, a soot-lined hatch, loading treads and an iron raking door. The Coal pan is held by both hands and tips over the hatch. Coke uses a small cluster of faceted pieces in the icon and in piles.
 - `src/buildings/display/FurnaceShape.cs` — shared bevelled block faces, a recessed firebox, a shaped steel coping plate and a coal pile of irregular broken slabs with broad fracture faces. The furnace's outdoor `StockPile` shows its selected stocked fuel, a piece for each one up to a small heap, and disappears when that slot is empty.
@@ -444,7 +447,7 @@ Both are normalised to -18 LUFS integrated loudness.
 
 ### Sound effects
 
-`sounds/` holds the sound effects as 320 kbps MP3, apart from the WAV of `sting_groan`, converted from the supplied files
+`sounds/` holds the sound effects as 320 kbps MP3, apart from the looping WAVs, converted from the supplied files
 and peak-normalised.
 Variants of one sound are matched in loudness, and a numbered suffix marks them.
 
@@ -452,6 +455,8 @@ The anvil and weapon station play three `anvil_work` variants.
 The strikes at 0, 6 and 9 seconds come from ldezem's [recording of forging hot steel on a Lokomo anvil](https://freesound.org/people/ldezem/sounds/386121/) (CC0 1.0).
 Each is mixed to mono, softened in the ringing frequencies, faded out over its decay and matched in loudness.
 The supplied metal strikes play as `flint_strike` when lighting a torch or fuse.
+The Sawmill's cut plays a synthesized loop that layers saw harmonics and belt rumble with filtered, pulsed noise.
+Its kickback uses an existing anvil strike.
 
 The campfire's solo sounds are mono MP3s with the leading silence cut and short fades at the ends.
 The loudest 400 ms of each cut is brought to -22 LUFS.

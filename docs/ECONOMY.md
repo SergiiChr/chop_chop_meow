@@ -102,6 +102,11 @@ The Industrial coke furnace uses six Steel bars and one Coke for one Steel beam,
 A Steam cylinder or Steam flywheel takes two Steel bars and one Coke with 10 seconds to melt.
 Remelting a defective casting spends one Coke and keeps the steel. Cast parts and Steel waste have no Town price.
 A Steam engine takes one Steam cylinder, one Steam flywheel, two Steel parts and two Steel sheets. The Workshop spends 18 base seconds fitting them plus 3 seconds for checkout.
+The Sawmill's starting plan costs 32 Wood, 24 Stone and four Steel parts, with a separate Steam engine to fit.
+A full Log makes 20 Wood planks. The feed lever takes 1.4 base seconds and the powered cut takes four base seconds, using one Coal and two liters of water.
+The handheld saw does the cut in eight seconds. A Sawmill also needs two carriers' time to deliver the Log, so cut time alone does not measure output per worker-day.
+The final Sawmill rates, supply cost and throughput across the three saw paths are open for tuning.
+
 
 ## 3. Demand
 

@@ -80,6 +80,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --brickwork` | Make stone bricks beside a brick pile. Add `--panel` for both bench output slots or `--brickwork-worker` for a worker cutting. `--bench-recipe black_powder` or `--bench-recipe explosive_charge` has the worker make that at the bench instead, with a mortar slotted. |
 | `--showcase --pier open` | Show the finished Pier with three boats. Use `dock` to start beside one boat, `marked`, `delivering` or `supplied` for Pier construction, `keel`, `planking` or `launch` to watch the hull take shape, and `row`, `reverse`, `turn` or `passenger` to see the crew afloat. Add `--pier-low-tide` to expose the footings. |
 | `--showcase --workshop open` | Show the Workshop and its receiving shelf. Use `site` to start with the building plans, or `frame`, `fitting`, `checkout`, `outside` or `run` to see a clearance gauge at the corresponding step. Use `--workshop-turn 0` through `3` to turn the site and `--workshop-pitch` to look from above or from the side. |
+| `--showcase --sawmill normal` | Follow a full Log from two carriers to the loading skids, through a powered cut and onto the outfeed as Wood planks. Use `kickback` to see an ordinary operator injured or `skilled` to see a Skilled operator prevent that same kickback. |
 | `--showcase --ferry shore` | Bring a crew in on the ferry off the open shore. Use `pier` for the same at a Pier's end, `shore-dusk` or `pier-dusk` to send a crew home, `shore-cart` or `pier-cart` for a trade cart's trip, and `wade` to walk the player along the flooded beach. Add `--ferry-crew 12` to set the crew and `--ferry-low-tide` to uncover the beach. |
 | `--showcase --surface-crossing 0.67` | Cross a ledge of the given height in metres. Use a negative height to go down, `--surface-angle 30` to cross it diagonally, `--surface-stop` to let go on commitment, or `--surface-manual` to control the walker. Add `--surface-wolf` for a wolf at dusk hunting the player on the far side. Set its distance from the ledge in metres with `--surface-wolf-start`. |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |
@@ -472,7 +473,7 @@ Under these controls is a job button for each kind of work there, with how many 
 | --- | --- |
 | Crafting bench, anvil, cooking table, packing station | Produce, Haul |
 | Stone furnace, canning station | Haul |
-| Beehive coke oven, Industrial coke furnace | Work, Haul |
+| Beehive coke oven, Industrial coke furnace, Sawmill | Work, Haul |
 | Workshop | Assemble Steam engine (Skilled), Haul |
 | Reinforced furnace | Bellows, Glass blower, Haul |
 | Water pump | Pump |
@@ -1690,6 +1691,22 @@ Put them on the receiving shelf. Choose **Assemble** for each step or assign a S
 You can return to a partly finished step and keep working from where you left off.
 After fitting the parts, choose **Move engine out** and pick it up at the end of the clear apron. A Skilled worker can move it out too.
 It is a part for machines fitted to take a Steam engine. It runs on Coal and water.
+
+## Sawmill
+
+Read the **Steam technology book** to get the Sawmill plan.
+Leave dry, level ground around the full length of the carriage, both ends of the loading skids, and the outfeed trestle.
+Build a Steam engine at the Workshop, bring it to the Sawmill, and choose **Fit Steam engine**. Load Coal and pour water into its input slots.
+
+Select a grounded Log and choose **Send two workers** or **Carry with a worker**. Select the Sawmill as the destination.
+The carriers turn the whole Log to line up with the loading skids. The operator works the feed lever to move it onto the carriage.
+In the Worker assignment window, give a worker **Work** to feed the Log and run the saw.
+An ordinary worker can be injured if a Log kicks back. A Skilled operator prevents this.
+The cut pauses if the operator leaves or the engine runs out of Coal or water, and picks up from the same place once work resumes.
+
+A full Log makes 20 Wood planks on the outfeed. Take them through the Sawmill panel or give another worker **Haul** to move them to storage.
+Haulers can bring Coal and vessels of water from storage. The two carriers still deliver the Logs.
+Take out the Steam engine after the Sawmill stops to use it in another machine.
 
 ## Pier
 

@@ -942,6 +942,7 @@ public partial class WorldView : Node3D {
                 : t.Kind == ThingKind.Pump && PropOf(drawn.Id) is WaterPumpProp pump
                     ? RayPump(origin, direction, drawn, pump.Pump, out d)
                     : t.Kind == ThingKind.Pier ? RayPier(origin, direction, drawn, out d)
+                    : PropOf(drawn.Id) is SawmillProp mill ? mill.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is WorkshopProp workshop ? workshop.Pick(origin, direction, out d)
                     : t.Kind == ThingKind.Stump && PropOf(drawn.Id)?.MangroveRoots is { } stumpRoots
                         ? RayMangroveCut(origin, direction, stumpRoots, out d)
@@ -2322,6 +2323,16 @@ public partial class WorldView : Node3D {
             case PierProp pier:
                 PosePier(pier, t, dt, live);
                 break;
+            case SawmillProp mill:
+                mill.Sync(t.Sawmill, t.Inventory[Sawmill.Planks], live, dt);
+                if (live && t.Sawmill?.Motion == SawmillMotion.Sawing) Sounds?.Hold(Sawmill.CutSound, t.Id, t.Pos);
+                if (live && t.Sawmill is { Operator: > 0 } sawing &&
+                    crew.TryGetValue(sawing.Operator, out var operatorView) && operatorView.Rig.Root.Visible) {
+                    var at = t.ToWorld(SawmillSite.Stand);
+                    mill.ShowOperator(operatorView.Rig, To3(at, World.WalkingHeight(at)), t.Rotation,
+                        sawing, combatReactions.At(CombatantKind.Worker, sawing.Operator, Elapsed));
+                }
+                break;
             case WorkshopProp workshop:
                 workshop.Sync(t, World.Workshops, live);
                 break;
@@ -3176,6 +3187,7 @@ public partial class WorldView : Node3D {
             var built = kind == ThingKind.Hole ? new Prop() : WorldModels.Build(new Thing { Kind = kind, Pos = at });
             if (kind == ThingKind.Hole) TreePlantingShape.Outline(built.Body);
             if (built is WorkshopProp workshop) workshop.ShowCheckoutOutline();
+            if (built is SawmillProp mill) mill.ShowBuildArea();
             SetFade(built.Root, .35f);
             NoShadows(built.Root);
             built.Root.Visible = false;
