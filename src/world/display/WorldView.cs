@@ -266,10 +266,12 @@ public partial class WorldView : Node3D {
     /// </summary>
     private Vector3 RestsAt(Thing t) {
         if (t.CaveFloor is float floor) return To3(t.Pos, floor);
+        if (t.Kind == ThingKind.MountainStairs) return To3(t.Pos, t.MountainStairBase);
         if (t.Kind == ThingKind.HumanCorpse) return To3(t.Pos, World.WalkingHeight(t.Pos));
         if (t.IsPage || t.Roams || t.Kind is ThingKind.Pump or ThingKind.Pier or ThingKind.Boat or ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse)
             return To3(t.Pos);
-        return World.Tunnel.Stands(t.Pos) ? To3(t.Pos, TunnelTerrain.Floor) : StandsAt(t.Pos);
+        if (World.Tunnel.Stands(t.Pos)) return To3(t.Pos, TunnelTerrain.Floor);
+        return World.MountainStairs.FloorAt(t.Pos, out _) is float stair ? To3(t.Pos, stair) : StandsAt(t.Pos);
     }
 
     // Some actions put down the whole rig themselves, including pouring water.
@@ -621,6 +623,7 @@ public partial class WorldView : Node3D {
         var target = AnimationReview ? ReviewCenter + To3(reviewActor.Position, WaterReview != null ? reviewActor.Lift : 0)
             : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? followed, ReviewCameraLift + caveCameraFloor);
         if (badlandsShown && !World.Tunnel.Stands(followed)) target.Y += BadlandsTerrain.Height(followed);
+        else if (!belowShown && World.MountainStairs.FloorAt(CameraOn ?? followed, out _) is float stairs) target.Y += stairs;
         camera.Basis = Basis.LookingAt(-back, Vector3.Up);
         camera.Position = target + back * (EnvironmentReview ? EnvironmentCameraDistance : 60);
         if (EnvironmentReview && EnvironmentCameraDistance > 60) {
@@ -709,11 +712,26 @@ public partial class WorldView : Node3D {
     /// unless a height is given.
     /// Aiming up still gives tools a direction to swing, but no ground to click.
     /// </summary>
-    public bool TryGroundPoint(Vector2 screen, out Vector2 at, float? height = null, bool raisedSand = false, bool tunnelPlan = false) {
+    public bool TryGroundPoint(Vector2 screen, out Vector2 at, float? height = null, bool raisedSand = false, bool tunnelPlan = false, bool mountainStairPlan = false) {
         SyncCamera();
         if (tunnelPlan && PointsAtTunnelOutline(screen)) { at = TunnelProject.Marker; return true; }
         var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
         if (raisedSand && sandIsland.Visible && SandIslandView.RaySurface(origin, direction, out at)) return true;
+        if (mountainStairPlan && !belowShown) {
+            float nearest = MountainStairSegment.LandingRadius * MountainStairSegment.LandingRadius;
+            Vector2? landingAt = null;
+            foreach (var site in World.ThingsOf(ThingKind.MountainStairs)) {
+                if (site.MountainStairStage != MountainStairStage.Built) continue;
+                var segment = MountainStairSegment.Of(site);
+                if (World.Player.DistanceSquaredTo(segment.Landing) > 9 || !GroundPoint(origin, direction, segment.LandingHeight, out var onLanding)) continue;
+                float off = onLanding.DistanceSquaredTo(segment.Landing);
+                if (off < nearest) { nearest = off; landingAt = segment.Landing; }
+            }
+            if (landingAt is Vector2 landing) { at = landing; return true; }
+            if (!GroundPoint(origin, direction, World.WalkingHeight(World.Player), out at)) return false;
+            at = at.Round();
+            return true;
+        }
         return GroundPoint(origin, direction, height ?? (belowShown ? World.Caves.Floor : 0), out at);
     }
 
@@ -926,6 +944,8 @@ public partial class WorldView : Node3D {
             bool hit = t.Kind == ThingKind.Farm ? RayFarm(origin, direction, drawn, out float d)
                 : t.Kind == ThingKind.Pump && PropOf(drawn.Id) is WaterPumpProp pump
                     ? RayPump(origin, direction, drawn, pump.Pump, out d)
+                    : drawn is { Kind: ThingKind.MountainStairs, MountainStairStage: MountainStairStage.Built }
+                        ? MountainStairProp.PickSteps(drawn, origin, direction, out d)
                     : t.Kind == ThingKind.Pier ? RayPier(origin, direction, drawn, out d)
                     : t.Kind == ThingKind.Stump && PropOf(drawn.Id)?.MangroveRoots is { } stumpRoots
                         ? RayMangroveCut(origin, direction, stumpRoots, out d)
@@ -1751,12 +1771,17 @@ public partial class WorldView : Node3D {
         null => from,
         { Kind: ThingKind.LeafSpot } => subject.Pos,
         { Kind: ThingKind.Pier } => PierSite.ConstructionTarget(subject),
+        { Kind: ThingKind.MountainStairs } => subject.Pos + MountainStairSegment.Of(subject).Up,
         _ => World.GatherAt(subject, from)
     };
 
     /// <summary>Where the rake, shovel or other tool aims during work.</summary>
     private Vector3? Mark(Thing? subject, ActorState state, ActorAction action) {
-        state.PickingWall = subject is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel };
+        state.PickingWall = subject is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel } or { Kind: ThingKind.MountainStairs };
+        if (subject is { Kind: ThingKind.MountainStairs } stair) {
+            var segment = MountainStairSegment.Of(stair);
+            return To3(segment.Base + .7f * segment.Up, segment.BaseHeight + .65f);
+        }
         if (subject == null) return null;
         if (action == ActorAction.Rake) return To3(subject.Pos);
         if (action == ActorAction.Hammer && subject.Kind == ThingKind.Tunnel) return TunnelProject.LiningStrike(state.Position);
@@ -1858,7 +1883,7 @@ public partial class WorldView : Node3D {
                 Burst(Hit(1.1f), Mat("d9b07a"), 7, 2.6f, .55f, 9, .06f);
                 Burst(To3(subject.Pos, 3.6f * TreePlanting.BaseScale(subject.Id) * tree.GrowthScale), Mat("5d8a3c"), 3, .6f, 1.8f, 1.2f, .09f);
                 break;
-            case ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter or ThingKind.Mine or ThingKind.Tunnel:
+            case ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter or ThingKind.Mine or ThingKind.Tunnel or ThingKind.MountainStairs:
                 Burst(Hit(.5f), Mat(RockColor(subject.Kind)), 6, 2.4f, .5f, 9, .07f);
                 Burst(Hit(.4f), GatherDust, 3, .5f, .9f, -.3f, .16f, 1.5f);
                 if (action == ActorAction.SteelMine) Burst(Hit(.5f), Sparks, 5, 3.2f, .3f, 4, .025f);
@@ -1973,7 +1998,7 @@ public partial class WorldView : Node3D {
             bool live = everything || InSight(t);
             // The look records details remembered in fog and whether a cabin's windows light up at night.
             float progress = t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage
-                : t.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.WolfCorpse || t.IsDug ? t.Progress : 0;
+                : t.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.WolfCorpse || t.IsDug ? t.Progress : t.Kind == ThingKind.MountainStairs ? (int)t.MountainStairStage : 0;
             var look = (t.Pos, t.Remaining, progress, t.MineStage, t.PierStage, t.FarmStage,
                 t.Compost, t.Kind == ThingKind.Hut && dark, live);
             if (!live && prop.Seen && prop.Look == look) continue;
@@ -2221,6 +2246,9 @@ public partial class WorldView : Node3D {
                 break;
             case LanternProp lantern:
                 lantern.Model.Sync(live ? Lanterns.BugCount(t.Lantern) : 0, ActorRig.TorchLightEnergy(night));
+                break;
+            case MountainStairProp stairs:
+                stairs.Show(t.MountainStairStage);
                 break;
             case TunnelMarkerProp marker when t.Kind == ThingKind.TunnelSpot:
                 marker.ShowCharge(t.Remaining == 1);
@@ -3011,8 +3039,8 @@ public partial class WorldView : Node3D {
         var kind = Placing.GetValueOrDefault();
         bool digging = kind == ThingKind.Hole;
         bool canPoint = Placing != null && Layer == Layer.Surface
-            && (DiggingAt.HasValue || TryGroundPoint(Mouse, out ground, raisedSand: digging || kind == ThingKind.GravelPath, tunnelPlan: kind == ThingKind.Tunnel));
-        var at = canPoint ? World.Construction.Snap(kind, ground.Round()) : Vector2.Zero;
+            && (DiggingAt.HasValue || TryGroundPoint(Mouse, out ground, raisedSand: digging || kind == ThingKind.GravelPath, tunnelPlan: kind == ThingKind.Tunnel, mountainStairPlan: kind == ThingKind.MountainStairs));
+        var at = canPoint ? World.Construction.Snap(kind, kind == ThingKind.MountainStairs ? ground : ground.Round()) : Vector2.Zero;
         bool sand = canPoint && digging && Beach.IsSand(at);
         placeTile.Visible = canPoint && (!digging || sand);
         var shown = !canPoint || sand ? null : kind == ThingKind.Mine ? mineGhosts[Cliff.Nearest(at).Ore] : ghosts[kind];
@@ -3025,6 +3053,7 @@ public partial class WorldView : Node3D {
         float rotation = kind == ThingKind.Pier ? PierSite.RotationAt(at) : PlacingRotation;
         var checkedAt = kind == ThingKind.Pier ? ground.Round() : at;
         bool valid = digging ? World.Holes.Block(at) == null : World.Construction.PlacementBlock(kind, checkedAt, rotation: rotation) == null;
+        if (kind == ThingKind.MountainStairs) floor = World.WalkingHeight(at);
         var surface = kind == ThingKind.GravelPath && sandIsland.Visible
             ? SandIslandView.TileSurface(at) : new Transform3D(Basis.Identity, To3(at, floor));
         if (placeTile.Visible) {
@@ -3180,6 +3209,7 @@ public partial class WorldView : Node3D {
         var cameraBack = camera.GlobalBasis.Z;
         tunnelView.Update(World, World.Player, cameraBack, tunnelCut, belowShown);
         terrainView.TunnelOpening(tunnelView.MountainOpening(project, false));
+        terrainView.MountainStairCuts(World.ThingsOf(ThingKind.MountainStairs));
         badlands.TunnelOpening(tunnelView.MountainOpening(project, true));
         bool steppe = !belowShown && (inTunnel ? TunnelTerrain.Along(World.Player) > TunnelTerrain.Length * .5f : BadlandsTerrain.Contains(World.Player));
         if (steppe != badlandsShown) {

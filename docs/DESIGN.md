@@ -389,6 +389,8 @@ Rendering and sound:
 | `src/actors/combat/display/LocalCombatWindup.cs` | The attacker’s provisional pose while the server confirms the swing |
 | `src/world/display/WorldScene.cs` | Ground dressing, particles and the animation review |
 | `src/world/environments/terrain/display/TerrainView.cs` | Mountain and valley terrain through the Terrain3D plugin |
+| `src/world/environments/mountain_stairs/MountainStairs.cs`, `src/world/environments/mountain_stairs/model/MountainStairSegment.cs` | Mountain stairs placement, carving, construction and walking geometry |
+| `src/world/environments/mountain_stairs/display/MountainStairProp.cs`, `src/world/environments/mountain_stairs/display/MountainStairsPanel.cs` | Survey marker, treads, landing and the segment’s construction page |
 | `src/world/environments/terrain/display/BedMap.cs` | The baked map of where the drawn water lies, which the terrain draws its beds by |
 | `src/world/environments/scenery/display/EnvironmentPlacement.cs`, `src/world/environments/scenery/display/GroundDressing.cs` | Grass, ferns and flowers from the baked placement, cleared around buildings and paths |
 | `src/paths/display/GravelPathView.cs` | Laid gravel paths as the ground draws them: the map of how far each spot is from the gravel's edge |
@@ -1911,6 +1913,20 @@ For a target within reach (`Construction.InReach`), `RemovalMark.Update` marks t
 A click runs `Construction.Remove` at once.
 Right-click switches between the surface and underground.
 Esc exits.
+
+### Mountain stairs
+
+A Mountain stairs plan places a survey marker at reachable dry ground along a valley rock face or snaps to the last completed landing.
+The player turns the segment in 45° increments. Placement checks the approach, the rock, nearby objects and the space kept by other segments.
+The player works the marked rock with the carried pickaxe. **Build steps** fits stone from the cut as a separate action.
+A marked site can be removed. Carved rock and built steps stay in the face.
+
+`MountainStairSegment` defines the footprint and height at every point. Each segment has ten 0.22 m rises and a 3.6 m-wide landing.
+The landing centre is 7 m from the base in the selected direction and 2.2 m higher. Use `Landing` and `LandingHeight` to line up a destination.
+A following segment starts at that centre and reads the previous landing’s height. The same rule applies at any eligible valley rock face.
+`MountainStairs` supplies the completed treads to `WalkingSurfaces`, so direct movement, normal worker routes and boot placement read the same heights.
+`TerrainView` lowers its height samples when a segment is carved. The masonry is drawn from the same footprint when the steps are built.
+The segment remains a world thing through all three stages, so the survey, carving progress and finished route save and travel in ordinary world updates.
 
 ### Gravel paths
 
