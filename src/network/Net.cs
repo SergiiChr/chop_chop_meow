@@ -47,7 +47,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 71;
+    private const int Protocol = 72;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -77,6 +77,7 @@ public partial class Net : Node {
     internal event Action<int, ActorAction, Vector2>? WindupConfirmed;
     internal event Action<int>? WindupRejected;
     internal event Action<CombatImpact>? CombatImpacted;
+    internal event Action<WorkerSafetyIncident>? WorkerSafetyIncidentSeen;
     /// <summary>A player's shotgun went off on the server.</summary>
     public event Action<Shot>? ShotSeen;
     public event Action<bool>? Joined;
@@ -642,19 +643,34 @@ public partial class Net : Node {
     /// <summary>Host: sends the hit to every window, including the player who was hit.</summary>
     internal void Echo(CombatImpact impact) {
         if (Hosting) Rpc(MethodName.SeeImpact, (int)impact.Kind, impact.Id, impact.At, impact.Height,
-            impact.CaveFloor ?? float.NaN, impact.Direction, impact.Damage, impact.Fatal, (int)impact.Wound);
+            impact.CaveFloor ?? float.NaN, impact.Direction, impact.Damage, impact.Fatal, (int)impact.Wound, impact.Blood);
     }
 
     [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void SeeImpact(int kind, int id, Vector2 at, float height, float caveFloor,
-        Vector2 direction, float damage, bool fatal, int wound) {
+        Vector2 direction, float damage, bool fatal, int wound, bool blood) {
         if (!welcomed || kind < (int)CombatantKind.Player || kind > (int)CombatantKind.DenWolf || id < 0 ||
             !at.IsFinite() || !float.IsFinite(height) || float.IsInfinity(caveFloor) || !direction.IsFinite() ||
             !float.IsFinite(damage) || damage <= 0 || !Enum.IsDefined((Wound)wound)) return;
         var recipient = (CombatantKind)kind;
         if (id == 0 && recipient is CombatantKind.Player or CombatantKind.Worker || (Wound)wound == Wound.BothHands && (!fatal || recipient != CombatantKind.Player)) return;
         CombatImpacted?.Invoke(new CombatImpact(recipient, id, at, height,
-            float.IsNaN(caveFloor) ? null : caveFloor, direction, damage, fatal, (Wound)wound));
+            float.IsNaN(caveFloor) ? null : caveFloor, direction, damage, fatal, (Wound)wound, blood));
+    }
+
+    /// <summary>Host: reports a one-off workplace incident even if an update misses the moment it happened.</summary>
+    internal void Echo(WorkerSafetyIncident incident) {
+        if (!Hosting) return;
+        if (incident.Sound.Length > 0) echoes++;
+        Rpc(MethodName.SeeWorkerSafetyIncident, (int)incident.Kind, incident.StationId, incident.At,
+            incident.OperatorId, incident.Cue, incident.Sound, incident.Message);
+    }
+
+    [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void SeeWorkerSafetyIncident(int kind, int station, Vector2 at, int workerOperator, string cue, string sound, string message) {
+        if (!welcomed || kind < 0 || kind >= Kinds.All.Length || station <= 0 || workerOperator < 0 || !at.IsFinite() ||
+            string.IsNullOrWhiteSpace(cue) || string.IsNullOrWhiteSpace(message)) return;
+        WorkerSafetyIncidentSeen?.Invoke(new((ThingKind)kind, station, at, workerOperator, cue, sound, message));
     }
 
     /// <summary>Host: sends a shot to every window, so each draws its flash, smoke and pellets.</summary>

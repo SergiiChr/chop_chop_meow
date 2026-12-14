@@ -279,6 +279,7 @@ UI and input:
 | `src/actors/workers/display/CrewPanel.cs` | The crew cards and a worker's page, with their hands and tool slot |
 | `src/actors/workers/display/CrewWorkerWindow.cs` | The worker page opened beside the crew overview |
 | `src/actors/workers/model/WorkerTier.cs` | Base, Faster and Skilled, a worker's tier from hiring onward |
+| `src/actors/workers/safety/` | Station warnings and workplace incidents, with their effects on workers |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
 | `src/farms/display/FarmPanel.cs` | A farm plot's stages, input column, harvest row and fill bars |
@@ -1763,7 +1764,8 @@ The Craft button is a muted green rectangle with rounded corners and a dark hamm
 It shows the waiting count and has the shortcuts to make or undo one, five or ten batches. The enlarged details show recipe information and the Recipe map shortcut.
 The C menu shows progress for the selected recipe when it is the one being made.
 `RecipeDetails` closes on its button, on Esc and on a left or right press anywhere else, which still goes on to what is there, so a press on another card shows that card's details.
-`ThingPage.Producing` fills the top of the Worker assignment window with a `ProduceLine`: Nothing, then the board's recipes under their group names; the Pier's open stage offers Nothing and Boat (`PierPanel.Producing`).
+`ThingPage.Producing` fills the Worker assignment window above its jobs with a `ProduceLine`: Nothing, then the board's recipes under their group names; the Pier's open stage offers Nothing and Boat (`PierPanel.Producing`).
+At a risky station the safety warning sits above that line and all job buttons.
 The dropdown shows a pick at once and goes back to `Keep` if the server has not taken it after `Net.AnswerSeconds`.
 The board lists recipe cards under Materials, Tools, Containers and Food using `GameData.RecipeGroups`. `PageMemory.ClosedGroups` keeps the groups the player closed, for every board.
 Its list scrolls by itself: the board hands it to `SidePanel.ShowPageRows`, and `SidePanel.Fit` gives it the room the rest of the page leaves.
@@ -2292,6 +2294,26 @@ At dawn on the return day the worker goes back to full health and can board the 
 Their normal daily wage is due throughout. The worker keeps their jobs in order and takes them up again after coming ashore.
 They can neither work nor start a price errand while on medical leave. A runner who has gone for prices brings them back after recovering.
 The crew card and the worker page show the expected day back. `Worker.MedicalLeaveReturnDay` travels with the worker in saves and network updates.
+
+#### Worker safety
+
+A machine calls `WorkerSafety.RegisterWarning` when its world is set up, including in each window's copy.
+Its `WorkerSafetyWarning` gives two short sentences, one naming the risk and one saying what a Skilled operator prevents.
+`ThingPage` shows that warning at the top of the Worker assignment window as soon as the player uses the hard hat button.
+
+The machine decides when an incident happens, checking the operator's tier before applying its specific risk.
+It calls `WorkerSafety.Report` once on the server with the cause as a sentence, the point where it happened, its operator when there is one, the machine's animation cue and positional sound, and any `WorkerSafetyInjury` entries.
+An injury can name an operator or a bystander. Use `Recoil` for a blow without blood or `Blood` for a bloody impact with an optional fatal wound.
+Use `WorkerSafetyInjury.Lost` when a worker dies where a body cannot be recovered.
+Other fatal injuries leave the body and any belongings in a recovery box. Surviving injuries change worker health and follow the ordinary medical leave rules.
+An incident can also report a fault with nobody hurt, such as a defective product. The machine owns its product, player hazards and lasting changes to the station.
+
+Every connected window hears the incident as a reliable, one-off message, with nearby sound fading by distance.
+A machine's view can handle `WorldView.WorkerSafetyIncidentShown` to show its own motion or particles within surface sight.
+Match the station kind and cue, and use the event's position and operator ID if the world update showing the injury or death has yet to arrive.
+Use the ordinary world updates for any lasting mark or machine state that a later guest should see.
+The one-off feedback stays out of saves. Health, medical leave, bodies and recovery boxes use the existing save and update paths.
+The Worker safety showcase stages a fault at an Anvil to exercise this path. The ordinary Anvil has no workplace incident rule.
 
 ### Trading and economy
 
