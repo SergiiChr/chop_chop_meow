@@ -8,7 +8,9 @@ namespace ChopChopMeow;
 internal sealed class BatModel {
     private static readonly StandardMaterial3D Fur = Mat("604635", .94f), Ear = Mat("694b42", .9f);
     private static readonly StandardMaterial3D Membrane = new() {
-        AlbedoColor = new Color("493637"), Roughness = .93f, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        AlbedoColor = new Color("493637"),
+        Roughness = .93f,
+        CullMode = BaseMaterial3D.CullModeEnum.Disabled,
     };
     private static readonly Lazy<ArrayMesh> ArmMesh = new(() => WingMesh([
         new(0, 0, .018f), new(.097f, .013f, .043f), new(.134f, 0, -.003f),
