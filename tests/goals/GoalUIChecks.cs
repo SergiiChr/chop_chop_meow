@@ -22,7 +22,7 @@ public partial class Game {
         string[] available = ["Light in the dark", "Safe place", "A start", "Stone and embers", "More hands on deck", "NEET"];
         foreach (string title in available)
             Require(FindButton(menu, title) is { } row && row.IsVisibleInTree(), $"The new settlement should show {title}.");
-        string[] undiscovered = ["Road to riches", "Hotter than fire", "Steel tools", "Too soft", "Infinite power"];
+        string[] undiscovered = ["Road to riches", "Hotter than fire", "Steel tools", "Too soft", "Infinite power", "Metalworking"];
         foreach (string title in undiscovered)
             Require(FindButton(menu, title) == null, $"The new settlement should hide {title}.");
         Require(HasLabel(menu, "Explore to unlock more goals."), "The log should prompt players to explore while goals are hidden.");
