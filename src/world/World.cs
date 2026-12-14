@@ -1854,17 +1854,15 @@ public sealed partial class World {
     };
 
     /// <summary>Damages another player, bringing them down with their belongings intact on a killing blow.</summary>
-    internal void HurtByPlayer(PlayerState victim, float damage, Wound wound = Wound.None) {
-        HurtInCombat(victim, damage, Player, DeathCause.FriendlyFire, wound);
-    }
+    internal void HurtByPlayer(PlayerState victim, float damage, Wound wound = Wound.None) =>
+        HurtInCombat(victim, damage, Player, victim.Pos, DeathCause.FriendlyFire, wound);
 
     /// <summary>A deer hits the victim where they stand, with the usual combat and recovery rules.</summary>
     internal void HurtByDeer(PlayerState victim, Vector2 from, float damage) =>
-        HurtInCombat(victim, damage, from, DeathCause.Deer, body: true);
+        HurtInCombat(victim, damage, from, BodyOf(victim), DeathCause.Deer);
 
-    private void HurtInCombat(PlayerState victim, float damage, Vector2 from, DeathCause cause, Wound wound = Wound.None, bool body = false) {
+    private void HurtInCombat(PlayerState victim, float damage, Vector2 from, Vector2 at, DeathCause cause, Wound wound = Wound.None) {
         using var acting = ActAs(victim);
-        var at = body ? BodyOf(victim) : Player;
         float health = S.Health;
         HurtPlayer(damage);
         ReportCombatImpact(CombatantKind.Player, victim.Id, at, HitHeight(victim), victim.CaveFloor, from, health, S.Health, wound: wound);

@@ -76,7 +76,7 @@ internal sealed class ValleyDeerView {
         for (int i = 0; i < 6; i++) {
             var at = mark.Pos - forward * (i * .29f - .09f) + side * (i % 2 == 0 ? .15f : -.15f);
             if (!World.Open(at) || Terrain.InLake(at)) continue;
-            var print = Add(root, Hoof, Soil, WorldView.To3(at, TerrainView.CliffHeight(at) + .013f));
+            var print = Add(root, Hoof, Soil, WorldView.To3(at, Terrain.CliffHeight(at) + .013f));
             print.Rotation = Vector3.Up * (Mathf.Atan2(forward.X, forward.Y) + (i % 2 == 0 ? .065f : -.065f));
             print.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         }
@@ -119,8 +119,8 @@ internal sealed class ValleyDeerView {
         public bool Seen { get; set; }
 
         public DeerModel(Node3D scene) {
-            doe = new WildlifeModel(WildlifeKind.Deer, false, TerrainView.CliffHeight);
-            stag = new WildlifeModel(WildlifeKind.Deer, true, TerrainView.CliffHeight);
+            doe = new WildlifeModel(WildlifeKind.Deer, false, Terrain.CliffHeight);
+            stag = new WildlifeModel(WildlifeKind.Deer, true, Terrain.CliffHeight);
             scene.AddChild(doe.Root);
             scene.AddChild(stag.Root);
             Reset();
@@ -142,7 +142,7 @@ internal sealed class ValleyDeerView {
             if (id != deer.Id || pos.DistanceSquaredTo(deer.Pos) > 9) {
                 (id, pos, distance, heading) = (deer.Id, deer.Pos, deer.Distance, deer.Heading);
                 strideDistance = deer.Distance;
-                ground = TerrainView.CliffHeight(pos);
+                ground = Terrain.CliffHeight(pos);
                 (walking, browsing) = (0, browse ? 1 : 0);
                 activity = deer.Activity;
                 left = deer.Until - world.Time;
@@ -153,7 +153,7 @@ internal sealed class ValleyDeerView {
                 float blend = world.Remote ? 1 - MathF.Exp(-16 * dt) : 1;
                 var next = pos.Lerp(deer.Pos, blend);
                 if (next != pos) {
-                    float height = TerrainView.CliffHeight(next), rise = height - ground;
+                    float height = Terrain.CliffHeight(next), rise = height - ground;
                     strideDistance += MathF.Sqrt(next.DistanceSquaredTo(pos) + rise * rise);
                     (pos, ground) = (next, height);
                 }

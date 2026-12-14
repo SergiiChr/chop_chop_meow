@@ -91,6 +91,17 @@ public static class Terrain {
     /// its shallows stands a little down, and a floor under the sea, falling from where walking stops; zero everywhere else.</summary>
     public static float BedDepth(Vector2 p) => SandIsland.Bed(p, FloorDepth(p));
 
+    /// <summary>The height of a terrain sample, including the mountain slopes and the beds under water.</summary>
+    internal static float GroundHeight(Vector2 p) => Math.Max(0, MountainShape.Height(p) - .03f) * (1 - ValleyCaves.MouthWay(p)) - FloorDepth(p);
+
+    /// <summary>The surface between the metre-spaced terrain samples.</summary>
+    internal static float CliffHeight(Vector2 at) {
+        var corner = at.Floor();
+        var offset = at - corner;
+        return Mathf.Lerp(Mathf.Lerp(GroundHeight(corner), GroundHeight(corner + Vector2.Right), offset.X),
+            Mathf.Lerp(GroundHeight(corner + Vector2.Down), GroundHeight(corner + Vector2.One), offset.X), offset.Y);
+    }
+
     // The lake and coast contain every change in walkable terrain height. Include a full stride past both shores.
     internal static bool LevelGroundAround(Vector2 p) => Along(p) < CoastLine - 12 && p.DistanceSquaredTo(Lake) > (LakeRadius + 2) * (LakeRadius + 2);
 

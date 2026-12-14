@@ -249,7 +249,7 @@ public sealed class Swings(World world) {
         foreach (var deer in world.Deer.Herd) {
             if (deer.Activity == DeerActivity.Downed || hits.Contains(deer) || deer.Pos.DistanceSquaredTo(from) > reach * reach) continue;
             var forward = Vector2.FromAngle(deer.Heading);
-            float rise = world.WalkingHeight(deer.Pos) - world.WalkingHeight(from);
+            float rise = Terrain.CliffHeight(deer.Pos) - world.WalkingHeight(from);
             foreach (var section in DeerBody.Sections(deer.Activity)) {
                 var at = deer.Pos + forward * section.Along;
                 float top = rise + section.Height + section.Radius, bottom = top - 2 * section.Radius;

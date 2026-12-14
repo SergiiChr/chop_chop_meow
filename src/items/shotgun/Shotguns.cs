@@ -340,7 +340,7 @@ public sealed class Shotguns(World world) {
             foreach (var deer in world.Deer.Herd) {
                 if (deer.Activity == DeerActivity.Downed || deer.Pos.DistanceSquaredTo(flight.From) > (met + 1) * (met + 1)) continue;
                 float along = met * scale;
-                if (!DeerBody.Meets(origin, direction, deer.Pos, Ground(deer.Pos), deer.Heading, deer.Activity, ref along)) continue;
+                if (!DeerBody.Meets(origin, direction, deer.Pos, Terrain.CliffHeight(deer.Pos), deer.Heading, deer.Activity, ref along)) continue;
                 met = along / scale;
                 nearest = deer;
             }

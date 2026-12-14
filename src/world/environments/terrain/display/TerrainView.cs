@@ -61,7 +61,7 @@ internal sealed class TerrainView {
                 Parallel.For(0, regionSize, z => {
                     for (int x = 0; x < regionSize; x++) {
                         var at = new Vector2(originX + x, originZ + z);
-                        samples[z * regionSize + x] = GroundHeight(at);
+                        samples[z * regionSize + x] = Terrain.GroundHeight(at);
                     }
                 });
                 MemoryMarshal.AsBytes(samples.AsSpan()).CopyTo(bytes);
@@ -74,7 +74,7 @@ internal sealed class TerrainView {
         float floor = data.Call("get_height", To3(Terrain.Spawn)).AsSingle();
         if (!float.IsFinite(floor) || Math.Abs(floor) > .001f) throw new InvalidOperationException($"Terrain3D playable floor moved to {floor}");
         foreach (var p in new[] { new Vector2(-20, 80), new Vector2(70, 30), new Vector2(260, 150), Terrain.Lake.Round() }) {
-            float expected = GroundHeight(p), actual = data.Call("get_height", To3(p)).AsSingle();
+            float expected = Terrain.GroundHeight(p), actual = data.Call("get_height", To3(p)).AsSingle();
             if (!float.IsFinite(actual) || Math.Abs(actual - expected) > .001f)
                 throw new InvalidOperationException($"Terrain3D region height mismatch at {p}: {actual} instead of {expected}");
         }
@@ -175,17 +175,6 @@ internal sealed class TerrainView {
         if (size != tunnelSize) { RenderingServer.MaterialSetParam(materialRid, TunnelSize, size); tunnelSize = size; }
     }
 
-    /// <summary>The ground's height: the mountains, the flat valley floor between them, and the beds under the water.</summary>
-    private static float GroundHeight(Vector2 p) => Math.Max(0, MountainShape.Height(p) - .03f) * (1 - ValleyCaves.MouthWay(p)) - Terrain.FloorDepth(p);
-
-    /// <summary>Fits the tunnel rim to the metre-spaced height samples beneath the valley cliff.</summary>
-    internal static float CliffHeight(Vector2 at) {
-        var corner = at.Floor();
-        var offset = at - corner;
-        return Mathf.Lerp(Mathf.Lerp(GroundHeight(corner), GroundHeight(corner + Vector2.Right), offset.X),
-            Mathf.Lerp(GroundHeight(corner + Vector2.Down), GroundHeight(corner + Vector2.One), offset.X), offset.Y);
-    }
-
     /// <summary>The slope's height where a den's hollow has its middle, how far the hollow reaches from there, and how high its floor is above the valley's.</summary>
     private const float HollowHeight = .5f, HollowFloor = .05f;
     internal const float HollowReach = 2.6f;
@@ -199,7 +188,7 @@ internal sealed class TerrainView {
         var inward = -new Vector2(Terrain.FromMountains(mouth + Vector2.Right * .1f) - Terrain.FromMountains(mouth - Vector2.Right * .1f),
             Terrain.FromMountains(mouth + Vector2.Down * .1f) - Terrain.FromMountains(mouth - Vector2.Down * .1f)).Normalized();
         var middle = mouth;
-        for (int step = 0; step < 80 && GroundHeight(middle) < HollowHeight; step++) middle += inward * .1f;
+        for (int step = 0; step < 80 && Terrain.GroundHeight(middle) < HollowHeight; step++) middle += inward * .1f;
         return middle;
     }
 
@@ -213,7 +202,7 @@ internal sealed class TerrainView {
         for (int z = -reach; z <= reach; z++)
             for (int x = -reach; x <= reach; x++) {
                 var at = middle.Round() + new Vector2(x, z);
-                float far = at.DistanceTo(middle) / HollowReach, ground = GroundHeight(at);
+                float far = at.DistanceTo(middle) / HollowReach, ground = Terrain.GroundHeight(at);
                 float bowl = HollowFloor + HollowRise * far * far * far * far;
                 if (bowl < ground) data.Call("set_height", To3(at), hollow ? bowl : ground);
             }

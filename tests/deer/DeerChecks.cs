@@ -16,6 +16,7 @@ public static class DeerChecks {
         Test(CheckABrowsingDeerKeepsItsIdentityAfterLoading, data);
         Test(CheckThePlayerCanShootADeerAndSaveItsBody, data);
         Test(CheckALoneDeerRunsFasterThanASprintingPlayer, data);
+        Test(CheckAPlayerBelowTheCliffDoesNotStartleADeerAboveThem, data);
         Test(CheckANearbyDeerTurnsFlightIntoAKick, data);
         Test(CheckWildVisitorsCanComeCloseEnoughToStandTogether, data);
         Test(CheckThePlayerCanDodgeAStagsWarnedCharge, data);
@@ -142,6 +143,19 @@ public static class DeerChecks {
         }
         Require(stag.Activity == DeerActivity.Fleeing && stag.Pos.DistanceTo(world.Player) > 3.4f,
             "a lone deer should open a gap against a player sprinting straight after it");
+    }
+
+    private static void CheckAPlayerBelowTheCliffDoesNotStartleADeerAboveThem(GameData data) {
+        var world = EmptyWorld(data);
+        float edge = Terrain.HalfWidth(105, 1);
+        var above = Terrain.Point(105, edge + 2);
+        var (stag, _) = DeerOnOpenGround(world, above, 18);
+        world.Player = Terrain.Point(105, edge - .6f);
+        Require(world.CanStand(world.Player) && Terrain.CliffHeight(above) > 2,
+            "the player should be at the foot of the slope, well below the deer");
+        SafeTick(world, .25f);
+        Require(stag.Pos == above && stag.Activity == DeerActivity.Foraging,
+            "a deer high on the slope should stay where it is when the player walks below it");
     }
 
     private static void CheckANearbyDeerTurnsFlightIntoAKick(GameData data) {
