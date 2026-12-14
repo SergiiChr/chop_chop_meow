@@ -278,6 +278,7 @@ UI and input:
 | `src/actors/workers/display/CrewPanel.cs` | The crew cards and a worker's page, with their hands and tool slot |
 | `src/actors/workers/display/CrewWorkerWindow.cs` | The worker page opened beside the crew overview |
 | `src/actors/workers/model/WorkerTier.cs` | Base, Faster and Skilled, a worker's tier from hiring onward |
+| `src/actors/workers/medical_leave/MedicalLeave.cs` | Schedules paid days of recovery in Town from a worker's missing health |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
 | `src/farms/display/FarmPanel.cs` | A farm plot's stages, input column, harvest row and fill bars |
@@ -1272,7 +1273,7 @@ damage through the same impact path.
 Players use their usual health and recovery rules (`World.HurtByPlayer`). Workers start at 100 health. Damage is saved
 and sent to other windows as `Worker.HealthLost`. At zero health the worker leaves the settlement permanently and
 leaves their bag contents and tool in a recovery box (`World.HurtWorker`).
-Every worker is healed to full at dawn, when wages are paid.
+Workers with minor injuries heal at dawn. Workers missing at least 10 percentage points of health recover on [medical leave](#medical-leave).
 
 #### Torch
 
@@ -2280,6 +2281,17 @@ What a dismissed worker carried is left by the nearest trading post when they ar
 Assignments and carried items are kept throughout.
 A crew at lunch or signed out does not hold the forge at the clear bar or hammer an anvil, and cannot run price errands.
 An errand already under way finishes first.
+
+#### Medical leave
+
+At dusk, `MedicalLeave` grants a full day in Town for every 10 percentage points of `Worker.HealthLost`, regardless of what caused the injury.
+A worker with 70% health at dusk on Day 1 takes Days 2, 3 and 4 off and can take the ferry back at dawn on Day 5.
+An injury that first qualifies after the shift is counted at dawn. Minor injuries heal overnight.
+If the worker is still trying to reach Town at dawn, the return day moves back to allow all full days of recovery in Town.
+At dawn on the return day the worker goes back to full health and can board the ferry back to the valley.
+Their normal daily wage is due throughout. The worker keeps their jobs in order and takes them up again after coming ashore.
+They can neither work nor start a price errand while on medical leave. A runner who has gone for prices brings them back after recovering.
+The crew card and the worker page show the expected day back. `Worker.MedicalLeaveReturnDay` travels with the worker in saves and network updates.
 
 ### Trading and economy
 

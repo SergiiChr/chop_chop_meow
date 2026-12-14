@@ -39,7 +39,6 @@ public static class SwingsChecks {
         Test(CheckAWorkingEndHitsAWorkerOnlyOnce, data);
         Test(CheckAWorkerOnAnErrandCanOnlyBeHitWhileInTheValley, data);
         Test(CheckAWorkersFriendlyFireDamageSurvivesLoading, data);
-        Test(CheckAHurtWorkerIsHealedFullyAtDawn, data);
         Test(CheckAWorkerKilledBySwingsLeavesTheirBelongings, data);
         Test(CheckAPlayerKilledByASwingLeavesTheirBelongingsAndRespawns, data);
         Test(CheckASwingLandsOnAPinnedPlayerWhereTheirBodyLies, data);
@@ -166,21 +165,6 @@ public static class SwingsChecks {
         world.Attack(Vector2.Right);
         world.Tick(.45f);
         Require(runner.Health == health, "The axe must not hurt a runner who is away in Town.");
-    }
-
-    /// <summary>A worker hit again after saving returns with the health they had in the save.</summary>
-    private static void CheckAHurtWorkerIsHealedFullyAtDawn(GameData data) {
-        var world = EmptyWorld(data);
-        world.Player = new Vector2(20, 20);
-        Give(world, "steel_axe");
-        var worker = AddWorkerOnStrike(world, world.Player + Vector2.Right * 1.15f);
-        world.Attack(Vector2.Right);
-        SnapTick(world, .65f);
-        Require(worker.Health is > 0 and < 100, $"A chop must hurt the worker without killing them, not leave {worker.Health}.");
-        RunUntilPhase(world, .9f);
-        Require(worker.Health < 100, "A hurt worker must stay hurt through the day and the night.");
-        RunUntilDawn(world);
-        Require(world.Workers.Single().Health == 100, $"A worker must be healed fully at dawn, not left at {worker.Health}.");
     }
 
     private static void CheckAWorkersFriendlyFireDamageSurvivesLoading(GameData data) {
