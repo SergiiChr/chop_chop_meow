@@ -986,7 +986,7 @@ Finding loose ore on the ground leaves that goal hidden.
 The first autumn dawn reveals Winter is coming. The goal reads the saved day and the local player's backpack, including contents of carried crates.
 Every item marked canned in the item table contributes what eating it from empty would restore, including the extra hunger from Well fed.
 Dividing by one day of normal hunger drain gives the displayed days covered. The goal is complete while that supply covers at least 30 days.
-The same saved and synchronized day and backpack determine the goal on every window.
+Each window calculates the goal from the synchronized clock and its own player's backpack.
 
 Each goal's `Goal.Items` holds the buildings and items its text names, buildings first, and its details link each to
 the recipe map.

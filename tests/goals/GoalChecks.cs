@@ -154,7 +154,7 @@ public static class GoalChecks {
     }
 
     private static void CheckWinterFoodGoalRecognizesAnotherCannedDefinition() {
-        var data = new GameData();
+        var data = GameData.Create();
         data.Items.Add("sealed_ration", new ItemDef { Name = "Sealed ration", Food = true, Canned = true, Hunger = 75 });
         var world = EmptyWorld(data);
         Give(world, "sealed_ration", 3);
