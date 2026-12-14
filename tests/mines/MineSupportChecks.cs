@@ -9,6 +9,7 @@ using static WorldSteps;
 internal static class MineSupportChecks {
     public static void Run(GameData data) {
         Test(CheckWorkersFetchSupportsAndStopAtTheSteelGoal, data);
+        Test(CheckAnAvailableMinerCanFitASupportWhenItsCarrierStrikes, data);
         Test(CheckTimberAndUnsupportedSectionsReportTheirOwnRisk, data);
         Test(CheckWorkersInsideEitherUnsafeSettingEarnDoubleAtDawn, data);
         Test(CheckAnUnpaidUnsafeWageBecomesTheFullStrikeDebt, data);
@@ -53,6 +54,26 @@ internal static class MineSupportChecks {
         loaded.Deserialize(world.Serialize());
         Require(loaded.Find(mine.Id) is { MineTimberSupports: 0b1111, MineSafety: MineSafety.DigPastTimberLimit },
             "loading must keep timber supports and the setting used to advance past the limit");
+    }
+
+    private static void CheckAnAvailableMinerCanFitASupportWhenItsCarrierStrikes(GameData data) {
+        var world = FundedWorld(data);
+        var mine = OpenIronMine(world);
+        var carrier = AddWorker(world, Mines.Door(mine));
+        carrier.Tool = "steel_pick";
+        world.SetDuty(carrier, mine, JobKind.Mine, true);
+        Give(world, "wood", 2);
+        Require(world.Mines.Supply(mine, "wood", 2) == 2, "Supply must have enough Wood for both miners");
+        Work(world, 40, () => carrier.Bag["wood"] == 1);
+        Require(carrier.Bag["wood"] == 1 && mine.Inventory["wood"] == 1,
+            "the first miner must be carrying a support with another still in Supply");
+        carrier.WageDebt = carrier.Wage;
+        var miner = AddWorker(world, Mines.Door(mine));
+        miner.Tool = "steel_pick";
+        world.SetDuty(miner, mine, JobKind.Mine, true);
+        Work(world, 20, () => new MinePassage(mine).OpenLength > 5);
+        Require(new MinePassage(mine).OpenLength > 5 && carrier.Bag["wood"] == 1 && mine.Inventory["wood"] == 0,
+            "the available miner must fit the next support from Supply and advance while the original carrier is on strike");
     }
 
     private static void CheckTimberAndUnsupportedSectionsReportTheirOwnRisk(GameData data) {
