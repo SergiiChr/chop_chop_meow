@@ -128,15 +128,18 @@ internal static class TunnelChecks {
         Require(remoteSite.TunnelRubbleAt == site.TunnelRubbleAt && remoteSite.TunnelRubble == site.TunnelRubble
             && remoteSite.TunnelRubbleSecond == site.TunnelRubbleSecond && remoteSite.TunnelRubbleSecond > 0,
             "a guest must see stone at both of the piles where the crew is working");
-        var actions = WorldUpdates.Read<Dictionary<int, WorkerWorkState>>(snapshot[new EntryKey(EntryKey.Work, 0)]);
-        Require(actions.ContainsValue(WorkerWorkState.TunnelPicking) && actions.ContainsValue(WorkerWorkState.TunnelShoveling),
-            "a guest must see a worker lifting stone while another is shovelling");
+        var actions = WorldUpdates.Read<Dictionary<int, int>>(snapshot[new EntryKey(EntryKey.Work, 0)]);
+        bool picking = false, shoveling = false;
         foreach (var worker in crew) {
             var copy = WorldUpdates.Read<Worker>(snapshot[new EntryKey(EntryKey.Worker, worker.Id)]);
+            copy.WorkUpdate = actions[worker.Id];
+            picking |= copy.WorkState == WorkerWorkState.TunnelPicking;
+            shoveling |= copy.WorkState == WorkerWorkState.TunnelShoveling;
             Require(copy.TunnelPile == worker.TunnelPile && copy.TunnelPile != 0
                 && copy.TunnelWorkClock == worker.TunnelWorkClock && copy.TunnelWorkClock > 0,
                 "each guest animation must follow the same pile and stroke as the server");
         }
+        Require(picking && shoveling, "a guest must see a worker lifting stone while another is shovelling");
     }
 
     private static void CheckTheCavesCanSupplyTheTunnelAndEveryDen(GameData data) {
