@@ -40,7 +40,7 @@ public sealed class ActorRig {
     private readonly Dictionary<CampfireInstrument, Node3D>? campfireInstruments;
     private Node3D? campfireInstrumentShown;
     private Node3D shovel = null!, rake = null!, handheldSaw = null!;
-    private static readonly Basis SawAtSide = new(Vector3.Right, Mathf.DegToRad(74));
+    private static readonly Quaternion SawAtSide = new(Vector3.Right, Mathf.DegToRad(74));
     private readonly List<(Skeleton3D Skeleton, Node3D Joint)> limbs = new();
     // The leg skins, whose third bone turns the foot at the ankle.
     private readonly Skeleton3D footL, footR;
@@ -861,7 +861,7 @@ public sealed class ActorRig {
         ToolShown = tool;
         if (shovel.Visible) LayShovel();
         if (rake.Visible) rake.Basis = InRightFist(RakeStroke.Shaft((Fist(true) - Fist(false)).Normalized()));
-        if (handheldSaw.Visible) handheldSaw.Basis = SawAtSide;
+        if (handheldSaw.Visible) handheldSaw.Quaternion = SawAtSide;
         crate.Visible = carrying;
         if (torchAdjusted || barrel?.Visible == true)
             torch.Transform = new Transform3D(Basis.Identity, new Vector3(0, -build.Forearm, Palm));
@@ -990,7 +990,8 @@ public sealed class ActorRig {
         if (!handheldSaw.Visible) return;
         var (left, right, blade) = SawStroke.Grips(Root.Transform, cut, along, phase);
         ReachGrips(left, right, blend);
-        handheldSaw.Basis = SawAtSide.Slerp(InRightFist(blade), blend);
+        var cutting = InRightFist(blade).GetRotationQuaternion().Normalized();
+        handheldSaw.Quaternion = SawAtSide.Slerp(cutting, blend);
     }
 
     private void ReachGrips(Vector3 leftGrip, Vector3 rightGrip, float weight) {
