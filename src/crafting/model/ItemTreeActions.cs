@@ -49,7 +49,8 @@ internal static class ItemTreeActions {
             GatherAction.CatchFirebugs => "Catch firebugs",
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, null)
         };
-        if (tool is Mines.DiggingTool or Mines.FittingTool) yield return "Building a mine";
+        if (tool == Mines.DiggingTool) yield return "Excavating a mine";
+        if (tool == Mines.FittingTool) yield return "Building a mine";
     }
 
     private static IEnumerable<string> ContainerActions(GameData data, string item) {

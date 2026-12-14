@@ -260,7 +260,7 @@ internal sealed class IndustrialCokeFurnace(World world) {
         if (spilling) {
             world.Play("anvil_work", at);
             foreach (var nearby in world.Workers)
-                if (nearby.Passage == Passage.None && nearby.WorkState != WorkerWorkState.Underground
+                if (nearby.Passage == Passage.None
                     && nearby.Pos.DistanceSquaredTo(at) <= BurnRadius * BurnRadius) burnInjuries.Add(new(nearby, SpillDamage));
             foreach (var nearby in world.Players)
                 if (nearby.CaveFloor == null && nearby.Sheltered == 0 && nearby.BoatId == 0 && nearby.Health > 0

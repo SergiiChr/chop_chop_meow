@@ -13,21 +13,21 @@ using static WorkerSteps;
 public static class MineChecks {
     public static void Run(GameData data) {
         Test(CheckMineSitesAlignWithCliffs, data);
-        Test(CheckALoadNothingTakesStaysOutOfAMineNotYetOpen, data);
+        Test(CheckMinedStoneOutputReceivesOnlyExcavatedStone, data);
         Test(CheckMinesAreMarkedAtCliffsOnceEach, data);
-        Test(CheckWorkersDigAndFrameMineWithTheirTools, data);
+        Test(CheckWorkersSupplyAndFitTheMineWithAHammer, data);
         Test(CheckWorkerTakesTheFreeHammerFromTheRack, data);
-        Test(CheckPlayerDigsAndFitsAMineWithTheirTools, data);
+        Test(CheckPlayerFitsTheFrameAndExcavatesWithTheirTools, data);
         Test(CheckPlayerDeliversOnlyWhatAMineStillNeeds, data);
         Test(CheckHaulAndBuildDoNotUseMiningSlots, data);
         Test(CheckFullMineAssignsSurfaceJobs, data);
         Test(CheckOpenMineDoesNotOfferBuild, data);
-        Test(CheckMinersBringOreOutAndStopWhenOutputIsFull, data);
+        Test(CheckVisibleMinersAdvanceTheFaceAndCarryStoneToStorage, data);
         Test(CheckOnlyAvailableMinersUnload, data);
         Test(CheckAMinerFetchesNoPickaxeForAFullMineWithNowhereToUnload, data);
         Test(CheckAMinerHoldingALoadNothingTakesDoesNotMine, data);
-        Test(CheckFullMineUnloadsIntoAPackingStationPackingItsOre, data);
-        Test(CheckMiningIsSlowerThanDeposits, data);
+        Test(CheckFullMineUnloadsIntoAPackingStationPackingStone, data);
+        Test(CheckAFullyExcavatedMineStopsAtItsLastLayer, data);
         Test(CheckEndGoalsWantAWorkingMineOnEveryOre, data);
     }
 
@@ -43,7 +43,7 @@ public static class MineChecks {
             Require(outward.Dot(cliff.Face) > .999f && Math.Abs(outward.Dot(cliff.Along)) < .001f,
                 "a mine must face outward from its own cliff rather than a common camera direction");
             Require(new Vector2(renderedOut.X, renderedOut.Z).Dot(outward) > .999f && Math.Abs(new Vector2(renderedHeader.X, renderedHeader.Z).Dot(cliff.Along)) > .999f,
-                "the rendered portal must follow the cliff and its rails must face out from it");
+                "the rendered portal must face out from its cliff");
             Require(cliff.MineSpot.IsEqualApprox(cliff.Center + cliff.Face * 4.2f), "each new entrance must project directly from its cliff center");
         }
     }
@@ -60,12 +60,15 @@ public static class MineChecks {
         Require(world.Backpack.Count == carried, "marking must be free");
         Require(world.Construction.Build(ThingKind.Mine, cliff.MineSpot - cliff.Along * 2) == null && world.Things.Count(t => t.Kind == ThingKind.Mine) == 1, "a cliff must take only one mine");
         Require(Cliff.All.All(c => world.CanStand(c.MineSpot) && world.CanStand(Mines.Door(new Thing { Kind = ThingKind.Mine, Pos = c.MineSpot }))), "every cliff's mine spot and entrance must be open ground");
-        Require(!world.CanStand(Mines.Door(mine) - cliff.Face * 2), "the outcrop the tunnel runs into must block walking");
+        Require(world.CanStand(mine.Pos - cliff.Face * 3.4f), "marking a mine must open a walkable entrance");
+        Require(world.Construction.PlacementBlock(ThingKind.Chest, mine.Pos - cliff.Face * 1.4f) == "Leave the mine entrance clear.",
+            "a chest must not block the route through a marked mine's doorway");
+        Require(!world.CanStand(mine.Pos - cliff.Face * 6), "unexcavated rock must block walking");
         var coal = MarkMine(world, ThingKind.Coal);
-        Require(Mines.Ore(coal) == "coal" && Mines.Ore(mine) == "iron_ore", "each mine must yield the ore of its own cliff");
+        Require(Mines.Ore(coal) == "coal" && Mines.Ore(mine) == "iron_ore", "each mine must be identified by the ore of its own cliff");
     }
 
-    private static void CheckWorkersDigAndFrameMineWithTheirTools(GameData data) {
+    private static void CheckWorkersSupplyAndFitTheMineWithAHammer(GameData data) {
         var world = FundedWorld(data);
         var mine = MarkMine(world);
         var cliff = Cliff.Nearest(mine.Pos);
@@ -74,26 +77,10 @@ public static class MineChecks {
         chest.Inventory.Add("wood", 20);
         var worker = AddWorker(world, chest.Pos);
         world.Assign(worker, mine);
-        // Give the worker time to start digging so the test catches progress made without a pickaxe.
-        Work(world, 30);
-        Require(mine.MineStage == MineStage.Marked, "digging must not start without a pickaxe");
-        Require(mine.Progress == 0, "digging must show no progress without a pickaxe");
-        Require(worker.Status.Contains("pickaxe"), "a worker without a pickaxe must say so");
-
-        // Workers take their tools from a tool station by the storage.
         var station = TakeEverything(world, world.Add(ThingKind.Toolstation, chest.Pos + cliff.Along * 2));
         station.Inventory.Add("steel_pick", 1);
-        float started = world.Time;
-        Work(world, data.DaySeconds * 3, () => mine.MineStage > MineStage.Marked);
-        Require(mine.MineStage == MineStage.Dug,
-            $"one worker must dig the entrance: stage {mine.MineStage}, progress {mine.Progress:0}, {worker.Status}");
-        Require(world.Time - started >= world.Mines.StageSeconds,
-            $"digging the entrance must take at least one working day: {world.Time - started:0}s");
-        Require(world.Time - started < data.DaySeconds * 2,
-            $"digging the entrance must take less than two days: {world.Time - started:0}s");
 
-        // The surplus wood stays in storage: the site takes only what it still needs.
-        Work(world, data.DaySeconds, () => mine.MineStage > MineStage.Dug);
+        Work(world, data.DaySeconds, () => mine.MineStage == MineStage.Supplied);
         Require(mine.MineStage == MineStage.Supplied, $"a worker must finish hauling with the mine supplied: chest wood {chest.Inventory["wood"]}, bag {worker.Bag.Count}");
         Require(mine.Inventory.Count == 0, $"a supplied mine must have used up the materials hauled to it: chest wood {chest.Inventory["wood"]}, bag {worker.Bag.Count}");
         Require(chest.Inventory["wood"] == 20, $"a worker must leave the surplus wood in storage: chest wood {chest.Inventory["wood"]}, bag {worker.Bag.Count}");
@@ -108,7 +95,7 @@ public static class MineChecks {
         Require(worker.Status.Contains("hammer"), "a worker without a hammer must say so");
         Require(station.Inventory["steel_pick"] == 1, "a worker hauling materials needs no pickaxe and puts it back");
         station.Inventory.Add("wood_hammer", 1);
-        started = world.Time;
+        float started = world.Time;
         Work(world, data.DaySeconds * 3, () => mine.MineStage == MineStage.Open);
         Require(mine.MineStage == MineStage.Open && world.Time - started >= world.Mines.StageSeconds, "a worker with a hammer must fit the frame in about one working day");
         Require(!World.HasDuty(worker, mine.Id, JobKind.Build) && World.HasDuty(worker, mine.Id, JobKind.Haul) && World.HasDuty(worker, mine.Id, JobKind.Mine),
@@ -133,35 +120,40 @@ public static class MineChecks {
             "the worker takes the free wooden mallet and fits the frame while the player still holds the steel hammer");
     }
 
-    private static void CheckPlayerDigsAndFitsAMineWithTheirTools(GameData data) {
+    private static void CheckPlayerFitsTheFrameAndExcavatesWithTheirTools(GameData data) {
         var world = FundedWorld(data);
         var mine = MarkMine(world);
         world.Player = Mines.Door(mine);
         world.Gather(mine, 1);
-        Require(mine.Progress == 0 && world.GatherBlock(mine)?.Contains("pickaxe") == true, $"digging the entrance should need a pickaxe: {world.GatherBlock(mine)}");
-        Give(world, "steel_pick", 1);
-        for (float held = 0; held <= world.Mines.StageSeconds && mine.MineStage == MineStage.Marked; held++) world.Gather(mine, 1);
-        Require(mine.MineStage == MineStage.Dug, "a player holding right mouse on a marked mine with a pickaxe should dig its entrance in a working day");
-        Require(world.GatherBlock(mine) == "Deliver 50 Wood, 10 Iron bar, 50 Stone first.", $"a dug mine should name the materials it takes: {world.GatherBlock(mine)}");
+        Require(mine.Progress == 0 && world.GatherBlock(mine)?.Contains("Deliver") == true, "the marked entrance goes directly to frame supplies");
         Give(world, data.Mine.Materials);
         foreach (var (item, amount) in data.Mine.Materials) world.Mines.Supply(mine, item, amount);
         var said = new List<string>();
         world.Notify = said.Add;
         world.Tick(.1f);
-        Require(mine.MineStage == MineStage.Supplied, "the delivered materials should shore the mine up");
-        Require(said.Contains("The iron mine has its 50 Wood, 10 Iron bar, 50 Stone. You or a worker with a hammer can fit the frame and rails."),
+        Require(mine.MineStage == MineStage.Supplied, "the delivered materials should let the player fit the frame");
+        Require(said.Contains("The iron mine has its 50 Wood, 10 Iron bar, 50 Stone. You or a worker with a hammer can fit the frame."),
             $"a supplied mine should name the materials it took: {string.Join(" | ", said)}");
         world.Gather(mine, 1);
         Require(mine.Progress == 0 && world.GatherBlock(mine)?.Contains("hammer") == true, $"fitting the frame should need a hammer: {world.GatherBlock(mine)}");
         Give(world, "wood_hammer", 1);
         for (float held = 0; held <= world.Mines.StageSeconds && mine.MineStage == MineStage.Supplied; held++) world.Gather(mine, 1);
         Require(mine.MineStage == MineStage.Open, "a player holding right mouse on a supplied mine with a hammer should fit its frame in a working day");
+        var cliff = Cliff.Of(ThingKind.Iron);
+        world.Player = mine.Pos - cliff.Face * 4.5f;
+        world.Gather(mine, 2);
+        Require(mine.Output!.Count == 0 && world.GatherBlock(mine)?.Contains("pickaxe") == true, "excavating the mine must require a pickaxe");
+        Give(world, "steel_pick", 1);
+        Require(!world.CanStand(mine.Pos - cliff.Face * 5.4f), "rock beyond the starter passage must be solid");
+        world.Gather(mine, 2);
+        Require(mine.Output["stone"] == 1 && mine.Output.Count == 1 && world.CanStand(mine.Pos - cliff.Face * 5.4f),
+            "excavating one layer must produce stone and open its floor");
+
     }
 
     private static void CheckPlayerDeliversOnlyWhatAMineStillNeeds(GameData data) {
         var world = FundedWorld(data);
         var other = MarkMine(world, ThingKind.Coal);
-        other.MineStage = MineStage.Dug;
         world.Player = other.Pos + Vector2.One;
         Give(world, "wood", 60); Give(world, "stone", 10);
         world.Mines.Supply(other, "wood", 60); world.Mines.Supply(other, "stone", 10);
@@ -175,7 +167,6 @@ public static class MineChecks {
     private static void CheckHaulAndBuildDoNotUseMiningSlots(GameData data) {
         var world = FundedWorld(data);
         var mine = MarkMine(world);
-        mine.MineStage = MineStage.Dug;
         var cliff = Cliff.Nearest(mine.Pos);
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, mine.Pos + cliff.Face * 3));
         chest.Inventory.Add("wood", 12);
@@ -231,7 +222,7 @@ public static class MineChecks {
             World.HasDuty(worker, mine.Id, JobKind.Haul), "assigning a worker to a finished mine should give only Haul and Mine");
     }
 
-    private static void CheckMinersBringOreOutAndStopWhenOutputIsFull(GameData data) {
+    private static void CheckVisibleMinersAdvanceTheFaceAndCarryStoneToStorage(GameData data) {
         var world = FundedWorld(data);
         var mine = MarkMine(world);
         mine.MineStage = MineStage.Open;
@@ -241,35 +232,38 @@ public static class MineChecks {
         foreach (var w in crew) { w.Tool = "steel_pick"; world.Assign(w, mine); }
         Require(crew.All(w => World.HasDuty(w, mine.Id, JobKind.Mine)), "a mine must take three miners");
 
-        Work(world, 20, () => mine.Output!["iron_ore"] > 0 && crew.All(w => w.WorkState == WorkerWorkState.Underground));
-        Require(crew.All(w => w.WorkState == WorkerWorkState.Underground && !world.Sees(w)), "miners must work out of sight underground");
-        int ore = mine.Output!["iron_ore"];
-        Require(ore > 0 && ore == mine.Output["stone"], "a mine must bring out ore and rocks together");
+        Work(world, 20, () => mine.Output!["stone"] > 0 && crew.All(w => w.WorkState == WorkerWorkState.Digging));
+        Require(crew.All(w => w.WorkState == WorkerWorkState.Digging && world.Sees(w) && (w.Pos - mine.Pos).Dot(cliff.Face) < -2.28f),
+            $"all three miners must work in sight inside the passage: {string.Join(", ", crew.Select(w => $"{w.Pos} {w.Status}"))}");
+        Require(mine.Output!["stone"] == mine.Output.Count, "excavating the rock face must bring out only stone");
 
-        mine.Output.Add("iron_ore", mine.Output.StackSize - 1 - ore);
-        int stone = mine.Output["stone"];
-        var hauler = crew.First();
-        Work(world, 3, () => hauler.Bag.Count > 0);
-        Require(hauler.Bag["iron_ore"] == 12 && mine.Output["iron_ore"] == mine.Output.StackSize - 12, "the first miner must carry a load of 12 ore out of the full stack");
-        Require(mine.Output["stone"] <= stone + 3, "mining must stop once a slot is full");
-        Work(world, 60, () => chest.Inventory["iron_ore"] >= 12);
-        Require(chest.Inventory["iron_ore"] == 12, "the load must reach the nearest storage");
-        Require(hauler.Bag.Count == 0, "the miner must leave nothing in their hands");
-        Work(world, 10, () => mine.Output["iron_ore"] > mine.Output.StackSize - 12);
-        Require(mine.Output["iron_ore"] > mine.Output.StackSize - 12, "mining must resume once a load is out");
+        mine.Output.Add("stone", mine.Output.StackSize - mine.Output["stone"]);
+        Work(world, 8, () => crew.Any(w => w.Bag["stone"] > 0));
+        var hauler = crew.FirstOrDefault(w => w.Bag["stone"] > 0);
+        Require(hauler != null && hauler.Bag["stone"] == 12 && (hauler.Pos - mine.Pos).Dot(cliff.Face) < -2.28f,
+            "a miner must pick up a load of stone inside the mine");
+        Work(world, 60, () => chest.Inventory["stone"] >= 12);
+        Require(chest.Inventory["stone"] == 12 && hauler.Bag.Count == 0, "the miner must carry the load through the entrance to storage");
+        int removed = mine.MineExcavated;
+        Work(world, 10, () => mine.MineExcavated > removed);
+        Require(mine.MineExcavated > removed, "excavation must resume once a load is out");
 
-        // Without storage for it, the output stays put and the corner message shows once.
         RemoveThings(world, t => t == chest);
         var said = new List<string>();
         world.Notify = said.Add;
         mine.Output.Add("stone", mine.Output.StackSize - mine.Output["stone"]);
         int held = mine.Output.Count;
+        var passage = new MinePassage(mine);
         Work(world, 15);
-        Require(said.Count(m => m.Contains("iron mine is full with no output available")) == 1 && mine.Output.Count == held, $"a full mine with nowhere to put its output must stop and say so once: {string.Join(" | ", said)}");
+        Require(said.Count(m => m.Contains("iron mine has stone and nowhere to carry it")) == 1 && mine.Output.Count == held
+            && new MinePassage(mine).Face == passage.Face, $"a full mine with no storage must stop and say so once: {string.Join(" | ", said)}");
 
         var saved = new World(data, false); saved.Deserialize(world.Serialize());
         var loaded = saved.Find(mine.Id)!;
-        Require(loaded.MineStage == MineStage.Open && loaded.Output!.Count == held, "a save must keep the mine's stage and output");
+        var floor = passage.At(passage.OpenLength - .1f);
+        Require(loaded.MineStage == MineStage.Open && loaded.Output!["stone"] == held && saved.CanStand(floor) && !saved.CanStand(passage.Face + passage.Inward * .1f),
+            "a save must keep the fitted frame, output, and the exact extent of walkable floor");
+        Require(!world.Construction.Dismantle(mine), "an excavated passage must stay part of the cliff");
 
         // A miner dismissed mid-haul leaves their load in a recovery box.
         TakeEverything(world, world.Add(ThingKind.Chest, mine.Pos + cliff.Face * 3));
@@ -283,7 +277,7 @@ public static class MineChecks {
     private static void CheckAMinerFetchesNoPickaxeForAFullMineWithNowhereToUnload(GameData data) {
         var world = FundedWorld(data);
         var mine = MarkMine(world); OpenMine(mine);
-        mine.Output!.Add(Mines.Ore(mine), mine.Output.StackSize);
+        mine.Output!.Add("stone", mine.Output.StackSize);
         var rack = TakeEverything(world, world.Add(ThingKind.Toolstation, mine.Pos + Cliff.Nearest(mine.Pos).Face * 4));
         rack.Inventory.Add("steel_pick", 1);
         var miner = Staff(world, mine, JobKind.Mine);
@@ -298,21 +292,21 @@ public static class MineChecks {
         var miner = Staff(world, mine, JobKind.Mine);
         miner.Tool = "steel_pick"; miner.Bag.Add("wood", 6);
         Work(world, 20);
-        Require(miner.Bag["wood"] == 6 && mine.Output!.Count == 0 && miner.WorkState != WorkerWorkState.Underground,
+        Require(miner.Bag["wood"] == 6 && mine.Output!.Count == 0 && miner.WorkState != WorkerWorkState.Digging,
             $"a miner holding wood nothing takes should not mine: {miner.Status}, the mine holds {mine.Output!.Count}");
     }
 
-    private static void CheckFullMineUnloadsIntoAPackingStationPackingItsOre(GameData data) {
+    private static void CheckFullMineUnloadsIntoAPackingStationPackingStone(GameData data) {
         var world = FundedWorld(data);
         var mine = MarkMine(world); mine.MineStage = MineStage.Open;
         var cliff = Cliff.Nearest(mine.Pos);
         var packer = world.Add(ThingKind.Packer, mine.Pos + cliff.Face * 3);
-        world.SetPacking(packer, "iron_ore");
+        world.SetPacking(packer, "stone");
         var miner = AddWorker(world, packer.Pos + cliff.Along);
         miner.Tool = "steel_pick"; world.Assign(miner, mine);
-        mine.Output!.Add("iron_ore", mine.Output.StackSize);
-        Work(world, 60, () => packer.Inventory["iron_ore"] > 0);
-        Require(packer.Inventory["iron_ore"] == 12, "with no chest, a load of a full mine's ore should go to a packing station packing iron ore");
+        mine.Output!.Add("stone", mine.Output.StackSize);
+        Work(world, 60, () => packer.Inventory["stone"] > 0);
+        Require(packer.Inventory["stone"] == 12, "with no chest, a load of a full mine’s stone should go to a packing station packing stone");
     }
 
     private static void CheckOnlyAvailableMinersUnload(GameData data) {
@@ -330,30 +324,31 @@ public static class MineChecks {
         // This earlier-hired worker has no axe for the tree and no pickaxe for the mine.
         var miner = AddWorker(world, Mines.Door(mine)); miner.Tool = "steel_pick";
         world.SetDuty(miner, mine, JobKind.Mine, true);
-        mine.Output!.Add("iron_ore", mine.Output.StackSize);
-        Work(world, 15, () => chest.Inventory["iron_ore"] > 0);
-        Require(chest.Inventory["iron_ore"] == 12 && miner.Bag.Count == 0,
+        mine.Output!.Add("stone", mine.Output.StackSize);
+        Work(world, 15, () => chest.Inventory["stone"] > 0);
+        Require(chest.Inventory["stone"] == 12 && miner.Bag.Count == 0,
             "an active miner must unload even when earlier workers only build or have a mine duty while working elsewhere");
         Require(builder.Bag.Count == 0 && elsewhere.Bag.Count == 0,
-            "workers without an active mining job must not take the full mine's ore");
+            "workers without an active mining job must not take the full mine's stone");
     }
 
-    private static void CheckMiningIsSlowerThanDeposits(GameData data) {
-        int Gathered(bool mining) {
-            var world = FundedWorld(data);
-            var cliff = Cliff.Of(ThingKind.Iron);
-            Thing source;
-            if (mining) { source = MarkMine(world); source.MineStage = MineStage.Open; } else source = world.Add(ThingKind.Iron, cliff.MineSpot, 400);
-            var chest = TakeEverything(world, world.Add(ThingKind.Chest, source.Pos + cliff.Face * 2.5f));
-            var worker = AddWorker(world, chest.Pos);
-            worker.Tool = "steel_pick";
-            world.Assign(worker, source);
-            Work(world, 300);
-            return chest.Inventory["iron_ore"] + worker.Bag["iron_ore"] + (source.Output?["iron_ore"] ?? 0);
+    private static void CheckAFullyExcavatedMineStopsAtItsLastLayer(GameData data) {
+        var world = FundedWorld(data);
+        var mine = MarkMine(world);
+        OpenMine(mine);
+        Give(world, "steel_pick", 1);
+        var inward = -Cliff.Of(ThingKind.Iron).Face;
+        world.Player = mine.Pos + inward * 4.5f;
+        int stone = 0;
+        for (int layer = 0; layer < 112; layer++) {
+            world.Gather(mine, 2);
+            if (mine.Output!["stone"] == 0) break;
+            stone += mine.Output["stone"];
+            mine.Output.Clear();
+            world.MovePlayer(inward * .25f);
         }
-        int mined = Gathered(true), dug = Gathered(false);
-        GD.Print($"Mine: one worker over 300 s brings out {mined} ore from a mine and {dug} from a deposit.");
-        Require(mined > 0 && mined < dug, "a mine must be slower than working a deposit, at the gain of never running out");
+        Require(stone == 108 && world.GatherBlock(mine) == "The passage is fully excavated.", $"the passage should stop at 30 m after 108 stone, got {stone}");
+        Require(!world.CanStand(mine.Pos + inward * 32.4f), "the rock beyond the last layer must stay solid");
     }
 
     private static void CheckEndGoalsWantAWorkingMineOnEveryOre(GameData data) {
@@ -366,15 +361,15 @@ public static class MineChecks {
         Require(world.EndGoalsComplete, "a working mine on every ore and a week of profit must complete the end goals");
     }
 
-    /// <summary>A marked mine's output is not shown until the mine opens, so a worker holding stone nothing takes keeps it rather than putting it there.</summary>
-    private static void CheckALoadNothingTakesStaysOutOfAMineNotYetOpen(GameData data) {
+    /// <summary>A worker carrying stone from elsewhere cannot put it in the mine's excavation output.</summary>
+    private static void CheckMinedStoneOutputReceivesOnlyExcavatedStone(GameData data) {
         var world = EmptyWorld(data);
         var cliff = Cliff.Of(ThingKind.Coal);
         var mine = world.Add(ThingKind.Mine, cliff.MineSpot);
-        Require(mine.MineStage == MineStage.Marked, "a mine just added should be marked, not open");
+        OpenMine(mine);
         var worker = AddWorker(world, cliff.MineSpot + cliff.Face * 3);
         worker.Bag.Add("stone", 4);
         Work(world, 30);
-        Require(mine.Output!["stone"] == 0 && worker.Bag["stone"] == 4, $"a worker should keep stone nothing takes rather than put it in a mine not yet open: {worker.Status}");
+        Require(mine.Output!["stone"] == 0 && worker.Bag["stone"] == 4, $"a worker should keep stone nothing takes rather than put it in the mine output: {worker.Status}");
     }
 }

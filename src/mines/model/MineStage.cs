@@ -1,4 +1,4 @@
 namespace ChopChopMeow;
 
-/// <summary>How far a mine is built: marked, the entrance dug, the materials in, and the frame and rails fitted.</summary>
-public enum MineStage { Marked, Dug, Supplied, Open }
+/// <summary>How far a mine is built: marked, supplied, and open once the frame is fitted.</summary>
+public enum MineStage { Marked, Supplied, Open }

@@ -31,7 +31,7 @@ public readonly record struct Cliff(ThingKind Ore, Vector2 Center, Vector2 Face,
     }
 
     public Vector2 Along => new(-Face.Y, Face.X);
-    /// <summary>The cart's spot, outward from the cliff center, with the portal projecting from the mountain foot.</summary>
+    /// <summary>Where the mine plan snaps, outward from the cliff center.</summary>
     public Vector2 MineSpot => Center + Face * MineOut;
     /// <summary>Distance to the cliff's spine, so the whole wall blocks movement rather than only its middle.</summary>
     public float DistanceTo(Vector2 p) => p.DistanceTo(Center + Along * Math.Clamp((p - Center).Dot(Along), -HalfLength, HalfLength));

@@ -268,7 +268,7 @@ public partial class RecipeMap : Control {
         identity.AddThemeConstantOverride("separation", 3); header.AddChild(identity);
         var name = Style.Text(data.NameOnMap(item), 23, Style.Ink, Style.Head, wrap: true);
         name.Name = "detail_name"; identity.AddChild(name);
-        // Marking a mine reveals its plan before the entrance, frame and rails are built.
+        // Marking a mine reveals its plan before the frame is fitted.
         string status = node.State == MapState.NotMade ? (building == null ? "Not made yet" : "Not built yet")
             : building?.Kind == ThingKind.Mine ? "Discovered" : building == null ? "Made before" : "Built before";
         var pill = Style.Pill(status, Style.Tag(node.State == MapState.Made ? Style.Sage : Style.Tan), Style.SlotFill, 12);

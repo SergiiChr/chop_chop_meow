@@ -67,6 +67,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --diary` | Show the player on the lake's shore beside its floating page, with a page lying on the ground and three finds in the diary, two of their days unread; `--diary-fall` drops that page off the oak beside them a second in instead, `--panel` opens the Diary, `--diary-day 45` opens that day large, `--diary-find` shows the pop-up of a page found in leaves and `--diary-first` leaves the diary empty and no page on the ground, so the next find is the first |
 | `--showcase --firebugs` | Show a night meadow with three nettles, a tool station holding a bug net, firebugs hovering round a player who carries a bug net, and one firebug darting off; `--day-phase 0.3` shows the nettles by day, and `--chase` has the player run the firebugs down and net them |
 | `--showcase --trees`, `--bushes` | Show an oak, spruce and birch, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
+| `--showcase --mine` | Open mine with an excavating crew. Choose the cliff with `--mine-ore`, elapsed work with `--mine-seconds`, or an exterior view with `--mine-exterior` |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den`, `mine` (with `--mine-ore iron`) or `cave`, the cave's mouth with nothing standing in front of it; add `--review-fog` for fog, `--day-phase 0.5` for another time of day, and `--zoom`, `--camera-turn` and `--camera-pitch` for another view |
 | `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
 | `--showcase --cave-play entrance` | Start in front of X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, `crawl1` to `crawl5` for a spot in the crawl two and a half metres from the den, `salt` for the largest saltpeter deposit or `salt5` for the sixth largest, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--day-phase 0.3` sets the time of day as a share of the day after 6:00, `--cave-build` adds wood, stone and planks to build with, `--cave-walk` walks the player on along their passage, `--zoom`, `--camera-turn` and `--camera-pitch` set the valley camera's view of them, `--cave-survey <folder>` stands the player every two metres along every passage and lists how brightly their light shows the floor, with a picture of each stand, `--cave-tour <folder>` walks every passage end to end both ways, down its middle and near each wall, by holding the movement keys and lists every place the player stops, with a picture of each (`--cave-tour-only 11:1:0.5` walks only passage 11 backward near one wall, `--cave-tour-hitch 120` holds up every frame by 120 ms), `--cave-lit` lights the whole cave evenly, `--cave-facing 90` turns the player |
@@ -721,7 +722,7 @@ Those spots stay clear of other buildings.
 | Cooking table | 2 steel bars, 6 stone, 8 planks |
 | Canning station | 2 steel bars, 8 planks |
 | Weapon station | 10 planks, 2 steel sheets, 4 steel parts |
-| Mine | free to mark; its second stage takes 50 wood, 10 iron bars and 50 stone |
+| Mine | free to mark; the frame takes 50 wood, 10 iron bars and 50 stone |
 
 ### Goal Log
 
@@ -837,7 +838,7 @@ An item discovered while the map is open reveals its name and icon without reope
   **Ingredient** or **Tool**, and can appear under more than one use. **Buildings** shows what primarily costs this
   material. **Actions** shows what the item is for. A shovel separates **Dig up things.** for stumps, bushes,
   nettles and beach sand from **Dig holes** on open ground. The pickaxe lists **Mine ores** for extracting resources.
-  The pickaxe and hammers share **Building a mine** for preparing it.
+  The pickaxe lists **Excavating a mine** and hammers list **Building a mine**.
   All bottle fills share a single **Bottle** card. Bottle and Steel bucket both show **Transport liquids**.
   Water shows **Drink**, **Water farm plots** and **Water saplings**. Berry jam shows **Food**.
   Routine container handling is not listed.
@@ -1147,7 +1148,7 @@ A load a worker carries goes to the nearest place that asks for it:
 Only when none of those has room does it go to the nearest storage taking everything (A).
 With none of those either, the load goes back, wherever it came from, to the nearest building whose output filter lets it out, up to one stack of it.
 Storage counts by the output filter set on it, so a new chest or placed crate, whose output row holds A, takes back anything it holds.
-A building with output slots has an output filter of what it outputs: a station its recipe's product, a farm plot its harvest, an open mine its ore and stone, and a packing station crates of its good.
+A building with output slots has an output filter of what it outputs: a station its recipe's product, a farm plot its harvest, and a packing station crates of its good.
 With no such place, the load stays in hand: the worker says "Holding … · no accepting storage" and goes on with the jobs of their list that need no hands, such as Produce, Bellows and Farm, until something takes it.
 Workers send a load elsewhere when a filter changes or a slot fills while they carry it.
 A hauler sizes a load carried out again when picking it up, to what the place it goes to still has room for.
@@ -1608,33 +1609,22 @@ An unpaid worker strikes, standing with a "No pay - no work" sign, and owed wage
 
 ## Mines
 
-A mine is marked for free from the building plans, which list what each of its stages takes and what the finished mine brings out.
-The plan snaps to the nearest ore cliff, in front of the middle of its face between its two deposits, and shows a see-through green outline.
-Each cliff takes one mine.
+Mark a mine for free from the building plans. The plan snaps to a cliff between its two deposits, with one mine per cliff.
+Walk through the entrance as soon as it is marked. The overhead camera cuts away rock near the passage so you can see inside.
 
-Clicking the mine shows its three stages:
+Deliver 50 wood, 10 iron bars and 50 stone from the backpack or assign workers to haul them.
+Hold the right mouse button on the supplied mine with a hammer or assign a builder to fit the frame. One builder takes about a working day.
+Workers fetch their hammer or pickaxe from a tool station.
 
-1. A worker with a pickaxe digs the entrance in about one working day.
-2. 50 wood, 10 iron bars and 50 stone go in, hauled from storage by assigned workers or delivered from the backpack.
-3. A worker with a hammer fits the timber frame and the rails, which run into the dark tunnel, in another working day.
+Once the frame is fitted, hold the right mouse button on the rock face with a pickaxe or assign up to three workers to Mine.
+Each piece of stone opens another quarter metre of passage until it reaches 30 metres from the entrance.
+You can follow the face as it moves. The mine panel shows the length of the passage, its stone output, and a lit hard hat for each miner at the face.
+Hover a lit hat for the worker’s name.
 
-You can dig and fit too: hold right mouse on the mine with a pickaxe or a hammer in your backpack, and your work adds to the workers'.
-The entrance is dug at the rock face beside the cave mouth, so you and the workers step up to it.
-
-Workers take the pickaxe and hammer from a tool station.
-
-Up to 3 workers can be assigned to Mine. They mine out of sight underground with pickaxes.
-The mine panel lights a hard hat for each worker underground. Hover a lit hat to see the worker's name.
-Build and Haul jobs do not use those slots. Once the mine is open, its page offers Haul and Mine instead of Build.
-Workers who had Build there lose it when the mine opens and keep their other jobs.
-Assigning a worker to a mine with all three slots taken still gives them Haul, and gives them Build only if the mine is unfinished.
-The cart goes underground with them, and the lantern on the frame lights the area like a torch.
-When nobody is working, the cart stands outside, loaded once there is output.
-
-Each miner brings out one ore and one rock every 1.6 seconds, about half what a worker gets from a deposit, but a mine never runs out.
-Output fills two slots, ore and rocks, of one stack each.
-When either is full, mining stops and a miner carries a load of 12 out to the nearest place that takes it.
-With none, a message says the mine is full with no output available.
+Build and Haul use separate job slots. Fitting the frame removes the Build job and keeps other assignments.
+When the stone output fills, or the miners reach the end, they carry loads out through the entrance to the nearest place that accepts stone.
+The mine reports when they have nowhere to put it. You can take stone from the mine panel.
+An excavated passage stays part of the cliff.
 
 ## Crossing raised and recessed surfaces
 
@@ -2196,7 +2186,7 @@ Animations pause with gameplay.
 Sound effects follow the same actions:
 
 - footsteps change on grass, rock, the lake shore and gravel paths;
-- axes, pickaxes, benches and swings have impacts, and fitting a mine's frame clinks on its rails;
+- axes, pickaxes, benches and swings have impacts, and hammer blows land on the mine's frame;
 - hammer blows at the anvil and weapon station land with a short steel clack;
 - a bench crushing rocks rings like a pickaxe on stone in place of its knock;
 - a felled tree cracks as it breaks, a tall one tearing at length, and crashes as it reaches the ground;

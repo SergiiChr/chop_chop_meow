@@ -39,7 +39,7 @@ public sealed class HeavyCarry(World world) {
 
     private bool StillAvailable(Worker w) => world.OnDuty(w) && w.Passage == Passage.None &&
         w.Errand == PriceErrand.None && w.WageDebt <= 0 && w.Bag.Count == 0 && w.WaterAction == WorkerWaterAction.None &&
-        w.WorkState is not (WorkerWorkState.Underground or WorkerWorkState.Boatbuilding);
+        w.WorkState != WorkerWorkState.Boatbuilding;
 
     /// <summary>Orders the nearest available workers to carry a load. With the player at one end, only one worker is called.</summary>
     public bool Start(Thing thing, Vector2 destination, bool withPlayer) {

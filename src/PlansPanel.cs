@@ -60,9 +60,8 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
         if (kind != ThingKind.Mine) return TooltipTemplate.Requirements(world, world.Data.Buildings[kind].Cost);
         var body = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         body.AddThemeConstantOverride("separation", 5);
-        var (opening, finishing, complete) = PageText.MinePlanStages(world);
-        body.AddChild(Note(opening));
-        body.AddChild(TooltipTemplate.Requirements(world, world.Data.Mine.Materials, "Stage 2\nDeliver"));
+        var (finishing, complete) = PageText.MinePlanStages(world);
+        body.AddChild(TooltipTemplate.Requirements(world, world.Data.Mine.Materials, "Stage 1\nDeliver"));
         body.AddChild(Note(finishing));
         body.AddChild(Note(complete));
         return body;
