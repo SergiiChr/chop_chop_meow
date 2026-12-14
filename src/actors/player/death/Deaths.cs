@@ -87,6 +87,7 @@ public sealed class Deaths(World world) {
         var cabin = world.Doorways.NearestFreeCabin(world.Player);
         if (cabin != null) S.Actor.CabinEntry = S.Actor.DoorQueued = ++S.DoorArrivals;
         Caves.Leave(S.Actor);
+        S.Actor.Temperature = PlayerTemperature.Comfortable;
         S.Health = 100; S.Hunger = 65; S.Thirst = 65; world.Player = cabin == null ? Terrain.Spawn : world.Doorways.Doorstep(cabin); S.Actor.Warp++; S.Mauled = false; S.Actor.DownedToward = Vector2.Zero; S.Sheltered = cabin?.Id ?? 0; world.WolfPatrols.SendHome(S.Actor.Id);
         string where = cabin == null ? "You wake in the clearing." : "You wake in the cabin.";
         world.Say(S.Actor.Blown ? where : $"{where} Recover your belongings from the box.");

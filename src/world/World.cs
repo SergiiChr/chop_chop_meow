@@ -538,6 +538,7 @@ public sealed partial class World {
     private readonly GlassBlowing glassBlowing;
     public World(GameData data, bool generate = true) {
         Data = data;
+        sunShade = new SunShade(this);
         Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this); WolfTurns = new WolfTurns(this); WolfFeeding = new WolfFeeding(this);
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
         WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); Swings = new Swings(this); Shotguns = new Shotguns(this); WeaponService = new WeaponService(this);
@@ -705,7 +706,7 @@ public sealed partial class World {
     public bool MoonUpAt(float time) => DayPhaseAt(time) >= Data.Sunset;
     /// <summary>How far the sun, or the moon after sunset, has crossed the sky, from 0 where it rises to 1 where it sets.</summary>
     public float SkyArc => SkyArcAt(S.Time);
-    public float SkyArcAt(float time) => MoonUpAt(time) ? (DayPhaseAt(time) - Data.Sunset) / (1 - Data.Sunset) : DayPhaseAt(time) / Data.Sunset;
+    public float SkyArcAt(float time) => SkyLight.ArcAt(DayPhaseAt(time), Data.Sunset);
     /// <summary>Whether the lit part of the moon is growing on its way from new moon to full moon.</summary>
     public bool MoonWaxing => MoonPhaseAt(S.Time) > .5f;
     /// <summary>How much of the moon is lit, from 0 at new moon to 1 at full; a new game starts near full moon so the first night is not the darkest.</summary>
@@ -791,6 +792,7 @@ public sealed partial class World {
     /// <summary>Where one of the Badlands' deer or boars is now.</summary>
     internal BadlandsAnimal BadlandsAnimalAt(int index) => BadlandsBoars.AnimalAt(index, Time);
     public float Health => S.Health;
+    public PlayerTemperature Temperature => S.Actor.TemperatureReading;
     public float BonusHealth => S.Actor.BonusHealth;
     public float Hunger => S.Hunger;
     public float Thirst => S.Thirst;
@@ -3164,6 +3166,7 @@ public sealed partial class World {
     internal IEnumerable<Wolf> Hunters => S.Wolves.Where(w => w.Target == S.Actor.Id);
     // Reused copies of lists the tick walks while it may change them, so ticking allocates nothing.
     private readonly List<Thing> ticking = new();
+    private readonly SunShade sunShade;
     private readonly List<PlayerState> acting = new();
     private readonly List<Worker> crew = new();
     private readonly List<Wolf> hunting = new();
@@ -3480,6 +3483,10 @@ public sealed partial class World {
             if (!Downed && S.Torch > 0) { S.TorchLit = true; Play("start_fire", Player); Say($"Torch lit: {S.Torch / Data.DaySeconds * 24:0.#} hours of light left."); }
         }
         Caves.Tick(dt);
+        if (!Dead) {
+            var light = SkyLight.At(DayPhase, Data.Sunset);
+            PlayerTemperature.Tick(S.Actor, Season, sunShade.At(S.Actor, light), light.Height, Data, dt);
+        }
         // Burning out uses the torch up; moving it out of the backpack puts it out, and it goes as a fresh one.
         if (S.TorchLit && (S.Torch -= dt) <= 0) { S.Torch = 0; PutOutTorch(); S.Backpack.Remove(TorchItem, 1); Say("Your torch burned out."); } else if (S.Torch > 0 && S.Backpack[TorchItem] == 0) { bool lit = S.TorchLit || S.TorchKindling > 0; S.Torch = 0; PutOutTorch(); if (lit) Say("Your torch went out as it left the backpack."); }
     }
@@ -3592,7 +3599,7 @@ public sealed partial class World {
             || !p.DoorBody.IsFinite()) return false;
         if (p.BoarHit is { } hit && (!hit.Valid || p.Health <= 0 || p.CaveFloor.HasValue || p.BoatId != 0)) return false;
         // A player who left while dead comes back still waiting to respawn.
-        return FoodEffects.Valid(p) && (p.Health > 0 || p.Health <= 0 && p.RespawnIn > 0) && p.Thirst is >= 0 and <= 100
+        return PlayerTemperature.Valid(p) && FoodEffects.Valid(p) && (p.Health > 0 || p.Health <= 0 && p.RespawnIn > 0) && p.Thirst is >= 0 and <= 100
             && p.Torch >= 0 && p.Torch <= Data.CampfireSeconds && p.RespawnIn >= 0 && p.RespawnIn <= Data.RespawnSeconds;
     }
     /// <summary>
