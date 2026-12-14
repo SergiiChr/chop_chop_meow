@@ -18,8 +18,8 @@ public partial class Game {
             "the corner clock showing the current day and time", 2);
         foreach (string label in new[] { "Health", "Food", "Water", "coins", "Pack" })
             Require(!HasLabel(corner, label), $"The right corner should leave {label} off the clock display.");
-        await KeyStroke(Key.Tab);
-        await Until(() => panel.Visible, "the backpack panel opening");
+        await KeyStroke(Key.B);
+        await Until(() => panel.Visible, "the building panel opening", 2);
         Require(!corner.Clock.GetGlobalRect().Intersects(panel.GetGlobalRect()), "the open panel should leave the whole clock and season visible.");
         await CloseWithEsc();
     }
