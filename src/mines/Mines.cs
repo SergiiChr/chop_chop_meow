@@ -25,11 +25,13 @@ public sealed class Mines {
     private readonly string materials;
     private readonly World world;
     internal MineCaveIns CaveIns { get; }
+    internal MineSteelSupports Steel { get; }
 
     public Mines(World world) {
         this.world = world;
         materials = world.Goods(world.Data.Mine.Materials);
         CaveIns = new MineCaveIns(world);
+        Steel = new MineSteelSupports(world);
         SectionOpened += CaveIns.SectionOpened;
     }
 
@@ -222,13 +224,11 @@ public sealed class Mines {
     }
 
     internal string? SupportBlock(Thing mine) {
-        if (Finished(mine)) return null;
-        if (MineSupports.NeededAt(mine) is > 0 and int depth) {
-            if (TimberFitter(mine, depth) != null) return MineSupports.PlayerFitting;
-            return mine.Inventory.Free(MineSupports.Timber) > 0 || Carrier(mine) != null ? MineSupports.Fitting : MineSupports.NeedsTimber;
-        }
-        return mine.MineSafety == MineSafety.WorkSafely && MinePassage.Length(mine) >= MineSupports.TimberLimit
-            ? MineSupports.NeedsSteel : null;
+        int depth = MineSupports.NeededAt(mine);
+        if (depth == 0) return null;
+        if (MineSupports.NeedsSteelAt(mine, depth)) return Steel.Status(mine);
+        if (TimberFitter(mine, depth) != null) return MineSupports.PlayerFitting;
+        return mine.Inventory.Free(MineSupports.Timber) > 0 || Carrier(mine) != null ? MineSupports.Fitting : MineSupports.NeedsTimber;
     }
 
     /// <summary>The exposed support point under the pointer in the mine the player is in.</summary>
@@ -334,7 +334,7 @@ public sealed class Mines {
 
     internal bool CarrySupport(Worker worker, float dt) {
         if (world.Find(worker.MineSupportFor) is not Thing mine || !World.HasDuty(worker, mine.Id, JobKind.Mine) ||
-            MineSupports.NeededAt(mine) is not (> 0 and int depth) || worker.Bag[MineSupports.Timber] == 0) {
+            MineSupports.NeededAt(mine) is not (> 0 and int depth) || MineSupports.NeedsSteelAt(mine, depth) || worker.Bag[MineSupports.Timber] == 0) {
             worker.MineSupportFor = 0;
             worker.Timer = 0;
             return false;
@@ -455,6 +455,8 @@ public sealed class Mines {
         }
         if (!hauling && FaceBlock(mine) is string blocked) {
             w.Status = blocked;
+            int depth = MineSupports.NeededAt(mine);
+            if (depth > 0 && MineSupports.NeedsSteelAt(mine, depth)) return Steel.Fetch(w, mine, depth);
             return blocked == MineSupports.Fitting && FetchSupport(w, mine, dt);
         }
         fullReported.Remove(mine.Id);

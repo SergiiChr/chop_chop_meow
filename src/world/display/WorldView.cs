@@ -559,7 +559,7 @@ public partial class WorldView : Node3D {
             mineCaveIn?.Clear();
             // The reliable hits precede the incident even when the update removing the workers has already arrived.
             int supports = PropOf(mine.Id)?.Look.MineTimberSupports ?? 0;
-            mineCaveIn = new MineCaveInView(this, scene, passage, supports, sawFrom, incident.At, mineDeaths);
+            mineCaveIn = new MineCaveInView(this, scene, passage, supports, PropOf(mine.Id)?.Look.MineSteelSupports ?? 0, sawFrom, incident.At, mineDeaths);
         }
     }
 
@@ -1073,6 +1073,30 @@ public partial class WorldView : Node3D {
         }
         distance = float.MaxValue;
         return null;
+    }
+
+    private static readonly Aabb MineEntrancePick = new(new Vector3(-1.65f, -.05f, -.6f), new Vector3(3.3f, 2.3f, 1.4f));
+
+    /// <summary>The visible portal under a Steel beam delivery order.</summary>
+    internal Thing? PickMineEntrance(Vector2 screen) {
+        if (belowShown || tunnelShown) return null;
+        SyncCamera();
+        var origin = camera.ProjectRayOrigin(screen);
+        var direction = camera.ProjectRayNormal(screen);
+        Thing? nearest = null;
+        float distance = float.MaxValue;
+        foreach (var mine in World.ThingsOf(ThingKind.Mine)) {
+            if (!MineSteelSupports.CanSupply(mine)) continue;
+            var passage = new MinePassage(mine);
+            if (!World.Sees(passage.Mouth)) continue;
+            var right = To3(passage.Right);
+            var inward = To3(passage.Inward);
+            var offset = origin - To3(passage.Mouth);
+            var start = new Vector3(offset.Dot(right), offset.Y, offset.Dot(inward));
+            var ray = new Vector3(direction.Dot(right), direction.Y, direction.Dot(inward));
+            if (RayBox(start, ray, MineEntrancePick, out float hit) && hit < distance) (nearest, distance) = (mine, hit);
+        }
+        return nearest;
     }
 
     /// <summary>The visible object nearest the camera under the cursor, tested against the models' hit shapes.</summary>
@@ -2594,7 +2618,7 @@ public partial class WorldView : Node3D {
                 : t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage
                 : t.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.WolfCorpse || t.IsDug ? t.Progress : t.Kind == ThingKind.MountainStairs ? (int)t.MountainStairStage : 0;
             int crop = t.Kind == ThingKind.Farm ? World.Farms.CropLook(t) : 0;
-            var look = (t.Pos, t.Remaining, progress, t.MineStage, MinePassage.Length(t), t.MineTimberSupports,
+            var look = (t.Pos, t.Remaining, progress, t.MineStage, MinePassage.Length(t), t.MineTimberSupports, t.MineSteelSupports,
                 MineCaveIns.DaysSinceIncident(t, World.Day), t.PierStage, crop,
                 t.Compost, t.Kind == ThingKind.Hut && dark, live);
             // Hoofprints can fade with the clock even when the crop is drawn as last seen.
@@ -3383,7 +3407,7 @@ public partial class WorldView : Node3D {
                 bool finished = t.MineStage == MineStage.Open;
                 bool inside = IsShownMine(t);
                 var passage = new MinePassage(t);
-                mine.Passage.Update(passage.OpenLength, inside && !FirstPerson, inside, t.MineTimberSupports, MinePassage.ExcavatedLength(t),
+                mine.Passage.Update(passage.OpenLength, inside && !FirstPerson, inside, t.MineTimberSupports, t.MineSteelSupports, MinePassage.ExcavatedLength(t),
                     inside ? mineCaveIn : null);
                 int days = MineCaveIns.DaysSinceIncident(t, World.Day);
                 if (mine.ShownIncidentDays != days) {

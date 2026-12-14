@@ -77,8 +77,9 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/buildings/display/BenchShape.cs` — the Crafting bench's split-timber top with bark edges, trimmed legs and wooden pegs. The vise and slotted tools sit on its hewn face.
 - `src/resources/wood/display/HandheldSawShape.cs` — the handheld saw's closed wooden grip and tapered steel blade. Its full silhouette fits the icon, and the same model hangs in the tool station and follows the player's right hand. Sawn Wood planks lie lengthwise where the Log was.
 - `src/mines/display/MinePassageView.cs` — fitted timber supports along the passage, with the crossbeams hidden in the overhead cutaway.
+  A steel support seats the cast 3.2 m I-beam across the roof, with its ends in the side walls.
   The Timber support plan icon and snapped preview use the same frame.
-  Wood in Supply uses the mine’s existing pile of logs beside the entrance.
+  Wood in Supply uses the mine’s existing pile of logs beside the entrance. Steel beams are set down in front of the portal.
   The first rolling stones knock down the miners. The closest support buckles as the roof falls toward the portal.
   `MineShape.Rubble` supplies four 20-triangle fragments for the broken roof. Their rock grain turns with them.
   A five-metre section uses up to 1,500 triangles of loose rock.

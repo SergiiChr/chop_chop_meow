@@ -28,7 +28,8 @@ internal sealed partial class MinePassageView : Node3D {
     private readonly MeshInstance3D passage, faceRock;
     private readonly OmniLight3D light;
     private readonly (Node3D Frame, MeshInstance3D Header)[] timber = new (Node3D, MeshInstance3D)[MineSupports.LastSupport / MineSupports.Interval];
-    private int shownTimber = -1;
+    private readonly Node3D[] steel = new Node3D[(MineSupports.LastSupport - MineSupports.TimberLimit) / MineSupports.Interval + 1];
+    private int shownTimber = -1, shownSteel = -1;
     private bool cut;
 
     public MinePassageView() {
@@ -44,7 +45,13 @@ internal sealed partial class MinePassageView : Node3D {
             var frame = Pivot(this, new Vector3(0, 0, MineSupports.FrameSetback - depth));
             timber[i] = (frame, BuildTimberFrame(frame));
         }
-        Update(MinePassage.StarterLength, false, false, 0, MinePassage.StarterLength);
+        for (int i = 0; i < steel.Length; i++) {
+            int depth = MineSupports.TimberLimit + i * MineSupports.Interval;
+            var load = HeavyLoad.Of(ThingKind.SteelBeam)!.Value;
+            steel[i] = Pivot(this, new Vector3(0, MinePassage.Ceiling - load.Height / 2, MineSupports.FrameSetback - depth));
+            HeavyCarryProp.BuildBeam(steel[i], load, HeavyCarryProp.BeamSteel);
+        }
+        Update(MinePassage.StarterLength, false, false, 0, 0, MinePassage.StarterLength);
     }
 
     // The grain turns with the rocks. Keep it visible on the shaded side of the cutaway, like the rock face.
@@ -140,11 +147,13 @@ internal sealed partial class MinePassageView : Node3D {
 
     public void Warm() {
         timber[0].Frame.Visible = true;
+        steel[0].Visible = true;
+        shownTimber = shownSteel = -1;
         BuildRubble(dugTo - 1);
         rubble.Visible = true;
     }
 
-    public void Update(float openLength, bool cutaway, bool occupied, int installed, float excavated, MineCaveInView? fall = null) {
+    public void Update(float openLength, bool cutaway, bool occupied, int installed, int installedSteel, float excavated, MineCaveInView? fall = null) {
         if (dugTo != excavated) {
             dugTo = builtTo = excavated;
             shownOpen = 0;
@@ -166,6 +175,17 @@ internal sealed partial class MinePassageView : Node3D {
                 frame.Visible = breaking ? tilt < 1 : (installed & (1 << i)) != 0;
                 frame.Rotation = Vector3.Right * (tilt * 1.38f);
                 header.Visible = !cutaway || tilt > 0;
+            }
+        }
+        if (fall != null || falling || shownSteel != installedSteel) {
+            shownSteel = installedSteel;
+            for (int i = 0; i < steel.Length; i++) {
+                int depth = MineSupports.TimberLimit + i * MineSupports.Interval;
+                int bit = MineSupports.Bit(depth);
+                bool breaking = fall != null && depth > fall.Passage.OpenLength && (fall.SteelSupports & bit) != 0;
+                float tilt = breaking ? Mathf.SmoothStep(.49f, -.04f, fall!.TimeUntilBuried(depth)) : 0;
+                steel[i].Visible = breaking ? tilt < 1 : (installedSteel & bit) != 0;
+                steel[i].Rotation = Vector3.Right * (tilt * 1.38f);
             }
         }
         falling = fall != null;

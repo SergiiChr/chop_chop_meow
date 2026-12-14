@@ -109,7 +109,8 @@ public sealed class PlayerControl {
         panel.Close();
         Mode = new ClickMode.CarryDestination(load.Id, withPlayer);
         bool hasSawingStation = load.Kind == ThingKind.Log && world.ThingsOf(ThingKind.SawingStation).Count > 0;
-        kit.Notify(hasSawingStation ? "Choose open ground or a Sawing station for the Log." : "Choose where to set the load down.");
+        kit.Notify(load.Kind == ThingKind.SteelBeam && world.Schematics.MetalworkingRevealed
+            ? "Choose the mine entrance to deliver the beam to Supply, or choose open ground." : hasSawingStation ? "Choose open ground or a Sawing station for the Log." : "Choose where to set the load down.");
     }
 
     internal void JoinSawingStation(Thing station) {
@@ -869,11 +870,15 @@ public sealed class PlayerControl {
         }
         if (Mode is ClickMode.CarryDestination carry) {
             if (world.Find(carry.Load) is not Thing load) { Mode = new ClickMode.Normal(); return; }
-            var station = load.Kind == ThingKind.Log && view.Pick(at, out _) is { Kind: ThingKind.SawingStation } saw ? saw : null;
-            var ground = station?.Pos ?? Vector2.Zero;
-            if (station == null && !view.TryGroundPoint(at, out ground, raisedSand: true)) return;
+            var target = load.Kind switch {
+                ThingKind.Log when view.Pick(at) is { Kind: ThingKind.SawingStation } saw => saw,
+                ThingKind.SteelBeam when world.Schematics.MetalworkingRevealed => view.PickMineEntrance(at),
+                _ => null
+            };
+            var ground = target?.Pos ?? Vector2.Zero;
+            if (target == null && !view.TryGroundPoint(at, out ground, raisedSand: true)) return;
             Mode = new ClickMode.Normal();
-            world.HeavyCarry.Start(load, ground, carry.WithPlayer, station);
+            world.HeavyCarry.Start(load, ground, carry.WithPlayer, target);
             return;
         }
         PlaceHeld(false);

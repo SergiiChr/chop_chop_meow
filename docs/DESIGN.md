@@ -253,7 +253,8 @@ Simulation and data:
 | `src/buildings/workshop/display/WorkshopReview.cs`, `src/buildings/workshop/display/MineCartShape.cs` | Workshop showcase and its mine cart chassis and hopper |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
-| `src/mines/model/MineSupports.cs`, `src/mines/model/MineSafety.cs`, `src/mines/model/MineSection.cs` | Timber support points, safety settings and the collapse chance for a new section |
+| `src/mines/model/MineSupports.cs`, `src/mines/model/MineSafety.cs`, `src/mines/model/MineSection.cs` | Support points, safety settings and the collapse chance for a new section |
+| `src/mines/MineSteelSupports.cs` | Stages a cast Steel beam in Supply, sets the fitting task and records the first steel support |
 | `src/mines/MineCaveIns.cs` | Cave-in rolls, closed passage, worker deaths and the incident date |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
 | `src/resources/wood/model/FallenTrunk.cs` | Where a felled tree's trunk lies and how the axe cuts it into separate Logs |
@@ -2872,8 +2873,13 @@ The host saves and sends the player's fitting progress. It checks the stand and 
 The passage is safe for the first 5 m. Work safely stops before opening a section at 5, 10 or 15 m until its support is fitted,
 and stops at 20 m for steel. Missing earlier timber must be fitted when returning from Dig without supports.
 When work advances the face to 20 m, `Mines.AdvanceFace` calls `Schematics.ReachTimberLimit` to reveal Steel supports and unlock the Metalworking book.
+The player orders shared heavy transport from a cast Steel beam by choosing the mine as its destination.
+The two carriers set the beam down in Supply aligned to the passage.
+A miner and a second available worker lift the beam, carry it through the portal and spend three seconds fitting it at the next steel support point.
+The 3.2 m cast beam crosses the 2.86 m passage, with both ends embedded in the rock.
+`MineSteelSupports.FirstSupportFitted` fires once on the host and the saved milestone completes Steel supports.
 
-Dig past the timber limit still requires timber, including at 20 and 25 m. Dig without supports skips fitting timber.
+Dig past the timber limit still requires supports, and permits timber at 20 and 25 m. Dig without supports skips fitting timber.
 `Mines.SectionOpened` fires on the host when the first piece of rock is taken from a new 5 m section.
 It supplies the mine, the section's starting depth, the chance from `MineSupports.CollapseChance` and the miner if a worker opened it.
 An unsupported section has a 30% chance, while a timber-supported section at or beyond 20 m has a 5% chance.

@@ -20,6 +20,7 @@ internal sealed class MineCaveInView {
     private float age;
     internal MinePassage Passage { get; }
     internal int Supports { get; }
+    internal int SteelSupports { get; }
     private float Progress => Math.Clamp((age - Start) / duration, 0, 1);
     internal float LightDepth => Mathf.Lerp(original, Passage.OpenLength, Progress);
     internal float FrameSeconds { get; private set; }
@@ -34,12 +35,13 @@ internal sealed class MineCaveInView {
         internal readonly float Floor = floor;
     }
 
-    internal MineCaveInView(WorldView view, Node3D scene, MinePassage before, int supports, Vector2 camera, Vector2 face,
+    internal MineCaveInView(WorldView view, Node3D scene, MinePassage before, int supports, int steelSupports, Vector2 camera, Vector2 face,
         List<(CombatImpact Hit, Pose Start)> deaths) {
         this.view = view;
         scene.AddChild(debris);
         Passage = before with { OpenLength = before.Depth(face) };
         Supports = supports;
+        SteelSupports = steelSupports;
         original = Math.Max(before.OpenLength, Passage.OpenLength);
         // A late incident still has each fatal impact's original position on the closed floor.
         foreach (var (hit, _) in deaths)

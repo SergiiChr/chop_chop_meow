@@ -75,6 +75,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --trees`, `--bushes` | Show an oak, spruce and birch, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
 | `--showcase --berry-planting growing` | Show a controlled planting fixture. Use `hole`, `first-fruit`, `harvest`, `regrown`, `worker`, `delivery`, `deer`, `hoofprints`, `winter` or `winter-first-fruit` to see the other stages |
 | `--showcase --mine` | Open mine with an excavating crew. Choose the cliff with `--mine-ore`, elapsed work with `--mine-seconds`, Wood in Supply with `--mine-supply`, an exterior view with `--mine-exterior`, or a nearby Trading post with `--mine-trade`. Add `--mine-cave-in --panel` to start with two supports fitted and the crew waiting at 15 m. The first two unsupported sections opened in this fixture collapse. Use `--mine-cave-in impact` to start the first fall, `waiting` to show the relief crew waiting for Wood at 10 m, `resupply` to deliver three Wood, or `repeat` to trigger a second fall during clearing. |
+| `--showcase --mine --mine-steel-support delivery` | At the timber limit with two available workers and a staged Steel beam. Choose `supply`, `fitting` or `fitted` to review the actual crew at later steps. |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den`, `mine` (with `--mine-ore iron`) or `cave`, the cave's mouth with nothing standing in front of it; add `--review-fog` for fog, `--day-phase 0.5` for another time of day, and `--zoom`, `--camera-turn` and `--camera-pitch` for another view |
 | `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
 | `--showcase --cave-play entrance` | Start in front of X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, `crawl1` to `crawl5` for a spot in the crawl two and a half metres from the den, `salt` for the largest saltpeter deposit or `salt5` for the sixth largest, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--day-phase 0.3` sets the time of day as a share of the day after 6:00, `--cave-build` adds wood, stone and planks to build with, `--cave-walk` walks the player on along their passage, `--zoom`, `--camera-turn` and `--camera-pitch` set the valley camera's view of them, `--cave-survey <folder>` stands the player every two metres along every passage and lists how brightly their light shows the floor, with a picture of each stand, `--cave-tour <folder>` walks every passage end to end both ways, down its middle and near each wall, by holding the movement keys and lists every place the player stops, with a picture of each (`--cave-tour-only 11:1:0.5` walks only passage 11 backward near one wall, `--cave-tour-hitch 120` holds up every frame by 120 ms), `--cave-lit` lights the whole cave evenly, `--cave-facing 90` turns the player |
@@ -1886,9 +1887,13 @@ An excavated passage stays part of the cliff.
 Put Wood in **Supply** in the mine panel, or assign a worker to Haul Wood there from storage.
 A miner carries one Wood from Supply and sets the timber upright before digging resumes. The starter passage can be worked up to the first support at 5 m with an empty Supply.
 To fit a support yourself, choose **Timber support** in **Building plans** while inside an open mine. Aim near an exposed support point to see the frame snap across the passage. Confirm it and your character walks up to the post and pushes it upright. Fitting spends one Wood from your backpack when the frame seats. Walking away before then cancels the fitting.
+At 20 m the **Steel supports** goal opens with the steel support plan and the **Metalworking book**.
+Cast a Steel beam at the Industrial coke furnace. From the beam, start a carry and choose the mine to put it down in Supply.
+A miner and a second available worker carry the beam into the passage and fit it across the roof.
+One beam fits one steel support. Safe work needs steel at 20 and 25 m. The first fitting completes the **Steel supports** goal.
 The **Ignore safety** control in the mine panel has three settings.
 
-- **Work safely** is the default. The crew stops when a timber support is missing at 5, 10 or 15 m. At 20 m it stops for steel and reveals the **Steel supports** goal and the **Metalworking book**.
+- **Work safely** is the default. The crew stops when a timber support is missing at 5, 10 or 15 m. From 20 m it waits for steel supports.
 - **Dig past the timber limit** keeps fitting timber supports beyond 20 m. Each new section there carries a 5% collapse risk.
 - **Dig without supports** skips fitting supports. Each new section beyond the supported stretch carries a 30% collapse risk.
 
@@ -1905,7 +1910,7 @@ The roof falls in sections toward the entrance. The broken rock stays where it l
 Players in the collapse move to the open side of the rubble.
 The mine immediately returns to **Work safely**. The board beside the entrance and the mine panel count the days since the last incident.
 
-Miners switch to shovels to clear the rubble. You can also shovel the rubble by holding the right mouse button on it. The crew stops for replacement supports and waits if Supply is empty. As the passage reopens, any covered ore deposits have the same ore left as before the fall. Turning **Ignore safety** back on can cause another cave-in as a new section is cleared.
+Miners switch to shovels to clear the rubble. You can also shovel the rubble by holding the right mouse button on it. The crew stops for replacement supports and waits if Supply is empty. A lost steel support needs another Steel beam for safe work. As the passage reopens, any covered ore deposits have the same ore left as before the fall. Turning **Ignore safety** back on can cause another cave-in as a new section is cleared.
 
 ## Crossing raised and recessed surfaces
 

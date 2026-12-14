@@ -10,7 +10,7 @@ public partial class MinePanel(PageTools tools, Thing subject) : ThingPage(tools
         var data = world.Data.Mine;
         int stage = (int)thing.MineStage; bool open = thing.MineStage == MineStage.Open;
         // Everything below is laid out for this stage.
-        RedrawOnChange(() => thing.MineStage);
+        RedrawOnChange(() => (thing.MineStage, world.Schematics.MetalworkingRevealed));
         var tag = Style.Pill(open ? "open" : $"{stage + 1} / 2", open ? Style.TagPill : Style.Tag(Style.Mustard), open ? Style.Rim : Style.Line, 13);
         panel.AddToHeader(tag);
         if (!open) {
@@ -122,10 +122,12 @@ public partial class MinePanel(PageTools tools, Thing subject) : ThingPage(tools
         var supply = new VBoxContainer();
         row.AddChild(supply);
         supply.AddChild(Style.WellLabel("Supply"));
+        var slots = new HBoxContainer();
+        supply.AddChild(slots);
         var (cell, count) = ItemSlot.Create("support_supply", 64);
         cell.Icon = Icons.Of(item);
         cell.AddThemeStyleboxOverride("normal", Style.SlotWanted);
-        supply.AddChild(cell);
+        slots.AddChild(cell);
         moves.TakeCell(cell, thing.Inventory, item, thing, held => held.Stack is { Box: 0, Item: item },
             (good, units) => world.Mines.Supply(thing, good, units));
         live.Watch(() => thing.Inventory[item], stock => {
@@ -133,6 +135,16 @@ public partial class MinePanel(PageTools tools, Thing subject) : ThingPage(tools
             const string status = "Wood for timber supports";
             if (stock > 0) ItemTooltip.Set(cell, world, item, status: status, controls: StationSlots.SlotHint);
             else ItemTooltip.SetPreview(cell, world.Data, item, status: status, controls: StationSlots.SlotHint);
+        });
+        if (!world.Schematics.MetalworkingRevealed) return;
+        var (beam, beams) = ItemSlot.Create("steel_beam_supply", 64);
+        beam.Icon = Icons.Of(IndustrialCokeFurnace.Beam);
+        beam.AddThemeStyleboxOverride("normal", Style.SlotWanted);
+        slots.AddChild(beam);
+        live.Watch(() => world.Mines.Steel.Supplied(thing), stock => {
+            beams.SetStack(stock, -1);
+            ItemTooltip.Set(beam, world, IndustrialCokeFurnace.Beam, status: "Steel beam for a steel support",
+                controls: "Order a carry from a Steel beam and choose the mine entrance.");
         });
     }
 }

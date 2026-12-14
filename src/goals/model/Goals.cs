@@ -38,7 +38,7 @@ public sealed class Goals(World world) {
         new(GoalId.WinterFood, "Winter is coming", $"Stock up on food to last you the whole winter ({WinterFoodTargetDays} days)."),
         new(GoalId.AccommodateGeologist, "Accommodate the geologist", "The geologist arrives the day after you order a survey. Open a cabin with a free place to offer it. Otherwise the geologist pitches a tent near the starting camp. Protect the geologist from wolves through the night.", ThingKind.Hut.Id()),
         new(GoalId.Metalworking, "Metalworking", "Learn how to make Coke."),
-        new(GoalId.SteelSupports, "Steel supports", "The mine has reached the timber limit. Make Steel beams and fit a steel support to keep digging safely. Use Ignore safety in the mine panel to keep digging at a risk of collapse and double wages.", ThingKind.Mine.Id()),
+        new(GoalId.SteelSupports, "Steel supports", "The mine has reached the timber limit. Cast a Steel beam at the Industrial coke furnace. Carry it to Supply and assign a miner to fit it with a second worker. Use Ignore safety in the mine panel to keep digging at a risk of collapse and double wages.", ThingKind.Mine.Id(), ThingKind.IndustrialCokeFurnace.Id(), IndustrialCokeFurnace.Beam),
     ];
     public static ReadOnlySpan<Goal> Entries => entries;
 
@@ -80,7 +80,7 @@ public sealed class Goals(World world) {
             GoalId.PrivateProperty => false,
             GoalId.WinterFood => CannedFoodDays >= WinterFoodTargetDays,
             GoalId.AccommodateGeologist => world.GeologicalSurveys.Pending == null && world.GeologicalSurveys.HasReport,
-            GoalId.SteelSupports => false,
+            GoalId.SteelSupports => world.Reached(MineSteelSupports.FirstFitted),
             GoalId.Metalworking => world.Schematics.HasRead(Schematics.MetalworkingBook) && world.Reached(ThingKind.BeehiveCokeOven.Id()),
             _ => throw new ArgumentOutOfRangeException(nameof(id)),
         };
