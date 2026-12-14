@@ -59,8 +59,10 @@ internal sealed partial class IndustrialCokeFurnacePanel(PageTools tools, Thing 
     }
 
     private static TextureRect MoldProduct(string item) => new() {
-        Texture = Icons.Of(item), CustomMinimumSize = new(42, 42),
-        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+        Texture = Icons.Of(item),
+        CustomMinimumSize = new(42, 42),
+        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
         MouseFilter = MouseFilterEnum.Ignore
     };
 
