@@ -6,14 +6,13 @@ namespace ChopChopMeow;
 
 /// <summary>Reserves one Log or Steel beam for one Automaton until it reaches the set-down point or has to stop.</summary>
 internal sealed class AutomatonHeavyCarry(World world) {
-    private const int FirstLoadedLeg = 3;
     private const float TurnSpeed = 1.1f, LiftSeconds = .4f;
     private readonly List<Order> orders = [];
 
-    private sealed class Order(Thing actor, Thing load, PlayerState owner, CarryPose[] legs, bool flipped, AutomatonCarryRoute route) {
+    private sealed class Order(Thing actor, Thing load, PlayerState owner, AutomatonCarryRoute.Leg[] legs, bool flipped, AutomatonCarryRoute route) {
         internal readonly Thing Actor = actor, Load = load;
         internal readonly PlayerState Owner = owner;
-        internal readonly CarryPose[] Legs = legs;
+        internal readonly AutomatonCarryRoute.Leg[] Legs = legs;
         internal readonly bool Flipped = flipped;
         internal readonly AutomatonCarryRoute Route = route;
         internal int Leg;
@@ -75,7 +74,8 @@ internal sealed class AutomatonHeavyCarry(World world) {
         var actor = order.Actor;
         var from = new CarryPose(actor.Pos, actor.Rotation);
         bool carrying = order.Load.HeavyCarried;
-        if (order.Leg == FirstLoadedLeg && !carrying) {
+        var leg = order.Legs[order.Leg];
+        if (leg.Loaded && !carrying) {
             if (!order.Route.Between(from, from, true)) return Halt(order, "The Automaton no longer has room to lift the load.");
             float powered = world.Automatons.RunActivity(actor, Math.Min(dt, LiftSeconds - order.LiftedFor));
             if (!(powered > 0)) return Halt(order, "The Automaton needs Coal and water to carry the load.");
@@ -84,7 +84,7 @@ internal sealed class AutomatonHeavyCarry(World world) {
             return false;
         }
 
-        var target = order.Legs[order.Leg];
+        var target = leg.Target;
         float angle = Mathf.AngleDifference(from.Angle, target.Angle);
         float distance = from.At.DistanceTo(target.At);
         float seconds = distance > 0 ? distance / Automatons.Speed : Math.Abs(angle) / TurnSpeed;

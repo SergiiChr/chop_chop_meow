@@ -4,7 +4,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Room for a load and both carriers to stand or pass, including trunks the load cannot pass through.</summary>
+/// <summary>Room for a load and its carriers to pass between buildings, water and standing trunks.</summary>
 internal readonly struct CarryClearance {
     private const float Step = .2f, BodyRadius = .29f, CellSize = 4;
     private readonly World world;
@@ -24,14 +24,6 @@ internal readonly struct CarryClearance {
             inCell.Add(tree);
         }
     }
-
-    private CarryClearance(World world, HeavyLoad load, Dictionary<Vector2I, List<Thing>>? trees) {
-        this.world = world;
-        Load = load;
-        this.trees = trees;
-    }
-
-    internal CarryClearance For(HeavyLoad load) => new(world, load, trees);
 
     private static Vector2I Cell(Vector2 at) => new(Mathf.FloorToInt(at.X / CellSize), Mathf.FloorToInt(at.Y / CellSize));
 
@@ -59,36 +51,36 @@ internal readonly struct CarryClearance {
             if (!Dry(foot) || !Dry(foot + along * (side * BodyRadius)) || !Dry(foot + across * BodyRadius) || !Dry(foot - across * BodyRadius)) return false;
         }
         if (Mathf.Abs(world.WalkingHeight(pose.At + reach) - world.WalkingHeight(pose.At - reach)) > .55f) return false;
-        return LoadFits(pose.At, along, across, null);
+        return FitsRectangle(pose.At, along, across, new Vector2(Load.Length, Load.Width), null);
     }
 
-    internal bool LoadFits(CarryPose pose, Thing actor) {
+    internal bool FitsRectangle(CarryPose pose, Vector2 size, Thing actor) {
         var along = Vector2.FromAngle(pose.Angle);
-        return LoadFits(pose.At, along, along.Orthogonal(), actor);
+        return FitsRectangle(pose.At, along, along.Orthogonal(), size, actor);
     }
 
-    private bool LoadFits(Vector2 center, Vector2 along, Vector2 across, Thing? actor) {
-        if (!TreesClear(center, along, across, people: actor == null)) return false;
-        int pieces = Mathf.CeilToInt(Load.Length / Step);
-        int rows = actor == null ? 2 : Math.Max(2, Mathf.CeilToInt(Load.Width / Step));
-        var edge = across * (Load.Width * .5f);
+    private bool FitsRectangle(Vector2 center, Vector2 along, Vector2 across, Vector2 size, Thing? actor) {
+        if (!TreesClear(center, along, across, size * .5f, people: actor == null)) return false;
+        int pieces = Mathf.CeilToInt(size.X / Step);
+        int rows = actor == null ? 2 : Math.Max(2, Mathf.CeilToInt(size.Y / Step));
+        var edge = across * (size.Y * .5f);
         for (int i = 0; i <= pieces; i++) {
-            var at = center + along * (i * Load.Length / pieces - Load.HalfLength) - edge;
+            var at = center + along * (i * size.X / pieces - size.X * .5f) - edge;
             for (int row = 0; row <= rows; row++)
-                if (!Dry(at + across * (row * Load.Width / rows), actor)) return false;
+                if (!Dry(at + across * (row * size.Y / rows), actor)) return false;
         }
         return true;
     }
 
-    private bool TreesClear(Vector2 center, Vector2 along, Vector2 across, bool people) {
-        float room = Load.CarrierDistance + BodyRadius + 1;
+    private bool TreesClear(Vector2 center, Vector2 along, Vector2 across, Vector2 halfSize, bool people) {
+        float room = (people ? Load.CarrierDistance + BodyRadius : Math.Max(halfSize.X, halfSize.Y)) + 1;
         var min = Cell(center - Vector2.One * room);
         var max = Cell(center + Vector2.One * room);
         if (trees == null) {
             foreach (var tree in world.ThingsOf(ThingKind.Tree)) {
                 var cell = Cell(tree.Pos);
                 if (cell.X < min.X || cell.X > max.X || cell.Y < min.Y || cell.Y > max.Y || TreePlanting.IsYoung(tree)) continue;
-                if (TreeIntersects(tree, tree.Pos - center, along, across, people)) return false;
+                if (TreeIntersects(tree, tree.Pos - center, along, across, halfSize, people)) return false;
             }
             return true;
         }
@@ -97,16 +89,16 @@ internal readonly struct CarryClearance {
                 if (!trees.TryGetValue(new Vector2I(x, y), out var nearby)) continue;
                 foreach (var tree in nearby) {
                     if (world.Find(tree.Id) != tree) continue;
-                    if (TreeIntersects(tree, tree.Pos - center, along, across, people)) return false;
+                    if (TreeIntersects(tree, tree.Pos - center, along, across, halfSize, people)) return false;
                 }
             }
         return true;
     }
 
-    private bool TreeIntersects(Thing tree, Vector2 delta, Vector2 along, Vector2 across, bool people) {
+    private bool TreeIntersects(Thing tree, Vector2 delta, Vector2 along, Vector2 across, Vector2 halfSize, bool people) {
         float down = Mathf.Abs(delta.Dot(along)), side = Mathf.Abs(delta.Dot(across));
         float trunk = TreePlanting.TrunkRadius(tree.Id, tree.TreeStage);
-        return down <= Load.HalfLength + trunk && side <= Load.Width * .5f + trunk
+        return down <= halfSize.X + trunk && side <= halfSize.Y + trunk
             || people && new Vector2(down - Load.CarrierDistance, side).LengthSquared() < (trunk + BodyRadius) * (trunk + BodyRadius);
     }
 

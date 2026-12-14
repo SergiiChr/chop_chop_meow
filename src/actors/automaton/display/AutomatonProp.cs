@@ -25,6 +25,7 @@ internal sealed class AutomatonProp : Prop {
     }
 
     internal void Hold(HeavyCarryProp? load, float dt) {
+        if (load == null && lastLoad == null) return;
         // The grounded model stays the target until the hands have finished lowering it.
         if (load != null) lastLoad = load;
         bool holding = load is { Shown: true, Lift: > 0 };
@@ -60,9 +61,10 @@ internal sealed class AutomatonProp : Prop {
             housing = Box(body, new(.13f, .13f, 1), Vector3.Zero, steel);
             piston = Box(body, new(.073f, .076f, 1), Vector3.Zero, rod);
             hand = Pivot(body, Vector3.Zero);
-            Box(hand, new(.17f, .05f, .35f), Vector3.Down * .025f, brass);
-            Box(hand, new(.17f, .13f, .044f), new(0, .044f, -.157f), steel);
-            Box(hand, new(.17f, .13f, .044f), new(0, .044f, .157f), steel);
+            const float jaw = .044f, edge = (AutomatonCarryRoute.GripDepth - jaw) * .5f;
+            Box(hand, new(.17f, .05f, AutomatonCarryRoute.GripDepth), Vector3.Down * .025f, brass);
+            Box(hand, new(.17f, .13f, jaw), new(0, .044f, -edge), steel);
+            Box(hand, new(.17f, .13f, jaw), new(0, .044f, edge), steel);
             Stow();
         }
 
