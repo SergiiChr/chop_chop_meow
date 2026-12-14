@@ -369,6 +369,7 @@ public partial class SidePanel : MovableWindow {
 
     /// <summary>Hands over the board's long list, so <see cref="Fit"/> sizes its scroll area to the room left; without <paramref name="rest"/> the rest of the board is measured.</summary>
     /// <param name="hidesDrawer">Hides the backpack drawer while the list shows, so the board reaches down to the hotbar, for a list picked from by click.</param>
+    /// <param name="keepScroll">Restores the last scroll offset when the page redraws. A page jumping to a row supplies its own position.</param>
     public void ShowSheetRows(ScrollContainer scrollArea, Control rows, float? rest = null, bool hidesDrawer = false, bool keepScroll = true) {
         sheetScroll = scrollArea; sheetRows = rows; sheetRest = rest; sheetHidesDrawer = hidesDrawer;
         scrollArea.CustomMinimumSize = new Vector2(0, sheetPlace.Height);

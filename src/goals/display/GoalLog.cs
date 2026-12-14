@@ -174,11 +174,10 @@ public partial class GoalLog : VBoxContainer {
         var read = Step(readStep, "schematic_read");
         var first = Step(schematic.FirstStep, "schematic_first_step");
         var listing = kit.Button("Show in Schematics", () => { leaveMenu(); showSchematics(book); });
-        listing.Name = "schematic_listing";
         detailBody.AddChild(listing);
         var readBook = kit.Button($"Read {world.Data.Name(book)}", () => {
             leaveMenu();
-            kit.Run(() => world.Schematics.Read(book));
+            world.Schematics.Read(book);
         });
         readBook.Name = "read_schematic";
         detailBody.AddChild(readBook);
