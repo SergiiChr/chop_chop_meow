@@ -549,7 +549,8 @@ public sealed partial class World {
         MountainStairs = new MountainStairs(this);
         WalkingSurfaces.Add(Piers); WalkingSurfaces.Add(MountainStairs);
         Boats = new Boats(this); Ferries = new Ferries(this); Carts = new Carts(this);
-        Farms = new Farms(this); SteelPipes = new SteelPipes(this);
+        Farms = new Farms(this); SeasonChanged += Farms.ApplySeason;
+        SteelPipes = new SteelPipes(this);
         Holes = new GroundHoles(this); Replaced += Holes.Reset;
         BucketPours = new BucketPouring(this); Replaced += BucketPours.Reset;
         Beach = new Beach(this);
@@ -1151,6 +1152,7 @@ public sealed partial class World {
             FarmStage.Ripe => null,
             FarmStage.Growing => "The wheat is not ripe yet.",
             _ when Farms.Damaged(t.FarmStage) => "Assign a worker to Farm to clear the damaged crops.",
+            _ when Season == Season.Winter => Farms.WinterSowing,
             _ => "Nothing grows here yet. Sow the plot with wheat seeds and fertilizer."
         };
         if (worker && TreePlanting.IsYoung(t)) return "Woodcutters wait for adult trees.";
@@ -1158,6 +1160,7 @@ public sealed partial class World {
             return TreePlanting.NeedsWater(t) ? "Water the planted acorn first." : "Wait for the first day of growth.";
         if (t.Kind == ThingKind.Log && t.HeavyOrderBy != 0) return "Put the Log down before cutting it.";
         if (!t.IsResource) return "Select a natural resource.";
+        if (t.Kind == ThingKind.Berries && !BerriesAvailable) return WinterBerries;
         if (t.Remaining <= 0) return t.Kind switch {
             ThingKind.Berries => Phrase("Picked clean. The bush fruits again within ", Number(Data.BerryRegrowHours), " hours."),
             ThingKind.LeafSpot => LeafSpots.HasLiveTree(t) ? "Raked clean. More leaves fall by tomorrow." : "Raked clean.",
@@ -1176,6 +1179,11 @@ public sealed partial class World {
         if (GatherRules.Of(t.Kind)?.Shape is GatherShape.Dug or GatherShape.Plucked && S.Backpack.Room(ResourceItem(t)) < t.Remaining) return Phrase(Phrase("No room in your backpack for ", Number(t.Remaining), " "), Lower(Data.Name(ResourceItem(t))), ".");
         return null;
     }
+    internal const string WinterBerries = "Berries are unavailable in winter.";
+    /// <summary>Whether the season allows berries to be gathered from bushes.</summary>
+    public bool BerriesAvailable => Season != Season.Winter;
+    /// <summary>The stock a player can gather now, including the seasonal availability of berries.</summary>
+    public int ResourceStock(Thing thing) => thing.Kind == ThingKind.Berries && !BerriesAvailable ? 0 : thing.Remaining;
     public static string ResourceItem(Thing t) => ResourceItem(t.Kind);
     public static string ResourceItem(ThingKind kind) => GatherRules.Of(kind)?.Item ?? kind.Id();
     /// <summary>Seconds to gather one piece of a kind with a tool, or by hand with none.</summary>
@@ -3696,6 +3704,7 @@ public sealed partial class World {
         if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
+        Farms.ApplySeason(Season);
         Bats.Initialize();
         foreach (var worker in loaded.Workers) worker.HeavyCarryId = 0;
         foreach (var player in loaded.Absent.Values) player.HeavyCarryId = 0;
