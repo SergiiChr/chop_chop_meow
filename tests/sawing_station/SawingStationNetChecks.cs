@@ -61,6 +61,7 @@ public partial class Game {
         await RightClickAt(GetViewport().GetFinalTransform() * point);
         await Until(() => world.Backpack["planks"] == original + 20, "the guest picking up the boards", 8);
         await KeyStroke(Key.Key1 + active);
+        await CloseWithEsc();
         Signal("sawing-station-collected");
     }
 }
