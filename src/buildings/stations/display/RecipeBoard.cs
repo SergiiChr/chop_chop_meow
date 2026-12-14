@@ -32,7 +32,6 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         new("", "Undo 1", MouseButton.Right), Shortcut.Note($"Shift = X{ShiftBatches}"), Shortcut.Note($"Ctrl = X{CtrlBatches}")
     ];
 
-    internal static readonly Shortcut[] DetailShortcuts = [ItemTooltip.RecipeMapShortcut];
     internal static readonly Shortcut[] CardShortcuts = [new("", "Select recipe and show details"), ItemTooltip.RecipeMapShortcut];
     internal static readonly Shortcut[] QueueShortcuts = [.. BatchShortcuts, ItemTooltip.RecipeMapShortcut];
 
@@ -209,7 +208,7 @@ public partial class RecipePopup(World world, Thing? station, RecipeDef r, float
         details.AddChild(new HSeparator());
         TooltipTemplate.Fill(this, r.Name, Quantity(r), world.Data.DescriptionOf(r.Output), details, zoom: zoom,
             descriptionWidth: TooltipTemplate.DetailLabelWidth + TooltipTemplate.DetailGap + ValueWidth,
-            shortcuts: showSelectShortcut ? RecipeBoard.CardShortcuts : RecipeBoard.DetailShortcuts);
+            shortcuts: showSelectShortcut ? RecipeBoard.CardShortcuts : ItemTooltip.RecipeMapOnly);
     }
 
     internal static string Quantity(RecipeDef recipe) => recipe.Amount > 1 ? $"Makes {recipe.Amount} per batch" : "";
