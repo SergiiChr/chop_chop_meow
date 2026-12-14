@@ -118,8 +118,8 @@ public static class AllocationChecks {
         var store = TakeEverything(storing, storing.Add(ThingKind.Chest, storing.Player + new Vector2(3, 0)));
         store.Inventory.Add("wood", 10);
         storing.SetFilter(store, "stone", false, true);
-        TakeEverything(storing, storing.Add(ThingKind.Chest, storing.Player + new Vector2(-3, 0))).Inventory.Add("wood", 10);
-        WorkerSteps.Bench(storing, storing.Player + new Vector2(0, 4), "crate");
+        TakeEverything(storing, storing.Add(ThingKind.Chest, storing.Player + new Vector2(-3, 0))).Inventory.Add("wood_parts", 10);
+        WorkerSteps.Bench(storing, storing.Player + new Vector2(0, 4), "wood_hammer");
         var storeHauler = WorkerSteps.Staff(storing, store, JobKind.Haul);
         Check("tick: chest hauler with nothing to carry", () => { storing.Tick(1 / 60f); Fed(storing); });
         Require(storeHauler.Bag.Count == 0 && store.Inventory["wood"] == 10, "the chest's hauler should have had nothing to carry through the ticks");
