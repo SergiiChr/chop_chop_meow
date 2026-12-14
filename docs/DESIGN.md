@@ -1882,7 +1882,7 @@ At the loading stand, **Load hatch** starts the player's load. **Work** brings a
 Each completed load spends four Coal and starts an ordinary station batch for three Coke in 24 seconds.
 The saved and networked `CokeOvenLoading` identifies the loader and their progress on the steps.
 Leaving before the pour leaves the Coal at the steps. Once tipped in, the batch no longer needs an operator.
-An ordinary worker has a 1 in 500 draw per load. The draw is keyed to the oven and batch attempt, so a reload preserves it.
+An ordinary worker has about a 1 in 500 chance per load. The draw is keyed to the oven and batch attempt, so a reload preserves it.
 A fall loses the worker and that load. The safety report shows the slip, impact and flare at the hatch.
 A Skilled worker skips the risk, and the player can load safely.
 
