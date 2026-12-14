@@ -11,7 +11,7 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace ChopChopMeow;
 
-/// <summary>Names one entry of a world update: a thing, worker, wolf, trade order, ferry, player or player's backpack by its id, or one entry shared by all players.</summary>
+/// <summary>Names one entry of a world update by its kind and id, or one entry shared by all players.</summary>
 public readonly record struct EntryKey(byte Prefix, int Id) {
     public const byte Thing = (byte)'t', Worker = (byte)'w', Wolf = (byte)'f', Order = (byte)'o', Player = (byte)'p', State = (byte)'s', Work = (byte)'k', Paths = (byte)'g', Pipes = (byte)'u', PipeWater = (byte)'v', PipeJam = (byte)'j', Sand = (byte)'b', CampfireMusic = (byte)'m', Clock = (byte)'c', Backpack = (byte)'i', Ferry = (byte)'r';
     /// <summary>A committed surface crossing, keyed by player ID or the negative of a worker ID.</summary>

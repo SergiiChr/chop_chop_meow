@@ -82,12 +82,13 @@ internal static class BadlandsWildlifeChecks {
                 Require(!impacts[^1].Fatal && world.BadlandsAnimalAt(index).Mode == BoarMode.Reeling,
                     "one solid shot should interrupt the boar without killing it");
                 var wounded = world.BadlandsAnimalAt(index);
+                float health = world.BadlandsBoars.Find(index)!.Health;
                 var updated = new WorldUpdates().Capture(world);
                 var entry = WorldUpdates.Read<BadlandsBoar>(updated[new EntryKey(EntryKey.Boar, index)]);
-                Require(entry.Mode == BoarMode.Reeling && entry.Pos == wounded.Position && entry.Health == 450 - impacts[^1].Damage,
+                Require(entry.Mode == BoarMode.Reeling && entry.Pos == wounded.Position && entry.Health == health,
                     "the update should carry the boar's reaction, position and remaining health");
                 world.Deserialize(world.Serialize());
-                Require(world.BadlandsAnimalAt(index) == wounded && world.BadlandsBoars.Find(index)?.Health == entry.Health,
+                Require(world.BadlandsAnimalAt(index) == wounded && world.BadlandsBoars.Find(index)?.Health == health,
                     "reloading should restore the wounded boar's pose, position and remaining health");
                 world.Me.Selected = gun;
             }

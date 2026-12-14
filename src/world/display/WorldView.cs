@@ -656,7 +656,7 @@ public partial class WorldView : Node3D {
 
     /// <summary>
     /// The spot in the world a gun's aim dot is on, at a point of the screen or, in first person, at its middle: in the
-    /// nearest wolf, worker or other player the line of sight passes through, else on the ground or the water it meets,
+    /// nearest wolf, boar, worker or other player the line of sight passes through, else on the ground or the water it meets,
     /// else, looking over the horizon, as far off as the player sees.
     /// </summary>
     public Vector3 AimPoint(Vector2 screen) {
