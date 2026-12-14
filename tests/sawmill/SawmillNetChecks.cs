@@ -15,6 +15,7 @@ public partial class Game {
         var home = guest.Pos;
         var at = SawmillSteps.Clearing;
         WorldSteps.RunUntilOnDutyFor(Hosted, 40);
+        RemoveThings(Hosted, t => t.Kind == ThingKind.Tree && t.Pos.DistanceSquaredTo(at) < 100);
         var mill = Hosted.Add(ThingKind.Sawmill, at);
         SawmillSteps.ChooseRisk(mill, kickback: true);
         var log = SawmillSteps.PlaceLog(Hosted, mill);
