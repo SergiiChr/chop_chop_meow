@@ -127,6 +127,7 @@ public static class FarmChecks {
 
     private static void CheckRipeWheatKeepsStoredWater(GameData data) {
         var world = EmptyWorld(data);
+        world.QuietNights = true; // Keep rats out while the ripe wheat waits overnight.
         var farm = world.Add(ThingKind.Farm, new Vector2(20, 14));
         farm.FarmStage = FarmStage.Ripe;
         farm.Inventory.Add(Water.Liquid, 4);
