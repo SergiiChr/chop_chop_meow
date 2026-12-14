@@ -115,7 +115,7 @@ public sealed partial class GameData {
         [Bucket.Item] = new() { Name = "Steel bucket", Color = "8a9ca5", Tool = Bucket.Item },
         ["crate"] = new() { Name = "Wood crate", Color = "c9a46e" },
         ["nettle"] = new() { Name = "Nettle", Color = "5f8f3e", Description = "It stings but my grandma used to make ropes out of it." },
-        [Schematics.SteamTechnologyBook] = new() { Name = "Steam technology book", Color = "315d56", Description = "Read it to teach the settlement how to build a Steam engine and Steam press." },
+        [Schematics.SteamTechnologyBook] = new() { Name = "Steam technology book", Color = "315d56", Description = "Read it to learn how to build a Steam engine. Finish one to unlock the Steam press." },
         [Schematics.MetalworkingBook] = new() { Name = "Metalworking book", Color = "924e31", Description = "Plans for making Coke and casting steel. Read it to teach the whole settlement." },
         ["nettle_rope"] = new() { Name = "Nettle rope", Color = "b9b27a" },
         ["bug_net"] = new() { Name = "Bug net", Color = "f4f6f6", Tool = "net", Description = "I can catch all kinds of bugs with this." },

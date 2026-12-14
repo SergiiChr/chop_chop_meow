@@ -82,7 +82,7 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         JobButtons();
     }
 
-    private string? Supply(string item) => SteamPresses.SupplyItem(item, world.S.Backpack.Object(item));
+    private string? Supply(string item) => Barrel.Is(item) ? null : SteamPresses.SupplyItem(item, world.S.Backpack.Object(item));
 
     private void SteamPressControls(SteamPressState state) {
         var controls = new HBoxContainer();
@@ -114,9 +114,10 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         live.Watch(() => {
             string? shortOfPower = SteamPresses.Short(thing, free: false);
             bool waiting = thing.Processing || thing.Batches > 0;
-            string? shortOfInput = waiting && !thing.Processing && !world.Stocked(thing) ? "Waiting for materials" : null;
-            return (Text: shortOfPower ?? shortOfInput ?? (state.Operator != 0 ? "Pressing" : waiting ? "Waiting for operator" : "Ready"),
-                CanOperate: waiting && state.Operator == 0 && shortOfPower == null && shortOfInput == null);
+            string? blocked = world.Data.Recipes.TryGetValue(thing.Making, out var recipe) && World.Stalled(thing, recipe) ? "Output slot is full"
+                : waiting && !thing.Processing && !world.Stocked(thing) ? "Waiting for materials" : shortOfPower;
+            return (Text: blocked ?? (state.Operator != 0 ? "Pressing" : waiting ? "Waiting for operator" : "Ready"),
+                CanOperate: waiting && state.Operator == 0 && blocked == null);
         }, shown => {
             status.Text = shown.Text;
             operate.Disabled = !shown.CanOperate;

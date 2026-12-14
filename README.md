@@ -1691,7 +1691,7 @@ It is a part for machines fitted to take a Steam engine. It runs on Coal and wat
 ### Steam press
 
 After the first Steam engine is finished, the Steam press appears under Plans. Build it with clear ground at the two front handles.
-Open its recipe panel, choose **Fit engine**, and load Coal and fresh water into their supply slots. You can pour from a filled vessel in your backpack.
+Open its recipe panel, choose **Fit engine**, and load Coal and fresh water into their supply slots. You can pour from a filled bottle or bucket in your backpack.
 Queue a batch as at the Anvil. **Operate** walks you back to the handles when a batch is waiting. A worker assigned to **Produce** can also run it. **Haul** brings the ingredients and engine supplies and takes away finished goods.
 The press makes Steel parts, Steel sheets, Tin sheets and Steel pipe with its built-in die. A player or a base worker finishes each in half the manual Anvil time with a Steel hammer.
 Progress and any fuel already charged are held while the operator leaves or a supply runs out. **Remove engine** returns the Steam engine to the backpack.
