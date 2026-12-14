@@ -390,6 +390,7 @@ public sealed class SaveState {
     /// <summary>The ferries to Town: one for each finished Pier, or one off the open shore.</summary>
     public List<FerryState> Ferries { get; set; } = new();
     public List<Wolf> Wolves { get; set; } = new();
+    public List<BadlandsBoar> Boars { get; set; } = new();
     /// <summary>The explosions of the last few seconds, which every window shows once.</summary>
     public List<Blast> Blasts { get; set; } = new();
     /// <summary>One bit for each of <see cref="WolfPatrols.Dens"/> whose wolves are out tonight.</summary>
@@ -513,6 +514,7 @@ public sealed partial class World {
         Diary = new Diary(this); Replaced += Diary.Reset;
         Lanterns = new Lanterns(this);
         LeafSpots = new LeafSpots(this); Replaced += LeafSpots.Reset;
+        BadlandsBoars = new BadlandsBoars(this);
         Goals = new Goals(this); glassBlowing = new GlassBlowing(this);
         breakSeats = new BreakSeats(this); Replaced += breakSeats.Reset; Replaced += CampfireMusic.Reset;
         walkSearch = new WalkSearch(this);
@@ -541,6 +543,7 @@ public sealed partial class World {
     public BucketPouring BucketPours { get; }
     public TreePlanting Trees { get; }
     public LeafSpots LeafSpots { get; }
+    internal BadlandsBoars BadlandsBoars { get; }
     public Nettles Nettles { get; }
     public Firebugs Firebugs { get; }
     public Diary Diary { get; }
@@ -715,7 +718,7 @@ public sealed partial class World {
     public InventoryView Backpack => new(S.Backpack);
     public float Time => S.Time;
     /// <summary>Where one of the Badlands' deer or boars is now.</summary>
-    internal BadlandsAnimal BadlandsAnimalAt(int index) => BadlandsWildlife.At(index, Time);
+    internal BadlandsAnimal BadlandsAnimalAt(int index) => BadlandsBoars.AnimalAt(index, Time);
     public float Health => S.Health;
     public float BonusHealth => S.Actor.BonusHealth;
     public float Hunger => S.Hunger;
@@ -1847,14 +1850,16 @@ public sealed partial class World {
         _ => 1.07f
     };
 
-    /// <summary>Damages another player, bringing them down with their belongings intact on a killing blow.</summary>
-    internal void HurtByPlayer(PlayerState victim, float damage, Wound wound = Wound.None) {
-        var from = Player;
+    internal void HurtByPlayer(PlayerState victim, float damage, Wound wound = Wound.None) =>
+        HurtInCombat(victim, Player, damage, wound);
+
+    /// <summary>Damages a player, bringing them down with their belongings intact on a killing blow.</summary>
+    internal void HurtInCombat(PlayerState victim, Vector2 from, float damage, Wound wound = Wound.None, float? hitHeight = null) {
         using var acting = ActAs(victim);
         float health = S.Health;
         HurtPlayer(damage);
-        ReportCombatImpact(CombatantKind.Player, victim.Id, Player, HitHeight(victim), victim.CaveFloor, from, health, S.Health, wound: wound);
-        if (S.Health <= 0) Die(DeathCause.FriendlyFire, FallAway(from, Player), wound);
+        ReportCombatImpact(CombatantKind.Player, victim.Id, Player, hitHeight ?? HitHeight(victim), victim.CaveFloor, from, health, S.Health, wound: wound);
+        if (S.Health <= 0) Die(DeathCause.Combat, FallAway(from, Player), wound);
         else if (Sleep.SleepingAt != 0) Sleep.WakeActor("A hit wakes you.");
     }
 
@@ -1869,7 +1874,7 @@ public sealed partial class World {
             ReportCombatImpact(CombatantKind.Player, player.Id, contact, height, player.CaveFloor, from, health, S.Health);
     }
 
-    private enum DeathCause { Collapse, Blast, FriendlyFire }
+    private enum DeathCause { Collapse, Blast, Combat }
 
     /// <summary>
     /// The acting player falls. What they carried waits in a recovery box where they fell, unless a blast tore them
@@ -1880,7 +1885,7 @@ public sealed partial class World {
     private void Die(DeathCause cause, Vector2 fallAway = default, Wound wound = Wound.None) {
         bool blown = cause == DeathCause.Blast;
         bool prone = S.Mauled || S.Actor.SleepingAt != 0 || S.Actor.FatalWolfBlow?.Prone == true;
-        if (cause == DeathCause.FriendlyFire) S.Mauled = false;
+        if (cause == DeathCause.Combat) S.Mauled = false;
         bool aboard = S.Actor.BoatId != 0;
         if (aboard) Boats.FellOverboard(S.Actor);
         Piers.Release(S.Actor);
@@ -1892,7 +1897,7 @@ public sealed partial class World {
         var killer = S.Mauled && !Caves.Underground && !blown ? Hunters.FirstOrDefault(w => w.Pinning) : null;
         var downed = killer == null ? Vector2.Zero : S.Actor.DownedToward != Vector2.Zero ? S.Actor.DownedToward : (killer.Pos - Player).Normalized();
         int corpseId = 0;
-        if (!blown && (cause == DeathCause.FriendlyFire || S.Actor.FatalWolfBlow != null || S.Mauled)) {
+        if (!blown && (cause == DeathCause.Combat || S.Actor.FatalWolfBlow != null || S.Mauled)) {
             var toward = fallAway != Vector2.Zero ? fallAway
                 : killer == null ? S.Actor.FatalWolfBlow?.Direction ?? Vector2.Down : -downed;
             corpseId = CombatCorpses.Leave(S.Actor, Player, toward, S.Mauled ? Data.RespawnSeconds : 0,
@@ -3176,6 +3181,7 @@ public sealed partial class World {
         CombatCorpses.Tick();
         Trees.Tick();
         LeafSpots.Tick();
+        BadlandsBoars.Tick(dt, before);
         Nettles.Tick();
         Firebugs.Tick(dt);
         StrawBed.Expire(this);
@@ -3537,6 +3543,8 @@ public sealed partial class World {
         if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !Enum.IsDefined(t.MineStage) || !Piers.Valid(t) || !Enum.IsDefined(t.FarmStage) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
         if (loaded.Wolves.Any(w => w == null || (w.Mode == WolfMode.Eat) != (w.Meal > 0) || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");
+        if (loaded.Boars == null || loaded.Boars.Any(b => b == null || !b.Valid()) || loaded.Boars.Select(b => b.Id).Distinct().Count() != loaded.Boars.Count)
+            throw new InvalidOperationException("This save holds an invalid Badlands boar.");
         if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;

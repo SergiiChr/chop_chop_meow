@@ -1309,12 +1309,15 @@ The Badlands lie past the cave's far mouth: a rocky grassland wider than the val
 A broad river cuts across it, and two streams run down to the river from the outer ridges.
 The river is too deep to wade anywhere, so the land beyond it is out of reach on foot. Steep rock stops you too.
 Reeds stand in the shallows and birches gather in groves on the green ground by the water.
-Its birches, rocks and bushes are like the valley's: chop the birches for wood, mine the rocks for stone and dig up the
+New settlements have small oak groves where the grassland meets the cliffs. Their leaf spots hold acorns.
+Its trees, rocks and bushes are like the valley's: chop the trees for wood, mine the rocks for stone and dig up the
 bushes with a shovel.
 Some birches away from the water and some bushes have dry, straw-coloured leaves.
-Deer and boars roam the grassland. They are there to watch: they cannot be hunted.
+Deer and boars roam the grassland. Boars root through leaf spots for acorns, leaving the leaves.
+When you get close, a boar turns, lowers its head, and charges straight ahead. Step aside to avoid its tusks.
+A solid shotgun hit makes it reel. It takes two or three solid hits to bring it down.
 The land and water stay in view beyond the circle in which you see live things.
-Its birches, rocks and bushes show once you have been near them, as the valley's do.
+Its trees, rocks and bushes show once you have been near them, as the valley's do.
 
 ### Build a tunnel
 
@@ -1807,7 +1810,7 @@ The makeshift shotgun has two barrels.
 Put it on the hotbar and select it, or double-click it in the backpack, to hold it ready:
 
 - The pointer becomes a red dot over the world, and you face it with the gun at your shoulder, whichever way you walk. You step sideways and backwards at your usual pace.
-- The barrels point at the spot under the dot: a wolf, a worker or another player it is on, or else the ground there. They tilt down onto a spot near your feet. In first person the dot is the middle of the screen, and the barrels follow your look up and down.
+- The barrels point at the spot under the dot, whether it is a wolf, a boar, a worker, another player or the ground. They tilt down onto a spot near your feet. In first person the dot is the middle of the screen, and the barrels follow your look up and down.
 - A right click anywhere in the world shoots at that spot, whatever is under it, so nothing is gathered or picked up while the shotgun is selected. Select another slot to do that.
 - R reloads. After the second shot the reload starts by itself when the backpack holds shells. You break the barrels open over your hip, the spent casings fly out one after the other and land by your feet, a shell goes into each empty barrel and the barrels snap shut: half a second to open, 0.6 seconds a shell and 0.45 to close. You can walk while you reload. A sprint, a blow with the butt or another slot stops it, and shells not yet in the barrels stay in the backpack.
 - Space drives the butt forward and down toward the pointer: a weak blow, 26 to 34 against a steel axe's 44 to 64, that spends no shell.
@@ -1828,7 +1831,7 @@ Workers leave them alone.
 A shell throws nine pellets from the height of the muzzles, 1.3 metres over where you stand, in a narrow cone round the line to the spot under the dot: about a metre across and a metre high 20 metres out, at the edge of your sight, with most pellets near its middle.
 Each pellet takes 27 health, a wolf has 160, and a pellet stops in the first thing it meets:
 
-- A wolf, a worker or another player on your level. Friendly fire is on, as for every swing. A wolf on its feet is 0.85 metres high and a person 1.75, so a pellet that passes higher flies over them.
+- A wolf, a boar, a worker or another player on your level. Friendly fire is on, as for every swing. A wolf on its feet is 0.85 metres high and a person 1.75, so a pellet that passes higher flies over them.
 - A grown tree's trunk, a cliff, a den's or a mine's rock, a cabin, and anything about a metre high that the pellet does not clear: a boulder, an ore deposit, a furnace, an anvil, a bench, a cooking table, a canning, packing, tool or weapon station, a placed barrel or a water pump. Chests, crates, campfires, piles, plots and everything else lower than a wolf's back stop nothing.
 - The ground or the water where it comes down. A shot at a wolf's body comes down a few steps behind it, and a shot at the ground by your feet ends there, so it reaches nothing further along.
 - Nothing at all after 20 metres, the edge of your sight.

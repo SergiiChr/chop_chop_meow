@@ -34,10 +34,10 @@ internal sealed class BadlandsWildlifeView {
     public void Update(World world, float dt, bool firstPerson) {
         float time = clock.Follow(world.Time, world.Time, dt);
         for (int i = 0; i < models.Length; i++) {
-            var animal = BadlandsWildlife.At(i, time);
+            var animal = world.BadlandsBoars.AnimalAt(i, time);
             var model = models[i];
             model.Root.Visible = firstPerson || world.Sees(animal.Position);
-            if (model.Root.Visible) model.Show(i, animal);
+            if (model.Root.Visible) model.Show(i, animal, time, world.Time, dt);
         }
     }
 
@@ -52,6 +52,9 @@ internal sealed class BadlandsWildlifeView {
         private readonly bool deer;
         private readonly float stride, sole, lift, hockHeight;
         private readonly float front, back, across;
+        private readonly LocalClock walkClock = new(.5f);
+        private BoarMode previous;
+        private float crouch, snout, recoil;
 
         public AnimalModel(WildlifeKind kind, bool antlers) {
             deer = kind == WildlifeKind.Deer;
@@ -83,7 +86,14 @@ internal sealed class BadlandsWildlifeView {
             }
         }
 
-        public void Show(int index, BadlandsAnimal animal) {
+        public void Show(int index, BadlandsAnimal animal, float time, float stamp, float dt) {
+            bool roaming = animal.Mode == BoarMode.Roaming;
+            bool running = animal.Mode == BoarMode.Charging;
+            bool stepping = animal.Mode is BoarMode.SeekingAcorns or BoarMode.Returning or BoarMode.Charging;
+            bool eating = animal.Mode == BoarMode.Foraging;
+            float along = (float)animal.Distance;
+            double distance = roaming ? animal.Distance : previous == animal.Mode ? walkClock.Follow(along, stamp, dt) : walkClock.Set(along, stamp);
+            previous = animal.Mode;
             var right = new Vector2(animal.Heading.Y, -animal.Heading.X);
             float ground = BadlandsTerrain.Height(animal.Position);
             Root.Transform = new Transform3D(new Basis(WorldView.To3(right), Vector3.Up, WorldView.To3(animal.Heading)),
@@ -92,33 +102,53 @@ internal sealed class BadlandsWildlifeView {
             float s = BadlandsTerrain.Height(animal.Position + animal.Heading * back);
             float e = BadlandsTerrain.Height(animal.Position + right * across);
             float w = BadlandsTerrain.Height(animal.Position - right * across);
-            float steps = (float)(animal.Distance % (stride * 4)) / stride;
-            float bounce = MathF.Sin(steps * MathF.Tau * 2);
-            torso.Position = Vector3.Up * ((n + s) * .5f - ground + .013f * bounce);
-            torso.Rotation = new Vector3(-MathF.Atan2(n - s, front - back), 0, MathF.Atan2(e - w, across * 2));
-            head.Rotation = new Vector3((deer ? .042f : .065f) * bounce,
-                (deer ? .1f : .064f) * MathF.Sin(steps * MathF.Tau * .25f), 0);
+            float gait = running ? 1.23f : stride;
+            float steps = (float)(distance % (gait * 4)) / gait;
+            float bounce = roaming || stepping ? MathF.Sin(steps * MathF.Tau * 2) : 0;
+            float ease = 1 - MathF.Exp(-19 * dt);
+            crouch = Mathf.Lerp(crouch, eating ? .105f : animal.Mode == BoarMode.Bracing ? .075f : 0, ease);
+            float bob = eating ? .05f * MathF.Sin((animal.EndsAt - time) * 12) : 0;
+            snout = Mathf.Lerp(snout, eating ? .91f + bob : running || animal.Mode == BoarMode.Bracing ? .28f : 0, ease);
+            recoil = Mathf.Lerp(recoil, animal.Mode == BoarMode.Reeling ? -.18f : 0, ease);
+            torso.Position = Vector3.Up * ((n + s) * .5f - ground + (running ? .045f : .013f) * bounce - crouch);
+            torso.Rotation = new Vector3(-MathF.Atan2(n - s, front - back) + recoil + (running ? .09f : 0),
+                0, MathF.Atan2(e - w, across * 2));
+            if (!deer) head.Position = new Vector3(0, .586f - crouch * .85f, .478f);
+            head.Rotation = new Vector3((deer ? .042f : .065f) * bounce + snout,
+                roaming ? (deer ? .1f : .064f) * MathF.Sin(steps * MathF.Tau * .25f) : 0, 0);
             var toAnimal = Root.Transform.AffineInverse();
-            for (int i = 0; i < legs.Length; i++) PlaceLeg(index, i, animal.Distance, toAnimal);
+            for (int i = 0; i < legs.Length; i++) PlaceLeg(index, i, animal, distance, toAnimal, gait, stepping, running);
+            if (animal.Mode == BoarMode.Dead) {
+                float fall = 1 - Mathf.Clamp((animal.EndsAt - time) / BadlandsBoars.FallSeconds, 0, 1);
+                float angle = Mathf.Pi * .5f * fall * fall;
+                var root = Root.Transform;
+                root.Basis *= new Basis(Vector3.Back, angle);
+                root.Origin += Vector3.Up * (.23f * MathF.Sin(angle));
+                Root.Transform = root;
+            }
         }
 
-        private void PlaceLeg(int index, int i, double distance, Transform3D toAnimal) {
+        private void PlaceLeg(int index, int i, BadlandsAnimal animal, double distance, Transform3D toAnimal,
+            float gait, bool stepping, bool running) {
             var leg = legs[i];
             bool hind = i >= 2;
-            // Left hind, left front, right hind, right front. The middle of stance is under the hip or shoulder.
-            double offset = i switch { 0 => 0, 1 => .5, 2 => .75, _ => .25 };
-            double cycles = distance / stride + offset;
+            // In a walk each hoof lands on its own. A charging boar bounds from its hind feet onto its forefeet.
+            double offset = running ? (hind ? .5 : 0) + (i % 2 == 0 ? 0 : .08) : i switch { 0 => 0, 1 => .5, 2 => .75, _ => .25 };
+            float duty = running ? .45f : Duty;
+            double cycles = distance / gait + offset;
             double cycle = Math.Floor(cycles);
             float phase = (float)(cycles - cycle);
-            double center = (cycle - offset + Duty / 2) * stride + leg.Hip.Z;
-            var (at, forward) = BadlandsWildlife.FootAt(index, center, leg.Hip.X);
+            double center = (cycle - offset + duty / 2) * gait + leg.Hip.Z;
+            bool moving = stepping || animal.Mode == BoarMode.Roaming;
+            if (!moving) center = distance + leg.Hip.Z;
+            var (at, forward) = FootAt(center);
             float raised = 0;
-            if (phase > Duty) {
-                float swing = (phase - Duty) / (1 - Duty);
-                var (next, nextForward) = BadlandsWildlife.FootAt(index, center + stride, leg.Hip.X);
+            if (moving && phase > duty) {
+                float swing = (phase - duty) / (1 - duty);
+                var (next, nextForward) = FootAt(center + gait);
                 float ease = Mathf.SmoothStep(0, 1, swing);
                 at = at.Lerp(next, ease); forward = forward.Lerp(nextForward, ease).Normalized();
-                raised = lift * MathF.Pow(MathF.Sin(swing * MathF.PI), 1.4f);
+                raised = (running ? .13f : lift) * MathF.Pow(MathF.Sin(swing * MathF.PI), 1.4f);
             }
             leg.Hoof.Position = toAnimal * WorldView.To3(at, BadlandsTerrain.Height(at) + raised);
             var facing = toAnimal.Basis * WorldView.To3(forward);
@@ -139,6 +169,12 @@ internal sealed class BadlandsWildlifeView {
             SetSegment(leg.Thigh, hip, knee);
             SetSegment(leg.Shank, knee, hock);
             SetSegment(leg.Pastern, hock, ankle);
+
+            (Vector2 Position, Vector2 Heading) FootAt(double along) {
+                if (animal.Mode == BoarMode.Roaming) return BadlandsWildlife.FootAt(index, along, leg.Hip.X);
+                var right = new Vector2(animal.Heading.Y, -animal.Heading.X);
+                return (animal.Position + animal.Heading * (float)(along - distance) + right * leg.Hip.X, animal.Heading);
+            }
         }
 
         private static void SetSegment(Node3D limb, Vector3 high, Vector3 low) {

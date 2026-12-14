@@ -677,6 +677,18 @@ public partial class WorldView : Node3D {
                 var (tail, nose) = WolfBodies.Body(wolf);
                 for (int i = 0; i < 4; i++) Try(tail.Lerp(nose, i / 3f), WolfHit);
             }
+            if (BadlandsTerrain.Contains(World.Player)) {
+                foreach (int index in BadlandsWildlife.BoarIndices) {
+                    var boar = World.BadlandsAnimalAt(index);
+                    if (boar.Mode == BoarMode.Dead || !World.Sees(boar.Position)) continue;
+                    for (int section = 0; section < BadlandsBoars.Sections; section++) {
+                        var (at, radius, top) = BadlandsBoars.Body(boar, section);
+                        float floor = World.WalkingHeight(at);
+                        if (RayCylinder(origin - Vector3.Up * floor, direction, at, new Hit(radius, 0, top), out float distance))
+                            nearest = Math.Min(nearest, distance);
+                    }
+                }
+            }
             foreach (var worker in World.Workers) if (World.Sees(worker)) Try(worker.Pos, PersonHit);
         }
         foreach (var other in World.Players)

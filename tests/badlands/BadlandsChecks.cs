@@ -81,8 +81,15 @@ public static class BadlandsChecks {
             Require(grown.Count > 20, $"the Badlands should have its {kind} spots as real ones, but has {grown.Count}");
             Require(grown.All(t => world.CanStandDry(t.Pos)), $"every Badlands {kind} should stand on dry ground");
         }
-        Require(world.ThingsOf(ThingKind.Tree).Where(t => BadlandsTerrain.Contains(t.Pos)).All(t => WorldModels.TreeLook(t.Id).Species == BadlandsGrowth.Birch),
-            "every Badlands tree should be a birch");
+        var trees = world.ThingsOf(ThingKind.Tree).Where(t => BadlandsTerrain.Contains(t.Pos)).ToList();
+        Require(trees.Count(t => WorldModels.TreeLook(t.Id).Species == BadlandsGrowth.Birch) > 20,
+            "the Badlands should keep its riverside birches");
+        var oaks = trees.Where(t => WorldModels.TreeLook(t.Id).Species == 0).ToList();
+        Require(oaks.Count >= 6 && oaks.Any(oak => oaks.Count(other => other.Pos.DistanceTo(oak.Pos) < 7) >= 3),
+            "a new Badlands should have groves of oaks");
+        foreach (var oak in oaks)
+            Require(world.ThingsOf(ThingKind.LeafSpot).Any(spot => spot.OfTree == oak.Id && world.CanStandDry(spot.Pos) && LeafSpots.Acorns(spot) > 0),
+                $"the oak at {oak.Pos} should start with a leaf spot stocked with acorns");
         Require(!world.ThingsOf(ThingKind.Tree).Any(t => t.Pos.DistanceTo(BadlandsTerrain.Point(-21, 45)) < 3), "no birch should stand in the river by the far mouth");
         // Oaks planted where a dry birch stands: none of 64 oak ids has dry leaves.
         var dry = world.ThingsOf(ThingKind.Tree).FirstOrDefault(t => BadlandsTerrain.Contains(t.Pos) && BadlandsGrowth.Dry(t));

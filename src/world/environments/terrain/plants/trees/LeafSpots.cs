@@ -71,8 +71,18 @@ public sealed class LeafSpots(World world) {
         if (available == 0) return;
         int taken = bag.Add(TreePlanting.Acorn, available);
         if (taken == 0) return;
-        spot.LeafAcornsTaken += taken;
+        TakeAcorns(spot, taken);
         world.Got(TreePlanting.Acorn);
+    }
+
+    internal bool TryEatAcorn(Thing spot) {
+        if (Acorns(spot) <= 0) return false;
+        TakeAcorns(spot, 1);
+        return true;
+    }
+
+    private void TakeAcorns(Thing spot, int taken) {
+        spot.LeafAcornsTaken += taken;
         if (spot.Regrow == 0) RefillAt(spot, world.Time + AcornRefillDays * world.Data.DaySeconds);
     }
 

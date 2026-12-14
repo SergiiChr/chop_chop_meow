@@ -308,6 +308,7 @@ public sealed class Shotguns(World world) {
         Wound Rolled(Vector2 at) => from.DistanceTo(at) <= CloseRange ? Roll() : Wound.None;
         switch (body) {
             case Wolf wolf: world.Strike(wolf, damage, wound: Rolled(wolf.Pos)); break;
+            case BadlandsBoar boar: world.BadlandsBoars.Hit(boar, damage, from); break;
             case PlayerState player: world.HurtByPlayer(player, damage, Rolled(player.Pos)); break;
             case Worker worker: world.HurtWorker(worker, damage, Rolled(worker.Pos)); break;
             case CaveHunt hunt: world.CaveDens.Shot(hunt, damage, Rolled(hunt.Wolf)); break;
@@ -344,6 +345,18 @@ public sealed class Shotguns(World world) {
             // A pellet meets a player's body where it is drawn: at a door, along a tug, or lying pinned from the feet to the head.
             for (int part = 0; part < (player.Mauled ? World.BodyParts : 1); part++)
                 if (Meets(flight, world.BodyPart(player, part), CaveMap.BodyRadius, Swings.TopOf(player), ref met)) nearest = player;
+        }
+        if (floor == null && BadlandsTerrain.Contains(flight.From)) {
+            int boarHit = -1;
+            foreach (int index in BadlandsWildlife.BoarIndices) {
+                var boar = world.BadlandsAnimalAt(index);
+                if (boar.Mode == BoarMode.Dead || boar.Position.DistanceSquaredTo(flight.From) > (reach + 1) * (reach + 1)) continue;
+                for (int section = 0; section < BadlandsBoars.Sections; section++) {
+                    var (at, radius, top) = BadlandsBoars.Body(boar, section);
+                    if (Meets(flight, at, radius, top, ref met)) boarHit = index;
+                }
+            }
+            if (boarHit >= 0) nearest = world.BadlandsBoars.Remember(boarHit);
         }
         return nearest;
     }

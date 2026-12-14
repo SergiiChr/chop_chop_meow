@@ -304,8 +304,9 @@ UI and input:
 | `src/actors/Momentum.cs` | How the player's movement answers the keys with a runner's weight: setting off, halting, swinging round to a new way and turning round |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
 | `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river and streams, walkable ground and matching ground heights |
-| `src/world/environments/badlands/model/BadlandsGrowth.cs` | What grows on each square of the Badlands: grass and reeds to draw, and the birches, rocks and bushes a new world gets as real resources, some with dry leaves |
-| `src/world/environments/badlands/model/BadlandsWildlife.cs` | Deer and boar routes and each animal's place from the world's clock |
+| `src/world/environments/badlands/model/BadlandsGrowth.cs` | Badlands grass, reeds, birches, oak groves, rocks and bushes |
+| `src/world/environments/badlands/model/BadlandsWildlife.cs` | Deer and boar routes and how far each animal walks on the world's clock |
+| `src/world/environments/badlands/BadlandsBoars.cs`, `src/world/environments/badlands/model/BadlandsBoar.cs` | A boar's health and movements when it leaves its route to forage, charge or react to a shot |
 | `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits set in the walls of the cave's passages, their drawn size and their meshes |
 | `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs`, `src/explosives/model/BlastRock.cs` | Explosive charges: putting down, picking up, lighting the fuse with a torch or flint and steel, and what a blast kills, destroys and breaks |
 | `src/explosives/display/ChargeProp.cs`, `src/explosives/display/ChargeShape.cs`, `src/explosives/display/ChargePanel.cs`, `src/explosives/display/FuseGauge.cs` | A charge on the ground with the spark on its fuse, its panel and the burning fuse drawn in it |
@@ -1318,8 +1319,8 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   or a boat, or crawl (`Shotguns.Ready`, `Shotguns.Aims`). The window sends the way it points on the ground and how
   steeply up with each movement report (`PlayerState.Aim`, `PlayerState.AimPitch`), keeps its own, and moves its
   player without `Momentum` (`PlayerControl.ArmedWith`).
-- **Aim.** The window finds the spot under the dot (`WorldView.AimPoint`): in the nearest wolf, worker or other
-  player its line of sight passes through, else on the ground or water it meets, else, looking over the horizon in
+- **Aim.** The window finds the spot under the dot (`WorldView.AimPoint`): in the nearest wolf, boar, worker or
+  other player its line of sight passes through, else on the ground or water it meets, else, looking over the horizon in
   first person, as far off as the player sees. `Shotguns.AimAt` turns that spot into the way and the tilt from the
   muzzles, which are `Shotguns.MuzzleHeight` over the shooter's ground (`Shotguns.Muzzles`); the tilt stays within
   `Shotguns.MostPitch`, as far as first person looks up and down.
@@ -1341,12 +1342,12 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   the ground or the water where it comes down (`PelletEnd.Ground`).
   A shooter standing inside a trunk shoots out of it.
   Nearer than that it stops in the first body it passes through (`Shotguns.Nearest`, `Shotguns.Meets`): a wolf's line
-  of round sections, a worker or another player on the shooter's level, or underground the den's wolf once it stands,
+  of round sections, a boar's body, a worker or another player on the shooter's level, or underground the den's wolf once it stands,
   each as high as it stands for a swing (`Swings.TopOf`).
   A player is met where their body is drawn, as a swing meets them: at a cabin's door, along a tug, and, lying pinned,
   at their feet, middle and head (`World.BodyPart`).
   Every body takes its pellets' damage (`Shotguns.PelletDamage` each) as one blow through `World.Strike`,
-  `World.HurtByPlayer`, `World.HurtWorker` or `CaveDens.Shot`.
+  `BadlandsBoars.Hit`, `World.HurtByPlayer`, `World.HurtWorker` or `CaveDens.Shot`.
 - **Wounds.** A kill from within `Shotguns.CloseRange` rolls a `Wound`: a limb, or `Shotguns.HolesInTen` times in ten
   a hole in the torso or the head. It goes into the `CombatImpact`, onto the wolf's carcass (`Thing.Wound`) and into a
   person's `HumanCorpse.Wound`, so it is saved and sent with the body.
@@ -1485,8 +1486,9 @@ Cabin occupants are moved outside, stored items go to a recovery box, and any ca
 `LeafSpots` gives each leaf spot a capacity of one or two acorns.
 Each spot keeps its tree's id and growth stage. Its ground area widens with the tree and stays at its last size after felling.
 When a player gathers leaves, they also take the acorns that fit in their backpack.
+Foraging boars eat an acorn from the same stock without taking any leaves.
 Leaves refill at dawn under live oaks. Leaves already on the ground can still be gathered after felling.
-Missing acorns refill one at a time, every ten days from the first gather that took one.
+Missing acorns refill one at a time, every ten days from when the first acorn was taken.
 Chopping out all its current wood fells the tree and leaves its stump.
 
 ### Lanterns
@@ -2729,12 +2731,20 @@ Its birches, rocks and bushes are world things a new world gets (`BadlandsGrowth
 and reeds come from, each on dry ground off the pass's trail and at least `Room` from anything else.
 Their ids are bumped to the birch species, and some birches off the water's green and some bushes have dry leaves,
 picked by id (`BadlandsGrowth.Dry`).
+Small oak groves stand on dry ground at the edges of the cliffs in a new world.
+Each oak starts with an ordinary leaf spot beside it.
 A river and two streams run through it as short straight reaches (`BadlandsTerrain.Channels`).
 Their beds are part of the surveyed ground, so the water's surface is the ground mesh's triangles cut at
 `BadlandsTerrain.WaterLevel`, and a player wades wherever the bed lies within `WadeDepth` of it: along the banks.
 The river is deeper than that all the way across the map, so nobody crosses it on foot.
-Deer and boars take their places from the world's clock (`BadlandsWildlife.At`), so every window sees the same walk and
-no animal is saved. A window runs that clock on between updates (`LocalClock`).
+Deer and roaming boars take their places from the world's clock (`BadlandsWildlife.At`).
+A window runs that clock on between updates (`LocalClock`).
+A boar leaves its route to reach a nearby leaf spot with acorns, and returns to its route after eating one.
+It lowers its head once it can reach the leaves and waits three in-game days after eating before foraging again.
+A nearby player on a clear stretch of dry ground draws it away from roaming or foraging.
+It turns toward the player, braces, then charges along that line. Its tusks hurt a player they reach, and it pauses before moving again.
+Pellets hit the same parts of the boar the aim dot picks. A hit makes it reel, and a fatal hit leaves it where it fell.
+The host saves and sends each boar that leaves its route, including its location, health and current action.
 
 ### Saltpeter
 

@@ -2,7 +2,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-internal enum CombatantKind : byte { Player, Worker, Wolf, DenWolf }
+internal enum CombatantKind : byte { Player, Worker, Wolf, DenWolf, Boar }
 
 /// <summary>
 /// The contact of a damaging blow, at its world height and pointing away from the attacker, with the wound a fatal
