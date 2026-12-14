@@ -13,6 +13,10 @@ using static WorldSteps;
 
 public static class FarmChecks {
     public static void Run(GameData data) {
+        Test(CheckDamagedCropSurvivesLoadAndBlocksSowing, data);
+        Test(CheckWorkersClearDamageCompostWasteAndSowAgain, data);
+        Test(CheckCleanupWaitsForRoomAndDoesNotLoseWaste, data);
+        Test(CheckHarvestWaitsWhenWasteLeavesTooFewOutputSlots, data);
         Test(CheckFarmPlotBuildsBesidePileAndTakesOnlyFarmGoods, data);
         Test(CheckDryWheatWaitsForWater, data);
         Test(CheckSpareSeedCannotTakeTheWaterSlot, data);
@@ -26,6 +30,78 @@ public static class FarmChecks {
         Test(CheckWateredGrowthAllocatesNothing, data);
         Test(CheckAHeldPourWatersAPlotUntilItIsFull, data);
         Test(CheckABucketOfWaterLeavesARipePlotToHarvest, data);
+    }
+
+    private static void CheckDamagedCropSurvivesLoadAndBlocksSowing(GameData data) {
+        foreach (var (before, damage) in new[] { (FarmStage.Growing, FarmStage.Dead), (FarmStage.Ripe, FarmStage.Dead),
+            (FarmStage.Ripe, FarmStage.Spoiled), (FarmStage.Growing, FarmStage.Uprooted), (FarmStage.Ripe, FarmStage.Uprooted) }) {
+            var (world, _, farm) = FarmBesideCompost(data);
+            Require(!world.Farms.Damage(farm, damage), "bare soil should have no crop to damage");
+            farm.FarmStage = before;
+            farm.Progress = 15;
+            StockNextSowing(world, farm);
+            Require(world.Farms.Damage(farm, damage), $"{before} wheat should become {damage}");
+            Require(!world.Farms.Damage(farm, damage) && farm.Progress == 0, "damage should replace the work on the crop once");
+            var saved = world.Serialize();
+            farm.FarmStage = FarmStage.Fallow;
+            world.Deserialize(saved);
+            var loaded = world.Find(farm.Id)!;
+            SafeTick(world, 1);
+            Require(loaded.FarmStage == damage && world.Farms.CropLook(loaded) > 4 && world.GatherBlock(loaded) != null,
+                "the loaded plot should keep visible damage and refuse a harvest");
+            Require(loaded.Inventory["wheat_seeds"] == 1 && loaded.Inventory["fertilizer"] == 1 && loaded.Output!.Count == 0,
+                "damage should leave the next sowing in stock and make no harvest");
+        }
+    }
+
+    private static void CheckWorkersClearDamageCompostWasteAndSowAgain(GameData data) {
+        var (world, compost, farm) = FarmBesideCompost(data);
+        DamageRipeWheat(world, farm);
+        StockNextSowing(world, farm);
+        Give(world, Inventory.Coins, 25);
+        var worker = AddWorker(world, farm.Pos);
+        world.SetDuty(worker, farm, JobKind.Farm, true);
+        world.SetDuty(worker, farm, JobKind.Haul, true);
+        Work(world, 2 * data.DaySeconds, () => compost.Inventory["fertilizer"] == 1);
+        Require(farm.FarmStage == FarmStage.Growing && farm.Inventory["wheat_seeds"] == 0 && farm.Inventory["fertilizer"] == 0,
+            "the plot should sow the stock on hand once cleared");
+        Require(farm.Output!.Count == 0 && compost.Inventory["fertilizer"] == 1 && compost.Inventory["organic_waste"] == 0,
+            "a hauler should bring all the Organic waste to compost, where it turns into fertilizer");
+        Require(farm.Rounds == 0, "a cleanup should never count as a harvest");
+    }
+
+    private static void CheckCleanupWaitsForRoomAndDoesNotLoseWaste(GameData data) {
+        var (world, _, farm) = FarmBesideCompost(data);
+        DamageRipeWheat(world, farm);
+        farm.Output!.Add("wheat", 4); farm.Output.Add("wheat_seeds", 2); farm.Output.Add("grass", 1);
+        Give(world, Inventory.Coins, 25);
+        var worker = AddWorker(world, farm.Pos);
+        world.SetDuty(worker, farm, JobKind.Farm, true);
+        Work(world, 2 * data.DaySeconds, () => worker.Status == "Cleanup waiting for room on the plot");
+        Require(farm.FarmStage == FarmStage.Spoiled && farm.Output["organic_waste"] == 0,
+            "the plot should keep its remains when Organic waste cannot fit");
+        var saved = world.Serialize();
+        farm.Progress = 0;
+        world.Deserialize(saved);
+        farm = world.Find(farm.Id)!;
+        Require(world.Transfer(farm.Output!, world.Backpack, "grass", 1) == 1, "taking grass should make room for Organic waste");
+        Work(world, data.DaySeconds, () => farm.FarmStage == FarmStage.Fallow);
+        Require(farm.FarmStage == FarmStage.Fallow && farm.Output!["organic_waste"] == 4 && farm.Output["wheat"] == 4 && farm.Output["wheat_seeds"] == 2,
+            "completed cleanup should resume after loading and make one full batch of Organic waste without replacing any harvest");
+    }
+
+    private static void CheckHarvestWaitsWhenWasteLeavesTooFewOutputSlots(GameData data) {
+        var (world, _, farm) = FarmBesideCompost(data);
+        farm.FarmStage = FarmStage.Ripe;
+        farm.Output!.Add("organic_waste", 4);
+        world.Player = farm.Pos;
+        world.Gather(farm, world.Farms.HarvestSeconds);
+        Require(farm.FarmStage == FarmStage.Ripe && farm.Output.Count == 4,
+            "a harvest should wait until all three goods fit at the same time");
+        Require(world.Transfer(farm.Output, world.Backpack, "organic_waste", 4) == 4, "the player should be able to take the waste from the plot");
+        world.Gather(farm, 1);
+        Require(farm.FarmStage == FarmStage.Fallow && farm.Output["wheat"] == 4 && farm.Output["wheat_seeds"] == 2 && farm.Output["grass"] == 1,
+            "the entire harvest should go into the freed output");
     }
 
     private static void CheckABucketOfWaterLeavesARipePlotToHarvest(GameData data) {

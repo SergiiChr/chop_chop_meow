@@ -161,8 +161,8 @@ Simulation and data:
 | `src/pipes/display/InstalledPlumbingShape.cs` | Plumbing on buildings and placed barrels |
 | `src/pipes/display/FarmSpray.cs` | Water from working sprinklers |
 | `src/paths/GravelOutline.cs` | The outline gravel is drawn with and walked by, from the tiles laid |
-| `src/farms/Farms.cs` | Farm plots, from sowing and watered growth to harvest |
-| `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing or ripe |
+| `src/farms/Farms.cs` | Sowing, watered growth, harvest and cleanup on farm plots |
+| `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, its three building stages, supplying it, working it underground and the end goal's working mines |
 | `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance and landing on shore |
 | `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline and the clearance checks for rowing, turning and visual prediction against Pier decks |
@@ -441,7 +441,7 @@ Rendering and sound:
 | `src/buildings/sleep/cabins/display/StairSteps.cs` | A pose's boots fitted onto the cabin's steps |
 | `src/buildings/sleep/cabins/display/DoorKeyView.cs` | The round lock of a cabin's door with its key in it, drawn into a picture for the cabin's page |
 | `src/buildings/sleep/cabins/display/InsideDoorPOV.cs` | What a player inside sees of a wolf forcing the door: a dark cabin with copies of the wolves and the player taken out, in a window that shows it as an old tape ([assets/environment/vhs](../assets/environment/vhs/README.md)) |
-| `src/farms/display/FarmShape.cs` | Tilled soil and wheat at each growth stage |
+| `src/farms/display/FarmShape.cs` | Tilled soil, wheat and damaged crop remains |
 | `src/farms/display/FarmSoil.cs` | Wet patches |
 | `src/mines/display/MineModel.cs`, `src/mines/display/MineShape.cs`, `src/mines/display/MineRockShape.cs`, `src/mines/display/MineProp.cs` | Builds a mine's model and the outcrop at every cliff, and the mine as drawn stage by stage |
 | `src/actors/enemies/wolf/display/DoorCheckView.cs` | A wolf at a cabin's door: its scratching paw, prying snout, steps, launch, and how far it has levered and pushed the door open |
@@ -2092,7 +2092,7 @@ Storage with a filter window has `Inventory.Gated` set: there an empty list lets
 `World.Add` gives a chest and tool station an empty input list and `Everything` as output (`Inventory.GateNew`), and a pile, barrel and trading post empty lists; every crate's contents get the chest's lists when made (`World.NewCrate`), packed or not.
 Any other box, such as a station's slots or a worker's hands, is not gated, and lets anything through its empty lists.
 Automated deposits go to the nearest place that asks for the item, then to the nearest storage taking everything (`World.DepositFor`).
-A load nothing takes goes back to the nearest building whose output filter lets it out, up to one stack of it (`TakeBack`, which `World` holds): storage by the output filter set on it (`Inventory.AllowsWithdrawal`), and a building with output slots by what it outputs, worked out from the building rather than stored (`TakeBack.Outbox`): a station its recipe's product, a farm plot its yield, an open mine its ore and stone (a mine's output shows only once it opens), a packing station crates of its good.
+A load nothing takes goes back to the nearest building whose output filter lets it out, up to one stack of it (`TakeBack`, which `World` holds): storage by the output filter set on it (`Inventory.AllowsWithdrawal`), and a building with output slots by what it outputs, worked out from the building rather than stored (`TakeBack.Outbox`): a station its recipe's product, a farm plot its harvest and Organic waste, an open mine its ore and stone (a mine's output shows only once it opens), a packing station crates of its good.
 A station's slots hold inputs and leftovers of other recipes as well as its product, so a stored output filter there would also stop haulers carrying the leftovers out.
 With no taker found, a worker looks again every `JobListSeconds` (`Worker.LookAgain`) rather than every tick.
 With none, the load stays in hand while the worker does only the jobs that need no hands: the job table's `JobDef.Hands` says which jobs carry loads (`World.NeedsHands`).
@@ -2125,7 +2125,7 @@ It stays when the pile empties, and `SetFilter` and `ClearFilters` refuse to cha
 #### Compost
 
 `World.SetCompost` turns only an empty pile with no filter into compost.
-A compost pile (`Thing.Compost`) instead takes `Compostable` items (leaves, grass and anything with `food`) and gives `fertilizer`.
+A compost pile (`Thing.Compost`) instead takes `Compostable` items (leaves, grass, Organic waste and anything with `food`) and gives `fertilizer`.
 It turns `CompostBatch` of them into one fertilizer each in-game hour. Empty jam bottles remain in the pile.
 It keeps the player's filters rather than setting its own, and `Thing.SkipFood` keeps workers from delivering food to it.
 `DepositFor` ranks compost last for food, so harvests and berries go to storage first.
@@ -2514,21 +2514,23 @@ A farm plot (`farm`, `src/farms/Farms.cs`) is a walkable 6×6 zone that snaps be
 The ground dressing clears meadow plants across the square.
 `Farm` in `GameTables` sets what sows it, how many days the wheat grows, how many working days the harvest takes and what it yields.
 
-`Thing.FarmStage` is `Fallow`, `Growing` or `Ripe`.
+`Thing.FarmStage` is `Fallow`, `Growing`, `Ripe`, `Dead`, `Spoiled` or `Uprooted`.
 A fallow plot sows itself from its own inventory.
 The water slot stores up to 10 liters, which supply one day of growth.
 A ripe plot keeps any water left for the next crop, and its panel hides the water slot and fill bar.
 The area of dark soil on the bare plot or its tilled rows follows the water level, including the liter in use.
 Each liter in use grants a tenth of a day of growth and counts toward capacity until spent.
 `Thing.FarmWaterLeft` counts the growth seconds still covered by that liter.
-`Thing.Progress` counts completed growth from whole liters, then harvest work.
+`Thing.Progress` counts completed growth from whole liters, harvest work, or cleanup work on a damaged plot.
 `Farms.Growth` includes work from the liter in use and `Farms.CropLook` uses it to choose bare soil, tilled soil, straws,
-green plants or wheat.
+green plants or wheat. A damaged plot shows its kind of remains.
 
-The player harvests through `World.Gather` and assigned workers through `World.Reap`, both adding to the one progress.
+The player harvests through `World.Gather` and assigned workers through `World.WorkFarm`, both adding to the one progress.
 The yield goes into the plot's `Thing.Output`; nothing moves seed back into the plot's input slots on its own.
 
-- A worker on Farm harvests.
+- A worker on Farm harvests ripe wheat and clears the remains of damaged crops.
+- `Farms.Damage` replaces a living crop with dead, spoiled or uprooted remains and resets the work on the crop. The stage and cleanup progress travel with the plot in saves and network updates.
+- Damaged plots wait for cleanup before sowing again. Cleanup shares the harvest work time and the farm's output, which must have room for all four Organic waste before the remains clear.
 - A worker on Haul keeps the input slots at one sowing, from the plot's own output first and then from storage, and carries out the rest (`FarmHaul`).
 - `BarrelHaul` sends the hauler to fill a bucket when the growing plot is dry.
   The worker walks between four places on the plot, stops to tip part of the bucket at each and keeps the empty bucket.

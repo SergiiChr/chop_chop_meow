@@ -58,6 +58,7 @@ internal static class ItemShape {
         [GlassBlowing.Item] = new(null, GlassJarShape.Finish),
         [Lanterns.Item] = new(null, Plain),
         ["grass"] = new(f => Sheaf(f, 20, .5f, .24f, false, "8fae55", "7c9c46", "a3bf63"), Plain, .32f, Rise: .7f),
+        [Farms.OrganicWaste] = new(f => Sheaf(f, 17, .24f, .35f, false, "a98758", "73533d", "be975d"), Plain, .35f, Lay.Loose, .6f),
         ["wheat"] = new(f => Sheaf(f, 7, .62f, .19f, true, "f0d060", "e2c25b", "f5dc7a"), Plain, .6f, Lay.Rows, .7f),
         ["wheat_seeds"] = new(Seeds, Sacking, .36f, Rise: .8f),
         ["acorn"] = new(Acorn, Plain, .25f, Lay.Loose),
