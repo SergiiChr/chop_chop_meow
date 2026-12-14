@@ -52,10 +52,10 @@ public sealed class Snapshot : Dictionary<EntryKey, byte[]> {
 /// </summary>
 public sealed class WorldUpdates {
     private static readonly JsonSerializerOptions Compact = new(GameData.Json) { WriteIndented = false };
-    // Entries shared separately from the state, and the fog each machine works out.
+    // Entries shared separately from the state, the fog each machine works out, and the server's saltpeter site history.
     // The clock has a small entry of its own: a guest copies a changed entry whole, and the clock changes on every update.
-    public static readonly HashSet<string> Shared = new[] { nameof(SaveState.Time), nameof(SaveState.PlaySeconds), nameof(SaveState.Things), nameof(SaveState.Workers), nameof(SaveState.Wolves), nameof(SaveState.Orders), nameof(SaveState.Ferries), nameof(SaveState.Explored), nameof(SaveState.Remembered), nameof(SaveState.Party), nameof(SaveState.Owner), nameof(SaveState.GravelPaths), nameof(SaveState.StrippedSand), nameof(SaveState.SteelPipes), nameof(SaveState.PipeWater), nameof(SaveState.PipeJam) }.ToHashSet();
-    // The state entry carries every field except those sent separately and the fog, which each machine works out.
+    public static readonly HashSet<string> Shared = new[] { nameof(SaveState.Time), nameof(SaveState.PlaySeconds), nameof(SaveState.Things), nameof(SaveState.Workers), nameof(SaveState.Wolves), nameof(SaveState.Orders), nameof(SaveState.Ferries), nameof(SaveState.Explored), nameof(SaveState.Remembered), nameof(SaveState.Party), nameof(SaveState.Owner), nameof(SaveState.GravelPaths), nameof(SaveState.StrippedSand), nameof(SaveState.SteelPipes), nameof(SaveState.PipeWater), nameof(SaveState.PipeJam), nameof(SaveState.UsedSaltpeterSites) }.ToHashSet();
+    // Other shared fields travel together in the state entry.
     private static readonly JsonSerializerOptions Rest = new(Compact) {
         TypeInfoResolver = new DefaultJsonTypeInfoResolver {
             Modifiers = {

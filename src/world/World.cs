@@ -408,6 +408,8 @@ public sealed class SaveState {
     public int DoorArrivals { get; set; }
     /// <summary>The next position in the shuffled set of cave deposit sites, numbered from one. Zero means the caves were not furnished.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int NextSaltpeterSite { get; set; }
+    /// <summary>Renewal sites that have already held a saltpeter deposit, numbered from one.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public HashSet<int>? UsedSaltpeterSites { get; set; }
     /// <summary>Bats in each habitat at the last dawn.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int[]? BatPopulations { get; set; }
     [JsonIgnore] public Inventory Backpack { get => Actor.Backpack; set => Actor.Backpack = value; }
@@ -3163,7 +3165,7 @@ public sealed partial class World {
             LeafSpots.AtDawn();
             Holes.AtDawn();
             Bats.AtDawn();
-            Saltpeter.AtDawn(this);
+            Saltpeter.AtDawn(this, Bats.Population(BatHabitats.Valley));
             // A night's rest heals every worker the day before left hurt.
             foreach (var worker in S.Workers) worker.HealthLost = 0;
         }
