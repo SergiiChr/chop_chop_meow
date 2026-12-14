@@ -7,6 +7,7 @@ namespace ChopChopMeow;
 internal sealed class AutomatonExcavation(World world) {
     internal const float DiggingRate = 2f;
     private const float ApronDepth = -1.22f, StandBack = .96f, LaneTolerance = .02f;
+    private const string RouteBlocked = "The Automaton stopped where the mine route was blocked.";
 
     internal void Start(Thing actor, Thing mine) {
         if (actor.Automaton is not { Engine.Installed: true, Move: null, Service: null, CarryLoad: 0, Excavation: null } state
@@ -73,13 +74,13 @@ internal sealed class AutomatonExcavation(World world) {
         if (seconds <= .00001f) return AutomatonTravel.Arrived;
         var next = actor.Pos.MoveToward(to, seconds * Automatons.Speed);
         if (!world.Automatons.ClearLeg(actor, actor.Pos, next, heading)) {
-            Finish(actor, "The Automaton stopped where the mine route was blocked.");
+            Finish(actor, RouteBlocked);
             return AutomatonTravel.Blocked;
         }
         float powered = world.Automatons.RunActivity(actor, seconds);
         if (!(powered > 0)) { OutOfSupplies(actor); return AutomatonTravel.Blocked; }
         var result = world.Automatons.Travel(actor, to, powered, heading, acrossMine: heading.HasValue);
-        if (result == AutomatonTravel.Blocked) Finish(actor, "The Automaton stopped where the mine route was blocked.");
+        if (result == AutomatonTravel.Blocked) Finish(actor, RouteBlocked);
         return result;
     }
 
@@ -112,7 +113,12 @@ internal sealed class AutomatonExcavation(World world) {
     internal static bool Valid(SaveState save) {
         foreach (var actor in save.Things.Of(ThingKind.Automaton)) {
             if (actor.Automaton?.Excavation is not { } order) continue;
-            if (save.Things.Find(order.Mine) is not { Kind: ThingKind.Mine, MineStage: MineStage.Open } || !Enum.IsDefined(order.Stage)) return false;
+            if (save.Things.Find(order.Mine) is not { Kind: ThingKind.Mine, MineStage: MineStage.Open } mine || !Enum.IsDefined(order.Stage)) return false;
+            var passage = new MinePassage(mine);
+            var apron = Apron(passage);
+            bool onRoute = order.Stage == ExcavationStage.Approach ? Automatons.InOrderRange(actor.Pos, apron)
+                : actor.Pos.DistanceSquaredTo(apron) <= LaneTolerance * LaneTolerance || InLane(passage, actor.Pos);
+            if (!onRoute) return false;
             foreach (var other in save.Things.Of(ThingKind.Automaton))
                 if (other.Id < actor.Id && other.Automaton?.Excavation?.Mine == order.Mine) return false;
         }

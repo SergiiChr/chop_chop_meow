@@ -72,7 +72,10 @@ internal sealed class Automatons(World world) {
             var state = actor.Automaton!;
             if (state.Service is { } service) world.AutomatonService.Park(actor, service, dt);
             else if (state.Excavation is { } excavation) world.AutomatonExcavation.Tick(actor, excavation, dt);
-            else if (state.Move is { } move) Move(actor, move, dt);
+            else if (state.Move is { } move) {
+                if (state.Engine.Installed) Move(actor, move, dt);
+                else state.Move = null;
+            }
         }
     }
 
