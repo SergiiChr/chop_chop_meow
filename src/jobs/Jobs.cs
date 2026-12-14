@@ -132,10 +132,10 @@ public sealed partial class World {
     /// <summary>The jobs a place offers workers, in the order the panel shows them.</summary>
     public JobKind[] Jobs(Thing t) {
         var jobs = JobsAt(t);
-        return t.Repair != null ? WithRepair[jobs] : jobs;
+        return t.Repair != null ? jobs.WithRepair : jobs.Usual;
     }
 
-    private JobKind[] JobsAt(Thing t) => t.IsResource ? (TreePlanting.IsYoung(t) || GatherRules.Of(t.Kind)?.PlayersOnly == true ? NoJobs : GatherJobs) : t.Kind switch {
+    private PlaceJobs JobsAt(Thing t) => t.IsResource ? (TreePlanting.IsYoung(t) || GatherRules.Of(t.Kind)?.PlayersOnly == true ? NoJobs : GatherJobs) : t.Kind switch {
         ThingKind.Reinforced => BellowsJobs,
         ThingKind.Pump => PumpJobs,
         ThingKind.Bench or ThingKind.Anvil or ThingKind.Cooktable or ThingKind.Packer or ThingKind.WeaponStation => ProduceJobs,
@@ -144,7 +144,7 @@ public sealed partial class World {
         ThingKind.Signpost => DeliveryJobs,
         ThingKind.Campfire => FireJobs,
         ThingKind.Farm => FarmJobs,
-        ThingKind.Mine => t.MineStage == MineStage.Open ? OpenMineJobs : MineSiteJobs,
+        ThingKind.Mine => t.MineStage == MineStage.Open ? OpenMineJobs : MineJobs,
         ThingKind.Pier => PierJobs,
         ThingKind.Tunnel => t.TunnelStage is TunnelStage.RigExplosives or TunnelStage.SupplyMaterials ? HaulJobs
             : TunnelJobs.WorkerLimit(Tunnel.Stage) > 0 ? TunnelWorkJobs : NoJobs,
@@ -152,22 +152,19 @@ public sealed partial class World {
         ThingKind.Pile when t.Compost => TendJobs,
         _ => NoJobs
     };
-    private static readonly JobKind[] GatherJobs = [JobKind.Gather], BellowsJobs = [JobKind.Bellows, JobKind.BlowGlass, JobKind.Haul], ProduceJobs = [JobKind.Produce, JobKind.Haul], HaulJobs = [JobKind.Haul],
-        DeliveryJobs = [JobKind.Deliveries], FireJobs = [JobKind.Fuel], FarmJobs = [JobKind.Farm, JobKind.Haul], StockJobs = [JobKind.Stock],
-        OpenMineJobs = [JobKind.Haul, JobKind.Mine], PierJobs = [JobKind.Build, JobKind.Haul],
-        TendJobs = [JobKind.Tend], PumpJobs = [JobKind.Pump], TunnelWorkJobs = [JobKind.TunnelWork], NoJobs = [];
-    /// <summary>The jobs at a mine before it opens, whose order also gives each mine job its colour.</summary>
-    internal static readonly JobKind[] MineSiteJobs = [JobKind.Build, JobKind.Haul, JobKind.Mine];
-
-    private static readonly Dictionary<JobKind[], JobKind[]> WithRepair = RepairJobs(
-        NoJobs, GatherJobs, BellowsJobs, ProduceJobs, HaulJobs, DeliveryJobs, FireJobs, FarmJobs, StockJobs, OpenMineJobs,
-        PierJobs, TendJobs, PumpJobs, TunnelWorkJobs, MineSiteJobs);
-
-    private static Dictionary<JobKind[], JobKind[]> RepairJobs(params JobKind[][] options) {
-        var result = new Dictionary<JobKind[], JobKind[]>();
-        foreach (var jobs in options) result.Add(jobs, [JobKind.Repair, .. jobs]);
-        return result;
+    private sealed class PlaceJobs(params JobKind[] jobs) {
+        public readonly JobKind[] Usual = jobs;
+        public readonly JobKind[] WithRepair = [JobKind.Repair, .. jobs];
     }
+
+    private static readonly PlaceJobs GatherJobs = new(JobKind.Gather),
+        BellowsJobs = new(JobKind.Bellows, JobKind.BlowGlass, JobKind.Haul), ProduceJobs = new(JobKind.Produce, JobKind.Haul), HaulJobs = new(JobKind.Haul),
+        DeliveryJobs = new(JobKind.Deliveries), FireJobs = new(JobKind.Fuel), FarmJobs = new(JobKind.Farm, JobKind.Haul), StockJobs = new(JobKind.Stock),
+        OpenMineJobs = new(JobKind.Haul, JobKind.Mine), MineJobs = new(JobKind.Build, JobKind.Haul, JobKind.Mine), PierJobs = new(JobKind.Build, JobKind.Haul),
+        TendJobs = new(JobKind.Tend), PumpJobs = new(JobKind.Pump), TunnelWorkJobs = new(JobKind.TunnelWork), NoJobs = new();
+
+    /// <summary>The jobs at a mine before it opens, whose order also gives each mine job its colour.</summary>
+    internal static JobKind[] MineSiteJobs => MineJobs.Usual;
 
     /// <summary>Whether the worker has a job at a place, or the given job there, on its own or in a haul group.</summary>
     public static bool HasDuty(Worker w, int place, JobKind? job = null) {
