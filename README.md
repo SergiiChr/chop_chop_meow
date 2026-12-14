@@ -1132,6 +1132,7 @@ In a haul group, every carry for a chest or crate ranks with an input short of a
 
 Felling a tree with an axe leaves its fallen trunk and stump. Hold the right mouse button on the fallen trunk to cut it into Logs. An adult tree normally gives two Logs, and smaller trees can give one.
 One person can hold the same button on a grounded Log with an axe to split it into Wood on the spot. The chopped pieces go into the backpack and fuel campfires or go into the usual Wood recipes. A woodcutter fells trees, cuts their fallen trunks and splits the Logs, hauling the Wood as their hands fill.
+To make Wood planks, buy a handheld saw from the Trading post and take it from the delivery box. Put it on the hotbar and select it, then hold the right mouse button on a grounded Log. The player walks to an end and saws along the grain. Pick up the boards where the Log lay. A full Log from an adult tree gives 20 Wood planks. Smaller or partly split Logs give fewer.
 
 ### Heavy carrying
 
@@ -1470,6 +1471,7 @@ The price sheet stays open to the left of the trading post and lists sell and bu
 | Goods | Sold by |
 | --- | --- |
 | Single steel tools | One |
+| Handheld saw | One |
 | Canned meat stew | Crate of 12 |
 | Filled bottle, empty bottle | One bottle |
 | Wheat seeds, fertilizer | Crate of 4 |

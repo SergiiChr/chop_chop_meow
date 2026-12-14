@@ -34,6 +34,7 @@ internal static class ItemTreeActions {
 
     private static IEnumerable<string> ToolActions(string tool) {
         if (tool == "") yield break;
+        if (tool == HandheldSaw.Item) yield return "Saw a grounded Log into Wood planks";
         var gathering = new SortedSet<GatherAction>(GatherRules.ActionsFor(tool));
         if (tool == GroundHoles.Tool) {
             yield return "Dig holes";

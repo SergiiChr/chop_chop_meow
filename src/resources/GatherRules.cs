@@ -78,6 +78,7 @@ public static class GatherRules {
         [ThingKind.LooseWoodParts] = new("wood_parts", Shape: GatherShape.Loose, PlayersOnly: true),
         [ThingKind.LooseSteelParts] = new("steel_parts", Shape: GatherShape.Loose, PlayersOnly: true),
         [ThingKind.LooseNettleRope] = new("nettle_rope", Shape: GatherShape.Loose, PlayersOnly: true),
+        [ThingKind.LoosePlanks] = new(HandheldSaw.Planks, Shape: GatherShape.Loose, PlayersOnly: true),
         // A woodcutter with a shovel to hand digs up stumps too, while bushes are a job apart from raking leaves.
         [ThingKind.Stump] = new("wood", Needs: GroundHoles.Tool, Shape: GatherShape.Dug, ToolAction: GatherAction.DigUpThings),
         [ThingKind.Bush] = new("leaves", Needs: GroundHoles.Tool, Shape: GatherShape.Dug, Job: "bushes", ToolAction: GatherAction.DigUpThings),

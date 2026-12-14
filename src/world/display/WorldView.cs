@@ -1126,7 +1126,7 @@ public partial class WorldView : Node3D {
 
     private static string? HeldTool(string? selected, Inventory backpack) =>
         selected != null && backpack[selected] > 0 &&
-        (selected is "steel_axe" or "steel_pick" or "bug_net" || WeaponSwing.ForItem(selected)?.CarriesUpright == true)
+        (selected is "steel_axe" or "steel_pick" or "bug_net" or HandheldSaw.Item || WeaponSwing.ForItem(selected)?.CarriesUpright == true)
             ? selected : null;
 
     private void AddFooting(ActorRig rig) {
@@ -1177,9 +1177,9 @@ public partial class WorldView : Node3D {
             playerRig = MakePlayerRig(playerShirt, true);
         }
         bool moving = World.Me.SurfaceCrossing.LandingMovement ?? (World.Player.DistanceSquaredTo(player.Position) > .000001f);
-        ActorAction action = ActorAnimation.PlayerAction(GatheringTarget?.Kind, Gathering, moving, World.S.Backpack, World.Me.Sprinting, World.CraftRate > 0 ? HandRecipe(World.Me) : null, Fitting(GatheringTarget));
+        ActorAction action = ActorAnimation.PlayerAction(GatheringTarget?.Kind, Gathering, moving, World.S.Backpack, World.Me.Sprinting, World.CraftRate > 0 ? HandRecipe(World.Me) : null, Fitting(GatheringTarget), World.Me.Selected);
         Thing? subject = Gathering ? GatheringTarget : null;
-        Vector2 target = GatherFacing(subject, World.Player);
+        Vector2 target = GatherFacing(subject, World.Player, action);
         // Under a low ceiling nobody jogs.
         if (World.Caves.Low && action is ActorAction.Jog or ActorAction.Run) action = ActorAction.Walk;
         player.Wade(WadingAt(World.Me), dt);
@@ -1236,6 +1236,7 @@ public partial class WorldView : Node3D {
         pulseRemaining = Math.Max(0, pulseRemaining - dt);
         string? tool = ActorAnimation.Tool(action) ?? (Carries(player) ? HeldTool(SelectedTool, World.S.Backpack) : null);
         PosePlayer(playerRig, player, World.Me, ref playerArmPull, downedFor, Grade(tool, StationHammer(tool, worked, World.Me) ?? SelectedTool, World.S.Backpack), door, playerSleep, playerGait, dt);
+        ShowSaw(playerRig, player, subject);
         if (player.Action == ActorAction.PourWater) ShowPour(playerRig, player, World.Me);
         if (SwingsSlottedHammer(tool, worked, World.Me)) swung.Add(worked!.Id);
         playerRig.Root.Visible = !ReviewPlayerHidden && (!World.Dead || World.Mauled) && World.Sheltered == 0;
@@ -1469,10 +1470,12 @@ public partial class WorldView : Node3D {
                 ? (report.Valid ? report.MovingOn : landing)
                 : p.Pos.DistanceSquaredTo(state.Position) > .000001f;
             var target = World.Find(p.GatherTarget) ?? GroundHoles.AnimationTarget(p);
-            bool gathering = target != null && p.Pos.DistanceTo(World.GatherAt(target, p.Pos)) < 2.5f;
-            var action = ActorAnimation.PlayerAction(target?.Kind, gathering, moving, p.Backpack, p.Sprinting, HandRecipe(p), Fitting(target));
+            bool gathering = target != null && (HandheldSaw.Selected(target, p.Selected)
+                ? target is { HeavyOrderBy: 0, HeavyCarried: false } && HandheldSaw.Stand(World, target, p.Pos) is Vector2 stand && p.Pos.DistanceTo(stand) <= HandheldSaw.ServerReach
+                : p.Pos.DistanceTo(World.GatherAt(target, p.Pos)) < 2.5f);
+            var action = ActorAnimation.PlayerAction(target?.Kind, gathering, moving, p.Backpack, p.Sprinting, HandRecipe(p), Fitting(target), p.Selected);
             var subject = gathering ? target : null;
-            var facing = GatherFacing(subject, p.Pos);
+            var facing = GatherFacing(subject, p.Pos, action);
             if (other.PulseRemaining > 0 && (!moving || ActorAnimation.SwingsOnTheMove(other.Pulse))) {
                 action = other.Pulse; facing = other.PulseTarget;
                 subject = ActorAnimation.SwingsOnTheMove(action) ? null : ThingAt(facing);
@@ -1521,6 +1524,7 @@ public partial class WorldView : Node3D {
             other.PulseRemaining = Math.Max(0, other.PulseRemaining - dt);
             string? tool = ActorAnimation.Tool(action) ?? (Carries(state) ? HeldTool(p.Selected, p.Backpack) : null);
             PosePlayer(other.Rig, state, p, ref other.ArmPull, other.DownedFor, Grade(tool, StationHammer(tool, worked, p) ?? p.Selected, p.Backpack), door, other.Sleep, other.Gait, dt);
+            ShowSaw(other.Rig, state, subject);
             if (state.Action == ActorAction.PourWater) ShowPour(other.Rig, state, p);
             if (SwingsSlottedHammer(tool, worked, p)) swung.Add(worked!.Id);
             // A player in the caves is seen only from the caves, and one outside only from outside.
@@ -1534,6 +1538,12 @@ public partial class WorldView : Node3D {
         }
         foreach (var (id, other) in others)
             if (!HasPlayer(id)) { other.Rig.Root.QueueFree(); others.Remove(id); shotguns.Forget(id); }
+    }
+
+    private static void ShowSaw(ActorRig rig, ActorState state, Thing? subject) {
+        if (state.Action != ActorAction.SawLog || state.Mark is not Vector3 cut || subject == null) return;
+        var along = HandheldSaw.Along(subject, state.Position);
+        rig.SawAt(cut, along, ActorAnimation.Phase(state.Action, state.Time), Mathf.SmoothStep(0, 1, state.Blend));
     }
 
     private bool HasWorker(int id) {
@@ -1606,7 +1616,8 @@ public partial class WorldView : Node3D {
                 string? vessel = Carries(state) && Water.IsBottle(who.Selected) && who.Backpack[who.Selected] > 0 ? Vessels.LookOf(World.Data, who.Backpack, who.Selected) : null;
                 bool barrel = HugsBarrel(state.Action, who.Backpack);
                 holdLantern = !state.Surface.StowsProps && state.Surface.HandStepBraceLeft != true && equipped != null && who.Health > 0 && who.Sheltered == 0 && !torch && !barrel && vessel == null
-                    && door == null && pull.PullL <= 0 && (Carries(state) || UsesTool(state.Action, who, tool));
+                    && door == null && pull.PullL <= 0 && state.Action != ActorAction.SawLog && (Carries(state) || UsesTool(state.Action, who, tool));
+                if (state.Action == ActorAction.SawLog) torch = false;
                 if (holdLantern && state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run)
                     pose = pose with { RaiseL = 30, OutL = 18, ElbowL = 60 };
                 // Under a low ceiling the figure bends or crawls, and nothing is carried in a hand that is on the floor.
@@ -1760,8 +1771,9 @@ public partial class WorldView : Node3D {
         target is { Kind: ThingKind.Mine, MineStage: MineStage.Supplied } or { Kind: ThingKind.Pier, PierStage: PierStage.Supplied };
 
     /// <summary>Actors face into a leaf spot even when it extends under them.</summary>
-    private Vector2 GatherFacing(Thing? subject, Vector2 from) => subject switch {
+    private Vector2 GatherFacing(Thing? subject, Vector2 from, ActorAction action = ActorAction.Idle) => subject switch {
         null => from,
+        { Kind: ThingKind.Log } when action == ActorAction.SawLog => from + HandheldSaw.Along(subject, from),
         { Kind: ThingKind.LeafSpot or ThingKind.FallenTrunk or ThingKind.Log } => subject.Pos,
         { Kind: ThingKind.Pier } => PierSite.ConstructionTarget(subject),
         _ => World.GatherAt(subject, from)
@@ -1772,6 +1784,11 @@ public partial class WorldView : Node3D {
         state.PickingWall = subject is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel };
         if (subject == null) return null;
         if (action == ActorAction.Rake) return To3(subject.Pos);
+        if (action == ActorAction.SawLog) {
+            var load = HeavyLoad.Of(ThingKind.Log)!.Value;
+            var along = HandheldSaw.Along(subject, state.Position);
+            return To3(subject.Pos - along * (load.HalfLength - SawStroke.CutFromEnd), World.WalkingHeight(subject.Pos) + load.Height - .012f);
+        }
         if (action == ActorAction.CutGroundedWood) return PropOf(subject.Id) is FallenTrunkProp trunk
             ? trunk.AxeMark : RestsAt(subject) + Vector3.Up * HeavyLoad.Of(ThingKind.Log)!.Value.Height;
         if (action == ActorAction.Hammer && subject.Kind == ThingKind.Tunnel) return TunnelProject.LiningStrike(state.Position);
@@ -1818,6 +1835,11 @@ public partial class WorldView : Node3D {
         }
         if (action == ActorAction.PressLever) leverPressers[subject.Id] = (rig, actor, combatReactions.At(kind, id, Elapsed));
         if (action == ActorAction.Grind) grinding.Add(subject.Id);
+        if (action == ActorAction.SawLog) {
+            if (actor.Struck(SawStroke.PushEnds) && actor.Mark is Vector3 cut && World.Sees(subject.Pos))
+                Burst(cut, Mat("d9b07a"), 5, 1.28f, .39f, 8, .025f);
+            return;
+        }
         // Hands close on what they gather twice a loop, and a rake rustles the leaves as it starts its pull.
         // Packing digs into the heap, grinding plays once a loop and a dig throws its soil aside once.
         string? handSound = action switch {
