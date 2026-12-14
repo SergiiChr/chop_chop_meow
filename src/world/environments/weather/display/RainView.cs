@@ -22,7 +22,8 @@ internal sealed class RainView {
         var mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = quad, InstanceCount = count };
         for (int i = 0; i < count; i++) mesh.SetInstanceTransform(i, Transform3D.Identity);
         return new MultiMeshInstance3D {
-            Multimesh = mesh, MaterialOverride = material,
+            Multimesh = mesh,
+            MaterialOverride = material,
             CustomAabb = new Aabb(new Vector3(-24, -12, -24), new Vector3(48, 28, 48)),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };

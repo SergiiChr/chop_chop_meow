@@ -15,8 +15,9 @@ internal static class RainSteps {
         for (int minute = 0; minute < 24 * 60; minute++) {
             float at = minute * step;
             SetWeather(world, seed, at);
-            if (world.Weather.Rain == rain) { if (from < 0) from = at; }
-            else if (from >= 0) { SetWeather(world, seed, from); return at; }
+            if (world.Weather.Rain == rain) {
+                if (from < 0) from = at;
+            } else if (from >= 0) { SetWeather(world, seed, from); return at; }
         }
         throw new System.InvalidOperationException($"The fixture should find both edges of first-day {rain} rain.");
     }
