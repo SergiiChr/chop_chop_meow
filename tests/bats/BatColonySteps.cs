@@ -4,8 +4,9 @@ using static SetupSteps;
 
 internal static class BatColonySteps {
     public static void FellValleyTrees(World world) {
+        var habitat = BatHabitats.Regions[BatHabitats.Valley];
         foreach (var tree in world.ThingsOf(ThingKind.Tree).ToArray())
-            if (Terrain.Along(tree.Pos) >= 12 && Terrain.Along(tree.Pos) <= 250) Fell(world, tree);
+            if (habitat.Contains(tree.Pos)) Fell(world, tree);
     }
 
     // A whole stand of planted acorns would take far longer to plant and water than one check can run.

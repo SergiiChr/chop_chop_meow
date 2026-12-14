@@ -2749,7 +2749,7 @@ Their route and wing motion come from the shared clock, so players see the same 
 `BatHabitats` gives each region its extent along and across the valley's axes, minimum and maximum bat population, the number of trees per additional bat, and the largest change per night.
 `BatColonies` counts standing trees. A tree's contribution grows with its age up to adulthood, and an acorn or stump contributes nothing.
 The valley starts at the size its forest supports. At dawn, the colony moves toward the size the current forest supports by up to three bats, with four surviving even when there are no trees left.
-The population belongs to the host and is shared in world updates and kept in the save. A world with no saved bat population starts from its current trees.
+The population belongs to the host and is shared in world updates and kept in the save. If the save has no population for a habitat, it starts from that habitat's current trees.
 `BatColonies.Population` gives the population for a habitat after that dawn's change.
 
 ### Saltpeter

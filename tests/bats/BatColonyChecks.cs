@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using ChopChopMeow;
 using static Checks;
 using static BatColonySteps;
@@ -9,6 +10,7 @@ public static class BatColonyChecks {
         Test(CheckRecoveringForestGrowsTheColonyAcrossNights, data);
         Test(CheckBatsLeaveAtDuskAndAreBackByDawn, data);
         Test(CheckSavingKeepsTheColonyBetweenNights, data);
+        Test(CheckAnOlderSaveStartsTheColonyFromItsOwnForest, data);
     }
 
     private static void CheckLoggingShrinksTheColonyAcrossNightsAndLeavesBatsInBothRoosts(GameData data) {
@@ -80,5 +82,14 @@ public static class BatColonyChecks {
         RunUntilDawn(loaded);
         Require(world.Bats.Population(BatHabitats.Valley) == loaded.Bats.Population(BatHabitats.Valley)
             && loaded.Bats.Population(BatHabitats.Valley) < population, "a loaded colony should keep changing with the same habitat");
+    }
+
+    private static void CheckAnOlderSaveStartsTheColonyFromItsOwnForest(GameData data) {
+        var world = new World(data);
+        FellValleyTrees(world);
+        var save = JsonNode.Parse(world.Serialize())!.AsObject();
+        Require(save.Remove("BatPopulations"), "a current save should carry the habitat population");
+        world.Deserialize(save.ToJsonString());
+        Require(world.Bats.Population(BatHabitats.Valley) == 4, "an older save from a logged valley should start with its small colony");
     }
 }

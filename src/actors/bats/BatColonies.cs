@@ -37,9 +37,13 @@ public sealed class BatColonies(World world) {
         return (BatActivity.Roosting, 0);
     }
 
-    internal void Furnish() {
-        var populations = new int[BatHabitats.Regions.Length];
-        for (int i = 0; i < populations.Length; i++) populations[i] = Target(BatHabitats.Regions[i]);
+    internal void Initialize() {
+        var habitats = BatHabitats.Regions;
+        int[] saved = world.S.BatPopulations ?? [];
+        if (saved.Length == habitats.Length) return;
+        var populations = new int[habitats.Length];
+        saved.CopyTo(populations, 0);
+        for (int i = saved.Length; i < populations.Length; i++) populations[i] = Target(habitats[i]);
         world.S.BatPopulations = populations;
     }
 
@@ -65,7 +69,7 @@ public sealed class BatColonies(World world) {
     internal static bool Valid(int[]? populations) {
         if (populations == null) return true;
         var habitats = BatHabitats.Regions;
-        if (populations.Length != habitats.Length) return false;
+        if (populations.Length > habitats.Length) return false;
         for (int i = 0; i < populations.Length; i++)
             if (populations[i] < habitats[i].Minimum || populations[i] > habitats[i].Maximum) return false;
         return true;

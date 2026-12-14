@@ -842,7 +842,7 @@ public sealed partial class World {
         Diary.Float();
         Caves.Furnish();
         BadlandsGrowth.Sow(this);
-        Bats.Furnish();
+        Bats.Initialize();
         Look();
         Replaced?.Invoke();
     }
@@ -3546,7 +3546,7 @@ public sealed partial class World {
         if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
-        if (loaded.BatPopulations == null) Bats.Furnish();
+        Bats.Initialize();
         Tunnel.ClearEmbeddedActors();
         foreach (var p in loaded.Absent.Values) { TidyHotbar(p); Piers.Release(p); }
         // A server sends this player away again until each player joins.
