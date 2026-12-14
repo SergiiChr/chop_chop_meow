@@ -73,13 +73,13 @@ public sealed class Goals(World world) {
     }
 
     /// <summary>Days of normal hunger drain covered by the local player's canned food, including cans in carried crates.</summary>
-    public double CannedFoodDays => CannedNutrition(world.Me.Backpack) / (world.Data.HungerPerSecond * world.Data.DaySeconds);
+    public double CannedFoodDays => CannedFoodHunger(world.Me.Backpack) / (world.Data.HungerPerSecond * world.Data.DaySeconds);
 
-    private double CannedNutrition(Inventory supply) {
+    private double CannedFoodHunger(Inventory supply) {
         double hunger = 0;
         foreach (var (item, count) in supply.Items) {
             if (world.Data.Items.TryGetValue(item, out var food) && food.Canned) hunger += count * (double)FoodEffects.HungerRestoredFromEmpty(food);
-            else if (World.IsPacked(item) && supply.Object(item)?.Contents is Inventory crate) hunger += CannedNutrition(crate);
+            else if (World.IsPacked(item) && supply.Object(item)?.Contents is Inventory crate) hunger += CannedFoodHunger(crate);
         }
         return hunger;
     }
