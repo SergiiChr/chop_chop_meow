@@ -30,6 +30,7 @@ internal sealed partial class FishingHud : PanelContainer {
         AddChild(rows);
         title = Style.Heading("Fishing rod", 17);
         title.HorizontalAlignment = HorizontalAlignment.Center;
+        title.MouseFilter = MouseFilterEnum.Ignore;
         rows.AddChild(title);
         cast = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
         cast.AddThemeConstantOverride("separation", 14);

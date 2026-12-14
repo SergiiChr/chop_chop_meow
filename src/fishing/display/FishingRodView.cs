@@ -26,13 +26,16 @@ internal sealed class FishingRodView {
         view.rod.Show(); view.floatBody.Show(); view.line.Show();
     }
 
-    internal void Sync(World world, PlayerState player, string? selected, ActorRig rig) {
-        bool outside = rig.Root.Visible && player.CaveFloor == null && player.RespawnIn <= 0 && !player.Mauled && player.SleepingAt == 0;
+    internal static bool HoldsRod(PlayerState player, string? selected) => player.FishingCast.HasValue
+        || selected != null && FishingRod.Is(selected) && player.Backpack[selected] > 0;
+
+    internal void Sync(World world, PlayerState player, string? selected, ActorRig rig, bool usingOars = false) {
+        bool outside = rig.Root.Visible && player.CaveFloor == null && player.RespawnIn <= 0 && !player.Mauled && player.SleepingAt == 0 && player.BoatStep == BoatStep.None;
         var cast = outside ? player.FishingCast : null;
-        rod.Visible = outside && (cast.HasValue || selected != null && FishingRod.Is(selected) && player.Backpack[selected] > 0);
-        floatBody.Visible = line.Visible = cast.HasValue;
-        if (!rod.Visible) return;
-        Vector3 grip = rig.Root.ToGlobal(rig.Fist(false));
+        rod.Visible = outside && !usingOars && HoldsRod(player, selected);
+        floatBody.Visible = cast.HasValue;
+        line.Visible = rod.Visible && floatBody.Visible;
+        if (!rod.Visible && !floatBody.Visible) return;
         var ahead = rig.Root.GlobalBasis.Z + Vector3.Up * .4f;
         if (cast is FishingCast water) {
             Vector2 delta = water.At - player.Pos;
@@ -46,6 +49,8 @@ internal sealed class FishingRodView {
             if (delta != Vector2.Zero)
                 ahead = new Vector3(delta.X, 0, delta.Y).Normalized() + Vector3.Up * (fighting ? .48f + .2f * MathF.Sin(now * 22) : .35f);
         }
+        if (!rod.Visible) return;
+        Vector3 grip = rig.Root.ToGlobal(rig.Fist(false));
         rod.GlobalTransform = new Transform3D(Basis.LookingAt(ahead, Vector3.Up, useModelFront: true), grip);
         if (!line.Visible) return;
         Vector3 tip = rod.ToGlobal(Vector3.Back * FishingRodShape.Length);
