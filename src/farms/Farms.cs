@@ -9,7 +9,7 @@ public sealed class Farms(World world) {
     public const int LitersPerDay = 10;
     public const string OrganicWaste = "organic_waste";
     public const int WastePerCleanup = World.CompostBatch;
-    internal const int FirstRemainsLook = 5;
+    internal const int RipeLook = 4, FirstRemainsLook = 5, LastRemainsLook = 7;
     private GameData Data => world.Data;
     private float SecondsPerLiter => Data.DaySeconds / LitersPerDay;
 
@@ -38,11 +38,11 @@ public sealed class Farms(World world) {
 
     /// <summary>What the plot shows, from bare soil through ripe wheat and the three kinds of remains.</summary>
     public int CropLook(Thing farm) => farm.FarmStage switch {
-        FarmStage.Ripe => 4,
+        FarmStage.Ripe => RipeLook,
         FarmStage.Growing => 1 + Math.Min(2, (int)(Growth(farm) / GrowSeconds * 3)),
         FarmStage.Dead => FirstRemainsLook,
         FarmStage.Spoiled => FirstRemainsLook + 1,
-        FarmStage.Uprooted => FirstRemainsLook + 2,
+        FarmStage.Uprooted => LastRemainsLook,
         _ => 0
     };
 

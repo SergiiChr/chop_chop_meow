@@ -804,7 +804,7 @@ public partial class WorldView : Node3D {
     private bool RayFarm(Vector3 origin, Vector3 direction, Thing farm, out float distance) {
         origin -= To3(farm.Pos);
         RayBox(origin, direction, Farms.HalfSize, .16f, out distance);
-        float height = World.Farms.CropLook(farm) switch { 2 => .23f, 3 => .62f, 4 => .95f, >= Farms.FirstRemainsLook => .4f, _ => 0 };
+        float height = World.Farms.CropLook(farm) switch { 2 => .23f, 3 => .62f, Farms.RipeLook => .95f, >= Farms.FirstRemainsLook => .4f, _ => 0 };
         if (height > 0 && RayBox(origin, direction, 2.6f, height, out float crop)) distance = Math.Min(distance, crop);
         return distance < float.MaxValue;
     }
@@ -2430,9 +2430,7 @@ public partial class WorldView : Node3D {
                 // A plot first drawn after loading can still show the crop last seen there.
                 var seenCrop = !live && SurfaceFirstPerson ? World.Remembered(t.Id) : t;
                 int look = seenCrop == null ? 0 : World.Farms.CropLook(seenCrop);
-                farm.Soil.Show(live ? World.Farms.WaterLevel(t) : 0, look > 0);
-                farm.Crops[0].Visible = look > 0;
-                for (int i = 1; i < farm.Crops.Length; i++) farm.Crops[i].Visible = look == i + 1;
+                farm.ShowCrop(look, live ? World.Farms.WaterLevel(t) : 0);
                 break;
             case PackerProp packer:
                 // Remembered stations carry no inventory, so they keep the crates they had when last seen.

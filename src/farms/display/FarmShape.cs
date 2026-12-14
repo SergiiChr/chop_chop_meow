@@ -10,11 +10,10 @@ internal static class FarmShape {
     private static float RowZ(int row) => (row - (Rows - 1) / 2f) * .54f;
 
     private static ArrayMesh? soil;
-    private static readonly ArrayMesh?[,] crops = new ArrayMesh?[3, 3];
-    private static readonly ArrayMesh?[,] remains = new ArrayMesh?[3, 3];
+    private static readonly ArrayMesh?[,] fields = new ArrayMesh?[Farms.LastRemainsLook - 1, 3];
     public static Mesh Soil => soil ??= BuildSoil();
-    public static Mesh Crop(int stage, int variant) => crops[stage, variant] ??= BuildField(stage, variant);
-    public static Mesh Remains(int damage, int variant) => remains[damage, variant] ??= BuildRemains((FarmStage)((int)FarmStage.Dead + damage), variant);
+    public static Mesh Field(int look, int variant) => fields[look - 2, variant] ??= look < Farms.FirstRemainsLook
+        ? BuildField(look - 2, variant) : BuildRemains((FarmStage)((int)FarmStage.Dead + look - Farms.FirstRemainsLook), variant);
     public static readonly StandardMaterial3D Earth = ModelKit.Scanned(Scan.Soil, 1);
     // Thin plant leaves are deliberately two-sided; solid stems and grain heads share the same cached material.
     public static readonly StandardMaterial3D Foliage = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .9f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
