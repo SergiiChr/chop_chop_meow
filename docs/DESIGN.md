@@ -2571,7 +2571,15 @@ The passage uses the same daylight through the mouth as the utility tunnel. Step
 
 Players and up to `Mine.Workers` assigned miners work the same face with pickaxes.
 `Mines.Excavate` advances it by `MinePassage.AdvancePerStone` per piece, up to the rock limit, and puts that stone into the mine output.
-The host saves and sends `Thing.MineExcavated` and partial work in `Thing.Progress`.
+`MineOre` keeps the cliff's ore type and a fixed total of 1,200 units, with two 64-unit surface deposits and eight 134-unit deposits inside the mine.
+The nearer iron cliff supplies the bars for the first mine frame, reinforced furnace, anvil and steel batch through the existing smelting recipes.
+Two surface deposits at each cliff preserve access before the frame is fitted.
+An advancing face exposes each interior deposit at a fixed depth and puts no ore into the stone output.
+A player works the deposit with a pickaxe from inside the passage. A worker assigned to Gather goes through the entrance, works the deposit and carries its ore to accepting storage.
+`MineOre.MaximumRecoverableAt` gives the survey the original mine reserve by item at a `Cliff`. Surface ore and loose pieces are outside that reserve.
+A surface deposit's loose chips come out of its supply.
+The host saves and sends `Thing.MineExcavated`, partial face work in `Thing.Progress`, and each exposed deposit's remaining ore and `Thing.MineDepositOf`.
+Spent deposits keep their records. A fully excavated passage with no ore left is exhausted.
 Workers use different places across the face, visibly step forward as it recedes, then walk out through the mouth when carrying stone.
 The mine stops advancing when stone output is full and reports once if there is nowhere to take it.
 The fitted frame drops Build duties and keeps Haul and Mine. `MinePanel` lights the hard hats for workers at the face.

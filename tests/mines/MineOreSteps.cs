@@ -1,0 +1,31 @@
+using ChopChopMeow;
+using static Checks;
+using static SetupSteps;
+
+/// <summary>Hands-on work at a face and the ore it uncovers.</summary>
+internal static class MineOreSteps {
+    public static void ExcavateLayer(World world, Thing mine) {
+        var passage = new MinePassage(mine);
+        world.Player = passage.At(passage.OpenLength - .82f);
+        world.ResetGather();
+        int depth = mine.MineExcavated;
+        world.Gather(mine, 2);
+        Require(mine.MineExcavated == depth + 1, $"one pickaxe stroke at {passage.OpenLength} m must excavate another layer");
+    }
+
+    public static int WorkOreToExhaustion(World world, Thing mine, Thing deposit) {
+        var passage = new MinePassage(mine);
+        world.Player = passage.At(passage.Depth(deposit.Pos));
+        string item = World.ResourceItem(deposit);
+        int taken = 0;
+        while (deposit.Remaining > 0) {
+            world.ResetGather();
+            int before = deposit.Remaining;
+            world.Gather(deposit, world.Data.GatherSeconds);
+            int got = Drop(world, item);
+            Require(got > 0 && got == before - deposit.Remaining, $"the backpack must receive all {item} that leaves the deposit");
+            taken += got;
+        }
+        return taken;
+    }
+}

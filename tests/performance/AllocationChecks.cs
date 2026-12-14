@@ -194,9 +194,12 @@ public static class AllocationChecks {
         var world = WorkingMine(data, out var mine);
         Work(world, 12, () => world.Workers.All(w => w.WorkState == WorkerWorkState.Digging));
         Require(world.Workers.All(w => w.WorkState == WorkerWorkState.Digging), "the crew must reach the face before measuring");
+        // Advance to an exposed deposit. The following 19 layers measure steady excavation between deposit creation events.
+        void ExcavateTick() { world.Tick(1 / 60f); Fed(world); mine.Output!.Clear(); }
+        for (int tick = 0; tick < 4800 && mine.MineExcavated < 70; tick++) ExcavateTick();
+        Require(mine.MineExcavated == 70, "the crew must expose the deposit before measuring steady excavation");
         var before = new MinePassage(mine);
-        // Emptying the output keeps the crew excavating and following the face.
-        Check("tick: miners at the face", () => { world.Tick(1 / 60f); Fed(world); mine.Output!.Clear(); }, warmup: 1200);
+        Check("tick: miners at the face", ExcavateTick, warmup: 0);
         var passage = new MinePassage(mine);
         Require(passage.OpenLength > before.OpenLength && world.Workers.All(w => passage.Contains(w.Pos) && passage.Depth(w.Pos) > before.OpenLength),
             $"the crew must excavate and walk past the old face during the measured ticks, with the passage growing from {before.OpenLength} to {passage.OpenLength} m");

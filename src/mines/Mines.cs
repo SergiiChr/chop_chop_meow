@@ -68,6 +68,15 @@ public sealed class Mines(World world) {
     public static string Ore(Thing mine) => World.ResourceItem(Cliff.Nearest(mine.Pos).Ore);
     public static string Name(Thing mine) => Cliff.Nearest(mine.Pos).Ore switch { ThingKind.Iron => "iron mine", ThingKind.Coal => "coal mine", ThingKind.Tin => "tin mine", var ore => $"{ore.Id()} mine" };
 
+    internal MinePassage? DepositPassage(Thing deposit) =>
+        world.Find(deposit.MineDepositOf) is { Kind: ThingKind.Mine, MineStage: MineStage.Open } mine ? new MinePassage(mine) : null;
+
+    internal bool HasExposedOre(Thing mine) {
+        foreach (var deposit in world.ThingsOf(Cliff.Nearest(mine.Pos).Ore))
+            if (deposit.MineDepositOf == mine.Id && deposit.Remaining > 0) return true;
+        return false;
+    }
+
     public float StageSeconds => world.Data.Mine.StageWorkdays * world.Data.WorkdaySeconds;
     /// <summary>Materials the site still needs before its frame can go in.</summary>
     private Dictionary<string, int> Needs(Thing mine) {
@@ -157,6 +166,7 @@ public sealed class Mines(World world) {
         mine.Progress = 0;
         mine.MineExcavated++;
         mine.Output!.Add("stone", 1);
+        MineOre.Expose(world, mine);
         mine.Rounds++;
         world.Got("stone");
     }
@@ -166,7 +176,7 @@ public sealed class Mines(World world) {
         if (mine.Progress < StageSeconds) return;
         mine.MineStage = MineStage.Open; mine.Progress = 0; mine.Rounds++;
         world.DropJob(mine, JobKind.Build);
-        world.Say($"The {Name(mine)} is open. Excavate the rock face with a pickaxe or assign miners.");
+        world.Say($"The {Name(mine)} is open. Excavate the rock face to expose ore deposits.");
     }
 
     internal void Tick(Thing mine) {
