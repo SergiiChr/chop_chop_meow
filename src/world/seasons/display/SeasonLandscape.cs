@@ -48,6 +48,7 @@ public partial class WorldView {
         if (!tree.Canopy.Visible) return;
         var look = LookFor(season);
         var material = Tree3DShape.ForSeason(source, spruce ? look.Spruce : species == Tree3DShape.Birch ? look.Birch : look.Oak);
+        if (tree.LeafShadow is { } shadow) shadow.MaterialOverride = material;
         for (int part = 0; part < tree.SwayParts.Length; part++) {
             if (tree.SwayParts[part].Mesh != leaves) continue;
             tree.SwayParts[part] = (leaves, material);

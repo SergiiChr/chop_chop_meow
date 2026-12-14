@@ -36,7 +36,7 @@ public sealed class TreeProp : Prop {
     public Node3D Sway = null!;
     /// <summary>Leaf cards and their shadows for a tree that changes with the seasons.</summary>
     internal Node3D? Canopy;
-    internal MeshInstance3D? Leaves;
+    internal MeshInstance3D? Leaves, LeafShadow;
     internal ShaderMaterial? LeafMaterial;
     public Node3D? Nub;
     public int Stage = -1;
@@ -616,7 +616,7 @@ public static class WorldModels {
         }
         if (BadlandsGrowth.Dry(thing)) BadlandsPlants.Dry(prop.Canopy ?? sway);
         prop.LeafMaterial = prop.Leaves?.MaterialOverride as ShaderMaterial;
-        PreserveShadows(sway);
+        prop.LeafShadow = PreserveShadows(sway, prop.Leaves);
         Tree3DShape.AddShadowCore(prop.Canopy ?? sway, leaves);
         prop.SwayParts = FadeParts(sway);
         return prop;
