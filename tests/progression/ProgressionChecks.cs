@@ -16,8 +16,30 @@ using static ProgressionSteps;
 /// </summary>
 public static class ProgressionChecks {
     public static void Run(GameData data) {
+        Test(CheckSplitWoodStartsWoodworking, data);
         Test(CheckEverythingIsReachableFromFreshStart, data);
         Test(CheckPlayerProgressesFromRawMaterialsToFirstAutomation, data);
+    }
+
+    /// <summary>The chisel shapes split Wood into parts, the bench and crate need split Wood, and only sawing makes planks.</summary>
+    private static void CheckSplitWoodStartsWoodworking(GameData data) {
+        var world = EmptyWorld(data);
+        Give(world, "wood", 17);
+        Give(world, "stone_chisel");
+        Require(!world.Craft("planks"), "a chisel should not be able to make Wood planks by hand");
+        CraftByHand(world, "wood_parts", 1);
+        Require(world.Backpack["wood_parts"] == 2, "a chisel should make two Wood parts from one Wood");
+        CraftByHand(world, "wood_hammer", 1);
+        var bench = BuildAt(world, ThingKind.Bench, Site(28, 28));
+        Require(world.Backpack["wood"] == 6, "the Crafting bench should cost ten Wood");
+        world.Player = bench.Pos + new Vector2(1.2f, 0);
+        Require(world.SlotTool(bench, "wood_hammer"), "the Wooden mallet should fit the bench");
+        world.QueueBatch(bench, "crate");
+        CompleteBatches(world, bench, "crate", 1);
+        world.Collect(bench);
+        Require(world.Backpack["crate"] == 1 && world.Backpack["wood"] == 0, "the Wooden mallet should make the standard Wood crate from six Wood");
+        world.QueueBatch(bench, "planks");
+        Require(bench.Batches == 0 && data.RecipeOf("planks") == null, "Wood planks should have no chisel recipe at the bench");
     }
 
     /// <summary>
@@ -35,6 +57,7 @@ public static class ProgressionChecks {
             foreach (var ore in new[] { "iron_ore", "coal", "tin_ore", Saltpeter.Item }) if (HasTool("pickaxe")) grew |= have.Add(ore);
             // Crates of berries sold at a signpost buy what Town sells, the first pickaxe among it.
             if (built.Contains(ThingKind.Signpost) && have.Contains("crate") && have.Contains("berries")) foreach (var item in data.Market.Buys.Keys) grew |= have.Add(item);
+            if (have.Contains(HandheldSaw.Item) && HasTool("axe")) grew |= have.Add("planks");
             if (HasTool("rake")) grew |= have.Add("leaves");
             if (HasTool("net")) grew |= have.Add("firebug");
             if (HasTool("shovel")) grew |= have.Add("sand");
@@ -61,10 +84,11 @@ public static class ProgressionChecks {
         Require(unreachable.Count == 0, $"everything should be reachable from a fresh start: {string.Join(", ", unreachable)}");
         // Town never takes the tools that make crates, so selling cannot strand the player.
         Require(!data.Market.Sells.Keys.Any(id => id is "stone_chisel" or "wood_hammer"), "bootstrap tools must not be sellable");
-        // The first pickaxe, and a lost axe, are bought with berry money; a crate needs only planks and a mallet.
+        // The starter tools are bought with berry money. Making the crates needs Wood and a Wooden mallet.
         Require(data.Market.Sells.ContainsKey("berries"), "berries must be sellable");
         Require(data.Market.Buys.ContainsKey("steel_axe"), "an axe must be buyable");
         Require(data.Market.Buys.ContainsKey("steel_pick"), "a pickaxe must be buyable");
+        Require(fresh.LotPrice(HandheldSaw.Item) == 49 && 4 * CrateSells(data, "berries") >= 49, "four full berry crates at full price should fund a 49-coin handheld saw");
         Require(data.Market.Buys.ContainsKey("steel_hammer"), "a steel hammer must be buyable: the anvil needs one to make the steel parts it is made of");
         Require(fresh.LotPrice("steel_pick") <= 4 * CrateSells(data, "berries"), "four crates of berries should pay for the first pickaxe");
     }
@@ -79,12 +103,13 @@ public static class ProgressionChecks {
 
         var tree = world.Add(ThingKind.Tree, Site(8, 8), 300);
         var stone = world.Add(ThingKind.Stone, Site(8, 14), 300);
-        var bush = world.Add(ThingKind.Berries, Site(14, 8), 90);
+        var bush = world.Add(ThingKind.Berries, Site(14, 8), 150);
         var iron = world.Add(ThingKind.Iron, Site(12, 14), 120);
         var coal = world.Add(ThingKind.Coal, Site(16, 8), 120);
         Require(world.GatherBlock(iron)?.Contains("pickaxe") == true && world.GatherBlock(coal)?.Contains("pickaxe") == true, "deposits should wait for a pickaxe the player does not start with");
         var bench = MakeCratesFromGatheredMaterials(world, tree, stone, bush);
         var sign = BuyFirstPickaxeWithBerryCrates(world, iron);
+        BuySawWithBerryCrates(world, sign);
         BuySteelHammerWithBerryCrates(world, sign);
         MakeSteelToolsFromMinedOre(world, stone, iron, coal, bench);
         var offer = SellSteelToolForTheFirstHire(world, sign);

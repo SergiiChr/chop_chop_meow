@@ -15,8 +15,7 @@ Buildings are DIY:
 - a plywood storage box
 - a dropped canvas backpack
 - an anvil on a welded stand, with its slotted steel hammer lying on the stand in front of it while nobody swings it
-- a crafting bench with its slotted chisel, hammer and mortar, the hammer gone from its top while someone swings it
-  and the mortar while someone grinds with it
+- a rough-hewn Crafting bench with thick split-timber slabs on splayed legs, a vise, and slotted tools that leave the top while someone uses them
 - slatted wood crates
 - a market post with a mailbox
 - a fieldstone campfire
@@ -50,6 +49,7 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/world/display/WorldModels.cs` — world objects, wolf carcass and trade cart.
 - `src/jobs/heavy_carry/display/HeavyCarryProp.cs` — the cut-barked Log and steel I-beam, with the same dimensions and grips on the ground and in two carriers’ hands.
 - `src/resources/wood/display/FallenTrunkProp.cs` — the fallen trunk lying at the ground's slope, with the cut at the stump end and snapped branches toward the tip.
+- `src/buildings/display/BenchShape.cs` — the Crafting bench's split-timber top with bark edges, trimmed legs and wooden pegs. The vise and slotted tools sit on its hewn face.
 - `src/resources/wood/display/HandheldSawShape.cs` — the handheld saw's closed wooden grip and tapered steel blade. Its full silhouette fits the icon, and the same model hangs in the tool station and follows the player's right hand. Sawn Wood planks lie lengthwise where the Log was.
 - `src/ferry/display/FerryModel.cs` — the ferry to Town: a welded steel workboat with a plank deck, a plywood cabin under
   a corrugated roof, an outboard motor, tyres for fenders and a ramp at the bow that drops onto the landing.

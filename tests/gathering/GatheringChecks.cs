@@ -153,7 +153,7 @@ public static class GatheringChecks {
     private static void CheckCarriedGoodsGoToTheNearestOfAStationAndFilteredStorage(GameData data) {
         var world = EmptyWorld(data);
         var tree = world.Add(ThingKind.Tree, new Vector2(10, 10), 4000);
-        var near = Bench(world, new Vector2(12, 10), "planks");
+        var near = Bench(world, new Vector2(12, 10), "wood_parts");
         var asking = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(20, 10)));
         asking.Inventory.Filter("wood", false, true);
         var open = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(11, 12)));
@@ -656,7 +656,7 @@ public static class GatheringChecks {
         var world = EmptyWorld(data);
         var leaves = world.Add(ThingKind.LeafSpot, new Vector2(10, 12), 12);
         world.Player = new Vector2(12, 10); world.Look();
-        var bench = Bench(world, new Vector2(14, 10), "planks", "steel_chisel");
+        var bench = Bench(world, new Vector2(14, 10), "wood_parts", "steel_chisel");
         bench.Inventory.Add("wood", 4);
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(16, 12)));
         chest.Inventory.Add("wood", 20);

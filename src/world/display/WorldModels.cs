@@ -880,12 +880,12 @@ public static class WorldModels {
         return prop;
     }
 
-    /// <summary>A plank-topped workbench with a lower shelf and a vise; slotted tools lie on the top.</summary>
+    /// <summary>A rough-hewn Crafting bench with a vise and slotted tools on its split-timber top.</summary>
     private static BenchProp Workbench() {
         var prop = new BenchProp();
         var body = prop.Body;
         var steel = Metal("4a4d50", .4f, .6f);
-        Add(body, BenchShape.Wood, BenchShape.Timber, Vector3.Zero);
+        Add(body, BenchShape.WorkbenchTimber, BenchShape.Timber, Vector3.Zero);
         Add(body, BenchShape.Vise, BenchShape.Steel, Vector3.Zero);
         Cylinder(body, .014f, .014f, .19f, new Vector3(.35f, .86f, .37f), steel, new Vector3(90, 0, 0), 10);
         Cylinder(body, .012f, .012f, .15f, new Vector3(.35f, .86f, .46f), steel, sides: 10);

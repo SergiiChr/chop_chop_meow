@@ -31,7 +31,7 @@ public static class WadingSteps {
     /// </summary>
     public static float WorkerWalkAlongTheBeach(World world, float seconds) {
         var from = LowTideEdge(-4);
-        var bench = WorkerSteps.Bench(world, LowTideEdge(8), "planks", "stone_chisel");
+        var bench = WorkerSteps.Bench(world, LowTideEdge(8), "wood_parts", "stone_chisel");
         bench.Inventory.Add("wood", 4);
         var worker = AddWorker(world, from);
         world.SetDuty(worker, bench, JobKind.Produce, true);

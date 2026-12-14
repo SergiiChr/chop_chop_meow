@@ -5,6 +5,8 @@ Prices, wages and demand live in `src/world/model/GameTables.cs`.
 
 To tune: change the data, run the tests, and read those lines before and after.
 
+A Crafting bench costs 10 Wood. It makes a Wood crate from 6 Wood with a Wooden mallet in 10 base seconds. A chisel makes 2 Wood parts from 1 Wood in 10 base seconds, by hand or at the bench.
+
 At the crafting bench, one stone makes two stone bricks and one gravel with a steel chisel, or ten gravel with a
 steel hammer. Either recipe takes 10 base seconds.
 
@@ -39,7 +41,7 @@ A crate's chain cost is:
 
 - the worker-days of every step, measured by running real workers through whole days (gathering, water, each station), at a worker-day's cost (section 2);
 - the coins spent buying what a harvest uses up: a farm plot sows 1 seed and 1 fertilizer, gets 2 seeds back and buys the fertilizer;
-- the crate itself, made from planks, and packing it at a packing station, measured the same way: one worker packs 19 crates a day.
+- the Wood crate itself, made from split Wood, and packing it at a packing station, measured the same way: one worker packs 19 crates a day.
 
 The estimate leaves out deliveries between stations, watering trips to farm plots and hauling to market.
 

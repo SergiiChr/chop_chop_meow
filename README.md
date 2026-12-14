@@ -678,7 +678,7 @@ A leaf spot holds one or two acorns and replaces one every ten in-game days unti
 
 ## Progression
 
-The opening progression prioritizes water, shelter and fire, then hand gathering with the starting steel axe: chisel, planks, mallet, bench and crates; sell berries at a trading post for the first pickaxe; then work toward steel.
+In a new settlement, secure water, shelter and fire first. Fell a tree with the starting axe, cut its fallen trunk into Logs and split a grounded Log into Wood. Build a Crafting bench from split Wood. Knap a Stone chisel to carve Wood parts for a Wooden mallet, then use the mallet at the bench to make Wood crates. Fill the crates with berries and sell them at the Trading post. Buy a handheld saw for Wood planks or a steel pickaxe to start mining.
 
 ### Buildings
 
@@ -696,7 +696,7 @@ Those spots stay clear of other buildings.
 | Farm plot | 8 wood |
 | Gravel path, one tile | 4 gravel |
 | Trading post | 10 wood, 4 stone |
-| Crafting bench | 10 planks |
+| Crafting bench | 10 Wood |
 | Tool station | 8 planks, 4 stone |
 | Packing station | 8 planks, 4 wood |
 | Stone furnace | 16 stone, 6 wood |
@@ -789,7 +789,7 @@ the mortar: walking stands you up and pauses it until you stop.
 Recipes are grouped by what they make; one that needs a tool you do not carry names it on its card.
 
 A stone chisel takes 2 stone and no tool.
-With a chisel you carve planks (1 wood → 4), wood parts (1 wood → 2), a wooden mallet and torches (3 wood).
+With a chisel you carve Wood parts (1 Wood → 2), a Wooden mallet (1 Wood part) and torches (3 Wood).
 
 ### Recipe map
 
@@ -834,15 +834,15 @@ An item discovered while the map is open reveals its name and icon without reope
 
 ### Crafting bench
 
-The crafting bench costs 10 planks, works twice as fast and must be worked like the anvil, by you or an assigned worker.
+The rough-hewn Crafting bench costs 10 Wood. It works twice as fast as hand crafting and needs you or an assigned worker.
 It has a chisel slot, a hammer slot and a mortar slot, and a slotted tool's speed multiplies its rate.
 You can also work the bench with a tool from your backpack, and the faster of that and the slotted one counts; a worker needs the tool slotted.
 
-It makes what the menu's chisel makes (planks, wood parts, the mallet, torches and the mortar), plus these, all with any hammer:
+Use a chisel to carve Wood parts, a Wooden mallet, torches or a mortar. Use a hammer for these recipes:
 
 | Recipe | Takes |
 | --- | --- |
-| Crate | 6 planks |
+| Wood crate | 6 Wood |
 | Steel axe, pickaxe, shovel, hammer | see Steel tools below |
 | Steel chisel | 1 steel part + 1 wood part |
 | Rake | 1 steel part + 2 wood parts |

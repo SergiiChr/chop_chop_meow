@@ -53,13 +53,13 @@ public static class BuildingChecks {
     private static void CheckDismantlingWhatDoesNotFitLeavesItInABox(GameData data) {
         var world = EmptyWorld(data);
         world.Player = new Vector2(20, 20);
-        Give(world, "planks", 10);
+        Give(world, "wood", 10);
         var bench = world.Construction.Build(ThingKind.Bench, world.Player + new Vector2(2, 0))!;
         Give(world, "stone", 24 * 64);
-        Require(world.Backpack.Room("planks") == 0, "the fixture should fill the backpack");
+        Require(world.Backpack.Room("wood") == 0, "the fixture should fill the backpack");
         Require(world.Construction.Dismantle(bench), "the player should dismantle a bench in reach");
         var box = world.Things.Single(t => t.Kind == ThingKind.Grave);
-        Require(box.Inventory["planks"] == 10 && box.Pos == bench.Pos, "the planks that do not fit should wait in a recovery box where the bench stood");
+        Require(box.Inventory["wood"] == 10 && box.Pos == bench.Pos, "the Wood that does not fit should wait in a recovery box where the bench stood");
     }
 
     private static void CheckBuildingPlacementTakesANearbyClearTileAndSpendsItsCost(GameData data) {

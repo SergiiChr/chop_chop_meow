@@ -857,9 +857,9 @@ The intended fresh-start loop starts by securing water, shelter and fire, then u
 
 1. Collect water, wood, stone and berries; build a cabin and campfire before dusk.
 2. Fell trees with the starting steel axe, cut the fallen trunks into Logs and split grounded Logs into Wood. Pick up loose stones and gather berries by hand.
-3. Knap a stone chisel, then carve planks and a mallet.
-4. Build a crafting bench and make crates there.
-5. Build a trading post and sell crates of berries for a steel pickaxe.
+3. Build the rough-hewn Crafting bench with 10 Wood. Knap a Stone chisel and carve Wood parts for a Wooden mallet.
+4. Use the Wooden mallet at the bench to make a Wood crate from 6 Wood.
+5. Build a Trading post and sell crates of berries for a handheld saw and a steel pickaxe. Saw grounded Logs for Wood planks.
 6. Mine iron and coal, and smelt iron in a stone furnace.
 7. Build and operate a reinforced furnace (`reinforced`) to make steel.
 8. Buy a steel hammer with more crates of berries, slot it in the anvil, hammer steel into steel parts there and make
@@ -1721,7 +1721,7 @@ Every tool and its parts stay reachable, which `CheckEverythingIsReachableFromFr
 - a chisel is always 2 stone away;
 - a mallet is a wood part;
 - neither is sellable;
-- the first pickaxe or a lost axe is bought with coins from berry crates.
+- the handheld saw, the first pickaxe or a lost axe is bought with coins from berry crates.
 
 ### Crafting and stations
 

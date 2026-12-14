@@ -5,6 +5,7 @@ using static Checks;
 using static SetupSteps;
 using static PlayerSteps;
 using static WorldSteps;
+using static GatheringSteps;
 
 /// <summary>Steps of the playthrough from a fresh start: its stages, and selling at the trading post and buying from it.</summary>
 internal static class ProgressionSteps {
@@ -32,31 +33,24 @@ internal static class ProgressionSteps {
 
     /// <summary>A stone chisel from loose stones opens wood crafting by hand, which leads to the bench, its mallet and crates.</summary>
     public static Thing MakeCratesFromGatheredMaterials(World world, Thing tree, Thing stone, Thing bush) {
-        GatherUntil(world, tree, "wood", 76);
+        GatherUntil(world, tree, "wood", 128);
         Require(world.GatherBlock(stone)?.Contains("pickaxe") == true, "a boulder should wait for a pickaxe the player does not start with");
         // A chisel and the trading post that sells the first pickaxe take 6 stone, picked up loose.
         for (int i = 0; i < 6; i++) PickUp(world, world.Add(ThingKind.LooseStone, Site(4 + i, 4), 1));
-        // Four crates of berries buy the first pickaxe and two more the steel hammer.
-        // A seventh goes with the first steel tool sold.
-        GatherUntil(world, bush, "berries", 84);
+        // Four crates buy the pickaxe, four buy the saw, two buy the steel hammer and one goes with the first steel tool sold.
+        GatherUntil(world, bush, "berries", 132);
 
         CraftByHand(world, "stone_chisel", 1);
-        CraftByHand(world, "planks", 6);
-        // Two more for the second crate of the first steel tool sale, which carries the seventh crate of berries.
-        CraftByHand(world, "planks", 7);
-        // Three more for the two crates of berries that buy the steel hammer.
-        CraftByHand(world, "planks", 3);
         CraftByHand(world, "wood_parts", 2);
         CraftByHand(world, "wood_hammer", 1);
-        Require(world.Backpack["planks"] == 64, "hand crafting should turn wood into planks");
         Require(world.Backpack["wood_parts"] == 3, "hand crafting should turn wood into parts");
         Require(world.Backpack["wood_hammer"] == 1, "hand crafting should turn wood into a mallet");
         var bench = BuildAt(world, ThingKind.Bench, Site(28, 28));
         Require(world.SlotTool(bench, "wood_hammer") && world.BenchTool(bench, "hammer") == "wood_hammer", "the mallet should go into the bench's hammer slot");
-        world.QueueBatch(bench, "crate", 6);
-        CompleteBatches(world, bench, "crate", 6);
+        world.QueueBatch(bench, "crate", 10);
+        CompleteBatches(world, bench, "crate", 10);
         world.Collect(bench);
-        Require(world.Backpack["crate"] == 6 && world.Reached("crate"), "the bench should make crates from planks with the mallet slotted");
+        Require(world.Backpack["crate"] == 10 && world.Reached("crate"), "the bench should make crates from split Wood with the Wooden mallet slotted");
         return bench;
     }
 
@@ -70,11 +64,19 @@ internal static class ProgressionSteps {
         return sign;
     }
 
+    /// <summary>Sells another four berry crates after Town has restocked its demand and buys the handheld saw.</summary>
+    public static void BuySawWithBerryCrates(World world, Thing sign) {
+        Work(world, world.Data.DaySeconds, () => world.UnitPrice("berries", buying: false) >= world.Data.Market.Goods["berries"].Price);
+        SellCrates(world, sign, "berries", 4);
+        BuyOne(world, sign, HandheldSaw.Item);
+    }
+
     /// <summary>
     /// Two more crates of berries buy the steel hammer the anvil needs, which only Town sells before there are
     /// steel parts.
     /// </summary>
     public static void BuySteelHammerWithBerryCrates(World world, Thing sign) {
+        Work(world, world.Data.DaySeconds, () => world.UnitPrice("berries", buying: false) >= world.Data.Market.Goods["berries"].Price);
         SellCrates(world, sign, "berries", 2);
         BuyOne(world, sign, "steel_hammer");
     }
@@ -135,13 +137,13 @@ internal static class ProgressionSteps {
         CompleteBatches(world, bench, "crate", 2);
         world.Collect(bench);
         Require(world.Backpack["steel_pick"] == 2, "the bench should craft a steel pickaxe from steel parts");
-        Require(world.Backpack["crate"] == 2, "the bench should craft crates from planks");
+        Require(world.Backpack["crate"] == 2, "the bench should craft crates from split Wood");
     }
 
     /// <summary>A crate of the steel pickaxe and one of berries sell for enough to hire a worker and pay their first wage.</summary>
     public static HireOffer SellSteelToolForTheFirstHire(World world, Thing sign) {
         var data = world.Data;
-        // The seventh crate of berries goes along, so the sale covers the hire and the worker's first wage.
+        // One more crate of berries goes along, so the sale covers the hire and the worker's first wage.
         LoadCrate(world, sign, "berries", data.CrateCapacity);
         LoadCrate(world, sign, "steel_pick", 1);
         Require(world.Backpack["crate"] == 0, "both crates the bench made should be on the cart");
@@ -170,9 +172,17 @@ internal static class ProgressionSteps {
         for (int i = 0; i < 4000 && !world.OnDuty(worker!); i++) { SafeTick(world, Step); RemoveWolves(world, _ => true); }
         var chest = TakeEverything(world, BuildAt(world, ThingKind.Chest, Site(37, 25)));
         // A woodcutter takes an axe from a tool station, so the player racks theirs: a station is 8 planks and 4 stone.
-        GatherUntil(world, tree, "wood", 2);
         GatherUntil(world, stone, "stone", 4);
-        CraftByHand(world, "planks", 2);
+        var treeForPlanks = world.Add(ThingKind.Tree, Site(36, 19), 42);
+        HoldGather(world, treeForPlanks, 20);
+        HoldGather(world, world.ThingsOf(ThingKind.FallenTrunk).Single(t => t.OfTree == treeForPlanks.Id), 6);
+        var log = world.ThingsOf(ThingKind.Log).First(t => t.OfTree == treeForPlanks.Id);
+        world.Me.Selected = HandheldSaw.Item;
+        world.Player = HandheldSaw.Stand(world, log, world.Player)!.Value;
+        world.Gather(log, 8);
+        PickUp(world, world.ThingsOf(ThingKind.LoosePlanks).Single());
+        Require(world.Backpack["planks"] == 20, "a full Log should supply twenty Wood planks for the tool station");
+        world.Me.Selected = "";
         var station = TakeEverything(world, BuildAt(world, ThingKind.Toolstation, Site(37, 28)));
         Require(world.Transfer(world.Backpack, station.Inventory, "steel_axe", 1) == 1, "the player should rack their axe in the tool station");
         var workerTree = world.Things.FirstOrDefault(t => t.Kind is ThingKind.Tree or ThingKind.Log && t.Remaining > 0);

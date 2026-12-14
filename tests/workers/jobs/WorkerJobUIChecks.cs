@@ -79,7 +79,7 @@ public partial class Game {
         var amber = AddWorker(Hosted, workerSpot); amber.Name = "Amber";
         var rowan = AddWorker(Hosted, workerSpot); rowan.Name = "Rowan";
         Hosted.SetDuty(bramble, bench, JobKind.Produce, true);
-        Hosted.SetRecipe(bench, "planks");
+        Hosted.SetRecipe(bench, "wood_parts");
         await OpenWorkerAssignment(bench, JobKind.Haul, rowan);
         var fullCrew = VisibleWorkerRows().ToArray();
         await Click("worker_search");
@@ -92,7 +92,7 @@ public partial class Game {
             "a case-insensitive match inside each name, keeping the workers sorted by job count", 2);
         await KeyStroke(Key.Left);
         Hosted.SetRecipe(bench, "crate");
-        await Until(() => Named("input_planks") is { Visible: true }, "the bench displaying the crate recipe's plank slot", 2);
+        await Until(() => Named("input_wood") is { Visible: true }, "the bench displaying the crate recipe's Wood slot", 2);
         await Type("X");
         await Until(() => OnPage("worker_search") is LineEdit { Text: "MXB" } && !VisibleWorkerRows().Any() && panel.Workers.FindChildren("*", "Label", true, false).OfType<Label>()
             .Any(label => label.IsVisibleInTree() && label.Text == "No workers match."), "the empty search result", 2);
@@ -110,7 +110,7 @@ public partial class Game {
     private async Task CheckWorkerPageShowsWhatEachPlaceIsSetToMake() {
         var (bench, worker) = await OpenBenchWorkerPage();
         Texture2D? Made() => OnPage($"made_{bench.Id}") is { Visible: true } cup ? cup.GetChild<TextureRect>(0).Texture : null;
-        await Until(() => Made() == Icons.Of("planks"), "the bench's jobs showing planks", 2);
+        await Until(() => Made() == Icons.Of("wood_parts"), "the bench's jobs showing Wood parts", 2);
         Hosted.SetRecipe(bench, "crate");
         await Until(() => Made() == Icons.Of("crate"), "the bench's jobs following it to crates", 2);
         await CloseWorkerPage(bench, worker);

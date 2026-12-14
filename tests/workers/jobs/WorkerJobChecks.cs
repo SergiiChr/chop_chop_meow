@@ -41,14 +41,14 @@ public static class WorkerJobChecks {
     /// <summary>With no storage at all, the wood a crafter cuts goes into the table, and they saw it all before cutting more.</summary>
     private static void CheckWorkerGoesBackToTheFirstJobAfterOneDeliveryOfTheNext(GameData data) {
         var world = EmptyWorld(data);
-        var bench = Bench(world, new Vector2(10, 10), "planks", "steel_chisel");
+        var bench = Bench(world, new Vector2(10, 10), "wood_parts", "steel_chisel");
         var tree = world.Add(ThingKind.Tree, new Vector2(14, 10), 4000);
         var crafter = Staff(world, bench, JobKind.Produce);
         world.SetDuty(crafter, tree, JobKind.Gather, true);
         TakeEverything(world, world.Add(ThingKind.Toolstation, new Vector2(12, 12))).Inventory.Add("steel_axe", 1);
-        Work(world, 200, () => bench.Inventory["planks"] >= 8);
-        Require(bench.Inventory["planks"] >= 8, $"a crafter who also cuts wood should saw planks from the wood they brought: {bench.Inventory["planks"]} planks");
-        Require(world.ThingsOf(ThingKind.Log).Sum(log => log.Remaining) == 3988, "a crafter should go back to sawing after one load of Wood");
+        Work(world, 200, () => bench.Inventory["wood_parts"] >= 4);
+        Require(bench.Inventory["wood_parts"] >= 4, $"a crafter who also cuts wood should shape Wood parts from the wood they brought: {bench.Inventory["wood_parts"]} Wood parts");
+        Require(world.ThingsOf(ThingKind.Log).Sum(log => log.Remaining) == 3988, "a crafter should go back to crafting after one load of Wood");
     }
 
     private static void CheckBellowsWorkerStopsWhenThereIsNothingToSmelt(GameData data) {
@@ -86,8 +86,8 @@ public static class WorkerJobChecks {
     /// <summary>Haul at the first table has nothing to do until wood reaches storage; the crafter at the second finishes the batch under way, then hauls.</summary>
     private static void CheckACrafterLowerInTheListGivesWayAfterOneBatch(GameData data) {
         var world = EmptyWorld(data);
-        var first = Bench(world, new Vector2(10, 10), "planks");
-        var second = Bench(world, new Vector2(10, 16), "planks", "steel_chisel");
+        var first = Bench(world, new Vector2(10, 10), "wood_parts");
+        var second = Bench(world, new Vector2(10, 16), "wood_parts", "steel_chisel");
         second.Inventory.Add("wood", 5);
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(13, 13)));
         var worker = Staff(world, first, JobKind.Haul);
@@ -96,14 +96,14 @@ public static class WorkerJobChecks {
         Require(second.Processing, "with nothing to haul, the worker should work the second table");
         chest.Inventory.Add("wood", 40);
         FirstCarry(world, worker);
-        Require(worker.Bag["wood"] > 0 && second.Inventory["planks"] == 4 && !second.Processing,
-            $"the worker should finish the batch under way, one round, then haul for the first table: {second.Inventory["planks"]} planks made");
+        Require(worker.Bag["wood"] > 0 && second.Inventory["wood_parts"] == 2 && !second.Processing,
+            $"the worker should finish the batch under way, one round, then haul for the first table: {second.Inventory["wood_parts"]} Wood parts made");
     }
 
     private static void CheckASaveKeepsTheJobOrderGroupsAndTool(GameData data) {
         var world = EmptyWorld(data);
-        var a = Bench(world, new Vector2(10, 10), "planks");
-        var b = Bench(world, new Vector2(10, 16), "planks");
+        var a = Bench(world, new Vector2(10, 10), "wood_parts");
+        var b = Bench(world, new Vector2(10, 16), "wood_parts");
         var worker = Staff(world, a, JobKind.Produce, JobKind.Haul);
         world.SetDuty(worker, b, JobKind.Haul, true);
         GroupHauls(world, worker, b, a);

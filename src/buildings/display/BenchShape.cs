@@ -3,14 +3,65 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Shared fitted bench joinery, bevelled planks and a mounted bench vise, and the packing station's painted table.</summary>
+/// <summary>Rough-hewn Crafting bench, fitted Weapon station joinery, vise and painted Packing station table.</summary>
 internal static class BenchShape {
-    private static ArrayMesh? wood, vise, packing;
+    private static ArrayMesh? wood, workbenchTimber, vise, packing;
     public static Mesh Wood => wood ??= BuildWood();
+    public static Mesh WorkbenchTimber => workbenchTimber ??= BuildWorkbenchTimber();
     public static Mesh Packing => packing ??= BuildPacking();
     public static Mesh Vise => vise ??= BuildVise();
     public static readonly StandardMaterial3D Timber = ModelKit.Vertex(Surface.Wood, .85f);
     public static readonly StandardMaterial3D Steel = ModelKit.Vertex(Surface.Metal, .45f, .6f);
+
+    private static ArrayMesh BuildWorkbenchTimber() {
+        var s = new SurfaceTool(); s.Begin(Mesh.PrimitiveType.Triangles);
+        foreach (int x in new[] { -1, 1 })
+            foreach (int z in new[] { -1, 1 }) {
+                var foot = new Vector3(x * .48f, 0, z * .255f);
+                var shoulder = new Vector3(x * .405f, .72f, z * .215f);
+                Vector3[] CrossSection(Vector3 center, float width) => [
+                    center + new Vector3(-width, 0, -.024f), center + new Vector3(-.036f, 0, -width),
+                    center + new Vector3(.029f, 0, -width), center + new Vector3(width, 0, -.034f),
+                    center + new Vector3(width, 0, .039f), center + new Vector3(.025f, 0, width),
+                    center + new Vector3(-.032f, 0, width), center + new Vector3(-width, 0, .024f)
+                ];
+                TimberBetween(s, CrossSection(foot, .065f), CrossSection(shoulder, .077f), "8b623e", "62422d");
+            }
+        foreach (float z in new[] { -.218f, .218f })
+            Bevel(s, new Vector3(.98f, .12f, .105f), new Vector3(0, .657f, z), .018f, "946341");
+        foreach (float x in new[] { -.44f, .44f })
+            Bevel(s, new Vector3(.12f, .10f, .57f), new Vector3(x, .275f, 0), .013f, "785031");
+        Bevel(s, new Vector3(1, .085f, .11f), new Vector3(0, .27f, 0), .014f, "805436");
+
+        // Two split slabs are hewn flat for tools and the vise, with uneven bark left along the outer edges.
+        for (int side = 0; side <= 1; side++) {
+            float near = -.303f + side * .312f;
+            float far = near + .299f;
+            float left = side == 0 ? -.581f : -.553f, right = side == 0 ? .554f : .601f;
+            Vector3[] Slab(float y, float overhang) => [
+                new(left + .035f, y, near + .02f), new(left + .31f, y, near - overhang),
+                new(right - .29f, y, near + .006f), new(right - .027f, y, near - overhang),
+                new(right, y, far - .038f), new(right - .23f, y, far + overhang),
+                new(left + .3f, y, far - .005f), new(left, y, far + overhang)
+            ];
+            TimberBetween(s, Slab(.704f - side * .012f, -.016f), Slab(.815f, .012f), side == 0 ? "c29463" : "b38454", side == 0 ? "855634" : "785035");
+            for (int end = -1; end <= 1; end += 2)
+                Bevel(s, new Vector3(.041f, .009f, .041f), new Vector3(end * .407f, .815f, near + .083f), .003f, "825c3d");
+        }
+        return s.Commit();
+    }
+
+    private static void TimberBetween(SurfaceTool s, Vector3[] low, Vector3[] high, string cut, string bark) {
+        for (int i = 0; i < low.Length; i++) {
+            int next = (i + 1) % low.Length;
+            var edge = high[next] - high[i];
+            Quad(s, low[i], low[next], high[next], high[i], new Vector3(edge.Z, 0, -edge.X), i is 3 or 7 ? cut : bark);
+        }
+        for (int i = 1; i < low.Length - 1; i++) {
+            Triangle(s, low[0], low[i], low[i + 1], Vector3.Down, bark);
+            Triangle(s, high[0], high[i], high[i + 1], Vector3.Up, cut);
+        }
+    }
 
     private static ArrayMesh BuildWood() {
         var s = new SurfaceTool(); s.Begin(Mesh.PrimitiveType.Triangles);
