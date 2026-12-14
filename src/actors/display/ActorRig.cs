@@ -909,13 +909,13 @@ public sealed class ActorRig {
             ShownPose = RecoilAtGrips(ShownPose, reaction, Root.Rotation.Y, right, left);
             ShowTorso(ShownPose);
         }
-        ReachPumpGrip(left, right, weight);
+        ReachGripPair(left, right, weight);
         lastPumpGrip = (Fist(true), Fist(false));
     }
 
     /// <summary>Lowers the hands from where they last held the pump into the next action's arm pose.</summary>
     internal void ReleasePumpHandle(float weight) {
-        if (lastPumpGrip is { } grip) ReachPumpGrip(grip.Left, grip.Right, weight);
+        if (lastPumpGrip is { } grip) ReachGripPair(grip.Left, grip.Right, weight);
     }
 
     /// <summary>Adds a held instrument and the music's motion over the seated pose, without moving its hips or feet.</summary>
@@ -962,7 +962,13 @@ public sealed class ActorRig {
         }
     }
 
-    private void ReachPumpGrip(Vector3 leftGrip, Vector3 rightGrip, float weight) {
+    internal void HoldHeavyLoad(Pose pose, Vector3 left, Vector3 right, float lift) {
+        Show(pose, null, false);
+        ReachGripPair(Root.ToLocal(left), Root.ToLocal(right), Mathf.SmoothStep(0, .35f, lift));
+    }
+
+    /// <summary>Fits both fists to grips measured from the root of the posed rig.</summary>
+    internal void ReachGripPair(Vector3 leftGrip, Vector3 rightGrip, float weight = 1) {
         var fromBody = (hips.Transform * torso.Transform * chest.Transform).AffineInverse();
         Reach(true, leftGrip, shoulderL, elbowL);
         Reach(false, rightGrip, shoulderR, elbowR);

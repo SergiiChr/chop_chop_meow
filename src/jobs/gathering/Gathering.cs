@@ -41,14 +41,18 @@ internal class Gathering {
         string? tool = w.Tool == "" || rule?.Spares == world.ToolKind(w.Tool) ? null : w.Tool;
         if (spot.IsDug) {
             // What is dug up comes out whole; what does not fit in hand waits in the hole for the next load.
-            spot.Progress += dt * world.Speed(tool);
+            spot.Progress += dt * world.Speed(tool) * w.WorkRate;
             if (!World.DugOut(spot)) return true;
             world.Unearth(spot, w.Bag);
         } else {
-            w.Timer += dt;
+            w.Timer += dt * w.WorkRate;
             bool atOnce = rule?.TakenAtOnce == true;
             if (!atOnce && w.Timer < world.GatherTime(spot.Kind, tool)) return true;
             w.Timer = 0;
+            if (spot.Kind == ThingKind.Tree) {
+                if (world.ChopTree(spot, w.Pos, tool) is Thing log) World.MoveTo(w, spot.Id, log);
+                return true;
+            }
             int amount = atOnce ? spot.Remaining : Math.Min(spot.Remaining, World.GatherYield(spot.Kind));
             int took = item == Firebugs.Item ? world.Firebugs.Catch(w.Bag, amount) : w.Bag.Add(item, amount);
             spot.Remaining -= took;
@@ -56,13 +60,8 @@ internal class Gathering {
         }
         w.Loading = w.Bag.Room(item) > 0;
         if (spot.Remaining > 0) return true;
-        // Whoever fells a tree digs its stump up next while a shovel is to be had, and otherwise goes on to the next tree.
-        if (spot.Kind == ThingKind.Tree) {
-            var stump = world.Fell(spot, w.Pos);
-            if (world.CanWork(w, stump.Kind)) { World.MoveTo(w, spot.Id, stump); return true; }
-        }
         if (rule?.GoneWhenSpent == true) world.S.Things.Remove(spot);
-        if (!world.NextSpot(w, spot.Id, spot.Kind, spot.Pos)) w.Loading = false;
+        if (!world.NextSpot(w, spot.Id, spot.Kind == ThingKind.Log ? ThingKind.Tree : spot.Kind, spot.Pos)) w.Loading = false;
         return true;
     }
 }

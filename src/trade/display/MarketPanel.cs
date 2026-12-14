@@ -96,15 +96,30 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
 
     private void HireOffers() {
         var heading = Style.Heading("Hire a worker", 19); heading.Name = "hire_heading"; AddChild(heading);
+        var tiers = Row(); tiers.AddThemeConstantOverride("separation", 6);
+        foreach (var choice in Enum.GetValues<WorkerTier>()) {
+            var tier = kit.Button(choice.ToString(), () => { memory.HiringTier = choice; Redraw(); });
+            tier.Name = $"hire_tier_{choice.ToString().ToLowerInvariant()}";
+            tier.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            var look = choice == memory.HiringTier ? Style.SlateTabSelected : Style.SlateTab;
+            Style.Skin(tier, look.Normal, look.Hover);
+            tiers.AddChild(tier);
+        }
+        var selected = memory.HiringTier;
+        AddLabel(selected switch {
+            WorkerTier.Faster => "Walks and works faster.",
+            WorkerTier.Skilled => "Standard pace. Can do specialist jobs.",
+            _ => "Standard walking and working pace."
+        }, 13, Style.Beige);
         foreach (var offer in world.Data.HireOffers) {
-            var hire = kit.Button($"{offer.Wage:0} coins/day.\n{offer.Upfront:0} coins downpayment.", () => world.Hire(thing, offer));
+            var hire = kit.Button($"{selected}\n{offer.Wage:0} coins/day.\n{offer.Upfront:0} coins downpayment.", () => world.Hire(thing, offer, selected));
             hire.Name = $"hire_{offer.Upfront:0}"; hire.Icon = Icons.Of("hardhat"); hire.ExpandIcon = true; hire.AddThemeConstantOverride("icon_max_width", 28);
-            hire.CustomMinimumSize = new Vector2(0, 64); hire.Alignment = HorizontalAlignment.Left;
+            hire.CustomMinimumSize = new Vector2(0, 76); hire.Alignment = HorizontalAlignment.Left;
             hire.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             hire.TooltipText = "Paid from the bank first, then your backpack.";
             AddChild(hire);
         }
-        AddLabel("Hiring and wages come out of the bank first, then your backpack. Wages are paid at dawn; unpaid workers strike.", 13, Style.Beige);
+        AddLabel("Hiring and wages come out of the bank first, then your backpack. Wages are paid at dawn. Unpaid workers strike.", 13, Style.Beige);
     }
 
     /// <summary>Prices as last heard from Town, on an enamel shop sign beside the panel; buying is always at the current price.</summary>
@@ -122,72 +137,139 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
             fetch.Disabled = blocked != null; fetch.TooltipText = blocked ?? "The worker managing deliveries takes the ferry to Town and back with fresh prices.";
         });
         board.AddChild(new ColorRect { Color = Style.Enamel, CustomMinimumSize = new Vector2(0, 3) });
-        var header = new HBoxContainer(); header.AddThemeConstantOverride("separation", 6); board.AddChild(header);
-        header.AddChild(new Control { CustomMinimumSize = new Vector2(GoodsColumn, 0) });
+        var headerMargin = new MarginContainer(); board.AddChild(headerMargin);
+        var header = new HBoxContainer(); header.AddThemeConstantOverride("separation", 6); headerMargin.AddChild(header);
+        header.AddChild(new Control { CustomMinimumSize = new Vector2(GoodsColumn, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill });
         foreach (string column in new[] { "Sell price", "Buy price" }) { var cell = Style.Text(column, 13, Style.Tan); cell.CustomMinimumSize = new Vector2(PriceColumn, 0); cell.HorizontalAlignment = HorizontalAlignment.Center; header.AddChild(cell); }
-        var rows = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; rows.AddThemeConstantOverride("separation", 0);
-        var sheetScroll = new ScrollContainer { Name = "price_rows", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; sheetScroll.AddChild(rows); board.AddChild(sheetScroll); panel.ShowSheetRows(sheetScroll, rows, 110);
-        var coins = Icons.Of(Inventory.Coins);
-        foreach (string id in world.Data.Market.Sells.Keys.Union(world.Data.Market.Buys.Keys)) {
-            bool sells = world.Data.Market.Sells.ContainsKey(id), buys = world.Data.Market.Buys.ContainsKey(id);
-            int lotSize = world.Lot(id);
-            string lotStatus = lotSize > 1 ? $"{lotSize} per crate" : "";
-            var row = new ItemTooltipRow { CustomMinimumSize = new Vector2(0, 40), MouseFilter = Control.MouseFilterEnum.Pass };
-            ItemTooltip.SetPreview(row, world.Data, id, status: lotStatus);
-            row.AddThemeConstantOverride("separation", 6); rows.AddChild(row);
-            // Goods sold by the crate show its size beside the icon, so every row keeps the same height and columns.
-            var goods = new HBoxContainer { CustomMinimumSize = new Vector2(GoodsColumn, 0) }; goods.AddThemeConstantOverride("separation", 2); row.AddChild(goods);
-            var item = new ItemSlot {
-                Name = $"price_item_{id}",
-                Icon = Icons.Of(id),
-                ExpandIcon = true,
-                CustomMinimumSize = new Vector2(32, 32),
-                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
-                IconAlignment = HorizontalAlignment.Center,
-                FocusMode = Control.FocusModeEnum.None,
-                MouseDefaultCursorShape = Control.CursorShape.PointingHand
-            };
-            Style.Skin(item, Style.None, Style.None);
-            kit.LinkRecipeMap(item, () => id);
-            ItemTooltip.SetPreview(item, world.Data, id, status: lotStatus, controls: RecipeMap.AltClickHint);
-            goods.AddChild(item);
-            if (lotSize > 1) { var lot = Style.Text($"×{lotSize}", 13, Style.Tan, Style.Head); lot.VerticalAlignment = VerticalAlignment.Center; goods.AddChild(lot); }
+        var rows = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var sheetScroll = new ScrollContainer { Name = "price_rows", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve };
+        sheetScroll.AddChild(rows); board.AddChild(sheetScroll); panel.ShowSheetRows(sheetScroll, rows, 110);
+        headerMargin.AddThemeConstantOverride("margin_right", (int)MathF.Ceiling(sheetScroll.GetVScrollBar().GetCombinedMinimumSize().X));
+        var tools = PriceSection(rows, "Tools");
+        var goods = PriceSection(rows, "Goods");
+        var schematics = PriceSection(rows, "Schematics");
+        if (memory.JumpToSchematics) {
+            memory.JumpToSchematics = false;
+            FocusSchematics(sheetScroll, schematics);
+        }
+        var empty = Style.Text("No schematics available.", 14, Style.Tan); empty.Name = "schematics_empty"; schematics.AddChild(empty);
+        int visibleSchematics = 0;
+        foreach (var (id, trade) in world.Data.Market.Goods) {
+            bool schematic = trade.SchematicGoal.HasValue;
+            var row = PriceRow(id, trade);
+            var section = schematic ? schematics : world.Data.Items[id].Tool != "" ? tools : goods;
+            section.AddChild(row);
+            if (!schematic) continue;
+            row.Hide();
+            live.Watch(() => world.CanBuy(id), available => {
+                if (row.Visible == available) return;
+                row.Visible = available;
+                visibleSchematics += available ? 1 : -1;
+                empty.Visible = visibleSchematics == 0;
+            });
+        }
+    }
+
+    private async void FocusSchematics(ScrollContainer sheet, Control section) {
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (GodotObject.IsInstanceValid(sheet) && section.IsVisibleInTree()) sheet.EnsureControlVisible(section);
+    }
+
+    /// <summary>A heading and the prices it shows or hides, with the player's choice kept when the page is redrawn.</summary>
+    private VBoxContainer PriceSection(VBoxContainer sheet, string title) {
+        var rows = new VBoxContainer { Visible = !memory.ClosedPriceSections.Contains(title) };
+        rows.AddThemeConstantOverride("separation", 0);
+        var heading = kit.Button(title, () => {
+            rows.Visible = memory.ClosedPriceSections.Remove(title);
+            if (!rows.Visible) memory.ClosedPriceSections.Add(title);
+        });
+        heading.Name = $"price_section_{title.ToLowerInvariant()}";
+        heading.Alignment = HorizontalAlignment.Left;
+        heading.ExpandIcon = true;
+        heading.CustomMinimumSize = new Vector2(0, 32);
+        heading.AddThemeConstantOverride("icon_max_width", 14);
+        heading.AddThemeFontOverride("font", Style.Head);
+        Style.Skin(heading, Style.OutlinePill, Style.OutlinePillHover);
+        Style.InkText(heading);
+        heading.AddThemeColorOverride("icon_normal_color", Style.Ink);
+        heading.AddThemeColorOverride("icon_hover_color", Style.Ink);
+        heading.AddThemeColorOverride("icon_pressed_color", Style.Ink);
+        void UpdateIcon() => heading.Icon = Icons.Of(Style.DisclosureGlyph(rows.Visible));
+        rows.VisibilityChanged += UpdateIcon;
+        UpdateIcon();
+        sheet.AddChild(heading);
+        sheet.AddChild(rows);
+        return rows;
+    }
+
+    private ItemTooltipRow PriceRow(string id, TradeDef trade) {
+        bool schematic = trade.SchematicGoal.HasValue;
+        int lotSize = world.Lot(id);
+        string lotStatus = lotSize > 1 ? $"{lotSize} per crate" : "";
+        var row = new ItemTooltipRow { CustomMinimumSize = new Vector2(0, 40), MouseFilter = Control.MouseFilterEnum.Pass };
+        ItemTooltip.SetPreview(row, world.Data, id, status: lotStatus);
+        row.AddThemeConstantOverride("separation", 6);
+        // Goods sold by the crate show its size beside the icon, so every row keeps the same height and columns.
+        var goods = new HBoxContainer { CustomMinimumSize = new Vector2(GoodsColumn, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        goods.AddThemeConstantOverride("separation", 2);
+        row.AddChild(goods);
+        var item = new ItemSlot {
+            Name = $"price_item_{id}",
+            Icon = Icons.Of(id),
+            ExpandIcon = true,
+            CustomMinimumSize = new Vector2(32, 32),
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            IconAlignment = HorizontalAlignment.Center,
+            FocusMode = Control.FocusModeEnum.None,
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand
+        };
+        Style.Skin(item, Style.None, Style.None);
+        kit.LinkRecipeMap(item, () => id);
+        ItemTooltip.SetPreview(item, world.Data, id, status: lotStatus, controls: RecipeMap.AltClickHint);
+        goods.AddChild(item);
+        if (schematic) {
+            var title = Style.Text(world.Data.Name(id), 15, Style.Ink, Style.Head, wrap: true);
+            title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            title.VerticalAlignment = VerticalAlignment.Center;
+            goods.AddChild(title);
+        }
+        if (lotSize > 1) { var lot = Style.Text($"×{lotSize}", 13, Style.Tan, Style.Head); lot.VerticalAlignment = VerticalAlignment.Center; goods.AddChild(lot); }
+        if (trade.Sells != null) {
             var sellColumn = new HBoxContainer { CustomMinimumSize = new Vector2(PriceColumn, 0), Alignment = BoxContainer.AlignmentMode.Center }; sellColumn.AddThemeConstantOverride("separation", 4); row.AddChild(sellColumn);
             var sellPrice = Style.Text("", 17, Style.Ink, Style.Head); sellPrice.CustomMinimumSize = new Vector2(40, 0); sellPrice.HorizontalAlignment = HorizontalAlignment.Right; sellColumn.AddChild(sellPrice);
             var trend = Style.Text("", 18, Style.Brick, Style.Head); trend.CustomMinimumSize = new Vector2(20, 0); trend.HorizontalAlignment = HorizontalAlignment.Center; sellColumn.AddChild(trend);
-            if (sells) {
-                live.Watch(() => (int)MathF.Round(world.KnownPrice(id) * 10), tenths => {
-                    float known = world.KnownPrice(id), full = world.Data.Market.Goods[id].Price;
-                    sellPrice.Text = $"{tenths / 10}.{tenths % 10}";
-                    // Below its full price Town has had its fill; the arrow shows which way the price stands.
-                    trend.Text = known < full * .99f ? "↘" : known > full * 1.01f ? "↗" : "";
-                    trend.AddThemeColorOverride("font_color", known < full ? Style.Brick : Style.Rise);
-                });
-            }
-            var buySlot = new CenterContainer { CustomMinimumSize = new Vector2(PriceColumn, 36) }; row.AddChild(buySlot);
-            // Goods Town does not take show no sell price, and goods it does not sell no buy button.
-            if (!buys) continue;
-            int price = world.LotPrice(id);
-            var buy = new ItemSlot {
-                Name = $"buy_{id}",
-                Text = price.ToString(),
-                Icon = coins,
-                ExpandIcon = true,
-                IconAlignment = HorizontalAlignment.Right,
-                CustomMinimumSize = new Vector2(80, 30),
-                FocusMode = Control.FocusModeEnum.None,
-                MouseDefaultCursorShape = Control.CursorShape.PointingHand
-            };
-            buy.Pressed += () => kit.Run(() => world.Buy(thing, id, ItemMoves.All ? 5 : 1));
-            buy.AddThemeConstantOverride("icon_max_width", 16); Style.SkinPill(buy, Style.Brick);
-            buy.AddThemeFontOverride("font", Style.Bold); buy.AddThemeFontSizeOverride("font_size", 14);
-            bool crate = lotSize > 1;
-            string priceStatus = crate ? $"{price} coins · {lotStatus}" : $"{price} coins";
-            string bulkPurchase = crate ? "Buy 5 crates" : "Buy 5";
-            TooltipTemplate.Set(buy, world.Data.Name(id), priceStatus, details: crate ? "Crates arrive in the mailbox." : "Goods arrive in the mailbox.",
-                shortcuts: [new("", crate ? "Buy 1 crate" : "Buy 1"), new("Shift", bulkPurchase), new("Ctrl", bulkPurchase)]);
-            buySlot.AddChild(buy);
+            live.Watch(() => (int)MathF.Round(world.KnownPrice(id) * 10), tenths => {
+                float known = world.KnownPrice(id), full = trade.Price;
+                sellPrice.Text = $"{tenths / 10}.{tenths % 10}";
+                // Below its full price Town has had its fill; the arrow shows which way the price stands.
+                trend.Text = known < full * .99f ? "↘" : known > full * 1.01f ? "↗" : "";
+                trend.AddThemeColorOverride("font_color", known < full ? Style.Brick : Style.Rise);
+            });
         }
+        var buySlot = new CenterContainer { CustomMinimumSize = new Vector2(PriceColumn, 36) }; row.AddChild(buySlot);
+        if (!trade.Buys.HasValue) return row;
+        int price = world.LotPrice(id);
+        var buy = new ItemSlot {
+            Name = $"buy_{id}",
+            Text = price.ToString(),
+            Icon = Icons.Of(Inventory.Coins),
+            ExpandIcon = true,
+            IconAlignment = HorizontalAlignment.Right,
+            CustomMinimumSize = new Vector2(80, 30),
+            FocusMode = Control.FocusModeEnum.None,
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand
+        };
+        buy.Pressed += () => kit.Run(() => world.Buy(thing, id, ItemMoves.All ? 5 : 1));
+        buy.AddThemeConstantOverride("icon_max_width", 16); Style.SkinPill(buy, Style.Brick);
+        buy.AddThemeFontOverride("font", Style.Bold); buy.AddThemeFontSizeOverride("font_size", 14);
+        bool crate = lotSize > 1;
+        string priceStatus = crate ? $"{price} coins · {lotStatus}" : $"{price} coins";
+        string bulkPurchase = crate ? "Buy 5 crates" : "Buy 5";
+        string delivery = crate ? "Crates arrive in the mailbox." : schematic ? "Schematics arrive in the mailbox." : "Goods arrive in the mailbox.";
+        TooltipTemplate.Set(buy, world.Data.Name(id), priceStatus, details: delivery,
+            shortcuts: [new("", crate ? "Buy 1 crate" : "Buy 1"), new("Shift", bulkPurchase), new("Ctrl", bulkPurchase)]);
+        buySlot.AddChild(buy);
+        return row;
     }
 
     private const float PriceColumn = 104;

@@ -19,14 +19,14 @@ internal static class WaterPumps {
         w.Status = "Pumping water";
         if (world.Walk(w, pump.ToWorld(World.BellowsStand), dt, .1f, exact: true)) {
             w.WorkState = WorkerWorkState.Pumping;
-            if (pump.PumpStrokeLeft == 0) Stroke(pump);
+            if (pump.PumpStrokeLeft == 0) Stroke(pump, w.WorkRate);
         }
         return true;
     }
 
-    internal static void Stroke(Thing pump) {
+    internal static void Stroke(Thing pump, float rate = 1) {
         pump.Pressure = Math.Min(100, pump.Pressure + StrokePressure);
-        pump.PumpStrokeLeft = StrokeSeconds;
+        pump.PumpStrokeLeft = StrokeSeconds / rate;
     }
 
     /// <summary>Liters supplied during this tick. The handle holds pressure through its stroke, then it bleeds away.</summary>

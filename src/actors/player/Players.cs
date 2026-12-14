@@ -136,6 +136,8 @@ public sealed partial class World {
         var t = Find(c.Target);
         var w = S.Workers.Find(w => w.Id == c.Other);
         switch (c.Verb) {
+            case Verb.StartHeavyCarry: if (t != null) HeavyCarry.Start(t, c.At, c.Count == 1); break;
+            case Verb.StopHeavyCarry: HeavyCarry.Stop(c.Target); break;
             case Verb.Build: if (Kinds.Parse(c.Item) is ThingKind kind) Construction.Build(kind, c.At, c.Rotation, c.PipeShape); break;
             case Verb.BeginDig: Holes.Begin(c.At, c.Count); break;
             case Verb.CancelDig: Holes.Cancel(c.Count); break;
@@ -203,12 +205,16 @@ public sealed partial class World {
             case Verb.LeavePage: Diary.Leave(); break;
             case Verb.CaveKick: CaveDens.Kick(); break;
             case Verb.ReadDiary: Diary.Read(c.Count); break;
+            case Verb.ReadSchematic: Schematics.Read(c.Item); break;
         }
         if (t == null) return;
         switch (c.Verb) {
             case Verb.PickUp: if (t.TakenWhole) Gather(t, 0); break;
             case Verb.BoardBoat: Boats.Board(t); break;
             case Verb.Pump: Pump(t); break;
+            case Verb.LoadCokeOven: CokeOven.Load(t); break;
+            case Verb.OperateCokeFurnace: CokeFurnace.Operate(t, (CastingAction)c.Count); break;
+            case Verb.SelectCastingMold: CokeFurnace.SelectMold(t, c.Item); break;
             case Verb.FuelFire: FuelFire(t); break;
             case Verb.SetRecipe: SetRecipe(t, c.Item); break;
             case Verb.Unqueue: Unqueue(t, c.Item, c.Count); break;
@@ -244,7 +250,7 @@ public sealed partial class World {
             case Verb.SlotTool: SlotTool(t, c.Item); break;
             case Verb.UnslotTool: UnslotTool(t, c.Item); break;
             case Verb.FetchPrices: FetchPrices(t); break;
-            case Verb.Hire: if (c.Count >= 0 && c.Count < Data.HireOffers.Count) Hire(t, Data.HireOffers[c.Count]); break;
+            case Verb.Hire: if ((uint)c.Count < (uint)Data.HireOffers.Count) Hire(t, Data.HireOffers[c.Count], (WorkerTier)c.Other); break;
         }
     }
 
@@ -429,7 +435,9 @@ public sealed partial class World {
     public PlayerState Arrive(string key, int id) {
         var p = S.Absent.Remove(key, out var back) ? back : S.Absent.Remove("", out var unclaimed) ? unclaimed : Newcomer();
         Piers.Release(p);
+        p.HeavyCarryId = 0;
         p.Key = key; p.Id = id; p.Warp++; p.Shirt = Enumerable.Range(0, 4).First(i => S.Players.All(o => o.Shirt != i));
+        HeavyCarry.Rejoin(p);
         // What only made sense while they played: a cabin may have gone and a building gone up where they stood, a wolf that had them pinned has moved on, and the other properties follow input they no longer give.
         // A cabin that others filled meanwhile leaves the newcomer at its door.
         if (Find(p.Sheltered)?.Kind != ThingKind.Hut || !Doorways.HasPlace(p.Sheltered, p)) p.Sheltered = 0;
@@ -459,6 +467,8 @@ public sealed partial class World {
     public void Depart(int id) {
         if (PlayerById(id) is not PlayerState p) return;
         ReleaseFor(p);
+        HeavyCarry.Release(p);
+        CokeFurnace.ReleasePlayer(id);
         Piers.Release(p);
         p.SleepingAt = 0;
         GroundHoles.Clear(p); BucketPouring.Clear(p);

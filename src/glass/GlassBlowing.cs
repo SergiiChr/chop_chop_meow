@@ -58,7 +58,7 @@ internal sealed class GlassBlowing(World world) {
         if (forge.Processing) world.FinishStationBatch(forge, world.Data.Recipes[Item]);
         forge.GlassResultLeft = Math.Max(0, forge.GlassResultLeft - dt);
         if (forge.GlassResultLeft > .00001f) {
-            if (forge.GlassBlower != 0 && Blower(forge) != forge.GlassBlower) forge.GlassBlower = 0;
+            if (forge.GlassBlower != 0 && Blower(forge, out _) != forge.GlassBlower) forge.GlassBlower = 0;
             return true;
         }
         ClearBatch(forge);
@@ -76,13 +76,14 @@ internal sealed class GlassBlowing(World world) {
             world.FinishStationBatch(forge, recipe);
             return;
         }
+        float rate = 1;
         if (!HasPipe(forge) || !forge.Processing && !world.Stocked(forge)) {
             forge.GlassBlower = 0;
             if (!forge.Processing) return;
         } else {
-            forge.GlassBlower = Blower(forge);
+            forge.GlassBlower = Blower(forge, out rate);
         }
-        bool paired = forge.GlassBlower != 0 && (PlayerAt(forge, World.BellowsStand, still: false, Reach) != 0 || WorkerAt(forge, JobKind.Bellows, WorkerWorkState.Pumping) != 0);
+        bool paired = forge.GlassBlower != 0 && (PlayerAt(forge, World.BellowsStand, still: false, Reach) != 0 || WorkerAt(forge, JobKind.Bellows, WorkerWorkState.Pumping) != null);
         if (!forge.Processing) {
             if (!paired || !InRange(forge.Heat)) { forge.GlassBlower = 0; return; }
             world.StartStationBatch(forge, recipe, wasBurning);
@@ -95,7 +96,7 @@ internal sealed class GlassBlowing(World world) {
         forge.GlassOverheat = 0;
         if (!paired) forge.GlassBlower = 0;
         if (!paired || forge.Heat < MinHeat) return;
-        forge.Progress = Math.Min(recipe.Seconds, forge.Progress + dt);
+        forge.Progress = Math.Min(recipe.Seconds, forge.Progress + dt * rate);
         if (forge.Progress < recipe.Seconds) return;
         world.FinishStationBatch(forge, recipe);
         Finish(forge, GlassResult.Success);
@@ -123,7 +124,7 @@ internal sealed class GlassBlowing(World world) {
         }
         if (!IsRecipe(forge)) { w.Status = "Furnace is not making glass jars"; return false; }
         if (WorkBlock(forge) is string reason) { w.Status = reason; return false; }
-        int other = Blower(forge);
+        int other = Blower(forge, out _);
         if (other != 0 && other != -w.Id) { w.Status = "The glass blowing pipe is in use"; return false; }
         if (!world.HandsFree(w, dt)) return true;
         w.Status = "Blowing glass";
@@ -134,8 +135,8 @@ internal sealed class GlassBlowing(World world) {
     internal bool Pump(Worker w, Thing forge, float dt) {
         if (forge.GlassResult != GlassResult.None && forge.GlassBlower == -w.Id) { w.Status = "Finishing a glass batch"; return false; }
         if (WorkBlock(forge) is string reason) { w.Status = reason; return false; }
-        int other = WorkerAt(forge, JobKind.Bellows, WorkerWorkState.Pumping);
-        if (PlayerAt(forge, World.BellowsStand, still: false, Reach) != 0 || other != 0 && other != -w.Id) {
+        var other = WorkerAt(forge, JobKind.Bellows, WorkerWorkState.Pumping);
+        if (PlayerAt(forge, World.BellowsStand, still: false, Reach) != 0 || other != null && other != w) {
             w.Status = "Bellows are manned";
             return false;
         }
@@ -144,7 +145,7 @@ internal sealed class GlassBlowing(World world) {
         if (world.Walk(w, forge.ToWorld(World.BellowsStand), dt, .1f, exact: true)) {
             w.WorkState = WorkerWorkState.Pumping;
             // The bellows operator brings the glass to the middle of its working range and lets it cool back down when too hot.
-            if (forge.Heat < World.SteelHeat) forge.Heat = Math.Min(World.SteelHeat, forge.Heat + dt * 18);
+            if (forge.Heat < World.SteelHeat) forge.Heat = Math.Min(World.SteelHeat, forge.Heat + dt * 18 * w.WorkRate);
         }
         return true;
     }
@@ -159,13 +160,15 @@ internal sealed class GlassBlowing(World world) {
         return world.FuelOf(forge) == null ? "Needs coal in the fuel slot" : "Nothing to make";
     }
 
-    private int Blower(Thing forge) {
+    private int Blower(Thing forge, out float rate) {
         int player = PlayerAt(forge, BlowStand, still: true, BlowReach);
-        return player != 0 ? player : CrewBlower(forge);
+        var worker = player == 0 ? WorkerAt(forge, JobKind.BlowGlass, WorkerWorkState.Blowing) : null;
+        rate = worker?.WorkRate ?? 1;
+        return worker != null ? -worker.Id : player;
     }
 
     /// <summary>The negative id of the worker blowing glass here, or zero when no worker is at the blower's spot.</summary>
-    internal int CrewBlower(Thing forge) => WorkerAt(forge, JobKind.BlowGlass, WorkerWorkState.Blowing);
+    internal int CrewBlower(Thing forge) => -(WorkerAt(forge, JobKind.BlowGlass, WorkerWorkState.Blowing)?.Id ?? 0);
 
     private int PlayerAt(Thing forge, Vector2 offset, bool still, float reach) {
         Vector2 spot = forge.ToWorld(offset);
@@ -192,11 +195,11 @@ internal sealed class GlassBlowing(World world) {
         return true;
     }
 
-    private int WorkerAt(Thing forge, JobKind job, WorkerWorkState action) {
+    private Worker? WorkerAt(Thing forge, JobKind job, WorkerWorkState action) {
         foreach (var w in world.Workers)
             if (w.Assignment == forge.Id && w.Doing == job && w.WorkState == action && w.WageDebt <= 0
-                && world.OnDuty(w) && World.HasDuty(w, forge.Id, job)) return -w.Id;
-        return 0;
+                && world.OnDuty(w) && World.HasDuty(w, forge.Id, job)) return w;
+        return null;
     }
 
     internal static string Status(World world, Thing forge) {

@@ -14,6 +14,7 @@ public abstract record ClickMode {
     public sealed record Container(string Item, int BackpackSlot = -1) : ClickMode;
     /// <summary>Holding right mouse on open ground digs a hole.</summary>
     public sealed record Dig : ClickMode;
+    public sealed record CarryDestination(int Load, bool WithPlayer) : ClickMode;
     /// <summary>Gives this worker a gathering job: from the resource list while it is open, else by a click on a spot.</summary>
     public sealed record Assign(int Worker, bool ResourceListOpen) : ClickMode;
     /// <summary>The remove selector takes down what the player clicks on the selected layer.</summary>
@@ -101,6 +102,13 @@ public sealed class PlayerControl {
     public bool Entering(Thing cabin) => cabinApproach.GoesTo(cabin);
     public bool CancelEntry() => cabinApproach.Cancel();
 
+    internal void ChooseHeavyCarry(Thing load, bool withPlayer) {
+        Stop();
+        panel.Close();
+        Mode = new ClickMode.CarryDestination(load.Id, withPlayer);
+        kit.Notify("Choose where to set the load down.");
+    }
+
     /// <summary>Starts or cancels the walk to this cabin's door from its Enter button.</summary>
     public void ToggleEntry(Thing cabin) {
         interactionApproach.Cancel();
@@ -116,6 +124,22 @@ public sealed class PlayerControl {
         bool ready = !water && (world.Selected(station) == GlassBlowing.Item ? GlassBlowing.AtPump(world, station) : world.AtStation(station));
         interactionApproach.Start(station, station.ToWorld(World.BellowsStand), ready, world.Pump,
             water ? "No clear path to the pump handle on the bank." : "No clear path to the furnace bellows.");
+    }
+
+    /// <summary>Walks to the oven’s loading steps, then tips in a batch.</summary>
+    internal void LoadCokeOven(Thing oven) {
+        if (kit.Paused) return;
+        cabinApproach.Cancel();
+        interactionApproach.Start(oven, BeehiveCokeOven.Stand(oven), world.CokeOven.PlayerAtStand(oven),
+            world.CokeOven.Load, "No clear path to the oven’s loading steps.");
+    }
+
+    /// <summary>Walks to the refill chute or ladle handle and starts the chosen casting step.</summary>
+    internal void OperateCokeFurnace(Thing furnace, CastingAction action) {
+        if (kit.Paused || action == CastingAction.None) return;
+        cabinApproach.Cancel();
+        interactionApproach.Start(furnace, IndustrialCokeFurnace.Stand(furnace, action), world.CokeFurnace.AtStand(furnace, action),
+            station => world.CokeFurnace.Operate(station, action), "No clear path to the furnace work spot.");
     }
 
     /// <summary>Walks to the spot for working a recipe at a station, even from within reach; a recipe that needs nobody there leaves the player where they are.</summary>
@@ -179,6 +203,13 @@ public sealed class PlayerControl {
     /// <summary>Moves the player for this frame from held keys and buttons, and carries on what a click started; <paramref name="overPanel"/> tells that the mouse is on the interface.</summary>
     public void Update(float dt, bool overPanel, bool editingText) {
         followingTunnelFace = false;
+        world.Me.HeavyCarryDirection = Vector2.Zero;
+        if (world.Me.HeavyCarryId != 0) {
+            Stop(); momentum = default; world.Me.Sprinting = false; world.Me.Step = MoveStep.None;
+            world.Me.GatherTarget = 0; view.Gathering = false; view.GatheringTarget = null;
+            world.HeavyCarry.Steer(!editingText && !kit.Paused && !panel.Map.Visible ? HeldDirection() : Vector2.Zero);
+            return;
+        }
         if (world.Me.BoatId != 0) {
             var keys = !editingText && !kit.Paused && !panel.Map.Visible && world.Me.BoatSeat == 0 && world.Me.BoatStep == BoatStep.None ? MovementKeys() : Vector2.Zero;
             (int Boat, int Thrust, int Helm) input = (world.Me.BoatId, -(int)keys.Y, (int)keys.X);
@@ -232,10 +263,11 @@ public sealed class PlayerControl {
         if (selectedLayer == Layer.Surface) Mode = new ClickMode.Dig();
     }
 
-    internal bool CanCancelMode => Mode is not ClickMode.Normal && (Mode is not ClickMode.Dig || world.InHand != "");
+    internal bool CanCancelMode => world.Me.HeavyCarryId != 0 || Mode is not ClickMode.Normal && (Mode is not ClickMode.Dig || world.InHand != "");
 
     internal bool TryCancelMode() {
         if (!CanCancelMode) return false;
+        if (world.Me.HeavyCarryId != 0) world.HeavyCarry.Stop(world.Me.HeavyCarryId);
         if (Mode is ClickMode.Dig) digDismissed = true;
         Mode = new ClickMode.Normal();
         return true;
@@ -600,6 +632,7 @@ public sealed class PlayerControl {
             return;
         }
         if (Mode is ClickMode.Remove) { ToggleLayer(); return; }
+        if (Mode is ClickMode.CarryDestination || world.Me.HeavyCarryId != 0) return;
         // A right click in the world lets go of a held stack, as a left one does, and does nothing else.
         if (!cursor.Empty) { cursor.Release(); gathering = null; lifting = null; return; }
         if (Layer == Layer.Underground) return;
@@ -664,6 +697,12 @@ public sealed class PlayerControl {
     }
 
     private void LeftPress(Vector2 at) {
+        if (Mode is ClickMode.CarryDestination carry) {
+            if (!view.TryGroundPoint(at, out var ground, raisedSand: true)) return;
+            Mode = new ClickMode.Normal();
+            if (world.Find(carry.Load) is Thing load) world.HeavyCarry.Start(load, ground, carry.WithPlayer);
+            return;
+        }
         PlaceHeld(false);
         if (Layer == Layer.Underground && Mode is ClickMode.Normal) {
             cursor.Release();

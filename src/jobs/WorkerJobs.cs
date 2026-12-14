@@ -54,8 +54,10 @@ public sealed partial class World {
         if (entry is HaulGroup group) return hauling.Haul(w, group, dt);
         var duty = (Duty)entry;
         var place = Find(duty.Thing);
+        var job = Def(duty.Job);
+        if (place != null && !job.Allows(w, place)) { w.Status = JobDef.SkilledRequired; return false; }
         // Only a gatherer goes on without their place: on to the next spot of the same kind.
-        return (place != null || duty.Job == JobKind.Gather) && Def(duty.Job).Do(this, w, duty, place, dt);
+        return (place != null || duty.Job == JobKind.Gather) && job.Do(this, w, duty, place, dt);
     }
 
     /// <summary>
@@ -204,7 +206,7 @@ public sealed partial class World {
     /// </summary>
     private int InputRoom(Thing t, string item, Item? unit) {
         string lands = PoursInto(t, t.Inventory, item, unit)?.Liquid ?? item;
-        if (Data.VesselFor(lands) != null && lands == item || !BatchCost(t).ContainsKey(lands)) return 0;
+        if (Data.VesselFor(lands) != null && lands == item || !(t.Kind == ThingKind.IndustrialCokeFurnace ? IndustrialCokeFurnace.Takes(lands) : BatchCost(t).ContainsKey(lands))) return 0;
         return Math.Max(0, t.Inventory.SlotRoom(lands));
     }
 
@@ -234,7 +236,7 @@ public sealed partial class World {
     }
 
     /// <summary>How many pieces one gather cycle yields, for the player and a worker alike.</summary>
-    internal static int GatherYield(ThingKind kind) => kind == ThingKind.WolfCorpse ? 2 : 4;
+    internal static int GatherYield(ThingKind kind) => kind switch { ThingKind.WolfCorpse => 2, ThingKind.Log => 8, _ => 4 };
 
     private bool Reap(Worker w, Thing farm, float dt) {
         if (farm.FarmStage != FarmStage.Ripe) {
@@ -246,7 +248,7 @@ public sealed partial class World {
         w.Status = Phrase("Harvesting wheat · ", Number(farm.Progress / Farms.HarvestSeconds * 100), "%");
         if (!Walk(w, farm.Pos, dt)) return true;
         w.WorkState = WorkerWorkState.Gathering;
-        Farms.Harvest(farm, dt);
+        Farms.Harvest(farm, dt * w.WorkRate);
         return true;
     }
 
@@ -264,13 +266,13 @@ public sealed partial class World {
         if (!forge.Processing && !Stocked(forge) || Data.Recipes.TryGetValue(forge.Recipe, out var recipe) && Stalled(forge, recipe)) { w.Status = "Nothing to smelt"; return false; }
         if (!HandsFree(w, dt)) return true;
         w.Status = "Operating bellows";
-        if (Walk(w, forge.ToWorld(BellowsStand), dt, .1f)) { w.WorkState = WorkerWorkState.Pumping; forge.Heat = Math.Min(100, forge.Heat + dt * 18); }
+        if (Walk(w, forge.ToWorld(BellowsStand), dt, .1f)) { w.WorkState = WorkerWorkState.Pumping; forge.Heat = Math.Min(100, forge.Heat + dt * 18 * w.WorkRate); }
         return true;
     }
 
     /// <summary>Whether a worker has a furnace's bellows in hand, on duty and not carrying a load somewhere first; a load nothing takes stays in hand while they pump.</summary>
     private bool AtBellows(Worker w, Thing forge) =>
-        w.Assignment == forge.Id && w.Doing == JobKind.Bellows && (w.Bag.Count == 0 || w.Destination == 0) && w.WageDebt <= 0 && w.WorkState != WorkerWorkState.Blocked && OnDuty(w);
+        w.HeavyCarryId == 0 && w.Assignment == forge.Id && w.Doing == JobKind.Bellows && (w.Bag.Count == 0 || w.Destination == 0) && w.WageDebt <= 0 && w.WorkState != WorkerWorkState.Blocked && OnDuty(w);
 
     /// <summary>A campfire's keeper brings wood from storage once the fire runs low.</summary>
     private bool TendFire(Worker w, Thing fire, float dt) {

@@ -73,6 +73,10 @@ public enum ThingKind {
     LooseWoodParts,
     LooseSteelParts,
     LooseNettleRope,
+    BeehiveCokeOven,
+    Log,
+    SteelBeam,
+    IndustrialCokeFurnace,
     Workshop,
 }
 

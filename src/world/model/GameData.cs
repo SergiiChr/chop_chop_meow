@@ -38,6 +38,8 @@ public sealed class BuildingDef {
     public string Name { get; set; } = "";
     public Dictionary<string, int> Cost { get; set; } = new();
     public string Description { get; set; } = "";
+    /// <summary>The Town book someone must read before the settlement knows the plan.</summary>
+    public string? Schematic { get; set; }
     /// <summary>The station's tool slots, each with the tool it takes; empty for a building with none.</summary>
     public ToolSlotRule[] ToolSlots { get; set; } = [];
 }
@@ -161,6 +163,8 @@ public sealed class TradeDef {
     public float Price { get; set; }
     public DemandDef? Sells { get; set; }
     public int? Buys { get; set; }
+    /// <summary>The goal that must appear in the Goal Log before Town lists and sells this schematic.</summary>
+    public GoalId? SchematicGoal { get; set; }
 }
 /// <summary>
 /// Every good Town trades, each with its price, and the price of the crate goods travel in; nothing else has a price.
@@ -300,7 +304,13 @@ public sealed partial class GameData {
     private void Validate() {
         if (DaySeconds <= 0 || MorningFerrySeconds <= 0 || GatherSeconds <= 0 || DuskStarts <= 0 || NightStarts >= 1 || LunchHour < 6 || LunchHour + 1 > 6 + DuskStarts * 24 || RespawnSeconds < 0 || HungerHours <= 0 || ThirstHours <= 0 || CampfireHours <= 0 || MoonCycleDays <= 0 || BerryRegrowHours <= 0 || HireOffers.Count == 0 || HireOffers.Exists(o => o.Upfront < 0 || o.Wage < 0) || SightRadius <= 0 || CrateCapacity <= 0 || PackSeconds <= 0 || BenchSpeed <= 0 || SprintSpeed < 1 || SprintDrain < 1 || WalkSpeed <= 0 || GravelSpeed < 1 || WolfChase <= 1 || WolvesPerDen < 1 || WolfHealth <= 0 || WolfBite <= 0 || WolfTrot <= 0 || WolfSightRange <= 0 || WolfSightRange >= SmellRadius || HowlRadius <= 0 || LoneHowlSeconds <= 0 || PackHowlSeconds <= 0 || WolfRetreatStarts <= NightStarts || !Items.ContainsKey(World.Crate) || !Items.ContainsKey(Water.Empty) || !Items.ContainsKey(Water.Full))
             throw new InvalidOperationException("Invalid time or economy balance in GameData.");
+        foreach (var (id, casting) in Castings)
+            if (casting.SteelBars <= 0 || casting.Coke <= 0 || !(casting.MeltSeconds > 0 && float.IsFinite(casting.MeltSeconds))
+                || (casting.HeavyPart is ThingKind part ? HeavyLoad.Of(part) == null || part.Id() != id : !Items.ContainsKey(id)))
+                throw new InvalidOperationException($"Invalid casting mold: {id}.");
         foreach (var building in Buildings) {
+            if (building.Value.Schematic is string book && (!Market.Goods.TryGetValue(book, out var listing) || listing.SchematicGoal == null))
+                throw new InvalidOperationException($"No schematic listing for {building.Key}.");
             foreach (var cost in building.Value.Cost)
                 if (!Items.ContainsKey(cost.Key) || cost.Value <= 0) throw new InvalidOperationException($"Invalid cost for {building.Key}: {cost.Key}.");
             // A station with tool slots has one for each tool its recipes need, taking the plainest tool any of them asks for.
@@ -329,6 +339,8 @@ public sealed partial class GameData {
         }
         if (!ShotgunParts.ValidRecipe(Recipes[Shotguns.Item])) throw new InvalidOperationException("Every ingredient of the makeshift shotgun needs loose parts.");
         foreach (var (id, trade) in Market.Goods) {
+            if (trade.SchematicGoal is GoalId goal && (trade.Buys == null || !Enum.IsDefined(goal)))
+                throw new InvalidOperationException($"Invalid schematic listing for {id}: it needs a buy lot and a goal.");
             if (trade.Sells is DemandDef demand) Market.Sells.Add(id, demand);
             if (trade.Buys is int lot) Market.Buys.Add(id, lot);
         }
@@ -433,7 +445,7 @@ public sealed partial class GameData {
         Recipes.Values.Where(r => r.Inputs.ContainsKey(item)).SelectMany(r => r.Products)
             .Concat(Sources.Where(p => (includeMapForms || p.Value.MapName == null) && (p.Value.From.Contains(item) || p.Value.Also.Contains(item))).Select(p => p.Key));
     /// <summary>Everything an item ends up in: its products, their products and so on down every chain.</summary>
-    public string[] EndsUpIn(string item) => endsUpIn[item];
+    public string[] EndsUpIn(string item) => endsUpIn.GetValueOrDefault(item) ?? [];
     /// <summary>
     /// Every item in the order a list of items such as the filter window's shows them: what is gathered, grown or bought, then materials, tools, containers and food.
     /// An item no recipe makes goes with the item it comes out of, and containers at every fill go with the base item.
@@ -559,6 +571,8 @@ public sealed partial class GameData {
             ThingKind.TunnelSpot => "Explosive spot",
             ThingKind.TunnelFuse => "Tunnel fuse",
             ThingKind.Tree => "Tree",
+            ThingKind.Log => "Log",
+            ThingKind.SteelBeam => "Steel beam",
             ThingKind.Hole => "Hole",
             ThingKind.LeafSpot => "Leaf spot",
             ThingKind.Stump => "Stump",

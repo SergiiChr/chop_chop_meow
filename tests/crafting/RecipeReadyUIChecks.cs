@@ -15,7 +15,7 @@ public partial class Game {
     /// so each has its own time limit while all share the one window and world.
     /// </summary>
     private async Task RunRecipeReadyChecks() {
-        foreach (var (id, r) in StationRecipes) {
+        foreach (var (id, r) in RecipeBoardRecipes) {
             // Glass has a two-person start and a bounded heat window, covered by its own furnace checks.
             if (id == GlassBlowing.Item) continue;
             await Test(() => CheckRecipeIsReadyToStartAfterPressingCraftWithAllItsItemsCarried(id, r), name: $"{nameof(CheckRecipeIsReadyToStartAfterPressingCraftWithAllItsItemsCarried)}({id})");

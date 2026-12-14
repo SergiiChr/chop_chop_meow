@@ -5,6 +5,9 @@ namespace ChopChopMeow;
 
 /// <summary>The game's items, buildings, recipes, trade and work values, in the order the menus show them.</summary>
 public sealed partial class GameData {
+    internal Dictionary<string, CastingPattern> Castings { get; } = new() {
+        [IndustrialCokeFurnace.Beam] = new(SteelBars: 6, Coke: 1, MeltSeconds: 14, HeavyPart: ThingKind.SteelBeam),
+    };
     public List<HireOffer> HireOffers { get; } = new() { new() { Upfront = 60, Wage = 18 }, new() { Upfront = 30, Wage = 22 }, new() { Upfront = 0, Wage = 26 } };
     public MarketDef Market { get; } = new() {
         Goods = new() {
@@ -23,6 +26,7 @@ public sealed partial class GameData {
             ["wheat_seeds"] = new() { Price = 1, Buys = 4 },
             ["fertilizer"] = new() { Price = 1.5f, Buys = 4 },
             [Water.Empty] = new() { Price = 10.5f, Buys = 1 },
+            [Schematics.MetalworkingBook] = new() { Price = 60, Buys = 1, SchematicGoal = GoalId.Metalworking },
         },
         CratePrice = 3.15f,
     };
@@ -56,6 +60,8 @@ public sealed partial class GameData {
         ["iron_ore"] = new() { Name = "Iron ore", Color = "cc8a60" },
         ["coal"] = new() { Name = "Coal", Color = "81818c" },
         ["charcoal"] = new() { Name = "Charcoal", Color = "4a3f38" },
+        [IndustrialCokeFurnace.Waste] = new() { Name = "Steel waste", Color = "51565b", Description = "A cooled lump from an Industrial coke furnace spill." },
+        [BeehiveCokeOven.Coke] = new() { Name = "Coke", Color = "5a585e", Description = "Fuel made from Coal in a Beehive coke oven." },
         ["iron_bar"] = new() { Name = "Iron bar", Color = "8a908f" },
         ["steel_bar"] = new() { Name = "Steel bar", Color = "7fb4d6" },
         ["steel_parts"] = new() { Name = "Steel parts", Color = "b5d8e4" },
@@ -95,6 +101,7 @@ public sealed partial class GameData {
         [Bucket.Item] = new() { Name = "Steel bucket", Color = "8a9ca5", Tool = Bucket.Item },
         ["crate"] = new() { Name = "Wood crate", Color = "c9a46e" },
         ["nettle"] = new() { Name = "Nettle", Color = "5f8f3e", Description = "It stings but my grandma used to make ropes out of it." },
+        [Schematics.MetalworkingBook] = new() { Name = "Metalworking book", Color = "924e31", Description = "Plans for making Coke and casting steel. Read it to teach the whole settlement." },
         ["nettle_rope"] = new() { Name = "Nettle rope", Color = "b9b27a" },
         ["bug_net"] = new() { Name = "Bug net", Color = "f4f6f6", Tool = "net", Description = "I can catch all kinds of bugs with this." },
         ["firebug"] = new() { Name = "Firebug", Color = "d6ff5a", Description = "Short but bright life", LifeDays = 3 },
@@ -105,6 +112,8 @@ public sealed partial class GameData {
         [ThingKind.Campfire] = new() { Name = "Campfire", Cost = new() { ["wood"] = 6, ["stone"] = 4 }, Description = "Burns wood. Keeps wolves back until five or more are near." },
         [ThingKind.StrawBed] = new() { Name = "Straw bed", Cost = new() { ["leaves"] = 20 }, Description = "Not the best sleep score." },
         [ThingKind.Hut] = new() { Name = "Cabin", Cost = new() { ["wood"] = 20, ["stone"] = 8 }, Description = "Shelter from wolves. Sleep inside at any hour." },
+        [ThingKind.IndustrialCokeFurnace] = new() { Name = "Industrial coke furnace", Schematic = Schematics.MetalworkingBook, Cost = new() { ["stone_brick"] = 36, ["steel_bar"] = 8, ["steel_sheet"] = 4 }, Description = "Melt Steel bars with Coke and pour the steel into molds for large parts." },
+        [ThingKind.BeehiveCokeOven] = new() { Name = "Beehive coke oven", Schematic = Schematics.MetalworkingBook, Cost = new() { ["stone_brick"] = 24, ["iron_bar"] = 4 }, Description = "Load Coal through the top hatch. The oven makes Coke on its own once loaded." },
         [ThingKind.Furnace] = new() { Name = "Stone furnace", Cost = new() { ["stone"] = 16, ["wood"] = 6 }, Description = "Smelts iron and tin ore with coal or charcoal; sears meat, bakes bread and makes charcoal over wood, coal or charcoal." },
         [ThingKind.Anvil] = new() { Name = "Anvil", Cost = new() { ["iron_bar"] = 4, ["stone"] = 6 }, ToolSlots = [new("hammer", 2)] },
         [ThingKind.Bench] = new() { Name = "Crafting bench", Cost = new() { ["planks"] = 10 }, Description = "Crafts planks, crates and tools twice as fast as by hand. Slot a chisel, a hammer and a mortar; someone has to work at it.", ToolSlots = [new("chisel"), new("hammer"), new("mortar")] },
@@ -131,7 +140,10 @@ public sealed partial class GameData {
     };
     public Dictionary<string, SourceDef> Sources { get; } = new() {
         [Inventory.Coins] = new() { How = "Sell goods for money" },
-        ["wood"] = new() { How = "Chop trees" },
+        [IndustrialCokeFurnace.Beam] = new() { MapName = "Steel beam", How = "Pour molten steel into the beam mold at an Industrial coke furnace, then lift it with two carriers.", From = new() { IndustrialCokeFurnace.SteelBar }, Also = new() { BeehiveCokeOven.Coke } },
+        [IndustrialCokeFurnace.Waste] = new() { How = "Collect cooled Steel waste after a spill at the Industrial coke furnace.", From = new() { IndustrialCokeFurnace.SteelBar }, Also = new() { BeehiveCokeOven.Coke } },
+        [Schematics.MetalworkingBook] = new() { How = "Order it under Schematics at the Trading post" },
+        ["wood"] = new() { How = "Cut a felled Log with an axe, pick up sticks, or dig up stumps" },
         ["acorn"] = new() { How = "Chop trees or gather leaves" },
         ["stone"] = new() { How = "Pick up or mine" },
         [Beach.Sand] = new() { How = "Dig at the beach with a shovel" },
@@ -165,9 +177,10 @@ public sealed partial class GameData {
         new() { Title = "Food", Roots = new() { "berries", "raw_meat", "wheat_seeds" } },
         new() { Title = "Farm", Roots = new() { "leaves", "grass" } },
         new() { Title = "Nettle and firebugs", Roots = new() { "nettle", "firebug" } },
-        new() { Title = "Trade", Roots = new() { Inventory.Coins } },
+        new() { Title = "Trade", Roots = new() { Inventory.Coins, Schematics.MetalworkingBook } },
     };
     public Dictionary<string, RecipeDef> Recipes { get; } = new() {
+        [BeehiveCokeOven.Coke] = new() { Name = "Coke", Group = RecipeGroup.Materials, Station = ThingKind.BeehiveCokeOven, Inputs = new() { [BeehiveCokeOven.Coal] = BeehiveCokeOven.CoalPerBatch }, Output = BeehiveCokeOven.Coke, Amount = BeehiveCokeOven.CokePerBatch, Seconds = BeehiveCokeOven.BatchSeconds },
         ["charcoal"] = new() { Name = "Charcoal", Group = RecipeGroup.Materials, Station = ThingKind.Furnace, Fuels = new() { "wood", "coal", "charcoal" }, Inputs = new() { ["wood"] = 2 }, Output = "charcoal", Amount = 1, Seconds = 8 },
         ["iron_bar"] = new() { Name = "Iron bar", Group = RecipeGroup.Materials, Station = ThingKind.Furnace, Fuels = new() { "coal", "charcoal" }, Inputs = new() { ["iron_ore"] = 2 }, Output = "iron_bar", Amount = 1, Seconds = 8 },
         ["tin_bar"] = new() { Name = "Tin bar", Group = RecipeGroup.Materials, Station = ThingKind.Furnace, Fuels = new() { "coal", "charcoal" }, Inputs = new() { ["tin_ore"] = 2 }, Output = "tin_bar", Amount = 1, Seconds = 8 },

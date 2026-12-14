@@ -11,8 +11,9 @@ public sealed class WeaponService(World world) {
     internal bool Tick(Thing station, float dt) {
         if (station.Processing || station.WeaponService is not { } service) return false;
         if (!service.Queued && (service.Output.Count != 0 || service.Input.First() is not string input || service.Input.TransferTo(service.Working, input, 1) == 0)) return false;
-        if (!world.Hammered(station)) return true;
-        if (station.Progress + dt < Seconds) { station.Progress += dt; return true; }
+        float work = dt * world.HammeringRate(station);
+        if (work == 0) return true;
+        if (station.Progress + work < Seconds) { station.Progress += work; return true; }
         string weapon = service.Working.First()!;
         if (service.Working.Object(weapon) is { Kind: Shotguns.Item } gun) gun.ShotsSinceService = 0;
         service.Working.TransferTo(service.Output, weapon, 1);

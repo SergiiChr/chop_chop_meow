@@ -177,7 +177,7 @@ public sealed class Shotguns(World world) {
             for (int i = workers.Count - 1; i >= 0; i--) {
                 var worker = workers[i];
                 if (worker.WorkState != WorkerWorkState.Underground && !world.Ferries.Hides(worker) && InMisfireReach(from, worker.Pos))
-                    world.HurtWorker(worker, Worker.FullHealth * MisfireDamageShare);
+                    world.HurtByPlayer(worker, Worker.FullHealth * MisfireDamageShare);
             }
         }
         foreach (var player in world.Players) {
@@ -309,7 +309,7 @@ public sealed class Shotguns(World world) {
         switch (body) {
             case Wolf wolf: world.Strike(wolf, damage, wound: Rolled(wolf.Pos)); break;
             case PlayerState player: world.HurtByPlayer(player, damage, Rolled(player.Pos)); break;
-            case Worker worker: world.HurtWorker(worker, damage, Rolled(worker.Pos)); break;
+            case Worker worker: world.HurtByPlayer(worker, damage, Rolled(worker.Pos)); break;
             case CaveHunt hunt: world.CaveDens.Shot(hunt, damage, Rolled(hunt.Wolf)); break;
         }
     }
