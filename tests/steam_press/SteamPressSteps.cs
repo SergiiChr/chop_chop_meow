@@ -5,8 +5,8 @@ using static SetupSteps;
 using static WorldSteps;
 
 internal static class SteamPressSteps {
-    internal static Thing BuildSteamPress(World world) {
-        var at = new Vector2(26, 26);
+    internal static Thing BuildSteamPress(World world, Vector2? site = null) {
+        var at = site ?? new Vector2(26, 26);
         world.Player = at + Vector2.Down * 3;
         Give(world, world.Data.Buildings[ThingKind.SteamPress].Cost);
         var press = world.Construction.Build(ThingKind.SteamPress, at);
