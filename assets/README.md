@@ -230,6 +230,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `CourierShape` — fits a reflective hi-vis vest and curved cap to the same core, with the common face details.
 - `RatModel` shares low-poly body and tail meshes with separate paws for the running gait and a head for feeding.
   `RatBurrowModel` makes the bare earth rim and shaded opening, which shrink together after the resident leaves.
+- `OwlModel` uses broad, jointed wings, a pale face and a short tail fan. The feet swing forward as the owl reaches a rat, and the wings flap as it climbs away.
 - `src/actors/enemies/wolf/display/WolfShape.cs` — one cached skinned wolf mesh on a skeleton: deep chest, full belly with a slight tuck, a croup sloping into heavy thighs, thick maned neck, wedge muzzle with a jaw and teeth, upright ears, legs with elbows, hocks and paws, and a three-bone brush tail. The coat darkens along the back, warms to tan on the flanks and pales underneath.
 - `src/actors/enemies/wolf/display/WolfModel.cs` — poses the wolf skeleton for gaits, standing, leaping, pinning, feeding, recoil and falling, with IK legs and blending between motions.
 

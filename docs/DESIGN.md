@@ -193,6 +193,9 @@ Simulation and data:
 | `src/actors/wildlife/rats/display/RatBurrowView.cs`, `src/actors/wildlife/rats/display/RatBurrowModel.cs`, `src/actors/wildlife/rats/display/RatModel.cs` | Burrow entrance, the rat's gait and feeding, and the view that draws them |
 | `src/actors/wildlife/rats/display/RatBurrowEntry.cs` | The rat's last steps and descent through the entrance |
 | `src/actors/wildlife/rats/display/RatBurrowReview.cs` | Exported-game review scene with an open food pile or a woodland without exposed food |
+| `src/actors/wildlife/owls/Owls.cs`, `src/actors/wildlife/owls/model/Owl.cs` | Woodland hunting and the owl flights the server saves and shares |
+| `src/actors/wildlife/owls/display/OwlView.cs`, `src/actors/wildlife/owls/display/OwlModel.cs` | How the owl flies, reaches with its feet and climbs away |
+| `src/actors/wildlife/owls/display/OwlReview.cs` | Exported-game comparison of rat and food counts in a forest and a clearing with the same starting food |
 | `src/farms/Farms.cs` | Sowing, soil water, irrigation valves, growth, harvest and cleanup on farm plots |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, supplying and fitting the frame, advancing the face and hauling stone |
@@ -1643,7 +1646,7 @@ The card shows its name and Firebug shortcut, and its details explain how to giv
 The first refill records that the settlement has made a Firebug lantern.
 A carried or visible lantern with a live firebug also shows that entry as made.
 
-### Rats and burrows
+### Rats, burrows, and owls
 
 At nightfall, `RatBurrows` tries to put two occupied burrows on dry valley ground outside the players' sight.
 Burrows stay at least 2.5 m apart and at most four can stand within 24 m of any burrow, including empty burrows.
@@ -1660,7 +1663,12 @@ Its resident comes out the next night.
 A burrow without a rat shrinks until the soil has filled it two days later.
 The server runs the nightly cycle and shares each burrow, including the resident's position and activity.
 When a returning rat reaches home, the view carries its last steps through the opening with a forepaw reach, a hind-paw push, and the tail following into the soil.
-A predator can find above-ground residents through `RatBurrows.Burrows` and remove one by its burrow's id through `RatBurrows.TryHunt`.
+At night, `Owls` looks for exposed rats through `RatBurrows.Burrows`, wherever players are.
+An owl launches if at least eight mature trees stand within 14 m of the rat and the rat is at least 23 m from any owl already flying.
+It follows the rat's above-ground position and takes it through `RatBurrows.TryHunt` when it reaches the rat.
+A rat that gets inside first is safe.
+The owl then climbs out of view.
+The server saves and shares the flight, including the rat's burrow id while it is the target.
 
 ### Nettles and firebugs
 
