@@ -136,6 +136,7 @@ Simulation and data:
 | `src/world/model/GameData.cs` | Time, pace and need values, the shapes of the game tables, and the check that they fit together |
 | `src/world/model/GameTables.cs` | Items, buildings, recipes, hiring deals, the market, the mine, the farm and the goals |
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
+| `src/land_claims/LandClaims.cs`, `src/land_claims/model/LandClaim.cs` | Surface claim bounds, prices, settlement ownership and the building footprint check |
 | `src/buildings/model/Removal.cs` | A removal target: a building, gravel path tile or steel pipe tile |
 | `src/paths/GravelPaths.cs` | Gravel path tiles: where one may go, laying and taking one up, and how much faster walkers are on gravel |
 | `src/paths/WalkSearch.cs` | Finds routes around water and building footprints, over the valley and the Badlands |
@@ -260,6 +261,7 @@ UI and input:
 | `src/buildings/stations/display/RecipeBoard.cs` | The recipe board the crafting menu and every station show, a recipe's hover popup, and the crafting menu's queue strip under the work |
 | `src/buildings/stations/display/RecipeDetails.cs` | A recipe's details shown larger beside the panel when the player selects a recipe card |
 | `src/crafting/display/RecipeMap.cs` | The Recipe map overlay, category layout and item details |
+| `src/land_claims/display/LandOwnershipMap.cs`, `src/land_claims/display/LandOwnershipChart.cs` | The Land ownership overlay, explored terrain, claim boundaries and hovered claim details |
 | `src/crafting/display/MapItemLink.cs` | A link to an item or building that hides its identity until discovery and greys it until made |
 | `src/crafting/model/MapDiscovery.cs` | Which map entries are made, seen by the player but not made yet, or undiscovered |
 | `src/crafting/display/ItemTree.cs` | The Recipe map's Item tree, with branches for direct uses and station recipes |
@@ -304,6 +306,7 @@ UI and input:
 | `src/actors/Momentum.cs` | How the player's movement answers the keys with a runner's weight: setting off, halting, swinging round to a new way and turning round |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
 | `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river and streams, walkable ground and matching ground heights |
+| `src/world/environments/badlands/model/BadlandsExploration.cs` | Which Badlands tiles the settlement has seen |
 | `src/world/environments/badlands/model/BadlandsGrowth.cs` | What grows on each square of the Badlands: grass and reeds to draw, and the birches, rocks and bushes a new world gets as real resources, some with dry leaves |
 | `src/world/environments/badlands/model/BadlandsWildlife.cs` | Deer and boar routes and each animal's place from the world's clock |
 | `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits set in the walls of the cave's passages, their drawn size and their meshes |
@@ -1028,6 +1031,8 @@ A player's **line of sight** is the circle of `SightRadius` (20 metres) around t
 
 Fog of war is simulation state.
 `World.Look` runs every tick: it marks tiles within `SightRadius` of the player in `SaveState.Explored` and replaces `SaveState.Remembered` entries in sight with snapshots of the live things there.
+`BadlandsExploration` remembers surface tiles in the same sight circle in `SaveState.BadlandsExplored`.
+Both regions' explored tiles reach players on joining. Each window updates its fog as players explore.
 
 `World.CollectKnown` gives what the overhead view draws and picks: live things in sight, snapshots elsewhere, nothing never seen.
 The first-person view draws live objects across the valley. Picking and small details such as fitted tools use the nearby sight circle.
@@ -2705,6 +2710,15 @@ The world is a fixed 216-tile valley defined in `src/world/environments/terrain/
 - sea past the coast;
 - mountain ranges beyond a valley half-width that narrows inland;
 - a lake whose shore function bounds both walking and the drawn water.
+
+### Land ownership
+
+`LandClaims` defines the starting claim over the Valley and gives the Badlands three comparable areas: a northern band and two claims across the rest.
+`LandClaims.At` returns a claim by surface point. `LandClaim` exposes its fixed ID, name, bounds and price. `World.LandClaims` supplies settlement ownership and the footprint check.
+Surface construction checks the footprint at the snapped site. Caves keep their existing placement rules. Claim ownership is independent of movement, hand gathering and survey eligibility.
+`Construction.Build` records the first Badlands build attempt and any build refused for ownership. The server records those milestones before returning a refusal to the player.
+The first Badlands build attempt reveals the **Land ownership** badge. An ownership refusal reveals **Private property** in the Goal Log.
+`LandOwnershipMap` shows the owner and price of the claim under the pointer. `LandOwnershipChart` shows both regions at the same scale and draws claim boundaries only where their inside edge has been explored.
 
 ### Caves
 

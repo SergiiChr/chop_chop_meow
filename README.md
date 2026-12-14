@@ -289,6 +289,7 @@ With a side panel open they keep to the space left of it.
 
 Rounded-square badges for Build, Backpack, Crafting, Recipe map and Crew sit next to the hotbar.
 Once you find part of the diary, the Diary badge is stamped into the row after Crew ([Diary](#diary)).
+Your first attempt to build in the Badlands adds the **Land ownership** badge.
 
 Put a held stack or a plan from the building plans on a hotbar slot to assign it.
 A stack put on a slot binds that exact backpack stack to it, which then has the selected hotbar slot's rim in the backpack.
@@ -1315,6 +1316,15 @@ Some birches away from the water and some bushes have dry, straw-coloured leaves
 Deer and boars roam the grassland. They are there to watch: they cannot be hunted.
 The land and water stay in view beyond the circle in which you see live things.
 Its birches, rocks and bushes show once you have been near them, as the valley's do.
+
+### Land ownership
+
+The Valley starts as **Your land**. The Badlands is divided into three claims of roughly Valley size. Each starts as **State property**, priced at 5,000 coins.
+The whole footprint of a surface building must be on your land. A refused build on State property starts **Private property** in the Goal Log and leaves your materials in your backpack.
+You can still walk, gather by hand and set portable items down on State property.
+
+The **Land ownership** badge opens a full-screen map of both regions. Hover over explored ground to see its claim's owner and price.
+Unexplored ground hides claim boundaries and details. Explored ground and the badge stay available when you save and return.
 
 ### Build a tunnel
 
