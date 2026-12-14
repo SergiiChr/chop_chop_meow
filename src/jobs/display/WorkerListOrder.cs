@@ -20,6 +20,14 @@ internal sealed class WorkerListOrder(World world, Control parent, int firstRow 
 
     public void Clear() => crew.Clear();
 
+    /// <summary>Whether the crew has changed since the rows were registered.</summary>
+    public bool CrewChanged() {
+        var current = world.Workers;
+        if (current.Count != crew.Count) return true;
+        for (int i = 0; i < crew.Count; i++) if (current[i] != crew[i].Worker) return true;
+        return false;
+    }
+
     private (Bucket, int) Key(Worker worker) {
         int jobs = worker.Jobs.Count;
         if (jobs == 0) return (Bucket.Unassigned, 0);

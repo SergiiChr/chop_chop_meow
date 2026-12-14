@@ -18,9 +18,6 @@ public partial class Game {
         await Frames();
     }
 
-    /// <summary>Whether the workers' checkboxes are shown from top to bottom in this order.</summary>
-    private bool WorkerRowsInOrder(params Worker[] crew) => WorkersInOrder("duty", crew);
-
     /// <summary>Whether the crew cards or assignment checkboxes appear in the given order on screen.</summary>
     private bool WorkersInOrder(string prefix, params Worker[] crew) {
         float y = float.NegativeInfinity;
