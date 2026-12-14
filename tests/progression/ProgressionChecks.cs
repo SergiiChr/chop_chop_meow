@@ -38,6 +38,8 @@ public static class ProgressionChecks {
             if (HasTool("rake")) grew |= have.Add("leaves");
             if (HasTool("net")) grew |= have.Add("firebug");
             if (HasTool("shovel")) grew |= have.Add("sand");
+            if (HasTool(GroundHoles.Tool) || have.Contains("leaves")) grew |= have.Add(FishingRod.Worm);
+            if (have.Contains(FishingRod.Item) && (have.Contains(FishingRod.Worm) || have.Contains(Firebugs.Item))) grew |= have.Add(FishingRod.RawFish);
             // A full vessel bought pours its liquid, and a vessel filled with its liquid is a full one.
             foreach (var (id, def) in data.Items) {
                 if (def.FullOf is not string liquid) continue;
