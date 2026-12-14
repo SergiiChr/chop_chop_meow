@@ -34,6 +34,10 @@ internal static class VolcanoCraterReview {
                 view.CameraPitch = 68;
             }
         }
+        if (Launch.Has("--stairway-to-heaven")) {
+            world.S.Milestones.Add(Goals.StairwayToHeavenReview);
+            world.Notify?.Invoke("Stairway to heaven review fixture");
+        }
         world.Look();
         view.Zoom = Launch.Number("--zoom", scene == "built" ? .119f : 1);
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
