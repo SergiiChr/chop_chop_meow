@@ -76,6 +76,8 @@ internal sealed class VolcanoCrater : IWalkingSurface {
         return Mathf.Lerp(CenterHeight + shape, EntranceHeight, Mathf.SmoothStep(2.2f, 5.3f, offset.X));
     }
 
+    internal static bool InBowl(Vector2 at) => at.DistanceSquaredTo(Center) <= FloorRadius * FloorRadius;
+
     /// <summary>The tread-height notch and the dry interior are walkable. The steep, fractured rim is solid rock.</summary>
     internal static float? FloorAt(Vector2 at) {
         var offset = Offset(at);

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 
 namespace ChopChopMeow;
@@ -6,7 +7,7 @@ namespace ChopChopMeow;
 /// <summary>Reviews the living crater and its approach using the real terrain and Sulfur deposits.</summary>
 internal static class VolcanoCraterReview {
     internal static void Show(World world, WorldView view, SidePanel panel, Control ui, string scene) {
-        world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", scene == "built" ? .50f : .25f);
+        world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", scene == "built" ? .50f : scene == "quarry" ? QuarryDayPhase() : .25f);
         var start = VolcanoCrater.StairFoot + Vector2.Right;
         world.Player = start;
         world.S.Backpack.Add("steel_pick", 1);
@@ -25,11 +26,17 @@ internal static class VolcanoCraterReview {
             world.Player = VolcanoCrater.Approach[index].At(MountainStairSegment.Length / 2);
         }
         if (scene == "route" && Launch.Has("--climb")) Climb(world, view);
+        if (scene == "quarry") {
+            panel.Close();
+            StageQuarry(world, panel);
+        }
         world.Look();
         view.Zoom = Launch.Number("--zoom", scene == "built" ? .119f : 1);
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         if (scene == "built" || Launch.Has("--camera-pitch")) view.CameraPitch = Launch.Number("--camera-pitch", 51);
-        if (site != null && Launch.Has("--panel")) panel.Select(site); else panel.Close();
+        if (scene != "quarry") {
+            if (site != null && Launch.Has("--panel")) panel.Select(site); else panel.Close();
+        }
         if (Launch.Has("--hide-ui")) ui.Visible = false;
     }
 
@@ -77,4 +84,63 @@ internal static class VolcanoCraterReview {
         else if (flights == route.Length) world.Player = VolcanoCrater.Center + VolcanoCrater.TowardValley * 2;
         return null;
     }
+
+    private static float QuarryDayPhase() => Launch.Has("--quarry-delivery") || Launch.Has("--quarry-haul") ? .08f : .32f;
+
+    /// <summary>Sets up a crew and an empty settlement chest. The miners produce and deliver the Sulfur during the review.</summary>
+    private static void StageQuarry(World world, SidePanel panel) {
+        var quarry = world.Construction.Build(ThingKind.SulfurQuarry, VolcanoCrater.Center.Round())
+            ?? throw new InvalidOperationException("The crater floor could not take the Sulfur quarry.");
+        var valley = VolcanoCrater.StairFoot + Vector2.Right * 3;
+        var chest = world.Add(ThingKind.Chest, valley);
+        world.SetFilter(chest, SulfurDeposit.Item, false, true);
+        int crew = Launch.Has("--quarry-solo") ? 1 : SulfurQuarry.Workers;
+        for (int i = 0; i < crew; i++) {
+            var worker = new Worker {
+                Id = world.S.NextId++,
+                Name = $"Quarry worker {i + 1}",
+                Pos = quarry.Pos + new Vector2(1 - i, 1.9f + i * .22f),
+                Tool = "steel_pick",
+            };
+            world.S.Workers.Add(worker);
+            world.SetDuty(worker, quarry, JobKind.Mine, true);
+        }
+        if (Launch.Has("--gather-sulfur")) GatherDeposits(world);
+        if (Launch.Has("--quarry-recipe")) {
+            world.S.Backpack.Add(Saltpeter.Item, 1);
+            panel.Map.OpenAt(Explosives.Powder);
+        } else if (Launch.Has("--quarry-haul")) {
+            var landing = VolcanoCrater.Approach[13].Landing;
+            for (int step = 0; step < 3600; step++) {
+                world.Tick(.1f, true);
+                if (world.Workers.Any(w => w.Bag[SulfurDeposit.Item] > 0 && w.Pos.DistanceSquaredTo(landing) < 4)) {
+                    world.Player = landing;
+                    return;
+                }
+            }
+            throw new InvalidOperationException("A loaded quarry worker did not reach the middle traverse.");
+        } else if (Launch.Has("--quarry-delivery")) {
+            for (int step = 0; step < 4000 && chest.Inventory[SulfurDeposit.Item] < 36; step++) world.Tick(.1f, true);
+            int stored = chest.Inventory[SulfurDeposit.Item];
+            if (stored < 36) {
+                var jobs = string.Join(", ", world.Workers.Select(w => $"{w.Name} at {w.Pos} with {w.Bag[SulfurDeposit.Item]}: {w.Status}"));
+                throw new InvalidOperationException($"The quarry crew delivered only {stored} Sulfur, with {quarry.Output![SulfurDeposit.Item]} in the bin. {jobs}");
+            }
+            GD.Print($"Quarry review: {stored} Sulfur in valley storage from staffed production.");
+            world.Player = valley + Vector2.Right;
+            panel.Select(chest);
+        } else if (Launch.Has("--panel")) panel.Select(quarry);
+    }
+
+    private static void GatherDeposits(World world) {
+        var at = world.Player;
+        foreach (var deposit in world.ThingsOf(ThingKind.SulfurDeposit)) {
+            world.Player = deposit.Pos;
+            for (int i = 0; i < SulfurDeposit.Stock && deposit.Remaining > 0; i++) world.Gather(deposit, 3);
+            world.ResetGather();
+            if (deposit.Remaining != 0) throw new InvalidOperationException("The hand deposit was not depleted.");
+        }
+        world.Player = at;
+    }
+
 }

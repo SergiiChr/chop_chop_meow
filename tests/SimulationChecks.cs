@@ -6,6 +6,7 @@ using static Checks;
 public static class SimulationChecks {
     public static void Run(GameData data) {
         VolcanoCraterChecks.Run(data);
+        SulfurQuarryChecks.Run(data);
         PlayerTemperatureChecks.Run(data);
         MountainStairsChecks.Run(data);
         DeerChecks.Run(data);

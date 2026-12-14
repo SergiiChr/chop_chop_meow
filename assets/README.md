@@ -276,6 +276,8 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `VolcanoCrater` shapes the spurs, broken crest and inner gullies above the western foothills. Terrain3D draws weathered rock on the walls and ash on the basin floor.
   `SulfurDepositProp` fits a yellow mineral layer and clusters of Sulfur to the wall and its foot. The crusts come away as the deposit is worked, and their pieces are used for the item icon and the heap.
   The rim and exposed rock take their direction from [Smithsonian Global Volcanism Program crater photographs](https://volcano.si.edu/gallery/ShowImage.cfm?photo=GVP-00778) and [wall deposits](https://volcano.si.edu/gallery/ShowImage.cfm?photo=GVP-00783).
+  `SulfurQuarryProp` uses the same yellow pieces at an exposed rock face and in the slatted output bin.
+  `SulfurQuarryCrewView` shows the miner lifting a piece and dropping it into the bin.
 - `GravelPathShape` (`src/paths/display/GravelPathShape.cs`) — one gravel path tile on its own, a flat round pad as wide
   as a path in the gravel photoscan, for the plan's icon and its ghost while placing. Laid tiles are drawn by the
   ground, joined to their neighbours ([DESIGN](../docs/DESIGN.md#gravel-paths)).

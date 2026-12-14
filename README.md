@@ -89,7 +89,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --ferry shore` | Bring a crew in on the ferry off the open shore. Use `pier` for the same at a Pier's end, `shore-dusk` or `pier-dusk` to send a crew home, `shore-cart` or `pier-cart` for a trade cart's trip, and `wade` to walk the player along the flooded beach. Add `--ferry-crew 12` to set the crew and `--ferry-low-tide` to uncover the beach. |
 | `--showcase --surface-crossing 0.67` | Cross a ledge of the given height in metres. Use a negative height to go down, `--surface-angle 30` to cross it diagonally, `--surface-stop` to let go on commitment, or `--surface-manual` to control the walker. Add `--surface-wolf` for a wolf at dusk hunting the player on the far side. Set its distance from the ledge in metres with `--surface-wolf-start`. |
 | `--showcase --mountain-stairs marked\|carved\|supplied\|built` | Show the stages of a stair segment, or two completed segments. Add `--panel` to show the first segment’s page |
-| `--showcase --volcano-crater approach\|route\|built\|summit` | Start below the peak, walk the finished stairs, see the whole face, or stand beside the Sulfur deposits. With `route`, use `--climb` for a guided ascent or `--flight 12` to start partway up. With `built`, use `--flights 0` to see the untouched mountain or a count up to 26 to see construction. Use `marked`, `carved`, `supplied` or `fitted` with `--panel` to inspect the first segment |
+| `--showcase --volcano-crater approach\|route\|built\|summit\|quarry` | Start below the peak, walk the finished stairs, see the whole face, or stand beside the Sulfur deposits. With `route`, use `--climb` for a guided ascent or `--flight 12` to start partway up. With `built`, use `--flights 0` to see the untouched mountain or a count up to 26 to see construction. Use `marked`, `carved`, `supplied` or `fitted` with `--panel` to inspect the first segment. With `quarry`, use `--panel` for the crew and output, `--quarry-haul` for a loaded worker on the middle traverse, or `--quarry-delivery` for the valley chest. Use `--gather-sulfur` to gather both hand deposits and `--quarry-recipe` to open the Black powder recipe. |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |
 | `--showcase --hide-ui` | Hide the interface, leaving only the world in a screenshot |
 | `--showcase --steel-vessels` | Show a cabin's ladder and roof barrel, standing and stacked barrels, and vessels on the tool rack, with `--zoom`, `--camera-turn` and `--camera-pitch` for a closer look |
@@ -487,6 +487,7 @@ Under it is a job button for each kind of work there, with how many workers do i
 | Reinforced furnace | Bellows, Glass blower, Haul |
 | Water pump | Pump |
 | Mine | Build (before opening), Haul, Mine |
+| Sulfur quarry | Mine, Haul |
 | Pier | Build (before opening), Build boats (once open), Haul |
 | Farm plot | Farm, Haul |
 | Trading post | Manage deliveries |
@@ -1465,6 +1466,15 @@ The rock stays intact until you trim each segment. The stairs double back twice 
 Gather Sulfur by hand from two yellow deposits where the inner walls meet the dry floor of the open-air crater.
 Their Sulfur runs out as you gather it.
 
+## Sulfur quarry
+
+Choose **Sulfur quarry** in Building plans once you are on the crater floor. Leave open ground in front of the rock for the crew.
+Up to three miners use pickaxes to break out pieces of Sulfur, lift them and drop them into the bin.
+The quarry continues producing after the two hand deposits run out.
+
+Take Sulfur from the quarry's output or assign a worker to **Haul** it to storage that accepts Sulfur.
+When the bin fills, a miner can take a load down the stairs to accepting storage. Once there's room in the bin, the crew can keep working.
+
 ## Gravel paths
 
 Crush rocks at a bench with a steel hammer for 10 gravel per stone, or cut stone bricks for 1 gravel alongside each pair.
@@ -1943,7 +1953,7 @@ A torch that lands on a wolf burns it and sends it running for a moment.
 
 ### Explosive charge
 
-One saltpeter and one coal make one black powder. A tin can, a nettle rope and five black powder make an explosive charge.
+Black powder uses one Sulfur per batch. A tin can, a nettle rope and five black powder make an explosive charge.
 Both are made by hand or at a crafting bench.
 Black powder is ground with a mortar and pestle, from your backpack or slotted at the bench.
 The charge is put together by hand and takes no tool, at the bench too.

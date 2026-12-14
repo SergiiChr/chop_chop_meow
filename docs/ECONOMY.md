@@ -32,6 +32,9 @@ Clearing yields one stack of 64 stone per hour of shovel work, and the last part
 The caves start with 13 saltpeter deposits of 10 to 200 saltpeter each. At dawn the minimum colony of four bats can leave one new deposit of 10 saltpeter on an unused wall.
 Each eight additional bats can leave one more deposit. The full colony of 28 bats can leave four deposits in a night, each holding 10 to 200 saltpeter. In between, the range of deposit sizes grows with the colony.
 
+The volcano crater's two hand deposits supply the first batches that use Sulfur. For repeat production, a Sulfur quarry needs an equipped crew and accepting storage.
+Black powder uses one in-game Sulfur per batch.
+
 ## 1. Prices and whole chains
 
 Each good Town trades has its `Price` in `Market.Goods`, and the crate has `Market.CratePrice`.

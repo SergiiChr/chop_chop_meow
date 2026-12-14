@@ -12,6 +12,7 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
     private readonly StationHaul stations = new(world);
     private readonly FarmHaul farms = new(world);
     private readonly MineHaul mines = new(world);
+    private readonly SulfurQuarryHaul quarry = new(world);
     private readonly PierHaul piers = new(world);
     private readonly MountainStairHaul stairs = new(world);
     private readonly WorkshopHaul workshops = new(world);
@@ -32,7 +33,10 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
         if (!world.HandsFree(w, dt)) return true;
         var c = w.Plan;
         w.Status = CarryStatus(c, place);
-        if (!world.Walk(w, c.From!.Pos, dt)) return true;
+        var from = c.From!;
+        bool quarryPickup = from.Kind == ThingKind.SulfurQuarry;
+        var pickup = quarryPickup ? SulfurQuarry.Pickup(from) : from.Pos;
+        if (!world.Walk(w, pickup, dt, quarryPickup ? .18f : World.WalkReach, exact: quarryPickup)) return true;
         w.Plan = default;
         int canningHaulTarget = 0;
         if (c.Fill is var (source, liquid) && source != place) {
@@ -65,6 +69,7 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
     private PlaceHaul For(Thing place) => place.Kind switch {
         ThingKind.Barrel or ThingKind.Hut => barrels,
         ThingKind.Mine => mines,
+        ThingKind.SulfurQuarry => quarry,
         ThingKind.Pier => piers,
         ThingKind.MountainStairs => stairs,
         ThingKind.Workshop => workshops,

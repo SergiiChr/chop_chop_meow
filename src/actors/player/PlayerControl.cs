@@ -817,7 +817,7 @@ public sealed class PlayerControl {
         if (Mode is ClickMode.Container container) PlaceContainerAt(container, at);
         else if (Mode is ClickMode.Build build) world.Construction.Build(build.Kind, at, build.Rotation, build.Shape);
         // Pipe placement also takes up laid pipes, even with no materials left in the backpack.
-        if (!fits || Mode.Placing == ThingKind.SteelPiping || Mode.Placing is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.MountainStairs) && CanPlaceAgain()) return;
+        if (!fits || Mode.Placing == ThingKind.SteelPiping || Mode.Placing is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.MountainStairs or ThingKind.SulfurQuarry) && CanPlaceAgain()) return;
         Mode = new ClickMode.Normal();
         // A plan on the cursor goes once nothing more can be paid for; a held container stack runs out by itself.
         if (placingHeld && cursor.Plan != null) cursor.Release();

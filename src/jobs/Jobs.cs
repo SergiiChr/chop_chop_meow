@@ -117,7 +117,7 @@ public sealed partial class World {
             ThingKind.MountainStairs => world.MountainStairs.Build(w, place, dt),
             _ => world.Mines.Build(w, place, dt)
         }),
-        new(JobKind.Mine, "Mine", "Excavates the mine face with a pickaxe and carries out stone.", true, true, ["pickaxe"], static (world, w, _, place, dt) => world.Mines.Mine(w, place!, dt)),
+        new(JobKind.Mine, "Mine", "Excavates the mine face with a pickaxe and carries out stone.", true, true, ["pickaxe"], static (world, w, _, place, dt) => place!.Kind == ThingKind.SulfurQuarry ? world.SulfurQuarry.Mine(w, place, dt) : world.Mines.Mine(w, place, dt)),
         new(JobKind.Deliveries, "Manage deliveries", "Fetches fresh prices on request and carries deliveries to storage.", false, true, [], static (world, w, _, place, dt) => world.ManageDeliveries(w, place!, dt)),
         new(JobKind.Fuel, "Tend fire", "Keeps the fire fed with wood from storage.", false, true, [], static (world, w, _, place, dt) => world.TendFire(w, place!, dt)),
         new(JobKind.Stock, "Stock", "Brings tools from storage to the rack.", false, true, [], static (world, w, _, place, dt) => world.StockTools(w, place!, dt)),
@@ -149,6 +149,7 @@ public sealed partial class World {
         ThingKind.Campfire => FireJobs,
         ThingKind.Farm => FarmJobs,
         ThingKind.Mine => t.MineStage == MineStage.Open ? OpenMineJobs : MineSiteJobs,
+        ThingKind.SulfurQuarry => SulfurQuarryJobs,
         ThingKind.Pier => ConstructionJobs,
         ThingKind.MountainStairs when t.MountainStairStage != MountainStairStage.Built => ConstructionJobs,
         ThingKind.Tunnel => t.TunnelStage is TunnelStage.RigExplosives or TunnelStage.SupplyMaterials ? HaulJobs
@@ -159,7 +160,7 @@ public sealed partial class World {
     };
     private static readonly JobKind[] GatherJobs = [JobKind.Gather], BellowsJobs = [JobKind.Bellows, JobKind.BlowGlass, JobKind.Haul], ProduceJobs = [JobKind.Produce, JobKind.Haul], HaulJobs = [JobKind.Haul],
         DeliveryJobs = [JobKind.Deliveries], FireJobs = [JobKind.Fuel], FarmJobs = [JobKind.Farm, JobKind.Haul], StockJobs = [JobKind.Stock],
-        OpenMineJobs = [JobKind.Haul, JobKind.Mine], ConstructionJobs = [JobKind.Build, JobKind.Haul],
+        OpenMineJobs = [JobKind.Haul, JobKind.Mine], SulfurQuarryJobs = [JobKind.Mine, JobKind.Haul], ConstructionJobs = [JobKind.Build, JobKind.Haul],
         TendJobs = [JobKind.Tend], PumpJobs = [JobKind.Pump], TunnelWorkJobs = [JobKind.TunnelWork], NoJobs = [];
     /// <summary>The jobs at a mine before it opens, whose order also gives each mine job its colour.</summary>
     internal static readonly JobKind[] MineSiteJobs = [JobKind.Build, JobKind.Haul, JobKind.Mine];
@@ -272,8 +273,9 @@ public sealed partial class World {
 
     /// <summary>Whether all mining jobs at this place are taken and this worker does not have one.</summary>
     private bool NoMiningRoom(Worker w, Thing place) {
-        if (place.Kind != ThingKind.Mine || HasDuty(w, place.Id, JobKind.Mine) || Crew(place, JobKind.Mine) < Data.Mine.Workers) return false;
-        Say($"This mine already has {Data.Mine.Workers} miners.");
+        int limit = place.Kind switch { ThingKind.Mine => Data.Mine.Workers, ThingKind.SulfurQuarry => ChopChopMeow.SulfurQuarry.Workers, _ => 0 };
+        if (limit == 0 || HasDuty(w, place.Id, JobKind.Mine) || Crew(place, JobKind.Mine) < limit) return false;
+        Say($"This {Lower(Data.Name(place.Kind))} already has {limit} miners.");
         return true;
     }
 

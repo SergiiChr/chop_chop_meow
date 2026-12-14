@@ -647,9 +647,9 @@ public static class ActorAnimation {
     }
 
     /// <summary>Reaches down to the stone with both hands before straightening with its weight.</summary>
-    internal static Pose TunnelLift(float phase, Vector3 contact) {
-        float bend = Mathf.SmoothStep(0, TunnelCrewView.Pick, phase);
-        float rise = Mathf.SmoothStep(TunnelCrewView.Pick, .98f, phase);
+    internal static Pose LiftRock(float phase, Vector3 contact, float grasp) {
+        float bend = Mathf.SmoothStep(0, grasp, phase);
+        float rise = Mathf.SmoothStep(grasp, .98f, phase);
         float fold = bend * (1 - rise), lean = Mathf.Lerp(9, 57, fold), hips = Mathf.Lerp(.74f, .46f, fold);
         var closed = new Vector3(0, .88f, .42f);
         var low = contact with { Z = Math.Clamp(contact.Z, .27f, .65f) };
@@ -1419,7 +1419,7 @@ public static class ActorAnimation {
         new ToolSwing(ChopKeys, 2, ActorRig.AxeHeadPoint, TwoHanded: true, ChopElbowMost));
     private static readonly Blow CuttingGroundedWood = new([ThingKind.Log, ThingKind.FallenTrunk],
         new ToolSwing(MineKeys, 2, ActorRig.AxeHeadPoint, TwoHanded: true, ChopElbowMost));
-    private static readonly Blow Picking = new(new[] { ThingKind.Stone, ThingKind.Iron, ThingKind.Coal, ThingKind.Tin, ThingKind.Saltpeter, ThingKind.Mine, ThingKind.Tunnel, ThingKind.MountainStairs },
+    private static readonly Blow Picking = new(new[] { ThingKind.Stone, ThingKind.Iron, ThingKind.Coal, ThingKind.Tin, ThingKind.Saltpeter, ThingKind.Mine, ThingKind.Tunnel, ThingKind.MountainStairs, ThingKind.SulfurQuarry },
         new ToolSwing(MineKeys, 2, ActorRig.PickPoint, TwoHanded: true, ElbowMost));
     private static readonly Blow Hammering = new(new[] { ThingKind.Anvil, ThingKind.Bench, ThingKind.Pier, ThingKind.WeaponStation },
         new ToolSwing(HammerKeys, 2, ActorRig.HammerFace, TwoHanded: false, ElbowMost));
@@ -1675,6 +1675,10 @@ public static class ActorAnimation {
             if (worker.WorkState == WorkerWorkState.TunnelStepping) return ActorAction.Walk;
         }
         if (worker.Bag.Count > 0) return ActorAction.Carry;
+        if (assignment?.Kind == ThingKind.SulfurQuarry) {
+            if (worker.WorkState == WorkerWorkState.Digging) return ActorAction.SteelMine;
+            if (worker.WorkState == WorkerWorkState.QuarryCollecting) return ActorAction.PickUp;
+        }
         if (moving) return ActorAction.Walk;
 
         return worker.WorkState switch {
