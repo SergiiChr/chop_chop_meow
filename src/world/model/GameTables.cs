@@ -124,7 +124,7 @@ public sealed partial class GameData {
         [ThingKind.Furnace] = new() { Name = "Stone furnace", Cost = new() { ["stone"] = 16, ["wood"] = 6 }, Description = "Smelts iron and tin ore with coal or charcoal; sears meat, bakes bread and makes charcoal over wood, coal or charcoal." },
         [ThingKind.Anvil] = new() { Name = "Anvil", Cost = new() { ["iron_bar"] = 4, ["stone"] = 6 }, ToolSlots = [new("hammer", 2)] },
         [ThingKind.SawingStation] = new() { Name = "Sawing station", Description = "Deliver a Log with two carriers. Work both ends of the joint saw to make Wood planks." },
-        [ThingKind.Bench] = new() { Name = "Crafting bench", Cost = new() { ["planks"] = 10 }, Description = "Crafts planks, crates and tools twice as fast as by hand. Slot a chisel, a hammer and a mortar; someone has to work at it.", ToolSlots = [new("chisel"), new("hammer"), new("mortar")] },
+        [ThingKind.Bench] = new() { Name = "Crafting bench", Cost = new() { ["wood"] = 10 }, Description = "A rough-hewn bench for making Wood parts, crates and tools. It works twice as fast as hand crafting. Slot a chisel, a hammer and a mortar.", ToolSlots = [new("chisel"), new("hammer"), new("mortar")] },
         [ThingKind.Workshop] = new() { Name = "Workshop", Cost = new() { ["wood"] = 32, ["stone"] = 24 }, Description = "An assembly bay with a receiving shelf." },
         [ThingKind.Reinforced] = new() { Name = "Reinforced furnace", Cost = new() { ["stone"] = 20, ["iron_bar"] = 5, ["wood"] = 8 }, Description = "Smelts steel and makes glass jars. Burn coal and pump the bellows to keep the right heat.", ToolSlots = [new(GlassBlowing.Tool, Item: "steel_pipe")] },
         [ThingKind.MountainStairs] = new() { Name = "Mountain stairs", Description = "Mark a segment along the rock face or from the upper tread. Trim the rock, deliver stone and fit the steps yourself or with workers." },
@@ -151,6 +151,7 @@ public sealed partial class GameData {
     public Dictionary<string, SourceDef> Sources { get; } = new() {
         [Inventory.Coins] = new() { How = "Sell goods for money" },
         ["wood"] = new() { CardHow = "Split Logs", How = "Cut a fallen trunk into Logs and split a grounded Log with an axe. You can also pick up sticks or dig up stumps" },
+        ["planks"] = new() { How = "Saw a grounded Log with a handheld saw", Also = new() { HandheldSaw.Item } },
         ["acorn"] = new() { How = "Chop trees or gather leaves" },
         [HandheldSaw.Item] = new() { How = "Buy one from Town through the Trading post", From = new() { Inventory.Coins } },
         ["stone"] = new() { How = "Pick up or mine" },
@@ -183,7 +184,7 @@ public sealed partial class GameData {
         new() { Empty = Bucket.Item, Liquid = BerryJam.Liquid, Capacity = Bucket.Capacity, Named = "Steel bucket ({0} L berry jam)", Hunger = BerryJam.HungerPerLiter },
     };
     public List<MapRowDef> MapRows { get; } = new() {
-        new() { Title = "Wood", Roots = new() { "wood", "acorn" } },
+        new() { Title = "Wood", Roots = new() { "wood", "planks", "acorn" } },
         new() { Title = "Big rocks and small rocks", Roots = new() { "stone", Beach.Sand, SulfurDeposit.Item } },
         new() { Title = "Blasting", Roots = new() { Saltpeter.Item } },
         new() { Title = "Metals", Roots = new() { "iron_ore", "coal", "tin_ore" } },
@@ -206,10 +207,9 @@ public sealed partial class GameData {
         ["tin_sheet"] = new() { Name = "Tin sheets", Group = RecipeGroup.Materials, Station = ThingKind.Anvil, Tool = "hammer", Tier = 2, Inputs = new() { ["tin_bar"] = 1 }, Output = "tin_sheet", Amount = 2, Seconds = 5 },
         ["stone_chisel"] = new() { Name = "Stone chisel", Group = RecipeGroup.Tools, Hand = true, Inputs = new() { ["stone"] = 2 }, Output = "stone_chisel", Amount = 1, Seconds = 8 },
         ["torch"] = new() { Name = "Torch", Group = RecipeGroup.Tools, Station = ThingKind.Bench, Hand = true, Tool = "chisel", Inputs = new() { ["wood"] = 3 }, Output = "torch", Amount = 1, Seconds = 10 },
-        ["planks"] = new() { Name = "Wood planks", Group = RecipeGroup.Materials, Station = ThingKind.Bench, Hand = true, Tool = "chisel", Inputs = new() { ["wood"] = 1 }, Output = "planks", Amount = 4, Seconds = 10 },
         ["wood_parts"] = new() { Name = "Wood parts", Group = RecipeGroup.Materials, Station = ThingKind.Bench, Hand = true, Tool = "chisel", Inputs = new() { ["wood"] = 1 }, Output = "wood_parts", Amount = 2, Seconds = 10 },
         ["wood_hammer"] = new() { Name = "Wooden mallet", Group = RecipeGroup.Tools, Station = ThingKind.Bench, Hand = true, Tool = "chisel", Inputs = new() { ["wood_parts"] = 1 }, Output = "wood_hammer", Amount = 1, Seconds = 10 },
-        ["crate"] = new() { Name = "Wood crate", Group = RecipeGroup.Containers, Station = ThingKind.Bench, Hand = false, Tool = "hammer", Inputs = new() { ["planks"] = 6 }, Output = "crate", Amount = 1, Seconds = 10 },
+        ["crate"] = new() { Name = "Wood crate", Group = RecipeGroup.Containers, Station = ThingKind.Bench, Hand = false, Tool = "hammer", Inputs = new() { ["wood"] = 6 }, Output = "crate", Amount = 1, Seconds = 10 },
         [Barrel.Item] = new() { Name = "Steel barrel", Group = RecipeGroup.Containers, Station = ThingKind.Bench, Hand = false, Tool = "hammer", Tier = 2, Inputs = new() { ["steel_sheet"] = 5, ["steel_parts"] = 2 }, Output = Barrel.Item, Amount = 1, Seconds = 30 },
         [Bucket.Item] = new() { Name = "Steel bucket", Group = RecipeGroup.Containers, Station = ThingKind.Bench, Hand = false, Tool = "hammer", Tier = 2, Inputs = new() { ["steel_sheet"] = 3, ["steel_parts"] = 1, ["wood_parts"] = 1 }, Output = Bucket.Item, Amount = 1, Seconds = 10 },
         ["steel_axe"] = new() { Name = "Steel axe", Group = RecipeGroup.Tools, Station = ThingKind.Bench, Hand = false, Tool = "hammer", Inputs = new() { ["steel_parts"] = 2, ["wood_parts"] = 1 }, Output = "steel_axe", Amount = 1, Seconds = 10 },

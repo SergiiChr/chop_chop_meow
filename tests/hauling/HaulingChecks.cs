@@ -77,8 +77,8 @@ public static class HaulingChecks {
 
     private static void CheckHaulerBringsAnInputShortOfABatchBeforeTakingAFullOutput(GameData data) {
         var world = EmptyWorld(data);
-        var bench = Bench(world, new Vector2(10, 10), "planks");
-        bench.Inventory.Add("planks", 64);
+        var bench = Bench(world, new Vector2(10, 10), "wood_parts");
+        bench.Inventory.Add("wood_parts", 64);
         TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(13, 10))).Inventory.Add("wood", 40);
         var hauler = Staff(world, bench, JobKind.Haul);
         Require(FirstCarry(world, hauler) == "wood", $"a hauler should first bring wood to a table with none, not carry {hauler.Bag.First()}");
@@ -86,28 +86,28 @@ public static class HaulingChecks {
 
     private static void CheckHaulerTakesAFullOutputBeforeToppingUpInputs(GameData data) {
         var world = EmptyWorld(data);
-        var bench = Bench(world, new Vector2(10, 10), "planks");
-        bench.Inventory.Add("planks", 64); bench.Inventory.Add("wood", 5);
+        var bench = Bench(world, new Vector2(10, 10), "wood_parts");
+        bench.Inventory.Add("wood_parts", 64); bench.Inventory.Add("wood", 5);
         TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(13, 10))).Inventory.Add("wood", 40);
         var hauler = Staff(world, bench, JobKind.Haul);
-        Require(FirstCarry(world, hauler) == "planks", $"a hauler should take out a full stack of planks before topping up wood, not carry {hauler.Bag.First()}");
-        Require(hauler.Bag["planks"] == 12, $"a hauler should carry 12 planks at a time, not {hauler.Bag["planks"]}");
+        Require(FirstCarry(world, hauler) == "wood_parts", $"a hauler should take out a full stack of Wood parts before topping up wood, not carry {hauler.Bag.First()}");
+        Require(hauler.Bag["wood_parts"] == 12, $"a hauler should carry 12 Wood parts at a time, not {hauler.Bag["wood_parts"]}");
     }
 
     /// <summary>The chest fills while the hauler walks to the table, so the load is sized again when it is picked up.</summary>
     private static void CheckHaulerTakesOutOnlyWhatStorageStillHasRoomForAtPickup(GameData data) {
         var world = EmptyWorld(data);
-        var bench = Bench(world, new Vector2(10, 10), "planks");
-        bench.Inventory.Add("planks", 64);
+        var bench = Bench(world, new Vector2(10, 10), "wood_parts");
+        bench.Inventory.Add("wood_parts", 64);
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(13, 10)));
         chest.Inventory.Slots = 1;
         var hauler = Staff(world, bench, JobKind.Haul);
         hauler.Pos = bench.Pos + new Vector2(0, 10);
         Work(world, 1);
         Require(hauler.Bag.Count == 0 && hauler.Pos.DistanceTo(bench.Pos) > 5, "the hauler should still be on the way to the table");
-        chest.Inventory.Add("planks", 63);
+        chest.Inventory.Add("wood_parts", 63);
         Work(world, 30, () => hauler.Bag.Count > 0);
-        Require(hauler.Bag["planks"] == 1, $"a hauler should take out only the 1 plank the chest still has room for, not {hauler.Bag["planks"]}");
+        Require(hauler.Bag["wood_parts"] == 1, $"a hauler should take out only the 1 Wood part the chest still has room for, not {hauler.Bag["wood_parts"]}");
     }
 
     private static void CheckHaulerTakesOutOnlyTheRejectedFuelStorageHasRoomFor(GameData data) {
@@ -124,26 +124,26 @@ public static class HaulingChecks {
 
     private static void CheckHaulerTakesOutOnlyWhatStorageHasRoomFor(GameData data) {
         var world = EmptyWorld(data);
-        var bench = Bench(world, new Vector2(10, 10), "planks");
-        bench.Inventory.Add("planks", 64);
+        var bench = Bench(world, new Vector2(10, 10), "wood_parts");
+        bench.Inventory.Add("wood_parts", 64);
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(13, 10)));
-        chest.Inventory.Slots = 1; chest.Inventory.Add("planks", 61);
+        chest.Inventory.Slots = 1; chest.Inventory.Add("wood_parts", 61);
         var hauler = Staff(world, bench, JobKind.Haul);
-        Require(FirstCarry(world, hauler) == "planks" && hauler.Bag["planks"] == 3,
-            $"a hauler should take out only the 3 planks the chest has room for, not {hauler.Bag["planks"]}");
+        Require(FirstCarry(world, hauler) == "wood_parts" && hauler.Bag["wood_parts"] == 3,
+            $"a hauler should take out only the 3 Wood parts the chest has room for, not {hauler.Bag["wood_parts"]}");
     }
 
     private static void CheckHaulerPutsALoadBackWhenNothingTakesItAnyMore(GameData data) {
         var world = EmptyWorld(data);
-        var bench = Bench(world, new Vector2(10, 10), "planks");
-        bench.Inventory.Add("planks", 20);
+        var bench = Bench(world, new Vector2(10, 10), "wood_parts");
+        bench.Inventory.Add("wood_parts", 20);
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(30, 10)));
         var hauler = Staff(world, bench, JobKind.Haul);
-        Require(FirstCarry(world, hauler) == "planks" && bench.Inventory["planks"] == 8, "a hauler should take 12 planks out of the table");
+        Require(FirstCarry(world, hauler) == "wood_parts" && bench.Inventory["wood_parts"] == 8, "a hauler should take 12 Wood parts out of the table");
         world.SetFilter(chest, "wood", false, true);
         Work(world, 30, () => hauler.Bag.Count == 0);
-        Require(bench.Inventory["planks"] == 20 && chest.Inventory["planks"] == 0,
-            $"a hauler whose chest stops taking planks should put them back into the table: the table holds {bench.Inventory["planks"]}, the hands {hauler.Bag["planks"]}");
+        Require(bench.Inventory["wood_parts"] == 20 && chest.Inventory["wood_parts"] == 0,
+            $"a hauler whose chest stops taking Wood parts should put them back into the table: the table holds {bench.Inventory["wood_parts"]}, the hands {hauler.Bag["wood_parts"]}");
     }
 
     private static void CheckALoadNothingTakesGoesToTheNearestStorageWhoseOutputFilterLetsItOut(GameData data) {
@@ -186,11 +186,11 @@ public static class HaulingChecks {
 
     private static void CheckHaulerTopsUpInputsBeforeTakingAnOutputThatIsNotFull(GameData data) {
         var world = EmptyWorld(data);
-        var bench = Bench(world, new Vector2(10, 10), "planks");
-        bench.Inventory.Add("planks", 20); bench.Inventory.Add("wood", 10);
+        var bench = Bench(world, new Vector2(10, 10), "wood_parts");
+        bench.Inventory.Add("wood_parts", 20); bench.Inventory.Add("wood", 10);
         TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(13, 10))).Inventory.Add("wood", 40);
         var hauler = Staff(world, bench, JobKind.Haul);
-        Require(FirstCarry(world, hauler) == "wood", $"a hauler should top up wood before taking out planks that are not a full stack, not carry {hauler.Bag.First()}");
+        Require(FirstCarry(world, hauler) == "wood", $"a hauler should top up wood before taking out Wood parts that are not a full stack, not carry {hauler.Bag.First()}");
     }
 
     /// <summary>The case from a player's save: a load meant for a chest that filled up, next to a table that kneads it.</summary>
@@ -233,9 +233,9 @@ public static class HaulingChecks {
     /// <summary>Alone, the first haul in the list is topped up first; in a group the table with no wood at all comes before it.</summary>
     private static void CheckAHaulGroupBringsTheShortestInputAcrossItsPlaces(GameData data) {
         var world = EmptyWorld(data);
-        var stocked = Bench(world, new Vector2(10, 10), "planks");
+        var stocked = Bench(world, new Vector2(10, 10), "wood_parts");
         stocked.Inventory.Add("wood", 5);
-        var bare = Bench(world, new Vector2(10, 16), "planks");
+        var bare = Bench(world, new Vector2(10, 16), "wood_parts");
         TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(13, 13))).Inventory.Add("wood", 60);
         var hauler = Staff(world, stocked, JobKind.Haul);
         world.SetDuty(hauler, bare, JobKind.Haul, true);
@@ -250,22 +250,22 @@ public static class HaulingChecks {
 
     private static void CheckAHaulGroupTakesOutTheBiggestOutputAcrossItsPlaces(GameData data) {
         var world = EmptyWorld(data);
-        var few = Bench(world, new Vector2(10, 10), "planks");
-        few.Inventory.Add("planks", 20);
-        var many = Bench(world, new Vector2(10, 16), "planks");
-        many.Inventory.Add("planks", 30);
+        var few = Bench(world, new Vector2(10, 10), "wood_parts");
+        few.Inventory.Add("wood_parts", 20);
+        var many = Bench(world, new Vector2(10, 16), "wood_parts");
+        many.Inventory.Add("wood_parts", 30);
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(13, 13)));
         var hauler = Staff(world, few, JobKind.Haul);
         world.SetDuty(hauler, many, JobKind.Haul, true);
         GroupHauls(world, hauler, few, many);
-        Require(FirstCarry(world, hauler) == "planks" && many.Inventory["planks"] == 18 && few.Inventory["planks"] == 20,
-            $"in a haul group, a hauler should take planks from the table holding the most: {many.Inventory["planks"]} and {few.Inventory["planks"]} left");
+        Require(FirstCarry(world, hauler) == "wood_parts" && many.Inventory["wood_parts"] == 18 && few.Inventory["wood_parts"] == 20,
+            $"in a haul group, a hauler should take Wood parts from the table holding the most: {many.Inventory["wood_parts"]} and {few.Inventory["wood_parts"]} left");
     }
 
     private static void CheckJobsMoveInAndOutOfHaulGroups(GameData data) {
         var world = EmptyWorld(data);
-        var a = Bench(world, new Vector2(10, 10), "planks");
-        var b = Bench(world, new Vector2(10, 16), "planks");
+        var a = Bench(world, new Vector2(10, 10), "wood_parts");
+        var b = Bench(world, new Vector2(10, 16), "wood_parts");
         var worker = Staff(world, a, JobKind.Produce, JobKind.Haul);
         world.SetDuty(worker, b, JobKind.Produce, true); world.SetDuty(worker, b, JobKind.Haul, true);
         string A = a.Id.ToString(), B = b.Id.ToString();
@@ -289,7 +289,7 @@ public static class HaulingChecks {
 
     private static void CheckAHaulGroupTakesAChestsCarryBeforeToppingUpAStation(GameData data) {
         var world = EmptyWorld(data);
-        var bench = Bench(world, new Vector2(10, 10), "planks");
+        var bench = Bench(world, new Vector2(10, 10), "wood_parts");
         bench.Inventory.Add("wood", 5);
         TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(13, 10))).Inventory.Add("wood", 40);
         var asking = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(10, 16)));
@@ -303,7 +303,7 @@ public static class HaulingChecks {
 
     private static void CheckSaveWithAJobOtherThanAHaulInAGroupIsRefused(GameData data) {
         var world = EmptyWorld(data);
-        var bench = Bench(world, new Vector2(10, 10), "planks");
+        var bench = Bench(world, new Vector2(10, 10), "wood_parts");
         var worker = Staff(world, bench, JobKind.Haul, JobKind.Produce);
         GroupHauls(world, worker, bench);
         string json = world.Serialize();
@@ -391,13 +391,13 @@ public static class HaulingChecks {
 
     private static void CheckAChestsHaulerFetchesFinishedGoodsFromAStation(GameData data) {
         var world = EmptyWorld(data);
-        var bench = Bench(world, new Vector2(10, 10), "planks");
-        bench.Inventory.Add("planks", 20);
+        var bench = Bench(world, new Vector2(10, 10), "wood_parts");
+        bench.Inventory.Add("wood_parts", 20);
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(14, 10)));
-        world.SetFilter(chest, "planks", false, true);
+        world.SetFilter(chest, "wood_parts", false, true);
         Staff(world, chest, JobKind.Haul);
-        Work(world, 60, () => chest.Inventory["planks"] == 20);
-        Require(chest.Inventory["planks"] == 20 && bench.Inventory["planks"] == 0, $"a chest's hauler should fetch the table's planks for its filter: {chest.Inventory["planks"]} brought");
+        Work(world, 60, () => chest.Inventory["wood_parts"] == 20);
+        Require(chest.Inventory["wood_parts"] == 20 && bench.Inventory["wood_parts"] == 0, $"a chest's hauler should fetch the table's Wood parts for its filter: {chest.Inventory["wood_parts"]} brought");
     }
 
     private static void CheckAChestsHaulerCarriesOutBeforeFilling(GameData data) {
@@ -406,7 +406,7 @@ public static class HaulingChecks {
         chest.Inventory.Add("wood", 12);
         world.SetFilter(chest, "stone", false, true);
         TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(13, 10))).Inventory.Add("stone", 12);
-        Bench(world, new Vector2(16, 10), "planks");
+        Bench(world, new Vector2(16, 10), "wood_parts");
         var hauler = Staff(world, chest, JobKind.Haul);
         Require(FirstCarry(world, hauler) == "wood", $"a chest's hauler should carry wood out to the table asking for it before fetching stone, not carry {hauler.Bag.First()}");
     }
@@ -460,17 +460,17 @@ public static class HaulingChecks {
         chest.Inventory.Add("wood", 20);
         var bench = world.Add(ThingKind.Bench, new Vector2(28, 24));
         bench.Tools!.Add("stone_chisel", 1);
-        world.SetRecipe(bench, "planks");
+        world.SetRecipe(bench, "wood_parts");
         var hauler = AddWorker(world, new Vector2(27, 23));
         world.SetDuty(hauler, bench, JobKind.Haul, true);
         SafeTick(world, 20);
         Require(bench.Inventory["wood"] > 0, "a bench hauler should stock the bench with wood");
-        Require(bench.Inventory["planks"] == 0, "a bench hauler should not make planks");
+        Require(bench.Inventory["wood_parts"] == 0, "a bench hauler should not make Wood parts");
         Require(!bench.Processing, "a bench hauler should not start the bench");
         var crafter = AddWorker(world, new Vector2(28, 25));
         world.SetDuty(crafter, bench, JobKind.Produce, true);
-        SafeTick(world, 20, until: () => bench.Inventory["planks"] + chest.Inventory["planks"] > 0);
-        Require(bench.Inventory["planks"] + chest.Inventory["planks"] > 0, "a crafter should work the stocked bench");
+        SafeTick(world, 20, until: () => bench.Inventory["wood_parts"] + chest.Inventory["wood_parts"] > 0);
+        Require(bench.Inventory["wood_parts"] + chest.Inventory["wood_parts"] > 0, "a crafter should work the stocked bench");
     }
 
     private static void CheckWorkersHaulLeftoversAfterRecipeSwitch(GameData data) {

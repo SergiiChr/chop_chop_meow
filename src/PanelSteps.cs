@@ -181,7 +181,7 @@ public partial class Game {
     private async Task<(Thing Bench, Worker Worker)> OpenBenchWorkerPage() {
         await CloseWithEsc();
         var bench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-2, 0));
-        Hosted.SetRecipe(bench, "planks");
+        Hosted.SetRecipe(bench, "wood_parts");
         var worker = SetupSteps.AddWorker(Hosted, world.Player + Vector2.One); Hosted.Assign(worker, bench);
         worker.WageDebt = 5;
         await KeyStroke(Key.H); await Click($"crew_{worker.Id}");

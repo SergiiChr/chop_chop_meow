@@ -256,39 +256,39 @@ public static class CraftingChecks {
     }
 
     /// <summary>
-    /// Planks a bench made go to the backpack when it turns to crates, though crates are made of planks:
-    /// with no room in the backpack for them the turn is refused.
+    /// Wood parts go to the backpack when the bench turns to Wooden mallets, which use those parts.
+    /// The turn is refused when the backpack is full.
     /// </summary>
     private static void CheckTurningSendsTheOldProductOutEvenWhereTheNewRecipeUsesIt(GameData data) {
         var world = EmptyWorld(data);
         var bench = world.Add(ThingKind.Bench, new Vector2(20, 20));
         world.Player = bench.Pos + new Vector2(1.2f, 0);
         Give(world, "stone_chisel", 1); Give(world, "wood", 1);
-        world.QueueBatch(bench, "planks");
-        CompleteBatches(world, bench, "planks", 4);
-        // Stone in every free slot leaves no room for the planks.
+        world.QueueBatch(bench, "wood_parts");
+        CompleteBatches(world, bench, "wood_parts", 2);
+        // Stone in every free slot leaves no room for the Wood parts.
         Give(world, "stone", world.Backpack.Slots * world.Backpack.StackOf("stone"));
-        world.QueueBatch(bench, "crate");
-        Require(world.SwitchBlock(bench, "crate") != null && bench.Recipe != "crate" && bench.Inventory["planks"] == 4,
-            "a turn to crates should be refused while the backpack has no room for the planks the bench made");
+        world.QueueBatch(bench, "wood_hammer");
+        Require(world.SwitchBlock(bench, "wood_hammer") != null && bench.Recipe != "wood_hammer" && bench.Inventory["wood_parts"] == 2,
+            "a turn to Wooden mallets should be refused while the backpack has no room for the Wood parts the bench made");
     }
 
     /// <summary>
-    /// A move by hand into a bench on planks takes wood, which it uses, and planks, which it makes, up to a stack; it refuses stone with the reason.
+    /// A move by hand into a bench on Wood parts takes wood, which it uses, and Wood parts, which it makes, up to a stack; it refuses stone with the reason.
     /// A furnace's fuel slot takes the fuel its recipe burns, and its input slots refuse it.
     /// </summary>
     private static void CheckAStationTakesByHandOnlyWhatItsRecipeUsesOrMakes(GameData data) {
         var world = EmptyWorld(data);
         var bench = world.Add(ThingKind.Bench, new Vector2(20, 20));
         world.Player = bench.Pos + new Vector2(1.2f, 0);
-        world.SetRecipe(bench, "planks");
-        Give(world, "wood", 1); Give(world, "planks", 70); Give(world, "stone", 1);
+        world.SetRecipe(bench, "wood_parts");
+        Give(world, "wood", 1); Give(world, "wood_parts", 70); Give(world, "stone", 1);
         string message = ""; world.Notify = text => message = text;
-        Require(world.Transfer(world.Backpack, bench.Inventory, "wood", 1) == 1, "a bench on planks should take wood by hand");
-        Require(world.Transfer(world.Backpack, bench.Inventory, "planks", 70) == 64 && bench.Inventory["planks"] == 64,
-            "a bench on planks should take planks by hand, up to a stack");
+        Require(world.Transfer(world.Backpack, bench.Inventory, "wood", 1) == 1, "a bench on Wood parts should take wood by hand");
+        Require(world.Transfer(world.Backpack, bench.Inventory, "wood_parts", 70) == 64 && bench.Inventory["wood_parts"] == 64,
+            "a bench on Wood parts should take Wood parts by hand, up to a stack");
         Require(world.Transfer(world.Backpack, bench.Inventory, "stone", 1) == 0 && bench.Inventory["stone"] == 0 && message == "Stone is not used by what this station makes.",
-            $"a bench on planks should refuse stone by hand and say why, not \"{message}\"");
+            $"a bench on Wood parts should refuse stone by hand and say why, not \"{message}\"");
         var furnace = world.Add(ThingKind.Furnace, new Vector2(24, 20));
         world.Player = furnace.Pos + new Vector2(1.2f, 0);
         world.SetRecipe(furnace, "iron_bar");
@@ -729,8 +729,8 @@ public static class CraftingChecks {
 
     private static void CheckHandCraftingNeedsChiselAndTakesTime(GameData data) {
         var world = EmptyWorld(data);
-        Give(world, "wood", 3);
-        Require(world.CraftBlock("planks")?.Contains("chisel") == true && !world.Craft("planks"), "wood crafting by hand needs a chisel");
+        Give(world, "wood", 5);
+        Require(world.CraftBlock("torch")?.Contains("chisel") == true && !world.Craft("torch"), "wood crafting by hand needs a chisel");
         Require(world.CraftBlock("crate") != null && world.CraftBlock("steel_pick") != null, "crates and metal tools are bench work");
         Give(world, "stone", 2);
         Require(world.Craft("stone_chisel") && world.Backpack["stone"] == 0, "a stone chisel should need only 2 stone and take them at once");
@@ -738,15 +738,15 @@ public static class CraftingChecks {
         Require(world.Backpack["stone_chisel"] == 0, "hand crafting should take its time");
         SafeTick(world, 1, until: () => world.Backpack["stone_chisel"] > 0);
         Require(world.Backpack["stone_chisel"] == 1 && world.BestTool("chisel") == "stone_chisel", "the chisel should arrive once its time is up");
-        Require(world.Backpack["wood"] == 3, "the check starts with three wood");
-        Require(world.Craft("planks"), "planks should queue with a chisel");
+        Require(world.Backpack["wood"] == 5, "the check starts with five Wood");
+        Require(world.Craft("torch"), "a torch should queue with a chisel");
         Require(world.Craft("wood_parts", 5) && world.Backpack["wood"] == 0, "queueing five wood parts should queue as many as the wood allows");
         Require(world.Crafting.Count == 2 && World.Waiting(world.Crafting, "wood_parts") == 2, "the queue should hold one entry per recipe with its count");
-        for (int i = 0; i < 60 * data.Recipes["planks"].Seconds; i++) { world.MovePlayer(new Vector2(i % 2 == 0 ? .05f : -.05f, 0)); SafeTick(world, Step); }
-        Require(world.Backpack["planks"] == 0 && world.CraftTime == 0, "crafting by hand should pause while the player walks");
-        SafeTick(world, data.Recipes["planks"].Seconds + World.CraftSettle + .1f, until: () => world.Backpack["planks"] >= 4 && world.Making == "wood_parts");
-        Require(world.Backpack["planks"] == 4 && world.Making == "wood_parts" && World.Waiting(world.Crafting, "wood_parts") == 1,
-            "standing still should finish the planks and start the next recipe, one at a time");
+        for (int i = 0; i < 60 * data.Recipes["torch"].Seconds; i++) { world.MovePlayer(new Vector2(i % 2 == 0 ? .05f : -.05f, 0)); SafeTick(world, Step); }
+        Require(world.Backpack["torch"] == 0 && world.CraftTime == 0, "crafting by hand should pause while the player walks");
+        SafeTick(world, data.Recipes["torch"].Seconds + World.CraftSettle + .1f, until: () => world.Backpack["torch"] >= 1 && world.Making == "wood_parts");
+        Require(world.Backpack["torch"] == 1 && world.Making == "wood_parts" && World.Waiting(world.Crafting, "wood_parts") == 1,
+            "standing still should finish the torch and start the next recipe, one at a time");
         world.CancelCraft("wood_parts", 5);
         Require(world.Crafting.Count == 0 && world.Backpack["wood"] == 1, "taking batches off should return the waiting one's wood");
         Require(world.Making == "wood_parts", "the batch being made cannot be taken off");
@@ -766,40 +766,40 @@ public static class CraftingChecks {
         var bench = world.Add(ThingKind.Bench, new Vector2(10, 10));
         world.Player = bench.Pos + new Vector2(1.2f, 0);
         Give(world, "wood", 4); Give(world, "wood_hammer", 1);
-        world.QueueBatch(bench, "planks", 2);
+        world.QueueBatch(bench, "wood_parts", 2);
         SafeTick(world, 6);
-        Require(!bench.Processing && bench.Inventory["planks"] == 0, "a bench recipe should wait while its tool is neither slotted nor carried");
+        Require(!bench.Processing && bench.Inventory["wood_parts"] == 0, "a bench recipe should wait while its tool is neither slotted nor carried");
         Give(world, "stone_chisel", 1);
         SafeTick(world, Step);
-        SafeTick(world, data.Recipes["planks"].Seconds / data.BenchSpeed);
-        Require(bench.Inventory["planks"] == 4 && world.Backpack["stone_chisel"] == 1, "the player should work a bench with a carried chisel, twice as fast as crafting by hand");
+        SafeTick(world, data.Recipes["wood_parts"].Seconds / data.BenchSpeed);
+        Require(bench.Inventory["wood_parts"] == 2 && world.Backpack["stone_chisel"] == 1, "the player should work a bench with a carried chisel, twice as fast as crafting by hand");
         Require(!world.SlotTool(bench, "wood_hammer") || world.BenchTool(bench, "chisel") == null, "a hammer must not fill the chisel slot");
         Require(world.SlotTool(bench, "stone_chisel"), "the chisel should go into its slot");
         Require(world.Backpack["stone_chisel"] == 0, "the chisel should leave the backpack");
         Require(!world.SlotTool(bench, "stone_chisel"), "a second chisel should not fit the one slot");
-        SafeTick(world, data.Recipes["planks"].Seconds / data.BenchSpeed + Step);
-        Require(bench.Inventory["planks"] == 8, "a bench should work with its slotted chisel");
+        SafeTick(world, data.Recipes["wood_parts"].Seconds / data.BenchSpeed + Step);
+        Require(bench.Inventory["wood_parts"] == 4, "a bench should work with its slotted chisel");
         var worker = AddWorker(world, bench.Pos + Vector2.One);
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(14, 10)));
         chest.Inventory.Add("wood", 2);
         world.UnslotTool(bench, "stone_chisel");
-        world.SetRecipe(bench, "planks");
+        world.SetRecipe(bench, "wood_parts");
         world.Assign(worker, bench);
         world.Player = new Vector2(30, 30);
         SafeTick(world, 12);
-        Require(worker.Status.Contains("chisel") && world.Backpack["stone_chisel"] == 1 && bench.Inventory["planks"] + chest.Inventory["planks"] == 8, "a bench worker should wait for a slotted tool and say which one the bench is missing");
+        Require(worker.Status.Contains("chisel") && world.Backpack["stone_chisel"] == 1 && bench.Inventory["wood_parts"] + chest.Inventory["wood_parts"] == 4, "a bench worker should wait for a slotted tool and say which one the bench is missing");
         bench.Tools!.Add("stone_chisel", 1);
-        SafeTick(world, 40, until: () => chest.Inventory["planks"] >= 16 && chest.Inventory["wood"] == 0);
-        Require(chest.Inventory["planks"] >= 16 && chest.Inventory["wood"] == 0, "a bench worker should fetch wood, work the bench and store the planks");
+        SafeTick(world, 40, until: () => chest.Inventory["wood_parts"] >= 8 && chest.Inventory["wood"] == 0);
+        Require(chest.Inventory["wood_parts"] >= 8 && chest.Inventory["wood"] == 0, "a bench worker should fetch wood, work the bench and store the Wood parts");
 
         world = EmptyWorld(data);
         bench = world.Add(ThingKind.Bench, new Vector2(10, 10));
         world.Player = bench.Pos + new Vector2(1.2f, 0);
-        Give(world, "planks", 12); Give(world, "wood_hammer", 1); Give(world, "steel_hammer", 1);
+        Give(world, "wood", 12); Give(world, "wood_hammer", 1); Give(world, "steel_hammer", 1);
         Require(world.SlotTool(bench, "wood_hammer"), "the mallet should go into the hammer slot");
         world.QueueBatch(bench, "crate", 2);
         Require(world.ToolInUse(bench, "hammer", 0) == "steel_hammer", "the player should work with the carried steel hammer over the slotted mallet");
-        // A crate takes 10 s by hand: 5 s at the bench with the mallet, 2.8 s with the steel hammer.
+        // A crate has a base time of 10 s: 5 s at the bench with the mallet, 2.8 s with the steel hammer.
         SafeTick(world, 3.5f);
         Require(bench.Inventory["crate"] == 1, "a bench should work at the speed of a carried steel hammer when only a mallet is slotted");
     }
@@ -809,8 +809,8 @@ public static class CraftingChecks {
         Require(data.MadeFrom("rake") == "steel_parts" && data.MadeFrom("meat_stew") == "raw_meat" && data.MadeFrom("steel_bar") == "iron_bar", "a product should hang under its first input");
         Require(data.MadeFrom(Water.Liquid) == Water.Empty && data.MadeFrom("wheat") == "wheat_seeds" && data.MadeFrom("fertilizer") == "leaves", "what no recipe makes should hang under what it comes out of");
         Require(data.MadeOutOf("steel_parts").Order().SequenceEqual(new[] { "rake", "steel_axe", "steel_chisel", "steel_hammer", "steel_pick", "steel_shovel" }), "steel parts should lead to the six steel tools");
-        Require(data.MadeOutOf("wood").SequenceEqual(new[] { "planks", "wood_parts", "torch", "charcoal" }), "the longest chains out of an item should come first");
-        Require(data.RecipeOf("crate")?.Group == RecipeGroup.Containers && data.RecipeOf("stone_chisel")?.Group == RecipeGroup.Tools && data.RecipeOf("planks")?.Group == RecipeGroup.Materials && data.RecipeOf("bread")?.Group == RecipeGroup.Food, "recipes should be grouped by what they make");
+        Require(data.MadeOutOf("wood").SequenceEqual(new[] { "wood_parts", "torch", "crate", "charcoal" }), "the longest chains out of an item should come first");
+        Require(data.RecipeOf("crate")?.Group == RecipeGroup.Containers && data.RecipeOf("stone_chisel")?.Group == RecipeGroup.Tools && data.RecipeOf("wood_parts")?.Group == RecipeGroup.Materials && data.RecipeOf("bread")?.Group == RecipeGroup.Food, "recipes should be grouped by what they make");
     }
 
     /// <summary>Tin ore is smelted like iron: the stone furnace turns 2 tin ore into a tin bar.</summary>
@@ -849,9 +849,9 @@ public static class CraftingChecks {
         SafeTick(world, data.Recipes["mortar"].Seconds / 2 + .25f);
         Require(world.Backpack["mortar"] == 1, "a steel chisel should work twice as fast");
         Give(world, "wood", 1);
-        Require(world.Craft("planks"), "a steel chisel should do everything a stone chisel does");
-        SafeTick(world, data.Recipes["planks"].Seconds / 2 + .25f);
-        Require(world.Backpack["planks"] == 4, "planks should come twice as fast with a steel chisel");
+        Require(world.Craft("wood_parts"), "a steel chisel should do everything a stone chisel does");
+        SafeTick(world, data.Recipes["wood_parts"].Seconds / 2 + .25f);
+        Require(world.Backpack["wood_parts"] == 2, "Wood parts should come twice as fast with a steel chisel");
     }
 
     /// <summary>
