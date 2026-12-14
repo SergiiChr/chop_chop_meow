@@ -9,7 +9,7 @@ internal static class FishNetChecks {
     internal static void Run(GameData data) {
         Test(CheckTwentyLengthsMakeOneNetThatCanHangOnARack, data);
         Test(CheckOnlyASeatedPlayerInSafeSeaWaterCanSetInASchool, data);
-        Test(CheckReturnTripBringsHomeAndUnloadsABatchFromASavedNet, data, slow: true);
+        Test(CheckReturnTripBringsHomeAndUnloadsABatchFromASavedNet, data);
         Test(CheckTheNetAndWholeCatchNeedSpaceTogether, data);
         Test(CheckNetModelsFitTheirTriangleCeilings, data);
     }
