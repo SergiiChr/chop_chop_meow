@@ -8,7 +8,7 @@ namespace ChopChopMeow;
 
 /// <summary>The kinds of work a worker can be given at a place, in the order the job buttons show them.</summary>
 [JsonConverter(typeof(JobConverter))]
-public enum JobKind { Gather, Haul, Produce, Bellows, Farm, Build, Mine, Deliveries, Fuel, Stock, Tend, Pump, BlowGlass, TunnelWork }
+public enum JobKind { Gather, Haul, Produce, Bellows, Farm, Build, Mine, Deliveries, Fuel, Stock, Tend, Pump, BlowGlass, TunnelWork, Repair }
 
 /// <summary>Reads and writes a job as its id, such as "haul".</summary>
 public sealed class JobConverter() : JsonStringEnumConverter<JobKind>(JsonNamingPolicy.SnakeCaseLower);
@@ -121,6 +121,8 @@ public sealed partial class World {
         new(JobKind.Deliveries, "Manage deliveries", "Fetches fresh prices on request and carries deliveries to storage.", false, true, [], static (world, w, _, place, dt) => world.ManageDeliveries(w, place!, dt)),
         new(JobKind.Fuel, "Tend fire", "Keeps the fire fed with wood from storage.", false, true, [], static (world, w, _, place, dt) => world.TendFire(w, place!, dt)),
         new(JobKind.Stock, "Stock", "Brings tools from storage to the rack.", false, true, [], static (world, w, _, place, dt) => world.StockTools(w, place!, dt)),
+        new(JobKind.Repair, "Repair", "Brings a hammer and repairs this place when it is damaged.", false, true, [ChopChopMeow.Repairs.Tool],
+            static (world, w, _, place, dt) => world.Repairs.Work(w, place!, dt)),
         new(JobKind.Tend, "Tend", "Brings what the compost takes from storage and carries fertilizer back.", false, true, [], static (world, w, _, place, dt) => world.TendCompost(w, place!, dt))
     );
 
@@ -139,7 +141,12 @@ public sealed partial class World {
     }
 
     /// <summary>The jobs a place offers workers, in the order the panel shows them.</summary>
-    public JobKind[] Jobs(Thing t) => t.IsResource ? (TreePlanting.IsYoung(t) || GatherRules.Of(t.Kind)?.PlayersOnly == true ? NoJobs : GatherJobs) : t.Kind switch {
+    public JobKind[] Jobs(Thing t) {
+        var jobs = JobsAt(t);
+        return t.Repair != null ? WithRepair[jobs] : jobs;
+    }
+
+    private JobKind[] JobsAt(Thing t) => t.IsResource ? (TreePlanting.IsYoung(t) || GatherRules.Of(t.Kind)?.PlayersOnly == true ? NoJobs : GatherJobs) : t.Kind switch {
         ThingKind.Reinforced => BellowsJobs,
         ThingKind.Pump => PumpJobs,
         ThingKind.Bench or ThingKind.Anvil or ThingKind.Cooktable or ThingKind.Packer or ThingKind.WeaponStation => ProduceJobs,
@@ -163,6 +170,16 @@ public sealed partial class World {
         TendJobs = [JobKind.Tend], PumpJobs = [JobKind.Pump], TunnelWorkJobs = [JobKind.TunnelWork], NoJobs = [];
     /// <summary>The jobs at a mine before it opens, whose order also gives each mine job its colour.</summary>
     internal static readonly JobKind[] MineSiteJobs = [JobKind.Build, JobKind.Haul, JobKind.Mine];
+
+    private static readonly Dictionary<JobKind[], JobKind[]> WithRepair = RepairJobs(
+        NoJobs, GatherJobs, BellowsJobs, ProduceJobs, HaulJobs, DeliveryJobs, FireJobs, FarmJobs, StockJobs, OpenMineJobs,
+        ConstructionJobs, TendJobs, PumpJobs, TunnelWorkJobs, MineSiteJobs);
+
+    private static Dictionary<JobKind[], JobKind[]> RepairJobs(params JobKind[][] options) {
+        var result = new Dictionary<JobKind[], JobKind[]>();
+        foreach (var jobs in options) result.Add(jobs, [JobKind.Repair, .. jobs]);
+        return result;
+    }
 
     /// <summary>Whether the worker has a job at a place, or the given job there, on its own or in a haul group.</summary>
     public static bool HasDuty(Worker w, int place, JobKind? job = null) {

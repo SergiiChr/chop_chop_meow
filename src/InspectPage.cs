@@ -16,6 +16,7 @@ public static class InspectPage {
             { Kind: ThingKind.Hole } t => new HolePanel(tools, t),
             { Kind: ThingKind.Log or ThingKind.SteelBeam } t => new HeavyCarryPanel(tools, t),
             { IsResource: true } t => new ResourcePanel(tools, t),
+            { Kind: ThingKind.Tent } tent => new TentPanel(tools, tent),
             { Kind: ThingKind.StrawBed } bed => new StrawBedPanel(tools, bed),
             { Kind: ThingKind.Hut } t => new CabinPanel(tools, t),
             { Kind: ThingKind.Signpost } t => new MarketPanel(tools, t),
@@ -71,6 +72,11 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
     protected override void Build() {
         Headline();
         Reach();
+        if (thing.Repair != null) {
+            var status = Style.Text("Needs repair", 15, Style.Warn);
+            AddChild(status);
+            live.Watch(() => thing.Repair is { Needed: true }, needed => status.Visible = needed);
+        }
         Body();
         if (ShowsPlumbing && thing.PlumbingSlot is Inventory plumbingSlot) {
             var window = panel.ShowTools(190);
@@ -89,7 +95,7 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
             live.Watch(() => plumbingSlot[Plumbing.InstallMaterial], count => label.Text =
                 count == Plumbing.InstallCost ? "Installed" : $"{count}/{Plumbing.InstallCost} pipes");
         }
-        RedrawOnChange(() => (thing.Packs, world.Selected(thing), thing.Compost, FilterCode()));
+        RedrawOnChange(() => (thing.Packs, world.Selected(thing), thing.Compost, thing.Repair != null, FilterCode()));
     }
 
     /// <summary>A number that changes with the filters' contents and their order.</summary>
