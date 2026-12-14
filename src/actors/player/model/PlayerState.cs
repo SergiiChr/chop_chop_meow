@@ -18,6 +18,11 @@ public sealed class PlayerState {
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float Health { get; set; } = 100;
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float Hunger { get; set; } = 100;
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float Thirst { get; set; } = 100;
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public double Temperature { get; set; }
+    public SunExposure SunExposure { get; set; }
+    public TemperatureExposure TemperatureExposure { get; set; }
+    public TemperatureTrend TemperatureTrend { get; set; }
+    [JsonIgnore] public PlayerTemperature TemperatureReading => new(Temperature, SunExposure, TemperatureExposure, TemperatureTrend);
     /// <summary>Seconds left of each timed food effect.</summary>
     public double CarbLoadLeft { get; set; }
     public double ProteinRecoveryLeft { get; set; }
