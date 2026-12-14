@@ -16,12 +16,12 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
             nodes[i].AddChild(looks[i] is string look ? Style.Icon(Icons.Of(look), 30) : new ColorRect { Color = new Color("8a6a48"), CustomMinimumSize = new Vector2(24, 10), SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
         }
         var track = new StageTrack(nodes); AddChild(track);
-        var ripe = Style.Text("", 14, Style.Rim, wrap: true); ripe.Name = "farm_status"; AddChild(ripe);
+        var status = Style.Text("", 14, Style.Rim, wrap: true); status.Name = "farm_status"; AddChild(status);
         live.Watch(() => Farms.Damaged(thing.FarmStage) ? -1 : thing.FarmStage == FarmStage.Ripe ? 3 : Math.Min(2, world.Farms.CropLook(thing)), track.At);
         live.Watch(() => (thing.FarmStage, HoursUntilRipe(), world.Farms.Dry(thing), CleanupBlocked()), now => {
             var (stage, hours, dry, blocked) = now;
-            ripe.AddThemeColorOverride("font_color", Farms.Damaged(stage) ? Style.Warn : Style.Rim);
-            ripe.Text = stage switch {
+            status.AddThemeColorOverride("font_color", Farms.Damaged(stage) ? Style.Warn : Style.Rim);
+            status.Text = stage switch {
                 FarmStage.Growing when dry => $"Needs water · {Until(hours)} of growth left",
                 FarmStage.Growing => $"Growing, {Until(hours)} until ripe",
                 FarmStage.Ripe => "Ripe · hold right mouse on the plot to harvest",
@@ -34,7 +34,7 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
         var row = Well(new HBoxContainer());
         row.AddThemeConstantOverride("separation", 16);
         row.AddChild(Inputs());
-        row.AddChild(Harvest());
+        row.AddChild(Outputs());
         StoreBagGrid(id => world.Holds(thing, id));
         JobButtons();
     }
@@ -57,7 +57,7 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
         return column;
     }
 
-    private VBoxContainer Harvest() {
+    private VBoxContainer Outputs() {
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 12);
         var outputs = new HBoxContainer();
@@ -73,15 +73,15 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
         var waste = OutputSlot(Farms.OrganicWaste, $"{StationSlots.SlotHint} · use Organic waste to make compost");
         live.Watch(() => Farms.Damaged(thing.FarmStage) || thing.Output![Farms.OrganicWaste] > 0, showing => waste.Visible = showing);
         details.AddChild(waste);
-        var growth = new VBoxContainer { SizeFlagsVertical = SizeFlags.Expand | SizeFlags.ShrinkCenter };
-        growth.AddThemeConstantOverride("separation", 8);
+        var progress = new VBoxContainer { SizeFlagsVertical = SizeFlags.Expand | SizeFlags.ShrinkCenter };
+        progress.AddThemeConstantOverride("separation", 8);
         var clock = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         clock.AddChild(Style.Glyph("line_clock", 16, Style.Ink));
         var time = Style.Text("", 14, Style.Ink);
         string growDays = $"{world.Data.Farm.GrowDays:0} d";
         live.Watch(() => Farms.Damaged(thing.FarmStage), damaged => time.Text = damaged ? "Cleanup" : growDays);
         clock.AddChild(time);
-        growth.AddChild(clock);
+        progress.AddChild(clock);
         var bar = new ProgressBar { Name = "progress", MaxValue = 1, ShowPercentage = false, CustomMinimumSize = new Vector2(60, 14) };
         live.Watch(() => thing.FarmStage switch {
             FarmStage.Growing => (int)(world.Farms.Growth(thing) / world.Farms.GrowSeconds * 200),
@@ -89,8 +89,8 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
             _ when Farms.Damaged(thing.FarmStage) => (int)(thing.Progress / world.Farms.HarvestSeconds * 200),
             _ => 0
         }, at => bar.Value = at / 200f);
-        growth.AddChild(bar);
-        details.AddChild(growth);
+        progress.AddChild(bar);
+        details.AddChild(progress);
         column.AddChild(details);
         return column;
     }

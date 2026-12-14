@@ -1067,6 +1067,7 @@ Piles are walkable and snap edge to edge to a pile beside them, so they line up 
 Switching a pile to compost adds a raised border of two stacked planks on each side.
 The compost switch in the header of an empty pile with no filter makes it take leaves, grass, Organic waste and any food, cooked, raw or half-made, and turn 4 units into 1 fertilizer every in-game hour.
 It keeps its own filters. An empty bottle stays in the pile after its jam composts.
+Check the input filter on an older compost pile and add Organic waste if needed for worker deliveries.
 
 Workers bring leaves and grass to it first, and food only when no other storage takes it.
 **Skip food delivery** stops food deliveries, while food put in by hand still composts.

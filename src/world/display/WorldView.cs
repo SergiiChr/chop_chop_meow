@@ -2426,9 +2426,11 @@ public partial class WorldView : Node3D {
                 break;
             case FarmProp farm:
                 farm.Plumbing!.Water(live && t.PlumbingInstalled && t.ReceivingWater, Elapsed);
-                if (!live) break;
-                int look = World.Farms.CropLook(t);
-                farm.Soil.Show(World.Farms.WaterLevel(t), look > 0);
+                if (!live && !first) break;
+                // A plot first drawn after loading can still show the crop last seen there.
+                var seenCrop = !live && SurfaceFirstPerson ? World.Remembered(t.Id) : t;
+                int look = seenCrop == null ? 0 : World.Farms.CropLook(seenCrop);
+                farm.Soil.Show(live ? World.Farms.WaterLevel(t) : 0, look > 0);
                 farm.Crops[0].Visible = look > 0;
                 for (int i = 1; i < farm.Crops.Length; i++) farm.Crops[i].Visible = look == i + 1;
                 break;
