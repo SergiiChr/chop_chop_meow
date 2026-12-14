@@ -11,25 +11,21 @@ public sealed class LandClaims(World world) {
 
     public static readonly LandClaim Starting = new(0, "Valley", new Rect2(-.5f, -.5f, Terrain.Size, Terrain.Size), 0);
     private static readonly Rect2 Badlands = BadlandsTerrain.Footprint;
-    private static readonly LandClaim[] claims = Layout();
+    private static readonly float NorthDepth = Badlands.Size.Y / 3;
+    private static readonly Vector2 South = Badlands.Position + new Vector2(0, NorthDepth);
+    private static readonly float SouthWidth = Badlands.Size.X / 2, SouthDepth = Badlands.End.Y - South.Y;
+    private static readonly LandClaim Southwest = new(1, "Southwest Badlands", new Rect2(South, new Vector2(SouthWidth, SouthDepth)), BadlandsPrice);
+    private static readonly LandClaim Southeast = new(2, "Southeast Badlands", new Rect2(South + new Vector2(SouthWidth, 0), new Vector2(SouthWidth, SouthDepth)), BadlandsPrice);
+    private static readonly LandClaim North = new(3, "North Badlands", new Rect2(Badlands.Position, new Vector2(Badlands.Size.X, NorthDepth)), BadlandsPrice);
+    private static readonly LandClaim[] claims = [Starting, Southwest, Southeast, North];
     public static ReadOnlySpan<LandClaim> All => claims;
-
-    private static LandClaim[] Layout() {
-        float northDepth = Badlands.Size.Y / 3;
-        var south = Badlands.Position + new Vector2(0, northDepth);
-        float half = Badlands.Size.X / 2, southDepth = Badlands.End.Y - south.Y;
-        return [
-            Starting,
-            new(1, "Southwest Badlands", new Rect2(south, new Vector2(half, southDepth)), BadlandsPrice),
-            new(2, "Southeast Badlands", new Rect2(south + new Vector2(half, 0), new Vector2(half, southDepth)), BadlandsPrice),
-            new(3, "North Badlands", new Rect2(Badlands.Position, new Vector2(Badlands.Size.X, northDepth)), BadlandsPrice),
-        ];
-    }
 
     /// <summary>The claim containing a point on the surface, or null outside the regions covered by the map.</summary>
     public static LandClaim? At(Vector2 point) {
-        foreach (var claim in claims) if (claim.Bounds.HasPoint(point)) return claim;
-        return null;
+        if (Starting.Bounds.HasPoint(point)) return Starting;
+        if (!BadlandsTerrain.Contains(point)) return null;
+        if (point.Y < South.Y) return North;
+        return point.X < Southeast.Bounds.Position.X ? Southwest : Southeast;
     }
 
     /// <summary>Whether the settlement owns this claim.</summary>

@@ -72,9 +72,7 @@ public sealed class Construction(World world) {
         if (world.S.Sheltered != 0) return "Leave the cabin first.";
         bool below = world.Caves.Underground;
         if (below && !Caves.BuildsBelow(kind)) return Caves.NotBelow;
-        if (!below && !portable && !digging && LandClaims.At(p) is LandClaim claim && !world.LandClaims.Owns(claim)) return LandClaims.OutsideOwnedLand;
-        if (!below && !portable && !digging && kind != ThingKind.Pier && LandClaims.At(p) != null
-            && !world.LandClaims.OwnsFootprint(Footprint(kind, p, rotation))) return LandClaims.OutsideOwnedLand;
+        if (!below && !portable && !digging && LandBlocks(kind, p, rotation)) return LandClaims.OutsideOwnedLand;
         if (kind == ThingKind.SteelPiping) {
             if (!Enum.IsDefined(pipeShape)) return "Choose a pipe shape.";
             var tile = Terrain.TileAt(p);
@@ -133,13 +131,15 @@ public sealed class Construction(World world) {
             _ => "That barrel is no longer available."
         };
     }
-    private static Rect2 Footprint(ThingKind kind, Vector2 at, float rotation) {
+    private bool LandBlocks(ThingKind kind, Vector2 at, float rotation) {
+        if (LandClaims.At(at) is not LandClaim claim) return false;
+        if (kind == ThingKind.Pier) return !world.LandClaims.Owns(claim);
         var half = kind switch {
             ThingKind.GravelPath or ThingKind.SteelPiping => Vector2.One * .5f,
             ThingKind.StrawBed => new Vector2(StrawBed.HalfWidth, StrawBed.HalfLength).Rotated(rotation).Abs(),
             _ => Vector2.One * World.Footprint(kind),
         };
-        return new Rect2(at - half, half * 2);
+        return !world.LandClaims.OwnsFootprint(new Rect2(at - half, half * 2));
     }
     /// <summary>
     /// What refuses a building the acting player's backpack does not hold the cost of, or null when it does.

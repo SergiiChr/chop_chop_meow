@@ -15,12 +15,14 @@ public static class LandClaimChecks {
         var world = EmptyWorld(data);
         Require(LandClaims.At(Terrain.Spawn) is { Price: 0 } valley && world.LandClaims.Owns(valley),
             "the clearing must be on the settlement's free starting claim");
-        Require(LandClaims.At(BadlandsTerrain.Point(-183, 1)) is { Id: 1, Price: 5000 } west && !world.LandClaims.Owns(west)
-            && LandClaims.At(BadlandsTerrain.Point(183, 1)) is { Id: 2, Price: 5000 } east && !world.LandClaims.Owns(east)
-            && LandClaims.At(BadlandsTerrain.Point(183, 319)) is { Id: 3, Price: 5000 } north && !world.LandClaims.Owns(north),
+        Require(LandClaims.At(BadlandsTerrain.Point(-184, -1)) is { Id: 1, Price: 5000 } west && !world.LandClaims.Owns(west)
+            && LandClaims.At(BadlandsTerrain.Point(184, -1)) is { Id: 2, Price: 5000 } east && !world.LandClaims.Owns(east)
+            && LandClaims.At(BadlandsTerrain.Point(184, 320)) is { Id: 3, Price: 5000 } north && !world.LandClaims.Owns(north),
             "edge locations on all three Badlands claims should start as State property at 5,000 coins each");
         Require(world.LandClaims.OwnsFootprint(new Rect2(-.5f, 100, 2, 2)) && !world.LandClaims.OwnsFootprint(new Rect2(-1, 100, 2, 2)),
             "a footprint may touch the edge of the starting claim but cannot cross it");
+        Require(world.Construction.PlacementBlock(ThingKind.Farm, new Vector2(1, 100)) == LandClaims.OutsideOwnedLand,
+            "a farm whose centre is on the starting claim must still be refused when its footprint extends outside");
     }
 
     private static void CheckOnlyABuildAttemptStartsPrivateProperty(GameData data) {
@@ -32,6 +34,9 @@ public static class LandClaimChecks {
         world.Player = BadlandsTerrain.Point(9, 35);
         world.MovePlayer(Vector2.Right * .25f);
         Require(world.Player.X > BadlandsTerrain.Point(9, 35).X, "State property should still be open for exploring");
+        int berries = world.Backpack["berries"];
+        var bush = world.Add(ThingKind.Berries, world.Player, 4);
+        PlayerSteps.GatherUntil(world, bush, "berries", berries + 1);
         Give(world, "crate");
         var at = BadlandsTerrain.Point(10, 33).Round();
         Require(world.PlaceCrate("crate", at) != null, "setting a portable crate down should still be allowed on State property");
