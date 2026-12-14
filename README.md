@@ -1460,7 +1460,7 @@ A cart rolls round buildings and takes a Pier's stairs. One with no way through 
 Coins are a backpack item that stacks to 1000.
 Purchases are paid from carried coins; hiring is paid from the bank first, then carried coins.
 
-Sale proceeds land in the wage slot between the input and output boxes, which holds any number of coins.
+Sale proceeds land in the **Bank** at the top left of the screen. Stand beside a Trading post and Shift-click the Bank's coin slot to take the sale proceeds into your backpack and use them for purchases.
 Daily wages are paid from the wage slot first and then from your backpack.
 The slot only holds coins, and you can move coins in or out by hand.
 
