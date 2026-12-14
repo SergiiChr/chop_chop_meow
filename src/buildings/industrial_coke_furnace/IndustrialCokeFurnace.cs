@@ -10,7 +10,8 @@ internal sealed class IndustrialCokeFurnace(World world) {
     internal const string SteelBar = "steel_bar", Waste = "steel_waste", Beam = "steel_beam";
     internal const string RefillBurnCue = "coke_furnace_refill_burn", SpillCue = "coke_furnace_spill";
     internal const string RefillSound = "start_fire", PourSound = "torch_out", IncidentSound = "torch_out";
-    internal const float Footprint = 2.18f, MoldGap = .37f, StandReach = .24f;
+    internal const float Footprint = 2.18f, StandReach = .24f, CarryOutDistance = .95f;
+    private const float MoldGap = .37f;
     internal static readonly Vector2 RefillStand = new(-1.25f, .22f), PourStand = new(1.23f, -.32f);
     internal static readonly Vector2 BodyCenter = new(0, -.62f), MoldCenter = new(0, 1.05f), SpillCenter = new(.90f, .56f);
     private const float RefillSeconds = 2.6f, PourSeconds = 2.15f, RemeltSeconds = 2.8f;
@@ -140,6 +141,7 @@ internal sealed class IndustrialCokeFurnace(World world) {
     };
 
     internal string? Blocked(Thing furnace, CastingAction action) {
+        if (action == CastingAction.None) return null;
         var pattern = Pattern(furnace);
         bool refilling = action is CastingAction.Refill or CastingAction.Remelt;
         if (action != CastingAction.Remelt && MoldOccupied(furnace, pattern)) return "Clear the mold before casting";

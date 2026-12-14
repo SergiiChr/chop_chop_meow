@@ -57,6 +57,7 @@ internal static class IndustrialCokeFurnaceChecks {
     private static void CheckThePlayerRefillsAndPoursAHeavySteelBeamAfterReloading(GameData data) {
         var world = EmptyWorld(data);
         var furnace = Furnace(world, CastingOutcome.Sound);
+        Require(!world.Had(IndustrialCokeFurnace.Beam), "The settlement should start without a Steel beam.");
         StockFurnace(world, furnace);
         Start(world, furnace, CastingAction.Refill);
         SafeTick(world, .4f);
@@ -78,6 +79,7 @@ internal static class IndustrialCokeFurnaceChecks {
         Require(beams.Count == 1 && beams[0].Pos == IndustrialCokeFurnace.MoldAt(furnace) && HeavyLoad.Of(beams[0].Kind) is { Weight: 2 },
             "The mold should release a physical Steel beam that needs two ordinary carriers.");
         var beam = beams[0];
+        Require(world.Had(IndustrialCokeFurnace.Beam), "The settlement should remember that it has cast a Steel beam.");
         StockFurnace(world, furnace);
         Require(world.CokeFurnace.Blocked(furnace, CastingAction.Refill) != null,
             "A new casting must wait while the previous beam still lies in the mold.");
