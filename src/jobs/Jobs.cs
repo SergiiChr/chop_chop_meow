@@ -132,7 +132,7 @@ public sealed partial class World {
         ThingKind.Reinforced => BellowsJobs,
         ThingKind.Pump => PumpJobs,
         ThingKind.Bench or ThingKind.Anvil or ThingKind.Cooktable or ThingKind.Packer or ThingKind.WeaponStation => ProduceJobs,
-        ThingKind.Furnace or ThingKind.Cannery or ThingKind.Barrel or ThingKind.Chest or ThingKind.Crate => HaulJobs,
+        ThingKind.Furnace or ThingKind.Cannery or ThingKind.Barrel or ThingKind.Chest or ThingKind.Crate or ThingKind.Workshop => HaulJobs,
         ThingKind.Hut when Barrel.In(t.Inventory) != null => HaulJobs,
         ThingKind.Signpost => DeliveryJobs,
         ThingKind.Campfire => FireJobs,

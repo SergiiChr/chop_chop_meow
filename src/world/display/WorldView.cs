@@ -927,6 +927,7 @@ public partial class WorldView : Node3D {
                 : t.Kind == ThingKind.Pump && PropOf(drawn.Id) is WaterPumpProp pump
                     ? RayPump(origin, direction, drawn, pump.Pump, out d)
                     : t.Kind == ThingKind.Pier ? RayPier(origin, direction, drawn, out d)
+                    : PropOf(drawn.Id) is WorkshopProp workshop ? workshop.Pick(origin, direction, out d)
                     : t.Kind == ThingKind.Stump && PropOf(drawn.Id)?.MangroveRoots is { } stumpRoots
                         ? RayMangroveCut(origin, direction, stumpRoots, out d)
                     : PropOf(drawn.Id) is BoatProp boat ? RayBoat(origin, direction, boat, out d)
@@ -2216,6 +2217,9 @@ public partial class WorldView : Node3D {
             case PierProp pier:
                 PosePier(pier, t, dt, live);
                 break;
+            case WorkshopProp workshop:
+                workshop.Sync(t, World.Workshops, live);
+                break;
             case BoatProp boat:
                 PoseBoat(boat, t, dt);
                 break;
@@ -3043,6 +3047,7 @@ public partial class WorldView : Node3D {
         Prop Ghost(ThingKind kind, Vector2 at) {
             var built = kind == ThingKind.Hole ? new Prop() : WorldModels.Build(new Thing { Kind = kind, Pos = at });
             if (kind == ThingKind.Hole) TreePlantingShape.Outline(built.Body);
+            if (built is WorkshopProp workshop) workshop.ShowCheckoutOutline();
             SetFade(built.Root, .35f);
             NoShadows(built.Root);
             built.Root.Visible = false;

@@ -204,6 +204,8 @@ public sealed class GoalsDef {
     public int ProfitDays { get; set; }
 }
 public sealed partial class GameData {
+    internal Dictionary<string, WorkshopProject> WorkshopProjects { get; } = new(StringComparer.Ordinal);
+
     public const int MinutesPerDay = 1440;
     public float DaySeconds { get; } = 840;
     public float NightStarts { get; } = .7f;
@@ -336,6 +338,12 @@ public sealed partial class GameData {
             throw new InvalidOperationException("Invalid tool speed or market goods in GameData.");
         if (PierMaterials.Concat(BoatMaterials).Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0))
             throw new InvalidOperationException("Invalid Pier or boat materials in GameData.");
+        foreach (var (id, project) in WorkshopProjects)
+            if (id.Length == 0 || project.Name.Length == 0 || project.Steps.Length == 0 ||
+                project.Steps.Any(step => step.Name.Length == 0 || !float.IsFinite(step.Seconds) || step.Seconds <= 0
+                    || step.Materials.Any(part => !Items.ContainsKey(part.Key) || part.Value <= 0)
+                    || step.Component != null && (!step.Materials.ContainsKey(step.Component) || !step.ComponentAt.IsFinite())))
+                throw new InvalidOperationException($"Invalid Workshop project: {id}.");
         if (Mine.Materials.Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0) || Mine.StageWorkdays <= 0 || Mine.Seconds <= 0 || Mine.Workers <= 0 || Goals.DailyProfit <= 0 || Goals.ProfitDays <= 0)
             throw new InvalidOperationException("Invalid mine or goals in GameData.");
         if (Farm.Sow.Count == 0 || Farm.Yield.Count == 0 || Farm.Sow.Concat(Farm.Yield).Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0) || Farm.GrowDays <= 0 || Farm.HarvestWorkdays <= 0)

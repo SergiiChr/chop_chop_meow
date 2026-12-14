@@ -69,6 +69,7 @@ public static class SimulationChecks {
         CampfireAnimationChecks.Run();
         InventoryChecks.Run(data);
         BuildingChecks.Run(data);
+        WorkshopChecks.Run(data);
         NeedsChecks.Run(data);
         FoodEffectChecks.Run(data);
         CampfireChecks.Run(data);
