@@ -9,6 +9,7 @@ using static GatheringSteps;
 internal static class HandheldSawChecks {
     internal static void Run(GameData data) {
         Test(CheckBuyingASawAndSawingAFelledLog, data);
+        Test(CheckSawWaitsForCarriersAndUsesTheRemainingWood, data);
     }
 
     private static void CheckBuyingASawAndSawingAFelledLog(GameData data) {
@@ -52,5 +53,29 @@ internal static class HandheldSawChecks {
         world.Me.Selected = "steel_axe";
         HoldGather(world, world.Find(logs[1].Id)!, 10);
         Require(world.Find(logs[1].Id) == null && world.Backpack["wood"] == 21 && world.Backpack["planks"] == 20, "the axe should still split the second Log into Wood");
+    }
+
+    private static void CheckSawWaitsForCarriersAndUsesTheRemainingWood(GameData data) {
+        var world = EmptyWorld(data);
+        var at = Terrain.Spawn + Vector2.Right * 4;
+        var log = world.Add(ThingKind.Log, at, 21);
+        Give(world, "steel_axe");
+        HoldGather(world, log, 1.2f);
+        Require(world.Backpack["wood"] == 8 && log.Remaining == 13, "the fixture axe strokes should leave thirteen Wood in the Log");
+
+        Give(world, HandheldSaw.Item);
+        world.Me.Selected = HandheldSaw.Item;
+        world.Player = HandheldSaw.Stand(world, log, world.Player)!.Value;
+        AddWorker(world, at + Vector2.Left * 2);
+        AddWorker(world, at + Vector2.Right * 2);
+        Require(world.HeavyCarry.Start(log, at + Vector2.Down * 3, withPlayer: false), "the two workers should accept the carry order");
+        world.Gather(log, 9);
+        Require(world.Find(log.Id) != null && world.ThingsOf(ThingKind.LoosePlanks).Count == 0, "a reserved Log should be left intact by the saw");
+
+        world.HeavyCarry.Stop(log.Id);
+        world.Gather(log, 9);
+        var boards = world.ThingsOf(ThingKind.LoosePlanks).Single();
+        Require(world.Find(log.Id) == null && boards.Remaining == 13 && world.Backpack["wood"] == 8,
+            "the saw should convert just the unsplit share of the Log after the carry is cancelled");
     }
 }

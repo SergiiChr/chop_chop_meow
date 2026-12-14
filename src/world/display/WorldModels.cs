@@ -78,6 +78,7 @@ public sealed class LooseProp : Prop {
     /// <summary>How its body is turned lying still, and the middle of its model there, which it spins round flat in the air so no part of it dips.</summary>
     public Basis Rest;
     public Vector3 Middle;
+    internal Aabb? PickBounds;
 }
 
 /// <summary>A stump or a bush, which leans further out of the ground the more it is dug at, then comes out and is gone.</summary>
@@ -574,6 +575,7 @@ public static class WorldModels {
         for (int i = 0; i < 6; i++)
             Add(prop.Body, board, wood, new Vector3((i % 3 - 1) * .07f, i / 3 * .065f, (i % 3 - 1) * .153f),
                 new Vector3(0, 90 + (i % 3 - 1) * 2.5f, 0), new Vector3(1, 1, length));
+        prop.PickBounds = Bounds(prop.Body).Grow(.035f);
         return prop;
     }
 
