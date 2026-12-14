@@ -26,7 +26,7 @@ public sealed class Deaths(World world) {
 
     internal void Die(DeathCause cause, Vector2 fallAway = default, Wound wound = Wound.None) {
         bool blown = cause == DeathCause.Blast;
-        bool combat = cause is DeathCause.FriendlyFire or DeathCause.BoarCharge;
+        bool combat = cause is DeathCause.FriendlyFire or DeathCause.BoarCharge or DeathCause.Deer;
         bool prone = S.Mauled || S.Actor.SleepingAt != 0 || S.Actor.FatalWolfBlow?.Prone == true
             || S.Actor.BoarHit is { Knockdown: true, Age: >= BoarHit.Land and < BoarHit.GetUp };
         S.Actor.BoarHit = null;

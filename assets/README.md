@@ -87,6 +87,7 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/actors/wildlife/deer/display/ValleyDeerShape.cs` and `ValleyDeerModel.cs` — red deer with a four-beat gait on jointed legs.
   Stags have a heavier chest, a dark neck and broad branching antlers.
   The legs support the deer as it walks upright on the rock, and the neck bends from the shoulder as it browses.
+  `DeerPose.cs` stages the bound, the raised forehooves of a kick and the lowered antlers of a charge.
   References are the [British Wildlife Centre red deer](https://britishwildlifecentre.co.uk/planyourvisit/animals/red-deer/) and
   [NPS mountain goats](https://www.nps.gov/articles/mountain-goats.htm).
 - `src/actors/wildlife/deer/display/ValleyDeerView.cs` — deer plant their hooves beside a bush, reach for the berries and lift their heads to chew. Pairs of dark, split hoofprints follow the ground beside a browsed bush.

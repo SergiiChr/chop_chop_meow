@@ -677,7 +677,7 @@ public partial class WorldView : Node3D {
 
     /// <summary>
     /// The spot in the world a gun's aim dot is on, at a point of the screen or, in first person, at its middle: in the
-    /// nearest wolf, boar, worker or other player the line of sight passes through, else on the ground or the water it meets,
+    /// nearest animal, worker or other player the line of sight passes through, else on the ground or the water it meets,
     /// else, looking over the horizon, as far off as the player sees.
     /// </summary>
     public Vector3 AimPoint(Vector2 screen) {
@@ -707,7 +707,10 @@ public partial class WorldView : Node3D {
                 }
             }
         }
-        if (cave == null) foreach (var worker in World.Workers) if (World.Sees(worker)) Try(worker.Pos, PersonHit);
+        if (cave == null) {
+            foreach (var worker in World.Workers) if (World.Sees(worker)) Try(worker.Pos, PersonHit);
+            PickDeer(origin, direction, ref nearest, livingOnly: true);
+        }
         foreach (var other in World.Players)
             if (other != World.Me && other.RespawnIn <= 0 && other.CaveFloor.HasValue == cave.HasValue && other.Pos.DistanceTo(World.Player) <= World.Data.SightRadius)
                 Try(other.Pos, PersonHit);
@@ -1073,6 +1076,15 @@ public partial class WorldView : Node3D {
         }
         return best;
     }
+
+    /// <summary>The valley deer under the pointer, when it is closer than the object behind it.</summary>
+    internal ValleyDeer? PickDeer(Vector2 screen, float nearest, bool livingOnly = false) {
+        SyncCamera();
+        return PickDeer(camera.ProjectRayOrigin(screen), camera.ProjectRayNormal(screen), ref nearest, livingOnly);
+    }
+
+    private ValleyDeer? PickDeer(Vector3 origin, Vector3 direction, ref float nearest, bool livingOnly) =>
+        belowShown || !valleyGround.Visible ? null : valleyDeer.Pick(World, origin, direction, ref nearest, livingOnly);
 
     private Vector3 WorkerFeet(Worker worker) =>
         crew.TryGetValue(worker.Id, out var entry) ? entry.Rig.Root.Position : To3(worker.Pos);

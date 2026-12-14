@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ChopChopMeow;
+using Godot;
 using static Checks;
 using static DeerSteps;
 using static ExplosiveSteps;
+using static SetupSteps;
 using static WorldSteps;
 
 public static class DeerChecks {
@@ -14,6 +16,14 @@ public static class DeerChecks {
         Test(CheckDeerCanStillReachTheValleyWhenACabinBlocksTheirLanding, data);
         Test(CheckBrowsingTakesOnlyLocalBerriesAndHoofprintsLastThroughMorning, data);
         Test(CheckABrowsingDeerKeepsItsIdentityAfterLoading, data);
+        Test(CheckThePlayerCanShootADeerAndSaveItsBody, data);
+        Test(CheckALoneDeerRunsFasterThanASprintingPlayer, data);
+        Test(CheckANearbyDeerTurnsFlightIntoAKick, data);
+        Test(CheckWildVisitorsCanComeCloseEnoughToStandTogether, data);
+        Test(CheckThePlayerCanDodgeAStagsWarnedCharge, data);
+        Test(CheckAStagsChargeHitsOnce, data);
+        Test(CheckAnAxeCanInterruptAStagsChargeWarning, data);
+        Test(CheckAFleeingDeerAllocatesNothing, data);
     }
 
     private static void CheckOnlyTwoDeerVisitWithTheWolvesOutAndMoreStayWhenTheirNumbersFall(GameData data) {
@@ -143,5 +153,114 @@ public static class DeerChecks {
         world.Tick(data.DaySeconds * 2);
         world.Deserialize(withHoofprints);
         Require(world.Deer.Hoofprints.Single() == marks, "hoofprints should survive save and load");
+    }
+
+    private static void CheckThePlayerCanShootADeerAndSaveItsBody(GameData data) {
+        var world = EmptyWorld(data);
+        PutBushInDeerHabitat(world);
+        SafeTick(world, 75, until: () => world.Deer.Herd.Any(d => d.Activity == DeerActivity.Browsing));
+        var deer = world.Deer.Herd.First(d => d.Activity == DeerActivity.Browsing);
+        world.Player = deer.Pos + Terrain.Seaward * 4;
+        var gun = ShotgunSteps.Arm(world);
+        var (way, pitch) = world.Shotguns.AimAt(deer.Pos, world.WalkingHeight(deer.Pos) + .87f);
+        world.Shotguns.Shoot(way, pitch, gun);
+        Require(deer.Activity == DeerActivity.Downed, "a close shot through a deer should leave a body");
+        string saved = world.Serialize();
+        world.NewGame();
+        world.Deserialize(saved);
+        Require(world.Deer.Find(deer.Id) is { Activity: DeerActivity.Downed } body && body.Pos == deer.Pos,
+            "loading should restore the downed deer with the same identity and position");
+    }
+
+    private static void CheckALoneDeerRunsFasterThanASprintingPlayer(GameData data) {
+        var world = EmptyWorld(data);
+        var at = Terrain.Point(105, 0);
+        var (stag, _) = DeerOnOpenGround(world, at, 18);
+        world.Player = at - Vector2.Right * 3;
+        world.Me.Sprinting = true;
+        float pace = world.PlayerSpeed;
+        for (int step = 0; step < 30; step++) {
+            world.MovePlayer(Vector2.Right * (pace / 60), 1f / 60);
+            world.Tick(1f / 60);
+        }
+        Require(stag.Activity == DeerActivity.Fleeing && stag.Pos.DistanceTo(world.Player) > 3.4f,
+            "a lone deer should open a gap against a player sprinting straight after it");
+    }
+
+    private static void CheckANearbyDeerTurnsFlightIntoAKick(GameData data) {
+        var world = EmptyWorld(data);
+        var (stag, doe) = DeerOnOpenGround(world, Terrain.Point(105, 0), 5);
+        world.Player = doe.Pos - Vector2.Right * .84f;
+        Require(world.Deer.Inspect(doe).Contains("High") && world.Deer.Inspect(doe).Contains("nearby"),
+            "a close herd mate should raise the displayed Aggression and explain it");
+        float healthy = world.Health;
+        SafeTick(world, .33f);
+        Require(doe.Activity == DeerActivity.Kick && world.Health == healthy, "the doe should rear before the kick lands");
+        SafeTick(world, .55f);
+        Require(world.Health < healthy && stag.Activity != DeerActivity.Charging, "the hoof strike should hurt the player once it reaches them");
+    }
+
+    private static void CheckWildVisitorsCanComeCloseEnoughToStandTogether(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = Terrain.Point(125, 0);
+        world.Add(ThingKind.Berries, Terrain.Point(183, -28), World.BushBerries);
+        world.Add(ThingKind.Berries, Terrain.Point(183, -33), World.BushBerries);
+        SafeTick(world, 100, until: () => world.Deer.Herd.Count == 2 && world.Deer.Herd.All(d => world.Deer.Inspect(d).Contains("High")));
+        Require(world.Deer.Herd.Count == 2 && world.Deer.Herd.All(d => world.Deer.Inspect(d).Contains("High")),
+            "deer walking in from the mountains should be able to meet near two planted bushes");
+    }
+
+    private static void CheckThePlayerCanDodgeAStagsWarnedCharge(GameData data) {
+        var world = EmptyWorld(data);
+        var (stag, _) = DeerOnOpenGround(world, Terrain.Point(105, 0), 6);
+        world.Player = stag.Pos - Vector2.Right * 4;
+        float healthy = world.Health;
+        SafeTick(world, .6f);
+        Require(stag.Activity == DeerActivity.ChargeWarning && world.Health == healthy, "the stag should warn before crossing the gap");
+        world.Player += Vector2.Down * 1.8f;
+        SafeTick(world, .9f);
+        Require(world.Health == healthy && stag.Pos.X < Terrain.Point(105, 0).X - 3,
+            "the stag should go through its original line and miss a player who stepped sideways");
+    }
+
+    private static void CheckAStagsChargeHitsOnce(GameData data) {
+        var world = EmptyWorld(data);
+        var (stag, _) = DeerOnOpenGround(world, Terrain.Point(105, 0), 6);
+        world.Player = stag.Pos - Vector2.Right * 4;
+        float healthy = world.Health;
+        SafeTick(world, 2, step: 1f / 60, until: () => world.Health < healthy);
+        float hit = world.Health;
+        Require(hit < healthy && stag.Activity == DeerActivity.Recovering,
+            $"the antler strike should hurt the player and end the charge, found {hit} health and {stag.Activity}");
+        SafeTick(world, .66f);
+        Require(world.Health == hit, "the same charge should only hurt the player once");
+    }
+
+    private static void CheckAnAxeCanInterruptAStagsChargeWarning(GameData data) {
+        var world = EmptyWorld(data);
+        var (stag, _) = DeerOnOpenGround(world, Terrain.Point(105, 0), 6);
+        world.Player = stag.Pos - Vector2.Right * 1.62f;
+        SafeTick(world, .12f);
+        Require(stag.Activity == DeerActivity.ChargeWarning, "a stag with support should lower its antlers before charging");
+        float before = stag.Health;
+        Give(world, "steel_axe");
+        world.Attack(Vector2.Right, "steel_axe");
+        SafeTick(world, .52f);
+        Require(stag.Health < before && stag.Activity == DeerActivity.Fleeing, "an axe blow should hurt the stag and break off the charge");
+    }
+
+    private static void CheckAFleeingDeerAllocatesNothing(GameData data) {
+        var world = EmptyWorld(data);
+        var (stag, _) = DeerOnOpenGround(world, Terrain.Point(105, 0), 18);
+        world.Player = stag.Pos - Vector2.Right * 3;
+        SafeTick(world, .03f);
+        Require(stag.Activity == DeerActivity.Fleeing, "the lone stag should have started running before sampling the ticks");
+        var start = stag.Pos;
+        AllocationChecks.Check("tick: fleeing deer", () => {
+            // Keep the chase on the same piece of valley so it cannot cross into the lake or end at the mountain refuge.
+            stag.Pos = start;
+            world.Tick(1f / 60);
+        }, runs: 240);
+        Require(stag.Activity == DeerActivity.Fleeing && stag.Pos != start, "the sampled ticks should include a deer running");
     }
 }

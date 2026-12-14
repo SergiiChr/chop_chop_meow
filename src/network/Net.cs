@@ -48,7 +48,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 94;
+    private const int Protocol = 95;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -664,11 +664,11 @@ public partial class Net : Node {
     [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void SeeImpact(int kind, int id, Vector2 at, float height, float caveFloor,
         Vector2 direction, float damage, bool fatal, int wound, bool boarCharge) {
-        if (!welcomed || kind < (int)CombatantKind.Player || kind > (int)CombatantKind.Boar || id < 0 ||
+        if (!welcomed || kind < (int)CombatantKind.Player || kind > (int)CombatantKind.Deer || id < 0 ||
             !at.IsFinite() || !float.IsFinite(height) || float.IsInfinity(caveFloor) || !direction.IsFinite() ||
             !float.IsFinite(damage) || damage <= 0 || !Enum.IsDefined((Wound)wound)) return;
         var recipient = (CombatantKind)kind;
-        if (id == 0 && recipient is CombatantKind.Player or CombatantKind.Worker || (Wound)wound == Wound.BothHands && (!fatal || recipient != CombatantKind.Player)) return;
+        if (id == 0 && recipient is CombatantKind.Player or CombatantKind.Worker or CombatantKind.Deer || (Wound)wound == Wound.BothHands && (!fatal || recipient != CombatantKind.Player)) return;
         CombatImpacted?.Invoke(new CombatImpact(recipient, id, at, height,
             float.IsNaN(caveFloor) ? null : caveFloor, direction, damage, fatal, (Wound)wound, boarCharge));
     }

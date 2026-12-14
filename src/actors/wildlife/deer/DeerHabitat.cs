@@ -8,7 +8,7 @@ namespace ChopChopMeow;
 /// <summary>Deer pass between the mountains and the berry bushes, staying longer when fewer wolves patrol the valley.</summary>
 public sealed class DeerHabitat(World world) {
     private const int VisitorsWithWolves = 2, BerriesPerBrowse = 3;
-    private const float BrowseReach = 1.25f, Approach = .94f, ForageRadius = 24;
+    private const float BrowseReach = 1.25f, Approach = .94f, ForageRadius = 24, HerdForageRadius = 39;
     internal const float BrowseSeconds = 2.8f;
     internal const float WalkPace = 1.35f;
     private const float ShortVisit = 62, LongVisit = 155, ArrivalGap = 7;
@@ -23,6 +23,7 @@ public sealed class DeerHabitat(World world) {
         Route = route,
         Antlers = route % 3 == 0,
     }).ToArray();
+    private readonly DeerDefense defense = new(world);
 
     internal void Reset() {
         foreach (var deer in Herd) members[deer.Route] = deer;
@@ -82,6 +83,11 @@ public sealed class DeerHabitat(World world) {
         return null;
     }
 
+    internal string Inspect(ValleyDeer deer) => defense.Inspect(deer);
+
+    /// <summary>Applies a combat hit to a living deer. A fatal hit leaves that same deer downed in the herd.</summary>
+    internal void Strike(ValleyDeer deer, float damage, Vector2 from) => defense.Strike(deer, damage, from);
+
     internal static int RouteCount => Routes.Length;
     internal static bool ValidRoute(int route) => (uint)route < Routes.Length;
     internal static bool Valid(SaveState state) =>
@@ -109,15 +115,24 @@ public sealed class DeerHabitat(World world) {
             if (state.DeerHoofprints[i].Expires(world.Data.DaySeconds) <= now) state.DeerHoofprints.RemoveAt(i);
         int wolves = WolfCount();
         int capacity = Math.Clamp(Routes.Length + VisitorsWithWolves - wolves, VisitorsWithWolves, Routes.Length);
-        if (state.ValleyDeer.Count < capacity && now >= state.NextDeerVisit) {
+        int visitors = 0;
+        foreach (var deer in Herd) if (deer.Activity != DeerActivity.Downed) visitors++;
+        if (visitors < capacity && state.ValleyDeer.Count < Routes.Length && now >= state.NextDeerVisit) {
             Arrive();
             state.NextDeerVisit = now + ArrivalGap;
+            visitors++;
         }
         for (int i = state.ValleyDeer.Count - 1; i >= 0; i--) {
             var deer = state.ValleyDeer[i];
             var route = Routes[deer.Route];
+            var previous = deer.Activity;
+            if (previous == DeerActivity.Downed) continue;
+            int place = --visitors;
+            if (defense.Tick(deer, dt)) continue;
+            if (previous == DeerActivity.Fleeing && deer.Activity == DeerActivity.Returning) deer.Goal = Landing(route);
+            if (previous == DeerActivity.Watching) BeginForaging(deer);
             if (deer.Activity is DeerActivity.Foraging or DeerActivity.Browsing &&
-                (i >= capacity || now >= deer.Arrived + (capacity == VisitorsWithWolves ? ShortVisit : LongVisit))) {
+                (place >= capacity || now >= deer.Arrived + (capacity == VisitorsWithWolves ? ShortVisit : LongVisit))) {
                 deer.Activity = DeerActivity.Returning;
                 deer.Goal = Landing(route);
                 deer.Bush = 0;
@@ -128,7 +143,7 @@ public sealed class DeerHabitat(World world) {
                     else if (WalkToLanding(deer, route, dt, mountain: true)) BeginForaging(deer);
                     break;
                 case DeerActivity.Foraging:
-                    Forage(deer, route, dt);
+                    Forage(deer, route, dt, capacity == VisitorsWithWolves ? ForageRadius : HerdForageRadius);
                     break;
                 case DeerActivity.Browsing:
                     if (now < deer.Until) break;
@@ -163,6 +178,7 @@ public sealed class DeerHabitat(World world) {
             deer.Goal = Landing(Routes[route]);
             deer.Arrived = world.Time;
             deer.Until = 0;
+            deer.Health = ValleyDeer.FullHealth;
             state.ValleyDeer.Add(deer);
             state.NextDeerRoute = (route + 1) % Routes.Length;
             return;
@@ -176,11 +192,11 @@ public sealed class DeerHabitat(World world) {
         deer.Until = world.Time + pause;
     }
 
-    private void Forage(ValleyDeer deer, Route route, float dt) {
+    private void Forage(ValleyDeer deer, Route route, float dt, float radius) {
         if (world.Time < deer.Until) return;
         if (deer.Goal == Vector2.Zero) {
             var landing = Landing(route);
-            FindBush(deer, landing);
+            FindBush(deer, landing, radius);
             if (deer.Bush == 0) {
                 int first = (deer.Id + (int)(world.Time / 9)) % Wander.Length;
                 for (int i = 0; i < Wander.Length; i++) {
@@ -205,11 +221,11 @@ public sealed class DeerHabitat(World world) {
         } else BeginForaging(deer, pause: 3);
     }
 
-    private void FindBush(ValleyDeer deer, Vector2 valley) {
-        float best = ForageRadius * ForageRadius;
+    private void FindBush(ValleyDeer deer, Vector2 valley, float radius) {
+        float limit = radius * radius, best = limit;
         foreach (var bush in world.ThingsOf(ThingKind.Berries)) {
             float distance = deer.Pos.DistanceSquaredTo(bush.Pos);
-            if (distance >= best || valley.DistanceSquaredTo(bush.Pos) >= ForageRadius * ForageRadius ||
+            if (distance >= best || valley.DistanceSquaredTo(bush.Pos) >= limit ||
                 !HasBerries(bush) || RecentlyBrowsed(bush.Id)) continue;
             var fromBush = (deer.Pos - bush.Pos).Normalized();
             if (fromBush == Vector2.Zero) fromBush = Vector2.Right;
@@ -231,7 +247,7 @@ public sealed class DeerHabitat(World world) {
         return false;
     }
     private bool CanBrowse(ValleyDeer deer, Thing bush) =>
-        HasBerries(bush) && deer.Pos.DistanceSquaredTo(bush.Pos) <= BrowseReach * BrowseReach && !RecentlyBrowsed(bush.Id);
+        deer.Activity != DeerActivity.Downed && HasBerries(bush) && deer.Pos.DistanceSquaredTo(bush.Pos) <= BrowseReach * BrowseReach && !RecentlyBrowsed(bush.Id);
 
     /// <summary>Takes berries from the bush the deer has reached, whether grown wild or planted, and leaves hoofprints there.</summary>
     internal bool Browse(ValleyDeer deer, Thing bush) {
@@ -271,7 +287,7 @@ public sealed class DeerHabitat(World world) {
         return true;
     }
 
-    private bool Open(Vector2 at, bool mountain) {
+    internal bool Open(Vector2 at, bool mountain) {
         if (Terrain.FromMountains(at) <= 0) return mountain && !World.InOutcrop(at, .2f);
         return World.Open(at) && !Terrain.InLake(at) && world.WaterDepth(at) <= 0 &&
             !world.Tunnel.RubbleBlocks(at) && world.CanStand(at);
@@ -280,12 +296,12 @@ public sealed class DeerHabitat(World world) {
     private static bool AboveLedge(Vector2 at) => Terrain.FromMountains(at) < -LedgeDepth - .001f;
     private static bool BelowLedge(Vector2 at) => Terrain.FromMountains(at) > -LedgeDepth + .001f;
 
-    private bool Walk(ValleyDeer deer, Vector2 to, float dt, bool mountain) {
+    internal bool Walk(ValleyDeer deer, Vector2 to, float dt, bool mountain, float pace = WalkPace) {
         var delta = to - deer.Pos;
         float left = delta.Length();
         if (left <= .0001f) return true;
         if (dt <= 0) return false;
-        float pace = mountain ? Godot.Mathf.Lerp(WalkPace, .9f, LedgeBlend(deer.Pos)) : WalkPace;
+        if (mountain) pace = Godot.Mathf.Lerp(pace, .9f, LedgeBlend(deer.Pos));
         float step = Math.Min(left, dt * pace);
         var heading = delta / left;
         foreach (float turn in Turns) {

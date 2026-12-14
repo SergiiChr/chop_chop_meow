@@ -5,7 +5,7 @@ namespace ChopChopMeow;
 
 /// <summary>
 /// Players' swings in <paramref name="world"/> land where the player aims when the animation brings the blow down.
-/// Damage is dealt to every wolf, worker or other player the blow touches.
+/// Damage is dealt to every animal, worker or other player the blow touches.
 /// A bug net swung to catch firebugs deals no damage.
 /// </summary>
 public sealed class Swings(World world) {
@@ -49,6 +49,7 @@ public sealed class Swings(World world) {
     // Seeded, so a recording of a fight plays the same every time.
     private readonly Random rolls = new(7919);
     private readonly Random friendlyRolls = new(7927);
+    private readonly Random deerRolls = new(7939);
 
     /// <summary>The ground a swing passes over as it lands; nothing for an action that is not a swing.</summary>
     public static SwingShape Shape(ActorAction action) => action switch {
@@ -170,7 +171,10 @@ public sealed class Swings(World world) {
             // The blade lands on a wolf wherever its downstroke meets one, and on people as it comes down in front.
             LandOnWolves(swing, shape, null, elapsed);
             float contact = ActorAnimation.Contact(swing.Action);
-            if (swing.Elapsed < contact && elapsed >= contact && swing.Damage > 0) LandOnPeople(swing, shape, null, elapsed);
+            if (swing.Elapsed < contact && elapsed >= contact && swing.Damage > 0) {
+                LandOnDeer(swing, shape, null, elapsed);
+                LandOnPeople(swing, shape, null, elapsed);
+            }
             world.S.Actor.Swing = elapsed < BladeStroke(swing.Action).Until ? swing with { Elapsed = elapsed } : null;
         } else if (elapsed < ActorAnimation.Contact(swing.Action)) {
             world.S.Actor.Swing = swing with { Elapsed = elapsed };
@@ -233,7 +237,32 @@ public sealed class Swings(World world) {
         if (swing.Action == ActorAction.NetSwing && !world.Caves.Underground) world.Firebugs.Sweep(swing.Aim);
         else LandOnWolves(swing, shape, weapon, elapsed);
         var people = peopleShape ?? shape;
-        if (swing.Damage > 0 && people.Near <= people.Far) LandOnPeople(swing, people, weapon, elapsed);
+        if (swing.Damage > 0 && people.Near <= people.Far) {
+            if (!world.Caves.Underground) LandOnDeer(swing, people, weapon, elapsed);
+            LandOnPeople(swing, people, weapon, elapsed);
+        }
+    }
+
+    private void LandOnDeer(Swing swing, SwingShape shape, WeaponSwing? weapon, float elapsed) {
+        var hits = world.S.Actor.SwingHits;
+        var from = world.Player;
+        float reach = (weapon?.ReachToPerson ?? shape.Far) + .9f;
+        foreach (var deer in world.Deer.Herd) {
+            if (deer.Activity == DeerActivity.Downed || hits.Contains(deer) || deer.Pos.DistanceSquaredTo(from) > reach * reach) continue;
+            var forward = Vector2.FromAngle(deer.Heading);
+            float rise = world.WalkingHeight(deer.Pos) - world.WalkingHeight(from);
+            foreach (var section in DeerBody.Sections(deer.Activity)) {
+                var at = deer.Pos + forward * section.Along;
+                float top = rise + section.Height + section.Radius, bottom = top - 2 * section.Radius;
+                bool touches = weapon != null ? weapon.TouchesDuring(from, swing, at, bottom, top - bottom, elapsed, bent: false, section.Radius)
+                    : shape.Touches(from, swing.Aim, at, section.Radius, top, bottom);
+                if (!touches) continue;
+                hits.Add(deer);
+                if (weapon?.IsBucket == true) world.Play("bucket_hit", deer.Pos);
+                world.Deer.Strike(deer, Damage(swing, deerRolls), from);
+                break;
+            }
+        }
     }
 
     /// <summary>

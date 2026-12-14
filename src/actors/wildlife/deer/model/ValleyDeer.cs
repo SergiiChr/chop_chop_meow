@@ -4,10 +4,11 @@ using Godot;
 
 namespace ChopChopMeow;
 
-public enum DeerActivity { Entering, Foraging, Browsing, Returning, Leaving }
+public enum DeerActivity { Entering, Foraging, Browsing, Returning, Leaving, Watching, Fleeing, Kick, KickFollowThrough, ChargeWarning, Charging, Recovering, Downed }
 
 /// <summary>One valley deer's identity and current movement, shared with every player.</summary>
 public sealed class ValleyDeer {
+    internal const float FullHealth = 120;
     public int Id { get; init; }
     public int Route { get; init; }
     public bool Antlers { get; init; }
@@ -23,9 +24,12 @@ public sealed class ValleyDeer {
     [JsonIgnore] internal Vector2 Goal { get => new(GoalX, GoalY); set => (GoalX, GoalY) = (value.X, value.Y); }
     public float Arrived { get; set; }
     public float Until { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float Health { get; set; } = FullHealth;
 
     internal bool Valid => DeerHabitat.ValidRoute(Route) && Id == Route + 1 && Enum.IsDefined(Activity) && Bush >= 0 &&
         float.IsFinite(X) && float.IsFinite(Y) && float.IsFinite(Heading) && double.IsFinite(Distance) && Distance >= 0 &&
         float.IsFinite(GoalX) && float.IsFinite(GoalY) && float.IsFinite(Arrived) && Arrived >= 0 &&
-        float.IsFinite(Until) && Until >= 0 && (Activity != DeerActivity.Browsing || Bush != 0);
+        float.IsFinite(Until) && Until >= 0 && (Activity != DeerActivity.Browsing || Bush != 0) &&
+        float.IsFinite(Health) && Health is >= 0 and <= FullHealth && (Health == 0) == (Activity == DeerActivity.Downed) &&
+        (Antlers || Activity is not (DeerActivity.ChargeWarning or DeerActivity.Charging));
 }

@@ -7,6 +7,7 @@ namespace ChopChopMeow;
 /// <summary>Frames actual deer visits and hoofprints in the release build.</summary>
 internal sealed class DeerReview(World world, WorldView view) {
     public void Show(string scene) {
+        if (scene is "flee" or "kick" or "charge" or "hunt") { ShowHunt(scene); return; }
         var at = Terrain.Spawn - Terrain.Sideways * 10;
         world.Player = at + Terrain.Seaward * 7;
         world.S.Things.RemoveAll(t => t.CaveFloor == null && (t.Kind == ThingKind.Berries || t.Pos.DistanceTo(at) < 6));
@@ -59,6 +60,51 @@ internal sealed class DeerReview(World world, WorldView view) {
         view.CameraTurn = Launch.Number("--camera-turn", scene == "climb" ? -88 : 0);
         view.CameraPitch = Launch.Number("--camera-pitch", scene == "hoofprints" ? 60 : scene == "climb" ? 28 : 37);
         GD.Print($"Deer review {scene}: {world.Deer.Herd.Count} deer visiting, {world.Deer.Herd.Count(d => Terrain.FromMountains(d.Pos) > 0)} on the valley floor, {world.Wolves.Count} wolves, {bush.Remaining} berries, {world.Deer.Hoofprints.Count} hoofprint trails.");
+    }
+
+    private void ShowHunt(string scene) {
+        world.S.Time = world.Data.DaySeconds * .28f;
+        var at = Terrain.Point(105, 0);
+        world.Player = at - Terrain.Seaward * 15;
+        Advance(8);
+        var subject = world.Deer.Herd.Single(d => d.Antlers == (scene != "kick"));
+        var other = world.Deer.Herd.Single(d => d != subject);
+        view.CameraTurn = Launch.Number("--camera-turn", 0);
+        view.CameraPitch = Launch.Number("--camera-pitch", 36);
+        view.Zoom = Launch.Number("--zoom", scene == "flee" ? 1.4f : 2.5f);
+        var toward = PlayerControl.KeyDirection(1, 0);
+        view.CameraOn = at - toward * 2;
+        world.S.Things.RemoveAll(t => t.CaveFloor == null && t.Kind != ThingKind.Water && t.Pos.DistanceSquaredTo(at) < 25 * 25);
+        Place(subject, at, -toward);
+        bool support = scene is "kick" or "charge";
+        Place(other, at + toward.Orthogonal() * (support ? 5.5f : 20), -toward);
+        world.Player = at - toward * (scene == "hunt" ? 5.2f : 6.3f);
+        world.SelectInHand("steel_axe");
+        if (scene == "hunt") {
+            var gun = world.Shotguns.NewEmpty();
+            gun.Contents!.Add(Shotguns.Shell, Shotguns.Barrels);
+            world.S.Backpack.Add(gun);
+            world.SelectInHand(gun.Key);
+        }
+        if (!Launch.Has("--deer-auto")) return;
+        // Start within the appropriate distance once the camera has had time to settle, then let the world handle the encounter.
+        view.GetTree().CreateTimer(1.2).Timeout += () => {
+            if (scene == "hunt") {
+                var screen = view.Screen(subject.Pos, DeerBody.ChestHeight);
+                Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true, Position = screen });
+                Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = false, Position = screen });
+            } else world.Player = at - toward * (scene == "kick" ? .84f : 4.2f);
+        };
+    }
+
+    private void Place(ValleyDeer deer, Vector2 at, Vector2 facing) {
+        deer.Pos = at;
+        deer.Heading = facing.Angle();
+        deer.Distance = 0;
+        deer.Activity = DeerActivity.Foraging;
+        deer.Goal = Vector2.Zero;
+        deer.Bush = 0;
+        deer.Until = world.Time + 45;
     }
 
     private void Advance(float seconds, Func<bool>? until = null) {
