@@ -135,20 +135,25 @@ public partial class Game {
         await WarpAndWait(home);
     }
 
-    /// <summary>Holding the right mouse button on a tree or a ripe farm plot walks over and works it.</summary>
+    /// <summary>Holding the right mouse button walks over to fell a tree, cut its Log and harvest a ripe farm plot.</summary>
     private async Task CheckRightClickGathersTreeAndHarvestsFarm() {
         var home = Hosted.Player;
-        var tree = world.Things.First(t => t.Kind == ThingKind.Tree && t.Pos == Terrain.Spawn + new Vector2(5, 0));
+        var tree = Hosted.Add(ThingKind.Tree, ClearSpotNearby(.5f), 4);
         int wood = world.Backpack["wood"];
-        var point = view.Screen(tree.Pos) - new Vector2(0, 70);
-        Require(view.Pick(point)?.Id == tree.Id, "Illustrated tree hit area must select the visible resource.");
-        var windowPoint = GetViewport().GetFinalTransform() * point;
+        await Until(() => view.PropOf(tree.Id) is { Shown: true }, "a tree available to fell in the clearing", 3);
         int soundsBefore = sounds.Played;
-        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, ButtonMask = MouseButtonMask.Right, Position = windowPoint, GlobalPosition = windowPoint, Pressed = true });
-        await Until(() => view.PlayerAnimation == ActorAction.SteelChop && sounds.Heard("chop_tree", soundsBefore) && Hosted.Find(tree.Id) != null,
+        var windowPoint = RightPress(tree.Pos, .5f);
+        await Until(() => view.PlayerAnimation == ActorAction.SteelChop && sounds.Heard("chop_tree", soundsBefore),
             "holding RMB approaching and chopping a tree with the starting axe and chop sound", 8);
-        Require(world.Backpack["wood"] == wood, "chopping a standing tree should leave the Wood in the tree");
+        await Until(() => world.Find(tree.Id) == null, "the axe felling the tree", 8);
+        Require(world.Backpack["wood"] == wood, "felling should leave the Wood in a Log");
         await ReleaseGather(windowPoint);
+        var log = world.ThingsOf(ThingKind.Log).Single(t => t.OfTree == tree.Id);
+        var cut = RightPress(log.Pos, .18f);
+        await Until(() => world.Find(log.Id) == null && world.Backpack["wood"] == wood + 4, "an axe cutting the Log into Wood", 8);
+        await ReleaseGather(cut);
+        // Keep the four Wood obtained in this opening gather for the construction checks that follow.
+        RemoveThings(Hosted, t => t.Kind == ThingKind.Stump && t.OfTree == tree.Id);
         var farm = Hosted.Add(ThingKind.Farm, world.Player + new Vector2(-3, 3)); farm.FarmStage = FarmStage.Ripe;
         await Until(() => view.PropOf(farm.Id) is { Shown: true }, "the ripe farm plot appearing", 2);
         var farmPoint = GetViewport().GetFinalTransform() * view.Screen(farm.Pos);
