@@ -613,7 +613,7 @@ public static class WorldModels {
             prop.Leaves = Tree3DShape.Add(sway, species, variant, prop.Canopy);
             leaves = prop.Leaves.Mesh!;
         }
-        if (BadlandsGrowth.Dry(thing)) BadlandsPlants.Dry(sway);
+        if (BadlandsGrowth.Dry(thing)) BadlandsPlants.Dry(prop.Canopy ?? sway);
         PreserveShadows(sway);
         Tree3DShape.AddShadowCore(prop.Canopy ?? sway, leaves);
         prop.SwayParts = FadeParts(sway);
