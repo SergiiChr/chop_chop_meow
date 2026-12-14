@@ -416,6 +416,11 @@ Both are normalised to -18 LUFS integrated loudness.
 and peak-normalised.
 Variants of one sound are matched in loudness, and a numbered suffix marks them.
 
+The anvil and weapon station play three `anvil_work` variants.
+The strikes at 0, 6 and 9 seconds come from ldezem's [recording of forging hot steel on a Lokomo anvil](https://freesound.org/people/ldezem/sounds/386121/) (CC0 1.0).
+Each is mixed to mono, softened in the ringing frequencies, faded out over its decay and matched in loudness.
+The supplied metal strikes play as `flint_strike` when lighting a torch or fuse.
+
 The campfire's solo sounds are mono MP3s with the leading silence cut and short fades at the ends.
 The loudest 400 ms of each cut is brought to -22 LUFS.
 `campfire_drum_1`, `campfire_drum_2` and `campfire_drum_4` were almost all bass under 100 Hz, which small speakers do

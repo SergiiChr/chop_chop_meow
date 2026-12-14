@@ -44,7 +44,7 @@ public partial class Game {
                 var rig = view.PlayerRig;
                 var hands = rig.Fist(left: false) - rig.Fist(left: true);
                 await Until(() => world.Caves.Stance == CaveStance.Bent && world.Player.DistanceTo(from) > .12f
-                    && view.PlayerAnimation == ActorAction.Kindle && sounds.Heard("anvil_work", soundsBefore)
+                    && view.PlayerAnimation == ActorAction.Kindle && sounds.Heard("flint_strike", soundsBefore)
                     && (rig.Fist(left: false) - rig.Fist(left: true)).DistanceTo(hands) > .08f,
                     "the player moving both feet and striking flint and steel while bent over", 1.5);
                 await Until(() => !world.TorchLit && effects.Any(p => p.IsVisibleInTree()

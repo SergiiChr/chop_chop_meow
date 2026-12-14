@@ -24,6 +24,7 @@ public partial class Game {
         sounds.Reseed(1);
         var picks = Enumerable.Range(0, 12).Select(_ => { sounds.Play("anvil_work"); return sounds.LastVariant("anvil_work"); }).ToArray();
         Require(picks.Zip(picks.Skip(1)).All(p => p.First != p.Second) && picks.Distinct().Count() == 3, "Repeated sounds must rotate through their variants without repeating the previous one.");
+        Require(sounds.Next("anvil_work").Pitch == 1, "Anvil strikes must play at their recorded pitch.");
         return Task.CompletedTask;
     }
 
