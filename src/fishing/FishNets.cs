@@ -24,8 +24,7 @@ public sealed class FishNets(World world) {
         if (slot >= 0 && (bag.Layout[slot].Free == 0 || bag.SparesOnly)) return false;
         int previousSlot = bag.PreferredSlot;
         bag.PreferredSlot = slot;
-        try { if (bag.Remove(Item, 1) == 0) return false; }
-        finally { bag.PreferredSlot = previousSlot; }
+        try { if (bag.Remove(Item, 1) == 0) return false; } finally { bag.PreferredSlot = previousSlot; }
         world.S.FishNets.Add(new(world.S.NextId++, position.X, position.Y, world.Time + world.Data.HourSeconds));
         world.Say("Nettle fish net set. Return when the float turns green.");
         return true;
