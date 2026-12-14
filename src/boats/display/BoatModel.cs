@@ -107,7 +107,7 @@ internal sealed partial class BoatModel : Node3D {
     }
 
     /// <summary>Keeps both seated models on the moving hull, with the rower's fists wrapped around its oar grips.</summary>
-    internal void ShowRider(ActorRig rig, float atOars, PlayerState rider, float time, float shoreHeight) {
+    internal void ShowRider(ActorRig rig, float atOars, PlayerState rider, float time, float shoreHeight, bool freeHands = false) {
         float seatZ = Mathf.Lerp(BoatShape.PassengerZ, BoatShape.RowerZ, atOars);
         var root = GlobalTransform * new Transform3D(new Basis(Vector3.Up, Mathf.Pi * atOars), new(0, BoatShape.FloorTop, seatZ));
         var pose = ActorAnimation.OnBoatSeat(new Pose(Hips: BoatShape.SeatTop - BoatShape.FloorTop + .052f,
@@ -117,7 +117,7 @@ internal sealed partial class BoatModel : Node3D {
             var step = ActorAnimation.AcrossBoatSide(new Pose(Hips: .70f, Lean: 8), new(.14f, .15f * stand), new(-.14f, 0));
             pose = Pose.Lerp(pose, step, stand);
         }
-        float grip = Mathf.SmoothStep(.68f, 1, atOars);
+        float grip = freeHands ? 0 : Mathf.SmoothStep(.68f, 1, atOars);
         var handL = (root * new Vector3(.19f, .49f + .22f * stand, .32f)).Lerp(leftOar.GlobalTransform * new Vector3(-.57f, 0, 0), grip);
         var handR = (root * new Vector3(-.19f, .49f + .22f * stand, .32f)).Lerp(rightOar.GlobalTransform * new Vector3(-.57f, 0, 0), grip);
         if (rider.BoatStep != BoatStep.None) {
