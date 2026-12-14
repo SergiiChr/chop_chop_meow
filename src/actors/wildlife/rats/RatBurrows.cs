@@ -38,14 +38,22 @@ public sealed class RatBurrows(World world) {
 
     internal void Tick(float before) {
         var s = world.S;
-        if (s.RatNight != 0 && (s.RatNight != world.Day || !world.Night)) {
+        int day = world.Day;
+        bool night = world.Night, dawn = s.RatNight != 0 && s.RatNight != day;
+        // The world runs at frame rate. Rats take short steps at their own rate and the view draws between them.
+        int elapsedSteps = (int)(world.Time / UpdateSeconds) - (int)(before / UpdateSeconds);
+        if (elapsedSteps != 0 || dawn)
+            for (int i = s.RatBurrows.Count - 1; i >= 0; i--)
+                if (SizeOf(s.RatBurrows[i]) == 0) s.RatBurrows.RemoveAt(i);
+
+        if (dawn) {
             // Only the rats that lived through last night and ate start a second burrow.
             int lastNight = s.RatNight, oldCount = s.RatBurrows.Count;
-            float dawn = lastNight * world.Data.DaySeconds;
+            float emptiedAt = lastNight * world.Data.DaySeconds;
             for (int i = 0; i < oldCount; i++) {
                 var home = s.RatBurrows[i];
                 if (home.Rat is not Rat rat) continue;
-                if (!rat.Fed) { Empty(home, dawn); continue; }
+                if (!rat.Fed) { Empty(home, emptiedAt); continue; }
                 rat.Activity = RatActivity.Sheltered;
                 rat.Pos = home.Pos;
                 Spread(home, lastNight);
@@ -53,10 +61,10 @@ public sealed class RatBurrows(World world) {
             s.RatNight = 0;
         }
 
-        if (world.Night && s.RatNight == 0 && (!world.QuietNights || s.RatBurrows.Count != 0)) {
-            s.RatNight = world.Day;
+        if (night && s.RatNight == 0 && (!world.QuietNights || s.RatBurrows.Count != 0)) {
+            s.RatNight = day;
             if (!world.QuietNights) {
-                var random = new Random(Seed + world.Day);
+                var random = new Random(Seed + day);
                 for (int i = 0; i < NewBurrowsPerNight; i++)
                     if (world.UnseenSpot(random, Fits) is Vector2 spot) Establish(spot);
             }
@@ -69,15 +77,11 @@ public sealed class RatBurrows(World world) {
             }
         }
 
-        // The world runs at frame rate. Rats take short steps at their own rate and the view draws between them.
-        int previousStep = (int)(before / UpdateSeconds), currentStep = (int)(world.Time / UpdateSeconds);
-        if (currentStep == previousStep) return;
-        float step = Math.Min(currentStep - previousStep, 2) * UpdateSeconds;
+        if (!night || elapsedSteps == 0) return;
+        float step = Math.Min(elapsedSteps, 2) * UpdateSeconds;
         for (int i = s.RatBurrows.Count - 1; i >= 0; i--) {
             var home = s.RatBurrows[i];
-            if (home.Rat is not Rat rat) {
-                if (SizeOf(home) == 0) s.RatBurrows.RemoveAt(i);
-            } else if (rat.AboveGround) Roam(home, rat, step);
+            if (home.Rat is { AboveGround: true } rat) Roam(home, rat, step);
         }
     }
 

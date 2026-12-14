@@ -391,6 +391,7 @@ public sealed class SaveState {
     public List<FerryState> Ferries { get; set; } = new();
     public List<Wolf> Wolves { get; set; } = new();
     public List<RatBurrow> RatBurrows { get; set; } = new();
+    /// <summary>The day whose rats are out this night, or zero between nights.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int RatNight { get; set; }
     /// <summary>The explosions of the last few seconds, which every window shows once.</summary>
     public List<Blast> Blasts { get; set; } = new();

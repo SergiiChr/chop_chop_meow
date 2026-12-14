@@ -10,10 +10,9 @@ internal sealed class RatBurrowView {
     private readonly List<int> gone = new();
     private int revision;
 
-    private sealed class Model(RatBurrow burrow, Vector3 at) {
+    private sealed class Model(RatBurrow burrow) {
         public readonly Node3D Entrance = RatBurrowModel.Build();
         public readonly RatModel Rat = new();
-        public readonly Vector3 At = at;
         public int Seen;
         public Vector2 Pos = burrow.Pos;
         public float Emerged;
@@ -28,8 +27,8 @@ internal sealed class RatBurrowView {
         foreach (var burrow in world.RatBurrows.Burrows) {
             if (!models.TryGetValue(burrow.Id, out var model)) {
                 if (!drawsAt(burrow.Pos) && (burrow.Rat is not { AboveGround: true } visible || !drawsAt(visible.Pos))) continue;
-                model = new Model(burrow, WorldView.StandsAt(burrow.Pos));
-                model.Entrance.Position = model.At;
+                model = new Model(burrow);
+                model.Entrance.Position = WorldView.StandsAt(burrow.Pos);
                 model.Entrance.Rotation = new Vector3(0, Thing.Variation(burrow.Id, 20) * MathF.Tau, 0);
                 model.Rat.Root.Hide();
                 scene.AddChild(model.Entrance);
