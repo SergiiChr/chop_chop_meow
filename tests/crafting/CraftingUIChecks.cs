@@ -277,19 +277,20 @@ public partial class Game {
     private async Task CheckBenchLoadsInputsByHandAndWithCraft() {
         await CloseWithEsc();
         int wood = Hosted.Backpack["wood"];
-        var workbench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-1, 0)); Hosted.SetRecipe(workbench, "crate"); Give(Hosted, "wood", 6);
+        var workbench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-1, 0)); Hosted.SetRecipe(workbench, "crate"); Give(Hosted, "wood", 7);
         await ClickOn(workbench); await ShowBackpack();
         await PickUp(BagCell(c => CellShowsItem(c, "wood")));
         await RightClick("input_wood");
         await Until(() => workbench.Inventory["wood"] == 1, "a right click with Wood held putting one in the input slot", 2);
         await KeyStroke(Key.Escape);
-        await Until(() => cursor.Empty && world.Backpack["wood"] == wood + 5, "Esc letting go of the rest", 2);
+        await Until(() => cursor.Empty && world.Backpack["wood"] == wood + 6, "Esc letting go of the rest", 2);
         await Click("craft_button");
-        await Until(() => workbench.Inventory["wood"] == 6 && world.Backpack["wood"] == wood, "the Craft button loading one batch of Wood", 2);
+        await Until(() => workbench.Inventory["wood"] == 7 && world.Backpack["wood"] == wood,
+            "the Craft button loading six more Wood on top of the one already in the input slot", 2);
         Require(workbench.Keep == "crate", "Crafting a batch at an idle bench must leave its worker assignment in place.");
         await SplitTo(Named("input_wood")!, BagCell(c => c.TooltipText == ""));
-        await Until(() => workbench.Inventory["wood"] == 3 && world.Backpack["wood"] == wood + 3, "a right click on a bench input picking up half of it", 2);
-        RemoveThings(Hosted, t => t == workbench); Drop(Hosted, "wood", 3); await CloseWithEsc();
+        await Until(() => workbench.Inventory["wood"] == 3 && world.Backpack["wood"] == wood + 4, "a right click on a bench input picking up half of it", 2);
+        RemoveThings(Hosted, t => t == workbench); Drop(Hosted, "wood", 4); await CloseWithEsc();
     }
 
     /// <summary>The output slot of a bench making Wood parts takes Wood parts put on it from the backpack, and refuses a stone.</summary>
