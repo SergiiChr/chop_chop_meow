@@ -296,8 +296,10 @@ public static class ReplantingChecks {
         Give(world, "steel_axe", 1);
         int wood = world.Backpack["wood"];
         for (int i = 0; i < 3; i++) world.Gather(loaded, data.GatherSeconds);
+        var trunk = world.ThingsOf(ThingKind.FallenTrunk).Single(t => t.OfTree == loaded.Id);
+        Require(trunk.Remaining == 12 && world.Backpack["wood"] == wood && world.Find(loaded.Id) == null, "felling a young tree should leave its current Wood in the fallen trunk");
+        GatheringSteps.HoldGather(world, trunk, 5);
         var log = world.ThingsOf(ThingKind.Log).Single(t => t.OfTree == loaded.Id);
-        Require(log.Remaining == 12 && world.Backpack["wood"] == wood && world.Find(loaded.Id) == null, "felling a young tree should leave its current Wood in one Log");
         GatheringSteps.HoldGather(world, log, 5);
         Require(world.Backpack["wood"] == wood + 12 && world.Find(log.Id) == null, "cutting the grounded Log should give the young tree's Wood");
         RunUntil(world, watered + data.DaySeconds * 10);

@@ -104,7 +104,7 @@ public sealed class Thing {
     public float Regrow { get; set; }
     /// <summary>Acorns still missing from a leaf spot after gathering.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int LeafAcornsTaken { get; set; }
-    /// <summary>The tree that left this stump, Log or leaf spot. Stumps use its species and size to match the trunk.</summary>
+    /// <summary>The tree that left this stump, fallen trunk, Log or leaf spot. Stumps use its species and size to match the trunk.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int OfTree { get; set; }
     /// <summary>The way a stump's tree fell across the ground, away from whoever landed the last blow on it, in radians from the x axis toward y.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float FellToward { get; set; }
@@ -696,6 +696,7 @@ public sealed partial class World {
         ThingKind.Tunnel when t.TunnelStage == TunnelStage.UtilityTunnel => Tunnel.DigFace,
         ThingKind.Pier => PierSite.Approach(t),
         ThingKind.LeafSpot => t.Pos + (from - t.Pos).LimitLength(LeafSpots.Radius(t.TreeStage)),
+        ThingKind.FallenTrunk or ThingKind.Log => FallenTrunk.WorkFrom(this, t, from),
         ThingKind.FloatingPage => Diary.At(t),
         _ => t.Pos
     };
@@ -973,7 +974,8 @@ public sealed partial class World {
     public string A(string word) => Phrase("aeiou".Contains(word[0]) ? "an " : "a ", word);
     private string Task(Thing t) => t.Kind switch {
         ThingKind.Tree => "chop wood",
-        ThingKind.Log => "cut the Log into Wood",
+        ThingKind.FallenTrunk => "cut the fallen trunk into Logs",
+        ThingKind.Log => "split the Log into Wood",
         ThingKind.LeafSpot => "rake leaves",
         ThingKind.Stump => "dig up the stump",
         ThingKind.Bush => "dig up the bush",
@@ -1066,7 +1068,7 @@ public sealed partial class World {
         if (worker && TreePlanting.IsYoung(t)) return "Woodcutters wait for adult trees.";
         if (t.Kind == ThingKind.Tree && t.TreeStage == 1)
             return TreePlanting.NeedsWater(t) ? "Water the planted acorn first." : "Wait for the first day of growth.";
-        if (t.Kind == ThingKind.Log && t.HeavyOrderBy != 0) return "Put the Log down before cutting it.";
+        if (t.Kind == ThingKind.Log && t.HeavyOrderBy != 0) return "Put the Log down before splitting it.";
         if (!t.IsResource) return "Select a natural resource.";
         if (t.Remaining <= 0) return t.Kind switch {
             ThingKind.Berries => Phrase("Picked clean. The bush fruits again within ", Number(Data.BerryRegrowHours), " hours."),
@@ -1076,7 +1078,11 @@ public sealed partial class World {
         // Workers fetch their tools from a tool station instead of needing them carried, and carry off whatever they dig up.
         if (worker) return null;
         if (GatherRules.Of(t.Kind)?.Needs is string kind && BestTool(kind) == null) return kind switch {
-            "axe" => t.Kind == ThingKind.Log ? "An axe is required to cut a Log." : "An axe is required to chop a tree.",
+            "axe" => t.Kind switch {
+                ThingKind.FallenTrunk => "An axe is required to cut a fallen trunk.",
+                ThingKind.Log => "An axe is required to split a Log.",
+                _ => "An axe is required to chop a tree."
+            },
             "shovel" => Phrase("A shovel is required to dig up the ", Lower(Data.Name(t.Kind)), "."),
             "net" => "A bug net is required to catch a firebug.",
             _ => "A pickaxe is required to mine."
@@ -1135,6 +1141,7 @@ public sealed partial class World {
             ChopTree(t, Player, tool);
             return;
         }
+        if (t.Kind == ThingKind.FallenTrunk) { FallenTrunk.Cut(this, t); return; }
         int amount = Math.Min(t.Remaining, GatherYield(t.Kind));
         string item = ResourceItem(t);
         amount = S.Backpack.Add(item, amount); t.Remaining -= amount;
@@ -3550,7 +3557,7 @@ public sealed partial class World {
         // Until its machines join, the save's world runs as the player no machine has claimed, else the first.
         loaded.Actor = loaded.Absent.GetValueOrDefault("") ?? loaded.Absent.Values.First();
         RebuildAllStacks(loaded);
-        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !HeavyLoad.Valid(t) || !Enum.IsDefined(t.MineStage) || !Piers.Valid(t) || !Enum.IsDefined(t.FarmStage) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
+        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !FallenTrunk.Valid(t) || !HeavyLoad.Valid(t) || !Enum.IsDefined(t.MineStage) || !Piers.Valid(t) || !Enum.IsDefined(t.FarmStage) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind is not (ThingKind.Saltpeter or ThingKind.FallenTrunk) && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
         if (loaded.Wolves.Any(w => w == null || (w.Mode == WolfMode.Eat) != (w.Meal > 0) || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");
         if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");

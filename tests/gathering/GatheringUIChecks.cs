@@ -135,7 +135,7 @@ public partial class Game {
         await WarpAndWait(home);
     }
 
-    /// <summary>Holding the right mouse button walks over to fell a tree, cut its Log and harvest a ripe farm plot.</summary>
+    /// <summary>Holding the right mouse button fells a tree, cuts the fallen trunk, splits a Log and harvests a ripe farm plot.</summary>
     private async Task CheckRightClickGathersTreeAndHarvestsFarm() {
         var home = Hosted.Player;
         var tree = Hosted.Add(ThingKind.Tree, ClearSpotNearby(.5f), 4);
@@ -146,11 +146,12 @@ public partial class Game {
         await Until(() => view.PlayerAnimation == ActorAction.SteelChop && sounds.Heard("chop_tree", soundsBefore),
             "holding RMB approaching and chopping a tree with the starting axe and chop sound", 8);
         await Until(() => world.Find(tree.Id) == null, "the axe felling the tree", 8);
-        Require(world.Backpack["wood"] == wood, "felling should leave the Wood in a Log");
+        Require(world.Backpack["wood"] == wood, "felling should leave the Wood in the fallen trunk");
         await ReleaseGather(windowPoint);
-        var log = world.ThingsOf(ThingKind.Log).Single(t => t.OfTree == tree.Id);
+        var log = await CutSmallFallenTrunk(tree.Id);
+        Require(world.Backpack["wood"] == wood, "cutting the fallen trunk should leave its Wood in a grounded Log");
         var cut = RightPress(log.Pos, .18f);
-        await Until(() => world.Find(log.Id) == null && world.Backpack["wood"] == wood + 4, "an axe cutting the Log into Wood", 8);
+        await Until(() => world.Find(log.Id) == null && world.Backpack["wood"] == wood + 4, "an axe splitting the Log into Wood", 8);
         await ReleaseGather(cut);
         // Keep the four Wood obtained in this opening gather for the construction checks that follow.
         RemoveThings(Hosted, t => t.Kind == ThingKind.Stump && t.OfTree == tree.Id);
@@ -348,9 +349,9 @@ public partial class Game {
         await Until(() => world.Find(stump.Id) == null && view.Departing == 1, "the stump coming out of the ground, thrown up as it goes", 8);
         await Until(() => world.Backpack["wood"] == wood + 3 && view.Departing == 0 && view.PlayerAnimation != ActorAction.Dig, "the stump's wood in the backpack, its model gone and the digging done", 3);
         await ReleaseGather(point);
-        var log = world.ThingsOf(ThingKind.Log).Single(t => t.OfTree == tree.Id);
+        var log = await CutSmallFallenTrunk(tree.Id);
         var cut = RightPress(log.Pos, .18f);
-        await Until(() => world.Find(log.Id) == null && world.Backpack["wood"] == wood + 7, "cutting the felled Log into four Wood", 8);
+        await Until(() => world.Find(log.Id) == null && world.Backpack["wood"] == wood + 7, "splitting the Log into four Wood", 8);
         await ReleaseGather(cut);
         Drop(Hosted, "steel_shovel", 1); Drop(Hosted, "wood", 7);
         await CloseWithEsc(); await WarpAndWait(start);

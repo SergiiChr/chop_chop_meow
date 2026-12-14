@@ -348,7 +348,12 @@ public sealed class PlayerControl {
                 return world.Player.DirectionTo(stand);
             }
         } else aligningTunnelFace = false;
-        if (!world.Near(gathering, gathering.Kind == ThingKind.Water ? 2.5f : 1.35f)) return (world.GatherAt(gathering, world.Player) - world.Player).Normalized();
+        float reach = gathering.Kind switch {
+            ThingKind.Water => 2.5f,
+            ThingKind.FallenTrunk or ThingKind.Log => FallenTrunk.WorkReach,
+            _ => 1.35f
+        };
+        if (!world.Near(gathering, reach)) return (world.GatherAt(gathering, world.Player) - world.Player).Normalized();
         if (gathering.TakenWhole) {
             world.Gather(gathering, dt);
             if (world.Occupied) { gathering = null; return direction; }

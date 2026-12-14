@@ -52,6 +52,7 @@ public sealed class TreeProp : Prop {
     public int Id;
     /// <summary>The tree going over once it is felled, or null while it stands; its stump is a thing of its own.</summary>
     public TreeFall? Falling;
+    internal FallenTrunkProp? FallenTrunk;
     /// <summary>Seconds the felled tree has lain on the ground, or below zero until it lands.</summary>
     public float Lying = -1;
     /// <summary>How tall the tree stands among trees, from 0 to 1 (<see cref="TreePlanting.Tallness"/>).</summary>
@@ -260,9 +261,10 @@ public static class WorldModels {
         foreach (var kind in Kinds.All) {
             if (kind == ThingKind.Mine) continue;
             // Natural things and farm plots look different by id; buildings, crates and backpacks look the same.
-            int looks = ShotgunParts.Is(kind) || kind is ThingKind.Acorn or ThingKind.Firebug or ThingKind.FloatingPage or ThingKind.FallenPage ? 1 : kind == ThingKind.Tree ? TreeLooks : new Thing { Kind = kind }.IsResource || kind == ThingKind.Farm ? NatureShape.Variants : 1;
+            int looks = ShotgunParts.Is(kind) || kind is ThingKind.Acorn or ThingKind.Firebug or ThingKind.FloatingPage or ThingKind.FallenPage ? 1
+                : kind == ThingKind.Tree ? TreeLooks : kind == ThingKind.FallenTrunk ? 2 : new Thing { Kind = kind }.IsResource || kind == ThingKind.Farm ? NatureShape.Variants : 1;
             for (int id = 0; id < looks; id++) {
-                var prop = Build(new Thing { Id = id, Kind = kind });
+                var prop = Build(new Thing { Id = id, Kind = kind, Remaining = kind == ThingKind.FallenTrunk && id == 1 ? World.TreeWood : 0 });
                 if (prop is PierProp pier) pier.WarmConstruction();
                 if (prop is BenchProp bench) StoneBrickCutting.Warm(bench.Body);
                 if (prop is HutProp hut) hut.RoofBarrel.Visible = true;
@@ -432,6 +434,7 @@ public static class WorldModels {
         bool mangrove = t.Kind is ThingKind.Tree or ThingKind.Stump && IsMangrove(t);
         switch (t.Kind) {
             case ThingKind.Tree: prop = Tree(t, mangrove); break;
+            case ThingKind.FallenTrunk: prop = new FallenTrunkProp(t); break;
             case ThingKind.Log or ThingKind.SteelBeam: prop = new HeavyCarryProp(t.Kind); break;
             case ThingKind.Hole: prop = new Prop(); TreePlantingShape.Hole(prop.Body); break;
             case ThingKind.Stump: prop = Stump(t.OfTree != 0 ? t.OfTree : t.Id, t.TreeStage, mangrove); break;
@@ -506,7 +509,7 @@ public static class WorldModels {
         prop.Plumbing = InstalledPlumbingShape.Build(t.Kind, body);
         prop.Plumbing?.Show(t.ShowsPlumbing);
         int turnId = mangrove && t.Kind == ThingKind.Stump && t.OfTree != 0 ? t.OfTree : t.Id;
-        if (t.Kind != ThingKind.Water && prop is not TunnelMarkerProp) body.RotationDegrees = new Vector3(0, CaveBlockage.Is(t) ? Mathf.RadToDeg(Mathf.Atan2(ValleyCaves.FarSideBack.X, ValleyCaves.FarSideBack.Y)) : t.Kind == ThingKind.Tree || t.IsResource && t.Kind != ThingKind.Log ? Turn(turnId) : 0, 0);
+        if (t.Kind != ThingKind.Water && prop is not TunnelMarkerProp) body.RotationDegrees = new Vector3(0, CaveBlockage.Is(t) ? Mathf.RadToDeg(Mathf.Atan2(ValleyCaves.FarSideBack.X, ValleyCaves.FarSideBack.Y)) : t.Kind == ThingKind.Tree || t.IsResource && t.Kind is not (ThingKind.FallenTrunk or ThingKind.Log) ? Turn(turnId) : 0, 0);
         if (t.Kind == ThingKind.Mine) body.Rotation = MineModel.Yaw(Cliff.Nearest(t.Pos).Face);
         if (prop is DugProp dug) { dug.Yaw = body.RotationDegrees.Y; dug.Middle = Bounds(body).GetCenter(); }
         if (prop is LooseProp loose) (loose.Rest, loose.Middle) = (body.Basis, body.Basis * Bounds(body).GetCenter() with { Y = 0 });
@@ -552,6 +555,8 @@ public static class WorldModels {
             case var bottle when BottleShape.IsBottle(bottle): return BottleShape.Create(bottle);
             case "iron_bar" or "steel_bar" or "tin_bar": return IngotShape.Create(id, data.Items[id].Color);
             case "stone": return Build(new Thing { Kind = ThingKind.Stone }).Root;
+            case "fallen_trunk": return Build(new Thing { Kind = ThingKind.FallenTrunk, Remaining = World.TreeWood }).Root;
+            case "log": return Build(new Thing { Kind = ThingKind.Log }).Root;
             case "leaves": return Build(new Thing { Kind = ThingKind.LeafSpot }).Root;
             case PageShape.Icon: return PageShape.Build().Root;
             case "crate": return Build(new Thing { Kind = ThingKind.Crate }).Root;
@@ -574,7 +579,7 @@ public static class WorldModels {
         }
         if (!building || Kinds.Parse(id) is not ThingKind kind) return null;
         var built = Build(new Thing { Kind = kind });
-        // A pile and a furnace show logs, a packing station a heap of bread, and a farm ripe wheat over sown soil.
+        // A pile and a furnace show split Wood, a packing station a heap of bread, and a farm ripe wheat over sown soil.
         switch (built) {
             case FurnaceProp furnace: furnace.Glow.Visible = false; furnace.Stock.Fill("wood", 1, data); break;
             case StoveProp stove: stove.Glow.Visible = false; break;

@@ -930,6 +930,7 @@ public partial class WorldView : Node3D {
                     : t.Kind == ThingKind.Stump && PropOf(drawn.Id)?.MangroveRoots is { } stumpRoots
                         ? RayMangroveCut(origin, direction, stumpRoots, out d)
                     : PropOf(drawn.Id) is HeavyCarryProp load ? load.Pick(origin, direction, out d)
+                    : PropOf(drawn.Id) is FallenTrunkProp fallen ? fallen.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is BoatProp boat ? RayBoat(origin, direction, boat, out d)
                     : PropOf(drawn.Id) is CaveBlockageProp blockage ? RayBlockage(origin, direction, blockage, out d)
                     : (t.Kind is ThingKind.Tunnel or ThingKind.TunnelSpot) && PropOf(drawn.Id) is TunnelMarkerProp marker
@@ -1757,7 +1758,7 @@ public partial class WorldView : Node3D {
     /// <summary>Actors face into a leaf spot even when it extends under them.</summary>
     private Vector2 GatherFacing(Thing? subject, Vector2 from) => subject switch {
         null => from,
-        { Kind: ThingKind.LeafSpot } => subject.Pos,
+        { Kind: ThingKind.LeafSpot or ThingKind.FallenTrunk or ThingKind.Log } => subject.Pos,
         { Kind: ThingKind.Pier } => PierSite.ConstructionTarget(subject),
         _ => World.GatherAt(subject, from)
     };
@@ -1767,7 +1768,8 @@ public partial class WorldView : Node3D {
         state.PickingWall = subject is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel };
         if (subject == null) return null;
         if (action == ActorAction.Rake) return To3(subject.Pos);
-        if (action == ActorAction.CutLog) return RestsAt(subject) + Vector3.Up * HeavyLoad.Of(subject.Kind)!.Value.Height;
+        if (action == ActorAction.CutGroundedWood) return PropOf(subject.Id) is FallenTrunkProp trunk
+            ? trunk.AxeMark : RestsAt(subject) + Vector3.Up * HeavyLoad.Of(ThingKind.Log)!.Value.Height;
         if (action == ActorAction.Hammer && subject.Kind == ThingKind.Tunnel) return TunnelProject.LiningStrike(state.Position);
         if (subject.Kind == ThingKind.Tunnel && action is ActorAction.Mine or ActorAction.SteelMine) {
             if (tunnelView.PickStrike(state.Position) is Vector3 contact) return contact;
@@ -1841,7 +1843,7 @@ public partial class WorldView : Node3D {
         if (inSight && prop != null && action != ActorAction.CutStoneBricks && subject.Kind != ThingKind.Tunnel) prop.Shake = 1;
         // A recipe with a sound of its own is heard in place of its station's.
         // Fitting a mine's frame knocks wood like a bench, and every other blow of each hammer also clinks on a rail.
-        string? sound = action == ActorAction.CutLog ? "chop_tree"
+        string? sound = action == ActorAction.CutGroundedWood ? "chop_tree"
             : action is ActorAction.Mine or ActorAction.SteelMine || action == ActorAction.Hammer && subject.Kind == ThingKind.Tunnel ? "mine_ore"
             : action == ActorAction.Dig ? "dig_earth"
             : action is ActorAction.Pump or ActorAction.PumpWater ? "bellows_pump"
@@ -1864,7 +1866,7 @@ public partial class WorldView : Node3D {
             case ThingKind.Bench when action == ActorAction.CutStoneBricks && prop is BenchProp bench:
                 Burst(Hit(1), Stone("99988d", .94f), 4, 1.5f, .6f, 9, .034f - .005f * bench.StoneBrickStage);
                 break;
-            case ThingKind.Log: Burst(Hit(.3f), Mat("d9b07a"), 7, 2.6f, .55f, 9, .06f); break;
+            case ThingKind.FallenTrunk or ThingKind.Log: Burst(Hit(.3f), Mat("d9b07a"), 7, 2.6f, .55f, 9, .06f); break;
             case ThingKind.Tree when prop is TreeProp tree:
                 Burst(Hit(1.1f), Mat("d9b07a"), 7, 2.6f, .55f, 9, .06f);
                 Burst(To3(subject.Pos, 3.6f * TreePlanting.BaseScale(subject.Id) * tree.GrowthScale), Mat("5d8a3c"), 3, .6f, 1.8f, 1.2f, .09f);
@@ -1990,6 +1992,7 @@ public partial class WorldView : Node3D {
             if (!live && prop.Seen && prop.Look == look) continue;
             Show(prop, true);
             if (prop is HeavyCarryProp carried) carried.Place(World, t, live, dt);
+            else if (prop is FallenTrunkProp trunk && (!prop.Seen || prop.Look.Pos != t.Pos)) trunk.Place(World, t);
             else if (prop is not BoatProp && prop.Look.Pos != t.Pos) prop.Root.Position = RestsAt(t);
             // A change plays out only where the player was already watching, not on a thing first seen or seen again this frame.
             bool watched = live && prop.Seen && prop.Look.Live;
@@ -2188,7 +2191,15 @@ public partial class WorldView : Node3D {
                 // The wood gives as the tree starts to go: the tearing of a tall tree lasts about as long as its fall.
                 if (tree.Falling == null) {
                     tree.MangroveRoots?.Hide(); // The rooted stump takes over at the cut.
-                    tree.Falling = WorldModels.Topple(tree, FellToward(tree));
+                    float angle = FellToward(tree);
+                    foreach (var trunk in World.ThingsOf(ThingKind.FallenTrunk)) {
+                        if (trunk.OfTree != tree.Id) continue;
+                        angle = trunk.Rotation;
+                        tree.FallenTrunk = PropFor(trunk) as FallenTrunkProp;
+                        tree.FallenTrunk?.Body.Hide();
+                        break;
+                    }
+                    tree.Falling = WorldModels.Topple(tree, angle);
                     Sounds?.Play(tree.Tall >= TearsFrom ? "tree_bend" : "tree_crack", prop.Look.Pos, pitch: TreePitch(tree.Tall));
                 }
                 var fall = tree.Falling;
@@ -2201,7 +2212,9 @@ public partial class WorldView : Node3D {
                 prop.Shake = Math.Max(0, prop.Shake - dt * ShakeFades);
                 tree.Sway.Transform = fall.Turn * tree.Swayed(TreeShake(prop.Shake));
                 SetFade(tree.SwayParts, Math.Clamp((tree.Lying - TreeLiesSeconds) / TreeFadeSeconds, 0, 1));
-                return tree.Lying < TreeLiesSeconds + TreeFadeSeconds;
+                if (tree.Lying < TreeLiesSeconds + TreeFadeSeconds) return true;
+                if (GodotObject.IsInstanceValid(tree.FallenTrunk?.Body)) tree.FallenTrunk!.Body.Show();
+                return false;
             case DugProp dug:
                 if (dug.Out < 0) {
                     dug.Out = 0; dug.Launch = prop.Body.Transform;
