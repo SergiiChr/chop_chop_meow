@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using static Checks;
 using static SetupSteps;
 
 namespace ChopChopMeow;
@@ -25,9 +27,13 @@ public partial class Game {
 
     private async Task GuestSeesMedicalLeaveInCrew() {
         int workerId = int.Parse(await Signaled("medical-leave-worker"), CultureInfo.InvariantCulture);
-        string returnDay = await Signaled("medical-leave-return");
+        int returnDay = int.Parse(await Signaled("medical-leave-return"), CultureInfo.InvariantCulture);
+        await Until(() => world.Workers.Any(w => w.Id == workerId && w.MedicalLeaveReturnDay == returnDay && w.Passage == Passage.Town),
+            "the guest receiving the worker and their medical leave from the host", 5);
+        await CloseWithEsc();
         string expected = $"Medical leave · back Day {returnDay}";
         await KeyStroke(Key.H);
+        Require(ShownPage() == "Your crew", $"The crew shortcut must open Your crew, but the page shown is '{ShownPage()}'.");
         await Until(() => OnPage($"medical_leave_{workerId}") is Label label && label.IsVisibleInTree() && label.Text == expected,
             "the guest's crew card showing the host's expected return day");
         await Click($"crew_{workerId}");
