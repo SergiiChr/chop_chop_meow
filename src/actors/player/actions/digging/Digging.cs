@@ -20,12 +20,8 @@ public partial class World {
         }
     }
 
-    /// <summary>How much work has gone into felling the tree. The remaining Wood stays whole until it becomes a Log.</summary>
-    private static bool FellingDone(Thing tree) => tree.Progress >= Math.Min(tree.Remaining, TreeWood);
-
     /// <summary>
-    /// Takes a tree whose last wood is gone out of the world and returns the stump it leaves in its place; the tree falls
-    /// away from <paramref name="feller"/>, who landed the last blow.
+    /// Leaves a stump and lays the tree's remaining Wood in a Log facing away from <paramref name="feller"/>.
     /// </summary>
     internal Thing Fell(Thing tree, Vector2 feller) => Fell(tree, feller, out _);
 
@@ -50,7 +46,7 @@ public partial class World {
     internal Thing? ChopTree(Thing tree, Vector2 feller, string? tool) {
         tree.Progress += GatherYield(ThingKind.Tree);
         Chip(tree, tool);
-        if (!FellingDone(tree)) return null;
+        if (tree.Progress < Math.Min(tree.Remaining, TreeWood)) return null;
         Fell(tree, feller, out var log);
         return log;
     }

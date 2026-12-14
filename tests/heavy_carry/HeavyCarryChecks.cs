@@ -13,6 +13,7 @@ internal static class HeavyCarryChecks {
         Test(CheckTwoWorkersCarryASteelBeamAroundAnObstacle, data);
         Test(CheckPlayerCanTakeOverAndTheWorkerResumes, data);
         Test(CheckAWorldReloadLeavesOneGroundedLoad, data);
+        Test(CheckReturningPlayerCanCancelTheirWorkersCarry, data);
     }
 
     private static void CheckSharedStrengthAddsUp() {
@@ -90,5 +91,17 @@ internal static class HeavyCarryChecks {
         var saved = reopened.ThingsOf(ThingKind.SteelBeam);
         Require(saved.Count == 1 && saved[0].Id == load.Id && saved[0].Pos == load.Pos && !saved[0].HeavyCarried && saved[0].HeavyOrderBy == 0,
             "loading keeps one grounded beam where the crew last held it");
+    }
+    private static void CheckReturningPlayerCanCancelTheirWorkersCarry(GameData data) {
+        var (world, load, first, second) = HeavyCarrySteps.BeamAndWorkers(data);
+        var guest = world.Arrive("woodcutter", 2);
+        world.As(guest, () => world.MoveTo(load.Pos));
+        Require(world.As(guest, () => world.HeavyCarry.Start(load, load.Pos + Vector2.Down * 7, withPlayer: false)), "a guest can send two workers to carry a beam");
+        world.Depart(guest.Id);
+        Require(load.HeavyOrderBy != 0 && first.HeavyCarryId == load.Id && second.HeavyCarryId == load.Id, "workers can finish an order while the player is away");
+        var back = world.Arrive("woodcutter", 8);
+        Require(load.HeavyOrderBy == back.Id, "the same player's new connection should own the carry order");
+        world.As(back, () => world.HeavyCarry.Stop(load.Id));
+        Require(load.HeavyOrderBy == 0 && first.HeavyCarryId == 0 && second.HeavyCarryId == 0, "the returning player can cancel the carry");
     }
 }

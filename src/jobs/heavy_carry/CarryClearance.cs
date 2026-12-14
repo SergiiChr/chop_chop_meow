@@ -53,7 +53,7 @@ internal sealed class CarryClearance {
         var edge = across * (Load.Width * .5f);
         for (int i = 0; i <= pieces; i++) {
             var at = pose.At + along * (i * Load.Length / pieces - Load.HalfLength);
-            if (!Dry(at - edge) || !Dry(at + edge)) return false;
+            if (!Dry(at) || !Dry(at - edge) || !Dry(at + edge)) return false;
         }
         return true;
     }

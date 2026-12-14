@@ -1140,7 +1140,7 @@ public sealed partial class World {
         amount = S.Backpack.Add(item, amount); t.Remaining -= amount;
         if (CaveBlockage.Is(t) && amount > 0 && t.Remaining == 0) t.Progress = Time;
         if (amount == 0) { Say("Backpack full. Store or sell some supplies."); return; }
-        if (t.Remaining <= 0 && (t.Kind == ThingKind.Log || rule?.GoneWhenSpent == true)) S.Things.Remove(t);
+        if (t.Remaining <= 0 && rule?.GoneWhenSpent == true) S.Things.Remove(t);
         Chip(t, tool);
         if (t.Kind == ThingKind.LeafSpot) LeafSpots.Gather(t, S.Backpack);
         Got(item);
@@ -2964,7 +2964,7 @@ public sealed partial class World {
         foreach (var duty in w.Duties) if (duty.Thing == spent) duty.Thing = next.Id;
         w.Assignment = next.Id; w.Timer = 0; w.Exhausted = null;
     }
-    private static bool Crowds(Worker w) => w.HeavyCarryId == 0 && w.Passage is Passage.None or Passage.ToLanding && w.WorkState is not (WorkerWorkState.Underground or WorkerWorkState.Resting or WorkerWorkState.Perching or WorkerWorkState.Boatbuilding);
+    private static bool Crowds(Worker w) => w.HeavyCarryId == 0 && w.Passage is (Passage.None or Passage.ToLanding) && w.WorkState is not (WorkerWorkState.Underground or WorkerWorkState.Resting or WorkerWorkState.Perching or WorkerWorkState.Boatbuilding);
     private void WaitAtPost(Worker w, float dt) => Walk(w, Nearest(ThingKind.Signpost, w.Pos)?.Pos + Vector2.One ?? Terrain.Spawn, dt);
     /// <summary>Walks a tool the job no longer needs to the nearest tool station with room, and reports when it is put back; with no such station the worker keeps it.</summary>
     private bool ReturnTool(Worker w, float dt) {

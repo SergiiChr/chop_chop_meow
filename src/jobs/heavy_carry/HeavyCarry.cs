@@ -128,6 +128,11 @@ public sealed class HeavyCarry(World world) {
         carry.IntentLeft = IntentTimeout;
     }
 
+    internal void Rejoin(PlayerState player) {
+        foreach (var carry in active)
+            if (carry.OrderedBy == player) carry.Thing.HeavyOrderBy = player.Id;
+    }
+
     internal void Release(PlayerState player) {
         for (int i = active.Count - 1; i >= 0; i--) if (active[i].Player == player) Finish(i);
     }

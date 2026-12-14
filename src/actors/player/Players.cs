@@ -433,6 +433,7 @@ public sealed partial class World {
         Piers.Release(p);
         p.HeavyCarryId = 0;
         p.Key = key; p.Id = id; p.Warp++; p.Shirt = Enumerable.Range(0, 4).First(i => S.Players.All(o => o.Shirt != i));
+        HeavyCarry.Rejoin(p);
         // What only made sense while they played: a cabin may have gone and a building gone up where they stood, a wolf that had them pinned has moved on, and the other properties follow input they no longer give.
         // A cabin that others filled meanwhile leaves the newcomer at its door.
         if (Find(p.Sheltered)?.Kind != ThingKind.Hut || !Doorways.HasPlace(p.Sheltered, p)) p.Sheltered = 0;
