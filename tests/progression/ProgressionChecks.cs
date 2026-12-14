@@ -104,9 +104,11 @@ public static class ProgressionChecks {
             "settlement building within the starting claim should leave Private property hidden");
         Require(world.Goals.Status(GoalId.WinterFood) == GoalStatus.Hidden,
             "reaching first automation before autumn should leave the winter food goal hidden");
+        Require(world.Goals.Status(GoalId.StairwayToHeaven) == GoalStatus.Hidden,
+            "the route to first automation should leave the Stairway to heaven review fixture hidden");
         // Diary finds, cave burns, Badlands exploration, build attempts on unclaimed land, and autumn are outside the route to first automation.
         foreach (var goal in Goals.Entries)
-            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern or GoalId.BuildTunnel or GoalId.PrivateProperty or GoalId.WinterFood))
+            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern or GoalId.BuildTunnel or GoalId.PrivateProperty or GoalId.WinterFood or GoalId.StairwayToHeaven))
                 Require(world.Goals.Status(goal.Id) == GoalStatus.Completed, $"progression to first automation should complete {goal.Title}");
         GD.Print($"Progression simulation elapsed: {world.Time - startTime:0} seconds.");
     }
