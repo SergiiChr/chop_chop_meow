@@ -216,6 +216,7 @@ Simulation and data:
 | `src/farms/Farms.cs` | Sowing, soil water, irrigation valves, growth, harvest and cleanup on farm plots |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, supplying and fitting the frame, advancing the face and hauling stone |
+| `src/resources/wood/sawing_station/SawingStation.cs`, `src/resources/wood/sawing_station/model/SawingState.cs` | Log delivery, two operators on a joint saw, cut progress and loose Wood planks |
 | `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance, landing, overturning, drift and recovery |
 | `src/boats/BoatRoute.cs` | Searches for safe courses a worker can row, turn and back along |
 | `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline, its floating pose and floor, and the clearance checks for rowing and turning against Pier decks |
@@ -1025,6 +1026,19 @@ With a handheld saw selected and carried, holding a gather on a grounded Log wor
 A producer can place a finished Steel beam with `World.Add` using `ThingKind.SteelBeam`, one remaining unit, and its ground position and angle.
 
 `HeavyCarry.Start` assigns the two ends, then `HeavyCarryRoute` checks the two standing spaces and the length and width between them while translating or turning. The server applies the carrying player's movement input to the formation. The worker resumes the route after half a second without input. Carry orders are cleared when loading while the same load stays at its saved position.
+
+#### Sawing station
+
+The Sawing station preview plan uses the regular construction controls. Placement checks dry, level standing spots and uses the full-size carry clearance at the delivery area.
+A Log carry can target the Sawing station. The order reserves the frame, and the pair bring the Log alongside it parallel to the rollers.
+Canceling, a failed route or the station coming down leaves the original Log where the pair stopped.
+On delivery the world mounts its remaining Wood on the frame. Taking down the station returns a mounted Log to the delivery area.
+
+The server records one operator at each end in `SawingState`, with player and worker IDs distinguished by their sign.
+The `Saw` job walks a worker to a free end. A player can walk to one from the station page.
+A cut advances once per tick when two people are at their ends. The mounted Log and its unfinished cut save, and loading releases both grips.
+The same state tells every window how far to draw the shared blade through the Log and where all four hands hold it.
+The station puts loose Wood planks alongside its frame with the yield of the original Log.
 
 #### Water
 

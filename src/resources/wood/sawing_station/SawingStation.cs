@@ -1,0 +1,162 @@
+using System;
+using Godot;
+
+namespace ChopChopMeow;
+
+/// <summary>The two ends of a joint saw share one cut. The cut advances only while both operators are at their grips.</summary>
+public sealed class SawingStation(World world) {
+    internal const string PreviewFlag = "--sawing-station-preview";
+    internal bool Preview { get; set; } = Launch.Has(PreviewFlag);
+    internal const float Seconds = 1.8f, StrokeSeconds = .6f;
+    internal const float StandDistance = 1.98f, StandReach = .19f;
+    internal const float FrameHalfWidth = .44f, FrameHalfLength = 1.18f;
+    internal static readonly Vector2 DeliveryOffset = new(2.05f, 0);
+    internal static readonly Vector2 OutputOffset = new(-1.18f, 0);
+
+    internal static Vector2 Stand(Thing station, int end) => station.ToWorld(Vector2.Down * (end == 0 ? -StandDistance : StandDistance));
+    internal static Vector2 Drop(Thing station) => station.ToWorld(DeliveryOffset);
+    internal static float LogAngle(float stationAngle) => stationAngle + Mathf.Pi / 2;
+    internal static bool Blocks(Thing station, Vector2 at) =>
+        (at - station.Pos).Rotated(-station.Rotation).Abs() is { X: < FrameHalfWidth + .16f, Y: < FrameHalfLength + .16f };
+
+    internal static int OpenEnd(Thing station, Vector2 from) {
+        var state = station.Sawing;
+        if (state.First != 0) return state.Second != 0 ? -1 : 1;
+        if (state.Second != 0) return 0;
+        return from.DistanceSquaredTo(Stand(station, 0)) <= from.DistanceSquaredTo(Stand(station, 1)) ? 0 : 1;
+    }
+
+    internal bool CuttingWith(int id) {
+        foreach (var station in world.ThingsOf(ThingKind.SawingStation))
+            if (station.Sawing.Cutting && station.Sawing.End(id) >= 0) return true;
+        return false;
+    }
+
+    internal bool DeliveryReady(Thing station) => station.Kind == ThingKind.SawingStation && station.Sawing.LogWood == 0;
+    internal void Receive(Thing station, Thing log) {
+        if (!DeliveryReady(station) || !world.S.Things.Remove(log)) return;
+        station.Sawing = new(log.Remaining, HandheldSaw.Yield(log), 0, 0, 0, false);
+        world.Play("place_building", station.Pos);
+    }
+
+    internal void Join(Thing station, int end) {
+        if ((uint)end > 1 || station.Kind != ThingKind.SawingStation || world.Find(station.Id) != station ||
+            world.Busy() || world.Forwarded(Verb.JoinSawingStation, station.Id, count: end)) return;
+        var player = world.S.Actor;
+        if (!Available(player) || !At(station, end, player.Pos)) { world.Say("Stand at an end of the joint saw."); return; }
+        if (station.Sawing.LogWood == 0) { world.Say("Deliver a Log to the Sawing station first."); return; }
+        int other = station.Sawing.Operator(end);
+        if (other != 0 && other != player.Id) {
+            world.Say("Someone is already using that end of the joint saw."); return;
+        }
+        Leave(player);
+        world.ResetGather();
+        world.Release();
+        station.Sawing = station.Sawing.At(end, player.Id);
+    }
+
+    internal void Leave(Thing station) {
+        if (world.Forwarded(Verb.LeaveSawingStation, station.Id)) return;
+        Release(station, world.S.Actor.Id);
+    }
+
+    internal void Leave(PlayerState player) {
+        foreach (var station in world.ThingsOf(ThingKind.SawingStation)) Release(station, player.Id);
+    }
+
+    private static void Release(Thing station, int id) {
+        int end = station.Sawing.End(id);
+        if (end >= 0) station.Sawing = station.Sawing.At(end, 0) with { Cutting = false };
+    }
+
+    private static bool Available(PlayerState player) =>
+        player.Health > 0 && player.RespawnIn <= 0 && player.CaveFloor == null && !player.Mauled && player.Sheltered == 0 &&
+        player.HeavyCarryId == 0 && player.BoatId == 0 && player.PierShed == 0 && player.SleepingAt == 0 && player.Door == Doorway.None &&
+        player.SurfaceCrossing.Crossing == null && !player.Sprinting && player.GatherTarget == 0 && player.Swing == null &&
+        player.DigAttempt == 0 && player.PourAttempt == 0 && player.TorchKindling <= 0 && player.FuseKindling <= 0 && Barrel.In(player.Backpack) == null;
+
+    private bool At(Thing station, int end, Vector2 pos) =>
+        pos.DistanceSquaredTo(Stand(station, end)) <= StandReach * StandReach && world.CanStandDry(Stand(station, end));
+
+    internal bool Work(Worker worker, Thing station, float dt) {
+        if (station.Sawing.LogWood == 0) { worker.Status = "Waiting for a Log"; return false; }
+        if (!world.HandsFree(worker, dt)) return true;
+        int end = station.Sawing.End(-worker.Id);
+        if (end < 0) {
+            end = OpenEnd(station, worker.Pos);
+            if (end < 0) { worker.Status = "Both ends of the joint saw are taken"; return false; }
+            station.Sawing = station.Sawing.At(end, -worker.Id);
+        }
+        worker.Status = "Walking to the joint saw";
+        if (!world.Walk(worker, Stand(station, end), dt, .04f, exact: true)) {
+            if (worker.WorkState != WorkerWorkState.Blocked) return true;
+            Release(station, -worker.Id);
+            return false;
+        }
+        worker.WorkState = WorkerWorkState.Sawing;
+        worker.Status = "Waiting for the other sawyer";
+        return true;
+    }
+
+    internal void Tick(float dt) {
+        foreach (var station in world.ThingsOf(ThingKind.SawingStation)) {
+            if (station.Sawing.LogWood == 0) continue;
+            var state = station.Sawing;
+            bool near = AtEnd(station, 0, ref state, out var first);
+            bool far = AtEnd(station, 1, ref state, out var second);
+            if (!near || !far) {
+                station.Sawing = state with { Cutting = false };
+                continue;
+            }
+            if (first != null) first.Status = "Sawing Wood planks";
+            if (second != null) second.Status = "Sawing Wood planks";
+            float cut = state.Seconds + dt;
+            if (cut < Seconds) { station.Sawing = state with { Seconds = cut, Cutting = true }; continue; }
+            var at = station.ToWorld(OutputOffset);
+            var angle = LogAngle(station.Rotation);
+            Thing? boards = null;
+            foreach (var stack in world.ThingsOf(ThingKind.LoosePlanks))
+                if (stack.Pos == at && stack.Rotation == angle) { boards = stack; break; }
+            if (boards == null) world.Add(ThingKind.LoosePlanks, at, state.Planks, angle);
+            else boards.Remaining += state.Planks;
+            station.Sawing = default;
+            world.Play("place_building", at);
+        }
+    }
+
+    private bool AtEnd(Thing station, int end, ref SawingState state, out Worker? worker) {
+        worker = null;
+        int id = state.Operator(end);
+        if (id == 0) return false;
+        if (id > 0) {
+            if (world.PlayerById(id) is PlayerState player && Available(player) && At(station, end, player.Pos)) return true;
+        } else if (FindWorker(-id) is Worker operatorWorker && operatorWorker.Health > 0 && operatorWorker.HeavyCarryId == 0 &&
+            world.OnDuty(operatorWorker) && operatorWorker.Passage == Passage.None && operatorWorker.WageDebt <= 0 &&
+            operatorWorker.Assignment == station.Id && operatorWorker.Doing == JobKind.Saw && World.HasDuty(operatorWorker, station.Id, JobKind.Saw)) {
+            worker = operatorWorker;
+            return worker.WorkState == WorkerWorkState.Sawing && At(station, end, worker.Pos);
+        }
+        state = state.At(end, 0);
+        return false;
+    }
+
+    private Worker? FindWorker(int id) {
+        foreach (var worker in world.Workers) if (worker.Id == id) return worker;
+        return null;
+    }
+
+    internal void Salvage(Thing station) {
+        if (station.Sawing.LogWood > 0)
+            world.Add(ThingKind.Log, Drop(station), station.Sawing.LogWood, LogAngle(station.Rotation));
+    }
+
+    internal static bool Valid(Thing thing) {
+        var saw = thing.Sawing;
+        if (thing.Kind != ThingKind.SawingStation || saw.LogWood == 0) return saw == default;
+        return thing.CaveFloor == null && thing.Pos.IsFinite() && saw.LogWood > 0 && saw.Planks is >= 1 and <= 20 &&
+            saw.Seconds is >= 0 and < Seconds && (saw.First == 0 || saw.First != saw.Second) &&
+            (!saw.Cutting || saw.First != 0 && saw.Second != 0);
+    }
+
+    internal static void ResetCrew(Thing station) => station.Sawing = station.Sawing with { First = 0, Second = 0, Cutting = false };
+}

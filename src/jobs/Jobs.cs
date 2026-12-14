@@ -8,7 +8,7 @@ namespace ChopChopMeow;
 
 /// <summary>The kinds of work a worker can be given at a place, in the order the job buttons show them.</summary>
 [JsonConverter(typeof(JobConverter))]
-public enum JobKind { Gather, Haul, Produce, Bellows, Farm, Build, Mine, Deliveries, Fuel, Stock, Tend, Pump, BlowGlass, TunnelWork, Repair, NetFishing }
+public enum JobKind { Gather, Haul, Produce, Bellows, Farm, Build, Mine, Deliveries, Fuel, Stock, Tend, Pump, BlowGlass, TunnelWork, Repair, NetFishing, Saw }
 
 /// <summary>Reads and writes a job as its id, such as "haul".</summary>
 public sealed class JobConverter() : JsonStringEnumConverter<JobKind>(JsonNamingPolicy.SnakeCaseLower);
@@ -101,6 +101,8 @@ public static class JobKinds {
 /// <summary>A worker's job list: the table of jobs, and adding, moving and grouping the entries.</summary>
 public sealed partial class World {
     private static readonly JobDef[] JobDefs = ByKind(
+        new(JobKind.Saw, "Saw", "Works one end of the joint saw. A second operator is needed at the other end.", false, true, [],
+            static (world, w, _, place, dt) => world.SawingStation.Work(w, place!, dt)),
         new(JobKind.TunnelWork, "Tunnel work", "Works at the tunnel face.", false, true, [],
             static (world, w, _, place, dt) => world.tunnelJobs.Work(w, place!, dt)),
         new(JobKind.Gather, "Gather", "Gathers and carries to storage.", false, true, [],
@@ -151,6 +153,7 @@ public sealed partial class World {
     private PlaceJobs JobsAt(Thing t) => t.IsResource ? (TreePlanting.IsYoung(t) || GatherRules.Of(t.Kind)?.PlayersOnly == true ? NoJobs : GatherJobs) : t.Kind switch {
         ThingKind.Reinforced => BellowsJobs,
         ThingKind.Pump => PumpJobs,
+        ThingKind.SawingStation => SawingJobs,
         ThingKind.Bench or ThingKind.Anvil or ThingKind.Cooktable or ThingKind.Packer or ThingKind.WeaponStation => ProduceJobs,
         ThingKind.Furnace or ThingKind.Cannery or ThingKind.Barrel or ThingKind.Chest or ThingKind.Crate or ThingKind.Workshop => HaulJobs,
         ThingKind.Hut when Barrel.In(t.Inventory) != null => HaulJobs,
@@ -178,7 +181,7 @@ public sealed partial class World {
         DeliveryJobs = new(JobKind.Deliveries), FireJobs = new(JobKind.Fuel), FarmJobs = new(JobKind.Farm, JobKind.Haul), StockJobs = new(JobKind.Stock),
         SulfurQuarryJobs = new(JobKind.Mine, JobKind.Haul),
         OpenMineJobs = new(JobKind.Haul, JobKind.Mine), MineJobs = new(JobKind.Build, JobKind.Haul, JobKind.Mine), ConstructionJobs = new(JobKind.Build, JobKind.Haul),
-        TendJobs = new(JobKind.Tend), PumpJobs = new(JobKind.Pump), TunnelWorkJobs = new(JobKind.TunnelWork), BoatJobs = new(JobKind.NetFishing), NoJobs = new();
+        TendJobs = new(JobKind.Tend), PumpJobs = new(JobKind.Pump), SawingJobs = new(JobKind.Saw), TunnelWorkJobs = new(JobKind.TunnelWork), BoatJobs = new(JobKind.NetFishing), NoJobs = new();
 
     /// <summary>The jobs at a mine before it opens, whose order also gives each mine job its colour.</summary>
     internal static JobKind[] MineSiteJobs => MineJobs.Usual;

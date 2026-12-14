@@ -73,7 +73,8 @@ public enum ActorAction {
     Aim,
     /// <summary>Leaning on a weapon station's press lever to hold it down, and letting it up between shells.</summary>
     PressLever,
-    SawLog
+    SawLog,
+    SawAtStation
 }
 
 /// <summary>
@@ -171,6 +172,7 @@ public static class ActorAnimation {
         ActorAction.Dig => 1.1f,
         ActorAction.Rake => RakeStroke.Seconds,
         ActorAction.SawLog => SawStroke.Seconds,
+        ActorAction.SawAtStation => SawingStation.StrokeSeconds,
         ActorAction.Glassblow => 1.45f,
         ActorAction.Hop => Ferries.HopSeconds,
         ActorAction.Aim => 3,
@@ -756,6 +758,11 @@ public static class ActorAnimation {
                 return RakeStroke.PoseAt(p, aim?.Mark);
             case ActorAction.SawLog:
                 return SawStroke.Pose(p);
+            case ActorAction.SawAtStation:
+                float push = .5f - .5f * Mathf.Cos(p * Mathf.Tau);
+                return new Pose(Lean: 7 + 23 * push, Head: 9, Hips: .74f - .05f * push, RaiseL: 42, RaiseR: 42, ElbowL: 74, ElbowR: 74) {
+                    HipShift = -.04f + .12f * push
+                };
             case ActorAction.Gather:
                 return Keys(p, GatherKeys);
             case ActorAction.PickUp:
@@ -984,7 +991,7 @@ public static class ActorAnimation {
         ActorAction.Chop or ActorAction.SteelChop or ActorAction.AxeSwing or ActorAction.SteelAxeSwing or ActorAction.AxeSweep or ActorAction.SteelAxeSweep
             or ActorAction.Mine or ActorAction.SteelMine or ActorAction.CutGroundedWood or ActorAction.Pump or ActorAction.PumpWater or ActorAction.Hammer or ActorAction.CutStoneBricks or ActorAction.Pack or ActorAction.Grind
             or ActorAction.Attack or ActorAction.Kindle or ActorAction.TorchSwing or ActorAction.Knock or ActorAction.Rake or ActorAction.NetSwing or ActorAction.TwistRope
-            or ActorAction.Glassblow or ActorAction.PressLever or ActorAction.SawLog => StanceFeet,
+            or ActorAction.Glassblow or ActorAction.PressLever or ActorAction.SawLog or ActorAction.SawAtStation => StanceFeet,
         ActorAction.Gather => SquatFeet,
         ActorAction.Craft or ActorAction.KindleFuse => CraftFeet,
         ActorAction.Perch => PerchFeet,
