@@ -14,12 +14,13 @@ public partial class Game {
         var mine = Hosted.Add(ThingKind.Mine, cliff.MineSpot);
         OpenMine(mine);
         var home = guest.Pos;
-        Give(guest, "steel_pick");
+        int picks = Give(guest, "steel_pick");
         Warp(guest, cliff.MineSpot - cliff.Face * 4.5f);
         Signal("mine-ready");
         await Until(() => mine.Output!["stone"] > 0, "the server receiving the guest's work at the mine face", 9);
         await Signaled("mine-floor-seen");
         Warp(guest, home);
+        Drop(guest, "steel_pick", picks);
         RemoveThings(Hosted, t => t == mine);
     }
 
@@ -36,5 +37,7 @@ public partial class Game {
             "the guest seeing the excavated stone and its new walkable floor", 6);
         RightRelease(point);
         Signal("mine-floor-seen");
+        // The next scene aims at the cabin by its screen position, so let the return trip reach this window first.
+        await Until(() => world.ThingsOf(ThingKind.Mine).Count == 0, "the guest receiving the return to the clearing", 5);
     }
 }
