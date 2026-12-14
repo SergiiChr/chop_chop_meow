@@ -28,8 +28,8 @@ internal static class MountainStairsSteps {
         Require(world.Player.DistanceTo(at) < .12f, $"the player should reach {at}, stopped at {world.Player}");
     }
 
-    internal static void WalkLoadedWorkerTo(World world, Worker worker, Vector2 at) {
-        for (int i = 0; i < 900 && !world.Walk(worker, at, 1 / 60f, reach: .14f); i++) {
+    internal static void WalkLoadedWorkerTo(World world, Worker worker, Vector2 at, int frames = 900) {
+        for (int i = 0; i < frames && !world.Walk(worker, at, 1 / 60f, reach: .14f); i++) {
             Require(world.CanStand(worker.Pos), "the loaded worker should stay on the stairs and landings");
             Require(worker.SurfaceCrossing.Crossing?.NeedsHands != true, "the loaded worker should never need a hand on the rock");
         }

@@ -309,11 +309,12 @@ internal sealed class TerrainView {
         }
         foreach (var tile in changedMountainTiles) {
             Vector2 at = tile;
+            // The summit already meets the upper landing. Cutting there would hollow out the floor under the walker.
+            if (VolcanoCrater.FloorAt(at).HasValue) continue;
             float original = GroundHeight(at), rock = original;
             foreach (var segment in mountainStairCuts)
                 if (segment.Base.DistanceSquaredTo(at) < MountainStairSegment.CutReach * MountainStairSegment.CutReach)
                     rock = Math.Min(rock, segment.CutHeight(at, original));
-            if (VolcanoCrater.FloorAt(at).HasValue) rock = original;
             data.Call("set_height", To3(at), rock);
         }
         data.Call("update_maps", HeightMaps);
