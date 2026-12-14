@@ -903,6 +903,7 @@ Servicing resets a shotgun's condition without changing the shells or casings in
 - The stone furnace smelts 2 iron ore into an iron bar and 2 tin ore into a tin bar over coal or charcoal.
 - It also burns 2 wood into 1 charcoal, sears meat and bakes bread (see Cooking) over wood, coal or charcoal.
 - The reinforced furnace smelts 2 iron bars and 2 coal into 2 steel bars, burns only coal from its fuel slot, and needs heat from manual or worker-operated bellows. Steel forms from 1450 °C; below that it keeps burning coal without making steel.
+- Walk around the reinforced furnace's bellows. When building, leave dry ground underneath them, room to work them behind the furnace, and room for the glass blower at the front.
 
 ### Glass jars
 
