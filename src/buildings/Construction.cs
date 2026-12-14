@@ -100,7 +100,6 @@ public sealed class Construction(World world) {
             float keep = World.BellowsFootprintRadius + CaveMap.BodyRadius;
             if (Terrain.Spawn.DistanceTo(bellows) < keep || world.Player.DistanceTo(bellows) < keep)
                 return "Leave your feet and the arrival point clear.";
-            if (!below && !FurnaceBellowsFit(bellows)) return "Leave dry, open ground under the furnace's bellows.";
         }
         if (digging && !sand && world.Piers.CoversTile(p)) return "Leave the Pier deck and steps clear.";
         if (kind == ThingKind.Pump) {
@@ -120,6 +119,8 @@ public sealed class Construction(World world) {
         }
         if (WorkSpots.TryGetValue(kind, out var spots))
             foreach (var (spot, block) in spots) if (below ? !world.Caves.Open(p + spot.Rotated(rotation)) : !world.CanStandDry(p + spot.Rotated(rotation))) return block;
+        if (!below && kind == ThingKind.Reinforced && !FurnaceBellowsFit(p + World.BellowsFootprintOffset.Rotated(rotation)))
+            return "Leave dry, open ground under the furnace's bellows.";
         foreach (var hut in world.S.Things.Of(ThingKind.Hut)) {
             if (NearApproach(kind, p, rotation, Doorways.DoorPoint(hut))) return "Leave the cabin's door clear.";
             if (NearApproach(kind, p, rotation, hut.ToWorld(BarrelHaul.LadderApproach))) return "Leave the cabin's ladder clear.";
