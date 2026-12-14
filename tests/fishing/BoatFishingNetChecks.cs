@@ -11,6 +11,9 @@ public partial class Game {
     private NetScene BoatFishingNetScene => new("boat-fishing", null, HostRunsAssignedFishingBoat, GuestAssignsFishingBoat);
 
     private async Task HostRunsAssignedFishingBoat(PlayerState guest) {
+        // Keep the trips and the fill time in one work shift. The next scene starts at night.
+        float afterLunch = Hosted.Data.LunchHour + 1;
+        if (Hosted.Hour < afterLunch) SkipClock(Hosted, (afterLunch - Hosted.Hour) * Hosted.Data.HourSeconds + 1);
         var guestStart = guest.Pos;
         var hostStart = Hosted.Player;
         var (pier, boat, rack, chest, worker) = StockFishingYard(Hosted);
@@ -35,6 +38,7 @@ public partial class Game {
     }
 
     private async Task GuestAssignsFishingBoat() {
+        var start = world.Player;
         string[] fixture = (await Signaled("boat-fishing-fixture")).Split(' ');
         int boatId = int.Parse(fixture[0]), storageId = int.Parse(fixture[1]), workerId = int.Parse(fixture[2]);
         await Until(() => world.Find(boatId) != null && world.Workers.Any(w => w.Id == workerId), "the guest seeing the boat and crew");
@@ -47,5 +51,7 @@ public partial class Game {
         await Until(() => world.Find(storageId)?.Inventory[FishingRod.RawFish] == 4 && world.FishNets.Deployed.Count == 0 &&
             world.Workers.Any(w => w.Id == workerId && w.FishingTrip == null), "the guest seeing the float lifted and the catch unloaded");
         Signal("boat-fishing-guest-saw-catch");
+        await Until(() => world.Find(boatId) == null && world.Player.DistanceTo(start) < .05f,
+            "the guest back in the clearing after the fishing yard is removed");
     }
 }
