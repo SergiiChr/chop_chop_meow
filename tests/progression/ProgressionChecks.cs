@@ -95,9 +95,11 @@ public static class ProgressionChecks {
             "the cave lantern goal should stay hidden in surface progression");
         Require(world.Goals.Status(GoalId.PrivateProperty) == GoalStatus.Hidden,
             "settlement building within the starting claim should leave Private property hidden");
-        // Diary finds, cave burns, and Badlands exploration and build attempts happen outside the route to first automation.
+        Require(world.Goals.Status(GoalId.StairwayToHeaven) == GoalStatus.Hidden,
+            "the route to first automation should leave the Stairway to heaven review fixture hidden");
+        // These goals cover settlement milestones and discoveries beyond this route.
         foreach (var goal in Goals.Entries)
-            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern or GoalId.BuildTunnel or GoalId.PrivateProperty))
+            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern or GoalId.BuildTunnel or GoalId.PrivateProperty or GoalId.StairwayToHeaven))
                 Require(world.Goals.Status(goal.Id) == GoalStatus.Completed, $"progression to first automation should complete {goal.Title}");
         GD.Print($"Progression simulation elapsed: {world.Time - startTime:0} seconds.");
     }
