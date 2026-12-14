@@ -100,9 +100,12 @@ internal static class ModelSteps {
     }
 
     /// <summary>Where a part of a rig is from the rig's root.</summary>
-    public static Transform3D InRig(ActorRig rig, Node3D part) {
+    public static Transform3D InRig(ActorRig rig, Node3D part) => ModelTransform(rig.Root, part);
+
+    /// <summary>Where a nested part is in the model's own frame.</summary>
+    public static Transform3D ModelTransform(Node3D root, Node3D part) {
         var place = part.Transform;
-        for (var parent = (Node3D)part.GetParent(); parent != rig.Root; parent = (Node3D)parent.GetParent()) place = parent.Transform * place;
+        for (var parent = (Node3D)part.GetParent(); parent != root; parent = (Node3D)parent.GetParent()) place = parent.Transform * place;
         return place;
     }
 

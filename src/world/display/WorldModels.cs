@@ -412,6 +412,7 @@ public static class WorldModels {
         ThingKind.WeaponStation => [new Hit(.6f, 0, 1.25f)],
         ThingKind.SpentCasing => [new Hit(.3f, 0, .2f)],
         ThingKind.SteamEngine => [new Hit(.67f, 0, .88f)],
+        ThingKind.Automaton => [new Hit(Automatons.Clearance, 0, .60f), new Hit(.53f, .60f, Automatons.Height)],
         ThingKind.SteamPress => [new Hit(.94f, 0, .89f), new Hit(.71f, .89f, 1.64f)],
         ThingKind.LooseSteelPipe => [new Hit(.45f, 0, .2f)],
         _ when ShotgunParts.Is(t.Kind) => [new Hit(.28f, 0, .23f)],
@@ -486,6 +487,7 @@ public static class WorldModels {
             case ThingKind.Chest: prop = Chest(); break;
             case ThingKind.Grave: prop = DroppedBackpack(); break;
             case ThingKind.Anvil: prop = Anvil(); break;
+            case ThingKind.Automaton: prop = new AutomatonProp(); break;
             case ThingKind.SteamPress: prop = new SteamPressProp(t.SteamPress?.Engine.Installed == true); break;
             case ThingKind.Crate: prop = Crate(); break;
             case ThingKind.Lantern: prop = new LanternProp(); break;
@@ -570,6 +572,9 @@ public static class WorldModels {
             case "leaves": return Build(new Thing { Kind = ThingKind.LeafSpot }).Root;
             case PageShape.Icon: return PageShape.Build().Root;
             case Schematics.SteamTechnologyBook: return SchematicBookShape.Icon(steam: true);
+            case Schematics.ForbiddenSteamDiscoveries: return SchematicBookShape.Icon(steam: true, forbidden: true);
+            case Automatons.FrameCasting or Automatons.Fittings: return AutomatonShape.Component(id);
+            case Automatons.Project: return new AutomatonProp().Root;
             case SteamEngines.Cylinder: return SteamEngineShape.BuildCylinder();
             case SteamEngines.Flywheel: return SteamEngineShape.BuildFlywheel();
             case SteamEngines.Item: return new SteamEngineShape().Root;

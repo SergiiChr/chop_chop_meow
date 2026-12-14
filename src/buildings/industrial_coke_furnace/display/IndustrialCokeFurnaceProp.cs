@@ -17,7 +17,7 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
     internal readonly Node3D Pan, PanStock, Ladle, Defective, ReturnLever, ReturnTray, ReturnFrame, WasteOnGround;
     internal readonly MeshInstance3D Glow, Stream, FilledMold;
     private readonly MeshInstance3D insert, cracked;
-    private readonly Mesh beamFill, cylinderFill, flywheelFill;
+    private readonly Mesh beamFill, cylinderFill, flywheelFill, frameCastingFill;
     private string? lastMold;
     internal static readonly Vector3 LadlePivot = new(0, .88f, .35f);
     internal static readonly Vector3 MoldSurface = new(0, .10f, 1.05f);
@@ -72,6 +72,7 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         beamFill = FilledMold.Mesh;
         cylinderFill = new BoxMesh { Size = new(.34f, .022f, .33f) };
         flywheelFill = new CylinderMesh { BottomRadius = .25f, TopRadius = .25f, Height = .024f, RadialSegments = 12, Rings = 1 };
+        frameCastingFill = new BoxMesh { Size = new(.35f, .026f, .48f) };
         FilledMold.Hide();
         insert = Box(mold, new Vector3(.72f, .056f, .53f), new Vector3(0, -.041f, 0), Rim);
         insert.Hide();
@@ -129,6 +130,7 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         insert.Visible = !beam;
         FilledMold.Mesh = item switch {
             SteamEngines.Cylinder => cylinderFill,
+            Automatons.FrameCasting => frameCastingFill,
             SteamEngines.Flywheel => flywheelFill,
             _ => beamFill
         };

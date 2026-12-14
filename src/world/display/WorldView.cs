@@ -1146,6 +1146,14 @@ public partial class WorldView : Node3D {
         if (rig.Root.Visible) surfacePeople.Add(rig.Root.GlobalPosition);
     }
 
+    private void PoseWorkshopOperator(WorkshopProp prop, Thing workshop, bool live) {
+        if (!live || workshop.WorkshopWork is not { Project: Automatons.Project } work || World.Workshops.Step(workshop) == null) return;
+        int actor = workshop.WorkshopOperator;
+        var rig = actor > 0 ? RigOf(actor) : actor < 0 && crew.TryGetValue(-actor, out var worker) ? worker.Rig : null;
+        if (rig == null || !rig.Root.Visible) return;
+        prop.PoseOperator(rig, work);
+    }
+
     private void PosePier(PierProp model, Thing pier, float dt, bool live) {
         float share = Math.Clamp(Clocked(model.Building, pier.Progress, live, dt) / World.Piers.StageSeconds, 0, 1);
         float seaLevel = CoastView.LevelAtTide(World.Beach.Tide);
@@ -2284,6 +2292,10 @@ public partial class WorldView : Node3D {
                 break;
             case WorkshopProp workshop:
                 workshop.Sync(t, World.Workshops, live);
+                PoseWorkshopOperator(workshop, t, live);
+                break;
+            case AutomatonProp automaton:
+                automaton.Sync(t, dt, live);
                 break;
             case BoatProp boat:
                 PoseBoat(boat, t, dt);

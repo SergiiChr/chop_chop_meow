@@ -131,6 +131,10 @@ public partial class GoalLog : VBoxContainer {
             SchematicSteps(Schematics.SteamTechnologyBook, "steam_technology", "Build a Steam engine", () => world.HadItself(SteamEngines.Item));
             return;
         }
+        if (goal.Id == GoalId.ForbiddenSteamDiscoveries) {
+            SchematicSteps(Schematics.ForbiddenSteamDiscoveries, Schematics.ForbiddenSteamDiscoveries, "Build an Automaton", () => world.HadItself(Automatons.Project));
+            return;
+        }
         if (goal.Id == GoalId.Mines) {
             foreach (var ore in Cliff.Ores) {
                 string oreName = ore.Id();

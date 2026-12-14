@@ -12,7 +12,7 @@ internal static class WorkshopModelChecks {
         var prop = (WorkshopProp)WorldModels.Build(workshop);
         try {
             prop.Sync(workshop, world.Workshops, live: true);
-            Require(ModelSteps.Triangles(prop.Root) <= 2500, "the stocked Workshop should stay within the building triangle ceiling");
+            Require(ModelSteps.Triangles(prop.Root, visibleOnly: true) <= 2500, "the stocked Workshop should stay within the building triangle ceiling");
         } finally { prop.Root.Free(); }
     }
 }

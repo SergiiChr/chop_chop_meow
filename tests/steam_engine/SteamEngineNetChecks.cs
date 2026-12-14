@@ -12,7 +12,7 @@ public partial class Game {
     private async Task HostSeesTheGuestAssembleAnEngine(PlayerState guest) {
         var home = guest.Pos;
         var workshop = Hosted.Add(ThingKind.Workshop, new Vector2(26, 26));
-        Warp(guest, SteamEngines.Stand(workshop));
+        Warp(guest, Workshops.Stand(workshop, SteamEngines.Item));
         int original = guest.Backpack["steel_sheet"];
         Give(guest, "steel_sheet", 2);
         Signal("steam-workshop", $"{workshop.Id}:{original}");
@@ -28,13 +28,13 @@ public partial class Game {
         var start = (await Signaled("steam-workshop")).Split(':');
         int id = int.Parse(start[0]), original = int.Parse(start[1]);
         var workshop = await Until(() => world.Find(id),
-            t => t != null && world.SteamEngines.Known && world.SteamEngines.AtStand(t) && world.Backpack["steel_sheet"] == original + 2,
+            t => t != null && world.Workshops.Known(SteamEngines.Item) && world.Workshops.AtStand(t, SteamEngines.Item) && world.Backpack["steel_sheet"] == original + 2,
             "the unlocked Workshop and the guest's sheets coming into reach", 20);
-        world.SteamEngines.Start(workshop!);
+        world.Workshops.StartOrder(workshop!, SteamEngines.Item);
         world.Transfer(world.Backpack, workshop!.Inventory, "steel_sheet", 2);
         await Until(() => workshop.WorkshopWork is { Project: SteamEngines.Item, Step: 0 } && workshop.Inventory["steel_sheet"] == 2,
             "the engine order and the sheets on the receiving shelf", 15);
-        world.SteamEngines.Operate(workshop, 0);
+        world.Workshops.Operate(workshop, SteamEngines.Item, 0);
         await Until(() => workshop.WorkshopWork is { Step: 1, Progress: 0 } && workshop.Inventory["steel_sheet"] == 0,
             "the guest seeing the host fit the base and wait for the cylinder", 15);
         Signal("steam-base-seen");

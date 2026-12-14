@@ -31,8 +31,8 @@ internal static class SteamEngineChecks {
         world.Schematics.RevealSteamTechnology();
         Require(world.Goals.Status(GoalId.SteamTechnology) == GoalStatus.Active, "Revealing the book should reveal its goal.");
         BuyOne(world, post, book);
-        world.Player = SteamEngines.Stand(workshop);
-        world.SteamEngines.Start(workshop);
+        world.Player = Workshops.Stand(workshop, SteamEngines.Item);
+        world.Workshops.StartOrder(workshop, SteamEngines.Item);
         Require(workshop.WorkshopWork == null, "Buying and carrying the book should leave the Workshop locked until it is read.");
         world.Schematics.Read(book);
         StartAssembly(world, workshop);
@@ -82,7 +82,7 @@ internal static class SteamEngineChecks {
         Require(!World.HasDuty(ordinary, workshop.Id, JobKind.AssembleSteamEngine)
             && !World.HasDuty(faster, workshop.Id, JobKind.AssembleSteamEngine)
             && World.HasDuty(faster, workshop.Id, JobKind.Haul), "Only hauling is appropriate for ordinary Workshop workers.");
-        world.SteamEngines.Operate(workshop, 0);
+        world.Workshops.Operate(workshop, SteamEngines.Item, 0);
         SafeTick(world, 1);
         world.Player = workshop.Pos + Vector2.Right;
         float progress = workshop.WorkshopWork!.Progress;
@@ -92,7 +92,7 @@ internal static class SteamEngineChecks {
         world.Deserialize(world.Serialize());
         workshop = world.Find(workshop.Id)!;
         Require(workshop.WorkshopWork?.Progress == progress, "Reloading should restore the fitted progress.");
-        var skilled = AddWorker(world, SteamEngines.Stand(workshop), WorkerTier.Skilled);
+        var skilled = AddWorker(world, Workshops.Stand(workshop, SteamEngines.Item), WorkerTier.Skilled);
         world.SetDuty(skilled, workshop, JobKind.AssembleSteamEngine, true);
         SafeTick(world, 12, until: () => workshop.WorkshopWork?.Step == 1);
         Require(World.HasDuty(skilled, workshop.Id, JobKind.AssembleSteamEngine) && workshop.WorkshopWork is { Step: 1, Progress: 0 }
@@ -136,7 +136,7 @@ internal static class SteamEngineChecks {
         LearnSteamTechnology(world);
         StartAssembly(world, workshop);
         WorkshopSteps.Deliver(world, workshop, "steel_sheet", 2);
-        world.SteamEngines.Operate(workshop, 0);
+        world.Workshops.Operate(workshop, SteamEngines.Item, 0);
         AllocationChecks.Check("tick: fitting the Steam engine base", () => { world.Tick(1 / 60f); Fed(world); }, runs: 100);
         Require(workshop.WorkshopWork is { Step: 0, Progress: > .6f }, "The player should spend the measured ticks fitting the base.");
     }

@@ -214,8 +214,9 @@ public sealed partial class World {
             case Verb.Pump: Pump(t); break;
             case Verb.LoadCokeOven: CokeOven.Load(t); break;
             case Verb.OperateCokeFurnace: CokeFurnace.Operate(t, (CastingAction)c.Count); break;
-            case Verb.StartSteamEngine: SteamEngines.Start(t); break;
-            case Verb.AssembleSteamEngine: SteamEngines.Operate(t, c.Count); break;
+            case Verb.StartWorkshopOrder: Workshops.StartOrder(t, c.Item); break;
+            case Verb.OperateWorkshop: Workshops.Operate(t, c.Item, c.Count); break;
+            case Verb.MoveAutomaton: Automatons.OrderMove(t, c.At); break;
             case Verb.FitSteamPressEngine: if (c.Count is 0 or 1) SteamPresses.SetEngine(t, c.Count == 1); break;
             case Verb.SelectCastingMold: CokeFurnace.SelectMold(t, c.Item); break;
             case Verb.FuelFire: FuelFire(t); break;

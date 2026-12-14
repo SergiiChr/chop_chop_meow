@@ -79,7 +79,7 @@ internal sealed class IndustrialCokeFurnace(World world) {
     };
 
     internal void SelectMold(Thing furnace, string mold) {
-        if (furnace.Kind != ThingKind.IndustrialCokeFurnace || furnace.Casting != null || !world.Data.Castings.ContainsKey(mold)
+        if (furnace.Kind != ThingKind.IndustrialCokeFurnace || furnace.Casting != null || !world.Data.Castings.TryGetValue(mold, out var pattern) || !world.Schematics.Knows(pattern.Schematic)
             || !world.Reaches(furnace) || world.Busy() || world.Forwarded(Verb.SelectCastingMold, furnace.Id, item: mold)) return;
         furnace.CastingMold = mold == Beam ? null : mold;
     }

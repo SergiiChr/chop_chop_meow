@@ -128,6 +128,9 @@ export TMPDIR="$PWD/tmp"
 ./tools/intro_film.py --dance             # only the catgirl's solo dance, in build/intro/dance/
 ```
 
+Use `--showcase --automaton player` for a supplied production site that casts the frame parts and presses the fittings before handing the stocked Workshop to the player.
+Use `--automaton skilled` to watch a Skilled worker assemble the same parts, or `--automaton run` to run player assembly and checkout for a recording.
+
 ### Intro film
 
 The game opens with a 67-second film, `assets/intro.ogv`, played over the start menu.
@@ -1695,6 +1698,17 @@ Open its recipe panel, choose **Fit engine**, and load Coal and fresh water into
 Queue a batch as at the Anvil. **Operate** walks you back to the handles when a batch is waiting. A worker assigned to **Produce** can also run it. **Haul** brings the ingredients and engine supplies and takes away finished goods.
 The press makes Steel parts, Steel sheets, Tin sheets and Steel pipe with its built-in die. A player or a base worker finishes each in half the manual Anvil time with a Steel hammer.
 Progress and any fuel already charged are held while the operator leaves or a supply runs out. **Remove engine** returns the Steam engine to the backpack.
+
+### Automaton
+
+Read **Forbidden steam discoveries** to learn the Automaton plans for the settlement.
+The book is a separate Town order under **Schematics** at the Trading post once its Goal Log entry appears.
+
+1. Cast two **Automaton frame castings** at the Industrial coke furnace. Each takes three Steel bars and one Coke.
+2. Shape two **Automaton fittings** at the powered Steam press, with one Steel sheet per fitting.
+3. Choose **Build Automaton** at the Workshop and stock the receiving shelf with the castings, fittings and one Steam engine.
+4. Choose **Assemble** to build the frame, fit the fittings and install the Steam engine. A Skilled worker assigned to **Assemble Automaton** can do each step.
+5. Choose **Move Automaton out** when the exit is clear. Select the finished Automaton, choose **Move**, then select a nearby point with a clear path over dry ground.
 
 ## Pier
 

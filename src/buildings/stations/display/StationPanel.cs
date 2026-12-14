@@ -32,7 +32,10 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         var slotted = world.SlotRules(thing.Kind);
         if (slotted.Length > 0) ToolSlots(slotted);
         var steamPress = thing.SteamPress;
-        if (steamPress != null) SteamPressControls(steamPress);
+        if (steamPress != null) {
+            SteamPressControls(steamPress);
+            RedrawOnChange(() => world.Automatons.Known);
+        }
         if (thing.Kind == ThingKind.Bench) headingIcon.TooltipText = $"Works {world.Data.BenchSpeed:0.#}× as fast as by hand, at the speed of the slotted tool, or of the one you carry while you work it. Someone has to work it.";
         string? openOn = opened ? null : world.Selected(thing);
         opened = true;

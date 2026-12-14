@@ -231,6 +231,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `src/buildings/workshop/display/WorkshopProp.cs` — timber posts and low walls, concrete joints and lane markings, a corrugated canopy and a receiving shelf.
 - `src/items/steam_engine/display/SteamEngineShape.cs` — a steel base with mounting feet, a cast cylinder, a spoked flywheel and a copper valve on the fittings. The engine's completed pieces appear as the Workshop fits them. The same cylinder, flywheel and engine supply the inventory icons.
   The shelf displays the actual stock. The assembly mount follows the checkout route and the current step's visible component travels from its shelf cell to its fitting point.
+- `src/actors/automaton/display/AutomatonShape.cs` — low steel track frames, pressed fittings and a full-size Steam engine on the exposed mount. The Workshop and the released actor share its model. The frame casting and fittings have their own stock and icon meshes.
 
 - `src/piers/display/PierProp.cs` — individual timber planks, stone brick footings and a staggered low shed wall, with three mooring cleats and
   an open-front shed with a bench, tools and a slip into the sea. The raised deck clears high tide. The roof stays in place as the builder works inside the open-front shed.

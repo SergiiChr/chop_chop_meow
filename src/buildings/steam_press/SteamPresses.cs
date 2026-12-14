@@ -10,7 +10,7 @@ internal sealed class SteamPresses(World world) {
     internal const float Footprint = 1.2f, StandReach = .24f;
     internal static readonly Vector2 WorkStand = new(0, 1.22f);
 
-    internal bool Known => world.SteamEngines.Known && world.HadItself(SteamEngines.Item);
+    internal bool Known => world.Workshops.Known(SteamEngines.Item) && world.HadItself(SteamEngines.Item);
     internal static Vector2 Stand(Thing press) => press.ToWorld(WorkStand);
 
     internal static string? Short(Thing press, bool free) {

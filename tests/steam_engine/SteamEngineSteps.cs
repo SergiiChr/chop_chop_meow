@@ -13,7 +13,7 @@ internal static class SteamEngineSteps {
         Give(world, Schematics.SteamTechnologyBook);
         TemporarilyDiscover(world, Schematics.SteamTechnologyBook);
         world.Schematics.Read(Schematics.SteamTechnologyBook);
-        Require(world.SteamEngines.Known, "Reading the delivered Steam technology book should unlock engine assembly.");
+        Require(world.Workshops.Known(SteamEngines.Item), "Reading the delivered Steam technology book should unlock engine assembly.");
     }
 
     internal static void MakeSteelFromGatheredOre(World world) {
@@ -78,8 +78,8 @@ internal static class SteamEngineSteps {
     }
 
     internal static void StartAssembly(World world, Thing workshop) {
-        world.Player = SteamEngines.Stand(workshop);
-        world.SteamEngines.Start(workshop);
+        world.Player = Workshops.Stand(workshop, SteamEngines.Item);
+        world.Workshops.StartOrder(workshop, SteamEngines.Item);
         Require(workshop.WorkshopWork is { Project: SteamEngines.Item, Step: 0, Progress: 0 },
             "The Workshop should start an engine at the base step.");
     }
@@ -90,8 +90,8 @@ internal static class SteamEngineSteps {
     }
 
     internal static void FinishStep(World world, Thing workshop, int step) {
-        world.Player = SteamEngines.Stand(workshop);
-        world.SteamEngines.Operate(workshop, step);
+        world.Player = Workshops.Stand(workshop, SteamEngines.Item);
+        world.Workshops.Operate(workshop, SteamEngines.Item, step);
         SafeTick(world, 7, until: () => workshop.WorkshopWork?.Step != step);
         Require(workshop.WorkshopWork?.Step != step, $"The player should finish Steam engine step {step}.");
     }

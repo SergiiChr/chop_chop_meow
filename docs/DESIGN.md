@@ -175,6 +175,8 @@ Simulation and data:
 | `src/buildings/workshop/Workshops.cs`, `src/buildings/workshop/WorkshopHaul.cs` | Workshop stage work, shelf deliveries and checkout |
 | `src/buildings/workshop/model/WorkshopSite.cs` | Workshop footprint, standing positions and checkout route |
 | `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
+| `src/actors/automaton/Automatons.cs`, `src/actors/automaton/model/AutomatonState.cs` | Automaton checkout, engine and movement |
+| `src/actors/automaton/display/` | Automaton model, movement control and export review |
 | `src/items/steam_engine/` | Steam engine assembly, fitted engine and power supply, and cast-part models |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far a mine is built |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
@@ -2556,7 +2558,7 @@ To add a product, register a stable project id in `GameData.WorkshopProjects` an
 Give a step with a visible component its item id and fitting position in Workshop coordinates.
 Draw the product's stages under `WorkshopProp.AssemblyMount`. The mount moves the assembled model from the bay center to `WorkshopSite.Checkout`.
 Use the largest assembly's full size when checking the 3.2 × 4.8 × 2.6 m envelope and the room for operators on either side.
-The product's job owns unlocks, tools, operator eligibility and assignment. It calls `Workshops.Start` to reserve the bay and only its active operator advances `Workshops.Work` on the host.
+`Workshops.StartOrder` checks the project schematic and reserves the bay. The active player or Skilled worker advances `Workshops.Work` on the host. The Workshop sends the active operator id so the view can pose them at the assembly.
 Keep parts with a persistent identity in the product's own slots. The receiving shelf supplies the counted materials for each step.
 For rails, parking, service and other output rules, the product checks its destination before starting checkout. It supplies the final handoff to `Workshops.Release` and accepts only once the output exists at the rotated checkout point.
 A refused handoff leaves the assembly available to retry.
@@ -2588,6 +2590,19 @@ A batch already made has to fit in the output slots before the host records its 
 Add press-only products under `GameData.Recipes` with `ThingKind.SteamPress` as their station. Their recipe board, input slots, queue, operator, and output use the standard station controls.
 The first successful output records `SteamPresses.FirstBatch` once for the settlement. It can be read through `World.Reached` as a saved milestone.
 The host records the operator for the view. A load restores material, engine supply and progress, and resolves the next operator on its first work tick.
+
+### Automaton
+
+`Schematics.RevealForbiddenSteamDiscoveries` opens the separate Town listing and the Goal Log entry. The progression event that calls it is open.
+Reading the delivered book makes the Automaton frame mold, the press-only fittings and the Workshop order available to the settlement.
+The Industrial coke furnace casts two solid frame parts in separate pours. The Steam press shapes the fittings while it has a fitted engine, both supplies and an operator.
+The Workshop spends these parts as each stage starts, followed by a Steam engine. Its assembly uses the same one-operator rules as the Steam engine project.
+
+After work finishes, the complete Automaton travels down the clear apron and becomes a world actor at the rotated checkout point.
+The actor is a `ThingKind.Automaton` with its own stable id, position, rotation and `AutomatonState`. The state holds a fitted `SteamEngineSlot` and the current directed move.
+Saves and network Thing entries carry both. The host uses `Automatons.Travel` to advance a straight leg over dry ground and reports movement, arrival or blockage.
+The model is 1.38 m wide, 1.68 m long and 1.49 m high including the engine. Movement checks a 1.09 m clearance radius around its center.
+A player's Move order can send it up to 9 m at 1.25 m/s. The position and engine slot provide the starting point for work assignments and service.
 
 ### Pier and dry dock
 

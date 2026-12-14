@@ -50,6 +50,7 @@ public sealed class RecipeDef {
     public required RecipeGroup Group { get; set; }
     /// <summary>The station that makes it, or null for a recipe made only by hand.</summary>
     public ThingKind? Station { get; set; }
+    public string? Schematic { get; init; }
     /// <summary>Whether this station can make the recipe, including Anvil work a Steam press can do.</summary>
     internal bool At(ThingKind station) => Station == station || Station == ThingKind.Anvil && station == ThingKind.SteamPress;
     /// <summary>What a batch takes. The first is the one the product is made out of, which the recipe map hangs it under.</summary>
@@ -304,8 +305,9 @@ public sealed partial class GameData {
     private void Validate() {
         if (DaySeconds <= 0 || MorningFerrySeconds <= 0 || GatherSeconds <= 0 || DuskStarts <= 0 || NightStarts >= 1 || LunchHour < 6 || LunchHour + 1 > 6 + DuskStarts * 24 || RespawnSeconds < 0 || HungerHours <= 0 || ThirstHours <= 0 || CampfireHours <= 0 || MoonCycleDays <= 0 || BerryRegrowHours <= 0 || HireOffers.Count == 0 || HireOffers.Exists(o => o.Upfront < 0 || o.Wage < 0) || SightRadius <= 0 || CrateCapacity <= 0 || PackSeconds <= 0 || BenchSpeed <= 0 || SprintSpeed < 1 || SprintDrain < 1 || WalkSpeed <= 0 || GravelSpeed < 1 || WolfChase <= 1 || WolvesPerDen < 1 || WolfHealth <= 0 || WolfBite <= 0 || WolfTrot <= 0 || WolfSightRange <= 0 || WolfSightRange >= SmellRadius || HowlRadius <= 0 || LoneHowlSeconds <= 0 || PackHowlSeconds <= 0 || WolfRetreatStarts <= NightStarts || !Items.ContainsKey(World.Crate) || !Items.ContainsKey(Water.Empty) || !Items.ContainsKey(Water.Full))
             throw new InvalidOperationException("Invalid time or economy balance in GameData.");
+        bool HasSchematic(string? book) => book == null || Market.Goods.TryGetValue(book, out var listing) && listing.SchematicGoal != null;
         foreach (var (id, casting) in Castings)
-            if (casting.SteelBars <= 0 || casting.Coke <= 0 || !(casting.MeltSeconds > 0 && float.IsFinite(casting.MeltSeconds))
+            if (!HasSchematic(casting.Schematic) || casting.SteelBars <= 0 || casting.Coke <= 0 || !(casting.MeltSeconds > 0 && float.IsFinite(casting.MeltSeconds))
                 || (casting.HeavyPart is ThingKind part ? HeavyLoad.Of(part) == null || part.Id() != id : !Items.ContainsKey(id)))
                 throw new InvalidOperationException($"Invalid casting mold: {id}.");
         foreach (var building in Buildings) {
@@ -325,6 +327,8 @@ public sealed partial class GameData {
             var r = recipe.Value;
             bool tool = r.Tool == "" || Items.Values.Any(r.MadeWith)
                 || !r.Hand && r.Station is ThingKind fitted && FixedTool(fitted, r.Tool) != null;
+            if (!HasSchematic(r.Schematic) || r.Schematic != null && r.Hand)
+                throw new InvalidOperationException($"Invalid schematic for recipe: {recipe.Key}.");
             if (r.At(ThingKind.SteamPress) && (r.Burns || r.Station == ThingKind.SteamPress && (r.Tool != "" || r.Hand)))
                 throw new InvalidOperationException($"{recipe.Key}: the Steam press uses its engine and built-in dies.");
             if (r.Twists && (r.Station != ThingKind.Bench || r.Tool != "hammer")) throw new InvalidOperationException($"{recipe.Key}: only a bench recipe made with a hammer is twisted by hand between blows.");
@@ -353,7 +357,7 @@ public sealed partial class GameData {
         if (PierMaterials.Concat(BoatMaterials).Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0))
             throw new InvalidOperationException("Invalid Pier or boat materials in GameData.");
         foreach (var (id, project) in WorkshopProjects)
-            if (id.Length == 0 || project.Name.Length == 0 || project.Steps.Length == 0 ||
+            if (!HasSchematic(project.Schematic) || id.Length == 0 || project.Name.Length == 0 || project.Steps.Length == 0 ||
                 project.Steps.Any(step => step.Name.Length == 0 || !float.IsFinite(step.Seconds) || step.Seconds <= 0
                     || step.Materials.Any(part => !Items.ContainsKey(part.Key) || part.Value <= 0)
                     || step.Component != null && (!step.Materials.ContainsKey(step.Component) || !step.ComponentAt.IsFinite())))
@@ -570,6 +574,7 @@ public sealed partial class GameData {
         return kind switch {
             ThingKind.Barrel => Items[Barrel.Item].Name,
             ThingKind.Boat => "Boat",
+            ThingKind.Automaton => "Automaton",
             ThingKind.TunnelSpot => "Explosive spot",
             ThingKind.TunnelFuse => "Tunnel fuse",
             ThingKind.Tree => "Tree",

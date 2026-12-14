@@ -12,9 +12,11 @@ internal static class SchematicBookShape {
 
     private static readonly StandardMaterial3D SteamLeather = Cloth("315d56", .88f);
 
-    internal static Node3D Icon(bool steam = false) {
+    private static readonly StandardMaterial3D ForbiddenLeather = Cloth("62383d", .9f);
+
+    internal static Node3D Icon(bool steam = false, bool forbidden = false) {
         var book = new Node3D();
-        var cover = steam ? SteamLeather : Leather;
+        var cover = forbidden ? ForbiddenLeather : steam ? SteamLeather : Leather;
         Box(book, new Vector3(.245f, .014f, .334f), new Vector3(0, .068f, 0), cover);
         Box(book, new Vector3(.245f, .014f, .334f), new Vector3(0, .009f, 0), cover);
         Box(book, new Vector3(.226f, .056f, .31f), new Vector3(-.005f, .039f, 0), Paper);

@@ -9,6 +9,7 @@ public sealed partial class GameData {
         [IndustrialCokeFurnace.Beam] = new(SteelBars: 6, Coke: 1, MeltSeconds: 14, HeavyPart: ThingKind.SteelBeam),
         [SteamEngines.Cylinder] = new(SteelBars: 2, Coke: 1, MeltSeconds: 10),
         [SteamEngines.Flywheel] = new(SteelBars: 2, Coke: 1, MeltSeconds: 10),
+        [Automatons.FrameCasting] = new(SteelBars: 3, Coke: 1, MeltSeconds: 12, Schematic: Schematics.ForbiddenSteamDiscoveries),
     };
     internal Dictionary<string, WorkshopProject> WorkshopProjects { get; } = new(StringComparer.Ordinal) {
         [SteamEngines.Item] = new("Steam engine", [
@@ -16,7 +17,12 @@ public sealed partial class GameData {
             new("Fit the Steam cylinder", 5, new() { [SteamEngines.Cylinder] = 1 }, SteamEngines.Cylinder, SteamEngines.CylinderAt),
             new("Fit the Steam flywheel", 5, new() { [SteamEngines.Flywheel] = 1 }, SteamEngines.Flywheel, SteamEngines.FlywheelAt),
             new("Connect the Steel fittings", 4, new() { ["steel_parts"] = 2 }, "steel_parts", new(-.20f, .43f, .12f))
-        ])
+        ], Schematics.SteamTechnologyBook),
+        [Automatons.Project] = new("Automaton", [
+            new("Build the Automaton frame", 12, new() { [Automatons.FrameCasting] = 2 }, Automatons.FrameCasting, new(0, .48f, .15f)),
+            new("Fit the Automaton fittings", 10, new() { [Automatons.Fittings] = 2 }, Automatons.Fittings, new(-.53f, .68f, .42f)),
+            new("Install the Steam engine", 14, new() { [SteamEngines.Item] = 1 }, SteamEngines.Item, Automatons.EngineMount)
+        ], Schematics.ForbiddenSteamDiscoveries)
     };
     public List<HireOffer> HireOffers { get; } = new() { new() { Upfront = 60, Wage = 18 }, new() { Upfront = 30, Wage = 22 }, new() { Upfront = 0, Wage = 26 } };
     public MarketDef Market { get; } = new() {
@@ -38,6 +44,7 @@ public sealed partial class GameData {
             [Water.Empty] = new() { Price = 10.5f, Buys = 1 },
             [Schematics.MetalworkingBook] = new() { Price = 60, Buys = 1, SchematicGoal = GoalId.Metalworking },
             [Schematics.SteamTechnologyBook] = new() { Price = 60, Buys = 1, SchematicGoal = GoalId.SteamTechnology },
+            [Schematics.ForbiddenSteamDiscoveries] = new() { Price = 120, Buys = 1, SchematicGoal = GoalId.ForbiddenSteamDiscoveries },
         },
         CratePrice = 3.15f,
     };
@@ -79,6 +86,8 @@ public sealed partial class GameData {
         ["steel_sheet"] = new() { Name = "Steel sheet", Color = "9cc4dc" },
         [SteamEngines.Cylinder] = new() { Name = "Steam cylinder", Color = "839996", Description = "A cast cylinder for building a Steam engine at the Workshop." },
         [SteamEngines.Flywheel] = new() { Name = "Steam flywheel", Color = "889995", Description = "A cast flywheel for building a Steam engine at the Workshop." },
+        [Automatons.FrameCasting] = new() { Name = "Automaton frame casting", Color = "596b66", Description = "Solid cast steel for the Automaton frame." },
+        [Automatons.Fittings] = new() { Name = "Automaton fittings", Color = "bb8e55", Description = "Shaped at the Steam press for the Automaton frame." },
         [SteamEngines.Item] = new() { Name = "Steam engine", Color = "668f87", Description = "Fits into a machine made for steam power. It needs Coal and water to run." },
         ["wood_hammer"] = new() { Name = "Wooden mallet", Color = "b98552", Tool = "hammer" },
         ["steel_hammer"] = new() { Name = "Steel hammer", Color = "e7c978", Tool = "hammer", Speed = 1.8f, Tier = 2 },
@@ -115,6 +124,7 @@ public sealed partial class GameData {
         [Bucket.Item] = new() { Name = "Steel bucket", Color = "8a9ca5", Tool = Bucket.Item },
         ["crate"] = new() { Name = "Wood crate", Color = "c9a46e" },
         ["nettle"] = new() { Name = "Nettle", Color = "5f8f3e", Description = "It stings but my grandma used to make ropes out of it." },
+        [Schematics.ForbiddenSteamDiscoveries] = new() { Name = "Forbidden steam discoveries", Color = "62383d", Description = "Read it to teach the settlement how to assemble an Automaton." },
         [Schematics.SteamTechnologyBook] = new() { Name = "Steam technology book", Color = "315d56", Description = "Read it to learn how to build a Steam engine. Finish one to unlock the Steam press." },
         [Schematics.MetalworkingBook] = new() { Name = "Metalworking book", Color = "924e31", Description = "Plans for making Coke and casting steel. Read it to teach the whole settlement." },
         ["nettle_rope"] = new() { Name = "Nettle rope", Color = "b9b27a" },
@@ -161,6 +171,9 @@ public sealed partial class GameData {
         [SteamEngines.Cylinder] = new() { How = "Cast at the Industrial coke furnace.", From = new() { IndustrialCokeFurnace.SteelBar }, Also = new() { BeehiveCokeOven.Coke } },
         [SteamEngines.Flywheel] = new() { How = "Cast at the Industrial coke furnace.", From = new() { IndustrialCokeFurnace.SteelBar }, Also = new() { BeehiveCokeOven.Coke } },
         [SteamEngines.Item] = new() { How = "Read the Steam technology book and assemble at a Workshop.", From = new() { SteamEngines.Cylinder, SteamEngines.Flywheel }, Also = new() { "steel_parts", "steel_sheet" } },
+        [Automatons.FrameCasting] = new() { How = "Cast at the Industrial coke furnace after reading Forbidden steam discoveries.", From = new() { IndustrialCokeFurnace.SteelBar }, Also = new() { BeehiveCokeOven.Coke } },
+        [Automatons.Project] = new() { MapName = "Automaton", How = "Read Forbidden steam discoveries and assemble in the Workshop.", From = new() { Automatons.FrameCasting }, Also = new() { Automatons.Fittings, SteamEngines.Item } },
+        [Schematics.ForbiddenSteamDiscoveries] = new() { How = "Order it under Schematics at the Trading post" },
         [Schematics.SteamTechnologyBook] = new() { How = "Order it under Schematics at the Trading post" },
         [Schematics.MetalworkingBook] = new() { How = "Order it under Schematics at the Trading post" },
         ["wood"] = new() { How = "Cut a felled Log with an axe, pick up sticks, or dig up stumps" },
@@ -197,7 +210,7 @@ public sealed partial class GameData {
         new() { Title = "Food", Roots = new() { "berries", "raw_meat", "wheat_seeds" } },
         new() { Title = "Farm", Roots = new() { "leaves", "grass" } },
         new() { Title = "Nettle and firebugs", Roots = new() { "nettle", "firebug" } },
-        new() { Title = "Trade", Roots = new() { Inventory.Coins, Schematics.MetalworkingBook, Schematics.SteamTechnologyBook } },
+        new() { Title = "Trade", Roots = new() { Inventory.Coins, Schematics.MetalworkingBook, Schematics.SteamTechnologyBook, Schematics.ForbiddenSteamDiscoveries } },
     };
     public Dictionary<string, RecipeDef> Recipes { get; } = new() {
         [BeehiveCokeOven.Coke] = new() { Name = "Coke", Group = RecipeGroup.Materials, Station = ThingKind.BeehiveCokeOven, Inputs = new() { [BeehiveCokeOven.Coal] = BeehiveCokeOven.CoalPerBatch }, Output = BeehiveCokeOven.Coke, Amount = BeehiveCokeOven.CokePerBatch, Seconds = BeehiveCokeOven.BatchSeconds },
@@ -211,6 +224,7 @@ public sealed partial class GameData {
         ["steel_parts"] = new() { Name = "Steel parts", Group = RecipeGroup.Materials, Station = ThingKind.Anvil, Tool = "hammer", Tier = 2, Inputs = new() { ["steel_bar"] = 1 }, Output = "steel_parts", Amount = 1, Seconds = 5 },
         ["steel_sheet"] = new() { Name = "Steel sheets", Group = RecipeGroup.Materials, Station = ThingKind.Anvil, Tool = "hammer", Tier = 2, Inputs = new() { ["steel_bar"] = 1 }, Output = "steel_sheet", Amount = 2, Seconds = 5 },
         ["tin_sheet"] = new() { Name = "Tin sheets", Group = RecipeGroup.Materials, Station = ThingKind.Anvil, Tool = "hammer", Tier = 2, Inputs = new() { ["tin_bar"] = 1 }, Output = "tin_sheet", Amount = 2, Seconds = 5 },
+        [Automatons.Fittings] = new() { Name = "Automaton fittings", Group = RecipeGroup.Materials, Station = ThingKind.SteamPress, Schematic = Schematics.ForbiddenSteamDiscoveries, Inputs = new() { ["steel_sheet"] = 1 }, Output = Automatons.Fittings, Seconds = 9 },
         ["stone_chisel"] = new() { Name = "Stone chisel", Group = RecipeGroup.Tools, Hand = true, Inputs = new() { ["stone"] = 2 }, Output = "stone_chisel", Amount = 1, Seconds = 8 },
         ["torch"] = new() { Name = "Torch", Group = RecipeGroup.Tools, Station = ThingKind.Bench, Hand = true, Tool = "chisel", Inputs = new() { ["wood"] = 3 }, Output = "torch", Amount = 1, Seconds = 10 },
         ["planks"] = new() { Name = "Wood planks", Group = RecipeGroup.Materials, Station = ThingKind.Bench, Hand = true, Tool = "chisel", Inputs = new() { ["wood"] = 1 }, Output = "planks", Amount = 4, Seconds = 10 },

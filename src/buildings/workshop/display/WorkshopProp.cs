@@ -22,7 +22,8 @@ internal sealed class WorkshopProp : Prop {
     private string? componentItem;
 
     internal readonly Node3D AssemblyMount;
-    private readonly SteamEngineShape steamEngine;
+    private readonly SteamEngineShape steamEngine, carriedEngine;
+    private readonly AutomatonShape automaton;
     private static readonly Aabb floorPick = new(new Vector3(-WorkshopSite.HalfWidth, -.1f, -WorkshopSite.HalfLength),
         new Vector3(2 * WorkshopSite.HalfWidth, .16f, 2 * WorkshopSite.HalfLength));
     private static readonly Aabb roofPick = new(new Vector3(-3.67f, 2.28f, -4.33f), new Vector3(1.38f, .44f, 8.61f));
@@ -80,6 +81,10 @@ internal sealed class WorkshopProp : Prop {
         AssemblyMount = Pivot(Body, Vector3.Zero);
         steamEngine = new SteamEngineShape(AssemblyMount);
         steamEngine.ShowCompletedSteps(-1);
+        automaton = new AutomatonShape(AssemblyMount);
+        automaton.ShowCompletedSteps(-1);
+        carriedEngine = new SteamEngineShape(Body);
+        carriedEngine.Root.Hide();
     }
 
     private void Pad(Rect2 rectangle, float bottom, float top, Material material) {
@@ -125,17 +130,39 @@ internal sealed class WorkshopProp : Prop {
         var project = work == null ? null : workshops.Project(thing);
         int engineSteps = work?.Project == SteamEngines.Item ? work.Step : -1;
         steamEngine.ShowCompletedSteps(engineSteps);
+        automaton.ShowCompletedSteps(work?.Project == Automatons.Project ? work.Step : -1);
+        carriedEngine.Root.Hide();
         if (work == null || project == null) { ShowPiece(component, null, ref componentItem); AssemblyMount.Visible = false; return; }
         AssemblyMount.Visible = true;
         var at = Workshops.AssemblyOffset(work, project);
         AssemblyMount.Position = new Vector3(at.X, 0, at.Y);
         const float transferShare = .45f;
         var step = work.ComponentSlot.HasValue ? workshops.Step(thing) : null;
-        ShowPiece(component, step?.Component, ref componentItem);
+        bool fittingEngine = step?.Component == SteamEngines.Item;
+        ShowPiece(component, fittingEngine ? null : step?.Component, ref componentItem);
         if (step == null || work.ComponentSlot is not int slot || (uint)slot >= Workshops.ShelfSlots) return;
         float share = Math.Min(1, work.Progress / transferShare);
         var start = shelf[slot].Position;
-        component.Position = start.Lerp(step.ComponentAt, share) + Vector3.Up * (.25f * Mathf.Sin(Mathf.Pi * share));
+        var position = start.Lerp(step.ComponentAt, share) + Vector3.Up * (.25f * Mathf.Sin(Mathf.Pi * share));
+        if (fittingEngine) {
+            carriedEngine.Root.Position = position;
+            carriedEngine.Root.Show();
+        } else component.Position = position;
+    }
+
+    internal void PoseOperator(ActorRig rig, WorkshopWork work) {
+        float share = Mathf.SmoothStep(0, .05f, work.Progress) * (1 - Mathf.SmoothStep(.94f, 1, work.Progress));
+        float lift = .055f * Mathf.Sin(work.Progress * Mathf.Tau * 4);
+        float height = work.Step == 2 ? .99f : .67f;
+        // The work spot is alongside the mounting rail. Hands reach the near edge of the assembly.
+        var left = Body.ToGlobal(new Vector3(-.58f, height, .43f));
+        var right = Body.ToGlobal(new Vector3(-.54f, height + lift, -.03f));
+        var facing = Body.GlobalBasis.X;
+        rig.Root.GlobalRotation = new Vector3(0, ActorAnimation.Yaw(new Vector2(facing.X, facing.Z), 0), 0);
+        var standing = rig.ShownPose;
+        var fittingPose = ActorAnimation.OnFeet(new Pose(Lean: 24, Head: 18, Hips: .70f), .07f, -.07f);
+        rig.Show(Pose.Lerp(standing, fittingPose, share), null, false);
+        rig.ReachGripPair(rig.Root.ToLocal(left), rig.Root.ToLocal(right), share);
     }
 
     internal bool Pick(Vector3 origin, Vector3 direction, out float distance) {

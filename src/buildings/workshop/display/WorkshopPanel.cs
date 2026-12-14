@@ -7,49 +7,55 @@ internal partial class WorkshopPanel(PageTools tools, Thing workshop) : ThingPag
     public override bool OpensBackpack => true;
 
     protected override void Body() {
-        RedrawOnChange(() => (thing.WorkshopWork?.Project, thing.WorkshopWork?.Step, world.SteamEngines.Known));
+        RedrawOnChange(() => (thing.WorkshopWork?.Project, thing.WorkshopWork?.Step,
+            world.Workshops.Known(SteamEngines.Item), world.Automatons.Known));
         if (world.Workshops.Project(thing) is { } project) {
             AddLabel(project.Name, 16);
             var step = world.Workshops.Step(thing);
-            string name = step?.Name ?? "Move the assembly out";
-            Well(ProcessRow.ProgressColumn(live, name, () => thing.WorkshopWork?.Progress ?? 0));
+            Well(ProcessRow.ProgressColumn(live, step?.Name ?? "Move the assembly out", () => thing.WorkshopWork?.Progress ?? 0));
             if (step != null) {
                 var needs = Style.Wrapped("", 14, Style.Beige);
                 AddChild(needs);
                 string requirements = $"Needs {world.Goods(step.Materials)} on the receiving shelf.";
                 live.Watch(() => thing.WorkshopWork?.Progress == 0 && !thing.Inventory.Has(step.Materials),
                     waiting => { needs.Text = waiting ? requirements : ""; needs.Visible = waiting; });
-            } else if (!SteamEngines.Active(thing)) {
-                var blocked = Style.Wrapped("Clear the Workshop’s exit.", 14, Style.Beige);
-                AddChild(blocked);
-                live.Watch(() => !world.Workshops.ExitClear(thing), value => blocked.Visible = value);
             }
-            if (SteamEngines.Active(thing)) {
-                int index = thing.WorkshopWork!.Step;
-                var work = kit.Button(step == null ? "Move engine out" : "Assemble", () => panel.Player.AssembleSteamEngine(thing, index));
-                work.Name = "assemble_steam_engine";
+            string id = thing.WorkshopWork!.Project;
+            if (world.Workshops.Known(id)) {
+                int index = thing.WorkshopWork.Step;
+                string label = step != null ? "Assemble" : id == Automatons.Project ? "Move Automaton out" : "Move engine out";
+                var work = kit.Button(label, () => panel.Player.OperateWorkshop(thing, id, index));
+                work.Name = "assemble_" + id;
                 AddChild(work);
                 var blocked = step == null ? Style.Wrapped("", 14, Style.Beige) : null;
                 if (blocked != null) AddChild(blocked);
-                live.Watch(() => world.SteamEngines.Blocked(thing), reason => {
+                live.Watch(() => world.Workshops.Blocked(thing, id), reason => {
                     work.Disabled = reason != null;
                     work.TooltipText = reason ?? "";
                     if (blocked == null) return;
                     blocked.Text = reason ?? "";
                     blocked.Visible = reason != null;
                 });
+            } else if (step == null) {
+                var blocked = Style.Wrapped("Clear the Workshop’s exit.", 14, Style.Beige);
+                AddChild(blocked);
+                live.Watch(() => !world.Workshops.ExitClear(thing), value => blocked.Visible = value);
             }
         } else {
             AddLabel("The assembly bay is empty.", 14, Style.Beige);
-            if (world.SteamEngines.Known) {
-                var start = kit.Button("Build Steam engine", () => world.SteamEngines.Start(thing));
-                start.Name = "start_steam_engine";
-                AddChild(start);
-            }
+            Order(SteamEngines.Item, "Build Steam engine");
+            Order(Automatons.Project, "Build Automaton");
         }
         AddLabel("Receiving shelf", 16);
         Well(StorageGrid(Workshops.ShelfSlots));
         StoreBagGrid();
         JobButtons();
+    }
+
+    private void Order(string project, string label) {
+        if (!world.Workshops.Known(project)) return;
+        var start = kit.Button(label, () => world.Workshops.StartOrder(thing, project));
+        start.Name = "start_" + project;
+        AddChild(start);
     }
 }
