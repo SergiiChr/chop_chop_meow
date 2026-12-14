@@ -44,6 +44,11 @@ public partial class Game {
         await Until(() => world.Me.BoatId != 0 && world.Player.DistanceTo(School) < 3 && world.Backpack[FishNets.Item] == 1,
             "the guest seeing the school within reach and the net in their backpack");
         world.SelectInHand(FishNets.Item);
+        // The camera follows the drawn rider. Wait for rendering to catch up with the fixture's jump from the dock.
+        await Until(() => {
+            var feet = view.PlayerRig.Root.GlobalPosition;
+            return new Vector2(feet.X, feet.Z).DistanceTo(world.Player) < .35f;
+        }, "the drawn rower reaching the school before aiming at it");
         await RightClick(School, Beach.LevelAtTide(world.Beach.Tide));
         await Until(() => world.FishNets.Deployed.Count == 1 && world.Backpack[FishNets.Item] == 0,
             "the guest seeing their net set by real right mouse input");
