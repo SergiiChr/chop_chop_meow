@@ -52,6 +52,8 @@ internal static class ItemShape {
         ["tin_can"] = new(f => OpenCan(f, true), Tin, .42f, Piece: f => SixPack(f, one => OpenCan(one, false))),
         ["canned_jam"] = new(f => Can(f, BerryJam.Color, "8f2436"), Tin, .42f, Piece: f => SixPack(f, one => Can(one, BerryJam.Color, null, false))),
         ["canned_meat_stew"] = new(f => Can(f, "c07a48", "7a4a26"), Tin, .42f, Piece: f => SixPack(f, one => Can(one, "c07a48", null, false))),
+        [FishPreparation.CannedFish] = new(f => Can(f, FishPreparation.CannedColor, "2c536b"), Tin, .42f,
+            Piece: f => SixPack(f, one => Can(one, FishPreparation.CannedColor, null, false))),
         // Casings and shells show as three, two standing and one lying, and heap one by one.
         [Shotguns.Casing] = new(f => Shells(f, false), Steel, .2f, Lay.Loose, .6f),
         [Shotguns.Shell] = new(f => Shells(f, true), Steel, .2f, Lay.Loose, .6f),
@@ -68,6 +70,7 @@ internal static class ItemShape {
         ["firebug"] = new(f => Firebug(f, true), Glossy, .2f, Lay.Loose, .7f, Piece: f => Firebug(f, false)),
         [FishingRod.Item] = new(f => Lighter(f, FishingRodShape.Build(), Basis.Identity), Plain, Lay: Lay.Rows),
         [FishingRod.RawFish] = new(f => Lighter(f, FishingGoodsShape.Fish(), new Basis(Vector3.Right, Mathf.Pi / 2)), Glossy, .48f, Lay.Loose),
+        [FishPreparation.CookedFish] = new(f => Lighter(f, FishingGoodsShape.Fish(cooked: true), new Basis(Vector3.Right, Mathf.Pi / 2)), Plain, .48f, Lay.Loose),
         [FishingRod.Worm] = new(f => Lighter(f, FishingGoodsShape.Worm(), Basis.Identity), Plain, .24f, Lay.Loose,
             Piece: f => Lighter(f, FishingGoodsShape.Worm(detailed: false), Basis.Identity)),
         [FishingRod.NettleFishLine] = new(f => Lighter(f, FishingGoodsShape.Line(), Basis.Identity), Plain, .23f, Lay.Rows,

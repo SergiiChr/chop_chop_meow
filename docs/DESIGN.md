@@ -412,6 +412,7 @@ Rendering and sound:
 | `src/actors/display/Footsteps.cs` | Which footstep sound the ground gives at a spot |
 | `src/fishing/display/FishSchoolView.cs` | The fish school patches the water shader draws as moving shadows |
 | `src/fishing/FishingRod.cs`, `src/fishing/model/FishingCast.cs` | Bait, casts, bite timing and the starter rod's line |
+| `src/fishing/FishPreparation.cs`, `src/fishing/model/FishPreparationBalance.cs` | Cooked fish and Canned fish, and the batch quantities and nutrition required to register their recipes |
 | `src/fishing/display/FishingRodView.cs`, `src/fishing/display/FishingHud.cs` | The rod, line and bobber on the water, and the player's bite cue |
 | `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
 | `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
@@ -2483,6 +2484,13 @@ Digging ground, digging up an object, and gathering from a leaf spot each give t
 Reeling during the bite window gives one Raw fish, from either the lake or sea.
 Reeling a larger fish starts a brief fight and commits the snapped line to the rod. Reeling before the bite or missing the bite leaves no catch.
 `FishingRod.Restring` takes one Nettle fish line from the backpack and clears the rod's snapped line. The bench makes five line from one Nettle rope.
+
+### Fish preparation
+
+With a fish preparation balance supplied, the Cooking table cooks Raw fish over fuel and the Canning station seals Cooked fish in tin cans over fuel.
+The Recipe map follows Raw fish through Cooked fish to Canned fish.
+The Canned fish item uses the same canned food definition as jam and stew, so the personal winter supply reads its nutrition from the cans in the player's backpack.
+The settlement has no fish preparation balance or Town trade entry for fish. The check fixture supplies batch quantities and nutrition to exercise the two recipes.
 The server checks access, the selected rod and the bite window. Updates carry the bobber and bite deadline, and the backpack update carries the rod's line.
 An active cast ends when a save loads or its player leaves. The rod's condition and any bait already used carry over.
 
