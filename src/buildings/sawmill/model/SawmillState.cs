@@ -8,7 +8,7 @@ internal enum SawmillMotion { Idle, Feeding, Sawing }
 internal sealed class SawmillState {
     public SteamEngineSlot Engine { get; init; } = new();
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int LogWood { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Planks { get; set; }
+    [JsonIgnore] internal int Planks => LogWood == 0 ? 0 : HandheldSaw.Yield(LogWood);
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float Fed { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double Sawed { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float KickbackLeft { get; set; }

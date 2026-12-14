@@ -106,7 +106,8 @@ public sealed class PlayerControl {
         Stop();
         panel.Close();
         Mode = new ClickMode.CarryDestination(load.Id, withPlayer);
-        kit.Notify(load.Kind == ThingKind.Log ? "Choose open ground or a Sawmill." : "Choose where to set the load down.");
+        kit.Notify(load.Kind == ThingKind.Log && world.ThingsOf(ThingKind.Sawmill).Count > 0
+            ? "Choose open ground or a Sawmill." : "Choose where to set the load down.");
     }
 
     /// <summary>Starts or cancels the walk to this cabin's door from its Enter button.</summary>

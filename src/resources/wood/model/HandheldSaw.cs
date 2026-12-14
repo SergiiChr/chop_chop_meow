@@ -16,8 +16,10 @@ internal static class HandheldSaw {
 
     internal static bool Selected(Thing log, string selected) => log.Kind == ThingKind.Log && selected == Item;
 
-    internal static int Yield(Thing log) =>
-        (int)Math.Clamp(((long)log.Remaining * FullLogPlanks + FullLogWood - 1) / FullLogWood, 1, FullLogPlanks);
+    internal static int Yield(Thing log) => Yield(log.Remaining);
+
+    internal static int Yield(int wood) =>
+        (int)Math.Clamp(((long)wood * FullLogPlanks + FullLogWood - 1) / FullLogWood, 1, FullLogPlanks);
 
     /// <summary>How the player faces along the Log from their nearest end.</summary>
     internal static Vector2 Along(Thing log, Vector2 from) {

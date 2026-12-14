@@ -22,7 +22,6 @@ internal sealed class Sawmill(World world) {
     internal void Receive(Thing mill, Thing log) {
         if (mill.Sawmill is not { LogWood: 0 } state || !world.S.Things.Remove(log)) return;
         state.LogWood = log.Remaining;
-        state.Planks = HandheldSaw.Yield(log);
         mill.BatchNumber++;
         world.Play("place_building", mill.ToWorld(SawmillSite.Intake));
     }
@@ -110,7 +109,7 @@ internal sealed class Sawmill(World world) {
         mill.Inventory.Add(Planks, state.Planks);
         world.Got(Planks);
         world.Play("place_building", mill.ToWorld(SawmillSite.Output));
-        state.LogWood = state.Planks = state.Operator = 0;
+        state.LogWood = state.Operator = 0;
         state.Fed = 0;
         state.Sawed = 0;
         state.Motion = SawmillMotion.Idle;
@@ -125,8 +124,8 @@ internal sealed class Sawmill(World world) {
             && state.Fed is >= 0 and <= 1 && state.Sawed is >= 0 and < 1 && state.KickbackLeft is >= 0 and <= HaltSeconds
             && Enum.IsDefined(state.Motion) && (state.Motion == SawmillMotion.Idle ? state.Operator == 0 : state.Operator > 0)
             && (state.Sawed == 0 || state.Fed == 1) && (state.KickbackLeft == 0 || state.Sawed == CatchAt && state.Motion == SawmillMotion.Idle)
-            && (state.LogWood > 0 ? state.Planks is >= 1 and <= 20
-                : state.LogWood == 0 && state.Planks == 0 && state.Fed == 0 && state.Sawed == 0 && state.Motion == SawmillMotion.Idle);
+            && (state.LogWood > 0 || state.LogWood == 0 && state.Fed == 0 && state.Sawed == 0 && state.Motion == SawmillMotion.Idle)
+            && (state.Motion != SawmillMotion.Sawing || state.Engine.Installed && state.Fed == 1 && state.Sawed > 0);
     }
 
     internal static void ResetCrew(Thing mill) {
