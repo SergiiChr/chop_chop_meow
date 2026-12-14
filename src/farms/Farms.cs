@@ -37,6 +37,7 @@ public sealed class Farms(World world) {
         return true;
     }
 
+    /// <summary>Leaves planted crops as remains when the world enters or loads in winter.</summary>
     internal void ApplySeason(Season season) {
         if (season != Season.Winter) return;
         foreach (var farm in world.ThingsOf(ThingKind.Farm)) Damage(farm, FarmStage.Dead);
