@@ -135,6 +135,8 @@ Simulation and data:
 | `src/Inventory.cs` | Inventories and their filter-aware transfers, the units of a stack that carry properties of their own, such as each firebug's time, and objects found by their key, and the read-only views `World`'s read members hand out: `ItemTotals`, `ListView` and `InventoryView`, and `FilterList`, a filter's entries in the order named |
 | `src/world/model/GameData.cs` | Time, pace and need values, the shapes of the game tables, and the check that they fit together |
 | `src/world/model/GameTables.cs` | Items, buildings, recipes, hiring deals, the market, the mine, the farm and the goals |
+| `src/world/environments/weather/Weather.cs`, `src/world/environments/weather/model/Precipitation.cs` | Daily rain, ground exposure and the time exposed campfires stay lit in heavy rain |
+| `src/world/environments/weather/display/RainView.cs` | Visible rain streaks above ground |
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
 | `src/buildings/model/Removal.cs` | A removal target: a building, gravel path tile or steel pipe tile |
 | `src/paths/GravelPaths.cs` | Gravel path tiles: where one may go, laying and taking one up, and how much faster walkers are on gravel |
@@ -1053,6 +1055,19 @@ It is silent too, since `SightRadius` (20 metres) lies beyond the 16 metres a so
 
 `WorldView` hides wolves, workers and carts outside sight.
 It draws one screen-wide quad after everything else, placing each pixel in the world from the depth buffer: black on unexplored tiles, a grey wash on explored ones, clear inside the sight circle.
+
+### Rain and exposure
+
+Each day has a 10% chance of rain. Of the rainy days, 70% have light rain and 30% have heavy rain.
+Light rain lasts between one and three in-game hours. Heavy rain lasts between two and four.
+The start time is chosen from the hours that let the shower finish by the next dawn.
+The saved settlement seed and world clock give the server, a reloaded save and every connected player the same rain.
+`Weather.RainAt` gives the rain reaching a point or a thing at ground level.
+It uses the same roof check as `Weather.IsExposed`, which also works in clear weather.
+Caves, the tunnel between its mouths and cabin roofs keep rain off the ground they cover. The surface above a cave remains exposed.
+
+An exposed campfire goes out after 15 uninterrupted in-game minutes of heavy rain.
+Its deadline is saved with the campfire. While heavy rain still reaches it, feeding it, stored wood and seated workers cannot relight it.
 
 ### Night and wolves
 

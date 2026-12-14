@@ -18,6 +18,16 @@ internal static class SetupSteps {
     /// </summary>
     public static void HoldTide(World world, float tide) => world.Beach.HeldTide = tide;
 
+    /// <summary>Sets the seed and clock to reach a known day's rain without waiting through unrelated days or drawing a random seed.</summary>
+    public static void SetWeather(World world, int seed, float at) { world.S.WeatherSeed = seed; world.S.Time = at; }
+
+    /// <summary>Returns a step that puts back the clock and seed changed by a rain fixture.</summary>
+    public static Action RestoreWeatherFor(World world) {
+        int seed = world.S.WeatherSeed;
+        float at = world.Time;
+        return () => SetWeather(world, seed, at);
+    }
+
     /// <summary>Whether a backpack holds what a new guest starts with and nothing else.</summary>
     public static bool HoldsNewcomerKit(InventoryView bag) => bag.Count == 2 && bag["steel_axe"] == 1 && bag["empty_bottle"] == 1;
 

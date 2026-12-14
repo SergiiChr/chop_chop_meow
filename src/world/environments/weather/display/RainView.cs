@@ -1,0 +1,77 @@
+using Godot;
+
+namespace ChopChopMeow;
+
+/// <summary>Draws depth-tested rain in the air around the player.</summary>
+internal sealed class RainView {
+    private const int LightDrops = 600, HeavyDrops = 1800;
+    private static readonly StringName Seconds = "seconds";
+    private readonly ShaderMaterial material;
+    private readonly MultiMeshInstance3D drops;
+
+    public RainView(Node3D scene, Node3D warm) {
+        material = new ShaderMaterial { Shader = new Shader { Code = Streaks } };
+        var quad = new QuadMesh { Size = Vector2.One };
+        drops = Build(quad, HeavyDrops);
+        drops.Hide();
+        scene.AddChild(drops);
+        warm.AddChild(Build(quad, 1));
+    }
+
+    private MultiMeshInstance3D Build(QuadMesh quad, int count) {
+        var mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = quad, InstanceCount = count };
+        for (int i = 0; i < count; i++) mesh.SetInstanceTransform(i, Transform3D.Identity);
+        return new MultiMeshInstance3D {
+            Multimesh = mesh, MaterialOverride = material,
+            CustomAabb = new Aabb(new Vector3(-24, -12, -24), new Vector3(48, 28, 48)),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+    }
+
+    public void Update(Precipitation rain, Vector3 position, float elapsed) {
+        bool falling = rain != Precipitation.None;
+        if (falling != drops.Visible) drops.Visible = falling;
+        if (!falling) return;
+        int count = rain == Precipitation.Heavy ? HeavyDrops : LightDrops;
+        if (drops.Multimesh.VisibleInstanceCount != count) drops.Multimesh.VisibleInstanceCount = count;
+        drops.Position = position;
+        material.SetShaderParameter(Seconds, elapsed);
+    }
+
+    private const string Streaks = """
+        shader_type spatial;
+        render_mode unshaded, cull_disabled, skip_vertex_transform, shadows_disabled;
+
+        uniform float seconds;
+        varying float opacity;
+
+        float rain_seed(float seed) {
+            return fract(sin(seed) * 43758.5453);
+        }
+
+        void vertex() {
+            vec3 span = vec3(48.0, 26.0, 48.0);
+            vec3 center = MODEL_MATRIX[3].xyz + vec3(0.0, 2.0, 0.0);
+            float seed = float(INSTANCE_ID) * 2.341 + 1.0;
+            vec3 start = vec3(rain_seed(seed), rain_seed(seed + 43.1), rain_seed(seed + 93.7)) * span;
+            vec3 velocity = vec3(1.35, -11.0, 0.55);
+            // Drops keep their place as the camera moves. Only a drop outside the visible volume wraps around.
+            vec3 offset = mod(start + velocity * seconds - center + span * 0.5, span) - span * 0.5;
+            vec3 edge = abs(offset) / (span * 0.5);
+            float boundary = max(edge.x, max(edge.y, edge.z));
+            vec3 at = (VIEW_MATRIX * vec4(center + offset, 1.0)).xyz;
+            vec3 down = normalize((VIEW_MATRIX * vec4(velocity, 0.0)).xyz);
+            vec3 across = normalize(vec3(-down.y, down.x, 0.0001));
+            float size = rain_seed(seed + 5.0);
+            VERTEX = at + down * (-VERTEX.y * mix(0.18, 0.42, size)) + across * (VERTEX.x * 0.032);
+            opacity = (1.0 - smoothstep(0.73, 1.0, boundary)) * smoothstep(0.5, 2.0, -at.z) * mix(0.24, 0.62, size);
+        }
+
+        void fragment() {
+            ALBEDO = vec3(0.67, 0.78, 0.86);
+            float across = 1.0 - smoothstep(0.16, 0.5, abs(UV.x - 0.5));
+            float along = smoothstep(0.0, 0.25, UV.y) * (1.0 - smoothstep(0.5, 1.0, UV.y));
+            ALPHA = opacity * across * along;
+        }
+        """;
+}
