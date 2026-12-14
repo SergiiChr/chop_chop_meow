@@ -3,11 +3,11 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>The day dial and clock on a plate at the top of the right-hand corner column; the side panel opens below it.</summary>
+/// <summary>The day dial, clock and season at the top of the right-hand corner column; the side panel opens below it.</summary>
 public partial class ClockPlate : PanelContainer {
     private readonly World world;
     private readonly DayDial dial;
-    private readonly Label time;
+    private readonly Label time, season;
     // What the clock shows, so its text is built only when it changes: building it allocates.
     private (int Day, int Minute, bool MoonUp) shown = (-1, -1, false);
 
@@ -22,11 +22,13 @@ public partial class ClockPlate : PanelContainer {
             MouseFilter = MouseFilterEnum.Pass,
         }; column.AddChild(dial);
         time = Style.Heading("", 16); time.HorizontalAlignment = HorizontalAlignment.Center; column.AddChild(time);
+        season = Style.Text("", 14, Style.Rim); season.HorizontalAlignment = HorizontalAlignment.Center; column.AddChild(season);
     }
 
     public void Refresh() {
         var now = (world.Day, Minute: (int)(world.DayPhase * GameData.MinutesPerDay), world.MoonUp);
         if (now == shown) return;
+        if (now.Day != shown.Day) season.Text = $"{world.Season} · {world.DayInSeason}/{SeasonCalendar.DaysPerSeason}";
         shown = now;
         int hour = (int)world.Hour;
         time.Text = $"Day {now.Day} · {hour}:{now.Minute % 60:00}";

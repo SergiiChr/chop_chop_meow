@@ -154,6 +154,13 @@ public partial class GoalLog : VBoxContainer {
             progress.Watch(() => Diary.FoundDays(world.Me), days => found.Text = $"{days} of {DiaryDay.All.Length} pages found");
             return;
         }
+        if (goal.Id == GoalId.WinterFood) {
+            var daysCovered = Style.Text("", 14, Style.Tan, wrap: true);
+            detailBody.AddChild(daysCovered);
+            progress.Watch(() => Math.Floor(world.Goals.CannedFoodDays * 100) / 100, days =>
+                daysCovered.Text = FormattableString.Invariant($"{days:0.##} of {Goals.WinterFoodTargetDays} days covered"));
+            return;
+        }
         if (goal.Id != GoalId.Profit) return;
         var figures = Style.Text("", 14, Style.Tan, wrap: true);
         detailBody.AddChild(figures);
