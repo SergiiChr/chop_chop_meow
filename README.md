@@ -56,6 +56,7 @@ Play accepts Godot arguments after `--`:
 | Option | Effect |
 | --- | --- |
 | `--showcase` | Load a populated review fixture instead of a fresh game |
+| `--showcase --valley-deer browse` | Watch a deer browse a berry bush near camp. Use `slope` for the mountain approach, `tracks` for hoofprints the next morning, or `wolves` and `fewer-wolves` for the two wolf populations. |
 | `--showcase --wolves` | Add a night ambush to that fixture |
 | `--showcase --food-effects` | Show all four food effects under the needs plate, with second laps on health and hunger |
 | `--showcase --lunch` | Show the crew at lunch with the worker overview open |
@@ -1644,6 +1645,13 @@ When the rower steps off alongside a free berth, the boat stays where they tied 
 A small sand island lies out past the middle of the mainland beach. Row out until it appears, land on the sand
 and board the same boat for the return. A shovel gathers 10 sand from each dry square, as on the mainland.
 The tide refills squares it covers on the island's low shelf. Squares above the high-tide line stay stripped.
+
+## Valley deer
+
+Even with wolves in the valley, one or two deer visit from the mountains to feed.
+Deer cross steep slopes you cannot walk on. With fewer wolves, more deer come down and stay longer.
+A deer eats a few berries from the bush it reaches and leaves a trail of split hoofprints beside it.
+The hoofprints last through the following morning.
 
 ## Wolves and night
 
