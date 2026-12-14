@@ -120,14 +120,17 @@ internal sealed class WolfDeer(World world) {
     private static bool Exposed(PlayerState player) => player.RespawnIn <= 0 && player.Health > 0 && player.CaveFloor == null &&
         player.BoatId == 0 && !Doorways.Indoors(player);
 
-    /// <summary>Resumes eating after the intruder gets clear, letting an attack already in the air finish.</summary>
+    /// <summary>Resumes eating after the intruder gets clear, letting a committed bite and its landing finish.</summary>
     internal void CheckGuard(Wolf wolf) {
         if (world.Deer.Find(wolf.DeerId) is not { MeatLeft: > 0 } deer) { EndClaim(wolf); return; }
-        if (WolfSnap.InAir(wolf) || wolf.Pinning || wolf.Tugging || wolf.Side != 0) return;
-        if (world.PlayerById(wolf.Target) is PlayerState target && Exposed(target) && target.Pos.DistanceSquaredTo(deer.Pos) <= GuardLimit * GuardLimit) return;
+        if (world.PlayerById(wolf.Target) is PlayerState target && Exposed(target) &&
+            (target.Pos.DistanceSquaredTo(deer.Pos) <= GuardLimit * GuardLimit || WolfSnap.InAir(wolf) || wolf.Recover > 0 ||
+                wolf.Skid > 0 || wolf.Pinning || wolf.Tugging || wolf.Side != 0)) return;
         int seat = wolf.DeerSeat;
+        float stagger = wolf.Stagger;
         WolfPatrols.Patrol(wolf, wolf.Heading);
         (wolf.Mode, wolf.DeerId, wolf.DeerSeat) = (WolfMode.EatDeer, deer.Id, seat);
+        wolf.Stagger = stagger;
     }
 
     internal void ApproachCarcass(Wolf wolf, float step) {
@@ -135,6 +138,7 @@ internal sealed class WolfDeer(World world) {
         if (wolf.Feeding && Intruder(deer, wolf) is PlayerState target) {
             wolf.Feeding = false;
             wolf.Target = target.Id;
+            wolf.Growled = wolf.Sprinted = true;
             wolf.Route.Clear();
             using (world.ActAs(target)) world.Say("A wolf is guarding the deer.");
             world.Play("wolf_growl_approaching", wolf.Pos);
