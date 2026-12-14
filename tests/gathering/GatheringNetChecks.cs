@@ -10,7 +10,8 @@ namespace ChopChopMeow;
 public partial class Game {
     /// <summary>A guest orders a worker to gather berries from the resource menu and can take the order away again.</summary>
     private NetScene GatheringNetScene => new("gathering", null, HostReceivesTheGuestsGatherOrder, GuestOrdersGatheringFromTheResourceMenu);
-    private NetScene FallenTrunkNetScene => new("fallen trunk", null, HostSeesTheGuestsWood, GuestFellsCutsAndSplitsWood);
+    // Three held axe actions and a visible tree fall take real time before their results travel over the lossy line.
+    private NetScene FallenTrunkNetScene => new("fallen trunk", null, HostSeesTheGuestsWood, GuestFellsCutsAndSplitsWood, Slow: true);
     private static readonly Vector2 TrunkTreeAt = Terrain.Spawn + new Vector2(4, -4);
 
     private async Task HostSeesTheGuestsWood(PlayerState guest) {
