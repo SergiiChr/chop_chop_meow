@@ -237,24 +237,24 @@ public sealed class Mines {
     internal string? WorkBlock(Thing mine) => mine.MineStage switch {
         MineStage.Marked => world.Phrase("Deliver ", materials, " first."),
         MineStage.Supplied => world.BestTool(FittingTool) == null ? "A hammer is required to fit the frame." : null,
-        MineStage.Open when mine.MineRubble > 0 => ExcavationBlock(mine) ?? (world.BestTool(ClearingTool) == null ? "A shovel is required to clear the mine rubble." : null),
-        _ => ExcavationBlock(mine) ?? (world.BestTool(DiggingTool) == null ? "A pickaxe is required to excavate the mine." : null)
+        MineStage.Open when mine.MineRubble > 0 => FaceBlock(mine) ?? (world.BestTool(ClearingTool) == null ? "A shovel is required to clear the mine rubble." : null),
+        _ => FaceBlock(mine) ?? (world.BestTool(DiggingTool) == null ? "A pickaxe is required to excavate the mine." : null)
     };
 
     /// <summary>Why the shared rock face cannot advance.</summary>
-    private string? ExcavationBlock(Thing mine) => Finished(mine) ? "The passage is fully excavated."
+    private string? FaceBlock(Thing mine) => Finished(mine) ? "The passage is fully excavated."
         : mine.MineRubble == 0 && Full(mine) ? "Empty the stone output to keep excavating." : SupportBlock(mine);
 
     /// <summary>Player and worker strikes spend the same progress at the face.</summary>
     internal void Work(Thing mine, float dt) {
         if (mine.MineStage == MineStage.Open) {
             var passage = new MinePassage(mine);
-            if (passage.AtFace(world.Player)) Excavate(mine, dt);
+            if (passage.AtFace(world.Player)) AdvanceFace(mine, dt);
         } else FitFrame(mine, dt);
     }
 
-    private void Excavate(Thing mine, float dt, Worker? miner = null) {
-        if (ExcavationBlock(mine) != null) return;
+    private void AdvanceFace(Thing mine, float dt, Worker? miner = null) {
+        if (FaceBlock(mine) != null) return;
         mine.Progress += dt;
         if (mine.Progress < world.Data.Mine.Seconds) return;
         mine.Progress = 0;
@@ -314,7 +314,7 @@ public sealed class Mines {
             if (fullReported.Add(mine.Id)) world.Say($"The {Name(mine)} has stone and nowhere to carry it.");
             return false;
         }
-        if (!hauling && ExcavationBlock(mine) is string blocked) {
+        if (!hauling && FaceBlock(mine) is string blocked) {
             w.Status = blocked;
             return blocked == MineSupports.Fitting && FetchSupport(w, mine, dt);
         }
@@ -340,7 +340,7 @@ public sealed class Mines {
         } else if (passage.AtFace(w.Pos)) {
             w.Status = clearing ? "Clearing mine rubble" : "Excavating the mine face";
             w.WorkState = WorkerWorkState.Digging;
-            Excavate(mine, dt * w.WorkRate, w);
+            AdvanceFace(mine, dt * w.WorkRate, w);
         }
         return true;
     }

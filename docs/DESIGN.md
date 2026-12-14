@@ -2445,7 +2445,7 @@ Delivering `Mine.Materials` moves it to `MineStage.Supplied`. A player or worker
 The overhead view cuts away roof rock around the passage, and first person shows the ceiling.
 
 Players and up to `Mine.Workers` assigned miners work the same face with pickaxes.
-`Mines.Excavate` advances it by `MinePassage.AdvancePerStone` per piece, up to the rock limit, and puts that stone into the mine output.
+`Mines.AdvanceFace` advances it by `MinePassage.AdvancePerStone` per piece, up to the rock limit, and puts that stone into the mine output when excavating fresh rock.
 `MineOre` keeps the cliff's ore type and a fixed total of 1,200 units, with two 64-unit surface deposits and eight 134-unit deposits inside the mine.
 The nearer iron cliff supplies the bars for the first mine frame, reinforced furnace, anvil and steel batch through the existing smelting recipes.
 Two surface deposits at each cliff preserve access before the frame is fitted.
@@ -2463,7 +2463,7 @@ The open mine uses its former frame-material inventory for Supply. A miner takes
 carries it in their normal load slot, and uses it to fit a timber support. The mine stores one bit per installed timber support.
 The passage is safe for the first 5 m. Work safely stops before opening a section at 5, 10 or 15 m until its support is fitted,
 and stops at 20 m for steel. Missing earlier timber must be fitted when returning from Dig without supports.
-At the actual 20 m face, `Mines.Excavate` calls `Schematics.ReachTimberLimit` to reveal Steel supports and unlock the Metalworking book.
+At the actual 20 m face, `Mines.AdvanceFace` calls `Schematics.ReachTimberLimit` to reveal Steel supports and unlock the Metalworking book.
 
 Dig past the timber limit still requires timber, including at 20 and 25 m. Dig without supports skips fitting timber.
 `Mines.SectionOpened` fires on the host when the first piece of rock is taken from a new 5 m section.

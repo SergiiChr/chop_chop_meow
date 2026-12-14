@@ -54,7 +54,7 @@ internal static class MineModel {
         Box(board, new Vector3(1.13f, .52f, .06f), new Vector3(0, 1.15f, .05f), wood);
         Box(board, new Vector3(1.03f, .42f, .02f), new Vector3(0, 1.15f, .082f), Mat("313831"));
         prop.IncidentBoard = new Label3D {
-            Text = MineCaveIns.BoardText(0, onSign: true),
+            Text = MineCaveIns.BoardText(0, onBoard: true),
             Position = new Vector3(0, 1.15f, .097f),
             FontSize = 42,
             PixelSize = .00245f,

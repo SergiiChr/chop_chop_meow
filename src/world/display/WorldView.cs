@@ -2609,7 +2609,7 @@ public partial class WorldView : Node3D {
                 int days = MineCaveIns.DaysSinceIncident(t, World.Day);
                 if (mine.ShownIncidentDays != days) {
                     mine.ShownIncidentDays = days;
-                    mine.IncidentBoard.Text = MineCaveIns.BoardText(days, onSign: true);
+                    mine.IncidentBoard.Text = MineCaveIns.BoardText(days, onBoard: true);
                 }
                 mine.Outline.Visible = !finished && !cut;
                 mine.Supplies.Visible = t.MineStage == MineStage.Supplied;
