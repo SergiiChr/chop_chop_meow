@@ -2519,12 +2519,13 @@ Its `WorkerSafetyWarning` gives two short sentences, one naming the risk and one
 
 The machine decides when an incident happens, checking the operator's tier before applying its specific risk.
 It calls `WorkerSafety.Report` once on the server with the cause as a sentence, the point where it happened, its operator when there is one, the machine's animation cue and positional sound, and any `WorkerSafetyInjury` entries.
-An injury can name an operator or a bystander. Use `Recoil` for a blow without blood or `Blood` for a bloody impact with an optional fatal wound.
+Include one injury per affected worker, whether they are operating the machine or passing by.
+Use `Recoil` for a blow without blood or `Blood` for a bloody impact with an optional fatal wound.
 Use `WorkerSafetyInjury.Lost` when a worker dies where a body cannot be recovered.
 Other fatal injuries leave the body and any belongings in a recovery box. Surviving injuries change worker health and follow the ordinary medical leave rules.
 An incident can also report a fault with nobody hurt, such as a defective product. The machine owns its product, player hazards and lasting changes to the station.
 
-Every connected window hears the incident as a reliable, one-off message, with nearby sound fading by distance.
+Every connected window gets a reliable, one-off message. The sound plays from the incident's position and fades by distance.
 A machine's view can handle `WorldView.WorkerSafetyIncidentShown` to show its own motion or particles within surface sight.
 Match the station kind and cue, and use the event's position and operator ID if the world update showing the injury or death has yet to arrive.
 Use the ordinary world updates for any lasting mark or machine state that a later guest should see.
