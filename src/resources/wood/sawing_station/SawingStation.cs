@@ -152,8 +152,10 @@ public sealed class SawingStation(World world) {
 
     internal static bool Valid(Thing thing) {
         var saw = thing.Sawing;
-        if (thing.Kind != ThingKind.SawingStation || saw.LogWood == 0) return saw == default;
-        return thing.CaveFloor == null && thing.Pos.IsFinite() && saw.LogWood > 0 && saw.Planks is >= 1 and <= 20 &&
+        if (thing.Kind != ThingKind.SawingStation) return saw == default;
+        if (thing.CaveFloor != null || !thing.Pos.IsFinite()) return false;
+        if (saw.LogWood == 0) return saw == default;
+        return saw.LogWood > 0 && saw.Planks is >= 1 and <= 20 &&
             saw.Seconds is >= 0 and < Seconds && (saw.First == 0 || saw.First != saw.Second) &&
             (!saw.Cutting || saw.First != 0 && saw.Second != 0);
     }

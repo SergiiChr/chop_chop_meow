@@ -80,6 +80,6 @@ internal sealed class SawingStationProp : Prop {
 
     internal Vector3 GripPoint(int end, bool left) {
         float side = end == 0 ? -1 : 1;
-        return saw.ToGlobal(new Vector3(side * (left ? GripWidth : -GripWidth), .015f, side * GripEnd));
+        return saw.ToGlobal(new Vector3(side * (left ? -GripWidth : GripWidth), .015f, side * GripEnd));
     }
 }

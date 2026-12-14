@@ -18,7 +18,8 @@ internal sealed class HeavyCarryRoute(CarryClearance clearance, CarryPose start,
 
     internal WalkSearch.Result Begin(List<CarryPose> route) {
         var end = End(start);
-        if (Travel(clearance.Load, start, end) < .001f) return WalkSearch.Result.Found;
+        if (destinationAngle == null && start.At.DistanceSquaredTo(destination) < .001f ||
+            destinationAngle != null && Travel(clearance.Load, start, end) < .001f) return WalkSearch.Result.Found;
         if (clearance.Between(start, end)) { route.Add(end); return WalkSearch.Result.Found; }
         var origin = new Node(Vector2I.Zero, 0);
         visited.Add(origin, (origin, 0));

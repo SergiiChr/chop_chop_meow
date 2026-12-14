@@ -187,8 +187,12 @@ public sealed class Construction(World world) {
         var output = center + SawingStation.OutputOffset.Rotated(rotation);
         if (!DryOpen(output)) return blocked;
         var drop = center + SawingStation.DeliveryOffset.Rotated(rotation);
-        var clearance = new CarryClearance(world, HeavyLoad.Of(ThingKind.Log)!.Value, indexTrees: false);
-        return clearance.Fits(new(drop, SawingStation.LogAngle(rotation))) ? null : blocked;
+        var log = HeavyLoad.Of(ThingKind.Log)!.Value;
+        float angle = SawingStation.LogAngle(rotation);
+        if (MathF.Abs(world.WalkingHeight(log.End(drop, angle, false)) - height) > .08f ||
+            MathF.Abs(world.WalkingHeight(log.End(drop, angle, true)) - height) > .08f) return blocked;
+        var clearance = new CarryClearance(world, log, indexTrees: false);
+        return clearance.Fits(new(drop, angle)) ? null : blocked;
     }
 
     private static bool BlocksSawingApproach(ThingKind kind, Vector2 at, float rotation, Thing station) {

@@ -30,7 +30,8 @@ internal static class SawingStationSteps {
 
     internal static float Advance(World world, float limit, Func<bool> done) {
         int steps = 0;
-        while (steps * TickSeconds < limit && !done()) {
+        while (steps * TickSeconds < limit) {
+            if (done()) return steps * TickSeconds;
             SafeTick(world, TickSeconds, TickSeconds);
             steps++;
         }
