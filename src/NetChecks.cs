@@ -18,7 +18,7 @@ public partial class Game {
     private NetScene[] NetScenes => [
         DeerNetScene, HiringNetScene, MedicalLeaveNetScene, OccupiedWorkSpotNetScene, CancelBatchNetScene, PickRecipeNetScene,
         BoatNetScene, BoatRecoveryNetScene, PierNetScene, WorkshopNetScene, FishSchoolNetScene, FishingRodNetScene, SurfaceCrossingNetScene, GoalNetScene, MountainStairsNetScene, CampfireMusicNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
-        FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene, HeavyCarryNetScene,
+        FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene, FallenTrunkNetScene, HeavyCarryNetScene,
         BarrelNetScene, ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene,
         DiaryNetScene, TunnelNetScene, MineNetScene, LandClaimNetScene, IrrigationNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene, PlayerTemperatureNetScene, FarmCleanupNetScene, SeasonCalendarNetScene, BatColonyNetScene, RatNetScene, RainNetScene,
         WinterFoodGoalNetScene, WinterEffectsNetScene,

@@ -34,8 +34,14 @@ internal class Gathering {
                 // A wrong tool with no room to go back to stays in hand, and the job waits at its spot.
                 case World.Kit.Lacking: return w.Tool == "" && world.OtherSpot(w, spot);
             }
-        w.Status = world.Phrase("Gathering ", world.Data.Name(item));
-        if (!world.Walk(w, spot.Pos, dt)) return true;
+        w.Status = spot.Kind switch {
+            ThingKind.FallenTrunk => "Cutting the fallen trunk into Logs",
+            ThingKind.Log => "Splitting the Log into Wood",
+            _ => world.Phrase("Gathering ", world.Data.Name(item))
+        };
+        if (spot.Kind is ThingKind.FallenTrunk or ThingKind.Log) {
+            if (!world.Walk(w, world.GatherAt(spot, w.Pos), dt, FallenTrunk.WorkReach, exact: true)) return true;
+        } else if (!world.Walk(w, spot.Pos, dt)) return true;
         w.WorkState = WorkerWorkState.Gathering; w.Exhausted = null;
         // A tool held only to spare the worker a sting makes the work no faster.
         string? tool = w.Tool == "" || rule?.Spares == world.ToolKind(w.Tool) ? null : w.Tool;
@@ -50,7 +56,11 @@ internal class Gathering {
             if (!atOnce && w.Timer < world.GatherTime(spot.Kind, tool)) return true;
             w.Timer = 0;
             if (spot.Kind == ThingKind.Tree) {
-                if (world.ChopTree(spot, w.Pos, tool) is Thing log) World.MoveTo(w, spot.Id, log);
+                if (world.ChopTree(spot, w.Pos, tool) is Thing trunk) World.MoveTo(w, spot.Id, trunk);
+                return true;
+            }
+            if (spot.Kind == ThingKind.FallenTrunk) {
+                if (FallenTrunk.Cut(world, spot) is Thing log) World.MoveTo(w, spot.Id, log);
                 return true;
             }
             int amount = atOnce ? spot.Remaining : Math.Min(spot.Remaining, World.GatherYield(spot.Kind));
@@ -61,6 +71,13 @@ internal class Gathering {
         w.Loading = w.Bag.Room(item) > 0;
         if (spot.Remaining > 0) return true;
         if (rule?.GoneWhenSpent == true) world.S.Things.Remove(spot);
+        if (spot.Kind == ThingKind.Log && spot.OfTree != 0) {
+            foreach (var sameTrunk in world.ThingsOf(ThingKind.Log)) {
+                if (sameTrunk.OfTree != spot.OfTree || sameTrunk.HeavyOrderBy != 0) continue;
+                World.MoveTo(w, spot.Id, sameTrunk);
+                return true;
+            }
+        }
         if (spot.Kind == ThingKind.Log && spot.OfTree != 0 && world.CanWork(w, ThingKind.Stump)) {
             foreach (var stump in world.ThingsOf(ThingKind.Stump)) {
                 if (stump.OfTree != spot.OfTree || stump.Remaining <= 0) continue;

@@ -118,51 +118,18 @@ internal static class PileShape {
         return layouts[(heap, pad, triangles)] = places;
     }
 
-    /// <summary>What an item's icon shows where no other model does: a pair of logs for wood, three boards for planks, and otherwise one of the good as <see cref="ItemShape"/> builds it.</summary>
-    public static MeshInstance3D Stock(string item, string color) => item is "wood" or "planks"
-        ? new MeshInstance3D { Mesh = BuildIcon(item == "wood"), MaterialOverride = ModelKit.Wood(color, .95f) }
+    /// <summary>The three boards shown for Wood planks, or one piece of the good as <see cref="ItemShape"/> builds it.</summary>
+    public static MeshInstance3D Stock(string item, string color) => item == "planks"
+        ? new MeshInstance3D { Mesh = PlankIcon(), MaterialOverride = ModelKit.Wood(color, .95f) }
         : new MeshInstance3D { Mesh = ItemShape.Build(item), MaterialOverride = ItemShape.Material(item, color) };
 
-    private static Mesh BuildIcon(bool logs) {
+    private static Mesh PlankIcon() {
         var faces = new List<Vector3>();
-        void Copy(Mesh mesh, Transform3D transform) {
-            foreach (var point in mesh.GetFaces()) faces.Add(transform * point);
-        }
-        void CopyLog(Mesh mesh, Transform3D transform) {
-            // Preserve the mine supply log's seven-sided outline, skipping its redundant middle ring.
-            var vertices = mesh.GetFaces(); var bounds = mesh.GetAabb(); var ring = new List<Vector3>();
-            foreach (var v in vertices)
-                if (Mathf.IsEqualApprox(v.Y, bounds.End.Y) && v.X * v.X + v.Z * v.Z > .001f && !ring.Exists(p => p.DistanceSquaredTo(v) < 1e-10f)) ring.Add(v);
-            ring.Sort((a, b) => MathF.Atan2(a.Z, a.X).CompareTo(MathF.Atan2(b.Z, b.X)));
-            Vector3 Top(int i) => transform * ring[i];
-            Vector3 Bottom(int i) => transform * new Vector3(ring[i].X, bounds.Position.Y, ring[i].Z);
-            void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 outward) {
-                if ((c - a).Cross(b - a).Dot(outward) < 0) (b, c) = (c, b);
-                faces.Add(a); faces.Add(b); faces.Add(c);
-            }
-            for (int i = 0; i < ring.Count; i++) {
-                int next = (i + 1) % ring.Count;
-                var outward = transform.Basis * new Vector3(ring[i].X + ring[next].X, 0, ring[i].Z + ring[next].Z);
-                Face(Bottom(i), Bottom(next), Top(next), outward);
-                Face(Bottom(i), Top(next), Top(i), outward);
-            }
-            for (int i = 1; i < ring.Count - 1; i++) {
-                Face(Top(0), Top(i), Top(i + 1), transform.Basis * Vector3.Up);
-                Face(Bottom(0), Bottom(i), Bottom(i + 1), transform.Basis * Vector3.Down);
-            }
-        }
-        // ModelKit's parameter cache supplies the same primitive resources used by the furnace, bench and mine supplies.
         var source = new Node3D();
-        if (logs)
-            foreach (float x in new[] { -.075f, .075f }) {
-                var log = ModelKit.Cylinder(source, .11f, .11f, .9f, new(x * 1.5f, 0, 0), ModelKit.Mat("8a5f3c"), new Vector3(90, 0, 0), 7);
-                CopyLog(log.Mesh, log.Transform);
-            }
-        else
-            for (int i = 0; i < 3; i++) {
-                var part = ModelKit.Box(source, new(1, .15f, .06f), new((i % 2) * .04f, i * .075f, 0), ModelKit.Mat("d2a26a"), new Vector3(90, 0, 0));
-                Copy(part.Mesh, part.Transform);
-            }
+        for (int i = 0; i < 3; i++) {
+            var part = ModelKit.Box(source, new(1, .15f, .06f), new((i % 2) * .04f, i * .075f, 0), ModelKit.Mat("d2a26a"), new Vector3(90, 0, 0));
+            foreach (var point in part.Mesh.GetFaces()) faces.Add(part.Transform * point);
+        }
         source.Free();
         var min = faces[0]; var max = min;
         foreach (var point in faces) { min = min.Min(point); max = max.Max(point); }

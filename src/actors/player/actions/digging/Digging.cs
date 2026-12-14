@@ -31,17 +31,13 @@ public partial class World {
         return stump;
     }
 
-    /// <summary>Works one axe stroke toward felling a tree and returns the Log on the stroke that fells it.</summary>
+    /// <summary>Works one axe stroke toward felling a tree and returns the fallen trunk when it comes down.</summary>
     internal Thing? ChopTree(Thing tree, Vector2 feller, string? tool) {
         tree.Progress += GatherYield(ThingKind.Tree);
         Chip(tree, tool);
         if (tree.Progress < Math.Min(tree.Remaining, TreeWood)) return null;
         var stump = Fell(tree, feller);
-        var offset = Vector2.FromAngle(stump.FellToward) * 1.8f;
-        var middle = tree.Pos + offset;
-        var log = Add(ThingKind.Log, CanStandDry(middle) ? middle : tree.Pos, tree.Remaining, stump.FellToward);
-        log.OfTree = tree.Id;
-        return log;
+        return FallenTrunk.Leave(this, tree, stump);
     }
 
     /// <summary>Whether enough digging has gone into a stump or a bush to bring it out of the ground.</summary>
