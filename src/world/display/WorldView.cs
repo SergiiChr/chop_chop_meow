@@ -455,6 +455,7 @@ public partial class WorldView : Node3D {
         if (hit.Fatal) RememberCorpseStart(hit.Kind, hit.Id, hit.At);
         combatReactions.Hit(hit, Elapsed);
         hitStops.Add((hit.At, Elapsed + World.HitStopSeconds));
+        if (!hit.Blood) return;
         var away = To3(hit.Direction);
         var contact = To3(hit.At, hit.Height) - away * .16f;
         float ground = hit.CaveFloor ?? World.WalkingHeight(hit.At);
@@ -465,6 +466,14 @@ public partial class WorldView : Node3D {
         if (hit.Wound == Wound.None) return;
         Burst(contact, ImpactBlood, 26, 5.2f, .8f, 10, .07f, floor: ground, push: away * 1.6f);
         Burst(contact, WoundView.Flesh, 7, 4.2f, .9f, 12, .05f, floor: ground, push: away * 1.3f);
+    }
+
+    /// <summary>Machine views can play their own animation when the incident happens within surface sight.</summary>
+    internal event Action<WorkerSafetyIncident>? WorkerSafetyIncidentShown;
+
+    internal void ShowWorkerSafetyIncident(WorkerSafetyIncident incident) {
+        if (World.Caves.Underground || World.Player.DistanceSquaredTo(incident.At) > World.Data.SightRadius * World.Data.SightRadius) return;
+        WorkerSafetyIncidentShown?.Invoke(incident);
     }
 
     // Made once: passing a plain string converts it to a new StringName on every call.

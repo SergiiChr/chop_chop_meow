@@ -158,7 +158,9 @@ public sealed class Mines(World world) {
             mine.MineStage = MineStage.Supplied; mine.Progress = 0; world.Say($"The {Name(mine)} has its {materials}. You or a worker with a hammer can fit the frame and rails.");
         }
         if (mine.MineStage != MineStage.Open || Full(mine)) return;
-        mine.Progress += dt * Underground(mine);
+        float rate = 0;
+        foreach (var w in world.Workers) if (IsUnderground(w, mine)) rate += w.WorkRate;
+        mine.Progress += dt * rate;
         string ore = Ore(mine);
         while (mine.Progress >= data.Seconds && !Full(mine)) {
             mine.Progress -= data.Seconds; mine.Output!.Add(ore, 1); mine.Output.Add("stone", 1); mine.Rounds++; world.Got(ore); world.Got("stone");
@@ -176,7 +178,7 @@ public sealed class Mines(World world) {
         w.Status = digging ? "Digging the mine entrance" : "Fitting the mine frame and rails";
         if (!world.Walk(w, digging ? DigStand(mine, w.Pos) : Door(mine), dt, digging ? .2f : .5f)) return true;
         w.WorkState = digging ? WorkerWorkState.Digging : WorkerWorkState.Hammering;
-        Work(mine, dt);
+        Work(mine, dt * w.WorkRate);
         return true;
     }
 

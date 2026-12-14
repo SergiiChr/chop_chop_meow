@@ -92,6 +92,7 @@ These came from the user; change them only after asking.
 - **Saves:** a save from another version is refused, and no code converts old saves; the user's own save is fixed by hand when asked.
 - **Market:** reached at a trading post; selling lowers a price, which recovers over time; deeper goods are worth more; orders settle when their cart is home from Town by the ferry.
 - **Workers:** hired individually, paid daily, assigned, reassigned and dismissed; they carry station inputs and outputs, preferring matching filtered storage.
+- **Hiring tiers:** every worker is Base, Faster or Skilled from hiring onward. Each tier offers the same downpayments and daily wages. Faster workers walk and perform active work at 1.25 times Base pace. Skilled workers keep Base pace and can do jobs that require specialist knowledge, as can the player. All current jobs are open to every tier.
 - **Pacing:** 10–15 minutes to the first goal is a target, not a measured playthrough.
 - **Out of scope:** pollution, vampires, terraforming and technology beyond steel.
 
@@ -188,6 +189,7 @@ Simulation and data:
 | `src/packing/Packing.cs` | Packing stations |
 | `src/jobs/Jobs.cs` | The jobs and their table, a worker's job list with its haul groups, and adding, moving and grouping its entries |
 | `src/jobs/WorkerJobs.cs` | A worker's job list read top down, the round each job is done for, deliveries, and the bellows and fire jobs |
+| `src/actors/workers/medical_leave/MedicalLeave.cs` | Schedules paid days of recovery in Town from a worker's missing health |
 | `src/jobs/hauling/Hauling.cs`, `src/jobs/hauling/Carry.cs` | The Haul job: the best carry across a haul job's places, the carry in hand and what a hauler says |
 | `src/jobs/hauling/PlaceHaul.cs` | The part of the Haul job each kind of place extends, and the four haul rules its carries come under |
 | `src/jobs/hauling/TakeBack.cs` | Where a worker takes a load nothing else takes: the nearest building whose output filter lets it out |
@@ -276,6 +278,8 @@ UI and input:
 | `src/trade/display/MarketPanel.cs` | The trading post market, hiring offers and price sheet |
 | `src/actors/workers/display/CrewPanel.cs` | The crew cards and a worker's page, with their hands and tool slot |
 | `src/actors/workers/display/CrewWorkerWindow.cs` | The worker page opened beside the crew overview |
+| `src/actors/workers/model/WorkerTier.cs` | Base, Faster and Skilled, a worker's tier from hiring onward |
+| `src/actors/workers/safety/` | Station warnings and workplace incidents, with their effects on workers |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
 | `src/farms/display/FarmPanel.cs` | A farm plot's stages, input column, harvest row and fill bars |
@@ -1270,8 +1274,8 @@ A miss shows the swing as before, with no impact. Wolf blows and reactions use t
 damage through the same impact path.
 Players use their usual health and recovery rules (`World.HurtByPlayer`). Workers start at 100 health. Damage is saved
 and sent to other windows as `Worker.HealthLost`. At zero health the worker leaves the settlement permanently and
-leaves their bag contents and tool in a recovery box (`World.HurtWorker`).
-Every worker is healed to full at dawn, when wages are paid.
+leaves their bag contents and tool in a recovery box (`World.HurtByPlayer`).
+Workers with minor injuries heal at dawn. Workers missing at least 10 percentage points of health recover on [medical leave](#medical-leave).
 
 #### Torch
 
@@ -1347,7 +1351,7 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   A player is met where their body is drawn, as a swing meets them: at a cabin's door, along a tug, and, lying pinned,
   at their feet, middle and head (`World.BodyPart`).
   Every body takes its pellets' damage (`Shotguns.PelletDamage` each) as one blow through `World.Strike`,
-  `World.HurtByPlayer`, `World.HurtWorker` or `CaveDens.Shot`.
+  `World.HurtByPlayer` or `CaveDens.Shot`.
 - **Wounds.** A kill from within `Shotguns.CloseRange` rolls a `Wound`: a limb, or `Shotguns.HolesInTen` times in ten
   a hole in the torso or the head. It goes into the `CombatImpact`, onto the wolf's carcass (`Thing.Wound`) and into a
   person's `HumanCorpse.Wound`, so it is saved and sent with the body.
@@ -1761,7 +1765,8 @@ The Craft button is a muted green rectangle with rounded corners and a dark hamm
 It shows the waiting count and has the shortcuts to make or undo one, five or ten batches. The enlarged details show recipe information and the Recipe map shortcut.
 The C menu shows progress for the selected recipe when it is the one being made.
 `RecipeDetails` closes on its button, on Esc and on a left or right press anywhere else, which still goes on to what is there, so a press on another card shows that card's details.
-`ThingPage.Producing` fills the top of the Worker assignment window with a `ProduceLine`: Nothing, then the board's recipes under their group names; the Pier's open stage offers Nothing and Boat (`PierPanel.Producing`).
+`ThingPage.Producing` fills the Worker assignment window above its jobs with a `ProduceLine`: Nothing, then the board's recipes under their group names; the Pier's open stage offers Nothing and Boat (`PierPanel.Producing`).
+At a risky station the safety warning sits above that line and all job buttons.
 The dropdown shows a pick at once and goes back to `Keep` if the server has not taken it after `Net.AnswerSeconds`.
 The board lists recipe cards under Materials, Tools, Containers and Food using `GameData.RecipeGroups`. `PageMemory.ClosedGroups` keeps the groups the player closed, for every board.
 Its list scrolls by itself: the board hands it to `SidePanel.ShowPageRows`, and `SidePanel.Fit` gives it the room the rest of the page leaves.
@@ -2283,6 +2288,38 @@ What a dismissed worker carried is left by the nearest trading post when they ar
 Assignments and carried items are kept throughout.
 A crew at lunch or signed out does not hold the forge at the clear bar or hammer an anvil, and cannot run price errands.
 An errand already under way finishes first.
+
+#### Medical leave
+
+At dusk, `MedicalLeave` grants a full day in Town for every 10 percentage points of `Worker.HealthLost`, regardless of what caused the injury.
+A worker with 70% health at dusk on Day 1 takes Days 2, 3 and 4 off and can take the ferry back at dawn on Day 5.
+An injury that first qualifies after the shift is counted at dawn. Minor injuries heal overnight.
+If the worker is still trying to reach Town at dawn, the return day moves back to allow all full days of recovery in Town.
+At dawn on the return day the worker goes back to full health and can board the ferry back to the valley.
+Their normal daily wage is due throughout. The worker keeps their jobs in order and takes them up again after coming ashore.
+They can neither work nor start a price errand while on medical leave. A runner who has gone for prices brings them back after recovering.
+The crew card and the worker page show the expected day back. `Worker.MedicalLeaveReturnDay` travels with the worker in saves and network updates.
+
+#### Worker safety
+
+A machine calls `WorkerSafety.RegisterWarning` when its world is set up, including in each window's copy.
+Its `WorkerSafetyWarning` gives two short sentences, one naming the risk and one saying what a Skilled operator prevents.
+`ThingPage` shows that warning at the top of the Worker assignment window as soon as the player uses the hard hat button.
+
+The machine decides when an incident happens, checking the operator's tier before applying its specific risk.
+It calls `WorkerSafety.Report` once on the server with the cause as a sentence, the point where it happened, its operator when there is one, the machine's animation cue and positional sound, and any `WorkerSafetyInjury` entries.
+Include one injury per affected worker, whether they are operating the machine or passing by.
+Use `Recoil` for a blow without blood or `Blood` for a bloody impact with an optional fatal wound.
+Use `WorkerSafetyInjury.Lost` when a worker dies where a body cannot be recovered.
+Other fatal injuries leave the body and any belongings in a recovery box. Surviving injuries change worker health and follow the ordinary medical leave rules.
+An incident can also report a fault with nobody hurt, such as a defective product. The machine owns its product, player hazards and lasting changes to the station.
+
+Every connected window gets a reliable, one-off message. The sound plays from the incident's position and fades by distance.
+A machine's view can handle `WorldView.WorkerSafetyIncidentShown` to show its own motion or particles within surface sight.
+Match the station kind and cue, and use the event's position and operator ID if the world update showing the injury or death has yet to arrive.
+Use the ordinary world updates for any lasting mark or machine state that a later guest should see.
+The one-off feedback stays out of saves. Health, medical leave, bodies and recovery boxes use the existing save and update paths.
+The Worker safety showcase stages a fault at an Anvil to exercise this path. The ordinary Anvil has no workplace incident rule.
 
 ### Trading and economy
 

@@ -170,7 +170,7 @@ internal sealed class BarrelHaul : PlaceHaul {
             WorkerWaterAction.Pour => "Pouring water",
             _ => "Climbing down"
         };
-        w.WaterProgress = Math.Min(1, w.WaterProgress + dt / duration);
+        w.WaterProgress = Math.Min(1, w.WaterProgress + dt / duration * w.WorkRate);
         if (w.WaterProgress < 1) return true;
         if (w.WaterAction == WorkerWaterAction.ClimbUp) { StartWater(w, WorkerWaterAction.Pour, target); return true; }
         if (w.WaterAction == WorkerWaterAction.Fill) FillTool(w, target);
@@ -194,7 +194,7 @@ internal sealed class BarrelHaul : PlaceHaul {
             if (w.WorkState == WorkerWorkState.Blocked) return FinishFarm(w);
             return true;
         }
-        w.WaterProgress = Math.Min(1, w.WaterProgress + dt / PourSeconds);
+        w.WaterProgress = Math.Min(1, w.WaterProgress + dt / PourSeconds * w.WorkRate);
         if (w.WaterProgress < 1) return true;
         int stopsLeft = FarmStops - w.FarmWaterStop;
         int share = (held + stopsLeft - 1) / stopsLeft;

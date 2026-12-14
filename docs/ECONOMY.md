@@ -70,9 +70,11 @@ The `Economy:` lines print this table on every run.
 
 A worker-day costs the lowest daily wage among the hire offers, 18 coins; what an offer pays up front is left out.
 More up front means a lower wage, so a worker kept longer is cheaper, and the dearest wage needs nothing up front.
+Base, Faster and Skilled hires all offer the same downpayments and daily wages.
 
 Wages are paid at dawn from the trading posts' wage slots first, where sale coins land, and then from the backpack.
 The slot has no limit, so every sale coin lands there.
+Workers on medical leave receive their full daily wage.
 
 ### Output
 
