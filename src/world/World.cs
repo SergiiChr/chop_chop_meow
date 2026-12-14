@@ -2505,14 +2505,16 @@ public sealed partial class World {
         Say($"{w.Name} has left. Carried items were left in a recovery box.");
     }
 
-    /// <summary>Damages a worker and leaves what they carried in a recovery box if they die.</summary>
-    internal void HurtWorker(Worker w, float damage, Wound wound = Wound.None) {
-        DamageWorker(w, damage, Player, true, wound);
+    /// <summary>Damages a worker struck by a player and reports a fatal hit as friendly fire.</summary>
+    internal void HurtByPlayer(Worker w, float damage) {
+        DamageWorker(w, damage, Player, true, Wound.None);
         if (w.Health <= 0) SayToAll($"{w.Name} was killed by friendly fire.");
     }
 
     /// <summary>Damages a worker and leaves a body and their belongings on a fatal injury.</summary>
     internal void DamageWorker(Worker w, float damage, Vector2 from, bool blood, Wound wound) {
+        // The two-hand wound is the player's shotgun misfire pose.
+        if (wound == Wound.BothHands) wound = Wound.None;
         float health = w.Health;
         w.HealthLost = Math.Min(Worker.FullHealth, w.HealthLost + damage);
         float height = w.WorkState is WorkerWorkState.Resting or WorkerWorkState.Perching ? .76f : 1.07f;

@@ -46,5 +46,8 @@ internal static class WorkerSafetyChecks {
         var box = world.ThingsOf(ThingKind.Grave).Single();
         Require(body.HumanCorpse?.ActorId == bystander.Id && box.HumanCorpseId == body.Id && box.Inventory["wood"] == 1,
             "Only the recoverable body must be left, with the bystander's wood in a recovery box.");
+        world.Deserialize(world.Serialize());
+        Require(world.Find(body.Id)?.HumanCorpse?.ActorId == bystander.Id && world.Find(box.Id)?.Inventory["wood"] == 1,
+            "Loading must keep the bystander's body and the belongings in their recovery box.");
     }
 }
