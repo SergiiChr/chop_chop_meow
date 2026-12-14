@@ -34,6 +34,9 @@ public class Prop {
 public sealed class TreeProp : Prop {
     /// <summary>The wood and crown that shake and fall about the cut.</summary>
     public Node3D Sway = null!;
+    /// <summary>Leaf cards and their shadows for a tree that changes with the seasons.</summary>
+    internal Node3D? Canopy;
+    internal MeshInstance3D? Leaves;
     public Node3D? Nub;
     public int Stage = -1;
     public float GrowthScale = 1;
@@ -603,10 +606,16 @@ public static class WorldModels {
         }
         ShowTreeStage(prop, thing.TreeStage);
         sway.Transform = prop.Swayed(Basis.Identity);
-        var leaves = mangrove ? MangroveShape.Add(sway, variant) : Tree3DShape.Add(sway, species, variant);
+        Mesh leaves;
+        if (mangrove) leaves = MangroveShape.Add(sway, variant);
+        else {
+            prop.Canopy = Pivot(sway, Vector3.Zero);
+            prop.Leaves = Tree3DShape.Add(sway, species, variant, prop.Canopy);
+            leaves = prop.Leaves.Mesh!;
+        }
         if (BadlandsGrowth.Dry(thing)) BadlandsPlants.Dry(sway);
         PreserveShadows(sway);
-        Tree3DShape.AddShadowCore(sway, leaves);
+        Tree3DShape.AddShadowCore(prop.Canopy ?? sway, leaves);
         prop.SwayParts = FadeParts(sway);
         return prop;
     }
@@ -722,7 +731,7 @@ public static class WorldModels {
     private static BushProp Bush(int id) {
         var prop = new BushProp();
         int variant = id % NatureShape.Variants;
-        var leaves = Tree3DShape.Add(prop.Body, Tree3DShape.Bush, variant);
+        var leaves = Tree3DShape.Add(prop.Body, Tree3DShape.Bush, variant).Mesh!;
         prop.Stages = new Mesh[BerryStages];
         for (int stage = 1; stage <= BerryStages; stage++) prop.Stages[stage - 1] = NatureShape.CardBerries(leaves, variant, stage * NatureShape.BerryClusters / BerryStages);
         prop.Fruit = Add(prop.Body, prop.Stages[BerryStages - 1], NatureShape.Glossy, Vector3.Zero);

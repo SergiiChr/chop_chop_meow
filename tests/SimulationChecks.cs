@@ -78,6 +78,7 @@ public static class SimulationChecks {
         DeathChecks.Run(data);
         MapChecks.Run(data);
         SkyChecks.Run(data);
+        SeasonCalendarChecks.Run(data);
         WolfChecks.Run(data);
         WolfGaitChecks.Run();
         WolfBodiesChecks.Run(data);

@@ -45,7 +45,7 @@ public partial class SidePanel : MovableWindow {
     /// <summary>Left edge of the panel and the clock above it, measured from the right of the screen.</summary>
     public const int Left = -476;
     /// <summary>Top of the panel, below the clock.</summary>
-    private const int Top = 156;
+    private const int Top = 182;
     /// <summary>Each page's title and how it is made, in the order of <see cref="ChopChopMeow.Page"/>.</summary>
     private static readonly (string Title, Func<PageTools, Selection, PagePanel> Make)[] Pages = {
         ("Inspect", InspectPage.For),

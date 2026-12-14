@@ -10,10 +10,11 @@ internal static class Tree3DShape {
     private static readonly StandardMaterial3D?[] bark = new StandardMaterial3D?[4];
     private static readonly ShaderMaterial?[] foliage = new ShaderMaterial?[4];
     private static readonly string[] species = { "oak", "spruce", "birch", "bush" };
+    public const int Spruce = 1, Birch = 2;
     /// <summary>The berry bush among the species: its twigs start above the ground behind its leaves and get no stem.</summary>
     public const int Bush = 3;
     private const string Folder = "res://assets/models/tree3d/";
-    public static readonly StringName Opacity = "opacity";
+    public static readonly StringName Opacity = "opacity", SeasonTint = "season_tint";
 
     /// <summary>
     /// Leaf cards that sway in the wind, more toward the crown, and lie flat on the ground where a felled tree's crown meets it.
@@ -26,6 +27,7 @@ internal static class Tree3DShape {
         uniform sampler2D albedo_texture : source_color, filter_linear_mipmap;
         uniform vec4 albedo : source_color = vec4(1.0);
         uniform float opacity = 1.0;
+        instance uniform vec4 season_tint : source_color = vec4(0.0);
         {{Wind.ShaderCode}}
         void vertex() {
             vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -37,7 +39,8 @@ internal static class Tree3DShape {
         }
         void fragment() {
             vec4 color = texture(albedo_texture, UV) * albedo;
-            ALBEDO = color.rgb;
+            float brightness = max(max(color.r, color.g), color.b);
+            ALBEDO = mix(color.rgb, season_tint.rgb * (0.42 + brightness * 1.6), season_tint.a);
             ROUGHNESS = 0.95;
             {{alpha}}
         }
@@ -100,16 +103,16 @@ internal static class Tree3DShape {
     /// <summary>How far a stem reaches up into the trunk it carries down, so no gap shows between them.</summary>
     private const float StemOverlap = .05f;
 
-    public static Mesh Add(Node3D parent, int kind, int variant) {
+    public static MeshInstance3D Add(Node3D parent, int kind, int variant, Node3D? canopy = null) {
         bark[kind] ??= new StandardMaterial3D {
-            AlbedoTexture = GD.Load<Texture2D>(Folder + (kind == 2 ? "birch_bark.svg" : "bark.svg")),
+            AlbedoTexture = GD.Load<Texture2D>(Folder + (kind == Birch ? "birch_bark.svg" : "bark.svg")),
             CullMode = BaseMaterial3D.CullModeEnum.Front,
             Roughness = .95f
         };
         if (foliage[kind] == null) {
             var material = new ShaderMaterial { Shader = Foliage };
-            material.SetShaderParameter("albedo_texture", GD.Load<Texture2D>(Folder + (kind == 1 ? "needles.svg" : "broadleaf.svg")));
-            material.SetShaderParameter("albedo", kind == 2 ? new Color("c5d690") : Colors.White);
+            material.SetShaderParameter("albedo_texture", GD.Load<Texture2D>(Folder + (kind == Spruce ? "needles.svg" : "broadleaf.svg")));
+            material.SetShaderParameter("albedo", kind == Birch ? new Color("c5d690") : Colors.White);
             foliage[kind] = material;
         }
         // A tree's trunk whose model starts above the ground is carried down to it by a stem that widens toward its foot.
@@ -120,8 +123,7 @@ internal static class Tree3DShape {
             ModelKit.Post(parent, foot, radius, height + StemOverlap, new Vector3(center.X, 0, center.Y), stemBark[kind]!, 6);
         }
         ModelKit.Add(parent, Trunk(kind, variant), bark[kind]!, Vector3.Zero);
-        ModelKit.Add(parent, Leaves(kind, variant), foliage[kind]!, Vector3.Zero);
-        return Leaves(kind, variant);
+        return ModelKit.Add(canopy ?? parent, Leaves(kind, variant), foliage[kind]!, Vector3.Zero);
     }
 
     /// <summary>

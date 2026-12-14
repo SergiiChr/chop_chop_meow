@@ -1075,6 +1075,7 @@ public partial class WorldView : Node3D {
             UpdateActors(dt);
         }
         ShowCaves(dt);
+        SyncSeason();
         SyncThings(dt);
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
@@ -2033,6 +2034,7 @@ public partial class WorldView : Node3D {
         if (prop == null && appeared && (t.Kind is ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern or ThingKind.ExplosiveCharge || World.Data.Buildings.ContainsKey(t.Kind))) Plop(t.Pos, World.Footprint(t.Kind));
         if (prop != null) prop.Root.QueueFree();
         prop = WorldModels.Build(t);
+        if (!filming && prop is TreeProp tree) ShowSeason(tree, World.Season);
         // What lies in the caves stays in view when the valley is hidden.
         if (t.CaveFloor != null || t.Kind is ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse || InTunnelPassage(t.Pos))
             CaveMouthLight.Receive(prop.Root);
@@ -2647,7 +2649,7 @@ public partial class WorldView : Node3D {
                 if (bounds.HasPoint(OnScreen(o.Pos)) && seen.Contains(o.Id)) structures.Add(o);
         foreach (var t in World.ThingsOf(ThingKind.Tree)) {
             if (t.Remaining <= 0 || !bounds.HasPoint(OnScreen(t.Pos)) || !seen.Contains(t.Id) || props.GetValueOrDefault(t.Id) is not TreeProp tree) continue;
-            float fade = Mathf.MoveToward(tree.Fade, CoversSomething(t, ppu) ? .68f : 0, dt * 3);
+            float fade = Mathf.MoveToward(tree.Fade, tree.Canopy is not { Visible: false } && CoversSomething(t, ppu) ? .68f : 0, dt * 3);
             if (Math.Abs(fade - tree.Fade) < .001f) continue;
             tree.Fade = fade; SetFade(tree.SwayParts, fade);
         }
@@ -3070,7 +3072,7 @@ public partial class WorldView : Node3D {
     private const float DaySun = 1, DayAmbientEnergy = .22f;
     private static readonly Color NoonLight = new("ffeccc"), LowSunLight = new("ffb070"), MoonLight = new("8296d6");
     private static readonly Color DayAmbient = new("c7d3dc"), LowSunAmbient = new("d9c3ad"), NightAmbient = new("33447a");
-    private static readonly Color DayGround = new("879c69"), NightGround = new("1b2733");
+    private static readonly Color NightGround = new("1b2733");
     /// <summary>The noon light's heading across the ground, from the upper left and slightly behind so shadows fall to the right.</summary>
     private static readonly Vector2 NoonHeading = new Vector2(1, -.45f).Normalized();
     /// <summary>Full moonlight is faint, so night stays dark with barely a shadow.</summary>
@@ -3079,7 +3081,7 @@ public partial class WorldView : Node3D {
     private const float NewMoonAmbient = .1f;
 
     /// <summary>The sky light last written.</summary>
-    private Color skyAmbient;
+    private (Color Ambient, Color Ground) skyLightColors;
 
     /// <summary>The world's time of day as the sun and light show it; a sleep that skips the night jumps it.</summary>
     private readonly LocalClock dayClock = new(1);
@@ -3113,16 +3115,16 @@ public partial class WorldView : Node3D {
         sun.LightColor = lightColor;
         var ambient = DayAmbient.Lerp(LowSunAmbient, low * .6f).Lerp(NightAmbient, night);
         // Sky light from above, and below it that light bounced off the grass; each write rebuilds the sky's light, so a steady sky gets none.
-        if (ambient != skyAmbient) {
-            skyAmbient = ambient;
-            var bounce = ambient * DayGround;
+        if ((ambient, seasonGround) != skyLightColors) {
+            skyLightColors = (ambient, seasonGround);
+            var bounce = ambient * seasonGround;
             skylight.SkyTopColor = ambient; skylight.SkyHorizonColor = ambient;
             skylight.GroundHorizonColor = bounce; skylight.GroundBottomColor = bounce;
         }
         if (previewSky != null && SurfaceFirstPerson)
-            previewSky.Update(lightDirection, ambient * DayGround, lightColor, night, low, height, moon, moonlight);
+            previewSky.Update(lightDirection, ambient * seasonGround, lightColor, night, low, height, moon, moonlight);
         environment.AmbientLightEnergy = Mathf.Lerp(DayAmbientEnergy, Mathf.Lerp(NewMoonAmbient, .3f, moonlight), night);
-        environment.BackgroundColor = DayGround.Lerp(NightGround, night);
+        environment.BackgroundColor = seasonGround.Lerp(NightGround, night);
         // The cave mouths supply their own daylight. Deeper passages have no ambient sky light.
         if (belowShown || tunnelShown) {
             night = 1;

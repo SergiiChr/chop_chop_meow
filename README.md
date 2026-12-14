@@ -276,6 +276,7 @@ Under the wages it shows the coins sales brought in since dawn, green once they 
 Beside a trading post, put coins on it to pay in, or click it to pick up all its coins and put them in your backpack.
 
 The day dial in the top-right corner shows the sun crossing its arc from sunrise to sunset, then the moon in its current phase until dawn.
+Below the clock, the current season shows its day out of 30. The settlement's running day count stays above it.
 A hit flashes red along the screen edges, and they pulse faintly while food or drink is under 15%.
 Your stomach growls as food falls under 20%, and again at 15%, 10% and 5%.
 
@@ -525,6 +526,7 @@ A cabin someone is in, or a trading post with a cart out, stays up until they co
 ### Food, water and time
 
 A full stomach lasts one in-game day and a full water gauge lasts one day; a day lasts 14 minutes.
+New settlements start in spring. Each season lasts 30 in-game days, changing at dawn to summer, autumn, winter and then spring again.
 Raw meat cannot be eaten.
 Your refillable bottle holds three liters, each restoring one third of the water gauge.
 Put a steel barrel into the Roof barrel slot in the Tools window to the left of the cabin page to mount it on the roof.
@@ -2030,6 +2032,9 @@ A save that is incomplete, names items the game does not know or holds needs out
 ## Look and sound
 
 ### Environment
+
+Spring brings fresh leaves and valley wildflowers. Summer deepens the greens, and autumn turns oaks copper and birches gold.
+In winter, snow settles on the valley floor, oaks and birches are bare, and spruces keep their needles.
 
 The environment uses a shared human scale, Terrain3D mountain ranges, a rippled sand beach along the sea, and an irregular lake with a mossy, stony shore, reeds, lily pads and clustered shore stones.
 Meadow grass and wildflowers grow in patches, ferns add woodland ground cover, and plain bushes stand among them.
