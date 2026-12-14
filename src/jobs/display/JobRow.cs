@@ -153,6 +153,11 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
         tick.AddThemeFontOverride("font", Style.Bold);
         // A full mine refuses the worker, so the box shows what actually happened.
         ticks.Tick(tick, () => World.HasDuty(worker, t.Id, job), on => world.SetDuty(worker, t, job, on));
+        var definition = World.Def(job);
+        if (definition.RequiresSkilled != null) ticks.Watch(() => !World.HasDuty(worker, t.Id, job) && !definition.Allows(worker, t), blocked => {
+            tick.Disabled = blocked;
+            tick.TooltipText = blocked ? JobDef.SkilledRequired : "";
+        });
         line.AddChild(tick);
         var elsewhere = new List<Duty>();
         foreach (var duty in worker.Duties) if (duty.Thing != t.Id) elsewhere.Add(duty);

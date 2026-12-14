@@ -114,7 +114,7 @@ internal sealed partial class BoatModel : Node3D {
             Lean: Mathf.Lerp(5, 3 - (leftSweep + rightSweep) * 10, atOars), Twist: (leftSweep - rightSweep) * 7, Sway: 0));
         float stand = Mathf.Sin(Mathf.Pi * atOars);
         if (atOars is > 0 and < 1) {
-            var step = ActorAnimation.AcrossBoatSide(new Pose(Hips: .70f, Lean: 8), new(.14f, .15f * stand), new(-.14f, 0));
+            var step = ActorAnimation.OnUnevenGround(new Pose(Hips: .70f, Lean: 8), new(.14f, .15f * stand), new(-.14f, 0));
             pose = Pose.Lerp(pose, step, stand);
         }
         float grip = Mathf.SmoothStep(.68f, 1, atOars);
@@ -157,7 +157,7 @@ internal sealed partial class BoatModel : Node3D {
         }
         var leading = Boot(.04f, .58f);
         var trailing = Boot(.35f, .83f);
-        var standing = ActorAnimation.AcrossBoatSide(new Pose(Hips: hips, Lean: 5 + 17 * arc, Head: 5 * arc,
+        var standing = ActorAnimation.OnUnevenGround(new Pose(Hips: hips, Lean: 5 + 17 * arc, Head: 5 * arc,
             SplayL: 4, SplayR: 4), leading, trailing);
         var pose = Pose.Lerp(standing, seated, settle);
         // As the rider passes the other bench the supporting hand slides along the near gunwale.

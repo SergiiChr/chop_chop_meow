@@ -24,6 +24,7 @@ public static class InspectPage {
             { Kind: ThingKind.TunnelFuse } t => new ChargePanel(tools, t),
             { Kind: ThingKind.Pier } t => new PierPanel(tools, t),
             { Kind: ThingKind.Farm } t => new FarmPanel(tools, t),
+            { Kind: ThingKind.BeehiveCokeOven } t => new BeehiveCokeOvenPanel(tools, t),
             { Kind: ThingKind.Campfire } t => new CampfirePanel(tools, t),
             { Kind: ThingKind.Boat } t => new BoatPanel(tools, t),
             { Kind: ThingKind.Pump } t => new WaterPumpPanel(tools, t),
@@ -167,7 +168,7 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
 
     /// <summary>
     /// The hard hat in the header, for a place that offers jobs, ringed while the Worker assignment window it opens is open.
-    /// The window holds what the place's workers produce, if it makes anything, over its jobs.
+    /// The window holds the safety warning and production controls where applicable, before its jobs.
     /// </summary>
     protected void JobButtons() {
         if (world.Jobs(thing).Length == 0) return;
@@ -178,6 +179,7 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
         if (!job.Open) return;
         Style.Skin(button, Style.Round(Style.Mustard, 18).Item1, Style.FilterRound.Hover);
         var window = panel.ShowWorkers(Toggle);
+        if (world.WorkerSafety.WarningFor(thing) is { } warning) window.ShowSafetyWarning(warning);
         if (Producing() is Control producing) window.Content.AddChild(producing);
         window.Content.AddChild(new JobRow(world, live, window, thing, job, Redraw));
     }

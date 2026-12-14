@@ -43,6 +43,24 @@ Keep each model under its triangle ceiling, counting everything visible:
 
 Detail past these does not show at the game's camera distance and costs frame time across many instances.
 
+### Station scale and work areas
+
+Use these small stations alongside a standing player about 1.65 m tall when laying out new buildings.
+Measurements are in metres. Work spots are measured from the station's center to where the operator plants their feet.
+
+| Station | Model at work height | Parts and working space |
+| --- | --- | --- |
+| Stone furnace | Top plate 1.14 × 1.00 m at 0.85 m high. Flue reaches 2.05 m. | The firebox opening is about 0.48 × 0.36 m. Ore and fuel go into the station, which runs on its own. Leave access for loading and hauling. |
+| Beehive coke oven | Brick dome 2.12 m across and 0.99 m high. Hatch 0.94 m across. | Three main loading treads top out at 0.81 m. The loader approaches 1.57 m from center. The treads and side raking door fit inside the 1.37 m placement radius. |
+| Reinforced furnace | Tank 1.06 m long and about 0.79 m across. Chamber mouth centered at 0.90 m. Flue reaches 1.95 m. | The bellows extend about 1.7 m behind center. Their walking blocker reaches 1.75 m. The bellows operator stands 2.1 m behind center and the glass blower stands 1.7 m in front with a steel pipe measuring 0.90 m loose. |
+| Anvil | Casting spans 0.72 m, including the horn. Work face is 0.84 m high on a 0.52 × 0.40 m stand. | An iron, steel or tin bar model is 0.72 × 0.21 × 0.20 m. The player's work spot is normally 0.95 m from center. Leave room over the face for the hammer and beside it for stock that overhangs. |
+
+Lay out each new station with its largest input, tool, mold and finished part at their in-game size.
+Place the standing operators with their hands on the controls or part, and check the tool swing, lift or pour through its full motion.
+Allow for about 0.44 m across a standing body at floor level, then use the loaded person's or crew's full width at turns and exits.
+Check the path from outside to each work spot and out with the finished part, including when another operator is at work.
+Turn the station through every allowed placement angle and compare the walking footprint with the visible equipment from above and at the gameplay camera angle.
+
 ### Assembly and shared helpers
 
 Models are assembled from code-built or baked Godot meshes.
@@ -212,6 +230,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 
 - `src/buildings/sleep/cabins/display/CabinShape.cs` and `src/buildings/sleep/cabins/display/CabinModel.cs` — the cabin's shared sloped wall shell with door and window openings, its continuous corrugated roof, and a simple interior. The interior has contrasting wall lining, a wooden floor and a sleeping platform, visible through the open doorway.
+- `src/buildings/coke_oven/display/` — a low brick dome with staggered joints, a soot-lined hatch, loading treads and an iron raking door. The Coal pan is held by both hands and tips over the hatch. Coke uses a small cluster of faceted pieces in the icon and in piles.
 - `src/buildings/display/FurnaceShape.cs` — shared bevelled block faces, a recessed firebox, a shaped steel coping plate and a coal pile of irregular broken slabs with broad fracture faces. The furnace's outdoor `StockPile` shows its selected stocked fuel, a piece for each one up to a small heap, and disappears when that slot is empty.
 - `src/buildings/display/ForgeShape.cs` — the reinforced forge's continuous rounded tank shell, fitted steel bands, recessed refractory chamber and continuous teardrop bellows boards. Its shared meshes keep separate animated bellows pivots and heat glow.
 - `src/buildings/display/AnvilShape.cs` — the anvil's shared cast body with a curved waist, bevelled working face and swept horn.
@@ -497,6 +516,8 @@ Each cut is faded at both ends and peak-normalised.
 `door_rattle` is "Rattling door" by alegemaate ([freesound 364682](https://freesound.org/people/alegemaate/sounds/364682/)), released under CC0 1.0: the two rattles of freesound's preview of it, each cut into its own variant, faded at both ends and brought to one mean level.
 
 `door_lock` (a key turning in a lock, with the silence cut from both ends) and `door_scratch` (four scratches on a door) were recorded for this project by its author, faded at the ends and peak-normalised.
+
+`beehive_coke_oven_fall` remixes the existing `wood_rocks_inventory`, `takedown_scream`, `bucket_hit` and `rock_blast` clips into a Coal slip, short cry and hollow impact. The main impact lands 0.35 s into the cue.
 
 `tug_scream` is the first second and a half of "Male horror scream" (Pixabay 123080), and `takedown_scream` is "Man pain scream 02" (Pixabay 567205) with the silence cut from both ends: recordings supplied for this project, faded at the ends and brought to one mean level.
 

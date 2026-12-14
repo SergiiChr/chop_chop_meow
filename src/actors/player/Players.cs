@@ -203,12 +203,14 @@ public sealed partial class World {
             case Verb.LeavePage: Diary.Leave(); break;
             case Verb.CaveKick: CaveDens.Kick(); break;
             case Verb.ReadDiary: Diary.Read(c.Count); break;
+            case Verb.ReadSchematic: Schematics.Read(c.Item); break;
         }
         if (t == null) return;
         switch (c.Verb) {
             case Verb.PickUp: if (t.TakenWhole) Gather(t, 0); break;
             case Verb.BoardBoat: Boats.Board(t); break;
             case Verb.Pump: Pump(t); break;
+            case Verb.LoadCokeOven: CokeOven.Load(t); break;
             case Verb.FuelFire: FuelFire(t); break;
             case Verb.SetRecipe: SetRecipe(t, c.Item); break;
             case Verb.Unqueue: Unqueue(t, c.Item, c.Count); break;
@@ -244,7 +246,7 @@ public sealed partial class World {
             case Verb.SlotTool: SlotTool(t, c.Item); break;
             case Verb.UnslotTool: UnslotTool(t, c.Item); break;
             case Verb.FetchPrices: FetchPrices(t); break;
-            case Verb.Hire: if (c.Count >= 0 && c.Count < Data.HireOffers.Count) Hire(t, Data.HireOffers[c.Count]); break;
+            case Verb.Hire: if ((uint)c.Count < (uint)Data.HireOffers.Count) Hire(t, Data.HireOffers[c.Count], (WorkerTier)c.Other); break;
         }
     }
 

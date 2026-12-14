@@ -82,6 +82,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     /// <c>--den-down</c> with a den's number has a blast already have brought that den down.
     /// </summary>
     private void Stage() {
+        if (Launch.Value("--coke-oven") is string oven) { CokeOvenReview.Stage(world, view, panel, ui, oven); return; }
+        if (Launch.Has("--worker-safety")) { new WorkerSafetyReview().Stage(world, view, panel); return; }
         if (Launch.Value("--den-down") is string down) world.S.DensDestroyed |= 1 << int.Parse(down) - 1;
         if (Launch.Has("--cave-blockage")) { CaveBlockageReview(); return; }
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }

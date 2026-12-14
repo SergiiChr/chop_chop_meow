@@ -13,6 +13,10 @@ public sealed class PageMemory {
     public readonly HashSet<RecipeGroup> ClosedGroups = new();
     /// <summary>Whether the trading post shows hiring rather than shipping.</summary>
     public bool Hiring;
+    public WorkerTier HiringTier;
+    /// <summary>The Town prices sections the player has closed.</summary>
+    public readonly HashSet<string> ClosedPriceSections = new();
+    public bool JumpToSchematics;
     /// <summary>The number of the packed crate opened from the backpack, or 0 for an empty crate.</summary>
     public int CarriedCrate;
     /// <summary>The backpack cell of the open steel barrel.</summary>
@@ -242,6 +246,18 @@ public partial class SidePanel : MovableWindow {
         if (crewWorker.Page is { } workerPage) {
             if (workerPage.Current) workerPage.Refresh(); else CloseCrewWorker();
         }
+    }
+
+    /// <summary>Opens the closest Trading post on its Schematics listing.</summary>
+    internal void ShowSchematics() {
+        if (kit.World.Nearest(ThingKind.Signpost, kit.World.Player) is not Thing post) {
+            kit.Notify("Build a Trading post to order the Metalworking book.");
+            return;
+        }
+        tools.Memory.JumpToSchematics = true;
+        tools.Memory.Hiring = false;
+        tools.Memory.ClosedPriceSections.Remove("Schematics");
+        Select(post);
     }
 
     /// <summary>Selects a building or resource and shows it.</summary>

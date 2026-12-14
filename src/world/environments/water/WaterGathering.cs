@@ -15,7 +15,7 @@ internal sealed class WaterGathering : Gathering {
             w.Status = "Collecting water";
             if (!world.Walk(w, Terrain.WaterPoint(w.Pos), dt, 2.5f)) return true;
             w.WorkState = WorkerWorkState.Gathering;
-            w.Timer += dt;
+            w.Timer += dt * w.WorkRate;
             if (w.Timer < world.Data.GatherSeconds) return true;
             w.Timer = 0; world.SetFill(w.Bag, carried, Water.Liquid, Water.Capacity); world.Got(Water.Full);
             return true;

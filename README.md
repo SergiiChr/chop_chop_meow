@@ -89,6 +89,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --shotgun-scene shoot` | Play a player with a loaded makeshift shotgun on open ground at dusk through the game's own keys and rules: `aim` (the aim swept round), `step` (steps each way under a steady aim), `shoot` (both barrels, the reload and a shot on the move), `empty` (both barrels with no shells left, then R throwing the casings out), `sprint` (the gun lowered in a sprint), `kill` (four wolves shot from 3 m), `people` (a worker and another player shot from 3 m), `butt` (the butt driven at a wolf), `torch` (steps, both barrels, the reload and a sprint with a lit torch in the left hand), `look` (from the player's eyes: a shot at the ground, at a wolf and over the trees), `misfire` (a fatal misfire and the parts it scatters), `service` (a Damaged shotgun serviced, with `--panel` to open the station page) or `press` (three shells pressed at a weapon station); takes `--zoom`, and `--shotgun-first-person` to see it from the player's eyes |
 | `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed, or patrol on once no room is left), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it), `fight` (two snap at a player who swings an axe at them), `weave` (two chase a player who sprints swapping diagonals), `dodge` (a player steps aside from each bite and chops the wolf that missed), `flee` (two bite a player who sprints straight), `meet` (two come at a player with an axe, left to the keys), `practice` (in daylight two come at a player with an axe and a pickaxe on the hotbar, whose health stays full, left to the keys), `circle` (in daylight one walks round in a circle and never attacks, for trying swings on, and `--wolf-track /absolute/file.csv` writes down every frame of it: where the player and the wolf are and face, where the wolf is drawn, the keys held and the buttons pressed, the pointer, the swing and how near its tool is to the wolf) or `hits` (one stands in one place after another while the player chops, sweeps and swings a pickaxe at it, each verdict said and logged); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
+| `--showcase --worker-safety` | Open a staged Anvil for reviewing worker safety. Open its Worker assignment window for the warning, and press F8 for the staged incident. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
 | `--showcase --resolution 2560x1440` | Render at a given size, such as the player's own |
@@ -460,13 +461,16 @@ Each slot holds a single stack of 64.
 
 The round hard hat button in a building's page header, left of its close button, opens the Worker assignment window over the page.
 It closes with its own close button, with the hard hat button again or with the page, and you can drag it by an empty spot.
-At a station and at an open Pier its top line, **Currently producing**, picks what workers make there.
-Under it is a job button for each kind of work there, with how many workers do it:
+At a risky station the **Safety warning** appears at the top, before you choose a job.
+It says what can go wrong and what a Skilled operator prevents.
+At a station and at an open Pier, **Currently producing** picks what workers make there.
+Under these controls is a job button for each kind of work there, with how many workers do it:
 
 | Place | Jobs |
 | --- | --- |
 | Crafting bench, anvil, cooking table, packing station | Produce, Haul |
 | Stone furnace, canning station | Haul |
+| Beehive coke oven | Work, Haul |
 | Reinforced furnace | Bellows, Glass blower, Haul |
 | Water pump | Pump |
 | Mine | Build (before opening), Haul, Mine |
@@ -701,6 +705,7 @@ Those spots stay clear of other buildings.
 | Tool station | 8 planks, 4 stone |
 | Packing station | 8 planks, 4 wood |
 | Stone furnace | 16 stone, 6 wood |
+| Beehive coke oven | 24 stone bricks, 4 iron bars |
 | Anvil | 4 iron bars, 6 stone |
 | Reinforced furnace | 20 stone, 5 iron bars, 8 wood |
 | Cooking table | 2 steel bars, 6 stone, 8 planks |
@@ -902,9 +907,25 @@ Servicing resets a shotgun's condition without changing the shells or casings in
 
 ## Furnaces, steel and glass
 
+### Beehive coke oven
+
+Leave dry ground around the brick dome and at its loading steps. Bring four Coal to the input slot and use **Load hatch**.
+Once the Coal is in the hatch, the oven makes three Coke on its own in 24 seconds.
+
+Give a worker **Work** to load the hatch or **Haul** to bring Coal to the steps and take finished Coke to storage.
+The Worker assignment window warns that an ordinary worker can slip into the hatch and die.
+Skilled workers eliminate that risk. Their tier shows on the hiring offer and on their worker page.
+
+When the steel-support goal opens at a mine's timber limit, **Metalworking** points to the book under **Schematics** at the Trading post.
+Order it from Town and take it from the mailbox when the cart returns.
+Choose **Read Metalworking book** in the Goal Log. One read teaches the settlement the Beehive coke oven and Industrial coke furnace plans as those buildings become available.
+
+### Other furnaces
+
 - The stone furnace smelts 2 iron ore into an iron bar and 2 tin ore into a tin bar over coal or charcoal.
 - It also burns 2 wood into 1 charcoal, sears meat and bakes bread (see Cooking) over wood, coal or charcoal.
 - The reinforced furnace smelts 2 iron bars and 2 coal into 2 steel bars, burns only coal from its fuel slot, and needs heat from manual or worker-operated bellows. Steel forms from 1450 °C; below that it keeps burning coal without making steel.
+- Walk around the reinforced furnace's bellows. When building, leave dry ground underneath them, room to work them behind the furnace, and room for the glass blower at the front.
 
 ### Glass jars
 
@@ -1453,7 +1474,8 @@ The slot only holds coins, and you can move coins in or out by hand.
 
 ### Price sheet
 
-The price sheet stays open to the left of the trading post and lists sell and buy prices with a Buy button for what Town sells:
+The price sheet stays open to the left of the trading post. Open or close Tools, Goods and Schematics separately.
+Buy buttons show what Town sells. A schematic appears when its goal opens in the Goal Log and arrives in the mailbox on the usual Town cart.
 
 | Goods | Sold by |
 | --- | --- |
@@ -1476,12 +1498,16 @@ Buying costs a fixed 1.25× the base price, so a buy-and-resell loop never profi
 
 ## Workers
 
-The Workers tab at the trading post offers several hiring deals: a larger downpayment means a lower daily wage.
-Under the heading Hire a worker, each deal shows its daily wage on one line and its downpayment on the next.
+Open the Workers tab at the trading post and choose a tier under **Hire a worker**.
+**Base** workers walk and work at the standard pace. **Faster** workers walk and work 25% faster. **Skilled** workers have the Base pace and can do jobs that require specialist knowledge.
+Every tier can do the settlement's current jobs.
+The worker keeps their tier from the moment you hire them, and their page shows it beside their wage.
+Every tier offers the same pay deals. Each offer shows the tier, daily wage and downpayment on separate lines, with a larger downpayment giving a lower daily wage.
 Workers are individual entities with assignments, wages, cargo and visible work status.
 There are at most forty workers.
 
-A worker gathers as fast as the player does with the same tool, 4 pieces a time, until their hands hold 12, then carries the load off.
+A Base or Skilled worker gathers as fast as the player does with the same tool. A Faster worker gathers 25% faster.
+Each gathers 4 pieces a time until their hands hold 12, then carries the load off.
 A worker gathering a resource moves on to the next nearest spot of the same kind once theirs is spent, such as the next tree after felling one, and goes on filling their hands there.
 They only go to spots a player has seen, even if fog hides them now.
 With no other spot known they say so and go on to their other jobs, or wait by a campfire.
@@ -1529,6 +1555,14 @@ The crew overview shows each worker's jobs as numbered chips in that order, with
 - What a dismissed worker carried is left in a recovery box where they stand, or by the nearest trading post when they
   are in Town, on the ferry or wading to it.
 - While they are away a forge cools and an anvil stops.
+
+At the end of their shift, a worker gets one full day of medical leave for each 10 percentage points of missing health, whatever the cause.
+A worker at 70% health takes three full days off. Minor injuries under 10 percentage points heal overnight.
+They recover in Town, receive their full daily wage, and take the morning ferry back at full health to pick up their jobs in the same order.
+Their card in **Your crew** and their worker page show **Medical leave** and the expected return day.
+If they reach Town after dawn, the full days of recovery start the next morning and the expected return moves back.
+When a workplace incident happens, a message names the station, the cause and the workers hurt or killed.
+Nearby, you can see the incident and hear it from the station. A surviving worker's injuries count toward medical leave as usual.
 
 An unpaid worker strikes, standing with a "No pay - no work" sign, and owed wages stop growing until the strike is settled.
 
