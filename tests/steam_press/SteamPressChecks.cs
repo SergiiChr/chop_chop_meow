@@ -15,6 +15,7 @@ internal static class SteamPressChecks {
         Test(CheckAWorkerPicksUpTheSavedPressBatch, data);
         Test(CheckPressOnlyRecipesUseNormalProduction);
         Test(CheckTheSteamPressModelFitsTheStationCeiling);
+        Test(CheckTheSteamPressWorkingTickAllocatesNothing, data);
     }
 
     private static void CheckSteamPressMakesTheFourAnvilRecipesInHalfTheTime(GameData data) {
@@ -132,6 +133,19 @@ internal static class SteamPressChecks {
         SafeTick(world, 2, until: () => press.Inventory["steel_parts"] == 1);
         Require(press.Inventory["steel_parts"] == 1 && press.Inventory["steel_sheet"] == 0,
             "A dedicated press recipe should shape its input through the standard queue and output slots.");
+    }
+
+    private static void CheckTheSteamPressWorkingTickAllocatesNothing(GameData data) {
+        var world = EmptyWorld(data);
+        var press = world.Add(ThingKind.SteamPress, new Vector2(26, 26));
+        world.Player = SteamPresses.Stand(press);
+        Give(world, SteamEngines.Item);
+        FitSteamEngine(world, press);
+        SupplySteamPress(world, press, coal: 1, water: 1);
+        Give(world, "steel_bar");
+        world.QueueBatch(press, "steel_pipe");
+        AllocationChecks.Check("tick: operating a Steam press", () => world.Tick(.02f), warmup: 50, runs: 60);
+        Require(press.Processing && press.Progress > 6, "The allocation sample should cover a working press throughout.");
     }
 
     private static void CheckTheSteamPressModelFitsTheStationCeiling() {

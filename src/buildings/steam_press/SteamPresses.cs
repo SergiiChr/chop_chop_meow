@@ -43,7 +43,7 @@ internal sealed class SteamPresses(World world) {
                 world.FinishStationBatch(press, recipe);
                 continue;
             }
-            if (World.Stalled(press, recipe) || !press.Processing && !world.Stocked(press) || Short(press, free: true) != null) continue;
+            if (!press.Processing && !world.Stocked(press) || Short(press, free: true) != null) continue;
             var (actor, speed) = Operator(press);
             if (actor == 0) continue;
             float rate = Rate * speed;
