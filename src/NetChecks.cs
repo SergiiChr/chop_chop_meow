@@ -17,10 +17,11 @@ public partial class Game {
     /// <summary>The session's scenes in the order both sides play them: a feature adds its own here.</summary>
     private NetScene[] NetScenes => [
         OccupiedWorkSpotNetScene, CancelBatchNetScene, PickRecipeNetScene,
-        BoatNetScene, PierNetScene, SurfaceCrossingNetScene, GoalNetScene, MountainStairsNetScene, CampfireMusicNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
+        BoatNetScene, PierNetScene, SurfaceCrossingNetScene, GoalNetScene, MountainStairsNetScene, VolcanoCraterNetScene,
+        CampfireMusicNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
         FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene,
         BarrelNetScene, ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene,
-        DiaryNetScene, TunnelNetScene, LandClaimNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene, VolcanoCraterNetScene,
+        DiaryNetScene, TunnelNetScene, LandClaimNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene,
     ];
 
     private async void RunNetCheck(bool hosting) {
