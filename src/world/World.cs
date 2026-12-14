@@ -46,6 +46,7 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float NextTreeStageAt { get; set; }
     public Inventory Inventory { get; set; } = new();
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public WorkshopWork? WorkshopWork { get; set; }
+    /// <summary>The active operator for the view, positive for a player, negative for a worker and zero while idle.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int WorkshopOperator { get; set; }
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] internal AutomatonState? Automaton { get; set; }
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] internal SteamPressState? SteamPress { get; set; }

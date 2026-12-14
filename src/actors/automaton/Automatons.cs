@@ -21,10 +21,11 @@ internal sealed class Automatons(World world) {
     }
 
     internal void OrderMove(Thing actor, Vector2 at) {
-        if (actor.Automaton is not { Engine.Installed: true } state || world.Find(actor.Id) != actor ||
-            !world.Reaches(actor) || world.Occupied || world.Busy() || !at.IsFinite() ||
-            actor.Pos.DistanceSquaredTo(at) > OrderRange * OrderRange || world.Forwarded(Verb.MoveAutomaton, actor.Id, at: at)) return;
+        if (actor.Automaton is not { Engine.Installed: true } state || world.Find(actor.Id) != actor || !at.IsFinite() || world.Busy()) return;
+        if (!world.Reaches(actor)) { world.Say("Move closer to the Automaton."); return; }
         float distance = actor.Pos.DistanceTo(at);
+        if (distance > OrderRange) { world.Say("Choose a point closer to the Automaton."); return; }
+        if (world.Forwarded(Verb.MoveAutomaton, actor.Id, at: at)) return;
         int steps = (int)MathF.Ceiling(distance / StepLength);
         for (int step = 1; step <= steps; step++) {
             if (Fits(actor.Pos.Lerp(at, step / (float)steps), actor)) continue;
@@ -43,12 +44,12 @@ internal sealed class Automatons(World world) {
 
     /// <summary>Moves along a straight leg and reports whether it is moving, arrived or blocked.</summary>
     internal AutomatonTravel Travel(Thing actor, Vector2 at, float dt) {
-        if (world.Remote || actor.Automaton == null || world.Find(actor.Id) != actor) return AutomatonTravel.Blocked;
+        if (world.Remote || actor.Automaton == null || world.Find(actor.Id) != actor || !at.IsFinite()) return AutomatonTravel.Blocked;
         const float arrival = .005f;
         var heading = at - actor.Pos;
         if (heading.LengthSquared() <= arrival * arrival) return AutomatonTravel.Arrived;
         float advance = Math.Min(Speed * dt, heading.Length());
-        if (advance <= 0) return AutomatonTravel.Moving;
+        if (!(advance > 0)) return AutomatonTravel.Moving;
         var direction = heading.Normalized();
         while (advance > 0) {
             float stride = Math.Min(advance, StepLength);
