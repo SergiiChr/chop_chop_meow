@@ -930,6 +930,30 @@ public partial class WorldView : Node3D {
         return null;
     }
 
+    private static readonly Aabb MineEntrancePick = new(new Vector3(-1.65f, -.05f, -.6f), new Vector3(3.3f, 2.3f, 1.4f));
+
+    /// <summary>The visible portal under a Steel beam delivery order.</summary>
+    internal Thing? PickMineEntrance(Vector2 screen) {
+        if (belowShown || tunnelShown) return null;
+        SyncCamera();
+        var origin = camera.ProjectRayOrigin(screen);
+        var direction = camera.ProjectRayNormal(screen);
+        Thing? nearest = null;
+        float distance = float.MaxValue;
+        foreach (var mine in World.ThingsOf(ThingKind.Mine)) {
+            if (!MineSteelSupports.CanSupply(mine)) continue;
+            var passage = new MinePassage(mine);
+            if (!World.Sees(passage.Mouth)) continue;
+            var right = To3(passage.Right);
+            var inward = To3(passage.Inward);
+            var offset = origin - To3(passage.Mouth);
+            var start = new Vector3(offset.Dot(right), offset.Y, offset.Dot(inward));
+            var ray = new Vector3(direction.Dot(right), direction.Y, direction.Dot(inward));
+            if (RayBox(start, ray, MineEntrancePick, out float hit) && hit < distance) (nearest, distance) = (mine, hit);
+        }
+        return nearest;
+    }
+
     private bool ShowsMineDeposit(Thing deposit) {
         if (deposit.MineDepositOf == 0) return true;
         if (World.Mines.DepositPassage(deposit) is not MinePassage passage) return false;
@@ -2057,7 +2081,7 @@ public partial class WorldView : Node3D {
             // The look records details remembered in fog and whether a cabin's windows light up at night.
             float progress = t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage
                 : t.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.WolfCorpse || t.IsDug ? t.Progress : 0;
-            var look = (t.Pos, t.Remaining, progress, t.MineStage, MinePassage.Length(t), t.MineTimberSupports,
+            var look = (t.Pos, t.Remaining, progress, t.MineStage, MinePassage.Length(t), t.MineTimberSupports, t.MineSteelSupports,
                 MineCaveIns.DaysSinceIncident(t, World.Day), t.PierStage, t.FarmStage,
                 t.Compost, t.Kind == ThingKind.Hut && dark, live);
             if (!live && prop.Seen && prop.Look == look) continue;
@@ -2664,7 +2688,7 @@ public partial class WorldView : Node3D {
                 bool cut = t.Id == mineCutaway;
                 var passage = new MinePassage(t);
                 bool inside = live && passage.Contains(World.Player);
-                mine.Passage.Update(passage.OpenLength, cut, inside, t.MineTimberSupports, t.MineRubble > 0);
+                mine.Passage.Update(passage.OpenLength, cut, inside, t.MineTimberSupports, t.MineSteelSupports, t.MineRubble > 0);
                 int days = MineCaveIns.DaysSinceIncident(t, World.Day);
                 if (mine.ShownIncidentDays != days) {
                     mine.ShownIncidentDays = days;

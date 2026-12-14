@@ -31,14 +31,17 @@ internal sealed class HeavyCarryProp : Prop {
                 Cylinder(Body, radius * .90f, radius * .90f, .006f, edge, cut, turn, 9);
                 Cylinder(Body, radius * .59f, radius * .59f, .006f, edge + new Vector3(end * .004f, .012f, .008f), heartwood, turn, 9);
             }
-        } else {
-            var steel = Metal("77808a", .55f, .65f);
-            const float flange = .039f, web = .036f;
-            Box(Body, new Vector3(load.Length, load.Height - 2 * flange, web), Vector3.Zero, steel);
-            for (int i = -1; i <= 1; i += 2)
-                Box(Body, new Vector3(load.Length, flange, load.Width), Vector3.Up * (i * (load.Height - flange) * .5f), steel);
-        }
+        } else BuildSteelBeam(Body);
         Body.Position = Vector3.Up * (load.Height * .5f);
+    }
+
+    internal static void BuildSteelBeam(Node3D body) {
+        var load = HeavyLoad.Of(ThingKind.SteelBeam)!.Value;
+        var steel = Metal("77808a", .55f, .65f);
+        const float flange = .039f, web = .036f;
+        Box(body, new Vector3(load.Length, load.Height - 2 * flange, web), Vector3.Zero, steel);
+        for (int i = -1; i <= 1; i += 2)
+            Box(body, new Vector3(load.Length, flange, load.Width), Vector3.Up * (i * (load.Height - flange) * .5f), steel);
     }
 
     internal void Place(World world, Thing thing, bool live, float dt) {

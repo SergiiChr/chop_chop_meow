@@ -3,12 +3,15 @@ using System.Linq;
 using ChopChopMeow;
 using static Checks;
 using static MineOreSteps;
+using static MineSteelSupportSteps;
 using static SetupSteps;
 using static WorldSteps;
 
 internal static class MineSupportChecks {
     public static void Run(GameData data) {
         Test(CheckWorkersFetchSupportsAndStopAtTheSteelGoal, data);
+        Test(CheckARealSteelBeamDeliveredToSupplyLetsMinersWorkSafelyPastTheLimit, data);
+        Test(CheckACaveInCanDestroyASteelSupportAndTheCrewCanFitAReplacement, data);
         Test(CheckAnAvailableMinerCanFitASupportWhenItsCarrierStrikes, data);
         Test(CheckTimberAndUnsupportedSectionsReportTheirOwnRisk, data);
         Test(CheckWorkersInsideEitherUnsafeSettingEarnDoubleAtDawn, data);
@@ -58,6 +61,80 @@ internal static class MineSupportChecks {
         loaded.Deserialize(world.Serialize());
         Require(loaded.Find(mine.Id) is { MineTimberSupports: 0b1111, MineSafety: MineSafety.DigPastTimberLimit },
             "loading must keep timber supports and the setting used to advance past the limit");
+    }
+
+    private static void CheckARealSteelBeamDeliveredToSupplyLetsMinersWorkSafelyPastTheLimit(GameData data) {
+        var world = FundedWorld(data);
+        var mine = OpenIronMine(world);
+        var miner = MineCaveInSteps.AddMinerWithTimber(world, mine, 3);
+        int firstFitted = 0;
+        world.Mines.Steel.FirstSupportFitted += (_, _) => firstFitted++;
+        Work(world, 340, () => MinePassage.Length(mine) == 20);
+        Require(world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Active, $"the mine must reach its steel support stop. {MinePassage.Length(mine)} m · {miner.Status}");
+        var post = world.Add(ThingKind.Signpost, ByTheSea);
+        world.Player = post.Pos;
+        ProgressionSteps.BuyOne(world, post, Schematics.MetalworkingBook);
+        world.Schematics.Read(Schematics.MetalworkingBook);
+        Require(world.Construction.PlanKnown(ThingKind.IndustrialCokeFurnace), "the delivered book must teach the casting plan");
+
+        var passage = new MinePassage(mine);
+        var furnace = world.Add(ThingKind.IndustrialCokeFurnace, passage.At(-9));
+        IndustrialCokeFurnaceSteps.StockFurnace(world, furnace);
+        IndustrialCokeFurnaceSteps.AssignOperator(world, furnace, WorkerTier.Skilled);
+        Work(world, 120, () => world.ThingsOf(ThingKind.SteelBeam).Count == 1);
+        Require(world.ThingsOf(ThingKind.SteelBeam).Count == 1, "the Skilled operator must cast a real beam");
+        var beam = world.ThingsOf(ThingKind.SteelBeam)[0];
+        DeliverSteelBeam(world, mine, beam);
+        Work(world, 90, () => beam.HeavyCarried && passage.Depth(beam.Pos) > 4);
+        Require(beam.HeavyCarried && passage.Depth(beam.Pos) > 4 && firstFitted == 0,
+            "the crew must bring the beam into the mine before it can fit the support");
+        world.Deserialize(world.Serialize());
+        mine = world.Find(mine.Id)!;
+        Work(world, 135, () => MinePassage.Length(mine) > 20);
+        Require(MinePassage.Length(mine) > 20 && mine.MineSafety == MineSafety.WorkSafely &&
+            world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Completed && firstFitted == 1
+            && world.ThingsOf(ThingKind.SteelBeam).Count == 0,
+            $"the crew must fit the delivered beam and safely advance past the timber limit. {miner.Status}");
+        string save = world.Serialize();
+        world.Deserialize(save);
+        mine = world.Find(mine.Id)!;
+        Require(mine.MineSteelSupports == 8 && world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Completed && firstFitted == 1,
+            "loading must restore the fitted beam and its milestone without emitting another event");
+    }
+
+    private static void CheckACaveInCanDestroyASteelSupportAndTheCrewCanFitAReplacement(GameData data) {
+        var world = FundedWorld(data);
+        var mine = OpenIronMine(world);
+        var miner = MineCaveInSteps.AddMinerWithTimber(world, mine, 3);
+        Work(world, 340, () => MinePassage.Length(mine) == 20);
+        var passage = new MinePassage(mine);
+        var helper = AddWorker(world, passage.Door);
+        var beam = world.Add(ThingKind.SteelBeam, passage.At(-3.7f), 1, passage.Inward.Angle());
+        int milestones = 0;
+        world.Mines.Steel.FirstSupportFitted += (_, _) => milestones++;
+        Work(world, 230, () => MinePassage.Length(mine) == 25);
+        Require(MinePassage.Length(mine) == 25 && world.Find(beam.Id) == null && mine.MineSteelSupports == 8,
+            $"the first beam must hold the passage up to the next support point. {MinePassage.Length(mine)} m · {miner.Status}");
+        world.Player = passage.Door;
+        Require(world.Transfer(mine.Output!, world.Backpack, "stone", 1) == 1, "make room for the first piece in the unsupported section");
+        world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+        MineCaveInSteps.SetCaveInRolls(world, 0);
+        Give(world, "steel_pick");
+        WorkMineFace(world, mine);
+        Require(mine.MineRubble > 0 && mine.MineSteelSupports == 0 && mine.MineSafety == MineSafety.WorkSafely,
+            $"opening the unsupported 25 m section can destroy the installed support at 20 m. {MinePassage.Length(mine)} m, {mine.MineSafety}, {world.GatherBlock(mine)}");
+        world.SetDuty(miner, mine, JobKind.Mine, false);
+        Give(world, "steel_shovel");
+        for (int layer = 0; layer < 10; layer++) WorkMineFace(world, mine);
+        Require(world.Mines.SupportBlock(mine) == MineSupports.NeedsSteel, "the shovel must stop for a replacement steel support");
+        world.Player = passage.Door;
+        var replacement = world.Add(ThingKind.SteelBeam, passage.At(-3.7f), 1, passage.Inward.Angle());
+        world.SetDuty(helper, mine, JobKind.Mine, true);
+        Work(world, 135, () => mine.MineSteelSupports != 0);
+        Require(mine.MineSteelSupports == 8 && milestones == 1 && world.Find(replacement.Id) == null,
+            "the crew must fit a new beam without repeating the first support event");
+        WorkMineFace(world, mine);
+        Require(MinePassage.Length(mine) > 20 && mine.MineRubble > 0, "the fitted replacement must let the player clear the next layer safely");
     }
 
     private static void CheckAnAvailableMinerCanFitASupportWhenItsCarrierStrikes(GameData data) {

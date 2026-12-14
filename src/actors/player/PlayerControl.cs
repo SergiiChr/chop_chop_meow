@@ -106,7 +106,8 @@ public sealed class PlayerControl {
         Stop();
         panel.Close();
         Mode = new ClickMode.CarryDestination(load.Id, withPlayer);
-        kit.Notify("Choose where to set the load down.");
+        kit.Notify(load.Kind == ThingKind.SteelBeam && world.Schematics.MetalworkingRevealed
+            ? "Choose the mine entrance to deliver the beam to Supply, or choose open ground." : "Choose where to set the load down.");
     }
 
     /// <summary>Starts or cancels the walk to this cabin's door from its Enter button.</summary>
@@ -717,9 +718,13 @@ public sealed class PlayerControl {
 
     private void LeftPress(Vector2 at) {
         if (Mode is ClickMode.CarryDestination carry) {
-            if (!view.TryGroundPoint(at, out var ground, raisedSand: true)) return;
+            if (world.Find(carry.Load) is not Thing load) { Mode = new ClickMode.Normal(); return; }
+            var mine = load.Kind == ThingKind.SteelBeam && world.Schematics.MetalworkingRevealed
+                ? view.PickMineEntrance(at) : null;
+            Vector2 ground = default;
+            if (mine == null && !view.TryGroundPoint(at, out ground, raisedSand: true)) return;
             Mode = new ClickMode.Normal();
-            if (world.Find(carry.Load) is Thing load) world.HeavyCarry.Start(load, ground, carry.WithPlayer);
+            world.HeavyCarry.Start(load, ground, carry.WithPlayer, mine);
             return;
         }
         PlaceHeld(false);

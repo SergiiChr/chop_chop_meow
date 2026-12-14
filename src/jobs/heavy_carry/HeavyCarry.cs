@@ -11,7 +11,7 @@ public sealed class HeavyCarry(World world) {
     private readonly List<Carry> active = [];
     private readonly WalkSearch approach = new(world);
 
-    private sealed class Carry(Thing thing, CarryClearance clearance, PlayerState orderedBy, PlayerState? player, Worker? first, Worker second, bool playerAtFarEnd, Vector2 destination) {
+    private sealed class Carry(Thing thing, CarryClearance clearance, PlayerState orderedBy, PlayerState? player, Worker? first, Worker second, bool playerAtFarEnd, CarryPose destination, Thing? mine = null, int supportDepth = 0) {
         internal readonly Thing Thing = thing;
         internal readonly CarryClearance Clearance = clearance;
         internal HeavyLoad Load => Clearance.Load;
@@ -20,7 +20,11 @@ public sealed class HeavyCarry(World world) {
         internal readonly Worker? First = first;
         internal readonly Worker Second = second;
         internal readonly bool PlayerAtFarEnd = playerAtFarEnd;
-        internal readonly Vector2 Destination = destination;
+        internal readonly CarryPose Destination = destination;
+        internal readonly Thing? Mine = mine;
+        internal readonly int SupportDepth = supportDepth;
+        internal float Fitting;
+        internal bool AlignAtDestination;
         internal readonly List<Vector2> PlayerWalk = [];
         internal readonly List<CarryPose> Route = [];
         internal HeavyCarryRoute? Search;
@@ -42,10 +46,20 @@ public sealed class HeavyCarry(World world) {
         w.WorkState != WorkerWorkState.Boatbuilding;
 
     /// <summary>Orders the nearest available workers to carry a load. With the player at one end, only one worker is called.</summary>
-    public bool Start(Thing thing, Vector2 destination, bool withPlayer) {
+    public bool Start(Thing thing, Vector2 destination, bool withPlayer, Thing? supplyMine = null) {
         if (HeavyLoad.Of(thing.Kind) is not HeavyLoad load || !destination.IsFinite() || world.Find(thing.Id) != thing) return false;
-        if (world.Busy() || world.Forwarded(Verb.StartHeavyCarry, thing.Id, count: withPlayer ? 1 : 0, at: destination)) return false;
+        if (world.Busy() || world.Forwarded(Verb.StartHeavyCarry, thing.Id, other: supplyMine?.Id ?? 0, count: withPlayer ? 1 : 0, at: destination)) return false;
         if (!world.Reaches(thing)) { world.Say("Walk closer to the load first."); return false; }
+        var endPose = new CarryPose(destination, thing.Rotation);
+        if (supplyMine != null) {
+            if (thing.Kind != ThingKind.SteelBeam || !world.Schematics.MetalworkingRevealed || !MineSteelSupports.CanSupply(supplyMine)) return false;
+            endPose = MineSteelSupports.SupplyPose(supplyMine, thing);
+            destination = endPose.At;
+            if (world.Mines.Steel.Supplied(supplyMine) > 0 || active.Exists(c => c.Destination.At == destination)) {
+                world.Say("Mine Supply already has a Steel beam or a delivery on the way.");
+                return false;
+            }
+        }
         if (!world.CanStandDry(destination) || world.WaterDepth(destination) > .04f || destination.DistanceSquaredTo(thing.Pos) < .09f) {
             world.Say("Choose a different spot on open, dry ground."); return false;
         }
@@ -55,6 +69,10 @@ public sealed class HeavyCarry(World world) {
         }
         var clearance = new CarryClearance(world, load);
         if (!clearance.Fits(new(thing.Pos, thing.Rotation))) { world.Say("There is not enough room at both ends to lift this load."); return false; }
+        if (supplyMine != null && !clearance.Fits(endPose)) {
+            world.Say("Clear the approach in front of the mine before delivering the beam.");
+            return false;
+        }
         var player = withPlayer ? world.S.Actor : null;
         var near = load.End(thing.Pos, thing.Rotation, false);
         var far = load.End(thing.Pos, thing.Rotation, true);
@@ -66,7 +84,9 @@ public sealed class HeavyCarry(World world) {
         if (!Strength.Meets(load.Weight, [player?.Strength ?? first!.Strength, second.Strength])) {
             world.Say("The carriers need more Strength."); return false;
         }
-        var carry = new Carry(thing, clearance, world.S.Actor, player, first, second, playerAtFarEnd, destination);
+        var carry = new Carry(thing, clearance, world.S.Actor, player, first, second, playerAtFarEnd, endPose) {
+            AlignAtDestination = supplyMine != null
+        };
         if (player != null) {
             var result = approach.Begin(player.Pos, near, carry.PlayerWalk, exact: true, LedgeRule.HandsFull, wholeWalk: true);
             if (result == WalkSearch.Result.Searching) result = approach.Continue(carry.PlayerWalk, 4096);
@@ -80,11 +100,33 @@ public sealed class HeavyCarry(World world) {
             player.Sprinting = false;
             player.Warp++;
         }
-        Reserve(first, thing.Id);
-        Reserve(second, thing.Id);
-        thing.HeavyOrderBy = world.S.Actor.Id;
-        active.Add(carry);
+        Reserve(carry);
         return true;
+    }
+
+    internal bool StartMineSupport(Thing beam, Worker miner, Thing mine, int depth, CarryPose destination) {
+        if (!CanJoin(miner) || beam.HeavyOrderBy != 0 || mine.MineFittingBeam != 0) return false;
+        var load = HeavyLoad.Of(beam.Kind)!.Value;
+        var near = load.End(beam.Pos, beam.Rotation, false);
+        var far = load.End(beam.Pos, beam.Rotation, true);
+        bool minerAtFar = miner.Pos.DistanceSquaredTo(far) < miner.Pos.DistanceSquaredTo(near);
+        var helper = Nearest(minerAtFar ? near : far, miner);
+        if (helper == null || !Strength.Meets(load.Weight, [miner.Strength, helper.Strength])) return false;
+        var clearance = new CarryClearance(world, load);
+        if (!clearance.Fits(new(beam.Pos, beam.Rotation)) || !clearance.Fits(destination)) return false;
+        var carry = new Carry(beam, clearance, world.S.Actor, null, miner, helper, minerAtFar, destination, mine, depth) {
+            AlignAtDestination = true
+        };
+        mine.MineFittingBeam = beam.Id;
+        Reserve(carry);
+        return true;
+    }
+
+    private void Reserve(Carry carry) {
+        Reserve(carry.First, carry.Thing.Id);
+        Reserve(carry.Second, carry.Thing.Id);
+        carry.Thing.HeavyOrderBy = carry.OrderedBy.Id;
+        active.Add(carry);
     }
 
     private Worker? Nearest(Vector2 end, Worker? except = null) {
@@ -146,6 +188,8 @@ public sealed class HeavyCarry(World world) {
 
     private bool Valid(Carry carry) => world.Find(carry.Thing.Id) == carry.Thing &&
         Valid(carry.Second) && (carry.First == null || Valid(carry.First)) &&
+        (carry.Mine == null || world.Find(carry.Mine.Id) == carry.Mine && MineSteelSupports.CanFit(carry.Mine, carry.SupportDepth)
+            && World.HasDuty(carry.First!, carry.Mine.Id, JobKind.Mine)) &&
         (carry.Player == null || (carry.Player.Health > 0 && carry.Player.RespawnIn <= 0 && !carry.Player.Mauled && carry.Player.CaveFloor == null));
 
     private bool Valid(Worker worker) => world.Workers.Contains(worker) && worker.Health > 0 && StillAvailable(worker);
@@ -197,14 +241,17 @@ public sealed class HeavyCarry(World world) {
             var turned = next with { Angle = from.Angle + Mathf.Clamp(turn, -dt * 1.1f, dt * 1.1f) };
             if (carry.Clearance.Between(from, turned)) Place(carry, turned);
             else if (carry.Clearance.Between(from, next)) Place(carry, next);
-            return carry.Thing.Pos.DistanceSquaredTo(carry.Destination) < .04f;
+            return !carry.AlignAtDestination && carry.Thing.Pos.DistanceSquaredTo(carry.Destination.At) < .04f;
         }
         carry.IdleFor += dt;
         if (carry.IdleFor < WorkerTakesOverAfter || carry.RouteBlocked) return false;
+        if (carry.Mine != null && (carry.Fitting > 0 || carry.Route.Count > 0 && carry.Waypoint == carry.Route.Count))
+            return FitSupport(carry, dt);
         if (carry.Route.Count == 0) {
             WalkSearch.Result result;
             if (carry.Search == null) {
-                carry.Search = new HeavyCarryRoute(carry.Clearance, from, carry.Destination);
+                carry.Search = new HeavyCarryRoute(carry.Clearance, from, carry.Destination.At,
+                    carry.AlignAtDestination ? carry.Destination.Angle : null);
                 result = carry.Search.Begin(carry.Route);
             } else result = carry.Search.Continue(carry.Route, 16);
             if (result == WalkSearch.Result.Searching) return false;
@@ -214,7 +261,7 @@ public sealed class HeavyCarry(World world) {
                 return carry.Player == null;
             }
             carry.Search = null;
-            if (carry.Route.Count == 0) return true;
+            if (carry.Route.Count == 0) return Arrived(carry, dt);
         }
         var waypoint = carry.Route[carry.Waypoint];
         float distance = HeavyCarryRoute.Travel(carry.Load, from, waypoint);
@@ -223,7 +270,17 @@ public sealed class HeavyCarry(World world) {
         if (!carry.Clearance.Between(from, stepTo)) { ClearRoute(carry); return false; }
         Place(carry, stepTo);
         if (part == 1) carry.Waypoint++;
-        return carry.Waypoint == carry.Route.Count;
+        return carry.Waypoint == carry.Route.Count && Arrived(carry, dt);
+    }
+
+    private bool Arrived(Carry carry, float dt) => carry.Mine == null || FitSupport(carry, dt);
+
+    private bool FitSupport(Carry carry, float dt) {
+        carry.First!.Status = carry.Second.Status = "Fitting a steel support";
+        carry.Fitting += dt;
+        if (carry.Fitting < MineSteelSupports.FitSeconds) return false;
+        world.Mines.Steel.Fit(carry.Mine!, carry.SupportDepth, carry.Thing);
+        return true;
     }
 
     private static void ClearRoute(Carry carry) {
@@ -242,6 +299,7 @@ public sealed class HeavyCarry(World world) {
     private void Finish(int index) {
         var carry = active[index];
         active.RemoveAt(index);
+        if (carry.Mine != null) carry.Mine.MineFittingBeam = 0;
         carry.Thing.HeavyCarried = false;
         carry.Thing.HeavyOrderBy = 0;
         Reserve(carry.First, 0);

@@ -19,7 +19,8 @@ internal sealed partial class MinePassageView : Node3D {
     private readonly MeshInstance3D throatWall, wall, throatRoof, roof, cutBed;
     private readonly OmniLight3D light;
     private readonly (Node3D Frame, MeshInstance3D Header)[] timber = new (Node3D, MeshInstance3D)[MineSupports.LastSupport / MineSupports.Interval];
-    private int shownTimber = -1;
+    private readonly Node3D[] steel = new Node3D[(MineSupports.LastSupport - MineSupports.TimberLimit) / MineSupports.Interval + 1];
+    private int shownTimber = -1, shownSteel = -1;
     private float length;
     private bool cut;
 
@@ -50,7 +51,13 @@ internal sealed partial class MinePassageView : Node3D {
             var header = Box(frame, new Vector3(2 * MinePassage.HalfWidth, post, post), new Vector3(0, top, 0), Timber);
             timber[i] = (frame, header);
         }
-        Update(MinePassage.StarterLength, false, false, 0, false);
+        for (int i = 0; i < steel.Length; i++) {
+            int depth = MineSupports.TimberLimit + i * MineSupports.Interval;
+            var load = HeavyLoad.Of(ThingKind.SteelBeam)!.Value;
+            steel[i] = Pivot(this, new Vector3(0, MinePassage.Ceiling - load.Height / 2, .18f - depth));
+            HeavyCarryProp.BuildSteelBeam(steel[i]);
+        }
+        Update(MinePassage.StarterLength, false, false, 0, 0, false);
     }
 
     private static void BuildRubble(Node3D parent) {
@@ -72,17 +79,24 @@ internal sealed partial class MinePassageView : Node3D {
 
     public void Warm() {
         timber[0].Frame.Visible = true;
+        steel[0].Visible = true;
+        shownTimber = shownSteel = -1;
         rubble.Visible = true;
     }
 
-    public void Update(float openLength, bool cutaway, bool occupied, int installed, bool collapsed) {
+    public void Update(float openLength, bool cutaway, bool occupied, int installedTimber, int installedSteel, bool collapsed) {
         rubble.Visible = collapsed;
-        if (shownTimber != installed || cut != cutaway) {
-            shownTimber = installed;
+        if (shownTimber != installedTimber || cut != cutaway) {
+            shownTimber = installedTimber;
             for (int i = 0; i < timber.Length; i++) {
-                timber[i].Frame.Visible = (installed & (1 << i)) != 0;
+                timber[i].Frame.Visible = (installedTimber & (1 << i)) != 0;
                 timber[i].Header.Visible = !cutaway;
             }
+        }
+        if (shownSteel != installedSteel) {
+            shownSteel = installedSteel;
+            for (int i = 0; i < steel.Length; i++)
+                steel[i].Visible = (installedSteel & MineSupports.Bit(MineSupports.TimberLimit + i * MineSupports.Interval)) != 0;
         }
         if (length != openLength) {
             length = openLength;

@@ -68,7 +68,8 @@ Models are assembled from code-built or baked Godot meshes.
 
 - `src/world/display/WorldModels.cs` — world objects, wolf carcass and trade cart.
 - `src/mines/display/MinePassageView.cs` — fitted timber supports along the passage, with the crossbeams hidden in the overhead cutaway.
-  Wood in Supply uses the mine’s existing pile of logs beside the entrance.
+  A steel support seats the cast 3.2 m I-beam across the roof, with its ends in the side walls.
+  Wood in Supply uses the mine’s existing pile of logs beside the entrance. Steel beams are set down in front of the portal.
   The cave-in face uses the rolling-stone meshes, and a board at the portal reads out the days since the last incident.
 - `src/jobs/heavy_carry/display/HeavyCarryProp.cs` — the cut-barked Log and steel I-beam, with the same dimensions and grips on the ground and in two carriers’ hands.
 - `src/ferry/display/FerryModel.cs` — the ferry to Town: a welded steel workboat with a plank deck, a plywood cabin under

@@ -39,13 +39,14 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     /// <summary>Review a mine with a real crew excavating and carrying stone to accepting storage.</summary>
     private void MineReview() {
         bool caveIn = Launch.Has("--mine-cave-in");
+        string? steel = Launch.Value("--mine-steel-support");
         var stage = int.TryParse(Launch.Value("--mine-stage"), out int n) && Enum.IsDefined((MineStage)n) ? (MineStage)n : MineStage.Open;
         var cliff = Cliff.Of(Kinds.Parse(Launch.Value("--mine-ore")) ?? ThingKind.Iron);
         world.Player = cliff.MineSpot + cliff.Face * 3;
         var mine = world.Construction.Build(ThingKind.Mine, cliff.MineSpot)!;
         mine.MineStage = stage;
         if (stage == MineStage.Supplied) mine.Progress = world.Mines.StageSeconds / 2;
-        int supply = caveIn ? 2 : (int)Math.Clamp(Launch.Number("--mine-supply", 0), 0, MineSupports.LastSupport / MineSupports.Interval);
+        int supply = steel != null ? 3 : caveIn ? 2 : (int)Math.Clamp(Launch.Number("--mine-supply", 0), 0, MineSupports.LastSupport / MineSupports.Interval);
         if (stage == MineStage.Open && supply > 0) {
             world.S.Backpack.Add(MineSupports.Timber, supply);
             world.Mines.Supply(mine, MineSupports.Timber, supply);
@@ -72,8 +73,9 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             } else world.Assign(w, mine);
         }
         world.S.Time = world.Data.DaySeconds * (caveIn ? .12f : Launch.Has("--night") ? .55f : .2f);
-        int steps = (int)(4 * Math.Clamp(Launch.Number("--mine-seconds", caveIn ? 180 : 20), 0, 180));
-        for (int i = 0; i < steps && (!caveIn || MinePassage.Length(mine) < 15); i++) world.Tick(.25f);
+        int steps = (int)(4 * Math.Clamp(Launch.Number("--mine-seconds", caveIn || steel != null ? 180 : 20), 0, 180));
+        float stop = steel != null ? MineSupports.TimberLimit : caveIn ? 15 : float.PositiveInfinity;
+        for (int i = 0; i < steps && MinePassage.Length(mine) < stop; i++) world.Tick(.25f, steel != null);
         if (Launch.Value("--mine-cave-in") == "waiting") {
             world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
             for (int i = 0; i < 320 && (mine.MineLastIncidentDay == 0 || MinePassage.Length(mine) < 10); i++) world.Tick(.25f);
@@ -81,10 +83,44 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Has("--panel")) panel.Select(mine); else panel.Close();
         var passage = new MinePassage(mine);
         world.Player = Launch.Has("--mine-exterior") ? passage.At(-5.3f) : passage.At(passage.OpenLength - 2.2f);
+        if (steel != null) MineSteelReview(mine, steel);
         view.Zoom = Launch.Number("--zoom", 1.25f);
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         if (Launch.Value("--camera-pitch") != null) view.CameraPitch = Launch.Number("--camera-pitch", 30);
     }
+    private void MineSteelReview(Thing mine, string stage) {
+        if (MinePassage.Length(mine) != MineSupports.TimberLimit)
+            throw new InvalidOperationException("The steel support review needs an open mine at its timber limit.");
+        var passage = new MinePassage(mine);
+        var crew = world.Workers.Take(2).ToArray();
+        var apron = passage.At(-4.5f);
+        world.S.Things.RemoveAll(ThingKind.Tree, tree => tree.Pos.DistanceSquaredTo(apron) < 25);
+        world.S.Health = world.S.Hunger = world.S.Thirst = 100;
+        world.S.Time = world.Data.DaySeconds * .11f;
+        crew[0].Pos = passage.At(-5.3f, -.4f);
+        crew[1].Pos = passage.At(-5.3f, .4f);
+        var beam = world.Add(ThingKind.SteelBeam, passage.At(-6.35f), 1, passage.Inward.Angle());
+        world.Player = passage.At(-5.5f, -2.4f);
+        if (stage == "delivery") { panel.Select(beam); return; }
+        if (!world.HeavyCarry.Start(beam, default, false, mine))
+            throw new InvalidOperationException("The review crew could not start its delivery.");
+        for (int i = 0; i < 360; i++) {
+            world.Tick(.25f, true);
+            if (stage == "supply" && world.Mines.Steel.Supplied(mine) == 1) { panel.Select(mine); return; }
+            if (stage == "fitting" && beam.HeavyCarried && passage.Depth(beam.Pos) > 14) {
+                world.Player = passage.At(passage.Depth(beam.Pos) - 2);
+                panel.Select(mine);
+                return;
+            }
+            if (stage == "fitted" && MinePassage.Length(mine) > MineSupports.TimberLimit + 1) {
+                world.Player = passage.At(MineSupports.TimberLimit - 3.75f);
+                panel.Select(mine);
+                return;
+            }
+        }
+        throw new InvalidOperationException($"The steel support review did not reach {stage}.");
+    }
+
     private void Press(string button) => panel.FindChild(button, true, false).EmitSignal(BaseButton.SignalName.Pressed);
 
     /// <summary>Sets up the scene the flags ask for, which pops up no goals it sets by hand.</summary>
