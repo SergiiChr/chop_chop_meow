@@ -1,4 +1,3 @@
-using System;
 using Godot;
 
 namespace ChopChopMeow;
@@ -38,8 +37,9 @@ internal sealed class BeehiveCokeOven(World world) {
 
     /// <summary>Visits the loading steps when there is Coal to tip in and space for the Coke.</summary>
     internal bool Work(Worker worker, Thing oven, float dt) {
-        if (!oven.Processing && !Ready(oven) || oven.Processing && oven.CokeOvenLoading == null) { worker.Status = Status(oven); return false; }
-        if (oven.CokeOvenLoading is { } load && (!load.Worker || load.OperatorId != worker.Id)) {
+        if (oven.CokeOvenLoading is not { } load) {
+            if (!Ready(oven)) { worker.Status = Status(oven); return false; }
+        } else if (!load.Worker || load.OperatorId != worker.Id) {
             worker.Status = "Waiting for the loading hatch";
             return false;
         }
@@ -59,7 +59,7 @@ internal sealed class BeehiveCokeOven(World world) {
         return Ready(oven) ? "Ready to load" : "Clear the Coke output slot";
     }
 
-    /// <summary>Completes each load after the crew and players have acted. Walking away leaves the Coal at the steps.</summary>
+    /// <summary>Completes each load after the crew and players have acted. Leaving before the pour keeps the Coal at the steps.</summary>
     internal void TickLoading(float dt) {
         foreach (var oven in world.ThingsOf(ThingKind.BeehiveCokeOven)) {
             if (oven.CokeOvenLoading is not { } load) continue;
@@ -99,12 +99,7 @@ internal sealed class BeehiveCokeOven(World world) {
     }
 
     // A load's draw depends only on its oven and attempt number, so a save during loading keeps the same result.
-    internal static bool Falls(int id, int attempts) {
-        uint draw = unchecked((uint)id * 0x9e3779b9u + (uint)attempts * 0x85ebca6bu);
-        draw = unchecked((draw ^ (draw >> 16)) * 0x7feb352du);
-        draw = unchecked((draw ^ (draw >> 15)) * 0x846ca68bu);
-        return (draw ^ (draw >> 16)) % FallOdds == 0;
-    }
+    internal static bool Falls(int id, int attempts) => Thing.Variation(id, attempts) < 1f / FallOdds;
 
     internal static bool Valid(Thing oven) {
         if (oven.Kind != ThingKind.BeehiveCokeOven) return oven.CokeOvenLoading == null;

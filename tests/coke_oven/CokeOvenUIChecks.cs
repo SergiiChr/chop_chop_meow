@@ -27,6 +27,8 @@ public partial class Game {
         Require(bottom <= Named("job_load_coke_oven")!.GetGlobalRect().Position.Y &&
             bottom <= Named("job_haul")!.GetGlobalRect().Position.Y, "The warning should be visible above Work and Haul.");
         await Click("workers");
+        await KeyStroke(Key.Tab);
+        await Until(() => bag.Visible, "the backpack drawer", 3);
 
         await Holding(Key.Shift, async () => await Click(await ShownBagCellOf("coal")));
         await Until(() => oven.Inventory["coal"] == 4, "all four Coal waiting at the steps", 3);
