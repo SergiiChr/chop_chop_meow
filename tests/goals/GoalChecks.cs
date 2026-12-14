@@ -66,13 +66,13 @@ public static class GoalChecks {
     private static void CheckStairwayToHeavenCompletesWithHandGatheredSulfur(GameData data) {
         var goal = Array.Find(Goals.Entries.ToArray(), entry => entry.Title == "Stairway to heaven");
         Require(goal != null, "the Goal Log should have a Stairway to heaven entry for the review fixture");
-        var world = new World(data);
+        var world = EmptyWorld(data);
         Achieve(world, Saltpeter.Seen);
         Require(world.Goals.Status(goal.Id) == GoalStatus.Hidden, "seeing saltpeter alone should leave Stairway to heaven hidden");
         Achieve(world, Goals.StairwayToHeavenReview);
         Require(world.Goals.Status(goal.Id) == GoalStatus.Active, "the review fixture should show the goal before the settlement obtains Sulfur");
 
-        var deposit = world.ThingsOf(ThingKind.SulfurDeposit)[0];
+        var deposit = world.Add(ThingKind.SulfurDeposit, CraterFloor, 1);
         GatherUntil(world, deposit, SulfurDeposit.Item, 1);
         Require(world.Backpack[SulfurDeposit.Item] == 1 && world.Goals.Status(goal.Id) == GoalStatus.Completed,
             "one hand-gathered Sulfur should complete Stairway to heaven");
