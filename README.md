@@ -387,7 +387,7 @@ A station can keep fuel the selected recipe burns. Clear the fuel slot to choose
 
 A station's tool slots sit in the Tools window left of its page, "Available tools", each with the tool it holds.
 
-The yellow button with a black hammer and the **Craft** label sits above the batch time and shows how many batches of the selected recipe are waiting.
+The muted green **Craft** button shows a hammer and `>>` above the batch time, with the selected recipe’s waiting batch count on its corner.
 Hover it for the controls.
 
 | Input on Craft | At a station | In the crafting menu |

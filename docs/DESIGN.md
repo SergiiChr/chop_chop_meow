@@ -1756,7 +1756,7 @@ Clicking a card selects the recipe and opens its `RecipePopup` at `RecipeDetails
 A guest sees a recipe pick as they make it. The server handles the pick and any following Craft press in order.
 The guest drops the temporary selection once it has an update newer than the server's reply and shakes the slots if the server found them occupied.
 A station shakes the input and output slots (`ProcessRow.Shake`) when `World.PickRecipeBlocked` keeps the current recipe selected, or when `World.BatchShort` reports a shortage for the Craft button's first batch.
-The Craft button has a solid yellow face with a black hammer and label. It is twice as wide as it is tall and centered above the batch time.
+The Craft button is a muted green rectangle with rounded corners and a dark hammer followed by `>>`. It is twice as wide as it is tall and centered above the batch time.
 It shows the waiting count and has the shortcuts to make or undo one, five or ten batches. The enlarged details show recipe information.
 The C menu shows progress for the selected recipe when it is the one being made.
 `RecipeDetails` closes on its button, on Esc and on a left or right press anywhere else, which still goes on to what is there, so a press on another card shows that card's details.

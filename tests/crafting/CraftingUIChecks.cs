@@ -340,11 +340,11 @@ public partial class Game {
         var furnace = Hosted.Add(ThingKind.Furnace, world.Player + new Vector2(1, 0));
         await ClickOn(furnace);
         var craft = (ItemSlot)Named("craft_button")!;
-        Require(craft.Text == "Craft", "The Craft button must show a visible Craft label.");
+        Require(craft.Icon != null && craft.Text == ">>", "The Craft button must show a hammer icon followed by two chevrons.");
         var tooltip = craft.Popup!();
         AddChild(tooltip);
         try {
-            Require(HasMouseShortcut(tooltip, "Make 1") && HasMouseShortcut(tooltip, "Undo 1", right: true)
+            Require(HasLabel(tooltip, "Craft") && HasMouseShortcut(tooltip, "Make 1") && HasMouseShortcut(tooltip, "Undo 1", right: true)
                 && HasLabel(tooltip, "Shift = X5") && HasLabel(tooltip, "Ctrl = X10"),
                 "The Craft button's tooltip must show how to add and remove waiting batches.");
         } finally { tooltip.QueueFree(); }
