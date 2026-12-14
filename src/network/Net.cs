@@ -11,6 +11,7 @@ namespace ChopChopMeow;
 /// <summary>The fog the host has uncovered so far, which a joining guest starts from; after that each machine works it out itself.</summary>
 internal sealed class Fog {
     public byte[] Explored { get; set; } = [];
+    public byte[]? BadlandsExplored { get; set; }
     public Dictionary<int, Thing> Remembered { get; set; } = new();
 }
 
@@ -47,7 +48,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 70;
+    private const int Protocol = 71;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -341,7 +342,7 @@ public partial class Net : Node {
         var entries = Remember(updates.Capture(World, Held));
         acked[id] = sequence;
         var world = updates.Delta(entries, null).ToArray();
-        var fog = WorldUpdates.Pack(new Fog { Explored = World.S.Explored, Remembered = World.S.Remembered });
+        var fog = WorldUpdates.Pack(new Fog { Explored = World.S.Explored, BadlandsExplored = World.S.BadlandsExplored, Remembered = World.S.Remembered });
         Log($"Server: welcomed peer {id}{(key == owner ? " as the owner" : "")}{(stale != null ? ", back from a dropped line" : "")}, sending {world.Length + fog.Length} bytes of world and fog.");
         RpcId(id, MethodName.Welcome, id, key == owner, sequence, world, fog);
     }
@@ -359,7 +360,7 @@ public partial class Net : Node {
         Log($"Welcomed as player {id}{(owning ? ", owning the game" : "")}, {Time.GetTicksMsec() - joinStarted} ms after starting to join, with {packed.Length + fog.Length} bytes of world and fog.");
         var uncovered = WorldUpdates.Unpack<Fog>(fog);
         // An empty world with a stand-in for this player, which the first update fills in.
-        var state = new SaveState { Explored = uncovered.Explored, Remembered = uncovered.Remembered };
+        var state = new SaveState { Explored = uncovered.Explored, BadlandsExplored = uncovered.BadlandsExplored, Remembered = uncovered.Remembered };
         state.Players[0].Id = id;
         World.Mirror(state, state.Players, id);
         welcomed = true; Owning = owning;

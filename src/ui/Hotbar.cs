@@ -19,6 +19,7 @@ public partial class Hotbar : PanelContainer {
     public System.Collections.Generic.List<ItemSlot> Buttons { get; } = new();
     /// <summary>The diary's badge, shown once the player has found part of the diary, with a dot while a day waits to be read.</summary>
     public Button DiaryBadge { get; }
+    private readonly Button landOwnership;
     private readonly Panel unread;
     // Set by the first find taken here, so the badge that comes with it waits behind the day it opened and is stamped into the row as that closes.
     private bool stampDiary;
@@ -26,7 +27,7 @@ public partial class Hotbar : PanelContainer {
     private const float StampSeconds = .45f;
     public System.Collections.Generic.List<Badge> Counts { get; } = new();
 
-    public Hotbar(UiKit kit, SidePanel panel, HeldCursor cursor) {
+    public Hotbar(UiKit kit, SidePanel panel, HeldCursor cursor, Action openLandOwnership) {
         this.kit = kit; world = kit.World; this.panel = panel; this.cursor = cursor;
         AnchorLeft = .5f; AnchorRight = .5f; AnchorTop = 1; AnchorBottom = 1; OffsetTop = -14; OffsetBottom = -14; GrowHorizontal = GrowDirection.Both; GrowVertical = GrowDirection.Begin;
         AddThemeStyleboxOverride("panel", Style.Plate);
@@ -43,6 +44,8 @@ public partial class Hotbar : PanelContainer {
         unread.AddThemeStyleboxOverride("panel", Style.Flat(Style.Brick, 8, 0, Style.Rim, 2));
         DiaryBadge.AddChild(unread);
         slots.AddChild(DiaryBadge);
+        landOwnership = MenuIcon("land_ownership", "land_ownership", LandOwnershipMap.Title, openLandOwnership, new Color("545440"));
+        slots.AddChild(landOwnership);
         var divider = new ColorRect { Color = new Color(Style.Beige, .6f), CustomMinimumSize = new Vector2(3, 46), SizeFlagsVertical = SizeFlags.ShrinkCenter }; slots.AddChild(divider);
         for (int i = 0; i < 9; i++) slots.AddChild(HotbarButton(i));
     }
@@ -152,6 +155,7 @@ public partial class Hotbar : PanelContainer {
             if (badgeShown && stampDiary) Stamp();
         }
         if (badgeShown) stampDiary = false;
+        landOwnership.Visible = world.LandClaims.MapRevealed;
         bool waiting = Diary.AnyUnread(me);
         if (unread.Visible != waiting) unread.Visible = waiting;
         for (int slot = 0; slot < Buttons.Count; slot++) {
