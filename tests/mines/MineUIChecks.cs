@@ -51,7 +51,7 @@ public partial class Game {
         await Until(() => view.PropOf(mine.Id) is { Shown: true } && world.Backpack["steel_pick"] > 0,
             "the open mine appearing and the player carrying the steel pick", 2);
         var face = mine.Pos - cliff.Face * 5.28f;
-        await Until(() => view.PickMineFace(view.Screen(face, .95f))?.Id == mine.Id, "the mine face picking from the overhead view", 3);
+        await Until(() => view.PickMineFace(view.Screen(face, .95f), out _)?.Id == mine.Id, "the mine face picking from the overhead view", 3);
         var point = RightPress(face, .95f);
         int soundsBefore = sounds.Played;
         await Until(() => mine.Output!["stone"] > 0 && view.PlayerAnimation == ActorAction.SteelMine

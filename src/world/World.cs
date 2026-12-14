@@ -146,6 +146,8 @@ public sealed class Thing {
     public MineStage MineStage { get; set; }
     /// <summary>How many quarter-metre steps of rock have been excavated beyond the entrance.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MineExcavated { get; set; }
+    /// <summary>The mine in whose passage this deposit was exposed, or zero for surface resources.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MineDepositOf { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public PierStage PierStage { get; set; }
     /// <summary>The boat recipe's hard hat on a finished Pier.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool BoatMarked { get; set; }
@@ -171,7 +173,7 @@ public sealed class Thing {
     /// <summary>Where a point measured from the middle of this thing lies on the ground.</summary>
     public Vector2 ToWorld(Vector2 offset) => Pos + offset.Rotated(Rotation);
     [JsonIgnore] public bool IsResource => GatherRules.Of(Kind) != null;
-    /// <summary>Ore at the foot of a cliff, mined with a pickaxe.</summary>
+    /// <summary>Ore at a cliff or inside its mine, mined with a pickaxe.</summary>
     [JsonIgnore] public bool IsDeposit => GatherRules.Of(Kind)?.Shape == GatherShape.Deposit;
     /// <summary>Loose pieces are picked up whole in one go and vanish, instead of being worked down like a deposit.</summary>
     [JsonIgnore] public bool IsLoose => GatherRules.Of(Kind)?.Shape == GatherShape.Loose;
@@ -185,7 +187,7 @@ public sealed class Thing {
     /// Whether it is part of the ground everyone shares, apart from firebugs, pages, boats and human corpses.
     /// Such a thing stops building, laying and growing where it is, marks the ground and is remembered under fog.
     /// </summary>
-    [JsonIgnore] public bool TakesGround => !Roams && !IsPage && Kind is not (ThingKind.Boat or ThingKind.HumanCorpse);
+    [JsonIgnore] public bool TakesGround => MineDepositOf == 0 && !Roams && !IsPage && Kind is not (ThingKind.Boat or ThingKind.HumanCorpse);
     /// <summary>Whether a player takes it in one go once they reach it: a loose piece or a page.</summary>
     [JsonIgnore] public bool TakenWhole => IsLoose || IsPage;
     [JsonIgnore] public bool IsStorage => Kind is ThingKind.Chest or ThingKind.Grave or ThingKind.Crate or ThingKind.Toolstation or ThingKind.Pile or ThingKind.Barrel;
@@ -385,7 +387,7 @@ public sealed class SaveState {
     /// Raised whenever a change would make saves written before it load wrong.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 38;
+    public int Version { get; set; } = 39;
     public ThingList Things { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
@@ -704,7 +706,8 @@ public sealed partial class World {
     public bool Reaches(Vector2 spot) => !Caves.Underground && !Downed && S.Sheltered == 0 && Player.DistanceTo(spot) <= ItemReach;
     public bool Near(Thing t, float radius = 3.2f, Vector2? at = null) => !Downed
         && (t.CaveFloor != null ? Caves.Sees(t) && Player.DistanceTo(t.Pos) <= radius
-            : !Caves.Underground && (S.Sheltered == 0 || S.Sheltered == t.Id) && Player.DistanceTo(at ?? GatherAt(t, Player)) <= radius);
+            : !Caves.Underground && (S.Sheltered == 0 || S.Sheltered == t.Id) && Player.DistanceTo(at ?? GatherAt(t, Player)) <= radius
+                && (t.MineDepositOf == 0 || Mines.DepositPassage(t) is MinePassage passage && passage.Contains(Player)));
     public int Coins => S.Backpack[Inventory.Coins];
     /// <summary>What every worker's wage comes to each dawn.</summary>
     public int DailyWages {
@@ -813,8 +816,7 @@ public sealed partial class World {
         foreach (var pair in S.Backpack.Items) Got(pair.Key);
         var rng = new Random(4271);
         foreach (var cliff in Cliff.All) {
-            // Two deposits flank the mine's mouth in the middle of the cliff, holding what three did before.
-            foreach (float along in new[] { -3.5f, 3.5f }) Add(cliff.Ore, cliff.Center + cliff.Face * 2.6f + cliff.Along * along, DepositOre);
+            foreach (float side in new[] { -1f, 1f }) Add(cliff.Ore, MineOre.SurfacePosition(cliff, side), MineOre.SurfaceDeposit);
             if (cliff != Cliff.Of(cliff.Ore) || cliff.Ore != ThingKind.Coal) continue;
             // Loose coal rolls well out past the deposits of the nearer coal cliff, so collecting it takes a search.
             // Iron has no loose pieces: the first pickaxe is bought with berry money.
@@ -845,8 +847,6 @@ public sealed partial class World {
     }
     /// <summary>Leaves in a full leaf spot under an oak.</summary>
     public const int LeavesPerSpot = 12;
-    /// <summary>Ore in a full coal, iron or tin deposit at a cliff.</summary>
-    public const int DepositOre = 600;
     /// <summary>Berries on a full bush, at the start and each time it fruits again.</summary>
     public const int BushBerries = 24;
     /// <summary>Stone in a full boulder.</summary>
@@ -3379,7 +3379,7 @@ public sealed partial class World {
         foreach (var t in S.Things) {
             // A firebug is never where it was last seen, and a page shows to one player: neither is part of the ground everyone remembers.
             if (t.CaveFloor != null || !Sees(t.Pos) && (t.Kind != ThingKind.Water || S.Remembered.ContainsKey(t.Id)
-                || !Sees(Terrain.WaterPoint(Player))) || !t.TakesGround) continue;
+                || !Sees(Terrain.WaterPoint(Player))) || !t.TakesGround && t.MineDepositOf == 0) continue;
             if (seekOre && t.IsDeposit && t.Remaining > 0) {
                 S.Milestones.Add(Goals.OreSeen);
                 seekOre = false;
@@ -3388,6 +3388,7 @@ public sealed partial class World {
             memory.RememberedPlumbing = t.PlumbingInstalled;
             memory.Compost = t.Compost;
             memory.Pos = t.Pos; memory.Remaining = t.Remaining; memory.Keep = t.Keep; memory.Progress = t.Progress; memory.MineStage = t.MineStage; memory.MineExcavated = t.MineExcavated; memory.PierStage = t.PierStage; memory.FarmStage = t.FarmStage; memory.OfTree = t.OfTree; memory.TreeStage = t.TreeStage;
+            memory.MineDepositOf = t.MineDepositOf;
         }
     }
     public bool Explored(Vector2 p) => p.X >= 0 && p.Y >= 0 && p.X < Terrain.Size && p.Y < Terrain.Size && S.Explored[(int)p.Y * Terrain.Size + (int)p.X] != 0;
@@ -3541,6 +3542,7 @@ public sealed partial class World {
         loaded.Actor = loaded.Absent.GetValueOrDefault("") ?? loaded.Absent.Values.First();
         RebuildAllStacks(loaded);
         if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !ChopChopMeow.Mines.Valid(t) || !Piers.Valid(t) || !Enum.IsDefined(t.FarmStage) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
+        if (!MineOre.Valid(loaded.Things)) throw new InvalidOperationException("The save has missing or invalid mine ore deposits.");
         if (loaded.Wolves.Any(w => w == null || (w.Mode == WolfMode.Eat) != (w.Meal > 0) || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");
         if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");

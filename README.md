@@ -611,7 +611,8 @@ It comes out whole after a few seconds of digging and is gone for good, so the b
 Iron and coal deposits sit at the foot of rock faces at the base of both ranges and need a pickaxe.
 Loose coal is scattered below the nearer coal face and is picked up whole with one right-click, with no tool.
 Loose stones and sticks lie about the plains: each picks up the same way as 1 stone or 1 wood, and is gone once picked.
-A pickaxe hit on a rock or an ore deposit knocks a loose piece of it off one time in twenty; it flies off and lands within 2 tiles, ready to pick up.
+A pickaxe hit on a surface rock or ore deposit knocks off a loose piece about one time in twenty. It lands within 2 tiles and is ready to pick up.
+The piece comes out of the ore deposit's own supply.
 A pale grey cliff further inland holds tin. Mine it with a pickaxe.
 
 ### Nettles and firebugs
@@ -1535,6 +1536,7 @@ An unpaid worker strikes, standing with a "No pay - no work" sign, and owed wage
 
 Mark a mine for free from the building plans. The plan snaps to a cliff between its two deposits, with one mine per cliff.
 Walk through the entrance as soon as it is marked. The overhead camera cuts away rock near the passage so you can see inside.
+Mine iron from the surface deposits to get the bars for the frame and the first steelmaking equipment.
 
 Deliver 50 wood, 10 iron bars and 50 stone from the backpack or assign workers to haul them.
 Hold the right mouse button on the supplied mine with a hammer or assign a builder to fit the frame. One builder takes about a working day.
@@ -1542,6 +1544,9 @@ Workers fetch their hammer or pickaxe from a tool station.
 
 Once the frame is fitted, hold the right mouse button on the rock face with a pickaxe or assign up to three workers to Mine.
 Each piece of stone opens another quarter metre of passage until it reaches 30 metres from the entrance.
+As the face advances, it exposes individual ore deposits along the sides of the passage.
+Work each exposed deposit with a pickaxe to take ore into your backpack, or assign a worker to gather it and carry it to accepting storage.
+Once the passage is fully excavated and those deposits are spent, the mine is exhausted.
 You can follow the face as it moves. The mine panel shows the length of the passage, its stone output, and a lit hard hat for each miner at the face.
 Hover a lit hat for the worker’s name.
 

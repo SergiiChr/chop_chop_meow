@@ -339,7 +339,13 @@ public sealed class PlayerControl {
                 return world.Player.DirectionTo(passage.PlayerStand(world.Player));
             }
         }
-        if (!world.Near(gathering, gathering.Kind == ThingKind.Water ? 2.5f : 1.35f)) return (world.GatherAt(gathering, world.Player) - world.Player).Normalized();
+        if (!world.Near(gathering, gathering.Kind == ThingKind.Water ? 2.5f : 1.35f)) {
+            if (gathering.MineDepositOf != 0 && world.Mines.DepositPassage(gathering) is MinePassage depositPassage) {
+                world.ResetGather();
+                return world.Player.DirectionTo(depositPassage.DepositStand(gathering.Pos, world.Player));
+            }
+            return world.Player.DirectionTo(world.GatherAt(gathering, world.Player));
+        }
         if (gathering.TakenWhole) {
             world.Gather(gathering, dt);
             if (world.Occupied) { gathering = null; return direction; }
@@ -617,8 +623,13 @@ public sealed class PlayerControl {
             world.Shotguns.Shoot(way, pitch, gun);
             return;
         }
-        var mineFace = Mode is ClickMode.Normal ? view.PickMineFace(at) : null;
-        var t = Mode is ClickMode.Normal ? view.PickTunnelFace(at) ?? mineFace ?? view.Pick(at) : view.Pick(at);
+        var t = view.Pick(at, out float thingDistance);
+        Thing? mineFace = null;
+        if (Mode is ClickMode.Normal) {
+            mineFace = view.PickMineFace(at, out float faceDistance);
+            if (t is not { MineDepositOf: > 0 } || faceDistance <= thingDistance) t = mineFace ?? t;
+            t = view.PickTunnelFace(at) ?? t;
+        }
         if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.TunnelSpot or ThingKind.TunnelFuse }
             || t is { Kind: ThingKind.Tunnel, TunnelStage: not TunnelStage.UtilityTunnel }) { gathering = null; lifting = null; panel.Select(t); return; }
         // With a bug net selected a right click on a firebug swings at it, as one on open ground swings toward the pointer.

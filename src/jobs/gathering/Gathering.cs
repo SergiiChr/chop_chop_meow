@@ -35,7 +35,12 @@ internal class Gathering {
                 case World.Kit.Lacking: return w.Tool == "" && world.OtherSpot(w, spot);
             }
         w.Status = world.Phrase("Gathering ", world.Data.Name(item));
-        if (!world.Walk(w, spot.Pos, dt)) return true;
+        if (spot.MineDepositOf == 0) {
+            if (!world.Walk(w, spot.Pos, dt)) return true;
+        } else {
+            if (world.Mines.DepositPassage(spot) is not MinePassage passage) return false;
+            if (!world.Walk(w, passage.DepositStand(spot.Pos, w.Pos), dt, .18f, exact: true) || !passage.Contains(w.Pos)) return true;
+        }
         w.WorkState = WorkerWorkState.Gathering; w.Exhausted = null;
         // A tool held only to spare the worker a sting makes the work no faster.
         string? tool = w.Tool == "" || rule?.Spares == world.ToolKind(w.Tool) ? null : w.Tool;
