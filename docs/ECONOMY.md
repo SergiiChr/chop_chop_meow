@@ -103,6 +103,11 @@ A Steam cylinder or Steam flywheel takes two Steel bars and one Coke with 10 sec
 Remelting a defective casting spends one Coke and keeps the steel. Cast parts and Steel waste have no Town price.
 A Steam engine takes one Steam cylinder, one Steam flywheel, two Steel parts and two Steel sheets. The Workshop spends 18 base seconds fitting them plus 3 seconds for checkout.
 
+The Steam press costs 10 Stone bricks, 4 Steel bars and 4 Steel sheets. The Steam engine fits separately.
+One Coal and one liter of water cover six seconds of powered operation. A partial charge stays available for the next batch.
+For a player or a base worker, Steel parts, Steel sheets and Tin sheets take about 1.39 seconds under steam or 2.78 seconds at the Anvil with a Steel hammer.
+Steel pipe takes about 2.78 seconds under steam or 5.56 seconds at the manual Anvil.
+
 ## 3. Demand
 
 Each good Town takes has `Daily`, `Steady` and `Drop` in its `Sells` entry in `Market.Goods`:

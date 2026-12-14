@@ -90,6 +90,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed, or patrol on once no room is left), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it), `fight` (two snap at a player who swings an axe at them), `weave` (two chase a player who sprints swapping diagonals), `dodge` (a player steps aside from each bite and chops the wolf that missed), `flee` (two bite a player who sprints straight), `meet` (two come at a player with an axe, left to the keys), `practice` (in daylight two come at a player with an axe and a pickaxe on the hotbar, whose health stays full, left to the keys), `circle` (in daylight one walks round in a circle and never attacks, for trying swings on, and `--wolf-track /absolute/file.csv` writes down every frame of it: where the player and the wolf are and face, where the wolf is drawn, the keys held and the buttons pressed, the pointer, the swing and how near its tool is to the wolf) or `hits` (one stands in one place after another while the player chops, sweeps and swings a pickaxe at it, each verdict said and logged); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
 | `--showcase --industrial-coke-furnace success` | Watch a stocked furnace refill, melt and pour. Choose `player` to work it yourself, `defect`, `remelt`, `spill`, `refill-burn`, `skilled` or `carry` to see the other outcomes. Add `--panel` for the furnace page or set `--camera-turn` and `--camera-pitch` for another view. |
+| `--showcase --steam-press setup` | Open a Steam press beside a manual Anvil with materials in your backpack. Use `run`, `worker` or `dry` to see a player, a worker or a press waiting for water. Add `--panel` to open its recipe panel. |
 | `--showcase --worker-safety` | Open a staged Anvil for reviewing worker safety. Open its Worker assignment window for the warning, and press F8 for the staged incident. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
@@ -470,7 +471,7 @@ Under these controls is a job button for each kind of work there, with how many 
 
 | Place | Jobs |
 | --- | --- |
-| Crafting bench, anvil, cooking table, packing station | Produce, Haul |
+| Crafting bench, Anvil, Steam press, cooking table, packing station | Produce, Haul |
 | Stone furnace, canning station | Haul |
 | Beehive coke oven, Industrial coke furnace | Work, Haul |
 | Workshop | Assemble Steam engine (Skilled), Haul |
@@ -710,6 +711,7 @@ Those spots stay clear of other buildings.
 | Beehive coke oven | 24 stone bricks, 4 iron bars |
 | Industrial coke furnace | 36 stone bricks, 8 steel bars, 4 steel sheets |
 | Anvil | 4 iron bars, 6 stone |
+| Steam press | 10 Stone bricks, 4 Steel bars, 4 Steel sheets |
 | Reinforced furnace | 20 stone, 5 iron bars, 8 wood |
 | Cooking table | 2 steel bars, 6 stone, 8 planks |
 | Canning station | 2 steel bars, 8 planks |
@@ -1685,6 +1687,14 @@ Put them on the receiving shelf. Choose **Assemble** for each step or assign a S
 You can return to a partly finished step and keep working from where you left off.
 After fitting the parts, choose **Move engine out** and pick it up at the end of the clear apron. A Skilled worker can move it out too.
 It is a part for machines fitted to take a Steam engine. It runs on Coal and water.
+
+### Steam press
+
+After the first Steam engine is finished, the Steam press appears under Plans. Build it with clear ground at the two front handles.
+Open its recipe panel, choose **Fit engine**, and load Coal and fresh water into their supply slots. You can pour from a filled vessel in your backpack.
+Queue a batch as at the Anvil. **Operate** walks you back to the handles when a batch is waiting. A worker assigned to **Produce** can also run it. **Haul** brings the ingredients and engine supplies and takes away finished goods.
+The press makes Steel parts, Steel sheets, Tin sheets and Steel pipe with its built-in die. A player or a base worker finishes each in half the manual Anvil time with a Steel hammer.
+Progress and any fuel already charged are held while the operator leaves or a supply runs out. **Remove engine** returns the Steam engine to the backpack.
 
 ## Pier
 

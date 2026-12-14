@@ -50,6 +50,8 @@ public sealed class RecipeDef {
     public required RecipeGroup Group { get; set; }
     /// <summary>The station that makes it, or null for a recipe made only by hand.</summary>
     public ThingKind? Station { get; set; }
+    /// <summary>Whether this station can make the recipe, including Anvil work a Steam press can do.</summary>
+    internal bool At(ThingKind station) => Station == station || Station == ThingKind.Anvil && station == ThingKind.SteamPress;
     /// <summary>What a batch takes. The first is the one the product is made out of, which the recipe map hangs it under.</summary>
     public Dictionary<string, int> Inputs { get; set; } = new();
     public string Output { get; set; } = "";
@@ -323,6 +325,8 @@ public sealed partial class GameData {
             var r = recipe.Value;
             bool tool = r.Tool == "" || Items.Values.Any(r.MadeWith)
                 || !r.Hand && r.Station is ThingKind fitted && FixedTool(fitted, r.Tool) != null;
+            if (r.At(ThingKind.SteamPress) && (r.Burns || r.Station == ThingKind.SteamPress && (r.Tool != "" || r.Hand)))
+                throw new InvalidOperationException($"{recipe.Key}: the Steam press uses its engine and built-in dies.");
             if (r.Twists && (r.Station != ThingKind.Bench || r.Tool != "hammer")) throw new InvalidOperationException($"{recipe.Key}: only a bench recipe made with a hammer is twisted by hand between blows.");
             if (r.TooHard != "" != r.MaxTier < int.MaxValue) throw new InvalidOperationException($"{recipe.Key}: a recipe with a highest tool tier says why a harder tool will not do, and no other does.");
             if (!(recipe.Value.Station is ThingKind station ? Buildings.ContainsKey(station) : recipe.Value.Hand) || !tool || !Items.ContainsKey(recipe.Value.Output) || recipe.Value.Amount <= 0 || recipe.Value.Seconds <= 0)

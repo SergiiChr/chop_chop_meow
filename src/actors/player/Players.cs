@@ -216,6 +216,7 @@ public sealed partial class World {
             case Verb.OperateCokeFurnace: CokeFurnace.Operate(t, (CastingAction)c.Count); break;
             case Verb.StartSteamEngine: SteamEngines.Start(t); break;
             case Verb.AssembleSteamEngine: SteamEngines.Operate(t, c.Count); break;
+            case Verb.FitSteamPressEngine: if (c.Count is 0 or 1) SteamPresses.SetEngine(t, c.Count == 1); break;
             case Verb.SelectCastingMold: CokeFurnace.SelectMold(t, c.Item); break;
             case Verb.FuelFire: FuelFire(t); break;
             case Verb.SetRecipe: SetRecipe(t, c.Item); break;
@@ -267,10 +268,10 @@ public sealed partial class World {
         return -1;
     }
 
-    public const int BoxCodes = 9;
+    public const int BoxCodes = 10;
     /// <summary>What <see cref="Locate"/> takes the number of a packed crate in the backpack from, to name its contents.</summary>
     private const int CrateCode = -2;
-    internal static Inventory?[] Boxes(Thing t) => [t.Inventory, t.Output, t.Tools, t.Wages, t.Burner, t.PlumbingSlot, t.WeaponService?.Input, t.WeaponService?.Output, t.WeaponService?.Working];
+    internal static Inventory?[] Boxes(Thing t) => [t.Inventory, t.Output, t.Tools, t.Wages, t.Burner, t.PlumbingSlot, t.WeaponService?.Input, t.WeaponService?.Output, t.WeaponService?.Working, t.SteamPress?.Supplies];
     /// <summary>One of a thing's boxes that can be used directly, looked up without building the array, as ticks do.</summary>
     private static Inventory? Box(Thing t, int index) => index switch {
         0 => t.Inventory,
@@ -281,6 +282,7 @@ public sealed partial class World {
         5 => t.PlumbingSlot,
         6 => t.WeaponService?.Input,
         7 => t.WeaponService?.Output,
+        8 => t.SteamPress?.Supplies,
         _ => null
     };
     /// <summary>Which of a thing's boxes an inventory is, or -1.</summary>
@@ -301,10 +303,10 @@ public sealed partial class World {
     private bool InReach(int at) => at <= 0 || (Find(at / BoxCodes) is Thing t ? Reaches(t) : Carrier(at) is Worker w && Reaches(w));
 
     /// <summary>Why an item cannot go into a box by hand, by the box's number from <see cref="Locate"/>, or null.</summary>
-    private string? BoxBlock(int at, Inventory to, string item) =>
+    private string? BoxBlock(int at, Inventory to, string item, Inventory from) =>
         at == 0 ? CarryBarrelBlock(to, item)
         : at <= CrateCode && Barrel.Is(item) ? "Barrel does not fit in wood crate."
-        : at <= 0 ? null : Find(at / BoxCodes) is Thing t ? BoxBlock(t, to, item)
+        : at <= 0 ? null : Find(at / BoxCodes) is Thing t ? BoxBlock(t, to, item, from)
         : Carrier(at) is Worker w && to == w.ToolSlot && !FitsWorkerToolSlot(item) ? "A worker's tool slot only takes tools." : null;
 
     internal bool FitsWorkerToolSlot(string item) => ToolKind(item) != "";
@@ -314,7 +316,7 @@ public sealed partial class World {
         int a = Locate(from), b = Locate(to);
         if (a < 0 || b < 0 || Busy() || Forwarded(Verb.Transfer, a, b, item, quantity, new Vector2(from.PreferredSlot, -1))) return 0;
         if (!InReach(a) || !InReach(b)) { Say("Walk closer first."); return 0; }
-        if (BoxBlock(b, to, item) is string refused) { Say(refused); return 0; }
+        if (BoxBlock(b, to, item, from) is string refused) { Say(refused); return 0; }
         var into = b > 0 ? Find(b / BoxCodes) : null;
         if (FillBlock(from, to, item, into) is string dry) { Say(dry); return 0; }
         if (quantity > 0 && from != to && from[item] > 0 && into?.Kind == ThingKind.Packer
@@ -360,7 +362,7 @@ public sealed partial class World {
         var into = b > 0 ? Find(b / BoxCodes) : null;
         // A barrel dropped on a bottle or bucket fills it and stays where it lies.
         if (FillFromBarrel(from, item, to, targetSlot, into) > 0) return 1;
-        if (from != to && BoxBlock(b, to, item) is string refused) { Say(refused); return 0; }
+        if (from != to && BoxBlock(b, to, item, from) is string refused) { Say(refused); return 0; }
         if (from != to && FillBlock(from, to, item, into) is string dry) { Say(dry); return 0; }
         if (quantity > 0 && from != to && into?.Kind == ThingKind.Packer && to == into.Inventory) {
             int room = PackingRoom(into, item);

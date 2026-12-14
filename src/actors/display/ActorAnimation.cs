@@ -1631,6 +1631,7 @@ public static class ActorAnimation {
         ThingKind.WeaponStation when WeaponService.Active(station) => ActorAction.Pack,
         // A shell is pressed by holding the lever down; casings are cut and a shotgun built with blows on the top.
         ThingKind.WeaponStation when station.Recipe == Shotguns.Shell => ActorAction.PressLever,
+        ThingKind.SteamPress => ActorAction.PressLever,
         ThingKind.Bench when station.Recipe == "stone_brick" => ActorAction.CutStoneBricks,
         // Rope is beaten with the mallet and twisted by hand in turn, as far as the batch has come.
         ThingKind.Bench when data.Recipes.TryGetValue(station.Recipe, out var twisted) && twisted.Twists => station.Progress / twisted.Seconds * TwistRounds % 1 < TwistBlowShare ? ActorAction.Hammer : ActorAction.TwistRope,
@@ -1674,11 +1675,12 @@ public static class ActorAnimation {
             if (worker.WorkState == WorkerWorkState.TunnelStepping) return ActorAction.Walk;
         }
         if (worker.Bag.Count > 0) return ActorAction.Carry;
+        if (assignment?.SteamPress is { } press && press.Operator == -worker.Id) return ActorAction.PressLever;
         if (moving) return ActorAction.Walk;
 
         return worker.WorkState switch {
             WorkerWorkState.Pumping => assignment?.Kind == ThingKind.Pump ? ActorAction.PumpWater : ActorAction.Pump,
-            WorkerWorkState.Hammering when assignment != null && (World.Worked(assignment.Kind) || assignment.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) => StationAction(assignment, data),
+            WorkerWorkState.Hammering when assignment != null && assignment.Kind != ThingKind.SteamPress && (World.Worked(assignment.Kind) || assignment.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) => StationAction(assignment, data),
             WorkerWorkState.Digging when assignment?.Kind == ThingKind.Tunnel && worker.Tool == "steel_shovel" => ActorAction.Dig,
             WorkerWorkState.Digging => ActorAction.Mine,
             _ => ActorAction.Idle

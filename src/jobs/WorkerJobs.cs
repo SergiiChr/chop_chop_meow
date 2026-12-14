@@ -164,6 +164,9 @@ public sealed partial class World {
         int room;
         if (IsStation(dest.Kind)) {
             if (!fueling && (room = InputRoom(dest, item, unit)) > 0) return (dest.Inventory, room);
+            if (dest.SteamPress?.Supplies is Inventory supplies && SteamPresses.SupplyItem(item, unit) is string supply
+                && (supply == SteamEngineSlot.Coal || Vessels.LiquidIn(unit) == Water.Liquid)
+                && (room = supplies.SlotRoom(supply)) > 0) return (supplies, room);
             return dest.Burner is Inventory burner && FuelTakes(dest, item) && (room = burner.Room(item)) > 0 ? (burner, room) : null;
         }
         room = dest.Kind switch {

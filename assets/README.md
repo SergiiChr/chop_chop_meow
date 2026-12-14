@@ -18,6 +18,7 @@ Buildings are DIY:
 - a crafting bench with its slotted chisel, hammer and mortar, the hammer gone from its top while someone swings it
   and the mortar while someone grinds with it
 - a timber Workshop with a corrugated canopy over the receiving shelf, a concrete floor and a wide opening at the end of the assembly bay
+- a welded Steam press on a concrete base, with a sliding die, two control handles and an engine mounted beside the work surface
 - slatted wood crates
 - a market post with a mailbox
 - a fieldstone campfire
@@ -56,6 +57,7 @@ Measurements are in metres. Work spots are measured from the station's center to
 | Beehive coke oven | Brick dome 2.12 m across and 0.99 m high. Hatch 0.94 m across. | Three main loading treads top out at 0.81 m. The loader approaches 1.57 m from center. The treads and side raking door fit inside the 1.37 m placement radius. |
 | Reinforced furnace | Tank 1.06 m long and about 0.79 m across. Chamber mouth centered at 0.90 m. Flue reaches 1.95 m. | The bellows extend about 1.7 m behind center. Their walking blocker reaches 1.75 m. The bellows operator stands 2.1 m behind center and the glass blower stands 1.7 m in front with a steel pipe measuring 0.90 m loose. |
 | Anvil | Casting spans 0.72 m, including the horn. Work face is 0.84 m high on a 0.52 × 0.40 m stand. | An iron, steel or tin bar model is 0.72 × 0.21 × 0.20 m. The player's work spot is normally 0.95 m from center. Leave room over the face for the hammer and beside it for stock that overhangs. |
+| Steam press | Base 1.75 × 1.53 m, work face 0.91 m high, head 1.64 m high. | The operator stands at the two front handles. The removable Steam engine sits beside the die, its flywheel visible while it turns. |
 | Workshop | Concrete floor 7.4 × 8.5 m. The receiving shelf is at 0.84 m. The opening between the posts is 4.2 m across and its header is 3.05 m above ground. | Keep assemblies inside 3.2 m wide × 4.8 m long × 2.6 m high. The operator stands beside the assembly and the hauler can reach the shelf behind them. The open ground beyond the opening carries an assembly until its last end is outside. |
 
 Lay out each new station with its largest input, tool, mold and finished part at their in-game size.

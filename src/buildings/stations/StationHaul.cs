@@ -38,6 +38,16 @@ internal sealed class StationHaul : PlaceHaul {
                     Offer(ref best, Bring(t, bucketSource, empty, 1, have, batch) with { Fill = (liquidSource, input) });
             } else if (world.SourceFor(input, w.Pos, t.Id) is Thing source) Offer(ref best, Bring(t, source, input, room + FuelRoom(t, input), have, batch));
         }
+        if (t.SteamPress?.Supplies is Inventory supplies) {
+            string coal = SteamEngineSlot.Coal;
+            int coalRoom = supplies.SlotRoom(coal), waterRoom = supplies.SlotRoom(Water.Liquid);
+            if (coalRoom > 0 && world.SourceFor(coal, w.Pos, t.Id) is Thing fuelSource)
+                Offer(ref best, Bring(t, fuelSource, coal, coalRoom, supplies[coal], 1) with { Fuel = true });
+            if (waterRoom > 0 && data.VesselFor(Water.Liquid) is VesselDef vessel && world.LiquidSource(vessel, w.Pos) is (string vesselItem, Thing waterSource)) {
+                int liters = Vessels.LitersIn(waterSource.Inventory, vesselItem);
+                Offer(ref best, Bring(t, waterSource, vesselItem, (waterRoom + liters - 1) / liters, supplies[Water.Liquid], 1) with { Fuel = true });
+            }
+        }
         if (recipe.Fuels.Count == 0 || t.Burner is not Inventory burner) return;
         if (burner.First() is string held && world.FuelOf(t) == null) {
             // Fuel the recipe does not burn leaves the fuel slot, so the right one can go in.

@@ -1398,8 +1398,10 @@ public partial class WorldView : Node3D {
     private Thing? StationToHammer(PlayerState p) {
         if (p.GatherTarget != 0) return null;
         using var acting = World.ActAs(p);
+        foreach (var press in World.ThingsOf(ThingKind.SteamPress))
+            if (press.SteamPress?.Operator == p.Id) return press;
         foreach (var kind in World.WorkedKinds)
-            foreach (var t in World.ThingsOf(kind)) if (World.Worked(t) && (WeaponService.Active(t) || t.Processing && Tooled(t)) && World.AtStation(t) && !World.CrewHammers(t)) return t;
+            foreach (var t in World.ThingsOf(kind)) if (t.Kind != ThingKind.SteamPress && World.Worked(t) && (WeaponService.Active(t) || t.Processing && Tooled(t)) && World.AtStation(t) && !World.CrewHammers(t)) return t;
         return null;
     }
 
@@ -2277,6 +2279,9 @@ public partial class WorldView : Node3D {
             case PierProp pier:
                 PosePier(pier, t, dt, live);
                 break;
+            case SteamPressProp press:
+                PoseSteamPress(press, t, dt, live);
+                break;
             case WorkshopProp workshop:
                 workshop.Sync(t, World.Workshops, live);
                 break;
@@ -2708,7 +2713,22 @@ public partial class WorldView : Node3D {
     private readonly record struct SmokeStyle(float Every, Color Color, float Size, float Grow);
     private static readonly SmokeStyle CampfireSmoke = new(.5f, new Color(.62f, .62f, .6f, .38f), .14f, 2.2f);
     private static readonly SmokeStyle FurnaceSmoke = new(.3f, new Color(.58f, .58f, .56f, .42f), .14f, 2.4f);
+    private static readonly SmokeStyle SteamPressVapor = new(.16f, new Color(.83f, .88f, .86f, .46f), .12f, 2.7f);
     private static readonly SmokeStyle ForgeSmoke = new(.16f, new Color(.36f, .36f, .36f, .55f), .2f, 2.8f);
+
+    private void PoseSteamPress(SteamPressProp prop, Thing press, float dt, bool live) {
+        bool running = live && press.SteamPress is { Operator: not 0 };
+        float count = Clocked(prop.Stroke, press.Progress, running, dt);
+        float share = World.Data.Recipes.TryGetValue(press.Making, out var recipe) ? Math.Clamp(count / recipe.Seconds, 0, 1) : 0;
+        prop.Show(press.SteamPress?.Engine.Installed == true, live && press.Processing, running, ActorAnimation.LeverPressed(share), dt);
+        if (running && leverPressers.TryGetValue(press.Id, out var presser)) {
+            var (rig, actor, reaction) = presser;
+            float weight = Mathf.SmoothStep(0, .15f, actor.Time);
+            rig.Show(ActorAnimation.LeverPress(actor.Pose, prop.Down, weight), null, false);
+            rig.HoldPumpHandle(prop.LeftGrip, prop.RightGrip, weight, reaction);
+        }
+        Smoke(prop, running, dt, SteamPressVapor);
+    }
 
     private void Smoke(HearthProp prop, bool active, float dt, SmokeStyle smoke) {
         // Seen from the ground by the film's camera, the puffs are flat discs.

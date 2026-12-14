@@ -146,7 +146,7 @@ public sealed partial class World {
         ThingKind.BeehiveCokeOven => CokeOvenJobs,
         ThingKind.IndustrialCokeFurnace => CokeFurnaceJobs,
         ThingKind.Pump => PumpJobs,
-        ThingKind.Bench or ThingKind.Anvil or ThingKind.Cooktable or ThingKind.Packer or ThingKind.WeaponStation => ProduceJobs,
+        ThingKind.Bench or ThingKind.Anvil or ThingKind.SteamPress or ThingKind.Cooktable or ThingKind.Packer or ThingKind.WeaponStation => ProduceJobs,
         ThingKind.Furnace or ThingKind.Cannery or ThingKind.Barrel or ThingKind.Chest or ThingKind.Crate => HaulJobs,
         ThingKind.Workshop when SteamEngines.Known => SteamEngineJobs,
         ThingKind.Workshop => HaulJobs,
