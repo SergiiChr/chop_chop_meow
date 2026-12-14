@@ -125,7 +125,8 @@ internal static class SawmillChecks {
         Give(world, "coal");
         world.Transfer(world.Backpack, chest.Inventory, "coal", 1);
         string water = GiveWater(world, 2);
-        world.Transfer(world.Backpack, chest.Inventory, water, 1);
+        Require(world.Transfer(world.Backpack, chest.Inventory, water, 1) == 1, "The chest should hold the bottle of water.");
+        world.SetFilter(chest, water, output: true, allowed: true);
         var haul = AddWorker(world, chest.Pos + Vector2.Right);
         world.SetDuty(haul, mill, JobKind.Haul, true);
         var cutter = AddWorker(world, mill.ToWorld(SawmillSite.Stand), WorkerTier.Skilled);
