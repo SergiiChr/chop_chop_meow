@@ -317,6 +317,7 @@ public static class WorldModels {
                 if (prop is RackProp rack) {
                     rack.Pegs[0][Bucket.Item].Visible = true;
                     rack.Pegs[1][Water.BottleTool].Visible = true;
+                    rack.Pegs[2][HandheldSaw.Item].Visible = true;
                 }
                 Stage(prop.Root);
             }
@@ -450,6 +451,7 @@ public static class WorldModels {
         ThingKind.WeaponStation => [new Hit(.6f, 0, 1.25f)],
         ThingKind.SpentCasing => [new Hit(.3f, 0, .2f)],
         ThingKind.LooseSteelPipe => [new Hit(.45f, 0, .2f)],
+        ThingKind.LoosePlanks => [new Hit(.68f, 0, .26f)],
         _ when ShotgunParts.Is(t.Kind) => [new Hit(.28f, 0, .23f)],
         ThingKind.Cooktable => new[] { new Hit(.7f, 0, .9f) },
         ThingKind.Cannery => new[] { new Hit(.6f, 0, 1f) },
@@ -471,7 +473,7 @@ public static class WorldModels {
         _ => new[] { new Hit(.5f, 0, .8f) },
     };
 
-    private static ArrayMesh? acorn;
+    private static ArrayMesh? acorn, plank;
 
     public static Prop Build(Thing t) {
         Prop prop;
@@ -508,6 +510,7 @@ public static class WorldModels {
                 Add(prop.Body, acorn ??= ItemShape.Piece("acorn"), ItemShape.Material("acorn", "")!, Vector3.Zero);
                 break;
             case ThingKind.Stick: prop = new LooseProp(); Stick(prop.Body, t.Id); break;
+            case ThingKind.LoosePlanks: prop = LoosePlanks(); break;
             case ThingKind.LeafSpot: prop = new Prop(); LeafSpot(prop.Body, t.Id); break;
             case ThingKind.WolfCorpse: prop = Carcass(); break;
             case ThingKind.HumanCorpse: prop = new HumanCorpseProp(t); break;
@@ -556,10 +559,21 @@ public static class WorldModels {
         prop.Plumbing = InstalledPlumbingShape.Build(t.Kind, body);
         prop.Plumbing?.Show(t.ShowsPlumbing);
         int turnId = mangrove && t.Kind == ThingKind.Stump && t.OfTree != 0 ? t.OfTree : t.Id;
-        if (t.Kind is not (ThingKind.Water or ThingKind.SulfurDeposit) && prop is not TunnelMarkerProp) body.RotationDegrees = new Vector3(0, CaveBlockage.Is(t) ? Mathf.RadToDeg(Mathf.Atan2(ValleyCaves.FarSideBack.X, ValleyCaves.FarSideBack.Y)) : t.Kind == ThingKind.Tree || t.IsResource && t.Kind is not (ThingKind.FallenTrunk or ThingKind.Log) ? Turn(turnId) : 0, 0);
+        if (t.Kind is not (ThingKind.Water or ThingKind.SulfurDeposit) && prop is not TunnelMarkerProp) body.RotationDegrees = new Vector3(0, CaveBlockage.Is(t) ? Mathf.RadToDeg(Mathf.Atan2(ValleyCaves.FarSideBack.X, ValleyCaves.FarSideBack.Y)) : t.Kind == ThingKind.Tree || t.IsResource && t.Kind is not (ThingKind.FallenTrunk or ThingKind.Log or ThingKind.LoosePlanks) ? Turn(turnId) : 0, 0);
         if (t.Kind == ThingKind.Mine) body.Rotation = MineModel.Yaw(Cliff.Nearest(t.Pos).Face);
         if (prop is DugProp dug) { dug.Yaw = body.RotationDegrees.Y; dug.Middle = Bounds(body).GetCenter(); }
         if (prop is LooseProp loose) (loose.Rest, loose.Middle) = (body.Basis, body.Basis * Bounds(body).GetCenter() with { Y = 0 });
+        return prop;
+    }
+
+    private static LooseProp LoosePlanks() {
+        var prop = new LooseProp();
+        float length = HeavyLoad.Of(ThingKind.Log)!.Value.Length - .23f;
+        var board = plank ??= ItemShape.Piece(HandheldSaw.Planks);
+        var wood = ItemShape.Material(HandheldSaw.Planks, "")!;
+        for (int i = 0; i < 6; i++)
+            Add(prop.Body, board, wood, new Vector3((i % 3 - 1) * .07f, i / 3 * .065f, (i % 3 - 1) * .153f),
+                new Vector3(0, 90 + (i % 3 - 1) * 2.5f, 0), new Vector3(1, 1, length));
         return prop;
     }
 
@@ -590,7 +604,7 @@ public static class WorldModels {
         if (data.VesselFor(id) != null) return null;
         switch (Item.KindOf(id)) {
             case "hardhat": { var hat = new Node3D(); ActorRig.HardHat(hat); return hat; }
-            case "steel_axe" or "steel_pick" or "steel_shovel" or "stone_chisel" or "steel_chisel" or "wood_hammer" or "steel_hammer" or "bug_net": return ActorRig.Tool(id);
+            case "steel_axe" or "steel_pick" or "steel_shovel" or "stone_chisel" or "steel_chisel" or "wood_hammer" or "steel_hammer" or "bug_net" or HandheldSaw.Item: return ActorRig.Tool(id);
             case "torch": var (torch, _, _) = ActorRig.Torch(); return torch;
             case Lanterns.Item: return LanternShape.Build(out _, out _);
             case Shotguns.Item: return new ShotgunShape().Root;
@@ -1009,6 +1023,13 @@ public static class WorldModels {
                 hook.Visible = false;
                 peg[kind] = hook;
             }
+            var saw = HandheldSawShape.Build();
+            saw.Position = new Vector3(x, 1.29f, .075f);
+            saw.RotationDegrees = new Vector3(90, 0, 0);
+            saw.Scale = Vector3.One * .66f;
+            saw.Visible = false;
+            body.AddChild(saw);
+            peg[HandheldSaw.Item] = saw;
             var bucket = VesselShape.AddBucket(body, RackShape.BucketSeat(slot));
             bucket.Visible = false;
             peg[Bucket.Item] = bucket;

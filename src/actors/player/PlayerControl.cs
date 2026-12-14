@@ -188,6 +188,7 @@ public sealed class PlayerControl {
     /// <summary>Moves the player for this frame from held keys and buttons, and carries on what a click started; <paramref name="overPanel"/> tells that the mouse is on the interface.</summary>
     public void Update(float dt, bool overPanel, bool editingText) {
         followingTunnelFace = false;
+        world.Me.Selected = hotbar.ActiveItem() ?? "";
         world.Me.HeavyCarryDirection = Vector2.Zero;
         if (world.Me.HeavyCarryId != 0) {
             Stop(); momentum = default; world.Me.Sprinting = false; world.Me.Step = MoveStep.None;
@@ -209,7 +210,13 @@ public sealed class PlayerControl {
         PlaceHeld(overPanel);
         UpdateDigMode();
         // The recipe map covers the world, so nothing held over it walks or gathers.
-        if (kit.Paused || panel.Map.Visible) { StopGroundDig(); StopPour(); momentum = default; world.Me.Sprinting = false; world.Me.Step = MoveStep.None; return; }
+        if (kit.Paused || panel.Map.Visible) {
+            StopGroundDig(); StopPour(); momentum = default; world.Me.Sprinting = false; world.Me.Step = MoveStep.None;
+            if (gathering?.Kind == ThingKind.Log) {
+                world.ResetGather(); gathering = null; view.Gathering = false; view.GatheringTarget = null;
+            }
+            return;
+        }
         if (view.RisingFromStrawBed) {
             momentum = default; world.Me.Sprinting = false; world.Me.Step = MoveStep.None;
             view.Gathering = false; view.GatheringTarget = null;
@@ -364,7 +371,17 @@ public sealed class PlayerControl {
             ThingKind.FallenTrunk or ThingKind.Log => FallenTrunk.WorkReach,
             _ => 1.35f
         };
-        if (!world.Near(gathering, reach)) {
+        if (HandheldSaw.Selected(gathering, world.Me.Selected)) {
+            string? refusal = world.GatherBlock(gathering);
+            if (refusal != null || HandheldSaw.Stand(world, gathering, world.Player) is not Vector2 stand) {
+                kit.Notify(refusal ?? "There is no room to saw at either end of this Log.");
+                world.ResetGather(); gathering = null; return direction;
+            }
+            if (!world.Near(gathering, HandheldSaw.StandReach, stand)) {
+                world.ResetGather();
+                return world.Player.DirectionTo(stand);
+            }
+        } else if (!world.Near(gathering, reach)) {
             if (gathering.MineDepositOf != 0 && world.Mines.DepositPassage(gathering) is MinePassage depositPassage) {
                 world.ResetGather();
                 return world.Player.DirectionTo(depositPassage.DepositStand(gathering.Pos, world.Player));
@@ -538,12 +555,12 @@ public sealed class PlayerControl {
         else world.MovePlayer(move, dt);
         // Other players underground see the same facing: the view in first person and the walk overhead.
         if (step != Vector2.Zero) world.Caves.Face(view.FirstPerson ? view.FirstPersonForward : walked);
-        view.GatheringTarget = gathering is { TakenWhole: false } && right && world.Near(gathering, 2.5f) ? gathering
+        view.GatheringTarget = gathering is { TakenWhole: false } && right && (HandheldSaw.Selected(gathering, world.Me.Selected)
+            ? world.Me.GatherTarget == gathering.Id : world.Near(gathering, 2.5f)) ? gathering
             : digAttempt != 0 ? GroundHoles.AnimationTarget(world.Me) : null;
         view.Gathering = view.GatheringTarget != null;
         // A tool in hand that has left the backpack leaves the hand empty.
         if (world.InHand != "" && world.Backpack[world.InHand] == 0) world.SelectInHand("");
-        world.Me.Selected = hotbar.ActiveItem() ?? "";
         if (ArmedWith != null) {
             var (way, pitch) = Aimed(view.Mouse);
             (world.Me.Aim, world.Me.AimPitch) = (way.Angle(), pitch);
