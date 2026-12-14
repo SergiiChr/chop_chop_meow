@@ -70,7 +70,7 @@ public static class ToolStationChecks {
         SafeTick(world, 8);
         Require(worker.Tool == "steel_axe", "the worker should take the axe once one is there");
         Require(station.Inventory["steel_axe"] == 0, "the axe should leave the tool station");
-        Require(tree.Remaining < 400, "the worker should start chopping");
+        Require(tree.Progress > 0, "the worker should start chopping");
         world.Assign(worker, bush);
         for (int i = 0; i < 80 && worker.Tool != ""; i++) SafeTick(world, Step);
         Require(worker.Tool == "" && station.Inventory["steel_axe"] == 1, "a worker moved to berries, which need no tool, should put the axe back");
@@ -104,12 +104,13 @@ public static class ToolStationChecks {
         SafeTick(world, 10);
         Require(worker.Tool == "steel_axe", "back on the tree the worker should fetch the axe again");
         RunUntil(world, (world.Day - 1 + data.DuskStarts) * data.DaySeconds - .5f);
+        int assigned = worker.Assignment;
         // By dusk the day's wood has filled the chest, so the worker waits in the clearing holding a load and walks back to the rack with the axe first.
         Work(world, 320, () => worker.Passage == Passage.Town);
         Require(worker.Passage == Passage.Town, "a worker going home should reach Town on the ferry");
         Require(worker.Tool == "", "a worker going home should put the axe back");
         Require(station.Inventory["steel_axe"] == 1, "a worker going home should leave the axe in the tool station");
-        Require(worker.Assignment == tree.Id, "a worker going home should keep the assignment");
+        Require(worker.Assignment == assigned && World.HasDuty(worker, assigned, JobKind.Gather), "a worker going home should keep the woodcutting assignment");
 
         worker.Passage = Passage.None; worker.Tool = "steel_pick";
         world.Fire(worker);

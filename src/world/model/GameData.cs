@@ -559,6 +559,8 @@ public sealed partial class GameData {
             ThingKind.TunnelSpot => "Explosive spot",
             ThingKind.TunnelFuse => "Tunnel fuse",
             ThingKind.Tree => "Tree",
+            ThingKind.Log => "Log",
+            ThingKind.SteelBeam => "Steel beam",
             ThingKind.Hole => "Hole",
             ThingKind.LeafSpot => "Leaf spot",
             ThingKind.Stump => "Stump",

@@ -421,8 +421,8 @@ internal static class BarrelChecks {
         worker.Tool = "steel_axe";
         world.SetDuty(worker, barrel, JobKind.Haul, true);
         world.SetDuty(worker, tree, JobKind.Gather, true);
-        Work(world, 10, () => tree.Remaining < 10);
-        Require(tree.Remaining < 10, "a worker who cannot put back their axe moves on to the woodcutting job");
+        Work(world, 10, () => tree.Progress > 0);
+        Require(tree.Progress > 0, "a worker who cannot put back their axe moves on to the woodcutting job");
     }
 
     private static void CheckWorkerSwapsABottleForAnAxe(GameData data) {
@@ -437,8 +437,8 @@ internal static class BarrelChecks {
         Require(world.Transfer(world.Backpack, worker.ToolSlot, bottle, 1) == 1, "a player can equip a worker with a filled bottle");
         rack.Inventory.Add("steel_axe", 1);
         world.SetDuty(worker, tree, JobKind.Gather, true);
-        Work(world, 10, () => tree.Remaining < 10);
-        Require(tree.Remaining < 10 && Vessels.Count(chest.Inventory, Water.Empty, Water.Liquid, 3) == 1,
+        Work(world, 10, () => tree.Progress > 0);
+        Require(tree.Progress > 0 && Vessels.Count(chest.Inventory, Water.Empty, Water.Liquid, 3) == 1,
             "the worker stores the full bottle like a load and uses the axe");
     }
 
@@ -483,8 +483,8 @@ internal static class BarrelChecks {
             "the barrel is on open ground with its pour point against the cliff");
         world.SetDuty(worker, barrel, JobKind.Haul, true);
         world.SetDuty(worker, tree, JobKind.Gather, true);
-        Work(world, 16, () => tree.Remaining < 10);
-        Require(tree.Remaining < 10 && barrel.Inventory[Water.Liquid] == 0, "a worker who cannot pour at the barrel switches to the tree");
+        Work(world, 16, () => tree.Progress > 0);
+        Require(tree.Progress > 0 && barrel.Inventory[Water.Liquid] == 0, "a worker who cannot pour at the barrel switches to the tree");
     }
 
     private static void CheckWorkerReachesBarrelAroundAChest(GameData data) {
