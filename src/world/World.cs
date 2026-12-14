@@ -1998,14 +1998,19 @@ public sealed partial class World {
             return coins;
         }
     }
-    /// <summary>Pays from the bank first, then the acting player's backpack, or spends nothing if the free coins fall short.</summary>
-    internal bool PayFromBank(int amount) {
+    /// <summary>Whether the bank and the acting player's backpack have enough free coins together.</summary>
+    internal bool CanPayFromBank(int amount) {
         int needed = amount - S.Backpack.Free(Inventory.Coins);
         foreach (var t in S.Things.Of(ThingKind.Signpost)) {
             if (needed <= 0) break;
             if (t.Wages != null) needed -= Math.Min(needed, t.Wages.Free(Inventory.Coins));
         }
-        if (needed > 0) return false;
+        return needed <= 0;
+    }
+
+    /// <summary>Pays from the bank first, then the acting player's backpack, or spends nothing if the free coins fall short.</summary>
+    internal bool PayFromBank(int amount) {
+        if (!CanPayFromBank(amount)) return false;
         foreach (var t in S.Things.Of(ThingKind.Signpost)) if (t.Wages != null) amount -= t.Wages.Remove(Inventory.Coins, amount);
         return Pay(amount);
     }

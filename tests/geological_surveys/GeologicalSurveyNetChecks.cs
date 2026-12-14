@@ -10,7 +10,8 @@ public partial class Game {
 
     private void StageGeologicalSurveyMap() {
         var home = Hosted.Player;
-        Warp(Hosted, GeologicalSurveyReview.Site.MineSpot + GeologicalSurveyReview.Site.Face * 5);
+        var iron = GeologicalSurveyReview.InlandIronCliff;
+        Warp(Hosted, iron.MineSpot + iron.Face * 5);
         Hosted.Look();
         Warp(Hosted, home);
     }
@@ -25,6 +26,8 @@ public partial class Game {
         int fee = GeologicalSurveyReview.SamplePrice;
         int original = guest.Backpack[Inventory.Coins];
         int paid = fee - System.Math.Min(Hosted.WageCoins, fee);
+        Require(paid > original, "the guest should need more coins at the start of the survey check");
+        await Signaled("geological-survey-insufficient-coins");
         Give(guest, Inventory.Coins, fee);
         var order = await Until(() => Hosted.GeologicalSurveys.Pending, pending => pending != null, "the guest's paid survey reaching the server", 10);
         Require(order!.Value.Paid == fee && guest.Backpack[Inventory.Coins] == original + fee - paid, "the server must charge the buyer's quote once");
@@ -37,16 +40,20 @@ public partial class Game {
 
     private async Task GuestReadsTheGeologicalSurvey() {
         await CloseWithEsc();
-        int fee = GeologicalSurveyReview.SamplePrice;
-        await Until(() => world.Backpack[Inventory.Coins] >= fee, "the guest receiving the coins for the survey");
         var map = (Button)hotbar.FindChild("land_ownership", true, false)!;
         await Until(map.IsVisibleInTree, "Land ownership becoming available to the guest", 5);
         await Click(map);
         await Click((Control)landOwnership.FindChild("geological_survey", true, false)!);
         var chart = (LandOwnershipChart)landOwnership.FindChild("land_ownership_chart", true, false)!;
-        var point = GeologicalSurveyReview.Site.MineSpot + GeologicalSurveyReview.Site.Face * 5;
+        var iron = GeologicalSurveyReview.InlandIronCliff;
+        var point = iron.MineSpot + iron.Face * 5;
         await Click(chart.GetGlobalTransformWithCanvas() * chart.Project(point));
-        await Click((Control)landOwnership.FindChild("order_geological_survey", true, false)!);
+        var order = (Button)landOwnership.FindChild("order_geological_survey", true, false)!;
+        Require(order.IsVisibleInTree() && order.Disabled && HasLabel(landOwnership, "There are not enough coins in the bank and your backpack."),
+            "the map must show why the guest cannot afford a survey");
+        Signal("geological-survey-insufficient-coins");
+        await Until(() => !order.Disabled, "the quote becoming payable once the guest receives the coins", 5);
+        await Click(order);
         await Until(() => HasLabel(landOwnership, "Survey ordered. Report pending."), "the guest seeing their pending order");
         Signal("geological-survey-pending");
         await Until(() => HasLabel(landOwnership, "Report ready. Maximum recoverable ore at each mine site.")

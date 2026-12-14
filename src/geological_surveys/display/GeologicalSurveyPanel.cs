@@ -13,7 +13,7 @@ internal partial class GeologicalSurveyPanel : VBoxContainer {
     private readonly Button order;
     private readonly VBoxContainer report;
     private Vector2? selectedPoint;
-    private (int Zone, GeologicalSurveyOrder? Order, GeologicalSurveyOrder? Pending, int? Price)? shown;
+    private (int Zone, GeologicalSurveyOrder? Order, GeologicalSurveyOrder? Pending, int? Price, bool CanPay)? shown;
 
     internal GeologicalSurveyPanel(UiKit kit, LandOwnershipChart chart) {
         world = kit.World;
@@ -61,10 +61,15 @@ internal partial class GeologicalSurveyPanel : VBoxContainer {
         var zone = selectedPoint is Vector2 point ? SurveyZone.At(point) : null;
         int id = zone?.Id ?? -1;
         var surveys = world.GeologicalSurveys;
-        var state = (Zone: id, Order: surveys.At(id), Pending: surveys.Pending, Price: surveys.Price);
+        var current = surveys.At(id);
+        var pending = surveys.Pending;
+        var price = surveys.Price;
+        bool canOrder = zone != null && current == null && pending == null && price != null;
+        var state = (Zone: id, Order: current, Pending: pending, Price: price, CanPay: canOrder && world.CanPayFromBank(price.GetValueOrDefault()));
         if (shown == state) return;
         shown = state;
-        order.Visible = zone != null && state.Order == null && state.Pending == null && state.Price != null;
+        order.Visible = canOrder;
+        order.Disabled = !state.CanPay;
         if (order.Visible) order.Text = FormattableString.Invariant($"Order survey · {state.Price:N0} coins");
 
         foreach (var row in report.GetChildren()) { report.RemoveChild(row); row.QueueFree(); }
@@ -78,13 +83,14 @@ internal partial class GeologicalSurveyPanel : VBoxContainer {
             _ when zone == null => "Select a survey zone on explored ground.",
             _ when state.Pending != null => "A survey is already pending in another zone.",
             _ when state.Price == null => "Survey orders are unavailable.",
+            _ when !state.CanPay => GeologicalSurveys.InsufficientCoins,
             _ => "The survey is paid from the bank, then from your backpack."
         };
         for (int i = 0; i < sites.Length; i++) {
             var site = new VBoxContainer();
             report.AddChild(site);
             site.AddChild(Style.Text($"Mine site {i + 1}", 17, Style.Ink, Style.Head));
-            foreach (var (item, amount) in sites[i].Yield) {
+            foreach (var (item, amount) in sites[i].Reserve) {
                 var resource = new HBoxContainer();
                 resource.AddChild(Style.Icon(Icons.Of(item), 23));
                 resource.AddChild(Style.Text(FormattableString.Invariant($"{world.Data.Name(item)} · {amount:N0}"), 16, Style.Ink));

@@ -5,6 +5,7 @@ namespace ChopChopMeow;
 
 /// <summary>The settlement's paid survey orders and the reports a successful visit publishes on its map.</summary>
 public sealed class GeologicalSurveys(World world) {
+    internal const string InsufficientCoins = "There are not enough coins in the bank and your backpack.";
     public int? Price => world.Data.GeologicalSurveyPrice;
 
     public GeologicalSurveyOrder? Pending {
@@ -27,10 +28,11 @@ public sealed class GeologicalSurveys(World world) {
             world.Say("Choose a survey zone on explored ground.");
             return false;
         }
-        if (Price is not int fee || price != fee) { world.Say("The geological survey price has changed."); return false; }
+        if (Price is not int fee) { world.Say("Survey orders are unavailable."); return false; }
+        if (price != fee) { world.Say("The geological survey price has changed."); return false; }
         if (At(zone.Id) is { Published: true }) { world.Say("This zone already has a geological survey report."); return false; }
         if (Pending != null) { world.Say("A geological survey is already pending."); return false; }
-        if (!world.PayFromBank(fee)) { world.Say("There are not enough coins in the bank and your backpack."); return false; }
+        if (!world.PayFromBank(fee)) { world.Say(InsufficientCoins); return false; }
         world.S.GeologicalSurveyOrders.Add(new GeologicalSurveyOrder(zone.Id, world.Day, fee));
         world.Say("Geological survey ordered.");
         return true;
