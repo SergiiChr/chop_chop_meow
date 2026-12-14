@@ -18,7 +18,8 @@ internal static class ItemTooltip {
         else if (Shotguns.Is(item) && unit != null) {
             status = TooltipTemplate.Rows($"{Shotguns.Loaded(unit)}/{Shotguns.Barrels} shells", status);
             if (Shotguns.Damaged(unit)) status = TooltipTemplate.Rows("Damaged", status);
-        } else if (Lanterns.IsItem(item) && Lanterns.BugCount(unit) == 0) status = TooltipTemplate.Rows("Empty", status);
+        } else if (unit?.LineSnapped == true) status = TooltipTemplate.Rows("Line snapped", status);
+        else if (Lanterns.IsItem(item) && Lanterns.BugCount(unit) == 0) status = TooltipTemplate.Rows("Empty", status);
         else if (Barrel.Is(item) || data.VesselOf(kind) is VesselDef) {
             name = data.NameOnMap(kind);
             if (Vessels.LiquidIn(unit) is string liquid) status = TooltipTemplate.Rows($"{data.Name(liquid)} · {Vessels.LitersIn(unit)} L", status);

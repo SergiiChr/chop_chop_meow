@@ -329,6 +329,7 @@ public sealed partial class GameData {
         foreach (var (id, trade) in Market.Goods) {
             if (trade.Sells is DemandDef demand) Market.Sells.Add(id, demand);
             if (trade.Buys is int lot) Market.Buys.Add(id, lot);
+            if (trade.Buys is > 1 && Item.IsObject(id)) throw new InvalidOperationException($"Town sells {id} individually.");
         }
         if (Market.CratePrice <= 0 || Market.Goods.Any(p => p.Value.Price <= 0 || p.Value.Sells == null && p.Value.Buys == null))
             throw new InvalidOperationException("Invalid market in GameData: every good it lists has a price and is taken or sold, and the crate has a price.");

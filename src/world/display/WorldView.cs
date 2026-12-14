@@ -381,6 +381,7 @@ public partial class WorldView : Node3D {
         BlastView.Warm(warmStage);
         shotguns = new ShotgunView(this, scene);
         ShotgunView.Warm(warmStage);
+        FishingRodView.Warm(warmStage);
         WoundView.Warm(warmStage);
         PileShape.Warm(World.Data);
         DoorCheckView.Warm();
@@ -702,6 +703,12 @@ public partial class WorldView : Node3D {
     public Vector2 ToWorld(Vector2 screen, float? height = null) {
         TryGroundPoint(screen, out var at, height);
         return at;
+    }
+
+    /// <summary>The point on the water surface seen under the pointer, using the sea's current tide.</summary>
+    internal bool TryFishingPoint(Vector2 screen, out Vector2 at) {
+        if (TryGroundPoint(screen, out at, Terrain.LakeLevel) && Terrain.InLake(at)) return true;
+        return TryGroundPoint(screen, out at, Beach.LevelAtTide(World.Beach.Tide));
     }
 
     /// <summary>
@@ -1211,6 +1218,7 @@ public partial class WorldView : Node3D {
             if (ActorAnimation.SwingsOnTheMove(pulseAction)) pulseRemaining = 0;
         }
         action = WorkPose(action, subject);
+        if (action == ActorAction.Idle && World.Me.FishingCast is { Boat: 0 } fishing) target = fishing.At;
         bool aims = AimsShotgun(World.Me, action, player, door != null);
         if (aims) { action = ActorAction.Aim; target = at + Vector2.FromAngle(World.Me.Aim); subject = null; }
         bool stopped = HitStopped(World.Player);
@@ -1230,6 +1238,7 @@ public partial class WorldView : Node3D {
         if (player.Action == ActorAction.PourWater) ShowPour(playerRig, player, World.Me);
         if (SwingsSlottedHammer(tool, worked, World.Me)) swung.Add(worked!.Id);
         playerRig.Root.Visible = !ReviewPlayerHidden && (!World.Dead || World.Mauled) && World.Sheltered == 0;
+        playerRig.Fishing?.Sync(World, World.Me, SelectedTool, playerRig);
         if (FootLanded(player, playerGait)) Sounds?.Play(Footsteps.Sound(World, World.Player));
         Torch(playerRig, player, World.Me, null);
         FuseSparks(player, pulseTarget, null);
@@ -1494,6 +1503,7 @@ public partial class WorldView : Node3D {
             action = WorkPose(action, subject);
             state.Wade(WadingAt(p), dt);
             action = ActorAnimation.InWater(action, state.Wading);
+            if (action == ActorAction.Idle && p.FishingCast is { Boat: 0 } fishing) facing = fishing.At;
             bool steered = p.CaveFloor != null && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Kindle;
             if (steered) {
                 if (action is ActorAction.Jog or ActorAction.Run && Caves.StanceOf(p) != CaveStance.Standing) action = ActorAction.Walk;
@@ -1513,6 +1523,7 @@ public partial class WorldView : Node3D {
             // A player in the caves is seen only from the caves, and one outside only from outside.
             bool sameSide = p.CaveFloor != null ? World.Caves.Underground && p.Pos.DistanceTo(World.Player) <= World.Data.SightRadius : DrawsAt(p.Pos);
             other.Rig.Root.Visible = (p.RespawnIn <= 0 || p.Mauled) && p.Sheltered == 0 && sameSide;
+            other.Rig.Fishing?.Sync(World, p, p.Selected, other.Rig);
             if (FootLanded(state, other.Gait)) Sounds?.Play(Footsteps.Sound(World, p.Pos), p.Pos);
             Torch(other.Rig, state, p, p.Pos);
             FuseSparks(state, other.PulseTarget, p.Pos);

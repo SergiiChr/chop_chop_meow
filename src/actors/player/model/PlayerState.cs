@@ -168,6 +168,8 @@ public sealed class PlayerState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float ReloadTime { get; set; }
     /// <summary>The shotgun is open with no shell to load, only to throw its spent casings out.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Emptying { get; set; }
+    /// <summary>The line in the water while fishing, shared with the other players.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FishingCast? FishingCast { get; set; }
     /// <summary>Counts moves the simulation made, such as a respawn; a guest only takes its own position from the host when it changes.</summary>
     public int Warp { get; set; }
     /// <summary>Which shirt colour tells this player apart: the first one no other player wears when they join.</summary>

@@ -401,6 +401,8 @@ Rendering and sound:
 | `src/world/environments/terrain/display/FootpathWear.cs` | Footpaths worn where the player and workers walk, and their growing back |
 | `src/actors/display/Footsteps.cs` | Which footstep sound the ground gives at a spot |
 | `src/fishing/display/FishSchoolView.cs` | The fish school patches the water shader draws as moving shadows |
+| `src/fishing/FishingRod.cs`, `src/fishing/model/FishingCast.cs` | Bait, casts, bite timing and the starter rod's line |
+| `src/fishing/display/FishingRodView.cs`, `src/fishing/display/FishingHud.cs` | The rod, line and bobber on the water, and the player's bite cue |
 | `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
 | `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
 | `src/world/environments/water/display/LakeDressing.cs` | The lake's bank, water, stones, reeds and lily pads |
@@ -2457,6 +2459,17 @@ It checks the sea at the current tide and refuses the deck itself as a water tar
 A missing target means the cast is invalid. A reachable target with no school is open water and gets no bite.
 `FishSchools.WaterAt` checks which body of water covers a point, and `FishSchools.SchoolAt` finds the school containing a point in that water.
 School exhaustion and replenishment remain open design choices.
+
+### Rod fishing
+
+Town sells the Fishing rod by the unit. A delivered rod has its own inventory key, so a snapped line follows that rod through a move or save.
+Digging ground, digging up an object, and gathering from a leaf spot each give the player a chance to find a worm.
+`FishingRod.CastAt` takes one worm or live firebug when `FishSchools.Target` accepts the cast, including into open water.
+Reeling during the bite window gives one Raw fish, from either the lake or sea.
+Reeling a larger fish starts a brief fight and commits the snapped line to the rod. Reeling before the bite or missing the bite leaves no catch.
+`FishingRod.Restring` takes one Nettle fish line from the backpack and clears the rod's snapped line. The bench makes five line from one Nettle rope.
+The server checks access, the selected rod and the bite window. Updates carry the bobber and bite deadline, and the backpack update carries the rod's line.
+An active cast ends when a save loads or its player leaves. The rod's condition and any bait already used carry over.
 
 ### Pier and dry dock
 
