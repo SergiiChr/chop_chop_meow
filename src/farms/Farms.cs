@@ -71,6 +71,14 @@ public sealed class Farms(World world) {
         farm.FarmStage = FarmStage.Fallow; farm.Progress = 0; farm.Rounds++;
     }
 
+    /// <summary>Clears a ripe crop that was eaten in the field, preserving what is already in the plot's slots.</summary>
+    internal bool EatRipeCrop(Thing farm) {
+        if (farm.FarmStage != FarmStage.Ripe) return false;
+        farm.FarmStage = FarmStage.Fallow;
+        farm.Progress = 0;
+        return true;
+    }
+
     /// <summary>How many more of an item a plot's input slots take: what one sowing still lacks.</summary>
     internal int SowRoom(Thing farm, string item) => Data.Farm.Sow.TryGetValue(item, out int sowing) ? Math.Max(0, sowing - farm.Inventory[item]) : 0;
 

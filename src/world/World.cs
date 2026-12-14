@@ -390,6 +390,8 @@ public sealed class SaveState {
     /// <summary>The ferries to Town: one for each finished Pier, or one off the open shore.</summary>
     public List<FerryState> Ferries { get; set; } = new();
     public List<Wolf> Wolves { get; set; } = new();
+    public List<RatBurrow> RatBurrows { get; set; } = new();
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int RatNight { get; set; }
     /// <summary>The explosions of the last few seconds, which every window shows once.</summary>
     public List<Blast> Blasts { get; set; } = new();
     /// <summary>One bit for each of <see cref="WolfPatrols.Dens"/> whose wolves are out tonight.</summary>
@@ -509,6 +511,7 @@ public sealed partial class World {
         Beach = new Beach(this);
         Trees = new TreePlanting(this); Replaced += Trees.Reset;
         Nettles = new Nettles(this);
+        RatBurrows = new RatBurrows(this);
         Firebugs = new Firebugs(this); Replaced += Firebugs.Reset;
         Diary = new Diary(this); Replaced += Diary.Reset;
         Lanterns = new Lanterns(this);
@@ -542,6 +545,7 @@ public sealed partial class World {
     public TreePlanting Trees { get; }
     public LeafSpots LeafSpots { get; }
     public Nettles Nettles { get; }
+    public RatBurrows RatBurrows { get; }
     public Firebugs Firebugs { get; }
     public Diary Diary { get; }
     public Lanterns Lanterns { get; }
@@ -3178,6 +3182,7 @@ public sealed partial class World {
         LeafSpots.Tick();
         Nettles.Tick();
         Firebugs.Tick(dt);
+        RatBurrows.Tick(before);
         StrawBed.Expire(this);
         // Only kinds that change by themselves tick; a tick that can add or remove things walks a copy.
         // A carcass keeps its age so the death animation plays once and not again after loading.
@@ -3535,6 +3540,10 @@ public sealed partial class World {
         loaded.Actor = loaded.Absent.GetValueOrDefault("") ?? loaded.Absent.Values.First();
         RebuildAllStacks(loaded);
         if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !Enum.IsDefined(t.MineStage) || !Piers.Valid(t) || !Enum.IsDefined(t.FarmStage) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
+        if (loaded.RatBurrows == null || loaded.RatNight < 0 || loaded.RatNight > (int)(loaded.Time / Data.DaySeconds) + 1
+            || loaded.RatBurrows.Any(b => b == null || !b.Valid() || b.Id >= loaded.NextId)
+            || loaded.RatBurrows.Select(b => b.Id).Distinct().Count() != loaded.RatBurrows.Count)
+            throw new InvalidOperationException("This save holds an invalid rat burrow.");
         if (loaded.Wolves.Any(w => w == null || (w.Mode == WolfMode.Eat) != (w.Meal > 0) || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");
         if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");

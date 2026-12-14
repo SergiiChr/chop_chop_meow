@@ -90,6 +90,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Value("--cave-play") is string caveStart) { CavePlay(caveStart); return; }
         if (Launch.Has("--cave-remains")) { CaveRemainsReview(); return; }
         if (Launch.Value("--campfire-music") is string music) { CampfireMusicScene(music); return; }
+        if (Launch.Value("--rats") is string rats) { RatBurrowReview.Show(world, view, ui, rats); return; }
         Place();
         if (Launch.Has("--food-effects")) {
             world.S.Backpack.Add("meat_stew", 1); world.Consume("meat_stew");
