@@ -54,8 +54,13 @@ public partial class Game {
         var planks = await Until(() => world.ThingsOf(ThingKind.LoosePlanks).FirstOrDefault(x => x.Pos == drop),
             x => x != null && x.Remaining == 20, "the guest seeing one stack of twenty Wood planks", 6);
         int original = world.Backpack["planks"];
-        await RightClickAt(await SpotOn(planks!));
+        int active = world.ActiveHotbar;
+        await KeyStroke(Key.Key1);
+        var point = await SpotOn(planks!);
+        await Hover(point);
+        await RightClickAt(GetViewport().GetFinalTransform() * point);
         await Until(() => world.Backpack["planks"] == original + 20, "the guest picking up the boards", 8);
+        await KeyStroke(Key.Key1 + active);
         Signal("sawing-station-collected");
     }
 }
