@@ -941,6 +941,8 @@ The first steel bar reveals Too soft and the first steel parts reveal Infinite p
 The first time a player sees a mineable ore deposit, the server records the discovery in `SaveState.Milestones` and
 Steel tools appears for the settlement.
 Finding loose ore on the ground leaves that goal hidden.
+In the Stairway to heaven review fixture, the Goal Log points out the western rock face and describes building Mountain stairs to the crater.
+The fixture reveals the goal through its own milestone. The settlement's first obtained Sulfur completes it, whether gathered by hand or produced at the quarry.
 
 Each goal's `Goal.Items` holds the buildings and items its text names, buildings first, and its details link each to
 the recipe map.

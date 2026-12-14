@@ -1,3 +1,4 @@
+using System;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -5,6 +6,7 @@ using static SetupSteps;
 using static WorldSteps;
 using static EconomySteps;
 using static PlayerSteps;
+using static SulfurQuarrySteps;
 
 /// <summary>Checks of discovering and completing goals.</summary>
 public static class GoalChecks {
@@ -12,6 +14,8 @@ public static class GoalChecks {
         Test(CheckADeliveriesJobMeetsTheGoalOfAssigningAJob, data);
         Test(CheckSeeingOreUnlocksSteelToolsAndSurvivesLoading, data);
         Test(CheckSteelToolsGoalWaitsForBothAHammerAndAPickaxe, data);
+        Test(CheckStairwayToHeavenCompletesWithHandGatheredSulfur, data);
+        Test(CheckStairwayToHeavenCompletesWithQuarrySulfur, data);
         Test(CheckGoalsUnlockAndCompleteIndependently, data);
         Test(CheckSettlementRemembersWhatItHasHad, data);
         Test(CheckAGoalInTheLogShowsWhatItNamesAndEverythingNeededToMakeIt, data);
@@ -57,6 +61,39 @@ public static class GoalChecks {
         Require(world.Goals.Status(GoalId.SteelTools) == GoalStatus.Active, "a steel pickaxe alone should leave Steel tools open");
         Achieve(world, "steel_hammer");
         Require(world.Goals.Status(GoalId.SteelTools) == GoalStatus.Completed, "having had both tools should complete Steel tools");
+    }
+
+    private static void CheckStairwayToHeavenCompletesWithHandGatheredSulfur(GameData data) {
+        var goal = Array.Find(Goals.Entries.ToArray(), entry => entry.Title == "Stairway to heaven");
+        Require(goal != null, "the Goal Log should have a Stairway to heaven entry for the review fixture");
+        var world = new World(data);
+        Achieve(world, Saltpeter.Seen);
+        Require(world.Goals.Status(goal.Id) == GoalStatus.Hidden, "seeing saltpeter alone should leave Stairway to heaven hidden");
+        Achieve(world, Goals.StairwayToHeavenReview);
+        Require(world.Goals.Status(goal.Id) == GoalStatus.Active, "the review fixture should show the goal before the settlement obtains Sulfur");
+
+        var deposit = world.ThingsOf(ThingKind.SulfurDeposit)[0];
+        GatherUntil(world, deposit, SulfurDeposit.Item, 1);
+        Require(world.Backpack[SulfurDeposit.Item] == 1 && world.Goals.Status(goal.Id) == GoalStatus.Completed,
+            "one hand-gathered Sulfur should complete Stairway to heaven");
+        Drop(world, SulfurDeposit.Item);
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+        Require(loaded.Goals.Status(goal.Id) == GoalStatus.Completed, "loading without Sulfur in the backpack should keep the goal completed");
+    }
+
+    private static void CheckStairwayToHeavenCompletesWithQuarrySulfur(GameData data) {
+        var world = EmptyWorld(data);
+        Achieve(world, Goals.StairwayToHeavenReview);
+        world.Player = CraterFloor + Vector2.Right * 2;
+        var quarry = BuildQuarry(world);
+        var miner = AddWorker(world, CraterFloor + Vector2.Down * 1.6f);
+        miner.Tool = "steel_pick";
+        world.SetDuty(miner, quarry, JobKind.Mine, true);
+        Require(world.Goals.Status(GoalId.StairwayToHeaven) == GoalStatus.Active, "building and staffing the quarry should leave the goal active until it produces Sulfur");
+        RunUntilSulfur(world, miner, _ => quarry.Output![SulfurDeposit.Item] == 1, 6, "the miner should produce the first Sulfur");
+        Require(world.Goals.Status(GoalId.StairwayToHeaven) == GoalStatus.Completed && world.Backpack[SulfurDeposit.Item] == 0,
+            "Sulfur in the quarry output should complete the settlement's goal before anyone takes it from the bin");
     }
 
     private static void CheckGoalsUnlockAndCompleteIndependently(GameData data) {

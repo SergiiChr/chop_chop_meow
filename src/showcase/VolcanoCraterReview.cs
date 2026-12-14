@@ -9,8 +9,9 @@ internal static class VolcanoCraterReview {
     internal static void Show(World world, WorldView view, SidePanel panel, Control ui, string scene) {
         world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", scene == "built" ? .34f : scene == "quarry" ? .18f : .25f);
         world.S.Backpack.Add("steel_pick", 1);
-        world.Player = VolcanoCrater.StairFoot + Vector2.Right;
-        if (scene is "built" or "summit" or "quarry") {
+        var approach = VolcanoCrater.StairFoot + Vector2.Right;
+        world.Player = approach;
+        if (scene is "built" or "summit" or "quarry" or "stairway-to-heaven") {
             var at = VolcanoCrater.StairFoot;
             foreach (float heading in new[] { Mathf.Pi, 3 * MountainStairSegment.Turn, 3 * MountainStairSegment.Turn }) {
                 var site = world.Construction.Build(ThingKind.MountainStairs, at, heading)
@@ -21,7 +22,7 @@ internal static class VolcanoCraterReview {
                 at = MountainStairSegment.Of(site).Landing;
                 world.Player = at;
             }
-            world.Player = VolcanoCrater.Center + VolcanoCrater.TowardValley * 2;
+            world.Player = scene == "stairway-to-heaven" ? approach : VolcanoCrater.Center + VolcanoCrater.TowardValley * 2;
             if (scene == "built") {
                 view.EnvironmentCenter = view.CameraOn = VolcanoCrater.Center.Lerp(VolcanoCrater.StairFoot, .38f);
                 view.EnvironmentCameraDistance = 135;
@@ -30,6 +31,10 @@ internal static class VolcanoCraterReview {
         }
         panel.Close();
         if (scene == "quarry") StageQuarry(world, panel);
+        if (scene == "stairway-to-heaven") {
+            world.S.Milestones.Add(Goals.StairwayToHeavenReview);
+            world.Notify?.Invoke("Stairway to heaven review fixture");
+        }
         world.Look();
         view.Zoom = Launch.Number("--zoom", scene == "built" ? .51f : 1);
         view.CameraTurn = Launch.Number("--camera-turn", 0);
