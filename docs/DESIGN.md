@@ -1148,7 +1148,8 @@ A second press or Escape cancels the approach, and an unreachable door ends it.
 On arrival, `Doorways.Enter` starts the doorway animation.
 What a player does at a door is a `Doorway` stage on `PlayerState.Door`, timed by `PlayerState.DoorTime`; while it lasts they are occupied (`World.Occupied`), as when downed, and any action they try is refused with "You are busy." (`World.Busy`); inside a cabin they are not.
 Picking a hotbar slot, putting a held stack back, marking the ending seen and skipping to morning are not refused.
-Building keeps `Construction.DoorRoom` clear round every cabin's door spot, and a cabin needs dry, open ground there; stepping out and waking in a cabin put the player on it, or, for a cabin from an older save with it blocked, on the first open ground round the cabin (`Doorways.Doorstep`).
+Building keeps `Construction.ApproachRoom` clear round every cabin's door spot, which needs dry, open ground.
+Stepping out or waking in a cabin puts the player there. If a cabin from an older save has a blocked door spot, the player steps onto the first open ground round it (`Doorways.Doorstep`).
 
 - `Entering` takes `Doorways.EnterSeconds`, or `Doorways.RushSeconds` for a player who sprinted there (`PlayerState.DoorRush`), then shelters them.
 - A player who arrives while someone else steps in is `Following` until that one is inside, then steps in themselves (`Doorways.Ahead`).
@@ -1884,6 +1885,10 @@ A smith stays with a running batch and fetches the next load once it is done.
 
 The stone furnace smelts ore over coal or charcoal, and cooks and makes charcoal over wood, coal or charcoal.
 The reinforced furnace (`reinforced`) burns coal only.
+Its walking footprint extends 1.75 m behind the chamber center to cover the bellows.
+The bellows footprint turns with the furnace, leaving room to approach the bellows 2.1 m behind center and the glass blower's work spot 1.7 m in front.
+Placement requires dry, open ground for the bellows and keeps solid objects clear of both work spots when the furnace or an adjacent building goes up.
+A walkable yard or straw bed can reach a work spot if it stays outside the bellows footprint.
 
 Steel recipes consume iron bars and coal.
 Steel only progresses while the heat is at or above the clear bar (`World.SteelHeat`, shown as 1450 °C through `World.Celsius`).
