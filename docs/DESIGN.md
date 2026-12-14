@@ -63,6 +63,7 @@ These came from the user; change them only after asking.
   present. Mouse shortcuts show the relevant button on the shared mouse icon, with modifiers and the action as text.
   Backpack tooltips omit the standard pickup hints. A stack's count stays on the slot badge. Item descriptions also show in the Recipe map details.
 - **Mining:** coal, iron and tin deposits need a carried pickaxe; loose pieces need no tool. A pickaxe hit on rock or ore chips a loose piece off one time in twenty, so loose iron exists only from mining.
+- **Beehive coke oven:** a player or worker tips in Coal through the top hatch. The batch finishes alone. Skilled operators eliminate the worker’s risk of a fatal fall.
 - **Fuel:** iron and tin smelt over coal or charcoal; wood only cooks food and makes charcoal. Charcoal cannot substitute for coal in steel.
 - **Steel:** needs iron, coal, a reinforced furnace and active bellows heat. Two assigned workers divide bellows and hauling.
 - **Glass jars:** need 5 sand, coal fuel, one steel pipe fitted to the reinforced furnace, and two operators.
@@ -280,6 +281,9 @@ UI and input:
 | `src/actors/workers/display/CrewWorkerWindow.cs` | The worker page opened beside the crew overview |
 | `src/actors/workers/model/WorkerTier.cs` | Base, Faster and Skilled, a worker's tier from hiring onward |
 | `src/actors/workers/safety/` | Station warnings and workplace incidents, with their effects on workers |
+| `src/trade/schematics/` | Metalworking book orders, reading and the settlement’s knowledge of schematic plans |
+| `src/buildings/coke_oven/` | The Beehive coke oven, its loading steps and hatch, and the loading, firing and fall presentation |
+| `src/showcase/CokeOvenReview.cs` | Beehive coke oven review fixtures for the player, an ordinary or Skilled loader, and a fatal slip |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
 | `src/farms/display/FarmPanel.cs` | A farm plot's stages, input column, harvest row and fill bars |
@@ -1872,6 +1876,21 @@ The containers are made of sheets.
 A smith stays with a running batch and fetches the next load once it is done.
 
 #### Furnaces, steel and glass
+
+The Beehive coke oven (`beehive_coke_oven`) has a fixed recipe. Coal at the steps is the recipe input and the oven has no separate fuel slot.
+At the loading stand, **Load hatch** starts the player's load. **Work** brings a worker to the same stand. **Haul** stocks the input and takes finished Coke.
+Each completed load spends four Coal and starts an ordinary station batch for three Coke in 24 seconds.
+The saved and networked `CokeOvenLoading` identifies the loader and their progress on the steps.
+Leaving before the pour leaves the Coal at the steps. Once tipped in, the batch no longer needs an operator.
+An ordinary worker has a 1 in 500 draw per load. The draw is keyed to the oven and batch attempt, so a reload preserves it.
+A fall loses the worker and that load. The safety report shows the slip, impact and flare at the hatch.
+A Skilled worker skips the risk, and the player can load safely.
+
+`Construction.PlanKnown` keeps the plan off the Plans page and refuses direct placement until the schematic progression grants it.
+Both coke buildings use the Metalworking book as their schematic. `Schematics.ReachTimberLimit` is the call for the mining change when it opens the steel-support goal.
+The Metalworking listing uses `TradeDef.SchematicGoal` and delivers the book through the regular Town order and mailbox.
+The Goal Log keeps Buy the book visible, adds Read the book once the cart unloads and shows the oven build after any member reads the carried copy.
+Reading records a settlement milestone used by both building plans. The current mine has no timber-depth limit, so the reveal call belongs to the mine support change.
 
 The stone furnace smelts ore over coal or charcoal, and cooks and makes charcoal over wood, coal or charcoal.
 The reinforced furnace (`reinforced`) burns coal only.

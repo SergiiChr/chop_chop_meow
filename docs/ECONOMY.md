@@ -95,6 +95,8 @@ The `Economy:` lines in `build/test.log` list each job's output per worker-day a
 A starter crew of one worker per job (ore, coal, wood, stone furnace, reinforced furnace, anvil and bench) is held back
 by the reinforced furnace, and still earns several times its pay.
 
+The Beehive coke oven spends four Coal per load and finishes three Coke in 24 seconds. Coke has no Town price. The Metalworking book has a base price of 60 coins and costs 75 from Town.
+
 ## 3. Demand
 
 Each good Town takes has `Daily`, `Steady` and `Drop` in its `Sells` entry in `Market.Goods`:

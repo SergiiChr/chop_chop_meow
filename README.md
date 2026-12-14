@@ -469,6 +469,7 @@ Under these controls is a job button for each kind of work there, with how many 
 | --- | --- |
 | Crafting bench, anvil, cooking table, packing station | Produce, Haul |
 | Stone furnace, canning station | Haul |
+| Beehive coke oven | Work, Haul |
 | Reinforced furnace | Bellows, Glass blower, Haul |
 | Water pump | Pump |
 | Mine | Build (before opening), Haul, Mine |
@@ -702,6 +703,7 @@ Those spots stay clear of other buildings.
 | Tool station | 8 planks, 4 stone |
 | Packing station | 8 planks, 4 wood |
 | Stone furnace | 16 stone, 6 wood |
+| Beehive coke oven | 24 stone bricks, 4 iron bars |
 | Anvil | 4 iron bars, 6 stone |
 | Reinforced furnace | 20 stone, 5 iron bars, 8 wood |
 | Cooking table | 2 steel bars, 6 stone, 8 planks |
@@ -902,6 +904,21 @@ After four seconds of work at the station, by you or a worker with the Produce j
 Servicing resets a shotgun's condition without changing the shells or casings inside. It uses no new ingredients. Choose a recipe card to return to crafting.
 
 ## Furnaces, steel and glass
+
+### Beehive coke oven
+
+Leave dry ground around the brick dome and at its loading steps. Bring four Coal to the input slot and use **Load hatch**.
+Once the Coal is in the hatch, the oven makes three Coke on its own in 24 seconds.
+
+Give a worker **Work** to load the hatch or **Haul** to bring Coal to the steps and take finished Coke to storage.
+The Worker assignment window warns that an ordinary worker can slip into the hatch and die.
+Skilled workers eliminate that risk. Their tier shows on the hiring offer and on their worker page.
+
+When the steel-support goal opens at a mine's timber limit, **Metalworking** points to the book under **Schematics** at the Trading post.
+Order it from Town and take it from the mailbox when the cart returns.
+Choose **Read Metalworking book** in the Goal Log. One read teaches the settlement the Beehive coke oven and Industrial coke furnace plans as those buildings become available.
+
+### Other furnaces
 
 - The stone furnace smelts 2 iron ore into an iron bar and 2 tin ore into a tin bar over coal or charcoal.
 - It also burns 2 wood into 1 charcoal, sears meat and bakes bread (see Cooking) over wood, coal or charcoal.

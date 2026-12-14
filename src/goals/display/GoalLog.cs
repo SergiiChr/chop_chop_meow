@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 public partial class GoalLog : VBoxContainer {
     private readonly UiKit kit;
     private readonly RecipeMap map;
-    private readonly Action leaveMenu, openDiary, showTunnelGps;
+    private readonly Action leaveMenu, openDiary, showTunnelGps, showSchematics;
     private readonly World world;
     private readonly VBoxContainer active = new(), completed = new();
     private readonly Label explore;
@@ -20,8 +20,8 @@ public partial class GoalLog : VBoxContainer {
 
     public Control Details { get; }
 
-    public GoalLog(UiKit kit, RecipeMap map, Action leaveMenu, Action openDiary, Action showTunnelGps) {
-        this.kit = kit; this.map = map; this.leaveMenu = leaveMenu; this.openDiary = openDiary; this.showTunnelGps = showTunnelGps; world = kit.World;
+    public GoalLog(UiKit kit, RecipeMap map, Action leaveMenu, Action openDiary, Action showTunnelGps, Action showSchematics) {
+        this.kit = kit; this.map = map; this.leaveMenu = leaveMenu; this.openDiary = openDiary; this.showTunnelGps = showTunnelGps; this.showSchematics = showSchematics; world = kit.World;
         AddThemeConstantOverride("separation", 10);
         AddChild(Style.WellLabel("Goal Log"));
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
@@ -123,6 +123,7 @@ public partial class GoalLog : VBoxContainer {
     private void SetDescription(Goal goal) {
         Clear(detailBody);
         progress.Clear();
+        if (goal.Id == GoalId.Metalworking) { Metalworking(); return; }
         if (goal.Id == GoalId.Mines) {
             foreach (var ore in Cliff.Ores) {
                 string oreName = ore.Id();
@@ -163,6 +164,45 @@ public partial class GoalLog : VBoxContainer {
             string yesterday = current.Count > 0 ? $"Yesterday's profit {world.Profits[^1]}" : "No day finished yet";
             figures.Text = $"{streak} of {days} days in a row\n{yesterday} · Today's sales {current.DayRevenue}";
         });
+    }
+
+    private void Metalworking() {
+        const string book = Schematics.MetalworkingBook;
+        var buy = Step("Buy the book", "metalworking_buy");
+        var read = Step("Read the book", "metalworking_read");
+        var build = Step("Build a Beehive coke oven", "metalworking_build");
+        var listing = kit.Button("Show in Schematics", () => { CloseDetails(); leaveMenu(); showSchematics(); });
+        listing.Name = "metalworking_schematics";
+        detailBody.AddChild(listing);
+        var readBook = kit.Button("Read Metalworking book", () => {
+            CloseDetails(); leaveMenu();
+            kit.Run(() => world.Schematics.Read(book));
+        });
+        readBook.Name = "read_metalworking_book";
+        detailBody.AddChild(readBook);
+        var waiting = Style.Text("", 14, Style.Tan, wrap: true);
+        detailBody.AddChild(waiting);
+        progress.Watch(() => (Ordered: world.Schematics.MetalworkingOrdered, Delivered: world.Schematics.MetalworkingDelivered,
+                Read: world.Schematics.HasRead(book), Built: world.Reached(ThingKind.BeehiveCokeOven.Id()), CanRead: world.Schematics.CanRead(book)), state => {
+                    buy.Text = Mark(state.Ordered, "Buy the book");
+                    read.Visible = state.Delivered;
+                    read.Text = Mark(state.Read, "Read the book");
+                    build.Visible = state.Read;
+                    build.Text = Mark(state.Built, "Build a Beehive coke oven");
+                    listing.Visible = !state.Read;
+                    readBook.Visible = state.CanRead;
+                    waiting.Text = state.Ordered && !state.Delivered ? "The cart is bringing the book from Town."
+                        : state.Delivered && !state.CanRead && !state.Read ? "Carry the delivered book to read it." : "";
+                    waiting.Visible = waiting.Text.Length > 0;
+                });
+
+        Label Step(string text, string name) {
+            var label = Style.Text(text, 16, Style.Ink, wrap: true);
+            label.Name = name;
+            detailBody.AddChild(label);
+            return label;
+        }
+        static string Mark(bool done, string text) => $"{(done ? "✓" : "○")}  {text}";
     }
 
     public void CloseDetails() => Details.Hide();

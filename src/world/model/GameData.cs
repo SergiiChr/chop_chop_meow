@@ -38,6 +38,8 @@ public sealed class BuildingDef {
     public string Name { get; set; } = "";
     public Dictionary<string, int> Cost { get; set; } = new();
     public string Description { get; set; } = "";
+    /// <summary>The Town book someone must read before the settlement knows the plan.</summary>
+    public string? Schematic { get; set; }
     /// <summary>The station's tool slots, each with the tool it takes; empty for a building with none.</summary>
     public ToolSlotRule[] ToolSlots { get; set; } = [];
 }
@@ -301,6 +303,8 @@ public sealed partial class GameData {
         if (DaySeconds <= 0 || MorningFerrySeconds <= 0 || GatherSeconds <= 0 || DuskStarts <= 0 || NightStarts >= 1 || LunchHour < 6 || LunchHour + 1 > 6 + DuskStarts * 24 || RespawnSeconds < 0 || HungerHours <= 0 || ThirstHours <= 0 || CampfireHours <= 0 || MoonCycleDays <= 0 || BerryRegrowHours <= 0 || HireOffers.Count == 0 || HireOffers.Exists(o => o.Upfront < 0 || o.Wage < 0) || SightRadius <= 0 || CrateCapacity <= 0 || PackSeconds <= 0 || BenchSpeed <= 0 || SprintSpeed < 1 || SprintDrain < 1 || WalkSpeed <= 0 || GravelSpeed < 1 || WolfChase <= 1 || WolvesPerDen < 1 || WolfHealth <= 0 || WolfBite <= 0 || WolfTrot <= 0 || WolfSightRange <= 0 || WolfSightRange >= SmellRadius || HowlRadius <= 0 || LoneHowlSeconds <= 0 || PackHowlSeconds <= 0 || WolfRetreatStarts <= NightStarts || !Items.ContainsKey(World.Crate) || !Items.ContainsKey(Water.Empty) || !Items.ContainsKey(Water.Full))
             throw new InvalidOperationException("Invalid time or economy balance in GameData.");
         foreach (var building in Buildings) {
+            if (building.Value.Schematic is string book && (!Market.Goods.TryGetValue(book, out var listing) || listing.SchematicGoal == null))
+                throw new InvalidOperationException($"No schematic listing for {building.Key}.");
             foreach (var cost in building.Value.Cost)
                 if (!Items.ContainsKey(cost.Key) || cost.Value <= 0) throw new InvalidOperationException($"Invalid cost for {building.Key}: {cost.Key}.");
             // A station with tool slots has one for each tool its recipes need, taking the plainest tool any of them asks for.

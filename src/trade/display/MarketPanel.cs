@@ -148,6 +148,10 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
         var tools = PriceSection(rows, "Tools");
         var goods = PriceSection(rows, "Goods");
         var schematics = PriceSection(rows, "Schematics");
+        if (memory.JumpToSchematics) {
+            memory.JumpToSchematics = false;
+            FocusSchematics(sheetScroll, schematics);
+        }
         var empty = Style.Text("No schematics available.", 14, Style.Tan); empty.Name = "schematics_empty"; schematics.AddChild(empty);
         int visibleSchematics = 0;
         foreach (var (id, trade) in world.Data.Market.Goods) {
@@ -164,6 +168,11 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
                 empty.Visible = visibleSchematics == 0;
             });
         }
+    }
+
+    private async void FocusSchematics(ScrollContainer sheet, Control section) {
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (GodotObject.IsInstanceValid(sheet) && section.IsVisibleInTree()) sheet.EnsureControlVisible(section);
     }
 
     /// <summary>A heading and the prices it shows or hides, with the player's choice kept when the page is redrawn.</summary>
