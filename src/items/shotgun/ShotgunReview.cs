@@ -27,7 +27,7 @@ public sealed partial class ShotgunReview : Node {
 
     public override void _Ready() {
         if (!Scenes.Contains(Scene)) throw new ArgumentException($"--shotgun-scene takes {string.Join(", ", Scenes)}, not {Scene}");
-        // Dusk, when wolves are out and there is still light to see by, with the dens kept shut.
+        // Stage the scene's wolves at dusk so there is still light to see by.
         World.S.Time = World.Data.DaySeconds * (World.Data.DuskStarts + .012f);
         World.WolfPatrols.KeepDensShut();
         World.S.Wolves.Clear();

@@ -399,7 +399,7 @@ public sealed class SaveState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MissedDeerNights { get; set; }
     /// <summary>The explosions of the last few seconds, which every window shows once.</summary>
     public List<Blast> Blasts { get; set; } = new();
-    /// <summary>One bit for each of <see cref="WolfPatrols.Dens"/> whose wolves are out tonight.</summary>
+    /// <summary>One bit for each of <see cref="WolfPatrols.Dens"/> that has used its own departure slot today.</summary>
     public int DensOut { get; set; }
     /// <summary>One bit for each of <see cref="WolfPatrols.Dens"/> a blast has brought down: no wolf comes out of it again.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int DensDestroyed { get; set; }

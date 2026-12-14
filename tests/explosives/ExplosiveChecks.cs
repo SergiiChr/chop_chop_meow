@@ -30,6 +30,7 @@ public static class ExplosiveChecks {
         Test(CheckTheBlastSinksABoatWithItsRower, data);
         Test(CheckTheRecipeMapHidesTheChargeUntilSaltpeterIsSeen, data);
         Test(CheckABlastAtADensMouthBringsItDownForGood, data);
+        Test(CheckABlastKeepsTheDepartureTimeAfterTheDenHasOpened, data);
         Test(CheckAChargeInADensCrawlBuriesItsWolf, data);
         Test(CheckAFallingCrawlPutsOutWhoeverIsInIt, data);
         Test(CheckABrokenRockIsToldToEveryWindow, data);
@@ -279,10 +280,28 @@ public static class ExplosiveChecks {
         Require(world.WolfPatrols.Destroyed(0), "a den brought down should stay down in a saved game");
         world.Player = Terrain.Spawn;
         // With four dens, all four initial departures are due by 00:32 and the first extra departs at 01:00.
-        RunUntilPhase(world, 18.533333f / 24);
+        RunUntilPhase(world, (18 + 32f / 60) / 24);
         SafeTick(world, .1f);
         Require(world.Wolves.Count == WolfPatrols.Dens.Length - 1 && world.Wolves.All(wolf => wolf.Pos.DistanceTo(den.Door) > 8),
             $"every standing den should let its wolf out, but {world.Wolves.Count} wolves are out");
+    }
+
+    private static void CheckABlastKeepsTheDepartureTimeAfterTheDenHasOpened(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = Terrain.Point(125, 0);
+        KeepDeerInMountains(world);
+        RunUntilPhase(world, (19 + 40f / 60) / 24);
+        SafeTick(world, .1f);
+        var before = world.Wolves.ToArray();
+        Require(before.Length == 6, "at 01:40 the standing dens and the first extra departure should have sent out six wolves");
+
+        world.Add(ThingKind.ExplosiveCharge, WolfPatrols.Dens[0].Door).Fuse = .2f;
+        SafeTick(world, .5f);
+        Require(world.WolfPatrols.Destroyed(0) && world.Wolves.All(before.Contains),
+            "a den that has already opened should fall without bringing the next departure forward");
+        RunUntilPhase(world, (19 + 47f / 60) / 24);
+        SafeTick(world, .1f);
+        Require(world.Wolves.Count(wolf => !before.Contains(wolf)) == 1, "the next wolf should still come out at its scheduled time before 01:47");
     }
 
     private static void CheckAChargeInADensCrawlBuriesItsWolf(GameData data) {

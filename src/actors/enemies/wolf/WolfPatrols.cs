@@ -175,11 +175,13 @@ public sealed class WolfPatrols(World world) {
         var (s, data) = (world.S, world.Data);
         int standing = DenMask & ~s.DensDestroyed;
         if (standing == 0) return;
-        int dens = BitOperations.PopCount((uint)standing);
+        // A den that already sent out wolves keeps its slot if it falls during patrols.
+        int scheduled = standing | s.DensOut;
+        int dens = BitOperations.PopCount((uint)scheduled);
         int slot = (int)(portion * (dens + ExtraDepartures));
         int dueDen = 0;
         for (int i = 0; i < Dens.Length && dueDen <= slot; i++) {
-            if (Destroyed(i)) continue;
+            if ((scheduled & 1 << i) == 0) continue;
             dueDen++;
             if ((s.DensOut & 1 << i) != 0 || !world.Unseen(Dens[i].Door)) continue;
             s.DensOut |= 1 << i;
