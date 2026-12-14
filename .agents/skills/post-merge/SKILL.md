@@ -132,7 +132,7 @@ Use the same `test_name` when running the next command.
 ```bash
 read -r test_pid < "tmp/$test_name.pid"
 timeout 900 bash -c '
-  while kill -0 "$1" 2>/dev/null && [ ! -s "$2" ] && ! rg -q "ERROR|Exception" "$3"; do
+  while kill -0 "$1" 2>/dev/null && [ ! -s "$2" ] && ! grep -qE "ERROR|Exception" "$3"; do
     sleep 1
   done
 ' bash "$test_pid" "tmp/$test_name.port" "tmp/$test_name.log"
