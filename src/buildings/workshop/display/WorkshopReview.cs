@@ -54,8 +54,8 @@ internal sealed partial class WorkshopReview(World world, WorldView view, Thing 
         ]));
         if (!world.Workshops.Start(workshop, Gauge)) throw new InvalidOperationException("The clearance gauge needs an empty bay.");
         float width = WorkshopSite.MaxAssemblyWidth, length = WorkshopSite.MaxAssemblyLength, height = WorkshopSite.MaxAssemblyHeight;
-        var mount = prop.AssemblyMount;
-        lower = Pivot(mount, Vector3.Zero);
+        var gauge = Pivot(prop.AssemblyMount, Vector3.Zero);
+        lower = Pivot(gauge, Vector3.Zero);
         foreach (float x in new[] { -width / 2 + .07f, width / 2 - .07f }) {
             Box(lower, new Vector3(.14f, .22f, length), new Vector3(x, .26f, 0), frame);
             foreach (float z in new[] { -1.42f, 1.42f })
@@ -63,7 +63,7 @@ internal sealed partial class WorkshopReview(World world, WorldView view, Thing 
         }
         foreach (float z in new[] { -length / 2 + .08f, 0, length / 2 - .08f })
             Box(lower, new Vector3(width - .22f, .16f, .16f), new Vector3(0, .26f, z), frame);
-        upper = Pivot(mount, Vector3.Zero);
+        upper = Pivot(gauge, Vector3.Zero);
         foreach (float z in new[] { -length / 2 + .08f, length / 2 - .08f }) {
             foreach (float x in new[] { -width / 2 + .05f, width / 2 - .05f })
                 Box(upper, new Vector3(.10f, height - .30f, .10f), new Vector3(x, (height + .30f) / 2, z), measure);
@@ -78,8 +78,8 @@ internal sealed partial class WorkshopReview(World world, WorldView view, Thing 
         ShowFrame();
         if (scene == "outside") {
             bool released = world.Workshops.Release(workshop, at => {
-                mount.Reparent(view);
-                mount.GlobalPosition = WorldView.To3(at, world.WalkingHeight(at));
+                gauge.Reparent(view);
+                gauge.GlobalPosition = WorldView.To3(at, world.WalkingHeight(at));
                 return true;
             });
             if (!released) throw new InvalidOperationException("The clearance gauge should check out at the end of the apron.");
