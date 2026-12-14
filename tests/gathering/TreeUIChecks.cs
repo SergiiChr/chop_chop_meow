@@ -126,7 +126,7 @@ public partial class Game {
         Require(view.PropOf(stump.Id) is DugProp { Shown: true } && view.PropOf(tree.Id) is not { Shown: true } && view.Departing == 0, "A tree felled out of sight must be a stump when seen again, not topple then.");
         Require(view.PropOf(chest.Id) is BoxProp { Puff: 0, Open: 0 }, "A chest filled out of sight must keep its lid shut when seen again.");
         Require(view.PropOf(chip.Id) is LooseProp { Flight: >= WorldModels.ChipFlight }, "A chip knocked off a rock out of sight must lie where it fell when seen, not fly from the rock then.");
-        RemoveThings(Hosted, t => t == stump || t.Kind == ThingKind.Log && t.OfTree == tree.Id || t == chest || t == rock || t == chip); await WarpAndWait(start);
+        RemoveThings(Hosted, t => t == stump || t == chest || t == rock || t == chip); await WarpAndWait(start);
     }
 
     /// <summary>A tree felled in sight is heard breaking as it starts to go and crashing as its wood reaches the ground, and a tall one comes down slower.</summary>

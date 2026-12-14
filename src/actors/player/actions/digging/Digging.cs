@@ -20,34 +20,27 @@ public partial class World {
         }
     }
 
-    /// <summary>
-    /// Leaves a stump and lays the tree's remaining Wood in a Log facing away from <paramref name="feller"/>.
-    /// </summary>
-    internal Thing Fell(Thing tree, Vector2 feller) => Fell(tree, feller, out _);
-
-    private Thing Fell(Thing tree, Vector2 feller, out Thing? log) {
+    /// <summary>Leaves the stump of a felled tree, with its fall pointed away from <paramref name="feller"/>.</summary>
+    internal Thing Fell(Thing tree, Vector2 feller) {
         LeafSpots.TreeFelled(tree);
         S.Things.Remove(tree);
         var stump = Add(ThingKind.Stump, tree.Pos, StumpWood);
         stump.OfTree = tree.Id;
         stump.TreeStage = tree.TreeStage;
         stump.FellToward = (tree.Pos - feller).Angle();
-        log = null;
-        if (tree.Remaining > 0) {
-            var offset = Vector2.FromAngle(stump.FellToward) * 1.8f;
-            var middle = tree.Pos + offset;
-            log = Add(ThingKind.Log, CanStandDry(middle) ? middle : tree.Pos, tree.Remaining, stump.FellToward);
-            log.OfTree = tree.Id;
-        }
         return stump;
     }
 
-    /// <summary>Works one stroke toward felling a tree and returns the Log on the stroke that fells it.</summary>
+    /// <summary>Works one axe stroke toward felling a tree and returns the Log on the stroke that fells it.</summary>
     internal Thing? ChopTree(Thing tree, Vector2 feller, string? tool) {
         tree.Progress += GatherYield(ThingKind.Tree);
         Chip(tree, tool);
         if (tree.Progress < Math.Min(tree.Remaining, TreeWood)) return null;
-        Fell(tree, feller, out var log);
+        var stump = Fell(tree, feller);
+        var offset = Vector2.FromAngle(stump.FellToward) * 1.8f;
+        var middle = tree.Pos + offset;
+        var log = Add(ThingKind.Log, CanStandDry(middle) ? middle : tree.Pos, tree.Remaining, stump.FellToward);
+        log.OfTree = tree.Id;
         return log;
     }
 
