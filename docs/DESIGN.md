@@ -118,7 +118,10 @@ A `ThingPage` is a page about one thing in the world, with its filters and a har
 The side panel and the backpack drawer are `MovableWindow`s: a drag on an empty spot moves one within the screen, `Redraw` keeps it there, and opening a different page or building puts both back.
 The Worker assignment window is one too. It opens over the panel's left edge, keeps its place while its page draws again, and closes with the page.
 `WorkerWindow.Fit` keeps the window on screen by limiting the active worker list to the space its header and job buttons leave.
-`JobRow` sorts workers by the number of entries in `Worker.Jobs`, keeping crew order for ties, and refreshes that order as the crew or their job counts change.
+`WorkerListOrder` gives **Your crew** and each station assignment list the same order.
+Workers with no jobs come first, followed by workers on shift who cannot do any of their jobs, then everyone else in order of fewest jobs.
+Ties stay in crew order, and haul groups count as one entry in `Worker.Jobs`.
+Availability changes move the existing rows after the left button is released, leaving the selected worker or the open job and its search in place.
 Search workers filters the open list by a part of the worker's name, ignoring case, with the same order and assignment boxes.
 The board beside the panel moves with it, and the panel shifts right when the board would open past the screen's left edge.
 Wells and boxes on the panel pass a press on their own surface on, so they move it too.
@@ -244,6 +247,7 @@ UI and input:
 | `src/PagePanel.cs` | `PagePanel`, the base of every page |
 | `src/buildings/stations/display/ProcessRow.cs` | The process row every station shares and the fuel row under its bar |
 | `src/jobs/display/JobRow.cs` | A place's job buttons, their worker lists and what each job is called |
+| `src/jobs/display/WorkerListOrder.cs` | The availability order shared by the crew and station assignment lists |
 | `src/jobs/display/WorkerWindow.cs` | The Worker assignment window a page's hard hat button opens beside the panel |
 | `src/jobs/display/ProduceLine.cs` | The Currently producing line and its dropdown of what a place's workers make |
 | `src/storage/display/FilterWindow.cs` | The filter window beside the panel |
@@ -2195,6 +2199,9 @@ The job in hand is `Worker.Assignment` and `Worker.Doing`.
 A job with nothing to do sets the status to what it lacks.
 With none to do the worker sits at the nearest campfire as at lunch (`World.Idle`, `BreakSeats.Rest`), or with no campfire waits at the nearest trading post, shows the first job's status and reads the list again every `JobListSeconds`, or at once when the list changes.
 A tool none of their jobs uses goes back to a tool station first (`World.JobUses`).
+The simulation marks jobs blocked when a worker finds nothing to do, cannot reach their work or is on strike.
+Lunch, ferry travel and medical leave are off-shift for the lists.
+The work update carries the blocked flag alongside the worker's pose. The simulation calculates it again after loading.
 
 `World.MoveJob` moves an entry from one `JobSpot` to another: a place in the list, or a place among a group's hauls.
 Only a haul goes into a group, and a group moves with its hauls.

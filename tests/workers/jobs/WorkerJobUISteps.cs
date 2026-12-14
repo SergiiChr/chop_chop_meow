@@ -19,11 +19,14 @@ public partial class Game {
     }
 
     /// <summary>Whether the workers' checkboxes are shown from top to bottom in this order.</summary>
-    private bool WorkerRowsInOrder(params Worker[] crew) {
+    private bool WorkerRowsInOrder(params Worker[] crew) => WorkersInOrder("duty", crew);
+
+    /// <summary>Whether the crew cards or assignment checkboxes appear in the given order on screen.</summary>
+    private bool WorkersInOrder(string prefix, params Worker[] crew) {
         float y = float.NegativeInfinity;
         foreach (var worker in crew) {
-            if (Named($"duty_{worker.Id}") is not CheckBox tick || tick.GlobalPosition.Y <= y) return false;
-            y = tick.GlobalPosition.Y;
+            if (Named($"{prefix}_{worker.Id}") is not BaseButton row || row.GlobalPosition.Y <= y) return false;
+            y = row.GlobalPosition.Y;
         }
         return true;
     }

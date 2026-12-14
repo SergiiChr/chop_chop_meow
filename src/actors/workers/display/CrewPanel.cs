@@ -76,12 +76,14 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
             hint.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; empty.AddChild(hint);
             return;
         }
-        foreach (var w in world.Workers) WorkerCard(w);
+        var order = new WorkerListOrder(world, this);
+        foreach (var w in world.Workers) order.Add(w, WorkerCard(w));
+        live.Add(order.Refresh);
     }
 
     /// <summary>A worker's card in the crew overview. Clicking it opens the worker page.</summary>
-    private void WorkerCard(Worker w) {
-        var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Style.Well); AddChild(card);
+    private PanelContainer WorkerCard(Worker w) {
+        var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Style.Well);
         var column = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; column.AddThemeConstantOverride("separation", 10); card.AddChild(column);
         // As tall as the carry and tool slots, so the card keeps its height as they show and hide.
         var top = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, KitSlot) }; top.AddThemeConstantOverride("separation", 12); column.AddChild(top);
@@ -106,6 +108,7 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
         RedrawOnChange(() => DutyCode(w));
         live.Watch(() => w.Status, shown => status.Text = shown);
         WatchKit(w, carry, carried, tool);
+        return card;
     }
 
     /// <summary>A job as a small chip: its number in the worker's list, the place's icon, the job's name and what the place is set to make.</summary>

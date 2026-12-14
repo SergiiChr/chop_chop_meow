@@ -89,7 +89,7 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
         _ => World.Def(job).Hint
     };
 
-    /// <summary>The crew sorted by job count, with a name search above the scrollable rows.</summary>
+    /// <summary>The crew in availability order, with a name search above the scrollable rows.</summary>
     private void WorkerList(JobKind job) {
         var search = new LineEdit { Name = "worker_search", Text = choice.Search, PlaceholderText = "Search workers", ClearButtonEnabled = true, FocusMode = FocusModeEnum.Click, CustomMinimumSize = new Vector2(0, 38) };
         search.AddThemeStyleboxOverride("normal", SearchField);
@@ -110,6 +110,7 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
 
         var empty = Style.Text("", 14, Style.Ink);
         list.AddChild(empty);
+        var order = new WorkerListOrder(world, list, firstRow: 1);
         var crew = new List<(Worker Worker, int Jobs, HBoxContainer Line)>();
         var ticks = new LiveUpdates();
         void Filter() {
@@ -124,9 +125,13 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
         }
         void Draw() {
             foreach (var (_, _, line) in crew) { list.RemoveChild(line); line.QueueFree(); }
+            order.Clear();
             ticks.Clear(); crew.Clear();
-            foreach (var worker in world.Workers) crew.Add((worker, worker.Jobs.Count, WorkerLine(worker, job, ticks)));
-            foreach (var row in crew.OrderBy(row => row.Jobs)) list.AddChild(row.Line);
+            foreach (var worker in world.Workers) {
+                var line = WorkerLine(worker, job, ticks);
+                crew.Add((worker, worker.Jobs.Count, line));
+                order.Add(worker, line);
+            }
             Filter();
         }
         bool CrewChanged() {
@@ -141,6 +146,7 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
         live.Add(() => {
             // Rebuilding the checkboxes before mouse-up would drop the click in progress.
             if (!Input.IsMouseButtonPressed(MouseButton.Left) && CrewChanged()) Draw();
+            order.Refresh();
             ticks.Run();
         });
     }

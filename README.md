@@ -484,8 +484,15 @@ Under these controls is a job button for each kind of work there, with how many 
 A worker on Tend fire keeps a campfire fed with wood from storage.
 A campfire with no wood left burns anyway while a worker sits at it, at lunch or with nothing to do, and goes out once nobody sits there; a campfire with wood burns it as usual.
 
-Clicking a job lists the crew with a tick box each, from workers with no jobs to workers with the most jobs.
-Workers with the same number of jobs stay in crew order, and a haul group counts as one job.
+Clicking a job lists the crew with a tick box each. It uses the same availability order as **Your crew**:
+
+1. Workers with no assigned jobs.
+2. On-shift workers who cannot do any of their assigned jobs right now.
+3. Everyone else, with the fewest assigned jobs first.
+
+Ties stay in crew order, and a haul group counts as one job.
+Lunch, ferry travel and medical leave put workers with jobs in the third group.
+The order updates as work becomes available or blocked, and waits for a click in progress to finish.
 Type part of a name in **Search workers** to narrow the list. Clear the field to see everyone again.
 Scroll a long list to reach more workers. The window fits on screen and its job buttons stay in view.
 A circled number beside a worker counts their jobs at other places, and hovering it lists them.

@@ -112,7 +112,7 @@ public sealed class WorldUpdates {
         Span<byte> name = stackalloc byte[EntryKey.MaxName];
         foreach (var w in s.Workers) {
             Utf8Formatter.TryFormat(w.Id, name, out int length);
-            entryWriter.WriteNumber(name[..length], (int)w.WorkState);
+            entryWriter.WriteNumber(name[..length], w.WorkUpdate);
         }
         entryWriter.WriteEndObject();
         Keep(snapshot, new EntryKey(EntryKey.Work, 0));

@@ -327,6 +327,16 @@ public sealed class Worker : ITraveller {
     [JsonIgnore] public Vector2 RouteTarget { get; set; } = new(-100, -100);
     [JsonIgnore] public float RouteRetry { get; set; }
     [JsonIgnore] public WorkerWorkState WorkState { get; set; }
+    /// <summary>Whether the worker's last tick on shift found no work they could do or stopped at an obstacle.</summary>
+    internal bool JobsBlocked { get; set; }
+    /// <summary>The live work update carries the pose, using its bitwise complement when jobs are blocked.</summary>
+    internal int WorkUpdate {
+        get => JobsBlocked ? ~(int)WorkState : (int)WorkState;
+        set {
+            JobsBlocked = value < 0;
+            WorkState = (WorkerWorkState)(JobsBlocked ? ~value : value);
+        }
+    }
     /// <summary>A worker taking a step up to the advancing tunnel face.</summary>
     [JsonIgnore] internal bool TunnelRepositioning { get; set; }
     /// <summary>The recovery box of tunnel rubble a clearing worker is walking to, which no other worker goes for.</summary>
@@ -2832,6 +2842,7 @@ public sealed partial class World {
 
     private void WorkerTick(Worker w, float dt) {
         w.WorkState = WorkerWorkState.Idle;
+        w.JobsBlocked = false;
         w.LunchHeading = 0;
         if (w.SurfaceCrossing.Crossing != null) {
             w.Pos = w.SurfaceCrossing.Advance(this, w.Pos, w.Pos, dt, SurfaceCrossing.LedgesFor(w.Bag),
@@ -2840,10 +2851,11 @@ public sealed partial class World {
         }
         if (barrelHaul.FinishAction(w, dt)) return;
         if (TownTrip(w, dt)) return;
-        if (w.WageDebt > 0) { w.Status = "On strike · wages owed"; return; }
+        if (w.WageDebt > 0) { w.Status = "On strike · wages owed"; w.JobsBlocked = true; return; }
         if (Lunch) { breakSeats.Sit(w, dt); return; }
         TidyDuties(w);
         WorkJobs(w, dt);
+        if (w.WorkState == WorkerWorkState.Blocked) w.JobsBlocked = true;
     }
     internal const string CutOff = "Cut off from the ferry";
     /// <summary>
