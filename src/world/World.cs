@@ -158,7 +158,10 @@ public sealed class Thing {
     /// <summary>Where a farm plot is in its growing cycle.</summary>
     public FarmStage FarmStage { get; set; }
     /// <summary>Growth seconds left in the liter already in use by the plot.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float FarmWaterLeft { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double FarmWaterFraction { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double FarmGrowthFraction { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double FarmSoakedSeconds { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool FarmValveClosed { get; set; }
     /// <summary>A pile turned into compost: it takes leaves, grass, Organic waste and food and slowly turns them into fertilizer.</summary>
     public bool Compost { get; set; }
     /// <summary>A compost that workers bring no food to; food put in by hand still rots into fertilizer.</summary>
@@ -385,7 +388,7 @@ public sealed class SaveState {
     /// Raised whenever a change would make saves written before it load wrong.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 37;
+    public int Version { get; set; } = 38;
     public ThingList Things { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();

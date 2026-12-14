@@ -154,7 +154,7 @@ Simulation and data:
 | `src/pipes/display/InstalledPlumbingShape.cs` | Plumbing on buildings and placed barrels |
 | `src/pipes/display/FarmSpray.cs` | Water from working sprinklers |
 | `src/paths/GravelOutline.cs` | The outline gravel is drawn with and walked by, from the tiles laid |
-| `src/farms/Farms.cs` | Sowing, watered growth, harvest and cleanup on farm plots |
+| `src/farms/Farms.cs` | Sowing, soil water, irrigation valves, growth, harvest and cleanup on farm plots |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, its three building stages, supplying it, working it underground and the end goal's working mines |
 | `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance and landing on shore |
@@ -280,7 +280,7 @@ UI and input:
 | `src/actors/workers/display/CrewWorkerWindow.cs` | The worker page opened beside the crew overview |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
-| `src/farms/display/FarmPanel.cs` | A farm plot's stages, input column, harvest row and fill bars |
+| `src/farms/display/FarmPanel.cs`, `src/farms/display/FarmValveHandle.cs` | A farm plot's stages, input column, harvest row, soil water bar and quarter-turn irrigation valve |
 | `src/buildings/sleep/cabins/display/CabinPanel.cs` | A cabin: its door and key, the roof barrel and the shared sleep controls |
 | `src/food/model/FoodEffects.cs`, `src/food/display/FoodEffectRow.cs`, `src/food/display/FoodEffectBadge.cs` | Reusable effects from eating, their live countdown and the active badges beside the Layer switch |
 | `src/food/display/FoodDescription.cs` | Hunger and food effects in item tooltips and the Recipe map sidebar |
@@ -434,7 +434,7 @@ Rendering and sound:
 | `src/buildings/sleep/cabins/display/DoorKeyView.cs` | The round lock of a cabin's door with its key in it, drawn into a picture for the cabin's page |
 | `src/buildings/sleep/cabins/display/InsideDoorPOV.cs` | What a player inside sees of a wolf forcing the door: a dark cabin with copies of the wolves and the player taken out, in a window that shows it as an old tape ([assets/environment/vhs](../assets/environment/vhs/README.md)) |
 | `src/farms/display/FarmShape.cs` | Tilled soil, wheat and damaged crop remains |
-| `src/farms/display/FarmSoil.cs` | Wet patches |
+| `src/farms/display/FarmSoil.cs` | Damp soil and standing puddles |
 | `src/mines/display/MineModel.cs`, `src/mines/display/MineShape.cs`, `src/mines/display/MineRockShape.cs`, `src/mines/display/MineProp.cs` | Builds a mine's model and the outcrop at every cliff, and the mine as drawn stage by stage |
 | `src/actors/enemies/wolf/display/DoorCheckView.cs` | A wolf at a cabin's door: its scratching paw, prying snout, steps, launch, and how far it has levered and pushed the door open |
 | `src/actors/enemies/wolf/display/TugView.cs` | A wolf tugging a player out of a doorway, wolves reared up onto the player's arms, and the lunge onto them as they fall |
@@ -2021,6 +2021,8 @@ Whole-liter transfer stops when two barrels are within one liter.
 Only a cannery set to can jam draws jam from a pipe.
 A connection keeps fractions in `Thing.PipedWaterRemainder` or `Thing.PipedJamRemainder`.
 A receiver keeps a fraction until it can store a whole liter. A supply barrel can also leave part of a liter at its outlet.
+An open farm valve sends each sprinkler's share straight into the soil reserve, fractions included. Water beyond its capacity runs off.
+A closed farm valve removes only that receiver from the water share. Its inlet and the connected pipes can still fill and feed other receivers.
 The measurements stay separate, even when a building is moved from one line to another.
 A cooking table requests water for the next queued batch, or batch of what it produces.
 A batch already being worked has spent its water.
@@ -2521,14 +2523,16 @@ The ground dressing clears meadow plants across the square.
 
 `Thing.FarmStage` is `Fallow`, `Growing`, `Ripe`, `Dead`, `Spoiled` or `Uprooted`.
 A fallow plot sows itself from its own inventory.
-The water slot stores up to 10 liters, which supply one day of growth.
-A ripe plot keeps any water left for the next crop, and its panel hides the water slot and fill bar.
-The area of dark soil on the bare plot or its tilled rows follows the water level, including the liter in use.
-Each liter in use grants a tenth of a day of growth and counts toward capacity until spent.
-`Thing.FarmWaterLeft` counts the growth seconds still covered by that liter.
-`Thing.Progress` counts completed growth from whole liters, harvest work, or cleanup work on a damaged plot.
-`Farms.Growth` includes work from the liter in use and `Farms.CropLook` uses it to choose bare soil, tilled soil, straws,
-green plants or wheat. A damaged plot shows its kind of remains.
+The soil water reserve keeps whole liters in the plot's input inventory and any remaining fraction in `Thing.FarmWaterFraction`.
+It supplies one day of growth for every 10 L. Hand watering tops up to 10 L, and the Farm panel marks the healthy range of 5–10 L.
+`Weather.RainAt` supplies 1 L per in-game hour of light rain or 10 L per hour of heavy rain to an exposed plot. Rain and sprinklers can raise the reserve to 25 L.
+Soil above 10 L shows standing puddles and the panel says Soaked. Crops keep growing at the usual rate while soaked.
+Growing wheat consumes water from the entire reserve. When nothing grows, excess above 10 L drains at the same rate and ordinary water stays available for the next crop.
+`Thing.FarmSoakedSeconds` measures one uninterrupted soaking of a living crop. It continues through ripening and resets when the soil is no longer soaked or the crop is gone.
+After a full in-game day, `Farms.Damage` leaves dead growing wheat or spoiled ripe wheat.
+`Thing.FarmValveClosed` sets whether the connected sprinklers spray. The player turns the handle in the Farm panel, and a worker on Farm walks to close the valve at 10 L or to open it below 5 L.
+`Thing.Progress` counts growing time, harvest work, or cleanup work. Growing time keeps its subsecond part in `Thing.FarmGrowthFraction`.
+`Farms.CropLook` chooses bare soil, tilled soil, straws, green plants, wheat or damaged remains.
 
 The player harvests through `World.Gather` and assigned workers through `World.WorkFarm`, both adding to the one progress.
 The yield goes into the plot's `Thing.Output`; nothing moves seed back into the plot's input slots on its own.

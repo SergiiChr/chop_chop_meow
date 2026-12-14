@@ -7,23 +7,43 @@ namespace ChopChopMeow;
 public sealed class Farms(World world) {
     public const float HalfSize = 3;
     public const int LitersPerDay = 10;
+    public const int HealthyMinimum = LitersPerDay / 2, HealthyFull = LitersPerDay, WaterCapacity = 25;
     public const string OrganicWaste = "organic_waste";
     public const int WastePerCleanup = World.CompostBatch;
     internal const int RipeLook = 4, FirstRemainsLook = 5, LastRemainsLook = 7;
     private GameData Data => world.Data;
-    private float SecondsPerLiter => Data.DaySeconds / LitersPerDay;
+    private const int LightLitersPerHour = 1, HeavyLitersPerHour = 10;
+    private const double WaterEpsilon = .0000001;
+    private double WaterUse => LitersPerDay / (double)Data.DaySeconds;
 
     public string Crop => crop ??= Data.Farm.Yield.Keys.First();
     private string? crop;
     public float GrowSeconds => Data.Farm.GrowDays * Data.DaySeconds;
     public float HarvestSeconds => Data.Farm.HarvestWorkdays * Data.WorkdaySeconds;
 
-    public int WaterRoom(Thing farm) =>
-        Math.Max(0, LitersPerDay - farm.Inventory[Water.Liquid] - (farm.FarmWaterLeft > 0 ? 1 : 0));
+    public int WaterRoom(Thing farm) => Math.Max(0, HealthyFull - farm.Inventory[Water.Liquid] - (farm.FarmWaterFraction > 0 ? 1 : 0));
 
-    public float WaterLevel(Thing farm) => farm.Inventory[Water.Liquid] + farm.FarmWaterLeft / SecondsPerLiter;
-    public float Growth(Thing farm) => farm.Progress + (farm.FarmWaterLeft > 0 ? SecondsPerLiter - farm.FarmWaterLeft : 0);
-    public bool Dry(Thing farm) => farm.FarmWaterLeft == 0 && farm.Inventory[Water.Liquid] == 0;
+    public double WaterLevel(Thing farm) => farm.Inventory[Water.Liquid] + farm.FarmWaterFraction;
+    public float Growth(Thing farm) => (float)(farm.Progress + farm.FarmGrowthFraction);
+    public bool Dry(Thing farm) => WaterLevel(farm) == 0;
+    public bool Soaked(Thing farm) => WaterLevel(farm) > HealthyFull;
+
+    /// <summary>Opens or closes the sprinkler inlet without changing the connected pipes.</summary>
+    public void SetValve(Thing farm, bool closed) {
+        if (farm.Kind != ThingKind.Farm || world.Find(farm.Id) != farm || !farm.PlumbingInstalled || !world.Reaches(farm) || world.Busy()) return;
+        if (world.Forwarded(Verb.SetFarmValve, farm.Id, count: closed ? 1 : 0)) return;
+        TurnValve(farm, closed);
+    }
+
+    internal bool ValveNeedsWork(Thing farm) => farm.PlumbingInstalled && (farm.FarmValveClosed
+        ? WaterLevel(farm) < HealthyMinimum : WaterLevel(farm) >= HealthyFull);
+
+    internal void TurnValve(Thing farm, bool closed) {
+        if (farm.FarmValveClosed == closed) return;
+        farm.FarmValveClosed = closed;
+        if (closed) farm.ReceivingWater = false;
+        world.Play("door_lock", farm.Pos);
+    }
 
     public static bool Damaged(FarmStage stage) => stage is FarmStage.Dead or FarmStage.Spoiled or FarmStage.Uprooted;
 
@@ -33,6 +53,7 @@ public sealed class Farms(World world) {
             || farm.FarmStage != FarmStage.Ripe && (farm.FarmStage != FarmStage.Growing || damage == FarmStage.Spoiled)) return false;
         farm.FarmStage = damage;
         farm.Progress = 0;
+        farm.FarmGrowthFraction = farm.FarmSoakedSeconds = 0;
         return true;
     }
 
@@ -50,32 +71,86 @@ public sealed class Farms(World world) {
         if (farm.FarmStage == FarmStage.Fallow && farm.Inventory.Has(Data.Farm.Sow)) {
             farm.Inventory.Spend(Data.Farm.Sow);
             farm.FarmStage = FarmStage.Growing;
-            farm.Progress = farm.FarmWaterLeft > 0 ? farm.FarmWaterLeft - SecondsPerLiter : 0;
+            farm.Progress = 0;
         }
-        if (farm.FarmStage != FarmStage.Growing) return;
-        while (dt > 0) {
-            float untilRipe = GrowSeconds - farm.Progress;
-            // Subtract the whole liter first so a nearly ripe crop never rounds up to needing one more.
-            if (farm.FarmWaterLeft > 0) untilRipe = untilRipe - SecondsPerLiter + farm.FarmWaterLeft;
-            else if (untilRipe > 0) {
-                if (farm.Inventory.Remove(Water.Liquid, 1) == 0) return;
-                farm.FarmWaterLeft = SecondsPerLiter;
+        double rain = world.Weather.RainAt(farm) switch {
+            Precipitation.Light => LightLitersPerHour / (double)Data.HourSeconds,
+            Precipitation.Heavy => HeavyLitersPerHour / (double)Data.HourSeconds,
+            _ => 0
+        };
+        double left = dt;
+        if (farm.FarmStage == FarmStage.Growing) {
+            double growth = farm.Progress + farm.FarmGrowthFraction, untilRipe = Math.Max(0, GrowSeconds - growth);
+            double watered = rain >= WaterUse ? dt : (WaterLevel(farm) - HeldWater(farm)) / (WaterUse - rain);
+            double grown = Math.Min(dt, Math.Min(untilRipe, watered));
+            Moisten(farm, grown, rain, growing: true);
+            left -= grown;
+            if (farm.FarmStage == FarmStage.Growing) {
+                if (grown >= untilRipe) { farm.FarmStage = FarmStage.Ripe; farm.Progress = 0; farm.FarmGrowthFraction = 0; } else {
+                    growth += grown;
+                    // Keep the subsecond part so small ticks do not round away growth near ripening.
+                    farm.Progress = (float)Math.Floor(growth);
+                    farm.FarmGrowthFraction = growth - farm.Progress;
+                }
             }
-            float grown = Math.Clamp(untilRipe, 0, Math.Min(dt, farm.FarmWaterLeft));
-            farm.FarmWaterLeft -= grown;
-            if (grown >= untilRipe) { farm.FarmStage = FarmStage.Ripe; farm.Progress = 0; return; }
-            // Add one complete liter at a time so rounding each tick cannot shorten a day's growth.
-            if (farm.FarmWaterLeft == 0) farm.Progress += SecondsPerLiter;
-            dt -= grown;
         }
+        Moisten(farm, left, rain, growing: false);
+    }
+
+    private void Moisten(Thing farm, double dt, double rain, bool growing) {
+        if (dt <= 0) return;
+        double water = WaterLevel(farm);
+        double rate = rain - WaterUse;
+        double next, soakedFor;
+        if (water > HealthyFull) {
+            soakedFor = rate < 0 ? Math.Min(dt, (water - HealthyFull) / -rate) : dt;
+            next = water + dt * rate;
+            if (!growing) {
+                double floor = Math.Max(HealthyFull, HeldWater(farm));
+                if (floor > HealthyFull) soakedFor = dt;
+                next = Math.Max(floor, next);
+            }
+        } else {
+            double belowFull = growing ? rate : rain;
+            double untilFull = belowFull > 0 ? (HealthyFull - water) / belowFull : double.PositiveInfinity;
+            soakedFor = Math.Max(0, dt - untilFull);
+            next = soakedFor > 0 ? HealthyFull + soakedFor * rate : water + dt * belowFull;
+        }
+        if (farm.FarmStage is FarmStage.Growing or FarmStage.Ripe) {
+            double soaked = farm.FarmSoakedSeconds + soakedFor;
+            if (soaked >= Data.DaySeconds - WaterEpsilon) Damage(farm, farm.FarmStage == FarmStage.Ripe ? FarmStage.Spoiled : FarmStage.Dead);
+            else farm.FarmSoakedSeconds = next > HealthyFull + WaterEpsilon ? soaked : 0;
+        }
+        SetWater(farm, next);
+    }
+
+    internal void Sprinkle(Thing farm, double liters) => SetWater(farm, WaterLevel(farm) + liters);
+
+    internal void WaterWithdrawn(Thing farm) {
+        if (!Soaked(farm)) farm.FarmSoakedSeconds = 0;
+    }
+
+    private static int HeldWater(Thing farm) => farm.Inventory.Holding ? farm.Inventory[Water.Liquid] - farm.Inventory.Free(Water.Liquid) : 0;
+
+    private void SetWater(Thing farm, double liters) {
+        liters = Math.Clamp(liters, 0, WaterCapacity);
+        double nearest = Math.Round(liters);
+        if (Math.Abs(liters - nearest) <= WaterEpsilon) liters = nearest;
+        int whole = (int)liters, change = whole - farm.Inventory[Water.Liquid];
+        if (change > 0) farm.Inventory.Add(Water.Liquid, change);
+        else if (change < 0) farm.Inventory.Remove(Water.Liquid, -change);
+        farm.FarmWaterFraction = liters - whole;
     }
 
     internal bool ValidWater(Thing farm) => farm.Inventory.Slots == Data.Farm.Sow.Count + 1 &&
-        farm.FarmWaterLeft >= 0 && farm.FarmWaterLeft <= SecondsPerLiter &&
-        farm.Inventory[Water.Liquid] + (farm.FarmWaterLeft > 0 ? 1 : 0) <= LitersPerDay;
+        farm.FarmWaterFraction is >= 0 and < 1 && WaterLevel(farm) <= WaterCapacity &&
+        farm.FarmGrowthFraction is >= 0 and < 1 && (farm.FarmStage == FarmStage.Growing || farm.FarmGrowthFraction == 0) &&
+        farm.FarmSoakedSeconds >= 0 && farm.FarmSoakedSeconds < Data.DaySeconds &&
+        (farm.FarmSoakedSeconds == 0 || Soaked(farm) && farm.FarmStage is FarmStage.Growing or FarmStage.Ripe);
 
     internal bool ValidStage(Thing farm) => Enum.IsDefined(farm.FarmStage) &&
-        (farm.Kind == ThingKind.Farm ? !Damaged(farm.FarmStage) || farm.Progress >= 0 && farm.Progress <= HarvestSeconds : farm.FarmStage == FarmStage.Fallow);
+        (farm.Kind == ThingKind.Farm ? !Damaged(farm.FarmStage) || farm.Progress >= 0 && farm.Progress <= HarvestSeconds
+        : farm.FarmStage == FarmStage.Fallow && farm.FarmWaterFraction == 0 && farm.FarmGrowthFraction == 0 && farm.FarmSoakedSeconds == 0 && !farm.FarmValveClosed);
 
     /// <summary>
     /// Adds harvest work, from the player or any number of workers, to the plot's one shared progress.
@@ -88,7 +163,7 @@ public sealed class Farms(World world) {
         if (!YieldFits(farm)) return;
         var yield = farm.Output ?? farm.Inventory;
         foreach (var (item, amount) in Data.Farm.Yield) { yield.Add(item, amount); world.Got(item); }
-        farm.FarmStage = FarmStage.Fallow; farm.Progress = 0; farm.Rounds++;
+        farm.FarmStage = FarmStage.Fallow; farm.Progress = 0; farm.FarmSoakedSeconds = 0; farm.Rounds++;
     }
 
     /// <summary>Clears a damaged plot once the crew's shared work is done and all the Organic waste fits.</summary>

@@ -167,6 +167,7 @@ public sealed partial class World {
             case Verb.LeavePier: Piers.Leave(); break;
             case Verb.Leave: Doorways.Leave(); break;
             case Verb.TurnKey: Doorways.TurnKey(); break;
+            case Verb.SetFarmValve: if (t != null && c.Count is 0 or 1) Farms.SetValve(t, c.Count == 1); break;
             case Verb.Craft: Craft(c.Item, c.Count); break;
             case Verb.CancelCraft: CancelCraft(c.Item, c.Count); break;
             case Verb.Transfer:
@@ -313,6 +314,7 @@ public sealed partial class World {
             && to == into.Inventory && PackingRoom(into, item) == 0) { Say(FullInput(item)); return 0; }
         int moved = Carry(from, to, into, item, quantity);
         if (moved > 0 && into != null) AfterTransfer(into, to);
+        if (moved > 0) AfterWithdrawal(a, from, item);
         if (moved < quantity) SayHeldBehind(from, item);
         return moved;
     }
@@ -369,7 +371,13 @@ public sealed partial class World {
             try { moved = from.TransferTo(to, item, quantity); } finally { from.PreferredSlot = -1; }
         } else moved = from.MoveSlotTo(sourceSlot, to, targetSlot, quantity);
         if (moved > 0 && into != null) AfterTransfer(into, to);
+        if (moved > 0 && from != to) AfterWithdrawal(a, from, item);
         return moved;
+    }
+
+    private void AfterWithdrawal(int code, Inventory from, string item) {
+        if (item == Water.Liquid && code > 0 && Find(code / BoxCodes) is { Kind: ThingKind.Farm } farm && farm.Inventory == from)
+            Farms.WaterWithdrawn(farm);
     }
 
     private void AfterTransfer(Thing into, Inventory to) {

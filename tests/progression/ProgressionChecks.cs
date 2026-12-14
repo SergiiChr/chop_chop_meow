@@ -47,7 +47,11 @@ public static class ProgressionChecks {
             foreach (var (id, b) in data.Buildings) if (b.Cost.Keys.All(have.Contains)) grew |= built.Add(id);
             if (built.Contains(ThingKind.Pile) && have.Any(data.IsFood)) grew |= have.Add("fertilizer");
             // Seeds are bought with berry money to start the first plot.
-            if (built.Contains(ThingKind.Farm) && data.Farm.Sow.Keys.All(id => have.Contains(id) || data.Market.Buys.ContainsKey(id))) foreach (var item in data.Farm.Yield.Keys) grew |= have.Add(item);
+            if (built.Contains(ThingKind.Farm) && data.Farm.Sow.Keys.All(id => have.Contains(id) || data.Market.Buys.ContainsKey(id))) {
+                foreach (var item in data.Farm.Yield.Keys) grew |= have.Add(item);
+                // Rain can soak the first crop, and a hired worker on Farm clears the dead wheat.
+                if (built.Contains(ThingKind.Signpost) && have.Contains("crate") && have.Contains("berries")) grew |= have.Add(Farms.OrganicWaste);
+            }
             foreach (var r in data.Recipes.Values) {
                 bool hasTool = r.Tool == "" || have.Any(id => r.MadeWith(data.Items[id]));
                 bool byHand = r.Hand && hasTool;
@@ -58,8 +62,6 @@ public static class ProgressionChecks {
             }
         }
         var unreachable = data.Items.Keys.Where(id => id != Inventory.Coins && !data.Market.Buys.ContainsKey(id) && !have.Contains(id)).Concat(data.Buildings.Keys.Where(kind => !built.Contains(kind)).Select(kind => kind.Id())).ToList();
-        // The farm checks exercise Organic waste from focused crop damage until normal play has a damage source.
-        unreachable.Remove(Farms.OrganicWaste);
         Require(unreachable.Count == 0, $"everything should be reachable from a fresh start: {string.Join(", ", unreachable)}");
         // Town never takes the tools that make crates, so selling cannot strand the player.
         Require(!data.Market.Sells.Keys.Any(id => id is "stone_chisel" or "wood_hammer"), "bootstrap tools must not be sellable");

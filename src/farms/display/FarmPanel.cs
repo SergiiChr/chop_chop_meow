@@ -35,6 +35,7 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
         row.AddThemeConstantOverride("separation", 16);
         row.AddChild(Inputs());
         row.AddChild(Outputs());
+        ValveRow();
         StoreBagGrid(id => world.Holds(thing, id));
         JobButtons();
     }
@@ -104,20 +105,56 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
     private HBoxContainer WaterRow() {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 8);
-        string controls = $"{StationSlots.SlotHint} · put a filled vessel here to pour";
+        string controls = $"{StationSlots.SlotHint} · put a filled vessel here to water up to {Farms.HealthyFull} L";
         var slot = stationSlots.Slot(thing.Inventory, Water.Liquid, true,
             takes: held => held.Stack is { Box: 0 } stack && Barrels.CanPourWater(world.Data, stack.Item, world.S.Backpack.Object(stack.Item)),
-            status: count => $"{count}/{Farms.LitersPerDay} L", controls: controls);
+            controls: controls);
         row.AddChild(slot);
         var level = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        level.AddChild(Style.Text($"{Farms.LitersPerDay} L per day", 13, Style.Ink));
-        var bar = new ProgressBar { Name = "farm_water", MaxValue = Farms.LitersPerDay, ShowPercentage = false, CustomMinimumSize = new Vector2(60, 12) };
+        var water = Style.Text("", 13, Style.Ink);
+        level.AddChild(water);
+        var bar = new ProgressBar { Name = "farm_water", MaxValue = Farms.WaterCapacity, ShowPercentage = false, CustomMinimumSize = new Vector2(88, 12) };
         bar.AddThemeStyleboxOverride("fill", Style.Flat(new Color("78b9d6"), 7, 0));
-        live.Watch(() => (int)(world.Farms.WaterLevel(thing) * 20), at => bar.Value = at / 20f);
+        var band = new ColorRect { Color = new Color(Style.Ready, .65f), MouseFilter = MouseFilterEnum.Ignore };
+        bar.AddChild(band);
+        band.AnchorLeft = (float)Farms.HealthyMinimum / Farms.WaterCapacity;
+        band.AnchorRight = (float)Farms.HealthyFull / Farms.WaterCapacity;
+        band.AnchorBottom = 1;
+        band.AnchorTop = 1;
+        band.OffsetTop = -4;
+        live.Watch(() => ((int)(world.Farms.WaterLevel(thing) * 20), world.Farms.Soaked(thing)), now => {
+            bar.Value = now.Item1 / 20d;
+            water.Text = now.Item2 ? $"Soaked · {bar.Value:0.#} L" : $"{bar.Value:0.#} L left";
+            water.AddThemeColorOverride("font_color", now.Item2 ? Style.Brick : Style.Ink);
+        });
         level.AddChild(bar);
+        level.AddChild(Style.Text($"Healthy {Farms.HealthyMinimum}–{Farms.HealthyFull} L", 12, Style.Tan));
         row.AddChild(level);
-        live.Watch(() => thing.FarmStage != FarmStage.Ripe, showing => row.Visible = showing);
+        live.Watch(() => thing.FarmStage != FarmStage.Ripe, showing => slot.Visible = showing);
         return row;
+    }
+
+    private void ValveRow() {
+        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        row.AddThemeConstantOverride("separation", 8);
+        AddChild(row);
+        var valve = kit.Button("", () => world.Farms.SetValve(thing, !thing.FarmValveClosed));
+        valve.Name = "farm_valve";
+        valve.Flat = true;
+        valve.CustomMinimumSize = new Vector2(52, 40);
+        row.AddChild(valve);
+        var handle = new FarmValveHandle(thing.FarmValveClosed) { MouseFilter = MouseFilterEnum.Ignore };
+        valve.AddChild(handle);
+        handle.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var status = Style.Text("", 14, Style.Rim);
+        status.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(status);
+        live.Watch(() => thing.PlumbingInstalled, fitted => row.Visible = fitted);
+        live.Watch(() => thing.FarmValveClosed, closed => {
+            handle.Turn(closed);
+            status.Text = closed ? "Irrigation valve closed" : "Irrigation valve open";
+            valve.TooltipText = closed ? "Open the irrigation valve" : "Close the irrigation valve";
+        });
     }
 
     /// <summary>Whole days left while a day or more remains, then hours.</summary>

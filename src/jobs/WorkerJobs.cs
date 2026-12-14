@@ -234,6 +234,11 @@ public sealed partial class World {
     internal static int GatherYield(ThingKind kind) => kind == ThingKind.WolfCorpse ? 2 : 4;
 
     private bool WorkFarm(Worker w, Thing farm, float dt) {
+        if (Farms.ValveNeedsWork(farm)) {
+            w.Status = farm.FarmValveClosed ? "Opening the irrigation valve" : "Closing the irrigation valve";
+            if (Walk(w, farm.Pos, dt)) Farms.TurnValve(farm, !farm.FarmValveClosed);
+            return true;
+        }
         bool cleanup = Farms.Damaged(farm.FarmStage);
         if (farm.FarmStage != FarmStage.Ripe && !cleanup) {
             w.Status = farm.FarmStage == FarmStage.Growing && Farms.Dry(farm) ? "Waiting for water" : "Waiting for the wheat to grow";

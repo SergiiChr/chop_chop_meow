@@ -1207,11 +1207,11 @@ Taking down the building or picking up a barrel gives the installed steel pipes 
 | Cabin | Fills a mounted roof barrel through a pipe up the outside wall |
 | Tunnel site | Receives 300 L of fresh water for the stone lining |
 | Cooking table | A brass tap over a splash plate fills the water input for the next queued batch, or batch of what it produces |
-| Farm plot | Four low sprinkler heads top up the soil's 10 L water reserve |
+| Farm plot | Four low sprinkler heads water the soil while the irrigation valve is open |
 | Canning station | Berry jam for the next queued can of jam, or the next one it produces |
 
 A cabin can connect to the line before a roof barrel is mounted.
-Farm sprinklers spray whenever water arrives, even on fallow or ripe plots and when the soil reserve is full.
+An open farm valve lets the sprinklers spray whenever water arrives, including on fallow or ripe plots. Closing it leaves water available to the rest of the pipe network.
 Water fills the line outward from each running pump, up to 1 L per tile.
 A nonempty plumbed barrel supplies its liquid at 1 L/s plus 1 L/s for every 10 L it holds.
 It fills empty pipes even with no building drawing liquid. Its own pipe line does not drain straight back into it.
@@ -1389,11 +1389,15 @@ A farm plot (8 wood) is 6×6 tiles and snaps edge to edge with piles and other p
 Put 1 wheat seeds and 1 fertilizer in it and it sows.
 The soil darkens, and over 3 days of watered growth small green straws come up, grow into tall green plants and turn into yellow wheat.
 Wheat uses 10 liters of water per day of growth and pauses when the plot runs dry.
-The plot holds up to 10 liters.
-Pour from a filled bucket or bottle into the water droplet slot, just like at the cooking table, or hold right-click on the plot with a bucket of water selected.
-The blue bar under fertilizer shows how much water is left.
-Dark patches spread across the soil as the bar fills and shrink as the crop uses water.
-When the wheat ripens, the water slot and fill bar hide until the harvest is done.
+Pour from a filled bucket or bottle into the water droplet slot, just like at the cooking table, or water the plot with a selected bucket. A hand watering fills the soil reserve up to 10 L.
+Light rain waters exposed plots. Heavy rain and open sprinklers can push the same reserve past the healthy range of 5–10 L.
+The bar under fertilizer shows how much water is left and marks the healthy range. Damp patches darken the soil and standing puddles appear when the panel says **Soaked**.
+The crop still grows and uses water while soaked. A full in-game day of continuous soaking kills growing wheat or spoils ripe wheat.
+When the wheat ripens, the water slot hides and the water bar stays visible.
+
+On a plot fitted with sprinklers, turn the **Irrigation valve** in the Farm panel to close or open it.
+The handle lies along the pipe while open and turns a quarter turn when closed.
+A worker on Farm closes it at 10 L and opens it below 5 L when they reach the plot to do the job.
 
 Hold right mouse on a ripe plot to harvest it by hand, no tool needed.
 An assigned worker also harvests, and everyone adds to one shared progress, so you can stop and come back.

@@ -227,7 +227,7 @@ public sealed class FarmProp(int variant) : Prop {
     private int cropLook;
 
     /// <summary>Shows the soil or the one crop mesh that belongs to the plot's current stage.</summary>
-    public void ShowCrop(int look, float water = 0) {
+    public void ShowCrop(int look, double water = 0) {
         Soil.Show(water, look > 0);
         if (cropLook == look) return;
         cropLook = look;
@@ -278,7 +278,7 @@ public static class WorldModels {
                 if (prop is LanternProp lantern) lantern.Model.Sync(Lanterns.Capacity, 0);
                 if (prop is ForgeProp forge) forge.Blowing.Warm();
                 if (prop is FarmProp farm) {
-                    farm.ShowCrop(id == 0 ? 0 : 1, 5);
+                    farm.ShowCrop(id == 0 ? 0 : 1, Farms.WaterCapacity);
                     var fieldLooks = new Node3D();
                     for (int look = 2; look <= Farms.LastRemainsLook; look++) Add(fieldLooks, FarmShape.Field(look, id), FarmShape.Foliage, Vector3.Zero);
                     Stage(fieldLooks);
@@ -1009,7 +1009,7 @@ public static class WorldModels {
         prop.Rows.Visible = false;
         prop.Crop = new MeshInstance3D { MaterialOverride = FarmShape.Foliage };
         body.AddChild(prop.Crop);
-        prop.Soil = new FarmSoil(pad, prop.Rows);
+        prop.Soil = new FarmSoil(body, pad, prop.Rows);
         return prop;
     }
 
