@@ -222,7 +222,7 @@ public sealed partial class GameData {
     public float WalkSpeed { get; } = 4.2f;
     /// <summary>How many times faster than its player's pace a wolf can chase. Its usual run is this many times a jog.</summary>
     public float WolfChase { get; } = 1.5f;
-    /// <summary>Wolves that come out of each den at dusk; after them one den lets one more out every hour until the wolves head home.</summary>
+    /// <summary>Wolves that come out of each standing den at its scheduled departure.</summary>
     public int WolvesPerDen { get; } = 1;
     /// <summary>A wolf's health: it stands two blows of a steel axe and falls to the third or the fourth, as each lands weaker or stronger.</summary>
     public float WolfHealth { get; } = 160;

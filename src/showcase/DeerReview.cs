@@ -18,8 +18,8 @@ internal sealed class DeerReview(World world, WorldView view) {
             if (scene == "fewer-wolves")
                 for (int i = 0; i < 4; i++) world.WolfPatrols.Blast(WolfPatrols.Dens[i].Mouth, null);
             world.Player = Terrain.Point(124, 0);
-            world.S.Time = world.Data.DuskStarts * world.Data.DaySeconds;
-            Advance(38);
+            world.S.Time = world.WolfPatrols.OpeningPhase * world.Data.DaySeconds;
+            Advance(scene == "wolves" ? 67 : 20);
         } else {
             world.S.Time = world.Data.DaySeconds * .28f;
             if (scene == "slope")
@@ -53,8 +53,7 @@ internal sealed class DeerReview(World world, WorldView view) {
         var away = Terrain.Point(30, 0);
         world.Player = away;
         world.S.Time = world.Data.DaySeconds * world.Data.DuskStarts + 1;
-        world.S.DensOut = (1 << WolfPatrols.Dens.Length) - 1;
-        world.S.DenHours = 24;
+        world.WolfPatrols.KeepDensShut();
         world.S.Things.RemoveAll(t => t.CaveFloor == null && t.Kind != ThingKind.Water && t.Pos.DistanceSquaredTo(at) < 35 * 35);
         Advance(8);
         var deer = world.Deer.Herd.First(d => d.Antlers);

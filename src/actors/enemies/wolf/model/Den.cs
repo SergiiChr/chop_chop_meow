@@ -2,7 +2,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>A small cave at the foot of the mountains, <see cref="Face"/> pointing out into the valley; its wolves come out at dusk and go back in before dawn.</summary>
+/// <summary>A small cave at the foot of the mountains, <see cref="Face"/> pointing out into the valley; its wolves go out to patrol and head home before dawn.</summary>
 public readonly record struct Den(Vector2 Mouth, Vector2 Face) {
     /// <summary>The den is a mine outcrop at this size.</summary>
     public const float Scale = .5f;

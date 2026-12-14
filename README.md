@@ -1660,8 +1660,10 @@ Use the right mouse button on a downed, unguarded deer from within reach to reco
 
 ## Wolves and night
 
-Five wolf dens, small caves at the foot of the mountains, each let one wolf out at dusk (20:24), so the hour or two before bed is risky too.
-After that one den, picked at random, lets one more wolf out every hour until the wolves head home, so a night sees about thirteen.
+The five wolf dens at the foot of the mountains normally start letting wolves out at 23:00.
+About thirteen wolves come out over the patrol window if all five dens stand. They start heading home at 05:00.
+At dawn, the valley's wolves are counted as fed if any of them ate deer meat, including from a deer you killed.
+A fed night puts the next opening back at 23:00. Each night without a deer meal brings it forward by another fifteen minutes, and after enough misses the wolves can come out in daylight.
 They patrol the valley at a walk, each its own way, turning wherever the ground ahead is blocked; wolves walk only where you can.
 Wolves are the same every night: one stands two blows of a steel axe and falls to the third or the fourth, and its fourth bite brings a healthy player down to half health.
 

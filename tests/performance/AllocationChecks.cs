@@ -32,7 +32,7 @@ public static class AllocationChecks {
         Test(CheckMinersUndergroundAllocateNothing, data);
         Test(CheckATunnelWorkerAtTheAdvancingFaceAllocatesNothing, data);
         Test(CheckATunnelClearingCrewAllocatesNothing, data);
-        Test(CheckPatrollingWolvesAtDuskAllocateNothing, data);
+        Test(CheckPatrollingWolvesAllocateNothing, data);
         Test(CheckHuntingWolvesAtNightAllocateNothing, data);
         Test(CheckWolvesFollowingATorchAllocateNothing, data);
         Test(CheckWolvesCirclingACampfireAllocateNothing, data);
@@ -222,12 +222,16 @@ public static class AllocationChecks {
             "both equipped workers should keep shovelling between hourly loads throughout the measured ticks");
     }
 
-    private static void CheckPatrollingWolvesAtDuskAllocateNothing(GameData data) {
-        var dusk = new World(data);
-        RunUntilPhase(dusk, data.DuskStarts + .01f);
-        // Every den lets its wolf out on the first tick; after that they patrol, smell and howl without allocating.
+    private static void CheckPatrollingWolvesAllocateNothing(GameData data) {
+        var world = new World(data);
+        world.Player = Terrain.Point(125, 0);
+        RunUntilPhase(world, 18.9f / 24);
+        SafeTick(world, .1f);
+        Require(world.Wolves.Count == 5, "the allocation check needs five wolves out on patrol");
+        // A new wolf allocates once on departure. Measure the patrols between departures.
+        ShutDens(world);
         // Patrolling wolves walk slowly, so the warm-up runs long enough for their first-time costs to land before the measured runs.
-        Check("tick: dusk, wolves patrolling", () => { dusk.Tick(1 / 60f); Fed(dusk); FreePlayer(dusk); }, warmup: 2400);
+        Check("tick: wolves patrolling", () => { world.Tick(1 / 60f); Fed(world); FreePlayer(world); }, warmup: 2400);
     }
 
     private static void CheckHuntingWolvesAtNightAllocateNothing(GameData data) {

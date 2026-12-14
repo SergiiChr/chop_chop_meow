@@ -12,6 +12,7 @@ internal static class WolfDeerChecks {
         Test(CheckAPatrollingWolfCanBringDownAValleyDeer, data);
         Test(CheckAFeedingWolfDefendsAPlayersKillAndReturnsAfterTheyRetreat, data);
         Test(CheckTheSavedNightRecordsActualFeedingAndAnEatenDeerYieldsNoMeat, data);
+        Test(CheckADeerMealInDaylightResetsTheOpeningAtDawn, data);
         Test(CheckAPlayerCanRecoverTheMeatFromAnUnguardedDeer, data);
     }
 
@@ -80,5 +81,29 @@ internal static class WolfDeerChecks {
         world.Deer.RecoverMeat(deer.Id);
         Require(world.Backpack["raw_meat"] == 4 && deer.MeatLeft == 0 && world.WolfPatrols.LastDeerFeedingNight == 0,
             "the player should get the carcass's meat once, and a player recovering meat should never count as a wolf meal");
+    }
+
+    private static void CheckADeerMealInDaylightResetsTheOpeningAtDawn(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = WolfMealSteps.FarAway;
+        while (world.Day < 13) RunUntilDawn(world);
+        RunUntilPhase(world, 14f / 24);
+        ShutDens(world);
+        var deer = PlayerDownedDeer(world);
+        WolfAtDeer(world);
+        SafeTick(world, 6, until: () => deer.MeatRemoved > 0);
+        Require(!world.Dusk && deer.MeatRemoved > 0 && world.WolfPatrols.LastDeerFeedingNight == 13,
+            "a wolf eating meat from the player's kill during daylight should count for this valley night");
+        Require(world.WolfPatrols.OpeningPhase == 14f / 24, "a meal should leave the current day's opening at 20:00 until dawn reviews it");
+
+        RunUntilDawn(world);
+        Require(world.WolfPatrols.OpeningPhase == 17f / 24 && world.Wolves.Count == 0,
+            "dawn should clear the fed patrol and return the next opening to 23:00");
+        world.Player = Terrain.Point(125, 0);
+        RunUntilPhase(world, 17f / 24 - .001f);
+        SafeTick(world, .4f);
+        Require(world.Wolves.Count == 0, "after the reset the dens should wait until 23:00");
+        SafeTick(world, 1);
+        Require(world.Wolves.Count == 1, $"the first den should let out its wolf again at 23:00, but there are {world.Wolves.Count} wolves at hour {world.Hour:0.00}");
     }
 }

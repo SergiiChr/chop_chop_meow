@@ -29,7 +29,7 @@ public sealed partial class ShotgunReview : Node {
         if (!Scenes.Contains(Scene)) throw new ArgumentException($"--shotgun-scene takes {string.Join(", ", Scenes)}, not {Scene}");
         // Dusk, when wolves are out and there is still light to see by, with the dens kept shut.
         World.S.Time = World.Data.DaySeconds * (World.Data.DuskStarts + .012f);
-        World.S.DensOut = (1 << WolfPatrols.Dens.Length) - 1; World.S.DenHours = 24;
+        World.WolfPatrols.KeepDensShut();
         World.S.Wolves.Clear();
         // Nothing waits to be made by hand, which would have the player squat over it.
         World.S.Actor.Crafting.Clear(); World.S.Actor.Making = "";

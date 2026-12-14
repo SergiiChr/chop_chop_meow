@@ -278,10 +278,11 @@ public static class ExplosiveChecks {
         world.Deserialize(world.Serialize());
         Require(world.WolfPatrols.Destroyed(0), "a den brought down should stay down in a saved game");
         world.Player = Terrain.Spawn;
-        RunUntil(world, data.DuskStarts * data.DaySeconds - 1);
-        SafeTick(world, 2 + WolfPatrols.Dens.Length * WolfPatrols.DenGapSeconds);
+        // With four dens, all four initial departures are due by 00:32 and the first extra departs at 01:00.
+        RunUntilPhase(world, 18.533333f / 24);
+        SafeTick(world, .1f);
         Require(world.Wolves.Count == WolfPatrols.Dens.Length - 1 && world.Wolves.All(wolf => wolf.Pos.DistanceTo(den.Door) > 8),
-            $"at dusk every den but the fallen one should let its wolf out, but {world.Wolves.Count} wolves are out");
+            $"every standing den should let its wolf out, but {world.Wolves.Count} wolves are out");
     }
 
     private static void CheckAChargeInADensCrawlBuriesItsWolf(GameData data) {

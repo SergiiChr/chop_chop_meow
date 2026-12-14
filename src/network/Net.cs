@@ -47,7 +47,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 72;
+    private const int Protocol = 73;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -752,7 +752,7 @@ public partial class Net : Node {
         biteTargets.Clear();
         Sync(s.Wolves, EntryKey.Wolf, static w => w.Id, entries, true, null, null);
         Sync(s.ValleyDeer, EntryKey.Deer, static deer => deer.Id, entries, false, null, null);
-        if (s.LastDeerFeedingNight < 0 || s.LastDeerFeedingNight > World.Day) throw new JsonException("Invalid deer feeding night.");
+        if (!WolfPatrols.Valid(s, World.Day)) throw new JsonException("Invalid wolf patrol schedule.");
         foreach (var deer in s.ValleyDeer) if (!deer.Valid || deer.MeatDepletedDay > World.Day) throw new JsonException("Invalid deer.");
         foreach (var wolf in s.Wolves)
             if (wolf.Jump is { Valid: false } || !WolfDeer.Valid(wolf)) throw new JsonException("Invalid wolf movement.");

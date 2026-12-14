@@ -80,6 +80,9 @@ public partial class Game {
     private async Task HostSharesTheWolfsMeal(PlayerState guest, ValleyDeer deer) {
         Hosted.Me.Pos = guest.Pos = WolfMealSteps.FarAway;
         Hosted.Me.Warp++; guest.Warp++;
+        NourishEveryone(Hosted);
+        RunUntilDawn(Hosted);
+        NourishEveryone(Hosted);
         RunUntilNight(Hosted); ShutDens(Hosted); NourishEveryone(Hosted);
         var wolf = WolfDeerSteps.WolfAtDeer(Hosted);
         await Until(() => deer.MeatRemoved > 0 && wolf.Feeding, "the server's wolf feeding on the deer the guest shot", 8);
@@ -97,7 +100,8 @@ public partial class Game {
 
     private async Task GuestSeesTheWolfsMeal(int id) {
         int night = int.Parse(await Signaled("deer-hunting-feeding"));
-        await Until(() => world.WolfPatrols.LastDeerFeedingNight == night && world.Deer.Find(id) is { MeatRemoved: > 0 } &&
+        await Until(() => world.WolfPatrols.LastDeerFeedingNight == night && world.WolfPatrols.OpeningPhase < 17f / 24 &&
+            world.Deer.Find(id) is { MeatRemoved: > 0 } &&
             world.Wolves.Any(wolf => wolf.DeerId == id && wolf.Feeding), "the guest receives the feeding wolf, the amount eaten and that night's result");
         Signal("deer-hunting-feeding-seen");
 
@@ -109,5 +113,7 @@ public partial class Game {
         await Until(() => messages.Posted > posted && messages.Last == "No meat left on this deer.", "the server refuses to give the guest meat from an eaten deer");
         Require(world.Backpack["raw_meat"] == meat, "recovering from an eaten deer must give the guest no meat");
         Signal("deer-hunting-eaten-seen");
+        await Until(() => world.Day == night + 1 && world.WolfPatrols.OpeningPhase == 17f / 24,
+            "the guest receives the reset to 23:00 after dawn");
     }
 }

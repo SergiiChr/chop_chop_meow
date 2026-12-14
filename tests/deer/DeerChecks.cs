@@ -28,8 +28,9 @@ public static class DeerChecks {
     private static void CheckOnlyTwoDeerVisitWithTheWolvesOutAndMoreStayWhenTheirNumbersFall(GameData data) {
         var world = EmptyWorld(data);
         world.Player = Terrain.Point(125, 0);
-        RunUntilDusk(world);
-        SafeTick(world, 12);
+        // By 00:54 all five dens are due to send their first wolf and the extra departures have yet to begin.
+        RunUntilPhase(world, 18.9f / 24);
+        SafeTick(world, .1f);
         Require(world.Wolves.Count == 5 && world.Deer.Herd.Count is 1 or 2,
             $"with five wolves out, one or two deer should visit. Wolves {world.Wolves.Count}, deer {world.Deer.Herd.Count}.");
 
@@ -40,7 +41,7 @@ public static class DeerChecks {
             SetOff(world, PutDownCharge(world, den.Door), den.Door + den.Face * 12);
         }
         world.Player = Terrain.Point(125, 0);
-        RunUntilDusk(world);
+        RunUntilPhase(world, world.WolfPatrols.OpeningPhase);
         SafeTick(world, 12);
         Require(world.Wolves.Count == 1, $"one den should send out a wolf, found {world.Wolves.Count}");
         var staying = world.Deer.Herd.Where(d => d.Activity == DeerActivity.Foraging).Select(d => d.Id).ToArray();

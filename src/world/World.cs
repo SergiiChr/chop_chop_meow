@@ -383,7 +383,7 @@ public sealed class SaveState {
     /// Raised whenever a change would make saves written before it load wrong.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 37;
+    public int Version { get; set; } = 38;
     public ThingList Things { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
@@ -395,14 +395,16 @@ public sealed class SaveState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int NextDeerRoute { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float NextDeerVisit { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int LastDeerFeedingNight { get; set; }
+    /// <summary>Consecutive nights without a deer meal, counted at dawn for today's patrols.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MissedDeerNights { get; set; }
     /// <summary>The explosions of the last few seconds, which every window shows once.</summary>
     public List<Blast> Blasts { get; set; } = new();
     /// <summary>One bit for each of <see cref="WolfPatrols.Dens"/> whose wolves are out tonight.</summary>
     public int DensOut { get; set; }
     /// <summary>One bit for each of <see cref="WolfPatrols.Dens"/> a blast has brought down: no wolf comes out of it again.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int DensDestroyed { get; set; }
-    /// <summary>Whole hours since dusk that have had their one more wolf tonight.</summary>
-    public int DenHours { get; set; }
+    /// <summary>The latest extra departure slot used today, or zero before any.</summary>
+    public int ExtraDepartureSlot { get; set; }
     /// <summary>Tonight's nettles have come up; cleared by day.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool NettlesUp { get; set; }
     /// <summary>Clusters of firebugs let out tonight, caught or not, back to none by day.</summary>
@@ -613,7 +615,7 @@ public sealed partial class World {
     public WolfJumps WolfJumps { get; }
     public WolfTurns WolfTurns { get; }
     public WolfFeeding WolfFeeding { get; }
-    /// <summary>Wolves coming out of their dens at dusk, patrolling, smelling players and going home before dawn.</summary>
+    /// <summary>Wolves leaving their dens to patrol and returning before dawn.</summary>
     public WolfPatrols WolfPatrols { get; }
     /// <summary>Wolves hunting a player: howling, closing in, leaping, biting and pinning.</summary>
     public WolfHunt WolfHunt { get; }
@@ -649,7 +651,7 @@ public sealed partial class World {
     internal float MoonPhaseAt(float time) => time / (Data.DaySeconds * Data.MoonCycleDays) % 1;
     /// <summary>Clock hour, with the day starting at 06:00.</summary>
     public float Hour => (DayPhase * 24 + 6) % 24;
-    /// <summary>From the first fading light until dawn; workers are off duty and wolves hunt.</summary>
+    /// <summary>From the first fading light until dawn; workers are off duty.</summary>
     public bool Dusk => DayPhase >= Data.DuskStarts;
     public bool Lunch => Hour >= Data.LunchHour && Hour < Data.LunchHour + 1;
     /// <summary>Not in Town, and neither signed out nor at lunch; one on the morning ferry in already counts.</summary>
@@ -3141,15 +3143,17 @@ public sealed partial class World {
     private void Step(float dt, bool sleeping) {
         using (ActAs(S.Players[0])) {
             int day = Day;
-            TickWorld(dt, sleeping);
+            TickWorld(dt, sleeping, day);
             Sleep.AfterTick(Day != day);
         }
     }
-    private void TickWorld(float dt, bool sleeping) {
+    private void TickWorld(float dt, bool sleeping, int previousDay) {
         bool wasDusk = Dusk, wasLunch = Lunch;
         everyone = true;
         float before = S.Time;
         S.AdvanceTime(dt);
+        bool dawn = Day != previousDay;
+        if (dawn) WolfPatrols.AtDawn();
         Firebugs.Age();
         Beach.Tick(before);
         Boats.Tick(dt);
@@ -3238,24 +3242,25 @@ public sealed partial class World {
             }
         }
         // Wolves still hunt and check doors during sleep. A test tick that only skips ahead leaves them where they are.
-        bool wolvesMove = Dusk && (!sleeping || Sleep.Recovering);
+        bool wolvesOutside = Dusk || WolfPatrols.HasOpened;
+        bool wolvesMove = wolvesOutside && (!sleeping || Sleep.Recovering);
         if (wolvesMove) WolfJumps.Begin(dt);
-        if (!Dusk) { S.Wolves.Clear(); S.DensOut = 0; S.DenHours = 0; S.Howled = false; } else if (wolvesMove) WolfPatrols.TickDens(dt);
+        if (wolvesMove) WolfPatrols.TickDens(dt);
         Deer.Tick(dt);
         acting.Clear(); acting.AddRange(S.Players);
         foreach (var p in acting)
             using (ActAs(p)) {
                 if (!sleeping) Doorways.Tick(dt);
-                if (p.CaveFloor != null) {
-                    // Valley wolves cannot reach a player in the caves.
-                } else if (!Dusk) {
-                    if (!Dead) S.Mauled = false;
-                } else if (!sleeping || Sleep.Recovering && (p.SleepingAt != 0 || Doorways.Indoors(p))) {
-                    float health = S.Health;
-                    hunting.Clear();
-                    foreach (var w in S.Wolves) if (w.Target == p.Id) hunting.Add(w);
-                    WolfHunt.TickWolves(dt, hunting);
-                    if (Sleep.SleepingAt != 0 && (S.Health < health || S.Mauled)) Sleep.WakeActor("A wolf wakes you!");
+                // Valley wolves cannot reach a player in the caves.
+                if (p.CaveFloor == null) {
+                    if ((dawn || !wolvesOutside) && !Dead) S.Mauled = false;
+                    if (wolvesMove && (!sleeping || p.SleepingAt != 0 || Doorways.Indoors(p))) {
+                        float health = S.Health;
+                        hunting.Clear();
+                        foreach (var w in S.Wolves) if (w.Target == p.Id) hunting.Add(w);
+                        WolfHunt.TickWolves(dt, hunting);
+                        if (Sleep.SleepingAt != 0 && (S.Health < health || S.Mauled)) Sleep.WakeActor("A wolf wakes you!");
+                    }
                 }
                 if (!Dead && S.Health <= 0) Die();
                 p.Still = playerBusy ? 0 : p.Still + dt;
@@ -3471,8 +3476,9 @@ public sealed partial class World {
     /// every building has its boxes, and every station is marked with, makes and counts batches of only recipes it makes.
     /// </summary>
     private bool ValidSettlement(SaveState save) {
-        if (!WolfPatrols.Valid(save.DensDestroyed) || !Explosives.Valid(save) || !Tunnel.Valid(save) || !Saltpeter.Valid(save) ||
-            !DeerHabitat.Valid(save, (int)(save.Time / Data.DaySeconds) + 1)) return false;
+        int day = (int)(save.Time / Data.DaySeconds) + 1;
+        if (!WolfPatrols.Valid(save, day) || !Explosives.Valid(save) || !Tunnel.Valid(save) || !Saltpeter.Valid(save) ||
+            !DeerHabitat.Valid(save, day)) return false;
         foreach (var t in save.Things) {
             if (t?.Inventory == null || !StrawBed.Valid(t, save.Time) || !CombatCorpses.Valid(t, save.Time, Data.DaySeconds, Data.HourSeconds)
                 || t.CaveFloor is float floor && !Caves.Lies(t.Kind, t.Pos, floor)) return false;

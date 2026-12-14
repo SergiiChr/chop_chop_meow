@@ -20,7 +20,7 @@ internal sealed partial class SurfaceCrossingReview : Node3D, IWalkingSurface {
         if (wolfStart is float distance) {
             // At dusk with the dens shut, one wolf hunts the player standing on the far side of the lip.
             world.S.Time = world.Data.DaySeconds * (world.Data.DuskStarts + .01f);
-            world.S.DensOut = (1 << WolfPatrols.Dens.Length) - 1; world.S.DenHours = 24;
+            world.WolfPatrols.KeepDensShut();
             world.Player = edge + direction * 3;
             world.S.Wolves.Add(new Wolf {
                 Pos = edge - direction * distance,

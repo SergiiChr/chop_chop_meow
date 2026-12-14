@@ -175,8 +175,8 @@ internal static class SetupSteps {
     /// <summary>Puts a wolf out patrolling where the check needs it, hunting nobody until it smells someone.</summary>
     public static Wolf PatrolWolf(World world, Wolf wolf) { world.S.Wolves.Add(wolf); return wolf; }
 
-    /// <summary>Keeps every den shut tonight, at dusk and through every hour after, so a check meets only the wolves it places.</summary>
-    public static void ShutDens(World world) { world.S.DensOut = (1 << WolfPatrols.Dens.Length) - 1; world.S.DenHours = 24; }
+    /// <summary>Keeps every den shut this patrol window so a check meets only the wolves it places.</summary>
+    public static void ShutDens(World world) => world.WolfPatrols.KeepDensShut();
 
     /// <summary>Keeps deer off the valley floor for a den timing check so a fed wolf cannot go home before the count.</summary>
     public static void KeepDeerInMountains(World world) {
