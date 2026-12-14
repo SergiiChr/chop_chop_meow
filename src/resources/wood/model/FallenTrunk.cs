@@ -20,7 +20,7 @@ internal static class FallenTrunk {
         Vector2 center = tree.Pos;
         float half = Length(tree.Remaining) * .5f + .24f;
         bool two = LogCount(tree.Remaining) == 2;
-        var clearance = new CarryClearance(world, LogLoad);
+        var clearance = new CarryClearance(world, LogLoad, indexTrees: false);
         bool foundGround = false;
         // Try the fall direction first. Where a bank or building is in the way, lay it along the nearest clear direction.
         foreach (float turn in Turns) {
@@ -61,7 +61,7 @@ internal static class FallenTrunk {
         bool two = LogCount(wood) == 2;
         float angle = trunk.Rotation;
         // A building or tide can have reached the trunk while it lay there. Try other ways to set the Logs down around the same cut.
-        var clearance = new CarryClearance(world, LogLoad);
+        var clearance = new CarryClearance(world, LogLoad, indexTrees: false);
         foreach (float turn in Turns) {
             if (!Fits(clearance, trunk.Pos, trunk.Rotation + turn, two)) continue;
             angle += turn;
@@ -69,13 +69,14 @@ internal static class FallenTrunk {
         }
         Vector2 offset = two ? Vector2.FromAngle(angle) * LogOffset : Vector2.Zero;
         world.S.Things.Remove(trunk);
-        var first = Drop(world, trunk, trunk.Pos - offset, angle, two ? wood - wood / 2 : wood);
+        // The first Log takes over the removed trunk's empty inventory.
+        var first = Drop(world, trunk, trunk.Pos - offset, angle, two ? wood - wood / 2 : wood, trunk.Inventory);
         if (two) Drop(world, trunk, trunk.Pos + offset, angle, wood / 2);
         return first;
     }
 
-    private static Thing Drop(World world, Thing trunk, Vector2 position, float angle, int wood) {
-        var log = world.Add(ThingKind.Log, position, wood, angle);
+    private static Thing Drop(World world, Thing trunk, Vector2 position, float angle, int wood, Inventory? inventory = null) {
+        var log = world.Add(ThingKind.Log, position, wood, angle, inventory);
         log.OfTree = trunk.OfTree;
         return log;
     }
