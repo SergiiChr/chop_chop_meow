@@ -20,11 +20,12 @@ public sealed class FishNets(World world) {
         if (world.S.FishNets.Exists(net => net.Position == position)) return false;
         if (world.SelectedItem != Item) { world.Say("Equip a Nettle fish net first."); return false; }
         var bag = world.S.Backpack;
+        int slot = world.InHand == "" ? world.HotbarStack(world.ActiveHotbar) : -1;
+        if (slot >= 0 && (bag.Layout[slot].Free == 0 || bag.SparesOnly)) return false;
         int previousSlot = bag.PreferredSlot;
-        bag.PreferredSlot = world.InHand == "" ? world.HotbarStack(world.ActiveHotbar) : -1;
-        int used = bag.Remove(Item, 1);
-        bag.PreferredSlot = previousSlot;
-        if (used == 0) return false;
+        bag.PreferredSlot = slot;
+        try { if (bag.Remove(Item, 1) == 0) return false; }
+        finally { bag.PreferredSlot = previousSlot; }
         world.S.FishNets.Add(new(world.S.NextId++, position.X, position.Y, world.Time + world.Data.HourSeconds));
         world.Say("Nettle fish net set. Return when the float turns green.");
         return true;
@@ -59,9 +60,12 @@ public sealed class FishNets(World world) {
             world.Say("The water is too rough to handle a Nettle fish net.");
             return false;
         }
-        if (world.Player.DistanceSquaredTo(position) > Reach * Reach || world.FishSchools.WaterAt(position) != FishingWater.Sea ||
-            FishSchools.SchoolAt(FishingWater.Sea, position) == null) {
-            world.Say("Row within reach of the fish school.");
+        if (world.FishSchools.WaterAt(position) != FishingWater.Sea || FishSchools.SchoolAt(FishingWater.Sea, position) == null) {
+            world.Say("Use the Nettle fish net inside a sea fish school.");
+            return false;
+        }
+        if (world.Player.DistanceSquaredTo(position) > Reach * Reach) {
+            world.Say("Row closer to the fish school.");
             return false;
         }
         return true;

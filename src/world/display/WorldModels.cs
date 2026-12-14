@@ -953,7 +953,7 @@ public static class WorldModels {
             var bottle = RackShape.AddBottle(body, slot);
             bottle.Visible = false;
             peg[Water.BottleTool] = bottle;
-            var net = FishNetShape.Folded();
+            var net = FishNetShape.Folded(detailed: false);
             body.AddChild(net);
             net.Position = new(x, 1.36f, .12f);
             net.Scale = Vector3.One * .8f;

@@ -5,16 +5,23 @@ namespace ChopChopMeow;
 
 /// <summary>The folded Nettle fish net with its knotted mesh and the float that stays above water.</summary>
 internal static class FishNetShape {
-    internal static Node3D Folded() {
+    private static TorusMesh? plainLoop;
+
+    internal static Node3D Folded(bool detailed = true) {
         var root = new Node3D();
         var twine = Mat("b9a165", .9f);
         var knots = Mat("d3bc7f", .95f);
         // The net is doubled over its hanging loop. Crossed strands show the mesh even in the hotbar.
-        Torus(root, .049f, .074f, new(0, -.047f, 0), knots).RotationDegrees = Vector3.Right * 90;
-        for (int layer = 0; layer < 2; layer++) {
+        var loop = new Vector3(0, -.047f, 0);
+        if (detailed) Torus(root, .049f, .074f, loop, knots).RotationDegrees = Vector3.Right * 90;
+        else Add(root, plainLoop ??= new TorusMesh { InnerRadius = .049f, OuterRadius = .074f, Rings = 10, RingSegments = 4 }, knots, loop, Vector3.Right * 90);
+        int layers = detailed ? 2 : 1;
+        int outerStrand = detailed ? 2 : 1;
+        float spacing = detailed ? .047f : .087f;
+        for (int layer = 0; layer < layers; layer++) {
             float z = .05f - layer * .10f;
-            for (int strand = -2; strand <= 2; strand++) {
-                float x = strand * .047f;
+            for (int strand = -outerStrand; strand <= outerStrand; strand++) {
+                float x = strand * spacing;
                 Tie(root, new(x * .52f, -.10f, z * .35f), new(x + .055f, -.43f, z), twine, .011f);
                 Tie(root, new(x * .52f, -.10f, z * .35f), new(x - .055f, -.43f, z), knots, .009f);
             }
