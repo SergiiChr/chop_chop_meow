@@ -13,9 +13,11 @@ public partial class Game {
     private async Task HostWatchesTheOwlHunt(PlayerState guest) {
         bool quiet = Hosted.QuietNights;
         Hosted.QuietNights = true;
-        var home = BurrowNearSpawn(Hosted);
+        // RatNetScene leaves fed rats by the starting camp.
+        var foodAt = Terrain.Point(124, -12);
+        var home = Hosted.RatBurrows.Establish(foodAt + new Vector2(0, 3.5f));
         var trees = PlantOwlHabitat(Hosted, home.Pos);
-        var pile = Hosted.Add(ThingKind.Pile, Terrain.Spawn);
+        var pile = Hosted.Add(ThingKind.Pile, foodAt);
         pile.Inventory.Add("berries", 24);
         StartRatNight(Hosted);
         ShutDens(Hosted);
