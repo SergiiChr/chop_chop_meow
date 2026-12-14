@@ -112,7 +112,7 @@ public static class BadlandsGrowth {
                 planted++;
             }
         }
-        foreach (var oak in oaks) world.LeafSpots.Drop(oak);
+        foreach (var oak in oaks) world.LeafSpots.PlaceBeside(oak);
 
         void Add(Plant plant, Vector2 at) {
             if (plant is Plant.Grass or Plant.Reeds || BadlandsTerrain.InWater(at) || InTunnelApproach(at) || Crowded(at)) return;

@@ -76,6 +76,7 @@ public static class BadlandsChecks {
 
     private static void CheckANewWorldHasBadlandsBirchesRocksAndBushesOnDryGround(GameData data) {
         var world = new World(data);
+        world.NewGame();
         foreach (var kind in (ThingKind[])[ThingKind.Tree, ThingKind.Stone, ThingKind.Bush]) {
             var grown = world.ThingsOf(kind).Where(t => BadlandsTerrain.Contains(t.Pos)).ToList();
             Require(grown.Count > 20, $"the Badlands should have its {kind} spots as real ones, but has {grown.Count}");

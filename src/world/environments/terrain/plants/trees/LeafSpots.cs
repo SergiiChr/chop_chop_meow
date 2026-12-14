@@ -21,19 +21,22 @@ public sealed class LeafSpots(World world) {
         }
     }
 
-    /// <summary>Finds room for a new adult oak's leaf spot, close enough to the trunk to lie under the crown.</summary>
+    /// <summary>Places and indexes the leaf spot of an oak that just became an adult.</summary>
     internal void Drop(Thing tree) {
         // A Badlands leaf spot can enter the refill queue during an ordinary tick when a boar eats an acorn.
         if (BadlandsTerrain.Contains(tree.Pos)) refilling.EnsureCapacity(world.ThingsOf(ThingKind.LeafSpot).Count + 1);
+        attached.Add(tree.Id, PlaceBeside(tree));
+    }
+
+    /// <summary>Places an oak's leaf spot under its crown. Starting leaf spots are indexed when the new world is ready.</summary>
+    internal Thing PlaceBeside(Thing tree) {
         var offset = World.LeafOffset;
         for (int ring = 0; ring < 2; ring++, offset *= .5f)
             for (int direction = 0; direction < 8; direction++) {
                 var at = tree.Pos + offset.Rotated(direction * Mathf.Tau / 8);
-                if (!Room(at)) continue;
-                attached.Add(tree.Id, Add(tree, at));
-                return;
+                if (Room(at)) return Add(tree, at);
             }
-        attached.Add(tree.Id, Add(tree, tree.Pos));
+        return Add(tree, tree.Pos);
     }
 
     private Thing Add(Thing tree, Vector2 at) {
