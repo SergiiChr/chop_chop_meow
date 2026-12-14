@@ -17,7 +17,7 @@ public partial class Game {
         var furnace = Furnace(Hosted, CastingOutcome.Sound);
         furnace.Inventory.Add("steel_bar", 6);
         furnace.Inventory.Add("coke", 1);
-        await WarpAndWait(IndustrialCokeFurnace.Stand(furnace, CastingAction.Refill));
+        await WarpAndWait(IndustrialCokeFurnace.Stand(furnace, CastingAction.Refill) + Vector2.Left * 1.3f);
         await ClickOn(furnace);
         await OpenWorkers();
         var warning = await Until(() => OnPage("worker_safety_warning"), c => c?.Size.Y > 0, "the Industrial coke furnace worker warning", 3);

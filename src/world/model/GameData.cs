@@ -437,7 +437,7 @@ public sealed partial class GameData {
         Recipes.Values.Where(r => r.Inputs.ContainsKey(item)).SelectMany(r => r.Products)
             .Concat(Sources.Where(p => (includeMapForms || p.Value.MapName == null) && (p.Value.From.Contains(item) || p.Value.Also.Contains(item))).Select(p => p.Key));
     /// <summary>Everything an item ends up in: its products, their products and so on down every chain.</summary>
-    public string[] EndsUpIn(string item) => endsUpIn[item];
+    public string[] EndsUpIn(string item) => endsUpIn.GetValueOrDefault(item) ?? [];
     /// <summary>
     /// Every item in the order a list of items such as the filter window's shows them: what is gathered, grown or bought, then materials, tools, containers and food.
     /// An item no recipe makes goes with the item it comes out of, and containers at every fill go with the base item.

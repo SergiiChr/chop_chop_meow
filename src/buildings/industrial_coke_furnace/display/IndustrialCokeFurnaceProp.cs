@@ -11,7 +11,7 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
     private static readonly StandardMaterial3D Brick = Stone("a86b56", .94f), BrickShade = Stone("8d5443", .95f);
     private static readonly StandardMaterial3D Mortar = Stone("6d6056", .98f), Firebrick = Stone("c6976e", .97f);
     private static readonly StandardMaterial3D Iron = Metal("484a49", .74f, .43f), Rim = Metal("77746d", .64f, .46f);
-    private static readonly StandardMaterial3D Rejected = Metal("504e52", .85f, .31f);
+    private static readonly StandardMaterial3D DefectiveSteel = Metal("504e52", .85f, .31f);
     private static readonly HeavyLoad BeamSize = HeavyLoad.Of(ThingKind.SteelBeam)!.Value;
 
     internal readonly Node3D Pan, PanStock, Ladle, Defective, ReturnLever, ReturnTray, ReturnFrame, WasteOnGround;
@@ -99,11 +99,11 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         for (int end = -1; end <= 1; end += 2) {
             var half = Pivot(Defective, new Vector3(end * .80f, .04f, 0));
             half.Rotation = new(0, end * .022f, end * .036f);
-            Box(half, new Vector3(1.37f, .16f, .096f), Vector3.Up * .073f, Rejected);
+            Box(half, new Vector3(1.37f, .16f, .096f), Vector3.Up * .073f, DefectiveSteel);
             Box(half, new Vector3(1.40f, .043f, .23f), Vector3.Up * .017f, Iron);
             Box(half, new Vector3(1.21f, .04f, .20f), new Vector3(end * .06f, .161f, .022f), Rim);
         }
-        Box(Defective, new Vector3(.35f, .07f, .083f), new Vector3(.04f, .046f, .047f), Rejected).RotationDegrees = new(0, 17, 0);
+        Box(Defective, new Vector3(.35f, .07f, .083f), new Vector3(.04f, .046f, .047f), DefectiveSteel).RotationDegrees = new(0, 17, 0);
         Defective.Hide();
         WasteOnGround = Pivot(Body, WorldView.To3(SpillCenter, .022f));
         Add(WasteOnGround, WasteMesh, Ash, Vector3.Zero, scale: new Vector3(1.7f, .21f, 1.4f));

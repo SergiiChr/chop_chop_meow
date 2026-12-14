@@ -126,7 +126,7 @@ public sealed class Construction(World world) {
         }
         if (WorkSpots.TryGetValue(kind, out var spots))
             foreach (var (spot, block) in spots) if (below ? !world.Caves.Open(p + spot.Rotated(rotation)) : !world.CanStandDry(p + spot.Rotated(rotation))) return block;
-        if (kind == ThingKind.IndustrialCokeFurnace && !DryFootprint(p, IndustrialCokeFurnace.Footprint)) return "Leave dry, open ground under the furnace and mold.";
+        if (kind == ThingKind.IndustrialCokeFurnace && !DryCastingGround(p, rotation)) return "Leave dry, open ground under the furnace and around the mold for the carriers.";
         if (kind == ThingKind.BeehiveCokeOven && !DryFootprint(p, BeehiveCokeOven.Footprint)) return "Leave dry, open ground for the whole oven.";
         if (!below && kind == ThingKind.Reinforced && !DryFootprint(p + World.BellowsFootprintOffset.Rotated(rotation), World.BellowsFootprintRadius))
             return "Leave dry, open ground under the furnace's bellows.";
@@ -181,6 +181,16 @@ public sealed class Construction(World world) {
         float bellowsRoom = World.BellowsFootprintRadius + ApproachRoom;
         return FurnaceNeedsRoom(t.Pos, t.Rotation, at + World.BellowsFootprintOffset.Rotated(rotation), bellowsRoom)
             || FurnaceNeedsRoom(at, rotation, t.ToWorld(World.BellowsFootprintOffset), bellowsRoom);
+    }
+
+    private bool DryCastingGround(Vector2 center, float rotation) {
+        if (!DryFootprint(center, IndustrialCokeFurnace.Footprint)) return false;
+        var load = HeavyLoad.Of(ThingKind.SteelBeam)!.Value;
+        var mold = center + IndustrialCokeFurnace.MoldCenter.Rotated(rotation);
+        var end = Vector2.Right.Rotated(rotation) * load.CarrierDistance;
+        var outOfMold = Vector2.Down.Rotated(rotation) * IndustrialCokeFurnace.CarryOutDistance;
+        return DryOpen(mold - end) && DryOpen(mold + end)
+            && DryOpen(mold - end + outOfMold) && DryOpen(mold + end + outOfMold);
     }
 
     private bool DryFootprint(Vector2 center, float radius) {
