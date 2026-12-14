@@ -54,7 +54,7 @@ internal static class TunnelCrewPoseChecks {
     private static void CheckTheHandsMeetTheStoneAndTheThrownStoneMeetsItsPile() {
         var rig = new ActorRig(ActorSkin.Worker);
         var stone = new Vector3(0, .16f, .5f);
-        rig.Show(ActorAnimation.TunnelLift(TunnelCrewView.Pick, stone), null, false);
+        rig.Show(ActorAnimation.LiftRock(TunnelCrewView.Pick, stone, TunnelCrewView.Pick), null, false);
         var hold = (rig.Fist(true) + rig.Fist(false)) * .5f;
         Require(hold.DistanceTo(stone) < .12f, $"both hands should close on the stone in the pile, saw {hold}");
         rig.Root.Free();
@@ -123,7 +123,7 @@ internal static class TunnelCrewPoseChecks {
         var state = new ActorState { Action = ActorAction.PickUp };
         var rig = new ActorRig(ActorSkin.Worker);
         var stone = new Vector3(0, .18f, .5f);
-        rig.Show(state.AtWork(ActorAnimation.TunnelLift(.99f, stone)), null, false);
+        rig.Show(state.AtWork(ActorAnimation.LiftRock(.99f, stone, TunnelCrewView.Pick)), null, false);
         var lastGrip = rig.Fist(true);
         worker.TunnelPile = 0;
         worker.Bag.Add("stone", Worker.BagStack);
