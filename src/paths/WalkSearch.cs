@@ -211,10 +211,14 @@ internal sealed class WalkSearch(World world) {
                     if (WorkshopSite.Blocks(obstacle.Thing, at)) return false;
                 } else if (obstacle.Thing.Kind == ThingKind.SawingStation) {
                     if (SawingStation.Blocks(obstacle.Thing, at, null)) return false;
-                } else if (at.DistanceTo(obstacle.Center) < obstacle.Radius && !world.WalkingSurfaces.BelongsTo(obstacle.Thing, at)) return false;
+                } else if (BlockedAt(obstacle, at)) return false;
             }
         return true;
     }
+
+    private bool BlockedAt(Obstacle obstacle, Vector2 at) => obstacle.Thing.Kind == ThingKind.IndustrialCokeFurnace
+        ? IndustrialCokeFurnace.Blocks(obstacle.Thing, at)
+        : at.DistanceTo(obstacle.Center) < obstacle.Radius && !world.WalkingSurfaces.BelongsTo(obstacle.Thing, at);
 
     private bool OpenSegment(Vector2 from, Vector2 to) {
         if (!world.GroundOpen(from) || !world.GroundOpen(to)) return false;
@@ -248,6 +252,8 @@ internal sealed class WalkSearch(World world) {
         float along = (obstacle.Center - from).Dot(heading);
         var nearest = from + heading * Math.Clamp(along, 0, length);
         if (nearest.DistanceSquaredTo(obstacle.Center) >= obstacle.Radius * obstacle.Radius) return true;
+        if (obstacle.Thing.Kind == ThingKind.IndustrialCokeFurnace)
+            return !IndustrialCokeFurnace.Blocks(obstacle.Thing, from, from + heading * length);
         if (!world.WalkingSurfaces.BelongsTo(obstacle.Thing, nearest)) return false;
         // If the nearest point is on the object's surface, check the rest of the overlap for its solid parts.
         float across = (obstacle.Center - from).Dot(heading.Orthogonal());

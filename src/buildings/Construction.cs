@@ -26,6 +26,8 @@ public sealed class Construction(World world) {
         [ThingKind.Hut] = [(BarrelHaul.LadderApproach, "Leave dry, open ground at the cabin's ladder.")],
         [ThingKind.Reinforced] = [(World.BellowsStand, "Leave dry, open ground at the furnace's bellows."), (GlassBlowing.BlowStand, "Leave dry, open ground in front of the furnace for the glass blower.")],
         [ThingKind.Packer] = [(World.PackStand, "Leave dry, open ground where the packer stands.")],
+        [ThingKind.IndustrialCokeFurnace] = [(IndustrialCokeFurnace.RefillStand, "Leave dry, open ground at the refill chute."),
+            (IndustrialCokeFurnace.PourStand, "Leave dry, open ground at the ladle handle.")],
         [ThingKind.BeehiveCokeOven] = [(BeehiveCokeOven.LoadingStand, "Leave dry, open ground at the oven’s loading steps.")],
     };
 
@@ -173,6 +175,7 @@ public sealed class Construction(World world) {
         }
         if (WorkSpots.TryGetValue(kind, out var spots))
             foreach (var (spot, block) in spots) if (below ? !world.Caves.Open(p + spot.Rotated(rotation)) : !world.CanStandDry(p + spot.Rotated(rotation))) return block;
+        if (kind == ThingKind.IndustrialCokeFurnace && !DryFootprint(p, IndustrialCokeFurnace.Footprint)) return "Leave dry, open ground under the furnace and mold.";
         if (kind == ThingKind.BeehiveCokeOven && !DryFootprint(p, BeehiveCokeOven.Footprint)) return "Leave dry, open ground for the whole oven.";
         if (!below && kind == ThingKind.Reinforced && !DryFootprint(p + World.BellowsFootprintOffset.Rotated(rotation), World.BellowsFootprintRadius))
             return "Leave dry, open ground under the furnace's bellows.";
@@ -468,6 +471,7 @@ public sealed class Construction(World world) {
         if (t.Kind == ThingKind.MountainStairs && t.MountainStairStage != MountainStairStage.Marked) return "The mountain stairs are part of the rock face.";
         if (t.Kind == ThingKind.Mine && world.Mines.DismantleBlock(t) is string mineBlock) return mineBlock;
         if (t.CokeOvenLoading is { OperatorId: > 0 }) return "Wait until the hatch is clear.";
+        if (t.Casting != null) return "Finish the casting before taking down the furnace.";
         if (t.Kind == ThingKind.Pier && world.Piers.DismantleBlock(t) is string pierBlock) return pierBlock;
         if (t.WorkshopWork != null) return "Finish the assembly in the Workshop first.";
         if (world.GeologicalSurveys.Visit.Cabin == t.Id) return "The geologist is staying here until morning.";

@@ -28,7 +28,7 @@ public sealed class Deaths(World world) {
         bool throughIce = S.Actor.IceFall.HasValue;
         S.Actor.IceFall = null;
         bool blown = cause == DeathCause.Blast;
-        bool combat = cause is DeathCause.FriendlyFire or DeathCause.BoarCharge or DeathCause.Deer;
+        bool combat = cause is DeathCause.FriendlyFire or DeathCause.BoarCharge or DeathCause.Deer or DeathCause.Burn;
         bool overheated = cause == DeathCause.Temperature && S.Actor.TemperatureCollapse == TemperatureCollapseCause.Heat;
         bool prone = S.Actor.Prone || S.Actor.FatalWolfBlow?.Prone == true
             || S.Actor.BoarHit is { Knockdown: true, Age: >= BoarHit.Land and < BoarHit.GetUp };

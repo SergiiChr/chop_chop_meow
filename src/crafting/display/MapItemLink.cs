@@ -39,7 +39,7 @@ internal partial class MapItemLink(World world, string item, string hint = "", s
     private void ShowIdentity() {
         SetProcess(State != MapState.Made);
         string name = Shown ? world.Data.NameOnMap(item) : QuestionMark;
-        string iconItem = world.Data.Sources.TryGetValue(item, out var source) && source.MapName != null ? source.From[0] : item;
+        string iconItem = !world.Data.Castings.ContainsKey(item) && world.Data.Sources.TryGetValue(item, out var source) && source.MapName != null ? source.From[0] : item;
         var icon = Shown ? Icons.Of(iconItem) : null;
         if (Shown) {
             string controls = hint.Length == 0 ? RecipeMap.ItemTreeHint : $"{hint}\n{RecipeMap.ItemTreeHint}";

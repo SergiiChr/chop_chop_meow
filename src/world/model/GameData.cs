@@ -314,6 +314,10 @@ public sealed partial class GameData {
         foreach (var tier in Enum.GetValues<WorkerTier>())
             if (!HireOffers.TryGetValue(tier, out var offer) || offer.Upfront < 0 || offer.Wage < 0)
                 throw new InvalidOperationException($"Invalid hiring terms for {tier} workers.");
+        foreach (var (id, casting) in Castings)
+            if (casting.SteelBars <= 0 || casting.Coke <= 0 || !(casting.MeltSeconds > 0 && float.IsFinite(casting.MeltSeconds))
+                || (casting.HeavyPart is ThingKind part ? HeavyLoad.Of(part) == null || part.Id() != id : !Items.ContainsKey(id)))
+                throw new InvalidOperationException($"Invalid casting mold: {id}.");
         foreach (var building in Buildings) {
             if (building.Value.Schematic is string book && (!Market.Goods.TryGetValue(book, out var listing) || listing.SchematicGoal == null))
                 throw new InvalidOperationException($"No schematic listing for {building.Key}.");

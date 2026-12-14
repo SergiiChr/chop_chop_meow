@@ -5,6 +5,9 @@ namespace ChopChopMeow;
 
 /// <summary>The game's items, buildings, recipes, trade and work values, in the order the menus show them.</summary>
 public sealed partial class GameData {
+    internal Dictionary<string, CastingPattern> Castings { get; } = new() {
+        [IndustrialCokeFurnace.Beam] = new(SteelBars: 6, Coke: 1, MeltSeconds: 14, HeavyPart: ThingKind.SteelBeam),
+    };
     public IReadOnlyDictionary<WorkerTier, HireOffer> HireOffers { get; } = new Dictionary<WorkerTier, HireOffer> {
         [WorkerTier.Base] = new(60, 18),
         [WorkerTier.Motivated] = new(120, 25),
@@ -67,6 +70,7 @@ public sealed partial class GameData {
         ["iron_ore"] = new() { Name = "Iron ore", Color = "cc8a60" },
         ["coal"] = new() { Name = "Coal", Color = "81818c" },
         ["charcoal"] = new() { Name = "Charcoal", Color = "4a3f38" },
+        [IndustrialCokeFurnace.Waste] = new() { Name = "Steel waste", Color = "51565b", Description = "A cooled lump from an Industrial coke furnace spill." },
         [BeehiveCokeOven.Coke] = new() { Name = "Coke", Color = "5a585e", Description = "Fuel made from Coal in a Beehive coke oven." },
         ["iron_bar"] = new() { Name = "Iron bar", Color = "8a908f" },
         ["steel_bar"] = new() { Name = "Steel bar", Color = "7fb4d6" },
@@ -127,6 +131,7 @@ public sealed partial class GameData {
         [ThingKind.StrawBed] = new() { Name = "Straw bed", Cost = new() { ["leaves"] = 20 }, Description = "Not the best sleep score." },
         [ThingKind.Hut] = new() { Name = "Cabin", Cost = new() { ["wood"] = 20, ["stone"] = 8 }, Description = "Shelter from wolves. Sleep inside at any hour." },
         [ThingKind.BeehiveCokeOven] = new() { Name = "Beehive coke oven", Schematic = Schematics.MetalworkingBook, Cost = new() { ["stone_brick"] = 24, ["iron_bar"] = 4 }, Description = "A brick dome with a top loading hatch. It turns Coal into Coke in unattended batches." },
+        [ThingKind.IndustrialCokeFurnace] = new() { Name = "Industrial coke furnace", Schematic = Schematics.MetalworkingBook, Cost = new() { ["stone_brick"] = 36, ["steel_bar"] = 8, ["steel_sheet"] = 4 }, Description = "Melt Steel bars with Coke and pour the steel into molds for large parts." },
         [ThingKind.Furnace] = new() { Name = "Stone furnace", Cost = new() { ["stone"] = 16, ["wood"] = 6 }, Description = "Smelts iron and tin ore with coal or charcoal; sears meat, bakes bread and makes charcoal over wood, coal or charcoal." },
         [ThingKind.Anvil] = new() { Name = "Anvil", Cost = new() { ["iron_bar"] = 4, ["stone"] = 6 }, ToolSlots = [new("hammer", 2)] },
         [ThingKind.SawingStation] = new() { Name = "Sawing station", Description = "Deliver a Log with two carriers. Work both ends of the joint saw to make Wood planks." },
@@ -157,6 +162,8 @@ public sealed partial class GameData {
     };
     public Dictionary<string, SourceDef> Sources { get; } = new() {
         [Inventory.Coins] = new() { How = "Sell goods for money" },
+        [IndustrialCokeFurnace.Beam] = new() { MapName = "Steel beam", How = "Pour molten steel into the beam mold at an Industrial coke furnace, then lift it with two carriers.", From = new() { IndustrialCokeFurnace.SteelBar }, Also = new() { BeehiveCokeOven.Coke } },
+        [IndustrialCokeFurnace.Waste] = new() { How = "Collect cooled Steel waste after a spill at the Industrial coke furnace.", From = new() { IndustrialCokeFurnace.SteelBar }, Also = new() { BeehiveCokeOven.Coke } },
         [Schematics.MetalworkingBook] = new() { How = "Order it under Schematics at the Trading post" },
         ["wood"] = new() { CardHow = "Split Logs", How = "Cut a fallen trunk into Logs and split a grounded Log with an axe. You can also pick up sticks or dig up stumps" },
         ["planks"] = new() { CardHow = "Saw a Log", How = "Saw a grounded Log with a handheld saw", Also = new() { HandheldSaw.Item } },
