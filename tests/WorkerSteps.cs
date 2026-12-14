@@ -6,7 +6,7 @@ using static WorldSteps;
 using Godot;
 
 /// <summary>A crew at work for a whole day: a cutter on a big tree, and a pumper and a hauler at a forge.</summary>
-internal sealed record DayCrew(World World, Thing Tree, Thing Chest, Thing NearFire, Thing Forge, Worker Cutter, Worker Pumper, Worker Hauler);
+internal sealed record DayCrew(World World, Thing Log, Thing Chest, Thing NearFire, Thing Forge, Worker Cutter, Worker Pumper, Worker Hauler);
 
 /// <summary>A woodcutter on a tree about to fall, with a bigger tree further off, a chest and a tool station holding an axe.</summary>
 internal sealed record Woodlot(World World, Thing Next, Thing Chest, Thing Rack, Worker Cutter);
@@ -24,7 +24,7 @@ internal static class WorkerSteps {
     public static DayCrew StartDayCrew(GameData data) {
         var world = EmptyWorld(data);
         SetCoins(world, 200);
-        var tree = world.Add(ThingKind.Tree, new Vector2(10, 10), 4000);
+        var log = world.Add(ThingKind.Log, new Vector2(10, 10), 4000);
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(12, 10)));
         chest.Inventory.Slots = 60;
         // Iron and coal for a day of steel, so the forge crew has something to smelt.
@@ -32,12 +32,12 @@ internal static class WorkerSteps {
         var near = world.Add(ThingKind.Campfire, new Vector2(14, 14));
         world.Add(ThingKind.Campfire, new Vector2(36, 36));
         var forge = world.Add(ThingKind.Reinforced, new Vector2(20, 12));
-        var cutter = AddWorker(world, tree.Pos);
+        var cutter = AddWorker(world, log.Pos);
         cutter.Tool = "steel_axe";
         var pumper = AddWorker(world, forge.Pos);
         var hauler = AddWorker(world, forge.Pos);
-        world.Assign(cutter, tree); world.Assign(pumper, forge); world.Assign(hauler, forge);
-        return new DayCrew(world, tree, chest, near, forge, cutter, pumper, hauler);
+        world.Assign(cutter, log); world.Assign(pumper, forge); world.Assign(hauler, forge);
+        return new DayCrew(world, log, chest, near, forge, cutter, pumper, hauler);
     }
 
     /// <summary>Runs a crew to dusk with a load in the cutter's bag and nowhere to put it, adds a trading post with a worker, and lets them all take the ferry to Town.</summary>

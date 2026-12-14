@@ -145,8 +145,9 @@ public partial class Game {
         var windowPoint = GetViewport().GetFinalTransform() * point;
         int soundsBefore = sounds.Played;
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, ButtonMask = MouseButtonMask.Right, Position = windowPoint, GlobalPosition = windowPoint, Pressed = true });
-        await Until(() => view.PlayerAnimation == ActorAction.SteelChop && sounds.Heard("chop_tree", soundsBefore) && world.Backpack["wood"] > wood,
-            "holding RMB approaching and gathering a tree with the starting axe's steel stroke and chop sound", 8);
+        await Until(() => view.PlayerAnimation == ActorAction.SteelChop && sounds.Heard("chop_tree", soundsBefore) && Hosted.Find(tree.Id) != null,
+            "holding RMB approaching and chopping a tree with the starting axe and chop sound", 8);
+        Require(world.Backpack["wood"] == wood, "chopping a standing tree should leave the Wood in the tree");
         await ReleaseGather(windowPoint);
         var farm = Hosted.Add(ThingKind.Farm, world.Player + new Vector2(-3, 3)); farm.FarmStage = FarmStage.Ripe;
         await Until(() => view.PropOf(farm.Id) is { Shown: true }, "the ripe farm plot appearing", 2);
@@ -340,9 +341,12 @@ public partial class Game {
         point = RightPress(stump.Pos);
         await Until(() => stump.Progress > 0 && view.PlayerAnimation == ActorAction.Dig && (sounds.Heard("dig_earth", soundsBefore) || sounds.Heard("dig_toss", soundsBefore)), "holding RMB on a stump digging at it with the shovel, heard in the soil", 6);
         await Until(() => world.Find(stump.Id) == null && view.Departing == 1, "the stump coming out of the ground, thrown up as it goes", 8);
-        // The tree held 4 wood and its stump 3.
-        await Until(() => world.Backpack["wood"] == wood + 7 && view.Departing == 0 && view.PlayerAnimation != ActorAction.Dig, "the stump's wood in the backpack, its model gone and the digging done", 3);
+        await Until(() => world.Backpack["wood"] == wood + 3 && view.Departing == 0 && view.PlayerAnimation != ActorAction.Dig, "the stump's wood in the backpack, its model gone and the digging done", 3);
         await ReleaseGather(point);
+        var log = world.ThingsOf(ThingKind.Log).Single(t => t.OfTree == tree.Id);
+        var cut = RightPress(log.Pos, .18f);
+        await Until(() => world.Find(log.Id) == null && world.Backpack["wood"] == wood + 7, "cutting the felled Log into four Wood", 8);
+        await ReleaseGather(cut);
         Drop(Hosted, "steel_shovel", 1); Drop(Hosted, "wood", 7);
         await CloseWithEsc(); await WarpAndWait(start);
     }

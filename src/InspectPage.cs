@@ -14,6 +14,7 @@ public static class InspectPage {
         return world.Find(selection.Thing) switch {
             null => new NothingSelectedPage(tools),
             { Kind: ThingKind.Hole } t => new HolePanel(tools, t),
+            { Kind: ThingKind.Log or ThingKind.SteelBeam } t => new HeavyCarryPanel(tools, t),
             { IsResource: true } t => new ResourcePanel(tools, t),
             { Kind: ThingKind.StrawBed } bed => new StrawBedPanel(tools, bed),
             { Kind: ThingKind.Hut } t => new CabinPanel(tools, t),

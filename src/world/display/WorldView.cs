@@ -929,6 +929,7 @@ public partial class WorldView : Node3D {
                     : t.Kind == ThingKind.Pier ? RayPier(origin, direction, drawn, out d)
                     : t.Kind == ThingKind.Stump && PropOf(drawn.Id)?.MangroveRoots is { } stumpRoots
                         ? RayMangroveCut(origin, direction, stumpRoots, out d)
+                    : PropOf(drawn.Id) is HeavyCarryProp load ? load.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is BoatProp boat ? RayBoat(origin, direction, boat, out d)
                     : PropOf(drawn.Id) is CaveBlockageProp blockage ? RayBlockage(origin, direction, blockage, out d)
                     : (t.Kind is ThingKind.Tunnel or ThingKind.TunnelSpot) && PropOf(drawn.Id) is TunnelMarkerProp marker
@@ -1076,6 +1077,7 @@ public partial class WorldView : Node3D {
         }
         ShowCaves(dt);
         SyncThings(dt);
+        if (moved) ShowHeavyCarryHands(dt);
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
         SyncInsideDoorPOV();
@@ -1210,14 +1212,16 @@ public partial class WorldView : Node3D {
             at = shown.At; target = shown.Facing; action = shown.Action; subject = null;
             if (ActorAnimation.SwingsOnTheMove(pulseAction)) pulseRemaining = 0;
         }
+        var heavy = World.HeavyCarry.InHands(World.Me.HeavyCarryId);
+        if (heavy != null) { action = moving ? ActorAction.Walk : ActorAction.Idle; target = heavy.Pos; subject = null; }
         action = WorkPose(action, subject);
-        bool aims = AimsShotgun(World.Me, action, player, door != null);
+        bool aims = heavy == null && AimsShotgun(World.Me, action, player, door != null);
         if (aims) { action = ActorAction.Aim; target = at + Vector2.FromAngle(World.Me.Aim); subject = null; }
         bool stopped = HitStopped(World.Player);
         // By a blow that has just landed the body holds its pose, drawn where the game has it.
-        player.Update(at, action, target, stopped ? 0 : dt, aims || (door?.Backing ?? false),
+        player.Update(at, action, target, stopped ? 0 : dt, heavy != null || aims || (door?.Backing ?? false),
             ActorAnimation.SwingsOnTheMove(action) ? target : null, playedTime: KindlingTime(action, World.Me));
-        if (FirstPerson && door == null &&
+        if (FirstPerson && door == null && heavy == null &&
             action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt or ActorAction.Kindle or ActorAction.Aim) {
             // In first person the body faces the view, including while walking sideways or backward.
             player.Yaw = ActorAnimation.Yaw(FirstPersonForward, player.Yaw);
@@ -1278,10 +1282,12 @@ public partial class WorldView : Node3D {
             if (assignment is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) facing = PierSite.ConstructionTarget(assignment);
             // A passenger looks the way the ferry's bow points: at the landing.
             if (aboard && World.Ferries.Find(worker.Ferry) is FerryState ridden) facing = worker.Pos + World.Ferries.PoseOf(ridden).Bow;
+            var carried = World.HeavyCarry.InHands(worker.HeavyCarryId);
+            if (carried != null) { work = walking ? ActorAction.Walk : ActorAction.Idle; facing = carried.Pos; assignment = null; }
             bool sameAction = state.Action == work;
             bool pickingTunnel = work == ActorAction.SteelMine && assignment?.Kind == ThingKind.Tunnel;
             state.Wade(deck == null ? Wading.Share(World.WaterDepth(worker.Pos)) : 0, dt);
-            state.Update(worker.Pos, work, facing, dt, backing: aboard || atRubble, swingAim: pickingTunnel ? TunnelTerrain.Inward : null,
+            state.Update(worker.Pos, work, facing, dt, backing: carried != null || aboard || atRubble, swingAim: pickingTunnel ? TunnelTerrain.Inward : null,
                 eating: campfire.Eating, playedTime: hop >= 0 ? hop * Ferries.HopSeconds : null);
             if (pickingTunnel || assignment?.Kind == ThingKind.Tunnel && work == ActorAction.Hammer) {
                 float swing = Clocked(entry.WorkClock, worker.TunnelWorkClock, sameAction, dt);
@@ -1491,6 +1497,8 @@ public partial class WorldView : Node3D {
                 at = shown.At; facing = shown.Facing; action = shown.Action; subject = null;
                 if (ActorAnimation.SwingsOnTheMove(other.Pulse)) other.PulseRemaining = 0;
             }
+            var heavy = World.HeavyCarry.InHands(p.HeavyCarryId);
+            if (heavy != null) { action = moving ? ActorAction.Walk : ActorAction.Idle; facing = heavy.Pos; subject = null; }
             action = WorkPose(action, subject);
             state.Wade(WadingAt(p), dt);
             action = ActorAnimation.InWater(action, state.Wading);
@@ -1499,10 +1507,10 @@ public partial class WorldView : Node3D {
                 if (action is ActorAction.Jog or ActorAction.Run && Caves.StanceOf(p) != CaveStance.Standing) action = ActorAction.Walk;
                 facing = p.Pos + Vector2.FromAngle(p.CaveYaw);
             }
-            bool aims = AimsShotgun(p, action, state, door != null);
+            bool aims = heavy == null && AimsShotgun(p, action, state, door != null);
             if (aims) { action = ActorAction.Aim; facing = at + Vector2.FromAngle(p.Aim); subject = null; }
             bool stopped = HitStopped(p.Pos);
-            state.Update(at, action, facing, stopped ? 0 : dt, aims || (door?.Backing ?? steered),
+            state.Update(at, action, facing, stopped ? 0 : dt, heavy != null || aims || (door?.Backing ?? steered),
                 ActorAnimation.SwingsOnTheMove(action) ? facing : null, playedTime: KindlingTime(action, p));
             state.Mark = Mark(subject, state, action);
             other.PulseRemaining = Math.Max(0, other.PulseRemaining - dt);
@@ -1759,6 +1767,7 @@ public partial class WorldView : Node3D {
         state.PickingWall = subject is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel };
         if (subject == null) return null;
         if (action == ActorAction.Rake) return To3(subject.Pos);
+        if (action == ActorAction.CutLog) return RestsAt(subject) + Vector3.Up * HeavyLoad.Of(subject.Kind)!.Value.Height;
         if (action == ActorAction.Hammer && subject.Kind == ThingKind.Tunnel) return TunnelProject.LiningStrike(state.Position);
         if (subject.Kind == ThingKind.Tunnel && action is ActorAction.Mine or ActorAction.SteelMine) {
             if (tunnelView.PickStrike(state.Position) is Vector3 contact) return contact;
@@ -1832,7 +1841,8 @@ public partial class WorldView : Node3D {
         if (inSight && prop != null && action != ActorAction.CutStoneBricks && subject.Kind != ThingKind.Tunnel) prop.Shake = 1;
         // A recipe with a sound of its own is heard in place of its station's.
         // Fitting a mine's frame knocks wood like a bench, and every other blow of each hammer also clinks on a rail.
-        string? sound = action is ActorAction.Mine or ActorAction.SteelMine || action == ActorAction.Hammer && subject.Kind == ThingKind.Tunnel ? "mine_ore"
+        string? sound = action == ActorAction.CutLog ? "chop_tree"
+            : action is ActorAction.Mine or ActorAction.SteelMine || action == ActorAction.Hammer && subject.Kind == ThingKind.Tunnel ? "mine_ore"
             : action == ActorAction.Dig ? "dig_earth"
             : action is ActorAction.Pump or ActorAction.PumpWater ? "bellows_pump"
             : World.Data.Recipes.GetValueOrDefault(subject.Making)?.Sound is { Length: > 0 } made ? made
@@ -1854,6 +1864,7 @@ public partial class WorldView : Node3D {
             case ThingKind.Bench when action == ActorAction.CutStoneBricks && prop is BenchProp bench:
                 Burst(Hit(1), Stone("99988d", .94f), 4, 1.5f, .6f, 9, .034f - .005f * bench.StoneBrickStage);
                 break;
+            case ThingKind.Log: Burst(Hit(.3f), Mat("d9b07a"), 7, 2.6f, .55f, 9, .06f); break;
             case ThingKind.Tree when prop is TreeProp tree:
                 Burst(Hit(1.1f), Mat("d9b07a"), 7, 2.6f, .55f, 9, .06f);
                 Burst(To3(subject.Pos, 3.6f * TreePlanting.BaseScale(subject.Id) * tree.GrowthScale), Mat("5d8a3c"), 3, .6f, 1.8f, 1.2f, .09f);
@@ -1978,7 +1989,8 @@ public partial class WorldView : Node3D {
                 t.Compost, t.Kind == ThingKind.Hut && dark, live);
             if (!live && prop.Seen && prop.Look == look) continue;
             Show(prop, true);
-            if (prop is not BoatProp && prop.Look.Pos != t.Pos) prop.Root.Position = RestsAt(t);
+            if (prop is HeavyCarryProp carried) carried.Place(World, t, live, dt);
+            else if (prop is not BoatProp && prop.Look.Pos != t.Pos) prop.Root.Position = RestsAt(t);
             // A change plays out only where the player was already watching, not on a thing first seen or seen again this frame.
             bool watched = live && prop.Seen && prop.Look.Live;
             // Preview distant shapes and positions without replacing the small details the overhead view remembers.
@@ -2018,6 +2030,37 @@ public partial class WorldView : Node3D {
             foreach (int id in gone) { props[id].Root.QueueFree(); props.Remove(id); }
         }
         FadeCanopies(dt);
+    }
+
+    private void ShowHeavyCarryHands(float dt) {
+        Hold(playerRig, player, World.Me.HeavyCarryId);
+        foreach (var worker in World.Workers)
+            if (crew.TryGetValue(worker.Id, out var drawn)) Hold(drawn.Rig, drawn.State, worker.HeavyCarryId);
+        foreach (var person in World.Players)
+            if (person != World.Me && others.TryGetValue(person.Id, out var other)) Hold(other.Rig, other.State, person.HeavyCarryId);
+
+        void Hold(ActorRig rig, ActorState state, int id) {
+            if (!rig.Root.Visible || World.HeavyCarry.InHands(id) is not Thing load || PropOf(id) is not HeavyCarryProp model) {
+                state.HeavyCarryFeet?.Reset(); return;
+            }
+            var ahead = Vector2.FromAngle(model.Angle);
+            bool far = (state.Position - load.Pos).Dot(Vector2.FromAngle(load.Rotation)) > 0;
+            var foot = HeavyLoad.Of(load.Kind)!.Value.End(model.Center, model.Angle, far);
+            float yaw = ActorAnimation.Yaw(far ? -ahead : ahead, state.Yaw);
+            rig.Root.Position = To3(foot, World.WalkingHeight(foot));
+            rig.Root.Rotation = new Vector3(0, yaw, 0);
+            var gait = state.HeavyCarryFeet ??= new AimGait();
+            gait.Advance(foot, yaw, dt);
+            var pose = state.Pose;
+            float bend = 1 - model.Lift;
+            pose = pose with { Lean = 11 + 29 * bend, Hips = pose.HipHeight - .24f * bend - gait.Dip };
+            rig.HoldHeavyLoad(pose, model.Grip(far, true), model.Grip(far, false), model.Lift);
+            foreach (bool left in (ReadOnlySpan<bool>)[true, false]) {
+                var (at, lift, _) = gait.Boot(left);
+                var ankle = To3(at, World.WalkingHeight(at) + ActorAnimation.AboveSole + lift);
+                rig.PlaceBoot(left, rig.Root.ToLocal(ankle), Basis.Identity);
+            }
+        }
     }
 
     private static void Show(Prop prop, bool shown) {

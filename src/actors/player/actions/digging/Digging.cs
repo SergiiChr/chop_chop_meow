@@ -20,18 +20,39 @@ public partial class World {
         }
     }
 
+    /// <summary>How much work has gone into felling the tree. The remaining Wood stays whole until it becomes a Log.</summary>
+    private static bool FellingDone(Thing tree) => tree.Progress >= Math.Min(tree.Remaining, TreeWood);
+
     /// <summary>
     /// Takes a tree whose last wood is gone out of the world and returns the stump it leaves in its place; the tree falls
     /// away from <paramref name="feller"/>, who landed the last blow.
     /// </summary>
-    internal Thing Fell(Thing tree, Vector2 feller) {
+    internal Thing Fell(Thing tree, Vector2 feller) => Fell(tree, feller, out _);
+
+    private Thing Fell(Thing tree, Vector2 feller, out Thing? log) {
         LeafSpots.TreeFelled(tree);
         S.Things.Remove(tree);
         var stump = Add(ThingKind.Stump, tree.Pos, StumpWood);
         stump.OfTree = tree.Id;
         stump.TreeStage = tree.TreeStage;
         stump.FellToward = (tree.Pos - feller).Angle();
+        log = null;
+        if (tree.Remaining > 0) {
+            var offset = Vector2.FromAngle(stump.FellToward) * 1.8f;
+            var middle = tree.Pos + offset;
+            log = Add(ThingKind.Log, CanStandDry(middle) ? middle : tree.Pos, tree.Remaining, stump.FellToward);
+            log.OfTree = tree.Id;
+        }
         return stump;
+    }
+
+    /// <summary>Works one stroke toward felling a tree and returns the Log on the stroke that fells it.</summary>
+    internal Thing? ChopTree(Thing tree, Vector2 feller, string? tool) {
+        tree.Progress += GatherYield(ThingKind.Tree);
+        Chip(tree, tool);
+        if (!FellingDone(tree)) return null;
+        Fell(tree, feller, out var log);
+        return log;
     }
 
     /// <summary>Whether enough digging has gone into a stump or a bush to bring it out of the ground.</summary>

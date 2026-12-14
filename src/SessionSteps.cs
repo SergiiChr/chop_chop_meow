@@ -171,7 +171,7 @@ public partial class Game {
         float brokeAt = view.Elapsed, leanAtBreak = Mathf.RadToDeg(falling.Falling!.Angle);
         await Until(() => sounds.Heard("tree_crash", soundsBefore), "a felled tree crashing", 4);
         var fall = (view.Elapsed - brokeAt, leanAtBreak, Mathf.RadToDeg(falling.Falling.Angle), Mathf.RadToDeg(falling.Falling.Lands));
-        SetupSteps.RemoveThings(Hosted, t => t == stump); Settle();
+        SetupSteps.RemoveThings(Hosted, t => t == stump || t.Kind == ThingKind.Log && t.OfTree == tree.Id); Settle();
         return fall;
     }
 
