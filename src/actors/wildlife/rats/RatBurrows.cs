@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Godot;
 
 namespace ChopChopMeow;
@@ -13,7 +12,7 @@ public sealed class RatBurrows(World world) {
     private const int Seed = 57341, PlacementTries = 24;
     private static readonly float[] Turns = [.65f, -.65f, 1.55f, -1.55f, 2.35f, -2.35f];
 
-    public IReadOnlyList<RatBurrow> Burrows => world.S.RatBurrows;
+    public ListView<RatBurrow> Burrows => new(world.S.RatBurrows);
 
     /// <summary>The remaining size of a burrow's entrance. Soil gradually fills it in after it is abandoned.</summary>
     public float SizeOf(RatBurrow burrow) => burrow.Rat != null ? 1
