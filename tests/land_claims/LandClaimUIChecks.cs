@@ -29,13 +29,13 @@ public partial class Game {
         await Click(badge);
         Require(landOwnership.Visible && kit.Paused, "The Land ownership toolbar button must open a full-screen map and hold movement.");
         var chart = (LandOwnershipChart)landOwnership.FindChild("land_ownership_chart", true, false)!;
-        await Hover(chart.GlobalPosition + chart.Project(at));
+        await Hover(chart.GetGlobalTransformWithCanvas() * chart.Project(at));
         Require(HasLabel(landOwnership, "Owner · State property") && HasLabel(landOwnership, "Price · 5,000 coins"),
             "an explored Badlands claim should show its owner and its price");
-        await Hover(chart.GlobalPosition + chart.Project(BadlandsTerrain.Point(18, 150)));
+        await Hover(chart.GetGlobalTransformWithCanvas() * chart.Project(BadlandsTerrain.Point(18, 150)));
         Require(!HasLabel(landOwnership, "Owner · State property") && !HasLabel(landOwnership, "Price · 5,000 coins"),
             "hovering over unexplored ground should hide the claim's details");
-        await Hover(chart.GlobalPosition + chart.Project(Terrain.Spawn));
+        await Hover(chart.GetGlobalTransformWithCanvas() * chart.Project(Terrain.Spawn));
         Require(HasLabel(landOwnership, "Owner · Your land"), "The map should show the Valley claim as Your land.");
         await KeyStroke(Key.Escape);
         Require(!landOwnership.Visible, "Escape should close Land ownership.");
