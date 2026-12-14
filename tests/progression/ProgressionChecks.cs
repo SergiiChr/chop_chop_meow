@@ -28,6 +28,7 @@ public static class ProgressionChecks {
         var fresh = new World(data);
         var have = new HashSet<string>(fresh.Backpack.Items.Keys) { "stone", "berries", Water.Liquid, "raw_meat", "nettle" };
         var built = new HashSet<ThingKind>();
+        var heavyCastings = new HashSet<string>();
         bool HasTool(string tool, int tier = 0) => have.Any(id => data.Items[id].Tool == tool && data.Items[id].Tier >= tier);
         for (bool grew = true; grew;) {
             grew = false;
@@ -46,6 +47,11 @@ public static class ProgressionChecks {
             }
             foreach (var (id, b) in data.Buildings)
                 if (b.Cost.Keys.All(have.Contains) && (b.Schematic is not string book || have.Contains(book))) grew |= built.Add(id);
+            if (built.Contains(ThingKind.IndustrialCokeFurnace) && have.Contains(IndustrialCokeFurnace.SteelBar) && have.Contains(BeehiveCokeOven.Coke))
+                foreach (var (item, mold) in data.Castings) {
+                    grew |= (mold.HeavyPart == null ? have : heavyCastings).Add(item);
+                    grew |= have.Add(IndustrialCokeFurnace.Waste);
+                }
             if (built.Contains(ThingKind.Pile) && have.Any(data.IsFood)) grew |= have.Add("fertilizer");
             // Seeds are bought with berry money to start the first plot.
             if (built.Contains(ThingKind.Farm) && data.Farm.Sow.Keys.All(id => have.Contains(id) || data.Market.Buys.ContainsKey(id))) foreach (var item in data.Farm.Yield.Keys) grew |= have.Add(item);
@@ -58,7 +64,9 @@ public static class ProgressionChecks {
                 if (where && r.Inputs.Keys.All(have.Contains)) grew |= have.Add(r.Output);
             }
         }
-        var unreachable = data.Items.Keys.Where(id => id != Inventory.Coins && !data.Market.Buys.ContainsKey(id) && !have.Contains(id)).Concat(data.Buildings.Keys.Where(kind => !built.Contains(kind)).Select(kind => kind.Id())).ToList();
+        var unreachable = data.Items.Keys.Where(id => id != Inventory.Coins && !data.Market.Buys.ContainsKey(id) && !have.Contains(id))
+            .Concat(data.Buildings.Keys.Where(kind => !built.Contains(kind)).Select(kind => kind.Id()))
+            .Concat(data.Castings.Where(mold => mold.Value.HeavyPart != null && !heavyCastings.Contains(mold.Key)).Select(mold => mold.Key)).ToList();
         Require(unreachable.Count == 0, $"everything should be reachable from a fresh start: {string.Join(", ", unreachable)}");
         // Town never takes the tools that make crates, so selling cannot strand the player.
         Require(!data.Market.Sells.Keys.Any(id => id is "stone_chisel" or "wood_hammer"), "bootstrap tools must not be sellable");
