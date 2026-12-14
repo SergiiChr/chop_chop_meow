@@ -32,6 +32,7 @@ public partial class Game {
         await Signaled("land-claims-guest-saw-unlocks");
         Drop(guest, "wood", added);
         Warp(guest, home);
+        Signal("land-claims-returned", guest.Warp.ToString());
     }
 
     private async Task GuestAttemptsAChestOnStateProperty() {
@@ -45,5 +46,7 @@ public partial class Game {
             "the guest receiving the land claim unlocks from the server");
         await CloseWithEsc();
         Signal("land-claims-guest-saw-unlocks");
+        int returnWarp = int.Parse(await Signaled("land-claims-returned"));
+        await Until(() => world.Me.Warp == returnWarp, "the guest seeing their return from the Badlands", 5);
     }
 }
