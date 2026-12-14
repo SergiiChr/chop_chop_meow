@@ -21,10 +21,9 @@ public partial class Game {
 
     private async Task GuestClosesTheFarmValve() {
         int id = int.Parse(await Signaled("irrigation-farm"), CultureInfo.InvariantCulture);
-        var farm = await Until(() => world.Find(id), t => t is { PlumbingInstalled: true } && world.Farms.Soaked(t),
-            "the guest receiving the farm's installed plumbing and soaked soil", 6);
-        Require(farm != null && world.Reaches(farm), "the guest should be able to reach the farm valve");
-        world.Farms.SetValve(farm, closed: true);
+        var farm = await Until(() => world.Find(id), t => t is { PlumbingInstalled: true } && world.Reaches(t) && world.Farms.Soaked(t),
+            "the guest in reach of the farm with its installed plumbing and soaked soil", 6);
+        world.Farms.SetValve(farm!, closed: true);
         await Until(() => world.Find(id) is { FarmValveClosed: true }, "the guest receiving the valve's closed state", 6);
         Signal("irrigation-closed");
     }
