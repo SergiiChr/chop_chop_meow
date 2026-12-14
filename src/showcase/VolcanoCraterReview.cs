@@ -19,7 +19,6 @@ internal static class VolcanoCraterReview {
                 if (!world.MountainStairs.BuildSteps(site)) throw new InvalidOperationException($"Could not build the crater route at {at}.");
                 at = MountainStairSegment.Of(site).Landing;
                 world.Player = at;
-                world.Look();
             }
             world.Player = VolcanoCrater.Center + VolcanoCrater.TowardValley * 2;
             if (scene == "built") {

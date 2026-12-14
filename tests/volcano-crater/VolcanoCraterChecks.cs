@@ -33,6 +33,7 @@ internal static class VolcanoCraterChecks {
         Require(Mathf.IsEqualApprox(world.WalkingHeight(world.Player), 6.6f), "the summit entrance should meet the third landing");
         Drop(world, "steel_pick");
         WalkPlayerTo(world, craterFloor);
+        Require(LandClaims.At(craterFloor) == LandClaims.Starting, "the summit should stand in the starting claim");
         var deposits = world.Things.Where(t => World.ResourceItem(t) == "sulfur").ToArray();
         Require(deposits.Length == 2, "the starting crater should contain two Sulfur deposits");
         foreach (var deposit in deposits) {
@@ -45,8 +46,8 @@ internal static class VolcanoCraterChecks {
         }
         var worker = AddWorker(world, approach);
         string barrel = StockVessel(world, worker.Bag, Barrel.Item, Water.Liquid, Barrel.Capacity);
-        foreach (var at in bases.Skip(1).Append(summit).Append(craterFloor).Append(deposits[0].Pos)) WalkLoadedWorkerTo(world, worker, at);
-        foreach (var at in new[] { craterFloor, summit, bases[2], bases[1], approach }) WalkLoadedWorkerTo(world, worker, at);
+        WalkLoadedWorkerTo(world, worker, deposits[0].Pos, frames: 2600);
+        WalkLoadedWorkerTo(world, worker, approach, frames: 2600);
         Require(Vessels.LitersIn(worker.Bag.Object(barrel)) == Barrel.Capacity, "the worker should keep their load in both directions");
         WalkPlayerTo(world, craterFloor);
         WalkPlayerTo(world, summit);
