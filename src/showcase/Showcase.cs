@@ -101,19 +101,30 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         crew[1].Pos = passage.At(-5.3f, .4f);
         var beam = world.Add(ThingKind.SteelBeam, passage.At(-6.35f), 1, passage.Inward.Angle());
         world.Player = passage.At(-5.5f, -2.4f);
-        if (stage == "delivery") { panel.Select(beam); return; }
+        if (stage == "delivery") {
+            world.Add(ThingKind.Signpost, passage.At(-7.8f, -3.5f));
+            panel.Select(beam);
+            return;
+        }
+        if (stage == "supply") foreach (var w in crew) world.SetDuty(w, mine, JobKind.Mine, false);
         if (!world.HeavyCarry.Start(beam, default, false, mine))
             throw new InvalidOperationException("The review crew could not start its delivery.");
         for (int i = 0; i < 360; i++) {
             world.Tick(.25f, true);
-            if (stage == "supply" && world.Mines.Steel.Supplied(mine) == 1) { panel.Select(mine); return; }
+            if (stage == "supply" && world.Mines.Steel.Supplied(mine) == 1) {
+                view.CameraOn = passage.At(-3.4f);
+                panel.Select(mine);
+                return;
+            }
             if (stage == "fitting" && beam.HeavyCarried && passage.Depth(beam.Pos) > 14) {
                 world.Player = passage.At(passage.Depth(beam.Pos) - 2);
+                view.CameraOn = beam.Pos;
                 panel.Select(mine);
                 return;
             }
             if (stage == "fitted" && MinePassage.Length(mine) > MineSupports.TimberLimit + 1) {
                 world.Player = passage.At(MineSupports.TimberLimit - 3.75f);
+                view.CameraOn = passage.At(MineSupports.TimberLimit - .8f);
                 panel.Select(mine);
                 return;
             }

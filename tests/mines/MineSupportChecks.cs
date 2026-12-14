@@ -85,9 +85,9 @@ internal static class MineSupportChecks {
         Require(world.ThingsOf(ThingKind.SteelBeam).Count == 1, "the Skilled operator must cast a real beam");
         var beam = world.ThingsOf(ThingKind.SteelBeam)[0];
         DeliverSteelBeam(world, mine, beam);
-        Work(world, 90, () => beam.HeavyCarried && passage.Depth(beam.Pos) > 4);
-        Require(beam.HeavyCarried && passage.Depth(beam.Pos) > 4 && firstFitted == 0,
-            "the crew must bring the beam into the mine before it can fit the support");
+        Work(world, 90, () => beam.HeavyCarried && passage.Depth(beam.Pos) > -2.5f);
+        Require(beam.HeavyCarried && passage.Depth(beam.Pos) is > -2.5f and < 0 && firstFitted == 0,
+            "the crew must carry the beam off Supply and toward the portal before it can fit the support");
         world.Deserialize(world.Serialize());
         mine = world.Find(mine.Id)!;
         Work(world, 135, () => MinePassage.Length(mine) > 20);

@@ -8,7 +8,7 @@ internal sealed class MineSteelSupports(World world) {
     internal const string FirstFitted = "first_steel_support_fitted";
     internal const float SupplyDepth = -3.7f;
     internal const float FitSeconds = 3;
-    private const float SupplyReachSquared = .55f * .55f;
+    private const float SupplyReach = .55f;
 
     /// <summary>Runs on the host once for the settlement, after a beam is fitted.</summary>
     internal event Action<Thing, int>? FirstSupportFitted;
@@ -47,7 +47,7 @@ internal sealed class MineSteelSupports(World world) {
         var at = new MinePassage(mine).At(SupplyDepth);
         int count = 0;
         foreach (var beam in world.ThingsOf(ThingKind.SteelBeam))
-            if (!beam.HeavyCarried && beam.Pos.DistanceSquaredTo(at) < SupplyReachSquared) count++;
+            if (!beam.HeavyCarried && beam.Pos.DistanceSquaredTo(at) < SupplyReach * SupplyReach) count++;
         return count;
     }
 
@@ -55,8 +55,9 @@ internal sealed class MineSteelSupports(World world) {
         var supply = passage.At(SupplyDepth);
         foreach (var beam in world.ThingsOf(ThingKind.SteelBeam)) {
             if (beam.HeavyOrderBy != 0) continue;
-            // A carry interrupted by a break or save can be picked up again inside the passage.
-            if (beam.Pos.DistanceSquaredTo(supply) < SupplyReachSquared || passage.Contains(beam.Pos)) return beam;
+            // The route from Supply through the portal can also hold a beam set down for a break or a save.
+            if (beam.Pos.DistanceSquaredTo(supply) < SupplyReach * SupplyReach || passage.Contains(beam.Pos)
+                || passage.Depth(beam.Pos) is >= SupplyDepth and < 0 && Math.Abs(passage.Across(beam.Pos)) < SupplyReach) return beam;
         }
         return null;
     }
