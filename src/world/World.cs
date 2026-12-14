@@ -2229,6 +2229,7 @@ public sealed partial class World {
         box == t.Burner ? FuelBlock(t, item) :
         box == t.Output ? "Things only come out of here." :
         box == t.Inventory && t.Kind == ThingKind.MountainStairs ? "Deliver supplies through the mountain stairs panel." :
+        box == t.Inventory && t is { Kind: ThingKind.Mine, MineStage: MineStage.Open } ? "Use the mine's Supply slot." :
         box == t.Inventory ? HoldBlock(t, item) :
         box == t.Tools ? SlotBlock(t, item) :
         box == t.WeaponService?.Output ? "Things only come out of here." :
