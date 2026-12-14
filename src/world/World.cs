@@ -157,9 +157,11 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int BoatBerth { get; set; }
     /// <summary>Where a farm plot is in its growing cycle.</summary>
     public FarmStage FarmStage { get; set; }
-    /// <summary>Growth seconds left in the liter already in use by the plot.</summary>
+    /// <summary>The fractional part of the soil water reserve. The plot's water slot holds the whole liters.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double FarmWaterFraction { get; set; }
+    /// <summary>The part of one second of wheat growth not yet stored in progress.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double FarmGrowthFraction { get; set; }
+    /// <summary>How long the current crop has been continuously soaked.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double FarmSoakedSeconds { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool FarmValveClosed { get; set; }
     /// <summary>A pile turned into compost: it takes leaves, grass, Organic waste and food and slowly turns them into fertilizer.</summary>
