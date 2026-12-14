@@ -53,7 +53,7 @@ internal sealed class WildlifeModel {
         }
     }
 
-    public void Show(Vector2 position, Vector2 heading, double distance, float walking = 1, float browsing = 0) {
+    public void Show(Vector2 position, Vector2 heading, double distance, float walking = 1, float browsing = 0, DeerPose pose = default) {
         var right = new Vector2(heading.Y, -heading.X);
         float ground = height(position);
         Root.Transform = new Transform3D(new Basis(WorldView.To3(right), Vector3.Up, WorldView.To3(heading)),
@@ -65,22 +65,40 @@ internal sealed class WildlifeModel {
         float steps = (float)(distance % (stride * 4)) / stride;
         float bounce = MathF.Sin(steps * MathF.Tau * 2);
         torso.Position = Vector3.Up * ((n + s) * .5f - ground + .013f * bounce * walking - .10f * browsing);
+        const float boundStride = 2.55f, boundDuty = .39f;
+        float boundPhase = (float)(distance % boundStride) / boundStride;
+        float flight = Mathf.Clamp((boundPhase - boundDuty) / (1 - boundDuty), 0, 1);
+        float airborne = 4 * flight * (1 - flight);
+        float bound = pose.Run * walking;
         Basis slope = Basis.Identity;
         if (footAt == null) {
             slope = GroundBasis((n - s) / (front - back), (e - w) / (across * 2));
-            torso.Basis = slope * new Basis(Vector3.Right, .22f * browsing);
+            var tilt = new Basis(Vector3.Right, .22f * browsing + pose.Pitch - .61f * pose.Rear);
+            torso.Basis = slope * tilt;
             torso.Position -= slope.Y * (.07f * (1 - slope.Y.Y));
+            var plantedHind = new Vector3(0, .08f, back);
+            if (pose.Rear > 0) torso.Position += slope * (plantedHind - tilt * plantedHind);
+            torso.Position += slope.Y * ((.21f * airborne - .06f) * bound - .07f * pose.Pitch);
         } else {
             torso.Rotation = new Vector3(-MathF.Atan2(n - s, front - back), 0, MathF.Atan2(e - w, across * 2));
         }
-        head.Rotation = new Vector3((deer ? .042f : .065f) * bounce * walking + .66f * browsing,
+        head.Rotation = new Vector3((deer ? .042f : .065f) * bounce * walking + .66f * browsing + pose.Head,
             (deer ? .1f : .064f) * walking * MathF.Sin(steps * MathF.Tau * .25f), 0);
         var toAnimal = Root.Transform.AffineInverse();
-        for (int i = 0; i < legs.Length; i++) PlaceLeg(i, distance, position, heading, right, walking, slope, toAnimal);
+        float boundStep = Mathf.Lerp(-.46f, .46f, Mathf.SmoothStep(0, 1, flight));
+        if (boundPhase < boundDuty) boundStep = Mathf.Lerp(.46f, -.46f, boundPhase / boundDuty);
+        for (int i = 0; i < legs.Length; i++)
+            PlaceLeg(i, distance, position, heading, right, walking, slope, toAnimal, pose, bound, boundStep, airborne);
+        if (pose.Fall > 0) {
+            var turn = new Basis(Vector3.Back, pose.Fall * 1.54f);
+            var chest = Vector3.Up * .87f;
+            Root.Position += Root.Basis * (slope * (chest - turn * chest)) - Vector3.Up * (.61f * pose.Fall);
+            Root.Basis *= slope * turn;
+        }
     }
 
     private void PlaceLeg(int i, double distance, Vector2 position, Vector2 heading, Vector2 right,
-        float walking, Basis slope, Transform3D toAnimal) {
+        float walking, Basis slope, Transform3D toAnimal, DeerPose pose, float bound, float boundStep, float airborne) {
         var leg = legs[i];
         bool hind = i >= 2;
         // Left hind, left front, right hind, right front. The middle of stance is under the hip or shoulder.
@@ -100,6 +118,10 @@ internal sealed class WildlifeModel {
         }
         if (walking < 1) at = FootAt(distance + leg.Hip.Z).Position.Lerp(at, walking);
         raised *= walking;
+        if (bound > 0) {
+            at = at.Lerp(FootAt(distance + leg.Hip.Z + boundStep).Position, bound);
+            raised = Mathf.Lerp(raised, .29f * airborne, bound);
+        }
         leg.Hoof.Position = toAnimal * WorldView.To3(at, height(at) + raised);
         float rise = height(at + forward * .035f) - height(at - forward * .035f);
         float tilt = -.20f * raised / lift;
@@ -110,9 +132,18 @@ internal sealed class WildlifeModel {
             var facing = toAnimal.Basis * WorldView.To3(forward);
             leg.Hoof.Rotation = new Vector3(MathF.Atan2(-rise, .07f) + tilt, MathF.Atan2(facing.X, facing.Z), 0);
         }
+        var hip = torso.Transform * leg.Hip;
+        if (!hind && pose.Rear > 0) {
+            // The hind hooves bear the weight while the front pair folds, then strikes out.
+            var folded = new Vector3(0, -.33f, .10f);
+            var extended = new Vector3(0, -.08f, .70f);
+            leg.Hoof.Position = leg.Hoof.Position.Lerp(hip + folded.Lerp(extended, pose.Kick), pose.Rear);
+            leg.Hoof.Basis *= new Basis(Vector3.Right, -1.12f * pose.Kick);
+        }
+        if (pose.Fall > 0)
+            leg.Hoof.Position = leg.Hoof.Position.Lerp(hip + new Vector3(0, -.36f, hind ? -.31f : .22f), pose.Fall);
         var ankle = leg.Hoof.Transform * (Vector3.Up * sole);
         var hock = ankle + slope * new Vector3(0, hockHeight, hind ? -.048f : -.012f);
-        var hip = torso.Transform * leg.Hip;
         var down = hock - hip;
         float length = down.Length();
         var direction = down / length;

@@ -57,6 +57,7 @@ Play accepts Godot arguments after `--`:
 | --- | --- |
 | `--showcase` | Load a populated review fixture instead of a fresh game |
 | `--showcase --valley-deer browse` | Watch a deer browse a berry bush near camp. Use `slope` for the mountain approach, `tracks` for hoofprints the next morning, or `wolves` and `fewer-wolves` for the two wolf populations. |
+| `--showcase --valley-deer hunt` | Try the loaded shotgun on a valley deer on open ground. Use `flee`, `kick` or `charge` to approach a deer and see how it reacts. Add `--deer-auto` to start the encounter for a recording. |
 | `--showcase --wolves` | Add a night ambush to that fixture |
 | `--showcase --food-effects` | Show all four food effects under the needs plate, with second laps on health and hunger |
 | `--showcase --lunch` | Show the crew at lunch with the worker overview open |
@@ -1652,6 +1653,9 @@ Even with wolves in the valley, one or two deer visit from the mountains to feed
 Deer cross steep slopes you cannot walk on. With fewer wolves, more deer come down and stay longer.
 A deer eats a few berries from the bush it reaches and leaves a trail of split hoofprints beside it.
 The hoofprints last through the following morning.
+Select a deer in the world to see its **Aggression** and the reason for it. A lone deer usually bounds away and can outrun you on open ground.
+With another deer nearby, it can stand its ground. Watch for the forelegs coming up before a kick and the stag lowering its antlers before it charges straight ahead.
+A weapon can wound or bring down a valley deer. A deer that falls remains on the ground.
 
 ## Wolves and night
 
@@ -1669,7 +1673,7 @@ A wolf that reaches you stops at biting distance, about a metre off, and waits t
 ### Fighting
 
 A swing keeps the direction you gave it at the start.
-Right-click open ground with a weapon selected to aim at the pointer, or right-click a wolf to aim at the wolf.
+Right-click open ground with a weapon selected to aim at the pointer, or right-click a wolf or valley deer to aim at the animal.
 A shovel still digs and a bug net still catches firebugs with right-click.
 Press Space to attack with either tool, or with any other selected weapon.
 Overhead, Space aims along the held movement keys or, with none held, the way your character faces.

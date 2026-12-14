@@ -61,7 +61,7 @@ Models are assembled from code-built or baked Godot meshes.
   References are the [NPS mule deer](https://www.nps.gov/articles/000/mule-deer.htm),
   [Animal Diversity Web's wild boar](https://www.biokids.umich.edu/critters/Sus_scrofa/) and
   [Muybridge's sow walk](https://www.nga.gov/artworks/220463-plate-number-673-sow-walking).
-- `src/actors/wildlife/deer/display/ValleyDeerView.cs` — deer lower their heads to browse, planting their feet at the bush. Pairs of dark, split hoof marks follow the ground beside a browsed bush.
+- `src/actors/wildlife/deer/display/ValleyDeerView.cs` and `DeerPose.cs` — deer plant their feet to browse, bound when fleeing, rear to kick and lower their antlers to charge. Pairs of dark, split hoof marks follow the ground beside a browsed bush.
 - `src/world/environments/caves/display/CaveRemainsModel.cs` — cached meshes for a stretched-out skeleton, the side-lying curled skeleton at X2, and a skull.
   Loose bones have curved shafts and distinct joint ends, and rest across one another.
 - `src/world/environments/caves/model/CaveRock.cs`, `src/world/environments/caves/display/CaveMesher.cs` — the caves' rock, meshed from the passages' shape in flat

@@ -308,6 +308,7 @@ public sealed class Shotguns(World world) {
         Wound Rolled(Vector2 at) => from.DistanceTo(at) <= CloseRange ? Roll() : Wound.None;
         switch (body) {
             case Wolf wolf: world.Strike(wolf, damage, wound: Rolled(wolf.Pos)); break;
+            case ValleyDeer deer: world.Deer.Strike(deer, damage, from); break;
             case PlayerState player: world.HurtByPlayer(player, damage, Rolled(player.Pos)); break;
             case Worker worker: world.HurtWorker(worker, damage, Rolled(worker.Pos)); break;
             case CaveHunt hunt: world.CaveDens.Shot(hunt, damage, Rolled(hunt.Wolf)); break;
@@ -318,7 +319,7 @@ public sealed class Shotguns(World world) {
         : (Wound)(1 + rolls.Next(4));
 
     /// <summary>
-    /// The first body a pellet meets within <paramref name="reach"/> metres over the ground, and how far off it is: a wolf, another player or a worker on the shooter's own level.
+    /// The first body a pellet meets within <paramref name="reach"/> metres over the ground, and how far off it is.
     /// </summary>
     private object? Nearest(PlayerState shooter, in Flight flight, float reach, out float met) {
         object? nearest = null;
@@ -332,6 +333,16 @@ public sealed class Shotguns(World world) {
                 float top = WolfSnap.InAir(wolf) ? LeapTop : WolfTop;
                 for (int i = 0; i < WolfSections; i++)
                     if (Meets(flight, tail.Lerp(nose, i / (WolfSections - 1f)), WolfBodies.WolfHalfWidth, top, ref met)) nearest = wolf;
+            }
+            float scale = MathF.Sqrt(1 + flight.Slope * flight.Slope);
+            var origin = WorldView.To3(flight.From, flight.Height);
+            var direction = WorldView.To3(flight.Way, flight.Slope) / scale;
+            foreach (var deer in world.Deer.Herd) {
+                if (deer.Activity == DeerActivity.Downed || deer.Pos.DistanceSquaredTo(flight.From) > (met + 1) * (met + 1)) continue;
+                float along = met * scale;
+                if (!DeerBody.Meets(origin, direction, deer.Pos, Ground(deer.Pos), deer.Heading, deer.Activity, ref along)) continue;
+                met = along / scale;
+                nearest = deer;
             }
             foreach (var worker in world.Workers)
                 if (worker.Passage is Passage.None or Passage.ToLanding && worker.WorkState != WorkerWorkState.Underground

@@ -1855,12 +1855,20 @@ public sealed partial class World {
 
     /// <summary>Damages another player, bringing them down with their belongings intact on a killing blow.</summary>
     internal void HurtByPlayer(PlayerState victim, float damage, Wound wound = Wound.None) {
-        var from = Player;
+        HurtInCombat(victim, damage, Player, DeathCause.FriendlyFire, wound);
+    }
+
+    /// <summary>A deer hits the victim where they stand, with the usual combat and recovery rules.</summary>
+    internal void HurtByDeer(PlayerState victim, Vector2 from, float damage) =>
+        HurtInCombat(victim, damage, from, DeathCause.Deer, body: true);
+
+    private void HurtInCombat(PlayerState victim, float damage, Vector2 from, DeathCause cause, Wound wound = Wound.None, bool body = false) {
         using var acting = ActAs(victim);
+        var at = body ? BodyOf(victim) : Player;
         float health = S.Health;
         HurtPlayer(damage);
-        ReportCombatImpact(CombatantKind.Player, victim.Id, Player, HitHeight(victim), victim.CaveFloor, from, health, S.Health, wound: wound);
-        if (S.Health <= 0) Die(DeathCause.FriendlyFire, FallAway(from, Player), wound);
+        ReportCombatImpact(CombatantKind.Player, victim.Id, at, HitHeight(victim), victim.CaveFloor, from, health, S.Health, wound: wound);
+        if (S.Health <= 0) Die(cause, FallAway(from, at), wound);
         else if (Sleep.SleepingAt != 0) Sleep.WakeActor("A hit wakes you.");
     }
 
@@ -1875,7 +1883,7 @@ public sealed partial class World {
             ReportCombatImpact(CombatantKind.Player, player.Id, contact, height, player.CaveFloor, from, health, S.Health);
     }
 
-    private enum DeathCause { Collapse, Blast, FriendlyFire }
+    private enum DeathCause { Collapse, Blast, FriendlyFire, Deer }
 
     /// <summary>
     /// The acting player falls. What they carried waits in a recovery box where they fell, unless a blast tore them
@@ -1898,7 +1906,7 @@ public sealed partial class World {
         var killer = S.Mauled && !Caves.Underground && !blown ? Hunters.FirstOrDefault(w => w.Pinning) : null;
         var downed = killer == null ? Vector2.Zero : S.Actor.DownedToward != Vector2.Zero ? S.Actor.DownedToward : (killer.Pos - Player).Normalized();
         int corpseId = 0;
-        if (!blown && (cause == DeathCause.FriendlyFire || S.Actor.FatalWolfBlow != null || S.Mauled)) {
+        if (!blown && (cause is DeathCause.FriendlyFire or DeathCause.Deer || S.Actor.FatalWolfBlow != null || S.Mauled)) {
             var toward = fallAway != Vector2.Zero ? fallAway
                 : killer == null ? S.Actor.FatalWolfBlow?.Direction ?? Vector2.Down : -downed;
             corpseId = CombatCorpses.Leave(S.Actor, Player, toward, S.Mauled ? Data.RespawnSeconds : 0,

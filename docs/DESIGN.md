@@ -88,7 +88,7 @@ These came from the user; change them only after asking.
 - **Carried items:** never deleted when a worker is reassigned, fired, blocked or rerouted.
 - **Survival:** food, water, day and night, wolves that fear light, sleeping in cabins or straw beds, wages, saves and recovery after death.
 - **Wolves:** the same every night, never stronger or faster with the days; three or four bites bring a healthy player to half health. After the five let out at dusk, one den picked at random lets one more out every hour.
-- **Valley deer:** one or two visit while wolves are plentiful, crossing slopes a player cannot walk on. More stay to feed when wolf numbers fall. Deer browse nearby berry bushes and leave hoofprints through the following morning.
+- **Valley deer:** one or two visit while wolves are plentiful, crossing slopes a player cannot walk on. More stay to feed when wolf numbers fall. Deer browse nearby berry bushes and leave hoofprints through the following morning. They flee approaching players, or defend themselves with another deer nearby.
 - **Canning:** meat stew and jam are canned; raw meat is not, and sells in crates as it is.
 - **Saves:** a save from another version is refused, and no code converts old saves; the user's own save is fixed by hand when asked.
 - **Market:** reached at a trading post; selling lowers a price, which recovers over time; deeper goods are worth more; orders settle when their cart is home from Town by the ferry.
@@ -307,6 +307,7 @@ UI and input:
 | `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river and streams, walkable ground and matching ground heights |
 | `src/world/environments/badlands/model/BadlandsGrowth.cs` | What grows on each square of the Badlands: grass and reeds to draw, and the birches, rocks and bushes a new world gets as real resources, some with dry leaves |
 | `src/actors/wildlife/deer/DeerHabitat.cs`, `src/actors/wildlife/deer/model/ValleyDeer.cs`, `src/actors/wildlife/deer/model/DeerHoofprints.cs` | Valley deer visiting and feeding, each deer's saved identity and movement, and hoofprints at the bush |
+| `src/actors/wildlife/deer/DeerDefense.cs`, `src/actors/wildlife/deer/model/DeerBody.cs`, `src/actors/wildlife/deer/display/DeerPose.cs` | Valley deer fleeing, kicking, charging and falling, the parts a weapon or pointer can meet, and the poses for each stage |
 | `src/actors/wildlife/deer/display/ValleyDeerView.cs`, `src/actors/wildlife/display/WildlifeModel.cs`, `src/actors/wildlife/display/WildlifeShape.cs` | The valley deer and hoofprints, and the model and gait shared with the Badlands wildlife |
 | `src/world/environments/badlands/model/BadlandsWildlife.cs` | Deer and boar routes and each animal's place from the world's clock |
 | `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits set in the walls of the cave's passages, their drawn size and their meshes |
@@ -851,6 +852,7 @@ Wolf eyes glow faintly, so they show in the dark.
 ### Valley deer
 
 Deer enter and leave on five slopes around the valley. While wolves are plentiful, two deer make short visits.
+Two slopes open onto the same part of the valley, where visiting deer sometimes come close enough to defend themselves together.
 Each visit lasts longer and up to five deer can visit when there are fewer wolves.
 During patrols the count is the wolves out plus those due from dens that have yet to open.
 By day and when wolves head home, the count comes from the standing dens.
@@ -858,8 +860,15 @@ A deer looks for berries in reach of its part of the valley and walks up to the 
 It takes up to three berries and leaves hoofprints there until noon of the next day.
 Browsed bushes fruit again on the usual berry regrowth schedule.
 
-The server saves and sends each deer's identity, location, facing, walking distance and activity.
+The server saves and sends each deer's identity, location, facing, distance travelled, health, activity and time left in an action.
 `DeerHabitat.Find` looks up a deer by ID. `DeerHabitat.Browse` takes berries from a reachable surface berry bush and records the hoofprints.
+Selecting a deer shows its **Aggression** and the reason. The server uses that same herd distance to decide whether it flees or holds its ground.
+A fleeing deer bounds faster than a player can sprint on open ground and returns toward its mountain route after putting distance between itself and the nearest pursuer.
+A deer with support can kick with its front hooves. A stag can first lower its antlers and then charge along the direction it faced as it prepared.
+Both attacks damage a player through the usual combat and recovery rules, including a knockback on a hit that leaves them standing.
+`DeerBody` supplies the body sections used to pick, strike or shoot a valley deer. A hit interrupts the deer's attack.
+A fatal hit keeps the deer and its ID in `DeerHabitat.Herd` with zero health and `DeerActivity.Downed`, so the body survives save and load and appears in every window.
+The body cannot fight, browse or add to a nearby deer's Aggression. Its former route stays occupied while the body remains.
 
 ### Player loop
 
@@ -1334,7 +1343,7 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   or a boat, or crawl (`Shotguns.Ready`, `Shotguns.Aims`). The window sends the way it points on the ground and how
   steeply up with each movement report (`PlayerState.Aim`, `PlayerState.AimPitch`), keeps its own, and moves its
   player without `Momentum` (`PlayerControl.ArmedWith`).
-- **Aim.** The window finds the spot under the dot (`WorldView.AimPoint`): in the nearest wolf, worker or other
+- **Aim.** The window finds the spot under the dot (`WorldView.AimPoint`): in the nearest animal, worker or other
   player its line of sight passes through, else on the ground or water it meets, else, looking over the horizon in
   first person, as far off as the player sees. `Shotguns.AimAt` turns that spot into the way and the tilt from the
   muzzles, which are `Shotguns.MuzzleHeight` over the shooter's ground (`Shotguns.Muzzles`); the tilt stays within
@@ -1357,7 +1366,7 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   the ground or the water where it comes down (`PelletEnd.Ground`).
   A shooter standing inside a trunk shoots out of it.
   Nearer than that it stops in the first body it passes through (`Shotguns.Nearest`, `Shotguns.Meets`): a wolf's line
-  of round sections, a worker or another player on the shooter's level, or underground the den's wolf once it stands,
+  of round sections, a valley deer's body, a worker or another player on the shooter's level, or underground the den's wolf once it stands,
   each as high as it stands for a swing (`Swings.TopOf`).
   A player is met where their body is drawn, as a swing meets them: at a cabin's door, along a tug, and, lying pinned,
   at their feet, middle and head (`World.BodyPart`).

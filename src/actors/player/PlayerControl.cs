@@ -610,7 +610,16 @@ public sealed class PlayerControl {
             world.Shotguns.Shoot(way, pitch, gun);
             return;
         }
-        var t = Mode is ClickMode.Normal ? view.PickTunnelFace(at) ?? view.Pick(at) : view.Pick(at);
+        var t = view.Pick(at, out float thingDistance);
+        if (Mode is ClickMode.Normal) {
+            t = view.PickTunnelFace(at) ?? t;
+            if (world.BucketPours.SelectedBucket == null && hotbar.ActiveWeapon() is string weapon && world.ToolKind(weapon) is not ("net" or "shovel") &&
+                view.PickDeer(at, thingDistance, livingOnly: true) is { } deer && view.PickWorker(at, thingDistance) == null) {
+                gathering = null; lifting = null;
+                UseSelected(deer.Pos);
+                return;
+            }
+        }
         if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.TunnelSpot or ThingKind.TunnelFuse }
             || t is { Kind: ThingKind.Tunnel, TunnelStage: not TunnelStage.UtilityTunnel }) { gathering = null; lifting = null; panel.Select(t); return; }
         // With a bug net selected a right click on a firebug swings at it, as one on open ground swings toward the pointer.
@@ -686,6 +695,7 @@ public sealed class PlayerControl {
         if (Mode is ClickMode.Assign assign) { AssignGather(assign, t); return; }
         var w = view.PickWorker(at, thingDistance);
         if (w != null) panel.Select(w);
+        else if (Mode is ClickMode.Normal && view.PickDeer(at, thingDistance) is { } deer) kit.Notify(world.Deer.Inspect(deer));
         else if (t != null) ClickThing(t);
         else panel.Close();
     }

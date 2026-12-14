@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Threading.Tasks;
+using Godot;
 using static Checks;
 using static DeerSteps;
 using static SetupSteps;
@@ -8,6 +9,8 @@ namespace ChopChopMeow;
 
 public partial class Game {
     private NetScene DeerNetScene => new("valley-deer", null, HostSharesDeerVisit, GuestSeesDeerVisit);
+    private NetScene DeerHuntingNetScene => new("deer-hunting", null, HostSharesDownedDeer, GuestInspectsAndShootsDeer);
+    private static readonly Vector2 DeerHuntingGround = Terrain.Point(105, 0);
 
     private async Task HostSharesDeerVisit(PlayerState guest) {
         var bush = PutBushInDeerHabitat(Hosted);
@@ -26,5 +29,48 @@ public partial class Game {
             world.Deer.Hoofprints.Any(mark => mark.Bush == bushId && mark.Pos.DistanceTo(bush.Pos) < 1.25f),
             "the guest receiving the moving deer, browsed bush and hoofprints", 8);
         Signal("valley-deer-seen");
+    }
+
+    private async Task HostSharesDownedDeer(PlayerState guest) {
+        var (home, guestHome, oldSlot, oldActive) = (Hosted.Player, guest.Pos, guest.HotbarSlots[8], guest.ActiveHotbar);
+        string gun = GiveShotgun(Hosted, guest, Shotguns.Barrels);
+        SetHotbarSlot(guest, 8, gun);
+        guest.Pos = DeerHuntingGround - NetSwingAim * 5.4f; guest.Warp++;
+        Hosted.Me.Pos = guest.Pos - NetSwingAim * 3; Hosted.Me.Warp++;
+        RemoveThings(Hosted, thing => thing.Pos.DistanceSquaredTo(DeerHuntingGround) < 8 * 8 && !thing.IsPage);
+        var deer = Hosted.Deer.Herd[0];
+        StandDeer(Hosted, deer, DeerHuntingGround);
+        Signal("deer-hunting-target", deer.Id.ToString());
+        await Until(() => deer.Activity == DeerActivity.Downed, "the guest's shot leaving a downed deer on the server", 10);
+        await Until(() => world.Deer.Find(deer.Id)?.Activity == DeerActivity.Downed, "the downed deer in the host's window");
+        await Signaled("deer-hunting-down");
+        Drop(guest, gun); SetHotbarSlot(guest, 8, oldSlot);
+        Hosted.As(guest, () => Hosted.SelectHotbar(oldActive));
+        guest.Pos = guestHome; guest.Warp++;
+        Hosted.Me.Pos = home; Hosted.Me.Warp++;
+        Signal("deer-hunting-home", GD.VarToStr(guestHome));
+        await Signaled("deer-hunting-returned");
+    }
+
+    private async Task GuestInspectsAndShootsDeer() {
+        int id = int.Parse(await Signaled("deer-hunting-target"));
+        await CloseWithEsc();
+        await Until(() => world.Player.DistanceTo(DeerHuntingGround - NetSwingAim * 5.4f) < .1f &&
+            Shotguns.Is(world.HotbarItem(8)) && world.Deer.Find(id)?.Pos == DeerHuntingGround,
+            "the guest standing near the same deer with a loaded shotgun");
+        await KeyStroke(Key.Key9);
+        await Until(() => player.ArmedWith == world.HotbarItem(8) &&
+            view.PickDeer(view.Screen(DeerHuntingGround, DeerBody.ChestHeight), float.MaxValue)?.Id == id,
+            "the guest ready to shoot the deer drawn under the pointer");
+        int posted = messages.Posted;
+        await Click(view.Screen(DeerHuntingGround, DeerBody.ChestHeight));
+        await Until(() => messages.Posted > posted && messages.Last == "Aggression: Low · Alone.", "the clicked deer showing its Aggression and reason");
+        await RightClick(DeerHuntingGround, DeerBody.ChestHeight);
+        await Until(() => world.Deer.Find(id) is { Activity: DeerActivity.Downed, Health: 0 }, "the guest seeing that same deer downed", 10);
+        Signal("deer-hunting-down");
+        var home = GD.StrToVar(await Signaled("deer-hunting-home")).AsVector2();
+        await Until(() => world.Player.DistanceTo(home) < .05f && player.ArmedWith == null,
+            "the guest's window restoring their previous position and putting the shotgun away");
+        Signal("deer-hunting-returned");
     }
 }

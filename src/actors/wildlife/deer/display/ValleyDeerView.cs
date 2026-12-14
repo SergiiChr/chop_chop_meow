@@ -31,6 +31,15 @@ internal sealed class ValleyDeerView {
         hoofprints.Clear();
     }
 
+    internal ValleyDeer? Pick(World world, Vector3 origin, Vector3 direction, ref float nearest, bool livingOnly) {
+        ValleyDeer? best = null;
+        foreach (var deer in world.Deer.Herd) {
+            if (livingOnly && deer.Activity == DeerActivity.Downed) continue;
+            if (models[deer.Route].Meets(deer, origin, direction, ref nearest)) best = deer;
+        }
+        return best;
+    }
+
     public void Update(World world, float dt, bool visible, bool firstPerson) {
         group.Visible = visible;
         if (!visible) return;
@@ -105,6 +114,8 @@ internal sealed class ValleyDeerView {
         private Vector2 pos;
         private double distance, strideDistance;
         private float ground, heading, walking, browsing;
+        private float left, run, pitch, head;
+        private DeerActivity activity;
         public bool Seen { get; set; }
 
         public DeerModel(Node3D scene) {
@@ -120,6 +131,10 @@ internal sealed class ValleyDeerView {
             doe.Root.Visible = stag.Root.Visible = false;
         }
 
+        internal bool Meets(ValleyDeer deer, Vector3 origin, Vector3 direction, ref float nearest) =>
+            id == deer.Id && (doe.Root.Visible || stag.Root.Visible) &&
+            DeerBody.Meets(origin, direction, pos, ground, heading, deer.Activity, ref nearest);
+
         public void Show(ValleyDeer deer, World world, float dt, bool firstPerson) {
             Seen = true;
             bool browse = deer.Activity == DeerActivity.Browsing;
@@ -129,6 +144,10 @@ internal sealed class ValleyDeerView {
                 strideDistance = deer.Distance;
                 ground = TerrainView.CliffHeight(pos);
                 (walking, browsing) = (0, browse ? 1 : 0);
+                activity = deer.Activity;
+                left = deer.Until - world.Time;
+                var initial = DeerPose.At(activity, left);
+                (run, pitch, head) = (initial.Run, initial.Pitch, initial.Head);
             } else {
                 // A window with a server gets steps in groups. Ease its display between those positions.
                 float blend = world.Remote ? 1 - MathF.Exp(-16 * dt) : 1;
@@ -142,6 +161,9 @@ internal sealed class ValleyDeerView {
                 heading = Mathf.RotateToward(heading, deer.Heading, dt * 8);
                 walking = Mathf.MoveToward(walking, moving && !browse ? 1 : 0, dt * 4);
                 browsing = Mathf.MoveToward(browsing, browse ? 1 : 0, dt * 2.8f);
+                float serverLeft = deer.Until - world.Time;
+                left = activity == deer.Activity && world.Remote ? Mathf.Lerp(left - dt, serverLeft, blend) : serverLeft;
+                activity = deer.Activity;
             }
             var model = deer.Antlers ? stag : doe;
             (deer.Antlers ? doe : stag).Root.Visible = false;
@@ -149,7 +171,11 @@ internal sealed class ValleyDeerView {
             if (!model.Root.Visible) return;
             float dip = Mathf.SmoothStep(0, 1, browsing);
             if (browse) dip *= .94f + .06f * MathF.Cos(deer.Until * 3 - world.Time * 11);
-            model.Show(pos, Vector2.Right.Rotated(heading), strideDistance, walking, dip);
+            var pose = DeerPose.At(activity, left);
+            run = Mathf.MoveToward(run, pose.Run, dt * 7);
+            pitch = Mathf.MoveToward(pitch, pose.Pitch, dt * 2.4f);
+            head = Mathf.MoveToward(head, pose.Head, dt * 3.6f);
+            model.Show(pos, Vector2.Right.Rotated(heading), strideDistance, walking, dip, pose with { Run = run, Pitch = pitch, Head = head });
         }
     }
 }
