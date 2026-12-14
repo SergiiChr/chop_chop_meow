@@ -184,8 +184,8 @@ public sealed class Thing {
     /// <summary>Whether it is a page of the diary lying in the world.</summary>
     [JsonIgnore] public bool IsPage => Diary.IsPage(Kind);
     /// <summary>
-    /// Whether it is part of the ground everyone shares, apart from firebugs, pages, boats and human corpses.
-    /// Such a thing stops building, laying and growing where it is, marks the ground and is remembered under fog.
+    /// Whether it marks the ground and takes up space for building, laying and growing.
+    /// Ore deposits in a mine leave the floor clear.
     /// </summary>
     [JsonIgnore] public bool TakesGround => MineDepositOf == 0 && !Roams && !IsPage && Kind is not (ThingKind.Boat or ThingKind.HumanCorpse);
     /// <summary>Whether a player takes it in one go once they reach it: a loose piece or a page.</summary>

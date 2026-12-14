@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 public static class MineOre {
     internal const int SurfaceDeposit = 64;
     internal const int ExposedDeposit = 134;
-    private static readonly int[] ExposureLayers = [4, 13, 24, 38, 53, 70, 89, 108];
+    private static readonly int[] ExposureLayers = [4, 13, 24, 38, 53, 70, 89, MinePassage.ExcavationLimit];
 
     /// <summary>The most of each item recoverable by working the entire mine at this cliff, before any mining or losses.</summary>
     public static IReadOnlyDictionary<string, int> MaximumRecoverableAt(Cliff cliff) =>

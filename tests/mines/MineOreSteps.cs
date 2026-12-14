@@ -6,7 +6,8 @@ using static SetupSteps;
 internal static class MineOreSteps {
     public static void ExcavateLayer(World world, Thing mine) {
         var passage = new MinePassage(mine);
-        world.Player = passage.At(passage.OpenLength - .82f);
+        world.Player = passage.At(passage.OpenLength - MinePassage.StandBack);
+        Require(world.CanStand(world.Player), $"the passage must be walkable up to its face at {passage.OpenLength} m");
         world.ResetGather();
         int depth = mine.MineExcavated;
         world.Gather(mine, 2);
