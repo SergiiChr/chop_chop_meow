@@ -77,6 +77,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     /// </summary>
     private void Stage() {
         if (Launch.Value("--coke-oven") is string oven) { CokeOvenReview.Stage(world, view, panel, ui, oven); return; }
+        if (Launch.Value("--industrial-coke-furnace") is string furnace) { view.AddChild(new IndustrialCokeFurnaceReview(world, view, panel, ui, furnace)); return; }
         if (Launch.Has("--worker-safety")) { new WorkerSafetyReview().Stage(world, view, panel); return; }
         if (Launch.Value("--den-down") is string down) world.S.DensDestroyed |= 1 << int.Parse(down) - 1;
         if (Launch.Has("--heavy-carry")) {

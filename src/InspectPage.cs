@@ -25,6 +25,7 @@ public static class InspectPage {
             { Kind: ThingKind.TunnelFuse } t => new ChargePanel(tools, t),
             { Kind: ThingKind.Pier } t => new PierPanel(tools, t),
             { Kind: ThingKind.Farm } t => new FarmPanel(tools, t),
+            { Kind: ThingKind.IndustrialCokeFurnace } t => new IndustrialCokeFurnacePanel(tools, t),
             { Kind: ThingKind.BeehiveCokeOven } t => new BeehiveCokeOvenPanel(tools, t),
             { Kind: ThingKind.Campfire } t => new CampfirePanel(tools, t),
             { Kind: ThingKind.Boat } t => new BoatPanel(tools, t),

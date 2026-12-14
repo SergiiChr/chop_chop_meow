@@ -77,6 +77,7 @@ public static class SimulationChecks {
         MedicalLeaveChecks.Run(data);
         WorkerSafetyChecks.Run(data);
         CokeOvenChecks.Run(data);
+        IndustrialCokeFurnaceChecks.Run(data);
         WageChecks.Run(data);
         RecoveryChecks.Run(data);
         DeathChecks.Run(data);

@@ -25,6 +25,8 @@ public sealed class Construction(World world) {
         [ThingKind.Hut] = [(BarrelHaul.LadderApproach, "Leave dry, open ground at the cabin's ladder.")],
         [ThingKind.Reinforced] = [(World.BellowsStand, "Leave dry, open ground at the furnace's bellows."), (GlassBlowing.BlowStand, "Leave dry, open ground in front of the furnace for the glass blower.")],
         [ThingKind.Packer] = [(World.PackStand, "Leave dry, open ground where the packer stands.")],
+        [ThingKind.IndustrialCokeFurnace] = [(IndustrialCokeFurnace.RefillStand, "Leave dry, open ground at the refill chute."),
+            (IndustrialCokeFurnace.PourStand, "Leave dry, open ground at the ladle handle.")],
         [ThingKind.BeehiveCokeOven] = [(BeehiveCokeOven.LoadingStand, "Leave dry, open ground at the oven’s loading steps.")],
     };
 
@@ -124,6 +126,7 @@ public sealed class Construction(World world) {
         }
         if (WorkSpots.TryGetValue(kind, out var spots))
             foreach (var (spot, block) in spots) if (below ? !world.Caves.Open(p + spot.Rotated(rotation)) : !world.CanStandDry(p + spot.Rotated(rotation))) return block;
+        if (kind == ThingKind.IndustrialCokeFurnace && !DryFootprint(p, IndustrialCokeFurnace.Footprint)) return "Leave dry, open ground under the furnace and mold.";
         if (kind == ThingKind.BeehiveCokeOven && !DryFootprint(p, BeehiveCokeOven.Footprint)) return "Leave dry, open ground for the whole oven.";
         if (!below && kind == ThingKind.Reinforced && !DryFootprint(p + World.BellowsFootprintOffset.Rotated(rotation), World.BellowsFootprintRadius))
             return "Leave dry, open ground under the furnace's bellows.";
@@ -261,6 +264,7 @@ public sealed class Construction(World world) {
     private string? DismantleBlock(Thing t) {
         if (t.Kind == ThingKind.Tunnel) return "The tunnel is part of the cliff.";
         if (t.CokeOvenLoading != null) return "Wait until the hatch is clear.";
+        if (t.Casting != null) return "Finish the casting before taking down the furnace.";
         if (t.Kind == ThingKind.Pier && world.Piers.DismantleBlock(t) is string pierBlock) return pierBlock;
         foreach (var w in world.Workers) if (BarrelHaul.OnLadderOrRoof(w, t)) return "Wait for the worker to come down the ladder.";
         foreach (var p in world.S.Players) if (p.Sheltered == t.Id || p.Door != Doorway.None && p.DoorCabin == t.Id) return "Someone is inside. It can come down once they step out.";

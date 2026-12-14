@@ -109,6 +109,7 @@ public partial class WorldView : Node3D {
     private FirstPersonSky? previewSky;
     private Node3D scene = null!, valleyGround = null!;
     private BeehiveCokeOvenView cokeOvens = null!;
+    private IndustrialCokeFurnaceView cokeFurnaces = null!;
     private BadlandsView badlands = null!;
     private TunnelView tunnelView = null!;
     private TunnelLightView tunnelLight = null!;
@@ -341,6 +342,8 @@ public partial class WorldView : Node3D {
         scene = new Node3D(); AddChild(scene);
         cokeOvens = new BeehiveCokeOvenView(this, scene);
         WorkerSafetyIncidentShown += cokeOvens.ShowFall;
+        cokeFurnaces = new IndustrialCokeFurnaceView(this);
+        WorkerSafetyIncidentShown += cokeFurnaces.Incident;
         people = new Node3D(); AddChild(people);
         marks = new Node3D(); AddChild(marks);
         caves = new CaveView(); AddChild(caves);
@@ -942,6 +945,7 @@ public partial class WorldView : Node3D {
                     : t.Kind == ThingKind.Stump && PropOf(drawn.Id)?.MangroveRoots is { } stumpRoots
                         ? RayMangroveCut(origin, direction, stumpRoots, out d)
                     : PropOf(drawn.Id) is HeavyCarryProp load ? load.Pick(origin, direction, out d)
+                    : PropOf(drawn.Id) is IndustrialCokeFurnaceProp furnace ? furnace.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is BoatProp boat ? RayBoat(origin, direction, boat, out d)
                     : PropOf(drawn.Id) is CaveBlockageProp blockage ? RayBlockage(origin, direction, blockage, out d)
                     : (t.Kind is ThingKind.Tunnel or ThingKind.TunnelSpot) && PropOf(drawn.Id) is TunnelMarkerProp marker
@@ -2389,6 +2393,17 @@ public partial class WorldView : Node3D {
                 bush.Fruit.Visible = berryStage > 0;
                 if (berryStage > 0) bush.Fruit.Mesh = bush.Stages[berryStage - 1];
                 prop.Body.Scale = new Vector3(1 + wobble * .04f, 1 - wobble * .03f, 1 + wobble * .04f);
+                break;
+            case IndustrialCokeFurnaceProp casting:
+                float castingHeat = casting.Burning(live && t.Casting?.Phase is CastingPhase.Melting or CastingPhase.Molten or CastingPhase.Pouring, dt);
+                ShowGlow(casting.Glow, castingHeat);
+                casting.Light.LightEnergy = castingHeat * (1.6f + flicker * .24f) * (.45f + night);
+                Smoke(casting, castingHeat > 0, dt, FurnaceSmoke);
+                ActorRig? operatorRig = live && t.Casting is { OperatorId: > 0 } run
+                    ? run.Worker ? crew.GetValueOrDefault(run.OperatorId).Rig
+                        : run.OperatorId == World.Me.Id ? playerRig : others.GetValueOrDefault(run.OperatorId)?.Rig
+                    : null;
+                cokeFurnaces.Update(t, casting, operatorRig, t.Casting, live);
                 break;
             case BeehiveCokeOvenProp oven:
                 float coking = oven.Burning(live && t.Processing, dt);

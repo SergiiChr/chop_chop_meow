@@ -64,6 +64,7 @@ These came from the user; change them only after asking.
   Backpack tooltips omit the standard pickup hints. A stack's count stays on the slot badge. Item descriptions also show in the Recipe map details.
 - **Mining:** coal, iron and tin deposits need a carried pickaxe; loose pieces need no tool. A pickaxe hit on rock or ore chips a loose piece off one time in twenty, so loose iron exists only from mining.
 - **Beehive coke oven:** a player or worker tips in Coal through the top hatch. The batch finishes alone. Skilled operators eliminate the worker’s risk of a fatal fall.
+- **Industrial coke furnace:** the Metalworking book teaches the plan. Coke melts Steel bars for large parts. The player or a worker tips in the charge and pours into the mold. Skilled workers eliminate refill burns, defective castings and spills. A spill can burn anyone close to the mold and leaves Steel waste.
 - **Fuel:** iron and tin smelt over coal or charcoal; wood only cooks food and makes charcoal. Charcoal cannot substitute for coal in steel.
 - **Steel:** needs iron, coal, a reinforced furnace and active bellows heat. Two assigned workers divide bellows and hauling.
 - **Glass jars:** need 5 sand, coal fuel, one steel pipe fitted to the reinforced furnace, and two operators.
@@ -284,6 +285,8 @@ UI and input:
 | `src/actors/workers/safety/` | Station warnings and workplace incidents, with their effects on workers |
 | `src/trade/schematics/` | Metalworking book orders, reading and the settlement’s knowledge of schematic plans |
 | `src/buildings/coke_oven/` | The Beehive coke oven, its loading steps and hatch, and the loading, firing and fall presentation |
+| `src/buildings/industrial_coke_furnace/` | The furnace charge, molds, spills, worker jobs, controls and animation |
+| `src/showcase/IndustrialCokeFurnaceReview.cs` | Exported-game fixtures that operate the furnace and show each outcome |
 | `src/showcase/CokeOvenReview.cs` | Beehive coke oven review fixtures for the player, an ordinary or Skilled loader, and a fatal slip |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
@@ -1896,6 +1899,17 @@ A fall loses the worker and that load. The safety report shows the slip, impact 
 A Skilled worker skips the risk, and the player can load safely.
 
 `Construction.PlanKnown` keeps the plan off the Plans page and refuses direct placement until the schematic progression grants it.
+The Industrial coke furnace takes Steel bars and Coke through its input slots. Players approach the refill chute and ladle handle separately.
+The server advances the saved `CastingRun` through refill, melt and pour. The completed refill consumes one charge.
+An interrupted pour leaves the charge molten, and an interrupted remelt leaves the defective casting in the mold.
+A defective casting reuses its Steel bars and consumes fresh Coke. A spill yields Steel waste and reports burns through `WorkerSafety.Report`.
+The furnace and its operator keep their own state on the server, and the existing thing updates send the current phase and progress to every window.
+
+A `CastingPattern` in `GameData.Castings` describes the Steel bars, Coke and melt time for one mold.
+A mold with a heavy part emits one world object at the mold, using `HeavyLoad.Of` for its load and dimensions.
+A mold with an inventory part puts one unit of the pattern's item in the furnace's output slots.
+The Steel beam mold must be clear before another charge is poured.
+
 Both coke buildings use the Metalworking book as their schematic. `Schematics.ReachTimberLimit` is the call for the mining change when it opens the steel-support goal.
 The Metalworking listing uses `TradeDef.SchematicGoal` and delivers the book through the regular Town order and mailbox.
 The Goal Log keeps Buy the book visible, adds Read the book once the cart unloads and shows the oven build after any member reads the carried copy.

@@ -134,6 +134,14 @@ public sealed class PlayerControl {
             world.CokeOven.Load, "No clear path to the oven’s loading steps.");
     }
 
+    /// <summary>Walks to the refill chute or ladle handle and starts the chosen casting step.</summary>
+    internal void OperateCokeFurnace(Thing furnace, CastingAction action) {
+        if (kit.Paused || action == CastingAction.None) return;
+        cabinApproach.Cancel();
+        interactionApproach.Start(furnace, IndustrialCokeFurnace.Stand(furnace, action), world.CokeFurnace.AtStand(furnace, action),
+            station => world.CokeFurnace.Operate(station, action), "No clear path to the furnace work spot.");
+    }
+
     /// <summary>Walks to the spot for working a recipe at a station, even from within reach; a recipe that needs nobody there leaves the player where they are.</summary>
     internal void WalkToWork(Thing station, string recipe) {
         if (kit.Paused || world.Occupied || world.Sheltered != 0 || world.WorkSpot(station, recipe) is not Vector2 spot) return;

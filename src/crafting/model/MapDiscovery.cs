@@ -63,6 +63,7 @@ public sealed class MapDiscovery {
 
     /// <summary>Building plans count as made once built, and items once had.</summary>
     private bool Made(string item) => item == Lanterns.FirebugLantern ? firebugLanternSeen || world.Reached(item)
+        : world.Data.Castings.ContainsKey(item) ? world.HadItself(item)
         : world.Data.IsBuilding(item) ? world.Reached(item) : world.Data.Items.ContainsKey(item) && world.Had(item);
 
     /// <summary>
@@ -72,6 +73,7 @@ public sealed class MapDiscovery {
     /// </summary>
     private bool Shown(string item) {
         var data = world.Data;
+        if (data.Castings.ContainsKey(item)) return world.Reached(ThingKind.IndustrialCokeFurnace.Id());
         if (data.Sources.TryGetValue(item, out var source) && source.MapName != null) {
             string baseItem = source.From[0];
             return Made(baseItem) || Shown(baseItem);

@@ -268,6 +268,10 @@ public static class WorldModels {
                 if (prop is HutProp hut) hut.RoofBarrel.Visible = true;
                 if (prop is LanternProp lantern) lantern.Model.Sync(Lanterns.Capacity, 0);
                 if (prop is ForgeProp forge) forge.Blowing.Warm();
+                if (prop is IndustrialCokeFurnaceProp casting) {
+                    casting.Pan.Show(); casting.Defective.Show(); casting.Glow.Show(); casting.Stream.Show();
+                    casting.FilledMold.Show(); casting.ReturnFrame.Show(); casting.WasteOnGround.Show();
+                }
                 if (prop is BeehiveCokeOvenProp oven) { oven.Glow.Show(); oven.Pan.Show(); }
                 if (prop is FarmProp farm) {
                     farm.Crops[0].Visible = id != 0;
@@ -395,6 +399,7 @@ public static class WorldModels {
         ThingKind.CaveAshes => [new Hit(.7f, 0, .5f)],
         ThingKind.Water => new[] { new Hit(1.2f, 0, .5f) },
         ThingKind.Furnace => new[] { new Hit(.72f, 0, 1.15f) },
+        ThingKind.IndustrialCokeFurnace => [new Hit(1.4f, 0, 1.10f), new Hit(.61f, 1.10f, 1.69f)],
         ThingKind.BeehiveCokeOven => [new Hit(1.06f, 0, .68f), new Hit(.64f, .68f, BeehiveCokeOven.HatchHeight)],
         ThingKind.Reinforced => new[] { new Hit(.95f, 0, 1.45f) },
         ThingKind.Hut => new[] { new Hit(1.6f, 0, 3.4f) },
@@ -468,6 +473,7 @@ public static class WorldModels {
             // The lake is the drinking spot; this thing only provides the hit area.
             case ThingKind.Water: prop = new Prop(); break;
             case ThingKind.Furnace: prop = BlockFurnace(); break;
+            case ThingKind.IndustrialCokeFurnace: prop = new IndustrialCokeFurnaceProp(); break;
             case ThingKind.BeehiveCokeOven: prop = new BeehiveCokeOvenProp(); break;
             case ThingKind.Reinforced: prop = DrumForge(); break;
             case ThingKind.Pump: prop = new WaterPumpProp(); break;
@@ -562,6 +568,8 @@ public static class WorldModels {
             case "boat": return Build(new Thing { Kind = ThingKind.Boat }).Root;
             // Loose iron left the world, but its lump still makes the iron ore icon.
             case "iron_ore": { var lump = new Node3D(); LooseOre(lump, "loose_iron", 0, "a35a2e", "8b4f2b"); return lump; }
+            case IndustrialCokeFurnace.Beam: return Build(new Thing { Kind = ThingKind.SteelBeam }).Root;
+            case IndustrialCokeFurnace.Waste: return IndustrialCokeFurnaceProp.WasteIcon();
             case BeehiveCokeOven.Coke: { var coke = new Node3D(); Add(coke, BeehiveCokeOvenShape.CokePieces, BeehiveCokeOvenShape.Coke, Vector3.Zero); return coke; }
             case "charcoal": { var heap = new Node3D(); Add(heap, CharcoalShape.Heap, CharcoalShape.Material, Vector3.Zero); return heap; }
             case "coal" or "tin_ore": return Build(new Thing { Kind = id == "coal" ? ThingKind.LooseCoal : ThingKind.Tin }).Root;
