@@ -319,6 +319,7 @@ public partial class Game {
         var details = panel.Details.Shown!;
         Require(details.FindChild("tooltip_title", true, false) is Label { Text: "Iron bar" } && details.FindChild("requires", true, false) != null,
             "The details must use the shared title and retain the recipe requirements.");
+        Require(HasMouseShortcut(details, "Recipe map", "Alt +"), "The details must show how to open the Recipe map.");
         Require(!HasLabel(details, "Make 1") && !HasLabel(details, "Undo 1") && !HasLabel(details, "Shift = X5") && !HasLabel(details, "Ctrl = X10"),
             "The details must leave the crafting shortcuts on the Craft button.");
         await Click("craft_charcoal");
@@ -340,13 +341,15 @@ public partial class Game {
         var furnace = Hosted.Add(ThingKind.Furnace, world.Player + new Vector2(1, 0));
         await ClickOn(furnace);
         var craft = (ItemSlot)Named("craft_button")!;
-        Require(craft.Icon != null && craft.Text == ">>", "The Craft button must show a hammer icon followed by two chevrons.");
+        Require(craft is { Icon: not null, Text: ">>", AccessibilityName: "Craft" },
+            "The Craft button must show a hammer and two chevrons with the accessible name Craft.");
         var tooltip = craft.Popup!();
         AddChild(tooltip);
         try {
-            Require(HasLabel(tooltip, "Craft") && HasMouseShortcut(tooltip, "Make 1") && HasMouseShortcut(tooltip, "Undo 1", right: true)
+            Require(tooltip.FindChild("tooltip_title", true, false) is Label { Text: "Craft" }
+                && HasMouseShortcut(tooltip, "Make 1") && HasMouseShortcut(tooltip, "Undo 1", right: true)
                 && HasLabel(tooltip, "Shift = X5") && HasLabel(tooltip, "Ctrl = X10"),
-                "The Craft button's tooltip must show how to add and remove waiting batches.");
+                "The Craft button's tooltip must name the action and show how to add or remove waiting batches.");
         } finally { tooltip.QueueFree(); }
         Rect2 button = craft.GetGlobalRect(), time = OnPage("batch_time")!.GetGlobalRect(), bar = OnPage("progress")!.GetGlobalRect();
         Require(button.End.Y <= time.Position.Y && time.End.Y <= bar.Position.Y && Mathf.Abs(button.GetCenter().X - bar.GetCenter().X) <= 1,

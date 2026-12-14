@@ -6,6 +6,7 @@ namespace ChopChopMeow;
 
 /// <summary>The Craft button shared by the hand and station process rows, with the waiting batch count on its corner.</summary>
 internal static class CraftButton {
+    private const string Title = "Craft";
     private const int Height = 38, CornerRadius = 8;
     private static readonly Color Green = new("789476"), Ink = new("202b20");
     private static readonly StyleBoxFlat Normal = Style.Flat(Green, CornerRadius, 0, Ink, 2, horizontal: 8),
@@ -23,6 +24,7 @@ internal static class CraftButton {
         button.CustomMinimumSize = new Vector2(2 * Height, Height);
         button.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
         button.Text = ">>";
+        button.AccessibilityName = Title;
         button.Icon = icon;
         button.IconAlignment = HorizontalAlignment.Left;
         button.AddThemeConstantOverride("icon_max_width", 22);
@@ -34,7 +36,7 @@ internal static class CraftButton {
         count.Name = "queued";
         Style.Corner(count, 1, 0);
         live.Watch(waiting, batches => count.Text = batches > 0 ? batches.ToString() : "");
-        TooltipTemplate.Set(button, "Craft", shortcuts: shortcuts);
+        TooltipTemplate.Set(button, Title, shortcuts: shortcuts);
         return button;
     }
 }
