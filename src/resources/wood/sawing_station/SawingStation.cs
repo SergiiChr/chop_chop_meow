@@ -11,7 +11,7 @@ public sealed class SawingStation(World world) {
     internal const float StandDistance = 1.98f, StandReach = .19f;
     internal const float FrameHalfWidth = .44f, FrameHalfLength = 1.18f;
     internal static readonly Vector2 DeliveryOffset = new(2.05f, 0);
-    internal static readonly Vector2 OutputOffset = new(-1.18f, 0);
+    internal static readonly Vector2 OutputOffset = new(-2.05f, 0);
 
     internal static Vector2 Stand(Thing station, int end) => station.ToWorld(Vector2.Down * (end == 0 ? -StandDistance : StandDistance));
     internal static Vector2 Drop(Thing station) => station.ToWorld(DeliveryOffset);
@@ -94,7 +94,7 @@ public sealed class SawingStation(World world) {
             return false;
         }
         worker.WorkState = WorkerWorkState.Sawing;
-        worker.Status = "Waiting for the other sawyer";
+        worker.Status = "Waiting for the other operator";
         return true;
     }
 

@@ -30,7 +30,7 @@ internal static class SawingThroughput {
         var first = world.Add(ThingKind.Log, firstAt, 21, Mathf.Pi / 2);
         var second = world.Add(ThingKind.Log, secondAt, 21, Mathf.Pi / 2);
         var one = world.Me;
-        var two = world.Arrive("second-sawyer", 12);
+        var two = world.Arrive("second-operator", 12);
         Give(one, HandheldSaw.Item);
         Give(two, HandheldSaw.Item);
         one.Selected = two.Selected = HandheldSaw.Item;
@@ -83,7 +83,6 @@ internal static class SawingThroughput {
             elapsed += sawing - TickSeconds;
             cut += sawing;
             var output = world.ThingsOf(ThingKind.LoosePlanks)[0];
-            elapsed += WalkPlayerTo(world, new Vector2(output.Pos.X, stand.Y));
             elapsed += WalkPlayerTo(world, output.Pos, PickupReach);
             world.Gather(output, 0);
         }

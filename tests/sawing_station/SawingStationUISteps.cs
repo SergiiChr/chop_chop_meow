@@ -2,7 +2,7 @@ namespace ChopChopMeow;
 
 public partial class Game {
     /// <summary>Checks each fist against its rendered grip on the shared model.</summary>
-    private bool BothSawyersHoldTheJointSaw(Thing station) {
+    private bool BothOperatorsHoldTheJointSaw(Thing station) {
         if (!station.Sawing.Cutting || view.PropOf(station.Id) is not SawingStationProp saw) return false;
         int end = station.Sawing.End(world.Me.Id);
         if (end < 0) return false;

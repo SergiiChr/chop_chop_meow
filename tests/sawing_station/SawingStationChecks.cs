@@ -32,9 +32,11 @@ internal static class SawingStationChecks {
             Require(world.CanStandDry(firstEnd) && world.CanStandDry(Clearing * 2 - firstEnd) && world.CanStandDry(delivery),
                 "both standing spots and the delivery area should be reachable beside the built frame");
             Give(world, "wood", 20);
+            var output = station.ToWorld(SawingStation.OutputOffset);
             Require(world.Construction.PlacementBlock(ThingKind.Chest, firstEnd) != null &&
-                world.Construction.PlacementBlock(ThingKind.Chest, delivery) != null,
-                "another building should leave both operators and carriers room");
+                world.Construction.PlacementBlock(ThingKind.Chest, delivery) != null &&
+                world.Construction.PlacementBlock(ThingKind.Chest, output) != null,
+                "another building should leave room for the operators, carriers and planks");
             Require(station.Rotation == rotation, "the placed station should keep the chosen quarter turn");
         }
     }

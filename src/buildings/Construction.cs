@@ -130,7 +130,7 @@ public sealed class Construction(World world) {
         foreach (var pump in world.ThingsOf(ThingKind.Pump))
             if (NearApproach(kind, p, rotation, pump.ToWorld(World.BellowsStand))) return "Leave the pump handle clear.";
         foreach (var station in world.ThingsOf(ThingKind.SawingStation))
-            if (BlocksSawingApproach(kind, p, rotation, station)) return "Leave both ends and the Log delivery area clear.";
+            if (BlocksSawingApproach(kind, p, rotation, station)) return "Leave both ends, the Log delivery area and room for the Wood planks clear.";
         if (digging) return null;
         if (!portable) return Unaffordable(kind);
         if (item == null || (world.MarkedSource ?? world.S.Backpack)[item] > 0) return null;
@@ -184,11 +184,13 @@ public sealed class Construction(World world) {
                 var spot = center + new Vector2(side * SawingStation.FrameHalfWidth, end * SawingStation.StandDistance).Rotated(rotation);
                 if (!DryOpen(spot) || MathF.Abs(world.WalkingHeight(spot) - height) > .08f) return blocked;
             }
-        var output = center + SawingStation.OutputOffset.Rotated(rotation);
-        if (!DryOpen(output)) return blocked;
-        var drop = center + SawingStation.DeliveryOffset.Rotated(rotation);
         var log = HeavyLoad.Of(ThingKind.Log)!.Value;
         float angle = SawingStation.LogAngle(rotation);
+        var output = center + SawingStation.OutputOffset.Rotated(rotation);
+        var along = Vector2.FromAngle(angle);
+        if (!DryOpen(output) || !DryOpen(output + along * log.HalfLength) || !DryOpen(output - along * log.HalfLength))
+            return "Leave dry, open ground beside the frame for the Wood planks.";
+        var drop = center + SawingStation.DeliveryOffset.Rotated(rotation);
         if (MathF.Abs(world.WalkingHeight(log.End(drop, angle, false)) - height) > .08f ||
             MathF.Abs(world.WalkingHeight(log.End(drop, angle, true)) - height) > .08f) return blocked;
         var clearance = new CarryClearance(world, log, indexTrees: false);
@@ -198,7 +200,8 @@ public sealed class Construction(World world) {
     private static bool BlocksSawingApproach(ThingKind kind, Vector2 at, float rotation, Thing station) {
         if (World.BuiltOver(kind)) return false;
         if (NearApproach(kind, at, rotation, SawingStation.Stand(station, 0)) ||
-            NearApproach(kind, at, rotation, SawingStation.Stand(station, 1))) return true;
+            NearApproach(kind, at, rotation, SawingStation.Stand(station, 1)) ||
+            NearApproach(kind, at, rotation, station.ToWorld(SawingStation.OutputOffset))) return true;
         var half = new Vector2(.32f, HeavyLoad.Of(ThingKind.Log)!.Value.CarrierDistance + .29f);
         var local = (at - SawingStation.Drop(station)).Rotated(-station.Rotation);
         float radius = World.Footprint(kind);
