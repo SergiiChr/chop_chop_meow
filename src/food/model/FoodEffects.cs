@@ -40,16 +40,21 @@ public sealed class FoodEffects(World world) {
 
     internal void Eat(ItemDef food) => Eat(food.Hunger, food.FoodEffects);
 
+    /// <summary>How much of the hunger gauge a serving fills from empty.</summary>
+    internal static float HungerRestoredFromEmpty(ItemDef food) => HungerAfterEating(0, food.Hunger, food.FoodEffects);
+
+    private static float HungerAfterEating(float current, float restored, FoodEffect[] effects) =>
+        Array.IndexOf(effects, FoodEffect.WellFed) >= 0 ? OverloadLimit : Math.Max(current, Math.Min(NormalLimit, current + restored));
+
     /// <summary>Eats what restores so much hunger and has these effects, such as a liter of jam from its bottle.</summary>
     internal void Eat(float hunger, FoodEffect[] effects) {
         var p = world.S.Actor;
         // Other food still stops at a full bar, but does not remove hunger already past it.
-        p.Hunger = Math.Max(p.Hunger, Math.Min(NormalLimit, p.Hunger + hunger));
+        p.Hunger = HungerAfterEating(p.Hunger, hunger, effects);
         foreach (var effect in effects) {
             switch (effect) {
                 case FoodEffect.CarbLoad: p.CarbLoadLeft += CarbLoadHours * world.Data.HourSeconds; break;
                 case FoodEffect.ProteinRecovery: p.ProteinRecoveryLeft += ProteinRecoveryHours * world.Data.HourSeconds; break;
-                case FoodEffect.WellFed: p.Hunger = OverloadLimit; break;
                 case FoodEffect.Vitamins:
                     p.VitaminsLeft += VitaminsHours * world.Data.HourSeconds;
                     p.Health = Math.Min(NormalLimit, p.Health - p.BonusHealth + VitaminsHealth) + BonusHealthLimit;

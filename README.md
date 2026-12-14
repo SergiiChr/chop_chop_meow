@@ -725,6 +725,10 @@ Completing it reveals **Infinite power**.
 Reaching the Badlands reveals **Build a tunnel** for the settlement. Open the goal and click **GPS · Show tunnel site**
 to point to the exact marking spot in the valley. Finishing the stone lining completes the goal.
 
+The first autumn dawn reveals **Winter is coming**. Each player sees how many of the 30 days their own canned food covers at the normal hunger rate.
+Cans in your backpack count, including those in crates you carry.
+The goal moves to **Completed** once you have enough and returns to the active list if your supply drops below 30 days.
+
 Your first diary page reveals **A success story**, which is yours alone: it counts the pages you have found, and the
 diary in its details opens your Diary as its badge does.
 It is complete once you have all 12 days of the diary.
