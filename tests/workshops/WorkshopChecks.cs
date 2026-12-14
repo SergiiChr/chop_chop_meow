@@ -88,6 +88,6 @@ public static class WorkshopChecks {
         Require(world.Workshops.Start(workshop, WorkshopSteps.Project), "the Workshop should reserve its bay");
         Work(world, 35, () => workshop.Inventory["steel_parts"] >= 2);
         Require(workshop.Inventory["steel_parts"] == 2 && chest.Inventory["steel_parts"] == 2,
-            $"the hauler should bring two components to the shelf, which holds {workshop.Inventory["steel_parts"]}. The hauler says {worker.Status}.");
+            $"the hauler should bring two components to the shelf, which holds {workshop.Inventory["steel_parts"]}. The hauler says {worker.Status} at {worker.Pos} with {worker.Bag["steel_parts"]}. The chest holds {chest.Inventory["steel_parts"]}.");
     }
 }

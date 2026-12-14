@@ -31,6 +31,24 @@ public static class WorkshopSite {
         return false;
     }
 
+    /// <summary>Whether a worker's straight leg crosses the clearance around a wall, a post or the shelf.</summary>
+    internal static bool BlocksSegment(Thing workshop, Vector2 from, Vector2 to) {
+        var a = (from - workshop.Pos).Rotated(-workshop.Rotation);
+        var b = (to - workshop.Pos).Rotated(-workshop.Rotation);
+        var min = a.Min(b);
+        var max = a.Max(b);
+        var normal = (b - a).Orthogonal();
+        bool Crosses(Rect2 box) {
+            box = box.Grow(CaveMap.BodyRadius);
+            return min.X <= box.End.X && max.X >= box.Position.X && min.Y <= box.End.Y && max.Y >= box.Position.Y
+                && MathF.Abs((box.GetCenter() - a).Dot(normal)) <= box.Size.Dot(normal.Abs()) / 2;
+        }
+        if (!Crosses(Floor)) return false;
+        if (Crosses(ReceivingShelf) || Crosses(BackWall) || Crosses(SideWall)) return true;
+        foreach (var post in Posts) if (Crosses(post.Grow(PostFooting))) return true;
+        return false;
+    }
+
     internal static bool Touches(Rect2 box, Vector2 point, float radius) =>
         (point - point.Clamp(box.Position, box.End)).LengthSquared() <= radius * radius;
 
