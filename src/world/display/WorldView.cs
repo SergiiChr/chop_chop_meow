@@ -987,10 +987,10 @@ public partial class WorldView : Node3D {
     private const float PointerOnWolf = .06f;
 
     /// <summary>The wolf whose drawn body the pointer is over (<see cref="WolfBodies.GapTo"/>), the nearest to the camera when it is over several.</summary>
-    public Wolf? PickWolf(Vector2 screen) {
+    public Wolf? PickWolf(Vector2 screen, float nearest = float.MaxValue) {
         SyncCamera();
         var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
-        Wolf? best = null; float nearest = float.MaxValue;
+        Wolf? best = null;
         foreach (var wolf in World.Wolves) {
             if (!World.Sees(wolf.Pos)) continue;
             float ground = World.WalkingHeight(wolf.Pos);
@@ -1007,7 +1007,9 @@ public partial class WorldView : Node3D {
     }
 
     /// <summary>The valley deer under the pointer, when it is closer than the object behind it.</summary>
-    internal ValleyDeer? PickDeer(Vector2 screen, float nearest, bool livingOnly = false) {
+    internal ValleyDeer? PickDeer(Vector2 screen, float nearest, bool livingOnly = false) => PickDeer(screen, ref nearest, livingOnly);
+
+    internal ValleyDeer? PickDeer(Vector2 screen, ref float nearest, bool livingOnly = false) {
         SyncCamera();
         return PickDeer(camera.ProjectRayOrigin(screen), camera.ProjectRayNormal(screen), ref nearest, livingOnly);
     }

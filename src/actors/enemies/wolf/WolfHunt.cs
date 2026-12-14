@@ -51,6 +51,7 @@ public sealed class WolfHunt(World world) {
         wolf.Follow = FollowStage.Bold;
         if (wolf.Mode != WolfMode.Home && !world.Downed && !Doorways.Indoors(world.S.Actor) &&
             !wolf.Tugging && !wolf.Pinning && wolf.Side == 0) {
+            WolfDeer.HitByPlayer(wolf);
             wolf.Target = world.S.Actor.Id;
             bool outside = wolf.DoorCheck == DoorCheckStage.None && world.S.Actor.Door == Doorway.None;
             wolf.EndDoorCheck();

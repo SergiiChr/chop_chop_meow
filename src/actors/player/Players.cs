@@ -138,6 +138,7 @@ public sealed partial class World {
         switch (c.Verb) {
             case Verb.Build: if (Kinds.Parse(c.Item) is ThingKind kind) Construction.Build(kind, c.At, c.Rotation, c.PipeShape); break;
             case Verb.BeginDig: Holes.Begin(c.At, c.Count); break;
+            case Verb.RecoverDeerMeat: Deer.RecoverMeat(c.Target); break;
             case Verb.CancelDig: Holes.Cancel(c.Count); break;
             case Verb.FinishDig: Holes.Finish(c.Count); break;
             case Verb.BeginPour: BucketPours.Begin(c.Target, c.At, c.Count); break;

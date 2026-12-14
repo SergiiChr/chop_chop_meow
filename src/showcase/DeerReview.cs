@@ -7,6 +7,7 @@ namespace ChopChopMeow;
 /// <summary>Frames actual deer visits and hoofprints in the release build.</summary>
 internal sealed class DeerReview(World world, WorldView view) {
     public void Show(string scene) {
+        if (scene is "wolf-hunt" or "wolf-kill" or "wolf-feeding" or "wolf-guard" or "wolf-eaten") { ShowWolfDeer(scene); return; }
         if (scene is "flee" or "kick" or "charge" or "hunt") { ShowHunt(scene); return; }
         var at = Terrain.Spawn - Terrain.Sideways * 10;
         world.Player = at + Terrain.Seaward * 7;
@@ -44,6 +45,75 @@ internal sealed class DeerReview(World world, WorldView view) {
         view.CameraTurn = Launch.Number("--camera-turn", 0);
         view.CameraPitch = Launch.Number("--camera-pitch", scene == "tracks" ? 60 : 37);
         GD.Print($"Deer review {scene}: {world.Deer.Herd.Count} deer visiting, {world.Deer.Herd.Count(d => Terrain.FromMountains(d.Pos) > 0)} on the valley floor, {world.Wolves.Count} wolves, {bush.Remaining} berries, {world.Deer.Hoofprints.Count} hoofprint trails.");
+    }
+
+    private void ShowWolfDeer(string scene) {
+        var at = Terrain.Point(105, 0);
+        var toward = Vector2.Right;
+        var away = Terrain.Point(30, 0);
+        world.Player = away;
+        world.S.Time = world.Data.DaySeconds * world.Data.DuskStarts + 1;
+        world.S.DensOut = (1 << WolfPatrols.Dens.Length) - 1;
+        world.S.DenHours = 24;
+        world.S.Things.RemoveAll(t => t.CaveFloor == null && t.Kind != ThingKind.Water && t.Pos.DistanceSquaredTo(at) < 35 * 35);
+        Advance(8);
+        var deer = world.Deer.Herd.First(d => d.Antlers);
+        foreach (var other in world.Deer.Herd) Place(other, at + toward.Orthogonal() * 24, toward);
+        Place(deer, at, toward);
+        bool playerKill = scene is "wolf-feeding" or "wolf-guard" or "wolf-eaten";
+        if (playerKill) {
+            var gun = world.Shotguns.NewEmpty();
+            gun.Contents!.Add(Shotguns.Shell, Shotguns.Barrels);
+            world.S.Backpack.Add(gun);
+            world.Player = at - toward * 3.8f;
+            var (way, pitch) = world.Shotguns.AimAt(at, world.WalkingHeight(at) + DeerBody.ChestHeight);
+            world.Shotguns.Shoot(way, pitch, gun.Key);
+            if (deer.Activity != DeerActivity.Downed) throw new InvalidOperationException("The review shot did not bring down the deer.");
+            world.Player = away;
+        }
+
+        var wolf = new Wolf { Pos = at - toward * (playerKill ? 4 : 8), Heading = toward.Angle() };
+        world.S.Wolves.Add(wolf);
+        if (scene == "wolf-hunt") {
+            Advance(18, () => deer.Health < 40 && wolf.Mode == WolfMode.HuntDeer && wolf.Snap > WolfSnap.Flight, step: .25f);
+            if (wolf.Snap <= WolfSnap.Flight) throw new InvalidOperationException($"No wolf lined up the final bite in the review clearing. Deer health: {deer.Health}.");
+        } else if (scene == "wolf-kill") {
+            Advance(18, () => deer.DownedByWolf, step: .25f);
+            if (!deer.DownedByWolf) throw new InvalidOperationException("No wolf brought down the deer in the review clearing.");
+            Advance(.4f);
+        } else {
+            Advance(12, () => wolf.Feeding);
+            if (!wolf.Feeding) throw new InvalidOperationException("The wolf did not start feeding on the player's kill.");
+            if (scene == "wolf-eaten") {
+                Advance(world.Data.HourSeconds + 2, () => deer.MeatLeft == 0);
+                if (deer.MeatLeft > 0) throw new InvalidOperationException("The wolf did not finish eating the deer.");
+            }
+        }
+
+        var spot = deer.Pos;
+        if (scene == "wolf-eaten") {
+            // Light the already empty carcass so it can be inspected in the dark.
+            world.Add(ThingKind.Campfire, spot + Vector2.Up * 3.3f).Burn = world.Data.HourSeconds;
+        }
+        float watchFrom = scene switch { "wolf-guard" => 2.7f, "wolf-eaten" => 1.4f, "wolf-hunt" => 17, _ => 8 };
+        world.Player = spot + toward.Orthogonal() * watchFrom;
+        view.CameraOn = scene switch { "wolf-hunt" => wolf.Pos.Lerp(spot, .65f), "wolf-guard" => spot.Lerp(world.Player, .3f), _ => spot };
+        view.CameraTurn = Launch.Number("--camera-turn", 0);
+        view.CameraPitch = Launch.Number("--camera-pitch", 39);
+        view.Zoom = Launch.Number("--zoom", scene == "wolf-guard" ? 2.8f : 3.5f);
+        GD.Print($"Deer review {scene}: deer {deer.Id}, {deer.Activity}, wolf kill {deer.DownedByWolf}, meat left {deer.MeatLeft}, wolf {wolf.Mode}, feeding {wolf.Feeding}, last feeding night {world.WolfPatrols.LastDeerFeedingNight}.");
+        if (scene != "wolf-hunt") return;
+        var tree = view.GetTree();
+        tree.ProcessFrame += FollowDeer;
+        tree.CreateTimer(2.4).Timeout += () => {
+            tree.ProcessFrame -= FollowDeer;
+            GD.Print($"Deer review after the bite: {deer.Activity}, wolf kill {deer.DownedByWolf}, wolf {wolf.Mode}.");
+        };
+
+        void FollowDeer() {
+            world.Player = deer.Pos + toward.Orthogonal() * watchFrom;
+            view.CameraOn = deer.Pos.Lerp(wolf.Pos, .35f);
+        }
     }
 
     private void ShowHunt(string scene) {
@@ -91,8 +161,8 @@ internal sealed class DeerReview(World world, WorldView view) {
         deer.Until = world.Time + 45;
     }
 
-    private void Advance(float seconds, Func<bool>? until = null) {
-        for (float elapsed = 0; elapsed < seconds && until?.Invoke() != true; elapsed += .1f)
-            world.Tick(.1f);
+    private void Advance(float seconds, Func<bool>? until = null, float step = .1f) {
+        for (float elapsed = 0; elapsed < seconds && until?.Invoke() != true; elapsed += step)
+            world.Tick(step);
     }
 }

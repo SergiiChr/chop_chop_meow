@@ -613,11 +613,19 @@ public sealed class PlayerControl {
         var t = view.Pick(at, out float thingDistance);
         if (Mode is ClickMode.Normal) {
             t = view.PickTunnelFace(at) ?? t;
-            if (world.BucketPours.SelectedBucket == null && hotbar.ActiveWeapon() is string weapon && world.ToolKind(weapon) is not ("net" or "shovel") &&
-                view.PickDeer(at, thingDistance, livingOnly: true) is { } deer && view.PickWorker(at, thingDistance) == null) {
-                gathering = null; lifting = null;
-                UseSelected(deer.Pos);
-                return;
+            float deerDistance = thingDistance;
+            if (world.BucketPours.SelectedBucket == null && view.PickDeer(at, ref deerDistance) is { } deer && view.PickWorker(at, thingDistance) == null) {
+                if (deer.Activity == DeerActivity.Downed) {
+                    gathering = null; lifting = null;
+                    if (hotbar.ActiveWeapon() != null && view.PickWolf(at, deerDistance) is Wolf wolf) UseSelected(wolf.Pos);
+                    else world.Deer.RecoverMeat(deer.Id);
+                    return;
+                }
+                if (hotbar.ActiveWeapon() is string weapon && world.ToolKind(weapon) is not ("net" or "shovel")) {
+                    gathering = null; lifting = null;
+                    UseSelected(deer.Pos);
+                    return;
+                }
             }
         }
         if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.TunnelSpot or ThingKind.TunnelFuse }

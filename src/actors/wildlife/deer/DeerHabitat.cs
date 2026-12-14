@@ -41,17 +41,50 @@ public sealed class DeerHabitat(World world) {
         return null;
     }
 
-    internal string Inspect(ValleyDeer deer) => defense.Inspect(deer);
+    internal string Inspect(ValleyDeer deer) {
+        if (deer.Activity != DeerActivity.Downed) return defense.Inspect(deer);
+        if (deer.MeatLeft == 0) return "No meat left on this deer.";
+        if (world.WolfDeer.Guarding(deer)) return deer.DownedByWolf
+            ? "A wolf brought down this deer. Wolves are guarding it." : "Wolves are guarding this deer.";
+        return deer.DownedByWolf ? "A wolf brought down this deer. Meat remains." : "Downed deer. Meat remains.";
+    }
+
+    /// <summary>Takes the remaining raw meat within reach of an unguarded carcass, subject to backpack room.</summary>
+    public void RecoverMeat(int id) {
+        if (world.Busy() || world.Forwarded(Verb.RecoverDeerMeat, id)) return;
+        if (Find(id) is not { Activity: DeerActivity.Downed } deer || world.Downed || world.Caves.Underground ||
+            Doorways.Indoors(world.S.Actor) || world.S.Actor.BoatId != 0) return;
+        if (deer.MeatLeft == 0) { world.Say("No meat left on this deer."); return; }
+        if (world.WolfDeer.Guarding(deer)) { world.Say("Wolves are guarding this deer."); return; }
+        if (world.Time < deer.Until || world.Player.DistanceSquaredTo(deer.Pos) > 1.75f * 1.75f ||
+            !world.WolfJumps.SameLevel(world.Player, deer.Pos) || world.WolfSnap.ClearTo(world.Player, deer.Pos) != deer.Pos) {
+            world.Say("Get closer to the downed deer.");
+            return;
+        }
+        string item = World.ResourceItem(ThingKind.WolfCorpse);
+        int taken = world.S.Backpack.Add(item, deer.MeatLeft);
+        if (taken == 0) { world.Say("Backpack full. Store or sell some supplies."); return; }
+        RemoveMeat(deer, taken);
+        world.Got(item);
+        world.Play("butcher_carcass", deer.Pos);
+        world.Say("You recover raw meat from the deer.");
+    }
+
+    internal void RemoveMeat(ValleyDeer deer, float amount) {
+        deer.MeatRemoved = Math.Min(ValleyDeer.CarcassMeat, deer.MeatRemoved + amount);
+        if (deer.MeatLeft == 0) deer.MeatDepletedDay = world.Day;
+    }
 
     /// <summary>Applies a combat hit to a living deer. A fatal hit leaves that same deer downed in the herd.</summary>
-    internal void Strike(ValleyDeer deer, float damage, Vector2 from) => defense.Strike(deer, damage, from);
+    internal void Strike(ValleyDeer deer, float damage, Vector2 from, bool byWolf = false) => defense.Strike(deer, damage, from, byWolf);
 
     internal static int RouteCount => Routes.Length;
     internal static bool ValidRoute(int route) => (uint)route < Routes.Length;
-    internal static bool Valid(SaveState state) =>
+    internal static bool Valid(SaveState state, int day) =>
         state.ValleyDeer != null && state.DeerHoofprints != null && state.ValleyDeer.Count <= Routes.Length &&
+        state.LastDeerFeedingNight >= 0 && state.LastDeerFeedingNight <= day &&
         float.IsFinite(state.NextDeerVisit) && state.NextDeerVisit >= 0 && ValidRoute(state.NextDeerRoute) &&
-        state.ValleyDeer.All(d => d != null && d.Valid && d.Arrived <= state.Time) &&
+        state.ValleyDeer.All(d => d != null && d.Valid && d.Arrived <= state.Time && d.MeatDepletedDay <= day) &&
         state.ValleyDeer.Select(d => d.Route).Distinct().Count() == state.ValleyDeer.Count &&
         state.DeerHoofprints.All(h => h.Valid && h.BrowsedAt <= state.Time) &&
         state.DeerHoofprints.Select(h => h.Bush).Distinct().Count() == state.DeerHoofprints.Count;
@@ -66,6 +99,9 @@ public sealed class DeerHabitat(World world) {
     internal void Tick(float dt) {
         var state = world.S;
         float now = world.Time;
+        int day = world.Day;
+        for (int i = state.ValleyDeer.Count - 1; i >= 0; i--)
+            if (state.ValleyDeer[i].MeatDepletedDay > 0 && state.ValleyDeer[i].MeatDepletedDay < day) state.ValleyDeer.RemoveAt(i);
         for (int i = state.DeerHoofprints.Count - 1; i >= 0; i--)
             if (state.DeerHoofprints[i].Expires(world.Data.DaySeconds) <= now) state.DeerHoofprints.RemoveAt(i);
         int wolves = WolfCount();
@@ -132,6 +168,8 @@ public sealed class DeerHabitat(World world) {
             deer.Arrived = world.Time;
             deer.Until = 0;
             deer.Health = ValleyDeer.FullHealth;
+            deer.DownedByWolf = false;
+            deer.MeatRemoved = deer.MeatDepletedDay = 0;
             state.ValleyDeer.Add(deer);
             state.NextDeerRoute = (route + 1) % Routes.Length;
             return;

@@ -4,6 +4,7 @@ using Godot;
 using static Checks;
 using static DeerSteps;
 using static SetupSteps;
+using static WorldSteps;
 
 namespace ChopChopMeow;
 
@@ -46,6 +47,7 @@ public partial class Game {
         await Signaled("deer-hunting-down");
         Drop(guest, gun); SetHotbarSlot(guest, 8, oldSlot);
         Hosted.As(guest, () => Hosted.SelectHotbar(oldActive));
+        await HostSharesTheWolfsMeal(guest, deer);
         guest.Pos = guestHome; guest.Warp++;
         Hosted.Me.Pos = home; Hosted.Me.Warp++;
         Signal("deer-hunting-home", GD.VarToStr(guestHome));
@@ -68,9 +70,44 @@ public partial class Game {
         await RightClick(DeerHuntingGround, DeerBody.ChestHeight);
         await Until(() => world.Deer.Find(id) is { Activity: DeerActivity.Downed, Health: 0 }, "the guest seeing that same deer downed", 10);
         Signal("deer-hunting-down");
+        await GuestSeesTheWolfsMeal(id);
         var home = GD.StrToVar(await Signaled("deer-hunting-home")).AsVector2();
         await Until(() => world.Player.DistanceTo(home) < .05f && player.ArmedWith == null,
             "the guest's window restoring their previous position and putting the shotgun away");
         Signal("deer-hunting-returned");
+    }
+
+    private async Task HostSharesTheWolfsMeal(PlayerState guest, ValleyDeer deer) {
+        Hosted.Me.Pos = guest.Pos = WolfMealSteps.FarAway;
+        Hosted.Me.Warp++; guest.Warp++;
+        RunUntilNight(Hosted); ShutDens(Hosted); NourishEveryone(Hosted);
+        var wolf = WolfDeerSteps.WolfAtDeer(Hosted);
+        await Until(() => deer.MeatRemoved > 0 && wolf.Feeding, "the server's wolf feeding on the deer the guest shot", 8);
+        Signal("deer-hunting-feeding", Hosted.Day.ToString());
+        await Signaled("deer-hunting-feeding-seen");
+
+        SafeTick(Hosted, Hosted.Data.HourSeconds + 2, step: .1f, until: () => deer.MeatLeft == 0);
+        Require(deer.MeatLeft == 0 && wolf.Mode == WolfMode.Home, "the server should send the fed wolf home and leave no meat on the deer");
+        guest.Pos = deer.Pos - NetSwingAim * 1.25f; guest.Warp++;
+        Signal("deer-hunting-eaten", GD.VarToStr(guest.Pos));
+        await Signaled("deer-hunting-eaten-seen");
+        RemoveWolves(Hosted, w => w == wolf);
+        RunUntilMorning(Hosted); NourishEveryone(Hosted);
+    }
+
+    private async Task GuestSeesTheWolfsMeal(int id) {
+        int night = int.Parse(await Signaled("deer-hunting-feeding"));
+        await Until(() => world.WolfPatrols.LastDeerFeedingNight == night && world.Deer.Find(id) is { MeatRemoved: > 0 } &&
+            world.Wolves.Any(wolf => wolf.DeerId == id && wolf.Feeding), "the guest receives the feeding wolf, the amount eaten and that night's result");
+        Signal("deer-hunting-feeding-seen");
+
+        var at = GD.StrToVar(await Signaled("deer-hunting-eaten")).AsVector2();
+        await Until(() => world.Player.DistanceTo(at) < .1f && world.Deer.Find(id) is { MeatLeft: 0 } && player.ArmedWith == null &&
+            view.PickDeer(view.Screen(DeerHuntingGround, .2f), float.MaxValue)?.Id == id, "the guest can see the fully eaten deer nearby");
+        int posted = messages.Posted, meat = world.Backpack["raw_meat"];
+        await RightClick(DeerHuntingGround, .2f);
+        await Until(() => messages.Posted > posted && messages.Last == "No meat left on this deer.", "the server refuses to give the guest meat from an eaten deer");
+        Require(world.Backpack["raw_meat"] == meat, "recovering from an eaten deer must give the guest no meat");
+        Signal("deer-hunting-eaten-seen");
     }
 }

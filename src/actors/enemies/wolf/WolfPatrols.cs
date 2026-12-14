@@ -73,6 +73,8 @@ public sealed class WolfPatrols(World world) {
     internal const float PatrolPace = .5f;
     /// <summary>From an hour before dawn every wolf gives up and heads back to the nearest den.</summary>
     public bool WolvesRetreat => world.DayPhase >= world.Data.WolfRetreatStarts;
+    /// <summary>The day of the latest valley night when a wolf actually ate deer meat, or zero if none has.</summary>
+    public int LastDeerFeedingNight => world.S.LastDeerFeedingNight;
 
     /// <summary>Seconds after dusk between one den opening and the next, so their wolves do not all appear on the same frame.</summary>
     public const float DenGapSeconds = 2;
@@ -112,6 +114,7 @@ public sealed class WolfPatrols(World world) {
         for (int i = s.Wolves.Count - 1; i >= 0; i--) {
             var wolf = s.Wolves[i];
             if (WolvesRetreat && wolf.Mode != WolfMode.Home) GoHome(wolf);
+            if (wolf.Target != 0 && wolf.Mode == WolfMode.EatDeer) world.WolfDeer.CheckGuard(wolf);
             // A wolf by a blow that has just landed holds still for a moment, as it is drawn: its tick is that much shorter.
             float own = dt - world.HitStopLeft(wolf.Pos);
             if (wolf.Target != 0 || wolf.Jump != null || own <= 0) continue;
@@ -123,16 +126,22 @@ public sealed class WolfPatrols(World world) {
             switch (wolf.Mode) {
                 case WolfMode.Patrol:
                     Wander(wolf, wolf.Aggressive ? step : step * PatrolPace);
-                    if (!Smell(wolf, data.SmellRadius, wolf.Pos - from) && !world.DoorCheck.Smell(wolf)) world.WolfMeals.Find(wolf);
+                    LookForPrey(wolf, wolf.Pos - from);
                     break;
                 case WolfMode.Called:
                     // A called wolf still noses the air on the way, so it does not run past a player or a cabin with someone inside.
                     if (!world.Travel(wolf, wolf.Call, step, step) || wolf.Pos.DistanceTo(wolf.Call) < 2) Patrol(wolf, wolf.Heading);
-                    if (!Smell(wolf, data.SmellRadius, wolf.Pos - from) && !world.DoorCheck.Smell(wolf)) world.WolfMeals.Find(wolf);
+                    LookForPrey(wolf, wolf.Pos - from);
                     break;
                 case WolfMode.Eat:
                     // An eating wolf watches for the living only as far as it sees.
                     world.WolfMeals.Tick(wolf, step);
+                    break;
+                case WolfMode.HuntDeer:
+                    if (WolfSnap.InAir(wolf) || !Smell(wolf, data.WolfSightRange) && !world.DoorCheck.Smell(wolf)) world.WolfDeer.Hunt(wolf, own);
+                    break;
+                case WolfMode.EatDeer:
+                    world.WolfDeer.ApproachCarcass(wolf, step);
                     break;
                 case WolfMode.Home:
                     var door = Home(wolf.Pos).Door;
@@ -142,6 +151,13 @@ public sealed class WolfPatrols(World world) {
             }
         }
         world.WolfMeals.Eat(dt);
+        world.WolfDeer.Eat(dt);
+    }
+
+    private void LookForPrey(Wolf wolf, Vector2 went) {
+        if (!Smell(wolf, world.Data.SmellRadius, went) && !world.DoorCheck.Smell(wolf) && !world.WolfMeals.Find(wolf) &&
+            wolf.Tried.Count == 0 && wolf.Shunned.Count == 0)
+            world.WolfDeer.Find(wolf);
     }
     private void LetOut(Den den, float heading) => world.S.Wolves.Add(new Wolf { Pos = den.Door, Health = world.Data.WolfHealth, Heading = heading });
     /// <summary>One of the standing dens whose door no player sees, each as likely as the next, or null when every door is watched.</summary>
@@ -184,6 +200,7 @@ public sealed class WolfPatrols(World world) {
         wolf.Threaten = wolf.Circle = 0; WolfCounter.Clear(wolf);
         wolf.Feeding = wolf.Pinning = wolf.Tugging = wolf.Growled = wolf.Sprinted = false; wolf.LungeFrom = Vector2.Zero; wolf.Route.Clear();
         wolf.Meal = wolf.FeedSpot = 0;
+        wolf.DeerId = wolf.DeerSeat = 0;
         wolf.LetGoOfArm(); wolf.EndDoorCheck();
     }
     /// <summary>
@@ -230,7 +247,13 @@ public sealed class WolfPatrols(World world) {
         wolf.HowlIn = 0; wolf.Howl = wolf.HowlLength = answer ? data.PackHowlSeconds : data.LoneHowlSeconds;
         world.Play(answer ? "wolf_howl_group" : "wolf_howl", wolf.Pos);
         s.Howled = true;
-        foreach (var other in s.Wolves)
-            if (other.Target == 0 && other.Mode != WolfMode.Home && other.Pos.DistanceTo(wolf.Pos) <= data.HowlRadius) { other.Mode = WolfMode.Called; other.Call = wolf.Pos; other.Route.Clear(); }
+        foreach (var other in s.Wolves) {
+            if (other.Target != 0 || other.Mode is WolfMode.Home or WolfMode.EatDeer || other.Pos.DistanceTo(wolf.Pos) > data.HowlRadius) continue;
+            if (other.Mode == WolfMode.HuntDeer) {
+                if (WolfSnap.InAir(other)) continue;
+                Patrol(other, other.Heading);
+            }
+            other.Mode = WolfMode.Called; other.Call = wolf.Pos; other.Route.Clear();
+        }
     }
 }
