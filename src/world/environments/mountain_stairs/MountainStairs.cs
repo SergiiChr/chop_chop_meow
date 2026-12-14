@@ -112,7 +112,7 @@ public sealed class MountainStairs(World world) : IWalkingSurface {
 
     internal static bool Valid(Thing t) => t.Kind != ThingKind.MountainStairs ||
         t.CaveFloor == null && t.Pos.IsFinite() && Terrain.OnMap(Terrain.TileAt(t.Pos)) && MountainStairSegment.ValidRotation(t.Rotation)
-        && float.IsFinite(t.MountainStairBase) && t.MountainStairBase >= 0 && t.MountainStairBase <= 90
+        && float.IsFinite(t.MountainStairBaseHeight) && t.MountainStairBaseHeight >= 0 && t.MountainStairBaseHeight <= 90
         && Enum.IsDefined(t.MountainStairStage) && t.Progress >= 0 && t.Progress <= CarvingWork
         && (t.MountainStairStage == MountainStairStage.Marked ? t.Progress < CarvingWork : t.Progress == CarvingWork);
 

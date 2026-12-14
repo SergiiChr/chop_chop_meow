@@ -67,7 +67,7 @@ public sealed class Thing {
     [JsonInclude, JsonPropertyName("Asked"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] internal string? SavedAsked { get => asked; set => Asked = value ?? ""; }
     public float Progress { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public MountainStairStage MountainStairStage { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float MountainStairBase { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float MountainStairBaseHeight { get; set; }
     /// <summary>Whether a batch is in progress; setting it starts one for what the station produces unless one is already going, as a packing station packs.</summary>
     [JsonIgnore] public bool Processing { get => Batch != BatchFor.None; set => Batch = !value ? BatchFor.None : Batch == BatchFor.None ? BatchFor.Mark : Batch; }
     /// <summary>Rounds of work ended here since the world loaded; a worker reads their job list again after each.</summary>
@@ -3387,7 +3387,7 @@ public sealed partial class World {
             if (!S.Remembered.TryGetValue(t.Id, out var memory)) S.Remembered[t.Id] = memory = new Thing { Id = t.Id, Kind = t.Kind, Rotation = t.Rotation, BedBuiltAt = t.BedBuiltAt };
             memory.RememberedPlumbing = t.PlumbingInstalled;
             if (t.Kind == ThingKind.MountainStairs) {
-                memory.MountainStairBase = t.MountainStairBase;
+                memory.MountainStairBaseHeight = t.MountainStairBaseHeight;
                 memory.MountainStairStage = t.MountainStairStage;
             }
             memory.Compost = t.Compost;

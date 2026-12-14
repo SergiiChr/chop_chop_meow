@@ -1926,6 +1926,7 @@ The landing centre is 7 m from the base in the selected direction and 2.2 m high
 A following segment starts at that centre and reads the previous landing’s height. The same rule applies at any eligible valley rock face.
 `MountainStairs` supplies the completed treads to `WalkingSurfaces`, so direct movement, normal worker routes and boot placement read the same heights.
 `TerrainView` lowers its height samples when a segment is carved. The masonry is drawn from the same footprint when the steps are built.
+The overhead camera fades only foreground rock across nearby carved segments so walkers and landings stay in view.
 The segment remains a world thing through all three stages, so the survey, carving progress and finished route save and travel in ordinary world updates.
 
 ### Gravel paths

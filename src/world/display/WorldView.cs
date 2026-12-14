@@ -266,7 +266,7 @@ public partial class WorldView : Node3D {
     /// </summary>
     private Vector3 RestsAt(Thing t) {
         if (t.CaveFloor is float floor) return To3(t.Pos, floor);
-        if (t.Kind == ThingKind.MountainStairs) return To3(t.Pos, t.MountainStairBase);
+        if (t.Kind == ThingKind.MountainStairs) return To3(t.Pos, t.MountainStairBaseHeight);
         if (t.Kind == ThingKind.HumanCorpse) return To3(t.Pos, World.WalkingHeight(t.Pos));
         if (t.IsPage || t.Roams || t.Kind is ThingKind.Pump or ThingKind.Pier or ThingKind.Boat or ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse)
             return To3(t.Pos);
@@ -1124,6 +1124,7 @@ public partial class WorldView : Node3D {
         UpdateLook(dt);
         bool mountainCutaway = !OverheadCamera.AtStartingAngle && !FirstPerson && !belowShown && !badlandsShown;
         terrainView.SetOverheadMountainCutaway(mountainCutaway);
+        terrainView.SetStairCutaway(!FirstPerson && !belowShown && !badlandsShown && !tunnelShown, CameraOn ?? World.Player);
         UpdateFog();
         overlay.QueueRedraw();
     }

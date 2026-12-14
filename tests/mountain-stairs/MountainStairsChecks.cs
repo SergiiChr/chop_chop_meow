@@ -50,10 +50,14 @@ internal static class MountainStairsChecks {
         world.Player = new Vector2(71, 142);
         var second = Mark(world, world.Player, 3 * Mathf.Pi / 4);
         Carve(world, second);
-        world.Deserialize(world.Serialize());
+        string carved = world.Serialize();
+        Require(world.MountainStairs.BuildSteps(second) && world.CanStand(landing), "finishing the cut should open the upper landing");
+        world.Deserialize(carved);
         Require(world.ThingsOf(ThingKind.MountainStairs).Count == 2 && !world.CanStand(landing), "a carved segment should reload closed");
         Require(world.MountainStairs.BuildSteps(world.ThingsOf(ThingKind.MountainStairs)[1]), "the carved segment should still be buildable");
-        world.Deserialize(world.Serialize());
+        string built = world.Serialize();
+        world = EmptyWorld(data);
+        world.Deserialize(built);
         var worker = AddWorker(world, start);
         worker.Bag.Add("stone", 6);
         WalkLoadedWorkerTo(world, worker, landing);

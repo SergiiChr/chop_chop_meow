@@ -258,7 +258,7 @@ public sealed class PlayerControl {
         placingHeld = showing;
     }
 
-    /// <summary>Turns a plan or container by a quarter turn and reports whether placement took the key.</summary>
+    /// <summary>Turns a plan or container by one placement increment and reports whether placement took the key.</summary>
     public bool RotatePlacement(int quarters, bool overPanel) {
         PlaceHeld(overPanel);
         var placement = heldPlacement ?? Mode;

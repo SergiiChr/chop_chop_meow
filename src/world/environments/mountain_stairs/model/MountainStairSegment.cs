@@ -11,7 +11,7 @@ public readonly record struct MountainStairSegment(Vector2 Base, float Rotation,
     public const int Treads = 10;
     public const float Turn = Mathf.Pi / 4;
     internal const float FirstTread = 1.9f, LastTreadEnd = FirstTread + Treads * TreadDepth;
-    private const float LandingAlong = LastTreadEnd + 1.5f;
+    internal const float LandingAlong = LastTreadEnd + 1.5f;
     private const float CutShoulder = 1.5f, CutBlend = 1.2f;
     internal const float CutFade = CutShoulder + CutBlend;
     internal const float CutReach = LandingAlong + LandingRadius + CutShoulder + CutBlend;
@@ -19,7 +19,7 @@ public readonly record struct MountainStairSegment(Vector2 Base, float Rotation,
     public Vector2 Landing => Base + Up * LandingAlong;
     public float LandingHeight => BaseHeight + Treads * TreadRise;
 
-    internal static MountainStairSegment Of(Thing t) => new(t.Pos, t.Rotation, t.MountainStairBase);
+    internal static MountainStairSegment Of(Thing t) => new(t.Pos, t.Rotation, t.MountainStairBaseHeight);
     internal static bool ValidRotation(float rotation) => rotation >= 0 && rotation < 8 * Turn && rotation == MathF.Round(rotation / Turn) * Turn;
 
     private float Offset(Vector2 at, out float along) {
