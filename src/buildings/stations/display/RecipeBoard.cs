@@ -32,8 +32,8 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         new("", "Undo 1", MouseButton.Right), Shortcut.Note($"Shift = X{ShiftBatches}"), Shortcut.Note($"Ctrl = X{CtrlBatches}")
     ];
 
-    private static readonly Shortcut[] DetailShortcuts = [ItemTooltip.RecipeMapShortcut];
-    private static readonly Shortcut[] CardShortcuts = [new("", "Select recipe and show details"), ItemTooltip.RecipeMapShortcut];
+    internal static readonly Shortcut[] DetailShortcuts = [ItemTooltip.RecipeMapShortcut];
+    internal static readonly Shortcut[] CardShortcuts = [new("", "Select recipe and show details"), ItemTooltip.RecipeMapShortcut];
     internal static readonly Shortcut[] QueueShortcuts = [.. BatchShortcuts, ItemTooltip.RecipeMapShortcut];
 
     /// <summary>What a recipe is called on its card: its product's name, or the recipe's own with a byproduct.</summary>
@@ -150,10 +150,10 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         });
         cell.Pressed += () => {
             select(id);
-            panel.Details.Open(new RecipePopup(world, station, r, Seconds(r), DetailShortcuts, RecipeDetails.Zoom));
+            panel.Details.Open(new RecipePopup(world, station, r, Seconds(r), RecipeDetails.Zoom, showSelectShortcut: false));
         };
         string description = world.Data.DescriptionOf(r.Output);
-        cell.Popup = () => new RecipePopup(world, station, r, Seconds(r), CardShortcuts);
+        cell.Popup = () => new RecipePopup(world, station, r, Seconds(r));
         cell.CurrentTooltip = () => TooltipTemplate.PlainText(r.Name, RecipePopup.Quantity(r), description,
             DetailText(), shortcuts: CardShortcuts);
         cell.TooltipText = r.Name;
@@ -178,7 +178,7 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
 /// and what its product is used for.
 /// A click on a recipe card shows the same details bigger, by <paramref name="zoom"/>.
 /// </summary>
-public partial class RecipePopup(World world, Thing? station, RecipeDef r, float seconds, Shortcut[] shortcuts, float zoom = 1) : VBoxContainer {
+public partial class RecipePopup(World world, Thing? station, RecipeDef r, float seconds, float zoom = 1, bool showSelectShortcut = true) : VBoxContainer {
     /// <summary>Most uses the popup pictures before it counts the rest.</summary>
     private const int MaxUses = 5;
     private const int ValueWidth = 250;
@@ -208,7 +208,8 @@ public partial class RecipePopup(World world, Thing? station, RecipeDef r, float
         }
         details.AddChild(new HSeparator());
         TooltipTemplate.Fill(this, r.Name, Quantity(r), world.Data.DescriptionOf(r.Output), details, zoom: zoom,
-            descriptionWidth: TooltipTemplate.DetailLabelWidth + TooltipTemplate.DetailGap + ValueWidth, shortcuts: shortcuts);
+            descriptionWidth: TooltipTemplate.DetailLabelWidth + TooltipTemplate.DetailGap + ValueWidth,
+            shortcuts: showSelectShortcut ? RecipeBoard.CardShortcuts : RecipeBoard.DetailShortcuts);
     }
 
     internal static string Quantity(RecipeDef recipe) => recipe.Amount > 1 ? $"Makes {recipe.Amount} per batch" : "";
