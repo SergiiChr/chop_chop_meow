@@ -1,3 +1,5 @@
+using System;
+using System.Text.Json.Nodes;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -8,6 +10,7 @@ using static WorldSteps;
 internal static class FishingRodChecks {
     public static void Run(GameData data) {
         Test(CheckAPendingPurchaseLoadsAndDeliversOneRod, data);
+        Test(CheckASaveRefusesABoxedFishingRodPurchase, data);
         Test(CheckOneRopeMakesFiveLengthsOfLine, data);
         Test(CheckBaitAndBiteTiming, data);
         Test(CheckTheSameRodStaysSnappedThroughStorageAndLoading, data);
@@ -30,6 +33,19 @@ internal static class FishingRodChecks {
         Require(world.Transfer(mailbox, world.Backpack, rod, 1) == 1, "the player should take the purchased rod from the mailbox");
         world.SelectInHand(rod);
         Require(world.InHand == rod && !world.FishingRod.LineSnapped(rod), "the purchased rod should be ready to cast");
+    }
+
+    private static void CheckASaveRefusesABoxedFishingRodPurchase(GameData data) {
+        var world = EmptyWorld(data);
+        var post = world.Add(ThingKind.Signpost, ByTheSea);
+        world.Player = post.Pos;
+        SetCoins(world, 100);
+        Require(world.Buy(post, FishingRod.Item, 1), "there should be a valid purchase to edit");
+        var save = JsonNode.Parse(world.Serialize())!;
+        save["Orders"]!.AsArray()[0]!["Crates"] = 1;
+        bool refused = false;
+        try { world.Deserialize(save.ToJsonString()); } catch (InvalidOperationException error) { refused = error.Message.Contains("unknown items"); }
+        Require(refused, "loading should refuse a boxed rod purchase before the cart tries to put the rod into a plain stack");
     }
 
     private static void CheckOneRopeMakesFiveLengthsOfLine(GameData data) {

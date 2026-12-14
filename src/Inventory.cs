@@ -820,7 +820,7 @@ public sealed class Inventory {
             if (ChopChopMeow.Item.IsKey(slot.Item)) {
                 if (slot.Count != 1 || units[0] is not { } unit || unit.Key != slot.Item || unit.Expires != 0
                     || unit.ShotsSinceService != 0 && unit.Kind != Shotguns.Item || unit.LineSnapped && unit.Kind != FishingRod.Item || !validObject(unit)) return false;
-            } else foreach (var unit in units) if (unit == null || unit.Kind != slot.Item || unit.Id != 0 || unit.ShotsSinceService != 0 || unit.Contents != null || !float.IsFinite(unit.Expires) || unit.Expires <= 0) return false;
+            } else foreach (var unit in units) if (unit == null || unit.Kind != slot.Item || unit.Id != 0 || unit.ShotsSinceService != 0 || unit.LineSnapped || unit.Contents != null || !float.IsFinite(unit.Expires) || unit.Expires <= 0) return false;
             found += slot.Count;
         }
         return found == kept;
