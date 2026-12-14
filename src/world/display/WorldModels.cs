@@ -223,7 +223,7 @@ public sealed class PileProp : Prop {
 
 public sealed class FarmProp : Prop {
     internal FarmSoil Soil = null!;
-    /// <summary>The plot's looks by <see cref="Farms.CropLook"/> from 1: sown soil, small straws, tall green plants and ripe wheat; one shows at a time over the soil.</summary>
+    /// <summary>The tilled soil followed by the crop or remains for each <see cref="Farms.CropLook"/>.</summary>
     public Node3D[] Crops = Array.Empty<Node3D>();
 }
 
@@ -270,6 +270,7 @@ public static class WorldModels {
                 if (prop is ForgeProp forge) forge.Blowing.Warm();
                 if (prop is FarmProp farm) {
                     farm.Crops[0].Visible = id != 0;
+                    for (int i = Farms.FirstRemainsLook - 1; i < farm.Crops.Length; i++) farm.Crops[i].Visible = true;
                     farm.Soil.Show(5, farm.Crops[0].Visible);
                 }
                 if (prop.Plumbing is { } plumbing) { plumbing.Show(true); plumbing.Water(true, 0); }
@@ -998,12 +999,13 @@ public static class WorldModels {
         var rows = Add(soil, FarmShape.Soil, FarmShape.Earth, Vector3.Zero);
         rows.Name = "TilledSoil";
         prop.Soil = new FarmSoil(pad, rows);
-        Node3D Field(int stage) {
+        Node3D Field(Mesh mesh) {
             var field = Pivot(body, Vector3.Zero);
-            Add(field, FarmShape.Crop(stage, variant), FarmShape.Foliage, Vector3.Zero);
+            Add(field, mesh, FarmShape.Foliage, Vector3.Zero);
             return field;
         }
-        prop.Crops = new[] { soil, Field(0), Field(1), Field(2) };
+        prop.Crops = new[] { soil, Field(FarmShape.Crop(0, variant)), Field(FarmShape.Crop(1, variant)), Field(FarmShape.Crop(2, variant)),
+            Field(FarmShape.Remains(0, variant)), Field(FarmShape.Remains(1, variant)), Field(FarmShape.Remains(2, variant)) };
         foreach (var crop in prop.Crops) crop.Visible = false;
         return prop;
     }

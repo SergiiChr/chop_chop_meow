@@ -804,7 +804,7 @@ public partial class WorldView : Node3D {
     private bool RayFarm(Vector3 origin, Vector3 direction, Thing farm, out float distance) {
         origin -= To3(farm.Pos);
         RayBox(origin, direction, Farms.HalfSize, .16f, out distance);
-        float height = World.Farms.CropLook(farm) switch { 2 => .23f, 3 => .62f, 4 => .95f, _ => 0 };
+        float height = World.Farms.CropLook(farm) switch { 2 => .23f, 3 => .62f, 4 => .95f, >= Farms.FirstRemainsLook => .4f, _ => 0 };
         if (height > 0 && RayBox(origin, direction, 2.6f, height, out float crop)) distance = Math.Min(distance, crop);
         return distance < float.MaxValue;
     }
