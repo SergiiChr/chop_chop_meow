@@ -29,6 +29,9 @@ Clearing yields one stack of 64 stone per hour of shovel work, and the last part
 The caves start with 13 saltpeter deposits. At dawn a depleted slot can be filled by one new deposit elsewhere,
 up to 13 active deposits. A deposit holds 10 to 200 saltpeter.
 
+The volcano crater's two hand deposits supply the first batches that use Sulfur. For repeat production, a Sulfur quarry needs an equipped crew and accepting storage.
+Black powder uses one in-game Sulfur per batch.
+
 ## 1. Prices and whole chains
 
 Each good Town trades has its `Price` in `Market.Goods`, and the crate has `Market.CratePrice`.

@@ -8,7 +8,7 @@ internal sealed class VolcanoCrater : IWalkingSurface {
     internal static readonly Vector2 Center = new(55.5f, 157.5f), StairFoot = new(78, 142);
     internal static readonly Vector2 TowardValley = Terrain.Sideways;
     internal const float CenterHeight = 6.12f;
-    private const float EntranceHeight = 6.6f, RimStretch = .86f, HeightReach = 24;
+    private const float EntranceHeight = 6.6f, RimStretch = .86f, HeightReach = 24, FloorRadius = 5.25f;
     private static readonly Vector2[] deposits = [new(54, 155), new(57, 160)];
 
     internal static void PlaceDeposits(World world) {
@@ -28,10 +28,12 @@ internal sealed class VolcanoCrater : IWalkingSurface {
         return Mathf.Lerp(CenterHeight + shape, EntranceHeight, Mathf.SmoothStep(2.2f, 5.3f, offset.X));
     }
 
+    internal static bool InBowl(Vector2 at) => at.DistanceSquaredTo(Center) <= FloorRadius * FloorRadius;
+
     /// <summary>The tread-height notch and the dry interior are walkable. The steep, fractured rim is solid rock.</summary>
     internal static float? FloorAt(Vector2 at) {
         var offset = Offset(at);
-        if (offset.LengthSquared() <= 5.25f * 5.25f || offset.X is >= 0 and <= 7 && MathF.Abs(offset.Y) <= 1.55f)
+        if (InBowl(at) || offset.X is >= 0 and <= 7 && MathF.Abs(offset.Y) <= 1.55f)
             return Floor(offset);
         return null;
     }

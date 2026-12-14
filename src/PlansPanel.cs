@@ -25,7 +25,7 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
             };
             // A mine costs nothing to mark, so it lists what each of its stages takes instead.
             cell.MouseEntered += () => details.Text = id switch {
-                ThingKind.Tunnel or ThingKind.MountainStairs => $"{def.Name}\n{def.Description}",
+                ThingKind.Tunnel or ThingKind.MountainStairs or ThingKind.SulfurQuarry => $"{def.Name}\n{def.Description}",
                 ThingKind.Mine => $"{def.Name}\n{PlanNeeds(world, id, explainMineMarking: true)}",
                 _ => $"{def.Name}\n{def.Description}\n\n{PlanNeeds(world, id)}"
             };
@@ -48,7 +48,7 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
         const float width = 390;
         var plan = world.Data.Buildings[kind];
         TooltipTemplate.Set(slot, plan.Name, "Building plan", plan.Description, details: PlanNeeds(world, kind),
-            detailBody: kind is ThingKind.Tunnel or ThingKind.MountainStairs ? null : () => PlanMaterials(world, kind, width),
+            detailBody: kind is ThingKind.Tunnel or ThingKind.MountainStairs or ThingKind.SulfurQuarry ? null : () => PlanMaterials(world, kind, width),
             descriptionWidth: width, shortcuts: shortcuts);
         slot.CurrentTooltip = () => TooltipTemplate.PlainText(plan.Name, "Building plan", plan.Description, PlanNeeds(world, kind), shortcuts: shortcuts);
 
@@ -73,7 +73,7 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
     }
 
     private static string PlanNeeds(World world, ThingKind kind, bool explainMineMarking = false) => kind switch {
-        ThingKind.Tunnel or ThingKind.MountainStairs => "",
+        ThingKind.Tunnel or ThingKind.MountainStairs or ThingKind.SulfurQuarry => "",
         ThingKind.Mine => PageText.MinePlan(world, explainMineMarking),
         ThingKind.Pier => $"Build with: {PageText.Needs(world, world.Data.PierMaterials)}",
         _ => $"Needs: {PageText.Needs(world, world.Data.Buildings[kind].Cost)}"

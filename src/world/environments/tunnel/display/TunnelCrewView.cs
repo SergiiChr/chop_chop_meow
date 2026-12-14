@@ -62,7 +62,7 @@ internal sealed class TunnelCrewView {
             float phase = Math.Clamp(seconds / TunnelJobs.PickUpSeconds, 0, 1);
             var target = world.Tunnel.RubblePile(site, worker.TunnelPile);
             var below = root.AffineInverse() * WorldView.To3(target, PileHeight(TunnelProject.RubbleInPile(site, worker.TunnelPile)));
-            rig.Show(state.AtWork(ActorAnimation.TunnelLift(phase, below)), null, false);
+            rig.Show(state.AtWork(ActorAnimation.LiftRock(phase, below, Pick)), null, false);
             if (same && shownPhase < Pick && phase >= Pick) sounds?.Play("wood_rocks_inventory", target);
             shownPhase = phase;
             if (phase < Pick) Hide();

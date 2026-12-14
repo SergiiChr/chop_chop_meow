@@ -40,9 +40,11 @@ public static class ExplosiveChecks {
         Give(world, "coal", 5); Give(world, Saltpeter.Item, 5); Give(world, "tin_can"); Give(world, "nettle_rope");
         Require(!world.CanCraft(Explosives.Powder), "black powder should not be made by hand without a mortar");
         Give(world, "mortar");
+        Require(!world.CanCraft(Explosives.Powder), "the in-game Black powder recipe should require Sulfur");
+        Give(world, SulfurDeposit.Item, 5);
         PlayerSteps.CraftByHand(world, Explosives.Powder, 5);
-        Require(world.Backpack[Explosives.Powder] == 5 && world.Backpack["coal"] == 0 && world.Backpack[Saltpeter.Item] == 0,
-            $"one coal and one saltpeter should make one black powder by hand, but five of each made {world.Backpack[Explosives.Powder]}");
+        Require(world.Backpack[Explosives.Powder] == 5 && world.Backpack["coal"] == 0 && world.Backpack[Saltpeter.Item] == 0 && world.Backpack[SulfurDeposit.Item] == 0,
+            $"five batches should consume all five in-game units of each ingredient, but made {world.Backpack[Explosives.Powder]} Black powder");
         PlayerSteps.CraftByHand(world, Explosives.Item, 1);
         Require(world.Backpack[Explosives.Item] == 1 && world.Backpack[Explosives.Powder] == 0 && world.Backpack["tin_can"] == 0 && world.Backpack["nettle_rope"] == 0,
             "a tin can, a nettle rope and five black powder should make one explosive charge by hand");

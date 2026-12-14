@@ -165,7 +165,7 @@ public partial class WorldView : Node3D {
     }
     // The host keeps the original teal; each guest keeps the first one free when it joined.
     internal static readonly string[] Shirts = { "2f7f86", "a8473a", "7a5c9e", "c9a23b" };
-    private readonly Dictionary<int, (ActorRig Rig, ActorState State, LocalClock WorkClock, TunnelCrewView Tunnel)> crew = new();
+    private readonly Dictionary<int, (ActorRig Rig, ActorState State, LocalClock WorkClock, TunnelCrewView Tunnel, SulfurQuarryCrewView Quarry)> crew = new();
     private FerryView ferries = null!;
     /// <summary>Whether a spot is in view, kept as one delegate so handing it to the ferries every frame allocates nothing.</summary>
     private Func<Vector2, bool>? drawsAt;
@@ -718,7 +718,7 @@ public partial class WorldView : Node3D {
     /// unless a height is given.
     /// Aiming up still gives tools a direction to swing, but no ground to click.
     /// </summary>
-    public bool TryGroundPoint(Vector2 screen, out Vector2 at, float? height = null, bool raisedSand = false, bool tunnelPlan = false, bool mountainStairPlan = false) {
+    public bool TryGroundPoint(Vector2 screen, out Vector2 at, float? height = null, bool raisedSand = false, bool tunnelPlan = false, bool mountainStairPlan = false, bool quarryPlan = false) {
         SyncCamera();
         if (tunnelPlan && PointsAtTunnelOutline(screen)) { at = TunnelProject.Marker; return true; }
         var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
@@ -738,6 +738,9 @@ public partial class WorldView : Node3D {
             at = at.Round();
             return true;
         }
+        if (quarryPlan && !belowShown && VolcanoCrater.FloorAt(World.Player) is float playerFloor
+            && GroundPoint(origin, direction, playerFloor, out var nearby) && VolcanoCrater.FloorAt(nearby) is float craterFloor)
+            return GroundPoint(origin, direction, craterFloor, out at);
         return GroundPoint(origin, direction, height ?? (belowShown ? World.Caves.Floor : 0), out at);
     }
 
@@ -1300,7 +1303,7 @@ public partial class WorldView : Node3D {
         foreach (var worker in World.Workers) {
             if (!crew.TryGetValue(worker.Id, out var entry)) {
                 var rig = new ActorRig(ActorSkin.Worker);
-                entry = (rig, new ActorState { Position = worker.Pos }, new LocalClock(.25f), new TunnelCrewView(rig));
+                entry = (rig, new ActorState { Position = worker.Pos }, new LocalClock(.25f), new TunnelCrewView(rig), new SulfurQuarryCrewView(rig));
                 CaveMouthLight.Receive(rig.Root);
                 scene.AddChild(entry.Rig.Root); crew.Add(worker.Id, entry);
             }
@@ -1339,6 +1342,8 @@ public partial class WorldView : Node3D {
             if (assignment is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) facing = PierSite.ConstructionTarget(assignment);
             // A passenger looks the way the ferry's bow points: at the landing.
             if (aboard && World.Ferries.Find(worker.Ferry) is FerryState ridden) facing = worker.Pos + World.Ferries.PoseOf(ridden).Bow;
+            bool quarryWork = assignment?.Kind == ThingKind.SulfurQuarry && work is ActorAction.SteelMine or ActorAction.PickUp;
+            if (quarryWork) facing = SulfurQuarry.Strike(assignment!, worker.Pos);
             bool sameAction = state.Action == work;
             bool pickingTunnel = work == ActorAction.SteelMine && assignment?.Kind == ThingKind.Tunnel;
             state.Wade(deck == null ? Wading.Share(World.WaterDepth(worker.Pos)) : 0, dt);
@@ -1348,7 +1353,14 @@ public partial class WorldView : Node3D {
                 float swing = Clocked(entry.WorkClock, worker.TunnelWorkClock, sameAction, dt);
                 state.Time = Math.Clamp(swing, 0, ActorAnimation.Duration(work));
             }
+            float collection = 0;
+            if (quarryWork) {
+                float seconds = Clocked(entry.WorkClock, worker.Timer, sameAction, dt);
+                collection = Math.Clamp((seconds - SulfurQuarry.BreakSeconds) / SulfurQuarry.CollectSeconds, 0, 1);
+                state.Time = work == ActorAction.PickUp ? collection * ActorAnimation.Duration(work) : Math.Clamp(seconds, 0, SulfurQuarry.BreakSeconds);
+            }
             state.Mark = Mark(assignment, state, work);
+            if (work != ActorAction.PickUp || !quarryWork) entry.Quarry.Hide();
             bool waterTool = BarrelHaul.Vessel(worker.Tool);
             var toolUnit = waterTool ? worker.ToolSlot.Object(worker.Tool) : null;
             string? vessel = waterTool ? Vessels.LookOf(World.Data, worker.Tool, toolUnit) : null;
@@ -1357,6 +1369,9 @@ public partial class WorldView : Node3D {
             var reaction = combatReactions.At(CombatantKind.Worker, worker.Id, Elapsed);
             if (atRubble) {
                 entry.Tunnel.ShowWork(World, worker, assignment!, state, dt, Sounds);
+                state.Surface = default;
+            } else if (quarryWork && work == ActorAction.PickUp) {
+                entry.Quarry.Collect(World, assignment!, state, collection);
                 state.Surface = default;
             } else if (waterTarget != null && vessel != null && waterTool) {
                 var point = waterTarget.Kind switch {
@@ -1392,7 +1407,7 @@ public partial class WorldView : Node3D {
                     reaction: work == ActorAction.PumpWater ? default : reaction);
                 if (slotted != null) swung.Add(assignment!.Id);
             }
-            if (deck is Vector3 onDeck) entry.Rig.Root.Position = onDeck; else if (!atRubble) PlaceSpecialPose(entry.Rig, state);
+            if (deck is Vector3 onDeck) entry.Rig.Root.Position = onDeck; else if (!atRubble && !(quarryWork && work == ActorAction.PickUp)) PlaceSpecialPose(entry.Rig, state);
             if (!atRubble) entry.Tunnel.Carry(worker.TunnelStone && work == ActorAction.Carry && !state.Surface.StowsProps);
             entry.Rig.AnimateCampfireMusic(campfire.Instrument, campfire.Playing, campfire.Nodding, campfire.Beat);
             entry.Rig.Root.Visible = DrawsWorker(worker);
@@ -1819,6 +1834,8 @@ public partial class WorldView : Node3D {
     /// <summary>Where the rake, shovel or other tool aims during work.</summary>
     private Vector3? Mark(Thing? subject, ActorState state, ActorAction action) {
         state.PickingWall = subject is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel } or { Kind: ThingKind.MountainStairs } or { Kind: ThingKind.Mine, MineStage: MineStage.Open };
+        if (subject?.Kind == ThingKind.SulfurQuarry && action == ActorAction.SteelMine)
+            return To3(SulfurQuarry.Strike(subject, state.Position), World.WalkingHeight(subject.Pos) + SulfurQuarry.StrikeHeight);
         if (subject is { Kind: ThingKind.MountainStairs } stair) {
             var segment = MountainStairSegment.Of(stair);
             return To3(segment.Base + .7f * segment.Up, segment.BaseHeight + .65f);
@@ -1896,11 +1913,11 @@ public partial class WorldView : Node3D {
         if (impact < 0 || !actor.Struck(impact)) return;
         props.TryGetValue(subject.Id, out var prop);
         if (prop == null && subject is not { Kind: ThingKind.Hole, Id: 0 } and not { Kind: ThingKind.Tunnel }) return;
-        var impactAt = subject.Kind == ThingKind.Tunnel && actor.Mark is Vector3 hit
+        var impactAt = subject.Kind is ThingKind.Tunnel or ThingKind.SulfurQuarry && actor.Mark is Vector3 hit
             ? new Vector2(hit.X, hit.Z) : World.GatherAt(subject, actor.Position);
         // What is out of sight is drawn as it was last seen, so nothing there shakes or throws chips.
         bool inSight = World.Sees(subject.Kind is ThingKind.Tunnel or ThingKind.Mine ? impactAt : subject.Pos);
-        if (inSight && prop != null && action != ActorAction.CutStoneBricks && subject.Kind is not (ThingKind.Tunnel or ThingKind.Mine)) prop.Shake = 1;
+        if (inSight && prop != null && action != ActorAction.CutStoneBricks && subject.Kind is not (ThingKind.Tunnel or ThingKind.Mine or ThingKind.SulfurQuarry)) prop.Shake = 1;
         // A recipe with a sound of its own is heard in place of its station's.
         string? sound = action is ActorAction.Mine or ActorAction.SteelMine || action == ActorAction.Hammer && subject.Kind == ThingKind.Tunnel ? "mine_ore"
             : action == ActorAction.Dig ? "dig_earth"
@@ -1926,6 +1943,10 @@ public partial class WorldView : Node3D {
             case ThingKind.Tree when prop is TreeProp tree:
                 Burst(Hit(1.1f), Mat("d9b07a"), 7, 2.6f, .55f, 9, .06f);
                 Burst(To3(subject.Pos, 3.6f * TreePlanting.BaseScale(subject.Id) * tree.GrowthScale), Mat("5d8a3c"), 3, .6f, 1.8f, 1.2f, .09f);
+                break;
+            case ThingKind.SulfurQuarry:
+                Burst(Hit(.5f), Mat(SulfurDeposit.Color), 6, 2.1f, .5f, 9, .055f);
+                Burst(Hit(.4f), GatherDust, 3, .5f, .8f, -.3f, .13f, 1.5f);
                 break;
             case ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter or ThingKind.Mine or ThingKind.Tunnel or ThingKind.MountainStairs:
                 Burst(Hit(.5f), Mat(RockColor(subject.Kind)), 6, 2.4f, .5f, 9, .07f);
@@ -2347,6 +2368,9 @@ public partial class WorldView : Node3D {
                 var along = new Vector3(chip.From.X, 0, chip.From.Z) * (1 - way)
                     + Vector3.Up * Thrown.ChipHeight(chip.Flight, WorldModels.ChipFlight, chip.From.Y);
                 prop.Body.Transform = spin.Translated(along) * new Transform3D(chip.Rest, Vector3.Zero);
+                break;
+            case SulfurQuarryProp quarry when live:
+                quarry.ShowStock(t.Output?[SulfurDeposit.Item] ?? 0);
                 break;
             case SulfurDepositProp deposit when !still:
                 deposit.ShowStock(t.Remaining);
@@ -3083,7 +3107,7 @@ public partial class WorldView : Node3D {
         var kind = Placing.GetValueOrDefault();
         bool digging = kind == ThingKind.Hole;
         bool canPoint = Placing != null && Layer == Layer.Surface
-            && (DiggingAt.HasValue || TryGroundPoint(Mouse, out ground, raisedSand: digging || kind == ThingKind.GravelPath, tunnelPlan: kind == ThingKind.Tunnel, mountainStairPlan: kind == ThingKind.MountainStairs));
+            && (DiggingAt.HasValue || TryGroundPoint(Mouse, out ground, raisedSand: digging || kind == ThingKind.GravelPath, tunnelPlan: kind == ThingKind.Tunnel, mountainStairPlan: kind == ThingKind.MountainStairs, quarryPlan: kind == ThingKind.SulfurQuarry));
         var at = canPoint ? World.Construction.Snap(kind, kind == ThingKind.MountainStairs ? ground : ground.Round()) : Vector2.Zero;
         bool sand = canPoint && digging && Beach.IsSand(at);
         placeTile.Visible = canPoint && (!digging || sand);
@@ -3097,7 +3121,7 @@ public partial class WorldView : Node3D {
         float rotation = kind == ThingKind.Pier ? PierSite.RotationAt(at) : PlacingRotation;
         var checkedAt = kind == ThingKind.Pier ? ground.Round() : at;
         bool valid = digging ? World.Holes.Block(at) == null : World.Construction.PlacementBlock(kind, checkedAt, rotation: rotation) == null;
-        if (kind == ThingKind.MountainStairs) floor = World.WalkingHeight(at);
+        if (kind is ThingKind.MountainStairs or ThingKind.SulfurQuarry) floor = World.WalkingHeight(at);
         var surface = kind == ThingKind.GravelPath && sandIsland.Visible
             ? SandIslandView.TileSurface(at) : new Transform3D(Basis.Identity, To3(at, floor));
         if (placeTile.Visible) {

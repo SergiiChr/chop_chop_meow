@@ -235,6 +235,8 @@ UI and input:
 | `src/ui/DayDial.cs` | The sun and moon on the clock's arc, with the next tide forecast on the moon |
 | `src/MessageStack.cs` | The fading message stack at the top of the screen |
 | `src/RecoveryPrompt.cs` | The "Skip to morning?" prompt |
+| `src/buildings/sulfur_quarry/SulfurQuarry.cs`, `src/buildings/sulfur_quarry/SulfurQuarryHaul.cs` | Crater-floor placement, open-air mining and hauling Sulfur to settlement storage |
+| `src/buildings/sulfur_quarry/display/SulfurQuarryPanel.cs`, `src/buildings/sulfur_quarry/display/SulfurQuarryProp.cs`, `src/buildings/sulfur_quarry/display/SulfurQuarryCrewView.cs` | Quarry crew, output bin and visible handling of Sulfur |
 | `src/mines/display/MinePanel.cs` | The mine's building steps, miners and outputs |
 | `src/ui/WorkerHats.cs` | Hats showing open and assigned crew places at a mine or tunnel |
 | `src/Style.cs` | The shared enamel camp-gear look (speckled enamel boards with a cream rim, beige wells, cream slots, brick for what is active or wanted, Fredoka and Nunito) and the heat and cart-road dials |
@@ -1943,6 +1945,13 @@ The steep rim bounds the walkable floor. Players and loaded workers use the same
 From inside the crater, the overhead camera cuts away the foreground rock that hides the floor while keeping its shadows.
 Two exposed Sulfur deposits hold 12 Sulfur each. Players gather them by hand, and the exposed rock remains after the yellow crusts are spent.
 The host owns the remaining stock and saves it with the other resources.
+
+A Sulfur quarry fits on the crater floor with three clear working positions. Each miner equips a pickaxe through the tool station rules and works in the open.
+A round has a strike and a separate lift and drop into the output bin. It yields one Sulfur regardless of the two hand deposits' stock.
+The normal mine job carries a load when the bin fills, and the Haul job can pick up smaller quantities.
+Both deliver through the ordinary hauling rules for accepting stations and storage.
+The quarry, its bin, the crew's orders and any Sulfur already in hand are saved with other world objects and workers.
+The Black powder recipe draws Sulfur from the same item stack whether it came from a hand deposit or the quarry.
 `TerrainView` lowers its height samples when a segment is carved. The masonry is drawn from the same footprint when the steps are built.
 The overhead camera fades only foreground rock across nearby carved segments so walkers and landings stay in view.
 The segment remains a world thing through all three stages, so the survey, carving progress and finished route save and travel in ordinary world updates.

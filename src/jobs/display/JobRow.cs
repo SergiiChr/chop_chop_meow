@@ -85,6 +85,8 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
         JobKind.Haul when t.Kind == ThingKind.Barrel => "Hauls water to fill this barrel.",
         JobKind.Haul when t.Kind == ThingKind.Hut => "Climbs the ladder to fill the roof barrel with water.",
         JobKind.Haul when t.Kind is ThingKind.Chest or ThingKind.Crate => "Carries what its output filter lets out to places asking for it, and brings what its input filter names.",
+        JobKind.Haul when t.Kind == ThingKind.SulfurQuarry => "Carries Sulfur to a station or storage that accepts it.",
+        JobKind.Mine when t.Kind == ThingKind.SulfurQuarry => $"Breaks out and collects Sulfur with a pickaxe. Up to {SulfurQuarry.Workers} workers.",
         JobKind.Mine => $"{World.Def(job).Hint} Up to {world.Data.Mine.Workers} workers.",
         _ => World.Def(job).Hint
     };

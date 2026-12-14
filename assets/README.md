@@ -237,6 +237,8 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `MountainStairProp` draws the survey marker, stone courses and round landing of mountain stairs. The treads and landing use the same dimensions as the walking surface.
 - `VolcanoCrater` shapes the fractured rim and the stair opening in the range. Terrain3D draws dark volcanic rock with brown mineral bands.
   `SulfurDepositProp` clusters yellow crusts over black rock. The crusts recede as the deposit is worked, and their pieces are used for the item icon and the heap.
+  `SulfurQuarryProp` uses the same yellow pieces at an exposed rock face and in the slatted output bin.
+  `SulfurQuarryCrewView` shows the miner lifting a piece and dropping it into the bin.
   The color and exposed rock take their direction from the [Smithsonian Global Volcanism Program reference](https://volcano.si.edu/gallery/ShowImage.cfm?photo=GVP-00774).
 - `GravelPathShape` (`src/paths/display/GravelPathShape.cs`) — one gravel path tile on its own, a flat round pad as wide
   as a path in the gravel photoscan, for the plan's icon and its ghost while placing. Laid tiles are drawn by the
