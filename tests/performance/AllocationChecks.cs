@@ -191,10 +191,15 @@ public static class AllocationChecks {
     }
 
     private static void CheckMinersAtTheFaceAllocateNothing(GameData data) {
-        var mine = WorkingMine(data, out var shaft);
-        // Emptying the output keeps the crew at the face instead of hauling.
-        Check("tick: miners at the face", () => { mine.Tick(1 / 60f); Fed(mine); shaft.Output!.Clear(); }, warmup: 1200);
-        Require(mine.Workers.All(w => w.WorkState == WorkerWorkState.Digging), "the mine crew should be digging at the face");
+        var world = WorkingMine(data, out var mine);
+        Work(world, 12, () => world.Workers.All(w => w.WorkState == WorkerWorkState.Digging));
+        Require(world.Workers.All(w => w.WorkState == WorkerWorkState.Digging), "the crew must reach the face before measuring");
+        int excavated = mine.MineExcavated;
+        // Emptying the output keeps the crew excavating and following the face.
+        Check("tick: miners at the face", () => { world.Tick(1 / 60f); Fed(world); mine.Output!.Clear(); }, warmup: 1200);
+        var passage = new MinePassage(mine);
+        Require(mine.MineExcavated > excavated && world.Workers.All(w => passage.AtFace(w.Pos)),
+            "the crew must excavate and keep up with the face throughout the measured ticks");
     }
 
     private static void CheckATunnelWorkerAtTheAdvancingFaceAllocatesNothing(GameData data) {
