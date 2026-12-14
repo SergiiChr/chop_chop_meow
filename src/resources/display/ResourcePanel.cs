@@ -47,7 +47,7 @@ public partial class ResourcePanel(PageTools tools, Thing subject) : ThingPage(t
         string? hint = thing.Kind == ThingKind.Water ? "Hold RMB to drink or fill a container." : null;
         var note = Style.Wrapped("", 14, Style.Beige);
         AddChild(note);
-        live.Watch(() => world.GatherBlock(thing) ?? hint, message => {
+        live.Watch(() => thing.Kind == ThingKind.Water && world.LakeIce.Frozen ? "Collect water through an open ice hole." : world.GatherBlock(thing) ?? hint, message => {
             if (shortcut != null) shortcut.Visible = message == null;
             note.Text = message ?? "";
             note.Visible = message != null;

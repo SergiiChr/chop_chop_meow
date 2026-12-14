@@ -280,6 +280,7 @@ Cabins, being downed and underground pipe work use the overhead view.
 
 Point at a building, resource or worker to see its name.
 At the lake's edge the label reads “Collect water”.
+In winter, the label reads “Lake ice” over solid ice and “Collect water” over an open ice hole.
 Click a target to open its panel.
 
 ### Status bar
@@ -592,6 +593,7 @@ When players wake, any water left in the barrel goes to their thirst in the same
 Taking down a cabin returns its barrel with its water.
 A steel bucket of water or jam is drunk or eaten from the same way, a liter at a time.
 Keep the empty bottle after drinking and refill it at the lake; without a bottle, drink directly from a fresh water source for one liter, taking the same gathering time.
+The lake freezes in winter. Hold the gather button over an open ice hole to fill a vessel or drink. Open holes freeze over at dawn.
 Filling a bottle takes the same time as one gather action.
 Empty or filled replacements can be bought individually.
 Craft an empty bottle at a bench from one steel sheet and one wood part with a steel hammer.
@@ -1313,7 +1315,7 @@ Select the pump and click **Pump** or press **Space**.
 Your character walks around obstacles to the handle on the bank if needed, then pumps once.
 Moving yourself or changing the selection cancels the walk.
 Aim at the pump to select it, including its thin lever and piston.
-Aim beside it to collect water.
+Aim beside it to collect water when the shore is open. The pump draws water from below the ice all winter.
 You can also assign a worker the **Pump** job.
 The pressure gauge reads from 0 to 5 L/s.
 Each short tick is half a liter per second, the gain from one stroke.

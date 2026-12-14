@@ -3,14 +3,66 @@ using ChopChopMeow;
 using Godot;
 using static Checks;
 using static SetupSteps;
+using static SteelPipeSteps;
 using static WorldSteps;
 
 /// <summary>Checks of the lake: water from anywhere on its shore, and its shallows, where people wade but nothing is worked from.</summary>
 public static class LakeChecks {
     public static void Run(GameData data) {
         Test(CheckEveryPartOfTheShoreFillsABottleOrQuenchesThirst, data);
+        Test(CheckUnbrokenWinterIceKeepsWaterOutOfTheBottle, data);
+        Test(CheckTheSameIceHoleCanBeUsedAfterLoadingUntilTheNextDawn, data);
+        Test(CheckTheBankSidePumpPutsWaterIntoAPipeUnderUnbrokenIce, data);
         Test(CheckEveryoneWadesTwoMetresIntoTheLake, data);
         Test(CheckBuildingsAreWorkedFromDryGroundOnly, data);
+    }
+
+    private static void CheckUnbrokenWinterIceKeepsWaterOutOfTheBottle(GameData data) {
+        var world = EmptyWorld(data);
+        var shore = Terrain.WaterPoint(Terrain.Spawn);
+        var lake = world.Add(ThingKind.Water, shore, 9999);
+        world.Player = shore;
+        Give(world, Water.Empty, 1);
+        SkipClock(world, 90 * data.DaySeconds);
+        Require(world.Season == Season.Winter, "the lake should be in winter");
+        world.Gather(lake, data.GatherSeconds);
+        Require(world.Backpack[Water.Empty] == 1, "unbroken winter ice should keep water out of the bottle");
+    }
+
+    private static void CheckTheSameIceHoleCanBeUsedAfterLoadingUntilTheNextDawn(GameData data) {
+        var world = EmptyWorld(data);
+        const int site = 16;
+        var shore = Terrain.WaterPoint(Terrain.Lake + Vector2.Down);
+        var hole = shore - Vector2.Down * 1.25f;
+        var lake = world.Add(ThingKind.Water, shore, 9999);
+        world.Player = shore;
+        Give(world, Water.Empty, 1);
+        SkipClock(world, 91 * data.DaySeconds - world.Time - 2);
+        Require(world.LakeIce.Break(site), "the player should be able to open a hole from the bank");
+        var save = world.Serialize();
+        RunUntilDawn(world);
+        Require(!world.LakeIce.IsOpenHole(hole), "dawn should freeze over the hole");
+        world.Deserialize(save);
+        Require(world.LakeIce.IsOpenHole(hole) && !world.LakeIce.IsOpenHole(shore), "the saved hole should reopen at its exact spot");
+        world.Gather(world.Find(lake.Id)!, data.GatherSeconds, site);
+        Require(Vessels.Count(world.Backpack, Water.Empty, Water.Liquid, Water.Capacity) == 1, "an open ice hole should fill the bottle");
+    }
+
+    private static void CheckTheBankSidePumpPutsWaterIntoAPipeUnderUnbrokenIce(GameData data) {
+        var world = EmptyWorld(data);
+        var bank = Terrain.WaterPoint(Terrain.Lake + Vector2.Up * 25);
+        var intake = Terrain.TileAt(bank + Vector2.Down * 1.1f);
+        world.Player = (Vector2)intake + World.BellowsStand;
+        Give(world, world.Data.Buildings[ThingKind.Pump].Cost);
+        var pump = world.Construction.Build(ThingKind.Pump, intake);
+        Require(pump != null, "the pump must be built from the bank with its intake in the shallows");
+        LayPipe(world, intake);
+        SkipClock(world, 90 * data.DaySeconds);
+        Require(world.Season == Season.Winter && !world.LakeIce.IsOpenHole(intake), "the pump's intake must be under ice");
+        world.Pump(pump!);
+        SafeTick(world, 1);
+        Require(world.PipeLiquid(intake) == Water.Liquid && world.PipeReading(intake).Liters >= .49f,
+            "one stroke of the hand pump should send half a liter from under the ice into the intake pipe");
     }
 
     private static void CheckEveryPartOfTheShoreFillsABottleOrQuenchesThirst(GameData data) {

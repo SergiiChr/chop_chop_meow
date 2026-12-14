@@ -10,6 +10,7 @@ public partial class WorldView {
     private MeshInstance3D sandIsland = null!;
     private readonly Dictionary<Cliff, MeshInstance3D> minePlugs = new();
     private FishSchoolView lakeFish = null!;
+    private LakeIceAppearance lakeIce = null!;
     private readonly Random effectRandom = new(1337);
     private float Jitter() => (float)effectRandom.NextDouble();
 
@@ -24,7 +25,7 @@ public partial class WorldView {
         coast = ShorelineAppearance.BuildCoast(parent, warm, gravelPaths.Texture, EnvironmentReview);
         sandIsland = SandIslandView.Build(parent, warm, gravelPaths.Texture);
         coast.TrackIsland(sandIsland);
-        lakeFish = LakeDressing.Build(parent, EnvironmentReview);
+        (lakeFish, lakeIce) = LakeDressing.Build(parent, warm, EnvironmentReview);
         foreach (var cliff in Cliff.All) {
             var outcrop = CliffShape.Build(parent, cliff);
             var plug = Add(outcrop, MineShape.Face, MineShape.Rock, new Vector3(0, 0, MineModel.PortalDepth - .035f));

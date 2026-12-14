@@ -109,6 +109,7 @@ The season and its day come from the same world clock that a save keeps and the 
 `World.SeasonChanged` runs on the simulation's first tick in a new season, after the clock advances and before dawn and outdoor work.
 When a world is started, loaded or received from the server, its current season is available from `World.Season`.
 The window reads that season for the clock and landscape.
+In winter `LakeIce` covers the freshwater lake. Its open holes are saved and sent to guests, and every dawn freezes them over.
 At winter dawn `Farms.ApplySeason` kills growing and ripe crops through `Farms.Damage` before anyone can harvest them.
 The same rule applies when an authoritative world loads a winter save.
 `World.BerriesCanRegrow` prevents replenishment in winter. Berries already on the bush can still be picked.
@@ -515,6 +516,7 @@ Rendering and sound:
 | `src/fishing/display/FishNetLandingView.cs`, `src/fishing/display/FishNetView.cs` | The net entering the sea, its spray and foam, and the float that marks the deployed net |
 | `src/fishing/display/FishNetShape.cs` | The folded Nettle fish net |
 | `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
+| `src/world/environments/water/LakeIce.cs`, `src/world/environments/water/display/LakeIceAppearance.cs` | The winter lake's ice holes, and the ice surface showing where they are open |
 | `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
 | `src/world/environments/water/model/OffshoreWater.cs` | The swell beyond the ferry lanes, the change in its wave height and the end of navigable sea |
 | `src/world/environments/water/display/LakeDressing.cs` | The lake's bank, water, stones, reeds and lily pads |
@@ -1059,7 +1061,9 @@ Loading or coming into view shows the current cut or finished stack directly.
 
 The player starts with one refillable bottle (`src/items/containers/bottles/Water.cs`); the player-facing rules are in [README.md](../README.md#food-water-and-time).
 Filling it or drinking straight from the source takes one `GatherSeconds`.
-Every point on the lake shore is a collection target.
+Outside winter, every point on the lake shore is a collection target.
+In winter the player collects through an open ice hole from the bank. Each hole has a fixed spot, and a held gather carries that spot to the server.
+`LakeIce.IsOpenHole` checks whether a point falls within the open water of an ice hole.
 Stations hold water (`Water.Liquid`) and jam (`BerryJam.Liquid`) in liters, with drawn droplet icons.
 Stations and barrels hold liquids loose. The canning station uses one liter of jam and one tin can per batch.
 `GameData.Vessels` lists each refillable vessel with each liquid it holds (`VesselDef`: the empty container's item, the liquid, its liters, and the look and name at each fill), and `src/items/containers/Pouring.cs` holds the rules for all of them.
@@ -2298,6 +2302,7 @@ A pump or a building in `Plumbing.HasPlumbing` attaches to the pipe under its ce
 The building's Plumbing slot accepts ten steel pipes to install its plumbing.
 Explored ground remembers the building's visible plumbing when it leaves sight.
 Space or Pump on a selected water pump walks the player to the bank-side handle if needed, then presses once.
+The pump's intake supplies water below the ice without any open ice holes.
 A worker finishes a round at the end of each pump stroke, then checks whether a higher-priority job is ready.
 A pump stroke holds pressure while the handle moves.
 Once it stops, pressure falls by ten percentage points per second.

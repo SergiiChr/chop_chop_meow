@@ -139,8 +139,10 @@ public sealed class Diary(World world) {
         return Terrain.Lake + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (Terrain.Shore(angle) - inward);
     }
 
-    /// <summary>Where a thing is now: the lake's page where it has drifted to, anything else where it lies.</summary>
-    public Vector2 At(Thing t) => t.Kind == ThingKind.FloatingPage ? FloatAt(t, world.Time) : t.Pos;
+    /// <summary>Where a thing is now, with the lake's page held where it was when winter began.</summary>
+    public Vector2 At(Thing t) => t.Kind == ThingKind.FloatingPage
+        ? FloatAt(t, world.LakeIce.Frozen ? (world.Day - world.DayInSeason) * world.Data.DaySeconds : world.Time)
+        : t.Pos;
 
     /// <summary>The acting player picks up a page in their reach that shows to them, which brings up its pop-up.</summary>
     internal void PickUp(Thing page) {
