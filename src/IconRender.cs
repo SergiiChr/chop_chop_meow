@@ -43,6 +43,8 @@ public partial class IconRender : Node {
         foreach (var kind in Data.Buildings.Keys) ids.Add((kind.Id(), true));
         ids.Add((ThingKind.Boat.Id(), false));
         ids.Add((IndustrialCokeFurnace.Beam, false));
+        ids.Add((ThingKind.FallenTrunk.Id(), false));
+        ids.Add((ThingKind.Log.Id(), false));
         // The workers' hard hat marks them in the panels.
         ids.Add(("hardhat", false));
         // The Diary's cells show a loose page.
@@ -71,6 +73,7 @@ public partial class IconRender : Node {
         "rake" or "steel_shovel" => new Basis(Vector3.Right, Mathf.DegToRad(135)) * new Basis(Vector3.Up, Mathf.DegToRad(90)),
         // The shotgun is built along +Z toward its muzzles, top up: it lies across the icon, muzzles to the upper right.
         Shotguns.Item => new Basis(Vector3.Up, Mathf.DegToRad(110)) * new Basis(Vector3.Right, Mathf.DegToRad(-32)),
+        HandheldSaw.Item => new Basis(Vector3.Up, Mathf.DegToRad(110)) * new Basis(Vector3.Right, Mathf.DegToRad(-31)),
         // The torch is built along +Z toward its flame.
         "torch" => new Basis(Vector3.Right, Mathf.DegToRad(-135)),
         Bucket.Item => new Basis(Vector3.Up, Mathf.DegToRad(30)),
@@ -87,6 +90,7 @@ public partial class IconRender : Node {
             PageShape.Icon => Direction(89, 0),
             // Fallen leaves lie flat, so they are seen from higher up.
             "leaves" => Direction(60, 45),
+            HandheldSaw.Item => Direction(15, 15),
             _ => Direction(GamePitch, 45),
         };
         camera.Basis = Basis.LookingAt(-back, Vector3.Up);

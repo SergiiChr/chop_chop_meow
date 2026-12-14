@@ -1168,9 +1168,13 @@ Two storages that both ask for an item never pass it to each other.
 So a chest asking for crates of bread sends them on to a trading post asking for them, but not to another chest asking for them.
 In a haul group, every carry for a chest or crate ranks with an input short of a batch, before full outputs and topping up.
 
-### Heavy carrying
+### Felling trees
 
-Felling a tree with an axe leaves one Log and a stump. Hold the right mouse button on the grounded Log with an axe to cut it into Wood. A woodcutter does both steps before hauling the Wood.
+Felling a tree with an axe leaves its fallen trunk and stump. Hold the right mouse button on the fallen trunk to cut it into Logs. An adult tree normally gives two Logs, and smaller trees can give one.
+One person can hold the same button on a grounded Log with an axe to split it into Wood on the spot. The chopped pieces go into the backpack and fuel campfires or go into the usual Wood recipes. A woodcutter fells trees, cuts their fallen trunks and splits the Logs, hauling the Wood as their hands fill.
+To make Wood planks, buy a handheld saw from the Trading post and take it from the delivery box. Put it on the hotbar and select it, then hold the right mouse button on a grounded Log. The player walks to an end and saws along the grain. Pick up the boards where the Log lay. A full Log from an adult tree gives 20 Wood planks. Smaller or partly split Logs give fewer.
+
+### Heavy carrying
 
 A whole Log or Steel beam takes the combined Strength of two ordinary people. Select the load and choose **Carry with a worker** or **Send two workers**, then select a spot on dry ground. The nearest available crew walk to its ends. Feel out tight turns or choose a wider route when the people or the load would hit something.
 
@@ -1508,6 +1512,7 @@ Buy buttons show what Town sells. A schematic appears when its goal opens in the
 | Goods | Sold by |
 | --- | --- |
 | Single steel tools | One |
+| Handheld saw | One |
 | Canned meat stew | Crate of 12 |
 | Filled bottle, empty bottle | One bottle |
 | Wheat seeds, fertilizer | Crate of 4 |

@@ -53,6 +53,7 @@ public static class SimulationChecks {
         StorageChecks.Run(data);
         HaulingChecks.Run(data);
         GatheringChecks.Run(data);
+        HandheldSawChecks.Run(data);
         ReplantingChecks.Run(data);
         NettleChecks.Run(data);
         NettleRopeChecks.Run(data);

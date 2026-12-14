@@ -15,12 +15,10 @@ public sealed partial class HeavyCarryPanel(PageTools tools, Thing load) : Thing
         }
         AddLabel("Takes two people to carry.");
         if (thing.Kind == ThingKind.Log) {
-            AddLabel($"Cuts into {thing.Remaining} Wood.");
-            var hint = new HBoxContainer(); hint.AddThemeConstantOverride("separation", 6);
-            hint.AddChild(Style.Text("Hold", 14, Style.Beige));
-            hint.AddChild(Style.Glyph("line_mouse", 24, Style.Rim));
-            hint.AddChild(Style.Text("to cut with an axe", 14, Style.Beige));
-            AddChild(hint);
+            AddLabel($"Splits into {thing.Remaining} Wood.");
+            AddChild(TooltipTemplate.ShortcutRow(new("Hold", "Split with an axe", MouseButton.Right), fontSize: 14));
+            AddLabel($"Saws into {HandheldSaw.Yield(thing)} Wood planks.");
+            AddChild(TooltipTemplate.ShortcutRow(new("Hold", "Saw with the handheld saw selected", MouseButton.Right), fontSize: 14));
         }
         var join = kit.Button("Carry with a worker", () => panel.Player.ChooseHeavyCarry(thing, withPlayer: true));
         join.Name = "heavy_carry_with_worker"; AddChild(join);

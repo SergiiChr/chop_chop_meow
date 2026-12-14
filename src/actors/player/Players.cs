@@ -450,6 +450,7 @@ public sealed partial class World {
         Forget(p);
         p.SleepingAt = 0;
         p.Mauled = false; p.GatherTarget = 0; p.Selected = ""; p.Sprinting = false; p.Step = MoveStep.None; p.TorchKindling = 0; p.FuseKindling = 0;
+        p.Sawing = default;
         GroundHoles.Clear(p); BucketPouring.Clear(p);
         S.Players.Add(p);
         // A packed crate's own name is no item, so it leaves no mark.
