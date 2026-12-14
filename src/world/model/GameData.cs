@@ -391,7 +391,8 @@ public sealed partial class GameData {
     private readonly Dictionary<string, string> recipeIdOf = new();
     private readonly Dictionary<string, List<string>> madeOutOf = new();
     private readonly Dictionary<string, string[]> endsUpIn = new();
-    // The recipe groups in the order lists of items show them, after the items no recipe makes.
+    /// <summary>The groups in the order the recipe board and lists of items show them.</summary>
+    internal static ReadOnlySpan<RecipeGroup> RecipeGroups => ListedGroups;
     private static readonly RecipeGroup[] ListedGroups = [RecipeGroup.Materials, RecipeGroup.Tools, RecipeGroup.Containers, RecipeGroup.Food];
     private static readonly List<string> Nothing = new();
     /// <summary>The Recipe map groups packed crates and container fills with their base item.</summary>

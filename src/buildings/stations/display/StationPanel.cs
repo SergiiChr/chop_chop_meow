@@ -15,7 +15,14 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
     // The work of the recipe the station is on, as drawn now.
     private ProcessRow work = null!;
     private Control? serviceWork;
-    private bool servicing;
+    private bool servicing, shakeRecipeSlots;
+
+    public override void _Ready() {
+        base._Ready();
+        world.RecipePickRefused += RecipePickRefused;
+    }
+
+    public override void _ExitTree() => world.RecipePickRefused -= RecipePickRefused;
 
     protected override void Body() {
         // A station's own tool slots sit in the Tools window beside the page: what is slotted sets which recipes workers can run and how fast.
@@ -25,9 +32,9 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         string? openOn = opened ? null : world.Selected(thing);
         opened = true;
         var service = thing.WeaponService;
-        AddChild(new RecipeBoard(kit, live, memory, panel, Redraw, thing, openOn, () => work.Shake(),
-            service != null ? (() => servicing, SelectService) : null));
-        work = stationSlots.Machine();
+        AddChild(new RecipeBoard(kit, live, memory, panel, Redraw, thing, openOn,
+            () => servicing ? "" : world.Selected(thing), SelectRecipe, service != null ? (() => servicing, SelectService) : null));
+        work = stationSlots.Machine(id => panel.Player.WalkToWork(thing, id));
         AddChild(work);
         if (service != null) {
             serviceWork = ServiceRow(service);
@@ -37,8 +44,15 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
             RedrawOnChange(() => servicing ? 1 + service.Input.Count : 0);
         }
         work.Visible = !servicing;
+        if (shakeRecipeSlots) {
+            shakeRecipeSlots = false;
+            // Shake the new row after the redraws that bring back the server's recipe.
+            Callable.From(() => { if (panel.Shows(this)) work.Shake(); }).CallDeferred();
+        }
+        RedrawOnChange(() => shakeRecipeSlots);
         // The side slots are the leftovers the station held when the page was drawn.
         RedrawOnChange(stationSlots.SideCode);
+        RedrawOnChange(stationSlots.ShowsFuel);
         // The batch time and how long the fuel lasts follow the tool the station is worked with.
         RedrawOnChange(stationSlots.RateCode);
         if (thing.Kind == ThingKind.Reinforced) {
@@ -56,6 +70,17 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         }, moveHint,
             wanted: id => servicing ? service is { Input.Count: 0 } && world.IsWeapon(id) : world.Takes(thing, id) || world.SlotBlock(thing, id) == null);
         JobButtons();
+    }
+
+    private void RecipePickRefused(int station) {
+        if (station == thing.Id && panel.Shows(this)) shakeRecipeSlots = true;
+    }
+
+    /// <summary>Opens the clicked recipe, or shakes the slots if the station is still using them.</summary>
+    private void SelectRecipe(string recipe) {
+        SelectService(false);
+        if (!world.Remote && world.PickRecipeBlocked(thing, recipe)) { work.Shake(); return; }
+        kit.Run(() => world.PickRecipe(thing, recipe));
     }
 
     /// <summary>Shows one work area below the cards, without interrupting work in either.</summary>

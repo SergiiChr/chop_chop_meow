@@ -36,7 +36,7 @@ internal sealed class StationHaul : PlaceHaul {
                     && world.RoomAfterIncomingLiquid(t, input, room) > 0
                     && world.NearestFill(bucket, 0, 0, w.Pos, preferToolStations: true) is (string empty, Thing bucketSource))
                     Offer(ref best, Bring(t, bucketSource, empty, 1, have, batch) with { Fill = (liquidSource, input) });
-            } else if (world.SourceFor(input, w.Pos, t.Id) is Thing source) Offer(ref best, Bring(t, source, input, room + FuelRoom(t, recipe, input), have, batch));
+            } else if (world.SourceFor(input, w.Pos, t.Id) is Thing source) Offer(ref best, Bring(t, source, input, room + FuelRoom(t, input), have, batch));
         }
         if (recipe.Fuels.Count == 0 || t.Burner is not Inventory burner) return;
         if (burner.First() is string held && world.FuelOf(t) == null) {
@@ -53,7 +53,7 @@ internal sealed class StationHaul : PlaceHaul {
     }
 
     /// <summary>The room a station's fuel slot has for an input that its recipe also burns; a load of it is shared between the two slots.</summary>
-    private int FuelRoom(Thing t, RecipeDef recipe, string input) => t.Burner is Inventory burner && recipe.Fuels.Contains(input) && world.FuelTakes(t, input) ? burner.Room(input) : 0;
+    private int FuelRoom(Thing t, string input) => t.Burner is Inventory burner && world.FuelTakes(t, input) ? burner.Room(input) : 0;
 
     /// <summary>The nearest storage with vessels that have room for a liquid, emptiest first, and that vessel; or null.</summary>
     private (string Item, Thing Source)? RoomySource(VesselDef v, Vector2 from) => world.NearestFill(v, 0, v.Capacity - 1, from);

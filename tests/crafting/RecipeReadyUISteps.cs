@@ -102,13 +102,14 @@ public partial class Game {
     }
 
     /// <summary>
-    /// Requires that a double-click left a station short of a batch: its slots shake at once, a new message names each thing it is missing,
+    /// Requires that pressing Craft left a station short of a batch: its slots shake at once, a new message names each thing it is missing,
     /// and several ticks later it has begun no batch.
     /// </summary>
-    private async Task ExpectRefusedDoubleClick(Thing station, string id, string how, params string[] missing) {
+    private async Task ExpectRefusedCraft(Thing station, string id, string how, params string[] missing) {
+        await SelectStationRecipe(station, id);
         int posted = messages.Posted, shakes = ProcessRow.ShakesBegun;
-        await DoubleClick($"craft_{id}");
-        Require(ProcessRow.ShakesBegun > shakes, $"A double-click on {id} {how} must shake the slots.");
+        await Click("craft_button");
+        Require(ProcessRow.ShakesBegun > shakes, $"Pressing Craft for {id} {how} must shake the slots.");
         await Until(() => messages.Posted > posted && messages.Last.StartsWith("Missing ", StringComparison.Ordinal) && missing.All(messages.Last.Contains),
             $"a message that {id} is missing {string.Join(", ", missing)} {how}", 2);
         // Give the station its next simulation tick after the refusal to catch any batch it still queued.
