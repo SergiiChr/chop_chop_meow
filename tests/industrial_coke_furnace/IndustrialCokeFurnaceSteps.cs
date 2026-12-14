@@ -6,8 +6,8 @@ using static SetupSteps;
 using static WorldSteps;
 
 internal static class IndustrialCokeFurnaceSteps {
-    internal static Thing Furnace(World world, CastingOutcome outcome, bool burn = false, bool cleanNext = false) {
-        var furnace = world.Add(ThingKind.IndustrialCokeFurnace, CokeOvenSteps.OvenSite);
+    internal static Thing Furnace(World world, CastingOutcome outcome, bool burn = false, bool cleanNext = false, Vector2? at = null) {
+        var furnace = world.Add(ThingKind.IndustrialCokeFurnace, at ?? CokeOvenSteps.OvenSite);
         // Choose the saved draw so each outcome can be exercised without waiting for random batches.
         furnace.BatchNumber = Enumerable.Range(0, 4000).First(n => IndustrialCokeFurnace.PourOutcome(furnace.Id, n) == outcome
             && IndustrialCokeFurnace.RefillBurn(furnace.Id, n) == burn

@@ -123,7 +123,14 @@ public partial class GoalLog : VBoxContainer {
     private void SetDescription(Goal goal) {
         Clear(detailBody);
         progress.Clear();
-        if (goal.Id == GoalId.Metalworking) { Metalworking(); return; }
+        if (goal.Id == GoalId.Metalworking) {
+            SchematicSteps(Schematics.MetalworkingBook, "metalworking", "Build a Beehive coke oven", () => world.Reached(ThingKind.BeehiveCokeOven.Id()));
+            return;
+        }
+        if (goal.Id == GoalId.SteamTechnology) {
+            SchematicSteps(Schematics.SteamTechnologyBook, "steam_technology", "Build a Steam engine", () => world.HadItself(SteamEngines.Item));
+            return;
+        }
         if (goal.Id == GoalId.Mines) {
             foreach (var ore in Cliff.Ores) {
                 string oreName = ore.Id();
@@ -166,29 +173,28 @@ public partial class GoalLog : VBoxContainer {
         });
     }
 
-    private void Metalworking() {
-        const string book = Schematics.MetalworkingBook;
-        var buy = Step("Buy the book", "metalworking_buy");
-        var read = Step("Read the book", "metalworking_read");
-        var build = Step("Build a Beehive coke oven", "metalworking_build");
+    private void SchematicSteps(string book, string goal, string buildText, Func<bool> built) {
+        var buy = Step("Buy the book", $"{goal}_buy");
+        var read = Step("Read the book", $"{goal}_read");
+        var build = Step(buildText, $"{goal}_build");
         var listing = kit.Button("Show in Schematics", () => { CloseDetails(); leaveMenu(); showSchematics(); });
-        listing.Name = "metalworking_schematics";
+        listing.Name = $"{goal}_schematics";
         detailBody.AddChild(listing);
-        var readBook = kit.Button("Read Metalworking book", () => {
+        var readBook = kit.Button($"Read {world.Data.Name(book)}", () => {
             CloseDetails(); leaveMenu();
             kit.Run(() => world.Schematics.Read(book));
         });
-        readBook.Name = "read_metalworking_book";
+        readBook.Name = $"read_{book}";
         detailBody.AddChild(readBook);
         var waiting = Style.Text("", 14, Style.Tan, wrap: true);
         detailBody.AddChild(waiting);
-        progress.Watch(() => (Ordered: world.Schematics.MetalworkingOrdered, Delivered: world.Schematics.MetalworkingDelivered,
-                Read: world.Schematics.HasRead(book), Built: world.Reached(ThingKind.BeehiveCokeOven.Id()), CanRead: world.Schematics.CanRead(book)), state => {
+        progress.Watch(() => (Ordered: world.Schematics.Ordered(book), Delivered: world.Schematics.Delivered(book),
+                Read: world.Schematics.HasRead(book), Built: built(), CanRead: world.Schematics.CanRead(book)), state => {
                     buy.Text = Mark(state.Ordered, "Buy the book");
                     read.Visible = state.Delivered;
                     read.Text = Mark(state.Read, "Read the book");
                     build.Visible = state.Read;
-                    build.Text = Mark(state.Built, "Build a Beehive coke oven");
+                    build.Text = Mark(state.Built, buildText);
                     listing.Visible = !state.Read;
                     readBook.Visible = state.CanRead;
                     waiting.Text = state.Ordered && !state.Delivered ? "The cart is bringing the book from Town."

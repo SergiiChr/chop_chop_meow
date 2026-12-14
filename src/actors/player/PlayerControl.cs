@@ -142,6 +142,14 @@ public sealed class PlayerControl {
             station => world.CokeFurnace.Operate(station, action), "No clear path to the furnace work spot.");
     }
 
+    /// <summary>Approaches the Workshop work spot and starts the step the player chose.</summary>
+    internal void AssembleSteamEngine(Thing workshop, int step) {
+        if (kit.Paused) return;
+        cabinApproach.Cancel();
+        interactionApproach.Start(workshop, SteamEngines.Stand(workshop), world.SteamEngines.AtStand(workshop),
+            place => world.SteamEngines.Operate(place, step), "No clear path to the Workshop work spot.");
+    }
+
     /// <summary>Walks to the spot for working a recipe at a station, even from within reach; a recipe that needs nobody there leaves the player where they are.</summary>
     internal void WalkToWork(Thing station, string recipe) {
         if (kit.Paused || world.Occupied || world.Sheltered != 0 || world.WorkSpot(station, recipe) is not Vector2 spot) return;

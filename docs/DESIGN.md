@@ -175,6 +175,7 @@ Simulation and data:
 | `src/buildings/workshop/Workshops.cs`, `src/buildings/workshop/WorkshopHaul.cs` | Workshop stage work, shelf deliveries and checkout |
 | `src/buildings/workshop/model/WorkshopSite.cs` | Workshop footprint, standing positions and checkout route |
 | `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
+| `src/items/steam_engine/` | Steam engine assembly, fitted engine and power supply, and cast-part models |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far a mine is built |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
 | `src/resources/Loose.cs` | Loose stones, sticks and the chips a pickaxe knocks off rock |
@@ -286,7 +287,7 @@ UI and input:
 | `src/actors/workers/display/CrewWorkerWindow.cs` | The worker page opened beside the crew overview |
 | `src/actors/workers/model/WorkerTier.cs` | Base, Faster and Skilled, a worker's tier from hiring onward |
 | `src/actors/workers/safety/` | Station warnings and workplace incidents, with their effects on workers |
-| `src/trade/schematics/` | Metalworking book orders, reading and the settlement’s knowledge of schematic plans |
+| `src/trade/schematics/` | Schematic book orders, reading and the settlement’s knowledge of plans |
 | `src/buildings/coke_oven/` | The Beehive coke oven, its loading steps and hatch, and the loading, firing and fall presentation |
 | `src/buildings/industrial_coke_furnace/` | The furnace charge, molds, spills, worker jobs, controls and animation |
 | `src/showcase/IndustrialCokeFurnaceReview.cs` | Exported-game fixtures that operate the furnace and show each outcome |
@@ -1911,7 +1912,7 @@ The furnace and its operator keep their own state on the server, and the existin
 A `CastingPattern` in `GameData.Castings` describes the Steel bars, Coke and melt time for one mold.
 A mold with a heavy part emits one world object at the mold, using `HeavyLoad.Of` for its load and dimensions.
 A mold with an inventory part puts one unit of the pattern's item in the furnace's output slots.
-The Steel beam mold must be clear before another charge is poured.
+The Steel beam mold must be clear before another charge is poured. The Steam cylinder and Steam flywheel use the same refill, pour and remelt steps and leave their output in the furnace inventory.
 
 Both coke buildings use the Metalworking book as their schematic. `Schematics.ReachTimberLimit` is the call for the mining change when it opens the steel-support goal.
 The Metalworking listing uses `TradeDef.SchematicGoal` and delivers the book through the regular Town order and mailbox.
@@ -2560,8 +2561,20 @@ Keep parts with a persistent identity in the product's own slots. The receiving 
 For rails, parking, service and other output rules, the product checks its destination before starting checkout. It supplies the final handoff to `Workshops.Release` and accepts only once the output exists at the rotated checkout point.
 A refused handoff leaves the assembly available to retry.
 
-The mine cart, car, Steam engine and Automaton use their own project definitions and models. For the first Steam engine, the Industrial coke furnace casts the cylinders and flywheels, and existing manual metalworking supplies the Steel parts and Steel sheets. The Steam press comes after the first engine.
-The export's clearance gauge exercises the bay and checkout without offering a production order in play.
+The export's clearance gauge exercises the full assembly envelope and checkout independently of the Steam engine.
+
+### Steam engine
+
+The Industrial coke furnace casts the Steam cylinder and Steam flywheel. The manual Anvil makes the Steel parts and Steel sheets.
+The engine project fits the base, cylinder, flywheel and fittings in order. The player works from the bay's work spot, or a Skilled worker works the order when the inputs are ready. The host advances one operator at a time.
+An interruption or load keeps the spent components and completed work. After a load, the player can select Assemble to resume.
+The engine moves to the end of the apron during checkout and becomes a pickup there. Collect an earlier engine to clear the exit for another.
+
+The Steam technology book uses the Town order, mailbox and settlement reading rules. `Schematics.RevealSteamTechnology` opens the listing and Goal Log entry. The progression milestone that calls it is open.
+
+A machine owns a `SteamEngineSlot` and its supply inventory. Installation consumes one Steam engine, and removal returns it if there is room.
+The machine calls `SteamEngineSlot.Run` on the host when it needs power, passing its Coal and water rates. It advances by the returned powered time, which ends when either supply runs out.
+Run consumes Coal and Water in whole units from the inventory and keeps unused fractions in the slot. Save and replicate the slot with the machine so reloading cannot replenish it. Validate it during load with `SteamEngineSlot.Valid`.
 
 ### Pier and dry dock
 

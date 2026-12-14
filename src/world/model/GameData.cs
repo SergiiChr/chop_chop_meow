@@ -208,8 +208,6 @@ public sealed class GoalsDef {
     public int ProfitDays { get; set; }
 }
 public sealed partial class GameData {
-    internal Dictionary<string, WorkshopProject> WorkshopProjects { get; } = new(StringComparer.Ordinal);
-
     public const int MinutesPerDay = 1440;
     public float DaySeconds { get; } = 840;
     public float NightStarts { get; } = .7f;

@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace ChopChopMeow;
 
-public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern, BuildTunnel, Metalworking }
+public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern, BuildTunnel, Metalworking, SteamTechnology }
 
 public enum GoalStatus { Hidden, Active, Completed }
 
@@ -32,6 +32,7 @@ public sealed class Goals(World world) {
         new(GoalId.Lantern, "A safe light", "You burn yourself with a torch in tight spaces. Make a lantern for a safe source of light.", Lanterns.Item),
         new(GoalId.BuildTunnel, "Build a tunnel", "Establish presence in a new area and connect it to your base via a tunnel.", ThingKind.Tunnel.Id()),
         new(GoalId.Metalworking, "Metalworking", "Learn how to make Coke."),
+        new(GoalId.SteamTechnology, "Take inspiration from older times", "Learn how to build a Steam engine."),
     ];
     public static ReadOnlySpan<Goal> Entries => entries;
 
@@ -47,6 +48,7 @@ public sealed class Goals(World world) {
             GoalId.Lantern => world.Me.CaveBurns > 0,
             GoalId.BuildTunnel => world.Reached(TunnelProject.Discovery),
             GoalId.Metalworking => world.Schematics.MetalworkingRevealed,
+            GoalId.SteamTechnology => world.Schematics.SteamTechnologyRevealed,
             _ => true,
         };
         if (!unlocked) return GoalStatus.Hidden;
@@ -66,6 +68,7 @@ public sealed class Goals(World world) {
             GoalId.Lantern => world.Reached(Lanterns.Item),
             GoalId.BuildTunnel => world.Tunnel.Stage == TunnelStage.Complete,
             GoalId.Metalworking => world.Schematics.HasRead(Schematics.MetalworkingBook) && world.Reached(ThingKind.BeehiveCokeOven.Id()),
+            GoalId.SteamTechnology => world.SteamEngines.Known && world.HadItself(SteamEngines.Item),
             _ => throw new ArgumentOutOfRangeException(nameof(id)),
         };
         return completed ? GoalStatus.Completed : GoalStatus.Active;

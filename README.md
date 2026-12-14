@@ -473,6 +473,7 @@ Under these controls is a job button for each kind of work there, with how many 
 | Crafting bench, anvil, cooking table, packing station | Produce, Haul |
 | Stone furnace, canning station | Haul |
 | Beehive coke oven, Industrial coke furnace | Work, Haul |
+| Workshop | Assemble Steam engine (Skilled), Haul |
 | Reinforced furnace | Bellows, Glass blower, Haul |
 | Water pump | Pump |
 | Mine | Build (before opening), Haul, Mine |
@@ -927,8 +928,9 @@ Choose **Read Metalworking book** in the Goal Log. One read teaches the settleme
 The Industrial coke furnace melts Steel bars with Coke and pours the molten steel into molds for large parts.
 For a Steel beam, stock six Steel bars and one Coke. Use **Refill furnace** to walk to the chute and tip in the charge.
 After it melts, use **Pour mold** to walk to the ladle and pour. Two ordinary carriers can then lift the finished Steel beam from the mold. Leave dry, open ground at both ends so they can carry it out.
+Choose the **Steam cylinder** or **Steam flywheel** mold to cast an engine part. Each takes two Steel bars and one Coke, and the part is ready to take from the furnace after a successful pour.
 
-Give a worker **Work** to refill and pour, or **Haul** to stock the slots and take away Steel waste.
+Give a worker **Work** to refill and pour, or **Haul** to stock the slots and take away cast parts and Steel waste.
 The player and ordinary workers can be burned during refilling, leave a visibly defective casting, or spill molten steel.
 A spill leaves Steel waste in the furnace and can burn the operator and anyone passing close by.
 A Skilled worker prevents these incidents.
@@ -1674,6 +1676,15 @@ Turn the plan to aim the wide opening at clear ground. The marked space beyond t
 
 Walk into the bay through the front or the open side. Select the Workshop to move parts between the backpack and its five-slot receiving shelf.
 A hauler assigned to a Workshop brings the components the current assembly step still needs.
+
+### Steam engine
+
+Once the settlement has read the **Steam technology book**, choose **Build Steam engine** at the Workshop.
+Bring two Steel sheets and two Steel parts from the Anvil, and a Steam cylinder and Steam flywheel from the Industrial coke furnace.
+Put them on the receiving shelf. Choose **Assemble** for each step or assign a Skilled worker to **Assemble Steam engine**.
+You can return to a partly finished step and keep working from where you left off.
+After fitting the parts, choose **Move engine out** and pick it up at the end of the clear apron. A Skilled worker can move it out too.
+It is a part for machines fitted to take a Steam engine. It runs on Coal and water.
 
 ## Pier
 

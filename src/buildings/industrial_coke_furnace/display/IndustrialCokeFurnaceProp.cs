@@ -4,7 +4,7 @@ using static ChopChopMeow.ModelKit;
 
 namespace ChopChopMeow;
 
-/// <summary>A brick furnace with a side loading chute, pivoted ladle and an open beam mold.</summary>
+/// <summary>A brick furnace with a side loading chute, pivoted ladle and an open mold with inserts for smaller castings.</summary>
 internal sealed class IndustrialCokeFurnaceProp : HearthProp {
     internal static readonly StandardMaterial3D Molten = Flat(new Color("ff9a31"));
     internal static readonly StandardMaterial3D Ash = Stone("4b4541", .91f);
@@ -16,6 +16,9 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
 
     internal readonly Node3D Pan, PanStock, Ladle, Defective, ReturnLever, ReturnTray, ReturnFrame, WasteOnGround;
     internal readonly MeshInstance3D Glow, Stream, FilledMold;
+    private readonly MeshInstance3D insert, cracked;
+    private readonly Mesh beamFill, cylinderFill, flywheelFill;
+    private string? lastMold;
     internal static readonly Vector3 LadlePivot = new(0, .88f, .35f);
     internal static readonly Vector3 MoldSurface = new(0, .10f, 1.05f);
     internal static readonly Vector3 Spout = new(0, .18f, .57f);
@@ -66,7 +69,12 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         }
         Box(mold, new Vector3(BeamSize.Length, .035f, BeamSize.Width), new Vector3(0, -.031f, 0), Ash);
         FilledMold = Box(mold, new Vector3(BeamSize.Length, .024f, BeamSize.Width), new Vector3(0, -.009f, 0), Molten);
+        beamFill = FilledMold.Mesh;
+        cylinderFill = new BoxMesh { Size = new(.34f, .022f, .33f) };
+        flywheelFill = new CylinderMesh { BottomRadius = .25f, TopRadius = .25f, Height = .024f, RadialSegments = 12, Rings = 1 };
         FilledMold.Hide();
+        insert = Box(mold, new Vector3(.72f, .056f, .53f), new Vector3(0, -.041f, 0), Rim);
+        insert.Hide();
 
         Ladle = Pivot(Body, LadlePivot);
         Cylinder(Ladle, .27f, .19f, .15f, new Vector3(0, .058f, .28f), Iron, Vector3.Zero, 12);
@@ -105,9 +113,25 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         }
         Box(Defective, new Vector3(.35f, .07f, .083f), new Vector3(.04f, .046f, .047f), DefectiveSteel).RotationDegrees = new(0, 17, 0);
         Defective.Hide();
+        cracked = Box(ReturnTray, new Vector3(.37f, .08f, .14f), new Vector3(-.07f, .02f, 0), DefectiveSteel, new Vector3(9, 31, 9));
+        cracked.Hide();
         WasteOnGround = Pivot(Body, WorldView.To3(SpillCenter, .022f));
         Add(WasteOnGround, WasteMesh, Ash, Vector3.Zero, scale: new Vector3(1.7f, .21f, 1.4f));
         WasteOnGround.Hide();
+    }
+
+    internal void ShowMold(string item, bool defect) {
+        bool beam = item == Beam;
+        Defective.Visible = beam && defect;
+        cracked.Visible = !beam && defect;
+        if (lastMold == item) return;
+        lastMold = item;
+        insert.Visible = !beam;
+        FilledMold.Mesh = item switch {
+            SteamEngines.Cylinder => cylinderFill,
+            SteamEngines.Flywheel => flywheelFill,
+            _ => beamFill
+        };
     }
 
     private static readonly Aabb[] PickVolumes = [

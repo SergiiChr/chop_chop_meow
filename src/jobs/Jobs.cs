@@ -8,7 +8,7 @@ namespace ChopChopMeow;
 
 /// <summary>The kinds of work a worker can be given at a place, in the order the job buttons show them.</summary>
 [JsonConverter(typeof(JobConverter))]
-public enum JobKind { Gather, Haul, Produce, Bellows, Farm, Build, Mine, Deliveries, Fuel, Stock, Tend, Pump, BlowGlass, TunnelWork, LoadCokeOven, OperateCokeFurnace }
+public enum JobKind { Gather, Haul, Produce, Bellows, Farm, Build, Mine, Deliveries, Fuel, Stock, Tend, Pump, BlowGlass, TunnelWork, LoadCokeOven, OperateCokeFurnace, AssembleSteamEngine }
 
 /// <summary>Reads and writes a job as its id, such as "haul".</summary>
 public sealed class JobConverter() : JsonStringEnumConverter<JobKind>(JsonNamingPolicy.SnakeCaseLower);
@@ -101,6 +101,8 @@ public static class JobKinds {
 /// <summary>A worker's job list: the table of jobs, and adding, moving and grouping the entries.</summary>
 public sealed partial class World {
     private static readonly JobDef[] JobDefs = ByKind(
+        new(JobKind.AssembleSteamEngine, "Assemble Steam engine", "Fits Steam engine components and moves the finished engine out of the bay.", true, true, [],
+            static (world, worker, _, place, dt) => world.SteamEngines.Work(worker, place!, dt), static _ => true),
         new(JobKind.OperateCokeFurnace, "Work", "Refills the furnace, pours the mold and remelts defective castings.", true, true, [],
             static (world, w, _, place, dt) => world.CokeFurnace.Work(w, place!, dt)),
         new(JobKind.LoadCokeOven, "Work", "Loads Coal through the hatch. The oven then runs on its own.", true, true, [],
@@ -145,7 +147,9 @@ public sealed partial class World {
         ThingKind.IndustrialCokeFurnace => CokeFurnaceJobs,
         ThingKind.Pump => PumpJobs,
         ThingKind.Bench or ThingKind.Anvil or ThingKind.Cooktable or ThingKind.Packer or ThingKind.WeaponStation => ProduceJobs,
-        ThingKind.Furnace or ThingKind.Cannery or ThingKind.Barrel or ThingKind.Chest or ThingKind.Crate or ThingKind.Workshop => HaulJobs,
+        ThingKind.Furnace or ThingKind.Cannery or ThingKind.Barrel or ThingKind.Chest or ThingKind.Crate => HaulJobs,
+        ThingKind.Workshop when SteamEngines.Known => SteamEngineJobs,
+        ThingKind.Workshop => HaulJobs,
         ThingKind.Hut when Barrel.In(t.Inventory) != null => HaulJobs,
         ThingKind.Signpost => DeliveryJobs,
         ThingKind.Campfire => FireJobs,
@@ -158,6 +162,7 @@ public sealed partial class World {
         ThingKind.Pile when t.Compost => TendJobs,
         _ => NoJobs
     };
+    private static readonly JobKind[] SteamEngineJobs = [JobKind.AssembleSteamEngine, JobKind.Haul];
     private static readonly JobKind[] CokeOvenJobs = [JobKind.LoadCokeOven, JobKind.Haul];
     private static readonly JobKind[] CokeFurnaceJobs = [JobKind.OperateCokeFurnace, JobKind.Haul];
     private static readonly JobKind[] GatherJobs = [JobKind.Gather], BellowsJobs = [JobKind.Bellows, JobKind.BlowGlass, JobKind.Haul], ProduceJobs = [JobKind.Produce, JobKind.Haul], HaulJobs = [JobKind.Haul],

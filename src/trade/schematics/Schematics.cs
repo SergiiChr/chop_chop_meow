@@ -3,6 +3,9 @@ namespace ChopChopMeow;
 /// <summary>Town orders bring books that a player can read to teach the whole settlement their plans.</summary>
 internal sealed class Schematics(World world) {
     internal const string MetalworkingBook = "metalworking_book";
+    internal const string SteamTechnologyBook = "steam_technology_book";
+    internal const string SteamTechnologyRead = "read:" + SteamTechnologyBook;
+    private const string SteamTechnology = "steam_technology_revealed";
     private const string TimberLimit = "mine_timber_limit";
 
     /// <summary>Called by the mine that opens the steel-support goal at the timber limit.</summary>
@@ -11,14 +14,20 @@ internal sealed class Schematics(World world) {
     }
 
     internal bool MetalworkingRevealed => world.Reached(TimberLimit);
-    internal bool MetalworkingDelivered => world.HadItself(MetalworkingBook);
-    internal bool MetalworkingOrdered {
-        get {
-            if (MetalworkingDelivered) return true;
-            foreach (var order in world.Orders)
-                if (order.Buying && order.Goods.ContainsKey(MetalworkingBook)) return true;
-            return false;
-        }
+    internal bool SteamTechnologyRevealed => world.Reached(SteamTechnology);
+
+    /// <summary>Opens the Steam technology goal and its Town listing when progression reaches the book's milestone.</summary>
+    internal void RevealSteamTechnology() {
+        if (!world.Remote) world.S.Milestones.Add(SteamTechnology);
+    }
+
+    internal bool Delivered(string book) => world.HadItself(book);
+
+    internal bool Ordered(string book) {
+        if (Delivered(book)) return true;
+        foreach (var order in world.Orders)
+            if (order.Buying && order.Goods.ContainsKey(book)) return true;
+        return false;
     }
 
     private static string ReadMilestone(string item) => $"read:{item}";
