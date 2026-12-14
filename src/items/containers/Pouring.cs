@@ -215,11 +215,13 @@ public sealed partial class World {
     /// </summary>
     /// <param name="unit">The object the item's key finds in the box it comes from.</param>
     internal VesselDef? PoursInto(Thing? t, Inventory to, string item, Item? unit) =>
-        t != null && to == t.Inventory && Vessels.LiquidIn(unit) is string liquid && Data.VesselOf(item, liquid) is VesselDef v
-        && (t.Kind == ThingKind.Hut ? Barrels.FillsRoof(t, item, liquid) : TakesLiquid(t, v.Liquid)) ? v : null;
+        t != null && Vessels.LiquidIn(unit) is string liquid && Data.VesselOf(item, liquid) is VesselDef v
+        && (t.Kind == ThingKind.Hut && to == t.Inventory ? Barrels.FillsRoof(t, item, liquid) : TakesLiquid(t, to, v.Liquid)) ? v : null;
 
-    private bool TakesLiquid(Thing t, string liquid) =>
-        t.Kind == ThingKind.Barrel ? Barrels.CanHold(t, liquid)
+    private bool TakesLiquid(Thing t, Inventory to, string liquid) =>
+        to == t.SteamPress?.Supplies ? liquid == Water.Liquid
+        : to != t.Inventory ? false
+        : t.Kind == ThingKind.Barrel ? Barrels.CanHold(t, liquid)
         : t.Kind == ThingKind.Tunnel ? liquid == Water.Liquid && Tunnel.Need(t, liquid) > 0
         : t.Kind == ThingKind.Farm || TreePlanting.NeedsWater(t) ? liquid == Water.Liquid : Pending(t, liquid);
 
@@ -253,7 +255,7 @@ public sealed partial class World {
         // Each of a station's slots holds one stack, its output slot too; a vessel pours into the stack of its liquid.
         if (into != null && IsStation(into.Kind) && to == into.Inventory) room = Math.Min(room, to.SlotRoom(PoursInto(into, to, item, from.Object(item))?.Liquid ?? item));
         if (Data.VesselFor(item) != null) {
-            bool takes = into != null && to == into.Inventory && TakesLiquid(into, item);
+            bool takes = into != null && TakesLiquid(into, to, item);
             if (takes && from[item] > 0) return from.TransferTo(to, item, Math.Min(quantity, room));
             int moved = 0;
             foreach (var vessel in Data.Vessels) {
@@ -303,7 +305,7 @@ public sealed partial class World {
 
     /// <summary>Why a liquid cannot leave a box for the backpack or another box now, or null: it goes only into vessels there with room for it.</summary>
     public string? FillBlock(Inventory from, Inventory to, string item, Thing? target = null) =>
-        Data.VesselFor(item) is VesselDef v && from[item] > 0 && (target == null || to != target.Inventory || !TakesLiquid(target, item))
+        Data.VesselFor(item) is VesselDef v && from[item] > 0 && (target == null || !TakesLiquid(target, to, item))
         && LiquidVesselRoom(to, item) == 0 ? NeedVessel(v) : null;
 
     private int LiquidVesselRoom(Inventory to, string liquid) {

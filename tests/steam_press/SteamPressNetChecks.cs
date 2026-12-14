@@ -1,0 +1,49 @@
+using System.Threading.Tasks;
+using Godot;
+using static Checks;
+using static SetupSteps;
+
+namespace ChopChopMeow;
+
+public partial class Game {
+    private NetScene SteamPressNetScene => new("steam_press", null, HostSeesTheGuestCompleteAPressBatch, GuestFitsAndRunsThePress, Slow: true);
+
+    private async Task HostSeesTheGuestCompleteAPressBatch(PlayerState guest) {
+        Vector2 home = guest.Pos;
+        var press = Hosted.Add(ThingKind.SteamPress, new Vector2(26, 26));
+        Warp(guest, SteamPresses.Stand(press));
+        Give(guest, SteamEngines.Item);
+        Give(guest, SteamEngineSlot.Coal);
+        Give(guest, "steel_bar");
+        string bottle = GiveVessel(Hosted, guest, Water.Empty, Water.Liquid, 1);
+        Signal("steam-press-ready", $"{press.Id}:{bottle}");
+        await Until(() => press.SteamPress!.Operator == guest.Id, "the host seeing the guest power the press", 20);
+        await Until(() => press.Inventory["steel_pipe"] == 1 && Hosted.Reached(SteamPresses.FirstBatch), "one powered Steel pipe and its milestone on the host", 15);
+        await Signaled("steam-press-seen");
+        RemoveThings(Hosted, t => t == press);
+        Warp(guest, home);
+        Signal("steam-press-return", GD.VarToStr(home));
+    }
+
+    private async Task GuestFitsAndRunsThePress() {
+        var start = (await Signaled("steam-press-ready")).Split(':');
+        int id = int.Parse(start[0]);
+        var press = (await Until(() => world.Find(id), t => t?.SteamPress != null && world.AtStation(t)
+            && world.Backpack[SteamEngines.Item] > 0 && world.Backpack[start[1]] > 0, "the guest receiving the press and supplies", 20))!;
+        var state = press.SteamPress!;
+        world.SteamPresses.SetEngine(press, install: true);
+        world.Transfer(world.Backpack, state.Supplies, SteamEngineSlot.Coal, 1);
+        world.Transfer(world.Backpack, state.Supplies, start[1], 1);
+        await Until(() => state.Engine.Installed && state.Supplies[SteamEngineSlot.Coal] == 1 && state.Supplies[Water.Liquid] == 1,
+            "the guest's existing engine and supply controls seeing the host's changes", 15);
+        world.QueueBatch(press, "steel_pipe");
+        await Until(() => state.Operator == world.Me.Id && press.Progress > 0, "the guest seeing their own operator and progress", 15);
+        await Until(() => press.Inventory["steel_pipe"] == 1 && world.Reached(SteamPresses.FirstBatch), "one powered Steel pipe and its milestone on the guest", 15);
+        Require(state.Engine.CoalLeft > 0 && state.Engine.WaterLeft > 0 && state.Supplies.Count == 0,
+            "The guest should see both charged fractions and the two units spent loading them.");
+        Signal("steam-press-seen");
+        var home = GD.StrToVar(await Signaled("steam-press-return")).AsVector2();
+        await Until(() => world.Find(id) == null && world.Player.DistanceTo(home) < .05f,
+            "the press removed and the guest back at their original position", 20);
+    }
+}

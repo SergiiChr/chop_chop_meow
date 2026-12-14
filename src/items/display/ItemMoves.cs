@@ -32,7 +32,7 @@ public sealed class ItemMoves(UiKit kit, BlackHole blackHole, HeldCursor cursor)
     /// </summary>
     public void Stack(Inventory from, Inventory to, string item, Thing near) {
         if (!InReach(near)) return;
-        if (world.BoxBlock(near, to, item) is string refused) { kit.Notify(refused); return; }
+        if (world.BoxBlock(near, to, item, from) is string refused) { kit.Notify(refused); return; }
         if (blackHole.CrateIntoCrate(near, to, item)) return;
         Stack(from, to, item);
     }

@@ -11,7 +11,7 @@ internal sealed class SteamEngineShape {
     private static readonly StandardMaterial3D frame = Metal(Iron, .6f, .4f), bright = Metal(Steel, .5f, .44f), brass = Metal(Brass, .5f, .48f);
     private static readonly Vector3 along = new(90, 0, 0), across = new(0, 0, 90);
     private static ArrayMesh? boiler, stack, barrel, wheelMesh, shelfWheel;
-    private readonly Node3D bed, cylinder, flywheel, fittings;
+    private readonly Node3D bed, cylinder, flywheel, wheel, fittings;
     private int shown = 4;
 
     internal Node3D Root { get; }
@@ -32,7 +32,7 @@ internal sealed class SteamEngineShape {
         cylinder = BuildCylinder();
         Root.AddChild(cylinder);
         cylinder.Position = SteamEngines.CylinderAt;
-        flywheel = BuildFlywheel();
+        flywheel = BuildFlywheel(out wheel);
         Root.AddChild(flywheel);
         flywheel.Position = SteamEngines.FlywheelAt;
 
@@ -120,9 +120,14 @@ internal sealed class SteamEngineShape {
         return s.Commit();
     }
 
-    internal static Node3D BuildFlywheel(bool light = false) {
+    internal void TurnFlywheel(float angle) => wheel.Rotation = new(angle, 0, 0);
+
+    internal static Node3D BuildFlywheel(bool light = false) => BuildFlywheel(out _, light);
+
+    private static Node3D BuildFlywheel(out Node3D wheel, bool light = false) {
         var root = new Node3D();
-        Add(root, light ? shelfWheel ??= Wheel(true) : WheelMesh, metal, Vector3.Up * WheelRadius, across);
+        wheel = Pivot(root, Vector3.Up * WheelRadius);
+        Add(wheel, light ? shelfWheel ??= Wheel(true) : WheelMesh, metal, Vector3.Zero, across);
         return root;
     }
 

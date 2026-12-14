@@ -40,7 +40,7 @@ internal partial class ItemTree(UiKit kit, string item, Action back, Action clos
         if (item == ThingKind.IndustrialCokeFurnace.Id()) {
             AddBranch("Molds", data.Castings.Keys.Select(output => Card(output, "Molds")));
         } else if (data.TryBuilding(item, out var kind)) {
-            AddBranch("Recipes", data.Recipes.Values.Where(recipe => recipe.Station == kind)
+            AddBranch("Recipes", data.Recipes.Values.Where(recipe => recipe.At(kind))
                 .SelectMany(recipe => recipe.Products).Select(data.MapEntryOf).Distinct().Select(output => Card(output, "Recipes")));
         } else {
             foreach (var group in RecipeItemUse.Of(data, item).GroupBy(use => use.Role).OrderBy(group => group.Key)) {

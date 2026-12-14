@@ -110,6 +110,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --worker-safety` | Review the warning and worker outcomes at a staged Anvil. F8 triggers the incident. F7 moves the clock close to dusk. |
 | `--showcase --cotton --panel` | Finish an autumn cotton harvest beside a crafting bench, a trading post and two bare pipes. The backpack contains Nettle rope and spare Steel pipes. Add `--cave-map` for a comparison of insulated and bare pipe sections or use `--zoom 3` to inspect the cotton plants. |
 | `--showcase --winter-pipes-review winter --cave-map` | Inspect a lake pump and two barrel runs underground after winter bursts two wet, uninsulated sections. Use `spring` to give the worker Repair duty and pump through the restored run, or `valve` to inspect a farm with a closed irrigation valve at the end of the burst run. The fixture fits insulation on one run. |
+| `--showcase --steam-press setup` | Open a Steam press beside a manual Anvil with materials in your backpack. Use `run`, `worker` or `dry` to see a player, a worker or a press waiting for water. Add `--panel` to open its recipe panel. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
 | `--showcase --resolution 2560x1440` | Render at a given size, such as the player's own |
@@ -509,7 +510,7 @@ Under these controls is a job button for each kind of work there, with how many 
 
 | Place | Jobs |
 | --- | --- |
-| Crafting bench, anvil, cooking table, packing station | Produce, Haul |
+| Crafting bench, Anvil, Steam press, cooking table, packing station | Produce, Haul |
 | Stone furnace, canning station | Haul |
 | Beehive coke oven, Industrial coke furnace | Work, Haul |
 | Reinforced furnace | Bellows, Glass blower, Haul |
@@ -834,6 +835,7 @@ The overhead camera lifts the roof while you stand under it so you can see and s
 | Beehive coke oven | 24 stone bricks, 4 iron bars |
 | Industrial coke furnace | 36 stone bricks, 8 steel bars, 4 steel sheets |
 | Anvil | 4 iron bars, 6 stone |
+| Steam press | 10 Stone bricks, 4 Steel bars, 4 Steel sheets |
 | Reinforced furnace | 20 stone, 5 iron bars, 8 wood |
 | Cooking table | 2 steel bars, 6 stone, 8 planks |
 | Canning station | 2 steel bars, 8 planks |
@@ -2008,6 +2010,14 @@ The manual Anvil makes two Steel parts and two Steel sheets for it. Select the S
 Put the four kinds of parts on the Workshop receiving shelf. Start the order from the recipe card or **Build Steam engine**. The player or a Skilled worker fits the parts and pushes the engine outside for pickup.
 Pausing preserves the current stage and its spent materials. Base and Motivated workers can haul its materials.
 A compatible machine fits the engine in a slot and uses Coal and water while it runs.
+
+### Steam press
+
+After the first Steam engine is finished, the Steam press appears under Plans. Build it with clear ground at the two front handles.
+Open its recipe panel, choose **Fit engine**, and load Coal and fresh water into their supply slots. You can pour from a filled vessel in your backpack.
+Queue a batch as at the Anvil. **Operate** walks you back to the handles when a batch is waiting. A worker assigned to **Produce** can also run it. **Haul** brings the ingredients and engine supplies and takes away finished goods.
+The press makes Steel parts, Steel sheets, Tin sheets and Steel pipe with its built-in die. A player or a base worker finishes each in half the manual Anvil time with a Steel hammer.
+Progress and any fuel already charged are held while the operator leaves or a supply runs out. **Remove engine** returns the Steam engine to the backpack.
 
 ## Pier
 

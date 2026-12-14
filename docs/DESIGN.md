@@ -3115,6 +3115,19 @@ The Recipe map follows Raw fish through Cooked fish to Canned fish.
 Canned fish has the same canned food flag as jam and stew, so the personal winter supply reads its nutrition from the cans in the player's backpack.
 The check fixture supplies batch quantities and nutrition to exercise the two recipes. Settlement balance and Town trade rules for fish are open.
 
+### Steam press
+
+The Steam press plan opens after the settlement reads the Steam technology book and finishes its first Steam engine.
+The press turns the installed engine only while a player or a worker with Produce stands at the controls and a batch can advance.
+Its own die works the Anvil's recipes. They share ingredients, quantities and base seconds. The Steam press uses its powered rate in place of the manual Anvil's tool rate.
+Coal and fresh water go into dedicated supply slots. A filled vessel pours its water there. Haul brings metal, Coal and filled water vessels from storage and carries out the products.
+A batch starts once its operator, ingredients and both engine supplies are ready. A shortage or departure holds work at the finished fraction until someone powers it again.
+A batch already made has to fit in the output slots before the host records its completion. Removing the Steam engine returns it to the backpack.
+
+Add press-only products under `GameData.Recipes` with `ThingKind.SteamPress` as their station. Their recipe board, input slots, queue, operator, and output use the standard station controls.
+The first successful output records `SteamPresses.FirstBatch` once for the settlement. It can be read through `World.Reached` as a saved milestone.
+The host records the operator for the view. A load restores material, engine supply and progress, and resolves the next operator on its first work tick.
+
 ### Pier and dry dock
 
 The Pier plan is free to mark and snaps to the low-tide sea shore, facing the local curve's outward direction.

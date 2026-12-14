@@ -25,6 +25,7 @@ public sealed class Construction(World world) {
         [ThingKind.Pump] = [(World.BellowsStand, "Turn the handle toward open ground on the bank.")],
         [ThingKind.Hut] = [(BarrelHaul.LadderApproach, "Leave dry, open ground at the cabin's ladder.")],
         [ThingKind.Reinforced] = [(World.BellowsStand, "Leave dry, open ground at the furnace's bellows."), (GlassBlowing.BlowStand, "Leave dry, open ground in front of the furnace for the glass blower.")],
+        [ThingKind.SteamPress] = [(SteamPresses.WorkStand, "Leave dry, open ground at the Steam press controls.")],
         [ThingKind.Packer] = [(World.PackStand, "Leave dry, open ground where the packer stands.")],
         [ThingKind.IndustrialCokeFurnace] = [(IndustrialCokeFurnace.RefillStand, "Leave dry, open ground at the loading pan."),
             (IndustrialCokeFurnace.PourStand, "Leave dry, open ground at the tap.")],
@@ -77,7 +78,7 @@ public sealed class Construction(World world) {
     }
 
     /// <summary>Whether the settlement has read any schematic required for the building.</summary>
-    internal bool PlanKnown(ThingKind kind) => kind == ThingKind.SteelSupport ? world.Schematics.MetalworkingRevealed : world.Data.Buildings.GetValueOrDefault(kind)?.Schematic is not string book || world.Schematics.HasRead(book);
+    internal bool PlanKnown(ThingKind kind) => kind == ThingKind.SteamPress ? world.SteamPresses.Known : kind == ThingKind.SteelSupport ? world.Schematics.MetalworkingRevealed : world.Data.Buildings.GetValueOrDefault(kind)?.Schematic is not string book || world.Schematics.HasRead(book);
 
     /// <summary>
     /// Why a building, a container, or a hole cannot go here.
@@ -300,6 +301,8 @@ public sealed class Construction(World world) {
             < SulfurQuarry.PalletRadius + (t.IsResource ? ResourceRoom : World.Footprint(t.Kind))) return true;
         if (t.Kind == ThingKind.SulfurQuarry && at.DistanceTo(t.ToWorld(SulfurQuarry.Pallet))
             < SulfurQuarry.PalletRadius + World.Footprint(kind)) return true;
+        if (kind == ThingKind.SteamPress && !IsZone(t.Kind) && NearApproach(t.Kind, t.Pos, t.Rotation, at + SteamPresses.WorkStand.Rotated(rotation))) return true;
+        if (t.Kind == ThingKind.SteamPress && !IsZone(kind) && NearApproach(kind, at, rotation, SteamPresses.Stand(t))) return true;
         if (t.Kind == ThingKind.Workshop) return WorkshopSite.Overlaps(t.Pos, t.Rotation, kind, at, rotation);
         if (kind == ThingKind.Workshop) return WorkshopSite.Overlaps(at, rotation, t)
             || t.Kind == ThingKind.Tree && WorkshopSite.Reserves(at, rotation, t.Pos, TreePlanting.TrunkRadius(t.Id, t.TreeStage));
@@ -507,6 +510,7 @@ public sealed class Construction(World world) {
         if (t.CokeOvenLoading is { OperatorId: > 0 }) return "Wait until the hatch is clear.";
         if (t.Casting != null) return "Finish the casting before taking down the furnace.";
         if (t.Kind == ThingKind.Pier && world.Piers.DismantleBlock(t) is string pierBlock) return pierBlock;
+        if (t.SteamPress?.Engine.Installed == true) return "Remove the Steam engine before taking down the Steam press.";
         if (t.WorkshopWork != null) return "Finish the assembly in the Workshop first.";
         if (world.GeologicalSurveys.Visit.Cabin == t.Id) return "The geologist is staying here until morning.";
         foreach (var w in world.Workers) if (BarrelHaul.OnLadderOrRoof(w, t)) return "Wait for the worker to come down the ladder.";
@@ -571,6 +575,8 @@ public sealed class Construction(World world) {
         if (t.Kind == ThingKind.Hut) world.Doorways.Evacuate(t);
         world.Sleep.WakeIn(t, "Your sleeping place was crushed.");
         Inventory? recovery = null;
+        if (t.SteamPress?.Engine is { Installed: true } engine)
+            engine.Remove(RecoveryRoom(ref recovery, t.Pos, SteamEngines.Item, 1));
         foreach (var box in World.Boxes(t)) {
             if (box == null) continue;
             world.ReleaseIn(box);

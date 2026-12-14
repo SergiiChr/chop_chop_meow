@@ -13,6 +13,10 @@ internal class Crafting {
     public virtual bool Work(Worker w, Thing station, float dt) {
         if (WeaponService.Active(station)) return WorkAt(w, station, dt);
         if (!world.Data.Recipes.TryGetValue(station.Recipe, out var recipe)) { w.Status = "Nothing queued or set to produce"; return false; }
+        if (station.Kind == ThingKind.SteamPress) {
+            if (w.Bag.Count > 0) { w.Status = "Hands are full"; return false; }
+            if (SteamPresses.Short(station, free: true) is string shortOfPower) { w.Status = shortOfPower; return false; }
+        }
         if (!world.Worked(station)) { w.Status = "Waiting for the next load"; return false; }
         if (station.Tools != null && recipe.Tool != "" && world.BenchTool(station, recipe) == null) {
             w.Status = world.Phrase("Needs ", world.A(world.Data.ToolName(recipe)), " in the ", world.Lower(world.Data.Name(station.Kind)));
@@ -29,7 +33,10 @@ internal class Crafting {
     private bool WorkAt(Worker w, Thing station, float dt) {
         if (!world.HandsFree(w, dt)) return true;
         w.Status = "Working at station";
-        if (world.Walk(w, station.Pos, dt)) w.WorkState = WorkerWorkState.Hammering;
+        bool at = station.Kind == ThingKind.SteamPress
+            ? world.Walk(w, SteamPresses.Stand(station), dt, SteamPresses.StandReach / 2, exact: true)
+            : world.Walk(w, station.Pos, dt);
+        if (at) w.WorkState = WorkerWorkState.Hammering;
         return true;
     }
 
