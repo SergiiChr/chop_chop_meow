@@ -57,6 +57,7 @@ internal static class SteamEngineChecks {
             "The four steps and checkout should spend the real components and leave one finished engine outside.");
         world.Deserialize(world.Serialize());
         PickUp(world, world.ThingsOf(ThingKind.SteamEngine)[0]);
+        world.ResetGather();
         var stock = world.Add(ThingKind.Chest, world.Player + Vector2.Right);
         Require(world.Transfer(world.Backpack, stock.Inventory, SteamEngines.Item, 1) == 1,
             "The finished engine should move from the backpack like other components.");
