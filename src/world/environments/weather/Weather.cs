@@ -34,7 +34,8 @@ public sealed class Weather(World world) {
         return world.Time >= fire.RainDousesAt;
     }
 
-    internal bool KeepsFireOut(Thing fire) => fire.RainDousesAt > 0 && world.Time >= fire.RainDousesAt && RainAt(fire) == Precipitation.Heavy;
+    internal bool KeepsFireOut(Thing fire) => fire.RainDousesAt > 0 && world.Time >= fire.RainDousesAt
+        && HeavyRainStartedAt is float start && fire.RainDousesAt > start && IsExposed(fire);
 
     private (Precipitation Kind, float Start) Current() {
         float now = world.Time;
