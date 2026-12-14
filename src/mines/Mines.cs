@@ -184,8 +184,8 @@ public sealed class Mines(World world) {
 
     private Worker? Carrier(Thing mine) {
         foreach (var worker in world.Workers)
-            if (worker.MineSupportFor == mine.Id && worker.Bag[MineSupports.Timber] > 0 && World.HasDuty(worker, mine.Id, JobKind.Mine))
-                return worker;
+            if (worker.MineSupportFor == mine.Id && worker.Passage == Passage.None && !worker.OnMedicalLeave && worker.WageDebt <= 0
+                && worker.Bag.Free(MineSupports.Timber) > 0 && World.HasDuty(worker, mine.Id, JobKind.Mine)) return worker;
         return null;
     }
 
