@@ -50,12 +50,17 @@ public partial class Game {
         Give(Hosted, "steel_pick", 1);
         await Until(() => view.PropOf(mine.Id) is { Shown: true } && world.Backpack["steel_pick"] > 0,
             "the open mine appearing and the player carrying the steel pick", 2);
+        await CloseWithEsc();
         var face = mine.Pos - cliff.Face * 5.28f;
         await Until(() => view.PickMineFace(view.Screen(face, .95f), out _)?.Id == mine.Id, "the mine face picking from the overhead view", 3);
-        var point = RightPress(face, .95f);
+        await Hover(view.Screen(face, .95f));
+        Require(!OverInterface, "the pointer must be over the rock face rather than the interface");
         int soundsBefore = sounds.Played;
-        await Until(() => mine.Output!["stone"] > 0 && view.PlayerAnimation == ActorAction.SteelMine
-            && sounds.Heard("mine_ore", soundsBefore), "the player walking in, striking the rock face and excavating stone", 8);
+        var point = RightPress(face, .95f);
+        var (mined, result) = await TryUntil(
+            () => (Stone: mine.Output!["stone"], Action: view.PlayerAnimation, Heard: sounds.Heard("mine_ore", soundsBefore)),
+            seen => seen.Stone > 0 && seen.Action == ActorAction.SteelMine && seen.Heard, 8);
+        Require(mined, $"the player must walk in and excavate with a visible, audible strike. Saw {result}, position {Hosted.Player}, target {HostedMe.GatherTarget}, mode {player.Mode}.");
         Require((Hosted.Player - mine.Pos).Dot(cliff.Face) < -2.28f && mine.Output!.Count == mine.Output["stone"],
             "the player must work inside the mine and excavate stone");
         await ReleaseGather(point);
