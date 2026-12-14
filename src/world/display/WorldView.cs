@@ -1159,11 +1159,17 @@ public partial class WorldView : Node3D {
             && FishingRodView.HoldsRod(rower, rower == World.Me ? SelectedTool : rower.Selected);
         if (rowerFishing) oarsOut = 0;
         bool occupied = rower != null || passenger != null;
-        model.Sync(World.Boats, boat, dt, World.Time, World.Remote, occupied, oarsOut, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview);
+        float? recovery = rower is { BoatStep: BoatStep.Recovering } ? Boats.SeatShare(rower, time) : null;
+        float seaLevel = CoastView.LevelAtTide(World.Beach.Tide);
+        model.Sync(World.Boats, boat, dt, World.Time, World.Remote, occupied, oarsOut, seaLevel, EnvironmentReview, recovery);
         if (!occupied) return;
         foreach (var player in World.Players) {
             if (player.BoatId != boat.Id || RigOf(player.Id) is not ActorRig rig || !rig.Root.Visible) continue;
-            float floor = player.BoatStep == BoatStep.None ? 0 : World.Piers.Height(player.BoatShore) ?? -Terrain.BedDepth(player.BoatShore);
+            float floor = player.BoatStep switch {
+                BoatStep.None => 0,
+                BoatStep.Recovering => seaLevel - LakeAppearance.Level + LakeAppearance.SeaHeight(player.BoatShore, EnvironmentReview) + BoatShape.Freeboard + BoatShape.FloorTop,
+                _ => World.Piers.Height(player.BoatShore) ?? -Terrain.BedDepth(player.BoatShore)
+            };
             float atOars = player.BoatSeat == 0 ? 1 : player.BoatStep == BoatStep.None ? Boats.HandoffShare(rower, time) : player.BoatHandoff;
             model.Hull.ShowRider(rig, atOars, player, time, floor, freeHands: player == rower && rowerFishing);
             rig.Fishing?.Sync(World, player, player == World.Me ? SelectedTool : player.Selected, rig, usingOars: player == rower && !rowerFishing);

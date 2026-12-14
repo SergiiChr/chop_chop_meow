@@ -52,7 +52,7 @@ public static class LakeAppearance {
             var direction = new Vector2(wave.X, wave.Y).Normalized();
             height += .25f * wave.Z / k * MathF.Sin(k * direction.Dot(at) - phase);
         }
-        return height;
+        return Level + (height - Level) * OffshoreWater.WaveScale(at);
     }
 
     /// <summary>Adds the lake's water surface, which ends at the shore that bounds walking.</summary>
@@ -88,6 +88,10 @@ public static class LakeAppearance {
         material.SetShaderParameter("color_deep", body.Deep);
         material.SetShaderParameter("color_shallow", body.Shallow);
         material.SetShaderParameter("foam", body.Foam);
+        if (body == WaterBody.Sea) {
+            material.SetShaderParameter("seaward", Terrain.Seaward);
+            material.SetShaderParameter("offshore_swell", new Vector3(OffshoreWater.WarningLine, OffshoreWater.FullSwellLine, OffshoreWater.HighestWaveScale));
+        }
         UseWaves(material, body, still);
         return material;
     }

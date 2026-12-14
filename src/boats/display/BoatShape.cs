@@ -41,9 +41,8 @@ internal static class BoatShape {
         Add(root, strakes[row], HullWood, Vector3.Zero);
     }
 
-    internal static void AddFittings(Node3D root) {
+    internal static MeshInstance3D AddFittings(Node3D root) {
         Add(root, trim ??= Rails(), DarkTimber, Vector3.Zero);
-        WaterMask.Add(root, opening ??= Opening());
         Box(root, new(1.12f, .067f, .28f), new(0, SeatTop - .0335f, RowerZ), Timber);
         Box(root, new(.99f, .067f, .27f), new(0, SeatTop - .0335f, PassengerZ), Timber);
         foreach (float side in new[] { -1f, 1f }) {
@@ -51,6 +50,7 @@ internal static class BoatShape {
             foreach (float beside in new[] { -.028f, .028f })
                 Box(root, new(.023f, .085f, .081f), new(side * GunwaleX, OarlockY + .034f, OarlockZ + beside), Hardware);
         }
+        return WaterMask.Add(root, opening ??= Opening());
     }
 
     internal static void AddOar(Node3D oar) {

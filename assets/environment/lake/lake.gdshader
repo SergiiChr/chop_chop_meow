@@ -66,9 +66,13 @@ uniform float shore_wander;
 // The coast mesh carries its high-tide waterline in UV.x, in world units inland from its original line.
 uniform float coastal_tide;
 uniform float low_tide_shift;
+// The three values are the start of the swell, where it reaches full height, and its highest multiplier.
+uniform vec2 seaward;
+uniform vec3 offshore_swell;
 
 varying vec2 surface_uv; // Where the surface's maps are read, from its world position
 varying vec2 rest_position; // World x and z of the surface where the waves leave it, which the coast's cut follows
+varying float offshore_crest;
 
 // Where the ground seen at a screen point is, in view space.
 vec3 ground_at(vec2 screen, mat4 inverse_projection) {
@@ -82,7 +86,17 @@ void vertex() {
 
 	vec3 tang = vec3(0.0, 0.0, 0.0);
 	vec3 bin = vec3(0.0, 0.0, 0.0);
-	vertex += waves(rest_position, tang, bin);
+	vec4 shift = waves(rest_position, tang, bin);
+	offshore_crest = 0.0;
+	if (offshore_swell.z > 1.0) {
+		float swell = smoothstep(offshore_swell.x, offshore_swell.y, dot(rest_position, seaward));
+		float height_scale = mix(1.0, offshore_swell.z, swell);
+		shift.y *= height_scale;
+		tang.y *= height_scale;
+		bin.y *= height_scale;
+		offshore_crest = shift.y;
+	}
+	vertex += shift;
 
 	TANGENT = tang;
 	BINORMAL = bin;
@@ -153,6 +167,7 @@ void fragment() {
 	// Foam:
 	float foam_noise = clamp(pow(texture(foam_sampler, (uv * 4.0) - uv_offset).r, 10.0) * 40.0, 0.0, 0.2);
 	float foam_mix = clamp(pow((1.0 - thickness + foam_noise), 8.0) * foam_noise * 0.4, 0.0, 1.0) * foam;
+	foam_mix = max(foam_mix, smoothstep(0.10, 0.25, offshore_crest) * (0.3 + foam_noise));
 	color = mix(color, vec3(1.0), foam_mix);
 
 	ALBEDO = color;

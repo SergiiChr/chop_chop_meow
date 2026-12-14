@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using ChopChopMeow;
 using Godot;
 using static BoatSteps;
@@ -9,6 +10,10 @@ using static WorldSteps;
 internal static class BoatChecks {
     internal static void Run(GameData data) {
         Test(CheckTwoPlayersRowOutAndLandOnTheIsland, data);
+        Test(CheckTheRowboatCanSailBeyondTheSandIslandRoute, data);
+        Test(CheckBothRidersAreWarnedAndCanTurnBack, data);
+        Test(CheckAnOverturnedBoatDriftsAndTwoPeopleCanBringBothBoatsHome, data);
+        Test(CheckSavingDangerousWaterKeepsTheExposureAndTheAbsentPassengerDrowns, data);
         Test(CheckPassengerStepsOffWhileRowerCastsOff, data);
         Test(CheckPassengerPassesBesideTheRower, data);
         Test(CheckADistantDeckKeepsTheRowerAboard, data);
@@ -23,6 +28,87 @@ internal static class BoatChecks {
         Test(CheckAnOverlappingBoatCanRowBackOutOfTheDeck, data);
         Test(CheckRemoteHullDoesNotDrawThroughTheDeck, data);
         Test(CheckRowingAndTurningAllocateNothing, data);
+    }
+
+    private static void CheckTheRowboatCanSailBeyondTheSandIslandRoute(GameData data) {
+        var world = EmptyWorld(data);
+        var (_, boat, rower, _) = BoardBothAt(world, new Vector2(2.35f, 6.55f), Mathf.Pi / 2);
+        using var acting = world.ActAs(rower);
+        RowToward(world, boat, Terrain.Point(326, -19));
+        Require(boat.Pos.DistanceTo(Terrain.Point(326, -19)) < 1.5f && !world.Dead,
+            $"a boat should safely row beyond the island route, but only reached {Terrain.Along(boat.Pos):0.0} m offshore");
+    }
+
+    private static void CheckBothRidersAreWarnedAndCanTurnBack(GameData data) {
+        var world = EmptyWorld(data);
+        var (_, boat, rower, passenger) = OffshoreCrewAt(world, 331);
+        int warningsToRower = 0, warningsToPassenger = 0;
+        world.Relay = (to, message) => {
+            if (message is not (Boats.RoughWaterWarning or Boats.DangerousWaterWarning)) return;
+            if (to == rower) warningsToRower++;
+            if (to == passenger) warningsToPassenger++;
+        };
+        using var acting = world.ActAs(rower);
+        RowToward(world, boat, Terrain.Point(353, -20));
+        Require(boat.Boat!.RoughSeconds > 0 && !boat.Boat.Overturned, "rough water must give the rower time to turn back");
+        Require(warningsToRower == 2 && warningsToPassenger == 2, "both riders must get the warning for each stretch of water");
+        world.Boats.Row(1, 1);
+        for (int i = 0; i < 120 && boat.Boat.RoughSeconds > 0 && !boat.Boat.Overturned; i++) world.Tick(1 / 30f);
+        Require(!world.Dead && passenger.RespawnIn == 0 && boat.Boat.RoughSeconds == 0, "turning back in time should save both riders");
+    }
+
+    /// <summary>Completes the whole rescue so it checks that both hulls can leave one another and moor separately.</summary>
+    private static void CheckAnOverturnedBoatDriftsAndTwoPeopleCanBringBothBoatsHome(GameData data) {
+        var world = EmptyWorld(data);
+        var (pier, lost, rower, passenger) = OffshoreCrewAt(world, 353);
+        var dock = pier.ToWorld(new Vector2(1, 10.95f));
+        var second = world.Boats.PlaceDocked(pier, 2);
+        using var acting = world.ActAs(rower);
+        Give(world, "wood", 1);
+        world.As(passenger, () => Give(world, "stone", 1));
+        world.Tick(2);
+        Require(!world.Dead && passenger.RespawnIn == 0, "crossing into dangerous water must leave time to react");
+        world.Tick(3);
+        Require(world.Dead && passenger.RespawnIn > 0 && rower.BoatId == 0 && passenger.BoatId == 0, "an overturn must drown and unseat both players");
+        var boxes = world.ThingsOf(ThingKind.Grave);
+        var boarding = pier.ToWorld(new Vector2(1, 6.55f));
+        Require(boxes.Count == 2 && boxes.All(box => box.Pos.IsEqualApprox(boarding)), "both recovery boxes must be where the crew boarded");
+        Require(lost.Boat!.Overturned, "the hull must remain in the sea upside down");
+        var overturnedAt = lost.Pos;
+        world.Tick(world.Data.RespawnSeconds + 2);
+        Require(!world.Dead && passenger.RespawnIn == 0, "the crew must be able to respawn and recover the boat");
+        Require(lost.Pos.DistanceTo(overturnedAt) > 3 && Terrain.Along(lost.Pos) is > 345 and < 351, "the overturned hull must drift just inside the safe side");
+        world.Player = passenger.Pos = dock;
+        Require(world.Boats.Board(second) && world.As(passenger, () => world.Boats.Board(second)), "both players must be able to take a second boat from the Pier");
+        world.Tick(Boats.StepSeconds + .01f);
+        RowToward(world, second, lost.Pos + Terrain.Sideways * 1.65f - Terrain.Seaward * .8f);
+        world.Tick(1.6f);
+        Require(!world.Boats.Board(lost), "the rower cannot abandon the second boat to recover the first");
+        Require(world.As(passenger, () => world.Boats.Board(lost)), $"the passenger must be able to recover the boat from {passenger.Pos.DistanceTo(lost.Pos):0.00} m away");
+        Require(passenger.BoatStep == BoatStep.Recovering && !lost.Boat.Overturned, "the old hull should right as the passenger crosses");
+        world.Tick(Boats.StepSeconds + .01f);
+        Require(rower.BoatId == second.Id && passenger.BoatId == lost.Id && passenger.BoatSeat == 0, "each boat must have a rower after the crossing");
+        RowHome(world, rower, second, pier, 1);
+        RowHome(world, passenger, lost, pier, 2);
+    }
+
+    private static void CheckSavingDangerousWaterKeepsTheExposureAndTheAbsentPassengerDrowns(GameData data) {
+        var world = EmptyWorld(data);
+        var (_, lost, _, passenger) = OffshoreCrewAt(world, 353);
+        world.Tick(2.5f);
+        world.Depart(passenger.Id);
+        world.Deserialize(world.Serialize());
+        world.Vacate();
+        var loadedRower = world.Arrive("rower", 3);
+        world.Tick(2);
+        Require(loadedRower.RespawnIn > 0 && world.Find(lost.Id)?.Boat is { Overturned: true }, "reloading must keep the time already spent in dangerous water");
+        world.Deserialize(world.Serialize());
+        world.Vacate();
+        var returned = world.Arrive("passenger", 5);
+        Require(returned.RespawnIn > 0 && returned.BoatId == 0, "a passenger disconnected during the overturn must return in recovery");
+        world.Tick(5);
+        Require(world.Find(lost.Id) is { Boat.Overturned: true } hull && Terrain.Along(hull.Pos) is > 345 and < 351,
+            "an overturned boat must continue its drift after loading");
     }
 
     private static void CheckTwoPlayersRowOutAndLandOnTheIsland(GameData data) {
