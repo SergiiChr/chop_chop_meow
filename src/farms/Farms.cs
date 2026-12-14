@@ -86,7 +86,8 @@ public sealed class Farms(World world) {
             Moisten(farm, grown, rain, growing: true);
             left -= grown;
             if (farm.FarmStage == FarmStage.Growing) {
-                if (grown >= untilRipe) { farm.FarmStage = FarmStage.Ripe; farm.Progress = 0; farm.FarmGrowthFraction = 0; } else {
+                // A reserve within rounding distance of empty still finishes the last fraction of growth.
+                if (untilRipe - grown <= WaterEpsilon / WaterUse) { farm.FarmStage = FarmStage.Ripe; farm.Progress = 0; farm.FarmGrowthFraction = 0; } else {
                     growth += grown;
                     // Keep the subsecond part so small ticks do not round away growth near ripening.
                     farm.Progress = (float)Math.Floor(growth);
