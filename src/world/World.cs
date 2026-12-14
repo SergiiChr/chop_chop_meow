@@ -2142,8 +2142,8 @@ public sealed partial class World {
         }
         int price = pricePerLot * lots, units = lot * lots;
         Play("buy_coins", sign.Pos);
-        S.Orders.Add(new TradeOrder { Goods = new() { [item] = units }, Buying = true, Value = price, Signpost = sign.Id, Crates = Lot(item) > 1 ? lots : 0, Pos = sign.Pos + Carts.Stand });
-        Say($"Ordered {(Lot(item) > 1 ? $"{lots} {(lots == 1 ? "crate" : "crates")} of " : "")}{units} {Data.Name(item)} for {price} coins."); return true;
+        S.Orders.Add(new TradeOrder { Goods = new() { [item] = units }, Buying = true, Value = price, Signpost = sign.Id, Crates = lot > 1 ? lots : 0, Pos = sign.Pos + Carts.Stand });
+        Say($"Ordered {(lot > 1 ? $"{lots} {(lots == 1 ? "crate" : "crates")} of " : "")}{units} {Data.Name(item)} for {price} coins."); return true;
     }
     // ---------- Crates ----------
     /// <summary>An empty crate, a plain item; a crate holding goods is an <see cref="Item"/> object found by its key, such as <c>crate#17</c>.</summary>
@@ -3491,10 +3491,14 @@ public sealed partial class World {
     }
     public string Serialize() => JsonSerializer.Serialize(S, GameData.Json);
     // ---------- Validation of saves and guests ----------
-    /// <summary>Whether an order holds positive counts of known items, including the kinds Town sells individually.</summary>
+    /// <summary>Whether the order holds known goods, with individually delivered purchases named by kind and unboxed.</summary>
     private bool ValidOrder(TradeOrder order) {
-        foreach (var (item, count) in order.Goods)
-            if (count <= 0 || !KnownItem(item, true) && !(order.Buying && Data.Market.Buys.ContainsKey(item))) return false;
+        foreach (var (item, count) in order.Goods) {
+            if (count <= 0) return false;
+            if (order.Buying && (Item.IsObject(item) || Data.Items.GetValueOrDefault(item)?.FullOf != null)) {
+                if (order.Crates != 0 || !Data.Market.Buys.ContainsKey(item)) return false;
+            } else if (!KnownItem(item, true)) return false;
+        }
         return true;
     }
     /// <summary>
