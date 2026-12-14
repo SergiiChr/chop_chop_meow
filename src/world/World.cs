@@ -10,6 +10,10 @@ using Godot;
 namespace ChopChopMeow;
 
 public sealed class Thing {
+    public Thing() : this(new Inventory()) { }
+
+    internal Thing(Inventory inventory) => Inventory = inventory;
+
     /// <summary>A stable variation between things, from zero up to one.</summary>
     internal static float Variation(int id, int salt) {
         uint h = (uint)(id * 73856093) ^ (uint)(salt * 19349663);
@@ -44,7 +48,7 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int TreeStage { get; set; }
     /// <summary>World time of the next growth stage, or zero for an acorn waiting for water.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float NextTreeStageAt { get; set; }
-    public Inventory Inventory { get; set; } = new();
+    public Inventory Inventory { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public WorkshopWork? WorkshopWork { get; set; }
     /// <summary>A station's recipe now: the batch in progress, else <see cref="Asked"/> while batches of it wait, else <see cref="Keep"/>; empty when it has nothing to make.</summary>
     [JsonIgnore] public string Recipe => Making != "" ? Making : NextRecipe;
@@ -867,8 +871,10 @@ public sealed partial class World {
     }
     // Extra sleep steps stay silent so ordinary sounds do not pile up at the accelerated rate.
     internal void Play(string sound, Vector2 at) { if (!Sleep.AdvancingTime) Sound?.Invoke(sound, at); }
-    public Thing Add(ThingKind kind, Vector2 pos, int remaining = 0, float rotation = 0) {
-        var t = new Thing {
+    public Thing Add(ThingKind kind, Vector2 pos, int remaining = 0, float rotation = 0) => Add(kind, pos, remaining, rotation, null);
+
+    internal Thing Add(ThingKind kind, Vector2 pos, int remaining, float rotation, Inventory? inventory) {
+        var t = new Thing(inventory ?? new Inventory()) {
             Id = S.NextId++,
             Kind = kind,
             Pos = pos,

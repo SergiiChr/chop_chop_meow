@@ -5,15 +5,18 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>Room for a load and both carriers to stand or pass, including trunks the load cannot pass through.</summary>
-internal sealed class CarryClearance {
+internal readonly struct CarryClearance {
     private const float Step = .2f, BodyRadius = .29f, CellSize = 4;
     private readonly World world;
     internal readonly HeavyLoad Load;
-    private readonly Dictionary<Vector2I, List<Thing>> trees = new();
+    private readonly Dictionary<Vector2I, List<Thing>>? trees;
 
-    internal CarryClearance(World world, HeavyLoad load) {
+    // Route searches reuse an index over many steps. Checking positions at one cut can scan the existing tree list.
+    internal CarryClearance(World world, HeavyLoad load, bool indexTrees = true) {
         this.world = world;
         Load = load;
+        if (!indexTrees) return;
+        trees = new();
         foreach (var tree in world.ThingsOf(ThingKind.Tree)) {
             if (TreePlanting.IsYoung(tree)) continue;
             var cell = Cell(tree.Pos);
@@ -62,19 +65,30 @@ internal sealed class CarryClearance {
         float room = Load.CarrierDistance + BodyRadius + 1;
         var min = Cell(pose.At - Vector2.One * room);
         var max = Cell(pose.At + Vector2.One * room);
+        if (trees == null) {
+            foreach (var tree in world.ThingsOf(ThingKind.Tree)) {
+                var cell = Cell(tree.Pos);
+                if (cell.X < min.X || cell.X > max.X || cell.Y < min.Y || cell.Y > max.Y || TreePlanting.IsYoung(tree)) continue;
+                if (TreeIntersects(tree, tree.Pos - pose.At, along, across)) return false;
+            }
+            return true;
+        }
         for (int y = min.Y; y <= max.Y; y++)
             for (int x = min.X; x <= max.X; x++) {
                 if (!trees.TryGetValue(new Vector2I(x, y), out var nearby)) continue;
                 foreach (var tree in nearby) {
                     if (world.Find(tree.Id) != tree) continue;
-                    var delta = tree.Pos - pose.At;
-                    float down = Mathf.Abs(delta.Dot(along)), side = Mathf.Abs(delta.Dot(across));
-                    float trunk = TreePlanting.TrunkRadius(tree.Id, tree.TreeStage);
-                    if (down <= Load.HalfLength + trunk && side <= Load.Width * .5f + trunk ||
-                        new Vector2(down - Load.CarrierDistance, side).LengthSquared() < (trunk + BodyRadius) * (trunk + BodyRadius)) return false;
+                    if (TreeIntersects(tree, tree.Pos - pose.At, along, across)) return false;
                 }
             }
         return true;
+    }
+
+    private bool TreeIntersects(Thing tree, Vector2 delta, Vector2 along, Vector2 across) {
+        float down = Mathf.Abs(delta.Dot(along)), side = Mathf.Abs(delta.Dot(across));
+        float trunk = TreePlanting.TrunkRadius(tree.Id, tree.TreeStage);
+        return down <= Load.HalfLength + trunk && side <= Load.Width * .5f + trunk
+            || new Vector2(down - Load.CarrierDistance, side).LengthSquared() < (trunk + BodyRadius) * (trunk + BodyRadius);
     }
 
     private bool Dry(Vector2 at) => world.CanStandDry(at) && world.WaterDepth(at) <= .04f;
