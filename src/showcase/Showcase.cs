@@ -106,7 +106,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             panel.Select(beam);
             return;
         }
-        if (stage == "supply") foreach (var w in crew) world.SetDuty(w, mine, JobKind.Mine, false);
+        if (stage == "supply") foreach (var w in world.Workers) world.SetDuty(w, mine, JobKind.Mine, false);
         if (!world.HeavyCarry.Start(beam, default, false, mine))
             throw new InvalidOperationException("The review crew could not start its delivery.");
         for (int i = 0; i < 360; i++) {
@@ -118,7 +118,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             }
             if (stage == "fitting" && beam.HeavyCarried && passage.Depth(beam.Pos) > 14) {
                 world.Player = passage.At(passage.Depth(beam.Pos) - 2);
-                view.CameraOn = beam.Pos;
+                view.CameraOn = beam.Pos + passage.Inward * 2.2f;
                 panel.Select(mine);
                 return;
             }
