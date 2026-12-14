@@ -23,6 +23,8 @@ public sealed class LeafSpots(World world) {
 
     /// <summary>Finds room for a new adult oak's leaf spot, close enough to the trunk to lie under the crown.</summary>
     internal void Drop(Thing tree) {
+        // A Badlands leaf spot can enter the refill queue during an ordinary tick when a boar eats an acorn.
+        if (BadlandsTerrain.Contains(tree.Pos)) refilling.EnsureCapacity(world.ThingsOf(ThingKind.LeafSpot).Count + 1);
         var offset = World.LeafOffset;
         for (int ring = 0; ring < 2; ring++, offset *= .5f)
             for (int direction = 0; direction < 8; direction++) {
@@ -103,7 +105,9 @@ public sealed class LeafSpots(World world) {
     internal void Reset() {
         refilling.Clear();
         attached.Clear();
-        foreach (var spot in world.ThingsOf(ThingKind.LeafSpot)) {
+        var spots = world.ThingsOf(ThingKind.LeafSpot);
+        refilling.EnsureCapacity(spots.Count);
+        foreach (var spot in spots) {
             if (spot.Regrow > 0) refilling.Enqueue(spot, spot.Regrow);
             if (HasLiveTree(spot)) attached.Add(spot.OfTree, spot);
         }

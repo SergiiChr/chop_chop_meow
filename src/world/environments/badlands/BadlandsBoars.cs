@@ -13,6 +13,13 @@ internal sealed class BadlandsBoars(World world) {
     private readonly record struct Section(float Along, float Radius, float Top);
     private static readonly Section[] sections = [new(-.37f, .20f, .75f), new(-.10f, .22f, .86f),
         new(.17f, .23f, .91f), new(.43f, .18f, .78f), new(.67f, .15f, .66f)];
+    private readonly BadlandsBoar?[] spare = new BadlandsBoar?[BadlandsWildlife.Count];
+
+    internal void Reset() {
+        // The first detour can start off screen, so have room ready before the world ticks.
+        world.S.Boars.EnsureCapacity(BadlandsWildlife.BoarIndices.Length);
+        foreach (int index in BadlandsWildlife.BoarIndices) spare[index] = new BadlandsBoar { Id = index };
+    }
 
     internal static int Sections => sections.Length;
     internal static (Vector2 At, float Radius, float Top) Body(BadlandsAnimal animal, int section) {
@@ -37,13 +44,11 @@ internal sealed class BadlandsBoars(World world) {
     internal BadlandsBoar Remember(int index) {
         if (Find(index) is { } known) return known;
         var animal = BadlandsWildlife.At(index, world.Time);
-        var boar = new BadlandsBoar {
-            Id = index,
-            Pos = animal.Position,
-            Facing = animal.Heading.Angle(),
-            RouteDistance = animal.Distance,
-            RoamSince = world.Time
-        };
+        var boar = spare[index]!;
+        boar.Pos = animal.Position;
+        boar.Facing = animal.Heading.Angle();
+        boar.RouteDistance = animal.Distance;
+        boar.RoamSince = world.Time;
         world.S.Boars.Add(boar);
         return boar;
     }
