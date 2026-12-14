@@ -17,6 +17,7 @@ Buildings are DIY:
 - an anvil on a welded stand, with its slotted steel hammer lying on the stand in front of it while nobody swings it
 - a crafting bench with its slotted chisel, hammer and mortar, the hammer gone from its top while someone swings it
   and the mortar while someone grinds with it
+- a timber Workshop with a corrugated canopy over the receiving shelf, a concrete floor and a wide opening at the end of the assembly bay
 - slatted wood crates
 - a market post with a mailbox
 - a fieldstone campfire
@@ -53,6 +54,7 @@ Measurements are in metres. Work spots are measured from the station's center to
 | Stone furnace | Top plate 1.14 × 1.00 m at 0.85 m high. Flue reaches 2.05 m. | The firebox opening is about 0.48 × 0.36 m. Ore and fuel go into the station, which runs on its own. Leave access for loading and hauling. |
 | Reinforced furnace | Tank 1.06 m long and about 0.79 m across. Chamber mouth centered at 0.90 m. Flue reaches 1.95 m. | The bellows extend about 1.7 m behind center. Their walking blocker reaches 1.75 m. The bellows operator stands 2.1 m behind center and the glass blower stands 1.7 m in front with a steel pipe measuring 0.90 m loose. |
 | Anvil | Casting spans 0.72 m, including the horn. Work face is 0.84 m high on a 0.52 × 0.40 m stand. | An iron, steel or tin bar model is 0.72 × 0.21 × 0.20 m. The player's work spot is normally 0.95 m from center. Leave room over the face for the hammer and beside it for stock that overhangs. |
+| Workshop | Concrete floor 7.4 × 8.5 m. The receiving shelf is at 0.84 m. The opening between the posts is 4.2 m across and its header is 3.05 m above ground. | Keep assemblies inside 3.2 m wide × 4.8 m long × 2.6 m high. The operator stands beside the assembly and the hauler can reach the shelf behind them. The open ground beyond the opening carries an assembly until its last end is outside. |
 
 Lay out each new station with its largest input, tool, mold and finished part at their in-game size.
 Place the standing operators with their hands on the controls or part, and check the tool swing, lift or pour through its full motion.
@@ -232,6 +234,9 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `src/actors/enemies/wolf/display/WolfModel.cs` — poses the wolf skeleton for gaits, standing, leaping, pinning, feeding, recoil and falling, with IK legs and blending between motions.
 
 ### Buildings and stations
+
+- `src/buildings/workshop/display/WorkshopProp.cs` — timber posts and low walls, concrete joints and lane markings, a corrugated canopy and a receiving shelf.
+  The shelf displays the actual stock. The assembly mount follows the checkout route and the current step's visible component travels from its shelf cell to its fitting point.
 
 - `src/piers/display/PierProp.cs` — individual timber planks, stone brick footings and a staggered low shed wall, with three mooring cleats and
   an open-front shed with a bench, tools and a slip into the sea. The raised deck clears high tide. The roof stays in place as the builder works inside the open-front shed.

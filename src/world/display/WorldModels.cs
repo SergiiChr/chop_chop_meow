@@ -508,6 +508,7 @@ public static class WorldModels {
             case ThingKind.Campfire: prop = FirePit(); break;
             case ThingKind.StrawBed: prop = StrawBedModel.Build(); break;
             case ThingKind.Pier: prop = new PierProp(); break;
+            case ThingKind.Workshop: prop = new WorkshopProp(); break;
             case ThingKind.Boat: prop = new BoatProp(); break;
             case ThingKind.Mine: prop = MineModel.Build(); break;
             case ThingKind.GravelPath: prop = new Prop(); Add(prop.Body, GravelPathShape.Tile, Scanned(Scan.Gravel, 1), Vector3.Zero); break;

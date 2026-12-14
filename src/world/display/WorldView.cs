@@ -998,6 +998,7 @@ public partial class WorldView : Node3D {
                     : drawn is { Kind: ThingKind.MountainStairs, MountainStairStage: MountainStairStage.Built }
                         ? MountainStairProp.PickSteps(drawn, origin, direction, out d)
                     : t.Kind == ThingKind.Pier ? RayPier(origin, direction, drawn, out d)
+                    : PropOf(drawn.Id) is WorkshopProp workshop ? workshop.Pick(origin, direction, out d)
                     : t.Kind == ThingKind.Stump && PropOf(drawn.Id)?.MangroveRoots is { } stumpRoots
                         ? RayMangroveCut(origin, direction, stumpRoots, out d)
                     : PropOf(drawn.Id) is HeavyCarryProp load ? load.Pick(origin, direction, out d)
@@ -2391,6 +2392,9 @@ public partial class WorldView : Node3D {
             case PierProp pier:
                 PosePier(pier, t, dt, live);
                 break;
+            case WorkshopProp workshop:
+                workshop.Sync(t, World.Workshops, live);
+                break;
             case BoatProp boat:
                 PoseBoat(boat, t);
                 break;
@@ -3234,6 +3238,7 @@ public partial class WorldView : Node3D {
             var built = kind is ThingKind.Hole or ThingKind.MountainStairs ? new Prop() : WorldModels.Build(new Thing { Kind = kind, Pos = at });
             if (kind == ThingKind.Hole) TreePlantingShape.Outline(built.Body);
             if (built is MineProp mine) mine.Passage.Visible = mine.Supplies.Visible = mine.Fire.Visible = false;
+            if (built is WorkshopProp workshop) workshop.ShowCheckoutOutline();
             SetFade(built.Root, .35f);
             NoShadows(built.Root);
             built.Root.Visible = false;

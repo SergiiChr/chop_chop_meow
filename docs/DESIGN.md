@@ -192,6 +192,9 @@ Simulation and data:
 | `src/piers/model/PierSite.cs`, `src/piers/model/BoatRibs.cs`, `src/piers/model/PierStage.cs`, `src/piers/model/BoatStage.cs` | Pier geometry, building stages and the stages of an unfinished hull |
 | `src/piers/display/PierProp.cs`, `src/piers/display/PierWorkView.cs` | The timber and masonry Pier, its dry dock and the builder fitting and launching a hull |
 | `src/piers/display/PierPanel.cs` | Pier supply slots, dry-dock progress, jobs, shed controls, and dock icons |
+| `src/buildings/workshop/Workshops.cs`, `src/buildings/workshop/WorkshopHaul.cs` | Workshop stage work, shelf deliveries and checkout |
+| `src/buildings/workshop/model/WorkshopSite.cs` | Workshop footprint, standing positions and checkout route |
+| `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
@@ -2623,6 +2626,32 @@ The server checks access, the selected rod and the bite window. Updates carry th
 `FishingRodView` uses the shared start time to draw the hand lifting, the rod flicking forward and the bobber and lure arcing to the selected point. The line runs from the rod tip to the bobber throughout the cast.
 On a successful reel the host adds the Raw fish to the backpack and shares a `FishingCatch` with its point and start time. The handle turns, the line shortens, and the fish comes up to the player's hand.
 An active cast or reel animation ends when a save loads or its player leaves. The rod's condition, remaining lures and caught fish carry over.
+
+### Workshop
+
+The Workshop plan is available from the start and builds directly with Wood and Stone.
+The floor and the open apron beyond the exit turn with the plan. They must both be dry, level and clear.
+The slab, open side and center lane are walkable. The walls, posts and receiving shelf block walking where they stand.
+The plan keeps other buildings, yards and resources clear of the floor and apron.
+Surface paths can run through the opening.
+
+The Workshop's normal inventory is its five-slot receiving shelf. Players transfer parts using the same controls as storage.
+Haulers deliver at `WorkshopSite.IntakeStand` and only bring what the current step still needs before it starts.
+`WorkshopWork` travels in the building's save and network update. It names the project and step, the fraction worked, and the shelf cell used for the visible component.
+The host spends the full step's materials on the first work tick, so paused work resumes from its saved fraction without spending them again.
+Each completed step makes the next one available. After the last, the assembly moves along the center lane while the route is clear.
+The Workshop stays in place while an assembly is in the bay.
+
+To add a product, register a stable project id in `GameData.WorkshopProjects` and describe the ordered work steps, their material counts and seconds.
+Give a step with a visible component its item id and fitting position in Workshop coordinates.
+Draw the product's stages under `WorkshopProp.AssemblyMount`. The mount moves the assembled model from the bay center to `WorkshopSite.Checkout`.
+Use the largest assembly's full size when checking the 3.2 × 4.8 × 2.6 m envelope and the room for operators on either side.
+The product's job owns unlocks, tools, operator eligibility and assignment. It calls `Workshops.Start` to reserve the bay and only its active operator advances `Workshops.Work` on the host.
+For rails, parking, service and other output rules, the product checks its destination before starting checkout. It supplies the final handoff to `Workshops.Release` and accepts only once the output exists at the rotated checkout point.
+A refused handoff leaves the assembly available to retry.
+
+The mine cart, car, Steam engine and Automaton use their own project definitions and models. Keep the first Steam engine route on the Industrial coke furnace plus existing manual metalworking for Steel parts and Steel sheets so the Steam press can depend on it.
+The export's clearance gauge exercises the bay and checkout without offering a production order in play.
 
 ### Pier and dry dock
 
