@@ -111,7 +111,7 @@ public sealed class Construction(World world) {
             if (!WorkshopSite.GroundFits(world, p, rotation, WorkshopSite.Floor)
                 || !WorkshopSite.GroundFits(world, p, rotation, WorkshopSite.Apron))
                 return "Leave dry, level ground under the Workshop and out through its exit.";
-            if (WorkshopSite.Touches(WorkshopSite.Floor, (Terrain.Spawn - p).Rotated(-rotation), CaveMap.BodyRadius))
+            if (WorkshopSite.Reserves(p, rotation, Terrain.Spawn, CaveMap.BodyRadius))
                 return "Leave the arrival point clear.";
             foreach (var person in world.S.Players)
                 if (person.CaveFloor == null && WorkshopSite.Touches(WorkshopSite.Floor, (person.Pos - p).Rotated(-rotation), CaveMap.BodyRadius))

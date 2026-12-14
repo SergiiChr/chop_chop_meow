@@ -21,7 +21,9 @@ public static class WorkshopSite {
     private static Rect2 Post(float x, float z) => new(x - .14f, z - .14f, .28f, .28f);
 
     internal static bool Blocks(Thing workshop, Vector2 point) {
-        var local = (point - workshop.Pos).Rotated(-workshop.Rotation);
+        var offset = point - workshop.Pos;
+        if (MathF.Abs(offset.X) > HalfLength + CaveMap.BodyRadius || MathF.Abs(offset.Y) > HalfLength + CaveMap.BodyRadius) return false;
+        var local = offset.Rotated(-workshop.Rotation);
         if (!Floor.Grow(CaveMap.BodyRadius).HasPoint(local)) return false;
         if (Touches(ReceivingShelf, local, CaveMap.BodyRadius) || Touches(BackWall, local, CaveMap.BodyRadius)
             || Touches(SideWall, local, CaveMap.BodyRadius)) return true;

@@ -2647,10 +2647,11 @@ Give a step with a visible component its item id and fitting position in Worksho
 Draw the product's stages under `WorkshopProp.AssemblyMount`. The mount moves the assembled model from the bay center to `WorkshopSite.Checkout`.
 Use the largest assembly's full size when checking the 3.2 × 4.8 × 2.6 m envelope and the room for operators on either side.
 The product's job owns unlocks, tools, operator eligibility and assignment. It calls `Workshops.Start` to reserve the bay and only its active operator advances `Workshops.Work` on the host.
+Keep parts with a persistent identity in the product's own slots. The receiving shelf supplies the counted materials for each step.
 For rails, parking, service and other output rules, the product checks its destination before starting checkout. It supplies the final handoff to `Workshops.Release` and accepts only once the output exists at the rotated checkout point.
 A refused handoff leaves the assembly available to retry.
 
-The mine cart, car, Steam engine and Automaton use their own project definitions and models. Keep the first Steam engine route on the Industrial coke furnace plus existing manual metalworking for Steel parts and Steel sheets so the Steam press can depend on it.
+The mine cart, car, Steam engine and Automaton use their own project definitions and models. For the first Steam engine, the Industrial coke furnace casts the cylinders and flywheels, and existing manual metalworking supplies the Steel parts and Steel sheets. The Steam press comes after the first engine.
 The export's clearance gauge exercises the bay and checkout without offering a production order in play.
 
 ### Pier and dry dock
