@@ -17,7 +17,10 @@ public readonly record struct MinePassage(Cliff Cliff, float OpenLength) {
     internal const float DoorDepth = -.88f;
     internal const float StandBack = .82f;
 
-    public MinePassage(Thing mine) : this(Cliff.Nearest(mine.Pos), MineSupports.Length(mine)) { }
+    public MinePassage(Thing mine) : this(Cliff.Nearest(mine.Pos), Length(mine)) { }
+
+    internal static float ExcavatedLength(Thing mine) => StarterLength + mine.MineExcavated * AdvancePerStone;
+    internal static float Length(Thing mine) => ExcavatedLength(mine) - mine.MineRubble * AdvancePerStone;
 
     public Vector2 Mouth => Cliff.MineSpot - Cliff.Face * MouthOffset;
     public Vector2 Inward => -Cliff.Face;

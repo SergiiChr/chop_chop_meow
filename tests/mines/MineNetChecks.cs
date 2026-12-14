@@ -8,6 +8,7 @@ namespace ChopChopMeow;
 
 public partial class Game {
     private NetScene MineNetScene => new("mine", null, HostChecksTheGuestWorksTheMine, GuestWorksTheMine, Slow: true);
+    private NetScene MineCaveInNetScene => new("mine-cave-in", null, HostChecksTheGuestSurvivesAMineCaveIn, GuestSeesTheMineCaveIn, Slow: true);
 
     private async Task HostChecksTheGuestWorksTheMine(PlayerState guest) {
         var cliff = Cliff.Of(ThingKind.Iron);
@@ -64,5 +65,57 @@ public partial class Game {
         Signal("mine-ore-seen");
         // The next scene aims at the cabin by its screen position, so let the return trip reach this window first.
         await Until(() => world.ThingsOf(ThingKind.Mine).Count == 0, "the guest receiving the return to the clearing", 5);
+    }
+
+    private async Task HostChecksTheGuestSurvivesAMineCaveIn(PlayerState guest) {
+        var home = guest.Pos;
+        var hostHome = HostedMe.Pos;
+        var mine = MineOreSteps.OpenIronMine(Hosted);
+        int hostPicks = Give(Hosted, "steel_pick");
+        int guestPicks = Give(guest, "steel_pick");
+        int guestShovels = Give(guest, "steel_shovel");
+        for (int i = 0; i < 8; i++) MineOreSteps.ExcavateLayer(Hosted, mine);
+        Hosted.ResetGather();
+        Warp(HostedMe, hostHome);
+        MineCaveInSteps.SetCaveInRolls(Hosted, 0);
+        Warp(guest, new MinePassage(mine).At(4.18f));
+        Signal("mine-cave-in-ready");
+        await Until(() => mine.MineLastIncidentDay > 0 && new MinePassage(mine).Contains(guest.Pos),
+            "the guest opening a section that collapses and being moved clear on the server", 14);
+        await Signaled("mine-cave-in-seen");
+        Require(MinePassage.Length(mine) > 2.5f && mine.MineSafety == MineSafety.WorkSafely,
+            "the guest must be able to shovel the rubble after the server restores safe work");
+        Warp(guest, home);
+        Drop(Hosted, "steel_pick", hostPicks);
+        Drop(guest, "steel_pick", guestPicks);
+        Drop(guest, "steel_shovel", guestShovels);
+        RemoveThings(Hosted, t => t == mine || t.MineDepositOf == mine.Id);
+    }
+
+    private async Task GuestSeesTheMineCaveIn() {
+        await Signaled("mine-cave-in-ready");
+        var mine = await Until(() => world.ThingsOf(ThingKind.Mine).SingleOrDefault(),
+            t => t != null && new MinePassage(t).AtFace(world.Player), "the guest arriving at the open 5 m face", 8);
+        var before = new MinePassage(mine!);
+        await Until(() => view.PickMineFace(view.Screen(before.Face, .95f), out _)?.Id == mine!.Id, "the guest seeing the mine face under the pointer", 5);
+        int heard = sounds.Played;
+        world.Mines.SetSafety(mine!, MineSafety.DigWithoutSupports);
+        await Until(() => world.Find(mine!.Id)?.MineSafety == MineSafety.DigWithoutSupports, "the unsafe setting reaching the guest", 6);
+        var point = RightPress(before.Face, .95f);
+        await Until(() => world.Find(mine!.Id) is { MineRubble: > 0, MineSafety: MineSafety.WorkSafely } collapsed
+            && new MinePassage(collapsed).Contains(world.Player) && sounds.Heard(MineCaveIns.Sound, heard),
+            "the guest seeing the collapsed face, hearing it and being moved out of the rubble", 8);
+        await ReleaseGather(point);
+        var after = new MinePassage(world.Find(mine!.Id)!);
+        Require(after.OpenLength == 2.5f && !world.CanStand(before.At(4)), "the guest must see the same closed floor as the server");
+        panel.Select(world.Find(mine.Id)!);
+        await Until(() => HasLabel(panel, "0 days since the last incident") && OnPage("mine_safety") is OptionButton { Selected: 0 },
+            "the mine panel showing the new incident date and safe setting", 5);
+        await CloseWithEsc();
+        point = RightPress(after.Face, .52f);
+        await Until(() => MinePassage.Length(world.Find(mine.Id)!) > after.OpenLength, "the guest shoveling the rubble through real input", 8);
+        await ReleaseGather(point);
+        Signal("mine-cave-in-seen");
+        await Until(() => world.ThingsOf(ThingKind.Mine).Count == 0, "the guest returning to the clearing", 5);
     }
 }
