@@ -38,13 +38,18 @@ public partial class Game {
                 && world.CokeFurnace.AtStand(furnaces[0], CastingAction.Pour), "the guest arriving at a molten charge");
             var furnace = world.ThingsOf(ThingKind.IndustrialCokeFurnace)[0];
             float health = world.Health;
+            int workWarp = world.Me.Warp;
             world.CokeFurnace.Operate(furnace, CastingAction.Pour);
             await Until(() => furnace.Casting is { Phase: CastingPhase.Pouring } && furnace.Progress > 0, "the window receiving the visible pouring progress");
             await Until(() => seen?.Cue == IndustrialCokeFurnace.SpillCue
                 && sounds.Heard(IndustrialCokeFurnace.IncidentSound, heard), "the window showing the spill and playing its sound");
             await Until(() => furnace.Inventory[IndustrialCokeFurnace.Waste] == 1 && world.Health == health - 28,
                 "the window receiving the Steel waste and reduced health");
+            // The next scene starts with a walk. Finish the burn reaction before the host puts the guest back.
+            await Seconds(World.HitStopSeconds + PlayerControl.StaggerSeconds);
             Signal("casting-guest-saw-spill");
+            await Until(() => world.Me.Warp != workWarp && world.Health == health && world.Find(furnace.Id) == null,
+                "the host restoring the guest and removing the furnace before the next scene", 5);
         } finally { view.WorkerSafetyIncidentShown -= See; }
     }
 }
