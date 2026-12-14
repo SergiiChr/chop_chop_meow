@@ -95,6 +95,8 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double PipeBalanceCredit { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PipeBalanceTarget { get; set; }
     public float Burn { get; set; }
+    /// <summary>World time when continuous exposed heavy rain puts this campfire out. Zero while no exposure is being timed.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float RainDousesAt { get; set; }
     /// <summary>World time when this straw bed was laid.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float BedBuiltAt { get; init; }
     /// <summary>When a berry bush fruits again or a leaf spot replaces an acorn, or zero while full.</summary>
@@ -423,6 +425,8 @@ public sealed class SaveState {
     public float Time { get => (float)time; set => time = value; }
     /// <summary>Keeps small steps from losing part of their elapsed time in an old settlement.</summary>
     internal void AdvanceTime(float seconds) => time += seconds;
+    /// <summary>The world-specific seed for each day's precipitation roll.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int WeatherSeed { get; set; }
     [JsonIgnore] public float Health { get => Actor.Health; set => Actor.Health = value; }
     [JsonIgnore] public float Hunger { get => Actor.Hunger; set => Actor.Hunger = value; }
     [JsonIgnore] public float Thirst { get => Actor.Thirst; set => Actor.Thirst = value; }
@@ -506,7 +510,7 @@ public sealed partial class World {
         Farms = new Farms(this); SteelPipes = new SteelPipes(this);
         Holes = new GroundHoles(this); Replaced += Holes.Reset;
         BucketPours = new BucketPouring(this); Replaced += BucketPours.Reset;
-        Beach = new Beach(this);
+        Beach = new Beach(this); Weather = new Weather(this);
         Trees = new TreePlanting(this); Replaced += Trees.Reset;
         Nettles = new Nettles(this);
         Firebugs = new Firebugs(this); Replaced += Firebugs.Reset;
@@ -537,6 +541,7 @@ public sealed partial class World {
     /// <summary>Wolves eating the bodies left by combat.</summary>
     internal WolfMeals WolfMeals { get; }
     public Farms Farms { get; }
+    public Weather Weather { get; }
     public GroundHoles Holes { get; }
     public BucketPouring BucketPours { get; }
     public TreePlanting Trees { get; }
@@ -805,7 +810,7 @@ public sealed partial class World {
         S.Things.Add(t); return t;
     }
     public void NewGame() {
-        S = new SaveState(); toolsChanged = true; emptied.Clear();
+        S = new SaveState { WeatherSeed = Random.Shared.Next() }; toolsChanged = true; emptied.Clear();
         S.Backpack.Add("steel_axe", 1); S.Backpack.Add("berries", 10); S.Backpack.Add("wood", 6);
         S.Backpack.Add(Water.Empty, 1);
         foreach (var pair in S.Backpack.Items) Got(pair.Key);
@@ -1273,6 +1278,7 @@ public sealed partial class World {
     internal const string CampfireFuel = "wood";
     public void FuelFire(Thing t) {
         if (Caves.PageOn(t) != null || !Reaches(t) || Busy() || Forwarded(Verb.FuelFire, t.Id)) return;
+        if (Weather.KeepsFireOut(t)) { Say("Heavy rain is keeping the campfire out."); return; }
         int n = S.Backpack.Remove(CampfireFuel, 1);
         if (n == 0) { Say("You need wood to feed the fire."); return; }
         if (t.Burn <= 0) Play("start_fire", t.Pos);
@@ -3202,7 +3208,9 @@ public sealed partial class World {
             if (t.Regrow == 0) t.Regrow = S.Time + Data.BerryRegrowSeconds;
             else if (S.Time >= t.Regrow) { t.Remaining = BushBerries; t.Regrow = 0; }
         }
+        float? heavyRainStartedAt = Weather.HeavyRainStartedAt;
         foreach (var t in S.Things.Of(ThingKind.Campfire)) {
+            if (Weather.Douses(t, before, heavyRainStartedAt)) { t.Burn = 0; continue; }
             t.Burn = Math.Max(0, t.Burn - dt);
             if (t.Burn < 30 && t.Inventory.Remove("wood", 1) > 0) { if (t.Burn <= 0) Play("start_fire", t.Pos); t.Burn += Data.CampfireSeconds; }
         }
@@ -3464,6 +3472,7 @@ public sealed partial class World {
         if (!WolfPatrols.Valid(save.DensDestroyed) || !Explosives.Valid(save) || !Tunnel.Valid(save) || !Saltpeter.Valid(save)) return false;
         foreach (var t in save.Things) {
             if (t?.Inventory == null || !StrawBed.Valid(t, save.Time) || !CombatCorpses.Valid(t, save.Time, Data.DaySeconds, Data.HourSeconds)
+                || !float.IsFinite(t.RainDousesAt) || t.RainDousesAt < 0 || t.Kind != ThingKind.Campfire && t.RainDousesAt != 0
                 || t.CaveFloor is float floor && !Caves.Lies(t.Kind, t.Pos, floor)) return false;
             foreach (var box in Boxes(t))
                 if (box != null && !ValidInventory(box, true, t.Kind == ThingKind.Chest && box == t.Inventory)) return false;
