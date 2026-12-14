@@ -160,6 +160,8 @@ public sealed class Construction(World world) {
         var delta = t.Pos - at;
         if (t.Kind == ThingKind.Farm ? Math.Abs(delta.X) < margin && Math.Abs(delta.Y) < margin : delta.LengthSquared() < margin * margin)
             return true;
+        if (kind == ThingKind.Reinforced && t.Kind == ThingKind.StrawBed) return BellowsOverlapBed(at, rotation, t.Pos, t.Rotation);
+        if (kind == ThingKind.StrawBed && t.Kind == ThingKind.Reinforced) return BellowsOverlapBed(t.Pos, t.Rotation, at, rotation);
         if (kind == ThingKind.Reinforced && FurnaceNeedsRoom(at, rotation, t.Pos,
             t.IsResource ? ResourceRoom : World.Footprint(t.Kind) + ApproachRoom, IsZone(t.Kind))) return true;
         if (t.Kind != ThingKind.Reinforced) return false;
@@ -180,13 +182,22 @@ public sealed class Construction(World world) {
     /// <summary>The bellows and both operating spots leave room around solid objects. Walkable yards can reach the operating spots.</summary>
     private static bool FurnaceNeedsRoom(Vector2 furnace, float rotation, Vector2 at, float extent, bool yard = false) {
         var offset = at - furnace - World.BellowsFootprintOffset.Rotated(rotation);
-        if (yard) return (offset.Abs() - Vector2.One * extent).Max(Vector2.Zero).LengthSquared() < World.BellowsFootprintRadius * World.BellowsFootprintRadius;
+        if (yard) return BellowsOverlapRectangle(offset, Vector2.One * extent);
         float bellowsRoom = World.BellowsFootprintRadius + extent;
         if (offset.LengthSquared() < bellowsRoom * bellowsRoom) return true;
         foreach (var (spot, _) in WorkSpots[ThingKind.Reinforced])
             if (at.DistanceSquaredTo(furnace + spot.Rotated(rotation)) < extent * extent) return true;
         return false;
     }
+
+    /// <summary>A walkable bed can reach a work spot when its straw stays outside the bellows footprint.</summary>
+    private static bool BellowsOverlapBed(Vector2 furnace, float rotation, Vector2 bed, float bedRotation) {
+        var offset = furnace + World.BellowsFootprintOffset.Rotated(rotation) - bed;
+        return BellowsOverlapRectangle(offset.Rotated(-bedRotation), new Vector2(StrawBed.HalfWidth, StrawBed.HalfLength));
+    }
+
+    private static bool BellowsOverlapRectangle(Vector2 offset, Vector2 halfSize) =>
+        (offset.Abs() - halfSize).Max(Vector2.Zero).LengthSquared() < World.BellowsFootprintRadius * World.BellowsFootprintRadius;
 
     private string? ZoneBlock(ThingKind kind, Vector2 p) {
         if (TooFar(p) is string far) return far;

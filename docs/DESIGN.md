@@ -1872,7 +1872,8 @@ The stone furnace smelts ore over coal or charcoal, and cooks and makes charcoal
 The reinforced furnace (`reinforced`) burns coal only.
 Its walking footprint extends 1.75 m behind the chamber center to cover the bellows.
 The bellows footprint turns with the furnace, leaving room to approach the bellows 2.1 m behind center and the glass blower's work spot 1.7 m in front.
-Placement requires dry, open ground for the bellows and keeps both work spots clear when the furnace or an adjacent building goes up.
+Placement requires dry, open ground for the bellows and keeps solid objects clear of both work spots when the furnace or an adjacent building goes up.
+A walkable yard or straw bed can reach a work spot if it stays outside the bellows footprint.
 
 Steel recipes consume iron bars and coal.
 Steel only progresses while the heat is at or above the clear bar (`World.SteelHeat`, shown as 1450 °C through `World.Celsius`).
