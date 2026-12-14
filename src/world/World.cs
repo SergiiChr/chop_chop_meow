@@ -391,6 +391,7 @@ public sealed class SaveState {
     public List<FerryState> Ferries { get; set; } = new();
     public List<Wolf> Wolves { get; set; } = new();
     public List<RatBurrow> RatBurrows { get; set; } = new();
+    public List<Owl> Owls { get; set; } = new();
     /// <summary>The day whose rats are out this night, or zero between nights.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int RatNight { get; set; }
     /// <summary>The explosions of the last few seconds, which every window shows once.</summary>
@@ -513,6 +514,7 @@ public sealed partial class World {
         Trees = new TreePlanting(this); Replaced += Trees.Reset;
         Nettles = new Nettles(this);
         RatBurrows = new RatBurrows(this);
+        Owls = new Owls(this);
         Firebugs = new Firebugs(this); Replaced += Firebugs.Reset;
         Diary = new Diary(this); Replaced += Diary.Reset;
         Lanterns = new Lanterns(this);
@@ -547,6 +549,7 @@ public sealed partial class World {
     public LeafSpots LeafSpots { get; }
     public Nettles Nettles { get; }
     public RatBurrows RatBurrows { get; }
+    public Owls Owls { get; }
     public Firebugs Firebugs { get; }
     public Diary Diary { get; }
     public Lanterns Lanterns { get; }
@@ -3184,6 +3187,7 @@ public sealed partial class World {
         Nettles.Tick();
         Firebugs.Tick(dt);
         RatBurrows.Tick(before);
+        Owls.Tick(before, dt);
         StrawBed.Expire(this);
         // Only kinds that change by themselves tick; a tick that can add or remove things walks a copy.
         // A carcass keeps its age so the death animation plays once and not again after loading.
@@ -3545,6 +3549,9 @@ public sealed partial class World {
             || loaded.RatBurrows.Any(b => b == null || !b.Valid() || b.Id >= loaded.NextId)
             || loaded.RatBurrows.Select(b => b.Id).Distinct().Count() != loaded.RatBurrows.Count)
             throw new InvalidOperationException("This save holds an invalid rat burrow.");
+        if (loaded.Owls == null || loaded.Owls.Any(owl => owl == null || !owl.Valid() || owl.Id >= loaded.NextId || owl.TargetBurrow >= loaded.NextId)
+            || loaded.Owls.Select(owl => owl.Id).Distinct().Count() != loaded.Owls.Count)
+            throw new InvalidOperationException("This save holds an invalid owl flight.");
         if (loaded.Wolves.Any(w => w == null || (w.Mode == WolfMode.Eat) != (w.Meal > 0) || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");
         if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
