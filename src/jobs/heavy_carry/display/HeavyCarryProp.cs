@@ -10,7 +10,8 @@ internal sealed class HeavyCarryProp : Prop {
     private readonly HeavyLoad load;
     private readonly Aabb hitBox;
     private float lift;
-    private bool placed;
+    private bool placed, machineLift;
+    private float machineHeight;
     internal float Lift => lift;
     internal Vector2 Center { get; private set; }
     internal float Angle { get; private set; }
@@ -54,9 +55,13 @@ internal sealed class HeavyCarryProp : Prop {
         float blend = Mathf.SmoothStep(0, 1, lift);
         float low = world.WalkingHeight(Center);
         float a = world.WalkingHeight(left), b = world.WalkingHeight(right);
-        float center = Mathf.Lerp(low + load.Height * .5f, (a + b) * .5f + HandHeight + load.Height * .22f, blend);
+        var automaton = wanted > 0 ? world.AutomatonHeavyCarry.CarrierOf(thing) : null;
+        if (wanted > 0) machineLift = automaton != null;
+        if (automaton != null) machineHeight = world.WalkingHeight(automaton.Pos) + AutomatonCarryRoute.GripHeight + load.Height * .5f;
+        float held = machineLift ? machineHeight : (a + b) * .5f + HandHeight + load.Height * .22f;
+        float center = Mathf.Lerp(low + load.Height * .5f, held, blend);
         // Raising the ends by different amounts keeps the same grip height above both sets of feet on a slope.
-        var axis = new Vector3(way.X, blend * (b - a) / (2 * load.CarrierDistance), way.Y).Normalized();
+        var axis = new Vector3(way.X, (machineLift ? 0 : blend) * (b - a) / (2 * load.CarrierDistance), way.Y).Normalized();
         var across = new Vector3(-way.Y, 0, way.X);
         Root.Position = WorldView.To3(Center, center);
         Root.Basis = new Basis(axis, across.Cross(axis).Normalized(), across);
@@ -67,6 +72,9 @@ internal sealed class HeavyCarryProp : Prop {
         var into = Body.GlobalTransform.AffineInverse();
         return WorldView.RayBox(into * origin, into.Basis * ray, hitBox, out distance);
     }
+
+    internal Vector3 AutomatonGrip(float side) =>
+        Body.ToGlobal(new Vector3(side * AutomatonCarryRoute.GripSpacing, -load.Height * .5f, 0));
 
     internal Vector3 Grip(bool far, bool left) {
         float side = far ? 1 : -1;

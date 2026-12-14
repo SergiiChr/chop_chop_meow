@@ -550,6 +550,7 @@ public sealed partial class World {
         barrels = new Barrels(this); plumbing = new Plumbing(this, barrels); tunnelJobs = new TunnelJobs(this);
         barrelHaul = new BarrelHaul(this, barrels); BedtimeWater = new BedtimeWater(this); Sleep = new SleepCycle(this); FoodEffects = new FoodEffects(this);
         HeavyCarry = new HeavyCarry(this); Replaced += HeavyCarry.Reset;
+        AutomatonHeavyCarry = new(this); Replaced += AutomatonHeavyCarry.Reset;
         hauling = new Hauling(this, barrelHaul); takeBack = new TakeBack(this); gathering = new Gathering(this); waterGathering = new WaterGathering(this); crafting = new Crafting(this); packCraft = new PackCraft(this);
         stationKinds = Data.Recipes.Values.Select(r => r.Station).OfType<ThingKind>().Append(ThingKind.IndustrialCokeFurnace).Append(ThingKind.SteamPress).Distinct().ToArray();
         isStation = Array.ConvertAll(Kinds.All, kind => Array.IndexOf(stationKinds, kind) >= 0);
@@ -631,6 +632,7 @@ public sealed partial class World {
     public Piers Piers { get; }
     internal Workshops Workshops { get; }
     internal Automatons Automatons { get; }
+    internal AutomatonHeavyCarry AutomatonHeavyCarry { get; }
     internal AutomatonService AutomatonService { get; }
     internal SteamPresses SteamPresses { get; }
     public TunnelProject Tunnel { get; }
@@ -3331,6 +3333,7 @@ public sealed partial class World {
         breakSeats.Prepare();
         CampfireMusic.Begin();
         HeavyCarry.Tick(dt);
+        AutomatonHeavyCarry.Tick(dt);
         Workshops.BeginTick(dt);
         Automatons.Tick(dt);
         crew.Clear(); crew.AddRange(S.Workers);
@@ -3677,6 +3680,7 @@ public sealed partial class World {
         S = loaded;
         foreach (var worker in loaded.Workers) worker.HeavyCarryId = 0;
         foreach (var player in loaded.Absent.Values) player.HeavyCarryId = 0;
+        foreach (var actor in loaded.Things.Of(ThingKind.Automaton)) actor.Automaton!.CarryLoad = 0;
         foreach (var load in loaded.Things.Of(ThingKind.Log)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         foreach (var load in loaded.Things.Of(ThingKind.SteelBeam)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         Tunnel.ClearEmbeddedActors();

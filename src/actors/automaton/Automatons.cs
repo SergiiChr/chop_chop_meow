@@ -7,7 +7,9 @@ namespace ChopChopMeow;
 internal sealed class Automatons(World world) {
     internal const string Project = "automaton", FrameCasting = "automaton_frame_casting", Fittings = "automaton_fittings";
     internal const float Width = 1.38f, Length = 1.68f, Height = 1.49f, Clearance = 1.09f;
-    private const float Speed = 1.25f, OrderRange = 9f, StepLength = .20f;
+    internal const float Speed = 1.25f;
+    internal static readonly Strength Strength = new(2);
+    private const float OrderRange = 9f, StepLength = .20f;
     private const float SupplyPerSecond = 1f / 30, RestReach = .06f;
     private double ServiceInterval => 3 * world.Data.WorkdaySeconds;
     internal static readonly Vector3 EngineMount = new(0, .58f, -.03f);
@@ -24,7 +26,7 @@ internal sealed class Automatons(World world) {
 
     internal double Condition(Thing actor) => 1 - (actor.Automaton?.ActiveSeconds ?? 0) / ServiceInterval;
 
-    internal static bool AtRest(Thing actor) => actor.Automaton is { Move: null, Service: null, RestingPoint: { } point }
+    internal static bool AtRest(Thing actor) => actor.Automaton is { Move: null, Service: null, CarryLoad: 0, RestingPoint: { } point }
         && point.Position.DistanceSquaredTo(actor.Pos) <= RestReach * RestReach;
 
     internal void SetRestingPoint(Thing actor, Vector2 at) {
@@ -46,7 +48,7 @@ internal sealed class Automatons(World world) {
     }
 
     internal void OrderMove(Thing actor, Vector2 at) {
-        if (actor.Automaton is not { Engine.Installed: true, Service: null } state || world.Find(actor.Id) != actor || !at.IsFinite() || world.Busy()) return;
+        if (actor.Automaton is not { Engine.Installed: true, Service: null, CarryLoad: 0 } state || world.Find(actor.Id) != actor || !at.IsFinite() || world.Busy()) return;
         if (!world.Reaches(actor)) { world.Say("Move closer to the Automaton."); return; }
         float distance = actor.Pos.DistanceTo(at);
         if (!InOrderRange(actor.Pos, at)) { world.Say("Choose a point closer to the Automaton."); return; }
@@ -64,9 +66,9 @@ internal sealed class Automatons(World world) {
     }
 
     /// <summary>Moves along a straight leg and reports whether it is moving, arrived or blocked.</summary>
-    internal AutomatonTravel Travel(Thing actor, Vector2 at, float dt) {
+    internal AutomatonTravel Travel(Thing actor, Vector2 at, float dt, float? facing = null) {
         if (world.Remote || actor.Automaton is null or { Service.Parking: AutomatonParking.Parked } || world.Find(actor.Id) != actor || !at.IsFinite()) return AutomatonTravel.Blocked;
-        const float arrival = .005f;
+        float arrival = facing.HasValue ? .00001f : .005f;
         var heading = at - actor.Pos;
         if (heading.LengthSquared() <= arrival * arrival) return AutomatonTravel.Arrived;
         float advance = Math.Min(Speed * dt, heading.Length());
@@ -77,7 +79,7 @@ internal sealed class Automatons(World world) {
             var next = actor.Pos + direction * stride;
             if (!Fits(next, actor)) return AutomatonTravel.Blocked;
             actor.Pos = next;
-            actor.Rotation = Vector2.Down.AngleTo(direction);
+            actor.Rotation = facing ?? Vector2.Down.AngleTo(direction);
             advance -= stride;
         }
         return actor.Pos.DistanceSquaredTo(at) <= arrival * arrival ? AutomatonTravel.Arrived : AutomatonTravel.Moving;
@@ -111,6 +113,7 @@ internal sealed class Automatons(World world) {
             && state.Supplies[SteamEngineSlot.Coal] is >= 0 and <= AutomatonState.SupplyStack
             && state.Supplies[Water.Liquid] is >= 0 and <= AutomatonState.SupplyStack
             && state.Supplies[SteamEngineSlot.Coal] + state.Supplies[Water.Liquid] == state.Supplies.Count
+            && state.CarryLoad >= 0 && (state.CarryLoad == 0 || state.Move == null && state.Service == null)
             && state.ActiveSeconds >= 0 && state.ActiveSeconds <= ServiceInterval
             && (state.Move is not { } move || MapPoint(move.Destination) && InOrderRange(thing.Pos, move.Destination))
             && (state.RestingPoint is not { } rest || MapPoint(rest.Position))

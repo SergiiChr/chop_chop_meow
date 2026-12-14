@@ -25,6 +25,14 @@ internal readonly struct CarryClearance {
         }
     }
 
+    private CarryClearance(World world, HeavyLoad load, Dictionary<Vector2I, List<Thing>>? trees) {
+        this.world = world;
+        Load = load;
+        this.trees = trees;
+    }
+
+    internal CarryClearance For(HeavyLoad load) => new(world, load, trees);
+
     private static Vector2I Cell(Vector2 at) => new(Mathf.FloorToInt(at.X / CellSize), Mathf.FloorToInt(at.Y / CellSize));
 
     internal bool Between(CarryPose from, CarryPose to) {
@@ -51,25 +59,36 @@ internal readonly struct CarryClearance {
             if (!Dry(foot) || !Dry(foot + along * (side * BodyRadius)) || !Dry(foot + across * BodyRadius) || !Dry(foot - across * BodyRadius)) return false;
         }
         if (Mathf.Abs(world.WalkingHeight(pose.At + reach) - world.WalkingHeight(pose.At - reach)) > .55f) return false;
-        if (!TreesClear(pose, along, across)) return false;
+        return LoadFits(pose.At, along, across, null);
+    }
+
+    internal bool LoadFits(CarryPose pose, Thing actor) {
+        var along = Vector2.FromAngle(pose.Angle);
+        return LoadFits(pose.At, along, along.Orthogonal(), actor);
+    }
+
+    private bool LoadFits(Vector2 center, Vector2 along, Vector2 across, Thing? actor) {
+        if (!TreesClear(center, along, across, people: actor == null)) return false;
         int pieces = Mathf.CeilToInt(Load.Length / Step);
+        int rows = actor == null ? 2 : Math.Max(2, Mathf.CeilToInt(Load.Width / Step));
         var edge = across * (Load.Width * .5f);
         for (int i = 0; i <= pieces; i++) {
-            var at = pose.At + along * (i * Load.Length / pieces - Load.HalfLength);
-            if (!Dry(at) || !Dry(at - edge) || !Dry(at + edge)) return false;
+            var at = center + along * (i * Load.Length / pieces - Load.HalfLength) - edge;
+            for (int row = 0; row <= rows; row++)
+                if (!Dry(at + across * (row * Load.Width / rows), actor)) return false;
         }
         return true;
     }
 
-    private bool TreesClear(CarryPose pose, Vector2 along, Vector2 across) {
+    private bool TreesClear(Vector2 center, Vector2 along, Vector2 across, bool people) {
         float room = Load.CarrierDistance + BodyRadius + 1;
-        var min = Cell(pose.At - Vector2.One * room);
-        var max = Cell(pose.At + Vector2.One * room);
+        var min = Cell(center - Vector2.One * room);
+        var max = Cell(center + Vector2.One * room);
         if (trees == null) {
             foreach (var tree in world.ThingsOf(ThingKind.Tree)) {
                 var cell = Cell(tree.Pos);
                 if (cell.X < min.X || cell.X > max.X || cell.Y < min.Y || cell.Y > max.Y || TreePlanting.IsYoung(tree)) continue;
-                if (TreeIntersects(tree, tree.Pos - pose.At, along, across)) return false;
+                if (TreeIntersects(tree, tree.Pos - center, along, across, people)) return false;
             }
             return true;
         }
@@ -78,18 +97,19 @@ internal readonly struct CarryClearance {
                 if (!trees.TryGetValue(new Vector2I(x, y), out var nearby)) continue;
                 foreach (var tree in nearby) {
                     if (world.Find(tree.Id) != tree) continue;
-                    if (TreeIntersects(tree, tree.Pos - pose.At, along, across)) return false;
+                    if (TreeIntersects(tree, tree.Pos - center, along, across, people)) return false;
                 }
             }
         return true;
     }
 
-    private bool TreeIntersects(Thing tree, Vector2 delta, Vector2 along, Vector2 across) {
+    private bool TreeIntersects(Thing tree, Vector2 delta, Vector2 along, Vector2 across, bool people) {
         float down = Mathf.Abs(delta.Dot(along)), side = Mathf.Abs(delta.Dot(across));
         float trunk = TreePlanting.TrunkRadius(tree.Id, tree.TreeStage);
         return down <= Load.HalfLength + trunk && side <= Load.Width * .5f + trunk
-            || new Vector2(down - Load.CarrierDistance, side).LengthSquared() < (trunk + BodyRadius) * (trunk + BodyRadius);
+            || people && new Vector2(down - Load.CarrierDistance, side).LengthSquared() < (trunk + BodyRadius) * (trunk + BodyRadius);
     }
 
-    private bool Dry(Vector2 at) => world.CanStandDry(at) && world.WaterDepth(at) <= .04f;
+    private bool Dry(Vector2 at, Thing? actor = null) => world.CanStand(at, actor)
+        && !Terrain.InLake(at) && !BadlandsTerrain.InWater(at) && (actor == null || !Terrain.Sea(at)) && world.WaterDepth(at) <= .04f;
 }

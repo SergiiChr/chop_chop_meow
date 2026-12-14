@@ -100,7 +100,7 @@ Play accepts Godot arguments after `--`:
 | `--slow 4` | Slow game time this many times, for a recording in slow motion |
 | `--animation-review --animation-clip "player run"` | Show one clip close up, moving over marked ground at its speed in the world, with the camera following; a felling clip such as `"player steel axe"` plays against a trunk |
 | `--animation-review --animation-clip "wolf leap"` | Show one wolf clip close up; the leap, hit, feed, snap and brace play against a player |
-| `--showcase --heavy-carry` | Show two workers carrying a Log. Add `--steel-beam`, `--carry-as-player`, or `--carry-grounded` to change the load, take one end, or start with the load on the ground |
+| `--showcase --heavy-carry` | Show two workers carrying a Log. Add `--steel-beam`, `--carry-as-player`, `--carry-as-automaton`, or `--carry-grounded` to change the load, take one end, send an Automaton alone, or start with the load on the ground |
 | `--animation-review --animation-clip "worker bucket roof"` | Follow a worker carrying a bucket up the ladder to pour and back down, with `"worker bottle roof"` for a bottle and `"player barrel"` or `"worker barrel"` for carrying a barrel |
 | `--animation-pitch 4` | Tilt the review camera down by this many degrees, low for a side view; the game's 30 otherwise |
 | `--animation-turn -90` | Turn the close-up rig from where it moves, here to face the camera |
@@ -1186,6 +1186,8 @@ A whole Log or Steel beam takes the combined Strength of two ordinary people. Se
 
 With a worker at the other end, movement keys take over. After half a second with the keys released, the worker leads toward the chosen spot again. Press Esc to set the load down early. The load's page also offers **Set down** to the player who ordered the carry.
 
+One Automaton can carry either load in its hands. Stand near it, choose **Carry a Log or Steel beam**, select the load, then select where to set it down. Leave room for the tracks to approach and turn and for both ends of the load to pass. The Automaton uses Coal, water and condition while it works. If the way becomes blocked or its supplies run out, it releases the load where it stopped. The player who gave the order can choose **Set down** early.
+
 Saving during a carry keeps the load where it is. On loading the save, it lies on the ground and the carriers are free.
 
 ### Tool station
@@ -1714,6 +1716,8 @@ The book is a separate Town order under **Schematics** at the Trading post once 
 3. Choose **Build Automaton** at the Workshop and stock the receiving shelf with the castings, fittings and one Steam engine.
 4. Choose **Assemble** to build the frame, fit the fittings and install the Steam engine. A Skilled worker assigned to **Assemble Automaton** can do each step.
 5. Choose **Move Automaton out** when the exit is clear. Select the finished Automaton, choose **Move**, then select a nearby point with a clear path over dry ground.
+
+Use **Carry a Log or Steel beam** to send it alone to a [heavy load](#heavy-carrying).
 
 Choose **Set resting point**, then select clear, dry ground. In **Worker assignment**, choose **Assign maintainer** and select a worker. Choosing another worker transfers the job.
 Leave Coal and filled water vessels in storage that workers can take from. When the Automaton stands at its resting point, the maintainer brings Coal and water to it.

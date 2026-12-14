@@ -12,6 +12,7 @@ internal sealed class AutomatonState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double ActiveSeconds { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AutomatonRestingPoint? RestingPoint { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AutomatonServiceOrder? Service { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int CarryLoad { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AutomatonMove? Move { get; set; }
 }
 

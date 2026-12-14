@@ -110,7 +110,7 @@ public sealed class HeavyCarry(World world) {
     public void Stop(int load) {
         if (world.Forwarded(Verb.StopHeavyCarry, load)) return;
         int i = active.FindIndex(carry => carry.Thing.Id == load && carry.OrderedBy == world.S.Actor);
-        if (i >= 0) Finish(i);
+        if (i >= 0) Finish(i); else world.AutomatonHeavyCarry.Stop(load);
     }
 
     /// <summary>Gives the carrying player control in the direction of their movement keys.</summary>
@@ -129,6 +129,7 @@ public sealed class HeavyCarry(World world) {
     }
 
     internal void Rejoin(PlayerState player) {
+        world.AutomatonHeavyCarry.Rejoin(player);
         foreach (var carry in active)
             if (carry.OrderedBy == player) carry.Thing.HeavyOrderBy = player.Id;
     }

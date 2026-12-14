@@ -101,6 +101,8 @@ public partial class ModeLabel : VBoxContainer {
             { Placing: ThingKind.Tunnel } => "MARK TUNNEL · Left click the cliff outline or GPS site · Esc to cancel",
             { Placing: ThingKind.Mine } => "PLACE MINE · Left click ground · Esc to cancel",
             ClickMode.AutomatonDestination { RestingPoint: true } => "Choose the Automaton’s resting point · Esc to cancel",
+            ClickMode.AutomatonCarry => "Choose a Log or Steel beam · Esc to cancel",
+            ClickMode.AutomatonCarryDestination => "Choose where to set the load down · Esc to cancel",
             ClickMode.AutomatonWorkshop => "Choose the Workshop for Automaton service · Esc to cancel",
             ClickMode.AutomatonDestination => "Choose where the Automaton should move · Esc to cancel",
             ClickMode.Dig => "DIG · Hold right mouse on open ground",

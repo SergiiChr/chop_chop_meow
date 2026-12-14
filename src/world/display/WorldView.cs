@@ -2071,6 +2071,9 @@ public partial class WorldView : Node3D {
     }
 
     private void ShowHeavyCarryHands(float dt) {
+        foreach (var actor in World.ThingsOf(ThingKind.Automaton))
+            if (PropOf(actor.Id) is AutomatonProp { Shown: true } machine)
+                machine.Hold(PropOf(actor.Automaton!.CarryLoad) as HeavyCarryProp, dt);
         Hold(playerRig, player, World.Me.HeavyCarryId);
         foreach (var worker in World.Workers)
             if (crew.TryGetValue(worker.Id, out var drawn)) Hold(drawn.Rig, drawn.State, worker.HeavyCarryId);

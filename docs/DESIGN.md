@@ -177,6 +177,7 @@ Simulation and data:
 | `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
 | `src/actors/automaton/Automatons.cs`, `src/actors/automaton/model/AutomatonState.cs` | Automaton checkout, engine, resting point and movement |
 | `src/actors/automaton/AutomatonService.cs`, `src/actors/automaton/AutomatonHaul.cs` | Workshop service and maintainer deliveries |
+| `src/actors/automaton/AutomatonHeavyCarry.cs`, `src/actors/automaton/AutomatonCarryRoute.cs` | Solo heavy carrying and room for the tracks, hands and load |
 | `src/actors/automaton/display/` | Automaton model, movement control and export review |
 | `src/items/steam_engine/` | Steam engine assembly, fitted engine and power supply, and cast-part models |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far a mine is built |
@@ -893,6 +894,8 @@ Felling with an axe leaves a stump and `ThingKind.FallenTrunk`. The fallen trunk
 A producer can place a finished Steel beam with `World.Add` using `ThingKind.SteelBeam`, one remaining unit, and its ground position and angle.
 
 `HeavyCarry.Start` assigns the two ends, then `HeavyCarryRoute` checks the two standing spaces and the length and width between them while translating or turning. The server applies the carrying player's movement input to the formation. The worker resumes the route after half a second without input. Carry orders are cleared when loading while the same load stays at its saved position.
+
+An Automaton supplies two units of Strength. `AutomatonHeavyCarry.Start` uses `Strength.Meets` to reserve one load, using the same reservation as a pair. The Automaton approaches one side, turns its hands toward the load, lifts it across both hands, and drives the load to the chosen point. It can drive forward or back with the load. The route checks clearance at the tracks, hands and full length and width of the load, including while turning. The host uses `Automatons.Travel` for straight travel and `Automatons.RunActivity` to charge only powered work. The Automaton's Thing entry identifies which load is in its hands. Canceling, running out of either supply or meeting a blocked route releases that load at its last clear position.
 
 #### Water
 

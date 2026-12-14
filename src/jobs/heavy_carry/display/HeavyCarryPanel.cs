@@ -9,11 +9,12 @@ public sealed partial class HeavyCarryPanel(PageTools tools, Thing load) : Thing
     protected override void Body() {
         RedrawOnChange(() => (thing.HeavyOrderBy, thing.HeavyCarried, thing.Remaining));
         if (thing.HeavyOrderBy != 0) {
-            AddLabel(thing.HeavyCarried ? "Being carried" : "Carriers walking to the load");
+            AddLabel(thing.HeavyCarried ? "Being carried" : world.AutomatonHeavyCarry.CarrierOf(thing) != null
+                ? "Automaton going to the load" : "Carriers walking to the load");
             if (thing.HeavyOrderBy == world.Me.Id) AddButton(thing.HeavyCarried ? "Set down" : "Cancel carry", () => world.HeavyCarry.Stop(thing.Id));
             return;
         }
-        AddLabel("Takes two people to carry.");
+        AddLabel("Two people or one Automaton can carry this.");
         if (thing.Kind == ThingKind.Log) {
             AddLabel($"Splits into {thing.Remaining} Wood.");
             AddChild(TooltipTemplate.ShortcutRow(new("Hold", "Split with an axe", MouseButton.Right), fontSize: 14));

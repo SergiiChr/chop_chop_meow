@@ -16,6 +16,8 @@ public abstract record ClickMode {
     public sealed record Dig : ClickMode;
     public sealed record AutomatonDestination(int Actor, bool RestingPoint) : ClickMode;
     public sealed record AutomatonWorkshop(int Actor) : ClickMode;
+    public sealed record AutomatonCarry(int Actor) : ClickMode;
+    public sealed record AutomatonCarryDestination(int Actor, int Load) : ClickMode;
     public sealed record CarryDestination(int Load, bool WithPlayer) : ClickMode;
     /// <summary>Gives this worker a gathering job: from the resource list while it is open, else by a click on a spot.</summary>
     public sealed record Assign(int Worker, bool ResourceListOpen) : ClickMode;
@@ -115,6 +117,12 @@ public sealed class PlayerControl {
         Stop();
         panel.Close();
         Mode = new ClickMode.AutomatonDestination(actor.Id, restingPoint);
+    }
+
+    internal void ChooseAutomatonCarry(Thing actor) {
+        Stop();
+        panel.Close();
+        Mode = new ClickMode.AutomatonCarry(actor.Id);
     }
 
     internal void ChooseAutomatonWorkshop(Thing actor) {
@@ -666,7 +674,8 @@ public sealed class PlayerControl {
             return;
         }
         if (Mode is ClickMode.Remove) { ToggleLayer(); return; }
-        if (Mode is ClickMode.CarryDestination or ClickMode.AutomatonDestination or ClickMode.AutomatonWorkshop || world.Me.HeavyCarryId != 0) return;
+        if (Mode is ClickMode.CarryDestination or ClickMode.AutomatonDestination or ClickMode.AutomatonWorkshop
+            or ClickMode.AutomatonCarry or ClickMode.AutomatonCarryDestination || world.Me.HeavyCarryId != 0) return;
         // A right click in the world lets go of a held stack, as a left one does, and does nothing else.
         if (!cursor.Empty) { cursor.Release(); gathering = null; lifting = null; return; }
         if (Layer == Layer.Underground) return;
@@ -747,6 +756,18 @@ public sealed class PlayerControl {
             Mode = new ClickMode.Normal();
             if (world.Find(service.Actor) is Thing actor) world.AutomatonService.Order(actor, workshop);
             panel.Select(workshop);
+            return;
+        }
+        if (Mode is ClickMode.AutomatonCarry automatonCarry) {
+            if (view.Pick(at) is not { } load || HeavyLoad.Of(load.Kind) == null) return;
+            Mode = new ClickMode.AutomatonCarryDestination(automatonCarry.Actor, load.Id);
+            return;
+        }
+        if (Mode is ClickMode.AutomatonCarryDestination automatonDestination) {
+            if (!view.TryGroundPoint(at, out var destination, raisedSand: true)) return;
+            Mode = new ClickMode.Normal();
+            if (world.Find(automatonDestination.Actor) is { } actor && world.Find(automatonDestination.Load) is { } load)
+                world.AutomatonHeavyCarry.Start(actor, load, destination);
             return;
         }
         if (Mode is ClickMode.CarryDestination carry) {
