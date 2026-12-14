@@ -29,7 +29,7 @@ public static class AllocationChecks {
         Test(CheckSettlementUpdatesStayWithinTheirBudget, data);
         Test(CheckPackingForThePostStaysWithinItsBudget, data);
         Test(CheckCookingWithWaterBottlesAllocatesNothing, data);
-        Test(CheckMinersUndergroundAllocateNothing, data);
+        Test(CheckMinersAtTheFaceAllocateNothing, data);
         Test(CheckATunnelWorkerAtTheAdvancingFaceAllocatesNothing, data);
         Test(CheckATunnelClearingCrewAllocatesNothing, data);
         Test(CheckPatrollingWolvesAtDuskAllocateNothing, data);
@@ -190,11 +190,19 @@ public static class AllocationChecks {
         Require(kitchen.Things.Sum(t => t.Inventory["meat_stew"]) > 0 && kitchen.Workers.All(w => !w.Status.Contains("no accepting storage")), "the water kitchen should cook stew from poured water and store its bottles");
     }
 
-    private static void CheckMinersUndergroundAllocateNothing(GameData data) {
-        var mine = WorkingMine(data, out var shaft);
-        // Emptying the output each tick keeps the crew digging underground instead of hauling.
-        Check("tick: miners underground", () => { mine.Tick(1 / 60f); Fed(mine); shaft.Output!.Clear(); }, warmup: 1200);
-        Require(mine.Workers.All(w => w.WorkState == WorkerWorkState.Underground), "the mine crew should be underground");
+    private static void CheckMinersAtTheFaceAllocateNothing(GameData data) {
+        var world = WorkingMine(data, out var mine);
+        Work(world, 12, () => world.Workers.All(w => w.WorkState == WorkerWorkState.Digging));
+        Require(world.Workers.All(w => w.WorkState == WorkerWorkState.Digging), "the crew must reach the face before measuring");
+        // Advance to an exposed deposit so the measured ticks exercise the steady excavation between deposit creation events.
+        void ExcavateTick() { world.Tick(1 / 60f); Fed(world); mine.Output!.Clear(); }
+        for (int tick = 0; tick < 4800 && mine.MineExcavated < 70; tick++) ExcavateTick();
+        Require(mine.MineExcavated == 70, "the crew must expose the deposit before measuring steady excavation");
+        var before = new MinePassage(mine);
+        Check("tick: miners at the face", ExcavateTick, warmup: 0);
+        var passage = new MinePassage(mine);
+        Require(passage.OpenLength > before.OpenLength && world.Workers.All(w => passage.Contains(w.Pos) && passage.Depth(w.Pos) > before.OpenLength),
+            $"the crew must excavate and walk past the old face during the measured ticks, with the passage growing from {before.OpenLength} to {passage.OpenLength} m");
     }
 
     private static void CheckATunnelWorkerAtTheAdvancingFaceAllocatesNothing(GameData data) {

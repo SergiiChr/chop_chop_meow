@@ -113,7 +113,7 @@ public sealed partial class GameData {
         [ThingKind.MountainStairs] = new() { Name = "Mountain stairs", Description = "Mark a segment from the foot of a rock face or the last landing. Carve the rock with a pickaxe, then build the steps from the stone you cut." },
         [ThingKind.Tunnel] = new() { Name = "Tunnel", Description = "Mark the valley entrance shown by GPS in the tunnel goal." },
         [ThingKind.Pier] = new() { Name = "Pier", Description = "Mark an open part of the sea shore for free. A finished Pier has a shed, a dry dock and three boat berths." },
-        [ThingKind.Mine] = new() { Name = "Mine", Description = "Marking is free and snaps to an ore cliff, one mine per cliff. It is built in stages, then miners with pickaxes bring out ore and rocks for good." },
+        [ThingKind.Mine] = new() { Name = "Mine", Description = "Marking is free and snaps to an ore cliff, one mine per cliff. Fit the frame, excavate the passage for stone, and mine the ore deposits it exposes." },
         [ThingKind.Pile] = new() { Name = "Pile", Cost = new() { ["planks"] = 12 }, Description = "A 3\u00d73 yard holding 14 stacks of one resource, named by its filter or by the first one in; it stays when emptied. Snaps edge to edge with other piles. Tick Compost on an empty pile with no filter to turn leaves, grass and food into fertilizer." },
         [ThingKind.Farm] = new() { Name = "Farm plot", Cost = new() { ["wood"] = 8 }, Description = "A 6\u00d76 field that snaps edge to edge with piles and other plots. Wheat seeds and fertilizer sow it; the wheat grows for 3 days with 10L of water per day and is harvested by hand, by you or a worker, for wheat, more seeds and grass." },
         [ThingKind.Toolstation] = new() {

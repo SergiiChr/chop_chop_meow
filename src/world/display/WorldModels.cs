@@ -23,7 +23,7 @@ public class Prop {
     public bool? Tint;
     public bool Seen;
     /// <summary>What the model was last drawn from: where its thing stood, what of it shows, and whether it was in sight.</summary>
-    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, PierStage Pier, FarmStage Farm, bool Compost, bool Night, bool Live) Look;
+    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, int MineExcavated, PierStage Pier, FarmStage Farm, bool Compost, bool Night, bool Live) Look;
     /// <summary>Whether the model is drawn, kept here so it is set in Godot only when it changes.</summary>
     public bool Shown = true;
     /// <summary>Seconds since a rock or ore deposit mined of its last piece broke apart, or below zero while it has some left.</summary>
@@ -310,7 +310,7 @@ public static class WorldModels {
     /// <summary>How full a resource is against its size from world generation; the view shrinks deposits toward 55% as they are worked.</summary>
     public static float Fullness(Thing t) => t.Kind switch {
         ThingKind.Stone => t.Remaining / (float)World.StonePile,
-        ThingKind.Iron or ThingKind.Coal or ThingKind.Tin => t.Remaining / (float)World.DepositOre,
+        ThingKind.Iron or ThingKind.Coal or ThingKind.Tin => t.Remaining / (float)(t.MineDepositOf != 0 ? MineOre.ExposedDeposit : MineOre.SurfaceDeposit),
         ThingKind.Saltpeter => t.Remaining / (float)Saltpeter.Most,
         ThingKind.WolfCorpse => t.Remaining / (float)World.WolfMeat,
         ThingKind.LeafSpot => t.Remaining / (float)World.LeavesPerSpot,
@@ -498,7 +498,7 @@ public static class WorldModels {
             case ThingKind.StrawBed: prop = StrawBedModel.Build(); break;
             case ThingKind.Pier: prop = new PierProp(); break;
             case ThingKind.Boat: prop = new BoatProp(); break;
-            case ThingKind.Mine: prop = MineModel.Build(Cliff.Nearest(t.Pos).Ore); break;
+            case ThingKind.Mine: prop = MineModel.Build(); break;
             case ThingKind.GravelPath: prop = new Prop(); Add(prop.Body, GravelPathShape.Tile, Scanned(Scan.Gravel, 1), Vector3.Zero); break;
             default: throw new ArgumentOutOfRangeException(nameof(t), t.Kind, "No model for this kind.");
         }
@@ -566,8 +566,8 @@ public static class WorldModels {
             case "mountain_stairs": return MountainStairProp.Icon();
             case "tunnel": return TunnelMarkerProp.Icon();
             case "mine": {
-                    var prop = MineModel.Build(ThingKind.Iron);
-                    prop.Outline.Visible = prop.Supplies.Visible = prop.Glow.Visible = prop.Fire.Visible = false;
+                    var prop = MineModel.Build();
+                    prop.Outline.Visible = prop.Supplies.Visible = prop.Fire.Visible = false;
                     return prop.Root;
                 }
         }

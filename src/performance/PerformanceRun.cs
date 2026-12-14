@@ -145,7 +145,7 @@ internal sealed class PerformanceRun(World world, Viewport viewport, string fold
         RecordFirsts(seconds);
         int activeWorkers = 0, activeMachines = 0;
         foreach (var worker in world.Workers)
-            if (worker.WorkState is WorkerWorkState.Gathering or WorkerWorkState.Pumping or WorkerWorkState.Hammering or WorkerWorkState.Digging or WorkerWorkState.Underground) activeWorkers++;
+            if (worker.WorkState is WorkerWorkState.Gathering or WorkerWorkState.Pumping or WorkerWorkState.Hammering or WorkerWorkState.Digging) activeWorkers++;
         foreach (var thing in world.Things) {
             if (thing.Processing) activeMachines++;
             if (machines.TryGetValue(thing.Id, out var before)) {

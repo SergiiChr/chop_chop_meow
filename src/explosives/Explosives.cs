@@ -234,6 +234,7 @@ public sealed class Explosives(World world) {
                     break;
                 case ThingKind.Water or ThingKind.Stump or ThingKind.Hole or ThingKind.LeafSpot:
                 case ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse or ThingKind.MountainStairs:
+                case ThingKind.Mine when thing.MineExcavated > 0:
                 case ThingKind.CaveDiary or ThingKind.CaveAshes or ThingKind.LostPickaxe or ThingKind.LostTorch:
                 case ThingKind.HumanCorpse:
                     break;

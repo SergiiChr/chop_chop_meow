@@ -200,23 +200,23 @@ public partial class Game {
         await KeyStroke(Key.Escape);
     }
 
-    /// <summary>Mining for resources and building a mine are separate uses shared by the relevant tools.</summary>
+    /// <summary>Pickaxes excavate the face and hammers fit the frame.</summary>
     private async Task CheckItemTreeGroupsMiningAndMineConstruction() {
         Achieve(Hosted, "steel_pick", "steel_hammer", "wood_hammer"); Settle();
         await OpenRecipeMap();
         await Click(RecipeMapCard("steel_pick"), alt: true);
         await ItemTreeShows("steel_pick");
         Require(ItemTreeActionsShown().SequenceEqual(new[] {
-            "Mine ores", "Building a mine", "Weapon", "Can be sold for profit." }),
-            "The pickaxe must group extracting resources separately from preparing a mine.");
+            "Mine ores", "Excavating a mine", "Weapon", "Can be sold for profit." }),
+            "The pickaxe must show surface mining and excavating the mine face.");
         foreach (string hammer in new[] { "wood_hammer", "steel_hammer" }) {
             await Click((Control)recipeMap.FindChild("item_tree_back", true, false));
             await Click(RecipeMapCard(hammer), alt: true);
             await ItemTreeShows(hammer);
             var actions = ItemTreeActionsShown();
             Require(actions.Contains("Building a mine") && actions.Contains("Weapon") &&
-                !actions.Contains("Mine ores") && !actions.Contains("Fit mine frames and rails"),
-                "A hammer must share Building a mine with the pickaxe without taking its extraction action.");
+                !actions.Contains("Mine ores") && !actions.Contains("Excavating a mine"),
+                "A hammer must show Building a mine and have no mining action.");
         }
         await KeyStroke(Key.Escape);
     }
