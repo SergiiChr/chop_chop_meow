@@ -1474,12 +1474,16 @@ Buying costs a fixed 1.25× the base price, so a buy-and-resell loop never profi
 
 ## Workers
 
-The Workers tab at the trading post offers several hiring deals: a larger downpayment means a lower daily wage.
-Under the heading Hire a worker, each deal shows its daily wage on one line and its downpayment on the next.
+Open the Workers tab at the trading post and choose a tier under **Hire a worker**.
+**Base** workers walk and work at the standard pace. **Faster** workers walk and work 25% faster. **Skilled** workers have the Base pace and can do jobs that require specialist knowledge.
+Every tier can do the settlement's current jobs.
+The worker keeps their tier from the moment you hire them, and their page shows it beside their wage.
+Every tier offers the same pay deals. Each offer shows the tier, daily wage and downpayment on separate lines, with a larger downpayment giving a lower daily wage.
 Workers are individual entities with assignments, wages, cargo and visible work status.
 There are at most forty workers.
 
-A worker gathers as fast as the player does with the same tool, 4 pieces a time, until their hands hold 12, then carries the load off.
+A Base or Skilled worker gathers as fast as the player does with the same tool. A Faster worker gathers 25% faster.
+Each gathers 4 pieces a time until their hands hold 12, then carries the load off.
 A worker gathering a resource moves on to the next nearest spot of the same kind once theirs is spent, such as the next tree after felling one, and goes on filling their hands there.
 They only go to spots a player has seen, even if fog hides them now.
 With no other spot known they say so and go on to their other jobs, or wait by a campfire.

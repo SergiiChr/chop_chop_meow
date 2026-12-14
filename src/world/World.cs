@@ -235,6 +235,9 @@ public sealed class Worker : ITraveller {
     internal CrossingMotion SurfaceCrossing;
     public int Id { get; set; }
     public string Name { get; set; } = "";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public WorkerTier Tier { get; init; }
+    [JsonIgnore] public float WorkRate => Tier == WorkerTier.Faster ? 1.25f : 1f;
+    [JsonIgnore] public float WalkSpeed => World.WorkerSpeed * WorkRate;
     public float X { get; set; }
     public float Y { get; set; }
     public const float FullHealth = 100;
@@ -1196,11 +1199,15 @@ public sealed partial class World {
     /// <summary>
     /// Whether a paid worker is hammering here, or a player is standing still within reach of a batch they can work.
     /// </summary>
-    public bool Hammered(Thing t) {
-        if (CrewHammers(t)) return true;
-        if (!PlayersWork(t)) return false;
-        foreach (var p in S.Players) using (ActAs(p)) if (PlayerHammers(t)) return true;
-        return false;
+    public bool Hammered(Thing t) => HammeringRate(t) > 0;
+
+    /// <summary>The pace of the fastest operator, or zero when no one is working here.</summary>
+    internal float HammeringRate(Thing t) {
+        float crew = CrewHammeringRate(t);
+        if (crew > 0) return crew;
+        if (!PlayersWork(t)) return 0;
+        foreach (var p in S.Players) using (ActAs(p)) if (PlayerHammers(t)) return 1;
+        return 0;
     }
     /// <summary>
     /// Whether players can work here: packing, a batch already in progress, or the next one waiting in the queue.
@@ -1208,9 +1215,14 @@ public sealed partial class World {
     /// </summary>
     public static bool PlayersWork(Thing t) => t.Kind == ThingKind.Packer || t.Processing || t.Batches > 0 || ChopChopMeow.WeaponService.Active(t);
     /// <summary>Whether a paid worker is hammering at a station right now.</summary>
-    public bool CrewHammers(Thing anvil) {
-        foreach (var w in S.Workers) if (w.Assignment == anvil.Id && w.WageDebt <= 0 && w.WorkState == WorkerWorkState.Hammering && HasDuty(w, anvil.Id, JobKind.Produce)) return true;
-        return false;
+    public bool CrewHammers(Thing station) => CrewHammeringRate(station) > 0;
+
+    private float CrewHammeringRate(Thing station) {
+        float rate = 0;
+        foreach (var w in S.Workers)
+            if (w.Assignment == station.Id && w.WageDebt <= 0 && w.WorkState == WorkerWorkState.Hammering && HasDuty(w, station.Id, JobKind.Produce))
+                rate = Math.Max(rate, w.WorkRate);
+        return rate;
     }
     public void Consume(string item) => Consume(S.Backpack, item);
     /// <summary>
@@ -2445,14 +2457,16 @@ public sealed partial class World {
         "Rowan", "Hazel", "Milo", "Fern", "Jasper", "Willow", "Clover", "Ash", "Bramble", "Linden", "Sorrel", "Tansy", "Alder", "Juniper",
         "Basil", "Briar", "Cedar", "Dahlia", "Elm", "Flint", "Heath", "Iris", "Laurel", "Moss", "Nettle", "Oakley", "Pip", "Quill",
         "Reed", "Sage", "Thistle", "Wren", "Yarrow", "Birch", "Cress", "Marigold", "Rue", "Teasel", "Holly", "Bryony" };
-    public Worker? Hire(Thing sign, HireOffer offer) {
-        if (!Near(sign) || sign.Kind != ThingKind.Signpost || Busy() || Forwarded(Verb.Hire, sign.Id, count: Data.HireOffers.IndexOf(offer))) return null;
+    public Worker? Hire(Thing sign, HireOffer offer, WorkerTier tier = WorkerTier.Base) {
+        if (!Near(sign) || sign.Kind != ThingKind.Signpost || !Enum.IsDefined(tier) || Busy()) return null;
+        int offerIndex = Data.HireOffers.IndexOf(offer);
+        if (offerIndex < 0 || Forwarded(Verb.Hire, sign.Id, (int)tier, count: offerIndex)) return null;
         if (S.Workers.Count >= MaxWorkers) { Say("The POC supports forty workers."); return null; }
         // Hiring is paid from the bank first, like wages; purchases stay paid from the backpack.
         if (!PayWage(offer.Upfront)) { Say($"This offer needs {offer.Upfront:0} coins up front from the bank or your backpack."); return null; }
         string name = WorkerNames.FirstOrDefault(n => S.Workers.All(w => w.Name != n)) ?? "Neighbor";
         // A new worker starts in Town and comes on the next ferry: at once by day, at dawn otherwise.
-        var w = new Worker { Id = S.NextId++, Name = name, Pos = sign.Pos + new Vector2(1, 0), Wage = offer.Wage, Passage = Passage.Town };
+        var w = new Worker { Id = S.NextId++, Name = name, Tier = tier, Pos = sign.Pos + new Vector2(1, 0), Wage = offer.Wage, Passage = Passage.Town };
         S.Workers.Add(w); Play("hire_sign", sign.Pos);
         Say(Dusk ? $"New worker {name} comes on the morning ferry." : $"New worker {name} is coming on the ferry.");
         Made?.Invoke(S.Actor.Id, w.Id); return w;
@@ -2746,7 +2760,7 @@ public sealed partial class World {
             SurfaceLip.TryFind(this, w.Pos, delta.Normalized(), 0, distance, out _);
         if (distance < reach && !acrossLip) return true;
         // Stop at arrival range rather than overshooting into the target's footprint, where the step would be refused.
-        float step = dt * WorkerSpeed * GravelPaths.SpeedAt(w.Pos) * WadingPace(w.Pos) * (Barrel.In(w.Bag) is string barrel ? Barrel.Speed(Vessels.LitersIn(w.Bag.Object(barrel))) : 1);
+        float step = dt * w.WalkSpeed * GravelPaths.SpeedAt(w.Pos) * WadingPace(w.Pos) * (Barrel.In(w.Bag) is string barrel ? Barrel.Speed(Vessels.LitersIn(w.Bag.Object(barrel))) : 1);
         float direct = acrossLip ? step : Math.Min(step, distance - reach + .05f);
         if (Travel(w, destination, direct, step, exact: exact, walkingSeconds: dt)) return false;
         if (!exact && distance < WalkReach && !acrossLip) return true;
@@ -3260,11 +3274,12 @@ public sealed partial class World {
         if (!Data.Recipes.TryGetValue(t.Recipe, out var recipe)) return;
         if (GlassBlowing.IsRecipe(t)) { glassBlowing.Tick(t, recipe, dt, wasBurning); return; }
         bool hot = t.Kind != ThingKind.Reinforced || t.Heat >= SteelHeat;
-        bool atAnvil = !Worked(t) || Hammered(t);
+        float operatorRate = Worked(t) ? HammeringRate(t) : 1;
+        bool atAnvil = operatorRate > 0;
         // A recipe at a station with tool slots needs its tool slotted or carried by a player working there.
         string? tool = atAnvil ? StationTool(t, recipe) : null;
         if (t.Tools != null && recipe.Tool != "" && tool == null) atAnvil = false;
-        float rate = WorkRate(t.Kind, tool);
+        float rate = WorkRate(t.Kind, tool) * operatorRate;
         if (!t.Processing && hot && atAnvil && Stocked(t)) StartStationBatch(t, recipe, wasBurning);
         if (t.Processing && !hot) {
             // A cold forge mid-batch keeps burning coal from its slot at the batch fuel rate, but the steel waits for heat.
@@ -3486,7 +3501,7 @@ public sealed partial class World {
             if (t.Batches is < 0 or > MaxQueued || t.Asked != "" && !Makes(t, t.Asked) || t.Batches > 0 && (t.Asked == "" || t.Making != "" && t.Making != t.Asked)) return false;
         }
         foreach (var w in save.Workers)
-            if (w == null || w.HealthLost is not (>= 0 and < Worker.FullHealth)
+            if (w == null || !Enum.IsDefined(w.Tier) || w.HealthLost is not (>= 0 and < Worker.FullHealth)
                 || w.DrainingLiquid is string liquid && Data.VesselFor(liquid) == null || w.CanningHaulTarget < 0
                 || w.FarmWaterStop < 0 || w.FarmWaterStop >= BarrelHaul.FarmStops || !TunnelJobs.ValidWorker(w, Tunnel.PileLimit)
                 || !ValidJobs(w.Jobs) || !ValidToolSlot(w.ToolSlot) || !ValidInventory(w.Bag, true)

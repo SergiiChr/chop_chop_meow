@@ -375,6 +375,7 @@ public partial class Game {
             await TestClean(CheckChangesOutOfSightDoNotReplayWhenSeenAgain);
             await TestClean(CheckFelledTreeBreaksThenCrashesAsItLands);
             await RunTradeUIChecks();
+            await RunHiringUIChecks();
             await TestClean(CheckFilterRowKeepsTheOrderAdded);
             await RunGoalUIChecks(freshGame: false);
             await RunCraftingUIChecks();

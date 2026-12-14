@@ -226,7 +226,7 @@ public sealed class Piers(World world) : IWalkingSurface {
         worker.Status = "Building the Pier";
         if (world.Walk(worker, PierSite.Approach(pier), dt, .3f)) {
             worker.WorkState = WorkerWorkState.Hammering;
-            Construct(pier, dt);
+            Construct(pier, dt * worker.WorkRate);
         }
         return true;
     }
@@ -252,7 +252,7 @@ public sealed class Piers(World world) : IWalkingSurface {
             _ => "Launching the boat"
         };
         worker.WorkState = WorkerWorkState.Boatbuilding;
-        worker.Pos = WorkBoat(pier, dt) ? PierSite.Door(pier) : PierSite.BuilderStand(pier);
+        worker.Pos = WorkBoat(pier, dt * worker.WorkRate) ? PierSite.Door(pier) : PierSite.BuilderStand(pier);
         return true;
     }
 

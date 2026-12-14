@@ -133,6 +133,9 @@ public partial class WorkerPanel(PageTools tools, Worker? w, PageHeader? header 
         if (w == null) { AddLabel("This worker has left."); return; }
         var pageHeader = header ?? panel.Header;
         pageHeader.Title.Text = w.Name; pageHeader.Icon.Texture = Hardhat; pageHeader.Icon.Visible = true;
+        var tier = Style.Pill(w.Tier.ToString(), Style.BlueTag, Style.Rim, 13);
+        tier.Name = "worker_tier"; tier.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        pageHeader.AddAction(tier);
         var wage = Style.Pill($"{w.Wage} /day", Style.Tag(Style.Brick), Style.Rim, 13); wage.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; wage.MouseFilter = Control.MouseFilterEnum.Pass; wage.TooltipText = "Daily wage";
         pageHeader.AddAction(wage);
         var well = Well(new VBoxContainer()); well.AddThemeConstantOverride("separation", 10);
