@@ -80,7 +80,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --cave-play roost1` | Start at the campfire room's bat roost. `roost2` starts at the inland bat roost. Add `--cave-first-person --cave-look-up 65` to look up at the ceiling from the player's eyes. `--bat-nights 8` runs eight dawns before opening the view and reports the valley's bat population and new saltpeter deposits at each dawn. `--bat-logged` clears its trees before the first of those dawns. `--cave-play salt-new` starts beside the last new deposit with a pickaxe. |
 | `--showcase --cave-blockage` | Start before the skeleton with a pickaxe and lit lantern. Use `--unlit` to see only the light from outside. Choose the stock with `--blockage-remaining` or hold the mining control automatically with `--blockage-mine` |
 | `--showcase --badlands-entrance 1` | Start one metre outside the cleared far cave mouth. Set the distance with the number, `--badlands-across` to stand to one side, and `--zoom`, `--camera-turn` or `--camera-pitch` to inspect the steppe from another angle, or `--badlands-first-person` to look out from the mouth. Add `--badlands-overview` with `--zoom .039 --camera-turn -45 --camera-pitch 79` to see the whole region from above |
-| `--showcase --geological-survey order` | Open Land ownership in the Badlands to try a paid survey and a claim purchase with fixture coins. Use `--geological-survey report` to add a published report in Valley Zone 1. |
+| `--showcase --geological-survey order` | Open Land ownership in the Badlands to try a paid survey and a claim purchase with fixture coins. Use `--geological-survey report` to add a published report in Valley Zone 1, or `cabin`, `tent` or `danger` to play a visit from the clearing with shorter days and an example surcharge. The tent fixture supplies a campfire, and both tent fixtures stage one wolf. |
 | `--showcase --blast camp` | Start by a camp with a lit explosive charge. `--blast campfire` starts by a campfire with a worker on every seat, and wolves near it at dusk. `--blast den` starts at the mouth of the den `--den 2` numbers. `--den-down 2` has that den brought down already, in any scene. `--fuse 3` sets the seconds left, `--strike` starts with the charge unlit and has the player squat by it and light it with flint and steel, `--panel` opens the charge's panel and `--blast-near` stands the player in reach |
 | `--showcase --world-map valley` | Draw half of the whole world from straight above with the interface hidden: `valley` or `badlands`, at the same scale and under the same line across. |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
@@ -1497,8 +1497,10 @@ Unexplored ground hides claim boundaries and details. Explored ground, purchased
 ### Geological survey
 
 Switch the Land ownership map to **Geological survey** and select an explored part of a survey zone. Each zone covers a quarter of a claim, including claims that still belong to the state.
-**Order survey** costs 100 coins from the settlement bank first, then from your backpack. The map shows the survey as pending until its report is published. Everyone in the settlement can read a published report by selecting its zone again.
-The order requires survey delivery to be available. The standalone map shows the price and leaves ordering disabled until the geologist visit is available.
+**Order survey** costs 100 coins from the settlement bank first, then from your backpack, and starts **Accommodate the geologist**.
+The geologist arrives the next day. Open an unlocked cabin with a free place and choose **Offer cabin to the geologist**, or look for the tent near the starting camp. A lit campfire can keep wolves away from the tent.
+The map marks the geologist's lodging with **G** during the visit. If the geologist survives the night, everyone in the settlement can select the zone again to read the report at dawn.
+If the geologist dies, the survey fails. The map shows the temporary surcharge and the dawn when it expires. The settlement can order the failed zone again.
 Numbered map markers show the mine entrances. The report gives the maximum recoverable amount of each ore inside each mine, based on its original reserves. A zone with no mine sites says so.
 
 ### Build a tunnel

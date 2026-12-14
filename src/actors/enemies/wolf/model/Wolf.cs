@@ -5,7 +5,7 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>What a wolf is doing in the valley, alongside any player it is fighting.</summary>
-public enum WolfMode { Patrol, Called, Home, Eat, HuntDeer, EatDeer }
+public enum WolfMode { Patrol, Called, Home, Eat, HuntDeer, EatDeer, Geologist }
 
 /// <summary>A wolf: where it is and what it is doing, saved with the world.</summary>
 public sealed class Wolf : IWalker {

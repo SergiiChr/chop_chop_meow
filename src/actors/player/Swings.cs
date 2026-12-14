@@ -332,8 +332,12 @@ public sealed class Swings(World world) {
         for (int i = workers.Count - 1; i >= 0; i--) {
             var worker = workers[i];
             // A worker boarding a ferry, aboard it or coming off it is out of a swing's way, as one in Town is.
-            if (worker.Passage is not (Passage.None or Passage.ToLanding) || hits.Contains(worker)) continue;
-            if (!Touches(worker.Pos, world.Footing.Of(worker), TopOf(worker))) continue;
+            if (worker.Passage is Passage.None or Passage.ToLanding) Hit(worker);
+        }
+        if (world.GeologicalSurveys.Outside is Worker geologist) Hit(geologist);
+
+        void Hit(Worker worker) {
+            if (hits.Contains(worker) || !Touches(worker.Pos, world.Footing.Of(worker), TopOf(worker))) return;
             hits.Add(worker);
             if (weapon?.IsBucket == true) world.Play("bucket_hit", worker.Pos);
             world.HurtByPlayer(worker, Damage(swing, friendlyRolls));

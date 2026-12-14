@@ -22,6 +22,7 @@ Buildings are DIY:
 - a fieldstone campfire
 - a shallow, rounded bed of pressed autumn leaves with a rough straw rim
 - an open timber Tent with rope lashings and a thick pitched roof of overlapping leaf bunches
+- the visiting geologist's canvas ridge tent with two wood poles
 
 Trees whose bases flood at high tide are mangroves. Elsewhere the object id picks broadleaf oak, spruce or silver birch. Each species has three variants.
 

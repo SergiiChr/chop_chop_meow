@@ -50,6 +50,7 @@ public sealed class Doorways(World world) {
 
     /// <summary>Moves players inside a destroyed cabin or using its doorway to its doorstep.</summary>
     internal void Evacuate(Thing cabin) {
+        world.GeologicalSurveys.Evacuate(cabin);
         var at = Doorstep(cabin);
         foreach (var p in world.Players) MoveOutside(p);
         foreach (var p in world.S.Absent.Values) MoveOutside(p);
@@ -86,8 +87,8 @@ public sealed class Doorways(World world) {
     }
 
     /// <summary>Whether a cabin has a place left for <paramref name="one"/> more player: fewer than <see cref="Places"/> others are inside it or at its door on their way in.</summary>
-    public bool HasPlace(int cabin, PlayerState one) {
-        int taken = 0;
+    public bool HasPlace(int cabin, PlayerState? one) {
+        int taken = world.GeologicalSurveys.Visit.Cabin == cabin && cabin != 0 ? 1 : 0;
         foreach (var p in world.S.Players)
             if (p != one && (p.Sheltered == cabin || p.DoorCabin == cabin && p.Door is Doorway.Entering or Doorway.Following or Doorway.Tugged or Doorway.Aside)) taken++;
         return taken < Places;
@@ -197,7 +198,7 @@ public sealed class Doorways(World world) {
     public Doorway Ahead(int cabin, PlayerState arriving) {
         // A player not at any door, such as one waking or rejoining, comes after everyone already there.
         int queued = arriving.Door == Doorway.None ? int.MaxValue : arriving.DoorQueued;
-        int inside = 0;
+        int inside = world.GeologicalSurveys.Visit.Cabin == cabin && cabin != 0 ? 1 : 0;
         // A wolf with its snout in the door is in the way of anyone stepping in.
         bool leaving = false, ahead = world.DoorCheck.Forcing(cabin);
         foreach (var p in world.S.Players) {

@@ -27,6 +27,7 @@ internal partial class LandOwnershipChart : Control {
     private float zoom = 1;
     private bool panning;
     private bool surveying;
+    private Vector2? geologist;
     private SurveyZone? surveyZone;
     private SurveySite[] surveySites = [];
     internal event Action<Vector2>? SelectedForSurvey;
@@ -114,6 +115,8 @@ internal partial class LandOwnershipChart : Control {
         }
         Vector2? player = world.Caves.Underground ? null : world.Player;
         if (marker != player) { marker = player; QueueRedraw(); }
+        Vector2? lodging = world.GeologicalSurveys.Visit.Geologist?.Pos;
+        if (geologist != lodging) { geologist = lodging; QueueRedraw(); }
     }
 
     private void BakeTerrain() {
@@ -252,6 +255,12 @@ internal partial class LandOwnershipChart : Control {
             DrawCircle(at, 4, Style.Rim, antialiased: true);
         }
         if (surveying) {
+            if (geologist is Vector2 lodging && world.Explored(lodging.Round())) {
+                var center = Project(lodging);
+                DrawCircle(center, 9, Fog, antialiased: true);
+                DrawCircle(center, 7, SurveyLine, antialiased: true);
+                DrawString(Style.Head, center + new Vector2(-4, 4), "G", fontSize: 12, modulate: Fog);
+            }
             for (int i = 0; i < surveySites.Length; i++) {
                 var at = Project(surveySites[i].Position);
                 if (!ViewportRect.HasPoint(at)) continue;
