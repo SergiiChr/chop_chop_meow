@@ -5,12 +5,17 @@ namespace ChopChopMeow;
 /// <summary>Draws depth-tested rain in the air around the player.</summary>
 internal sealed class RainView {
     private const int LightDrops = 600, HeavyDrops = 1800;
-    private static readonly StringName Seconds = "seconds";
+    private const int RoofLimit = 196;
+    private const float RainHalfWidth = 24;
+    private static readonly StringName Seconds = "seconds", Roofs = "tent_roofs", RoofCount = "roof_count", RoofShape = "roof_shape";
+    private readonly Vector4[] roofs = new Vector4[RoofLimit];
+    private int roofCount;
     private readonly ShaderMaterial material;
     private readonly MultiMeshInstance3D drops;
 
     public RainView(Node3D scene, Node3D warm) {
         material = new ShaderMaterial { Shader = new Shader { Code = Streaks } };
+        material.SetShaderParameter(RoofShape, new Vector3(Tent.HalfSize, Tent.Eave, Tent.Ridge));
         var quad = new QuadMesh { Size = Vector2.One };
         drops = Build(quad, HeavyDrops);
         drops.Hide();
@@ -29,7 +34,7 @@ internal sealed class RainView {
         };
     }
 
-    public void Update(Precipitation rain, Vector3 position, float elapsed) {
+    public void Update(Precipitation rain, Vector3 position, float elapsed, World world) {
         bool falling = rain != Precipitation.None;
         if (falling != drops.Visible) drops.Visible = falling;
         if (!falling) return;
@@ -37,13 +42,35 @@ internal sealed class RainView {
         if (drops.Multimesh.VisibleInstanceCount != count) drops.Multimesh.VisibleInstanceCount = count;
         drops.Position = position;
         material.SetShaderParameter(Seconds, elapsed);
+        UpdateRoofs(new Vector2(position.X, position.Z), world);
     }
 
-    private const string Streaks = """
+    private void UpdateRoofs(Vector2 at, World world) {
+        const float reach = RainHalfWidth + Tent.HalfSize;
+        int count = 0;
+        bool changed = false;
+        foreach (var tent in world.ThingsOf(ThingKind.Tent)) {
+            var offset = (tent.Pos - at).Abs();
+            if (offset.X > reach || offset.Y > reach) continue;
+            var roof = new Vector4(tent.X, tent.Y, WorldView.StandsAt(tent.Pos).Y, Mathf.RoundToInt(tent.Rotation / (Mathf.Pi / 2)) % 2);
+            if (roofs[count] != roof) { roofs[count] = roof; changed = true; }
+            if (++count == roofs.Length) break;
+        }
+        if (changed) material.SetShaderParameter(Roofs, roofs);
+        if (count != roofCount) {
+            roofCount = count;
+            material.SetShaderParameter(RoofCount, count);
+        }
+    }
+
+    private static readonly string Streaks = $$"""
         shader_type spatial;
         render_mode unshaded, cull_disabled, skip_vertex_transform, shadows_disabled;
 
         uniform float seconds;
+        uniform vec4 tent_roofs[{{RoofLimit}}];
+        uniform int roof_count;
+        uniform vec3 roof_shape;
         varying float opacity;
 
         float rain_seed(float seed) {
@@ -60,12 +87,21 @@ internal sealed class RainView {
             vec3 offset = mod(start + velocity * seconds - center + span * 0.5, span) - span * 0.5;
             vec3 edge = abs(offset) / (span * 0.5);
             float boundary = max(edge.x, max(edge.y, edge.z));
-            vec3 at = (VIEW_MATRIX * vec4(center + offset, 1.0)).xyz;
+            vec3 drop = center + offset;
+            vec3 at = (VIEW_MATRIX * vec4(drop, 1.0)).xyz;
             vec3 down = normalize((VIEW_MATRIX * vec4(velocity, 0.0)).xyz);
             vec3 across = normalize(vec3(-down.y, down.x, 0.0001));
             float size = rain_seed(seed + 5.0);
             VERTEX = at + down * (-VERTEX.y * mix(0.18, 0.42, size)) + across * (VERTEX.x * 0.032);
             opacity = (1.0 - smoothstep(0.73, 1.0, boundary)) * smoothstep(0.5, 2.0, -at.z) * mix(0.24, 0.62, size);
+            for (int i = 0; i < roof_count; i++) {
+                vec4 roof = tent_roofs[i];
+                vec2 from_ridge = abs(drop.xz - roof.xy);
+                if (max(from_ridge.x, from_ridge.y) > roof_shape.x) continue;
+                float across_roof = mix(from_ridge.x, from_ridge.y, roof.w);
+                float height = roof.z + mix(roof_shape.z, roof_shape.y, across_roof / roof_shape.x);
+                if (drop.y < height) { opacity = 0.0; break; }
+            }
         }
 
         void fragment() {

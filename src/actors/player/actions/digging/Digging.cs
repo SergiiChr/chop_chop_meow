@@ -55,6 +55,7 @@ public partial class World {
 
     /// <summary>Whether a spot lies within <paramref name="room"/> metres of a thing's footprint: a square for a yard, a circle for anything else.</summary>
     internal static bool Within(Thing t, Vector2 p, float room) {
+        if (t.Kind == ThingKind.Tent) return Tent.NearPost(p - t.Pos, room);
         float reach = Footprint(t.Kind) + room;
         return Construction.IsZone(t.Kind) ? Math.Abs(p.X - t.Pos.X) < reach && Math.Abs(p.Y - t.Pos.Y) < reach : p.DistanceTo(t.Pos) < reach;
     }

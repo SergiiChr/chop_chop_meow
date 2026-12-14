@@ -411,7 +411,7 @@ public static class WorldModels {
         ThingKind.Pile => new[] { new Hit(1.5f, 0, .5f) },
         ThingKind.Farm => new[] { new Hit(Farms.HalfSize, 0, .5f) },
         ThingKind.Pump => [new Hit(.52f, 0, 1.15f)],
-        ThingKind.SteelPiping or ThingKind.GravelPath => Array.Empty<Hit>(),
+        ThingKind.SteelPiping or ThingKind.GravelPath or ThingKind.Tent => Array.Empty<Hit>(),
         ThingKind.LeafSpot => [LeafSpotHit(t.TreeStage)],
         ThingKind.Grave => new[] { new Hit(.65f, 0, 1.5f) },
         ThingKind.Anvil => new[] { new Hit(.45f, 0, .85f) },
@@ -490,6 +490,7 @@ public static class WorldModels {
             case ThingKind.Farm: prop = Farm(t.Id); break;
             case ThingKind.Signpost: prop = Signpost(); break;
             case ThingKind.Campfire: prop = FirePit(); break;
+            case ThingKind.Tent: prop = new TentProp(); break;
             case ThingKind.StrawBed: prop = StrawBedModel.Build(); break;
             case ThingKind.Pier: prop = new PierProp(); break;
             case ThingKind.Boat: prop = new BoatProp(); break;

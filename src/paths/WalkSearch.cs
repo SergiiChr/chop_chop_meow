@@ -144,6 +144,10 @@ internal sealed class WalkSearch(World world) {
             foreach (var thing in world.ThingsOf(kind)) {
                 if (thing.CaveFloor.HasValue) continue;
                 if (rememberLayout) layout.Add((thing.Id, thing.Pos, thing.Rotation));
+                if (kind == ThingKind.Tent) {
+                    foreach (var post in Tent.PostOffsets) AddObstacle(thing, thing.Pos + post, Tent.PostRadius);
+                    continue;
+                }
                 AddObstacle(thing, thing.Pos, radius);
                 if (kind == ThingKind.Reinforced)
                     AddObstacle(thing, thing.ToWorld(World.BellowsFootprintOffset), World.BellowsFootprintRadius);

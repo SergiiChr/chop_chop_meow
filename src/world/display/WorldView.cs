@@ -931,6 +931,7 @@ public partial class WorldView : Node3D {
                     : t.Kind == ThingKind.Pier ? RayPier(origin, direction, drawn, out d)
                     : t.Kind == ThingKind.Stump && PropOf(drawn.Id)?.MangroveRoots is { } stumpRoots
                         ? RayMangroveCut(origin, direction, stumpRoots, out d)
+                    : PropOf(drawn.Id) is TentProp tent ? tent.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is BoatProp boat ? RayBoat(origin, direction, boat, out d)
                     : PropOf(drawn.Id) is CaveBlockageProp blockage ? RayBlockage(origin, direction, blockage, out d)
                     : (t.Kind is ThingKind.Tunnel or ThingKind.TunnelSpot) && PropOf(drawn.Id) is TunnelMarkerProp marker
@@ -1080,7 +1081,7 @@ public partial class WorldView : Node3D {
         SyncThings(dt);
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         rain.Update(belowShown || tunnelShown || Layer != Layer.Surface ? Precipitation.None : World.Weather.Rain,
-            To3(player.Position, player.Ground), Elapsed);
+            To3(player.Position, player.Ground), Elapsed, World);
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
         SyncInsideDoorPOV();
         playerRig.Lanterns?.FollowHand(playerRig, player);
@@ -1261,7 +1262,7 @@ public partial class WorldView : Node3D {
             if (blowing.TryGetValue(-worker.Id, out var glassForge)) {
                 work = ActorAction.Glassblow; assignment = glassForge;
             }
-            if (work is ActorAction.Hammer or ActorAction.Pack or ActorAction.Grind or ActorAction.TwistRope && assignment?.Processing != true && assignment?.Kind is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel)) work = ActorAction.Idle;
+            if (worker.WorkState != WorkerWorkState.Repairing && work is (ActorAction.Hammer or ActorAction.Pack or ActorAction.Grind or ActorAction.TwistRope) && assignment?.Processing != true && assignment?.Kind is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel)) work = ActorAction.Idle;
             var campfire = work is ActorAction.Sit or ActorAction.Perch ? CampfireMusicView.At(World, Sounds, worker) : default;
             // A protester turns the sign toward the camera.
             var facing = work == ActorAction.Protest ? worker.Pos + (FirstPerson ? Vector2.One : OverheadCamera.RotateGround(Vector2.One))
@@ -1987,6 +1988,7 @@ public partial class WorldView : Node3D {
             bool watched = live && prop.Seen && prop.Look.Live;
             // Preview distant shapes and positions without replacing the small details the overhead view remembers.
             bool closeDetails = live && (!firstPerson || World.Sees(t.Pos));
+            if (prop is TentProp tent) tent.OpenRoof(!FirstPerson && !belowShown && Tent.Covers(t, World.Player));
             Animate(prop, t, live ? dt : SettleSeconds, closeDetails, watched && closeDetails);
             prop.Look = look;
         }
@@ -3033,7 +3035,8 @@ public partial class WorldView : Node3D {
             ? SandIslandView.TileSurface(at) : new Transform3D(Basis.Identity, To3(at, floor));
         if (placeTile.Visible) {
             placeTile.Transform = surface.Translated(Vector3.Up * (sand && SandIsland.Dry(at) ? SandIsland.Height(at) + .04f : sand ? .023f : .02f));
-            if (sand) placeTile.Scale = new Vector3(1 / PlacementSize, 1, 1 / PlacementSize);
+            float size = sand ? 1 : kind == ThingKind.Tent ? Tent.Size : PlacementSize;
+            placeTile.Scale = new Vector3(size / PlacementSize, 1, size / PlacementSize);
             placeTile.MaterialOverride = valid ? GhostValid : GhostBlocked;
         }
         if (shown == null) return;
