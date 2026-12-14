@@ -15,7 +15,7 @@ public partial class Game {
         Signal("hiring-post", post.Id.ToString(CultureInfo.InvariantCulture));
         var worker = await Until(() => Hosted.Workers.FirstOrDefault(w => w.Tier == WorkerTier.Skilled), w => w != null,
             "the host accepting the guest's Skilled hiring offer");
-        Require(worker!.Wage == 26, "The host must charge the selected wage independently of the Skilled tier.");
+        Require(worker!.Wage == 26, "The host must record the selected wage independently of the Skilled tier.");
         await Signaled("hiring-tier-shown");
         Hosted.Fire(worker);
         RemoveThings(Hosted, t => t == post);

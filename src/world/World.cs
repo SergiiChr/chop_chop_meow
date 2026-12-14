@@ -1201,10 +1201,9 @@ public sealed partial class World {
     /// </summary>
     public bool Hammered(Thing t) => HammeringRate(t) > 0;
 
-    /// <summary>The pace of the fastest operator, or zero when no one is working here.</summary>
+    /// <summary>The pace of the worker or player operating the station, or zero when no one is working here.</summary>
     internal float HammeringRate(Thing t) {
-        float crew = CrewHammeringRate(t);
-        if (crew > 0) return crew;
+        if (CrewHammer(t) is Worker worker) return worker.WorkRate;
         if (!PlayersWork(t)) return 0;
         foreach (var p in S.Players) using (ActAs(p)) if (PlayerHammers(t)) return 1;
         return 0;
@@ -1215,14 +1214,13 @@ public sealed partial class World {
     /// </summary>
     public static bool PlayersWork(Thing t) => t.Kind == ThingKind.Packer || t.Processing || t.Batches > 0 || ChopChopMeow.WeaponService.Active(t);
     /// <summary>Whether a paid worker is hammering at a station right now.</summary>
-    public bool CrewHammers(Thing station) => CrewHammeringRate(station) > 0;
+    public bool CrewHammers(Thing station) => CrewHammer(station) != null;
 
-    private float CrewHammeringRate(Thing station) {
-        float rate = 0;
+    private Worker? CrewHammer(Thing station) {
         foreach (var w in S.Workers)
             if (w.Assignment == station.Id && w.WageDebt <= 0 && w.WorkState == WorkerWorkState.Hammering && HasDuty(w, station.Id, JobKind.Produce))
-                rate = Math.Max(rate, w.WorkRate);
-        return rate;
+                return w;
+        return null;
     }
     public void Consume(string item) => Consume(S.Backpack, item);
     /// <summary>

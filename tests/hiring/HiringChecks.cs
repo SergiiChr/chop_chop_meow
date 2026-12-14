@@ -59,7 +59,7 @@ public static class HiringChecks {
             SafeTick(fixture.World, 1, step: .05f);
             return fixture.Anvil.Progress - before;
         }).ToArray();
-        Require(Math.Abs(samples[1] - samples[0] * 1.25f) < .001f && Math.Abs(samples[2] - samples[0]) < .001f,
+        Require(samples[0] > 0 && Math.Abs(samples[1] - samples[0] * 1.25f) < .001f && Math.Abs(samples[2] - samples[0]) < .001f,
             $"Only Faster smiths should produce 25% faster: Base {samples[0]:0.00}, Faster {samples[1]:0.00}, Skilled {samples[2]:0.00}.");
     }
 
