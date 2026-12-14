@@ -121,3 +121,4 @@ Tools bring in most of a day's basket, food somewhat less and the crates a littl
 - Buying costs 1.25 times the base price, crate included for boxed goods. Sale prices never exceed the base, so buying to resell always loses.
 - A sale pays back each crate's price. Count crates as packaging that pays for itself, not as profit.
 - The cheapest way to recover a lost axe is berries: a steel axe costs about four crates of berries.
+- A geological survey takes the confirmed quote from the bank first, then the buyer's backpack. The normal game has no survey quote configured.

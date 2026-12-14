@@ -263,6 +263,7 @@ UI and input:
 | `src/buildings/stations/display/RecipeDetails.cs` | A recipe's details shown larger beside the panel when the player selects a recipe card |
 | `src/crafting/display/RecipeMap.cs` | The Recipe map overlay, category layout and item details |
 | `src/land_claims/display/LandOwnershipMap.cs`, `src/land_claims/display/LandOwnershipChart.cs` | The Land ownership overlay, explored terrain, claim boundaries and hovered claim details |
+| `src/geological_surveys/GeologicalSurveys.cs`, `src/geological_surveys/display/GeologicalSurveyPanel.cs` | Paid survey orders, the publication hook and the report alongside the Land ownership map |
 | `src/crafting/display/MapItemLink.cs` | A link to an item or building that hides its identity until discovery and greys it until made |
 | `src/crafting/model/MapDiscovery.cs` | Which map entries are made, seen by the player but not made yet, or undiscovered |
 | `src/crafting/display/ItemTree.cs` | The Recipe map's Item tree, with branches for direct uses and station recipes |
@@ -2384,7 +2385,8 @@ The overhead view cuts away roof rock around the passage, and first person shows
 
 Players and up to `Mine.Workers` assigned miners work the same face with pickaxes.
 `Mines.Excavate` advances it by `MinePassage.AdvancePerStone` per piece, up to the rock limit, and puts that stone into the mine output.
-`MineOre` keeps the cliff's ore type and a fixed total of 1,200 units, with two 64-unit surface deposits and eight 134-unit deposits inside the mine.
+`MineOre` gives each cliff a fixed total of 1,200 units, with two 64-unit surface deposits and eight 134-unit deposits inside the mine.
+In each inland iron or coal mine, the two deepest deposits hold the other ore. The first cliffs of each ore keep all eight deposits of their surface ore.
 The nearer iron cliff supplies the bars for the first mine frame, reinforced furnace, anvil and steel batch through the existing smelting recipes.
 Two surface deposits at each cliff preserve access before the frame is fitted.
 An advancing face exposes each interior deposit at a fixed depth and puts no ore into the stone output.
@@ -2719,6 +2721,16 @@ Surface construction checks the footprint at the snapped site. Caves keep their 
 `Construction.Build` records the first Badlands build attempt and any build refused for ownership. The server records those milestones before returning a refusal to the player.
 The first Badlands build attempt reveals the **Land ownership** badge. An ownership refusal reveals **Private property** in the Goal Log.
 `LandOwnershipMap` shows the owner and price of the claim under the pointer. `LandOwnershipChart` shows both regions at the same scale and draws claim boundaries only where their inside edge has been explored.
+
+### Geological survey
+
+`SurveyZone` uses the claim returned by `LandClaims.At` and divides its bounds into four quarters. A stable zone ID combines the claim ID and the quarter.
+The order command checks the chosen point against the server's exploration map. It uses the same rules for all claim owners.
+`GeologicalSurveys.Order` checks that the quote still matches and the settlement has room for a pending order before spending coins from the bank, then the acting player's backpack.
+`GeologicalSurveyOrder` records the zone, day and price. The server saves and sends those records separately from other settlement changes.
+After a successful visit, `GeologicalSurveys.Publish` marks the matching pending order published and tells the settlement. The quote and visit schedule are separate from publication. The normal game has no quote configured.
+`GeologicalSurveys.Report` lists each `Cliff.MineSpot` within the published zone and reads its original mine reserve from `MineOre.MaximumRecoverableAt`.
+The report marks sites even beyond existing exploration within its zone. Terrain fog stays in place.
 
 ### Caves
 

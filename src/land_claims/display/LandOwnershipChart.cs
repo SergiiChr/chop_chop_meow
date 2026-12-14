@@ -7,6 +7,7 @@ namespace ChopChopMeow;
 internal partial class LandOwnershipChart : Control {
     private static readonly Color Fog = new("1e2d35"), Water = new("507e8c"), Grass = new("77835b"), Rock = new("8c8173"), Sand = new("bea986");
     private static readonly Color Owned = new("a8d8aa"), StateProperty = new("e5bc79");
+    private static readonly Color SurveyLine = new("eac46d"), SurveyFill = new(SurveyLine, .22f);
     private static readonly Rect2I Tiles = BadlandsExploration.Tiles.Merge(new Rect2I(0, 0, Terrain.Size, Terrain.Size));
     private static readonly Vector2 MapOrigin = (Vector2)Tiles.Position - Vector2.One * .5f;
     private readonly World world;
@@ -16,6 +17,18 @@ internal partial class LandOwnershipChart : Control {
     private (int Valley, int Badlands)? explored;
     private LandClaim? pointed;
     private Vector2? marker;
+    private SurveyZone? surveyZone;
+    private SurveySite[] surveySites = [];
+    private bool surveying;
+    internal event Action<Vector2>? SelectedForSurvey;
+
+    internal bool Surveying {
+        set { surveying = value; PointAt(GetLocalMousePosition()); QueueRedraw(); }
+    }
+
+    internal void ShowSurvey(SurveyZone? zone, SurveySite[] sites) {
+        surveyZone = zone; surveySites = sites; QueueRedraw();
+    }
 
     internal LandOwnershipChart(World world, Action<LandClaim?, bool> showClaim) {
         this.world = world;
@@ -81,13 +94,24 @@ internal partial class LandOwnershipChart : Control {
 
     public override void _GuiInput(InputEvent @event) {
         if (@event is InputEventMouseMotion motion) PointAt(motion.Position);
+        if (surveying && @event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click
+            && PointOnMap(click.Position) is Vector2 point && SurveyZone.At(point) != null) {
+            SelectedForSurvey?.Invoke(point);
+            AcceptEvent();
+        }
     }
 
     private void PointAt(Vector2 localPoint) {
+        var point = PointOnMap(localPoint);
+        MouseDefaultCursorShape = surveying && point is Vector2 tile && SurveyZone.At(tile) != null ? CursorShape.PointingHand : CursorShape.Arrow;
+        PointTo(point is Vector2 at ? LandClaims.At(at) : null);
+    }
+
+    private Vector2? PointOnMap(Vector2 localPoint) {
         var frame = Frame;
-        if (!frame.HasPoint(localPoint)) { PointTo(null); return; }
+        if (!frame.HasPoint(localPoint)) return null;
         var point = MapOrigin + (localPoint - frame.Position) * (Tiles.Size.X / frame.Size.X);
-        PointTo(world.Explored(point.Round()) ? LandClaims.At(point) : null);
+        return world.Explored(point.Round()) ? point : null;
     }
 
     private void PointTo(LandClaim? claim) {
@@ -100,21 +124,39 @@ internal partial class LandOwnershipChart : Control {
     public override void _Draw() {
         if (texture == null || Frame.Size.X <= 0) return;
         DrawTextureRect(texture, Frame, false);
+        if (surveying && surveyZone is SurveyZone selected) {
+            var bounds = selected.Bounds;
+            var rect = new Rect2(Project(bounds.Position), Project(bounds.End) - Project(bounds.Position));
+            DrawRect(rect, SurveyFill);
+            DrawRect(rect, SurveyLine, false, 2);
+        }
         foreach (var claim in LandClaims.All) {
             var color = world.LandClaims.Owns(claim) ? Owned : StateProperty;
             var bounds = claim.Bounds;
             var upperRight = new Vector2(bounds.End.X, bounds.Position.Y);
             var lowerLeft = new Vector2(bounds.Position.X, bounds.End.Y);
-            float width = pointed == claim ? 3 : 1.5f;
+            float width = !surveying && pointed == claim ? 3 : 1.5f;
             DrawEdge(bounds.Position, upperRight, color, width);
             DrawEdge(upperRight, bounds.End, color, width);
             DrawEdge(bounds.End, lowerLeft, color, width);
             DrawEdge(lowerLeft, bounds.Position, color, width);
+            if (!surveying) continue;
+            var middle = bounds.GetCenter();
+            DrawEdge(new Vector2(middle.X, bounds.Position.Y), new Vector2(middle.X, bounds.End.Y), SurveyLine, 1);
+            DrawEdge(new Vector2(bounds.Position.X, middle.Y), new Vector2(bounds.End.X, middle.Y), SurveyLine, 1);
         }
         if (marker is Vector2 player && Frame.HasPoint(Project(player))) {
             var center = Project(player);
             DrawCircle(center, 6, Fog, antialiased: true);
             DrawCircle(center, 4, Style.Rim, antialiased: true);
+        }
+        if (surveying) {
+            for (int i = 0; i < surveySites.Length; i++) {
+                var center = Project(surveySites[i].Position);
+                DrawCircle(center, 11, Fog, antialiased: true);
+                DrawCircle(center, 9, SurveyLine, antialiased: true);
+                DrawString(Style.Head, center + new Vector2(-4, 5), (i + 1).ToString(), fontSize: 13, modulate: Fog);
+            }
         }
     }
 

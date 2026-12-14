@@ -23,6 +23,7 @@ namespace ChopChopMeow;
 [JsonSerializable(typeof(Dictionary<int, PipeTile>))]
 [JsonSerializable(typeof(Dictionary<int, double>))]
 [JsonSerializable(typeof(HashSet<int>))]
+[JsonSerializable(typeof(List<GeologicalSurveyOrder>))]
 [JsonSerializable(typeof(CampfireMusicState))]
 [JsonSerializable(typeof(CrossingRange))]
 internal partial class UpdateJson : JsonSerializerContext;

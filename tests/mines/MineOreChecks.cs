@@ -81,21 +81,30 @@ internal static class MineOreChecks {
             var mine = world.Add(ThingKind.Mine, cliff.MineSpot);
             OpenMine(mine);
             Give(world, "steel_pick");
-            var item = World.ResourceItem(cliff.Ore);
             var reported = MineOre.MaximumRecoverableAt(cliff);
-            Require(reported.Count == 1 && reported.GetValueOrDefault(item) == 1072, $"{cliff.Ore} cliff must report its exact recoverable ore");
-            int recovered = 0, stone = 0;
+            string item = World.ResourceItem(cliff.Ore);
+            bool mixed = cliff != Cliff.Of(cliff.Ore);
+            string companion = cliff.Ore == ThingKind.Iron ? "coal" : "iron_ore";
+            Require(mixed ? reported.Count == 2 && reported.GetValueOrDefault(item) == 804 && reported.GetValueOrDefault(companion) == 268
+                : reported.Count == 1 && reported.GetValueOrDefault(item) == 1072, $"{cliff.Ore} cliff must report its exact recoverable ore");
+            var recovered = new Dictionary<string, int>();
+            int stone = 0, deposits = 0;
             for (int layer = 0; layer < 108; layer++) {
                 ExcavateLayer(world, mine);
                 stone += mine.Output!["stone"];
                 world.Player = Mines.Door(mine);
                 Require(world.Transfer(mine.Output, world.Backpack, "stone", 1) == 1, "stone must be takeable at the entrance");
                 Drop(world, "stone");
-                foreach (var deposit in world.ThingsOf(cliff.Ore))
-                    if (deposit.Remaining > 0) recovered += WorkOreToExhaustion(world, mine, deposit);
+                foreach (var ore in Cliff.Ores)
+                    foreach (var deposit in world.ThingsOf(ore)) {
+                        if (deposit.Remaining == 0) continue;
+                        deposits++;
+                        string resource = World.ResourceItem(ore);
+                        recovered[resource] = recovered.GetValueOrDefault(resource) + WorkOreToExhaustion(world, mine, deposit);
+                    }
             }
-            Require(stone == 108 && recovered == reported[item] && world.ThingsOf(cliff.Ore).Count == 8,
-                $"the full passage must yield 108 stone and exactly its surveyed reserve, found {stone} stone and {recovered} {item}");
+            Require(stone == 108 && deposits == 8 && recovered.Count == reported.Count && reported.All(yield => recovered.GetValueOrDefault(yield.Key) == yield.Value),
+                $"the full passage must yield 108 stone and exactly its surveyed reserve, found {stone} stone and {world.Goods(recovered)}");
             Require(!world.Mines.HasExposedOre(mine) && world.GatherBlock(mine) == "The passage is fully excavated.",
                 "the mine must run out of ore and new ground");
         }

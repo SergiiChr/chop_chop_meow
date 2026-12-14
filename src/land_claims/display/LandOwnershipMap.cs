@@ -8,6 +8,9 @@ public partial class LandOwnershipMap : Control {
     public const string Title = "Land ownership";
     private readonly LandOwnershipChart chart;
     private readonly Label claimName, owner, price;
+    private readonly VBoxContainer claimDetails;
+    private readonly GeologicalSurveyPanel survey;
+    private readonly Button surveyMode;
 
     public LandOwnershipMap(UiKit kit) {
         Name = "land_ownership_map";
@@ -31,9 +34,12 @@ public partial class LandOwnershipMap : Control {
         var title = Style.Heading(Title, 30);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(title);
+        surveyMode = kit.Button(GeologicalSurveyPanel.Title, ToggleSurvey);
+        surveyMode.Name = "geological_survey";
+        header.AddChild(surveyMode);
         header.AddChild(kit.HeaderButton("close", "Close · Esc", Close, Style.CloseRound, "land_ownership_close"));
 
-        const int gap = 14, detailsWidth = 246;
+        const int gap = 14, detailsWidth = 280;
         var body = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, SizeFlagsVertical = SizeFlags.ExpandFill };
         body.AddThemeConstantOverride("separation", gap);
         column.AddChild(body);
@@ -45,10 +51,15 @@ public partial class LandOwnershipMap : Control {
         var details = new VBoxContainer();
         details.AddThemeConstantOverride("separation", 6);
         sidebar.AddChild(details);
+        claimDetails = new VBoxContainer();
+        claimDetails.AddThemeConstantOverride("separation", 6);
+        details.AddChild(claimDetails);
+        survey = new GeologicalSurveyPanel(kit, chart);
+        details.AddChild(survey);
         claimName = Style.Text("", 22, Style.Ink, Style.Head, wrap: true);
         owner = Style.Text("", 16, Style.Ink);
         price = Style.Text("", 16, Style.Ink);
-        foreach (var row in new[] { claimName, owner, price }) details.AddChild(row);
+        foreach (var row in new[] { claimName, owner, price }) claimDetails.AddChild(row);
         owner.Name = "land_claim_owner";
         price.Name = "land_claim_price";
         ShowClaim(null, false);
@@ -63,9 +74,28 @@ public partial class LandOwnershipMap : Control {
         chart.Refresh();
     }
 
-    public void Close() => Hide();
+    public void Close() {
+        Hide();
+        if (survey.Visible) ToggleSurvey();
+    }
 
-    public void Refresh() { if (Visible) chart.Refresh(); }
+    public void Refresh() {
+        if (!Visible) return;
+        chart.Refresh();
+        survey.Refresh();
+    }
+
+    private void ToggleSurvey() {
+        if (survey.Visible) {
+            survey.Close();
+            claimDetails.Show();
+            surveyMode.Text = GeologicalSurveyPanel.Title;
+        } else {
+            claimDetails.Hide();
+            survey.Open();
+            surveyMode.Text = "Land claims";
+        }
+    }
 
     private void ShowClaim(LandClaim? claim, bool owned) {
         claimName.Text = claim?.Name ?? "Point to a claim";

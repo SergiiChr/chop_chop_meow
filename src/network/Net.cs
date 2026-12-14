@@ -48,7 +48,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 72;
+    private const int Protocol = 73;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -762,6 +762,11 @@ public partial class Net : Node {
             World.CampfireMusic.State = playing;
         }
         if (Changed(entries, new EntryKey(EntryKey.Paths, 0)) is byte[] paths) s.GravelPaths = WorldUpdates.Read<List<int>>(paths);
+        if (Changed(entries, new EntryKey(EntryKey.Surveys, 0)) is byte[] surveys) {
+            var orders = WorldUpdates.Read<List<GeologicalSurveyOrder>>(surveys);
+            if (!GeologicalSurveys.Valid(orders, World.Day)) throw new JsonException("Invalid geological survey orders.");
+            s.GeologicalSurveyOrders = orders;
+        }
         if (Changed(entries, new EntryKey(EntryKey.Sand, 0)) is byte[] sand) {
             var squares = WorldUpdates.Read<HashSet<int>>(sand);
             if (!Beach.Valid(squares)) throw new JsonException("Invalid stripped beach sand.");
