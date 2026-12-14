@@ -420,6 +420,7 @@ public sealed class SaveState {
     /// </summary>
     public int Version { get; set; } = 43;
     public ThingList Things { get; set; } = new();
+    public List<FishNet> FishNets { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
     /// <summary>The ferries to Town: one for each finished Pier, or one off the open shore.</summary>
@@ -575,6 +576,7 @@ public sealed partial class World {
         FishSchools = new FishSchools(this);
         Weather = new Weather(this);
         FishingRod = new FishingRod(this);
+        FishNets = new FishNets(this);
         Trees = new TreePlanting(this); Replaced += Trees.Reset;
         Nettles = new Nettles(this);
         RatBurrows = new RatBurrows(this);
@@ -662,6 +664,7 @@ public sealed partial class World {
     public Beach Beach { get; }
     public FishSchools FishSchools { get; }
     public FishingRod FishingRod { get; }
+    public FishNets FishNets { get; }
     public SteelPipes SteelPipes { get; }
     private readonly Plumbing plumbing;
     private readonly TunnelJobs tunnelJobs;
@@ -3775,7 +3778,7 @@ public sealed partial class World {
             throw new InvalidOperationException("This save holds an invalid wolf in a den.");
         if (loaded.Boars == null || loaded.Boars.Any(b => b == null || !b.Valid()) || loaded.Boars.Select(b => b.Id).Distinct().Count() != loaded.Boars.Count)
             throw new InvalidOperationException("This save holds an invalid Badlands boar.");
-        if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
+        if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded) || !FishNets.Valid(loaded.FishNets, loaded.NextId)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
         Farms.ApplySeason(Season);

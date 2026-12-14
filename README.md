@@ -658,6 +658,13 @@ The lake and sea give the same Raw fish.
 A larger fish sometimes takes the lure. After you reel it in, it pulls hard and snaps the starter line.
 Make Nettle fish line at a crafting bench, five from one Nettle rope. With the rod equipped and the line in your backpack, press **R** to restring it using one length.
 
+### Sea net fishing
+
+Make a Nettle fish net from 20 Nettle fish line at the crafting bench. You can hang it in a tool rack and take it back out for a trip.
+Board a rowboat, equip the net, and use right mouse on a nearby sea fish school. The orange float marks where you set it.
+Give it one game hour to fill. When the float turns green, row back and use right mouse on it to lift the net and four Raw fish into your backpack.
+Leave room for both. Use the schools between the mainland and the sand island, inside the rowboat's safe range.
+
 ### Nettles and firebugs
 
 Three nettles come up each night where nobody is looking, until ten stand in the valley.

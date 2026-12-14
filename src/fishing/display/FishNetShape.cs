@@ -1,0 +1,40 @@
+using Godot;
+using static ChopChopMeow.ModelKit;
+
+namespace ChopChopMeow;
+
+/// <summary>The folded Nettle fish net with its knotted mesh and the float that stays above water.</summary>
+internal static class FishNetShape {
+    internal static Node3D Folded() {
+        var root = new Node3D();
+        var twine = Mat("b9a165", .9f);
+        var knots = Mat("d3bc7f", .95f);
+        // The net is doubled over its hanging loop. Crossed strands show the mesh even in the hotbar.
+        Torus(root, .049f, .074f, new(0, -.047f, 0), knots).RotationDegrees = Vector3.Right * 90;
+        for (int layer = 0; layer < 2; layer++) {
+            float z = .05f - layer * .10f;
+            for (int strand = -2; strand <= 2; strand++) {
+                float x = strand * .047f;
+                Tie(root, new(x * .52f, -.10f, z * .35f), new(x + .055f, -.43f, z), twine, .011f);
+                Tie(root, new(x * .52f, -.10f, z * .35f), new(x - .055f, -.43f, z), knots, .009f);
+            }
+        }
+        Tie(root, new(-.16f, -.43f, .01f), new(.16f, -.43f, .01f), twine, .023f);
+        Cylinder(root, .058f, .058f, .12f, new(.075f, -.22f, .086f), Mat("c5643f", .75f), new(0, 0, -24), 8);
+        Box(root, new(.123f, .033f, .025f), new(0, -.178f, .065f), knots, new(0, 0, 7));
+        return root;
+    }
+
+    private static void Tie(Node3D root, Vector3 from, Vector3 to, Material material, float radius) {
+        var strand = Cylinder(root, radius, radius, from.DistanceTo(to), (from + to) / 2, material, sides: 5);
+        strand.Quaternion = new Quaternion(Vector3.Up, (to - from).Normalized());
+    }
+
+    internal static MeshInstance3D Float(Node3D root) {
+        Cylinder(root, .18f, .12f, .31f, new(0, .095f, 0), Mat("e6ddc1"), sides: 10);
+        return Cylinder(root, .105f, .18f, .17f, new(0, .335f, 0), Filling, sides: 10);
+    }
+
+    internal static Material Filling => Mat("df6837", glow: .18f);
+    internal static Material Ready => Mat("74bc5c", glow: .22f);
+}

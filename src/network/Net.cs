@@ -791,6 +791,11 @@ public partial class Net : Node {
             if (!playing.Valid()) throw new JsonException("Invalid campfire music.");
             World.CampfireMusic.State = playing;
         }
+        if (Changed(entries, new EntryKey(EntryKey.FishNets, 0)) is byte[] nets) {
+            var deployed = WorldUpdates.Read<List<FishNet>>(nets);
+            if (!FishNets.Valid(deployed, s.NextId)) throw new JsonException("Invalid Nettle fish nets.");
+            s.FishNets = deployed;
+        }
         if (Changed(entries, new EntryKey(EntryKey.Paths, 0)) is byte[] paths) s.GravelPaths = WorldUpdates.Read<List<int>>(paths);
         if (Changed(entries, new EntryKey(EntryKey.Sand, 0)) is byte[] sand) {
             var squares = WorldUpdates.Read<HashSet<int>>(sand);

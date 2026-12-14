@@ -595,6 +595,7 @@ public static class WorldModels {
             case Lanterns.Item: return LanternShape.Build(out _, out _);
             case Shotguns.Item: return new ShotgunShape().Root;
             case FishingRod.Item: return FishingRodShape.Build();
+            case FishNets.Item: return FishNetShape.Folded();
             case "rake": return Part(ThingKind.Toolstation, p => ((RackProp)p).Pegs[0]["rake"]);
             case "mortar": return Part(ThingKind.Cooktable, p => ((StoveProp)p).Mortar!);
             case "berries": { var heap = new Node3D(); Add(heap, NatureShape.BerryHeap, NatureShape.Glossy, Vector3.Zero); return heap; }
@@ -1015,6 +1016,12 @@ public static class WorldModels {
             var bottle = RackShape.AddBottle(body, slot);
             bottle.Visible = false;
             peg[Water.BottleTool] = bottle;
+            var net = FishNetShape.Folded();
+            body.AddChild(net);
+            net.Position = new(x, 1.36f, .12f);
+            net.Scale = Vector3.One * .8f;
+            net.Visible = false;
+            peg[FishNets.Item] = net;
         }
         return prop;
     }

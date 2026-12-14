@@ -477,6 +477,8 @@ Rendering and sound:
 | `src/fishing/display/FishSchoolView.cs` | The fish school patches the water shader draws as moving shadows |
 | `src/fishing/FishingRod.cs`, `src/fishing/model/FishingCast.cs`, `src/fishing/display/FishingRodPanel.cs` | The rod's lure slot, casts, bite timing and its line |
 | `src/fishing/display/FishingRodView.cs`, `src/fishing/display/FishingHud.cs` | The rod, line and bobber on the water, and the player's bite cue |
+| `src/fishing/FishNets.cs`, `src/fishing/model/FishNet.cs` | Setting, filling and retrieving a Nettle fish net from a rowboat |
+| `src/fishing/display/FishNetShape.cs`, `src/fishing/display/FishNetView.cs` | The folded net and the float that marks a deployed net |
 | `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
 | `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
 | `src/world/environments/water/model/OffshoreWater.cs` | The swell beyond the ferry lanes, the change in its wave height and the end of navigable sea |
@@ -2760,6 +2762,20 @@ A refused handoff leaves the assembly available to retry.
 
 The mine cart, car, Steam engine and Automaton use their own project definitions and models. For the first Steam engine, the Industrial coke furnace casts the cylinders and flywheels, and existing manual metalworking supplies the Steel parts and Steel sheets. The Steam press comes after the first engine.
 The Workshop showcase uses the original mine cart to demonstrate the chassis, hopper and checkout. Its example order and materials are available only in the showcase.
+
+### Sea net fishing
+
+A crafting bench weaves 20 Nettle fish line into one Nettle fish net. The tool rack accepts the net and makes it available as a tool.
+A player seated in an upright rowboat at sea sets the equipped net within four metres, in water that `FishSchools.WaterAt` and `FishSchools.SchoolAt` identify as a sea fish school.
+The hull and net must both be short of `OffshoreWater.IsDangerous` at `BoatHullPlan.RoughWaterLimit`.
+The ordinary round trip from a finished Pier to the outer sea school and back stays inside that limit.
+
+`FishNets` records a fixed position and the world time at which the net finishes filling, one in-game hour after setting it.
+A shared orange float marks the set net and turns green when ready.
+Either seat can lift a ready net within reach. The server gives four Raw fish and returns the net only when both fit in the backpack.
+The net and its fill time save and travel with the world, and a retrieved net is removed before another player can collect it.
+
+School depletion and replenishment are open. The net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 
 ### Pier and dry dock
 

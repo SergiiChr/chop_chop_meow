@@ -22,6 +22,7 @@ namespace ChopChopMeow;
 [JsonSerializable(typeof(Owl))]
 [JsonSerializable(typeof(TradeOrder))]
 [JsonSerializable(typeof(FerryState))]
+[JsonSerializable(typeof(List<FishNet>))]
 [JsonSerializable(typeof(PlayerState))]
 [JsonSerializable(typeof(PlayerTemperature))]
 [JsonSerializable(typeof(Inventory))]

@@ -1,0 +1,113 @@
+using ChopChopMeow;
+using Godot;
+using static FishNetSteps;
+using static Checks;
+using static SetupSteps;
+using static WorldSteps;
+
+internal static class FishNetChecks {
+    internal static void Run(GameData data) {
+        Test(CheckTwentyLengthsMakeOneNetThatCanHangOnARack, data);
+        Test(CheckOnlyASeatedPlayerInSafeSeaWaterCanSetInASchool, data);
+        Test(CheckReturnTripBringsHomeAndUnloadsABatchFromASavedNet, data, slow: true);
+        Test(CheckTheNetAndWholeCatchNeedSpaceTogether, data);
+    }
+
+    private static void CheckTwentyLengthsMakeOneNetThatCanHangOnARack(GameData data) {
+        const string net = FishNets.Item;
+        var world = EmptyWorld(data);
+        var bench = world.Add(ThingKind.Bench, Terrain.Spawn);
+        var rack = world.Add(ThingKind.Toolstation, bench.Pos + Vector2.Right * 2);
+        world.Player = bench.Pos + Vector2.One;
+        Give(world, FishingRod.NettleFishLine, 19);
+        Require(world.BatchShort(bench, net) == "Missing 1 nettle fish line.", "nineteen lengths should be too few for a Nettle fish net");
+        Give(world, FishingRod.NettleFishLine);
+        world.QueueBatch(bench, net);
+        SafeTick(world, 15, until: () => bench.Inventory[net] > 0);
+        world.Collect(bench);
+        Require(world.Backpack[net] == 1 && world.Backpack[FishingRod.NettleFishLine] == 0,
+            "twenty Nettle fish line should make exactly one Nettle fish net");
+        Require(world.Transfer(world.Backpack, rack.Inventory, net, 1) == 1 && world.StationsHold(net),
+            "the tool rack should accept the net and offer it as a tool");
+        Require(world.Transfer(rack.Inventory, world.Backpack, net, 1) == 1 && !world.StationsHold(net),
+            "the player should be able to take the net back off the rack");
+    }
+
+    private static void CheckOnlyASeatedPlayerInSafeSeaWaterCanSetInASchool(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = PlaceFinishedPier(world);
+        var boat = DockBoat(world, pier);
+        Give(world, FishNets.Item);
+        world.SelectInHand(FishNets.Item);
+        var coastal = Terrain.Point(Terrain.Waterline(-12) + 5, -12);
+        world.Player = Terrain.Point(Terrain.Waterline(-12) - 1, -12);
+        Require(!world.FishNets.Set(coastal), "standing on the shore should not allow setting a net in a school");
+        world.Player = Terrain.WaterPoint(Terrain.Lake + Terrain.Seaward);
+        Require(!world.FishNets.Set(world.Player - Terrain.Seaward * 4), "the lake should not take a Nettle fish net");
+        world.Player = pier.ToWorld(new Vector2(1, 10.95f));
+        Require(!world.FishNets.Set(coastal), "the Pier deck should not allow setting a net");
+        Require(world.Boats.Board(boat) && !world.FishNets.Set(coastal), "the boarding step should not allow setting a net");
+        world.Tick(Boats.StepSeconds + .01f);
+        SkipVoyage(world, boat);
+        Require(!world.FishNets.Set(School - Terrain.Seaward * 3), "open water alongside the school should not take the net");
+        string message = "";
+        world.Notify = note => message = note;
+        boat.Pos = Terrain.Point(BoatHullPlan.RoughWaterLimit, -15);
+        Require(!world.FishNets.Set(School) && message.Contains("too rough"), "a hull past its safe range should not handle a net");
+        Require(world.Backpack[FishNets.Item] == 1 && world.FishNets.Deployed.Count == 0,
+            "refused attempts should leave the net in the backpack");
+    }
+
+    private static void CheckReturnTripBringsHomeAndUnloadsABatchFromASavedNet(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = PlaceFinishedPier(world);
+        var boat = DockBoat(world, pier);
+        Give(world, FishNets.Item);
+        world.SelectInHand(FishNets.Item);
+        Board(world, boat);
+        RowToSchool(world, boat, pier);
+        Require(world.FishNets.Set(School) && world.Backpack[FishNets.Item] == 0, "setting a net should leave it at the school");
+        var net = world.FishNets.Deployed[0];
+        Require(!world.FishNets.Retrieve(net.Id) && world.Backpack[FishingRod.RawFish] == 0,
+            "a net lifted immediately should refuse without paying fish");
+        RowToPier(world, boat, pier);
+        string saved = world.Serialize();
+        SafeTick(world, data.HourSeconds);
+        Require(world.FishNets.Ready(net), "the net should finish filling after time passes");
+        world.Deserialize(saved);
+        Require(world.FishNets.Deployed.Count == 1 && world.FishNets.Deployed[0] == net, "loading should restore the same net and fill time");
+        SafeTick(world, data.HourSeconds);
+        Require(!world.FishNets.Retrieve(net.Id), "a player ashore should not be able to retrieve a net");
+        boat = world.Find(boat.Id)!;
+        pier = world.Find(pier.Id)!;
+        Board(world, boat);
+        RowToSchool(world, boat, pier);
+        Require(world.Backpack[FishingRod.RawFish] == 0 && world.FishNets.Ready(net), "nothing should reach the backpack until the player returns for the net");
+        Require(world.FishNets.Retrieve(net.Id) && world.Backpack[FishingRod.RawFish] == 4 && world.Backpack[FishNets.Item] == 1,
+            "retrieving the ready net should give the net back with one batch of four Raw fish");
+        Require(!world.FishNets.Retrieve(net.Id) && world.FishNets.Deployed.Count == 0,
+            "the same net should not pay out twice");
+        RowToPier(world, boat, pier);
+        var chest = world.Add(ThingKind.Chest, PierSite.Approach(pier));
+        Require(world.Transfer(world.Backpack, chest.Inventory, FishingRod.RawFish, 4) == 4 && chest.Inventory[FishingRod.RawFish] == 4,
+            "the player should unload the full catch after landing");
+    }
+
+    private static void CheckTheNetAndWholeCatchNeedSpaceTogether(GameData data) {
+        var world = EmptyWorld(data);
+        var boat = DockBoat(world, PlaceFinishedPier(world));
+        Give(world, FishNets.Item);
+        world.SelectInHand(FishNets.Item);
+        Board(world, boat);
+        SkipVoyage(world, boat);
+        Require(world.FishNets.Set(School), "the player should be able to leave the net to fill");
+        var net = world.FishNets.Deployed[0];
+        SafeTick(world, data.HourSeconds);
+        Give(world, "planks", (world.Backpack.Slots - 1) * world.Backpack.StackOf("planks"));
+        Require(world.Backpack.Room(FishNets.Item) == 1 && world.Backpack.Room(FishingRod.RawFish) >= 4,
+            "one empty cell should have enough room for either item alone");
+        Require(!world.FishNets.Retrieve(net.Id) && world.FishNets.Deployed.Count == 1
+            && world.Backpack[FishNets.Item] == 0 && world.Backpack[FishingRod.RawFish] == 0,
+            "a refusal for lack of room should leave the net and the catch in the sea");
+    }
+}
