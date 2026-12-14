@@ -2836,7 +2836,7 @@ The rock walls have cave-like recesses outside the walkable floor. Excavation re
 The passage uses the same daylight through the mouth as the utility tunnel. Stepping outside restores the valley view.
 
 Players and up to `Mine.Workers` assigned miners work the same face with pickaxes.
-`Mines.Excavate` advances it by `MinePassage.AdvancePerStone` per piece, up to the rock limit, and puts that stone into the mine output.
+`Mines.AdvanceFace` advances it by `MinePassage.AdvancePerStone` per piece, up to the rock limit, and puts that stone into the mine output when excavating fresh rock.
 `MineOre` gives each cliff a fixed total of 1,200 units, with two 64-unit surface deposits and eight 134-unit deposits inside the mine.
 In each inland iron or coal mine, the two deepest deposits hold the other ore. The first cliffs of each ore keep all eight deposits of their surface ore.
 The nearer iron cliff supplies the bars for the first mine frame, reinforced furnace, anvil and steel batch through the existing smelting recipes.
@@ -2858,7 +2858,7 @@ The Timber support building plan snaps to exposed support points in the player's
 The host saves and sends the player's fitting progress. It checks the stand and materials before spending one Wood from the backpack and setting the support bit at the end of the motion. The crew waits while a player is fitting the support it needs.
 The passage is safe for the first 5 m. Work safely stops before opening a section at 5, 10 or 15 m until its support is fitted,
 and stops at 20 m for steel. Missing earlier timber must be fitted when returning from Dig without supports.
-When work advances the face to 20 m, `Mines.Work` calls `Schematics.ReachTimberLimit` to reveal Steel supports and unlock the Metalworking book.
+When work advances the face to 20 m, `Mines.AdvanceFace` calls `Schematics.ReachTimberLimit` to reveal Steel supports and unlock the Metalworking book.
 
 Dig past the timber limit still requires timber, including at 20 and 25 m. Dig without supports skips fitting timber.
 `Mines.SectionOpened` fires on the host when the first piece of rock is taken from a new 5 m section.

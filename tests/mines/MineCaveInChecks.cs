@@ -10,6 +10,7 @@ internal static class MineCaveInChecks {
     public static void Run(GameData data) {
         Test(CheckACaveInClosesThePassageAndRestoresSafeWork, data);
         Test(CheckTimberLimitCaveInDestroysTheNearestSupportAndInjuresTheCrew, data);
+        Test(CheckWorkersMiningCoveredOreCanBeInjured, data);
         Test(CheckCoveredOreAndSupportsReturnThroughSafeClearing, data);
         Test(CheckIgnoringSafetyDuringClearingCanCauseASecondCaveIn, data);
     }
@@ -88,6 +89,26 @@ internal static class MineCaveInChecks {
         Require(loaded.ThingsOf(ThingKind.Iron).Count == 3 && loaded.Find(deposits[0].Id)?.Remaining == 0
             && loaded.Find(deposits[1].Id) is Thing reclaimed && reclaimed.Remaining == 130 && loaded.Mines.DepositPassage(reclaimed) != null,
             "clearing must uncover the same spent and partly worked deposits without creating or refilling either one");
+    }
+
+    private static void CheckWorkersMiningCoveredOreCanBeInjured(GameData data) {
+        var world = FundedWorld(data);
+        var mine = OpenIronMine(world);
+        Give(world, "steel_pick");
+        SetCaveInRolls(world, .99f, 0);
+        world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+        for (int i = 0; i < 28; i++) ExcavateLayer(world, mine);
+        var passage = new MinePassage(mine);
+        var ore = world.ThingsOf(ThingKind.Iron).Last();
+        TakeEverything(world, world.Add(ThingKind.Chest, passage.At(-3.5f, 2.5f)));
+        var worker = AddWorker(world, passage.At(passage.Depth(ore.Pos)));
+        worker.Tool = "steel_pick";
+        world.Assign(worker, ore);
+        Work(world, 2, () => worker.WorkState == WorkerWorkState.Gathering);
+        Require(worker.WorkState == WorkerWorkState.Gathering, "the worker must be digging ore before the cave-in");
+        WorkMineFace(world, mine);
+        Require(worker.Health == 70 && world.Mines.DepositPassage(ore) == null,
+            "a cave-in must injure a worker digging ore in its path");
     }
 
     private static void CheckIgnoringSafetyDuringClearingCanCauseASecondCaveIn(GameData data) {

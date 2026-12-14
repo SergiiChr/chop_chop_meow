@@ -35,7 +35,9 @@ internal sealed class MineCaveIns(World world) {
             if (world.Ferries.Hides(worker) || !before.Contains(worker.Pos)) continue;
             worker.UnsafeMineWage = true;
             if (after.Contains(worker.Pos)) continue;
-            if (Mines.AtWork(worker, mine)) injuries.Add(new(worker, Injury, WorkerSafetyReaction.Blood));
+            bool digging = Mines.AtWork(worker, mine) || worker.WorkState == WorkerWorkState.Gathering
+                && world.Find(worker.Assignment)?.MineDepositOf == mine.Id;
+            if (digging) injuries.Add(new(worker, Injury, WorkerSafetyReaction.Blood));
             worker.Pos = OpenEdge(worker.Pos, after);
             worker.SurfaceCrossing = default;
             worker.Route.Clear();
@@ -61,8 +63,8 @@ internal sealed class MineCaveIns(World world) {
 
     internal static int DaysSinceIncident(Thing mine, int day) => mine.MineLastIncidentDay == 0 ? -1 : day - mine.MineLastIncidentDay;
 
-    internal static string BoardText(int days, bool onSign = false) => days < 0 ? "No incidents"
-        : onSign ? $"{days} days\nsince the\nlast incident" : $"{days} days since the last incident";
+    internal static string BoardText(int days, bool onBoard = false) => days < 0 ? "No incidents"
+        : onBoard ? $"{days} days\nsince the\nlast incident" : $"{days} days since the last incident";
 
     internal static bool Valid(Thing thing, int day) {
         if (thing.MineLastIncidentDay == 0) return thing.MineRubble == 0;
