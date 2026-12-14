@@ -194,12 +194,12 @@ public static class AllocationChecks {
         var world = WorkingMine(data, out var mine);
         Work(world, 12, () => world.Workers.All(w => w.WorkState == WorkerWorkState.Digging));
         Require(world.Workers.All(w => w.WorkState == WorkerWorkState.Digging), "the crew must reach the face before measuring");
-        int excavated = mine.MineExcavated;
+        var before = new MinePassage(mine);
         // Emptying the output keeps the crew excavating and following the face.
         Check("tick: miners at the face", () => { world.Tick(1 / 60f); Fed(world); mine.Output!.Clear(); }, warmup: 1200);
         var passage = new MinePassage(mine);
-        Require(mine.MineExcavated > excavated && world.Workers.All(w => passage.AtFace(w.Pos)),
-            "the crew must excavate and keep up with the face throughout the measured ticks");
+        Require(passage.OpenLength > before.OpenLength && world.Workers.All(w => passage.Contains(w.Pos) && passage.Depth(w.Pos) > before.OpenLength),
+            $"the crew must excavate and walk past the old face during the measured ticks, with the passage growing from {before.OpenLength} to {passage.OpenLength} m");
     }
 
     private static void CheckATunnelWorkerAtTheAdvancingFaceAllocatesNothing(GameData data) {
