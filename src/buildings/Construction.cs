@@ -301,12 +301,13 @@ public sealed class Construction(World world) {
         foreach (var box in World.Boxes(t)) if (box != null) world.ReleaseIn(box);
         world.S.Orders.RemoveAll(order => order.Signpost == t.Id);
         world.S.Things.Remove(t);
+        if (t.Kind == ThingKind.Hut) world.GeologicalSurveys.CabinRemoved(t.Id);
         if (t.Kind == ThingKind.Toolstation) world.ToolsChanged();
     }
 
     private void RemoveBuilding(Thing t) {
         world.S.Things.Remove(t);
-        if (t.Kind == ThingKind.Hut) world.GeologicalSurveys.Evacuate(t);
+        if (t.Kind == ThingKind.Hut) world.GeologicalSurveys.CabinRemoved(t.Id);
         world.Play("take_down_building", t.Pos);
         if (t.Kind == ThingKind.Toolstation) world.ToolsChanged();
     }

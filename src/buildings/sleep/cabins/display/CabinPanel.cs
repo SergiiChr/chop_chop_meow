@@ -46,14 +46,18 @@ public partial class CabinPanel(PageTools tools, Thing subject) : SleepPage(tool
         var lodging = Style.Text("", 14, Style.Rim, wrap: true);
         lodging.Name = "geologist_cabin_status";
         offer.AddSibling(lodging);
-        live.Watch(() => (Pending: world.GeologicalSurveys.Pending != null, Visit: world.GeologicalSurveys.Visit,
-            CanOffer: world.GeologicalSurveys.CanOffer(thing)), state => {
-            bool staying = state.Visit.Cabin == thing.Id, offered = state.Visit.OfferedCabin == thing.Id;
-            offer.Visible = state.Pending && !offered && state.Visit.Cabin == 0;
+        var surveys = world.GeologicalSurveys;
+        live.Watch(() => {
+            var visit = surveys.Visit;
+            bool offered = visit.OfferedCabin == thing.Id;
+            bool showOffer = visit.Cabin == 0 && !offered && surveys.Pending != null;
+            return (ShowOffer: showOffer, CanOffer: showOffer && surveys.CanOffer(thing), Staying: visit.Cabin == thing.Id, Offered: offered);
+        }, state => {
+            offer.Visible = state.ShowOffer;
             offer.Disabled = !state.CanOffer;
             offer.TooltipText = state.CanOffer ? "" : "The cabin needs an unlocked door and a free place.";
-            lodging.Visible = staying || offered;
-            lodging.Text = staying ? "The geologist is staying here." : "Offered to the geologist.";
+            lodging.Visible = state.Staying || state.Offered;
+            lodging.Text = state.Staying ? "The geologist is staying here." : "Offered to the geologist.";
         });
         RoofBarrelSlot();
         StoreBagGrid(id => world.Holds(thing, id));

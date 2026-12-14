@@ -92,9 +92,9 @@ public sealed class GeologicalSurveys(World world) {
         world.S.GeologistVisit = new(0, cabin.Id, geologist, Visit.LastFailureDay);
     }
 
-    internal void Evacuate(Thing cabin) {
-        if (Visit.Cabin == cabin.Id && Visit.Geologist is Worker geologist) Camp(geologist);
-        else if (Visit.OfferedCabin == cabin.Id) world.S.GeologistVisit = Visit with { OfferedCabin = 0 };
+    internal void CabinRemoved(int cabin) {
+        if (Visit.Cabin == cabin && Visit.Geologist is Worker geologist) Camp(geologist);
+        else if (Visit.OfferedCabin == cabin) world.S.GeologistVisit = Visit with { OfferedCabin = 0 };
     }
 
     private void Camp(Worker geologist) {
