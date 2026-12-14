@@ -2744,7 +2744,7 @@ It lowers its head once it can reach the leaves and waits three in-game days aft
 A nearby player on a clear stretch of dry ground draws it away from roaming or foraging.
 It turns toward the player, braces, then charges along that line. Its tusks hurt a player they reach, and it pauses before moving again.
 Pellets hit the same parts of the boar the aim dot picks. A hit makes it reel, and a fatal hit leaves it where it fell.
-The host saves and sends each boar that leaves its route, including its location, health and current action.
+The host saves the location, health and current action of each boar that leaves its route, and sends them when a player is on the Badlands surface.
 
 ### Saltpeter
 

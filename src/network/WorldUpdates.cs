@@ -138,7 +138,8 @@ public sealed class WorldUpdates {
                 KeepCrossing(snapshot, -w.Id, new CrossingRange(crossing.Start, crossing.End, w.SurfaceCrossing.MovingOn), w.Pos);
         }
         foreach (var w in s.Wolves) Write(snapshot, new EntryKey(EntryKey.Wolf, w.Id), w, UpdateJson.Default.Wolf);
-        foreach (var boar in s.Boars) Write(snapshot, new EntryKey(EntryKey.Boar, boar.Id), boar, UpdateJson.Default.BadlandsBoar);
+        if (s.Boars.Count > 0 && HasBadlandsPlayer(s))
+            foreach (var boar in s.Boars) Write(snapshot, new EntryKey(EntryKey.Boar, boar.Id), boar, UpdateJson.Default.BadlandsBoar);
         foreach (var o in s.Orders) Write(snapshot, new EntryKey(EntryKey.Order, o.Id), o, UpdateJson.Default.TradeOrder);
         foreach (var f in s.Ferries) Write(snapshot, new EntryKey(EntryKey.Ferry, f.Id), f, UpdateJson.Default.FerryState);
         foreach (var p in s.Players) {
@@ -157,6 +158,13 @@ public sealed class WorldUpdates {
         }
         last = snapshot;
         return snapshot;
+    }
+
+    /// <summary>Boars keep moving on the host while everyone is elsewhere. The window only draws them from the Badlands surface.</summary>
+    private static bool HasBadlandsPlayer(SaveState state) {
+        foreach (var player in state.Players)
+            if (player.CaveFloor == null && BadlandsTerrain.Contains(player.Pos)) return true;
+        return false;
     }
 
     private void KeepCrossing(Snapshot snapshot, int actor, CrossingRange range, Godot.Vector2 at) {
