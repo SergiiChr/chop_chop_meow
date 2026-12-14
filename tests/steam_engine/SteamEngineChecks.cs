@@ -15,6 +15,7 @@ internal static class SteamEngineChecks {
         Test(CheckOnlyASkilledWorkerCanFinishAPausedEngine, data);
         Test(CheckTheInstalledEngineRunsForOnlyAsLongAsBothSuppliesLast);
         Test(CheckTheEngineModelsFitTheirTriangleCeiling);
+        Test(CheckFittingTheBaseAllocatesNothingPerTick, data);
     }
 
     private static void CheckTheWorkshopRequiresTheSteamTechnologyReadMilestone(GameData data) {
@@ -112,6 +113,17 @@ internal static class SteamEngineChecks {
         Require(!slot.Remove(full) && slot.Installed, "A full backpack should leave the engine fitted.");
         Require(slot.Remove(items) && !slot.Installed && items[SteamEngines.Item] == 2 && slot.Run(items, 1, .25f, .5f) == 0,
             "Removing the engine should return the item and stop power.");
+    }
+
+    private static void CheckFittingTheBaseAllocatesNothingPerTick(GameData data) {
+        var world = EmptyWorld(data);
+        var workshop = WorkshopSteps.BuildWorkshop(world);
+        LearnSteamTechnology(world);
+        StartAssembly(world, workshop);
+        WorkshopSteps.Deliver(world, workshop, "steel_sheet", 2);
+        world.SteamEngines.Toggle(workshop);
+        AllocationChecks.Check("tick: fitting the Steam engine base", () => { world.Tick(1 / 60f); Fed(world); }, runs: 100);
+        Require(workshop.WorkshopWork is { Step: 0, Progress: > .6f }, "The player should spend the measured ticks fitting the base.");
     }
 
     private static void CheckTheEngineModelsFitTheirTriangleCeiling() {

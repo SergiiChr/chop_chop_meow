@@ -14,6 +14,7 @@ internal sealed class SteamEngineShape {
     private static readonly TorusMesh rim = new() { InnerRadius = .246f, OuterRadius = .32f, Rings = 12, RingSegments = 6 };
     private static readonly TorusMesh lightRim = new() { InnerRadius = .246f, OuterRadius = .32f, Rings = 10, RingSegments = 4 };
     private readonly Node3D bed, cylinder, flywheel, fittings;
+    private int shown = 4;
 
     internal Node3D Root { get; }
 
@@ -45,6 +46,8 @@ internal sealed class SteamEngineShape {
     }
 
     internal void ShowCompletedSteps(int steps) {
+        if (shown == steps) return;
+        shown = steps;
         Root.Visible = steps >= 0;
         bed.Visible = steps >= 1;
         cylinder.Visible = steps >= 2;

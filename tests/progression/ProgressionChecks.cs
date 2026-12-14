@@ -79,6 +79,10 @@ public static class ProgressionChecks {
                     grew |= (mold.HeavyPart == null ? have : heavyCastings).Add(item);
                     grew |= have.Add(IndustrialCokeFurnace.Waste);
                 }
+            // This checks the material chain once the settlement has read the progression book.
+            if (built.Contains(ThingKind.Workshop)
+                && data.WorkshopProjects[SteamEngines.Item].Steps.All(step => step.Materials.Keys.All(have.Contains)))
+                grew |= have.Add(SteamEngines.Item);
             if (built.Contains(ThingKind.Pile) && have.Any(data.IsFood)) grew |= have.Add("fertilizer");
             // Seeds are bought with berry money to start the first plot.
             if (built.Contains(ThingKind.Farm)) {
