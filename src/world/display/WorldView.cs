@@ -931,6 +931,7 @@ public partial class WorldView : Node3D {
                         ? RayMangroveCut(origin, direction, stumpRoots, out d)
                     : PropOf(drawn.Id) is HeavyCarryProp load ? load.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is FallenTrunkProp fallen ? fallen.Pick(origin, direction, out d)
+                    : PropOf(drawn.Id) is LooseProp { PickBounds: Aabb bounds } loose ? RayLoose(origin, direction, loose, bounds, out d)
                     : PropOf(drawn.Id) is BoatProp boat ? RayBoat(origin, direction, boat, out d)
                     : PropOf(drawn.Id) is CaveBlockageProp blockage ? RayBlockage(origin, direction, blockage, out d)
                     : (t.Kind is ThingKind.Tunnel or ThingKind.TunnelSpot) && PropOf(drawn.Id) is TunnelMarkerProp marker
@@ -960,6 +961,11 @@ public partial class WorldView : Node3D {
             var at = origin + direction * hit;
             if (at.Y >= StandsAt(new Vector2(at.X, at.Z)).Y) (wideTreeBase, wideTreeBaseDistance) = (live, hit);
         }
+    }
+
+    private static bool RayLoose(Vector3 origin, Vector3 direction, LooseProp prop, Aabb bounds, out float distance) {
+        var into = prop.Body.GlobalTransform.AffineInverse();
+        return RayBox(into * origin, into.Basis * direction, bounds, out distance);
     }
 
     private static bool IsStumpOfTrunk(Thing? stump, Thing? trunk) => stump is { Kind: ThingKind.Stump, OfTree: > 0 }

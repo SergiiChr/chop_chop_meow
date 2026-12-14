@@ -24,8 +24,10 @@ public partial class Game {
         var boards = Hosted.ThingsOf(ThingKind.LoosePlanks).Single(t => t.Pos == log.Pos);
         Require(boards.Remaining == 20 && guest.Backpack["wood"] == wood && guest.Backpack["planks"] == planks,
             "the cut should make one stack of planks where the Log lay");
+        Signal("saw-boards-checked");
         await Signaled("saw-cut");
-        RemoveThings(Hosted, t => t == boards);
+        Require(Hosted.Find(boards.Id) == null && guest.Backpack["planks"] == planks + 20, "the guest should pick up the boards from the shared world");
+        Drop(guest, "planks", 20);
         Drop(guest, HandheldSaw.Item);
         SetHotbarSlot(guest, 8, slot);
         Warp(guest, original);
@@ -45,6 +47,10 @@ public partial class Game {
         await Until(() => world.Find(id) == null && world.ThingsOf(ThingKind.LoosePlanks).Any(t => t.Pos == at && t.Remaining == 20),
             "the guest seeing the planks arrive from the host", 18);
         await ReleaseGather(held);
+        await Signaled("saw-boards-checked");
+        int planks = world.Backpack["planks"];
+        await RightClick(at + Vector2.Right * 1.05f, .10f);
+        await Until(() => world.Backpack["planks"] == planks + 20, "picking up the planks by their visible end", 6);
         await KeyStroke(Key.Key1 + active);
         Signal("saw-cut");
     }
