@@ -107,6 +107,9 @@ The season and its day come from the same world clock that a save keeps and the 
 `World.SeasonChanged` runs on the simulation's first tick in a new season, after the clock advances and before dawn and outdoor work.
 When a world is started, loaded or received from the server, its current season is available from `World.Season`.
 The window reads that season for the clock and landscape.
+At winter dawn `Farms.ApplySeason` kills growing and ripe crops through `Farms.Damage` before anyone can harvest them.
+The same rule applies when an authoritative world loads a winter save.
+`World.BerriesAvailable` keeps berries out of gathering during winter. The resource count and the bush's visible fruit follow `World.ResourceStock`.
 
 ### Interface parts
 
@@ -2515,7 +2518,7 @@ The ground dressing clears meadow plants across the square.
 `Farm` in `GameTables` sets what sows it, how many days the wheat grows, how many working days the harvest takes and what it yields.
 
 `Thing.FarmStage` is `Fallow`, `Growing`, `Ripe`, `Dead`, `Spoiled` or `Uprooted`.
-A fallow plot sows itself from its own inventory.
+A fallow plot sows itself from its own inventory outside winter. A plot cleared during winter can hold the next sowing until spring.
 The water slot stores up to 10 liters, which supply one day of growth.
 A ripe plot keeps any water left for the next crop, and its panel hides the water slot and fill bar.
 The area of dark soil on the bare plot or its tilled rows follows the water level, including the liter in use.

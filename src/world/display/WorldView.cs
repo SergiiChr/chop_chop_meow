@@ -1970,13 +1970,14 @@ public partial class WorldView : Node3D {
             var prop = PropFor(t);
             if (RecoveryBoxObscuresFall(t)) { Show(prop, false); continue; }
             // Most of an explored valley is out of sight, drawn as it was last seen.
-            // That only changes when it is seen again, by this player or another, or when night falls or lifts,
+            // That changes when it is seen again, by this player or another, or when night or the season changes,
             // so such a thing is settled once and then left alone: only what is in sight is drawn every frame.
             bool live = everything || InSight(t);
             // The look records details remembered in fog and whether a cabin's windows light up at night.
             float progress = t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage
                 : t.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.WolfCorpse || t.IsDug ? t.Progress : 0;
-            var look = (t.Pos, t.Remaining, progress, t.MineStage, t.PierStage, t.FarmStage,
+            int remaining = World.ResourceStock(t);
+            var look = (t.Pos, remaining, progress, t.MineStage, t.PierStage, t.FarmStage,
                 t.Compost, t.Kind == ThingKind.Hut && dark, live);
             if (!live && prop.Seen && prop.Look == look) continue;
             Show(prop, true);
@@ -1985,7 +1986,7 @@ public partial class WorldView : Node3D {
             bool watched = live && prop.Seen && prop.Look.Live;
             // Preview distant shapes and positions without replacing the small details the overhead view remembers.
             bool closeDetails = live && (!firstPerson || World.Sees(t.Pos));
-            Animate(prop, t, live ? dt : SettleSeconds, closeDetails, watched && closeDetails);
+            Animate(prop, t, remaining, live ? dt : SettleSeconds, closeDetails, watched && closeDetails);
             prop.Look = look;
         }
         sawFrom = World.Player;
@@ -2203,11 +2204,11 @@ public partial class WorldView : Node3D {
     /// A thing that is not <paramref name="live"/> is out of sight: it is drawn as remembered, with nothing that only shows while someone watches.
     /// A change plays out only when the player <paramref name="watched"/> the thing before it; otherwise the thing shows as it now is.
     /// </summary>
-    private void Animate(Prop prop, Thing t, float dt, bool live, bool watched) {
+    private void Animate(Prop prop, Thing t, int remaining, float dt, bool live, bool watched) {
         bool first = !prop.Seen, shaking = prop.Shake > 0;
         prop.Plumbing?.Show(t.ShowsPlumbing);
         // Most things in sight stand still: one that is neither shaking nor holding more or less than when last drawn needs no writing to.
-        bool still = !first && !shaking && prop.Look.Remaining == t.Remaining;
+        bool still = !first && !shaking && prop.Look.Remaining == remaining;
         prop.Seen = true;
         prop.Shake = Math.Max(0, prop.Shake - dt * ShakeFades);
         float wobble = prop.Shake * MathF.Sin(Elapsed * 34);
@@ -2332,7 +2333,7 @@ public partial class WorldView : Node3D {
                 break;
             case BushProp bush:
                 if (still) break;
-                int berryStage = WorldModels.BerryStage(t);
+                int berryStage = WorldModels.BerryStage(remaining);
                 bush.Fruit.Visible = berryStage > 0;
                 if (berryStage > 0) bush.Fruit.Mesh = bush.Stages[berryStage - 1];
                 prop.Body.Scale = new Vector3(1 + wobble * .04f, 1 - wobble * .03f, 1 + wobble * .04f);

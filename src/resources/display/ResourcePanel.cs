@@ -14,7 +14,7 @@ public partial class ResourcePanel(PageTools tools, Thing subject) : ThingPage(t
         stock.AddThemeConstantOverride("separation", 8);
         AddChild(stock);
         if (thing.Kind == ThingKind.Water) StockSlot(stock, Water.Liquid, null);
-        else StockSlot(stock, World.ResourceItem(thing), () => thing.Remaining);
+        else StockSlot(stock, World.ResourceItem(thing), () => world.ResourceStock(thing));
         if (thing.Kind == ThingKind.LeafSpot) StockSlot(stock, TreePlanting.Acorn, () => LeafSpots.Acorns(thing));
 
         if (TreePlanting.NeedsWater(thing)) TreeWater();

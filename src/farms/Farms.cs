@@ -9,6 +9,7 @@ public sealed class Farms(World world) {
     public const int LitersPerDay = 10;
     public const string OrganicWaste = "organic_waste";
     public const int WastePerCleanup = World.CompostBatch;
+    internal const string WinterSowing = "Seeds and fertilizer wait until spring.";
     internal const int RipeLook = 4, FirstRemainsLook = 5, LastRemainsLook = 7;
     private GameData Data => world.Data;
     private float SecondsPerLiter => Data.DaySeconds / LitersPerDay;
@@ -36,6 +37,11 @@ public sealed class Farms(World world) {
         return true;
     }
 
+    internal void ApplySeason(Season season) {
+        if (season != Season.Winter) return;
+        foreach (var farm in world.ThingsOf(ThingKind.Farm)) Damage(farm, FarmStage.Dead);
+    }
+
     /// <summary>What the plot shows, from bare soil through ripe wheat and the three kinds of remains.</summary>
     public int CropLook(Thing farm) => farm.FarmStage switch {
         FarmStage.Ripe => RipeLook,
@@ -47,6 +53,7 @@ public sealed class Farms(World world) {
     };
 
     internal void Tick(Thing farm, float dt) {
+        if (world.Season == Season.Winter) return;
         if (farm.FarmStage == FarmStage.Fallow && farm.Inventory.Has(Data.Farm.Sow)) {
             farm.Inventory.Spend(Data.Farm.Sow);
             farm.FarmStage = FarmStage.Growing;

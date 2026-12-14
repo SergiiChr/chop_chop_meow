@@ -18,8 +18,8 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
         var track = new StageTrack(nodes); AddChild(track);
         var status = Style.Text("", 14, Style.Rim, wrap: true); status.Name = "farm_status"; AddChild(status);
         live.Watch(() => Farms.Damaged(thing.FarmStage) ? -1 : thing.FarmStage == FarmStage.Ripe ? 3 : Math.Min(2, world.Farms.CropLook(thing)), track.At);
-        live.Watch(() => (thing.FarmStage, HoursUntilRipe(), world.Farms.Dry(thing), CleanupBlocked()), now => {
-            var (stage, hours, dry, blocked) = now;
+        live.Watch(() => (thing.FarmStage, HoursUntilRipe(), world.Farms.Dry(thing), CleanupBlocked(), world.Season), now => {
+            var (stage, hours, dry, blocked, season) = now;
             status.AddThemeColorOverride("font_color", Farms.Damaged(stage) ? Style.Warn : Style.Rim);
             status.Text = stage switch {
                 FarmStage.Growing when dry => $"Needs water · {Until(hours)} of growth left",
@@ -28,6 +28,7 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
                 FarmStage.Dead => DamageStatus("Dead crops", blocked),
                 FarmStage.Spoiled => DamageStatus("Spoiled crops", blocked),
                 FarmStage.Uprooted => DamageStatus("Uprooted crops", blocked),
+                _ when season == Season.Winter => Farms.WinterSowing,
                 _ => "Sows once seeds and fertilizer are in"
             };
         });
