@@ -9,10 +9,13 @@ internal sealed partial class MinePassageView : Node3D {
     private static readonly ShaderMaterial Rock = RockMaterial();
     private static readonly Aabb PassageBounds = MineShape.Passage.GetAabb();
     internal static readonly Aabb FaceBounds = MineShape.WorkingFace.GetAabb();
+    private static readonly Material Timber = Wood("805c42");
 
     private readonly Node3D face;
     private readonly MeshInstance3D passage, faceRock;
     private readonly OmniLight3D light;
+    private readonly (Node3D Frame, MeshInstance3D Header)[] timber = new (Node3D, MeshInstance3D)[MineSupports.LastSupport / MineSupports.Interval];
+    private int shownTimber = -1;
     private float length;
     private bool cut;
 
@@ -23,10 +26,31 @@ internal sealed partial class MinePassageView : Node3D {
         faceRock.SetInstanceShaderParameter(WorkingFace, true);
         light = WorldModels.Light(face, new Vector3(0, 1.7f, 1.45f), 4.6f);
         light.LightColor = new Color("d2bda0");
-        Update(MinePassage.StarterLength, false, false);
+        for (int i = 0; i < timber.Length; i++) {
+            int depth = (i + 1) * MineSupports.Interval;
+            var frame = Pivot(this, new Vector3(0, 0, .18f - depth));
+            const float post = .23f, top = MinePassage.Ceiling - .12f;
+            const float span = MinePassage.HalfWidth - post * .5f;
+            for (int side = -1; side <= 1; side += 2)
+                Box(frame, new Vector3(post, top, post), new Vector3(side * span, top * .5f, 0), Timber);
+            var header = Box(frame, new Vector3(2 * MinePassage.HalfWidth, post, post), new Vector3(0, top, 0), Timber);
+            timber[i] = (frame, header);
+        }
+        Update(MinePassage.StarterLength, false, false, 0);
     }
 
-    public void Update(float openLength, bool cutaway, bool occupied) {
+    public void Warm() {
+        timber[0].Frame.Visible = true;
+    }
+
+    public void Update(float openLength, bool cutaway, bool occupied, int installed) {
+        if (shownTimber != installed || cut != cutaway) {
+            shownTimber = installed;
+            for (int i = 0; i < timber.Length; i++) {
+                timber[i].Frame.Visible = (installed & (1 << i)) != 0;
+                timber[i].Header.Visible = !cutaway;
+            }
+        }
         if (length != openLength) {
             length = openLength;
             passage.CustomAabb = new Aabb(PassageBounds.Position with { Z = -length }, PassageBounds.Size with { Z = length });

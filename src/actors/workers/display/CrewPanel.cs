@@ -95,7 +95,8 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
         var status = Style.Text("", 13, Style.Tan); status.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; status.ClipText = true; text.AddChild(status);
         var (carry, carried) = ItemSlot.Create($"carry_{w.Id}", KitSlot); carry.MouseFilter = Control.MouseFilterEnum.Ignore; top.AddChild(carry);
         var (tool, _) = ItemSlot.Create($"tool_{w.Id}", KitSlot); tool.MouseFilter = Control.MouseFilterEnum.Ignore; top.AddChild(tool);
-        var wage = Style.Pill($"{w.Wage} /day", Style.BeigePill, Style.Ink, 13); wage.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; top.AddChild(wage);
+        var wage = Style.Pill("", Style.BeigePill, Style.Ink, 13); wage.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; top.AddChild(wage);
+        live.Watch(() => w.WageDue, due => wage.Text = $"{due} /day");
         ShowMedicalLeave(w, column, $"medical_leave_{w.Id}");
         var medical = Style.Pill(TemperatureRescue.MedicalDuty, Style.BlueTag, Style.Rim, 12);
         medical.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
@@ -166,7 +167,11 @@ public partial class WorkerPanel(PageTools tools, Worker? w, PageHeader? header 
         var tier = Style.Pill(w.Tier.ToString(), Style.BlueTag, Style.Rim, 13);
         tier.Name = "worker_tier"; tier.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         pageHeader.AddAction(tier);
-        var wage = Style.Pill($"{w.Wage} /day", Style.Tag(Style.Brick), Style.Rim, 13); wage.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; wage.MouseFilter = Control.MouseFilterEnum.Pass; wage.TooltipText = "Daily wage";
+        var wage = Style.Pill("", Style.Tag(Style.Brick), Style.Rim, 13); wage.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; wage.MouseFilter = Control.MouseFilterEnum.Pass;
+        live.Watch(() => (w.WageDue, w.UnsafeMineWage), due => {
+            wage.Text = $"{due.WageDue} /day";
+            wage.TooltipText = due.UnsafeMineWage ? "Double wages due at dawn for time inside an unsafe mine" : "Daily wage";
+        });
         pageHeader.AddAction(wage);
         var well = Well(new VBoxContainer()); well.AddThemeConstantOverride("separation", 10);
         var slots = new HBoxContainer(); slots.AddThemeConstantOverride("separation", 14); well.AddChild(slots);

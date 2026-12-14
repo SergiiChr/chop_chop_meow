@@ -2523,7 +2523,7 @@ public partial class WorldView : Node3D {
                 : t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage
                 : t.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.WolfCorpse || t.IsDug ? t.Progress : t.Kind == ThingKind.MountainStairs ? (int)t.MountainStairStage : 0;
             int crop = t.Kind == ThingKind.Farm ? World.Farms.CropLook(t) : 0;
-            var look = (t.Pos, t.Remaining, progress, t.MineStage, t.MineExcavated, t.PierStage, crop,
+            var look = (t.Pos, t.Remaining, progress, t.MineStage, t.MineExcavated, t.MineTimberSupports, t.PierStage, crop,
                 t.Compost, t.Kind == ThingKind.Hut && dark, live);
             // Hoofprints can fade with the clock even when the crop is drawn as last seen.
             if (prop is FarmProp farm) {
@@ -3303,9 +3303,10 @@ public partial class WorldView : Node3D {
                 bool finished = t.MineStage == MineStage.Open;
                 bool inside = IsShownMine(t);
                 var passage = new MinePassage(t);
-                mine.Passage.Update(passage.OpenLength, inside && !FirstPerson, inside);
+                mine.Passage.Update(passage.OpenLength, inside && !FirstPerson, inside, t.MineTimberSupports);
                 mine.Outline.Visible = !finished && !inside;
                 mine.Supplies.Visible = t.MineStage == MineStage.Supplied && !inside;
+                mine.SupplyTimber.Visible = mine.Supplies.Visible || finished && live && t.Inventory[MineSupports.Timber] > 0;
                 mine.Frame.Visible = finished || stageShare > 0;
                 mine.Frame.Scale = new Vector3(1, finished ? 1 : Math.Max(.05f, stageShare), 1);
                 mine.Fire.Visible = finished && live;

@@ -63,11 +63,17 @@ public partial class MinePanel(PageTools tools, Thing subject) : ThingPage(tools
                 ore.Text = state.HasOre ? "Mine exposed ore deposits with a pickaxe."
                     : state.FullyExcavated ? "The mine is exhausted." : "Excavate farther to expose ore deposits.";
             });
+            Safety();
             var row = Well(new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center });
+            row.AddThemeConstantOverride("separation", 28);
+            Supply(row);
+            var output = new VBoxContainer();
+            row.AddChild(output);
+            output.AddChild(Style.WellLabel("Stone output"));
             var (cell, count) = ItemSlot.Create("output_stone", 64);
             cell.Icon = Icons.Of("stone");
             cell.AddThemeStyleboxOverride("normal", Style.SlotWanted);
-            row.AddChild(cell);
+            output.AddChild(cell);
             moves.TakeCell(cell, thing.Output!, "stone", thing);
             live.Watch(() => thing.Output!["stone"], drawn => {
                 count.SetStack(drawn, -1);
@@ -76,8 +82,55 @@ public partial class MinePanel(PageTools tools, Thing subject) : ThingPage(tools
                 else ItemTooltip.SetPreview(cell, world.Data, "stone", status: status);
             });
             live.Add(() => hats.Refresh(world, thing, Mines.AtWork));
-
         }
         JobButtons();
+    }
+
+    private void Safety() {
+        var safety = new OptionButton { Name = "mine_safety", FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 40) };
+        safety.AddItem("Work safely", (int)MineSafety.WorkSafely);
+        safety.AddItem("Dig past the timber limit", (int)MineSafety.DigPastTimberLimit);
+        safety.AddItem("Dig without supports", (int)MineSafety.DigWithoutSupports);
+        safety.ItemSelected += index => world.Mines.SetSafety(thing, (MineSafety)safety.GetItemId((int)index));
+        AddLabel("Ignore safety", 16);
+        AddChild(safety);
+        live.Add(() => {
+            int selected = (int)thing.MineSafety;
+            if (safety.Selected != selected) safety.Selected = selected;
+        });
+        var explanation = Style.Wrapped("", 14, Style.Beige);
+        explanation.Name = "mine_safety_detail";
+        AddChild(explanation);
+        live.Watch(() => thing.MineSafety, mode => explanation.Text = mode switch {
+            MineSafety.WorkSafely => "The crew fits timber supports every 5 m. At 20 m, steel supports are needed.",
+            MineSafety.DigPastTimberLimit => "Timber supports past 20 m carry a 5% collapse chance per new section. Any worker inside earns double wages for the day.",
+            _ => "Past the supported stretch, each new section carries a 30% collapse chance. Any worker inside earns double wages for the day."
+        });
+        var stop = Style.Wrapped("", 14, Style.Warn);
+        stop.Name = "mine_support_stop";
+        AddChild(stop);
+        live.Watch(() => world.Mines.SupportBlock(thing), reason => {
+            stop.Visible = reason != null;
+            stop.Text = reason ?? "";
+        });
+    }
+
+    private void Supply(HBoxContainer row) {
+        const string item = MineSupports.Timber;
+        var supply = new VBoxContainer();
+        row.AddChild(supply);
+        supply.AddChild(Style.WellLabel("Supply"));
+        var (cell, count) = ItemSlot.Create("support_supply", 64);
+        cell.Icon = Icons.Of(item);
+        cell.AddThemeStyleboxOverride("normal", Style.SlotWanted);
+        supply.AddChild(cell);
+        moves.TakeCell(cell, thing.Inventory, item, thing, held => held.Stack is { Box: 0, Item: item },
+            (good, units) => world.Mines.Supply(thing, good, units));
+        live.Watch(() => thing.Inventory[item], stock => {
+            count.SetStack(stock, -1);
+            const string status = "Wood for timber supports";
+            if (stock > 0) ItemTooltip.Set(cell, world, item, status: status, controls: StationSlots.SlotHint);
+            else ItemTooltip.SetPreview(cell, world.Data, item, status: status, controls: StationSlots.SlotHint);
+        });
     }
 }

@@ -12,6 +12,7 @@ using static WorkerSteps;
 /// <summary>Simulation checks for mines: marking, building, supplying and mining one, and the end goal's mines.</summary>
 public static class MineChecks {
     public static void Run(GameData data) {
+        Test(CheckSafeMineStopsAtFiveMetresWithoutASupport, data);
         Test(CheckMineSitesAlignWithCliffs, data);
         Test(CheckMinedStoneOutputReceivesOnlyExcavatedStone, data);
         Test(CheckMinesAreMarkedAtCliffsOnceEach, data);
@@ -30,7 +31,21 @@ public static class MineChecks {
         Test(CheckAFullyExcavatedMineStopsAtItsLastLayer, data);
         Test(CheckExcavatingExposesAnIndividualOreDeposit, data);
         MineOreChecks.Run(data);
+        MineSupportChecks.Run(data);
         Test(CheckEndGoalsWantAWorkingMineOnEveryOre, data);
+    }
+
+    private static void CheckSafeMineStopsAtFiveMetresWithoutASupport(GameData data) {
+        var world = FundedWorld(data);
+        var mine = MarkMine(world);
+        OpenMine(mine);
+        Give(world, "steel_pick", 1);
+        for (int i = 0; i < 8; i++) MineOreSteps.ExcavateLayer(world, mine);
+        var passage = new MinePassage(mine);
+        Require(passage.OpenLength == 5, "the shallow start must reach the first support");
+        world.Player = passage.At(4.2f);
+        Require(world.Mines.WorkBlock(mine)?.Contains("support") == true,
+            "a mine with empty Supply must stop before the first unsupported section");
     }
 
     private static void CheckMineSitesAlignWithCliffs(GameData data) {
@@ -292,10 +307,10 @@ public static class MineChecks {
         var world = FundedWorld(data);
         var mine = MarkMine(world); OpenMine(mine);
         var miner = Staff(world, mine, JobKind.Mine);
-        miner.Tool = "steel_pick"; miner.Bag.Add("wood", 6);
+        miner.Tool = "steel_pick"; miner.Bag.Add("berries", 6);
         Work(world, 20);
-        Require(miner.Bag["wood"] == 6 && mine.Output!.Count == 0 && miner.WorkState != WorkerWorkState.Digging,
-            $"a miner holding wood nothing takes should not mine: {miner.Status}, the mine holds {mine.Output!.Count}");
+        Require(miner.Bag["berries"] == 6 && mine.Output!.Count == 0 && miner.WorkState != WorkerWorkState.Digging,
+            $"a miner holding berries nothing takes should not mine: {miner.Status}, the mine holds {mine.Output!.Count}");
     }
 
     private static void CheckFullMineUnloadsIntoAPackingStationPackingStone(GameData data) {
@@ -339,6 +354,7 @@ public static class MineChecks {
         var mine = MarkMine(world);
         OpenMine(mine);
         Give(world, "steel_pick", 1);
+        world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
         var inward = -Cliff.Of(ThingKind.Iron).Face;
         world.Player = mine.Pos + inward * 4.5f;
         int stone = 0;
