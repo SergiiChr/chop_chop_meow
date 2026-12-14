@@ -936,7 +936,8 @@ public partial class WorldView : Node3D {
                     : (t.Kind is ThingKind.Tunnel or ThingKind.TunnelSpot) && PropOf(drawn.Id) is TunnelMarkerProp marker
                         ? marker.Pick(origin, direction, out d)
                         : RayHits(origin - Vector3.Up * RestsAt(t).Y, direction, World.Diary.At(t), hits, out d);
-            if (hit && d < nearest) {
+            // The stump's exposed cut stays selectable where the nearby fallen trunk overlaps it in the camera.
+            if (hit && (IsStumpOfTrunk(t, best) || d < nearest && !IsStumpOfTrunk(best, t))) {
                 nearest = d;
                 best = t;
             } else if (t.Kind == ThingKind.Stump) PickMangroveRoots(drawn, t);
@@ -960,6 +961,9 @@ public partial class WorldView : Node3D {
             if (at.Y >= StandsAt(new Vector2(at.X, at.Z)).Y) (wideTreeBase, wideTreeBaseDistance) = (live, hit);
         }
     }
+
+    private static bool IsStumpOfTrunk(Thing? stump, Thing? trunk) => stump is { Kind: ThingKind.Stump, OfTree: > 0 }
+        && trunk is { Kind: ThingKind.FallenTrunk } && stump.OfTree == trunk.OfTree;
 
     private static Hit TrunkPickHeight(Hit trunk, bool firstPerson) =>
         firstPerson ? trunk : trunk with { Top = Math.Min(trunk.Top, StumpHeight) };

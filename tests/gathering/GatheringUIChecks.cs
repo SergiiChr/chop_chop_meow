@@ -343,6 +343,7 @@ public partial class Game {
         var stump = world.Things.Single(t => t.Kind == ThingKind.Stump && t.Pos == tree.Pos);
         Require(view.PropOf(stump.Id) is DugProp { Shown: true }, "The stump must stand under the toppling tree.");
         await Until(() => view.Departing == 0, "the felled tree fading away over its stump", 4);
+        Require(view.Pick(view.Screen(stump.Pos, .2f))?.Id == stump.Id, "the stump should still pick at its cut face once the fallen trunk comes to rest");
         int soundsBefore = sounds.Played;
         point = RightPress(stump.Pos);
         await Until(() => stump.Progress > 0 && view.PlayerAnimation == ActorAction.Dig && (sounds.Heard("dig_earth", soundsBefore) || sounds.Heard("dig_toss", soundsBefore)), "holding RMB on a stump digging at it with the shovel, heard in the soil", 6);
