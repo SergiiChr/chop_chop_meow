@@ -13,10 +13,11 @@ namespace ChopChopMeow;
 internal sealed class TerrainView {
     private static readonly StringName Traffic = "traffic", Gravel = "gravel", CoastalTide = "coastal_tide";
     private static readonly StringName OverheadMountainCutaway = "overhead_mountain_cutaway";
+    private static readonly StringName VolcanoCraterCutaway = "volcano_crater_cutaway";
     private static readonly StringName StairCutaways = "stair_cutaways", StairCutawayCount = "stair_cutaway_count";
     private readonly Vector4[] stairCutaways = new Vector4[6];
     private int stairCutawayCount;
-    private bool overheadMountainCutaway;
+    private bool overheadMountainCutaway, volcanoCraterCutaway;
     private readonly Rid materialRid;
     private readonly Node3D target;
     // RenderingServer uniforms take RIDs, so retain the texture resources for their lifetime.
@@ -148,6 +149,8 @@ internal sealed class TerrainView {
         RenderingServer.MaterialSetParam(materialRid, "map_span", (float)span);
         RenderingServer.MaterialSetParam(materialRid, "woods_reach", WoodsReach);
         RenderingServer.MaterialSetParam(materialRid, "woods_band", WoodsBand);
+        RenderingServer.MaterialSetParam(materialRid, "volcano_crater", WorldView.To3(VolcanoCrater.Center, VolcanoCrater.CenterHeight));
+        RenderingServer.MaterialSetParam(materialRid, "volcano_crater_out", VolcanoCrater.TowardValley);
         Use("beds", BedMap.Bake(new Vector2(-regionSize, -regionSize), span));
         // The shader's tunnel cut-outs hold exactly one entry per cliff.
         if (Cliff.All.Length != 5) throw new InvalidOperationException($"Terrain3D mine cut-outs expect 5 cliffs, not {Cliff.All.Length}.");
@@ -235,6 +238,13 @@ internal sealed class TerrainView {
         RenderingServer.MaterialSetParam(materialRid, OverheadMountainCutaway, show);
     }
 
+    /// <summary>Opens only the foreground rock that obscures the crater floor at play distance.</summary>
+    internal void SetVolcanoCraterCutaway(bool show) {
+        if (show == volcanoCraterCutaway) return;
+        volcanoCraterCutaway = show;
+        RenderingServer.MaterialSetParam(materialRid, VolcanoCraterCutaway, show);
+    }
+
     /// <summary>Shows nearby carved mountain stairs through only the rock between them and the overhead camera.</summary>
     internal void SetStairCutaway(bool overhead, Vector2 at) {
         Span<Vector4> closest = stackalloc Vector4[stairCutaways.Length];
@@ -303,6 +313,7 @@ internal sealed class TerrainView {
             foreach (var segment in mountainStairCuts)
                 if (segment.Base.DistanceSquaredTo(at) < MountainStairSegment.CutReach * MountainStairSegment.CutReach)
                     rock = Math.Min(rock, segment.CutHeight(at, original));
+            if (VolcanoCrater.FloorAt(at).HasValue) rock = original;
             data.Call("set_height", To3(at), rock);
         }
         data.Call("update_maps", HeightMaps);

@@ -97,7 +97,7 @@ public partial class Game : Node, IGameFlow {
             view = new WorldView {
                 World = world,
                 Sounds = sounds,
-                EnvironmentReview = Launch.Has("--environment-review"),
+                EnvironmentReview = Launch.Has("--environment-review") || Launch.Value("--volcano-crater") == "built",
                 HideMarkers = Launch.Has("--showcase") && Launch.Has("--hide-ui"),
             };
             AddChild(view);

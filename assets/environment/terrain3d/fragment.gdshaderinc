@@ -11,6 +11,16 @@
         if (valley > 0.2 + 0.45 * grain) discard;
     }
 
+    // From inside the crater, keep the floor and distant rim, opening rock in front of the player and deposits.
+    if (volcano_crater_cutaway && !IN_SHADOW_PASS && v_vertex.y > volcano_crater.y + 0.85 && cutaway_back.y > 0.05) {
+        vec2 back_per_metre = cutaway_back.xz / cutaway_back.y;
+        vec2 floor_at = v_vertex.xz - back_per_metre * (v_vertex.y - volcano_crater.y);
+        vec2 head_at = floor_at + back_per_metre * 1.55;
+        float reach = min(length(floor_at - volcano_crater.xz), length(head_at - volcano_crater.xz));
+        float grain = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+        if (reach < 5.4 + 0.7 * grain) discard;
+    }
+
     // The camera sees the carved route and a walking person's head. The low rock beside the steps and its shadows stay.
     if (stair_cutaway_count > 0 && !IN_SHADOW_PASS) {
         vec3 right = INV_VIEW_MATRIX[0].xyz;
@@ -86,6 +96,16 @@
         float bare = max(smoothstep(18.0, 35.0, v_vertex.y), 1.0 - smoothstep(0.45, 0.82, w_normal.y));
         vec3 palette = mix(meadow, stone, bare);
         palette = mix(palette, vec3(0.24, 0.25, 0.23), smoothstep(38.0, 53.0, v_vertex.y) * 0.55);
+        vec2 crater_offset = v_vertex.xz - volcano_crater.xz;
+        vec2 crater = vec2(dot(crater_offset, volcano_crater_out), dot(crater_offset, vec2(volcano_crater_out.y, -volcano_crater_out.x)));
+        float scoria = (1.0 - smoothstep(12.0, 20.0, length(crater * vec2(1.0, 0.86)))) * (1.0 - smoothstep(10.0, 17.0, crater.x));
+        if (scoria > 0.0) {
+            float bands = sin(v_vertex.y * 2.4 + crater.x * 0.4 + crater.y * 0.26 + grain * 2.6) * 0.5 + 0.5;
+            float iron = smoothstep(0.47, 0.8, grain) * (0.3 + 0.7 * bands);
+            vec3 scoria_color = mix(vec3(0.068, 0.059, 0.064), vec3(0.25, 0.18, 0.112), iron);
+            palette = mix(palette, scoria_color * (0.85 + bands * 0.3), scoria);
+            bare = max(bare, scoria);
+        }
         float detail = dot(ALBEDO, LUMA) / MEAN;
         ALBEDO = palette * mix(1.0, detail, DETAIL);
         // Sparse broad patches of the meadow take the moss photoscan as it is: the patch noise read at a larger scale

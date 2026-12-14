@@ -74,6 +74,7 @@ public enum ThingKind {
     LooseSteelParts,
     LooseNettleRope,
     MountainStairs,
+    SulfurDeposit,
 }
 
 /// <summary>Converts kinds to and from the ids that hotbar slots, icons and sounds use.</summary>

@@ -271,7 +271,12 @@ public partial class WorldView : Node3D {
         if (t.IsPage || t.Roams || t.Kind is ThingKind.Pump or ThingKind.Pier or ThingKind.Boat or ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse)
             return To3(t.Pos);
         if (World.Tunnel.Stands(t.Pos)) return To3(t.Pos, TunnelTerrain.Floor);
-        return World.MountainStairs.FloorAt(t.Pos, out _) is float stair ? To3(t.Pos, stair) : StandsAt(t.Pos);
+        return MountainFloor(t.Pos) is float height ? To3(t.Pos, height) : StandsAt(t.Pos);
+    }
+
+    private float? MountainFloor(Vector2 at) {
+        var stair = World.MountainStairs.FloorAt(at, out _);
+        return VolcanoCrater.FloorAt(at) is float crater ? Math.Max(crater, stair ?? crater) : stair;
     }
 
     // Some actions put down the whole rig themselves, including pouring water.
@@ -623,7 +628,7 @@ public partial class WorldView : Node3D {
         var target = AnimationReview ? ReviewCenter + To3(reviewActor.Position, WaterReview != null ? reviewActor.Lift : 0)
             : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? followed, ReviewCameraLift + caveCameraFloor);
         if (badlandsShown && !World.Tunnel.Stands(followed)) target.Y += BadlandsTerrain.Height(followed);
-        else if (!belowShown && World.MountainStairs.FloorAt(CameraOn ?? followed, out _) is float stairs) target.Y += stairs;
+        else if (!belowShown && MountainFloor(CameraOn ?? followed) is float mountain) target.Y += mountain;
         camera.Basis = Basis.LookingAt(-back, Vector3.Up);
         camera.Position = target + back * (EnvironmentReview ? EnvironmentCameraDistance : 60);
         if (EnvironmentReview && EnvironmentCameraDistance > 60) {
@@ -1124,6 +1129,7 @@ public partial class WorldView : Node3D {
         UpdateLook(dt);
         bool mountainCutaway = !OverheadCamera.AtStartingAngle && !FirstPerson && !belowShown && !badlandsShown;
         terrainView.SetOverheadMountainCutaway(mountainCutaway);
+        terrainView.SetVolcanoCraterCutaway(!FirstPerson && !belowShown && CameraOn == null && VolcanoCrater.FloorAt(World.Player).HasValue);
         terrainView.SetStairCutaway(!FirstPerson && !belowShown && !badlandsShown && !tunnelShown, CameraOn ?? World.Player);
         UpdateFog();
         overlay.QueueRedraw();
@@ -2303,6 +2309,9 @@ public partial class WorldView : Node3D {
                 var along = new Vector3(chip.From.X, 0, chip.From.Z) * (1 - way)
                     + Vector3.Up * Thrown.ChipHeight(chip.Flight, WorldModels.ChipFlight, chip.From.Y);
                 prop.Body.Transform = spin.Translated(along) * new Transform3D(chip.Rest, Vector3.Zero);
+                break;
+            case SulfurDepositProp deposit when !still:
+                deposit.ShowStock(t.Remaining);
                 break;
             case Prop rock when Mined(rock.Kind):
                 // Its last piece mined while watched, the rock breaks into chips with a puff of dust and crumbles away.

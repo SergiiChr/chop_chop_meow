@@ -82,6 +82,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --ferry shore` | Bring a crew in on the ferry off the open shore. Use `pier` for the same at a Pier's end, `shore-dusk` or `pier-dusk` to send a crew home, `shore-cart` or `pier-cart` for a trade cart's trip, and `wade` to walk the player along the flooded beach. Add `--ferry-crew 12` to set the crew and `--ferry-low-tide` to uncover the beach. |
 | `--showcase --surface-crossing 0.67` | Cross a ledge of the given height in metres. Use a negative height to go down, `--surface-angle 30` to cross it diagonally, `--surface-stop` to let go on commitment, or `--surface-manual` to control the walker. Add `--surface-wolf` for a wolf at dusk hunting the player on the far side. Set its distance from the ledge in metres with `--surface-wolf-start`. |
 | `--showcase --mountain-stairs marked\|carved\|built` | Show a rock face before carving, after carving, or with two completed segments. Add `--panel` to show the first segment’s page |
+| `--showcase --volcano-crater approach\|built\|summit` | Start below the volcano crater with a pickaxe, see the whole completed route, or stand beside the Sulfur deposits |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |
 | `--showcase --hide-ui` | Hide the interface, leaving only the world in a screenshot |
 | `--showcase --steel-vessels` | Show a cabin's ladder and roof barrel, standing and stacked barrels, and vessels on the tool rack, with `--zoom`, `--camera-turn` and `--camera-pitch` for a closer look |
@@ -1374,6 +1375,10 @@ on the survey marker until the rock is carved. Select **Build steps** in the seg
 Walk up the finished segment and put the next marker on its landing. You can turn the next segment to follow the rock.
 The finished steps are wide enough for workers to use on their normal routes, including while carrying a barrel.
 Go back down by the same landings. An uncarved marker can be removed with the remove selector.
+
+The volcano crater in the western range has two yellow Sulfur deposits on its dry floor.
+Mountain stairs can reach the opening in its rim. Gather the deposits by hand once you reach them.
+Their Sulfur runs out as you gather it.
 
 ## Gravel paths
 

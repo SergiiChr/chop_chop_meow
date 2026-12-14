@@ -54,6 +54,7 @@ public static class GatherRules {
         [ThingKind.Stone] = new("stone", Needs: "pickaxe", Chip: ThingKind.LooseStone, ToolAction: GatherAction.MineOres),
         [ThingKind.Saltpeter] = new(Saltpeter.Item, Needs: "pickaxe", ToolAction: GatherAction.MineOres, UndergroundOnly: true),
         [ThingKind.LooseSaltpeter] = new(Saltpeter.Item, Shape: GatherShape.Loose, UndergroundOnly: true),
+        [ThingKind.SulfurDeposit] = new(SulfurDeposit.Item, PlayersOnly: true),
         [ThingKind.LeafSpot] = new("leaves", Helps: "rake", ByHand: 3, ToolAction: GatherAction.RakeLeaves),
         [ThingKind.Berries] = new("berries"),
         [ThingKind.Water] = new(Water.Full),

@@ -21,6 +21,9 @@ uniform bool overhead_mountain_cutaway = false;
 uniform vec4 stair_cutaways[6];
 uniform int stair_cutaway_count = 0;
 uniform vec2 stair_cutaway_shape;
+uniform vec3 volcano_crater;
+uniform vec2 volcano_crater_out;
+uniform bool volcano_crater_cutaway = false;
 // The footpath photoscan, drawn in its own colours where the ground is worn; its height, white highest, shifts it with
 // the view so its leaves look raised.
 uniform sampler2D path_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
