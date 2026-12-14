@@ -137,11 +137,9 @@ public sealed partial class World {
         var w = S.Workers.Find(w => w.Id == c.Other);
         switch (c.Verb) {
             case Verb.StartHeavyCarry:
-                {
-                    var targetStation = Find(c.Other);
-                    if (t != null && (c.Other == 0 || targetStation != null)) HeavyCarry.Start(t, c.At, c.Count == 1, targetStation);
-                    break;
-                }
+                var targetStation = Find(c.Other);
+                if (t != null && (c.Other == 0 || targetStation != null)) HeavyCarry.Start(t, c.At, c.Count == 1, targetStation);
+                break;
             case Verb.StopHeavyCarry: HeavyCarry.Stop(c.Target); break;
             case Verb.Build: if (Kinds.Parse(c.Item) is ThingKind kind) Construction.Build(kind, c.At, c.Rotation, c.PipeShape); break;
             case Verb.BeginDig: Holes.Begin(c.At, c.Count); break;
