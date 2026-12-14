@@ -452,6 +452,8 @@ public sealed class SaveState {
     public List<int> Profits { get; set; } = new();
     /// <summary>One byte per map tile, 255 once the player has seen it; serialized as base64.</summary>
     public byte[] Explored { get; set; }
+    /// <summary>Explored Badlands tiles, stored as a bit map once any player comes within sight of the region.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public byte[]? BadlandsExplored { get; set; }
     /// <summary>Things as last seen, kept so the fog shows them unchanged until the player looks again.</summary>
     public Dictionary<int, Thing> Remembered { get; set; } = new();
     /// <summary>Every tile with a gravel path laid on it, as its place in the map's rows, <c>y * Terrain.Size + x</c>.</summary>
@@ -505,6 +507,7 @@ public sealed partial class World {
         CombatCorpses = new CombatCorpses(this);
         Caves = new Caves(this); CaveDens = new CaveDens(this); Explosives = new Explosives(this);
         Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this); Tunnel = new TunnelProject(this);
+        LandClaims = new LandClaims(this);
         WalkingSurfaces.Add(Piers);
         Boats = new Boats(this); Ferries = new Ferries(this); Carts = new Carts(this);
         Farms = new Farms(this); SteelPipes = new SteelPipes(this);
@@ -536,6 +539,7 @@ public sealed partial class World {
     public Vector2 Player { get => new(S.PlayerX, S.PlayerY); set { S.PlayerX = value.X; S.PlayerY = value.Y; } }
     /// <summary>Putting buildings, yards and crates up and taking buildings down.</summary>
     public Construction Construction { get; }
+    public LandClaims LandClaims { get; }
     public Explosives Explosives { get; }
     internal CombatCorpses CombatCorpses { get; }
     /// <summary>Wolves eating the bodies left by combat.</summary>
@@ -678,6 +682,7 @@ public sealed partial class World {
     }
     /// <summary>Raised whenever newly seen tiles join the explored map.</summary>
     public int ExploredRevision { get; private set; }
+    internal int BadlandsExploredRevision { get; private set; }
     /// <summary>Fills <paramref name="known"/> with things as the player knows them: live within sight, as last seen elsewhere, and absent if never seen.</summary>
     public void CollectKnown(List<Thing> known) {
         known.Clear();
@@ -3371,6 +3376,7 @@ public sealed partial class World {
         for (int y = fromY; y <= toY; y++)
             for (int x = fromX; x <= toX; x++)
                 if (S.Explored[y * Terrain.Size + x] == 0 && Sees(new Vector2(x, y))) { S.Explored[y * Terrain.Size + x] = 255; ExploredRevision++; }
+        if (BadlandsExploration.Look(this, radius)) BadlandsExploredRevision++;
         forgotten.Clear();
         foreach (var pair in S.Remembered) if (pair.Value.Kind == ThingKind.StrawBed && StrawBed.Left(this, pair.Value) <= 0 || Sees(pair.Value.Pos) && Find(pair.Key) == null) forgotten.Add(pair.Key);
         foreach (var id in forgotten) S.Remembered.Remove(id);
@@ -3391,7 +3397,8 @@ public sealed partial class World {
             memory.MineDepositOf = t.MineDepositOf;
         }
     }
-    public bool Explored(Vector2 p) => p.X >= 0 && p.Y >= 0 && p.X < Terrain.Size && p.Y < Terrain.Size && S.Explored[(int)p.Y * Terrain.Size + (int)p.X] != 0;
+    public bool Explored(Vector2 p) => p.X >= 0 && p.Y >= 0 && p.X < Terrain.Size && p.Y < Terrain.Size
+        ? S.Explored[(int)p.Y * Terrain.Size + (int)p.X] != 0 : BadlandsExploration.Seen(S.BadlandsExplored, p);
     /// <summary>Finished days in a row, up to today, whose profit reached the goal.</summary>
     public int ProfitStreak => S.Profits.AsEnumerable().Reverse().TakeWhile(p => p >= Data.Goals.DailyProfit).Count();
     /// <summary>Once reached, the week of profit stays reached even if later days fall short.</summary>
@@ -3535,7 +3542,7 @@ public sealed partial class World {
         var loaded = JsonSerializer.Deserialize<SaveState>(json, GameData.Json) ?? throw new InvalidOperationException("Invalid save.");
         if (loaded.Version != new SaveState().Version) throw new InvalidOperationException("This save is from another version of the game and cannot be loaded. Start a new game.");
         if (loaded.Things == null || loaded.Workers == null || loaded.Orders == null || loaded.Ferries == null || loaded.Wolves == null || loaded.Demand == null || loaded.Milestones == null || loaded.Obtained == null || loaded.Prices == null
-            || loaded.Remembered == null || loaded.GravelPaths == null || loaded.GravelPaths.Exists(tile => (uint)tile >= Terrain.Size * Terrain.Size) || loaded.GravelPaths.Distinct().Count() != loaded.GravelPaths.Count || !Beach.Valid(loaded.StrippedSand) || !SteelPipes.ValidLayout(loaded.SteelPipes) || !this.SteelPipes.ValidContents(loaded.PipeWater, loaded.PipeJam, loaded.SteelPipes) || loaded.Profits == null || loaded.Explored?.Length != Terrain.Size * Terrain.Size || loaded.Absent.Count == 0)
+            || loaded.Remembered == null || loaded.GravelPaths == null || loaded.GravelPaths.Exists(tile => (uint)tile >= Terrain.Size * Terrain.Size) || loaded.GravelPaths.Distinct().Count() != loaded.GravelPaths.Count || !Beach.Valid(loaded.StrippedSand) || !SteelPipes.ValidLayout(loaded.SteelPipes) || !this.SteelPipes.ValidContents(loaded.PipeWater, loaded.PipeJam, loaded.SteelPipes) || loaded.Profits == null || loaded.Explored?.Length != Terrain.Size * Terrain.Size || loaded.BadlandsExplored is { } fog && fog.Length != BadlandsExploration.Bytes || loaded.Absent.Count == 0)
             throw new InvalidOperationException("Unsupported or incomplete save.");
         loaded.Players = new();
         // Until its machines join, the save's world runs as the player no machine has claimed, else the first.

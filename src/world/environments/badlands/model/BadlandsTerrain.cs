@@ -26,6 +26,8 @@ public static class BadlandsTerrain {
 
     /// <summary>The Badlands' fixed map origin, at the settlement tunnel's portal.</summary>
     public static readonly Vector2 Origin = Terrain.Point(9, 67);
+    /// <summary>The surface region, including the apron just behind the mouths.</summary>
+    public static readonly Rect2 Footprint = new(Point(-HalfWidth, Length), new Vector2(2 * HalfWidth, Length - RegionBack));
     internal const float CaveAcross = -10;
     /// <summary>The original cave's opening and the way through it from daylight into rock.</summary>
     public static readonly Vector2 Mouth = Point(CaveAcross, 0), Inward = Vector2.Down;

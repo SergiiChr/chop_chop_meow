@@ -31,9 +31,11 @@ up to 13 active deposits. A deposit holds 10 to 200 saltpeter.
 
 ## 1. Prices and whole chains
 
-Prices live only in the market: each good Town trades has its `Price` in `Market.Goods`, and the crate has `Market.CratePrice`, so nothing else can have one.
+Each good Town trades has its `Price` in `Market.Goods`, and the crate has `Market.CratePrice`.
 A good in the middle of a chain, such as flour, dough or an iron bar, has no value of its own.
 A good is judged by its whole chain: every step from the ground up against what a crate of it sells for.
+
+The Land ownership map lists the separate price of each Badlands claim at 5,000 coins.
 
 A crate's chain cost is:
 
