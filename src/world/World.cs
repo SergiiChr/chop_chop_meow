@@ -1869,7 +1869,14 @@ public sealed partial class World {
             ReportCombatImpact(CombatantKind.Player, player.Id, contact, height, player.CaveFloor, from, health, S.Health);
     }
 
-    private enum DeathCause { Collapse, Blast, FriendlyFire }
+    private enum DeathCause { Collapse, Blast, FriendlyFire, Drowning }
+
+    internal void Drown(PlayerState player) {
+        using var acting = ActAs(player);
+        S.Health = S.Actor.BonusHealth = 0;
+        S.Actor.Drowned = true;
+        Die(DeathCause.Drowning);
+    }
 
     /// <summary>
     /// The acting player falls. What they carried waits in a recovery box where they fell, unless a blast tore them
@@ -1920,7 +1927,8 @@ public sealed partial class World {
         if (corpseId != 0 || S.Players.Contains(S.Actor)) WolfMeals.Release(S.Actor.Id);
         if (S.Mauled) { Say(ate); return; }
         string location = aboard ? "where you boarded the boat" : "where you fell";
-        Say(wolfKill ? ate : $"You collapsed. Your belongings are in a recovery box {location}. Respawning in {Data.RespawnSeconds:0} seconds.");
+        string causeText = cause == DeathCause.Drowning ? "The boat overturned and you drowned." : "You collapsed.";
+        Say(wolfKill ? ate : $"{causeText} Your belongings are in a recovery box {location}. Respawning in {Data.RespawnSeconds:0} seconds.");
     }
     private void Respawn() {
         // The player wakes inside the cabin with a place left nearest to where they fell, the last one in, or in the clearing without one.
@@ -1931,6 +1939,7 @@ public sealed partial class World {
         string where = cabin == null ? "You wake in the clearing." : "You wake in the cabin.";
         Say(S.Actor.Blown ? where : $"{where} Recover your belongings from the box.");
         S.Actor.Blown = false;
+        S.Actor.Drowned = false;
     }
     // Only sales move demand, and purchases always cost more than the best sale price, so a buy-then-sell round trip never profits.
     public float UnitPrice(string item, bool buying) => Data.Market.Goods[item].Price * (buying ? 1.25f : Math.Min(1, Demand(item)));

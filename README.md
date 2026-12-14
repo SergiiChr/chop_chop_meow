@@ -1645,6 +1645,16 @@ A small sand island lies out past the middle of the mainland beach. Row out unti
 and board the same boat for the return. A shovel gathers 10 sand from each dry square, as on the mainland.
 The tide refills squares it covers on the island's low shelf. Squares above the high-tide line stay stripped.
 
+### Rough water and boat recovery
+
+You can row beyond the island. Farther offshore, taller waves and stronger rolling warn you to turn back.
+Spend a few seconds in the roughest water and the rowboat overturns, drowning everyone aboard.
+Your belongings go into recovery boxes where you boarded.
+
+An overturned rowboat drifts back to the edge of safe water. Take two people in a second boat, row alongside the
+overturned hull and come to a stop. The passenger selects the hull and chooses **Recover boat** to right it and step
+aboard. Each person can then row a boat home.
+
 ## Wolves and night
 
 Five wolf dens, small caves at the foot of the mountains, each let one wolf out at dusk (20:24), so the hour or two before bed is risky too.

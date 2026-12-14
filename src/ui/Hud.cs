@@ -107,10 +107,10 @@ public partial class ModeLabel : VBoxContainer {
     }
 }
 
-/// <summary>The respawn countdown, under "You collapsed" for a player no wolf pinned.</summary>
+/// <summary>The respawn countdown and what happened to the player.</summary>
 public partial class DeathLabel : Label {
     private readonly World world;
-    private (bool Dead, bool Mauled, int Seconds) shown;
+    private (bool Dead, bool Mauled, bool Drowned, int Seconds) shown;
 
     public DeathLabel(World world) {
         this.world = world;
@@ -122,9 +122,10 @@ public partial class DeathLabel : Label {
     }
 
     public void Refresh() {
-        var now = (world.Dead, world.Mauled, Seconds: (int)MathF.Ceiling(world.RespawnIn));
+        var now = (world.Dead, world.Mauled, world.Me.Drowned, Seconds: (int)MathF.Ceiling(world.RespawnIn));
         if (now == shown) return;
         shown = now;
-        Text = world.Dead ? $"{(world.Mauled ? "" : "You collapsed\n")}Respawning in {now.Seconds}s" : "";
+        string cause = world.Me.Drowned ? "You drowned\n" : world.Mauled ? "" : "You collapsed\n";
+        Text = world.Dead ? $"{cause}Respawning in {now.Seconds}s" : "";
     }
 }

@@ -8,6 +8,7 @@ namespace ChopChopMeow;
 internal sealed partial class BoatModel : Node3D {
     private readonly Node3D[] frames = new Node3D[BoatShape.RibCount], planks = new Node3D[BoatShape.PlankRows];
     private readonly Node3D fittings, keel;
+    private readonly MeshInstance3D waterMask;
     private readonly Node3D leftOar, rightOar;
     private float phase, leftStroke, rightStroke, leftSweep, rightSweep;
 
@@ -23,7 +24,7 @@ internal sealed partial class BoatModel : Node3D {
             BoatShape.AddPlankRow(planks[i], i);
         }
         fittings = Pivot(this, Vector3.Zero);
-        BoatShape.AddFittings(fittings);
+        waterMask = BoatShape.AddFittings(fittings);
         leftOar = MakeOar(-1);
         rightOar = MakeOar(1);
         StowOars();
@@ -57,12 +58,14 @@ internal sealed partial class BoatModel : Node3D {
     }
 
     /// <summary>Fits the hull to the water under its bow, stern and sides, then moves the oars in their locks.</summary>
-    internal void Float(Vector2 at, float heading, float thrust, float helm, float dt, float oarsOut, float seaLevel, bool still) {
-        Transform = FloatingPose(at, heading, seaLevel, still);
-        phase = (phase + dt * (.85f + .33f * Mathf.Max(Mathf.Abs(thrust), Mathf.Abs(helm)))) % 1;
+    internal void Float(Vector2 at, float heading, BoatState state, float dt, float oarsOut, float seaLevel, bool still, float heel) {
+        var pose = FloatingPose(at, heading, seaLevel, still);
+        Transform = new Transform3D(pose.Basis.Rotated(Vector3.Back, heel), pose.Origin);
+        waterMask.Visible = heel < Mathf.Pi / 2;
+        phase = (phase + dt * (.85f + .33f * Mathf.Max(Mathf.Abs(state.Thrust), Mathf.Abs(state.Helm)))) % 1;
         const float follow = 9;
-        leftStroke = Mathf.MoveToward(leftStroke, oarsOut > 0 ? Mathf.Clamp(thrust - helm, -1, 1) : 0, dt * follow);
-        rightStroke = Mathf.MoveToward(rightStroke, oarsOut > 0 ? Mathf.Clamp(thrust + helm, -1, 1) : 0, dt * follow);
+        leftStroke = Mathf.MoveToward(leftStroke, oarsOut > 0 ? Mathf.Clamp(state.Thrust - state.Helm, -1, 1) : 0, dt * follow);
+        rightStroke = Mathf.MoveToward(rightStroke, oarsOut > 0 ? Mathf.Clamp(state.Thrust + state.Helm, -1, 1) : 0, dt * follow);
         if (oarsOut > 0) {
             leftSweep = Stroke(leftOar, -1, leftStroke, oarsOut);
             rightSweep = Stroke(rightOar, 1, rightStroke, oarsOut);

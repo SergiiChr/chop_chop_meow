@@ -42,6 +42,14 @@ internal static class FerrySteps {
         Require(ferry.Leg == FerryLeg.Landed, $"the ferry should land within 90 seconds, not be {ferry.Leg} {ferry.Out:0.0} m out");
     }
 
+    /// <summary>Checks the entire approach including the stern as the ferry turns around the sand island.</summary>
+    public static void RequireLaneInsideCalmWater(World world, FerryState ferry) {
+        for (float outward = 0; outward <= 105; outward += .5f) {
+            var (at, bow) = world.Ferries.PoseAt(ferry, outward);
+            Require(!OffshoreWater.WarnsAt(at - bow * FerryPlan.Reach), $"the ferry's lane should stay inside calm water, including {Terrain.Along(at):0.0} m offshore");
+        }
+    }
+
     /// <summary>
     /// Runs the world until a crew that came on the ferry is ashore, and returns the seconds between one worker and the
     /// next starting off the ferry.

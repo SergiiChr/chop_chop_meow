@@ -11,7 +11,9 @@ stones in the lake, sand under the sea, also where the sea's waterline wanders i
 `lake.gdshader` is a Godot 4 port of the [Realistic Water Shader](https://godotshaders.com/shader/realistic-water/) by
 UnionBytes (Achim Menzel), released under the MIT licence in `LICENSE`, with its contributors in `AUTHORS.md`.
 Its header lists what the port changes.
-Three Gerstner waves move the surface, a twelfth as steep on the lake as on the sea; two scrolling normal maps ripple
+Three Gerstner waves move the surface, a twelfth as steep on the lake as on the sea near shore.
+Offshore the sea's crests rise higher and show foam, and floating hulls follow the same increase in wave height.
+Two scrolling normal maps ripple
 it.
 The water reads the ground under it from Godot's depth and screen textures: it bends the view of the bed by the
 ripples, tints it from its shallow colour to its deep one by how much water the view passes through, and lays
