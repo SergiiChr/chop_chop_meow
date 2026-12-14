@@ -507,6 +507,7 @@ public sealed partial class World {
         Holes = new GroundHoles(this); Replaced += Holes.Reset;
         BucketPours = new BucketPouring(this); Replaced += BucketPours.Reset;
         Beach = new Beach(this);
+        FishSchools = new FishSchools(this);
         Trees = new TreePlanting(this); Replaced += Trees.Reset;
         Nettles = new Nettles(this);
         Firebugs = new Firebugs(this); Replaced += Firebugs.Reset;
@@ -576,6 +577,7 @@ public sealed partial class World {
     public GravelPaths GravelPaths { get; }
     /// <summary>Beach sand, shovel work on sand, and the tide that refills stripped squares.</summary>
     public Beach Beach { get; }
+    public FishSchools FishSchools { get; }
     public SteelPipes SteelPipes { get; }
     private readonly Plumbing plumbing;
     private readonly TunnelJobs tunnelJobs;

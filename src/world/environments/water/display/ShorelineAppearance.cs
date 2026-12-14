@@ -82,6 +82,7 @@ internal static class ShorelineAppearance {
         float[] sides = [.. LakeAppearance.Steps(-300, -150, 3).SkipLast(1), .. LakeAppearance.Steps(-150, 150, WaterBody.Spacing), .. LakeAppearance.Steps(150, 300, 3).Skip(1)];
         float[] distances = [.. LakeAppearance.Steps(-11, 90, WaterBody.Spacing), 120, 200, 400];
         var material = LakeAppearance.CreateMaterial(WaterBody.Sea, still);
+        FishSchoolView.Apply(material, FishingWater.Sea);
         material.SetShaderParameter("shore_wander", ShoreLook.Sand.Wander);
         var water = new Node3D { Name = "CoastalWater" };
         parent.AddChild(water);

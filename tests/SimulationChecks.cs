@@ -31,6 +31,7 @@ public static class SimulationChecks {
         ChopChopMeow.Tests.BarrelChecks.Run(data);
         ChopChopMeow.Tests.BucketChecks.Run(data);
         LakeChecks.Run(data);
+        FishSchoolChecks.Run(data);
         WadingChecks.Run(data);
         EconomyChecks.Run(data);
         AnimationChecks.Run(data);

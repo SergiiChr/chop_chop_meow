@@ -165,6 +165,7 @@ Simulation and data:
 | `src/ferry/display/FerryModel.cs`, `src/ferry/display/FerryView.cs` | The ferry's model with its ramp, and where its riders stand on it as drawn |
 | `src/trade/Carts.cs`, `src/trade/model/PriceErrand.cs` | The trade carts' trips between a trading post and Town, and a worker's errand there for prices |
 | `src/world/environments/water/model/Wading.cs` | How much water of a given depth slows whoever walks through it |
+| `src/fishing/FishSchools.cs` | The fixed lake and sea schools and the shared water and casting queries |
 | `src/piers/Piers.cs`, `src/piers/PierHaul.cs` | Shore placement, Pier construction, material deliveries, and the shared dry dock's shed work and berth reservation |
 | `src/piers/model/PierSite.cs`, `src/piers/model/BoatRibs.cs`, `src/piers/model/PierStage.cs`, `src/piers/model/BoatStage.cs` | Pier geometry, building stages and the stages of an unfinished hull |
 | `src/piers/display/PierProp.cs`, `src/piers/display/PierWorkView.cs` | The timber and masonry Pier, its dry dock and the builder fitting and launching a hull |
@@ -399,6 +400,7 @@ Rendering and sound:
 | `src/WorldLook.cs`, `src/world/environments/scenery/display/Wind.cs` | The sound listener, the wind and the grass parting round the people in sight |
 | `src/world/environments/terrain/display/FootpathWear.cs` | Footpaths worn where the player and workers walk, and their growing back |
 | `src/actors/display/Footsteps.cs` | Which footstep sound the ground gives at a spot |
+| `src/fishing/display/FishSchoolView.cs` | The fish school patches the water shader draws as moving shadows |
 | `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
 | `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
 | `src/world/environments/water/display/LakeDressing.cs` | The lake's bank, water, stones, reeds and lily pads |
@@ -2443,6 +2445,18 @@ A chasing wolf matches its player's pace on dry ground (`World.DryPlayerSpeed`) 
 itself, so in the same water it closes on them as fast as on dry ground.
 `ActorState.Wade` eases the same share into the pose (`ActorAnimation.Waded`): the body rocks, the feet land wider and
 free arms come out. From half way to knee-deep a jog or run is drawn as a walk (`ActorAnimation.InWater`).
+
+### Fish schools
+
+Fixed schools lie in the freshwater lake and the sea, from near the shore to the waters on the way to the sand island.
+Moving shadows in the water follow the same school centres and radii as the simulation.
+Their motion follows the water clock, while their positions stay consistent across players and saves.
+
+`FishSchools.Target` takes a world point and the tackle's reach in metres, then tests the acting player's access from a lake bank, sea shore, finished Pier or rowboat seat.
+It checks the sea at the current tide and refuses the deck itself as a water target.
+A missing target means the cast is invalid. A reachable target with no school is open water and gets no bite.
+`FishSchools.WaterAt` checks which body of water covers a point, and `FishSchools.SchoolAt` finds the school containing a point in that water.
+School exhaustion and replenishment remain open design choices.
 
 ### Pier and dry dock
 

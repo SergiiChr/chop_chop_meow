@@ -62,10 +62,12 @@ public static class LakeAppearance {
             float shore = Terrain.Shore(angle) * share;
             return new Vector3(MathF.Cos(angle) * shore, 0, MathF.Sin(angle) * shore);
         });
+        var material = CreateMaterial(WaterBody.Lake, still);
+        FishSchoolView.Apply(material, FishingWater.Lake);
         parent.AddChild(new MeshInstance3D {
             Name = "lake_water_surface",
             Mesh = mesh,
-            MaterialOverride = CreateMaterial(WaterBody.Lake, still),
+            MaterialOverride = material,
             Position = new Vector3(Terrain.Lake.X, Level, Terrain.Lake.Y),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
