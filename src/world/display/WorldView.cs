@@ -929,6 +929,7 @@ public partial class WorldView : Node3D {
                     : t.Kind == ThingKind.Pier ? RayPier(origin, direction, drawn, out d)
                     : t.Kind == ThingKind.Stump && PropOf(drawn.Id)?.MangroveRoots is { } stumpRoots
                         ? RayMangroveCut(origin, direction, stumpRoots, out d)
+                    : PropOf(drawn.Id) is SawingStationProp saw ? saw.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is HeavyCarryProp load ? load.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is FallenTrunkProp fallen ? fallen.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is LooseProp { PickBounds: Aabb bounds } loose ? RayLoose(origin, direction, loose, bounds, out d)
@@ -1088,7 +1089,7 @@ public partial class WorldView : Node3D {
         }
         ShowCaves(dt);
         SyncThings(dt);
-        if (moved) ShowHeavyCarryHands(dt);
+        if (moved) { ShowHeavyCarryHands(dt); ShowJointSawHands(); }
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
         SyncInsideDoorPOV();
@@ -1226,12 +1227,14 @@ public partial class WorldView : Node3D {
         var heavy = World.HeavyCarry.InHands(World.Me.HeavyCarryId);
         if (heavy != null) { action = moving ? ActorAction.Walk : ActorAction.Idle; target = heavy.Pos; subject = null; }
         action = WorkPose(action, subject);
+        var saw = JointSawOf(World.Me.Id, at);
+        if (saw != null) { action = ActorAction.SawAtStation; target = saw.Pos; subject = null; }
         bool aims = heavy == null && AimsShotgun(World.Me, action, player, door != null);
         if (aims) { action = ActorAction.Aim; target = at + Vector2.FromAngle(World.Me.Aim); subject = null; }
         bool stopped = HitStopped(World.Player);
         // By a blow that has just landed the body holds its pose, drawn where the game has it.
         player.Update(at, action, target, stopped ? 0 : dt, heavy != null || aims || (door?.Backing ?? false),
-            ActorAnimation.SwingsOnTheMove(action) ? target : null, playedTime: KindlingTime(action, World.Me));
+            ActorAnimation.SwingsOnTheMove(action) ? target : null, playedTime: saw == null ? KindlingTime(action, World.Me) : JointSawTime(saw, World.Me.Id));
         if (FirstPerson && door == null && heavy == null &&
             action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt or ActorAction.Kindle or ActorAction.Aim) {
             // In first person the body faces the view, including while walking sideways or backward.
@@ -1296,11 +1299,13 @@ public partial class WorldView : Node3D {
             if (aboard && World.Ferries.Find(worker.Ferry) is FerryState ridden) facing = worker.Pos + World.Ferries.PoseOf(ridden).Bow;
             var carried = World.HeavyCarry.InHands(worker.HeavyCarryId);
             if (carried != null) { work = walking ? ActorAction.Walk : ActorAction.Idle; facing = carried.Pos; assignment = null; }
+            var sawStation = assignment is { Kind: ThingKind.SawingStation } station && AtJointSaw(station, -worker.Id, worker.Pos) ? station : null;
+            if (sawStation != null) { work = ActorAction.SawAtStation; facing = sawStation.Pos; }
             bool sameAction = state.Action == work;
             bool pickingTunnel = work == ActorAction.SteelMine && assignment?.Kind == ThingKind.Tunnel;
             state.Wade(deck == null ? Wading.Share(World.WaterDepth(worker.Pos)) : 0, dt);
             state.Update(worker.Pos, work, facing, dt, backing: carried != null || aboard || atRubble, swingAim: pickingTunnel ? TunnelTerrain.Inward : null,
-                eating: campfire.Eating, playedTime: hop >= 0 ? hop * Ferries.HopSeconds : null);
+                eating: campfire.Eating, playedTime: sawStation != null ? JointSawTime(sawStation, -worker.Id) : hop >= 0 ? hop * Ferries.HopSeconds : null);
             if (pickingTunnel || assignment?.Kind == ThingKind.Tunnel && work == ActorAction.Hammer) {
                 float swing = Clocked(entry.WorkClock, worker.TunnelWorkClock, sameAction, dt);
                 state.Time = Math.Clamp(swing, 0, ActorAnimation.Duration(work));
@@ -1514,6 +1519,8 @@ public partial class WorldView : Node3D {
             var heavy = World.HeavyCarry.InHands(p.HeavyCarryId);
             if (heavy != null) { action = moving ? ActorAction.Walk : ActorAction.Idle; facing = heavy.Pos; subject = null; }
             action = WorkPose(action, subject);
+            var saw = JointSawOf(p.Id, at);
+            if (saw != null) { action = ActorAction.SawAtStation; facing = saw.Pos; subject = null; }
             state.Wade(WadingAt(p), dt);
             action = ActorAnimation.InWater(action, state.Wading);
             bool steered = p.CaveFloor != null && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Kindle;
@@ -1525,7 +1532,7 @@ public partial class WorldView : Node3D {
             if (aims) { action = ActorAction.Aim; facing = at + Vector2.FromAngle(p.Aim); subject = null; }
             bool stopped = HitStopped(p.Pos);
             state.Update(at, action, facing, stopped ? 0 : dt, heavy != null || aims || (door?.Backing ?? steered),
-                ActorAnimation.SwingsOnTheMove(action) ? facing : null, playedTime: KindlingTime(action, p));
+                ActorAnimation.SwingsOnTheMove(action) ? facing : null, playedTime: saw == null ? KindlingTime(action, p) : JointSawTime(saw, p.Id));
             state.Mark = Mark(subject, state, action);
             other.PulseRemaining = Math.Max(0, other.PulseRemaining - dt);
             string? tool = ActorAnimation.Tool(action) ?? (Carries(state) ? HeldTool(p.Selected, p.Backpack) : null);
@@ -1622,8 +1629,8 @@ public partial class WorldView : Node3D {
                 string? vessel = Carries(state) && Water.IsBottle(who.Selected) && who.Backpack[who.Selected] > 0 ? Vessels.LookOf(World.Data, who.Backpack, who.Selected) : null;
                 bool barrel = HugsBarrel(state.Action, who.Backpack);
                 holdLantern = !state.Surface.StowsProps && state.Surface.HandStepBraceLeft != true && equipped != null && who.Health > 0 && who.Sheltered == 0 && !torch && !barrel && vessel == null
-                    && door == null && pull.PullL <= 0 && state.Action != ActorAction.SawLog && (Carries(state) || UsesTool(state.Action, who, tool));
-                if (state.Action == ActorAction.SawLog) torch = false;
+                    && door == null && pull.PullL <= 0 && state.Action is not (ActorAction.SawLog or ActorAction.SawAtStation) && (Carries(state) || UsesTool(state.Action, who, tool));
+                if (state.Action is ActorAction.SawLog or ActorAction.SawAtStation) torch = false;
                 if (holdLantern && state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run)
                     pose = pose with { RaiseL = 30, OutL = 18, ElbowL = 60 };
                 // Under a low ceiling the figure bends or crawls, and nothing is carried in a hand that is on the floor.
@@ -2017,7 +2024,8 @@ public partial class WorldView : Node3D {
             // so such a thing is settled once and then left alone: only what is in sight is drawn every frame.
             bool live = everything || InSight(t);
             // The look records details remembered in fog and whether a cabin's windows light up at night.
-            float progress = t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage
+            float progress = t.Kind == ThingKind.SawingStation ? t.Sawing.LogWood
+                : t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage
                 : t.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.WolfCorpse || t.IsDug ? t.Progress : 0;
             var look = (t.Pos, t.Remaining, progress, t.MineStage, t.PierStage, t.FarmStage,
                 t.Compost, t.Kind == ThingKind.Hut && dark, live);
@@ -2065,6 +2073,31 @@ public partial class WorldView : Node3D {
             foreach (int id in gone) { props[id].Root.QueueFree(); props.Remove(id); }
         }
         FadeCanopies(dt);
+    }
+
+    private static bool AtJointSaw(Thing station, int id, Vector2 at) =>
+        station.Sawing.Cutting && station.Sawing.End(id) is int end && end >= 0 &&
+        at.DistanceSquaredTo(SawingStation.Stand(station, end)) < .27f * .27f;
+
+    private Thing? JointSawOf(int id, Vector2 at) {
+        foreach (var station in World.ThingsOf(ThingKind.SawingStation))
+            if (AtJointSaw(station, id, at)) return station;
+        return null;
+    }
+
+    private static float JointSawTime(Thing station, int id) =>
+        (station.Sawing.Seconds + (station.Sawing.First == id ? 0 : SawingStation.StrokeSeconds / 2)) % SawingStation.StrokeSeconds;
+
+    private void ShowJointSawHands() {
+        foreach (var station in World.ThingsOf(ThingKind.SawingStation)) {
+            if (!station.Sawing.Cutting || PropOf(station.Id) is not SawingStationProp saw) continue;
+            for (int end = 0; end < 2; end++) {
+                int id = station.Sawing.Operator(end);
+                if (id == World.Me.Id) saw.Grip(playerRig, player, end);
+                else if (id < 0 && crew.TryGetValue(-id, out var worker)) saw.Grip(worker.Rig, worker.State, end);
+                else if (id > 0 && others.TryGetValue(id, out var other)) saw.Grip(other.Rig, other.State, end);
+            }
+        }
     }
 
     private void ShowHeavyCarryHands(float dt) {
@@ -2289,6 +2322,7 @@ public partial class WorldView : Node3D {
     /// A change plays out only when the player <paramref name="watched"/> the thing before it; otherwise the thing shows as it now is.
     /// </summary>
     private void Animate(Prop prop, Thing t, float dt, bool live, bool watched) {
+        if (prop is SawingStationProp saw) saw.Step(t.Sawing, World.Time, dt, watched, World.Remote);
         bool first = !prop.Seen, shaking = prop.Shake > 0;
         prop.Plumbing?.Show(t.ShowsPlumbing);
         // Most things in sight stand still: one that is neither shaking nor holding more or less than when last drawn needs no writing to.

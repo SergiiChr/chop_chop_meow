@@ -67,6 +67,7 @@ public sealed class Construction(World world) {
         bool portable = kind is ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern or ThingKind.ExplosiveCharge;
         bool digging = kind == ThingKind.Hole, sand = digging && Beach.IsSand(p);
         if (!portable && !digging && !world.Data.Buildings.ContainsKey(kind)) return "Unknown building.";
+        if (kind == ThingKind.SawingStation && !world.SawingStation.Preview) return "The Sawing station plan is unavailable.";
         if (!ValidRotation(kind, rotation)) return "That building cannot go up at this angle.";
         if (world.Occupied) return "You are busy.";
         if (world.S.Sheltered != 0) return "Leave the cabin first.";
@@ -105,6 +106,7 @@ public sealed class Construction(World world) {
         if (kind == ThingKind.Pump) {
             if (!Terrain.InLake(p)) return "Place the intake in the freshwater lake’s shallows.";
         } else if (below ? !world.Caves.Fits(kind, p, rotation) : !(sand ? DryGround(p) || SandIsland.Dry(p) && world.CanStand(p) : DryOpen(p))) return !below ? "Choose dry, open ground." : kind == ThingKind.ExplosiveCharge ? Caves.NoFloorBelow : Caves.NoRoomBelow;
+        if (kind == ThingKind.SawingStation && SawingPlacement(p, rotation) is string sawBlock) return sawBlock;
         if (kind == ThingKind.StrawBed && !StrawBed.Fits(world, p, rotation)) return "Choose dry, open ground for the whole bed.";
         if (digging && world.GravelPaths.Laid(Terrain.TileAt(p))) return "Choose ground clear of gravel.";
         foreach (var t in world.S.Things)
@@ -127,6 +129,8 @@ public sealed class Construction(World world) {
         }
         foreach (var pump in world.ThingsOf(ThingKind.Pump))
             if (NearApproach(kind, p, rotation, pump.ToWorld(World.BellowsStand))) return "Leave the pump handle clear.";
+        foreach (var station in world.ThingsOf(ThingKind.SawingStation))
+            if (BlocksSawingApproach(kind, p, rotation, station)) return "Leave both ends and the Log delivery area clear.";
         if (digging) return null;
         if (!portable) return Unaffordable(kind);
         if (item == null || (world.MarkedSource ?? world.S.Backpack)[item] > 0) return null;
@@ -170,6 +174,34 @@ public sealed class Construction(World world) {
         float bellowsRoom = World.BellowsFootprintRadius + ApproachRoom;
         return FurnaceNeedsRoom(t.Pos, t.Rotation, at + World.BellowsFootprintOffset.Rotated(rotation), bellowsRoom)
             || FurnaceNeedsRoom(at, rotation, t.ToWorld(World.BellowsFootprintOffset), bellowsRoom);
+    }
+
+    private string? SawingPlacement(Vector2 center, float rotation) {
+        const string blocked = "Leave level, dry ground at both ends and where Logs are delivered.";
+        float height = world.WalkingHeight(center);
+        for (int end = -1; end <= 1; end++)
+            for (int side = -1; side <= 1; side++) {
+                var spot = center + new Vector2(side * SawingStation.FrameHalfWidth, end * SawingStation.StandDistance).Rotated(rotation);
+                if (!DryOpen(spot) || MathF.Abs(world.WalkingHeight(spot) - height) > .08f) return blocked;
+            }
+        var output = center + SawingStation.OutputOffset.Rotated(rotation);
+        if (!DryOpen(output)) return blocked;
+        var drop = center + SawingStation.DeliveryOffset.Rotated(rotation);
+        var clearance = new CarryClearance(world, HeavyLoad.Of(ThingKind.Log)!.Value, indexTrees: false);
+        return clearance.Fits(new(drop, SawingStation.LogAngle(rotation))) ? null : blocked;
+    }
+
+    private static bool BlocksSawingApproach(ThingKind kind, Vector2 at, float rotation, Thing station) {
+        if (World.BuiltOver(kind)) return false;
+        if (NearApproach(kind, at, rotation, SawingStation.Stand(station, 0)) ||
+            NearApproach(kind, at, rotation, SawingStation.Stand(station, 1))) return true;
+        var half = new Vector2(.32f, HeavyLoad.Of(ThingKind.Log)!.Value.CarrierDistance + .29f);
+        var local = (at - SawingStation.Drop(station)).Rotated(-station.Rotation);
+        float radius = World.Footprint(kind);
+        if ((local.Abs() - half).Max(Vector2.Zero).LengthSquared() < radius * radius) return true;
+        if (kind != ThingKind.Reinforced) return false;
+        var bellows = local + World.BellowsFootprintOffset.Rotated(rotation - station.Rotation);
+        return (bellows.Abs() - half).Max(Vector2.Zero).LengthSquared() < World.BellowsFootprintRadius * World.BellowsFootprintRadius;
     }
 
     private bool FurnaceBellowsFit(Vector2 bellows) {
@@ -334,6 +366,7 @@ public sealed class Construction(World world) {
     }
 
     private void RemoveBuilding(Thing t) {
+        if (t.Kind == ThingKind.SawingStation) world.SawingStation.Salvage(t);
         world.S.Things.Remove(t);
         world.Play("take_down_building", t.Pos);
         if (t.Kind == ThingKind.Toolstation) world.ToolsChanged();

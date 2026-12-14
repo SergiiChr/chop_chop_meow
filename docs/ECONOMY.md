@@ -120,3 +120,4 @@ Tools bring in most of a day's basket, food somewhat less and the crates a littl
 - A sale pays back each crate's price. Count crates as packaging that pays for itself, not as profit.
 - The cheapest way to recover a lost axe is berries: a steel axe costs about four crates of berries.
 - The handheld saw costs 49 coins. One person takes 8 seconds of sawing to turn a full Log into 20 Wood planks, before walking to the Log or picking up the boards. Smaller or partly split Logs give their share of 20, rounded up.
+- In the Sawing station preview, two people cut one full Log into 20 Wood planks in 1.8 seconds of active work. Add each Log delivery, the walks to the joint saw and picking up the output to measure the whole job.

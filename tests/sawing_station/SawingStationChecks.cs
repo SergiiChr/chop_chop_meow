@@ -1,0 +1,118 @@
+using ChopChopMeow;
+using Godot;
+using static Checks;
+using static SawingStationSteps;
+using static SetupSteps;
+using static WorldSteps;
+
+internal static class SawingStationChecks {
+    private static readonly Vector2 Clearing = Terrain.Spawn + new Vector2(1, -4);
+
+    internal static void Run(GameData data) {
+        Test(CheckSawingStationKeepsBothEndsAndDeliveryOpen, data);
+        Test(CheckCanceledStationDeliveryReleasesTheLogAndFrame, data);
+        Test(CheckCrewDeliversAWholeLogAndBothWorkersSaw, data);
+        Test(CheckAnInterruptedJointCutSurvivesLoading, data);
+        Test(d => SawingThroughput.Compare(d, Clearing), data);
+    }
+
+    private static void CheckSawingStationKeepsBothEndsAndDeliveryOpen(GameData data) {
+        for (int turn = 0; turn < 4; turn++) {
+            var world = EmptyWorld(data);
+            float rotation = turn * (Mathf.Pi / 2);
+            var firstEnd = Clearing + (Vector2.Up * 1.98f).Rotated(rotation);
+            var delivery = Clearing + (Vector2.Right * 2.05f).Rotated(rotation);
+            var blocker = world.Add(ThingKind.Chest, firstEnd);
+            world.SawingStation.Preview = true;
+            world.Player = Clearing + Vector2.Left * 3;
+            Require(world.Construction.Build(ThingKind.SawingStation, Clearing, rotation) == null, "a chest at an end should prevent placing the plan");
+            world.Player = blocker.Pos;
+            Require(world.Construction.Dismantle(blocker), "the chest should come down");
+            var station = PlaceSawingStation(world, Clearing, rotation);
+            Require(world.CanStandDry(firstEnd) && world.CanStandDry(Clearing * 2 - firstEnd) && world.CanStandDry(delivery),
+                "both standing spots and the delivery area should be reachable beside the built frame");
+            Give(world, "wood", 20);
+            Require(world.Construction.PlacementBlock(ThingKind.Chest, firstEnd) != null &&
+                world.Construction.PlacementBlock(ThingKind.Chest, delivery) != null,
+                "another building should leave both operators and carriers room");
+            Require(station.Rotation == rotation, "the placed station should keep the chosen quarter turn");
+        }
+    }
+
+    private static void CheckCanceledStationDeliveryReleasesTheLogAndFrame(GameData data) {
+        var world = EmptyWorld(data);
+        var station = PlaceSawingStation(world, Clearing);
+        var at = Clearing + Vector2.Right * 5;
+        var log = world.Add(ThingKind.Log, at, 21, Mathf.Pi / 2);
+        world.Player = at;
+        AddWorker(world, at + Vector2.Up * 2);
+        AddWorker(world, at + Vector2.Down * 2);
+        Require(world.HeavyCarry.Start(log, station.Pos, false, station), "both workers should take the delivery order");
+        Advance(world, 5, () => log.HeavyCarried && at.DistanceTo(log.Pos) > .4f);
+        world.HeavyCarry.Stop(log.Id);
+        Require(!log.HeavyCarried && log.HeavyOrderBy == 0 && world.Find(log.Id) == log && station.Sawing.LogWood == 0,
+            "canceling during delivery should keep the same Log on the ground and leave the frame empty");
+        DeliverLog(world, station, log, false);
+        Require(world.Construction.Dismantle(station), "the Sawing station should come down even with a Log on it");
+        Require(world.ThingsOf(ThingKind.Log).Count == 1 && world.ThingsOf(ThingKind.Log)[0].Remaining == 21,
+            "taking down the frame should leave its unsawn Log in the delivery area");
+    }
+
+    private static void CheckCrewDeliversAWholeLogAndBothWorkersSaw(GameData data) {
+        var world = EmptyWorld(data);
+        var station = PlaceSawingStation(world, Clearing);
+        var at = Clearing + Vector2.Right * 5;
+        var log = world.Add(ThingKind.Log, at, 21, Mathf.Pi / 2);
+        world.Player = at + Vector2.Left;
+        var first = AddWorker(world, at + Vector2.Up * 2);
+        Require(!world.HeavyCarry.Start(log, station.Pos, false, station), "one worker cannot deliver the whole Log");
+        var second = AddWorker(world, at + Vector2.Down * 2);
+        DeliverLog(world, station, log, false);
+        world.SetDuty(first, station, JobKind.Saw, true);
+        SafeTick(world, 3);
+        Require(station.Sawing.Seconds == 0 && world.ThingsOf(ThingKind.LoosePlanks).Count == 0, "one operator cannot cut alone");
+        world.SetDuty(second, station, JobKind.Saw, true);
+        Advance(world, 10, () => station.Sawing.Cutting);
+        AllocationChecks.Check("tick: two workers on the joint saw", () => world.Tick(TickSeconds), warmup: 3, runs: 8);
+        float active = (3 + 8) * TickSeconds + Advance(world, 6, () => station.Sawing.LogWood == 0);
+        Require(active < 4 && world.ThingsOf(ThingKind.LoosePlanks)[0].Remaining == 20,
+            "two operators should make twenty Wood planks from one full Log in under half a handheld cut");
+        var planks = world.ThingsOf(ThingKind.LoosePlanks)[0];
+        world.Player = planks.Pos;
+        world.Me.Selected = "";
+        world.Gather(planks, 0);
+        Require(world.Backpack["planks"] == 20 && world.Find(planks.Id) == null, "the finished planks should be picked up by the frame");
+    }
+
+    private static void CheckAnInterruptedJointCutSurvivesLoading(GameData data) {
+        var world = EmptyWorld(data);
+        var station = PlaceSawingStation(world, Clearing);
+        var stock = Clearing + Vector2.Right * 5;
+        var log = world.Add(ThingKind.Log, stock, 13, Mathf.Pi / 2);
+        world.Player = stock + Vector2.Up * 2;
+        var worker = AddWorker(world, stock + Vector2.Down * 2);
+        DeliverLog(world, station, log, true);
+        world.Player = SawingStation.Stand(station, 0);
+        world.SawingStation.Join(station, 0);
+        world.SetDuty(worker, station, JobKind.Saw, true);
+        Advance(world, 8, () => station.Sawing.Seconds > .5f);
+        float cut = station.Sawing.Seconds;
+        string save = world.Serialize();
+        world.Player += Vector2.Left;
+        SafeTick(world, 2);
+        Require(station.Sawing.Seconds == cut && !station.Sawing.Cutting, "walking away should stop the shared cut");
+        world.Player = SawingStation.Stand(station, 0);
+        world.SawingStation.Join(station, 0);
+        Advance(world, 5, () => station.Sawing.LogWood == 0);
+        world.Deserialize(save);
+        station = world.Find(station.Id)!;
+        Require(station.Sawing.LogWood == 13 && station.Sawing.Seconds == cut && station.Sawing.First == 0 &&
+            station.Sawing.Second == 0 && world.ThingsOf(ThingKind.LoosePlanks).Count == 0,
+            "loading should restore the partly sawn Log and release its old crew");
+        world.Player = SawingStation.Stand(station, 0);
+        world.SawingStation.Join(station, 0);
+        Advance(world, 5, () => station.Sawing.LogWood == 0);
+        Require(world.ThingsOf(ThingKind.LoosePlanks)[0].Remaining == 13,
+            "finishing after loading should consume the original Log and yield its remaining share once");
+    }
+}

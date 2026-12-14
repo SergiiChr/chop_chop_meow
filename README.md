@@ -96,6 +96,7 @@ Play accepts Godot arguments after `--`:
 | `--slow 4` | Slow game time this many times, for a recording in slow motion |
 | `--animation-review --animation-clip "player run"` | Show one clip close up, moving over marked ground at its speed in the world, with the camera following; a felling clip such as `"player steel axe"` plays against a trunk |
 | `--animation-review --animation-clip "wolf leap"` | Show one wolf clip close up; the leap, hit, feed, snap and brace play against a player |
+| `--showcase --sawing-station crew` | Follow two workers as they deliver a Log and use the joint saw. Use `manual` for an empty station and a grounded Log, or `place` to place the plan yourself. Add `--panel` to open the station page after it is built. |
 | `--showcase --heavy-carry` | Show two workers carrying a Log. Add `--steel-beam`, `--carry-as-player`, or `--carry-grounded` to change the load, take one end, or start with the load on the ground |
 | `--animation-review --animation-clip "worker bucket roof"` | Follow a worker carrying a bucket up the ladder to pour and back down, with `"worker bottle roof"` for a bottle and `"player barrel"` or `"worker barrel"` for carrying a barrel |
 | `--animation-pitch 4` | Tilt the review camera down by this many degrees, low for a side view; the game's 30 otherwise |
@@ -1134,6 +1135,23 @@ In a haul group, every carry for a chest or crate ranks with an input short of a
 Felling a tree with an axe leaves its fallen trunk and stump. Hold the right mouse button on the fallen trunk to cut it into Logs. An adult tree normally gives two Logs, and smaller trees can give one.
 One person can hold the same button on a grounded Log with an axe to split it into Wood on the spot. The chopped pieces go into the backpack and fuel campfires or go into the usual Wood recipes. A woodcutter fells trees, cuts their fallen trunks and splits the Logs, hauling the Wood as their hands fill.
 To make Wood planks, buy a handheld saw from the Trading post and take it from the delivery box. Put it on the hotbar and select it, then hold the right mouse button on a grounded Log. The player walks to an end and saws along the grain. Pick up the boards where the Log lay. A full Log from an adult tree gives 20 Wood planks. Smaller or partly split Logs give fewer.
+
+### Sawing station preview
+
+Start with `--sawing-station-preview` to place the Sawing station from Building plans.
+The preview makes the plan available without a material cost.
+Turn it to leave dry, level ground at both ends and space beside the feed rollers.
+
+Select a whole Log and choose **Carry with a worker** or **Send two workers**, then select the Sawing station.
+The carriers bring the Log to the rollers and load it onto the frame.
+On the station page, choose **Take an end of the joint saw**, or use the hard hat to assign a worker to **Saw**.
+Two people must reach opposite ends before the joint saw moves.
+Walk away or use **Leave the joint saw** to stop working with the other operator.
+A replacement operator can finish the cut from where it stopped.
+Pick up the Wood planks on the ground opposite the rollers.
+
+A full Log yields 20 Wood planks. The joint saw takes 1.8 seconds of active cutting and can work one Log at a time.
+Saving keeps the Log and its cut on the frame. After loading, the crew take their places again.
 
 ### Heavy carrying
 

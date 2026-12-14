@@ -52,6 +52,7 @@ Measurements are in metres. Work spots are measured from the station's center to
 | --- | --- | --- |
 | Stone furnace | Top plate 1.14 × 1.00 m at 0.85 m high. Flue reaches 2.05 m. | The firebox opening is about 0.48 × 0.36 m. Ore and fuel go into the station, which runs on its own. Leave access for loading and hauling. |
 | Reinforced furnace | Tank 1.06 m long and about 0.79 m across. Chamber mouth centered at 0.90 m. Flue reaches 1.95 m. | The bellows extend about 1.7 m behind center. Their walking blocker reaches 1.75 m. The bellows operator stands 2.1 m behind center and the glass blower stands 1.7 m in front with a steel pipe measuring 0.90 m loose. |
+| Sawing station | The rollers hold a 2.8 m Log at 0.91 m. | Operators stand 1.98 m from center at opposite ends. The delivery area is 2.05 m to the roller side, with the Wood planks set down on the other side. |
 | Anvil | Casting spans 0.72 m, including the horn. Work face is 0.84 m high on a 0.52 × 0.40 m stand. | An iron, steel or tin bar model is 0.72 × 0.21 × 0.20 m. The player's work spot is normally 0.95 m from center. Leave room over the face for the hammer and beside it for stock that overhangs. |
 
 Lay out each new station with its largest input, tool, mold and finished part at their in-game size.
@@ -67,6 +68,7 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/world/display/WorldModels.cs` — world objects, wolf carcass and trade cart.
 - `src/jobs/heavy_carry/display/HeavyCarryProp.cs` — the cut-barked Log and steel I-beam, with the same dimensions and grips on the ground and in two carriers’ hands.
 - `src/resources/wood/display/FallenTrunkProp.cs` — the fallen trunk lying at the ground's slope, with the cut at the stump end and snapped branches toward the tip.
+- `src/resources/wood/sawing_station/display/SawingStationProp.cs` — the timber frame, feed rollers and joint saw. Both pairs of hands follow grips on the same moving blade.
 - `src/resources/wood/display/HandheldSawShape.cs` — the handheld saw's closed wooden grip and tapered steel blade. Its full silhouette fits the icon, and the same model hangs in the tool station and follows the player's right hand. Sawn Wood planks lie lengthwise where the Log was.
 - `src/ferry/display/FerryModel.cs` — the ferry to Town: a welded steel workboat with a plank deck, a plywood cabin under
   a corrugated roof, an outboard motor, tyres for fenders and a ramp at the bow that drops onto the landing.

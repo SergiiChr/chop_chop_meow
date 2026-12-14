@@ -106,7 +106,15 @@ public sealed class PlayerControl {
         Stop();
         panel.Close();
         Mode = new ClickMode.CarryDestination(load.Id, withPlayer);
-        kit.Notify("Choose where to set the load down.");
+        kit.Notify(load.Kind == ThingKind.Log ? "Choose open ground or a Sawing station for the Log." : "Choose where to set the load down.");
+    }
+
+    internal void JoinSawingStation(Thing station) {
+        int end = SawingStation.OpenEnd(station, world.Player);
+        if (end < 0) return;
+        Stop();
+        interactionApproach.Start(station, SawingStation.Stand(station, end), false,
+            t => world.SawingStation.Join(t, end), "There is no clear way to that end of the joint saw.");
     }
 
     /// <summary>Starts or cancels the walk to this cabin's door from its Enter button.</summary>
@@ -704,9 +712,12 @@ public sealed class PlayerControl {
 
     private void LeftPress(Vector2 at) {
         if (Mode is ClickMode.CarryDestination carry) {
-            if (!view.TryGroundPoint(at, out var ground, raisedSand: true)) return;
+            if (world.Find(carry.Load) is not Thing load) { Mode = new ClickMode.Normal(); return; }
+            var station = load.Kind == ThingKind.Log && view.Pick(at, out _) is { Kind: ThingKind.SawingStation } saw ? saw : null;
+            var ground = station?.Pos ?? Vector2.Zero;
+            if (station == null && !view.TryGroundPoint(at, out ground, raisedSand: true)) return;
             Mode = new ClickMode.Normal();
-            if (world.Find(carry.Load) is Thing load) world.HeavyCarry.Start(load, ground, carry.WithPlayer);
+            world.HeavyCarry.Start(load, ground, carry.WithPlayer, station);
             return;
         }
         PlaceHeld(false);

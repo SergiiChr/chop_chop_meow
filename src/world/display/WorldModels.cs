@@ -412,6 +412,7 @@ public static class WorldModels {
         _ when ShotgunParts.Is(t.Kind) => [new Hit(.28f, 0, .23f)],
         ThingKind.Cooktable => new[] { new Hit(.7f, 0, .9f) },
         ThingKind.Cannery => new[] { new Hit(.6f, 0, 1f) },
+        ThingKind.SawingStation => [new Hit(.89f, 0, 1.22f)],
         ThingKind.Packer => new[] { new Hit(1, 0, 1.1f) },
         ThingKind.Toolstation => new[] { new Hit(.55f, 0, 1.5f) },
         ThingKind.Pile => new[] { new Hit(1.5f, 0, .5f) },
@@ -484,6 +485,7 @@ public static class WorldModels {
             case ThingKind.Crate: prop = Crate(); break;
             case ThingKind.Lantern: prop = new LanternProp(); break;
             case ThingKind.Bench: prop = Workbench(); break;
+            case ThingKind.SawingStation: prop = new SawingStationProp(); break;
             case ThingKind.WeaponStation: prop = new WeaponStationProp(); break;
             case ThingKind.SpentCasing: { var casings = new CasingsProp(t.Id); casings.Show(Math.Max(1, t.Remaining)); prop = casings; break; }
             case var kind when ShotgunParts.Is(kind):

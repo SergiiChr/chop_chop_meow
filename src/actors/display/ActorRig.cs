@@ -971,6 +971,9 @@ public sealed class ActorRig {
         ReachGrips(Root.ToLocal(left), Root.ToLocal(right), Mathf.SmoothStep(0, .35f, lift));
     }
 
+    internal void HoldJointSaw(Vector3 left, Vector3 right, float weight) =>
+        ReachGrips(Root.ToLocal(left), Root.ToLocal(right), weight);
+
     internal void SawAt(Vector3 cut, Vector2 along, float phase, float blend) {
         if (!handheldSaw.Visible) return;
         var (left, right, blade) = SawStroke.Grips(Root.Transform, cut, along, phase);
