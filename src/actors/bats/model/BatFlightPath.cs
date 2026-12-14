@@ -37,7 +37,7 @@ internal sealed class BatFlightPath {
         outward = outward.Normalized();
         aside = outward.Cross(Vector3.Up);
         seats = new Vector3[capacity];
-        for (int i = 0; i < seats.Length; i++) seats[i] = Seat(i);
+        for (int i = 0; i < seats.Length; i++) seats[i] = Seat(map, map.Places[roost.Chamber], i);
     }
 
     /// <summary>First passage to take from each fork, searching out from the assigned cave mouth.</summary>
@@ -55,17 +55,13 @@ internal sealed class BatFlightPath {
         return trail;
     }
 
-    private Vector3 Seat(int bat) {
+    private static Vector3 Seat(CaveMap map, Vector3 chamber, int bat) {
         // Staggered ceiling perches leave a wing's breadth between resting bats.
-        var first = passage[0];
-        var at = first + new Vector3((bat % 4 - 1.5f) * .35f, 0, (bat / 4 - 1.5f) * .33f);
-        var rock = ValleyCaves.Map.Ground;
-        float open = at.Y, solid = at.Y + 5;
-        for (int i = 0; i < 9; i++) {
-            at.Y = (open + solid) / 2;
-            if (rock.Depth(at) > 0) solid = at.Y; else open = at.Y;
-        }
-        return at with { Y = open - .012f };
+        var at = ValleyCaves.Ground(chamber) + new Vector2((bat % 4 - 1.5f) * .35f, (bat / 4 - 1.5f) * .33f);
+        if (!map.Spot(at, chamber.Y, out var spot) || !map.Ground.Floor(at, spot.Floor, out float floor))
+            throw new InvalidOperationException("Bat roost has no chamber floor under a perch.");
+        // The eye-level ceiling mirrors the cut floor in cave_rock.gdshader.
+        return new Vector3(at.X, 2 * spot.Floor + spot.Ceiling - floor - .012f, at.Y);
     }
 
     public (Vector3 At, Vector3 Heading, bool Below, float Fold) Pose(int bat, BatActivity activity, float progress) {

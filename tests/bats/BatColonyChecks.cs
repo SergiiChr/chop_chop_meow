@@ -9,6 +9,7 @@ public static class BatColonyChecks {
         Test(CheckLoggingShrinksTheColonyAcrossNightsAndLeavesBatsInBothRoosts, data);
         Test(CheckRecoveringForestGrowsTheColonyAcrossNights, data);
         Test(CheckBatsLeaveAtDuskAndAreBackByDawn, data);
+        Test(CheckBatsHangAtTheChamberCeiling);
         Test(CheckSavingKeepsTheColonyBetweenNights, data);
         Test(CheckAnOlderSaveStartsTheColonyFromItsOwnForest, data);
     }
@@ -82,6 +83,20 @@ public static class BatColonyChecks {
         RunUntilDawn(loaded);
         Require(world.Bats.Population(BatHabitats.Valley) == loaded.Bats.Population(BatHabitats.Valley)
             && loaded.Bats.Population(BatHabitats.Valley) < population, "a loaded colony should keep changing with the same habitat");
+    }
+
+    private static void CheckBatsHangAtTheChamberCeiling() {
+        for (int roost = 0; roost < 2; roost++) {
+            var definition = ValleyCaves.BatRoosts[roost];
+            int count = BatColonies.RoostCapacity(roost);
+            var path = new BatFlightPath(definition, count);
+            float ceiling = roost == 0 ? 4.6f : 4.1f;
+            for (int bat = 0; bat < count; bat++) {
+                var pose = path.Pose(bat, BatActivity.Roosting, 0);
+                Require(pose.Below && System.Math.Abs(pose.At.Y - ceiling) < .1f,
+                    $"a hanging bat should touch its chamber ceiling at {ceiling} m, got {pose.At.Y:0.00} m");
+            }
+        }
     }
 
     private static void CheckAnOlderSaveStartsTheColonyFromItsOwnForest(GameData data) {
