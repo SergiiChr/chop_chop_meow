@@ -218,7 +218,8 @@ internal sealed class IndustrialCokeFurnace(World world) {
 
     private bool PlayerStillWorking(PlayerState player, Thing furnace, CastingAction action) {
         using var acting = world.ActAs(player);
-        return AtStand(furnace, action) && !player.Busy;
+        // A guest's work command brings their position to the stand, so arriving may mark them as moving on the first tick.
+        return AtStand(furnace, action) && (furnace.Progress == 0 || !player.Busy);
     }
 
     private void Refill(Thing furnace, CastingAction action, Worker? worker, PlayerState? player) {
