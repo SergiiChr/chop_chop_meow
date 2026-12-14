@@ -154,10 +154,12 @@ public static class GoalChecks {
     }
 
     private static void CheckWinterFoodGoalRecognizesAnotherCannedDefinition() {
+        const string ration = "sealed_ration";
         var data = GameData.Create();
-        data.Items.Add("sealed_ration", new ItemDef { Name = "Sealed ration", Food = true, Canned = true, Hunger = 75 });
+        data.Items.Add(ration, new ItemDef { Name = "Sealed ration", Food = true, Canned = true, Hunger = 75 });
+        data.Sources.Add(ration, new SourceDef { How = "Test supply" });
         var world = EmptyWorld(data);
-        Give(world, "sealed_ration", 3);
+        Give(world, ration, 3);
         Require(world.Goals.CannedFoodDays == 2.25, "three new cans restoring 75% hunger each should cover 2.25 days by their definition alone");
     }
 
