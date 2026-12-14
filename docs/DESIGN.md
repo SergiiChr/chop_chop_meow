@@ -306,6 +306,8 @@ UI and input:
 | `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river and streams, walkable ground and matching ground heights |
 | `src/world/environments/badlands/model/BadlandsGrowth.cs` | What grows on each square of the Badlands: grass and reeds to draw, and the birches, rocks and bushes a new world gets as real resources, some with dry leaves |
 | `src/world/environments/badlands/model/BadlandsWildlife.cs` | Deer and boar routes and each animal's place from the world's clock |
+| `src/actors/bats/BatColonies.cs`, `src/actors/bats/model/BatHabitats.cs` | Bat habitats and colony sizes, shared between the cave roosts |
+| `src/actors/bats/model/BatFlightPath.cs`, `src/actors/bats/display/BatView.cs`, `src/actors/bats/display/BatModel.cs` | Bats hanging from the rock, flying through the caves and foraging outside |
 | `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits set in the walls of the cave's passages, their drawn size and their meshes |
 | `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs`, `src/explosives/model/BlastRock.cs` | Explosive charges: putting down, picking up, lighting the fuse with a torch or flint and steel, and what a blast kills, destroys and breaks |
 | `src/explosives/display/ChargeProp.cs`, `src/explosives/display/ChargeShape.cs`, `src/explosives/display/ChargePanel.cs`, `src/explosives/display/FuseGauge.cs` | A charge on the ground with the spark on its fuse, its panel and the burning fuse drawn in it |
@@ -2735,6 +2737,20 @@ Their beds are part of the surveyed ground, so the water's surface is the ground
 The river is deeper than that all the way across the map, so nobody crosses it on foot.
 Deer and boars take their places from the world's clock (`BadlandsWildlife.At`), so every window sees the same walk and
 no animal is saved. A window runs that clock on between updates (`LocalClock`).
+
+### Bat roosts
+
+The campfire room and the high chamber at the end of the inland side passage hold the valley's bat roosts (`ValleyCaves.BatRoosts`).
+The underground layer shows the number of bats belonging to each roost.
+By day bats hang from the drawn ceiling. At dusk they drop and fly along the passages through X1 into the valley.
+They forage outside at night and return through X1 before dawn. Bats leave and return at slightly different times.
+Their route and wing motion come from the shared clock, so players see the same bats (`BatFlightPath`, `BatView`).
+
+`BatHabitats` gives each region its extent along and across the valley's axes, minimum and maximum bat population, the number of trees per additional bat, and the largest change per night.
+`BatColonies` counts standing trees. A tree's contribution grows with its age up to adulthood, and an acorn or stump contributes nothing.
+The valley starts at the size its forest supports. At dawn, the colony moves toward the size the current forest supports by up to three bats, with four surviving even when there are no trees left.
+The population belongs to the host and is shared in world updates and kept in the save. A world with no saved bat population starts from its current trees.
+`BatColonies.Population` gives the population for a habitat after that dawn's change.
 
 ### Saltpeter
 

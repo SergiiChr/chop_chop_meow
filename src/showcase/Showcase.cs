@@ -261,7 +261,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     }
 
     private void CavePlay(string start) {
-        world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .31f);
+        BatReview.Prepare(world);
+        world.S.Time = world.Data.DaySeconds * (world.Day - 1 + Launch.Number("--day-phase", .31f));
         if (Launch.Has("--cave-lantern")) {
             var lantern = world.Lanterns.NewEmpty();
             world.Lanterns.FillForReview(lantern, Lanterns.Capacity);
@@ -283,6 +284,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 "far" => Before(ValleyCaves.FarSide, ValleyCaves.FarSideBack),
                 "dead1" => Before(ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0]),
                 "dead2" => Before(ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1]),
+                "roost1" => ByBatRoost(0),
+                "roost2" => ByBatRoost(1),
                 ['s', 'a', 'l', 't', .. var deposit] => BySaltpeter(deposit.Length > 0 ? int.Parse(deposit) : 0),
                 ['d', 'e', 'n', var den] => BeforeDen(den - '1'),
                 ['c', 'r', 'a', 'w', 'l', var den] => InCrawl(den - '1'),
@@ -306,6 +309,17 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         view.Zoom = Launch.Number("--zoom", view.Zoom);
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         if (Launch.Value("--camera-pitch") != null) view.CameraPitch = Launch.Number("--camera-pitch", 30);
+        if (Launch.Has("--cave-first-person")) {
+            view.FirstPersonPreview = true;
+            view.Face(start == "entrance" ? ValleyCaves.Inward : world.Caves.Heading);
+            float lookUp = Mathf.DegToRad(Launch.Number("--cave-look-up", 0));
+            view.Look(new Vector2(0, -lookUp / FirstPersonCamera.Sensitivity));
+        }
+    }
+
+    private static (Vector3 At, Vector3 Toward) ByBatRoost(int index) {
+        var chamber = ValleyCaves.Map.Places[ValleyCaves.BatRoosts[index].Chamber];
+        return (chamber + new Vector3(1.15f, 0, 1.25f), chamber);
     }
 
     /// <summary>A spot some metres along a passage, written as the passage's number, a colon and the metres, looking on along it.</summary>
