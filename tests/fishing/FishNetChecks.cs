@@ -11,6 +11,7 @@ internal static class FishNetChecks {
         Test(CheckOnlyASeatedPlayerInSafeSeaWaterCanSetInASchool, data);
         Test(CheckReturnTripBringsHomeAndUnloadsABatchFromASavedNet, data, slow: true);
         Test(CheckTheNetAndWholeCatchNeedSpaceTogether, data);
+        Test(CheckNetModelsFitTheirTriangleCeilings, data);
     }
 
     private static void CheckTwentyLengthsMakeOneNetThatCanHangOnARack(GameData data) {
@@ -109,5 +110,17 @@ internal static class FishNetChecks {
         Require(!world.FishNets.Retrieve(net.Id) && world.FishNets.Deployed.Count == 1
             && world.Backpack[FishNets.Item] == 0 && world.Backpack[FishingRod.RawFish] == 0,
             "a refusal for lack of room should leave the net and the catch in the sea");
+    }
+
+    private static void CheckNetModelsFitTheirTriangleCeilings(GameData data) {
+        var icon = WorldModels.IconModel(FishNets.Item, false, data)!;
+        var rack = (RackProp)WorldModels.Build(new Thing { Kind = ThingKind.Toolstation });
+        try {
+            foreach (var peg in rack.Pegs) peg[FishNets.Item].Show();
+            int itemTriangles = ModelSteps.Triangles(icon);
+            int rackTriangles = ModelSteps.Triangles(rack.Root, visibleOnly: true);
+            Require(itemTriangles is > 0 and <= 1000, $"the net icon must fit the item model ceiling, got {itemTriangles}");
+            Require(rackTriangles is > 0 and <= 2500, $"a rack full of nets must fit the building model ceiling, got {rackTriangles}");
+        } finally { icon.Free(); rack.Root.Free(); }
     }
 }

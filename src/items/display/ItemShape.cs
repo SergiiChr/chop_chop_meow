@@ -67,7 +67,7 @@ internal static class ItemShape {
         ["nettle_rope"] = new(f => Baked(f, "rope_bundle_A", Swap(("ab9a89", RopeGreen)), folder: "nettle"), Plain, .5f, Lay.Rows, .8f, Piece: RopeBundle),
         ["bug_net"] = Held("bug_net"),
         ["firebug"] = new(f => Firebug(f, true), Glossy, .2f, Lay.Loose, .7f, Piece: f => Firebug(f, false)),
-        [FishNets.Item] = new(f => Lighter(f, FishNetShape.Folded(), new Basis(Vector3.Right, Mathf.Pi / 2)), Plain, .45f, Lay.Rows),
+        [FishNets.Item] = new(f => Lighter(f, FishNetShape.Folded(detailed: false), new Basis(Vector3.Right, Mathf.Pi / 2)), Plain, .45f, Lay.Rows),
         [FishingRod.Item] = new(f => Lighter(f, FishingRodShape.Build(), Basis.Identity), Plain, Lay: Lay.Rows),
         [FishingRod.RawFish] = new(f => Lighter(f, FishingGoodsShape.Fish(), new Basis(Vector3.Right, Mathf.Pi / 2)), Glossy, .48f, Lay.Loose),
         [FishingRod.Worm] = new(f => Lighter(f, FishingGoodsShape.Worm(), Basis.Identity), Plain, .24f, Lay.Loose,
