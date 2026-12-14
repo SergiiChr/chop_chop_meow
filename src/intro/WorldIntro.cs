@@ -841,11 +841,14 @@ public partial class WorldView {
 
     /// <summary>The bat crosses his face in close-up, with the contact and recoil stretched in time.</summary>
     private void BossImpactShot(float t, float dt) {
+        const float closeStart = .73f, wideReturn = 2.77f;
         if (cut) {
             OfficeLight(new Vector3(-.25f, -1, -.35f)); boss.Root.Visible = true; heroFace.Look(.83f, .4f, -.7f);
             Place(boss, BossImpactSpot, BossImpactYaw, IntroPoses.Aghast(0));
             TurnHead(boss, 0, BossGuardTurn, 0);
             bossCheek = boss.Head.ToGlobal(BossCheek);
+            Cue("intro/slow_motion", -14, string.Create(CultureInfo.InvariantCulture,
+                $"length={wideReturn - AisleSlowStart:0.00}\tfadein=0.16\tfadeout=0.90"), after: AisleSlowStart);
         }
         OfficeAround();
         float beat = AisleSweepTime(t), beatStep = beat - AisleSweepTime(t - dt);
@@ -853,7 +856,6 @@ public partial class WorldView {
         float past = Math.Max(0, since);
         float recoil = Track(past, (0, 0), (.24f, .23f), (.75f, .82f), (1.19f, 1));
         StageBossFall(t, recoil);
-        const float closeStart = .73f, wideReturn = 2.77f;
         bool close = beat >= closeStart && t < wideReturn;
         var contact = SlideAcrossCheek(since, recoil);
         if (!close) contact = default;

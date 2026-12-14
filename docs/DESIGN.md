@@ -2549,6 +2549,7 @@ tool outside this project turns them into `assets/intro.ogv` (see the `intro-fil
   The barrel meets the top of the monitor and carries out to the side.
   As he leaves the desk, he raises the bat to his right shoulder (`SmashShot`).
 - The bat starts to slow in the wide shot before the camera cuts closer (`BossImpactShot`).
+  The slow-motion sound rises beneath the swing and impact and fades by the return to the wide shot.
   The higher grip keeps the barrel clear of the boss's lowered hands as it sweeps from screen right to left.
   The barrel slows and changes angle as it slides along the cheek.
   The brow and jaw fold around it at contact, and four teeth tumble out of the mouth on different paths (`BossFace`).
