@@ -19,6 +19,7 @@ public static class SimulationChecks {
         CaveDaylightChecks.Run(data);
         BadlandsChecks.Run(data);
         LandClaimChecks.Run(data);
+        BatColonyChecks.Run(data);
         SaltpeterChecks.Run(data);
         ExplosiveChecks.Run(data);
         SteelPipeChecks.Run(data);

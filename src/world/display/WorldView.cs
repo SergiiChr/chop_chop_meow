@@ -126,6 +126,7 @@ public partial class WorldView : Node3D {
     private MeshInstance3D tunnelOutline = null!;
     private Vector3[] tunnelOutlineTrace = null!;
     private CaveView caves = null!;
+    private BatView bats = null!;
     private readonly CaveDenView denView = new();
     /// <summary>What a player in a crawl sees of the den's wolf on them, in a window of the interface.</summary>
     public TapeWindow CaveDenWindow => denView.Window;
@@ -349,6 +350,7 @@ public partial class WorldView : Node3D {
         people = new Node3D(); AddChild(people);
         marks = new Node3D(); AddChild(marks);
         caves = new CaveView(); AddChild(caves);
+        bats = new BatView(this);
         denView.Attach(people);
         var behindInterface = new CanvasLayer { Layer = -1 }; AddChild(behindInterface);
         shade = new ColorRect { Color = new Color(0, 0, 0, 0), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -369,6 +371,7 @@ public partial class WorldView : Node3D {
         camera.AddChild(fogCover);
         warmStage = new Node3D();
         CaveMouthLight.Warm(warmStage);
+        BatView.Warm(warmStage);
         valleyGround = new Node3D(); scene.AddChild(valleyGround);
         BuildGround(valleyGround, warmStage);
         badlands = new BadlandsView { Visible = false }; scene.AddChild(badlands);
@@ -1162,7 +1165,9 @@ public partial class WorldView : Node3D {
         pipeLayer.Update(World, known, surfacePeople, camera, Layer == Layer.Underground, PipePreviewTile,
             PlacingRotation, PlacingPipeShape, removalMark.Shown.Pipe);
         // The sun and the light move every frame by the window's own clock, which each server update corrects.
-        UpdateLighting(LitAt ?? Clocked(dayClock, World.Time, true, dt));
+        float time = Clocked(dayClock, World.Time, true, dt);
+        UpdateLighting(LitAt ?? time);
+        bats.Update(World, time, belowShown, tunnelShown || Layer == Layer.Underground);
         UpdateLook(dt);
         bool mountainCutaway = !OverheadCamera.AtStartingAngle && !FirstPerson && !belowShown && !badlandsShown;
         terrainView.SetOverheadMountainCutaway(mountainCutaway);
@@ -3383,6 +3388,12 @@ public partial class WorldView : Node3D {
         }
         if (Layer == Layer.Underground) {
             caveMap.Draw(overlay, GetViewport().GetVisibleRect(), screenOrigin, screenX, screenZ);
+            var roosts = ValleyCaves.BatRoosts;
+            var frame = GetViewport().GetVisibleRect();
+            for (int i = 0; i < roosts.Length; i++) {
+                var point = OnScreen(ValleyCaves.Ground(ValleyCaves.Map.Places[roosts[i].Chamber]));
+                if (frame.HasPoint(point)) Tag(point - new Vector2(0, 9), bats.Label(World, i));
+            }
             // Outline each inlet tile even before the buildings are fitted out.
             foreach (var tileCenter in pipeLayer.InletTiles) {
                 var center = OnScreen(tileCenter, PipeGround.FloorY);

@@ -389,7 +389,7 @@ public sealed class SaveState {
     /// Raised whenever a change would make saves written before it load wrong.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 41;
+    public int Version { get; set; } = 42;
     public ThingList Things { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
@@ -414,6 +414,10 @@ public sealed class SaveState {
     public int DoorArrivals { get; set; }
     /// <summary>The next position in the shuffled set of cave deposit sites, numbered from one. Zero means the caves were not furnished.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int NextSaltpeterSite { get; set; }
+    /// <summary>Renewal sites that have already held a saltpeter deposit, numbered from one.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public HashSet<int>? UsedSaltpeterSites { get; set; }
+    /// <summary>Bats in each habitat at the last dawn.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int[]? BatPopulations { get; set; }
     [JsonIgnore] public Inventory Backpack { get => Actor.Backpack; set => Actor.Backpack = value; }
     public Dictionary<string, float> Demand { get; set; } = new();
     /// <summary>Sale prices as last reported by someone arriving from Town, and when that was.</summary>
@@ -508,6 +512,7 @@ public sealed partial class World {
         WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); Swings = new Swings(this); Shotguns = new Shotguns(this); WeaponService = new WeaponService(this);
         CombatCorpses = new CombatCorpses(this);
         Caves = new Caves(this); CaveDens = new CaveDens(this); Explosives = new Explosives(this);
+        Bats = new BatColonies(this);
         Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this); Tunnel = new TunnelProject(this);
         MountainStairs = new MountainStairs(this); SulfurQuarry = new SulfurQuarry(this);
         LandClaims = new LandClaims(this);
@@ -632,6 +637,7 @@ public sealed partial class World {
     public Shotguns Shotguns { get; }
     public WeaponService WeaponService { get; }
     public Caves Caves { get; }
+    public BatColonies Bats { get; }
     public CaveDens CaveDens { get; }
     /// <summary>At this much health or less, a wolf's attack takes a player down rather than biting.</summary>
     public const float TakedownHealth = 50;
@@ -854,6 +860,7 @@ public sealed partial class World {
         Caves.Furnish();
         BadlandsGrowth.Sow(this);
         VolcanoCrater.PlaceDeposits(this);
+        Bats.Initialize();
         Look();
         Replaced?.Invoke();
     }
@@ -3177,7 +3184,8 @@ public sealed partial class World {
             PayWages(); CloseDay(wages); S.WageDay = Day; Say(Phrase("Day ", Number(Day), "."));
             LeafSpots.AtDawn();
             Holes.AtDawn();
-            Saltpeter.AtDawn(this);
+            Bats.AtDawn();
+            Saltpeter.AtDawn(this, Bats.Population(BatHabitats.Valley));
             // A night's rest heals every worker the day before left hurt.
             foreach (var worker in S.Workers) worker.HealthLost = 0;
         }
@@ -3483,7 +3491,7 @@ public sealed partial class World {
     /// every building has its boxes, and every station is marked with, makes and counts batches of only recipes it makes.
     /// </summary>
     private bool ValidSettlement(SaveState save) {
-        if (!WolfPatrols.Valid(save.DensDestroyed) || !Explosives.Valid(save) || !Tunnel.Valid(save) || !Saltpeter.Valid(save)) return false;
+        if (!WolfPatrols.Valid(save.DensDestroyed) || !Explosives.Valid(save) || !Tunnel.Valid(save) || !Saltpeter.Valid(save) || !BatColonies.Valid(save.BatPopulations)) return false;
         foreach (var t in save.Things) {
             if (t?.Inventory == null || !StrawBed.Valid(t, save.Time) || !CombatCorpses.Valid(t, save.Time, Data.DaySeconds, Data.HourSeconds)
                 || t.CaveFloor is float floor && !Caves.Lies(t.Kind, t.Pos, floor)) return false;
@@ -3570,6 +3578,7 @@ public sealed partial class World {
         if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
+        Bats.Initialize();
         Tunnel.ClearEmbeddedActors();
         foreach (var p in loaded.Absent.Values) { TidyHotbar(p); Piers.Release(p); }
         // A server sends this player away again until each player joins.

@@ -48,7 +48,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 74;
+    private const int Protocol = 75;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -746,7 +746,7 @@ public partial class Net : Node {
         foreach (var (key, value) in entries) if (!Shown(key, value)) differing.Add(key);
         foreach (var key in applied.Keys) if (!entries.ContainsKey(key)) differing.Add(key);
         var stateKey = new EntryKey(EntryKey.State, 0);
-        if (Changed(entries, stateKey) is byte[] state && !SetInPlace(s, stateKey, state)) CopyExcept(s, WorldUpdates.ReadState(state), WorldUpdates.Shared);
+        if (Changed(entries, stateKey) is byte[] state && !SetInPlace(s, stateKey, state)) CopyExcept(s, WorldUpdates.ReadState(state), WorldUpdates.OutsideStateEntry);
         if (Changed(entries, new EntryKey(EntryKey.Clock, 0)) is byte[] clock) WorldUpdates.ReadClock(s, clock);
         Sync(s.Things, EntryKey.Thing, static t => t.Id, entries, false, null, null);
         Sync(s.Workers, EntryKey.Worker, static w => w.Id, entries, true, null, null);

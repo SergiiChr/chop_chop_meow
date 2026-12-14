@@ -252,10 +252,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         world.Look();
     }
 
-    /// <summary>Puts the player by X1 or at a named spot in the caves, with a lit torch unless <c>--unlit</c> is given, or with a full lantern in hand for <c>--cave-lantern</c>.</summary>
-    /// <summary>A step from one of the cave's saltpeter deposits, largest first, looking at it.</summary>
-    private (Vector3 At, Vector3 Toward) BySaltpeter(int number) {
-        var deposit = world.ThingsOf(ThingKind.Saltpeter).OrderByDescending(thing => thing.Remaining).ElementAt(number);
+    /// <summary>A step from a saltpeter deposit, looking at it.</summary>
+    private static (Vector3 At, Vector3 Toward) BySaltpeter(Thing deposit) {
         float floor = deposit.CaveFloor!.Value;
         var lies = new Vector3(deposit.Pos.X, floor, deposit.Pos.Y);
         // Out from the wall and a little along it, so the vein shows against the rock.
@@ -268,8 +266,10 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         return (lies, lies + Vector3.Right);
     }
 
+    /// <summary>Puts the player by X1 or at a named spot in the caves, with a lit torch unless <c>--unlit</c> is given, or with a full lantern in hand for <c>--cave-lantern</c>.</summary>
     private void CavePlay(string start) {
-        world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .31f);
+        var newest = BatReview.Prepare(world);
+        world.S.Time = world.Data.DaySeconds * (world.Day - 1 + Launch.Number("--day-phase", .31f));
         if (Launch.Has("--cave-lantern")) {
             var lantern = world.Lanterns.NewEmpty();
             world.Lanterns.FillForReview(lantern, Lanterns.Capacity);
@@ -291,7 +291,11 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 "far" => Before(ValleyCaves.FarSide, ValleyCaves.FarSideBack),
                 "dead1" => Before(ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0]),
                 "dead2" => Before(ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1]),
-                ['s', 'a', 'l', 't', .. var deposit] => BySaltpeter(deposit.Length > 0 ? int.Parse(deposit) : 0),
+                "roost1" => ByBatRoost(0),
+                "roost2" => ByBatRoost(1),
+                "salt-new" => BySaltpeter(newest ?? throw new ArgumentException("Use --bat-nights to reach a dawn with a new saltpeter deposit.")),
+                ['s', 'a', 'l', 't', .. var deposit] => BySaltpeter(world.ThingsOf(ThingKind.Saltpeter)
+                    .OrderByDescending(thing => thing.Remaining).ElementAt(deposit.Length > 0 ? int.Parse(deposit) : 0)),
                 ['d', 'e', 'n', var den] => BeforeDen(den - '1'),
                 ['c', 'r', 'a', 'w', 'l', var den] => InCrawl(den - '1'),
                 ['t', .. var passage] => Along(passage),
@@ -301,6 +305,10 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             world.Player = ValleyCaves.Ground(at);
             world.Me.CaveYaw = Launch.Value("--cave-facing") is string degrees ? Mathf.DegToRad(float.Parse(degrees))
                 : ValleyCaves.Ground(toward - at).Angle();
+        }
+        if (start == "salt-new") {
+            world.S.Backpack.Add("steel_pick", 1);
+            world.SetHotbar(1, "steel_pick");
         }
         // What a chest, a campfire and a bench cost, for trying out building underground.
         if (Launch.Has("--cave-build")) { world.S.Backpack.Add("wood", 40); world.S.Backpack.Add("stone", 20); world.S.Backpack.Add("planks", 20); }
@@ -314,6 +322,17 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         view.Zoom = Launch.Number("--zoom", view.Zoom);
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         if (Launch.Value("--camera-pitch") != null) view.CameraPitch = Launch.Number("--camera-pitch", 30);
+        if (Launch.Has("--cave-first-person")) {
+            view.FirstPersonPreview = true;
+            view.Face(start == "entrance" ? ValleyCaves.Inward : world.Caves.Heading);
+            float lookUp = Mathf.DegToRad(Launch.Number("--cave-look-up", 0));
+            view.Look(new Vector2(0, -lookUp / FirstPersonCamera.Sensitivity));
+        }
+    }
+
+    private static (Vector3 At, Vector3 Toward) ByBatRoost(int index) {
+        var chamber = ValleyCaves.Map.Places[ValleyCaves.BatRoosts[index].Chamber];
+        return (chamber + new Vector3(1.15f, 0, 1.25f), chamber);
     }
 
     /// <summary>A spot some metres along a passage, written as the passage's number, a colon and the metres, looking on along it.</summary>
