@@ -369,11 +369,12 @@ public partial class SidePanel : MovableWindow {
 
     /// <summary>Hands over the board's long list, so <see cref="Fit"/> sizes its scroll area to the room left; without <paramref name="rest"/> the rest of the board is measured.</summary>
     /// <param name="hidesDrawer">Hides the backpack drawer while the list shows, so the board reaches down to the hotbar, for a list picked from by click.</param>
-    /// <param name="keepScroll">Restores the last scroll offset when the page redraws. A page jumping to a row supplies its own position.</param>
-    public void ShowSheetRows(ScrollContainer scrollArea, Control rows, float? rest = null, bool hidesDrawer = false, bool keepScroll = true) {
+    /// <param name="revealRow">The row to bring into view once the sheet has its size. With no row, the sheet keeps its scroll offset.</param>
+    public void ShowSheetRows(ScrollContainer scrollArea, Control rows, float? rest = null, bool hidesDrawer = false, Control? revealRow = null) {
         sheetScroll = scrollArea; sheetRows = rows; sheetRest = rest; sheetHidesDrawer = hidesDrawer;
         scrollArea.CustomMinimumSize = new Vector2(0, sheetPlace.Height);
-        if (keepScroll) RestoreScroll(scrollArea, sheetPlace.Offset);
+        if (revealRow != null) RevealSheetRow(scrollArea, revealRow);
+        else RestoreScroll(scrollArea, sheetPlace.Offset);
     }
 
     /// <summary>Shows the Tools window and gives the column a page fills it with.</summary>
@@ -413,7 +414,20 @@ public partial class SidePanel : MovableWindow {
         scrollArea.ScrollVertical = offset; scrollArea.Modulate = Colors.White;
     }
 
-    /// <summary>The most frames a list redrawn with its place kept waits for its size before it scrolls back there.</summary>
+    /// <summary>Waits for the sheet and the row to fit after both the panel and the scroll container lay them out.</summary>
+    private async void RevealSheetRow(ScrollContainer sheet, Control row) {
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (int frame = 0; frame < RestoreFrames; frame++) {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (!IsInstanceValid(sheet) || !IsInstanceValid(row) || !row.IsVisibleInTree()) return;
+            var shown = sheet.GetGlobalRect();
+            var target = row.GetGlobalRect();
+            if (target.Size.Y > 0 && target.Position.Y >= shown.Position.Y && target.End.Y <= shown.End.Y) return;
+            sheet.EnsureControlVisible(row);
+        }
+    }
+
+    /// <summary>The most frames a list waits for its size before scrolling to a row or a kept offset.</summary>
     private const int RestoreFrames = 10;
 
     /// <summary>Sizes the panel's scroll area to what it shows, up to the room between the clock and the hotbar.</summary>

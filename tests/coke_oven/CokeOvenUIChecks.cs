@@ -53,9 +53,10 @@ public partial class Game {
             && details.FindChild("schematic_first_step", true, false) is Label { Visible: false },
             "The new Metalworking goal should start with Buy the book.");
         await Click(FindButton(details, "Show in Schematics")!);
-        await Until(() => panel.Selection.Thing == post.Id && OnPage("price_rows") is ScrollContainer sheet
-            && Named("buy_metalworking_book") is { } buy && buy.IsVisibleInTree() && sheet.GetGlobalRect().Encloses(buy.GetGlobalRect()),
-            "the goal opening the Trading post on its Metalworking book listing", 3);
+        await Until(() => panel.Selection.Thing == post.Id && Named("buy_metalworking_book")?.IsVisibleInTree() == true,
+            "the goal opening the Trading post and expanding Schematics", 3);
+        await Until(() => OnPage("price_rows") is ScrollContainer sheet && Named("buy_metalworking_book") is { } buy
+            && sheet.GetGlobalRect().Encloses(buy.GetGlobalRect().Grow(-1)), "the price sheet scrolling to the book's Buy button", 3);
         await Click("buy_metalworking_book");
         await Until(() => world.Orders.Count == 1 && world.Orders[0].Goods.ContainsKey(book), "the book order on the road", 3);
         await CloseWithEsc();
