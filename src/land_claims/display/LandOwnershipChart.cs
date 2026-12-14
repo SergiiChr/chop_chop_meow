@@ -8,6 +8,8 @@ namespace ChopChopMeow;
 internal partial class LandOwnershipChart : Control {
     internal static readonly Color Fog = new("1f3441"), Owned = new("acd8ac"), StateProperty = new("edc583");
     private static readonly Color Water = new("639ca6"), Grass = new("6b8869"), Rock = new("a69b83"), Sand = new("c9ae82"), Grid = new("36515d");
+    internal static readonly Color SurveyLine = new("ddc6fb");
+    private static readonly Color SurveyFill = new(SurveyLine, .22f);
     private static readonly Color MarkerRim = new("172931");
     private static readonly Rect2I Tiles = BadlandsExploration.Tiles.Merge(new Rect2I(0, 0, Terrain.Size, Terrain.Size));
     private static readonly Vector2 MapOrigin = (Vector2)Tiles.Position - Vector2.One * .5f;
@@ -24,6 +26,22 @@ internal partial class LandOwnershipChart : Control {
     private Vector2 center = MapOrigin + MapSize / 2, lastPointer;
     private float zoom = 1;
     private bool panning;
+    private bool surveying;
+    private SurveyZone? surveyZone;
+    private SurveySite[] surveySites = [];
+    internal event Action<Vector2>? SelectedForSurvey;
+
+    internal bool Surveying {
+        set {
+            surveying = value;
+            Inspect(GetHoveredClaim(), selectionChanged: true);
+            QueueRedraw();
+        }
+    }
+
+    internal void ShowSurvey(SurveyZone? zone, SurveySite[] sites) {
+        surveyZone = zone; surveySites = sites; QueueRedraw();
+    }
 
     internal LandOwnershipChart(World world, Action claimChanged) {
         this.world = world;
@@ -131,7 +149,7 @@ internal partial class LandOwnershipChart : Control {
             if (panning && PixelsPerMetre > 0) {
                 MouseDefaultCursorShape = CursorShape.Drag;
                 SetCenter(center - (motion.Position - lastPointer) / PixelsPerMetre);
-            } else Inspect(ClaimAt(motion.Position)?.Claim);
+            } else if (!surveying) Inspect(ClaimAt(motion.Position)?.Claim);
             lastPointer = motion.Position;
             return;
         }
@@ -144,16 +162,20 @@ internal partial class LandOwnershipChart : Control {
             else if (press != null) {
                 var here = ClaimAt(button.Position);
                 bool selected = !panning;
-                if (selected) Selection = here;
                 press = null; panning = false;
                 MouseDefaultCursorShape = CursorShape.Arrow;
-                Inspect(here?.Claim, selected);
+                if (surveying) {
+                    if (selected && here is { } tile) SelectedForSurvey?.Invoke(tile.Point);
+                } else {
+                    if (selected) Selection = here;
+                    Inspect(here?.Claim, selected);
+                }
             }
             AcceptEvent();
         }
     }
 
-    private LandClaim? GetHoveredClaim() => panning ? null : ClaimAt(GetLocalMousePosition())?.Claim;
+    private LandClaim? GetHoveredClaim() => panning || surveying ? null : ClaimAt(GetLocalMousePosition())?.Claim;
 
     private (LandClaim Claim, Vector2 Point)? ClaimAt(Vector2 localPoint) {
         if (PixelsPerMetre <= 0 || !ViewportRect.HasPoint(localPoint)) return null;
@@ -197,27 +219,46 @@ internal partial class LandOwnershipChart : Control {
         if (PixelsPerMetre <= 0) return;
         DrawRect(ViewportRect, Fog);
         if (texture != null) DrawTextureRect(texture, new Rect2(Project(MapOrigin), MapSize * PixelsPerMetre), false);
-        if (Inspected is LandClaim active) {
+        if (!surveying && Inspected is LandClaim active) {
             var tint = new Color(world.LandClaims.Owns(active) ? Owned : StateProperty, .24f);
             foreach (var strip in highlight) DrawRect(new Rect2(Project(strip.Position), strip.Size * PixelsPerMetre), tint);
         }
         DrawGrid();
+        if (surveying && surveyZone is SurveyZone selected) {
+            var bounds = selected.Bounds;
+            var rect = new Rect2(Project(bounds.Position), bounds.Size * PixelsPerMetre);
+            DrawRect(rect, SurveyFill);
+            DrawRect(rect, SurveyLine, false, 2);
+        }
         foreach (var claim in LandClaims.All) {
             var color = world.LandClaims.Owns(claim) ? Owned : StateProperty;
             var bounds = claim.Bounds;
             var upperRight = new Vector2(bounds.End.X, bounds.Position.Y);
             var lowerLeft = new Vector2(bounds.Position.X, bounds.End.Y);
-            float width = Inspected == claim ? 3 : 1.5f;
+            float width = !surveying && Inspected == claim ? 3 : 1.5f;
             DrawEdge(bounds.Position, upperRight, color, width);
             DrawEdge(upperRight, bounds.End, color, width);
             DrawEdge(bounds.End, lowerLeft, color, width);
             DrawEdge(lowerLeft, bounds.Position, color, width);
+            if (!surveying) continue;
+            var middle = bounds.GetCenter();
+            DrawEdge(new Vector2(middle.X, bounds.Position.Y), new Vector2(middle.X, bounds.End.Y), SurveyLine, 1);
+            DrawEdge(new Vector2(bounds.Position.X, middle.Y), new Vector2(bounds.End.X, middle.Y), SurveyLine, 1);
         }
         if (marker is Vector2 player && ViewportRect.HasPoint(Project(player))) {
             var at = Project(player);
             DrawCircle(at, 10, MarkerRim, antialiased: true);
             DrawArc(at, 9, 0, Mathf.Tau, 24, Style.Rim, 1.5f, true);
             DrawCircle(at, 4, Style.Rim, antialiased: true);
+        }
+        if (surveying) {
+            for (int i = 0; i < surveySites.Length; i++) {
+                var at = Project(surveySites[i].Position);
+                if (!ViewportRect.HasPoint(at)) continue;
+                DrawCircle(at, 11, MarkerRim, antialiased: true);
+                DrawCircle(at, 9, SurveyLine, antialiased: true);
+                DrawString(Style.Head, at + new Vector2(-4, 5), (i + 1).ToString(), fontSize: 13, modulate: MarkerRim);
+            }
         }
         DrawCompassAndScale();
     }
