@@ -5,7 +5,8 @@ using static WorldSteps;
 
 internal static class FishPreparationSteps {
     /// <summary>Fish quantities and nutrition for checks only, pending settlement balance.</summary>
-    internal static readonly FishPreparationBalance BalanceFixture = new(2, 2, 2, 2, 2, 50, 75);
+    internal static readonly FishPreparationBalance BalanceFixture = new(RawPerBatch: 2, CookedPerCookingBatch: 2,
+        CookedPerCanningBatch: 2, TinCansPerBatch: 2, CannedPerBatch: 2, CookedHunger: 50, CannedHunger: 75);
 
     internal static void CatchOne(World world, Vector2 school) {
         int before = world.Backpack[FishingRod.RawFish];

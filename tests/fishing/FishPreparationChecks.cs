@@ -25,7 +25,7 @@ internal static class FishPreparationChecks {
             "the Recipe map should link Raw fish through Cooked fish to Canned fish");
         var world = FishingRodSteps.AtLakeBank(data, out var lakeSchool);
         Give(world, FishingRod.Worm, 12);
-        Give(world, FishingRod.NettleFishLine, 5);
+        Give(world, FishingRod.NettleFishLine, 12);
         FishPreparationSteps.CatchOne(world, lakeSchool);
         world.Player = Terrain.Point(Terrain.Waterline(-12) - 1, -12);
         FishPreparationSteps.CatchOne(world, Terrain.Point(Terrain.Waterline(-12) + 5, -12));
@@ -47,7 +47,8 @@ internal static class FishPreparationChecks {
         Give(world, "tin_can", 2);
         world.QueueBatch(cannery, CannedFish);
         SafeTick(world, 30, until: () => cannery.Inventory[CannedFish] == 2);
-        Require(cannery.Inventory[CannedFish] == 2 && cannery.Inventory.Count == 2 && cannery.Burner!.Count == 0,
+        Require(cannery.Inventory[CannedFish] == 2 && cannery.Inventory.Count == 2 && cannery.Burner!.Count == 0
+            && world.Backpack[CookedFish] == 0 && world.Backpack["tin_can"] == 0,
             "the fixture canning batch should consume the cooked fish, two tins and fuel and leave two cans");
         Require(world.Goals.CannedFoodDays == 0, "the cans at the Canning station should give no personal credit");
         world.Collect(cannery);

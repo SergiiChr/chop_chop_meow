@@ -2484,15 +2484,15 @@ Digging ground, digging up an object, and gathering from a leaf spot each give t
 Reeling during the bite window gives one Raw fish, from either the lake or sea.
 Reeling a larger fish starts a brief fight and commits the snapped line to the rod. Reeling before the bite or missing the bite leaves no catch.
 `FishingRod.Restring` takes one Nettle fish line from the backpack and clears the rod's snapped line. The bench makes five line from one Nettle rope.
+The server checks access, the selected rod and the bite window. Updates carry the bobber and bite deadline, and the backpack update carries the rod's line.
+An active cast ends when a save loads or its player leaves. The rod's condition and any bait already used carry over.
 
 ### Fish preparation
 
 With a fish preparation balance supplied, the Cooking table cooks Raw fish over fuel and the Canning station seals Cooked fish in tin cans over fuel.
 The Recipe map follows Raw fish through Cooked fish to Canned fish.
-The Canned fish item uses the same canned food definition as jam and stew, so the personal winter supply reads its nutrition from the cans in the player's backpack.
-The settlement has no fish preparation balance or Town trade entry for fish. The check fixture supplies batch quantities and nutrition to exercise the two recipes.
-The server checks access, the selected rod and the bite window. Updates carry the bobber and bite deadline, and the backpack update carries the rod's line.
-An active cast ends when a save loads or its player leaves. The rod's condition and any bait already used carry over.
+Canned fish has the same canned food flag as jam and stew, so the personal winter supply reads its nutrition from the cans in the player's backpack.
+The check fixture supplies batch quantities and nutrition to exercise the two recipes. Settlement balance and Town trade rules for fish are open.
 
 ### Pier and dry dock
 
