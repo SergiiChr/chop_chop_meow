@@ -3103,7 +3103,7 @@ public partial class WorldView : Node3D {
         Prop Ghost(ThingKind kind, Vector2 at) {
             var built = kind == ThingKind.Hole ? new Prop() : WorldModels.Build(new Thing { Kind = kind, Pos = at });
             if (kind == ThingKind.Hole) TreePlantingShape.Outline(built.Body);
-            if (built is MineProp mine) mine.Passage.Visible = mine.Supplies.Visible = mine.Fire.Visible = false;
+            if (built is MineProp mine) mine.Passage.Visible = mine.Supplies.Visible = mine.SupplyTimber.Visible = mine.Fire.Visible = false;
             SetFade(built.Root, .35f);
             NoShadows(built.Root);
             built.Root.Visible = false;
