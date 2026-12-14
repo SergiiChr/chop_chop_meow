@@ -61,7 +61,6 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
     private const int KitSlot = 44;
 
     protected override void Build() {
-        RedrawOnChange(() => world.Workers.Count);
         var count = Style.Pill("", Style.BlueTag, Style.Rim, 13); count.MouseFilter = Control.MouseFilterEnum.Pass; count.TooltipText = "Townsfolk hired, of the most who will come";
         var wages = Style.Pill("", Style.Tag(Style.Brick), Style.Rim, 13); wages.MouseFilter = Control.MouseFilterEnum.Pass; wages.TooltipText = "Wages paid each dawn";
         foreach (var pill in new[] { count, wages }) { pill.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; panel.AddToHeader(pill); }
@@ -70,6 +69,7 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
             wages.Text = $"−{now.Item2} /day";
         });
         if (world.Workers.Count == 0) {
+            RedrawOnChange(() => world.Workers.Count);
             var empty = Well(new HBoxContainer()); empty.AddThemeConstantOverride("separation", 14);
             empty.AddChild(Style.Icon(Hardhat, 40));
             var hint = Style.Text("No crew yet. Hire townsfolk at a trading post: more coins up front means a lower daily wage.", 15, Style.Ink, wrap: true);
@@ -78,6 +78,7 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
         }
         var order = new WorkerListOrder(world, this);
         foreach (var w in world.Workers) order.Add(w, WorkerCard(w));
+        RedrawOnChange(order.CrewChanged);
         live.Add(order.Refresh);
     }
 

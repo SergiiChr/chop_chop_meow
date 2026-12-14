@@ -10,6 +10,7 @@ public partial class Game {
     private async Task RunCrewUIChecks() {
         await TestClean(CheckCrewCardsSwitchTheWorkerPageBesideTheOverview);
         await TestClean(CheckChoosingAGatherResourceKeepsTheCrewAndWorkerPagesOpen);
+        await TestClean(CheckCrewRefreshesWhenOneWorkerReplacesAnother);
     }
 
     /// <summary>Two crew cards open their worker pages on the left while the crew overview stays at its scroll position.</summary>
@@ -63,6 +64,32 @@ public partial class Game {
             "The worker page's close button must leave the crew overview open.");
         await CloseWithEsc();
         Hosted.Fire(worker);
+        Settle();
+    }
+
+    private async Task CheckCrewRefreshesWhenOneWorkerReplacesAnother() {
+        var at = Hosted.Player + Vector2.One * 6;
+        var bench = Hosted.Add(ThingKind.Bench, at + Vector2.Right * 3);
+        var remaining = AddWorker(Hosted, at);
+        var leaving = AddWorker(Hosted, at + Vector2.Right);
+        Hosted.SetDuty(remaining, bench, JobKind.Produce, true);
+        Settle();
+        await KeyStroke(Key.H);
+        await Click($"crew_{remaining.Id}");
+        Hosted.Fire(leaving);
+        var hired = AddWorker(Hosted, at + Vector2.Right);
+        Settle();
+
+        await Until(() => Named($"crew_{leaving.Id}") == null && WorkersInOrder("crew", hired, remaining),
+            "the new unassigned worker replacing the dismissed worker in the open crew overview", 3);
+        Require(ShownPage() == "Your crew" && OnPage(ResourceList.GatherButton) != null,
+            "The remaining worker's page must stay open when the crew changes in the same update.");
+
+        await Click("crew_worker_close");
+        await CloseWithEsc();
+        Hosted.Fire(remaining);
+        Hosted.Fire(hired);
+        RemoveThings(Hosted, t => t == bench);
         Settle();
     }
 }

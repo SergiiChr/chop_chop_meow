@@ -484,7 +484,7 @@ Under these controls is a job button for each kind of work there, with how many 
 A worker on Tend fire keeps a campfire fed with wood from storage.
 A campfire with no wood left burns anyway while a worker sits at it, at lunch or with nothing to do, and goes out once nobody sits there; a campfire with wood burns it as usual.
 
-Clicking a job lists the crew with a tick box each. It uses the same availability order as **Your crew**:
+Clicking a job lists the crew with a tick box each. The station uses the same availability order as **Your crew**.
 
 1. Workers with no assigned jobs.
 2. On-shift workers who cannot do any of their assigned jobs right now.

@@ -61,7 +61,7 @@ public partial class Game {
         Hosted.SetDuty(second, bench, JobKind.Haul, true);
         WorkerSteps.GroupHauls(Hosted, second, chest, bench);
         await OpenWorkerAssignment(bench, JobKind.Haul, second);
-        Require(WorkerRowsInOrder(free, first, second, busy),
+        Require(WorkersInOrder("duty", free, first, second, busy),
             "The free worker must be first, followed by the worker with one job and the one with a haul group in crew order. The worker with two jobs must be last.");
         var (_, at) = await At($"duty_{free.Id}");
         await HoldOver(at, at);
@@ -70,7 +70,7 @@ public partial class Game {
             await Until(() => Named("job_haul") is Button haul && HasLabel(haul, "1"), "the open window showing that the busy worker lost Haul", 2);
         } finally { await LetGo(at); }
         await Until(() => World.HasDuty(free, bench.Id, JobKind.Haul), "the checkbox still assigning Haul after another worker's job changed mid-click", 2);
-        await Until(() => WorkerRowsInOrder(busy, first, free, second), "the open list showing the four workers in crew order once all have one job", 2);
+        await Until(() => WorkersInOrder("duty", busy, first, free, second), "the open list showing the four workers in crew order once all have one job", 2);
         await CloseWorkerAssignment(bench, [busy, first, free, second]);
         RemoveThings(Hosted, t => t == chest); Settle();
     }

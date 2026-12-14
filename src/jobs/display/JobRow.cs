@@ -134,18 +134,15 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
             }
             Filter();
         }
-        bool CrewChanged() {
-            var workers = world.Workers;
-            if (workers.Count != crew.Count) return true;
-            for (int i = 0; i < crew.Count; i++)
-                if (crew[i].Worker != workers[i] || crew[i].Jobs != workers[i].Jobs.Count) return true;
+        bool JobCountsChanged() {
+            foreach (var (worker, jobs, _) in crew) if (worker.Jobs.Count != jobs) return true;
             return false;
         }
         search.TextChanged += text => { choice.Search = text; Filter(); scroll.ScrollVertical = 0; };
         Draw();
         live.Add(() => {
             // Rebuilding the checkboxes before mouse-up would drop the click in progress.
-            if (!Input.IsMouseButtonPressed(MouseButton.Left) && CrewChanged()) Draw();
+            if (!Input.IsMouseButtonPressed(MouseButton.Left) && (order.CrewChanged() || JobCountsChanged())) Draw();
             order.Refresh();
             ticks.Run();
         });

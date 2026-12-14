@@ -66,7 +66,7 @@ public sealed partial class World {
     /// A tool none of their jobs uses goes back to a tool station first.
     /// </summary>
     private void Idle(Worker w, string? lacking, float dt) {
-        w.JobsBlocked = true;
+        w.JobsBlocked = w.Jobs.Count > 0;
         w.Assignment = FirstPlace(w); w.Doing = null;
         if (w.Tool != "" && !JobUses(w, ToolKind(w.Tool)) && !ReturnTool(w, dt)) return;
         if (!breakSeats.Rest(w, dt)) WaitAtPost(w, dt);
