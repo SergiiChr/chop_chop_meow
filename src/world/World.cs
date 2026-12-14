@@ -588,6 +588,7 @@ public sealed partial class World {
         Goals = new Goals(this); glassBlowing = new GlassBlowing(this);
         breakSeats = new BreakSeats(this); Replaced += breakSeats.Reset; Replaced += CampfireMusic.Reset;
         medicalLeave = new MedicalLeave(this);
+        WorkerSafety = new WorkerSafety(this);
         walkSearch = new WalkSearch(this);
         barrels = new Barrels(this); plumbing = new Plumbing(this, barrels); tunnelJobs = new TunnelJobs(this);
         barrelHaul = new BarrelHaul(this, barrels); BedtimeWater = new BedtimeWater(this); Sleep = new SleepCycle(this); FoodEffects = new FoodEffects(this);
@@ -656,6 +657,7 @@ public sealed partial class World {
     public FoodEffects FoodEffects { get; }
     private readonly BreakSeats breakSeats;
     private readonly MedicalLeave medicalLeave;
+    internal WorkerSafety WorkerSafety { get; }
     /// <summary>Gravel path tiles: laying them, taking them up and how much faster walkers are on them.</summary>
     public GravelPaths GravelPaths { get; }
     /// <summary>Beach sand, shovel work on sand, and the tide that refills stripped squares.</summary>
@@ -1991,14 +1993,14 @@ public sealed partial class World {
 
     /// <summary>Reports only damage actually taken, before a reaction moves or removes the target.</summary>
     internal void ReportCombatImpact(CombatantKind kind, int id, Vector2 at, float aboveFeet, float? floor,
-        Vector2 from, float before, float after, bool canKill = true, Wound wound = Wound.None, bool boarCharge = false) {
+        Vector2 from, float before, float after, bool canKill = true, Wound wound = Wound.None, bool boarCharge = false, bool blood = true) {
         float loss = Math.Max(0, before) - Math.Max(0, after);
         if (loss <= 0) return;
         hitStops.Add((at, HitStopSeconds));
         if (CombatImpacted == null) return;
         float height = (floor ?? WalkingHeight(at)) + aboveFeet;
         bool fatal = canKill && after <= 0;
-        CombatImpacted(new(kind, id, at, height, floor, FallAway(from, at), loss, fatal, fatal ? wound : Wound.None, boarCharge));
+        CombatImpacted(new(kind, id, at, height, floor, FallAway(from, at), loss, fatal, fatal ? wound : Wound.None, boarCharge, blood));
     }
 
     private static Vector2 FallAway(Vector2 from, Vector2 at) => from == at ? Vector2.Down : from.DirectionTo(at);
@@ -2644,15 +2646,20 @@ public sealed partial class World {
 
     /// <summary>Damages a worker and leaves what they carried in a recovery box if they die.</summary>
     internal void HurtWorker(Worker w, float damage, Wound wound = Wound.None) {
+        DamageWorker(w, damage, Player, true, wound);
+        if (w.Health <= 0) SayToAll($"{w.Name} was killed by friendly fire.");
+    }
+
+    /// <summary>Damages a worker and leaves a body and their belongings on a fatal injury.</summary>
+    internal void DamageWorker(Worker w, float damage, Vector2 from, bool blood, Wound wound) {
         float health = w.Health;
         w.HealthLost = Math.Min(Worker.FullHealth, w.HealthLost + damage);
         float height = w.WorkState is WorkerWorkState.Resting or WorkerWorkState.Perching ? .76f : 1.07f;
-        ReportCombatImpact(CombatantKind.Worker, w.Id, w.Pos, height, null, Player, health, w.Health, wound: wound);
+        ReportCombatImpact(CombatantKind.Worker, w.Id, w.Pos, height, null, from, health, w.Health, wound: wound, blood: blood);
         if (w.Health > 0) return;
-        var corpse = CombatCorpses.Leave(w, FallAway(Player, w.Pos), wound);
+        var corpse = CombatCorpses.Leave(w, FallAway(from, w.Pos), wound);
         RemoveWorker(w, leavesItems: true, corpseId: corpse.Id);
         ToolsChanged();
-        SayToAll($"{w.Name} was killed by friendly fire.");
     }
 
     private void RemoveWorker(Worker w, bool leavesItems, int corpseId = 0) {

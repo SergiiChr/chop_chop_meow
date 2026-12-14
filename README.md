@@ -98,6 +98,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed, or patrol on once no room is left), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it), `fight` (two snap at a player who swings an axe at them), `weave` (two chase a player who sprints swapping diagonals), `dodge` (a player steps aside from each bite and chops the wolf that missed), `flee` (two bite a player who sprints straight), `meet` (two come at a player with an axe, left to the keys), `practice` (in daylight two come at a player with an axe and a pickaxe on the hotbar, whose health stays full, left to the keys), `circle` (in daylight one walks round in a circle and never attacks, for trying swings on, and `--wolf-track /absolute/file.csv` writes down every frame of it: where the player and the wolf are and face, where the wolf is drawn, the keys held and the buttons pressed, the pointer, the swing and how near its tool is to the wolf) or `hits` (one stands in one place after another while the player chops, sweeps and swings a pickaxe at it, each verdict said and logged); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
 | `--showcase --rain-review heavy` | Watch heavy rain set in and put out an exposed campfire. Use `light` or `clear` for the same campfire in light rain or clear skies. |
+| `--showcase --worker-safety` | Open a staged Anvil for reviewing worker safety. Open its Worker assignment window for the warning, and press F8 for the staged incident. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
 | `--showcase --resolution 2560x1440` | Render at a given size, such as the player's own |
@@ -477,8 +478,10 @@ Each slot holds a single stack of 64.
 
 The round hard hat button in a building's page header, left of its close button, opens the Worker assignment window over the page.
 It closes with its own close button, with the hard hat button again or with the page, and you can drag it by an empty spot.
-At a station and at an open Pier its top line, **Currently producing**, picks what workers make there.
-Under it is a job button for each kind of work there, with how many workers do it:
+At a risky station the **Safety warning** appears at the top, before you choose a job.
+It says what can go wrong and what a Skilled operator prevents.
+At a station and at an open Pier, **Currently producing** picks what workers make there.
+Under these controls is a job button for each kind of work there, with how many workers do it:
 
 | Place | Jobs |
 | --- | --- |
@@ -1660,6 +1663,8 @@ A worker at 70% health takes three full days off. Minor injuries under 10 percen
 They recover in Town, receive their full daily wage, and take the morning ferry back at full health to pick up their jobs in the same order.
 Their card in **Your crew** and their worker page show **Medical leave** and the expected return day.
 If they reach Town after dawn, the full days of recovery start the next morning and the expected return moves back.
+When a workplace incident happens, a message names the station, the cause and the workers hurt or killed.
+Nearby, you can see the incident and hear it from the station. A surviving worker's injuries count toward medical leave as usual.
 
 An unpaid worker strikes, standing with a "No pay - no work" sign, and owed wages stop growing until the strike is settled.
 

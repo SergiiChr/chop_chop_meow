@@ -159,6 +159,13 @@ public partial class Game : Node, IGameFlow {
         if (name == "wolf_hit") view.WolfCounterHit(at);
         else sounds.Play(name, at);
     }
+
+    private void ShowWorkerSafetyIncident(WorkerSafetyIncident incident) {
+        Notify(incident.Message);
+        if (incident.Sound.Length > 0) sounds.Play(incident.Sound, incident.At);
+        view.ShowWorkerSafetyIncident(incident);
+    }
+
     private void BuildHud() {
         cursor = new HeldCursor(world);
         aimDot = new AimDot();
@@ -252,6 +259,8 @@ public partial class Game : Node, IGameFlow {
         if (layerButton.ButtonPressed != below) layerButton.SetPressedNoSignal(below);
     }
     private void ConnectNet() {
+        world.WorkerSafety.Incident += ShowWorkerSafetyIncident;
+        net.WorkerSafetyIncidentSeen += ShowWorkerSafetyIncident;
         net.Said += Notify;
         net.Heard += PlayWorldSound;
         net.Acted += view.Acted;

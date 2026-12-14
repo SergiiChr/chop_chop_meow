@@ -78,6 +78,7 @@ public partial class Net : Node {
     internal event Action<int, ActorAction, Vector2>? WindupConfirmed;
     internal event Action<int>? WindupRejected;
     internal event Action<CombatImpact>? CombatImpacted;
+    internal event Action<WorkerSafetyIncident>? WorkerSafetyIncidentSeen;
     /// <summary>A player's shotgun went off on the server.</summary>
     public event Action<Shot>? ShotSeen;
     public event Action<bool>? Joined;
@@ -657,22 +658,46 @@ public partial class Net : Node {
     [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable, TransferChannel = StreamChannel)]
     private void See(int player, int action, Vector2 at) { if (welcomed) Acted?.Invoke(player, (ActorAction)action, at); }
 
+    [Flags]
+    private enum ImpactFlags { Fatal = 1, BoarCharge = 2, Blood = 4 }
+
     /// <summary>Host: sends the hit to every window, including the player who was hit.</summary>
     internal void Echo(CombatImpact impact) {
-        if (Hosting) Rpc(MethodName.SeeImpact, (int)impact.Kind, impact.Id, impact.At, impact.Height,
-            impact.CaveFloor ?? float.NaN, impact.Direction, impact.Damage, impact.Fatal, (int)impact.Wound, impact.BoarCharge);
+        if (!Hosting) return;
+        var flags = (impact.Fatal ? ImpactFlags.Fatal : 0) | (impact.BoarCharge ? ImpactFlags.BoarCharge : 0) | (impact.Blood ? ImpactFlags.Blood : 0);
+        Rpc(MethodName.SeeImpact, (int)impact.Kind, impact.Id, impact.At, impact.Height,
+            impact.CaveFloor ?? float.NaN, impact.Direction, impact.Damage, (int)impact.Wound, (int)flags);
     }
 
     [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void SeeImpact(int kind, int id, Vector2 at, float height, float caveFloor,
-        Vector2 direction, float damage, bool fatal, int wound, bool boarCharge) {
+        Vector2 direction, float damage, int wound, int flags) {
         if (!welcomed || kind < (int)CombatantKind.Player || kind > (int)CombatantKind.Deer || id < 0 ||
             !at.IsFinite() || !float.IsFinite(height) || float.IsInfinity(caveFloor) || !direction.IsFinite() ||
-            !float.IsFinite(damage) || damage <= 0 || !Enum.IsDefined((Wound)wound)) return;
+            !float.IsFinite(damage) || damage <= 0 || !Enum.IsDefined((Wound)wound) ||
+            (flags & ~(int)(ImpactFlags.Fatal | ImpactFlags.BoarCharge | ImpactFlags.Blood)) != 0) return;
+        var impact = (ImpactFlags)flags;
+        bool fatal = impact.HasFlag(ImpactFlags.Fatal);
         var recipient = (CombatantKind)kind;
         if (id == 0 && recipient is CombatantKind.Player or CombatantKind.Worker or CombatantKind.Deer || (Wound)wound == Wound.BothHands && (!fatal || recipient != CombatantKind.Player)) return;
         CombatImpacted?.Invoke(new CombatImpact(recipient, id, at, height,
-            float.IsNaN(caveFloor) ? null : caveFloor, direction, damage, fatal, (Wound)wound, boarCharge));
+            float.IsNaN(caveFloor) ? null : caveFloor, direction, damage, fatal, (Wound)wound,
+            impact.HasFlag(ImpactFlags.BoarCharge), impact.HasFlag(ImpactFlags.Blood)));
+    }
+
+    /// <summary>Host: reports a one-off workplace incident even if an update misses the moment it happened.</summary>
+    internal void Echo(WorkerSafetyIncident incident) {
+        if (!Hosting) return;
+        if (incident.Sound.Length > 0) echoes++;
+        Rpc(MethodName.SeeWorkerSafetyIncident, (int)incident.Kind, incident.StationId, incident.At,
+            incident.OperatorId, incident.Cue, incident.Sound, incident.Message);
+    }
+
+    [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void SeeWorkerSafetyIncident(int kind, int station, Vector2 at, int workerOperator, string cue, string sound, string message) {
+        if (!welcomed || kind < 0 || kind >= Kinds.All.Length || station <= 0 || workerOperator < 0 || !at.IsFinite() ||
+            string.IsNullOrWhiteSpace(cue) || string.IsNullOrWhiteSpace(message)) return;
+        WorkerSafetyIncidentSeen?.Invoke(new((ThingKind)kind, station, at, workerOperator, cue, sound, message));
     }
 
     /// <summary>Host: sends a shot to every window, so each draws its flash, smoke and pellets.</summary>
