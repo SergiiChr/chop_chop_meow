@@ -192,6 +192,8 @@ public static class AllocationChecks {
 
     private static void CheckMinersAtTheFaceAllocateNothing(GameData data) {
         var world = WorkingMine(data, out var mine);
+        // Measure steady excavation past the timber limit without stopping to fit supports.
+        world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
         Work(world, 12, () => world.Workers.All(w => w.WorkState == WorkerWorkState.Digging));
         Require(world.Workers.All(w => w.WorkState == WorkerWorkState.Digging), "the crew must reach the face before measuring");
         // Advance to an exposed deposit so the measured ticks exercise the steady excavation between deposit creation events.
