@@ -3,10 +3,22 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using static Checks;
+using static SetupSteps;
 
 namespace ChopChopMeow;
 
 public partial class Game {
+    /// <summary>Reads a supplied schematic so the open board gains its gated recipes.</summary>
+    private async Task LearnRecipeSchematic(string book) {
+        if (Hosted.Schematics.HasRead(book)) return;
+        foreach (var id in world.Data.Recipes.Where(pair => pair.Value.Schematic == book).Select(pair => pair.Key))
+            Require(Named($"craft_{id}") == null, $"The recipe {id} should stay off the board before its schematic is read.");
+        Give(Hosted, book);
+        TemporarilyDiscover(Hosted, book);
+        Hosted.Schematics.Read(book);
+        await Until(() => world.Schematics.HasRead(book), "the settlement’s reading reaching the recipe board", 2);
+    }
+
     /// <summary>Clicks a station's recipe card and waits for the station and its slots to show that recipe.</summary>
     private async Task SelectStationRecipe(Thing station, string id) {
         string output = world.Data.Recipes[id].Output;
