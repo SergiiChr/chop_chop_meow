@@ -23,7 +23,7 @@ internal static class FishingGoodsShape {
         return root;
     }
 
-    internal static Node3D Worm() {
+    internal static Node3D Worm(bool detailed = true) {
         var root = new Node3D();
         var body = Mat("a86762", .45f);
         var band = Mat("c68d77", .5f);
@@ -35,7 +35,8 @@ internal static class FishingGoodsShape {
         }
         var from = Point(0);
         Sphere(root, radius, from, body, segments: 6);
-        for (int i = 1; i <= segments; i++) {
+        int stride = detailed ? 1 : 3;
+        for (int i = stride; i <= segments; i += stride) {
             var to = Point(i);
             var between = to - from;
             var material = i is 4 or 5 ? band : body;
@@ -47,11 +48,11 @@ internal static class FishingGoodsShape {
         return root;
     }
 
-    internal static Node3D Line() {
+    internal static Node3D Line(bool detailed = true) {
         var root = new Node3D();
         var hemp = Mat("b8ba87", .8f);
         Torus(root, .084f, .121f, new(0, .028f, 0), hemp);
-        Torus(root, .052f, .087f, new(.002f, .024f, 0), hemp);
+        if (detailed) Torus(root, .052f, .087f, new(.002f, .024f, 0), hemp);
         Cylinder(root, .012f, .011f, .19f, new(.098f, .02f, .084f), hemp, new(90, 30, 0), 6);
         return root;
     }
