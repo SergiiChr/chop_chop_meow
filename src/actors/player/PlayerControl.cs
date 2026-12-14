@@ -332,6 +332,13 @@ public sealed class PlayerControl {
                 return world.Player.DirectionTo(stand);
             }
         } else aligningTunnelFace = false;
+        if (gathering is { Kind: ThingKind.Mine, MineStage: MineStage.Open } mine) {
+            var passage = new MinePassage(mine);
+            if (!passage.AtFace(world.Player)) {
+                world.ResetGather();
+                return world.Player.DirectionTo(passage.PlayerStand(world.Player));
+            }
+        }
         if (!world.Near(gathering, gathering.Kind == ThingKind.Water ? 2.5f : 1.35f)) return (world.GatherAt(gathering, world.Player) - world.Player).Normalized();
         if (gathering.TakenWhole) {
             world.Gather(gathering, dt);
@@ -610,7 +617,8 @@ public sealed class PlayerControl {
             world.Shotguns.Shoot(way, pitch, gun);
             return;
         }
-        var t = Mode is ClickMode.Normal ? view.PickTunnelFace(at) ?? view.Pick(at) : view.Pick(at);
+        var mineFace = Mode is ClickMode.Normal ? view.PickMineFace(at) : null;
+        var t = Mode is ClickMode.Normal ? view.PickTunnelFace(at) ?? mineFace ?? view.Pick(at) : view.Pick(at);
         if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.TunnelSpot or ThingKind.TunnelFuse }
             || t is { Kind: ThingKind.Tunnel, TunnelStage: not TunnelStage.UtilityTunnel }) { gathering = null; lifting = null; panel.Select(t); return; }
         // With a bug net selected a right click on a firebug swings at it, as one on open ground swings toward the pointer.
@@ -630,7 +638,7 @@ public sealed class PlayerControl {
             pouringAt = t?.Pos ?? view.ToWorld(at).Round();
             return;
         }
-        if (t?.IsResource == true || t?.IsPage == true || t?.Kind == ThingKind.Farm || t is { Kind: ThingKind.Mine, MineStage: not MineStage.Open } or { Kind: ThingKind.Pier, PierStage: not PierStage.Open }
+        if (t?.IsResource == true || t?.IsPage == true || t?.Kind == ThingKind.Farm || t is { Kind: ThingKind.Mine } mine && (mineFace == mine || mine.MineStage != MineStage.Open) || t is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }
             or { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel }) {
             gathering = t; gatherHeld = false;
             // A page has no page of its own to mark.

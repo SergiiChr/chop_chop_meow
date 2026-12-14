@@ -36,26 +36,32 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Has("--hide-ui")) ui.Visible = false;
     }
 
-    /// <summary>Mine review at the near cliff of <c>--mine-ore</c>, iron by default: <c>--mine-stage N</c> sets the finished stages, and a finished mine gets a crew underground and some output.</summary>
+    /// <summary>Review a mine with a real crew excavating and carrying stone to accepting storage.</summary>
     private void MineReview(Thing sign) {
-        var stage = int.TryParse(Launch.Value("--mine-stage"), out int n) ? (MineStage)n : MineStage.Open;
+        var stage = int.TryParse(Launch.Value("--mine-stage"), out int n) && Enum.IsDefined((MineStage)n) ? (MineStage)n : MineStage.Open;
         var cliff = Cliff.Of(Kinds.Parse(Launch.Value("--mine-ore")) ?? ThingKind.Iron);
         world.Player = cliff.MineSpot + cliff.Face * 3;
         var mine = world.Construction.Build(ThingKind.Mine, cliff.MineSpot)!;
-        mine.MineStage = stage; mine.Progress = stage is MineStage.Marked or MineStage.Supplied ? world.Mines.StageSeconds / 2 : 0;
-        if (stage == MineStage.Dug) mine.Inventory.Add("wood", 20);
-        // The scene's storage takes what the crew brings, as a player would set it.
+        mine.MineStage = stage;
+        if (stage == MineStage.Supplied) mine.Progress = world.Mines.StageSeconds / 2;
         world.SetFilter(world.Add(ThingKind.Chest, mine.Pos + cliff.Face * 3 + cliff.Along * 2), Inventory.Everything, false, true);
-        foreach (var w in world.Workers.ToArray()) world.Assign(w, null);
-        foreach (var w in world.Workers.Take(stage == MineStage.Open ? 3 : 1)) { w.Pos = world.Player; world.Assign(w, mine); }
-        if (stage == MineStage.Open && !Launch.Has("--idle")) mine.Output!.Add(Mines.Ore(mine), 20);
-        if (Launch.Has("--idle")) { foreach (var w in world.Workers) world.Assign(w, null); mine.Output!.Add(Mines.Ore(mine), 12); mine.Output.Add("stone", 12); }
+        foreach (var w in world.Workers) world.Assign(w, null);
+        if (!Launch.Has("--idle")) foreach (var w in world.Workers.Take(3)) {
+            w.Passage = Passage.None;
+            w.Ferry = 0;
+            w.Pos = world.Player + cliff.Along * (w.Id % 3 - 1);
+            if (stage == MineStage.Open) w.Tool = "steel_pick";
+            world.Assign(w, mine);
+        }
         world.S.Time = world.Data.DaySeconds * (Launch.Has("--night") ? .55f : .2f);
-        for (int i = 0; i < 80; i++) world.Tick(.25f);
+        int steps = (int)(4 * Math.Clamp(Launch.Number("--mine-seconds", 20), 0, 75));
+        for (int i = 0; i < steps; i++) world.Tick(.25f);
         if (Launch.Has("--panel")) panel.Select(mine); else panel.Close();
-        // Review from between the cart and portal, so either cliff-facing orientation fits in view.
-        world.Player = mine.Pos - cliff.Face * .8f;
-        view.Zoom = 1.25f;
+        var passage = new MinePassage(mine);
+        world.Player = Launch.Has("--mine-exterior") ? passage.At(-5.3f) : passage.At(passage.OpenLength - 2.2f);
+        view.Zoom = Launch.Number("--zoom", 1.25f);
+        view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
+        if (Launch.Value("--camera-pitch") != null) view.CameraPitch = Launch.Number("--camera-pitch", 30);
     }
     private void Press(string button) => panel.FindChild(button, true, false).EmitSignal(BaseButton.SignalName.Pressed);
 
@@ -856,7 +862,6 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             } else if (location == "mine") {
                 var mine = world.Construction.Build(ThingKind.Mine, reviewCliff.MineSpot)!;
                 mine.MineStage = MineStage.Open;
-                mine.Output!.Add(Mines.Ore(mine), 12);
             }
             // The wide terrain camera must sit above the peaks rather than inside a near mountain face.
             if (location is "terrain" or "coast" or "mine") view.EnvironmentCameraDistance = 140;

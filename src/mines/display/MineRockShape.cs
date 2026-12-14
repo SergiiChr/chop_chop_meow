@@ -85,7 +85,7 @@ internal static class MineRockShape {
                 Quad(rings[row][i], rings[row][next], rings[row + 1][next], rings[row + 1][i], outward, row + i / 2, blend);
             }
         // The mouth is a deliberate aperture; nothing is drawn across the tunnel opening.
-        Vector3[] corners = { new(-Mines.MouthHalfWidth, .02f, depth[0]), new(-Mines.MouthHalfWidth, .9f, depth[0]), new(-Mines.MouthHalfWidth, 1.66f, depth[0]), new(-.4f, 1.76f, depth[0]), new(.4f, 1.76f, depth[0]), new(Mines.MouthHalfWidth, 1.66f, depth[0]), new(Mines.MouthHalfWidth, .9f, depth[0]), new(Mines.MouthHalfWidth, .02f, depth[0]) };
+        Vector3[] corners = { new(-MinePassage.MouthHalfWidth, .02f, depth[0]), new(-MinePassage.MouthHalfWidth, .9f, depth[0]), new(-MinePassage.MouthHalfWidth, 1.66f, depth[0]), new(-.4f, 1.76f, depth[0]), new(.4f, 1.76f, depth[0]), new(MinePassage.MouthHalfWidth, 1.66f, depth[0]), new(MinePassage.MouthHalfWidth, .9f, depth[0]), new(MinePassage.MouthHalfWidth, .02f, depth[0]) };
         var mouth = new Vector3[15];
         for (int i = 0; i < corners.Length - 1; i++) {
             mouth[i * 2] = corners[i]; mouth[i * 2 + 1] = corners[i].Lerp(corners[i + 1], .5f);
@@ -110,7 +110,7 @@ internal static class MineRockShape {
         AddAngularRock(new(-.92f, 3.18f, -4.45f), .74f, .48f, .56f, 5, 5, .82f);
         AddAngularRock(new(1.02f, 3.16f, -4.7f), .68f, .42f, .62f, 6, 6, .84f);
 
-        // Sparse talus sits at the exposed feet, clear of the central rails and the buried rear seam.
+        // Sparse talus sits at the exposed feet, clear of the entrance and the buried rear seam.
         for (int i = 0; i < 7; i++) {
             float side = (i % 2 == 0 ? -1 : 1), x = side * (3.1f + (i % 3) * .58f);
             float z = depth[0] + .35f + (i / 2) * .28f;

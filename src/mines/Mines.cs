@@ -5,32 +5,24 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>
-/// Mines in <paramref name="world"/>: marked free at an ore cliff, built in three stages, then worked underground for
-/// ore and rocks that never run out.
+/// Mines in <paramref name="world"/>: mark a passage at a cliff, fit its portal, and excavate farther with pickaxes.
 /// </summary>
 public sealed class Mines(World world) {
     internal const string DiggingTool = "pickaxe", FittingTool = "hammer";
     /// <summary>How far from a cliff a mine plan still snaps to it.</summary>
     private const float Reach = 10;
-    /// <summary>How far behind a mine's spot its cliff's rock face stands, with the cave mouth in it.</summary>
-    private const float RockFace = 2.28f;
-    /// <summary>Half the cave mouth's width.</summary>
-    public const float MouthHalfWidth = .72f;
-    /// <summary>How far beside the cave mouth's edge a pick digging the entrance strikes the rock, and how far out from it a worker stands to dig.</summary>
-    private const float BesideMouth = .12f, DigOut = 1;
-
     // Mines already reported full with nowhere to take the output, so the message shows once per stoppage.
     private readonly HashSet<int> fullReported = new();
     // The waiting status names what the site lacks; it is rebuilt only when that changes.
     private readonly Dictionary<int, (int Key, string Text)> wants = new();
-    /// <summary>The materials a dug site takes before its frame goes in, as messages name them.</summary>
+    /// <summary>The materials a marked site takes before its frame goes in, as messages name them.</summary>
     private readonly string materials = world.Goods(world.Data.Mine.Materials);
 
     /// <summary>
     /// The outcrop's half width at depths behind a mine's spot, from the rock face back into the mountain, narrowing
     /// evenly between them; the rock drawn and the rock that blocks walking both follow it.
     /// </summary>
-    internal static readonly (float Depth, float HalfWidth)[] OutcropWidths = { (-RockFace, 2.55f), (-4.2f, 2.8f), (-6, 3.35f), (-32, 4.6f) };
+    internal static readonly (float Depth, float HalfWidth)[] OutcropWidths = { (-MinePassage.MouthOffset, 2.55f), (-4.2f, 2.8f), (-6, 3.35f), (-32, 4.6f) };
 
     /// <summary>Whether a point lies within a cliff's outcrop of solid rock; the tunnel approach at depth -1.4 stays open.</summary>
     public static bool InOutcrop(Vector2 p, float margin = 0) {
@@ -40,8 +32,8 @@ public sealed class Mines(World world) {
     /// <summary>Whether a point <paramref name="offset"/> from a mine's spot lies within its outcrop, which faces <paramref name="face"/>.</summary>
     internal static bool OutcropCovers(Vector2 offset, Vector2 face, float margin) {
         float depth = offset.Dot(face);
-        // The margin reaches twice as far out in front, so scattered trees and rocks also stay off the rails and cart.
-        if (depth > -RockFace + margin * 2) return false;
+        // The margin reaches twice as far out in front, so scattered trees and rocks stay clear of the mine approach.
+        if (depth > -MinePassage.MouthOffset + margin * 2) return false;
         float across = Math.Abs(offset.Dot(new Vector2(-face.Y, face.X)));
         float width = OutcropWidths[^1].HalfWidth;
         for (int i = 1; i < OutcropWidths.Length; i++) {
@@ -53,29 +45,22 @@ public sealed class Mines(World world) {
         return across < width + margin;
     }
 
-    /// <summary>Where miners and those fitting the frame stand: at the entrance, against the rock.</summary>
-    public static Vector2 Door(Thing mine) => mine.Pos - Cliff.Nearest(mine.Pos).Face * 1.4f;
-    /// <summary>
-    /// The spot on a marked mine's rock face, just beside its cave mouth, that someone digging the entrance from
-    /// <paramref name="from"/> strikes, on their side of the mouth.
-    /// </summary>
-    public static Vector2 DigFace(Thing mine, Vector2 from) {
-        var cliff = Cliff.Nearest(mine.Pos);
-        var mouth = mine.Pos - cliff.Face * RockFace;
-        return mouth + cliff.Along * ((from - mouth).Dot(cliff.Along) < 0 ? -1 : 1) * (MouthHalfWidth + BesideMouth);
+    /// <summary>The marked passage containing a point on the valley map.</summary>
+    public MinePassage? PassageAt(Vector2 point) {
+        foreach (var mine in world.ThingsOf(ThingKind.Mine)) {
+            if (mine.Pos.DistanceSquaredTo(point) > MinePassage.SearchRadius * MinePassage.SearchRadius) continue;
+            var passage = new MinePassage(mine);
+            if (passage.Contains(point)) return passage;
+        }
+        return null;
     }
-    /// <summary>Where someone works on a mine from <paramref name="from"/>: beside the cave mouth while the entrance is dug, at the entrance after.</summary>
-    public static Vector2 WorkSpot(Thing mine, Vector2 from) => mine.MineStage == MineStage.Marked ? DigFace(mine, from) : Door(mine);
-    /// <summary>What someone working on a mine faces: the rock they dig, or past the entrance into the rock rather than the cart out front.</summary>
-    public static Vector2 Facing(Thing mine, Vector2 from) => mine.MineStage == MineStage.Marked ? DigFace(mine, from) : Door(mine) * 2 - mine.Pos;
-    /// <summary>The work a mine's stage asks for, as the player's status and refusals name it.</summary>
-    internal string Task(Thing mine) => mine.MineStage switch {
-        MineStage.Marked => "dig the mine",
-        MineStage.Supplied => "fit the mine frame",
-        _ => world.Phrase("mine ", Cliff.Nearest(mine.Pos).Ore.Id())
-    };
-    /// <summary>Where a worker stands to dig a marked mine's entrance: a step out from the rock face they strike.</summary>
-    private static Vector2 DigStand(Thing mine, Vector2 from) => DigFace(mine, from) + Cliff.Nearest(mine.Pos).Face * DigOut;
+
+    /// <summary>Where a builder fits the portal and supplies are collected.</summary>
+    public static Vector2 Door(Thing mine) => new MinePassage(mine).Door;
+    public static Vector2 WorkSpot(Thing mine, Vector2 from) => mine.MineStage == MineStage.Open ? new MinePassage(mine).StrikeFrom(from) : Door(mine);
+    public static Vector2 Facing(Thing mine, Vector2 from) => mine.MineStage == MineStage.Open ? new MinePassage(mine).StrikeFrom(from) : new MinePassage(mine).Mouth;
+    internal string Task(Thing mine) => mine.MineStage == MineStage.Open ? "excavate the mine" : "fit the mine frame";
+
     /// <summary>Whether a plan placed at <paramref name="p"/> is close enough to a cliff to go to its mine spot.</summary>
     private static bool NearSite(Cliff cliff, Vector2 p) => cliff.DistanceTo(p) <= Reach || p.DistanceTo(cliff.MineSpot) <= 2.5f;
     /// <summary>Where a plan placed at <paramref name="p"/> goes: a mine near a cliff snaps to that cliff's spot.</summary>
@@ -91,8 +76,8 @@ public sealed class Mines(World world) {
         return needs;
     }
     /// <summary>How much more of one material the site needs, counted without building <see cref="Needs"/>.</summary>
-    public int Need(Thing mine, string item) => mine.MineStage == MineStage.Dug && world.Data.Mine.Materials.TryGetValue(item, out int wanted) ? Math.Max(0, wanted - mine.Inventory[item]) : 0;
-    /// <summary>What a dug site waiting for its materials says it lacks.</summary>
+    public int Need(Thing mine, string item) => mine.MineStage == MineStage.Marked && world.Data.Mine.Materials.TryGetValue(item, out int wanted) ? Math.Max(0, wanted - mine.Inventory[item]) : 0;
+    /// <summary>What a marked site waiting for its materials says it lacks.</summary>
     internal string Wants(Thing mine) {
         int key = 17;
         foreach (var item in world.Data.Mine.Materials.Keys) key = key * 31 + Need(mine, item);
@@ -100,18 +85,12 @@ public sealed class Mines(World world) {
         return cached.Text;
     }
 
-    /// <summary>Mining stops as soon as either the ore or the rock slot holds a full stack.</summary>
-    private static bool Full(Thing mine) => mine.Output is Inventory output && (output[Ore(mine)] >= output.StackSize || output["stone"] >= output.StackSize);
-    /// <summary>Whether this worker is underground at the given mine.</summary>
-    internal static bool IsUnderground(Worker worker, Thing mine) =>
-        worker.Assignment == mine.Id && worker.WorkState == WorkerWorkState.Underground;
+    /// <summary>Mining stops when the stone output holds a full stack.</summary>
+    private static bool Full(Thing mine) => mine.Output is Inventory output && output["stone"] >= output.StackSize;
+    /// <summary>Whether this worker is mining at the given face.</summary>
+    internal static bool AtWork(Worker worker, Thing mine) =>
+        worker.Assignment == mine.Id && worker.WorkState == WorkerWorkState.Digging;
 
-    /// <summary>How many workers are mining a mine underground now.</summary>
-    public int Underground(Thing mine) {
-        int miners = 0;
-        foreach (var w in world.S.Workers) if (IsUnderground(w, mine)) miners++;
-        return miners;
-    }
     /// <summary>Whether an open mine works an ore, as the end goal wants.</summary>
     public bool Working(ThingKind ore) {
         foreach (var t in world.S.Things.Of(ThingKind.Mine)) if (t.MineStage == MineStage.Open && Cliff.Nearest(t.Pos).Ore == ore) return true;
@@ -123,7 +102,9 @@ public sealed class Mines(World world) {
         var cliff = Cliff.Nearest(p);
         if (!NearSite(cliff, p)) return "Mark a mine at the foot of an ore cliff.";
         foreach (var t in world.S.Things.Of(ThingKind.Mine)) if (t.Pos.DistanceTo(cliff.MineSpot) < .1f) return "This cliff already has a mine.";
-        return world.Player.DistanceTo(cliff.MineSpot) > 8 ? "Walk closer to the cliff." : null;
+        if (world.Player.DistanceTo(cliff.MineSpot) > 8) return "Walk closer to the cliff.";
+        var passage = new MinePassage(cliff, MinePassage.StarterLength);
+        return world.CanStand(passage.Door) && world.CanStand(passage.At(-.04f)) ? null : "Clear the mine entrance.";
     }
 
     /// <summary>Hands the site up to <paramref name="quantity"/> of one material from the backpack, no more than it still needs.</summary>
@@ -134,80 +115,111 @@ public sealed class Mines(World world) {
         return world.S.Backpack.TransferTo(mine.Inventory, item, Math.Min(quantity, Need(mine, item)));
     }
 
-    /// <summary>Why the player cannot work on a mine now, or null: a pickaxe digs the entrance and a hammer fits the frame and rails.</summary>
-    internal string? BuildBlock(Thing mine) => mine.MineStage switch {
-        MineStage.Marked => world.BestTool(DiggingTool) == null ? "A pickaxe is required to dig the entrance." : null,
-        MineStage.Dug => world.Phrase("Deliver ", materials, " first."),
-        MineStage.Supplied => world.BestTool(FittingTool) == null ? "A hammer is required to fit the frame and rails." : null,
-        _ => "The mine is open. Workers with pickaxes mine it."
+    /// <summary>Why the player cannot work on a mine now.</summary>
+    internal string? WorkBlock(Thing mine) => mine.MineStage switch {
+        MineStage.Marked => world.Phrase("Deliver ", materials, " first."),
+        MineStage.Supplied => world.BestTool(FittingTool) == null ? "A hammer is required to fit the frame." : null,
+        _ => ExcavationBlock(mine) ?? (world.BestTool(DiggingTool) == null ? "A pickaxe is required to excavate the mine." : null)
     };
-    /// <summary>Adds digging or fitting, by the player or a worker, to the stage's one shared progress.</summary>
+
+    /// <summary>Why the shared rock face cannot advance.</summary>
+    private string? ExcavationBlock(Thing mine) => mine.MineExcavated >= MinePassage.ExcavationLimit ? "The passage is fully excavated."
+        : Full(mine) ? "Empty the stone output to keep excavating." : null;
+
+    /// <summary>Player and worker strikes spend the same progress at the face.</summary>
     internal void Work(Thing mine, float dt) {
+        if (mine.MineStage == MineStage.Open) {
+            var passage = new MinePassage(mine);
+            if (passage.AtFace(world.Player)) Excavate(mine, dt);
+        } else FitFrame(mine, dt);
+    }
+
+    private void Excavate(Thing mine, float dt) {
+        if (ExcavationBlock(mine) != null) return;
+        mine.Progress += dt;
+        if (mine.Progress < world.Data.Mine.Seconds) return;
+        mine.Progress = 0;
+        mine.MineExcavated++;
+        mine.Output!.Add("stone", 1);
+        mine.Rounds++;
+        world.Got("stone");
+    }
+
+    private void FitFrame(Thing mine, float dt) {
         mine.Progress += dt;
         if (mine.Progress < StageSeconds) return;
-        bool dug = mine.MineStage == MineStage.Marked;
-        mine.MineStage++; mine.Progress = 0; mine.Rounds++;
-        if (!dug) world.DropJob(mine, JobKind.Build);
-        world.Say(dug ? $"The {Name(mine)} entrance is dug. Deliver {materials}." : $"The {Name(mine)} is open. Up to {world.Data.Mine.Workers} workers with pickaxes can mine it.");
+        mine.MineStage = MineStage.Open; mine.Progress = 0; mine.Rounds++;
+        world.DropJob(mine, JobKind.Build);
+        world.Say($"The {Name(mine)} is open. Excavate the rock face with a pickaxe or assign miners.");
     }
 
-    /// <summary>A dug site takes its delivered materials at once; an open mine brings out ore and stone at its miners' pace.</summary>
-    internal void Tick(Thing mine, float dt) {
-        var data = world.Data.Mine;
-        if (mine.MineStage == MineStage.Dug && mine.Inventory.Spend(data.Materials)) {
-            mine.MineStage = MineStage.Supplied; mine.Progress = 0; world.Say($"The {Name(mine)} has its {materials}. You or a worker with a hammer can fit the frame and rails.");
-        }
-        if (mine.MineStage != MineStage.Open || Full(mine)) return;
-        mine.Progress += dt * Underground(mine);
-        string ore = Ore(mine);
-        while (mine.Progress >= data.Seconds && !Full(mine)) {
-            mine.Progress -= data.Seconds; mine.Output!.Add(ore, 1); mine.Output.Add("stone", 1); mine.Rounds++; world.Got(ore); world.Got("stone");
-        }
+    internal void Tick(Thing mine) {
+        if (mine.MineStage != MineStage.Marked || !mine.Inventory.Spend(world.Data.Mine.Materials)) return;
+        mine.MineStage = MineStage.Supplied;
+        world.Say($"The {Name(mine)} has its {materials}. You or a worker with a hammer can fit the frame.");
     }
 
-    /// <summary>A builder digs a marked mine's entrance with a pickaxe and fits a supplied one's frame with a hammer; each finished stage is a round.</summary>
     internal bool Build(Worker w, Thing mine, float dt) {
-        if (mine.MineStage is not (MineStage.Marked or MineStage.Supplied)) { w.Status = mine.MineStage == MineStage.Dug ? Wants(mine) : "The mine is open"; return false; }
-        bool digging = mine.MineStage == MineStage.Marked;
-        switch (world.Equip(w, digging ? DiggingTool : FittingTool, mine, dt)) {
+        if (mine.MineStage != MineStage.Supplied) { w.Status = mine.MineStage == MineStage.Marked ? Wants(mine) : "The mine is open"; return false; }
+        switch (world.Equip(w, FittingTool, mine, dt)) {
             case World.Kit.Busy: return true;
             case World.Kit.Lacking: return false;
         }
-        w.Status = digging ? "Digging the mine entrance" : "Fitting the mine frame and rails";
-        if (!world.Walk(w, digging ? DigStand(mine, w.Pos) : Door(mine), dt, digging ? .2f : .5f)) return true;
-        w.WorkState = digging ? WorkerWorkState.Digging : WorkerWorkState.Hammering;
-        Work(mine, dt);
+        w.Status = "Fitting the mine frame";
+        if (!world.Walk(w, Door(mine), dt, .5f)) return true;
+        w.WorkState = WorkerWorkState.Hammering;
+        FitFrame(mine, dt);
         return true;
     }
 
-    /// <summary>
-    /// A miner works an open mine underground with a pickaxe; each piece mined is a round.
-    /// Once the mine's output is full, a miner brings a load of it out to storage.
-    /// </summary>
+    /// <summary>A miner walks to the active face, and brings a full load back out to storage.</summary>
     internal bool Mine(Worker w, Thing mine, float dt) {
-        if (mine.MineStage != MineStage.Open) { w.Status = mine.MineStage == MineStage.Marked ? "Waiting for the entrance to be dug" : "Waiting for the frame to be fitted"; return false; }
-        string ore = Ore(mine);
-        // A full mine with nowhere to unload has nothing to do, so no pickaxe is fetched for it.
-        bool full = Full(mine);
-        string unload = mine.Output![ore] >= mine.Output.StackSize ? ore : "stone";
-        var dest = full ? world.DepositFor(unload, mine.Pos, mine.Id) : null;
-        if (full && dest == null) {
-            w.Status = world.Phrase("Mine full · no storage takes ", world.Data.Name(unload));
-            if (fullReported.Add(mine.Id)) world.Say($"The {Name(mine)} is full with no output available.");
+        if (mine.MineStage != MineStage.Open) { w.Status = "Waiting for the frame to be fitted"; return false; }
+        var passage = new MinePassage(mine);
+        var output = mine.Output!;
+        bool full = output["stone"] >= output.StackSize;
+        bool finished = mine.MineExcavated >= MinePassage.ExcavationLimit;
+        bool hauling = full || finished && output["stone"] > 0;
+        var dest = hauling ? world.DepositFor("stone", passage.Door, mine.Id) : null;
+        if (hauling && dest == null) {
+            w.Status = "Mine stone needs accepting storage";
+            if (fullReported.Add(mine.Id)) world.Say($"The {Name(mine)} has stone and nowhere to carry it.");
             return false;
         }
+        if (!hauling && ExcavationBlock(mine) is string blocked) { w.Status = blocked; return false; }
+        fullReported.Remove(mine.Id);
         switch (world.Equip(w, DiggingTool, mine, dt)) {
             case World.Kit.Busy: return true;
             case World.Kit.Lacking: return false;
         }
-        if (dest != null) {
-            w.Status = world.Phrase("Bringing out ", world.Data.Name(unload));
-            if (world.Walk(w, Door(mine), dt, .5f)) { mine.Output.TransferTo(w.Bag, unload, Worker.BagStack); w.Destination = dest.Id; }
-            return true;
+        int lane = 0;
+        foreach (var other in world.Workers) {
+            if (other == w) break;
+            if (World.HasDuty(other, mine.Id, JobKind.Mine)) lane++;
         }
-        fullReported.Remove(mine.Id);
-        w.Status = world.Phrase("Mining ", world.Data.Name(ore), " underground");
-        if (world.Walk(w, Door(mine), dt, .5f)) w.WorkState = WorkerWorkState.Underground;
+        var stand = passage.At(passage.OpenLength - MinePassage.StandBack, lane switch { 0 => -.82f, 1 => .82f, _ => 0 });
+        w.Status = hauling ? "Picking up stone at the mine face" : "Walking to the mine face";
+        if (passage.Depth(w.Pos) < 0 && Math.Abs(passage.Across(w.Pos)) > .35f
+            && !world.Walk(w, passage.Door, dt, .15f, exact: true)) return true;
+        bool canKeepWorking = w.Pos.DistanceSquaredTo(stand) < .4f * .4f && passage.AtFace(w.Pos);
+        if (!canKeepWorking && !world.Walk(w, stand, dt, .18f, exact: true)) return true;
+        if (dest != null) {
+            output.TransferTo(w.Bag, "stone", Worker.BagStack);
+            w.Destination = dest.Id;
+        } else if (passage.AtFace(w.Pos)) {
+            w.Status = "Excavating the mine face";
+            w.WorkState = WorkerWorkState.Digging;
+            Excavate(mine, dt);
+        }
         return true;
+    }
+
+    internal string? DismantleBlock(Thing mine) {
+        if (mine.MineExcavated > 0) return "The excavated passage is part of the cliff.";
+        var passage = new MinePassage(mine);
+        foreach (var player in world.S.Players) if (player.CaveFloor == null && passage.Contains(player.Pos)) return "Wait for everyone to leave the mine.";
+        foreach (var player in world.S.Absent.Values) if (player.CaveFloor == null && passage.Contains(player.Pos)) return "Someone signed out inside this mine.";
+        foreach (var worker in world.Workers) if (passage.Contains(worker.Pos)) return "Wait for everyone to leave the mine.";
+        return null;
     }
 }

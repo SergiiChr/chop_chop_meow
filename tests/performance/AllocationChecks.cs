@@ -29,7 +29,7 @@ public static class AllocationChecks {
         Test(CheckSettlementUpdatesStayWithinTheirBudget, data);
         Test(CheckPackingForThePostStaysWithinItsBudget, data);
         Test(CheckCookingWithWaterBottlesAllocatesNothing, data);
-        Test(CheckMinersUndergroundAllocateNothing, data);
+        Test(CheckMinersAtTheFaceAllocateNothing, data);
         Test(CheckATunnelWorkerAtTheAdvancingFaceAllocatesNothing, data);
         Test(CheckATunnelClearingCrewAllocatesNothing, data);
         Test(CheckPatrollingWolvesAtDuskAllocateNothing, data);
@@ -190,11 +190,11 @@ public static class AllocationChecks {
         Require(kitchen.Things.Sum(t => t.Inventory["meat_stew"]) > 0 && kitchen.Workers.All(w => !w.Status.Contains("no accepting storage")), "the water kitchen should cook stew from poured water and store its bottles");
     }
 
-    private static void CheckMinersUndergroundAllocateNothing(GameData data) {
+    private static void CheckMinersAtTheFaceAllocateNothing(GameData data) {
         var mine = WorkingMine(data, out var shaft);
-        // Emptying the output each tick keeps the crew digging underground instead of hauling.
-        Check("tick: miners underground", () => { mine.Tick(1 / 60f); Fed(mine); shaft.Output!.Clear(); }, warmup: 1200);
-        Require(mine.Workers.All(w => w.WorkState == WorkerWorkState.Underground), "the mine crew should be underground");
+        // Emptying the output keeps the crew at the face instead of hauling.
+        Check("tick: miners at the face", () => { mine.Tick(1 / 60f); Fed(mine); shaft.Output!.Clear(); }, warmup: 1200);
+        Require(mine.Workers.All(w => w.WorkState == WorkerWorkState.Digging), "the mine crew should be digging at the face");
     }
 
     private static void CheckATunnelWorkerAtTheAdvancingFaceAllocatesNothing(GameData data) {

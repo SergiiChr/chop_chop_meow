@@ -38,20 +38,16 @@ public static class PageText {
 
     /// <summary>What a mine takes from marking to mining, stage by stage, and what it makes once complete.</summary>
     public static string MinePlan(World world, bool explainMarking = true) {
-        var (opening, finishing, complete) = MinePlanStages(world);
+        var (finishing, complete) = MinePlanStages(world);
         string materials = Cost(world, world.Data.Mine.Materials);
-        return (explainMarking ? "Marking the mine spot is free. It is built in stages, with tools and materials brought along the way.\n\n" : "")
-            + $"{opening}\nStage 2 · delivered: {materials}.\n{finishing}\n{complete}";
+        return (explainMarking ? "Mark the mine for free to open a walkable entrance.\n\n" : "")
+            + $"Stage 1 · deliver {materials}.\n{finishing}\n{complete}";
     }
 
-    /// <summary>The mine's work and output around the stage when materials are delivered.</summary>
-    internal static (string Opening, string Finishing, string Complete) MinePlanStages(World world) {
+    internal static (string Finishing, string Complete) MinePlanStages(World world) {
         var mine = world.Data.Mine;
-        int perHour = (int)MathF.Round(world.Data.HourSeconds / mine.Seconds * mine.Workers);
-        string days = Workdays(mine.StageWorkdays);
-        return ($"Stage 1 · a worker with a pickaxe digs out an opening, in {days}.",
-            $"Stage 3 · a worker with a hammer finishes the build, in {days}.",
-            $"Complete · {mine.Workers} miners work it at the same time, each with a pickaxe, and bring out about {perHour} ore and {perHour} stone an hour.");
+        return ($"Stage 2 · fit the frame with a hammer in {Workdays(mine.StageWorkdays)}.",
+            $"Up to {mine.Workers} miners excavate the rock face with pickaxes and bring out stone.");
     }
 
     /// <summary>A number of working days in words, such as "1 working day".</summary>

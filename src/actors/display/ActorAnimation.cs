@@ -1607,7 +1607,7 @@ public static class ActorAnimation {
             ThingKind.LeafSpot when backpack["rake"] > 0 => ActorAction.Rake,
             ThingKind.Berries or ThingKind.Water or ThingKind.WolfCorpse or ThingKind.LeafSpot or ThingKind.Nettle => ActorAction.Gather,
             ThingKind.Stump or ThingKind.Bush or ThingKind.Hole => backpack["steel_shovel"] > 0 ? ActorAction.Dig : ActorAction.Idle,
-            // A mine is dug with a pickaxe, then its frame and rails are hammered in.
+            // A hammer fits the portal frame and a pickaxe excavates the mine face.
             ThingKind.Mine => fitting ? ActorAction.Hammer : ActorAction.SteelMine,
             ThingKind.Tunnel when backpack["steel_pick"] > 0 => ActorAction.SteelMine,
             ThingKind.Pier => fitting ? ActorAction.Hammer : ActorAction.Idle,
@@ -1674,6 +1674,7 @@ public static class ActorAnimation {
             WorkerWorkState.Pumping => assignment?.Kind == ThingKind.Pump ? ActorAction.PumpWater : ActorAction.Pump,
             WorkerWorkState.Hammering when assignment != null && (World.Worked(assignment.Kind) || assignment.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) => StationAction(assignment, data),
             WorkerWorkState.Digging when assignment?.Kind == ThingKind.Tunnel && worker.Tool == "steel_shovel" => ActorAction.Dig,
+            WorkerWorkState.Digging when assignment?.Kind == ThingKind.Mine => ActorAction.SteelMine,
             WorkerWorkState.Digging => ActorAction.Mine,
             _ => ActorAction.Idle
         };

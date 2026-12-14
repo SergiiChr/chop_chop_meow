@@ -3,22 +3,19 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Cached mine portal, open tunnel surfaces and a fitted flared cart with wheels seated on the rails.</summary>
+/// <summary>Cached mine portal and rock face, and the rock surfaces inside the passage.</summary>
 internal static class MineShape {
-    private static ArrayMesh? outline, tunnel, pad, portal, supports, rails, sleepers, deepRails, cart, load;
+    public const float FaceThickness = .65f;
+    private static ArrayMesh? outline, tunnel, portal, face, cutBed;
     public static Mesh Outline => outline ??= BuildOutline();
     public static Mesh Tunnel => tunnel ??= BuildTunnel();
-    public static Mesh Pad => pad ??= BuildPad();
     public static Mesh Portal => portal ??= BuildPortal();
-    public static Mesh Supports => supports ??= BuildSupports();
-    public static Mesh Rails => rails ??= BuildRails(false);
-    public static Mesh Sleepers => sleepers ??= BuildSleepers();
-    public static Mesh DeepRails => deepRails ??= BuildRails(true);
-    public static Mesh Cart => cart ??= BuildCart();
-    public static Mesh Load => load ??= BuildLoad();
+    public static Mesh Face => face ??= BuildFace();
+    public static Mesh CutBed => cutBed ??= BuildCutBed();
     public static readonly StandardMaterial3D Timber = ModelKit.Vertex(Surface.Wood, .9f);
-    public static readonly StandardMaterial3D Steel = ModelKit.Vertex(Surface.Metal, .5f, .6f);
+    public static readonly StandardMaterial3D Rock = ModelKit.Vertex(Surface.Stone, .98f);
     public static readonly StandardMaterial3D Unlit = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+
     private static SurfaceTool Begin() { var s = new SurfaceTool(); s.Begin(Mesh.PrimitiveType.Triangles); return s; }
     private static string Shade(string tint, int step) => new Color(tint).Lerp(Colors.Black, MathF.Pow((step + 1) / 6f, .45f)).ToHtml(false);
 
@@ -45,14 +42,64 @@ internal static class MineShape {
         return s.Commit();
     }
 
-    private static ArrayMesh BuildPad() {
-        var s = Begin(); Bevel(s, new(1.6f, .03f, 1.4f), new(0, .015f, .7f), .01f, "5d564c"); return s.Commit();
+    /// <summary>The floor and two walls widen from the mouth before following the straight passage.</summary>
+    public static Mesh Passage(float startWidth, float endWidth, float startHeight, float endHeight, bool roof, bool cut) {
+        var s = Begin();
+        float a = startWidth, b = endWidth;
+        float heightA = cut ? .58f : startHeight, heightB = cut ? .58f : endHeight;
+        if (roof) {
+            Quad(s, new(-a, startHeight, 0), new(a, startHeight, 0), new(b, endHeight, -1), new(-b, endHeight, -1), Vector3.Down, "463f39");
+            return s.Commit();
+        }
+        Quad(s, new(-a, .012f, 0), new(a, .012f, 0), new(b, .012f, -1), new(-b, .012f, -1), Vector3.Up, "746558");
+        foreach (float side in new[] { -1f, 1f }) {
+            var inward = new Vector3(-side, 0, 0);
+            Quad(s, new(a * side, 0, 0), new(a * side, heightA, 0), new(b * side, heightB, -1), new(b * side, 0, -1), inward, side < 0 ? "57534b" : "65594d");
+            if (cut) Quad(s, new(a * side, heightA, 0), new((a + .36f) * side, heightA, 0),
+                new((b + .36f) * side, heightB, -1), new(b * side, heightB, -1), Vector3.Up, "615e53");
+        }
+        return s.Commit();
+    }
+
+    private static ArrayMesh BuildCutBed() {
+        var s = Begin();
+        // The mountain is cut to its floor under the overhead camera. Fill the exposed ground beside the passage.
+        Quad(s, new(-5, -.025f, 0), new(5, -.025f, 0), new(5, -.025f, -1), new(-5, -.025f, -1), Vector3.Up, "625c50");
+        return s.Commit();
+    }
+
+    private static ArrayMesh BuildFace() {
+        const int cols = 6, rows = 4;
+        var s = Begin();
+        Vector3 Point(int x, int y) {
+            float across = Mathf.Lerp(-MinePassage.HalfWidth, MinePassage.HalfWidth, (float)x / cols);
+            float up = MinePassage.Ceiling * y / rows;
+            bool edge = x is 0 or cols || y is 0 or rows;
+            return new(across + (edge ? 0 : MathF.Sin(x * 9 + y * 4) * .12f), up, edge ? 0 : -.035f + MathF.Sin(x * 13 + y * 7) * .065f);
+        }
+        string[] shades = ["666057", "71655a", "776f62", "6e6658", "5f584f"];
+        for (int y = 0; y < rows; y++)
+            for (int x = 0; x < cols; x++) {
+                Triangle(s, Point(x, y), Point(x + 1, y), Point(x + 1, y + 1), Vector3.Back, shades[(x * 7 + y * 3) % shades.Length]);
+                Triangle(s, Point(x, y), Point(x + 1, y + 1), Point(x, y + 1), Vector3.Back, shades[(x * 3 + y * 7 + 1) % shades.Length]);
+            }
+        Vector3 Behind(Vector3 p) => p with { Z = -FaceThickness };
+        // The cut reveals some rock beyond the front of the face, so it can be seen from above or from the side.
+        for (int x = 0; x < cols; x++) {
+            var a = Point(x, rows); var b = Point(x + 1, rows);
+            Quad(s, a, b, Behind(b), Behind(a), Vector3.Up, shades[(x + 2) % shades.Length]);
+        }
+        foreach (int x in new[] { 0, cols }) {
+            var low = Point(x, 0); var high = Point(x, rows);
+            Quad(s, low, high, Behind(high), Behind(low), x == 0 ? Vector3.Left : Vector3.Right, "61594c");
+        }
+        return s.Commit();
     }
 
     private static ArrayMesh BuildPortal() {
         var s = Begin();
-        foreach (float x in new[] { -.7f, .7f }) Bevel(s, new(.2f, 1.8f, .2f), new(x, .9f, .08f), .012f, "8a7a62");
-        Bevel(s, new(1.8f, .22f, .26f), new(0, 1.89f, .08f), .015f, "8a7a62");
+        foreach (float x in new[] { -.83f, .83f }) Bevel(s, new(.2f, 1.8f, .2f), new(x, .9f, .08f), .012f, "8a7a62");
+        Bevel(s, new(1.96f, .22f, .26f), new(0, 1.89f, .08f), .015f, "8a7a62");
         foreach (int side in new[] { -1, 1 })
             Box(s, new(.1f, .42f, .12f), new(side * .55f, 1.65f, .08f), "796b57", new(0, 0, side * -45));
         // Each hood board meets the next on the same six-degree roof plane.
@@ -63,90 +110,6 @@ internal static class MineShape {
         Box(s, new(.5f, .32f, .03f), new(-1.1f, 1.15f, .25f), "e8e2d2", new(0, 0, -3));
         Box(s, new(.4f, .06f, .031f), new(-1.1f, 1.22f, .25f), "b3261e", new(0, 0, -3));
         Box(s, new(.06f, .9f, .06f), new(-1.1f, .5f, .2f), "8a7a62");
-        return s.Commit();
-    }
-
-    private static ArrayMesh BuildSupports() {
-        var s = Begin();
-        for (int i = 1; i < 6; i += 2) {
-            float z = -i * MineModel.TunnelLength / 6;
-            foreach (float x in new[] { -.64f, .64f }) Box(s, new(.12f, 1.72f, .12f), new(x, .86f, z), Shade("6f6150", i));
-            Box(s, new(1.4f, .12f, .14f), new(0, 1.7f, z), Shade("6f6150", i));
-        }
-        return s.Commit();
-    }
-
-    private static void Rail(SurfaceTool s, float x, float near, float far, string tint, bool front, bool back) {
-        Vector3 A(float offset, float y, float z) => new(x + offset, y, z);
-        Quad(s, A(-.025f, .045f, near), A(.025f, .045f, near), A(.025f, .045f, far), A(-.025f, .045f, far), Vector3.Down, tint);
-        Quad(s, A(-.025f, .095f, near), A(.025f, .095f, near), A(.025f, .095f, far), A(-.025f, .095f, far), Vector3.Up, tint);
-        foreach (float offset in new[] { -.025f, .025f })
-            Quad(s, A(offset, .045f, near), A(offset, .095f, near), A(offset, .095f, far), A(offset, .045f, far), new(offset, 0, 0), tint);
-        if (front) Quad(s, A(-.025f, .045f, near), A(.025f, .045f, near), A(.025f, .095f, near), A(-.025f, .095f, near), Vector3.Back, tint);
-        if (back) Quad(s, A(-.025f, .045f, far), A(.025f, .045f, far), A(.025f, .095f, far), A(-.025f, .095f, far), Vector3.Forward, tint);
-    }
-
-    private static ArrayMesh BuildRails(bool deep) {
-        var s = Begin(); const float portal = MineModel.PortalDepth;
-        if (!deep) foreach (float x in new[] { -.28f, .28f }) Rail(s, x, 1, portal, "6c7175", true, false);
-        else
-            for (int i = 0; i < 6; i++) {
-                float near = portal - i * MineModel.TunnelLength / 6, far = portal - (i + 1) * MineModel.TunnelLength / 6;
-                foreach (float x in new[] { -.28f, .28f }) Rail(s, x, near, far, Shade("8a8f93", i), false, i == 5);
-                Box(s, new(.8f, .04f, .14f), new(0, .045f, (near + far) / 2), Shade("5a4030", i));
-            }
-        return s.Commit();
-    }
-
-    private static ArrayMesh BuildSleepers() {
-        var s = Begin();
-        for (int i = 0; i < 6; i++) Box(s, new(.8f, .04f, .14f), new(0, .025f, MineModel.PortalDepth + .2f + i * .55f), "6e4a2e");
-        return s.Commit();
-    }
-
-    private static ArrayMesh BuildCart() {
-        var s = Begin();
-        Vector3[] Ring(float x, float z, float y) => new[] { new Vector3(-x, y, -z), new Vector3(x, y, -z), new Vector3(x, y, z), new Vector3(-x, y, z) };
-        var bottom = Ring(.29f, .37f, .34f); var top = Ring(.39f, .48f, .73f);
-        var innerBottom = Ring(.26f, .34f, .38f); var innerTop = Ring(.355f, .445f, .73f);
-        for (int i = 0; i < 4; i++) {
-            int next = (i + 1) % 4; var outward = top[i] + top[next]; outward.Y = 0;
-            Quad(s, bottom[i], bottom[next], top[next], top[i], outward, "4f5a5e");
-            Quad(s, innerBottom[i], innerBottom[next], innerTop[next], innerTop[i], -outward, "39464b");
-            Quad(s, top[i], top[next], innerTop[next], innerTop[i], Vector3.Up, "879297");
-        }
-        Quad(s, bottom[0], bottom[1], bottom[2], bottom[3], Vector3.Down, "4f5a5e");
-        Quad(s, innerBottom[0], innerBottom[1], innerBottom[2], innerBottom[3], Vector3.Up, "39464b");
-        Box(s, new(.55f, .06f, .72f), new(0, .31f, 0), "343b3f");
-        foreach (float z in new[] { -.28f, .28f }) {
-            Cylinder(s, new(0, .215f, z), .027f, .61f, 6, "646d71");
-            foreach (float x in new[] { -.3f, .3f }) Cylinder(s, new(x, .215f, z), .12f, .07f, 8, "2b2d30");
-        }
-        return s.Commit();
-    }
-
-    private static void Cylinder(SurfaceTool s, Vector3 at, float radius, float length, int sides, string tint) {
-        Vector3 Point(int i, float x) => at + new Vector3(x, MathF.Cos(i * Mathf.Tau / sides) * radius, MathF.Sin(i * Mathf.Tau / sides) * radius);
-        float half = length / 2;
-        for (int i = 0; i < sides; i++) {
-            int next = (i + 1) % sides;
-            Quad(s, Point(i, -half), Point(next, -half), Point(next, half), Point(i, half), new(0, MathF.Cos(i * Mathf.Tau / sides), MathF.Sin(i * Mathf.Tau / sides)), tint);
-        }
-        for (int i = 1; i < sides - 1; i++) {
-            Triangle(s, Point(0, -half), Point(i, -half), Point(i + 1, -half), Vector3.Left, tint);
-            Triangle(s, Point(0, half), Point(i, half), Point(i + 1, half), Vector3.Right, tint);
-        }
-    }
-
-    private static ArrayMesh BuildLoad() {
-        var source = NatureShape.Loose("loose_iron", new Color("a35a2e"), new Color("8b4f2b"), 0);
-        var bounds = source.GetAabb(); var scale = new Vector3(.6f, .23f, .72f) / bounds.Size;
-        var points = source.GetFaces(); var s = Begin();
-        for (int i = 0; i < points.Length; i += 3) {
-            Vector3 At(int index) => (points[index] - bounds.GetCenter()) * scale + new Vector3(0, .66f, 0);
-            var a = At(i); var b = At(i + 1); var c = At(i + 2);
-            Triangle(s, a, b, c, (c - a).Cross(b - a), "ffffff");
-        }
         return s.Commit();
     }
 
