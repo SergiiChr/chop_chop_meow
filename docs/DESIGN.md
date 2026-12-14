@@ -175,7 +175,8 @@ Simulation and data:
 | `src/buildings/workshop/Workshops.cs`, `src/buildings/workshop/WorkshopHaul.cs` | Workshop stage work, shelf deliveries and checkout |
 | `src/buildings/workshop/model/WorkshopSite.cs` | Workshop footprint, standing positions and checkout route |
 | `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
-| `src/actors/automaton/Automatons.cs`, `src/actors/automaton/model/AutomatonState.cs` | Automaton checkout, engine and movement |
+| `src/actors/automaton/Automatons.cs`, `src/actors/automaton/model/AutomatonState.cs` | Automaton checkout, engine, resting point and movement |
+| `src/actors/automaton/AutomatonService.cs`, `src/actors/automaton/AutomatonHaul.cs` | Workshop service and maintainer deliveries |
 | `src/actors/automaton/display/` | Automaton model, movement control and export review |
 | `src/items/steam_engine/` | Steam engine assembly, fitted engine and power supply, and cast-part models |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far a mine is built |
@@ -2602,7 +2603,14 @@ After work finishes, the complete Automaton travels down the clear apron and bec
 The actor is a `ThingKind.Automaton` with its own stable id, position, rotation and `AutomatonState`. The state holds a fitted `SteamEngineSlot` and the current directed move.
 Saves and network Thing entries carry both. The host uses `Automatons.Travel` to advance a straight leg over dry ground and reports movement, arrival or blockage.
 The model is 1.38 m wide, 1.68 m long and 1.49 m high including the engine. Movement checks a 1.09 m clearance radius around its center.
-A player's Move order can send it up to 9 m at 1.25 m/s. The position and engine slot provide the starting point for work assignments and service.
+A player's Move order can send it up to 9 m at 1.25 m/s. The player chooses the resting point on dry ground and can direct the Automaton there with the same movement rules.
+One worker holds the maintainer job for an Automaton. It takes Coal and filled water vessels from storage while the Automaton is stopped at its assigned resting point.
+
+A job calls `Automatons.RunActivity` on the host after checking the amount of work it can use that tick. It advances by the returned seconds, limited by both supplies, and can use `Automatons.Travel` for a clear straight leg within the job.
+Every 30 powered seconds consumes one Coal and one liter of water. Directed repositioning uses the existing Move rules.
+Condition counts powered work toward three workdays. The same Automaton parks at the center of a reserved Workshop bay before its four-second service starts.
+A player or a Skilled worker alone advances the timer alongside the parked Automaton. The saved order records its parking leg and completed work.
+The Workshop releases the reservation and restores condition on completion. The player moves the Automaton out to free the bay for assembly.
 
 ### Pier and dry dock
 

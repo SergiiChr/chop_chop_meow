@@ -8,7 +8,7 @@ namespace ChopChopMeow;
 
 /// <summary>The kinds of work a worker can be given at a place, in the order the job buttons show them.</summary>
 [JsonConverter(typeof(JobConverter))]
-public enum JobKind { Gather, Haul, Produce, Bellows, Farm, Build, Mine, Deliveries, Fuel, Stock, Tend, Pump, BlowGlass, TunnelWork, LoadCokeOven, OperateCokeFurnace, AssembleSteamEngine, AssembleAutomaton }
+public enum JobKind { Gather, Haul, Produce, Bellows, Farm, Build, Mine, Deliveries, Fuel, Stock, Tend, Pump, BlowGlass, TunnelWork, LoadCokeOven, OperateCokeFurnace, AssembleSteamEngine, AssembleAutomaton, MaintainAutomaton, ServiceAutomaton }
 
 /// <summary>Reads and writes a job as its id, such as "haul".</summary>
 public sealed class JobConverter() : JsonStringEnumConverter<JobKind>(JsonNamingPolicy.SnakeCaseLower);
@@ -103,6 +103,10 @@ public sealed partial class World {
     private static readonly JobDef[] JobDefs = ByKind(
         new(JobKind.AssembleAutomaton, "Assemble Automaton", "Builds the Automaton at the Workshop and moves it out of the bay.", true, true, [],
             static (world, worker, _, place, dt) => world.Workshops.Work(worker, place!, Automatons.Project, dt), static _ => true),
+        new(JobKind.MaintainAutomaton, "Assign maintainer", "Brings Coal and filled water vessels from storage while the Automaton is at its resting point.", false, true, [],
+            static (world, worker, duty, _, dt) => world.hauling.Haul(worker, duty, dt)),
+        new(JobKind.ServiceAutomaton, "Service Automaton", "Restores an Automaton’s condition while it is parked in the Workshop bay.", true, true, [],
+            static (world, worker, _, place, dt) => world.Workshops.WorkService(worker, place!, dt), static _ => true),
         new(JobKind.AssembleSteamEngine, "Assemble Steam engine", "Fits Steam engine components and moves the finished engine out of the bay.", true, true, [],
             static (world, worker, _, place, dt) => world.Workshops.Work(worker, place!, SteamEngines.Item, dt), static _ => true),
         new(JobKind.OperateCokeFurnace, "Work", "Refills the furnace, pours the mold and remelts defective castings.", true, true, [],
@@ -163,11 +167,13 @@ public sealed partial class World {
         ThingKind.Tunnel => t.TunnelStage is TunnelStage.RigExplosives or TunnelStage.SupplyMaterials ? HaulJobs
             : TunnelJobs.WorkerLimit(Tunnel.Stage) > 0 ? TunnelWorkJobs : NoJobs,
         ThingKind.Toolstation => StockJobs,
+        ThingKind.Automaton => MaintainAutomatonJobs,
         ThingKind.Pile when t.Compost => TendJobs,
         _ => NoJobs
     };
-    private static readonly JobKind[] WorkshopJobs = [JobKind.AssembleSteamEngine, JobKind.AssembleAutomaton, JobKind.Haul];
-    private static readonly JobKind[] AutomatonJobs = [JobKind.AssembleAutomaton, JobKind.Haul];
+    private static readonly JobKind[] WorkshopJobs = [JobKind.AssembleSteamEngine, JobKind.AssembleAutomaton, JobKind.ServiceAutomaton, JobKind.Haul];
+    private static readonly JobKind[] AutomatonJobs = [JobKind.AssembleAutomaton, JobKind.ServiceAutomaton, JobKind.Haul];
+    private static readonly JobKind[] MaintainAutomatonJobs = [JobKind.MaintainAutomaton];
     private static readonly JobKind[] SteamEngineJobs = [JobKind.AssembleSteamEngine, JobKind.Haul];
     private static readonly JobKind[] CokeOvenJobs = [JobKind.LoadCokeOven, JobKind.Haul];
     private static readonly JobKind[] CokeFurnaceJobs = [JobKind.OperateCokeFurnace, JobKind.Haul];
@@ -242,6 +248,7 @@ public sealed partial class World {
         if (on && job == JobKind.Mine && NoMiningRoom(w, target)) return;
         if (Busy() || Forwarded(Verb.Duty, target.Id, w.Id, job.Id(), on ? 1 : 0)) return;
         if (on) {
+            if (job == JobKind.MaintainAutomaton) DropJob(target, job);
             GiveDuty(w, target, job);
             ListChanged(w);
             if (w.Jobs.Count == 1 && w.Jobs[0] is Duty) Started(w, Find(FirstPlace(w)));

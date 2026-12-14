@@ -217,6 +217,9 @@ public sealed partial class World {
             case Verb.StartWorkshopOrder: Workshops.StartOrder(t, c.Item); break;
             case Verb.OperateWorkshop: Workshops.Operate(t, c.Item, c.Count); break;
             case Verb.MoveAutomaton: Automatons.OrderMove(t, c.At); break;
+            case Verb.SetAutomatonRestingPoint: Automatons.SetRestingPoint(t, c.At); break;
+            case Verb.ParkAutomatonForService: if (Find(c.Other) is Thing workshop) AutomatonService.Order(t, workshop); break;
+            case Verb.ServiceAutomaton: Workshops.OperateService(t, c.Other); break;
             case Verb.FitSteamPressEngine: if (c.Count is 0 or 1) SteamPresses.SetEngine(t, c.Count == 1); break;
             case Verb.SelectCastingMold: CokeFurnace.SelectMold(t, c.Item); break;
             case Verb.FuelFire: FuelFire(t); break;

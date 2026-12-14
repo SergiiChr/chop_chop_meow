@@ -25,6 +25,18 @@ internal abstract class PlaceHaul {
     protected static Carry Bring(Thing place, Thing from, string item, int count, int have, int batch) =>
         new() { Place = place, From = from, To = place, Item = item, Count = count, Rule = have < batch ? 1 : 3, Order = have / (float)batch };
 
+    /// <summary>Offers Coal and filled water vessels from storage to a machine’s dedicated engine supplies.</summary>
+    protected void OfferSteamSupplies(Worker w, Thing t, Inventory supplies, ref Carry best) {
+        string coal = SteamEngineSlot.Coal;
+        int coalRoom = supplies.SlotRoom(coal), waterRoom = supplies.SlotRoom(Water.Liquid);
+        if (coalRoom > 0 && world.SourceFor(coal, w.Pos, t.Id) is Thing fuelSource)
+            Offer(ref best, Bring(t, fuelSource, coal, coalRoom, supplies[coal], 1) with { Fuel = t.Kind == ThingKind.SteamPress });
+        if (waterRoom > 0 && world.Data.VesselFor(Water.Liquid) is VesselDef vessel && world.LiquidSource(vessel, w.Pos) is (string vesselItem, Thing waterSource)) {
+            int liters = Vessels.LitersIn(waterSource.Inventory, vesselItem);
+            Offer(ref best, Bring(t, waterSource, vesselItem, (waterRoom + liters - 1) / liters, supplies[Water.Liquid], 1) with { Fuel = t.Kind == ThingKind.SteamPress });
+        }
+    }
+
     /// <summary>The nearest place that takes a load of an item carried out of a place, and how much of the free units it takes, or null when none does.</summary>
     /// <param name="unit">The object the item's key finds in the place's box, such as a packed crate.</param>
     protected (Thing To, int Count)? Taker(Thing place, string item, int free, Item? unit) =>

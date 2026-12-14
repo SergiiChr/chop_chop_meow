@@ -123,11 +123,12 @@ public sealed partial class World {
         var stand = dest.Kind switch {
             ThingKind.Pier => PierSite.Approach(dest),
             ThingKind.Workshop => dest.ToWorld(WorkshopSite.IntakeStand),
+            ThingKind.Automaton => AutomatonHaul.SupplyStand(this, dest, w.Pos),
             ThingKind.TunnelSpot => dest.Pos - TunnelTerrain.Side * .65f,
             _ => dest.Pos
         };
         bool wallSpot = dest.Kind == ThingKind.TunnelSpot;
-        bool preciseIntake = wallSpot || dest.Kind == ThingKind.Workshop;
+        bool preciseIntake = wallSpot || dest.Kind is ThingKind.Workshop or ThingKind.Automaton;
         if (!Walk(w, stand, dt, preciseIntake ? .45f : WalkReach, exact: preciseIntake)) return true;
         // Every vessel carried pours, whatever it holds; the vessels stay in hand, emptier.
         if (PoursInto(dest, into, item, unit) is VesselDef pours) PourLiters(w.Bag, into, pours, room);
@@ -168,6 +169,11 @@ public sealed partial class World {
                 && (supply == SteamEngineSlot.Coal || Vessels.LiquidIn(unit) == Water.Liquid)
                 && (room = supplies.SlotRoom(supply)) > 0) return (supplies, room);
             return dest.Burner is Inventory burner && FuelTakes(dest, item) && (room = burner.Room(item)) > 0 ? (burner, room) : null;
+        }
+        if (dest.Automaton is { } automaton) {
+            if (!ChopChopMeow.Automatons.AtRest(dest)) return null;
+            string? supply = item == SteamEngineSlot.Coal ? item : Vessels.LiquidIn(unit) == Water.Liquid ? Water.Liquid : null;
+            return supply != null && (room = automaton.Supplies.SlotRoom(supply)) > 0 ? (automaton.Supplies, room) : null;
         }
         room = dest.Kind switch {
             ThingKind.Mine => Mines.Need(dest, item),

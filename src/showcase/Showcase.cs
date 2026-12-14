@@ -93,6 +93,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Value("--ferry") is string ferry) { FerryReview(ferry); return; }
         if (Launch.Value("--pier") is string pier) { PierReview(pier); return; }
         if (Launch.Value("--steam-press") is string press) { SteamPressReview.Show(world, view, panel, ui, press); return; }
+        if (Launch.Has("--automaton-service")) { view.AddChild(new AutomatonServiceReview(world, view, panel)); return; }
         if (Launch.Value("--automaton") is string automaton) { view.AddChild(new AutomatonReview(world, view, panel, automaton)); return; }
         if (Launch.Value("--workshop") is string workshop) { WorkshopReview.Show(world, view, panel, ui, workshop); return; }
         if (Launch.Has("--surface-crossing")) { SurfaceCrossingScene(); return; }

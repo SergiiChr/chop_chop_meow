@@ -11,7 +11,7 @@ internal sealed class Workshops(World world) {
 
     private const float StandReach = .32f;
     private readonly Dictionary<int, PlayerWork> players = new();
-    private readonly record struct PlayerWork(PlayerState Player, string Project, int Step, bool Started = false);
+    private readonly record struct PlayerWork(PlayerState Player, string Project, int Step, int ServiceActor = 0, bool Started = false);
 
     internal bool Known(string project) => world.Data.WorkshopProjects.GetValueOrDefault(project)?.Schematic is string book
         && world.Schematics.HasRead(book);
@@ -20,6 +20,13 @@ internal sealed class Workshops(World world) {
         workshop.ToWorld(project == Automatons.Project ? new Vector2(-1.18f, .2f) : WorkshopSite.WorkStand);
 
     internal bool AtStand(Thing workshop, string project) => world.Near(workshop, StandReach, Stand(workshop, project)) && !world.Occupied;
+
+    internal bool BayOccupied(Thing workshop) {
+        if (world.AutomatonService.At(workshop) != null) return true;
+        foreach (var actor in world.ThingsOf(ThingKind.Automaton))
+            if (WorkshopSite.UsesFloor(workshop, actor.Pos, Automatons.Clearance)) return true;
+        return false;
+    }
 
     internal void StartOrder(Thing workshop, string project) {
         if (workshop.Kind != ThingKind.Workshop || !Known(project) || !world.Reaches(workshop) || world.Busy()
@@ -35,6 +42,17 @@ internal sealed class Workshops(World world) {
         if (players.ContainsKey(workshop.Id) || world.PlayerById(world.ActorId) is not PlayerState player) return;
         players.Add(workshop.Id, new(player, project, step));
     }
+
+    internal void OperateService(Thing workshop, int actorId) {
+        if (workshop.Kind != ThingKind.Workshop || !AtStand(workshop, Automatons.Project) || world.Busy()
+            || world.Forwarded(Verb.ServiceAutomaton, workshop.Id, other: actorId)) return;
+        if (ServiceActor(workshop, actorId) == null || players.ContainsKey(workshop.Id) || world.PlayerById(world.ActorId) is not PlayerState player) return;
+        players.Add(workshop.Id, new(player, Automatons.Project, 0, ServiceActor: actorId));
+    }
+
+    private Thing? ServiceActor(Thing workshop, int actorId) =>
+        world.Find(actorId) is { Automaton.Service: { Parking: AutomatonParking.Parked } service } actor
+            && service.Workshop == workshop.Id ? actor : null;
 
     internal string? Blocked(Thing workshop, string project) {
         if (workshop.WorkshopWork is not { } work || work.Project != project) return "Waiting for a Workshop order";
@@ -57,31 +75,52 @@ internal sealed class Workshops(World world) {
     internal void BeginTick(float dt) {
         foreach (var workshop in world.ThingsOf(ThingKind.Workshop)) workshop.WorkshopOperator = 0;
         foreach (var (id, order) in players) {
-            if (world.Find(id) is not Thing workshop || workshop.WorkshopWork is not { } work || work.Project != order.Project
-                || work.Step != order.Step || world.PlayerById(order.Player.Id) != order.Player) { players.Remove(id); continue; }
+            if (world.Find(id) is not Thing workshop || world.PlayerById(order.Player.Id) != order.Player) { players.Remove(id); continue; }
             using var acting = world.ActAs(order.Player);
-            if (!AtStand(workshop, order.Project) || (order.Started && order.Player.Busy) || Blocked(workshop, order.Project) != null) {
-                players.Remove(id);
-                continue;
-            }
+            if (!AtStand(workshop, order.Project) || order.Started && order.Player.Busy) { players.Remove(id); continue; }
             if (!order.Started) players[id] = order with { Started = true };
-            Advance(workshop, dt, order.Player.Id);
-            if (workshop.WorkshopWork?.Step != order.Step) players.Remove(id);
+            if (order.ServiceActor != 0) {
+                var actor = ServiceActor(workshop, order.ServiceActor);
+                if (actor != null) world.AutomatonService.Advance(workshop, actor, dt, order.Player.Id);
+                if (actor?.Automaton?.Service == null) players.Remove(id);
+            } else {
+                if (workshop.WorkshopWork?.Step != order.Step || Blocked(workshop, order.Project) != null) { players.Remove(id); continue; }
+                Advance(workshop, dt, order.Player.Id);
+                if (workshop.WorkshopWork?.Step != order.Step) players.Remove(id);
+            }
         }
     }
 
     internal bool Work(Worker worker, Thing workshop, string project, float dt) {
         if (!Known(project) || worker.Tier != WorkerTier.Skilled) return false;
-        if (players.ContainsKey(workshop.Id) || workshop.WorkshopOperator != 0) {
-            worker.Status = "Waiting for the Workshop operator";
-            return false;
-        }
+        if (!OperatorFree(worker, workshop)) return false;
         if (Blocked(workshop, project) is string reason) { worker.Status = reason; return false; }
-        if (!world.HandsFree(worker, dt)) return true;
-        worker.Status = "Going to the Workshop bay";
-        if (!world.Walk(worker, Stand(workshop, project), dt, StandReach / 2, exact: true)) return true;
+        if (!WalkToStand(worker, workshop, project, dt)) return true;
         worker.Status = project == Automatons.Project ? "Assembling an Automaton" : "Assembling a Steam engine";
         return Advance(workshop, dt * worker.WorkRate, -worker.Id);
+    }
+
+    internal bool WorkService(Worker worker, Thing workshop, float dt) {
+        if (worker.Tier != WorkerTier.Skilled || !OperatorFree(worker, workshop)) return false;
+        if (world.AutomatonService.At(workshop) is not { Automaton.Service.Parking: AutomatonParking.Parked } actor) {
+            worker.Status = "Waiting for an Automaton in the Workshop bay";
+            return false;
+        }
+        if (!WalkToStand(worker, workshop, Automatons.Project, dt)) return true;
+        worker.Status = "Servicing the Automaton";
+        return world.AutomatonService.Advance(workshop, actor, dt * worker.WorkRate, -worker.Id);
+    }
+
+    private bool OperatorFree(Worker worker, Thing workshop) {
+        if (!players.ContainsKey(workshop.Id) && workshop.WorkshopOperator == 0) return true;
+        worker.Status = "Waiting for the Workshop operator";
+        return false;
+    }
+
+    private bool WalkToStand(Worker worker, Thing workshop, string project, float dt) {
+        if (!world.HandsFree(worker, dt)) return false;
+        worker.Status = "Going to the Workshop bay";
+        return world.Walk(worker, Stand(workshop, project), dt, StandReach / 2, exact: true);
     }
 
     private bool Advance(Thing workshop, float seconds, int actor) {
@@ -117,7 +156,7 @@ internal sealed class Workshops(World world) {
 
     /// <summary>Reserves an empty bay on the host for a product whose own job has authorized the assembly.</summary>
     internal bool Start(Thing workshop, string project) {
-        if (!Owns(workshop) || workshop.WorkshopWork != null || !world.Data.WorkshopProjects.ContainsKey(project)) return false;
+        if (!Owns(workshop) || workshop.WorkshopWork != null || BayOccupied(workshop) || !world.Data.WorkshopProjects.ContainsKey(project)) return false;
         workshop.WorkshopWork = new WorkshopWork { Project = project };
         return true;
     }

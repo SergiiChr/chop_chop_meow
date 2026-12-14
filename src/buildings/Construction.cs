@@ -302,6 +302,7 @@ public sealed class Construction(World world) {
         if (t.Kind == ThingKind.Pier && world.Piers.DismantleBlock(t) is string pierBlock) return pierBlock;
         if (t.SteamPress?.Engine.Installed == true) return "Remove the Steam engine before taking down the Steam press.";
         if (t.WorkshopWork != null) return "Finish the assembly in the Workshop first.";
+        if (t.Kind == ThingKind.Workshop && world.Workshops.BayOccupied(t)) return "Clear the Workshop bay first.";
         foreach (var w in world.Workers) if (BarrelHaul.OnLadderOrRoof(w, t)) return "Wait for the worker to come down the ladder.";
         foreach (var p in world.S.Players) if (p.Sheltered == t.Id || p.Door != Doorway.None && p.DoorCabin == t.Id) return "Someone is inside. It can come down once they step out.";
         foreach (var order in world.S.Orders) if (order.Signpost == t.Id) return "A cart is out from this trading post. Wait for it to come back.";

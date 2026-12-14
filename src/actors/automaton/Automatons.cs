@@ -8,6 +8,8 @@ internal sealed class Automatons(World world) {
     internal const string Project = "automaton", FrameCasting = "automaton_frame_casting", Fittings = "automaton_fittings";
     internal const float Width = 1.38f, Length = 1.68f, Height = 1.49f, Clearance = 1.09f;
     private const float Speed = 1.25f, OrderRange = 9f, StepLength = .20f;
+    private const float SupplyPerSecond = 1f / 30, RestReach = .06f;
+    private double ServiceInterval => 3 * world.Data.WorkdaySeconds;
     internal static readonly Vector3 EngineMount = new(0, .58f, -.03f);
 
     internal bool Known => world.Schematics.HasRead(Schematics.ForbiddenSteamDiscoveries);
@@ -20,25 +22,44 @@ internal sealed class Automatons(World world) {
         return true;
     }
 
+    internal double Condition(Thing actor) => 1 - (actor.Automaton?.ActiveSeconds ?? 0) / ServiceInterval;
+
+    internal static bool AtRest(Thing actor) => actor.Automaton is { Move: null, Service: null, RestingPoint: { } point }
+        && point.Destination.DistanceSquaredTo(actor.Pos) <= RestReach * RestReach;
+
+    internal void SetRestingPoint(Thing actor, Vector2 at) {
+        if (actor.Automaton is not { } state || world.Find(actor.Id) != actor || !MapPoint(at)
+            || !world.Reaches(actor) || world.Busy() || world.Forwarded(Verb.SetAutomatonRestingPoint, actor.Id, at: at)) return;
+        if (!Fits(at, actor)) { world.Say("Choose clear, dry ground for the resting point."); return; }
+        state.RestingPoint = new(at.X, at.Y);
+    }
+
+    /// <summary>
+    /// Supplies up to the requested active seconds to the host's current job, charging Coal, water and condition only for that time.
+    /// The job checks its own work and any path clearance first and uses the returned seconds for progress.
+    /// </summary>
+    internal float RunActivity(Thing actor, float seconds) {
+        if (world.Remote || world.Find(actor.Id) != actor || actor.Automaton is not { Move: null, Service: null } state) return 0;
+        float powered = state.Engine.Run(state.Supplies, seconds, SupplyPerSecond, SupplyPerSecond);
+        state.ActiveSeconds = Math.Min(ServiceInterval, state.ActiveSeconds + powered);
+        return powered;
+    }
+
     internal void OrderMove(Thing actor, Vector2 at) {
-        if (actor.Automaton is not { Engine.Installed: true } state || world.Find(actor.Id) != actor || !at.IsFinite() || world.Busy()) return;
+        if (actor.Automaton is not { Engine.Installed: true, Service: null } state || world.Find(actor.Id) != actor || !at.IsFinite() || world.Busy()) return;
         if (!world.Reaches(actor)) { world.Say("Move closer to the Automaton."); return; }
         float distance = actor.Pos.DistanceTo(at);
-        if (distance > OrderRange) { world.Say("Choose a point closer to the Automaton."); return; }
+        if (!InOrderRange(actor.Pos, at)) { world.Say("Choose a point closer to the Automaton."); return; }
         if (world.Forwarded(Verb.MoveAutomaton, actor.Id, at: at)) return;
-        int steps = (int)MathF.Ceiling(distance / StepLength);
-        for (int step = 1; step <= steps; step++) {
-            if (Fits(actor.Pos.Lerp(at, step / (float)steps), actor)) continue;
-            world.Say("The Automaton needs a clear path over dry ground.");
-            return;
-        }
+        if (!ClearLeg(actor, actor.Pos, at)) { world.Say("The Automaton needs a clear path over dry ground."); return; }
         state.Move = distance <= .01f ? null : new AutomatonMove(at.X, at.Y);
     }
 
     internal void Tick(float dt) {
         foreach (var actor in world.ThingsOf(ThingKind.Automaton)) {
-            if (actor.Automaton is not { Move: { } move } state) continue;
-            if (!state.Engine.Installed || Travel(actor, move.Destination, dt) != AutomatonTravel.Moving) state.Move = null;
+            var state = actor.Automaton!;
+            if (state.Service is { } service) world.AutomatonService.Park(actor, service, dt);
+            else if (state.Move is { } move && (!state.Engine.Installed || Travel(actor, move.Destination, dt) != AutomatonTravel.Moving)) state.Move = null;
         }
     }
 
@@ -62,6 +83,17 @@ internal sealed class Automatons(World world) {
         return actor.Pos.DistanceSquaredTo(at) <= arrival * arrival ? AutomatonTravel.Arrived : AutomatonTravel.Moving;
     }
 
+    internal static bool InOrderRange(Vector2 from, Vector2 to) => from.DistanceSquaredTo(to) <= OrderRange * OrderRange;
+
+    internal bool ClearLeg(Thing actor, Vector2 from, Vector2 to) {
+        int steps = (int)MathF.Ceiling(from.DistanceTo(to) / StepLength);
+        for (int step = 1; step <= steps; step++)
+            if (!Fits(from.Lerp(to, step / (float)steps), actor)) return false;
+        return true;
+    }
+
+    private static bool MapPoint(Vector2 point) => point.IsFinite() && Terrain.OnMap(Terrain.TileAt(point));
+
     private bool Fits(Vector2 at, Thing? actor = null) {
         if (!Dry(at, actor)) return false;
         for (int i = 0; i < 8; i++)
@@ -69,13 +101,21 @@ internal sealed class Automatons(World world) {
         return true;
     }
 
-    private bool Dry(Vector2 at, Thing? actor) => Terrain.OnMap(Terrain.TileAt(at)) && !Terrain.Sea(at)
+    private bool Dry(Vector2 at, Thing? actor) => MapPoint(at) && !Terrain.Sea(at)
         && !Terrain.InLake(at) && !BadlandsTerrain.InWater(at) && world.CanStand(at, actor);
 
-    internal static bool Valid(Thing thing) => thing.Kind == ThingKind.Automaton
-        ? thing.Id > 0 && thing.Pos.IsFinite() && Terrain.OnMap(Terrain.TileAt(thing.Pos)) && float.IsFinite(thing.Rotation)
+    internal bool Valid(Thing thing) => thing.Kind == ThingKind.Automaton
+        ? thing.Id > 0 && MapPoint(thing.Pos) && float.IsFinite(thing.Rotation)
             && thing.CaveFloor == null && thing.Automaton is { Engine: { Installed: true } engine } state && engine.Valid()
-            && (state.Move is not { } move || move.Destination.IsFinite() && move.Destination.DistanceSquaredTo(thing.Pos) <= OrderRange * OrderRange)
+            && state.Supplies is { Slots: 2, StackSize: AutomatonState.SupplyStack, Capacity: 0, UnlimitedSlots: false, CarriedBy: Inventory.Carrier.None }
+            && state.Supplies[SteamEngineSlot.Coal] is >= 0 and <= AutomatonState.SupplyStack
+            && state.Supplies[Water.Liquid] is >= 0 and <= AutomatonState.SupplyStack
+            && state.Supplies[SteamEngineSlot.Coal] + state.Supplies[Water.Liquid] == state.Supplies.Count
+            && state.ActiveSeconds >= 0 && state.ActiveSeconds <= ServiceInterval
+            && (state.Move is not { } move || MapPoint(move.Destination) && InOrderRange(thing.Pos, move.Destination))
+            && (state.RestingPoint is not { } rest || MapPoint(rest.Destination))
+            && (state.Service is not { } order || state.Move == null && state.ActiveSeconds > 0 && order.Workshop > 0
+                && Enum.IsDefined(order.Parking) && order.Progress is >= 0 and < 1 && (order.Parking == AutomatonParking.Parked || order.Progress == 0))
         : thing.Automaton == null;
 }
 

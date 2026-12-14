@@ -150,10 +150,10 @@ internal sealed class WorkshopProp : Prop {
         } else component.Position = position;
     }
 
-    internal void PoseOperator(ActorRig rig, WorkshopWork work) {
-        float share = Mathf.SmoothStep(0, .05f, work.Progress) * (1 - Mathf.SmoothStep(.94f, 1, work.Progress));
-        float lift = .055f * Mathf.Sin(work.Progress * Mathf.Tau * 4);
-        float height = work.Step == 2 ? .99f : .67f;
+    internal void PoseOperator(ActorRig rig, float progress, bool engine) {
+        float share = Mathf.SmoothStep(0, .05f, progress) * (1 - Mathf.SmoothStep(.94f, 1, progress));
+        float lift = .055f * Mathf.Sin(progress * Mathf.Tau * 4);
+        float height = engine ? .99f : .67f;
         // The work spot is alongside the mounting rail. Hands reach the near edge of the assembly.
         var left = Body.ToGlobal(new Vector3(-.58f, height, .43f));
         var right = Body.ToGlobal(new Vector3(-.54f, height + lift, -.03f));

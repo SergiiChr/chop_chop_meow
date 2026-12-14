@@ -1147,11 +1147,14 @@ public partial class WorldView : Node3D {
     }
 
     private void PoseWorkshopOperator(WorkshopProp prop, Thing workshop, bool live) {
-        if (!live || workshop.WorkshopWork is not { Project: Automatons.Project } work || World.Workshops.Step(workshop) == null) return;
+        if (!live) return;
+        var assembly = workshop.WorkshopWork;
+        var service = World.AutomatonService.At(workshop)?.Automaton?.Service;
+        if (service == null && (assembly?.Project != Automatons.Project || World.Workshops.Step(workshop) == null)) return;
         int actor = workshop.WorkshopOperator;
         var rig = actor > 0 ? RigOf(actor) : actor < 0 && crew.TryGetValue(-actor, out var worker) ? worker.Rig : null;
         if (rig == null || !rig.Root.Visible) return;
-        prop.PoseOperator(rig, work);
+        prop.PoseOperator(rig, service?.Progress ?? assembly!.Progress, service != null || assembly?.Step == 2);
     }
 
     private void PosePier(PierProp model, Thing pier, float dt, bool live) {

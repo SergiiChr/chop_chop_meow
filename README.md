@@ -130,6 +130,7 @@ export TMPDIR="$PWD/tmp"
 
 Use `--showcase --automaton player` for a supplied production site that casts the frame parts and presses the fittings before handing the stocked Workshop to the player.
 Use `--automaton skilled` to watch a Skilled worker assemble the same parts, or `--automaton run` to run player assembly and checkout for a recording.
+Use `--showcase --automaton-service` for a playable fixture with a service-due Automaton, a Workshop, a worker, and Coal and filled water bottles in a chest.
 
 ### Intro film
 
@@ -477,7 +478,8 @@ Under these controls is a job button for each kind of work there, with how many 
 | Crafting bench, Anvil, Steam press, cooking table, packing station | Produce, Haul |
 | Stone furnace, canning station | Haul |
 | Beehive coke oven, Industrial coke furnace | Work, Haul |
-| Workshop | Assemble Steam engine (Skilled), Haul |
+| Workshop | Assemble Steam engine, Assemble Automaton, Service Automaton (all Skilled), Haul |
+| Automaton | Assign maintainer |
 | Reinforced furnace | Bellows, Glass blower, Haul |
 | Water pump | Pump |
 | Mine | Build (before opening), Haul, Mine |
@@ -1709,6 +1711,16 @@ The book is a separate Town order under **Schematics** at the Trading post once 
 3. Choose **Build Automaton** at the Workshop and stock the receiving shelf with the castings, fittings and one Steam engine.
 4. Choose **Assemble** to build the frame, fit the fittings and install the Steam engine. A Skilled worker assigned to **Assemble Automaton** can do each step.
 5. Choose **Move Automaton out** when the exit is clear. Select the finished Automaton, choose **Move**, then select a nearby point with a clear path over dry ground.
+
+Choose **Set resting point**, then select clear, dry ground. In **Worker assignment**, choose **Assign maintainer** and select a worker. Choosing another worker transfers the job.
+Leave Coal and filled water vessels in storage that workers can take from. When the Automaton stands at its resting point, the maintainer brings Coal and water to it.
+Use **Go to resting point** to direct it there from nearby.
+
+The Automaton shows its condition and supplies in its panel. Service is due after about three workdays of powered activity.
+To service it, bring it near the front of a clear Workshop, choose **Service at Workshop** on the Automaton, and select the Workshop.
+The Automaton parks inside the bay. Select **Service Automaton** in the Workshop to walk to the work spot and work the four-second service.
+A Skilled worker assigned to **Service Automaton** at the Workshop can do the job instead. Leaving the work spot pauses the timer. Service restores full condition.
+Use **Move** on the serviced Automaton to clear the bay.
 
 ## Pier
 

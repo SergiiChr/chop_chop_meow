@@ -12,6 +12,7 @@ internal static class AutomatonChecks {
         Test(CheckPlayerBuildsAnAutomatonFromCastAndPressedParts, data);
         Test(CheckOnlySkilledWorkersCanAssembleAndTheExitStaysClear, data);
         Test(CheckTheAutomatonFitsTheWorkshop);
+        AutomatonServiceChecks.Run(data);
     }
 
     private static void CheckForbiddenSteamDiscoveriesIsASeparateHiddenBook(GameData data) {

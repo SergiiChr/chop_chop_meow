@@ -1,10 +1,25 @@
 using ChopChopMeow;
+using Godot;
 using static Checks;
 using static IndustrialCokeFurnaceSteps;
 using static SetupSteps;
 using static WorldSteps;
 
 internal static class AutomatonSteps {
+    // The service checks start after checkout and supply a worn engine when they only exercise Workshop work.
+    internal static Thing WornAutomaton(World world, Vector2 at) {
+        var actor = world.Add(ThingKind.Automaton, at);
+        actor.Automaton!.ActiveSeconds = world.Data.WorkdaySeconds * 2;
+        return actor;
+    }
+
+    internal static void ParkForService(World world, Thing actor, Thing workshop) {
+        world.AutomatonService.Order(actor, workshop);
+        SafeTick(world, 12, until: () => actor.Automaton?.Service?.Parking == AutomatonParking.Parked);
+        Require(actor.Automaton?.Service?.Parking == AutomatonParking.Parked && actor.Pos == workshop.Pos,
+            "The same Automaton should reach the center of the Workshop bay for service.");
+    }
+
     internal static void LearnAutomatonPlans(World world) {
         // The live trigger belongs to progression. Exercise the real reveal, Town order and settlement reading after that decision point.
         world.Schematics.RevealForbiddenSteamDiscoveries();

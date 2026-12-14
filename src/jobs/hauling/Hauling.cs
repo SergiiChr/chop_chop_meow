@@ -10,6 +10,7 @@ namespace ChopChopMeow;
 /// </summary>
 internal sealed class Hauling(World world, BarrelHaul barrels) {
     private readonly StationHaul stations = new(world);
+    private readonly AutomatonHaul automatons = new(world);
     private readonly CokeFurnaceHaul casting = new(world);
     private readonly FarmHaul farms = new(world);
     private readonly MineHaul mines = new(world);
@@ -28,7 +29,7 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
         }
         // The job in hand is the haul at the place the carry is for, also when a haul group picked it.
         w.WaterWalk = null;
-        w.Assignment = place.Id; w.Doing = JobKind.Haul;
+        w.Assignment = place.Id; w.Doing = job is Duty duty ? duty.Job : JobKind.Haul;
         if (!world.HandsFree(w, dt)) return true;
         var c = w.Plan;
         w.Status = CarryStatus(c, place);
@@ -67,6 +68,7 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
         ThingKind.Mine => mines,
         ThingKind.Pier => piers,
         ThingKind.Workshop => workshops,
+        ThingKind.Automaton => automatons,
         ThingKind.Tunnel => tunnel,
         ThingKind.Farm => farms,
         ThingKind.IndustrialCokeFurnace => casting,
