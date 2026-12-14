@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace ChopChopMeow;
 
-public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern, BuildTunnel, PrivateProperty }
+public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern, BuildTunnel, PrivateProperty, AccommodateGeologist }
 
 public enum GoalStatus { Hidden, Active, Completed }
 
@@ -32,6 +32,7 @@ public sealed class Goals(World world) {
         new(GoalId.Lantern, "A safe light", "You burn yourself with a torch in tight spaces. Make a lantern for a safe source of light.", Lanterns.Item),
         new(GoalId.BuildTunnel, "Build a tunnel", "Establish presence in a new area and connect it to your base via a tunnel.", ThingKind.Tunnel.Id()),
         new(GoalId.PrivateProperty, "Private property", "To build here, the settlement needs to own the land under the whole building. Find the claim in Land ownership."),
+        new(GoalId.AccommodateGeologist, "Accommodate the geologist", "The geologist arrives the day after you order a survey. Open a cabin with a free place to offer it. Otherwise the geologist pitches a tent near the starting camp. Protect the geologist from wolves through the night.", ThingKind.Hut.Id()),
     ];
     public static ReadOnlySpan<Goal> Entries => entries;
 
@@ -47,6 +48,7 @@ public sealed class Goals(World world) {
             GoalId.Lantern => world.Me.CaveBurns > 0,
             GoalId.BuildTunnel => world.Reached(TunnelProject.Discovery),
             GoalId.PrivateProperty => world.Reached(LandClaims.PrivateProperty),
+            GoalId.AccommodateGeologist => world.GeologicalSurveys.Pending != null || world.GeologicalSurveys.HasReport,
             _ => true,
         };
         if (!unlocked) return GoalStatus.Hidden;
@@ -66,6 +68,7 @@ public sealed class Goals(World world) {
             GoalId.Lantern => world.Reached(Lanterns.Item),
             GoalId.BuildTunnel => world.Tunnel.Stage == TunnelStage.Complete,
             GoalId.PrivateProperty => false,
+            GoalId.AccommodateGeologist => world.GeologicalSurveys.Pending == null && world.GeologicalSurveys.HasReport,
             _ => throw new ArgumentOutOfRangeException(nameof(id)),
         };
         return completed ? GoalStatus.Completed : GoalStatus.Active;

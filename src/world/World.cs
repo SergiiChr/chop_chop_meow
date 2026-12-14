@@ -387,11 +387,12 @@ public sealed class SaveState {
     /// Raised whenever a change would make saves written before it load wrong.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 40;
+    public int Version { get; set; } = 41;
     public ThingList Things { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
     public List<GeologicalSurveyOrder> GeologicalSurveyOrders { get; set; } = new();
+    public GeologistVisit GeologistVisit { get; set; }
     /// <summary>The ferries to Town: one for each finished Pier, or one off the open shore.</summary>
     public List<FerryState> Ferries { get; set; } = new();
     public List<Wolf> Wolves { get; set; } = new();
@@ -2502,13 +2503,15 @@ public sealed partial class World {
     }
 
     /// <summary>Damages a worker and leaves what they carried in a recovery box if they die.</summary>
-    internal void HurtWorker(Worker w, float damage, Wound wound = Wound.None) {
+    internal void HurtWorker(Worker w, float damage, Wound wound = Wound.None, Vector2? attacker = null) {
         float health = w.Health;
         w.HealthLost = Math.Min(Worker.FullHealth, w.HealthLost + damage);
         float height = w.WorkState is WorkerWorkState.Resting or WorkerWorkState.Perching ? .76f : 1.07f;
-        ReportCombatImpact(CombatantKind.Worker, w.Id, w.Pos, height, null, Player, health, w.Health, wound: wound);
+        var from = attacker ?? Player;
+        ReportCombatImpact(CombatantKind.Worker, w.Id, w.Pos, height, null, from, health, w.Health, wound: wound);
         if (w.Health > 0) return;
-        var corpse = CombatCorpses.Leave(w, FallAway(Player, w.Pos), wound);
+        var corpse = CombatCorpses.Leave(w, FallAway(from, w.Pos), wound);
+        if (GeologicalSurveys.Visit.Geologist == w) { GeologicalSurveys.Died(w); return; }
         RemoveWorker(w, leavesItems: true, corpseId: corpse.Id);
         ToolsChanged();
         SayToAll($"{w.Name} was killed by friendly fire.");
@@ -2533,6 +2536,7 @@ public sealed partial class World {
     }
     /// <summary>A worker is gone for good. Only a tunnel rubble load stays behind for another worker.</summary>
     internal void Lose(Worker w) {
+        if (GeologicalSurveys.Visit.Geologist == w) { GeologicalSurveys.Died(w); return; }
         ReleaseIn(w.Bag); ReleaseIn(w.ToolSlot);
         if (w.TunnelStone && w.Bag["stone"] > 0) {
             var box = Add(ThingKind.Grave, w.Pos);
@@ -3164,6 +3168,7 @@ public sealed partial class World {
         Beach.Tick(before);
         Boats.Tick(dt);
         Explosives.Tick(dt);
+        if (!Remote) GeologicalSurveys.Tick();
         // After the blasts, so a ferry whose Pier one of them destroyed is gone within the same tick.
         Ferries.Tick(dt);
         Tunnel.Tick(dt);
@@ -3563,7 +3568,7 @@ public sealed partial class World {
         RebuildAllStacks(loaded);
         if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !ChopChopMeow.Mines.Valid(t) || !Piers.Valid(t) || !Enum.IsDefined(t.FarmStage) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
         if (!MineOre.Valid(loaded.Things)) throw new InvalidOperationException("The save has missing or invalid mine ore deposits.");
-        if (!ChopChopMeow.GeologicalSurveys.Valid(loaded.GeologicalSurveyOrders, (int)(loaded.Time / Data.DaySeconds) + 1))
+        if (!ChopChopMeow.GeologicalSurveys.Valid(loaded.GeologicalSurveyOrders, loaded.GeologistVisit, (int)(loaded.Time / Data.DaySeconds) + 1, loaded.Things))
             throw new InvalidOperationException("The save has invalid geological survey orders.");
         if (loaded.Wolves.Any(w => w == null || (w.Mode == WolfMode.Eat) != (w.Meal > 0) || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");

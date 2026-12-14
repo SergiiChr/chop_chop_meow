@@ -21,6 +21,7 @@ Buildings are DIY:
 - a market post with a mailbox
 - a fieldstone campfire
 - a shallow, rounded bed of pressed autumn leaves with a rough straw rim
+- the visiting geologist's canvas ridge tent with two wood poles
 
 Trees whose bases flood at high tide are mangroves. Elsewhere the object id picks broadleaf oak, spruce or silver birch. Each species has three variants.
 

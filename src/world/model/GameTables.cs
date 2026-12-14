@@ -7,6 +7,7 @@ namespace ChopChopMeow;
 public sealed partial class GameData {
     public List<HireOffer> HireOffers { get; } = new() { new() { Upfront = 60, Wage = 18 }, new() { Upfront = 30, Wage = 22 }, new() { Upfront = 0, Wage = 26 } };
     public int? GeologicalSurveyPrice { get; private init; }
+    public GeologicalSurveySurcharge? GeologicalSurveySurcharge { get; private init; }
     public MarketDef Market { get; } = new() {
         Goods = new() {
             ["raw_meat"] = new() { Price = 1, Sells = new() { Daily = 24, Steady = 24, Drop = .05f } },

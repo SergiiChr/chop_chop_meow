@@ -147,7 +147,7 @@ public partial class GoalLog : VBoxContainer {
             gps.Name = "goal_gps";
             detailBody.AddChild(gps);
         }
-        if (goal.Id == GoalId.PrivateProperty && world.LandClaims.MapRevealed) {
+        if (goal.Id is GoalId.PrivateProperty or GoalId.AccommodateGeologist && world.LandClaims.MapRevealed) {
             var landOwnership = kit.Button(LandOwnershipMap.Title, openLandOwnership);
             landOwnership.Name = "goal_land_ownership";
             detailBody.AddChild(landOwnership);

@@ -81,9 +81,11 @@ public partial class Game : Node, IGameFlow {
     public override void _Ready() {
         try {
             GD.Print(OS.IsDebugBuild() ? "Build: debug, from the project folder" : "Build: optimized release export");
-            bool surveyReview = Launch.Has("--showcase") && Launch.Has("--geological-survey");
+            string? surveyReview = Launch.Has("--showcase") ? Launch.Value("--geological-survey") : null;
             bool surveyChecks = Launch.Has("--net-check");
-            data = GameData.Create(surveyReview || surveyChecks ? GeologicalSurveyReview.SamplePrice : null);
+            data = GeologicalSurveyReview.IsVisit(surveyReview)
+                ? GameData.Create(GeologicalSurveyReview.SamplePrice, GeologicalSurveyReview.SampleSurcharge, GeologicalSurveyReview.VisitDaySeconds)
+                : surveyReview != null || surveyChecks ? GameData.Create(GeologicalSurveyReview.SamplePrice, GeologicalSurveyReview.SampleSurcharge) : GameData.Create();
             if (Launch.Has("--server")) { Server.Run(this, data); return; }
             // A check run that stopped half way leaves its settings and saves behind; they go before anything here reads them.
             if (Launch.Args.Any(a => a is "--ui-test" or "--net-check" or "--server-check")) RemoveCheckFiles();

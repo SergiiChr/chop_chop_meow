@@ -50,6 +50,7 @@ public partial class WorldView : Node3D {
     private readonly Dictionary<(CombatantKind Kind, int Id), (HumanCorpseProp.Handoff Pose, float At)> corpseStarts = new(4);
     /// <summary>One model of everything, drawn behind the ground for the first frames: a pipeline is built on its first draw, which stalls that frame, up to a second on a machine that has not played yet.</summary>
     private Node3D? warmStage;
+    private Node3D geologistTent = null!;
     private int warmFrames = 3;
     /// <summary>From the camera along its view: past the ground it looks at, by more than the tallest model, and still inside what it draws and casts shadows for.</summary>
     private const float WarmStageDepth = 85;
@@ -386,6 +387,10 @@ public partial class WorldView : Node3D {
         PileShape.Warm(World.Data);
         DoorCheckView.Warm();
         WorldModels.Warm(warmStage); PileShape.Stage(warmStage, World.Data); LakeDressing.Warm(warmStage);
+        warmStage.AddChild(GeologistTent.Make());
+        geologistTent = GeologistTent.Make();
+        geologistTent.Visible = false;
+        scene.AddChild(geologistTent);
         scene.AddChild(warmStage);
         BuildGhosts();
         tunnelOutline = Add(marks, TunnelShape.PlacementOutline(out tunnelOutlineTrace), TunnelOutlineValid, Vector3.Zero);
@@ -679,6 +684,7 @@ public partial class WorldView : Node3D {
                 for (int i = 0; i < 4; i++) Try(tail.Lerp(nose, i / 3f), WolfHit);
             }
             foreach (var worker in World.Workers) if (World.Sees(worker)) Try(worker.Pos, PersonHit);
+            if (World.GeologicalSurveys.Outside is Worker geologist && World.Sees(geologist)) Try(geologist.Pos, PersonHit);
         }
         foreach (var other in World.Players)
             if (other != World.Me && other.RespawnIn <= 0 && other.CaveFloor.HasValue == cave.HasValue && other.Pos.DistanceTo(World.Player) <= World.Data.SightRadius)
@@ -1270,7 +1276,14 @@ public partial class WorldView : Node3D {
         Work(player, subject, playerRig, CombatantKind.Player, World.Me.Id);
         Groan(World.Me, null);
         UpdateOthers(dt);
-        foreach (var worker in World.Workers) {
+        var tent = World.GeologicalSurveys.Tent;
+        geologistTent.Visible = tent is Vector2 camp && DrawsAt(camp) && !belowShown;
+        if (geologistTent.Visible) geologistTent.Position = StandsAt(tent!.Value);
+        var workers = World.Workers;
+        var geologist = World.GeologicalSurveys.Outside;
+        int people = workers.Count + (geologist == null ? 0 : 1);
+        for (int i = 0; i < people; i++) {
+            var worker = i < workers.Count ? workers[i] : geologist!;
             if (!crew.TryGetValue(worker.Id, out var entry)) {
                 var rig = new ActorRig(ActorSkin.Worker);
                 entry = (rig, new ActorState { Position = worker.Pos }, new LocalClock(.25f), new TunnelCrewView(rig));
@@ -1557,6 +1570,7 @@ public partial class WorldView : Node3D {
     }
 
     private bool HasWorker(int id) {
+        if (World.GeologicalSurveys.Outside?.Id == id) return true;
         foreach (var w in World.Workers) if (w.Id == id) return true;
         return false;
     }

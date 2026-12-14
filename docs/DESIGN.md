@@ -263,7 +263,8 @@ UI and input:
 | `src/buildings/stations/display/RecipeDetails.cs` | A recipe's details shown larger beside the panel when the player selects a recipe card |
 | `src/crafting/display/RecipeMap.cs` | The Recipe map overlay, category layout and item details |
 | `src/land_claims/display/LandOwnershipMap.cs`, `src/land_claims/display/LandOwnershipChart.cs` | The Land ownership overlay, explored terrain, claim boundaries and hovered claim details |
-| `src/geological_surveys/GeologicalSurveys.cs`, `src/geological_surveys/display/GeologicalSurveyPanel.cs` | Paid survey orders, the publication hook and the report alongside the Land ownership map |
+| `src/geological_surveys/GeologicalSurveys.cs`, `src/geological_surveys/display/GeologicalSurveyPanel.cs` | Survey orders, the geologist's visit, the temporary surcharge and the report alongside the Land ownership map |
+| `src/geological_surveys/display/GeologistTent.cs` | The visiting geologist's canvas tent |
 | `src/crafting/display/MapItemLink.cs` | A link to an item or building that hides its identity until discovery and greys it until made |
 | `src/crafting/model/MapDiscovery.cs` | Which map entries are made, seen by the player but not made yet, or undiscovered |
 | `src/crafting/display/ItemTree.cs` | The Recipe map's Item tree, with branches for direct uses and station recipes |
@@ -2727,8 +2728,11 @@ The first Badlands build attempt reveals the **Land ownership** badge. An owners
 `SurveyZone` uses the claim returned by `LandClaims.At` and divides its bounds into four quarters. A stable zone ID combines the claim ID and the quarter.
 The order command checks the chosen point against the server's exploration map. It uses the same rules for all claim owners.
 `GeologicalSurveys.Order` checks that the quote still matches and the settlement has room for a pending order before spending coins from the bank, then the acting player's backpack.
-`GeologicalSurveyOrder` records the zone, day and price. The server saves and sends those records separately from other settlement changes.
-After a successful visit, `GeologicalSurveys.Publish` marks the matching pending order published and tells the settlement. The quote and visit schedule are separate from publication. The normal game has no quote configured.
+`GeologicalSurveyOrder` records the zone, day, paid price and outcome. A pending order activates **Accommodate the geologist**.
+On the next dawn the geologist takes an offered cabin if it is unlocked and still has room. While the geologist is inside, they use one of its places. Otherwise they pitch a tent near the starting camp. The settlement can offer an available cabin after the tent goes up.
+An unoccupied wolf may hunt the geologist outside the cabin. Campfire light deters wolves under the same rules as for players.
+`GeologicalSurveys.Publish` marks the matching pending order published on the following dawn if the geologist survives. A death fails the order and starts any configured surcharge from that day. A failed zone can be ordered again.
+The server saves the geologist's lodging, health and most recent loss and sends the visit with the order records. The normal game has no quote or surcharge configured.
 `GeologicalSurveys.Report` lists each `Cliff.MineSpot` within the published zone and reads its original mine reserve from `MineOre.MaximumRecoverableAt`.
 The report marks sites even beyond existing exploration within its zone. Terrain fog stays in place.
 

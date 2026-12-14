@@ -1,7 +1,9 @@
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using static Checks;
 using static SetupSteps;
+using static WorldSteps;
 
 namespace ChopChopMeow;
 
@@ -32,10 +34,21 @@ public partial class Game {
         var order = await Until(() => Hosted.GeologicalSurveys.Pending, pending => pending != null, "the guest's paid survey reaching the server", 10);
         Require(order!.Value.Paid == fee && guest.Backpack[Inventory.Coins] == original + fee - paid, "the server must charge the buyer's quote once");
         await Signaled("geological-survey-pending");
-        Require(Hosted.GeologicalSurveys.Publish(order.Value), "the staged successful visit must publish the pending report");
+        var guestHome = guest.Pos;
+        var cabin = Hosted.Things.Single(thing => thing.Kind == ThingKind.Hut);
+        Warp(guest, NetHut + Vector2.Down * 3);
+        Signal("geological-survey-at-cabin", guest.Warp.ToString());
+        await Until(() => Hosted.GeologicalSurveys.Visit.OfferedCabin == cabin.Id, "the guest's cabin offer reaching the server");
+        SkipClock(Hosted, Hosted.Day * Hosted.Data.DaySeconds - Hosted.Time);
+        Hosted.Tick(0);
+        Require(Hosted.GeologicalSurveys.Visit.Cabin == cabin.Id, "the geologist should take the guest's offered cabin at dawn");
+        await Signaled("geological-survey-arrived");
+        SkipClock(Hosted, Hosted.Day * Hosted.Data.DaySeconds - Hosted.Time);
+        Hosted.Tick(0);
         await Until(() => world.GeologicalSurveys.At(order.Value.ZoneId) is { Published: true }, "the host window receiving the report");
         await Signaled("geological-survey-report");
         Drop(guest, Inventory.Coins, fee - paid);
+        Warp(guest, guestHome);
     }
 
     private async Task GuestReadsTheGeologicalSurvey() {
@@ -54,10 +67,24 @@ public partial class Game {
         Signal("geological-survey-insufficient-coins");
         await Until(() => !order.Disabled, "the quote becoming payable once the guest receives the coins", 5);
         await Click(order);
-        await Until(() => HasLabel(landOwnership, "Survey ordered. Report pending."), "the guest seeing their pending order");
+        await Until(() => HasLabel(landOwnership, "The geologist arrives on day"), "the guest seeing their pending order");
         Signal("geological-survey-pending");
+        await KeyStroke(Key.Escape);
+        int atCabin = int.Parse(await Signaled("geological-survey-at-cabin"));
+        await Until(() => world.Me.Warp == atCabin, "the guest standing near the cabin");
+        var cabin = world.Things.Single(thing => thing.Kind == ThingKind.Hut);
+        await ClickOn(cabin);
+        await Click("offer_geologist_cabin");
+        await Until(() => world.GeologicalSurveys.Visit.Cabin == cabin.Id
+            && HasLabel(panel, "The geologist is staying here."), "the guest seeing the geologist in the offered cabin");
+        await CloseWithEsc();
+        await Click(map);
+        await Click((Control)landOwnership.FindChild("geological_survey", true, false)!);
+        await Click(chart.GetGlobalTransformWithCanvas() * chart.Project(point));
+        Signal("geological-survey-arrived");
         await Until(() => HasLabel(landOwnership, "Report ready. Maximum recoverable ore at each mine site.")
             && HasLabel(landOwnership, "Iron ore · 804") && HasLabel(landOwnership, "Coal · 268"), "the guest seeing the published reserve");
+        Require(world.GeologicalSurveys.Visit.Geologist == null, "the geologist must leave the guest's view when the report is published");
         await KeyStroke(Key.Escape);
         Require(!landOwnership.Visible, "Escape should close the geological survey map");
         Signal("geological-survey-report");

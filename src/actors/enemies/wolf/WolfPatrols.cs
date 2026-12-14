@@ -123,12 +123,18 @@ public sealed class WolfPatrols(World world) {
             switch (wolf.Mode) {
                 case WolfMode.Patrol:
                     Wander(wolf, wolf.Aggressive ? step : step * PatrolPace);
-                    if (!Smell(wolf, data.SmellRadius, wolf.Pos - from) && !world.DoorCheck.Smell(wolf)) world.WolfMeals.Find(wolf);
+                    FindPrey(wolf, wolf.Pos - from);
                     break;
                 case WolfMode.Called:
                     // A called wolf still noses the air on the way, so it does not run past a player or a cabin with someone inside.
                     if (!world.Travel(wolf, wolf.Call, step, step) || wolf.Pos.DistanceTo(wolf.Call) < 2) Patrol(wolf, wolf.Heading);
-                    if (!Smell(wolf, data.SmellRadius, wolf.Pos - from) && !world.DoorCheck.Smell(wolf)) world.WolfMeals.Find(wolf);
+                    FindPrey(wolf, wolf.Pos - from);
+                    break;
+                case WolfMode.Geologist:
+                    if (Smell(wolf, data.SmellRadius, wolf.Pos - from)) break;
+                    if (world.GeologicalSurveys.Outside is Worker geologist && CanHunt(wolf, geologist))
+                        HuntGeologist(wolf, geologist, own);
+                    else Patrol(wolf, wolf.Heading);
                     break;
                 case WolfMode.Eat:
                     // An eating wolf watches for the living only as far as it sees.
@@ -142,6 +148,32 @@ public sealed class WolfPatrols(World world) {
             }
         }
         world.WolfMeals.Eat(dt);
+    }
+
+    private void FindPrey(Wolf wolf, Vector2 went) {
+        if (Smell(wolf, world.Data.SmellRadius, went)) return;
+        if (world.GeologicalSurveys.Outside is Worker geologist && CanHunt(wolf, geologist)) {
+            Patrol(wolf, wolf.Heading);
+            wolf.Mode = WolfMode.Geologist;
+        } else if (!world.DoorCheck.Smell(wolf)) world.WolfMeals.Find(wolf);
+    }
+
+    private bool CanHunt(Wolf wolf, Worker geologist) =>
+        wolf.Pos.DistanceSquaredTo(geologist.Pos) <= world.Data.SmellRadius * world.Data.SmellRadius
+        && !world.FireDeters(wolf, geologist.Pos);
+
+    private void HuntGeologist(Wolf wolf, Worker geologist, float dt) {
+        wolf.Heading = (geologist.Pos - wolf.Pos).Angle();
+        wolf.Attack = Math.Max(0, wolf.Attack - dt);
+        wolf.Galloping = wolf.Pos.DistanceSquaredTo(geologist.Pos) > WolfSnap.JawsAhead * WolfSnap.JawsAhead;
+        if (wolf.Galloping) {
+            float step = dt * world.WolfHunt.RunSpeed * world.WadingPace(wolf.Pos);
+            world.Travel(wolf, geologist.Pos, step, step);
+        } else if (wolf.Attack <= 0) {
+            wolf.Attack = WolfSnap.Windup + WolfSnap.Flight + WolfSnap.Rest;
+            world.Play("wolf_bite", wolf.Pos);
+            world.HurtWorker(geologist, world.Data.WolfBite, attacker: wolf.Pos);
+        }
     }
     private void LetOut(Den den, float heading) => world.S.Wolves.Add(new Wolf { Pos = den.Door, Health = world.Data.WolfHealth, Heading = heading });
     /// <summary>One of the standing dens whose door no player sees, each as likely as the next, or null when every door is watched.</summary>

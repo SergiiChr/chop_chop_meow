@@ -40,6 +40,21 @@ public partial class CabinPanel(PageTools tools, Thing subject) : SleepPage(tool
             door.Disabled = sleeping;
             key.Visible = inside && !sleeping;
         });
+        var offer = kit.BigButton("Offer cabin to the geologist", Style.Sage, () => world.GeologicalSurveys.OfferCabin(thing));
+        offer.Name = "offer_geologist_cabin";
+        buttons.AddSibling(offer);
+        var lodging = Style.Text("", 14, Style.Rim, wrap: true);
+        lodging.Name = "geologist_cabin_status";
+        offer.AddSibling(lodging);
+        live.Watch(() => (Pending: world.GeologicalSurveys.Pending != null, Visit: world.GeologicalSurveys.Visit,
+            CanOffer: world.GeologicalSurveys.CanOffer(thing)), state => {
+            bool staying = state.Visit.Cabin == thing.Id, offered = state.Visit.OfferedCabin == thing.Id;
+            offer.Visible = state.Pending && !offered && state.Visit.Cabin == 0;
+            offer.Disabled = !state.CanOffer;
+            offer.TooltipText = state.CanOffer ? "" : "The cabin needs an unlocked door and a free place.";
+            lodging.Visible = staying || offered;
+            lodging.Text = staying ? "The geologist is staying here." : "Offered to the geologist.";
+        });
         RoofBarrelSlot();
         StoreBagGrid(id => world.Holds(thing, id));
         JobButtons();

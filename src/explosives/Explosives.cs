@@ -198,6 +198,13 @@ public sealed class Explosives(World world) {
         for (int i = workers.Count - 1; i >= 0; i--) {
             var worker = workers[i];
             if (world.Ferries.Hides(worker) || !OnPier(worker.Pos, -worker.Id) && !Reaches(charge, worker.Pos, null)) continue;
+            Lose(worker);
+        }
+        var visit = world.GeologicalSurveys.Visit;
+        if (visit.Geologist is Worker geologist && (Reaches(charge, geologist.Pos, null)
+            || world.Find(visit.Cabin) is Thing cabin && reached.Contains(cabin))) Lose(geologist);
+
+        void Lose(Worker worker) {
             blast.Victims.Add(new BlastVictim { Kind = BlastVictimKind.Worker, X = worker.Pos.X, Y = worker.Pos.Y });
             world.Lose(worker);
         }

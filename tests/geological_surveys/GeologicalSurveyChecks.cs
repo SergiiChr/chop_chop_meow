@@ -2,14 +2,19 @@ using System.Linq;
 using ChopChopMeow;
 using Godot;
 using static Checks;
+using static GeologicalSurveySteps;
 using static SetupSteps;
 using static WorldSteps;
 
 internal static class GeologicalSurveyChecks {
     internal static void Run() {
-        var data = GameData.Create(GeologicalSurveyReview.SamplePrice);
+        var data = GameData.Create(GeologicalSurveyReview.SamplePrice, GeologicalSurveyReview.SampleSurcharge);
         Test(CheckAnUnownedSurveyZoneCanBeOrderedUsingTheBankFirst, data);
         Test(CheckAReportPublishesTheMinesInItsZoneAndSurvivesReload, data);
+        Test(CheckTheGeologistStaysInAnOfferedCabinAndUsesOnePlaceUntilMorning, data);
+        Test(CheckKeepingTheCampfireLitProtectsTheGeologistInTheirTent, data);
+        Test(CheckAWolfKillingTheGeologistFailsTheVisitAndRaisesThePriceTemporarily, data);
+        Test(CheckABlastKillingTheGeologistInsideACabinFailsTheVisit, data);
     }
 
     private static void CheckAnUnownedSurveyZoneCanBeOrderedUsingTheBankFirst(GameData data) {
@@ -37,7 +42,11 @@ internal static class GeologicalSurveyChecks {
         var resumed = EmptyWorld(data);
         resumed.Deserialize(world.Serialize());
         Require(resumed.GeologicalSurveys.Pending == pending && resumed.Coins == 15, "the paid pending order must survive a reload");
-        Require(resumed.GeologicalSurveys.Publish(pending) && resumed.GeologicalSurveys.At(zone) is { Published: true }
+        Require(!resumed.GeologicalSurveys.Publish(pending), "a paid order cannot publish before the geologist survives the visit");
+        RunUntilDawn(resumed);
+        Require(resumed.GeologicalSurveys.Pending == pending, "the geologist arrives the next day with the report still pending");
+        RunUntilDawn(resumed);
+        Require(resumed.GeologicalSurveys.At(zone) is { Published: true }
             && resumed.GeologicalSurveys.Report(zone).Length == 0, "a published survey can confirm a zone has no mine sites");
     }
 
@@ -53,8 +62,10 @@ internal static class GeologicalSurveyChecks {
         Require(world.GeologicalSurveys.Order(world.Player, fee), "the player must be able to pay for the Valley zone");
         var visit = world.GeologicalSurveys.Pending!.Value;
         Require(!world.GeologicalSurveys.Publish(visit with { OrderedDay = visit.OrderedDay + 1 }), "publication must match the order");
-        Require(world.GeologicalSurveys.Publish(visit) && !world.GeologicalSurveys.Publish(visit) && world.GeologicalSurveys.Pending == null,
-            "the visit must publish its pending report exactly once");
+        RunUntilDawn(world);
+        RunUntilDawn(world);
+        Require(!world.GeologicalSurveys.Publish(visit) && world.GeologicalSurveys.Pending == null,
+            "the visit must publish its pending report by the following morning, exactly once");
 
         var resumed = EmptyWorld(data);
         resumed.Deserialize(world.Serialize());
@@ -66,5 +77,96 @@ internal static class GeologicalSurveyChecks {
             "the saved report must give the inland iron mine's measured reserves of iron ore and coal");
         Require(resumed.GeologicalSurveys.Report(SurveyZone.At(Cliff.Of(ThingKind.Iron).MineSpot)!.Value.Id).Length == 0,
             "a published report must leave other zones hidden");
+    }
+
+    private static void CheckTheGeologistStaysInAnOfferedCabinAndUsesOnePlaceUntilMorning(GameData data) {
+        var world = EmptyWorld(data);
+        var cabin = world.Add(ThingKind.Hut, Terrain.Spawn + new Vector2(2, -4));
+        var order = OrderGeologicalSurvey(world);
+        Require(world.Goals.Status(GoalId.AccommodateGeologist) == GoalStatus.Active && world.GeologicalSurveys.Visit.Geologist == null,
+            "paying should start Accommodate the geologist before the arrival");
+        Require(world.GeologicalSurveys.OfferCabin(cabin), "the settlement can offer an unlocked cabin with room");
+        RunUntilDawn(world);
+        Require(world.GeologicalSurveys.Visit.Cabin == cabin.Id && world.GeologicalSurveys.Tent == null, "the geologist should take the offered cabin");
+        var resumed = EmptyWorld(data);
+        resumed.Deserialize(world.Serialize());
+        var lodging = resumed.Find(cabin.Id)!;
+        resumed.Player = Doorways.DoorPoint(lodging);
+        Require(resumed.Doorways.Enter(lodging, false), "the other place in the geologist's cabin should remain available");
+        resumed.Tick(Doorways.EnterSeconds + .1f);
+        Require(resumed.Sheltered == cabin.Id && !resumed.Doorways.HasPlace(cabin.Id, null),
+            "after restoring the save the geologist and player together occupy both places");
+        Require(resumed.GeologicalSurveys.Report(order.ZoneId).Length == 0, "the report should be hidden during the visit");
+        RunUntilDawn(resumed);
+        Require(resumed.GeologicalSurveys.Visit.Geologist == null && resumed.Doorways.HasPlace(cabin.Id, null),
+            "the geologist should leave and free the place at dawn");
+        Require(resumed.GeologicalSurveys.Report(order.ZoneId).Length == 3 && resumed.Goals.Status(GoalId.AccommodateGeologist) == GoalStatus.Completed,
+            "the geologist should publish the Valley report and complete the goal");
+    }
+
+    private static void CheckKeepingTheCampfireLitProtectsTheGeologistInTheirTent(GameData data) {
+        var world = EmptyWorld(data);
+        ShutDens(world);
+        var order = OrderGeologicalSurvey(world);
+        RunUntilDawn(world);
+        Require(world.GeologicalSurveys.Tent != null && world.GeologicalSurveys.Visit.Geologist is { } && world.GeologicalSurveys.Visit.Cabin == 0,
+            "the geologist should pitch a tent with no cabin offered");
+        var at = world.GeologicalSurveys.Visit.Geologist!.Pos;
+        RunUntilNight(world);
+        var fire = world.Add(ThingKind.Campfire, at + Vector2.Up * 2);
+        world.Player = fire.Pos + Vector2.Right;
+        Give(world, "wood", 4);
+        for (int log = 0; log < 4; log++) world.FuelFire(fire);
+        Require(world.Protected(at), "feeding the campfire should light the tent");
+        world.Player = at + Vector2.Right * 40;
+        WolfApproachesTheTent(world, 2);
+        int day = world.Day;
+        while (world.Day == day) world.Tick(.25f);
+        Require(world.GeologicalSurveys.At(order.ZoneId) is { Published: true } && world.GeologicalSurveys.Surcharge == null,
+            "the geologist protected by a campfire should survive the night and publish at dawn");
+    }
+
+    private static void CheckAWolfKillingTheGeologistFailsTheVisitAndRaisesThePriceTemporarily(GameData data) {
+        var world = EmptyWorld(data);
+        ShutDens(world);
+        var order = OrderGeologicalSurvey(world);
+        RunUntilDawn(world);
+        RunUntilNight(world);
+        var geologist = world.GeologicalSurveys.Visit.Geologist!;
+        world.Player = geologist.Pos + Vector2.Right * 40;
+        WolfApproachesTheTent(world, 1.2f);
+        for (int frame = 0; frame < 320 && world.GeologicalSurveys.Pending != null; frame++) world.Tick(.05f);
+        Require(world.GeologicalSurveys.At(order.ZoneId) is { Failed: true } && world.GeologicalSurveys.Tent == null,
+            "a wolf should kill an unprotected geologist and fail the paid order");
+        Require(world.GeologicalSurveys.Surcharge == (25, 4L) && world.GeologicalSurveys.Price == 125, "the example quote should add 25 coins until day four");
+        Give(world, Inventory.Coins, 25);
+        int coins = world.Coins;
+        world.Player = GeologicalSurveyReview.InlandIronCliff.MineSpot + GeologicalSurveyReview.InlandIronCliff.Face * 5;
+        Require(!world.GeologicalSurveys.Order(world.Player, 100) && world.Coins == coins, "a stale quote must leave the failed order and money alone");
+        Require(world.GeologicalSurveys.Order(world.Player, 125) && world.GeologicalSurveys.Pending is { Paid: 125 },
+            "the same zone should accept a new order at the active quote");
+        var resumed = EmptyWorld(data);
+        resumed.Deserialize(world.Serialize());
+        Require(resumed.GeologicalSurveys.Surcharge == (25, 4L), "retrying and reloading must retain the surcharge");
+        RunUntilDawn(resumed);
+        Require(resumed.GeologicalSurveys.Price == 125 && resumed.GeologicalSurveys.Report(order.ZoneId).Length == 0,
+            "the surcharge and withheld report must remain the morning after the loss");
+        RunUntilDawn(resumed);
+        Require(resumed.GeologicalSurveys.Price == 100 && resumed.GeologicalSurveys.Surcharge == null,
+            "the surcharge should expire at the advertised dawn");
+    }
+
+    private static void CheckABlastKillingTheGeologistInsideACabinFailsTheVisit(GameData data) {
+        var world = EmptyWorld(data);
+        var cabin = world.Add(ThingKind.Hut, Terrain.Spawn + new Vector2(2, -4));
+        var order = OrderGeologicalSurvey(world);
+        Require(world.GeologicalSurveys.OfferCabin(cabin), "the geologist should be offered the cabin before they arrive");
+        RunUntilDawn(world);
+        var charge = ExplosiveSteps.PutDownCharge(world, (cabin.Pos + Vector2.Up * 3).Round());
+        ExplosiveSteps.SetOff(world, charge, Terrain.Spawn + Vector2.Down * 6);
+        Require(world.GeologicalSurveys.At(order.ZoneId) is { Failed: true } && world.GeologicalSurveys.Surcharge != null,
+            "a lethal blast should fail the survey even when the geologist is in a cabin");
+        RunUntilDawn(world);
+        Require(world.GeologicalSurveys.Report(order.ZoneId).Length == 0, "the failed visit cannot publish at dawn");
     }
 }

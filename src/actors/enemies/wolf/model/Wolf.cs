@@ -4,8 +4,8 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>What a wolf that hunts nobody is doing.</summary>
-public enum WolfMode { Patrol, Called, Home, Eat }
+/// <summary>What a wolf that does not hunt a player is doing.</summary>
+public enum WolfMode { Patrol, Called, Home, Eat, Geologist }
 
 /// <summary>A wolf: where it is and what it is doing, saved with the world.</summary>
 public sealed class Wolf : IWalker {
